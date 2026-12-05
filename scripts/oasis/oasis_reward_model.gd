@@ -101,6 +101,14 @@ const MODE_DROP := &"drop"
 const RESONANCE_RADIUS := 7.0
 const RESONANCE_SECONDS := 30.0
 
+# Presentation tones of a card's lines ("tones", parallel to "lines"; same
+# values as ChoiceCard.TONE_*). Display metadata only.
+const TONE_GOOD := &"good"
+const TONE_BAD := &"bad"
+const TONE_NEUTRAL := &"neutral"
+const TONE_CONDITION := &"condition"
+const TONE_UNAVAILABLE := &"unavailable"
+
 var rules: OasisRewardRules
 var rng := RandomNumberGenerator.new()
 # Token of the CURRENT offer; 0 = no offer pending. Tokens never repeat.
@@ -393,8 +401,11 @@ func _disable(option: Dictionary) -> void:
 		return
 	option["enabled"] = false
 	var lines: Array = option.get("lines", [])
+	var tones: Array = option.get("tones", [])
 	lines.append(LocText.msg("No longer available. Choose another gift."))
+	tones.append(TONE_UNAVAILABLE)
 	option["lines"] = lines
+	option["tones"] = tones
 
 
 func _weighted_pick(candidates: Array[StringName]) -> StringName:
@@ -445,64 +456,74 @@ static func _has_service(services: Dictionary, key: String) -> bool:
 
 func _build_option(option: StringName, state: RunState, blessing_state: BlessingState, context: Dictionary) -> Dictionary:
 	# Titles/lines are LocText descriptors (frozen numbers, translated when
-	# the menu draws), never pre-translated strings.
+	# the menu draws), never pre-translated strings. "tones" is the parallel
+	# PRESENTATION metadata of every line (see TONE_*): the menu colours a
+	# benefit, a cost, a condition and plain context differently, so a cost
+	# can never hide behind a favourable number. Tones never affect a claim.
 	var entry := {"id": option, "kind": option, "category": category_of(option), "enabled": true, "lines": []}
 	var lines: Array = []
+	var tones: Array = []
 	match option:
 		OPTION_DRINK:
 			entry["title"] = LocText.msg("DRINK DEEPLY")
 			if state.is_infected():
 				entry["mode"] = MODE_HEAL
 				entry["immunity"] = rules.drink_immunity_seconds
-				lines.append(LocText.msg("Cleanse the infection now"))
-				lines.append(LocText.msg("Then {seconds}s of hit immunity",
+				_line(lines, tones, TONE_GOOD, LocText.msg("Cleanse the infection now"))
+				_line(lines, tones, TONE_GOOD, LocText.msg("Then {seconds}s of hit immunity",
 					{"seconds": _seconds(rules.drink_immunity_seconds)}))
 			else:
 				entry["mode"] = MODE_STORE
-				lines.append(LocText.msg("+1 cure flask (pouch {before} -> {after} of {capacity})",
+				_line(lines, tones, TONE_GOOD, LocText.msg("+1 cure flask (pouch {before} -> {after} of {capacity})",
 					{"before": state.cures, "after": state.cures + 1, "capacity": state.get_capacity()}))
 		OPTION_SUPPLIES:
 			var amount := supplies_xp_for(state, rules)
 			entry["title"] = LocText.msg("SCAVENGE SUPPLIES")
 			entry["xp"] = amount
 			entry["site"] = context.get("site", Vector3.ZERO)
-			lines.append(LocText.msg("Mutation Shards worth {xp} XP appear at the oasis", {"xp": amount}))
-			lines.append(LocText.msg("Walk over them to collect ({percent}% of level {level}'s requirement)",
+			_line(lines, tones, TONE_GOOD, LocText.msg("Mutation Shards worth {xp} XP appear at the oasis",
+				{"xp": LocText.number(amount, 0, 0)}))
+			_line(lines, tones, TONE_CONDITION, LocText.msg("Walk over them to collect ({percent}% of level {level}'s requirement)",
 				{"percent": roundi(rules.supplies_xp_fraction * 100.0), "level": state.level}))
 			if state.xp + amount >= state.xp_to_next_level():
-				lines.append(LocText.msg("Enough for a level-up once collected!"))
+				_line(lines, tones, TONE_GOOD, LocText.msg("Enough for a level-up once collected!"))
 		OPTION_FRESH_INSIGHT:
 			entry["title"] = LocText.msg("FRESH INSIGHT")
-			lines.append(LocText.msg("+1 level now, with a normal upgrade choice"))
+			_line(lines, tones, TONE_GOOD, LocText.msg("+1 level now, with a normal upgrade choice"))
 		OPTION_RESONANT_WATER:
 			entry["title"] = LocText.msg("RESONANT WATER")
 			entry["seconds"] = RESONANCE_SECONDS
-			lines.append(LocText.msg("Mutation Shards, usable Cures and Resonance Glands fly to you from {radius}m away for {seconds}s",
+			_line(lines, tones, TONE_GOOD, LocText.msg("Mutation Shards, usable Cures and Resonance Glands fly to you from {radius}m away for {seconds}s",
 				{"radius": _seconds(RESONANCE_RADIUS), "seconds": roundi(RESONANCE_SECONDS)}))
 			var running := float(context.get("resonance_remaining", 0.0))
 			if is_finite(running) and running > 0.0:
-				lines.append(LocText.msg("Refreshes your Resonance ({remaining}s left) to {seconds}s (no stacking)",
+				_line(lines, tones, TONE_CONDITION, LocText.msg("Refreshes your Resonance ({remaining}s left) to {seconds}s (no stacking)",
 					{"remaining": ceili(running), "seconds": roundi(RESONANCE_SECONDS)}))
+			# Resonance has its own timer outside the ONE blessing slot.
+			if blessing_state != null and blessing_state.is_active():
+				_line(lines, tones, TONE_NEUTRAL, LocText.msg("Separate from blessings: your {blessing} stays active",
+					{"blessing": LocText.msg(blessing_state.active.display_name)}))
 		OPTION_CLEANSING_SPRING:
 			entry["title"] = LocText.msg("CLEANSING SPRING")
 			entry["site"] = context.get("site", Vector3.ZERO)
 			if state.is_infected():
 				entry["mode"] = MODE_HEAL
-				lines.append(LocText.msg("Cleanse the infection now"))
-				lines.append(LocText.msg("+{seconds}s hit immunity, like a cure",
+				_line(lines, tones, TONE_GOOD, LocText.msg("Cleanse the infection now"))
+				_line(lines, tones, TONE_GOOD, LocText.msg("+{seconds}s hit immunity, like a cure",
 					{"seconds": _seconds(state.rules.hit_immunity_seconds)}))
 			else:
 				entry["mode"] = MODE_DROP
-			lines.append(LocText.msg("A Cure appears at the oasis: walk over it to collect it"))
+			_line(lines, tones, TONE_GOOD if not state.is_infected() else TONE_CONDITION,
+				LocText.msg("A Cure appears at the oasis: walk over it to collect it"))
 			if not state.is_infected() and state.cures >= state.get_capacity():
-				lines.append(LocText.msg("Your pouch is full ({cures}/{capacity}): the Cure waits on the ground",
+				_line(lines, tones, TONE_CONDITION, LocText.msg("Your pouch is full ({cures}/{capacity}): the Cure waits on the ground",
 					{"cures": state.cures, "capacity": state.get_capacity()}))
 		OPTION_OFFERING:
 			entry["title"] = LocText.msg("OFFERING")
 			entry["cost"] = 1
-			lines.append(LocText.msg("Give up 1 stored Cure (pouch {before} -> {after} of {capacity})",
+			_line(lines, tones, TONE_BAD, LocText.msg("Give up 1 stored Cure (pouch {before} -> {after} of {capacity})",
 				{"before": state.cures, "after": state.cures - 1, "capacity": state.get_capacity()}))
-			lines.append(LocText.msg("+1 level now, with a normal upgrade choice"))
+			_line(lines, tones, TONE_GOOD, LocText.msg("+1 level now, with a normal upgrade choice"))
 		_:
 			var definition := rules.get_blessing(option)
 			entry["blessing"] = definition
@@ -510,19 +531,28 @@ func _build_option(option: StringName, state: RunState, blessing_state: Blessing
 			# own catalog entry per blessing name.
 			entry["title"] = LocText.msg("DESERT BLESSING: {blessing}",
 				{"blessing": LocText.msg(definition.display_name.to_upper())})
-			lines.append(definition.describe_effect_msg())
+			_line(lines, tones, TONE_GOOD, definition.describe_effect_msg())
 			var preview := preview_msg(definition, context)
 			if not preview.is_empty():
-				lines.append(preview)
+				_line(lines, tones, TONE_NEUTRAL, preview)
 			var detail := detail_msg(definition, state)
 			if not detail.is_empty():
-				lines.append(detail)
+				_line(lines, tones, TONE_CONDITION, detail)
 			if blessing_state != null:
 				var replacement := blessing_state.replacement_msg(definition)
 				if not replacement.is_empty():
-					lines.append(replacement)
+					# Replacing a DIFFERENT running blessing loses it (a cost);
+					# refreshing the same one only resets its timer/charges.
+					var refresh := blessing_state.get_active_id() == definition.id
+					_line(lines, tones, TONE_CONDITION if refresh else TONE_BAD, replacement)
 	entry["lines"] = lines
+	entry["tones"] = tones
 	return entry
+
+
+static func _line(lines: Array, tones: Array, tone: StringName, line: Variant) -> void:
+	lines.append(line)
+	tones.append(tone)
 
 
 static func preview_line(definition: BlessingDefinition, context: Dictionary) -> String:
@@ -535,21 +565,26 @@ static func preview_msg(definition: BlessingDefinition, context: Dictionary) -> 
 	# Real before/after numbers for the current character, if known, as a
 	# frozen LocText descriptor ({} when there is nothing to preview). Every
 	# "before" is UNBLESSED, so a running blessing never compounds here.
+	# Numbers are frozen LocText.number() params with FIXED decimals: English
+	# reads exactly as before ("0.65s", "8.0"), German/Polish get the decimal
+	# comma at display time.
 	if definition.kind == BlessingDefinition.KIND_MOVE_SPEED and context.has("walk_speed"):
 		var speed := float(context["walk_speed"])
 		return LocText.msg("Walk speed {before} -> {after} (Sand Step unchanged)",
-			{"before": "%.1f" % speed, "after": "%.1f" % (speed * definition.get_multiplier())})
+			{"before": LocText.number(speed, 1, 1), "after": LocText.number(speed * definition.get_multiplier(), 1, 1)})
 	if definition.kind == BlessingDefinition.KIND_ATTACK_RATE and context.has("interval"):
 		var interval := float(context["interval"])
 		var floor_value := float(context.get("interval_floor", 0.0))
 		var after := BlessingState.blessed_interval(interval, definition.get_multiplier(), floor_value)
 		if is_equal_approx(after, interval):
-			return LocText.msg("Attack interval {interval}s (already at the weapon's limit)", {"interval": "%.2f" % interval})
-		return LocText.msg("Attack interval {before}s -> {after}s", {"before": "%.2f" % interval, "after": "%.2f" % after})
+			return LocText.msg("Attack interval {interval}s (already at the weapon's limit)",
+				{"interval": LocText.number(interval, 2, 2)})
+		return LocText.msg("Attack interval {before}s -> {after}s",
+			{"before": LocText.number(interval, 2, 2), "after": LocText.number(after, 2, 2)})
 	if definition.kind == BlessingDefinition.KIND_WEAPON_DAMAGE and context.has("damage"):
 		var damage := float(context["damage"])
 		return LocText.msg("Damage per hit {before} -> {after}",
-			{"before": "%.2f" % damage, "after": "%.2f" % (damage * definition.get_multiplier())})
+			{"before": LocText.number(damage, 2, 2), "after": LocText.number(damage * definition.get_multiplier(), 2, 2)})
 	return {}
 
 
@@ -566,5 +601,6 @@ static func detail_msg(definition: BlessingDefinition, state: RunState) -> Dicti
 	return {}
 
 
-static func _seconds(value: float) -> String:
-	return "%d" % roundi(value) if is_equal_approx(value, roundf(value)) else "%.1f" % value
+static func _seconds(value: float) -> Dictionary:
+	# "4" / "1.5" in English, "1,5" in German/Polish (rendered at display).
+	return LocText.number(value, 0, 1)

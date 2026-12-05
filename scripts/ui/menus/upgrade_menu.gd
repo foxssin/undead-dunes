@@ -13,12 +13,32 @@ extends Control
 # cards) shows exactly the same offer. A click emits the card's stable
 # upgrade ID, never its position; the controller validates that ID again
 # against the stored offer, the rank cap and the prerequisites.
-# With fewer than three eligible upgrades the unused card slots are hidden.
+# With fewer than three eligible upgrades the unused card slots are hidden
+# (never focusable), so there is no dead focus target.
 #
-# LANGUAGE, HELD INPUT AND FOCUS
+# READABLE CARDS (upgrade readability patch)
+# The layout is the shared ChoiceModalLayout (compact header: LEVEL UP, the
+# "Level N / choose 1 upgrade" context, a PAUSED badge and the Skills N/5 or
+# MAX LEVEL status; three compact stacked ChoiceCards; the live PromptBar
+# footer with a hidden reserved reroll slot). Card content comes from
+# UpgradePresentation.describe(), which reads the real UpgradeState stats
+# (before vs stats_after) and never calculates balance itself. card_views
+# keeps the last rendered views as the structured test seam.
+# The secondary info line keeps the pending-choice count, the "build full"
+# rule and the owned build (MilestoneLabel semantics of the old menu).
+#
+# ARTWORK
+# Each card's left frame shows an optional texture looked up by the STABLE
+# upgrade id: `artwork` (a ChoiceArtwork table, Inspector-assignable on this
+# node; defaults to data/ui/choice_artwork.tres) first, then
+# UpgradeDefinition.artwork. Without either, the frame stays EMPTY.
+#
+# LANGUAGE, HELD INPUT, RESIZE AND FOCUS
 #   - Card text is rendered from the stored IDs and the live UpgradeState in
 #     the CURRENT language; a language change re-renders the same offer
 #     (_render) without touching the arming state or rerolling anything.
+#   - A window resize only re-sizes the layout (fonts, artwork, the bounded
+#     card scroll area); it never re-presents, re-arms or chooses.
 #   - A confirm/attack button still HELD when the modal opens must be
 #     released once before any card can be chosen (same rule as the oasis,
 #     mutation and Insight modals), in addition to the arming delay.
@@ -29,20 +49,25 @@ signal upgrade_chosen(upgrade_id: StringName)
 # ignored. Space is both the dash key and the UI accept key, and the mouse
 # button may still be held from shooting, so a choice must be deliberate.
 const ARMING_DELAY_MSEC := 250
-# At most this many generated "before -> after" lines per card.
-const MAX_PREVIEW_LINES := 3
+# Stable card node names (kept from the old scene for tools and tests).
+const CARD_NAMES: PackedStringArray = ["ChoiceButton1", "ChoiceButton2", "ChoiceButton3"]
 
-@onready var milestone_label: Label = $CenterContainer/PanelContainer/MarginContainer/VBoxContainer/MilestoneLabel
-@onready var choices: Array[Button] = [
-	$CenterContainer/PanelContainer/MarginContainer/VBoxContainer/ChoiceButton1,
-	$CenterContainer/PanelContainer/MarginContainer/VBoxContainer/ChoiceButton2,
-	$CenterContainer/PanelContainer/MarginContainer/VBoxContainer/ChoiceButton3
-]
+# Optional artwork overrides by stable upgrade id (see ARTWORK).
+@export var artwork: ChoiceArtwork
+
+var layout: ChoiceModalLayout
+# The secondary header line (pending choices, build rule, owned build).
+var milestone_label: Label
+var choices: Array[Button] = []
 var selection_submitted := false
 # The IDs currently shown, in card order. Index i belongs to choices[i].
 var offer_ids: Array[StringName] = []
+# The last rendered UpgradePresentation views, index i = choices[i].
+var card_views: Array[Dictionary] = []
 # How often present() ran (validation checks that redraws do not reroll).
 var present_count: int = 0
+# How often the cards were rendered (present, language, rejected redraw).
+var render_count: int = 0
 # Diagnostics: choices refused because the menu was not armed yet.
 var rejected_unarmed: int = 0
 var _armed_after_msec: int = 0
@@ -55,21 +80,21 @@ var prompt_bar: PromptBar
 
 
 func _ready() -> void:
-	# bind() supplies the card SLOT when a button's argument-free pressed
+	layout = ChoiceModalLayout.build(self, CARD_NAMES, ChoiceModalLayout.GOLD)
+	milestone_label = layout.info_label
+	# bind() supplies the card SLOT when a card's argument-free pressed
 	# fires; _choose() translates the slot into the stored upgrade ID.
-	for index in range(choices.size()):
-		choices[index].pressed.connect(_choose.bind(index))
-		choices[index].autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		# Card text is rendered (already translated) by this script.
-		choices[index].auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	milestone_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	# The owned-build line can be long; wrap it inside the card column.
-	milestone_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	prompt_bar = PromptBar.new()
-	prompt_bar.set_entries([[GameInput.PROMPT_NAVIGATE, LocText.mark("Choose")],
-		[GameInput.PROMPT_CONFIRM, LocText.mark("Confirm")]])
-	choices[choices.size() - 1].add_sibling(prompt_bar)
+	for index in range(layout.cards.size()):
+		var card := layout.cards[index]
+		card.pressed.connect(_choose.bind(index))
+		choices.append(card)
+	layout.set_prompts([[GameInput.PROMPT_NAVIGATE, LocText.mark("Choose")]],
+		[[GameInput.PROMPT_CONFIRM, LocText.mark("Confirm")]])
+	prompt_bar = layout.prompt_bar
+	if artwork == null:
+		artwork = ChoiceArtwork.load_default()
 	GameLocale.locale_changed.connect(_on_locale_changed)
+	get_viewport().size_changed.connect(_on_viewport_resized)
 	# Hover/arrow-key blips only. present() redraws the cards and calls
 	# grab_focus() programmatically, which GameAudio deliberately ignores,
 	# so re-presenting after a burst of level-ups makes no extra noise.
@@ -81,6 +106,9 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if GameLocale.locale_changed.is_connected(_on_locale_changed):
 		GameLocale.locale_changed.disconnect(_on_locale_changed)
+	var viewport := get_viewport()
+	if viewport != null and viewport.size_changed.is_connected(_on_viewport_resized):
+		viewport.size_changed.disconnect(_on_viewport_resized)
 
 
 func _process(_delta: float) -> void:
@@ -103,6 +131,7 @@ func present(player: Node, offers: Array[StringName], reached_level: int, choice
 	_choices_waiting = choices_waiting
 	var first_available := _render()
 	show()
+	layout.update_responsive()
 	# Focus links need visible controls (hidden ones are skipped).
 	MenuFocus.link_vertical(choices)
 	_armed_after_msec = Time.get_ticks_msec() + ARMING_DELAY_MSEC
@@ -115,53 +144,80 @@ func is_armed() -> bool:
 	return Time.get_ticks_msec() >= _armed_after_msec and not _waiting_for_release
 
 
+func get_panel() -> Control:
+	return layout.get_panel()
+
+
+func get_header_text() -> String:
+	# Everything the header shows (heading, context, badge, status, info).
+	var lines := PackedStringArray()
+	for label: Label in [layout.heading, layout.context_label, layout.paused_badge, layout.status_label, milestone_label]:
+		if label.visible and not label.text.is_empty():
+			lines.append(label.text)
+	return "\n".join(lines)
+
+
+func get_card_view(slot: int) -> Dictionary:
+	return card_views[slot] if slot >= 0 and slot < card_views.size() else {}
+
+
 func _render() -> Button:
 	# Draws the stored offer in the current language. Returns the first
 	# enabled card (focus target) or null.
 	if _player == null or not is_instance_valid(_player):
 		return null
+	render_count += 1
 	var upgrades: UpgradeState = _player.upgrades
+	layout.heading.text = LocText.translate("LEVEL UP")
+	layout.context_label.text = LocText.tr_format("Level {level} / choose 1 upgrade", {"level": _reached_level})
+	layout.paused_badge.text = LocText.translate("PAUSED")
+	# FIVE-SKILL BUILD status (UpgradeState): the slot count, or the exact
+	# MAX LEVEL status (the offer then holds the endless Dune Mastery reward).
+	var build := upgrades.get_build_status()
+	var maximum := int(build.get("max", UpgradeState.MAX_SELECTED_SKILLS))
+	if bool(build.get("complete", false)):
+		layout.status_label.text = LocText.translate("MAX LEVEL")
+	else:
+		layout.status_label.text = LocText.tr_format("Skills: {count} / {max}",
+			{"count": int(build.get("selected", 0)), "max": maximum})
 	var lines := PackedStringArray()
-	lines.append(LocText.tr_format("Level {level} reached!", {"level": _reached_level}))
-	lines.append(LocText.translate("Choose one upgrade. The run is paused."))
 	if _choices_waiting > 0:
 		lines.append(LocText.tr_format("Level-up choices still waiting: {count}", {"count": _choices_waiting}))
 	if offer_ids.size() < choices.size():
 		lines.append(LocText.tr_format("Upgrades left to offer: {count}", {"count": offer_ids.size()}))
-	# FIVE-SKILL BUILD status (UpgradeState): the owned build, then either the
-	# slot count, the "build full" rule or the exact MAX LEVEL status (the
-	# offer then holds the endless Dune Mastery reward).
-	var build := upgrades.get_build_status()
+	if bool(build.get("full", false)) and not bool(build.get("complete", false)):
+		lines.append(LocText.tr_format("Build full: only ranks of your {max} skills can appear.", {"max": maximum}))
 	if int(build.get("selected", 0)) > 0:
 		lines.append(LocText.tr_format("Your skills: {skills}", {"skills": upgrades.describe_selected_skills()}))
-		if bool(build.get("complete", false)):
-			lines.append(LocText.translate("MAX LEVEL"))
-		elif bool(build.get("full", false)):
-			lines.append(LocText.tr_format("Build full: only ranks of your {max} skills can appear.",
-				{"max": int(build.get("max", UpgradeState.MAX_SELECTED_SKILLS))}))
-		else:
-			lines.append(LocText.tr_format("Skills: {count} / {max}",
-				{"count": int(build.get("selected", 0)), "max": int(build.get("max", UpgradeState.MAX_SELECTED_SKILLS))}))
 	milestone_label.text = "\n".join(lines)
+	milestone_label.visible = not lines.is_empty()
 	# No focus target exists until the first enabled offer has been found.
 	var first_available: Button = null
+	card_views.clear()
 	for index in range(choices.size()):
-		var button := choices[index]
+		var card := choices[index] as ChoiceCard
 		if index >= offer_ids.size():
 			# Fewer eligible upgrades than card slots: hide the spare cards.
-			button.disabled = true
-			button.hide()
+			card.disabled = true
+			card.hide()
 			continue
 		var id := offer_ids[index]
-		button.show()
+		var view := UpgradePresentation.describe(upgrades, id)
 		# A card that somehow became ineligible stays visible but disabled,
 		# so the player can see why it cannot be taken.
-		button.disabled = selection_submitted or not upgrades.is_eligible(id)
-		button.text = _card_text(upgrades, id)
-		if first_available == null and not button.disabled:
-			first_available = button
+		var enabled := bool(view.get("enabled", false)) and not selection_submitted
+		view["enabled"] = enabled
+		card_views.append(view)
+		card.show()
+		card.disabled = not enabled
+		card.set_view(view)
+		var definition := upgrades.get_definition(id)
+		card.set_artwork(artwork.texture_for(id, definition.artwork if definition != null else null))
+		if first_available == null and not card.disabled:
+			first_available = card
 	MenuFocus.sync_disabled(choices)
 	MenuFocus.link_vertical(choices)
+	layout.queue_fit()
 	return first_available
 
 
@@ -174,21 +230,10 @@ func _on_locale_changed(_locale: String) -> void:
 		first_available.grab_focus()
 
 
-func _card_text(upgrades: UpgradeState, id: StringName) -> String:
-	# Heading with rank badge, the short description, then generated previews
-	# such as "Attack interval: 0.20s -> 0.18s" from the real stat formulas.
-	var definition := upgrades.get_definition(id)
-	if definition == null:
-		return String(id)
-	var lines := PackedStringArray()
-	lines.append(LocText.tr_format("{name}  {rank}", {"name": LocText.msg(definition.display_name),
-		"rank": upgrades.describe_rank(id)}))
-	if definition.description != "":
-		lines.append(LocText.render(definition.description))
-	var previews := upgrades.preview_lines(id)
-	for index in range(mini(previews.size(), MAX_PREVIEW_LINES)):
-		lines.append(previews[index])
-	return "\n".join(lines)
+func _on_viewport_resized() -> void:
+	# Layout only: same offer, same arming, same focus (see header).
+	if layout != null:
+		layout.update_responsive()
 
 
 func _choose(slot: int) -> void:

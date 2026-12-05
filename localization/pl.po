@@ -257,14 +257,14 @@ msgstr "Żniwiarz pustyni"
 msgid "Scattergunner"
 msgstr "Strzelec ze strzelbą"
 
-msgid "Gunslinger\nPistol (Easy)"
-msgstr "Rewolwerowiec\nPistolet (Łatwy)"
+msgid "Gunslinger\nPistol"
+msgstr "Rewolwerowiec\nPistolet"
 
-msgid "Desert Reaper\nScythe (Hard)"
-msgstr "Żniwiarz pustyni\nKosa (Trudny)"
+msgid "Desert Reaper\nScythe"
+msgstr "Żniwiarz pustyni\nKosa"
 
-msgid "Scattergunner\nShotgun (Medium)"
-msgstr "Strzelec ze strzelbą\nStrzelba (Średni)"
+msgid "Scattergunner\nShotgun"
+msgstr "Strzelec ze strzelbą\nStrzelba"
 
 msgid "Strength: Precision and range\nWeakness: One starting projectile"
 msgstr "Zaleta: Precyzja i zasięg\nWada: Jeden pocisk na początku"
@@ -665,8 +665,8 @@ msgstr "Szerszy kąt ataku przed postacią."
 msgid "THE OASIS OFFERS A GIFT"
 msgstr "OAZA OFERUJE DAR"
 
-msgid "Choose ONE gift. The oasis dries up afterwards.\nThe run is paused."
-msgstr "Wybierz JEDEN dar. Potem oaza wyschnie.\nGra jest wstrzymana."
+msgid "Choose ONE gift. The oasis dries up afterwards."
+msgstr "Wybierz JEDEN dar. Potem oaza wyschnie."
 
 msgid "DRINK DEEPLY"
 msgstr "NAPIJ SIĘ DO SYTA"
@@ -1962,3 +1962,291 @@ msgstr "Warstwa wody z oazy chroni cię przed kolejnymi ugryzieniami."
 
 msgid "An old charm hums whenever you gather shards."
 msgstr "Stary talizman brzęczy, gdy zbierasz odłamki."
+
+msgid "LEVEL UP"
+msgstr "NOWY POZIOM"
+
+msgid "Level {level} / choose 1 upgrade"
+msgstr "Poziom {level} / wybierz 1 ulepszenie"
+
+msgid "NEW"
+msgstr "NOWE"
+
+msgid "MAX"
+msgstr "MAKS."
+
+msgid "Next rank: {rank}"
+msgstr "Następna ranga: {rank}"
+
+msgid "Next rank: {rank}/{max}"
+msgstr "Następna ranga: {rank}/{max}"
+
+msgid "Not available"
+msgstr "Niedostępne"
+
+msgid "Already at its highest rank"
+msgstr "Już na najwyższej randze"
+
+msgid "Build full: only ranks of your skills can be chosen"
+msgstr "Zestaw pełny: można wybrać tylko rangi twoich umiejętności"
+
+msgid "Needs another skill first"
+msgstr "Najpierw wymaga innej umiejętności"
+
+msgid "No effect at the current limits"
+msgstr "Brak efektu przy obecnych limitach"
+
+msgid "Not available in this mode"
+msgstr "Niedostępne w tym trybie"
+
+msgid "Available once your build is maxed"
+msgstr "Dostępne, gdy twój zestaw osiągnie maksimum"
+
+msgid "Reveals fading tracks"
+msgstr "Odsłania zanikające ślady"
+
+msgid "Reveals hidden XP caches"
+msgstr "Odsłania ukryte skrytki z PD"
+
+msgid "Reveals an Echo Shrine: one bonus level per run"
+msgstr "Odsłania Kapliczkę echa: jeden dodatkowy poziom na rozgrywkę"
+
+msgid "After {count} scythe kills"
+msgstr "Po zabójstwach kosą: {count}"
+
+msgid "+{percent}% walking speed"
+msgstr "+{percent}% prędkości ruchu"
+
+msgid "-{percent}% walking speed"
+msgstr "-{percent}% prędkości ruchu"
+
+msgid "for {seconds}"
+msgstr "przez {seconds}"
+
+msgid "Triggers after {after} kills instead of {before}"
+msgstr "Aktywuje się po zabójstwach: {after} zamiast {before}"
+
+msgid "Harvest walking speed: +{before}% -> +{after}%"
+msgstr "Prędkość ruchu żniwa: +{before}% -> +{after}%"
+
+msgid "Harvest duration: {before} -> {after}"
+msgstr "Czas trwania żniwa: {before} -> {after}"
+
+msgid "Every {count} trigger pulls"
+msgstr "Co tyle pociągnięć spustu: {count}"
+
+msgid "One hot salvo: +{percent}% total damage"
+msgstr "Jedna rozgrzana salwa: +{percent}% łącznych obrażeń"
+
+msgid "+{percent}% bullet speed, same range"
+msgstr "+{percent}% prędkości pocisków, ten sam zasięg"
+
+msgid "Hot salvo every {after} trigger pulls instead of {before}"
+msgstr "Rozgrzana salwa co {after} pociągnięć spustu zamiast {before}"
+
+msgid "Hot salvo damage: +{before}% -> +{after}%"
+msgstr "Obrażenia rozgrzanej salwy: +{before}% -> +{after}%"
+
+msgid "+{count} pellets per shot"
+msgstr "Śruciny na strzał: +{count}"
+
+msgid "+{count} bullets per shot"
+msgstr "Pociski na strzał: +{count}"
+
+msgid "{count} pellets per shot"
+msgstr "Śruciny na strzał: {count}"
+
+msgid "{count} bullets per shot"
+msgstr "Pociski na strzał: {count}"
+
+msgid "Same total damage, shared by {count} pellets"
+msgstr "Te same łączne obrażenia, podzielone na śruciny: {count}"
+
+msgid "Same total damage, shared by {count} bullets"
+msgstr "Te same łączne obrażenia, podzielone na pociski: {count}"
+
+msgid "+{percent}% total volley damage"
+msgstr "+{percent}% łącznych obrażeń salwy"
+
+msgid "-{percent}% total volley damage"
+msgstr "-{percent}% łącznych obrażeń salwy"
+
+msgid "{before} -> {after} damage per pellet"
+msgstr "Obrażenia na śrucinę: {before} -> {after}"
+
+msgid "{before} -> {after} damage per bullet"
+msgstr "Obrażenia na pocisk: {before} -> {after}"
+
+msgid "-{percent}% attack rate"
+msgstr "-{percent}% szybkości ataku"
+
+msgid "{before}s -> {after}s between attacks"
+msgstr "{before}s -> {after}s między atakami"
+
+msgid "+{percent}% damage"
+msgstr "+{percent}% obrażeń"
+
+msgid "-{percent}% damage"
+msgstr "-{percent}% obrażeń"
+
+msgid "{before} -> {after} per hit"
+msgstr "{before} -> {after} na trafienie"
+
+msgid "+{points}% critical hit chance"
+msgstr "+{points}% szansy na trafienie krytyczne"
+
+msgid "-{points}% critical hit chance"
+msgstr "-{points}% szansy na trafienie krytyczne"
+
+msgid "{before}% -> {after}% chance; critical hits deal +{bonus}% damage"
+msgstr "{before}% -> {after}% szansy; trafienia krytyczne zadają +{bonus}% obrażeń"
+
+msgid "Pierce +{count}: hits up to {total} enemies in a line"
+msgstr "Przebicie +{count}: trafia maksymalnie tylu wrogów w linii: {total}"
+
+msgid "Keeps {percent}% damage after each pierce"
+msgstr "Zachowuje {percent}% obrażeń po każdym przebiciu"
+
+msgid "Every pierce is used before any ricochet"
+msgstr "Każde przebicie jest zużywane przed rykoszetem"
+
+msgid "Damage kept per pierce: {before}% -> {after}%"
+msgstr "Zachowane obrażenia po przebiciu: {before}% -> {after}%"
+
+msgid "Ricochet +{count}: bounces to a new enemy within {distance}"
+msgstr "Rykoszet +{count}: odbija się do nowego wroga w promieniu {distance}"
+
+msgid "After every pierce is used; keeps {percent}% damage per bounce"
+msgstr "Po zużyciu wszystkich przebić; zachowuje {percent}% obrażeń na odbicie"
+
+msgid "Ricochet +{count}: up to {total} bounces"
+msgstr "Rykoszet +{count}: maksymalna liczba odbić: {total}"
+
+msgid "+{percent}% damage to enemies below {threshold}% health"
+msgstr "+{percent}% obrażeń wrogom poniżej {threshold}% zdrowia"
+
+msgid "Never an instant kill"
+msgstr "Nigdy nie zabija natychmiast"
+
+msgid "Wounded bonus: +{before}% -> +{after}% damage"
+msgstr "Premia przeciw rannym: +{before}% -> +{after}% obrażeń"
+
+msgid "Counts as wounded below {before}% -> {after}% health"
+msgstr "Ranny poniżej {before}% -> {after}% zdrowia"
+
+msgid "Shoves survivors back: +{value} knockback"
+msgstr "Odpycha ocalałych: +{value} odrzutu"
+
+msgid "Knockback {before} -> {after}"
+msgstr "Odrzut {before} -> {after}"
+
+msgid "A shoved enemy deals {damage} damage to the first enemy it hits"
+msgstr "Odepchnięty wróg zadaje {damage} obrażeń pierwszemu wrogowi, w którego uderzy"
+
+msgid "At most {count} impacts per shot"
+msgstr "Maksymalna liczba zderzeń na strzał: {count}"
+
+msgid "Impact damage {before} -> {after}"
+msgstr "Obrażenia zderzenia {before} -> {after}"
+
+msgid "{percent}% tighter spread: more pellets on one target"
+msgstr "Rozrzut węższy o {percent}%: więcej śrucin w jednym celu"
+
+msgid "{percent}% wider spread"
+msgstr "Rozrzut szerszy o {percent}%"
+
+msgid "{before} -> {after}"
+msgstr "{before} -> {after}"
+
+msgid "+{distance} range"
+msgstr "+{distance} zasięgu"
+
+msgid "-{distance} range"
+msgstr "-{distance} zasięgu"
+
+msgid "+{percent}% bullet speed"
+msgstr "+{percent}% prędkości pocisków"
+
+msgid "-{percent}% bullet speed"
+msgstr "-{percent}% prędkości pocisków"
+
+msgid "+{points}% chance of a follow-up volley"
+msgstr "+{points}% szansy na dodatkową salwę"
+
+msgid "The follow-up fires {percent}% of the pellets"
+msgstr "Dodatkowa salwa wystrzeliwuje {percent}% śrucin"
+
+msgid "{before}% -> {after}% chance"
+msgstr "{before}% -> {after}% szansy"
+
+msgid "+{distance} reach"
+msgstr "+{distance} zasięgu ataku"
+
+msgid "-{distance} reach"
+msgstr "-{distance} zasięgu ataku"
+
+msgid "+{angle} wider sweep"
+msgstr "+{angle} szerszy zamach"
+
+msgid "-{angle} narrower sweep"
+msgstr "-{angle} węższy zamach"
+
+msgid "Survivors bleed {percent}% of the hit over {seconds}"
+msgstr "Ocalali krwawią przez {seconds}, tracąc {percent}% trafienia"
+
+msgid "Bleed stack limit: {count}"
+msgstr "Limit ładunków krwawienia: {count}"
+
+msgid "A bleeding kill passes its remaining bleed to nearby enemies (up to {count}, within {distance})"
+msgstr "Zabity krwawiący wróg przekazuje pozostałe krwawienie pobliskim wrogom (maks. {count}, w promieniu {distance})"
+
+msgid "Bleed stack limit: {before} -> {after}"
+msgstr "Limit ładunków krwawienia: {before} -> {after}"
+
+msgid "Bleed per stack: {before}% -> {after}% of the hit"
+msgstr "Krwawienie na ładunek: {before}% -> {after}% trafienia"
+
+msgid "A bleeding kill passes its bleed to up to {after} enemies (was {before})"
+msgstr "Zabity krwawiący wróg przekazuje krwawienie maks. tylu wrogom: {after} (wcześniej {before})"
+
+msgid "Every {count} swings, one swing hits all around you"
+msgstr "Co tyle zamachów jeden trafia wszystko wokół ciebie: {count}"
+
+msgid "Whirlwind every {after} swings instead of {before}"
+msgstr "Wir co {after} zamachów zamiast {before}"
+
+msgid "Unlocks Sand Step: a {distance} dash every {seconds}"
+msgstr "Odblokowuje Piaskowy krok: zryw na {distance} co {seconds}"
+
+msgid "Sand Step recharges {seconds} faster"
+msgstr "Piaskowy krok odnawia się o {seconds} szybciej"
+
+msgid "Sand Step recharges {seconds} slower"
+msgstr "Piaskowy krok odnawia się o {seconds} wolniej"
+
+msgid "Cooldown {before}s -> {after}s"
+msgstr "Odnowienie {before}s -> {after}s"
+
+msgid "+{distance} Sand Step distance"
+msgstr "+{distance} dystansu Piaskowego kroku"
+
+msgid "-{distance} Sand Step distance"
+msgstr "-{distance} dystansu Piaskowego kroku"
+
+msgid "-{percent}% weapon hit damage"
+msgstr "-{percent}% obrażeń broni"
+
+msgid "+{percent}% attack rate (existing cap applies)"
+msgstr "+{percent}% szybkości ataku (obowiązuje dotychczasowy limit)"
+
+msgid "New infection timers are {percent}% shorter; minimum {seconds}s"
+msgstr "Nowe infekcje trwają o {percent}% krócej; minimum {seconds}s"
+
+msgid "New infection timers are {percent}% longer"
+msgstr "Nowe infekcje trwają o {percent}% dłużej"
+
+msgid "Further infected hits cost {after}s instead of {before}s"
+msgstr "Kolejne trafienia podczas infekcji kosztują {after}s zamiast {before}s"
+
+msgid "Separate from blessings: your {blessing} stays active"
+msgstr "Niezależne od błogosławieństw: {blessing} nadal działa"

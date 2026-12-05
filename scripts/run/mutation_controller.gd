@@ -71,4 +71,16 @@ func choose(token: int, id: StringName) -> void:
 
 func _present() -> void:
 	menu.present(run_state.mutations.options(player.get_stats().interval,
-		player.get_attack_interval_floor()), OFFER_TOKEN)
+		player.get_attack_interval_floor(), presentation_context()), OFFER_TOKEN)
+
+
+func presentation_context() -> Dictionary:
+	# Live, read-only values for the cards' before/after lines (see
+	# MutationState.options). Unblessed damage, so a running Desert Hunter
+	# blessing is not mistaken for part of the permanent change.
+	return {
+		"damage": float(player.get_unblessed_stats().damage),
+		"walk_speed": float(player.movement_speed) * run_state.mutations.multiplier(&"move_multiplier"),
+		"hit_penalty": run_state.get_extra_hit_penalty(),
+		"minimum_infection": run_state.rules.minimum_infection_seconds,
+	}

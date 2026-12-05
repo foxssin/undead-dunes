@@ -986,12 +986,15 @@ func _test_real_modal() -> void:
 	var ids: Array[StringName] = oasis.rewards.option_ids()
 	var token: int = oasis.rewards.token
 	var rng_state: int = oasis.rewards.rng.state
+	# Upgrade readability patch: the cards are ChoiceCards; their visible
+	# text is get_display_text() (Button.text stays empty by design).
 	var shown := 0
-	for button: Button in menu.choices:
-		if button.visible and not button.text.is_empty() and not button.text.contains("["):
+	for button: ChoiceCard in menu.choices:
+		var text: String = button.get_display_text()
+		if button.visible and not text.is_empty() and not text.contains("["):
 			shown += 1
 	check(ids.size() == 3 and shown == 3 and menu.offer_kinds == ids, "three readable cards, in offer order")
-	var english: String = menu.choices[0].text
+	var english: String = menu.choices[0].get_display_text()
 	# Reopen and language switches never redraw.
 	oasis.hide_modal()
 	oasis.open_modal()
@@ -1004,8 +1007,8 @@ func _test_real_modal() -> void:
 		check(oasis.rewards.token == token and oasis.rewards.option_ids() == ids and oasis.rewards.rng.state == rng_state,
 			"switching to %s never redraws or consumes the reward RNG" % locale)
 		if locale == "de":
-			check(menu.choices[0].text != english, "the cards re-render in German")
-	check(menu.choices[0].text == english, "English restored")
+			check(menu.choices[0].get_display_text() != english, "the cards re-render in German")
+	check(menu.choices[0].get_display_text() == english, "English restored")
 	# Invalid, stale and double clicks.
 	var claims: int = oasis.claims
 	oasis.choose(token + 7, ids[0])

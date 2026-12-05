@@ -7,7 +7,7 @@
 script = ExtResource("1_character")
 id = &"scattergunner"
 display_name = "Scattergunner"
-card_title = "Scattergunner\nShotgun (Medium)"
+card_title = "Scattergunner\nShotgun"
 menu_order = 1
 body_color = Color(0.7, 0.34, 0.14, 1)
 style_text = "Strength: Close-range burst damage\nWeakness: Slow, short-range shots"

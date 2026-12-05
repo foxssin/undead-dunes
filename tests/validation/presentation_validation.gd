@@ -844,15 +844,20 @@ func _test_menus_live_language() -> void:
 	var menu: Control = arena.upgrade_menu
 	var offer: Array = menu.offer_ids.duplicate()
 	var presents: int = menu.present_count
-	var card_text: String = menu.choices[0].text
+	# Upgrade readability patch: cards are ChoiceCards whose visible text
+	# lives in child labels; get_display_text() returns all of it (the old
+	# Button.text is intentionally empty). Same language/no-reroll checks.
+	var card_text: String = menu.choices[0].get_display_text()
+	check(not card_text.is_empty() and menu.choices[0].text.is_empty(), "upgrade card text lives in the card's labels")
 	gl.call("set_locale_now", "en_XA")
 	await frames(2)
-	check(menu.choices[0].text != card_text and menu.choices[0].text.contains("["), "upgrade card re-rendered in the new language")
+	check(menu.choices[0].get_display_text() != card_text and menu.choices[0].get_display_text().contains("["),
+		"upgrade card re-rendered in the new language")
 	check(menu.offer_ids == offer and menu.present_count == presents, "language change neither rerolls nor re-presents the offer")
 	check(menu.prompt_bar.get_verb_labels()[0].begins_with("["), "prompt verbs refresh live")
 	gl.call("set_locale_now", "en")
 	await frames(2)
-	check(menu.choices[0].text == card_text, "switching back restores identical English text")
+	check(menu.choices[0].get_display_text() == card_text, "switching back restores identical English text")
 	# Held confirm on opening: no accidental choice.
 	Input.action_press(&"ui_accept")
 	menu.present(arena.player, arena.level_ups.current_offer, 2, 0)
@@ -869,15 +874,15 @@ func _test_menus_live_language() -> void:
 	var token := model.create_offer(arena.run_state, arena.oasis.blessings, {"interval": 0.65, "interval_floor": 0.35, "walk_speed": 8.0})
 	var oasis: Control = arena.oasis_menu
 	oasis.present(model.options, token)
-	var oasis_text: String = oasis.choices[2].text
+	var oasis_text: String = oasis.choices[2].get_display_text()
 	var refreshes: int = oasis.refresh_count
 	gl.call("set_locale_now", "en_XA")
 	await frames(2)
-	check(oasis.choices[2].text != oasis_text and int(oasis.refresh_count) == refreshes + 1, "oasis gift re-rendered")
+	check(oasis.choices[2].get_display_text() != oasis_text and int(oasis.refresh_count) == refreshes + 1, "oasis gift re-rendered")
 	check(int(oasis.offer_token) == token and model.token == token and int(model.offers_created) == 1, "same frozen oasis offer (no reroll)")
 	gl.call("set_locale_now", "en")
 	await frames(1)
-	check(oasis.choices[2].text == oasis_text, "oasis English text restored")
+	check(oasis.choices[2].get_display_text() == oasis_text, "oasis English text restored")
 	oasis.hide()
 	# Toast and result screen.
 	arena.hud.show_toast(LocText.msg("Supplies found: +{xp} XP", {"xp": 5}))
@@ -1012,6 +1017,7 @@ func _test_layout_budget() -> void:
 	# (1280x720). A 640x480 window maps to a 1280x960 canvas with this
 	# project's canvas_items/expand stretch, so 1280x720 is the tighter case.
 	gl.call("set_locale_now", "en_XA")
+	var original_window: Vector2i = root.size
 	var arena: Node = await _new_arena(1)
 	arena.run_state.grant_bonus_level()
 	arena.check_level_up()
@@ -1019,14 +1025,39 @@ func _test_layout_budget() -> void:
 	var limit := Vector2(1280, 720)
 	var upgrade_panel: Control = arena.upgrade_menu.get_node("CenterContainer/PanelContainer")
 	_check_fits(upgrade_panel, limit, "upgrade menu")
-	_check_fits(arena.mutation.menu.choices[0].get_parent().get_parent().get_parent(), limit, "mutation menu")
-	_check_fits(arena.oasis_menu.choices[0].get_parent().get_parent().get_parent(), limit, "oasis menu")
+	# Upgrade readability patch: the oasis and mutation cards now sit in a
+	# bounded scroll column, so the panel is reached through get_panel()
+	# (the old fixed parent chain would stop at the column).
+	# These two menus are still HIDDEN and never opened here. Containers do
+	# not sort hidden children, so this measures the initial layout: the
+	# shared ChoiceModalLayout primes its wrap widths (ChoiceCard
+	# set_content_width / prime_wrap_width), and the hidden minimum must stay
+	# bounded too (it once ran away to 3987 / 1917 px: one character per
+	# line at width 0). The REAL populated visible menus are measured below.
+	_check_fits(arena.mutation.menu.get_panel(), limit, "mutation menu (hidden, never opened)")
+	_check_fits(arena.oasis_menu.get_panel(), limit, "oasis menu (hidden, never opened)")
 	var pause_panel: Control = arena.pause_menu.get_node("Center/Panel")
 	_check_fits(pause_panel, limit, "pause menu")
 	var options: Control = arena.pause_menu.options
 	_check_fits(options.get_node("Center/Panel"), limit, "options")
 	var controls: Control = options.controls_menu
 	_check_fits(controls.scroll.get_parent().get_parent().get_parent(), limit, "controls")
+	# Settled, visible, populated readable menus (pseudo locale): the open
+	# level-up modal of this arena, then a real mutation choice and a real
+	# oasis gift in their own arenas.
+	await _check_stable_choice_layout(arena.upgrade_menu, "upgrade menu", -1)
+	var mutation_arena: Node = await _new_choice_arena(1)
+	var mutation_open := await _open_mutation_modal(mutation_arena)
+	check(mutation_open, "pseudo locale: the real mutation modal opens")
+	if mutation_open:
+		await _check_stable_choice_layout(mutation_arena.mutation.menu, "mutation menu", 4)
+	var oasis_arena: Node = await _new_choice_arena(0)
+	var oasis_open := await _open_oasis_modal(oasis_arena)
+	check(oasis_open, "pseudo locale: the real oasis modal opens")
+	if oasis_open:
+		await _check_stable_choice_layout(oasis_arena.oasis_menu, "oasis menu", oasis_arena.oasis.rewards.option_ids().size())
+	_set_window(original_window)
+	paused = false
 	gl.call("set_locale_now", "en")
 	await frames(1)
 
@@ -1034,3 +1065,206 @@ func _test_layout_budget() -> void:
 func _check_fits(panel: Control, limit: Vector2, label: String) -> void:
 	var minimum := panel.get_combined_minimum_size()
 	check(minimum.x <= limit.x and minimum.y <= limit.y, "%s fits 1280x720 in pseudo locale (%s)" % [label, minimum])
+
+
+# ------------------------------------------------- stable readable layouts --
+# A readable choice modal (ChoiceModalLayout) is measured only once it is
+# VISIBLE, POPULATED and SETTLED: its panel minimum size must be identical on
+# SETTLE_STABLE_FRAMES consecutive frames within SETTLE_MAX_FRAMES. Then, at
+# 1280x720 and 640x480 (a 1280x960 canvas): the panel minimum fits 1280x720
+# (and the canvas), panel/header/footer are on screen, the card column is
+# bounded, every visible card keeps every row of its view (no dropped text)
+# at full wrapped height inside the card, and every enabled card scrolls
+# fully into view when focused. Repeated redraws (language round trips) and
+# repeated resizes must reproduce the exact same minimum size and line
+# counts (stable wrapping, no minimum-size runaway).
+
+const SETTLE_STABLE_FRAMES := 3
+const SETTLE_MAX_FRAMES := 30
+const STABLE_SIZES := [Vector2i(1280, 720), Vector2i(640, 480)]
+const FLOW_OASIS := 5
+const FLOW_MUTATION := 7
+
+
+func _set_window(size: Vector2i) -> void:
+	if DisplayServer.get_name() != "headless":
+		DisplayServer.window_set_size(size)
+	root.size = size
+
+
+func _new_choice_arena(character: int) -> Node:
+	# A paused, fixed-seed arena (no spawns) for opening a modal through the
+	# real controllers.
+	paused = false
+	session.selected_character = character
+	session.selected_mode = 0
+	var arena: Node = (load(ARENA_SCENE) as PackedScene).instantiate()
+	arena.set("travel_fade_seconds", 0.0)
+	for property in ["upgrade_seed", "loot_seed", "spawn_seed", "boss_seed", "oasis_seed", "area_seed"]:
+		arena.set(property, 4343)
+	change_scene_to_node(arena)
+	await frames(4)
+	paused = true
+	arena.director.spawning_enabled = false
+	arena.player.set_physics_process(false)
+	arena.run_state.immunity_remaining = 9999.0
+	root.gui_release_focus()
+	return arena
+
+
+func _open_mutation_modal(arena: Node) -> bool:
+	var state: RunState = arena.run_state
+	state.immunity_remaining = 0.0
+	if state.register_hit() != RunState.HIT_INFECTED:
+		return false
+	state.immunity_remaining = 9999.0
+	state.collect_cure()
+	arena.notify_infection_cleared()
+	await frames(4)
+	return int(arena.flow_state) == FLOW_MUTATION and bool(arena.mutation.menu.visible)
+
+
+func _open_oasis_modal(arena: Node) -> bool:
+	if int(arena.flow_state) != FLOW_PLAYING:
+		return false
+	if not is_instance_valid(arena.oases.site) and not bool(arena.oases.debug_spawn_now()):
+		return false
+	arena.player.global_position = arena.oases.site.global_position + Vector3(0.6, 0.0, 0.0)
+	arena.oasis.advance_channel(2.0)
+	await frames(4)
+	return int(arena.flow_state) == FLOW_OASIS and bool(arena.oasis_menu.visible)
+
+
+func _settle(menu: Control) -> Dictionary:
+	var panel: Control = menu.get_panel()
+	var last := Vector2(-1.0, -1.0)
+	var stable := 0
+	var waited := 0
+	while waited < SETTLE_MAX_FRAMES:
+		await process_frame
+		waited += 1
+		var now := panel.get_combined_minimum_size()
+		stable = stable + 1 if now.is_equal_approx(last) else 0
+		last = now
+		if stable >= SETTLE_STABLE_FRAMES:
+			return {"settled": true, "frames": waited, "minimum": now}
+	return {"settled": false, "frames": waited, "minimum": last}
+
+
+func _choice_cards(menu: Control) -> Array[ChoiceCard]:
+	var result: Array[ChoiceCard] = []
+	for card: Variant in menu.choices:
+		if card is ChoiceCard and (card as ChoiceCard).visible:
+			result.append(card as ChoiceCard)
+	return result
+
+
+func _layout_snapshot(menu: Control) -> Dictionary:
+	# Minimum size, bounded column height and per-label wrapped line counts.
+	var layout: ChoiceModalLayout = menu.layout
+	var lines: Array = [layout.info_label.get_line_count(), layout.context_label.get_line_count()]
+	for card in _choice_cards(menu):
+		for label: Label in card.get_text_controls():
+			lines.append(label.get_line_count())
+	return {"minimum": menu.get_panel().get_combined_minimum_size(), "scroll": layout.scroll.custom_minimum_size,
+		"lines": lines}
+
+
+func _same_layout(a: Dictionary, b: Dictionary) -> bool:
+	return (a["minimum"] as Vector2).is_equal_approx(b["minimum"]) and (a["scroll"] as Vector2).is_equal_approx(b["scroll"]) \
+		and a["lines"] == b["lines"]
+
+
+func _check_visible_choice_layout(menu: Control, tag: String, expected_cards: int) -> void:
+	var layout: ChoiceModalLayout = menu.layout
+	var canvas_size: Vector2 = menu.get_viewport_rect().size
+	var canvas := Rect2(Vector2.ZERO, canvas_size).grow(1.0)
+	var panel: Control = menu.get_panel()
+	var minimum := panel.get_combined_minimum_size()
+	# The 1280x720 pseudo-locale limit of this suite holds at EVERY window
+	# size (a 640x480 window has a taller 1280x960 canvas; the panel is
+	# capped at the 720 px reference height and scrolls instead).
+	var limit := Vector2(minf(canvas_size.x, 1280.0), minf(canvas_size.y, 720.0))
+	check(menu.visible and minimum.x <= limit.x and minimum.y <= limit.y,
+		"%s: the visible populated panel minimum fits 1280x720 and the canvas (%s in %s)" % [tag, minimum, limit])
+	check(canvas.encloses(panel.get_global_rect()) and canvas.encloses(layout.header.get_global_rect())
+		and canvas.encloses(layout.footer.get_global_rect()), "%s: panel, header and prompt footer on screen" % tag)
+	check(layout.scroll.size.y <= canvas_size.y and layout.scroll.custom_minimum_size.y <= canvas_size.y
+		and canvas.encloses(layout.scroll.get_global_rect()), "%s: the card column is bounded (%.0f px)" % [tag, layout.scroll.size.y])
+	var cards := _choice_cards(menu)
+	if expected_cards > 0:
+		check(cards.size() == expected_cards, "%s: %d visible cards (%d)" % [tag, expected_cards, cards.size()])
+	else:
+		check(cards.size() >= 1, "%s: at least one visible card (%d)" % [tag, cards.size()])
+	var complete := true
+	var full_height := true
+	for card in cards:
+		var rows: Array = card.view.get("rows", [])
+		var labels := card.get_row_labels()
+		if labels.size() != rows.size() or card.title_label.text.is_empty():
+			complete = false
+		for index in range(mini(labels.size(), rows.size())):
+			if labels[index].text != String((rows[index] as Dictionary).get("text", "")) or labels[index].text.is_empty():
+				complete = false
+		var card_rect := card.get_global_rect().grow(1.0)
+		for label: Label in card.get_text_controls():
+			var rect := label.get_global_rect()
+			if not card_rect.encloses(rect) or rect.size.y + 1.0 < label.get_combined_minimum_size().y:
+				full_height = false
+				print("  %s clipped: %s %s in %s" % [tag, label.text, rect, card_rect])
+	check(complete, "%s: every card shows its title and every row of its view (no dropped text)" % tag)
+	check(full_height, "%s: every card line keeps its full wrapped height inside its card" % tag)
+
+
+func _check_cards_reachable(menu: Control, tag: String) -> void:
+	var layout: ChoiceModalLayout = menu.layout
+	var reachable := true
+	var focused := 0
+	for card in _choice_cards(menu):
+		if card.disabled:
+			continue
+		card.grab_focus()
+		await frames(3)
+		focused += 1
+		if not layout.scroll.get_global_rect().grow(1.0).encloses(card.get_global_rect()) or not card.has_focus():
+			reachable = false
+			print("  %s unreachable: %s %s in %s" % [tag, card.name, card.get_global_rect(), layout.scroll.get_global_rect()])
+	check(reachable and focused >= 1, "%s: every enabled card (%d) scrolls fully into view when focused" % [tag, focused])
+
+
+func _check_stable_choice_layout(menu: Control, label: String, expected_cards: int) -> void:
+	var baselines := {}
+	for size: Vector2i in STABLE_SIZES:
+		_set_window(size)
+		var settled: Dictionary = await _settle(menu)
+		var tag := "%s pseudo %dx%d" % [label, size.x, size.y]
+		check(bool(settled["settled"]), "%s: the layout settles (minimum %s after %d frames)"
+			% [tag, settled["minimum"], int(settled["frames"])])
+		_check_visible_choice_layout(menu, tag, expected_cards)
+		await _check_cards_reachable(menu, tag)
+		baselines[size] = _layout_snapshot(menu)
+	# Repeated redraw: language round trips re-render the same choices.
+	for size: Vector2i in STABLE_SIZES:
+		_set_window(size)
+		await _settle(menu)
+		var redraw_stable := true
+		for round_index in range(3):
+			gl.call("set_locale_now", "en")
+			await frames(2)
+			gl.call("set_locale_now", "en_XA")
+			await _settle(menu)
+			if not _same_layout(_layout_snapshot(menu), baselines[size]):
+				redraw_stable = false
+				print("  %s redraw %d: %s vs %s" % [label, round_index, _layout_snapshot(menu), baselines[size]])
+		check(redraw_stable, "%s pseudo %dx%d: repeated redraws keep the same size and wrapping" % [label, size.x, size.y])
+	# Repeated resize between the two windows.
+	var resize_stable := true
+	for round_index in range(3):
+		for size: Vector2i in STABLE_SIZES:
+			_set_window(size)
+			await _settle(menu)
+			if not _same_layout(_layout_snapshot(menu), baselines[size]):
+				resize_stable = false
+				print("  %s resize %d %s: %s vs %s" % [label, round_index, size, _layout_snapshot(menu), baselines[size]])
+	check(resize_stable, "%s pseudo: repeated 1280x720 / 640x480 resizes reproduce the same layout (no runaway)" % label)
+	_check_visible_choice_layout(menu, "%s pseudo after resizes" % label, expected_cards)

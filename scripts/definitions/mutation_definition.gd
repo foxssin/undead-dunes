@@ -13,6 +13,9 @@ extends Resource
 @export var attack_rate_multiplier: float = 1.0
 @export var infection_duration_multiplier: float = 1.0
 @export var extra_hit_penalty_add: float = 0.0
+# Optional choice-card artwork (presentation only; see ChoiceArtwork). Empty
+# keeps the card's framed artwork area EMPTY. Never read by gameplay.
+@export var artwork: Texture2D
 
 
 func multiplier(field: StringName) -> float:

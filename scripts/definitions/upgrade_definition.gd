@@ -75,6 +75,11 @@ enum Category { OFFENSE, UTILITY, MASTERY }
 @export var enabled_in_runs: bool = true
 # Stat name (String) -> PackedFloat32Array of total values for ranks 1..max.
 @export var rank_values: Dictionary = {}
+# Optional card artwork (presentation only, like CharacterDefinition.portrait).
+# Empty keeps the level-up card's framed artwork area EMPTY; an artist can
+# assign a Texture2D here in the Inspector, or override it by this card's id
+# in data/ui/choice_artwork.tres (ChoiceArtwork). Never read by gameplay.
+@export var artwork: Texture2D
 
 @export_group("Mastery (uncapped)")
 # Only used when max_rank is 0. Every listed stat receives

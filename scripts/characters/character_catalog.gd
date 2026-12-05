@@ -30,8 +30,8 @@ static func get_definition(index: int) -> CharacterDefinition:
 
 static func get_menu_order() -> Array[int]:
 	# Gameplay IDs sorted by each definition's menu_order. With the shipped
-	# data this is [0, 2, 1]: Gunslinger (Easy), Scattergunner (Medium),
-	# Desert Reaper (Hard). A simple insertion sort keeps equal menu_order
+	# data this is [0, 2, 1]: Gunslinger, Scattergunner, Desert Reaper.
+	# A simple insertion sort keeps equal menu_order
 	# values in catalog order, so the result is stable and predictable.
 	var order: Array[int] = []
 	for id in range(DEFINITIONS.size()):

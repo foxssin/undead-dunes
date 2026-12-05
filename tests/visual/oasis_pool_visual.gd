@@ -203,11 +203,12 @@ func _cards(set_name: String, weights: Dictionary, locale: String, suffix: Strin
 	var clean := true
 	var inside := true
 	var area := Rect2(Vector2.ZERO, menu.size)
-	for button: Button in menu.choices:
+	for button: ChoiceCard in menu.choices:
 		if not button.visible:
 			continue
 		visible += 1
-		var text := button.text
+		# Upgrade readability patch: ChoiceCard text lives in its labels.
+		var text: String = button.get_display_text()
 		if text.is_empty() or text.contains("{") or text.contains("}") or text.contains("["):
 			clean = false
 			print("  card text: ", text)
@@ -216,7 +217,8 @@ func _cards(set_name: String, weights: Dictionary, locale: String, suffix: Strin
 	check(visible == 3, "%s: three cards" % label)
 	check(clean, "%s: no empty card, placeholder or bracketed button text" % label)
 	check(inside, "%s: every card lies inside the screen" % label)
-	var panel: Control = menu.choices[0].get_parent().get_parent().get_parent()
+	# The cards now sit in a bounded scroll column: measure the real panel.
+	var panel: Control = menu.get_panel()
 	var minimum := panel.get_combined_minimum_size()
 	check(minimum.x <= LIMIT.x and minimum.y <= LIMIT.y, "%s: the panel fits 1280x720 logical (%s)" % [label, minimum])
 	check(menu.prompt_bar != null and menu.prompt_bar.is_visible_in_tree(), "%s: the live prompt bar is shown" % label)

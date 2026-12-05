@@ -58,6 +58,7 @@ All of these use `--headless --audio-driver Dummy`:
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/oasis_pool.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/enemy_obstacle_avoidance.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/resonance_item_pickups.gd
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/upgrade_readability.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/validation/combat_identity_validation.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/validation/presentation_validation.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/validation/controls_rumble_validation.gd
@@ -90,6 +91,7 @@ All of these use `--headless --audio-driver Dummy`:
 | `regression/oasis_pool.gd` | `OASIS POOL checks=N failures=M` |
 | `regression/enemy_obstacle_avoidance.gd` | `ENEMY OBSTACLE AVOIDANCE checks=N failures=M` (plus informational `root cause`, `eligibility`, `sealed`, `head-on`, `stress` (closed ring, ring with gaps, saturated) and `cistern crowd` lines) |
 | `regression/resonance_item_pickups.gd` | `RESONANCE ITEM PICKUPS checks=N failures=M` |
+| `regression/upgrade_readability.gd` | `UPGRADE READABILITY checks=N failures=M` |
 | `validation/combat_identity_validation.gd` | `COMBAT IDENTITY VALIDATION checks=N failures=M` |
 | `validation/presentation_validation.gd` | `PRESENTATION VALIDATION passed=N failed=M` |
 | `validation/controls_rumble_validation.gd` | `CONTROLS RUMBLE VALIDATION passed=N failed=M` |
@@ -171,6 +173,7 @@ Run these without `--headless`. Captures go to `res://tests/output/<suite>/` (gi
 <godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/oasis_pool_visual.gd [-- --out=<folder>]
 <godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/enemy_obstacle_avoidance_visual.gd [-- --out=<folder>]
 <godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/resonance_item_pickups_visual.gd [-- --out=<folder>]
+<godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/upgrade_readability_visual.gd [-- --out=<folder>]
 ```
 
 `resonance_item_pickups_visual.gd` captures, over real paused arenas with fixed seeds and explicitly placed items (no combat or loot RNG): Resonance with three Mutation Shards, an ordinary Cure, a reward (boss-source) Cure and a gland at 4.5 - 6.5 m before, during (three fixed steps: every item mid-flight with its pixel shadow) and after the pull (`mixed_before.png`, `mixed_during.png`, `mixed_after.png`, everything collected through the normal paths); a full healthy pouch where shards and the gland fly but both Cures stay (`full_before.png`, `full_during.png`, `full_after.png`); a flight frozen behind the pause menu (`paused.png`) and the buff expiring mid-flight (`expired.png`). Every capture prints its real counters (`info:` lines) and every claim is asserted, headless too. It prints `RESONANCE ITEM PICKUPS VISUAL captures=N checks=N failures=M`.
@@ -812,6 +815,109 @@ the former fixed three cards or the former Supplies 25 % / Swift Sands 10 %
 ```
 
 Expected summary: `OASIS POOL checks=N failures=0`.
+
+## Upgrade readability regression
+
+`tests/regression/upgrade_readability.gd` (headless; pure presentation
+models first, then real composed arenas under all four persistence leases;
+the real input/locale/audio/progress files are compared by SHA-256) covers
+the readable level-up, oasis and mutation cards
+(`scripts/ui/menus/choice_card.gd`, `choice_modal_layout.gd`,
+`scripts/upgrades/upgrade_presentation.gd`, `scripts/definitions/choice_artwork.gd`):
+
+- **Numbers:** locale-aware `LocText.format_number` (decimal comma in German
+  and Polish, grouping from five digits, trimmed zeros, no `-0`) and the
+  adaptive percent precision that never prints a false `+0%`.
+- **Whole catalog:** every shipped rank of every Gunslinger, Scattergunner and
+  Desert Reaper card plus Dune Sight and Dune Mastery (rank 1 and rank
+  10,001) is described from the real `stats` / `stats_after` values: a
+  benefit row, exactly one primary row, no stat keys, `off`, raw `x1.25`
+  multipliers, placeholders or generic fallback lines; NEW and
+  `Next rank: r/max` correct; a smaller interval/cooldown/N is a benefit;
+  German and Polish rows use the decimal comma.
+- **Examples:** the approved Soul Harvest / Long Reach / Sharpened Edge cards
+  (also `2.5 -> 2.8 per hit` with Infected Arm), the relative next-rank
+  percentage (`+11%`, not the cumulative 24%), the Quickdraw rate gain, a
+  capped Quickdraw rank under Fevered Body, Split Shot / Extra Pellets volley
+  sharing, Heavy Impact new and derived from Buckshot, Deadeye points, Hot
+  Barrel, Sand Step over the free base dash, Bleeding Edge, Execution,
+  Pierce, Ricochet, Breach Shot, Double Blast, Tight Choke, Long Shells,
+  Whirlwind, Dune Sight and a Desert Hunter-blessed card; `describe()` changes
+  no rank, stats object or RNG.
+- **Artwork:** every stable id has no texture by default; a test texture is
+  found by id only (the table overrides the definition's own field); upgrade,
+  oasis and mutation ids never collide.
+- **Characters:** card titles without `(Easy)` / `(Medium)` / `(Hard)` in
+  EN/DE/PL, the two-line heading, ids and menu order unchanged.
+- **Oasis and mutation models:** Offering cost and benefit tones, a
+  replacement (cost) versus a refresh (condition), Resonant Water beside a
+  running blessing, the full-pouch Spring, a grouped late Supplies bundle with
+  the frozen integer unchanged, German previews; mutation gains green and
+  costs red with real before/after values, a partly capped Fevered Body,
+  Remain Human neutral, unchanged mutation values.
+- **Real modals:** the level-up modal (header, whole-card input, empty
+  frames, one marker, hidden reroll slot, keyboard / PlayStation Cross / Xbox
+  A glyphs, EN/DE/PL at 640x480, 1280x720 and 1920x1080 without reroll,
+  re-arming or choice, bounded layout with every card reachable, a test
+  texture by id, one deliberate choice applying the previewed 3.3 m); input
+  safety (a held shot, a rapid triple click, the queued next level re-armed,
+  a held confirm, XP and level unchanged); the intentional bonus level is
+  checked explicitly (it awards exactly the rest of the XP bar) and the
+  locale/resize/focus invariants (RNG, pending choices, XP, ranks, clock,
+  offer, present_count, arming) are baselined AFTER the modal opened; at
+  1280x720 the panel uses about 80 percent of the canvas and the primary
+  benefit is larger than the title and body rows; edge layouts (a disabled
+  card with its reason, two cards without a dead focus target, MAX LEVEL with
+  an ELIGIBLE rank-400 Mastery showing its tiny real gain, and a separate
+  rank-250,000 Mastery that the existing approximate stat comparison
+  classifies `no_effect`, shown disabled with its reason and no invented
+  gain, both at three sizes); the oasis modal (cost/replacement
+  rows, frozen token across languages and sizes, held confirm, the Offering
+  trading exactly one Cure for one level); the full pouch with two cards and
+  the same-blessing refresh; the mutation modal (four reachable cards incl.
+  Remain Human, downsides never smaller than gains, a confirm held from
+  before the modal and a confirm held across the mutation into the queued
+  level-up both pick nothing); Remain Human by keyboard at 640x480.
+
+```
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/upgrade_readability.gd
+```
+
+Expected summary: `UPGRADE READABILITY checks=N failures=0`.
+
+`tests/visual/upgrade_readability_visual.gd` (rendering device for PNGs; its
+checks also run headless) captures the approved Reaper cards, Gunslinger
+Hot Barrel / Split Shot / Deadeye, Shotgun Extra Pellets / Heavy Impact /
+Buckshot, the oasis (Offering, Ward replacing Desert Hunter, Resonant Water),
+a full pouch, the four mutation cards and one Inspector-style test texture
+in EN/DE/PL at 640x480, 1280x720 and 1920x1080 with keyboard prompts plus
+PlayStation and Xbox at 1280x720, checking the panel at about 80 percent of
+the canvas width in every scene; the level-up scenes verify the intentional
+bonus-level XP grant explicitly and baseline their capture invariants after
+the modal opened. It prints `info:` lines with every card's
+rows and `UPGRADE READABILITY VISUAL captures=N checks=N failures=M`.
+
+```
+<godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/upgrade_readability_visual.gd [-- --out=<folder>]
+```
+
+Intentionally changed expectations in older suites (upgrade readability
+patch, commented in each suite): the cards are `ChoiceCard`s whose text
+lives in child labels, so `presentation_validation.gd`, `oasis_pool.gd` and
+`oasis_pool_visual.gd` read `get_display_text()` instead of `Button.text`
+(same re-render / no-reroll / readable-card assertions), and the oasis and
+mutation panels are measured through `get_panel()` because the cards now sit
+in a bounded scroll column; `five_skill_builds.gd` reads `MAX LEVEL` through
+`upgrade_menu.get_header_text()` (it is now the header status badge).
+`presentation_validation.gd` `_test_layout_budget` keeps its 1280x720
+pseudo-locale (+35 %) limits for every panel (including the hidden, never
+opened mutation/oasis menus, whose initial minimum is now bounded by the
+layout's wrap-width priming) and ADDS settled, visible, populated coverage of
+the level-up, a real mutation (four cards) and a real oasis modal at
+1280x720 and 640x480: settling within 30 frames, the canvas bound, the
+bounded card column, no dropped rows, full wrapped heights, every enabled
+card reachable, and identical minimum size / line counts after three
+language round trips and three 1280x720 / 640x480 resize cycles.
 
 ## Enemy obstacle avoidance regression
 

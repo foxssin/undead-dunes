@@ -18,6 +18,12 @@ extends "res://scripts/ui/menus/oasis_reward_menu.gd"
 var tokens_seen: Array[int] = []
 
 
+func _build() -> void:
+	# Keeps its previous plain card layout (the readable choice-card frame of
+	# the base class is for the oasis and mutation choices only).
+	_build_plain_cards()
+
+
 func present_offer(view: Dictionary) -> void:
 	heading_source = view.get("heading", "")
 	info_source = view.get("info", [])

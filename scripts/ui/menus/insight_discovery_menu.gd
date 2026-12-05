@@ -12,6 +12,12 @@ extends "res://scripts/ui/menus/oasis_reward_menu.gd"
 # which is always allowed, so this modal can never trap the player.
 
 
+func _build() -> void:
+	# Keeps its previous plain card layout (the readable choice-card frame of
+	# the base class is for the oasis and mutation choices only).
+	_build_plain_cards()
+
+
 func present_discovery(model: InsightDiscoveryModel, state: RunState,
 		area: StringName, point: Vector3, permission: String = "") -> void:
 	heading_source = String(model.pending.get("title", "ECHO"))

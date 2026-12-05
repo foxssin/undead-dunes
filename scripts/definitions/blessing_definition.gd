@@ -68,6 +68,9 @@ var kind: int = KIND_MOVE_SPEED
 @export_range(0.0, 6.0, 0.5) var immunity_seconds: float = 0.0
 # Optional flavour line shown under the numbers on the reward card.
 @export var flavor: String = ""
+# Optional reward-card artwork (presentation only; see ChoiceArtwork). Empty
+# keeps the card's framed artwork area EMPTY. Never read by gameplay.
+@export var artwork: Texture2D
 
 # Absolute limits, independent of data.
 const HARD_MAX_BONUS := 0.5
@@ -96,6 +99,7 @@ func sanitized() -> BlessingDefinition:
 		copy.charges = 0
 		copy.immunity_seconds = 0.0
 	copy.flavor = flavor
+	copy.artwork = artwork
 	return copy
 
 

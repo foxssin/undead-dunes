@@ -3,7 +3,7 @@
 A **Bullet Heaven** (survivor-like) game made as a university team project in Godot 4. You fight waves of desert zombies on an endless sand plain. The world is top-down 3D: the player and enemies are `CharacterBody3D` nodes on the X/Z plane, viewed from a tilted camera.
 
 - **Modes:** *Endless* with recurring boss events and every optional event, and *Survive 5 Min* (Timed Survival). Timed Survival has its own authored timeline instead of the Endless optional events (no Cistern/quicksand, no oasis, no Insight sites or Insight (Dune Sight) upgrades, no Forgotten Shelter, no optional summon): a Runner ring at 1:30, an optional Cursed Obelisk at 2:30, a Carrion Vulture wave at 3:45 and the Dune Abomination finale at 5:00. Only the genuine finale kill wins (never the timer alone); it secures the victory and lets you open the finale reward chest before the result. See [Timed Survival events and finale](#timed-survival-events-and-finale). Its ordinary spawn stages, income and mixture advance on a director pacing clock at twice the active time: 60 s of Survival spawns like 120 s of Endless, from the same initial rate. Enemy health, elites, XP and the run clock keep real time. One `RunModePolicy` (`scripts/run/run_mode_policy.gd`) holds these rules.
-- **Characters**, in menu order: Gunslinger (Pistol, Easy), Scattergunner (Shotgun, Medium), Desert Reaper (Scythe, Hard).
+- **Characters**, in menu order: Gunslinger (Pistol), Scattergunner (Shotgun), Desert Reaper (Scythe).
 - **Input and language:** keyboard/mouse and PC gamepads (Xbox, PlayStation, Nintendo, Steam-style or generic button prompts), rebindable controls, and an English text catalog prepared for more languages. See [Controllers and input](#controllers-and-input) and [Localization](#localization).
 - **Infection instead of HP:** the first zombie hit starts a 30 s countdown. Each later infection in the same run starts 3 s shorter, down to 5 s. Another hit while infected removes 5 s. Every accepted hit gives 2 s of immunity. You can carry **1 Cure**. A carried Cure is used automatically by the hit that would infect you. Picking one up while infected heals you at once.
 - **Progression:** every kill drops its XP as a small **Mutation Shard** where the enemy fell; walk within 1.75 m and it flies into you (no button). A rare **Resonance Gland** drop widens that to 7 m for 30 seconds and also pulls usable Cures and other glands to you. See [Mutation Shards](#mutation-shards) and [Resonance Gland](#resonance-gland). Each level up offers a choice of up to 3 upgrade cards. A run builds at most **five** skills; once they are maxed the HUD shows `MAX LEVEL` and further level-ups offer the endless *Dune Mastery* reward.
@@ -145,7 +145,7 @@ To edit an existing character, open its `.tres` in the FileSystem dock and chang
 1. In the FileSystem dock, duplicate an existing file, for example `gunslinger.tres` → `dust_ranger.tres`.
 2. In the Inspector, set:
    - `id`: a new, stable `StringName`, for example `dust_ranger`. Upgrades refer to this.
-   - `display_name`, `card_title`: two lines, for example `Dust Ranger\nRifle (Medium)`.
+   - `display_name`, `card_title`: two lines (name, weapon), for example `Dust Ranger\nRifle`.
    - `style_text`: the strength and weakness lines.
    - `body_color`, `menu_order`, `weapon`.
    - *Presentation*: leave `uses_scene_sprite` off to use the coloured capsule and the visible weapon model. Assign your own `sprite_frames` (with `walk_up/down/left/right`) for sprite art; `hide_weapon_with_sprite` hides the code-built weapon when the art draws one. Only the Gunslinger uses the shared scene's sprite sheet today.
@@ -233,9 +233,13 @@ Valid stat keys are the entries of `WeaponStats.STAT_RULES`. Each key also has a
 - **Timed Survival** excludes every card whose stats include `insight_rank` (Dune Sight) through `RunModePolicy`, not through ID checks.
 - `UpgradeCatalog.validate()` returns a list of data mistakes: duplicate IDs, unknown stats, wrong array lengths, bad prerequisites. Nothing in the repo calls it automatically.
 
+**Readable level-up cards.** The level-up, oasis and mutation modals share one compact layout ([`ChoiceModalLayout`](scripts/ui/menus/choice_modal_layout.gd) + [`ChoiceCard`](scripts/ui/menus/choice_card.gd)): an empty artwork frame on the left, then the title, a `NEW` badge for an unowned skill, `Next rank: 1/3` and a few plain-language rows in green (benefit), orange-red (drawback or cost), sand (condition) or ivory (context). The level-up rows come from [`UpgradePresentation`](scripts/upgrades/upgrade_presentation.gd), which compares the real `UpgradeState.stats` with `stats_after(id)`; it never computes balance itself, so caps, mutations, blessings and shared volley damage are always shown as the game applies them (for example `+11% attack rate` / `0.45s -> 0.405s between attacks`, `+0.3 m reach` / `3.0 m -> 3.3 m`). German and Polish use the decimal comma.
+
+**Card artwork (optional, none shipped).** Assign a `Texture2D` to an upgrade's, blessing's or mutation's `artwork` field in the Inspector, or add an entry keyed by the stable id to [`data/ui/choice_artwork.tres`](data/ui/choice_artwork.tres) (the only place for the six instant oasis gifts and *Remain Human*). Without a texture the frame stays empty, like the character portraits.
+
 **A new stat** needs code. Add it to:
 - `STAT_RULES`;
-- a field and a line in `_apply_modifiers()`, plus a `DISPLAY` entry, all in `weapon_stats.gd`;
+- a field and a line in `_apply_modifiers()`, plus a `DISPLAY` entry, all in `weapon_stats.gd` (and, for a plain-language card row, a group in `UpgradePresentation`; otherwise the card shows the generic `Stat: a -> b` line);
 - if it belongs to an attack snapshot, a field and a copy in `AttackPayload.from_stats()`. Utility values used directly by Player do not need an attack-payload field.
 
 It also needs a **consumer** in Player, a run controller, bullet or enemy code that actually uses the value. Only naming a property does nothing.

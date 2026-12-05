@@ -30,12 +30,29 @@ extends Control
 # here. A language change re-renders the SAME stored options and token
 # (refresh_texts): no reroll, no new arming, no extra present_count. Held
 # controller buttons/triggers count as "held" too (GameInput). Up/Down wrap
-# between enabled cards only, and a PromptBar shows the live buttons.
+# between enabled cards only, and PromptBars show the live buttons.
 #
-# LAYOUT
-# Built in code (no extra scene file) in the existing brown/gold style of
-# the upgrade menu with an oasis-cyan heading. Cards are 500 x 78 px minimum
-# with wrapped text, so the panel fits 1280x720 and the 640x480 minimum.
+# LAYOUT (upgrade readability patch)
+# The oasis and the inherited MUTATION menu use the shared readable frame
+# (ChoiceModalLayout + ChoiceCard): oasis-cyan heading and selection, a
+# PAUSED badge, compact stacked cards with an EMPTY artwork frame, left-
+# aligned rows coloured by their TONE, a bounded scroll area so every card
+# (also the mutation menu's fourth, Remain Human) stays reachable and the
+# focused card is scrolled into view, and the live prompt footer.
+# Row tones come from the option's own "tones" array (parallel to "lines";
+# OasisRewardModel / MutationState already know which line is a benefit, a
+# cost, a condition or context); a missing tone is neutral. card_views keeps
+# the last rendered views as the structured test seam.
+# The INSIGHT discovery and IDENTITY encounter menus also inherit this script
+# but keep their previous plain card layout (_build_plain_cards); this patch
+# does not change them.
+#
+# ARTWORK
+# A card's empty left frame can show an optional texture by the option's
+# STABLE id: `artwork` (ChoiceArtwork; defaults to
+# data/ui/choice_artwork.tres) first, then the definition's own `artwork`
+# (BlessingDefinition; MutationDefinition in the mutation menu). Instant
+# gifts have no definition: only the table can give them art.
 # ---------------------------------------------------------------------------
 
 signal reward_chosen(offer_token: int, kind: StringName)
@@ -54,12 +71,19 @@ const INFO_COLOR := Color(1.0, 0.83, 0.49)
 const TEXT_COLOR := Color(1.0, 0.94, 0.82)
 const DISABLED_TEXT_COLOR := Color(0.58, 0.53, 0.46)
 
+# Optional artwork overrides by stable option id (see ARTWORK).
+@export var artwork: ChoiceArtwork
+
 var heading: Label
 var info_label: Label
 var choices: Array[Button] = []
+# The readable frame (null for the plain Insight/identity layout).
+var layout: ChoiceModalLayout = null
 # The offer currently shown: its token and the option kind per card slot.
 var offer_token: int = 0
 var offer_kinds: Array[StringName] = []
+# The last rendered card views (readable layout only), index = card slot.
+var card_views: Array[Dictionary] = []
 var selection_submitted := false
 # Diagnostics for validation.
 var present_count: int = 0
@@ -69,7 +93,7 @@ var _armed_after_msec: int = 0
 var _waiting_for_release := false
 # What is shown, kept for re-rendering in another language.
 var heading_source: Variant = LocText.mark("THE OASIS OFFERS A GIFT")
-var info_source: Variant = LocText.mark("Choose ONE gift. The oasis dries up afterwards.\nThe run is paused.")
+var info_source: Variant = LocText.mark("Choose ONE gift. The oasis dries up afterwards.")
 var shown_options: Array = []
 var prompt_bar: PromptBar
 
@@ -79,9 +103,9 @@ func _ready() -> void:
 	# Dynamic menus can be children of CanvasLayer (not Control). Anchors
 	# alone then leave the root at size zero: cards appear at the top-left,
 	# and the dim/click-blocking overlay covers nothing. Fit explicitly and
-	# keep this true on resize for the oasis and both inherited menus.
+	# keep this true on resize for the oasis and every inherited menu.
 	_fit_viewport()
-	get_viewport().size_changed.connect(_fit_viewport)
+	get_viewport().size_changed.connect(_on_viewport_resized)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_build()
 	# Rendered text only: the script translates, the labels must not again.
@@ -89,9 +113,18 @@ func _ready() -> void:
 	info_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	for button in choices:
 		button.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	prompt_bar = PromptBar.new()
-	prompt_bar.set_entries(_prompt_entries())
-	choices[choices.size() - 1].add_sibling(prompt_bar)
+	if layout != null:
+		# Navigate on the left, Confirm (and Back where offered) on the right;
+		# the reserved middle slot stays empty.
+		var entries := _prompt_entries()
+		layout.set_prompts(entries.slice(0, 1), entries.slice(1))
+		prompt_bar = layout.prompt_bar
+	else:
+		prompt_bar = PromptBar.new()
+		prompt_bar.set_entries(_prompt_entries())
+		choices[choices.size() - 1].add_sibling(prompt_bar)
+	if artwork == null:
+		artwork = ChoiceArtwork.load_default()
 	_render_static()
 	hide()
 	GameLocale.locale_changed.connect(_on_locale_changed)
@@ -103,6 +136,9 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if GameLocale.locale_changed.is_connected(_on_locale_changed):
 		GameLocale.locale_changed.disconnect(_on_locale_changed)
+	var viewport := get_viewport()
+	if viewport != null and viewport.size_changed.is_connected(_on_viewport_resized):
+		viewport.size_changed.disconnect(_on_viewport_resized)
 
 
 func _prompt_entries() -> Array:
@@ -119,6 +155,13 @@ func _fit_viewport() -> void:
 	size = get_viewport_rect().size
 
 
+func _on_viewport_resized() -> void:
+	# Layout only: never re-presents, re-arms, redraws the offer or chooses.
+	_fit_viewport()
+	if layout != null:
+		layout.update_responsive()
+
+
 func _process(_delta: float) -> void:
 	# Release detection for INPUT SAFETY (Always mode: runs while paused).
 	if _waiting_for_release and not _confirm_input_held():
@@ -126,7 +169,7 @@ func _process(_delta: float) -> void:
 
 
 func present(options: Array, token: int) -> void:
-	# options: OasisRewardModel.options (kind, title, lines, enabled).
+	# options: OasisRewardModel.options (kind, title, lines, tones, enabled).
 	selection_submitted = false
 	offer_token = token
 	present_count += 1
@@ -134,6 +177,8 @@ func present(options: Array, token: int) -> void:
 	var first_available := _render_options()
 	_render_static()
 	show()
+	if layout != null:
+		layout.update_responsive()
 	# Focus links need visible controls (hidden ones are skipped).
 	MenuFocus.link_vertical(choices)
 	_armed_after_msec = Time.get_ticks_msec() + ARMING_DELAY_MSEC
@@ -165,10 +210,15 @@ func _render_static() -> void:
 		heading.text = LocText.render(heading_source)
 	if info_label != null:
 		info_label.text = LocText.render(info_source)
+		if layout != null:
+			info_label.visible = not info_label.text.is_empty()
+	if layout != null:
+		layout.paused_badge.text = LocText.translate("PAUSED")
 
 
 func _render_options() -> Button:
 	offer_kinds.clear()
+	card_views.clear()
 	var first_available: Button = null
 	for index in range(choices.size()):
 		var button := choices[index]
@@ -181,12 +231,55 @@ func _render_options() -> Button:
 		button.show()
 		# A disabled gift stays visible so the player can read why.
 		button.disabled = selection_submitted or not bool(option.get("enabled", false))
-		button.text = _card_text(option)
+		if button is ChoiceCard:
+			var card := button as ChoiceCard
+			var view := card_view(option, not button.disabled)
+			card_views.append(view)
+			card.set_view(view)
+			card.set_artwork(artwork.texture_for(StringName(option.get("kind", &"")), _definition_artwork(option)))
+		else:
+			button.text = _card_text(option)
 		if first_available == null and not button.disabled:
 			first_available = button
 	MenuFocus.sync_disabled(choices)
 	MenuFocus.link_vertical(choices)
+	if layout != null:
+		layout.queue_fit()
 	return first_available
+
+
+func card_view(option: Dictionary, enabled: bool) -> Dictionary:
+	# The ChoiceCard view of one option, rendered in the current language.
+	# Tones come from the option itself (see LAYOUT); the first benefit row is
+	# the emphasized primary line.
+	var lines: Array = option.get("lines", [])
+	var tones: Array = option.get("tones", [])
+	var rows: Array = []
+	var primary_set := false
+	for index in range(lines.size()):
+		var tone := StringName(tones[index]) if index < tones.size() else ChoiceCard.TONE_NEUTRAL
+		var primary := not primary_set and tone == ChoiceCard.TONE_GOOD
+		if primary:
+			primary_set = true
+		rows.append({"text": LocText.render(lines[index]), "tone": tone, "primary": primary})
+	return {"id": StringName(option.get("kind", &"")), "title": LocText.render(option.get("title", "")),
+		"badge": LocText.render(option.get("badge", "")), "rank": "", "rows": rows, "enabled": enabled}
+
+
+func _definition_artwork(option: Dictionary) -> Texture2D:
+	# The option's own optional artwork (blessing cards); overridden by the
+	# mutation menu. Instant gifts have none.
+	var blessing: Variant = option.get("blessing", null)
+	if blessing is BlessingDefinition:
+		return (blessing as BlessingDefinition).artwork
+	return null
+
+
+func get_panel() -> Control:
+	# The panel whose size the layout checks measure.
+	if layout != null:
+		return layout.get_panel()
+	return choices[0].get_parent().get_parent().get_parent()
 
 
 func is_armed() -> bool:
@@ -224,6 +317,28 @@ func _confirm_input_held() -> bool:
 # ------------------------------------------------------------------ build --
 
 func _build() -> void:
+	_build_readable(CARD_COUNT, ChoiceModalLayout.OASIS_CYAN)
+
+
+func _build_readable(card_count: int, accent: Color) -> void:
+	# The shared readable frame (see LAYOUT). Card nodes keep the old names.
+	var names := PackedStringArray()
+	for index in range(card_count):
+		names.append("Choice%d" % (index + 1))
+	layout = ChoiceModalLayout.build(self, names, accent, "Panel")
+	heading = layout.heading
+	heading.add_theme_color_override("font_color", accent)
+	info_label = layout.info_label
+	for index in range(layout.cards.size()):
+		var card := layout.cards[index]
+		# bind() supplies the card SLOT; _choose() maps it to the offer kind.
+		card.pressed.connect(_choose.bind(index))
+		choices.append(card)
+
+
+func _build_plain_cards() -> void:
+	# The previous plain layout, kept unchanged for the Insight discovery and
+	# identity encounter menus (outside the readability patch).
 	var dim := ColorRect.new()
 	dim.name = "Dim"
 	dim.color = Color(0.0, 0.0, 0.0, 0.72)

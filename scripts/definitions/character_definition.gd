@@ -13,8 +13,9 @@ extends Resource
 # fresh arena starts. Like WeaponDefinition, this is shared read-only data.
 #
 # MENU ORDER IS SEPARATE FROM THE ID
-# Cards are shown sorted by menu_order (Easy / Medium / Hard), so designers
-# can rearrange the menu without changing what a remembered ID means.
+# Cards are shown sorted by menu_order (Gunslinger, Scattergunner, Desert
+# Reaper), so designers can rearrange the menu without changing what a
+# remembered ID means.
 #
 # ADDING A CHARACTER
 # 1. Duplicate an existing .tres in data/characters/.
@@ -27,8 +28,9 @@ extends Resource
 @export var id: StringName = &"survivor"
 # Short name used in the HUD and the "Selected: ..." line.
 @export var display_name: String = "Survivor"
-# Two-line card heading, e.g. "Gunslinger\nPistol (Easy)". When empty, the
-# card shows display_name and the weapon's display_name instead.
+# Two-line card heading: character name, then weapon, e.g.
+# "Gunslinger\nPistol" (no difficulty label). When empty, the card shows
+# display_name and the weapon's display_name instead.
 @export_multiline var card_title: String = ""
 # Lower values appear first on the selection screen. Ties keep catalog order.
 @export var menu_order: int = 0

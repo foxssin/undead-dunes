@@ -10,8 +10,9 @@ const TITLE_PATH := "res://scenes/ui/menus/title_screen.tscn"
 
 # Presentation order is independent of persistent gameplay IDs. Keep 1
 # meaning Reaper and 2 meaning Scattergunner even though the middle/right
-# cards are displayed in Easy/Medium/Hard order. The order and the two-line
-# card titles now come from each CharacterDefinition (menu_order, card_title).
+# cards are displayed as Scattergunner, then Desert Reaper. The order and
+# the two-line card titles (name, weapon) come from each CharacterDefinition
+# (menu_order, card_title).
 #
 # CONTROLLER AND LANGUAGE
 #   - Card texts are English SOURCE messages from the CharacterDefinition

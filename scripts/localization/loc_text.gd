@@ -43,13 +43,36 @@ extends RefCounted
 # CONTEXTS
 # Short ambiguous ids use a gettext context (msgctxt). Button/key names use
 # the "input" context so a one-letter "A" never collides with other text.
+#
+# NUMBERS (locale-aware, formatted at the display boundary)
+# format_number(2.5, 1, 2) gives "2.5" in English and "2,5" in German or
+# Polish. number() stores the same request as a frozen PARAMETER, e.g.
+#     LocText.msg("Damage per hit {before} -> {after}", {"before": LocText.number(2.0, 1, 2), "after": LocText.number(2.5, 1, 2)})
+# (a real catalog message used by MutationState: the coverage scan also
+# reads literal calls in comments, so documentation examples must exist)
+# so a frozen offer re-renders with the decimal comma after a language
+# switch without recalculating anything. Trailing zeros are trimmed down to
+# min_decimals ("2.50" -> "2.5", "3.0" stays "3.0" with min_decimals 1).
+# Integers of five or more digits are grouped ("12,500" in English,
+# "12.500" in German, "12 500" with a no-break space in Polish) so extreme
+# XP bundles stay readable. Only the language part of the locale counts.
 # ---------------------------------------------------------------------------
 
 const KEY_MSG := "msg"
 const KEY_PARAMS := "params"
 const KEY_CONTEXT := "ctx"
+const KEY_NUMBER := "number"
 const INPUT_PREFIX := "input:"
 const INPUT_CONTEXT := "input"
+# Languages writing a decimal COMMA (the rest use a point).
+const COMMA_DECIMAL_LANGUAGES: PackedStringArray = ["de", "pl", "fr", "es", "it", "pt", "nl", "ru", "uk",
+	"cs", "sk", "tr", "sv", "da", "fi", "nb", "id"]
+# Thousands separators of grouped integers: a dot, a no-break space, else ",".
+const GROUP_DOT_LANGUAGES: PackedStringArray = ["de", "es", "it", "pt", "nl", "tr", "da", "id"]
+const GROUP_SPACE_LANGUAGES: PackedStringArray = ["pl", "fr", "ru", "uk", "cs", "sk", "sv", "fi", "nb"]
+const NO_BREAK_SPACE := " "
+const GROUPING_MIN := 10000
+const MAX_DECIMALS := 6
 
 
 static func mark(source: String) -> String:
@@ -93,6 +116,8 @@ static func render(value: Variant) -> String:
 		var descriptor: Dictionary = value
 		var params: Dictionary = descriptor.get(KEY_PARAMS, {})
 		return format(translate(String(descriptor.get(KEY_MSG, "")), String(descriptor.get(KEY_CONTEXT, ""))), params)
+	if is_number(value):
+		return render_param(value)
 	if value is Array or value is PackedStringArray:
 		var lines := PackedStringArray()
 		for line: Variant in value:
@@ -101,9 +126,68 @@ static func render(value: Variant) -> String:
 	return str(value)
 
 
+static func number(value: float, min_decimals: int = 0, max_decimals: int = 2) -> Dictionary:
+	# A frozen, locale-aware number PARAMETER (see NUMBERS).
+	return {KEY_NUMBER: value, "min": min_decimals, "max": max_decimals}
+
+
+static func is_number(value: Variant) -> bool:
+	return value is Dictionary and (value as Dictionary).has(KEY_NUMBER)
+
+
+static func current_language() -> String:
+	return TranslationServer.get_locale().get_slice("_", 0).get_slice("-", 0).to_lower()
+
+
+static func decimal_separator() -> String:
+	return "," if COMMA_DECIMAL_LANGUAGES.has(current_language()) else "."
+
+
+static func group_separator() -> String:
+	var language := current_language()
+	if GROUP_DOT_LANGUAGES.has(language):
+		return "."
+	if GROUP_SPACE_LANGUAGES.has(language):
+		return NO_BREAK_SPACE
+	return ","
+
+
+static func format_number(value: float, min_decimals: int = 0, max_decimals: int = 2) -> String:
+	# See NUMBERS. Rounds half away from zero at max_decimals, trims trailing
+	# zeros down to min_decimals and never prints "-0".
+	if not is_finite(value):
+		return str(value)
+	var top := clampi(max_decimals, 0, MAX_DECIMALS)
+	var low := clampi(min_decimals, 0, top)
+	var factor := 1
+	for index in range(top):
+		factor *= 10
+	var units := int(roundf(absf(value) * float(factor)))
+	var remainder := units % factor
+	var whole := floori(float(units - remainder) / float(factor))
+	var fraction := ""
+	if top > 0:
+		fraction = str(remainder).pad_zeros(top)
+		while fraction.length() > low and fraction.ends_with("0"):
+			fraction = fraction.substr(0, fraction.length() - 1)
+	var digits := str(whole)
+	if whole >= GROUPING_MIN:
+		var grouped := ""
+		var separator := group_separator()
+		while digits.length() > 3:
+			grouped = separator + digits.substr(digits.length() - 3) + grouped
+			digits = digits.substr(0, digits.length() - 3)
+		digits += grouped
+	var text := digits if fraction.is_empty() else digits + decimal_separator() + fraction
+	return "-" + text if value < 0.0 and units > 0 else text
+
+
 static func render_param(value: Variant) -> String:
 	# Parameters: descriptors are translated recursively; plain strings are
 	# inserted VERBATIM (they are usually numbers or already-translated names).
+	if is_number(value):
+		var spec: Dictionary = value
+		return format_number(float(spec.get(KEY_NUMBER, 0.0)), int(spec.get("min", 0)), int(spec.get("max", 2)))
 	if is_descriptor(value) or value is Array or value is PackedStringArray:
 		return render(value)
 	if value is float:

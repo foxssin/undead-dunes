@@ -395,7 +395,9 @@ func _test_arena_build(character: int, mode: int) -> void:
 		if bool(status.complete):
 			if not only_mastery(offer):
 				full_offers_ok = false
-			if String(arena.upgrade_menu.milestone_label.text).contains(LocText.translate("MAX LEVEL")):
+			# Upgrade readability patch: MAX LEVEL is the header status badge;
+			# get_header_text() reads every header line (old: milestone_label).
+			if String(arena.upgrade_menu.get_header_text()).contains(LocText.translate("MAX LEVEL")):
 				max_label_seen = true
 			if not unowned_build_skills(upgrades).is_empty():
 				mastery_unowned_seen = true
