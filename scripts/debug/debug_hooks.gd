@@ -373,6 +373,8 @@ func snapshot() -> Dictionary:
 		"reward_chests": a.reward_chests.snapshot(),
 		# Mutation Shards ledger (read-only plain data).
 		"shards": a.shards.snapshot(),
+		# Resonance Gland ledger and buff (read-only plain data).
+		"resonance": a.resonance.snapshot(),
 		"economy": a.get_economy_telemetry(), "travel": a.get_travel_snapshot(),
 		"combat": a.combat.snapshot(), "cures_detail": a.cures.snapshot(),
 		"hazards": a.hazards.get_child_count(),

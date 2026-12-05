@@ -496,8 +496,10 @@ func _test_composition_and_endless() -> void:
 	var arena: Node = await new_arena(0, MODE_SURVIVAL)
 	var controllers: Node = arena.get_node("Controllers")
 	# Mutation Shards patch: one more controller in both modes (10 -> 11, 9 -> 10).
+	# Cure & Resonance patch: the Resonance Gland controller in both modes
+	# (intentional change 11 -> 12 Timed, 10 -> 11 Endless).
 	check(arena.timed_events != null and arena.timed_events.get_parent() == controllers
-		and controllers.get_child_count() == 11, "Timed composes TimedEvents under Controllers (11 controllers)")
+		and controllers.get_child_count() == 12, "Timed composes TimedEvents under Controllers (12 controllers)")
 	check(controllers.get_child(controllers.get_child_count() - 1) == arena.reward_chests,
 		"the reward chests stay the last controller (first interact receiver)")
 	check(arena.timed_events.flow == arena.flow and arena.timed_events.reward_chests == arena.reward_chests,
@@ -513,8 +515,8 @@ func _test_composition_and_endless() -> void:
 	check(String(arena.hud.boss_line.text).begins_with("Boss arrives in"), "the side panel counts down to the finale")
 	paused = false
 	var endless: Node = await new_arena(0, MODE_ENDLESS)
-	check(endless.timed_events == null and endless.get_node("Controllers").get_child_count() == 10,
-		"Endless composes no timeline (10 controllers: no TimedEvents)")
+	check(endless.timed_events == null and endless.get_node("Controllers").get_child_count() == 11,
+		"Endless composes no timeline (11 controllers: no TimedEvents)")
 	check(is_equal_approx(float(endless.bosses.schedule.next_event_time), 300.0) and endless.encounters.size() == 2,
 		"Endless keeps its 5:00 slot and its encounters")
 	paused = true

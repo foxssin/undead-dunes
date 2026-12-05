@@ -1806,3 +1806,6 @@ msgstr "Przytrzymaj {input:dash}, aby zakończyć bez skrzyni"
 
 msgid "Hold {input:dash} to finish the run"
 msgstr "Przytrzymaj {input:dash}, aby zakończyć rozgrywkę"
+
+msgid "Resonance Gland: {seconds}s"
+msgstr "Gruczoł rezonansu: {seconds}s"

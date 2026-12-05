@@ -116,12 +116,21 @@ const DASH_COLOR := Color(1.0, 0.78, 0.42)
 # AnimatedSprite3D) then shows, in priority order:
 #   1. the warm Sand Step glow while dash protection is active;
 #   2. a sickly green pulse while infected, pulsing faster when time is short;
-#   3. no glow while healthy.
-# Hit immunity is shown separately by blinking the body semi-transparent.
+#   3. the pale Soul Harvest glow while that walk burst is active;
+#   4. a subtle violet-pink RESONANCE tint while a Resonance Gland widens the
+#      shard collection radius (set_resonance_visual, pushed by the run's
+#      ResonanceGlandController on start/expiry/result only; it is finite
+#      because the buff is, and it never hides the player);
+#   5. no glow while healthy.
+# Hit immunity is shown separately by blinking the body semi-transparent; the
+# resonance tint keeps that alpha.
 # The pulse/blink phase comes from the arena's run clock, so it freezes with
 # the pause menu and the upgrade modal like everything else.
 const INFECTION_COLOR := Color(0.35, 1.0, 0.3)
 const SOUL_COLOR := Color(0.55, 0.85, 1.0)
+const RESONANCE_COLOR := Color(0.85, 0.45, 1.0)
+const RESONANCE_EMISSION := 0.5
+const RESONANCE_MODULATE := Color(1.12, 0.92, 1.2)
 const IMMUNITY_BLINK_HZ := 8.0
 const IMMUNITY_TRANSPARENCY := 0.55
 
@@ -253,6 +262,8 @@ var body_restore_overlaps: int = 0
 var status_infected := false
 var status_warning: int = 0
 var status_immune := false
+# Resonance Gland buff active (see STATUS VISUALS item 4).
+var status_resonance := false
 var _status_clock: float = 0.0
 var body_mesh: MeshInstance3D
 # Optional 2.5D sprite representation; driven by movement/aim facing and kept
@@ -983,6 +994,15 @@ func set_status_visuals(infected: bool, warning: int, immune: bool, clock: float
 	_refresh_body_visual()
 
 
+func set_resonance_visual(active: bool) -> void:
+	# Called by the run's ResonanceGlandController when the buff starts, ends
+	# or the run ends (not per frame). Lowest-priority tint (STATUS VISUALS).
+	if status_resonance == active:
+		return
+	status_resonance = active
+	_refresh_body_visual()
+
+
 func _refresh_body_visual() -> void:
 	# Composes dash glow, infection pulse and immunity blink (see STATUS
 	# VISUALS). Cheap: a few material/modulate writes per frame.
@@ -1005,6 +1025,11 @@ func _refresh_body_visual() -> void:
 			body_material.emission_enabled = true
 			body_material.emission = SOUL_COLOR
 			body_material.emission_energy_multiplier = 0.9
+		elif status_resonance:
+			# Resonance Gland: a subtle violet-pink glow, below every other cue.
+			body_material.emission_enabled = true
+			body_material.emission = RESONANCE_COLOR
+			body_material.emission_energy_multiplier = RESONANCE_EMISSION
 		else:
 			body_material.emission_enabled = false
 		if body_mesh != null:
@@ -1020,6 +1045,8 @@ func _refresh_body_visual() -> void:
 			body_sprite.modulate = Color(0.5, 1.0 + 0.5 * wave, 0.5, alpha)
 		elif soul_buff_remaining > 0.0:
 			body_sprite.modulate = Color(0.85, 1.1, 1.3, alpha)
+		elif status_resonance:
+			body_sprite.modulate = Color(RESONANCE_MODULATE.r, RESONANCE_MODULATE.g, RESONANCE_MODULATE.b, alpha)
 		else:
 			body_sprite.modulate = Color(1.0, 1.0, 1.0, alpha)
 

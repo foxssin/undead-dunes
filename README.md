@@ -6,7 +6,7 @@ A **Bullet Heaven** (survivor-like) game made as a university team project in Go
 - **Characters**, in menu order: Gunslinger (Pistol, Easy), Scattergunner (Shotgun, Medium), Desert Reaper (Scythe, Hard).
 - **Input and language:** keyboard/mouse and PC gamepads (Xbox, PlayStation, Nintendo, Steam-style or generic button prompts), rebindable controls, and an English text catalog prepared for more languages. See [Controllers and input](#controllers-and-input) and [Localization](#localization).
 - **Infection instead of HP:** the first zombie hit starts a 30 s countdown. Each later infection in the same run starts 3 s shorter, down to 5 s. Another hit while infected removes 5 s. Every accepted hit gives 2 s of immunity. You can carry **1 Cure**. A carried Cure is used automatically by the hit that would infect you. Picking one up while infected heals you at once.
-- **Progression:** every kill drops its XP as a small **Mutation Shard** where the enemy fell; walk within 1.75 m and it flies into you (no button). See [Mutation Shards](#mutation-shards). Each level up offers a choice of up to 3 upgrade cards. A run builds at most **five** skills; once they are maxed the HUD shows `MAX LEVEL` and further level-ups offer the endless *Dune Mastery* reward.
+- **Progression:** every kill drops its XP as a small **Mutation Shard** where the enemy fell; walk within 1.75 m and it flies into you (no button). A rare **Resonance Gland** drop widens that to 7 m for 30 seconds. See [Mutation Shards](#mutation-shards) and [Resonance Gland](#resonance-gland). Each level up offers a choice of up to 3 upgrade cards. A run builds at most **five** skills; once they are maxed the HUD shows `MAX LEVEL` and further level-ups offer the endless *Dune Mastery* reward.
 - **Quicksand and Sunken Cistern:** after 90 s on the surface, a quicksand portal appears. Stand in its ring to sink into a closed cistern room. The Return is sealed until you clear a 3-wave trial. Clearing it once per run leaves a **reward chest** with one bonus level (a real upgrade choice), a Cure and a second carried-Cure slot for that run.
 - **Reward chests:** boss victories, the cistern trial and the Timed Survival obelisk guardians leave a collectible chest (the Memory Cache placeholder model in amber) near where they were won. Open it with **Interact** (E / A / Cross, rebindable) within 2.6 m; walking over it never collects it. See [Reward chests](#reward-chests).
 - **Also in the game:** rescue carriers (a marked Tank that always drops a Cure if you are infected with none in hand), rare oases with a gift choice, elites, and the Bloated Zombie's infectious death puddles.
@@ -120,7 +120,7 @@ Preferences live in `user://input_settings.cfg` (versioned; every value is type-
 | `localization/` | `en.po`, the English source catalog; future `<locale>.po` files go here |
 | [`export_presets.cfg`](export_presets.cfg) | Portable Windows Desktop export preset (see [Windows export](#windows-export)) |
 | `scenes/` | `run/` ([`arena.tscn`](scenes/run/arena.tscn), one run), `ui/menus/` (title, character select, pause, game over, upgrade, options), `ui/progression/` (Progress screen), `ui/hud/`, `player/`, `enemies/` (base and variants), `combat/`, `areas/`, `debug/` |
-| `scripts/` | All GDScript, grouped by responsibility. `run/` (Arena, RunFlow, run models, encounter contract), one folder per feature controller (`combat/`, `cures/`, `shards/` (Mutation Shards), `upgrades/`, `oasis/`, `boss/`, `insight/`, `areas/`), `challenges/` (authored encounters), `definitions/` (Resource classes `*Definition`, `*Rules`), `progression/` (meta progression: `profiles/`, `achievements/`, `unlocks/`), `ui/menus/`, `ui/progression/`, `ui/hud/`, `input/`, `localization/`, `audio/`, `platform/` (storefront seam, offline only), `debug/` and others |
+| `scripts/` | All GDScript, grouped by responsibility. `run/` (Arena, RunFlow, run models, encounter contract), one folder per feature controller (`combat/`, `cures/` (incl. the ampoule pixel art), `shards/` (Mutation Shards), `resonance/` (Resonance Gland), `upgrades/`, `oasis/`, `boss/`, `insight/`, `areas/`), `challenges/` (authored encounters), `definitions/` (Resource classes `*Definition`, `*Rules`), `progression/` (meta progression: `profiles/`, `achievements/`, `unlocks/`), `ui/menus/`, `ui/progression/`, `ui/hud/`, `input/`, `localization/`, `audio/`, `platform/` (storefront seam, offline only), `debug/` and others |
 | `data/` | Tuning resources (`.tres`): `characters/`, `weapons/`, `upgrades/`, `enemies/`, `bosses/`, `hazards/`, `maps/`, `areas/`, `blessings/`, `encounters/` (identity encounters such as the Forgotten Shelter), `run/`, `progression/` (catalog, `achievements/`, `unlocks/`) |
 | `tests/` | Versioned test suites (never exported). See [`tests/README.md`](tests/README.md) |
 | `docs/` | Versioned: [`ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`META_PROGRESSION.md`](docs/META_PROGRESSION.md), [`COMBAT_AND_IDENTITY.md`](docs/COMBAT_AND_IDENTITY.md), [`STEAM_INTEGRATION_PLAN.md`](docs/STEAM_INTEGRATION_PLAN.md), [`ENGINE_UPGRADE_DECISION.md`](docs/ENGINE_UPGRADE_DECISION.md). Other reports stay local |
@@ -787,7 +787,16 @@ Command line (after installing templates): `godot --headless --path . --export-r
 - Insight tracks, memory caches, the Echo Shrine and the optional Thirsting Saint are implemented. The Forgotten Shelter is the first identity-specific encounter; its reward is identical for both identities by design. The Saint's, the specialists' and the Shelter's visuals are code-built placeholders.
 - The Carrion Vulture and Burrowing Scorpion are surface-only; the Sunken Cistern pool and the cistern trial waves are unchanged. The Forgotten Shelter is placed once per run near the player and stays put. In the endless desert you may leave it far behind (there is no edge arrow for it). An oasis or Insight site that appears *later* may be placed near it. When two interaction prompts overlap, a reward chest is opened first, then the Insight site is examined, then the Shelter; one press acts on exactly one of them.
 - Reward chests reuse the Memory Cache placeholder model (amber tint) and the existing world prompt; there is no final chest artwork yet. A cistern chest left unopened stays below when you return (the return portal and a toast warn first). The Timed Survival finale chest is collected in the SECURED reward phase (see [Timed Survival events and finale](#timed-survival-events-and-finale)).
-- Mutation Shards use a small procedural pixel texture per value tier (four shapes), not final hand-painted art. Their 1.75 m pickup radius and the merge/cap tuning are an initial, conservative choice ahead of the next balance pass; there is no pickup-radius upgrade.
+- Mutation Shards use a small procedural pixel texture per value tier (four shapes), not final hand-painted art. Their 1.75 m pickup radius and the merge/cap tuning are an initial, conservative choice ahead of the next balance pass; there is no pickup-radius upgrade, only the temporary Resonance Gland (7 m for 30 s).
+- The Cure ampoule and the Resonance Gland are procedural pixel art made in code, not final hand-painted art. Glands lying in another area are never carried along; they simply expire there. The gland's rarity follows the ordinary Cure base chances and has not had a dedicated balance pass yet.
+
+### Next planned patch: Oasis reward pool (not implemented)
+
+Requested by the user as the next step after the Cure & Resonance patch: each
+oasis should offer **three random, distinct, available** options drawn from a
+**larger pool**. This needs its own design pass first (which new rewards,
+availability rules, weights); this patch adds no Oasis choice, passive or
+reward and leaves `OasisRewardModel` unchanged.
 - Timed Survival events reuse existing enemies, sounds and code-built placeholder markers (the obelisk is a dark prism inside a purple ring); there is no final event art. The desert's random cacti may still appear inside an obelisk circle after the ground tiles recycle; the circle stays usable. The finish/skip hold reuses the dash binding because no new input action was added.
 
 ### Planned languages and proofreading
@@ -873,12 +882,14 @@ procedural pixel art (`MutationShardArt`).
   the death position, on the floor of the current area. Zero-XP kills (the
   optional boss) drop nothing. Distance cleanup, cap replacement, crowd
   thinning, travel clean-up, secured retirement and replayed callbacks never
-  drop or pay anything. Kill counters, Cure drops, boss bookkeeping, chests
-  and achievements stay on the kill.
+  drop or pay anything. Kill counters, Cure drops, the Resonance Gland roll,
+  boss bookkeeping, chests and achievements stay on the kill.
 - **Pickup:** automatic within **1.75 m** (horizontal) of your feet: the shard
   brightens and flies into you in 0.28 s, then its XP is added. No button,
-  click or new binding; no magnet upgrade. One soft pickup tick per frame at
-  most, throttled again by its sound group.
+  click or new binding; no magnet upgrade. A picked-up
+  [Resonance Gland](#resonance-gland) widens the radius to 7 m for 30 active
+  seconds. One soft pickup tick per frame at most, throttled again by its
+  sound group.
 - **Look:** four nearest-filtered pixel silhouettes by value, so value reads
   from shape and size: sliver (1-3 XP), shard (4-14), cluster (15-59), mass
   (60+, e.g. bosses or merged crowds). Infected violet tissue/crystal, never
@@ -901,6 +912,67 @@ procedural pixel art (`MutationShardArt`).
   during the fade and swept into you once play resumes. A failed or rejected
   travel changes nothing.
 - **Timed finale:** see [Timed Survival events and finale](#timed-survival-events-and-finale).
+
+### Resonance Gland
+
+A rare world drop: an infected organ with a luminous crystal core that draws
+Mutation Shards in (German *Resonanzdrüse*, Polish *Gruczoł rezonansu*).
+`scripts/resonance/` holds the pure ledger (`ResonanceGlandModel`), the
+controller (`ResonanceGlandController`, composed right after the shards) and
+the procedural pixel art (`ResonanceGlandArt`).
+
+- **Effect:** walk within **0.75 m** (the Cure trigger footprint; automatic,
+  no button) and the Mutation Shard collection radius becomes **7.0 m** for
+  **30 active seconds**. A second gland **refreshes** the time to 30 s; it
+  never adds time or stacks the radius. It attracts only Mutation Shards
+  (never Cures, glands, chests or enemies) and grants no XP itself: only the
+  shards it pulls in pay, through the normal bounded drain. When it expires
+  the radius returns to 1.75 m; shards already flying still arrive and owed
+  XP is still paid.
+- **Drop chance and its own economy:** a genuine ordinary kill (not a boss,
+  optional boss or rescue carrier) rolls the enemy's **unscaled**
+  `get_cure_drop_chance()`, the same base chance an ordinary Cure roll uses,
+  but **independently**: on its own random stream (seeded from the run's loot
+  seed through a salted hash, so the Cure's random sequence is never touched),
+  never using the Cure roll's result or XP/difficulty multipliers. Its own
+  gates, checked before rolling: a **30 active-second** spawn cooldown (ready
+  at run start, starting only once a gland really lies on the ground) and at
+  most **2 ground glands** across all areas. A full Cure pouch, the Cure
+  cooldown and the Cure caps never matter, and glands never suppress or
+  replace a Cure (guaranteed and rescue Cures included). The same base chance
+  therefore does **not** mean the same number of glands and Cures: each has
+  its own gates and its own random sequence. Boss, trial, Insight, chest and
+  rescue rewards stay Cures and never include a gland. Despawns, distance
+  cleanup, cap replacement, secured retirement, replayed callbacks and
+  zero-chance kills never drop one.
+- **Ground life:** a gland lies for **20 active seconds** and blinks during
+  its last 4 seconds, like other pickups. It belongs to the area it fell in:
+  glands of another area keep ageing and count toward the cap but are never
+  shown or collected there (they are not carried), so they usually expire.
+- **Time:** only PLAYING time counts. Pause, every choice (upgrade, mutation,
+  oasis, discovery, encounter), travel and its fades, the Timed Survival
+  SECURED reward phase and the result freeze the buff, the ground lifetimes
+  and the cooldown. The SECURED finale sweep collects every shard by itself.
+  A new run, Restart and Title start without any buff; nothing is saved.
+- **Look and HUD:** a wide, fleshy coral organ with a glowing violet-white
+  core and a faint flat glow pool on the ground (no light source); clearly
+  different from the violet shard crystals and the Cure ampoule. While
+  active, the player gets a subtle violet-pink tint (below the Sand Step,
+  infection and Soul Harvest cues; immunity blinking is kept) and the side
+  panel shows "Resonance Gland: 27s" with a thin bar. The text is rebuilt
+  only when the whole second changes. No toast and no locator.
+
+### Cure pickups
+
+Ground Cures are drawn as an original procedural **Antiserum ampoule**
+(`scripts/cures/cure_art.gd`, 12 x 16 art pixels): dark outline, sand stopper,
+glass highlight, turquoise-green fluid and a small cream label with a green
+cross. One cached, nearest-filtered, camera-facing quad per variant; the
+rescue carrier's Cure uses a brighter variant at the familiar 1.35x size. A
+common pixel shadow marks the ground. Only the look changed: pickup trigger,
+lifetimes, expiry blink, sources, area presence and the cure/heal/store rules
+are exactly as before, for every origin (ordinary kills, rescue carriers and
+reward chests whose Cure stays on the ground because the pouch is full).
 
 ### Reward chests
 

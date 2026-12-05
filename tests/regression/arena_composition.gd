@@ -131,9 +131,11 @@ func _test_composition() -> void:
 	var controllers: Node = arena.get_node_or_null("Controllers")
 	# Reward-chest patch: one more controller (intentional count change 8 -> 9).
 	# Mutation Shards patch: the shard controller (intentional change 9 -> 10).
-	check(controllers != null and controllers.get_child_count() == 10, "ten controllers composed under one Controllers node")
-	var modules: Array = [arena.combat, arena.cures, arena.shards, arena.level_ups, arena.mutation, arena.optional_boss,
-		arena.discovery, arena.oasis, arena.travel, arena.reward_chests]
+	# Cure & Resonance patch: the Resonance Gland controller, composed right
+	# after the shards (intentional change 10 -> 11).
+	check(controllers != null and controllers.get_child_count() == 11, "eleven controllers composed under one Controllers node")
+	var modules: Array = [arena.combat, arena.cures, arena.shards, arena.resonance, arena.level_ups, arena.mutation,
+		arena.optional_boss, arena.discovery, arena.oasis, arena.travel, arena.reward_chests]
 	for module in modules:
 		check(is_instance_valid(module) and module.get_parent() == controllers, "controller %s is owned by Controllers" % module.name)
 		check(module.flow == arena.flow, "%s reads the single RunFlow" % module.name)
@@ -141,6 +143,8 @@ func _test_composition() -> void:
 		"the reward-chest controller is composed last (first to receive interact)")
 	check(arena.reward_chests.changed.get_connections().size() == 1 and arena.optional_boss.reward_chests == arena.reward_chests \
 		and arena.encounter_context.reward_chests == arena.reward_chests, "reward chests wired once and shared")
+	check(arena.resonance.get_index() == arena.shards.get_index() + 1 and arena.resonance.changed.get_connections().size() == 1,
+		"the Resonance Gland controller follows the shards and is wired once")
 	check(arena.flow_state == FLOW_PLAYING and arena.flow.history.size() == 1 and arena.flow.history[0] == FLOW_PLAYING,
 		"a fresh run starts in PLAYING")
 	for modal in [arena.level_ups, arena.oasis, arena.mutation, arena.discovery]:

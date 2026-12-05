@@ -1806,3 +1806,6 @@ msgstr "{input:dash} halten, um ohne die Truhe abzuschließen"
 
 msgid "Hold {input:dash} to finish the run"
 msgstr "{input:dash} halten, um den Lauf abzuschließen"
+
+msgid "Resonance Gland: {seconds}s"
+msgstr "Resonanzdrüse: {seconds}s"

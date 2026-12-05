@@ -36,6 +36,21 @@ extends RefCounted
 #   area's oldest record (any state: it is collected with the extra XP). The
 #   record count per area never exceeds the cap; total records are bounded by
 #   cap x areas (areas are finite authored data: two shipped).
+#
+# COLLECTION RADIUS (Resonance Gland patch)
+#   advance() takes the effective horizontal pickup radius as an explicit
+#   argument (default PICKUP_RADIUS, so every older caller is unchanged). The
+#   caller owns the value (the Arena passes ResonanceGlandController's
+#   collection_radius(): 1.75 m, or 7.0 m while a Resonance Gland is active);
+#   nothing here is global mutable state. sanitized_radius() maps a
+#   non-finite or non-positive value to PICKUP_RADIUS and clamps to
+#   MAX_PICKUP_RADIUS. The proximity query visits ceil(radius / CELL_SIZE)
+#   cells in every direction (query_reach(), at most MAX_QUERY_REACH), so a
+#   wide radius reaches the OUTER buckets instead of only the 3x3 block the
+#   1.75 m default needs (reach 1). Work stays bounded: at most
+#   (2 * MAX_QUERY_REACH + 1)^2 = 81 bucket lookups per frame, and only GROUND
+#   records of the current area inside those cells are tested. Merging,
+#   aggregation and the exact XP economy do not depend on the radius.
 # ---------------------------------------------------------------------------
 
 enum State { GROUND, ATTRACT, SWEEP }
@@ -44,6 +59,9 @@ enum State { GROUND, ATTRACT, SWEEP }
 # about two body widths, so ordinary play never pulls distant XP across the
 # screen (no magnet upgrade exists).
 const PICKUP_RADIUS := 1.75
+# Upper bound of an explicit collection radius (see COLLECTION RADIUS). The
+# Resonance Gland uses 7.0 m; anything larger is clamped here.
+const MAX_PICKUP_RADIUS := 8.0
 # A flying shard closer than this to the player is collected at once.
 const COLLECT_RADIUS := 0.45
 const ATTRACT_SECONDS := 0.28
@@ -57,6 +75,9 @@ const MERGE_RADIUS := 1.2
 # Spatial bucket edge; >= MERGE_RADIUS and >= PICKUP_RADIUS so 3x3 cells
 # cover both searches.
 const CELL_SIZE := 2.0
+# Cells per direction the widest allowed pickup query visits:
+# ceil(MAX_PICKUP_RADIUS / CELL_SIZE).
+const MAX_QUERY_REACH := 4
 const AGGREGATE_CELLS := 2
 const MAX_RECORDS_PER_AREA := 160
 # Defensive input bound of one drop; enemy rewards are far below it.
@@ -90,6 +111,10 @@ var collections: int = 0
 var refused_drops: int = 0
 var carried: int = 0
 var max_records_seen: int = 0
+# Proximity queries: the last radius/reach used and the widest reach seen.
+var last_radius: float = PICKUP_RADIUS
+var last_query_reach: int = 1
+var max_query_reach_seen: int = 0
 
 var _next_id: int = 1
 var _records: Dictionary = {}
@@ -111,6 +136,20 @@ static func tier_of(xp: int) -> int:
 	if xp >= TIER_SHARD_XP:
 		return 1
 	return 0
+
+
+static func sanitized_radius(radius: float) -> float:
+	# See COLLECTION RADIUS: invalid values fall back to the default, valid
+	# ones are bounded by MAX_PICKUP_RADIUS.
+	if not is_finite(radius) or radius <= 0.0:
+		return PICKUP_RADIUS
+	return minf(radius, MAX_PICKUP_RADIUS)
+
+
+static func query_reach(radius: float) -> int:
+	# Bucket cells per direction that can hold a point within `radius` of any
+	# point of the centre cell: ceil(radius / CELL_SIZE), bounded.
+	return clampi(ceili(sanitized_radius(radius) / CELL_SIZE), 1, MAX_QUERY_REACH)
 
 
 func live_count() -> int:
@@ -200,15 +239,18 @@ func drop(area: StringName, point: Vector3, xp: int) -> int:
 
 # ---------------------------------------------------------------- advancing --
 
-func advance(delta: float, player_pos: Vector3, area: StringName) -> Dictionary:
-	# One collecting frame in `area`: proximity activation (3x3 cells around
-	# the player), then every flying record of this area moves (eased) and
+func advance(delta: float, player_pos: Vector3, area: StringName, radius: float = PICKUP_RADIUS) -> Dictionary:
+	# One collecting frame in `area`: proximity activation within the explicit
+	# (sanitized) `radius` (query_reach() cells around the player; 3x3 for
+	# the default), then every flying record of this area moves (eased) and
 	# is collected on arrival. Returns {"xp", "count", "tier"} collected now.
+	# The radius only decides which GROUND records START flying; a flight
+	# already under way finishes the same way whatever the radius becomes.
 	var result := {"xp": 0, "count": 0, "tier": -1}
 	if closed or not is_finite(delta) or delta < 0.0 or not player_pos.is_finite():
 		return result
 	var step := minf(delta, MAX_STEP)
-	_activate_near(area, player_pos)
+	_activate_near(area, player_pos, sanitized_radius(radius))
 	if _moving.is_empty():
 		return result
 	var still: Array[int] = []
@@ -370,7 +412,8 @@ func snapshot() -> Dictionary:
 		"collected": collected_total, "granted": granted_total, "drops": drops, "merges": merges,
 		"aggregations": aggregations, "collections": collections, "moving": _moving.size(),
 		"refused": refused_drops, "carried": carried, "sweep_all": sweep_all, "closed": closed,
-		"max_records_seen": max_records_seen, "areas": by_area, "conserved": is_conserved()}
+		"max_records_seen": max_records_seen, "areas": by_area, "conserved": is_conserved(),
+		"radius": last_radius, "query_reach": last_query_reach, "max_query_reach": max_query_reach_seen}
 
 
 # ----------------------------------------------------------------- internal --
@@ -413,14 +456,21 @@ func _start_flight(record: Dictionary, state: State, delay: float) -> void:
 		_moving.append(id)
 
 
-func _activate_near(area: StringName, player_pos: Vector3) -> void:
+func _activate_near(area: StringName, player_pos: Vector3, radius: float) -> void:
+	# `radius` is already sanitized (see COLLECTION RADIUS). The reach covers
+	# every cell that can hold a point within it, on positive and negative
+	# cell coordinates alike (floor-based cells).
+	var reach := query_reach(radius)
+	last_radius = radius
+	last_query_reach = reach
+	max_query_reach_seen = maxi(max_query_reach_seen, reach)
 	var cells: Dictionary = _buckets.get(area, {})
 	if cells.is_empty():
 		return
 	var center := _cell_of(player_pos)
-	var radius_sq := PICKUP_RADIUS * PICKUP_RADIUS
-	for dx in range(-1, 2):
-		for dz in range(-1, 2):
+	var radius_sq := radius * radius
+	for dx in range(-reach, reach + 1):
+		for dz in range(-reach, reach + 1):
 			var key := Vector2i(center.x + dx, center.y + dz)
 			if not cells.has(key):
 				continue

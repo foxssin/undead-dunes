@@ -27,6 +27,10 @@ extends Node3D
 #                           drop at the death point, proximity pickup,
 #                           bounded drain into RunState, area ownership,
 #                           one-way-return and finale sweeps
+#   ResonanceGlandController the Resonance Gland world drop (own seeded RNG
+#                           stream, own cooldown/cap/lifetimes) and its
+#                           30 s buff; it only hands the shard step a wider
+#                           collection radius (composed right after shards)
 #   LevelUpController      UPGRADE modal, frozen upgrade offer, upgrade rng
 #   MutationController      MUTATION modal (RunState.mutations owns identity)
 #   OasisController         OASIS modal, gift offer, blessings
@@ -59,9 +63,9 @@ extends Node3D
 #
 # INITIALIZATION ORDER (_ready)
 #   1. debug hooks (only debug engine + explicit fixture), RunFlow, RunState
-#   2. controllers (combat, cures, shards, level-ups, mutation, optional boss,
-#      discovery, oasis, travel, [timed], reward chests); their signals are
-#      connected ONCE here
+#   2. controllers (combat, cures, shards, resonance, level-ups, mutation,
+#      optional boss, discovery, oasis, travel, [timed], reward chests); their
+#      signals are connected ONCE here
 #   3. pause menu, cursor, spawn markers
 #   4. AreaController (home area loaded synchronously), SpawnDirector,
 #      HazardField, BossDirector
@@ -74,9 +78,11 @@ extends Node3D
 #   infection expiry -> cure lifetimes/economy -> blessing -> rescue ->
 #   scheduled boss (unless an encounter holds it) -> Timed timeline (Survival
 #   only) -> encounters -> spawn director -> hazards -> oasis field -> travel
-#   -> heartbeat -> HUD -> discovery hints -> reward chests -> Mutation
-#   Shards (LAST: a collection that queues a level-up opens the modal after
-#   every other system of this frame ran, exactly like a kill did)
+#   -> heartbeat -> HUD -> discovery hints -> reward chests -> Resonance
+#   Gland (buff tick, ground expiry, cooldown, pickup) -> Mutation Shards
+#   (LAST, with the gland's collection radius of THIS frame: a collection
+#   that queues a level-up opens the modal after every other system of this
+#   frame ran, exactly like a kill did)
 # The SECURED finale phase runs advance_secured() instead (see SECURED FINALE).
 # PHYSICS ORDER (_physics_process, PLAYING only; re-checked after each step)
 #   cure pickups -> oasis channel -> contact poll -> portal channel ->
@@ -258,6 +264,8 @@ var combat: CombatController
 var cures: CureController
 # Collectible enemy-kill XP (see MutationShardController).
 var shards: MutationShardController
+# The Resonance Gland drop and buff (see ResonanceGlandController).
+var resonance: ResonanceGlandController
 var level_ups: LevelUpController
 var mutation: MutationController
 var oasis: OasisController
@@ -414,6 +422,16 @@ func _compose_controllers() -> void:
 	root.add_child(shards)
 	shards.setup(flow, run_state, player, camera, areas, check_level_up)
 	shards.changed.connect(refresh_hud)
+
+	# RESONANCE GLAND: an ordinary kill may drop one (own RNG stream derived
+	# from the loot seed, own gates); walking over it widens the shard
+	# collection radius for 30 active seconds
+	# (scripts/resonance/resonance_gland_controller.gd).
+	resonance = ResonanceGlandController.new()
+	resonance.name = "Resonance"
+	root.add_child(resonance)
+	resonance.setup(flow, player, areas, loot_seed)
+	resonance.changed.connect(refresh_hud)
 
 	level_ups = LevelUpController.new()
 	level_ups.name = "LevelUps"
@@ -671,6 +689,9 @@ func _enter_result() -> void:
 	# No shard is collected or paid after the outcome (a lost run leaves its
 	# ground XP uncollected).
 	shards.cancel_for_result()
+	# The gland ledger closes too: no drop, pickup or buff time after the
+	# outcome, and the player's resonance tint is removed.
+	resonance.cancel_for_result()
 	reward_chests.cancel_for_result()
 	if timed_events != null:
 		timed_events.cancel_for_result()
@@ -884,10 +905,16 @@ func advance_frame(delta: float) -> void:
 	refresh_hud()
 	discovery.advance()
 	reward_chests.advance(delta)
-	# Mutation Shards LAST (see PER-FRAME ORDER): proximity pickup, flights
-	# and the bounded drain; a gained level requests the modal itself.
+	# The Resonance Gland right before the shards (see PER-FRAME ORDER): its
+	# buff tick, ground expiry and pickup decide THIS frame's collection
+	# radius. It never changes the flow and never grants XP itself.
 	if flow.is_playing():
-		shards.advance(delta)
+		resonance.advance(delta)
+	# Mutation Shards LAST (see PER-FRAME ORDER): proximity pickup within the
+	# gland's radius, flights and the bounded drain; a gained level requests
+	# the modal itself.
+	if flow.is_playing():
+		shards.advance(delta, resonance.collection_radius())
 
 
 func advance_secured(delta: float) -> void:
@@ -901,7 +928,10 @@ func advance_secured(delta: float) -> void:
 	if _try_open_mutation():
 		return
 	# The finale shard sweep (bounded model time, independent of visuals) and
-	# its bounded drain; a gained level requests UPGRADE from in here.
+	# its bounded drain; a gained level requests UPGRADE from in here. SECURED
+	# is no combat time: the Resonance Gland is not advanced (its buff stays
+	# frozen) and the sweep uses the default radius; it collects every shard
+	# by itself anyway.
 	shards.advance(delta)
 	if not flow.is_secured_phase():
 		return
@@ -1122,6 +1152,11 @@ func on_enemy_defeated(enemy: Node3D) -> void:
 	shards.drop(origin, reward)
 	# Boss reward Cures earned by this kill (rolled here, paid by its chest).
 	var reward_cures: int = cures.on_enemy_killed(enemy, origin, drop_chance, carrier, boss_kill, optional_kill)
+	# RESONANCE GLAND: an ordinary genuine kill rolls the SAME unscaled base
+	# chance again, INDEPENDENTLY, on the gland's own RNG stream and gates
+	# (never the Cure roll's result, never XP multipliers). Boss, optional
+	# boss and rescue-carrier kills never roll; Cure gates never matter.
+	resonance.on_enemy_killed(origin, drop_chance, carrier, boss_kill)
 	if optional_kill:
 		# Never boss_kills, never the schedule or the Survival requirement.
 		optional_boss.on_defeated(enemy, origin, fallen_name)
@@ -1436,6 +1471,8 @@ func _update_event_hud() -> void:
 	oasis.refresh_hud()
 	travel.refresh_hud()
 	hud.update_reward_chests(reward_chests.unopened_in_current_area())
+	# The HUD rewrites this line only when its whole second changes.
+	hud.update_resonance(resonance.remaining_seconds(), ResonanceGlandModel.BUFF_SECONDS)
 
 
 func _update_ability_hud() -> void:
@@ -1506,6 +1543,7 @@ func _apply_area_context(retarget_map: bool) -> void:
 	discovery.set_area_context(areas.get_current_id(), areas.get_bounds())
 	reward_chests.set_area_context(areas.get_current_id(), areas.get_bounds())
 	shards.set_area_context(areas.get_current_id(), areas.get_bounds())
+	resonance.set_area_context(areas.get_current_id(), areas.get_bounds())
 	if timed_events != null:
 		timed_events.set_area_context(areas.get_bounds())
 	cures.set_area_presence(areas.get_current_id())

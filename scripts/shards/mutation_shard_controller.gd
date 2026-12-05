@@ -42,7 +42,10 @@ extends Node
 #   cancel_for_result() RESULT: closed; nothing is collected or granted again
 #
 # TUNING (documented in MUTATION-SHARDS-REPORT.md)
-#   pickup radius MutationShardModel.PICKUP_RADIUS (1.75 m, horizontal)
+#   pickup radius MutationShardModel.PICKUP_RADIUS (1.75 m, horizontal) by
+#                 default; advance() takes the effective radius explicitly
+#                 (7.0 m while a Resonance Gland is active, see
+#                 scripts/resonance/), bounded by MAX_PICKUP_RADIUS
 #   attraction    ATTRACT_SECONDS 0.28 s; sweep SWEEP_SECONDS 0.9 s + <= 0.5 s
 #                 stagger; one step is capped at MAX_STEP 0.25 s
 #   grants        at most MAX_GRANTS_PER_STEP chunks of
@@ -133,8 +136,12 @@ func drop(origin: Vector3, xp: int) -> int:
 
 # ---------------------------------------------------------------- per frame --
 
-func advance(delta: float) -> void:
+func advance(delta: float, radius: float = MutationShardModel.PICKUP_RADIUS) -> void:
 	# See LIFECYCLE. Collecting frames only (PLAYING or SECURED).
+	# `radius`: the effective horizontal pickup radius of THIS step, owned by
+	# the caller (Arena: ResonanceGlandController.collection_radius(), 1.75 m
+	# or 7.0 m while a Resonance Gland is active). The model sanitizes and
+	# bounds it (MutationShardModel COLLECTION RADIUS); no global state.
 	# Whole-step reentrancy guard: everything this step triggers (the
 	# `changed` notification, the level-up request) runs while it is set, so a
 	# nested advance() is refused instead of advancing time, collecting or
@@ -150,7 +157,7 @@ func advance(delta: float) -> void:
 	_advancing = true
 	var step := minf(delta, MutationShardModel.MAX_STEP)
 	_clock += step
-	var collected: Dictionary = model.advance(step, player.global_position, area)
+	var collected: Dictionary = model.advance(step, player.global_position, area, radius)
 	if int(collected.count) > 0:
 		_play_pickup_sound()
 	_drain()

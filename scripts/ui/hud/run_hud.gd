@@ -109,6 +109,22 @@ var blessing_label: Label
 var blessing_progress: ProgressBar
 
 # ---------------------------------------------------------------------------
+# RESONANCE GLAND
+# One concise side-panel line ("Resonance Gland: 27s") and a thin violet bar
+# directly below the blessing bar while a Resonance Gland widens the shard
+# collection radius (update_resonance; 0 hides both). The label text is only
+# rebuilt when the DISPLAYED whole second (rounded up) or the language
+# changes, so a running buff causes no per-frame text shaping; only the bar
+# value moves. Plain text, no button prompt. Hidden under a result.
+# ---------------------------------------------------------------------------
+const RESONANCE_COLOR := Color(0.9, 0.62, 1.0)
+var resonance_label: Label
+var resonance_progress: ProgressBar
+var _resonance_seconds: int = -1
+# Diagnostics: how often the resonance text was actually rebuilt.
+var resonance_text_writes: int = 0
+
+# ---------------------------------------------------------------------------
 # QUICKSAND / AREA PORTAL AND TRAVEL FADE
 # portal_label     legacy side-panel widget, intentionally always hidden;
 #                  portal state is communicated by the world marker
@@ -262,10 +278,11 @@ func _ready() -> void:
 	_build_build_widget()
 	_build_reward_widget()
 	_build_timed_widgets()
+	_build_resonance_widget()
 	for label: Label in [mode_label, time_label, kills_label, difficulty_label, level_label, xp_label,
 			character_label, cure_label, infection_label, ability_label, boss_name_label, boss_phase_label,
 			boss_banner, boss_line, oasis_label, toast_label, blessing_label, portal_label, build_label,
-			reward_label, event_banner, event_line, secured_title, secured_status]:
+			reward_label, event_banner, event_line, secured_title, secured_status, resonance_label]:
 		label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	ability_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ability_label.custom_minimum_size.x = 220.0
@@ -293,6 +310,7 @@ func _exit_tree() -> void:
 func _on_locale_changed(_locale: String) -> void:
 	_rerender_toast()
 	_rerender_timed()
+	_rerender_resonance()
 	_queue_notification_layout()
 
 
@@ -627,6 +645,45 @@ func update_blessing(text: String, ratio: float) -> void:
 	blessing_progress.value = clampf(ratio, 0.0, 1.0)
 
 
+func update_resonance(remaining: float, total: float) -> void:
+	# See RESONANCE GLAND. remaining <= 0 (or invalid) hides the line and bar.
+	if resonance_label == null:
+		return
+	var active := is_finite(remaining) and remaining > 0.0
+	if resonance_label.visible != active:
+		resonance_label.visible = active
+	if resonance_progress.visible != active:
+		resonance_progress.visible = active
+	if not active:
+		_resonance_seconds = -1
+		return
+	var seconds := ceili(remaining)
+	if seconds != _resonance_seconds:
+		_resonance_seconds = seconds
+		_write_resonance_text()
+	resonance_progress.value = clampf(remaining / maxf(total, 0.001), 0.0, 1.0)
+
+
+func get_resonance_text() -> String:
+	# Rendered resonance line, "" while hidden (validation helper).
+	if resonance_label == null or not resonance_label.visible:
+		return ""
+	return resonance_label.text
+
+
+func _write_resonance_text() -> void:
+	var text := LocText.tr_format("Resonance Gland: {seconds}s", {"seconds": _resonance_seconds})
+	if resonance_label.text != text:
+		resonance_label.text = text
+		resonance_text_writes += 1
+
+
+func _rerender_resonance() -> void:
+	# A language switch (also while paused) re-renders the visible line.
+	if resonance_label != null and resonance_label.visible and _resonance_seconds >= 0:
+		_write_resonance_text()
+
+
 func update_portal(state: Dictionary) -> void:
 	# Portal travel is explained by its world marker and channel bar. The
 	# former text under Cures is intentionally hidden in EVERY portal phase.
@@ -833,6 +890,10 @@ func hide_event_widgets() -> void:
 	if blessing_label != null:
 		blessing_label.visible = false
 		blessing_progress.visible = false
+	if resonance_label != null:
+		resonance_label.visible = false
+		resonance_progress.visible = false
+		_resonance_seconds = -1
 	if toast_tween != null and toast_tween.is_valid():
 		toast_tween.kill()
 	toast_label.visible = false
@@ -933,6 +994,23 @@ func _build_blessing_widgets() -> void:
 	blessing_progress = _make_bar(BLESSING_COLOR, 6.0)
 	box.add_child(blessing_progress)
 	box.move_child(blessing_progress, blessing_label.get_index() + 1)
+
+
+func _build_resonance_widget() -> void:
+	# See RESONANCE GLAND. Directly below the blessing bar (both are timed
+	# buffs); built after every other side-panel widget so the earlier
+	# insertion points keep their order.
+	var box := kills_label.get_parent()
+	resonance_label = _make_label(16, RESONANCE_COLOR)
+	resonance_label.name = "ResonanceLabel"
+	resonance_label.custom_minimum_size.x = 220.0
+	resonance_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(resonance_label)
+	box.move_child(resonance_label, blessing_progress.get_index() + 1)
+	resonance_progress = _make_bar(RESONANCE_COLOR, 6.0)
+	resonance_progress.name = "ResonanceProgress"
+	box.add_child(resonance_progress)
+	box.move_child(resonance_progress, resonance_label.get_index() + 1)
 
 
 func _build_portal_widgets() -> void:

@@ -31,8 +31,9 @@ Engine: **Godot 4.7.2** standard (GDScript), Jolt Physics, Forward+ (D3D12 on Wi
 |---|---|
 | `scripts/run/` | Run core: `arena.gd`, `run_flow.gd`, `run_modal.gd`, `run_encounter.gd`, `encounter_context.gd`, `encounter_modal.gd` (paused choice owned by an encounter), `run_session.gd` (autoload), per-run models (`run_state`, `mutation_state`, `insight_state`, `blessing_state`), `mutation_controller.gd` |
 | `scripts/combat/` | `combat_controller.gd`, `bullet.gd`, `melee_slash.gd` |
-| `scripts/cures/` | `cure_controller.gd`, `cure_pickup.gd` |
+| `scripts/cures/` | `cure_controller.gd`, `cure_pickup.gd`, `cure_art.gd` (procedural Antiserum ampoule pixel art, shared cached quads) |
 | `scripts/shards/` | Mutation Shards: `mutation_shard_controller.gd`, `mutation_shard_model.gd` (pure ledger), `mutation_shard_art.gd` (procedural pixel textures) |
+| `scripts/resonance/` | Resonance Gland: `resonance_gland_controller.gd`, `resonance_gland_model.gd` (pure ledger: own RNG stream, gates, timers), `resonance_gland_art.gd` (procedural pixel art) |
 | `scripts/upgrades/` | `level_up_controller.gd`, catalog, rank state, weapon stats, attack payload, melee arc |
 | `scripts/oasis/` | `oasis_controller.gd`, oasis field, site, models |
 | `scripts/boss/` | `boss_director.gd`, `boss_schedule.gd`, `optional_boss_controller.gd` |
@@ -104,6 +105,7 @@ Each controller is a child of the `Controllers` node, created in `_compose_contr
 | `CombatController` | attacks (bullets, melee), contact and hazard hit judging, transient actor cleanup | `hit_accepted(result, source)` |
 | `CureController` | ground cures, drops (`CureEconomyModel`, loot rng), rescue cure, infection heartbeat | `infection_cleared`, `changed` |
 | `MutationShardController` (composed right after the cures) | collectible enemy-kill XP: run-owned ledger (`MutationShardModel`: records, spatial buckets, merging, per-area cap with exact aggregation, bounded drain into `RunState.add_xp`), proximity pickup, area ownership, the one-way-return carry and the finale sweep, MultiMesh pixel visuals, the throttled pickup sound. No `_process`: the Arena drives it; `advance` is guarded as a whole step, so a listener re-entering it during `changed` or the level-up request is refused (at most one drain budget per outer frame) | `changed`; requests level-ups through `check_level_up`; the Arena calls `drop`, `advance`, `set_area_context`, `on_area_entered`, `begin_finale_sweep`, `skip_sweep`, `is_settled`, `cancel_for_result` |
+| `ResonanceGlandController` (composed right after the shards) | the Resonance Gland world drop and its buff: run-owned ledger (`ResonanceGlandModel`: its OWN RNG stream derived from the loot seed by a salted hash, 30 active-second spawn cooldown, at most 2 ground glands across all areas, 20 s ground lifetime, the 30 s buff that refreshes and never stacks), proximity pickup (0.75 m), a pooled two-slot visual root of its own (never `Pickups`, which the CureController treats as Cure-only), the player's resonance tint. No `_process`: the Arena drives it, PLAYING only, right before the shards, and hands its `collection_radius()` (1.75 m or 7.0 m) to `shards.advance()` in the same frame. Guarded as a whole step against reentrant `advance` | `changed`; the Arena calls `on_enemy_killed`, `advance`, `collection_radius`, `remaining_seconds`, `set_area_context`, `cancel_for_result` |
 | `LevelUpController` (`RunModal`) | UPGRADE modal, frozen offer, upgrade rng | `resolved`, `changed`, `upgrade_applied(id)` |
 | `MutationController` (`RunModal`) | MUTATION modal (identity lives in `RunState.mutations`) | `resolved`, `changed` |
 | `OasisController` (`RunModal`) | OASIS modal, gift offer (`OasisRewardModel`), blessings, drinking channel | `infection_cleared`, `resolved`, `changed` |
@@ -183,9 +185,11 @@ The numeric values are a debug and test contract (0 = PLAYING … 8 = DISCOVERY,
 
 **Per frame** (`advance_frame`, PLAYING only):
 
-> pending mutation → clock → Survival win → infection expiry → cures → blessing → rescue → scheduled boss (unless an encounter holds it) → Timed timeline (Timed Survival only) → encounters → spawn director → hazards → oasis field → travel → heartbeat → locators and HUD → discovery hints → reward chests → Mutation Shards (last: proximity pickup, flights, bounded drain; a gained level requests UPGRADE like a kill did)
+> pending mutation → clock → Survival win → infection expiry → cures → blessing → rescue → scheduled boss (unless an encounter holds it) → Timed timeline (Timed Survival only) → encounters → spawn director → hazards → oasis field → travel → heartbeat → locators and HUD → discovery hints → reward chests → Resonance Gland (buff tick, ground expiry, cooldown, proximity pickup) → Mutation Shards (last, with the gland's collection radius of this frame: proximity pickup, flights, bounded drain; a gained level requests UPGRADE like a kill did)
 
-**Per frame in SECURED** (`advance_secured`): pending mutation → Mutation Shard sweep and bounded drain → queued level-up → enemy retirement → reward chests → status visuals, locators and HUD → finish hold (skips only the visual sweep) → automatic finish after the opened finale chest once every shard was paid.
+**Shard collection radius.** `MutationShardModel.advance(delta, feet, area, radius)` takes the radius explicitly (default 1.75 m, so older callers are unchanged); there is no global mutable radius. The model sanitizes it (non-finite or non-positive → 1.75 m, clamp to `MAX_PICKUP_RADIUS` 8 m) and visits `ceil(radius / CELL_SIZE)` bucket cells in every direction (the default keeps its 3x3 query; 7 m visits 9x9 = 81 cells at most). Merging, aggregation and the exact XP economy do not depend on it; a flight already under way finishes the same way when the radius shrinks.
+
+**Per frame in SECURED** (`advance_secured`): pending mutation → Mutation Shard sweep and bounded drain → queued level-up → enemy retirement → reward chests → status visuals, locators and HUD → finish hold (skips only the visual sweep) → automatic finish after the opened finale chest once every shard was paid. The Resonance Gland is not advanced in SECURED (its buff stays frozen; the sweep uses the default radius and collects everything anyway).
 
 **Per physics step** (PLAYING only, re-checked after each step):
 
@@ -197,7 +201,7 @@ The end of Sand Step protection replays the first three steps with zero added ti
 1. an optional boss lost without a real kill is rejected;
 2. count the kill (and tally it by stable `EnemyDefinition.id` in the run's `ProgressRun`);
 3. XP: the kill's actual, director-scaled `get_xp_reward()` is **dropped** as a Mutation Shard at the death position in the current area (zero XP drops nothing; nothing is granted here, only collection pays through `RunState.add_xp`);
-4. cure drop;
+4. cure drop, then the Resonance Gland roll: an ordinary kill (not a boss, optional boss or rescue carrier, not after a secured victory) rolls the same unscaled `get_cure_drop_chance()` again, independently, on the gland's own RNG stream and gates (the Cure's `loot_rng`, gates and outcome are never read or changed);
 5. the Timed timeline's guardian credit (accepted kills only), then optional-boss reward or scheduled-boss bookkeeping; a Timed Survival finale kill secures the victory here (before any modal callback) and reserves the finale chest with the boss's earned Cure;
 6. Survival check (before any level-up can open);
 7. HUD refresh;
@@ -205,12 +209,12 @@ The end of Sand Step protection replays the first three steps with zero added ti
 
 Removal paths (distance cleanup, cap replacement, crowd thinning, travel clean-up, secured retirement, encounter aborts) never emit `defeated`, so they never drop a shard.
 
-**Mutation Shards and travel.** Shards belong to the area they fell in; other areas' shards stay in the model, hidden and uncollectable. `_apply_area_context` tells the controller the new area (an attraction interrupted by travel falls back to its ground point). After a genuine arrival, `_on_area_entered` first runs the encounters' `on_area_entered` (a cleared Cistern return retires the home portal there) and then `MutationShardController.on_area_entered`: if no portal of the new area leads back to the departed area (or its load failed for good), that area's shards are carried next to the arrival point during the black fade and swept into the player once play resumes. Nothing is paid during AREA_TRAVEL, so no modal can open behind the fade; rejected travel and failed loads never reach this. A result during the fade cancels the travel before any swap.
+**Mutation Shards and travel.** Shards belong to the area they fell in; other areas' shards stay in the model, hidden and uncollectable. `_apply_area_context` tells the controller the new area (an attraction interrupted by travel falls back to its ground point). After a genuine arrival, `_on_area_entered` first runs the encounters' `on_area_entered` (a cleared Cistern return retires the home portal there) and then `MutationShardController.on_area_entered`: if no portal of the new area leads back to the departed area (or its load failed for good), that area's shards are carried next to the arrival point during the black fade and swept into the player once play resumes. Nothing is paid during AREA_TRAVEL, so no modal can open behind the fade; rejected travel and failed loads never reach this. A result during the fade cancels the travel before any swap. Resonance Glands also belong to the area they fell in (`set_area_context` from `_apply_area_context`): other areas' glands keep ageing on PLAYING frames and count toward the cap of two, but are never drawn or collected and are never carried; the buff itself is run-wide and frozen during the travel and its fades.
 
 **Result:** only the first accepted `finish_run` enters RESULT. The RESULT entry then:
 1. commits the frozen run facts to the run's `ProgressRun` (exactly once);
 2. disarms the player;
-3. cancels every modal and closes the Mutation Shard ledger (nothing is collected or paid after the outcome);
+3. cancels every modal and closes the Mutation Shard ledger (nothing is collected or paid after the outcome) and the Resonance Gland ledger (no drop, pickup or buff time; the tint is removed);
 4. hides event widgets;
 5. notifies the encounters;
 6. shuts the boss director down;
@@ -224,7 +228,7 @@ Removal paths (distance cleanup, cap replacement, crowd thinning, travel clean-u
 **`Arena._ready()`:**
 
 1. Debug hooks (only `debug_fixture` in a debug engine), `RunFlow`, `RunState`, the run's `ProgressRun` (`GameProgress.begin_run`), player upgrade bindings.
-2. `_compose_controllers()` in this order: combat, cures, shards, level-ups, mutation, optional boss, discovery, oasis, travel, (Timed Survival only: the timeline, moved before the chests), reward chests (last: it receives the Interact press first; the optional boss gets its reference right after).
+2. `_compose_controllers()` in this order: combat, cures, shards, resonance (Resonance Gland), level-ups, mutation, optional boss, discovery, oasis, travel, (Timed Survival only: the timeline, moved before the chests), reward chests (last: it receives the Interact press first; the optional boss gets its reference right after).
    - Every signal is connected **once** here.
    - Menu creation order is preserved (MutationMenu before the discovery card).
 3. Pause menu signals, contact protection, cursor, spawn markers.

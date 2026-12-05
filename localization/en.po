@@ -1916,3 +1916,8 @@ msgstr "Hold {input:dash} to finish without the chest"
 
 msgid "Hold {input:dash} to finish the run"
 msgstr "Hold {input:dash} to finish the run"
+
+#. HUD side panel while a Resonance Gland widens the Mutation Shard
+#. collection radius; {seconds} = whole active seconds left (rounded up).
+msgid "Resonance Gland: {seconds}s"
+msgstr "Resonance Gland: {seconds}s"

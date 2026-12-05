@@ -36,11 +36,27 @@ extends Area3D
 # no source get &"rescue" for a rescue pickup and &"normal" otherwise.
 # ---------------------------------------------------------------------------
 
+# PRESENTATION (Cure pixel-art patch)
+# The former glowing 3D cross over a translucent disc is replaced by the
+# procedural Antiserum ampoule (scripts/cures/cure_art.gd): ONE camera-facing
+# MeshInstance3D using CureArt's shared, cached quad (normal or rescue
+# variant, the rescue one RESCUE_SCALE = 1.35x larger as before) inside
+# `_visual`, plus the common PixelShadows ground blot as a sibling (it does
+# not blink). Only the look changed: the trigger, lifetime, expiry blink,
+# area presence, source and consume() semantics are exactly as before.
+# CURE_COLOR / RESCUE_COLOR are kept as the pickups' identifying tints for
+# other code and documentation (the fluid colours of the two variants).
+const CureArtScript := preload("res://scripts/cures/cure_art.gd")
 const CURE_COLOR := Color(0.35, 1.0, 0.45)
 const RESCUE_COLOR := Color(0.75, 1.0, 0.3)
 const TRIGGER_RADIUS := 0.75
 const TRIGGER_HEIGHT := 0.6
 const BLINK_SECONDS := 4.0
+# The ampoule hovers this far above the ground (bottom edge), bobbing by
+# BOB_HEIGHT; the shadow footprint follows the art width.
+const HOVER_HEIGHT := 0.16
+const BOB_HEIGHT := 0.08
+const SHADOW_DEPTH_RATIO := 0.55
 
 var lifetime: float = 20.0
 var age: float = 0.0
@@ -61,6 +77,9 @@ var consumed := false
 var area_id: StringName = &""
 var present := true
 var _visual: Node3D
+var _sprite: MeshInstance3D
+var _shadow: MeshInstance3D
+var _base_height: float = 0.0
 
 
 func configure(seconds: float, rescue: bool, source_value: StringName = &"") -> void:
@@ -88,38 +107,41 @@ func _ready() -> void:
 
 
 func _build_visual() -> void:
-	# A glowing cross (the same symbol as the rescue carrier's beacon) on a
-	# flat disc, so a cure is readable from the tilted camera at a glance.
+	# The Antiserum ampoule (see PRESENTATION): a shared, cached, camera-facing
+	# pixel quad. `_visual` is the blinking/bobbing holder; the ground shadow
+	# is a sibling so it stays put while the ampoule bobs and blinks.
 	_visual = Node3D.new()
+	_visual.name = "CureVisual"
 	add_child(_visual)
-	var color := RESCUE_COLOR if is_rescue else CURE_COLOR
-	var scale_factor := 1.35 if is_rescue else 1.0
-	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.albedo_color = color
-	for size in [Vector3(0.7, 0.22, 0.22), Vector3(0.22, 0.7, 0.22)]:
-		var bar := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = size * scale_factor
-		box.material = material
-		bar.mesh = box
-		bar.position.y = 0.75
-		bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_visual.add_child(bar)
-	var disc := MeshInstance3D.new()
-	var cylinder := CylinderMesh.new()
-	cylinder.top_radius = 0.6 * scale_factor
-	cylinder.bottom_radius = 0.6 * scale_factor
-	cylinder.height = 0.04
-	var disc_material := StandardMaterial3D.new()
-	disc_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	disc_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	disc_material.albedo_color = Color(color.r, color.g, color.b, 0.35)
-	cylinder.material = disc_material
-	disc.mesh = cylinder
-	disc.position.y = 0.05
-	disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(disc)
+	var variant := CureArtScript.Variant.RESCUE if is_rescue else CureArtScript.Variant.NORMAL
+	var size: Vector2 = CureArtScript.world_size(variant)
+	_sprite = MeshInstance3D.new()
+	_sprite.name = "Ampoule"
+	_sprite.mesh = CureArtScript.quad_mesh(variant)
+	_sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_base_height = HOVER_HEIGHT + size.y * 0.5
+	_sprite.position.y = _base_height
+	_visual.add_child(_sprite)
+	_shadow = PixelShadows.add_to(self, Vector2(size.x, size.x * SHADOW_DEPTH_RATIO))
+
+
+func get_art_variant() -> int:
+	# CureArt.Variant of this pickup (validation helper).
+	return CureArtScript.Variant.RESCUE if is_rescue else CureArtScript.Variant.NORMAL
+
+
+func get_sprite() -> MeshInstance3D:
+	return _sprite
+
+
+func get_ground_shadow() -> MeshInstance3D:
+	return _shadow
+
+
+func is_art_visible() -> bool:
+	# False while the expiry blink hides the ampoule (or the pickup is not
+	# present in the current area). Validation helper.
+	return present and visible and _visual != null and _visual.visible
 
 
 func advance(delta: float) -> bool:
@@ -130,8 +152,8 @@ func advance(delta: float) -> bool:
 		return false
 	age += maxf(0.0, delta)
 	if _visual != null:
-		_visual.rotation.y = age * 2.0
-		_visual.position.y = 0.12 * sin(age * 3.0)
+		# A camera-facing ampoule does not spin; it only bobs gently.
+		_visual.position.y = BOB_HEIGHT * sin(age * 3.0)
 		var left := lifetime - age
 		# Blink 6 times per second during the last BLINK_SECONDS.
 		_visual.visible = left > BLINK_SECONDS or fmod(age * 6.0, 1.0) < 0.6

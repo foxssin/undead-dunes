@@ -53,6 +53,8 @@ All of these use `--headless --audio-driver Dummy`:
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/body_collisions.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/mutation_shards.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/mutation_shards_load.gd
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/cure_resonance.gd
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/cure_resonance_load.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/validation/combat_identity_validation.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/validation/presentation_validation.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/validation/controls_rumble_validation.gd
@@ -80,6 +82,8 @@ All of these use `--headless --audio-driver Dummy`:
 | `regression/body_collisions.gd` | `BODY COLLISIONS checks=N failures=M` |
 | `regression/mutation_shards.gd` | `MUTATION SHARDS checks=N failures=M` |
 | `regression/mutation_shards_load.gd` | `MUTATION SHARDS LOAD checks=N failures=M` (plus informational `info:` timing lines) |
+| `regression/cure_resonance.gd` | `CURE RESONANCE checks=N failures=M` |
+| `regression/cure_resonance_load.gd` | `CURE RESONANCE LOAD checks=N failures=M` (plus informational `info:` timing lines) |
 | `validation/combat_identity_validation.gd` | `COMBAT IDENTITY VALIDATION checks=N failures=M` |
 | `validation/presentation_validation.gd` | `PRESENTATION VALIDATION passed=N failed=M` |
 | `validation/controls_rumble_validation.gd` | `CONTROLS RUMBLE VALIDATION passed=N failed=M` |
@@ -106,7 +110,7 @@ Record the summary and any failures for the exact checkout being reviewed.
     excluded. No historical move list or network connection is required.
 
 - **`arena_composition.gd`**
-  - Composition: ten controllers under `Controllers` (the Mutation Shard controller right after the cures, the reward-chest controller last), one shared `RunFlow`, every signal connected exactly once, the default authored encounter bound, no debug hooks in a normal run, GameUI menu order.
+  - Composition: eleven controllers under `Controllers` (the Mutation Shard controller right after the cures, the Resonance Gland controller right after the shards, the reward-chest controller last), one shared `RunFlow`, every signal connected exactly once, the default authored encounter bound, no debug hooks in a normal run, GameUI menu order.
   - Two runs: Restart and Title free the old arena with its controllers, menus and models; the second run starts clean; GameInput subscriptions and the pause flag are released.
   - Exclusivity: one paused choice at a time; Escape and travel cannot skip it; redraws never reroll; a result replaces it exactly once; late clicks are ignored.
   - Stale deferred openings after a same-frame result, and resume order (mutation before queued level-up, without an unpaused frame).
@@ -157,7 +161,10 @@ Run these without `--headless`. Captures go to `res://tests/output/<suite>/` (gi
 <godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/combat_identity_visual.gd [-- --out=<folder>]
 <godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/hud_layout_visual.gd [-- --out=<folder>]
 <godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/mutation_shards_visual.gd [-- --out=<folder>]
+<godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/cure_resonance_visual.gd [-- --out=<folder>]
 ```
+
+`cure_resonance_visual.gd` captures, over real paused arenas with fixed seeds: the normal and rescue Cure ampoules, a Resonance Gland and the four shard tiers side by side (`lineup.png`), a Cure's expiry blink in its drawn and hidden phase (`blink_on.png`, `blink_off.png`; the pixel shadow stays), a gland in its own expiry window (`gland_blink.png`), active Resonance with the tinted player and a 6.5 m shard ring flying in (`resonance.png`) and the HUD line in English, German and Polish (`hud_en.png`, `hud_de.png`, `hud_pl.png`). Headless it runs its checks without captures. It prints `CURE RESONANCE VISUAL captures=N checks=N failures=M`.
 
 `mutation_shards_visual.gd` captures the Mutation Shards over real arenas (fixed seeds, paused tree, fixed steps): the four value tiers beside a Cure pickup (`tiers.png`), twelve neighbouring kills merged into one 60 XP mass (`merged.png`), a proximity pickup in flight (`attract.png`), the surface before travel (`surface.png`), the Cistern after travel drawing only its own shard (`cistern.png`) and the secured Timed finale sweep in flight (`finale.png`). Headless it runs its checks without captures. It prints `MUTATION SHARDS VISUAL captures=N checks=N failures=M`.
 
@@ -600,3 +607,73 @@ sweeps the wave shards before opening the Cistern chest.
 
 Expected summaries: `MUTATION SHARDS checks=N failures=0` and
 `MUTATION SHARDS LOAD checks=N failures=0`.
+
+## Cure & Resonance regression
+
+`tests/regression/cure_resonance.gd` (headless, real arenas, all four
+persistence leases, the real input/locale/audio/progress files compared by
+SHA-256) covers the Cure ampoule art and the Resonance Gland
+(`scripts/cures/cure_art.gd`, `scripts/resonance/`):
+
+- **Shard radius (model):** the default keeps the 3x3 query and the 1.75 m
+  boundary; 7 m reaches OUTER buckets on positive and negative cell
+  coordinates (the exact reach edge, diagonals), never another area; NaN,
+  infinite and non-positive radii fall back; huge ones are clamped; merge
+  radius and cell size unchanged; a flight started at 7 m still finishes after
+  the return to 1.75 m; exact XP.
+- **Gland model:** salted seed derivation and repeatability; gate order with
+  no random draw when suppressed (no chance, bad point, cooldown, cap of two
+  across areas); the cooldown starting only at a real drop; 20 s ground
+  lifetime (also off-area); 0.75 m reach; exact 30 s expiry; refresh without
+  stacking; two glands at once; invalid deltas; the closed ledger.
+- **Art:** the 12x16 ampoule (crisp, cached per variant, billboard, cross
+  label, turquoise fluid, rescue 1.35x) and the 14x12 gland (crisp, wider
+  than tall, luminous core, flat additive glow pool); neither uses the
+  shards' violet; three distinct silhouettes.
+- **Real arena:** composition (right after the shards, chests last, wired
+  once, two pooled slots, no light/Area3D/body, nothing under `Pickups`, its
+  own RNG stream); the real controller's `advance(NaN / +INF / -1)` next to
+  an uncollected gland rejects the whole step (no pickup, buff, radius,
+  cooldown or ground-age change, no sound/tint/`changed`, counted once each)
+  and the next finite step collects it exactly once; cure ampoules (shared quads, pixel shadow, unchanged
+  trigger, lifetimes, sources, the expiry blink, area presence, the real
+  physics collection, a reward chest's full-pouch overflow as a boss-source
+  ground ampoule); genuine kills (one gland opportunity each; the Cure RNG
+  advances exactly once per Cure roll; one kill rolls both; a full pouch still
+  allows a gland; the gland cap never suppresses a Cure; rescue carrier, boss,
+  zero chance, replayed callbacks and removal paths drop no gland); the buff
+  (pickup and the SAME frame's 7 m shard step, exact XP, one sound, the tint,
+  EN/DE/PL HUD line without per-frame rewrites or brackets, refresh, a
+  whole-step reentrant listener refused, expiry keeping a flight, the return
+  to 1.75 m); a level-up queued by collected shards (one tick, then frozen
+  behind the choice and the pause); the result (closed, hidden, no stale
+  callbacks) and Restart; travel (the buff counts only PLAYING time, surface
+  glands hidden and uncollectable underground while ageing, the cap across
+  areas); the Timed finale (no gland from the boss or same-frame SECURED
+  kills, the buff frozen through SECURED, exact sweep XP, retirement without
+  a kill); every character in both modes.
+- A gate check drives the controller under every non-PLAYING flow state
+  (pause, upgrade, oasis, travel, mutation, discovery, encounter, SECURED,
+  result, transition).
+
+`tests/regression/cure_resonance_load.gd` is the bounded diagnostic of the
+expanded radius: the 7 m bucket query at the 160-record cap matches a
+brute-force distance test from 24 player positions (cell boundaries and
+negative coordinates included), and the real Endless arena at the shipped 240
+live enemies with 160 shard records and Resonance active runs 100 frames with
+20 genuine kills each (live <= 240, records bounded, at most two glands, no
+node growth, the 4-cell reach every frame, one gland opportunity per kill,
+conserved ledger). Its `info:` timing lines are informational only.
+
+Intentionally changed expectations in older suites (Cure & Resonance patch,
+commented in each suite): `arena_composition.gd` counts eleven controllers
+and checks the Resonance controller right after the shards;
+`timed_survival_events.gd` counts twelve (Timed) / eleven (Endless).
+
+```
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/cure_resonance.gd
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/cure_resonance_load.gd
+```
+
+Expected summaries: `CURE RESONANCE checks=N failures=0` and
+`CURE RESONANCE LOAD checks=N failures=0`.
