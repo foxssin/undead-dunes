@@ -872,3 +872,14 @@ func _ground_shadow_visible() -> bool:
 func _allows_crowd_rest() -> bool:
 	# Phase/charge motion and attack bookkeeping always resolve at full rate.
 	return false
+
+
+func _terrain_steering_kind() -> int:
+	# TERRAIN STEERING (enemy.gd): only the APPROACH walk is ground pursuit
+	# (its velocity is redirected around scenery at the same speed; the body's
+	# bounded turn `facing` and every attack snapshot stay authored). EMERGE,
+	# WINDUP, the committed ATTACK, RECOVERY, BURROW/HIDDEN relocation and
+	# DEATH never steer. The Thirsting Saint inherits this rule.
+	if state == BossState.APPROACH:
+		return TerrainSteering.KIND_PURSUIT
+	return TerrainSteering.KIND_NONE

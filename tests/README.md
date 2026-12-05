@@ -56,6 +56,7 @@ All of these use `--headless --audio-driver Dummy`:
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/cure_resonance.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/cure_resonance_load.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/oasis_pool.gd
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/enemy_obstacle_avoidance.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/validation/combat_identity_validation.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/validation/presentation_validation.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/validation/controls_rumble_validation.gd
@@ -86,6 +87,7 @@ All of these use `--headless --audio-driver Dummy`:
 | `regression/cure_resonance.gd` | `CURE RESONANCE checks=N failures=M` |
 | `regression/cure_resonance_load.gd` | `CURE RESONANCE LOAD checks=N failures=M` (plus informational `info:` timing lines) |
 | `regression/oasis_pool.gd` | `OASIS POOL checks=N failures=M` |
+| `regression/enemy_obstacle_avoidance.gd` | `ENEMY OBSTACLE AVOIDANCE checks=N failures=M` (plus informational `root cause`, `eligibility`, `sealed`, `head-on`, `stress` (closed ring, ring with gaps, saturated) and `cistern crowd` lines) |
 | `validation/combat_identity_validation.gd` | `COMBAT IDENTITY VALIDATION checks=N failures=M` |
 | `validation/presentation_validation.gd` | `PRESENTATION VALIDATION passed=N failed=M` |
 | `validation/controls_rumble_validation.gd` | `CONTROLS RUMBLE VALIDATION passed=N failed=M` |
@@ -165,7 +167,19 @@ Run these without `--headless`. Captures go to `res://tests/output/<suite>/` (gi
 <godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/mutation_shards_visual.gd [-- --out=<folder>]
 <godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/cure_resonance_visual.gd [-- --out=<folder>]
 <godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/oasis_pool_visual.gd [-- --out=<folder>]
+<godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/enemy_obstacle_avoidance_visual.gd [-- --out=<folder>]
 ```
+
+`enemy_obstacle_avoidance_visual.gd` renders a deterministic routing scene (real cacti, a pair of touching cacti leaving a single-file gap to the single cactus, a finite wall and a U-shaped pocket; two Walkers, two Runners and two Scarabs with fixed seeds, all solid bodies) with each actor's REAL travelled path drawn as a line and a counter overlay, and captures `before.png`, `detour.png` (the first frame with three actors detouring) and `recovered.png` (the settled end, with one route line per actor). The tree is paused while each capture is taken, so the route history misses no physics step. The routing checks judge every actor's ROUTE HISTORY, not an instantaneous contact count. Enemies do not shove each other, so pursuers arriving from one side correctly queue behind the first ones instead of all touching the player. The checks are:
+
+- every actor completes its route within 20 s (in the approach zone of 3 m, with no scenery collider, inflated by its body radius, left on its straight line to the player);
+- no actor ends held by scenery;
+- every stopped actor that is not at the player is queued on a closer enemy body and is clear of scenery;
+- at least three actors touch the player;
+- no detour waits out the 12 s cap;
+- there is no collider crossing and no over-speed step.
+
+Per-actor `route #i` lines print the history. A second scene renders 240 Walkers/Runners against a ring of walls with four gaps for 360 frames and prints the RENDERED frame times (average, 95th percentile, worst; machine dependent, informational, never asserted) plus `crowd.png`. Headless it runs only its checks. It prints `ENEMY OBSTACLE AVOIDANCE VISUAL captures=N checks=N failures=M`.
 
 `oasis_pool_visual.gd` captures, over real paused arenas with fixed seeds, two representative three-card oasis offers (`cards-a-*`: Scavenge Supplies, an infected Cleansing Spring and an Oasis Ward replacing a running Desert Hunter; `cards-b-*`: Offering, Steady Pulse replacing a running Ward with its charges and Resonant Water refreshing a running Resonance) in English, German and Polish at 1280x720, 1920x1080 and 640x480 with keyboard prompts, plus PlayStation and Xbox prompt families at 1280x720 (`-playstation`, `-xbox`), and the HUD side panel with an active Oasis Ward ("charges left"), active Resonance and a reward toast (`hud-*`). Headless (and for the pseudo locale) it runs only its checks: three visible cards, no unresolved placeholder or bracketed button text, every card on screen, the panel within the 1280x720 logical canvas, the live prompt bar, the HUD lines inside the side panel and the toast clear of the reserved HUD rects. It prints `OASIS POOL VISUAL captures=N checks=N failures=M`.
 
@@ -760,3 +774,87 @@ the former fixed three cards or the former Supplies 25 % / Swift Sands 10 %
 ```
 
 Expected summary: `OASIS POOL checks=N failures=0`.
+
+## Enemy obstacle avoidance regression
+
+`tests/regression/enemy_obstacle_avoidance.gd` (headless, real physics
+frames, all four persistence leases, the real input/locale/audio/progress
+files compared by SHA-256) covers terrain steering
+(`scripts/enemies/terrain_steering.gd`, `terrain_steering_budget.gd`,
+`enemy.gd` TERRAIN STEERING):
+
+- **Architecture:** one hook in the common physics step; the steering scripts
+  use no RNG, no node/tree scans, create no nodes, never move a body or change
+  a collision bit; exactly one native query call site (the budget's
+  `cast_motion`). These source checks read EXECUTABLE code only: whole-line and
+  trailing comments are stripped, so header prose can neither fail nor satisfy
+  them, and a self-check covers the stripper. Every phase-dependent variant
+  answers the hook, others
+  inherit it; the hard bounds; the director binds its run budget. The real
+  budget's FAIR scheduling on real physics ticks: waiting agents served in
+  order within ceil(demand / capacity) ticks, no late overtaking, never more
+  than the capacity per tick.
+- **Root cause control:** a test-only runtime subclass with steering disabled
+  shows a head-on Walker staying pinned at a real cactus (and resting there).
+- **Routes (real `cactus.tscn` colliders and wall boxes):** mirrored single
+  cactus (the shorter side), head-on tie, Runner (unchanged open speed, never
+  faster), one side blocked (both mirrors: the other side), starting in
+  contact, a three-cactus cluster, Tank and Bloated, a body-traversable gap
+  used directly and an impassable gap gone around, a finite wall rounded at
+  an end, a reachable U-shaped pocket left AWAY from the player (Runner and
+  Walker), the player walking around a wall, a wall removed and a cactus
+  recycled mid-detour (the detour ends within 2 s), a sealed enclosure and an
+  endless boundary wall (never crossed, bounded switches and probes, SEALED,
+  resting again), a walkable ramp (no detour). Every route samples every
+  physics step: zero collider crossings (8 cm solver tolerance), no step
+  longer than the speed allows, bounded side switches, no despawn (test actors
+  are protected).
+- **Archetypes:** the Scarab weave in open space (no steering state at all)
+  and again after a detour; Jackal approach, circling past a cactus on its
+  orbit, and a committed charge never redirected; the Scorpion's surface walk
+  routed, its burrow cancelling a detour, a straight tunnel and emergence at
+  the FIXED point; the airborne Vulture never steering; the Dune Abomination's
+  approach routed and its committed charge never redirected; the Thirsting
+  Saint's approach; the full per-phase eligibility table read from the real
+  scripts in their real states (printed as `eligibility` lines).
+- **Crowds and impulses:** a pure body jam creates no steering state and still
+  rests; mixed body/scenery contact (Tanks never pushed); knockback stored and
+  applied unchanged during a detour and never starting one; a knock or shove
+  into a cactus is not mistaken for blocked pursuit; Heavy Impact procs
+  exactly once with the flat damage. Two Walkers whose side probes both commit
+  towards the middle of one wall meet head-on. Both queue (resting) until one
+  yields after the body-yield time and turns round; the other may follow it.
+  Both complete the route round the wall into the player's 3 m zone within
+  14 s, with no 12 s timeout and no SEALED wait. In contrast, a detour behind an ordinary body (an immovable Tank, not
+  held by scenery) keeps queueing and resting and never yields.
+- **Stress (240, the shipped cap):** a CLOSED ring of walls (every actor
+  blocked by scenery): never more than 24 probes per tick, fair admission
+  within ceil(480 / 24) + 6 ticks, no crossing, bounded states, resting kept;
+  its rear ranks wait on bodies, so it does not saturate the budget. That is
+  why a SATURATION case puts 240 Walkers at 240 separate real cacti, each
+  blocked by scenery alone. The peak must reach the 24-probe cap without
+  exceeding it, with real deferrals and saturated ticks. All 240 must be
+  admitted (one state, at least one own probe and one detour each) within
+  ceil(480 / 24) + 2 ticks. The budget's cast count must equal the agents'
+  probe sum, and there must be no state growth and no crossing. The suite also
+  runs a ring with gaps (progress through the gaps) and 240 Runners/Scarabs in the
+  real Cistern room geometry (no wall crossing, almost no detours). Timing
+  lines are headless wall clock, informational only.
+- **Real arena:** real generated cacti (cylinder colliders on layer 1), a
+  director-spawned Walker routed around one sharing the director's budget,
+  no director RNG consumed; pause freezes position, detour clock and probes
+  and resumes without a burst; the real DesertGround recycling routine empties
+  the tile under a detour (it ends, pursuit resumes); travel releases every
+  steering state; Restart owns a fresh budget; a routed zombie infects once
+  through the real contact poll and the hit immunity still applies.
+
+```
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/enemy_obstacle_avoidance.gd
+```
+
+Expected summary: `ENEMY OBSTACLE AVOIDANCE checks=N failures=0`.
+
+No older suite needed a changed expectation: `body_collisions.gd`'s crowd-rest
+fixtures (a body blocker, and a 1.1 m corridor whose end wall leaves no
+sideways room, which terrain steering treats as PINCHED and hands back to the
+crowd rest) keep their assertions unchanged.

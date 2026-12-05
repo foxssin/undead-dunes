@@ -14,6 +14,12 @@ extends "res://scripts/enemies/enemy.gd"
 # target (visual_root), exactly like the former parent node of the parts.
 # One render instance and one transform update instead of nine. If the merge
 # is ever unavailable the original nine-part body is built instead.
+#
+# TERRAIN STEERING (enemy.gd): the inherited KIND_PURSUIT. The weave keeps
+# running in open space; a scenery stall is judged against the PLAYER
+# direction (sliding along a wall while weaving is progress, not a stall), and
+# only an active detour replaces the weave's direction, at the same speed,
+# until the way is clear again. The weave clock never stops.
 const WEAVE_RATE := 5.0
 const WEAVE_STRENGTH := 1.1
 var weave_time := 0.0

@@ -115,6 +115,7 @@ const ENEMY_SCENE := preload("res://scenes/enemies/enemy.tscn")
 # The rescue carrier is an ordinary Tank (same data, same AI) marked by
 # Enemy.configure_cure_carrier().
 const RESCUE_CARRIER_DEFINITION := preload("res://data/enemies/tank.tres")
+const TERRAIN_BUDGET := preload("res://scripts/enemies/terrain_steering_budget.gd")
 const MARKER_HISTORY_LIMIT := 64
 # Bounded-area placement (see AREAS).
 const MAX_MARKER_TRIES := 6
@@ -183,6 +184,10 @@ var live_by_id: Dictionary = {}
 # Handed to every enemy with bind_attack_budget() before it enters the tree;
 # it lives exactly as long as this director, i.e. one run.
 var attack_budget := SpecialistAttackBudget.new()
+# Run-owned per-physics-tick bound on terrain-steering probes (enemy.gd
+# TERRAIN STEERING). Handed to every enemy with bind_terrain_budget() before
+# it enters the tree; it lives exactly as long as this director (one run).
+var terrain_budget := TERRAIN_BUDGET.new()
 
 # See AREAS: empty rect = unbounded.
 var area_bounds: Rect2 = Rect2()
@@ -448,6 +453,9 @@ func relocate_carrier() -> bool:
 	rescue_carrier.global_position = point
 	rescue_carrier.velocity = Vector3.ZERO
 	rescue_carrier.knockback_velocity = Vector3.ZERO
+	# A detour of the old area means nothing here (terrain steering).
+	if rescue_carrier.has_method("reset_terrain_steering"):
+		rescue_carrier.reset_terrain_steering()
 	carriers_relocated += 1
 	return true
 
@@ -553,6 +561,9 @@ func _add_enemy(enemy: Node3D, spawn_position: Vector3) -> void:
 	# Specialists share the run's attack budget (no global owner exists).
 	if enemy.has_method("bind_attack_budget"):
 		enemy.bind_attack_budget(attack_budget)
+	# Every enemy shares the run's terrain-steering probe budget.
+	if enemy.has_method("bind_terrain_budget"):
+		enemy.bind_terrain_budget(terrain_budget)
 	enemy_spawned.emit(enemy)
 	var definition: EnemyDefinition = enemy.definition
 	var id: StringName = definition.id if definition != null else &"walker"

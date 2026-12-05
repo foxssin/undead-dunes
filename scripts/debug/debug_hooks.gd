@@ -391,6 +391,8 @@ func snapshot() -> Dictionary:
 		"encounters": encounters,
 		"specialists": specialist_probes(a),
 		"specialist_budget": a.director.attack_budget.snapshot(),
+		# Run-wide terrain-steering probe budget and detour counters.
+		"terrain_steering": a.director.terrain_budget.snapshot(),
 		# Input device state and language (read-only).
 		"input": GameInput.snapshot(), "locale": GameLocale.current_locale,
 		"controller_pauses": a.controller_pauses,

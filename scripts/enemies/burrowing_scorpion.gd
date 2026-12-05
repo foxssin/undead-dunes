@@ -434,3 +434,12 @@ func _ground_shadow_visible() -> bool:
 func _allows_crowd_rest() -> bool:
 	# Phase/charge motion and attack bookkeeping always resolve at full rate.
 	return false
+
+
+func _terrain_steering_kind() -> int:
+	# TERRAIN STEERING (enemy.gd): only the SURFACE walk is ground pursuit.
+	# BURROW, the interpolated TUNNEL to the FIXED strike point, WARNING,
+	# EMERGE, WINDUP, STRIKE and RECOVER keep their authored rules.
+	if state == ScorpionState.SURFACE:
+		return TerrainSteering.KIND_PURSUIT
+	return TerrainSteering.KIND_NONE

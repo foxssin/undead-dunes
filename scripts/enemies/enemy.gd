@@ -94,6 +94,8 @@ extends CharacterBody3D
 #   _passes_enemy_bodies()                 committed charge: pass other enemies
 #   is_hit_layer_enabled()                 capsule visible to bullet rays
 #   accepts_body_shove()                   may a walking push move it now?
+#   _terrain_steering_kind()               may THIS step's locomotion steer
+#                                          around scenery? (TERRAIN STEERING)
 # Knockback, bleed, body collisions and shoves, the Sand Step phasing,
 # distance cleanup, hit flash and the death squash stay here, so they work
 # for every variant. The boss (scripts/enemies/dune_abomination.gd) is such a
@@ -140,6 +142,22 @@ extends CharacterBody3D
 #     turned by about 20 degrees, or a recorded blocker died, left, started
 #     phasing or moved away. Then the full native solver (and its
 #     depenetration) runs again. Nothing scans the crowd; nothing is pooled.
+#   - a stall that TERRAIN STEERING owns (pressing static scenery, see below)
+#     never counts towards a rest; crowd (body) stalls and SEALED scenery
+#     stalls still rest exactly as before.
+#
+# TERRAIN STEERING (scripts/enemies/terrain_steering.gd; budget:
+# scripts/enemies/terrain_steering_budget.gd, owned by the run's SpawnDirector)
+# A locomotion correction around blocking STATIC scenery (cacti, walls). The
+# steps are: _behavior_velocity() -> _terrain.steer() (may redirect the
+# desired velocity while a detour is active; same speed) -> shove/knockback
+# added unchanged -> move_and_slide -> _observe_terrain() (reads this step's
+# slide contacts). Which steps may steer is answered per step by the hook
+# _terrain_steering_kind() (KIND_NONE / KIND_PURSUIT / KIND_AUTHORED) and is
+# always NONE while the body is not present or passes enemy bodies (charges).
+# Contacts are only judged on the floor, without knockback, shove or a pending
+# overlap release, and never next to the player. The state object is created
+# lazily on the first real scenery stall and released on death/exit.
 #
 # HAZARD REQUESTS
 # hazard_requested(definition, position) asks the run for a ground hazard
@@ -163,6 +181,13 @@ const BODY := preload("res://scripts/physics/body_contacts.gd")
 const SharedGeometry := preload("res://scripts/presentation/shared_geometry.gd")
 const DamageSource := preload("res://scripts/combat/damage_source.gd")
 const ImpactContext := preload("res://scripts/combat/impact_context.gd")
+const TerrainSteering := preload("res://scripts/enemies/terrain_steering.gd")
+const TerrainSteeringBudget := preload("res://scripts/enemies/terrain_steering_budget.gd")
+# TERRAIN STEERING: no scenery stall is judged this close to the player
+# (metres beyond the touching distance of both bodies): that is combat.
+const TERRAIN_NEAR_PLAYER := 0.35
+# Player capsule radius used for that distance (player.tscn).
+const TERRAIN_PLAYER_RADIUS := 0.45
 const DEATH_EPSILON := 0.001
 const MAX_BLEED_STACKS := 5
 const BLEED_TICK_INTERVAL := 0.5
@@ -243,6 +268,11 @@ var crowd_motion_queries := 0
 var crowd_rest_steps := 0
 var crowd_rests_started := 0
 var crowd_wakes := 0
+
+# TERRAIN STEERING (see the header section of the same name). The budget is
+# the run's (SpawnDirector.bind_terrain_budget); null = a private bound.
+var terrain_budget: TerrainSteeringBudget = null
+var _terrain: TerrainSteering = null
 
 # The contact Area3D, resolved once. The contact judge polls
 # is_touching_player() on every live enemy every physics step while the player
@@ -450,6 +480,16 @@ func _physics_process(delta: float) -> void:
 	# The behavior decides where to go; knockback is added on top for every
 	# variant, so Heavy Impact pellets and the scythe push Jackals and Bloated too.
 	var desired := _behavior_velocity(delta, to_player)
+	# TERRAIN STEERING: the behaviour's intent is kept for the contact judge;
+	# an active detour only redirects it (same speed). Knockback and shoves are
+	# added below, unchanged.
+	# Bodies without a steering state (never stalled on scenery) pay nothing
+	# here; their phase hook is only asked when they touch a wall.
+	var intended := desired
+	var steer_kind := -1
+	if _terrain != null:
+		steer_kind = _terrain_kind_now()
+		desired = _terrain.steer(self, desired, to_player, steer_kind, delta, _crowd_retry <= 0)
 	# A pending body shove (BODY COLLISIONS). The part of the pursuit that
 	# presses back into the pusher is dropped for this step: the pusher's body
 	# would block it anyway, and keeping it would cancel the shove.
@@ -474,7 +514,10 @@ func _physics_process(delta: float) -> void:
 		var requested := Vector2(velocity.x, velocity.z).length() * delta
 		move_and_slide()
 		crowd_motion_queries += 1
-		_record_crowd_motion(to_player, knock, shove, before, requested)
+		var terrain_owned := false
+		if _terrain != null or is_on_wall():
+			terrain_owned = _observe_terrain(steer_kind, intended, to_player, knock, shove, before, delta)
+		_record_crowd_motion(to_player, knock, shove, before, requested, terrain_owned)
 		# Only weapon knockback, never a received shove, can nudge a neighbour
 		# (and, when armed, deal one Heavy Impact).
 		_transfer_knockback_contacts(knock)
@@ -553,11 +596,14 @@ func _crowd_rest_disturbed(to_player: Vector3) -> bool:
 	return false
 
 
-func _record_crowd_motion(to_player: Vector3, knock: Vector3, shove: Vector3, before: Vector3, requested: float) -> void:
+func _record_crowd_motion(to_player: Vector3, knock: Vector3, shove: Vector3, before: Vector3, requested: float,
+		terrain_owned: bool = false) -> void:
 	# After a resolved step: count consecutive blocked, no-progress steps.
 	# is_on_wall() covers body and wall contacts without allocating
 	# collision objects; those are only read when a rest actually begins.
-	if requested < 0.001 or not _crowd_rest_eligible(to_player, knock, shove):
+	# A stall owned by TERRAIN STEERING (scenery, a detour being chosen or
+	# followed) is not a crowd stall and never starts a rest.
+	if terrain_owned or requested < 0.001 or not _crowd_rest_eligible(to_player, knock, shove):
 		_crowd_stalled = 0
 		return
 	var progress := Vector2(global_position.x - before.x, global_position.z - before.z).length()
@@ -595,6 +641,67 @@ func _begin_crowd_rest(to_player: Vector3) -> void:
 	# burst; the gap between two queries is at most _crowd_rest_ticks + 1.
 	_crowd_retry = maxi(1, _crowd_rest_ticks - posmod(get_instance_id(), mini(3, _crowd_rest_ticks)))
 	crowd_rests_started += 1
+
+
+# ------------------------------------------------------- terrain steering --
+
+func _terrain_steering_kind() -> int:
+	# Hook (see TERRAIN STEERING): may THIS step's locomotion steer around
+	# static scenery? The shared chaser (Walker, Runner, Tank, Bloated,
+	# Scarab) always pursues on the ground. Variants answer per phase.
+	return TerrainSteering.KIND_PURSUIT
+
+
+func _terrain_kind_now() -> int:
+	# Never while not present (airborne, buried, emerging, dead) or while a
+	# committed charge passes enemy bodies; otherwise the variant decides.
+	if is_dead or not is_body_present() or _passes_enemy_bodies():
+		return TerrainSteering.KIND_NONE
+	return _terrain_steering_kind()
+
+
+func bind_terrain_budget(budget: TerrainSteeringBudget) -> void:
+	# Called by SpawnDirector BEFORE add_child(): one probe budget per run.
+	terrain_budget = budget
+
+
+func _observe_terrain(steer_kind: int, intended: Vector3, to_player: Vector3, knock: Vector3, shove: Vector3,
+		before: Vector3, delta: float) -> bool:
+	# After a resolved step. Contacts are locomotion evidence only on the
+	# floor, without knockback, shove or overlap release, and away from the
+	# player. Returns true when the step's stall belongs to terrain steering.
+	# steer_kind < 0: not asked yet this step (no state existed).
+	var kind := steer_kind if steer_kind >= 0 else _terrain_kind_now()
+	var reach := get_body_radius() + TERRAIN_PLAYER_RADIUS + TERRAIN_NEAR_PLAYER
+	var can_observe := kind != TerrainSteering.KIND_NONE and is_on_floor() \
+		and knock.length_squared() <= 0.0001 and shove.length_squared() <= 0.0001 \
+		and _body_release.is_empty() and to_player.length_squared() > reach * reach
+	var requested := Vector2(intended.x, intended.z).length() * delta
+	var displacement := global_position - before
+	if _terrain == null:
+		# Lazy: most enemies never touch scenery and never allocate a state.
+		if not can_observe or not is_on_wall():
+			return false
+		if TerrainSteering.stall_normal(self, player, kind, intended, to_player, displacement, requested) == Vector3.ZERO:
+			return false
+		_terrain = TerrainSteering.new(terrain_budget, get_body_radius(),
+			definition.height if definition != null else 1.8)
+	return _terrain.observe(self, player, kind, intended, to_player, displacement, requested, delta, can_observe)
+
+
+func reset_terrain_steering() -> void:
+	# Relocation/travel: forget every local detour decision of this body.
+	if _terrain != null:
+		_terrain.reset()
+
+
+func get_terrain_steering() -> TerrainSteering:
+	# Diagnostics (tests, debug inspector); null until the first scenery stall.
+	return _terrain
+
+
+func is_terrain_detouring() -> bool:
+	return _terrain != null and _terrain.is_detouring()
 
 
 func _ground_shadow_visible() -> bool:
@@ -865,6 +972,8 @@ func _exit_tree() -> void:
 	# An armed Heavy Impact never survives leaving the arena.
 	_body_release.clear()
 	_impact_context = null
+	if _terrain != null:
+		_terrain.release()
 
 
 func can_take_damage() -> bool:
@@ -954,6 +1063,8 @@ func take_hit(damage: float = 1.0, from_bleed: bool = false) -> bool:
 	collision_mask = 0
 	_body_present_last = false
 	_body_release.clear()
+	if _terrain != null:
+		_terrain.release()
 	# Monitoring changes must be deferred if physics is flushing queries.
 	# Contact callbacks are also protected by is_dead in the meantime.
 	$ContactArea.set_deferred("monitoring", false)

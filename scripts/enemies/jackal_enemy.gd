@@ -432,3 +432,16 @@ func _update_lane(progress: float) -> void:
 func _allows_crowd_rest() -> bool:
 	# Phase/charge motion and attack bookkeeping always resolve at full rate.
 	return false
+
+
+func _terrain_steering_kind() -> int:
+	# TERRAIN STEERING (enemy.gd): APPROACH is ground pursuit; CIRCLE is an
+	# authored orbit that may be led around a cactus and then resumes; the
+	# standing TELEGRAPH, the committed CHARGE along its snapshotted lane and
+	# the RECOVER punish window never steer (their rules stay exact).
+	match state:
+		JackalState.APPROACH:
+			return TerrainSteering.KIND_PURSUIT
+		JackalState.CIRCLE:
+			return TerrainSteering.KIND_AUTHORED
+	return TerrainSteering.KIND_NONE

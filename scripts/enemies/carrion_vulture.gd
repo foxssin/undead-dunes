@@ -430,3 +430,11 @@ func is_lane_visible() -> bool:
 func _allows_crowd_rest() -> bool:
 	# Phase/charge motion and attack bookkeeping always resolve at full rate.
 	return false
+
+
+func _terrain_steering_kind() -> int:
+	# TERRAIN STEERING (enemy.gd): never. Approach and circling are FLIGHT,
+	# the dive follows its committed lane, and STRIKE/RECOVER/ASCEND request
+	# no motion. Flight keeps its existing rules unchanged; its grounded
+	# capsule can still meet a cactus (README, Current limitations).
+	return TerrainSteering.KIND_NONE
