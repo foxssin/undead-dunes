@@ -1921,3 +1921,167 @@ msgstr "Hold {input:dash} to finish the run"
 #. collection radius; {seconds} = whole active seconds left (rounded up).
 msgid "Resonance Gland: {seconds}s"
 msgstr "Resonance Gland: {seconds}s"
+
+# ------------------------------------------------------ oasis reward pool --
+
+msgid "+{percent}% weapon hit damage for {seconds}s"
+msgstr "+{percent}% weapon hit damage for {seconds}s"
+
+#. Steady Pulse: {percent} is the countdown speed (60 = 60% of normal speed).
+msgid "Infection countdown runs at {percent}% speed for {seconds}s"
+msgstr "Infection countdown runs at {percent}% speed for {seconds}s"
+
+#. Oasis Ward: {charges} protected hits, {seconds} immunity after each.
+msgid "Your next {charges} accepted hits give {seconds}s hit immunity each"
+msgstr "Your next {charges} accepted hits give {seconds}s hit immunity each"
+
+msgid "+{percent}% XP from collected Mutation Shards for {seconds}s"
+msgstr "+{percent}% XP from collected Mutation Shards for {seconds}s"
+
+msgid "+{percent}% weapon hit damage"
+msgstr "+{percent}% weapon hit damage"
+
+#. HUD effect fragment (lower case, after "Steady Pulse: ").
+msgid "infection countdown at {percent}% speed"
+msgstr "infection countdown at {percent}% speed"
+
+msgid "{seconds}s hit immunity per hit"
+msgstr "{seconds}s hit immunity per hit"
+
+msgid "+{percent}% shard XP"
+msgstr "+{percent}% shard XP"
+
+#. HUD blessing line of a charge-based blessing (Oasis Ward).
+msgid "{blessing}: {effect} (charges left: {charges})"
+msgstr "{blessing}: {effect} (charges left: {charges})"
+
+msgid "Refreshes your blessing to {charges} charges (no stacking)"
+msgstr "Refreshes your blessing to {charges} charges (no stacking)"
+
+msgid "Replaces {blessing} (charges left: {charges})"
+msgstr "Replaces {blessing} (charges left: {charges})"
+
+msgid "Then {seconds}s of hit immunity"
+msgstr "Then {seconds}s of hit immunity"
+
+msgid "Mutation Shards worth {xp} XP appear at the oasis"
+msgstr "Mutation Shards worth {xp} XP appear at the oasis"
+
+msgid "Walk over them to collect ({percent}% of level {level}'s requirement)"
+msgstr "Walk over them to collect ({percent}% of level {level}'s requirement)"
+
+msgid "Enough for a level-up once collected!"
+msgstr "Enough for a level-up once collected!"
+
+msgid "FRESH INSIGHT"
+msgstr "FRESH INSIGHT"
+
+msgid "+1 level now, with a normal upgrade choice"
+msgstr "+1 level now, with a normal upgrade choice"
+
+msgid "RESONANT WATER"
+msgstr "RESONANT WATER"
+
+msgid "Mutation Shards fly to you from {radius}m away for {seconds}s"
+msgstr "Mutation Shards fly to you from {radius}m away for {seconds}s"
+
+msgid "Refreshes your Resonance ({remaining}s left) to {seconds}s (no stacking)"
+msgstr "Refreshes your Resonance ({remaining}s left) to {seconds}s (no stacking)"
+
+msgid "CLEANSING SPRING"
+msgstr "CLEANSING SPRING"
+
+msgid "A Cure appears at the oasis: walk over it to collect it"
+msgstr "A Cure appears at the oasis: walk over it to collect it"
+
+msgid "Your pouch is full ({cures}/{capacity}): the Cure waits on the ground"
+msgstr "Your pouch is full ({cures}/{capacity}): the Cure waits on the ground"
+
+msgid "OFFERING"
+msgstr "OFFERING"
+
+msgid "Give up 1 stored Cure (pouch {before} -> {after} of {capacity})"
+msgstr "Give up 1 stored Cure (pouch {before} -> {after} of {capacity})"
+
+msgid "Damage per hit {before} -> {after}"
+msgstr "Damage per hit {before} -> {after}"
+
+msgid "Further infected hits still cost {seconds}s; also slows a later infection"
+msgstr "Further infected hits still cost {seconds}s; also slows a later infection"
+
+msgid "Infection and hit penalties still apply. No time limit."
+msgstr "Infection and hit penalties still apply. No time limit."
+
+msgid "Only shards collected while it lasts; not chests or levels"
+msgstr "Only shards collected while it lasts; not chests or levels"
+
+msgid "No longer available. Choose another gift."
+msgstr "No longer available. Choose another gift."
+
+msgid "Mutation Shards worth {xp} XP wait at the oasis"
+msgstr "Mutation Shards worth {xp} XP wait at the oasis"
+
+msgid "Fresh insight: +1 level"
+msgstr "Fresh insight: +1 level"
+
+msgid "Resonance: Mutation Shards fly to you for {seconds}s"
+msgstr "Resonance: Mutation Shards fly to you for {seconds}s"
+
+msgid "The spring cleansed the infection. A Cure waits at the oasis."
+msgstr "The spring cleansed the infection. A Cure waits at the oasis."
+
+msgid "A Cure waits at the oasis."
+msgstr "A Cure waits at the oasis."
+
+msgid "Offering accepted: +1 level"
+msgstr "Offering accepted: +1 level"
+
+msgid "The Oasis Ward is spent"
+msgstr "The Oasis Ward is spent"
+
+msgid "Flowing Sands"
+msgstr "Flowing Sands"
+
+#. Upper-case title form of the blessing name (reward card).
+msgid "FLOWING SANDS"
+msgstr "FLOWING SANDS"
+
+msgid "Desert Hunter"
+msgstr "Desert Hunter"
+
+#. Upper-case title form of the blessing name (reward card).
+msgid "DESERT HUNTER"
+msgstr "DESERT HUNTER"
+
+msgid "Steady Pulse"
+msgstr "Steady Pulse"
+
+#. Upper-case title form of the blessing name (reward card).
+msgid "STEADY PULSE"
+msgstr "STEADY PULSE"
+
+msgid "Oasis Ward"
+msgstr "Oasis Ward"
+
+#. Upper-case title form of the blessing name (reward card).
+msgid "OASIS WARD"
+msgstr "OASIS WARD"
+
+msgid "Buried Talisman"
+msgstr "Buried Talisman"
+
+#. Upper-case title form of the blessing name (reward card).
+msgid "BURIED TALISMAN"
+msgstr "BURIED TALISMAN"
+
+msgid "The desert lends its bite to your weapon."
+msgstr "The desert lends its bite to your weapon."
+
+msgid "Cool water slows the fever in your veins."
+msgstr "Cool water slows the fever in your veins."
+
+msgid "A film of oasis water shields you from the next bites."
+msgstr "A film of oasis water shields you from the next bites."
+
+msgid "An old charm hums whenever you gather shards."
+msgstr "An old charm hums whenever you gather shards."

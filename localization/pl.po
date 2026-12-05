@@ -1809,3 +1809,156 @@ msgstr "Przytrzymaj {input:dash}, aby zakończyć rozgrywkę"
 
 msgid "Resonance Gland: {seconds}s"
 msgstr "Gruczoł rezonansu: {seconds}s"
+
+msgid "+{percent}% weapon hit damage for {seconds}s"
+msgstr "+{percent}% obrażeń broni przez {seconds}s"
+
+msgid "Infection countdown runs at {percent}% speed for {seconds}s"
+msgstr "Odliczanie infekcji biegnie z {percent}% prędkości przez {seconds}s"
+
+msgid "Your next {charges} accepted hits give {seconds}s hit immunity each"
+msgstr "Kolejne trafienia (liczba: {charges}) dają po {seconds}s odporności na trafienia"
+
+msgid "+{percent}% XP from collected Mutation Shards for {seconds}s"
+msgstr "+{percent}% PD z zebranych odłamków mutacji przez {seconds}s"
+
+msgid "+{percent}% weapon hit damage"
+msgstr "+{percent}% obrażeń broni"
+
+msgid "infection countdown at {percent}% speed"
+msgstr "odliczanie infekcji: {percent}% prędkości"
+
+msgid "{seconds}s hit immunity per hit"
+msgstr "{seconds}s odporności po każdym trafieniu"
+
+msgid "+{percent}% shard XP"
+msgstr "+{percent}% PD z odłamków"
+
+msgid "{blessing}: {effect} (charges left: {charges})"
+msgstr "{blessing}: {effect} (pozostałe ładunki: {charges})"
+
+msgid "Refreshes your blessing to {charges} charges (no stacking)"
+msgstr "Odnawia błogosławieństwo do pełnych ładunków: {charges} (nie kumuluje się)"
+
+msgid "Replaces {blessing} (charges left: {charges})"
+msgstr "Zastępuje: {blessing} (pozostałe ładunki: {charges})"
+
+msgid "Then {seconds}s of hit immunity"
+msgstr "Potem {seconds}s odporności na trafienia"
+
+msgid "Mutation Shards worth {xp} XP appear at the oasis"
+msgstr "Przy oazie pojawią się odłamki mutacji warte {xp} PD"
+
+msgid "Walk over them to collect ({percent}% of level {level}'s requirement)"
+msgstr "Przejdź po nich, aby je zebrać ({percent}% wymaganych na poziom {level})"
+
+msgid "Enough for a level-up once collected!"
+msgstr "Po zebraniu wystarczy na awans!"
+
+msgid "FRESH INSIGHT"
+msgstr "ŚWIEŻE OLŚNIENIE"
+
+msgid "+1 level now, with a normal upgrade choice"
+msgstr "+1 poziom od razu, ze zwykłym wyborem ulepszenia"
+
+msgid "RESONANT WATER"
+msgstr "REZONUJĄCA WODA"
+
+msgid "Mutation Shards fly to you from {radius}m away for {seconds}s"
+msgstr "Odłamki mutacji lecą do ciebie z odległości {radius}m przez {seconds}s"
+
+msgid "Refreshes your Resonance ({remaining}s left) to {seconds}s (no stacking)"
+msgstr "Odnawia rezonans (pozostało {remaining}s) do {seconds}s (nie kumuluje się)"
+
+msgid "CLEANSING SPRING"
+msgstr "OCZYSZCZAJĄCE ŹRÓDŁO"
+
+msgid "A Cure appears at the oasis: walk over it to collect it"
+msgstr "Przy oazie pojawi się lek: przejdź po nim, aby go zebrać"
+
+msgid "Your pouch is full ({cures}/{capacity}): the Cure waits on the ground"
+msgstr "Sakwa jest pełna ({cures}/{capacity}): lek poczeka na ziemi"
+
+msgid "OFFERING"
+msgstr "OFIARA"
+
+msgid "Give up 1 stored Cure (pouch {before} -> {after} of {capacity})"
+msgstr "Oddaj 1 noszony lek (sakwa {before} -> {after} z {capacity})"
+
+msgid "Damage per hit {before} -> {after}"
+msgstr "Obrażenia na trafienie {before} -> {after}"
+
+msgid "Further infected hits still cost {seconds}s; also slows a later infection"
+msgstr "Kolejne trafienia podczas infekcji nadal kosztują {seconds}s; działa też na późniejszą infekcję"
+
+msgid "Infection and hit penalties still apply. No time limit."
+msgstr "Infekcja i kary za trafienia nadal obowiązują. Bez limitu czasu."
+
+msgid "Only shards collected while it lasts; not chests or levels"
+msgstr "Tylko odłamki zebrane w tym czasie; nie skrzynie ani poziomy"
+
+msgid "No longer available. Choose another gift."
+msgstr "Już niedostępne. Wybierz inny dar."
+
+msgid "Mutation Shards worth {xp} XP wait at the oasis"
+msgstr "Przy oazie czekają odłamki mutacji warte {xp} PD"
+
+msgid "Fresh insight: +1 level"
+msgstr "Świeże olśnienie: +1 poziom"
+
+msgid "Resonance: Mutation Shards fly to you for {seconds}s"
+msgstr "Rezonans: odłamki mutacji lecą do ciebie przez {seconds}s"
+
+msgid "The spring cleansed the infection. A Cure waits at the oasis."
+msgstr "Źródło wyleczyło infekcję. Przy oazie czeka lek."
+
+msgid "A Cure waits at the oasis."
+msgstr "Przy oazie czeka lek."
+
+msgid "Offering accepted: +1 level"
+msgstr "Ofiara przyjęta: +1 poziom"
+
+msgid "The Oasis Ward is spent"
+msgstr "Osłona oazy wyczerpała się"
+
+msgid "Flowing Sands"
+msgstr "Płynące piaski"
+
+msgid "FLOWING SANDS"
+msgstr "PŁYNĄCE PIASKI"
+
+msgid "Desert Hunter"
+msgstr "Pustynny łowca"
+
+msgid "DESERT HUNTER"
+msgstr "PUSTYNNY ŁOWCA"
+
+msgid "Steady Pulse"
+msgstr "Spokojny puls"
+
+msgid "STEADY PULSE"
+msgstr "SPOKOJNY PULS"
+
+msgid "Oasis Ward"
+msgstr "Osłona oazy"
+
+msgid "OASIS WARD"
+msgstr "OSŁONA OAZY"
+
+msgid "Buried Talisman"
+msgstr "Zakopany talizman"
+
+msgid "BURIED TALISMAN"
+msgstr "ZAKOPANY TALIZMAN"
+
+msgid "The desert lends its bite to your weapon."
+msgstr "Pustynia użycza twojej broni swoich kłów."
+
+msgid "Cool water slows the fever in your veins."
+msgstr "Chłodna woda spowalnia gorączkę w twoich żyłach."
+
+msgid "A film of oasis water shields you from the next bites."
+msgstr "Warstwa wody z oazy chroni cię przed kolejnymi ugryzieniami."
+
+msgid "An old charm hums whenever you gather shards."
+msgstr "Stary talizman brzęczy, gdy zbierasz odłamki."

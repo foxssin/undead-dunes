@@ -51,6 +51,22 @@ extends RefCounted
 #   (2 * MAX_QUERY_REACH + 1)^2 = 81 bucket lookups per frame, and only GROUND
 #   records of the current area inside those cells are tested. Merging,
 #   aggregation and the exact XP economy do not depend on the radius.
+#
+# BONUS XP (Oasis pool patch: Buried Talisman; seam for later sources)
+#   collect_bonus_percent (0..MAX_BONUS_PERCENT, set by the controller from
+#   its named bonus sources) is evaluated ONCE, at the moment a record is
+#   COLLECTED (_collect): bonus = base x percent / 100, with the fractional
+#   remainder carried in hundredths (`bonus_remainder`, a quarter XP per 1 XP
+#   pickup at 25 %) for the rest of the run, so splitting or merging small
+#   pickups never loses the bonus. The bonus is a SEPARATE ledger and never
+#   touches the base invariants above:
+#     bonus_earned_total == bonus_owed + bonus_paid_total
+#   It is frozen when earned: base XP already owed is never multiplied (again)
+#   while it drains, and a bonus that ends (expiry, replacement) never erases
+#   bonus already earned. drain() pays base first, then bonus, from the SAME
+#   `max_grants` chunk budget; one chunk never exceeds
+#   RunState.MAX_XP_PER_GRANT. Chests, Insight and direct bonus levels never
+#   pass through this ledger, so they are never multiplied.
 # ---------------------------------------------------------------------------
 
 enum State { GROUND, ATTRACT, SWEEP }
@@ -94,8 +110,17 @@ const TIER_SHARD_XP := 4
 const TIER_CLUSTER_XP := 15
 const TIER_MASS_XP := 60
 const TIER_COUNT := 4
+# Upper bound of the collection bonus (see BONUS XP).
+const MAX_BONUS_PERCENT := 400
 
 var owed: int = 0
+# BONUS XP ledger (see the header).
+var collect_bonus_percent: int = 0
+var bonus_owed: int = 0
+var bonus_earned_total: int = 0
+var bonus_paid_total: int = 0
+var bonus_remainder: int = 0
+var bonus_collections: int = 0
 # Finale: every record (and every later same-frame drop) sweeps.
 var sweep_all := false
 var closed := false
@@ -189,11 +214,21 @@ func moving_count() -> int:
 
 
 func is_settled() -> bool:
-	return _records.is_empty() and owed <= 0
+	return _records.is_empty() and owed <= 0 and bonus_owed <= 0
 
 
 func is_conserved() -> bool:
-	return dropped_total == _pending_xp + collected_total and collected_total == granted_total + owed
+	return dropped_total == _pending_xp + collected_total and collected_total == granted_total + owed \
+		and bonus_earned_total == bonus_owed + bonus_paid_total
+
+
+func total_owed() -> int:
+	return owed + bonus_owed
+
+
+func set_collect_bonus_percent(percent: int) -> void:
+	# See BONUS XP. Applies to collections from now on only.
+	collect_bonus_percent = clampi(percent, 0, MAX_BONUS_PERCENT)
 
 
 # -------------------------------------------------------------------- drops --
@@ -287,21 +322,30 @@ func drain(state: RunState, max_grants: int) -> Dictionary:
 	# RunState.MAX_XP_PER_GRANT, at most `max_grants` chunks. The amount that
 	# actually arrived (total_xp delta) is what leaves `owed`, so an expired
 	# run (add_xp refuses) keeps it owed instead of losing or faking it.
-	var result := {"granted": 0, "levels": 0}
-	if state == null or owed <= 0:
+	# BONUS XP: base `owed` first, then `bonus_owed`, from the SAME budget
+	# (a chunk may hold the end of the base and the start of the bonus).
+	# "granted" counts base and bonus together; "bonus" is its bonus share.
+	var result := {"granted": 0, "levels": 0, "bonus": 0}
+	if state == null or owed + bonus_owed <= 0:
 		return result
 	for index in range(maxi(0, max_grants)):
-		if owed <= 0 or state.expired:
+		if owed + bonus_owed <= 0 or state.expired:
 			break
-		var chunk := mini(owed, RunState.MAX_XP_PER_GRANT)
+		var chunk := mini(owed + bonus_owed, RunState.MAX_XP_PER_GRANT)
+		var base_part := mini(owed, chunk)
 		var before := state.total_xp
 		var levels := state.add_xp(chunk)
 		var added := state.total_xp - before
 		if added <= 0:
 			break
-		owed -= added
-		granted_total += added
+		var base_paid := mini(added, base_part)
+		var bonus_paid := added - base_paid
+		owed -= base_paid
+		granted_total += base_paid
+		bonus_owed -= bonus_paid
+		bonus_paid_total += bonus_paid
 		result.granted = int(result.granted) + added
+		result.bonus = int(result.bonus) + bonus_paid
 		result.levels = int(result.levels) + levels
 	return result
 
@@ -413,7 +457,9 @@ func snapshot() -> Dictionary:
 		"aggregations": aggregations, "collections": collections, "moving": _moving.size(),
 		"refused": refused_drops, "carried": carried, "sweep_all": sweep_all, "closed": closed,
 		"max_records_seen": max_records_seen, "areas": by_area, "conserved": is_conserved(),
-		"radius": last_radius, "query_reach": last_query_reach, "max_query_reach": max_query_reach_seen}
+		"radius": last_radius, "query_reach": last_query_reach, "max_query_reach": max_query_reach_seen,
+		"bonus_percent": collect_bonus_percent, "bonus_owed": bonus_owed, "bonus_earned": bonus_earned_total,
+		"bonus_paid": bonus_paid_total, "bonus_remainder": bonus_remainder}
 
 
 # ----------------------------------------------------------------- internal --
@@ -437,7 +483,24 @@ func _collect(id: int) -> int:
 	collected_total += xp
 	owed += xp
 	collections += 1
+	_earn_bonus(xp)
 	return xp
+
+
+func _earn_bonus(base: int) -> void:
+	# See BONUS XP: evaluated exactly once per collected record, at the
+	# percent in force NOW; the remainder (hundredths) carries over.
+	if collect_bonus_percent <= 0 or base <= 0:
+		return
+	var units := base * collect_bonus_percent + bonus_remainder
+	# Exact integer split into whole XP and hundredths (deliberate).
+	@warning_ignore("integer_division")
+	var whole := units / 100
+	bonus_remainder = units % 100
+	bonus_collections += 1
+	if whole > 0:
+		bonus_owed += whole
+		bonus_earned_total += whole
 
 
 func _add_xp(id: int, xp: int) -> void:

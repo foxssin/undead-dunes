@@ -148,10 +148,11 @@ const IMMUNITY_TRANSPARENCY := 0.55
 enum MovePhase { NORMAL, DASHING, GRACE }
 
 # BLESSINGS
-# A temporary oasis blessing (BlessingState, owned by the arena) reaches the
-# Player ONLY as two plain multipliers pushed through
+# A temporary oasis blessing (BlessingState, owned by the OasisController)
+# reaches the Player ONLY as plain multipliers pushed through
 # set_blessing_modifiers(); Player never stores the blessing, never changes
-# movement_speed, its UpgradeState or any definition resource:
+# movement_speed or any definition resource (a damage blessing is forwarded
+# to UpgradeState, which REBUILDS the weapon stats with it, see there):
 #   blessing_move_multiplier         scales WALKING velocity only. The Sand
 #                                    Step dash keeps its own distance, speed
 #                                    and protection window untouched.
@@ -1095,13 +1096,28 @@ func get_weapon_level() -> int:
 
 # ------------------------------------------------------------- blessings --
 
-func set_blessing_modifiers(move_multiplier: float, attack_rate_multiplier: float) -> void:
+func set_blessing_modifiers(move_multiplier: float, attack_rate_multiplier: float,
+		damage_multiplier: float = 1.0) -> void:
 	# Called by the oasis controller when a blessing starts, changes or ends
 	# (see BLESSINGS). Non-finite or below-neutral values fall back to 1.0.
+	# The damage factor (Desert Hunter) is not stored here: UpgradeState
+	# rebuilds the weapon stats with it (see its TEMPORARY DESERT BLESSING
+	# DAMAGE), so every weapon and damage-derived value follows it once.
 	blessing_move_multiplier = clampf(move_multiplier, 1.0, MAX_BLESSING_MOVE_MULTIPLIER) \
 		if is_finite(move_multiplier) else 1.0
 	blessing_attack_rate_multiplier = clampf(attack_rate_multiplier, 1.0, MAX_BLESSING_ATTACK_RATE_MULTIPLIER) \
 		if is_finite(attack_rate_multiplier) else 1.0
+	if upgrades != null:
+		upgrades.set_blessing_damage_multiplier(damage_multiplier)
+
+
+func get_blessing_damage_multiplier() -> float:
+	return upgrades.blessing_damage_multiplier if upgrades != null else 1.0
+
+
+func get_unblessed_stats() -> WeaponStats:
+	# Weapon stats without the temporary damage blessing (card previews).
+	return upgrades.build_unblessed_stats()
 
 
 func get_walk_speed() -> float:

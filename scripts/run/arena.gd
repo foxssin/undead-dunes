@@ -33,7 +33,9 @@ extends Node3D
 #                           collection radius (composed right after shards)
 #   LevelUpController      UPGRADE modal, frozen upgrade offer, upgrade rng
 #   MutationController      MUTATION modal (RunState.mutations owns identity)
-#   OasisController         OASIS modal, gift offer, blessings
+#   OasisController         OASIS modal, the frozen 3-of-12 reward pool offer
+#                           (reward RNG stream), the ONE blessing slot; uses
+#                           shards/cures/resonance as narrow claim services
 #   OptionalBossController  optional boss summon permission and reward
 #   DiscoveryController     DISCOVERY modal, Insight sites, interact input
 #   TravelController        AREA_TRAVEL sequence, generation-guarded fade
@@ -57,7 +59,8 @@ extends Node3D
 #     resolved            a modal/travel finished -> _resume_after_modal()
 #     changed             presentation changed -> refresh_hud()
 #     infection_cleared   -> notify_infection_cleared()
-#     hit_accepted        -> _on_hit_accepted() (channels, fatal result)
+#     hit_accepted        -> _on_hit_accepted() (Oasis Ward, channels, fatal
+#                            result)
 #   Cross-cutting questions are injected as Callables (clock, blockers,
 #   victory check), so no controller holds a reference to the Arena.
 #
@@ -75,7 +78,8 @@ extends Node3D
 # PER-FRAME ORDER (_process, PLAYING only; any other state freezes the clock,
 # infection, immunity, cures, blessing, directors, hazards, oasis and travel)
 #   pending mutation -> clock -> Survival win (BEFORE the infection clock) ->
-#   infection expiry -> cure lifetimes/economy -> blessing -> rescue ->
+#   infection expiry (the countdown's share split at a Steady Pulse's end) ->
+#   cure lifetimes/economy -> blessing -> rescue ->
 #   scheduled boss (unless an encounter holds it) -> Timed timeline (Survival
 #   only) -> encounters -> spawn director -> hazards -> oasis field -> travel
 #   -> heartbeat -> HUD -> discovery hints -> reward chests -> Resonance
@@ -467,7 +471,10 @@ func _compose_controllers() -> void:
 	oasis = OasisController.new()
 	oasis.name = "Oasis"
 	root.add_child(oasis)
-	oasis.setup(flow, run_state, player, oases, oasis_menu, hud, oasis_reward_rules, oasis_seed)
+	# The reward pool's world effects reuse the existing owners as narrow
+	# services (shard deposit, the oasis ground Cure, the Resonance buff).
+	oasis.setup(flow, run_state, player, oases, oasis_menu, hud, oasis_reward_rules, oasis_seed,
+		shards, cures, resonance)
 	oasis.infection_cleared.connect(notify_infection_cleared)
 	oasis.resolved.connect(_resume_after_modal)
 	oasis.changed.connect(refresh_hud)
@@ -869,7 +876,9 @@ func advance_frame(delta: float) -> void:
 	# The optional fixture hook guards expiry BEFORE the model judges it.
 	if debug_hooks != null:
 		debug_hooks.guard_clock(delta)
-	if run_state.advance(delta) == RunState.TICK_EXPIRED:
+	# Steady Pulse: only the infected countdown's share of this step is
+	# scaled, split at the blessing's end BEFORE the blessing ticks below.
+	if run_state.advance(delta, oasis.infection_delta(delta)) == RunState.TICK_EXPIRED:
 		refresh_hud()
 		finish_run(false, &"infection")
 		return
@@ -1218,6 +1227,9 @@ func _on_hit_accepted(result: StringName, _source: Node3D) -> void:
 	if victory_secured:
 		stale_outcomes_refused += 1
 		return
+	# Oasis Ward first: a protected cured/infected/worsened hit gets the
+	# ward's immunity (max, never added); fatal/stale hits consume nothing.
+	oasis.on_hit_accepted(result)
 	oasis.interrupt_channel()
 	travel.interrupt_channel()
 	if result == RunState.HIT_INFECTED:
@@ -1592,6 +1604,7 @@ func get_economy_telemetry() -> Dictionary:
 			"infections": run_state.infection_episode,
 			"cures_used": run_state.cures_used,
 			"cures_collected": run_state.cures_collected,
+			"cures_traded": run_state.cures_traded,
 			"cures_carried": run_state.cures,
 			"hits_taken": run_state.hits_taken,
 		},

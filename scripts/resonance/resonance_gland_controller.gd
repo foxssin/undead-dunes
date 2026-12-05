@@ -47,6 +47,15 @@ extends Node
 #                       current area are drawn and collectable.
 #   cancel_for_result() RESULT: the ledger closes (no drop, pickup or timer),
 #                       the tint is removed.
+#   grant_reward_buff() REWARD GRANT (Oasis pool: Resonant Water): the SAME
+#                       buff (model, radius, HUD line, tint, freeze, expiry),
+#                       refreshed to 30 s, from an intentional modal reward.
+#                       Accepted only while the run is live in PLAYING or in
+#                       the OASIS choice that grants it (the tree is paused
+#                       there); refused after the result, during a scene
+#                       transition, in any other state, while closed and
+#                       re-entrantly. No ground gland, roll, cooldown or cap
+#                       is touched; no second visual owner exists.
 # ---------------------------------------------------------------------------
 
 signal changed
@@ -84,6 +93,7 @@ var reentry_refused: int = 0
 var visual_refreshes: int = 0
 var drawn_last: int = 0
 var tint_changes: int = 0
+var reward_grants_refused: int = 0
 
 
 func setup(run_flow: RunFlow, actor: Node3D, area_controller: AreaController, loot_seed: int) -> void:
@@ -151,6 +161,26 @@ func advance(delta: float) -> void:
 	_advancing = false
 
 
+func can_grant_reward_buff() -> bool:
+	# See REWARD GRANT: the live gate, also used to filter the oasis offer.
+	if _closed or _advancing or flow == null or model == null or model.closed:
+		return false
+	return flow.state == RunFlow.State.PLAYING or flow.state == RunFlow.State.OASIS
+
+
+func grant_reward_buff() -> bool:
+	# See REWARD GRANT. Returns true when the buff now runs (fresh 30 s).
+	if not can_grant_reward_buff():
+		reward_grants_refused += 1
+		return false
+	if not model.grant_buff():
+		reward_grants_refused += 1
+		return false
+	_sync_tint()
+	changed.emit()
+	return true
+
+
 func collection_radius() -> float:
 	# The shard collection radius for THIS frame (plain data, see model).
 	if _closed:
@@ -211,6 +241,7 @@ func snapshot() -> Dictionary:
 	data["reentry_refused"] = reentry_refused
 	data["tint"] = _tint_active
 	data["closed"] = _closed
+	data["reward_grants_refused"] = reward_grants_refused
 	return data
 
 

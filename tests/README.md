@@ -55,6 +55,7 @@ All of these use `--headless --audio-driver Dummy`:
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/mutation_shards_load.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/cure_resonance.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/cure_resonance_load.gd
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/oasis_pool.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/validation/combat_identity_validation.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/validation/presentation_validation.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/validation/controls_rumble_validation.gd
@@ -84,6 +85,7 @@ All of these use `--headless --audio-driver Dummy`:
 | `regression/mutation_shards_load.gd` | `MUTATION SHARDS LOAD checks=N failures=M` (plus informational `info:` timing lines) |
 | `regression/cure_resonance.gd` | `CURE RESONANCE checks=N failures=M` |
 | `regression/cure_resonance_load.gd` | `CURE RESONANCE LOAD checks=N failures=M` (plus informational `info:` timing lines) |
+| `regression/oasis_pool.gd` | `OASIS POOL checks=N failures=M` |
 | `validation/combat_identity_validation.gd` | `COMBAT IDENTITY VALIDATION checks=N failures=M` |
 | `validation/presentation_validation.gd` | `PRESENTATION VALIDATION passed=N failed=M` |
 | `validation/controls_rumble_validation.gd` | `CONTROLS RUMBLE VALIDATION passed=N failed=M` |
@@ -162,7 +164,10 @@ Run these without `--headless`. Captures go to `res://tests/output/<suite>/` (gi
 <godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/hud_layout_visual.gd [-- --out=<folder>]
 <godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/mutation_shards_visual.gd [-- --out=<folder>]
 <godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/cure_resonance_visual.gd [-- --out=<folder>]
+<godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/oasis_pool_visual.gd [-- --out=<folder>]
 ```
+
+`oasis_pool_visual.gd` captures, over real paused arenas with fixed seeds, two representative three-card oasis offers (`cards-a-*`: Scavenge Supplies, an infected Cleansing Spring and an Oasis Ward replacing a running Desert Hunter; `cards-b-*`: Offering, Steady Pulse replacing a running Ward with its charges and Resonant Water refreshing a running Resonance) in English, German and Polish at 1280x720, 1920x1080 and 640x480 with keyboard prompts, plus PlayStation and Xbox prompt families at 1280x720 (`-playstation`, `-xbox`), and the HUD side panel with an active Oasis Ward ("charges left"), active Resonance and a reward toast (`hud-*`). Headless (and for the pseudo locale) it runs only its checks: three visible cards, no unresolved placeholder or bracketed button text, every card on screen, the panel within the 1280x720 logical canvas, the live prompt bar, the HUD lines inside the side panel and the toast clear of the reserved HUD rects. It prints `OASIS POOL VISUAL captures=N checks=N failures=M`.
 
 `cure_resonance_visual.gd` captures, over real paused arenas with fixed seeds: the normal and rescue Cure ampoules, a Resonance Gland and the four shard tiers side by side (`lineup.png`), a Cure's expiry blink in its drawn and hidden phase (`blink_on.png`, `blink_off.png`; the pixel shadow stays), a gland in its own expiry window (`gland_blink.png`), active Resonance with the tinted player and a 6.5 m shard ring flying in (`resonance.png`) and the HUD line in English, German and Polish (`hud_en.png`, `hud_de.png`, `hud_pl.png`). Headless it runs its checks without captures. It prints `CURE RESONANCE VISUAL captures=N checks=N failures=M`.
 
@@ -677,3 +682,81 @@ and checks the Resonance controller right after the shards;
 
 Expected summaries: `CURE RESONANCE checks=N failures=0` and
 `CURE RESONANCE LOAD checks=N failures=0`.
+
+## Oasis reward pool regression
+
+`tests/regression/oasis_pool.gd` (headless, pure models first, then real
+composed arenas under all four persistence leases; the real
+input/locale/audio/progress files are compared by SHA-256) covers the
+twelve-option oasis reward pool (`scripts/oasis/oasis_reward_model.gd`,
+`scripts/definitions/oasis_reward_rules.gd`, `scripts/run/blessing_state.gd`):
+
+- **Data:** twelve unique option ids (six instant, six blessings), the
+  relative weights (common 100, Fresh Insight / Cleansing Spring 25), every
+  approved number, sanitizing of broken weights and duplicate ids, the
+  built-in fallback, the Shelter's Kept Lantern / Hunter's Scent unchanged and
+  outside the pool, the mutation values and the 240 live cap unchanged.
+- **Draw (600 seeds, no exact frequencies):** exactly three distinct cards,
+  one instant and one blessing whenever both exist, shuffled positions,
+  fixed-seed reproducibility, rare options rarer than every common instant,
+  zero/huge weights, empty categories filled; a pending offer never redraws,
+  recalculates or consumes the reward RNG.
+- **Availability:** healthy full pouch (no Drink), no Cure (no Offering),
+  ground cap, closed shard/Resonance ledgers, no site, the weapon floor (also
+  with a running Sun's Fury), an expired run.
+- **Claims (pure):** stale/unknown/foreign/double/disabled claims and a
+  refusing world service change nothing; the live re-check greys a card
+  instead of swapping it; every instant effect and the blessing slot with
+  exact numbers (4 s heal immunity as a max, never added; frozen Supplies
+  XP; one bonus level; the Spring's ground Cure before the normal heal;
+  the Offering trade that is never a use or a recovery).
+- **Slot, RunState, shard ledger:** kinds and neutral values, refresh vs
+  replace, ward charges without a timer, the Steady Pulse boundary split and
+  invalid deltas, snapshots v1/v2 and every malformed input refused without a
+  ghost modifier, the countdown share/heal immunity/ward immunity/trade hooks,
+  the quarter-XP carry over split and merged pickups, the bonus frozen at
+  collection, base and bonus from ONE 16 x 10,000 XP budget, a 6.27M bundle in
+  40 bounded drains.
+- **Real arenas:** composition and RNG isolation (Cure, gland, appearance,
+  placement, upgrade and combat streams untouched); the real modal (three
+  readable cards, reopen and EN/DE/PL switches without redraw, stale/unknown/
+  double clicks, a result cancelling the offer, the arming delay, a slot
+  click, keyboard Enter, controller D-pad + A); Drink for all three
+  characters (heal + identity choice, store, full pouch filtered); Supplies'
+  physical bundle at the oasis (no XP at the claim, exact XP on pickup, a
+  late-Endless bundle paid in bounded frames); Fresh Insight for all three
+  characters and the Dune Mastery fallback of a maxed build; Resonant Water on
+  the Resonance owner (30 s at 7 m, tint, HUD, modal freeze, refresh to 30 s,
+  expiry, unchanged gland RNG/ground/cooldown, refused after the result);
+  Flowing Sands and Sun's Fury for all three characters (Sand Step speed
+  unchanged, previews, expiry) and the floor filter; Desert Hunter for all
+  three characters (per hit, split shot, Heavy Impact once, payloads, a real
+  emitted bullet and its in-flight snapshot, exact restoration, no drift);
+  Steady Pulse (60 % countdown, normal immunity/clock/Cure lifetimes, 5 s
+  extra hits, the 2 s step ending after 0.5 s, NaN/INF/negative steps, a later
+  infection); Oasis Ward (CURED, INFECTED and WORSENED hits at 4 s, immune,
+  arrival-protected, Sand Step-protected and replayed hits use nothing, the
+  last charge ends it, refresh to 3, a fatal hit uses nothing); Cleansing
+  Spring (heal + oasis-source Cure clear of the feet, no gland/Cure roll, the
+  physical pickup, full pouch, the ground cap filter, the cap reached while
+  the card is open, the rescue Cure untouched); Buried Talisman (4 x 1 XP and
+  a merged 4 XP each pay +1, a deposit qualifies, a bonus level does not,
+  250,000 XP owed across frames with a reentrant listener and expiry keeping
+  the earned 62,500, a level-up from bonus XP); Offering (no Cure no card,
+  the cost line, the trade + level, a vanished Cure refused atomically);
+  the shared slot with Resonance in parallel and the Shelter's Kept Lantern
+  replacing it; travel to the Cistern keeping the blessing; Restart; Timed
+  Survival and the Cistern never placing an oasis.
+
+Intentionally changed expectations in older suites (Oasis pool patch,
+commented in the suite): `identity_encounter.gd` keeps its assertion that
+the Shelter's blessings are not oasis pool options but no longer calls the
+pool "unchanged" (it grew from two to six blessings). No other suite asserted
+the former fixed three cards or the former Supplies 25 % / Swift Sands 10 %
+/ Sun's Fury 15 % / 30 s values.
+
+```
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/oasis_pool.gd
+```
+
+Expected summary: `OASIS POOL checks=N failures=0`.

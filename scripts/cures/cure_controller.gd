@@ -45,6 +45,10 @@ signal changed
 const CURE_PICKUP := preload("res://scripts/cures/cure_pickup.gd")
 # Area travel: the carried rescue cure lands this far from the arrival point.
 const RESCUE_CARRY_DISTANCE := 3.0
+# OASIS REWARD CURE (Cleansing Spring): the ground Cure lies at the oasis but
+# at least this far (horizontal) from the player's feet, so the chosen reward
+# is a visible pickup to collect, never silently stored by standing on it.
+const OASIS_CURE_CLEARANCE := 1.5
 
 var flow: RunFlow
 var run_state: RunState
@@ -66,6 +70,7 @@ var cure_drops_skipped: int = 0
 var cure_pickups_expired: int = 0
 var warning_beats: int = 0
 var rescue_pickups_carried: int = 0
+var oasis_cures_placed: int = 0
 
 
 func setup(run_flow: RunFlow, state: RunState, actor: Node3D, pickup_root: Node3D,
@@ -294,6 +299,42 @@ func grant_reward_cure(point: Vector3, source: StringName) -> StringName:
 	return result
 
 
+func can_place_oasis_cure() -> bool:
+	# OASIS REWARD CURE: possible only with FREE ground capacity under the
+	# existing global cap. Unlike guaranteed boss/rescue rewards it never
+	# makes room, so no other Cure (ordinary, guaranteed or rescue) is ever
+	# removed for it.
+	if run_state == null or run_state.expired or not is_instance_valid(player) or not player.is_inside_tree():
+		return false
+	return live_pickups().size() < run_state.rules.max_cure_pickups
+
+
+func place_oasis_cure(site: Vector3) -> Node3D:
+	# One ordinary-lifetime ground Cure of source SOURCE_OASIS at the oasis
+	# (see OASIS_CURE_CLEARANCE), in the current area, with the normal pickup
+	# rules. Returns null (and changes nothing) when can_place_oasis_cure()
+	# is false or the point is invalid. No loot roll, no economy gate, no
+	# cooldown and no gland chance.
+	if not can_place_oasis_cure() or not site.is_finite():
+		return null
+	var feet := player.global_position
+	var away := Vector3(site.x - feet.x, 0.0, site.z - feet.z)
+	var point := Vector3(site.x, feet.y, site.z)
+	if away.length() < OASIS_CURE_CLEARANCE:
+		var direction := away.normalized() if away.length() > 0.05 else Vector3.RIGHT
+		point = Vector3(feet.x, feet.y, feet.z) + direction * OASIS_CURE_CLEARANCE
+	var pickup := CURE_PICKUP.new()
+	pickup.configure(run_state.rules.cure_pickup_lifetime, false, CureEconomyModel.SOURCE_OASIS)
+	pickup.area_id = areas.get_current_id()
+	pickups.add_child(pickup)
+	pickup.global_position = point
+	cure_drops += 1
+	oasis_cures_placed += 1
+	economy.record_spawn(CureEconomyModel.SOURCE_OASIS)
+	changed.emit()
+	return pickup
+
+
 func _try_normal_drop(origin: Vector3, chance: float) -> Node3D:
 	# One ORDINARY kill. CureEconomyModel checks the gates in order (cooldown,
 	# full pouch, 2 ordinary ground cures, global cap) BEFORE rolling loot_rng.
@@ -381,4 +422,4 @@ func _locator_target() -> Node3D:
 func snapshot() -> Dictionary:
 	return {"drops": cure_drops, "skipped": cure_drops_skipped, "expired": cure_pickups_expired,
 		"warning_beats": warning_beats, "rescue_carried": rescue_pickups_carried,
-		"rescue_pickup": has_rescue_pickup()}
+		"rescue_pickup": has_rescue_pickup(), "oasis_cures": oasis_cures_placed}

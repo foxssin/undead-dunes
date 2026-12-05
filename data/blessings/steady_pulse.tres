@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="BlessingDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/definitions/blessing_definition.gd" id="1_blessing"]
+
+[resource]
+script = ExtResource("1_blessing")
+id = &"steady_pulse"
+display_name = "Steady Pulse"
+kind = 3
+bonus = 0.4
+duration_seconds = 60.0
+flavor = "Cool water slows the fever in your veins."

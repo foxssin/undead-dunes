@@ -2,73 +2,160 @@ class_name OasisRewardRules
 extends Resource
 
 # ---------------------------------------------------------------------------
-# OasisRewardRules: tuning of the OASIS REWARD CHOICE.
+# OasisRewardRules: tuning of the OASIS REWARD POOL.
 #
-# HOW IT DIFFERS FROM THE ORIGINAL OASIS (a plain cure)
-# A finished drinking channel no longer applies a cure directly. It opens a
-# paused modal with exactly three clearly different gifts; the player takes
-# ONE, and only then the oasis dries up:
-#   DRINK      infected -> cleansed through RunState.collect_cure() (the
-#                          same heal + normal 2 s immunity as a cure pickup,
-#                          infection_episode kept); healthy -> +1 carried
-#                          cure. Disabled (visible, greyed) while healthy
-#                          with a full pouch, and re-checked when accepted.
-#   SUPPLIES   XP = max(supplies_min_xp, floor(supplies_xp_fraction x the
-#              FULL requirement of the CURRENT level)), frozen when the
-#              offer is created (not the XP still missing). Granted through
-#              RunState.add_xp(), so gained levels queue the normal upgrade
-#              choices. No free weapon rank.
-#   BLESSING   one temporary blessing drawn ONCE per offer from `blessings`
-#              (e.g. +10% walk speed or +15% attack rate for 30 s); its name
-#              and numbers are visible before choosing. See
-#              BlessingDefinition / BlessingState.
-# Because the other gifts are useful too, a healthy player with a FULL pouch
-# may now channel (the original cure-only oasis refused to start the
-# channel in that case).
+# THE POOL (twelve independently selectable options; stable option ids)
+# A finished drinking channel opens a paused modal with exactly three
+# DISTINCT, AVAILABLE options drawn from twelve (see OasisRewardModel):
+#   INSTANT (applied at the claim; never touch the blessing slot)
+#     drink             infected: heal (real recovery, immunity max(current,
+#                       drink_immunity_seconds)); healthy: +1 stored Cure if
+#                       the pouch has room (no immunity)
+#     supplies          a collectible Mutation Shard bundle at the oasis worth
+#                       max(supplies_min_xp, floor(supplies_xp_fraction x the
+#                       FULL requirement of the current level)), frozen when
+#                       the offer is created
+#     fresh_insight     exactly one bonus level (RunState.grant_bonus_level)
+#     resonant_water    the existing Resonance effect (7 m shard radius for
+#                       ResonanceGlandModel.BUFF_SECONDS), refreshed
+#     cleansing_spring  heal an active infection (normal Cure immunity) AND
+#                       one physical Cure on the ground at the oasis
+#     offering          one stored Cure -> one bonus level
+#   BLESSINGS (the ONE shared blessing slot; ids = `blessings` ids)
+#     swift_sands (Flowing Sands), suns_fury, desert_hunter, steady_pulse,
+#     oasis_ward, buried_talisman
+# Option ids are stable keys (tests, weights, telemetry). The blessing
+# options are data: every BlessingDefinition in `blessings` is one option.
+#
+# WEIGHTS (relative, NOT probabilities)
+# `option_weights` maps an option id to its relative weight; a missing id
+# uses DEFAULT_WEIGHT (100), the two rare options default to RARE_WEIGHT
+# (25). 0 removes an option from the draw. Values are clamped to
+# 0..MAX_WEIGHT; non-finite or non-numeric values fall back to the default.
 #
 # OWNERSHIP
 # Read-only shared file (data/run/standard_oasis_reward_rules.tres) assigned
 # to the Arena's `oasis_reward_rules` export; OasisRewardModel works on a
-# sanitized copy. An empty or broken blessing list falls back to the two
-# built-in default blessings, so the modal can never show an empty card.
+# sanitized copy. An empty or broken blessing list falls back to the built-in
+# default blessings (default_blessings(), matching data/blessings/).
 # ---------------------------------------------------------------------------
 
+const OPTION_DRINK := &"drink"
+const OPTION_SUPPLIES := &"supplies"
+const OPTION_FRESH_INSIGHT := &"fresh_insight"
+const OPTION_RESONANT_WATER := &"resonant_water"
+const OPTION_CLEANSING_SPRING := &"cleansing_spring"
+const OPTION_OFFERING := &"offering"
+# Instant options in their stable draw order.
+const INSTANT_OPTIONS: Array[StringName] = [OPTION_DRINK, OPTION_SUPPLIES, OPTION_FRESH_INSIGHT,
+	OPTION_RESONANT_WATER, OPTION_CLEANSING_SPRING, OPTION_OFFERING]
+const RARE_OPTIONS: Array[StringName] = [OPTION_FRESH_INSIGHT, OPTION_CLEANSING_SPRING]
+const DEFAULT_WEIGHT := 100.0
+const RARE_WEIGHT := 25.0
+const MAX_WEIGHT := 10000.0
+
 # SUPPLIES: fraction of the current level's full XP requirement.
-@export_range(0.0, 1.0, 0.01) var supplies_xp_fraction: float = 0.25
+@export_range(0.0, 1.0, 0.01) var supplies_xp_fraction: float = 0.5
 @export_range(1, 1000) var supplies_min_xp: int = 1
-# The blessing pool (one is drawn per offer, uniformly).
+# DRINK DEEPLY: immunity after healing, as max(existing, this).
+@export_range(0.0, 6.0, 0.5) var drink_immunity_seconds: float = 4.0
+# Relative draw weights per option id (see WEIGHTS).
+@export var option_weights: Dictionary = {}
+# The blessing options (one per definition).
 @export var blessings: Array[BlessingDefinition] = []
 
 const HARD_MAX_BLESSINGS := 16
+const HARD_MAX_DRINK_IMMUNITY := 6.0
 
 
 func sanitized() -> OasisRewardRules:
 	var copy := OasisRewardRules.new()
-	copy.supplies_xp_fraction = clampf(supplies_xp_fraction, 0.0, 1.0) if is_finite(supplies_xp_fraction) else 0.25
+	copy.supplies_xp_fraction = clampf(supplies_xp_fraction, 0.0, 1.0) if is_finite(supplies_xp_fraction) else 0.5
 	copy.supplies_min_xp = clampi(supplies_min_xp, 1, 1000)
+	copy.drink_immunity_seconds = clampf(drink_immunity_seconds, 0.0, HARD_MAX_DRINK_IMMUNITY) \
+		if is_finite(drink_immunity_seconds) else 4.0
 	var pool: Array[BlessingDefinition] = []
+	var seen := {}
 	for definition in blessings:
-		if definition != null and pool.size() < HARD_MAX_BLESSINGS:
-			pool.append(definition.sanitized())
+		if definition == null or pool.size() >= HARD_MAX_BLESSINGS:
+			continue
+		var clean := definition.sanitized()
+		# One option per id: a duplicate id would be two cards of one choice.
+		if seen.has(clean.id) or INSTANT_OPTIONS.has(clean.id):
+			continue
+		seen[clean.id] = true
+		pool.append(clean)
 	if pool.is_empty():
 		pool = default_blessings()
 	copy.blessings = pool
+	var weights := {}
+	for option in copy.option_ids():
+		weights[option] = _clean_weight(option_weights.get(option, option_weights.get(String(option), null)), option)
+	copy.option_weights = weights
 	return copy
+
+
+func option_ids() -> Array[StringName]:
+	# Every option id of this (sanitized) pool, in the stable draw order.
+	var ids: Array[StringName] = INSTANT_OPTIONS.duplicate()
+	for definition in blessings:
+		if definition != null:
+			ids.append(definition.id)
+	return ids
+
+
+func blessing_ids() -> Array[StringName]:
+	var ids: Array[StringName] = []
+	for definition in blessings:
+		if definition != null:
+			ids.append(definition.id)
+	return ids
+
+
+func get_blessing(option: StringName) -> BlessingDefinition:
+	for definition in blessings:
+		if definition != null and definition.id == option:
+			return definition
+	return null
+
+
+func weight_of(option: StringName) -> float:
+	return float(option_weights.get(option, 0.0))
+
+
+static func default_weight(option: StringName) -> float:
+	return RARE_WEIGHT if RARE_OPTIONS.has(option) else DEFAULT_WEIGHT
+
+
+static func _clean_weight(raw: Variant, option: StringName) -> float:
+	if raw is int or raw is float:
+		var value := float(raw)
+		if is_finite(value):
+			return clampf(value, 0.0, MAX_WEIGHT)
+	return default_weight(option)
 
 
 static func default_blessings() -> Array[BlessingDefinition]:
 	# Built-in fallback that matches the shipped data/blessings files.
-	var swift := BlessingDefinition.new()
-	swift.id = &"swift_sands"
-	swift.display_name = "Swift Sands"
-	swift.kind = BlessingDefinition.KIND_MOVE_SPEED
-	swift.bonus = 0.10
-	swift.duration_seconds = 30.0
-	var fury := BlessingDefinition.new()
-	fury.id = &"suns_fury"
-	fury.display_name = "Sun's Fury"
-	fury.kind = BlessingDefinition.KIND_ATTACK_RATE
-	fury.bonus = 0.15
-	fury.duration_seconds = 30.0
-	var pool: Array[BlessingDefinition] = [swift.sanitized(), fury.sanitized()]
+	var pool: Array[BlessingDefinition] = [
+		_make(&"swift_sands", "Flowing Sands", BlessingDefinition.KIND_MOVE_SPEED, 0.20, 45.0),
+		_make(&"suns_fury", "Sun's Fury", BlessingDefinition.KIND_ATTACK_RATE, 0.20, 45.0),
+		_make(&"desert_hunter", "Desert Hunter", BlessingDefinition.KIND_WEAPON_DAMAGE, 0.25, 45.0),
+		_make(&"steady_pulse", "Steady Pulse", BlessingDefinition.KIND_INFECTION_SLOW, 0.40, 60.0),
+		_make(&"oasis_ward", "Oasis Ward", BlessingDefinition.KIND_WARD, 0.0, 30.0, 3, 4.0),
+		_make(&"buried_talisman", "Buried Talisman", BlessingDefinition.KIND_SHARD_XP, 0.25, 60.0),
+	]
 	return pool
+
+
+static func _make(id: StringName, name: String, kind: int, bonus: float, seconds: float, charges: int = 0,
+		immunity: float = 0.0) -> BlessingDefinition:
+	var definition := BlessingDefinition.new()
+	definition.id = id
+	definition.display_name = name
+	definition.kind = kind
+	definition.bonus = bonus
+	definition.duration_seconds = seconds
+	definition.charges = charges
+	definition.immunity_seconds = immunity
+	return definition.sanitized()

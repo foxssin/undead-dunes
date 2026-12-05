@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="BlessingDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/definitions/blessing_definition.gd" id="1_blessing"]
+
+[resource]
+script = ExtResource("1_blessing")
+id = &"oasis_ward"
+display_name = "Oasis Ward"
+kind = 4
+bonus = 0.0
+duration_seconds = 30.0
+charges = 3
+immunity_seconds = 4.0
+flavor = "A film of oasis water shields you from the next bites."

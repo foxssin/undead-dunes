@@ -105,6 +105,8 @@ var activations: int = 0
 var buff_expirations: int = 0
 var ground_expired: int = 0
 var ignored_deltas: int = 0
+# Buffs granted by a reward (grant_buff), not by a ground gland.
+var reward_grants: int = 0
 
 var _next_id: int = 1
 # Ground glands in creation order: {id, area, pos, age}.
@@ -277,6 +279,22 @@ func collect_near(area: StringName, player_pos: Vector3) -> int:
 	return taken
 
 
+func grant_buff() -> bool:
+	# REWARD GRANT (Oasis pool: Resonant Water): the SAME buff a gland pickup
+	# gives, refreshed to BUFF_SECONDS (never added, never stacked). It
+	# touches no ground gland, no roll, no cooldown and no cap. Refused once
+	# the ledger is closed. Counted separately from pickups.
+	if closed:
+		return false
+	if buff_remaining > 0.0:
+		refreshes += 1
+	else:
+		activations += 1
+	reward_grants += 1
+	buff_remaining = BUFF_SECONDS
+	return true
+
+
 func close() -> void:
 	# RESULT: no further drop, pickup or timer step.
 	closed = true
@@ -291,4 +309,4 @@ func snapshot() -> Dictionary:
 		"rolls": rolls, "drops": drops, "suppressed_cooldown": suppressed_cooldown, "suppressed_cap": suppressed_cap,
 		"refused": refused, "pickups": pickups, "activations": activations, "refreshes": refreshes,
 		"buff_expirations": buff_expirations, "ground_expired": ground_expired, "ignored_deltas": ignored_deltas,
-		"closed": closed}
+		"reward_grants": reward_grants, "closed": closed}

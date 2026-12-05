@@ -312,12 +312,11 @@ func _options(identity: StringName) -> Array:
 			lines.append(preview)
 		var current := context.blessings
 		if current != null and current.is_active():
-			if current.get_active_id() == blessing.id:
-				lines.append(LocText.msg("Refreshes your blessing to {seconds}s (no stacking)",
-					{"seconds": roundi(blessing.duration_seconds)}))
-			else:
-				lines.append(LocText.msg("Replaces {blessing} ({seconds}s left)",
-					{"blessing": LocText.msg(current.active.display_name), "seconds": ceili(current.remaining)}))
+			# The shared slot's own wording: refresh, or replace a time-based
+			# ("{seconds}s left") or charge-based ("charges left") blessing.
+			var replacement := current.replacement_msg(blessing)
+			if not replacement.is_empty():
+				lines.append(replacement)
 		lines.append(LocText.msg("Once per run."))
 	if not enabled:
 		lines = [LocText.msg("Unavailable: already taken or out of reach.")]

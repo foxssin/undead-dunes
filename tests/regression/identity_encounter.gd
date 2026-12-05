@@ -212,8 +212,12 @@ func _test_data() -> void:
 	check(human.duration_seconds <= BlessingDefinition.HARD_MAX_DURATION and human.bonus <= 0.15,
 		"the reward is a conservative, bounded temporary blessing")
 	var rules: OasisRewardRules = load("res://data/run/standard_oasis_reward_rules.tres")
+	# Oasis pool patch: the oasis pool grew to six blessings; the contract
+	# kept here is that the Shelter's two identity blessings are NOT oasis
+	# pool options (former label: "the oasis gift pool is unchanged").
 	for blessing in rules.blessings:
-		check(blessing.id != human.id and blessing.id != mutated.id, "the oasis gift pool is unchanged (%s)" % blessing.id)
+		check(blessing.id != human.id and blessing.id != mutated.id,
+			"the Shelter blessings are not oasis pool options (%s)" % blessing.id)
 	check(definition.hint_rank == 1 and definition.appear_chance > 0.0 and definition.appear_chance < 1.0,
 		"no Insight is required; Insight 1 only adds a hint; the place is not guaranteed")
 	for locale in ["en", "de", "pl"]:

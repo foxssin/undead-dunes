@@ -410,8 +410,11 @@ func _build_ui() -> void:
 	_button(world, "Set infection countdown", _number_command.bind(&"remaining", "remaining"))
 	_button(world, "Spawn oasis", _command.bind(&"oasis", null))
 	_button(world, "Visit oasis / open real rewards", _command.bind(&"oasis_reward", null))
-	_button(world, "Movement blessing", _command.bind(&"blessing", 0))
-	_button(world, "Attack rate blessing", _command.bind(&"blessing", 1))
+	# The oasis pool's six blessings (shared slot rules; see debug_hooks).
+	var blessing_buttons := ["Flowing Sands blessing", "Sun's Fury blessing", "Desert Hunter blessing",
+		"Steady Pulse blessing", "Oasis Ward blessing", "Buried Talisman blessing"]
+	for index in range(blessing_buttons.size()):
+		_button(world, blessing_buttons[index], _command.bind(&"blessing", index))
 	_button(world, "Defeat current challenge wave", _command.bind(&"challenge_wave", null))
 	for entry in [["Discover quicksand", &"discover"], ["Open portal", &"open"], ["Travel now (skip cooldown)", &"travel"], ["Fail next area load", &"fail_load"]]:
 		_button(world, entry[0], _command.bind(entry[1], null))

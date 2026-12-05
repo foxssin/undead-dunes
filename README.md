@@ -9,7 +9,7 @@ A **Bullet Heaven** (survivor-like) game made as a university team project in Go
 - **Progression:** every kill drops its XP as a small **Mutation Shard** where the enemy fell; walk within 1.75 m and it flies into you (no button). A rare **Resonance Gland** drop widens that to 7 m for 30 seconds. See [Mutation Shards](#mutation-shards) and [Resonance Gland](#resonance-gland). Each level up offers a choice of up to 3 upgrade cards. A run builds at most **five** skills; once they are maxed the HUD shows `MAX LEVEL` and further level-ups offer the endless *Dune Mastery* reward.
 - **Quicksand and Sunken Cistern:** after 90 s on the surface, a quicksand portal appears. Stand in its ring to sink into a closed cistern room. The Return is sealed until you clear a 3-wave trial. Clearing it once per run leaves a **reward chest** with one bonus level (a real upgrade choice), a Cure and a second carried-Cure slot for that run.
 - **Reward chests:** boss victories, the cistern trial and the Timed Survival obelisk guardians leave a collectible chest (the Memory Cache placeholder model in amber) near where they were won. Open it with **Interact** (E / A / Cross, rebindable) within 2.6 m; walking over it never collects it. See [Reward chests](#reward-chests).
-- **Also in the game:** rescue carriers (a marked Tank that always drops a Cure if you are infected with none in hand), rare oases with a gift choice, elites, and the Bloated Zombie's infectious death puddles.
+- **Also in the game:** rescue carriers (a marked Tank that always drops a Cure if you are infected with none in hand), rare oases offering three random rewards from a pool of twelve (see [Oasis reward pool](#oasis-reward-pool)), elites, and the Bloated Zombie's infectious death puddles.
 - **Combat and Identity:** two specialist enemies on the desert surface, the **Carrion Vulture** (untouchable in the air, dives onto a marked circle, then is stuck on the ground) and the **Burrowing Scorpion** (digs in, travels under a visible sand trace, erupts under a marked circle). Also the optional **Forgotten Shelter**, a rare place whose one choice reads differently for a Human and for a mutated survivor. See [Combat and Identity](#combat-and-identity).
 - **Meta progression (local, offline):** achievements and a Progress screen (Title and Pause) backed by one versioned local profile. Unlock rules for characters and starting worlds exist; every shipped character and the current world stay available. No permanent stat boosts and no currency. See [Meta progression](#meta-progression).
 
@@ -334,7 +334,7 @@ So the scorpion joins before the 4:00 Survival boss, and the vulture joins at 2:
 A rare, optional place on the desert surface. No Insight is needed. One seeded roll per run decides whether it exists (45 %) and when it appears (70–200 s of active play, delayed while a boss warning, fight, due boss or due Survival win owns the moment). It stands 11–15 m from you, at least 7 m from portals, boss markers, the oasis and Insight sites. A toast and a label announce it. Walk within 3 m and press **Interact**.
 
 - **One place, one choice, two presentations.** The card follows your *actual* identity at that moment. You are Human until you really choose a mutation, so an undecided mutation choice still reads as Human. As a Human you read human remnants (a cold lantern, a child's drawing) and can **Light the lantern and rest**. After mutating you sense an organic trail and can **Follow the scent**. With Dune Sight 1+ the card adds a flavour line only.
-- **Reward (equal power budget).** Human: *Kept Lantern*. Mutated: *Hunter's Scent*. Both give **+12 % walk speed for 45 s** through the existing blessing rules (one blessing at a time; another blessing is replaced, and the card says so first). This is deliberately conservative: a little stronger and longer than the oasis's Swift Sands (+10 %, 30 s), never permanent, and no Cure.
+- **Reward (equal power budget).** Human: *Kept Lantern*. Mutated: *Hunter's Scent*. Both give **+12 % walk speed for 45 s** through the shared blessing slot (one blessing at a time; another blessing is replaced, and the card says so first, naming its time or, for an Oasis Ward, its charges). This is deliberately conservative and unchanged by the oasis reward pool, whose own walk blessing, *Flowing Sands*, is +20 % for 45 s but is one random card among three; never permanent, and no Cure.
 - **Once per run, shared by both identities.** Leave costs nothing and you may come back. Accept reserves the single completion first, then grants the blessing, then commits the milestone. If your identity changes while the card is open, the stale offer is refused and the card redraws for your new identity. Repeated clicks, replayed signals, area re-entry and mutating later never pay twice.
 - **Safety.** No damage, no waves, no escort. The card refuses (with the reason) during a boss warning or fight, while a scheduled boss is due, or when a Survival win is due. Travel, results and other menus cannot coexist with it. Pause never ages its timers. Leaving the surface hides it without resetting it. It never holds back the scheduled boss.
 
@@ -790,14 +790,8 @@ Command line (after installing templates): `godot --headless --path . --export-r
 - Mutation Shards use a small procedural pixel texture per value tier (four shapes), not final hand-painted art. Their 1.75 m pickup radius and the merge/cap tuning are an initial, conservative choice ahead of the next balance pass; there is no pickup-radius upgrade, only the temporary Resonance Gland (7 m for 30 s).
 - The Cure ampoule and the Resonance Gland are procedural pixel art made in code, not final hand-painted art. Glands lying in another area are never carried along; they simply expire there. The gland's rarity follows the ordinary Cure base chances and has not had a dedicated balance pass yet.
 
-### Next planned patch: Oasis reward pool (not implemented)
-
-Requested by the user as the next step after the Cure & Resonance patch: each
-oasis should offer **three random, distinct, available** options drawn from a
-**larger pool**. This needs its own design pass first (which new rewards,
-availability rules, weights); this patch adds no Oasis choice, passive or
-reward and leaves `OasisRewardModel` unchanged.
 - Timed Survival events reuse existing enemies, sounds and code-built placeholder markers (the obelisk is a dark prism inside a purple ring); there is no final event art. The desert's random cacti may still appear inside an obelisk circle after the ground tiles recycle; the circle stays usable. The finish/skip hold reuses the dash binding because no new input action was added.
+- The oasis keeps its current code-built site art (final oasis scenery is authored separately). The reward weights (common 100, Fresh Insight and Cleansing Spring 25) and the new blessing values are a first tuning ahead of a balance pass; see [Oasis reward pool](#oasis-reward-pool).
 
 ### Planned languages and proofreading
 
@@ -961,6 +955,60 @@ the procedural pixel art (`ResonanceGlandArt`).
   infection and Soul Harvest cues; immunity blinking is kept) and the side
   panel shows "Resonance Gland: 27s" with a thin bar. The text is rebuilt
   only when the whole second changes. No toast and no locator.
+- **Oasis reward:** the oasis card *Resonant Water* starts or refreshes the
+  very same buff (same model, radius, HUD line, tint and freeze) through a
+  narrow reward entry point; it never creates, rolls or counts a gland and
+  never touches the gland cooldown or cap.
+
+### Oasis reward pool
+
+Stand in an oasis ring for 1.5 s: the run pauses and offers **three random,
+distinct, available cards** out of a pool of twelve. Choose one; the oasis
+dries up. The oasis appears only on the Endless surface (never in Timed
+Survival, never in the Cistern), with its unchanged appearance rules.
+
+| Card (German) | Kind | Effect |
+|---|---|---|
+| DRINK DEEPLY (Tief trinken) | instant | Infected: cured (the real recovery; the identity choice may follow) with hit immunity max(running, 4 s). Healthy: +1 stored Cure if the pouch has room (no immunity). Never offered while healthy with a full pouch. |
+| SCAVENGE SUPPLIES (Vorräte bergen) | instant | A real Mutation Shard bundle at the oasis worth max(1, floor(50 % of the current level's full requirement)), fixed when the card appears. Nothing is paid until you walk over it; large bundles are paid in the normal bounded chunks. |
+| FRESH INSIGHT (Klare Erkenntnis) | instant, rare | Exactly one bonus level with the normal upgrade choice (five-skill rules, Dune Mastery for a maxed build). |
+| RESONANT WATER (Resonanzwasser) | instant | The existing Resonance: 7 m shard pickup radius for 30 active seconds; refreshes, never stacks. |
+| CLEANSING SPRING (Reinigende Quelle) | instant, rare | Infected: cured with the normal Cure immunity. Always: ONE physical Cure appears at the oasis (also with a full pouch; it waits on the ground). Only offered when the ground has room for it under the usual Cure cap; it never removes another Cure. |
+| OFFERING (Opfergabe) | instant | Give up one carried Cure for exactly one bonus level. Only with a carried Cure. Not a use or a heal. |
+| FLOWING SANDS (Fließender Sand) | blessing | +20 % walk speed for 45 s (Sand Step unchanged). |
+| SUN'S FURY (Sonnenzorn) | blessing | +20 % attack rate for 45 s, from your real upgraded interval and never below the weapon's floor; not offered when it could not help. |
+| DESERT HUNTER (Wüstenjäger) | blessing | +25 % weapon hit damage for 45 s, applied once (pellets and split shots share it as usual; bleed and Heavy Impact follow). |
+| STEADY PULSE (Ruhiger Puls) | blessing | The infection countdown runs at 60 % speed for 60 s (also for an infection that starts later). No time is given back; further infected hits still cost their seconds; every other timer runs normally. |
+| OASIS WARD (Schutz der Oase) | blessing | Your next 3 accepted hits give 4 s hit immunity instead of 2 s (infection and penalties still apply; a fatal hit stays fatal). No time limit; the HUD shows the charges left. |
+| BURIED TALISMAN (Vergrabener Talisman) | blessing | +25 % XP from Mutation Shards collected in the next 60 s (fractions add up across pickups). Chests, Insight and bonus levels are not multiplied. |
+
+- **The draw:** one card from the available instant cards, one from the
+  available blessings, a third from everything left, then the positions are
+  shuffled. Weights are relative (common 100, Fresh Insight and Cleansing
+  Spring 25), data in
+  [`data/run/standard_oasis_reward_rules.tres`](data/run/standard_oasis_reward_rules.tres)
+  (`option_weights`, `supplies_xp_fraction`, `drink_immunity_seconds`, the
+  `blessings` list). The draw uses the oasis's own seeded reward stream; the
+  offer, its numbers and its order are fixed when the channel completes, so
+  reopening, focus changes and language switches never change it.
+- **One blessing slot:** there is one desert blessing at a time, shared with
+  the Forgotten Shelter. The same blessing refreshes (time, or the ward's
+  charges); a different one replaces the old one completely, and its card
+  names what it replaces and how much is left. Instant cards and Resonance
+  never touch the slot. Blessing time counts only during play (pause, menus,
+  travel and results freeze it); travel keeps it; a new run starts without.
+- **Claims are checked again:** a card that no longer fits (for example the
+  Cure you meant to trade is gone) is greyed out and nothing happens; the
+  other cards stay. Double clicks, stale clicks and a result never pay twice.
+- **Blessing data:** [`data/blessings/`](data/blessings/)
+  (`BlessingDefinition`: kinds move speed, attack rate, weapon damage,
+  infection countdown slow, ward (charges, `immunity_seconds`), shard XP).
+  `swift_sands.tres` keeps its stable id and now carries Flowing Sands.
+
+**Debug (World tab).** *Spawn oasis*, then *Visit oasis / open real rewards*
+draws a real offer; six buttons apply each pool blessing through the real
+slot rules. Inspect shows `blessing` (the slot snapshot) and `oasis_rewards`
+(offer ids, token, per-option draws and claims).
 
 ### Cure pickups
 

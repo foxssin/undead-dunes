@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1_blessing")
 id = &"swift_sands"
-display_name = "Swift Sands"
+display_name = "Flowing Sands"
 kind = 0
-bonus = 0.1
-duration_seconds = 30.0
+bonus = 0.2
+duration_seconds = 45.0
 flavor = "The dunes carry your feet."

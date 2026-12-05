@@ -4,9 +4,28 @@
 [ext_resource type="Script" path="res://scripts/definitions/blessing_definition.gd" id="2_blessing"]
 [ext_resource type="Resource" path="res://data/blessings/swift_sands.tres" id="3_swift"]
 [ext_resource type="Resource" path="res://data/blessings/suns_fury.tres" id="4_fury"]
+[ext_resource type="Resource" path="res://data/blessings/desert_hunter.tres" id="5_hunter"]
+[ext_resource type="Resource" path="res://data/blessings/steady_pulse.tres" id="6_pulse"]
+[ext_resource type="Resource" path="res://data/blessings/oasis_ward.tres" id="7_ward"]
+[ext_resource type="Resource" path="res://data/blessings/buried_talisman.tres" id="8_talisman"]
 
 [resource]
 script = ExtResource("1_rules")
-supplies_xp_fraction = 0.25
+supplies_xp_fraction = 0.5
 supplies_min_xp = 1
-blessings = Array[ExtResource("2_blessing")]([ExtResource("3_swift"), ExtResource("4_fury")])
+drink_immunity_seconds = 4.0
+option_weights = {
+&"buried_talisman": 100.0,
+&"cleansing_spring": 25.0,
+&"desert_hunter": 100.0,
+&"drink": 100.0,
+&"fresh_insight": 25.0,
+&"oasis_ward": 100.0,
+&"offering": 100.0,
+&"resonant_water": 100.0,
+&"steady_pulse": 100.0,
+&"suns_fury": 100.0,
+&"supplies": 100.0,
+&"swift_sands": 100.0
+}
+blessings = Array[ExtResource("2_blessing")]([ExtResource("3_swift"), ExtResource("4_fury"), ExtResource("5_hunter"), ExtResource("6_pulse"), ExtResource("7_ward"), ExtResource("8_talisman")])

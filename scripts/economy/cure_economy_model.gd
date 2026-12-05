@@ -24,6 +24,8 @@ extends RefCounted
 #   SOURCE_RESCUE  the rescue carrier's guaranteed cure (exempt as well)
 #   SOURCE_CHALLENGE the cistern's one-time guaranteed reward (exempt)
 #   SOURCE_INSIGHT the optional Insight boss's one-time victory Cure (exempt)
+#   SOURCE_OASIS   the oasis Cleansing Spring's ground Cure (a chosen reward,
+#                  no roll, no gate; only placed with free ground capacity)
 #
 # DECISION FOR ONE ORDINARY KILL (try_normal_drop), see CureEconomyRules:
 #   chance <= 0            -> no opportunity (nothing is counted)
@@ -67,7 +69,12 @@ const SOURCE_CHALLENGE := &"challenge"
 # every ordinary gate like the challenge reward). APPENDED, so existing
 # telemetry keys and their order are unchanged.
 const SOURCE_INSIGHT := &"insight"
-const SOURCES: Array[StringName] = [SOURCE_NORMAL, SOURCE_BOSS, SOURCE_RESCUE, SOURCE_CHALLENGE, SOURCE_INSIGHT]
+# The oasis Cleansing Spring's one ground Cure (a chosen reward, never a
+# random roll; placed only with free ground capacity and never replacing
+# another pickup). APPENDED, so existing telemetry keys keep their order.
+const SOURCE_OASIS := &"oasis"
+const SOURCES: Array[StringName] = [SOURCE_NORMAL, SOURCE_BOSS, SOURCE_RESCUE, SOURCE_CHALLENGE, SOURCE_INSIGHT,
+	SOURCE_OASIS]
 
 # Results of try_normal_drop_result() (tests and telemetry).
 const DROP_NO_CHANCE := &"no_chance"
@@ -244,7 +251,10 @@ static func format_summary(telemetry: Dictionary) -> String:
 		parts.append("%s %d spawned / %d healed / %d stored" % [String(source), int(spawned_by.get(source, 0)),
 			int(entry.get("healed", 0)), int(entry.get("stored", 0))])
 	lines.append("[economy] pickups: " + ", ".join(parts))
-	lines.append("[economy] oasis: %d offers, %d claimed (drink heal %d, drink store %d, supplies %d, blessing %d)" % [
-		int(oasis.get("offers_created", 0)), int(oasis.get("claimed", 0)), int(oasis.get("drink_healed", 0)),
-		int(oasis.get("drink_stored", 0)), int(oasis.get("supplies", 0)), int(oasis.get("blessing", 0))])
+	var claimed_by: Dictionary = oasis.get("claimed_by", {})
+	var claim_parts := PackedStringArray()
+	for option: Variant in claimed_by.keys():
+		claim_parts.append("%s %d" % [String(option), int(claimed_by[option])])
+	lines.append("[economy] oasis: %d offers, %d claimed (%s)" % [int(oasis.get("offers_created", 0)),
+		int(oasis.get("claimed", 0)), ", ".join(claim_parts)])
 	return "\n".join(lines)

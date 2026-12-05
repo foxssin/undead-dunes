@@ -91,6 +91,9 @@ const MAX_LEVELS_PER_GRANT := 10000
 const TIME_EPSILON := 0.0001
 # Upper bound of grant_arrival_protection() (area travel).
 const MAX_ARRIVAL_PROTECTION := 5.0
+# Upper bound of a reward's healing immunity (collect_cure override) and of a
+# ward's per-hit immunity (extend_hit_immunity), see OASIS REWARD HOOKS.
+const MAX_REWARD_IMMUNITY := 6.0
 
 var rules: RunRules
 # Identity survives healing and area travel, but belongs to this run only.
@@ -138,6 +141,9 @@ var hits_taken: int = 0
 var hits_ignored: int = 0
 var cures_collected: int = 0
 var cures_used: int = 0
+# Stored Cures given up at an oasis Offering (trade_stored_cure). Neither a
+# use nor a recovery: kept apart from cures_used / cures_collected.
+var cures_traded: int = 0
 
 
 func _init(source_rules: RunRules = null) -> void:
@@ -274,14 +280,24 @@ func register_hit() -> StringName:
 	return HIT_INFECTED
 
 
-func advance(delta: float) -> StringName:
+func advance(delta: float, infection_delta: float = -1.0) -> StringName:
 	# Called by the Arena once per frame, ONLY while the run is PLAYING.
 	# Negative or non-finite deltas are ignored rather than adding time.
+	# `infection_delta` (optional) is the seconds the INFECTED COUNTDOWN loses
+	# in this step when a blessing slows it (Steady Pulse, already split at
+	# the blessing's end by BlessingState.infection_delta). Only the
+	# countdown uses it; immunity always loses the full `delta`. A missing,
+	# invalid or out-of-range value (not finite, negative or above `delta`)
+	# falls back to `delta`: a slow-down can never refill time or speed the
+	# countdown up.
 	if expired or not is_finite(delta) or delta <= 0.0:
 		return TICK_NONE
+	var countdown := delta
+	if is_finite(infection_delta) and infection_delta >= 0.0 and infection_delta <= delta:
+		countdown = infection_delta
 	immunity_remaining = maxf(0.0, immunity_remaining - delta)
 	if infected:
-		infection_remaining = maxf(0.0, infection_remaining - delta)
+		infection_remaining = maxf(0.0, infection_remaining - countdown)
 		if infection_remaining <= TIME_EPSILON:
 			_expire()
 			return TICK_EXPIRED
@@ -293,9 +309,14 @@ func get_extra_hit_penalty() -> float:
 	return rules.extra_hit_penalty_seconds + mutations.hit_penalty_add()
 
 
-func collect_cure() -> StringName:
+func collect_cure(heal_immunity_seconds: float = -1.0) -> StringName:
 	# The player touched a cure pickup. Only HEALED/STORED consume the pickup;
 	# FULL leaves it on the ground for later.
+	# `heal_immunity_seconds` (optional, OASIS REWARD HOOKS): the immunity a
+	# HEAL grants instead of the normal post-hit value (Drink Deeply: 4 s),
+	# still as max(running, value), never added; clamped to
+	# 0..MAX_REWARD_IMMUNITY. Negative/invalid = the normal value. Storing
+	# ignores it.
 	if expired:
 		return PICKUP_ENDED
 	if infected:
@@ -309,7 +330,10 @@ func collect_cure() -> StringName:
 		# who grabs a cure while still pressed against a zombie would be
 		# re-infected in the very same physics step and the cure would feel
 		# wasted. Storing a cure while healthy does NOT touch the immunity.
-		immunity_remaining = maxf(immunity_remaining, rules.hit_immunity_seconds)
+		var granted := rules.hit_immunity_seconds
+		if is_finite(heal_immunity_seconds) and heal_immunity_seconds >= 0.0:
+			granted = clampf(heal_immunity_seconds, 0.0, MAX_REWARD_IMMUNITY)
+		immunity_remaining = maxf(immunity_remaining, granted)
 		return PICKUP_HEALED
 	if cures >= get_capacity():
 		return PICKUP_FULL
@@ -328,6 +352,37 @@ func grant_arrival_protection(seconds: float) -> float:
 		return immunity_remaining
 	immunity_remaining = maxf(immunity_remaining, clampf(seconds, 0.0, MAX_ARRIVAL_PROTECTION))
 	return immunity_remaining
+
+
+# ------------------------------------------------------- oasis reward hooks --
+# OASIS REWARD HOOKS: narrow entry points for oasis rewards; none of them is
+# reachable from ordinary pickups or hits.
+#   collect_cure(seconds)     Drink Deeply's heal immunity (see above)
+#   extend_hit_immunity(s)    Oasis Ward: immunity = max(running, s) right
+#                             after an ACCEPTED hit set the normal value; it
+#                             replaces the normal immunity, never adds to it
+#   trade_stored_cure()       Offering: one carried Cure leaves the pouch
+#                             (never a use, a heal or a recovery)
+#   advance(delta, scaled)    Steady Pulse: the infected countdown's share
+
+func extend_hit_immunity(seconds: float) -> float:
+	# Returns the resulting immunity. Ignored once the run is lost or for an
+	# invalid value; never shortens a longer running immunity.
+	if expired or not is_finite(seconds) or seconds <= 0.0:
+		return immunity_remaining
+	immunity_remaining = maxf(immunity_remaining, clampf(seconds, 0.0, MAX_REWARD_IMMUNITY))
+	return immunity_remaining
+
+
+func trade_stored_cure() -> bool:
+	# One carried Cure is given away (Offering). Refused (false, nothing
+	# changes) without a carried Cure or after the result. It is not counted
+	# as used or collected, cannot heal and never notes a mutation recovery.
+	if expired or cures <= 0:
+		return false
+	cures -= 1
+	cures_traded += 1
+	return true
 
 
 func mark_rescue_granted() -> void:
@@ -442,6 +497,8 @@ func to_snapshot() -> Dictionary:
 		"hits_ignored": hits_ignored,
 		"cures_collected": cures_collected,
 		"cures_used": cures_used,
+		# Statistic only; additive key (older version 5 data restores 0).
+		"cures_traded": cures_traded,
 	}
 
 
@@ -491,6 +548,8 @@ func restore_snapshot(data: Dictionary) -> bool:
 	hits_ignored = maxi(0, int(data.get("hits_ignored", 0)))
 	cures_collected = maxi(0, int(data.get("cures_collected", 0)))
 	cures_used = maxi(0, int(data.get("cures_used", 0)))
+	var traded: Variant = data.get("cures_traded", 0)
+	cures_traded = maxi(0, int(traded)) if (traded is int or (traded is float and is_finite(traded))) else 0
 	if expired:
 		infection_remaining = 0.0
 		immunity_remaining = 0.0

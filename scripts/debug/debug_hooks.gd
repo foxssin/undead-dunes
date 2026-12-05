@@ -250,7 +250,10 @@ func execute(command: StringName, value: Variant = null) -> String:
 			player.global_position = site.global_position + Vector3.UP * 0.05
 			a.oasis.advance_channel(2.0)
 		&"blessing":
-			var definitions := OasisRewardRules.default_blessings()
+			# The run's own (sanitized) oasis blessing pool, in data order:
+			# 0 Flowing Sands, 1 Sun's Fury, 2 Desert Hunter, 3 Steady Pulse,
+			# 4 Oasis Ward, 5 Buried Talisman. The real slot rules apply.
+			var definitions: Array[BlessingDefinition] = a.oasis.rewards.rules.blessings
 			a.oasis.apply_blessing(definitions[clampi(int(value), 0, definitions.size() - 1)])
 		&"discover":
 			a.travel.debug_discover_now()
@@ -379,7 +382,8 @@ func snapshot() -> Dictionary:
 		"combat": a.combat.snapshot(), "cures_detail": a.cures.snapshot(),
 		"hazards": a.hazards.get_child_count(),
 		"oasis": a.oases.model.state,
-		"blessing": a.oasis.blessings.remaining,
+		"blessing": a.oasis.blessings.to_snapshot(),
+		"oasis_rewards": a.oasis.rewards.snapshot(),
 		"suppressed_contacts": suppressed_contacts, "guarded_expiries": guarded_expiries,
 		"commands": commands, "rejections": rejections,
 		# The first encounter keeps the historical "challenge" key.

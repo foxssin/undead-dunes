@@ -54,6 +54,21 @@ extends Node
 #                 farther than RENDER_RADIUS from the player are not drawn
 #   sound         one throttled `shard_pickup` request per collecting frame,
 #                 at most every SOUND_MIN_INTERVAL of collecting time
+#
+# REWARD DEPOSITS AND BONUS SOURCES (Oasis pool patch)
+#   deposit()     a reward (Scavenge Supplies) leaves an ORDINARY collectible
+#                 shard bundle at a world point of the current area: the same
+#                 ledger, merging, cap/aggregation, pickup, bounded drain,
+#                 one-way carry and finale sweep as a kill drop. Nothing is
+#                 granted here; a huge amount is one record paid in bounded
+#                 RunState.MAX_XP_PER_GRANT chunks (never truncated).
+#   set_xp_bonus_source(source, percent)
+#                 named, additive collection bonuses (the oasis blessing
+#                 slot uses OASIS_BONUS_SOURCE). The model evaluates the sum
+#                 when a shard is COLLECTED (MutationShardModel BONUS XP);
+#                 base and bonus share this controller's single drain budget
+#                 and its reentrancy guard. A future source (a mutation) adds
+#                 its own key here; nothing else changes.
 # ---------------------------------------------------------------------------
 
 signal changed
@@ -69,6 +84,8 @@ const FLIGHT_TINT := Color(1.35, 1.25, 1.35, 1.0)
 const SHADOW_SIZE := Vector2(0.6, 0.4)
 const SHADOW_SCALES := [0.75, 0.95, 1.2, 1.6]
 const VISUAL_EXTENT := 64.0
+# The oasis blessing slot's collection bonus key (Buried Talisman).
+const OASIS_BONUS_SOURCE := &"oasis_blessing"
 
 var flow: RunFlow
 var run_state: RunState
@@ -101,6 +118,11 @@ var drawn_last: int = 0
 var sweeps_started: int = 0
 var carried_areas: int = 0
 var reentry_refused: int = 0
+var reward_deposits: int = 0
+var reward_deposit_xp: int = 0
+
+# source -> percent (see REWARD DEPOSITS AND BONUS SOURCES).
+var _bonus_sources: Dictionary = {}
 
 
 func setup(run_flow: RunFlow, state: RunState, actor: Node3D, view: Camera3D, area_controller: AreaController,
@@ -132,6 +154,42 @@ func drop(origin: Vector3, xp: int) -> int:
 	if id > 0:
 		_queue_refresh()
 	return id
+
+
+func can_deposit() -> bool:
+	# A reward deposit is possible while the ledger is open.
+	return not _closed and not model.closed
+
+
+func deposit(origin: Vector3, xp: int) -> int:
+	# See REWARD DEPOSITS. The same path as a kill drop (ground height of the
+	# current area, bounds-clamped, merged/aggregated by the model). Returns
+	# the record id that holds the XP, or 0 (closed ledger, no XP, bad point).
+	if xp <= 0 or not can_deposit() or not origin.is_finite():
+		return 0
+	var id := drop(origin, xp)
+	if id > 0:
+		reward_deposits += 1
+		reward_deposit_xp += xp
+	return id
+
+
+func set_xp_bonus_source(source: StringName, percent: int) -> void:
+	# See BONUS SOURCES. 0 (or less) removes the source.
+	if source == &"":
+		return
+	if percent <= 0:
+		_bonus_sources.erase(source)
+	else:
+		_bonus_sources[source] = clampi(percent, 0, MutationShardModel.MAX_BONUS_PERCENT)
+	var total := 0
+	for value: int in _bonus_sources.values():
+		total += value
+	model.set_collect_bonus_percent(total)
+
+
+func get_xp_bonus_percent() -> int:
+	return model.collect_bonus_percent
 
 
 # ---------------------------------------------------------------- per frame --
@@ -169,7 +227,7 @@ func _drain() -> void:
 	# Bounded: at most MAX_GRANTS_PER_STEP chunks now, the rest next frame.
 	# Only called from inside the guarded advance(); the flag stays set through
 	# the notification and the level-up request as well (defence in depth).
-	if _draining or model.owed <= 0 or _closed:
+	if _draining or model.total_owed() <= 0 or _closed:
 		return
 	_draining = true
 	var result: Dictionary = model.drain(run_state, MAX_GRANTS_PER_STEP)
@@ -284,6 +342,9 @@ func snapshot() -> Dictionary:
 	data["level_requests"] = level_requests
 	data["reentry_refused"] = reentry_refused
 	data["closed"] = _closed
+	data["reward_deposits"] = reward_deposits
+	data["reward_deposit_xp"] = reward_deposit_xp
+	data["bonus_sources"] = _bonus_sources.duplicate()
 	return data
 
 

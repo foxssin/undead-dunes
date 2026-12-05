@@ -111,6 +111,16 @@ var history: Array[StringName] = []
 # Stat keys whose cards this run's mode excludes (RunModePolicy
 # excluded_upgrade_stats; see "mode_excluded"). Empty = nothing excluded.
 var excluded_stats := PackedStringArray()
+# TEMPORARY DESERT BLESSING DAMAGE (Desert Hunter): a run-owned factor the
+# OasisController pushes through Player.set_blessing_modifiers(). The stats
+# are REBUILT from weapon + ranks (+ mutation) with it, never multiplied on
+# top of cached stats and never restored by division; 1.0 = neutral. Like a
+# mutation it scales the final per-hit damage once (linear, so exactly the
+# same as scaling the volley budget before Split Shot / pellets share it),
+# and refresh_derived() recomputes the damage-derived values (Heavy Impact)
+# from it once. Attack payloads already in flight keep their snapshot.
+const MAX_BLESSING_DAMAGE_MULTIPLIER := 1.5
+var blessing_damage_multiplier: float = 1.0
 # get_build_status() cache (presentation only; never read by eligibility).
 var _build_status_key: Array = []
 var _build_status: Dictionary = {}
@@ -167,11 +177,35 @@ func bind_mutations(state: MutationState) -> void:
 	stats = _build_stats(ranks)
 
 
-func _build_stats(source_ranks: Dictionary) -> WeaponStats:
+func set_blessing_damage_multiplier(value: float) -> bool:
+	# See TEMPORARY DESERT BLESSING DAMAGE. Returns true when the stats were
+	# rebuilt (the factor changed). Invalid or below-neutral values are 1.0.
+	var clean := clampf(value, 1.0, MAX_BLESSING_DAMAGE_MULTIPLIER) if is_finite(value) else 1.0
+	if is_equal_approx(clean, blessing_damage_multiplier):
+		return false
+	blessing_damage_multiplier = clean
+	stats = _build_stats(ranks)
+	return true
+
+
+func build_unblessed_stats() -> WeaponStats:
+	# A fresh build WITHOUT the temporary blessing factor (oasis card
+	# previews compare against it, so a running blessing never compounds).
+	return _build_stats(ranks, false)
+
+
+func _build_stats(source_ranks: Dictionary, include_blessing: bool = true) -> WeaponStats:
 	var result := WeaponStats.build(weapon, source_ranks, pool)
+	var scaled := false
 	if mutations != null:
 		mutations.apply_weapon_stats(result, weapon)
-		# Damage-derived values (Heavy Impact reference) follow the mutation.
+		scaled = true
+	if include_blessing and blessing_damage_multiplier > 1.0:
+		result.damage *= blessing_damage_multiplier
+		scaled = true
+	if scaled:
+		# Damage-derived values (Heavy Impact reference) follow the mutation
+		# and the blessing factor, once.
 		result.refresh_derived(weapon)
 	return result
 
