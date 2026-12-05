@@ -1917,8 +1917,9 @@ msgstr "Hold {input:dash} to finish without the chest"
 msgid "Hold {input:dash} to finish the run"
 msgstr "Hold {input:dash} to finish the run"
 
-#. HUD side panel while a Resonance Gland widens the Mutation Shard
-#. collection radius; {seconds} = whole active seconds left (rounded up).
+#. HUD side panel while Resonance is active (7 m pull of Mutation Shards,
+#. usable Cures and Resonance Glands); {seconds} = whole active seconds left
+#. (rounded up).
 msgid "Resonance Gland: {seconds}s"
 msgstr "Resonance Gland: {seconds}s"
 
@@ -1982,8 +1983,10 @@ msgstr "+1 level now, with a normal upgrade choice"
 msgid "RESONANT WATER"
 msgstr "RESONANT WATER"
 
-msgid "Mutation Shards fly to you from {radius}m away for {seconds}s"
-msgstr "Mutation Shards fly to you from {radius}m away for {seconds}s"
+#. Resonant Water card. "usable Cures": a Cure only flies while the pouch has
+#. room or the player is infected; a full healthy pouch leaves it lying.
+msgid "Mutation Shards, usable Cures and Resonance Glands fly to you from {radius}m away for {seconds}s"
+msgstr "Mutation Shards, usable Cures and Resonance Glands fly to you from {radius}m away for {seconds}s"
 
 msgid "Refreshes your Resonance ({remaining}s left) to {seconds}s (no stacking)"
 msgstr "Refreshes your Resonance ({remaining}s left) to {seconds}s (no stacking)"
@@ -2024,8 +2027,9 @@ msgstr "Mutation Shards worth {xp} XP wait at the oasis"
 msgid "Fresh insight: +1 level"
 msgstr "Fresh insight: +1 level"
 
-msgid "Resonance: Mutation Shards fly to you for {seconds}s"
-msgstr "Resonance: Mutation Shards fly to you for {seconds}s"
+#. Toast after Resonant Water (same meaning as the card line, shorter).
+msgid "Resonance: Shards, usable Cures and Glands fly to you for {seconds}s"
+msgstr "Resonance: Shards, usable Cures and Glands fly to you for {seconds}s"
 
 msgid "The spring cleansed the infection. A Cure waits at the oasis."
 msgstr "The spring cleansed the infection. A Cure waits at the oasis."

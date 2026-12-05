@@ -289,7 +289,7 @@ func _feedback(result: Dictionary) -> void:
 	elif outcome == OasisRewardModel.OUTCOME_RESONANCE:
 		resonance_grants += 1
 		GameAudio.play_sfx(RESONANCE_SOUND, RESONANCE_PITCH)
-		hud.show_toast(LocText.msg("Resonance: Mutation Shards fly to you for {seconds}s",
+		hud.show_toast(LocText.msg("Resonance: Shards, usable Cures and Glands fly to you for {seconds}s",
 			{"seconds": roundi(OasisRewardModel.RESONANCE_SECONDS)}))
 	elif outcome == OasisRewardModel.OUTCOME_SPRING:
 		springs += 1

@@ -57,6 +57,7 @@ All of these use `--headless --audio-driver Dummy`:
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/cure_resonance_load.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/oasis_pool.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/enemy_obstacle_avoidance.gd
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/resonance_item_pickups.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/validation/combat_identity_validation.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/validation/presentation_validation.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/validation/controls_rumble_validation.gd
@@ -88,6 +89,7 @@ All of these use `--headless --audio-driver Dummy`:
 | `regression/cure_resonance_load.gd` | `CURE RESONANCE LOAD checks=N failures=M` (plus informational `info:` timing lines) |
 | `regression/oasis_pool.gd` | `OASIS POOL checks=N failures=M` |
 | `regression/enemy_obstacle_avoidance.gd` | `ENEMY OBSTACLE AVOIDANCE checks=N failures=M` (plus informational `root cause`, `eligibility`, `sealed`, `head-on`, `stress` (closed ring, ring with gaps, saturated) and `cistern crowd` lines) |
+| `regression/resonance_item_pickups.gd` | `RESONANCE ITEM PICKUPS checks=N failures=M` |
 | `validation/combat_identity_validation.gd` | `COMBAT IDENTITY VALIDATION checks=N failures=M` |
 | `validation/presentation_validation.gd` | `PRESENTATION VALIDATION passed=N failed=M` |
 | `validation/controls_rumble_validation.gd` | `CONTROLS RUMBLE VALIDATION passed=N failed=M` |
@@ -168,7 +170,10 @@ Run these without `--headless`. Captures go to `res://tests/output/<suite>/` (gi
 <godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/cure_resonance_visual.gd [-- --out=<folder>]
 <godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/oasis_pool_visual.gd [-- --out=<folder>]
 <godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/enemy_obstacle_avoidance_visual.gd [-- --out=<folder>]
+<godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/resonance_item_pickups_visual.gd [-- --out=<folder>]
 ```
+
+`resonance_item_pickups_visual.gd` captures, over real paused arenas with fixed seeds and explicitly placed items (no combat or loot RNG): Resonance with three Mutation Shards, an ordinary Cure, a reward (boss-source) Cure and a gland at 4.5 - 6.5 m before, during (three fixed steps: every item mid-flight with its pixel shadow) and after the pull (`mixed_before.png`, `mixed_during.png`, `mixed_after.png`, everything collected through the normal paths); a full healthy pouch where shards and the gland fly but both Cures stay (`full_before.png`, `full_during.png`, `full_after.png`); a flight frozen behind the pause menu (`paused.png`) and the buff expiring mid-flight (`expired.png`). Every capture prints its real counters (`info:` lines) and every claim is asserted, headless too. It prints `RESONANCE ITEM PICKUPS VISUAL captures=N checks=N failures=M`.
 
 `enemy_obstacle_avoidance_visual.gd` renders a deterministic routing scene (real cacti, a pair of touching cacti leaving a single-file gap to the single cactus, a finite wall and a U-shaped pocket; two Walkers, two Runners and two Scarabs with fixed seeds, all solid bodies) with each actor's REAL travelled path drawn as a line and a counter overlay, and captures `before.png`, `detour.png` (the first frame with three actors detouring) and `recovered.png` (the settled end, with one route line per actor). The tree is paused while each capture is taken, so the route history misses no physics step. The routing checks judge every actor's ROUTE HISTORY, not an instantaneous contact count. Enemies do not shove each other, so pursuers arriving from one side correctly queue behind the first ones instead of all touching the player. The checks are:
 
@@ -696,6 +701,39 @@ and checks the Resonance controller right after the shards;
 
 Expected summaries: `CURE RESONANCE checks=N failures=0` and
 `CURE RESONANCE LOAD checks=N failures=0`.
+
+## Resonance item pickups regression
+
+`tests/regression/resonance_item_pickups.gd` (headless, pure rules first,
+then real arenas under all four persistence leases; the real
+input/locale/audio/progress files are compared by SHA-256) covers the
+Resonance pull of usable ground Cures and other ground glands: the shared
+motion rule (no overshoot, own floor height, the `MutationShardModel.MAX_STEP`
+cap) and the inclusive 7 m range; no pull without Resonance and the first
+gland's unchanged 0.75 m acquisition; a bounded chain (a new buff pulls from
+the next step); 6.99 m vs 7.01 m; a pulled Cure stored only by the physics
+overlap after arrival, exactly once (pouch, statistics, `changed`, one
+voice); full pouch, freed slot, infection heal vs store, rescue and reward
+Cures; eligibility lost mid-flight, revalidation at arrival, no orbit and no
+stuck Cure; gland refreshes once per arrival; invalid/zero steps and
+whole-step reentrancy; the step cap, a step straddling the buff expiry
+(active share only) and expiry beating collection; pause; travel (flights
+cancelled, no off-area pull/collection, the carried rescue Cure, a Cistern
+gland pulled, the return); SECURED and the result; Restart; unchanged Cure
+and gland streams and caps; Resonant Water through the real oasis claim
+(EN/DE/PL card line); exact shard XP during the pull.
+
+Intentionally changed expectation (Resonance item pickups patch, commented
+in the suite): `cure_resonance.gd` `_test_area_presence` drops its Cistern
+gland 9 m (was 2.5 m) from the still-resonant player, so it stays outside
+the 7 m pull and keeps testing off-area ageing, the cross-area cap and
+expiry; the pulled case is covered by the new suite.
+
+```
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/resonance_item_pickups.gd
+```
+
+Expected summary: `RESONANCE ITEM PICKUPS checks=N failures=0`.
 
 ## Oasis reward pool regression
 

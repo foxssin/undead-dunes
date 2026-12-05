@@ -1864,8 +1864,8 @@ msgstr "+1 poziom od razu, ze zwykłym wyborem ulepszenia"
 msgid "RESONANT WATER"
 msgstr "REZONUJĄCA WODA"
 
-msgid "Mutation Shards fly to you from {radius}m away for {seconds}s"
-msgstr "Odłamki mutacji lecą do ciebie z odległości {radius}m przez {seconds}s"
+msgid "Mutation Shards, usable Cures and Resonance Glands fly to you from {radius}m away for {seconds}s"
+msgstr "Odłamki mutacji, przydatne leki i gruczoły rezonansu lecą do ciebie z odległości {radius}m przez {seconds}s"
 
 msgid "Refreshes your Resonance ({remaining}s left) to {seconds}s (no stacking)"
 msgstr "Odnawia rezonans (pozostało {remaining}s) do {seconds}s (nie kumuluje się)"
@@ -1906,8 +1906,8 @@ msgstr "Przy oazie czekają odłamki mutacji warte {xp} PD"
 msgid "Fresh insight: +1 level"
 msgstr "Świeże olśnienie: +1 poziom"
 
-msgid "Resonance: Mutation Shards fly to you for {seconds}s"
-msgstr "Rezonans: odłamki mutacji lecą do ciebie przez {seconds}s"
+msgid "Resonance: Shards, usable Cures and Glands fly to you for {seconds}s"
+msgstr "Rezonans: odłamki, przydatne leki i gruczoły lecą do ciebie przez {seconds}s"
 
 msgid "The spring cleansed the infection. A Cure waits at the oasis."
 msgstr "Źródło wyleczyło infekcję. Przy oazie czeka lek."

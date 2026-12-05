@@ -10,6 +10,9 @@ extends Area3D
 #   - builds its own small trigger shape and visuals in _ready();
 #   - reports whether the player overlaps it (is_touching());
 #   - ages when the controller calls advance(delta) and says when it expired;
+#   - may be MOVED (never collected) by the controller's Resonance pull
+#     (`pulled`, see RESONANCE PULL below); a move only changes where the
+#     trigger is, so the next physics step's overlap decides as before;
 #   - removes itself exactly once through consume().
 #
 # WHY THE CONTROLLER POLLS INSTEAD OF REACTING TO body_entered
@@ -76,6 +79,14 @@ var consumed := false
 # CureController.carry_rescue_pickup).
 var area_id: StringName = &""
 var present := true
+# RESONANCE PULL (Resonance item pickups patch): true while the run's
+# Resonance buff draws this Cure towards the player. Only
+# CureController.advance_resonance_pull() sets it and moves the whole pickup
+# (trigger, ampoule and ground shadow together); it never collects. Cleared
+# by consume(), by hiding the pickup in another area and by
+# CureController.land_resonance_pulls(); the pickup then simply lies where
+# it is, with its normal lifetime and pickup rules.
+var pulled := false
 var _visual: Node3D
 var _sprite: MeshInstance3D
 var _shadow: MeshInstance3D
@@ -173,6 +184,8 @@ func set_area_presence(value: bool) -> void:
 	# blink animation only toggles a child) plus the overlap switch.
 	present = value
 	visible = value
+	if not value:
+		pulled = false
 	if not consumed:
 		set_deferred("monitoring", value)
 
@@ -183,6 +196,7 @@ func consume() -> void:
 	if consumed:
 		return
 	consumed = true
+	pulled = false
 	# Monitoring changes must be deferred if physics is flushing queries.
 	set_deferred("monitoring", false)
 	queue_free()

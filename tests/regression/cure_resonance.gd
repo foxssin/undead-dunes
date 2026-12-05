@@ -1179,8 +1179,14 @@ func _test_area_presence() -> void:
 	check(model.area_count(&"surface") == 1 and model.pickups == 1, "standing on its spot underground takes nothing")
 	check(float((model.records()[0] as Dictionary).age) > age0, "it keeps ageing on PLAYING frames elsewhere")
 	arena.player.global_position = arrival
-	check(force_gland(arena, arrival + Vector3(2.5, 0.0, 0.0)) == ResonanceGlandModel.DROP_SUCCESS and model.area_count(&"cistern") == 1,
-		"a Cistern gland drops underground")
+	# Resonance item pickups patch: Resonance is still active here, and an
+	# active buff now PULLS a gland within 7 m (a 2.5 m gland would be pulled
+	# in and collected instead of rotting). This case is about off-area
+	# ageing, the cross-area cap and expiry, so the Cistern gland lies 9 m
+	# away, outside the pull radius (the pulled case is covered by
+	# tests/regression/resonance_item_pickups.gd).
+	check(force_gland(arena, arrival + Vector3(9.0, 0.0, 0.0)) == ResonanceGlandModel.DROP_SUCCESS and model.area_count(&"cistern") == 1,
+		"a Cistern gland drops underground (outside the 7 m pull)")
 	await frames(1)
 	paused = true
 	check(int(res.visible_count()) == 1, "only the Cistern's own gland is drawn")

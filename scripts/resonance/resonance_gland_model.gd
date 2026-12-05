@@ -4,7 +4,8 @@ extends RefCounted
 # ---------------------------------------------------------------------------
 # ResonanceGlandModel: the pure, run-owned LEDGER of the Resonance Gland, a
 # rare world drop that temporarily widens the Mutation Shard collection
-# radius. No nodes, audio, HUD or visuals: ResonanceGlandController turns it
+# radius and pulls usable ground Cures and other ground glands to the player
+# (see RESONANCE PULL). No nodes, audio, HUD or visuals: ResonanceGlandController turns it
 # into pixel quads, a sound, the HUD line and the player tint, and advances it
 # only from PLAYING frames (pause, every choice, travel, the SECURED finale
 # phase and the result freeze it).
@@ -47,21 +48,52 @@ extends RefCounted
 #                    area (like ground Cures), and expires at GROUND_LIFETIME
 #   cooldown         counts down to 0 (ready)
 #   Order inside one frame: advance() (buff tick, ground expiry, cooldown),
-#   then collect_near() (pickup refreshes). So the frame in which the buff
-#   reaches 0 uses the base radius, and a pickup in the same frame starts a
-#   fresh full buff.
+#   then the controller's pull step (pull(), only for the ACTIVE share of
+#   the step, see RESONANCE PULL), then collect_near() (pickup refreshes).
+#   So the frame in which the buff reaches 0 uses the base radius, an
+#   expired gland is gone before it could be pulled or taken (expiry wins),
+#   and a pickup in the same frame starts a fresh full buff.
 #
 # AREAS
 #   A gland belongs to the area it fell in. Only collect_near(<current area>)
-#   can take it; glands of other areas keep ageing and counting toward the
-#   cap, are never collected, shown or carried, and expire on their own.
+#   can take it and only pull(<current area>) can move it; glands of other
+#   areas keep ageing and counting toward the cap, are never collected,
+#   moved, shown or carried, and expire on their own.
 #
 # RADIUS
 #   collection_radius() is BASE_RADIUS (MutationShardModel.PICKUP_RADIUS,
 #   1.75 m) or BUFF_RADIUS (7.0 m) while active. It is plain data handed to
 #   the shard model per step by the caller; it only decides which ground
-#   shards START flying, so expiry never interrupts a flight or owed XP, and
-#   the gland never grants XP itself.
+#   shards START flying, so expiry never interrupts a shard flight or owed
+#   XP, and the gland never grants XP itself.
+#
+# RESONANCE PULL (Resonance item pickups patch)
+#   While the buff is active the SAME BUFF_RADIUS also pulls physical items
+#   of the current area to the player: other ground glands (here, pull())
+#   and usable ground Cures (CureController.advance_resonance_pull, which
+#   owns the pouch question). ResonanceGlandController.advance() is the ONE
+#   driver: it pulls with only the ACTIVE share of its step, min(delta,
+#   buff time left before the tick), capped at PULL_MAX_STEP. Pulling never
+#   grants anything and never draws a random number:
+#     gland  a record gains `flying` = true and moves; it is still taken
+#            ONLY by collect_near() (PICKUP_REACH around the feet), i.e. at
+#            its actual arrival, which refreshes the buff like any pickup
+#     Cure   the pickup node moves; it is still collected ONLY by the
+#            physics-step CureController.collect_touching() overlap
+#   Motion rule (shared, pull_point()): horizontal only, at most PULL_SPEED
+#   x step towards the feet, stopping exactly at the feet (no overshoot);
+#   the item keeps its own floor height and the caller clamps the point into
+#   the area bounds, so wherever a flight stops is a legal ground position.
+#   is_within_pull() is inclusive (exactly 7.0 m starts a flight).
+#   Landing (land_flights()): buff expiry, travel to another area, SECURED
+#   and the result stop every flight where it is; age and lifetime continue
+#   unchanged and the ordinary pickup rules apply again.
+#   PULL_SPEED 18 m/s: BUFF_RADIUS is covered in ~0.39 s (Mutation Shards
+#   use ATTRACT_SECONDS 0.28 s), about 0.3 m per frame at 60 fps (visible, no
+#   teleport), and 1.5x the fastest walk (Player.movement_speed 8 m/s x
+#   MAX_WALK_MULTIPLIER 1.5 = 12 m/s), so a pulled item always catches up.
+#   PULL_MAX_STEP reuses MutationShardModel.MAX_STEP: a long hitch moves an
+#   item at most 4.5 m in one step.
 # ---------------------------------------------------------------------------
 
 const BUFF_SECONDS := 30.0
@@ -76,6 +108,9 @@ const GROUND_LIFETIME := 20.0
 # Expiry warning like every ground pickup (cure_pickup.gd BLINK_SECONDS).
 const BLINK_SECONDS := 4.0
 const SEED_SALT := "resonance_gland"
+# RESONANCE PULL motion (see the header).
+const PULL_SPEED := 18.0
+const PULL_MAX_STEP := MutationShardModel.MAX_STEP
 
 const DROP_NO_CHANCE := &"no_chance"
 const DROP_REFUSED := &"refused"
@@ -107,9 +142,14 @@ var ground_expired: int = 0
 var ignored_deltas: int = 0
 # Buffs granted by a reward (grant_buff), not by a ground gland.
 var reward_grants: int = 0
+# RESONANCE PULL: flights started / landed without a pickup, and glands taken
+# by collect_near() while they were flying.
+var flight_starts: int = 0
+var flight_stops: int = 0
+var pulled_pickups: int = 0
 
 var _next_id: int = 1
-# Ground glands in creation order: {id, area, pos, age}.
+# Ground glands in creation order: {id, area, pos, age, flying}.
 var _records: Array[Dictionary] = []
 
 
@@ -179,6 +219,39 @@ static func is_valid_delta(delta: float) -> bool:
 	return is_finite(delta) and delta >= 0.0
 
 
+static func is_within_pull(point: Vector3, feet: Vector3, radius: float) -> bool:
+	# RESONANCE PULL range: horizontal distance <= radius (inclusive), the
+	# same convention as the shard proximity query. Invalid input is never in
+	# range.
+	if not point.is_finite() or not feet.is_finite() or not is_finite(radius) or radius <= 0.0:
+		return false
+	return Vector2(point.x - feet.x, point.z - feet.z).length_squared() <= radius * radius
+
+
+static func pull_point(from: Vector3, feet: Vector3, step: float) -> Vector3:
+	# One RESONANCE PULL step (the shared motion rule): at most PULL_SPEED x
+	# min(step, PULL_MAX_STEP) horizontally towards the feet, stopping exactly
+	# at the feet instead of overshooting. The height stays from.y (the item's
+	# own floor). Invalid input returns `from` unchanged.
+	if not from.is_finite() or not feet.is_finite() or not is_valid_delta(step):
+		return from
+	var offset := Vector2(feet.x - from.x, feet.z - from.z)
+	var distance := offset.length()
+	var travel := PULL_SPEED * minf(step, PULL_MAX_STEP)
+	if distance <= travel:
+		return Vector3(feet.x, from.y, feet.z)
+	var moved := offset * (travel / distance)
+	return Vector3(from.x + moved.x, from.y, from.z + moved.y)
+
+
+func flying_count() -> int:
+	var count := 0
+	for record: Dictionary in _records:
+		if bool(record.get("flying", false)):
+			count += 1
+	return count
+
+
 # -------------------------------------------------------------------- drops --
 
 func try_drop(chance: float, area: StringName, point: Vector3) -> StringName:
@@ -204,7 +277,7 @@ func try_drop(chance: float, area: StringName, point: Vector3) -> StringName:
 		return DROP_MISSED
 	var id := _next_id
 	_next_id += 1
-	_records.append({"id": id, "area": area, "pos": point, "age": 0.0})
+	_records.append({"id": id, "area": area, "pos": point, "age": 0.0, "flying": false})
 	drops += 1
 	# The cooldown starts now that a gland really exists.
 	cooldown_remaining = SPAWN_COOLDOWN
@@ -259,24 +332,70 @@ func collect_near(area: StringName, player_pos: Vector3) -> int:
 		return 0
 	var reach_sq := PICKUP_REACH * PICKUP_REACH
 	var taken := 0
+	var pulled := 0
 	var still: Array[Dictionary] = []
 	for record: Dictionary in _records:
 		var point: Vector3 = record.pos
 		if StringName(record.area) == area \
 				and Vector2(point.x - player_pos.x, point.z - player_pos.z).length_squared() <= reach_sq:
 			taken += 1
+			if bool(record.get("flying", false)):
+				pulled += 1
 		else:
 			still.append(record)
 	if taken == 0:
 		return 0
 	_records = still
 	pickups += taken
+	pulled_pickups += pulled
 	if buff_remaining > 0.0:
 		refreshes += 1
 	else:
 		activations += 1
 	buff_remaining = BUFF_SECONDS
 	return taken
+
+
+func pull(area: StringName, feet: Vector3, radius: float, step: float, bounds: Rect2 = Rect2()) -> int:
+	# One ACTIVE pull step (see RESONANCE PULL), called by the controller
+	# between advance() and collect_near(). Ground glands of `area` within
+	# `radius` (inclusive) start flying; every flying gland of `area` then
+	# moves one pull_point() step towards the feet, clamped into `bounds`.
+	# Nothing is taken here. Glands of other areas never move (a stale flight
+	# there is landed defensively). Returns the number of glands moving.
+	if closed or _records.is_empty() or not feet.is_finite() or not is_valid_delta(step):
+		return 0
+	var moving := 0
+	for record: Dictionary in _records:
+		var flying := bool(record.get("flying", false))
+		if StringName(record.area) != area:
+			if flying:
+				record.flying = false
+				flight_stops += 1
+			continue
+		var point: Vector3 = record.pos
+		if not flying:
+			if not is_within_pull(point, feet, radius):
+				continue
+			record.flying = true
+			flight_starts += 1
+		record.pos = AreaBounds.clamp_point(bounds, pull_point(point, feet, step))
+		moving += 1
+	return moving
+
+
+func land_flights() -> int:
+	# Every flying gland stops where it is now (buff expiry, area change,
+	# SECURED, the result). Age, lifetime and position are untouched; the
+	# ordinary proximity pickup applies again. Returns how many landed. Also
+	# allowed on a closed ledger (clears transient state only).
+	var landed := 0
+	for record: Dictionary in _records:
+		if bool(record.get("flying", false)):
+			record.flying = false
+			landed += 1
+	flight_stops += landed
+	return landed
 
 
 func grant_buff() -> bool:
@@ -303,10 +422,12 @@ func close() -> void:
 func snapshot() -> Dictionary:
 	var ground: Array = []
 	for record: Dictionary in _records:
-		ground.append({"id": int(record.id), "area": record.area, "pos": record.pos, "age": float(record.age)})
+		ground.append({"id": int(record.id), "area": record.area, "pos": record.pos, "age": float(record.age),
+			"flying": bool(record.get("flying", false))})
 	return {"active": is_active(), "remaining": remaining_seconds(), "radius": collection_radius(),
 		"cooldown": cooldown_remaining, "ground": ground, "seed": seed_value, "opportunities": opportunities,
 		"rolls": rolls, "drops": drops, "suppressed_cooldown": suppressed_cooldown, "suppressed_cap": suppressed_cap,
 		"refused": refused, "pickups": pickups, "activations": activations, "refreshes": refreshes,
 		"buff_expirations": buff_expirations, "ground_expired": ground_expired, "ignored_deltas": ignored_deltas,
-		"reward_grants": reward_grants, "closed": closed}
+		"reward_grants": reward_grants, "closed": closed, "flying": flying_count(), "flight_starts": flight_starts,
+		"flight_stops": flight_stops, "pulled_pickups": pulled_pickups}

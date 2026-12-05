@@ -477,7 +477,7 @@ func _build_option(option: StringName, state: RunState, blessing_state: Blessing
 		OPTION_RESONANT_WATER:
 			entry["title"] = LocText.msg("RESONANT WATER")
 			entry["seconds"] = RESONANCE_SECONDS
-			lines.append(LocText.msg("Mutation Shards fly to you from {radius}m away for {seconds}s",
+			lines.append(LocText.msg("Mutation Shards, usable Cures and Resonance Glands fly to you from {radius}m away for {seconds}s",
 				{"radius": _seconds(RESONANCE_RADIUS), "seconds": roundi(RESONANCE_SECONDS)}))
 			var running := float(context.get("resonance_remaining", 0.0))
 			if is_finite(running) and running > 0.0:

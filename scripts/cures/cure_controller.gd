@@ -33,6 +33,34 @@ extends Node
 # and owns the rescue cure pickup. A rescue cure still lying on the ground
 # counts as this episode's rescue, so there is never more than one.
 #
+# RESONANCE PULL (Resonance item pickups patch)
+# While the run's ONE Resonance buff is active, its owner
+# (ResonanceGlandController.advance, PLAYING frames only) calls
+# advance_resonance_pull() once per step with the ACTIVE share of that step.
+# This controller decides WHICH Cures may fly, because it owns the pouch
+# question, and moves them; it never collects, stores or heals one there.
+# Collection stays exactly collect_touching() in the physics step (the
+# trigger overlap at the player IS the actual arrival), with every existing
+# result, telemetry, sound, flash and signal in the same order.
+#   budget    resonance_pull_budget() = (infected ? 1 : 0) + free pouch
+#             slots: the number of Cures the pouch can USE right now. A full
+#             healthy pouch starts no flight; those Cures keep lying where
+#             they are with their normal lifetime. Flights already under way
+#             keep their share first (creation order); a flight beyond the
+#             current budget (pouch filled meanwhile, run over) lands at once
+#             at its current ground position, still alive and ageing.
+#   eligible  a live, present (current-area) pickup within the radius;
+#             ordinary, rescue and reward (boss, insight, challenge, oasis)
+#             Cures alike. Nothing changes its source, rescue identity or tag.
+#   motion    ResonanceGlandModel.pull_point (the rule shared with glands):
+#             horizontal, own ground height, bounds-clamped, no overshoot.
+#             A Cure that reached the feet keeps tracking them while it is
+#             usable, so the trigger overlap (refreshed by the NEXT physics
+#             step after a move) always gets its normal chance; it lands as
+#             soon as it is no longer usable instead of staying on the player.
+#   landing   land_resonance_pulls() (expiry, area change, SECURED, result):
+#             every flight stops where it is; age/lifetime are unchanged.
+#
 # SIGNALS
 #   infection_cleared  a ground pickup healed the infection; the Arena then
 #                      releases recovery helpers and may open the mutation
@@ -71,6 +99,9 @@ var cure_pickups_expired: int = 0
 var warning_beats: int = 0
 var rescue_pickups_carried: int = 0
 var oasis_cures_placed: int = 0
+# RESONANCE PULL diagnostics: flights started / landed without a collection.
+var resonance_pull_starts: int = 0
+var resonance_pull_stops: int = 0
 
 
 func setup(run_flow: RunFlow, state: RunState, actor: Node3D, pickup_root: Node3D,
@@ -131,6 +162,89 @@ func advance(delta: float) -> void:
 			cure_pickups_expired += 1
 			economy.record_expired(pickup.source)
 	economy.advance(delta)
+
+
+func resonance_pull_budget() -> int:
+	# See RESONANCE PULL: how many Cures the pouch can use right now (a heal
+	# while infected, plus free slots). 0 once the run has ended.
+	if run_state == null or run_state.expired:
+		return 0
+	var usable := maxi(0, run_state.get_capacity() - run_state.cures)
+	if run_state.is_infected():
+		usable += 1
+	return usable
+
+
+func advance_resonance_pull(step: float, feet: Vector3, radius: float) -> int:
+	# See RESONANCE PULL. Called ONLY by the Resonance buff owner, PLAYING,
+	# with the active (already capped) share of its step. Bounded: two passes
+	# over the Cure pool (at most max_cure_pickups live pickups). Returns the
+	# number of Cures in flight after this step.
+	if pickups == null or not feet.is_finite() or not ResonanceGlandModel.is_valid_delta(step):
+		return 0
+	var budget := resonance_pull_budget()
+	var bounds := areas.get_bounds() if areas != null else Rect2()
+	var flying := 0
+	# 1. Flights under way keep their share first; one that was consumed,
+	#    left the current area or exceeds the budget lands where it is.
+	for pickup: Node in pickups.get_children():
+		if not bool(pickup.pulled):
+			continue
+		if bool(pickup.consumed) or not bool(pickup.present) or flying >= budget:
+			_land_pull(pickup)
+			continue
+		flying += 1
+		_pull_step(pickup as Node3D, feet, step, bounds)
+	# 2. New flights within the radius while the budget allows.
+	for pickup: Node in pickups.get_children():
+		if flying >= budget:
+			break
+		if bool(pickup.pulled) or bool(pickup.consumed) or not bool(pickup.present):
+			continue
+		var body := pickup as Node3D
+		if body == null or not body.is_inside_tree() \
+				or not ResonanceGlandModel.is_within_pull(body.global_position, feet, radius):
+			continue
+		pickup.pulled = true
+		resonance_pull_starts += 1
+		flying += 1
+		_pull_step(body, feet, step, bounds)
+	return flying
+
+
+func land_resonance_pulls() -> int:
+	# See RESONANCE PULL: every Cure flight stops at its current ground
+	# position (no collection, no lifetime change). Returns how many landed.
+	if pickups == null:
+		return 0
+	var landed := 0
+	for pickup: Node in pickups.get_children():
+		if bool(pickup.pulled):
+			_land_pull(pickup)
+			landed += 1
+	return landed
+
+
+func resonance_pull_count() -> int:
+	if pickups == null:
+		return 0
+	var count := 0
+	for pickup: Node in pickups.get_children():
+		if bool(pickup.pulled) and not bool(pickup.consumed):
+			count += 1
+	return count
+
+
+func _pull_step(body: Node3D, feet: Vector3, step: float, bounds: Rect2) -> void:
+	if body == null or not body.is_inside_tree():
+		return
+	body.global_position = AreaBounds.clamp_point(bounds,
+		ResonanceGlandModel.pull_point(body.global_position, feet, step))
+
+
+func _land_pull(pickup: Node) -> void:
+	pickup.pulled = false
+	resonance_pull_stops += 1
 
 
 func update_rescue() -> void:

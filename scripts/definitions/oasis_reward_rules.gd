@@ -16,7 +16,8 @@ extends Resource
 #                       FULL requirement of the current level)), frozen when
 #                       the offer is created
 #     fresh_insight     exactly one bonus level (RunState.grant_bonus_level)
-#     resonant_water    the existing Resonance effect (7 m shard radius for
+#     resonant_water    the existing Resonance effect (7 m radius for shards,
+#                       usable Cures and other glands for
 #                       ResonanceGlandModel.BUFF_SECONDS), refreshed
 #     cleansing_spring  heal an active infection (normal Cure immunity) AND
 #                       one physical Cure on the ground at the oasis

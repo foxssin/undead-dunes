@@ -29,8 +29,10 @@ extends Node3D
 #                           one-way-return and finale sweeps
 #   ResonanceGlandController the Resonance Gland world drop (own seeded RNG
 #                           stream, own cooldown/cap/lifetimes) and its
-#                           30 s buff; it only hands the shard step a wider
-#                           collection radius (composed right after shards)
+#                           30 s buff; it hands the shard step a wider
+#                           collection radius and pulls usable ground Cures
+#                           (through the CureController) and other glands of
+#                           the current area (composed right after shards)
 #   LevelUpController      UPGRADE modal, frozen upgrade offer, upgrade rng
 #   MutationController      MUTATION modal (RunState.mutations owns identity)
 #   OasisController         OASIS modal, the frozen 3-of-12 reward pool offer
@@ -83,7 +85,10 @@ extends Node3D
 #   scheduled boss (unless an encounter holds it) -> Timed timeline (Survival
 #   only) -> encounters -> spawn director -> hazards -> oasis field -> travel
 #   -> heartbeat -> HUD -> discovery hints -> reward chests -> Resonance
-#   Gland (buff tick, ground expiry, cooldown, pickup) -> Mutation Shards
+#   Gland (buff tick, ground expiry, cooldown, pull of glands and usable
+#   Cures with the step's ACTIVE share, landing on expiry, gland pickup;
+#   pulled Cures are still collected only by the physics step's cure
+#   pickups) -> Mutation Shards
 #   (LAST, with the gland's collection radius of THIS frame: a collection
 #   that queues a level-up opens the modal after every other system of this
 #   frame ran, exactly like a kill did)
@@ -141,7 +146,10 @@ extends Node3D
 #      (request_chest, key "timed_finale:<id>"); no extra level or slot
 #   5. MUTATION SHARDS: every remaining run-owned shard (the boss's own kill
 #      reward and same-frame kills included) starts a bounded sweep into the
-#      player (MutationShardController.begin_finale_sweep)
+#      player (MutationShardController.begin_finale_sweep); Resonance pull
+#      flights of Cures and glands land where they are
+#      (ResonanceGlandController.land_flights): nothing pulls or collects
+#      them in SECURED and the sweep never includes them
 # SECURED frames (advance_secured) run only: queued level-up/identity choices,
 # the shard sweep and its bounded drain, chest placement/opening, enemy
 # retirement, the HUD and the finish hold.
@@ -429,12 +437,15 @@ func _compose_controllers() -> void:
 
 	# RESONANCE GLAND: an ordinary kill may drop one (own RNG stream derived
 	# from the loot seed, own gates); walking over it widens the shard
-	# collection radius for 30 active seconds
+	# collection radius for 30 active seconds and, for the same time and
+	# radius, pulls usable ground Cures and other glands of the current area
+	# to the player (the cures are a narrow pull service; collection stays
+	# CureController.collect_touching)
 	# (scripts/resonance/resonance_gland_controller.gd).
 	resonance = ResonanceGlandController.new()
 	resonance.name = "Resonance"
 	root.add_child(resonance)
-	resonance.setup(flow, player, areas, loot_seed)
+	resonance.setup(flow, player, areas, loot_seed, cures)
 	resonance.changed.connect(refresh_hud)
 
 	level_ups = LevelUpController.new()
@@ -916,7 +927,8 @@ func advance_frame(delta: float) -> void:
 	reward_chests.advance(delta)
 	# The Resonance Gland right before the shards (see PER-FRAME ORDER): its
 	# buff tick, ground expiry and pickup decide THIS frame's collection
-	# radius. It never changes the flow and never grants XP itself.
+	# radius; while active it also pulls usable Cures and other glands. It
+	# never changes the flow, never collects a Cure and never grants XP.
 	if flow.is_playing():
 		resonance.advance(delta)
 	# Mutation Shards LAST (see PER-FRAME ORDER): proximity pickup within the
@@ -939,8 +951,9 @@ func advance_secured(delta: float) -> void:
 	# The finale shard sweep (bounded model time, independent of visuals) and
 	# its bounded drain; a gained level requests UPGRADE from in here. SECURED
 	# is no combat time: the Resonance Gland is not advanced (its buff stays
-	# frozen) and the sweep uses the default radius; it collects every shard
-	# by itself anyway.
+	# frozen, nothing is pulled; its flights landed in _secure_victory) and
+	# the sweep uses the default radius; it collects every shard by itself
+	# anyway and never touches Cures or glands.
 	shards.advance(delta)
 	if not flow.is_secured_phase():
 		return
@@ -1269,6 +1282,9 @@ func _secure_victory() -> bool:
 	# 5. Every run-owned Mutation Shard (this kill's reward was dropped just
 	#    before) and every same-frame drop sweeps into the player (bounded).
 	shards.begin_finale_sweep()
+	#    Resonance pull flights (Cures, glands) land where they are: SECURED
+	#    never pulls or collects them and the sweep above is shards only.
+	resonance.land_flights()
 	# 2. The run's result facts are committed at the end of THIS frame
 	#    (_freeze_after_secure), after the same-frame window closed.
 	# 3. Every hostile producer and actor stops (no kill, XP or drop).
@@ -1562,6 +1578,9 @@ func _apply_area_context(retarget_map: bool) -> void:
 
 
 func _on_area_arrived(arrival: Vector3) -> void:
+	# The area context first: ResonanceGlandController.set_area_context lands
+	# every Resonance pull flight of the old area BEFORE the one rescue Cure
+	# is explicitly carried (same node, never collected here).
 	_apply_area_context(true)
 	cures.carry_rescue_pickup(arrival)
 

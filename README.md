@@ -6,7 +6,7 @@ A **Bullet Heaven** (survivor-like) game made as a university team project in Go
 - **Characters**, in menu order: Gunslinger (Pistol, Easy), Scattergunner (Shotgun, Medium), Desert Reaper (Scythe, Hard).
 - **Input and language:** keyboard/mouse and PC gamepads (Xbox, PlayStation, Nintendo, Steam-style or generic button prompts), rebindable controls, and an English text catalog prepared for more languages. See [Controllers and input](#controllers-and-input) and [Localization](#localization).
 - **Infection instead of HP:** the first zombie hit starts a 30 s countdown. Each later infection in the same run starts 3 s shorter, down to 5 s. Another hit while infected removes 5 s. Every accepted hit gives 2 s of immunity. You can carry **1 Cure**. A carried Cure is used automatically by the hit that would infect you. Picking one up while infected heals you at once.
-- **Progression:** every kill drops its XP as a small **Mutation Shard** where the enemy fell; walk within 1.75 m and it flies into you (no button). A rare **Resonance Gland** drop widens that to 7 m for 30 seconds. See [Mutation Shards](#mutation-shards) and [Resonance Gland](#resonance-gland). Each level up offers a choice of up to 3 upgrade cards. A run builds at most **five** skills; once they are maxed the HUD shows `MAX LEVEL` and further level-ups offer the endless *Dune Mastery* reward.
+- **Progression:** every kill drops its XP as a small **Mutation Shard** where the enemy fell; walk within 1.75 m and it flies into you (no button). A rare **Resonance Gland** drop widens that to 7 m for 30 seconds and also pulls usable Cures and other glands to you. See [Mutation Shards](#mutation-shards) and [Resonance Gland](#resonance-gland). Each level up offers a choice of up to 3 upgrade cards. A run builds at most **five** skills; once they are maxed the HUD shows `MAX LEVEL` and further level-ups offer the endless *Dune Mastery* reward.
 - **Quicksand and Sunken Cistern:** after 90 s on the surface, a quicksand portal appears. Stand in its ring to sink into a closed cistern room. The Return is sealed until you clear a 3-wave trial. Clearing it once per run leaves a **reward chest** with one bonus level (a real upgrade choice), a Cure and a second carried-Cure slot for that run.
 - **Reward chests:** boss victories, the cistern trial and the Timed Survival obelisk guardians leave a collectible chest (the Memory Cache placeholder model in amber) near where they were won. Open it with **Interact** (E / A / Cross, rebindable) within 2.6 m; walking over it never collects it. See [Reward chests](#reward-chests).
 - **Also in the game:** rescue carriers (a marked Tank that always drops a Cure if you are infected with none in hand), rare oases offering three random rewards from a pool of twelve (see [Oasis reward pool](#oasis-reward-pool)), elites, and the Bloated Zombie's infectious death puddles.
@@ -912,7 +912,8 @@ procedural pixel art (`MutationShardArt`).
 ### Resonance Gland
 
 A rare world drop: an infected organ with a luminous crystal core that draws
-Mutation Shards in (German *Resonanzdrüse*, Polish *Gruczoł rezonansu*).
+Mutation Shards, usable Cures and other glands in (German *Resonanzdrüse*,
+Polish *Gruczoł rezonansu*).
 `scripts/resonance/` holds the pure ledger (`ResonanceGlandModel`), the
 controller (`ResonanceGlandController`, composed right after the shards) and
 the procedural pixel art (`ResonanceGlandArt`).
@@ -920,11 +921,30 @@ the procedural pixel art (`ResonanceGlandArt`).
 - **Effect:** walk within **0.75 m** (the Cure trigger footprint; automatic,
   no button) and the Mutation Shard collection radius becomes **7.0 m** for
   **30 active seconds**. A second gland **refreshes** the time to 30 s; it
-  never adds time or stacks the radius. It attracts only Mutation Shards
-  (never Cures, glands, chests or enemies) and grants no XP itself: only the
+  never adds time or stacks the radius. It grants no XP itself: only the
   shards it pulls in pay, through the normal bounded drain. When it expires
   the radius returns to 1.75 m; shards already flying still arrive and owed
   XP is still paid.
+- **Item pull (same buff, same 7 m, same 30 s):** while Resonance is active,
+  ground **Cures** (ordinary, rescue and reward Cures) and other ground
+  **Resonance Glands** of your current area also fly to you, visibly, at
+  18 m/s along the ground (pixel art and shadow move with them). Nothing is
+  granted at 7 m: a Cure is collected only when its normal pickup trigger
+  touches you (same heal/store result, sounds, statistics and achievements
+  as walking over it), a gland only when it reaches its normal 0.75 m
+  pickup reach (it refreshes the buff to 30 s). Only **usable** Cures fly:
+  as many as your pouch can use right now (a heal while infected, plus free
+  slots). With a full pouch while healthy, Cures stay where they are with
+  their normal lifetime; a freed slot or an infection lets them fly on the
+  next step. A Cure that becomes unusable in flight stops where it is.
+  Chests, Insight sites, the oasis, the Shelter, portals, enemies and
+  projectiles are never pulled or opened. Without Resonance nothing is
+  pulled (the first gland is still picked up at 0.75 m). When the buff
+  expires, items in flight stop where they are (the step is split exactly
+  at the expiry) and keep their normal lifetime. Travel cancels every
+  flight; items stay in their own area and may be pulled again only if you
+  return while still resonant. The carried rescue Cure keeps its usual
+  carry. The Timed Survival SECURED phase and the result pull nothing.
 - **Drop chance and its own economy:** a genuine ordinary kill (not a boss,
   optional boss or rescue carrier) rolls the enemy's **unscaled**
   `get_cure_drop_chance()`, the same base chance an ordinary Cure roll uses,
@@ -958,7 +978,7 @@ the procedural pixel art (`ResonanceGlandArt`).
   panel shows "Resonance Gland: 27s" with a thin bar. The text is rebuilt
   only when the whole second changes. No toast and no locator.
 - **Oasis reward:** the oasis card *Resonant Water* starts or refreshes the
-  very same buff (same model, radius, HUD line, tint and freeze) through a
+  very same buff (same model, radius, item pull, HUD line, tint and freeze) through a
   narrow reward entry point; it never creates, rolls or counts a gland and
   never touches the gland cooldown or cap.
 
@@ -974,7 +994,7 @@ Survival, never in the Cistern), with its unchanged appearance rules.
 | DRINK DEEPLY (Tief trinken) | instant | Infected: cured (the real recovery; the identity choice may follow) with hit immunity max(running, 4 s). Healthy: +1 stored Cure if the pouch has room (no immunity). Never offered while healthy with a full pouch. |
 | SCAVENGE SUPPLIES (Vorräte bergen) | instant | A real Mutation Shard bundle at the oasis worth max(1, floor(50 % of the current level's full requirement)), fixed when the card appears. Nothing is paid until you walk over it; large bundles are paid in the normal bounded chunks. |
 | FRESH INSIGHT (Klare Erkenntnis) | instant, rare | Exactly one bonus level with the normal upgrade choice (five-skill rules, Dune Mastery for a maxed build). |
-| RESONANT WATER (Resonanzwasser) | instant | The existing Resonance: 7 m shard pickup radius for 30 active seconds; refreshes, never stacks. |
+| RESONANT WATER (Resonanzwasser) | instant | The existing Resonance: 7 m shard pickup radius and the pull of usable Cures and other glands for 30 active seconds; refreshes, never stacks. |
 | CLEANSING SPRING (Reinigende Quelle) | instant, rare | Infected: cured with the normal Cure immunity. Always: ONE physical Cure appears at the oasis (also with a full pouch; it waits on the ground). Only offered when the ground has room for it under the usual Cure cap; it never removes another Cure. |
 | OFFERING (Opfergabe) | instant | Give up one carried Cure for exactly one bonus level. Only with a carried Cure. Not a use or a heal. |
 | FLOWING SANDS (Fließender Sand) | blessing | +20 % walk speed for 45 s (Sand Step unchanged). |

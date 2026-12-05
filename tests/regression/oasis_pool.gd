@@ -71,6 +71,7 @@ const FLOW_PLAYING := 0
 const FLOW_UPGRADE := 2
 const FLOW_RESULT := 3
 const FLOW_OASIS := 5
+const FLOW_AREA_TRAVEL := 6
 const FLOW_MUTATION := 7
 const FLOW_SECURED := 10
 const STEP := 0.05
@@ -1708,13 +1709,50 @@ func _test_travel_restart_and_hud() -> void:
 	claim(arena, &"buried_talisman")
 	await resolve_modals(arena)
 	steps(arena, 5.0)
+	# TIMER FREEZE ACROSS TRAVEL. The blessing ticks only in PLAYING frames,
+	# by the same delta that advances the run's active clock (elapsed_time).
+	# This check formerly let eight UNPAUSED frames run after the travel and
+	# allowed a 0.2 s blessing loss: those frames were already PLAYING again
+	# after `resolved`, so the tolerance measured headless wall-clock frame
+	# time, not the fade (coordinator diagnostic: 55.000 -> 54.815 s). Now the
+	# AREA_TRAVEL span is observed at `arrived` (mid-swap) and at `resolved`
+	# (the travel's end, where the fixture holds the tree paused again), the
+	# blessing loss is compared with the active clock, and the resume is
+	# stepped explicitly. Destination and XP bonus are asserted separately.
 	var left: float = arena.oasis.blessings.remaining
+	var clock0: float = arena.elapsed_time
+	var seen := {}
+	var on_arrived := func(_arrival: Vector3) -> void:
+		seen["arrived_flow"] = int(arena.flow_state)
+		seen["arrived_left"] = float(arena.oasis.blessings.remaining)
+		seen["arrived_clock"] = float(arena.elapsed_time)
+	var on_resolved := func() -> void:
+		# Runs after the Arena's own resume (connected first): hold here.
+		seen["resolved_left"] = float(arena.oasis.blessings.remaining)
+		seen["resolved_clock"] = float(arena.elapsed_time)
+		paused = true
+	arena.travel.arrived.connect(on_arrived)
+	arena.travel.resolved.connect(on_resolved)
 	paused = false
 	check(arena.travel.debug_travel_now(true), "travel to the Cistern")
 	await frames(8)
 	paused = true
-	check(arena.get_area_id() == &"cistern" and near(arena.oasis.blessings.remaining, left, 0.2)
-		and int(arena.shards.get_xp_bonus_percent()) == 25, "travel keeps the blessing (frozen during the fade)")
+	arena.travel.arrived.disconnect(on_arrived)
+	arena.travel.resolved.disconnect(on_resolved)
+	check(arena.get_area_id() == &"cistern" and int(arena.flow_state) == FLOW_PLAYING, "arrived in the Cistern, PLAYING (held)")
+	check(int(seen.get("arrived_flow", -1)) == FLOW_AREA_TRAVEL and near(float(seen.get("arrived_left", -1.0)), left)
+		and near(float(seen.get("arrived_clock", -1.0)), clock0), "mid-travel (AREA_TRAVEL): blessing and run clock frozen")
+	check(near(float(seen.get("resolved_left", -1.0)), left) and near(float(seen.get("resolved_clock", -1.0)), clock0),
+		"at the travel's end the blessing lost nothing (%.4f -> %.4f s)" % [left, float(seen.get("resolved_left", -1.0))])
+	var clock1: float = arena.elapsed_time
+	var left1: float = arena.oasis.blessings.remaining
+	check(near(left - left1, clock1 - clock0), "blessing loss equals active run time (%.4f s vs %.4f s)" % [left - left1, clock1 - clock0])
+	check(arena.oasis.blessings.get_active_id() == &"buried_talisman" and int(arena.shards.get_xp_bonus_percent()) == 25,
+		"travel keeps the Buried Talisman and its +25% XP bonus")
+	for index in range(8):
+		arena.advance_frame(STEP)
+	check(near(arena.oasis.blessings.remaining, left1 - 8.0 * STEP) and near(arena.elapsed_time - clock1, 8.0 * STEP),
+		"after the travel the blessing resumes with PLAYING time (8 steps = %.2f s)" % (8.0 * STEP))
 	check(not bool(arena.oases.debug_spawn_now()), "the Cistern never places an oasis")
 	await to_title()
 	var fresh: Node = await new_arena(GUNSLINGER)
