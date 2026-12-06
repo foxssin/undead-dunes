@@ -17,6 +17,8 @@
 [ext_resource type="Script" uid="uid://0muv4eshwjcr" path="res://scripts/challenges/cistern_challenge.gd" id="16_cistern"]
 [ext_resource type="Script" path="res://scripts/challenges/identity_encounter.gd" id="17_identity"]
 [ext_resource type="Resource" path="res://data/encounters/forgotten_shelter.tres" id="18_shelter"]
+[ext_resource type="Script" path="res://scripts/challenges/runner_ring_encounter.gd" id="19_runner_ring"]
+[ext_resource type="Resource" path="res://data/encounters/runner_ring.tres" id="20_runner_ring_rules"]
 
 [node name="Arena" type="Node3D" unique_id=1106873797]
 script = ExtResource("4")
@@ -128,6 +130,12 @@ area_id = &"cistern"
 script = ExtResource("17_identity")
 area_id = &"surface"
 definition = ExtResource("18_shelter")
+
+[node name="RunnerRing" type="Node" parent="Encounters"]
+script = ExtResource("19_runner_ring")
+area_id = &"surface"
+definition = ExtResource("20_runner_ring_rules")
+map_id = &"desert_dunes"
 
 [node name="GameUI" type="CanvasLayer" parent="." unique_id=516390658]
 

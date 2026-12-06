@@ -17,6 +17,8 @@ extends Node3D
 #   - the Survival victory decision, the result (finalized exactly once),
 #     pause, Restart/Title and controller-loss handling, run teardown
 #   - combining blockers from the generic boss director and every encounter
+#     (including the scripted-activity exclusion between encounters,
+#     RunEncounter.activity_block_reason, answered for the asking encounter)
 # It names no area, map, trial, oasis gift, Insight site or optional boss.
 #
 # OWNERSHIP (who owns which per-run state; each controller is a child node
@@ -579,6 +581,7 @@ func _bind_encounters() -> void:
 	encounter_context.request_modal = _request_encounter_modal
 	encounter_context.grant_blessing = oasis.grant_blessing
 	encounter_context.interaction_blocker = interaction_block_reason
+	encounter_context.activity_blocker = _encounter_activity_block_reason
 	encounter_context.reserved_points = _reserved_points
 	encounter_context.interrupt_channels = _interrupt_channels
 	encounter_context.seed_value = area_seed
@@ -1110,6 +1113,19 @@ func interaction_block_reason() -> String:
 		return LocText.mark("Finish the boss first")
 	for encounter in encounters:
 		var reason := encounter.interaction_block_reason()
+		if not reason.is_empty():
+			return reason
+	return ""
+
+
+func _encounter_activity_block_reason(asker: Object) -> String:
+	# EncounterContext.activity_block_reason: the first scripted activity of
+	# ANOTHER encounter (RunEncounter.activity_block_reason), named only
+	# through the generic hook. The asker never blocks itself.
+	for encounter in encounters:
+		if encounter == asker:
+			continue
+		var reason := encounter.activity_block_reason()
 		if not reason.is_empty():
 			return reason
 	return ""

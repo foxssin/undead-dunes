@@ -1756,6 +1756,15 @@ msgstr "LÄUFERRING  {seconds}s\nBrich durch den Kreis!"
 msgid "Runner ring: break through and keep moving!"
 msgstr "Läuferring: brich durch und bleib in Bewegung!"
 
+msgid "RUNNER RING  {seconds}s\nRun for the gap!"
+msgstr "LÄUFERRING  {seconds}s\nLauf zur Lücke!"
+
+msgid "A Runner ring is closing in. Survive it first."
+msgstr "Ein Läuferring zieht sich zusammen. Überstehe ihn zuerst."
+
+msgid "Finish the caravan route first."
+msgstr "Beende zuerst die Karawanen-Route."
+
 msgid "CARRION FLOCK  {seconds}s\nWatch the marked circles!"
 msgstr "AASGEIER-SCHWARM  {seconds}s\nAchte auf die markierten Kreise!"
 

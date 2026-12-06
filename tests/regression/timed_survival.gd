@@ -410,7 +410,9 @@ func _test_endless_keeps_events() -> void:
 	var policy: RunModePolicy = arena.mode_policy
 	check(not policy.is_survival() and policy.optional_events and policy.scheduled_boss_events,
 		"the Endless arena keeps the Endless policy")
-	check(arena.encounters.size() == 2 and bool(arena.areas.is_travel_enabled()) and bool(arena.oases.accepting)
+	# ENDLESS RUNNER RING (deliberate expected-delta): Endless binds THREE
+	# authored encounters (Cistern trial, Abandoned Caravan, recurring Runner ring).
+	check(arena.encounters.size() == 3 and bool(arena.areas.is_travel_enabled()) and bool(arena.oases.accepting)
 		and bool(arena.discovery.events_enabled) and bool(arena.bosses.optional_events_enabled),
 		"Endless binds its encounters and keeps travel, oasis, Insight and summons")
 	check(bool(arena.bosses.schedule.scheduled_events) and is_equal_approx(float(arena.bosses.schedule.next_event_time), 300.0),

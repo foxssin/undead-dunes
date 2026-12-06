@@ -20,7 +20,11 @@ extends Node
 #      EncounterContext.request_modal,
 #   8. adds the encounter's reserved_points() to the run's reserved event
 #      spaces (placements of chests, Insight stations and other encounters
-#      keep clear of them).
+#      keep clear of them),
+#   9. combines activity_block_reason() of every OTHER encounter for an
+#      encounter that asks EncounterContext.activity_block_reason(self)
+#      before starting its own scripted combat activity (mutual exclusion of
+#      scripted encounters without naming them).
 # Teardown is the node's own lifetime: the encounter is freed with the arena.
 #
 # MILESTONES (meta progression)
@@ -102,6 +106,16 @@ func interaction_block_reason() -> String:
 
 # Source message shown on a refused optional-boss summon card.
 func summon_block_reason() -> String:
+	return ""
+
+
+# Source message (translated where shown) while this encounter runs a
+# SCRIPTED COMBAT ACTIVITY that must not overlap another one (an accepted
+# route with its waves, a telegraphed ring). "" = nothing running. Other
+# encounters read the combined answer through
+# EncounterContext.activity_block_reason(self) and DEFER their own start;
+# nothing is cancelled by it. Never consulted for Insight, travel or summons.
+func activity_block_reason() -> String:
 	return ""
 
 

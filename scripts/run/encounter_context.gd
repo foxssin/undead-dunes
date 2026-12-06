@@ -35,6 +35,9 @@ extends RefCounted
 #                        BlessingState.RESULT_* code
 #   interaction_blocker  func() -> String: the run's interaction block reason
 #                        (boss events and other encounters), "" = allowed
+#   activity_blocker     func(asker: RunEncounter) -> String: the first
+#                        non-empty RunEncounter.activity_block_reason() of every
+#                        OTHER encounter ("" = no scripted activity running)
 #   reserved_points      func() -> Array: world points of active event spaces
 #                        (portal, boss marker, oasis, Insight sites) that new
 #                        placements keep clear of
@@ -62,6 +65,7 @@ var refresh_portal: Callable
 var request_modal: Callable
 var grant_blessing: Callable
 var interaction_blocker: Callable
+var activity_blocker: Callable
 var reserved_points: Callable
 var interrupt_channels: Callable
 var seed_value: int = 0
@@ -78,6 +82,11 @@ func current_area() -> StringName:
 
 func interaction_block_reason() -> String:
 	return String(interaction_blocker.call()) if interaction_blocker.is_valid() else ""
+
+
+func activity_block_reason(asker: Object) -> String:
+	# A scripted activity of ANOTHER encounter is running ("" = none).
+	return String(activity_blocker.call(asker)) if activity_blocker.is_valid() else ""
 
 
 func get_reserved_points() -> Array:

@@ -10,6 +10,7 @@ A **Bullet Heaven** (survivor-like) game made as a university team project in Go
 - **Quicksand and Sunken Cistern:** after 90 s on the surface, a quicksand portal appears. Stand in its ring to sink into a closed cistern room. The Return is sealed until you clear a 3-wave trial. Clearing it once per run leaves a **reward chest** with one bonus level (a real upgrade choice), a Cure and a second carried-Cure slot for that run.
 - **Reward chests:** boss victories, the cistern trial and the Timed Survival obelisk guardians leave a collectible chest (the Memory Cache placeholder model in amber) near where they were won. Open it with **Interact** (E / A / Cross, rebindable) within 2.6 m; walking over it never collects it. See [Reward chests](#reward-chests).
 - **Also in the game:** rescue carriers (a marked Tank that always drops a Cure if you are infected with none in hand), rare oases offering three random rewards from a pool of twelve (see [Oasis reward pool](#oasis-reward-pool)), elites, and the Bloated Zombie's infectious death puddles.
+- **Endless Runner ring:** from 3:00 on the first map's surface, a seeded 15 % chance every 30 active seconds announces a ring of 24/32/40 Runners (1.5 s warning, one escape gap, 120 s cooldown after it ends). See [Endless recurring Runner ring](#endless-recurring-runner-ring).
 - **Combat and Identity:** two specialist enemies on the desert surface, the **Carrion Vulture** (untouchable in the air, dives onto a marked circle, then is stuck on the ground) and the **Burrowing Scorpion** (digs in, travels under a visible sand trace, erupts under a marked circle). Also the optional **Abandoned Caravan** (formerly the Forgotten Shelter), a rare wrecked wagon with a short identity route: a Human defends the lantern circle, a mutated survivor follows a blood trail into an ambush; success leaves a reward chest. See [Combat and Identity](#combat-and-identity).
 - **Meta progression (local, offline):** achievements and a Progress screen (Title and Pause) backed by one versioned local profile. Unlock rules for characters and starting worlds exist; every shipped character and the current world stay available. No permanent stat boosts and no currency. See [Meta progression](#meta-progression).
 
@@ -345,6 +346,7 @@ The placeholder is a code-built, half-sunk **covered wagon** (wheels, one torn o
 - **Human – The Last Light.** The lantern is lit and a circle beside the wagon is marked. Stay inside for **20 active seconds**; stepping out pauses the count (never resets it); the circle gives no healing or protection. Two small waves of ordinary Walkers attack: **6 at the start, 8 at 10 credited seconds**, each telegraphed briefly on a safe ring around the circle (never at your feet, never inside the wagon or a cactus).
 - **Mutated – The Returning Trail.** Three blood/tissue marks lead away from the wagon, one revealed at a time. Investigate each with the real **Interact** press at the mark (order enforced; investigated marks persist through travel). The third mark triggers a telegraphed ambush of **10 Runners**.
 - **Success** needs the objective AND every enemy of the route's waves genuinely killed (despawns, cap replacement, travel clean-up or deletion requeue the enemy; they never count). Admission is bounded (2 per frame) and waits at the live cap without evicting anyone; the ordinary director keeps running. A boss warning or fight **suspends** the route (no credit, no spawns, no investigation) and it resumes afterwards; the boss schedule itself is never held. Pause, menus, travel and results freeze everything.
+- **One scripted fight at a time.** While an Endless Runner ring is warning or running, the card neither opens nor accepts (the wagon's label and a toast say "A Runner ring is closing in. Survive it first."); the wreck stays and nothing is consumed. An accepted route in turn keeps new rings from starting. A revealed but unaccepted wreck blocks nothing.
 - **Completion and chest.** Success reserves the ONE shared completion and commits the identity milestone/achievement at once; then ONE reward chest appears (by the wagon for the Human, at the last mark for the mutated survivor): **one bonus level** (a normal three-card choice, explicitly never an Insight source) **+ one Cure** (normal Cure policy; a full pouch leaves it on the ground) **+ the identity blessing**, which is applied only when you open the chest. The chest label names the blessing and, live, the blessing it replaces.
 - **Blessings (45 active seconds, the shared Oasis blessing slot, no stacking, Resonance independent).** *Kept Lantern* (Human): **+1 s hit immunity after each accepted hit**, added once to the centrally composed immunity (2 s base, +1 s with Scar Armour), only for hits that really land; infection and hit penalties still apply. *Hunter's Scent* (Mutated): **+20 % weapon hit damage**, the same once-per-attack composition as the Oasis *Desert Hunter* (pellet/split shares and derived payloads follow it once; hazards are never boosted).
 
@@ -1149,9 +1151,11 @@ a fresh run gets a fresh discovery model. Failed travel does not retire it.
 
 *Survive 5 Min* has its own authored timeline (`scripts/timed/`, data in
 `data/run/standard_timed_events.tres`) and a real finale. All times are active
-play seconds; pause, menus and choices freeze every event. Endless is
-unchanged and has none of this. Timed still has no Cistern, oasis, Insight
-sites/Dune Sight, Saint summon or Forgotten Shelter.
+play seconds; pause, menus and choices freeze every event. Endless has none
+of this timeline (its own, separate recurring ring is described in
+[Endless recurring Runner ring](#endless-recurring-runner-ring)). Timed still
+has no Cistern, oasis, Insight sites/Dune Sight, Saint summon or Forgotten
+Shelter, and never gets the Endless ring.
 
 | Time | Event | Rules |
 |---|---|---|
@@ -1175,6 +1179,38 @@ The hold skips only the shard animation: their XP and its upgrade choices
 still come, and the run then ends by itself. Interact never finishes the run. The pause menu still
 works; the win is recorded once at the end of the finale frame, so Restart
 from the reward phase keeps it.
+
+
+### Endless recurring Runner ring
+
+On the first map's desert surface in **Endless** only (never in Timed
+Survival, the Cistern or another map), a ring of Runners may close in from
+time to time. It is an authored encounter, `Encounters/RunnerRing`
+([`scripts/challenges/runner_ring_encounter.gd`](scripts/challenges/runner_ring_encounter.gd)),
+tuned in [`data/encounters/runner_ring.tres`](data/encounters/runner_ring.tres)
+(`RunnerRingRules`); the Arena never names it.
+
+| Rule | Value |
+|---|---|
+| First chance | after 3:00 of active surface play (pause, menus, travel and the Cistern do not count) |
+| Later chances | every 30 active seconds, one seeded 15 % roll each (its own RNG stream); a chance that falls during a boss event, a due boss or an accepted caravan route waits and is rolled once afterwards, never several at once |
+| Cooldown | 120 active seconds after a ring **ends** (every Runner of it dead or gone) |
+| Size | 24 Runners; 32 from 6:00; 40 from 10:00 (frozen when the ring is accepted) |
+| Warning | 1.5 s: the Runner shriek, a "RUNNER RING ... Run for the gap!" banner, one ground mark per Runner and a dashed lane through the ring's single 45 degree gap. The ring stays where it was announced; it never follows you |
+| Release | at most 4 Runners per frame; ordinary arrivals pause only for this short batch |
+| Rewards | ordinary Runners: normal XP Shards, Cure/gland chances, kill statistics; no extra chest or achievement |
+
+The ring needs room: it reserves its slots of the 240 live-enemy cap before
+the warning (never removing an enemy for it) and needs an open escape lane
+through its gap; without room or a safe layout it retries a few times and
+then waits for the next chance. A boss always wins: a boss warning cancels
+the Runners not yet created (the ones already there stay and pay normally).
+While a ring is running the Abandoned Caravan's card does not open (its label
+says why); while a caravan route runs, no ring starts. A mark you step onto
+is not spawned on you: it is moved and announced again, or dropped. Details,
+tuning and limits: the headers of `runner_ring_encounter.gd`,
+`runner_ring_schedule.gd`, `runner_ring_layout.gd` and `runner_ring_rules.gd`
+(the patch report `docs/ENDLESS-RUNNER-RING-REPORT.md` stays local).
 
 
 ### Immediate local achievements

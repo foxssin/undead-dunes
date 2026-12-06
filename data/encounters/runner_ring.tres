@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="RunnerRingRules" format=3]
+
+[ext_resource type="Script" path="res://scripts/definitions/runner_ring_rules.gd" id="1_rules"]
+[ext_resource type="Resource" path="res://data/enemies/runner.tres" id="2_runner"]
+
+[resource]
+script = ExtResource("1_rules")
+first_roll_seconds = 180.0
+roll_interval_seconds = 30.0
+chance = 0.15
+cooldown_seconds = 120.0
+size_from_seconds = PackedFloat32Array(0, 360, 600)
+size_counts = PackedInt32Array(24, 32, 40)
+pending_retry_seconds = 1.0
+max_pending_retries = 12
+ring_radius = 11.0
+max_radius = 15.0
+min_slot_spacing = 1.5
+gap_degrees = 45.0
+escape_margin = 3.0
+escape_probe_radius = 0.45
+slot_probe_radius = 0.6
+slot_alternates = 3
+reserved_clearance = 2.5
+slot_player_clearance = 4.0
+warning_seconds = 1.5
+retelegraph_seconds = 0.75
+spawns_per_frame = 4
+plan_queries_per_frame = 48
+max_plan_drift = 2.0
+admission_wait_seconds = 2.0
+objective_seconds = 5.0
+enemy = ExtResource("2_runner")

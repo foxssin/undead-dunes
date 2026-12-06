@@ -1756,6 +1756,15 @@ msgstr "PIERŚCIEŃ BIEGACZY  {seconds}s\nPrzebij się przez krąg!"
 msgid "Runner ring: break through and keep moving!"
 msgstr "Pierścień biegaczy: przebij się i nie zatrzymuj się!"
 
+msgid "RUNNER RING  {seconds}s\nRun for the gap!"
+msgstr "PIERŚCIEŃ BIEGACZY  {seconds}s\nBiegnij do luki!"
+
+msgid "A Runner ring is closing in. Survive it first."
+msgstr "Zaciska się pierścień biegaczy. Najpierw go przetrwaj."
+
+msgid "Finish the caravan route first."
+msgstr "Najpierw ukończ trasę karawany."
+
 msgid "CARRION FLOCK  {seconds}s\nWatch the marked circles!"
 msgstr "STADO SĘPÓW  {seconds}s\nUważaj na oznaczone kręgi!"
 

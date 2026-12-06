@@ -517,7 +517,9 @@ func _test_composition_and_endless() -> void:
 	var endless: Node = await new_arena(0, MODE_ENDLESS)
 	check(endless.timed_events == null and endless.get_node("Controllers").get_child_count() == 11,
 		"Endless composes no timeline (11 controllers: no TimedEvents)")
-	check(is_equal_approx(float(endless.bosses.schedule.next_event_time), 300.0) and endless.encounters.size() == 2,
+	# ENDLESS RUNNER RING (deliberate expected-delta): three authored encounters
+	# in Endless (Cistern trial, Abandoned Caravan, recurring Runner ring).
+	check(is_equal_approx(float(endless.bosses.schedule.next_event_time), 300.0) and endless.encounters.size() == 3,
 		"Endless keeps its 5:00 slot and its encounters")
 	paused = true
 	endless.elapsed_time = 88.0

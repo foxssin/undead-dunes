@@ -1380,3 +1380,127 @@ bracketed button names, the scene's own strings in the current language.
 Expected summary (rendering device): `INSIGHT REWORK VISUAL captures=46
 requests=46 checks=347 failures=0 sections=5/5` (headless: `captures=0`, the
 same checks).
+
+## Endless recurring Runner ring
+
+`tests/regression/endless_runner_ring.gd` (headless; pure models first, then
+real composed Endless arenas under all four persistence leases; real input,
+locale, audio and progress files compared by SHA-256) covers
+`RunnerRingEncounter`, `RunnerRingSchedule`, `RunnerRingLayout`,
+`RunnerRingRules` and the generic hooks they use (`SpawnDirector`
+reservation/arrival hold, `RunEncounter.activity_block_reason`). Twelve
+sections: `rules` (shipped 180/30/15 %/120 and 24/32/40, clamping, invalid
+data, the shared Timed ring torus/material unchanged), `schedule` (no roll
+before 180 s, a forbidden due opportunity draws nothing however long, one roll
+per opportunity and no catch-up after a 500 s delta, 4000 rolls equal an
+independent RNG with the same seed and land near 15 %, cooldown from the real
+end, frozen counts, stale/duplicate calls, invalid deltas, bounded pending
+retries and cancellation), `rng_streams` (one draw of the ring's own stream;
+loot/Cure, gland, upgrade, reroll, Oasis, caravan, director, boss and area
+streams unchanged), `threshold` (a real arena's first roll at 180 eligible
+seconds), `full_cycle` (real warning -> batch -> Runners -> genuine take_hit
+deaths and normal removals -> end -> 120 s cooldown -> a frozen 32-Runner
+repeat; marks, escape lane, HUD banner, hold only during the batch, at most 4
+per frame, exact-once ordinary rewards, no requeue), `cap` (240 with ordinary
+actors: one pending attempt, bounded retries and lapse without eviction,
+reservation against concurrent spawns, creation AT the cap, hard-cap
+contention waits then drops), `boss_priority` (warning and partial batch
+cancelled, hold/reservation released, live Runners kept without extra kills,
+pending attempt cancelled, due boss blocks, one roll after the boss),
+`caravan` (localized refusal EN/DE while a ring runs, an accepted route blocks
+rings and cancels a pending attempt), `placement` (real cacti, a cactus band,
+a real wall ring with one narrow opening and a closed wall), `telegraph_safety`
+(player on a mark, scenery on a mark re-planned and re-telegraphed),
+`lifecycle` (pause/upgrade freeze, travel cancels and the Cistern is excluded
+and frozen, travel during a live ring, RESULT mid-batch, Restart/Title, another
+map, invalid data) and `timed_unchanged` (no Endless ring in Timed; its fixed
+1:30 ring warns at 90 s with its own hold and text). Some arena sections use a
+chance-1.0 copy of the shipped rules and make the next opportunity due at once
+(`schedule.next_roll_at = clock`); the real timing and chance are covered
+without any seam in `schedule` and `threshold`. Completion is never forced.
+
+Fixture rules (coordinator review follow-up 2):
+- `new_arena()` awaits real, unpaused PLAYING frames while the scene composes,
+  and the ring clock legitimately counts them. `threshold` therefore measures
+  that baseline (it must be >= 0, never above the run's own `elapsed_time`,
+  with no roll and the first opportunity at 180 s) and steps the paused tree
+  EXACTLY to 179.5 / 179.75 / 180.0 eligible seconds from it (no widened
+  tolerance, production clock unchanged). Restart keeps the tree paused while
+  it waits for the old ring to be freed and asserts a NEW schedule object that
+  counted only the new run's own active time, with no roll, token, end or
+  moved opportunity; `schedule` asserts the pure model's zero initialization.
+- Kill rewards are GROUND Mutation Shards: `full_cycle` checks the drop delta
+  on `MutationShardModel.dropped_total` / `pending_xp()` / `drops` (12 drops,
+  exactly the kills' XP), that `collected_total`, `total_owed()` (COLLECTED,
+  ungranted XP) and the RunState XP/level do not move before collection, the
+  ledger invariant (`is_conserved()`), and that a replayed `defeated` signal
+  drops no second Shard.
+- The Cistern trial is never fought in `lifecycle`: before the first descent
+  its private recipe copy gets invalid data, so the GENUINE pipeline captures
+  the surface's spawning flag on arrival, aborts without reward and restores
+  it. (Forcing `phase = COMPLETE` skipped that capture; the post-clear pressure
+  then restored the default `false` and the surface ring was blocked with
+  `spawning_disabled`.) The section asserts the abort, that the return restores
+  ordinary spawning with an empty ring permission, and then still runs travel
+  with a live ring and RESULT mid-batch.
+- `to_warning()` (main and visual suites) waits a bounded, deterministic
+  number of stepped frames derived from the shipped rules: 30 + (1 +
+  max_pending_retries) x ceil(pending_retry_seconds / step), about 810
+  frames (13.5 s of stepped time) with the shipped 1 s / 12 retries. It
+  returns as soon as the warning starts, stops early when the attempt lapsed
+  or was cancelled, and prints a `DIAG ... snapshot=` line (permission, flow,
+  spawning, the ring's `snapshot()`) only on failure. Beside the caravan
+  wagon a first plan may legitimately fail (one slot without a safe point);
+  the ring retries after its 1 s interval with a new gap angle, which the
+  former 30-frame (0.5 s) wait never reached. Retry interval, clearance rules
+  and reserved points are unchanged.
+
+`tests/regression/endless_runner_ring_load.gd` (headless stress, real process
+and physics frames): a 24-Runner ring created AT the cap beside 216 chasing
+actors, a full cap that defers without eviction or placement queries, and a
+40-Runner ring beside 200 actors killed for real 8 per frame. Its `info:`
+lines (frame times, admissions, queries, terrain steering counters) are
+headless wall-clock data, NOT a frame rate, and never asserted.
+
+`tests/visual/endless_runner_ring_visual.gd` (real arenas, fixed seeds, four
+leases, profile stamp compared) renders the warning (frozen marks, the dashed
+escape lane through the gap, the banner), the wave in progress (objective
+line) and a revealed caravan refusing during a ring (label reason, no glyph,
+plain toast) in en/de/pl at 640x480 and 1280x720 plus `en_XA` at 640x480,
+then the caravan's live world glyph after the ring (keyboard E, PlayStation
+Cross). It checks marks/lane on screen, banner/objective visible and
+unclipped, notification regions clear of the reserved HUD space, a compact
+side panel and no placeholder or bracketed prompt.
+
+Load order: none of the three suites names `RunnerRingEncounter` (or, in the
+main suite, `TimedEventController`) statically. Both use the `GameAudio`
+autoload in their bodies, and a `SceneTree --script` entry point compiles every
+class it names before the autoloads exist (the compile fails and the arena's
+ring node is left without its script). The suites use literal phase/slot
+values and verify them against the script loaded at runtime after the arena
+composed; `composed()` also requires the ring node to carry the compiled
+script and be bound in `arena.encounters` (membership by `is_same`, never the
+typed `Array.has`), and guards every arena section before any member access.
+
+Intentionally changed expectations in older suites (commented "ENDLESS RUNNER
+RING"): Endless binds three authored encounters (`timed_survival.gd`,
+`timed_survival_events.gd`); `arena_composition.gd`'s source scan also
+refuses `caravan`, `runner_ring`, `runnerring` and `encirclement` in
+`arena.gd`.
+
+```
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/endless_runner_ring.gd
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/endless_runner_ring_load.gd
+<godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/endless_runner_ring_visual.gd [-- --out=<folder>]
+```
+
+Expected summaries: `ENDLESS RUNNER RING checks=N failures=0 sections=12/12`,
+`ENDLESS RUNNER RING LOAD checks=N failures=0 sections=3/3` and
+`ENDLESS RUNNER RING VISUAL captures=23 requests=23 checks=N failures=0
+sections=4/4` (headless: `captures=0`, the same checks). Worker estimates
+after follow-up 2 (NOT RUN, counted by hand from the source): main suite 223
+checks (204 measured + 19: new assertions plus the lifecycle checks that the
+failed REQUIRED steps used to skip), visual 123 checks (122 measured by the
+coordinator's external wait diagnostic + the caravan placement check). The
+visual suite prints one `info: <scene> ring accepted after N stepped frames`
+line per scene; `DIAG` lines appear only on a failure.

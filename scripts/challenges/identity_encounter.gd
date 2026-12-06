@@ -96,6 +96,14 @@ extends RunEncounter
 #      ledger key makes a duplicate impossible.
 #   Starting a route grants nothing (no blessing, milestone, XP, Cure, chest).
 #
+# SCRIPTED ACTIVITY EXCLUSION (generic RunEncounter hook)
+#   While a route is ACTIVE, activity_block_reason() is non-empty, so another
+#   scripted encounter (the recurring Endless Runner ring) defers its start.
+#   Conversely block_reason() includes EncounterContext.activity_block_reason:
+#   while another encounter's activity runs, the card neither opens nor
+#   accepts (a localized toast/label names the reason); the wreck stays
+#   revealed and nothing is consumed, so both never run at once.
+#
 # PLACEMENT (bounded; SiteProbe; no per-enemy pathfinding, no scene scans)
 #   One reveal frame evaluates ring candidates around the player
 #   (place_min..max_distance, PLACEMENT_SAMPLES per cycle) until
@@ -313,6 +321,15 @@ func allows_boss_advance() -> bool:
 	return true
 
 
+func activity_block_reason() -> String:
+	# RunEncounter hook: an ACCEPTED route (its waves, telegraphs and ledger)
+	# is a scripted combat activity; other encounters defer their own start.
+	# A merely revealed, unaccepted wreck blocks nothing.
+	if _closed or phase != Phase.ACTIVE or route == null:
+		return ""
+	return LocText.mark("Finish the caravan route first.")
+
+
 func on_run_result() -> void:
 	# RESULT cancels every transient activity: the frozen offer, pending
 	# spawns, telegraphs, prompts and the objective. Live enemies belong to
@@ -397,6 +414,12 @@ func block_reason() -> String:
 	var reason := context.interaction_block_reason()
 	if not reason.is_empty():
 		return reason
+	# SCRIPTED ACTIVITY EXCLUSION: another encounter's telegraphed fight (for
+	# example a recurring Runner ring) defers opening AND accepting the card;
+	# the caravan itself stays revealed and nothing is consumed.
+	var activity := context.activity_block_reason(self)
+	if not activity.is_empty():
+		return activity
 	var due := reveal_block_reason()
 	if not due.is_empty():
 		return due

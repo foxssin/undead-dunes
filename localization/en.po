@@ -1866,6 +1866,18 @@ msgstr "RUNNER RING  {seconds}s\nBreak through the circle!"
 msgid "Runner ring: break through and keep moving!"
 msgstr "Runner ring: break through and keep moving!"
 
+#. Endless recurring Runner ring: warning banner (the ring has one gap).
+msgid "RUNNER RING  {seconds}s\nRun for the gap!"
+msgstr "RUNNER RING  {seconds}s\nRun for the gap!"
+
+#. Abandoned Caravan card/label while a Runner ring is running.
+msgid "A Runner ring is closing in. Survive it first."
+msgstr "A Runner ring is closing in. Survive it first."
+
+#. Scripted-activity reason of an accepted caravan route (read by other events).
+msgid "Finish the caravan route first."
+msgstr "Finish the caravan route first."
+
 msgid "CARRION FLOCK  {seconds}s\nWatch the marked circles!"
 msgstr "CARRION FLOCK  {seconds}s\nWatch the marked circles!"
 

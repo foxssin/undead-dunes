@@ -86,11 +86,11 @@ extends Node
 signal changed
 
 const MAX_STEP := 0.25
-const RING_SOUND := &"runner_shriek"
+const RING_SOUND := RingTelegraph.RING_SOUND
 const OBELISK_SOUND := &"insight_reveal"
 const SUMMON_SOUND := &"tank_roar"
 const VULTURE_SOUND := &"vulture_screech"
-const RING_COLOR := Color(1.0, 0.55, 0.15)
+const RING_COLOR := RingTelegraph.RING_COLOR
 const OBELISK_COLOR := Color(0.66, 0.4, 1.0)
 const RING_MIN_PLAYER_DISTANCE := 6.0
 const RING_ENEMY_CLEARANCE := 0.9
@@ -857,25 +857,13 @@ func is_zone_active() -> bool:
 
 
 static func _torus(radius: float, width: float, material: Material) -> MeshInstance3D:
-	var ring := MeshInstance3D.new()
-	var torus := TorusMesh.new()
-	torus.inner_radius = maxf(0.05, radius - width)
-	torus.outer_radius = radius
-	torus.rings = 48
-	ring.mesh = torus
-	ring.material_override = material
-	ring.position.y = 0.06
-	ring.scale = Vector3(1.0, 0.3, 1.0)
-	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return ring
+	# Shared with the Endless Runner ring (scripts/presentation/ring_telegraph.gd);
+	# identical geometry to the former inline version.
+	return RingTelegraph.torus(radius, width, material)
 
 
 static func _material(color: Color) -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.albedo_color = color
-	return material
+	return RingTelegraph.material(color)
 
 
 func snapshot() -> Dictionary:

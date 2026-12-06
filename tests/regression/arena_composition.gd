@@ -404,5 +404,5 @@ func _test_base_names_no_content() -> void:
 	# The generic Arena must not name a concrete area, encounter or boss.
 	var source := FileAccess.get_file_as_string(ARENA_SCRIPT).to_lower()
 	for word in ["cistern", "saint", "thirsting", "quicksand", "surface", "mirror", "abomination",
-			"shelter", "vulture", "scorpion"]:
+			"shelter", "vulture", "scorpion", "caravan", "runner_ring", "runnerring", "encirclement"]:
 		check(not source.contains(word), "scripts/run/arena.gd does not mention '%s'" % word)

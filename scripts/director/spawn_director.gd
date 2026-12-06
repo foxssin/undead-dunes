@@ -51,9 +51,9 @@ extends Node
 #
 # BOSS EVENTS
 # The BossDirector does not stop this schedule. While an event is active it
-# calls set_event_pressure(true, income_scale, live_cap): ordinary income is
-# scaled down and ordinary arrivals stop at min(max_enemies -
-# reserved_slots, live_cap) live enemies (the boss counts as one), which
+# calls set_event_pressure(true, income_scale, live_cap, rescue_slots):
+# ordinary income is scaled down and ordinary arrivals stop at
+# min(max_enemies - rescue_slots, live_cap) live enemies (the boss counts as one), which
 # keeps one slot free for the rescue carrier. A crowd that was already
 # larger than that is thinned gradually (thin_crowd: farthest off-screen
 # ordinary enemies dissolve, no rewards). Each ON/OFF transition discards
@@ -77,6 +77,32 @@ extends Node
 # The controller also sets ONE pursuit_field (set_pursuit_field) that this
 # node binds to every new enemy (bind_pursuit_field), like the terrain budget.
 # It never changes arrivals, weights, RNG draws or caps.
+#
+# ENCOUNTER ADMISSION (generic; any RunEncounter through EncounterContext)
+# Two keyed, owner-scoped controls, independent of spawning_enabled and of
+# the Timed timeline pressure (so neither can overwrite the other):
+#   set_arrival_hold(owner, hold)  while ANY owner holds, the normal schedule
+#                 earns and spends nothing (like a timeline hold). Every change
+#                 of the combined state discards the bank, tick phase and
+#                 planned pick, so a released hold never spends a burst. Meant
+#                 for a short creation batch only; owners release it on every
+#                 exit path (release_owner()).
+#   reserve_slots(owner, count)    claims `count` of the hard live cap for a
+#                 scripted batch that was announced in advance. Only succeeds
+#                 when that many slots are free NOW (live + every reservation
+#                 <= max_enemies); nothing is ever evicted for it. While held,
+#                 ordinary arrivals and unreserved scripted spawns treat the
+#                 reserved slots as occupied; spawn_definition() with the
+#                 modifier {"reservation": owner} consumes one of the owner's
+#                 slots (the hard cap max_enemies is still checked). Boss
+#                 definitions and the rescue carrier keep their own cap paths
+#                 (make_room_for_special / _make_room) and ignore reservations,
+#                 so the boss and the rescue always win a contested slot; the
+#                 owner then simply finds the hard cap full and waits.
+#   limit_reservation(owner, n)    shrinks (never grows) an unconsumed
+#                 reservation, e.g. after a planned slot was dropped.
+#   release_owner(owner)           drops the owner's hold AND its unconsumed
+#                 reservation (idempotent; teardown-safe).
 #
 # PROTECTED ACTORS
 # An enemy with is_event_protected (a required Timed obelisk guardian) is
@@ -163,6 +189,15 @@ var timeline_income_scale: float = 1.0
 var timeline_transitions: int = 0
 # Ordinary director steps skipped by a timeline hold (diagnostics).
 var timeline_held_steps: int = 0
+# Encounter admission (see ENCOUNTER ADMISSION): owner -> true / owner -> slots.
+var _arrival_holds: Dictionary = {}
+var _slot_reservations: Dictionary = {}
+# Diagnostics (validation only).
+var arrival_hold_transitions: int = 0
+var arrival_held_steps: int = 0
+var reservations_granted: int = 0
+var reservations_refused: int = 0
+var reserved_spawns: int = 0
 
 # The marked rescue carrier (null when none). See RESCUE CARRIER in arena.gd.
 var rescue_carrier: Node3D = null
@@ -257,16 +292,23 @@ func advance(delta: float, elapsed: float) -> int:
 		# See TIMED TIMELINE PRESSURE: no income, no tick, no arrival.
 		timeline_held_steps += 1
 		return 0
+	if not _arrival_holds.is_empty():
+		# See ENCOUNTER ADMISSION: a scripted creation batch is running.
+		arrival_held_steps += 1
+		return 0
 	var cap := get_ordinary_cap()
 	var income_scale := event_income_scale if event_pressure_active else 1.0
 	income_scale = minf(income_scale, timeline_income_scale)
-	var picks := model.advance(delta, elapsed, _enemies.get_child_count(), live_by_id, cap, income_scale)
+	# Reserved slots count as occupied for ordinary arrivals (zero without a
+	# reservation, so the ordinary draw sequence is unchanged).
+	var reserved := reserved_slot_total()
+	var picks := model.advance(delta, elapsed, _enemies.get_child_count() + reserved, live_by_id, cap, income_scale)
 	var spawned := 0
 	for pick in picks:
 		# The per-event cap is enforced here too (spawn_definition only knows
 		# max_enemies), so a boss event can never be crowded by ordinary adds.
 		var enemy: Node3D = null
-		if _enemies.get_child_count() < cap:
+		if _enemies.get_child_count() + reserved_slot_total() < cap:
 			enemy = spawn_definition(pick.get("definition", null), pick)
 		if enemy == null:
 			# No marker / no room after all: return the points to the bank.
@@ -279,7 +321,7 @@ func advance(delta: float, elapsed: float) -> int:
 	return spawned
 
 
-func set_event_pressure(active: bool, income_scale: float = 1.0, live_cap: int = 120, reserved_slots: int = 0) -> void:
+func set_event_pressure(active: bool, income_scale: float = 1.0, live_cap: int = 120, rescue_slots: int = 0) -> void:
 	# Called by the BossDirector every PLAYING frame (see BOSS EVENTS). The
 	# values are instance-local; the shared DirectorRules are never touched.
 	# On every ON/OFF TRANSITION the budget's bank, tick phase and planned
@@ -295,7 +337,9 @@ func set_event_pressure(active: bool, income_scale: float = 1.0, live_cap: int =
 	event_pressure_active = active
 	event_income_scale = clampf(income_scale, 0.0, 1.0) if is_finite(income_scale) else 1.0
 	event_live_cap = clampi(live_cap, 1, DirectorRules.HARD_MAX_LIVE_ENEMIES)
-	event_reserved_slots = clampi(reserved_slots, 0, 4)
+	# (Parameter named rescue_slots: `reserved_slots` is the encounter
+	# admission query below; the 4th positional argument is unchanged.)
+	event_reserved_slots = clampi(rescue_slots, 0, 4)
 
 
 func set_pursuit_field(field: ObeliskZoneField) -> void:
@@ -384,6 +428,13 @@ func spawn_definition(definition: EnemyDefinition, modifiers: Dictionary = {}, a
 	# Returns null (and spawns nothing) at the live cap or without markers.
 	if _enemies == null or _enemies.get_child_count() >= max_enemies:
 		return null
+	# See ENCOUNTER ADMISSION: a reserved spawn consumes its owner's slot; any
+	# other non-boss spawn treats every reserved slot as occupied.
+	var reservation := StringName(modifiers.get("reservation", &""))
+	var uses_reservation := reservation != &"" and int(_slot_reservations.get(reservation, 0)) > 0
+	if not uses_reservation and not (definition != null and definition.is_boss_definition()) \
+			and _enemies.get_child_count() + reserved_slot_total() >= max_enemies:
+		return null
 	var position: Vector3
 	if at_position is Vector3:
 		position = at_position
@@ -406,8 +457,105 @@ func spawn_definition(definition: EnemyDefinition, modifiers: Dictionary = {}, a
 	var setup: Variant = modifiers.get("setup", null)
 	if setup is Callable and (setup as Callable).is_valid():
 		(setup as Callable).call(enemy)
+	if uses_reservation:
+		# Consumed BEFORE the enemy enters the tree, so the live count and the
+		# reservation never count the same slot twice.
+		_consume_reservation(reservation)
 	_add_enemy(enemy, position)
 	return enemy
+
+
+# ------------------------------------------------- encounter admission --
+
+func set_arrival_hold(owner_id: StringName, hold: bool) -> void:
+	# See ENCOUNTER ADMISSION. A change of the COMBINED state discards the bank,
+	# the tick phase and the planned pick (no stored burst on release).
+	if owner_id == &"":
+		return
+	var was_held := not _arrival_holds.is_empty()
+	if hold:
+		_arrival_holds[owner_id] = true
+	else:
+		_arrival_holds.erase(owner_id)
+	if was_held != (not _arrival_holds.is_empty()):
+		arrival_hold_transitions += 1
+		if model != null:
+			model.points = 0.0
+			model.tick_accumulator = 0.0
+			model.next_pick = {}
+
+
+func is_arrival_held(owner_id: StringName = &"") -> bool:
+	return _arrival_holds.has(owner_id) if owner_id != &"" else not _arrival_holds.is_empty()
+
+
+func free_slots() -> int:
+	# Slots of the HARD live cap that are neither alive nor reserved.
+	if _enemies == null:
+		return 0
+	return maxi(0, max_enemies - _enemies.get_child_count() - reserved_slot_total())
+
+
+func reserve_slots(owner_id: StringName, count: int) -> bool:
+	# All or nothing, never evicting: true only when `count` slots are free
+	# right now. An owner holds at most ONE reservation (a new request
+	# replaces an unconsumed one).
+	if owner_id == &"" or count <= 0 or _enemies == null:
+		reservations_refused += 1
+		return false
+	var previous := int(_slot_reservations.get(owner_id, 0))
+	_slot_reservations.erase(owner_id)
+	if free_slots() < count:
+		if previous > 0:
+			_slot_reservations[owner_id] = previous
+		reservations_refused += 1
+		return false
+	_slot_reservations[owner_id] = count
+	reservations_granted += 1
+	return true
+
+
+func reserved_slots(owner_id: StringName) -> int:
+	return int(_slot_reservations.get(owner_id, 0))
+
+
+func reserved_slot_total() -> int:
+	var total := 0
+	for value: Variant in _slot_reservations.values():
+		total += int(value)
+	return total
+
+
+func limit_reservation(owner_id: StringName, count: int) -> void:
+	# Shrink (never grow) the owner's unconsumed reservation, e.g. when a
+	# planned slot was dropped. Growing always goes through reserve_slots().
+	var current := int(_slot_reservations.get(owner_id, 0))
+	if count <= 0:
+		_slot_reservations.erase(owner_id)
+	elif count < current:
+		_slot_reservations[owner_id] = count
+
+
+func release_slots(owner_id: StringName) -> int:
+	# Returns how many unconsumed slots were released (idempotent).
+	var released := int(_slot_reservations.get(owner_id, 0))
+	_slot_reservations.erase(owner_id)
+	return released
+
+
+func release_owner(owner_id: StringName) -> void:
+	# Every exit path of an encounter batch: hold AND reservation (idempotent).
+	release_slots(owner_id)
+	set_arrival_hold(owner_id, false)
+
+
+func _consume_reservation(owner_id: StringName) -> void:
+	var left := int(_slot_reservations.get(owner_id, 0)) - 1
+	if left > 0:
+		_slot_reservations[owner_id] = left
+	else:
+		_slot_reservations.erase(owner_id)
+	reserved_spawns += 1
 
 
 func get_difficulty_level() -> int:
