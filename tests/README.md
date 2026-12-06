@@ -68,6 +68,8 @@ All of these use `--headless --audio-driver Dummy`:
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/validation/language_validation.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/audio/audio_recipes.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/audio/scythe_saint_audio.gd
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/audio/victory_music.gd
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/victory_music.gd
 <godot_console.exe> --headless --path . --script res://tests/visual/merge_sprite_check.gd
 <godot_console.exe> --headless --path . --script res://tests/tools/scan_scripts.gd
 <godot_console.exe> --headless --path . --script res://tests/tools/input_dump.gd
@@ -79,7 +81,7 @@ All of these use `--headless --audio-driver Dummy`:
 | `regression/arena_composition.gd` | `ARENA COMPOSITION checks=N failures=M` |
 | `regression/platform_seam.gd` | `PLATFORM SEAM checks=N failures=M` |
 | `regression/resource_paths.gd` | `RESOURCE PATHS checks=N failures=M` |
-| `regression/saint_independent.gd` | `INDEPENDENT SAINT checks=N failures=M` |
+| `regression/saint_independent.gd` | `SECTION <name> checks=N` lines, then `INDEPENDENT SAINT checks=N failures=M` |
 | `regression/presentation_independent.gd` | `PRESENTATION INDEPENDENT checks=N failures=M` |
 | `regression/progression_profiles.gd` | `PROGRESSION PROFILES checks=N failures=M` |
 | `regression/progression_wiring.gd` | `PROGRESSION WIRING checks=N failures=M` |
@@ -103,6 +105,9 @@ All of these use `--headless --audio-driver Dummy`:
 | `validation/controls_rumble_validation.gd` | `CONTROLS RUMBLE VALIDATION passed=N failed=M` |
 | `validation/language_validation.gd` | `LANGUAGE VALIDATION checks=N failures=M` |
 | `audio/audio_recipes.gd`, `audio/scythe_saint_audio.gd` | `AUDIO PCM checked=N failed=M` |
+| `audio/victory_music.gd` | `SECTION <name> checks=N` lines, then `VICTORY MUSIC PCM checks=N failures=M` |
+| `regression/victory_music.gd` | `SECTION <name> checks=N` lines, then `VICTORY MUSIC checks=N failures=M` |
+| `audio/victory_music_audition.gd` | `WROTE <path> ...` lines, then `VICTORY MUSIC AUDITION files=N failed=M` (listening fixture) |
 | `visual/merge_sprite_check.gd` | `MERGE SPRITES checks=N failures=M` |
 | `tools/scan_scripts.gd` | `COORDINATOR PARSER checked=N failed=M` |
 | `tools/input_dump.gd` | Input map listing (informational; no pass or fail) |
@@ -518,6 +523,21 @@ opening the reserved chest instead of at the defeat/clear. Within
 `reward_chests.gd` the coordinator review replaced the former clamp
 assertion (oversized data was clamped) by refusal, and the former immediate
 fallback assertion by the safe-or-retry placement checks above.
+
+`saint_independent.gd` fixture update (test-only, after the Insight Rework):
+the Mirrored Oasis is offered only at Insight 3 AND after the Echo Shrine is
+completed and the mirror placed, so `set_rank(3)` alone no longer receives
+an offer. Its model sections now claim every prerequisite station through the
+real `InsightDiscoveryModel` (only each frozen trail walk is skipped with
+`InsightQuestState.debug_arrive`). They place the mirror and fill the ledger
+to an exact number of free slots, because the five station claims use five
+ledger slots. New negatives cover rank 3 with a fresh quest, with an open
+shrine, and with an unplaced mirror. The suite now holds all four persistence
+leases (taken before the first scene, released after the fixture has left the
+tree). It compares the four user files by SHA-256 after a settle wait and
+prints `SECTION <name> checks=N` lines with minimums. Expected: 74 section
+checks + 4 SHA checks = `INDEPENDENT SAINT checks=78 failures=0` (formerly
+57). The arena kill, travel and reward checks are unchanged.
 
 ```
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/reward_chests.gd
@@ -1504,3 +1524,76 @@ failed REQUIRED steps used to skip), visual 123 checks (122 measured by the
 coordinator's external wait diagnostic + the caravan placement check). The
 visual suite prints one `info: <scene> ring accepted after N stepped frames`
 line per scene; `DIAG` lines appear only on a failure.
+
+## Victory results music
+
+The victory result screen plays the original loop "Dawn Over the Dunes"
+(`&"victory_results"`, `SoundBank` VICTORY RESULTS THEME): one stream with a
+3-bar intro (158,400 frames, 7.184 s, opening with the old victory stinger's
+motif) and a 12-bar loop (633,600 frames, 28.735 s; `loop_begin` = 158,400,
+`loop_end` = 792,000). The Arena requests it once, at the accepted victory
+RESULT (`Arena._show_result`), on the Music bus; it no longer fires the
+`victory` SFX stinger (the entry stays callable). Defeat audio is unchanged.
+
+`tests/audio/victory_music.gd` (headless, no gameplay scene; audio and profile
+files compared by SHA-256) checks the PCM natively in seven sections, each
+with a minimum check count (`SECTION INCOMPLETE` fails visibly): `catalog`
+(appended last, older prefetch order unchanged), `lengths` (exact frames,
+whole bars, 5-8 s intro / 24-32 s loop, older cues unchanged), `pcm`
+(finite, peak exactly 0.5, no 16-bit clipping, no DC, no dropout, the loop
+quieter than the fanfare, one shared gain), `seam` (only the shared
+turnaround's events cross a segment end, identical for intro and loop; the
+intro's last 256 samples equal the loop's; the junction is an ordinary
+sample step; wrap-around folds exactly the unrolled tails), `motif` (D4 F#4
+A4 -> held D5 on steps 0-3; the `victory` SFX recipe unchanged and still
+rendering), `stream` (`make_stream` with and without a loop begin) and
+`runtime` (GameAudio's prefetched stream equals the render byte for byte;
+older cached cues still loop from 0). The `runtime` section waits (bounded,
+240 s) for the background prefetch, which renders this cue LAST.
+
+`tests/regression/victory_music.gd` (headless, real arenas, all four
+persistence leases, the real input/locale/audio/progress files compared by
+SHA-256) checks the playback contract in eight sections (`constants`,
+`ready`, `timed_victory`, `rapid`, `pending_render`, `negatives`, `defeat`,
+`teardown`; minimum check counts as above): a genuine Timed run where 5:00
+alone, the finale kill (SECURED), the shard sweep, the finale chest and its
+choices start NO results music and the automatic RESULT starts the intro
+exactly once (no stinger, no delayed start, not ducked, Music bus, playback
+advancing over the paused tree); repeated `_show_result` calls, EN/DE/PL
+switches and a resize keep the same playback (same generation, no new
+start); live Music 0 / Music level / SFX 0 / Master mute; Restart from the
+result screen, result -> Title -> new run, and a result accepted in the same
+frame as a scene change never resurrect the cue; two private `GameAudio`
+instances (test-only, their own prefetch disabled) prove that a pending
+victory render made stale by another cue, or released by the owner's token
+(`stop_music_if_current`, the Arena's teardown path), completes cached and
+silent, and that an old token never stops newer music; an Endless scheduled
+boss kill and an optional Thirsting Saint kill start nothing; the defeat
+stinger, the 1.35 s / 1.6 s game-over hand-over and its cue are unchanged.
+No production class is named statically (runtime constants are verified
+after real composition). The "playback advances while paused" check relies
+on the Dummy audio driver mixing, as it does headless.
+
+`tests/audio/victory_music_audition.gd` is a LISTENING fixture, not a test:
+it writes `dawn_over_the_dunes_preview.wav` (intro + two loops, so the loop
+seam is heard once; `-- --loops=1..4`) and `dawn_over_the_dunes_seam.wav`
+(the last 3 s of the loop followed by its first 3 s) as 16-bit mono
+22,050 Hz WAV into the git-ignored `tests/output/victory_music/` (or
+`-- --out=<folder>`), with a `.gdignore` so the editor never imports them.
+Never commit the generated WAVs.
+
+No older suite asserted the victory stinger or victory-result music, so no
+older expectation changes. `audio_recipes.gd` and `scythe_saint_audio.gd` are
+untouched (they render the Saint and SFX only).
+
+```
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/audio/victory_music.gd
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/victory_music.gd
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/audio/victory_music_audition.gd [-- --loops=2 --out=<folder>]
+```
+
+Expected summaries: `VICTORY MUSIC PCM checks=N failures=0` (minimum 47
+section checks plus 2 persistence checks), `VICTORY MUSIC checks=N
+failures=0` (minimum 81 section checks plus 4 persistence checks) and
+`VICTORY MUSIC AUDITION files=2 failed=0`. Worker status: NOT RUN (written
+without an engine or shell); counts are hand-counted from the source.

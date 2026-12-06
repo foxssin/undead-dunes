@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://dxxwu0gbtqn8u"]
 
-[ext_resource type="Texture2D" uid="uid://cdrguky56elap" path="res://assets/sprites/Cactus.png" id="1_olgra"]
+[ext_resource type="Texture2D" uid="uid://cdrguky56elap" path="res://assets/sprites/cactus.png" id="1_olgra"]
 
 [sub_resource type="CylinderShape3D" id="CylinderShape3D_olgra"]
 height = 1.9770508

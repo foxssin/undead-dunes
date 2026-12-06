@@ -43,7 +43,8 @@ extends Node
 # before a cue is ready are remembered and start automatically when the
 # render finishes. Cached music costs about 5.8 MB (16-bit mono PCM: 0.7 MB
 # title + 2.5 MB arena + 1.7 MB boss + 0.94 MB game over) and is never
-# re-rendered.
+# re-rendered. (The appended cistern, Saint and victory cues add about
+# 1.5 + 1.3 + 1.58 MB; each is rendered and cached once, like the others.)
 #
 # BOSS MUSIC
 # The BossDirector calls play_music(&"boss_battle") when a boss emerges and
@@ -57,6 +58,18 @@ extends Node
 # SoundBank.MUSIC_CUES so no older cue's prefetch position moves). It is
 # requested by the same BossDirector at the optional boss's spawn and the
 # area cue is restored after its death; there is no second audio owner.
+#
+# VICTORY RESULTS MUSIC
+# The victory theme (&"victory_results", "Dawn Over the Dunes", appended LAST
+# to SoundBank.MUSIC_CUES, ~1.58 MB) is one stream: a 7.18 s intro played
+# once, then a 28.73 s loop (Synth.make_stream with loop_begin = intro end).
+# The Arena requests it ONCE per run with play_music() at its accepted
+# victory RESULT, remembers get_music_generation() as its token, and on
+# teardown releases it with stop_music_if_current(token): a newer request
+# (Restart, Title, any other cue) owns the music and is never touched. It
+# uses no delayed start: if the render is not finished yet, the ordinary
+# MUSIC OWNERSHIP rule below starts it when ready only while it is still the
+# wanted cue. It plays on the Music bus (Music/Master volume and mute).
 #
 # DELAYED HANDOVER (game-over loop after the defeat stinger)
 # play_music_after(cue, delay, fade_in) remembers the music generation at
@@ -127,6 +140,9 @@ var sfx_counts: Dictionary = {}
 # stream actually started, the worker render time per cue, and the
 # Time.get_ticks_msec() at which each cue became playable.
 var music_start_count: int = 0
+# Actual stream starts per cue (StringName -> int), e.g. "the victory intro
+# started exactly once". Diagnostics only; never reset by the game.
+var music_cue_starts: Dictionary = {}
 var music_render_msec: Dictionary = {}  # StringName -> int
 var music_ready_msec: Dictionary = {}   # StringName -> int
 
@@ -221,7 +237,9 @@ func _process(_delta: float) -> void:
 			_music_failed[cue] = true
 			push_warning("GameAudio: music cue %s rendered no samples." % cue)
 			continue
-		_music_streams[cue] = Synth.make_stream(pcm, true)
+		# A cue with an intro (the victory theme) loops from its loop begin;
+		# every other cue loops from sample 0 exactly as before.
+		_music_streams[cue] = Synth.make_stream(pcm, true, SoundBank.get_music_loop_begin(cue))
 		music_render_msec[cue] = int(result.get("msec", 0))
 		music_ready_msec[cue] = Time.get_ticks_msec()
 		# Start it now only if a scene asked for THIS cue while it was
@@ -407,6 +425,25 @@ func stop_music(fade_seconds: float = 0.4) -> void:
 	_music_tween.tween_callback(_finish_fade_out.bind(_music_generation))
 
 
+func get_music_generation() -> int:
+	# The ownership token of the most recent play/stop request. A scene that
+	# starts a cue may remember it right after play_music() and later release
+	# ONLY its own request with stop_music_if_current().
+	return _music_generation
+
+
+func stop_music_if_current(generation: int, fade_seconds: float = 0.0) -> bool:
+	# Stops the music only if no newer play_music()/stop_music() happened
+	# since `generation` was read; returns true when it stopped. The Arena
+	# uses this on teardown to cancel its own victory request (a playing
+	# stream, or one still rendering, which then stays cached and silent)
+	# without ever touching music a newer scene already asked for.
+	if generation != _music_generation:
+		return false
+	stop_music(fade_seconds)
+	return true
+
+
 func set_music_ducked(ducked: bool) -> void:
 	# Called by arena.gd when the upgrade modal opens (true) and when play
 	# resumes (false). The music keeps playing underneath at a lower level.
@@ -501,6 +538,8 @@ func _start_music_stream(stream: AudioStreamWAV, fade_in_seconds: float = MUSIC_
 	_set_music_fade_db(FADE_FLOOR_DB)
 	_music_player.play()
 	music_start_count += 1
+	# Both callers start the stream of the currently wanted cue.
+	music_cue_starts[_current_cue] = int(music_cue_starts.get(_current_cue, 0)) + 1
 	if not is_inside_tree():
 		# No SceneTree for a tween (private test instances): full level now.
 		_set_music_fade_db(0.0)

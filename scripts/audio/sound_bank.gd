@@ -252,6 +252,11 @@ const SFX := {
 	},
 
 	# ---------------- Result stingers (priority 3) ------------------------
+	# &"victory" is kept unchanged and callable for compatibility, but the
+	# arena no longer plays it at a victory result: its motif (D F# A -> D)
+	# opens the &"victory_results" music cue on the Music bus instead (see
+	# VICTORY RESULTS THEME), so the motif is heard once. &"defeat" is still
+	# the defeat result stinger.
 	&"victory": {
 		"volume_db": -7.0, "group": &"stinger", "max_voices": 1, "min_interval": 0.0,
 		"steal": true, "priority": 3, "gameplay": true,
@@ -1537,7 +1542,11 @@ const BOSS_SECTIONS := [
 # The optional boss loop (&"thirsting_saint") is APPENDED last, so the
 # prefetch order of every older cue is unchanged; it is only needed after a
 # deliberate rank-3 summon, long after the background renders finished.
-const MUSIC_CUES := [&"title", COMBAT_CUE, BOSS_CUE, GAME_OVER_CUE, &"cistern_depths", &"thirsting_saint"]
+# The victory results theme (&"victory_results", see VICTORY RESULTS THEME
+# below) is APPENDED after it for the same reason: no older cue moves, and a
+# genuine victory result arrives at the earliest after the 5:00 finale.
+const MUSIC_CUES := [&"title", COMBAT_CUE, BOSS_CUE, GAME_OVER_CUE, &"cistern_depths", &"thirsting_saint",
+	&"victory_results"]
 
 # ---------------------------------------------------------------------------
 # CISTERN THEME "Cistern Depths" (original composition)
@@ -1660,6 +1669,136 @@ const SAINT_PHRASES := [
 # Up the chord, then mirrored back down (indices into the chord's tones).
 const SAINT_MIRROR_ARP := [0, 1, 2, 3, 3, 2, 1, 0]
 
+# ---------------------------------------------------------------------------
+# VICTORY RESULTS THEME "Dawn Over the Dunes" (original composition)
+# Plays behind the VICTORY result screen only. arena.gd requests it ONCE, at
+# the accepted victory RESULT presentation (Arena._show_result), through the
+# single GameAudio music player on the Music bus. It replaces the old victory
+# SFX stinger at that moment: the stinger's motif is the first second of this
+# cue, so the motif is heard once, never twice. The SFX entry &"victory" stays
+# in SFX (callable for compatibility) but the arena no longer fires it.
+#
+# ONE STREAM: INTRO + LOOP
+# The cue is ONE AudioStreamWAV: a 3-bar intro followed by a 12-bar loop.
+# loop_begin = the first loop sample (get_music_loop_begin()), loop_end = the
+# last sample + 1, so the engine plays the intro once and then repeats the
+# loop body sample-accurately. No second player, no timer and no hand-over
+# exist: the intro and the loop share the music generation of ONE request.
+#
+# TIMING (exact integer grid)
+# One step (a sixteenth) = 3300 samples = 0.149660 s at 22.05 kHz
+# (22050 * 60 / (4 * 3300) = 100.23 BPM); one bar = 16 steps = 52,800 samples.
+#   intro   3 bars = 48 steps  = 158,400 samples =  7.184 s  (target 5-8 s)
+#   loop   12 bars = 192 steps = 633,600 samples = 28.735 s  (target 24-32 s)
+#   total                       792,000 samples = 35.918 s  (~1.58 MB PCM16)
+# Every note starts on a whole sample (quarter-sample bias, like the others).
+#
+# KEY AND COLOR
+# D major: the same tonic as the title's D Phrygian dominant, so the score
+# "comes home" in the major mode. The dark undertone is borrowed from the
+# minor side: bVI (Bb) and bVII (C) in the fanfare, F#m -> Bb -> A (the
+# half-step fall Bb -> A) and the minor iv (Gm, its lead touching F natural)
+# in the loop, a low distant toll under those two bars and a desert wind
+# wash. The cadence is always Asus4 -> A -> D: earned, not triumphal.
+#
+# FORM
+#   INTRO  bar 0  D        THE VICTORY MOTIF: D4 F#4 A4 (one step each,
+#                          like the 0.15 s spacing of the old stinger), then
+#                          the held D5 with the F#4 harmony, D3 -> D2 bass and
+#                          the noise crash on the held note; then E5 F#5 A5
+#          bar 1  Bb | C   the fanfare answer over the borrowed bVI/bVII
+#                          (F5 over Bb is the dark twist), timpani-like kick
+#                          and a rising snare roll into
+#          bar 2  Asus4 | A  THE TURNAROUND (identical to loop bar 11)
+#   LOOP   bars 0-3   D  Bm  G  A      "dawn" phrase, lead starts on D5
+#          bars 4-7   D  F#m Bb A      answer up to A5, dark Bb -> A fall
+#          bars 8-11  Em Gm  D  Asus4|A  minor iv, release to D, turnaround
+# The loop's last bar resolves into its first (A -> D) across the seam.
+#
+# SEAM RULE (why intro -> loop and loop -> loop sound the same)
+# The intro is rendered WITHOUT wrap-around and the loop WITH wrap-around.
+# The last bar of both is built by the SAME function
+# (_add_victory_turnaround), and no other event crosses its segment end, so
+# the tail the intro truncates at its end is exactly the tail the loop folds
+# onto its own first samples. Entering the loop from the intro and repeating
+# it from its end are therefore the same signal (tests/audio/victory_music.gd
+# checks the crossing events and the final samples).
+#
+# ROLES (all RetroSynth; no samples, no quoted melodies)
+#   lead      25% pulse (fanfare louder; loop restrained) + dotted echo,
+#             triangle octave doubling from bar 4 (loop only)
+#   harmony   12.5% pulse thirds under the fanfare (intro only)
+#   pad       quiet 50% pulse chord tones, one swell per half bar
+#   strum     staggered 25% pulse chord "guitar" on beats 2 and 4
+#   bass      triangle "boom" on beats 1 and 3 (root, then the fifth below)
+#   drums     soft kick 1+3, rim 2+4, quiet shaker, tom pickup every 4th bar
+#   undertone low toll (bars 6 and 9), long low-passed wind every four bars
+# Normalized ONCE over intro + loop to VICTORY_PEAK, so the loop keeps its
+# lower level relative to the fanfare (restrained enough to read the stats).
+# ---------------------------------------------------------------------------
+const VICTORY_CUE := &"victory_results"
+const VICTORY_STEP_FRAMES := 3300
+const VICTORY_STEP_SECONDS := 3300.0 / 22050.0
+const VICTORY_INTRO_BARS := 3
+const VICTORY_LOOP_BARS := 12
+const VICTORY_INTRO_FRAMES := VICTORY_INTRO_BARS * 16 * VICTORY_STEP_FRAMES
+const VICTORY_LOOP_FRAMES := VICTORY_LOOP_BARS * 16 * VICTORY_STEP_FRAMES
+const VICTORY_PEAK := 0.5
+# Chord name -> [bass root, four chord tones (octave 3-4)].
+const VICTORY_CHORDS := {
+	&"D": [38, [50, 54, 57, 62]],
+	&"Bm": [35, [50, 54, 59, 62]],
+	&"G": [43, [50, 55, 59, 62]],
+	&"A": [45, [49, 52, 57, 61]],
+	&"Asus4": [45, [50, 52, 57, 62]],
+	&"F#m": [42, [49, 54, 57, 61]],
+	&"Bb": [46, [50, 53, 58, 62]],
+	&"C": [48, [52, 55, 60, 64]],
+	&"Em": [40, [52, 55, 59, 64]],
+	&"Gm": [43, [50, 55, 58, 62]],
+}
+# Two chords per bar (first half, second half) for loop bars 0-10; bar 11 is
+# the shared turnaround (Asus4 | A).
+const VICTORY_LOOP_PROGRESSION := [
+	[&"D", &"D"], [&"Bm", &"Bm"], [&"G", &"G"], [&"A", &"A"],
+	[&"D", &"D"], [&"F#m", &"F#m"], [&"Bb", &"Bb"], [&"A", &"A"],
+	[&"Em", &"Em"], [&"Gm", &"Gm"], [&"D", &"D"],
+]
+const VICTORY_INTRO_PROGRESSION := [[&"D", &"D"], [&"Bb", &"C"]]
+const VICTORY_TURNAROUND_CHORDS := [&"Asus4", &"A"]
+# [start step, length in steps, MIDI note]; intro steps from intro bar 0.
+# The first four notes are the victory stinger's motif (D4 F#4 A4 -> D5).
+const VICTORY_FANFARE_LEAD := [
+	[0, 1, 62], [1, 1, 66], [2, 1, 69], [3, 5, 74], [8, 2, 76], [10, 2, 78], [12, 4, 81],
+	[16, 6, 77], [22, 2, 74], [24, 4, 76], [28, 4, 79],
+]
+const VICTORY_FANFARE_HARMONY := [
+	[3, 5, 66], [8, 2, 67], [10, 2, 69], [12, 4, 74],
+	[16, 6, 74], [22, 2, 70], [24, 4, 72], [28, 4, 76],
+]
+# Loop lead for bars 0-10 (absolute loop steps 0-175).
+const VICTORY_LOOP_LEAD := [
+	[0, 6, 74], [6, 2, 73], [8, 4, 69], [12, 4, 66],
+	[16, 6, 71], [22, 2, 73], [24, 8, 74],
+	[32, 4, 76], [36, 4, 74], [40, 6, 71], [46, 2, 69],
+	[48, 6, 73], [54, 2, 71], [56, 8, 69],
+	[64, 4, 74], [68, 4, 78], [72, 8, 81],
+	[80, 6, 78], [86, 2, 76], [88, 8, 73],
+	[96, 6, 77], [102, 2, 74], [104, 8, 70],
+	[112, 8, 69], [120, 4, 73], [124, 4, 76],
+	[128, 6, 79], [134, 2, 78], [136, 8, 76],
+	[144, 6, 74], [150, 2, 77], [152, 8, 74],
+	[160, 4, 78], [164, 4, 76], [168, 8, 74],
+]
+# The turnaround lead (steps from the turnaround bar): E5 D5 over Asus4, the
+# leading tone C#5 over A, resolving to the loop's opening D5.
+const VICTORY_TURNAROUND_LEAD := [[0, 4, 76], [4, 4, 74], [8, 8, 73]]
+# Loop bars with the low toll (Bb and Gm), and with the wind wash.
+const VICTORY_TOLL_BARS := [6, 9]
+const VICTORY_WASH_BARS := [0, 4, 8]
+# Strum stagger between chord tones, in whole samples (about 12 ms).
+const VICTORY_STRUM_STAGGER_FRAMES := 265
+
 
 static func has_sfx(id: StringName) -> bool:
 	return SFX.has(id)
@@ -1707,11 +1846,29 @@ static func render_music(cue: StringName) -> PackedFloat32Array:
 	if cue == SAINT_CUE:
 		var saint := mix_layers(build_saint_layers(), get_music_loop_frames(cue), true)
 		return Synth.normalize(saint, SAINT_PEAK)
+	if cue == VICTORY_CUE:
+		return render_victory()
 	return PackedFloat32Array()
 
 
+static func get_music_loop_begin(cue: StringName) -> int:
+	# First sample frame of the repeating part. 0 for every cue that loops
+	# from its first sample; the victory theme plays its intro once first.
+	if cue == VICTORY_CUE:
+		return VICTORY_INTRO_FRAMES
+	return 0
+
+
+static func get_music_total_frames(cue: StringName) -> int:
+	# Rendered length in sample frames: the one-shot intro (if any) plus the
+	# loop body. Equals get_music_loop_frames() for every intro-less cue.
+	return get_music_loop_begin(cue) + get_music_loop_frames(cue)
+
+
 static func get_music_loop_frames(cue: StringName) -> int:
-	# Exact loop length in sample frames (0 for unknown cues). The arena loop
+	# Exact length of the REPEATING part in sample frames (0 for unknown
+	# cues); see get_music_loop_begin()/get_music_total_frames() for a cue
+	# with an intro. The arena loop
 	# is counted in whole steps instead of seconds: 57.6 s is not exact in
 	# binary floating point, and ceil(57.6 * 22050) could add a stray sample
 	# that would shift the beat by one sample on every repeat.
@@ -1727,6 +1884,8 @@ static func get_music_loop_frames(cue: StringName) -> int:
 		return CISTERN_BARS * 16 * CISTERN_STEP_FRAMES
 	if cue == SAINT_CUE:
 		return SAINT_BARS * 16 * SAINT_STEP_FRAMES
+	if cue == VICTORY_CUE:
+		return VICTORY_LOOP_FRAMES
 	return 0
 
 
@@ -2566,3 +2725,232 @@ static func build_saint_layers() -> Array:
 			echo["duty"] = 0.5
 			layers.append(echo)
 	return layers
+
+
+# ------------------------------------------------ victory results theme --
+
+static func victory_step_time(step: float, extra_frames: int = 0) -> float:
+	# Same quarter-sample bias as combat_step_time(). extra_frames shifts a
+	# layer by WHOLE samples (the strum stagger), so the intro and the loop
+	# place the shared turnaround on exactly the same relative samples.
+	return (step * VICTORY_STEP_FRAMES + float(extra_frames) + 0.25) / Synth.SAMPLE_RATE
+
+
+static func render_victory() -> PackedFloat32Array:
+	# Runs on a WorkerThreadPool thread: pure computation only. The intro is
+	# mixed WITHOUT wrap-around (the turnaround tail past its end is dropped;
+	# see SEAM RULE), the loop WITH it. ONE gain for both keeps the loop's
+	# lower level and the intro -> loop junction intact.
+	var intro := mix_layers(build_victory_intro_layers(), VICTORY_INTRO_FRAMES, false)
+	var body := mix_layers(build_victory_loop_layers(), VICTORY_LOOP_FRAMES, true)
+	intro.append_array(body)
+	return Synth.normalize(intro, VICTORY_PEAK)
+
+
+static func build_victory_intro_layers() -> Array:
+	# The 3-bar intro (steps 0-47): the victory motif fanfare over D, the
+	# answer over Bb | C, then the shared turnaround (see VICTORY RESULTS
+	# THEME). Pure computation; the validation suite inspects the events.
+	var layers: Array = []
+	for bar in range(VICTORY_INTRO_PROGRESSION.size()):
+		var halves: Array = VICTORY_INTRO_PROGRESSION[bar]
+		for half in range(2):
+			_add_victory_pad(layers, VICTORY_CHORDS[halves[half]], bar * 16 + half * 8, 0.03)
+	# Bass: the stinger's D3 pickup under the three quick notes, the held D2
+	# under the long D5, then Bb2 and C3 (bVI, bVII) climbing to the A.
+	for bass in [[0, 3, 50, 0.32, 0.03], [3, 13, 38, 0.45, 0.3], [16, 8, 46, 0.42, 0.08], [24, 8, 48, 0.42, 0.08]]:
+		layers.append({
+			"wave": "triangle", "note": int(bass[2]), "at": victory_step_time(int(bass[0])),
+			"len": int(bass[1]) * VICTORY_STEP_SECONDS * 0.94, "vol": float(bass[3]),
+			"attack": 0.004, "release": float(bass[4]),
+		})
+	# The stinger's noise crash on the held D5, and soft timpani-like kicks.
+	layers.append({
+		"wave": "noise", "f0": 9000.0, "at": victory_step_time(3), "len": 0.25, "vol": 0.2,
+		"decay": 14.0, "attack": 0.001,
+	})
+	for kick in [3, 16, 24]:
+		layers.append({
+			"wave": "triangle", "f0": 150.0, "f1": 50.0, "at": victory_step_time(int(kick)),
+			"len": 0.14, "vol": 0.32, "decay": 12.0, "attack": 0.001, "release": 0.03,
+		})
+	# A rising snare roll through the second half of bar 1 into the turnaround.
+	for index in range(8):
+		layers.append({
+			"wave": "noise", "f0": 9000.0, "at": victory_step_time(24 + index), "len": 0.08,
+			"vol": 0.03 + 0.012 * index, "decay": 30.0, "attack": 0.001, "seed": 0x5E01 + index,
+		})
+	# The fanfare lead (motif first) and its 12.5% pulse harmony. No echo:
+	# the fanfare stays crisp; the loop gets the echo.
+	for note in VICTORY_FANFARE_LEAD:
+		var steps: int = int(note[1])
+		var lead := {
+			"wave": "pulse", "duty": 0.25, "note": int(note[2]), "at": victory_step_time(int(note[0])),
+			"len": steps * VICTORY_STEP_SECONDS * 0.93, "vol": 0.2, "attack": 0.004,
+			"release": 0.25 if steps >= 4 else 0.04,
+		}
+		if steps >= 4:
+			lead["vib_rate"] = 5.5
+			lead["vib_depth"] = 0.008
+		layers.append(lead)
+	for note in VICTORY_FANFARE_HARMONY:
+		layers.append({
+			"wave": "pulse", "duty": 0.125, "note": int(note[2]), "at": victory_step_time(int(note[0])),
+			"len": int(note[1]) * VICTORY_STEP_SECONDS * 0.93, "vol": 0.1, "attack": 0.004, "release": 0.12,
+		})
+	# Bar 2: the turnaround (identical to loop bar 11) and a soft landing
+	# that has died away long before the intro ends.
+	var turnaround_step: int = VICTORY_INTRO_PROGRESSION.size() * 16
+	_add_victory_turnaround(layers, turnaround_step, 0)
+	layers.append({
+		"wave": "triangle", "f0": 150.0, "f1": 50.0, "at": victory_step_time(turnaround_step), "len": 0.14,
+		"vol": 0.22, "decay": 12.0, "attack": 0.001, "release": 0.03,
+	})
+	layers.append({
+		"wave": "noise", "f0": 9000.0, "at": victory_step_time(turnaround_step), "len": 0.3, "vol": 0.07,
+		"decay": 12.0, "attack": 0.001, "seed": 0x5E20,
+	})
+	return layers
+
+
+static func build_victory_loop_layers() -> Array:
+	# The 12-bar loop (steps 0-191), quieter than the fanfare. Every event
+	# STARTS inside the loop (echo starts wrap with posmod); only the shared
+	# turnaround's lead echo runs past the end and is folded back by
+	# wrap_around (see SEAM RULE).
+	var layers: Array = []
+	var loop_steps := VICTORY_LOOP_BARS * 16
+	for bar in range(VICTORY_LOOP_PROGRESSION.size()):
+		var halves: Array = VICTORY_LOOP_PROGRESSION[bar]
+		_add_victory_accompaniment(layers, bar * 16, StringName(halves[0]), StringName(halves[1]), bar % 4 == 3)
+	# Restrained lead with echo; the triangle doubling joins at bar 4.
+	_add_victory_lead(layers, VICTORY_LOOP_LEAD, 0, loop_steps, 64)
+	_add_victory_turnaround(layers, (VICTORY_LOOP_BARS - 1) * 16, loop_steps)
+	# The dark undertone: a low distant toll under Bb (bar 6) and Gm (bar 9).
+	for bar in VICTORY_TOLL_BARS:
+		var halves: Array = VICTORY_LOOP_PROGRESSION[int(bar)]
+		var toll_root: int = int(VICTORY_CHORDS[halves[0]][0]) - 12
+		var toll_at := victory_step_time(int(bar) * 16)
+		layers.append({
+			"wave": "triangle", "note": toll_root, "at": toll_at, "len": 2.0,
+			"vol": 0.14, "decay": 1.3, "attack": 0.004, "release": 0.3,
+		})
+		layers.append({
+			"wave": "pulse", "duty": 0.125, "note": toll_root + 24, "at": toll_at, "len": 2.0,
+			"vol": 0.03, "decay": 1.8, "attack": 0.004, "release": 0.3,
+		})
+	# Desert wind: three long washes, alternately rising and falling. Each
+	# ends before the next starts and the last ends inside bar 11.
+	for index in range(VICTORY_WASH_BARS.size()):
+		var rising: bool = index % 2 == 0
+		layers.append({
+			"wave": "noise", "f0": 22050.0, "lp0": 300.0 if rising else 900.0, "lp1": 900.0 if rising else 300.0,
+			"at": victory_step_time(int(VICTORY_WASH_BARS[index]) * 16), "len": 64 * VICTORY_STEP_SECONDS * 0.85,
+			"vol": 0.022, "attack": 1.8, "release": 2.2, "seed": 0x7D00 + index * 0x0131,
+		})
+	return layers
+
+
+static func _add_victory_turnaround(layers: Array, bar_step: int, wrap_steps: int) -> void:
+	# THE shared last bar of the intro and of the loop (Asus4 | A, E5 D5 C#5).
+	# Both callers build it here, so the events that cross the segment end
+	# are identical relative to it (see SEAM RULE).
+	_add_victory_accompaniment(layers, bar_step, StringName(VICTORY_TURNAROUND_CHORDS[0]),
+		StringName(VICTORY_TURNAROUND_CHORDS[1]), true)
+	_add_victory_lead(layers, VICTORY_TURNAROUND_LEAD, bar_step, wrap_steps, 0)
+
+
+static func _add_victory_accompaniment(layers: Array, bar_step: int, first: StringName, second: StringName,
+		fill: bool) -> void:
+	# One loop-level bar: "boom" bass on beats 1 and 3, a pad swell and a
+	# strum per half bar, soft kick/rim/shaker and (fill) a tom pickup.
+	for half in range(2):
+		var chord_name: StringName = first if half == 0 else second
+		var chord: Array = VICTORY_CHORDS[chord_name]
+		var half_step := bar_step + half * 8
+		# Root on beat 1; on beat 3 the fifth below, unless the chord changes.
+		var bass_note: int = int(chord[0])
+		if half == 1 and second == first:
+			bass_note -= 5
+		layers.append({
+			"wave": "triangle", "note": bass_note, "at": victory_step_time(half_step),
+			"len": 6 * VICTORY_STEP_SECONDS * 0.92, "vol": 0.26, "attack": 0.005, "release": 0.06,
+		})
+		_add_victory_pad(layers, chord, half_step, 0.018)
+		_add_victory_strum(layers, chord, half_step + 4)
+	for kick in [0, 8]:
+		layers.append({
+			"wave": "triangle", "f0": 130.0, "f1": 45.0, "at": victory_step_time(bar_step + int(kick)),
+			"len": 0.1, "vol": 0.2, "decay": 16.0, "attack": 0.001, "release": 0.02,
+		})
+	for rim in [4, 12]:
+		layers.append({
+			"wave": "noise", "short": true, "f0": 7000.0, "at": victory_step_time(bar_step + int(rim)),
+			"len": 0.04, "vol": 0.035, "decay": 60.0, "attack": 0.001,
+		})
+	for shaker in [2, 6, 10, 14]:
+		layers.append({
+			"wave": "noise", "f0": 15000.0, "at": victory_step_time(bar_step + int(shaker)),
+			"len": 0.03, "vol": 0.014, "decay": 80.0, "attack": 0.001,
+		})
+	if fill:
+		for index in range(2):
+			layers.append({
+				"wave": "triangle", "f0": 180.0, "f1": 90.0, "at": victory_step_time(bar_step + 12 + index * 2),
+				"len": 0.12, "vol": 0.1 + 0.03 * index, "decay": 14.0, "attack": 0.001, "release": 0.03,
+			})
+
+
+static func _add_victory_pad(layers: Array, chord: Array, step: int, volume: float) -> void:
+	# Three upper chord tones on quiet 50% pulses, one swell per half bar.
+	var tones: Array = chord[1]
+	for index in range(3):
+		layers.append({
+			"wave": "pulse", "duty": 0.5, "note": int(tones[index + 1]), "at": victory_step_time(step),
+			"len": 8 * VICTORY_STEP_SECONDS * 0.97, "vol": volume, "attack": 0.2, "release": 0.3,
+			"vib_rate": 3.5, "vib_depth": 0.003,
+		})
+
+
+static func _add_victory_strum(layers: Array, chord: Array, step: int) -> void:
+	# A down-strum: the four chord tones about 12 ms apart (whole samples),
+	# short decaying 25% pulses like a muted guitar.
+	var tones: Array = chord[1]
+	for index in range(tones.size()):
+		layers.append({
+			"wave": "pulse", "duty": 0.25, "note": int(tones[index]),
+			"at": victory_step_time(step, index * VICTORY_STRUM_STAGGER_FRAMES),
+			"len": 0.32, "vol": 0.03, "decay": 7.0, "attack": 0.002, "release": 0.05,
+		})
+
+
+static func _add_victory_lead(layers: Array, notes: Array, offset_step: int, wrap_steps: int,
+		double_from_step: int) -> void:
+	# Loop-level lead: 25% pulse with vibrato on held notes, a 50% pulse echo
+	# three steps later (start wrapped by posmod when wrap_steps > 0, so no
+	# event STARTS past the loop end) and, from double_from_step on, a
+	# triangle an octave below.
+	for note in notes:
+		var start: int = offset_step + int(note[0])
+		var steps: int = int(note[1])
+		var lead := {
+			"wave": "pulse", "duty": 0.25, "note": int(note[2]), "at": victory_step_time(start),
+			"len": steps * VICTORY_STEP_SECONDS * 0.9, "vol": 0.1, "attack": 0.02, "release": 0.08,
+		}
+		if steps >= 4:
+			lead["vib_rate"] = 5.0
+			lead["vib_depth"] = 0.007
+		layers.append(lead)
+		var echo := lead.duplicate()
+		var echo_step := start + 3
+		if wrap_steps > 0:
+			echo_step = posmod(echo_step, wrap_steps)
+		echo["at"] = victory_step_time(echo_step)
+		echo["vol"] = 0.035
+		echo["duty"] = 0.5
+		layers.append(echo)
+		if int(note[0]) >= double_from_step:
+			layers.append({
+				"wave": "triangle", "note": int(note[2]) - 12, "at": victory_step_time(start),
+				"len": steps * VICTORY_STEP_SECONDS * 0.9, "vol": 0.045, "attack": 0.02, "release": 0.08,
+			})

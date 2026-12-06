@@ -205,10 +205,20 @@ const TITLE_SCENE := "res://scenes/ui/menus/title_screen.tscn"
 const DEBUG_HOOKS_SCRIPT := "res://scripts/debug/debug_hooks.gd"
 # GAME OVER MUSIC HANDOVER: on defeat the combat loop fades out under the
 # short "defeat" stinger and the game-over loop fades in as it rings out.
-# Victory keeps only its stinger. See GameAudio.play_music_after().
+# See GameAudio.play_music_after(). (Unchanged by the victory theme.)
 const DEFEAT_MUSIC_CUE := &"game_over"
 const DEFEAT_MUSIC_DELAY := 1.35
 const DEFEAT_MUSIC_FADE_IN := 1.6
+# VICTORY RESULTS MUSIC ("Dawn Over the Dunes", SoundBank VICTORY RESULTS
+# THEME): requested ONCE, at the accepted victory RESULT presentation
+# (_show_result), never at SECURED, a boss kill, a chest or 5:00. It replaces
+# the old victory SFX stinger at that moment: the stinger's motif opens the
+# cue's intro on the Music bus, so the motif is heard once. The intro starts
+# at once (no delayed start); the cue's own intro -> loop needs no timer.
+# This Arena remembers the GameAudio generation of its request and releases
+# only that request on teardown (see _exit_tree).
+const VICTORY_MUSIC_CUE := &"victory_results"
+const VICTORY_MUSIC_FADE_IN := 0.05
 # SECURED FINALE: enemies retired per secured frame, and the pause between the
 # last resolved reward and the automatic victory result.
 const SECURED_RETIRE_PER_FRAME := 16
@@ -328,6 +338,10 @@ var defeat_cause: StringName = &""
 var controller_pauses: int = 0
 # Result screens actually shown (exactly one per finished run).
 var results_shown: int = 0
+# Victory results music requests made by THIS run (0 or 1; see VICTORY
+# RESULTS MUSIC) and the GameAudio generation that owns it (-1 = none).
+var victory_music_requests: int = 0
+var _victory_music_generation: int = -1
 
 var _result_victory := false
 # SECURED FINALE state (see the header).
@@ -1548,14 +1562,32 @@ func _show_result(victory: bool) -> void:
 	# Result navigation returns through the fixture owner, just like Pause.
 	if debug_hooks != null:
 		game_over.debug_navigation = debug_navigation_requested.emit
-	# One result stinger per run; the arena loop yields to it.
-	GameAudio.stop_music(0.3)
-	GameAudio.play_sfx(&"victory" if victory else &"defeat")
-	if not victory:
+	if victory:
+		# The victory theme's intro carries the victory motif (no separate
+		# stinger); it replaces the area loop at once, on the Music bus.
+		_start_victory_music()
+	else:
+		# One result stinger per run; the arena loop yields to it. (Defeat
+		# audio is unchanged: same calls, order, cue, delay and fade.)
+		GameAudio.stop_music(0.3)
+		GameAudio.play_sfx(&"defeat")
 		# Tied to the current music generation: Restart/Title cancel it.
 		GameAudio.play_music_after(DEFEAT_MUSIC_CUE, DEFEAT_MUSIC_DELAY, DEFEAT_MUSIC_FADE_IN)
 	# GameOver processes Always, so its buttons work over the frozen run.
 	get_tree().paused = true
+
+
+func _start_victory_music() -> void:
+	# See VICTORY RESULTS MUSIC. Once per run: a repeated or stale result
+	# callback, a language switch, a resize or a redraw never restarts or
+	# layers the cue (GameOver re-renders text only). If the cue is still
+	# rendering, GameAudio starts it when ready, but only while it is still
+	# the wanted cue; nothing is synthesized on this frame.
+	if victory_music_requests > 0:
+		return
+	victory_music_requests += 1
+	GameAudio.play_music(VICTORY_MUSIC_CUE, VICTORY_MUSIC_FADE_IN)
+	_victory_music_generation = GameAudio.get_music_generation()
 
 
 # ------------------------------------------------------------------ HUD --
@@ -1746,6 +1778,12 @@ func _exit_tree() -> void:
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	GameInput.stop_rumble()
+	# This run's victory music belongs to its result screen: leaving the scene
+	# releases ONLY that request (a still-rendering cue then stays cached and
+	# silent). A newer request (the next arena, the title) is never touched.
+	if _victory_music_generation >= 0:
+		GameAudio.stop_music_if_current(_victory_music_generation, 0.0)
+		_victory_music_generation = -1
 	# Leaving without a result (Restart, Title, debug Reset, quitting) never
 	# commits run-end statistics; milestones already committed stay.
 	if progress_run != null:

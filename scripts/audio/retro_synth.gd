@@ -213,9 +213,12 @@ static func to_pcm16(buffer: PackedFloat32Array) -> PackedByteArray:
 	return bytes
 
 
-static func make_stream(pcm: PackedByteArray, loop: bool) -> AudioStreamWAV:
+static func make_stream(pcm: PackedByteArray, loop: bool, loop_begin_frames: int = 0) -> AudioStreamWAV:
 	# Wraps finished PCM bytes in a playable stream. GameAudio calls this on
 	# the main thread; worker threads only produce the PCM bytes.
+	# loop_begin_frames > 0 plays everything before it ONCE (an intro) and
+	# then repeats [loop_begin_frames, end) forever; the default 0 loops the
+	# whole buffer exactly as before.
 	var stream := AudioStreamWAV.new()
 	stream.format = AudioStreamWAV.FORMAT_16_BITS
 	stream.mix_rate = SAMPLE_RATE
@@ -223,9 +226,10 @@ static func make_stream(pcm: PackedByteArray, loop: bool) -> AudioStreamWAV:
 	stream.data = pcm
 	if loop:
 		# loop_begin/loop_end are measured in sample frames, not bytes.
+		var frames: int = pcm.size() >> 1
 		stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		stream.loop_begin = 0
-		stream.loop_end = pcm.size() >> 1
+		stream.loop_begin = clampi(loop_begin_frames, 0, maxi(0, frames - 1))
+		stream.loop_end = frames
 	else:
 		stream.loop_mode = AudioStreamWAV.LOOP_DISABLED
 	return stream

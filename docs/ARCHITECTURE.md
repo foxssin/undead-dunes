@@ -246,7 +246,8 @@ Removal paths (distance cleanup, cap replacement, crowd thinning, travel clean-u
 
 **Teardown:**
 - Restart, Title and debug Reset replace the scene. Every controller, model, tween, menu and encounter is freed with it.
-- `Arena._exit_tree()` restores the cursor, stops rumble, abandons the run's `ProgressRun` (no run-end statistics), cancels the travel fade and disconnects the `GameInput` subscriptions.
+- `Arena._exit_tree()` restores the cursor, stops rumble, releases its own victory results music request (`GameAudio.stop_music_if_current` with the generation token taken at the request; a newer cue is never touched), abandons the run's `ProgressRun` (no run-end statistics), cancels the travel fade and disconnects the `GameInput` subscriptions.
+- **Result audio** is decided once in `Arena._show_result` (the deferred RESULT presentation): a defeat keeps the `defeat` stinger + delayed `game_over` hand-over (`GameAudio.play_music_after`); a victory requests the `victory_results` cue once (`_start_victory_music`, guarded by `victory_music_requests`). That cue is one `AudioStreamWAV` with an intro and a `loop_begin`, so no timer or second player exists; SECURED, boss kills, chests and the 5:00 timer never touch it.
 - Encounters free their own UI in `_exit_tree`.
 - `RunFlow` and the models are RefCounted and are released with the scene.
 - The SceneTree `paused` flag is cleared before every scene change (`leave_paused_run`).
