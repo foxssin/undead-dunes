@@ -48,9 +48,14 @@ extends RefCounted
 # visible frame; after that the containers own the widths.
 #
 # REROLL SLOT
-# Footer/RerollSlot is an empty, hidden, unfocusable, mouse-transparent
-# placeholder that only reserves the middle position for the separately
-# planned reroll button. It shows nothing and takes no input.
+# Footer/RerollSlot (a CenterContainer) reserves the middle footer position.
+# By default it is empty, hidden, unfocusable and mouse-transparent: the
+# oasis, mutation and other choice families never show or focus anything
+# there. ONLY a menu that calls create_reroll_button() (the level-up menu)
+# gets a real Button "RerollButton" inside a visible slot; that menu owns its
+# text, enabled state, focus links and the request it emits. The layout only
+# styles and sizes it (no artwork; the gold focus outline and a dimmed
+# disabled look match the cards).
 # ---------------------------------------------------------------------------
 
 const PANEL_COLOR := Color(0.09, 0.055, 0.04, 0.98)
@@ -80,6 +85,9 @@ const PROMPT_GLYPH := 24.0
 const MAX_TEXT_SCALE := 1.35
 const OUTER_MARGIN := 12.0
 const MIN_SCROLL_HEIGHT := 96.0
+const REROLL_SIZE := 16
+const REROLL_TEXT := Color(1.0, 0.94, 0.82, 1.0)
+const REROLL_DISABLED_TEXT := Color(0.58, 0.53, 0.46, 1.0)
 
 var root: Control
 var dim: ColorRect
@@ -100,6 +108,8 @@ var footer: HBoxContainer
 var prompt_bar: PromptBar
 var confirm_bar: PromptBar
 var reroll_slot: Control
+# Only set by create_reroll_button() (see REROLL SLOT).
+var reroll_button: Button = null
 var accent: Color = GOLD
 var text_scale: float = 1.0
 # The current card width (logical px), see WIDTH.
@@ -204,7 +214,7 @@ func _build(owner: Control, card_names: PackedStringArray, accent_color: Color, 
 	prompt_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer.add_child(prompt_bar)
 	prompt_bar.alignment = FlowContainer.ALIGNMENT_BEGIN
-	reroll_slot = Control.new()
+	reroll_slot = CenterContainer.new()
 	reroll_slot.name = "RerollSlot"
 	reroll_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	reroll_slot.focus_mode = Control.FOCUS_NONE
@@ -231,6 +241,56 @@ func set_prompts(navigate: Array, confirm: Array) -> void:
 
 func get_panel() -> PanelContainer:
 	return panel
+
+
+func create_reroll_button() -> Button:
+	# See REROLL SLOT. Idempotent; the slot becomes visible but stays itself
+	# unfocusable and mouse-transparent (only the button takes input).
+	if reroll_button != null and is_instance_valid(reroll_button):
+		return reroll_button
+	reroll_button = Button.new()
+	reroll_button.name = "RerollButton"
+	# The menu renders translated text itself (tr_format with the count).
+	reroll_button.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	reroll_button.focus_mode = Control.FOCUS_ALL
+	reroll_button.mouse_filter = Control.MOUSE_FILTER_STOP
+	reroll_button.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+	reroll_button.add_theme_stylebox_override("normal", _reroll_style(ChoiceCard.CARD_COLOR, ChoiceCard.CARD_BORDER, 1))
+	reroll_button.add_theme_stylebox_override("hover", _reroll_style(ChoiceCard.CARD_COLOR.lightened(0.06), ChoiceCard.HOVER_BORDER, 2))
+	var selected := _reroll_style(ChoiceCard.SELECTED_COLOR, ChoiceCard.SELECTED_BORDER, 3)
+	reroll_button.add_theme_stylebox_override("focus", selected)
+	reroll_button.add_theme_stylebox_override("pressed", selected)
+	reroll_button.add_theme_stylebox_override("hover_pressed", selected)
+	reroll_button.add_theme_stylebox_override("disabled", _reroll_style(ChoiceCard.DISABLED_COLOR, ChoiceCard.DISABLED_BORDER, 1))
+	for key in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
+		reroll_button.add_theme_color_override(key, REROLL_TEXT)
+	reroll_button.add_theme_color_override("font_disabled_color", REROLL_DISABLED_TEXT)
+	reroll_slot.add_child(reroll_button)
+	reroll_slot.visible = true
+	_size_reroll_button()
+	queue_fit()
+	return reroll_button
+
+
+func _size_reroll_button() -> void:
+	if reroll_button == null or not is_instance_valid(reroll_button):
+		return
+	var s := text_scale
+	reroll_button.add_theme_font_size_override("font_size", roundi(REROLL_SIZE * s))
+	reroll_button.custom_minimum_size = Vector2(roundf(120.0 * s), roundf(PROMPT_GLYPH * s + 10.0 * s))
+
+
+static func _reroll_style(color: Color, border: Color, width: int) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = color
+	style.border_color = border
+	style.set_border_width_all(width)
+	style.set_corner_radius_all(8)
+	style.content_margin_left = 14.0
+	style.content_margin_right = 14.0
+	style.content_margin_top = 4.0
+	style.content_margin_bottom = 4.0
+	return style
 
 
 func update_responsive() -> void:
@@ -266,6 +326,7 @@ func update_responsive() -> void:
 		card.custom_minimum_size.x = card_width
 		card.set_content_width(card_width)
 	_prime_hidden_labels()
+	_size_reroll_button()
 	for bar in [prompt_bar, confirm_bar]:
 		var prompt := bar as PromptBar
 		if prompt.font_size != roundi(PROMPT_SIZE * s):

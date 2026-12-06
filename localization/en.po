@@ -400,6 +400,21 @@ msgstr "Level-up choices still waiting: {count}"
 msgid "Upgrades left to offer: {count}"
 msgstr "Upgrades left to offer: {count}"
 
+#. Level-up reroll button; {count} = free rerolls left for the whole run.
+msgid "Reroll ({count})"
+msgstr "Reroll ({count})"
+
+#. Reroll button tooltip (mouse hover).
+msgid "Replace these cards with a new draw. Free rerolls left this run: {count} / {max}"
+msgstr "Replace these cards with a new draw. Free rerolls left this run: {count} / {max}"
+
+#. Shown under the level-up header while the reroll button is disabled.
+msgid "No free rerolls left this run."
+msgstr "No free rerolls left this run."
+
+msgid "Reroll unavailable: no other upgrade can be offered."
+msgstr "Reroll unavailable: no other upgrade can be offered."
+
 #. Five-skill build: selected skills / the slot limit (HUD and level-up card).
 msgid "Skills: {count} / {max}"
 msgstr "Skills: {count} / {max}"

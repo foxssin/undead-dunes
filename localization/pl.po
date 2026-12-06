@@ -359,6 +359,18 @@ msgstr "Oczekujące awanse: {count}"
 msgid "Upgrades left to offer: {count}"
 msgstr "Pozostałe ulepszenia do wyboru: {count}"
 
+msgid "Reroll ({count})"
+msgstr "Losuj ponownie ({count})"
+
+msgid "Replace these cards with a new draw. Free rerolls left this run: {count} / {max}"
+msgstr "Zastąp te karty nowym losowaniem. Darmowe ponowne losowania w tym podejściu: {count} / {max}"
+
+msgid "No free rerolls left this run."
+msgstr "W tym podejściu nie ma już darmowych ponownych losowań."
+
+msgid "Reroll unavailable: no other upgrade can be offered."
+msgstr "Ponowne losowanie niedostępne: nie można zaproponować innego ulepszenia."
+
 msgid "Skills: {count} / {max}"
 msgstr "Umiejętności: {count} / {max}"
 

@@ -359,6 +359,18 @@ msgstr "Ausstehende Stufenaufstiege: {count}"
 msgid "Upgrades left to offer: {count}"
 msgstr "Noch verfügbare Verbesserungen: {count}"
 
+msgid "Reroll ({count})"
+msgstr "Neu würfeln ({count})"
+
+msgid "Replace these cards with a new draw. Free rerolls left this run: {count} / {max}"
+msgstr "Diese Karten durch eine neue Auswahl ersetzen. Freie Neuwürfe in diesem Lauf: {count} / {max}"
+
+msgid "No free rerolls left this run."
+msgstr "Keine freien Neuwürfe mehr in diesem Lauf."
+
+msgid "Reroll unavailable: no other upgrade can be offered."
+msgstr "Neu würfeln nicht möglich: Keine andere Verbesserung kann angeboten werden."
+
 msgid "Skills: {count} / {max}"
 msgstr "Fähigkeiten: {count} / {max}"
 

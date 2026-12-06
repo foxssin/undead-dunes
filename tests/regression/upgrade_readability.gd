@@ -428,8 +428,20 @@ func check_layout(menu: Control, label: String, expected_cards: int) -> void:
 	check(canvas.grow(1.0).encloses(layout.header.get_global_rect()) and canvas.grow(1.0).encloses(layout.footer.get_global_rect()),
 		"%s: header and prompt footer stay on screen" % label)
 	check(layout.prompt_bar.is_visible_in_tree() and layout.confirm_bar.is_visible_in_tree(), "%s: live prompt bars shown" % label)
-	check(not layout.reroll_slot.visible and layout.reroll_slot.get_child_count() == 0
-		and layout.reroll_slot.focus_mode == Control.FOCUS_NONE, "%s: the reserved reroll slot is empty, hidden, unfocusable" % label)
+	# Level-up rerolls patch: ONLY the level-up menu fills the slot with its
+	# real RerollButton; every other family keeps it empty and hidden.
+	var reroll_button: Button = null
+	if "reroll_button" in menu:
+		reroll_button = menu.get("reroll_button") as Button
+	if reroll_button != null:
+		check(layout.reroll_slot.visible and layout.reroll_slot.get_child_count() == 1
+			and layout.reroll_slot.get_child(0) == reroll_button and layout.reroll_slot.focus_mode == Control.FOCUS_NONE
+			and reroll_button.is_visible_in_tree() and canvas.grow(1.0).encloses(reroll_button.get_global_rect())
+			and (reroll_button.disabled == (reroll_button.focus_mode == Control.FOCUS_NONE)),
+			"%s: the level-up reroll slot holds the visible reroll button (focusable only when enabled)" % label)
+	else:
+		check(not layout.reroll_slot.visible and layout.reroll_slot.get_child_count() == 0
+			and layout.reroll_slot.focus_mode == Control.FOCUS_NONE, "%s: the reserved reroll slot is empty, hidden, unfocusable" % label)
 	var cards := visible_cards(menu)
 	check(cards.size() == expected_cards, "%s: %d visible cards (%d)" % [label, expected_cards, cards.size()])
 	var shrink := float(root.size.y) / maxf(menu.get_viewport_rect().size.y, 1.0)

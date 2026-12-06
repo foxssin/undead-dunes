@@ -20,7 +20,7 @@ extends Control
 # The layout is the shared ChoiceModalLayout (compact header: LEVEL UP, the
 # "Level N / choose 1 upgrade" context, a PAUSED badge and the Skills N/5 or
 # MAX LEVEL status; three compact stacked ChoiceCards; the live PromptBar
-# footer with a hidden reserved reroll slot). Card content comes from
+# footer whose middle RerollSlot holds the reroll button). Card content comes from
 # UpgradePresentation.describe(), which reads the real UpgradeState stats
 # (before vs stats_after) and never calculates balance itself. card_views
 # keeps the last rendered views as the structured test seam.
@@ -43,7 +43,31 @@ extends Control
 #     released once before any card can be chosen (same rule as the oasis,
 #     mutation and Insight modals), in addition to the arming delay.
 #   - Disabled cards cannot take focus; Up/Down wrap between enabled cards.
-signal upgrade_chosen(upgrade_id: StringName)
+#
+# REROLL BUTTON AND VERSIONED CALLBACKS (level-up rerolls patch)
+# present() receives offer + offer_version + reroll status from the
+# LevelUpController in one call. Each card's `pressed` and the reroll
+# button's `pressed` are (re)connected to callbacks BOUND to that version
+# (_choose.bind(slot, version), _request_reroll.bind(version)); a callback of
+# an older version is refused here (rejected_stale) and the controller checks
+# the version again, so an old card or reroll callback can never act on a
+# newer offer, even if that offer kept the same ID. The menu never draws.
+#   - RerollButton ("Reroll (3)") is a real focusable Button in the footer's
+#     middle RerollSlot. Enabled only when the controller says a reroll is
+#     available; otherwise visibly disabled, unfocusable, and the info line
+#     explains why (no free rerolls left / no other upgrade can be offered).
+#   - Focus chain (MenuFocus.link_vertical): enabled cards, then the reroll
+#     button when enabled, wrapping; left/right stay put; disabled or hidden
+#     controls are skipped, so nothing behind the modal can take focus.
+#   - A reroll request uses the SAME guards as a card: armed (delay + held
+#     input released), one submission (every control locks until the
+#     controller re-presents). The controller re-presents after success AND
+#     rejection, which re-arms the new identity. Focus stays on the reroll
+#     button while it remains enabled, otherwise it moves to the first card.
+#   - Confirm/Navigate prompts stay the footer's live glyphs (PromptBar);
+#     the button text never contains a bracketed button name.
+signal upgrade_chosen(upgrade_id: StringName, offer_version: int)
+signal reroll_requested(offer_version: int)
 
 # Input arriving within this many milliseconds of the menu appearing is
 # ignored. Space is both the dash key and the UI accept key, and the mouse
@@ -77,17 +101,34 @@ var _player: Node = null
 var _reached_level: int = 1
 var _choices_waiting: int = 0
 var prompt_bar: PromptBar
+# See REROLL BUTTON AND VERSIONED CALLBACKS.
+var reroll_button: Button
+# The offer identity currently shown (-1 = none yet).
+var offer_version: int = -1
+# The controller's reroll status for offer_version ({} = unavailable).
+var reroll_status: Dictionary = {}
+# Diagnostics: callbacks of an older offer version that were refused, and
+# reroll requests this menu actually emitted.
+var rejected_stale: int = 0
+var reroll_requests: int = 0
+# The version the current callbacks are bound to, and those callbacks.
+var _bound_version: int = -2
+var _card_callbacks: Array[Callable] = []
+var _reroll_callback: Callable = Callable()
+# Focus the reroll button again after the controller re-presents.
+var _refocus_reroll := false
 
 
 func _ready() -> void:
 	layout = ChoiceModalLayout.build(self, CARD_NAMES, ChoiceModalLayout.GOLD)
 	milestone_label = layout.info_label
-	# bind() supplies the card SLOT when a card's argument-free pressed
-	# fires; _choose() translates the slot into the stored upgrade ID.
 	for index in range(layout.cards.size()):
-		var card := layout.cards[index]
-		card.pressed.connect(_choose.bind(index))
-		choices.append(card)
+		choices.append(layout.cards[index])
+		_card_callbacks.append(Callable())
+	reroll_button = layout.create_reroll_button()
+	reroll_button.disabled = true
+	MenuFocus.sync_disabled([reroll_button])
+	_bind_callbacks(offer_version)
 	layout.set_prompts([[GameInput.PROMPT_NAVIGATE, LocText.mark("Choose")]],
 		[[GameInput.PROMPT_CONFIRM, LocText.mark("Confirm")]])
 	prompt_bar = layout.prompt_bar
@@ -117,27 +158,85 @@ func _process(_delta: float) -> void:
 		_waiting_for_release = false
 
 
-func present(player: Node, offers: Array[StringName], reached_level: int, choices_waiting: int = 0) -> void:
+func present(player: Node, offers: Array[StringName], reached_level: int, choices_waiting: int = 0,
+		version: int = -1, reroll: Dictionary = {}) -> void:
 	# Rebuild the card texts every time: the previous choice may have raised
 	# a rank. This root uses Process Mode Always, so buttons and keyboard
 	# navigation work while gameplay below the modal is paused.
 	# reached_level: the character level this choice belongs to.
 	# choices_waiting: further level-ups queued after this one.
+	# version / reroll: the controller's offer identity and reroll status
+	# (see REROLL BUTTON AND VERSIONED CALLBACKS). version -1 (a direct view
+	# fixture) keeps the shown identity; a missing status shows the reroll
+	# button disabled (fail closed).
+	var keep_reroll_focus := _refocus_reroll or (reroll_button != null and reroll_button.has_focus())
+	_refocus_reroll = false
 	selection_submitted = false
 	offer_ids = offers.duplicate()
 	present_count += 1
 	_player = player
 	_reached_level = reached_level
 	_choices_waiting = choices_waiting
+	if version >= 0:
+		offer_version = version
+	reroll_status = reroll.duplicate()
+	_bind_callbacks(offer_version)
 	var first_available := _render()
 	show()
 	layout.update_responsive()
 	# Focus links need visible controls (hidden ones are skipped).
-	MenuFocus.link_vertical(choices)
+	MenuFocus.link_vertical(_focus_chain())
 	_armed_after_msec = Time.get_ticks_msec() + ARMING_DELAY_MSEC
 	_waiting_for_release = GameInput.is_confirm_or_attack_held()
-	if first_available != null:
+	if keep_reroll_focus and MenuFocus.can_focus(reroll_button):
+		reroll_button.grab_focus()
+	elif first_available != null:
 		first_available.grab_focus()
+
+
+func _focus_chain() -> Array:
+	# Enabled cards, then the reroll button (MenuFocus skips disabled ones).
+	var chain: Array = []
+	chain.append_array(choices)
+	chain.append(reroll_button)
+	return chain
+
+
+func _bind_callbacks(version: int) -> void:
+	# See REROLL BUTTON AND VERSIONED CALLBACKS: every input callback carries
+	# the offer version it was created for.
+	if version == _bound_version:
+		return
+	_bound_version = version
+	for index in range(choices.size()):
+		var card := choices[index]
+		var old: Callable = _card_callbacks[index]
+		if old.is_valid() and card.pressed.is_connected(old):
+			card.pressed.disconnect(old)
+		var bound := _choose.bind(index, version)
+		_card_callbacks[index] = bound
+		card.pressed.connect(bound)
+	if _reroll_callback.is_valid() and reroll_button.pressed.is_connected(_reroll_callback):
+		reroll_button.pressed.disconnect(_reroll_callback)
+	_reroll_callback = _request_reroll.bind(version)
+	reroll_button.pressed.connect(_reroll_callback)
+
+
+func get_card_callback(slot: int) -> Callable:
+	# The callback currently connected to a card's pressed (test seam).
+	return _card_callbacks[slot] if slot >= 0 and slot < _card_callbacks.size() else Callable()
+
+
+func get_reroll_callback() -> Callable:
+	return _reroll_callback
+
+
+func is_reroll_available() -> bool:
+	return bool(reroll_status.get("available", false)) and int(reroll_status.get("version", -1)) == offer_version
+
+
+func get_reroll_text() -> String:
+	return reroll_button.text if reroll_button != null else ""
 
 
 func is_armed() -> bool:
@@ -189,6 +288,9 @@ func _render() -> Button:
 		lines.append(LocText.tr_format("Build full: only ranks of your {max} skills can appear.", {"max": maximum}))
 	if int(build.get("selected", 0)) > 0:
 		lines.append(LocText.tr_format("Your skills: {skills}", {"skills": upgrades.describe_selected_skills()}))
+	var reroll_reason := _render_reroll()
+	if not reroll_reason.is_empty():
+		lines.append(reroll_reason)
 	milestone_label.text = "\n".join(lines)
 	milestone_label.visible = not lines.is_empty()
 	# No focus target exists until the first enabled offer has been found.
@@ -215,10 +317,32 @@ func _render() -> Button:
 		card.set_artwork(artwork.texture_for(id, definition.artwork if definition != null else null))
 		if first_available == null and not card.disabled:
 			first_available = card
-	MenuFocus.sync_disabled(choices)
-	MenuFocus.link_vertical(choices)
+	var chain := _focus_chain()
+	MenuFocus.sync_disabled(chain)
+	MenuFocus.link_vertical(chain)
 	layout.queue_fit()
 	return first_available
+
+
+func _render_reroll() -> String:
+	# The button in the current language; returns the explanatory info line
+	# for a disabled button ("" while enabled or without a reason to show).
+	var remaining := maxi(0, int(reroll_status.get("remaining", 0)))
+	var maximum := int(reroll_status.get("max", remaining))
+	var reason := StringName(reroll_status.get("reason", &"inactive"))
+	var enabled := is_reroll_available() and not selection_submitted
+	reroll_button.text = LocText.tr_format("Reroll ({count})", {"count": remaining})
+	reroll_button.disabled = not enabled
+	reroll_button.tooltip_text = LocText.tr_format("Replace these cards with a new draw. Free rerolls left this run: {count} / {max}",
+		{"count": remaining, "max": maximum})
+	if enabled or selection_submitted:
+		return ""
+	match reason:
+		&"exhausted":
+			return LocText.translate("No free rerolls left this run.")
+		&"no_alternative":
+			return LocText.translate("Reroll unavailable: no other upgrade can be offered.")
+	return ""
 
 
 func _on_locale_changed(_locale: String) -> void:
@@ -226,7 +350,8 @@ func _on_locale_changed(_locale: String) -> void:
 		return
 	var had_focus: Control = get_viewport().gui_get_focus_owner()
 	var first_available := _render()
-	if (had_focus == null or not had_focus.is_visible_in_tree()) and first_available != null:
+	if (had_focus == null or not had_focus.is_visible_in_tree() or not MenuFocus.can_focus(had_focus)) \
+			and first_available != null:
 		first_available.grab_focus()
 
 
@@ -236,7 +361,13 @@ func _on_viewport_resized() -> void:
 		layout.update_responsive()
 
 
-func _choose(slot: int) -> void:
+func _choose(slot: int, version: int = -1) -> void:
+	# Connected as _choose.bind(slot, version) (see REROLL BUTTON AND
+	# VERSIONED CALLBACKS); a direct call without a version means "the
+	# identity on screen" (view fixtures).
+	if version >= 0 and version != offer_version:
+		rejected_stale += 1
+		return
 	# Guard double clicks before emitting: listeners execute immediately
 	# and may unpause or present the next queued level-up in this call.
 	if selection_submitted or slot < 0 or slot >= offer_ids.size() or choices[slot].disabled:
@@ -244,7 +375,32 @@ func _choose(slot: int) -> void:
 	if not is_armed():
 		rejected_unarmed += 1
 		return
+	_lock()
+	upgrade_chosen.emit(offer_ids[slot], offer_version)
+
+
+func _request_reroll(version: int = -1) -> void:
+	# Connected as _request_reroll.bind(version). Same guards as a card.
+	if version >= 0 and version != offer_version:
+		rejected_stale += 1
+		return
+	if selection_submitted or reroll_button.disabled or not is_reroll_available() or not visible:
+		return
+	if not is_armed():
+		rejected_unarmed += 1
+		return
+	_refocus_reroll = reroll_button.has_focus()
+	_lock()
+	reroll_requests += 1
+	# The controller re-presents synchronously (new identity on success, the
+	# same one after a refusal), which unlocks and re-arms the menu.
+	reroll_requested.emit(offer_version)
+
+
+func _lock() -> void:
+	# One submission per presented identity: every control is disabled until
+	# the controller presents again (focus stays where it was until then).
 	selection_submitted = true
 	for button in choices:
 		button.disabled = true
-	upgrade_chosen.emit(offer_ids[slot])
+	reroll_button.disabled = true

@@ -234,7 +234,14 @@ func assert_scene(menu: Control, label: String, expected_cards: int, art_expecte
 	check(clean, "%s: no placeholder or bracketed button text" % label)
 	check(frames_ok, "%s: square artwork frames, empty unless a test texture is bound by id" % label)
 	check(selected == 1, "%s: exactly one selected card with the marker (%d)" % [label, selected])
-	check(not layout.reroll_slot.visible and layout.reroll_slot.focus_mode == Control.FOCUS_NONE, "%s: reroll slot reserved, hidden" % label)
+	# Level-up rerolls patch: only the level-up menu shows its RerollButton.
+	if "reroll_button" in menu and menu.get("reroll_button") != null:
+		var reroll_button: Button = menu.get("reroll_button")
+		check(layout.reroll_slot.visible and layout.reroll_slot.focus_mode == Control.FOCUS_NONE
+			and reroll_button.is_visible_in_tree() and canvas.encloses(reroll_button.get_global_rect())
+			and not reroll_button.text.contains("{"), "%s: the level-up reroll button is shown in the reserved slot" % label)
+	else:
+		check(not layout.reroll_slot.visible and layout.reroll_slot.focus_mode == Control.FOCUS_NONE, "%s: reroll slot reserved, hidden" % label)
 	var glyphs: Array = layout.prompt_bar.get_glyphs()
 	glyphs.append_array(layout.confirm_bar.get_glyphs())
 	var glyphs_ok := glyphs.size() >= 2

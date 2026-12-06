@@ -69,6 +69,39 @@ extends RefCounted
 # The ARENA stores the returned offer until a valid choice is accepted; this
 # script never caches offers, so redrawing the menu cannot reroll anything.
 #
+# CANDIDATE SEAM (get_offer_candidates)
+#   generate_offers() and generate_reroll() read their candidates from ONE
+#   function. Today it is exactly get_eligible_ids() (pool, mode exclusion,
+#   caps, five-skill build, prerequisites, Mastery exhaustion, stat effect;
+#   Dune Sight stays an ordinary build skill as shipped). A future
+#   provenance rule (e.g. a card that only a chest or the Oasis may grant)
+#   must filter HERE, so an explicit reroll can never bypass it.
+#
+# REROLL (generate_reroll; the controller's explicit, budgeted request)
+#   Pure apart from the caller's RNG; bounded (no retry-until-different):
+#   1. candidates = get_offer_candidates() in catalog order; FRESH = the
+#      candidates NOT in the previous offer, KEPT = previous IDs that are
+#      still candidates. No fresh ID -> [] (no alternative; callers ask
+#      has_reroll_alternative() first, so they never spend RNG on it).
+#   2. size = min(count, candidates): the same size a normal draw would have.
+#   3. Weighted draw without replacement from FRESH first (existing weights,
+#      one randf per pick). Only if FRESH has fewer than `size` IDs, the rest
+#      is filled by a weighted draw from KEPT: the smallest overlap that keeps
+#      the offer as large as a normal one (small pools).
+#   4. Offense guarantee (unchanged meaning): if no drawn card is offensive
+#      (or Mastery) but an offensive candidate exists, ONE slot is replaced:
+#      the replacement is a weighted pick from the undrawn offensive FRESH
+#      IDs; only when no fresh offensive card exists at all does it come from
+#      the undrawn offensive KEPT IDs (the one extra overlap the guarantee
+#      needs). The replaced slot is a random KEPT slot when there is one (so
+#      overlap never grows), otherwise a random slot. A kept replacement is
+#      skipped when it would remove the only fresh card (count 1): the
+#      "at least one new card" rule has priority. With count >= 2 both rules
+#      always hold together.
+#   Result: never a duplicate, every ID currently eligible, at least one ID
+#   outside the previous offer. Earlier offers may recur later; nothing is
+#   banished.
+#
 # VALIDATION AT THE GAMEPLAY BOUNDARY
 # apply() re-checks eligibility itself, so a UI bug, a stale button or a
 # crafted ID cannot exceed a cap or skip a prerequisite. Whether the ID was
@@ -380,11 +413,84 @@ func preview_lines(id: StringName) -> PackedStringArray:
 	return stats.describe_changes(stats_after(id))
 
 
+func get_offer_candidates() -> Array[StringName]:
+	# See CANDIDATE SEAM: the ONE candidate list of normal offers and rerolls.
+	return get_eligible_ids()
+
+
+func get_reroll_alternatives(previous: Array[StringName]) -> Array[StringName]:
+	# Candidates outside the previous offer (catalog order). Pure: no RNG.
+	var result: Array[StringName] = []
+	for id in get_offer_candidates():
+		if not previous.has(id):
+			result.append(id)
+	return result
+
+
+func has_reroll_alternative(previous: Array[StringName]) -> bool:
+	return not get_reroll_alternatives(previous).is_empty()
+
+
+func generate_reroll(rng: RandomNumberGenerator, previous: Array[StringName], count: int = 3) -> Array[StringName]:
+	# See REROLL in the header. Returns [] when no alternative exists.
+	var offers: Array[StringName] = []
+	var candidates := get_offer_candidates()
+	var fresh_left: Array[StringName] = []
+	var kept_left: Array[StringName] = []
+	for id in candidates:
+		if previous.has(id):
+			kept_left.append(id)
+		else:
+			fresh_left.append(id)
+	if fresh_left.is_empty() or count <= 0:
+		return offers
+	var size := mini(count, candidates.size())
+	while offers.size() < size and not fresh_left.is_empty():
+		var pick := _weighted_pick(fresh_left, rng)
+		offers.append(pick)
+		fresh_left.erase(pick)
+	while offers.size() < size and not kept_left.is_empty():
+		var kept := _weighted_pick(kept_left, rng)
+		offers.append(kept)
+		kept_left.erase(kept)
+	if _contains_offense(offers):
+		return offers
+	var offensive_fresh: Array[StringName] = []
+	for id in fresh_left:
+		if _is_offensive(id):
+			offensive_fresh.append(id)
+	var offensive_kept: Array[StringName] = []
+	for id in kept_left:
+		if _is_offensive(id):
+			offensive_kept.append(id)
+	var kept_slots: Array[int] = []
+	for index in range(offers.size()):
+		if previous.has(offers[index]):
+			kept_slots.append(index)
+	var replacement: StringName
+	if not offensive_fresh.is_empty():
+		replacement = _weighted_pick(offensive_fresh, rng)
+	elif not offensive_kept.is_empty():
+		# The only fresh card must survive (see REROLL step 4).
+		if kept_slots.is_empty() and offers.size() < 2:
+			return offers
+		replacement = _weighted_pick(offensive_kept, rng)
+	else:
+		return offers
+	var slot: int
+	if not kept_slots.is_empty():
+		slot = kept_slots[rng.randi_range(0, kept_slots.size() - 1)]
+	else:
+		slot = rng.randi_range(0, offers.size() - 1)
+	offers[slot] = replacement
+	return offers
+
+
 func generate_offers(rng: RandomNumberGenerator, count: int = 3) -> Array[StringName]:
 	# See OFFERS in the header. The returned array never contains duplicates
 	# and only contains IDs that were eligible at the time of drawing.
 	var offers: Array[StringName] = []
-	var candidates := get_eligible_ids()
+	var candidates := get_offer_candidates()
 	while offers.size() < count and not candidates.is_empty():
 		var pick := _weighted_pick(candidates, rng)
 		offers.append(pick)

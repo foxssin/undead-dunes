@@ -59,6 +59,7 @@ All of these use `--headless --audio-driver Dummy`:
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/enemy_obstacle_avoidance.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/resonance_item_pickups.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/upgrade_readability.gd
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/level_up_rerolls.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/validation/combat_identity_validation.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/validation/presentation_validation.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/validation/controls_rumble_validation.gd
@@ -92,6 +93,7 @@ All of these use `--headless --audio-driver Dummy`:
 | `regression/enemy_obstacle_avoidance.gd` | `ENEMY OBSTACLE AVOIDANCE checks=N failures=M` (plus informational `root cause`, `eligibility`, `sealed`, `head-on`, `stress` (closed ring, ring with gaps, saturated) and `cistern crowd` lines) |
 | `regression/resonance_item_pickups.gd` | `RESONANCE ITEM PICKUPS checks=N failures=M` |
 | `regression/upgrade_readability.gd` | `UPGRADE READABILITY checks=N failures=M` |
+| `regression/level_up_rerolls.gd` | `LEVEL-UP REROLLS checks=N failures=M` |
 | `validation/combat_identity_validation.gd` | `COMBAT IDENTITY VALIDATION checks=N failures=M` |
 | `validation/presentation_validation.gd` | `PRESENTATION VALIDATION passed=N failed=M` |
 | `validation/controls_rumble_validation.gd` | `CONTROLS RUMBLE VALIDATION passed=N failed=M` |
@@ -174,6 +176,7 @@ Run these without `--headless`. Captures go to `res://tests/output/<suite>/` (gi
 <godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/enemy_obstacle_avoidance_visual.gd [-- --out=<folder>]
 <godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/resonance_item_pickups_visual.gd [-- --out=<folder>]
 <godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/upgrade_readability_visual.gd [-- --out=<folder>]
+<godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/level_up_rerolls_visual.gd [-- --out=<folder>]
 ```
 
 `resonance_item_pickups_visual.gd` captures, over real paused arenas with fixed seeds and explicitly placed items (no combat or loot RNG): Resonance with three Mutation Shards, an ordinary Cure, a reward (boss-source) Cure and a gland at 4.5 - 6.5 m before, during (three fixed steps: every item mid-flight with its pixel shadow) and after the pull (`mixed_before.png`, `mixed_during.png`, `mixed_after.png`, everything collected through the normal paths); a full healthy pouch where shards and the gland fly but both Cures stay (`full_before.png`, `full_during.png`, `full_after.png`); a flight frozen behind the pause menu (`paused.png`) and the buff expiring mid-flight (`expired.png`). Every capture prints its real counters (`info:` lines) and every claim is asserted, headless too. It prints `RESONANCE ITEM PICKUPS VISUAL captures=N checks=N failures=M`.
@@ -918,6 +921,81 @@ the level-up, a real mutation (four cards) and a real oasis modal at
 bounded card column, no dropped rows, full wrapped heights, every enabled
 card reachable, and identical minimum size / line counts after three
 language round trips and three 1280x720 / 640x480 resize cycles.
+
+Level-up rerolls patch: `check_layout` (regression) and `assert_scene`
+(visual) now expect the level-up menu's footer slot to hold its visible
+`RerollButton` (focusable only while enabled); every other menu family keeps
+the old "empty, hidden, unfocusable" assertion unchanged.
+
+## Level-up rerolls regression
+
+`tests/regression/level_up_rerolls.gd` (headless; pure `UpgradeState` models
+with hand-made pools and the shipped catalog first, then real composed arenas
+under all four persistence leases; the real input/locale/audio/progress files
+are compared by SHA-256) covers the three free level-up rerolls per run
+(`scripts/upgrades/level_up_controller.gd`, `upgrade_state.gd`
+`generate_reroll`, `scripts/ui/menus/upgrade_menu.gd`, `choice_modal_layout.gd`):
+
+- **Model:** all-new cards when enough alternatives exist (200 seeds), the
+  minimal overlap in a four-card pool, the offense guarantee taking exactly ONE
+  kept offensive card when all alternatives are utility, the count-1 "new card
+  wins" rule, no alternative / empty pool / maxed card without any RNG draw,
+  weights (9:1 about 90 %), seed reproducibility independent of the global RNG,
+  earlier cards may come back, purity; every shipped character in Endless and
+  Timed Survival (120 rerolls each: size, distinct, eligible, minimal overlap,
+  offense); Dune Sight still appears in Endless rerolls and never in Survival;
+  a full build never rerolls into a sixth skill; MAX LEVEL has no alternative.
+- **Budget:** three successful rerolls through the real button (`Reroll (3)`
+  -> `(0)`), each a new offer identity presented once from the controller's
+  own reroll stream, with XP, level, pending levels, ranks, skill slots, the
+  normal offer stream and the combat RNG unchanged; the disabled button and
+  a direct fourth controller call are refused (`exhausted`) without any state
+  change; focus moves to the first card and Down cannot stop on the disabled
+  button; one choice afterwards applies exactly one rank; nothing is refunded.
+- **Versioned callbacks:** a four-candidate pool keeps two IDs across a
+  reroll; all old card callbacks (including the retained ID's), the old
+  reroll callback, an `(id, old_version)` emission, an unversioned emission and
+  a stale controller reroll are refused; the CURRENT callback of the retained
+  card applies one rank.
+- **No alternative / MAX LEVEL:** a three-candidate offer and the Mastery-only
+  offer show a visible disabled button with the reason line; no budget, no RNG.
+- **Input safety:** PLAYING and after-result requests, a held shot at opening,
+  a same-frame double press (one reroll), an instant reroll/pick on the
+  re-armed offer, a confirm held across a reroll (no auto-pick of a new card).
+- **Navigation and languages:** keyboard Down/Up through the cards and the
+  button with wrap and locked sides, Enter rerolls and keeps focus; controller
+  D-pad and A; PlayStation Cross / Xbox A glyphs and no bracketed button text;
+  EN/DE/PL button text without re-presenting; a real mouse click (pushed
+  through the viewport's GUI input) spends the last reroll and the focus drops
+  to a card; translated exhausted reasons.
+- **Run scope:** three queued levels share the budget and each gets a new
+  identity; a reward chest's bonus level shows and spends the SAME budget;
+  travel to the Cistern keeps the controller and the spent budget; a fresh
+  run starts with three again.
+- **Families:** exactly one `RerollButton` (the level-up menu's); every other
+  `RerollSlot` stays empty, hidden and unfocusable; oasis, mutation and
+  discovery menus expose no reroll request.
+
+```
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/level_up_rerolls.gd
+```
+
+Expected summary: `LEVEL-UP REROLLS checks=N failures=0`.
+
+`tests/visual/level_up_rerolls_visual.gd` (rendering device for PNGs; its
+checks also run headless) captures the button enabled and focused (Reaper
+offer), exhausted after three real rerolls, and disabled at MAX LEVEL (no
+alternative), in EN/DE/PL at 640x480, 1280x720 and 1920x1080 with keyboard
+prompts, PlayStation and Xbox for the enabled state at 1280x720, and the long
+pseudo locale at 640x480. Every scene checks the button inside the footer and
+on screen, no overlap with the prompt bars, full text size, the localized
+count, enabled <=> focusable, exactly one focus target, the reason line and
+that captures never change the offer, version, budget or RNG. It prints
+`LEVEL-UP REROLLS VISUAL captures=N checks=N failures=M`.
+
+```
+<godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/level_up_rerolls_visual.gd [-- --out=<folder>]
+```
 
 ## Enemy obstacle avoidance regression
 
