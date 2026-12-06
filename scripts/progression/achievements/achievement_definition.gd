@@ -26,6 +26,14 @@ extends Resource
 #   platform_api_name  OPTIONAL storefront schema name ("ACH_DUNE_SURVIVOR").
 #                      Metadata for a future platform mirror only; no network
 #                      call is made and local rewards never depend on it.
+#   icon               OPTIONAL Texture2D shown in the square frame left of
+#                      this achievement's row in the Progress screen
+#                      (AchievementIconSlot). Presentation only: never read
+#                      by validate(), ProgressionRules, ProgressMetrics, the
+#                      profile or the platform mirror. Empty (null) is valid
+#                      for every achievement and keeps the frame EMPTY.
+#                      Assign it in the Inspector; see docs/META_PROGRESSION.md
+#                      ("Achievement icons") for the art brief and mapping.
 # Resources are never modified at runtime.
 # ---------------------------------------------------------------------------
 
@@ -40,6 +48,8 @@ const MAX_PREREQUISITES := 8
 @export var goal: int = 1
 @export var prerequisites: Array[StringName] = []
 @export var platform_api_name: String = ""
+# Presentation only (see header). null = empty frame.
+@export var icon: Texture2D = null
 
 
 func validate() -> PackedStringArray:

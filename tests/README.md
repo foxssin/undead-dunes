@@ -47,6 +47,7 @@ All of these use `--headless --audio-driver Dummy`:
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/presentation_independent.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/progression_profiles.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/progression_wiring.gd
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/achievement_icon_slots.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/specialist_enemies.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/identity_encounter.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/combat_identity_progression.gd
@@ -85,6 +86,7 @@ All of these use `--headless --audio-driver Dummy`:
 | `regression/presentation_independent.gd` | `PRESENTATION INDEPENDENT checks=N failures=M` |
 | `regression/progression_profiles.gd` | `PROGRESSION PROFILES checks=N failures=M` |
 | `regression/progression_wiring.gd` | `PROGRESSION WIRING checks=N failures=M` |
+| `regression/achievement_icon_slots.gd` | `SECTION <name>` markers and `SECTION <name> checks=N` totals, then `ACHIEVEMENT ICON SLOTS checks=N failures=M sections=12/12` |
 | `regression/specialist_enemies.gd` | `SPECIALIST ENEMIES checks=N failures=M` |
 | `regression/identity_encounter.gd` | `IDENTITY ENCOUNTER checks=N failures=M` |
 | `regression/combat_identity_progression.gd` | `COMBAT IDENTITY PROGRESSION checks=N failures=M` |
@@ -165,6 +167,16 @@ Record the summary and any failures for the exact checkout being reviewed.
   - A finished run commits once (duplicates, stale commits, Restart, Title and reload add nothing); a genuine Survival win and a forged one; a real cistern trial clear and an aborted trial; a real Thirsting Saint victory, replays, a late status and a lost Saint.
   - Debug fixture taint and its nested lease; a locked shipped character in a TEST catalog: disabled card, fallback, refused Play, run-start gate, starting-world fallback, debug bypass taint, unlock by the real rule.
   - Live German and Polish re-rendering without awards; the non-focus, deduplicated notice; layout budget at 1280x720 in pseudo, German and Polish.
+  - Intentionally changed expectation (Achievement Icon Slots, commented in the suite): the earned row's `AchievementProgress` bar is reached through `get_row_text_box(0)`, because an achievement row's child 0 is now the icon + text `Layout`. Same bar, same assertion.
+- **`achievement_icon_slots.gd`** (the real Progress scene over the title, all four persistence leases, the real input/locale/audio/profile files and every shipped achievement `.tres` compared by SHA-256)
+  - `data`: the 14 shipped definitions keep order, ids, rules and `platform_api_name`; every `icon` is null and no `.tres` references a texture; the exported Inspector field; validation, rule evaluation and the encoded profile are identical with icons.
+  - `empty_rows`: every shipped row has exactly one EMPTY square frame (64 px art area + 2 px border) on its left and the same text-column anchor; frame and art ignore focus and mouse; no text inside the frame; the row is the one focus target.
+  - `textures`/`status`: deterministic in-memory checker textures (square, 3:1, 1:3, 8x8, 256x256, 50x30) assigned to the SHARED definitions (populated, then mixed) and restored: the texture is shown with nearest filtering and keep-aspect fit (an independent fit calculation stays inside the art area, keeps the aspect, fills the long side, centred), frame/row/text geometry, status text and progress bar unchanged; earned rows have a gold frame and full colour, unearned a neutral frame and dimmed art, and the TEXT always states the status.
+  - `concealed`: a `"hidden"` view keeps its frame empty with identical size. `responsive`: `side_for_width` bounds (64 down to 40) and a deliberately narrowed panel (stress fixture) shrinking every frame consistently.
+  - `navigation`/`content_tab`: D-pad through every row (focus never on the frame, the row scrolls into view), keyboard Up, a mouse click on the empty frame focuses its ROW, tabs, controller Back and Escape; Content rows keep their text-only layout (no frame, child 0 is the text VBox) and texts.
+  - `rerender`: the focused row id and the scroll offset survive DE/PL/pseudo/EN switches, a live award that reorders rows and an art change (exact geometry); device and prompt-family switches rebuild nothing; tab switches still start at the top. `no_grants`: opening, rendering, art changes and closing grant, save and change nothing.
+  - `layout`: a TEST catalog (duplicated shipped definitions plus a long earned and a long locked entry, mixed art) in EN/DE/PL/pseudo at 1280x720, 640x480 and 1920x1080: every row scrolled into view with every wrapped line visible inside its text column, frame and text inside the row, the list clear of Back and the prompt footer, the panel inside the LOGICAL visible rect. Headless may not apply window sizes; the suite prints the applied size and checks against the actual logical rect.
+  - Section minimums: data 90, empty_rows 200, textures 300, status 28, concealed 8, responsive 20, navigation 40, content_tab 20, rerender 25, no_grants 8, layout 1500, teardown 10. A section below its minimum fails as `FAIL: SECTION INCOMPLETE`.
 
 ## Visual entry points (rendering device required)
 
@@ -177,6 +189,7 @@ Run these without `--headless`. Captures go to `res://tests/output/<suite>/` (gi
 <godot_console.exe> --path . --script res://tests/visual/prompt_glyph_visual.gd [-- --out=<folder>]
 <godot_console.exe> --path . --script res://tests/visual/merge_sprite_check.gd [-- --out=<folder>]
 <godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/progression_visual.gd [-- --out=<folder>]
+<godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/achievement_icon_slots_visual.gd [-- --out=<folder>]
 <godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/combat_identity_visual.gd [-- --out=<folder>]
 <godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/hud_layout_visual.gd [-- --out=<folder>]
 <godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/mutation_shards_visual.gd [-- --out=<folder>]
@@ -219,7 +232,9 @@ Per-actor `route #i` lines print the history. A second scene renders 240 Walkers
 
 The audio suite `audio/audio_recipes.gd` also renders every `vulture_*`, `scorpion_*` and `shelter_*` recipe.
 
-`progression_visual.gd` captures the Progress screen (achievements and content, earned, in-progress, default-access and locked states) in English, German, Polish and the pseudo locale at 1280x720 and 640x480, a locked test-only character card, Progress nested over a paused run, and the achievement notice over a result screen. It prints `PROGRESSION VISUAL captures=N`.
+`progression_visual.gd` captures the Progress screen (achievements and content, earned, in-progress, default-access and locked states) in English, German, Polish and the pseudo locale at 1280x720 and 640x480, a locked test-only character card, Progress nested over a paused run, and the achievement notice over a result screen. It prints `PROGRESSION VISUAL captures=N`. Since the Achievement Icon Slots patch its Achievements captures show the empty artwork frame on every row.
+
+`achievement_icon_slots_visual.gd` renders the real Progress screen with a TEST catalog (the shipped definitions duplicated, so shared resources are untouched, plus a long earned and a long locked entry) and a seeded profile (earned and unearned rows) in three art states, `empty`, `mixed` (every other entry) and `populated` (square, 3:1, 1:3, 8x8, 256x256 and 50x30 in-memory checker textures), in English, German, Polish and the pseudo locale at 640x480 (1280x960 logical), 1280x720 and 1920x1080: `<state>-top-<locale>-<W>x<H>.png` (36) plus `mixed-long-<locale>-<W>x<H>.png` scrolled to the long locked entry (12), 48 captures in `tests/output/achievement_icon_slots/`. Every capture checks the actual rectangles (panel inside the logical visible rect, list clear of Back and the prompt footer, square 64 px frame left of one shared text anchor, every wrapped line visible inside its column, the expected texture or none, keep-aspect fit). With a rendering device it also samples the capture: an empty frame's centre is the frame fill, a textured centre is not, the letterbox of a non-square texture is the frame fill (no stretching) and the 8x8 texture's texel boundary is crisp (nearest filtering). Headless it runs the same rectangle checks with `captures=0`. Each capture prints `CAPTURE <name> rows=N textured=N empty=N earned=N unearned=N`; the summary is `ACHIEVEMENT ICON SLOTS VISUAL captures=48 checks=N failures=0 sections=5/5` (minimums: setup 4, empty 300, mixed 500, populated 300, teardown 6).
 
 Add `--rendering-method gl_compatibility` to check the Compatibility renderer as well as the default Forward+ (D3D12) path.
 

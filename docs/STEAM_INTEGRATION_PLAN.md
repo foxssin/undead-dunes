@@ -132,7 +132,7 @@ UNAVAILABLE -> STARTING -> READY | FAILED;  FAILED -> STARTING;  any -> SHUT_DOW
 
 ## 7. Schema publishing (partner site)
 
-1. Create the achievements and stats (API name, type, min/max, increment-only where it fits) under *Stats & Achievements*. Upload the achieved and unachieved icons (check the current icon size requirements on the partner page).
+1. Create the achievements and stats (API name, type, min/max, increment-only where it fits) under *Stats & Achievements*. Upload the achieved and unachieved icons (check the current icon size requirements on the partner page). The in-game motifs are assigned per achievement in `AchievementDefinition.icon`; the id -> resource -> API-name table, the file naming (`API_NAME_ACHIEVED.png`) and the project art brief (64 px master, exported 4x nearest neighbour to 256 x 256 PNG) are in [`META_PROGRESSION.md`, Achievement icons](META_PROGRESSION.md#achievement-icons). No export tooling exists yet.
 2. **Publish** the schema change. Unpublished changes are invisible to clients.
 3. Keep a copy of the schema next to the mapping data, as a reviewed text export or table, so reviewers can compare local data with Steam.
 4. Never reuse or rename a published API name. Retire unused ones by hiding them; never repurpose them.

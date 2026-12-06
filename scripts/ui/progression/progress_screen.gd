@@ -4,17 +4,37 @@ extends Control
 # Progress screen (scenes/ui/progression/progress_screen.tscn): a READ-ONLY
 # view of GameProgress, opened from the Title screen and from the Pause menu.
 #
-#   Achievements tab   every catalog achievement: earned or progress
+#   Achievements tab   every catalog achievement: an artwork frame on the
+#                      left (AchievementIconSlot), then earned or progress
 #                      "value / goal", missing prerequisites and the exact rule
 #   Content tab        every unlock rule: character / starting world,
 #                      available from the start, unlocked, or locked with the
-#                      achievements it still needs
+#                      achievements it still needs (no artwork frame)
 #   status line        profile state (saved, recovered, read-only, save
 #                      failed, developer session). Never a path or an error.
 #
 # It never applies progression: it re-reads plain views from GameProgress
 # whenever it is drawn, when the language changes or when the profile
 # changes. Rows are rebuilt and focus is re-linked after every rebuild.
+#
+# ROW LAYOUT
+#   Content row       PanelContainer > VBoxContainer (text)      [unchanged]
+#   Achievement row   PanelContainer > HBoxContainer "Layout"
+#                       > AchievementIconSlot "Icon"  (square, fixed size)
+#                       > VBoxContainer "Text"        (the same labels and
+#                                                     "AchievementProgress")
+# Use get_row_text_box() / get_row_icon_slot() rather than child indices.
+# The icon frame keeps the SAME size whether its optional texture (the
+# definition's `icon`, passed in the view) is null or assigned, so the text
+# column never moves when artwork is added later. A view with "hidden" set
+# (no shipped view does) keeps its frame empty.
+#
+# SCROLL
+# A tab switch or opening the screen starts at the top. A re-render for a
+# language or profile change keeps the focused row (by stable id) AND the
+# scroll position: follow_focus is paused while the rebuilt, not yet sorted
+# row takes focus, and the next frame restores the offset and only scrolls
+# as far as needed to keep the focused row visible.
 #
 # CONTROLLER / KEYBOARD / MOUSE (MenuFocus rules)
 # Up/Down move tab -> rows -> Back (wrapping); Left/Right switch between the
@@ -34,6 +54,8 @@ const DETAIL_COLOR := Color(0.78, 0.72, 0.62)
 const LOCKED_COLOR := Color(1.0, 0.62, 0.42)
 const WARNING_COLOR := Color(1.0, 0.62, 0.42)
 const INFO_COLOR := Color(0.86, 0.79, 0.67)
+# Left + right content margin of a row card (see _make_row_style).
+const ROW_PADDING_X := 24.0
 
 @onready var status_label: Label = %Status
 @onready var achievements_tab: Button = %AchievementsTab
@@ -53,6 +75,10 @@ var _empty_label: Label
 var _row_style: StyleBoxFlat
 var _row_focus_style: StyleBoxFlat
 var _earned_row_style: StyleBoxFlat
+# Scroll offset to restore after a non-resetting render (see SCROLL), and
+# the render it belongs to (-1 = nothing pending).
+var _kept_scroll: int = 0
+var _scroll_render: int = -1
 
 
 func _ready() -> void:
@@ -75,9 +101,15 @@ func _ready() -> void:
 	GameProgress.profile_changed.connect(_on_profile_changed)
 	GameProgress.state_changed.connect(_on_state_changed)
 	GameAudio.connect_ui_sounds(self)
+	scroll.resized.connect(_on_scroll_resized)
 
 
 func _exit_tree() -> void:
+	var tree := get_tree()
+	if tree != null and tree.process_frame.is_connected(_restore_scroll):
+		tree.process_frame.disconnect(_restore_scroll)
+	_scroll_render = -1
+	scroll.follow_focus = true
 	if GameLocale.locale_changed.is_connected(_on_locale_changed):
 		GameLocale.locale_changed.disconnect(_on_locale_changed)
 	if GameProgress.profile_changed.is_connected(_on_profile_changed):
@@ -131,6 +163,7 @@ func _current_tab_button() -> Button:
 
 func _render(reset_scroll: bool) -> void:
 	render_count += 1
+	var kept_scroll := scroll.scroll_vertical
 	var focused_row := _focused_row_index()
 	var focused_id: StringName = rows[focused_row].get_meta(&"row_id", &"") if focused_row >= 0 else &""
 	_render_status()
@@ -171,11 +204,39 @@ func _render(reset_scroll: bool) -> void:
 		_empty_label = _make_label(LocText.translate("Nothing to show yet."), 16, DETAIL_COLOR)
 		rows_box.add_child(_empty_label)
 	_link_focus()
+	# The rebuilt rows are not sorted yet; follow_focus would measure them at
+	# the top of the list and jump there (see SCROLL).
+	scroll.follow_focus = false
 	if focused_row >= 0 and not rows.is_empty():
 		var retained := get_row_ids().find(focused_id)
 		rows[retained if retained >= 0 else mini(focused_row, rows.size() - 1)].grab_focus()
 	if reset_scroll:
+		_scroll_render = -1
 		scroll.scroll_vertical = 0
+		scroll.follow_focus = true
+		return
+	scroll.scroll_vertical = kept_scroll
+	_kept_scroll = kept_scroll
+	_scroll_render = render_count
+	var tree := get_tree()
+	if tree == null:
+		scroll.follow_focus = true
+	elif not tree.process_frame.is_connected(_restore_scroll):
+		tree.process_frame.connect(_restore_scroll, CONNECT_ONE_SHOT)
+
+
+func _restore_scroll() -> void:
+	# One frame after a non-resetting render: every container has sorted the
+	# new rows, so the kept offset and the focused row's rectangle are real.
+	scroll.follow_focus = true
+	if _scroll_render != render_count or not is_visible_in_tree():
+		_scroll_render = -1
+		return
+	_scroll_render = -1
+	scroll.scroll_vertical = _kept_scroll
+	var focused := _focused_row_index()
+	if focused >= 0:
+		scroll.ensure_control_visible(rows[focused])
 
 
 func _render_status() -> void:
@@ -189,11 +250,25 @@ func _render_status() -> void:
 
 func _achievement_row(view: Dictionary) -> Control:
 	var earned := bool(view.earned)
-	var row := _make_row(StringName(view.id))
+	var row := _make_row_shell(StringName(view.id))
 	row.set_meta(&"earned", earned)
 	if earned:
 		row.add_theme_stylebox_override("panel", _earned_row_style)
-	var box := row.get_child(0) as VBoxContainer
+	# Dedicated icon + text layout (see ROW LAYOUT). Content rows keep the
+	# shared _make_row contract.
+	var layout := HBoxContainer.new()
+	layout.name = "Layout"
+	layout.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layout.add_theme_constant_override("separation", AchievementIconSlot.TEXT_GAP)
+	row.add_child(layout)
+	var icon_slot := AchievementIconSlot.new()
+	icon_slot.set_side(_icon_side())
+	icon_slot.set_icon(view.get("icon", null) as Texture2D, earned, bool(view.get("hidden", false)))
+	layout.add_child(icon_slot)
+	var box := _make_text_box()
+	box.name = "Text"
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	layout.add_child(box)
 	box.add_child(_make_label(LocText.translate(String(view.name)), 19, EARNED_COLOR if earned else OPEN_COLOR))
 	var state := "✓ " + LocText.translate("Earned") if earned else LocText.tr_format("Progress: {value} / {goal}",
 		{"value": int(view.value), "goal": int(view.goal)})
@@ -215,6 +290,7 @@ func _achievement_row(view: Dictionary) -> Control:
 		box.add_child(_make_label(LocText.tr_format("Requires: {requirements}",
 			{"requirements": _join_names(missing)}), 15, LOCKED_COLOR))
 	box.add_child(_make_label(LocText.translate(String(view.description)), 15, DETAIL_COLOR))
+	_prime_wrap_widths(box, _text_column_width(icon_slot.outer_size()))
 	return row
 
 
@@ -249,8 +325,16 @@ static func _join_names(source_names: PackedStringArray) -> String:
 
 
 func _make_row(row_id: StringName) -> PanelContainer:
+	# The shared text-only card (Content tab): child 0 is the text VBox.
+	var row := _make_row_shell(row_id)
+	row.add_child(_make_text_box())
+	return row
+
+
+func _make_row_shell(row_id: StringName) -> PanelContainer:
 	# A focusable, read-only card. Rows are never disabled or hidden, so
-	# controller focus can never be trapped on one.
+	# controller focus can never be trapped on one. The row is the ONLY
+	# focus/mouse target: everything inside ignores focus and the mouse.
 	var row := PanelContainer.new()
 	row.name = String(row_id).replace(".", "_")
 	row.focus_mode = Control.FOCUS_ALL
@@ -259,11 +343,65 @@ func _make_row(row_id: StringName) -> PanelContainer:
 	row.add_theme_stylebox_override("panel", _row_style)
 	row.focus_entered.connect(_on_row_focus.bind(row, true))
 	row.focus_exited.connect(_on_row_focus.bind(row, false))
+	return row
+
+
+func _make_text_box() -> VBoxContainer:
 	var box := VBoxContainer.new()
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_theme_constant_override("separation", 2)
-	row.add_child(box)
-	return row
+	return box
+
+
+func _icon_side() -> float:
+	# Responsive artwork side for the current list width (64 on every
+	# supported window; see AchievementIconSlot GEOMETRY).
+	return AchievementIconSlot.side_for_width(scroll.size.x - ROW_PADDING_X)
+
+
+func _text_column_width(icon_outer: float) -> float:
+	# The achievement text column width of the last laid-out list (0 before
+	# the first layout).
+	if rows_box.size.x <= 0.0:
+		return 0.0
+	return maxf(0.0, rows_box.size.x - ROW_PADDING_X - icon_outer - float(AchievementIconSlot.TEXT_GAP))
+
+
+static func _prime_wrap_widths(box: VBoxContainer, width: float) -> void:
+	# New rows are not sorted until the next layout pass; giving their
+	# wrapping labels the known column width keeps their minimum height (and
+	# so the list height and scroll range) right from the start.
+	if width < 1.0:
+		return
+	for child in box.get_children():
+		var label := child as Label
+		if label != null:
+			ChoiceCard.prime_wrap_width(label, width)
+
+
+func _on_scroll_resized() -> void:
+	var icon_side := _icon_side()
+	for row in rows:
+		var slot := _icon_slot_of(row)
+		if slot != null:
+			slot.set_side(icon_side)
+
+
+static func _text_box_of(row: Control) -> VBoxContainer:
+	if row == null:
+		return null
+	var text := row.get_node_or_null(^"Layout/Text") as VBoxContainer
+	if text != null:
+		return text
+	if row.get_child_count() == 0:
+		return null
+	return row.get_child(0) as VBoxContainer
+
+
+static func _icon_slot_of(row: Control) -> AchievementIconSlot:
+	if row == null:
+		return null
+	return row.get_node_or_null(^"Layout/Icon") as AchievementIconSlot
 
 
 func _make_label(text: String, font_size: int, color: Color) -> Label:
@@ -335,11 +473,36 @@ func get_row_text(index: int) -> String:
 	if index < 0 or index >= rows.size():
 		return ""
 	var lines := PackedStringArray()
-	for child in rows[index].get_child(0).get_children():
+	var box := _text_box_of(rows[index])
+	if box == null:
+		return ""
+	for child in box.get_children():
 		var label := child as Label
 		if label != null:
 			lines.append(label.text)
 	return "\n".join(lines)
+
+
+func get_row_text_box(index: int) -> VBoxContainer:
+	# The text column of one row (both tabs; validation helper).
+	if index < 0 or index >= rows.size():
+		return null
+	return _text_box_of(rows[index])
+
+
+func get_row_icon_slot(index: int) -> AchievementIconSlot:
+	# The artwork frame of an achievement row; null for Content rows.
+	if index < 0 or index >= rows.size():
+		return null
+	return _icon_slot_of(rows[index])
+
+
+func refresh() -> void:
+	# Re-read the views without resetting focus or scroll (as a language or
+	# profile change does). Used by tools/tests after editing presentation
+	# data in memory; never changes progression.
+	if visible:
+		_render(false)
 
 
 # ----------------------------------------------------------------- refresh --

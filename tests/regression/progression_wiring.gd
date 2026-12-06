@@ -758,7 +758,10 @@ func _test_earned_presentation() -> void:
 	check(screen.get_row_ids()[0] == &"forgotten_shelter_found", "earned achievements appear before unfinished ones")
 	var earned_row: PanelContainer = screen.rows[0]
 	check(bool(earned_row.get_meta(&"earned", false)) and screen.get_row_text(0).contains("Earned"), "earned row carries a visible completion label")
-	var bar := earned_row.get_child(0).get_node("AchievementProgress") as ProgressBar
+	# Achievement Icon Slots: an achievement row's child 0 is now the
+	# "Layout" HBox (artwork frame + text column), so the progress bar is
+	# reached through the text column helper. Same bar, same assertion.
+	var bar := screen.get_row_text_box(0).get_node("AchievementProgress") as ProgressBar
 	check(bar.value == bar.max_value, "earned achievement shows a full progress bar")
 	var original_style := earned_row.get_theme_stylebox("panel") as StyleBoxFlat
 	screen._on_row_focus(earned_row, true)

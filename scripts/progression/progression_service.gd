@@ -201,6 +201,9 @@ func get_earned_count() -> int:
 
 func get_achievement_views() -> Array[Dictionary]:
 	# Plain data for the Progress screen. Names are English source messages.
+	# "icon" is the definition's optional presentation texture (or null); it
+	# is passed through for display only and never affects earning, values
+	# or the profile.
 	ensure_loaded()
 	var views: Array[Dictionary] = []
 	for definition in catalog.achievements:
@@ -215,7 +218,7 @@ func get_achievement_views() -> Array[Dictionary]:
 					var other := catalog.get_achievement(required)
 					missing.append(other.display_name if other != null else String(required))
 		views.append({"id": definition.id, "name": definition.display_name, "description": definition.description,
-			"value": value, "goal": definition.goal, "earned": earned, "missing": missing})
+			"value": value, "goal": definition.goal, "earned": earned, "missing": missing, "icon": definition.icon})
 	return views
 
 

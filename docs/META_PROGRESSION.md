@@ -16,6 +16,7 @@ This document covers ownership, the profile format and recovery, the fact and co
 | Arena kill pipeline | Tallies every accepted kill by stable `EnemyDefinition.id` (`ProgressRun.record_kill`) | Name an enemy id or decide which ids count |
 | `CharacterSelect` | Disables locked cards, refuses locked selection and Play, falls back from a locked remembered choice | Unlock anything |
 | Progress screen ([`progress_screen.gd`](../scripts/ui/progression/progress_screen.gd)) | Read-only view of plain data from `GameProgress` | Apply progression |
+| `AchievementIconSlot` ([`achievement_icon_slot.gd`](../scripts/ui/progression/achievement_icon_slot.gd)) | The square, non-interactive artwork frame of one Achievements row; draws the definition's optional `icon` | Take focus or clicks, read rules, decide earned state |
 
 Pure models (no autoload identifiers, safe for `SceneTree` test scripts):
 
@@ -228,7 +229,66 @@ A locked rule (`default_available = false`) lists required achievements; once al
 
 New achievements are announced once per session by a small top-right banner owned by `GameProgress` (`AchievementBanner`). It never takes focus, ignores the mouse, never pauses and never opens a modal; at most eight notices wait. A language switch re-renders the current text without replaying it. Notices are never shown for tainted runs and are off under leases unless a lease enables them.
 
-The Progress screen (`Title > Progress`, `Pause > Progress`) has two tabs: **Achievements** (earned, progress `value / goal`, missing prerequisites and the exact rule) and **Content** (default access, unlocked, or locked with its requirements). Up/Down move tab, rows, Back (wrapping); Left/Right switch tabs; Confirm shows a tab; Back or Escape closes only this screen, and a paused run stays paused. It follows the `MenuFocus`, `PromptBar` and `PromptGlyph` rules and re-links focus after every rebuild.
+The Progress screen (`Title > Progress`, `Pause > Progress`) has two tabs: **Achievements** (a square artwork frame on the left of each row, then earned, progress `value / goal`, missing prerequisites and the exact rule) and **Content** (default access, unlocked, or locked with its requirements; no artwork frame). Up/Down move tab, rows, Back (wrapping); Left/Right switch tabs; Confirm shows a tab; Back or Escape closes only this screen, and a paused run stays paused. It follows the `MenuFocus`, `PromptBar` and `PromptGlyph` rules and re-links focus after every rebuild. A language or profile change re-renders the rows but keeps the focused row (by stable id) and the scroll offset; opening the screen or switching tabs starts at the top.
+
+## Achievement icons
+
+**What the game shows.** Every Achievements row reserves a square frame on its LEFT ([`AchievementIconSlot`](../scripts/ui/progression/achievement_icon_slot.gd)). Without artwork the frame stays **empty** (dark fill and border), the same principle as the character portraits and the choice-card artwork; there is no question mark, placeholder text or generated icon. **No artwork ships today**: `icon` is null for every achievement, and that is a valid, finished state.
+
+**Size (in-game layout choice, not a Steam rule).** The artwork area is **64 x 64 logical UI pixels** (the 1280x720 canvas), with the 2 px frame border drawn around it (68 px outer). The canvas uses `canvas_items` / `expand`, so it is never narrower than 1280 logical pixels and every supported window (640x480 up to 1920x1080 and above) shows 64 px. If a row is ever laid out narrower, `AchievementIconSlot.side_for_width()` shrinks the frame (12 % of the row's content width, at least 40 px). The frame has the same size with and without a texture, so the text column never moves when art is added.
+
+**Fit and filter.** The texture is shown whole, scaled uniformly and centred (keep aspect: letterboxed, never cropped, never stretched) with **nearest** filtering, so pixel art stays crisp. A 64 x 64 master is drawn 1:1 on the 1280x720 canvas; other window sizes scale the whole canvas (a 1920x1080 window draws it at 1.5x, which nearest filtering keeps sharp but not perfectly even). Non-square textures work but are letterboxed; they are **not** Steam-ready (Steam requires square icons).
+
+**Status.** Earned rows draw a gold frame and the art in full colour; unearned rows a neutral frame and the art dimmed (multiplied by 0.6). The status is always also in the row's TEXT ("✓ Earned" or "Progress: value / goal" plus the bar and any "Requires: ..." line), never only in colour. There is no grayscale shader (optional, not needed for readability) and no stars or invented completion marks.
+
+**Hidden achievements.** None exist and no secret rules are added. The view seam is ready: if a future view sets `"hidden": true`, the frame stays empty even when art is assigned, so an icon cannot spoil a concealed achievement.
+
+**What it never touches.** `icon` is presentation only. It is not read by `validate()`, `ProgressionCatalog.validate()`, `ProgressionRules`, `ProgressMetrics`, the profile codec or the platform mirror. Missing art never blocks earning, unlocks or saving; the profile schema is unchanged (version 1). `GameProgress.get_achievement_views()` merely passes the texture along as `"icon"` for display.
+
+### How to assign artwork (Inspector)
+
+1. Import the PNG into the project, for example `assets/ui/achievements/ach_dune_survivor.png` (any folder works; no path is required by code). In the Import dock keep **Compress > Mode: Lossless**, leave **Mipmaps** off and click *Reimport*. Nearest filtering is applied by the frame itself.
+2. In the FileSystem dock open the achievement's resource, for example `data/progression/achievements/survival_victory.tres`.
+3. In the Inspector, drag the PNG onto the **Icon** field (or *Quick Load* it). Save. Do **not** change `id`, `goal`, `metric`, `prerequisites` or `platform_api_name`.
+4. Run the game and open Title > Progress. Clearing the field (*Clear*) returns to the empty frame.
+
+The saved resource then gains one line, which is the only change:
+
+```ini
+[ext_resource type="Texture2D" path="res://assets/ui/achievements/ach_dune_survivor.png" id="2_icon"]
+...
+platform_api_name = "ACH_DUNE_SURVIVOR"
+icon = ExtResource("2_icon")
+```
+
+### Mapping: stable id -> resource -> platform API name
+
+The `id` is the profile key and the `platform_api_name` is the future storefront name; neither is renamed for artwork. Name image files after the API name so the later Steam export needs no lookup.
+
+| Stable id | Resource (assign `icon` here) | `platform_api_name` | Suggested Steam files (later) |
+|---|---|---|---|
+| `first_run_completed` | `data/progression/achievements/first_run_completed.tres` | `ACH_FIRST_STEPS` | `ACH_FIRST_STEPS_ACHIEVED.png` |
+| `survival_victory` | `data/progression/achievements/survival_victory.tres` | `ACH_DUNE_SURVIVOR` | `ACH_DUNE_SURVIVOR_ACHIEVED.png` |
+| `abomination_slain` | `data/progression/achievements/abomination_slain.tres` | `ACH_ABOMINATION_SLAYER` | `ACH_ABOMINATION_SLAYER_ACHIEVED.png` |
+| `cistern_trial_cleared` | `data/progression/achievements/cistern_trial_cleared.tres` | `ACH_INTO_THE_DEPTHS` | `ACH_INTO_THE_DEPTHS_ACHIEVED.png` |
+| `thirsting_saint_defeated` | `data/progression/achievements/thirsting_saint_defeated.tres` | `ACH_MIRROR_BREAKER` | `ACH_MIRROR_BREAKER_ACHIEVED.png` |
+| `survival_two_characters` | `data/progression/achievements/survival_two_characters.tres` | `ACH_SEASONED_SURVIVORS` | `ACH_SEASONED_SURVIVORS_ACHIEVED.png` |
+| `survival_all_characters` | `data/progression/achievements/survival_all_characters.tres` | `ACH_FULL_ROSTER` | `ACH_FULL_ROSTER_ACHIEVED.png` |
+| `enemies_defeated_1000` | `data/progression/achievements/enemies_defeated_1000.tres` | `ACH_SAND_SWEEPER` | `ACH_SAND_SWEEPER_ACHIEVED.png` |
+| `runs_completed_10` | `data/progression/achievements/runs_completed_10.tres` | `ACH_RESTLESS_DEAD` | `ACH_RESTLESS_DEAD_ACHIEVED.png` |
+| `endless_ten_minutes` | `data/progression/achievements/endless_ten_minutes.tres` | `ACH_LONG_NIGHT` | `ACH_LONG_NIGHT_ACHIEVED.png` |
+| `carrion_vultures_defeated_25` | `data/progression/achievements/carrion_vultures_defeated_25.tres` | `ACH_GROUNDED` | `ACH_GROUNDED_ACHIEVED.png` |
+| `burrowing_scorpions_defeated_25` | `data/progression/achievements/burrowing_scorpions_defeated_25.tres` | `ACH_DUG_OUT` | `ACH_DUG_OUT_ACHIEVED.png` |
+| `forgotten_shelter_found` | `data/progression/achievements/forgotten_shelter_found.tres` | `ACH_SOMEONE_WAS_HERE` | `ACH_SOMEONE_WAS_HERE_ACHIEVED.png` |
+| `forgotten_shelter_both_identities` | `data/progression/achievements/forgotten_shelter_both_identities.tres` | `ACH_TWO_WAYS_HOME` | `ACH_TWO_WAYS_HOME_ACHIEVED.png` |
+
+### Art brief (project recommendation)
+
+- One clearly readable **square** pixel motif per achievement; avoid text and numbers (the icon is small and the game is multilingual).
+- Recommended master: **64 x 64 px**, which is also the in-game size. For Steam, export the same motif exactly **4x with nearest neighbour to 256 x 256 PNG**. Alternatively paint directly at 256 x 256 on a deliberate pixel grid. No soft interpolated edges and no details that only read at full resolution.
+- Draw **no frame** into the motif: the game draws its own frame, and Steam shows the icon without one.
+- Steam background (Steamworks achievement guide, Icons and Bulk Import/Export sections, checked 5 Dec 2026 by the project): icons must be square; 256 x 256 PNG is Valve's recommendation (64 x 64 is accepted, larger icons are scaled down, JPG is accepted too). Valve suggests colour for achieved and grayscale for unachieved; Steam can generate the grayscale version, so a second motif is optional. Bulk import names files `API_NAME_ACHIEVED.png` and optionally `API_NAME_UNACHIEVED.png` with the real API name (see the table above).
+- The in-game 64 px frame is the project's own layout choice; it is not a Steam requirement. Actual Steam upload, bulk export and Steamworks configuration are later tasks; no Steam API is called for the local display.
 
 ## Debug and test leases
 
@@ -251,7 +311,8 @@ When an achievement is granted and has a `platform_api_name`, the service calls 
 
 | To add | Change | Automatic | Needs code |
 |---|---|---|---|
-| An achievement on an existing metric | `.tres` in `data/progression/achievements/`, append to the catalog, three PO entries | Evaluation, Progress screen, notice, retroactive grant on the next load | Nothing |
+| An achievement on an existing metric | `.tres` in `data/progression/achievements/`, append to the catalog, three PO entries | Evaluation, Progress screen (with an empty artwork frame), notice, retroactive grant on the next load | Nothing |
+| Achievement artwork | Assign a `Texture2D` to the definition's `icon` field (see [Achievement icons](#achievement-icons)) | The Progress row's frame shows it (keep aspect, nearest, dimmed while unearned) | Nothing |
 | A new metric | `ProgressMetrics.KINDS` plus how a fact changes it | Validation accepts it | A new or extended fact |
 | A new milestone fact | `ProgressMetrics.MILESTONES` and `apply_milestone`, then `commit_milestone(id[, subject])` from the owning `RunEncounter`, or a signal the Arena forwards; optionally restrict subjects in `MILESTONE_SUBJECTS` | Dedupe per run, taint, save batching | The owner's verified commit point |
 | A kill counter for another enemy | A COUNTER in `ProgressMetrics.KINDS` and one `ENEMY_KILL_METRICS` entry (`enemy id -> metric`) | Per-run tally, bounded commit at the result, taint/abandon exclusion | Nothing else (no Arena or enemy code) |
@@ -267,5 +328,6 @@ When an achievement is granted and has a `platform_api_name`, the service calls 
 - No starting-world selection screen; the Desert Dunes is the only starting world.
 - No in-progress run resume, Cloud sync, platform retry queue or reconciliation.
 - Requirement lists are joined with ", " in every language.
+- No achievement artwork ships yet (every frame is empty); there is no grayscale shader for unearned icons, no hidden/secret achievement view and no Steam icon export.
 - German and Polish texts are initial translations awaiting native proofreading.
 - Native results for the new suites are recorded by the coordinator; nothing here claims a native run.
