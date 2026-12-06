@@ -1,0 +1,169 @@
+extends RefCounted
+
+# ---------------------------------------------------------------------------
+# EffectQueries: the bounded physics questions of the Character Skill
+# Expansion effects (Powder Mark explosions, Shrapnel shards, Blood Path).
+#
+# WHY
+# Secondary effects must find enemies WITHOUT walking the whole enemy list
+# per effect and frame. The physics server's broadphase is the existing
+# spatial index of the run, so every lookup here is ONE shape query against
+# the enemy hit layer (BodyContacts.ENEMY_HIT = 4, the layer bullet rays
+# already use) with an explicit max_results bound, plus at most one world ray
+# (layer 1) per ACCEPTED candidate so nothing is ever hit through a wall.
+# Query parameter objects and shapes are allocated once per instance and
+# reused; nothing here keeps a node reference between calls.
+#
+# OWNERSHIP
+# One instance per effect owner (CombatController creates them). Pure helper:
+# no timers, no state besides the reused query objects and counters.
+# ---------------------------------------------------------------------------
+
+const BODY := preload("res://scripts/physics/body_contacts.gd")
+
+# Diagnostics (load fixture): native queries issued by this helper.
+var shape_queries: int = 0
+var ray_queries: int = 0
+
+var _shape_params := PhysicsShapeQueryParameters3D.new()
+var _ray_params := PhysicsRayQueryParameters3D.new()
+var _cylinder := CylinderShape3D.new()
+var _box := BoxShape3D.new()
+var _capsule := CapsuleShape3D.new()
+
+
+func _init() -> void:
+	_shape_params.collide_with_areas = false
+	_shape_params.collide_with_bodies = true
+	_shape_params.collision_mask = BODY.ENEMY_HIT
+	_ray_params.collide_with_areas = false
+	_ray_params.collide_with_bodies = true
+	_ray_params.collision_mask = BODY.WORLD
+
+
+func enemies_in_cylinder(space: PhysicsDirectSpaceState3D, center: Vector3, radius: float, height: float,
+		max_results: int) -> Array[Node3D]:
+	# Enemy bodies overlapping an upright cylinder whose BOTTOM is `center`.
+	_cylinder.radius = maxf(radius, 0.05)
+	_cylinder.height = maxf(height, 0.1)
+	_shape_params.shape = _cylinder
+	_shape_params.transform = Transform3D(Basis.IDENTITY, center + Vector3.UP * (_cylinder.height * 0.5))
+	return _collect(space, max_results)
+
+
+func enemies_in_box(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, half_width: float, height: float,
+		max_results: int) -> Array[Node3D]:
+	# Enemy bodies overlapping a horizontal box from `from` to `to` (floor
+	# level), half_width to each side; used for a whole Blood Path trail.
+	var flat := Vector3(to.x - from.x, 0.0, to.z - from.z)
+	var length := flat.length()
+	var forward := flat / length if length > 0.0001 else Vector3.FORWARD
+	_box.size = Vector3(maxf(half_width, 0.05) * 2.0, maxf(height, 0.1), maxf(length, 0.01) + maxf(half_width, 0.05) * 2.0)
+	_shape_params.shape = _box
+	var basis := Basis.looking_at(forward, Vector3.UP)
+	var middle := (from + to) * 0.5
+	middle.y = minf(from.y, to.y) + _box.size.y * 0.5
+	_shape_params.transform = Transform3D(basis, middle)
+	return _collect(space, max_results)
+
+
+func enemies_along(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, radius: float, height_center: float,
+		max_results: int) -> Array[Node3D]:
+	# Enemy bodies overlapping a horizontal capsule swept from `from` to `to`
+	# (the player's ACTUAL movement of one physics step) at height_center
+	# above the floor point.
+	var flat := Vector3(to.x - from.x, 0.0, to.z - from.z)
+	var length := flat.length()
+	var forward := flat / length if length > 0.0001 else Vector3.FORWARD
+	_capsule.radius = maxf(radius, 0.05)
+	_capsule.height = length + _capsule.radius * 2.0
+	_shape_params.shape = _capsule
+	# CapsuleShape3D is vertical (local Y); lay it along the movement.
+	var basis := Basis.looking_at(forward, Vector3.UP) * Basis(Vector3.RIGHT, PI * 0.5)
+	var middle := (from + to) * 0.5 + Vector3.UP * height_center
+	_shape_params.transform = Transform3D(basis, middle)
+	return _collect(space, max_results)
+
+
+func _collect(space: PhysicsDirectSpaceState3D, max_results: int) -> Array[Node3D]:
+	var result: Array[Node3D] = []
+	if space == null or max_results <= 0:
+		return result
+	shape_queries += 1
+	var seen := {}
+	for hit: Dictionary in space.intersect_shape(_shape_params, max_results):
+		var enemy := hit.get("collider") as Node3D
+		if enemy == null or seen.has(enemy.get_instance_id()):
+			continue
+		seen[enemy.get_instance_id()] = true
+		result.append(enemy)
+	return result
+
+
+func line_clear(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3) -> bool:
+	# true when no WORLD collider (wall, cactus, rock) lies between the two
+	# points: secondary damage never reaches through scenery.
+	if space == null:
+		return false
+	ray_queries += 1
+	_ray_params.from = from
+	_ray_params.to = to
+	_ray_params.hit_from_inside = false
+	return space.intersect_ray(_ray_params).is_empty()
+
+
+func ground_below(space: PhysicsDirectSpaceState3D, point: Vector3, expected_floor: float, tolerance: float) -> Variant:
+	# The walkable floor point under `point` (a Vector3), or null. The hit
+	# must face upwards and lie within `tolerance` of the attack's own floor
+	# height, so a shard never lands on top of scenery or on another level.
+	if space == null:
+		return null
+	ray_queries += 1
+	_ray_params.from = Vector3(point.x, maxf(point.y, expected_floor + 0.5) + 0.05, point.z)
+	_ray_params.to = Vector3(point.x, expected_floor - tolerance - 0.5, point.z)
+	_ray_params.hit_from_inside = false
+	var hit := space.intersect_ray(_ray_params)
+	if hit.is_empty():
+		return null
+	var normal: Vector3 = hit.get("normal", Vector3.ZERO)
+	var floor_point: Vector3 = hit.get("position", Vector3.ZERO)
+	if normal.y < 0.7 or absf(floor_point.y - expected_floor) > tolerance:
+		return null
+	return floor_point
+
+
+static func usable_target(enemy: Node3D, floor_y: float, max_gap: float) -> bool:
+	# A living, currently damageable enemy on (roughly) the same level.
+	if enemy == null or not is_instance_valid(enemy) or not enemy.is_inside_tree():
+		return false
+	if not ("is_dead" in enemy) or bool(enemy.get("is_dead")):
+		return false
+	if not enemy.has_method("can_take_damage") or not bool(enemy.call("can_take_damage")):
+		return false
+	if not enemy.has_method("take_attributed_hit"):
+		return false
+	return absf(enemy.global_position.y - floor_y) <= max_gap
+
+
+static func flat_distance_to_segment(point: Vector3, a: Vector3, b: Vector3) -> float:
+	var p := Vector2(point.x, point.z)
+	var start := Vector2(a.x, a.z)
+	var end := Vector2(b.x, b.z)
+	var span := end - start
+	var length_squared := span.length_squared()
+	if length_squared < 0.000001:
+		return p.distance_to(start)
+	var t := clampf((p - start).dot(span) / length_squared, 0.0, 1.0)
+	return p.distance_to(start + span * t)
+
+
+static func closest_on_segment(point: Vector3, a: Vector3, b: Vector3) -> Vector3:
+	var span := b - a
+	span.y = 0.0
+	var length_squared := span.length_squared()
+	if length_squared < 0.000001:
+		return a
+	var offset := point - a
+	offset.y = 0.0
+	var t := clampf(offset.dot(span) / length_squared, 0.0, 1.0)
+	return a.lerp(b, t)

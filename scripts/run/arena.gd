@@ -97,7 +97,9 @@ extends Node3D
 # The SECURED finale phase runs advance_secured() instead (see SECURED FINALE).
 # PHYSICS ORDER (_physics_process, PLAYING only; re-checked after each step)
 #   cure pickups -> oasis channel -> contact poll -> portal channel ->
-#   weapon effects (bounded Bleeding Edge spread queue)
+#   weapon effects (bounded Bleeding Edge spread queue, then the Character
+#   Skill Expansion effects: Powder Mark ageing and at most four blasts,
+#   Shrapnel shard queries, Blood Path trail queries)
 # so a cure or a completed drink reached in the same step is applied before a
 # bite is judged, and an accepted hit resets the portal channel before a
 # travel could commit. The end of Sand Step protection replays the first
@@ -1407,7 +1409,9 @@ func _secure_victory() -> bool:
 	director.spawning_enabled = false
 	director.set_timeline_pressure(false, 1.0)
 	hazards.accepting = false
-	combat.bleed_spread.clear()
+	# Pending bleed spreads and every Character Skill Expansion effect
+	# (marks, queued blasts, shards, trails) end without damage.
+	combat.cancel_pending_effects()
 	GameInput.stop_rumble()
 	# The boss loop hands back to the area music for the reward walk.
 	var cue: StringName = areas.get_music_cue()
@@ -1672,6 +1676,22 @@ func _update_ability_hud() -> void:
 		else:
 			lines.append(LocText.tr_format("Soul Harvest: {count} / {max}",
 				{"count": player.soul_kill_counter, "max": stats.soul_harvest_every}))
+	# Character Skill Expansion status lines (only for owned skills).
+	if stats.steady_hand_bonus > 0.0:
+		if player.is_steady_hand_ready():
+			lines.append(LocText.tr_format("Steady Hand: READY (+{percent}%)",
+				{"percent": roundi(stats.steady_hand_bonus * 100.0)}))
+		else:
+			lines.append(LocText.tr_format("Steady Hand: {percent}%",
+				{"percent": roundi(player.get_steady_hand_progress() * 100.0)}))
+	if stats.powder_mark_fraction > 0.0 and combat.powder_marks.mark_count() > 0:
+		lines.append(LocText.tr_format("Powder Marks: {count}", {"count": combat.powder_marks.mark_count()}))
+	if player.is_backpedal_active():
+		lines.append(LocText.tr_format("Backpedal: +{percent}% walk",
+			{"percent": roundi(float(player.backpedal_bonus) * 100.0)}))
+	if stats.harvest_swing_bonus > 0.0 and player.is_harvest_swing_ready():
+		lines.append(LocText.tr_format("Harvest Swing: READY (+{percent}%)",
+			{"percent": roundi(stats.harvest_swing_bonus * 100.0)}))
 	hud.update_abilities("\n".join(lines), dash_ratio, dash_message)
 	hud.set_dash_prompt(dash_shown)
 

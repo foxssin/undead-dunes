@@ -40,6 +40,17 @@ extends Node3D
 # and never modified afterwards: no bullet ever recolours a shared resource,
 # and no per-bullet material is allocated. Recolouring is presentation only:
 # it never touches hit IDs, budgets or damage.
+#
+# CHARACTER SKILL EXPANSION HOOKS (skill_hooks = the run's CombatController,
+# assigned before add_child; null in plain scene tests)
+#   POWDER MARK      every DIRECT contact (first hit, Pierce, Ricochet) is
+#                    reported BEFORE its damage lands (on_projectile_contact),
+#                    with this bullet's trigger payload; the registry counts
+#                    each target once per trigger (attack_id).
+#   SHRAPNEL CHARGE  a SELECTED pellet (arm_shrapnel) drops ONE shard at its
+#                    first enemy contact or at its range end, from THIS
+#                    physics step only. A wall stop, scene exit, travel
+#                    clean-up or teardown drops nothing.
 @export var speed: float = 32.0
 @export var lifetime: float = 2.0
 
@@ -55,6 +66,9 @@ const MAX_SWEEPS_PER_STEP := 12
 const CRIT_COLOR := Color(1.0, 0.62, 0.1)
 const RICOCHET_GOLD := Color(1.0, 0.84, 0.25)
 const HOT_TRAIL_LIFETIME := 0.24
+# Height of the firing plane above the shooter's feet (Player fires from
+# global_position + UP * 0.9); a shard looks for the floor this far below.
+const SHOT_HEIGHT := 0.9
 const DamageSource := preload("res://scripts/combat/damage_source.gd")
 
 # Shared, IMMUTABLE presentation resources (see VISUAL LAYERS).
@@ -92,6 +106,12 @@ var hot := false
 var redirected := false
 var ricochets_done: int = 0
 var halo: MeshInstance3D
+# Character Skill Expansion (see the header).
+var skill_hooks: Object = null
+var shrapnel_damage: float = 0.0
+var _shrapnel_pending := false
+# Diagnostics: true once this pellet handed its shard to the field.
+var shrapnel_dropped := false
 
 
 func configure(snapshot: AttackPayload, is_critical: bool) -> void:
@@ -116,6 +136,29 @@ func configure(snapshot: AttackPayload, is_critical: bool) -> void:
 			mesh.scale = Vector3.ONE * 1.35
 	if hot:
 		_set_trail(shared_hot_trail(), HOT_TRAIL_LIFETIME)
+
+
+func arm_shrapnel(damage_share: float) -> void:
+	# CombatController, for a pellet whose ShrapnelContext ticket was granted.
+	if is_finite(damage_share) and damage_share > 0.0:
+		shrapnel_damage = damage_share
+		_shrapnel_pending = true
+
+
+func has_pending_shrapnel() -> bool:
+	return _shrapnel_pending
+
+
+func _drop_shrapnel(point: Vector3) -> void:
+	# At most once per pellet (see SHRAPNEL CHARGE). The trigger's own floor
+	# is the shooter's height at firing time.
+	if not _shrapnel_pending:
+		return
+	_shrapnel_pending = false
+	if skill_hooks == null or not is_instance_valid(skill_hooks) or payload == null:
+		return
+	var floor_y := (attack_origin.y if attack_origin.is_finite() else point.y) - SHOT_HEIGHT
+	shrapnel_dropped = bool(skill_hooks.call("drop_shrapnel", point, floor_y, shrapnel_damage, payload.attack_id))
 
 
 static func shared_crit_material() -> StandardMaterial3D:
@@ -205,6 +248,8 @@ func _physics_process(delta: float) -> void:
 	# Return immediately when expired so the bullet cannot hit afterward.
 	lifetime -= delta
 	if lifetime <= 0.0:
+		# Range end: a selected pellet leaves its shard where it stopped.
+		_drop_shrapnel(global_position)
 		queue_free()
 		return
 
@@ -245,10 +290,15 @@ func _physics_process(delta: float) -> void:
 		# This keeps the bullet independent of a specific enemy script type.
 		# A wall stops the bullet without receiving damage (no wall bounces).
 		if not collider.has_method("take_hit"):
+			# A wall contact never leaves a shard (Shrapnel Charge).
+			_shrapnel_pending = false
 			queue_free()
 			return
 		var impact: Vector3 = hit["position"]
 		_strike(collider)
+		# First enemy contact: a selected pellet drops its one shard here;
+		# later pierces/ricochets of the same pellet never drop another.
+		_drop_shrapnel(impact)
 		_excluded.append(hit["rid"])
 		if hit_count >= MAX_TOTAL_HITS:
 			queue_free()
@@ -270,6 +320,11 @@ func _physics_process(delta: float) -> void:
 func _strike(collider: Node) -> void:
 	# Apply one hit using the snapshot's damage formula. take_hit() returns
 	# true when it killed; survivors may be pushed by Heavy Impact.
+	# Powder Mark counts the contact BEFORE the damage (see the header), so a
+	# marking third hit that also kills still detonates.
+	if skill_hooks != null and payload != null and payload.powder_mark_fraction > 0.0 \
+			and is_instance_valid(skill_hooks) and collider is Node3D:
+		skill_hooks.call("on_projectile_contact", collider, payload)
 	var amount := damage
 	if payload != null:
 		amount = payload.hit_damage(collider, critical, chain_scale, attack_origin)

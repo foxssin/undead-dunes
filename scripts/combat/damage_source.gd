@@ -15,14 +15,21 @@ extends RefCounted
 #   PRIMARY_BLEED    a tick of bleed the scythe applied itself (Bleeding Edge)
 #   INHERITED_BLEED  a tick of bleed received from a dying enemy (spread)
 #   IMPACT           Heavy Impact collision damage (a shoved body)
+#   POWDER_BLAST     a Powder Mark death explosion (Gunslinger skill)
+#   SHRAPNEL         a Shrapnel Charge ground shard (Scattergunner skill)
+#   BLOOD_TRAIL      a Blood Path trail segment (Desert Reaper skill)
 #
 # PROC POLICY (one place, read by CombatController.on_kill_accepted)
 #   Soul Harvest counts MELEE and PRIMARY_BLEED kills only.
 #   Bleed spread may start from a DIRECT (PROJECTILE/MELEE) or PRIMARY_BLEED
-#   death only, and only with remaining PRIMARY bleed. INHERITED_BLEED and
-#   IMPACT kills are secondary: they never start another death proc, so no
-#   chain can recurse. Every genuine kill, secondary or not, still goes
-#   through the ONE arena kill pipeline (single XP/drop/achievement credit).
+#   death only, and only with remaining PRIMARY bleed. INHERITED_BLEED,
+#   IMPACT, POWDER_BLAST, SHRAPNEL and BLOOD_TRAIL kills are secondary: they
+#   never start another death proc, so no chain can recurse.
+#   A Powder Mark detonates only on a DIRECT weapon death (PROJECTILE/MELEE)
+#   or the character's OWN bleed (PRIMARY_BLEED); the game has no burn
+#   damage, so there is no burn kind. Every genuine kill, secondary or not,
+#   still goes through the ONE arena kill pipeline (single XP/drop/
+#   achievement credit).
 # ---------------------------------------------------------------------------
 
 const NONE := 0
@@ -31,6 +38,9 @@ const MELEE := 2
 const PRIMARY_BLEED := 3
 const INHERITED_BLEED := 4
 const IMPACT := 5
+const POWDER_BLAST := 6
+const SHRAPNEL := 7
+const BLOOD_TRAIL := 8
 
 
 static func is_bleed(kind: int) -> bool:
@@ -47,5 +57,13 @@ static func may_spread_bleed(kind: int) -> bool:
 	return kind == PROJECTILE or kind == MELEE or kind == PRIMARY_BLEED
 
 
+static func may_detonate_mark(kind: int) -> bool:
+	# Powder Mark: own direct weapon damage or own bleed only. Explosions,
+	# shards, trails, Heavy Impact, inherited bleed and unattributed damage
+	# (hazards, debug) never detonate a mark, so no explosion chain exists.
+	return kind == PROJECTILE or kind == MELEE or kind == PRIMARY_BLEED
+
+
 static func is_secondary(kind: int) -> bool:
-	return kind == INHERITED_BLEED or kind == IMPACT
+	return kind == INHERITED_BLEED or kind == IMPACT or kind == POWDER_BLAST or kind == SHRAPNEL \
+		or kind == BLOOD_TRAIL

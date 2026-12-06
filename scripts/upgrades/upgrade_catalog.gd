@@ -62,6 +62,18 @@ const DEFINITIONS := [
 	preload("res://data/upgrades/dune_mastery.tres"),
 	# Shared perception, backed by real Insight discoveries.
 	preload("res://data/upgrades/dune_sight.tres"),
+	# CHARACTER SKILL EXPANSION (appended, so the earlier catalog order and
+	# every stable id stay unchanged): two more skills per character, ten in
+	# total; the five-skill build limit is unchanged.
+	# Gunslinger
+	preload("res://data/upgrades/steady_hand.tres"),
+	preload("res://data/upgrades/powder_mark.tres"),
+	# Scattergunner
+	preload("res://data/upgrades/backpedal.tres"),
+	preload("res://data/upgrades/shrapnel_charge.tres"),
+	# Desert Reaper (Blood Path requires Bleeding Edge rank 1)
+	preload("res://data/upgrades/blood_path.tres"),
+	preload("res://data/upgrades/harvest_swing.tres"),
 ]
 
 
@@ -70,7 +82,7 @@ static func all() -> Array:
 
 
 static func get_definition(id: StringName) -> UpgradeDefinition:
-	# Linear search over ~25 entries is cheap and keeps this script stateless.
+	# Linear search over ~32 entries is cheap and keeps this script stateless.
 	# Returns null for unknown IDs; callers treat that as "invalid choice".
 	for definition in DEFINITIONS:
 		if (definition as UpgradeDefinition).id == id:

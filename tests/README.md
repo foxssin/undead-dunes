@@ -63,6 +63,8 @@ All of these use `--headless --audio-driver Dummy`:
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/level_up_rerolls.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/obelisk_zone.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/mutation_pool.gd
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/character_skill_expansion.gd
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/character_skill_expansion_load.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/validation/combat_identity_validation.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/validation/presentation_validation.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/validation/controls_rumble_validation.gd
@@ -102,6 +104,8 @@ All of these use `--headless --audio-driver Dummy`:
 | `regression/level_up_rerolls.gd` | `LEVEL-UP REROLLS checks=N failures=M` |
 | `regression/obelisk_zone.gd` | `OBELISK ZONE checks=N failures=M` |
 | `regression/mutation_pool.gd` | `MUTATION POOL checks=N failures=M` |
+| `regression/character_skill_expansion.gd` | `SECTION <name>` markers and `SECTION <name> checks=N` totals, then `CHARACTER SKILL EXPANSION checks=N failures=M sections=10/10` |
+| `regression/character_skill_expansion_load.gd` | `SECTION <scenario>` markers, `info:` frame/crowd/bounds/query lines, then `CHARACTER SKILL EXPANSION LOAD checks=N failures=M scenarios=6/6` |
 | `validation/combat_identity_validation.gd` | `COMBAT IDENTITY VALIDATION checks=N failures=M` |
 | `validation/presentation_validation.gd` | `PRESENTATION VALIDATION passed=N failed=M` |
 | `validation/controls_rumble_validation.gd` | `CONTROLS RUMBLE VALIDATION passed=N failed=M` |
@@ -466,6 +470,89 @@ defeat, the finale (boss exempt even under an active field) and Restart
 ```
 
 Expected summary: `OBELISK ZONE checks=N failures=0`.
+
+## Character Skill Expansion
+
+`tests/regression/character_skill_expansion.gd` (headless, real arenas and real
+physics frames, all four persistence leases, the real input/locale/audio/
+progress files compared by SHA-256 and the shared upgrade/weapon resources
+compared by value) covers the six new skills in ten sections: `data` (ten own
+skills per character, ranks and values of the approved rank document, empty
+artwork, translations, 40 random builds per character proving no hidden
+change to the earlier cards), `pool` (Blood Path never offered or rerolled
+before Bleeding Edge 1 in 300 seeded offers and rerolls and in the real
+level-up modal with its real reroll, a crafted card refused, offers keep
+min(3, candidates) cards, five slots with new skills, ranks after the limit,
+the earlier endless fallback), `steady`, `powder`, `backpedal`, `shrapnel`,
+`blood_path`, `harvest` (real triggers, swings, dashes and bullets; budgets,
+counting, bounds, no recursion, kills/XP/drops once, pause, choice, travel),
+`previews` (every rank, the approved preview lines, German/Polish decimal
+comma, pseudo locale) and `lifecycle` (secured-finale cancellation, result,
+Restart). The powder section prints `info: powder <stage>` diagnostics
+(target, live bullets, mark, flow) around the real killing shot; Blood Path
+also covers inherited bleed from a real spread, a real wall-slide dash (the
+enemy beside the slide leg is spawned after the dash beside the recorded leg,
+with its free space, footprint distance and world line asserted and printed
+as `info: curve ...`) and the per-segment broadphase / rolling cap at model
+level. Effect visuals are
+checked through the models' owned nodes and ownership metadata, never node
+names. Section minimums: data 90, pool 45, steady 22, powder 38,
+backpedal 18, shrapnel 21, blood_path 52, harvest 15, previews 80,
+lifecycle 11.
+
+```
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/character_skill_expansion.gd
+```
+
+Expected summary: `CHARACTER SKILL EXPANSION checks=N failures=0 sections=10/10`.
+
+`tests/regression/character_skill_expansion_load.gd` keeps a CONSTANT living
+crowd (refilled every step) of 300 enemies on the Overworld (an explicit
+research clamp; the shipped cap stays 240) and 240 in the Cistern (reached by
+real travel) while each character fires, swings and dashes with both new
+skills at rank 3. The director gets 64 extra slots only for bodies still in
+their death squash; the living count after every refill must equal the
+target. It asserts a composed arena, all measured steps in PLAYING, the
+constant living crowd, every effect bound per step (marks, queued blasts,
+blasts and blast queries per step, shards, shard queries per step, trail
+segments and trail queries per step, the live-bullet bound read from the
+composed CombatController at runtime), that every new effect really ran and
+that every kill reached the death-proc hook once. The fixture is the SOLE
+crowd owner: ordinary scheduling is disabled before and again after travel and
+must stay off every step; before travel the Cistern trial is isolated through
+its per-run recipe copy (`wave_plan` emptied, so its own arrival validation
+takes the ABORTED exit: no waves, pressure, seal or reward) and must stay
+quiet; every enemy entering the enemy root must come from the refill
+(`info: owner ... foreign=0`). Minimum checks per scenario: 19 (Overworld),
+23 (Cistern). An aborted or incomplete
+scenario is a hard failure and the run exits non-zero unless
+`scenarios=6/6`. Frame and step times are printed as `info:` lines only for a
+valid measurement (machine dependent, never asserted).
+
+```
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/character_skill_expansion_load.gd
+```
+
+Expected summary: `CHARACTER SKILL EXPANSION LOAD checks=N failures=0 scenarios=6/6`.
+
+`tests/visual/character_skill_expansion_visual.gd` (rendering device for PNGs;
+headless runs the same checks with `captures=0`) renders the real level-up
+modal with the new cards per character at a low and a high rank in English,
+German, Polish and the pseudo locale at 640x480 and 1280x720 with keyboard and
+PlayStation prompts (plus Xbox at 1280x720), the HUD ability lines, and the
+placeholder combat effects (`effects-marks`, `effects-blast`, `effects-shards`,
+`effects-trail`).
+
+```
+<godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/character_skill_expansion_visual.gd [-- --out=<folder>]
+```
+
+Expected summary: `CHARACTER SKILL EXPANSION VISUAL captures=130 checks=N failures=0`.
+
+Intentionally changed expectation (Character Skill Expansion, commented in the
+suite): `upgrade_readability.gd` walks ten own combat cards per character (30
+in total, formerly eight / 24) and meets prerequisites recursively (Blood Path
+needs Bleeding Edge, which needs Sharpened Edge).
 
 ## Five-skill build regression
 

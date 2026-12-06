@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="UpgradeDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/definitions/upgrade_definition.gd" id="1_upgrade"]
+
+[resource]
+script = ExtResource("1_upgrade")
+id = &"harvest_swing"
+display_name = "HARVEST SWING"
+description = "Hit three enemies with one swing to empower your next swing. One stored charge at a time."
+category = 0
+character_tags = PackedStringArray("desert_reaper")
+max_rank = 3
+weight = 0.9
+rank_values = {
+"harvest_bonus": PackedFloat32Array(0.4, 0.6, 0.8)
+}

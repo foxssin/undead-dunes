@@ -72,6 +72,16 @@ const STAT_RULES := {
 	"soul_seconds": RULE_MAX,
 	# Bleeding Edge: recipients of a bleeding kill's remaining bleed.
 	"bleed_spread_targets": RULE_MAX,
+	# CHARACTER SKILL EXPANSION (one consumer each, see the field comments).
+	"steady_bonus": RULE_MAX,           # Steady Hand: additive bonus of the next trigger
+	"powder_fraction": RULE_MAX,        # Powder Mark: explosion / reference volley
+	"powder_radius": RULE_MAX,          # Powder Mark: explosion radius (m)
+	"backpedal_bonus": RULE_MAX,        # Backpedal: additive walking bonus
+	"shrapnel_count": RULE_MAX,         # Shrapnel Charge: shards per trigger
+	"shrapnel_fraction": RULE_MAX,      # Shrapnel Charge: shared budget / volley
+	"blood_path_seconds": RULE_MAX,     # Blood Path: bleed extension (s)
+	"blood_path_fraction": RULE_MAX,    # Blood Path: trail damage / scythe hit
+	"harvest_bonus": RULE_MAX,          # Harvest Swing: next swing bonus
 }
 
 # Absolute safety limits, independent of weapon data. Weapon caps are the
@@ -109,6 +119,26 @@ const HARD_MAX_SOUL_SPEED_MULT := 1.5
 const HARD_MAX_SOUL_SECONDS := 3.0
 const HARD_MAX_BLEED_SPREAD_TARGETS := 3
 const HARD_MAX_BLEED_SPREAD_RADIUS := 6.0
+# Character Skill Expansion safety limits (the shipped ranks stay below them).
+# Steady Hand never adds more than +100 %, so together with Hot Barrel's
+# +100 % one trigger stays within HARD_MAX_HOT_DAMAGE_MULT (3.0).
+const HARD_MAX_STEADY_BONUS := 1.0
+const HARD_MAX_POWDER_FRACTION := 1.5
+const HARD_MAX_POWDER_RADIUS := 3.0
+const HARD_MAX_BACKPEDAL_BONUS := 0.5
+const HARD_MAX_SHRAPNEL_COUNT := 4
+const HARD_MAX_SHRAPNEL_FRACTION := 1.0
+const HARD_MAX_BLOOD_PATH_SECONDS := 2.0
+const HARD_MAX_BLOOD_PATH_FRACTION := 1.0
+const HARD_MAX_HARVEST_BONUS := 1.0
+# Character Skill Expansion rules shared by gameplay (Player,
+# CombatController) and the card text (UpgradePresentation), so the two can
+# never disagree. Approved starting values (rank document, 6 Dec 2026).
+const STEADY_CHARGE_SECONDS := 1.0      # stand still this long (active time)
+const BACKPEDAL_SECONDS := 0.4          # walking burst after a backing trigger
+const BACKPEDAL_LOCK_SECONDS := 0.5     # minimum time between two bursts
+const BACKPEDAL_MAX_ANGLE := 60.0       # degrees from the opposite of the aim
+const HARVEST_MIN_TARGETS := 3          # distinct direct targets of one swing
 
 # Fields shown on upgrade cards, in display order: [field, label, format].
 # Formats: "s" seconds, "f2" two decimals, "i" integer, "deg" degrees,
@@ -145,11 +175,22 @@ const DISPLAY := [
 	["soul_harvest_every", "Soul Harvest", "kill"],
 	["soul_speed_mult", "Harvest walk speed", "x"],
 	["soul_seconds", "Harvest duration", "s"],
+	["steady_hand_bonus", "Steady Hand bonus", "pct"],
+	["powder_mark_fraction", "Powder Mark blast", "pct"],
+	["powder_mark_radius", "Powder Mark radius", "m"],
+	["backpedal_speed_bonus", "Backpedal walk speed", "pct"],
+	["shrapnel_count", "Shrapnel per shot", "i"],
+	["shrapnel_fraction", "Shrapnel damage", "pct"],
+	["blood_path_seconds", "Blood Path bleed extension", "s"],
+	["blood_path_fraction", "Blood Path trail damage", "pct"],
+	["harvest_swing_bonus", "Harvest Swing bonus", "pct"],
 ]
 const OFF_WHEN_ZERO := ["crit_chance", "pierce", "ricochet", "execute_threshold", "knockback",
 	"double_blast_chance", "bleed_stacks", "bleed_fraction", "whirlwind_every", "dash_distance", "dash_cooldown",
 	"bleed_spread_targets", "hot_barrel_every", "hot_damage_mult", "hot_projectile_speed", "impact_damage",
-	"soul_harvest_every", "soul_speed_mult", "soul_seconds"]
+	"soul_harvest_every", "soul_speed_mult", "soul_seconds", "steady_hand_bonus", "powder_mark_fraction",
+	"powder_mark_radius", "backpedal_speed_bonus", "shrapnel_count", "shrapnel_fraction", "blood_path_seconds",
+	"blood_path_fraction", "harvest_swing_bonus"]
 
 # ---------------------------------------------------------------- fields --
 # Cadence and damage (all weapons).
@@ -210,6 +251,33 @@ var impact_damage: float = 0.0
 var soul_harvest_every: int = 0
 var soul_speed_mult: float = 0.0
 var soul_seconds: float = 0.0
+# CHARACTER SKILL EXPANSION (0 = skill not owned). Every secondary amount is
+# a FRACTION of reference_volley(): the noncritical normal damage of one
+# trigger (projectile weapons: the whole volley budget shared by its bullets
+# or pellets; melee: one scythe hit) after ordinary upgrades, mutations and
+# the blessing factor, i.e. after the existing damage rule applied them ONCE.
+# Temporary overloads (Hot Barrel, Steady Hand, Harvest Swing) and critical
+# hits are never part of it. Consumers: Player (Steady Hand, Backpedal,
+# Harvest Swing), scripts/combat/powder_marks.gd, shrapnel_field.gd and
+# blood_trail.gd.
+#   steady_hand_bonus      +x of ONE whole trigger after 1 s standing still
+#   powder_mark_fraction   explosion damage / reference volley
+#   powder_mark_radius     explosion radius (m)
+#   backpedal_speed_bonus  additive walking bonus for 0.4 s after a trigger
+#   shrapnel_count         selected pellets per trigger that leave a shard
+#   shrapnel_fraction      the shards' SHARED budget / reference volley
+#   blood_path_seconds     bleed extension per contacted bleeding enemy
+#   blood_path_fraction    trail damage / reference scythe hit
+#   harvest_swing_bonus    +x direct damage of the next swing
+var steady_hand_bonus: float = 0.0
+var powder_mark_fraction: float = 0.0
+var powder_mark_radius: float = 0.0
+var backpedal_speed_bonus: float = 0.0
+var shrapnel_count: int = 0
+var shrapnel_fraction: float = 0.0
+var blood_path_seconds: float = 0.0
+var blood_path_fraction: float = 0.0
+var harvest_swing_bonus: float = 0.0
 # MUTATION POOL (MutationState.apply_factors; neutral without mutations).
 # The combined additive factors applied to THIS build (diagnostics/previews),
 # and Predatory Hunger's per-hit damages for targets within / beyond
@@ -336,6 +404,15 @@ func _apply_modifiers(weapon: WeaponDefinition, m: Dictionary) -> void:
 			minf(weapon.max_double_blast_chance, HARD_MAX_DOUBLE_BLAST))
 		double_blast_pellet_fraction = clampf(weapon.double_blast_pellet_fraction, 0.1, 1.0)
 		double_blast_delay = clampf(weapon.double_blast_delay, 0.02, 0.5)
+		# Character Skill Expansion (projectile weapons).
+		steady_hand_bonus = clampf(float(m["steady_bonus"]), 0.0, HARD_MAX_STEADY_BONUS)
+		powder_mark_fraction = clampf(float(m["powder_fraction"]), 0.0, HARD_MAX_POWDER_FRACTION)
+		if powder_mark_fraction > 0.0:
+			powder_mark_radius = clampf(float(m["powder_radius"]), 0.5, HARD_MAX_POWDER_RADIUS)
+		backpedal_speed_bonus = clampf(float(m["backpedal_bonus"]), 0.0, HARD_MAX_BACKPEDAL_BONUS)
+		shrapnel_count = clampi(roundi(float(m["shrapnel_count"])), 0, mini(HARD_MAX_SHRAPNEL_COUNT, projectile_count))
+		if shrapnel_count > 0:
+			shrapnel_fraction = clampf(float(m["shrapnel_fraction"]), 0.0, HARD_MAX_SHRAPNEL_FRACTION)
 	else:
 		melee_reach = clampf(weapon.melee_reach + float(m["reach_add"]), 0.5,
 			minf(maxf(weapon.max_melee_reach, weapon.melee_reach), HARD_MAX_REACH))
@@ -352,6 +429,8 @@ func _apply_modifiers(weapon: WeaponDefinition, m: Dictionary) -> void:
 				mini(weapon.max_bleed_spread_targets, HARD_MAX_BLEED_SPREAD_TARGETS))
 		if bleed_spread_targets > 0:
 			bleed_spread_radius = clampf(weapon.bleed_spread_radius, 0.5, HARD_MAX_BLEED_SPREAD_RADIUS)
+		# Harvest Swing (melee): the next swing's direct-damage bonus.
+		harvest_swing_bonus = clampf(float(m["harvest_bonus"]), 0.0, HARD_MAX_HARVEST_BONUS)
 
 	# Sand Step is independent of the attack style. The weapon's BASE dash (a
 	# free ability, no skill slot) and Sand Step ranks combine with the same
@@ -364,6 +443,14 @@ func _apply_modifiers(weapon: WeaponDefinition, m: Dictionary) -> void:
 	else:
 		dash_cooldown = 0.0
 		dash_distance = 0.0
+
+	# Blood Path rides on the existing Sand Step dash and on the scythe's own
+	# bleed: without both it has nothing to extend (and is never offered as
+	# a no-effect rank). Its prerequisite (Bleeding Edge 1) is data.
+	if weapon.attack_style != WeaponDefinition.AttackStyle.PROJECTILE and bleed_stacks > 0 and dash_cooldown > 0.0:
+		blood_path_seconds = clampf(float(m["blood_path_seconds"]), 0.0, HARD_MAX_BLOOD_PATH_SECONDS)
+		if blood_path_seconds > 0.0:
+			blood_path_fraction = clampf(float(m["blood_path_fraction"]), 0.0, HARD_MAX_BLOOD_PATH_FRACTION)
 
 	# Soul Harvest is a kill counter, independent of the attack style as well.
 	var harvest := roundi(float(m["soul_harvest_every"]))
@@ -398,6 +485,18 @@ func refresh_derived(weapon: WeaponDefinition) -> void:
 
 func has_dash() -> bool:
 	return dash_cooldown > 0.0
+
+
+func reference_volley() -> float:
+	# The SHARED reference budget of the Character Skill Expansion: the
+	# noncritical normal damage of ONE trigger after ordinary upgrades (and
+	# the mutation/blessing factor the existing damage rule already applied
+	# once). Projectile weapons: per-projectile damage x the final count, i.e.
+	# exactly the volley budget Split Shot / pellets divide. Melee: one hit.
+	# Distance-neutral (Predatory Hunger's near/far buckets never apply).
+	if projectile_count > 0:
+		return maxf(0.0, damage * float(projectile_count))
+	return maxf(0.0, damage)
 
 
 func get_field_value(field: String) -> float:

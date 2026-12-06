@@ -2695,3 +2695,166 @@ msgstr "Schließe das verlassene Karawanenwrack ab, einen seltenen Ort an der W�
 
 msgid "Complete the Abandoned Caravan once as a Human and once after mutating, in separate runs."
 msgstr "Schließe das verlassene Karawanenwrack einmal als Mensch und einmal nach einer Mutation ab, in getrennten Läufen."
+
+# ------------------------------------------- character skill expansion --
+msgid "STEADY HAND"
+msgstr "RUHIGE HAND"
+
+msgid "Stand still for 1 second: your next shot deals extra damage. Moving or dashing cancels the charge."
+msgstr "Stehe 1 Sekunde still: Dein nächster Schuss verursacht zusätzlichen Schaden. Bewegen oder Sprinten bricht die Ladung ab."
+
+msgid "POWDER MARK"
+msgstr "PULVERZEICHEN"
+
+msgid "Three hits from different shots mark an enemy. A marked enemy explodes when your weapon kills it."
+msgstr "Drei Treffer aus verschiedenen Schüssen markieren einen Gegner. Tötet ihn deine Waffe, explodiert er."
+
+msgid "BACKPEDAL"
+msgstr "ZURÜCKWEICHEN"
+
+msgid "Firing while backing away gives a short burst of walking speed. Walking forward ends it."
+msgstr "Schießt du beim Zurückweichen, läufst du kurz schneller. Vorwärtslaufen beendet den Bonus."
+
+msgid "SHRAPNEL CHARGE"
+msgstr "SPLITTERLADUNG"
+
+msgid "Some pellets leave a ground shard at their first hit or range end. Each shard hurts one enemy once."
+msgstr "Einige Schrotkörner hinterlassen beim ersten Treffer oder am Reichweitenende einen Bodensplitter. Jeder Splitter verletzt einen Gegner einmal."
+
+msgid "BLOOD PATH"
+msgstr "BLUTPFAD"
+
+msgid "Sand Step past a bleeding enemy to lengthen its bleed and leave a damaging trail for the rest of the dash."
+msgstr "Sandschritt an einem blutenden Gegner vorbei verlängert seine Blutung und hinterlässt für den Rest des Sprints eine schädigende Spur."
+
+msgid "HARVEST SWING"
+msgstr "ERNTESCHWUNG"
+
+msgid "Hit three enemies with one swing to empower your next swing. One stored charge at a time."
+msgstr "Triff drei Gegner mit einem Schwung, um deinen nächsten Schwung zu verstärken. Höchstens eine gespeicherte Ladung."
+
+msgid "Steady Hand bonus"
+msgstr "Bonus der ruhigen Hand"
+
+msgid "Powder Mark blast"
+msgstr "Pulverzeichen-Explosion"
+
+msgid "Powder Mark radius"
+msgstr "Pulverzeichen-Radius"
+
+msgid "Backpedal walk speed"
+msgstr "Laufbonus beim Zurückweichen"
+
+msgid "Shrapnel per shot"
+msgstr "Splitter pro Schuss"
+
+msgid "Shrapnel damage"
+msgstr "Splitterschaden"
+
+msgid "Blood Path bleed extension"
+msgstr "Blutpfad-Blutungsverlängerung"
+
+msgid "Blood Path trail damage"
+msgstr "Blutpfad-Spurschaden"
+
+msgid "Harvest Swing bonus"
+msgstr "Ernteschwung-Bonus"
+
+msgid "Stand still {seconds}: next shot +{percent}% damage"
+msgstr "{seconds} stillstehen: nächster Schuss +{percent}% Schaden"
+
+msgid "Moving or dashing cancels the charge"
+msgstr "Bewegen oder Sprinten bricht die Ladung ab"
+
+msgid "Adds to a Hot Barrel salvo; no guaranteed critical hit"
+msgstr "Addiert sich zur heißen Salve; kein garantierter kritischer Treffer"
+
+msgid "Steady shot: +{before}% -> +{after}% damage"
+msgstr "Ruhiger Schuss: +{before}% -> +{after}% Schaden"
+
+msgid "{count} hits from different shots mark an enemy for {seconds}"
+msgstr "{count} Treffer aus verschiedenen Schüssen markieren einen Gegner für {seconds}"
+
+msgid "Marked enemy killed: explosion for {percent}% of shot damage"
+msgstr "Markierter Gegner getötet: Explosion mit {percent}% des Schussschadens"
+
+msgid "{damage} damage within {distance}"
+msgstr "{damage} Schaden im Umkreis von {distance}"
+
+msgid "Explosion: {before}% -> {after}% of shot damage"
+msgstr "Explosion: {before}% -> {after}% des Schussschadens"
+
+msgid "Explosion radius: {before} -> {after}"
+msgstr "Explosionsradius: {before} -> {after}"
+
+msgid "Shoot while backing away: +{percent}% walking speed for {seconds}"
+msgstr "Beim Zurückweichen schießen: +{percent}% Laufgeschwindigkeit für {seconds}"
+
+msgid "Backing away: moving within {angle} of the opposite of your aim; walking forward ends it"
+msgstr "Zurückweichen: Bewegung bis {angle} entgegen der Zielrichtung; Vorwärtslaufen beendet es"
+
+msgid "At most once every {seconds}; no dodge or invulnerability"
+msgstr "Höchstens einmal alle {seconds}; kein Ausweichen, keine Unverwundbarkeit"
+
+msgid "Backpedal walking speed: +{before}% -> +{after}%"
+msgstr "Laufbonus beim Zurückweichen: +{before}% -> +{after}%"
+
+msgid "{count} ground shards: together up to +{percent}% volley damage"
+msgstr "{count} Bodensplitter: zusammen bis zu +{percent}% Salvenschaden"
+
+msgid "{damage} damage per shard; each hits one enemy once"
+msgstr "{damage} Schaden pro Splitter; jeder trifft einen Gegner einmal"
+
+msgid "Left at a pellet's first hit or range end; lasts {seconds}"
+msgstr "Bleibt beim ersten Treffer oder am Reichweitenende liegen; hält {seconds}"
+
+msgid "Shards per shot: {before} -> {after}"
+msgstr "Splitter pro Schuss: {before} -> {after}"
+
+msgid "Shared shard damage: +{before}% -> +{after}% of the volley"
+msgstr "Gemeinsamer Splitterschaden: +{before}% -> +{after}% der Salve"
+
+msgid "Sand Step past an enemy that is already bleeding"
+msgstr "Sandschritt an einem bereits blutenden Gegner vorbei"
+
+msgid "Bleed +{seconds} and a damaging trail for the rest of the dash"
+msgstr "Blutung +{seconds} und eine schädigende Spur für den Rest des Sprints"
+
+msgid "Trail: {percent}% of a scythe hit ({damage}), once per enemy and dash"
+msgstr "Spur: {percent}% eines Sensentreffers ({damage}), einmal pro Gegner und Sprint"
+
+msgid "Bleed lasts at most {seconds} longer than normal; no new bleed"
+msgstr "Blutung hält höchstens {seconds} länger als normal; keine neue Blutung"
+
+msgid "Bleed extension: +{before} -> +{after}"
+msgstr "Blutungsverlängerung: +{before} -> +{after}"
+
+msgid "Trail damage: {before}% -> {after}% of a scythe hit"
+msgstr "Spurschaden: {before}% -> {after}% eines Sensentreffers"
+
+msgid "Hit {count} enemies with one swing"
+msgstr "Triff {count} Gegner mit einem Schwung"
+
+msgid "Next swing: +{percent}% damage"
+msgstr "Nächster Schwung: +{percent}% Schaden"
+
+msgid "One stored charge, used by the next swing even on a miss; bleed unchanged"
+msgstr "Eine gespeicherte Ladung, die der nächste Schwung auch bei Fehlschlag verbraucht; Blutung unverändert"
+
+msgid "Empowered swing: +{before}% -> +{after}% damage"
+msgstr "Verstärkter Schwung: +{before}% -> +{after}% Schaden"
+
+msgid "Steady Hand: READY (+{percent}%)"
+msgstr "Ruhige Hand: BEREIT (+{percent}%)"
+
+msgid "Steady Hand: {percent}%"
+msgstr "Ruhige Hand: {percent}%"
+
+msgid "Powder Marks: {count}"
+msgstr "Pulverzeichen: {count}"
+
+msgid "Backpedal: +{percent}% walk"
+msgstr "Zurückweichen: +{percent}% Lauftempo"
+
+msgid "Harvest Swing: READY (+{percent}%)"
+msgstr "Ernteschwung: BEREIT (+{percent}%)"

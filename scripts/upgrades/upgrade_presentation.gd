@@ -34,6 +34,12 @@ extends RefCounted
 #   trigger, duration and limits (never "off -> x1.25" rows); when owned,
 #   only the effects that actually change
 #   insight_rank        what the next Dune Sight stage reveals
+#   Character Skill Expansion (Steady Hand, Powder Mark, Backpedal, Shrapnel
+#   Charge, Blood Path, Harvest Swing): when NEW, the trigger as a condition
+#   row, the benefit as the primary row ("Stand still 1s: next shot +50%
+#   damage") and its limit/context; when owned, only the changed values as
+#   "+50% -> +75%" pairs. Absolute numbers (explosion, shard and trail damage)
+#   come from WeaponStats.reference_volley() of the same before/after stats.
 # Any other changed field falls back to the existing "{stat}: a -> b" line,
 # so a future stat is never silently hidden.
 #
@@ -58,6 +64,9 @@ extends RefCounted
 # ---------------------------------------------------------------------------
 
 const ImpactContextScript := preload("res://scripts/combat/impact_context.gd")
+const PowderMarksScript := preload("res://scripts/combat/powder_marks.gd")
+const ShrapnelFieldScript := preload("res://scripts/combat/shrapnel_field.gd")
+const BloodTrailScript := preload("res://scripts/combat/blood_trail.gd")
 
 const GOOD := ChoiceCard.TONE_GOOD
 const BAD := ChoiceCard.TONE_BAD
@@ -81,6 +90,11 @@ const STAT_FIELDS := {
 	"hot_speed_mult": ["hot_projectile_speed"], "impact_fraction": ["impact_damage"],
 	"soul_harvest_every": ["soul_harvest_every"], "soul_speed_mult": ["soul_speed_mult"],
 	"soul_seconds": ["soul_seconds"],
+	"steady_bonus": ["steady_hand_bonus"], "powder_fraction": ["powder_mark_fraction"],
+	"powder_radius": ["powder_mark_radius"], "backpedal_bonus": ["backpedal_speed_bonus"],
+	"shrapnel_count": ["shrapnel_count"], "shrapnel_fraction": ["shrapnel_fraction"],
+	"blood_path_seconds": ["blood_path_seconds"], "blood_path_fraction": ["blood_path_fraction"],
+	"harvest_bonus": ["harvest_swing_bonus"],
 }
 # Row groups in display order: [name, fields]. A group is described once if
 # ANY of its fields changed.
@@ -88,6 +102,12 @@ const GROUPS := [
 	[&"insight", ["insight_rank"]],
 	[&"soul", ["soul_harvest_every", "soul_speed_mult", "soul_seconds"]],
 	[&"hot", ["hot_barrel_every", "hot_damage_mult", "hot_projectile_speed"]],
+	[&"steady", ["steady_hand_bonus"]],
+	[&"powder", ["powder_mark_fraction", "powder_mark_radius"]],
+	[&"backpedal", ["backpedal_speed_bonus"]],
+	[&"shrapnel", ["shrapnel_count", "shrapnel_fraction"]],
+	[&"blood_path", ["blood_path_seconds", "blood_path_fraction"]],
+	[&"harvest", ["harvest_swing_bonus"]],
 	[&"projectiles", ["projectile_count"]],
 	[&"interval", ["interval"]],
 	[&"damage", ["damage"]],
@@ -325,6 +345,8 @@ static func _group_rows(group: StringName, b: WeaponStats, a: WeaponStats, conte
 							"after": percent_text((a.hot_damage_mult - 1.0) * 100.0)}), b.hot_damage_mult, a.hot_damage_mult))
 				if not is_equal_approx(a.hot_projectile_speed, b.hot_projectile_speed):
 					rows.append(_speed_pair_row(&"hot_speed", b.hot_projectile_speed, a.hot_projectile_speed))
+		&"steady", &"powder", &"backpedal", &"shrapnel", &"blood_path", &"harvest":
+			rows.append_array(_skill_expansion_rows(group, b, a))
 		&"projectiles":
 			var gained := a.projectile_count - b.projectile_count
 			var pellets := weapon != null and weapon.projectiles > 1
@@ -530,6 +552,123 @@ static func _group_rows(group: StringName, b: WeaponStats, a: WeaponStats, conte
 				if not is_equal_approx(a.dash_distance, b.dash_distance):
 					rows.append_array(_distance_rows(&"dash_distance", b.dash_distance, a.dash_distance,
 						"+{distance} Sand Step distance", "-{distance} Sand Step distance"))
+	return rows
+
+
+static func _skill_expansion_rows(group: StringName, b: WeaponStats, a: WeaponStats) -> Array:
+	# The six Character Skill Expansion cards (see WHAT A ROW SAYS). Every
+	# number comes from the before/after stats or the shared rule constants.
+	var rows: Array = []
+	match group:
+		&"steady":
+			if b.steady_hand_bonus <= 0.0:
+				rows.append(_row(&"steady", GOOD, LocText.tr_format("Stand still {seconds}: next shot +{percent}% damage", {
+					"seconds": seconds_text(WeaponStats.STEADY_CHARGE_SECONDS, 0),
+					"percent": percent_text(a.steady_hand_bonus * 100.0)}), 0.0, a.steady_hand_bonus, true))
+				rows.append(_row(&"steady_rule", CONDITION, LocText.translate("Moving or dashing cancels the charge")))
+				rows.append(_row(&"steady_stack", NEUTRAL,
+					LocText.translate("Adds to a Hot Barrel salvo; no guaranteed critical hit")))
+			else:
+				rows.append(_row(&"steady", _more_is_better(b.steady_hand_bonus, a.steady_hand_bonus),
+					LocText.tr_format("Steady shot: +{before}% -> +{after}% damage", {
+						"before": percent_text(b.steady_hand_bonus * 100.0),
+						"after": percent_text(a.steady_hand_bonus * 100.0)}), b.steady_hand_bonus, a.steady_hand_bonus, true))
+		&"powder":
+			if b.powder_mark_fraction <= 0.0:
+				rows.append(_row(&"powder_trigger", CONDITION,
+					LocText.tr_format("{count} hits from different shots mark an enemy for {seconds}", {
+						"count": PowderMarksScript.MARK_HITS, "seconds": seconds_text(PowderMarksScript.MARK_SECONDS, 0)})))
+				rows.append(_row(&"powder", GOOD, LocText.tr_format("Marked enemy killed: explosion for {percent}% of shot damage",
+					{"percent": percent_text(a.powder_mark_fraction * 100.0)}), 0.0, a.powder_mark_fraction, true))
+				rows.append(_row(&"powder_radius", NEUTRAL, LocText.tr_format("{damage} damage within {distance}", {
+					"damage": LocText.format_number(a.powder_mark_fraction * a.reference_volley(), 1, 2),
+					"distance": metres_text(a.powder_mark_radius)}), 0.0, a.powder_mark_radius))
+			else:
+				if not is_equal_approx(a.powder_mark_fraction, b.powder_mark_fraction):
+					rows.append(_row(&"powder", _more_is_better(b.powder_mark_fraction, a.powder_mark_fraction),
+						LocText.tr_format("Explosion: {before}% -> {after}% of shot damage", {
+							"before": percent_text(b.powder_mark_fraction * 100.0),
+							"after": percent_text(a.powder_mark_fraction * 100.0)}),
+						b.powder_mark_fraction, a.powder_mark_fraction, true))
+				if not is_equal_approx(a.powder_mark_radius, b.powder_mark_radius):
+					rows.append(_row(&"powder_radius", _more_is_better(b.powder_mark_radius, a.powder_mark_radius),
+						LocText.tr_format("Explosion radius: {before} -> {after}", {
+							"before": metres_text(b.powder_mark_radius), "after": metres_text(a.powder_mark_radius)}),
+						b.powder_mark_radius, a.powder_mark_radius))
+		&"backpedal":
+			if b.backpedal_speed_bonus <= 0.0:
+				rows.append(_row(&"backpedal", GOOD,
+					LocText.tr_format("Shoot while backing away: +{percent}% walking speed for {seconds}", {
+						"percent": percent_text(a.backpedal_speed_bonus * 100.0),
+						"seconds": seconds_text(WeaponStats.BACKPEDAL_SECONDS, 1)}), 0.0, a.backpedal_speed_bonus, true))
+				rows.append(_row(&"backpedal_rule", CONDITION,
+					LocText.tr_format("Backing away: moving within {angle} of the opposite of your aim; walking forward ends it", {
+						"angle": LocText.tr_format("{value} deg", {"value": roundi(WeaponStats.BACKPEDAL_MAX_ANGLE)})})))
+				rows.append(_row(&"backpedal_lock", NEUTRAL, LocText.tr_format("At most once every {seconds}; no dodge or invulnerability",
+					{"seconds": seconds_text(WeaponStats.BACKPEDAL_LOCK_SECONDS, 1)})))
+			else:
+				rows.append(_row(&"backpedal", _more_is_better(b.backpedal_speed_bonus, a.backpedal_speed_bonus),
+					LocText.tr_format("Backpedal walking speed: +{before}% -> +{after}%", {
+						"before": percent_text(b.backpedal_speed_bonus * 100.0),
+						"after": percent_text(a.backpedal_speed_bonus * 100.0)}), b.backpedal_speed_bonus, a.backpedal_speed_bonus, true))
+		&"shrapnel":
+			if b.shrapnel_count <= 0 or b.shrapnel_fraction <= 0.0:
+				rows.append(_row(&"shrapnel", GOOD, LocText.tr_format("{count} ground shards: together up to +{percent}% volley damage", {
+					"count": a.shrapnel_count, "percent": percent_text(a.shrapnel_fraction * 100.0)}),
+					0.0, a.shrapnel_fraction, true))
+				var share := a.shrapnel_fraction * a.reference_volley() / float(maxi(1, a.shrapnel_count))
+				rows.append(_row(&"shrapnel_detail", NEUTRAL, LocText.tr_format("{damage} damage per shard; each hits one enemy once",
+					{"damage": LocText.format_number(share, 1, 2)}), 0.0, share))
+				rows.append(_row(&"shrapnel_rule", CONDITION, LocText.tr_format("Left at a pellet's first hit or range end; lasts {seconds}",
+					{"seconds": seconds_text(ShrapnelFieldScript.LIFETIME, 1)})))
+			else:
+				if a.shrapnel_count != b.shrapnel_count:
+					rows.append(_row(&"shrapnel_count", _more_is_better(b.shrapnel_count, a.shrapnel_count),
+						LocText.tr_format("Shards per shot: {before} -> {after}", {"before": b.shrapnel_count,
+						"after": a.shrapnel_count}), b.shrapnel_count, a.shrapnel_count, true))
+				if not is_equal_approx(a.shrapnel_fraction, b.shrapnel_fraction):
+					rows.append(_row(&"shrapnel", _more_is_better(b.shrapnel_fraction, a.shrapnel_fraction),
+						LocText.tr_format("Shared shard damage: +{before}% -> +{after}% of the volley", {
+							"before": percent_text(b.shrapnel_fraction * 100.0),
+							"after": percent_text(a.shrapnel_fraction * 100.0)}), b.shrapnel_fraction, a.shrapnel_fraction, true))
+		&"blood_path":
+			if b.blood_path_seconds <= 0.0:
+				rows.append(_row(&"blood_path_trigger", CONDITION,
+					LocText.translate("Sand Step past an enemy that is already bleeding")))
+				rows.append(_row(&"blood_path", GOOD, LocText.tr_format("Bleed +{seconds} and a damaging trail for the rest of the dash",
+					{"seconds": seconds_text(a.blood_path_seconds, 0)}), 0.0, a.blood_path_seconds, true))
+				rows.append(_row(&"blood_path_damage", NEUTRAL,
+					LocText.tr_format("Trail: {percent}% of a scythe hit ({damage}), once per enemy and dash", {
+						"percent": percent_text(a.blood_path_fraction * 100.0),
+						"damage": LocText.format_number(a.blood_path_fraction * a.reference_volley(), 1, 2)}),
+					0.0, a.blood_path_fraction))
+				rows.append(_row(&"blood_path_limit", CONDITION,
+					LocText.tr_format("Bleed lasts at most {seconds} longer than normal; no new bleed",
+					{"seconds": seconds_text(BloodTrailScript.MAX_EXTRA_SECONDS, 0)})))
+			else:
+				if not is_equal_approx(a.blood_path_seconds, b.blood_path_seconds):
+					rows.append(_row(&"blood_path", _more_is_better(b.blood_path_seconds, a.blood_path_seconds),
+						LocText.tr_format("Bleed extension: +{before} -> +{after}", {
+							"before": seconds_text(b.blood_path_seconds, 0), "after": seconds_text(a.blood_path_seconds, 0)}),
+						b.blood_path_seconds, a.blood_path_seconds, true))
+				if not is_equal_approx(a.blood_path_fraction, b.blood_path_fraction):
+					rows.append(_row(&"blood_path_damage", _more_is_better(b.blood_path_fraction, a.blood_path_fraction),
+						LocText.tr_format("Trail damage: {before}% -> {after}% of a scythe hit", {
+							"before": percent_text(b.blood_path_fraction * 100.0),
+							"after": percent_text(a.blood_path_fraction * 100.0)}), b.blood_path_fraction, a.blood_path_fraction))
+		&"harvest":
+			if b.harvest_swing_bonus <= 0.0:
+				rows.append(_row(&"harvest_trigger", CONDITION, LocText.tr_format("Hit {count} enemies with one swing",
+					{"count": WeaponStats.HARVEST_MIN_TARGETS})))
+				rows.append(_row(&"harvest", GOOD, LocText.tr_format("Next swing: +{percent}% damage",
+					{"percent": percent_text(a.harvest_swing_bonus * 100.0)}), 0.0, a.harvest_swing_bonus, true))
+				rows.append(_row(&"harvest_rule", NEUTRAL,
+					LocText.translate("One stored charge, used by the next swing even on a miss; bleed unchanged")))
+			else:
+				rows.append(_row(&"harvest", _more_is_better(b.harvest_swing_bonus, a.harvest_swing_bonus),
+					LocText.tr_format("Empowered swing: +{before}% -> +{after}% damage", {
+						"before": percent_text(b.harvest_swing_bonus * 100.0),
+						"after": percent_text(a.harvest_swing_bonus * 100.0)}), b.harvest_swing_bonus, a.harvest_swing_bonus, true))
 	return rows
 
 

@@ -2695,3 +2695,166 @@ msgstr "Ukończ Porzucony wrak karawany, rzadkie miejsce na powierzchni pustyni.
 
 msgid "Complete the Abandoned Caravan once as a Human and once after mutating, in separate runs."
 msgstr "Ukończ Porzucony wrak karawany raz jako człowiek i raz po mutacji, w osobnych podejściach."
+
+# ------------------------------------------- character skill expansion --
+msgid "STEADY HAND"
+msgstr "SPOKOJNA RĘKA"
+
+msgid "Stand still for 1 second: your next shot deals extra damage. Moving or dashing cancels the charge."
+msgstr "Stój w miejscu przez 1 sekundę: następny strzał zada dodatkowe obrażenia. Ruch lub zryw przerywa ładowanie."
+
+msgid "POWDER MARK"
+msgstr "ZNAK PROCHU"
+
+msgid "Three hits from different shots mark an enemy. A marked enemy explodes when your weapon kills it."
+msgstr "Trzy trafienia z różnych strzałów oznaczają wroga. Oznaczony wróg wybucha, gdy zabije go twoja broń."
+
+msgid "BACKPEDAL"
+msgstr "ODWRÓT"
+
+msgid "Firing while backing away gives a short burst of walking speed. Walking forward ends it."
+msgstr "Strzał podczas cofania się daje krótki przypływ prędkości. Ruch do przodu go kończy."
+
+msgid "SHRAPNEL CHARGE"
+msgstr "ŁADUNEK ODŁAMKÓW"
+
+msgid "Some pellets leave a ground shard at their first hit or range end. Each shard hurts one enemy once."
+msgstr "Niektóre śruciny zostawiają odłamek na ziemi przy pierwszym trafieniu lub na końcu zasięgu. Każdy odłamek rani jednego wroga raz."
+
+msgid "BLOOD PATH"
+msgstr "KRWAWA ŚCIEŻKA"
+
+msgid "Sand Step past a bleeding enemy to lengthen its bleed and leave a damaging trail for the rest of the dash."
+msgstr "Piaskowy krok obok krwawiącego wroga wydłuża jego krwawienie i zostawia raniący ślad do końca zrywu."
+
+msgid "HARVEST SWING"
+msgstr "ZAMACH ŻNIWIARZA"
+
+msgid "Hit three enemies with one swing to empower your next swing. One stored charge at a time."
+msgstr "Traf trzech wrogów jednym zamachem, aby wzmocnić następny zamach. Najwyżej jeden zapisany ładunek."
+
+msgid "Steady Hand bonus"
+msgstr "Premia spokojnej ręki"
+
+msgid "Powder Mark blast"
+msgstr "Wybuch znaku prochu"
+
+msgid "Powder Mark radius"
+msgstr "Promień znaku prochu"
+
+msgid "Backpedal walk speed"
+msgstr "Premia prędkości odwrotu"
+
+msgid "Shrapnel per shot"
+msgstr "Odłamki na strzał"
+
+msgid "Shrapnel damage"
+msgstr "Obrażenia odłamków"
+
+msgid "Blood Path bleed extension"
+msgstr "Wydłużenie krwawienia krwawej ścieżki"
+
+msgid "Blood Path trail damage"
+msgstr "Obrażenia śladu krwawej ścieżki"
+
+msgid "Harvest Swing bonus"
+msgstr "Premia zamachu żniwiarza"
+
+msgid "Stand still {seconds}: next shot +{percent}% damage"
+msgstr "Stój w miejscu {seconds}: następny strzał +{percent}% obrażeń"
+
+msgid "Moving or dashing cancels the charge"
+msgstr "Ruch lub zryw przerywa ładowanie"
+
+msgid "Adds to a Hot Barrel salvo; no guaranteed critical hit"
+msgstr "Sumuje się z rozgrzaną salwą; bez gwarantowanego trafienia krytycznego"
+
+msgid "Steady shot: +{before}% -> +{after}% damage"
+msgstr "Spokojny strzał: +{before}% -> +{after}% obrażeń"
+
+msgid "{count} hits from different shots mark an enemy for {seconds}"
+msgstr "Trafienia z różnych strzałów ({count}) oznaczają wroga na {seconds}"
+
+msgid "Marked enemy killed: explosion for {percent}% of shot damage"
+msgstr "Zabity oznaczony wróg: wybuch za {percent}% obrażeń strzału"
+
+msgid "{damage} damage within {distance}"
+msgstr "{damage} obrażeń w promieniu {distance}"
+
+msgid "Explosion: {before}% -> {after}% of shot damage"
+msgstr "Wybuch: {before}% -> {after}% obrażeń strzału"
+
+msgid "Explosion radius: {before} -> {after}"
+msgstr "Promień wybuchu: {before} -> {after}"
+
+msgid "Shoot while backing away: +{percent}% walking speed for {seconds}"
+msgstr "Strzelaj, cofając się: +{percent}% prędkości ruchu przez {seconds}"
+
+msgid "Backing away: moving within {angle} of the opposite of your aim; walking forward ends it"
+msgstr "Cofanie: ruch do {angle} od kierunku przeciwnego do celowania; ruch do przodu kończy premię"
+
+msgid "At most once every {seconds}; no dodge or invulnerability"
+msgstr "Najwyżej raz na {seconds}; bez uniku i nietykalności"
+
+msgid "Backpedal walking speed: +{before}% -> +{after}%"
+msgstr "Prędkość odwrotu: +{before}% -> +{after}%"
+
+msgid "{count} ground shards: together up to +{percent}% volley damage"
+msgstr "Odłamki na ziemi ({count}): razem do +{percent}% obrażeń salwy"
+
+msgid "{damage} damage per shard; each hits one enemy once"
+msgstr "{damage} obrażeń na odłamek; każdy trafia jednego wroga raz"
+
+msgid "Left at a pellet's first hit or range end; lasts {seconds}"
+msgstr "Zostaje przy pierwszym trafieniu śruciny lub na końcu zasięgu; trwa {seconds}"
+
+msgid "Shards per shot: {before} -> {after}"
+msgstr "Odłamki na strzał: {before} -> {after}"
+
+msgid "Shared shard damage: +{before}% -> +{after}% of the volley"
+msgstr "Wspólne obrażenia odłamków: +{before}% -> +{after}% salwy"
+
+msgid "Sand Step past an enemy that is already bleeding"
+msgstr "Piaskowy krok obok wroga, który już krwawi"
+
+msgid "Bleed +{seconds} and a damaging trail for the rest of the dash"
+msgstr "Krwawienie +{seconds} i raniący ślad do końca zrywu"
+
+msgid "Trail: {percent}% of a scythe hit ({damage}), once per enemy and dash"
+msgstr "Ślad: {percent}% trafienia kosą ({damage}), raz na wroga i zryw"
+
+msgid "Bleed lasts at most {seconds} longer than normal; no new bleed"
+msgstr "Krwawienie trwa najwyżej {seconds} dłużej niż zwykle; bez nowego krwawienia"
+
+msgid "Bleed extension: +{before} -> +{after}"
+msgstr "Wydłużenie krwawienia: +{before} -> +{after}"
+
+msgid "Trail damage: {before}% -> {after}% of a scythe hit"
+msgstr "Obrażenia śladu: {before}% -> {after}% trafienia kosą"
+
+msgid "Hit {count} enemies with one swing"
+msgstr "Traf jednym zamachem wrogów: {count}"
+
+msgid "Next swing: +{percent}% damage"
+msgstr "Następny zamach: +{percent}% obrażeń"
+
+msgid "One stored charge, used by the next swing even on a miss; bleed unchanged"
+msgstr "Jeden zapisany ładunek, zużywany przez następny zamach także przy pudle; krwawienie bez zmian"
+
+msgid "Empowered swing: +{before}% -> +{after}% damage"
+msgstr "Wzmocniony zamach: +{before}% -> +{after}% obrażeń"
+
+msgid "Steady Hand: READY (+{percent}%)"
+msgstr "Spokojna ręka: GOTOWA (+{percent}%)"
+
+msgid "Steady Hand: {percent}%"
+msgstr "Spokojna ręka: {percent}%"
+
+msgid "Powder Marks: {count}"
+msgstr "Znaki prochu: {count}"
+
+msgid "Backpedal: +{percent}% walk"
+msgstr "Odwrót: +{percent}% prędkości"
+
+msgid "Harvest Swing: READY (+{percent}%)"
+msgstr "Zamach żniwiarza: GOTOWY (+{percent}%)"

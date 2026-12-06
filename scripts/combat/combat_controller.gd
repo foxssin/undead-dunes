@@ -21,6 +21,18 @@ extends Node
 #     bleed_spread.gd, advanced once per PLAYING physics step). The killing
 #     DamageSource kind decides; secondary kills (inherited bleed, Heavy
 #     Impact) never start a proc, so nothing chains.
+#   - the CHARACTER SKILL EXPANSION effects, each a bounded run-owned model
+#     advanced in the same PLAYING physics step as the spread queue and
+#     cleared with the area (clear_transient_actors) and the secured finale
+#     (cancel_pending_effects):
+#       powder_marks  Powder Mark counting/marks/explosion queue
+#                     (scripts/combat/powder_marks.gd)
+#       shrapnel      Shrapnel Charge ground shards (shrapnel_field.gd)
+#       blood_trail   Blood Path dash contact and trail (blood_trail.gd)
+#     plus Harvest Swing counting in perform_melee (distinct DIRECT targets
+#     of ONE swing, reported to the Player). Their damage uses
+#     Enemy.take_attributed_hit with its own secondary DamageSource kind, so
+#     every kill still goes through the Arena's ONE kill pipeline.
 # DOES NOT OWN
 #   - flow transitions (it only reads RunFlow) and the run result: an accepted
 #     hit is reported through hit_accepted; the Arena interrupts channels and
@@ -44,6 +56,9 @@ const BULLET_SCENE := preload("res://scenes/combat/bullet.tscn")
 const MELEE_SLASH := preload("res://scripts/combat/melee_slash.gd")
 const DamageSource := preload("res://scripts/combat/damage_source.gd")
 const BleedSpread := preload("res://scripts/combat/bleed_spread.gd")
+const PowderMarks := preload("res://scripts/combat/powder_marks.gd")
+const ShrapnelField := preload("res://scripts/combat/shrapnel_field.gd")
+const BloodTrail := preload("res://scripts/combat/blood_trail.gd")
 # Absolute bound on live projectiles. Normal play stays far below it (a maxed
 # pistol fan peaks near 100); it only guards against runaway data.
 const MAX_LIVE_BULLETS := 256
@@ -74,6 +89,11 @@ var soul_kills_reported: int = 0
 
 # Bleeding Edge death spread (run-owned, bounded; see bleed_spread.gd).
 var bleed_spread := BleedSpread.new()
+# Character Skill Expansion effects (run-owned, bounded; see the header).
+var powder_marks := PowderMarks.new()
+var shrapnel := ShrapnelField.new()
+var blood_trail := BloodTrail.new()
+var harvest_swings_counted: int = 0
 
 
 func setup(run_flow: RunFlow, state: RunState, actor: Node3D, enemy_root: Node3D,
@@ -88,6 +108,8 @@ func setup(run_flow: RunFlow, state: RunState, actor: Node3D, enemy_root: Node3D
 	hud = run_hud
 	player.shot_requested.connect(spawn_bullet)
 	player.melee_requested.connect(perform_melee)
+	if player.has_signal(&"dash_step"):
+		player.connect(&"dash_step", on_dash_step)
 
 
 func track_enemy(enemy: Node3D) -> void:
@@ -112,6 +134,11 @@ func spawn_bullet(origin: Vector3, direction: Vector3, payload: AttackPayload, c
 	# Fixed origin for Predatory Hunger's per-target distance (bullet.gd).
 	bullet.attack_origin = origin
 	bullet.configure(payload, critical)
+	# Character Skill Expansion hooks: Powder Mark contacts and, for a
+	# SELECTED real pellet only, its one Shrapnel Charge shard.
+	bullet.skill_hooks = self
+	if payload != null and payload.shrapnel != null and payload.shrapnel.take_ticket():
+		bullet.arm_shrapnel(payload.shrapnel.per_shard)
 	bullets.add_child(bullet)
 	bullet.global_position = origin
 	bullets_spawned += 1
@@ -129,6 +156,12 @@ func perform_melee(origin: Vector3, direction: Vector3, payload: AttackPayload, 
 	var slash := MELEE_SLASH.new()
 	effects.add_child(slash)
 	slash.configure(origin, direction, reach, arc, payload.is_whirlwind)
+	# HARVEST SWING: this swing's DISTINCT direct targets (a Whirlwind is this
+	# same single test, so its partial contacts belong to one attack and each
+	# target counts once). The empowered bonus scales only the direct hit;
+	# bleed is computed from the unboosted amount.
+	var harvest_factor := 1.0 + clampf(payload.harvest_bonus, 0.0, WeaponStats.HARD_MAX_HARVEST_BONUS)
+	var direct_targets := 0
 	for enemy in enemies.get_children():
 		if enemy.is_dead or absf(enemy.global_position.y - player.global_position.y) > 1.0:
 			continue
@@ -146,7 +179,8 @@ func perform_melee(origin: Vector3, direction: Vector3, payload: AttackPayload, 
 		# Predatory Hunger: each target against the swing's origin at swing
 		# start (never a closest-target bucket for the whole swing).
 		var amount := payload.hit_damage(enemy, critical, 1.0, origin)
-		var killed: bool = enemy.take_attributed_hit(amount, DamageSource.MELEE)
+		direct_targets += 1
+		var killed: bool = enemy.take_attributed_hit(amount * harvest_factor, DamageSource.MELEE)
 		# Surviving targets retreat briefly; dead targets keep their squash.
 		# Continue the whole swing even if one kill queues an upgrade menu.
 		if killed:
@@ -154,10 +188,16 @@ func perform_melee(origin: Vector3, direction: Vector3, payload: AttackPayload, 
 		enemy.apply_knockback(away, payload.knockback)
 		# Bleeding Edge: only survivors bleed, the stack size is capped by the
 		# snapshot and enemy.gd, and bleed ticks never re-apply bleed. The
-		# stack carries the snapshot's death-spread allowance.
+		# stack carries the snapshot's death-spread allowance. Its strength
+		# uses the UNBOOSTED hit (Harvest Swing never changes bleed).
 		if payload.bleed_stacks > 0 and payload.bleed_fraction > 0.0:
 			enemy.apply_bleed(amount * payload.bleed_fraction, payload.bleed_duration, payload.bleed_stacks,
 				payload.bleed_spread_targets, payload.bleed_spread_radius)
+	# An empowered swing consumed its charge at the trigger and never stores
+	# the next one; bleed, trails and explosions never count here.
+	if player.has_method("register_harvest_swing"):
+		harvest_swings_counted += 1
+		player.call("register_harvest_swing", direct_targets, payload.harvest_bonus > 0.0)
 
 
 # ------------------------------------------------------- death procs --
@@ -179,11 +219,57 @@ func on_kill_accepted(enemy: Node3D) -> void:
 	var residue: Dictionary = enemy.take_bleed_residue()
 	if not residue.is_empty() and DamageSource.may_spread_bleed(cause):
 		bleed_spread.enqueue(enemy.global_position, enemy.get_instance_id(), residue)
+	# Powder Mark: a marked genuine kill by an eligible kind queues ONE blast
+	# (never after a secured victory; the finale clears every effect).
+	if not flow.secured:
+		powder_marks.on_kill_accepted(enemy, cause)
 
 
 func advance_effects(delta: float) -> void:
-	# One PLAYING physics step (Arena PHYSICS ORDER): bounded spread work.
+	# One PLAYING physics step (Arena PHYSICS ORDER): bounded spread work,
+	# then the Character Skill Expansion effects (marks and at most four
+	# explosions, shard queries, trail queries). Each re-checks the flow
+	# between damaging events, so a kill that opens a choice stops the rest.
 	bleed_spread.advance(delta, enemies, effects)
+	if flow.is_playing():
+		powder_marks.advance(delta, effects, flow)
+	if flow.is_playing():
+		shrapnel.advance(delta, effects, flow)
+	if flow.is_playing():
+		blood_trail.advance(delta, effects, flow)
+
+
+func cancel_pending_effects() -> void:
+	# Secured finale: every queued or lingering weapon effect ends without
+	# damage (spreads, marks, explosions, shards, trails).
+	bleed_spread.clear()
+	powder_marks.clear()
+	shrapnel.clear()
+	blood_trail.clear()
+
+
+# ------------------------------------------- character skill expansion --
+
+func on_projectile_contact(enemy: Node3D, payload: AttackPayload) -> void:
+	# bullet.gd: one DIRECT contact, reported before its damage (Powder Mark).
+	if not flow.accepts_same_frame_events() or flow.secured:
+		return
+	powder_marks.register_contact(enemy, payload, effects)
+
+
+func drop_shrapnel(point: Vector3, floor_y: float, damage: float, attack_id: int) -> bool:
+	# bullet.gd: a selected pellet's one shard (Shrapnel Charge).
+	return shrapnel.drop(point, floor_y, damage, attack_id, effects, flow)
+
+
+func on_dash_step(dash_id: int, from: Vector3, to: Vector3) -> void:
+	# Player.dash_step: one DASHING physics step's actual movement.
+	if not flow.is_playing():
+		return
+	var stats: WeaponStats = player.call("get_stats")
+	if stats == null or stats.blood_path_seconds <= 0.0:
+		return
+	blood_trail.on_dash_step(dash_id, from, to, player, stats, effects)
 
 
 # ------------------------------------------------------------ contact hits --
@@ -285,6 +371,12 @@ func clear_transient_actors(keep: Node3D) -> Vector2i:
 	var removed_bullets := 0
 	# Pending spreads belong to the old area: cancelled, never delivered.
 	bleed_spread.clear()
+	# So do Powder Marks (the kept rescue carrier included), queued blasts,
+	# shards and Blood Path trails: removed without damage, before their
+	# visuals under the effect root are freed below.
+	powder_marks.clear()
+	shrapnel.clear()
+	blood_trail.clear()
 	for enemy in enemies.get_children():
 		if enemy == keep:
 			continue
@@ -308,4 +400,7 @@ func snapshot() -> Dictionary:
 		"bullets_spawned": bullets_spawned, "melee_swings": melee_swings,
 		"death_procs_handled": death_procs_handled, "soul_kills_reported": soul_kills_reported,
 		"bleed_spread_pending": bleed_spread.pending_count(), "bleed_spread_transfers": bleed_spread.transfers,
-		"bleed_spread_overflowed": bleed_spread.overflowed}
+		"bleed_spread_overflowed": bleed_spread.overflowed,
+		"powder_marks": powder_marks.mark_count(), "powder_pending": powder_marks.pending_count(),
+		"powder_overflowed": powder_marks.overflowed, "shrapnel_live": shrapnel.live_count(),
+		"blood_trail_segments": blood_trail.segment_count(), "harvest_swings_counted": harvest_swings_counted}

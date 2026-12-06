@@ -2853,3 +2853,177 @@ msgstr "Complete the Abandoned Caravan, a rare place on the desert surface."
 
 msgid "Complete the Abandoned Caravan once as a Human and once after mutating, in separate runs."
 msgstr "Complete the Abandoned Caravan once as a Human and once after mutating, in separate runs."
+
+# ------------------------------------------- character skill expansion --
+#. Gunslinger skill: stand still to empower the next shot.
+msgid "STEADY HAND"
+msgstr "STEADY HAND"
+
+msgid "Stand still for 1 second: your next shot deals extra damage. Moving or dashing cancels the charge."
+msgstr "Stand still for 1 second: your next shot deals extra damage. Moving or dashing cancels the charge."
+
+#. Gunslinger skill: three hits mark an enemy that explodes on death.
+msgid "POWDER MARK"
+msgstr "POWDER MARK"
+
+msgid "Three hits from different shots mark an enemy. A marked enemy explodes when your weapon kills it."
+msgstr "Three hits from different shots mark an enemy. A marked enemy explodes when your weapon kills it."
+
+#. Scattergunner skill: walking burst when firing while moving away.
+msgid "BACKPEDAL"
+msgstr "BACKPEDAL"
+
+msgid "Firing while backing away gives a short burst of walking speed. Walking forward ends it."
+msgstr "Firing while backing away gives a short burst of walking speed. Walking forward ends it."
+
+#. Scattergunner skill: pellets leave damaging shards on the ground.
+msgid "SHRAPNEL CHARGE"
+msgstr "SHRAPNEL CHARGE"
+
+msgid "Some pellets leave a ground shard at their first hit or range end. Each shard hurts one enemy once."
+msgstr "Some pellets leave a ground shard at their first hit or range end. Each shard hurts one enemy once."
+
+#. Desert Reaper skill: Sand Step past bleeding enemies leaves a trail.
+msgid "BLOOD PATH"
+msgstr "BLOOD PATH"
+
+msgid "Sand Step past a bleeding enemy to lengthen its bleed and leave a damaging trail for the rest of the dash."
+msgstr "Sand Step past a bleeding enemy to lengthen its bleed and leave a damaging trail for the rest of the dash."
+
+#. Desert Reaper skill: a swing that hits three enemies empowers the next.
+msgid "HARVEST SWING"
+msgstr "HARVEST SWING"
+
+msgid "Hit three enemies with one swing to empower your next swing. One stored charge at a time."
+msgstr "Hit three enemies with one swing to empower your next swing. One stored charge at a time."
+
+#. Technical stat labels ("{stat}: {before} -> {after}" previews).
+msgid "Steady Hand bonus"
+msgstr "Steady Hand bonus"
+
+msgid "Powder Mark blast"
+msgstr "Powder Mark blast"
+
+msgid "Powder Mark radius"
+msgstr "Powder Mark radius"
+
+msgid "Backpedal walk speed"
+msgstr "Backpedal walk speed"
+
+msgid "Shrapnel per shot"
+msgstr "Shrapnel per shot"
+
+msgid "Shrapnel damage"
+msgstr "Shrapnel damage"
+
+msgid "Blood Path bleed extension"
+msgstr "Blood Path bleed extension"
+
+msgid "Blood Path trail damage"
+msgstr "Blood Path trail damage"
+
+msgid "Harvest Swing bonus"
+msgstr "Harvest Swing bonus"
+
+#. Level-up card rows. {seconds}: e.g. "1s"; {percent}: a number without %.
+msgid "Stand still {seconds}: next shot +{percent}% damage"
+msgstr "Stand still {seconds}: next shot +{percent}% damage"
+
+msgid "Moving or dashing cancels the charge"
+msgstr "Moving or dashing cancels the charge"
+
+msgid "Adds to a Hot Barrel salvo; no guaranteed critical hit"
+msgstr "Adds to a Hot Barrel salvo; no guaranteed critical hit"
+
+msgid "Steady shot: +{before}% -> +{after}% damage"
+msgstr "Steady shot: +{before}% -> +{after}% damage"
+
+msgid "{count} hits from different shots mark an enemy for {seconds}"
+msgstr "{count} hits from different shots mark an enemy for {seconds}"
+
+msgid "Marked enemy killed: explosion for {percent}% of shot damage"
+msgstr "Marked enemy killed: explosion for {percent}% of shot damage"
+
+#. {damage}: explosion damage now; {distance}: e.g. "1.5 m".
+msgid "{damage} damage within {distance}"
+msgstr "{damage} damage within {distance}"
+
+msgid "Explosion: {before}% -> {after}% of shot damage"
+msgstr "Explosion: {before}% -> {after}% of shot damage"
+
+msgid "Explosion radius: {before} -> {after}"
+msgstr "Explosion radius: {before} -> {after}"
+
+msgid "Shoot while backing away: +{percent}% walking speed for {seconds}"
+msgstr "Shoot while backing away: +{percent}% walking speed for {seconds}"
+
+#. {angle}: e.g. "60 deg".
+msgid "Backing away: moving within {angle} of the opposite of your aim; walking forward ends it"
+msgstr "Backing away: moving within {angle} of the opposite of your aim; walking forward ends it"
+
+msgid "At most once every {seconds}; no dodge or invulnerability"
+msgstr "At most once every {seconds}; no dodge or invulnerability"
+
+msgid "Backpedal walking speed: +{before}% -> +{after}%"
+msgstr "Backpedal walking speed: +{before}% -> +{after}%"
+
+msgid "{count} ground shards: together up to +{percent}% volley damage"
+msgstr "{count} ground shards: together up to +{percent}% volley damage"
+
+msgid "{damage} damage per shard; each hits one enemy once"
+msgstr "{damage} damage per shard; each hits one enemy once"
+
+msgid "Left at a pellet's first hit or range end; lasts {seconds}"
+msgstr "Left at a pellet's first hit or range end; lasts {seconds}"
+
+msgid "Shards per shot: {before} -> {after}"
+msgstr "Shards per shot: {before} -> {after}"
+
+msgid "Shared shard damage: +{before}% -> +{after}% of the volley"
+msgstr "Shared shard damage: +{before}% -> +{after}% of the volley"
+
+msgid "Sand Step past an enemy that is already bleeding"
+msgstr "Sand Step past an enemy that is already bleeding"
+
+msgid "Bleed +{seconds} and a damaging trail for the rest of the dash"
+msgstr "Bleed +{seconds} and a damaging trail for the rest of the dash"
+
+msgid "Trail: {percent}% of a scythe hit ({damage}), once per enemy and dash"
+msgstr "Trail: {percent}% of a scythe hit ({damage}), once per enemy and dash"
+
+msgid "Bleed lasts at most {seconds} longer than normal; no new bleed"
+msgstr "Bleed lasts at most {seconds} longer than normal; no new bleed"
+
+msgid "Bleed extension: +{before} -> +{after}"
+msgstr "Bleed extension: +{before} -> +{after}"
+
+msgid "Trail damage: {before}% -> {after}% of a scythe hit"
+msgstr "Trail damage: {before}% -> {after}% of a scythe hit"
+
+msgid "Hit {count} enemies with one swing"
+msgstr "Hit {count} enemies with one swing"
+
+msgid "Next swing: +{percent}% damage"
+msgstr "Next swing: +{percent}% damage"
+
+msgid "One stored charge, used by the next swing even on a miss; bleed unchanged"
+msgstr "One stored charge, used by the next swing even on a miss; bleed unchanged"
+
+msgid "Empowered swing: +{before}% -> +{after}% damage"
+msgstr "Empowered swing: +{before}% -> +{after}% damage"
+
+#. HUD ability lines.
+msgid "Steady Hand: READY (+{percent}%)"
+msgstr "Steady Hand: READY (+{percent}%)"
+
+msgid "Steady Hand: {percent}%"
+msgstr "Steady Hand: {percent}%"
+
+msgid "Powder Marks: {count}"
+msgstr "Powder Marks: {count}"
+
+msgid "Backpedal: +{percent}% walk"
+msgstr "Backpedal: +{percent}% walk"
+
+msgid "Harvest Swing: READY (+{percent}%)"
+msgstr "Harvest Swing: READY (+{percent}%)"

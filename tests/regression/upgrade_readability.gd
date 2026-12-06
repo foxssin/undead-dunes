@@ -9,8 +9,9 @@ extends SceneTree
 #   numbers     LocText.format_number (decimal comma, grouping, trimming, no
 #               "-0"), UpgradePresentation.percent_text (adaptive precision,
 #               never a false "+0%")
-#   catalog     EVERY shipped rank of exactly the eight own combat cards of
-#               the Gunslinger, Scattergunner and Desert Reaper, plus Dune
+#   catalog     EVERY shipped rank of exactly the ten own combat cards of
+#               the Gunslinger, Scattergunner and Desert Reaper (eight before
+#               the Character Skill Expansion), plus Dune
 #               Mastery, plus the Insight card at separate Insight rank
 #               0/1/2/MAX through RunState provenance + InsightState: rows come
 #               from the real stats (before = stats, after = stats_after),
@@ -94,17 +95,23 @@ const FIELD_OF_KEY := {&"attack_rate": "interval", &"interval": "interval", &"da
 	&"ricochet": "ricochet", &"double_blast": "double_blast_chance", &"spread": "spread_degrees",
 	&"execute": "execute_damage_mult", &"bleed_stacks": "bleed_stacks"}
 # INSIGHT REWORK (deliberate expected-delta): the catalog walk describes
-# EXACTLY these eight own combat cards per character, in catalog order (24 in
-# total; formerly 27 = 8 own + Dune Sight). Dune Sight is the separate Insight
-# rank, never an ordinary rank, and is covered by _check_insight_card_ranks().
+# EXACTLY these own combat cards per character, in catalog order. Dune Sight
+# is the separate Insight rank, never an ordinary rank, and is covered by
+# _check_insight_card_ranks().
+# CHARACTER SKILL EXPANSION (deliberate expected-delta): ten own cards per
+# character, 30 in total (formerly eight / 24): Steady Hand and Powder Mark
+# (Gunslinger), Backpedal and Shrapnel Charge (Scattergunner), Blood Path and
+# Harvest Swing (Desert Reaper) are appended to the catalog, so they follow
+# the original eight. Same per-rank row/stat checks.
 const COMBAT_CARD_IDS := {
 	GUNSLINGER: [&"quickdraw", &"heavy_rounds", &"split_shot", &"deadeye", &"piercing_rounds", &"ricochet",
-		&"long_barrel", &"execution"],
+		&"long_barrel", &"execution", &"steady_hand", &"powder_mark"],
 	REAPER: [&"swift_cuts", &"sharpened_edge", &"long_reach", &"wide_sweep", &"heavy_slash", &"bleeding_edge",
-		&"whirlwind", &"sand_step"],
+		&"whirlwind", &"sand_step", &"blood_path", &"harvest_swing"],
 	SCATTERGUNNER: [&"fast_pump", &"buckshot", &"extra_pellets", &"tight_choke", &"long_shells", &"stopping_power",
-		&"breach_shot", &"double_blast"],
+		&"breach_shot", &"double_blast", &"backpedal", &"shrapnel_charge"],
 }
+const OWN_CARDS_PER_CHARACTER := 10
 const INSIGHT_CARD := &"dune_sight"
 # What the Insight card's next separate rank (index = current rank) reveals.
 const INSIGHT_STAGE_TEXTS := ["Insight 1: follow the Lost Tracks of a vanished caravan",
@@ -256,9 +263,16 @@ func describe_text(view: Dictionary) -> String:
 
 
 func meet_prerequisites(state: UpgradeState, definition: UpgradeDefinition) -> void:
+	# CHARACTER SKILL EXPANSION (deliberate expected-delta): recursive, because
+	# Blood Path needs Bleeding Edge 1, which itself needs Sharpened Edge 1.
+	# Single-level prerequisites behave exactly as before.
 	for key: Variant in definition.prerequisites.keys():
-		for rank in range(int(definition.prerequisites[key])):
-			state.apply(StringName(key))
+		var parent := state.get_definition(StringName(key))
+		if parent != null:
+			meet_prerequisites(state, parent)
+		while state.get_rank(StringName(key)) < int(definition.prerequisites[key]):
+			if not state.apply(StringName(key)):
+				break
 
 
 func mutated(character: int, mutation: StringName) -> UpgradeState:
@@ -623,17 +637,19 @@ func _test_catalog_walk() -> void:
 				if not character_ids.has(definition.id):
 					character_ids.append(definition.id)
 				check(state.apply(definition.id), "%s applies" % label)
-	# INSIGHT REWORK (deliberate expected-delta): exactly the eight own combat
-	# cards per character (see COMBAT_CARD_IDS); Dune Sight stays in the
-	# shared catalog pool but is never an ordinary rank, so the walk skips it
-	# (formerly 27 = 8 own + Dune Sight). Same per-rank row/stat checks.
+	# INSIGHT REWORK (deliberate expected-delta): exactly the own combat cards
+	# per character (see COMBAT_CARD_IDS); Dune Sight stays in the shared
+	# catalog pool but is never an ordinary rank, so the walk skips it.
+	# CHARACTER SKILL EXPANSION (deliberate expected-delta): ten per character
+	# and 30 in total, formerly eight and 24. Same per-rank row/stat checks.
 	for character in range(CHARACTERS.count()):
 		var character_definition: CharacterDefinition = CHARACTERS.get_definition(character)
 		var expected_ids: Array = COMBAT_CARD_IDS.get(character, [])
 		var walked: Array = walked_ids.get(character, [])
-		check(expected_ids.size() == 8 and walked == expected_ids,
-			"%s: the walk described exactly its eight own combat cards (%s)" % [character_definition.id, walked])
-	check(covered.size() == 24, "every shipped finite combat card of all three characters was described (%d)" % covered.size())
+		check(expected_ids.size() == OWN_CARDS_PER_CHARACTER and walked == expected_ids,
+			"%s: the walk described exactly its ten own combat cards (%s)" % [character_definition.id, walked])
+	check(covered.size() == OWN_CARDS_PER_CHARACTER * 3,
+		"every shipped finite combat card of all three characters was described (%d)" % covered.size())
 	_check_insight_card_ranks()
 	# Mastery: alone in a test pool it is eligible at once (pool exhausted).
 	var mastery: UpgradeDefinition = UPGRADES.get_definition(&"dune_mastery")

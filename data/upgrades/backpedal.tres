@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="UpgradeDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/definitions/upgrade_definition.gd" id="1_upgrade"]
+
+[resource]
+script = ExtResource("1_upgrade")
+id = &"backpedal"
+display_name = "BACKPEDAL"
+description = "Firing while backing away gives a short burst of walking speed. Walking forward ends it."
+category = 1
+character_tags = PackedStringArray("scattergunner")
+max_rank = 3
+weight = 0.9
+rank_values = {
+"backpedal_bonus": PackedFloat32Array(0.2, 0.3, 0.4)
+}

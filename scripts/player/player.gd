@@ -23,6 +23,48 @@ extends CharacterBody3D
 #   hot_barrel_every > 0       every Nth valid trigger pull is ONE hot salvo
 #   impact_damage > 0          each trigger shares one Heavy Impact budget
 #   soul_harvest_every > 0     every Nth scythe kill: short walk-speed burst
+#   steady_hand_bonus > 0      1 s standing still empowers the next trigger
+#   shrapnel_count > 0         a regular trigger's selected pellets drop shards
+#   backpedal_speed_bonus > 0  a regular trigger while backing away: walk burst
+#   harvest_swing_bonus > 0    a swing hitting 3+ enemies empowers the next one
+#   blood_path_seconds > 0     dash_step feeds the Blood Path (CombatController)
+#
+# ACTION IDS (Character Skill Expansion)
+# Every valid trigger, swing and Sand Step dash gets a new positive id from
+# ONE run-owned counter (_next_action_id): AttackPayload.attack_id and
+# current_dash_id. Physics frames and object ids are never used as attack
+# identities. A Double Blast follow-up keeps its trigger's id.
+#
+# STEADY HAND (stable id steady_hand; Gunslinger)
+# steady_charge counts ACTIVE seconds (physics steps with combat enabled) in
+# which the player wants no ground movement (no move input) and is not in a
+# Sand Step phase. Any move input or dash discards the charge AND a stored
+# readiness. After STEADY_CHARGE_SECONDS the next valid trigger is
+# empowered by +steady_hand_bonus (AttackPayload.make_boosted: added to a
+# Hot Barrel surcharge of the same trigger, never multiplied; before the
+# Split Shot division; no guaranteed crit); firing while charging is
+# allowed and keeps the charge. The empowered trigger consumes it and the
+# charge restarts from zero. Travel discards it.
+#
+# BACKPEDAL (stable id backpedal; Scattergunner)
+# A REGULAR trigger (never the Double Blast follow-up) whose step wants
+# ground movement within BACKPEDAL_MAX_ANGLE of the opposite of the aim
+# (current move input and aim; never knockback, velocity or a teleport)
+# starts a BACKPEDAL_SECONDS walking bonus, at most once per
+# BACKPEDAL_LOCK_SECONDS (no stacking). The bonus applies only while the
+# player keeps backing away: any other step ends it at once. Both timers run
+# on active time only. It is an ADDITIVE walking bonus inside the existing
+# walk composition and cap (walk_multiplier_for); it changes no collision
+# bit, gives no dodge and no invulnerability. Travel ends the bonus; its lock
+# keeps counting only in active time.
+#
+# HARVEST SWING (stable id harvest_swing; Desert Reaper)
+# CombatController.perform_melee reports every swing's DISTINCT direct
+# targets (register_harvest_swing). An unboosted swing with at least 3 stores
+# ONE charge (no stacking); the next swing consumes it at the trigger, hit or
+# miss, and adds +harvest_swing_bonus to its DIRECT damage only. An
+# empowered swing never stores the next charge. Travel discards it; a new
+# run has a new Player.
 #
 # HOT BARREL (run-owned, this Player)
 # hot_barrel_counter counts VALID trigger pulls of a projectile weapon:
@@ -97,6 +139,19 @@ signal melee_requested(origin: Vector3, direction: Vector3, payload: AttackPaylo
 # the arena can re-check enemies that are still overlapping the player.
 signal dash_started(direction: Vector3)
 signal contact_protection_ended
+# Blood Path (CombatController.on_dash_step): one physics step whose phase was
+# DASHING, with the body's position before and after that step's
+# move_and_slide (the ACTUAL movement; walls already applied).
+signal dash_step(dash_id: int, from: Vector3, to: Vector3)
+
+const ShrapnelContext := preload("res://scripts/combat/shrapnel_context.gd")
+# Character Skill Expansion timings (see the header; one source of truth in
+# WeaponStats, shared with the card text).
+const STEADY_CHARGE_SECONDS := WeaponStats.STEADY_CHARGE_SECONDS
+const BACKPEDAL_SECONDS := WeaponStats.BACKPEDAL_SECONDS
+const BACKPEDAL_LOCK_SECONDS := WeaponStats.BACKPEDAL_LOCK_SECONDS
+const BACKPEDAL_MAX_ANGLE := WeaponStats.BACKPEDAL_MAX_ANGLE
+const HARVEST_MIN_TARGETS := WeaponStats.HARVEST_MIN_TARGETS
 
 # SAND STEP TIMING (seconds). The dash itself lasts DASH_DURATION and moves
 # dash_distance units (about 28-34 units/s instead of the normal 8). Contact
@@ -233,6 +288,25 @@ var soul_buff_remaining: float = 0.0
 var soul_buff_multiplier: float = 1.0
 var soul_procs: int = 0
 var soul_kills_counted: int = 0
+
+# ACTION IDS (see header): the last id handed out; 0 = none yet.
+var action_serial: int = 0
+var current_dash_id: int = 0
+# STEADY HAND (see header).
+var steady_charge: float = 0.0
+var steady_ready := false
+var steady_shots: int = 0
+# BACKPEDAL (see header). backpedal_bonus is the bonus of the running burst.
+var backpedal_remaining: float = 0.0
+var backpedal_bonus: float = 0.0
+var backpedal_lock_remaining: float = 0.0
+var backpedal_procs: int = 0
+# HARVEST SWING (see header).
+var harvest_ready := false
+var harvest_charges_stored: int = 0
+var harvest_swings_empowered: int = 0
+# This physics step's DESIRED ground movement (move input; zero while typing).
+var _step_move_direction := Vector3.ZERO
 
 # SAND STEP state. dash_cooldown_remaining counts from the START of a dash.
 var move_phase: MovePhase = MovePhase.NORMAL
@@ -480,6 +554,7 @@ func _physics_process(delta: float) -> void:
 	var move_direction := Vector3(input_direction.x, 0.0, input_direction.y)
 	if move_direction.length_squared() > 0.0001:
 		last_move_direction = move_direction.normalized()
+	_step_move_direction = move_direction
 
 	# Aim even between attacks. A direction of zero means the mouse ray
 	# has no useful intersection, so skip aiming/firing safely in that case.
@@ -499,6 +574,9 @@ func _physics_process(delta: float) -> void:
 	# protected, restore blocking (with overlap release) when it ended.
 	_update_body_collision(delta)
 
+	# Blood Path watches every step that STARTS dashing (the last one may
+	# switch to GRACE below, before its final move_and_slide).
+	var dashing_step := move_phase == MovePhase.DASHING
 	if move_phase == MovePhase.DASHING:
 		# Move by the remaining distance at most, so the dash covers exactly
 		# dash_distance regardless of how physics steps divide its duration.
@@ -509,6 +587,8 @@ func _physics_process(delta: float) -> void:
 		if dash_distance_left <= 0.0001:
 			_end_dash()
 	else:
+		# Backpedal ends at once when this step does not back away.
+		_refresh_backpedal(move_direction, direction)
 		# Walking only: a blessing never touches the dash branch above.
 		var walk_speed := get_walk_speed()
 		velocity.x = input_direction.x * walk_speed
@@ -523,10 +603,14 @@ func _physics_process(delta: float) -> void:
 	# after anything else moved us (travel, discovery or debug placement:
 	# is_on_floor() would be stale there) still resolve fully.
 	var moved_externally := global_position.distance_squared_to(_motion_anchor) > 0.000001
+	var step_start := global_position
 	if velocity.length_squared() > 0.000001 or not is_on_floor() or moved_externally:
 		move_and_slide()
 		_shove_enemy_bodies(intended)
 	_motion_anchor = global_position
+	if dashing_step and current_dash_id > 0:
+		# The ACTUAL movement of this dash step (walls already applied).
+		dash_step.emit(current_dash_id, step_start, global_position)
 	_update_sprite_animation(move_direction, direction)
 
 	if direction != Vector3.ZERO:
@@ -534,6 +618,8 @@ func _physics_process(delta: float) -> void:
 	if not combat_enabled:
 		return
 	_update_soul_harvest(delta)
+	_update_backpedal_timers(delta)
+	_update_steady_hand(delta, move_direction)
 	_update_follow_up(delta)
 	_update_pending_volley(delta)
 	shot_cooldown = maxf(0.0, shot_cooldown - delta)
@@ -646,9 +732,17 @@ func _perform_attack(direction: Vector3) -> void:
 	var stats := upgrades.get_stats()
 	var origin := global_position + Vector3.UP * 0.9
 	var payload := AttackPayload.from_stats(stats)
+	# One unique id per trigger/swing (see ACTION IDS).
+	payload.attack_id = _next_action_id()
 	var sound := weapon.attack_sound
 	match weapon.attack_style:
 		WeaponDefinition.AttackStyle.MELEE_ARC:
+			# Harvest Swing: a stored charge is consumed by THIS swing, hit or
+			# miss (see HARVEST SWING).
+			if harvest_ready and stats.harvest_swing_bonus > 0.0:
+				harvest_ready = false
+				harvest_swings_empowered += 1
+				payload.harvest_bonus = stats.harvest_swing_bonus
 			if stats.whirlwind_every > 0:
 				# Count swings; the Nth one is radial and counts as ONE attack
 				# (one sound, one hit per enemy, one cooldown).
@@ -669,15 +763,33 @@ func _perform_attack(direction: Vector3) -> void:
 				payload.impact = ImpactContext.new(stats.impact_damage)
 			# Hot Barrel: count this valid trigger pull (see HOT BARREL).
 			var salvo := payload
+			var hot := false
 			if stats.hot_barrel_every > 0:
 				hot_barrel_counter += 1
 				if hot_barrel_counter >= stats.hot_barrel_every:
 					hot_barrel_counter = 0
 					hot_salvos += 1
-					salvo = payload.make_empowered(stats)
+					hot = true
 					# A heavier report: the same one shot sound, lower pitch.
 					sound = &""
 					GameAudio.play_sfx(weapon.attack_sound, 0.78)
+			# Steady Hand: a ready charge empowers THIS trigger (see STEADY
+			# HAND); with Hot Barrel both surcharges are added once.
+			var steady := 0.0
+			if steady_ready and stats.steady_hand_bonus > 0.0:
+				steady = stats.steady_hand_bonus
+				steady_ready = false
+				steady_charge = 0.0
+				steady_shots += 1
+			if hot or steady > 0.0:
+				salvo = payload.make_boosted(stats, hot, steady)
+			# Shrapnel Charge: the regular trigger's selected pellets share
+			# one budget; the Double Blast follow-up below never gets one.
+			if stats.shrapnel_count > 0 and stats.shrapnel_fraction > 0.0:
+				salvo.shrapnel = ShrapnelContext.new(payload.attack_id, salvo.projectile_count, stats.shrapnel_count,
+					stats.shrapnel_fraction * payload.reference_damage)
+			# Backpedal: measured on this step's DESIRED movement and aim.
+			_try_start_backpedal(stats, direction)
 			_fire_volley(origin, direction, salvo)
 			# Double Blast: roll only for a primary trigger, only when no
 			# follow-up is already pending. Bounded to one extra volley.
@@ -710,6 +822,9 @@ func _fire_volley(origin: Vector3, direction: Vector3, payload: AttackPayload) -
 	var count := maxi(1, payload.projectile_count)
 	for index in range(count):
 		var angle := _projectile_angle(index, count, payload.spread_degrees)
+		if payload.shrapnel != null:
+			# The pellet index the CombatController may grant a shard ticket.
+			payload.shrapnel.begin_pellet(index)
 		shot_requested.emit(origin, direction.rotated(Vector3.UP, angle), payload, _roll_critical(payload))
 
 
@@ -835,6 +950,8 @@ func request_dash(direction: Vector3) -> bool:
 	dash_time_remaining = DASH_DURATION + DASH_TIME_MARGIN
 	dash_cooldown_remaining = stats.dash_cooldown
 	dash_count += 1
+	# A new dash identity for Blood Path's per-dash hit lists (ACTION IDS).
+	current_dash_id = _next_action_id()
 	_set_move_phase(MovePhase.DASHING)
 	GameAudio.play_sfx(&"sand_step")
 	dash_started.emit(dash_direction)
@@ -850,7 +967,11 @@ func cancel_transient_actions() -> void:
 	#              pump cue, a running Sand Step dash/grace (the physical move)
 	#              and the current velocity
 	#   preserved  shot_cooldown, dash_cooldown_remaining, ranks, the
-	#              Whirlwind swing counter, blessing multipliers, RNG
+	#              Whirlwind swing counter, blessing multipliers, RNG,
+	#              the Backpedal lock (it keeps counting in active time)
+	#   cleared    (Character Skill Expansion) the Steady Hand charge and
+	#              readiness, a stored Harvest Swing charge and a running
+	#              Backpedal burst
 	# Ending the dash goes through _set_move_phase(), so the normal
 	# contact_protection_ended signal fires; the arena ignores it outside
 	# PLAYING, and the arrival protection covers the first seconds anyway.
@@ -858,6 +979,10 @@ func cancel_transient_actions() -> void:
 	pending_volley_direction = Vector3.ZERO
 	pending_volley_remaining = -1.0
 	follow_up_remaining = -1.0
+	steady_charge = 0.0
+	steady_ready = false
+	harvest_ready = false
+	_end_backpedal()
 	if move_phase != MovePhase.NORMAL:
 		_set_move_phase(MovePhase.NORMAL)
 	dash_direction = Vector3.ZERO
@@ -1139,13 +1264,22 @@ func get_walk_multiplier() -> float:
 func walk_multiplier_for(mutation_move: float) -> float:
 	# The ONE walking composition, used by the live value above AND by the
 	# mutation card previews for a HYPOTHETICAL mutation walking factor: the
-	# active walking blessing (Swift Sands) and an active Soul Harvest burst
+	# active walking blessing (Swift Sands) and the temporary walking perks
 	# under MAX_WALK_MULTIPLIER, exactly as gameplay applies them. Read-only:
 	# no blessing, burst, timer or rank is touched.
+	# Temporary perks are ADDED to each other (Soul Harvest's x1.25 is +0.25,
+	# an active Backpedal adds its bonus), then applied once to the base and
+	# capped: with Soul Harvest alone this is exactly base x soul_mult as
+	# before; a value already above the cap from blessing/identity is kept.
 	var clean := mutation_move if is_finite(mutation_move) and mutation_move > 0.0 else 1.0
 	var base := blessing_move_multiplier * clean
+	var extra := 0.0
 	if soul_buff_remaining > 0.0 and soul_buff_multiplier > 1.0:
-		return minf(base * soul_buff_multiplier, maxf(base, MAX_WALK_MULTIPLIER))
+		extra += soul_buff_multiplier - 1.0
+	if is_backpedal_active():
+		extra += backpedal_bonus
+	if extra > 0.0:
+		return minf(base * (1.0 + extra), maxf(base, MAX_WALK_MULTIPLIER))
 	return base
 
 
@@ -1190,6 +1324,112 @@ func _update_soul_harvest(delta: float) -> void:
 	if soul_buff_remaining <= 0.0:
 		soul_buff_multiplier = 1.0
 		_refresh_body_visual()
+
+
+# ----------------------------------------------- character skill expansion --
+
+func _next_action_id() -> int:
+	# See ACTION IDS: unique, positive, increasing within this run's Player.
+	action_serial += 1
+	return action_serial
+
+
+func _update_steady_hand(delta: float, move_direction: Vector3) -> void:
+	# Active time only (called after the combat_enabled gate). See STEADY HAND.
+	var stats := upgrades.get_stats()
+	if stats.steady_hand_bonus <= 0.0:
+		steady_charge = 0.0
+		steady_ready = false
+		return
+	if move_direction.length_squared() > 0.0001 or move_phase != MovePhase.NORMAL:
+		# Moving or a Sand Step phase discards the charge and the readiness.
+		steady_charge = 0.0
+		steady_ready = false
+		return
+	if steady_ready:
+		return
+	steady_charge = minf(STEADY_CHARGE_SECONDS, steady_charge + maxf(delta, 0.0))
+	if steady_charge >= STEADY_CHARGE_SECONDS - 0.000001:
+		steady_ready = true
+
+
+func is_steady_hand_ready() -> bool:
+	return steady_ready and upgrades.get_stats().steady_hand_bonus > 0.0
+
+
+func get_steady_hand_progress() -> float:
+	# 0..1 of the stand-still charge (HUD).
+	if steady_ready:
+		return 1.0
+	return clampf(steady_charge / STEADY_CHARGE_SECONDS, 0.0, 1.0)
+
+
+static func is_backpedal_direction(move_direction: Vector3, aim_direction: Vector3) -> bool:
+	# Backing away: the DESIRED ground movement lies within BACKPEDAL_MAX_ANGLE
+	# of the opposite of the aim (horizontal plane).
+	var move := Vector3(move_direction.x, 0.0, move_direction.z)
+	var aim := Vector3(aim_direction.x, 0.0, aim_direction.z)
+	if move.length_squared() < 0.0001 or aim.length_squared() < 0.0001:
+		return false
+	return move.normalized().dot(-aim.normalized()) >= cos(deg_to_rad(BACKPEDAL_MAX_ANGLE)) - 0.0001
+
+
+func _try_start_backpedal(stats: WeaponStats, aim_direction: Vector3) -> bool:
+	# A REGULAR trigger only (never the Double Blast follow-up). See BACKPEDAL.
+	if stats.backpedal_speed_bonus <= 0.0 or backpedal_lock_remaining > 0.0 or move_phase != MovePhase.NORMAL:
+		return false
+	if not is_backpedal_direction(_step_move_direction, aim_direction):
+		return false
+	backpedal_remaining = BACKPEDAL_SECONDS
+	backpedal_bonus = stats.backpedal_speed_bonus
+	backpedal_lock_remaining = BACKPEDAL_LOCK_SECONDS
+	backpedal_procs += 1
+	return true
+
+
+func _refresh_backpedal(move_direction: Vector3, aim_direction: Vector3) -> void:
+	# Before this step's walking velocity: a step that does not back away
+	# (forward, sideways, standing) ends the burst at once.
+	if backpedal_remaining > 0.0 and not is_backpedal_direction(move_direction, aim_direction):
+		_end_backpedal()
+
+
+func _update_backpedal_timers(delta: float) -> void:
+	# Active time only (called after the combat_enabled gate).
+	var step := maxf(delta, 0.0)
+	if backpedal_lock_remaining > 0.0:
+		backpedal_lock_remaining = maxf(0.0, backpedal_lock_remaining - step)
+	if backpedal_remaining > 0.0:
+		backpedal_remaining = maxf(0.0, backpedal_remaining - step)
+		if backpedal_remaining <= 0.0:
+			_end_backpedal()
+
+
+func _end_backpedal() -> void:
+	backpedal_remaining = 0.0
+	backpedal_bonus = 0.0
+
+
+func is_backpedal_active() -> bool:
+	# Walking bonus only while armed and the player may act (a disarmed
+	# player, e.g. in the secured finale, gets no burst).
+	return backpedal_remaining > 0.0 and backpedal_bonus > 0.0 and combat_enabled
+
+
+func register_harvest_swing(direct_targets: int, empowered: bool) -> bool:
+	# CombatController.perform_melee, once per swing. Returns true when this
+	# swing stored the (single) charge. See HARVEST SWING.
+	if upgrades.get_stats().harvest_swing_bonus <= 0.0 or empowered or harvest_ready:
+		return false
+	if direct_targets < HARVEST_MIN_TARGETS:
+		return false
+	harvest_ready = true
+	harvest_charges_stored += 1
+	return true
+
+
+func is_harvest_swing_ready() -> bool:
+	return harvest_ready and upgrades.get_stats().harvest_swing_bonus > 0.0
 
 
 func get_attack_interval_floor() -> float:

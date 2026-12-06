@@ -69,9 +69,27 @@ extends RefCounted
 # reference shared on purpose by every pellet, Pierce hit and the Double Blast
 # follow-up of ONE trigger, so the "at most 3 impacts per trigger" rule holds
 # across all of them. Every numeric field above remains a frozen snapshot.
+# Shrapnel Charge's per-trigger pellet selection (`shrapnel`, scripts/combat/
+# shrapnel_context.gd) is the second one; it is attached to the trigger's
+# primary salvo ONLY and never copied, so a Double Blast follow-up never
+# leaves shards.
+#
+# CHARACTER SKILL EXPANSION (frozen with the snapshot)
+#   attack_id         the Player's unique action id of this trigger/swing
+#                     (never a physics frame or an object id). A Double Blast
+#                     follow-up keeps its trigger's id (one trigger).
+#   reference_damage  WeaponStats.reference_volley() at the trigger: the
+#                     noncritical normal budget BEFORE temporary overloads.
+#                     make_boosted() never changes it, so Hot Barrel, Steady
+#                     Hand and Harvest Swing never enter secondary damage.
+#   powder_*          the Powder Mark allowance of this trigger (0 = none)
+#   steady_bonus      Steady Hand's additive bonus applied to THIS salvo
+#   harvest_bonus     Harvest Swing's bonus on this swing's DIRECT damage
+#                     (CombatController.perform_melee; never on its bleed)
 # ---------------------------------------------------------------------------
 
 const ImpactContext := preload("res://scripts/combat/impact_context.gd")
+const ShrapnelContext := preload("res://scripts/combat/shrapnel_context.gd")
 
 # Chained hits never fall below this much damage (see header).
 const CHAIN_DAMAGE_FLOOR := 1.0
@@ -120,6 +138,15 @@ var bleed_spread_radius: float = 0.0
 var near_radius: float = 0.0
 var near_damage: float = 1.0
 var far_damage: float = 1.0
+# Character Skill Expansion (see the header).
+var attack_id: int = 0
+var reference_damage: float = 0.0
+var powder_mark_fraction: float = 0.0
+var powder_mark_radius: float = 0.0
+var steady_bonus: float = 0.0
+var harvest_bonus: float = 0.0
+# Shrapnel Charge pellet selection of the primary salvo (or null).
+var shrapnel: ShrapnelContext = null
 
 
 static func from_stats(stats: WeaponStats) -> AttackPayload:
@@ -151,15 +178,21 @@ static func from_stats(stats: WeaponStats) -> AttackPayload:
 	payload.near_radius = stats.near_radius
 	payload.near_damage = stats.near_damage if stats.near_radius > 0.0 else stats.damage
 	payload.far_damage = stats.far_damage if stats.near_radius > 0.0 else stats.damage
+	payload.reference_damage = stats.reference_volley()
+	payload.powder_mark_fraction = stats.powder_mark_fraction
+	payload.powder_mark_radius = stats.powder_mark_radius
 	return payload
 
 
+# `shrapnel`, `steady_bonus` and `harvest_bonus` are deliberately NOT copied:
+# they belong to one specific salvo/swing (see the header).
 const _COPIED := ["damage", "damage_scale", "crit_multiplier", "execute_threshold", "execute_damage_mult",
 	"knockback", "crit_chance", "projectile_count", "spread_degrees",
 	"projectile_speed", "projectile_lifetime", "pierce", "pierce_damage_keep", "ricochet",
 	"ricochet_range", "ricochet_damage_keep", "reach", "arc_degrees", "is_whirlwind", "bleed_stacks",
 	"bleed_fraction", "bleed_duration", "bleed_spread_targets", "bleed_spread_radius", "impact",
-	"near_radius", "near_damage", "far_damage"]
+	"near_radius", "near_damage", "far_damage", "attack_id", "reference_damage", "powder_mark_fraction",
+	"powder_mark_radius"]
 
 
 func _copy() -> AttackPayload:
@@ -189,15 +222,34 @@ func make_empowered(stats: WeaponStats) -> AttackPayload:
 	# Shot fan still divides it across its actual projectiles. Speed uses the
 	# bounded special allowance and the lifetime keeps the ordinary range.
 	# The ordinary payload (and any Double Blast built from it) is untouched.
+	return make_boosted(stats, true, 0.0)
+
+
+func make_boosted(stats: WeaponStats, hot: bool, steady: float) -> AttackPayload:
+	# ONE temporary overload of a whole trigger (Hot Barrel and/or Steady
+	# Hand). Both surcharges are ADDED to the same normal shot, never
+	# multiplied with each other:
+	#   factor = 1 + (hot_damage_mult - 1 if hot) + steady
+	# e.g. base 1, Hot Barrel +100 % and Steady Hand rank 3 +100 % -> 3 (not
+	# 4). The factor scales the per-projectile damage, so the TOTAL budget is
+	# scaled BEFORE the existing Split Shot division, and crit / execute /
+	# chain falloff still follow in hit_damage(). reference_damage stays the
+	# unboosted budget. Only a Hot Barrel salvo gets the hot speed, lifetime
+	# and fire trail; Steady Hand changes no spread, speed or crit chance.
 	var copy := _copy()
-	if stats == null or stats.hot_barrel_every <= 0:
-		return copy
-	copy.damage = damage * stats.hot_damage_mult
-	copy.near_damage = near_damage * stats.hot_damage_mult
-	copy.far_damage = far_damage * stats.hot_damage_mult
-	copy.projectile_speed = stats.hot_projectile_speed
-	copy.projectile_lifetime = stats.hot_projectile_lifetime
-	copy.empowered = true
+	var use_hot := hot and stats != null and stats.hot_barrel_every > 0
+	var extra := clampf(steady, 0.0, WeaponStats.HARD_MAX_STEADY_BONUS) if is_finite(steady) else 0.0
+	var factor := 1.0 + extra
+	if use_hot:
+		factor += stats.hot_damage_mult - 1.0
+	copy.damage = damage * factor
+	copy.near_damage = near_damage * factor
+	copy.far_damage = far_damage * factor
+	copy.steady_bonus = extra
+	if use_hot:
+		copy.projectile_speed = stats.hot_projectile_speed
+		copy.projectile_lifetime = stats.hot_projectile_lifetime
+		copy.empowered = true
 	return copy
 
 

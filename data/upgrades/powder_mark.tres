@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="UpgradeDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/definitions/upgrade_definition.gd" id="1_upgrade"]
+
+[resource]
+script = ExtResource("1_upgrade")
+id = &"powder_mark"
+display_name = "POWDER MARK"
+description = "Three hits from different shots mark an enemy. A marked enemy explodes when your weapon kills it."
+category = 0
+character_tags = PackedStringArray("gunslinger")
+max_rank = 3
+weight = 0.9
+rank_values = {
+"powder_fraction": PackedFloat32Array(0.6, 0.9, 1.2),
+"powder_radius": PackedFloat32Array(1.5, 1.75, 2.0)
+}

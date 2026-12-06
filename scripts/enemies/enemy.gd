@@ -28,6 +28,11 @@ extends CharacterBody3D
 # an exact per-tick schedule with its own tick timer, so the remaining tick
 # count and timing are conserved). Inherited ticks are attributed
 # INHERITED_BLEED: they never spread again and never count as a scythe kill.
+# Blood Path (scripts/combat/blood_trail.gd) activates on ANY active bleed
+# (has_active_bleed) and may append whole ticks to the PRIMARY stacks
+# (extend_primary_bleed) and to INHERITED entries (extend_inherited_bleed):
+# same tick damage, no restart, remaining time capped at the normal duration
+# + 2 s. An inherited entry stays inherited (INHERITED_BLEED, no spread).
 #
 # DAMAGE ATTRIBUTION (scripts/combat/damage_source.gd)
 # take_attributed_hit(damage, kind) is take_hit() plus an explicit source
@@ -1239,6 +1244,114 @@ func flash_bleed_transfer() -> void:
 
 func get_bleed_stack_count() -> int:
 	return bleed_stacks.size()
+
+
+func has_primary_bleed() -> bool:
+	# Active PRIMARY stacks (the scythe's own bleed). Blood Path asks
+	# has_active_bleed(), which also accepts inherited spread bleed.
+	return not is_dead and not bleed_stacks.is_empty()
+
+
+func get_primary_bleed_remaining() -> float:
+	# Seconds until the LAST primary tick lands (0 without primary bleed).
+	var longest := 0
+	for stack in bleed_stacks:
+		longest = maxi(longest, int(stack["ticks_left"]))
+	if longest <= 0:
+		return 0.0
+	return clampf(bleed_tick_timer, 0.0, BLEED_TICK_INTERVAL) + float(longest - 1) * BLEED_TICK_INTERVAL
+
+
+func extend_primary_bleed(seconds: float, max_remaining: float) -> bool:
+	# BLOOD PATH (scripts/combat/blood_trail.gd): lengthen the EXISTING
+	# primary bleed by whole ticks at the SAME per-tick damage (normal tick
+	# strength, no restart, the shared tick timer is untouched). Every stack's
+	# remaining time is capped at max_remaining (normal duration + 2 s), and a
+	# stack is never shortened, so repeated dashes cannot add bleed without
+	# end. Returns true when at least one stack gained a tick. Refused while
+	# untargetable (bleed is suspended then) or without primary bleed.
+	if is_dead or not can_take_damage() or bleed_stacks.is_empty():
+		return false
+	if not is_finite(seconds) or seconds <= 0.0 or not is_finite(max_remaining):
+		return false
+	var extra := roundi(seconds / BLEED_TICK_INTERVAL)
+	if extra <= 0:
+		return false
+	var timer := clampf(bleed_tick_timer, 0.0, BLEED_TICK_INTERVAL)
+	var cap := 1 + floori((max_remaining - timer) / BLEED_TICK_INTERVAL + 0.0001)
+	var changed := false
+	for stack in bleed_stacks:
+		var ticks := int(stack["ticks_left"])
+		var target := mini(ticks + extra, maxi(ticks, mini(cap, MAX_INHERITED_TICKS)))
+		if target > ticks:
+			stack["ticks_left"] = target
+			changed = true
+	return changed
+
+
+func has_inherited_bleed() -> bool:
+	# INHERITED (spread) bleed with at least one tick still owed.
+	if is_dead:
+		return false
+	for entry in inherited_bleed:
+		if int(entry["index"]) < (entry["schedule"] as PackedFloat64Array).size():
+			return true
+	return false
+
+
+func has_active_bleed() -> bool:
+	# Blood Path's "already bleeding": PRIMARY stacks OR inherited spread
+	# bleed that still owes ticks. Which kind it is never changes here.
+	return has_primary_bleed() or has_inherited_bleed()
+
+
+func get_inherited_bleed_seconds() -> float:
+	# Seconds until the LAST inherited tick lands (0 without inherited bleed).
+	var longest := 0.0
+	for entry in inherited_bleed:
+		var left := (entry["schedule"] as PackedFloat64Array).size() - int(entry["index"])
+		if left > 0:
+			longest = maxf(longest, clampf(float(entry["timer"]), 0.0, BLEED_TICK_INTERVAL)
+				+ float(left - 1) * BLEED_TICK_INTERVAL)
+	return longest
+
+
+func extend_inherited_bleed(seconds: float, max_remaining: float) -> bool:
+	# BLOOD PATH on an enemy that bleeds from a Bleeding Edge SPREAD: every
+	# inherited entry gets whole extra ticks at the damage of its LAST owed
+	# tick (same tick strength, its own timer untouched). Its remaining time
+	# is capped at max_remaining (normal duration + 2 s) and at
+	# MAX_INHERITED_TICKS, and never shortened. The entry stays INHERITED: it
+	# deals INHERITED_BLEED (secondary, no proc), never becomes a PRIMARY
+	# stack, never gains a spread allowance and never adds an entry. The
+	# already dealt prefix is dropped, so memory stays bounded.
+	if is_dead or not can_take_damage() or inherited_bleed.is_empty():
+		return false
+	if not is_finite(seconds) or seconds <= 0.0 or not is_finite(max_remaining):
+		return false
+	var extra := roundi(seconds / BLEED_TICK_INTERVAL)
+	if extra <= 0:
+		return false
+	var changed := false
+	for entry in inherited_bleed:
+		var schedule: PackedFloat64Array = entry["schedule"]
+		var index := int(entry["index"])
+		var left := schedule.size() - index
+		if left <= 0:
+			continue
+		var timer := clampf(float(entry["timer"]), 0.0, BLEED_TICK_INTERVAL)
+		var cap := mini(1 + floori((max_remaining - timer) / BLEED_TICK_INTERVAL + 0.0001), MAX_INHERITED_TICKS)
+		var target := mini(left + extra, maxi(left, cap))
+		if target <= left:
+			continue
+		var tick := schedule[schedule.size() - 1]
+		var kept := schedule.slice(index)
+		for _added in range(target - left):
+			kept.append(tick)
+		entry["schedule"] = kept
+		entry["index"] = 0
+		changed = true
+	return changed
 
 
 func _update_bleed(delta: float) -> void:
