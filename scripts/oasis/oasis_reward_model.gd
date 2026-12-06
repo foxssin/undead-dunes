@@ -611,6 +611,13 @@ static func preview_msg(definition: BlessingDefinition, context: Dictionary) -> 
 		var damage := float(context["damage"])
 		return LocText.msg("Damage per hit {before} -> {after}",
 			{"before": LocText.number(damage, 2, 2), "after": LocText.number(damage * definition.get_multiplier(), 2, 2)})
+	if definition.kind == BlessingDefinition.KIND_HIT_IMMUNITY and context.has("hit_immunity"):
+		# "before" is the UNBLESSED composed value (base + mutation offsets);
+		# the addition is applied once on top, exactly like RunState.
+		var immunity := float(context["hit_immunity"])
+		var added := definition.sanitized().immunity_seconds
+		return LocText.msg("Hit immunity after an accepted hit {before}s -> {after}s",
+			{"before": LocText.number(immunity, 0, 1), "after": LocText.number(immunity + added, 0, 1)})
 	return {}
 
 
@@ -624,6 +631,8 @@ static func detail_msg(definition: BlessingDefinition, state: RunState) -> Dicti
 		return LocText.msg("Infection and hit penalties still apply. No time limit.")
 	if definition.kind == BlessingDefinition.KIND_SHARD_XP:
 		return LocText.msg("Only shards collected while it lasts; not chests or levels")
+	if definition.kind == BlessingDefinition.KIND_HIT_IMMUNITY:
+		return LocText.msg("Only after hits that land; infection and hit penalties still apply")
 	return {}
 
 

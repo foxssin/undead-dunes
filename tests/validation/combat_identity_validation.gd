@@ -149,10 +149,16 @@ func revealed(arena: Node) -> Node:
 	var shelter := arena.get_node("Encounters/ForgottenShelter") as Node
 	shelter.phase = (load("res://scripts/challenges/identity_encounter.gd") as GDScript).Phase.DORMANT
 	shelter.appear_at = arena.elapsed_time
+	# ABANDONED CARAVAN patch (deliberate): the reveal probes the real world
+	# under a bounded per-frame budget (a few frames at most) and the wreck is
+	# solid, so the player stands at its walkable approach point.
 	paused = true
-	arena.advance_frame(0.05)
+	for _attempt in range(8):
+		arena.advance_frame(0.05)
+		if bool(shelter.is_site_visible()):
+			break
 	paused = false
-	arena.player.global_position = shelter.site_point + Vector3(0.0, 0.0, 1.4)
+	arena.player.global_position = shelter.get_approach_point()
 	root.gui_release_focus()
 	await frames(3)
 	return shelter
@@ -192,12 +198,16 @@ func _test_keyboard() -> void:
 	menu.choices[0].grab_focus()
 	await tap_key(KEY_ENTER)
 	await frames(3)
-	check(int(arena.flow_state) == FLOW_PLAYING and shelter.model.completed and int(shelter.rewards_granted) == 1,
-		"Enter on Accept claims the blessing once and resumes play")
+	# ABANDONED CARAVAN patch (deliberate): Accept STARTS the identity route
+	# (nothing granted); the reward follows a genuine route success.
+	check(int(arena.flow_state) == FLOW_PLAYING and shelter.model.started and not shelter.model.completed
+		and int(shelter.routes_started) == 1 and int(shelter.rewards_granted) == 0,
+		"Enter on Accept starts the route once, grants nothing and resumes play")
 	check(bool(gi.is_suppressed(&"interact")) or not Input.is_action_pressed(&"interact"),
 		"the button that closed the card cannot act in gameplay until released")
 	await tap_key(KEY_E)
-	check(int(arena.flow_state) == FLOW_PLAYING, "a claimed shelter does not reopen")
+	check(int(arena.flow_state) == FLOW_PLAYING and int(shelter.routes_started) == 1,
+		"a started caravan does not reopen its card")
 
 
 func _test_mouse() -> void:
@@ -255,10 +265,11 @@ func _test_language_and_layout() -> void:
 	var presents: int = menu.present_count
 	gl.set_locale_now("de")
 	await frames(2)
-	check(menu.heading.text == "DER VERGESSENE UNTERSCHLUPF", "German re-renders the heading live (%s)" % menu.heading.text)
+	# ABANDONED CARAVAN patch (deliberate rename of the visible name).
+	check(menu.heading.text == "DAS VERLASSENE KARAWANENWRACK", "German re-renders the heading live (%s)" % menu.heading.text)
 	gl.set_locale_now("pl")
 	await frames(2)
-	check(menu.heading.text == "ZAPOMNIANE SCHRONIENIE", "Polish re-renders the heading live (%s)" % menu.heading.text)
+	check(menu.heading.text == "PORZUCONY WRAK KARAWANY", "Polish re-renders the heading live (%s)" % menu.heading.text)
 	check(shelter.model.token == token and int(menu.present_count) == presents and not shelter.model.completed,
 		"a language switch never rerolls, re-presents or rewards")
 	gl.set_locale_now("en")

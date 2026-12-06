@@ -63,8 +63,11 @@ extends RefCounted
 #          identity Ward's replacement value (extend_hit_immunity, clamped to
 #          MAX_REWARD_IMMUNITY) when a ward protects that same hit;
 #       2. + the owned mutations' hit_immunity_add (Scar Armour +1 s), once;
+#       2b. + the active blessing's hit-immunity addition (Kept Lantern +1 s,
+#          pushed by the blessing owner: set_blessing_hit_immunity_add), once;
 #       3. immunity = max(running, result). It is SET per hit, never added to
 #          a running immunity, so repeated hits cannot stack it.
+#     Example: 2 s + Scar Armour 1 s + Kept Lantern 1 s = 4 s.
 #     Heal immunity (collect_cure) and arrival protection are not hits and
 #     are unchanged.
 #   - follow-up hit loss = max(0, rules.extra_hit_penalty_seconds + sum of
@@ -145,8 +148,14 @@ const MAX_ARRIVAL_PROTECTION := 5.0
 # Upper bound of a reward's healing immunity (collect_cure override) and of a
 # ward's per-hit immunity (extend_hit_immunity), see OASIS REWARD HOOKS.
 const MAX_REWARD_IMMUNITY := 6.0
+# Upper bound of the blessing's accepted-hit immunity addition (step 2b).
+const MAX_BLESSING_IMMUNITY_ADD := 2.0
 
 var rules: RunRules
+# ACCEPTED-HIT IMMUNITY ORDER step 2b: a DERIVED value pushed by the blessing
+# owner (OasisController) whenever the slot changes; 0 without a blessing.
+# Never stored in snapshots (the slot itself is the source of truth).
+var blessing_hit_immunity_add: float = 0.0
 # Identity survives healing and area travel, but belongs to this run only.
 var mutations := MutationState.new()
 # Persistent perception/ledger within this run, not a second death timer.
@@ -389,8 +398,25 @@ func get_extra_hit_penalty() -> float:
 
 
 func get_hit_immunity() -> float:
-	# The normal accepted-hit immunity: rules + Scar Armour (2 + 1 = 3 s).
+	# The normal accepted-hit immunity: rules + Scar Armour + Kept Lantern
+	# (2 + 1 + 1 = 4 s; see ACCEPTED-HIT IMMUNITY ORDER).
+	return maxf(0.0, rules.hit_immunity_seconds + hit_immunity_offset())
+
+
+func get_unblessed_hit_immunity() -> float:
+	# The same composition without the blessing (card previews: "before").
 	return maxf(0.0, rules.hit_immunity_seconds + mutations.hit_immunity_bonus())
+
+
+func hit_immunity_offset() -> float:
+	# Steps 2 and 2b of the ACCEPTED-HIT IMMUNITY ORDER, each added once.
+	return mutations.hit_immunity_bonus() + blessing_hit_immunity_add
+
+
+func set_blessing_hit_immunity_add(seconds: float) -> void:
+	# Pushed by the blessing owner (OasisController._apply_blessing_modifiers);
+	# invalid values are neutral. A running immunity is never rewritten.
+	blessing_hit_immunity_add = clampf(seconds, 0.0, MAX_BLESSING_IMMUNITY_ADD) if is_finite(seconds) else 0.0
 
 
 func collect_cure(heal_immunity_seconds: float = -1.0) -> StringName:
@@ -460,7 +486,9 @@ func extend_hit_immunity(seconds: float) -> float:
 	# (ACCEPTED-HIT IMMUNITY ORDER): ward 4 s + 1 s = 5 s, never 2 + 1 + 4.
 	if expired or not is_finite(seconds) or seconds <= 0.0:
 		return immunity_remaining
-	var granted := clampf(seconds, 0.0, MAX_REWARD_IMMUNITY) + mutations.hit_immunity_bonus()
+	# The blessing's addition is 0 here in practice: a ward and the Kept
+	# Lantern share the ONE blessing slot and can never be active together.
+	var granted := clampf(seconds, 0.0, MAX_REWARD_IMMUNITY) + hit_immunity_offset()
 	immunity_remaining = maxf(immunity_remaining, granted)
 	return immunity_remaining
 

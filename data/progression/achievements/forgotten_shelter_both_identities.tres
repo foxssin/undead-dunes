@@ -6,7 +6,7 @@
 script = ExtResource("1_achievement")
 id = &"forgotten_shelter_both_identities"
 display_name = "Two Ways Home"
-description = "Accept the Forgotten Shelter's blessing once as a Human and once after mutating, in separate runs."
+description = "Complete the Abandoned Caravan once as a Human and once after mutating, in separate runs."
 metric = &"forgotten_shelter_identities"
 goal = 2
 prerequisites = Array[StringName]([&"forgotten_shelter_found"])

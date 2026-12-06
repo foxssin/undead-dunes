@@ -654,10 +654,17 @@ func _reveal_shelter(arena: Node) -> Node:
 	var shelter := arena.get_node("Encounters/ForgottenShelter") as Node
 	shelter.phase = (load("res://scripts/challenges/identity_encounter.gd") as GDScript).Phase.DORMANT
 	shelter.appear_at = arena.elapsed_time
+	# ABANDONED CARAVAN patch (deliberate): the reveal probes the real world
+	# under a bounded per-frame query budget (a few frames at most), and the
+	# wreck is solid, so the player stands at its walkable approach point
+	# (in reach, never inside the obstacle box) instead of site + 1.4 m.
 	paused = true
-	arena.advance_frame(0.05)
+	for _attempt in range(8):
+		arena.advance_frame(0.05)
+		if bool(shelter.is_site_visible()):
+			break
 	paused = false
-	arena.player.global_position = shelter.site_point + Vector3(0.0, 0.0, 1.4)
+	arena.player.global_position = shelter.get_approach_point()
 	root.gui_release_focus()
 	await frames(3)
 	return shelter
@@ -668,7 +675,7 @@ func _test_shelter_prompt() -> void:
 	use_engine("dead_circumflex")
 	var arena: Node = await new_arena(GUNSLINGER)
 	var shelter: Node = await _reveal_shelter(arena)
-	check(bool(shelter.is_site_visible()), "the real Forgotten Shelter is revealed")
+	check(bool(shelter.is_site_visible()), "the real Abandoned Caravan is revealed")
 	var prompt: WorldPrompt = shelter.get_prompt()
 	var label: Label3D = shelter._hint_label
 	check(prompt != null and prompt.visible and label.visible, "in reach: the world prompt and the name label show")
@@ -730,7 +737,7 @@ func _test_shelter_prompt() -> void:
 	arena.player.global_position = site + Vector3(0.0, 0.0, 30.0)
 	await frames(3)
 	check(not prompt.visible and not label.visible, "far away: nothing shows")
-	arena.player.global_position = site + Vector3(0.0, 0.0, 1.4)
+	arena.player.global_position = shelter.get_approach_point()
 	await frames(3)
 	check(prompt.visible, "back in reach: the glyph returns")
 	var schedule: Variant = arena.bosses.schedule
@@ -747,13 +754,14 @@ func _test_shelter_prompt() -> void:
 	check(int(shelter.offers_opened) == 0 and int(arena.flow_state) == FLOW_PLAYING, "standing in reach never opens the card")
 	# One E with a chest beside: only the chest opens.
 	var chests: Node = arena.reward_chests
-	var point: Vector3 = site + Vector3(1.5, 0.0, 0.0)
+	var stand: Vector3 = shelter.get_approach_point()
+	var point: Vector3 = stand + Vector3(0.6, 0.0, 0.6)
 	var chest_id: int = chests.model.reserve("prompts:shelter", &"test", arena.get_area_id(), point,
 		{"cures": 1, "cure_source": &"boss"})
 	if chest_id > 0 and chests.model.mark_placed(chest_id, point):
 		chests._build_node(chest_id, point)
 	arena.run_state.cures = 0
-	arena.player.global_position = site + Vector3(0.75, 0.0, 1.0)
+	arena.player.global_position = stand
 	await frames(3)
 	check(bool(shelter.is_player_in_reach()) and chests.select_target() == chest_id and prompt.visible,
 		"chest and shelter both in reach; the shelter glyph shows")
@@ -773,15 +781,20 @@ func _test_shelter_prompt() -> void:
 	check(int(arena.flow_state) == FLOW_PLAYING and not shelter.model.completed and int(shelter.offers_opened) == 1,
 		"Leave: back to play, nothing consumed, no second card")
 	check(prompt.visible, "after Leave the glyph is offered again")
-	# Claim hides the prompt for the rest of the run.
+	# Accepting starts the route and hides the card prompt for the rest of the
+	# run. ABANDONED CARAVAN patch (deliberate): Accept now STARTS a route
+	# (model.started, nothing granted); completion and the reward chest follow
+	# only a genuine route success (tests/regression/abandoned_caravan.gd).
 	await tap_key(KEY_E)
 	check(int(arena.flow_state) == FLOW_ENCOUNTER, "the card reopens")
 	await seconds(0.45)
 	shelter.choose(shelter.model.token, &"accept")
 	await frames(4)
-	check(shelter.model.completed and int(shelter.rewards_granted) == 1 and int(arena.flow_state) == FLOW_PLAYING,
-		"Accept claims once")
-	check(not prompt.visible and not label.text.contains("["), "a claimed shelter shows no interaction glyph")
+	check(shelter.model.started and not shelter.model.completed and int(shelter.routes_started) == 1
+		and int(shelter.rewards_granted) == 0 and int(arena.flow_state) == FLOW_PLAYING,
+		"Accept starts the route once and grants nothing")
+	check(not prompt.visible and not label.text.contains("["), "a started route shows no card interaction glyph")
 	await tap_key(KEY_E)
-	check(int(arena.flow_state) == FLOW_PLAYING and int(shelter.rewards_granted) == 1, "no further card or reward")
+	check(int(arena.flow_state) == FLOW_PLAYING and int(shelter.routes_started) == 1 and int(shelter.offers_opened) == 2,
+		"no further card, start or reward")
 	use_engine("clean")

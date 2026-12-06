@@ -12,7 +12,8 @@ extends RunModal
 #   blessings  BlessingState: the one blessing slot (time- or charge-based).
 #              Its derived values are PUSHED to their consumers whenever the
 #              slot changes (_apply_blessing_modifiers): Player walk/attack/
-#              damage, the shard ledger's collection bonus source; the run
+#              damage, RunState's accepted-hit immunity addition (Kept
+#              Lantern), the shard ledger's collection bonus source; the run
 #              loop asks infection_delta() (Steady Pulse) and the hit
 #              pipeline calls on_hit_accepted() (Oasis Ward)
 #   the oasis HUD rows, the oasis edge arrow and the claim counters
@@ -381,6 +382,7 @@ func _live_context() -> Dictionary:
 		"interval_floor": player.get_attack_interval_floor(),
 		"walk_speed": player.movement_speed * run_state.mutations.multiplier(&"move_multiplier"),
 		"damage": stats.damage,
+		"hit_immunity": run_state.get_unblessed_hit_immunity(),
 		"site": field.get_site_position(),
 		"can_deposit": shards != null and shards.can_deposit(),
 		"ground_cure_room": cures != null and cures.can_place_oasis_cure(),
@@ -415,6 +417,8 @@ func _apply_blessing_modifiers() -> void:
 	# Push the CURRENT derived values (neutral when no blessing is active).
 	player.set_blessing_modifiers(blessings.get_move_multiplier(), blessings.get_attack_rate_multiplier(),
 		blessings.get_damage_multiplier())
+	# Kept Lantern: the accepted-hit immunity addition RunState composes once.
+	run_state.set_blessing_hit_immunity_add(blessings.get_hit_immunity_add())
 	if shards != null:
 		shards.set_xp_bonus_source(MutationShardController.OASIS_BONUS_SOURCE, blessings.get_shard_xp_bonus_percent())
 

@@ -491,13 +491,21 @@ func _test_rules_and_data() -> void:
 		and not clean.option_weights.has(&"nonsense"), "weights: negative -> 0, invalid -> default, huge -> bounded, unknown ignored")
 	check(clean.blessings.size() == 1 and clean.option_ids().size() == 8,
 		"a duplicate blessing id and a blessing named like an instant option are dropped")
-	# The Shelter's rewards keep their identity, numbers and resources.
+	# ABANDONED CARAVAN patch (deliberate): the two identity blessings were
+	# reworked from the shared +12% walk speed into Kept Lantern (+1 s
+	# accepted-hit immunity, new appended kind HIT_IMMUNITY) and Hunter's
+	# Scent (+20% weapon hit damage, Desert Hunter's WEAPON_DAMAGE kind), both
+	# 45 active seconds. The contract kept here is unchanged: stable ids, exact
+	# approved numbers and never an oasis pool option.
 	var lantern: BlessingDefinition = load(KEPT_LANTERN)
 	var scent: BlessingDefinition = load(HUNTERS_SCENT)
+	check(lantern.id == &"kept_lantern" and lantern.kind == BlessingDefinition.KIND_HIT_IMMUNITY
+		and near(lantern.sanitized().immunity_seconds, 1.0) and near(lantern.duration_seconds, 45.0)
+		and lantern.sanitized().has_effect(), "kept_lantern: +1 s accepted-hit immunity for 45 s")
+	check(scent.id == &"hunters_scent" and scent.kind == BlessingDefinition.KIND_WEAPON_DAMAGE
+		and near(scent.bonus, 0.20) and near(scent.duration_seconds, 45.0), "hunters_scent: +20% weapon hit damage for 45 s")
 	for definition: BlessingDefinition in [lantern, scent]:
-		check(definition.kind == BlessingDefinition.KIND_MOVE_SPEED and near(definition.bonus, 0.12)
-			and near(definition.duration_seconds, 45.0) and not rules.option_ids().has(definition.id),
-			"%s stays +12%% walk for 45 s and outside the oasis pool" % definition.id)
+		check(not rules.option_ids().has(definition.id), "%s stays outside the oasis pool" % definition.id)
 	# Unchanged neighbours of this patch.
 	# MUTATION POOL V2 (intentional change): eight definitions with the
 	# approved additive deltas (Infected Arm +30% damage, Fevered Body +25%
@@ -1711,9 +1719,13 @@ func _test_shared_slot_and_shelter() -> void:
 		"Resonance runs in parallel and never touches the blessing slot")
 	await resolve_modals(arena)
 	var lantern: BlessingDefinition = load(KEPT_LANTERN)
-	check(StringName(arena.oasis.grant_blessing(lantern)) == BlessingState.RESULT_REPLACED, "the Shelter blessing replaces it")
-	check(near(player.get_stats().damage, base) and near(player.get_walk_speed(), walk * 1.12)
-		and near(arena.oasis.blessings.remaining, 45.0), "Kept Lantern: +12% walk for 45 s, the damage bonus is gone")
+	check(StringName(arena.oasis.grant_blessing(lantern)) == BlessingState.RESULT_REPLACED, "the Caravan blessing replaces it")
+	# ABANDONED CARAVAN patch (deliberate): Kept Lantern no longer changes the
+	# walk speed; it adds +1 s to the accepted-hit immunity instead.
+	check(near(player.get_stats().damage, base) and near(player.get_walk_speed(), walk)
+		and near(arena.oasis.blessings.remaining, 45.0)
+		and near(arena.run_state.get_hit_immunity(), arena.run_state.get_unblessed_hit_immunity() + 1.0),
+		"Kept Lantern: +1 s hit immunity for 45 s, the damage bonus is gone, walk speed unchanged")
 	await to_title()
 
 

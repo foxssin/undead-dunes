@@ -93,6 +93,16 @@ var oasis_label: Label
 var oasis_progress: ProgressBar
 var toast_label: Label
 var toast_tween: Tween
+# INPUT TOASTS: a toast whose (translated) message contains {input:action}
+# is drawn by toast_prompt, a word-wrapping PromptFlow whose placeholders
+# are LIVE PromptGlyphs (the same glyph pipeline as the PromptBar/PromptLine:
+# keyboard key, PlayStation Cross, Xbox A, Nintendo/Generic, remaps), never
+# a bracketed "[Cross]" in a Label. Every other toast keeps toast_label.
+# Exactly one of the two is the visible toast region; both share the toast
+# slot of the NOTIFICATION LAYOUT, the same timer/fade and the same
+# re-render on language/prompt changes (no timer restart).
+var toast_prompt: PromptFlow
+const TOAST_GLYPH_HEIGHT := 28.0
 var boss_locator: Control
 var oasis_locator: Control
 
@@ -860,23 +870,51 @@ func show_toast(message: Variant) -> void:
 	# dies with the arena); hide_event_widgets() clears it under a result.
 	# `message` is a LocText descriptor or an English source
 	# message. It is kept so a language/prompt change re-renders the visible
-	# toast (_rerender_toast) without restarting its timer.
+	# toast (_rerender_toast) without restarting its timer. A message with an
+	# {input:action} placeholder is drawn with live glyphs (INPUT TOASTS).
 	if toast_tween != null and toast_tween.is_valid():
 		toast_tween.kill()
 	_toast_message = message
-	toast_label.text = LocText.render(message)
-	toast_label.modulate.a = 1.0
-	toast_label.visible = true
+	var region: Control = toast_label
+	if toast_prompt != null and PromptFlow.has_input(message):
+		toast_label.visible = false
+		toast_label.text = ""
+		toast_prompt.set_message(message)
+		region = toast_prompt
+	else:
+		if toast_prompt != null:
+			toast_prompt.visible = false
+			toast_prompt.clear()
+		toast_label.text = LocText.render(message)
+	region.modulate.a = 1.0
+	region.visible = true
 	toast_tween = create_tween()
 	toast_tween.tween_interval(TOAST_SECONDS)
-	toast_tween.tween_property(toast_label, "modulate:a", 0.0, 0.5)
-	toast_tween.tween_callback(toast_label.hide)
+	toast_tween.tween_property(region, "modulate:a", 0.0, 0.5)
+	toast_tween.tween_callback(region.hide)
 	# A new message may be longer or have more lines than the previous one.
 	_queue_notification_layout()
 
 
+func hide_toast() -> void:
+	# Ends the visible toast at once (either kind); tests and result paths.
+	if toast_tween != null and toast_tween.is_valid():
+		toast_tween.kill()
+	if toast_label != null:
+		toast_label.visible = false
+	if toast_prompt != null:
+		toast_prompt.visible = false
+
+
 func _rerender_toast() -> void:
-	if toast_label != null and toast_label.visible and _toast_message != null:
+	# Language or prompt change: only the CONTENT is re-rendered; the tween
+	# (remaining time, fade) is never touched.
+	if _toast_message == null:
+		return
+	if toast_prompt != null and toast_prompt.visible:
+		toast_prompt.refresh()
+		_queue_notification_layout()
+	elif toast_label != null and toast_label.visible:
 		var text := LocText.render(_toast_message)
 		if toast_label.text != text:
 			toast_label.text = text
@@ -884,8 +922,33 @@ func _rerender_toast() -> void:
 
 
 func get_toast_text() -> String:
-	# Rendered toast (validation helper).
+	# Rendered toast (validation helper). For an INPUT TOAST this is the
+	# bracketed accessible form ("[Cross]"); what is DRAWN is the glyph (see
+	# get_toast_visible_text / get_toast_glyphs).
+	if toast_prompt != null and toast_prompt.visible:
+		return toast_prompt.get_plain_text()
 	return toast_label.text if toast_label != null else ""
+
+
+func get_toast_visible_text() -> String:
+	# The text actually drawn as text (glyph labels excluded).
+	if toast_prompt != null and toast_prompt.visible:
+		return toast_prompt.get_visible_text()
+	return toast_label.text if toast_label != null and toast_label.visible else ""
+
+
+func get_toast_glyphs() -> Array[PromptGlyph]:
+	# Live glyphs of a visible INPUT TOAST ([] otherwise).
+	if toast_prompt != null and toast_prompt.visible:
+		return toast_prompt.get_glyphs()
+	return []
+
+
+func get_toast_region() -> Control:
+	# The control that currently is the toast region (Label or PromptFlow).
+	if toast_prompt != null and toast_prompt.visible:
+		return toast_prompt
+	return toast_label
 
 
 func hide_event_widgets() -> void:
@@ -910,6 +973,8 @@ func hide_event_widgets() -> void:
 	if toast_tween != null and toast_tween.is_valid():
 		toast_tween.kill()
 	toast_label.visible = false
+	if toast_prompt != null:
+		toast_prompt.visible = false
 	boss_locator.set_target(false, Vector2.ZERO)
 	oasis_locator.set_target(false, Vector2.ZERO)
 	# The portal line/arrow and any travel fade.
@@ -991,6 +1056,19 @@ func _build_event_widgets() -> void:
 	toast_label.name = "Toast"
 	toast_label.add_theme_color_override("font_color", TOAST_COLOR)
 	add_child(toast_label)
+	# INPUT TOASTS: same font size, colour and outline as the Label toast.
+	toast_prompt = PromptFlow.new()
+	toast_prompt.name = "ToastPrompt"
+	toast_prompt.font_size = 22
+	toast_prompt.glyph_height = TOAST_GLYPH_HEIGHT
+	toast_prompt.text_color = TOAST_COLOR
+	toast_prompt.outline_size = 6
+	toast_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	toast_prompt.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	toast_prompt.position = Vector2(120.0, TOAST_TOP)
+	toast_prompt.size = Vector2(NOTIFICATION_MAX_WIDTH, 0.0)
+	toast_prompt.visible = false
+	add_child(toast_prompt)
 	# Extra edge arrows (same script as the cure arrow).
 	boss_locator = _make_locator(BOSS_COLOR, LocText.mark("BOSS"))
 	oasis_locator = _make_locator(OASIS_COLOR, LocText.mark("OASIS"))
@@ -1174,7 +1252,8 @@ func _connect_notification_layout() -> void:
 	resized.connect(_queue_notification_layout)
 	side_panel.resized.connect(_queue_notification_layout)
 	side_panel.visibility_changed.connect(_queue_notification_layout)
-	for control: Control in [boss_panel, boss_banner, event_banner, toast_label, secured_panel, controls_hint]:
+	for control: Control in [boss_panel, boss_banner, event_banner, toast_label, toast_prompt, secured_panel,
+			controls_hint]:
 		control.visibility_changed.connect(_queue_notification_layout)
 		control.minimum_size_changed.connect(_queue_notification_layout)
 	# The achievement notice lives on its own CanvasLayer under the
@@ -1232,7 +1311,7 @@ func get_notification_regions() -> Dictionary:
 	# secured_panel.
 	var regions := {}
 	for entry: Array in [["boss_panel", boss_panel], ["boss_banner", boss_banner], ["event_banner", event_banner],
-			["toast", toast_label], ["secured_panel", secured_panel]]:
+			["toast", get_toast_region()], ["secured_panel", secured_panel]]:
 		var control: Control = entry[1]
 		if _is_shown_region(control):
 			regions[entry[0]] = Rect2(control.position, control.size)
@@ -1257,13 +1336,19 @@ func _stack_notifications(obstacles: Array[Rect2], lift: float) -> float:
 	var cursor := BOSS_PANEL_TOP
 	var bottom := 0.0
 	for entry: Array in [[boss_panel, BOSS_PANEL_TOP], [boss_banner, BANNER_TOP], [event_banner, BANNER_TOP],
-			[toast_label, TOAST_TOP]]:
+			[get_toast_region(), TOAST_TOP]]:
 		var region: Control = entry[0]
 		if not _is_shown_region(region):
 			continue
 		var top := maxf(cursor, float(entry[1]) - lift)
 		var rect: Rect2
-		if region is Label:
+		if region is PromptFlow:
+			# INPUT TOAST: placed like a wrapped Label from its own measurement.
+			var flow := region as PromptFlow
+			var flow_height := func(width: float) -> float:
+				return flow.measure(width).y
+			rect = _fit_region(top, flow.measure(-1.0).x, flow_height, obstacles, 1, true)
+		elif region is Label:
 			var label := region as Label
 			var wrapped_height := func(width: float) -> float:
 				return _label_text_size(label, width).y
@@ -1291,7 +1376,7 @@ func _place_secured_panel(obstacles: Array[Rect2]) -> void:
 		return
 	var occupied: Array[Rect2] = []
 	occupied.append_array(obstacles)
-	for control: Control in [boss_panel, boss_banner, event_banner, toast_label]:
+	for control: Control in [boss_panel, boss_banner, event_banner, get_toast_region()]:
 		if _is_shown_region(control):
 			occupied.append(Rect2(control.position, control.size))
 	var minimum := secured_panel.get_combined_minimum_size()

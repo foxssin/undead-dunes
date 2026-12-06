@@ -171,7 +171,8 @@ func _open_card(arena: Node, mutated: bool) -> Node:
 		arena.run_state.mutations.restore_snapshot({"version": 2, "owned": ["infected_arm"]})
 	arena.run_state.insight.set_rank(1)
 	arena.debug_hooks.execute(&"shelter_reveal")
-	arena.player.global_position = shelter.site_point + Vector3(2.5, 0, 3.0)
+	# ABANDONED CARAVAN patch: the wreck is solid; stand on its open side.
+	arena.player.global_position = shelter.get_approach_point() + (shelter.get_approach_point() - shelter.site_point)
 	await capture("shelter-world-%s.png" % ("mutated" if mutated else "human"))
 	arena.debug_hooks.execute(&"shelter_visit")
 	await settle()

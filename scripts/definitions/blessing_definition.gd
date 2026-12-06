@@ -35,6 +35,13 @@ extends Resource
 #                   immunity. `bonus` and `duration_seconds` are unused.
 #   SHARD_XP        +bonus XP on Mutation Shards COLLECTED while it is active
 #                   (exact fractional carry, see MutationShardModel BONUS XP).
+#   HIT_IMMUNITY    time-based: `immunity_seconds` are ADDED ONCE to the
+#                   accepted-hit immunity that RunState composes centrally
+#                   (base + mutation offsets + this), only for hits that were
+#                   really accepted. Infection, Cure use and follow-up hit
+#                   penalties are unchanged; rejected (immune) hits refresh
+#                   nothing; heals, dashes and arrival protection are not
+#                   hits. `bonus` is unused. (Kept Lantern.)
 # All three characters benefit from every kind (they walk, attack, get hit
 # and collect shards through the same code).
 #
@@ -51,12 +58,14 @@ const KIND_WEAPON_DAMAGE := 2
 const KIND_INFECTION_SLOW := 3
 const KIND_WARD := 4
 const KIND_SHARD_XP := 5
-const KIND_COUNT := 6
+const KIND_HIT_IMMUNITY := 6
+const KIND_COUNT := 7
 
 # Stable ID (snapshots, tests, "same blessing refreshes" rule).
 @export var id: StringName = &""
 @export var display_name: String = ""
-@export_enum("Move speed", "Attack rate", "Weapon damage", "Infection countdown slow", "Ward", "Shard XP")
+@export_enum("Move speed", "Attack rate", "Weapon damage", "Infection countdown slow", "Ward", "Shard XP",
+	"Hit immunity")
 var kind: int = KIND_MOVE_SPEED
 # Fractional strength: 0.10 = +10% (INFECTION_SLOW: 0.40 = countdown x0.60).
 @export_range(0.0, 0.5, 0.01) var bonus: float = 0.1
@@ -64,7 +73,8 @@ var kind: int = KIND_MOVE_SPEED
 @export_range(1.0, 120.0, 0.5) var duration_seconds: float = 30.0
 # WARD only: protected accepted hits (no time limit).
 @export_range(0, 9) var charges: int = 0
-# WARD only: immunity of each protected hit, as max(existing, this).
+# WARD: immunity of each protected hit, as max(existing, this).
+# HIT_IMMUNITY: seconds ADDED once to every accepted hit's immunity.
 @export_range(0.0, 6.0, 0.5) var immunity_seconds: float = 0.0
 # Optional flavour line shown under the numbers on the reward card.
 @export var flavor: String = ""
@@ -81,6 +91,10 @@ const DEFAULT_WARD_CHARGES := 3
 const HARD_MIN_WARD_IMMUNITY := 0.5
 const HARD_MAX_WARD_IMMUNITY := 6.0
 const DEFAULT_WARD_IMMUNITY := 4.0
+# HIT_IMMUNITY bounds (see KINDS): a small addition, never a long invulnerability.
+const HARD_MIN_IMMUNITY_ADD := 0.1
+const HARD_MAX_IMMUNITY_ADD := 2.0
+const DEFAULT_IMMUNITY_ADD := 1.0
 
 
 func sanitized() -> BlessingDefinition:
@@ -95,6 +109,10 @@ func sanitized() -> BlessingDefinition:
 		copy.charges = clampi(charges, 1, HARD_MAX_CHARGES) if charges > 0 else DEFAULT_WARD_CHARGES
 		copy.immunity_seconds = clampf(immunity_seconds, HARD_MIN_WARD_IMMUNITY, HARD_MAX_WARD_IMMUNITY) \
 			if is_finite(immunity_seconds) and immunity_seconds > 0.0 else DEFAULT_WARD_IMMUNITY
+	elif copy.kind == KIND_HIT_IMMUNITY:
+		copy.charges = 0
+		copy.immunity_seconds = clampf(immunity_seconds, HARD_MIN_IMMUNITY_ADD, HARD_MAX_IMMUNITY_ADD) \
+			if is_finite(immunity_seconds) and immunity_seconds > 0.0 else DEFAULT_IMMUNITY_ADD
 	else:
 		copy.charges = 0
 		copy.immunity_seconds = 0.0
@@ -113,6 +131,8 @@ func has_effect() -> bool:
 	# sanitized ward always has charges and a positive immunity.
 	if kind == KIND_WARD:
 		return charges > 0 and is_finite(immunity_seconds) and immunity_seconds > 0.0
+	if kind == KIND_HIT_IMMUNITY:
+		return is_finite(immunity_seconds) and immunity_seconds > 0.0
 	return is_finite(bonus) and bonus > 0.0
 
 
@@ -154,6 +174,9 @@ func describe_effect_msg() -> Dictionary:
 		KIND_SHARD_XP:
 			return LocText.msg("+{percent}% XP from collected Mutation Shards for {seconds}s",
 				{"percent": percent, "seconds": seconds})
+		KIND_HIT_IMMUNITY:
+			return LocText.msg("+{immunity}s hit immunity after each accepted hit for {seconds}s",
+				{"immunity": LocText.number(immunity_seconds, 0, 1), "seconds": seconds})
 	return LocText.msg("+{percent}% walk speed for {seconds}s", {"percent": percent, "seconds": seconds})
 
 
@@ -172,6 +195,9 @@ func describe_short() -> String:
 			return LocText.tr_format("{seconds}s hit immunity per hit", {"seconds": _seconds_text(immunity_seconds)})
 		KIND_SHARD_XP:
 			return LocText.tr_format("+{percent}% shard XP", {"percent": percent})
+		KIND_HIT_IMMUNITY:
+			return LocText.tr_format("+{seconds}s hit immunity per accepted hit",
+				{"seconds": LocText.number(immunity_seconds, 0, 1)})
 	return LocText.tr_format("+{percent}% walk speed", {"percent": percent})
 
 

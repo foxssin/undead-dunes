@@ -1,22 +1,32 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# The Forgotten Shelter (IdentityEncounter) with the REAL arena scene, flow,
-# modal machinery, BlessingState, travel and GameProgress (under a lease).
+# The Abandoned Caravan (formerly the Forgotten Shelter; node, resource and
+# ids keep "forgotten_shelter") as an IdentityEncounter with the REAL arena
+# scene, flow, modal machinery, BlessingState, travel and GameProgress (under
+# a lease).
 #
-#   data        definition, equal power budget of both identity blessings,
-#               bounded temporary reward, milestone wiring, catalogs
+# ABANDONED CARAVAN patch (deliberate behaviour change, commented below):
+# Accept no longer grants the blessing and commits the milestone at once; it
+# STARTS the identity route (Human "Last Light" / Mutated "Returning Trail")
+# and grants NOTHING. The genuine route completion, the milestone, the reward
+# chest and the blessing on its opening are covered end to end by
+# tests/regression/abandoned_caravan.gd. This suite keeps every card,
+# identity, blocker, result, travel and taint contract on the START.
+#
+#   data        definition, the two distinct, bounded 45 s identity
+#               blessings, milestone wiring, catalogs
 #   appearance  one seeded roll per run (reproducible), safe placement away
 #               from the player and event spaces, pause never ages it, a boss
 #               event or due boss delays it
-#   human       Leave/cancel earns nothing and allows a retry; Accept grants
-#               the Human blessing once and commits the milestone once;
-#               repeated confirmations, replays, late signals, mutating later
-#               and re-entering the area never pay twice
-#   mutated     a mutated run sees the organic-trail presentation and earns
-#               the Mutated blessing; two identities in separate runs earn
-#               "Two Ways Home"
-#   pending     an undecided mutation choice is still Human
+#   human       Leave/cancel earns nothing and allows a retry; Accept starts
+#               the Human route once and grants nothing; repeated
+#               confirmations, replays, late signals, mutating later and
+#               re-entering the area never start or pay twice
+#   mutated     a mutated run sees the organic-trail presentation and starts
+#               the Mutated (trail) route
+#   pending     an undecided mutation choice defers the card (the identity is
+#               about to be decided); afterwards the actual identity decides
 #   identity    an identity change while the card is open (signal and silent
 #               paths) refuses the stale token and redraws a new one
 #   blockers    boss event, due scheduled boss, due Survival win: refused at
@@ -154,18 +164,28 @@ func shelter_of(arena: Node) -> Node:
 
 func reveal(arena: Node) -> Node:
 	# Make this run's roll appear NOW through the real reveal path.
+	# ABANDONED CARAVAN patch: the reveal probes the real world under a
+	# bounded per-frame budget, so it may take a few frames.
 	var shelter := shelter_of(arena)
 	shelter.phase = (load("res://scripts/challenges/identity_encounter.gd") as GDScript).Phase.DORMANT
 	shelter.appear_at = arena.elapsed_time
 	paused = true
-	arena.advance_frame(0.05)
+	for _attempt in range(8):
+		arena.advance_frame(0.05)
+		if shelter.is_site_visible():
+			break
 	paused = false
 	return shelter
 
 
 func approach(arena: Node, shelter: Node) -> void:
-	arena.player.global_position = shelter.site_point + Vector3(0.0, 0.0, 1.4)
+	# The wreck is solid: stand at its walkable approach point (in reach).
+	arena.player.global_position = shelter.get_approach_point()
 	root.gui_release_focus()
+
+
+func phase_of(phase_name: String) -> int:
+	return int((load("res://scripts/challenges/identity_encounter.gd") as GDScript).Phase[phase_name])
 
 
 func open(arena: Node, shelter: Node) -> bool:
@@ -210,10 +230,18 @@ func _test_data() -> void:
 	var human := definition.human_blessing
 	var mutated := definition.mutated_blessing
 	check(human.id != mutated.id and human.display_name != mutated.display_name, "two distinct blessing presentations")
-	check(human.kind == mutated.kind and is_equal_approx(human.bonus, mutated.bonus)
-		and is_equal_approx(human.duration_seconds, mutated.duration_seconds), "both identities have the SAME numeric power budget")
-	check(human.duration_seconds <= BlessingDefinition.HARD_MAX_DURATION and human.bonus <= 0.15,
-		"the reward is a conservative, bounded temporary blessing")
+	# ABANDONED CARAVAN patch (deliberate): the former identical +12% walk
+	# blessings became two DIFFERENT approved effects of the same duration:
+	# Kept Lantern +1 s accepted-hit immunity, Hunter's Scent +20% weapon hit
+	# damage, both 45 active seconds and both bounded.
+	check(human.kind == BlessingDefinition.KIND_HIT_IMMUNITY and is_equal_approx(human.sanitized().immunity_seconds, 1.0)
+		and mutated.kind == BlessingDefinition.KIND_WEAPON_DAMAGE and is_equal_approx(mutated.bonus, 0.2),
+		"Kept Lantern +1 s hit immunity, Hunter's Scent +20% weapon hit damage")
+	check(is_equal_approx(human.duration_seconds, 45.0) and is_equal_approx(mutated.duration_seconds, 45.0)
+		and human.sanitized().immunity_seconds <= BlessingDefinition.HARD_MAX_IMMUNITY_ADD
+		and mutated.bonus <= 0.25, "both are bounded temporary blessings of 45 s")
+	check(definition.display_name == "The Abandoned Caravan" and definition.id == &"forgotten_shelter",
+		"visible name Abandoned Caravan, stable internal id kept")
 	var rules: OasisRewardRules = load("res://data/run/standard_oasis_reward_rules.tres")
 	# Oasis pool patch: the oasis pool grew to six blessings; the contract
 	# kept here is that the Shelter's two identity blessings are NOT oasis
@@ -291,15 +319,22 @@ func _test_appearance() -> void:
 		shelter.site_point.z - arena.player.global_position.z).length()
 	check(distance >= shelter.rules.place_min_distance - 0.01 and distance <= shelter.rules.place_max_distance + 0.01,
 		"it stands %.1f m from the player (never on top of them)" % distance)
+	# ABANDONED CARAVAN patch: the run's reserved points now include the
+	# encounter's own event spaces (RunEncounter.reserved_points); the
+	# spacing rule is checked against every OTHER space.
+	var own: Array = shelter.reserved_points()
 	for point: Vector3 in arena._reserved_points():
+		if own.has(point):
+			continue
 		check(Vector2(point.x - shelter.site_point.x, point.z - shelter.site_point.z).length() >= shelter.rules.keep_clear_radius,
 			"it keeps clear of an active event space")
-	check(shelter.site.get_node_or_null("IdentityDetails/HumanRemnants") != null
-		and shelter.site.get_node_or_null("IdentityDetails/OrganicTrail") != null, "both identity presentations are built")
-	var human_branch: Node3D = shelter.site.get_node("IdentityDetails/HumanRemnants")
-	var trail_branch: Node3D = shelter.site.get_node("IdentityDetails/OrganicTrail")
+	# The details now hang under the oriented wreck root ("Oriented").
+	check(shelter.site.get_node_or_null("Oriented/IdentityDetails/HumanRemnants") != null
+		and shelter.site.get_node_or_null("Oriented/IdentityDetails/OrganicTrail") != null, "both identity presentations are built")
+	var human_branch: Node3D = shelter.site.get_node("Oriented/IdentityDetails/HumanRemnants")
+	var trail_branch: Node3D = shelter.site.get_node("Oriented/IdentityDetails/OrganicTrail")
 	check(human_branch.visible and not trail_branch.visible, "a Human sees human remnants, not the trail")
-	check(shelter.site.get_node("IdentityDetails/InsightTallies").visible == false, "the Insight detail needs Dune Sight")
+	check(shelter.site.get_node("Oriented/IdentityDetails/InsightTallies").visible == false, "the Insight detail needs Dune Sight")
 	await to_title()
 	gp.end_debug_lease()
 
@@ -318,55 +353,69 @@ func _test_human_path() -> void:
 	check(not LocText.render(view.info).contains("Dune Sight"), "no Insight hint without Dune Sight")
 	var options: Array = view.options
 	check(options.size() == 2 and bool(options[0].enabled) and bool(options[1].enabled), "Accept and Leave are available")
-	check(LocText.render(options[0].lines).contains("+12% walk speed for 45s"), "the card states the exact reward")
+	# ABANDONED CARAVAN patch (deliberate): the card names the task, the
+	# chest and the REAL Kept Lantern effect (no more "+12% walk speed").
+	var accept_text := LocText.render(options[0].lines)
+	check(accept_text.contains("+1s hit immunity after each accepted hit for 45s") and accept_text.contains("Bonus level")
+		and accept_text.contains("Cure") and not accept_text.contains("walk speed"), "the card states the exact final rewards")
+	check(LocText.render(view.info).contains("20 active seconds"), "the card describes the Human task")
 	var before_token: int = shelter.model.token
 	shelter.choose(before_token, &"leave")
 	await frames(2)
 	check(int(arena.flow_state) == FLOW_PLAYING and not paused, "Leave returns to play")
-	check(not shelter.model.completed and int(shelter.phase) == (load("res://scripts/challenges/identity_encounter.gd") as GDScript).Phase.REVEALED
+	check(not shelter.model.started and not shelter.model.completed and int(shelter.phase) == phase_of("REVEALED")
 		and arena.oasis.blessings.get_active_id() == &"", "cancel earns nothing")
 	check(counter(ProgressMetrics.FORGOTTEN_SHELTER_COMPLETIONS) == 0, "cancel commits no milestone")
 	check(await open(arena, shelter), "a later retry opens a fresh card")
 	check(shelter.model.token != before_token, "the retry uses a new token")
 	shelter.choose(before_token, &"accept")
-	check(not shelter.model.completed, "a stale token cannot claim")
+	check(not shelter.model.started, "a stale token cannot start the route")
+	var level: int = arena.run_state.level
+	var cures: int = arena.run_state.cures
 	shelter.choose(shelter.model.token, &"accept")
-	check(arena.oasis.blessings.get_active_id() == &"kept_lantern" and is_equal_approx(arena.oasis.blessings.remaining, 45.0),
-		"the Human blessing is granted through the existing BlessingState")
 	await frames(2)
-	check(int(arena.flow_state) == FLOW_PLAYING and int(shelter.phase) == (load("res://scripts/challenges/identity_encounter.gd") as GDScript).Phase.CLAIMED, "Accept resolves the card")
-	check(is_equal_approx(float(arena.player.blessing_move_multiplier), 1.12), "the player walks 12% faster")
-	check(counter(ProgressMetrics.FORGOTTEN_SHELTER_COMPLETIONS) == 1 and identities() == PackedStringArray(["human"])
-		and gp.is_achievement_earned(&"forgotten_shelter_found"), "the milestone commits once at the reward")
-	check(not gp.is_achievement_earned(&"forgotten_shelter_both_identities"), "one identity is not yet both")
+	# ABANDONED CARAVAN patch (deliberate): Accept STARTS the Human route and
+	# grants nothing (the blessing, milestone and chest follow a genuine
+	# success; see tests/regression/abandoned_caravan.gd).
+	check(int(arena.flow_state) == FLOW_PLAYING and int(shelter.phase) == phase_of("ACTIVE") and shelter.model.started
+		and shelter.model.route_identity == &"human" and shelter.route != null
+		and shelter.route.kind == IdentityRouteModel.KIND_DEFEND, "Accept starts the Human (defend) route")
+	check(arena.oasis.blessings.get_active_id() == &"" and is_equal_approx(float(arena.player.blessing_move_multiplier), 1.0)
+		and arena.run_state.level == level and arena.run_state.cures == cures and arena.reward_chests.model.live_count() == 0,
+		"starting grants no blessing, level, Cure or chest")
+	check(counter(ProgressMetrics.FORGOTTEN_SHELTER_COMPLETIONS) == 0 and identities().is_empty()
+		and not gp.is_achievement_earned(&"forgotten_shelter_found"), "starting commits no milestone")
 	# Replays of every kind change nothing.
 	var token: int = shelter.model.token
 	shelter.choose(token, &"accept")
-	shelter.commit_milestone(ProgressMetrics.MILESTONE_FORGOTTEN_SHELTER, &"human")
-	shelter.commit_milestone(ProgressMetrics.MILESTONE_FORGOTTEN_SHELTER, &"mutated")
-	check(not shelter.try_interaction(), "a claimed place cannot be opened again")
+	check(not shelter.try_interaction(), "a started place cannot be opened again")
 	mutate(arena)
 	await frames(2)
-	check(not shelter.try_interaction() and int(shelter.rewards_granted) == 1, "mutating after the claim offers nothing")
-	check(counter(ProgressMetrics.FORGOTTEN_SHELTER_COMPLETIONS) == 1 and identities() == PackedStringArray(["human"]),
-		"replayed confirmations, milestones and identity changes never pay twice")
-	check(int(shelter.milestones_sent) == 1, "the encounter published exactly one milestone")
+	check(not shelter.try_interaction() and int(shelter.routes_started) == 1 and shelter.model.route_identity == &"human"
+		and shelter.route.kind == IdentityRouteModel.KIND_DEFEND, "mutating after the start keeps the Human route")
+	check(counter(ProgressMetrics.FORGOTTEN_SHELTER_COMPLETIONS) == 0 and int(shelter.milestones_sent) == 0
+		and int(shelter.rewards_granted) == 0, "replayed confirmations and identity changes never complete anything")
 	await frames(2)
-	check(store.writes == 1, "the milestone is saved once")
+	check(store.writes == 0, "nothing is saved for a started route")
 	await to_title()
-	check(counter(ProgressMetrics.FORGOTTEN_SHELTER_COMPLETIONS) == 1 and counter(ProgressMetrics.RUNS_COMPLETED) == 0,
-		"leaving the run keeps the milestone and adds no result")
+	check(counter(ProgressMetrics.FORGOTTEN_SHELTER_COMPLETIONS) == 0 and counter(ProgressMetrics.RUNS_COMPLETED) == 0,
+		"leaving the run with an unfinished route adds nothing")
 	gp.end_debug_lease()
 
 
 func _test_two_identities() -> void:
+	# ABANDONED CARAVAN patch (deliberate): "Two Ways Home" needs two GENUINE
+	# route completions; that end-to-end path lives in
+	# tests/regression/abandoned_caravan.gd. Here: both presentations start
+	# their own route kind and record nothing at the start.
 	lease()
 	var arena: Node = await new_arena()
 	var shelter := reveal(arena)
 	await open(arena, shelter)
 	shelter.choose(shelter.model.token, &"accept")
 	await frames(2)
-	check(identities() == PackedStringArray(["human"]), "first run: Human visit recorded")
+	check(shelter.route != null and shelter.route.kind == IdentityRouteModel.KIND_DEFEND and identities().is_empty(),
+		"first run: the Human route starts, nothing recorded yet")
 	arena = await new_arena(2, 0, 88)
 	mutate(arena)
 	await frames(2)
@@ -378,13 +427,17 @@ func _test_two_identities() -> void:
 	var view: Dictionary = shelter.get_offer_view()
 	check(StringName(view.identity) == &"mutated" and LocText.render(view.info).contains("trail"), "a mutated survivor senses the trail")
 	check(LocText.render(view.info).contains("Dune Sight"), "Insight 1 adds the flavour hint only")
-	var trail_branch: Node3D = shelter.site.get_node("IdentityDetails/OrganicTrail")
+	var trail_branch: Node3D = shelter.site.get_node("Oriented/IdentityDetails/OrganicTrail")
 	check(trail_branch.visible, "the organic trail is shown to a mutated survivor")
+	check(LocText.render(view.options[0].lines).contains("+20% weapon hit damage for 45s"),
+		"the mutated card states Hunter's Scent's real effect")
 	shelter.choose(shelter.model.token, &"accept")
 	await frames(2)
-	check(arena.oasis.blessings.get_active_id() == &"hunters_scent", "the Mutated blessing is granted")
-	check(identities() == PackedStringArray(["human", "mutated"]) and counter(ProgressMetrics.FORGOTTEN_SHELTER_COMPLETIONS) == 2
-		and gp.is_achievement_earned(&"forgotten_shelter_both_identities"), "two identities in separate runs earn Two Ways Home")
+	check(shelter.route != null and shelter.route.kind == IdentityRouteModel.KIND_TRAIL
+		and shelter.route.waypoints.size() == shelter.rules.trail_points and arena.oasis.blessings.get_active_id() == &"",
+		"the Mutated (trail) route starts with its planned marks; no blessing yet")
+	check(identities().is_empty() and counter(ProgressMetrics.FORGOTTEN_SHELTER_COMPLETIONS) == 0,
+		"starting either route records no identity")
 	await to_title()
 	gp.end_debug_lease()
 
@@ -397,14 +450,26 @@ func _test_pending_choice_is_human() -> void:
 	var state: RunState = arena.run_state
 	state.mutations.note_episode_healed(1)
 	check(state.mutations.has_pending_choice() and state.mutations.is_human(), "an undecided mutation choice is still Human")
-	check(shelter.try_interaction(), "the card opens in the same frame")
+	# ABANDONED CARAVAN patch (deliberate): a PENDING identity selection now
+	# defers opening (and starting) the card, because the route's identity is
+	# frozen at the start; the refusal names the reason and consumes nothing.
+	check(not shelter.try_interaction() and not shelter.model.has_offer() and int(shelter.interactions_refused) == 1
+		and String(arena.hud.get_toast_text()).contains(LocText.translate("Choose your mutation first.")),
+		"a pending mutation choice defers the card with its reason")
+	check(shelter.block_reason() == "Choose your mutation first." and not shelter.model.started,
+		"nothing is consumed while the identity is undecided")
+	# Decline (Remain Human) through the real offer token: the actual
+	# identity, Human, then decides the card.
+	state.mutations.prepare_offer()
+	state.mutations.commit(state.mutations.offer_token(), MutationState.DECLINE)
+	check(not state.mutations.has_pending_choice() and state.mutations.is_human(), "the choice resolved as Human")
+	approach(arena, shelter)
+	check(shelter.try_interaction(), "the card opens once the identity is decided")
 	check(StringName(shelter.model.pending.identity) == &"human", "the frozen offer is the Human presentation")
 	await frames(3)
 	shelter.choose(shelter.model.token, &"accept")
-	check(arena.oasis.blessings.get_active_id() == &"kept_lantern", "the actual identity (Human) decides the reward")
-	await frames(3)
-	check(int(arena.flow_state) == FLOW_MUTATION, "the pending mutation choice opens right after the card")
-	check(identities() == PackedStringArray(["human"]), "no permanent Remain Human decision was needed")
+	check(shelter.model.route_identity == &"human" and shelter.route.kind == IdentityRouteModel.KIND_DEFEND,
+		"the actual identity (Human) decides the route")
 	await to_title()
 	gp.end_debug_lease()
 
@@ -421,12 +486,15 @@ func _test_identity_change_while_open() -> void:
 		"an identity change redraws the open card with a new token")
 	check(int(shelter.modal.menu.present_count) > presented, "the card is re-presented")
 	shelter.choose(human_token, &"accept")
-	check(not shelter.model.completed and arena.oasis.blessings.get_active_id() == &"", "the stale Human token is refused")
+	check(not shelter.model.started and arena.oasis.blessings.get_active_id() == &"", "the stale Human token is refused")
 	shelter.choose(shelter.model.token, &"accept")
 	await frames(2)
-	check(arena.oasis.blessings.get_active_id() == &"hunters_scent" and int(shelter.rewards_granted) == 1,
-		"the refreshed offer pays the Mutated reward exactly once")
-	check(identities() == PackedStringArray(["mutated"]), "the milestone names the identity actually rewarded")
+	# ABANDONED CARAVAN patch (deliberate): the refreshed offer STARTS the
+	# Mutated route exactly once (no reward at the start).
+	check(shelter.model.route_identity == &"mutated" and int(shelter.routes_started) == 1
+		and shelter.route.kind == IdentityRouteModel.KIND_TRAIL and arena.oasis.blessings.get_active_id() == &"",
+		"the refreshed offer starts the Mutated route exactly once")
+	check(identities().is_empty(), "nothing is recorded before a genuine completion")
 	# The silent path (no signal): the claim itself rechecks the identity.
 	arena = await new_arena()
 	shelter = reveal(arena)
@@ -436,11 +504,12 @@ func _test_identity_change_while_open() -> void:
 	arena.run_state.mutations.recovered = true
 	arena.run_state.mutations.owned.append(&"infected_arm")
 	shelter.choose(token, &"accept")
-	check(not shelter.model.completed and shelter.model.stale_claims == 1 and shelter.model.token != token,
+	check(not shelter.model.started and shelter.model.stale_claims == 1 and shelter.model.token != token,
 		"a silent identity change is detected at confirmation and refreshes the offer")
 	shelter.choose(shelter.model.token, &"accept")
 	await frames(2)
-	check(shelter.reward_identity == &"mutated" and shelter.model.claims == 1, "only the current identity is rewarded")
+	check(shelter.model.route_identity == &"mutated" and shelter.model.claims == 1,
+		"only the current identity starts its route")
 	await to_title()
 	gp.end_debug_lease()
 
@@ -466,7 +535,8 @@ func _test_blockers() -> void:
 	check(not bool(view.options[0].enabled) and LocText.render(view.options[0].lines).contains("scheduled boss"),
 		"the card shows why Accept is unavailable")
 	shelter.choose(shelter.model.token, &"accept")
-	check(not shelter.model.completed and int(arena.flow_state) == FLOW_ENCOUNTER, "a blocked confirmation pays nothing and keeps the card")
+	check(not shelter.model.started and not shelter.model.completed and int(arena.flow_state) == FLOW_ENCOUNTER,
+		"a blocked confirmation starts nothing and keeps the card")
 	shelter.choose(shelter.model.token, &"leave")
 	await frames(2)
 	check(int(arena.flow_state) == FLOW_PLAYING, "Leave always works")
@@ -532,19 +602,28 @@ func _test_travel() -> void:
 	var point: Vector3 = shelter.site_point
 	await _travel(arena)
 	check(arena.get_area_id() == &"cistern" and not shelter.is_site_visible(), "leaving the area hides the place")
-	check(int(shelter.phase) == (load("res://scripts/challenges/identity_encounter.gd") as GDScript).Phase.REVEALED and not shelter.try_interaction(), "it cannot be used from elsewhere")
+	check(int(shelter.phase) == phase_of("REVEALED") and not shelter.try_interaction(), "it cannot be used from elsewhere")
+	# ABANDONED CARAVAN patch: the wreck's obstacle exists only in its area.
+	var wreck: Node = shelter.get_wreck()
+	await frames(2)
+	check(wreck != null and not bool(wreck.call("is_obstacle_enabled")), "the wreck's obstacle is off in another area")
 	await _travel(arena)
 	check(arena.get_area_id() == &"surface" and shelter.is_site_visible() and shelter.site_point.is_equal_approx(point),
 		"returning shows the same place again (nothing reset)")
+	await frames(2)
+	check(bool(wreck.call("is_obstacle_enabled")), "the wreck is solid again at home")
 	check(await open(arena, shelter), "the place still works after travel")
 	shelter.choose(shelter.model.token, &"accept")
 	await frames(2)
 	await _travel(arena)
 	await _travel(arena)
-	check(int(shelter.phase) == (load("res://scripts/challenges/identity_encounter.gd") as GDScript).Phase.CLAIMED and int(shelter.rewards_granted) == 1
-		and counter(ProgressMetrics.FORGOTTEN_SHELTER_COMPLETIONS) == 1, "completion survives travel; re-entering pays nothing")
+	# ABANDONED CARAVAN patch (deliberate): Accept started the route; travel
+	# keeps the started route (no restart, no reward, no second offer). The
+	# genuine completion across travel is covered by abandoned_caravan.gd.
+	check(int(shelter.phase) == phase_of("ACTIVE") and int(shelter.routes_started) == 1 and int(shelter.rewards_granted) == 0
+		and counter(ProgressMetrics.FORGOTTEN_SHELTER_COMPLETIONS) == 0, "the started route survives travel; re-entering pays nothing")
 	approach(arena, shelter)
-	check(not shelter.try_interaction(), "no second offer after re-entering")
+	check(not shelter.try_interaction() and not shelter.model.has_offer(), "no second offer after re-entering")
 	await to_title()
 	gp.end_debug_lease()
 
@@ -594,7 +673,9 @@ func _test_taint_and_abandon() -> void:
 	await frames(3)
 	shelter.choose(shelter.model.token, &"accept")
 	await frames(2)
-	check(int(shelter.rewards_granted) == 1 and arena.progress_run.is_tainted(), "the fixture can test the reward")
+	# ABANDONED CARAVAN patch: the fixture starts the real route (the reward
+	# needs a genuine success; no debug helper bypasses it).
+	check(int(shelter.routes_started) == 1 and arena.progress_run.is_tainted(), "the fixture can start the real route")
 	check(counter(ProgressMetrics.FORGOTTEN_SHELTER_COMPLETIONS) == 0, "a debug fixture claim commits nothing to the outer lease")
 	fixture.exit_fixture()
 	await frames(6)

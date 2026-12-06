@@ -220,6 +220,10 @@ func clear_notifications() -> void:
 	if hud.toast_tween != null and hud.toast_tween.is_valid():
 		hud.toast_tween.kill()
 	hud.toast_label.visible = false
+	# ABANDONED CARAVAN patch: an {input:...} toast is drawn by the HUD's
+	# PromptFlow (live glyphs) instead of the Label; hide both kinds.
+	if hud.toast_prompt != null:
+		hud.toast_prompt.visible = false
 	hud.update_secured({})
 
 
@@ -257,6 +261,18 @@ func layout_ok(context: String) -> Dictionary:
 			check(label.get_visible_line_count() >= label.get_line_count(),
 				"%s: every line of %s is visible (%d/%d)" % [context, key, label.get_visible_line_count(), label.get_line_count()])
 			check(label.size.y + 0.5 >= label.get_combined_minimum_size().y, "%s: %s is as tall as its text" % [context, key])
+		elif node is PromptFlow:
+			# An input toast: every word and glyph inside its region, no
+			# bracketed button text drawn.
+			var flow := node as PromptFlow
+			check(flow.size.y + 0.5 >= flow.get_combined_minimum_size().y,
+				"%s: %s is as tall as its words and glyphs" % [context, key])
+			var outer := flow.get_global_rect().grow(0.5)
+			for word: Label in flow.get_text_labels():
+				check(outer.encloses(word.get_global_rect()), "%s: word '%s' inside the %s region" % [context, word.text, key])
+			for glyph: PromptGlyph in flow.get_glyphs():
+				check(outer.encloses(glyph.get_global_rect()), "%s: the live glyph inside the %s region" % [context, key])
+			check(not flow.get_visible_text().contains("["), "%s: %s draws no bracketed button text" % [context, key])
 	for i in range(keys.size()):
 		for j in range(i + 1, keys.size()):
 			var a: Rect2 = regions[keys[i]]
@@ -281,7 +297,9 @@ func _region_node(key: String) -> Control:
 		"event_banner":
 			return hud.event_banner
 		"toast":
-			return hud.toast_label
+			# The CURRENT toast region: the Label, or the PromptFlow of an
+			# input toast (ABANDONED CARAVAN patch, HUD toast glyph fix).
+			return hud.get_toast_region()
 		"secured_panel":
 			return hud.secured_panel
 	return null
@@ -423,11 +441,21 @@ func _test_dynamic_relayout() -> void:
 	hud.show_toast(LocText.msg(SHELTER_TOAST))
 	await frames(3)
 	var keyboard_text: String = hud.get_toast_text()
+	# ABANDONED CARAVAN patch (HUD toast glyph fix): this input toast is drawn
+	# as words + a LIVE glyph (PromptFlow); get_toast_text() stays the
+	# bracketed accessible form, so the re-render checks below are unchanged.
+	var input_tween: Tween = hud.toast_tween
+	check(hud.get_toast_region() == hud.toast_prompt and hud.get_toast_glyphs().size() == 1
+		and not String(hud.get_toast_visible_text()).contains("["), "the input toast draws one live glyph")
 	gi._on_pad_activity(PAD)
 	gi.set_prompt_family(&"playstation")
 	await frames(4)
 	check(String(hud.get_toast_text()) != keyboard_text and not String(hud.get_toast_text()).contains("{"),
 		"pad prompts re-render the toast (%s)" % hud.get_toast_text())
+	var glyphs: Array = hud.get_toast_glyphs()
+	check(glyphs.size() == 1 and (glyphs[0] as PromptGlyph).get_symbol() == "cross"
+		and not String(hud.get_toast_visible_text()).contains("Cross"), "PlayStation: the drawn Cross, not [Cross] text")
+	check(hud.toast_tween == input_tween and input_tween.is_valid(), "the prompt switch keeps the toast's tween")
 	layout_ok("dynamic PlayStation prompt toast")
 	gi.set_prompt_family(&"auto")
 	gi._on_keyboard_mouse_activity()

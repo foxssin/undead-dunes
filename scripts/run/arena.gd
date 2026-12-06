@@ -535,7 +535,9 @@ func _compose_controllers() -> void:
 	reward_chests = RewardChestController.new()
 	reward_chests.name = "RewardChests"
 	root.add_child(reward_chests)
-	reward_chests.setup(flow, run_state, player, areas, cures, hud, check_level_up, _reserved_points)
+	# An owed chest blessing is paid through the run's ONE blessing owner.
+	reward_chests.setup(flow, run_state, player, areas, cures, hud, check_level_up, _reserved_points,
+		oasis.grant_blessing, oasis.blessings)
 	reward_chests.changed.connect(refresh_hud)
 	optional_boss.reward_chests = reward_chests
 	if mode_policy.timed_events:
@@ -1128,6 +1130,16 @@ func _reserved_points() -> Array[Vector3]:
 		points.append(oasis_point)
 	points.append_array(discovery.field.reserved_points())
 	points.append_array(reward_chests.reserved_points())
+	points.append_array(_encounter_reserved_points())
+	return points
+
+
+func _encounter_reserved_points() -> Array[Vector3]:
+	# Event spaces owned by authored encounters (RunEncounter.reserved_points),
+	# named only through the generic hook.
+	var points: Array[Vector3] = []
+	for encounter in encounters:
+		points.append_array(encounter.reserved_points())
 	return points
 
 
@@ -1146,6 +1158,7 @@ func _reserved_points_except_insight() -> Array:
 	if oasis_point is Vector3:
 		points.append(oasis_point)
 	points.append_array(reward_chests.reserved_points())
+	points.append_array(_encounter_reserved_points())
 	return points
 
 

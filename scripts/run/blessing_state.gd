@@ -3,8 +3,8 @@ extends RefCounted
 
 # ---------------------------------------------------------------------------
 # BlessingState: the ONE temporary desert blessing slot of a run, shared by
-# every producer (oasis rewards, the Forgotten Shelter's Kept Lantern /
-# Hunter's Scent).
+# every producer (oasis rewards, the Abandoned Caravan's Kept Lantern /
+# Hunter's Scent, paid by its reward chest; internal id forgotten_shelter).
 #
 # OWNERSHIP AND LIFETIME
 # The OasisController creates one BlessingState per run and is its only
@@ -123,6 +123,12 @@ func get_shard_xp_bonus_percent() -> int:
 
 func get_ward_immunity_seconds() -> float:
 	return active.immunity_seconds if _is_kind(BlessingDefinition.KIND_WARD) else 0.0
+
+
+func get_hit_immunity_add() -> float:
+	# HIT_IMMUNITY (Kept Lantern): seconds RunState adds once to every
+	# accepted hit's composed immunity while the blessing runs; 0 otherwise.
+	return active.immunity_seconds if _is_kind(BlessingDefinition.KIND_HIT_IMMUNITY) else 0.0
 
 
 func apply(definition: BlessingDefinition) -> StringName:

@@ -465,18 +465,27 @@ func _test_range_area_and_arbitration() -> void:
 	check(not chests.get_chest_node(other).visible and chests.select_target() != other,
 		"another area's chest is invisible and not interactable")
 	check(chests.unopened_in_current_area() == 4, "only this area's chests are counted (%d)" % chests.unopened_in_current_area())
-	# Arbitration with the Forgotten Shelter: one press, one interactable.
+	# Arbitration with the Abandoned Caravan (node ForgottenShelter): one
+	# press, one interactable.
 	var shelter: Node = arena.get_node("Encounters/ForgottenShelter")
 	shelter.phase = (load("res://scripts/challenges/identity_encounter.gd") as GDScript).Phase.DORMANT
 	shelter.appear_at = arena.elapsed_time
+	# ABANDONED CARAVAN patch (deliberate): the reveal now probes the real
+	# world (wreck, circle and trail footprints) under a bounded per-frame
+	# query budget, so it may take a few frames instead of exactly one.
 	paused = true
-	arena.advance_frame(0.05)
+	for _attempt in range(8):
+		arena.advance_frame(0.05)
+		if bool(shelter.is_site_visible()):
+			break
 	paused = false
-	check(bool(shelter.is_site_visible()), "the real Forgotten Shelter was revealed")
-	var site: Vector3 = shelter.site_point
-	var beside := force_chest(arena, site + Vector3(1.5, 0.0, 0.0), CURE_ONLY, "arb:shelter")
+	check(bool(shelter.is_site_visible()), "the real Abandoned Caravan was revealed")
+	# The wreck is solid now: stand at its walkable approach point (never
+	# inside its obstacle box) with the chest right beside the player.
+	var stand: Vector3 = shelter.get_approach_point()
+	var beside := force_chest(arena, stand + Vector3(0.6, 0.0, 0.6), CURE_ONLY, "arb:shelter")
 	arena.run_state.cures = 0
-	arena.player.global_position = site + Vector3(0.75, 0.0, 1.0)
+	arena.player.global_position = stand
 	root.gui_release_focus()
 	await frames(2)
 	check(bool(shelter.is_player_in_reach()) and chests.select_target() == beside, "both the chest and the shelter are in reach")

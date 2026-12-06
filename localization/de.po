@@ -2580,3 +2580,109 @@ msgstr "Die Spuren führen weiter. Folge der Richtung, in die sie weisen."
 
 msgid "Dune Sight reveals the Lost Tracks. Approach to examine them."
 msgstr "Dünensicht enthüllt die verlorenen Spuren. Nähere dich, um sie zu untersuchen."
+
+# ------------------------------------------------- abandoned caravan --
+msgid "The Abandoned Caravan"
+msgstr "Das verlassene Karawanenwrack"
+
+msgid "A covered wagon lies half-sunk in the sand, its canvas torn to the ribs. A cold lantern still hangs from its post. Someone meant to come back."
+msgstr "Ein Planwagen liegt halb im Sand versunken, die Plane bis auf die Spriegel zerrissen. An ihrem Pfosten hängt noch eine kalte Laterne. Jemand wollte zurückkommen."
+
+msgid "Dune Sight: tally marks on the tailboard count twelve days, then stop."
+msgstr "Dünensicht: Striche an der Ladeklappe zählen zwölf Tage, dann hören sie auf."
+
+msgid "Light the lantern"
+msgstr "Laterne anzünden"
+
+msgid "The Last Light: stay inside the lantern circle for {seconds} active seconds while small waves attack. Stepping out pauses the count; it never resets."
+msgstr "Das letzte Licht: Bleib {seconds} aktive Sekunden im Laternenkreis, während kleine Wellen angreifen. Wer hinaustritt, pausiert die Zählung; sie setzt sich nie zurück."
+
+msgid "Your changed senses catch a trail: old sweat, dried blood, the warmth of the last people who sheltered in this wagon. It leads away into the dunes."
+msgstr "Deine veränderten Sinne nehmen eine Spur wahr: alter Schweiß, getrocknetes Blut, die Wärme der Letzten, die in diesem Wagen Schutz suchten. Sie führt fort in die Dünen."
+
+msgid "Follow the blood trail"
+msgstr "Der Blutspur folgen"
+
+msgid "The Returning Trail: examine {count} marks along the trail. Something waits at the last one."
+msgstr "Die zurückkehrende Spur: Untersuche {count} Spurenpunkte entlang der Fährte. Am letzten wartet etwas."
+
+msgid "An abandoned caravan lies half-buried nearby. Approach and press {input:interact}."
+msgstr "In der Nähe liegt ein halb verschüttetes Karawanenwrack. Nähere dich und drücke {input:interact}."
+
+msgid "+{immunity}s hit immunity after each accepted hit for {seconds}s"
+msgstr "+{immunity} s Trefferimmunität nach jedem angenommenen Treffer für {seconds} s"
+
+msgid "+{seconds}s hit immunity per accepted hit"
+msgstr "+{seconds} s Trefferimmunität pro angenommenem Treffer"
+
+msgid "Hit immunity after an accepted hit {before}s -> {after}s"
+msgstr "Trefferimmunität nach einem angenommenen Treffer {before} s -> {after} s"
+
+msgid "Only after hits that land; infection and hit penalties still apply"
+msgstr "Nur nach Treffern, die wirklich zählen; Infektion und Trefferstrafen gelten weiter"
+
+msgid "Choose your mutation first."
+msgstr "Triff zuerst deine Mutationsentscheidung."
+
+msgid "Starting grants nothing yet. On success, a reward chest appears:"
+msgstr "Der Start gewährt noch nichts. Bei Erfolg erscheint eine Belohnungstruhe:"
+
+msgid "Opening it also grants {blessing}: {effect}"
+msgstr "Beim Öffnen erhältst du außerdem {blessing}: {effect}"
+
+msgid "When you open the chest: {change}"
+msgstr "Beim Öffnen der Truhe: {change}"
+
+msgid "The lantern is lit. Stay inside its circle!"
+msgstr "Die Laterne brennt. Bleib in ihrem Kreis!"
+
+msgid "You pick up the blood trail. Find the first mark."
+msgstr "Du nimmst die Blutspur auf. Finde den ersten Spurenpunkt."
+
+msgid "Ambush! Defeat every attacker."
+msgstr "Hinterhalt! Besiege alle Angreifer."
+
+msgid "Fresh blood. The trail leads on."
+msgstr "Frisches Blut. Die Spur führt weiter."
+
+msgid "The trail ends here. Something stirs in the sand..."
+msgstr "Hier endet die Spur. Etwas regt sich im Sand ..."
+
+msgid "The last light held. A reward chest waits by the wagon."
+msgstr "Das letzte Licht hat gehalten. Beim Wagen wartet eine Belohnungstruhe."
+
+msgid "The trail is avenged. A reward chest waits at the last mark."
+msgstr "Die Spur ist gerächt. Am letzten Spurenpunkt wartet eine Belohnungstruhe."
+
+msgid "The lantern circle waits until the boss is gone."
+msgstr "Der Laternenkreis wartet, bis der Boss besiegt ist."
+
+msgid "The lantern holds. Defeat the last attackers: {count}"
+msgstr "Die Laterne hält. Besiege die letzten Angreifer: {count}"
+
+msgid "Hold the lantern circle: {seconds} / {total} s"
+msgstr "Halte den Laternenkreis: {seconds} / {total} s"
+
+msgid "Return to the lantern circle ({distance}m): {seconds} / {total} s"
+msgstr "Zurück in den Laternenkreis ({distance} m): {seconds} / {total} s"
+
+msgid "The trail waits until the boss is gone."
+msgstr "Die Spur wartet, bis der Boss besiegt ist."
+
+msgid "Ambush! Attackers left: {count}"
+msgstr "Hinterhalt! Verbleibende Angreifer: {count}"
+
+msgid "Blood trail: mark {index} / {count} ({distance}m)"
+msgstr "Blutspur: Spurenpunkt {index} / {count} ({distance} m)"
+
+msgid "Blood mark {index} / {count}"
+msgstr "Blutspur {index} / {count}"
+
+msgid "Investigate"
+msgstr "Untersuchen"
+
+msgid "Complete the Abandoned Caravan, a rare place on the desert surface."
+msgstr "Schließe das verlassene Karawanenwrack ab, einen seltenen Ort an der Wüstenoberfläche."
+
+msgid "Complete the Abandoned Caravan once as a Human and once after mutating, in separate runs."
+msgstr "Schließe das verlassene Karawanenwrack einmal als Mensch und einmal nach einer Mutation ab, in getrennten Läufen."

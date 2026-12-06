@@ -1208,6 +1208,98 @@ every resolve helper declines with `MutationState.DECLINE` and
 
 Expected summary: `MUTATION POOL checks=N failures=0`.
 
+## Abandoned Caravan regression
+
+`tests/regression/abandoned_caravan.gd` (headless; pure models first, then
+REAL composed arenas under all four persistence leases; the real
+input/locale/audio/progress files are compared by SHA-256) covers the
+expanded identity encounter (internal id `forgotten_shelter`; see
+`CARAVAN-ENCOUNTER-REPORT.md`). Eleven sections, each ending with `done()`;
+the summary fails unless all eleven completed:
+
+- `definition`: shipped tuning, explicit bounds, invalid authoring refused,
+  the START vs ONE completion model.
+- `route_model`: credit only inside (0.25 s per call, never reset), waves
+  once at 0/10 s, requeue vs genuine kill and ledger conservation, ordered
+  marks, the third mark alone never finishes.
+- `chest_ledger`: the OWED BLESSING paid once by the first payout, malformed
+  refused, merge policy at the per-area bound.
+- `immunity`: Kept Lantern +1 s in RunState's central composition (2 -> 3,
+  Scar Armour 4), accepted hits only, heal/arrival unchanged, penalties kept,
+  45 s expiry, pause freeze, ward <-> lantern replacement.
+- `damage`: Hunter's Scent x1.2 for all three characters, every weapon stat
+  equal to a Desert-Hunter-kind twin, replacement both ways, Resonance
+  independent, 45 active-second expiry.
+- `human_route` / `mutated_route`: the real Arena -> reveal -> E -> card ->
+  Leave -> Accept -> telegraphed real Walkers / real trail marks by real E ->
+  freezes (outside, pause, boss, travel), deletion requeued, cap-full wait
+  without eviction -> genuine take_hit kills -> milestone and achievement ->
+  chest beside the wagon / at the last mark -> label with the replaced Oasis
+  blessing -> real E opening -> unqualified level + Cure + blessing -> real
+  upgrade choice without Insight; Two Ways Home over both routes.
+- `insight_queue`: the caravan source behind a qualifying boss head and ahead
+  of ordinary XP in the REAL LevelUpController; shared rerolls.
+- `placement`: real cactus colliders (a blocked ring defers without reroll),
+  chest spacing, wreck/circle/marks clear of every cactus, the obstacle on
+  layer 1 and a free circle centre.
+- `lifecycle`: pending mutation defers, stale/duplicate callbacks, identity
+  change after the start, travel freeze and requeue, RESULT cancels pending
+  spawns/telegraphs, late kills count nothing, Restart, invalid data ABSENT.
+- `toast`: the reveal notice draws one LIVE glyph (E -> PlayStation Cross ->
+  Xbox A -> remapped F), EN/DE/PL, no bracketed text, the same tween and
+  elapsed time, layout clear of the side panel, the world prompt separately,
+  plain toasts unchanged.
+
+```
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/abandoned_caravan.gd
+```
+
+Expected summary: `ABANDONED CARAVAN checks=N failures=0 sections=11/11`.
+
+`tests/visual/abandoned_caravan_visual.gd` (rendering device for PNGs; its
+checks also run headless) captures the Human route in progress, the
+Mutated trail, the chest label, the reveal toast and the chest's upgrade
+choice in EN/DE/PL at 640x480 and 1280x720 plus the pseudo locale, the two
+route starts, and the toast / world prompt for keyboard E, PlayStation
+Cross, Xbox A and a remapped F (45 capture points).
+
+```
+<godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/abandoned_caravan_visual.gd [-- --out=<folder>]
+```
+
+Expected summary: `ABANDONED CARAVAN VISUAL captures=45 requests=45 checks=N
+failures=0 sections=5/5` (headless: `captures=0`, the same checks).
+
+"On screen" in this fixture means the root viewport's LOGICAL visible rect
+(`screen_bounds()` = `root.get_visible_rect()`), the same space that
+`Camera3D.unproject_position()` and `Control.get_global_rect()` report in.
+The project stretches `canvas_items` / `expand` from 1280x720, so a 640x480
+window shows a 1280x960 logical area. Comparing against `root.size` (the
+physical window) was a test-only coordinate mistake. It made every 640x480
+wreck, circle, chest and upgrade-card enclosure fail even though the captures
+were correct (coordinator review follow-up 1). The wreck's minimum projected
+area (0.4 % of the screen) uses the same logical area. The bounds are read at
+the moment of each check, after the sweep's four settle frames, so they always
+match the projection the camera just used. The toast's outer rect is
+explicitly typed `Rect2` (`hud` is a plain `Control`, so the chain is a
+Variant), which `resource_paths.gd` needs to load the script.
+
+Intentionally changed expectations in older suites (commented "ABANDONED
+CARAVAN" in each): Accept now STARTS a route and grants nothing
+(`identity_encounter.gd`, `input_prompts.gd`,
+`combat_identity_validation.gd`); the reveal may take a few bounded probe
+frames and the player stands at `get_approach_point()` because the wreck is
+solid (`identity_encounter.gd`, `input_prompts.gd`, `reward_chests.gd`,
+`combat_identity_validation.gd`, `visual/combat_identity_visual.gd`); a
+pending mutation choice defers the card (`identity_encounter.gd`); the
+identity details hang under `Site/Oriented/IdentityDetails`; the run's
+reserved points include the encounter's own (`identity_encounter.gd`
+appearance spacing); the visible name is Abandoned Caravan
+(`combat_identity_validation.gd` DE/PL headings); Kept Lantern / Hunter's
+Scent have the new approved effects (`oasis_pool.gd`,
+`identity_encounter.gd`); `hud_layout.gd` hides and measures the toast region
+through `get_toast_region()` and asserts the input toast's live glyph.
+
 ## Insight Rework regression
 
 `tests/regression/insight_rework.gd` (headless, real arenas, four persistence

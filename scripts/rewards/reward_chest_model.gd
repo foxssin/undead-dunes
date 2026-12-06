@@ -73,6 +73,18 @@ extends RefCounted
 #   ("level_provenance"), and the controller forwards it to
 #   RunState.grant_bonus_level(source, insight_eligible). RunState accepts the
 #   Insight flag only for its own INSIGHT_CHOICE_SOURCES (fail closed).
+#
+# OWED BLESSING (Abandoned Caravan patch)
+#   A reservation may also owe ONE temporary blessing ("blessing": a shared,
+#   read-only BlessingDefinition with a real effect). It is kept beside the
+#   reward snapshot (record "blessing", reward_of() unchanged) and handed out
+#   by the FIRST payout of that chest, removed from the record before any
+#   effect runs, so it is paid exactly once and only by a genuine opening.
+#   Any other value under "blessing" REFUSES the whole reservation. A chest
+#   that owes a blessing never receives another one by a merge: an incoming
+#   blessing reservation in a full area merges into the oldest unopened chest
+#   WITHOUT an owed blessing, or is refused (the producer keeps its own
+#   completion and asks again later; the key is not remembered on refusal).
 # ---------------------------------------------------------------------------
 
 enum State { PENDING, READY, OPENED }
@@ -100,6 +112,8 @@ var opened_count: int = 0
 # Single openings (each pays one bounded payout).
 var payout_count: int = 0
 var open_refusals: int = 0
+# Owed blessings handed out by a payout (see OWED BLESSING).
+var blessings_paid: int = 0
 
 
 static func sanitize_reward(raw: Dictionary) -> Dictionary:
@@ -143,6 +157,20 @@ static func is_empty_reward(reward: Dictionary) -> bool:
 		and not bool(reward.get("cure_slot", false))
 
 
+static func sanitize_blessing(raw: Dictionary) -> Variant:
+	# See OWED BLESSING: null = none owed, a BlessingDefinition = owed,
+	# false = REFUSE the reservation (wrong type or a blessing without effect).
+	if not raw.has("blessing") or raw.get("blessing") == null:
+		return null
+	var value: Variant = raw.get("blessing")
+	if not (value is BlessingDefinition):
+		return false
+	var definition := value as BlessingDefinition
+	if not definition.sanitized().has_effect():
+		return false
+	return definition
+
+
 # ------------------------------------------------------------- reservation --
 
 func reserve(key: String, source: StringName, area: StringName, origin: Vector3, raw_reward: Dictionary) -> int:
@@ -150,18 +178,21 @@ func reserve(key: String, source: StringName, area: StringName, origin: Vector3,
 	# merge target at the per-area bound), or 0 when refused.
 	var reward := sanitize_reward(raw_reward)
 	var provenance: Variant = sanitize_provenance(raw_reward, int(reward.get("levels", 0)))
+	var blessing: Variant = sanitize_blessing(raw_reward)
 	if key.is_empty() or area == &"" or reward.is_empty() or provenance == null or not origin.is_finite() \
-			or has_key(key):
+			or has_key(key) or (blessing is bool):
 		refused_count += 1
 		return 0
 	var area_live := live_count(area)
 	if area_live >= MAX_LIVE_PER_AREA:
-		var target := _oldest_live(area)
+		var target := _oldest_live(area, blessing != null)
 		if target.is_empty():
 			refused_count += 1
 			return 0
 		_merge(target, reward)
 		(target.level_provenance as Array).append_array(provenance)
+		if blessing != null:
+			target["blessing"] = blessing
 		_remember(key)
 		merged_count += 1
 		return int(target.id)
@@ -172,7 +203,7 @@ func reserve(key: String, source: StringName, area: StringName, origin: Vector3,
 	_next_id += 1
 	_records.append({"id": id, "key": key, "source": source, "area": area, "origin": origin,
 		"point": null, "state": State.PENDING, "reward": reward, "attempts": 0, "cycles": 0,
-		"wait": 0.0, "relaxed": false, "level_provenance": provenance})
+		"wait": 0.0, "relaxed": false, "level_provenance": provenance, "blessing": blessing})
 	_remember(key)
 	reserved_count += 1
 	return id
@@ -293,6 +324,13 @@ func begin_open(id: int) -> Dictionary:
 		else:
 			owed_sources.erase(source)
 	reward.cures = int(reward.cures) - int(payout.cures)
+	# OWED BLESSING: handed out by this (the first) payout and removed from
+	# the record in the same step, before the controller applies anything.
+	var blessing: Variant = record.get("blessing", null)
+	if blessing is BlessingDefinition:
+		payout["blessing"] = blessing
+		blessings_paid += 1
+	record["blessing"] = null
 	payout_count += 1
 	var finished := is_empty_reward(reward)
 	if finished:
@@ -316,14 +354,16 @@ func prune(id: int) -> bool:
 func snapshot() -> Dictionary:
 	var rows: Array = []
 	for record in _records:
+		var owed_blessing := blessing_of(int(record.id))
 		rows.append({"id": record.id, "key": record.key, "source": record.source, "area": record.area,
 			"state": State.keys()[int(record.state)], "point": record.point, "attempts": record.attempts,
 			"cycles": record.cycles, "relaxed": record.relaxed,
 			"reward": (record.reward as Dictionary).duplicate(true),
-			"level_provenance": (record.get("level_provenance", []) as Array).duplicate(true)})
+			"level_provenance": (record.get("level_provenance", []) as Array).duplicate(true),
+			"blessing": owed_blessing.id if owed_blessing != null else &""})
 	return {"records": rows, "reserved": reserved_count, "refused": refused_count, "merged": merged_count,
 		"opened": opened_count, "payouts": payout_count, "open_refusals": open_refusals,
-		"key_history": _key_ring.size(), "owed": owed_totals()}
+		"key_history": _key_ring.size(), "owed": owed_totals(), "blessings_paid": blessings_paid}
 
 
 # --------------------------------------------------------------- internals --
@@ -364,9 +404,23 @@ func provenance_of(id: int) -> Array:
 	return (record.get("level_provenance", []) as Array).duplicate(true) if not record.is_empty() else []
 
 
-func _oldest_live(area: StringName) -> Dictionary:
+func blessing_of(id: int) -> BlessingDefinition:
+	# The blessing a chest still owes (shared read-only definition) or null.
+	var record := get_record(id)
+	if record.is_empty():
+		return null
+	var value: Variant = record.get("blessing", null)
+	if value is BlessingDefinition:
+		return value as BlessingDefinition
+	return null
+
+
+func _oldest_live(area: StringName, without_blessing: bool = false) -> Dictionary:
+	# `without_blessing`: skip chests that already owe a blessing (OWED BLESSING).
 	for record in _records:
 		if int(record.state) != State.OPENED and StringName(record.area) == area:
+			if without_blessing and record.get("blessing", null) is BlessingDefinition:
+				continue
 			return record
 	return {}
 

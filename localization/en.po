@@ -2724,3 +2724,120 @@ msgstr "The tracks lead on. Follow the direction they point."
 
 msgid "Dune Sight reveals the Lost Tracks. Approach to examine them."
 msgstr "Dune Sight reveals the Lost Tracks. Approach to examine them."
+
+# ------------------------------------------------- abandoned caravan --
+#. The identity encounter formerly shown as "The Forgotten Shelter" (internal
+#. ids keep "forgotten_shelter"). German: Verlassenes Karawanenwrack.
+msgid "The Abandoned Caravan"
+msgstr "The Abandoned Caravan"
+
+#. Abandoned Caravan card text for a Human survivor.
+msgid "A covered wagon lies half-sunk in the sand, its canvas torn to the ribs. A cold lantern still hangs from its post. Someone meant to come back."
+msgstr "A covered wagon lies half-sunk in the sand, its canvas torn to the ribs. A cold lantern still hangs from its post. Someone meant to come back."
+
+#. Extra line shown only with Dune Sight (Insight) for a Human survivor.
+msgid "Dune Sight: tally marks on the tailboard count twelve days, then stop."
+msgstr "Dune Sight: tally marks on the tailboard count twelve days, then stop."
+
+msgid "Light the lantern"
+msgstr "Light the lantern"
+
+#. Human route "The Last Light". {seconds}: active seconds inside the circle.
+msgid "The Last Light: stay inside the lantern circle for {seconds} active seconds while small waves attack. Stepping out pauses the count; it never resets."
+msgstr "The Last Light: stay inside the lantern circle for {seconds} active seconds while small waves attack. Stepping out pauses the count; it never resets."
+
+#. Abandoned Caravan card text after a mutation was chosen.
+msgid "Your changed senses catch a trail: old sweat, dried blood, the warmth of the last people who sheltered in this wagon. It leads away into the dunes."
+msgstr "Your changed senses catch a trail: old sweat, dried blood, the warmth of the last people who sheltered in this wagon. It leads away into the dunes."
+
+msgid "Follow the blood trail"
+msgstr "Follow the blood trail"
+
+#. Mutated route "The Returning Trail". {count}: number of trail marks.
+msgid "The Returning Trail: examine {count} marks along the trail. Something waits at the last one."
+msgstr "The Returning Trail: examine {count} marks along the trail. Something waits at the last one."
+
+msgid "An abandoned caravan lies half-buried nearby. Approach and press {input:interact}."
+msgstr "An abandoned caravan lies half-buried nearby. Approach and press {input:interact}."
+
+#. Kept Lantern blessing: {immunity} extra seconds, {seconds} duration.
+msgid "+{immunity}s hit immunity after each accepted hit for {seconds}s"
+msgstr "+{immunity}s hit immunity after each accepted hit for {seconds}s"
+
+msgid "+{seconds}s hit immunity per accepted hit"
+msgstr "+{seconds}s hit immunity per accepted hit"
+
+msgid "Hit immunity after an accepted hit {before}s -> {after}s"
+msgstr "Hit immunity after an accepted hit {before}s -> {after}s"
+
+msgid "Only after hits that land; infection and hit penalties still apply"
+msgstr "Only after hits that land; infection and hit penalties still apply"
+
+msgid "Choose your mutation first."
+msgstr "Choose your mutation first."
+
+msgid "Starting grants nothing yet. On success, a reward chest appears:"
+msgstr "Starting grants nothing yet. On success, a reward chest appears:"
+
+msgid "Opening it also grants {blessing}: {effect}"
+msgstr "Opening it also grants {blessing}: {effect}"
+
+#. {change}: e.g. "Replaces Desert Hunter (23s left)".
+msgid "When you open the chest: {change}"
+msgstr "When you open the chest: {change}"
+
+msgid "The lantern is lit. Stay inside its circle!"
+msgstr "The lantern is lit. Stay inside its circle!"
+
+msgid "You pick up the blood trail. Find the first mark."
+msgstr "You pick up the blood trail. Find the first mark."
+
+msgid "Ambush! Defeat every attacker."
+msgstr "Ambush! Defeat every attacker."
+
+msgid "Fresh blood. The trail leads on."
+msgstr "Fresh blood. The trail leads on."
+
+msgid "The trail ends here. Something stirs in the sand..."
+msgstr "The trail ends here. Something stirs in the sand..."
+
+msgid "The last light held. A reward chest waits by the wagon."
+msgstr "The last light held. A reward chest waits by the wagon."
+
+msgid "The trail is avenged. A reward chest waits at the last mark."
+msgstr "The trail is avenged. A reward chest waits at the last mark."
+
+msgid "The lantern circle waits until the boss is gone."
+msgstr "The lantern circle waits until the boss is gone."
+
+msgid "The lantern holds. Defeat the last attackers: {count}"
+msgstr "The lantern holds. Defeat the last attackers: {count}"
+
+msgid "Hold the lantern circle: {seconds} / {total} s"
+msgstr "Hold the lantern circle: {seconds} / {total} s"
+
+msgid "Return to the lantern circle ({distance}m): {seconds} / {total} s"
+msgstr "Return to the lantern circle ({distance}m): {seconds} / {total} s"
+
+msgid "The trail waits until the boss is gone."
+msgstr "The trail waits until the boss is gone."
+
+msgid "Ambush! Attackers left: {count}"
+msgstr "Ambush! Attackers left: {count}"
+
+msgid "Blood trail: mark {index} / {count} ({distance}m)"
+msgstr "Blood trail: mark {index} / {count} ({distance}m)"
+
+#. World label above the current trail mark.
+msgid "Blood mark {index} / {count}"
+msgstr "Blood mark {index} / {count}"
+
+#. World prompt verb at a trail mark (next to the live interact glyph).
+msgid "Investigate"
+msgstr "Investigate"
+
+msgid "Complete the Abandoned Caravan, a rare place on the desert surface."
+msgstr "Complete the Abandoned Caravan, a rare place on the desert surface."
+
+msgid "Complete the Abandoned Caravan once as a Human and once after mutating, in separate runs."
+msgstr "Complete the Abandoned Caravan once as a Human and once after mutating, in separate runs."

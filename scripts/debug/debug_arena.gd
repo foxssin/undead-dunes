@@ -393,10 +393,11 @@ func _build_ui() -> void:
 	_button(world, "Defeat current boss (real kill, real reward)", _command.bind(&"defeat_boss", null))
 	_button(world, "Lose Saint without a kill (no-reward test)", _command.bind(&"saint_despawn", null))
 	_button(world, "Reset encounter (fresh seeded fixture run)", _apply_fixture)
-	# The Forgotten Shelter (surface, no Insight needed), production paths only.
-	_label(world, "Forgotten Shelter (surface, once per run; identity decides the card):")
-	_button(world, "Reveal shelter now (real placement and blockers)", _command.bind(&"shelter_reveal", null))
-	_button(world, "Visit shelter (opens the real card)", _command.bind(&"shelter_visit", null))
+	# The Abandoned Caravan (internal id forgotten_shelter; surface, no Insight
+	# needed), production paths only: the route itself is played for real.
+	_label(world, "Abandoned Caravan (surface, once per run; identity decides the route):")
+	_button(world, "Reveal caravan now (real placement and blockers)", _command.bind(&"shelter_reveal", null))
+	_button(world, "Visit caravan (opens the real card)", _command.bind(&"shelter_visit", null))
 	_number(world, "cures", "Carried cures", 0, 1, 0)
 	_button(world, "Set carried cures", _number_command.bind(&"cures", "cures"))
 	for source in [&"normal", &"boss", &"rescue"]:

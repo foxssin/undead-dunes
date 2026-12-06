@@ -2,26 +2,32 @@ class_name IdentityEncounterModel
 extends RefCounted
 
 # ---------------------------------------------------------------------------
-# IdentityEncounterModel: the pure, synchronous offer and ONE-reservation
-# transaction of an identity encounter (the Forgotten Shelter). No nodes, no
-# audio, no flow: IdentityEncounter owns those and grants the reward.
+# IdentityEncounterModel: the pure, synchronous offer, the route START and the
+# ONE completion reservation of an identity encounter (the Abandoned Caravan,
+# internal id forgotten_shelter). No nodes, no audio, no flow:
+# IdentityEncounter owns those, runs the route and reserves the reward chest.
 #
 # FROZEN OFFER
 # create_offer() freezes {token, identity, area, point, hint} for the run's
 # ACTUAL identity at that moment ("human" until a mutation is really chosen).
 # Repeated opens never replace a pending offer.
 #
-# CLAIM (claim(), one call, no await)
+# CLAIM (claim(), one call, no await) = START OF THE ROUTE, NOT THE REWARD
 #   - a wrong token or an unknown kind changes nothing;
 #   - LEAVE always works and consumes nothing (a later retry is allowed);
-#   - ACCEPT re-checks: not completed, not expired, same area, in reach, the
-#     caller's live `permission` ("" = allowed) and the SAME identity as the
-#     frozen offer. A changed identity returns {"stale": true}: the caller
-#     refreshes the offer (new token, the other presentation) and the old
-#     token can never claim;
-#   - success sets `completed` FIRST (the single reservation shared by both
-#     identity variants), then returns the identity to reward. Nothing can
-#     reserve twice: later offers, replays and stale callbacks are refused.
+#   - ACCEPT re-checks: not started, not completed, not expired, same area,
+#     in reach, the caller's live `permission` ("" = allowed) and the SAME
+#     identity as the frozen offer. A changed identity returns
+#     {"stale": true}: the caller refreshes the offer (new token, the other
+#     presentation) and the old token can never claim;
+#   - success sets `started` FIRST and freezes `route_identity`; nothing is
+#     granted here. A started route keeps its identity even if the run
+#     mutates later. Later offers, replays and stale callbacks are refused.
+#
+# COMPLETION (complete())
+#   The encounter calls it once its route verified a genuine success. It sets
+#   `completed` (THE once-per-run reservation shared by both routes) and
+#   returns true exactly once; every later call returns false.
 # ---------------------------------------------------------------------------
 
 const ACCEPT := &"accept"
@@ -31,7 +37,10 @@ const MUTATED := ProgressMetrics.IDENTITY_MUTATED
 
 var token: int = 0
 var pending: Dictionary = {}
-# THE once-per-run reservation (see CLAIM).
+# The route START reservation (see CLAIM).
+var started := false
+var route_identity: StringName = &""
+# THE once-per-run COMPLETION reservation (see COMPLETION).
 var completed := false
 var completed_identity: StringName = &""
 # Diagnostics.
@@ -41,6 +50,8 @@ var leaves: int = 0
 var rejections: int = 0
 var stale_claims: int = 0
 var refreshes: int = 0
+var completions: int = 0
+var completion_refusals: int = 0
 
 
 static func identity_of(state: RunState) -> StringName:
@@ -53,7 +64,8 @@ func has_offer() -> bool:
 
 func create_offer(rules: IdentityEncounterDefinition, state: RunState, area: StringName,
 		point: Vector3, player_point: Vector3) -> bool:
-	if completed or has_offer() or rules == null or not rules.is_valid() or state == null or state.expired:
+	if started or completed or has_offer() or rules == null or not rules.is_valid() or state == null \
+			or state.expired:
 		return false
 	if not point.is_finite() or not player_point.is_finite() or _distance(point, player_point) > rules.interact_radius:
 		return false
@@ -64,7 +76,7 @@ func create_offer(rules: IdentityEncounterDefinition, state: RunState, area: Str
 func refresh_identity(rules: IdentityEncounterDefinition, state: RunState) -> bool:
 	# The identity changed under an open offer: freeze a NEW offer (new token)
 	# with the current presentation. The old token can no longer claim.
-	if not has_offer() or completed or state == null:
+	if not has_offer() or started or completed or state == null:
 		return false
 	if StringName(pending.get("identity", &"")) == identity_of(state):
 		return false
@@ -77,7 +89,8 @@ func refresh_identity(rules: IdentityEncounterDefinition, state: RunState) -> bo
 
 
 func can_claim(rules: IdentityEncounterDefinition, state: RunState, area: StringName, player_point: Vector3) -> bool:
-	if not has_offer() or completed or rules == null or not rules.is_valid() or state == null or state.expired:
+	if not has_offer() or started or completed or rules == null or not rules.is_valid() or state == null \
+			or state.expired:
 		return false
 	if area != StringName(pending.get("area", &"")) or not player_point.is_finite():
 		return false
@@ -103,13 +116,24 @@ func claim(offer_token: int, kind: StringName, rules: IdentityEncounterDefinitio
 	if not permission.is_empty():
 		rejections += 1
 		return {"ok": false, "reason": permission}
-	# Reserve BEFORE anything is granted (see CLAIM).
-	completed = true
+	# Reserve the START before anything happens (see CLAIM).
+	started = true
 	var identity := StringName(pending.get("identity", HUMAN))
-	completed_identity = identity
+	route_identity = identity
 	pending.clear()
 	claims += 1
 	return {"ok": true, "left": false, "identity": identity}
+
+
+func complete() -> bool:
+	# See COMPLETION: true exactly once, and only for a started route.
+	if not started or completed:
+		completion_refusals += 1
+		return false
+	completed = true
+	completed_identity = route_identity
+	completions += 1
+	return true
 
 
 func cancel() -> void:
@@ -117,9 +141,10 @@ func cancel() -> void:
 
 
 func snapshot() -> Dictionary:
-	return {"token": token, "pending": pending.duplicate(), "completed": completed,
-		"completed_identity": completed_identity, "offers": offers, "claims": claims, "leaves": leaves,
-		"rejections": rejections, "stale_claims": stale_claims, "refreshes": refreshes}
+	return {"token": token, "pending": pending.duplicate(), "started": started, "route_identity": route_identity,
+		"completed": completed, "completed_identity": completed_identity, "offers": offers, "claims": claims,
+		"leaves": leaves, "rejections": rejections, "stale_claims": stale_claims, "refreshes": refreshes,
+		"completions": completions, "completion_refusals": completion_refusals}
 
 
 func _freeze(rules: IdentityEncounterDefinition, state: RunState, area: StringName, point: Vector3) -> void:

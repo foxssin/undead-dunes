@@ -91,6 +91,11 @@ extends Node
 #   3. bonus level(s) (RunState.grant_bonus_level; pending upgrade choices)
 #   4. Cure(s) per source tag (CureController.grant_reward_cure: heal /
 #      store / full -> one ground pickup)
+#   4b. an owed temporary blessing (RewardChestModel OWED BLESSING; today
+#      only the identity encounter's chest) through the run's ONE blessing
+#      owner (`grant_blessing`, OasisController.grant_blessing: same id
+#      refreshes, another replaces). Before the claim the chest label names
+#      the blessing and, live, which running blessing it would replace.
 #   5. toast with the ACTUAL outcome (and "open it again" while the chest
 #      still owes something), animation, `opened`, `changed`
 #   6. request_level_up: the deferred upgrade modal (or the resume policy
@@ -167,6 +172,11 @@ var hud: Control
 var request_level_up: Callable
 # func() -> Array: points new chests keep clear of (Arena._reserved_points).
 var reserved_points_provider: Callable
+# func(definition: BlessingDefinition) -> StringName: the run's ONE blessing
+# owner (OasisController.grant_blessing), used only for an owed blessing.
+var grant_blessing: Callable
+# READ-ONLY view of the blessing slot (label replacement line only).
+var blessing_view: BlessingState
 var model := RewardChestModel.new()
 # RunModePolicy.optional_events (Arena): Timed Survival shows no Insight hint.
 var insight_offers_enabled := true
@@ -196,10 +206,13 @@ var placement_deferrals: int = 0
 var opens: int = 0
 var open_refusals: int = 0
 var portal_hints: int = 0
+var blessings_granted: int = 0
+var blessings_unpaid: int = 0
 
 
 func setup(run_flow: RunFlow, state: RunState, actor: Node3D, area_controller: AreaController,
-		cure_controller: CureController, run_hud: Control, level_up: Callable, reserved: Callable) -> void:
+		cure_controller: CureController, run_hud: Control, level_up: Callable, reserved: Callable,
+		blessing_grant: Callable = Callable(), blessing_slot: BlessingState = null) -> void:
 	flow = run_flow
 	run_state = state
 	player = actor
@@ -208,6 +221,8 @@ func setup(run_flow: RunFlow, state: RunState, actor: Node3D, area_controller: A
 	hud = run_hud
 	request_level_up = level_up
 	reserved_points_provider = reserved
+	grant_blessing = blessing_grant
+	blessing_view = blessing_slot
 	_root = Node3D.new()
 	_root.name = "Chests"
 	add_child(_root)
@@ -404,6 +419,25 @@ func _open(id: int) -> bool:
 					{"cures": run_state.cures, "capacity": run_state.get_capacity()}))
 	outcome.cures = results
 	outcome.sources = paid_sources
+	# 4b. An owed blessing (already removed from the ledger by begin_open)
+	#     through the run's one blessing owner (see OPENING ORDER).
+	outcome["blessing"] = &""
+	outcome["blessing_result"] = &""
+	var owed_blessing: Variant = payout.get("blessing", null)
+	if owed_blessing is BlessingDefinition:
+		var blessing := owed_blessing as BlessingDefinition
+		var granted := BlessingState.RESULT_REJECTED
+		if grant_blessing.is_valid():
+			granted = StringName(grant_blessing.call(blessing))
+		outcome.blessing = blessing.id
+		outcome.blessing_result = granted
+		if granted == BlessingState.RESULT_REJECTED:
+			blessings_unpaid += 1
+		else:
+			blessings_granted += 1
+			GameAudio.play_sfx(&"blessing_gain")
+			lines.append(LocText.msg("{blessing}: {effect}", {"blessing": LocText.msg(blessing.display_name),
+				"effect": blessing.describe_effect_msg()}))
 	if bool(outcome.remaining):
 		lines.append(LocText.msg("More rewards remain in this chest. Open it again."))
 	# 5. Presentation (frozen with the run like every other visual).
@@ -496,6 +530,22 @@ static func describe(reward: Dictionary) -> Array:
 		lines.append(LocText.msg("{count} Cures", {"count": count}))
 	if bool(reward.get("cure_slot", false)):
 		lines.append(LocText.msg("Second Cure slot for this run"))
+	return lines
+
+
+static func describe_blessing(blessing: BlessingDefinition, slot: BlessingState) -> Array:
+	# The owed blessing's label lines (LocText descriptors): its effect and,
+	# while another blessing runs, what opening the chest replaces (the
+	# shared slot's own wording, live). [] when nothing is owed.
+	var lines: Array = []
+	if blessing == null:
+		return lines
+	lines.append(LocText.msg("{blessing}: {effect}", {"blessing": LocText.msg(blessing.display_name),
+		"effect": blessing.describe_effect_msg()}))
+	if slot != null and slot.is_active():
+		var replacement := slot.replacement_msg(blessing)
+		if not replacement.is_empty():
+			lines.append(replacement)
 	return lines
 
 
@@ -775,6 +825,7 @@ func _refresh_presentation() -> void:
 		if label.visible:
 			var text := LocText.translate("Reward Chest")
 			var content_lines := describe(model.reward_of(id))
+			content_lines.append_array(describe_blessing(model.blessing_of(id), blessing_view))
 			if insight_qualifies(id):
 				content_lines.append(LocText.msg("Its level-up choice may offer +1 Insight"))
 			var content := LocText.render(content_lines)

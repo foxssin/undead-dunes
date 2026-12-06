@@ -17,7 +17,10 @@ extends Node
 #   6. forwards milestone_committed to the run's meta-progression record,
 #   7. registers the encounter's optional paused choice (get_modal(), an
 #      EncounterModal) like any other modal; the encounter opens it through
-#      EncounterContext.request_modal.
+#      EncounterContext.request_modal,
+#   8. adds the encounter's reserved_points() to the run's reserved event
+#      spaces (placements of chests, Insight stations and other encounters
+#      keep clear of them).
 # Teardown is the node's own lifetime: the encounter is freed with the arena.
 #
 # MILESTONES (meta progression)
@@ -109,6 +112,13 @@ func owns_spawning() -> bool:
 
 func on_run_result() -> void:
 	pass
+
+
+# World points of this encounter's own event spaces in the CURRENT area that
+# other placements (reward chests, Insight stations, other encounters) keep
+# clear of. Default: none.
+func reserved_points() -> Array[Vector3]:
+	return []
 
 
 func snapshot() -> Dictionary:

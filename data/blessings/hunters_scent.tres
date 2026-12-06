@@ -6,7 +6,7 @@
 script = ExtResource("1_blessing")
 id = &"hunters_scent"
 display_name = "Hunter's Scent"
-kind = 0
-bonus = 0.12
+kind = 2
+bonus = 0.2
 duration_seconds = 45.0
 flavor = "The trail pulls you forward."
