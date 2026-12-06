@@ -86,13 +86,42 @@ const PICKUP_STORED := &"stored"
 const PICKUP_FULL := &"full"
 const PICKUP_ENDED := &"ended"
 
-# Snapshot version 4 adds Insight and its discovery ledger. Version 3 added
+# Snapshot version 6 adds the per-choice provenance queue ("choice_queue",
+# see CHOICE PROVENANCE). Version 5 added the Cistern Cure slot. Version 4
+# added Insight and its discovery ledger. Version 3 added
 # the permanent mutation decision. Version 2 added
 # the current infection's start duration. Versions 1/2 restore as Human;
 # version 1 derives the missing duration from its episode count. The nested
 # "mutation" block carries its OWN version (MutationState.SNAPSHOT_VERSION 2:
 # the pool); a version-1 block (one decision) is adapted by MutationState.
-const SNAPSHOT_VERSION := 5
+# The nested "insight" block is version 1 (adapted) or 2 (with the quest).
+const SNAPSHOT_VERSION := 6
+
+# CHOICE PROVENANCE (Insight Rework)
+# Every pending level-up choice carries the provenance FROZEN when it was
+# granted, in a FIFO parallel to the level order (get_choice_level):
+#   {"source": StringName, "insight": bool}
+# add_xp() (collected Mutation Shards, oasis Supplies, quest Shard bundles)
+# queues CHOICE_SOURCE_XP; grant_bonus_level() queues its caller's source,
+# by default CHOICE_SOURCE_BONUS. "insight" is true ONLY when the producer
+# passed insight_eligible = true explicitly AND its source is one of
+# INSIGHT_CHOICE_SOURCES (the regular scheduled Endless boss chest and the
+# Cistern completion chest, paid by RewardChestController). Nothing is
+# inferred from a generic chest flag or a UI label; the default generic
+# grant APIs stay unqualified (fail closed).
+# The queue is stored as run-length entries {"source", "insight", "count"}
+# (bounded by the number of grants, not levels). pending_level_ups is a
+# synchronized VIEW of it: an external write (fixtures, legacy tools) pops
+# the oldest choices or appends CHOICE_SOURCE_LEGACY unqualified ones, so the
+# two can never disagree. choice_serial() identifies the head choice; every
+# consumption raises it, so an offer bound to an older head is stale.
+const CHOICE_SOURCE_XP := &"xp"
+const CHOICE_SOURCE_BONUS := &"bonus"
+const CHOICE_SOURCE_LEGACY := &"legacy"
+const CHOICE_SOURCE_BOSS_CHEST := &"boss_chest"
+const CHOICE_SOURCE_CISTERN_CHEST := &"cistern_chest"
+const INSIGHT_CHOICE_SOURCES: Array[StringName] = [CHOICE_SOURCE_BOSS_CHEST, CHOICE_SOURCE_CISTERN_CHEST]
+const MAX_SOURCE_LENGTH := 32
 const OLDEST_SUPPORTED_SNAPSHOT := 1
 
 # NUMERICAL BOUNDS (endless levels without overflow or endless loops)
@@ -156,7 +185,17 @@ var xp: int = 0
 var total_xp: int = 0
 # Level-ups whose upgrade choice has not been made yet. The Arena resolves
 # them one at a time (consume_level_up) without unpausing in between.
-var pending_level_ups: int = 0
+# A synchronized view of the provenance queue (see CHOICE PROVENANCE).
+var pending_level_ups: int:
+	get:
+		return _pending
+	set(value):
+		_set_pending_external(value)
+var _pending: int = 0
+var _choice_runs: Array[Dictionary] = []
+var _head_serial: int = 1
+# Diagnostics: external pending_level_ups writes adapted (fixtures/tools).
+var external_pending_edits: int = 0
 
 # --------------------------------------------------------------- statistics
 var hits_taken: int = 0
@@ -466,8 +505,9 @@ func add_xp(amount: int) -> int:
 	# Adds XP from one grant and returns how many levels were gained. Enemy
 	# kills reach this only through collected Mutation Shards, whose drain
 	# chunks larger totals into grants of at most MAX_XP_PER_GRANT (see
-	# scripts/shards/mutation_shard_model.gd); Insight caches and oasis
-	# supplies still grant directly. Large
+	# scripts/shards/mutation_shard_model.gd); Oasis Supplies and the Insight
+	# quest's station rewards are collectible Shard deposits too. Every level
+	# gained here queues an UNQUALIFIED CHOICE_SOURCE_XP choice. Large
 	# grants may cross several levels at once: each one is counted exactly
 	# once in pending_level_ups, in order, so no choice is lost or doubled.
 	# Kills are only rewarded while the run can still use them.
@@ -481,34 +521,114 @@ func add_xp(amount: int) -> int:
 	while xp >= required and gained < MAX_LEVELS_PER_GRANT:
 		xp -= required
 		level += 1
-		pending_level_ups += 1
 		gained += 1
 		required = xp_required(level)
+	# Collected XP is never an Insight source (see CHOICE PROVENANCE).
+	_push_choice(CHOICE_SOURCE_XP, false, gained)
 	return gained
 
 
-func grant_bonus_level() -> int:
+func grant_bonus_level(source: StringName = CHOICE_SOURCE_BONUS, insight_eligible: bool = false) -> int:
 	# A one-time encounter reward fills exactly the current XP bar. This is
 	# deliberately separate from a single kill grant's 10,000 XP cap: even a
 	# very late Endless level gets ONE level/offer in constant time, without
 	# thousands of artificial kill grants or losing the pending choice.
+	# The queued choice's provenance is frozen NOW (see CHOICE PROVENANCE):
+	# without explicit arguments it is an ordinary, unqualified bonus level.
 	if expired:
 		return 0
 	var earned := maxi(1, xp_required(level) - xp)
 	total_xp += earned
 	xp = 0
 	level += 1
-	pending_level_ups += 1
+	var clean := _clean_source(source)
+	_push_choice(clean, insight_eligible and INSIGHT_CHOICE_SOURCES.has(clean), 1)
 	return earned
 
 
 func consume_level_up() -> bool:
 	# One pending choice was resolved (an upgrade was accepted, or the
-	# defensive "no eligible card" fallback skipped it).
-	if pending_level_ups <= 0:
-		return false
-	pending_level_ups -= 1
-	return true
+	# defensive "no eligible card" fallback skipped it). Pops the head
+	# provenance with it (the two never disagree).
+	return not _pop_choice().is_empty()
+
+
+func peek_choice() -> Dictionary:
+	# The HEAD choice (the one the next/current offer belongs to):
+	# {"source", "insight", "serial"}, or {} when nothing is pending.
+	if _pending <= 0 or _choice_runs.is_empty():
+		return {}
+	var head: Dictionary = _choice_runs[0]
+	return {"source": head.source, "insight": bool(head.insight), "serial": _head_serial}
+
+
+func choice_serial() -> int:
+	return _head_serial
+
+
+func choice_queue() -> Array:
+	# Plain copy of the run-length queue (inspection/snapshot).
+	var rows: Array = []
+	for run in _choice_runs:
+		rows.append({"source": String(run.source), "insight": bool(run.insight), "count": int(run.count)})
+	return rows
+
+
+func qualifying_choices() -> int:
+	var count := 0
+	for run in _choice_runs:
+		if bool(run.insight):
+			count += int(run.count)
+	return count
+
+
+func _push_choice(source: StringName, qualifies: bool, count: int) -> void:
+	if count <= 0:
+		return
+	if not _choice_runs.is_empty():
+		var last: Dictionary = _choice_runs[_choice_runs.size() - 1]
+		if StringName(last.source) == source and bool(last.insight) == qualifies:
+			last.count = int(last.count) + count
+			_pending += count
+			return
+	_choice_runs.append({"source": source, "insight": qualifies, "count": count})
+	_pending += count
+
+
+func _pop_choice() -> Dictionary:
+	if _pending <= 0 or _choice_runs.is_empty():
+		_pending = 0
+		_choice_runs.clear()
+		return {}
+	var head: Dictionary = _choice_runs[0]
+	var popped := {"source": head.source, "insight": bool(head.insight), "serial": _head_serial}
+	head.count = int(head.count) - 1
+	if int(head.count) <= 0:
+		_choice_runs.remove_at(0)
+	_pending -= 1
+	_head_serial += 1
+	return popped
+
+
+func _set_pending_external(value: int) -> void:
+	# See CHOICE PROVENANCE: an external counter write keeps the queue in
+	# sync. Lowering drops the OLDEST choices (as if resolved); raising adds
+	# unqualified CHOICE_SOURCE_LEGACY choices (never Insight).
+	var target := maxi(0, value)
+	if target == _pending:
+		return
+	external_pending_edits += 1
+	while _pending > target:
+		_pop_choice()
+	if target > _pending:
+		_push_choice(CHOICE_SOURCE_LEGACY, false, target - _pending)
+
+
+static func _clean_source(source: StringName) -> StringName:
+	var text := String(source).strip_edges()
+	if text.is_empty() or text.length() > MAX_SOURCE_LENGTH:
+		return CHOICE_SOURCE_BONUS
+	return StringName(text)
 
 
 func get_choice_level() -> int:
@@ -545,6 +665,8 @@ func to_snapshot() -> Dictionary:
 		"xp": xp,
 		"total_xp": total_xp,
 		"pending_level_ups": pending_level_ups,
+		# Version 6: the provenance of every pending choice (run-length).
+		"choice_queue": choice_queue(),
 		"hits_taken": hits_taken,
 		"hits_ignored": hits_ignored,
 		"cures_collected": cures_collected,
@@ -567,7 +689,7 @@ func restore_snapshot(data: Dictionary) -> bool:
 	# Nested unsupported formats reject the whole restore before any fields
 	# or signals change. Older outer versions carry no Insight state.
 	if version >= 4 and data.get("insight", {}) is Dictionary:
-		if (data.get("insight", {}) as Dictionary).get("version", 1) != 1:
+		if not InsightState.is_supported_version(data.get("insight", {}) as Dictionary):
 			return false
 	# Old snapshots represent Human runs with no mutation offer consumed.
 	mutations.restore_snapshot(data.get("mutation", {}) if version >= 3 and data.get("mutation", {}) is Dictionary else {})
@@ -595,7 +717,8 @@ func restore_snapshot(data: Dictionary) -> bool:
 	level = maxi(1, int(data.get("level", 1)))
 	xp = clampi(int(data.get("xp", 0)), 0, xp_required(level) - 1)
 	total_xp = maxi(0, int(data.get("total_xp", 0)))
-	pending_level_ups = maxi(0, int(data.get("pending_level_ups", 0)))
+	_restore_choice_queue(maxi(0, int(data.get("pending_level_ups", 0))),
+		data.get("choice_queue", null) if version >= 6 else null)
 	hits_taken = maxi(0, int(data.get("hits_taken", 0)))
 	hits_ignored = maxi(0, int(data.get("hits_ignored", 0)))
 	cures_collected = maxi(0, int(data.get("cures_collected", 0)))
@@ -621,6 +744,44 @@ func restore_snapshot(data: Dictionary) -> bool:
 	# The mutation condition mirrors the restored, validated infection state.
 	mutations.set_infected(infected and not expired)
 	return true
+
+
+func _restore_choice_queue(pending: int, raw: Variant) -> void:
+	# LEGACY ADAPTER: snapshots before version 6 (and a malformed or
+	# inconsistent queue) restore every pending choice as ONE unqualified
+	# CHOICE_SOURCE_LEGACY run: an old pending choice is never relabelled as a
+	# chest choice. A valid version-6 queue must sum to pending_level_ups;
+	# its "insight" flag survives only for an INSIGHT_CHOICE_SOURCES source.
+	_choice_runs.clear()
+	_pending = 0
+	_head_serial += 1
+	if raw is Array:
+		var rows: Array[Dictionary] = []
+		var total := 0
+		var valid := true
+		for entry: Variant in raw:
+			if not (entry is Dictionary):
+				valid = false
+				break
+			var count: Variant = (entry as Dictionary).get("count", 0)
+			var source: Variant = (entry as Dictionary).get("source", "")
+			if not (count is int or count is float) or not is_finite(float(count)) or int(count) <= 0 \
+					or not (source is String or source is StringName):
+				valid = false
+				break
+			var clean := _clean_source(StringName(source))
+			var row_qualifies: bool = (entry as Dictionary).get("insight", false) == true \
+					and INSIGHT_CHOICE_SOURCES.has(clean)
+			rows.append({"source": clean, "insight": row_qualifies, "count": int(count)})
+			total += int(count)
+			if total > pending:
+				valid = false
+				break
+		if valid and total == pending:
+			for row in rows:
+				_push_choice(row.source, row.insight, row.count)
+			return
+	_push_choice(CHOICE_SOURCE_LEGACY, false, pending)
 
 
 static func _clean_float(value: Variant, low: float, high: float) -> float:

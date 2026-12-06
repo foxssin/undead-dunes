@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="InsightDiscoveryDefinition" format=3]
+[ext_resource type="Script" path="res://scripts/definitions/insight_discovery_definition.gd" id="1"]
+[resource]
+script = ExtResource("1")
+id = &"trace_3"
+display_name = "Lost Tracks"
+required_rank = 1
+allowed_areas = PackedStringArray("surface")
+visual_kind = "traces"
+reward_kind = "quest"
+global_claim = true
+human_text = "Here the caravan stopped. Drag marks, a broken wheel, and one set of prints walking on alone toward something they remembered."
+mutated_text = "They left their dead in the sand. One of them kept walking, and the trail of that hunger points you onward."

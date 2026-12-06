@@ -988,11 +988,13 @@ func _test_scythe() -> void:
 func _test_interact_and_discovery() -> void:
 	var arena: Node = await _new_arena(0)
 	arena.run_state.insight.set_rank(2)
+	# Insight Rework: the first interactable station is the first Lost Trace
+	# (placed by the field's bounded per-frame search on PLAYING frames).
+	await frames(10)
 	arena.discovery.field.ensure_sites()
-	await frames(3)
-	var point: Variant = arena.discovery.field.get_point(&"memory_cache")
+	var point: Variant = arena.discovery.field.get_point(&"trace_1")
 	if not (point is Vector3):
-		print("SKIP: memory cache site not placed in this headless arena; interact flow not exercised")
+		print("SKIP: first trace not placed in this headless arena; interact flow not exercised")
 		return
 	arena.player.global_position = (point as Vector3) + Vector3(0, 0, 1.2)
 	await physics(2)

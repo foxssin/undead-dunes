@@ -35,6 +35,8 @@ func run():
 	arena.director.spawning_enabled = false
 	arena.debug_hooks.execute(&"no_damage", true)
 	arena.debug_hooks.execute(&"insight", 3)
+	# Insight Rework: the mirror appears only after the real quest's shrine.
+	arena.debug_hooks.execute(&"insight_quest", &"thirsting_saint")
 	await settle()
 	arena.discovery.debug_visit(&"thirsting_saint")
 	await capture("thirsting-saint-summon-1280.png")

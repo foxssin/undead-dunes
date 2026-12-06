@@ -22,6 +22,12 @@ extends Resource
 #     cleansing_spring  heal an active infection (normal Cure immunity) AND
 #                       one physical Cure on the ground at the oasis
 #     offering          one stored Cure -> one bonus level
+#     sharpened_sight   +1 INSIGHT RANK (Insight Rework; InsightState
+#                       .grant_rank(SOURCE_OASIS)), separate from skills and
+#                       levels; never offered at Insight 3. A rare exploration
+#                       gift with the same default weight as Fresh Insight
+#                       (RARE_WEIGHT 25); no older weight was changed. Fresh
+#                       Insight stays an ordinary bonus level.
 #   BLESSINGS (the ONE shared blessing slot; ids = `blessings` ids)
 #     swift_sands (Flowing Sands), suns_fury, desert_hunter, steady_pulse,
 #     oasis_ward, buried_talisman
@@ -47,10 +53,12 @@ const OPTION_FRESH_INSIGHT := &"fresh_insight"
 const OPTION_RESONANT_WATER := &"resonant_water"
 const OPTION_CLEANSING_SPRING := &"cleansing_spring"
 const OPTION_OFFERING := &"offering"
-# Instant options in their stable draw order.
+const OPTION_SHARPENED_SIGHT := &"sharpened_sight"
+# Instant options in their stable draw order (the Insight card is APPENDED,
+# so the older options keep their positions).
 const INSTANT_OPTIONS: Array[StringName] = [OPTION_DRINK, OPTION_SUPPLIES, OPTION_FRESH_INSIGHT,
-	OPTION_RESONANT_WATER, OPTION_CLEANSING_SPRING, OPTION_OFFERING]
-const RARE_OPTIONS: Array[StringName] = [OPTION_FRESH_INSIGHT, OPTION_CLEANSING_SPRING]
+	OPTION_RESONANT_WATER, OPTION_CLEANSING_SPRING, OPTION_OFFERING, OPTION_SHARPENED_SIGHT]
+const RARE_OPTIONS: Array[StringName] = [OPTION_FRESH_INSIGHT, OPTION_CLEANSING_SPRING, OPTION_SHARPENED_SIGHT]
 const DEFAULT_WEIGHT := 100.0
 const RARE_WEIGHT := 25.0
 const MAX_WEIGHT := 10000.0

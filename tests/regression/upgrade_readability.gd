@@ -9,8 +9,10 @@ extends SceneTree
 #   numbers     LocText.format_number (decimal comma, grouping, trimming, no
 #               "-0"), UpgradePresentation.percent_text (adaptive precision,
 #               never a false "+0%")
-#   catalog     EVERY shipped rank of every Gunslinger, Scattergunner and
-#               Desert Reaper card plus Dune Sight and Dune Mastery: rows come
+#   catalog     EVERY shipped rank of exactly the eight own combat cards of
+#               the Gunslinger, Scattergunner and Desert Reaper, plus Dune
+#               Mastery, plus the Insight card at separate Insight rank
+#               0/1/2/MAX through RunState provenance + InsightState: rows come
 #               from the real stats (before = stats, after = stats_after),
 #               a benefit row, one primary row, no stat keys / "off" / raw
 #               multipliers / generic fallback lines / placeholders, NEW and
@@ -91,6 +93,23 @@ const FIELD_OF_KEY := {&"attack_rate": "interval", &"interval": "interval", &"da
 	&"soul_trigger": "soul_harvest_every", &"hot_trigger": "hot_barrel_every", &"pierce": "pierce",
 	&"ricochet": "ricochet", &"double_blast": "double_blast_chance", &"spread": "spread_degrees",
 	&"execute": "execute_damage_mult", &"bleed_stacks": "bleed_stacks"}
+# INSIGHT REWORK (deliberate expected-delta): the catalog walk describes
+# EXACTLY these eight own combat cards per character, in catalog order (24 in
+# total; formerly 27 = 8 own + Dune Sight). Dune Sight is the separate Insight
+# rank, never an ordinary rank, and is covered by _check_insight_card_ranks().
+const COMBAT_CARD_IDS := {
+	GUNSLINGER: [&"quickdraw", &"heavy_rounds", &"split_shot", &"deadeye", &"piercing_rounds", &"ricochet",
+		&"long_barrel", &"execution"],
+	REAPER: [&"swift_cuts", &"sharpened_edge", &"long_reach", &"wide_sweep", &"heavy_slash", &"bleeding_edge",
+		&"whirlwind", &"sand_step"],
+	SCATTERGUNNER: [&"fast_pump", &"buckshot", &"extra_pellets", &"tight_choke", &"long_shells", &"stopping_power",
+		&"breach_shot", &"double_blast"],
+}
+const INSIGHT_CARD := &"dune_sight"
+# What the Insight card's next separate rank (index = current rank) reveals.
+const INSIGHT_STAGE_TEXTS := ["Insight 1: follow the Lost Tracks of a vanished caravan",
+	"Insight 2: open the Memory Cache the tracks lead to",
+	"Insight 3: wake the Echo Shrine and reveal the Mirrored Oasis"]
 # Row keys whose numbers improve when they DROP (fewer seconds / kills ...).
 const LOWER_IS_BETTER := [&"interval", &"attack_rate", &"dash_cooldown", &"whirlwind", &"soul_trigger",
 	&"hot_trigger", &"spread"]
@@ -265,6 +284,9 @@ func pool_rules(weights: Dictionary) -> OasisRewardRules:
 	var all := {}
 	for id in OASIS_IDS:
 		all[id] = 0.0
+	# Insight Rework: the appended Sharpened Sight option is also 0 unless a
+	# test asks for it (a missing id would get its default weight).
+	all[&"sharpened_sight"] = 0.0
 	for id: Variant in weights.keys():
 		all[StringName(id)] = float(weights[id])
 	rules.option_weights = all
@@ -581,8 +603,11 @@ func _check_view(view: Dictionary, state: UpgradeState, definition: UpgradeDefin
 func _test_catalog_walk() -> void:
 	gl.set_locale_now("en")
 	var covered := {}
+	var walked_ids := {}
 	for character in range(CHARACTERS.count()):
 		var character_definition: CharacterDefinition = CHARACTERS.get_definition(character)
+		var character_ids: Array = []
+		walked_ids[character] = character_ids
 		var pool := state_for(character).pool
 		for definition: UpgradeDefinition in pool:
 			if definition.is_uncapped():
@@ -595,9 +620,21 @@ func _test_catalog_walk() -> void:
 				var label := "%s %s r%d" % [character_definition.id, definition.id, rank + 1]
 				_check_view(UpgradePresentation.describe(state, definition.id), state, definition, label)
 				covered[String(character_definition.id) + "/" + String(definition.id)] = rank + 1
+				if not character_ids.has(definition.id):
+					character_ids.append(definition.id)
 				check(state.apply(definition.id), "%s applies" % label)
-	# 8 own cards + Dune Sight per character.
-	check(covered.size() == 27, "every shipped finite card of all three characters was described (%d)" % covered.size())
+	# INSIGHT REWORK (deliberate expected-delta): exactly the eight own combat
+	# cards per character (see COMBAT_CARD_IDS); Dune Sight stays in the
+	# shared catalog pool but is never an ordinary rank, so the walk skips it
+	# (formerly 27 = 8 own + Dune Sight). Same per-rank row/stat checks.
+	for character in range(CHARACTERS.count()):
+		var character_definition: CharacterDefinition = CHARACTERS.get_definition(character)
+		var expected_ids: Array = COMBAT_CARD_IDS.get(character, [])
+		var walked: Array = walked_ids.get(character, [])
+		check(expected_ids.size() == 8 and walked == expected_ids,
+			"%s: the walk described exactly its eight own combat cards (%s)" % [character_definition.id, walked])
+	check(covered.size() == 24, "every shipped finite combat card of all three characters was described (%d)" % covered.size())
+	_check_insight_card_ranks()
 	# Mastery: alone in a test pool it is eligible at once (pool exhausted).
 	var mastery: UpgradeDefinition = UPGRADES.get_definition(&"dune_mastery")
 	for character in range(CHARACTERS.count()):
@@ -615,6 +652,91 @@ func _test_catalog_walk() -> void:
 		var row := row_with(view, &"damage")
 		check(is_equal_approx(float(row.get("after", 0.0)), state.stats_after(&"dune_mastery").damage),
 			"Mastery per-hit value matches the real next-rank stats")
+
+
+func insight_context(run_state: RunState) -> Dictionary:
+	# The same shape LevelUpController.choice_context() freezes for the head
+	# choice: provenance from RunState, rank from the run's separate
+	# InsightState.
+	var head := run_state.peek_choice()
+	var qualifies: bool = head.get("insight", false) == true
+	return {"source": head.get("source", &""), "insight": qualifies, "serial": run_state.choice_serial(),
+		"insight_rank": run_state.insight.get_rank(), "insight_max": InsightState.MAX_RANK}
+
+
+func _check_insight_card_ranks() -> void:
+	# INSIGHT REWORK: the Insight card at separate rank 0, 1, 2 (and 3 = MAX)
+	# for every character, through the REAL separate APIs: a RunState with
+	# frozen choice provenance (grant_bonus_level), its InsightState raised
+	# only by grant_rank(SOURCE_CHEST_CHOICE), and UpgradePresentation.describe
+	# with that context. The UpgradeState never gains a rank or a skill slot.
+	var run_rules: RunRules = load(RUN_RULES)
+	for character in range(CHARACTERS.count()):
+		var character_definition: CharacterDefinition = CHARACTERS.get_definition(character)
+		var who := String(character_definition.id)
+		var state := state_for(character)
+		var stats_before := state.stats
+		check(state.get_definition(INSIGHT_CARD) != null and not state.is_eligible(INSIGHT_CARD)
+			and state.check_rank_up(INSIGHT_CARD) == UpgradeState.REASON_SOURCE_REQUIRED and not state.apply(INSIGHT_CARD),
+			"%s: Dune Sight is in the shared pool but never an ordinary rank (source_required)" % who)
+		var run_state := RunState.new(run_rules)
+		# An ordinary (unqualified) bonus head: the card is shown disabled.
+		check(run_state.grant_bonus_level() > 0, "%s: an unqualified bonus level is queued" % who)
+		var plain_context := insight_context(run_state)
+		var plain := UpgradePresentation.describe(state, INSIGHT_CARD, plain_context)
+		check(not bool(plain_context.insight) and not bool(plain.get("enabled", true))
+			and StringName(plain.get("reason", &"")) == UpgradeState.REASON_SOURCE_REQUIRED
+			and not texts(plain).is_empty() and String(texts(plain)[0]) == "Only from a boss or Cistern reward chest choice",
+			"%s: unqualified head -> disabled Insight card with its source rule (%s)" % [who, describe_text(plain)])
+		check(run_state.consume_level_up(), "%s: the unqualified head is consumed" % who)
+		for insight_rank in range(InsightState.MAX_RANK + 1):
+			var label := "%s Insight rank %d" % [who, insight_rank]
+			check(run_state.grant_bonus_level(RunState.CHOICE_SOURCE_BOSS_CHEST, true) > 0,
+				"%s: a qualifying boss chest level is queued" % label)
+			var context := insight_context(run_state)
+			check(bool(context.insight) and StringName(context.source) == RunState.CHOICE_SOURCE_BOSS_CHEST
+				and int(context.insight_rank) == insight_rank and run_state.insight.get_rank() == insight_rank,
+				"%s: qualifying context carries the separate rank" % label)
+			var view := UpgradePresentation.describe(state, INSIGHT_CARD, context)
+			var primary := 0
+			for row: Dictionary in view.get("rows", []):
+				if bool(row.get("primary", false)):
+					primary += 1
+			check(bool(view.get("insight", false)) and String(view.get("badge", "")) == "INSIGHT"
+				and int(view.get("current_rank", -1)) == insight_rank and int(view.get("max_rank", -1)) == InsightState.MAX_RANK
+				and bool(view.get("is_new", false)) == (insight_rank == 0),
+				"%s: INSIGHT badge, separate current/max rank, NEW only at rank 0" % label)
+			check(run_state.insight.get_rank() == insight_rank and state.ranks.is_empty() and state.get_selected_count() == 0,
+				"%s: describing changes neither the Insight rank nor the build" % label)
+			if insight_rank < InsightState.MAX_RANK:
+				var expected_rank := LocText.tr_format("Insight rank: {rank}/{max}",
+					{"rank": insight_rank + 1, "max": InsightState.MAX_RANK})
+				check(bool(view.get("enabled", false)) and String(view.get("rank", "")) == expected_rank
+					and texts(view) == [String(INSIGHT_STAGE_TEXTS[insight_rank]),
+						"Separate Insight rank: no skill slot, no combat stats", "Takes this chest's level-up choice"]
+					and tones(view) == [GOOD, NEUTRAL, CONDITION] and primary == 1,
+					"%s: '%s', next stage, separate rank, choice cost (%s)" % [label, expected_rank, describe_text(view)])
+				var stage := row_with(view, &"insight")
+				check(is_equal_approx(float(stage.get("before", NAN)), float(insight_rank))
+					and is_equal_approx(float(stage.get("after", NAN)), float(insight_rank + 1)),
+					"%s: the stage row's before/after are the real separate ranks" % label)
+				check(run_state.insight.grant_rank(InsightState.SOURCE_CHEST_CHOICE)
+					and run_state.insight.get_rank() == insight_rank + 1
+					and is_equal_approx(float(stage.get("after", NAN)), float(run_state.insight.get_rank())),
+					"%s: the real chest-choice grant reaches exactly the previewed rank" % label)
+			else:
+				check(not bool(view.get("enabled", true)) and String(view.get("rank", "")) == "MAX"
+					and StringName(view.get("reason", &"")) == UpgradeState.REASON_INSIGHT_MAXED
+					and texts(view) == ["Insight is already at its highest rank",
+						"Separate Insight rank: no skill slot, no combat stats", "Takes this chest's level-up choice"]
+					and tones(view) == [UNAVAILABLE, NEUTRAL, CONDITION] and primary == 0,
+					"%s: MAX, disabled with its reason, no stage row (%s)" % [label, describe_text(view)])
+				check(not run_state.insight.grant_rank(InsightState.SOURCE_CHEST_CHOICE)
+					and run_state.insight.get_rank() == InsightState.MAX_RANK,
+					"%s: no grant beyond the cap" % label)
+			check(run_state.consume_level_up(), "%s: the chest choice is consumed" % label)
+		check(state.ranks.is_empty() and state.get_selected_count() == 0 and state.stats == stats_before,
+			"%s: the Insight card never gave a combat rank, skill slot or stat change" % who)
 
 
 func _test_catalog_locales() -> void:
@@ -692,8 +814,18 @@ func _test_examples() -> void:
 	var ricochet := UpgradePresentation.describe(gun, &"ricochet")
 	check(texts(ricochet) == ["Ricochet +1: bounces to a new enemy within 7.0 m",
 		"After every pierce is used; keeps 75% damage per bounce"], "Ricochet (%s)" % describe_text(ricochet))
-	var sight := UpgradePresentation.describe(gun, &"dune_sight")
-	check(texts(sight) == ["Reveals fading tracks"], "Dune Sight stage 1 (%s)" % describe_text(sight))
+	# INSIGHT REWORK (deliberate expected-delta): the Insight card describes
+	# the separate Insight rank and its quest stage; without a qualifying
+	# context it is shown disabled with the source rule first.
+	var sight_context := {"insight": true, "insight_rank": 0, "insight_max": 3, "serial": 1}
+	var sight := UpgradePresentation.describe(gun, &"dune_sight", sight_context)
+	check(texts(sight) == ["Insight 1: follow the Lost Tracks of a vanished caravan",
+		"Separate Insight rank: no skill slot, no combat stats", "Takes this chest's level-up choice"]
+		and tones(sight) == [GOOD, NEUTRAL, CONDITION] and bool(sight.enabled) and String(sight.rank) == "Insight rank: 1/3",
+		"Dune Sight: qualifying Insight card (%s)" % describe_text(sight))
+	var sight_plain := UpgradePresentation.describe(gun, &"dune_sight")
+	check(not bool(sight_plain.enabled) and String(texts(sight_plain)[0]) == "Only from a boss or Cistern reward chest choice",
+		"Dune Sight: unqualified card is disabled with its source rule (%s)" % describe_text(sight_plain))
 	gun.apply(&"heavy_rounds")
 	var execution := UpgradePresentation.describe(gun, &"execution")
 	check(texts(execution) == ["+50% damage to enemies below 50% health", "Never an instant kill"],

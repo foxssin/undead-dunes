@@ -3,6 +3,7 @@ extends SceneTree
 # Regression and optional rendered captures for surface-only discoveries,
 # live world glyphs and ground-water transparency ordering.
 const Paths := preload("res://tests/support/test_paths.gd")
+const InsightQuestDriver := preload("res://tests/support/insight_quest_driver.gd")
 var checks := 0
 var failures := 0
 
@@ -47,9 +48,14 @@ func run() -> void:
 	arena.debug_hooks.execute(&"no_damage", true)
 	arena.run_state.insight.set_rank(3)
 	var field: Node = arena.discovery.field
+	# INSIGHT REWORK (deliberate expected-delta): the Memory Cache exists only
+	# after the real Lost Tracks (three investigated traces, real claims);
+	# trace_1 stays visible as an investigated, direction-pointing trace.
+	var reached: String = InsightQuestDriver.reach(arena, &"memory_cache", root)
+	check(reached.is_empty(), "the real quest reaches the Memory Cache " + reached)
 	field.ensure_sites()
 	await frames()
-	for id in [&"memory_cache", &"traces"]:
+	for id in [&"memory_cache", &"trace_1"]:
 		check(field.get_definition(id).allows(&"surface"), "%s allows surface" % id)
 		check(not field.get_definition(id).allows(&"cistern"), "%s rejects cistern" % id)
 		check(field.sites.has(id), "%s has surface visual" % id)
@@ -85,7 +91,7 @@ func run() -> void:
 	input._on_keyboard_mouse_activity()
 	field.advance()
 	check(prompt.visible and glyph.prompt.device == "keyboard", "keyboard activity restores the live key glyph")
-	var remembered: Dictionary = field.placements[&"surface"].duplicate()
+	var remembered: Dictionary = field.placements.duplicate()
 	# Exercise the real transition path and its field teardown.
 	arena.debug_hooks.execute(&"discover")
 	arena.debug_hooks.execute(&"open")
@@ -94,9 +100,9 @@ func run() -> void:
 	check(arena.areas.get_current_id() == &"cistern", "real travel enters cistern")
 	field.ensure_sites()
 	await frames()
-	check(not field.sites.has(&"memory_cache") and not field.sites.has(&"traces"), "cistern has neither cache nor footprints")
-	check(field.get_point(&"memory_cache") == null and field.get_point(&"traces") == null, "absent sites cannot be queried or interacted with")
-	check(field.placements[&"surface"] == remembered, "travel preserves surface placements")
+	check(not field.sites.has(&"memory_cache") and not field.sites.has(&"trace_1"), "cistern has neither cache nor footprints")
+	check(field.get_point(&"memory_cache") == null and field.get_point(&"trace_1") == null, "absent sites cannot be queried or interacted with")
+	check(field.placements == remembered, "travel preserves surface placements")
 	var definition: Resource = arena.areas.get_definition(&"cistern")
 	var visual: Node = arena.areas.instantiate_visual(definition)
 	root.add_child(visual)

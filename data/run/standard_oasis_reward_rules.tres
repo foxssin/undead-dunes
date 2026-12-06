@@ -23,6 +23,7 @@ option_weights = {
 &"oasis_ward": 100.0,
 &"offering": 100.0,
 &"resonant_water": 100.0,
+&"sharpened_sight": 25.0,
 &"steady_pulse": 100.0,
 &"suns_fury": 100.0,
 &"supplies": 100.0,

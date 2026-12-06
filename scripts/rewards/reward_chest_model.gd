@@ -51,13 +51,28 @@ extends RefCounted
 # PAYOUT (bounded work per opening, no modal burst)
 #   One opening pays at most PAYOUT_LEVELS bonus level(s), PAYOUT_CURES
 #   Cure(s) (taken in CureEconomyModel.SOURCES order) and the slot if owed.
-#   Every bundle a shipped producer reserves (boss: 1 Cure; Saint: 1 level +
-#   1 Cure; Cistern: slot + 1 level + 1 Cure) is paid by ONE opening. Only a
+#   Every bundle a shipped producer reserves (Endless boss: 1 qualifying
+#   level + 1 Cure; Timed finale: 1 Cure; Saint: 1 level + 1 Cure; Cistern:
+#   slot + 1 level + 1 Cure) is paid by ONE opening. Only a
 #   merged chest owes more: it stays READY with exactly the remainder and is
 #   opened again by a later, separate interaction.
 #
 # KEYS: opened records are pruned; their keys stay in a ring of KEY_HISTORY
 # entries for duplicate detection (producers dedupe first; defence in depth).
+#
+# LEVEL PROVENANCE (Insight Rework)
+#   Each owed bonus level carries the provenance its PRODUCER declared at
+#   reservation, explicitly (never inferred from "it is a chest"):
+#     "level_source"      StringName (default DEFAULT_LEVEL_SOURCE)
+#     "insight_eligible"  bool (default false; any non-bool value REFUSES the
+#                         whole reservation)
+#   They are kept beside the reward snapshot (record "level_provenance",
+#   run-length FIFO {"source", "insight", "count"} summing to reward.levels),
+#   so reward_of() is unchanged. A merge appends the new levels' provenance
+#   exactly; begin_open() pops the paid level's provenance into the payout
+#   ("level_provenance"), and the controller forwards it to
+#   RunState.grant_bonus_level(source, insight_eligible). RunState accepts the
+#   Insight flag only for its own INSIGHT_CHOICE_SOURCES (fail closed).
 # ---------------------------------------------------------------------------
 
 enum State { PENDING, READY, OPENED }
@@ -69,6 +84,8 @@ const MAX_RESERVATION_LEVELS := 8
 const MAX_RESERVATION_CURES := 8
 const PAYOUT_LEVELS := 1
 const PAYOUT_CURES := 1
+# See LEVEL PROVENANCE.
+const DEFAULT_LEVEL_SOURCE := &"chest"
 
 var _records: Array[Dictionary] = []
 var _key_ring: Array[String] = []
@@ -106,6 +123,21 @@ static func sanitize_reward(raw: Dictionary) -> Dictionary:
 	return {"levels": levels, "cures": cures, "cure_slot": slot, "cure_sources": sources}
 
 
+static func sanitize_provenance(raw: Dictionary, levels: int) -> Variant:
+	# See LEVEL PROVENANCE: [] for no levels, one run for `levels` levels, or
+	# null (REFUSE the reservation) for a malformed flag/source.
+	var flag: Variant = raw.get("insight_eligible", false)
+	var source: Variant = raw.get("level_source", DEFAULT_LEVEL_SOURCE)
+	if not (flag is bool) or not (source is String or source is StringName):
+		return null
+	var text := String(source).strip_edges()
+	if text.is_empty() or text.length() > 32:
+		return null
+	if levels <= 0:
+		return []
+	return [{"source": StringName(text), "insight": bool(flag), "count": levels}]
+
+
 static func is_empty_reward(reward: Dictionary) -> bool:
 	return int(reward.get("levels", 0)) <= 0 and int(reward.get("cures", 0)) <= 0 \
 		and not bool(reward.get("cure_slot", false))
@@ -117,7 +149,9 @@ func reserve(key: String, source: StringName, area: StringName, origin: Vector3,
 	# Returns the id of the chest that now OWES this reward (a new one, or the
 	# merge target at the per-area bound), or 0 when refused.
 	var reward := sanitize_reward(raw_reward)
-	if key.is_empty() or area == &"" or reward.is_empty() or not origin.is_finite() or has_key(key):
+	var provenance: Variant = sanitize_provenance(raw_reward, int(reward.get("levels", 0)))
+	if key.is_empty() or area == &"" or reward.is_empty() or provenance == null or not origin.is_finite() \
+			or has_key(key):
 		refused_count += 1
 		return 0
 	var area_live := live_count(area)
@@ -127,6 +161,7 @@ func reserve(key: String, source: StringName, area: StringName, origin: Vector3,
 			refused_count += 1
 			return 0
 		_merge(target, reward)
+		(target.level_provenance as Array).append_array(provenance)
 		_remember(key)
 		merged_count += 1
 		return int(target.id)
@@ -137,7 +172,7 @@ func reserve(key: String, source: StringName, area: StringName, origin: Vector3,
 	_next_id += 1
 	_records.append({"id": id, "key": key, "source": source, "area": area, "origin": origin,
 		"point": null, "state": State.PENDING, "reward": reward, "attempts": 0, "cycles": 0,
-		"wait": 0.0, "relaxed": false})
+		"wait": 0.0, "relaxed": false, "level_provenance": provenance})
 	_remember(key)
 	reserved_count += 1
 	return id
@@ -240,6 +275,7 @@ func begin_open(id: int) -> Dictionary:
 	var payout := {"levels": mini(int(reward.levels), PAYOUT_LEVELS), "cure_slot": bool(reward.cure_slot),
 		"cures": 0, "cure_sources": {}}
 	reward.levels = int(reward.levels) - int(payout.levels)
+	payout["level_provenance"] = _pop_provenance(record, int(payout.levels))
 	reward.cure_slot = false
 	var budget := PAYOUT_CURES
 	for source: StringName in CureEconomyModel.SOURCES:
@@ -283,7 +319,8 @@ func snapshot() -> Dictionary:
 		rows.append({"id": record.id, "key": record.key, "source": record.source, "area": record.area,
 			"state": State.keys()[int(record.state)], "point": record.point, "attempts": record.attempts,
 			"cycles": record.cycles, "relaxed": record.relaxed,
-			"reward": (record.reward as Dictionary).duplicate(true)})
+			"reward": (record.reward as Dictionary).duplicate(true),
+			"level_provenance": (record.get("level_provenance", []) as Array).duplicate(true)})
 	return {"records": rows, "reserved": reserved_count, "refused": refused_count, "merged": merged_count,
 		"opened": opened_count, "payouts": payout_count, "open_refusals": open_refusals,
 		"key_history": _key_ring.size(), "owed": owed_totals()}
@@ -301,6 +338,30 @@ func _merge(target: Dictionary, reward: Dictionary) -> void:
 	var added: Dictionary = reward.cure_sources
 	for source: StringName in added:
 		sources[source] = int(sources.get(source, 0)) + int(added[source])
+
+
+func _pop_provenance(record: Dictionary, count: int) -> Array:
+	# One {"source", "insight"} entry per paid level, oldest first. A missing
+	# entry (defensive: a record built without provenance) is an ordinary,
+	# unqualified chest level: never Insight.
+	var paid: Array = []
+	var runs: Array = record.get("level_provenance", [])
+	for _level in range(maxi(0, count)):
+		if runs.is_empty():
+			paid.append({"source": DEFAULT_LEVEL_SOURCE, "insight": false})
+			continue
+		var head: Dictionary = runs[0]
+		paid.append({"source": head.source, "insight": bool(head.insight)})
+		head.count = int(head.count) - 1
+		if int(head.count) <= 0:
+			runs.remove_at(0)
+	return paid
+
+
+func provenance_of(id: int) -> Array:
+	# A deep copy of the owed levels' provenance (tests, inspector).
+	var record := get_record(id)
+	return (record.get("level_provenance", []) as Array).duplicate(true) if not record.is_empty() else []
 
 
 func _oldest_live(area: StringName) -> Dictionary:

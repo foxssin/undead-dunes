@@ -175,9 +175,14 @@ func _test_mastery_data() -> void:
 			curve_ok = false
 	check(curve_ok, "Mastery rank r multiplies damage by exactly 1 + 0.1 * sqrt(r)")
 	check(UpgradeState.MAX_SELECTED_SKILLS == 5, "the build limit is five selected skills")
+	# INSIGHT REWORK (deliberate expected-delta): Dune Sight left the
+	# five-skill pool. It is the separate Insight rank now (never a build
+	# skill, never eligible through check_rank_up), so it can neither take a
+	# slot nor delay "build complete"/Mastery. Sand Step is unchanged.
 	check(UpgradeState.is_build_skill(Catalog.get_definition(&"sand_step"))
-		and UpgradeState.is_build_skill(Catalog.get_definition(INSIGHT_CARD)),
-		"Sand Step and Dune Sight count as normal selected skills")
+		and not UpgradeState.is_build_skill(Catalog.get_definition(INSIGHT_CARD))
+		and UpgradeState.is_insight_card(Catalog.get_definition(INSIGHT_CARD)),
+		"Sand Step counts as a normal selected skill; Dune Sight is the separate Insight card")
 
 
 func _test_model(character: int, mode: int) -> void:
@@ -228,6 +233,10 @@ func _test_model(character: int, mode: int) -> void:
 		"%s: every sixth skill is refused with build_full" % name)
 	if mode == MODE_SURVIVAL:
 		check(state.check_rank_up(INSIGHT_CARD) == UpgradeState.REASON_MODE_EXCLUDED, "%s: Dune Sight is mode-excluded" % name)
+	else:
+		# Insight Rework: never an ordinary rank, in any build state.
+		check(state.check_rank_up(INSIGHT_CARD) == UpgradeState.REASON_SOURCE_REQUIRED,
+			"%s: Dune Sight needs a qualifying source (never an ordinary rank)" % name)
 	# After five: offers hold only selected-skill ranks (or Mastery).
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4000 + character * 10 + mode
@@ -432,8 +441,8 @@ func _test_arena_build(character: int, mode: int) -> void:
 	check(never_six and upgrades.get_selected_count() == UpgradeState.MAX_SELECTED_SKILLS, "%s: exactly five skills, never six" % name)
 	check(full_offers_ok, "%s: a full build only offers its own ranks (then Mastery)" % name)
 	check(stale_refused, "%s: stale cards never add a skill or replay a reward" % name)
-	if mode == MODE_SURVIVAL:
-		check(not insight_seen and upgrades.get_rank(INSIGHT_CARD) == 0, "%s: no Insight card in Timed Survival" % name)
+	# Insight Rework: XP level-ups are never Insight sources (every mode).
+	check(not insight_seen and upgrades.get_rank(INSIGHT_CARD) == 0, "%s: no Insight card in XP level-ups" % name)
 	check(upgrades.get_rank(MASTERY) > 0, "%s: the build completed and Mastery was taken" % name)
 	check(max_label_seen, "%s: the level-up card shows MAX LEVEL once the build is maxed" % name)
 	check(mastery_unowned_seen, "%s: Mastery was offered while other catalog skills stayed unowned" % name)

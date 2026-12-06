@@ -28,7 +28,8 @@ extends RefCounted
 # FIVE-SKILL BUILD (every mode and character)
 #   A run may SELECT at most MAX_SELECTED_SKILLS (5) distinct BUILD SKILLS:
 #   every finite card (max_rank > 0, not requires_exhausted_pool), including
-#   Sand Step and Dune Sight. The selected skills are the build skills with
+#   Sand Step; NOT the Insight card (Dune Sight is the separate exploration
+#   rank since the Insight Rework, see INSIGHT CARD). The selected skills are the build skills with
 #   rank > 0 (get_selected_skills(), in first-selection order). Further ranks
 #   of a selected skill never take another slot. Uncapped DUNE MASTERY is the
 #   separate endless reward: never a build skill, never in the slot counter.
@@ -71,11 +72,25 @@ extends RefCounted
 #
 # CANDIDATE SEAM (get_offer_candidates)
 #   generate_offers() and generate_reroll() read their candidates from ONE
-#   function. Today it is exactly get_eligible_ids() (pool, mode exclusion,
-#   caps, five-skill build, prerequisites, Mastery exhaustion, stat effect;
-#   Dune Sight stays an ordinary build skill as shipped). A future
-#   provenance rule (e.g. a card that only a chest or the Oasis may grant)
-#   must filter HERE, so an explicit reroll can never bypass it.
+#   function: get_eligible_ids() (pool, mode exclusion, caps, five-skill
+#   build, prerequisites, Mastery exhaustion, stat effect) PLUS the Insight
+#   card when the caller's offer CONTEXT qualifies (below). Rerolls, their
+#   alternative scan and the controller's validation use the same context,
+#   so no path can bypass the provenance rule.
+#
+# INSIGHT CARD (Insight Rework; stable id dune_sight, stat insight_rank)
+#   Not a build skill: it never takes one of the five slots, never counts in
+#   get_selected_count(), never blocks or delays "build complete"/Mastery and
+#   is never eligible through check_rank_up()/apply() ("source_required"):
+#   the default generic APIs fail closed. It is an offer candidate ONLY for a
+#   context {"insight": true, "insight_rank": r, "insight_max": 3} that the
+#   LevelUpController builds from the queued choice's FROZEN provenance
+#   (RunState CHOICE PROVENANCE): a qualifying chest level, rank below the
+#   cap, mode not excluding insight_rank. Accepting it raises
+#   RunState.insight (InsightState.grant_rank), never an UpgradeState rank.
+#   Its weight (0.65) is the definition's; it is not offensive, so the
+#   offense guarantee is never satisfied by it. At most one Insight card
+#   exists in the pool, so an offer holds at most one.
 #
 # REROLL (generate_reroll; the controller's explicit, budgeted request)
 #   Pure apart from the caller's RNG; bounded (no retry-until-different):
@@ -121,6 +136,11 @@ const REASON_NO_EFFECT := &"no_effect"
 const REASON_DISABLED := &"disabled"
 const REASON_BUILD_FULL := &"build_full"
 const REASON_MODE_EXCLUDED := &"mode_excluded"
+# See INSIGHT CARD.
+const REASON_SOURCE_REQUIRED := &"source_required"
+const REASON_INSIGHT_MAXED := &"insight_maxed"
+const INSIGHT_STAT := "insight_rank"
+const INSIGHT_CARD_ID := &"dune_sight"
 # See FIVE-SKILL BUILD.
 const MAX_SELECTED_SKILLS := 5
 
@@ -286,8 +306,47 @@ func is_mode_excluded(definition: UpgradeDefinition) -> bool:
 
 static func is_build_skill(definition: UpgradeDefinition) -> bool:
 	# A normal, finite, self-selected skill (see FIVE-SKILL BUILD). Uncapped
-	# Mastery (requires_exhausted_pool) is the separate endless reward.
-	return definition != null and not definition.is_uncapped() and not definition.requires_exhausted_pool
+	# Mastery (requires_exhausted_pool) is the separate endless reward; the
+	# Insight card is the separate exploration rank (see INSIGHT CARD).
+	return definition != null and not definition.is_uncapped() and not definition.requires_exhausted_pool \
+		and not is_insight_card(definition)
+
+
+static func is_insight_card(definition: UpgradeDefinition) -> bool:
+	return definition != null and definition.has_stat(INSIGHT_STAT)
+
+
+func is_insight_id(id: StringName) -> bool:
+	return is_insight_card(get_definition(id))
+
+
+func check_insight_offer(id: StringName, context: Dictionary) -> StringName:
+	# See INSIGHT CARD. Pure. &"" = this Insight card may be offered/accepted
+	# for the choice described by `context`.
+	var definition := get_definition(id)
+	if definition == null:
+		return REASON_UNKNOWN if Catalog.get_definition(id) == null else REASON_NOT_IN_POOL
+	if not is_insight_card(definition):
+		return REASON_NOT_IN_POOL
+	if not definition.enabled_in_runs and not allow_disabled_upgrades:
+		return REASON_DISABLED
+	if is_mode_excluded(definition):
+		return REASON_MODE_EXCLUDED
+	if context.get("insight", false) != true:
+		return REASON_SOURCE_REQUIRED
+	var rank: Variant = context.get("insight_rank", null)
+	var maximum: Variant = context.get("insight_max", InsightState.MAX_RANK)
+	if not (rank is int) or not (maximum is int) or int(rank) < 0 or int(rank) >= mini(int(maximum), InsightState.MAX_RANK):
+		return REASON_INSIGHT_MAXED
+	return OK_REASON
+
+
+func is_offer_eligible(id: StringName, context: Dictionary = {}) -> bool:
+	# The ONE eligibility question of offers, rerolls and the controller's
+	# acceptance check (see CANDIDATE SEAM).
+	if is_insight_id(id):
+		return check_insight_offer(id, context) == OK_REASON
+	return is_eligible(id)
 
 
 func get_selected_skills() -> Array[StringName]:
@@ -364,6 +423,9 @@ func _static_reason(definition: UpgradeDefinition) -> StringName:
 		return REASON_DISABLED
 	if is_mode_excluded(definition):
 		return REASON_MODE_EXCLUDED
+	if is_insight_card(definition):
+		# Never an ordinary rank (see INSIGHT CARD): offers use the context.
+		return REASON_SOURCE_REQUIRED
 	var rank := get_rank(definition.id)
 	if not definition.is_uncapped() and rank >= definition.max_rank:
 		return REASON_MAXED
@@ -439,28 +501,38 @@ func preview_lines(id: StringName) -> PackedStringArray:
 	return stats.describe_changes(stats_after(id))
 
 
-func get_offer_candidates() -> Array[StringName]:
-	# See CANDIDATE SEAM: the ONE candidate list of normal offers and rerolls.
-	return get_eligible_ids()
+func get_offer_candidates(context: Dictionary = {}) -> Array[StringName]:
+	# See CANDIDATE SEAM: the ONE candidate list of normal offers and rerolls,
+	# in catalog order. Without a qualifying context it is exactly
+	# get_eligible_ids() (the Insight card fails closed).
+	var result: Array[StringName] = []
+	for definition in pool:
+		if is_insight_card(definition):
+			if check_insight_offer(definition.id, context) == OK_REASON:
+				result.append(definition.id)
+		elif is_eligible(definition.id):
+			result.append(definition.id)
+	return result
 
 
-func get_reroll_alternatives(previous: Array[StringName]) -> Array[StringName]:
+func get_reroll_alternatives(previous: Array[StringName], context: Dictionary = {}) -> Array[StringName]:
 	# Candidates outside the previous offer (catalog order). Pure: no RNG.
 	var result: Array[StringName] = []
-	for id in get_offer_candidates():
+	for id in get_offer_candidates(context):
 		if not previous.has(id):
 			result.append(id)
 	return result
 
 
-func has_reroll_alternative(previous: Array[StringName]) -> bool:
-	return not get_reroll_alternatives(previous).is_empty()
+func has_reroll_alternative(previous: Array[StringName], context: Dictionary = {}) -> bool:
+	return not get_reroll_alternatives(previous, context).is_empty()
 
 
-func generate_reroll(rng: RandomNumberGenerator, previous: Array[StringName], count: int = 3) -> Array[StringName]:
+func generate_reroll(rng: RandomNumberGenerator, previous: Array[StringName], count: int = 3,
+		context: Dictionary = {}) -> Array[StringName]:
 	# See REROLL in the header. Returns [] when no alternative exists.
 	var offers: Array[StringName] = []
-	var candidates := get_offer_candidates()
+	var candidates := get_offer_candidates(context)
 	var fresh_left: Array[StringName] = []
 	var kept_left: Array[StringName] = []
 	for id in candidates:
@@ -512,11 +584,12 @@ func generate_reroll(rng: RandomNumberGenerator, previous: Array[StringName], co
 	return offers
 
 
-func generate_offers(rng: RandomNumberGenerator, count: int = 3) -> Array[StringName]:
+func generate_offers(rng: RandomNumberGenerator, count: int = 3, context: Dictionary = {}) -> Array[StringName]:
 	# See OFFERS in the header. The returned array never contains duplicates
 	# and only contains IDs that were eligible at the time of drawing.
+	# `context`: the queued choice's provenance (see INSIGHT CARD).
 	var offers: Array[StringName] = []
-	var candidates := get_offer_candidates()
+	var candidates := get_offer_candidates(context)
 	while offers.size() < count and not candidates.is_empty():
 		var pick := _weighted_pick(candidates, rng)
 		offers.append(pick)

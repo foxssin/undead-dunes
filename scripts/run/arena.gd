@@ -212,6 +212,16 @@ const DEFEAT_MUSIC_FADE_IN := 1.6
 const SECURED_RETIRE_PER_FRAME := 16
 const SECURED_SETTLE_SECONDS := 1.5
 const FINALE_CHEST_SOURCE := &"timed_finale"
+# SCHEDULED BOSS CHEST (Insight Rework, approved source rule): every genuine
+# regular scheduled ENDLESS boss chest pays ONE ordinary bonus-level upgrade
+# choice next to its existing boss Cure. That level is queued with explicit
+# provenance boss_chest / insight_eligible = true, so its ONE choice may
+# (weight 0.65, never guaranteed) show at most one Insight card among up to
+# three normal combat/Mastery cards; picking it consumes that same choice. Every
+# other reward source (the Timed Survival finale chest, optional encounter
+# chests, map features and generic chest requests) is unaffected and keeps its
+# own, unqualified rewards.
+const SCHEDULED_BOSS_CHEST_LEVELS := 1
 
 # Survival requires at least this many active gameplay seconds AND the finale
 # boss defeated. The menu advertises five minutes, so keep 300 for builds.
@@ -236,6 +246,9 @@ const FINALE_CHEST_SOURCE := &"timed_finale"
 # Cure-economy and oasis-reward tuning (read-only; models use copies).
 @export var cure_economy_rules: CureEconomyRules = preload("res://data/run/standard_cure_economy_rules.tres")
 @export var oasis_reward_rules: OasisRewardRules = preload("res://data/run/standard_oasis_reward_rules.tres")
+# Insight exploration quest tuning (segment distance, corridor, rewards);
+# read-only, the quest works on a sanitized copy.
+@export var insight_quest_rules: InsightQuestRules = preload("res://data/insight/insight_quest_rules.tres")
 # Prints ONE compact economy summary when the run ends (balancing only).
 @export var log_economy_summary: bool = false
 # Seconds of EACH half of the area-travel fade. Validation may set 0.0.
@@ -371,6 +384,7 @@ func _ready() -> void:
 	run_state.mutations.modifiers_changed.connect(_sync_mutation_shard_bonus)
 	oasis.set_events_enabled(mode_policy.optional_events)
 	discovery.events_enabled = mode_policy.optional_events
+	reward_chests.insight_offers_enabled = mode_policy.optional_events
 	pause_menu.toggle_requested.connect(toggle_pause)
 	pause_menu.restart_requested.connect(leave_paused_run.bind(true))
 	pause_menu.title_requested.connect(leave_paused_run.bind(false))
@@ -483,6 +497,11 @@ func _compose_controllers() -> void:
 	discovery.resolved.connect(_resume_after_modal)
 	discovery.changed.connect(refresh_hud)
 	level_ups.upgrade_applied.connect(discovery.on_upgrade_applied)
+	# Insight quest: rewards are collectible Shard deposits; stations keep
+	# clear of the other event spaces (never of themselves).
+	discovery.shards = shards
+	discovery.configure_quest(insight_quest_rules)
+	discovery.field.reserved_points_provider = _reserved_points_except_insight
 
 	oasis = OasisController.new()
 	oasis.name = "Oasis"
@@ -948,7 +967,7 @@ func advance_frame(delta: float) -> void:
 		run_state.is_immune(), elapsed_time)
 	_update_locators()
 	refresh_hud()
-	discovery.advance()
+	discovery.advance(delta)
 	reward_chests.advance(delta)
 	# The Resonance Gland right before the shards (see PER-FRAME ORDER): its
 	# buff tick, ground expiry and pickup decide THIS frame's collection
@@ -1112,6 +1131,24 @@ func _reserved_points() -> Array[Vector3]:
 	return points
 
 
+func _reserved_points_except_insight() -> Array:
+	# The Insight quest's own placements keep clear of every OTHER event
+	# space (portal, boss marker, oasis, chests); station spacing is the
+	# field's own rule.
+	var points: Array = []
+	var portal: Variant = areas.get_portal_point()
+	if portal is Vector3:
+		points.append(portal)
+	var boss_point: Variant = bosses.get_locator_point()
+	if boss_point is Vector3:
+		points.append(boss_point)
+	var oasis_point: Variant = oasis.field.get_site_position()
+	if oasis_point is Vector3:
+		points.append(oasis_point)
+	points.append_array(reward_chests.reserved_points())
+	return points
+
+
 func _interrupt_channels() -> void:
 	# A paused encounter choice interrupts partial portal and oasis channels,
 	# so closing it never activates either under the player.
@@ -1215,7 +1252,8 @@ func on_enemy_defeated(enemy: Node3D) -> void:
 		# achievement facts stay HERE (genuine defeat); only the transferable
 		# Cure moves into the reward chest, opened later by the player.
 		# FINALE CHEST MIGRATION (Patch 2): an Endless boss keeps its chest
-		# exactly as before. The Timed Survival finale (secured_finale) used to
+		# (since the Insight Rework: Cure + one qualifying bonus level, see
+		# SCHEDULED BOSS CHEST). The Timed Survival finale (secured_finale) used to
 		# reserve nothing because its kill ended the run at once; now its kill
 		# SECURES the victory first (RunFlow SECURED, before any modal
 		# callback) and the same earned guaranteed Cure goes into ONE finale
@@ -1243,9 +1281,16 @@ func on_enemy_defeated(enemy: Node3D) -> void:
 			check_level_up()
 			return
 		if accepted and reward_cures > 0 and not is_victory_due():
+			# Insight Rework (see SCHEDULED BOSS CHEST): the regular Endless boss
+			# chest owes its Cure PLUS one qualifying bonus level, reserved
+			# once under this genuine kill's key. Defensive: outside Endless
+			# (no shipped path reaches here) the chest keeps its Cure only.
+			var boss_levels := SCHEDULED_BOSS_CHEST_LEVELS if not mode_policy.is_survival() else 0
 			chest_id = reward_chests.request_chest({"key": "boss:%d" % enemy.get_instance_id(),
 				"source": &"scheduled_boss", "origin": origin,
-				"reward": {"cures": reward_cures, "cure_source": CureEconomyModel.SOURCE_BOSS}})
+				"reward": {"cures": reward_cures, "cure_source": CureEconomyModel.SOURCE_BOSS,
+					"levels": boss_levels,
+					"level_source": RunState.CHOICE_SOURCE_BOSS_CHEST, "insight_eligible": boss_levels > 0}})
 		if chest_id > 0:
 			hud.show_toast(LocText.msg("{boss} has fallen! A reward chest appeared.", {"boss": LocText.msg(fallen_name)}))
 		else:
@@ -1505,8 +1550,9 @@ func refresh_hud() -> void:
 		run_state.get_warning_level(), run_state.cures, run_state.get_capacity(), elapsed_time)
 	# Identity block: "Human" or "Mutated N/3" + owned names (Plague Core shows
 	# whether its infected effects are active). Separate from Skills N/5.
+	# Insight: the separate run rank (never a skill) and a SHORT quest line.
 	hud.update_character(player.character.display_name, player.weapon.display_name,
-		run_state.mutations.hud_lines(), run_state.insight.get_rank())
+		run_state.mutations.hud_lines(), run_state.insight.get_rank(), discovery.objective())
 	_update_ability_hud()
 	_update_event_hud()
 

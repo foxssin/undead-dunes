@@ -4,7 +4,7 @@
 script = ExtResource("1")
 id = &"dune_sight"
 display_name = "DUNE SIGHT"
-description = "Reveal fading tracks, hidden XP caches, then an Echo Shrine granting one bonus level per run."
+description = "+1 Insight (separate from skills): follow the Lost Tracks, open the Memory Cache, wake the Echo Shrine."
 category = 1
 character_tags = PackedStringArray("*")
 max_rank = 3

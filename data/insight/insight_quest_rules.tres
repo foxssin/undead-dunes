@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="InsightQuestRules" format=3]
+
+[ext_resource type="Script" path="res://scripts/definitions/insight_quest_rules.gd" id="1_rules"]
+
+[resource]
+script = ExtResource("1_rules")
+segment_distance = 12.0
+lead_distance = 5.0
+lateral_base = 6.0
+lateral_slope = 0.5
+max_speed = 40.0
+jump_margin = 1.5
+first_trace_min_radius = 9.0
+first_trace_max_radius = 13.0
+heading_candidates = 12
+probes_per_frame = 3
+retry_seconds = 1.0
+mirror_radius = 7.0
+station_jitter = PackedFloat32Array(0, 1.5, 3)
+traces_reward_fraction = 0.25
+cache_reward_fraction = 0.5
+shrine_reward_fraction = 1.0

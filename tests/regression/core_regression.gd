@@ -60,8 +60,12 @@ func run():
 		check(restored.insight.get_rank() == (3 if version >= 4 else 0), "legacy Insight compatibility")
 	check(Catalog.validate().is_empty(), "upgrade catalog")
 	for character in Characters.DEFINITIONS:
-		# Dune Sight stays a normal (Endless) pool card for every character.
-		check(UpgradeState.new(character).is_eligible(&"dune_sight"), "Dune Sight normal pool")
+		# INSIGHT REWORK (deliberate expected-delta): Dune Sight is in every
+		# pool, but only as the separate Insight card of a qualifying choice.
+		var sight_pool := UpgradeState.new(character)
+		check(sight_pool.check_rank_up(&"dune_sight") == UpgradeState.REASON_SOURCE_REQUIRED
+			and sight_pool.check_insight_offer(&"dune_sight", {"insight": true, "insight_rank": 0, "insight_max": 3})
+			== UpgradeState.OK_REASON, "Dune Sight pool card (qualifying source only)")
 		var upgrades := UpgradeState.new(character)
 		for step in range(120):
 			var finite: Array[StringName] = []
@@ -80,19 +84,18 @@ func run():
 		check(upgrades.stats.interval >= maxf(0.05, character.weapon.minimum_interval), "cadence cap")
 	var cache: InsightDiscoveryDefinition = load("res://data/insight/memory_cache.tres")
 	var shrine: InsightDiscoveryDefinition = load("res://data/insight/echo_shrine.tres")
-	check(cache.reward_kind == "xp" and shrine.reward_kind == "level", "existing rewards unchanged")
-	check(shrine.global_claim, "Echo Shrine global claim")
+	# INSIGHT REWORK (deliberate expected-delta): the cache and the shrine are
+	# quest stations now (strict sequence, Shard bundles instead of direct XP
+	# and the old guaranteed bonus level); tests/regression/insight_rework.gd
+	# covers the full quest. Here: no direct grant path remains.
+	check(cache.reward_kind == "quest" and shrine.reward_kind == "quest", "cache/shrine are quest stations")
+	check(shrine.global_claim and cache.global_claim, "Echo Shrine / Memory Cache global claims")
 	state = RunState.new()
 	state.insight.set_rank(3)
 	var model := InsightDiscoveryModel.new()
-	check(model.create_offer(cache, &"surface", Vector3.ZERO, state, Vector3.ZERO), "cache opens")
-	var cache_token := model.token
-	check(model.claim(cache_token, &"accept", state, &"surface", Vector3.ZERO).ok, "cache awards")
-	check(state.total_xp == 5, "cache exact XP")
-	check(not model.claim(cache_token, &"accept", state, &"surface", Vector3.ZERO).ok, "cache duplicate rejected")
-	check(model.create_offer(shrine, &"surface", Vector3.ZERO, state, Vector3.ZERO), "Echo Shrine opens")
-	check(model.claim(model.token, &"accept", state, &"surface", Vector3.ZERO).ok, "Echo Shrine awards")
-	check(state.level == 2 and state.pending_level_ups == 1, "Echo Shrine normal choice")
+	check(not model.create_offer(cache, &"surface", Vector3.ZERO, state, Vector3.ZERO), "cache waits for its quest step")
+	check(not model.create_offer(shrine, &"surface", Vector3.ZERO, state, Vector3.ZERO), "shrine waits for its quest step")
+	check(state.total_xp == 0 and state.level == 1 and state.pending_level_ups == 0, "no direct XP or level grant")
 	check(not model.create_offer(shrine, &"cistern", Vector3.ZERO, state, Vector3.ZERO), "Echo Shrine no cross-area farming")
 	check(change_scene_to_file("res://scenes/ui/menus/title_screen.tscn") == OK, "title")
 	await frames(3)
@@ -119,9 +122,13 @@ func run():
 	arena.debug_hooks.execute(&"insight", 3)
 	arena.debug_hooks.execute(&"insight_probes")
 	check(arena.get_node("InsightProbes").get_child_count() == 5, "original probes")
+	# Insight Rework: the shrine exists only after the real quest reached it.
+	check(not String(arena.debug_hooks.execute(&"insight_quest", &"echo_shrine")).begins_with("Refused"),
+		"fixture quest reaches the Echo Shrine through real claims")
+	await frames(2)
 	arena.debug_hooks.execute(&"insight_visit", &"echo_shrine")
 	await frames(4)
-	check(arena.flow_state == 8 and paused, "original Echo Shrine menu")
+	check(arena.flow_state == 8 and paused, "Echo Shrine menu")
 	check(arena.discovery.menu.size.is_equal_approx(root.get_visible_rect().size), "full-screen overlay")
 	fixture.reset_fixture()
 	await frames(8)

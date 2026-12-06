@@ -41,6 +41,7 @@ extends SceneTree
 # ---------------------------------------------------------------------------
 
 const TITLE_SCENE := "res://scenes/ui/menus/title_screen.tscn"
+const InsightQuestDriver := preload("res://tests/support/insight_quest_driver.gd")
 const CHARACTER_SELECT_SCENE := "res://scenes/ui/menus/character_select.tscn"
 const ARENA_SCENE := "res://scenes/run/arena.tscn"
 const DEBUG_ARENA_SCENE := "res://scenes/debug/debug_arena.tscn"
@@ -447,9 +448,14 @@ func _test_aborted_trial() -> void:
 # -------------------------------------------------------- optional boss --
 
 func _summon_saint(arena: Node) -> Node:
-	for rank in range(3):
-		arena.player.apply_upgrade(&"dune_sight")
-	arena.discovery.on_upgrade_applied(&"dune_sight")
+	# INSIGHT REWORK (deliberate expected-delta): Dune Sight is no upgrade
+	# rank any more and the mirror appears only after the real quest reached
+	# the Echo Shrine. The rank is set on the run model (its gameplay sources
+	# are covered by insight_rework.gd); the quest uses the real claims.
+	check(not bool(arena.player.apply_upgrade(&"dune_sight")), "Dune Sight is never an ordinary upgrade rank")
+	arena.run_state.insight.set_rank(3)
+	var reached: String = InsightQuestDriver.reach(arena, &"thirsting_saint", root)
+	check(reached.is_empty(), "the real Insight quest reveals the Mirrored Oasis " + reached)
 	arena.discovery.field.ensure_sites()
 	var point: Variant = arena.discovery.field.get_point(&"thirsting_saint")
 	check(point is Vector3, "the mirrored oasis is placed at Insight 3")

@@ -882,9 +882,12 @@ the readable level-up, oasis and mutation cards
 - **Numbers:** locale-aware `LocText.format_number` (decimal comma in German
   and Polish, grouping from five digits, trimmed zeros, no `-0`) and the
   adaptive percent precision that never prints a false `+0%`.
-- **Whole catalog:** every shipped rank of every Gunslinger, Scattergunner and
-  Desert Reaper card plus Dune Sight and Dune Mastery (rank 1 and rank
-  10,001) is described from the real `stats` / `stats_after` values: a
+- **Whole catalog:** every shipped rank of exactly the eight own combat cards
+  of the Gunslinger, Scattergunner and Desert Reaper (24, asserted by id) plus
+  Dune Mastery (rank 1 and rank 10,001) is described from the real `stats` /
+  `stats_after` values; the Insight card is covered separately at Insight
+  rank 0/1/2/MAX through a real `RunState` qualifying `boss_chest` head and
+  `InsightState.grant_rank` (never an ordinary rank or skill slot): a
   benefit row, exactly one primary row, no stat keys, `off`, raw `x1.25`
   multipliers, placeholders or generic fallback lines; NEW and
   `Next rank: r/max` correct; a smaller interval/cooldown/N is a benefit;
@@ -1204,3 +1207,84 @@ every resolve helper declines with `MutationState.DECLINE` and
 ```
 
 Expected summary: `MUTATION POOL checks=N failures=0`.
+
+## Insight Rework regression
+
+`tests/regression/insight_rework.gd` (headless, real arenas, four persistence
+leases, the real profile stamp compared) covers the Insight Rework (see
+`INSIGHT-REWORK-REPORT.md`): the RunState per-choice provenance queue (FIFO,
+external counter edits, snapshot v6, legacy v5 adapter, spoofed/inconsistent
+queues), the UpgradeState candidate seam (Dune Sight never an ordinary rank or
+build skill, qualifying context only, rank cap, Timed exclusion, weight 0.65,
+offense guarantee, reroll alternatives), RewardChestModel level provenance
+(explicit flags, refusal of malformed flags, exact merge and payout), the Oasis
+Sharpened Sight card, the pure quest model (walk vs wait/circle/back-and-forth/
+teleport/corridor, cactus detour, rank gates, 25/50/100 % frozen rewards,
+snapshots, legacy ledger) and real arenas:
+- GENUINE producers: a real scheduled Endless boss kill reserves its chest (1
+  qualifying `boss_chest` level + the existing Cure), the chest is placed by
+  the real search and opened with the real E key; the real menu buttons
+  (versioned callbacks) resolve an XP head, then the boss head (old-version
+  callback refused), three shared rerolls through the real footer button keep
+  source/serial/filter, exact-once reopen/replay/key guards and XP/level/Cure/
+  rank accounting; a second real boss chest with a maxed build shows Mastery
+  + Insight with the budget still spent. A FULL Cistern trial (the shipped
+  three waves, every enemy killed through the real kill pipeline) reserves
+  its chest, which opens with E into slot + Cure + one qualifying choice,
+  never paying twice. Real Oasis Sharpened Sight / Fresh Insight claims, a
+  real Lost Tracks bundle collection and a real Saint summon/kill/chest show
+  every queue head keeping its own unqualified provenance.
+- Supplemental same-spec ledger chests: Insight accepted only on a qualifying
+  head (one choice consumed, no slot), stale/spoofed cards, rerolls, MAX
+  LEVEL Mastery + Insight.
+- Trail: a real walk with real E/Escape input; in the arena waiting,
+  circling, back-and-forth, a teleport and a Cistern round trip never unlock,
+  an obstacle detour inside the corridor does; Insight 3 early places only
+  the first trace; rank-gated cache placement; the 25/50/100 % bundles are
+  frozen, deposited once and collected physically once (bonus once);
+  surface-only presence, Timed Survival exclusion, Restart reset and the HUD
+  lines in EN/DE/PL.
+`tests/support/insight_quest_driver.gd` brings a real quest to a station
+through the production claims (only the segment walks are skipped) and
+reports a refused claim as a failure; it is also used by the updated older
+suites. Every section ends with `done()`; the summary fails unless all 20
+sections completed, so a script error or a missing arena piece can never end
+in a misleading `failures=0`.
+
+Intentionally changed expectations in older suites (commented "INSIGHT
+REWORK" in each): Dune Sight left the five-skill pool (`five_skill_builds.gd`,
+`level_up_rerolls.gd`, `timed_survival.gd`, `core_regression.gd`,
+`upgrade_readability.gd`); the Memory Cache / Echo Shrine are quest stations
+reached through the real quest (`cistern_presentation.gd`,
+`reward_chests.gd`, `presentation_validation.gd`, `language_validation.gd`,
+`progression_wiring.gd`, `visual/saint_visual.gd`); the Oasis pool has
+thirteen options (`oasis_pool.gd`; test pools zero the new option like every
+other unlisted one, also in `upgrade_readability.gd`); the regular Endless
+boss chest now pays one qualifying bonus level next to its Cure
+(`reward_chests.gd` `_test_scheduled_boss_migration`).
+
+```
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/insight_rework.gd
+```
+
+Expected summary: `INSIGHT REWORK checks=N failures=0 sections=20/20`.
+
+### Insight Rework visual
+
+`tests/visual/insight_rework_visual.gd` (real arenas, fixed seeds, four
+leases, profile stamp compared): qualifying chest Insight card, Oasis
+Sharpened Sight next to Fresh Insight, Mirrored Oasis Human/Mutated card and
+the HUD rank/objective lines in en/de/pl at 640x480 and 1280x720 plus the
+long pseudo locale; three directional trace segments, cache/shrine locked and
+unlocked gates and the station world prompt with keyboard / PlayStation /
+Xbox / remapped glyphs. Modal checks: panel on screen, expected cards, every
+line inside its card at full height, empty artwork frames, no placeholder or
+bracketed button names, the scene's own strings in the current language.
+
+```
+<godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/insight_rework_visual.gd [-- --out=<folder>]
+```
+
+Expected summary (rendering device): `INSIGHT REWORK VISUAL captures=46
+requests=46 checks=347 failures=0 sections=5/5` (headless: `captures=0`, the
+same checks).

@@ -2426,3 +2426,157 @@ msgstr "Seuchenkern"
 
 msgid "While infected: +25% weapon damage and +15% walking speed\nWhile healthy: -10% attack rate"
 msgstr "Während der Infektion: +25% Waffenschaden und +15% Laufgeschwindigkeit\nSolange gesund: -10% Angriffstempo"
+
+# ------------------------------------------------------- insight rework --
+msgid "Reward chest choice: may also offer +1 Insight (separate from skills)."
+msgstr "Wahl aus einer Belohnungstruhe: kann auch +1 Einsicht anbieten (getrennt von Fähigkeiten)."
+
+msgid "Insight 1: follow the Lost Tracks of a vanished caravan"
+msgstr "Einsicht 1: Folge den verlorenen Spuren einer verschwundenen Karawane"
+
+msgid "Insight 2: open the Memory Cache the tracks lead to"
+msgstr "Einsicht 2: Öffne das Erinnerungsversteck, zu dem die Spuren führen"
+
+msgid "Insight 3: wake the Echo Shrine and reveal the Mirrored Oasis"
+msgstr "Einsicht 3: Wecke den Echoschrein und enthülle die Spiegeloase"
+
+msgid "Only from a boss or Cistern reward chest choice"
+msgstr "Nur aus der Wahl einer Boss- oder Zisternen-Belohnungstruhe"
+
+msgid "Insight is already at its highest rank"
+msgstr "Die Einsicht hat bereits ihren höchsten Rang"
+
+msgid "INSIGHT"
+msgstr "EINSICHT"
+
+msgid "Insight rank: {rank}/{max}"
+msgstr "Einsichtsrang: {rank}/{max}"
+
+msgid "Separate Insight rank: no skill slot, no combat stats"
+msgstr "Eigener Einsichtsrang: kein Fähigkeitsplatz, keine Kampfwerte"
+
+msgid "Takes this chest's level-up choice"
+msgstr "Verbraucht die Stufenwahl dieser Truhe"
+
+msgid "+1 Insight (separate from skills): follow the Lost Tracks, open the Memory Cache, wake the Echo Shrine."
+msgstr "+1 Einsicht (getrennt von Fähigkeiten): Folge den verlorenen Spuren, öffne das Erinnerungsversteck, wecke den Echoschrein."
+
+msgid "Its level-up choice may offer +1 Insight"
+msgstr "Ihre Stufenwahl kann +1 Einsicht anbieten"
+
+msgid "SHARPENED SIGHT"
+msgstr "GESCHÄRFTER BLICK"
+
+msgid "+1 Insight rank ({before} -> {after} of {max})"
+msgstr "+1 Einsichtsrang ({before} -> {after} von {max})"
+
+msgid "Separate from skills and levels: reveals the next quest station"
+msgstr "Getrennt von Fähigkeiten und Stufen: enthüllt die nächste Questetappe"
+
+msgid "Sharpened sight: Insight {rank} / {max}"
+msgstr "Geschärfter Blick: Einsicht {rank} / {max}"
+
+msgid "Lost Tracks"
+msgstr "Verlorene Spuren"
+
+msgid "Cart ruts and bare footprints, half buried. A caravan passed here, heavy and slow, and the prints point onward."
+msgstr "Wagenspuren und nackte Fußabdrücke, halb verschüttet. Eine Karawane zog hier vorbei, schwer und langsam, und die Abdrücke weisen weiter."
+
+msgid "The tracks smell of old sweat and empty waterskins. Your changed senses can still follow where they went."
+msgstr "Die Spuren riechen nach altem Schweiß und leeren Wasserschläuchen. Deine veränderten Sinne können ihnen noch folgen."
+
+msgid "A dropped waterskin, bone dry and split. The footprints grow shorter here: they were rationing every step."
+msgstr "Ein fallengelassener Wasserschlauch, knochentrocken und geplatzt. Die Schritte werden hier kürzer: Sie teilten sich jeden Schritt ein."
+
+msgid "The skin still carries the ghost of water. Your throat tightens with theirs. The tracks stagger on."
+msgstr "Der Schlauch trägt noch einen Hauch von Wasser. Deine Kehle schnürt sich mit ihren zusammen. Die Spuren taumeln weiter."
+
+msgid "Here the caravan stopped. Drag marks, a broken wheel, and one set of prints walking on alone toward something they remembered."
+msgstr "Hier hielt die Karawane an. Schleifspuren, ein gebrochenes Rad und eine einzelne Spur, die allein weiterging, auf etwas zu, an das sich jemand erinnerte."
+
+msgid "They left their dead in the sand. One of them kept walking, and the trail of that hunger points you onward."
+msgstr "Sie ließen ihre Toten im Sand. Einer von ihnen ging weiter, und die Spur dieses Hungers weist dir den Weg."
+
+msgid "A sealed crate wrapped in a waterless shroud. Inside, a traveller's last memory: a shrine where the dunes still echo. It points you onward."
+msgstr "Eine versiegelte Kiste in einem wasserlosen Tuch. Darin die letzte Erinnerung eines Reisenden: ein Schrein, an dem die Dünen noch widerhallen. Sie weist dir den Weg."
+
+msgid "The seal cracks at your touch. The memory recoils, then shows you a shrine further on, where the echo still waits."
+msgstr "Das Siegel bricht bei deiner Berührung. Die Erinnerung schreckt zurück und zeigt dir dann einen Schrein weiter vorn, an dem das Echo noch wartet."
+
+msgid "The caravan's last prayer still rings in the stone. Accept its memory, and the still water it longed for will appear nearby."
+msgstr "Das letzte Gebet der Karawane klingt noch im Stein. Nimm ihre Erinnerung an, und das stille Wasser, nach dem sie sich sehnte, erscheint in der Nähe."
+
+msgid "The echo calls you kin. It offers the caravan's last memory and points to a mirror of water that should not exist."
+msgstr "Das Echo nennt dich verwandt. Es bietet dir die letzte Erinnerung der Karawane an und weist auf einen Wasserspiegel, den es nicht geben dürfte."
+
+msgid "Investigate the tracks"
+msgstr "Spuren untersuchen"
+
+msgid "Then follow the direction they point to find the next trace."
+msgstr "Folge dann der Richtung, in die sie weisen, um die nächste Spur zu finden."
+
+msgid "Lost Tracks complete: Mutation Shards worth {xp} XP appear here (once per run)"
+msgstr "Verlorene Spuren abgeschlossen: Mutationssplitter im Wert von {xp} EP erscheinen hier (einmal pro Lauf)"
+
+msgid "The last prints point onward to a Memory Cache (Insight 2)."
+msgstr "Die letzten Abdrücke weisen zu einem Erinnerungsversteck (Einsicht 2)."
+
+msgid "Open the memory cache"
+msgstr "Erinnerungsversteck öffnen"
+
+msgid "Mutation Shards worth {xp} XP appear here (once per run)"
+msgstr "Mutationssplitter im Wert von {xp} EP erscheinen hier (einmal pro Lauf)"
+
+msgid "Its memory points onward to an Echo Shrine (Insight 3)."
+msgstr "Seine Erinnerung weist zu einem Echoschrein (Einsicht 3)."
+
+msgid "Listen to the echo"
+msgstr "Dem Echo lauschen"
+
+msgid "Reveals the Mirrored Oasis nearby (optional boss)."
+msgstr "Enthüllt die Spiegeloase in der Nähe (optionaler Boss)."
+
+msgid "The trail goes on, but your sight fails here. Insight {rank} is needed."
+msgstr "Die Spur geht weiter, doch dein Blick versagt hier. Einsicht {rank} wird benötigt."
+
+msgid "Insight quest: continues on the surface"
+msgstr "Einsichtsquest: geht an der Oberfläche weiter"
+
+msgid "Mirrored Oasis revealed (optional)"
+msgstr "Spiegeloase enthüllt (optional)"
+
+msgid "Lost Tracks {count}/3: reading the tracks..."
+msgstr "Verlorene Spuren {count}/3: Spuren werden gelesen ..."
+
+msgid "Follow the last tracks: {metres} m"
+msgstr "Folge den letzten Spuren: {metres} m"
+
+msgid "Follow the memory to the shrine: {metres} m"
+msgstr "Folge der Erinnerung zum Schrein: {metres} m"
+
+msgid "Lost Tracks {count}/3: follow the tracks, {metres} m"
+msgstr "Verlorene Spuren {count}/3: Folge den Spuren, {metres} m"
+
+msgid "Insight {rank} needed to see where the trail leads"
+msgstr "Einsicht {rank} nötig, um zu sehen, wohin die Spur führt"
+
+msgid "Examine the {site}: {metres} m"
+msgstr "{site} untersuchen: {metres} m"
+
+msgid "Lost Tracks {count}/3: searching the sand..."
+msgstr "Verlorene Spuren {count}/3: Der Sand wird abgesucht ..."
+
+msgid "Lost Tracks complete: Shards worth {xp} XP lie at the tracks"
+msgstr "Verlorene Spuren abgeschlossen: Splitter im Wert von {xp} EP liegen bei den Spuren"
+
+msgid "Memory recovered: Shards worth {xp} XP lie at the cache"
+msgstr "Erinnerung geborgen: Splitter im Wert von {xp} EP liegen beim Versteck"
+
+msgid "The echo answers: Shards worth {xp} XP. The Mirrored Oasis is revealed."
+msgstr "Das Echo antwortet: Splitter im Wert von {xp} EP. Die Spiegeloase ist enthüllt."
+
+msgid "The tracks lead on. Follow the direction they point."
+msgstr "Die Spuren führen weiter. Folge der Richtung, in die sie weisen."
+
+msgid "Dune Sight reveals the Lost Tracks. Approach to examine them."
+msgstr "Dünensicht enthüllt die verlorenen Spuren. Nähere dich, um sie zu untersuchen."

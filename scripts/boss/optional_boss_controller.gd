@@ -137,7 +137,10 @@ func _grant_reward(origin: Vector3, fallen_name: String) -> void:
 	if reward_chests != null:
 		chest_id = reward_chests.request_chest({"key": String(bosses.get_optional_completion_id()),
 			"source": &"optional_boss", "origin": origin,
-			"reward": {"levels": 1, "cures": 1, "cure_source": CureEconomyModel.SOURCE_INSIGHT}})
+			"reward": {"levels": 1, "cures": 1, "cure_source": CureEconomyModel.SOURCE_INSIGHT,
+				# Insight Rework: the Saint's level is an ordinary bonus level,
+				# explicitly NOT an Insight source.
+				"level_source": &"saint_chest", "insight_eligible": false}})
 	if chest_id > 0:
 		hud.show_toast(LocText.msg("{boss} has fallen! A reward chest holds a bonus level + Cure.",
 			{"boss": LocText.msg(fallen_name)}))

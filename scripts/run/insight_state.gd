@@ -5,9 +5,28 @@ extends RefCounted
 # This model supplies rules and discovery bookkeeping, NOT rewards itself.
 # Discovery content explicitly calls try_discover() at its claim boundary;
 # acquiring a rank never silently grants loot or spawns an enemy.
+#
+# INSIGHT RANK (Insight Rework): a separate per-run rank 0..3, OUTSIDE the
+# five combat skill slots and the three mutation slots. It is NOT an
+# UpgradeState rank: the stable card id dune_sight only names the choice.
+# Gameplay raises it ONLY through grant_rank(source) with an explicit
+# qualifying source (GRANT_SOURCES): a qualifying queued chest choice
+# (LevelUpController) or the Oasis +1 Insight card. set_rank() remains for
+# snapshot restore and explicitly gated debug fixtures. Restart creates a
+# new RunState and therefore rank 0 and a fresh quest; nothing is permanent.
+#
+# QUEST: `quest` (InsightQuestState) is the connected exploration quest of
+# this run (Lost Tracks -> Memory Cache -> Echo Shrine -> Mirrored Oasis).
+# Snapshot version 2 nests it; version 1 data is adapted (see
+# InsightQuestState.adapt_legacy_ledger).
 signal changed
 
 const MAX_RANK := 3
+const SNAPSHOT_VERSION := 2
+# Producer sources allowed to raise the rank (see INSIGHT RANK).
+const SOURCE_CHEST_CHOICE := &"chest_choice"
+const SOURCE_OASIS := &"oasis"
+const GRANT_SOURCES: Array[StringName] = [SOURCE_CHEST_CHOICE, SOURCE_OASIS]
 const MAX_DISCOVERIES := 256
 const CAPABILITIES := {&"traces": 1, &"memories": 2, &"veiled_encounters": 3}
 const IDENTITIES := [&"any", &"human", &"mutated"]
@@ -29,10 +48,31 @@ var _discoveries: Dictionary = {}
 # bookkeeping, deliberately NOT part of the snapshot: no fight survives a
 # snapshot restore, so a restored ledger never carries a dangling hold.
 var _reserved := 0
+# The run's exploration quest (see QUEST).
+var quest := InsightQuestState.new()
+# Diagnostics: accepted / refused grant_rank() calls per run.
+var rank_grants: int = 0
+var rank_grant_refusals: int = 0
 
 
 func get_rank() -> int:
 	return _rank
+
+
+func can_grant_rank() -> bool:
+	return _rank < MAX_RANK
+
+
+func grant_rank(source: StringName) -> bool:
+	# THE gameplay entry for +1 Insight rank (see INSIGHT RANK). Fails closed
+	# for an unknown source and at the cap; nothing else changes then.
+	if not GRANT_SOURCES.has(source) or _rank >= MAX_RANK:
+		rank_grant_refusals += 1
+		return false
+	_rank += 1
+	rank_grants += 1
+	changed.emit()
+	return true
 
 
 func set_rank(value: int) -> bool:
@@ -133,14 +173,37 @@ func to_snapshot() -> Dictionary:
 	# Deterministic ordering is useful for comparisons and the debug inspector.
 	var ids: Array = _discoveries.keys()
 	ids.sort()
-	return {"version": 1, "rank": _rank, "discoveries": ids}
+	return {"version": SNAPSHOT_VERSION, "rank": _rank, "discoveries": ids, "quest": quest.to_snapshot()}
+
+
+static func is_supported_version(data: Dictionary) -> bool:
+	# The whole nested format, checked BEFORE any field changes (RunState
+	# asks this before restoring its other blocks): version 1, or version 2
+	# with an absent/empty or supported quest block.
+	var version: Variant = data.get("version", 1)
+	if not (version is int or version is float):
+		return false
+	if float(version) == 1.0:
+		return true
+	if float(version) != float(SNAPSHOT_VERSION):
+		return false
+	var raw_quest: Variant = data.get("quest", {})
+	if raw_quest is Dictionary and not (raw_quest as Dictionary).is_empty():
+		var quest_version: Variant = (raw_quest as Dictionary).get("version", -1)
+		return (quest_version is int or quest_version is float) \
+			and float(quest_version) == float(InsightQuestState.SNAPSHOT_VERSION)
+	return true
 
 
 func restore_snapshot(data: Dictionary) -> bool:
 	# Reject unsupported formats before changing anything. Malformed fields
 	# fall back to safe values; no unbounded list is processed or retained.
-	if data.get("version", 1) != 1:
+	# Version 1 (before the Insight Rework) has no quest block: the quest is
+	# adapted from its ledger (InsightQuestState.adapt_legacy_ledger).
+	if not is_supported_version(data):
 		return false
+	var version := int(data.get("version", 1))
+	var raw_quest: Variant = data.get("quest", {})
 	var raw: Variant = data.get("rank", 0)
 	var restored_rank := 0
 	if (raw is int or raw is float) and is_finite(float(raw)):
@@ -158,6 +221,10 @@ func restore_snapshot(data: Dictionary) -> bool:
 	_discoveries = restored
 	# Transient holds never survive a restore (see RESERVED SLOTS).
 	_reserved = 0
+	if version == SNAPSHOT_VERSION and raw_quest is Dictionary and not (raw_quest as Dictionary).is_empty():
+		quest.restore_snapshot(raw_quest)
+	else:
+		quest.adapt_legacy_ledger(restored)
 	changed.emit()
 	return true
 

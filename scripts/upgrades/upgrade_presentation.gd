@@ -106,11 +106,11 @@ const GROUPS := [
 	[&"whirlwind", ["whirlwind_every"]],
 	[&"dash", ["dash_cooldown", "dash_distance"]],
 ]
-# What each Dune Sight stage reveals (data/insight/*.tres required_rank).
+# What each Insight rank opens in the exploration quest (InsightQuestState).
 const INSIGHT_STAGES := {
-	1: "Reveals fading tracks",
-	2: "Reveals hidden XP caches",
-	3: "Reveals an Echo Shrine: one bonus level per run",
+	1: "Insight 1: follow the Lost Tracks of a vanished caravan",
+	2: "Insight 2: open the Memory Cache the tracks lead to",
+	3: "Insight 3: wake the Echo Shrine and reveal the Mirrored Oasis",
 }
 # Unavailable reasons (UpgradeState reason codes) -> source message.
 const REASONS := {
@@ -120,10 +120,14 @@ const REASONS := {
 	&"no_effect": "No effect at the current limits",
 	&"mode_excluded": "Not available in this mode",
 	&"pool_not_exhausted": "Available once your build is maxed",
+	&"source_required": "Only from a boss or Cistern reward chest choice",
+	&"insight_maxed": "Insight is already at its highest rank",
 }
 
 
-static func describe(upgrades: UpgradeState, id: StringName) -> Dictionary:
+static func describe(upgrades: UpgradeState, id: StringName, context: Dictionary = {}) -> Dictionary:
+	# `context`: the shown choice's provenance (LevelUpController
+	# CHOICE PROVENANCE). Only the Insight card reads it.
 	var definition: UpgradeDefinition = null
 	if upgrades != null:
 		definition = upgrades.get_definition(id)
@@ -131,6 +135,8 @@ static func describe(upgrades: UpgradeState, id: StringName) -> Dictionary:
 		return {"id": id, "title": String(id), "badge": "", "is_new": false, "rank": "", "current_rank": 0,
 			"next_rank": 0, "max_rank": 0, "enabled": false, "reason": UpgradeState.REASON_UNKNOWN,
 			"artwork": null, "rows": [_row(&"unavailable", UNAVAILABLE, LocText.translate("Not available"))]}
+	if UpgradeState.is_insight_card(definition):
+		return describe_insight(upgrades, definition, context)
 	var rank := upgrades.get_rank(id)
 	var reason := upgrades.check_rank_up(id)
 	var view := {
@@ -156,6 +162,42 @@ static func describe(upgrades: UpgradeState, id: StringName) -> Dictionary:
 		rows.append(_row(&"unavailable", UNAVAILABLE, LocText.translate(String(REASONS.get(reason, "Not available")))))
 	if reason != UpgradeState.REASON_MAXED:
 		rows.append_array(effect_rows(upgrades, definition))
+	view["rows"] = rows
+	return view
+
+
+static func describe_insight(upgrades: UpgradeState, definition: UpgradeDefinition, context: Dictionary) -> Dictionary:
+	# The Insight card (UpgradeState INSIGHT CARD): its rank is the run's
+	# separate Insight rank (context.insight_rank), never an UpgradeState rank
+	# or a skill slot, and it is enabled only for a qualifying choice.
+	var raw_rank: Variant = context.get("insight_rank", 0)
+	var rank := clampi(int(raw_rank) if raw_rank is int else 0, 0, InsightState.MAX_RANK)
+	var reason := upgrades.check_insight_offer(definition.id, context)
+	var view := {
+		"id": definition.id,
+		"title": LocText.translate(definition.display_name),
+		"is_new": rank <= 0,
+		"badge": LocText.translate("INSIGHT"),
+		"current_rank": rank,
+		"next_rank": mini(rank + 1, InsightState.MAX_RANK),
+		"max_rank": InsightState.MAX_RANK,
+		"enabled": reason == UpgradeState.OK_REASON,
+		"reason": reason,
+		"artwork": definition.artwork,
+		"insight": true,
+	}
+	if rank >= InsightState.MAX_RANK:
+		view["rank"] = LocText.translate("MAX")
+	else:
+		view["rank"] = LocText.tr_format("Insight rank: {rank}/{max}", {"rank": rank + 1, "max": InsightState.MAX_RANK})
+	var rows: Array = []
+	if reason != UpgradeState.OK_REASON:
+		rows.append(_row(&"unavailable", UNAVAILABLE, LocText.translate(String(REASONS.get(reason, "Not available")))))
+	var stage := String(INSIGHT_STAGES.get(rank + 1, ""))
+	if not stage.is_empty():
+		rows.append(_row(&"insight", GOOD, LocText.translate(stage), rank, rank + 1, true))
+	rows.append(_row(&"insight_separate", NEUTRAL, LocText.translate("Separate Insight rank: no skill slot, no combat stats")))
+	rows.append(_row(&"insight_cost", CONDITION, LocText.translate("Takes this chest's level-up choice")))
 	view["rows"] = rows
 	return view
 

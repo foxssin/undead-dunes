@@ -36,7 +36,9 @@ extends SceneTree
 #                its own card and XP), chests share immutable resources
 #   bosses       scheduled boss: kill XP/achievement/kill facts at defeat,
 #                Cure moved into one chest, replayed callbacks and deletion
-#                reserve nothing
+#                reserve nothing. INSIGHT REWORK expected-delta: the regular
+#                Endless boss chest also owes ONE qualifying (boss_chest)
+#                bonus level, paid once on opening into the real menu
 #   Cistern      clear facts immediate, chest placed inside the room while
 #                the 30/60/120/240 pressure keeps running, return caption and
 #                one approach hint, slot-before-Cure on a full pouch, travel
@@ -66,6 +68,8 @@ const TRIAL_WAVE := 2
 const TRIAL_COMPLETE := 4
 const PAD := 4
 const CURE_ONLY := {"cures": 1, "cure_source": &"boss"}
+# Plain test driver (duck-typed; references no autoload-dependent class).
+const InsightQuestDriver := preload("res://tests/support/insight_quest_driver.gd")
 
 var checks := 0
 var failures := 0
@@ -1058,6 +1062,11 @@ func _test_insight_preserved() -> void:
 	var base: Vector3 = arena.player.global_position
 	arena.run_state.insight.set_rank(2)
 	var field = arena.discovery.field
+	# INSIGHT REWORK (deliberate expected-delta): the cache appears after the
+	# real Lost Tracks (driver: real claims, walks skipped).
+	var reached: String = InsightQuestDriver.reach(arena, &"memory_cache", root)
+	check(reached.is_empty(), "the real quest reaches the Memory Cache " + reached)
+	arena.player.global_position = base
 	field.ensure_sites()
 	await frames(2)
 	check(field.sites.has(&"memory_cache"), "the Memory Cache is still built at Insight 2")
@@ -1093,10 +1102,14 @@ func _test_insight_preserved() -> void:
 	check(chests.select_target() == 0, "no chest near the cache")
 	await tap_key(KEY_E)
 	check(int(arena.flow_state) == FLOW_DISCOVERY, "E near the Memory Cache still opens its own card")
-	var xp_before: int = arena.run_state.total_xp
+	var dropped_before: int = arena.shards.model.dropped_total
+	var paid_before: int = int(arena.discovery.rewards_paid)
 	arena.discovery.choose(arena.discovery.model.token, InsightDiscoveryModel.ACCEPT)
+	# Insight Rework: the cache pays a collectible Shard bundle (exactly once)
+	# instead of direct XP; no reward chest is involved.
+	check(arena.shards.model.dropped_total > dropped_before and int(arena.discovery.rewards_paid) == paid_before + 1
+		and chests.opens == 0, "the Memory Cache pays its Shard bundle; no chest was opened")
 	await frames(2)
-	check(arena.run_state.total_xp > xp_before and chests.opens == 0, "the Memory Cache still pays its XP; no chest was opened")
 	await resolve_modals(arena)
 
 
@@ -1132,6 +1145,18 @@ func _test_scheduled_boss_migration() -> void:
 		"the boss Cure is no longer dropped on the ground")
 	check(chests.model.live_count() == 1 and String(chests.model.records()[0].key) == "boss:%d" % boss.get_instance_id(),
 		"exactly one reward chest is reserved for the defeat")
+	# INSIGHT REWORK (deliberate expected-delta, approved source rule): the
+	# regular Endless boss chest now owes ONE bonus level next to its Cure, and
+	# that level carries the explicit qualifying provenance boss_chest/true.
+	var boss_chest := int(chests.model.records()[0].id)
+	var owed: Dictionary = chests.model.reward_of(boss_chest)
+	check(int(owed.get("levels", 0)) == 1 and int(owed.get("cures", 0)) == 1 and not bool(owed.get("cure_slot", true)),
+		"the boss chest owes exactly 1 bonus level + the existing boss Cure (%s)" % str(owed))
+	check(chests.model.provenance_of(boss_chest) == [{"source": &"boss_chest", "insight": true, "count": 1}],
+		"its one level is the versioned qualifying boss_chest choice")
+	var level_at_kill: int = arena.run_state.level
+	var pending_at_kill: int = arena.run_state.pending_level_ups
+	check(arena.run_state.qualifying_choices() == 0, "nothing is queued at the kill (paid only on opening)")
 	check(arena.hud.get_toast_text().contains("A reward chest appeared"), "the defeat toast names the chest")
 	arena.on_enemy_defeated(boss)
 	arena.on_enemy_defeated.call_deferred(boss)
@@ -1148,11 +1173,38 @@ func _test_scheduled_boss_migration() -> void:
 	if points.size() == 1:
 		arena.player.global_position = points[0] + Vector3(0.0, 0.0, 1.2)
 	root.gui_release_focus()
+	check(arena.run_state.level >= level_at_kill and arena.run_state.pending_level_ups == pending_at_kill,
+		"no level of the chest was paid before opening")
 	var cures_before: int = arena.run_state.cures
+	var level_before_open: int = arena.run_state.level
+	var total_before_open: int = arena.run_state.total_xp
+	var earned_expected := maxi(1, int(arena.run_state.xp_required(level_before_open)) - int(arena.run_state.xp))
+	var serial_before: int = arena.run_state.choice_serial()
 	check(chests.try_open() and arena.run_state.cures == cures_before + 1
 		and int(arena.cures.economy.spawned[CureEconomyModel.SOURCE_BOSS]) == 1, "opening pays exactly the migrated boss Cure")
+	# INSIGHT REWORK expected-delta: + exactly one bonus level (the XP bar is
+	# filled once) queued as ONE qualifying boss_chest choice.
+	check(arena.run_state.level == level_before_open + 1 and arena.run_state.total_xp == total_before_open + earned_expected
+		and arena.run_state.pending_level_ups == 1 and arena.run_state.qualifying_choices() == 1
+		and String(arena.run_state.peek_choice().get("source", "")) == "boss_chest",
+		"opening also pays exactly one qualifying bonus level (+%d XP)" % earned_expected)
+	check(not chests.try_open() and state_of(arena, boss_chest) == RewardChestModel.State.OPENED
+		and arena.run_state.pending_level_ups == 1 and arena.run_state.cures == cures_before + 1,
+		"the opened boss chest never pays again (exact-once reopening guard)")
+	await frames(3)
+	check(int(arena.flow_state) == FLOW_UPGRADE and bool(arena.level_ups.offer_context.get("insight", false))
+		and String(arena.level_ups.offer_context.get("source", "")) == "boss_chest"
+		and int(arena.level_ups.offer_context.get("serial", -1)) == serial_before,
+		"the real three-card menu opens for that one versioned qualifying choice")
+	var insight_cards := 0
+	for id: StringName in arena.level_ups.current_offer:
+		if id == &"dune_sight":
+			insight_cards += 1
+	check(insight_cards <= 1 and arena.level_ups.current_offer.size() <= 3, "at most one Insight card among up to three")
 	chests.advance(1.0)
 	await resolve_modals(arena)
+	check(arena.run_state.pending_level_ups == 0 and arena.run_state.qualifying_choices() == 0
+		and arena.run_state.choice_serial() != serial_before, "resolving it consumes exactly that one choice")
 	var second := await spawn_scheduled_boss(arena)
 	check(second != null, "a second scheduled boss appears")
 	if second != null:
@@ -1211,7 +1263,7 @@ func _test_cistern_open_and_return() -> void:
 	arena.run_state.immunity_remaining = 9999.0
 	var trial := await clear_cistern(arena)
 	check(not chests.get_chest_node(surface_chest).visible, "no surface chest ghost inside the cistern")
-	check(not arena.discovery.field.sites.has(&"memory_cache") and not arena.discovery.field.sites.has(&"traces"),
+	check(not arena.discovery.field.sites.has(&"memory_cache") and not arena.discovery.field.sites.has(&"trace_1"),
 		"no Memory Cache or footprint ghost inside the cistern")
 	check(int(trial.phase) == TRIAL_COMPLETE and int(trial.reward_claims) == 1 and int(trial.reward_chest_id) > 0,
 		"the verified clear reserved its chest once")

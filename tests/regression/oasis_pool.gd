@@ -228,6 +228,9 @@ func pool_rules(weights: Dictionary) -> OasisRewardRules:
 	var all := {}
 	for id in ALL_IDS:
 		all[id] = 0.0
+	# Insight Rework: the appended Sharpened Sight option is also 0 unless a
+	# test asks for it (a missing id would get its default weight).
+	all[&"sharpened_sight"] = 0.0
 	for id: Variant in weights.keys():
 		all[StringName(id)] = float(weights[id])
 	rules.option_weights = all
@@ -435,13 +438,18 @@ func _test_rules_and_data() -> void:
 	var unique := {}
 	for id in ids:
 		unique[id] = true
-	check(ids.size() == 12 and unique.size() == 12, "twelve unique option ids (%s)" % str(ids))
+	# INSIGHT REWORK (deliberate expected-delta): Sharpened Sight (+1 Insight
+	# rank) joins as a seventh instant option, appended, with the rare
+	# exploration weight 25 (same as Fresh Insight); no older weight changed.
+	check(ids.size() == 13 and unique.size() == 13, "thirteen unique option ids (%s)" % str(ids))
 	for id in ALL_IDS:
 		check(ids.has(id), "the pool holds %s" % id)
-	check(OasisRewardRules.INSTANT_OPTIONS.size() == 6 and rules.blessing_ids().size() == 6, "six instant options and six blessings")
+	check(ids.has(&"sharpened_sight"), "the pool holds sharpened_sight")
+	check(OasisRewardRules.INSTANT_OPTIONS.size() == 7 and rules.blessing_ids().size() == 6, "seven instant options and six blessings")
 	for id in ALL_IDS:
 		var expected := 25.0 if id == &"fresh_insight" or id == &"cleansing_spring" else 100.0
 		check(near(rules.weight_of(id), expected), "%s has relative weight %d" % [id, roundi(expected)])
+	check(near(rules.weight_of(&"sharpened_sight"), 25.0), "sharpened_sight has the rare weight 25")
 	check(near(rules.supplies_xp_fraction, 0.5) and rules.supplies_min_xp == 1, "Supplies: max(1, floor(0.50 x requirement))")
 	check(near(rules.drink_immunity_seconds, 4.0), "Drink Deeply heals with max(immunity, 4 s)")
 	var expect := {
@@ -481,7 +489,7 @@ func _test_rules_and_data() -> void:
 	check(near(clean.weight_of(&"drink"), 0.0) and near(clean.weight_of(&"supplies"), 100.0)
 		and near(clean.weight_of(&"offering"), 100.0) and near(clean.weight_of(&"fresh_insight"), OasisRewardRules.MAX_WEIGHT)
 		and not clean.option_weights.has(&"nonsense"), "weights: negative -> 0, invalid -> default, huge -> bounded, unknown ignored")
-	check(clean.blessings.size() == 1 and clean.option_ids().size() == 7,
+	check(clean.blessings.size() == 1 and clean.option_ids().size() == 8,
 		"a duplicate blessing id and a blessing named like an instant option are dropped")
 	# The Shelter's rewards keep their identity, numbers and resources.
 	var lantern: BlessingDefinition = load(KEPT_LANTERN)
@@ -956,7 +964,8 @@ func _test_composition_and_streams() -> void:
 	var oasis: Node = arena.oasis
 	check(oasis.shards == arena.shards and oasis.cures == arena.cures and oasis.resonance == arena.resonance,
 		"the oasis uses the existing shard, Cure and Resonance owners as services")
-	check(oasis.rewards.rules.option_ids().size() == 12, "the arena runs the twelve-option pool")
+	# Insight Rework: + Sharpened Sight (thirteen options).
+	check(oasis.rewards.rules.option_ids().size() == 13, "the arena runs the thirteen-option pool")
 	var loot: int = arena.cures.loot_rng.state
 	var gland: int = arena.resonance.model.rng.state
 	var appear: int = arena.oases.model.rng.state

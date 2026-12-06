@@ -146,16 +146,29 @@ func execute(command: StringName, value: Variant = null) -> String:
 				return reject("upgrade capped, prerequisite missing, or wrong character")
 			a.discovery.on_upgrade_applied(StringName(value))
 		&"insight":
-			# Fixture-only rank editing, including lowering/resetting, uses the
-			# same rank table/stat builder as real offers. Never edit .tres data.
+			# Fixture-only rank editing, including lowering/resetting. Since the
+			# Insight Rework the rank is the run's SEPARATE InsightState rank
+			# (never an UpgradeState rank): set it there directly. A legacy
+			# dune_sight weapon rank left by an older fixture is removed, so it
+			# can never count as a skill. Never edit .tres data.
 			var rank := clampi(int(clampf(float(value), 0.0, float(InsightState.MAX_RANK))), 0, InsightState.MAX_RANK)
 			var upgrades: UpgradeState = player.upgrades
-			if rank == 0:
+			if upgrades.ranks.has(&"dune_sight"):
 				upgrades.ranks.erase(&"dune_sight")
-			else:
-				upgrades.ranks[&"dune_sight"] = rank
-			upgrades.refresh_stats()
-			state.insight.set_rank(upgrades.get_stats().insight_rank)
+				upgrades.refresh_stats()
+			state.insight.set_rank(rank)
+		&"insight_quest":
+			# Fixture-only: advance the REAL quest to a station through the
+			# production claims (debug_visit -> offer -> claim -> Shard
+			# deposit). Only the physical walk of each frozen segment is skipped
+			# (InsightQuestState.debug_arrive). Value: the target station id,
+			# e.g. &"thirsting_saint" (mirror revealed) or &"memory_cache".
+			var target := StringName(value)
+			if not InsightQuestState.is_station(target):
+				return reject("unknown Insight quest station")
+			var reached := _advance_quest(a, target)
+			if not reached.is_empty():
+				return reject(reached)
 		&"insight_probes":
 			var probes := a.get_node_or_null("InsightProbes")
 			if probes == null:
@@ -175,6 +188,15 @@ func execute(command: StringName, value: Variant = null) -> String:
 		&"saint_summon":
 			# Visit the mirror (real offer, DISCOVERY flow), then submit Summon
 			# through the discovery owner's claim handler with the CURRENT token.
+			# Insight Rework: the mirror exists only after the quest's Echo
+			# Shrine; the fixture first advances the REAL quest there (see
+			# &"insight_quest"; only the segment walks are skipped).
+			if not state.insight.quest.has_placement(InsightQuestState.STATION_MIRROR) \
+					and state.insight.get_rank() >= InsightState.MAX_RANK:
+				var refused := _advance_quest(a, InsightQuestState.STATION_MIRROR)
+				if not refused.is_empty():
+					return reject(refused)
+				a.discovery.field.ensure_sites()
 			if not a.discovery.debug_visit(&"thirsting_saint"):
 				return reject("needs Insight 3 on the surface, an unclaimed mirror, and no boss/trial")
 			var model: InsightDiscoveryModel = a.discovery.model
@@ -329,6 +351,40 @@ func _spawn(a: Node3D, options: Dictionary) -> String:
 		if a.director.spawn_definition(definition, {}, point) != null:
 			made += 1
 	return "Spawned %d / %d (live cap and placement rules apply)" % [made, count]
+
+
+func _advance_quest(a: Node3D, target: StringName) -> String:
+	# See the &"insight_quest" command. Bounded; returns "" on success or the
+	# refusal reason. Every station is claimed through the real modal path.
+	var state: RunState = a.run_state
+	var quest: InsightQuestState = state.insight.quest
+	var discovery: DiscoveryController = a.discovery
+	discovery.debug_enabled = true
+	for _step in range(96):
+		if a.flow_state != FLOW_PLAYING:
+			return "a modal opened while advancing the quest; resolve it first"
+		var next := quest.next_station()
+		if target == InsightQuestState.STATION_MIRROR and next == &"" \
+				and quest.has_placement(InsightQuestState.STATION_MIRROR):
+			return ""
+		if target != InsightQuestState.STATION_MIRROR and (quest.is_completed(target) \
+				or (next == target and quest.has_placement(target))):
+			return ""
+		var needed := InsightQuestState.required_rank(next if next != &"" else InsightQuestState.STATION_MIRROR)
+		if state.insight.get_rank() < needed:
+			return "Insight %d needed for the next station" % needed
+		if quest.segment_state() == InsightQuestState.Segment.WALKING:
+			quest.debug_arrive()
+		var station := next if next != &"" else InsightQuestState.STATION_MIRROR
+		if station != InsightQuestState.STATION_MIRROR and quest.is_available(station, state.insight.get_rank()):
+			if not discovery.debug_visit(station):
+				return "the next station could not be visited (blocked by a boss/trial?)"
+			discovery.choose(discovery.model.token, InsightDiscoveryModel.ACCEPT)
+			continue
+		# Heading search / placement need a few bounded field frames.
+		discovery.field.advance(0.25)
+		discovery.pay_owed_rewards()
+	return "quest placement did not finish (bounded fixture loop)"
 
 
 func _identity_encounter(a: Node3D) -> IdentityEncounter:

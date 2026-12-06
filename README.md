@@ -419,9 +419,26 @@ The real mutation menu opens. Inspect includes its pool state; Reset clears it.
 
 ## Insight discoveries
 
-**Dune Sight** is now enabled as a shared, three-rank utility upgrade in normal
-random offers. Offensive-option guarantees and all existing rank caps remain.
-The run can still be completed without taking it.
+> **Insight Rework (current behaviour; see `INSIGHT-REWORK-REPORT.md`).**
+> Insight is a SEPARATE per-run rank 0-3 (HUD "Dune Sight: N / 3"), outside
+> the five skill slots and the three mutation slots; it never affects build
+> fullness, MAX LEVEL or Mastery. It rises only through a qualifying source in
+> Endless: the one level-up choice of a Cistern completion chest and of every
+> regular scheduled Endless boss chest (which now pays its Cure PLUS one bonus
+> level with a normal three-card choice) may include the stable
+> `dune_sight` card (at most one, weight 0.65, never guaranteed; taking it
+> uses that one choice instead of a combat rank), and the
+> Oasis gift **Sharpened Sight** (+1 Insight, rare weight 25). Collected-Shard
+> level-ups, ordinary bonus levels, quest rewards, the Saint chest, Timed and
+> Shelter rewards never offer it. Restart resets rank and quest.
+> The surface-only quest: **Lost Tracks** (Insight 1, three traces; after each
+> trace you must WALK about 12 m in the direction it points before the next
+> appears; the third pays Shards worth 25% of the current level's full
+> requirement) -> **Memory Cache** (Insight 2, 50%) -> **Echo Shrine**
+> (Insight 3, 100% as Shards instead of the old guaranteed bonus level; it
+> reveals the **Mirrored Oasis**). The Saint stays a voluntary summon. The
+> table and text below describe the pre-rework behaviour and are kept for
+> history.
 
 | Stage | Reveals | Reward |
 |---|---|---|
@@ -1070,7 +1087,7 @@ controller (`RewardChestController`, composed last under `Controllers`).
 
 | Producer | Recorded at the defeat/clear | Paid when the chest opens |
 |---|---|---|
-| Scheduled boss (Dune Abomination) | kill, kill XP (dropped as its Mutation Shard), boss counter, schedule, achievement | its guaranteed Cure (formerly dropped on the ground) |
+| Scheduled boss (Dune Abomination, Endless) | kill, kill XP (dropped as its Mutation Shard), boss counter, schedule, achievement | its guaranteed Cure (formerly dropped on the ground) + one bonus level (Insight Rework: its one normal three-card choice may include +1 Insight) |
 | Optional Thirsting Saint | kill, ledger completion, milestone/achievement | one bonus level + one Cure |
 | Cistern trial | clear, milestone/achievement, Return unlock, pressure | second Cure slot (run only), one bonus level, one Cure |
 | Timed Survival finale (Dune Abomination) | kill, kill XP (its shard, swept into you), boss counter, achievement, the secured victory (committed once) | its guaranteed Cure, in the SECURED reward phase |
@@ -1102,7 +1119,7 @@ they are not enemy XP and never become shards.
   are added exactly to the oldest unopened chest of that area (levels, Cures
   per source and the slot); nothing is clamped or dropped. One interaction
   pays at most one bonus level, one Cure and the slot; every shipped reward
-  (boss Cure, Saint level + Cure, Cistern slot + level + Cure) is one
+  (Endless boss level + Cure, Saint level + Cure, Cistern slot + level + Cure) is one
   interaction. A chest that still holds more says so and is opened again.
 - **Once only:** a completion reserves its reward under a unique key; each
   payout is taken out of the chest before any effect, so duplicate kills,

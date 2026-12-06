@@ -417,7 +417,12 @@ func _test_endless_keeps_events() -> void:
 		"Endless keeps its first boss slot at 5:00")
 	check(is_equal_approx(float(arena.director.model.pacing_scale), 1.0), "Endless uses the real director clock")
 	check(String(arena.hud.mode_label.text) == LocText.translate("ENDLESS"), "the Endless HUD label is unchanged")
-	check(arena.player.upgrades.is_eligible(INSIGHT_CARD), "Endless still offers Dune Sight")
+	# INSIGHT REWORK (deliberate expected-delta): Endless offers Dune Sight
+	# only for a qualifying chest choice (never as an ordinary rank).
+	check(arena.player.upgrades.check_insight_offer(INSIGHT_CARD,
+		{"insight": true, "insight_rank": 0, "insight_max": 3}) == UpgradeState.OK_REASON
+		and arena.player.upgrades.check_rank_up(INSIGHT_CARD) == UpgradeState.REASON_SOURCE_REQUIRED,
+		"Endless still offers Dune Sight, through a qualifying chest choice only")
 	check(String(arena.interaction_block_reason()) == "" and String(arena.optional_boss.summon_block_reason()) != MODE_REASON,
 		"Endless interactions carry no mode refusal")
 	paused = true

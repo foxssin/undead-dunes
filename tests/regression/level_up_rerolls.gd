@@ -538,10 +538,11 @@ func _test_model_shipped_catalog() -> void:
 				if drawn.has(INSIGHT_CARD):
 					insight_seen = true
 			check(rules_ok, "%s: 120 rerolls follow every rule (size, distinct, eligible, minimal overlap, offense)" % label)
-			if mode == MODE_SURVIVAL:
-				check(not insight_seen, "%s: Dune Sight is never rerolled into Timed Survival" % label)
-			else:
-				check(insight_seen, "%s: Dune Sight stays an ordinary reroll candidate in Endless (as shipped)" % label)
+			# INSIGHT REWORK (deliberate expected-delta): without a qualifying
+			# provenance context Dune Sight is never a candidate, in either
+			# mode (it used to be an ordinary Endless candidate). The qualifying
+			# chest path is covered by tests/regression/insight_rework.gd.
+			check(not insight_seen, "%s: Dune Sight is never rerolled into an unqualified offer" % label)
 	# Full build: only the five skills' ranks, never a sixth skill.
 	var full := UpgradeState.new(CHARACTERS.get_definition(GUNSLINGER))
 	for id in FIVE:
@@ -554,7 +555,17 @@ func _test_model_shipped_catalog() -> void:
 			if not selected.has(id):
 				full_ok = false
 	check(full.is_build_full() and full_ok, "a full build never rerolls into a sixth skill or Dune Sight")
-	check(not full.get_offer_candidates().has(INSIGHT_CARD), "Dune Sight still takes a skill slot (unchanged rule)")
+	check(not full.get_offer_candidates().has(INSIGHT_CARD), "Dune Sight is no unqualified candidate of a full build")
+	# Insight Rework: a QUALIFYING context may add Dune Sight to a full build
+	# (no slot), while it never adds a sixth skill.
+	var qualifying := {"insight": true, "insight_rank": 0, "insight_max": 3, "serial": 1}
+	var with_insight := full.get_offer_candidates(qualifying)
+	var only_selected := true
+	for id in with_insight:
+		if id != INSIGHT_CARD and not selected.has(id):
+			only_selected = false
+	check(with_insight.has(INSIGHT_CARD) and only_selected,
+		"a qualifying context adds Dune Sight to a full build without any sixth skill")
 	# MAX LEVEL: Mastery is the only candidate -> no alternative.
 	var complete := UpgradeState.new(CHARACTERS.get_definition(GUNSLINGER))
 	for id in FIVE:

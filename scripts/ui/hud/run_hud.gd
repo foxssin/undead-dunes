@@ -518,7 +518,8 @@ func _build_dash_line() -> void:
 	box.move_child(dash_line, ability_label.get_index())
 
 
-func update_character(character: String, weapon: String, identity: Variant = "Human", insight_rank: int = 0) -> void:
+func update_character(character: String, weapon: String, identity: Variant = "Human", insight_rank: int = 0,
+		insight_objective: Variant = null) -> void:
 	# The label reflects the live Player, not just the remembered menu ID.
 	# Permanent run identity is independent of the temporary infection line.
 	# The names are SOURCE messages (resource display names), translated
@@ -531,9 +532,18 @@ func update_character(character: String, weapon: String, identity: Variant = "Hu
 		"weapon": LocText.msg(weapon)}))
 	lines.append(LocText.render(identity))
 	# Hidden at zero: the dormant foundation adds no normal-run HUD clutter.
+	# The Insight rank is the run's SEPARATE exploration rank (Insight
+	# Rework), never one of the five skills; the quest objective is ONE short
+	# line (DiscoveryController.objective), only while it is useful.
 	if insight_rank > 0:
 		lines.append(LocText.tr_format("Dune Sight: {rank} / {max}", {"rank": insight_rank, "max": InsightState.MAX_RANK}))
-	character_label.text = "\n".join(lines)
+		if insight_objective != null:
+			var objective := LocText.render(insight_objective)
+			if not objective.is_empty():
+				lines.append(objective)
+	var text := "\n".join(lines)
+	if character_label.text != text:
+		character_label.text = text
 
 
 # ------------------------------------------------------- boss and oasis --

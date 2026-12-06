@@ -6,9 +6,15 @@ extends Resource
 # "claimed" flags on a shared .tres resource.
 #
 # REWARD KINDS (reward_kind)
-#   none    a visual trace; proximity records it, nothing is offered
-#   xp      a cache: one frozen XP grant per area (xp_fraction of the bar)
-#   level   a shrine: one bonus level with the normal upgrade choice
+#   quest   a station of the connected Insight quest (Insight Rework): its
+#           claim completes the station in InsightQuestState, which alone
+#           decides gates and the frozen Shard reward (trace_1..3, the
+#           Memory Cache, the Echo Shrine). The only kind besides summon that
+#           the shipped discovery model accepts.
+#   none    legacy: a visual trace recorded on proximity (no longer shipped)
+#   xp      legacy: a direct XP cache (refused by the model since the rework)
+#   level   legacy: a direct bonus level (refused by the model since the
+#           rework; the Echo Shrine now pays a Shard bundle instead)
 #   summon  an OPTIONAL ENCOUNTER: accepting does not award
 #           anything by itself. It records the activation, reserves one ledger
 #           slot for the completion, and asks the BossDirector to start the
@@ -22,7 +28,7 @@ extends Resource
 @export_enum("any", "human", "mutated") var identity: String = "any"
 @export var allowed_areas := PackedStringArray(["surface", "cistern"])
 @export_enum("traces", "cache", "shrine", "mirror") var visual_kind: String = "traces"
-@export_enum("none", "xp", "level", "summon") var reward_kind: String = "none"
+@export_enum("none", "xp", "level", "summon", "quest") var reward_kind: String = "none"
 # False: one instance per area. True: all areas share ONE claim per run.
 @export var global_claim: bool = false
 @export_range(0.01, 1.0) var xp_fraction: float = 0.25
@@ -33,7 +39,7 @@ extends Resource
 @export var visual_scene: PackedScene
 
 const VISUAL_KINDS := ["traces", "cache", "shrine", "mirror"]
-const REWARD_KINDS := ["none", "xp", "level", "summon"]
+const REWARD_KINDS := ["none", "xp", "level", "summon", "quest"]
 
 
 func is_valid() -> bool:
@@ -46,6 +52,7 @@ func is_valid() -> bool:
 		and VISUAL_KINDS.has(visual_kind) \
 		and REWARD_KINDS.has(reward_kind) \
 		and (reward_kind != "summon" or global_claim) \
+		and (reward_kind != "quest" or global_claim) \
 		and is_finite(xp_fraction) and xp_fraction > 0.0 and xp_fraction <= 1.0
 
 

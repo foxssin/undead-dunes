@@ -107,6 +107,8 @@ var reroll_button: Button
 var offer_version: int = -1
 # The controller's reroll status for offer_version ({} = unavailable).
 var reroll_status: Dictionary = {}
+# The frozen provenance context of the shown choice ({} = ordinary).
+var source_context: Dictionary = {}
 # Diagnostics: callbacks of an older offer version that were refused, and
 # reroll requests this menu actually emitted.
 var rejected_stale: int = 0
@@ -159,7 +161,11 @@ func _process(_delta: float) -> void:
 
 
 func present(player: Node, offers: Array[StringName], reached_level: int, choices_waiting: int = 0,
-		version: int = -1, reroll: Dictionary = {}) -> void:
+		version: int = -1, reroll: Dictionary = {}, source: Dictionary = {}) -> void:
+	# source: the controller's frozen provenance context of this choice
+	# (LevelUpController CHOICE PROVENANCE); presentation only. It explains a
+	# qualifying chest choice and renders the Insight card's separate rank;
+	# the controller validates every submission again.
 	# Rebuild the card texts every time: the previous choice may have raised
 	# a rank. This root uses Process Mode Always, so buttons and keyboard
 	# navigation work while gameplay below the modal is paused.
@@ -180,6 +186,7 @@ func present(player: Node, offers: Array[StringName], reached_level: int, choice
 	if version >= 0:
 		offer_version = version
 	reroll_status = reroll.duplicate()
+	source_context = source.duplicate()
 	_bind_callbacks(offer_version)
 	var first_available := _render()
 	show()
@@ -288,6 +295,10 @@ func _render() -> Button:
 		lines.append(LocText.tr_format("Build full: only ranks of your {max} skills can appear.", {"max": maximum}))
 	if int(build.get("selected", 0)) > 0:
 		lines.append(LocText.tr_format("Your skills: {skills}", {"skills": upgrades.describe_selected_skills()}))
+	# A qualifying reward-chest choice says so (one short line; the Insight
+	# rank itself is separate from the skills above).
+	if source_context.get("insight", false) == true:
+		lines.append(LocText.translate("Reward chest choice: may also offer +1 Insight (separate from skills)."))
 	var reroll_reason := _render_reroll()
 	if not reroll_reason.is_empty():
 		lines.append(reroll_reason)
@@ -304,7 +315,7 @@ func _render() -> Button:
 			card.hide()
 			continue
 		var id := offer_ids[index]
-		var view := UpgradePresentation.describe(upgrades, id)
+		var view := UpgradePresentation.describe(upgrades, id, source_context)
 		# A card that somehow became ineligible stays visible but disabled,
 		# so the player can see why it cannot be taken.
 		var enabled := bool(view.get("enabled", false)) and not selection_submitted

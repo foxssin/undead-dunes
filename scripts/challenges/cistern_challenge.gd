@@ -332,7 +332,10 @@ func _complete() -> void:
 		reward_chest_id = context.reward_chests.request_chest({"key": "encounter:" + String(MILESTONE_ID),
 			"source": &"cistern_trial", "origin": context.player.global_position, "area": area_id,
 			"reward": {"levels": 1, "cures": 1, "cure_slot": true,
-				"cure_source": CureEconomyModel.SOURCE_CHALLENGE}})
+				"cure_source": CureEconomyModel.SOURCE_CHALLENGE,
+				# Insight Rework: this chest's ONE level-up choice is an
+				# explicit Insight-qualifying source (RunState CHOICE PROVENANCE).
+				"level_source": RunState.CHOICE_SOURCE_CISTERN_CHEST, "insight_eligible": true}})
 	context.hud.show_toast(LocText.msg(
 		"Cistern cleared! A reward chest holds a bonus level, a Cure and a second Cure slot for this run."))
 

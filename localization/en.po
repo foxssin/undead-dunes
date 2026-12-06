@@ -2562,3 +2562,165 @@ msgstr "Plague Core"
 
 msgid "While infected: +25% weapon damage and +15% walking speed\nWhile healthy: -10% attack rate"
 msgstr "While infected: +25% weapon damage and +15% walking speed\nWhile healthy: -10% attack rate"
+
+# ------------------------------------------------------- insight rework --
+#. Upgrade menu info line for an Insight-qualifying reward-chest choice.
+msgid "Reward chest choice: may also offer +1 Insight (separate from skills)."
+msgstr "Reward chest choice: may also offer +1 Insight (separate from skills)."
+
+#. Insight card: what the next Insight rank opens in the exploration quest.
+msgid "Insight 1: follow the Lost Tracks of a vanished caravan"
+msgstr "Insight 1: follow the Lost Tracks of a vanished caravan"
+
+msgid "Insight 2: open the Memory Cache the tracks lead to"
+msgstr "Insight 2: open the Memory Cache the tracks lead to"
+
+msgid "Insight 3: wake the Echo Shrine and reveal the Mirrored Oasis"
+msgstr "Insight 3: wake the Echo Shrine and reveal the Mirrored Oasis"
+
+msgid "Only from a boss or Cistern reward chest choice"
+msgstr "Only from a boss or Cistern reward chest choice"
+
+msgid "Insight is already at its highest rank"
+msgstr "Insight is already at its highest rank"
+
+#. Badge on the Insight card (short, upper case).
+msgid "INSIGHT"
+msgstr "INSIGHT"
+
+msgid "Insight rank: {rank}/{max}"
+msgstr "Insight rank: {rank}/{max}"
+
+msgid "Separate Insight rank: no skill slot, no combat stats"
+msgstr "Separate Insight rank: no skill slot, no combat stats"
+
+msgid "Takes this chest's level-up choice"
+msgstr "Takes this chest's level-up choice"
+
+msgid "+1 Insight (separate from skills): follow the Lost Tracks, open the Memory Cache, wake the Echo Shrine."
+msgstr "+1 Insight (separate from skills): follow the Lost Tracks, open the Memory Cache, wake the Echo Shrine."
+
+#. World label line of a reward chest whose level may offer Insight.
+msgid "Its level-up choice may offer +1 Insight"
+msgstr "Its level-up choice may offer +1 Insight"
+
+#. Oasis gift: +1 Insight rank.
+msgid "SHARPENED SIGHT"
+msgstr "SHARPENED SIGHT"
+
+msgid "+1 Insight rank ({before} -> {after} of {max})"
+msgstr "+1 Insight rank ({before} -> {after} of {max})"
+
+msgid "Separate from skills and levels: reveals the next quest station"
+msgstr "Separate from skills and levels: reveals the next quest station"
+
+msgid "Sharpened sight: Insight {rank} / {max}"
+msgstr "Sharpened sight: Insight {rank} / {max}"
+
+#. Insight quest stations (Lost Tracks of a caravan that died of thirst).
+msgid "Lost Tracks"
+msgstr "Lost Tracks"
+
+msgid "Cart ruts and bare footprints, half buried. A caravan passed here, heavy and slow, and the prints point onward."
+msgstr "Cart ruts and bare footprints, half buried. A caravan passed here, heavy and slow, and the prints point onward."
+
+msgid "The tracks smell of old sweat and empty waterskins. Your changed senses can still follow where they went."
+msgstr "The tracks smell of old sweat and empty waterskins. Your changed senses can still follow where they went."
+
+msgid "A dropped waterskin, bone dry and split. The footprints grow shorter here: they were rationing every step."
+msgstr "A dropped waterskin, bone dry and split. The footprints grow shorter here: they were rationing every step."
+
+msgid "The skin still carries the ghost of water. Your throat tightens with theirs. The tracks stagger on."
+msgstr "The skin still carries the ghost of water. Your throat tightens with theirs. The tracks stagger on."
+
+msgid "Here the caravan stopped. Drag marks, a broken wheel, and one set of prints walking on alone toward something they remembered."
+msgstr "Here the caravan stopped. Drag marks, a broken wheel, and one set of prints walking on alone toward something they remembered."
+
+msgid "They left their dead in the sand. One of them kept walking, and the trail of that hunger points you onward."
+msgstr "They left their dead in the sand. One of them kept walking, and the trail of that hunger points you onward."
+
+msgid "A sealed crate wrapped in a waterless shroud. Inside, a traveller's last memory: a shrine where the dunes still echo. It points you onward."
+msgstr "A sealed crate wrapped in a waterless shroud. Inside, a traveller's last memory: a shrine where the dunes still echo. It points you onward."
+
+msgid "The seal cracks at your touch. The memory recoils, then shows you a shrine further on, where the echo still waits."
+msgstr "The seal cracks at your touch. The memory recoils, then shows you a shrine further on, where the echo still waits."
+
+msgid "The caravan's last prayer still rings in the stone. Accept its memory, and the still water it longed for will appear nearby."
+msgstr "The caravan's last prayer still rings in the stone. Accept its memory, and the still water it longed for will appear nearby."
+
+msgid "The echo calls you kin. It offers the caravan's last memory and points to a mirror of water that should not exist."
+msgstr "The echo calls you kin. It offers the caravan's last memory and points to a mirror of water that should not exist."
+
+#. Insight quest station cards.
+msgid "Investigate the tracks"
+msgstr "Investigate the tracks"
+
+msgid "Then follow the direction they point to find the next trace."
+msgstr "Then follow the direction they point to find the next trace."
+
+msgid "Lost Tracks complete: Mutation Shards worth {xp} XP appear here (once per run)"
+msgstr "Lost Tracks complete: Mutation Shards worth {xp} XP appear here (once per run)"
+
+msgid "The last prints point onward to a Memory Cache (Insight 2)."
+msgstr "The last prints point onward to a Memory Cache (Insight 2)."
+
+msgid "Open the memory cache"
+msgstr "Open the memory cache"
+
+msgid "Mutation Shards worth {xp} XP appear here (once per run)"
+msgstr "Mutation Shards worth {xp} XP appear here (once per run)"
+
+msgid "Its memory points onward to an Echo Shrine (Insight 3)."
+msgstr "Its memory points onward to an Echo Shrine (Insight 3)."
+
+msgid "Listen to the echo"
+msgstr "Listen to the echo"
+
+msgid "Reveals the Mirrored Oasis nearby (optional boss)."
+msgstr "Reveals the Mirrored Oasis nearby (optional boss)."
+
+#. Insight quest toasts and the short HUD objective line.
+msgid "The trail goes on, but your sight fails here. Insight {rank} is needed."
+msgstr "The trail goes on, but your sight fails here. Insight {rank} is needed."
+
+msgid "Insight quest: continues on the surface"
+msgstr "Insight quest: continues on the surface"
+
+msgid "Mirrored Oasis revealed (optional)"
+msgstr "Mirrored Oasis revealed (optional)"
+
+msgid "Lost Tracks {count}/3: reading the tracks..."
+msgstr "Lost Tracks {count}/3: reading the tracks..."
+
+msgid "Follow the last tracks: {metres} m"
+msgstr "Follow the last tracks: {metres} m"
+
+msgid "Follow the memory to the shrine: {metres} m"
+msgstr "Follow the memory to the shrine: {metres} m"
+
+msgid "Lost Tracks {count}/3: follow the tracks, {metres} m"
+msgstr "Lost Tracks {count}/3: follow the tracks, {metres} m"
+
+msgid "Insight {rank} needed to see where the trail leads"
+msgstr "Insight {rank} needed to see where the trail leads"
+
+msgid "Examine the {site}: {metres} m"
+msgstr "Examine the {site}: {metres} m"
+
+msgid "Lost Tracks {count}/3: searching the sand..."
+msgstr "Lost Tracks {count}/3: searching the sand..."
+
+msgid "Lost Tracks complete: Shards worth {xp} XP lie at the tracks"
+msgstr "Lost Tracks complete: Shards worth {xp} XP lie at the tracks"
+
+msgid "Memory recovered: Shards worth {xp} XP lie at the cache"
+msgstr "Memory recovered: Shards worth {xp} XP lie at the cache"
+
+msgid "The echo answers: Shards worth {xp} XP. The Mirrored Oasis is revealed."
+msgstr "The echo answers: Shards worth {xp} XP. The Mirrored Oasis is revealed."
+
+msgid "The tracks lead on. Follow the direction they point."
+msgstr "The tracks lead on. Follow the direction they point."
+
+msgid "Dune Sight reveals the Lost Tracks. Approach to examine them."
+msgstr "Dune Sight reveals the Lost Tracks. Approach to examine them."

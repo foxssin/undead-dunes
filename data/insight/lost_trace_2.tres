@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="InsightDiscoveryDefinition" format=3]
+[ext_resource type="Script" path="res://scripts/definitions/insight_discovery_definition.gd" id="1"]
+[resource]
+script = ExtResource("1")
+id = &"trace_2"
+display_name = "Lost Tracks"
+required_rank = 1
+allowed_areas = PackedStringArray("surface")
+visual_kind = "traces"
+reward_kind = "quest"
+global_claim = true
+human_text = "A dropped waterskin, bone dry and split. The footprints grow shorter here: they were rationing every step."
+mutated_text = "The skin still carries the ghost of water. Your throat tightens with theirs. The tracks stagger on."

@@ -30,7 +30,16 @@ extends Node
 #                  "origin": Vector3, where the completion happened,
 #                  "area": StringName (optional, default: current area),
 #                  "reward": {"levels": int, "cures": int, "cure_slot": bool,
-#                             "cure_source": StringName}}) -> chest id or 0
+#                             "cure_source": StringName,
+#                             "level_source": StringName (optional),
+#                             "insight_eligible": bool (optional, default
+#                             false; see RewardChestModel LEVEL PROVENANCE)}})
+#                  -> chest id or 0
+#   Insight-qualifying producers (Insight Rework): the regular scheduled
+#   Endless boss (1 bonus level + its Cure, level_source boss_chest; see
+#   Arena SCHEDULED BOSS CHEST) and the Cistern completion (cistern_chest)
+#   pass insight_eligible = true; the Saint, the Timed finale and the
+#   Obelisk do not, and a generic request without the keys stays unqualified.
 #   The reward dictionary is validated and copied at once (per-chest owed
 #   snapshot); a repeated key or an invalid/empty reward is refused. At the
 #   per-area chest bound a reward is merged EXACTLY into the oldest unopened
@@ -159,6 +168,8 @@ var request_level_up: Callable
 # func() -> Array: points new chests keep clear of (Arena._reserved_points).
 var reserved_points_provider: Callable
 var model := RewardChestModel.new()
+# RunModePolicy.optional_events (Arena): Timed Survival shows no Insight hint.
+var insight_offers_enabled := true
 var area: StringName = &""
 var bounds := Rect2()
 
@@ -355,10 +366,15 @@ func _open(id: int) -> bool:
 	if bool(payout.get("cure_slot", false)) and run_state.unlock_cistern_cure_slot():
 		outcome.slot = true
 		lines.append(LocText.msg("Second Cure slot unlocked for this run"))
-	# 3. Bonus level(s) (<= PAYOUT_LEVELS; one upgrade choice each).
+	# 3. Bonus level(s) (<= PAYOUT_LEVELS; one upgrade choice each), each
+	#    queued with the provenance its producer declared (RewardChestModel
+	#    LEVEL PROVENANCE; RunState decides the Insight flag fail-closed).
 	var levels := 0
-	for _level in range(int(payout.get("levels", 0))):
-		var earned := run_state.grant_bonus_level()
+	var provenance: Array = payout.get("level_provenance", [])
+	for index in range(int(payout.get("levels", 0))):
+		var entry: Dictionary = provenance[index] if index < provenance.size() else {}
+		var earned := run_state.grant_bonus_level(StringName(entry.get("source", RewardChestModel.DEFAULT_LEVEL_SOURCE)),
+			entry.get("insight", false) == true)
 		if earned > 0:
 			levels += 1
 			outcome.xp = int(outcome.xp) + earned
@@ -452,6 +468,17 @@ func get_prompt() -> WorldPrompt:
 
 func get_target_id() -> int:
 	return _target_id
+
+
+func insight_qualifies(id: int) -> bool:
+	# Presentation hint only: an owed level of this chest was declared
+	# Insight-eligible by its producer AND Insight can still rise this run.
+	if run_state == null or not run_state.insight.can_grant_rank() or not insight_offers_enabled:
+		return false
+	for entry: Dictionary in model.provenance_of(id):
+		if bool(entry.get("insight", false)) and RunState.INSIGHT_CHOICE_SOURCES.has(StringName(entry.get("source", &""))):
+			return true
+	return false
 
 
 static func describe(reward: Dictionary) -> Array:
@@ -747,7 +774,10 @@ func _refresh_presentation() -> void:
 		label.visible = distance <= HINT_RANGE
 		if label.visible:
 			var text := LocText.translate("Reward Chest")
-			var content := LocText.render(describe(model.reward_of(id)))
+			var content_lines := describe(model.reward_of(id))
+			if insight_qualifies(id):
+				content_lines.append(LocText.msg("Its level-up choice may offer +1 Insight"))
+			var content := LocText.render(content_lines)
 			if not content.is_empty():
 				text += "\n" + content
 			if label.text != text:

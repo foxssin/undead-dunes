@@ -53,9 +53,30 @@ extends RunModal
 #     pending level, a rank or a skill slot; choosing afterwards is still the
 #     only rank award.
 #
+# CHOICE PROVENANCE (Insight Rework)
+#   Every offer belongs to the queued choice at the HEAD of RunState's
+#   provenance queue (RunState CHOICE PROVENANCE). present_next() freezes
+#   offer_context = {"source", "insight", "serial", "insight_rank",
+#   "insight_max"} for that head and hands the SAME context to the offer
+#   draw, every reroll (alternative scan, draw and validation) and the
+#   acceptance check: rerolls keep the source and can never add or keep an
+#   Insight card a non-qualifying choice could not get. The controller
+#   re-validates independently of the menu:
+#     - the head serial must still be the offer's (a consumed/replaced head
+#       makes the offer stale: refused, and a fresh offer for the real head
+#       is shown);
+#     - the Insight card (stable id dune_sight) is accepted only for a
+#       qualifying head (insight == true, frozen at grant time) below the
+#       rank cap and outside a mode exclusion; it then raises
+#       RunState.insight through InsightState.grant_rank(SOURCE_CHEST_CHOICE)
+#       and consumes exactly that ONE queued choice (no combat rank, no skill
+#       slot, no second choice).
+#   A stale Insight card from an earlier qualifying choice can therefore
+#   never grant Insight during a later XP/bonus choice.
+#
 # SIGNALS
-#   upgrade_applied(id)  an accepted rank was applied to the player (feature
-#                        owners react, e.g. the Insight rank follows Dune Sight)
+#   upgrade_applied(id)  an accepted card was resolved (a combat rank applied
+#                        to the player, or the Insight card's rank grant)
 #   resolved             one accepted choice (or an empty pool) finished; the
 #                        Arena decides what follows (mutation, next level,
 #                        PLAYING) through its single resume policy
@@ -88,6 +109,13 @@ var rng := RandomNumberGenerator.new()
 var reroll_rng := RandomNumberGenerator.new()
 # See OFFER IDENTITY. Declared before current_offer (its setter uses it).
 var offer_version: int = 0
+# The frozen provenance context of current_offer (see CHOICE PROVENANCE).
+var offer_context: Dictionary = {}
+# Diagnostics: Insight ranks granted through a qualifying choice, refused
+# Insight acceptances and stale-head refusals.
+var insight_grants: int = 0
+var insight_refusals: int = 0
+var stale_head_refusals: int = 0
 var current_offer: Array[StringName] = []:
 	set(value):
 		current_offer = value
@@ -137,8 +165,11 @@ func present_next() -> void:
 	# Draw an offer only if none is stored for this level-up yet; every later
 	# call shows the SAME stored IDs. The loop only repeats in the defensive
 	# "empty offer" case, bounded by the number of pending level-ups.
+	_drop_stale_offer()
 	while current_offer.is_empty() and run_state.pending_level_ups > 0:
-		current_offer = player.upgrades.generate_offers(rng, OFFER_SIZE)
+		# Context BEFORE the offer: the offer setter raises the version.
+		offer_context = choice_context()
+		current_offer = player.upgrades.generate_offers(rng, OFFER_SIZE, offer_context)
 		offers_generated += 1
 		if current_offer.is_empty():
 			# Unreachable with the shipped data (uncapped Mastery always has an
@@ -146,15 +177,54 @@ func present_next() -> void:
 			push_warning("No eligible upgrade for this level-up; skipping it.")
 			run_state.consume_level_up()
 	if current_offer.is_empty():
+		offer_context = {}
 		resolved.emit()
 		return
 	_present()
 
 
+func choice_context() -> Dictionary:
+	# The provenance context of the CURRENT head choice (see CHOICE
+	# PROVENANCE). {} fields fail closed: no head -> no Insight.
+	var head := run_state.peek_choice()
+	return {"source": head.get("source", &""), "insight": head.get("insight", false) == true,
+		"serial": run_state.choice_serial(), "insight_rank": run_state.insight.get_rank(),
+		"insight_max": InsightState.MAX_RANK}
+
+
+func effective_context() -> Dictionary:
+	# offer_context, or (an offer assigned directly by a fixture, without a
+	# frozen context) the current head's context with Insight FORCED OFF:
+	# an offer that was never drawn for a qualifying head never qualifies.
+	if not offer_context.is_empty() or current_offer.is_empty():
+		return offer_context
+	var context := choice_context()
+	context["insight"] = false
+	return context
+
+
+func _head_matches() -> bool:
+	return int(effective_context().get("serial", -1)) == run_state.choice_serial()
+
+
+func _drop_stale_offer() -> void:
+	# A stored offer whose head choice was consumed or replaced underneath it
+	# (fixture counter edit, snapshot restore) belongs to nobody any more.
+	if current_offer.is_empty():
+		return
+	if _head_matches():
+		return
+	stale_head_refusals += 1
+	var cleared: Array[StringName] = []
+	offer_context = {}
+	current_offer = cleared
+
+
 func _present() -> void:
-	# Offer + identity + reroll status in ONE call (see OFFER IDENTITY).
+	# Offer + identity + reroll status in ONE call (see OFFER IDENTITY). The
+	# frozen provenance context lets the cards explain an Insight choice.
 	menu.present(player, current_offer, run_state.get_choice_level(), run_state.pending_level_ups - 1,
-		offer_version, get_reroll_status())
+		offer_version, get_reroll_status(), effective_context().duplicate())
 
 
 func choose(upgrade_id: StringName) -> void:
@@ -174,13 +244,20 @@ func _resolve_choice(upgrade_id: StringName, version: int) -> bool:
 	# pool, cap, prerequisites and effect.
 	if not is_modal_active():
 		return false
-	if version != offer_version or not current_offer.has(upgrade_id) or not player.apply_upgrade(upgrade_id):
+	if not current_offer.is_empty() and not _head_matches():
+		# The head choice changed underneath this offer: refuse, then show a
+		# fresh offer for the real head (see CHOICE PROVENANCE).
+		rejected_choices += 1
+		present_next()
+		return false
+	if version != offer_version or not current_offer.has(upgrade_id) or not _apply_choice(upgrade_id):
 		# Invalid/stale/capped input cannot consume a level-up, reroll the
 		# cards or lock the menu: re-present exactly the same stored offer.
 		rejected_choices += 1
 		_present()
 		return false
 	var cleared: Array[StringName] = []
+	offer_context = {}
 	current_offer = cleared
 	upgrade_applied.emit(upgrade_id)
 	run_state.consume_level_up()
@@ -192,19 +269,43 @@ func _resolve_choice(upgrade_id: StringName, version: int) -> bool:
 	return true
 
 
+func _apply_choice(upgrade_id: StringName) -> bool:
+	# The gameplay boundary of one accepted card (validated again here,
+	# independently of the menu): an ordinary card through Player/
+	# UpgradeState, the Insight card through the frozen provenance and
+	# InsightState.grant_rank (see CHOICE PROVENANCE).
+	var upgrades: UpgradeState = player.upgrades
+	if not upgrades.is_insight_id(upgrade_id):
+		return player.apply_upgrade(upgrade_id)
+	var head := run_state.peek_choice()
+	var live := choice_context()
+	var frozen := effective_context()
+	if head.is_empty() or int(head.get("serial", -1)) != int(frozen.get("serial", -2)) \
+			or head.get("insight", false) != true or frozen.get("insight", false) != true \
+			or upgrades.check_insight_offer(upgrade_id, live) != UpgradeState.OK_REASON \
+			or not run_state.insight.grant_rank(InsightState.SOURCE_CHEST_CHOICE):
+		insight_refusals += 1
+		return false
+	insight_grants += 1
+	return true
+
+
 # ------------------------------------------------------------------ reroll --
 
 func reroll_block_reason() -> StringName:
 	# Why a reroll of the CURRENT offer is impossible right now (&"" = it is
 	# possible). Pure: no RNG, no state change. Budget is checked before the
 	# alternative scan, so an exhausted budget never even looks at the pool.
+	# The scan uses the offer's FROZEN provenance context (same source).
 	if not is_modal_active():
 		return REROLL_INACTIVE
 	if current_offer.is_empty() or run_state.pending_level_ups <= 0:
 		return REROLL_NO_OFFER
+	if not _head_matches():
+		return REROLL_STALE
 	if rerolls_left <= 0:
 		return REROLL_EXHAUSTED
-	if not player.upgrades.has_reroll_alternative(current_offer):
+	if not player.upgrades.has_reroll_alternative(current_offer, effective_context()):
 		return REROLL_NO_ALTERNATIVE
 	return REROLL_OK
 
@@ -222,6 +323,13 @@ func reroll(version: int) -> bool:
 	if not is_modal_active():
 		_refuse_reroll(REROLL_INACTIVE, false)
 		return false
+	if not current_offer.is_empty() and not _head_matches():
+		# The offer's head choice is gone: no budget/RNG, a fresh offer for
+		# the real head instead (see CHOICE PROVENANCE).
+		rejected_rerolls += 1
+		last_reroll_rejection = REROLL_STALE
+		present_next()
+		return false
 	var reason := reroll_block_reason()
 	if reason == REROLL_OK and version != offer_version:
 		reason = REROLL_STALE
@@ -230,7 +338,7 @@ func reroll(version: int) -> bool:
 		return false
 	var previous: Array[StringName] = current_offer.duplicate()
 	var rng_before := reroll_rng.state
-	var drawn: Array[StringName] = player.upgrades.generate_reroll(reroll_rng, previous, OFFER_SIZE)
+	var drawn: Array[StringName] = player.upgrades.generate_reroll(reroll_rng, previous, OFFER_SIZE, effective_context())
 	if not is_valid_reroll(drawn, previous):
 		# Defensive (unreachable with a correct UpgradeState): nothing of the
 		# failed draw survives, the RNG included.
@@ -252,13 +360,14 @@ func is_valid_reroll(drawn: Array[StringName], previous: Array[StringName]) -> b
 	# Same size as a normal draw, no duplicate, every ID eligible now and at
 	# least one ID outside the previous offer.
 	var upgrades: UpgradeState = player.upgrades
-	var expected := mini(OFFER_SIZE, upgrades.get_offer_candidates().size())
+	var context := effective_context()
+	var expected := mini(OFFER_SIZE, upgrades.get_offer_candidates(context).size())
 	if drawn.is_empty() or drawn.size() != expected:
 		return false
 	var seen := {}
 	var has_new := false
 	for id in drawn:
-		if seen.has(id) or not upgrades.is_eligible(id):
+		if seen.has(id) or not upgrades.is_offer_eligible(id, context):
 			return false
 		seen[id] = true
 		if not previous.has(id):
@@ -278,4 +387,6 @@ func _refuse_reroll(reason: StringName, re_present: bool) -> void:
 func snapshot() -> Dictionary:
 	return {"offer": current_offer.duplicate(), "generated": offers_generated,
 		"rejected": rejected_choices, "claimed": upgrades_claimed, "version": offer_version,
-		"rerolls_left": rerolls_left, "rerolls_used": rerolls_used, "rerolls_rejected": rejected_rerolls}
+		"rerolls_left": rerolls_left, "rerolls_used": rerolls_used, "rerolls_rejected": rejected_rerolls,
+		"context": offer_context.duplicate(), "insight_grants": insight_grants,
+		"insight_refusals": insight_refusals, "stale_head_refusals": stale_head_refusals}

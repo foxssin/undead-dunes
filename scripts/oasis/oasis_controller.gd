@@ -70,6 +70,7 @@ var levels: int = 0
 var resonance_grants: int = 0
 var springs: int = 0
 var offerings: int = 0
+var insight_ranks: int = 0
 var claims: int = 0
 var rejections: int = 0
 var reentry_refused: int = 0
@@ -306,6 +307,11 @@ func _feedback(result: Dictionary) -> void:
 		levels += 1
 		GameAudio.play_sfx(&"ui_confirm")
 		hud.show_toast(LocText.msg("Offering accepted: +1 level"))
+	elif outcome == OasisRewardModel.OUTCOME_INSIGHT:
+		insight_ranks += 1
+		GameAudio.play_sfx(&"insight_reveal")
+		hud.show_toast(LocText.msg("Sharpened sight: Insight {rank} / {max}",
+			{"rank": int(result.get("insight_rank", run_state.insight.get_rank())), "max": InsightState.MAX_RANK}))
 	elif outcome == OasisRewardModel.OUTCOME_BLESSING:
 		blessings_claimed += 1
 		_on_blessing_changed()
@@ -380,6 +386,8 @@ func _live_context() -> Dictionary:
 		"ground_cure_room": cures != null and cures.can_place_oasis_cure(),
 		"resonance_ready": resonance != null and resonance.can_grant_reward_buff(),
 		"resonance_remaining": resonance.remaining_seconds() if resonance != null else 0.0,
+		# Sharpened Sight (+1 Insight): only where optional events run (Endless).
+		"insight_allowed": events_enabled,
 	}
 
 
@@ -437,7 +445,7 @@ func get_use_count() -> int:
 
 func snapshot() -> Dictionary:
 	return {"heals": heals, "stored": cures_stored, "supplies": supplies, "levels": levels,
-		"resonance": resonance_grants, "springs": springs, "offerings": offerings,
+		"resonance": resonance_grants, "springs": springs, "offerings": offerings, "insight": insight_ranks,
 		"blessings": blessings_claimed, "claims": claims, "rejections": rejections,
 		"reentry_refused": reentry_refused, "ignored_deltas": ignored_deltas,
 		"ward_protections": ward_protections, "ward_refused": ward_refused,
