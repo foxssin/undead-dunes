@@ -236,7 +236,7 @@ Valid stat keys are the entries of `WeaponStats.STAT_RULES`. Each key also has a
 
 **Readable level-up cards.** The level-up, oasis and mutation modals share one compact layout ([`ChoiceModalLayout`](scripts/ui/menus/choice_modal_layout.gd) + [`ChoiceCard`](scripts/ui/menus/choice_card.gd)): an empty artwork frame on the left, then the title, a `NEW` badge for an unowned skill, `Next rank: 1/3` and a few plain-language rows in green (benefit), orange-red (drawback or cost), sand (condition) or ivory (context). The level-up rows come from [`UpgradePresentation`](scripts/upgrades/upgrade_presentation.gd), which compares the real `UpgradeState.stats` with `stats_after(id)`; it never computes balance itself, so caps, mutations, blessings and shared volley damage are always shown as the game applies them (for example `+11% attack rate` / `0.45s -> 0.405s between attacks`, `+0.3 m reach` / `3.0 m -> 3.3 m`). German and Polish use the decimal comma.
 
-**Card artwork (optional, none shipped).** Assign a `Texture2D` to an upgrade's, blessing's or mutation's `artwork` field in the Inspector, or add an entry keyed by the stable id to [`data/ui/choice_artwork.tres`](data/ui/choice_artwork.tres) (the only place for the six instant oasis gifts and *Remain Human*). Without a texture the frame stays empty, like the character portraits.
+**Card artwork (optional, none shipped).** Assign a `Texture2D` to an upgrade's, blessing's or mutation's `artwork` field in the Inspector, or add an entry keyed by the stable id to [`data/ui/choice_artwork.tres`](data/ui/choice_artwork.tres) (the only place for the six instant oasis gifts and the mutation decline card, stable id `decline`). Without a texture the frame stays empty, like the character portraits.
 
 **A new stat** needs code. Add it to:
 - `STAT_RULES`;
@@ -339,7 +339,7 @@ So the scorpion joins before the 4:00 Survival boss, and the vulture joins at 2:
 
 A rare, optional place on the desert surface. No Insight is needed. One seeded roll per run decides whether it exists (45 %) and when it appears (70–200 s of active play, delayed while a boss warning, fight, due boss or due Survival win owns the moment). It stands 11–15 m from you, at least 7 m from portals, boss markers, the oasis and Insight sites. A toast and a label announce it. Walk within 3 m and press **Interact**.
 
-- **One place, one choice, two presentations.** The card follows your *actual* identity at that moment. You are Human until you really choose a mutation, so an undecided mutation choice still reads as Human. As a Human you read human remnants (a cold lantern, a child's drawing) and can **Light the lantern and rest**. After mutating you sense an organic trail and can **Follow the scent**. With Dune Sight 1+ the card adds a flavour line only.
+- **One place, one choice, two presentations.** The card follows your *actual* identity at that moment. You are Human until you really accept a mutation, so an undecided or declined mutation offer still reads as Human; once mutated you stay mutated for the run. As a Human you read human remnants (a cold lantern, a child's drawing) and can **Light the lantern and rest**. After mutating you sense an organic trail and can **Follow the scent**. With Dune Sight 1+ the card adds a flavour line only.
 - **Reward (equal power budget).** Human: *Kept Lantern*. Mutated: *Hunter's Scent*. Both give **+12 % walk speed for 45 s** through the shared blessing slot (one blessing at a time; another blessing is replaced, and the card says so first, naming its time or, for an Oasis Ward, its charges). This is deliberately conservative and unchanged by the oasis reward pool, whose own walk blessing, *Flowing Sands*, is +20 % for 45 s but is one random card among three; never permanent, and no Cure.
 - **Once per run, shared by both identities.** Leave costs nothing and you may come back. Accept reserves the single completion first, then grants the blessing, then commits the milestone. If your identity changes while the card is open, the stale offer is refused and the card redraws for your new identity. Repeated clicks, replayed signals, area re-entry and mutating later never pay twice.
 - **Safety.** No damage, no waves, no escort. The card refuses (with the reason) during a boss warning or fight, while a scheduled boss is due, or when a Survival win is due. Travel, results and other menus cannot coexist with it. Pause never ages its timers. Leaving the surface hides it without resetting it. It never holds back the scheduled boss.
@@ -371,37 +371,51 @@ For a different kind of paused choice, write your own `EncounterModal` subclass 
 
 ## Mutations and Human identity
 
-After the first infection actually cured by a ground Cure or the oasis, the
-run pauses for a once-per-run choice. A carried Cure preventing infection
-does not trigger this menu. Choose one mutation or **Remain Human**; declining
-also consumes the offer. Healing never removes a mutation. Restart starts Human.
+**Mutation pool (V2).** Healing an infection that really started (episode 1,
+3 and 6 of the run) pauses the run for a mutation offer. A carried Cure that
+prevents an infection, further hits inside one infection and simply touching
+an enemy never count. Each offer shows up to three random mutations you do not
+own yet (own seeded stream, frozen: language, resize and focus never reroll;
+no rerolls here) plus a fourth card: **Remain Human** while Human, **No further
+mutation** once mutated. Declining skips only that offer; later offers still
+come. You can own at most three, permanently until the run ends (Cures never
+remove them, Restart starts Human, area travel keeps them). They cost no XP,
+no skill slot and no reroll.
 
-| Choice | Benefit | Cost |
+| Mutation | Benefit | Cost |
 |---|---|---|
-| Infected Arm | +25% weapon hit damage | -10% walking speed |
-| Mutated Legs | +20% walking speed | Further infected hits cost 7s instead of 5s |
-| Fevered Body | +20% attack rate, respecting weapon caps | New infection timers x0.8, minimum 5s |
-| Remain Human | Keep normal stats | No further mutation offer this run |
+| Infected Arm | +30% weapon damage | -15% attack rate |
+| Mutated Legs | +25% walking speed | New infection timers 20% shorter |
+| Fevered Body | +25% attack rate (existing floor applies) | -15% weapon damage |
+| Crystal Veins | +2 m normal Shard radius (1.75 -> 3.75 m; Resonance stays 7 m total), +10% collected Shard XP | -10% walking speed |
+| Scar Armour | +1 s hit immunity, infected follow-up hits cost 2 s less | -15% walking speed |
+| Unstable Metabolism | New infection timers 40% longer (may exceed 30 s) | Infected follow-up hits cost 3 s more |
+| Predatory Hunger | +30% weapon damage against targets within 3 m | -15% against targets beyond 3 m |
+| Plague Core | While infected: +25% weapon damage, +15% walking speed | While healthy: -10% attack rate |
 
-These are permanent run modifiers, separate from temporary oasis blessings.
-Walking modifiers do not affect Sand Step. Attack payloads keep their original
-snapshot; Arm damage also feeds damage-derived effects such as bleed. Fever
-is disabled when its attack-rate benefit would have no effect at the cap.
-Pending XP choices follow the mutation choice without a gameplay frame between
-menus. Existing pause, audio ducking, Survival victory and result priority apply.
+Percentages of the SAME field ADD (neutral 1 + sum): Legs + Crystal walk at
+x1.15, Arm + Fever deal x1.15. Oasis blessings multiply afterwards (1.15 x 1.25
+= 1.4375). New infection timers: base x (1 + sum), e.g. Legs + Metabolism
+30 s -> 36 s; a running timer is never rewritten. Follow-up hit loss: 5 s plus
+the offsets (Armour + Metabolism = 6 s). Every attack snapshots its factors
+when fired; Predatory Hunger measures each struck target from the attack
+origin (a bullet's spawn point, a swing's origin), Plague Core's condition
+changes only future attacks. A card whose only benefit is attack rate is not
+offered when the weapon's durable floor makes it useless (a temporary blessing
+never counts). Pending XP choices follow without a gameplay frame between
+menus. The HUD shows "Mutated N/3" and the names, separate from Skills N/5.
 
 Edit [`data/mutations/`](data/mutations/) resources using
-[`MutationDefinition`](scripts/definitions/mutation_definition.gd). Register additional
-definitions in `MutationState.DEFINITIONS`; the current menu has four slots for
-the three mutations plus Human, so extend its layout if adding another choice.
-[`MutationState`](scripts/run/mutation_state.gd) owns the stable decision;
-future encounter conditions should query `is_human()` or `get_id()`, rather than
-temporary infection. The HUD shows identity below the character name.
+[`MutationDefinition`](scripts/definitions/mutation_definition.gd) (additive
+deltas) and register them in `MutationState.DEFINITIONS`.
+[`MutationState`](scripts/run/mutation_state.gd) owns ownership, milestones
+and offers; encounters keep querying `is_human()` / `get_id()` (Human until the
+first accepted mutation). Snapshots carry a versioned pool block; the former
+single-choice block is adapted (its Remain Human declines only the first
+milestone). Details and test markers: `MUTATION-POOL-REPORT.md`.
 
 To test in the debug arena: set Cures to 0, simulate infection, then clear it.
-The real mutation menu opens. Inspect includes its decision; Reset clears it.
-Mutations are preserved by area travel and RunState snapshots (version 3+).
-Version 1/2 snapshots remain supported and restore without a mutation.
+The real mutation menu opens. Inspect includes its pool state; Reset clears it.
 
 ## Insight discoveries
 

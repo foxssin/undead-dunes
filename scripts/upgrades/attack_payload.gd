@@ -46,6 +46,24 @@ extends RefCounted
 # Bleed ticks do not use a payload at all (enemy.gd calls take_hit directly
 # with proc-free damage), so bleed can never apply more bleed.
 #
+# MUTATION POOL (frozen with the snapshot)
+# `damage` already contains the unconditional mutation deltas and the Plague
+# Core condition at the moment of the trigger. With Predatory Hunger the
+# snapshot also carries near_damage / far_damage and near_radius; the caller
+# passes the attack ORIGIN (a bullet's own spawn point, a swing's origin at
+# swing start) and hit_damage() picks per TARGET by horizontal distance
+# (<= near_radius near, otherwise far). Mutation factors are therefore
+# applied ONCE to the per-hit budget before chain falloff / crit / execute;
+# Split Shot and pellets keep dividing the same budget. Inheritance:
+#   pierce / ricochet  the same bullet: same origin, per struck target
+#   bleed              the ACTUAL hit amount (near or far) x bleed_fraction
+#   Hot Barrel         make_empowered scales damage, near and far alike
+#   Double Blast       make_follow_up copies the trigger's frozen factors;
+#                      its bullets measure from their own (later) spawn point
+#   Heavy Impact       the trigger's distance-neutral budget (WeaponStats)
+# A moving player or a later infection change never alters an existing
+# payload; nothing rebuilds global stats per target.
+#
 # THE ONE SHARED MUTABLE PART: `impact`
 # Heavy Impact's per-trigger budget (scripts/combat/impact_context.gd) is a
 # reference shared on purpose by every pellet, Pierce hit and the Double Blast
@@ -98,6 +116,10 @@ var bleed_duration: float = 2.0
 # Bleeding Edge death spread carried by each applied PRIMARY stack.
 var bleed_spread_targets: int = 0
 var bleed_spread_radius: float = 0.0
+# Predatory Hunger snapshot (see MUTATION POOL); 0 radius = no distance rule.
+var near_radius: float = 0.0
+var near_damage: float = 1.0
+var far_damage: float = 1.0
 
 
 static func from_stats(stats: WeaponStats) -> AttackPayload:
@@ -126,6 +148,9 @@ static func from_stats(stats: WeaponStats) -> AttackPayload:
 	payload.bleed_duration = stats.bleed_duration
 	payload.bleed_spread_targets = stats.bleed_spread_targets
 	payload.bleed_spread_radius = stats.bleed_spread_radius
+	payload.near_radius = stats.near_radius
+	payload.near_damage = stats.near_damage if stats.near_radius > 0.0 else stats.damage
+	payload.far_damage = stats.far_damage if stats.near_radius > 0.0 else stats.damage
 	return payload
 
 
@@ -133,7 +158,8 @@ const _COPIED := ["damage", "damage_scale", "crit_multiplier", "execute_threshol
 	"knockback", "crit_chance", "projectile_count", "spread_degrees",
 	"projectile_speed", "projectile_lifetime", "pierce", "pierce_damage_keep", "ricochet",
 	"ricochet_range", "ricochet_damage_keep", "reach", "arc_degrees", "is_whirlwind", "bleed_stacks",
-	"bleed_fraction", "bleed_duration", "bleed_spread_targets", "bleed_spread_radius", "impact"]
+	"bleed_fraction", "bleed_duration", "bleed_spread_targets", "bleed_spread_radius", "impact",
+	"near_radius", "near_damage", "far_damage"]
 
 
 func _copy() -> AttackPayload:
@@ -167,16 +193,38 @@ func make_empowered(stats: WeaponStats) -> AttackPayload:
 	if stats == null or stats.hot_barrel_every <= 0:
 		return copy
 	copy.damage = damage * stats.hot_damage_mult
+	copy.near_damage = near_damage * stats.hot_damage_mult
+	copy.far_damage = far_damage * stats.hot_damage_mult
 	copy.projectile_speed = stats.hot_projectile_speed
 	copy.projectile_lifetime = stats.hot_projectile_lifetime
 	copy.empowered = true
 	return copy
 
 
-func hit_damage(target: Object, critical: bool, chain_scale: float = 1.0) -> float:
+func base_damage_for(target: Object, origin: Vector3 = Vector3.INF) -> float:
+	# The frozen per-hit damage for THIS target (see MUTATION POOL). Without
+	# a distance rule, a finite origin or a positioned target it is `damage`.
+	if near_radius <= 0.0 or not origin.is_finite() or not (target is Node3D):
+		return damage
+	var target_node := target as Node3D
+	if not target_node.is_inside_tree():
+		return damage
+	var offset := target_node.global_position - origin
+	offset.y = 0.0
+	return near_damage if offset.length() <= near_radius + 0.0001 else far_damage
+
+
+func is_near(target: Object, origin: Vector3) -> bool:
+	# Diagnostics/tests: true when the target falls into the near bucket.
+	return near_radius > 0.0 and is_equal_approx(base_damage_for(target, origin), near_damage) \
+		and not is_equal_approx(near_damage, far_damage)
+
+
+func hit_damage(target: Object, critical: bool, chain_scale: float = 1.0, origin: Vector3 = Vector3.INF) -> float:
 	# See ONE DAMAGE FORMULA above. `target` only needs get_health_fraction();
 	# anything else (a future destructible prop) simply skips Execution.
-	var base := damage * damage_scale
+	# `origin`: the attack origin for Predatory Hunger (see MUTATION POOL).
+	var base := base_damage_for(target, origin) * damage_scale
 	var result := base
 	if chain_scale < 1.0:
 		var kept := minf(base, CHAIN_DAMAGE_FLOOR)

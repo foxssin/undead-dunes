@@ -184,9 +184,12 @@ func identities() -> PackedStringArray:
 
 
 func mutate(arena: Node) -> void:
+	# MUTATION POOL: the first milestone (episode 1 healed) is made due and
+	# its frozen offer's first card is accepted through the offer token.
 	var state: RunState = arena.run_state
-	state.mutations.note_recovery()
-	state.mutations.choose(&"infected_arm", 1.0, 0.1)
+	state.mutations.note_episode_healed(1)
+	state.mutations.prepare_offer()
+	state.mutations.commit(state.mutations.offer_token(), state.mutations.offer_ids()[0])
 
 
 func to_title() -> void:
@@ -392,7 +395,7 @@ func _test_pending_choice_is_human() -> void:
 	var shelter := reveal(arena)
 	approach(arena, shelter)
 	var state: RunState = arena.run_state
-	state.mutations.note_recovery()
+	state.mutations.note_episode_healed(1)
 	check(state.mutations.has_pending_choice() and state.mutations.is_human(), "an undecided mutation choice is still Human")
 	check(shelter.try_interaction(), "the card opens in the same frame")
 	check(StringName(shelter.model.pending.identity) == &"human", "the frozen offer is the Human presentation")
@@ -429,8 +432,9 @@ func _test_identity_change_while_open() -> void:
 	shelter = reveal(arena)
 	await open(arena, shelter)
 	var token: int = shelter.model.token
+	# Silent ownership edit (no signal), as the single-choice test did.
 	arena.run_state.mutations.recovered = true
-	arena.run_state.mutations.choice = &"infected_arm"
+	arena.run_state.mutations.owned.append(&"infected_arm")
 	shelter.choose(token, &"accept")
 	check(not shelter.model.completed and shelter.model.stale_claims == 1 and shelter.model.token != token,
 		"a silent identity change is detected at confirmation and refreshes the offer")

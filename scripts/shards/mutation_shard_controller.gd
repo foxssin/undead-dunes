@@ -86,6 +86,11 @@ const SHADOW_SCALES := [0.75, 0.95, 1.2, 1.6]
 const VISUAL_EXTENT := 64.0
 # The oasis blessing slot's collection bonus key (Buried Talisman).
 const OASIS_BONUS_SOURCE := &"oasis_blessing"
+# The owned mutations' collection bonus key (Crystal Veins +10%), set by the
+# Arena on every accepted mutation. Sources ADD (e.g. Talisman + Crystal):
+# one percent, evaluated once per COLLECTED record with the model's single
+# fractional carry; chests, Insight and direct bonus levels never use it.
+const MUTATION_BONUS_SOURCE := &"mutation"
 
 var flow: RunFlow
 var run_state: RunState

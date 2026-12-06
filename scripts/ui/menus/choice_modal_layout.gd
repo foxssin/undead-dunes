@@ -47,6 +47,22 @@ extends RefCounted
 # _fit() therefore sees the true wrapped heights already on the first
 # visible frame; after that the containers own the widths.
 #
+# PLACEMENT (mutation pool coordinator fix)
+# The CenterContainer centres the panel inside its OWN size, and a control
+# that once had to grow to a larger child minimum is not reliably shrunk back
+# in the same settle. A locale re-render of the four long mutation cards (DE,
+# PL, pseudo) briefly raised the panel minimum above the 1280x720 canvas
+# before _fit() re-bounded the scroll column; the CenterContainer kept the
+# enlarged 1284x762 box and centred the correctly bounded 1036x696 panel in
+# it (position 124,33 -> bottom 729 > 720, footer clipped). The layout
+# therefore (1) resets the CenterContainer to the canvas whenever it is larger
+# and the panel fits, and (2) after EVERY container sort and every _fit()
+# places the panel itself: centred on the actual canvas (viewport rect), never
+# above/left of 0, so with the bounded height (canvas - 2 x OUTER_MARGIN) the
+# header and footer keep the outer margin. Text sizes, rows, the scroll bound
+# and focus following are unchanged; only the panel's position is decided
+# here instead of by the stale container size.
+#
 # REROLL SLOT
 # Footer/RerollSlot (a CenterContainer) reserves the middle footer position.
 # By default it is empty, hidden, unfocusable and mouse-transparent: the
@@ -147,6 +163,8 @@ func _build(owner: Control, card_names: PackedStringArray, accent_color: Color, 
 	style.set_corner_radius_all(12)
 	panel.add_theme_stylebox_override("panel", style)
 	center.add_child(panel)
+	# See PLACEMENT: emitted after the CenterContainer has sorted its child.
+	center.sort_children.connect(_place_panel)
 	margin = MarginContainer.new()
 	margin.name = "MarginContainer"
 	panel.add_child(margin)
@@ -399,6 +417,31 @@ func _fit() -> void:
 		width += scroll.get_v_scroll_bar().get_combined_minimum_size().x + 4.0
 	if not is_equal_approx(scroll.custom_minimum_size.x, width):
 		scroll.custom_minimum_size.x = width
+	# See PLACEMENT: drop a stale oversized CenterContainer and place the panel.
+	var canvas := Rect2(Vector2.ZERO, logical)
+	var center_rect := Rect2(center.position, center.size)
+	var wanted := panel.get_combined_minimum_size()
+	if not canvas.encloses(center_rect) and wanted.x <= logical.x and wanted.y <= logical.y:
+		center.position = Vector2.ZERO
+		center.size = logical
+	_place_panel()
+
+
+static func panel_target_position(canvas_size: Vector2, panel_size: Vector2) -> Vector2:
+	# See PLACEMENT: centred on the canvas, never above/left of the origin.
+	return Vector2(maxf(0.0, floorf((canvas_size.x - panel_size.x) * 0.5)),
+		maxf(0.0, floorf((canvas_size.y - panel_size.y) * 0.5)))
+
+
+func _place_panel() -> void:
+	# See PLACEMENT. Position only (the container keeps the size = minimum);
+	# moving a container child never queues another sort, so no loop.
+	if root == null or not is_instance_valid(root) or not root.is_inside_tree() or panel == null:
+		return
+	var logical := root.get_viewport_rect().size
+	var target := panel_target_position(logical, panel.size)
+	if not panel.global_position.is_equal_approx(target):
+		panel.global_position = target
 
 
 func is_scrolling() -> bool:

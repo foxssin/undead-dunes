@@ -167,8 +167,8 @@ func _capture_scorpion() -> void:
 func _open_card(arena: Node, mutated: bool) -> Node:
 	var shelter := arena.get_node("Encounters/ForgottenShelter") as Node
 	if mutated:
-		arena.run_state.mutations.note_recovery()
-		arena.run_state.mutations.choose(&"infected_arm", 1.0, 0.1)
+		# Mutation pool: own Infected Arm through the validated snapshot adapter.
+		arena.run_state.mutations.restore_snapshot({"version": 2, "owned": ["infected_arm"]})
 	arena.run_state.insight.set_rank(1)
 	arena.debug_hooks.execute(&"shelter_reveal")
 	arena.player.global_position = shelter.site_point + Vector3(2.5, 0, 3.0)

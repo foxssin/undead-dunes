@@ -451,7 +451,7 @@ func resolve_modals(arena: Node) -> void:
 		if state == FLOW_UPGRADE and not arena.level_ups.current_offer.is_empty():
 			arena.level_ups.choose(arena.level_ups.current_offer[0])
 		elif state == FLOW_MUTATION:
-			arena.mutation.choose(arena.mutation.OFFER_TOKEN, MutationState.HUMAN)
+			arena.mutation.choose(arena.mutation.get_offer_token(), MutationState.DECLINE)
 	await frames(1)
 
 

@@ -47,8 +47,28 @@ extends RefCounted
 #   - once expired, nothing changes any more (terminal, like RESULT)
 #   - level >= 1, 0 <= xp < xp_required(level), pending_level_ups >= 0
 #   - once an infection has started, minimum_infection_seconds <=
-#     infection_duration <= infection_seconds, and while infected
-#     0 <= infection_remaining <= infection_duration (SHRINKING COUNTDOWN)
+#     infection_duration <= get_max_infection_duration() (infection_seconds
+#     without mutations; a longer-timer mutation may exceed it, see
+#     SHRINKING COUNTDOWN), and while infected
+#     0 <= infection_remaining <= infection_duration
+#
+# MUTATION POOL HOOKS (scripts/run/mutation_state.gd)
+#   - collect_cure() healing an episode reports it ONCE
+#     (mutations.note_episode_healed); episodes 1, 3 and 6 are milestones.
+#   - every real infection-state change is pushed to mutations.set_infected()
+#     (Plague Core rebuilds FUTURE attacks/walking/rate; running timers and
+#     fired payloads are never rewritten).
+#   - ACCEPTED-HIT IMMUNITY ORDER (exactly once per accepted hit):
+#       1. the hit's base value: rules.hit_immunity_seconds, or an Oasis /
+#          identity Ward's replacement value (extend_hit_immunity, clamped to
+#          MAX_REWARD_IMMUNITY) when a ward protects that same hit;
+#       2. + the owned mutations' hit_immunity_add (Scar Armour +1 s), once;
+#       3. immunity = max(running, result). It is SET per hit, never added to
+#          a running immunity, so repeated hits cannot stack it.
+#     Heal immunity (collect_cure) and arrival protection are not hits and
+#     are unchanged.
+#   - follow-up hit loss = max(0, rules.extra_hit_penalty_seconds + sum of
+#     the owned offsets): 5 - 2 (Scar Armour) + 3 (Unstable Metabolism) = 6.
 # ---------------------------------------------------------------------------
 
 const HIT_IMMUNE := &"immune"
@@ -69,7 +89,9 @@ const PICKUP_ENDED := &"ended"
 # Snapshot version 4 adds Insight and its discovery ledger. Version 3 added
 # the permanent mutation decision. Version 2 added
 # the current infection's start duration. Versions 1/2 restore as Human;
-# version 1 derives the missing duration from its episode count.
+# version 1 derives the missing duration from its episode count. The nested
+# "mutation" block carries its OWN version (MutationState.SNAPSHOT_VERSION 2:
+# the pool); a version-1 block (one decision) is adapted by MutationState.
 const SNAPSHOT_VERSION := 5
 const OLDEST_SUPPORTED_SNAPSHOT := 1
 
@@ -214,14 +236,27 @@ func get_infection_ratio() -> float:
 # episode does not start one either, and healing keeps the count. A new
 # RunState (new run, Restart) starts again at 30 s.
 
-func episode_duration(episode: int) -> float:
-	# Start duration of the given infection number (1 = first of the run).
+func base_episode_duration(episode: int) -> float:
+	# The shrinking start duration WITHOUT mutations (30, 27, 24 ... 5).
 	var index := maxi(1, episode) - 1
-	# float(index) is at most a few thousand in any real run; the max()
+	# float(index) is at most a few thousand in any real run; the clamp
 	# keeps even absurd counts finite and at the floor.
 	var value := rules.infection_seconds - rules.infection_reduction_per_episode * float(index)
-	return clampf(value * mutations.multiplier(&"infection_duration_multiplier"),
-		rules.minimum_infection_seconds, rules.infection_seconds)
+	return clampf(value, rules.minimum_infection_seconds, rules.infection_seconds)
+
+
+func episode_duration(episode: int) -> float:
+	# Start duration of the given infection number (1 = first of the run):
+	# base x (1 + sum of the owned duration deltas), never below the minimum.
+	# Mutated Legs -20% + Unstable Metabolism +40% -> 30 s x 1.2 = 36 s; a
+	# longer timer may exceed infection_seconds (get_max_infection_duration).
+	var value := base_episode_duration(episode) * mutations.multiplier(&"infection_duration_multiplier")
+	return clampf(value, rules.minimum_infection_seconds, get_max_infection_duration())
+
+
+func get_max_infection_duration() -> float:
+	# Upper bound of any start duration (the mutation factor's own bound).
+	return rules.infection_seconds * MutationState.MAX_FACTOR
 
 
 func get_infection_duration() -> float:
@@ -259,8 +294,9 @@ func register_hit() -> StringName:
 		hits_ignored += 1
 		return HIT_IMMUNE
 	hits_taken += 1
-	# Every accepted hit grants the same global immunity, whatever happened.
-	immunity_remaining = rules.hit_immunity_seconds
+	# Every accepted hit grants the same global immunity, whatever happened
+	# (plus Scar Armour's offset once; see ACCEPTED-HIT IMMUNITY ORDER).
+	immunity_remaining = get_hit_immunity()
 	if infected:
 		infection_remaining = maxf(0.0, infection_remaining - get_extra_hit_penalty())
 		if infection_remaining <= TIME_EPSILON:
@@ -277,6 +313,9 @@ func register_hit() -> StringName:
 	# Each started infection is shorter than the previous one (floored).
 	infection_duration = episode_duration(infection_episode)
 	infection_remaining = infection_duration
+	# Duration first, condition second: the new timer uses the factors in
+	# force BEFORE this hit (Plague Core changes no duration anyway).
+	mutations.set_infected(true)
 	return HIT_INFECTED
 
 
@@ -305,8 +344,14 @@ func advance(delta: float, infection_delta: float = -1.0) -> StringName:
 
 
 func get_extra_hit_penalty() -> float:
-	# The mutation adds to local rules; it never edits shared RunRules data.
-	return rules.extra_hit_penalty_seconds + mutations.hit_penalty_add()
+	# Owned mutation offsets ADD to the local rules (5 - 2 + 3 = 6); shared
+	# RunRules data is never edited. Never negative.
+	return maxf(0.0, rules.extra_hit_penalty_seconds + mutations.hit_penalty_add())
+
+
+func get_hit_immunity() -> float:
+	# The normal accepted-hit immunity: rules + Scar Armour (2 + 1 = 3 s).
+	return maxf(0.0, rules.hit_immunity_seconds + mutations.hit_immunity_bonus())
 
 
 func collect_cure(heal_immunity_seconds: float = -1.0) -> StringName:
@@ -322,7 +367,11 @@ func collect_cure(heal_immunity_seconds: float = -1.0) -> StringName:
 	if infected:
 		infected = false
 		infection_remaining = 0.0
-		mutations.note_recovery()
+		# THIS genuinely entered episode was healed (counted once; episodes
+		# 1, 3 and 6 make a mutation milestone due). A stored Cure that
+		# prevented an infection never reaches this branch.
+		mutations.set_infected(false)
+		mutations.note_episode_healed(infection_episode)
 		cures_collected += 1
 		cures_used += 1
 		# Healing grants the normal post-hit immunity (the larger of the
@@ -367,10 +416,13 @@ func grant_arrival_protection(seconds: float) -> float:
 
 func extend_hit_immunity(seconds: float) -> float:
 	# Returns the resulting immunity. Ignored once the run is lost or for an
-	# invalid value; never shortens a longer running immunity.
+	# invalid value; never shortens a longer running immunity. The ward value
+	# REPLACES the hit's base value; Scar Armour's offset is added to it once
+	# (ACCEPTED-HIT IMMUNITY ORDER): ward 4 s + 1 s = 5 s, never 2 + 1 + 4.
 	if expired or not is_finite(seconds) or seconds <= 0.0:
 		return immunity_remaining
-	immunity_remaining = maxf(immunity_remaining, clampf(seconds, 0.0, MAX_REWARD_IMMUNITY))
+	var granted := clampf(seconds, 0.0, MAX_REWARD_IMMUNITY) + mutations.hit_immunity_bonus()
+	immunity_remaining = maxf(immunity_remaining, granted)
 	return immunity_remaining
 
 
@@ -522,7 +574,7 @@ func restore_snapshot(data: Dictionary) -> bool:
 	insight.restore_snapshot(data.get("insight", {}) if version >= 4 and data.get("insight", {}) is Dictionary else {})
 	expired = bool(data.get("expired", false))
 	infected = bool(data.get("infected", false))
-	immunity_remaining = _clean_float(data.get("immunity_remaining", 0.0), 0.0, rules.hit_immunity_seconds)
+	immunity_remaining = _clean_float(data.get("immunity_remaining", 0.0), 0.0, get_hit_immunity())
 	infection_episode = maxi(0, int(data.get("infection_episode", 0)))
 	if infected and not expired and infection_episode <= 0:
 		# An infection always belongs to an episode: count it as the first.
@@ -535,7 +587,7 @@ func restore_snapshot(data: Dictionary) -> bool:
 		var duration := episode_duration(infection_episode)
 		if version >= 2 and (raw is float or raw is int) and is_finite(float(raw)):
 			duration = float(raw)
-		infection_duration = clampf(duration, rules.minimum_infection_seconds, rules.infection_seconds)
+		infection_duration = clampf(duration, rules.minimum_infection_seconds, get_max_infection_duration())
 	infection_remaining = _clean_float(data.get("infection_remaining", 0.0), 0.0, get_infection_duration())
 	rescue_episode = clampi(int(data.get("rescue_episode", 0)), 0, infection_episode)
 	cistern_cure_slot_unlocked = version >= 5 and data.get("cistern_cure_slot_unlocked", false) == true
@@ -566,6 +618,8 @@ func restore_snapshot(data: Dictionary) -> bool:
 		cures_used += 1
 		infected = false
 		infection_remaining = 0.0
+	# The mutation condition mirrors the restored, validated infection state.
+	mutations.set_infected(infected and not expired)
 	return true
 
 

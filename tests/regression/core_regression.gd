@@ -42,12 +42,16 @@ func run():
 		check(is_equal_approx(state.infection_duration, maxf(5.0, 30.0 - 3.0 * float(episode - 1))), "shrinking timer unchanged")
 		check(state.register_hit() == RunState.HIT_IMMUNE, "global immunity")
 		state.collect_cure()
-	check(state.mutations.choose(&"infected_arm", 0.2, 0.05), "Arm selection")
+	# MUTATION POOL: healing episodes 1, 3 and 6 made three milestones due;
+	# the first frozen offer is accepted through its own token.
+	check(state.mutations.due.size() == 3 and state.mutations.prepare_offer(), "three milestones due, first offer frozen")
+	var picked: StringName = state.mutations.offer_ids()[0]
+	check(state.mutations.commit(state.mutations.offer_token(), picked), "first offered mutation accepted")
 	state.insight.set_rank(3)
 	state.insight.try_discover(&"coordinator.persist", 3)
 	var restored := RunState.new()
 	check(restored.restore_snapshot(state.to_snapshot()), "current snapshot")
-	check(restored.mutations.get_id() == &"infected_arm", "mutation restored")
+	check(restored.mutations.get_id() == picked and restored.mutations.due.size() == 2, "mutation pool restored")
 	check(restored.insight.has_discovered(&"coordinator.persist"), "ledger restored")
 	for version in [1, 2, 3, 4]:
 		var legacy := state.to_snapshot()

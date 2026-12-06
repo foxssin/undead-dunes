@@ -210,6 +210,16 @@ var impact_damage: float = 0.0
 var soul_harvest_every: int = 0
 var soul_speed_mult: float = 0.0
 var soul_seconds: float = 0.0
+# MUTATION POOL (MutationState.apply_factors; neutral without mutations).
+# The combined additive factors applied to THIS build (diagnostics/previews),
+# and Predatory Hunger's per-hit damages for targets within / beyond
+# near_radius of the attack origin (0 = no distance rule; then both equal
+# `damage`). scale_damage() keeps all three in step (Desert Hunter).
+var mutation_damage_factor: float = 1.0
+var mutation_rate_factor: float = 1.0
+var near_radius: float = 0.0
+var near_damage: float = 1.0
+var far_damage: float = 1.0
 
 
 static func build(weapon: WeaponDefinition, ranks: Dictionary, definitions: Array) -> WeaponStats:
@@ -233,8 +243,21 @@ static func build(weapon: WeaponDefinition, ranks: Dictionary, definitions: Arra
 			modifiers[stat] = _combine(int(STAT_RULES[stat]), float(modifiers[stat]), upgrade.get_value(stat, rank))
 	var stats := WeaponStats.new()
 	stats._apply_modifiers(weapon, modifiers)
+	stats.near_damage = stats.damage
+	stats.far_damage = stats.damage
 	stats.refresh_derived(weapon)
 	return stats
+
+
+func scale_damage(factor: float) -> void:
+	# A separate multiplier applied AFTER the mutation factors (the temporary
+	# Desert Hunter blessing): scales the distance-neutral and both distance
+	# per-hit damages once, so a Predatory Hunger payload stays consistent.
+	if not is_finite(factor) or factor < 0.0:
+		return
+	damage *= factor
+	near_damage *= factor
+	far_damage *= factor
 
 
 static func neutral_modifiers() -> Dictionary:
@@ -352,8 +375,14 @@ func _apply_modifiers(weapon: WeaponDefinition, m: Dictionary) -> void:
 
 func refresh_derived(weapon: WeaponDefinition) -> void:
 	# Values derived from the FINAL damage. build() calls this, and
-	# UpgradeState calls it again after a run mutation scaled the damage, so
+	# UpgradeState calls it again after run mutations scaled the damage, so
 	# previews, eligibility and attacks always agree. Idempotent.
+	# MUTATION POOL: Heavy Impact derives from the DISTANCE-NEUTRAL `damage`
+	# (unconditional mutation deltas + the Plague Core condition of this
+	# build). It is one per-TRIGGER budget shared by every pellet, Pierce hit
+	# and the Double Blast follow-up, so Predatory Hunger's per-target
+	# near/far bucket never applies to it (no per-hit context variants, no
+	# recalculation of an armed budget).
 	impact_damage = 0.0
 	if weapon == null or impact_fraction <= 0.0 or knockback <= 0.0 \
 			or weapon.attack_style != WeaponDefinition.AttackStyle.PROJECTILE:

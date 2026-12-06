@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="MutationDefinition" format=3]
+[ext_resource type="Script" path="res://scripts/definitions/mutation_definition.gd" id="1"]
+[resource]
+script = ExtResource("1")
+id = &"plague_core"
+display_name = "Plague Core"
+description = "While infected: +25% weapon damage and +15% walking speed\nWhile healthy: -10% attack rate"
+infected_damage_delta = 0.25
+infected_move_delta = 0.15
+healthy_attack_rate_delta = -0.1

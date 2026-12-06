@@ -518,15 +518,18 @@ func _build_dash_line() -> void:
 	box.move_child(dash_line, ability_label.get_index())
 
 
-func update_character(character: String, weapon: String, identity: String = "Human", insight_rank: int = 0) -> void:
+func update_character(character: String, weapon: String, identity: Variant = "Human", insight_rank: int = 0) -> void:
 	# The label reflects the live Player, not just the remembered menu ID.
 	# Permanent run identity is independent of the temporary infection line.
-	# The three names are SOURCE messages (resource display
-	# names), translated here; the layout pattern itself is translatable.
+	# The names are SOURCE messages (resource display names), translated
+	# here; the layout pattern itself is translatable. `identity` is a source
+	# message or (mutation pool) an Array of lines / descriptors from
+	# MutationState.hud_lines(): "Mutated 2/3" plus one short line per owned
+	# mutation, rendered with LocText.render (one line each, no paragraphs).
 	var lines := PackedStringArray()
 	lines.append(LocText.tr_format("{character} / {weapon}", {"character": LocText.msg(character),
 		"weapon": LocText.msg(weapon)}))
-	lines.append(LocText.translate(identity))
+	lines.append(LocText.render(identity))
 	# Hidden at zero: the dormant foundation adds no normal-run HUD clutter.
 	if insight_rank > 0:
 		lines.append(LocText.tr_format("Dune Sight: {rank} / {max}", {"rank": insight_rank, "max": InsightState.MAX_RANK}))

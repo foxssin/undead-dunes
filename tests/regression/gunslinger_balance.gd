@@ -69,7 +69,9 @@ func run() -> void:
 	arm.restore_snapshot({"recovered": true, "choice": "infected_arm"})
 	var arm_stats := WeaponStats.build(character.weapon, {&"split_shot": 3, &"heavy_rounds": 5}, pool)
 	arm.apply_weapon_stats(arm_stats, character.weapon)
-	check(is_equal_approx(arm_stats.damage * arm_stats.projectile_count, 2.5 * 1.25), "Infected Arm scales the divided budget without multiplying it by bullet count")
+	# MUTATION POOL: the approved Infected Arm value is +30% (was +25%); the
+	# legacy single-choice snapshot is adapted to owning it.
+	check(is_equal_approx(arm_stats.damage * arm_stats.projectile_count, 2.5 * 1.3), "Infected Arm scales the divided budget without multiplying it by bullet count")
 	var fever := MutationState.new()
 	fever.restore_snapshot({"recovered": true, "choice": "fevered_body"})
 	var fast := WeaponStats.build(character.weapon, {&"quickdraw": 5}, pool)

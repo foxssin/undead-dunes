@@ -205,9 +205,33 @@ func refresh_stats() -> void:
 
 
 func bind_mutations(state: MutationState) -> void:
-	# Arena calls this at startup and after the once-per-run decision.
+	# Arena calls this once at startup. The run's MutationState then announces
+	# every ownership or infection-condition change (modifiers_changed) and
+	# the stats are REBUILT from weapon + ranks once per change: FUTURE
+	# attacks follow at once, payloads already fired keep their snapshot.
+	if mutations != null and mutations.modifiers_changed.is_connected(_on_mutation_modifiers_changed):
+		mutations.modifiers_changed.disconnect(_on_mutation_modifiers_changed)
 	mutations = state
+	if mutations != null:
+		mutations.modifiers_changed.connect(_on_mutation_modifiers_changed)
 	stats = _build_stats(ranks)
+
+
+func _on_mutation_modifiers_changed() -> void:
+	stats = _build_stats(ranks)
+
+
+func build_stats_with_mutations(mutation_ids: Array, infected_state: bool,
+		include_blessing: bool = false) -> WeaponStats:
+	# A HYPOTHETICAL build of the current ranks with the given mutation set
+	# and infection condition (mutation card previews and the usefulness
+	# rule). The same code path as the live stats; grants nothing.
+	var result := WeaponStats.build(weapon, ranks, pool)
+	MutationState.apply_factors(result, weapon, MutationState.combine(mutation_ids, infected_state))
+	if include_blessing and blessing_damage_multiplier > 1.0:
+		result.scale_damage(blessing_damage_multiplier)
+	result.refresh_derived(weapon)
+	return result
 
 
 func set_blessing_damage_multiplier(value: float) -> bool:
@@ -234,10 +258,12 @@ func _build_stats(source_ranks: Dictionary, include_blessing: bool = true) -> We
 		mutations.apply_weapon_stats(result, weapon)
 		scaled = true
 	if include_blessing and blessing_damage_multiplier > 1.0:
-		result.damage *= blessing_damage_multiplier
+		# A separate multiplier AFTER the additive mutation factor (e.g.
+		# 1.15 x 1.25 = 1.4375), also on Predatory Hunger's near/far damages.
+		result.scale_damage(blessing_damage_multiplier)
 		scaled = true
 	if scaled:
-		# Damage-derived values (Heavy Impact reference) follow the mutation
+		# Damage-derived values (Heavy Impact reference) follow the mutations
 		# and the blessing factor, once.
 		result.refresh_derived(weapon)
 	return result

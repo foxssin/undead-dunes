@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="MutationDefinition" format=3]
+[ext_resource type="Script" path="res://scripts/definitions/mutation_definition.gd" id="1"]
+[resource]
+script = ExtResource("1")
+id = &"predatory_hunger"
+display_name = "Predatory Hunger"
+description = "+30% weapon damage against targets within 3m\n-15% weapon damage against targets beyond 3m"
+near_damage_delta = 0.3
+far_damage_delta = -0.15
+near_radius = 3.0

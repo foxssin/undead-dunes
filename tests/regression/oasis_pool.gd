@@ -361,7 +361,7 @@ func resolve_modals(arena: Node) -> void:
 		if state == FLOW_UPGRADE and not arena.level_ups.current_offer.is_empty():
 			arena.level_ups.choose(arena.level_ups.current_offer[0])
 		elif state == FLOW_MUTATION:
-			arena.mutation.choose(arena.mutation.OFFER_TOKEN, MutationState.HUMAN)
+			arena.mutation.choose(arena.mutation.get_offer_token(), MutationState.DECLINE)
 	await frames(1)
 
 
@@ -491,8 +491,11 @@ func _test_rules_and_data() -> void:
 			and near(definition.duration_seconds, 45.0) and not rules.option_ids().has(definition.id),
 			"%s stays +12%% walk for 45 s and outside the oasis pool" % definition.id)
 	# Unchanged neighbours of this patch.
-	check(MutationState.DEFINITIONS.size() == 3 and near(MutationState.get_definition(&"infected_arm").damage_multiplier, 1.25)
-		and near(MutationState.get_definition(&"fevered_body").attack_rate_multiplier, 1.2), "mutation pool and values unchanged")
+	# MUTATION POOL V2 (intentional change): eight definitions with the
+	# approved additive deltas (Infected Arm +30% damage, Fevered Body +25%
+	# rate) replace the former three multipliers (1.25 / 1.2).
+	check(MutationState.DEFINITIONS.size() == 8 and near(MutationState.get_definition(&"infected_arm").damage_delta, 0.3)
+		and near(MutationState.get_definition(&"fevered_body").attack_rate_delta, 0.25), "mutation pool and values as approved")
 	check(DirectorRules.SHIPPED_MAX_LIVE_ENEMIES == 240, "the shipped live enemy cap stays 240")
 
 
@@ -1288,9 +1291,10 @@ func _test_attack_floor_filter() -> void:
 	player.upgrades.ranks[&"quickdraw"] = 5
 	player.upgrades.refresh_stats()
 	var state: RunState = arena.run_state
-	state.mutations.note_recovery()
-	check(state.mutations.choose(&"fevered_body", player.get_stats().interval, player.get_attack_interval_floor()),
-		"fixture: Fevered Body")
+	# Fixture (mutation pool): own Fevered Body through the validated snapshot
+	# adapter (a seeded offer need not contain it).
+	state.mutations.restore_snapshot({"version": 2, "owned": ["fevered_body"]})
+	check(state.mutations.owns(&"fevered_body"), "fixture: Fevered Body")
 	player.upgrades.refresh_stats()
 	check(near(player.get_stats().interval, player.get_attack_interval_floor()), "the pistol sits at its floor")
 	var context: Dictionary = arena.oasis._live_context()

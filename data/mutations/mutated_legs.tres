@@ -4,6 +4,6 @@
 script = ExtResource("1")
 id = &"mutated_legs"
 display_name = "Mutated Legs"
-description = "+20% walking speed\nFurther infected hits cost 7s instead of 5s"
-move_multiplier = 1.2
-extra_hit_penalty_add = 2.0
+description = "+25% walking speed\nNew infection timers are 20% shorter"
+move_delta = 0.25
+infection_duration_delta = -0.2

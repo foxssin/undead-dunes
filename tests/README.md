@@ -61,6 +61,7 @@ All of these use `--headless --audio-driver Dummy`:
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/upgrade_readability.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/level_up_rerolls.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/obelisk_zone.gd
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/mutation_pool.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/validation/combat_identity_validation.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/validation/presentation_validation.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/validation/controls_rumble_validation.gd
@@ -96,6 +97,7 @@ All of these use `--headless --audio-driver Dummy`:
 | `regression/upgrade_readability.gd` | `UPGRADE READABILITY checks=N failures=M` |
 | `regression/level_up_rerolls.gd` | `LEVEL-UP REROLLS checks=N failures=M` |
 | `regression/obelisk_zone.gd` | `OBELISK ZONE checks=N failures=M` |
+| `regression/mutation_pool.gd` | `MUTATION POOL checks=N failures=M` |
 | `validation/combat_identity_validation.gd` | `COMBAT IDENTITY VALIDATION checks=N failures=M` |
 | `validation/presentation_validation.gd` | `PRESENTATION VALIDATION passed=N failed=M` |
 | `validation/controls_rumble_validation.gd` | `CONTROLS RUMBLE VALIDATION passed=N failed=M` |
@@ -180,7 +182,10 @@ Run these without `--headless`. Captures go to `res://tests/output/<suite>/` (gi
 <godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/upgrade_readability_visual.gd [-- --out=<folder>]
 <godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/level_up_rerolls_visual.gd [-- --out=<folder>]
 <godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/obelisk_zone_visual.gd [-- --out=<folder>]
+<godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/mutation_pool_visual.gd [-- --out=<folder>]
 ```
+
+`mutation_pool_visual.gd` renders the real mutation modal over paused arenas (fixed seeds) in English, German, Polish and the pseudo locale (`en_XA`) at 640x480 and 1280x720: `first-*` (milestone 1 after a real healed infection: three seeded cards + Remain Human) and `stacked-*` (a run owning Predatory Hunger at milestone 2: Plague Core with its healthy drawback, current condition and infected/near/far scenarios, Infected Arm with stacked near/far previews, Crystal Veins with the Resonance exception and the composed XP bonus, and No further mutation). Coordinator follow-up: `first-show-de-1280x720` (the modal's very first show in German, the originally clipped case), `*-resize-<locale>-<size>` checks for DE/PL/`en_XA` across repeated 1280x720 <-> 640x480 resizes plus focus of all four cards, and `*-settled-en_XA-1280x720` captures; every scene additionally checks that the panel keeps the outer margin and is centred on the actual canvas. Headless it runs only its checks (cards on screen and inside their cards at full height, readable size, no placeholder, decline title, every card reachable by focus, frozen offer). It prints `MUTATION POOL VISUAL captures=N checks=N failures=M`.
 
 `obelisk_zone_visual.gd` renders the 4.5 m Cursed Obelisk circle over real, paused Timed Survival arenas (fixed seeds, explicit `advance_frame` steps only) in English, German, Polish and the long developer pseudo locale (`en_XA`) at 1280x720, 1920x1080 and 640x480 (24 captures): `inside-<locale>-<size>` (the Desert Reaper inside the circle with a 6.0 / 12 s hold, two Walkers inside and a Walker, a Scarab and a Jackal outside on clear sand) and `outside-<locale>-<size>` (the player stepped out: reset toast, distance objective, OBELISK arrow). Each capture checks the 4.5 m ring and disc, the marker on the ground ray hit, the active zone and every placed enemy's pursuit factor (0.7 outside only while the player is inside), and that the objective line, the hold bar and the toast are visible, inside the viewport and not truncated; an informational line counts ring samples on screen. HUD checks run on a settled layout (after the engine's deferred minimum-size/container pass, as before every drawn frame; the pre-layout line state is printed for reference only): every wrapped objective line fits (`get_visible_line_count() >= get_line_count()`), the label is as tall as its combined minimum size, an independent `TextParagraph` shaping of the same text at the label's content width fits the allocated height, the label lies inside the side panel, and every other visible side-panel row ends above or starts below it. It prints `OBELISK ZONE VISUAL captures=N issues=M` and exits 1 when an issue was found.
 
@@ -1126,3 +1131,76 @@ No older suite needed a changed expectation: `body_collisions.gd`'s crowd-rest
 fixtures (a body blocker, and a 1.1 m corridor whose end wall leaves no
 sideways room, which terrain steering treats as PINCHED and hands back to the
 crowd rest) keep their assertions unchanged.
+
+## Mutation pool regression (V2)
+
+`tests/regression/mutation_pool.gd` (headless, real arenas, all four
+persistence leases, the real input/locale/audio/progress files compared by
+SHA-256) covers the mutation pool (`scripts/run/mutation_state.gd`,
+`scripts/run/mutation_controller.gd`): every definition's approved values,
+EN/DE/PL names and a visible cost; each definition alone (healthy and
+infected) and all 92 bounded sets of 1..3 against an independent additive sum;
+weapon factors for all three characters (interval division with the floor,
+Desert Hunter afterwards without drift, split/pellet budgets, Hot Barrel and
+Double Blast copies, Heavy Impact from the neutral factor); 36 s / 6 s / 42 s,
+the Scar Armour immunity order with the Ward, unchanged running timers and
+Plague Core signals; the 1/3/6 milestone state machine (prophylaxis, worsened
+hits, decline then later choice, mutated decline, stale tokens, retained IDs,
+duplicates, shorter pools, no useful option without a lock, the cap,
+commit-time usefulness without reroll, global RNG untouched); the
+durable-floor usefulness rule with a test-only weapon copy; snapshot v2 and
+the v1 adapter; Shard fractional carry, Talisman composition and a 250,000 XP
+claim; and real arenas: the whole modal flow (arming, held input,
+locale/resize without reroll, HUD, Skills/rerolls/upgrade RNG untouched),
+travel and Restart, and real hits for the Gunslinger (near/far, a moving
+player, pierce, Plague snapshot in flight), Scattergunner (pellet budget,
+Heavy Impact) and Desert Reaper (multi-target swing, bleed inheritance), the
+walking/cooldown-floor blessing interplay and Crystal Veins in the arena.
+
+Coordinator follow-up additions:
+
+- **Bootstrap seam.** Neither `mutation_pool.gd` nor
+  `visual/mutation_pool_visual.gd` names the global `MutationShardController`
+  class (as a compile-time dependency of a `--script` entry point it compiled
+  before the `GameAudio` autoload symbol existed and broke Arena
+  composition). They use the documented literal `&"oasis_blessing"` and assert
+  it equals the composed runtime controller's `OASIS_BONUS_SOURCE`
+  (`Script.get_script_constant_map()`), once per use, AFTER composition.
+- **Modal layout.** The real modal after the first show, every locale switch,
+  repeated 640x480 <-> 1280x720 resizes (DE and PL) and focusing all four
+  cards: the whole panel inside the canvas with the outer margin, centred on
+  the canvas (`ChoiceModalLayout.panel_target_position`), header/footer on
+  screen, every row at full wrapped height and readable size.
+- **Truthful previews.** Real Desert Hunter (Reaper 2.5 -> 3.25 for Infected
+  Arm, the permanent 2.0 -> 2.6 only in the labelled
+  "After the temporary bonuses end:" row), Swift Sands replacing it, real
+  expiry, a real Soul Harvest burst under the walking cap (with and without
+  Swift Sands), Sun's Fury at the cooldown floor (current 0.25 -> 0.25,
+  permanent 0.27 -> 0.25 labelled, card still enabled), owned Predatory
+  Hunger near/far and Plague Core's infected scenario; every shown value is
+  compared with the live value or the same-pipeline hypothetical build, the
+  accepted mutation's real values equal the previewed "after", and
+  `MutationController.refresh_previews()` redraws keep token, IDs, arming,
+  present count, ownership, buffs and all RNG untouched.
+
+Intentionally changed expectations in older suites (mutation pool, commented
+in each suite): the approved values (Infected Arm +30% instead of +25%:
+`gunslinger_balance.gd` 2.5 x 1.3, `upgrade_readability.gd` Sharpened Edge
+2.6 -> 2.91 per hit, the rewritten mutation option rows; `oasis_pool.gd`
+eight definitions with deltas); offers are seeded draws, so
+`arena_composition.gd` and `upgrade_readability.gd` pick the offer's own first
+card with the offer's own token instead of a hardcoded `infected_arm`/token 1;
+fixtures that need one specific mutation own it through the validated snapshot
+adapter (`oasis_pool.gd`, `upgrade_readability.gd`, `identity_encounter.gd`
+silent path, `combat_identity_validation.gd`, `combat_identity_visual.gd`);
+every resolve helper declines with `MutationState.DECLINE` and
+`MutationController.get_offer_token()` (`cure_resonance.gd`,
+`mutation_shards.gd`, `oasis_pool.gd`, `obelisk_zone.gd`,
+`resonance_item_pickups.gd`, `reward_chests.gd`, `timed_survival_events.gd`);
+`core_regression.gd` accepts the first frozen offer after episodes 1/3/6.
+
+```
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/mutation_pool.gd
+```
+
+Expected summary: `MUTATION POOL checks=N failures=0`.

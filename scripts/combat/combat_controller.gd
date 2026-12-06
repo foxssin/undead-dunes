@@ -109,6 +109,8 @@ func spawn_bullet(origin: Vector3, direction: Vector3, payload: AttackPayload, c
 	# pierce/ricochet budgets) before the bullet enters the tree.
 	var bullet := BULLET_SCENE.instantiate()
 	bullet.direction = direction
+	# Fixed origin for Predatory Hunger's per-target distance (bullet.gd).
+	bullet.attack_origin = origin
 	bullet.configure(payload, critical)
 	bullets.add_child(bullet)
 	bullet.global_position = origin
@@ -141,7 +143,9 @@ func perform_melee(origin: Vector3, direction: Vector3, payload: AttackPayload, 
 		var offset: Vector3 = enemy.global_position - player.global_position
 		offset.y = 0.0
 		var away := offset.normalized()
-		var amount := payload.hit_damage(enemy, critical)
+		# Predatory Hunger: each target against the swing's origin at swing
+		# start (never a closest-target bucket for the whole swing).
+		var amount := payload.hit_damage(enemy, critical, 1.0, origin)
 		var killed: bool = enemy.take_attributed_hit(amount, DamageSource.MELEE)
 		# Surviving targets retreat briefly; dead targets keep their squash.
 		# Continue the whole swing even if one kill queues an upgrade menu.

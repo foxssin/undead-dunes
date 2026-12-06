@@ -252,7 +252,7 @@ func resolve_modals(arena: Node) -> void:
 		if int(arena.flow_state) == FLOW_UPGRADE and not arena.level_ups.current_offer.is_empty():
 			arena.level_ups.choose(arena.level_ups.current_offer[0])
 		elif int(arena.flow_state) == FLOW_MUTATION:
-			arena.mutation.choose(arena.mutation.OFFER_TOKEN, MutationState.HUMAN)
+			arena.mutation.choose(arena.mutation.get_offer_token(), MutationState.DECLINE)
 	await frames(2)
 
 
@@ -743,7 +743,7 @@ func _test_cure_policy() -> void:
 		"the toast names the heal and the level")
 	await frames(3)
 	check(int(arena.flow_state) == FLOW_MUTATION, "the existing identity choice opens first after a heal")
-	arena.mutation.choose(arena.mutation.OFFER_TOKEN, MutationState.HUMAN)
+	arena.mutation.choose(arena.mutation.get_offer_token(), MutationState.DECLINE)
 	await frames(3)
 	check(int(arena.flow_state) == FLOW_UPGRADE and arena.run_state.pending_level_ups == 1, "the queued bonus level follows")
 	await resolve_modals(arena)

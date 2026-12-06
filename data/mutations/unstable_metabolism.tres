@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="MutationDefinition" format=3]
+[ext_resource type="Script" path="res://scripts/definitions/mutation_definition.gd" id="1"]
+[resource]
+script = ExtResource("1")
+id = &"unstable_metabolism"
+display_name = "Unstable Metabolism"
+description = "New infection timers are 40% longer\nFurther infected hits cost 3s more"
+infection_duration_delta = 0.4
+hit_penalty_add = 3.0

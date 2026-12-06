@@ -230,6 +230,9 @@ const FINALE_CHEST_SOURCE := &"timed_finale"
 @export var boss_seed: int = 0
 @export var oasis_seed: int = 0
 @export var area_seed: int = 0
+# Mutation pool offers (MutationState OFFERS): its own stream, independent of
+# upgrades, loot and events.
+@export var mutation_seed: int = 0
 # Cure-economy and oasis-reward tuning (read-only; models use copies).
 @export var cure_economy_rules: CureEconomyRules = preload("res://data/run/standard_cure_economy_rules.tres")
 @export var oasis_reward_rules: OasisRewardRules = preload("res://data/run/standard_oasis_reward_rules.tres")
@@ -365,6 +368,7 @@ func _ready() -> void:
 	player.upgrades.set_excluded_stats(mode_policy.excluded_upgrade_stats)
 	player.upgrades.bind_mutations(run_state.mutations)
 	_compose_controllers()
+	run_state.mutations.modifiers_changed.connect(_sync_mutation_shard_bonus)
 	oasis.set_events_enabled(mode_policy.optional_events)
 	discovery.events_enabled = mode_policy.optional_events
 	pause_menu.toggle_requested.connect(toggle_pause)
@@ -460,9 +464,10 @@ func _compose_controllers() -> void:
 	mutation = MutationController.new()
 	mutation.name = "Mutation"
 	root.add_child(mutation)
-	mutation.setup(flow, player, run_state, game_ui)
+	mutation.setup(flow, player, run_state, game_ui, mutation_seed)
+	mutation.total_shard_bonus = shards.get_xp_bonus_percent
 	mutation.resolved.connect(_resume_after_modal)
-	mutation.changed.connect(refresh_hud)
+	mutation.changed.connect(_on_mutations_changed)
 
 	optional_boss = OptionalBossController.new()
 	optional_boss.name = "OptionalBoss"
@@ -760,6 +765,26 @@ func check_level_up() -> void:
 		flow.request(RunFlow.State.UPGRADE)
 
 
+func _on_mutations_changed() -> void:
+	# An accepted mutation (stats and the Shard bonus already followed the
+	# MutationState signal, see _sync_mutation_shard_bonus).
+	refresh_hud()
+
+
+func _sync_mutation_shard_bonus() -> void:
+	# Every ownership/condition change (commit or snapshot restore): Crystal
+	# Veins' collected-Shard XP is ONE named source of the central bonus
+	# pipeline (additive with an Oasis XP perk, evaluated once per collected
+	# record). Idempotent: the same percent is simply set again.
+	shards.set_xp_bonus_source(MutationShardController.MUTATION_BONUS_SOURCE, run_state.mutations.shard_xp_percent())
+
+
+func shard_collection_radius() -> float:
+	# This frame's shard radius: Resonance (7 m) or the normal radius widened
+	# by Crystal Veins (1.75 + 2 = 3.75 m); never both added (7 m total).
+	return run_state.mutations.shard_collection_radius(resonance.collection_radius())
+
+
 func notify_infection_cleared() -> void:
 	# Pickup/oasis/debug heal. Healing within the oasis finishes claiming its
 	# gift first; its resume opens the pending identity choice.
@@ -935,7 +960,7 @@ func advance_frame(delta: float) -> void:
 	# gland's radius, flights and the bounded drain; a gained level requests
 	# the modal itself.
 	if flow.is_playing():
-		shards.advance(delta, resonance.collection_radius())
+		shards.advance(delta, shard_collection_radius())
 
 
 func advance_secured(delta: float) -> void:
@@ -1478,11 +1503,10 @@ func refresh_hud() -> void:
 	hud.update_condition(run_state.is_infected(), run_state.infection_remaining,
 		run_state.get_infection_duration(), run_state.immunity_remaining,
 		run_state.get_warning_level(), run_state.cures, run_state.get_capacity(), elapsed_time)
-	var identity := LocText.mark("Human")
-	var current_mutation := MutationState.get_definition(run_state.mutations.get_id())
-	if current_mutation != null:
-		identity = current_mutation.display_name
-	hud.update_character(player.character.display_name, player.weapon.display_name, identity, run_state.insight.get_rank())
+	# Identity block: "Human" or "Mutated N/3" + owned names (Plague Core shows
+	# whether its infected effects are active). Separate from Skills N/5.
+	hud.update_character(player.character.display_name, player.weapon.display_name,
+		run_state.mutations.hud_lines(), run_state.insight.get_rank())
 	_update_ability_hud()
 	_update_event_hud()
 

@@ -2262,3 +2262,167 @@ msgstr "Kolejne trafienia podczas infekcji kosztują {after}s zamiast {before}s"
 
 msgid "Separate from blessings: your {blessing} stays active"
 msgstr "Niezależne od błogosławieństw: {blessing} nadal działa"
+
+# --------------------------------------------------- mutation pool (V2) --
+
+msgid "ADAPT FURTHER?"
+msgstr "PRZYSTOSOWAĆ SIĘ DALEJ?"
+
+msgid "You survived infection {episode}. Mutation offer {index} of {total}.\nMutations last until the run ends (max {max}). Cures do not remove them."
+msgstr "Udało ci się przeżyć infekcję {episode}. Propozycja mutacji {index} z {total}.\nMutacje trwają do końca podejścia (maks. {max}). Leki ich nie usuwają."
+
+msgid "Mutations last until the run ends. Cures do not remove them."
+msgstr "Mutacje trwają do końca podejścia. Leki ich nie usuwają."
+
+msgid "Now: infected - infected effects active"
+msgstr "Teraz: zakażenie - efekty zakażenia aktywne"
+
+msgid "Now: healthy - infected effects inactive"
+msgstr "Teraz: zdrowie - efekty zakażenia nieaktywne"
+
+msgid "Unavailable: no real benefit at the current cap"
+msgstr "Niedostępne: brak realnej korzyści przy obecnym limicie"
+
+msgid "Keep your humanity for now. No bonus or penalty."
+msgstr "Na razie zachowaj człowieczeństwo. Bez premii i kary."
+
+msgid "Later infections may still offer a mutation."
+msgstr "Późniejsze infekcje mogą jeszcze zaproponować mutację."
+
+msgid "No further mutation"
+msgstr "Bez kolejnej mutacji"
+
+msgid "Keep your current mutations. No new bonus or penalty."
+msgstr "Zachowaj obecne mutacje. Bez nowej premii i kary."
+
+msgid "Owned mutations: {count}/{max}"
+msgstr "Posiadane mutacje: {count}/{max}"
+
+msgid "+{percent}% weapon hit damage against targets within {meters}m"
+msgstr "+{percent}% obrażeń broni wobec celów w promieniu {meters}m"
+
+msgid "-{percent}% weapon hit damage against targets within {meters}m"
+msgstr "-{percent}% obrażeń broni wobec celów w promieniu {meters}m"
+
+msgid "-{percent}% weapon hit damage against targets beyond {meters}m"
+msgstr "-{percent}% obrażeń broni wobec celów dalej niż {meters}m"
+
+msgid "+{percent}% weapon hit damage against targets beyond {meters}m"
+msgstr "+{percent}% obrażeń broni wobec celów dalej niż {meters}m"
+
+msgid "While infected: +{percent}% weapon hit damage"
+msgstr "Podczas infekcji: +{percent}% obrażeń broni"
+
+msgid "While infected: +{percent}% walking speed"
+msgstr "Podczas infekcji: +{percent}% prędkości ruchu"
+
+msgid "While healthy: -{percent}% attack rate"
+msgstr "Gdy zdrowy: -{percent}% szybkości ataku"
+
+msgid "+{meters}m Shard pickup radius (an active Resonance stays {resonance}m in total)"
+msgstr "+{meters}m promienia zbierania odłamków (aktywny Rezonans to łącznie nadal {resonance}m)"
+
+msgid "+{percent}% XP from collected Shards"
+msgstr "+{percent}% PD z zebranych odłamków"
+
+msgid "+{seconds}s hit immunity after an accepted hit"
+msgstr "+{seconds}s odporności po przyjętym trafieniu"
+
+msgid "New infection timers are {percent}% shorter"
+msgstr "Nowe infekcje trwają o {percent}% krócej"
+
+msgid "Further infected hits cost {seconds}s more"
+msgstr "Kolejne trafienia podczas infekcji kosztują o {seconds}s więcej"
+
+msgid "Further infected hits cost {seconds}s less"
+msgstr "Kolejne trafienia podczas infekcji kosztują o {seconds}s mniej"
+
+msgid "Damage per hit ({scenario}) {before} -> {after}"
+msgstr "Obrażenia na trafienie ({scenario}) {before} -> {after}"
+
+msgid "Attack interval ({scenario}) {before}s -> {after}s"
+msgstr "Odstęp ataków ({scenario}) {before}s -> {after}s"
+
+msgid "With the active blessing now: {before}s -> {after}s; the change above applies after it ends"
+msgstr "Teraz z aktywnym błogosławieństwem: {before}s -> {after}s; zmiana powyżej obowiązuje po jego końcu"
+
+msgid "After the temporary bonuses end: {line}"
+msgstr "Po zakończeniu tymczasowych premii: {line}"
+
+msgid "Walk speed ({scenario}) {before} -> {after}"
+msgstr "Prędkość ruchu ({scenario}) {before} -> {after}"
+
+msgid "Next new infection timer {before}s -> {after}s"
+msgstr "Czas następnej nowej infekcji {before}s -> {after}s"
+
+msgid "Hit immunity {before}s -> {after}s"
+msgstr "Odporność po trafieniu {before}s -> {after}s"
+
+msgid "Shard pickup radius {before}m -> {after}m"
+msgstr "Promień zbierania odłamków {before}m -> {after}m"
+
+msgid "Collected Shard XP bonus +{before}% -> +{after}%"
+msgstr "Premia PD z zebranych odłamków +{before}% -> +{after}%"
+
+msgid "within {meters}m"
+msgstr "do {meters}m"
+
+msgid "beyond {meters}m"
+msgstr "dalej niż {meters}m"
+
+msgid "{condition}, {distance}"
+msgstr "{condition}, {distance}"
+
+msgid "while infected"
+msgstr "zakażony"
+
+msgid "while healthy"
+msgstr "zdrowy"
+
+msgid "Mutated {count}/{max}"
+msgstr "Zmutowany {count}/{max}"
+
+msgid "{name} (active)"
+msgstr "{name} (aktywny)"
+
+msgid "{name} (inactive)"
+msgstr "{name} (nieaktywny)"
+
+msgid "+30% weapon damage\n-15% attack rate"
+msgstr "+30% obrażeń broni\n-15% szybkości ataku"
+
+msgid "+25% walking speed\nNew infection timers are 20% shorter"
+msgstr "+25% prędkości ruchu\nNowe infekcje trwają o 20% krócej"
+
+msgid "+25% attack rate\n-15% weapon damage"
+msgstr "+25% szybkości ataku\n-15% obrażeń broni"
+
+msgid "Crystal Veins"
+msgstr "Kryształowe żyły"
+
+msgid "+2m Shard pickup radius\n+10% XP from collected Shards\n-10% walking speed"
+msgstr "+2m promienia zbierania odłamków\n+10% PD z zebranych odłamków\n-10% prędkości ruchu"
+
+msgid "Scar Armour"
+msgstr "Pancerz z blizn"
+
+msgid "+1s hit immunity\nFurther infected hits cost 2s less\n-15% walking speed"
+msgstr "+1s odporności po trafieniu\nKolejne trafienia podczas infekcji kosztują o 2s mniej\n-15% prędkości ruchu"
+
+msgid "Unstable Metabolism"
+msgstr "Niestabilny metabolizm"
+
+msgid "New infection timers are 40% longer\nFurther infected hits cost 3s more"
+msgstr "Nowe infekcje trwają o 40% dłużej\nKolejne trafienia podczas infekcji kosztują o 3s więcej"
+
+msgid "Predatory Hunger"
+msgstr "Drapieżny głód"
+
+msgid "+30% weapon damage against targets within 3m\n-15% weapon damage against targets beyond 3m"
+msgstr "+30% obrażeń broni wobec celów w promieniu 3m\n-15% obrażeń broni wobec celów dalej niż 3m"
+
+msgid "Plague Core"
+msgstr "Rdzeń zarazy"
+
+msgid "While infected: +25% weapon damage and +15% walking speed\nWhile healthy: -10% attack rate"
+msgstr "Podczas infekcji: +25% obrażeń broni i +15% prędkości ruchu\nGdy zdrowy: -10% szybkości ataku"

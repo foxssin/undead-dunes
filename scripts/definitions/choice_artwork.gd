@@ -12,15 +12,16 @@ extends Resource
 #      the same pattern as CharacterDefinition.portrait),
 #   3. OR open data/ui/choice_artwork.tres and add an entry to `by_id`:
 #      key = the stable id as a StringName (e.g. &"long_reach", &"offering",
-#      &"swift_sands", &"infected_arm", &"human"), value = the texture. This
+#      &"swift_sands", &"infected_arm", &"decline"), value = the texture. This
 #      is also the only place for choices without a definition resource
-#      (the six instant oasis rewards and Remain Human).
+#      (the six instant oasis rewards and the mutation decline card, stable
+#      id &"decline": "Remain Human" / "No further mutation").
 # Lookup order (texture_for): this table first (a deliberate override), then
 # the definition's own `artwork`, else null. null keeps the reserved frame
 # genuinely EMPTY: no placeholder icon, question mark or text is drawn.
 #
 # The ids of the three families never overlap (upgrade ids, oasis option /
-# blessing ids, mutation ids + "human"; checked by
+# blessing ids, mutation ids + "decline"; checked by
 # tests/regression/upgrade_readability.gd). The resource is read-only at
 # runtime: menus only read it, nothing writes gameplay state into it.
 # ---------------------------------------------------------------------------

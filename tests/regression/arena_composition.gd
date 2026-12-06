@@ -304,12 +304,18 @@ func _test_resume_order() -> void:
 	check(arena.flow_state == FLOW_MUTATION, "the pending identity choice opens first")
 	await frames(3)
 	check(paused and arena.mutation.menu.visible and not arena.upgrade_menu.visible, "only the mutation menu is shown")
-	arena.mutation.choose(1, &"infected_arm")
+	# MUTATION POOL: the offer is a seeded draw of three; pick its FIRST card
+	# with the offer's own token (the hardcoded token 1 is gone).
+	var token: int = arena.mutation.get_offer_token()
+	var offered: Array = state.mutations.offer_ids()
+	var picked: StringName = offered[0]
+	arena.mutation.choose(token, picked)
 	check(arena.flow_state == FLOW_UPGRADE and paused, "the queued level-up follows without an unpaused frame")
 	await frames(3)
 	check(arena.upgrade_menu.visible and not arena.mutation.menu.visible, "the upgrade modal replaced the mutation menu")
-	arena.mutation.choose(1, &"mutated_legs")
-	check(arena.flow_state == FLOW_UPGRADE and state.mutations.get_id() == &"infected_arm", "a second identity choice is ignored")
+	arena.mutation.choose(token, offered[1])
+	check(arena.flow_state == FLOW_UPGRADE and state.mutations.get_id() == picked and state.mutations.get_owned().size() == 1,
+		"a stale second submission of the same offer is ignored")
 
 
 # ---------------------------------------------------------- configurations --

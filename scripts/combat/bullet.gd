@@ -73,6 +73,11 @@ var payload: AttackPayload
 # Rolled once per projectile by Player (Deadeye). A critical bullet stays
 # critical for every pierce/ricochet hit it makes.
 var critical := false
+# The FIXED attack origin of this projectile (its spawn point, set by
+# CombatController before it enters the tree). Predatory Hunger measures
+# every struck target (first hit, pierce, ricochet) from here, never from
+# the moving player or the bullet's current position. INF = no origin.
+var attack_origin := Vector3.INF
 var pierce_left: int = 0
 var ricochet_left: int = 0
 # Product of all falloff factors so far (1.0 for the first enemy).
@@ -267,7 +272,7 @@ func _strike(collider: Node) -> void:
 	# true when it killed; survivors may be pushed by Heavy Impact.
 	var amount := damage
 	if payload != null:
-		amount = payload.hit_damage(collider, critical, chain_scale)
+		amount = payload.hit_damage(collider, critical, chain_scale, attack_origin)
 	var result: Variant
 	if collider.has_method("take_attributed_hit"):
 		result = collider.take_attributed_hit(amount, DamageSource.PROJECTILE)

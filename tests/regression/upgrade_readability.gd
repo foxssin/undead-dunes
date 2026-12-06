@@ -17,7 +17,8 @@ extends SceneTree
 #               "Next rank: r/max" correct, decrease-is-good tones; German and
 #               Polish use the decimal comma
 #   examples    the approved Soul Harvest / Long Reach / Sharpened Edge
-#               cards (also with Infected Arm: 2.5 -> 2.8 per hit), relative
+#               cards (also with Infected Arm: 2.6 -> 2.91 per hit since the
+#               mutation pool's approved +30%), relative
 #               next-rank percentages, Quickdraw rate gain, a capped rank,
 #               Split Shot / Extra Pellets volley sharing, Heavy Impact new and
 #               derived, Deadeye points, Hot Barrel, Sand Step, Bleeding Edge,
@@ -32,7 +33,10 @@ extends SceneTree
 #               Resonant Water beside a blessing, full pouch, grouped XP,
 #               localized previews without redraw
 #   mutation    every benefit green, every downside red/orange with its sign,
-#               real before/after values, Remain Human neutral, capped rate
+#               real combined before/after values from hypothetical builds of
+#               a frozen pool offer, Remain Human neutral, a card without real
+#               benefit disabled with its reason (full pool coverage:
+#               tests/regression/mutation_pool.gd)
 #   real modals the level-up modal (header, whole-card input, empty frames,
 #               marker, hidden reroll slot, live glyphs for keyboard /
 #               PlayStation / Xbox, EN/DE/PL and 640x480/1280x720/1920x1080
@@ -239,10 +243,11 @@ func meet_prerequisites(state: UpgradeState, definition: UpgradeDefinition) -> v
 
 
 func mutated(character: int, mutation: StringName) -> UpgradeState:
+	# MUTATION POOL: own exactly this mutation through the validated snapshot
+	# adapter (seeded offers need not contain a specific card).
 	var state := state_for(character)
 	var identity := MutationState.new()
-	identity.note_recovery()
-	identity.choose(mutation, state.stats.interval, maxf(state.weapon.minimum_interval, WeaponStats.HARD_MIN_INTERVAL))
+	identity.restore_snapshot({"version": 2, "owned": [String(mutation)]})
 	state.bind_mutations(identity)
 	return state
 
@@ -292,7 +297,7 @@ func new_arena(character: int = GUNSLINGER, rules: OasisRewardRules = null) -> N
 	session.selected_mode = MODE_ENDLESS
 	var arena: Node = (load(ARENA_SCENE) as PackedScene).instantiate()
 	arena.set("travel_fade_seconds", 0.0)
-	for property in ["upgrade_seed", "loot_seed", "spawn_seed", "boss_seed", "oasis_seed", "area_seed"]:
+	for property in ["upgrade_seed", "loot_seed", "spawn_seed", "boss_seed", "oasis_seed", "area_seed", "mutation_seed"]:
 		arena.set(property, SEED)
 	if rules != null:
 		arena.set("oasis_reward_rules", rules)
@@ -652,10 +657,12 @@ func _test_examples() -> void:
 	var edge := UpgradePresentation.describe(reaper, &"sharpened_edge")
 	check(texts(edge) == ["+12% damage", "2.0 -> 2.24 per hit"] and tones(edge) == [GOOD, NEUTRAL],
 		"Sharpened Edge: +12%% damage / 2.0 -> 2.24 per hit (%s)" % describe_text(edge))
+	# MUTATION POOL (intentional change): Infected Arm is now +30% (2.0 ->
+	# 2.6 per hit); Sharpened Edge's +12% then reads 2.6 -> 2.91 (2.912).
 	var armed := mutated(REAPER, &"infected_arm")
 	var armed_edge := UpgradePresentation.describe(armed, &"sharpened_edge")
-	check(texts(armed_edge) == ["+12% damage", "2.5 -> 2.8 per hit"],
-		"Sharpened Edge with Infected Arm: the concept's 2.5 -> 2.8 per hit (%s)" % describe_text(armed_edge))
+	check(texts(armed_edge) == ["+12% damage", "2.6 -> 2.91 per hit"],
+		"Sharpened Edge with Infected Arm: 2.6 -> 2.91 per hit (%s)" % describe_text(armed_edge))
 	reaper.apply(&"sharpened_edge")
 	var second := UpgradePresentation.describe(reaper, &"sharpened_edge")
 	check(String(texts(second)[0]) == "+11% damage" and not describe_text(second).contains("24%")
@@ -792,7 +799,7 @@ func _test_artwork_binding() -> void:
 	var rules: OasisRewardRules = (load(OASIS_RULES) as OasisRewardRules).sanitized()
 	for definition in rules.blessings:
 		check(definition.artwork == null, "no blessing artwork yet: %s" % definition.id)
-	var mutation_ids := {MutationState.HUMAN: true}
+	var mutation_ids := {MutationState.DECLINE: true}
 	for definition: MutationDefinition in MutationState.DEFINITIONS:
 		mutation_ids[definition.id] = true
 		check(definition.artwork == null, "no mutation artwork yet: %s" % definition.id)
@@ -940,41 +947,56 @@ func _test_oasis_model() -> void:
 
 func _test_mutation_options() -> void:
 	gl.set_locale_now("en")
+	# MUTATION POOL V2 (intentional change): the cards now belong to a FROZEN
+	# pending offer of the pool (restored here with the three original IDs so
+	# the expected rows stay explicit), show every effect line first (gains
+	# green, ALL costs red) and then the REAL combined before -> after values
+	# from hypothetical builds of the Desert Reaper (2.0 per hit, 0.65 s).
 	var identity := MutationState.new()
-	identity.note_recovery()
-	var context := {"damage": 2.0, "walk_speed": 8.0, "hit_penalty": 5.0, "minimum_infection": 5.0}
-	var options := identity.options(0.65, 0.35, context)
-	check(options.size() == 4 and StringName(options[3].kind) == MutationState.HUMAN, "four choices: three mutations plus Remain Human")
+	identity.restore_snapshot({"version": 2, "offer_serial": 1, "pending": {"token": 1, "milestone": 0,
+		"ids": ["infected_arm", "mutated_legs", "fevered_body"]}})
+	var reaper := state_for(REAPER)
+	var stats_for := func(ids: Array, condition: bool) -> WeaponStats: return reaper.build_stats_with_mutations(ids, condition)
+	var context := {"stats_for": stats_for,
+		"walk_speed": 8.0, "next_infection_base": 30.0, "minimum_infection": 5.0,
+		"base_hit_penalty": 5.0, "base_immunity": 2.0}
+	var options := identity.options(context)
+	check(options.size() == 4 and StringName(options[3].kind) == MutationState.DECLINE, "four choices: three mutations plus Remain Human")
 	var by_id := {}
 	for option: Dictionary in options:
 		by_id[StringName(option.kind)] = option
 		check((option.tones as Array).size() == (option.lines as Array).size(), "%s: one tone per line" % option.kind)
 	var arm: Dictionary = by_id[&"infected_arm"]
-	check(rendered_lines(arm) == ["+25% weapon hit damage", "Damage per hit 2.0 -> 2.5", "-10% walking speed",
-		"Walk speed 8.0 -> 7.2 (Sand Step unchanged)"] and Array(arm.tones) == [GOOD, NEUTRAL, BAD, NEUTRAL],
+	check(rendered_lines(arm) == ["+30% weapon hit damage", "-15% attack rate", "Damage per hit 2.0 -> 2.6",
+		"Attack interval 0.65s -> 0.765s"] and Array(arm.tones) == [GOOD, BAD, NEUTRAL, NEUTRAL],
 		"Infected Arm: green gain, red cost, real before/after (%s)" % str(rendered_lines(arm)))
 	var legs: Dictionary = by_id[&"mutated_legs"]
-	check(rendered_lines(legs) == ["+20% walking speed", "Walk speed 8.0 -> 9.6 (Sand Step unchanged)",
-		"Further infected hits cost 7s instead of 5s"] and Array(legs.tones) == [GOOD, NEUTRAL, BAD], "Mutated Legs (%s)" % str(rendered_lines(legs)))
+	check(rendered_lines(legs) == ["+25% walking speed", "New infection timers are 20% shorter",
+		"Walk speed 8.0 -> 10.0 (Sand Step unchanged)", "Next new infection timer 30s -> 24s"]
+		and Array(legs.tones) == [GOOD, BAD, NEUTRAL, NEUTRAL], "Mutated Legs (%s)" % str(rendered_lines(legs)))
 	var fever: Dictionary = by_id[&"fevered_body"]
-	check(rendered_lines(fever) == ["+20% attack rate (existing cap applies)", "Attack interval 0.65s -> 0.542s",
-		"New infection timers are 20% shorter; minimum 5s"] and Array(fever.tones) == [GOOD, NEUTRAL, BAD],
-		"Fevered Body: the shorter infection timer is a downside (%s)" % str(rendered_lines(fever)))
-	var human: Dictionary = by_id[MutationState.HUMAN]
+	check(rendered_lines(fever) == ["-15% weapon hit damage", "+25% attack rate", "Damage per hit 2.0 -> 1.7",
+		"Attack interval 0.65s -> 0.52s"] and Array(fever.tones) == [BAD, GOOD, NEUTRAL, NEUTRAL],
+		"Fevered Body: the damage loss is a visible downside (%s)" % str(rendered_lines(fever)))
+	var human: Dictionary = by_id[MutationState.DECLINE]
 	var human_tones := Array(human.tones)
 	check(bool(human.enabled) and not human_tones.has(GOOD) and not human_tones.has(BAD) and not human.has("badge")
-		and not String(rendered_lines(human)[0]).begins_with("+"), "Remain Human: neutral consequences only, no gains, badge or rank")
+		and LocText.render(human.title) == "Remain Human" and not String(rendered_lines(human)[0]).begins_with("+"),
+		"Remain Human: neutral consequences only, no gains, badge or rank")
 	# Same font size for gains and costs is a card rule; equal prominence of
-	# the downside lines is checked on the real modal below.
-	var near_floor := identity.options(0.38, 0.35, context)
-	var partial := rendered_lines(near_floor[2])
-	check(String(partial[0]).begins_with("+8.6% attack rate") and bool(near_floor[2].enabled),
-		"a partly capped Fevered Body shows its REAL gain (%s)" % str(partial))
-	var at_floor := identity.options(0.35, 0.35, context)
-	check(not bool(at_floor[2].enabled) and Array(at_floor[2].tones).back() == UNAVAILABLE, "fully capped: disabled with its reason")
-	check(is_equal_approx(MutationState.get_definition(&"infected_arm").damage_multiplier, 1.25)
-		and is_equal_approx(MutationState.get_definition(&"mutated_legs").extra_hit_penalty_add, 2.0)
-		and is_equal_approx(MutationState.get_definition(&"fevered_body").attack_rate_multiplier, 1.2), "mutation values unchanged")
+	# the downside lines is checked on the real modal below. A card without a
+	# real benefit (the live usefulness rule says no) stays visible, disabled
+	# and says why.
+	context["useful"] = func(id: StringName) -> bool: return id != &"fevered_body"
+	var at_floor := identity.options(context)
+	check(not bool(at_floor[2].enabled) and Array(at_floor[2].tones).back() == UNAVAILABLE and bool(at_floor[0].enabled),
+		"no real benefit: disabled with its reason")
+	check(is_equal_approx(MutationState.get_definition(&"infected_arm").damage_delta, 0.3)
+		and is_equal_approx(MutationState.get_definition(&"infected_arm").attack_rate_delta, -0.15)
+		and is_equal_approx(MutationState.get_definition(&"mutated_legs").move_delta, 0.25)
+		and is_equal_approx(MutationState.get_definition(&"mutated_legs").infection_duration_delta, -0.2)
+		and is_equal_approx(MutationState.get_definition(&"fevered_body").attack_rate_delta, 0.25)
+		and is_equal_approx(MutationState.get_definition(&"fevered_body").damage_delta, -0.15), "approved mutation values")
 
 
 # ------------------------------------------------------------ real upgrade --
@@ -1362,9 +1384,12 @@ func _test_mutation_modal() -> void:
 	check(not human.disabled and human.focus_mode == Control.FOCUS_ALL and human.get_artwork() == null
 		and not human.get_row_tones().has(GOOD) and not human.get_row_tones().has(BAD) and not human.badge_label.visible
 		and not human.rank_label.visible, "Remain Human: focusable, neutral, no badge/rank, empty frame")
+	# MUTATION POOL: the first card is whatever the seeded offer froze; every
+	# pool mutation has at least one gain and one cost.
 	var arm: ChoiceCard = menu.choices[0]
+	var first_id: StringName = menu.offer_kinds[0]
 	var arm_tones := arm.get_row_tones()
-	check(arm_tones.has(GOOD) and arm_tones.has(BAD), "Infected Arm shows its gain and its cost")
+	check(arm_tones.has(GOOD) and arm_tones.has(BAD), "the first offered mutation shows its gain and its cost")
 	var largest_gain := 0
 	var smallest_cost := 1000
 	for card: ChoiceCard in visible_cards(menu):
@@ -1413,8 +1438,9 @@ func _test_mutation_modal() -> void:
 	await frames(2)
 	arm.pressed.emit()
 	await frames(4)
-	check(arena.run_state.mutations.get_id() == &"infected_arm" and is_equal_approx(arena.player.get_stats().damage, damage_before * 1.25),
-		"the deliberate click applies Infected Arm (+25% as shown)")
+	var expected_damage := damage_before * float(MutationState.combine([first_id], false)["damage"])
+	check(arena.run_state.mutations.get_id() == first_id and is_equal_approx(arena.player.get_stats().damage, expected_damage),
+		"the deliberate click applies the first offered mutation with its real damage factor")
 	check(int(arena.flow_state) == FLOW_UPGRADE and arena.upgrade_menu.visible, "the queued level-up follows")
 	await seconds(0.4)
 	var claimed: int = arena.level_ups.upgrades_claimed
@@ -1446,8 +1472,9 @@ func _test_mutation_human_keyboard() -> void:
 		"640x480: the focused Remain Human card is scrolled into view")
 	await tap_key(KEY_ENTER)
 	await frames(3)
-	check(arena.run_state.mutations.get_id() == MutationState.HUMAN and not arena.run_state.mutations.has_pending_choice(),
-		"Enter on the fourth card chooses Remain Human")
+	check(arena.run_state.mutations.get_id() == MutationState.HUMAN and not arena.run_state.mutations.has_pending_choice()
+		and arena.run_state.mutations.resolved.get(0, &"") == MutationState.DECLINE,
+		"Enter on the fourth card chooses Remain Human (declines milestone 1 only)")
 	check(is_equal_approx(arena.player.get_stats().damage, damage_before) and is_equal_approx(arena.player.get_walk_speed(), walk_before),
 		"Remain Human changes no weapon or walking value")
 	set_window(Vector2i(1280, 720))

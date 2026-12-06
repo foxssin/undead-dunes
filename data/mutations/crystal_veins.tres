@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="MutationDefinition" format=3]
+[ext_resource type="Script" path="res://scripts/definitions/mutation_definition.gd" id="1"]
+[resource]
+script = ExtResource("1")
+id = &"crystal_veins"
+display_name = "Crystal Veins"
+description = "+2m Shard pickup radius\n+10% XP from collected Shards\n-10% walking speed"
+move_delta = -0.1
+shard_radius_add = 2.0
+shard_xp_percent = 10

@@ -1133,10 +1133,26 @@ func get_walk_multiplier() -> float:
 	var mutation_move := 1.0
 	if upgrades.mutations != null:
 		mutation_move = upgrades.mutations.multiplier(&"move_multiplier")
-	var base := blessing_move_multiplier * mutation_move
+	return walk_multiplier_for(mutation_move)
+
+
+func walk_multiplier_for(mutation_move: float) -> float:
+	# The ONE walking composition, used by the live value above AND by the
+	# mutation card previews for a HYPOTHETICAL mutation walking factor: the
+	# active walking blessing (Swift Sands) and an active Soul Harvest burst
+	# under MAX_WALK_MULTIPLIER, exactly as gameplay applies them. Read-only:
+	# no blessing, burst, timer or rank is touched.
+	var clean := mutation_move if is_finite(mutation_move) and mutation_move > 0.0 else 1.0
+	var base := blessing_move_multiplier * clean
 	if soul_buff_remaining > 0.0 and soul_buff_multiplier > 1.0:
 		return minf(base * soul_buff_multiplier, maxf(base, MAX_WALK_MULTIPLIER))
 	return base
+
+
+func walk_speed_for(mutation_move: float) -> float:
+	# The current walking speed this Player WOULD have with that mutation
+	# walking factor (see walk_multiplier_for). Read-only.
+	return movement_speed * walk_multiplier_for(mutation_move)
 
 
 # ---------------------------------------------------------- soul harvest --

@@ -2398,3 +2398,167 @@ msgstr "Further infected hits cost {after}s instead of {before}s"
 
 msgid "Separate from blessings: your {blessing} stays active"
 msgstr "Separate from blessings: your {blessing} stays active"
+
+# --------------------------------------------------- mutation pool (V2) --
+
+msgid "ADAPT FURTHER?"
+msgstr "ADAPT FURTHER?"
+
+msgid "You survived infection {episode}. Mutation offer {index} of {total}.\nMutations last until the run ends (max {max}). Cures do not remove them."
+msgstr "You survived infection {episode}. Mutation offer {index} of {total}.\nMutations last until the run ends (max {max}). Cures do not remove them."
+
+msgid "Mutations last until the run ends. Cures do not remove them."
+msgstr "Mutations last until the run ends. Cures do not remove them."
+
+msgid "Now: infected - infected effects active"
+msgstr "Now: infected - infected effects active"
+
+msgid "Now: healthy - infected effects inactive"
+msgstr "Now: healthy - infected effects inactive"
+
+msgid "Unavailable: no real benefit at the current cap"
+msgstr "Unavailable: no real benefit at the current cap"
+
+msgid "Keep your humanity for now. No bonus or penalty."
+msgstr "Keep your humanity for now. No bonus or penalty."
+
+msgid "Later infections may still offer a mutation."
+msgstr "Later infections may still offer a mutation."
+
+msgid "No further mutation"
+msgstr "No further mutation"
+
+msgid "Keep your current mutations. No new bonus or penalty."
+msgstr "Keep your current mutations. No new bonus or penalty."
+
+msgid "Owned mutations: {count}/{max}"
+msgstr "Owned mutations: {count}/{max}"
+
+msgid "+{percent}% weapon hit damage against targets within {meters}m"
+msgstr "+{percent}% weapon hit damage against targets within {meters}m"
+
+msgid "-{percent}% weapon hit damage against targets within {meters}m"
+msgstr "-{percent}% weapon hit damage against targets within {meters}m"
+
+msgid "-{percent}% weapon hit damage against targets beyond {meters}m"
+msgstr "-{percent}% weapon hit damage against targets beyond {meters}m"
+
+msgid "+{percent}% weapon hit damage against targets beyond {meters}m"
+msgstr "+{percent}% weapon hit damage against targets beyond {meters}m"
+
+msgid "While infected: +{percent}% weapon hit damage"
+msgstr "While infected: +{percent}% weapon hit damage"
+
+msgid "While infected: +{percent}% walking speed"
+msgstr "While infected: +{percent}% walking speed"
+
+msgid "While healthy: -{percent}% attack rate"
+msgstr "While healthy: -{percent}% attack rate"
+
+msgid "+{meters}m Shard pickup radius (an active Resonance stays {resonance}m in total)"
+msgstr "+{meters}m Shard pickup radius (an active Resonance stays {resonance}m in total)"
+
+msgid "+{percent}% XP from collected Shards"
+msgstr "+{percent}% XP from collected Shards"
+
+msgid "+{seconds}s hit immunity after an accepted hit"
+msgstr "+{seconds}s hit immunity after an accepted hit"
+
+msgid "New infection timers are {percent}% shorter"
+msgstr "New infection timers are {percent}% shorter"
+
+msgid "Further infected hits cost {seconds}s more"
+msgstr "Further infected hits cost {seconds}s more"
+
+msgid "Further infected hits cost {seconds}s less"
+msgstr "Further infected hits cost {seconds}s less"
+
+msgid "Damage per hit ({scenario}) {before} -> {after}"
+msgstr "Damage per hit ({scenario}) {before} -> {after}"
+
+msgid "Attack interval ({scenario}) {before}s -> {after}s"
+msgstr "Attack interval ({scenario}) {before}s -> {after}s"
+
+msgid "With the active blessing now: {before}s -> {after}s; the change above applies after it ends"
+msgstr "With the active blessing now: {before}s -> {after}s; the change above applies after it ends"
+
+msgid "After the temporary bonuses end: {line}"
+msgstr "After the temporary bonuses end: {line}"
+
+msgid "Walk speed ({scenario}) {before} -> {after}"
+msgstr "Walk speed ({scenario}) {before} -> {after}"
+
+msgid "Next new infection timer {before}s -> {after}s"
+msgstr "Next new infection timer {before}s -> {after}s"
+
+msgid "Hit immunity {before}s -> {after}s"
+msgstr "Hit immunity {before}s -> {after}s"
+
+msgid "Shard pickup radius {before}m -> {after}m"
+msgstr "Shard pickup radius {before}m -> {after}m"
+
+msgid "Collected Shard XP bonus +{before}% -> +{after}%"
+msgstr "Collected Shard XP bonus +{before}% -> +{after}%"
+
+msgid "within {meters}m"
+msgstr "within {meters}m"
+
+msgid "beyond {meters}m"
+msgstr "beyond {meters}m"
+
+msgid "{condition}, {distance}"
+msgstr "{condition}, {distance}"
+
+msgid "while infected"
+msgstr "while infected"
+
+msgid "while healthy"
+msgstr "while healthy"
+
+msgid "Mutated {count}/{max}"
+msgstr "Mutated {count}/{max}"
+
+msgid "{name} (active)"
+msgstr "{name} (active)"
+
+msgid "{name} (inactive)"
+msgstr "{name} (inactive)"
+
+msgid "+30% weapon damage\n-15% attack rate"
+msgstr "+30% weapon damage\n-15% attack rate"
+
+msgid "+25% walking speed\nNew infection timers are 20% shorter"
+msgstr "+25% walking speed\nNew infection timers are 20% shorter"
+
+msgid "+25% attack rate\n-15% weapon damage"
+msgstr "+25% attack rate\n-15% weapon damage"
+
+msgid "Crystal Veins"
+msgstr "Crystal Veins"
+
+msgid "+2m Shard pickup radius\n+10% XP from collected Shards\n-10% walking speed"
+msgstr "+2m Shard pickup radius\n+10% XP from collected Shards\n-10% walking speed"
+
+msgid "Scar Armour"
+msgstr "Scar Armour"
+
+msgid "+1s hit immunity\nFurther infected hits cost 2s less\n-15% walking speed"
+msgstr "+1s hit immunity\nFurther infected hits cost 2s less\n-15% walking speed"
+
+msgid "Unstable Metabolism"
+msgstr "Unstable Metabolism"
+
+msgid "New infection timers are 40% longer\nFurther infected hits cost 3s more"
+msgstr "New infection timers are 40% longer\nFurther infected hits cost 3s more"
+
+msgid "Predatory Hunger"
+msgstr "Predatory Hunger"
+
+msgid "+30% weapon damage against targets within 3m\n-15% weapon damage against targets beyond 3m"
+msgstr "+30% weapon damage against targets within 3m\n-15% weapon damage against targets beyond 3m"
+
+msgid "Plague Core"
+msgstr "Plague Core"
+
+msgid "While infected: +25% weapon damage and +15% walking speed\nWhile healthy: -10% attack rate"
+msgstr "While infected: +25% weapon damage and +15% walking speed\nWhile healthy: -10% attack rate"

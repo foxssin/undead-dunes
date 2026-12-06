@@ -265,8 +265,9 @@ func _test_language_and_layout() -> void:
 	shelter.choose(shelter.model.token, &"leave")
 	await frames(2)
 	# The longest card: mutated identity text plus the Insight hint.
-	arena.run_state.mutations.note_recovery()
-	arena.run_state.mutations.choose(&"infected_arm", 1.0, 0.1)
+	# Mutation pool: own Infected Arm through the validated snapshot adapter
+	# (emits identity_changed exactly like an accepted first mutation).
+	arena.run_state.mutations.restore_snapshot({"version": 2, "owned": ["infected_arm"]})
 	arena.run_state.insight.set_rank(1)
 	root.gui_release_focus()
 	check(shelter.try_interaction(), "the mutated card opens")
