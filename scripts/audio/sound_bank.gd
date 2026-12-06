@@ -25,6 +25,11 @@ extends RefCounted
 #   priority      0 enemy, 1 weapon, 2 UI and player-state cues (infection,
 #                 cures), 3 stinger. When all 16 voices are busy, a request
 #                 may only steal a voice of <= priority
+#   steal_pool    optional, default true. false: when all 16 voices are busy
+#                 the request is dropped instead of stealing ANY other voice
+#                 (decorative Character Skill layers: they only ever take a
+#                 FREE voice, so they can never evict a weapon, UI or warning
+#                 voice; those may still steal the decorative voices)
 #   gameplay      true for sounds that belong to a run; GameAudio stops them
 #                 when a new arena or the title screen opens
 #   layers        RetroSynth layer dictionaries (see retro_synth.gd)
@@ -342,8 +347,11 @@ const SFX := {
 		],
 	},
 	&"bleed_tick": {
-		# Dull wet tick for bleed damage. Enemy priority, one voice, at most
-		# about five per second for the WHOLE crowd.
+		# Dull wet tick for bleed damage. Kept unchanged and callable for
+		# compatibility, but NO gameplay path requests it any more: periodic
+		# bleed ticks are silent since Character Skill Audio (the audible
+		# Bleeding Edge feedback is the application cue &"bleed_rend").
+		# Enemy priority, one voice, at most about five per second.
 		"volume_db": -21.0, "pitch_jitter": 0.12, "group": &"bleed", "max_voices": 1,
 		"min_interval": 0.18, "steal": false, "priority": 0, "gameplay": true,
 		"layers": [
@@ -1109,6 +1117,162 @@ const SFX := {
 			{"wave": "triangle", "note": 74, "note_to": 69, "at": 0.55, "len": 0.14, "vol": 0.16, "attack": 0.002, "release": 0.07},
 			{"wave": "triangle", "note": 50, "len": 0.9, "vol": 0.3, "attack": 0.15, "release": 0.4},
 			{"wave": "noise", "f0": 22050.0, "lp0": 900.0, "lp1": 400.0, "len": 0.9, "vol": 0.1, "attack": 0.2, "release": 0.4, "seed": 0x1D2E},
+		],
+	},
+
+	# ---------------- Character Skill Audio --------------------------------
+	# Original cues for the six character skills and Bleeding Edge. The event
+	# owners are documented in scripts/audio/character_skill_audio.gd (router
+	# IDs), scripts/combat/combat_controller.gd and scripts/player/player.gd.
+	# Two kinds:
+	#   WEAPON ROLE  steady_shot and harvest_swing REPLACE the ordinary base
+	#                attack sound of one trigger/swing (never added on top), so
+	#                they keep the weapon's group, limits and priority 1.
+	#   DECORATIVE   every other cue: priority 0, own small group, steal false
+	#                and steal_pool false, i.e. they never steal a busy voice
+	#                (not even an enemy one) and can never evict a weapon, UI or
+	#                warning voice; weapon/UI/warning requests may still steal
+	#                them. All are gameplay sounds (cut by pause, Restart and
+	#                Title like every run sound).
+	# Every layer starting at t = 0 ramps in over >= 4 ms and every noise layer
+	# is low-pass filtered (no raw full-band noise), so the starts are soft and
+	# no adjacent-sample step approaches a full-scale square edge
+	# (tests/audio/character_skill_audio.gd checks the rendered PCM).
+	# Bleeding Edge application feedback (primary and inherited) shares ONE
+	# group (bleed_apply: 2 voices, 0.1 s between starts). Periodic bleed
+	# ticks are silent: Enemy.take_hit no longer requests &"bleed_tick" (the
+	# recipe stays callable), and no new cue plays per tick.
+	&"blood_path_rush": {
+		# Blood Path ACTIVATION (once per dash): a dark wet swell that rises and
+		# sinks again under a low heartbeat glide, pitched below the Sand Step
+		# fwoosh so the two read as one gesture.
+		"volume_db": -12.0, "pitch_jitter": 0.04, "group": &"skill_blood_path", "max_voices": 1,
+		"min_interval": 0.1, "steal": false, "steal_pool": false, "priority": 0, "gameplay": true,
+		"layers": [
+			{"wave": "noise", "f0": 22050.0, "lp0": 400.0, "lp1": 1600.0, "len": 0.2, "vol": 0.7, "attack": 0.03, "release": 0.05, "seed": 0x51D3},
+			{"wave": "noise", "f0": 22050.0, "lp0": 1600.0, "lp1": 300.0, "at": 0.16, "len": 0.22, "vol": 0.6, "attack": 0.03, "release": 0.12, "seed": 0x2E71},
+			{"wave": "triangle", "f0": 120.0, "f1": 70.0, "len": 0.3, "vol": 0.55, "attack": 0.01, "release": 0.1},
+			{"wave": "triangle", "f0": 330.0, "f1": 170.0, "at": 0.05, "len": 0.16, "vol": 0.25, "vib_rate": 18.0, "vib_depth": 0.06, "attack": 0.02, "release": 0.06},
+		],
+	},
+	&"powder_mark_set": {
+		# A mark is SET (first time a target becomes marked): a discreet
+		# two-step "cock" click, two short high triangle ticks.
+		"volume_db": -17.0, "pitch_jitter": 0.03, "group": &"skill_powder_mark", "max_voices": 1,
+		"min_interval": 0.08, "steal": false, "steal_pool": false, "priority": 0, "gameplay": true,
+		"layers": [
+			{"wave": "triangle", "note": 98, "len": 0.02, "vol": 0.5, "attack": 0.004, "release": 0.012},
+			{"wave": "noise", "f0": 22050.0, "lp0": 3500.0, "lp1": 1500.0, "len": 0.022, "vol": 0.3, "attack": 0.004, "release": 0.012, "seed": 0x1A2B},
+			{"wave": "triangle", "note": 91, "at": 0.045, "len": 0.03, "vol": 0.45, "attack": 0.002, "release": 0.02},
+			{"wave": "triangle", "f0": 220.0, "f1": 160.0, "at": 0.045, "len": 0.04, "vol": 0.25, "attack": 0.003, "release": 0.025},
+		],
+	},
+	&"powder_blast": {
+		# A Powder Mark explosion that is actually RESOLVED: a dull, muffled
+		# powder thump (closing low-pass burst, falling body, sub) with a
+		# faint grainy crackle afterwards.
+		"volume_db": -11.0, "pitch_jitter": 0.05, "group": &"skill_powder_blast", "max_voices": 2,
+		"min_interval": 0.07, "steal": false, "steal_pool": false, "priority": 0, "gameplay": true,
+		"layers": [
+			{"wave": "noise", "f0": 22050.0, "lp0": 2400.0, "lp1": 260.0, "len": 0.38, "vol": 0.8, "attack": 0.004, "release": 0.16, "seed": 0x6C3D},
+			{"wave": "triangle", "f0": 150.0, "f1": 42.0, "len": 0.32, "vol": 0.85, "attack": 0.004, "release": 0.1},
+			{"wave": "triangle", "f0": 75.0, "f1": 38.0, "at": 0.02, "len": 0.36, "vol": 0.4, "attack": 0.01, "release": 0.15},
+			{"wave": "noise", "f0": 9000.0, "lp0": 3000.0, "lp1": 1200.0, "at": 0.07, "len": 0.2, "vol": 0.18, "attack": 0.01, "release": 0.1, "seed": 0x0F27},
+		],
+	},
+	&"shrapnel_scatter": {
+		# A shard GROUP lands (first successful drop of one regular trigger):
+		# a short metallic splinter, short-mode noise plus three tiny pings.
+		"volume_db": -16.0, "pitch_jitter": 0.05, "group": &"skill_shrapnel", "max_voices": 1,
+		"min_interval": 0.08, "steal": false, "steal_pool": false, "priority": 0, "gameplay": true,
+		"layers": [
+			{"wave": "noise", "short": true, "f0": 12000.0, "lp0": 3500.0, "lp1": 1800.0, "len": 0.12, "vol": 0.4, "attack": 0.004, "release": 0.06, "seed": 0x3D19},
+			{"wave": "triangle", "note": 100, "len": 0.06, "vol": 0.35, "decay": 30.0, "attack": 0.004, "release": 0.03},
+			{"wave": "triangle", "note": 103, "at": 0.035, "len": 0.05, "vol": 0.3, "decay": 35.0, "attack": 0.002, "release": 0.03},
+			{"wave": "triangle", "note": 97, "at": 0.07, "len": 0.06, "vol": 0.28, "decay": 30.0, "attack": 0.002, "release": 0.035},
+			{"wave": "triangle", "f0": 260.0, "f1": 180.0, "len": 0.06, "vol": 0.2, "attack": 0.004, "release": 0.03},
+		],
+	},
+	&"shrapnel_sting": {
+		# A shard actually STRIKES an enemy: a quiet, thin sting.
+		"volume_db": -19.0, "pitch_jitter": 0.06, "group": &"skill_shrapnel_hit", "max_voices": 1,
+		"min_interval": 0.1, "steal": false, "steal_pool": false, "priority": 0, "gameplay": true,
+		"layers": [
+			{"wave": "triangle", "note": 93, "len": 0.06, "vol": 0.5, "decay": 25.0, "attack": 0.004, "release": 0.03},
+			{"wave": "triangle", "note": 88, "at": 0.012, "len": 0.05, "vol": 0.3, "decay": 30.0, "attack": 0.003, "release": 0.03},
+			{"wave": "noise", "f0": 22050.0, "lp0": 3500.0, "lp1": 1500.0, "len": 0.05, "vol": 0.3, "attack": 0.004, "release": 0.03, "seed": 0x4A61},
+		],
+	},
+	&"bleed_rend": {
+		# Bleeding Edge APPLICATION (an accepted new stack or an effective
+		# replacement): a wet tearing rip (closing low-pass sweep), a grainy
+		# torn texture, a falling squelch and a short low thud.
+		"volume_db": -15.0, "pitch_jitter": 0.08, "group": &"bleed_apply", "max_voices": 2,
+		"min_interval": 0.1, "steal": false, "steal_pool": false, "priority": 0, "gameplay": true,
+		"layers": [
+			{"wave": "noise", "f0": 22050.0, "lp0": 3000.0, "lp1": 450.0, "len": 0.18, "vol": 0.75, "attack": 0.004, "release": 0.07, "seed": 0x7B13},
+			{"wave": "noise", "f0": 7000.0, "lp0": 2500.0, "lp1": 900.0, "at": 0.01, "len": 0.09, "vol": 0.3, "vib_rate": 40.0, "vib_depth": 0.4, "attack": 0.004, "release": 0.04, "seed": 0x2C5F},
+			{"wave": "triangle", "f0": 420.0, "f1": 140.0, "len": 0.14, "vol": 0.45, "attack": 0.004, "release": 0.05},
+			{"wave": "triangle", "f0": 120.0, "f1": 60.0, "at": 0.02, "len": 0.12, "vol": 0.4, "attack": 0.006, "release": 0.05},
+		],
+	},
+	&"bleed_rend_inherited": {
+		# INHERITED bleed received from a death spread: a softer wet seep,
+		# quieter than bleed_rend and throttled by the same group.
+		"volume_db": -21.0, "pitch_jitter": 0.08, "group": &"bleed_apply", "max_voices": 2,
+		"min_interval": 0.1, "steal": false, "steal_pool": false, "priority": 0, "gameplay": true,
+		"layers": [
+			{"wave": "noise", "f0": 22050.0, "lp0": 1800.0, "lp1": 350.0, "len": 0.14, "vol": 0.7, "attack": 0.006, "release": 0.06, "seed": 0x5E07},
+			{"wave": "triangle", "f0": 300.0, "f1": 130.0, "len": 0.11, "vol": 0.4, "attack": 0.006, "release": 0.05},
+		],
+	},
+	&"steady_ready": {
+		# Steady Hand becomes READY (false -> true only): a soft rising
+		# two-note triangle chime, unlike the pulse blip of sand_step_ready.
+		"volume_db": -20.0, "group": &"skill_steady_ready", "max_voices": 1,
+		"min_interval": 0.3, "steal": false, "steal_pool": false, "priority": 0, "gameplay": true,
+		"layers": [
+			{"wave": "triangle", "note": 84, "len": 0.07, "vol": 0.45, "attack": 0.004, "release": 0.03},
+			{"wave": "triangle", "note": 91, "at": 0.06, "len": 0.12, "vol": 0.45, "decay": 10.0, "attack": 0.004, "release": 0.05},
+			{"wave": "triangle", "note": 103, "at": 0.06, "len": 0.08, "vol": 0.08, "decay": 18.0, "attack": 0.004, "release": 0.04},
+		],
+	},
+	&"steady_shot": {
+		# The CONSUMED Steady Hand trigger: replaces the pistol's ordinary
+		# report for that ONE trigger (with Hot Barrel it is played once at the
+		# hot pitch instead of the hot gun_shot, never in addition). A heavier
+		# report: a darker filtered crack, a falling body and a low thump.
+		"volume_db": -11.0, "pitch_jitter": 0.04, "group": &"gun", "max_voices": 3,
+		"min_interval": 0.0, "steal": true, "priority": 1, "gameplay": true,
+		"layers": [
+			{"wave": "noise", "f0": 22050.0, "lp0": 5000.0, "lp1": 900.0, "len": 0.12, "vol": 0.6, "attack": 0.006, "release": 0.05, "seed": 0x3E21},
+			{"wave": "triangle", "f0": 520.0, "f1": 110.0, "len": 0.13, "vol": 0.8, "attack": 0.004, "release": 0.04},
+			{"wave": "triangle", "f0": 150.0, "f1": 55.0, "at": 0.005, "len": 0.18, "vol": 0.6, "attack": 0.006, "release": 0.07},
+			{"wave": "pulse", "duty": 0.5, "f0": 900.0, "f1": 200.0, "len": 0.06, "vol": 0.15, "decay": 25.0, "attack": 0.006, "release": 0.02},
+		],
+	},
+	&"harvest_charge": {
+		# Harvest Swing STORED a charge: a short dark rising tone with a breath
+		# of air and a small ring at the top.
+		"volume_db": -17.0, "group": &"skill_harvest_charge", "max_voices": 1,
+		"min_interval": 0.3, "steal": false, "steal_pool": false, "priority": 0, "gameplay": true,
+		"layers": [
+			{"wave": "triangle", "note": 57, "note_to": 69, "len": 0.2, "vol": 0.45, "vib_rate": 9.0, "vib_depth": 0.012, "attack": 0.02, "release": 0.05},
+			{"wave": "noise", "f0": 22050.0, "lp0": 300.0, "lp1": 1400.0, "len": 0.2, "vol": 0.25, "attack": 0.06, "release": 0.06, "seed": 0x1B4D},
+			{"wave": "triangle", "note": 81, "at": 0.17, "len": 0.14, "vol": 0.35, "decay": 12.0, "attack": 0.004, "release": 0.06},
+		],
+	},
+	&"harvest_swing": {
+		# The CONSUMED Harvest Swing charge: replaces the base swing sound of
+		# that ONE swing (scythe_swing or whirlwind), hit or miss. A slower,
+		# heavier sweep than scythe_swing with extra low weight and a dark ring.
+		"volume_db": -8.0, "pitch_jitter": 0.04, "group": &"melee", "max_voices": 2,
+		"min_interval": 0.0, "steal": true, "priority": 1, "gameplay": true,
+		"layers": [
+			{"wave": "noise", "f0": 22050.0, "lp0": 250.0, "lp1": 2600.0, "len": 0.3, "vol": 0.9, "attack": 0.07, "release": 0.14, "seed": 0x6D2B},
+			{"wave": "triangle", "f0": 160.0, "f1": 70.0, "len": 0.28, "vol": 0.35, "attack": 0.02, "release": 0.08},
+			{"wave": "triangle", "f0": 95.0, "f1": 45.0, "at": 0.12, "len": 0.2, "vol": 0.35, "attack": 0.01, "release": 0.08},
+			{"wave": "triangle", "note": 86, "at": 0.1, "len": 0.2, "vol": 0.14, "decay": 10.0, "attack": 0.004, "release": 0.08},
 		],
 	},
 }

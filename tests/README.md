@@ -73,6 +73,8 @@ All of these use `--headless --audio-driver Dummy`:
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/audio/scythe_saint_audio.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/audio/victory_music.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/victory_music.gd
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/audio/character_skill_audio.gd
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/character_skill_audio.gd
 <godot_console.exe> --headless --path . --script res://tests/visual/merge_sprite_check.gd
 <godot_console.exe> --headless --path . --script res://tests/tools/scan_scripts.gd
 <godot_console.exe> --headless --path . --script res://tests/tools/input_dump.gd
@@ -114,6 +116,9 @@ All of these use `--headless --audio-driver Dummy`:
 | `audio/victory_music.gd` | `SECTION <name> checks=N` lines, then `VICTORY MUSIC PCM checks=N failures=M` |
 | `regression/victory_music.gd` | `SECTION <name> checks=N` lines, then `VICTORY MUSIC checks=N failures=M` |
 | `audio/victory_music_audition.gd` | `WROTE <path> ...` lines, then `VICTORY MUSIC AUDITION files=N failed=M` (listening fixture) |
+| `audio/character_skill_audio.gd` | `SECTION <name>` markers, `info: pcm <id> ...` lines, `SECTION <name> checks=N` totals, then `CHARACTER SKILL AUDIO PCM checks=N failures=M sections=5/5` |
+| `regression/character_skill_audio.gd` | `SECTION <name>` markers and `SECTION <name> checks=N` totals, `info: stress ...` lines, then `CHARACTER SKILL AUDIO checks=N failures=M sections=9/9` |
+| `audio/character_skill_audio_audition.gd` | `WROTE <path> ...` lines, `MANIFEST <path>`, then `CHARACTER SKILL AUDIO AUDITION files=N failed=M` (listening fixture) |
 | `visual/merge_sprite_check.gd` | `MERGE SPRITES checks=N failures=M` |
 | `tools/scan_scripts.gd` | `COORDINATOR PARSER checked=N failed=M` |
 | `tools/input_dump.gd` | Input map listing (informational; no pass or fail) |
@@ -1699,3 +1704,85 @@ section checks plus 2 persistence checks), `VICTORY MUSIC checks=N
 failures=0` (minimum 81 section checks plus 4 persistence checks) and
 `VICTORY MUSIC AUDITION files=2 failed=0`. Worker status: NOT RUN (written
 without an engine or shell); counts are hand-counted from the source.
+
+## Character Skill Audio
+
+Original SoundBank cues for the six character skills and Bleeding Edge
+(`blood_path_rush`, `powder_mark_set`, `powder_blast`, `shrapnel_scatter`,
+`shrapnel_sting`, `bleed_rend`, `bleed_rend_inherited`, `steady_ready`,
+`steady_shot`, `harvest_charge`, `harvest_swing`). They follow SUCCESSFUL
+gameplay events only, routed by the pure run-owned router
+`scripts/audio/character_skill_audio.gd` (owned by the `CombatController`;
+the effect models only emit signals) or played by the Player for the
+weapon-role replacements and readiness. Bleed ticks are silent. Decorative
+cues use `steal_pool = false` (they never evict a voice).
+
+`tests/audio/character_skill_audio.gd` (headless, no gameplay scene, all four
+leases, real files compared by SHA-256) has five sections with minimum check
+counts: `catalog` (IDs, router constants, decorative priority/steal/group
+rules, the bleed group's <= 2 voices / >= 0.1 s, inherited >= 4 dB quieter,
+weapon-role cues keep the replaced sound's group/limits/priority and are at
+most 3 dB louder, the retired `bleed_tick` recipe unchanged), `pcm` (per cue:
+deterministic render, exact frames, finite, peak exactly 0.8, no 16-bit
+clipping, silent first/last sample and tail, ramped first millisecond,
+adjacent-sample jumps <= 1.2 overall and <= 0.5 in the first 2 ms, small DC,
+<= 0.6 s, mix peak <= an -8 dB one-shot; one `info: pcm` line per cue),
+`router` (per-frame and per-trigger bundling, bounded trigger ring, flow gate
+for PAUSED/RESULT/secured, same-frame UPGRADE accepted, attempted vs started,
+`clear()`), `pool` (a private test-only GameAudio with its music prefetch
+disabled: group interval and voice limits, a full pool refuses decorative cues
+without evicting anything, weapon/UI/warning requests are admitted on a pool
+saturated by decorative + enemy voices and take only priority-0 voices,
+weapon-role cues steal inside their weapon group, `stop_gameplay_sfx` cuts the
+new cues but not a UI blip, every voice on the SFX bus) and `runtime` (the
+real GameAudio cached every new cue byte for byte).
+
+`tests/regression/character_skill_audio.gd` (headless, real arenas, all four
+leases, real files compared by SHA-256) separates attempted events (router
+counters, Player counters) from started voices (`GameAudio.sfx_counts`) in
+nine sections: `steady`, `powder`, `shrapnel`, `bleed`, `blood_path`,
+`harvest`, `lifecycle` (pause/no backlog, result gate, secured-finale
+cancellation, SFX 0 / Master mute with exact restoration, Restart frees the
+old router, Title cut), `stress` and `teardown`. `stress` keeps CONSTANT living
+crowds with the fixture as the sole crowd owner (the same isolation and
+refill rules as `character_skill_expansion_load.gd`): overworld 300 (research
+clamp) for each character and Cistern 240 (shipped cap) for the Reaper; it
+prints `info: stress` lines (per-cue events/gated/bundled/requested/started,
+GameAudio stat deltas, sampled group maxima) only for a VALID constant-crowd
+measurement and `INVALID` otherwise.
+
+`harvest` swings at the LEGAL cadence (the Player's own cooldown, never
+forced, except one documented rapid miss). It counts Harvest stores and
+`harvest_charge` starts separately, with a baseline per stage.
+`skill_harvest_charge` is 1 voice, 0.3 s, non-stealing, so a re-charge is
+expected to START only after max(interval, cue length) + 150 ms of real time.
+A real store inside the interval must be STORED but throttled (exactly
+`throttled` +1, `started` +0), and the next swing must still consume it. The
+`info: harvest <stage> ...` lines print the store/start/refusal deltas.
+
+`tests/audio/character_skill_audio_audition.gd` is a LISTENING fixture, not a
+test: it writes ISOLATED one-shots (`one_shot_<id>.wav`) and references
+(`reference_<id>.wav`) at their configured mix gains, five short deterministic
+REPRESENTATIVE MIXES (`mix_steady_hot`, `mix_blood_dash_bleed`,
+`mix_harvest_swing`, `mix_shards_shotgun`, `mix_clustered_marks_blasts`; the
+GameAudio group rules applied offline) and `manifest.json` (file, kind, IDs,
+gains, pitches, duration, frames, peak, events and results) into the
+git-ignored `tests/output/character_skill_audio/` or `-- --out=<absolute
+folder>`, with a `.gdignore`. Never commit the generated WAVs. Numeric checks
+are not a listening approval.
+
+```
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/audio/character_skill_audio.gd
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/character_skill_audio.gd
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/audio/character_skill_audio_audition.gd -- --out=<absolute folder>
+```
+
+Expected summaries: `CHARACTER SKILL AUDIO PCM checks=N failures=0
+sections=5/5` (283 section checks expected: catalog 72, pcm 143, router 26,
+pool 31, runtime 11; enforced minimums 60/143/24/31/11; plus 1 persistence
+check),
+`CHARACTER SKILL AUDIO checks=N failures=0 sections=9/9` (minimum 225 checks:
+steady 18, powder 20, shrapnel 14, bleed 25, blood_path 18, harvest 20,
+lifecycle 28, stress 81, teardown 1) and `CHARACTER SKILL AUDIO AUDITION
+files=22 failed=0`. Worker status: NOT RUN (written without an engine or
+shell); counts are hand-counted from the source.

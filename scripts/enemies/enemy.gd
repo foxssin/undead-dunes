@@ -1084,10 +1084,10 @@ func take_hit(damage: float = 1.0, from_bleed: bool = false) -> bool:
 		wake_crowd_motion()
 	if health > DEATH_EPSILON:
 		if from_bleed:
-			# A dark red pulse and a throttled, quiet tick: many bleeding
-			# enemies must not drown the weapon sounds.
+			# A dark red pulse only. Periodic bleed ticks are SILENT (Character
+			# Skill Audio): the audible Bleeding Edge feedback is the
+			# application cue (CombatController, bleed_rend), never a tick.
 			_play_hit_feedback(false, BLEED_FLASH)
-			GameAudio.play_sfx(&"bleed_tick")
 			return false
 		_play_hit_feedback(false)
 		# Audible confirmation that a Tank absorbed the hit. Several pellets
@@ -1186,19 +1186,35 @@ func _primary_bleed_residue() -> Dictionary:
 
 
 func apply_bleed(total_damage: float, duration: float, max_stacks: int, spread_targets: int = 0,
-		spread_radius: float = 0.0) -> void:
+		spread_radius: float = 0.0) -> bool:
 	# Called by CombatController for a SURVIVING enemy hit by a Bleeding Edge
 	# slash. total_damage is spread over ticks every BLEED_TICK_INTERVAL
 	# seconds. max_stacks comes from the attack snapshot and is clamped again
 	# here, so neither data nor a bug can grow an unbounded stack list.
 	# spread_targets/radius: the snapshot's death-spread allowance (0 = none).
+	# Returns true for an ACCEPTED, EFFECTIVE application (Character Skill
+	# Audio feedback only; the stack logic below is unchanged):
+	#   - a NEW stack below the cap, or
+	#   - a replacement at the cap whose new stack owes MORE damage or lasts
+	#     MORE ticks than every stack it replaced (an effective refresh).
+	# false: rejected (untargetable, invalid damage, no stack allowance), a
+	# dead target, or a no-effect refresh that only swapped an equal-or-
+	# stronger stack for an equal-or-weaker one.
 	if not can_take_damage() or not (total_damage > 0.0) or max_stacks <= 0:
-		return
+		return false
 	var cap := mini(max_stacks, MAX_BLEED_STACKS)
 	var ticks := maxi(1, roundi(maxf(duration, BLEED_TICK_INTERVAL) / BLEED_TICK_INTERVAL))
+	var effective := bleed_stacks.size() < cap
+	var replaced_damage := 0.0
+	var replaced_ticks := 0
 	while bleed_stacks.size() >= cap:
 		# At the cap, the oldest stack is replaced: refresh, not growth.
+		var oldest: Dictionary = bleed_stacks[0]
+		replaced_damage = maxf(replaced_damage, float(oldest["per_tick"]) * float(oldest["ticks_left"]))
+		replaced_ticks = maxi(replaced_ticks, int(oldest["ticks_left"]))
 		bleed_stacks.remove_at(0)
+	if not effective:
+		effective = total_damage > replaced_damage + 0.000001 or ticks > replaced_ticks
 	if bleed_stacks.is_empty():
 		# First stack: the first tick lands one interval after the slash.
 		bleed_tick_timer = BLEED_TICK_INTERVAL
@@ -1207,6 +1223,7 @@ func apply_bleed(total_damage: float, duration: float, max_stacks: int, spread_t
 		stack["spread"] = clampi(spread_targets, 0, 3)
 		stack["radius"] = maxf(0.0, spread_radius)
 	bleed_stacks.append(stack)
+	return effective and not is_dead
 
 
 func can_receive_inherited_bleed() -> bool:

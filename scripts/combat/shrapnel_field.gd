@@ -42,7 +42,19 @@ extends RefCounted
 # metadata VISUAL_META = VISUAL_KIND; visual_nodes() lists the slivers this
 # model OWNS (ownership is never inferred from a node name: Godot renames a
 # duplicate sibling name).
+#
+# AUDIO EVENTS (Character Skill Audio; this model names no autoload)
+#   shard_dropped(attack_id)  a shard now really LIES on the floor (the same
+#                             moment `dropped` counts it); every refused drop
+#                             (flow, invalid damage, no tree, no walkable
+#                             floor) and a pellet stopped by a wall emit
+#                             nothing. The router bundles one cue per trigger.
+#   shard_struck              a shard really DAMAGES an enemy (`hits`);
+#                             expiry, replacement and clear() emit nothing
 # ---------------------------------------------------------------------------
+
+signal shard_dropped(attack_id: int)
+signal shard_struck
 
 const DamageSource := preload("res://scripts/combat/damage_source.gd")
 const EffectQueries := preload("res://scripts/combat/effect_queries.gd")
@@ -147,6 +159,7 @@ func drop(point: Vector3, floor_y: float, damage: float, attack_id: int, effect_
 		"visual": _make_visual(effect_root, at, attack_id)})
 	dropped += 1
 	max_alive_seen = maxi(max_alive_seen, _shards.size())
+	shard_dropped.emit(attack_id)
 	return true
 
 
@@ -217,6 +230,8 @@ func _try_hit(index: int, space: PhysicsDirectSpaceState3D) -> bool:
 	_shards.remove_at(index)
 	hits += 1
 	damage_dealt += damage
+	# Audio event before the damage (a kill may open a choice mid-step).
+	shard_struck.emit()
 	best.call("take_attributed_hit", damage, DamageSource.SHRAPNEL)
 	return true
 

@@ -100,6 +100,9 @@ extends Node
 # A fixed pool of VOICE_COUNT AudioStreamPlayers on the SFX bus plays all
 # effects. Per-group limits, minimum intervals and priorities come from
 # sound_bank.gd, so a wave of 80 zombies cannot produce 80 groans.
+# Decorative Character Skill cues (steal_pool = false in sound_bank.gd) only
+# take a free voice and never steal one; weapon, UI and warning requests keep
+# their normal priority stealing and may take those decorative voices.
 # ---------------------------------------------------------------------------
 
 const SoundBank := preload("res://scripts/audio/sound_bank.gd")
@@ -130,8 +133,11 @@ var sfx_volume: float = DEFAULT_SFX_VOLUME: set = set_sfx_volume
 # Counters for debugging and the validation scripts. "throttled" means the
 # group's min_interval rejected a request, "voice_limited" means the group
 # was full and does not steal, "stolen" means an older voice was restarted,
-# "dropped" means every voice was busy with higher-priority sounds.
-var stats := {"played": 0, "throttled": 0, "voice_limited": 0, "stolen": 0, "dropped": 0, "unknown": 0}
+# "dropped" means every voice was busy with higher-priority sounds (or, for a
+# steal_pool = false sound, simply busy); "pool_refused" counts that second
+# case separately (a decorative layer that declined to evict any voice).
+var stats := {"played": 0, "throttled": 0, "voice_limited": 0, "stolen": 0, "dropped": 0, "unknown": 0,
+	"pool_refused": 0}
 # Started voices per sound ID (StringName -> int), cleared by reset_stats().
 # Lets validation assert "exactly one saber_swing for this swing" even when
 # hit/death sounds of the struck enemies start in the same frame.
@@ -615,8 +621,15 @@ func play_sfx(id: StringName, pitch_scale: float = 1.0) -> bool:
 	else:
 		# 3) Global pool: a free voice, else the oldest voice whose sound
 		#    has the same or lower priority. UI and stingers win over enemies.
+		#    A sound with steal_pool = false (decorative Character Skill
+		#    layers, see sound_bank.gd) only ever takes a FREE voice: with the
+		#    pool full it is dropped and never evicts another voice.
 		voice_index = _find_free_voice()
 		if voice_index < 0:
+			if not bool(spec.get("steal_pool", true)):
+				stats["dropped"] += 1
+				stats["pool_refused"] += 1
+				return false
 			voice_index = _find_stealable_voice(int(spec.get("priority", 0)))
 			if voice_index < 0:
 				stats["dropped"] += 1
@@ -666,6 +679,24 @@ func get_active_voice_count(group: StringName = &"") -> int:
 				total += 1
 		return total
 	return _active_voices_in_group(group).size()
+
+
+func get_playing_sfx() -> Array[StringName]:
+	# Diagnostics (validation): the sound ID of every voice playing right now,
+	# in pool order. Read-only; it never changes the pool.
+	var result: Array[StringName] = []
+	for index in range(_voices.size()):
+		if _voices[index].playing:
+			result.append(_voice_sound[index])
+	return result
+
+
+func get_sfx_voice_buses() -> Array[StringName]:
+	# Diagnostics (validation): the bus of every pooled SFX voice.
+	var result: Array[StringName] = []
+	for voice in _voices:
+		result.append(StringName(voice.bus))
+	return result
 
 
 func get_sfx_stream(id: StringName) -> AudioStreamWAV:

@@ -76,6 +76,20 @@ extends CharacterBody3D
 # never banks catch-up shots (at most one empowered salvo per trigger).
 # Restart creates a new Player (counter 0); area travel keeps it.
 #
+# CHARACTER SKILL AUDIO (cue IDs: scripts/audio/character_skill_audio.gd)
+# Every trigger/swing still plays exactly ONE base attack sound:
+#   ordinary        weapon.attack_sound (or the Whirlwind sound)
+#   hot only        weapon.attack_sound at HOT_SHOT_PITCH (unchanged)
+#   steady          STEADY_SHOT (a heavier report) instead of the base report;
+#                   steady + hot = STEADY_SHOT once at HOT_SHOT_PITCH, never
+#                   two gunshots
+#   harvest charge  HARVEST_SWING instead of the base swing sound (the
+#                   Whirlwind sound included), hit or miss
+# STEADY_READY plays once per false -> true readiness change (never while
+# ready, never per step), HARVEST_CHARGE once per stored charge. All of them
+# are requested only inside an armed physics step (combat_enabled), so pause,
+# modals, travel, the secured finale and results never get a late cue.
+#
 # SOUL HARVEST (run-owned, this Player)
 # CombatController reports every ACCEPTED scythe kill (DamageSource: direct
 # melee or primary bleed) once through register_scythe_kill(). Every
@@ -145,6 +159,8 @@ signal contact_protection_ended
 signal dash_step(dash_id: int, from: Vector3, to: Vector3)
 
 const ShrapnelContext := preload("res://scripts/combat/shrapnel_context.gd")
+# Cue IDs and the Hot Barrel report pitch (pure script, names no autoload).
+const SkillAudio := preload("res://scripts/audio/character_skill_audio.gd")
 # Character Skill Expansion timings (see the header; one source of truth in
 # WeaponStats, shared with the card text).
 const STEADY_CHARGE_SECONDS := WeaponStats.STEADY_CHARGE_SECONDS
@@ -296,6 +312,8 @@ var current_dash_id: int = 0
 var steady_charge: float = 0.0
 var steady_ready := false
 var steady_shots: int = 0
+# false -> true readiness changes (each requests STEADY_READY once).
+var steady_ready_transitions: int = 0
 # BACKPEDAL (see header). backpedal_bonus is the bonus of the running burst.
 var backpedal_remaining: float = 0.0
 var backpedal_bonus: float = 0.0
@@ -735,14 +753,18 @@ func _perform_attack(direction: Vector3) -> void:
 	# One unique id per trigger/swing (see ACTION IDS).
 	payload.attack_id = _next_action_id()
 	var sound := weapon.attack_sound
+	# The ONE base report's pitch (see CHARACTER SKILL AUDIO).
+	var sound_pitch := 1.0
 	match weapon.attack_style:
 		WeaponDefinition.AttackStyle.MELEE_ARC:
 			# Harvest Swing: a stored charge is consumed by THIS swing, hit or
 			# miss (see HARVEST SWING).
+			var harvest_consumed := false
 			if harvest_ready and stats.harvest_swing_bonus > 0.0:
 				harvest_ready = false
 				harvest_swings_empowered += 1
 				payload.harvest_bonus = stats.harvest_swing_bonus
+				harvest_consumed = true
 			if stats.whirlwind_every > 0:
 				# Count swings; the Nth one is radial and counts as ONE attack
 				# (one sound, one hit per enemy, one cooldown).
@@ -753,6 +775,9 @@ func _perform_attack(direction: Vector3) -> void:
 					whirlwind_count += 1
 					if weapon.whirlwind_sound != &"":
 						sound = weapon.whirlwind_sound
+			if harvest_consumed:
+				# The heavy swing REPLACES the base swing sound (one sound).
+				sound = SkillAudio.HARVEST_SWING
 			melee_requested.emit(origin, direction, payload, _roll_critical(payload))
 			_animate_swing(payload)
 		_:
@@ -770,9 +795,9 @@ func _perform_attack(direction: Vector3) -> void:
 					hot_barrel_counter = 0
 					hot_salvos += 1
 					hot = true
-					# A heavier report: the same one shot sound, lower pitch.
-					sound = &""
-					GameAudio.play_sfx(weapon.attack_sound, 0.78)
+					# A heavier report: the same one shot sound, lower pitch
+					# (played once below with the trigger's ONE report).
+					sound_pitch = SkillAudio.HOT_SHOT_PITCH
 			# Steady Hand: a ready charge empowers THIS trigger (see STEADY
 			# HAND); with Hot Barrel both surcharges are added once.
 			var steady := 0.0
@@ -781,6 +806,9 @@ func _perform_attack(direction: Vector3) -> void:
 				steady_ready = false
 				steady_charge = 0.0
 				steady_shots += 1
+				# The stronger report REPLACES the base report (hot keeps its
+				# pitch): one gunshot, never two (see CHARACTER SKILL AUDIO).
+				sound = SkillAudio.STEADY_SHOT
 			if hot or steady > 0.0:
 				salvo = payload.make_boosted(stats, hot, steady)
 			# Shrapnel Charge: the regular trigger's selected pellets share
@@ -801,7 +829,7 @@ func _perform_attack(direction: Vector3) -> void:
 				pending_volley_remaining = stats.double_blast_delay
 	# Exactly ONE attack sound per trigger, outside the pellet loop:
 	# a five-pellet shotgun blast must not play five overlapping blasts.
-	GameAudio.play_sfx(sound)
+	GameAudio.play_sfx(sound, sound_pitch)
 	# An attack-rate blessing shortens the cooldown from the live
 	# stats (see BLESSINGS); without one this is exactly stats.interval.
 	shot_cooldown = get_attack_interval(stats)
@@ -1351,6 +1379,10 @@ func _update_steady_hand(delta: float, move_direction: Vector3) -> void:
 	steady_charge = minf(STEADY_CHARGE_SECONDS, steady_charge + maxf(delta, 0.0))
 	if steady_charge >= STEADY_CHARGE_SECONDS - 0.000001:
 		steady_ready = true
+		# The false -> true change only (ready steps return above): one
+		# discreet cue, never a loop (see CHARACTER SKILL AUDIO).
+		steady_ready_transitions += 1
+		GameAudio.play_sfx(SkillAudio.STEADY_READY)
 
 
 func is_steady_hand_ready() -> bool:
@@ -1425,6 +1457,8 @@ func register_harvest_swing(direct_targets: int, empowered: bool) -> bool:
 		return false
 	harvest_ready = true
 	harvest_charges_stored += 1
+	# One short charge cue per stored charge (inside the armed swing step).
+	GameAudio.play_sfx(SkillAudio.HARVEST_CHARGE)
 	return true
 
 

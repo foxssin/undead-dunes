@@ -53,7 +53,20 @@ extends RefCounted
 # ("PowderMark_<order>", "PowderBlast_<order>") and the metadata VISUAL_META
 # (MARK_KIND / BLAST_KIND); mark_visuals() / blast_visuals() list the nodes
 # this model OWNS (ownership is never inferred from a node name).
+#
+# AUDIO EVENTS (Character Skill Audio; this model names no autoload)
+#   mark_applied    emitted once when a target FIRST becomes marked (the same
+#                   moment marks_applied counts it); a renewal, a duplicate
+#                   contact or a partial count emits nothing
+#   blast_executed  emitted when advance() RESOLVES a queued explosion (the
+#                   same moment explosions_done counts it); enqueue, overflow,
+#                   clear() and a blast-less consumption emit nothing
+# The composed CombatController connects them to its CharacterSkillAudio
+# router; the model itself never plays a sound.
 # ---------------------------------------------------------------------------
+
+signal mark_applied
+signal blast_executed
 
 const DamageSource := preload("res://scripts/combat/damage_source.gd")
 const EffectQueries := preload("res://scripts/combat/effect_queries.gd")
@@ -207,6 +220,7 @@ func register_contact(enemy: Node3D, payload: AttackPayload, effect_root: Node) 
 		"order": order, "visual": _make_mark_visual(effect_root, enemy, order)}
 	marks_applied += 1
 	max_marks_seen = maxi(max_marks_seen, _marks.size())
+	mark_applied.emit()
 
 
 func on_kill_accepted(enemy: Node3D, cause: int) -> void:
@@ -283,6 +297,9 @@ func advance(delta: float, effect_root: Node, flow: RunFlow) -> void:
 
 func _explode(blast: Dictionary, effect_root: Node) -> void:
 	explosions_done += 1
+	# Audio event before any damage: a blast kill that opens a choice still
+	# belongs to this resolved explosion (see AUDIO EVENTS).
+	blast_executed.emit()
 	var space := _space(effect_root)
 	var center: Vector3 = blast["position"]
 	var radius := float(blast["radius"])

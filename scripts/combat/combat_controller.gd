@@ -33,6 +33,16 @@ extends Node
 #     of ONE swing, reported to the Player). Their damage uses
 #     Enemy.take_attributed_hit with its own secondary DamageSource kind, so
 #     every kill still goes through the Arena's ONE kill pipeline.
+#   - CHARACTER SKILL AUDIO routing (skill_audio, scripts/audio/
+#     character_skill_audio.gd): the effect models emit signals for their
+#     SUCCESSFUL events (mark set, blast resolved, shard dropped/struck, trail
+#     activated); this controller reports them, plus ONE Bleeding Edge
+#     application cue per swing with >= 1 accepted application
+#     (Enemy.apply_bleed == true) and ONE quieter inherited cue per step in
+#     which the spread queue really transferred bleed. Bleed ticks, Blood
+#     Path extensions, renewals, enqueues, overflows and refused drops report
+#     nothing. Audio never changes damage, timing, caps or procs; the router
+#     is cleared with the area and the secured finale like the models.
 # DOES NOT OWN
 #   - flow transitions (it only reads RunFlow) and the run result: an accepted
 #     hit is reported through hit_accepted; the Arena interrupts channels and
@@ -59,6 +69,7 @@ const BleedSpread := preload("res://scripts/combat/bleed_spread.gd")
 const PowderMarks := preload("res://scripts/combat/powder_marks.gd")
 const ShrapnelField := preload("res://scripts/combat/shrapnel_field.gd")
 const BloodTrail := preload("res://scripts/combat/blood_trail.gd")
+const SkillAudio := preload("res://scripts/audio/character_skill_audio.gd")
 # Absolute bound on live projectiles. Normal play stays far below it (a maxed
 # pistol fan peaks near 100); it only guards against runaway data.
 const MAX_LIVE_BULLETS := 256
@@ -94,6 +105,20 @@ var powder_marks := PowderMarks.new()
 var shrapnel := ShrapnelField.new()
 var blood_trail := BloodTrail.new()
 var harvest_swings_counted: int = 0
+# Character Skill Audio router (run-owned, see the header). Its sink is the
+# GameAudio voice pool; diagnostics count accepted applications per swing.
+var skill_audio := SkillAudio.new()
+var bleed_applications_accepted: int = 0
+var bleed_applications_silent: int = 0
+
+
+func _init() -> void:
+	skill_audio.sink = GameAudio.play_sfx
+	powder_marks.mark_applied.connect(_on_powder_mark_applied)
+	powder_marks.blast_executed.connect(_on_powder_blast_executed)
+	shrapnel.shard_dropped.connect(_on_shard_dropped)
+	shrapnel.shard_struck.connect(_on_shard_struck)
+	blood_trail.trail_activated.connect(_on_trail_activated)
 
 
 func setup(run_flow: RunFlow, state: RunState, actor: Node3D, enemy_root: Node3D,
@@ -162,6 +187,9 @@ func perform_melee(origin: Vector3, direction: Vector3, payload: AttackPayload, 
 	# bleed is computed from the unboosted amount.
 	var harvest_factor := 1.0 + clampf(payload.harvest_bonus, 0.0, WeaponStats.HARD_MAX_HARVEST_BONUS)
 	var direct_targets := 0
+	# Character Skill Audio: accepted, effective bleed applications of THIS
+	# swing (one cue per swing, never one per target).
+	var bleeds_accepted := 0
 	for enemy in enemies.get_children():
 		if enemy.is_dead or absf(enemy.global_position.y - player.global_position.y) > 1.0:
 			continue
@@ -191,8 +219,15 @@ func perform_melee(origin: Vector3, direction: Vector3, payload: AttackPayload, 
 		# stack carries the snapshot's death-spread allowance. Its strength
 		# uses the UNBOOSTED hit (Harvest Swing never changes bleed).
 		if payload.bleed_stacks > 0 and payload.bleed_fraction > 0.0:
-			enemy.apply_bleed(amount * payload.bleed_fraction, payload.bleed_duration, payload.bleed_stacks,
-				payload.bleed_spread_targets, payload.bleed_spread_radius)
+			var accepted: bool = enemy.apply_bleed(amount * payload.bleed_fraction, payload.bleed_duration,
+				payload.bleed_stacks, payload.bleed_spread_targets, payload.bleed_spread_radius)
+			if accepted:
+				bleeds_accepted += 1
+				bleed_applications_accepted += 1
+			else:
+				bleed_applications_silent += 1
+	if bleeds_accepted > 0:
+		skill_audio.report(SkillAudio.BLEED_REND, Engine.get_physics_frames(), flow)
 	# An empowered swing consumed its charge at the trigger and never stores
 	# the next one; bleed, trails and explosions never count here.
 	if player.has_method("register_harvest_swing"):
@@ -230,7 +265,11 @@ func advance_effects(delta: float) -> void:
 	# then the Character Skill Expansion effects (marks and at most four
 	# explosions, shard queries, trail queries). Each re-checks the flow
 	# between damaging events, so a kill that opens a choice stops the rest.
+	var transfers_before := bleed_spread.transfers
 	bleed_spread.advance(delta, enemies, effects)
+	if bleed_spread.transfers > transfers_before:
+		# INHERITED bleed was really received this step: ONE quieter cue.
+		skill_audio.report(SkillAudio.BLEED_REND_INHERITED, Engine.get_physics_frames(), flow)
 	if flow.is_playing():
 		powder_marks.advance(delta, effects, flow)
 	if flow.is_playing():
@@ -246,6 +285,32 @@ func cancel_pending_effects() -> void:
 	powder_marks.clear()
 	shrapnel.clear()
 	blood_trail.clear()
+	skill_audio.clear()
+
+
+# ------------------------------------------------ character skill audio --
+# Model signal handlers (see the header). Each forwards ONE successful event
+# to the router with the current physics frame and the live flow; nothing is
+# queued or deferred.
+
+func _on_powder_mark_applied() -> void:
+	skill_audio.report(SkillAudio.POWDER_MARK, Engine.get_physics_frames(), flow)
+
+
+func _on_powder_blast_executed() -> void:
+	skill_audio.report(SkillAudio.POWDER_BLAST, Engine.get_physics_frames(), flow)
+
+
+func _on_shard_dropped(attack_id: int) -> void:
+	skill_audio.report(SkillAudio.SHRAPNEL_SCATTER, Engine.get_physics_frames(), flow, maxi(attack_id, 1))
+
+
+func _on_shard_struck() -> void:
+	skill_audio.report(SkillAudio.SHRAPNEL_STING, Engine.get_physics_frames(), flow)
+
+
+func _on_trail_activated(_dash_id: int, _inherited_only: bool) -> void:
+	skill_audio.report(SkillAudio.BLOOD_PATH, Engine.get_physics_frames(), flow)
 
 
 # ------------------------------------------- character skill expansion --
@@ -377,6 +442,8 @@ func clear_transient_actors(keep: Node3D) -> Vector2i:
 	powder_marks.clear()
 	shrapnel.clear()
 	blood_trail.clear()
+	# The audio router forgets the old area's frame stamps and trigger ids.
+	skill_audio.clear()
 	for enemy in enemies.get_children():
 		if enemy == keep:
 			continue
@@ -403,4 +470,6 @@ func snapshot() -> Dictionary:
 		"bleed_spread_overflowed": bleed_spread.overflowed,
 		"powder_marks": powder_marks.mark_count(), "powder_pending": powder_marks.pending_count(),
 		"powder_overflowed": powder_marks.overflowed, "shrapnel_live": shrapnel.live_count(),
-		"blood_trail_segments": blood_trail.segment_count(), "harvest_swings_counted": harvest_swings_counted}
+		"blood_trail_segments": blood_trail.segment_count(), "harvest_swings_counted": harvest_swings_counted,
+		"bleed_applications_accepted": bleed_applications_accepted,
+		"bleed_applications_silent": bleed_applications_silent, "skill_audio": skill_audio.snapshot()}

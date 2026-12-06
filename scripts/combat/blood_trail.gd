@@ -80,7 +80,17 @@ extends RefCounted
 # (a near-zero activation stub uses the dash step's heading). Every strip has
 # a unique name ("BloodTrail_<order>") and the metadata
 # VISUAL_META = VISUAL_KIND; visual_nodes() lists the strips this model owns.
+#
+# AUDIO EVENT (Character Skill Audio; this model names no autoload)
+#   trail_activated(dash_id, inherited_only)  emitted exactly where
+#   `activations` counts: the FIRST bleeding contact of a dash, so at most once
+#   per dash. Later segments, merged steps, extensions (primary or inherited),
+#   trail hits, a healthy contact and a blocked/contact-less dash emit nothing.
+#   A Blood Path extension never adds the general Bleeding Edge application
+#   cue either (it is not Enemy.apply_bleed).
 # ---------------------------------------------------------------------------
+
+signal trail_activated(dash_id: int, inherited_only: bool)
 
 const DamageSource := preload("res://scripts/combat/damage_source.gd")
 const EffectQueries := preload("res://scripts/combat/effect_queries.gd")
@@ -267,6 +277,7 @@ func on_dash_step(dash_id: int, from: Vector3, to: Vector3, player: Node3D, stat
 		if start_inherited_only:
 			inherited_activations += 1
 		_add_segment(dash_id, dash, trail_start, to, heading, effect_root)
+		trail_activated.emit(dash_id, start_inherited_only)
 	elif bool(dash["active"]):
 		_add_segment(dash_id, dash, from, to, heading, effect_root)
 	# Remember the dash only when it has something to keep: an active trail,
