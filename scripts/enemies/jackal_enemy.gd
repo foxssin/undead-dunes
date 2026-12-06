@@ -132,15 +132,17 @@ func _behavior_velocity(delta: float, to_player: Vector3) -> Vector3:
 	else:
 		visible_time = 0.0
 	var distance := to_player.length()
+	# APPROACH is ordinary chase (enemy.gd OBELISK ZONE PURSUIT); the orbit,
+	# telegraph, charge and recover keep their own authored speeds.
 	if state == JackalState.APPROACH:
 		if distance <= attack.circle_radius + 0.5:
 			_set_state(JackalState.CIRCLE)
 			return _orbit_velocity(to_player, distance)
-		return to_player.normalized() * movement_speed
+		return to_player.normalized() * pursuit_speed()
 	if state == JackalState.CIRCLE:
 		if distance > attack.circle_radius + 3.0:
 			_set_state(JackalState.APPROACH)
-			return to_player.normalized() * movement_speed
+			return to_player.normalized() * pursuit_speed()
 		if state_time >= circle_duration and can_start_telegraph(distance):
 			_start_telegraph(to_player)
 			return Vector3.ZERO

@@ -41,7 +41,12 @@ extends Node
 # CURSED OBELISK (event 2, optional)
 #   WARNING   bounded placement search (OBELISK_SAMPLES per frame) for a
 #             grounded, obstacle-free circle obelisk_distance metres away
-#   ACTIVE    standing inside charges TimedEventModel.advance_hold; leaving
+#             The circle (obelisk_radius, 4.5 m, the ONE authoritative value)
+#             must be grounded and free of world obstacles over its WHOLE
+#             disc: one cylinder query of exactly that radius (_grounded_circle).
+#   ACTIVE    standing inside (horizontal distance <= obelisk_radius,
+#             ObeliskZoneField.contains_flat) charges
+#             TimedEventModel.advance_hold; leaving
 #             resets it. Completion summons the guardian cohort: one guardian
 #             per frame, each after make_room_for_special() (a reserved slot
 #             even at 240 live), protected (is_event_protected), elite, fair
@@ -52,6 +57,14 @@ extends Node
 #             cleared cohort reserves ONE chest (1 bonus level + 1 Cure) via
 #             RewardChestController.request_chest (key "timed_obelisk").
 #   The finale closes an uncompleted obelisk; a summoned cohort keeps going.
+#   OBELISK ZONE (scripts/timed/obelisk_zone_field.gd): `zone`, created here
+#             and bound to every enemy by the SpawnDirector. _sync_zone()
+#             activates it with EXACTLY the marker's visibility (ACTIVE
+#             phase, placed centre, no cohort, not closed); while it is
+#             active, the flow is PLAYING and the player stands inside,
+#             enemies outside the circle chase at 70 %. Hold completion,
+#             finale, victory/result and teardown deactivate it at once; it
+#             is never reopened or extended.
 # VULTURE WAVE (event 3)
 #   WARNING   vulture_warning_seconds: cue + banner
 #   ACTIVE    vulture_wave_seconds: subwaves every vulture_subwave_interval,
@@ -89,6 +102,11 @@ const GUARDIAN_RING_RADIUS := 9.0
 const GUARDIAN_MIN_PLAYER_DISTANCE := 6.0
 const GUARDIAN_SAMPLES := 8
 const GUARDIAN_PROBE_RADIUS := 0.8
+# Obelisk circle clearance: a cylinder of the circle's radius, lifted off the
+# floor like the sphere probes, tall enough for every scenery collider
+# (cactus colliders are about 2 m tall).
+const CIRCLE_PROBE_LIFT := 0.3
+const CIRCLE_PROBE_HEIGHT := 2.2
 const WORLD_MASK := 1
 const MAX_FLOOR_STEP := 0.6
 const GOLDEN_ANGLE := 2.399963
@@ -132,6 +150,8 @@ var guardian_wait: float = 0.0
 var guardian_angle: float = 0.0
 var last_guardian_point := Vector3.ZERO
 var obelisk_chest_id: int = 0
+# The run-owned pursuit context of the circle (see OBELISK ZONE).
+var zone: ObeliskZoneField
 # Vulture wave.
 var vulture_warning_left: float = 0.0
 var vulture_wave_left: float = 0.0
@@ -165,6 +185,7 @@ var _obelisk_marker: Node3D
 var _obelisk_ring_material: StandardMaterial3D
 var _obelisk_disc: MeshInstance3D
 var _probe: PhysicsShapeQueryParameters3D
+var _circle_probe: PhysicsShapeQueryParameters3D
 var _ray: PhysicsRayQueryParameters3D
 var _frame_spawns: int = 0
 
@@ -191,8 +212,19 @@ func setup(run_flow: RunFlow, state: RunState, actor: Node3D, view: Camera3D, sp
 	sphere.radius = RING_PROBE_RADIUS
 	_probe.shape = sphere
 	_probe.collision_mask = WORLD_MASK
+	_circle_probe = PhysicsShapeQueryParameters3D.new()
+	var cylinder := CylinderShape3D.new()
+	cylinder.radius = model.schedule.obelisk_radius
+	cylinder.height = CIRCLE_PROBE_HEIGHT
+	_circle_probe.shape = cylinder
+	_circle_probe.collision_mask = WORLD_MASK
 	_ray = PhysicsRayQueryParameters3D.new()
 	_ray.collision_mask = WORLD_MASK
+	# OBELISK ZONE: one inert context for the whole run, bound to every enemy
+	# the director spawns from now on (no enemy exists before setup).
+	zone = ObeliskZoneField.new(flow, player, model.schedule.obelisk_radius)
+	if director != null:
+		director.set_pursuit_field(zone)
 	_build_markers()
 
 
@@ -203,7 +235,10 @@ func set_area_context(area_bounds: Rect2) -> void:
 func _exit_tree() -> void:
 	# Teardown (Restart/Title): late tree_exiting callbacks of guardians that
 	# leave with the scene must never count as losses or refill anything.
+	# The obelisk zone never slows anything again (enemies keep factor 1.0).
 	_closed = true
+	if zone != null:
+		zone.dispose()
 
 
 # ------------------------------------------------------------------ advance --
@@ -392,7 +427,8 @@ func _advance_hold(step: float) -> void:
 	if not (obelisk_center is Vector3):
 		return
 	var was_charging := model.hold_charge > 0.0
-	obelisk_inside = _flat(player.global_position, obelisk_center) <= model.schedule.obelisk_radius
+	# The same horizontal, boundary-inclusive test as the zone's slow.
+	obelisk_inside = ObeliskZoneField.contains_flat(player.global_position, obelisk_center, model.schedule.obelisk_radius)
 	if model.advance_hold(obelisk_inside, step):
 		if model.begin_cohort(model.schedule.elite_count()):
 			guardian_wait = 0.0
@@ -691,8 +727,10 @@ func _body_clear(point: Vector3, radius: float) -> bool:
 
 
 func _grounded_circle(center: Vector3, radius: float) -> Variant:
-	# The obelisk circle: world floor under its centre and no obstacle within
-	# the circle (one ray and one sphere query per candidate).
+	# The obelisk circle: world floor under its centre and no obstacle over
+	# the WHOLE disc of `radius` (one ray and one cylinder query per
+	# candidate). The former sphere of the same radius only cleared about half
+	# the radius at cactus height; the cylinder matches the drawn circle.
 	var space := _space()
 	if space == null:
 		return center
@@ -705,9 +743,24 @@ func _grounded_circle(center: Vector3, radius: float) -> Variant:
 	var ground: Vector3 = hit.get("position", center)
 	if normal.y < 0.7 or absf(ground.y - center.y) > MAX_FLOOR_STEP:
 		return null
-	if not _body_clear(ground, radius):
+	if not is_circle_clear(ground, radius):
 		return null
 	return ground
+
+
+func is_circle_clear(ground: Vector3, radius: float) -> bool:
+	# One cylinder query (world layer 1) covering the circle of `radius`
+	# around `ground`, from CIRCLE_PROBE_LIFT above the floor upwards. Public
+	# for validation. Without a physics world nothing blocks.
+	var space := _space()
+	if space == null:
+		return true
+	var shape := _circle_probe.shape as CylinderShape3D
+	shape.radius = radius
+	shape.height = CIRCLE_PROBE_HEIGHT
+	_circle_probe.transform = Transform3D(Basis.IDENTITY,
+		ground + Vector3(0.0, CIRCLE_PROBE_LIFT + CIRCLE_PROBE_HEIGHT * 0.5, 0.0))
+	return space.intersect_shape(_circle_probe, 1).is_empty()
 
 
 func _space() -> PhysicsDirectSpaceState3D:
@@ -738,7 +791,8 @@ func _build_markers() -> void:
 	_obelisk_marker.top_level = true
 	_obelisk_marker.visible = false
 	add_child(_obelisk_marker)
-	var radius := model.schedule.obelisk_radius if model != null else 3.0
+	# The visible ring and disc use the authoritative (sanitized) radius.
+	var radius := model.schedule.obelisk_radius if model != null else 4.5
 	_obelisk_ring_material = _material(Color(OBELISK_COLOR.r, OBELISK_COLOR.g, OBELISK_COLOR.b, 0.9))
 	_obelisk_marker.add_child(_torus(radius, 0.18, _obelisk_ring_material))
 	_obelisk_disc = MeshInstance3D.new()
@@ -783,6 +837,23 @@ func _update_markers() -> void:
 		var grow := lerpf(0.08, 1.0, model.hold_ratio())
 		_obelisk_disc.scale = Vector3(grow, 1.0, grow)
 		_obelisk_ring_material.albedo_color.a = 0.95 if obelisk_inside else 0.6
+	_sync_zone(show_obelisk)
+
+
+func _sync_zone(shown: bool) -> void:
+	# OBELISK ZONE: the pursuit context is active EXACTLY while the circle is
+	# shown (the same decision as the marker's visibility, never longer).
+	if zone == null:
+		return
+	if shown and obelisk_center is Vector3:
+		zone.set_active(true, obelisk_center)
+	else:
+		zone.set_active(false)
+
+
+func is_zone_active() -> bool:
+	# Validation helper: the circle is shown and the zone may slow right now.
+	return zone != null and zone.is_active()
 
 
 static func _torus(radius: float, width: float, material: Material) -> MeshInstance3D:
@@ -823,4 +894,5 @@ func snapshot() -> Dictionary:
 	data["obelisk_chest_id"] = obelisk_chest_id
 	data["spawned_per_frame_max"] = spawned_per_frame_max
 	data["finish_requests"] = finish_requests
+	data["obelisk_zone"] = zone.snapshot() if zone != null else {}
 	return data

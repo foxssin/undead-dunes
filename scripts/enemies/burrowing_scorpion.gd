@@ -144,7 +144,9 @@ func _behavior_velocity(delta: float, to_player: Vector3) -> Vector3:
 				return Vector3.ZERO
 			if distance > 0.001:
 				facing = to_player / distance
-			return to_player.normalized() * movement_speed
+			# SURFACE walking is ordinary chase (enemy.gd OBELISK ZONE
+			# PURSUIT); the committed tunnel keeps its own speed.
+			return to_player.normalized() * pursuit_speed()
 		ScorpionState.BURROW:
 			if state_time >= burrow.burrow_seconds:
 				_set_state(ScorpionState.TUNNEL)

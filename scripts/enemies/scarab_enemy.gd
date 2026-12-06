@@ -41,7 +41,9 @@ func _behavior_velocity(delta: float, to_player: Vector3) -> Vector3:
 	weave_time = fmod(weave_time + delta, TAU / WEAVE_RATE)
 	var forward := to_player.normalized()
 	var side := Vector3(-forward.z, 0.0, forward.x)
-	return (forward + side * sin(weave_time * WEAVE_RATE) * WEAVE_STRENGTH).normalized() * movement_speed
+	# Ordinary chase: the weave SHAPE is normalized first, then scaled by the
+	# pursuit speed (enemy.gd OBELISK ZONE PURSUIT), so the zigzag is unchanged.
+	return (forward + side * sin(weave_time * WEAVE_RATE) * WEAVE_STRENGTH).normalized() * pursuit_speed()
 
 static func body_layout(radius: float, height: float) -> Array:
 	# [label, size, position] of every body box, in the original build order.

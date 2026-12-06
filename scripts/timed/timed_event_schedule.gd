@@ -25,6 +25,10 @@ extends Resource
 #              defeating that cohort earns ONE reward chest (1 bonus level +
 #              1 Cure). Ignoring it changes nothing else. It sinks when the
 #              finale warning begins unless the guardians were summoned.
+#              OBELISK ZONE: while the circle is shown and the player
+#              stands inside it, enemies OUTSIDE it pursue at 70 % of their
+#              ordinary chase speed (ObeliskZoneField; never after the
+#              circle closed).
 #   225        CARRION VULTURE WAVE: vulture_warning_seconds of warning, then
 #              vulture_subwaves staggered subwaves of vulture_per_subwave
 #              birds every vulture_subwave_interval seconds; at most
@@ -57,7 +61,10 @@ extends Resource
 @export_group("Cursed Obelisk")
 @export var obelisk_seconds: float = 150.0
 @export var obelisk_hold_seconds: float = 12.0
-@export var obelisk_radius: float = 3.0
+# The ONE authoritative circle radius (metres, horizontal): placement
+# clearance, the visible ring/disc, the hold's "inside" test and the
+# ObeliskZoneField pursuit slow all read this sanitized value.
+@export var obelisk_radius: float = 4.5
 @export var obelisk_distance: float = 12.0
 @export var obelisk_elites: Array[EnemyDefinition] = []
 # Guardian health = base x the director's real-time health curve x the elite
@@ -107,7 +114,7 @@ func sanitized() -> TimedEventSchedule:
 	copy.ring_enemy = ring_enemy
 	copy.obelisk_seconds = _finite_clamp(obelisk_seconds, 1.0, 3600.0, 150.0)
 	copy.obelisk_hold_seconds = _finite_clamp(obelisk_hold_seconds, 1.0, 60.0, 12.0)
-	copy.obelisk_radius = _finite_clamp(obelisk_radius, 1.5, 6.0, 3.0)
+	copy.obelisk_radius = _finite_clamp(obelisk_radius, 1.5, 6.0, 4.5)
 	copy.obelisk_distance = _finite_clamp(obelisk_distance, 6.0, 30.0, 12.0)
 	for definition in obelisk_elites:
 		if definition != null and not definition.is_boss_definition() and copy.obelisk_elites.size() < MAX_ELITES:

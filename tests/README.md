@@ -60,6 +60,7 @@ All of these use `--headless --audio-driver Dummy`:
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/resonance_item_pickups.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/upgrade_readability.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/level_up_rerolls.gd
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/obelisk_zone.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/validation/combat_identity_validation.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/validation/presentation_validation.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/validation/controls_rumble_validation.gd
@@ -94,6 +95,7 @@ All of these use `--headless --audio-driver Dummy`:
 | `regression/resonance_item_pickups.gd` | `RESONANCE ITEM PICKUPS checks=N failures=M` |
 | `regression/upgrade_readability.gd` | `UPGRADE READABILITY checks=N failures=M` |
 | `regression/level_up_rerolls.gd` | `LEVEL-UP REROLLS checks=N failures=M` |
+| `regression/obelisk_zone.gd` | `OBELISK ZONE checks=N failures=M` |
 | `validation/combat_identity_validation.gd` | `COMBAT IDENTITY VALIDATION checks=N failures=M` |
 | `validation/presentation_validation.gd` | `PRESENTATION VALIDATION passed=N failed=M` |
 | `validation/controls_rumble_validation.gd` | `CONTROLS RUMBLE VALIDATION passed=N failed=M` |
@@ -177,7 +179,10 @@ Run these without `--headless`. Captures go to `res://tests/output/<suite>/` (gi
 <godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/resonance_item_pickups_visual.gd [-- --out=<folder>]
 <godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/upgrade_readability_visual.gd [-- --out=<folder>]
 <godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/level_up_rerolls_visual.gd [-- --out=<folder>]
+<godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/obelisk_zone_visual.gd [-- --out=<folder>]
 ```
+
+`obelisk_zone_visual.gd` renders the 4.5 m Cursed Obelisk circle over real, paused Timed Survival arenas (fixed seeds, explicit `advance_frame` steps only) in English, German, Polish and the long developer pseudo locale (`en_XA`) at 1280x720, 1920x1080 and 640x480 (24 captures): `inside-<locale>-<size>` (the Desert Reaper inside the circle with a 6.0 / 12 s hold, two Walkers inside and a Walker, a Scarab and a Jackal outside on clear sand) and `outside-<locale>-<size>` (the player stepped out: reset toast, distance objective, OBELISK arrow). Each capture checks the 4.5 m ring and disc, the marker on the ground ray hit, the active zone and every placed enemy's pursuit factor (0.7 outside only while the player is inside), and that the objective line, the hold bar and the toast are visible, inside the viewport and not truncated; an informational line counts ring samples on screen. HUD checks run on a settled layout (after the engine's deferred minimum-size/container pass, as before every drawn frame; the pre-layout line state is printed for reference only): every wrapped objective line fits (`get_visible_line_count() >= get_line_count()`), the label is as tall as its combined minimum size, an independent `TextParagraph` shaping of the same text at the label's content width fits the allocated height, the label lies inside the side panel, and every other visible side-panel row ends above or starts below it. It prints `OBELISK ZONE VISUAL captures=N issues=M` and exits 1 when an issue was found.
 
 `resonance_item_pickups_visual.gd` captures, over real paused arenas with fixed seeds and explicitly placed items (no combat or loot RNG): Resonance with three Mutation Shards, an ordinary Cure, a reward (boss-source) Cure and a gland at 4.5 - 6.5 m before, during (three fixed steps: every item mid-flight with its pixel shadow) and after the pull (`mixed_before.png`, `mixed_during.png`, `mixed_after.png`, everything collected through the normal paths); a full healthy pouch where shards and the gland fly but both Cures stay (`full_before.png`, `full_during.png`, `full_after.png`); a flight frozen behind the pause menu (`paused.png`) and the buff expiring mid-flight (`expired.png`). Every capture prints its real counters (`info:` lines) and every claim is asserted, headless too. It prints `RESONANCE ITEM PICKUPS VISUAL captures=N checks=N failures=M`.
 
@@ -198,7 +203,7 @@ Per-actor `route #i` lines print the history. A second scene renders 240 Walkers
 
 `mutation_shards_visual.gd` captures the Mutation Shards over real arenas (fixed seeds, paused tree, fixed steps): the four value tiers beside a Cure pickup (`tiers.png`), twelve neighbouring kills merged into one 60 XP mass (`merged.png`), a proximity pickup in flight (`attract.png`), the surface before travel (`surface.png`), the Cistern after travel drawing only its own shard (`cistern.png`) and the secured Timed finale sweep in flight (`finale.png`). Headless it runs its checks without captures. It prints `MUTATION SHARDS VISUAL captures=N checks=N failures=M`.
 
-`hud_layout_visual.gd` captures the HUD notification layout over a real, paused Timed Survival arena: the obelisk toast beside the Desert Reaper's panel, the finale toast with the SECURED panel (keyboard and PlayStation glyphs), and a stress stack (boss bar, relocation banner, ring banner, multiline chest toast and an achievement notice) in English, German and Polish at 1280x720, 1920x1080 and 640x480. It prints `HUD LAYOUT VISUAL captures=N`.
+`hud_layout_visual.gd` captures the HUD notification layout over a real, paused Timed Survival arena (the 4.5 m obelisk circle itself is rendered by `obelisk_zone_visual.gd`): the obelisk toast beside the Desert Reaper's panel, the finale toast with the SECURED panel (keyboard and PlayStation glyphs), and a stress stack (boss bar, relocation banner, ring banner, multiline chest toast and an achievement notice) in English, German and Polish at 1280x720, 1920x1080 and 640x480. It prints `HUD LAYOUT VISUAL captures=N`.
 
 `combat_identity_visual.gd` captures the Carrion Vulture (airborne, warning lane and circle, dive, strike, grounded recovery), the Burrowing Scorpion (surface, tunnel trace and marker, warning, emerge, windup, strike, recovery), the Forgotten Shelter in the world, and both identity cards in English, German, Polish and the pseudo locale at 1280x720 and 640x480. It prints `COMBAT IDENTITY VISUAL captures=N`.
 
@@ -395,6 +400,47 @@ clock only bounds a hung engine.
 ```
 
 Expected summary: `TIMED SURVIVAL EVENTS checks=N failures=0`.
+
+## Obelisk zone regression
+
+`tests/regression/obelisk_zone.gd` (headless, all four persistence leases,
+SHA-256 comparison of the real input/locale/audio/progress files) covers the
+4.5 m Cursed Obelisk circle and its pursuit slow (`ObeliskZoneField`,
+`scripts/timed/obelisk_zone_field.gd`): the authoritative radius (shipped
+data, script default, non-finite fallback, unchanged 6 m bound) with the hold,
+guardians, refills, distance and start unchanged; the exact 0.7 factor;
+horizontal, boundary-inclusive inclusion (diagonal, height ignored); the field
+model (player and enemy just inside / on the boundary / just outside, 1000
+repeated queries never compound, five enemies independently, every
+non-PLAYING flow state, SECURED and RESULT, deactivate/reactivate, dispose, a
+freed player); a source scan (the field owns no node, timer, Area3D, scan or
+RNG; `movement_speed` is written in one place; bosses never read the slowed
+speed); REAL enemies in a sandbox (real floor, player and physics): exact
+boundaries, several walkers over many steps, an enemy crossing into the
+circle, the player leaving and re-entering, pause freezing bodies with the
+first resumed step reading the current state, elite/data-cap/Runner/Tank/
+Bloated composition, the Scarab weave shape, Jackal APPROACH slowed while its
+orbit, telegraph clock and charge match a field-less twin, Vulture APPROACH
+slowed while orbit, warning and committed dive match a twin, Scorpion SURFACE,
+knockback and body shoves added unchanged, a real cactus detour at the slowed
+speed (never faster), Dune Abomination and Thirsting Saint exempt; and real
+Timed arenas: one field bound to every spawn (none in Endless, cap 240), the
+field active exactly while the marker shows, 4.5 m ring/disc/cylinder
+clearance probe, the marker on the ground, a real cactus 0.1 m inside the
+circle blocks placement and 0.2 m outside does not, real walkers inside (2.0)
+and outside (1.4), pause menu and upgrade choice grant nothing and resume
+correctly, no RNG draw and no new node, area context change and far
+teleport, hold at 4.4 m charges and 4.6 m resets, hold/zone boundary
+agreement, 11.9 s is not enough, the zone closes in the completion frame (no
+invisible protection), unslowed guardians and exactly ONE chest, and a
+defeat, the finale (boss exempt even under an active field) and Restart
+(old field disposed) leave nothing behind.
+
+```
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/obelisk_zone.gd
+```
+
+Expected summary: `OBELISK ZONE checks=N failures=0`.
 
 ## Five-skill build regression
 

@@ -96,6 +96,8 @@ extends CharacterBody3D
 #   accepts_body_shove()                   may a walking push move it now?
 #   _terrain_steering_kind()               may THIS step's locomotion steer
 #                                          around scenery? (TERRAIN STEERING)
+#   _pursuit_field_exempt()                never slowed by the obelisk zone
+#                                          (OBELISK ZONE PURSUIT; bosses)
 # Knockback, bleed, body collisions and shoves, the Sand Step phasing,
 # distance cleanup, hit flash and the death squash stay here, so they work
 # for every variant. The boss (scripts/enemies/dune_abomination.gd) is such a
@@ -158,6 +160,24 @@ extends CharacterBody3D
 # Contacts are only judged on the floor, without knockback, shove or a pending
 # overlap release, and never next to the player. The state object is created
 # lazily on the first real scenery stall and released on death/exit.
+#
+# OBELISK ZONE PURSUIT (Timed Survival; scripts/timed/obelisk_zone_field.gd)
+# The SpawnDirector binds the run's ONE ObeliskZoneField before add_child
+# (bind_pursuit_field; null in Endless, hand-placed scenes and plain tests).
+# pursuit_speed() = movement_speed (already capped at MAX_PURSUIT_SPEED) x
+# pursuit_factor(); the factor is recomputed on every call from the CURRENT
+# player and body positions (two squared horizontal distances): exactly 0.7
+# while the circle is shown, the flow is PLAYING, the player stands inside and
+# this body stands outside; otherwise exactly 1.0. movement_speed itself is
+# never written, nothing is stored per body, so nothing compounds or lingers.
+# Only ORDINARY CHASE branches call pursuit_speed(): the shared straight
+# chase (Walker, Runner, Tank, Bloated), the Scarab weave (the shape is
+# normalized first, then scaled), Jackal APPROACH, Vulture APPROACH (flight)
+# and Scorpion SURFACE walking. Orbits (Jackal/Vulture CIRCLE), telegraphs,
+# charges, dives, tunnels, strikes, recoveries, knockback, body shoves and
+# every clock keep their own speeds. Bosses are exempt (_pursuit_field_exempt).
+# The slowed vector then follows the usual order: terrain steer (keeps its
+# length) -> shove/knockback added unchanged -> move_and_slide.
 #
 # HAZARD REQUESTS
 # hazard_requested(definition, position) asks the run for a ground hazard
@@ -273,6 +293,9 @@ var crowd_wakes := 0
 # the run's (SpawnDirector.bind_terrain_budget); null = a private bound.
 var terrain_budget: TerrainSteeringBudget = null
 var _terrain: TerrainSteering = null
+
+# OBELISK ZONE PURSUIT (see the header section of the same name).
+var pursuit_field: ObeliskZoneField = null
 
 # The contact Area3D, resolved once. The contact judge polls
 # is_touching_player() on every live enemy every physics step while the player
@@ -728,8 +751,32 @@ func get_hit_radius_bonus() -> float:
 func _behavior_velocity(_delta: float, to_player: Vector3) -> Vector3:
 	# Hook: desired horizontal velocity. The shared chaser walks straight at
 	# the player (a zero vector normalizes to zero, so standing on top of the
-	# player is safe).
-	return to_player.normalized() * movement_speed
+	# player is safe). Ordinary chase: OBELISK ZONE PURSUIT applies.
+	return to_player.normalized() * pursuit_speed()
+
+
+# --------------------------------------------------- obelisk zone pursuit --
+
+func bind_pursuit_field(field: ObeliskZoneField) -> void:
+	# Called by SpawnDirector BEFORE add_child() (Timed Survival only).
+	pursuit_field = field
+
+
+func pursuit_speed() -> float:
+	# The ordinary chase speed of THIS step (see OBELISK ZONE PURSUIT).
+	return movement_speed * pursuit_factor()
+
+
+func pursuit_factor() -> float:
+	# Exactly 1.0 or ObeliskZoneField.SLOW_FACTOR, from current positions.
+	if pursuit_field == null or _pursuit_field_exempt():
+		return 1.0
+	return pursuit_field.pursuit_factor_at(global_position)
+
+
+func _pursuit_field_exempt() -> bool:
+	# Hook: true for bodies the obelisk zone must never slow (bosses).
+	return false
 
 
 func _after_move(_delta: float) -> void:

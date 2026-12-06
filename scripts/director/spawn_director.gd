@@ -74,6 +74,9 @@ extends Node
 # Like boss pressure, every change discards the bank, tick phase and planned
 # pick, so releasing a hold can never spend a saved-up burst. Boss pressure
 # and timeline pressure combine (the smaller income wins).
+# The controller also sets ONE pursuit_field (set_pursuit_field) that this
+# node binds to every new enemy (bind_pursuit_field), like the terrain budget.
+# It never changes arrivals, weights, RNG draws or caps.
 #
 # PROTECTED ACTORS
 # An enemy with is_event_protected (a required Timed obelisk guardian) is
@@ -188,6 +191,11 @@ var attack_budget := SpecialistAttackBudget.new()
 # TERRAIN STEERING). Handed to every enemy with bind_terrain_budget() before
 # it enters the tree; it lives exactly as long as this director (one run).
 var terrain_budget := TERRAIN_BUDGET.new()
+# Timed Survival's run-owned Cursed Obelisk pursuit context (null in Endless
+# and in plain test arenas). Set ONCE by TimedEventController.setup() and
+# handed to every enemy with bind_pursuit_field() before it enters the tree.
+# See scripts/timed/obelisk_zone_field.gd.
+var pursuit_field: ObeliskZoneField = null
 
 # See AREAS: empty rect = unbounded.
 var area_bounds: Rect2 = Rect2()
@@ -288,6 +296,12 @@ func set_event_pressure(active: bool, income_scale: float = 1.0, live_cap: int =
 	event_income_scale = clampf(income_scale, 0.0, 1.0) if is_finite(income_scale) else 1.0
 	event_live_cap = clampi(live_cap, 1, DirectorRules.HARD_MAX_LIVE_ENEMIES)
 	event_reserved_slots = clampi(reserved_slots, 0, 4)
+
+
+func set_pursuit_field(field: ObeliskZoneField) -> void:
+	# See pursuit_field. Enemies spawned from now on receive it; it carries no
+	# effect until its owner activates it, so binding early changes nothing.
+	pursuit_field = field
 
 
 func set_timeline_pressure(hold: bool, income_scale: float = 1.0) -> void:
@@ -564,6 +578,9 @@ func _add_enemy(enemy: Node3D, spawn_position: Vector3) -> void:
 	# Every enemy shares the run's terrain-steering probe budget.
 	if enemy.has_method("bind_terrain_budget"):
 		enemy.bind_terrain_budget(terrain_budget)
+	# Timed Survival: the obelisk pursuit context (inert until the circle shows).
+	if pursuit_field != null and enemy.has_method("bind_pursuit_field"):
+		enemy.bind_pursuit_field(pursuit_field)
 	enemy_spawned.emit(enemy)
 	var definition: EnemyDefinition = enemy.definition
 	var id: StringName = definition.id if definition != null else &"walker"

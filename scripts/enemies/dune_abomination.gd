@@ -228,6 +228,14 @@ func _is_despawn_exempt() -> bool:
 	return true
 
 
+func _pursuit_field_exempt() -> bool:
+	# enemy.gd OBELISK ZONE PURSUIT: a boss (and the Thirsting Saint, which
+	# extends this script) is never slowed. Its approach uses its own
+	# approach/catch-up speeds and never calls pursuit_speed(); this keeps a
+	# future call from inheriting the slow by accident.
+	return true
+
+
 func set_arena_bounds(bounds: Rect2) -> void:
 	# See BOUNDED ROOMS.
 	arena_bounds = bounds

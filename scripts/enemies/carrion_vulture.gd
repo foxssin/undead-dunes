@@ -140,16 +140,19 @@ func _behavior_velocity(delta: float, to_player: Vector3) -> Vector3:
 	# Called by Enemy._physics_process (never while paused).
 	tick_clocks(delta)
 	var distance := to_player.length()
+	# APPROACH flight is ordinary chase (enemy.gd OBELISK ZONE PURSUIT); the
+	# orbit, the warning hover and the committed DIVE (moved along its lane in
+	# _after_move) never read pursuit_speed().
 	match state:
 		VultureState.APPROACH:
 			if distance <= dive.orbit_radius + 0.8:
 				_set_state(VultureState.CIRCLE)
 				return _orbit_velocity(to_player, distance)
-			return to_player.normalized() * movement_speed
+			return to_player.normalized() * pursuit_speed()
 		VultureState.CIRCLE:
 			if distance > dive.orbit_radius + 5.0:
 				_set_state(VultureState.APPROACH)
-				return to_player.normalized() * movement_speed
+				return to_player.normalized() * pursuit_speed()
 			if state_time >= circle_duration and try_begin_warning(distance):
 				_start_warning(to_player)
 				return Vector3.ZERO
