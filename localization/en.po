@@ -3117,3 +3117,59 @@ msgstr "{ultimate} {input:ultimate}: READY"
 
 msgid "{ultimate}: ACTIVE {seconds}s"
 msgstr "{ultimate}: ACTIVE {seconds}s"
+
+#. Loadout and Mastery modal.
+msgid "Loadout & Mastery"
+msgstr "Loadout & Mastery"
+
+#. Loadout and Mastery modal.
+msgid "ULTIMATE"
+msgstr "ULTIMATE"
+
+#. Loadout and Mastery modal.
+msgid "CHARACTER MASTERY"
+msgstr "CHARACTER MASTERY"
+
+#. Loadout and Mastery modal.
+msgid "MASTERY REWARDS"
+msgstr "MASTERY REWARDS"
+
+#. Loadout and Mastery modal.
+msgid "Rewards 1–15 · Scroll to explore"
+msgstr "Rewards 1–15 · Scroll to explore"
+
+#. Loadout and Mastery modal.
+msgid "Mastery stat bonuses"
+msgstr "Mastery stat bonuses"
+
+#. Loadout and Mastery modal.
+msgid "No stat bonuses yet. Ultimate unlocks remain active."
+msgstr "No stat bonuses yet. Ultimate unlocks remain active."
+
+#. Loadout and Mastery modal.
+msgid "Changes apply to your next run."
+msgstr "Changes apply to your next run."
+
+#. Loadout and Mastery modal.
+msgid "Done"
+msgstr "Done"
+
+#. Loadout and Mastery modal.
+msgid "Close"
+msgstr "Close"
+
+#. Loadout and Mastery modal.
+msgid "Reward placeholder"
+msgstr "Reward placeholder"
+
+#. Loadout and Mastery modal.
+msgid "Level reached"
+msgstr "Level reached"
+
+#. Loadout and Mastery modal.
+msgid "Not reached"
+msgstr "Not reached"
+
+#. Loadout and Mastery modal.
+msgid "{ultimate} · Mastery level {level}"
+msgstr "{ultimate} · Mastery level {level}"

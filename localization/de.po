@@ -2945,3 +2945,59 @@ msgstr "{ultimate} {input:ultimate}: BEREIT"
 
 msgid "{ultimate}: ACTIVE {seconds}s"
 msgstr "{ultimate}: AKTIV {seconds} s"
+
+#. Loadout and Mastery modal.
+msgid "Loadout & Mastery"
+msgstr "Ausrüstung & Meisterschaft"
+
+#. Loadout and Mastery modal.
+msgid "ULTIMATE"
+msgstr "ULTIMATE"
+
+#. Loadout and Mastery modal.
+msgid "CHARACTER MASTERY"
+msgstr "CHARAKTER-MEISTERSCHAFT"
+
+#. Loadout and Mastery modal.
+msgid "MASTERY REWARDS"
+msgstr "MEISTERSCHAFTSBELOHNUNGEN"
+
+#. Loadout and Mastery modal.
+msgid "Rewards 1–15 · Scroll to explore"
+msgstr "Belohnungen 1–15 · Zum Ansehen scrollen"
+
+#. Loadout and Mastery modal.
+msgid "Mastery stat bonuses"
+msgstr "Meisterschafts-Stat-Boni"
+
+#. Loadout and Mastery modal.
+msgid "No stat bonuses yet. Ultimate unlocks remain active."
+msgstr "Noch keine Stat-Boni. Ultimate-Freischaltungen bleiben aktiv."
+
+#. Loadout and Mastery modal.
+msgid "Changes apply to your next run."
+msgstr "Änderungen gelten für deinen nächsten Run."
+
+#. Loadout and Mastery modal.
+msgid "Done"
+msgstr "Fertig"
+
+#. Loadout and Mastery modal.
+msgid "Close"
+msgstr "Schließen"
+
+#. Loadout and Mastery modal.
+msgid "Reward placeholder"
+msgstr "Belohnung folgt"
+
+#. Loadout and Mastery modal.
+msgid "Level reached"
+msgstr "Level erreicht"
+
+#. Loadout and Mastery modal.
+msgid "Not reached"
+msgstr "Noch nicht erreicht"
+
+#. Loadout and Mastery modal.
+msgid "{ultimate} · Mastery level {level}"
+msgstr "{ultimate} · Meisterschaftslevel {level}"

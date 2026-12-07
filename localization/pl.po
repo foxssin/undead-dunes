@@ -2945,3 +2945,59 @@ msgstr "{ultimate} {input:ultimate}: GOTOWA"
 
 msgid "{ultimate}: ACTIVE {seconds}s"
 msgstr "{ultimate}: AKTYWNA {seconds} s"
+
+#. Loadout and Mastery modal.
+msgid "Loadout & Mastery"
+msgstr "Wyposażenie i mistrzostwo"
+
+#. Loadout and Mastery modal.
+msgid "ULTIMATE"
+msgstr "ZDOLNOŚĆ SPECJALNA"
+
+#. Loadout and Mastery modal.
+msgid "CHARACTER MASTERY"
+msgstr "MISTRZOSTWO POSTACI"
+
+#. Loadout and Mastery modal.
+msgid "MASTERY REWARDS"
+msgstr "NAGRODY MISTRZOSTWA"
+
+#. Loadout and Mastery modal.
+msgid "Rewards 1–15 · Scroll to explore"
+msgstr "Nagrody 1–15 · Przewiń, aby zobaczyć"
+
+#. Loadout and Mastery modal.
+msgid "Mastery stat bonuses"
+msgstr "Premie do statystyk z mistrzostwa"
+
+#. Loadout and Mastery modal.
+msgid "No stat bonuses yet. Ultimate unlocks remain active."
+msgstr "Brak premii do statystyk. Odblokowane zdolności pozostają dostępne."
+
+#. Loadout and Mastery modal.
+msgid "Changes apply to your next run."
+msgstr "Zmiany dotyczą następnej rozgrywki."
+
+#. Loadout and Mastery modal.
+msgid "Done"
+msgstr "Gotowe"
+
+#. Loadout and Mastery modal.
+msgid "Close"
+msgstr "Zamknij"
+
+#. Loadout and Mastery modal.
+msgid "Reward placeholder"
+msgstr "Nagroda w przygotowaniu"
+
+#. Loadout and Mastery modal.
+msgid "Level reached"
+msgstr "Poziom osiągnięty"
+
+#. Loadout and Mastery modal.
+msgid "Not reached"
+msgstr "Jeszcze nie osiągnięto"
+
+#. Loadout and Mastery modal.
+msgid "{ultimate} · Mastery level {level}"
+msgstr "{ultimate} · Poziom mistrzostwa {level}"

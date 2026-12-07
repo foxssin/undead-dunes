@@ -10,3 +10,7 @@
 !/docs/META_PROGRESSION.md
 # Generated test output (screenshots, temporary settings fixtures).
 /tests/output/
+
+# Permanent Ultimate and loadout documentation belongs in commits.
+!/docs/ULTIMATES.md
+!/docs/LOADOUT_MASTERY_MODAL.md

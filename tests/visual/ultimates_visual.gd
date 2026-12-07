@@ -212,21 +212,24 @@ func _select_scene(locale: String, size: Vector2i) -> void:
 	change_scene_to_file(SELECT_SCENE)
 	await frames(6)
 	var select: Control = current_scene
+	select.call("_open_loadout")
+	await frames(6)
+	var dialog: Control = select.loadout_modal
 	var name := "select-%s-%dx%d" % [locale, size.x, size.y]
 	check(select.selected_ultimate == &"sun_lance", "%s: the unlocked request is selected" % name)
 	check(select.ultimate_buttons.size() == 3, "%s: No Ultimate + two options" % name)
 	var locked: Button = select.ultimate_buttons[2]
 	locked.grab_focus()
 	await frames(3)
-	var info: String = select.ultimate_info.text
+	var info: String = dialog.option_details[2].text
 	check(not info.is_empty() and not info.contains("{"), "%s: the info line is resolved" % name)
 	check(info.begins_with(LocText.tr_format("Locked. {hint}", {"hint": ""}).strip_edges()),
 		"%s: the focused locked option shows its lock state first" % name)
 	check(info.contains("5"), "%s: the hint names mastery level 5 (%s)" % [name, info.replace("\n", " | ")])
-	check(String(locked.text).contains(LocText.translate("Gravity Core")), "%s: the locked option is labelled" % name)
-	check(String(select.mastery_label.text).begins_with(LocText.tr_format("Mastery level {level} / {max}", {"level": 3, "max": 15}))
-		and not String(select.mastery_label.text).contains("{"), "%s: 420 XP shows mastery level 3 / 15 (%s)" % [name, select.mastery_label.text])
-	check(inside(select.ultimate_panel), "%s: the loadout panel lies inside the visible rect" % name)
+	check(String(dialog.option_labels[2].text).contains(LocText.translate("Gravity Core")), "%s: the locked option is labelled" % name)
+	check(String(dialog.mastery_label.text).begins_with(LocText.tr_format("Mastery level {level} / {max}", {"level": 3, "max": 15}))
+		and not String(dialog.mastery_label.text).contains("{"), "%s: 420 XP shows mastery level 3 / 15 (%s)" % [name, dialog.mastery_label.text])
+	check(inside(dialog.panel), "%s: the modal lies inside the visible rect" % name)
 	for button in select.ultimate_buttons:
 		check(inside(button), "%s: option %s inside the visible rect" % [name, String(button.name)])
 	check(inside(select.play_button) and inside(select.back_button), "%s: Play and Back stay reachable" % name)

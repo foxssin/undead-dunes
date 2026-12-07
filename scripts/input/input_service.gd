@@ -86,6 +86,8 @@ const PROMPT_AIM := &"aim"
 const PROMPT_NAVIGATE := &"navigate"
 const PROMPT_CONFIRM := &"menu_confirm"
 const PROMPT_BACK := &"menu_back"
+# Fixed menu-only shortcut; never participates in gameplay rebinding.
+const PROMPT_LOADOUT := &"menu_loadout"
 # Thresholds (see the header).
 const PAD_ACTIVATION := 0.5
 const AIM_ACTIVATION_MIN := 0.35
@@ -455,6 +457,8 @@ func get_action_prompt(action: StringName, force_pad: int = -1) -> Dictionary:
 			return PromptCatalog.composite_prompt("Arrows", "Arrow keys", "keyboard", "key")
 		PROMPT_CONFIRM:
 			return get_action_prompt(&"ui_accept", 1 if pad else 0)
+		PROMPT_LOADOUT:
+			return PromptCatalog.pad_button_prompt(family, JOY_BUTTON_X) if pad else PromptCatalog.key_prompt(KEY_M)
 		PROMPT_BACK:
 			return get_action_prompt(&"ui_cancel", 1 if pad else 0)
 	if not InputMap.has_action(action):
