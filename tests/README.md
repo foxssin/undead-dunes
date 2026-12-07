@@ -1,5 +1,23 @@
 # Tests
 
+## Desert Dunes Balance (pacing and combination review; fixtures only)
+
+Four suites back `docs/DESERT_DUNES_BALANCE_REPORT.md`. Same lease/SHA-256/section/exit-code conventions as the Pursuer suites. They measure and pin contracts. They are NOT a balance verdict and tune nothing. Measurement lines (`CLOCK`, `PAIR`, `LATE`, `MIX`, `BUDGET`, `HAZARD`, `GRAVITY`, `MATRIX`, `LOAD`) are information for the coordinator and are never asserted.
+
+```
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/desert_dunes_balance_models.gd
+<godot_console.exe> --headless --path . --audio-driver Dummy --fixed-fps 60 --script res://tests/regression/desert_dunes_balance_gameplay.gd
+<godot_console.exe> --headless --path . --audio-driver Dummy --fixed-fps 60 --script res://tests/regression/desert_dunes_balance_load.gd
+<godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/desert_dunes_balance_visual.gd -- --out=<folder>
+```
+
+| Suite | Sections (minimum checks) | Summary |
+|---|---|---|
+| `regression/desert_dunes_balance_models.gd` (pure: pacing vs real clock per mode, paired introductions, late-mix shares, seeded mix with a SYNTHETIC attrition hypothesis, concurrency/hazard limits, purity scan) | clocks 50, pairs 13, late_mix 26, mix 28, limits 17, purity 7 | `DESERT DUNES BALANCE MODELS checks=N failures=0 sections=6/6` |
+| `regression/desert_dunes_balance_gameplay.gd` (real arenas: clocks in 3 modes, Tank+Scorpion / Bloated+Vulture, shared budget + Jackals + Survive 5 Min ring, clustered Bloated deaths vs boss markers / Pursuer ring / Gravity Core, 3 characters x NONE/slot 1/slot 2 + timed-mode rows) | clocks 43, pairs 13, budget 14, hazards 27, matrix 89 | `DESERT DUNES BALANCE GAMEPLAY checks=N failures=0 sections=5/5` |
+| `regression/desert_dunes_balance_load.gd` (one bounded 30 s scenario: a 232-actor late-mix crowd + 8-Bloated bursts; wall time and engine busy time per step, NOT CPU time, not a full-run benchmark) | load 12 | `DESERT DUNES BALANCE LOAD checks=N failures=0 sections=1/1` |
+| `visual/desert_dunes_balance_visual.gd` (real scenes; PNGs only with a rendering device) | captures 15; 10 captures | `DESERT DUNES BALANCE VISUAL captures=10 checks=N failures=0 sections=1/1` (captures=0 headless) |
+
 ## Survive 15 Min (Survival15 package: mode id 2, list timeline, two midbosses, Pursuer finale)
 
 Two suites cover the package (details: `docs/SURVIVAL_15_IMPLEMENTATION_REPORT.md`). Same lease/SHA-256/section/exit-code conventions as the Pursuer suites: all four persistence leases before the first scene, every progress lease a `MemoryProfileStore`, autoloads fetched from `/root`, `SECTION <name>` markers with `SECTION <name> checks=N` totals, a section below its minimum fails as `FAIL: SECTION INCOMPLETE`, exit 1 unless every section completed with zero failures. The models suite is pure (no scene, no autoload identifier; checked by a source scan).
