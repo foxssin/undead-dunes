@@ -43,6 +43,24 @@ extends Resource
 # frame comes (a debug clock jump) is MISSED, never caught up; at most ONE
 # event starts per frame. Events at or after the finale time never start.
 # Tests may build their own instance with other times (no new menu mode).
+#
+# LIST TIMELINE (Survival15 package; Survive 15 Min,
+# data/run/survival15_timed_events.tres): a non-empty `entries` list
+# (TimedEventEntry) replaces the three fixed events. The per-kind fields above
+# stay the DEFAULTS each entry may override (ring_count, Vulture subwaves ...).
+# Additional list-only rules (read by TimedEventModel/TimedEventController):
+#   after_boss_delay_seconds  an event that becomes due while a boss event
+#                             (warning/fight) runs waits until that boss ended
+#                             plus this many ACTIVE seconds (15)
+#   boss_guard_seconds        a combat event never STARTS within this many
+#                             seconds before the next boss is due; it is
+#                             skipped visibly instead of stacked unwarned (30)
+#   ring_reserve_wait_seconds a ring starts only with a FULL SpawnDirector
+#                             reservation of its Runners; it waits at most
+#                             this long, then it is skipped visibly (4)
+#   boss_hold_for_cohort      a live guardian cohort holds the start of every
+#                             NEW boss event (BossDirector start hold)
+# An empty list keeps every Survive 5 Min behaviour exactly as shipped.
 # ---------------------------------------------------------------------------
 
 @export_group("Runner ring")
@@ -90,6 +108,13 @@ extends Resource
 @export_group("Safety")
 @export var late_grace_seconds: float = 10.0
 
+@export_group("List timeline")
+@export var entries: Array[TimedEventEntry] = []
+@export var after_boss_delay_seconds: float = 15.0
+@export var boss_guard_seconds: float = 30.0
+@export var ring_reserve_wait_seconds: float = 4.0
+@export var boss_hold_for_cohort: bool = false
+
 # Absolute bounds (independent of data).
 const MAX_RING_COUNT := 24
 const MAX_RING_BATCH := 8
@@ -99,6 +124,12 @@ const MAX_REPLACEMENTS := 6
 const MAX_SUBWAVES := 6
 const MAX_PER_SUBWAVE := 3
 const MAX_VULTURES_ALIVE := 8
+const MAX_ENTRIES := 16
+
+
+func is_list() -> bool:
+	# See LIST TIMELINE.
+	return not entries.is_empty()
 
 
 func sanitized() -> TimedEventSchedule:
@@ -132,7 +163,27 @@ func sanitized() -> TimedEventSchedule:
 	copy.vulture_income_scale = _finite_clamp(vulture_income_scale, 0.0, 1.0, 0.5)
 	copy.vulture_enemy = vulture_enemy
 	copy.late_grace_seconds = _finite_clamp(late_grace_seconds, 0.5, 60.0, 10.0)
+	# LIST TIMELINE: unique ids only (a duplicate id is dropped, never merged),
+	# bounded count, sorted by time (stable for equal times).
+	var seen := {}
+	for source in entries:
+		if source == null or source.id == &"" or seen.has(source.id) or copy.entries.size() >= MAX_ENTRIES:
+			continue
+		seen[source.id] = true
+		copy.entries.append(source.sanitized_copy(MAX_RING_COUNT, MAX_SUBWAVES, MAX_PER_SUBWAVE, MAX_VULTURES_ALIVE))
+	copy.entries.sort_custom(func(a: TimedEventEntry, b: TimedEventEntry) -> bool: return a.time < b.time)
+	copy.after_boss_delay_seconds = _finite_clamp(after_boss_delay_seconds, 0.0, 120.0, 15.0)
+	copy.boss_guard_seconds = _finite_clamp(boss_guard_seconds, 0.0, 120.0, 30.0)
+	copy.ring_reserve_wait_seconds = _finite_clamp(ring_reserve_wait_seconds, 0.5, 30.0, 4.0)
+	copy.boss_hold_for_cohort = boss_hold_for_cohort
 	return copy
+
+
+func entry_for(id: StringName) -> TimedEventEntry:
+	for candidate in entries:
+		if candidate.id == id:
+			return candidate
+	return null
 
 
 func elite_count() -> int:

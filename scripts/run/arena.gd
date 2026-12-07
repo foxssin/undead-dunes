@@ -130,6 +130,20 @@ extends Node3D
 # No other script compares mode ids. Endless keeps every event and composes
 # no TimedEventController.
 #
+# SURVIVE 15 MIN (RunModePolicy MODE_SURVIVAL_15; Survival15 package)
+# The SAME owners, configured by explicit policy flags: is_survival is the
+# policy's timed_victory (timer AND finale), survival_duration becomes 900,
+# the director clock runs at x1, the TimedEventController runs the LIST
+# timeline (timed_schedule_15), the BossDirector gets the midboss plan
+# (apply_survival_plan: normal midboss at300, escalated midboss at600, latest
+# start 13:30) and arms the Gravebound Pursuer as the FINALE. Every frame the
+# timeline's live guardian cohort is handed to BossDirector.set_start_hold.
+# Midboss kills reserve their chest (1 level + earned Cure, no Insight); the
+# finale kill runs _on_finale_hunter_defeated (secure -> ONE finale chest ->
+# the verified hunter fact, i.e. the existing Necropolis path). A finale that
+# can never begin ends the run visibly WITHOUT a victory
+# (FINALE_UNAVAILABLE_CAUSE). The progress mode is &"survival15".
+#
 # SURVIVAL VICTORY
 # Victory needs BOTH elapsed_time >= survival_duration AND the scheduled
 # Survival boss defeated (BossSchedule.survival_requirement_met). Timed
@@ -265,6 +279,9 @@ const FINALE_CHEST_SOURCE := &"timed_finale"
 # chests, map features and generic chest requests) is unaffected and keeps its
 # own, unqualified rewards.
 const SCHEDULED_BOSS_CHEST_LEVELS := 1
+# SURVIVE 15 MIN: the result cause of the technical end when the finale can
+# never begin (no victory, nothing invented).
+const FINALE_UNAVAILABLE_CAUSE := &"finale_unavailable"
 
 # Survival requires at least this many active gameplay seconds AND the finale
 # boss defeated. The menu advertises five minutes, so keep 300 for builds.
@@ -303,6 +320,9 @@ const SCHEDULED_BOSS_CHEST_LEVELS := 1
 # The authored Timed Survival timeline (read-only; the controller sanitizes a
 # copy). Validation may assign an instance with other times.
 @export var timed_schedule: TimedEventSchedule = preload("res://data/run/standard_timed_events.tres")
+# Survive 15 Min's LIST timeline (RunModePolicy.timeline = survival15;
+# read-only, sanitized copy in the controller).
+@export var timed_schedule_15: TimedEventSchedule = preload("res://data/run/survival15_timed_events.tres")
 
 @onready var player: CharacterBody3D = $Player
 @onready var camera: Camera3D = $Player/Camera3D
@@ -458,8 +478,13 @@ func _ready() -> void:
 	# Player._ready() already applied the persistent character choice. Run
 	# statistics, ranks and models are local and reset by a scene reload.
 	run_state = RunState.new(run_rules)
-	is_survival = RunSession.selected_mode == RunSession.Mode.SURVIVAL
 	mode_policy = RunModePolicy.for_mode(RunSession.selected_mode)
+	# The Arena's survival flag means "a timed victory" (timer AND finale):
+	# Survive 5 Min and Survive 15 Min. Everything mode-specific below reads
+	# explicit policy flags (see RUN MODE POLICY / SURVIVE 15 MIN).
+	is_survival = mode_policy.timed_victory
+	if mode_policy.survival_seconds > 0.0:
+		survival_duration = mode_policy.survival_seconds
 	_begin_progress_run()
 	player.upgrades.allow_disabled_upgrades = debug_hooks != null
 	# Mode-excluded cards (Timed Survival: Insight) BEFORE any offer exists.
@@ -499,7 +524,13 @@ func _ready() -> void:
 		maxf(0.1, survival_duration), boss_seed)
 	bosses.apply_mode_policy(mode_policy.scheduled_boss_events, mode_policy.optional_events,
 		mode_policy.finale_lead_seconds)
-	# The guaranteed hunter (Endless, the map named by BossEventRules).
+	# SURVIVE 15 MIN: the midboss plan BEFORE the hunter is armed as finale.
+	if not mode_policy.midboss_times.is_empty():
+		bosses.apply_survival_plan(mode_policy.midboss_times, mode_policy.midboss_latest_start,
+			mode_policy.finale_relief_seconds, mode_policy.midboss_max_attempts)
+		bosses.plan_midboss_skipped.connect(_on_midboss_skipped)
+	# The guaranteed hunter (Endless, the map named by BossEventRules; the
+	# Survive 15 Min finale on the same map).
 	bosses.apply_hunter_policy(mode_policy.hunter_event, map.id if map != null else &"")
 	_apply_area_context(false)
 	_bind_encounters()
@@ -671,8 +702,10 @@ func _compose_controllers() -> void:
 		timed_events.name = "TimedEvents"
 		root.add_child(timed_events)
 		root.move_child(timed_events, reward_chests.get_index())
+		var schedule_data := timed_schedule_15 if mode_policy.timeline == RunModePolicy.TIMELINE_SURVIVAL_15 \
+			else timed_schedule
 		timed_events.setup(flow, run_state, player, camera, director, bosses, enemies, hud, reward_chests,
-			timed_schedule, maxf(0.1, survival_duration), spawn_seed)
+			schedule_data, maxf(0.1, survival_duration), spawn_seed)
 	_modals = [level_ups, oasis, mutation, discovery, reward_reveal]
 	for modal in _modals:
 		modal.set_music_ducked = GameAudio.set_music_ducked
@@ -1122,8 +1155,19 @@ func advance_frame(delta: float) -> void:
 	# The boss director first, so this frame's add pressure is known before
 	# ordinary arrivals. An encounter may hold a newly due boss until its
 	# current wave ends; existing events always advance.
+	# SURVIVE 15 MIN: a live guardian cohort of the list timeline holds every
+	# NEW boss start (running events always advance; Survive 5 Min's legacy
+	# timeline never holds).
+	if timed_events != null:
+		bosses.set_start_hold(TimedEventController.BOSS_HOLD_OWNER, timed_events.holds_boss_start())
 	if _encounters_allow_boss_advance():
 		bosses.advance(delta, elapsed_time)
+	if mode_policy.hunter_finale and bosses.is_finale_failed():
+		# The finale can never happen (attempts exhausted / broken data): a
+		# visible technical end WITHOUT victory; earned progress is kept.
+		refresh_hud()
+		finish_run(false, FINALE_UNAVAILABLE_CAUSE)
+		return
 	# The Timed timeline after the boss (it sees a finale warning at once) and
 	# before ordinary arrivals (a Runner-ring hold applies to this frame).
 	if timed_events != null:
@@ -1481,6 +1525,12 @@ func on_enemy_defeated(enemy: Node3D) -> void:
 		boss_kills += 1
 		if progress_run != null:
 			progress_run.record_scheduled_boss(enemy.get_instance_id())
+		if hunter_kill and mode_policy.hunter_finale:
+			# SURVIVE 15 MIN FINALE: the accepted death of THE finale actor.
+			_on_finale_hunter_defeated(enemy, origin, reward_cures, fallen_name)
+			refresh_hud()
+			check_level_up()
+			return
 		if hunter_kill:
 			# THE HUNTER (a scheduled event): its ONE special chest (level +
 			# this kill's earned Cure) and its progression fact, both inside
@@ -1507,17 +1557,20 @@ func on_enemy_defeated(enemy: Node3D) -> void:
 			refresh_hud()
 			check_level_up()
 			return
-		if accepted and reward_cures > 0 and not is_victory_due():
-			# Insight Rework (see SCHEDULED BOSS CHEST): the regular Endless boss
-			# chest owes its Cure PLUS one qualifying bonus level, reserved
-			# once under this genuine kill's key. Defensive: outside Endless
-			# (no shipped path reaches here) the chest keeps its Cure only.
-			var boss_levels := SCHEDULED_BOSS_CHEST_LEVELS if not mode_policy.is_survival() else 0
+		# Insight Rework (see SCHEDULED BOSS CHEST): the regular Endless boss
+		# chest owes its Cure PLUS one qualifying bonus level, reserved once
+		# under this genuine kill's key (RunModePolicy: Endless 1 level with
+		# Insight eligibility; Survive 5 Min 0, defensive; Survive 15 Min
+		# midbosses 1 level + their earned Cure, NO Insight).
+		var boss_levels: int = mode_policy.scheduled_boss_chest_levels
+		var midboss_chest: bool = not mode_policy.midboss_times.is_empty() and boss_levels > 0
+		if accepted and (reward_cures > 0 or midboss_chest) and not is_victory_due():
 			chest_id = reward_chests.request_chest({"key": "boss:%d" % enemy.get_instance_id(),
 				"source": &"scheduled_boss", "origin": origin,
 				"reward": {"cures": reward_cures, "cure_source": CureEconomyModel.SOURCE_BOSS,
 					"levels": boss_levels,
-					"level_source": RunState.CHOICE_SOURCE_BOSS_CHEST, "insight_eligible": boss_levels > 0}})
+					"level_source": RunState.CHOICE_SOURCE_BOSS_CHEST,
+					"insight_eligible": boss_levels > 0 and mode_policy.boss_chest_insight}})
 		if chest_id > 0:
 			hud.show_toast(LocText.msg("{boss} has fallen! A reward chest appeared.", {"boss": LocText.msg(fallen_name)}))
 		else:
@@ -1678,7 +1731,9 @@ func _begin_progress_run() -> void:
 		taint_reason = "debug_bypass"
 	progress_run = GameProgress.begin_run({
 		"character_id": player.character.id,
-		"mode": ProgressMetrics.MODE_SURVIVAL if is_survival else ProgressMetrics.MODE_ENDLESS,
+		# RunModePolicy.progress_mode: endless / survival / survival15 (the new
+		# mode is never reported as Endless or as Survive 5 Min).
+		"mode": mode_policy.progress_mode,
 		"starting_map_id": map.id if map != null else &"",
 		"eligible": taint_reason.is_empty(),
 		"taint_reason": taint_reason,
@@ -1721,6 +1776,49 @@ func _on_hunter_victory(boss_id: StringName, event_token: int) -> void:
 		progress_run.record_hunter_victory(event_token, boss_id)
 
 
+func _on_finale_hunter_defeated(enemy: Node3D, origin: Vector3, reward_cures: int, fallen_name: String) -> void:
+	# SURVIVE 15 MIN FINALE, inside the ONE kill pipeline, in this order:
+	#   1. the director accepts the genuine death of THE finale actor (never a
+	#      midboss, a copy, a removed or a stale node): HunterBossController.
+	#      accept_finale (no special chest, no bonus level)
+	#   2. the victory is SECURED before any modal or reward (RunFlow SECURED;
+	#      the run result is committed ONCE at the end of this frame)
+	#   3. ONE finale chest with the boss's earned Cure (key timed_finale:<id>,
+	#      exactly like Survive 5 Min; no level, no slot)
+	#   4. the verified hunter fact (ProgressRun.record_hunter_victory, mode
+	#      checked): the existing Necropolis achievement/unlock is saved at
+	#      the end of this frame; its reveal waits for the next safe boundary
+	if not hunter_boss.accept_finale(enemy):
+		return
+	var chest_id := 0
+	if is_victory_due() and mode_policy.secured_finale and _secure_victory():
+		if reward_cures > 0:
+			chest_id = reward_chests.request_chest({"key": "timed_finale:%d" % enemy.get_instance_id(),
+				"source": FINALE_CHEST_SOURCE, "origin": origin,
+				"reward": {"cures": reward_cures, "cure_source": CureEconomyModel.SOURCE_BOSS}})
+		finale_chest_id = chest_id
+	if chest_id > 0:
+		hud.show_toast(LocText.msg("{boss} has fallen! Victory secured. A reward chest appeared.",
+			{"boss": LocText.msg(fallen_name)}))
+	elif victory_secured:
+		hud.show_toast(LocText.msg("{boss} has fallen! Victory secured.", {"boss": LocText.msg(fallen_name)}))
+	else:
+		hud.show_toast(LocText.msg("{boss} has fallen!", {"boss": LocText.msg(fallen_name)}))
+	hunter_boss.commit_finale_fact()
+
+
+func _on_midboss_skipped(_index: int, reason: StringName) -> void:
+	# SURVIVE 15 MIN: a planned midboss that can no longer start (or ran out
+	# of attempts) is announced; it pays nothing.
+	if flow == null or flow.state == RunFlow.State.RESULT or victory_secured:
+		return
+	var boss_name := LocText.msg(String(bosses.boss.display_name) if bosses.boss != null else "BOSS")
+	if reason == &"attempts":
+		hud.show_toast(LocText.msg("{boss} could not rise. No reward.", {"boss": boss_name}))
+	else:
+		hud.show_toast(LocText.msg("{boss} sank back into the sand. No reward.", {"boss": boss_name}))
+
+
 func _refuse_entry() -> void:
 	# RUN ENTRY GATE (see _enter_tree): no RunFlow, ProgressRun, controller,
 	# music or encounter exists. The scene stops processing, hides its UI and
@@ -1757,6 +1855,8 @@ func get_result_details() -> Dictionary:
 		"hunter_defeated": hunter_boss.victories > 0,
 		# Timed Survival: the finale kill secured the victory (SECURED FINALE).
 		"victory_secured": victory_secured,
+		# Survive 15 Min: the finale was the Gravebound Pursuer.
+		"finale_hunter": mode_policy.hunter_finale,
 	}
 
 
@@ -1818,7 +1918,7 @@ func refresh_hud() -> void:
 	# The HUD owns label paths and formatting; the run and its controllers
 	# hand over plain data.
 	hud.update_run(is_survival, elapsed_time, kill_count, difficulty_level, maxf(0.1, survival_duration),
-		mode_policy.scheduled_boss_events)
+		mode_policy.scheduled_boss_events, mode_policy.hud_objective)
 	hud.update_level(run_state.level, run_state.xp, run_state.xp_to_next_level())
 	var build: Dictionary = player.upgrades.get_build_status()
 	hud.update_build(int(build.selected), int(build.max), bool(build.complete))

@@ -68,7 +68,9 @@ const SHIPPED_ORDER: Array[StringName] = [&"first_run_completed", &"survival_vic
 	&"cistern_trial_cleared", &"thirsting_saint_defeated", &"survival_two_characters", &"survival_all_characters",
 	&"enemies_defeated_1000", &"runs_completed_10", &"endless_ten_minutes", &"carrion_vultures_defeated_25",
 	&"burrowing_scorpions_defeated_25", &"forgotten_shelter_found", &"forgotten_shelter_both_identities",
-	&"hunter_becomes_hunted"]
+	&"hunter_becomes_hunted",
+	# Survival15 package (intentional, appended last; empty artwork binding).
+	&"survival15_victory"]
 const SHIPPED_API := {
 	&"first_run_completed": "ACH_FIRST_STEPS", &"survival_victory": "ACH_DUNE_SURVIVOR",
 	&"abomination_slain": "ACH_ABOMINATION_SLAYER", &"cistern_trial_cleared": "ACH_INTO_THE_DEPTHS",
@@ -78,6 +80,7 @@ const SHIPPED_API := {
 	&"carrion_vultures_defeated_25": "ACH_GROUNDED", &"burrowing_scorpions_defeated_25": "ACH_DUG_OUT",
 	&"forgotten_shelter_found": "ACH_SOMEONE_WAS_HERE", &"forgotten_shelter_both_identities": "ACH_TWO_WAYS_HOME",
 	&"hunter_becomes_hunted": "ACH_HUNTER_BECOMES_HUNTED",
+	&"survival15_victory": "ACH_GRAVE_SURVIVOR",
 }
 # Earned by seed_progress() (a finished run and a cistern milestone).
 const SEEDED_EARNED: Array[StringName] = [&"first_run_completed", &"cistern_trial_cleared"]
@@ -473,7 +476,8 @@ func run() -> void:
 
 func _test_data() -> void:
 	begin("data")
-	check(shipped.achievements.size() == SHIPPED_ORDER.size(), "15 shipped achievements")
+	# Survival15 package: 16 (survival15_victory appended; intentional).
+	check(shipped.achievements.size() == SHIPPED_ORDER.size(), "16 shipped achievements")
 	for index in range(mini(shipped.achievements.size(), SHIPPED_ORDER.size())):
 		var definition := shipped.achievements[index]
 		check(definition != null and definition.id == SHIPPED_ORDER[index], "catalog order unchanged at %d" % index)

@@ -19,7 +19,7 @@ extends RefCounted
 # FROZEN FACTS (set at creation, never changed by gameplay)
 #   generation       process-unique run number from the service
 #   character_id     CharacterDefinition.id of the Player actually spawned
-#   mode             &"endless" or &"survival"
+#   mode             &"endless", &"survival" or &"survival15"
 #   starting_map_id  MapDefinition.id of the starting world
 #   eligible         false = TAINTED (debug fixture, debug bypass). A tainted
 #                    run commits nothing: no statistics, achievements,
@@ -140,7 +140,12 @@ func record_hunter_victory(event_token: int, boss_id: StringName) -> bool:
 	# never-killed or removed actor or another run's token cannot unlock
 	# anything. Once per run (MILESTONE_ONCE_PER_RUN); a tainted run records the
 	# key but commits nothing. Committed IMMEDIATELY (like every milestone).
-	if state != State.ACTIVE or event_token == 0 or not _kill_tokens.has(event_token) \
+	# Survival15 package: the run's FROZEN mode must be one of
+	# ProgressMetrics.HUNTER_VICTORY_MODES (Endless or Survive 15 Min); a
+	# Survive 5 Min run or a mode-less/foreign run is refused, so the new mode
+	# is never disguised as Endless and the old mode can never unlock it.
+	if state != State.ACTIVE or not ProgressMetrics.hunter_mode_allowed(mode) \
+			or event_token == 0 or not _kill_tokens.has(event_token) \
 			or not _boss_tokens.has(event_token) \
 			or _kill_tokens.get(event_token, &"") != boss_id \
 			or not ProgressMetrics.is_valid_milestone(ProgressMetrics.MILESTONE_HUNTER, boss_id):

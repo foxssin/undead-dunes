@@ -81,6 +81,31 @@ extends Node
 #   SECURED PANEL: advance_secured(delta, chest_state) draws the finish
 #   prompts and reports a completed finish hold (FINISH_HOLD_SECONDS of the
 #   `dash` action, which has no other meaning there: combat is disabled).
+#
+# LIST TIMELINE (Survival15 package; TimedEventSchedule.is_list(), Survive 15
+# Min). The same three event behaviours, now addressed by the CURRENT event of
+# each kind (ring_id / obelisk_id / vulture_id; the legacy ids by default, so
+# Survive 5 Min is unchanged) plus an ANNOUNCE kind (the 14:30 Pursuer
+# notice: toast + side line until the finale, no combat). List-only rules:
+#   start      TimedEventModel.next_start(elapsed, context): boss_busy (any
+#              boss event), resume_at (boss end + after_boss_delay_seconds),
+#              next_boss (BossDirector.next_boss_time: the guard window) and
+#              kind_busy (an earlier event of that kind still running).
+#   finale     only the REQUIRED finale (BossDirector.is_finale_event_active:
+#              the Pursuer) or the finale time ends the timeline; a midboss
+#              never switches it off.
+#   ring       starts only after a FULL SpawnDirector reservation of its
+#              Runners (owner RING_OWNER, all or nothing, never evicting),
+#              waiting at most ring_reserve_wait_seconds, else MISSED with a
+#              visible notice; every Runner consumes one reserved slot, a
+#              skipped (unfair) slot shrinks the reservation, the rest is
+#              released after emission/finale/result. Same 11 m geometry.
+#   obelisk    each obelisk gets a fresh hold/cohort ledger and its OWN
+#              reward key (entry.reward_key); an unresolved circle sinks at
+#              its close_seconds or when a boss event starts. A live cohort
+#              holds every NEW boss start (holds_boss_start ->
+#              BossDirector.set_start_hold, owner BOSS_HOLD_OWNER).
+#   notices    list-mode misses are shown once (_show_missed).
 # ---------------------------------------------------------------------------
 
 signal changed
@@ -119,6 +144,10 @@ const CHEST_READY := 2
 const CHEST_OPENED := 3
 const CHEST_KEY := "timed_obelisk"
 const CHEST_SOURCE := &"timed_obelisk"
+# LIST TIMELINE owners.
+const RING_OWNER := &"timed_ring"
+const BOSS_HOLD_OWNER := &"timed_cohort"
+const ANNOUNCE_SOUND := &"boss_warning"
 
 var flow: RunFlow
 var run_state: RunState
@@ -158,6 +187,20 @@ var vulture_wave_left: float = 0.0
 var vulture_subwave: int = 0
 var vulture_subwave_timer: float = 0.0
 var vulture_pending: int = 0
+# LIST TIMELINE: the CURRENT event of each kind (legacy ids by default).
+var ring_id: StringName = TimedEventModel.EVENT_RING
+var obelisk_id: StringName = TimedEventModel.EVENT_OBELISK
+var vulture_id: StringName = TimedEventModel.EVENT_VULTURES
+var announce_id: StringName = &""
+var ring_reserved := false
+var ring_reserve_wait: float = 0.0
+var _reserve_wait_id: StringName = &""
+var _boss_busy_last := false
+var _boss_free_at: float = -1.0
+var obelisk_chest_ids: Array[int] = []
+var skip_notices: int = 0
+var ring_reservations: int = 0
+var deferred_starts: int = 0
 # Finale / secured.
 var finale_reached := false
 var finish_hold: float = 0.0
@@ -251,65 +294,211 @@ func advance(delta: float, elapsed: float) -> void:
 	_frame_spawns = 0
 	var step := minf(delta, MAX_STEP)
 	if not finale_reached and (elapsed + TimedEventModel.TIME_EPSILON >= model.finale_time \
-			or (bosses != null and bool(bosses.is_event_active()))):
+			or _finale_event_active()):
 		_on_finale_reached()
 	if not finale_reached:
-		var id := model.next_start(elapsed)
-		if id != &"":
-			_start(id, elapsed)
+		if model.list_mode:
+			_advance_list_start(step, elapsed)
+		else:
+			var id := model.next_start(elapsed)
+			if id != &"":
+				_start(id, elapsed)
 	_advance_ring(step)
 	_advance_obelisk(step, elapsed)
 	_advance_vultures(step, elapsed)
 	_apply_pressure()
 	_update_markers()
+	_show_missed()
 	spawned_per_frame_max = maxi(spawned_per_frame_max, _frame_spawns)
 	refresh_hud()
+
+
+func _finale_event_active() -> bool:
+	# The REQUIRED finale (any event for an unplanned schedule, exactly as
+	# before; only the Pursuer finale for a planned Survive 15 Min schedule).
+	if bosses == null:
+		return false
+	if bosses.has_method(&"is_finale_event_active"):
+		return bool(bosses.call(&"is_finale_event_active"))
+	return bool(bosses.is_event_active())
+
+
+func _advance_list_start(step: float, elapsed: float) -> void:
+	# See LIST TIMELINE (start). At most ONE start per frame.
+	var busy := bosses != null and bool(bosses.is_event_active())
+	if _boss_busy_last and not busy:
+		_boss_free_at = elapsed
+	_boss_busy_last = busy
+	var resume_at := _boss_free_at + model.schedule.after_boss_delay_seconds if _boss_free_at >= 0.0 else 0.0
+	var next_boss := INF
+	if bosses != null and bosses.has_method(&"next_boss_time"):
+		next_boss = float(bosses.call(&"next_boss_time", elapsed))
+	var context := {"boss_busy": busy, "resume_at": resume_at, "next_boss": next_boss, "kind_busy": _kinds_busy()}
+	var id := model.next_start(elapsed, context)
+	if id == &"":
+		_reserve_wait_id = &""
+		ring_reserve_wait = 0.0
+		return
+	if model.kind_of(id) == TimedEventEntry.Kind.RING:
+		if _reserve_wait_id != id:
+			_reserve_wait_id = id
+			ring_reserve_wait = 0.0
+		if not director.reserve_slots(RING_OWNER, _ring_count_for(id)):
+			# Bounded wait for a FULL reservation, then a visible skip.
+			ring_reserve_wait += step
+			if ring_reserve_wait >= model.schedule.ring_reserve_wait_seconds:
+				model.mark_missed(id, TimedEventModel.MISS_NO_ROOM)
+				_reserve_wait_id = &""
+				ring_reserve_wait = 0.0
+			return
+		ring_reserved = true
+		ring_reservations += 1
+		_reserve_wait_id = &""
+		ring_reserve_wait = 0.0
+	var event_deferred := false
+	for event in model.events:
+		if StringName(event.id) == id:
+			event_deferred = bool(event.deferred)
+	if event_deferred:
+		deferred_starts += 1
+	_start(id, elapsed)
+
+
+func _kinds_busy() -> Dictionary:
+	# Kinds with an event in WARNING/ACTIVE (one event per kind at a time).
+	var busy := {}
+	for event in model.events:
+		var phase := int(event.phase)
+		if phase == TimedEventModel.Phase.WARNING or phase == TimedEventModel.Phase.ACTIVE:
+			busy[int(event.kind)] = true
+	return busy
+
+
+func holds_boss_start() -> bool:
+	# See LIST TIMELINE (obelisk): a live guardian cohort holds NEW boss starts.
+	return not _closed and model != null and model.list_mode and model.schedule.boss_hold_for_cohort \
+		and model.is_cohort_live()
+
+
+func _entry(id: StringName) -> TimedEventEntry:
+	return model.schedule.entry_for(id) if model.list_mode else null
+
+
+func _ring_count_for(id: StringName) -> int:
+	var entry := _entry(id)
+	return entry.ring_count if entry != null and entry.ring_count > 0 else model.schedule.ring_count
+
+
+func _vulture_subwaves() -> int:
+	var entry := _entry(vulture_id)
+	return entry.vulture_subwaves if entry != null and entry.vulture_subwaves > 0 else model.schedule.vulture_subwaves
+
+
+func _vulture_per_subwave() -> int:
+	var entry := _entry(vulture_id)
+	return entry.vulture_per_subwave if entry != null and entry.vulture_per_subwave > 0 \
+		else model.schedule.vulture_per_subwave
+
+
+func _vulture_max_alive() -> int:
+	var entry := _entry(vulture_id)
+	return entry.vulture_max_alive if entry != null and entry.vulture_max_alive > 0 else model.schedule.vulture_max_alive
+
+
+func _obelisk_reward_key() -> String:
+	var entry := _entry(obelisk_id)
+	return entry.reward_key if entry != null and not entry.reward_key.is_empty() else CHEST_KEY
 
 
 func _start(id: StringName, elapsed: float) -> void:
 	if not model.mark_started(id, elapsed):
 		return
-	match id:
-		TimedEventModel.EVENT_RING:
+	match model.kind_of(id):
+		TimedEventEntry.Kind.RING:
+			ring_id = id
 			ring_warning_left = model.schedule.ring_warning_seconds
 			ring_center = player.global_position
 			GameAudio.play_sfx(RING_SOUND)
-		TimedEventModel.EVENT_OBELISK:
+		TimedEventEntry.Kind.OBELISK:
+			obelisk_id = id
+			if model.list_mode:
+				model.reset_obelisk()
 			obelisk_center = null
 			obelisk_attempts = 0
-		TimedEventModel.EVENT_VULTURES:
+		TimedEventEntry.Kind.VULTURES:
+			vulture_id = id
 			vulture_warning_left = model.schedule.vulture_warning_seconds
 			GameAudio.play_sfx(VULTURE_SOUND)
+		TimedEventEntry.Kind.ANNOUNCE:
+			# The finale announcement (no combat): ACTIVE until the finale.
+			announce_id = id
+			model.set_phase(id, TimedEventModel.Phase.ACTIVE)
+			GameAudio.play_sfx(ANNOUNCE_SOUND)
+			hud.show_toast(LocText.msg("{boss} is coming for you at {time}.", _announce_params()))
 	changed.emit()
+
+
+func _announce_params() -> Dictionary:
+	var name_text := "BOSS"
+	if bosses != null and bosses.has_method(&"get_hunter_display_name"):
+		name_text = String(bosses.call(&"get_hunter_display_name"))
+	return {"boss": LocText.msg(name_text), "time": RunSession.format_time(roundi(model.finale_time))}
+
+
+func _show_missed() -> void:
+	# LIST TIMELINE notices: one toast per skipped event (never for the finale
+	# closing the timeline, never for the announcement).
+	for id in model.drain_missed():
+		var kind := model.kind_of(id)
+		if kind == TimedEventEntry.Kind.ANNOUNCE:
+			continue
+		skip_notices += 1
+		if kind == TimedEventEntry.Kind.RING and model.reason_of(id) == TimedEventModel.MISS_NO_ROOM:
+			hud.show_toast(LocText.msg("The Runner ring could not form safely. It was skipped."))
+		else:
+			hud.show_toast(LocText.msg("A timed event was skipped to keep the boss fight fair."))
+
+
+func _release_ring_reservation() -> void:
+	if ring_reserved and director != null:
+		director.release_slots(RING_OWNER)
+	ring_reserved = false
 
 
 func _on_finale_reached() -> void:
 	# See FINALE AND VICTORY: a bounded, truthful hand-over to the boss.
 	finale_reached = true
 	model.close_pending()
-	if model.phase_of(TimedEventModel.EVENT_RING) == TimedEventModel.Phase.WARNING:
-		model.set_phase(TimedEventModel.EVENT_RING, TimedEventModel.Phase.DONE)
-	if model.phase_of(TimedEventModel.EVENT_VULTURES) == TimedEventModel.Phase.WARNING \
-			or model.phase_of(TimedEventModel.EVENT_VULTURES) == TimedEventModel.Phase.ACTIVE:
-		model.set_phase(TimedEventModel.EVENT_VULTURES, TimedEventModel.Phase.DONE)
-		vulture_pending = 0
-	var obelisk := model.phase_of(TimedEventModel.EVENT_OBELISK)
-	if (obelisk == TimedEventModel.Phase.WARNING or obelisk == TimedEventModel.Phase.ACTIVE) \
-			and model.cohort_state == TimedEventModel.Cohort.NONE:
-		model.set_phase(TimedEventModel.EVENT_OBELISK, TimedEventModel.Phase.DONE)
-		if obelisk_center is Vector3:
-			hud.show_toast(LocText.msg("The Cursed Obelisk sinks into the sand."))
-		obelisk_center = null
+	for id in model.event_ids():
+		var phase := model.phase_of(id)
+		if phase != TimedEventModel.Phase.WARNING and phase != TimedEventModel.Phase.ACTIVE:
+			continue
+		match model.kind_of(id):
+			TimedEventEntry.Kind.RING:
+				if phase == TimedEventModel.Phase.WARNING:
+					model.set_phase(id, TimedEventModel.Phase.DONE)
+			TimedEventEntry.Kind.VULTURES:
+				model.set_phase(id, TimedEventModel.Phase.DONE)
+				vulture_pending = 0
+			TimedEventEntry.Kind.OBELISK:
+				if model.cohort_state == TimedEventModel.Cohort.NONE:
+					model.set_phase(id, TimedEventModel.Phase.DONE)
+					if obelisk_center is Vector3:
+						hud.show_toast(LocText.msg("The Cursed Obelisk sinks into the sand."))
+					obelisk_center = null
+			TimedEventEntry.Kind.ANNOUNCE:
+				model.set_phase(id, TimedEventModel.Phase.DONE)
 	ring_hold_left = 0.0
 	ring_emitting = false
+	_release_ring_reservation()
 	changed.emit()
 
 
 func _apply_pressure() -> void:
-	var hold := model.phase_of(TimedEventModel.EVENT_RING) == TimedEventModel.Phase.WARNING or ring_emitting \
+	var hold := model.phase_of(ring_id) == TimedEventModel.Phase.WARNING or ring_emitting \
 		or ring_hold_left > 0.0
 	var scale := 1.0
-	if model.phase_of(TimedEventModel.EVENT_VULTURES) == TimedEventModel.Phase.ACTIVE:
+	if model.phase_of(vulture_id) == TimedEventModel.Phase.ACTIVE:
 		scale = model.schedule.vulture_income_scale
 	if finale_reached:
 		hold = false
@@ -320,12 +509,12 @@ func _apply_pressure() -> void:
 # -------------------------------------------------------------- runner ring --
 
 func _advance_ring(step: float) -> void:
-	var phase := model.phase_of(TimedEventModel.EVENT_RING)
+	var phase := model.phase_of(ring_id)
 	if phase == TimedEventModel.Phase.WARNING:
 		ring_center = player.global_position
 		ring_warning_left = maxf(0.0, ring_warning_left - step)
 		if ring_warning_left <= 0.0:
-			model.set_phase(TimedEventModel.EVENT_RING, TimedEventModel.Phase.ACTIVE)
+			model.set_phase(ring_id, TimedEventModel.Phase.ACTIVE)
 			ring_center = player.global_position
 			ring_start_angle = rng.randf() * TAU
 			ring_emitting = true
@@ -339,15 +528,17 @@ func _advance_ring(step: float) -> void:
 		if ring_batch_timer <= 0.0:
 			_emit_ring_batch()
 			ring_batch_timer = model.schedule.ring_batch_interval
-		if ring_next_slot >= model.schedule.ring_count:
+		if ring_next_slot >= _ring_count_for(ring_id):
 			ring_emitting = false
 			ring_hold_left = model.schedule.ring_hold_after_seconds
 			ring_objective_left = model.schedule.ring_objective_seconds
+			# LIST TIMELINE: every unconsumed reserved slot is released now.
+			_release_ring_reservation()
 		return
 	ring_hold_left = maxf(0.0, ring_hold_left - step)
 	ring_objective_left = maxf(0.0, ring_objective_left - step)
 	if ring_hold_left <= 0.0 and ring_objective_left <= 0.0:
-		model.set_phase(TimedEventModel.EVENT_RING, TimedEventModel.Phase.DONE)
+		model.set_phase(ring_id, TimedEventModel.Phase.DONE)
 		changed.emit()
 
 
@@ -355,19 +546,25 @@ func _emit_ring_batch() -> void:
 	var schedule := model.schedule
 	var definition := schedule.ring_enemy
 	var emitted := 0
-	var end := mini(ring_next_slot + schedule.ring_batch_size, schedule.ring_count)
+	var count := _ring_count_for(ring_id)
+	var end := mini(ring_next_slot + schedule.ring_batch_size, count)
 	while ring_next_slot < end:
 		var slot := ring_next_slot
 		ring_next_slot += 1
-		var angle := ring_start_angle + TAU * float(slot) / float(schedule.ring_count)
+		var angle := ring_start_angle + TAU * float(slot) / float(count)
 		var point := Vector3(ring_center.x + cos(angle) * schedule.ring_radius, player.global_position.y,
 			ring_center.z + sin(angle) * schedule.ring_radius)
 		if definition == null or not is_fair_ring_point(point):
 			ring_skipped += 1
+			_shrink_ring_reservation()
 			continue
-		var enemy := director.spawn_definition(definition, {"health_multiplier": 1.0, "elite": false, "xp_reward": -1}, point)
+		var modifiers := {"health_multiplier": 1.0, "elite": false, "xp_reward": -1}
+		if ring_reserved and director.reserved_slots(RING_OWNER) > 0:
+			modifiers["reservation"] = RING_OWNER
+		var enemy := director.spawn_definition(definition, modifiers, point)
 		if enemy == null:
 			ring_skipped += 1
+			_shrink_ring_reservation()
 			continue
 		ring_ids[enemy.get_instance_id()] = true
 		ring_spawned += 1
@@ -375,6 +572,12 @@ func _emit_ring_batch() -> void:
 		_frame_spawns += 1
 	ring_batches += 1
 	ring_max_batch = maxi(ring_max_batch, emitted)
+
+
+func _shrink_ring_reservation() -> void:
+	# A dropped ring slot gives its reserved place back at once (never grows).
+	if ring_reserved and director != null:
+		director.limit_reservation(RING_OWNER, director.reserved_slots(RING_OWNER) - 1)
 
 
 func is_fair_ring_point(point: Vector3) -> bool:
@@ -399,12 +602,26 @@ func is_fair_ring_point(point: Vector3) -> bool:
 # ------------------------------------------------------------------ obelisk --
 
 func _advance_obelisk(step: float, elapsed: float) -> void:
-	var phase := model.phase_of(TimedEventModel.EVENT_OBELISK)
+	var phase := model.phase_of(obelisk_id)
+	if model.list_mode and (phase == TimedEventModel.Phase.WARNING or phase == TimedEventModel.Phase.ACTIVE) \
+			and model.cohort_state == TimedEventModel.Cohort.NONE:
+		# LIST TIMELINE: an UNRESOLVED circle sinks at its close time or when a
+		# boss event starts (no cohort may begin beside a boss).
+		var close := model.close_time_of(obelisk_id)
+		var boss_busy := bosses != null and bool(bosses.is_event_active())
+		if boss_busy or (close >= 0.0 and elapsed + TimedEventModel.TIME_EPSILON >= close):
+			model.set_phase(obelisk_id, TimedEventModel.Phase.DONE)
+			if obelisk_center is Vector3:
+				hud.show_toast(LocText.msg("The Cursed Obelisk sinks into the sand."))
+			obelisk_center = null
+			obelisk_inside = false
+			changed.emit()
+			return
 	if phase == TimedEventModel.Phase.WARNING:
 		var found: Variant = _search_obelisk_point()
 		if found is Vector3:
 			obelisk_center = found
-			model.set_phase(TimedEventModel.EVENT_OBELISK, TimedEventModel.Phase.ACTIVE)
+			model.set_phase(obelisk_id, TimedEventModel.Phase.ACTIVE)
 			GameAudio.play_sfx(OBELISK_SOUND)
 			hud.show_toast(LocText.msg("A Cursed Obelisk rises. Hold its circle for {seconds} s to summon its guardians.",
 				{"seconds": roundi(model.schedule.obelisk_hold_seconds)}))
@@ -418,7 +635,7 @@ func _advance_obelisk(step: float, elapsed: float) -> void:
 		TimedEventModel.Cohort.SUMMONING:
 			_summon_guardian(step, elapsed)
 		TimedEventModel.Cohort.CLEARED, TimedEventModel.Cohort.FAILED:
-			model.set_phase(TimedEventModel.EVENT_OBELISK, TimedEventModel.Phase.DONE)
+			model.set_phase(obelisk_id, TimedEventModel.Phase.DONE)
 			obelisk_center = null
 			changed.emit()
 
@@ -437,7 +654,7 @@ func _advance_hold(step: float) -> void:
 			hud.show_toast(LocText.msg("Guardians summoned! Defeat all {count} for a reward chest.",
 				{"count": model.cohort_size}))
 		else:
-			model.set_phase(TimedEventModel.EVENT_OBELISK, TimedEventModel.Phase.DONE)
+			model.set_phase(obelisk_id, TimedEventModel.Phase.DONE)
 		changed.emit()
 	elif was_charging and not obelisk_inside:
 		hud.show_toast(LocText.msg("You left the circle. The obelisk's charge was reset."))
@@ -528,11 +745,15 @@ func on_kill_accepted(enemy: Node3D) -> void:
 	if not model.record_kill(id):
 		return
 	last_guardian_point = enemy.global_position
-	if model.cohort_state == TimedEventModel.Cohort.CLEARED and model.claim_reward():
-		obelisk_chest_id = reward_chests.request_chest({"key": CHEST_KEY, "source": CHEST_SOURCE,
+	var key := _obelisk_reward_key()
+	if model.cohort_state == TimedEventModel.Cohort.CLEARED and model.claim_reward(key if model.list_mode else ""):
+		# LIST TIMELINE: each obelisk pays under its OWN key (1 level + 1 Cure;
+		# no Insight, never a Cure slot).
+		obelisk_chest_id = reward_chests.request_chest({"key": key, "source": CHEST_SOURCE,
 			"origin": last_guardian_point,
 			"reward": {"levels": 1, "cures": 1, "cure_source": CureEconomyModel.SOURCE_CHALLENGE}})
 		if obelisk_chest_id > 0:
+			obelisk_chest_ids.append(obelisk_chest_id)
 			hud.show_toast(LocText.msg("The guardians fell! A reward chest appeared."))
 	elif model.cohort_state == TimedEventModel.Cohort.FIGHTING or model.cohort_state == TimedEventModel.Cohort.SUMMONING:
 		hud.show_toast(LocText.msg("Guardian defeated. {count} left.",
@@ -554,11 +775,11 @@ func _on_guardian_exiting(id: int) -> void:
 # ------------------------------------------------------------- vulture wave --
 
 func _advance_vultures(step: float, elapsed: float) -> void:
-	var phase := model.phase_of(TimedEventModel.EVENT_VULTURES)
+	var phase := model.phase_of(vulture_id)
 	if phase == TimedEventModel.Phase.WARNING:
 		vulture_warning_left = maxf(0.0, vulture_warning_left - step)
 		if vulture_warning_left <= 0.0:
-			model.set_phase(TimedEventModel.EVENT_VULTURES, TimedEventModel.Phase.ACTIVE)
+			model.set_phase(vulture_id, TimedEventModel.Phase.ACTIVE)
 			vulture_wave_left = model.schedule.vulture_wave_seconds
 			vulture_subwave = 0
 			vulture_subwave_timer = 0.0
@@ -567,17 +788,17 @@ func _advance_vultures(step: float, elapsed: float) -> void:
 	if phase != TimedEventModel.Phase.ACTIVE:
 		return
 	vulture_subwave_timer -= step
-	if vulture_subwave_timer <= 0.0 and vulture_subwave < model.schedule.vulture_subwaves:
+	if vulture_subwave_timer <= 0.0 and vulture_subwave < _vulture_subwaves():
 		vulture_subwave += 1
 		# A subwave never banks the birds a previous one could not place.
-		vulture_pending = model.schedule.vulture_per_subwave
+		vulture_pending = _vulture_per_subwave()
 		vulture_subwave_timer = model.schedule.vulture_subwave_interval
 	if vulture_pending > 0:
 		_spawn_vulture(elapsed)
 	vulture_wave_left = maxf(0.0, vulture_wave_left - step)
 	if vulture_wave_left <= 0.0:
 		vulture_pending = 0
-		model.set_phase(TimedEventModel.EVENT_VULTURES, TimedEventModel.Phase.DONE)
+		model.set_phase(vulture_id, TimedEventModel.Phase.DONE)
 		changed.emit()
 
 
@@ -586,7 +807,7 @@ func _spawn_vulture(elapsed: float) -> void:
 	var definition := model.schedule.vulture_enemy
 	var alive := live_vultures()
 	vulture_max_alive_seen = maxi(vulture_max_alive_seen, alive)
-	if definition == null or alive >= model.schedule.vulture_max_alive:
+	if definition == null or alive >= _vulture_max_alive():
 		vultures_skipped += 1
 		return
 	var budget := director.model
@@ -628,10 +849,11 @@ func _shutdown() -> void:
 	finale_reached = true
 	model.close_pending()
 	model.cancel_cohort()
-	for id: StringName in [TimedEventModel.EVENT_RING, TimedEventModel.EVENT_OBELISK, TimedEventModel.EVENT_VULTURES]:
+	for id in model.event_ids():
 		var phase := model.phase_of(id)
 		if phase == TimedEventModel.Phase.WARNING or phase == TimedEventModel.Phase.ACTIVE:
 			model.set_phase(id, TimedEventModel.Phase.DONE)
+	_release_ring_reservation()
 	ring_emitting = false
 	ring_hold_left = 0.0
 	vulture_pending = 0
@@ -678,19 +900,21 @@ func refresh_hud() -> void:
 	var banner: Variant = null
 	var lines: Array = []
 	var ratio := -1.0
-	if model.phase_of(TimedEventModel.EVENT_RING) == TimedEventModel.Phase.WARNING:
+	if model.phase_of(ring_id) == TimedEventModel.Phase.WARNING:
 		banner = LocText.msg("RUNNER RING  {seconds}s\nBreak through the circle!", {"seconds": "%.1f" % ring_warning_left})
-	elif model.phase_of(TimedEventModel.EVENT_RING) == TimedEventModel.Phase.ACTIVE:
+	elif model.phase_of(ring_id) == TimedEventModel.Phase.ACTIVE:
 		lines.append(LocText.msg("Runner ring: break through and keep moving!"))
-	if model.phase_of(TimedEventModel.EVENT_VULTURES) == TimedEventModel.Phase.WARNING:
+	if model.phase_of(vulture_id) == TimedEventModel.Phase.WARNING:
 		banner = LocText.msg("CARRION FLOCK  {seconds}s\nWatch the marked circles!", {"seconds": "%.1f" % vulture_warning_left})
-	elif model.phase_of(TimedEventModel.EVENT_VULTURES) == TimedEventModel.Phase.ACTIVE:
+	elif model.phase_of(vulture_id) == TimedEventModel.Phase.ACTIVE:
 		lines.append(LocText.msg("Carrion flock: wave {wave} / {waves}", {"wave": vulture_subwave,
-			"waves": model.schedule.vulture_subwaves}))
+			"waves": _vulture_subwaves()}))
+	if announce_id != &"" and model.phase_of(announce_id) == TimedEventModel.Phase.ACTIVE:
+		lines.append(LocText.msg("{boss} arrives at {time}", _announce_params()))
 	var locator := false
 	var locator_point := Vector2.ZERO
 	var distance := 0.0
-	if model.phase_of(TimedEventModel.EVENT_OBELISK) == TimedEventModel.Phase.ACTIVE:
+	if model.phase_of(obelisk_id) == TimedEventModel.Phase.ACTIVE:
 		match model.cohort_state:
 			TimedEventModel.Cohort.NONE:
 				if obelisk_center is Vector3:
@@ -822,14 +1046,14 @@ func _build_markers() -> void:
 func _update_markers() -> void:
 	if _ring_marker == null:
 		return
-	var ring_phase := model.phase_of(TimedEventModel.EVENT_RING)
+	var ring_phase := model.phase_of(ring_id)
 	_ring_marker.visible = not _closed and (ring_phase == TimedEventModel.Phase.WARNING or ring_emitting)
 	if _ring_marker.visible:
 		_ring_marker.global_position = Vector3(ring_center.x, player.global_position.y, ring_center.z)
 		var blink := fmod(ring_warning_left * 4.0, 1.0) < 0.5
 		_ring_material.albedo_color.a = 0.95 if blink else 0.4
 	var show_obelisk := not _closed and obelisk_center is Vector3 \
-		and model.phase_of(TimedEventModel.EVENT_OBELISK) == TimedEventModel.Phase.ACTIVE \
+		and model.phase_of(obelisk_id) == TimedEventModel.Phase.ACTIVE \
 		and model.cohort_state == TimedEventModel.Cohort.NONE
 	_obelisk_marker.visible = show_obelisk
 	if show_obelisk:
@@ -883,4 +1107,13 @@ func snapshot() -> Dictionary:
 	data["spawned_per_frame_max"] = spawned_per_frame_max
 	data["finish_requests"] = finish_requests
 	data["obelisk_zone"] = zone.snapshot() if zone != null else {}
+	data["ring_id"] = ring_id
+	data["obelisk_id"] = obelisk_id
+	data["vulture_id"] = vulture_id
+	data["announce_id"] = announce_id
+	data["ring_reservations"] = ring_reservations
+	data["ring_reserved"] = ring_reserved
+	data["obelisk_chest_ids"] = obelisk_chest_ids.duplicate()
+	data["skip_notices"] = skip_notices
+	data["deferred_starts"] = deferred_starts
 	return data

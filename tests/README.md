@@ -1,5 +1,23 @@
 # Tests
 
+## Survive 15 Min (Survival15 package: mode id 2, list timeline, two midbosses, Pursuer finale)
+
+Two suites cover the package (details: `docs/SURVIVAL_15_IMPLEMENTATION_REPORT.md`). Same lease/SHA-256/section/exit-code conventions as the Pursuer suites: all four persistence leases before the first scene, every progress lease a `MemoryProfileStore`, autoloads fetched from `/root`, `SECTION <name>` markers with `SECTION <name> checks=N` totals, a section below its minimum fails as `FAIL: SECTION INCOMPLETE`, exit 1 unless every section completed with zero failures. The models suite is pure (no scene, no autoload identifier; checked by a source scan).
+
+```
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/survival15_models.gd
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/survival15_gameplay.gd
+```
+
+| Suite | Sections (minimum checks) | Summary |
+|---|---|---|
+| `regression/survival15_models.gd` (pure: RunModePolicy, BossSchedule SURVIVAL PLAN, list TimedEventSchedule/TimedEventModel, per-obelisk reward ledger, ProgressRun/ProgressMetrics facts, shipped catalog, purity scan) | policy 24, plan 26, skips 18, loss_retry 18, relief 10, survival5 12, timeline 40, obelisk 12, facts 22, catalog 18, purity 7 | `SURVIVAL15 MODELS checks=N failures=0 sections=11/11` |
+| `regression/survival15_gameplay.gd` (real non-fixture arenas through the ONE kill pipeline: composition, midboss chests, the secured Pursuer finale with the saved Necropolis unlock, spoof/taint/Survive 5 Min refusals, ring reservation / deferral / cohort hold, Survive 5 Min + Endless compatibility, 3 characters x NoUltimate/Ultimate, EN/DE/PL + 640x480 + technical end) | composition 20, midbosses 19, finale 34, spoof 16, timeline 26, compat 20, characters 30, presentation 50 | `SURVIVAL15 GAMEPLAY checks=N failures=0 sections=8/8` |
+
+The gameplay suite places the pure active clock right before a boundary and then drives real `Arena.advance_frame` / director / timeline steps (the convention of the boss suites); every kill is a real `Enemy.take_attributed_hit` death. It asserts functional contracts only; it is not a balance, pacing or load measurement and prints none.
+
+Intentionally changed expectations elsewhere (commented in the suites): `regression/achievement_icon_slots.gd` (16 shipped achievements, `survival15_victory` appended with `ACH_GRAVE_SURVIVOR`), `regression/progression_profiles.gd` (the appended achievement id).
+
 ## Reward Presentation (chest reveal + permanent unlock notices, RunFlow REVEAL = 11)
 
 Seven suites cover the reward reveal; the implementation and QA reports are delivered separately with the integration package. The six main suites follow the Pursuer lease/SHA-256/section/exit-code conventions: all four persistence leases before the first scene, every progress lease a `MemoryProfileStore`, autoloads (and autoload-dependent classes) reached at runtime, `SECTION <name>` markers with `SECTION <name> checks=N` totals, a section below its minimum fails as `FAIL: SECTION INCOMPLETE`, exit 1 unless every section completed with zero failures. The additional coordinator edge suite uses four persistence leases and a nonzero exit on any failed or incomplete check. The models suite is pure (no scene; the three models are preloaded scripts without autoload identifiers, checked by a source scan).

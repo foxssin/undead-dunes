@@ -20,6 +20,19 @@ extends Node
 #     requires that same accepted scheduled-boss token (see ProgressRun).
 #   - player-facing toasts for the hunter's status (presentation only)
 #
+# SURVIVE 15 MIN FINALE (Survival15 package; RunModePolicy.hunter_finale)
+#   The SAME recognition and the SAME verified fact, split so the Arena can
+#   secure the victory BEFORE any reward or modal:
+#     accept_finale(enemy)   the director accepts the genuine death of THE
+#                            finale actor; records the victory token. NO
+#                            special chest, NO bonus level (the Arena's ONE
+#                            finale chest carries the earned Cure).
+#     commit_finale_fact()   emits victory_committed ONCE (-> ProgressRun.
+#                            record_hunter_victory, mode-checked there), after
+#                            the Arena secured the victory and reserved its
+#                            finale chest. There is no second Cure/XP owner.
+#   on_defeated() (Endless) is unchanged.
+#
 # INVARIANTS
 #   A lost actor, failed spawn, configuration failure, debug/summoned copy,
 #   distance removal (never emits `defeated`), result/Restart/Title, a
@@ -46,6 +59,8 @@ var victories: int = 0
 var chest_id: int = 0
 var reward_rejections: int = 0
 var toasts_shown: int = 0
+# SURVIVE 15 MIN FINALE facts emitted (0 or 1).
+var finale_facts: int = 0
 var _victory_token: int = 0
 
 
@@ -89,6 +104,28 @@ func on_defeated(enemy: Node3D, origin: Vector3, reward_cures: int, fallen_name:
 	return true
 
 
+func accept_finale(enemy: Node3D) -> bool:
+	# See SURVIVE 15 MIN FINALE. True exactly once, for the genuine death of
+	# the node the director spawned for this finale event.
+	kills += 1
+	if victories > 0 or not bosses.on_boss_defeated(enemy, float(clock.call())):
+		reward_rejections += 1
+		return false
+	victories += 1
+	_victory_token = enemy.get_instance_id()
+	return true
+
+
+func commit_finale_fact() -> bool:
+	# Emits the verified fact once, only after accept_finale succeeded.
+	if victories != 1 or _victory_token == 0 or finale_facts > 0:
+		reward_rejections += 1
+		return false
+	finale_facts += 1
+	victory_committed.emit(hunter_boss_id(), _victory_token)
+	return true
+
+
 func hunter_boss_id() -> StringName:
 	var definition: Variant = bosses.get(&"hunter_boss")
 	return (definition as BossDefinition).id if definition is BossDefinition else &""
@@ -115,4 +152,4 @@ func _toast(message: Variant) -> void:
 
 func snapshot() -> Dictionary:
 	return {"kills": kills, "victories": victories, "chest_id": chest_id, "rejections": reward_rejections,
-		"toasts": toasts_shown, "token": _victory_token}
+		"toasts": toasts_shown, "token": _victory_token, "finale_facts": finale_facts}

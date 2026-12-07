@@ -489,6 +489,11 @@ func _apply_run_fact(run: ProgressRun, kind: StringName, payload: Dictionary) ->
 					and not run.milestones.has("%s|*" % milestone_id):
 				rejected_facts += 1
 				return false
+			# Survival15 package: the hunter fact only from an allowed mode
+			# (Endless or Survive 15 Min; ProgressMetrics HUNTER VICTORY MODES).
+			if milestone_id == ProgressMetrics.MILESTONE_HUNTER and not ProgressMetrics.hunter_mode_allowed(run.mode):
+				rejected_facts += 1
+				return false
 			var changed := ProgressMetrics.apply_milestone(profile, milestone_id,
 				StringName(payload.get("subject", &"")))
 			if not changed:

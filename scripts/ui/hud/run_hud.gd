@@ -448,7 +448,7 @@ func _build_ultimate_widgets() -> void:
 
 
 func update_run(survival: bool, elapsed: float, kills: int, difficulty: int, time_limit: float,
-		survival_boss: bool = true) -> void:
+		survival_boss: bool = true, objective: String = "") -> void:
 	# The arena owns the run state and sends a snapshot here. The HUD only
 	# formats it: hiding this scene cannot stop time or change the score.
 	# survival_boss: the run has a scheduled finale (RunModePolicy). Timed
@@ -457,7 +457,11 @@ func update_run(survival: bool, elapsed: float, kills: int, difficulty: int, tim
 	_last_elapsed = elapsed
 	if controls_hint != null:
 		controls_hint.visible = not _hints_disabled and elapsed < _hint_until
-	if not survival:
+	# objective: a mode's own source message (RunModePolicy.hud_objective,
+	# Survive 15 Min); "" keeps the shipped Endless / Survive 5 Min texts.
+	if not objective.is_empty():
+		mode_label.text = LocText.translate(objective)
+	elif not survival:
 		mode_label.text = LocText.translate("ENDLESS")
 	elif survival_boss:
 		mode_label.text = LocText.translate("SURVIVE 5 MIN + SLAY THE BOSS")
@@ -685,9 +689,25 @@ func update_boss(state: Dictionary, survival: bool, elapsed: float, time_limit: 
 	var urgent := false
 	var next_in := float(state.get("next_in", -1.0))
 	var hunter_params := {"boss": LocText.translate(String(state.get("hunter_name", "")))}
+	# SURVIVE 15 MIN: the hunter IS the required finale; a regular event is
+	# a midboss (never "the boss" of the Survival objective).
+	var finale_hunter := bool(state.get("finale_hunter", false))
 	if optional and phase != 0:
 		# The regular schedule simply waits behind an optional fight.
 		line = LocText.translate("OPTIONAL FIGHT - scheduled bosses wait for it")
+	elif finale_hunter and survival and not bool(state.get("secured", false)):
+		if bool(state.get("midboss", false)):
+			line = LocText.translate("MIDBOSS FIGHT - the finale waits for it")
+			urgent = phase == BOSS_PHASE_WARNING
+		elif bool(state.get("hunter", false)) and phase != 0:
+			line = LocText.translate("OVERTIME: DEFEAT THE BOSS TO WIN") if elapsed >= time_limit \
+				else LocText.translate("HUNTER FIGHT - it will not stop")
+			urgent = true
+		elif bool(state.get("hunter_pending", false)):
+			line = LocText.tr_format("{boss} is coming for you", hunter_params)
+			urgent = true
+		elif next_in >= 0.0:
+			line = LocText.tr_format("Boss arrives in {time}", {"time": RunSession.format_time(ceili(next_in))})
 	elif bool(state.get("hunter", false)) and phase != 0:
 		line = LocText.translate("HUNTER FIGHT - it will not stop")
 		urgent = phase == BOSS_PHASE_WARNING

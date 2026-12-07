@@ -4,7 +4,9 @@ extends Node
 # stays in the SceneTree when the title screen or arena is replaced.
 # Keep menu choices and the one-shot debug-entry flag here. Statistics belong
 # to each Arena instance, so elapsed time and kills reset when restarting.
-enum Mode { ENDLESS, SURVIVAL }
+# SURVIVAL_15 ("Survive 15 Min") is APPENDED: the existing ids 0 and 1 never
+# change (RunModePolicy mirrors all three values).
+enum Mode { ENDLESS, SURVIVAL, SURVIVAL_15 }
 
 # The title stores the choice before opening the arena. Restart preserves
 # it, and the title preselects it when returning. F6 on arena.tscn in a

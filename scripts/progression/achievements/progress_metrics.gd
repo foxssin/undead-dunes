@@ -36,6 +36,15 @@ extends RefCounted
 #                                        (Gravebound Pursuer package)
 #   hunter_bosses_defeated      SET      immediately: the hunter boss ids
 #                                        ("gravebound_pursuer")
+#   survival15_victories        COUNTER  run end: a verified Survive 15 Min win
+#                                        (Survival15 package; mode "survival15").
+#                                        Never feeds survival_victories (the
+#                                        Survive 5 Min achievements) nor the
+#                                        Endless best time.
+# HUNTER VICTORY MODES (HUNTER_VICTORY_MODES): the hunter milestone (and so
+# the Necropolis unlock) is accepted only from an Endless or a Survive 15 Min
+# run; a Survive 5 Min run (which never spawns the hunter) or any other mode
+# is refused by ProgressRun.record_hunter_victory and again by the service.
 # VERIFIED-ONLY MILESTONES (VERIFIED_ONLY_MILESTONES): the hunter milestone is
 # refused by the generic ProgressRun.record_milestone; only
 # ProgressRun.record_hunter_victory may deliver it, and only for an accepted
@@ -83,6 +92,7 @@ const FORGOTTEN_SHELTER_COMPLETIONS := &"forgotten_shelter_completions"
 const FORGOTTEN_SHELTER_IDENTITIES := &"forgotten_shelter_identities"
 const HUNTER_VICTORIES := &"hunter_victories"
 const HUNTER_BOSSES_DEFEATED := &"hunter_bosses_defeated"
+const SURVIVAL15_VICTORIES := &"survival15_victories"
 
 const KINDS := {
 	RUNS_COMPLETED: Kind.COUNTER,
@@ -101,6 +111,7 @@ const KINDS := {
 	FORGOTTEN_SHELTER_IDENTITIES: Kind.SET,
 	HUNTER_VICTORIES: Kind.COUNTER,
 	HUNTER_BOSSES_DEFEATED: Kind.SET,
+	SURVIVAL15_VICTORIES: Kind.COUNTER,
 }
 
 # Stable EnemyDefinition.id -> COUNTER metric fed at run end (see PER-ENEMY
@@ -144,6 +155,12 @@ const VERIFIED_ONLY_MILESTONES := {
 
 const MODE_ENDLESS := &"endless"
 const MODE_SURVIVAL := &"survival"
+const MODE_SURVIVAL_15 := &"survival15"
+# See HUNTER VICTORY MODES.
+const HUNTER_VICTORY_MODES := {
+	MODE_ENDLESS: true,
+	MODE_SURVIVAL_15: true,
+}
 
 # Per-run sanity bounds of reported facts (a broken caller cannot add more).
 const MAX_RUN_KILLS := 1000000
@@ -198,6 +215,10 @@ static func apply_run_result(profile: ProfileData, facts: Dictionary, include_ru
 		changed = profile.add_counter(SURVIVAL_VICTORIES, 1) or changed
 		if character_id != &"":
 			changed = profile.add_to_set(SURVIVAL_VICTORY_CHARACTERS, character_id) or changed
+	elif mode == MODE_SURVIVAL_15 and bool(facts.get("victory", false)) \
+			and bool(facts.get("survival_requirement_met", false)):
+		# Survive 15 Min: its OWN counter only (never the Survive 5 Min sets).
+		changed = profile.add_counter(SURVIVAL15_VICTORIES, 1) or changed
 	var by_enemy := enemy_kills(facts.get("kills_by_enemy", {}), kills) if include_runtime else {}
 	for enemy_id: StringName in ENEMY_KILL_METRICS:
 		var count := int(by_enemy.get(String(enemy_id), 0))
@@ -243,6 +264,11 @@ static func apply_milestone(profile: ProfileData, milestone_id: StringName, subj
 			var listed := profile.add_to_set(HUNTER_BOSSES_DEFEATED, subject)
 			return hunted or listed
 	return false
+
+
+static func hunter_mode_allowed(mode: StringName) -> bool:
+	# See HUNTER VICTORY MODES.
+	return HUNTER_VICTORY_MODES.has(mode)
 
 
 static func is_valid_milestone(milestone_id: StringName, subject: StringName = &"") -> bool:

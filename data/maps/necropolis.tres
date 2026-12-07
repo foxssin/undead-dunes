@@ -7,5 +7,5 @@ script = ExtResource("1_map")
 id = &"necropolis"
 display_name = "Necropolis"
 content_ready = false
-locked_hint = "Defeat the Gravebound Pursuer in Endless on the Desert Dunes."
+locked_hint = "Defeat the Gravebound Pursuer on the Desert Dunes in Endless or Survive 15 Min."
 music_cue = &""

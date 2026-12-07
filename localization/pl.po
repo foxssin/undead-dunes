@@ -3064,8 +3064,8 @@ msgstr "{boss} poległ! Łowca staje się zwierzyną. Pojawiła się specjalna s
 msgid "The Hunter Becomes the Hunted"
 msgstr "Łowca staje się zwierzyną"
 
-msgid "Defeat the Gravebound Pursuer in Endless on the Desert Dunes."
-msgstr "Pokonaj Grobowego Prześladowcę w trybie Bez końca na Pustynnych wydmach."
+msgid "Defeat the Gravebound Pursuer on the Desert Dunes in Endless or Survive 15 Min."
+msgstr "Pokonaj Grobowego Prześladowcę na Pustynnych wydmach w trybie Bez końca lub Przetrwaj 15 minut."
 
 msgid "Necropolis"
 msgstr "Nekropolia"
@@ -3195,3 +3195,51 @@ msgstr "Pomiń"
 
 msgid "Continue to upgrade"
 msgstr "Dalej do ulepszenia"
+
+msgid "Survive 15 Min"
+msgstr "Przetrwaj 15 minut"
+
+msgid "SURVIVE 15 MIN + SLAY THE PURSUER"
+msgstr "PRZETRWAJ 15 MIN + ZABIJ PRZEŚLADOWCĘ"
+
+msgid "Choose a weapon. Survive fifteen minutes of timed events and two Abominations, then slay the Gravebound Pursuer at 15:00."
+msgstr "Wybierz broń. Przetrwaj piętnaście minut wydarzeń i dwa Plugastwa, a potem o 15:00 zabij Grobowego Prześladowcę."
+
+msgid "MIDBOSS FIGHT - the finale waits for it"
+msgstr "WALKA Z PODBOSSEM — finał czeka"
+
+msgid "{boss} could not rise. No reward."
+msgstr "{boss} nie zdołał powstać. Brak nagrody."
+
+msgid "{boss} sank back into the sand. No reward."
+msgstr "{boss} zapadł się z powrotem w piasek. Brak nagrody."
+
+msgid "{boss} is coming for you at {time}."
+msgstr "{boss} przyjdzie po ciebie o {time}."
+
+msgid "{boss} arrives at {time}"
+msgstr "{boss} przybywa o {time}"
+
+msgid "The Runner ring could not form safely. It was skipped."
+msgstr "Pierścień biegaczy nie mógł się bezpiecznie utworzyć. Pominięto go."
+
+msgid "A timed event was skipped to keep the boss fight fair."
+msgstr "Pominięto wydarzenie, aby walka z bossem była uczciwa."
+
+msgid "You survived fifteen minutes and slew the Gravebound Pursuer!"
+msgstr "Przetrwałeś piętnaście minut i zabiłeś Grobowego Prześladowcę!"
+
+msgid "You survived fifteen minutes and slew the Gravebound Pursuer, still infected!"
+msgstr "Przetrwałeś piętnaście minut i zabiłeś Grobowego Prześladowcę, wciąż zarażony!"
+
+msgid "RUN ENDED"
+msgstr "PODEJŚCIE ZAKOŃCZONE"
+
+msgid "The finale could not begin. The run ended without a victory."
+msgstr "Finał nie mógł się rozpocząć. Podejście zakończyło się bez zwycięstwa."
+
+msgid "Grave Survivor"
+msgstr "Ocalały z grobu"
+
+msgid "Win a Survive 15 Min run: survive 15:00 and slay the Gravebound Pursuer."
+msgstr "Wygraj podejście w trybie Przetrwaj 15 minut: przetrwaj 15:00 i zabij Grobowego Prześladowcę."

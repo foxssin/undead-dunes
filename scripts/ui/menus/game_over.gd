@@ -76,9 +76,20 @@ func _render() -> void:
 	var victory := bool(_result.get("victory", false))
 	var details: Dictionary = _result.get("details", {})
 	heading.text = LocText.translate("VICTORY") if victory else LocText.translate("GAME OVER")
+	var cause := StringName(details.get("cause", &""))
 	# Whole sentences per case: translators never receive a
 	# fragment such as " and slew the Dune Abomination" to glue elsewhere.
-	if victory:
+	if victory and bool(details.get("finale_hunter", false)):
+		# Survive 15 Min: the Gravebound Pursuer was the finale.
+		if bool(details.get("infected", false)):
+			message.text = LocText.translate("You survived fifteen minutes and slew the Gravebound Pursuer, still infected!")
+		else:
+			message.text = LocText.translate("You survived fifteen minutes and slew the Gravebound Pursuer!")
+	elif not victory and cause == &"finale_unavailable":
+		# Survive 15 Min technical end: the finale could never begin.
+		heading.text = LocText.translate("RUN ENDED")
+		message.text = LocText.translate("The finale could not begin. The run ended without a victory.")
+	elif victory:
 		var slew := int(details.get("bosses_defeated", 0)) > 0
 		var infected := bool(details.get("infected", false))
 		if slew and infected:
@@ -89,7 +100,7 @@ func _render() -> void:
 			message.text = LocText.translate("You survived the dunes, still infected!")
 		else:
 			message.text = LocText.translate("You survived the dunes!")
-	elif StringName(details.get("cause", &"")) == &"hit":
+	elif cause == &"hit":
 		message.text = LocText.translate("One bite too many. The infection took you. Try again?")
 	elif details.has("cause"):
 		message.text = LocText.translate("The infection took you. Try again?")

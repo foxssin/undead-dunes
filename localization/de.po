@@ -3064,8 +3064,8 @@ msgstr "{boss} ist gefallen! Der Jäger wird zum Gejagten. Eine besondere Truhe 
 msgid "The Hunter Becomes the Hunted"
 msgstr "Der Jäger wird zum Gejagten"
 
-msgid "Defeat the Gravebound Pursuer in Endless on the Desert Dunes."
-msgstr "Besiege den Grabgebundenen Verfolger im Modus Endlos in den Wüstendünen."
+msgid "Defeat the Gravebound Pursuer on the Desert Dunes in Endless or Survive 15 Min."
+msgstr "Besiege den Grabgebundenen Verfolger in den Wüstendünen im Modus Endlos oder 15 Minuten überleben."
 
 msgid "Necropolis"
 msgstr "Nekropole"
@@ -3195,3 +3195,51 @@ msgstr "Überspringen"
 
 msgid "Continue to upgrade"
 msgstr "Weiter zur Verbesserung"
+
+msgid "Survive 15 Min"
+msgstr "15 Minuten überleben"
+
+msgid "SURVIVE 15 MIN + SLAY THE PURSUER"
+msgstr "15 MIN ÜBERLEBEN + VERFOLGER BESIEGEN"
+
+msgid "Choose a weapon. Survive fifteen minutes of timed events and two Abominations, then slay the Gravebound Pursuer at 15:00."
+msgstr "Wähle eine Waffe. Überlebe fünfzehn Minuten voller Ereignisse und zwei Abscheulichkeiten und besiege dann um 15:00 den Grabgebundenen Verfolger."
+
+msgid "MIDBOSS FIGHT - the finale waits for it"
+msgstr "ZWISCHENBOSS – das Finale wartet darauf"
+
+msgid "{boss} could not rise. No reward."
+msgstr "{boss} konnte sich nicht erheben. Keine Belohnung."
+
+msgid "{boss} sank back into the sand. No reward."
+msgstr "{boss} ist zurück in den Sand gesunken. Keine Belohnung."
+
+msgid "{boss} is coming for you at {time}."
+msgstr "{boss} kommt um {time} für dich."
+
+msgid "{boss} arrives at {time}"
+msgstr "{boss} erscheint um {time}"
+
+msgid "The Runner ring could not form safely. It was skipped."
+msgstr "Der Läuferring konnte sich nicht sicher bilden. Er wurde ausgelassen."
+
+msgid "A timed event was skipped to keep the boss fight fair."
+msgstr "Ein Ereignis wurde ausgelassen, damit der Bosskampf fair bleibt."
+
+msgid "You survived fifteen minutes and slew the Gravebound Pursuer!"
+msgstr "Du hast fünfzehn Minuten überlebt und den Grabgebundenen Verfolger besiegt!"
+
+msgid "You survived fifteen minutes and slew the Gravebound Pursuer, still infected!"
+msgstr "Du hast fünfzehn Minuten überlebt und den Grabgebundenen Verfolger besiegt – noch immer infiziert!"
+
+msgid "RUN ENDED"
+msgstr "LAUF BEENDET"
+
+msgid "The finale could not begin. The run ended without a victory."
+msgstr "Das Finale konnte nicht beginnen. Der Lauf endete ohne Sieg."
+
+msgid "Grave Survivor"
+msgstr "Grabüberlebender"
+
+msgid "Win a Survive 15 Min run: survive 15:00 and slay the Gravebound Pursuer."
+msgstr "Gewinne einen Lauf im Modus 15 Minuten überleben: Überlebe 15:00 und besiege den Grabgebundenen Verfolger."

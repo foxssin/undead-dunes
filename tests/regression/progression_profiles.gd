@@ -550,8 +550,10 @@ func _test_shipped_catalog() -> void:
 		&"cistern_trial_cleared", &"thirsting_saint_defeated", &"survival_two_characters", &"survival_all_characters",
 		&"enemies_defeated_1000", &"runs_completed_10", &"endless_ten_minutes"]
 	# Gravebound Pursuer package appends "hunter_becomes_hunted" last.
+	# Survival15 package appends "survival15_victory" last (intentional change).
 	var appended_ids: Array[StringName] = [&"carrion_vultures_defeated_25", &"burrowing_scorpions_defeated_25",
-		&"forgotten_shelter_found", &"forgotten_shelter_both_identities", &"hunter_becomes_hunted"]
+		&"forgotten_shelter_found", &"forgotten_shelter_both_identities", &"hunter_becomes_hunted",
+		&"survival15_victory"]
 	var shipped_ids: Array[StringName] = []
 	for definition in shipped.achievements:
 		shipped_ids.append(definition.id)

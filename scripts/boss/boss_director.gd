@@ -159,9 +159,29 @@ extends Node3D
 #   field's has_unresolved_kind) and declares its quake id in
 #   owned_hazard_ids(), which is evicted on death, loss AND result for every
 #   event kind (only declared ids; an unescalated boss declares none).
+#
+# SURVIVAL PLAN (Survive 15 Min; Survival15 package; still ONE director, ONE
+# phase machine, ONE event at a time)
+#   apply_survival_plan(times, latest, relief, attempts)  Arena._ready, after
+#       apply_mode_policy and BEFORE apply_hunter_policy: the schedule gets
+#       its midbosses (BossSchedule SURVIVAL PLAN); apply_hunter_policy then
+#       arms the Gravebound Pursuer as the FINALE (due at survival_duration).
+#   IDLE      update_plan() skips stale midbosses once per frame and emits
+#             plan_midboss_skipped(index, reason) (the Arena shows it). A
+#             START HOLD (set_start_hold, owner-keyed: the timeline's live
+#             guardian cohort) keeps any NEW event from starting (the finale
+#             stays visibly PENDING); its release records the finale relief.
+#             Running events are never held, ended or removed.
+#   midboss   spawn failures are bounded like the hunter's: after
+#             hunter_spawn_give_up_seconds of active play the attempt ends as
+#             a LOSS (schedule re-arm or FAILED), never a reward.
+#   finale    is_finale_event_active() / is_finale_failed() / plan snapshot.
 # ---------------------------------------------------------------------------
 
 signal boss_spawned(boss: Node3D)
+# SURVIVAL PLAN: a planned midboss can no longer start (BossSchedule SKIP_*)
+# or exhausted its attempts (&"attempts"). Presentation only.
+signal plan_midboss_skipped(index: int, reason: StringName)
 # The optional encounter changed status (see OPTIONAL EVENTS).
 signal optional_status_changed(status: int)
 # The hunter changed status (see THE HUNTER; HunterStatus values).
@@ -242,6 +262,12 @@ var _owned_hazard_ids: Array[StringName] = []
 # Captured before spawn callbacks; retained when current_boss becomes invalid.
 var _owned_hazard_source_id: int = 0
 var _area_id: StringName = &""
+# SURVIVAL PLAN start holds (owner -> true) and diagnostics.
+var _start_holds: Dictionary = {}
+var _hold_release_pending := false
+var start_hold_frames: int = 0
+var midboss_spawn_retry_seconds: float = 0.0
+var midboss_spawn_give_ups: int = 0
 var phase: Phase = Phase.IDLE
 var warning_total: float = 0.0
 var warning_remaining: float = 0.0
@@ -318,13 +344,19 @@ func apply_mode_policy(scheduled_events: bool, optional_events: bool, finale_lea
 
 func apply_hunter_policy(enabled: bool, map_id: StringName) -> bool:
 	# See THE HUNTER. Called once by Arena._ready() after apply_mode_policy.
-	# Returns true when the hunter is armed for this run.
-	if not enabled or schedule == null or schedule.survival or not schedule.scheduled_events \
-			or map_id == &"" or map_id != schedule.rules.hunter_map_id:
+	# Returns true when the hunter is armed for this run. SURVIVAL PLAN: a
+	# planned Survival schedule arms it as the FINALE (due at the schedule's
+	# first_event_time(), i.e. survival_duration with lead 0; no reserved slot).
+	if not enabled or schedule == null or (schedule.survival and not schedule.plan_mode) \
+			or not schedule.scheduled_events or map_id == &"" or map_id != schedule.rules.hunter_map_id:
 		return false
 	var rules_copy := schedule.rules
-	if not schedule.enable_hunter(rules_copy.hunter_due_seconds, rules_copy.hunter_replaces_slot,
-			rules_copy.hunter_retry_seconds, rules_copy.hunter_max_attempts):
+	var due := rules_copy.hunter_due_seconds
+	var reserved := rules_copy.hunter_replaces_slot
+	if schedule.plan_mode:
+		due = schedule.first_event_time()
+		reserved = -1.0
+	if not schedule.enable_hunter(due, reserved, rules_copy.hunter_retry_seconds, rules_copy.hunter_max_attempts):
 		return false
 	var problem := hunter_definition_problem()
 	if not problem.is_empty():
@@ -336,6 +368,57 @@ func apply_hunter_policy(enabled: bool, map_id: StringName) -> bool:
 		return false
 	_set_hunter_status(HunterStatus.WAITING)
 	return true
+
+
+func apply_survival_plan(midboss_times: PackedFloat64Array, latest_start: float, relief_seconds: float,
+		max_attempts: int) -> bool:
+	# See SURVIVAL PLAN. Called once by Arena._ready() (Survive 15 Min only).
+	if schedule == null:
+		return false
+	return schedule.enable_survival_plan(midboss_times, latest_start, relief_seconds, max_attempts)
+
+
+func set_start_hold(owner_id: StringName, hold: bool) -> void:
+	# See SURVIVAL PLAN. Only NEW events wait; a release records the finale
+	# relief on the next advance (with that frame's active time).
+	if owner_id == &"":
+		return
+	var was_held := not _start_holds.is_empty()
+	if hold:
+		_start_holds[owner_id] = true
+	else:
+		_start_holds.erase(owner_id)
+	if was_held and _start_holds.is_empty():
+		_hold_release_pending = true
+
+
+func is_start_held() -> bool:
+	return not _start_holds.is_empty()
+
+
+func is_plan_mode() -> bool:
+	return schedule != null and schedule.plan_mode
+
+
+func is_finale_event_active() -> bool:
+	# The REQUIRED finale is running: the hunter of a planned Survival run, or
+	# (every other schedule) any event, exactly as before.
+	if is_plan_mode():
+		return is_hunter_event_active()
+	return is_event_active()
+
+
+func is_finale_failed() -> bool:
+	return schedule != null and schedule.finale_failed()
+
+
+func is_midboss_event_active() -> bool:
+	return is_plan_mode() and event_kind == EventKind.REGULAR and phase != Phase.IDLE
+
+
+func next_boss_time(elapsed: float) -> float:
+	# The timeline's boss guard (see TimedEventController LIST TIMELINE).
+	return schedule.next_boss_time(elapsed) if schedule != null else INF
 
 
 func hunter_definition_problem() -> String:
@@ -486,6 +569,12 @@ func get_hud_state(elapsed: float) -> Dictionary:
 		"defeated": is_first_boss_defeated(),
 		"health_fraction": 0.0,
 		"phase_text": "",
+		# SURVIVAL PLAN (Survive 15 Min): the hunter IS the required finale,
+		# a regular event is a midboss, and a due finale may wait visibly.
+		"finale_hunter": schedule != null and schedule.hunter_is_finale,
+		"midboss": is_midboss_event_active(),
+		"finale_failed": is_finale_failed(),
+		"start_held": is_start_held(),
 	}
 	if _boss_valid():
 		state["health_fraction"] = current_boss.get_health_fraction()
@@ -513,10 +602,24 @@ func advance(delta: float, elapsed: float) -> void:
 	if _music_restore_pending:
 		_music_restore_pending = false
 		_request_music(_map_music_cue)
+	if _hold_release_pending:
+		# SURVIVAL PLAN: a released start hold (guardian cohort) gives the
+		# finale its relief window before a NEW warning.
+		_hold_release_pending = false
+		schedule.note_relief(elapsed)
 	match phase:
 		Phase.IDLE:
+			if schedule.plan_mode:
+				for index in schedule.update_plan(elapsed):
+					plan_midboss_skipped.emit(index, StringName(schedule.midbosses[index].get("reason", &"")))
 			var due := schedule.due_kind(elapsed)
-			if due == BossSchedule.DueKind.HUNTER:
+			if due != BossSchedule.DueKind.NONE and is_start_held():
+				# SURVIVAL PLAN: nothing NEW starts behind a live guardian cohort;
+				# a due finale stays visibly pending.
+				start_hold_frames += 1
+				if due == BossSchedule.DueKind.HUNTER and hunter_status != HunterStatus.PENDING:
+					_set_hunter_status(HunterStatus.PENDING)
+			elif due == BossSchedule.DueKind.HUNTER:
 				# Strict priority; it waits for the surface and a free arena.
 				if hunter_area_allows() and _live_boss_count() == 0:
 					_begin_hunter_event(elapsed)
@@ -545,7 +648,9 @@ func _begin_event(elapsed: float) -> void:
 	if stage <= 0:
 		return
 	event_kind = EventKind.REGULAR
+	# SURVIVAL PLAN: the start returned the midboss's ROLE stage.
 	current_stage = stage
+	midboss_spawn_retry_seconds = 0.0
 	warnings_started += 1
 	_begin_warning(boss.arrival_warning_seconds, false)
 
@@ -618,8 +723,10 @@ func _finish_warning(delta: float = 0.0) -> void:
 		health_multiplier = 1.0
 	# STAGE ESCALATION (Abomination Escalation): only a REGULAR scheduled event
 	# of an Endless run may escalate; the boss adds the stage and identity gate.
+	# SURVIVAL PLAN: a planned midboss counts as a regular scheduled event too
+	# (its role stage decides); Survive 5 Min's unplanned finale never does.
 	var regular_endless := not optional and not hunter and event_kind == EventKind.REGULAR \
-		and schedule != null and not schedule.survival
+		and schedule != null and (not schedule.survival or schedule.plan_mode)
 	var modifiers := {
 		"health_multiplier": health_multiplier,
 		"elite": false,
@@ -685,6 +792,16 @@ func _spawn_failed(delta: float) -> void:
 		if schedule != null and hunter_spawn_retry_seconds >= schedule.rules.hunter_spawn_give_up_seconds:
 			hunter_spawn_give_ups += 1
 			_end_hunter_attempt()
+		return
+	if event_kind == EventKind.REGULAR and not warning_is_relocation and is_plan_mode():
+		# SURVIVAL PLAN: a midboss spawn that keeps failing ends this attempt as
+		# a loss (re-armed or FAILED by the schedule), never a reward.
+		if is_finite(delta) and delta > 0.0:
+			midboss_spawn_retry_seconds += delta
+		if midboss_spawn_retry_seconds >= schedule.rules.hunter_spawn_give_up_seconds:
+			midboss_spawn_give_ups += 1
+			midboss_spawn_retry_seconds = 0.0
+			_on_boss_lost()
 		return
 	if event_kind != EventKind.OPTIONAL or warning_is_relocation:
 		return
@@ -1057,9 +1174,13 @@ func _on_boss_lost() -> void:
 		optional_losses += 1
 		_release_optional_reservation()
 	else:
+		var midboss := schedule.active_midboss if schedule != null and schedule.plan_mode else -1
 		if schedule != null:
 			schedule.finish_event(_elapsed, false)
 		bosses_lost += 1
+		if midboss >= 0 and schedule.midboss_state(midboss) == BossSchedule.PlanState.FAILED:
+			# SURVIVAL PLAN: attempts exhausted: visible, no reward.
+			plan_midboss_skipped.emit(midboss, &"attempts")
 	current_boss = null
 	_boss_left_tree = false
 	phase = Phase.IDLE

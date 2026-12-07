@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="AchievementDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/progression/achievements/achievement_definition.gd" id="1_achievement"]
+
+[resource]
+script = ExtResource("1_achievement")
+id = &"survival15_victory"
+display_name = "Grave Survivor"
+description = "Win a Survive 15 Min run: survive 15:00 and slay the Gravebound Pursuer."
+metric = &"survival15_victories"
+goal = 1
+platform_api_name = "ACH_GRAVE_SURVIVOR"

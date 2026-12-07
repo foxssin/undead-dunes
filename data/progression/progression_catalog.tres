@@ -26,9 +26,10 @@
 [ext_resource type="Resource" path="res://data/progression/achievements/hunter_becomes_hunted.tres" id="24_hunter"]
 [ext_resource type="Resource" path="res://data/progression/unlocks/starting_map_necropolis.tres" id="25_necropolis_rule"]
 [ext_resource type="Resource" path="res://data/maps/necropolis.tres" id="26_necropolis_map"]
+[ext_resource type="Resource" path="res://data/progression/achievements/survival15_victory.tres" id="27_survival15"]
 
 [resource]
 script = ExtResource("1_catalog")
-achievements = Array[ExtResource("2_achievement")]([ExtResource("5_first_run"), ExtResource("6_survival"), ExtResource("7_abomination"), ExtResource("8_cistern"), ExtResource("9_mirror"), ExtResource("10_two"), ExtResource("11_roster"), ExtResource("12_kills"), ExtResource("13_runs"), ExtResource("14_endless"), ExtResource("20_vultures"), ExtResource("21_scorpions"), ExtResource("22_shelter"), ExtResource("23_shelter_both"), ExtResource("24_hunter")])
+achievements = Array[ExtResource("2_achievement")]([ExtResource("5_first_run"), ExtResource("6_survival"), ExtResource("7_abomination"), ExtResource("8_cistern"), ExtResource("9_mirror"), ExtResource("10_two"), ExtResource("11_roster"), ExtResource("12_kills"), ExtResource("13_runs"), ExtResource("14_endless"), ExtResource("20_vultures"), ExtResource("21_scorpions"), ExtResource("22_shelter"), ExtResource("23_shelter_both"), ExtResource("24_hunter"), ExtResource("27_survival15")])
 unlocks = Array[ExtResource("3_unlock")]([ExtResource("15_gunslinger"), ExtResource("16_scattergunner"), ExtResource("17_reaper"), ExtResource("18_dunes_rule"), ExtResource("25_necropolis_rule")])
 starting_maps = Array[ExtResource("4_map")]([ExtResource("19_dunes_map"), ExtResource("26_necropolis_map")])

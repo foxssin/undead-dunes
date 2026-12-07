@@ -74,10 +74,48 @@ extends RefCounted
 #     then FAILED for the run. fail_hunter() marks a configuration failure
 #     FAILED at once. FAILED never counts as a defeat and never rewards; the
 #     reserved slot stays consumed.
+#
+# SURVIVAL PLAN (Survive 15 Min; Survival15 package). A Survival schedule may
+# be given an explicit plan BEFORE any event started:
+#   enable_survival_plan(midboss_times, latest_start, relief, attempts)
+#     midbosses   REGULAR events with an explicit ROLE: plan index i has role
+#                 stage i + 1 (300 s -> stage 1 Dune Abomination, 600 s ->
+#                 stage 2, the escalated one). start_event() returns the ROLE
+#                 stage, so a retried first midboss is still stage 1. `stage`
+#                 keeps counting started events (diagnostics only here).
+#     finale      the HUNTER event (enable_hunter is accepted for a planned
+#                 Survival schedule; hunter_is_finale). Due at
+#                 survival_duration - finale lead (900 with lead 0). ONLY its
+#                 genuine defeat settles the finale (finale_settled), so dead
+#                 midbosses + 900 s never win. A lost finale re-arms after
+#                 hunter_retry_seconds, at most hunter_max_attempts, then
+#                 FAILED (finale_failed: the Arena ends the run without a win).
+#     priority    a due/pending finale always beats a not-yet-started midboss
+#                 (is_regular_due is false while the finale is pending).
+#     latest      a midboss that has not started by latest_start (810 = 13:30)
+#                 is SKIPPED for good (no reward); a midboss still pending when
+#                 the NEXT midboss time arrives is SKIPPED (superseded): there
+#                 is never a queue of stale midbosses, nothing after the finale.
+#     loss        a midboss lost without a kill re-arms survival_retry_seconds
+#                 later (new full warning), at most `attempts` starts, then
+#                 FAILED (visible, no reward). Earned progress stays.
+#     relief      every ended midboss and every released start hold
+#                 (note_relief, the director's guardian-cohort hold) pushes the
+#                 earliest finale warning to at least that time + relief (20 s).
+#   update_plan(elapsed) applies the latest/superseded/finale skips once per
+#   frame and returns the newly skipped plan indices (the director reports
+#   them visibly). Queries (due_kind, is_regular_due ...) stay side-effect free.
 # ---------------------------------------------------------------------------
 
 enum HunterState { DISABLED, WAITING, ACTIVE, DEFEATED, FAILED }
 enum DueKind { NONE, REGULAR, HUNTER }
+# SURVIVAL PLAN midboss states.
+enum PlanState { PENDING, ACTIVE, DEFEATED, SKIPPED, FAILED }
+const PLAN_MAX_MIDBOSSES := 4
+const PLAN_MAX_ATTEMPTS := 5
+const SKIP_LATEST := &"latest_start"
+const SKIP_SUPERSEDED := &"superseded"
+const SKIP_FINALE := &"finale_due"
 
 const HISTORY_LIMIT := 64
 # Time comparisons tolerate this much float noise.
@@ -118,6 +156,19 @@ var hunter_finished_at: float = -1.0
 var hunter_failure_reason: String = ""
 # True while the ACTIVE event is the hunter (exactly one event is active).
 var active_is_hunter := false
+# SURVIVAL PLAN state (see the header).
+var plan_mode := false
+var hunter_is_finale := false
+# [{"time", "stage", "state", "attempts", "retry_at", "reason", "started_at", "ended_at"}]
+var midbosses: Array[Dictionary] = []
+var midboss_latest_start: float = INF
+var midboss_max_attempts: int = 3
+var finale_relief_seconds: float = 0.0
+var finale_relief_until: float = 0.0
+# Plan index of the ACTIVE midboss (-1 = none).
+var active_midboss: int = -1
+var midbosses_skipped: int = 0
+var midbosses_failed: int = 0
 
 
 func _init(source_rules: BossEventRules = null, survival_mode: bool = false, duration: float = 300.0) -> void:
@@ -172,6 +223,8 @@ func is_regular_due(elapsed: float) -> bool:
 		return false
 	if is_hunter_due(elapsed):
 		return false
+	if plan_mode:
+		return due_midboss(elapsed) >= 0
 	return elapsed + TIME_EPSILON >= next_event_time
 
 
@@ -191,6 +244,12 @@ func start_event(elapsed: float) -> int:
 	var kind := due_kind(elapsed)
 	if kind == DueKind.NONE:
 		return 0
+	# SURVIVAL PLAN: resolve the midboss BEFORE anything changes.
+	var midboss := -1
+	if plan_mode and kind == DueKind.REGULAR:
+		midboss = due_midboss(elapsed)
+		if midboss < 0:
+			return 0
 	event_active = true
 	active_is_hunter = kind == DueKind.HUNTER
 	if active_is_hunter:
@@ -201,6 +260,14 @@ func start_event(elapsed: float) -> int:
 	start_history.append(elapsed)
 	if start_history.size() > HISTORY_LIMIT:
 		start_history.remove_at(0)
+	if midboss >= 0:
+		var row := midbosses[midboss]
+		row["state"] = PlanState.ACTIVE
+		row["attempts"] = int(row.get("attempts", 0)) + 1
+		row["started_at"] = elapsed
+		active_midboss = midboss
+		# The explicit ROLE stage (never the started-event count).
+		return int(row.get("stage", midboss + 1))
 	return stage
 
 
@@ -213,6 +280,9 @@ func finish_event(elapsed: float, defeated: bool) -> void:
 		elapsed = next_event_time if is_finite(next_event_time) else hunter_started_at
 	if active_is_hunter:
 		_finish_hunter(elapsed, defeated)
+		return
+	if plan_mode:
+		_finish_midboss(elapsed, defeated)
 		return
 	if defeated:
 		bosses_defeated += 1
@@ -237,6 +307,10 @@ func _finish_hunter(elapsed: float, defeated: bool) -> void:
 	if defeated:
 		bosses_defeated += 1
 		hunter_state = HunterState.DEFEATED
+		if hunter_is_finale:
+			# SURVIVAL PLAN: ONLY this genuine finale defeat settles the run.
+			first_boss_defeated = true
+			finished = true
 	else:
 		bosses_lost += 1
 		hunter_losses += 1
@@ -275,18 +349,25 @@ func seconds_until_next(elapsed: float) -> float:
 	if event_active or finished:
 		return -1.0
 	var next := next_event_time
+	if plan_mode:
+		next = next_midboss_time()
 	if is_hunter_waiting():
-		next = minf(next, maxf(hunter_due_time, hunter_retry_at))
+		next = minf(next, maxf(maxf(hunter_due_time, hunter_retry_at), finale_relief_until))
+	if not is_finite(next):
+		return -1.0
 	return maxf(0.0, next - elapsed)
 
 
 # ------------------------------------------------------------------ hunter --
 
 func enable_hunter(due_seconds: float, reserved_slot: float, retry_seconds: float = 8.0, max_attempts: int = 3) -> bool:
-	# See HUNTER RESERVATION. Endless only, once, before any event started.
-	if survival or not scheduled_events or finished or event_active or stage > 0 \
+	# See HUNTER RESERVATION. Endless, or a PLANNED Survival schedule (the
+	# Survive 15 Min finale, see SURVIVAL PLAN); once, before any event started.
+	# An unplanned Survival schedule (Survive 5 Min) still refuses it.
+	if (survival and not plan_mode) or not scheduled_events or finished or event_active or stage > 0 \
 			or hunter_state != HunterState.DISABLED or not is_finite(due_seconds) or due_seconds <= 0.0:
 		return false
+	hunter_is_finale = survival
 	hunter_state = HunterState.WAITING
 	hunter_due_time = due_seconds
 	hunter_reserved_slot = reserved_slot if is_finite(reserved_slot) and reserved_slot > 0.0 else -1.0
@@ -322,13 +403,181 @@ func is_hunter_due(elapsed: float) -> bool:
 	# Due by ACTIVE TIME (never by stage count) and nothing active.
 	if hunter_state != HunterState.WAITING or event_active or finished or not is_finite(elapsed):
 		return false
-	return elapsed + TIME_EPSILON >= hunter_due_time and elapsed + TIME_EPSILON >= hunter_retry_at
+	# finale_relief_until is 0 unless a SURVIVAL PLAN recorded a relief window.
+	return elapsed + TIME_EPSILON >= hunter_due_time and elapsed + TIME_EPSILON >= hunter_retry_at \
+		and elapsed + TIME_EPSILON >= finale_relief_until
 
 
 func is_hunter_pending(elapsed: float) -> bool:
 	# Owed and past its due time, but not running (another event is active,
 	# a retry delay runs, or the director is waiting for the surface).
 	return hunter_state == HunterState.WAITING and is_finite(elapsed) and elapsed + TIME_EPSILON >= hunter_due_time
+
+
+# ------------------------------------------------------------ survival plan --
+
+func enable_survival_plan(midboss_times: PackedFloat64Array, latest_start: float, relief_seconds: float,
+		max_attempts: int) -> bool:
+	# See SURVIVAL PLAN. A Survival schedule only, once, before any event.
+	if not survival or not scheduled_events or plan_mode or event_active or stage > 0 or finished:
+		return false
+	plan_mode = true
+	midboss_latest_start = latest_start if is_finite(latest_start) and latest_start > 0.0 else INF
+	finale_relief_seconds = clampf(relief_seconds if is_finite(relief_seconds) else 0.0, 0.0, 120.0)
+	midboss_max_attempts = clampi(max_attempts, 1, PLAN_MAX_ATTEMPTS)
+	var times: Array[float] = []
+	for value: float in midboss_times:
+		if is_finite(value) and value > 0.0 and value + TIME_EPSILON < survival_duration \
+				and times.size() < PLAN_MAX_MIDBOSSES:
+			times.append(value)
+	times.sort()
+	midbosses.clear()
+	for index in range(times.size()):
+		var state := PlanState.PENDING
+		var reason := &""
+		# A midboss authored at/after the latest start can never begin.
+		if times[index] > midboss_latest_start + TIME_EPSILON:
+			state = PlanState.SKIPPED
+			reason = SKIP_LATEST
+			midbosses_skipped += 1
+		midbosses.append({"time": times[index], "stage": index + 1, "state": state, "attempts": 0,
+			"retry_at": 0.0, "reason": reason, "started_at": -1.0, "ended_at": -1.0})
+	next_event_time = next_midboss_time()
+	return true
+
+
+func due_midboss(elapsed: float) -> int:
+	# The plan index of the midboss that may start NOW, or -1. Pure query.
+	if not plan_mode or event_active or finished or not is_finite(elapsed):
+		return -1
+	# A due (or pending) finale always comes first.
+	if hunter_is_finale and is_hunter_pending(elapsed):
+		return -1
+	for index in range(midbosses.size()):
+		var row := midbosses[index]
+		if int(row.state) != PlanState.PENDING:
+			continue
+		if elapsed + TIME_EPSILON < float(row.time):
+			return -1
+		if _midboss_expired(index, elapsed):
+			continue
+		if elapsed + TIME_EPSILON < float(row.retry_at):
+			return -1
+		return index
+	return -1
+
+
+func update_plan(elapsed: float) -> Array[int]:
+	# Once per PLAYING frame (BossDirector IDLE): SKIP every pending midboss
+	# that can no longer start (latest start passed, superseded by the next
+	# midboss time, or the finale is already due). Returns the newly skipped
+	# plan indices (the director shows them).
+	var skipped: Array[int] = []
+	if not plan_mode or not is_finite(elapsed):
+		return skipped
+	var finale_due := hunter_is_finale and is_hunter_pending(elapsed)
+	for index in range(midbosses.size()):
+		var row := midbosses[index]
+		if int(row.state) != PlanState.PENDING:
+			continue
+		var reason := &""
+		if finale_due and elapsed + TIME_EPSILON >= float(row.time):
+			reason = SKIP_FINALE
+		elif elapsed > midboss_latest_start + TIME_EPSILON:
+			reason = SKIP_LATEST
+		elif _superseded(index, elapsed):
+			reason = SKIP_SUPERSEDED
+		if reason == &"":
+			continue
+		row["state"] = PlanState.SKIPPED
+		row["reason"] = reason
+		midbosses_skipped += 1
+		skipped.append(index)
+	next_event_time = next_midboss_time()
+	return skipped
+
+
+func _midboss_expired(index: int, elapsed: float) -> bool:
+	return elapsed > midboss_latest_start + TIME_EPSILON or _superseded(index, elapsed)
+
+
+func _superseded(index: int, elapsed: float) -> bool:
+	# A LATER midboss's time has arrived while this one never started.
+	for later in range(index + 1, midbosses.size()):
+		var row := midbosses[later]
+		if int(row.state) == PlanState.SKIPPED:
+			continue
+		return elapsed + TIME_EPSILON >= float(row.time)
+	return false
+
+
+func _finish_midboss(elapsed: float, defeated: bool) -> void:
+	# See SURVIVAL PLAN (loss, relief). Never touches the finale or `finished`.
+	var index := active_midboss
+	active_midboss = -1
+	if defeated:
+		bosses_defeated += 1
+	else:
+		bosses_lost += 1
+	if index >= 0 and index < midbosses.size():
+		var row := midbosses[index]
+		row["ended_at"] = elapsed
+		if defeated:
+			row["state"] = PlanState.DEFEATED
+		elif int(row.attempts) >= midboss_max_attempts:
+			row["state"] = PlanState.FAILED
+			row["reason"] = &"attempts"
+			midbosses_failed += 1
+		else:
+			row["state"] = PlanState.PENDING
+			row["retry_at"] = elapsed + rules.survival_retry_seconds
+	note_relief(elapsed)
+	next_event_time = next_midboss_time()
+
+
+func note_relief(elapsed: float) -> void:
+	# SURVIVAL PLAN relief: the finale warning starts no earlier than
+	# finale_relief_seconds after a midboss ended or a start hold released.
+	if plan_mode and is_finite(elapsed):
+		finale_relief_until = maxf(finale_relief_until, elapsed + finale_relief_seconds)
+
+
+func next_midboss_time() -> float:
+	# Active time of the next PENDING midboss (its retry time if re-armed), INF
+	# when none is left.
+	for row in midbosses:
+		if int(row.state) == PlanState.PENDING:
+			return maxf(float(row.time), float(row.retry_at))
+	return INF
+
+
+func midboss_state(index: int) -> int:
+	if index < 0 or index >= midbosses.size():
+		return -1
+	return int(midbosses[index].state)
+
+
+func active_midboss_stage() -> int:
+	if active_midboss < 0 or active_midboss >= midbosses.size():
+		return 0
+	return int(midbosses[active_midboss].stage)
+
+
+func finale_failed() -> bool:
+	# SURVIVAL PLAN: the finale can no longer happen this run.
+	return hunter_is_finale and hunter_state == HunterState.FAILED
+
+
+func next_boss_time(elapsed: float) -> float:
+	# For the timeline's boss guard: the earliest active time at which the
+	# NEXT boss event may begin (a pending midboss or the waiting finale); INF
+	# when none. Not plan mode: the ordinary next slot.
+	if finished:
+		return INF
+	var next := next_midboss_time() if plan_mode else next_event_time
+	if is_hunter_waiting():
+		next = minf(next, maxf(hunter_due_time, hunter_retry_at))
+	return next if is_finite(elapsed) else INF
 
 
 func survival_requirement_met(elapsed: float) -> bool:
@@ -363,4 +612,21 @@ func to_snapshot() -> Dictionary:
 		"hunter_retry_at": hunter_retry_at,
 		"hunter_active": active_is_hunter,
 		"hunter_failure_reason": hunter_failure_reason,
+		"plan_mode": plan_mode,
+		"hunter_is_finale": hunter_is_finale,
+		"midbosses": _plan_rows(),
+		"midboss_latest_start": midboss_latest_start,
+		"finale_relief_until": finale_relief_until,
+		"active_midboss": active_midboss,
+		"midbosses_skipped": midbosses_skipped,
+		"midbosses_failed": midbosses_failed,
 	}
+
+
+func _plan_rows() -> Array:
+	var rows: Array = []
+	for row in midbosses:
+		var copy := row.duplicate()
+		copy["state"] = PlanState.keys()[int(row.state)]
+		rows.append(copy)
+	return rows
