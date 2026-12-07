@@ -29,6 +29,24 @@ const TITLE_PATH := "res://scenes/ui/menus/title_screen.tscn"
 # refused, and a remembered locked choice falls back to the first available
 # character in menu order. The Arena re-checks the same rule at run start.
 
+#
+# ULTIMATE LOADOUT (scripts/ultimates/; built in code below the selected
+# label): one row of toggle buttons for the selected character - "No
+# Ultimate" (the default) and its two options in slot order - plus an info
+# line (status, description or unlock hint of the FOCUSED option) and the
+# character's mastery level. Locked options stay FOCUSABLE so the hint can be
+# read, but pressing them is refused (sound only) and they can never become
+# the choice; nothing is equipped automatically when it unlocks. The choice
+# is a session request (RunSession.set_ultimate) re-validated by
+# GameProgress.resolve_ultimate here, at Play and again at run start (the
+# Arena freezes it). Focus: cards -> the selected option -> Play/Back; Left/
+# Right move along the row. No technical ids or numbers besides the mastery
+# level/XP are shown.
+const UltimateCatalog := preload("res://scripts/ultimates/ultimate_catalog.gd")
+const ULTIMATE_NONE := &""
+const LOCKED_COLOR := Color(0.62, 0.55, 0.47)
+const INFO_COLOR := Color(0.95, 0.88, 0.74)
+
 # Optional card artwork, indexed by gameplay ID (0=Pistol, 1=Scythe,
 # 2=Shotgun). Empty entries fall back to CharacterDefinition.portrait, and
 # when that is empty too the framed placeholder stays empty. Artists can
@@ -52,6 +70,18 @@ var prompt_bar: PromptBar
 # Gameplay ID -> its lock label, only for locked characters.
 var lock_labels: Dictionary = {}
 var refused_plays: int = 0
+# ULTIMATE LOADOUT widgets (see the header).
+var ultimate_panel: PanelContainer
+var ultimate_heading: Label
+var ultimate_row: HBoxContainer
+var ultimate_info: Label
+var mastery_label: Label
+var ultimate_buttons: Array[Button] = []
+var ultimate_ids: Array[StringName] = []
+var ultimate_views: Dictionary = {}
+var selected_ultimate: StringName = ULTIMATE_NONE
+var _focused_ultimate: StringName = ULTIMATE_NONE
+var refused_ultimates: int = 0
 
 
 func _ready() -> void:
@@ -91,6 +121,7 @@ func _ready() -> void:
 		else:
 			instructions.text = LocText.mark("Choose a weapon. Shape your run. A boss rises every five minutes.")
 	selected_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	_build_ultimate_panel()
 	selected_id = clampi(RunSession.selected_character, 0, CHARACTERS.count() - 1)
 	if is_locked(selected_id):
 		# A remembered choice that is locked on this profile falls back safely.
@@ -161,6 +192,9 @@ func _link_focus() -> void:
 	# locked (disabled) cards are skipped so they can never trap focus.
 	var columns := maxi(1, cards_grid.columns)
 	var count := cards.size()
+	# Below the last card row: the selected Ultimate option, then Play.
+	var loadout_target: Control = _ultimate_focus_target()
+	var below_cards: Control = loadout_target if loadout_target != null else play_button
 	for index in range(count):
 		var card := cards[index]
 		var row_start := index - index % columns
@@ -172,7 +206,7 @@ func _link_focus() -> void:
 		var left: Control = cards[left_index] if left_index >= 0 else card
 		var right: Control = cards[right_index] if right_index >= 0 else card
 		var up: Control = cards[up_index] if up_index >= 0 else card
-		var down: Control = cards[down_index] if down_index >= 0 else play_button
+		var down: Control = cards[down_index] if down_index >= 0 else below_cards
 		MenuFocus.link_pair(card, SIDE_LEFT, left)
 		MenuFocus.link_pair(card, SIDE_RIGHT, right)
 		MenuFocus.link_pair(card, SIDE_TOP, up)
@@ -181,8 +215,17 @@ func _link_focus() -> void:
 	var selected_card: Button = null
 	if not card_by_id.is_empty():
 		selected_card = _card_for_id(selected_id)
+	# The Ultimate row: Left/Right along the row (no wrap), Up to the selected
+	# card, Down to Play.
+	for index in range(ultimate_buttons.size()):
+		var option := ultimate_buttons[index]
+		MenuFocus.link_pair(option, SIDE_LEFT, ultimate_buttons[index - 1] if index > 0 else option)
+		MenuFocus.link_pair(option, SIDE_RIGHT, ultimate_buttons[index + 1] if index < ultimate_buttons.size() - 1 else option)
+		MenuFocus.link_pair(option, SIDE_TOP, selected_card if selected_card != null else option)
+		MenuFocus.link_pair(option, SIDE_BOTTOM, play_button)
 	for button: Button in [back_button, play_button]:
-		MenuFocus.link_pair(button, SIDE_TOP, selected_card if selected_card != null else button)
+		var above: Control = loadout_target if loadout_target != null else selected_card
+		MenuFocus.link_pair(button, SIDE_TOP, above if above != null else button)
 		MenuFocus.link_pair(button, SIDE_BOTTOM, button)
 
 
@@ -262,6 +305,7 @@ func _select_character(character: int) -> void:
 	# follows focus when cards form a vertical list on narrow windows.
 	_card_for_id(character).grab_focus()
 	_render_selected_label()
+	_rebuild_ultimates()
 	_link_focus()
 
 
@@ -279,6 +323,191 @@ func _on_locale_changed(_locale: String) -> void:
 	_render_selected_label()
 	for character: int in lock_labels:
 		_render_lock(character)
+	_render_ultimates()
+
+
+# ------------------------------------------------------- ultimate loadout --
+
+func _build_ultimate_panel() -> void:
+	ultimate_panel = PanelContainer.new()
+	ultimate_panel.name = "UltimatePanel"
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.1, 0.06, 0.04, 0.85)
+	style.border_color = Color(0.85, 0.6, 0.25, 0.8)
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(8)
+	style.content_margin_left = 14.0
+	style.content_margin_right = 14.0
+	style.content_margin_top = 8.0
+	style.content_margin_bottom = 8.0
+	ultimate_panel.add_theme_stylebox_override("panel", style)
+	selected_label.add_sibling(ultimate_panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 6)
+	ultimate_panel.add_child(column)
+	ultimate_heading = _loadout_label(18, Color(1.0, 0.83, 0.49))
+	column.add_child(ultimate_heading)
+	ultimate_row = HBoxContainer.new()
+	ultimate_row.name = "UltimateOptions"
+	ultimate_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	ultimate_row.add_theme_constant_override("separation", 12)
+	column.add_child(ultimate_row)
+	ultimate_info = _loadout_label(15, INFO_COLOR)
+	ultimate_info.custom_minimum_size = Vector2(0, 44)
+	column.add_child(ultimate_info)
+	mastery_label = _loadout_label(14, Color(0.78, 0.72, 0.6))
+	column.add_child(mastery_label)
+
+
+func _loadout_label(font_size: int, color: Color) -> Label:
+	var label := Label.new()
+	label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", color)
+	return label
+
+
+func _rebuild_ultimates() -> void:
+	# The selected character's options (NONE first, then slot order).
+	if ultimate_row == null:
+		return
+	for button in ultimate_buttons:
+		ultimate_row.remove_child(button)
+		button.queue_free()
+	ultimate_buttons.clear()
+	ultimate_ids.clear()
+	ultimate_views.clear()
+	var definition := CHARACTERS.get_definition(selected_id)
+	ultimate_ids.append(ULTIMATE_NONE)
+	for view: Dictionary in GameProgress.get_ultimate_views(definition.id):
+		ultimate_ids.append(StringName(view["id"]))
+		ultimate_views[StringName(view["id"])] = view
+	# A stale, corrupt, locked or cross-character remembered request becomes
+	# NONE here (and is written back as NONE): never an implicit equip.
+	selected_ultimate = GameProgress.resolve_ultimate(definition.id, RunSession.get_ultimate(selected_id))
+	RunSession.set_ultimate(selected_id, selected_ultimate)
+	var group := ButtonGroup.new()
+	group.allow_unpress = false
+	for ultimate_id in ultimate_ids:
+		var button := Button.new()
+		button.name = "Ultimate_%s" % (String(ultimate_id) if ultimate_id != ULTIMATE_NONE else "none")
+		button.toggle_mode = true
+		button.button_group = group
+		button.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		button.custom_minimum_size = Vector2(170, 40)
+		button.add_theme_font_size_override("font_size", 16)
+		button.button_pressed = ultimate_id == selected_ultimate
+		button.pressed.connect(_on_ultimate_pressed.bind(ultimate_id))
+		button.focus_entered.connect(_on_ultimate_focused.bind(ultimate_id))
+		button.focus_exited.connect(_on_ultimate_focus_left)
+		ultimate_row.add_child(button)
+		ultimate_buttons.append(button)
+	_focused_ultimate = selected_ultimate
+	_render_ultimates()
+
+
+func is_ultimate_locked(ultimate_id: StringName) -> bool:
+	if ultimate_id == ULTIMATE_NONE:
+		return false
+	var view: Dictionary = ultimate_views.get(ultimate_id, {})
+	return not bool(view.get("unlocked", false))
+
+
+func _ultimate_focus_target() -> Control:
+	var index := ultimate_ids.find(selected_ultimate)
+	if index < 0 or index >= ultimate_buttons.size():
+		return null
+	return ultimate_buttons[index]
+
+
+func _on_ultimate_pressed(ultimate_id: StringName) -> void:
+	if leaving:
+		return
+	var definition := CHARACTERS.get_definition(selected_id)
+	var resolved := GameProgress.resolve_ultimate(definition.id, ultimate_id)
+	if ultimate_id != ULTIMATE_NONE and resolved != ultimate_id:
+		# Locked (or invalid): refused; the previous choice stays pressed.
+		refused_ultimates += 1
+		GameAudio.play_sfx(&"ui_back")
+		_sync_ultimate_buttons()
+		_render_ultimates()
+		return
+	GameAudio.play_sfx(&"ui_select")
+	selected_ultimate = resolved
+	RunSession.set_ultimate(selected_id, selected_ultimate)
+	_sync_ultimate_buttons()
+	_render_ultimates()
+	_link_focus()
+
+
+func select_ultimate(ultimate_id: StringName) -> bool:
+	# Same boundary as a press (tests and accessibility helpers).
+	var index := ultimate_ids.find(ultimate_id)
+	if index < 0:
+		return false
+	_on_ultimate_pressed(ultimate_id)
+	return selected_ultimate == ultimate_id
+
+
+func _sync_ultimate_buttons() -> void:
+	for index in range(ultimate_buttons.size()):
+		ultimate_buttons[index].set_pressed_no_signal(ultimate_ids[index] == selected_ultimate)
+
+
+func _on_ultimate_focused(ultimate_id: StringName) -> void:
+	_focused_ultimate = ultimate_id
+	_render_ultimates()
+
+
+func _on_ultimate_focus_left() -> void:
+	_focused_ultimate = selected_ultimate
+	_render_ultimates.call_deferred()
+
+
+func _render_ultimates() -> void:
+	if ultimate_heading == null:
+		return
+	var definition := CHARACTERS.get_definition(selected_id)
+	ultimate_heading.text = LocText.tr_format("Ultimate: {ultimate}", {"ultimate": _ultimate_name(selected_ultimate)})
+	for index in range(ultimate_buttons.size()):
+		var ultimate_id := ultimate_ids[index]
+		var button := ultimate_buttons[index]
+		if is_ultimate_locked(ultimate_id):
+			button.text = LocText.tr_format("{name} (locked)", {"name": _ultimate_name(ultimate_id)})
+			button.add_theme_color_override("font_color", LOCKED_COLOR)
+		else:
+			button.text = _ultimate_name(ultimate_id)
+			button.remove_theme_color_override("font_color")
+	var shown := _focused_ultimate if ultimate_ids.has(_focused_ultimate) else selected_ultimate
+	ultimate_info.text = _ultimate_info_text(shown)
+	var mastery: Dictionary = GameProgress.get_mastery_view(definition.id)
+	var level_line := LocText.tr_format("Mastery level {level} / {max}",
+		{"level": int(mastery["level"]), "max": int(mastery["max_level"])})
+	var xp_line := LocText.tr_format("Mastery XP: {xp} (highest level)", {"xp": int(mastery["xp"])}) \
+		if bool(mastery["at_max"]) else LocText.tr_format("Mastery XP: {xp} / {next}",
+			{"xp": int(mastery["xp"]), "next": int(mastery["next_threshold"])})
+	mastery_label.text = "%s  |  %s" % [level_line, xp_line]
+
+
+func _ultimate_name(ultimate_id: StringName) -> String:
+	if ultimate_id == ULTIMATE_NONE:
+		return LocText.translate("No Ultimate")
+	return LocText.translate(UltimateCatalog.display_name(ultimate_id))
+
+
+func _ultimate_info_text(ultimate_id: StringName) -> String:
+	if ultimate_id == ULTIMATE_NONE:
+		return LocText.translate("Play this run without an Ultimate.")
+	var view: Dictionary = ultimate_views.get(ultimate_id, {})
+	var description := LocText.translate(UltimateCatalog.description(ultimate_id))
+	if is_ultimate_locked(ultimate_id):
+		return LocText.tr_format("Locked. {hint}", {"hint": LocText.render(view.get("hint", ""))}) + "\n" + description
+	var status := LocText.translate("Equipped") if ultimate_id == selected_ultimate \
+		else LocText.translate("Unlocked: select to equip")
+	return status + "\n" + description
 
 
 func _card_for_id(character: int) -> Button:
@@ -295,6 +524,10 @@ func _play() -> void:
 		refused_plays += 1
 		GameAudio.play_sfx(&"ui_back")
 		return
+	# The Ultimate request is re-validated at this boundary (and again, and
+	# frozen, by the Arena at run start).
+	selected_ultimate = GameProgress.resolve_ultimate(CHARACTERS.get_definition(selected_id).id, selected_ultimate)
+	RunSession.set_ultimate(selected_id, selected_ultimate)
 	GameAudio.play_sfx(&"ui_start")
 	_change_scene(ARENA_PATH)
 
@@ -314,6 +547,8 @@ func _change_scene(path: String) -> void:
 	back_button.disabled = true
 	for card in cards:
 		card.disabled = true
+	for option in ultimate_buttons:
+		option.disabled = true
 	var error := get_tree().change_scene_to_file(path)
 	if error != OK:
 		leaving = false
@@ -321,5 +556,7 @@ func _change_scene(path: String) -> void:
 		back_button.disabled = false
 		for index in range(cards.size()):
 			cards[index].disabled = lock_labels.has(_id_at(index))
+		for option in ultimate_buttons:
+			option.disabled = false
 		play_button.grab_focus()
 		push_error("Could not change selection scene. Error: %s" % error)

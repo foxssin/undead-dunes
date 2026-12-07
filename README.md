@@ -13,10 +13,11 @@ A **Bullet Heaven** (survivor-like) game made as a university team project in Go
 - **Endless Runner ring:** from 3:00 on the first map's surface, a seeded 15 % chance every 30 active seconds announces a ring of 24/32/40 Runners (1.5 s warning, one escape gap, 120 s cooldown after it ends). See [Endless recurring Runner ring](#endless-recurring-runner-ring).
 - **Combat and Identity:** two specialist enemies on the desert surface, the **Carrion Vulture** (untouchable in the air, dives onto a marked circle, then is stuck on the ground) and the **Burrowing Scorpion** (digs in, travels under a visible sand trace, erupts under a marked circle). Also the optional **Abandoned Caravan** (formerly the Forgotten Shelter), a rare wrecked wagon with a short identity route: a Human defends the lantern circle, a mutated survivor follows a blood trail into an ambush; success leaves a reward chest. See [Combat and Identity](#combat-and-identity).
 - **Meta progression (local, offline):** achievements and a Progress screen (Title and Pause) backed by one versioned local profile. Unlock rules for characters and starting worlds exist; every shipped character and the current world stay available. No permanent stat boosts and no currency. See [Meta progression](#meta-progression).
+- **Unlockable Ultimates (prototype):** each character has two Ultimates, chosen (or **No Ultimate**, the default) in character selection before a run and fixed for that run. The first unlocks with that character's first regular boss victory, the second at character mastery level 5 (15 mastery levels, earned from weapon performance). Activate with **Q** / right stick press (rebindable) when the HUD shows READY. All numbers are prototype starting values. See [Unlockable Ultimates](#unlockable-ultimates).
 
 ## Contents
 
-[Setup](#setup) · [Controls](#controls) · [Controllers and input](#controllers-and-input) · [Localization](#localization) · [Project layout](#project-layout) · [Add or edit a character](#add-or-edit-a-character) · [Weapons and abilities](#weapons-and-abilities) · [Upgrades](#upgrades) · [Enemies](#enemies) · [Combat and Identity](#combat-and-identity) · [Meta progression](#meta-progression) · [Debug arena](#debug-arena) · [Audio](#audio) · [Windows export](#windows-export) · [Git and team practice](#git-and-team-practice) · [Current limitations](#current-limitations)
+[Setup](#setup) · [Controls](#controls) · [Controllers and input](#controllers-and-input) · [Localization](#localization) · [Project layout](#project-layout) · [Add or edit a character](#add-or-edit-a-character) · [Weapons and abilities](#weapons-and-abilities) · [Upgrades](#upgrades) · [Enemies](#enemies) · [Combat and Identity](#combat-and-identity) · [Unlockable Ultimates](#unlockable-ultimates) · [Meta progression](#meta-progression) · [Debug arena](#debug-arena) · [Audio](#audio) · [Windows export](#windows-export) · [Git and team practice](#git-and-team-practice) · [Current limitations](#current-limitations)
 
 ## Setup
 
@@ -41,6 +42,7 @@ Default bindings. Labels on the controller follow the active prompt family (the 
 | Aim | Mouse (crosshair cursor) | Right stick (keeps the last direction when released) |
 | Attack | **Hold** left mouse button (rebindable) | **Hold** right trigger RT / R2 (rebindable) |
 | Sand Step dash | Space (rebindable). Desert Reaper with *Sand Step* only | Left trigger LT / L2 (rebindable) |
+| Ultimate (only with an equipped Ultimate and a full charge) | Q (rebindable) | Right stick press RS / R3 (rebindable) |
 | Examine (Insight discovery, Abandoned Caravan, its trail marks) | E within 3 m of a revealed site (rebindable) | A / Cross (rebindable) |
 | Open a reward chest | E within 2.6 m (same Interact binding) | A / Cross (same Interact binding) |
 | Pause (Continue / Options / Progress / Restart / Title) | Esc | Menu / Options (Start); the prompt shows the button's icon |
@@ -48,7 +50,7 @@ Default bindings. Labels on the controller follow the active prompt family (the 
 
 Holding the aim stick never attacks on its own. Upgrade, oasis and mutation choices are mandatory (no Back); the Insight discovery and Abandoned Caravan cards treat Back as **Leave**. Options, Controls and Progress are reachable from the title screen and from the pause menu; Back closes only the screen on top, and a paused run stays paused.
 
-Input actions (`move_*`, `shoot`, `dash`, `interact`, `pause`, `aim_*`) are defined in [`project.godot`](project.godot) under *Project Settings → Input Map*. The first keyboard/mouse event and the first joypad event of a rebindable action are its defaults; further events (arrow keys, D-pad) are fixed fallbacks.
+Input actions (`move_*`, `shoot`, `dash`, `interact`, `ultimate`, `pause`, `aim_*`) are defined in [`project.godot`](project.godot) under *Project Settings → Input Map*. The first keyboard/mouse event and the first joypad event of a rebindable action are its defaults; further events (arrow keys, D-pad) are fixed fallbacks.
 
 ## Controllers and input
 
@@ -60,7 +62,7 @@ Input actions (`move_*`, `shoot`, `dash`, `interact`, `pause`, `aim_*`) are defi
 
 **Aiming.** The last meaningful *aiming* input decides: mouse movement uses the original mouse ray; the right stick is mapped through the camera onto the ground plane (stick up = away from the camera). When the stick rests, the last direction is kept; before any stick input, the player attacks in the movement direction. A small ground arrow shows the stick direction, and the mouse cursor hides while the stick aims.
 
-**Held buttons.** When any menu returns to play, Attack, Dash and Interact are ignored until they have been released once. The button that closed a menu therefore cannot fire, dash or reopen a site. Menus themselves wait until Confirm/Attack is released before accepting a choice.
+**Held buttons.** When any menu returns to play, Attack, Dash, Interact and Ultimate are ignored until they have been released once. The button that closed a menu therefore cannot fire, dash or reopen a site. Menus themselves wait until Confirm/Attack is released before accepting a choice.
 
 **Controller disconnected.** If the active controller disconnects during play, the run enters the normal pause menu at once. Infection, boss phases and timers are frozen, and the menu says what happened. If an upgrade, oasis, mutation, discovery or travel screen is open, it is not replaced; the pause happens the moment play would resume without a controller. Result screens are never replaced. Reconnecting never resumes automatically: choose *Continue* with the controller, the keyboard or the mouse.
 
@@ -68,7 +70,7 @@ Input actions (`move_*`, `shoot`, `dash`, `interact`, `pause`, `aim_*`) are defi
 - *Button prompts*: Automatic, Xbox, PlayStation, Nintendo, Steam, Generic.
 - *Menu confirm button*: bottom face button (default: Xbox A, PlayStation Cross, Nintendo B) or right face button (Nintendo A, Circle). Back uses the other one. The prompts follow the choice automatically.
 - *Rumble*: Enabled (default) or Disabled. While it is Enabled, a *Rumble intensity* row appears below it: Low, Medium, High (default) or Maximum. Disabling hides that row, stops any vibration at once and remembers the intensity for when you enable it again. Rumble plays only on the active controller (hits, cure saves) and stops under every menu. Changing the setting with a controller plays a short preview.
-- *Bindings*: one keyboard/mouse slot for Move up/down/left/right, Attack, Sand Step and Interact; one controller slot for Attack, Sand Step and Interact. Select a slot, then press the new input. Escape cancels a keyboard capture; the controller's pause button (Menu, Options, +, Start) or Escape cancels a controller capture, and the capture also gives up after 6 s. While listening, the hint bar shows the real cancel buttons. Taking an input used by another action **swaps** the two. Reserved, never rebindable: Escape, Start/Menu, the Guide button, the D-pad, both sticks and all menu navigation. *Reset to defaults* restores everything.
+- *Bindings*: one keyboard/mouse slot for Move up/down/left/right, Attack, Sand Step, Interact and Ultimate; one controller slot for Attack, Sand Step, Interact and Ultimate. Select a slot, then press the new input. **Ultimate and older saved bindings:** if your saved file (from before the Ultimate action existed) already uses Q or the right stick press for another action, that binding is kept and the Ultimate slot starts *Unbound* in that column until you bind it (Ultimate is the only action that may be unbound; binding it never leaves another action without an input, and a change that would do so is refused). Escape cancels a keyboard capture; the controller's pause button (Menu, Options, +, Start) or Escape cancels a controller capture, and the capture also gives up after 6 s. While listening, the hint bar shows the real cancel buttons. Taking an input used by another action **swaps** the two. Reserved, never rebindable: Escape, Start/Menu, the Guide button, the D-pad, both sticks and all menu navigation. *Reset to defaults* restores everything.
 
 Every row works with the mouse, the keyboard (arrows, Enter, Esc) and a controller (D-pad or left stick, confirm/back). Left/Right cycles a dropdown without opening it. The menu also works while a run is paused and never resumes it.
 
@@ -618,6 +620,28 @@ telegraphs and attacks, pool burst, hit, death, emerge and burrow. These share
 the existing boss voice groups and throttles. Music/SFX volumes, pause and
 upgrade ducking, area music restoration after the fight and result-music
 priority work as for the normal boss.
+
+## Unlockable Ultimates
+
+**Status: playable prototype.** Every number below is a coordinator starting value for testing, not balance calibrated against real player runs. All of them live in ONE table, [`scripts/ultimates/ultimate_catalog.gd`](scripts/ultimates/ultimate_catalog.gd) (`TUNING`). Rules, attribution, ownership and prototype limitations are documented in [`docs/ULTIMATES.md`](docs/ULTIMATES.md); native test commands are in [`tests/README.md`](tests/README.md).
+
+**Choosing.** Character selection shows a loadout row under the cards: **No Ultimate** (the default, always valid) and the character's two options. Locked options stay visible with their unlock hint but cannot be chosen. The choice is fixed for the run; an Ultimate unlocked during a run is never equipped automatically, not even in the next run. The row also shows the character's mastery level. Controller: Down from the cards reaches the row, Left/Right moves along it, Down again reaches Play.
+
+**Using.** One charge at a time: 90 seconds of active combat (playing, not secured, alive, at least one living targetable enemy in the area) fill it; every regular direct weapon kill adds 0.25 s, at most 30 s per charge. Pauses, choices, travel and the secured finale charge nothing. Press **Ultimate** (Q / right stick press, rebindable) when the HUD line says READY. While an effect runs nothing recharges. Travel ends a running effect (the charge is not refunded). The secured finale and the result end it for good.
+
+| Character | First (first regular boss victory) | Second (mastery level 5) |
+|---|---|---|
+| Gunslinger | **Sun Lance**: 2.5 s steerable pistol beams, at most 20 D per target split over 1 + Split Shot beams, 22 m, walls stop it, the normal trigger pauses | **Gravity Core**: one orb, 7 s, 2 m/s forward, radius 4 m, 0.5 D per 0.25 s to at most 16 targets, pull 3 m/s (elites 25 %, bosses never) |
+| Scattergunner | **Crossfire**: 10 s; each regular trigger also fires four side arms, together 1 D | **Dragon Breath**: 8 s; each trigger ignites up to 3 struck enemies (3 s, 0.15 D per 0.5 s), one spread of 2 weaker burns within 2.5 m, at most 32 burns |
+| Desert Reaper | **Titan Scythe**: 18 s; reach x1.8, arc x1.35 (max 300 degrees), swing damage x1.25 | **Last Harvest**: three aimed 4 m cutting dashes, 2 D per target and dash, no invulnerability |
+
+D is the character's normal weapon budget of one trigger or swing at activation (Shotgun: the whole volley, never per pellet).
+
+**Mastery (minimal foundation).** 15 levels per character; level L needs round(100 * (L - 1)^1.65) total XP (L2 100, L5 985). A run earns min(600, valid direct weapon kills) + 10 per full qualified active minute (max 10) + 100 per regular boss victory (max 3). Qualified time needs a direct weapon hit within the last 10 active seconds. Lost runs earn XP too. XP is checkpointed live (like kill statistics) and never counted twice. No skins and no stat bonuses.
+
+**Ultimate kills.** They are real kills (count, XP shard, drops, achievements, once), but never charge an Ultimate, never earn mastery kill XP, and never trigger Soul Harvest, Bleeding Edge spread, Powder Mark blasts, Shrapnel or Heavy Impact.
+
+**Tests.** `tests/regression/ultimates_models.gd`, `ultimates_gameplay.gd`, `ultimates_load.gd` and the visual fixture `tests/visual/ultimates_visual.gd`; see [`tests/README.md`](tests/README.md).
 
 ## Meta progression
 

@@ -63,6 +63,16 @@ enum State { UNLOADED, READY, SAVE_FAILED, READ_ONLY }
 const CATALOG_PATH := "res://data/progression/progression_catalog.tres"
 const CHARACTERS := preload("res://scripts/characters/character_catalog.gd")
 const BANNER_SCRIPT := preload("res://scripts/ui/progression/achievement_banner.gd")
+# ULTIMATES AND CHARACTER MASTERY (scripts/ultimates/): pure rules on the same
+# profile. Every accepted change re-evaluates the Ultimate unlocks; a new
+# grant is recorded at once, emitted as unlock_granted("ultimate.<id>"),
+# announced once ("Ultimate unlocked: ...") and saved immediately (never
+# throttled like ordinary runtime stats). Nothing here ever EQUIPS an
+# Ultimate: the loadout is chosen in CharacterSelect and frozen per run
+# (resolve_ultimate is the run-start gate).
+const UltimateCatalog := preload("res://scripts/ultimates/ultimate_catalog.gd")
+const UltimateRules := preload("res://scripts/ultimates/ultimate_rules.gd")
+const MasteryRules := preload("res://scripts/ultimates/mastery_rules.gd")
 
 var state: State = State.UNLOADED
 var load_status: int = -1
@@ -87,6 +97,7 @@ var milestones_committed: int = 0
 var rejected_facts: int = 0
 var platform_requests: int = 0
 var platform_skipped: int = 0
+var ultimates_unlocked: int = 0
 
 const RUNTIME_SAVE_SECONDS := 2.0
 var _runtime_save_remaining := -1.0
@@ -419,8 +430,12 @@ func _after_change(runtime_only: bool = false) -> void:
 		_on_achievement_granted(achievement_id)
 	for unlock_id: StringName in grants.unlocks:
 		unlock_granted.emit(unlock_id)
+	var ultimates := UltimateRules.evaluate(profile)
+	for ultimate_id in ultimates:
+		_on_ultimate_granted(ultimate_id)
 	profile_changed.emit()
-	if not runtime_only or not grants.achievements.is_empty() or not grants.unlocks.is_empty():
+	if not runtime_only or not grants.achievements.is_empty() or not grants.unlocks.is_empty() \
+			or not ultimates.is_empty():
 		_request_save()
 	elif _runtime_save_remaining < 0.0:
 		_runtime_save_remaining = RUNTIME_SAVE_SECONDS
@@ -444,6 +459,56 @@ func _on_achievement_granted(achievement_id: StringName) -> void:
 	if notifications_enabled and banner != null:
 		banner.announce(achievement_id, definition.display_name)
 	_mirror(definition)
+
+
+func _on_ultimate_granted(ultimate_id: StringName) -> void:
+	ultimates_unlocked += 1
+	unlock_granted.emit(UltimateCatalog.unlock_id(ultimate_id))
+	if notifications_enabled and banner != null:
+		banner.announce(UltimateCatalog.unlock_id(ultimate_id), UltimateCatalog.display_name(ultimate_id),
+			LocText.mark("Ultimate unlocked: {name}"))
+
+
+# ------------------------------------------------------- ultimates, mastery --
+# Read-only views and the run-start gate. Menus never change the profile.
+
+func is_ultimate_unlocked(ultimate_id: StringName) -> bool:
+	ensure_loaded()
+	return UltimateRules.is_unlocked(profile, ultimate_id)
+
+
+func resolve_ultimate(character_id: StringName, requested: Variant) -> StringName:
+	# THE loadout gate (CharacterSelect and the Arena's run start): NONE for
+	# an empty, corrupt, unknown, cross-character or locked request.
+	ensure_loaded()
+	if not (requested is StringName or requested is String):
+		return UltimateCatalog.NONE
+	var wanted := StringName(requested)
+	if not UltimateCatalog.has(wanted) or UltimateCatalog.character_of(wanted) != character_id:
+		return UltimateCatalog.NONE
+	return wanted if UltimateRules.is_unlocked(profile, wanted) else UltimateCatalog.NONE
+
+
+func get_mastery_view(character_id: StringName) -> Dictionary:
+	ensure_loaded()
+	return MasteryRules.view(UltimateRules.mastery_xp(profile, character_id))
+
+
+func get_ultimate_views(character_id: StringName) -> Array[Dictionary]:
+	# Plain data for CharacterSelect: one entry per option of the character in
+	# slot order. Texts are English source messages (translated by the menu).
+	ensure_loaded()
+	var views: Array[Dictionary] = []
+	for ultimate_id in UltimateCatalog.for_character(character_id):
+		var unlocked := UltimateRules.is_unlocked(profile, ultimate_id)
+		var by_boss := UltimateCatalog.unlock_rule(ultimate_id) == UltimateCatalog.UNLOCK_BOSS
+		views.append({"id": ultimate_id, "name": UltimateCatalog.display_name(ultimate_id),
+			"description": UltimateCatalog.description(ultimate_id), "unlocked": unlocked,
+			"slot": UltimateCatalog.slot_of(ultimate_id),
+			"hint": LocText.msg("Unlock: defeat a regular boss with this character.") if by_boss
+				else LocText.msg("Unlock: reach mastery level {level} with this character.",
+					{"level": UltimateCatalog.SECOND_UNLOCK_LEVEL})})
+	return views
 
 
 func _mirror(definition: AchievementDefinition) -> void:
@@ -572,5 +637,5 @@ func snapshot() -> Dictionary:
 		"save_failures": save_failures, "runs_started": runs_started, "tainted_runs": tainted_runs,
 		"results_committed": results_committed, "milestones_committed": milestones_committed,
 		"rejected_facts": rejected_facts, "platform_requests": platform_requests,
-		"platform_skipped": platform_skipped,
+		"platform_skipped": platform_skipped, "ultimates_unlocked": ultimates_unlocked,
 		"active_run": _active_run.snapshot() if _active_run != null else {}}

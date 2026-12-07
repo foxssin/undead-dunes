@@ -51,6 +51,22 @@ const DASH_COOLDOWN_COLOR := Color(0.62, 0.55, 0.45)
 const DASH_GLYPH_HEIGHT := 20.0
 var dash_line: PromptLine
 
+# ULTIMATE LINE (scripts/ultimates/; update_ultimate): a PromptLine and a thin
+# bar below the Sand Step bar, built in code and HIDDEN unless the run has an
+# equipped Ultimate (NONE adds nothing to the panel). States, all source
+# messages with named placeholders:
+#   charging  "{ultimate}: {percent}%"            bar = charge
+#   ready     "{ultimate} {input:ultimate}: READY" (the LIVE glyph of the
+#             rebindable action: Q, R3, RS, a remap ...), bar full
+#   active    "{ultimate}: ACTIVE {seconds}s"     bar = time left
+# The line is rewritten only when its rendered values change.
+const ULTIMATE_READY_COLOR := Color(1.0, 0.8, 0.4)
+const ULTIMATE_CHARGING_COLOR := Color(0.75, 0.68, 0.56)
+const ULTIMATE_ACTIVE_COLOR := Color(0.85, 0.7, 1.0)
+var ultimate_line: PromptLine
+var ultimate_progress: ProgressBar
+var _hint_has_ultimate := false
+
 # Five-skill build line (update_build), built in code below the XP bar.
 const BUILD_COLOR := Color(0.85, 0.82, 0.72)
 const BUILD_MAX_COLOR := Color(1.0, 0.83, 0.35)
@@ -297,6 +313,7 @@ func _ready() -> void:
 	ability_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ability_label.custom_minimum_size.x = 220.0
 	_build_dash_line()
+	_build_ultimate_widgets()
 	_build_controls_hint()
 	_connect_notification_layout()
 	GameLocale.locale_changed.connect(_on_locale_changed)
@@ -349,11 +366,13 @@ func _build_controls_hint() -> void:
 	add_child(controls_hint)
 
 
-func _hint_entries(with_dash: bool) -> Array:
+func _hint_entries(with_dash: bool, with_ultimate: bool = false) -> Array:
 	var entries := [[GameInput.PROMPT_MOVE, LocText.mark("Move")], [GameInput.PROMPT_AIM, LocText.mark("Aim")],
 		[&"shoot", LocText.mark("Attack")]]
 	if with_dash:
 		entries.append([&"dash", LocText.mark("Sand Step (dash)")])
+	if with_ultimate:
+		entries.append([&"ultimate", LocText.mark("Ultimate")])
 	entries.append([GameInput.PAUSE_ACTION, LocText.mark("Pause")])
 	return entries
 
@@ -364,7 +383,68 @@ func set_dash_prompt(enabled: bool) -> void:
 	if controls_hint == null or enabled == _hint_has_dash:
 		return
 	_hint_has_dash = enabled
-	controls_hint.set_entries(_hint_entries(enabled))
+	controls_hint.set_entries(_hint_entries(enabled, _hint_has_ultimate))
+
+
+func set_ultimate_prompt(enabled: bool) -> void:
+	# The run reports whether an Ultimate is equipped (and still usable).
+	if controls_hint == null or enabled == _hint_has_ultimate:
+		return
+	_hint_has_ultimate = enabled
+	controls_hint.set_entries(_hint_entries(_hint_has_dash, enabled))
+
+
+func update_ultimate(state: Dictionary) -> void:
+	# See ULTIMATE LINE. {} hides the line and its bar.
+	if ultimate_line == null or ultimate_progress == null:
+		return
+	var shown := not state.is_empty()
+	ultimate_line.visible = shown
+	ultimate_progress.visible = shown
+	if not shown:
+		return
+	var name_message := LocText.msg(String(state.get("name", "")))
+	var color := ULTIMATE_CHARGING_COLOR
+	if bool(state.get("active", false)):
+		ultimate_line.set_message(LocText.mark("{ultimate}: ACTIVE {seconds}s"), {"ultimate": name_message,
+			"seconds": "%.1f" % maxf(0.0, float(state.get("remaining", 0.0)))})
+		ultimate_progress.value = 1.0
+		color = ULTIMATE_ACTIVE_COLOR
+	elif bool(state.get("ready", false)):
+		ultimate_line.set_message(LocText.mark("{ultimate} {input:ultimate}: READY"), {"ultimate": name_message})
+		ultimate_progress.value = 1.0
+		color = ULTIMATE_READY_COLOR
+	else:
+		var ratio := clampf(float(state.get("ratio", 0.0)), 0.0, 1.0)
+		ultimate_line.set_message(LocText.mark("{ultimate}: {percent}%"), {"ultimate": name_message,
+			"percent": floori(ratio * 100.0)})
+		ultimate_progress.value = ratio
+	ultimate_line.set_text_color(color)
+
+
+func get_ultimate_text() -> String:
+	# The visible Ultimate line in its bracketed accessible form ("" hidden).
+	if ultimate_line == null or not ultimate_line.visible:
+		return ""
+	return ultimate_line.get_plain_text()
+
+
+func _build_ultimate_widgets() -> void:
+	var box := ability_label.get_parent()
+	ultimate_line = PromptLine.new()
+	ultimate_line.name = "UltimateLine"
+	ultimate_line.font_size = 14
+	ultimate_line.glyph_height = DASH_GLYPH_HEIGHT
+	ultimate_line.text_color = ULTIMATE_CHARGING_COLOR
+	ultimate_line.visible = false
+	box.add_child(ultimate_line)
+	box.move_child(ultimate_line, dash_progress.get_index() + 1)
+	ultimate_progress = _make_bar(ULTIMATE_ACTIVE_COLOR, 6.0)
+	ultimate_progress.name = "UltimateProgress"
+	ultimate_progress.max_value = 1.0
+	ultimate_progress.visible = false
+	box.add_child(ultimate_progress)
+	box.move_child(ultimate_progress, ultimate_line.get_index() + 1)
 
 
 func update_run(survival: bool, elapsed: float, kills: int, difficulty: int, time_limit: float,

@@ -21,6 +21,7 @@ extends CanvasLayer
 # Emitted when the notice appears, disappears or changes size.
 signal area_changed
 
+const DEFAULT_TEMPLATE := "Achievement earned: {name}"
 const SHOW_SECONDS := 3.5
 const FADE_SECONDS := 0.4
 const MAX_QUEUE := 8
@@ -90,14 +91,17 @@ func _exit_tree() -> void:
 		locale.disconnect(&"locale_changed", _on_locale_changed)
 
 
-func announce(achievement_id: StringName, source_name: String) -> bool:
+func announce(achievement_id: StringName, source_name: String, template: String = DEFAULT_TEMPLATE) -> bool:
+	# template: the translatable sentence around {name}; an Ultimate unlock
+	# ("ultimate.<id>") uses "Ultimate unlocked: {name}". Same queue, same
+	# per-session dedupe, same re-render on a language change.
 	if announced.has(achievement_id):
 		return false
 	if queue.size() >= MAX_QUEUE:
 		dropped_count += 1
 		return false
 	announced[achievement_id] = true
-	queue.append({"id": achievement_id, "name": source_name})
+	queue.append({"id": achievement_id, "name": source_name, "template": template})
 	if _current.is_empty():
 		_show_next()
 	return true
@@ -155,7 +159,8 @@ func _show_next() -> void:
 func _render() -> void:
 	if _current.is_empty():
 		return
-	_label.text = LocText.tr_format("Achievement earned: {name}", {"name": LocText.msg(String(_current.get("name", "")))})
+	_label.text = LocText.tr_format(String(_current.get("template", DEFAULT_TEMPLATE)),
+		{"name": LocText.msg(String(_current.get("name", "")))})
 
 
 func _on_locale_changed(_locale: String) -> void:

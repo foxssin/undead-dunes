@@ -157,6 +157,17 @@ signal contact_protection_ended
 # DASHING, with the body's position before and after that step's
 # move_and_slide (the ACTUAL movement; walls already applied).
 signal dash_step(dash_id: int, from: Vector3, to: Vector3)
+# ULTIMATES (scripts/ultimates/; the run's UltimateController decides):
+#   ultimate_requested   the dedicated "ultimate" action was pressed in an
+#                        armed step (never fires the weapon itself)
+#   trigger_fired        a REGULAR projectile trigger right after its normal
+#                        salvo left (never per pellet, never a Double Blast
+#                        follow-up, never a refused attempt)
+#   ultimate_dash_step   one physics step of an Ultimate cutting dash, with
+#                        the body's ACTUAL movement (walls applied)
+signal ultimate_requested
+signal trigger_fired(origin: Vector3, direction: Vector3, payload: AttackPayload)
+signal ultimate_dash_step(from: Vector3, to: Vector3)
 
 const ShrapnelContext := preload("res://scripts/combat/shrapnel_context.gd")
 # Cue IDs and the Hot Barrel report pitch (pure script, names no autoload).
@@ -180,6 +191,26 @@ const DASH_GRACE := 0.12
 const DASH_TIME_MARGIN := 0.05
 const DASH_ACTION := &"dash"
 const DASH_COLOR := Color(1.0, 0.78, 0.42)
+
+# ULTIMATE HOOKS (owned by the run's UltimateController / its one effect;
+# the Player only enforces them inside its own physics step):
+#   ULTIMATE_ACTION         the dedicated, rebindable action (Q / right stick
+#                           press by default); read through GameInput like
+#                           Attack and Sand Step (held-input suppression)
+#   attack lock             Sun Lance: the beam IS the weapon; the normal
+#                           trigger does not fire while it burns
+#   melee modifier          Titan Scythe: copied into each swing's payload
+#                           snapshot (never into WeaponStats or resources)
+#   ULTIMATE DASH + MUTEX   Last Harvest: begin_ultimate_dash() moves the body
+#                           in THIS physics step with move_and_slide (walls
+#                           stop it), phasing through enemy BODIES without any
+#                           contact protection (no invulnerability). It only
+#                           starts from MovePhase.NORMAL; while the motion
+#                           lock is held a Sand Step request is refused BEFORE
+#                           its cooldown starts, so the two never move the
+#                           body in the same step or spend each other's charge.
+const ULTIMATE_ACTION := &"ultimate"
+const ULTIMATE_DASH_MARGIN := 0.05
 
 # STATUS VISUALS
 # The arena owns infection and hit immunity (RunState) and pushes them here
@@ -339,6 +370,22 @@ var dash_count: int = 0
 var last_move_direction := Vector3.FORWARD
 var _dash_action_available := false
 
+# ULTIMATE HOOKS (see the constants above).
+var _ultimate_action_available := false
+var ultimate_attack_locked := false
+var ultimate_melee_modifier: Dictionary = {}
+var ultimate_motion_locked := false
+var ultimate_dash_active := false
+var ultimate_dash_direction := Vector3.ZERO
+var ultimate_dash_speed: float = 0.0
+var ultimate_dash_left: float = 0.0
+var ultimate_dash_time: float = 0.0
+# Diagnostics (validation; gameplay never reads them).
+var ultimate_requests: int = 0
+var ultimate_dashes: int = 0
+var sand_steps_refused_by_lock: int = 0
+var attacks_suppressed: int = 0
+
 # Body collisions (see BODY COLLISIONS). The restore flag is set when contact
 # protection ends and handled in the next movement step, inside physics.
 var _body_release: BODY.OverlapRelease = BODY.OverlapRelease.new()
@@ -387,6 +434,7 @@ func _ready() -> void:
 	# Guard against a project without the action, which would otherwise spam
 	# errors every physics step instead of simply disabling the key.
 	_dash_action_available = InputMap.has_action(DASH_ACTION)
+	_ultimate_action_available = InputMap.has_action(ULTIMATE_ACTION)
 	# Duplicate material before tinting: selecting a character must not
 	# recolor shared resources used by another scene or future instance.
 	body_mesh = get_node_or_null("MeshInstance3D") as MeshInstance3D
@@ -588,6 +636,13 @@ func _physics_process(delta: float) -> void:
 	if combat_enabled and not debug_typing and not _pointer_blocked() and _dash_action_available \
 			and GameInput.gameplay_just_pressed(DASH_ACTION):
 		request_dash(choose_dash_direction(move_direction, direction))
+	# The dedicated Ultimate action (see ULTIMATE HOOKS): only a request; the
+	# run's UltimateController validates flow, loadout, charge and mutex. It
+	# is read before movement, so an accepted cutting dash moves this step.
+	if combat_enabled and not debug_typing and _ultimate_action_available \
+			and GameInput.gameplay_just_pressed(ULTIMATE_ACTION):
+		ultimate_requests += 1
+		ultimate_requested.emit()
 	# After the phase is final for this step: phase through bodies while
 	# protected, restore blocking (with overlap release) when it ended.
 	_update_body_collision(delta)
@@ -595,6 +650,8 @@ func _physics_process(delta: float) -> void:
 	# Blood Path watches every step that STARTS dashing (the last one may
 	# switch to GRACE below, before its final move_and_slide).
 	var dashing_step := move_phase == MovePhase.DASHING
+	# An Ultimate cutting dash step (never a Sand Step: the mutex forbids both).
+	var ultimate_step := ultimate_dash_active and move_phase == MovePhase.NORMAL
 	if move_phase == MovePhase.DASHING:
 		# Move by the remaining distance at most, so the dash covers exactly
 		# dash_distance regardless of how physics steps divide its duration.
@@ -604,6 +661,13 @@ func _physics_process(delta: float) -> void:
 		velocity.z = dash_direction.z * step_speed
 		if dash_distance_left <= 0.0001:
 			_end_dash()
+	elif ultimate_step:
+		# Same distance rule as Sand Step: exactly the requested length.
+		var cut_speed := minf(ultimate_dash_speed, ultimate_dash_left / maxf(delta, 0.0001))
+		ultimate_dash_left = maxf(0.0, ultimate_dash_left - cut_speed * delta)
+		ultimate_dash_time = maxf(0.0, ultimate_dash_time - delta)
+		velocity.x = ultimate_dash_direction.x * cut_speed
+		velocity.z = ultimate_dash_direction.z * cut_speed
 	else:
 		# Backpedal ends at once when this step does not back away.
 		_refresh_backpedal(move_direction, direction)
@@ -629,6 +693,12 @@ func _physics_process(delta: float) -> void:
 	if dashing_step and current_dash_id > 0:
 		# The ACTUAL movement of this dash step (walls already applied).
 		dash_step.emit(current_dash_id, step_start, global_position)
+	if ultimate_step:
+		# Ultimate cutting dash: its own signal (never dash_step, so Blood Path
+		# and Sand Step procs never see it).
+		ultimate_dash_step.emit(step_start, global_position)
+		if ultimate_dash_left <= 0.0001 or ultimate_dash_time <= 0.0:
+			_end_ultimate_dash()
 	_update_sprite_animation(move_direction, direction)
 
 	if direction != Vector3.ZERO:
@@ -643,7 +713,11 @@ func _physics_process(delta: float) -> void:
 	shot_cooldown = maxf(0.0, shot_cooldown - delta)
 	if not _pointer_blocked() and not debug_typing and GameInput.gameplay_pressed(&"shoot") \
 			and shot_cooldown <= 0.0 and direction != Vector3.ZERO:
-		_perform_attack(direction)
+		if ultimate_attack_locked:
+			# Sun Lance burns: the beam replaces the trigger (no extra shot).
+			attacks_suppressed += 1
+		else:
+			_perform_attack(direction)
 
 
 func _pointer_blocked() -> bool:
@@ -778,6 +852,11 @@ func _perform_attack(direction: Vector3) -> void:
 			if harvest_consumed:
 				# The heavy swing REPLACES the base swing sound (one sound).
 				sound = SkillAudio.HARVEST_SWING
+			# Titan Scythe: a compositional modifier copied into THIS swing's
+			# snapshot only (see ULTIMATE HOOKS); removing it restores the
+			# next swing exactly.
+			if not ultimate_melee_modifier.is_empty():
+				_apply_titan_modifier(payload)
 			melee_requested.emit(origin, direction, payload, _roll_critical(payload))
 			_animate_swing(payload)
 		_:
@@ -819,6 +898,9 @@ func _perform_attack(direction: Vector3) -> void:
 			# Backpedal: measured on this step's DESIRED movement and aim.
 			_try_start_backpedal(stats, direction)
 			_fire_volley(origin, direction, salvo)
+			# ONE notice per accepted regular trigger, after its normal salvo
+			# (Crossfire / Dragon Breath; the follow-up below never emits it).
+			trigger_fired.emit(origin, direction, salvo)
 			# Double Blast: roll only for a primary trigger, only when no
 			# follow-up is already pending. Bounded to one extra volley.
 			# Built from the ORDINARY payload: never empowered.
@@ -862,6 +944,23 @@ func _roll_critical(payload: AttackPayload) -> bool:
 	return payload.crit_chance > 0.0 and combat_rng.randf() < payload.crit_chance
 
 
+func _apply_titan_modifier(payload: AttackPayload) -> void:
+	# Titan Scythe (UltimateCatalog TITAN_SCYTHE): real reach x reach_mult,
+	# arc x arc_mult capped at arc_cap (never below the normal arc; a
+	# Whirlwind stays a full circle), direct damage x damage_mult. Written to
+	# THIS swing's snapshot only; CombatController.perform_melee splits the
+	# normal and the amplified share (see its TITAN SCYTHE comment).
+	var reach_mult := clampf(float(ultimate_melee_modifier.get("reach_mult", 1.0)), 1.0, 3.0)
+	var arc_mult := clampf(float(ultimate_melee_modifier.get("arc_mult", 1.0)), 1.0, 3.0)
+	var arc_cap := clampf(float(ultimate_melee_modifier.get("arc_cap", 300.0)), 10.0, 300.0)
+	payload.titan_reach = payload.reach * reach_mult
+	if payload.is_whirlwind:
+		payload.titan_arc = 360.0
+	else:
+		payload.titan_arc = clampf(payload.arc_degrees * arc_mult, payload.arc_degrees, maxf(payload.arc_degrees, arc_cap))
+	payload.titan_damage_mult = clampf(float(ultimate_melee_modifier.get("damage_mult", 1.0)), 1.0, 3.0)
+
+
 func _animate_swing(payload: AttackPayload) -> void:
 	# The weapon sweeps across the payload's REAL arc, centred on the aim:
 	# from +arc/2 to -arc/2 around the pivot (the hands), so the blade's path
@@ -879,7 +978,9 @@ func _animate_swing(payload: AttackPayload) -> void:
 		return
 	# weapon_mesh is the swing origin AT the pivot (see _build_weapon_model),
 	# so rotating it sweeps the whole model around the hands.
-	var half_arc := deg_to_rad(clampf(payload.arc_degrees, 10.0, 300.0) * 0.5)
+	# A Titan Scythe swing sweeps its REAL (enlarged) arc.
+	var swing_arc := payload.titan_arc if payload.titan_arc > 0.0 else payload.arc_degrees
+	var half_arc := deg_to_rad(clampf(swing_arc, 10.0, 300.0) * 0.5)
 	weapon_mesh.rotation.y = half_arc
 	weapon_tween.tween_property(weapon_mesh, "rotation:y", -half_arc, duration) \
 		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -965,6 +1066,12 @@ func request_dash(direction: Vector3) -> bool:
 	# (locked, cooling down, already dashing, or no usable direction).
 	# Only from NORMAL: no dash chaining out of a dash or its grace window.
 	var stats := upgrades.get_stats()
+	# DASH MUTEX (see ULTIMATE HOOKS): refused BEFORE anything is spent while
+	# a Last Harvest sequence owns the body's motion.
+	if ultimate_motion_locked or ultimate_dash_active:
+		if stats.has_dash():
+			sand_steps_refused_by_lock += 1
+		return false
 	if not stats.has_dash() or dash_cooldown_remaining > 0.0 or move_phase != MovePhase.NORMAL:
 		return false
 	direction.y = 0.0
@@ -1015,6 +1122,9 @@ func cancel_transient_actions() -> void:
 		_set_move_phase(MovePhase.NORMAL)
 	dash_direction = Vector3.ZERO
 	dash_speed = 0.0
+	# An Ultimate cutting dash never continues into the new area (its owner
+	# also cancels the whole sequence and releases the lock).
+	cancel_ultimate_dash()
 	velocity = Vector3.ZERO
 
 
@@ -1044,6 +1154,73 @@ func _update_dash_timers(delta: float) -> void:
 			GameAudio.play_sfx(&"sand_step_ready")
 
 
+# --------------------------------------------------------------- ultimates --
+# Narrow hooks for the run's UltimateController (see ULTIMATE HOOKS). None of
+# them changes stats, resources, cooldowns or contact protection.
+
+func set_ultimate_attack_lock(locked: bool) -> void:
+	ultimate_attack_locked = locked
+
+
+func set_ultimate_melee_modifier(modifier: Dictionary) -> void:
+	ultimate_melee_modifier = modifier.duplicate()
+
+
+func set_ultimate_weapon_scale(scale_factor: float) -> void:
+	# Presentation only (the giant Titan Scythe); 1.0 restores the model.
+	if weapon_mesh != null:
+		weapon_mesh.scale = Vector3.ONE * clampf(scale_factor, 0.5, 3.0) if is_finite(scale_factor) else Vector3.ONE
+
+
+func set_ultimate_motion_lock(locked: bool) -> void:
+	ultimate_motion_locked = locked
+	if not locked and ultimate_dash_active:
+		_end_ultimate_dash()
+
+
+func phases_enemy_bodies() -> bool:
+	# Sand Step (dash + grace) or an Ultimate cutting dash: walk THROUGH enemy
+	# bodies. Only Sand Step is contact protection (is_contact_protected).
+	return is_contact_protected() or ultimate_dash_active
+
+
+func is_ultimate_dashing() -> bool:
+	return ultimate_dash_active
+
+
+func begin_ultimate_dash(direction: Vector3, distance: float, seconds: float) -> bool:
+	# Starts ONE cutting dash from MovePhase.NORMAL only (never during a Sand
+	# Step dash or its grace, never while another cutting dash runs).
+	if ultimate_dash_active or move_phase != MovePhase.NORMAL:
+		return false
+	direction.y = 0.0
+	if direction.length_squared() < 0.0001 or not (distance > 0.0) or not (seconds > 0.0):
+		return false
+	ultimate_dash_direction = direction.normalized()
+	ultimate_dash_speed = distance / seconds
+	ultimate_dash_left = distance
+	ultimate_dash_time = seconds + ULTIMATE_DASH_MARGIN
+	ultimate_dash_active = true
+	ultimate_dashes += 1
+	_refresh_body_collision()
+	return true
+
+
+func cancel_ultimate_dash() -> void:
+	# Ends a running cutting dash at once (no catch-up movement or hits).
+	if ultimate_dash_active:
+		_end_ultimate_dash()
+
+
+func _end_ultimate_dash() -> void:
+	ultimate_dash_active = false
+	ultimate_dash_left = 0.0
+	ultimate_dash_time = 0.0
+	ultimate_dash_speed = 0.0
+	# Body blocking returns next step, excepting a body we ended inside.
+	_body_restore_pending = true
+
+
 # -------------------------------------------------------- body collisions --
 
 func is_body_present() -> bool:
@@ -1065,7 +1242,7 @@ func _update_body_collision(delta: float) -> void:
 	# Called from _physics_process once the movement phase of this step is
 	# final. Restoration happens here (inside physics) so the overlap query
 	# and the mask change land before this step's move_and_slide.
-	if not is_contact_protected() and _body_restore_pending:
+	if not phases_enemy_bodies() and _body_restore_pending:
 		_body_restore_pending = false
 		_release_overlapping_bodies()
 	if not _body_release.is_empty():
@@ -1077,7 +1254,7 @@ func _refresh_body_collision() -> void:
 	# Walls (and anything else in the scene mask) always; solid enemy bodies
 	# only outside Sand Step protection.
 	var mask := collision_mask & ~(BODY.ENEMY_BODY | BODY.ENEMY_PRESENT)
-	if not is_contact_protected():
+	if not phases_enemy_bodies():
 		mask |= BODY.ENEMY_PRESENT
 	if collision_mask != mask:
 		collision_mask = mask
@@ -1110,8 +1287,9 @@ func _release_overlapping_bodies() -> void:
 func _shove_enemy_bodies(intended: Vector3) -> void:
 	# After move_and_slide: offer each blocking enemy the part of the walking
 	# velocity that pressed into it. The enemy's data and room decide whether
-	# and how far it yields (see BODY COLLISIONS). Never during Sand Step.
-	if is_contact_protected():
+	# and how far it yields (see BODY COLLISIONS). Never during Sand Step or
+	# an Ultimate cutting dash (both phase through bodies).
+	if phases_enemy_bodies():
 		return
 	var planar := Vector3(intended.x, 0.0, intended.z)
 	if planar.length_squared() < 0.0001:

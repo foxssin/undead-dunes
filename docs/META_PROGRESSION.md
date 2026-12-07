@@ -1,6 +1,6 @@
 # Meta progression
 
-Status: **implemented, local and offline.** One local profile per owner, declarative achievements, character and starting-world unlock rules, and a read-only Progress screen (Title and Pause). There is no Steam integration, no Cloud sync, no currency, no permanent stat bonus and no run resume. Engine: Godot 4.7.2 standard (GDScript).
+Status: **implemented, local and offline.** One local profile per owner, declarative achievements, character and starting-world unlock rules, Ultimate unlocks with a minimal 15-level character mastery (see [Unlockable Ultimates and character mastery](#unlockable-ultimates-and-character-mastery-still-schema-1)), and a read-only Progress screen (Title and Pause). There is no Steam integration, no Cloud sync, no currency, no permanent stat bonus and no run resume. Engine: Godot 4.7.2 standard (GDScript).
 
 This document covers ownership, the profile format and recovery, the fact and commit rules, eligibility, the debug and test leases, the extension interfaces and the known limits. Step-by-step recipes for adding an achievement or an unlock rule are in the README section [Meta progression](../README.md#meta-progression). The future storefront adapter is described in [`STEAM_INTEGRATION_PLAN.md`](STEAM_INTEGRATION_PLAN.md).
 
@@ -118,6 +118,18 @@ At most three unreadable files are kept (`profile.unreadable.1.json` to `.3.json
 `ProfileCodec.SCHEMA_VERSION` is 1. A future version 2 adds a step to `ProfileCodec._migrate()` that converts version 1 data before validation and never drops earned achievements or unlocks. A file from a newer game is never interpreted and never overwritten.
 
 New counters and sets (for example the Combat and Identity metrics) are **additive**: a schema-1 profile written before them loads unchanged and gains the keys on its next earned save. No reset or migration is needed; unknown ids and grants from other versions are still preserved.
+
+### Unlockable Ultimates and character mastery (still schema 1)
+
+The Ultimates patch uses only existing schema-1 aggregates, so `SCHEMA_VERSION` stays 1:
+
+| Data | Key | Kind | Written when |
+|---|---|---|---|
+| Character mastery XP | `mastery_xp.<character id>` | counter (grows only) | every live runtime fact of an eligible run, as the positive delta of the run's cumulative XP over the service's per-run watermark (the RESULT reconciliation and Restart/Title add nothing twice) |
+| Verified regular boss victory per character | `boss_victory_characters` | set | a live runtime fact of an eligible run with a scheduled boss kill (`ProgressRun.record_scheduled_boss`) |
+| Ultimate unlocks | `ultimate.<id>` | unlock grant (idempotent, never revoked) | `UltimateRules.evaluate` inside `GameProgress._after_change`; a new grant is saved immediately (not throttled) and announced once ("Ultimate unlocked: ...") |
+
+Rules (`scripts/ultimates/ultimate_rules.gd`, pure): the first option of a character needs its id in `boss_victory_characters` **or** in the existing `survival_victory_characters` (a verified Survival win requires slaying the scheduled finale boss with that very character, so it is honoured as migrated evidence). The aggregate `scheduled_bosses_defeated` counter is never used: it names no character. The second option needs mastery level 5 (985 XP). `is_unlocked` answers from the grant or the live rule, so a migrated profile is honoured without a load-time write; the grant itself is written by the next accepted change. Nothing is equipped automatically: the loadout is a session choice (`RunSession.selected_ultimates`) that `GameProgress.resolve_ultimate` validates at character selection, Play and run start (unknown, corrupt, cross-character and locked requests resolve to NONE). Tainted runs, stale runs, read-only (future schema / foreign owner) profiles and leases behave exactly as for every other fact: nothing is earned, written or announced outside the rules above. No run id list is stored.
 
 ## Service state machine
 

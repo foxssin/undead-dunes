@@ -75,6 +75,89 @@ const SFX := {
 			{"wave": "triangle", "note": 84, "at": 0.2, "len": 0.3, "vol": 0.35, "release": 0.18},
 		],
 	},
+	# ---------------- ULTIMATES (scripts/ultimates/) ----------------
+	# One cast cue per ACTIVATION (never per tick, beam, arm, pellet or burn
+	# tick), all in ONE shared group "ultimate_cast" (1 voice, steal: a new
+	# cast replaces an old one), plus the charge-ready chime and ONE throttled
+	# burn crackle group. Gameplay sounds: GameAudio cuts them on pause,
+	# Restart and Title. Original synthesized material only.
+	&"ultimate_ready": {
+		# The charge is full: a short rising two-note shimmer (player state).
+		"volume_db": -13.0, "group": &"ultimate_ready", "max_voices": 1, "min_interval": 0.5,
+		"steal": false, "priority": 2, "gameplay": true,
+		"layers": [
+			{"wave": "triangle", "note": 79, "len": 0.12, "vol": 0.45, "attack": 0.01, "release": 0.06},
+			{"wave": "pulse", "duty": 0.25, "note": 86, "at": 0.09, "len": 0.2, "vol": 0.32, "vib_rate": 9.0, "vib_depth": 0.01, "release": 0.12},
+			{"wave": "triangle", "note": 91, "at": 0.16, "len": 0.22, "vol": 0.25, "release": 0.15},
+		],
+	},
+	&"ultimate_sun_lance": {
+		# A bright searing hum that swells (sunlight beam ignition).
+		"volume_db": -9.0, "pitch_jitter": 0.02, "group": &"ultimate_cast", "max_voices": 1,
+		"min_interval": 0.2, "steal": true, "priority": 1, "gameplay": true,
+		"layers": [
+			{"wave": "pulse", "duty": 0.125, "f0": 880.0, "f1": 1320.0, "len": 0.5, "vol": 0.35, "attack": 0.03, "vib_rate": 14.0, "vib_depth": 0.02, "release": 0.2},
+			{"wave": "triangle", "f0": 220.0, "f1": 330.0, "len": 0.6, "vol": 0.45, "attack": 0.05, "release": 0.25},
+			{"wave": "noise", "f0": 22050.0, "lp0": 5000.0, "lp1": 2000.0, "len": 0.35, "vol": 0.18, "attack": 0.02, "release": 0.15, "seed": 0x5A11},
+		],
+	},
+	&"ultimate_gravity_core": {
+		# A deep falling thrum (a heavy orb leaving the barrel).
+		"volume_db": -8.0, "pitch_jitter": 0.03, "group": &"ultimate_cast", "max_voices": 1,
+		"min_interval": 0.2, "steal": true, "priority": 1, "gameplay": true,
+		"layers": [
+			{"wave": "triangle", "f0": 160.0, "f1": 48.0, "len": 0.7, "vol": 0.8, "attack": 0.01, "vib_rate": 7.0, "vib_depth": 0.05, "release": 0.3},
+			{"wave": "noise", "f0": 22050.0, "lp0": 900.0, "lp1": 200.0, "len": 0.5, "vol": 0.4, "attack": 0.02, "release": 0.25, "seed": 0x6C0E},
+			{"wave": "pulse", "duty": 0.5, "note": 40, "at": 0.05, "len": 0.4, "vol": 0.2, "release": 0.2},
+		],
+	},
+	&"ultimate_crossfire": {
+		# A double shotgun rack with a widening metallic ring.
+		"volume_db": -9.0, "pitch_jitter": 0.03, "group": &"ultimate_cast", "max_voices": 1,
+		"min_interval": 0.2, "steal": true, "priority": 1, "gameplay": true,
+		"layers": [
+			{"wave": "noise", "f0": 22050.0, "lp0": 4200.0, "lp1": 1200.0, "len": 0.06, "vol": 0.6, "attack": 0.003, "release": 0.03, "seed": 0x0C5F},
+			{"wave": "noise", "f0": 22050.0, "lp0": 4200.0, "lp1": 1200.0, "at": 0.12, "len": 0.06, "vol": 0.6, "attack": 0.003, "release": 0.03, "seed": 0x0C60},
+			{"wave": "pulse", "duty": 0.25, "f0": 520.0, "f1": 780.0, "at": 0.18, "len": 0.3, "vol": 0.3, "release": 0.18},
+		],
+	},
+	&"ultimate_dragon_breath": {
+		# A roaring flare: a swelling low-passed noise whoosh with a growl.
+		"volume_db": -8.0, "pitch_jitter": 0.03, "group": &"ultimate_cast", "max_voices": 1,
+		"min_interval": 0.2, "steal": true, "priority": 1, "gameplay": true,
+		"layers": [
+			{"wave": "noise", "f0": 22050.0, "lp0": 600.0, "lp1": 3200.0, "len": 0.55, "vol": 0.7, "attack": 0.08, "release": 0.25, "seed": 0x0D2A},
+			{"wave": "triangle", "f0": 90.0, "f1": 70.0, "len": 0.55, "vol": 0.5, "attack": 0.04, "vib_rate": 22.0, "vib_depth": 0.08, "release": 0.2},
+		],
+	},
+	&"ultimate_burn": {
+		# Reserved crackle for burn ignitions (throttled, never per tick; the
+		# prototype plays it at most once per 0.35 s through its own group).
+		"volume_db": -19.0, "pitch_jitter": 0.06, "group": &"ultimate_burn", "max_voices": 1,
+		"min_interval": 0.35, "steal": false, "steal_pool": false, "priority": 0, "gameplay": true,
+		"layers": [
+			{"wave": "noise", "f0": 12000.0, "lp0": 3000.0, "lp1": 1400.0, "len": 0.12, "vol": 0.5, "attack": 0.005, "release": 0.06, "seed": 0x0B12},
+		],
+	},
+	&"ultimate_titan_scythe": {
+		# A huge blade unfolding: a slow metallic sweep over a low swell.
+		"volume_db": -8.0, "pitch_jitter": 0.02, "group": &"ultimate_cast", "max_voices": 1,
+		"min_interval": 0.2, "steal": true, "priority": 1, "gameplay": true,
+		"layers": [
+			{"wave": "noise", "f0": 22050.0, "lp0": 800.0, "lp1": 4800.0, "len": 0.45, "vol": 0.5, "attack": 0.05, "release": 0.2, "seed": 0x7175},
+			{"wave": "pulse", "duty": 0.125, "f0": 330.0, "f1": 660.0, "at": 0.1, "len": 0.4, "vol": 0.25, "release": 0.2},
+			{"wave": "triangle", "f0": 110.0, "f1": 82.0, "len": 0.6, "vol": 0.55, "attack": 0.03, "release": 0.25},
+		],
+	},
+	&"ultimate_last_harvest": {
+		# A sharp spectral cut (one per dash; the effect raises the pitch).
+		"volume_db": -9.0, "pitch_jitter": 0.02, "group": &"ultimate_cast", "max_voices": 1,
+		"min_interval": 0.12, "steal": true, "priority": 1, "gameplay": true,
+		"layers": [
+			{"wave": "noise", "f0": 22050.0, "lp0": 6000.0, "lp1": 1500.0, "len": 0.16, "vol": 0.7, "attack": 0.004, "release": 0.08, "seed": 0x1A57},
+			{"wave": "triangle", "f0": 660.0, "f1": 220.0, "len": 0.2, "vol": 0.4, "attack": 0.004, "release": 0.1},
+		],
+	},
 	# ---------------- UI (priority 2, processed while paused) ----------------
 	&"ui_move": {
 		"volume_db": -16.0, "group": &"ui_move", "max_voices": 1, "min_interval": 0.045,

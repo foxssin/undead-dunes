@@ -14,15 +14,24 @@ var reach_drawn: float = 0.0
 var arc_drawn: float = 0.0
 
 
-func configure(origin: Vector3, direction: Vector3, reach: float, arc: float, whirlwind: bool = false) -> void:
+var titan_drawn := false
+
+
+func configure(origin: Vector3, direction: Vector3, reach: float, arc: float, whirlwind: bool = false,
+		titan: bool = false) -> void:
+	# titan: a Titan Scythe swing (Ultimate) draws its ENLARGED real shape in
+	# a spectral violet, so the drawn sector is still exactly the hit area.
 	global_position = origin
 	reach_drawn = reach
 	arc_drawn = arc
+	titan_drawn = titan
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	material.albedo_color = Color(1.0, 0.95, 0.75, 0.7) if whirlwind else Color(1.0, 0.85, 0.35, 0.65)
+	if titan:
+		material.albedo_color = Color(0.7, 0.55, 1.0, 0.62)
 	var rim := StandardMaterial3D.new()
 	rim.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	rim.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA

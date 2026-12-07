@@ -335,6 +335,11 @@ func _strike(collider: Node) -> void:
 		result = collider.take_hit(amount)
 	# Duck-typed targets may return nothing; only a real `true` means a kill.
 	var killed: bool = result is bool and bool(result)
+	# ULTIMATES: one DIRECT weapon hit (mastery qualification, Dragon Breath
+	# ignition). Only real bullets report it; Ultimate projectiles never do.
+	if skill_hooks != null and is_instance_valid(skill_hooks) and skill_hooks.has_method("note_direct_hit") \
+			and collider is Node3D:
+		skill_hooks.call("note_direct_hit", collider, payload, killed)
 	hit_count += 1
 	_hit_ids[collider.get_instance_id()] = true
 	hit_log.append(collider.get_instance_id())

@@ -52,7 +52,19 @@ extends RefCounted
 #   mouse  {"type": "mouse", "button": <MouseButton>}
 #   button {"type": "button", "button": <JoyButton>}
 #   axis   {"type": "axis", "axis": <JoyAxis>, "sign": 1 | -1}   (triggers)
+#   none   {"type": "none"}   EXPLICITLY UNBOUND; only for OPTIONAL_ACTIONS
 # An empty Dictionary means "no custom binding: use the project default".
+#
+# ULTIMATE ACTION (added with the Ultimates patch; file format unchanged, v2)
+# "ultimate" is rebindable in both slots (keyboard Q / controller right stick
+# press by default) and is the only OPTIONAL action: it may be explicitly
+# unbound. Existing saved bindings ALWAYS win over its new defaults: when a
+# file (from before this action existed) already gives another action Q or
+# the right stick press, GameInput resolves the conflict on load by storing
+# {"type": "none"} for the Ultimate in that slot (never by dropping the
+# player's older binding); the Controls menu then shows it as unbound until
+# the player binds it. An older build reading such a file ignores the
+# unknown "ultimate_*" keys, so the file stays compatible both ways.
 # ---------------------------------------------------------------------------
 
 const VERSION := 2
@@ -95,8 +107,11 @@ const MAX_DEADZONE := 0.9
 # right = aim). Pause (Esc/Start) and all ui_* menu actions are NEVER
 # rebindable, so a broken binding can never lock the player out of menus.
 const KEY_REBINDABLE: Array[StringName] = [&"move_forward", &"move_back", &"move_left",
-	&"move_right", &"shoot", &"dash", &"interact"]
-const PAD_REBINDABLE: Array[StringName] = [&"shoot", &"dash", &"interact"]
+	&"move_right", &"shoot", &"dash", &"interact", &"ultimate"]
+const PAD_REBINDABLE: Array[StringName] = [&"shoot", &"dash", &"interact", &"ultimate"]
+# Rebindable actions that may be explicitly UNBOUND (see ULTIMATE ACTION).
+const OPTIONAL_ACTIONS: Array[StringName] = [&"ultimate"]
+const UNBOUND := {"type": "none"}
 const SLOT_KEY := &"key"
 const SLOT_PAD := &"pad"
 
@@ -239,6 +254,11 @@ static func is_valid_binding(slot: StringName, descriptor: Variant) -> bool:
 	return false
 
 
+static func is_unbound(descriptor: Variant) -> bool:
+	# The explicit "none" descriptor (OPTIONAL_ACTIONS only).
+	return descriptor is Dictionary and String((descriptor as Dictionary).get("type", "")) == "none"
+
+
 static func is_bindable_pad_button(button: int) -> bool:
 	# Start (pause), Guide (owned by the OS/Steam overlay), the D-pad (menu
 	# navigation and movement fallback) stay reserved.
@@ -375,6 +395,10 @@ func _load_slot(config: ConfigFile, slot: StringName, actions: Array[StringName]
 		if not config.has_section_key("bindings", key):
 			continue
 		var raw: Variant = config.get_value("bindings", key, {})
+		if is_unbound(raw) and OPTIONAL_ACTIONS.has(action):
+			# A deliberately unbound optional action (see ULTIMATE ACTION).
+			target[action] = UNBOUND.duplicate()
+			continue
 		if not is_valid_binding(slot, raw):
 			rejected_entries += 1
 			continue

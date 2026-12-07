@@ -42,6 +42,18 @@ extends RefCounted
 #   reconciles remaining totals without counting already committed facts twice.
 #   Abandonment keeps accepted facts and earned achievements, but never counts
 #   as a completion or victory. After taint, new facts are excluded permanently.
+#
+# CHARACTER MASTERY INPUTS (Ultimates; scripts/ultimates/mastery_rules.gd)
+#   record_kill(..., direct = true) marks an accepted kill as a VALID DIRECT
+#   weapon kill (the Arena decides: DamageSource.is_direct_weapon and not a
+#   summoned optional boss). record_qualified_seconds(n) publishes the whole
+#   qualified active combat seconds (monotonic). Every runtime fact and the
+#   result carry the run's CUMULATIVE "mastery_xp" (MasteryRules.run_xp) and
+#   the frozen character id; the service adds only the positive delta over
+#   its per-run watermark, so checkpoints, the RESULT reconciliation, Restart
+#   and Title never award the same XP twice. A boss victory inside the facts
+#   (bosses_defeated > 0) is the live evidence of the character's first
+#   regular boss victory (first Ultimate unlock, committed at once).
 # Pure model: no autoload identifiers. The sink is the service callback
 #   func(run: ProgressRun, kind: StringName, payload: Dictionary) -> bool.
 # ---------------------------------------------------------------------------
@@ -52,6 +64,7 @@ const KIND_MILESTONE := &"milestone"
 const KIND_RUNTIME := &"runtime"
 const KIND_RESULT := &"result"
 const KIND_ABANDON := &"abandon"
+const Mastery := preload("res://scripts/ultimates/mastery_rules.gd")
 const MAX_MILESTONES := 16
 const MAX_TAINT_REASONS := 8
 # Distinct enemy ids tallied per run (ids beyond this are ignored).
@@ -74,6 +87,9 @@ var rejected_calls: int = 0
 var runtime_kills := 0
 var runtime_bosses := 0
 var runtime_seconds := 0
+# Mastery inputs (see CHARACTER MASTERY INPUTS).
+var direct_kills := 0
+var qualified_seconds := 0
 var _kill_tokens: Dictionary = {}
 var _boss_tokens: Dictionary = {}
 var _sink: Callable
@@ -122,9 +138,10 @@ func record_milestone(milestone_id: StringName, subject: StringName = &"") -> bo
 	return _deliver(KIND_MILESTONE, {"id": milestone_id, "subject": subject})
 
 
-func record_kill(enemy_id: StringName, event_token: int = 0) -> bool:
+func record_kill(enemy_id: StringName, event_token: int = 0, direct: bool = false) -> bool:
 	# Arena passes the unique enemy instance id. Tokenless calls remain useful
 	# for pure fact sources; repeated enemy TYPE ids are distinct genuine kills.
+	# `direct`: a valid direct weapon kill (see CHARACTER MASTERY INPUTS).
 	if state != State.ACTIVE or ProgressMetrics.as_id(enemy_id) == &"":
 		rejected_calls += 1
 		return false
@@ -136,6 +153,8 @@ func record_kill(enemy_id: StringName, event_token: int = 0) -> bool:
 	if event_token != 0:
 		_kill_tokens[event_token] = true
 	runtime_kills += 1
+	if direct:
+		direct_kills = mini(direct_kills + 1, ProgressMetrics.MAX_RUN_KILLS)
 	var key := String(enemy_id)
 	if kills_by_enemy.has(key) or kills_by_enemy.size() < MAX_KILL_IDS:
 		kills_by_enemy[key] = mini(int(kills_by_enemy.get(key, 0)) + 1, ProgressMetrics.MAX_RUN_KILLS)
@@ -166,10 +185,28 @@ func record_elapsed(seconds: float) -> bool:
 	return true
 
 
+func record_qualified_seconds(seconds: int) -> bool:
+	# Whole qualified active combat seconds (monotonic). Publishes only when
+	# the run's mastery XP actually changes (every 60 qualified seconds).
+	if state != State.ACTIVE or seconds <= qualified_seconds:
+		return false
+	var before := mastery_xp()
+	qualified_seconds = mini(seconds, ProgressMetrics.MAX_RUN_SECONDS)
+	if mastery_xp() != before:
+		_publish_runtime()
+	return true
+
+
+func mastery_xp() -> int:
+	# The run's CUMULATIVE performance XP (MasteryRules.run_xp; bounded).
+	return Mastery.run_xp(direct_kills, qualified_seconds, runtime_bosses)
+
+
 func _publish_runtime() -> void:
 	if eligible:
 		_deliver(KIND_RUNTIME, {"kills": runtime_kills, "bosses_defeated": runtime_bosses,
-			"elapsed": runtime_seconds, "kills_by_enemy": kills_by_enemy.duplicate(), "mode": mode})
+			"elapsed": runtime_seconds, "kills_by_enemy": kills_by_enemy.duplicate(), "mode": mode,
+			"character_id": character_id, "mastery_xp": mastery_xp()})
 
 
 func get_kills(enemy_id: StringName) -> int:
@@ -198,6 +235,8 @@ func finish(result: Dictionary) -> bool:
 	payload["kills"] = maxi(runtime_kills, ProgressMetrics._bounded(result.get("kills", 0), ProgressMetrics.MAX_RUN_KILLS))
 	payload["bosses_defeated"] = maxi(runtime_bosses, ProgressMetrics._bounded(result.get("bosses_defeated", 0), ProgressMetrics.MAX_RUN_BOSSES))
 	payload["elapsed"] = maxi(runtime_seconds, ProgressMetrics._bounded_seconds(result.get("elapsed", 0)))
+	# Cumulative mastery XP: the service reconciles only the missing delta.
+	payload["mastery_xp"] = mastery_xp()
 	return _deliver(KIND_RESULT, payload)
 
 
@@ -215,6 +254,7 @@ func snapshot() -> Dictionary:
 		"taint_reasons": taint_reasons, "milestones": milestones.keys(),
 		"kills_by_enemy": kills_by_enemy.duplicate(), "runtime_kills": runtime_kills,
 		"runtime_bosses": runtime_bosses, "runtime_seconds": runtime_seconds,
+		"direct_kills": direct_kills, "qualified_seconds": qualified_seconds, "mastery_xp": mastery_xp(),
 		"committed_facts": committed_facts, "rejected_calls": rejected_calls}
 
 

@@ -17,9 +17,29 @@ var selected_mode: Mode = Mode.ENDLESS
 # not menu display order); 0 is the default Gunslinger.
 var selected_character: int = 0
 
+# ULTIMATE LOADOUT CHOICE (session only, like the character): catalog index
+# -> Ultimate id chosen in CharacterSelect. Missing = NONE (the default; a
+# newly unlocked Ultimate is NEVER equipped automatically). The value is only
+# a request: GameProgress.resolve_ultimate() validates it (unknown, corrupt,
+# cross-character and locked ids resolve to NONE) and the Arena freezes the
+# result for the whole run. Restart keeps the choice.
+var selected_ultimates: Dictionary = {}
+
 # The developer command-line route is consumed once per process. Returning to
 # Title from a debug fixture must not immediately launch it again.
 var debug_cli_consumed := false
+
+
+func get_ultimate(character_index: int) -> StringName:
+	var value: Variant = selected_ultimates.get(character_index, &"")
+	return StringName(value) if value is StringName or value is String else &""
+
+
+func set_ultimate(character_index: int, ultimate_id: StringName) -> void:
+	if ultimate_id == &"":
+		selected_ultimates.erase(character_index)
+	else:
+		selected_ultimates[character_index] = ultimate_id
 
 
 func format_time(total_seconds: int) -> String:

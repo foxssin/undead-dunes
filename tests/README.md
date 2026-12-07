@@ -1,5 +1,25 @@
 # Tests
 
+## Unlockable Ultimates
+
+Four suites cover the Ultimates patch (details: `docs/ULTIMATES.md`). All take the four persistence leases (`GameInput`, `GameLocale`, `GameAudio.debug_persistence_leases`, `GameProgress`) before the first scene, compare the real input/locale/audio/progress files by SHA-256 at the end, fetch autoloads from `/root` at runtime, print `SECTION <name>` markers with `SECTION <name> checks=N` totals, fail a section below its minimum as `FAIL: SECTION INCOMPLETE`, and exit 1 unless every section completed with zero failures.
+
+```
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/ultimates_models.gd
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/ultimates_gameplay.gd
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/ultimates_load.gd
+<godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/ultimates_visual.gd -- --out=<folder>
+```
+
+| Suite | Sections (minimum checks) | Summary |
+|---|---|---|
+| `regression/ultimates_models.gd` (no gameplay scenes; input fixtures under `tests/output/ultimates_models/`, deleted at the end) | catalog 65, charge 23, mastery 33, unlocks 26, persistence 13, emitter 21, service 27, input 35 | `ULTIMATES MODELS checks=N failures=0 sections=8/8` |
+| `regression/ultimates_gameplay.gd` (real arenas, the real `ultimate` action) | loadout 21, charge 14, sun_lance 16, gravity_core 22, crossfire 13, dragon 23, titan 16, harvest 17, attribution 11, lifecycle 31, mastery 15 | `ULTIMATES GAMEPLAY checks=N failures=0 sections=11/11` |
+| `regression/ultimates_load.gd` (one scenario per Ultimate, a constant crowd of 240 living enemies at the shipped cap, every physics step sampled against declared nonzero budgets; `info:` lines are informational wall-clock timings, never asserted) | sun_lance 15, gravity_core 15, crossfire 16, dragon_breath 20, titan_scythe 15, last_harvest 16 | `ULTIMATES LOAD checks=N failures=0 scenarios=6/6` |
+| `visual/ultimates_visual.gd` (real CharacterSelect, HUD and arenas; captures only with a rendering device, checks also headless) | select 84, hud 24, effects 30; 16 captures: `select-<en/de/pl>-<1280x720/640x480>`, `hud-ready-<keyboard/playstation>`, two `hud-full-<keyboard/playstation>-640x480` builds (five skills + three mutations), `effect-<id>` for all six | `ULTIMATES VISUAL captures=16 checks=N failures=0 sections=3/3` |
+
+Intentionally changed expectations elsewhere (commented in the suites): `regression/arena_composition.gd` now expects twelve controllers (the `UltimateController` right after combat, wired once, NONE on a fresh profile), and `validation/presentation_validation.gd` expects a character card's Down neighbour to be the selected loadout option, which leads down to Play.
+
 Persistence recovery edge cases are covered by
 `tests/regression/progression_recovery_edges.gd`: after an interrupted save,
 a second failed or altered write must retain the latest verified temporary

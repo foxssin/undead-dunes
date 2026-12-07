@@ -24,6 +24,10 @@ extends Node3D
 # OWNERSHIP (who owns which per-run state; each controller is a child node
 # under "Controllers", created in _compose_controllers(), freed with the scene)
 #   CombatController        attacks, contact/hazard hit judging
+#   UltimateController      the run's FROZEN Ultimate loadout (NONE allowed),
+#                           its one charge, its one effect and the shared
+#                           active-combat / mastery clock (composed right
+#                           after combat; scripts/ultimates/)
 #   CureController          ground cures, drops, rescue cure, heartbeat
 #   MutationShardController collectible enemy-kill XP (Mutation Shards):
 #                           drop at the death point, proximity pickup,
@@ -99,7 +103,8 @@ extends Node3D
 #   cure pickups -> oasis channel -> contact poll -> portal channel ->
 #   weapon effects (bounded Bleeding Edge spread queue, then the Character
 #   Skill Expansion effects: Powder Mark ageing and at most four blasts,
-#   Shrapnel shard queries, Blood Path trail queries)
+#   Shrapnel shard queries, Blood Path trail queries) -> Ultimate step
+#   (active combat clock, charge, the one running effect)
 # so a cure or a completed drink reached in the same step is applied before a
 # bite is judged, and an accepted hit resets the portal channel before a
 # travel could commit. The end of Sand Step protection replays the first
@@ -203,6 +208,7 @@ signal debug_navigation_requested(restart: bool)
 
 # The crosshair texture is 32 by 32 pixels; its center is the hotspot.
 const CROSSHAIR := preload("res://assets/ui/crosshair.svg")
+const DamageSource := preload("res://scripts/combat/damage_source.gd")
 const TITLE_SCENE := "res://scenes/ui/menus/title_screen.tscn"
 const DEBUG_HOOKS_SCRIPT := "res://scripts/debug/debug_hooks.gd"
 # GAME OVER MUSIC HANDOVER: on defeat the combat loop fades out under the
@@ -303,6 +309,10 @@ var flow_state: int:
 var run_state: RunState
 
 var combat: CombatController
+# The run's Ultimate (see UltimateController); ultimate_loadout is the id
+# frozen at run start (&"" = NONE).
+var ultimates: UltimateController
+var ultimate_loadout: StringName = &""
 var cures: CureController
 # Collectible enemy-kill XP (see MutationShardController).
 var shards: MutationShardController
@@ -398,6 +408,11 @@ func _ready() -> void:
 	# Mode-excluded cards (Timed Survival: Insight) BEFORE any offer exists.
 	player.upgrades.set_excluded_stats(mode_policy.excluded_upgrade_stats)
 	player.upgrades.bind_mutations(run_state.mutations)
+	# ULTIMATE LOADOUT: the session's request for THIS character, validated by
+	# the one gate (locked, unknown, corrupt or cross-character -> NONE) and
+	# frozen for the whole run; an unlock earned during the run never equips.
+	ultimate_loadout = GameProgress.resolve_ultimate(player.character.id,
+		RunSession.get_ultimate(RunSession.selected_character))
 	_compose_controllers()
 	run_state.mutations.modifiers_changed.connect(_sync_mutation_shard_bonus)
 	oasis.set_events_enabled(mode_policy.optional_events)
@@ -455,6 +470,16 @@ func _compose_controllers() -> void:
 	root.add_child(combat)
 	combat.setup(flow, run_state, player, enemies, bullets, effects, hazards, hud)
 	combat.hit_accepted.connect(_on_hit_accepted)
+
+	# ULTIMATES (scripts/ultimates/ultimate_controller.gd): composed right
+	# after combat. Its SFX sink is the existing voice pool; qualified mastery
+	# seconds go to this run's ProgressRun (the authoritative fact emitter).
+	ultimates = UltimateController.new()
+	ultimates.name = "Ultimates"
+	root.add_child(ultimates)
+	ultimates.setup(flow, run_state, player, enemies, effects, combat, ultimate_loadout, GameAudio.play_sfx,
+		_on_mastery_seconds)
+	ultimates.changed.connect(refresh_hud)
 
 	cures = CureController.new()
 	cures.name = "Cures"
@@ -706,6 +731,9 @@ func _enter_flow(state: int, previous: int) -> void:
 			pause_menu.set_busy(true)
 		RunFlow.State.AREA_TRAVEL:
 			player.combat_enabled = false
+			# A running Ultimate ends here, without hits or catch-up events;
+			# the reached charge progress stays (nothing is refunded).
+			ultimates.cancel_for_travel()
 			travel.on_travel_entered()
 		RunFlow.State.RESULT:
 			_enter_result()
@@ -747,6 +775,8 @@ func _enter_result() -> void:
 	# The frozen run facts are committed first, before any owner shuts down.
 	_commit_progress_result()
 	player.combat_enabled = false
+	# The Ultimate closes for good (effect ended, burns/dashes cleared).
+	ultimates.cancel_for_result()
 	for modal in _modals:
 		modal.cancel_for_result()
 	# No shard is collected or paid after the outcome (a lost run leaves its
@@ -908,6 +938,14 @@ func _physics_process(delta: float) -> void:
 		travel.advance_channel(delta)
 	if flow.is_playing():
 		combat.advance_effects(delta)
+	if flow.is_playing():
+		ultimates.advance(delta)
+
+
+func _on_mastery_seconds(seconds: int) -> void:
+	# UltimateController: whole qualified active combat seconds (mastery).
+	if progress_run != null:
+		progress_run.record_qualified_seconds(seconds)
 
 
 func _on_contact_protection_ended() -> void:
@@ -1239,12 +1277,23 @@ func on_enemy_defeated(enemy: Node3D) -> void:
 	# handling. Removal/replacement never enters this real death pipeline.
 	if not is_instance_valid(enemy) or enemy.definition == null or not enemy.is_dead:
 		return
-	if progress_run != null and not progress_run.record_kill(enemy.definition.id, enemy.get_instance_id()):
+	# KILL CLASSIFICATION (Ultimates and mastery): a VALID DIRECT weapon kill
+	# is a direct PROJECTILE/MELEE kill of a non-summoned enemy. Ultimate,
+	# burn, secondary and unattributed kills and the summoned optional boss
+	# still count as kills below (XP, drops, achievements once) but never
+	# charge an Ultimate or earn mastery kill XP.
+	var summoned: bool = not DamageSource.is_mastery_target(enemy) \
+		or (enemy.is_in_group(&"bosses") and optional_boss.is_optional_kill(enemy))
+	var direct: bool = DamageSource.is_direct_weapon(int(enemy.death_cause)) and not summoned
+	if progress_run != null and not progress_run.record_kill(enemy.definition.id, enemy.get_instance_id(), direct):
 		return
 	kill_count += 1
 	# Weapon death procs (Soul Harvest, Bleeding Edge spread) for THIS
 	# accepted kill, once; the controller decides from the killing kind.
 	combat.on_kill_accepted(enemy)
+	# Ultimate kill charge (regular direct weapon kills only, never while an
+	# effect runs).
+	ultimates.on_kill_accepted(enemy, direct, summoned)
 	# The Timed timeline credits a guardian ONLY from this accepted kill.
 	if timed_events != null:
 		timed_events.on_kill_accepted(enemy)
@@ -1412,6 +1461,9 @@ func _secure_victory() -> bool:
 	# Pending bleed spreads and every Character Skill Expansion effect
 	# (marks, queued blasts, shards, trails) end without damage.
 	combat.cancel_pending_effects()
+	# No Ultimate may keep running (or start, even in this same frame) after
+	# the secured victory: its effect, burns and cutting dashes end now.
+	ultimates.cancel_for_result()
 	GameInput.stop_rumble()
 	# The boss loop hands back to the area music for the reward walk.
 	var cue: StringName = areas.get_music_cue()
@@ -1694,6 +1746,10 @@ func _update_ability_hud() -> void:
 			{"percent": roundi(stats.harvest_swing_bonus * 100.0)}))
 	hud.update_abilities("\n".join(lines), dash_ratio, dash_message)
 	hud.set_dash_prompt(dash_shown)
+	# Ultimate line ({} hides it: NONE equipped, or after the secured victory).
+	var ultimate_shown: bool = ultimates.is_equipped() and not victory_secured and not ultimates.closed
+	hud.update_ultimate(ultimates.hud_state() if ultimate_shown else {})
+	hud.set_ultimate_prompt(ultimate_shown)
 
 
 func _update_locators() -> void:

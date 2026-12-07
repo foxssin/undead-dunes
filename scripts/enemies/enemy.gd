@@ -250,6 +250,21 @@ var is_dead := false
 # Saber hits can temporarily push a surviving enemy away. Keeping this
 # separate from pursuit lets it decay smoothly without changing base speed.
 var knockback_velocity := Vector3.ZERO
+# ULTIMATE PULL (Gravity Core; scripts/ultimates/effects/gravity_core_effect.gd):
+# a PENDING horizontal velocity consumed by THIS body's own next
+# move_and_slide, exactly like a body shove: one motion per physics step,
+# walls and bodies resolved by the normal integration (no tunnelling, no
+# second competing move). Replaced (never accumulated) by each offer, capped
+# at MAX_ULTIMATE_PULL_SPEED, refused for bosses (no boss displacement), for
+# the dead and whenever accepts_body_shove() refuses (committed attack
+# phases, airborne/buried bodies). Elites receive a reduced offer from the
+# effect itself.
+const MAX_ULTIMATE_PULL_SPEED := 3.0
+var ultimate_pull_velocity := Vector3.ZERO
+var ultimate_pulls_received: int = 0
+# Dragon Breath burn damage received (ULTIMATE_BURN ticks; never bleed).
+var burn_damage_taken: float = 0.0
+const BURN_FLASH := Color(1.0, 0.45, 0.08)
 # Pending BODY shove (see BODY COLLISIONS): set by receive_body_shove(),
 # consumed and cleared by the next physics step. Never weapon knockback.
 var body_shove_velocity := Vector3.ZERO
@@ -528,8 +543,10 @@ func _physics_process(delta: float) -> void:
 		if pressing < 0.0:
 			desired -= away * pressing
 	var knock := knockback_velocity
-	velocity.x = desired.x + knock.x + shove.x
-	velocity.z = desired.z + knock.z + shove.z
+	# A pending Ultimate pull is added like the shove (see ULTIMATE PULL).
+	var pull := _consume_ultimate_pull()
+	velocity.x = desired.x + knock.x + shove.x + pull.x
+	velocity.z = desired.z + knock.z + shove.z + pull.z
 	knockback_velocity = knockback_velocity.move_toward(Vector3.ZERO, 18.0 * delta)
 	_update_body_collision(delta)
 	if not is_on_floor():
@@ -876,6 +893,31 @@ func _consume_body_shove() -> Vector3:
 	return shove
 
 
+func receive_ultimate_pull(pull: Vector3) -> float:
+	# See ULTIMATE PULL. Returns the accepted speed (0 = refused).
+	if is_dead or is_in_group(&"bosses") or not accepts_body_shove():
+		return 0.0
+	pull.y = 0.0
+	var speed := pull.length()
+	if not is_finite(speed) or speed < 0.0001:
+		return 0.0
+	var accepted := minf(speed, MAX_ULTIMATE_PULL_SPEED)
+	ultimate_pull_velocity = pull / speed * accepted
+	ultimate_pulls_received += 1
+	# Resolved by the very next step, never by a crowd rest.
+	wake_crowd_motion()
+	return accepted
+
+
+func _consume_ultimate_pull() -> Vector3:
+	var pull := ultimate_pull_velocity
+	ultimate_pull_velocity = Vector3.ZERO
+	if is_in_group(&"bosses") or not accepts_body_shove():
+		return Vector3.ZERO
+	pull.y = 0.0
+	return pull
+
+
 func _transfer_knockback_contacts(knock: Vector3) -> void:
 	# A weapon-knocked enemy that bumps into other enemies offers each of
 	# at most MAX_KNOCKBACK_CONTACTS a small, capped BODY shove (never
@@ -1006,6 +1048,10 @@ func _collides_with_player_now() -> bool:
 		return false
 	if player.has_method("is_contact_protected") and player.is_contact_protected():
 		return false
+	# An Ultimate cutting dash also phases through bodies (WITHOUT contact
+	# protection: ContactArea contacts are judged as when walking).
+	if player.has_method("phases_enemy_bodies") and bool(player.call("phases_enemy_bodies")):
+		return false
 	return true
 
 
@@ -1077,7 +1123,10 @@ func take_hit(damage: float = 1.0, from_bleed: bool = false) -> bool:
 	if is_dead or not can_take_damage() or not (damage > 0.0) or not is_finite(damage):
 		return false
 	health = maxf(0.0, health - damage)
-	if from_bleed:
+	var burn_tick := from_bleed and _incoming_cause == DamageSource.ULTIMATE_BURN
+	if burn_tick:
+		burn_damage_taken += damage
+	elif from_bleed:
 		bleed_damage_taken += damage
 	else:
 		# A weapon hit is nearby combat: resolve motion on the next step.
@@ -1087,7 +1136,8 @@ func take_hit(damage: float = 1.0, from_bleed: bool = false) -> bool:
 			# A dark red pulse only. Periodic bleed ticks are SILENT (Character
 			# Skill Audio): the audible Bleeding Edge feedback is the
 			# application cue (CombatController, bleed_rend), never a tick.
-			_play_hit_feedback(false, BLEED_FLASH)
+			# A Dragon Breath burn tick pulses orange instead (also silent).
+			_play_hit_feedback(false, BURN_FLASH if burn_tick else BLEED_FLASH)
 			return false
 		_play_hit_feedback(false)
 		# Audible confirmation that a Tank absorbed the hit. Several pellets
@@ -1111,6 +1161,7 @@ func take_hit(damage: float = 1.0, from_bleed: bool = false) -> bool:
 	is_dead = true
 	velocity = Vector3.ZERO
 	body_shove_velocity = Vector3.ZERO
+	ultimate_pull_velocity = Vector3.ZERO
 	collision_layer = 0
 	collision_mask = 0
 	_body_present_last = false
@@ -1149,7 +1200,8 @@ func take_attributed_hit(damage: float, kind: int) -> bool:
 	# Goes through the (possibly overridden) take_hit, so every phase rule of
 	# a variant still decides. Bleed kinds are proc-free bleed damage.
 	_incoming_cause = kind
-	var killed := take_hit(damage, DamageSource.is_bleed(kind))
+	# Periodic proc-free ticks (weapon bleed, Ultimate burns) are silent.
+	var killed := take_hit(damage, DamageSource.is_periodic(kind))
 	_incoming_cause = DamageSource.NONE
 	return killed
 

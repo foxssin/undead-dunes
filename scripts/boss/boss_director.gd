@@ -437,6 +437,7 @@ func _finish_warning(delta: float = 0.0) -> void:
 	phase = Phase.ACTIVE
 	if optional:
 		_optional_node_id = enemy.get_instance_id()
+		enemy.set_meta(&"mastery_excluded", true)
 		_set_optional_status(OptionalStatus.ACTIVE)
 	_request_music(definition.music_cue)
 	boss_spawned.emit(enemy)

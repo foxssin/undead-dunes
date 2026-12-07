@@ -112,6 +112,22 @@ func line_clear(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3) ->
 	return space.intersect_ray(_ray_params).is_empty()
 
 
+func world_hit(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3) -> Variant:
+	# The first WORLD collider point between the two points (a Vector3), or
+	# null when the line is clear (Ultimate beams and the Gravity Core stop
+	# at walls instead of passing through scenery).
+	if space == null:
+		return null
+	ray_queries += 1
+	_ray_params.from = from
+	_ray_params.to = to
+	_ray_params.hit_from_inside = false
+	var hit := space.intersect_ray(_ray_params)
+	if hit.is_empty():
+		return null
+	return hit.get("position", to)
+
+
 func ground_below(space: PhysicsDirectSpaceState3D, point: Vector3, expected_floor: float, tolerance: float) -> Variant:
 	# The walkable floor point under `point` (a Vector3), or null. The hit
 	# must face upwards and lie within `tolerance` of the attack's own floor

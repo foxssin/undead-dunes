@@ -699,8 +699,14 @@ func _test_character_select() -> void:
 	await frames(4)
 	var select := current_scene
 	var first: Button = select.cards[0]
-	var below: Node = select.play_button if int(select.cards_grid.columns) > 1 else select.cards[1]
-	check(first.get_node(first.focus_neighbor_bottom) == below, "card focus follows the grid down to Play")
+	# Intentionally changed expectation (Unlockable Ultimates): the Ultimate
+	# loadout row now sits between the cards and Play, so a card's Down
+	# neighbour is the SELECTED loadout option (No Ultimate by default) and
+	# that option leads down to Play.
+	var option: Node = select.ultimate_buttons[select.ultimate_ids.find(select.selected_ultimate)]
+	var below: Node = option if int(select.cards_grid.columns) > 1 else select.cards[1]
+	check(first.get_node(first.focus_neighbor_bottom) == below, "card focus follows the grid down to the loadout row")
+	check(option.get_node(option.focus_neighbor_bottom) == select.play_button, "the loadout row leads down to Play")
 	check(select.play_button.get_node(select.play_button.focus_neighbor_left) == select.back_button, "Play <-> Back")
 	session.selected_character = 0
 	await tap_pad(PAD, JOY_BUTTON_START)

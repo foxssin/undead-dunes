@@ -147,6 +147,14 @@ var steady_bonus: float = 0.0
 var harvest_bonus: float = 0.0
 # Shrapnel Charge pellet selection of the primary salvo (or null).
 var shrapnel: ShrapnelContext = null
+# TITAN SCYTHE (Ultimate; Player._apply_titan_modifier): the enlarged real
+# reach/arc and the direct-damage factor of THIS swing. 0 / 0 / 1.0 = a
+# normal swing. Never copied (they belong to one swing, like harvest_bonus);
+# CombatController.perform_melee keeps the normal shape's semantics and
+# attributes the amplified share as DamageSource.ULTIMATE.
+var titan_reach: float = 0.0
+var titan_arc: float = 0.0
+var titan_damage_mult: float = 1.0
 
 
 static func from_stats(stats: WeaponStats) -> AttackPayload:
@@ -184,7 +192,7 @@ static func from_stats(stats: WeaponStats) -> AttackPayload:
 	return payload
 
 
-# `shrapnel`, `steady_bonus` and `harvest_bonus` are deliberately NOT copied:
+# `shrapnel`, `steady_bonus`, `harvest_bonus` and the titan_* fields are deliberately NOT copied:
 # they belong to one specific salvo/swing (see the header).
 const _COPIED := ["damage", "damage_scale", "crit_multiplier", "execute_threshold", "execute_damage_mult",
 	"knockback", "crit_chance", "projectile_count", "spread_degrees",

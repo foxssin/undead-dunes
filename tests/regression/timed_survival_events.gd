@@ -498,8 +498,11 @@ func _test_composition_and_endless() -> void:
 	# Mutation Shards patch: one more controller in both modes (10 -> 11, 9 -> 10).
 	# Cure & Resonance patch: the Resonance Gland controller in both modes
 	# (intentional change 11 -> 12 Timed, 10 -> 11 Endless).
+	# Ultimates adds its shared activity/mastery controller in BOTH modes,
+	# including NONE loadouts: 13 Timed, 12 Endless. It adds no timeline.
 	check(arena.timed_events != null and arena.timed_events.get_parent() == controllers
-		and controllers.get_child_count() == 12, "Timed composes TimedEvents under Controllers (12 controllers)")
+		and controllers.get_child_count() == 13 and arena.ultimates.get_parent() == controllers,
+		"Timed composes TimedEvents and Ultimates under Controllers (13 controllers)")
 	check(controllers.get_child(controllers.get_child_count() - 1) == arena.reward_chests,
 		"the reward chests stay the last controller (first interact receiver)")
 	check(arena.timed_events.flow == arena.flow and arena.timed_events.reward_chests == arena.reward_chests,
@@ -515,8 +518,9 @@ func _test_composition_and_endless() -> void:
 	check(String(arena.hud.boss_line.text).begins_with("Boss arrives in"), "the side panel counts down to the finale")
 	paused = false
 	var endless: Node = await new_arena(0, MODE_ENDLESS)
-	check(endless.timed_events == null and endless.get_node("Controllers").get_child_count() == 11,
-		"Endless composes no timeline (11 controllers: no TimedEvents)")
+	check(endless.timed_events == null and endless.get_node("Controllers").get_child_count() == 12
+		and endless.ultimates.get_parent() == endless.get_node("Controllers"),
+		"Endless composes Ultimates but no timeline (12 controllers: no TimedEvents)")
 	# ENDLESS RUNNER RING (deliberate expected-delta): three authored encounters
 	# in Endless (Cistern trial, Abandoned Caravan, recurring Runner ring).
 	check(is_equal_approx(float(endless.bosses.schedule.next_event_time), 300.0) and endless.encounters.size() == 3,
@@ -928,7 +932,7 @@ func _test_obelisk_losses_and_give_up() -> void:
 	_enter_circle(arena)
 	steps(arena, 12.1, 0.1)
 	steps(arena, 0.2, 0.05)
-	var deletions := 0
+	var _deletions := 0
 	for attempt in range(12):
 		var guardians := _guardians(arena)
 		if guardians.is_empty():
@@ -937,7 +941,7 @@ func _test_obelisk_losses_and_give_up() -> void:
 		var victim: Node3D = guardians[0]
 		victim.get_parent().remove_child(victim)
 		victim.queue_free()
-		deletions += 1
+		_deletions += 1
 		await frames(1)
 		paused = true
 		if int(timed.model.cohort_state) == TimedEventModel.Cohort.FAILED:
@@ -1438,20 +1442,20 @@ func _test_finish_routes() -> void:
 	gi.reset_settings()
 	await to_title()
 	# Remapped dash: the old key does nothing, the new key finishes.
-	var remap: Node = await new_arena(2)
-	remap.player.set_physics_process(false)
-	await secure_finale(remap)
-	place_finale_chest(remap)
+	var remapped_arena: Node = await new_arena(2)
+	remapped_arena.player.set_physics_process(false)
+	await secure_finale(remapped_arena)
+	place_finale_chest(remapped_arena)
 	gi._on_keyboard_mouse_activity()
 	check(bool(gi.set_binding(&"key", &"dash", {"type": "key", "physical": KEY_G})), "dash rebinds to G")
 	await frames(2)
 	paused = true
-	remap.advance_secured(0.05)
-	check(String(remap.hud.secured_finish_line.get_glyphs()[0].get_label_text()) == "G", "the finish glyph follows the remap")
-	await _hold_finish(remap, key_event.bind(KEY_SPACE, true), key_event.bind(KEY_SPACE, false))
-	check(int(remap.flow_state) == FLOW_SECURED, "the old key no longer finishes")
-	await _hold_finish(remap, key_event.bind(KEY_G, true), key_event.bind(KEY_G, false))
-	check(int(remap.flow_state) == FLOW_RESULT and remap.results_shown == 1, "the remapped key finishes")
+	remapped_arena.advance_secured(0.05)
+	check(String(remapped_arena.hud.secured_finish_line.get_glyphs()[0].get_label_text()) == "G", "the finish glyph follows the remap")
+	await _hold_finish(remapped_arena, key_event.bind(KEY_SPACE, true), key_event.bind(KEY_SPACE, false))
+	check(int(remapped_arena.flow_state) == FLOW_SECURED, "the old key no longer finishes")
+	await _hold_finish(remapped_arena, key_event.bind(KEY_G, true), key_event.bind(KEY_G, false))
+	check(int(remapped_arena.flow_state) == FLOW_RESULT and remapped_arena.results_shown == 1, "the remapped key finishes")
 	gi.reset_settings()
 	await to_title()
 

@@ -133,12 +133,19 @@ func _test_composition() -> void:
 	# Mutation Shards patch: the shard controller (intentional change 9 -> 10).
 	# Cure & Resonance patch: the Resonance Gland controller, composed right
 	# after the shards (intentional change 10 -> 11).
-	check(controllers != null and controllers.get_child_count() == 11, "eleven controllers composed under one Controllers node")
-	var modules: Array = [arena.combat, arena.cures, arena.shards, arena.resonance, arena.level_ups, arena.mutation,
-		arena.optional_boss, arena.discovery, arena.oasis, arena.travel, arena.reward_chests]
+	# Unlockable Ultimates patch: the UltimateController, composed right after
+	# combat (intentional change 11 -> 12; it is composed even with NONE
+	# equipped because it also owns the active-combat / mastery clock).
+	check(controllers != null and controllers.get_child_count() == 12, "twelve controllers composed under one Controllers node")
+	var modules: Array = [arena.combat, arena.ultimates, arena.cures, arena.shards, arena.resonance, arena.level_ups,
+		arena.mutation, arena.optional_boss, arena.discovery, arena.oasis, arena.travel, arena.reward_chests]
 	for module in modules:
 		check(is_instance_valid(module) and module.get_parent() == controllers, "controller %s is owned by Controllers" % module.name)
 		check(module.flow == arena.flow, "%s reads the single RunFlow" % module.name)
+	check(arena.ultimates.get_index() == arena.combat.get_index() + 1 and arena.ultimates.changed.get_connections().size() == 1
+		and arena.player.ultimate_requested.get_connections().size() == 1 and arena.player.trigger_fired.get_connections().size() == 1,
+		"the Ultimate controller follows combat and is wired once")
+	check(arena.ultimate_loadout == &"" and not arena.ultimates.is_equipped(), "a fresh profile runs with NONE equipped")
 	check(controllers.get_child(controllers.get_child_count() - 1) == arena.reward_chests,
 		"the reward-chest controller is composed last (first to receive interact)")
 	check(arena.reward_chests.changed.get_connections().size() == 1 and arena.optional_boss.reward_chests == arena.reward_chests \

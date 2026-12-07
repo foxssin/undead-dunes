@@ -1,5 +1,12 @@
 extends RefCounted
 
+# Spawn owners mark summoned/debug actors before publishing them. The same
+# predicate governs hit-qualified time and kill XP, so farming a summoned
+# target cannot refresh the mastery window even when it never dies.
+static func is_mastery_target(enemy: Node) -> bool:
+	return is_instance_valid(enemy) and not bool(enemy.get_meta(&"mastery_excluded", false)) \
+		and not enemy.is_in_group(&"summoned_enemies") and not enemy.is_in_group(&"debug_enemies")
+
 # ---------------------------------------------------------------------------
 # DamageSource: EXPLICIT damage attribution for kills and death procs.
 #
@@ -18,6 +25,21 @@ extends RefCounted
 #   POWDER_BLAST     a Powder Mark death explosion (Gunslinger skill)
 #   SHRAPNEL         a Shrapnel Charge ground shard (Scattergunner skill)
 #   BLOOD_TRAIL      a Blood Path trail segment (Desert Reaper skill)
+#   ULTIMATE         direct damage of an equipped Ultimate (Sun Lance beam,
+#                    Gravity Core tick, Crossfire arm, Last Harvest cut, the
+#                    AMPLIFIED share of a Titan Scythe swing and every Titan
+#                    swing hit outside the normal swing shape)
+#   ULTIMATE_BURN    a Dragon Breath burn tick (primary or inherited); a
+#                    silent periodic tick like bleed, but NEVER weapon bleed
+#
+# ULTIMATE ATTRIBUTION (scripts/ultimates/, docs/ULTIMATES-IMPLEMENTATION-
+# REPORT.md): both ultimate kinds are SECONDARY. Every proc rule below is a
+# whitelist of PROJECTILE / MELEE / PRIMARY_BLEED, so an ultimate kill never
+# counts for Soul Harvest, never spreads bleed, never detonates a Powder Mark,
+# never drops Shrapnel, never arms Heavy Impact and never recharges an
+# Ultimate or earns mastery as a direct weapon kill (is_direct_weapon). The
+# kill itself still goes through the ONE Arena kill pipeline (count, shard XP,
+# drops, achievements) exactly once.
 #
 # PROC POLICY (one place, read by CombatController.on_kill_accepted)
 #   Soul Harvest counts MELEE and PRIMARY_BLEED kills only.
@@ -41,6 +63,8 @@ const IMPACT := 5
 const POWDER_BLAST := 6
 const SHRAPNEL := 7
 const BLOOD_TRAIL := 8
+const ULTIMATE := 9
+const ULTIMATE_BURN := 10
 
 
 static func is_bleed(kind: int) -> bool:
@@ -66,4 +90,21 @@ static func may_detonate_mark(kind: int) -> bool:
 
 static func is_secondary(kind: int) -> bool:
 	return kind == INHERITED_BLEED or kind == IMPACT or kind == POWDER_BLAST or kind == SHRAPNEL \
-		or kind == BLOOD_TRAIL
+		or kind == BLOOD_TRAIL or is_ultimate(kind)
+
+
+static func is_ultimate(kind: int) -> bool:
+	return kind == ULTIMATE or kind == ULTIMATE_BURN
+
+
+static func is_periodic(kind: int) -> bool:
+	# Silent, proc-free periodic ticks: weapon bleed and ultimate burns. Only
+	# the presentation (no hit sound, a tinted pulse) is shared; a burn is
+	# never weapon bleed for any proc rule above.
+	return is_bleed(kind) or kind == ULTIMATE_BURN
+
+
+static func is_direct_weapon(kind: int) -> bool:
+	# A REGULAR direct weapon kill/hit of the character's own weapon: the only
+	# kind that adds Ultimate kill charge and mastery kill XP.
+	return kind == PROJECTILE or kind == MELEE

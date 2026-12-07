@@ -53,6 +53,11 @@ extends RefCounted
 
 enum Kind { COUNTER, SET, BEST }
 
+# Ultimate unlock and mastery bookkeeping (pure, preloaded; see
+# scripts/ultimates/ultimate_rules.gd). Not achievement metrics: no
+# achievement definition may reference them.
+const UltimateRules := preload("res://scripts/ultimates/ultimate_rules.gd")
+
 const RUNS_COMPLETED := &"runs_completed"
 const ENEMIES_DEFEATED := &"enemies_defeated"
 const SCHEDULED_BOSSES_DEFEATED := &"scheduled_bosses_defeated"
@@ -270,4 +275,8 @@ static func apply_runtime(profile: ProfileData, facts: Dictionary, watermark: Di
 	watermark["kills_by_enemy"] = before
 	if as_id(facts.get("mode", &"")) == MODE_ENDLESS:
 		changed = profile.raise_best(ENDLESS_BEST_SECONDS, _bounded_seconds(facts.get("elapsed", 0.0))) or changed
+	# Character mastery XP delta and the per-character boss-victory evidence
+	# (Ultimates). Only facts of the current run emitter carry them; the same
+	# watermark makes the RESULT reconciliation add nothing twice.
+	changed = UltimateRules.apply_runtime(profile, facts, watermark) or changed
 	return changed

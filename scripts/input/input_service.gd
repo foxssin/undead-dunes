@@ -74,7 +74,9 @@ const MODE_TRANSITIONS := {
 enum AimSource { MOUSE, STICK }
 
 const SETTINGS_PATH := "user://input_settings.cfg"
-const GAMEPLAY_ACTIONS: Array[StringName] = [&"shoot", &"dash", &"interact"]
+# "ultimate": the dedicated Ultimate action (Q / right stick press by
+# default; see InputSettings ULTIMATE ACTION for its binding migration).
+const GAMEPLAY_ACTIONS: Array[StringName] = [&"shoot", &"dash", &"interact", &"ultimate"]
 const MOVE_ACTIONS: Array[StringName] = [&"move_left", &"move_right", &"move_forward", &"move_back"]
 const AIM_ACTIONS: Array[StringName] = [&"aim_left", &"aim_right", &"aim_up", &"aim_down"]
 const PAUSE_ACTION := &"pause"
@@ -122,6 +124,10 @@ var last_rumble_strength: float = 0.0
 var save_count: int = 0
 # Every save_settings() call, including calls refused by a debug lease.
 var save_requests: int = 0
+# Optional actions that yielded their default to an older saved binding on
+# load (see InputSettings ULTIMATE ACTION), and refused rebinds.
+var binding_migrations: int = 0
+var refused_bindings: int = 0
 var settings_loaded := false
 
 var _project_events: Dictionary = {}    # action -> Array of InputEvent copies
@@ -526,9 +532,11 @@ func default_binding(slot: StringName, action: StringName) -> Dictionary:
 
 
 func effective_binding(slot: StringName, action: StringName) -> Dictionary:
+	# {} = no input in this slot (an explicitly unbound optional action).
 	var table := settings.key_bindings if slot == InputSettings.SLOT_KEY else settings.pad_bindings
 	if table.has(action):
-		return table[action]
+		var stored: Dictionary = table[action]
+		return {} if InputSettings.is_unbound(stored) else stored
 	return default_binding(slot, action)
 
 
@@ -540,19 +548,46 @@ func set_binding(slot: StringName, action: StringName, descriptor: Dictionary) -
 	# Assigns a new binding. If another rebindable action in the same slot
 	# already uses it, the two SWAP, so no action is ever left unbound and no
 	# input ever drives two gameplay actions. Reserved inputs are refused.
+	# When the rebound action had NO input (an unbound optional action), the
+	# displaced action falls back to its own default instead; if that default
+	# is taken too, an optional action becomes unbound and a mandatory one
+	# refuses the whole change (nothing is modified).
 	if not rebindable_actions(slot).has(action) or not InputSettings.is_valid_binding(slot, descriptor):
 		return false
 	var clean := InputSettings.sanitize_binding(descriptor)
 	var previous := effective_binding(slot, action)
 	var table := settings.key_bindings if slot == InputSettings.SLOT_KEY else settings.pad_bindings
+	var planned := {}
 	for other in rebindable_actions(slot):
 		if other == action:
 			continue
-		if InputSettings.same_binding(effective_binding(slot, other), clean):
-			_store_binding(table, slot, other, previous)
+		if not InputSettings.same_binding(effective_binding(slot, other), clean):
+			continue
+		var replacement := previous
+		if replacement.is_empty():
+			replacement = default_binding(slot, other)
+			if replacement.is_empty() or InputSettings.same_binding(replacement, clean) \
+					or _binding_used_by_other(slot, replacement, [action, other]):
+				if InputSettings.OPTIONAL_ACTIONS.has(other):
+					replacement = InputSettings.UNBOUND.duplicate()
+				else:
+					refused_bindings += 1
+					return false
+		planned[other] = replacement
+	for other: StringName in planned:
+		_store_binding(table, slot, other, planned[other])
 	_store_binding(table, slot, action, clean)
 	_apply_settings_change()
 	return true
+
+
+func _binding_used_by_other(slot: StringName, descriptor: Dictionary, ignored: Array) -> bool:
+	for other in rebindable_actions(slot):
+		if ignored.has(other):
+			continue
+		if InputSettings.same_binding(effective_binding(slot, other), descriptor):
+			return true
+	return false
 
 
 func _store_binding(table: Dictionary, slot: StringName, action: StringName, descriptor: Dictionary) -> void:
@@ -573,6 +608,23 @@ func reset_bindings() -> void:
 func _resolve_binding_conflicts() -> void:
 	# After loading: drop custom bindings that collide with another action's
 	# effective binding (e.g. a file binding Dash to E while Interact keeps E).
+	# FIRST, an optional action WITHOUT a saved binding yields its default to
+	# an older saved binding of another action (the player's file wins; see
+	# InputSettings ULTIMATE ACTION): it becomes explicitly unbound in that
+	# slot instead of evicting the saved binding below.
+	for slot: StringName in [InputSettings.SLOT_KEY, InputSettings.SLOT_PAD]:
+		var table := settings.key_bindings if slot == InputSettings.SLOT_KEY else settings.pad_bindings
+		for optional in InputSettings.OPTIONAL_ACTIONS:
+			if not rebindable_actions(slot).has(optional) or table.has(optional):
+				continue
+			var fallback := default_binding(slot, optional)
+			if fallback.is_empty():
+				continue
+			for other in rebindable_actions(slot):
+				if other != optional and table.has(other) and InputSettings.same_binding(table[other], fallback):
+					table[optional] = InputSettings.UNBOUND.duplicate()
+					binding_migrations += 1
+					break
 	for slot: StringName in [InputSettings.SLOT_KEY, InputSettings.SLOT_PAD]:
 		var table := settings.key_bindings if slot == InputSettings.SLOT_KEY else settings.pad_bindings
 		var actions := rebindable_actions(slot)

@@ -110,6 +110,17 @@ var harvest_swings_counted: int = 0
 var skill_audio := SkillAudio.new()
 var bleed_applications_accepted: int = 0
 var bleed_applications_silent: int = 0
+# DIRECT WEAPON HITS (Ultimates and mastery): every real bullet/pellet strike
+# (bullet.gd -> note_direct_hit) and every NORMAL-shape melee hit. The run's
+# UltimateController reads the counter once per PLAYING physics step for the
+# qualified mastery seconds and receives each bullet hit through the optional
+# direct_hit_sink (Dragon Breath ignition). Ultimate, burn, bleed, blast,
+# shard, trail and impact damage never count here.
+var direct_hits: int = 0
+var mastery_direct_hits: int = 0
+var direct_hit_sink: Callable = Callable()
+var titan_bonus_hits: int = 0
+var titan_only_hits: int = 0
 
 
 func _init() -> void:
@@ -178,9 +189,22 @@ func perform_melee(origin: Vector3, direction: Vector3, payload: AttackPayload, 
 	melee_swings += 1
 	var reach := payload.reach
 	var arc := 360.0 if payload.is_whirlwind else payload.arc_degrees
+	# TITAN SCYTHE (Ultimate; see scripts/ultimates/effects/
+	# titan_scythe_effect.gd): the swing's enlarged REAL shape. A target in the
+	# NORMAL shape keeps the normal swing exactly (MELEE hit, Harvest Swing,
+	# knockback, Bleeding Edge from the unboosted amount) and takes the
+	# amplified share as a separate ULTIMATE hit; a target reachable ONLY
+	# through the enlarged shape takes the whole amplified swing as ULTIMATE
+	# (knockback, no bleed, no Harvest count). Without the modifier this is
+	# exactly the normal swing.
+	var titan_mult := maxf(1.0, payload.titan_damage_mult)
+	var titan_reach := maxf(reach, payload.titan_reach)
+	var titan_arc := maxf(arc, payload.titan_arc)
+	var titan := titan_mult > 1.0 or titan_reach > reach + 0.0001 or titan_arc > arc + 0.0001
 	var slash := MELEE_SLASH.new()
 	effects.add_child(slash)
-	slash.configure(origin, direction, reach, arc, payload.is_whirlwind)
+	slash.configure(origin, direction, titan_reach if titan else reach, titan_arc if titan else arc,
+		payload.is_whirlwind, titan)
 	# HARVEST SWING: this swing's DISTINCT direct targets (a Whirlwind is this
 	# same single test, so its partial contacts belong to one attack and each
 	# target counts once). The empowered bonus scales only the direct hit;
@@ -198,8 +222,10 @@ func perform_melee(origin: Vector3, direction: Vector3, payload: AttackPayload, 
 		# every ordinary enemy).
 		if not enemy.can_take_damage():
 			continue
-		if not MeleeArc.contains(player.global_position, direction, enemy.global_position, reach, arc,
-				enemy.get_hit_radius_bonus()):
+		var in_normal: bool = MeleeArc.contains(player.global_position, direction, enemy.global_position, reach, arc,
+			enemy.get_hit_radius_bonus())
+		if not in_normal and not (titan and MeleeArc.contains(player.global_position, direction, enemy.global_position,
+				titan_reach, titan_arc, enemy.get_hit_radius_bonus())):
 			continue
 		var offset: Vector3 = enemy.global_position - player.global_position
 		offset.y = 0.0
@@ -207,8 +233,22 @@ func perform_melee(origin: Vector3, direction: Vector3, payload: AttackPayload, 
 		# Predatory Hunger: each target against the swing's origin at swing
 		# start (never a closest-target bucket for the whole swing).
 		var amount := payload.hit_damage(enemy, critical, 1.0, origin)
+		if not in_normal:
+			# Titan-only target: the amplified swing as ULTIMATE damage.
+			titan_only_hits += 1
+			var reached: bool = enemy.take_attributed_hit(amount * harvest_factor * titan_mult, DamageSource.ULTIMATE)
+			if not reached:
+				enemy.apply_knockback(away, payload.knockback)
+			continue
 		direct_targets += 1
+		direct_hits += 1
+		if DamageSource.is_mastery_target(enemy):
+			mastery_direct_hits += 1
 		var killed: bool = enemy.take_attributed_hit(amount * harvest_factor, DamageSource.MELEE)
+		if not killed and titan_mult > 1.0:
+			# The amplified share; a kill by it is an ULTIMATE kill.
+			titan_bonus_hits += 1
+			killed = enemy.take_attributed_hit(amount * harvest_factor * (titan_mult - 1.0), DamageSource.ULTIMATE)
 		# Surviving targets retreat briefly; dead targets keep their squash.
 		# Continue the whole swing even if one kill queues an upgrade menu.
 		if killed:
@@ -320,6 +360,15 @@ func on_projectile_contact(enemy: Node3D, payload: AttackPayload) -> void:
 	if not flow.accepts_same_frame_events() or flow.secured:
 		return
 	powder_marks.register_contact(enemy, payload, effects)
+
+
+func note_direct_hit(enemy: Node3D, payload: AttackPayload, killed: bool) -> void:
+	# bullet.gd: one DIRECT projectile strike, reported after its damage.
+	direct_hits += 1
+	if DamageSource.is_mastery_target(enemy):
+		mastery_direct_hits += 1
+	if direct_hit_sink.is_valid():
+		direct_hit_sink.call(enemy, payload, killed)
 
 
 func drop_shrapnel(point: Vector3, floor_y: float, damage: float, attack_id: int) -> bool:
@@ -472,4 +521,5 @@ func snapshot() -> Dictionary:
 		"powder_overflowed": powder_marks.overflowed, "shrapnel_live": shrapnel.live_count(),
 		"blood_trail_segments": blood_trail.segment_count(), "harvest_swings_counted": harvest_swings_counted,
 		"bleed_applications_accepted": bleed_applications_accepted,
-		"bleed_applications_silent": bleed_applications_silent, "skill_audio": skill_audio.snapshot()}
+		"bleed_applications_silent": bleed_applications_silent, "skill_audio": skill_audio.snapshot(),
+		"direct_hits": direct_hits, "titan_bonus_hits": titan_bonus_hits, "titan_only_hits": titan_only_hits}
