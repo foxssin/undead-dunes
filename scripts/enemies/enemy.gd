@@ -235,6 +235,11 @@ const MAX_DIFFICULTY_HEALTH_MULTIPLIER := 1000000.0
 signal player_touched(enemy: Node3D)
 signal defeated(enemy: Node3D)
 signal hazard_requested(definition: HazardDefinition, position: Vector3)
+# A NON-CIRCULAR ground hazard (HazardShape: sector / lane / arc) through the
+# same HazardField and contact poll (Gravebound Pursuer). Routed by the
+# CombatController exactly like hazard_requested; no enemy emits it by default.
+@warning_ignore("unused_signal")
+signal shaped_hazard_requested(definition: HazardDefinition, hazard_shape: HazardShape)
 
 @export var definition: EnemyDefinition
 @export var despawn_distance: float = 70.0

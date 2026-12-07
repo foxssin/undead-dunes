@@ -1,5 +1,29 @@
 # Tests
 
+## Gravebound Pursuer (guaranteed Endless hunter, Necropolis unlock)
+
+Six suites cover the Gravebound Pursuer package (details: `docs/GRAVEBOUND-PURSUER-IMPLEMENTATION-REPORT.md`, a local coordinator artifact). The same lease/SHA-256/section/exit-code conventions as the Ultimates suites below apply.
+
+```
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/gravebound_pursuer_models.gd
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/gravebound_pursuer_gameplay.gd
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/gravebound_pursuer_progression.gd
+<godot_console.exe> --headless --path . --audio-driver Dummy --fixed-fps 60 --script res://tests/regression/gravebound_pursuer_load.gd
+<godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/gravebound_pursuer_visual.gd -- --out=<folder>
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/audio/gravebound_pursuer_audio.gd -- --out=<absolute folder>
+```
+
+| Suite | Sections (minimum checks) | Summary |
+|---|---|---|
+| `regression/gravebound_pursuer_models.gd` (pure; no scene) | boundaries 22, pending 14, clock_jumps 8, loss_retry 16, survival 8, rules 16, shapes 30, ring_gaps 10, entry_policy 14, facts 16, catalog 8 | `GRAVEBOUND PURSUER MODELS checks=N failures=0 sections=11/11` |
+| `regression/gravebound_pursuer_gameplay.gd` (real arenas; schedule, arrival, pending, all attacks, phase 2, displacement, pause/cleanup, lost/retry, damage by all characters and Ultimates, Survival) | schedule 14, arrival 14, pending 14, attacks 34, phase2 10, no_push 8, pause_clean 12, lost_retry 16, damage 22, survival 8 | `GRAVEBOUND PURSUER GAMEPLAY checks=N failures=0 sections=10/10` |
+| `regression/gravebound_pursuer_progression.gd` (real non-fixture arena, memory profile stores; reward/unlock once, provenance, profiles, menu, entry gate) | genuine 26, restart 6, spoof 14, profiles 14, menu 22, entry 10 | `GRAVEBOUND PURSUER PROGRESSION checks=N failures=0 sections=6/6` |
+| `regression/gravebound_pursuer_load.gd` (constant 240 actors + the attacking hunter; three bot-driven fight measurements with Abomination baselines; prints `STRESS`/`FIGHT` lines) | stress 12, fights 18 | `GRAVEBOUND PURSUER LOAD checks=N failures=0 sections=2/2` |
+| `visual/gravebound_pursuer_visual.gd` (real scenes; PNGs only with a rendering device) | fight 14, necropolis 10; 16 captures | `GRAVEBOUND PURSUER VISUAL captures=16 checks=N failures=0 sections=2/2` |
+| `audio/gravebound_pursuer_audio.gd` (listening fixture: 11 one-shots, 4 references, 3 mixes + manifest) | - | `GRAVEBOUND PURSUER AUDIO files=18 failed=0 checks=N` |
+
+Intentionally changed expectations elsewhere (commented in the suites): `regression/arena_composition.gd` (13 controllers: the `HunterBossController` after the optional boss), `regression/timed_survival_events.gd` (14 Timed / 13 Endless controllers), `regression/achievement_icon_slots.gd` (15 achievements, a fifth locked Necropolis Content row), `regression/progression_wiring.gd` (Content `4 / 5`), `regression/progression_profiles.gd` (the appended achievement and the registered, unready Necropolis).
+
 ## Unlockable Ultimates
 
 Four suites cover the Ultimates patch (details: `docs/ULTIMATES.md`). All take the four persistence leases (`GameInput`, `GameLocale`, `GameAudio.debug_persistence_leases`, `GameProgress`) before the first scene, compare the real input/locale/audio/progress files by SHA-256 at the end, fetch autoloads from `/root` at runtime, print `SECTION <name>` markers with `SECTION <name> checks=N` totals, fail a section below its minimum as `FAIL: SECTION INCOMPLETE`, and exit 1 unless every section completed with zero failures.

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AchievementDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/progression/achievements/achievement_definition.gd" id="1_achievement"]
+
+[resource]
+script = ExtResource("1_achievement")
+id = &"hunter_becomes_hunted"
+display_name = "The Hunter Becomes the Hunted"
+description = "Defeat the Gravebound Pursuer in Endless on the Desert Dunes."
+metric = &"hunter_bosses_defeated"
+subject = &"gravebound_pursuer"
+goal = 1
+platform_api_name = "ACH_HUNTER_BECOMES_HUNTED"

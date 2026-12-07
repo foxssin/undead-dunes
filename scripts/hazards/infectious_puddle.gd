@@ -41,7 +41,16 @@ const EVENT_DONE := &"done"
 const EVICT_FADE_SECONDS := 0.25
 const BUBBLE_COUNT := 4
 
+# SHAPED HAZARDS (Gravebound Pursuer package): an optional HazardShape
+# (scripts/hazards/hazard_shape.gd) replaces the circle. contains_point() and
+# the drawn fill/rim then come from that ONE model (marked area == hurt area),
+# and the shape's extra_warning is added to this node's own warning (staggered
+# eruptions). Without a shape every line below behaves exactly as before.
+const MAX_SPIKES := 10
+const SharedGeometry := preload("res://scripts/presentation/shared_geometry.gd")
+
 var definition: HazardDefinition
+var shape: HazardShape = null
 var phase: Phase = Phase.WARNING
 # Seconds spent in the current phase and in total.
 var phase_time: float = 0.0
@@ -56,13 +65,19 @@ var _ring: MeshInstance3D
 var _disc_material: StandardMaterial3D
 var _ring_material: StandardMaterial3D
 var _bubbles: Array[MeshInstance3D] = []
+var _spikes: Array[MeshInstance3D] = []
 
 
-func configure(source: HazardDefinition, order: int) -> void:
+func configure(source: HazardDefinition, order: int, hazard_shape: HazardShape = null) -> void:
 	# Call before add_child(). Always works on a sanitized copy.
 	definition = (source if source != null else HazardDefinition.new()).sanitized()
 	spawn_order = order
 	_fade_seconds = definition.fade_seconds
+	shape = hazard_shape.sanitized() if hazard_shape != null else null
+	if shape != null:
+		# The private copy carries this piece's staggered warning (bounded by
+		# HazardShape.HARD_MAX_EXTRA_WARNING); the shared resource is untouched.
+		definition.warning_seconds += shape.extra_warning
 
 
 func _ready() -> void:
@@ -89,6 +104,10 @@ func can_infect() -> bool:
 
 func contains_point(point: Vector3) -> bool:
 	# Horizontal distance from the centre, see HazardDefinition.contact_margin.
+	# A shaped hazard asks its HazardShape (world X/Z anchored at the shape's
+	# own anchor, which is where the field placed this node).
+	if shape != null:
+		return shape.contains_point(point, definition.contact_margin)
 	var offset := Vector2(point.x - global_position.x, point.z - global_position.z)
 	var reach := definition.radius + definition.contact_margin
 	return offset.length_squared() <= reach * reach
@@ -143,6 +162,9 @@ func _build_visual() -> void:
 	var color := definition.color
 	_disc_material = _make_material(Color(color.r, color.g, color.b, 0.5))
 	_ring_material = _make_material(Color(minf(color.r + 0.4, 1.0), minf(color.g + 0.15, 1.0), color.b, 0.9))
+	if shape != null:
+		_build_shaped_visual(color)
+		return
 	_disc = MeshInstance3D.new()
 	_disc.name = "Disc"
 	var cylinder := CylinderMesh.new()
@@ -193,9 +215,98 @@ static func _make_material(color: Color) -> StandardMaterial3D:
 	return material
 
 
+func _build_shaped_visual(color: Color) -> void:
+	# SHAPED HAZARDS: one private fill mesh and one rim mesh generated from the
+	# SAME HazardShape that contains_point() asks (built once, never resized),
+	# plus at most MAX_SPIKES eruption props (shared immutable geometry, shown
+	# only while ACTIVE). Bounded: HazardShape.MAX_SEGMENTS cells per mesh.
+	_disc = MeshInstance3D.new()
+	_disc.name = "ShapeFill"
+	_disc.mesh = _triangle_mesh(shape.fill_triangles(0.03))
+	_disc.material_override = _disc_material
+	_disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_disc)
+	_ring = MeshInstance3D.new()
+	_ring.name = "ShapeRim"
+	_ring.mesh = _triangle_mesh(shape.rim_triangles(0.05))
+	_ring.material_override = _ring_material
+	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_ring)
+	if shape.style == HazardShape.Style.PLAIN:
+		return
+	var spike_material := _make_material(Color(0.93, 0.89, 0.78, 0.95) if shape.style == HazardShape.Style.BONES
+		else Color(minf(color.r + 0.5, 1.0), minf(color.g + 0.5, 1.0), minf(color.b + 0.5, 1.0), 0.9))
+	var spike_mesh: Mesh
+	if shape.style == HazardShape.Style.BONES:
+		spike_mesh = SharedGeometry.prism(Vector3(0.28, 1.0, 0.28))
+	else:
+		spike_mesh = SharedGeometry.box(Vector3(0.12, 0.05, 0.9))
+	var spots := shape.spike_points(MAX_SPIKES)
+	for index in range(spots.size()):
+		var spot := spots[index]
+		var spike := MeshInstance3D.new()
+		spike.mesh = spike_mesh
+		spike.material_override = spike_material
+		spike.position = Vector3(spot.x, 0.0, spot.y)
+		# Deterministic tilt (captures repeat exactly); presentation only.
+		spike.rotation.y = 0.35 * float(index % 3 - 1) if shape.style == HazardShape.Style.BONES else -shape.facing
+		spike.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		spike.visible = false
+		add_child(spike)
+		_spikes.append(spike)
+
+
+static func _triangle_mesh(points: PackedVector3Array) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	if points.is_empty():
+		return mesh
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	var normals := PackedVector3Array()
+	normals.resize(points.size())
+	normals.fill(Vector3.UP)
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+func _update_shaped_visual() -> void:
+	# Like the disc: WARNING blinks faster as the strike nears (the fill
+	# brightens towards it), ACTIVE is solid with the eruption props risen,
+	# FADING fades out. Derived from phase/phase_time only (freezes with the run).
+	match phase:
+		Phase.WARNING:
+			var progress := clampf(phase_time / maxf(definition.warning_seconds, 0.001), 0.0, 1.0)
+			var rate := lerpf(4.0, 10.0, progress)
+			_disc_material.albedo_color.a = lerpf(0.14, 0.38, progress)
+			_ring_material.albedo_color.a = 0.95 if fmod(phase_time * rate, 1.0) < 0.55 else 0.4
+			_set_spikes(false, 0.0)
+		Phase.ACTIVE:
+			_disc_material.albedo_color.a = 0.6
+			_ring_material.albedo_color.a = 0.95
+			_set_spikes(true, clampf(phase_time / 0.12, 0.2, 1.0))
+		Phase.FADING, Phase.DONE:
+			var left := 1.0 - clampf(phase_time / maxf(_fade_seconds, 0.001), 0.0, 1.0)
+			_disc_material.albedo_color.a = 0.6 * left
+			_ring_material.albedo_color.a = 0.95 * left
+			_set_spikes(left > 0.5, left)
+
+
+func _set_spikes(value: bool, rise: float) -> void:
+	for spike in _spikes:
+		spike.visible = value
+		if value:
+			spike.scale = Vector3(1.0, maxf(0.05, rise), 1.0)
+			spike.position.y = 0.5 * maxf(0.05, rise) if shape != null and shape.style == HazardShape.Style.BONES else 0.12
+
+
 func _update_visual() -> void:
 	# Derived from phase and phase_time only, so it freezes with the run.
 	if _disc == null:
+		return
+	if shape != null:
+		_update_shaped_visual()
 		return
 	match phase:
 		Phase.WARNING:

@@ -1,0 +1,76 @@
+[gd_resource type="Resource" script_class="BossDefinition" format=3]
+
+[ext_resource type="Script" uid="uid://1w0ikfhh1lkf" path="res://scripts/definitions/boss_definition.gd" id="1_boss"]
+[ext_resource type="Script" uid="uid://kc7f85uj3d7n" path="res://scripts/definitions/boss_attack_pattern.gd" id="2_pattern"]
+[ext_resource type="Resource" path="res://data/enemies/gravebound_pursuer.tres" id="3_enemy"]
+
+[sub_resource type="Resource" id="Pattern_cleave"]
+script = ExtResource("2_pattern")
+id = &"pursuer_cleave"
+display_name = "Grave Cleave"
+kind = 3
+weight = 1.3
+min_range = 0.0
+max_range = 4.6
+telegraph_seconds = 1.2
+recovery_seconds = 1.1
+cooldown_seconds = 1.6
+telegraph_sound = &"pursuer_cleave_tell"
+
+[sub_resource type="Resource" id="Pattern_furrow"]
+script = ExtResource("2_pattern")
+id = &"pursuer_furrow"
+display_name = "Death Furrow"
+kind = 4
+weight = 1.0
+min_range = 4.0
+max_range = 13.0
+telegraph_seconds = 1.3
+recovery_seconds = 1.2
+cooldown_seconds = 2.0
+telegraph_sound = &"pursuer_furrow_tell"
+
+[sub_resource type="Resource" id="Pattern_ring"]
+script = ExtResource("2_pattern")
+id = &"pursuer_ring"
+display_name = "Burial Ring"
+kind = 5
+weight = 0.8
+min_range = 2.5
+max_range = 9.5
+telegraph_seconds = 1.4
+recovery_seconds = 1.3
+cooldown_seconds = 2.6
+telegraph_sound = &"pursuer_ring_tell"
+
+[resource]
+script = ExtResource("1_boss")
+id = &"gravebound_pursuer"
+display_name = "THE GRAVEBOUND PURSUER"
+enemy = ExtResource("3_enemy")
+patterns = Array[ExtResource("2_pattern")]([SubResource("Pattern_cleave"), SubResource("Pattern_furrow"), SubResource("Pattern_ring")])
+approach_speed = 3.2
+catch_up_speed = 5.2
+catch_up_distance = 15.0
+turn_rate_degrees = 100.0
+relocate_distance = 26.0
+relocate_seconds = 3.0
+emerge_seconds = 1.6
+burrow_seconds = 0.9
+first_attack_delay = 1.6
+min_visible_seconds = 0.5
+screen_margin = 60.0
+arrival_warning_seconds = 3.5
+relocate_warning_seconds = 1.6
+arrival_distance = 16.0
+min_emerge_distance = 9.5
+health_growth_per_stage = 0.0
+max_stage_health_multiplier = 1.0
+xp_growth_per_stage = 0.0
+max_stage_xp_multiplier = 1.0
+recovery_shrink_per_stage = 0.0
+min_recovery_scale = 1.0
+music_cue = &"boss_battle"
+warning_sound = &"pursuer_warning"
+emerge_sound = &"pursuer_emerge"
+burrow_sound = &"pursuer_burrow"

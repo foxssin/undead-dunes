@@ -33,6 +33,26 @@ var quitting := false
 var prompt_bar: PromptBar
 
 
+const RUN_ENTRY_POLICY := preload("res://scripts/progression/unlocks/run_entry_policy.gd")
+var entry_notice: Label
+
+
+func _show_entry_refusal() -> void:
+	# A run the Arena's entry gate refused (a forged/stale world selection,
+	# see RunEntryPolicy) is reported here once, visibly; nothing was played.
+	if RunSession.last_entry_refusal == &"":
+		return
+	var source: String = RUN_ENTRY_POLICY.message_for(RunSession.last_entry_refusal)
+	RunSession.last_entry_refusal = &""
+	entry_notice = Label.new()
+	entry_notice.name = "EntryNotice"
+	entry_notice.text = source
+	entry_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	entry_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	entry_notice.add_theme_color_override("font_color", Color(1.0, 0.62, 0.42))
+	prompt_bar.add_sibling(entry_notice)
+
+
 func _ready() -> void:
 	# Runtime gate and a dynamic path keep release exports independent of the
 	# optional developer scenes. There is deliberately no debug menu button.
@@ -74,6 +94,7 @@ func _ready() -> void:
 		[GameInput.PROMPT_CONFIRM, LocText.mark("Select")]])
 	navigation_hint.add_sibling(prompt_bar)
 	navigation_hint.hide()
+	_show_entry_refusal()
 
 	# Give the Start button keyboard focus when the title screen opens.
 	# This lets the player activate it immediately with ui_accept

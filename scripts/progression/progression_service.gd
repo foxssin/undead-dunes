@@ -73,6 +73,11 @@ const BANNER_SCRIPT := preload("res://scripts/ui/progression/achievement_banner.
 const UltimateCatalog := preload("res://scripts/ultimates/ultimate_catalog.gd")
 const UltimateRules := preload("res://scripts/ultimates/ultimate_rules.gd")
 const MasteryRules := preload("res://scripts/ultimates/mastery_rules.gd")
+# STARTING WORLDS AND CONTENT READINESS (Gravebound Pursuer package): the one
+# run-entry validation (pure; see run_entry_policy.gd). Earning a world
+# (UnlockDefinition) and being able to PLAY it (MapDefinition.content_ready)
+# are separate answers; a new world unlock is announced once by the banner.
+const RunEntryPolicy := preload("res://scripts/progression/unlocks/run_entry_policy.gd")
 
 var state: State = State.UNLOADED
 var load_status: int = -1
@@ -243,10 +248,41 @@ func get_content_views() -> Array[Dictionary]:
 		var missing := PackedStringArray()
 		for definition in UnlockPolicy.missing_requirements(catalog, profile, rule.target_kind, rule.target_id):
 			missing.append(definition.display_name)
+		var content_ready := true
+		if rule.target_kind == UnlockDefinition.TargetKind.STARTING_MAP:
+			content_ready = RunEntryPolicy.is_ready(catalog, rule.target_id)
 		views.append({"id": rule.id, "kind": int(rule.target_kind), "target_id": rule.target_id,
 			"name": _target_name(rule), "default": rule.default_available, "available": available,
-			"missing": missing})
+			"missing": missing, "ready": content_ready})
 	return views
+
+
+func get_starting_map_views() -> Array[Dictionary]:
+	# Plain data for the pre-run world status (CharacterSelect): one entry
+	# per registered starting world in catalog order. "startable" = available
+	# AND content-ready (the same answer check_run_entry gives).
+	ensure_loaded()
+	var views: Array[Dictionary] = []
+	for map in catalog.starting_maps:
+		if map == null:
+			continue
+		var available := is_starting_map_available(map.id)
+		var missing := get_missing_requirement_names(UnlockDefinition.TargetKind.STARTING_MAP, map.id)
+		views.append({"id": map.id, "name": map.display_name, "available": available, "ready": map.content_ready,
+			"startable": available and map.content_ready, "missing": missing, "hint": map.locked_hint})
+	return views
+
+
+func is_starting_map_ready(map_id: StringName) -> bool:
+	ensure_loaded()
+	return RunEntryPolicy.is_ready(catalog, map_id)
+
+
+func check_run_entry(selected_map_id: StringName, arena_map_id: StringName = &"", bypass_lock: bool = false) -> Dictionary:
+	# THE run-entry validation of the selected starting world (CharacterSelect
+	# Play and the Arena's run entry gate). See RunEntryPolicy.
+	ensure_loaded()
+	return RunEntryPolicy.check(catalog, profile, selected_map_id, arena_map_id, bypass_lock)
 
 
 func is_character_available(character_id: StringName) -> bool:
@@ -282,7 +318,8 @@ func first_available_character_index() -> int:
 func first_available_starting_map() -> MapDefinition:
 	ensure_loaded()
 	for map in catalog.starting_maps:
-		if map != null and is_starting_map_available(map.id):
+		# A future world (content not ready) is never a fallback.
+		if map != null and map.content_ready and is_starting_map_available(map.id):
 			return map
 	return null
 
@@ -400,7 +437,15 @@ func _on_run_fact(run: ProgressRun, kind: StringName, payload: Dictionary) -> bo
 			if run.is_tainted():
 				rejected_facts += 1
 				return false
-			var changed := ProgressMetrics.apply_milestone(profile, StringName(payload.get("id", &"")),
+			var milestone_id := StringName(payload.get("id", &""))
+			# Defence in depth: a verified-only milestone (the hunter) is
+			# accepted only when the run itself recorded it through its
+			# verified path (ProgressRun.record_hunter_victory).
+			if ProgressMetrics.VERIFIED_ONLY_MILESTONES.has(milestone_id) \
+					and not run.milestones.has("%s|*" % milestone_id):
+				rejected_facts += 1
+				return false
+			var changed := ProgressMetrics.apply_milestone(profile, milestone_id,
 				StringName(payload.get("subject", &"")))
 			if not changed:
 				rejected_facts += 1
@@ -430,6 +475,7 @@ func _after_change(runtime_only: bool = false) -> void:
 		_on_achievement_granted(achievement_id)
 	for unlock_id: StringName in grants.unlocks:
 		unlock_granted.emit(unlock_id)
+		_announce_world_unlock(unlock_id)
 	var ultimates := UltimateRules.evaluate(profile)
 	for ultimate_id in ultimates:
 		_on_ultimate_granted(ultimate_id)
@@ -459,6 +505,20 @@ func _on_achievement_granted(achievement_id: StringName) -> void:
 	if notifications_enabled and banner != null:
 		banner.announce(achievement_id, definition.display_name)
 	_mirror(definition)
+
+
+func _announce_world_unlock(unlock_id: StringName) -> void:
+	# A NEW starting-world unlock (the Necropolis): one local notice through
+	# the same banner queue (per-session dedupe). An unready world says so.
+	var rule := catalog.get_unlock(unlock_id)
+	if rule == null or rule.target_kind != UnlockDefinition.TargetKind.STARTING_MAP:
+		return
+	var map := catalog.get_starting_map(rule.target_id)
+	if map == null or not notifications_enabled or banner == null:
+		return
+	var template := LocText.mark("New world unlocked: {name}") if map.content_ready \
+		else LocText.mark("New world unlocked: {name} (in development)")
+	banner.announce(unlock_id, map.display_name, template)
 
 
 func _on_ultimate_granted(ultimate_id: StringName) -> void:

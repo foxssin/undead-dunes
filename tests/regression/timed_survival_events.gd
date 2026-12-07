@@ -500,9 +500,14 @@ func _test_composition_and_endless() -> void:
 	# (intentional change 11 -> 12 Timed, 10 -> 11 Endless).
 	# Ultimates adds its shared activity/mastery controller in BOTH modes,
 	# including NONE loadouts: 13 Timed, 12 Endless. It adds no timeline.
+	# Gravebound Pursuer package: the HunterBossController is composed in BOTH
+	# modes (inert in Timed: the hunter is never armed there): 14 Timed, 13
+	# Endless (intentional change).
 	check(arena.timed_events != null and arena.timed_events.get_parent() == controllers
-		and controllers.get_child_count() == 13 and arena.ultimates.get_parent() == controllers,
-		"Timed composes TimedEvents and Ultimates under Controllers (13 controllers)")
+		and controllers.get_child_count() == 14 and arena.ultimates.get_parent() == controllers,
+		"Timed composes TimedEvents and Ultimates under Controllers (14 controllers)")
+	check(not arena.bosses.schedule.is_hunter_enabled() and int(arena.hunter_boss.victories) == 0,
+		"the hunter controller is inert in Timed Survival (no hunter armed)")
 	check(controllers.get_child(controllers.get_child_count() - 1) == arena.reward_chests,
 		"the reward chests stay the last controller (first interact receiver)")
 	check(arena.timed_events.flow == arena.flow and arena.timed_events.reward_chests == arena.reward_chests,
@@ -518,9 +523,9 @@ func _test_composition_and_endless() -> void:
 	check(String(arena.hud.boss_line.text).begins_with("Boss arrives in"), "the side panel counts down to the finale")
 	paused = false
 	var endless: Node = await new_arena(0, MODE_ENDLESS)
-	check(endless.timed_events == null and endless.get_node("Controllers").get_child_count() == 12
+	check(endless.timed_events == null and endless.get_node("Controllers").get_child_count() == 13
 		and endless.ultimates.get_parent() == endless.get_node("Controllers"),
-		"Endless composes Ultimates but no timeline (12 controllers: no TimedEvents)")
+		"Endless composes Ultimates and the hunter controller but no timeline (13 controllers: no TimedEvents)")
 	# ENDLESS RUNNER RING (deliberate expected-delta): three authored encounters
 	# in Endless (Cistern trial, Abandoned Caravan, recurring Runner ring).
 	check(is_equal_approx(float(endless.bosses.schedule.next_event_time), 300.0) and endless.encounters.size() == 3,

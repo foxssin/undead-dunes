@@ -76,6 +76,16 @@ var refused_ultimates: int = 0
 var loadout_button: Button
 var loadout_modal: Control
 var _loadout_return_focus: Control
+# STARTING WORLD STATUS (Gravebound Pursuer package): one compact, read-only
+# label under the loadout summary. It names the world the run starts in and
+# every registered future world's state ("Locked. <hint>" or "Unlocked - In
+# development"). Nothing here is focusable (only one world is startable), so
+# keyboard/controller navigation is unchanged. Play re-checks the selection
+# with GameProgress.check_run_entry (refused, never substituted) and the
+# Arena checks it again at run entry.
+const RunEntryPolicy := preload("res://scripts/progression/unlocks/run_entry_policy.gd")
+var world_label: Label
+var world_refusal: StringName = &""
 
 func _ready() -> void:
 	# Toggle buttons share a group so exactly one card stays selected.
@@ -115,6 +125,7 @@ func _ready() -> void:
 			instructions.text = LocText.mark("Choose a weapon. Shape your run. A boss rises every five minutes.")
 	selected_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	_build_ultimate_panel()
+	_build_world_label()
 	selected_id = clampi(RunSession.selected_character, 0, CHARACTERS.count() - 1)
 	if is_locked(selected_id):
 		# A remembered choice that is locked on this profile falls back safely.
@@ -318,6 +329,61 @@ func _on_locale_changed(_locale: String) -> void:
 	for character: int in lock_labels:
 		_render_lock(character)
 	_render_ultimates()
+	_render_world()
+
+# --------------------------------------------------------- starting world --
+
+func _build_world_label() -> void:
+	# A remembered selection that cannot start (stale/forged/future world) is
+	# shown replaced by the first startable world BEFORE the run, visibly; the
+	# Play boundary and the Arena still validate whatever the session holds.
+	var startable := false
+	for view: Dictionary in GameProgress.get_starting_map_views():
+		if StringName(view["id"]) == RunSession.selected_map_id and bool(view["startable"]):
+			startable = true
+	if not startable:
+		var fallback: MapDefinition = GameProgress.first_available_starting_map()
+		if fallback != null:
+			RunSession.selected_map_id = fallback.id
+	world_label = Label.new()
+	world_label.name = "WorldStatus"
+	world_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	world_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	world_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	world_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	world_label.focus_mode = Control.FOCUS_NONE
+	world_label.add_theme_font_size_override("font_size", 14)
+	world_label.add_theme_color_override("font_color", INFO_COLOR)
+	ultimate_panel.add_sibling(world_label)
+	_render_world()
+
+func world_status_lines() -> PackedStringArray:
+	# The rendered lines (tests and accessibility helpers).
+	var lines := PackedStringArray()
+	for view: Dictionary in GameProgress.get_starting_map_views():
+		var params := {"world": LocText.translate(String(view["name"]))}
+		if StringName(view["id"]) == RunSession.selected_map_id and bool(view["startable"]):
+			lines.append(LocText.tr_format("World: {world}", params))
+		elif bool(view["available"]) and not bool(view["ready"]):
+			lines.append(LocText.tr_format("{world}: Unlocked - In development", params))
+		elif not bool(view["available"]):
+			var hint := String(view["hint"])
+			if hint.is_empty():
+				var names := PackedStringArray()
+				for source: String in view["missing"]:
+					names.append(LocText.translate(source))
+				params["hint"] = LocText.tr_format("Requires: {requirements}", {"requirements": ", ".join(names)})
+			else:
+				params["hint"] = LocText.translate(hint)
+			lines.append(LocText.tr_format("{world}: Locked. {hint}", params))
+	if world_refusal != &"":
+		lines.append(LocText.translate(RunEntryPolicy.message_for(world_refusal)))
+	return lines
+
+func _render_world() -> void:
+	if world_label == null:
+		return
+	world_label.text = "\n".join(world_status_lines())
 
 # ------------------------------------------------------- ultimate loadout --
 
@@ -470,6 +536,16 @@ func _play() -> void:
 		refused_plays += 1
 		GameAudio.play_sfx(&"ui_back")
 		return
+	# Starting world boundary (RunEntryPolicy): a locked, unknown or
+	# in-development world never starts and is never substituted here.
+	var entry: Dictionary = GameProgress.check_run_entry(RunSession.selected_map_id)
+	if not bool(entry.get("ok", false)):
+		refused_plays += 1
+		world_refusal = StringName(entry.get("reason", &""))
+		_render_world()
+		GameAudio.play_sfx(&"ui_back")
+		return
+	world_refusal = &""
 	# The Ultimate request is re-validated at this boundary (and again, and
 	# frozen, by the Arena at run start).
 	selected_ultimate = GameProgress.resolve_ultimate(CHARACTERS.get_definition(selected_id).id, selected_ultimate)

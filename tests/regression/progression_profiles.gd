@@ -193,8 +193,8 @@ func _test_codec_rejects_bad_input() -> void:
 		"bad profile id": _patched(good, "profile_id", "../evil"),
 	}
 	for label: String in invalid_texts:
-		var result := ProfileCodec.decode(String(invalid_texts[label]), local)
-		check(int(result.status) == ProfileCodec.Status.INVALID and result.profile == null, "invalid input rejected: " + label)
+		var invalid_result := ProfileCodec.decode(String(invalid_texts[label]), local)
+		check(int(invalid_result.status) == ProfileCodec.Status.INVALID and invalid_result.profile == null, "invalid input rejected: " + label)
 	var data: Dictionary = JSON.parse_string(good)
 	data["counters"] = {"runs_completed": "5", "enemies_defeated": 1.5, "BAD KEY": 3, "survival_victories": 2,
 		"negative": -1, "huge": 1e12}
@@ -549,8 +549,9 @@ func _test_shipped_catalog() -> void:
 	var original_ids: Array[StringName] = [&"first_run_completed", &"survival_victory", &"abomination_slain",
 		&"cistern_trial_cleared", &"thirsting_saint_defeated", &"survival_two_characters", &"survival_all_characters",
 		&"enemies_defeated_1000", &"runs_completed_10", &"endless_ten_minutes"]
+	# Gravebound Pursuer package appends "hunter_becomes_hunted" last.
 	var appended_ids: Array[StringName] = [&"carrion_vultures_defeated_25", &"burrowing_scorpions_defeated_25",
-		&"forgotten_shelter_found", &"forgotten_shelter_both_identities"]
+		&"forgotten_shelter_found", &"forgotten_shelter_both_identities", &"hunter_becomes_hunted"]
 	var shipped_ids: Array[StringName] = []
 	for definition in shipped.achievements:
 		shipped_ids.append(definition.id)
@@ -568,7 +569,14 @@ func _test_shipped_catalog() -> void:
 		check(rule != null and rule.default_available, "%s has an explicit default-access rule" % character_id)
 		check(UnlockPolicy.is_available(shipped, fresh, UnlockDefinition.TargetKind.CHARACTER, character_id),
 			"%s is available on a fresh profile" % character_id)
-	check(shipped.starting_maps.size() == 1 and shipped.starting_maps[0].id == &"desert_dunes", "the Desert Dunes is the only starting world")
+	# Gravebound Pursuer package (intentional): the Necropolis is registered as
+	# a LOCKED, NOT content-ready future world; the Desert Dunes stays the only
+	# playable (ready, default) starting world.
+	check(shipped.starting_maps.size() == 2 and shipped.starting_maps[0].id == &"desert_dunes"
+		and shipped.starting_maps[0].content_ready, "the Desert Dunes is the first and only ready starting world")
+	check(shipped.starting_maps[1].id == &"necropolis" and not shipped.starting_maps[1].content_ready
+		and not UnlockPolicy.is_available(shipped, ProfileData.create(local), UnlockDefinition.TargetKind.STARTING_MAP, &"necropolis"),
+		"the Necropolis is a registered, locked, unready future world")
 	check(shipped.get_starting_map(&"sunken_cistern") == null \
 		and shipped.find_unlock(UnlockDefinition.TargetKind.STARTING_MAP, &"sunken_cistern") == null,
 		"the Sunken Cistern map is not a starting world and has no lock")
@@ -648,8 +656,8 @@ func _test_random_selection() -> void:
 
 func _test_run_record() -> void:
 	var calls: Array = []
-	var sink := func(_run: ProgressRun, kind: StringName, payload: Dictionary) -> bool:
-		calls.append([kind, payload])
+	var sink := func(_run: ProgressRun, kind: StringName, fact_payload: Dictionary) -> bool:
+		calls.append([kind, fact_payload])
 		return true
 	var record := ProgressRun.new(7, {"character_id": &"gunslinger", "mode": &"survival", "starting_map_id": &"desert_dunes",
 		"eligible": true}, sink)
@@ -689,12 +697,12 @@ func _test_service() -> void:
 	check(gp.has_debug_lease() and gp.store == store and int(gp.state) == 1, "a lease swaps in the temporary store (READY)")
 	check(not gp.notifications_enabled, "notifications are off under a lease unless requested")
 	var saves_before: int = gp.saves_completed
-	var run: ProgressRun = gp.begin_run({"character_id": &"gunslinger", "mode": &"survival", "starting_map_id": &"desert_dunes",
+	var active_record: ProgressRun = gp.begin_run({"character_id": &"gunslinger", "mode": &"survival", "starting_map_id": &"desert_dunes",
 		"eligible": true})
-	check(gp.get_active_run() == run and run.is_active(), "begin_run creates the active record")
-	check(run.record_milestone(ProgressMetrics.MILESTONE_CISTERN_TRIAL), "a milestone commits immediately")
-	check(gp.is_achievement_earned(&"cistern_trial_cleared"), "the milestone achievement is earned before the run ends")
-	check(run.finish({"victory": true, "survival_requirement_met": true, "elapsed": 300.0, "kills": 120, "bosses_defeated": 1}),
+	check(gp.get_active_run() == active_record and active_record.is_active(), "begin_run creates the active record")
+	check(active_record.record_milestone(ProgressMetrics.MILESTONE_CISTERN_TRIAL), "a milestone commits immediately")
+	check(gp.is_achievement_earned(&"cistern_trial_cleared"), "the milestone achievement is earned before the active_record ends")
+	check(active_record.finish({"victory": true, "survival_requirement_met": true, "elapsed": 300.0, "kills": 120, "bosses_defeated": 1}),
 		"the result commits once")
 	check(int(store.writes) == 0 and gp.dirty, "nothing is written inside the same frame")
 	await process_frame
@@ -709,13 +717,13 @@ func _test_service() -> void:
 		"the local grant never waits for a platform confirmation")
 	var runs_now: int = gp.get_profile().get_counter(ProgressMetrics.RUNS_COMPLETED)
 	var rejected_before: int = gp.rejected_facts
-	check(not run.finish({"victory": true}), "a duplicate result is refused by the record")
-	var stale := ProgressRun.new(run.generation, {"character_id": &"gunslinger", "mode": &"endless", "eligible": true},
+	check(not active_record.finish({"victory": true}), "a duplicate result is refused by the record")
+	var stale := ProgressRun.new(active_record.generation, {"character_id": &"gunslinger", "mode": &"endless", "eligible": true},
 		Callable(gp, "_on_run_fact"))
 	check(not stale.finish({"victory": false}) and int(gp.rejected_facts) == rejected_before + 1,
-		"a record that is not the active run is rejected")
+		"a record that is not the active active_record is rejected")
 	check(gp.get_profile().get_counter(ProgressMetrics.RUNS_COMPLETED) == runs_now, "duplicates never count twice")
-	# A tainted run changes nothing and asks no platform.
+	# A tainted active_record changes nothing and asks no platform.
 	var queued_before: int = provider.queued.size()
 	var tainted: ProgressRun = gp.begin_run({"character_id": &"desert_reaper", "mode": &"survival", "eligible": false,
 		"taint_reason": "debug_fixture"})
@@ -723,14 +731,14 @@ func _test_service() -> void:
 	tainted.finish({"victory": true, "survival_requirement_met": true, "elapsed": 300.0, "kills": 999})
 	await process_frame
 	check(gp.get_profile().get_counter(ProgressMetrics.RUNS_COMPLETED) == runs_now and not gp.is_achievement_earned(&"thirsting_saint_defeated") \
-		and provider.queued.size() == queued_before and int(store.writes) == 1, "a tainted run commits nothing and requests nothing")
-	# Abandoned runs keep milestones but add no run-end statistics.
+		and provider.queued.size() == queued_before and int(store.writes) == 1, "a tainted active_record commits nothing and requests nothing")
+	# Abandoned runs keep milestones but add no active_record-end statistics.
 	var left: ProgressRun = gp.begin_run({"character_id": &"scattergunner", "mode": &"endless", "eligible": true})
 	left.record_milestone(ProgressMetrics.MILESTONE_OPTIONAL_BOSS, &"thirsting_saint")
 	left.abandon()
 	await process_frame
 	check(gp.is_achievement_earned(&"thirsting_saint_defeated") and gp.get_profile().get_counter(ProgressMetrics.RUNS_COMPLETED) == runs_now,
-		"leaving a run keeps its verified milestone and adds no result")
+		"leaving a active_record keeps its verified milestone and adds no result")
 	# Save failure: progress stays in memory, the state says so, a retry works.
 	store.fail_writes = true
 	var failing: ProgressRun = gp.begin_run({"character_id": &"gunslinger", "mode": &"endless", "eligible": true})

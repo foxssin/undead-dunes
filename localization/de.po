@@ -3001,3 +3001,98 @@ msgstr "Noch nicht erreicht"
 #. Loadout and Mastery modal.
 msgid "{ultimate} · Mastery level {level}"
 msgstr "{ultimate} · Meisterschaftslevel {level}"
+
+# ------------------------------------------------- Gravebound Pursuer --
+
+msgid "The Gravebound Pursuer"
+msgstr "Der Grabgebundene Verfolger"
+
+msgid "THE GRAVEBOUND PURSUER"
+msgstr "DER GRABGEBUNDENE VERFOLGER"
+
+msgid "Grave Cleave"
+msgstr "Grabspalter"
+
+msgid "Death Furrow"
+msgstr "Todesfurche"
+
+msgid "Burial Ring"
+msgstr "Grabring"
+
+msgid "RISING FROM THE GRAVE"
+msgstr "STEIGT AUS DEM GRAB"
+
+msgid "GRAVE CLEAVE - get out of the marked sector"
+msgstr "GRABSPALTER – raus aus dem markierten Sektor"
+
+msgid "DEATH FURROW - leave the lane"
+msgstr "TODESFURCHE – verlasse die Bahn"
+
+msgid "BURIAL RING - walk through a gap"
+msgstr "GRABRING – geh durch eine Lücke"
+
+msgid "STUCK IN THE SAND - strike now"
+msgstr "IM SAND FESTGESTECKT – jetzt zuschlagen"
+
+msgid "SINKING INTO ITS GRAVE"
+msgstr "SINKT IN SEIN GRAB"
+
+msgid "THE BLADE IS RAISED"
+msgstr "DIE KLINGE IST ERHOBEN"
+
+msgid "{boss} HUNTS YOU  {seconds}s\nIt rises at the marked sand"
+msgstr "{boss} JAGT DICH  {seconds}s\nErscheint am markierten Sand"
+
+msgid "HUNTER FIGHT - it will not stop"
+msgstr "JÄGERKAMPF – er gibt nicht auf"
+
+msgid "{boss} is coming for you"
+msgstr "{boss} ist dir auf den Fersen"
+
+msgid "{boss} has found your trail."
+msgstr "{boss} hat deine Spur gefunden."
+
+msgid "{boss} lost your trail. It will hunt you again."
+msgstr "{boss} hat deine Spur verloren. Er wird dich erneut jagen."
+
+msgid "{boss} cannot rise this run. No reward."
+msgstr "{boss} kann in diesem Lauf nicht erscheinen. Keine Belohnung."
+
+msgid "{boss} has fallen! The hunter becomes the hunted. A special chest appeared."
+msgstr "{boss} ist gefallen! Der Jäger wird zum Gejagten. Eine besondere Truhe ist erschienen."
+
+msgid "The Hunter Becomes the Hunted"
+msgstr "Der Jäger wird zum Gejagten"
+
+msgid "Defeat the Gravebound Pursuer in Endless on the Desert Dunes."
+msgstr "Besiege den Grabgebundenen Verfolger im Modus Endlos in den Wüstendünen."
+
+msgid "Necropolis"
+msgstr "Nekropole"
+
+msgid "Unlocked - In development"
+msgstr "Freigeschaltet – in Entwicklung"
+
+msgid "World: {world}"
+msgstr "Welt: {world}"
+
+msgid "{world}: Unlocked - In development"
+msgstr "{world}: Freigeschaltet – in Entwicklung"
+
+msgid "{world}: Locked. {hint}"
+msgstr "{world}: Gesperrt. {hint}"
+
+msgid "This world is still in development and cannot be started yet."
+msgstr "Diese Welt ist noch in Entwicklung und kann noch nicht gestartet werden."
+
+msgid "This world is still locked."
+msgstr "Diese Welt ist noch gesperrt."
+
+msgid "This world cannot be started."
+msgstr "Diese Welt kann nicht gestartet werden."
+
+msgid "New world unlocked: {name}"
+msgstr "Neue Welt freigeschaltet: {name}"
+
+msgid "New world unlocked: {name} (in development)"
+msgstr "Neue Welt freigeschaltet: {name} (in Entwicklung)"

@@ -3001,3 +3001,98 @@ msgstr "Jeszcze nie osiągnięto"
 #. Loadout and Mastery modal.
 msgid "{ultimate} · Mastery level {level}"
 msgstr "{ultimate} · Poziom mistrzostwa {level}"
+
+# ------------------------------------------------- Gravebound Pursuer --
+
+msgid "The Gravebound Pursuer"
+msgstr "Grobowy Prześladowca"
+
+msgid "THE GRAVEBOUND PURSUER"
+msgstr "GROBOWY PRZEŚLADOWCA"
+
+msgid "Grave Cleave"
+msgstr "Grobowe cięcie"
+
+msgid "Death Furrow"
+msgstr "Bruzda śmierci"
+
+msgid "Burial Ring"
+msgstr "Pierścień pochówku"
+
+msgid "RISING FROM THE GRAVE"
+msgstr "WSTAJE Z GROBU"
+
+msgid "GRAVE CLEAVE - get out of the marked sector"
+msgstr "GROBOWE CIĘCIE — wyjdź z oznaczonego sektora"
+
+msgid "DEATH FURROW - leave the lane"
+msgstr "BRUZDA ŚMIERCI — zejdź z pasa"
+
+msgid "BURIAL RING - walk through a gap"
+msgstr "PIERŚCIEŃ POCHÓWKU — przejdź przez lukę"
+
+msgid "STUCK IN THE SAND - strike now"
+msgstr "UTKNĄŁ W PIASKU — atakuj teraz"
+
+msgid "SINKING INTO ITS GRAVE"
+msgstr "ZAPADA SIĘ W GRÓB"
+
+msgid "THE BLADE IS RAISED"
+msgstr "OSTRZE UNIESIONE"
+
+msgid "{boss} HUNTS YOU  {seconds}s\nIt rises at the marked sand"
+msgstr "{boss} POLUJE NA CIEBIE  {seconds}s\nPojawi się w oznaczonym miejscu"
+
+msgid "HUNTER FIGHT - it will not stop"
+msgstr "WALKA Z ŁOWCĄ — on nie odpuści"
+
+msgid "{boss} is coming for you"
+msgstr "{boss} idzie po ciebie"
+
+msgid "{boss} has found your trail."
+msgstr "{boss} odnalazł twój trop."
+
+msgid "{boss} lost your trail. It will hunt you again."
+msgstr "{boss} zgubił twój trop. Znów zacznie polowanie."
+
+msgid "{boss} cannot rise this run. No reward."
+msgstr "{boss} nie może powstać w tym biegu. Brak nagrody."
+
+msgid "{boss} has fallen! The hunter becomes the hunted. A special chest appeared."
+msgstr "{boss} poległ! Łowca staje się zwierzyną. Pojawiła się specjalna skrzynia."
+
+msgid "The Hunter Becomes the Hunted"
+msgstr "Łowca staje się zwierzyną"
+
+msgid "Defeat the Gravebound Pursuer in Endless on the Desert Dunes."
+msgstr "Pokonaj Grobowego Prześladowcę w trybie Bez końca na Pustynnych wydmach."
+
+msgid "Necropolis"
+msgstr "Nekropolia"
+
+msgid "Unlocked - In development"
+msgstr "Odblokowane — w przygotowaniu"
+
+msgid "World: {world}"
+msgstr "Świat: {world}"
+
+msgid "{world}: Unlocked - In development"
+msgstr "{world}: odblokowane — w przygotowaniu"
+
+msgid "{world}: Locked. {hint}"
+msgstr "{world}: zablokowane. {hint}"
+
+msgid "This world is still in development and cannot be started yet."
+msgstr "Ten świat jest wciąż w przygotowaniu i nie można go jeszcze rozpocząć."
+
+msgid "This world is still locked."
+msgstr "Ten świat jest wciąż zablokowany."
+
+msgid "This world cannot be started."
+msgstr "Tego świata nie można rozpocząć."
+
+msgid "New world unlocked: {name}"
+msgstr "Odblokowano nowy świat: {name}"
+
+msgid "New world unlocked: {name} (in development)"
+msgstr "Odblokowano nowy świat: {name} (w przygotowaniu)"

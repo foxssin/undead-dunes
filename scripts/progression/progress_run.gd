@@ -32,7 +32,8 @@ extends RefCounted
 #   ProgressMetrics.MILESTONE_ONCE_PER_RUN are accepted once whatever the
 #   subject (the Forgotten Shelter's two identities share one reward). A
 #   milestone stays committed if the player later restarts or quits: it was
-#   earned and saved already.
+#   earned and saved already. The hunter milestone is VERIFIED-ONLY: it is
+#   refused here and delivered only by record_hunter_victory(token, boss_id).
 #
 # RUNTIME FACTS (immediate while eligible and ACTIVE)
 #   record_kill(enemy_id, event_token) tallies accepted deaths and dedupes the
@@ -122,9 +123,33 @@ func taint(reason: StringName) -> void:
 
 
 func record_milestone(milestone_id: StringName, subject: StringName = &"") -> bool:
-	if state != State.ACTIVE or not ProgressMetrics.is_valid_milestone(milestone_id, subject):
+	# Verified-only milestones (the hunter) are refused here: they need their
+	# own authoritative path (record_hunter_victory), never a generic fact.
+	if state != State.ACTIVE or not ProgressMetrics.is_valid_milestone(milestone_id, subject) \
+			or ProgressMetrics.VERIFIED_ONLY_MILESTONES.has(milestone_id):
 		rejected_calls += 1
 		return false
+	return _accept_milestone(milestone_id, subject)
+
+
+func record_hunter_victory(event_token: int, boss_id: StringName) -> bool:
+	# HUNTER VICTORY (Gravebound Pursuer package): the ONLY way to deliver
+	# ProgressMetrics.MILESTONE_HUNTER. Requires that THIS run already accepted
+	# the same token as a genuine kill (record_kill) AND as a scheduled boss
+	# (record_scheduled_boss), so a debug command, a forged payload, a
+	# never-killed or removed actor or another run's token cannot unlock
+	# anything. Once per run (MILESTONE_ONCE_PER_RUN); a tainted run records the
+	# key but commits nothing. Committed IMMEDIATELY (like every milestone).
+	if state != State.ACTIVE or event_token == 0 or not _kill_tokens.has(event_token) \
+			or not _boss_tokens.has(event_token) \
+			or _kill_tokens.get(event_token, &"") != boss_id \
+			or not ProgressMetrics.is_valid_milestone(ProgressMetrics.MILESTONE_HUNTER, boss_id):
+		rejected_calls += 1
+		return false
+	return _accept_milestone(ProgressMetrics.MILESTONE_HUNTER, boss_id)
+
+
+func _accept_milestone(milestone_id: StringName, subject: StringName) -> bool:
 	# Once-per-run milestones dedupe by id alone (ProgressMetrics).
 	var key := "%s|%s" % [milestone_id, subject]
 	if ProgressMetrics.MILESTONE_ONCE_PER_RUN.has(milestone_id):
@@ -151,7 +176,9 @@ func record_kill(enemy_id: StringName, event_token: int = 0, direct: bool = fals
 	if runtime_kills >= ProgressMetrics.MAX_RUN_KILLS:
 		return false
 	if event_token != 0:
-		_kill_tokens[event_token] = true
+		# Preserve the actual victim identity; a genuine Abomination token
+		# must never be reused as evidence for a different boss unlock.
+		_kill_tokens[event_token] = enemy_id
 	runtime_kills += 1
 	if direct:
 		direct_kills = mini(direct_kills + 1, ProgressMetrics.MAX_RUN_KILLS)

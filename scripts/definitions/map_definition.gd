@@ -20,10 +20,21 @@ extends Resource
 # (&"surface", &"cistern" name the areas of a live run) and it does not make
 # a map selectable. Only maps listed in ProgressionCatalog.starting_maps are
 # starting worlds; today that is the Desert Dunes, the Arena's home map.
+#
+# CONTENT READINESS (Gravebound Pursuer package)
+# `content_ready` separates "this world exists and can be PLAYED" from "the
+# player EARNED it" (UnlockDefinition). A registered future world (the
+# Necropolis) keeps content_ready = false: it may be unlocked and listed
+# ("Unlocked - In development"), but RunEntryPolicy refuses to start it and
+# no fallback ever silently replaces it. Every shipped playable map keeps the
+# default true. `locked_hint` is the English source sentence shown while it
+# is still locked (selection status, translated at display).
 # ---------------------------------------------------------------------------
 
 @export var id: StringName = &""
 @export var display_name: String = "Map"
+@export var content_ready: bool = true
+@export var locked_hint: String = ""
 # Stages may be listed in any order; the latest start_time <= elapsed wins.
 # The stages are read by the points-budget SpawnDirector
 # (scripts/director/spawn_budget.gd): a stage UNLOCKS variants and gives

@@ -5,7 +5,8 @@ extends SceneTree
 # row in the REAL Progress screen (title scene), its optional per-definition
 # texture and everything it must NOT change.
 #
-#   data          the 14 shipped definitions: catalog order, ids, rules and
+#   data          the 15 shipped definitions (Gravebound Pursuer package:
+#                 "hunter_becomes_hunted" APPENDED): catalog order, ids, rules and
 #                 platform_api_name unchanged, every icon null, no texture in
 #                 any .tres, the exported Inspector field, validation /
 #                 rule evaluation / profile encoding identical with icons
@@ -66,7 +67,8 @@ const EPS := 0.75
 const SHIPPED_ORDER: Array[StringName] = [&"first_run_completed", &"survival_victory", &"abomination_slain",
 	&"cistern_trial_cleared", &"thirsting_saint_defeated", &"survival_two_characters", &"survival_all_characters",
 	&"enemies_defeated_1000", &"runs_completed_10", &"endless_ten_minutes", &"carrion_vultures_defeated_25",
-	&"burrowing_scorpions_defeated_25", &"forgotten_shelter_found", &"forgotten_shelter_both_identities"]
+	&"burrowing_scorpions_defeated_25", &"forgotten_shelter_found", &"forgotten_shelter_both_identities",
+	&"hunter_becomes_hunted"]
 const SHIPPED_API := {
 	&"first_run_completed": "ACH_FIRST_STEPS", &"survival_victory": "ACH_DUNE_SURVIVOR",
 	&"abomination_slain": "ACH_ABOMINATION_SLAYER", &"cistern_trial_cleared": "ACH_INTO_THE_DEPTHS",
@@ -75,6 +77,7 @@ const SHIPPED_API := {
 	&"runs_completed_10": "ACH_RESTLESS_DEAD", &"endless_ten_minutes": "ACH_LONG_NIGHT",
 	&"carrion_vultures_defeated_25": "ACH_GROUNDED", &"burrowing_scorpions_defeated_25": "ACH_DUG_OUT",
 	&"forgotten_shelter_found": "ACH_SOMEONE_WAS_HERE", &"forgotten_shelter_both_identities": "ACH_TWO_WAYS_HOME",
+	&"hunter_becomes_hunted": "ACH_HUNTER_BECOMES_HUNTED",
 }
 # Earned by seed_progress() (a finished run and a cistern milestone).
 const SEEDED_EARNED: Array[StringName] = [&"first_run_completed", &"cistern_trial_cleared"]
@@ -470,7 +473,7 @@ func run() -> void:
 
 func _test_data() -> void:
 	begin("data")
-	check(shipped.achievements.size() == SHIPPED_ORDER.size(), "14 shipped achievements")
+	check(shipped.achievements.size() == SHIPPED_ORDER.size(), "15 shipped achievements")
 	for index in range(mini(shipped.achievements.size(), SHIPPED_ORDER.size())):
 		var definition := shipped.achievements[index]
 		check(definition != null and definition.id == SHIPPED_ORDER[index], "catalog order unchanged at %d" % index)
@@ -884,8 +887,10 @@ func _test_navigation() -> void:
 	begin("content_tab")
 	screen_rows = screen.get("rows")
 	var ids: Array[StringName] = screen.call(&"get_row_ids")
-	check(ids == [&"character.gunslinger", &"character.scattergunner", &"character.desert_reaper", &"starting_map.desert_dunes"],
-		"Content lists every unlock rule")
+	# Gravebound Pursuer package (intentional): the registered FUTURE world
+	# Necropolis is appended as a fifth, LOCKED Content row.
+	check(ids == [&"character.gunslinger", &"character.scattergunner", &"character.desert_reaper", &"starting_map.desert_dunes",
+		&"starting_map.necropolis"], "Content lists every unlock rule")
 	for index in range(screen_rows.size()):
 		var row: Control = screen_rows[index]
 		check(screen.call(&"get_row_icon_slot", index) == null and slot_count(row) == 0, "no artwork frame on Content row %d" % index)
@@ -893,8 +898,12 @@ func _test_navigation() -> void:
 		var box: VBoxContainer = screen.call(&"get_row_text_box", index)
 		check(box == row.get_child(0) and absf(box.get_global_rect().position.x - row.get_global_rect().position.x - ROW_MARGIN) <= EPS,
 			"Content text starts at the row margin (no reserved space) (%d)" % index)
-		check(String(screen.call(&"get_row_text", index)).contains("Available from the start"), "Content row %d text unchanged" % index)
+		if index < 4:
+			check(String(screen.call(&"get_row_text", index)).contains("Available from the start"), "Content row %d text unchanged" % index)
 	check(String(screen.call(&"get_row_text", 3)).contains("Starting world: Desert Dunes"), "the starting world is named")
+	check(String(screen.call(&"get_row_text", 4)).contains("Starting world: Necropolis")
+		and String(screen.call(&"get_row_text", 4)).contains("The Hunter Becomes the Hunted"),
+		"the locked future world names its requirement")
 	await tap_pad(JOY_BUTTON_DPAD_DOWN)
 	check(focus_owner() == screen_rows[0], "D-pad down reaches the first Content row")
 	for _step in range(screen_rows.size()):

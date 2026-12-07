@@ -25,6 +25,18 @@ var selected_character: int = 0
 # result for the whole run. Restart keeps the choice.
 var selected_ultimates: Dictionary = {}
 
+# STARTING WORLD (session only): the MapDefinition.id of the starting world
+# chosen before a run. Only a registered, available AND content-ready world
+# may start (GameProgress.check_run_entry, asked by CharacterSelect and again
+# by the Arena's run entry gate); today that is the Desert Dunes. The
+# Necropolis is a registered FUTURE world: it can be earned but never started
+# until its content exists, so a forged/stale selection is refused, never
+# replaced by another world.
+const DEFAULT_MAP_ID := &"desert_dunes"
+var selected_map_id: StringName = DEFAULT_MAP_ID
+# Reason code of the last refused run entry (&"" = none); shown by the title.
+var last_entry_refusal: StringName = &""
+
 # The developer command-line route is consumed once per process. Returning to
 # Title from a debug fixture must not immediately launch it again.
 var debug_cli_consumed := false

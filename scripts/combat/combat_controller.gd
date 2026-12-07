@@ -159,6 +159,8 @@ func track_enemy(enemy: Node3D) -> void:
 	# HazardField can ignore a duplicate from one death.
 	enemy.player_touched.connect(_on_player_touched)
 	enemy.hazard_requested.connect(_on_hazard_requested.bind(enemy.get_instance_id()))
+	if enemy.has_signal(&"shaped_hazard_requested"):
+		enemy.connect(&"shaped_hazard_requested", _on_shaped_hazard_requested.bind(enemy.get_instance_id()))
 
 
 # ------------------------------------------------------------- attacks --
@@ -495,6 +497,15 @@ func _on_hazard_requested(definition: HazardDefinition, at_position: Vector3, so
 		hazard_requests_ignored += 1
 		return
 	hazards.request_hazard(definition, at_position, source_id)
+
+
+func _on_shaped_hazard_requested(definition: HazardDefinition, hazard_shape: HazardShape, source_id: int) -> void:
+	# The same live-run gate and the same HazardField path as a disc; the node
+	# is placed at the shape's anchor (ground height from the field).
+	if not flow.accepts_same_frame_events() or hazard_shape == null:
+		hazard_requests_ignored += 1
+		return
+	hazards.request_hazard(definition, hazard_shape.anchor3(), source_id, hazard_shape)
 
 
 # ---------------------------------------------------------- area swaps --

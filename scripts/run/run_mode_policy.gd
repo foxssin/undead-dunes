@@ -82,6 +82,10 @@ var finale_lead_seconds := -1.0
 # The finale kill enters RunFlow SECURED (reward chest + explicit finish)
 # instead of an immediate result.
 var secured_finale := false
+# The guaranteed 15-minute hunter (Gravebound Pursuer): ENDLESS only; the
+# BossDirector additionally requires the map named by
+# BossEventRules.hunter_map_id. Timed Survival stays exactly as shipped.
+var hunter_event := true
 
 
 static func for_mode(selected_mode: int) -> RunModePolicy:
@@ -95,6 +99,7 @@ static func for_mode(selected_mode: int) -> RunModePolicy:
 		policy.timed_events = true
 		policy.finale_lead_seconds = 0.0
 		policy.secured_finale = true
+		policy.hunter_event = false
 	return policy
 
 
@@ -106,4 +111,4 @@ func snapshot() -> Dictionary:
 	return {"mode": mode, "scheduled_boss_events": scheduled_boss_events,
 		"optional_events": optional_events, "excluded_upgrade_stats": excluded_upgrade_stats,
 		"director_pacing_scale": director_pacing_scale, "timed_events": timed_events,
-		"finale_lead_seconds": finale_lead_seconds, "secured_finale": secured_finale}
+		"finale_lead_seconds": finale_lead_seconds, "secured_finale": secured_finale, "hunter_event": hunter_event}

@@ -1095,6 +1095,134 @@ const SFX := {
 			{"wave": "triangle", "note": 45, "at": 1.0, "len": 1.0, "vol": 0.5, "attack": 0.05, "release": 0.5},
 		],
 	},
+	# ---------------- The hunter: the Gravebound Pursuer --------------
+	# Same mixing rules as both bosses above: one cue per event, the SHARED
+	# boss groups (boss_alert / boss_body / boss_tell / boss_attack /
+	# boss_pulse / boss_death) and their voice limits, so no boss can stack
+	# voices. Timbre: grave dirt (low filtered noise), dragged iron (detuned
+	# pulse scrapes) and a tolling funeral bell (triangle with slow decay).
+	# All original, generated in code; music reuses the existing boss cue.
+	&"pursuer_warning": {
+		# Arrival: two slow, low funeral-bell tolls (D3 then A2) over a rising
+		# dragging-iron scrape and a grave-dirt rumble.
+		"volume_db": -9.0, "group": &"boss_alert", "max_voices": 1, "min_interval": 1.0,
+		"steal": false, "priority": 2, "gameplay": true,
+		"layers": [
+			{"wave": "triangle", "note": 50, "len": 1.0, "vol": 0.45, "decay": 1.6, "release": 0.4},
+			{"wave": "triangle", "note": 62, "len": 0.9, "vol": 0.12, "decay": 2.2, "release": 0.3},
+			{"wave": "triangle", "note": 45, "at": 1.0, "len": 1.2, "vol": 0.5, "decay": 1.3, "release": 0.5},
+			{"wave": "triangle", "note": 57, "at": 1.0, "len": 1.0, "vol": 0.12, "decay": 2.0, "release": 0.3},
+			{"wave": "pulse", "duty": 0.125, "f0": 70.0, "f1": 120.0, "len": 2.0, "vol": 0.14, "vib_rate": 9.0, "vib_depth": 0.05, "attack": 0.3, "release": 0.5},
+			{"wave": "noise", "f0": 22050.0, "lp0": 300.0, "lp1": 900.0, "len": 2.1, "vol": 0.25, "attack": 0.6, "release": 0.6, "seed": 0x6A7E},
+		],
+	},
+	&"pursuer_emerge": {
+		# Rising out of its grave: a heavy dirt upheaval and a low groan.
+		"volume_db": -8.0, "pitch_jitter": 0.03, "group": &"boss_body", "max_voices": 1, "min_interval": 0.5,
+		"steal": true, "priority": 1, "gameplay": true,
+		"layers": [
+			{"wave": "noise", "f0": 22050.0, "lp0": 250.0, "lp1": 1400.0, "len": 1.3, "vol": 0.6, "attack": 0.1, "release": 0.4, "seed": 0x3E91},
+			{"wave": "pulse", "duty": 0.5, "f0": 55.0, "f1": 82.0, "len": 1.3, "vol": 0.35, "vib_rate": 4.0, "vib_depth": 0.04, "attack": 0.2, "release": 0.4},
+		],
+	},
+	&"pursuer_burrow": {
+		# Sinking back into the sand: a falling dirt slide.
+		"volume_db": -10.0, "group": &"boss_body", "max_voices": 1, "min_interval": 0.5,
+		"steal": true, "priority": 1, "gameplay": true,
+		"layers": [
+			{"wave": "noise", "f0": 22050.0, "lp0": 1600.0, "lp1": 200.0, "len": 0.9, "vol": 0.65, "attack": 0.05, "release": 0.3, "seed": 0x2D17},
+			{"wave": "triangle", "f0": 140.0, "f1": 50.0, "len": 0.8, "vol": 0.35, "attack": 0.02, "release": 0.2},
+		],
+	},
+	&"pursuer_cleave_tell": {
+		# CLEAVE windup (about 1.2 s): the blade dragged back through sand, a
+		# rising iron scrape ending in a tight intake.
+		"volume_db": -9.0, "pitch_jitter": 0.02, "group": &"boss_tell", "max_voices": 1, "min_interval": 0.3,
+		"steal": true, "priority": 1, "gameplay": true,
+		"layers": [
+			{"wave": "pulse", "duty": 0.125, "f0": 180.0, "f1": 420.0, "len": 1.1, "vol": 0.22, "vib_rate": 13.0, "vib_depth": 0.04, "attack": 0.05, "release": 0.1},
+			{"wave": "noise", "f0": 22050.0, "lp0": 800.0, "lp1": 3200.0, "len": 1.1, "vol": 0.3, "attack": 0.4, "release": 0.1, "seed": 0x5C1E},
+			{"wave": "triangle", "note": 38, "len": 1.1, "vol": 0.3, "attack": 0.1, "release": 0.1},
+		],
+	},
+	&"pursuer_cleave": {
+		# The blade sweeps (the sector turns harmful): a wide metallic whoosh
+		# and a heavy thud of iron into sand.
+		"volume_db": -8.0, "pitch_jitter": 0.04, "group": &"boss_attack", "max_voices": 2, "min_interval": 0.1,
+		"steal": true, "priority": 1, "gameplay": true,
+		"layers": [
+			{"wave": "noise", "f0": 22050.0, "lp0": 5000.0, "lp1": 600.0, "len": 0.45, "vol": 0.6, "attack": 0.01, "release": 0.2, "seed": 0x7B2C},
+			{"wave": "pulse", "duty": 0.25, "f0": 520.0, "f1": 160.0, "len": 0.25, "vol": 0.25, "attack": 0.003, "release": 0.08},
+			{"wave": "triangle", "f0": 110.0, "f1": 45.0, "at": 0.12, "len": 0.3, "vol": 0.55, "attack": 0.002, "release": 0.1},
+		],
+	},
+	&"pursuer_furrow_tell": {
+		# FURROW warning (>= 1.3 s): the blade raised, then a low rattle of
+		# bones running away under the sand along the lane.
+		"volume_db": -10.0, "group": &"boss_tell", "max_voices": 1, "min_interval": 0.3,
+		"steal": true, "priority": 1, "gameplay": true,
+		"layers": [
+			{"wave": "noise", "short": true, "f0": 3000.0, "len": 1.2, "vol": 0.18, "vib_rate": 16.0, "vib_depth": 0.3, "attack": 0.2, "release": 0.2},
+			{"wave": "pulse", "duty": 0.5, "note": 40, "note_to": 46, "len": 1.2, "vol": 0.25, "attack": 0.15, "release": 0.15},
+			{"wave": "triangle", "note": 64, "note_to": 52, "at": 0.9, "len": 0.3, "vol": 0.2, "attack": 0.01, "release": 0.1},
+		],
+	},
+	&"pursuer_furrow_erupt": {
+		# One bone eruption (HazardField plays it once per segment; the pulse
+		# group's single voice and 0.12 s throttle keep the staggered run tidy).
+		"volume_db": -11.0, "pitch_jitter": 0.08, "group": &"boss_pulse", "max_voices": 1, "min_interval": 0.12,
+		"steal": true, "priority": 1, "gameplay": true,
+		"layers": [
+			{"wave": "noise", "short": true, "f0": 7000.0, "len": 0.12, "vol": 0.5, "decay": 25.0, "attack": 0.001},
+			{"wave": "triangle", "f0": 330.0, "f1": 140.0, "len": 0.14, "vol": 0.45, "attack": 0.002, "release": 0.04},
+			{"wave": "noise", "f0": 22050.0, "lp0": 1200.0, "lp1": 300.0, "len": 0.25, "vol": 0.35, "attack": 0.005, "release": 0.1, "seed": 0x1B0E},
+		],
+	},
+	&"pursuer_ring_tell": {
+		# RING warning (>= 1.4 s): three rising tolls (one per ring) over a
+		# hollow drone, so the ear counts the arcs.
+		"volume_db": -10.0, "group": &"boss_tell", "max_voices": 1, "min_interval": 0.3,
+		"steal": true, "priority": 1, "gameplay": true,
+		"layers": [
+			{"wave": "triangle", "note": 57, "len": 0.4, "vol": 0.35, "decay": 4.0, "release": 0.15},
+			{"wave": "triangle", "note": 60, "at": 0.35, "len": 0.4, "vol": 0.35, "decay": 4.0, "release": 0.15},
+			{"wave": "triangle", "note": 64, "at": 0.7, "len": 0.5, "vol": 0.35, "decay": 3.5, "release": 0.2},
+			{"wave": "pulse", "duty": 0.5, "note": 33, "len": 1.3, "vol": 0.22, "attack": 0.2, "release": 0.3},
+		],
+	},
+	&"pursuer_ring_erupt": {
+		# A burial arc bursts out of the sand (one per ring beat).
+		"volume_db": -10.0, "pitch_jitter": 0.05, "group": &"boss_pulse", "max_voices": 1, "min_interval": 0.15,
+		"steal": true, "priority": 1, "gameplay": true,
+		"layers": [
+			{"wave": "noise", "f0": 22050.0, "lp0": 2600.0, "lp1": 350.0, "len": 0.4, "vol": 0.6, "attack": 0.003, "release": 0.15, "seed": 0x48C3},
+			{"wave": "triangle", "f0": 95.0, "f1": 40.0, "len": 0.3, "vol": 0.55, "attack": 0.002, "release": 0.08},
+		],
+	},
+	&"pursuer_phase2": {
+		# The blade is raised (phase 2): a grinding iron screech rising over a
+		# bell struck twice, warning that it is now faster.
+		"volume_db": -8.0, "group": &"boss_alert", "max_voices": 1, "min_interval": 1.0,
+		"steal": true, "priority": 2, "gameplay": true,
+		"layers": [
+			{"wave": "pulse", "duty": 0.125, "f0": 150.0, "f1": 600.0, "len": 0.9, "vol": 0.22, "vib_rate": 18.0, "vib_depth": 0.06, "attack": 0.05, "release": 0.2},
+			{"wave": "triangle", "note": 52, "len": 0.6, "vol": 0.4, "decay": 3.0, "release": 0.2},
+			{"wave": "triangle", "note": 52, "at": 0.5, "len": 0.8, "vol": 0.45, "decay": 2.5, "release": 0.3},
+			{"wave": "noise", "f0": 22050.0, "lp0": 400.0, "lp1": 2000.0, "len": 1.0, "vol": 0.2, "attack": 0.3, "release": 0.3, "seed": 0x2F6A},
+		],
+	},
+	&"pursuer_death": {
+		# The hunter is buried for good: the blade clangs down, a long collapse
+		# of dirt and a final low bell that rings out.
+		"volume_db": -6.0, "group": &"boss_death", "max_voices": 1, "min_interval": 0.5,
+		"steal": true, "priority": 2, "gameplay": true,
+		"layers": [
+			{"wave": "pulse", "duty": 0.25, "f0": 700.0, "f1": 380.0, "len": 0.35, "vol": 0.25, "decay": 6.0, "attack": 0.001},
+			{"wave": "noise", "f0": 22050.0, "lp0": 3500.0, "lp1": 160.0, "len": 1.9, "vol": 0.55, "attack": 0.02, "release": 0.7, "seed": 0x5A11},
+			{"wave": "pulse", "duty": 0.5, "f0": 90.0, "f1": 30.0, "at": 0.2, "len": 1.4, "vol": 0.35, "vib_rate": 6.0, "vib_depth": 0.05, "attack": 0.05, "release": 0.5},
+			{"wave": "triangle", "note": 38, "at": 1.1, "len": 1.4, "vol": 0.5, "decay": 1.2, "release": 0.6},
+		],
+	},
 	&"oasis_appear": {
 		# An oasis appeared: a cool, watery rising E major arpeggio on soft
 		# triangles with a faint glassy overtone and a trickle of filtered

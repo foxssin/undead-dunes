@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="MapDefinition" format=3]
+
+[ext_resource type="Script" uid="uid://dwjvleqii2gij" path="res://scripts/definitions/map_definition.gd" id="1_map"]
+
+[resource]
+script = ExtResource("1_map")
+id = &"necropolis"
+display_name = "Necropolis"
+content_ready = false
+locked_hint = "Defeat the Gravebound Pursuer in Endless on the Desert Dunes."
+music_cue = &""

@@ -3173,3 +3173,107 @@ msgstr "Not reached"
 #. Loadout and Mastery modal.
 msgid "{ultimate} · Mastery level {level}"
 msgstr "{ultimate} · Mastery level {level}"
+
+# ------------------------------------------------- Gravebound Pursuer --
+
+#. The guaranteed 15-minute Endless hunter (enemy name).
+msgid "The Gravebound Pursuer"
+msgstr "The Gravebound Pursuer"
+
+#. Boss bar / arrival banner name.
+msgid "THE GRAVEBOUND PURSUER"
+msgstr "THE GRAVEBOUND PURSUER"
+
+msgid "Grave Cleave"
+msgstr "Grave Cleave"
+
+msgid "Death Furrow"
+msgstr "Death Furrow"
+
+msgid "Burial Ring"
+msgstr "Burial Ring"
+
+#. Boss phase hints under the boss bar.
+msgid "RISING FROM THE GRAVE"
+msgstr "RISING FROM THE GRAVE"
+
+msgid "GRAVE CLEAVE - get out of the marked sector"
+msgstr "GRAVE CLEAVE - get out of the marked sector"
+
+msgid "DEATH FURROW - leave the lane"
+msgstr "DEATH FURROW - leave the lane"
+
+msgid "BURIAL RING - walk through a gap"
+msgstr "BURIAL RING - walk through a gap"
+
+msgid "STUCK IN THE SAND - strike now"
+msgstr "STUCK IN THE SAND - strike now"
+
+msgid "SINKING INTO ITS GRAVE"
+msgstr "SINKING INTO ITS GRAVE"
+
+msgid "THE BLADE IS RAISED"
+msgstr "THE BLADE IS RAISED"
+
+#. {boss}: the hunter's name. {seconds}: countdown.
+msgid "{boss} HUNTS YOU  {seconds}s\nIt rises at the marked sand"
+msgstr "{boss} HUNTS YOU  {seconds}s\nIt rises at the marked sand"
+
+msgid "HUNTER FIGHT - it will not stop"
+msgstr "HUNTER FIGHT - it will not stop"
+
+msgid "{boss} is coming for you"
+msgstr "{boss} is coming for you"
+
+msgid "{boss} has found your trail."
+msgstr "{boss} has found your trail."
+
+msgid "{boss} lost your trail. It will hunt you again."
+msgstr "{boss} lost your trail. It will hunt you again."
+
+msgid "{boss} cannot rise this run. No reward."
+msgstr "{boss} cannot rise this run. No reward."
+
+msgid "{boss} has fallen! The hunter becomes the hunted. A special chest appeared."
+msgstr "{boss} has fallen! The hunter becomes the hunted. A special chest appeared."
+
+#. Achievement name and rule.
+msgid "The Hunter Becomes the Hunted"
+msgstr "The Hunter Becomes the Hunted"
+
+msgid "Defeat the Gravebound Pursuer in Endless on the Desert Dunes."
+msgstr "Defeat the Gravebound Pursuer in Endless on the Desert Dunes."
+
+#. A future starting world (registered, not playable yet).
+msgid "Necropolis"
+msgstr "Necropolis"
+
+msgid "Unlocked - In development"
+msgstr "Unlocked - In development"
+
+#. Character selection: starting world status. {world}: world name.
+msgid "World: {world}"
+msgstr "World: {world}"
+
+msgid "{world}: Unlocked - In development"
+msgstr "{world}: Unlocked - In development"
+
+#. {hint}: a complete sentence saying how to unlock the world.
+msgid "{world}: Locked. {hint}"
+msgstr "{world}: Locked. {hint}"
+
+msgid "This world is still in development and cannot be started yet."
+msgstr "This world is still in development and cannot be started yet."
+
+msgid "This world is still locked."
+msgstr "This world is still locked."
+
+msgid "This world cannot be started."
+msgstr "This world cannot be started."
+
+#. Notification banner. {name}: world name.
+msgid "New world unlocked: {name}"
+msgstr "New world unlocked: {name}"
+
+msgid "New world unlocked: {name} (in development)"
+msgstr "New world unlocked: {name} (in development)"

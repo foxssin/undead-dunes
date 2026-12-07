@@ -12,11 +12,13 @@ extends Resource
 #   unlocks         UnlockDefinition resources (default availability of the
 #                   shipped content plus any future locks)
 #   starting_maps   MapDefinition resources of the STARTING WORLDS a run can
-#                   begin in. Today only the Desert Dunes (the Arena's home
-#                   map). The Sunken Cistern map belongs to an area reached
-#                   during a run and is deliberately NOT listed. The first
-#                   available entry is the fallback when a starting world is
-#                   locked.
+#                   begin in: the Desert Dunes (the Arena's home map, ready)
+#                   and the Necropolis (a registered FUTURE world:
+#                   content_ready = false, unlocked by "The Hunter Becomes the
+#                   Hunted", never startable until its content exists). The
+#                   Sunken Cistern map belongs to an area reached during a run
+#                   and is deliberately NOT listed. The first available AND
+#                   ready entry is the fallback when a starting world is locked.
 #
 # validate() reports every authoring mistake (English developer text):
 # duplicate ids, unsupported metrics, unknown prerequisites and
@@ -119,6 +121,20 @@ func validate(known_character_ids: Array = []) -> PackedStringArray:
 		problems.append("catalog: at least one character must be available by default")
 	if not starting_maps.is_empty() and not _any_default(UnlockDefinition.TargetKind.STARTING_MAP, map_ids.keys()):
 		problems.append("catalog: at least one starting map must be available by default")
+	# CONTENT READINESS (MapDefinition.content_ready): a future world may be
+	# earned, but it can never be the default/fallback world.
+	var ready_default := false
+	for map in starting_maps:
+		if map == null:
+			continue
+		var rule := find_unlock(UnlockDefinition.TargetKind.STARTING_MAP, map.id)
+		var by_default := rule == null or rule.default_available
+		if by_default and not map.content_ready:
+			problems.append("starting map %s: available by default but its content is not ready" % map.id)
+		if by_default and map.content_ready:
+			ready_default = true
+	if not starting_maps.is_empty() and not ready_default:
+		problems.append("catalog: at least one READY starting map must be available by default")
 	return problems
 
 

@@ -117,15 +117,52 @@ extends Node3D
 # which survives area travel; the activation/completion ids live in the
 # RunState Insight ledger, which is part of RunState snapshots. Restart/Title
 # free this node and the RunState together.
+#
+# THE HUNTER (Gravebound Pursuer package; a THIRD event kind of the SAME
+# phase machine, never a second director)
+#   apply_hunter_policy(enabled, map_id)   Arena._ready, after
+#       apply_mode_policy: Endless (RunModePolicy.hunter_event) on the map
+#       named by BossEventRules.hunter_map_id only. Validates hunter_definition
+#       first; a broken definition FAILS the hunter visibly (push_warning,
+#       hunter_status FAILED, hunter_configuration_error) and never rewards.
+#       Otherwise BossSchedule.enable_hunter() reserves the 900 s slot.
+#   IDLE      the schedule's due_kind() decides: the HUNTER has strict
+#             priority; it starts only in BossEventRules.hunter_area_id (the
+#             surface) with no live boss. In the Cistern it simply stays
+#             pending (no forced travel, nothing cancelled); behind a pause,
+#             a choice or travel advance() is not even called.
+#   WARNING   arrival_warning_seconds (3.5 s) at a FIXED point chosen OFF
+#             SCREEN (bounded sampling) arrival_distance (16 m) away, pushed
+#             to min_emerge_distance (9.5 m) at emergence (safe_emerge_point,
+#             is_fair_emerge_point), spawned at multiplier 1.0 (900 HP: no
+#             stage AND director scaling), harmless EMERGE.
+#   ACTIVE    music, pressure, HUD, relocation (1.6 s re-emerge warning)
+#             exactly like a regular boss.
+#   end       on_boss_defeated(): HunterStatus DEFEATED; the Arena's
+#             HunterBossController reserves the ONE special chest and reports
+#             the progression fact. A lost actor (only a bug/test) or a spawn
+#             failing for hunter_spawn_give_up_seconds of active play ends
+#             the attempt WITHOUT reward: BossSchedule re-arms it after
+#             hunter_retry_seconds (RETRY) up to hunter_max_attempts, then
+#             FAILED. is_hunter_boss() recognises ONLY the node this director
+#             spawned for the hunter event (debug/summoned copies never count).
+#   cleanup   the hunter's own hazard ids (boss.owned_hazard_ids()) are
+#             evicted on death, loss and shutdown (result); nothing else.
 # ---------------------------------------------------------------------------
 
 signal boss_spawned(boss: Node3D)
 # The optional encounter changed status (see OPTIONAL EVENTS).
 signal optional_status_changed(status: int)
+# The hunter changed status (see THE HUNTER; HunterStatus values).
+signal hunter_status_changed(status: int)
 
 enum Phase { IDLE, WARNING, ACTIVE }
-enum EventKind { REGULAR, OPTIONAL }
+enum EventKind { REGULAR, OPTIONAL, HUNTER }
 enum OptionalStatus { DORMANT, WARNING, ACTIVE, VICTORY, LOST, ABORTED }
+enum HunterStatus { DISABLED, WAITING, PENDING, WARNING, ACTIVE, DEFEATED, RETRY, FAILED }
+# Bounded off-screen sampling for the hunter's arrival point.
+const HUNTER_POINT_SAMPLES := 16
+const HUNTER_OFFSCREEN_MARGIN := 40.0
 # Seconds of ACTIVE play an optional spawn may keep failing before the
 # encounter is aborted (see OPTIONAL EVENTS).
 const OPTIONAL_SPAWN_GIVE_UP_SECONDS := 10.0
@@ -143,6 +180,8 @@ const THIN_MIN_DISTANCE := 12.0
 @export var rules: BossEventRules = preload("res://data/run/standard_boss_rules.tres")
 # The boss an Insight summon calls (see OPTIONAL EVENTS).
 @export var optional_definition: BossDefinition = preload("res://data/bosses/thirsting_saint.tres")
+# The guaranteed hunter (see THE HUNTER).
+@export var hunter_definition: BossDefinition = preload("res://data/bosses/gravebound_pursuer.tres")
 
 var schedule: BossSchedule
 # RunModePolicy.optional_events (see apply_mode_policy). False: every summon is
@@ -172,6 +211,24 @@ var optional_reward_refusals: int = 0
 var _optional_node_id: int = 0
 var _optional_insight: InsightState
 var _optional_reservation_held := false
+# Hunter state (see THE HUNTER).
+var hunter_boss: BossDefinition
+var hunter_status: HunterStatus = HunterStatus.DISABLED
+var hunter_configuration_error: String = ""
+var hunter_spawn_retry_seconds: float = 0.0
+var hunter_events_started: int = 0
+var hunter_defeats: int = 0
+var hunter_losses: int = 0
+var hunter_spawn_give_ups: int = 0
+var hunter_offscreen_points: int = 0
+var hunter_last_arrival_distance: float = 0.0
+var hunter_last_emerge_distance: float = 0.0
+# Instance id of the node spawned for the hunter event (kept after the fight
+# so a stale kill signal is still recognised as the hunter, never regular).
+var _hunter_node_id: int = 0
+# Hazard ids the CURRENT boss owns (boss.owned_hazard_ids(), captured at spawn).
+var _owned_hazard_ids: Array[StringName] = []
+var _area_id: StringName = &""
 var phase: Phase = Phase.IDLE
 var warning_total: float = 0.0
 var warning_remaining: float = 0.0
@@ -220,6 +277,7 @@ func configure(player: Node3D, camera: Camera3D, spawn_director: Node, hazards: 
 	_map_music_cue = map_music_cue
 	boss = (boss_definition if boss_definition != null else BossDefinition.new()).sanitized()
 	optional_boss = optional_definition.sanitized() if optional_definition != null else null
+	hunter_boss = hunter_definition.sanitized() if hunter_definition != null else null
 	schedule = BossSchedule.new(rules, survival, survival_duration)
 	if seed_value != 0:
 		placement_rng.seed = seed_value * 104729 + 31
@@ -245,16 +303,56 @@ func apply_mode_policy(scheduled_events: bool, optional_events: bool, finale_lea
 		schedule.set_finale_lead(finale_lead_seconds)
 
 
+func apply_hunter_policy(enabled: bool, map_id: StringName) -> bool:
+	# See THE HUNTER. Called once by Arena._ready() after apply_mode_policy.
+	# Returns true when the hunter is armed for this run.
+	if not enabled or schedule == null or schedule.survival or not schedule.scheduled_events \
+			or map_id == &"" or map_id != schedule.rules.hunter_map_id:
+		return false
+	var rules_copy := schedule.rules
+	if not schedule.enable_hunter(rules_copy.hunter_due_seconds, rules_copy.hunter_replaces_slot,
+			rules_copy.hunter_retry_seconds, rules_copy.hunter_max_attempts):
+		return false
+	var problem := hunter_definition_problem()
+	if not problem.is_empty():
+		# Configuration/resource failure: visible, never a victory.
+		hunter_configuration_error = problem
+		schedule.fail_hunter("configuration: " + problem)
+		push_warning("BossDirector: the hunter cannot run this session (%s)." % problem)
+		_set_hunter_status(HunterStatus.FAILED)
+		return false
+	_set_hunter_status(HunterStatus.WAITING)
+	return true
+
+
+func hunter_definition_problem() -> String:
+	# "" when the hunter data can spawn a real, distinct boss (developer text).
+	if hunter_boss == null or hunter_boss.enemy == null:
+		return "no hunter BossDefinition/EnemyDefinition"
+	if hunter_boss.patterns.is_empty():
+		return "the hunter has no attack patterns"
+	var enemy_definition := hunter_boss.enemy
+	if enemy_definition.scene == null or not enemy_definition.is_boss:
+		return "the hunter enemy has no scene or is not tagged is_boss"
+	if boss != null and enemy_definition == boss.enemy:
+		return "the hunter must not reuse the regular boss enemy"
+	if optional_boss != null and enemy_definition == optional_boss.enemy:
+		return "the hunter must not reuse the optional boss enemy"
+	return ""
+
+
 func is_survival_finale_settled() -> bool:
 	# The Survival clock may be clamped to its limit: the finale fell, or this
 	# run has no scheduled finale at all.
 	return schedule != null and schedule.finale_settled()
 
 
-func set_area_context(map_music_cue: StringName, bounds: Rect2) -> void:
-	# See AREAS. Never touches the schedule, stage or RNG.
+func set_area_context(map_music_cue: StringName, bounds: Rect2, area_id: StringName = &"") -> void:
+	# See AREAS. Never touches the schedule, stage or RNG. area_id gates where
+	# the hunter may start (THE HUNTER); "" keeps older callers unchanged.
 	_map_music_cue = map_music_cue
 	placement_bounds = bounds
+	_area_id = area_id
 	if _boss_valid() and current_boss.has_method("set_arena_bounds"):
 		current_boss.set_arena_bounds(bounds)
 
@@ -301,6 +399,50 @@ func is_optional_boss(enemy: Node) -> bool:
 		and enemy.get_instance_id() == _optional_node_id
 
 
+func is_hunter_event_active() -> bool:
+	return event_kind == EventKind.HUNTER and phase != Phase.IDLE
+
+
+func is_hunter_boss(enemy: Node) -> bool:
+	# True only for the node spawned by the hunter event, also AFTER it ended.
+	return enemy != null and is_instance_valid(enemy) and _hunter_node_id != 0 \
+		and enemy.get_instance_id() == _hunter_node_id
+
+
+func is_hunter_pending(elapsed: float) -> bool:
+	# Owed and past due, waiting for the first eligible surface frame.
+	return schedule != null and schedule.is_hunter_pending(elapsed) and not is_hunter_event_active()
+
+
+func hunter_area_allows() -> bool:
+	# "" (a caller that never reported an area) counts as the home surface.
+	return schedule != null and (_area_id == &"" or _area_id == schedule.rules.hunter_area_id)
+
+
+func get_hunter_display_name() -> String:
+	return hunter_boss.display_name if hunter_boss != null else "BOSS"
+
+
+func get_hunter_snapshot() -> Dictionary:
+	# Plain data for the debug inspector and validation (never gameplay).
+	return {
+		"status": HunterStatus.keys()[hunter_status],
+		"schedule_state": BossSchedule.HunterState.keys()[schedule.hunter_state] if schedule != null else "",
+		"configuration_error": hunter_configuration_error,
+		"event_active": is_hunter_event_active(),
+		"started": hunter_events_started,
+		"defeats": hunter_defeats,
+		"losses": hunter_losses,
+		"spawn_give_ups": hunter_spawn_give_ups,
+		"spawn_retry_seconds": hunter_spawn_retry_seconds,
+		"offscreen_points": hunter_offscreen_points,
+		"arrival_distance": hunter_last_arrival_distance,
+		"emerge_distance": hunter_last_emerge_distance,
+		"area": _area_id,
+		"node_id": _hunter_node_id,
+	}
+
+
 func get_event_display_name() -> String:
 	# The name of the CURRENT event's boss (capture BEFORE on_boss_defeated
 	# resets the event kind).
@@ -311,12 +453,18 @@ func get_event_display_name() -> String:
 func get_hud_state(elapsed: float) -> Dictionary:
 	# Plain data for RunHUD; formatting stays in the HUD.
 	var optional := is_optional_event_active()
+	var hunter := is_hunter_event_active()
 	var state := {
 		"phase": phase,
 		"name": get_event_display_name(),
 		"optional": optional,
+		# The hunter (THE HUNTER): its own banner/side line; no "STAGE n".
+		"hunter": hunter,
+		"hunter_pending": is_hunter_pending(elapsed),
+		"hunter_name": get_hunter_display_name(),
+		"hunter_failed": hunter_status == HunterStatus.FAILED,
 		# An optional boss has no schedule stage; the HUD shows no "STAGE n".
-		"stage": 1 if optional else current_stage,
+		"stage": 1 if optional or hunter else current_stage,
 		"warning_remaining": warning_remaining,
 		"warning_total": warning_total,
 		"relocation": warning_is_relocation,
@@ -354,7 +502,14 @@ func advance(delta: float, elapsed: float) -> void:
 		_request_music(_map_music_cue)
 	match phase:
 		Phase.IDLE:
-			if schedule.is_due(elapsed):
+			var due := schedule.due_kind(elapsed)
+			if due == BossSchedule.DueKind.HUNTER:
+				# Strict priority; it waits for the surface and a free arena.
+				if hunter_area_allows() and _live_boss_count() == 0:
+					_begin_hunter_event(elapsed)
+				elif hunter_status != HunterStatus.PENDING:
+					_set_hunter_status(HunterStatus.PENDING)
+			elif due == BossSchedule.DueKind.REGULAR:
 				_begin_event(elapsed)
 		Phase.WARNING:
 			warning_remaining = maxf(0.0, warning_remaining - delta)
@@ -371,6 +526,8 @@ func advance(delta: float, elapsed: float) -> void:
 
 func _begin_event(elapsed: float) -> void:
 	# A REGULAR (scheduled) event. Only reached from the IDLE branch.
+	if schedule.due_kind(elapsed) != BossSchedule.DueKind.REGULAR:
+		return
 	var stage := schedule.start_event(elapsed)
 	if stage <= 0:
 		return
@@ -380,11 +537,33 @@ func _begin_event(elapsed: float) -> void:
 	_begin_warning(boss.arrival_warning_seconds, false)
 
 
+func _begin_hunter_event(elapsed: float) -> void:
+	# THE HUNTER event (see the header). Only reached from the IDLE branch.
+	if hunter_boss == null or schedule.due_kind(elapsed) != BossSchedule.DueKind.HUNTER:
+		return
+	var stage := schedule.start_event(elapsed)
+	if stage <= 0 or not schedule.active_is_hunter:
+		return
+	event_kind = EventKind.HUNTER
+	current_stage = stage
+	hunter_spawn_retry_seconds = 0.0
+	warnings_started += 1
+	hunter_events_started += 1
+	_set_hunter_status(HunterStatus.WARNING)
+	_begin_warning(hunter_boss.arrival_warning_seconds, false)
+
+
 func _begin_warning(seconds: float, relocation: bool) -> void:
 	warning_is_relocation = relocation
 	warning_total = seconds
 	warning_remaining = seconds
-	warning_point = _choose_point()
+	if event_kind == EventKind.HUNTER and not relocation and hunter_boss != null:
+		warning_point = _choose_hunter_point()
+		if is_instance_valid(_player):
+			hunter_last_arrival_distance = Vector2(warning_point.x - _player.global_position.x,
+				warning_point.z - _player.global_position.z).length()
+	else:
+		warning_point = _choose_point()
 	phase = Phase.WARNING
 	GameAudio.play_sfx(_def().warning_sound)
 
@@ -414,10 +593,18 @@ func _finish_warning(delta: float = 0.0) -> void:
 		return
 	var definition := _def()
 	var optional := event_kind == EventKind.OPTIONAL
+	var hunter := event_kind == EventKind.HUNTER
 	# An optional boss is always stage 1 with 0 kill XP (see OPTIONAL EVENTS).
-	var stage := 1 if optional else current_stage
+	# The hunter is always stage 1 at multiplier 1.0 (THE HUNTER: its data is
+	# its effective health; neither stage nor director scaling applies).
+	var stage := 1 if optional or hunter else current_stage
+	var health_multiplier := definition.stage_health_multiplier(stage)
+	if optional:
+		health_multiplier = optional_health_multiplier
+	elif hunter:
+		health_multiplier = 1.0
 	var modifiers := {
-		"health_multiplier": optional_health_multiplier if optional else definition.stage_health_multiplier(stage),
+		"health_multiplier": health_multiplier,
 		"elite": false,
 		"xp_reward": 0 if optional else definition.stage_xp(stage),
 		"setup": func(spawned_boss: Node3D) -> void: spawned_boss.configure_boss(definition, stage),
@@ -427,6 +614,8 @@ func _finish_warning(delta: float = 0.0) -> void:
 		_spawn_failed(delta)
 		return
 	current_boss = enemy
+	if enemy.has_method("is_phase2") and _hazards != null and _hazards.has_method("has_unresolved_kind"):
+		enemy.set("hazard_resolution_query", Callable(_hazards, "has_unresolved_kind"))
 	_boss_left_tree = false
 	if enemy.has_method("set_arena_bounds"):
 		enemy.set_arena_bounds(placement_bounds)
@@ -435,10 +624,20 @@ func _finish_warning(delta: float = 0.0) -> void:
 	enemy.tree_exiting.connect(_on_boss_tree_exiting.bind(enemy), CONNECT_ONE_SHOT)
 	bosses_spawned += 1
 	phase = Phase.ACTIVE
+	_owned_hazard_ids.clear()
+	if enemy.has_method(&"owned_hazard_ids"):
+		var owned: Array = enemy.call(&"owned_hazard_ids")
+		for id: Variant in owned:
+			_owned_hazard_ids.append(StringName(id))
 	if optional:
 		_optional_node_id = enemy.get_instance_id()
 		enemy.set_meta(&"mastery_excluded", true)
 		_set_optional_status(OptionalStatus.ACTIVE)
+	if hunter:
+		_hunter_node_id = enemy.get_instance_id()
+		hunter_last_emerge_distance = Vector2(point.x - _player.global_position.x,
+			point.z - _player.global_position.z).length() if is_instance_valid(_player) else 0.0
+		_set_hunter_status(HunterStatus.ACTIVE)
 	_request_music(definition.music_cue)
 	boss_spawned.emit(enemy)
 
@@ -449,6 +648,15 @@ func _spawn_failed(delta: float) -> void:
 	# OPTIONAL_SPAWN_GIVE_UP_SECONDS of active play (broken data, impossible
 	# room): the summon must never block the regular schedule forever.
 	spawn_retries += 1
+	if event_kind == EventKind.HUNTER and not warning_is_relocation:
+		# THE HUNTER: an impossible spawn ends this ATTEMPT without reward
+		# after hunter_spawn_give_up_seconds of active play (re-armed later).
+		if is_finite(delta) and delta > 0.0:
+			hunter_spawn_retry_seconds += delta
+		if schedule != null and hunter_spawn_retry_seconds >= schedule.rules.hunter_spawn_give_up_seconds:
+			hunter_spawn_give_ups += 1
+			_end_hunter_attempt()
+		return
 	if event_kind != EventKind.OPTIONAL or warning_is_relocation:
 		return
 	if is_finite(delta) and delta > 0.0:
@@ -601,6 +809,71 @@ func _abort_optional() -> void:
 	_set_optional_status(OptionalStatus.ABORTED)
 
 
+func _end_hunter_attempt() -> void:
+	# A hunter attempt ended WITHOUT a kill (spawn give-up or lost actor): no
+	# reward, the schedule re-arms it (RETRY) or gives up for the run
+	# (FAILED). Music changed only if the boss had spawned; the caller of a
+	# lost actor restores it.
+	hunter_losses += 1
+	if schedule != null:
+		schedule.finish_event(_elapsed, false)
+	_evict_boss_hazards()
+	phase = Phase.IDLE
+	event_kind = EventKind.REGULAR
+	warning_is_relocation = false
+	current_boss = null
+	_boss_left_tree = false
+	_owned_hazard_ids.clear()
+	_update_marker()
+	_apply_pressure()
+	if schedule != null and schedule.hunter_state == BossSchedule.HunterState.FAILED:
+		_set_hunter_status(HunterStatus.FAILED)
+	else:
+		_set_hunter_status(HunterStatus.RETRY)
+
+
+func _set_hunter_status(status: HunterStatus) -> void:
+	if hunter_status == status:
+		return
+	hunter_status = status
+	hunter_status_changed.emit(status)
+
+
+func _choose_hunter_point() -> Vector3:
+	# THE HUNTER's first arrival: a FIXED point arrival_distance away that is
+	# OFF SCREEN when the warning starts (bounded: HUNTER_POINT_SAMPLES angles
+	# at the full distance, then 1.5x). Bounded rooms use the shared ring
+	# search. Falls back to the plain random point (still >= arrival_distance;
+	# emergence is pushed to min_emerge_distance anyway).
+	var feet := _player.global_position if is_instance_valid(_player) else Vector3.ZERO
+	var start := placement_rng.randf() * TAU
+	if AreaBounds.is_bounded(placement_bounds):
+		var inside := AreaBounds.best_ring_point(placement_bounds, feet, hunter_boss.arrival_distance, _boss_wall_margin(), start)
+		return Vector3(inside.x, feet.y, inside.z)
+	for distance_scale in [1.0, 1.5]:
+		for index in range(HUNTER_POINT_SAMPLES):
+			var angle := start + TAU * float(index) / float(HUNTER_POINT_SAMPLES)
+			var candidate := Vector3(feet.x + cos(angle) * hunter_boss.arrival_distance * float(distance_scale), feet.y,
+				feet.z + sin(angle) * hunter_boss.arrival_distance * float(distance_scale))
+			if not is_point_on_screen(candidate):
+				hunter_offscreen_points += 1
+				return candidate
+	return Vector3(feet.x + cos(start) * hunter_boss.arrival_distance, feet.y, feet.z + sin(start) * hunter_boss.arrival_distance)
+
+
+func is_point_on_screen(point: Vector3) -> bool:
+	# Ground point (and 1.5 m above it) inside the viewport grown by
+	# HUNTER_OFFSCREEN_MARGIN. Without a usable camera nothing is on screen.
+	if _camera == null or not is_instance_valid(_camera) or not _camera.is_inside_tree():
+		return false
+	var rect := _camera.get_viewport().get_visible_rect().grow(HUNTER_OFFSCREEN_MARGIN)
+	for lift in [0.0, 1.5]:
+		var probe := point + Vector3.UP * float(lift)
+		if not _camera.is_position_behind(probe) and rect.has_point(_camera.unproject_position(probe)):
+			return true
+	return false
+
+
 func safe_emerge_point(point: Vector3) -> Vector3:
 	# The marked point, at the player's ground height, pushed out to at least
 	# min_emerge_distance from the player's CURRENT position (spawn safety).
@@ -677,6 +950,8 @@ func _def() -> BossDefinition:
 	# The definition of the CURRENT (or most recently started) event.
 	if event_kind == EventKind.OPTIONAL and optional_boss != null:
 		return optional_boss
+	if event_kind == EventKind.HUNTER and hunter_boss != null:
+		return hunter_boss
 	return boss
 
 
@@ -711,16 +986,20 @@ func on_boss_defeated(enemy: Node3D, elapsed: float) -> bool:
 		return false
 	_elapsed = elapsed
 	var optional := event_kind == EventKind.OPTIONAL
+	var hunter := event_kind == EventKind.HUNTER
 	if optional:
 		optional_defeats += 1
 	else:
 		schedule.finish_event(elapsed, true)
 		bosses_defeated += 1
+		if hunter:
+			hunter_defeats += 1
 	current_boss = null
 	phase = Phase.IDLE
 	warning_is_relocation = false
 	# Evict with the CURRENT event's patterns, then return to the regular kind.
 	_evict_boss_hazards()
+	_owned_hazard_ids.clear()
 	event_kind = EventKind.REGULAR
 	_update_marker()
 	_apply_pressure()
@@ -728,6 +1007,8 @@ func on_boss_defeated(enemy: Node3D, elapsed: float) -> bool:
 	_music_restore_pending = accepting
 	if optional:
 		_set_optional_status(OptionalStatus.VICTORY)
+	if hunter:
+		_set_hunter_status(HunterStatus.DEFEATED)
 	return true
 
 
@@ -736,6 +1017,13 @@ func _on_boss_lost() -> void:
 	# A lost OPTIONAL boss pays nothing, releases its reserved
 	# completion slot and never touches the schedule.
 	var optional := event_kind == EventKind.OPTIONAL
+	if event_kind == EventKind.HUNTER:
+		# THE HUNTER: no reward; re-armed or FAILED by the schedule. The boss
+		# music it started is handed back on the next PLAYING frame.
+		bosses_lost += 1
+		_end_hunter_attempt()
+		_music_restore_pending = accepting
+		return
 	if optional:
 		optional_losses += 1
 		_release_optional_reservation()
@@ -768,6 +1056,10 @@ func shutdown() -> void:
 	_release_optional_reservation()
 	if optional_status in [OptionalStatus.WARNING, OptionalStatus.ACTIVE]:
 		_set_optional_status(OptionalStatus.ABORTED)
+	# THE HUNTER: only its OWN pending telegraphs end with the run (no other
+	# hazard is touched); its status stays as it was (no victory invented).
+	if event_kind == EventKind.HUNTER:
+		_evict_boss_hazards()
 	if _marker != null:
 		_marker.visible = false
 	if _spawn_director != null:
@@ -821,6 +1113,10 @@ func _evict_boss_hazards() -> void:
 			_hazards.evict_kind(pattern.slam_hazard.id)
 		if pattern.pulse_hazard != null:
 			_hazards.evict_kind(pattern.pulse_hazard.id)
+	# Ids the boss declared itself (owned_hazard_ids; the Gravebound Pursuer's
+	# shaped pieces). Only those ids, never another owner's hazards.
+	for id in _owned_hazard_ids:
+		_hazards.evict_kind(id)
 
 
 func _request_music(cue: StringName) -> void:

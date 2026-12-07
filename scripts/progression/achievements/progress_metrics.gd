@@ -32,6 +32,15 @@ extends RefCounted
 #                                        Shelter reward commit (milestone)
 #   forgotten_shelter_identities SET     immediately: the identity of those
 #                                        visits ("human" or "mutated")
+#   hunter_victories            COUNTER  immediately: a verified hunter defeat
+#                                        (Gravebound Pursuer package)
+#   hunter_bosses_defeated      SET      immediately: the hunter boss ids
+#                                        ("gravebound_pursuer")
+# VERIFIED-ONLY MILESTONES (VERIFIED_ONLY_MILESTONES): the hunter milestone is
+# refused by the generic ProgressRun.record_milestone; only
+# ProgressRun.record_hunter_victory may deliver it, and only for an accepted
+# scheduled-boss kill token of the same run (no forged fact, no debug
+# command, no total-of-three-bosses rule).
 # A SET metric used WITH an achievement subject counts 1 when the subject is
 # in the set, otherwise 0. Without a subject it counts distinct entries.
 #
@@ -72,6 +81,8 @@ const CARRION_VULTURES_DEFEATED := &"carrion_vultures_defeated"
 const BURROWING_SCORPIONS_DEFEATED := &"burrowing_scorpions_defeated"
 const FORGOTTEN_SHELTER_COMPLETIONS := &"forgotten_shelter_completions"
 const FORGOTTEN_SHELTER_IDENTITIES := &"forgotten_shelter_identities"
+const HUNTER_VICTORIES := &"hunter_victories"
+const HUNTER_BOSSES_DEFEATED := &"hunter_bosses_defeated"
 
 const KINDS := {
 	RUNS_COMPLETED: Kind.COUNTER,
@@ -88,6 +99,8 @@ const KINDS := {
 	BURROWING_SCORPIONS_DEFEATED: Kind.COUNTER,
 	FORGOTTEN_SHELTER_COMPLETIONS: Kind.COUNTER,
 	FORGOTTEN_SHELTER_IDENTITIES: Kind.SET,
+	HUNTER_VICTORIES: Kind.COUNTER,
+	HUNTER_BOSSES_DEFEATED: Kind.SET,
 }
 
 # Stable EnemyDefinition.id -> COUNTER metric fed at run end (see PER-ENEMY
@@ -101,23 +114,32 @@ const ENEMY_KILL_METRICS := {
 const MILESTONE_CISTERN_TRIAL := &"cistern_trial_cleared"
 const MILESTONE_OPTIONAL_BOSS := &"optional_boss_defeated"
 const MILESTONE_FORGOTTEN_SHELTER := &"forgotten_shelter_completed"
+const MILESTONE_HUNTER := &"hunter_boss_defeated"
 const MILESTONES := {
 	MILESTONE_CISTERN_TRIAL: false,
 	MILESTONE_OPTIONAL_BOSS: true,
 	MILESTONE_FORGOTTEN_SHELTER: true,
+	MILESTONE_HUNTER: true,
 }
 # Milestone id -> the only subjects it accepts (milestones not listed accept
 # any valid stable id).
 const IDENTITY_HUMAN := &"human"
 const IDENTITY_MUTATED := &"mutated"
+const HUNTER_GRAVEBOUND_PURSUER := &"gravebound_pursuer"
 const MILESTONE_SUBJECTS := {
 	MILESTONE_FORGOTTEN_SHELTER: [IDENTITY_HUMAN, IDENTITY_MUTATED],
+	MILESTONE_HUNTER: [HUNTER_GRAVEBOUND_PURSUER],
 }
 # Milestones a run accepts ONCE whatever the subject (ProgressRun dedupes
 # them by id alone): the Forgotten Shelter has one reward per run shared by
 # both identities, so a second identity in the same run is never counted.
 const MILESTONE_ONCE_PER_RUN := {
 	MILESTONE_FORGOTTEN_SHELTER: true,
+	MILESTONE_HUNTER: true,
+}
+# See VERIFIED-ONLY MILESTONES.
+const VERIFIED_ONLY_MILESTONES := {
+	MILESTONE_HUNTER: true,
 }
 
 const MODE_ENDLESS := &"endless"
@@ -216,6 +238,10 @@ static func apply_milestone(profile: ProfileData, milestone_id: StringName, subj
 			var visited := profile.add_counter(FORGOTTEN_SHELTER_COMPLETIONS, 1)
 			var identity := profile.add_to_set(FORGOTTEN_SHELTER_IDENTITIES, subject)
 			return visited or identity
+		MILESTONE_HUNTER:
+			var hunted := profile.add_counter(HUNTER_VICTORIES, 1)
+			var listed := profile.add_to_set(HUNTER_BOSSES_DEFEATED, subject)
+			return hunted or listed
 	return false
 
 

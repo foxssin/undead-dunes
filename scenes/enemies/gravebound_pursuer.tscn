@@ -1,0 +1,9 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/enemies/enemy.tscn" id="1_base"]
+[ext_resource type="Script" path="res://scripts/enemies/gravebound_pursuer.gd" id="2_script"]
+[ext_resource type="Resource" path="res://data/bosses/gravebound_pursuer_tuning.tres" id="3_tuning"]
+
+[node name="GraveboundPursuer" instance=ExtResource("1_base")]
+script = ExtResource("2_script")
+tuning = ExtResource("3_tuning")

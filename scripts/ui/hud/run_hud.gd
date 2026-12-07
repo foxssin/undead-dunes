@@ -665,6 +665,8 @@ func update_boss(state: Dictionary, survival: bool, elapsed: float, time_limit: 
 		var params := {"boss": boss_name, "seconds": "%.1f" % remaining}
 		if bool(state.get("relocation", false)):
 			boss_banner.text = LocText.tr_format("{boss} BURROWS TOWARDS YOU  {seconds}s", params)
+		elif bool(state.get("hunter", false)):
+			boss_banner.text = LocText.tr_format("{boss} HUNTS YOU  {seconds}s\nIt rises at the marked sand", params)
 		elif optional:
 			boss_banner.text = LocText.tr_format("{boss} ANSWERS THE MIRROR  {seconds}s\nIt rises at the marked sand", params)
 		else:
@@ -682,9 +684,17 @@ func update_boss(state: Dictionary, survival: bool, elapsed: float, time_limit: 
 	var line := ""
 	var urgent := false
 	var next_in := float(state.get("next_in", -1.0))
+	var hunter_params := {"boss": LocText.translate(String(state.get("hunter_name", "")))}
 	if optional and phase != 0:
 		# The regular schedule simply waits behind an optional fight.
 		line = LocText.translate("OPTIONAL FIGHT - scheduled bosses wait for it")
+	elif bool(state.get("hunter", false)) and phase != 0:
+		line = LocText.translate("HUNTER FIGHT - it will not stop")
+		urgent = phase == BOSS_PHASE_WARNING
+	elif bool(state.get("hunter_pending", false)) and not survival and phase == 0:
+		# Owed but waiting (another fight, the Cistern, a retry delay).
+		line = LocText.tr_format("{boss} is coming for you", hunter_params)
+		urgent = true
 	elif survival:
 		if bool(state.get("secured", false)):
 			# The finale fell: the victory is secured (RunFlow SECURED).

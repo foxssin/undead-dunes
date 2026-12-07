@@ -90,11 +90,17 @@ var hazards_expired: int = 0
 var hazards_removed_at_node_cap: int = 0
 var activation_cues: int = 0
 var ambient_cues: int = 0
+var shaped_requests: int = 0
 
 
-func request_hazard(definition: HazardDefinition, position_value: Vector3, source_id: int = 0) -> bool:
+func request_hazard(definition: HazardDefinition, position_value: Vector3, source_id: int = 0,
+		hazard_shape: HazardShape = null) -> bool:
 	# Queue one hazard; returns false when it was rejected (invalid input,
 	# field closed, duplicate from the same source, or too many this frame).
+	# SHAPED HAZARDS (Gravebound Pursuer): an optional HazardShape replaces the
+	# circle; the node is placed at the shape's anchor. Several pieces of one
+	# attack legitimately share an id AND an anchor (the burial ring's arcs), so
+	# a shaped request is a duplicate only of the SAME shape object.
 	requests_received += 1
 	if not accepting or definition == null or not position_value.is_finite():
 		requests_rejected += 1
@@ -105,10 +111,12 @@ func request_hazard(definition: HazardDefinition, position_value: Vector3, sourc
 	if source_id != 0:
 		for entry in _pending:
 			if int(entry["source"]) == source_id and (entry["definition"] as HazardDefinition).id == definition.id \
-					and (entry["position"] as Vector3).is_equal_approx(position_value):
+					and (entry["position"] as Vector3).is_equal_approx(position_value) and entry.get("shape") == hazard_shape:
 				requests_rejected += 1
 				return false
-	_pending.append({"definition": definition, "position": position_value, "source": source_id})
+	if hazard_shape != null:
+		shaped_requests += 1
+	_pending.append({"definition": definition, "position": position_value, "source": source_id, "shape": hazard_shape})
 	if not _flush_queued:
 		_flush_queued = true
 		_flush_pending.call_deferred()
@@ -127,10 +135,10 @@ func _flush_pending() -> void:
 	if not is_inside_tree():
 		return
 	for entry in batch:
-		_create_hazard(entry["definition"], entry["position"])
+		_create_hazard(entry["definition"], entry["position"], entry.get("shape") as HazardShape)
 
 
-func _create_hazard(source: HazardDefinition, position_value: Vector3) -> Node3D:
+func _create_hazard(source: HazardDefinition, position_value: Vector3, hazard_shape: HazardShape = null) -> Node3D:
 	var definition := source.sanitized()
 	# Per-kind cap: evict the oldest LIVE hazard of this id until there is room.
 	var live := _live_of_kind(definition.id)
@@ -152,7 +160,7 @@ func _create_hazard(source: HazardDefinition, position_value: Vector3) -> Node3D
 		hazards_removed_at_node_cap += 1
 	var hazard := PUDDLE_SCRIPT.new()
 	_spawn_counter += 1
-	hazard.configure(source, _spawn_counter)
+	hazard.configure(source, _spawn_counter, hazard_shape)
 	add_child(hazard)
 	var ground_y := position_value.y
 	if is_instance_valid(ground_reference) and ground_reference.is_inside_tree():
@@ -160,6 +168,19 @@ func _create_hazard(source: HazardDefinition, position_value: Vector3) -> Node3D
 	hazard.global_position = Vector3(position_value.x, ground_y, position_value.z)
 	hazards_created += 1
 	return hazard
+
+
+func has_unresolved_kind(hazard_id: StringName) -> bool:
+	# Bounded to this field's queue and 12 live nodes. A boss combo waits
+	# for the actual telegraph/hurt clock, not a second physics estimate.
+	for request: Dictionary in _pending:
+		if (request["definition"] as HazardDefinition).id == hazard_id:
+			return true
+	for hazard: Node3D in live_hazards():
+		if (hazard.get("definition") as HazardDefinition).id == hazard_id \
+				and int(hazard.get("phase")) < 2 and not bool(hazard.get("evicted")):
+			return true
+	return false
 
 
 func advance(delta: float) -> void:

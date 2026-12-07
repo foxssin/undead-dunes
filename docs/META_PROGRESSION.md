@@ -224,6 +224,9 @@ Definitions live in [`data/progression/unlocks/`](../data/progression/unlocks/).
 | `character.scattergunner` | Character `scattergunner` | Available from the start |
 | `character.desert_reaper` | Character `desert_reaper` | Available from the start |
 | `starting_map.desert_dunes` | Starting world `desert_dunes` | Available from the start |
+| `starting_map.necropolis` | Starting world `necropolis` (FUTURE, `content_ready = false`) | Unlocked by `hunter_becomes_hunted`; never startable until its content exists |
+
+**Earned versus ready (Gravebound Pursuer package).** `MapDefinition.content_ready` is separate from availability. `RunEntryPolicy` (`GameProgress.check_run_entry`) is the central run-entry check of the selected world (`RunSession.selected_map_id`), asked by CharacterSelect Play and by `Arena._enter_tree`: an unknown, unready (locked or earned), locked (debug fixture may bypass only a lock) or not-served world is refused — the Arena composes nothing and returns to the title. A default or fallback world must be ready (validation), and `first_available_starting_map()` only returns ready worlds. The achievement `hunter_becomes_hunted` reads the SET metric `hunter_bosses_defeated`, fed only by the VERIFIED-ONLY milestone `hunter_boss_defeated` that `ProgressRun.record_hunter_victory(token, boss_id)` delivers for an accepted scheduled-boss kill of the same run (the generic `record_milestone` refuses it). A new world unlock is announced once by the banner ("New world unlocked: {name} (in development)").
 
 A locked rule (`default_available = false`) lists required achievements; once all are earned the unlock is recorded under its id and never revoked, even if the data later changes. A locked rule without requirements, default content with requirements, unknown targets, duplicate targets and unknown required achievements are validation errors; at least one character and one starting world must stay available by default.
 

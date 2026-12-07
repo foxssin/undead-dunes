@@ -209,6 +209,7 @@ signal debug_navigation_requested(restart: bool)
 # The crosshair texture is 32 by 32 pixels; its center is the hotspot.
 const CROSSHAIR := preload("res://assets/ui/crosshair.svg")
 const DamageSource := preload("res://scripts/combat/damage_source.gd")
+const RUN_ENTRY_POLICY := preload("res://scripts/progression/unlocks/run_entry_policy.gd")
 const TITLE_SCENE := "res://scenes/ui/menus/title_screen.tscn"
 const DEBUG_HOOKS_SCRIPT := "res://scripts/debug/debug_hooks.gd"
 # GAME OVER MUSIC HANDOVER: on defeat the combat loop fades out under the
@@ -378,6 +379,11 @@ var _active_encounter_modal: EncounterModal
 # Run-start gate (see META PROGRESSION): evaluated once per Arena.
 var _start_gate_done := false
 var _start_bypass := false
+# RUN ENTRY GATE (see _enter_tree): true = this arena refused to start.
+var entry_refused := false
+var entry_refusal: StringName = &""
+# The guaranteed hunter's run-level reward/fact owner (Endless map 1).
+var hunter_boss: HunterBossController
 
 
 func _enter_tree() -> void:
@@ -385,16 +391,42 @@ func _enter_tree() -> void:
 	if _start_gate_done:
 		return
 	_start_gate_done = true
+	# RUN ENTRY GATE (Necropolis / content readiness): the session's selected
+	# starting world must be a registered, AVAILABLE and CONTENT-READY world
+	# that THIS arena actually serves. A forged or stale selection (an unready
+	# Necropolis, earned or not) is REFUSED: nothing of the run is composed and
+	# the arena returns to the title. It is never silently replaced by Desert
+	# Dunes or launched as an empty map. Only a debug fixture may bypass a lock
+	# (never readiness), which taints that run as before. The arena's own
+	# `map` export keeps its shipped lock fallback (resolve_run_start: the
+	# first available READY world); the world it finally serves must then BE
+	# the validated selection, otherwise the entry is refused (MISMATCH).
+	var bypass_allowed := debug_fixture and OS.is_debug_build()
+	var entry: Dictionary = GameProgress.check_run_entry(RunSession.selected_map_id, &"", bypass_allowed)
+	if not bool(entry.get("ok", false)):
+		_mark_entry_refused(StringName(entry.get("reason", &"refused")))
+		return
 	var start: Dictionary = GameProgress.resolve_run_start(RunSession.selected_character,
-		map.id if map != null else &"", debug_fixture and OS.is_debug_build())
+		map.id if map != null else &"", bypass_allowed)
 	RunSession.selected_character = int(start.character_index)
 	_start_bypass = bool(start.bypass)
 	var fallback: Variant = start.get("fallback_map", null)
 	if not bool(start.map_available) and fallback is MapDefinition:
 		map = fallback
+	if map == null or map.id != RunSession.selected_map_id:
+		_mark_entry_refused(RUN_ENTRY_POLICY.MISMATCH)
+
+
+func _mark_entry_refused(reason: StringName) -> void:
+	entry_refused = true
+	entry_refusal = reason
+	RunSession.last_entry_refusal = reason
 
 
 func _ready() -> void:
+	if entry_refused:
+		_refuse_entry()
+		return
 	if debug_fixture and OS.is_debug_build():
 		debug_hooks = load(DEBUG_HOOKS_SCRIPT).new(self)
 	flow = RunFlow.new(_on_flow_entered)
@@ -442,6 +474,8 @@ func _ready() -> void:
 		maxf(0.1, survival_duration), boss_seed)
 	bosses.apply_mode_policy(mode_policy.scheduled_boss_events, mode_policy.optional_events,
 		mode_policy.finale_lead_seconds)
+	# The guaranteed hunter (Endless, the map named by BossEventRules).
+	bosses.apply_hunter_policy(mode_policy.hunter_event, map.id if map != null else &"")
 	_apply_area_context(false)
 	_bind_encounters()
 	refresh_hud()
@@ -532,6 +566,14 @@ func _compose_controllers() -> void:
 	optional_boss.setup(flow, run_state, bosses, areas, cures, hud, get_elapsed_time, _summon_block_reason)
 	optional_boss.reward_committed.connect(_on_optional_boss_reward)
 
+	# THE HUNTER (scripts/boss/hunter_boss_controller.gd): its reward chest and
+	# its progression fact; the BossDirector owns the event itself.
+	hunter_boss = HunterBossController.new()
+	hunter_boss.name = "HunterBoss"
+	root.add_child(hunter_boss)
+	hunter_boss.setup(flow, bosses, hud, get_elapsed_time)
+	hunter_boss.victory_committed.connect(_on_hunter_victory)
+
 	discovery = DiscoveryController.new()
 	discovery.name = "Discovery"
 	root.add_child(discovery)
@@ -583,6 +625,7 @@ func _compose_controllers() -> void:
 		oasis.grant_blessing, oasis.blessings)
 	reward_chests.changed.connect(refresh_hud)
 	optional_boss.reward_chests = reward_chests
+	hunter_boss.reward_chests = reward_chests
 	if mode_policy.timed_events:
 		# Timed Survival's authored timeline, placed BEFORE the chests so the
 		# chest controller stays the last child (first interact receiver).
@@ -927,7 +970,7 @@ func _apply_gameplay_cursor() -> void:
 # ------------------------------------------------------------- run loop --
 
 func _physics_process(delta: float) -> void:
-	if not flow.is_playing():
+	if flow == null or not flow.is_playing():
 		return
 	cures.collect_touching()
 	if flow.is_playing():
@@ -971,7 +1014,7 @@ func _process(delta: float) -> void:
 func advance_frame(delta: float) -> void:
 	# One PLAYING frame of the run loop (see PER-FRAME ORDER). The debug
 	# fixture's clock jump calls this directly while the tree is paused.
-	if not flow.is_playing():
+	if flow == null or not flow.is_playing():
 		return
 	# A recovery queued behind another modal/travel must not lose its offer.
 	if _try_open_mutation():
@@ -1302,6 +1345,7 @@ func on_enemy_defeated(enemy: Node3D) -> void:
 	var carrier := false
 	var boss_kill := false
 	var optional_kill := false
+	var hunter_kill := false
 	var fallen_name := ""
 	var origin := player.global_position
 	if is_instance_valid(enemy):
@@ -1311,6 +1355,7 @@ func on_enemy_defeated(enemy: Node3D) -> void:
 		if boss_kill:
 			# Decided BEFORE the director is notified (it resets the event).
 			optional_kill = optional_boss.is_optional_kill(enemy)
+			hunter_kill = hunter_boss.is_hunter_kill(enemy)
 			fallen_name = String(bosses.get_event_display_name())
 		# The enemy reports its own (director-scaled, bounded) XP and its
 		# UNSCALED drop chance. One kill always counts as exactly one kill.
@@ -1357,6 +1402,15 @@ func on_enemy_defeated(enemy: Node3D) -> void:
 		boss_kills += 1
 		if progress_run != null:
 			progress_run.record_scheduled_boss(enemy.get_instance_id())
+		if hunter_kill:
+			# THE HUNTER (a scheduled event): its ONE special chest (level +
+			# this kill's earned Cure) and its progression fact, both inside
+			# HunterBossController.on_defeated; the generic boss chest is NOT
+			# requested (no second Cure). Endless continues.
+			hunter_boss.on_defeated(enemy, origin, reward_cures, fallen_name)
+			refresh_hud()
+			check_level_up()
+			return
 		var accepted: bool = bosses.on_boss_defeated(enemy, elapsed_time)
 		var chest_id := 0
 		if accepted and is_victory_due() and mode_policy.secured_finale:
@@ -1579,6 +1633,32 @@ func _on_optional_boss_reward(boss_id: StringName) -> void:
 		progress_run.record_milestone(ProgressMetrics.MILESTONE_OPTIONAL_BOSS, boss_id)
 
 
+func _on_hunter_victory(boss_id: StringName, event_token: int) -> void:
+	# The genuine hunter defeat: ProgressRun accepts it only for the SAME
+	# accepted scheduled-boss kill token and commits it IMMEDIATELY (the
+	# achievement and the Necropolis unlock are saved at the end of this
+	# frame, long before any result).
+	if progress_run != null:
+		progress_run.record_hunter_victory(event_token, boss_id)
+
+
+func _refuse_entry() -> void:
+	# RUN ENTRY GATE (see _enter_tree): no RunFlow, ProgressRun, controller,
+	# music or encounter exists. The scene stops processing, hides its UI and
+	# returns to the title on the next frame (never a fallback world).
+	process_mode = Node.PROCESS_MODE_DISABLED
+	game_ui.visible = false
+	push_warning("Arena: run entry refused (%s); returning to the title." % entry_refusal)
+	_leave_refused_entry.call_deferred()
+
+
+func _leave_refused_entry() -> void:
+	if not is_inside_tree():
+		return
+	get_tree().paused = false
+	get_tree().change_scene_to_file(TITLE_SCENE)
+
+
 func get_result_details() -> Dictionary:
 	# Frozen run facts for the result screen (and validation).
 	return {
@@ -1594,6 +1674,8 @@ func get_result_details() -> Dictionary:
 		"oasis_uses": oasis.get_use_count(),
 		# Optional-boss victories, kept OUT of bosses_defeated.
 		"optional_bosses_defeated": optional_boss.rewards_granted,
+		# The hunter (also one of bosses_defeated: a scheduled event).
+		"hunter_defeated": hunter_boss.victories > 0,
 		# Timed Survival: the finale kill secured the victory (SECURED FINALE).
 		"victory_secured": victory_secured,
 	}
@@ -1773,7 +1855,7 @@ func _apply_area_context(retarget_map: bool) -> void:
 	if retarget_map:
 		director.set_map(areas.get_map())
 	director.set_area_bounds(areas.get_bounds(), TravelController.AREA_SPAWN_MIN_PLAYER_DISTANCE)
-	bosses.set_area_context(areas.get_music_cue(), areas.get_bounds())
+	bosses.set_area_context(areas.get_music_cue(), areas.get_bounds(), areas.get_current_id())
 	oasis.set_area_presence(areas.is_oasis_allowed())
 	discovery.set_area_context(areas.get_current_id(), areas.get_bounds())
 	reward_chests.set_area_context(areas.get_current_id(), areas.get_bounds())

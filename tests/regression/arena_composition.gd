@@ -4,7 +4,7 @@ extends SceneTree
 # Arena composition regression: proves the WIRING and TEARDOWN of the split
 # run architecture with the real arena scene (not isolated models).
 #
-#   composition   nine controllers under one node (the reward-chest
+#   composition   thirteen controllers under one node (the reward-chest
 #                 controller, added by the reward-chest patch, LAST so it
 #                 receives the interact press first), one shared RunFlow,
 #                 every signal connected exactly once, default authored
@@ -136,12 +136,17 @@ func _test_composition() -> void:
 	# Unlockable Ultimates patch: the UltimateController, composed right after
 	# combat (intentional change 11 -> 12; it is composed even with NONE
 	# equipped because it also owns the active-combat / mastery clock).
-	check(controllers != null and controllers.get_child_count() == 12, "twelve controllers composed under one Controllers node")
+	# Gravebound Pursuer package: the HunterBossController (the hunter's ONE
+	# chest and its progression fact; the BossDirector owns the event),
+	# composed right after the optional boss (intentional change 12 -> 13).
+	check(controllers != null and controllers.get_child_count() == 13, "thirteen controllers composed under one Controllers node")
 	var modules: Array = [arena.combat, arena.ultimates, arena.cures, arena.shards, arena.resonance, arena.level_ups,
-		arena.mutation, arena.optional_boss, arena.discovery, arena.oasis, arena.travel, arena.reward_chests]
+		arena.mutation, arena.optional_boss, arena.hunter_boss, arena.discovery, arena.oasis, arena.travel, arena.reward_chests]
 	for module in modules:
 		check(is_instance_valid(module) and module.get_parent() == controllers, "controller %s is owned by Controllers" % module.name)
 		check(module.flow == arena.flow, "%s reads the single RunFlow" % module.name)
+	check(arena.hunter_boss.get_index() == arena.optional_boss.get_index() + 1 and arena.hunter_boss.reward_chests == arena.reward_chests
+		and arena.hunter_boss.victory_committed.get_connections().size() == 1, "the hunter controller follows the optional boss, wired once")
 	check(arena.ultimates.get_index() == arena.combat.get_index() + 1 and arena.ultimates.changed.get_connections().size() == 1
 		and arena.player.ultimate_requested.get_connections().size() == 1 and arena.player.trigger_fired.get_connections().size() == 1,
 		"the Ultimate controller follows combat and is wired once")

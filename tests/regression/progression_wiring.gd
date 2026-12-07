@@ -254,15 +254,18 @@ func _test_title_progress_screen() -> void:
 	check(screen.content_tab.has_focus(), "right moves to the Content tab")
 	await tap_pad(JOY_BUTTON_A)
 	check(int(screen.tab) == 1 and screen.content_tab.has_focus(), "Confirm shows Content and keeps focus on its tab")
-	check(screen.get_row_ids() == [&"character.gunslinger", &"character.scattergunner", &"character.desert_reaper", &"starting_map.desert_dunes"],
-		"Content lists every unlock rule")
+	# Gravebound Pursuer package (intentional): the registered FUTURE world
+	# Necropolis is a fifth, locked row (unlocked only by its achievement).
+	check(screen.get_row_ids() == [&"character.gunslinger", &"character.scattergunner", &"character.desert_reaper", &"starting_map.desert_dunes",
+		&"starting_map.necropolis"], "Content lists every unlock rule")
 	for index in range(4):
 		check(screen.get_row_text(index).contains("Available from the start"), "default access is stated (row %d)" % index)
 	check(screen.get_row_text(3).contains("Starting world: Desert Dunes"), "the starting world is named")
-	check(screen.summary_label.text == "Available content: 4 / 4", "content summary")
+	check(screen.get_row_text(4).contains("Locked. Requires: The Hunter Becomes the Hunted"), "the future world states its lock")
+	check(screen.summary_label.text == "Available content: 4 / 5", "content summary")
 	await tap_pad(JOY_BUTTON_DPAD_DOWN)
 	check(screen.rows[0].has_focus(), "focus is re-linked after switching tabs")
-	for step in range(4):
+	for step in range(5):
 		await tap_pad(JOY_BUTTON_DPAD_DOWN)
 	check(screen.back_button.has_focus(), "the last row leads to Back")
 	await tap_pad(JOY_BUTTON_B)

@@ -52,9 +52,29 @@ extends Resource
 @export var boss_live_cap: int = 36
 @export var rescue_reserved_slots: int = 1
 
+# THE HUNTER (Gravebound Pursuer package; see BossSchedule HUNTER RESERVATION)
+#   Map-1 ENDLESS only (hunter_map_id, RunModePolicy.hunter_event). At
+#   hunter_due_seconds of ACTIVE play the hunter becomes GUARANTEED due, once
+#   per run; the regular slot at hunter_replaces_slot (the nominal third, 900)
+#   is RESERVED for it and never starts the old boss. It starts only in
+#   hunter_area_id (the surface) and only when no other event/boss exists; a
+#   lost actor or an impossible spawn retries hunter_retry_seconds later, at
+#   most hunter_max_attempts starts, then the hunter is FAILED for the run
+#   (visible, no reward). A spawn that keeps failing for
+#   hunter_spawn_give_up_seconds of active play counts as one failed attempt.
+@export_group("Hunter")
+@export var hunter_due_seconds: float = 900.0
+@export var hunter_replaces_slot: float = 900.0
+@export var hunter_retry_seconds: float = 8.0
+@export var hunter_max_attempts: int = 3
+@export var hunter_spawn_give_up_seconds: float = 10.0
+@export var hunter_map_id: StringName = &"desert_dunes"
+@export var hunter_area_id: StringName = &"surface"
+
 # Absolute bounds.
 const HARD_MAX_BOSSES := 1
 const MIN_INTERVAL := 30.0
+const HARD_MAX_HUNTER_ATTEMPTS := 5
 
 
 func sanitized() -> BossEventRules:
@@ -70,6 +90,13 @@ func sanitized() -> BossEventRules:
 	# shipped cap so no data file names a value above it.
 	copy.boss_live_cap = clampi(boss_live_cap, 1, DirectorRules.SHIPPED_MAX_LIVE_ENEMIES)
 	copy.rescue_reserved_slots = clampi(rescue_reserved_slots, 0, 4)
+	copy.hunter_due_seconds = _finite_clamp(hunter_due_seconds, 1.0, 1000000.0, 900.0)
+	copy.hunter_replaces_slot = _finite_clamp(hunter_replaces_slot, 1.0, 1000000.0, 900.0)
+	copy.hunter_retry_seconds = _finite_clamp(hunter_retry_seconds, 1.0, 120.0, 8.0)
+	copy.hunter_max_attempts = clampi(hunter_max_attempts, 1, HARD_MAX_HUNTER_ATTEMPTS)
+	copy.hunter_spawn_give_up_seconds = _finite_clamp(hunter_spawn_give_up_seconds, 1.0, 60.0, 10.0)
+	copy.hunter_map_id = hunter_map_id
+	copy.hunter_area_id = hunter_area_id
 	return copy
 
 

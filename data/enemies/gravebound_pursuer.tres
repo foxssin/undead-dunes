@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="EnemyDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/definitions/enemy_definition.gd" id="1_enemy"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/gravebound_pursuer.tscn" id="2_scene"]
+
+[resource]
+script = ExtResource("1_enemy")
+id = &"gravebound_pursuer"
+display_name = "The Gravebound Pursuer"
+is_boss = true
+movement_speed = 3.2
+max_health = 900
+knockback_resistance = 0.95
+radius = 1.25
+height = 3.8
+color = Color(0.36, 0.33, 0.3, 1)
+xp_reward = 60
+cure_drop_chance = 1.0
+spawn_cost = 0.1
+max_alive = 1
+scene = ExtResource("2_scene")
+spawn_sound = &""
+spawn_sound_chance = 0.0
+hit_sound = &"boss_hit"
+death_sound = &"pursuer_death"
+body_shove_resistance = 1.0
+body_shove_max_speed = 0.0
+body_mass = 25.0

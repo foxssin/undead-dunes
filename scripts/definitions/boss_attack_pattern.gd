@@ -61,7 +61,15 @@ extends Resource
 # metres per second.
 # ---------------------------------------------------------------------------
 
-enum Kind { CHARGE, SLAM, VOLLEY }
+# GRAVEBOUND PURSUER ADDITIONS (appended; the shipped bosses never use them):
+#   CLEAVE (3) grave-blade sector, FURROW (4) staggered bone lane, RING (5)
+#   broken burial arcs. Their geometry, warnings and stagger are read from
+#   PursuerTuning (data/bosses/gravebound_pursuer_tuning.tres) by
+#   scripts/enemies/gravebound_pursuer.gd; this resource only carries the
+#   shared fields (id, weight, ranges, recovery, cooldown, sounds). For these
+#   kinds the parent boss keeps the body planted in ATTACK (the non-charge
+#   branch), so no new movement path exists.
+enum Kind { CHARGE, SLAM, VOLLEY, CLEAVE, FURROW, RING }
 
 @export var id: StringName = &"boss_charge"
 @export var display_name: String = "Charge"
