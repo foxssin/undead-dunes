@@ -233,9 +233,14 @@ func _render() -> void:
 	for index in range(15):
 		var title := LocText.tr_format("Level {level}", {"level": index + 1})
 		var reward := LocText.translate("Reward placeholder")
+		var granted_early := false
 		if index == 4 and _data.size() == 3:
 			reward = String(_data[2].reward_name)
-		var status := LocText.translate("Level reached") if index + 1 <= int(_mastery.level) else LocText.translate("Not reached")
+			# Mastery Pacing: a grant recorded under the former, faster curve
+			# stays unlocked although the recomputed level may now be lower.
+			granted_early = bool((_data[2] as Dictionary).get("unlocked", false))
+		var status := LocText.translate("Level reached") if index + 1 <= int(_mastery.level) \
+			else (LocText.translate("Unlocked") if granted_early else LocText.translate("Not reached"))
 		reward_labels[index].text = "%s\n%s\n%s" % [title, reward, status]
 		reward_cards[index].tooltip_text = reward_labels[index].text
 

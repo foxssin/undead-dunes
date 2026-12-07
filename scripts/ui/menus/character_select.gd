@@ -501,7 +501,8 @@ func _render_ultimates() -> void:
 		var tooltip := detail
 		if id != ULTIMATE_NONE and is_ultimate_locked(id):
 			tooltip += "\n" + LocText.translate(UltimateCatalog.description(id))
-		data.append({"id": id, "title": title, "detail": detail, "tooltip": tooltip, "reward_name": _ultimate_name(id)})
+		data.append({"id": id, "title": title, "detail": detail, "tooltip": tooltip, "reward_name": _ultimate_name(id),
+			"unlocked": id == ULTIMATE_NONE or not is_ultimate_locked(id)})
 	loadout_modal.call("configure", LocText.translate(definition.display_name), data, mastery, selected_ultimate)
 	ultimate_buttons.assign(loadout_modal.option_buttons)
 	mastery_label.text = LocText.tr_format("{ultimate} · Mastery level {level}",

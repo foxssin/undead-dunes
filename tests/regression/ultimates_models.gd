@@ -9,7 +9,8 @@ extends SceneTree
 #                never alias the shared table, EN/DE/PL texts present
 #   charge       90 active s, +0.25 s per kill up to 30 s per cycle, one
 #                charge max, consume starts a new cycle, invalid input ignored
-#   mastery      exactly 15 levels, round(100*(L-1)^1.65), boundaries, run XP
+#   mastery      exactly 15 levels, the explicit Mastery Pacing table
+#                (L2 100, L5 3000, L15 54300), boundaries, run XP
 #                caps (600 kills, 10 minutes, 3 bosses), qualified seconds
 #   unlocks      boss evidence (live set) and the Survival-win migration,
 #                the aggregate boss counter is NO evidence, level 5 for the
@@ -302,8 +303,12 @@ func _test_charge() -> void:
 
 func _test_mastery() -> void:
 	check(Mastery.MAX_LEVEL == 15, "exactly 15 mastery levels")
-	check(Mastery.threshold(1) == 0 and Mastery.threshold(2) == 100 and Mastery.threshold(3) == 314
-		and Mastery.threshold(5) == 985, "curve values L1 0, L2 100, L3 314, L5 985")
+	# Intentionally changed expectation (Mastery Pacing package): the former
+	# round(100*(L-1)^1.65) curve (L3 314, L5 985) became the explicit table
+	# below (L2 stays 100, L5 3000, L15 54300).
+	check(Mastery.threshold(1) == 0 and Mastery.threshold(2) == 100 and Mastery.threshold(3) == 700
+		and Mastery.threshold(5) == 3000, "curve values L1 0, L2 100, L3 700, L5 3000")
+	var expected_table := [0, 100, 700, 1700, 3000, 4800, 7300, 10500, 14400, 19000, 24400, 30600, 37600, 45500, 54300]
 	var previous := -1
 	var increasing := true
 	for level in range(1, 16):
@@ -311,12 +316,13 @@ func _test_mastery() -> void:
 		if value <= previous:
 			increasing = false
 		previous = value
-		check(value == roundi(100.0 * pow(float(level - 1), 1.65)) if level > 1 else value == 0, "threshold L%d" % level)
+		check(value == int(expected_table[level - 1]), "threshold L%d" % level)
 	check(increasing, "thresholds strictly increase")
 	check(Mastery.threshold(16) == Mastery.threshold(15) and Mastery.threshold(0) == 0, "levels clamp to 1..15")
 	check(Mastery.level_for_xp(0) == 1 and Mastery.level_for_xp(99) == 1 and Mastery.level_for_xp(100) == 2,
 		"level boundaries at 100 XP")
-	check(Mastery.level_for_xp(984) == 4 and Mastery.level_for_xp(985) == 5, "level 5 exactly at 985 XP")
+	check(Mastery.level_for_xp(2999) == 4 and Mastery.level_for_xp(3000) == 5, "level 5 exactly at 3000 XP")
+	check(Mastery.level_for_xp(985) == 3, "the former level-5 total (985 XP) is now level 3")
 	check(Mastery.level_for_xp(1000000000) == 15, "level never exceeds 15")
 	check(Mastery.run_xp(0, 0, 0) == 0, "an empty run earns nothing")
 	check(Mastery.run_xp(250, 0, 0) == 250, "one XP per valid direct kill")
@@ -328,8 +334,8 @@ func _test_mastery() -> void:
 	check(Mastery.run_xp(600, 600, 3) == Mastery.MAX_RUN_XP and Mastery.MAX_RUN_XP == 1000, "a run earns at most 1000 XP")
 	check(Mastery.run_xp(-5, -10, -1) == 0, "negative inputs earn nothing")
 	var view := Mastery.view(400)
-	check(int(view.level) == 3 and int(view.level_floor) == 314 and int(view.next_threshold) == 613 and not bool(view.at_max),
-		"view of 400 XP: level 3, next at 613")
+	check(int(view.level) == 2 and int(view.level_floor) == 100 and int(view.next_threshold) == 700 and not bool(view.at_max),
+		"view of 400 XP: level 2, next at 700")
 	var top := Mastery.view(Mastery.threshold(15) + 50)
 	check(bool(top.at_max) and int(top.level) == 15, "view at the top level")
 	check(Mastery.counter_key(&"gunslinger") == &"mastery_xp.gunslinger" and ProfileData.is_valid_key("mastery_xp.desert_reaper"),
@@ -366,10 +372,10 @@ func _test_unlocks() -> void:
 	check(Rules.is_unlocked(migrated, &"titan_scythe") and not Rules.is_unlocked(migrated, &"sun_lance"),
 		"a recorded Survival win of the Reaper unlocks Titan Scythe only")
 	check(_same_ids(Rules.evaluate(migrated), [&"titan_scythe"]), "the migrated grant is written once")
-	# Second option by mastery level 5 (985 XP).
+	# Second option by mastery level 5 (3000 XP since the Mastery Pacing package).
 	var mastery := ProfileData.create(local)
-	mastery.add_counter(Mastery.counter_key(&"scattergunner"), 984)
-	check(not Rules.is_unlocked(mastery, &"dragon_breath"), "984 XP (level 4) keeps Dragon Breath locked")
+	mastery.add_counter(Mastery.counter_key(&"scattergunner"), 2999)
+	check(not Rules.is_unlocked(mastery, &"dragon_breath"), "2999 XP (level 4) keeps Dragon Breath locked")
 	mastery.add_counter(Mastery.counter_key(&"scattergunner"), 1)
 	check(Rules.is_unlocked(mastery, &"dragon_breath") and not Rules.is_unlocked(mastery, &"crossfire"),
 		"level 5 unlocks Dragon Breath, not the boss option")
@@ -404,7 +410,9 @@ func _test_unlocks() -> void:
 
 func _test_persistence() -> void:
 	var profile := ProfileData.create(local)
-	profile.add_counter(&"mastery_xp.gunslinger", 1234)
+	# Intentionally changed expectation (Mastery Pacing): 3234 XP is level 5
+	# under the new table (1234 was level 5 under the former curve).
+	profile.add_counter(&"mastery_xp.gunslinger", 3234)
 	profile.add_counter(&"mastery_xp.desert_reaper", 17)
 	profile.add_to_set(Rules.BOSS_VICTORY_SET, &"gunslinger")
 	Rules.evaluate(profile)
@@ -416,7 +424,7 @@ func _test_persistence() -> void:
 	check(int(decoded.status) == ProfileCodec.Status.OK and copy != null and copy.equals(profile),
 		"mastery counters, the boss set and Ultimate grants round-trip exactly")
 	check(copy.has_unlock(&"ultimate.sun_lance") and copy.has_unlock(&"ultimate.gravity_core"),
-		"1234 XP (level 5) plus the boss victory: both Gunslinger grants persisted")
+		"3234 XP (level 5) plus the boss victory: both Gunslinger grants persisted")
 	check(copy.has_unlock(&"ultimate.future_option") and copy.get_counter(&"retired_metric") == 3,
 		"unknown ids from other versions are preserved")
 	check(int(decoded.version) == ProfileCodec.SCHEMA_VERSION and ProfileCodec.SCHEMA_VERSION == 1,
@@ -430,7 +438,8 @@ func _test_persistence() -> void:
 	check(int(foreign.status) == ProfileCodec.Status.FOREIGN_OWNER, "a foreign owner is refused")
 	var damaged := ProfileCodec.decode(text.left(int(text.length() * 0.5)), local)
 	check(int(damaged.status) == ProfileCodec.Status.INVALID and damaged.profile == null, "a truncated file yields no profile")
-	var tampered := text.replace("\"mastery_xp.gunslinger\": 1234", "\"mastery_xp.gunslinger\": -40")
+	var tampered := text.replace("\"mastery_xp.gunslinger\": 3234", "\"mastery_xp.gunslinger\": -40")
+	check(tampered != text, "the tamper fixture really replaced the stored counter")
 	var cleaned := ProfileCodec.decode(tampered, local)
 	check(int(cleaned.status) == ProfileCodec.Status.OK and (cleaned.profile as ProfileData).get_counter(&"mastery_xp.gunslinger") == 0
 		and int(cleaned.rejected) >= 1, "a negative mastery counter is dropped, not trusted")
@@ -565,17 +574,34 @@ func _test_service() -> void:
 		run.record_kill(&"walker", 1000 + token, true)
 	run.record_qualified_seconds(600)
 	check(int(gp.get_mastery_view(&"gunslinger").xp) == 800, "600 kills + 10 minutes + 1 boss = 800 XP checkpointed")
-	check(not bool(gp.is_ultimate_unlocked(&"gravity_core")), "800 XP (level 4) keeps Gravity Core locked")
+	# Intentionally changed expectation (Mastery Pacing): level 5 needs 3000 XP
+	# (formerly 985, reached by 185 kills of a second run).
+	check(not bool(gp.is_ultimate_unlocked(&"gravity_core")) and int(gp.get_mastery_view(&"gunslinger").level) == 3,
+		"800 XP (level 3) keeps Gravity Core locked")
 	run.finish({"victory": false, "kills": run.runtime_kills, "bosses_defeated": 1, "elapsed": 700.0})
 	check(int(gp.get_mastery_view(&"gunslinger").xp) == 800, "the result adds nothing twice")
+	for run_index in range(2):
+		var capped: ProgressRun = gp.begin_run({"character_id": &"gunslinger", "mode": &"endless", "eligible": true})
+		for token in range(600):
+			capped.record_kill(&"walker", 20000 + token, true)
+		capped.record_qualified_seconds(600)
+		for boss in range(3):
+			capped.record_kill(&"dune_abomination", 30000 + boss, true)
+			capped.record_scheduled_boss(30000 + boss)
+		check(capped.mastery_xp() == Mastery.MAX_RUN_XP, "capped run %d earns exactly 1000 XP" % (run_index + 2))
+		capped.finish({"victory": true, "kills": capped.runtime_kills, "bosses_defeated": 3, "elapsed": 900.0})
+	check(int(gp.get_mastery_view(&"gunslinger").xp) == 2800 and not bool(gp.is_ultimate_unlocked(&"gravity_core")),
+		"2800 XP after three runs (level 4): still locked, no early grant")
 	var second: ProgressRun = gp.begin_run({"character_id": &"gunslinger", "mode": &"endless", "eligible": true})
-	for token in range(185):
+	for token in range(199):
 		second.record_kill(&"walker", 5000 + token, true)
+	check(not bool(gp.is_ultimate_unlocked(&"gravity_core")), "2999 XP: one short of level 5")
+	second.record_kill(&"walker", 5199, true)
 	check(int(gp.get_mastery_view(&"gunslinger").level) == 5 and bool(gp.is_ultimate_unlocked(&"gravity_core")),
-		"985 XP across runs: level 5 unlocks Gravity Core")
+		"3000 XP across four runs: level 5 unlocks Gravity Core")
 	check(unlocked_ids.count(&"ultimate.gravity_core") == 1, "the second unlock is announced once")
 	second.abandon()
-	check(int(gp.get_mastery_view(&"gunslinger").xp) == 985, "abandoning keeps the checkpointed XP and adds nothing")
+	check(int(gp.get_mastery_view(&"gunslinger").xp) == 3000, "abandoning keeps the checkpointed XP and adds nothing")
 	# A tainted run never unlocks or earns.
 	var tainted: ProgressRun = gp.begin_run({"character_id": &"desert_reaper", "eligible": false, "taint_reason": "debug_fixture"})
 	tainted.record_kill(&"dune_abomination", 777, true)

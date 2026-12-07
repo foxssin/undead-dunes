@@ -18,11 +18,22 @@ extends RefCounted
 # character) is honoured too. The global aggregate counter
 # "scheduled_bosses_defeated" is NEVER used: it does not say which character
 # won, so it is no proof for any one character.
-# SECOND OPTION: mastery level >= UltimateCatalog.SECOND_UNLOCK_LEVEL.
+# SECOND OPTION: mastery level >= UltimateCatalog.SECOND_UNLOCK_LEVEL (the
+# level derived from the CURRENT MasteryRules table).
 #
 # is_unlocked() answers from the grant OR the live rule, so evidence that
 # exists before its grant was written (a migrated profile) is still honoured
 # without a load-time write. evaluate() records the grants (once).
+#
+# MASTERY PACING (curve change, MasteryRules.THRESHOLDS; L5 985 -> 3000 XP):
+# a recorded "ultimate.<id>" grant is authoritative and NEVER revoked, even
+# when the derived level of the unchanged XP counter is now below 5. No
+# compatibility migration exists and none is needed: every shipped build
+# added mastery XP and evaluated the grants in the same accepted change
+# (GameProgress._after_change) before any save, so no saved profile holds
+# old-curve level-5 XP without its recorded grant. XP without a recorded
+# grant (old or new) is judged by the CURRENT table only; there is no
+# old-threshold fallback for any XP.
 #
 # MASTERY CHECKPOINTS (apply_runtime): runs publish their CUMULATIVE run XP;
 # only the positive delta over the service's per-run watermark is added, so

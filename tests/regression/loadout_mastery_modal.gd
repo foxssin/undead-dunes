@@ -151,14 +151,16 @@ func run() -> void:
 		check(not active_menu.loadout_modal.visible, "controller Back closes")
 		var character_id: StringName = [&"gunslinger", &"desert_reaper", &"scattergunner"][character]
 		gp.get_profile().add_to_set(&"boss_victory_characters", character_id)
-		gp.get_profile().add_counter(StringName("mastery_xp." + String(character_id)), 985)
+		# Intentionally changed expectation (Mastery Pacing): level 5 is 3000 XP
+		# (formerly 985).
+		gp.get_profile().add_counter(StringName("mastery_xp." + String(character_id)), 3000)
 		active_menu.call("_rebuild_ultimates")
 		active_menu.call("_open_loadout")
 		active_menu.loadout_modal.option_buttons[1].emit_signal("pressed")
 		check(session.get_ultimate(character) == active_menu.ultimate_ids[1], "boss-unlocked option equips through real validation")
 		active_menu.loadout_modal.option_buttons[2].emit_signal("pressed")
 		check(session.get_ultimate(character) == active_menu.ultimate_ids[2], "level-5 option equips through real validation")
-		check(int(active_menu.loadout_modal.xp_bar.value) == 985, "progress bar uses actual profile XP")
+		check(int(active_menu.loadout_modal.xp_bar.value) == 3000, "progress bar uses actual profile XP")
 		active_menu.loadout_modal.option_buttons[0].emit_signal("pressed")
 		check(session.get_ultimate(character) == &"", "No Ultimate stays a valid explicit choice")
 		active_menu.call("_close_loadout")

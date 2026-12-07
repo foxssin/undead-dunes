@@ -227,8 +227,10 @@ func _select_scene(locale: String, size: Vector2i) -> void:
 		"%s: the focused locked option shows its lock state first" % name)
 	check(info.contains("5"), "%s: the hint names mastery level 5 (%s)" % [name, info.replace("\n", " | ")])
 	check(String(dialog.option_labels[2].text).contains(LocText.translate("Gravity Core")), "%s: the locked option is labelled" % name)
-	check(String(dialog.mastery_label.text).begins_with(LocText.tr_format("Mastery level {level} / {max}", {"level": 3, "max": 15}))
-		and not String(dialog.mastery_label.text).contains("{"), "%s: 420 XP shows mastery level 3 / 15 (%s)" % [name, dialog.mastery_label.text])
+	# Intentionally changed expectation (Mastery Pacing): 420 XP is level 2 of
+	# the new table (L3 700); it was level 3 on the retired curve (L3 314).
+	check(String(dialog.mastery_label.text).begins_with(LocText.tr_format("Mastery level {level} / {max}", {"level": 2, "max": 15}))
+		and not String(dialog.mastery_label.text).contains("{"), "%s: 420 XP shows mastery level 2 / 15 (%s)" % [name, dialog.mastery_label.text])
 	check(inside(dialog.panel), "%s: the modal lies inside the visible rect" % name)
 	for button in select.ultimate_buttons:
 		check(inside(button), "%s: option %s inside the visible rect" % [name, String(button.name)])

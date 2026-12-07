@@ -52,6 +52,20 @@ Four suites cover the Ultimates patch (details: `docs/ULTIMATES.md`). All take t
 
 Intentionally changed expectations elsewhere (commented in the suites): `regression/arena_composition.gd` now expects twelve controllers (the `UltimateController` right after combat, wired once, NONE on a fresh profile), and `validation/presentation_validation.gd` expects a character card's Down neighbour to be the selected loadout option, which leads down to Play.
 
+## Mastery Pacing
+
+`regression/mastery_pacing.gd` covers the slower mastery curve (`MasteryRules.THRESHOLDS`: L2 100, L5 3000, L15 54300) and its preservation policy (details: `docs/ULTIMATES.md`). Same lease/SHA-256/section conventions as the Ultimates suites; every profile store is an in-memory `MemoryProfileStore`.
+
+```
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/mastery_pacing.gd
+```
+
+| Suite | Sections (minimum checks) | Summary |
+|---|---|---|
+| `regression/mastery_pacing.gd` (pure curve and sample runs through real `ProgressRun` + `UltimateCombatActivity`, real `GameProgress` restarts, the real loadout modal in EN/DE/PL at 1280x720 and 640x480, real arenas; prints `PACING ESTIMATE` lines, which are derived estimates, not telemetry) | curve 80, pacing 50, policy 30, service 42, menu 60, arena 24 | `MASTERY PACING checks=N failures=0 sections=6/6` |
+
+Intentionally changed expectations (commented in the suites): `regression/ultimates_models.gd` (the new table, 985 XP is level 3, level 5 at 3000 XP after four runs, the persistence fixture uses 3234 XP), `regression/loadout_mastery_modal.gd` (3000 XP for level 5), `visual/ultimates_visual.gd` (420 XP now shows level 2 / 15). Fixtures that seed level 5 through `Mastery.threshold(Catalog.SECOND_UNLOCK_LEVEL)` follow the table automatically.
+
 Persistence recovery edge cases are covered by
 `tests/regression/progression_recovery_edges.gd`: after an interrupted save,
 a second failed or altered write must retain the latest verified temporary

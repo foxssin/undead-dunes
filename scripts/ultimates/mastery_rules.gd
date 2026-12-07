@@ -5,8 +5,18 @@ extends RefCounted
 # Pure, preloaded, no autoload identifiers. No skins, no stat bonuses: the
 # only consumer today is the second Ultimate unlock at level 5.
 #
-# CURVE (provisional): exactly MAX_LEVEL = 15 levels. Level 1 at 0 XP; the
-# TOTAL XP for level L (2..15) is round(100 * (L - 1)^1.65).
+# CURVE (Mastery Pacing package, prototype values): exactly MAX_LEVEL = 15
+# levels from the explicit TOTAL-XP table THRESHOLDS (index 0 = level 1):
+#   L1 0, L2 100, L3 700, L4 1700, L5 3000, L6 4800, L7 7300, L8 10500,
+#   L9 14400, L10 19000, L11 24400, L12 30600, L13 37600, L14 45500, L15 54300
+# Per-level steps (100, 600, 1000, 1300, 1800, 2500, 3200, 3900, 4600, 5400,
+# 6200, 7000, 7900, 8800) never shrink. With MAX_RUN_XP = 1000, level 5 (the
+# second Ultimate) needs at least 3 capped runs (about 3-5 substantial runs);
+# level 15 needs at least 55 capped runs.
+# The former curve round(100 * (L - 1)^1.65) (L5 at 985 XP) is retired. The
+# stored XP counter is unchanged; only the DERIVED level follows this table.
+# Ultimate grants already recorded in the profile are never revoked (see
+# UltimateRules); XP without a recorded grant is judged by this table only.
 #
 # PERFORMANCE XP OF ONE RUN (provisional, every input bounded):
 #   min(600, valid direct weapon kills)
@@ -26,8 +36,9 @@ extends RefCounted
 # ---------------------------------------------------------------------------
 
 const MAX_LEVEL := 15
-const CURVE_BASE := 100.0
-const CURVE_EXPONENT := 1.65
+# TOTAL XP per level (index = level - 1). Exactly MAX_LEVEL entries.
+const THRESHOLDS: Array[int] = [0, 100, 700, 1700, 3000, 4800, 7300, 10500, 14400, 19000, 24400, 30600,
+	37600, 45500, 54300]
 const KILL_XP_CAP := 600
 const MINUTE_XP := 10
 const MINUTE_CAP := 10
@@ -42,12 +53,12 @@ const COUNTER_PREFIX := "mastery_xp."
 static func threshold(level: int) -> int:
 	# TOTAL XP needed for `level` (1 -> 0). Levels above MAX_LEVEL clamp.
 	var clamped := clampi(level, 1, MAX_LEVEL)
-	if clamped <= 1:
-		return 0
-	return roundi(CURVE_BASE * pow(float(clamped - 1), CURVE_EXPONENT))
+	return THRESHOLDS[clamped - 1]
 
 
 static func level_for_xp(xp: int) -> int:
+	# Negative (never stored) and huge (up to ProfileData.MAX_VALUE) totals are
+	# safe: the scan only compares against the bounded table.
 	var level := 1
 	for candidate in range(2, MAX_LEVEL + 1):
 		if xp >= threshold(candidate):

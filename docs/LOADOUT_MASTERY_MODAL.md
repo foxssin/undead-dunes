@@ -18,7 +18,11 @@ The right column shows real mastery XP and a horizontal reward carousel with
 all 15 levels. Keyboard/controller focus follows cards into view; arrows and
 the scrollbar also navigate the strip. Level 5 names the character's actual
 second Ultimate. Other unspecified rewards explicitly remain placeholders.
-Reaching a level is not presented as an invented reward grant.
+Reaching a level is not presented as an invented reward grant. Level bands and
+the bar follow `MasteryRules.THRESHOLDS` (Mastery Pacing: L5 at 3000 XP). A
+level-5 Ultimate whose grant was recorded under the retired, faster curve stays
+equippable and its level-5 card reads "Unlocked" even when the recomputed level
+is below 5 (otherwise "Level reached" / "Not reached").
 
 **Mastery stat bonuses** is shown disabled and OFF with an explanation: no
 permanent stat rewards exist yet. This is intentionally not an active setting

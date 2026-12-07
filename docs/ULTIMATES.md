@@ -30,7 +30,13 @@ Last Harvest is the only Ultimate that grants protection (user-authorised playte
 
 ## Mastery and persistence
 
-There are exactly 15 derived mastery levels per character. Level 1 needs zero XP; level L needs `round(100 * (L - 1)^1.65)` total XP. The first option unlocks on a verified regular boss victory with that character; the second unlocks at level 5 (985 XP). Verified historical Survival victories count as character-specific boss evidence. Unattributed global boss totals do not.
+There are exactly 15 derived mastery levels per character, read from the explicit total-XP table `MasteryRules.THRESHOLDS` (Mastery Pacing package, prototype values):
+
+| Level | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Total XP | 0 | 100 | 700 | 1700 | 3000 | 4800 | 7300 | 10500 | 14400 | 19000 | 24400 | 30600 | 37600 | 45500 | 54300 |
+
+The former curve `round(100 * (L - 1)^1.65)` (level 5 at 985 XP) is retired. The stored XP counter is unchanged; only the derived level follows the new table, so a displayed level can be lower than before. A recorded `ultimate.<id>` grant is never revoked. XP without a recorded grant is judged by the current table only (no old-threshold fallback). The first option unlocks on a verified regular boss victory with that character; the second unlocks at level 5 (3000 XP). Verified historical Survival victories count as character-specific boss evidence. Unattributed global boss totals do not.
 
 Run XP is capped at 600 valid direct weapon kills, ten qualified combat minutes at 10 XP each, and three regular boss victories at 100 XP each. Lost runs keep earned XP. Qualified time is only the overlap of active time with the ten-second window after a qualifying direct weapon hit; long frames cannot over-credit the boundary.
 

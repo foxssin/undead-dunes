@@ -224,7 +224,8 @@ func fresh_profile() -> void:
 
 func unlock(ultimate_id: StringName) -> void:
 	# The REAL rule data of the lease profile: a boss victory for the first
-	# option, 985 mastery XP (level 5) for the second.
+	# option, the level-5 mastery XP of the current table (3000 since the
+	# Mastery Pacing package) for the second.
 	var profile: ProfileData = gp.get_profile()
 	var character_id := Catalog.character_of(ultimate_id)
 	if Catalog.unlock_rule(ultimate_id) == Catalog.UNLOCK_BOSS:

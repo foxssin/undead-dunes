@@ -637,7 +637,7 @@ priority work as for the normal boss.
 
 D is the character's normal weapon budget of one trigger or swing at activation (Shotgun: the whole volley, never per pellet).
 
-**Mastery (minimal foundation).** 15 levels per character; level L needs round(100 * (L - 1)^1.65) total XP (L2 100, L5 985). A run earns min(600, valid direct weapon kills) + 10 per full qualified active minute (max 10) + 100 per regular boss victory (max 3). Qualified time needs a direct weapon hit within the last 10 active seconds. Lost runs earn XP too. XP is checkpointed live (like kill statistics) and never counted twice. No skins and no stat bonuses.
+**Mastery (minimal foundation).** 15 levels per character from an explicit total-XP table (Mastery Pacing package: L2 100, L3 700, L4 1700, L5 3000, ... L15 54300; see docs/ULTIMATES.md). The former curve round(100 * (L - 1)^1.65) (L5 985) is retired; stored XP is unchanged and already recorded Ultimate grants are never revoked. A run earns min(600, valid direct weapon kills) + 10 per full qualified active minute (max 10) + 100 per regular boss victory (max 3). Qualified time needs a direct weapon hit within the last 10 active seconds. Lost runs earn XP too. XP is checkpointed live (like kill statistics) and never counted twice. No skins and no stat bonuses.
 
 **Ultimate kills.** They are real kills (count, XP shard, drops, achievements, once), but never charge an Ultimate, never earn mastery kill XP, and never trigger Soul Harvest, Bleeding Edge spread, Powder Mark blasts, Shrapnel or Heavy Impact.
 
