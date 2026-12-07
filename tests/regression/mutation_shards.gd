@@ -67,6 +67,7 @@ const FLOW_SECURED := 10
 const TRIAL_WAVE := 2
 const TRIAL_COMPLETE := 4
 const STEP := 0.05
+const Sources := preload("res://scripts/combat/damage_source.gd")
 const HIGH_LEVEL := 5000
 
 var checks := 0
@@ -119,6 +120,7 @@ func run() -> void:
 	_test_model_areas_and_sweeps()
 	await _test_composition()
 	await _test_kills_drop_at_death_position()
+	await _test_late_scattergunner_saturation()
 	await _test_retirement_never_rewards()
 	await _test_pickup_and_freeze()
 	await _test_large_values_and_reentrancy()
@@ -504,8 +506,9 @@ func _test_model_saturation() -> void:
 	var oldest: int = model.area_ids(&"surface")[0]
 	var before := int(model.get_record(oldest).xp)
 	model.drop(&"surface", Vector3(500.0, 0.0, 500.0), 9)
-	check(int(model.get_record(oldest).xp) == before + 9 and model.live_count() == cap,
-		"a far drop at the cap joins the oldest shard of its area")
+	check(int(model.get_record(oldest).xp) == before + 9 and model.live_count() == cap
+		and model.get_record(oldest).pos == Vector3(500.0, 0.0, 500.0),
+		"a far drop reuses the oldest ground shard AT the new death position")
 	check(model.drop(&"cistern", Vector3.ZERO, 2) > 0 and model.area_count(&"cistern") == 1, "the cap is per area")
 	var moved := model.collect_all()
 	check(moved == expected + 11 and model.live_count() == 0 and model.owed == expected + 11 and model.is_conserved(),
@@ -653,6 +656,47 @@ func _test_kills_drop_at_death_position() -> void:
 	check(model.live_count() == 8 and not pile.is_empty() and int(pile.xp) == 9 and int(pile.drops) == 2
 		and MutationShardModel.tier_of(int(pile.xp)) == 1, "neighbouring deaths merge into one larger shard with the exact sum")
 	check(arena.run_state.total_xp == xp and model.is_conserved(), "nothing was paid by dropping")
+	await to_title()
+
+
+func _test_late_scattergunner_saturation() -> void:
+	gp.get_profile().add_to_set(&"boss_victory_characters", &"scattergunner")
+	session.set_ultimate(2, &"crossfire")
+	var arena: Node = await new_arena(2)
+	paused = true
+	arena.elapsed_time = 610.0
+	arena.run_state.level = HIGH_LEVEL
+	arena.run_state.insight.set_rank(2)
+	for id: StringName in [&"shrapnel_charge", &"fast_pump", &"extra_pellets", &"tight_choke", &"stopping_power"]:
+		check(arena.player.apply_upgrade(id), "late Shotgunner equips %s" % id)
+	check(arena.player.upgrades.get_selected_count() == 5, "reported five-skill loadout is full")
+	check(arena.ultimate_loadout == &"crossfire", "reported Crossfire loadout is equipped")
+	arena.ultimates.charge.add_active_time(90.0)
+	check(arena.ultimates.request_activation(), "Crossfire is active during the late kill")
+	var model: MutationShardModel = arena.shards.model
+	var start: Vector3 = arena.player.global_position
+	for index in range(160):
+		arena.shards.drop(start + Vector3(-30.0 + (index % 16) * 3.0, 0, 20.0 + floorf(float(index) / 16.0) * 3.0), 2)
+	check(model.area_count(&"surface") == 160, "late Endless fixture fills the unchanged shard cap")
+	var point := start + Vector3(5, 0, -5)
+	var victim := walker_at(arena, point, {"xp_reward": 7})
+	var kills: int = arena.kill_count
+	var before := model.dropped_total
+	emerge(victim)
+	victim.call("take_attributed_hit", float(victim.health) + 1.0, Sources.ULTIMATE)
+	# ULTIMATE classification uses the same accepted kill/drop pipeline.
+	check(arena.kill_count == kills + 1 and model.dropped_total == before + 7,
+		"after minute 10 / Insight 2 an Ultimate kill still drops exact XP")
+	var record := record_at(model, victim.global_position)
+	check(not record.is_empty() and int(record.xp) >= 7 and model.live_count() == 160,
+		"the kill has a collectible shard at its own position despite saturation")
+	arena.shards.call("_refresh_visuals")
+	check(arena.shards.visible_count() > 0, "the real MultiMesh controller still draws nearby crystals")
+	arena.player.global_position = victim.global_position
+	var total: int = arena.run_state.total_xp
+	for step in range(10):
+		arena.shards.advance(0.05)
+	check(arena.run_state.total_xp > total and model.is_conserved(), "the nearby overflow crystal pays XP through real RunState")
 	await to_title()
 
 

@@ -813,8 +813,8 @@ func _test_quest_model_trail() -> void:
 		"rank 3 early never skips the strict sequence")
 	check(quest.record_placement(&"trace_1", Vector3(0, 0, 0), 1) and not quest.record_placement(&"trace_1", Vector3(5, 0, 5), 1),
 		"a placement is frozen once")
-	var done := quest.complete_station(&"trace_1", 1, 10)
-	check(bool(done.ok) and StringName(done.reward) == &"" and quest.segment_state() == InsightQuestState.Segment.HEADING,
+	var completion := quest.complete_station(&"trace_1", 1, 10)
+	check(bool(completion.ok) and StringName(completion.reward) == &"" and quest.segment_state() == InsightQuestState.Segment.HEADING,
 		"trace 1 opens a HEADING segment and pays nothing")
 	check(not bool(quest.complete_station(&"trace_1", 1, 10).ok), "a completed station cannot complete again")
 	# Progress before the heading is frozen never counts.
@@ -1586,6 +1586,15 @@ func _test_real_scheduled_boss_chest() -> void:
 	check(await press_card(arena, INSIGHT_CARD), "the Insight card is chosen through the real menu")
 	check(state.insight.get_rank() == rank_second + 1 and upgrades.get_selected_count() == 5 and upgrades.is_eligible(MASTERY)
 		and state.pending_level_ups == 0, "Insight +1 from the boss chest; no sixth skill; Mastery stays unlocked")
+	var dropped_before: int = arena.shards.model.dropped_total
+	var kills_before: int = arena.kill_count
+	var victim: Node3D = arena.director.spawn_definition(load("res://data/enemies/walker.tres") as EnemyDefinition,
+		{"xp_reward": 3}, arena.player.global_position + Vector3(8, 0, 8))
+	if require(victim != null, "post-second-boss XP probe spawned"):
+		victim.set_physics_process(false)
+		victim.call("take_hit", float(victim.health) + 1.0)
+		check(arena.kill_count == kills_before + 1 and arena.shards.model.dropped_total == dropped_before + 3,
+			"choosing Insight from the second real boss chest does not disable XP drops")
 	await resolve_ordinary(arena)
 	paused = false
 	done("scheduled_boss")

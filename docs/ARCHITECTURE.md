@@ -335,3 +335,26 @@ Historical package and handoff reports stay local evidence.
 ### Ultimate eligibility and cancellation boundaries
 
 See [ULTIMATES.md](ULTIMATES.md) for the complete prototype contract. `CombatController.mastery_direct_hits` counts qualifying regular targets separately from all direct-hit diagnostics; `DamageSource.is_mastery_target` governs both that count and kill eligibility. Spawn owners mark optional/debug actors before publishing them. `UltimateCombatActivity` credits only the overlap with its ten-second window. Gravity Core tracks both selected targets and this step's pending offers, so changing target sets cannot leave a pull after cancellation. Immune Dragon Breath targets still age their burns; skipped ticks never replay. Last Harvest natural completion releases its owned trails as well as the dash mutex.
+
+
+## Late Endless XP saturation
+
+
+Each area keeps at most 160 shard records. Close drops still merge using the
+existing spatial buckets. When the pool is full and no nearby ground record
+exists, the oldest ground shard is reused at the new death position, carrying
+its old XP plus the new reward. This makes later kills visibly collectible
+where combat continues instead of depositing their XP into a distant old pile.
+
+The fallback examines at most 160 records. It changes no spawn/population cap,
+reward amount, pickup radius, bonus calculation or progression rule. In-flight
+ATTRACT/SWEEP records are never relocated or restarted: if every record is in
+flight, the new XP joins the oldest existing flight and arrives with it.
+
+Regression coverage: `tests/regression/endless_xp_saturation.gd` reproduces the
+remote saturated pool and verifies local pickup, exact XP and unchanged flight
+ownership. `mutation_shards.gd` also checks the real Scattergunner arena after
+minute 10, Insight 2, five skills including Shrapnel Charge, and active Crossfire.
+`insight_rework.gd` checks that choosing Insight from the second genuine boss
+chest still permits subsequent kill XP. The isolated pool failure is not proof
+of the live run's exact state; the live run is not inspected or modified.

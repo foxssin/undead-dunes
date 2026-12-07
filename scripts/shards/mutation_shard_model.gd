@@ -28,12 +28,14 @@ extends RefCounted
 #   most `max_grants` chunks per call (bounded work, nothing lost or doubled).
 #   There is no expiry: a living run never loses ground XP.
 #
-# MERGING AND BOUNDS (no unbounded growth, no full scans per drop)
+# MERGING AND BOUNDS (bounded spatial queries and a fixed-cap fallback)
 #   A drop within MERGE_RADIUS of a GROUND record of the same area adds its XP
 #   to that record (nearest wins; 3x3 bucket cells of CELL_SIZE). At
 #   MAX_RECORDS_PER_AREA records the drop is AGGREGATED instead: into the
 #   nearest GROUND record within AGGREGATE_CELLS (5x5 cells), else into the
-#   area's oldest record (any state: it is collected with the extra XP). The
+#   oldest GROUND record is moved to the new death position with all its XP.
+#   This fallback inspects at most the fixed area cap. If all records fly,
+#   extra XP joins the oldest flight without resetting it. The
 #   record count per area never exceeds the cap; total records are bounded by
 #   cap x areas (areas are finite authored data: two shipped).
 #
@@ -251,6 +253,23 @@ func drop(area: StringName, point: Vector3, xp: int) -> int:
 		return target
 	if area_count(area) >= MAX_RECORDS_PER_AREA:
 		target = _nearest_ground(area, point, CELL_SIZE * float(AGGREGATE_CELLS) + CELL_SIZE, AGGREGATE_CELLS)
+		if target <= 0:
+			# A saturated field must still present XP where the player is
+			# fighting. Reuse an old ground record at this death point instead
+			# of silently adding every later kill to a distant old shard.
+			# Scan is bounded by the unchanged 160-record area pool. Never
+			# interrupt ATTRACT/SWEEP: if all records fly, XP rides the oldest
+			# existing flight and is paid on its normal completion.
+			for candidate: int in area_ids(area):
+				var existing: Dictionary = _records[candidate]
+				if int(existing.state) != State.GROUND:
+					continue
+				target = candidate
+				_bucket_remove(existing)
+				existing.pos = point
+				existing.home = point
+				_bucket_add(existing)
+				break
 		if target <= 0:
 			target = int(area_ids(area)[0])
 		_add_xp(target, xp)
