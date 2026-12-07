@@ -92,11 +92,8 @@ texture_margin_top = 20.0
 texture_margin_right = 120.0
 texture_margin_bottom = 20.0
 
-[sub_resource type="CompressedTexture2D" id="CompressedTexture2D_sbxqa"]
-load_path = "res://.godot/imported/normal.png-19ce9039f2ee10a80e6608fd764262d7.ctex"
-
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_4debq"]
-texture = SubResource("CompressedTexture2D_sbxqa")
+texture = ExtResource("4_brub2")
 texture_margin_left = 120.0
 texture_margin_top = 20.0
 texture_margin_right = 120.0
@@ -130,11 +127,8 @@ texture_margin_top = 20.0
 texture_margin_right = 120.0
 texture_margin_bottom = 20.0
 
-[sub_resource type="CompressedTexture2D" id="CompressedTexture2D_4i503"]
-load_path = "res://.godot/imported/normal.png-19ce9039f2ee10a80e6608fd764262d7.ctex"
-
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_pjvtt"]
-texture = SubResource("CompressedTexture2D_4i503")
+texture = ExtResource("4_brub2")
 texture_margin_left = 120.0
 texture_margin_top = 20.0
 texture_margin_right = 120.0
