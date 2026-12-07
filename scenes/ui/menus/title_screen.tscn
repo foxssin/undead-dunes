@@ -2,6 +2,18 @@
 
 [ext_resource type="Script" uid="uid://duu1aukjqmibm" path="res://scripts/ui/menus/title_screen.gd" id="1"]
 [ext_resource type="Texture2D" uid="uid://csxafcdrqns5l" path="res://assets/tiles/desert_floor_01.png" id="2"]
+[ext_resource type="FontFile" uid="uid://dl7bkvtfwsosf" path="res://assets/fonts/PressStart2P-Regular.ttf" id="3_645wu"]
+[ext_resource type="FontFile" uid="uid://popxc302llmj" path="res://assets/fonts/Silkscreen-Regular.ttf" id="3_djnsw"]
+[ext_resource type="Texture2D" uid="uid://dih7lulwiksok" path="res://assets/ui/title_screen/buttons/button01/normal.png" id="4_brub2"]
+[ext_resource type="Texture2D" uid="uid://cu0cwa1gq4tru" path="res://assets/ui/title_screen/buttons/button01/pressed.png" id="5_gexb6"]
+[ext_resource type="Texture2D" uid="uid://ct2sa7ofnv53s" path="res://assets/ui/title_screen/buttons/button01/hover.png" id="6_djnsw"]
+[ext_resource type="Texture2D" uid="uid://bucurmvwfotph" path="res://assets/ui/title_screen/buttons/button01/disabled.png" id="7_rxhva"]
+[ext_resource type="Texture2D" uid="uid://byq272fc3r7ex" path="res://assets/ui/title_screen/buttons/button02/normal.png" id="8_de8t5"]
+[ext_resource type="Texture2D" uid="uid://cgdof8dimw2tb" path="res://assets/ui/title_screen/buttons/button02/pressed.png" id="9_8ft4l"]
+[ext_resource type="Texture2D" uid="uid://d4fvby21xwd3c" path="res://assets/ui/title_screen/buttons/button02/hover.png" id="10_cpxcc"]
+[ext_resource type="Texture2D" uid="uid://vmhwgu1gibxy" path="res://assets/ui/title_screen/buttons/button02/disabled.png" id="11_xoclg"]
+[ext_resource type="Texture2D" uid="uid://bb47fi08i3jc7" path="res://assets/ui/title_screen/buttons/indicator/indicatorLeft.png" id="15_de8t5"]
+[ext_resource type="Texture2D" uid="uid://baxc4ovrtolgo" path="res://assets/ui/title_screen/buttons/indicator/indicatorRight.png" id="16_8ft4l"]
 [ext_resource type="PackedScene" path="res://scenes/ui/menus/audio_options.tscn" id="options_modal"]
 [ext_resource type="PackedScene" path="res://scenes/ui/progression/progress_screen.tscn" id="progress_modal"]
 
@@ -45,7 +57,154 @@ colors = PackedColorArray(0.13, 0.09, 0.12, 1, 0.53, 0.27, 0.15, 1)
 gradient = SubResource("Gradient_sunset")
 fill_to = Vector2(1, 1)
 
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_nmksv"]
+texture = ExtResource("4_brub2")
+texture_margin_left = 120.0
+texture_margin_top = 20.0
+texture_margin_right = 120.0
+texture_margin_bottom = 20.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_jkdk7"]
+texture = ExtResource("5_gexb6")
+texture_margin_left = 120.0
+texture_margin_top = 20.0
+texture_margin_right = 120.0
+texture_margin_bottom = 20.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_ehm8k"]
+texture = ExtResource("6_djnsw")
+texture_margin_left = 120.0
+texture_margin_top = 20.0
+texture_margin_right = 120.0
+texture_margin_bottom = 20.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_eiywx"]
+texture = ExtResource("7_rxhva")
+texture_margin_left = 120.0
+texture_margin_top = 20.0
+texture_margin_right = 120.0
+texture_margin_bottom = 20.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_gexb6"]
+texture = ExtResource("6_djnsw")
+texture_margin_left = 120.0
+texture_margin_top = 20.0
+texture_margin_right = 120.0
+texture_margin_bottom = 20.0
+
+[sub_resource type="CompressedTexture2D" id="CompressedTexture2D_sbxqa"]
+load_path = "res://.godot/imported/normal.png-19ce9039f2ee10a80e6608fd764262d7.ctex"
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_4debq"]
+texture = SubResource("CompressedTexture2D_sbxqa")
+texture_margin_left = 120.0
+texture_margin_top = 20.0
+texture_margin_right = 120.0
+texture_margin_bottom = 20.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_7gdrc"]
+texture = ExtResource("5_gexb6")
+texture_margin_left = 120.0
+texture_margin_top = 20.0
+texture_margin_right = 120.0
+texture_margin_bottom = 20.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_1wvbj"]
+texture = ExtResource("6_djnsw")
+texture_margin_left = 120.0
+texture_margin_top = 20.0
+texture_margin_right = 120.0
+texture_margin_bottom = 20.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_4gqvp"]
+texture = ExtResource("7_rxhva")
+texture_margin_left = 120.0
+texture_margin_top = 20.0
+texture_margin_right = 120.0
+texture_margin_bottom = 20.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_djnsw"]
+texture = ExtResource("6_djnsw")
+texture_margin_left = 120.0
+texture_margin_top = 20.0
+texture_margin_right = 120.0
+texture_margin_bottom = 20.0
+
+[sub_resource type="CompressedTexture2D" id="CompressedTexture2D_4i503"]
+load_path = "res://.godot/imported/normal.png-19ce9039f2ee10a80e6608fd764262d7.ctex"
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_pjvtt"]
+texture = SubResource("CompressedTexture2D_4i503")
+texture_margin_left = 120.0
+texture_margin_top = 20.0
+texture_margin_right = 120.0
+texture_margin_bottom = 20.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_of764"]
+texture = ExtResource("5_gexb6")
+texture_margin_left = 120.0
+texture_margin_top = 20.0
+texture_margin_right = 120.0
+texture_margin_bottom = 20.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_3gxsk"]
+texture = ExtResource("6_djnsw")
+texture_margin_left = 120.0
+texture_margin_top = 20.0
+texture_margin_right = 120.0
+texture_margin_bottom = 20.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_n4ogg"]
+texture = ExtResource("7_rxhva")
+texture_margin_left = 120.0
+texture_margin_top = 20.0
+texture_margin_right = 120.0
+texture_margin_bottom = 20.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_rxhva"]
+texture = ExtResource("6_djnsw")
+texture_margin_left = 120.0
+texture_margin_top = 20.0
+texture_margin_right = 120.0
+texture_margin_bottom = 20.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_l43xe"]
+texture = ExtResource("8_de8t5")
+texture_margin_left = 120.0
+texture_margin_top = 20.0
+texture_margin_right = 120.0
+texture_margin_bottom = 20.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_rcjbn"]
+texture = ExtResource("9_8ft4l")
+texture_margin_left = 120.0
+texture_margin_top = 20.0
+texture_margin_right = 120.0
+texture_margin_bottom = 20.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_2fb6d"]
+texture = ExtResource("10_cpxcc")
+texture_margin_left = 120.0
+texture_margin_top = 20.0
+texture_margin_right = 120.0
+texture_margin_bottom = 20.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_nfjwj"]
+texture = ExtResource("11_xoclg")
+texture_margin_left = 120.0
+texture_margin_top = 20.0
+texture_margin_right = 120.0
+texture_margin_bottom = 20.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_de8t5"]
+texture = ExtResource("10_cpxcc")
+texture_margin_left = 120.0
+texture_margin_top = 20.0
+texture_margin_right = 120.0
+texture_margin_bottom = 20.0
+
 [node name="TitleScreen" type="Control" unique_id=1020166487]
+texture_filter = 1
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -103,12 +262,15 @@ theme_override_constants/margin_bottom = 24
 
 [node name="VBoxContainer" type="VBoxContainer" parent="MarginContainer" unique_id=1675724317]
 layout_mode = 2
-theme_override_constants/separation = 8
+size_flags_horizontal = 4
+theme_override_constants/separation = 17
 alignment = 1
 
 [node name="Eyebrow" type="Label" parent="MarginContainer/VBoxContainer" unique_id=61247831]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.8, 0.65, 0.4, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("3_djnsw")
 theme_override_font_sizes/font_size = 16
 text = "COIL PROJECT  /  TEAM 10"
 horizontal_alignment = 1
@@ -117,7 +279,10 @@ horizontal_alignment = 1
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.83, 0.49, 1)
 theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.6)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/shadow_offset_y = 4
+theme_override_constants/outline_size = 15
+theme_override_fonts/font = ExtResource("3_645wu")
 theme_override_font_sizes/font_size = 56
 text = "UNDEAD DUNES"
 horizontal_alignment = 1
@@ -125,7 +290,9 @@ horizontal_alignment = 1
 [node name="Subtitle" type="Label" parent="MarginContainer/VBoxContainer" unique_id=2083631964]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.88, 0.81, 0.69, 1)
-theme_override_font_sizes/font_size = 20
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("3_djnsw")
+theme_override_font_sizes/font_size = 15
 text = "The sands are restless. So are the dead."
 horizontal_alignment = 1
 
@@ -146,6 +313,9 @@ theme_override_constants/separation = 12
 
 [node name="ModeLabel" type="Label" parent="MarginContainer/VBoxContainer/MenuButtons/ModeRow" unique_id=1434333066]
 layout_mode = 2
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
+theme_override_fonts/font = ExtResource("3_djnsw")
 theme_override_font_sizes/font_size = 18
 text = "Mode"
 
@@ -158,26 +328,67 @@ theme_override_font_sizes/font_size = 18
 [node name="NewGameButton" type="Button" parent="MarginContainer/VBoxContainer/MenuButtons" unique_id=1224698930]
 custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
+size_flags_horizontal = 4
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 8
+theme_override_fonts/font = ExtResource("3_645wu")
+theme_override_font_sizes/font_size = 24
+theme_override_styles/normal = SubResource("StyleBoxTexture_nmksv")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_jkdk7")
+theme_override_styles/hover = SubResource("StyleBoxTexture_ehm8k")
+theme_override_styles/disabled = SubResource("StyleBoxTexture_eiywx")
+theme_override_styles/focus = SubResource("StyleBoxTexture_gexb6")
 text = "Start Game"
 
-[node name="ProgressButton" type="Button" parent="MarginContainer/VBoxContainer/MenuButtons"]
+[node name="ProgressButton" type="Button" parent="MarginContainer/VBoxContainer/MenuButtons" unique_id=1665112642]
 custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_constants/outline_size = 8
+theme_override_fonts/font = ExtResource("3_645wu")
+theme_override_font_sizes/font_size = 24
+theme_override_styles/normal = SubResource("StyleBoxTexture_4debq")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_7gdrc")
+theme_override_styles/hover = SubResource("StyleBoxTexture_1wvbj")
+theme_override_styles/disabled = SubResource("StyleBoxTexture_4gqvp")
+theme_override_styles/focus = SubResource("StyleBoxTexture_djnsw")
 text = "Progress"
 
 [node name="OptionsButton" type="Button" parent="MarginContainer/VBoxContainer/MenuButtons" unique_id=1408586495]
 custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_constants/outline_size = 8
+theme_override_fonts/font = ExtResource("3_645wu")
+theme_override_font_sizes/font_size = 24
+theme_override_styles/normal = SubResource("StyleBoxTexture_pjvtt")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_of764")
+theme_override_styles/hover = SubResource("StyleBoxTexture_3gxsk")
+theme_override_styles/disabled = SubResource("StyleBoxTexture_n4ogg")
+theme_override_styles/focus = SubResource("StyleBoxTexture_rxhva")
 text = "Options"
 
 [node name="QuitButton" type="Button" parent="MarginContainer/VBoxContainer/MenuButtons" unique_id=1306970663]
 custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_constants/outline_size = 8
+theme_override_fonts/font = ExtResource("3_645wu")
+theme_override_font_sizes/font_size = 24
+theme_override_styles/normal = SubResource("StyleBoxTexture_l43xe")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_rcjbn")
+theme_override_styles/hover = SubResource("StyleBoxTexture_2fb6d")
+theme_override_styles/disabled = SubResource("StyleBoxTexture_nfjwj")
+theme_override_styles/focus = SubResource("StyleBoxTexture_de8t5")
 text = "Quit"
 
 [node name="NavigationHint" type="Label" parent="MarginContainer/VBoxContainer" unique_id=555605984]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.72, 0.65, 0.55, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
+theme_override_fonts/font = ExtResource("3_djnsw")
 theme_override_font_sizes/font_size = 14
 text = "Arrow keys to navigate  |  Enter to select"
 horizontal_alignment = 1
@@ -186,6 +397,24 @@ horizontal_alignment = 1
 visible = false
 layout_mode = 1
 
-[node name="ProgressScreen" parent="." instance=ExtResource("progress_modal")]
+[node name="ProgressScreen" parent="." unique_id=331875229 instance=ExtResource("progress_modal")]
 visible = false
 layout_mode = 1
+
+[node name="IndicatorLeft" type="TextureRect" parent="." unique_id=662405968]
+texture_filter = 1
+layout_mode = 0
+offset_right = 64.0
+offset_bottom = 32.0
+mouse_filter = 2
+texture = ExtResource("15_de8t5")
+expand_mode = 1
+
+[node name="IndicatorRight" type="TextureRect" parent="." unique_id=1739124106]
+texture_filter = 1
+layout_mode = 0
+offset_right = 64.0
+offset_bottom = 32.0
+mouse_filter = 2
+texture = ExtResource("16_8ft4l")
+expand_mode = 1

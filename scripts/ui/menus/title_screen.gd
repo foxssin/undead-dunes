@@ -7,6 +7,12 @@ const CHARACTER_SELECT_PATH := "res://scenes/ui/menus/character_select.tscn"
 # Optional developer fixture (excluded from exports; loaded only by path).
 const DEBUG_ARENA_PATH := "res://scenes/debug/debug_arena.tscn"
 
+# Horizontal gap in pixels between a focused button and the side indicators.
+const INDICATOR_PADDING := 12.0
+# Distance in pixels and half-cycle duration for the inward bounce animation.
+const INDICATOR_BOUNCE_OFFSET := 7.0
+const INDICATOR_BOUNCE_DURATION := 0.38
+
 # Closing is asynchronous so the final UI cue and music fade can finish.
 # This guard prevents repeated clicks from scheduling several quit timers.
 var quitting := false
@@ -25,12 +31,17 @@ var quitting := false
 @onready var menu_root: Control = $MarginContainer
 @onready var navigation_hint: Label = $MarginContainer/VBoxContainer/NavigationHint
 
+# Side indicators flanking whichever menu control currently holds focus.
+@onready var indicator_left: TextureRect = $IndicatorLeft
+@onready var indicator_right: TextureRect = $IndicatorRight
+
 # OptionButton is a dropdown. Its item IDs match RunSession.Mode values,
 # so menu order can change without changing the meaning of a saved choice.
 @onready var mode_selector: OptionButton = $MarginContainer/VBoxContainer/MenuButtons/ModeRow/ModeSelector
 
 # Device-aware hint row replacing the fixed "Arrow keys" text.
 var prompt_bar: PromptBar
+var _indicator_tween: Tween
 
 
 const RUN_ENTRY_POLICY := preload("res://scripts/progression/unlocks/run_entry_policy.gd")
@@ -92,6 +103,7 @@ func _ready() -> void:
 	progress_screen.connect(&"closed", _close_progress)
 	# Left/Right cycles the mode without opening the popup.
 	mode_selector.gui_input.connect(_cycle_mode)
+	_connect_focus_indicators()
 	_link_focus()
 	prompt_bar = PromptBar.new()
 	prompt_bar.set_entries([[GameInput.PROMPT_NAVIGATE, LocText.mark("Navigate")],
@@ -117,6 +129,63 @@ func _ready() -> void:
 	# select() above does not emit item_selected, so connecting afterwards
 	# means only a real dropdown choice by the player plays the click.
 	mode_selector.item_selected.connect(_on_mode_selected)
+
+
+func _connect_focus_indicators() -> void:
+	# Hide indicators until the first focus event resolves after layout.
+	indicator_left.hide()
+	indicator_right.hide()
+	for control: Control in [mode_selector, start_button, progress_button, options_button, quit_button]:
+		control.focus_entered.connect(_move_indicators_to.bind(control))
+		control.mouse_entered.connect(control.grab_focus)
+
+
+func _move_indicators_to(target: Control) -> void:
+	# Defer one frame so container rects are settled on initial scene entry.
+	await get_tree().process_frame
+	if not is_instance_valid(target) or not target.has_focus():
+		return
+	if _indicator_tween and _indicator_tween.is_valid():
+		_indicator_tween.kill()
+
+	var rect: Rect2 = target.get_global_rect()
+	var left_base_x: float = rect.position.x - indicator_left.size.x - INDICATOR_PADDING
+	var right_base_x: float = rect.end.x + INDICATOR_PADDING
+	var center_y_left: float = rect.position.y + (rect.size.y - indicator_left.size.y) * 0.5
+	var center_y_right: float = rect.position.y + (rect.size.y - indicator_right.size.y) * 0.5
+
+	indicator_left.global_position = Vector2(left_base_x, center_y_left)
+	indicator_right.global_position = Vector2(right_base_x, center_y_right)
+	indicator_left.show()
+	indicator_right.show()
+
+	# Subtle inward bounce loop toward the focused control.
+	_indicator_tween = create_tween().set_loops()
+	_indicator_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	_indicator_tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_indicator_tween.tween_method(
+		func(offset: float) -> void:
+			indicator_left.global_position.x = left_base_x + offset
+			indicator_right.global_position.x = right_base_x - offset,
+		0.0,
+		INDICATOR_BOUNCE_OFFSET,
+		INDICATOR_BOUNCE_DURATION
+	)
+	_indicator_tween.tween_method(
+		func(offset: float) -> void:
+			indicator_left.global_position.x = left_base_x + offset
+			indicator_right.global_position.x = right_base_x - offset,
+		INDICATOR_BOUNCE_OFFSET,
+		0.0,
+		INDICATOR_BOUNCE_DURATION
+	)
+
+
+func _set_indicators_visible(visible_state: bool) -> void:
+	if not visible_state and _indicator_tween and _indicator_tween.is_valid():
+		_indicator_tween.kill()
+	indicator_left.visible = visible_state
+	indicator_right.visible = visible_state
 
 
 func _link_focus() -> void:
@@ -176,6 +245,7 @@ func _set_menu_enabled(enabled: bool) -> void:
 	for button in [start_button, progress_button, options_button, quit_button, mode_selector]:
 		button.disabled = not enabled
 	MenuFocus.set_branch_focus(menu_root, enabled)
+	_set_indicators_visible(enabled)
 	if enabled:
 		_link_focus()
 
@@ -218,6 +288,7 @@ func _quit_game() -> void:
 	if quitting:
 		return
 	quitting = true
+	_set_indicators_visible(false)
 	start_button.disabled = true
 	quit_button.disabled = true
 	options_button.disabled = true

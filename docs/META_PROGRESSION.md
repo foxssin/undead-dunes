@@ -135,12 +135,12 @@ Rules (`scripts/ultimates/ultimate_rules.gd`, pure): the first option of a chara
 
 ```mermaid
 stateDiagram-v2
-    [*] --> UNLOADED
-    UNLOADED --> READY: first query or run
-    UNLOADED --> READ_ONLY: newer schema or foreign owner
-    READY --> SAVE_FAILED: save error
-    SAVE_FAILED --> READY: retry succeeded
-    READ_ONLY --> READ_ONLY: progress kept in memory only
+	[*] --> UNLOADED
+	UNLOADED --> READY: first query or run
+	UNLOADED --> READ_ONLY: newer schema or foreign owner
+	READY --> SAVE_FAILED: save error
+	SAVE_FAILED --> READY: retry succeeded
+	READ_ONLY --> READ_ONLY: progress kept in memory only
 ```
 
 A lease swaps the store, so its own load can enter any of these states; ending the lease restores the previous store, profile and state untouched.
@@ -153,12 +153,12 @@ The Arena creates one `ProgressRun` per scene instance in `_ready` through `Game
 
 ```mermaid
 stateDiagram-v2
-    [*] --> ACTIVE: begin_run
-    ACTIVE --> ACTIVE: verified milestone (once per id)
-    ACTIVE --> FINISHED: RESULT entered (finish)
-    ACTIVE --> ABANDONED: Restart, Title, debug Reset, newer run, exit
-    FINISHED --> [*]
-    ABANDONED --> [*]
+	[*] --> ACTIVE: begin_run
+	ACTIVE --> ACTIVE: verified milestone (once per id)
+	ACTIVE --> FINISHED: RESULT entered (finish)
+	ACTIVE --> ABANDONED: Restart, Title, debug Reset, newer run, exit
+	FINISHED --> [*]
+	ABANDONED --> [*]
 ```
 
 Only the run that is currently active in the service may report. A record from a replaced Arena, from before a lease boundary or after its terminal state is rejected and counted (`rejected_facts`, `rejected_calls`).

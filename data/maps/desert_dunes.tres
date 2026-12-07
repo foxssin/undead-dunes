@@ -8,8 +8,8 @@
 [ext_resource type="Resource" path="res://data/enemies/tank.tres" id="6_tank"]
 [ext_resource type="Resource" uid="uid://dwg7ks8l8axux" path="res://data/enemies/jackal.tres" id="7_jackal"]
 [ext_resource type="Resource" uid="uid://dmigrfn22mjrq" path="res://data/enemies/bloated.tres" id="8_bloated"]
-[ext_resource type="Resource" path="res://data/enemies/burrowing_scorpion.tres" id="9_scorpion"]
-[ext_resource type="Resource" path="res://data/enemies/carrion_vulture.tres" id="10_vulture"]
+[ext_resource type="Resource" uid="uid://bqopii1u71xu8" path="res://data/enemies/burrowing_scorpion.tres" id="9_scorpion"]
+[ext_resource type="Resource" uid="uid://bu6fj2rabx7b4" path="res://data/enemies/carrion_vulture.tres" id="10_vulture"]
 
 [sub_resource type="Resource" id="Stage_walkers_only"]
 script = ExtResource("2_stage")
