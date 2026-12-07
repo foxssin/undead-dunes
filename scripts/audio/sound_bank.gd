@@ -78,9 +78,11 @@ const SFX := {
 	# ---------------- ULTIMATES (scripts/ultimates/) ----------------
 	# One cast cue per ACTIVATION (never per tick, beam, arm, pellet or burn
 	# tick), all in ONE shared group "ultimate_cast" (1 voice, steal: a new
-	# cast replaces an old one), plus the charge-ready chime and ONE throttled
-	# burn crackle group. Gameplay sounds: GameAudio cuts them on pause,
-	# Restart and Title. Original synthesized material only.
+	# cast replaces an old one), plus the charge-ready chime, ONE throttled
+	# burn crackle group, the throttled Dragon Breath death-burst group and the
+	# Dragon Breath ammunition report (in the shotgun group: it REPLACES the
+	# normal blast for the window). Gameplay sounds: GameAudio cuts them on
+	# pause, Restart and Title. Original synthesized material only.
 	&"ultimate_ready": {
 		# The charge is full: a short rising two-note shimmer (player state).
 		"volume_db": -13.0, "group": &"ultimate_ready", "max_voices": 1, "min_interval": 0.5,
@@ -137,6 +139,36 @@ const SFX := {
 		"min_interval": 0.35, "steal": false, "steal_pool": false, "priority": 0, "gameplay": true,
 		"layers": [
 			{"wave": "noise", "f0": 12000.0, "lp0": 3000.0, "lp1": 1400.0, "len": 0.12, "vol": 0.5, "attack": 0.005, "release": 0.06, "seed": 0x0B12},
+		],
+	},
+	&"ultimate_dragon_shot": {
+		# DRAGON BREATH AMMUNITION: the ONE report of every accepted trigger
+		# inside the window, REPLACING shotgun_blast (Player SHOT STYLE; never
+		# per pellet or burned target). A heavy blast transient, an incendiary
+		# whoosh with a low roar, then a brief crackle. It shares the shotgun
+		# voice group and limits, so it can never stack on a normal report;
+		# the normal blast returns with the window's end.
+		"volume_db": -9.0, "pitch_jitter": 0.03, "group": &"shotgun", "max_voices": 2,
+		"min_interval": 0.0, "steal": true, "priority": 1, "gameplay": true,
+		"layers": [
+			{"wave": "noise", "f0": 9000.0, "len": 0.22, "vol": 0.75, "decay": 14.0, "attack": 0.001, "release": 0.05, "seed": 0x0DB1},
+			{"wave": "pulse", "duty": 0.5, "f0": 150.0, "f1": 40.0, "len": 0.18, "vol": 0.65, "decay": 14.0, "attack": 0.001},
+			{"wave": "noise", "f0": 22050.0, "lp0": 450.0, "lp1": 3600.0, "at": 0.04, "len": 0.42, "vol": 0.55, "attack": 0.07, "release": 0.2, "seed": 0x0DB2},
+			{"wave": "triangle", "f0": 96.0, "f1": 60.0, "at": 0.05, "len": 0.4, "vol": 0.42, "attack": 0.04, "vib_rate": 24.0, "vib_depth": 0.09, "release": 0.18},
+			{"wave": "noise", "short": true, "f0": 3200.0, "at": 0.3, "len": 0.24, "vol": 0.22, "attack": 0.002, "decay": 9.0, "release": 0.06},
+		],
+	},
+	&"ultimate_burn_burst": {
+		# DRAGON BREATH DEATH BURST: a burning primary died and its flames leap
+		# to up to three neighbours. A short low "whoomp" with a crackle tail,
+		# clearly lower and rounder than the ignition crackle and the firing
+		# report. Decorative layer: own throttled group, never steals.
+		"volume_db": -15.0, "pitch_jitter": 0.05, "group": &"ultimate_burst", "max_voices": 1,
+		"min_interval": 0.2, "steal": false, "steal_pool": false, "priority": 0, "gameplay": true,
+		"layers": [
+			{"wave": "noise", "f0": 22050.0, "lp0": 2400.0, "lp1": 380.0, "len": 0.3, "vol": 0.65, "attack": 0.006, "release": 0.15, "seed": 0x0B57},
+			{"wave": "triangle", "f0": 140.0, "f1": 52.0, "len": 0.26, "vol": 0.5, "attack": 0.004, "release": 0.12},
+			{"wave": "noise", "short": true, "f0": 2600.0, "at": 0.09, "len": 0.16, "vol": 0.2, "attack": 0.002, "decay": 12.0, "release": 0.05},
 		],
 	},
 	&"ultimate_titan_scythe": {

@@ -203,12 +203,25 @@ const DASH_COLOR := Color(1.0, 0.78, 0.42)
 #                           snapshot (never into WeaponStats or resources)
 #   ULTIMATE DASH + MUTEX   Last Harvest: begin_ultimate_dash() moves the body
 #                           in THIS physics step with move_and_slide (walls
-#                           stop it), phasing through enemy BODIES without any
-#                           contact protection (no invulnerability). It only
+#                           stop it), phasing through enemy BODIES. It only
 #                           starts from MovePhase.NORMAL; while the motion
 #                           lock is held a Sand Step request is refused BEFORE
 #                           its cooldown starts, so the two never move the
 #                           body in the same step or spend each other's charge.
+#   ULTIMATE PROTECTION     owner-keyed immunity (grant/release by owner id;
+#                           is_ultimate_protected() = any owner holds it).
+#                           Last Harvest holds it for its WHOLE sequence. It
+#                           is NOT Sand Step contact protection (no body
+#                           phasing, no protection-ended signal, no glow) and
+#                           never touches RunState hit immunity, so releasing
+#                           one owner can never clear another protection.
+#                           CombatController refuses every contact/hazard hit
+#                           while it is held.
+#   SHOT STYLE              Dragon Breath: an override of the ONE trigger
+#                           report (it REPLACES the base/steady report, never
+#                           layers a second shot) and the incendiary flag
+#                           copied into the trigger's payload (pellet flame
+#                           shells, bullet.gd). Cleared at the window's end.
 const ULTIMATE_ACTION := &"ultimate"
 const ULTIMATE_DASH_MARGIN := 0.05
 
@@ -380,7 +393,13 @@ var ultimate_dash_direction := Vector3.ZERO
 var ultimate_dash_speed: float = 0.0
 var ultimate_dash_left: float = 0.0
 var ultimate_dash_time: float = 0.0
+var ultimate_shot_sound: StringName = &""
+var ultimate_incendiary := false
+var _ultimate_protection: Dictionary = {}
 # Diagnostics (validation; gameplay never reads them).
+var ultimate_shot_reports: int = 0
+var ultimate_protection_grants: int = 0
+var ultimate_protection_releases: int = 0
 var ultimate_requests: int = 0
 var ultimate_dashes: int = 0
 var sand_steps_refused_by_lock: int = 0
@@ -861,6 +880,9 @@ func _perform_attack(direction: Vector3) -> void:
 			_animate_swing(payload)
 		_:
 			projectile_triggers += 1
+			# Dragon Breath (SHOT STYLE): flame shells for every pellet of THIS
+			# trigger, its boosted copy and its Double Blast follow-up.
+			payload.incendiary = ultimate_incendiary
 			# Heavy Impact: ONE budget per original trigger, shared by every
 			# pellet, Pierce hit and the Double Blast follow-up below.
 			if stats.impact_damage > 0.0:
@@ -897,6 +919,11 @@ func _perform_attack(direction: Vector3) -> void:
 					stats.shrapnel_fraction * payload.reference_damage)
 			# Backpedal: measured on this step's DESIRED movement and aim.
 			_try_start_backpedal(stats, direction)
+			if ultimate_shot_sound != &"":
+				# Dragon Breath's incendiary report REPLACES the trigger's one
+				# report (Hot Barrel keeps its lower pitch): still ONE cue.
+				sound = ultimate_shot_sound
+				ultimate_shot_reports += 1
 			_fire_volley(origin, direction, salvo)
 			# ONE notice per accepted regular trigger, after its normal salvo
 			# (Crossfire / Dragon Breath; the follow-up below never emits it).
@@ -1156,10 +1183,42 @@ func _update_dash_timers(delta: float) -> void:
 
 # --------------------------------------------------------------- ultimates --
 # Narrow hooks for the run's UltimateController (see ULTIMATE HOOKS). None of
-# them changes stats, resources, cooldowns or contact protection.
+# them changes stats, resources, cooldowns or Sand Step contact protection.
 
 func set_ultimate_attack_lock(locked: bool) -> void:
 	ultimate_attack_locked = locked
+
+
+func set_ultimate_shot_style(sound: StringName, incendiary: bool) -> void:
+	# Dragon Breath (SHOT STYLE). (&"", false) restores the normal report and
+	# plain pellets for the very next trigger.
+	ultimate_shot_sound = sound
+	ultimate_incendiary = incendiary
+
+
+func grant_ultimate_protection(owner_id: StringName) -> void:
+	# ULTIMATE PROTECTION: idempotent per owner id.
+	if owner_id == &"" or _ultimate_protection.has(owner_id):
+		return
+	_ultimate_protection[owner_id] = true
+	ultimate_protection_grants += 1
+
+
+func release_ultimate_protection(owner_id: StringName) -> void:
+	# Releases ONLY this owner id; other owners (and every other protection) stay.
+	if _ultimate_protection.erase(owner_id):
+		ultimate_protection_releases += 1
+
+
+func is_ultimate_protected() -> bool:
+	return not _ultimate_protection.is_empty()
+
+
+func ultimate_protection_owners() -> Array[StringName]:
+	var owner_ids: Array[StringName] = []
+	for owner_id: StringName in _ultimate_protection:
+		owner_ids.append(owner_id)
+	return owner_ids
 
 
 func set_ultimate_melee_modifier(modifier: Dictionary) -> void:

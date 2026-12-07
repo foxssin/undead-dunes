@@ -9,13 +9,21 @@ Four suites cover the Ultimates patch (details: `docs/ULTIMATES.md`). All take t
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/ultimates_gameplay.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/ultimates_load.gd
 <godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/ultimates_visual.gd -- --out=<folder>
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/ultimate_playtest_rework.gd
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/dragon_breath_damage.gd
+<godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/ultimate_playtest_visual.gd -- --out=<folder>
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/audio/ultimate_playtest_audition.gd -- --out=<absolute folder>
 ```
 
 | Suite | Sections (minimum checks) | Summary |
 |---|---|---|
 | `regression/ultimates_models.gd` (no gameplay scenes; input fixtures under `tests/output/ultimates_models/`, deleted at the end) | catalog 65, charge 23, mastery 33, unlocks 26, persistence 13, emitter 21, service 27, input 35 | `ULTIMATES MODELS checks=N failures=0 sections=8/8` |
-| `regression/ultimates_gameplay.gd` (real arenas, the real `ultimate` action) | loadout 21, charge 14, sun_lance 16, gravity_core 22, crossfire 13, dragon 23, titan 16, harvest 17, attribution 11, lifecycle 31, mastery 15 | `ULTIMATES GAMEPLAY checks=N failures=0 sections=11/11` |
-| `regression/ultimates_load.gd` (one scenario per Ultimate, a constant crowd of 240 living enemies at the shipped cap, every physics step sampled against declared nonzero budgets; `info:` lines are informational wall-clock timings, never asserted) | sun_lance 15, gravity_core 15, crossfire 16, dragon_breath 20, titan_scythe 15, last_harvest 16 | `ULTIMATES LOAD checks=N failures=0 scenarios=6/6` |
+| `regression/ultimates_gameplay.gd` (real arenas, the real `ultimate` action) | loadout 21, charge 14, sun_lance 18, gravity_core 22, crossfire 17, dragon 23, titan 18, harvest 21, attribution 11, lifecycle 32, mastery 15 | `ULTIMATES GAMEPLAY checks=N failures=0 sections=11/11` |
+| `regression/ultimates_load.gd` (one scenario per Ultimate, a constant crowd of 240 living enemies at the shipped cap, every physics step sampled against declared nonzero budgets; `info:` lines are informational wall-clock timings, never asserted) | sun_lance 15, gravity_core 15, crossfire 18, dragon_breath 20, titan_scythe 15, last_harvest 17 | `ULTIMATES LOAD checks=N failures=0 scenarios=6/6` |
+| `regression/ultimate_playtest_rework.gd` (playtest rework 2026-12-07: real triggers, collisions, accepted deaths, the production contact judge, GameAudio's voice pool) | sun_lance 9, crossfire 20, dragon_ignition 10, dragon_death 30, dragon_audio 16, cast_audio 6, harvest 24, cleanup 12, stress 9 | `ULTIMATE PLAYTEST REWORK checks=N failures=0 sections=9/9` |
+| `regression/dragon_breath_damage.gd` (deterministic NONE-vs-Dragon measurement in the real Arena; five scenarios; reports `DAMAGE ...` and `COMPARE ...` lines, asserts only identical setups, real burn damage in the clustered survivor case and the bounds) | five scenario pairs | `DRAGON DAMAGE FIXTURE scenarios=5 checks=N failures=0` |
+| `visual/ultimate_playtest_visual.gd` (Crossfire near/mid/far/crowd, Dragon shells/burns/death burst, Titan normal vs x2.5 with the measured blade tip, Sun Lance at 1 s and 4.8 s) | crossfire 12, dragon 10, titan 6, sun_lance 5; 23 captures | `ULTIMATE PLAYTEST VISUAL captures=23 checks=N failures=0 sections=4/4` |
+| `audio/ultimate_playtest_audition.gd` (listening fixture: 9 one-shots, 2 references, 5 mixes + manifest) | - | `ULTIMATE PLAYTEST AUDITION files=16 failed=0` |
 | `visual/ultimates_visual.gd` (real CharacterSelect, HUD and arenas; captures only with a rendering device, checks also headless) | select 84, hud 24, effects 30; 16 captures: `select-<en/de/pl>-<1280x720/640x480>`, `hud-ready-<keyboard/playstation>`, two `hud-full-<keyboard/playstation>-640x480` builds (five skills + three mutations), `effect-<id>` for all six | `ULTIMATES VISUAL captures=16 checks=N failures=0 sections=3/3` |
 
 Intentionally changed expectations elsewhere (commented in the suites): `regression/arena_composition.gd` now expects twelve controllers (the `UltimateController` right after combat, wired once, NONE on a fresh profile), and `validation/presentation_validation.gd` expects a character card's Down neighbour to be the selected loadout option, which leads down to Play.

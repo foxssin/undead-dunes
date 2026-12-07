@@ -42,8 +42,8 @@ const TOUGH := 100000.0
 const GUNSLINGER := 0
 const REAPER := 1
 const SCATTERGUNNER := 2
-const SCENARIO_MINIMUMS := {"sun_lance": 15, "gravity_core": 15, "crossfire": 16,
-	"dragon_breath": 20, "titan_scythe": 15, "last_harvest": 16}
+const SCENARIO_MINIMUMS := {"sun_lance": 15, "gravity_core": 15, "crossfire": 18,
+	"dragon_breath": 20, "titan_scythe": 15, "last_harvest": 17}
 
 var checks := 0
 var failures := 0
@@ -308,12 +308,14 @@ func _budget(ultimate_id: StringName) -> Dictionary:
 		# Includes the initial cast's clipping ray in the first sampled step.
 		return {"shapes": 1, "rays": 2 + int(tuning.max_targets) + 8, "effect": 3}
 	if ultimate_id == &"crossfire":
-		# one ray sweep (at most 3 sweeps) per live arm
-		return {"shapes": 1, "rays": 1, "effect": int(tuning.max_live_arms) * 3}
+		# at most max_sweeps ray sweeps per live lattice record (own ray
+		# object; the shared helper is unused)
+		return {"shapes": 1, "rays": 1, "effect": int(tuning.max_live_records) * int(tuning.max_sweeps)}
 	if ultimate_id == &"dragon_breath":
-		# at most 4 spread queries per step, LOS rays per tried candidate
+		# at most 4 spread/death queries per step, LOS rays per tried candidate
+		# (immediate spreads read 8 candidates, death bursts 12)
 		return {"shapes": int(tuning.max_spread_queries_per_step),
-			"rays": int(tuning.max_spread_queries_per_step) * int(tuning.spread_query_results),
+			"rays": int(tuning.max_spread_queries_per_step) * maxi(int(tuning.spread_query_results), int(tuning.death_query_results)),
 			"effect": int(tuning.max_spread_queries_per_step)}
 	if ultimate_id == &"titan_scythe":
 		# the swing itself is the weapon's existing single sector test
@@ -326,7 +328,7 @@ func _scenario_specifics(ultimate_id: StringName, arena: Node, effect: RefCounte
 	var tuning := Catalog.tuning(ultimate_id)
 	var snapshot: Dictionary = effect.call("snapshot")
 	if ultimate_id == &"sun_lance":
-		check(int(effect.get("ticks_done")) == 25, "completion: 25 lance ticks (%d)" % int(effect.get("ticks_done")))
+		check(int(effect.get("ticks_done")) == 50, "completion: 50 lance ticks over 5 s (%d)" % int(effect.get("ticks_done")))
 		check(int(effect.get("beam_hits")) > 0 and int(effect.get("max_candidates_seen")) <= int(tuning.max_targets_per_beam),
 			"targets per beam and tick capped at %d (max %d)" % [int(tuning.max_targets_per_beam), int(effect.get("max_candidates_seen"))])
 		check(int(snapshot.get("ledger_size", -1)) == 0 and int(effect.get("ledger_full")) == 0,
@@ -338,11 +340,19 @@ func _scenario_specifics(ultimate_id: StringName, arena: Node, effect: RefCounte
 	elif ultimate_id == &"crossfire":
 		var triggers: int = effect.get("triggers_seen")
 		check(triggers >= 10, "completion: >= 10 regular triggers in 10 s (%d)" % triggers)
-		check(int(effect.get("arms_spawned")) + int(effect.get("arms_refused")) == 4 * triggers,
-			"exactly four arms per trigger (spawned + refused)")
-		check(int(effect.get("max_live_seen")) <= int(tuning.max_live_arms) and int(effect.get("max_spawned_step")) <= int(tuning.max_spawns_per_step)
-			and int(effect.get("max_live_seen")) > 0, "live arms <= 48 and spawns per step <= 8")
-		check(int(effect.get("arm_hits")) > 0, "arms hit the crowd")
+		check(int(effect.get("carriers_spawned")) == triggers, "exactly one lattice carrier per trigger (%d)" % int(effect.get("carriers_spawned")))
+		check(int(effect.get("emissions_done")) <= int(tuning.emissions) * triggers
+			and int(effect.get("branches_spawned")) + int(effect.get("records_refused")) == 2 * int(effect.get("emissions_done")),
+			"two branches per emission, at most 8 emissions per trigger (spawned + refused)")
+		check(int(effect.get("max_live_seen")) <= int(tuning.max_live_records) and int(effect.get("max_spawned_step")) <= int(tuning.max_spawns_per_step)
+			and int(effect.get("max_live_seen")) > 0, "live records <= 72 and spawns per step <= 24")
+		check(int(effect.get("lattice_hits")) > 0 and int(effect.get("max_group_hits")) <= int(tuning.max_hits_per_trigger),
+			"the lattice hit the crowd, at most 12 targets per trigger (max %d)" % int(effect.get("max_group_hits")))
+		check(float(effect.get("lattice_damage")) <= float(triggers) * float(effect.call("trigger_budget")) + 0.001,
+			"lattice damage within triggers x 3.6 D (%.2f)" % float(effect.get("lattice_damage")))
+		print("info: crossfire refusals records=%d cap=%d repeats=%d walls=%d spent=%d max_rays_step=%d" % [
+			int(effect.get("records_refused")), int(effect.get("cap_refusals")), int(effect.get("ledger_repeats")),
+			int(effect.get("lane_walls")), int(effect.get("records_spent")), int(effect.get("max_rays_step"))])
 	elif ultimate_id == &"dragon_breath":
 		check(int(effect.get("triggers_tracked")) >= 9, "completion: >= 9 triggers in 8 s (%d)" % int(effect.get("triggers_tracked")))
 		check(int(effect.get("max_burns_seen")) > 0 and int(effect.get("max_burns_seen")) <= int(tuning.max_burns),
@@ -374,9 +384,12 @@ func _scenario_specifics(ultimate_id: StringName, arena: Node, effect: RefCounte
 		check(int(arena.combat.titan_only_hits) > 0 and int(arena.combat.titan_bonus_hits) > 0, "both titan shares hit the crowd")
 		check(near_one(arena.player.weapon_mesh.scale.x), "the scythe model is back to normal size")
 	else:
-		# Last Harvest. A 1.2 m grid puts about a dozen bodies on a 4 m lane,
-		# so the 24-target cap is bounded here but NOT saturated (reported).
+		# Last Harvest. A 1.2 m grid puts up to about two dozen bodies on an
+		# 8 m lane, so the 24-target cap is bounded here (reported, not
+		# asserted as saturated).
 		check(int(effect.get("dashes_started")) == int(tuning.dashes), "completion: three cutting dashes")
+		check(not bool(arena.player.call("is_ultimate_protected")) and int(effect.get("protection_releases")) == 1,
+			"the Ultimate protection was released once at the end")
 		check(int(effect.get("max_hits_in_dash")) > 0 and int(effect.get("max_hits_in_dash")) <= int(tuning.max_targets_per_dash),
 			"targets per dash > 0 and <= 24 (max %d)" % int(effect.get("max_hits_in_dash")))
 		check(int(effect.get("dash_hits")) <= int(tuning.dashes) * int(tuning.max_targets_per_dash),

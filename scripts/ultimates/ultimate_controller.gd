@@ -88,6 +88,7 @@ var rejections: Dictionary = {}
 var kills_reported: int = 0
 var kills_charged: int = 0
 var kills_refused: int = 0
+var kills_forwarded: int = 0
 var travel_cancels: int = 0
 var result_cancels: int = 0
 var ready_cues: int = 0
@@ -182,7 +183,7 @@ func _publish_mastery() -> void:
 
 # ------------------------------------------------------------------ kills --
 
-func on_kill_accepted(_enemy: Node3D, direct: bool, summoned: bool) -> void:
+func on_kill_accepted(enemy: Node3D, direct: bool, summoned: bool) -> void:
 	# The Arena's ONE kill pipeline, once per accepted kill (after its dedupe).
 	# Only a regular DIRECT weapon kill of a non-summoned enemy charges, never
 	# while an effect is busy (no self-recharge from Ultimate kills either:
@@ -190,6 +191,13 @@ func on_kill_accepted(_enemy: Node3D, direct: bool, summoned: bool) -> void:
 	kills_reported += 1
 	if not is_equipped() or closed:
 		return
+	if is_busy():
+		# AUTHORITATIVE DEATH OWNERSHIP: the effect learns of every ACCEPTED
+		# kill (after the Arena's dedupe, before XP/drops; the corpse is still
+		# valid, so its position can be snapshotted). Dragon Breath's death
+		# burst hangs off this, never off a raw `defeated` signal.
+		kills_forwarded += 1
+		effect.on_kill_accepted(enemy, context)
 	if not direct or summoned or is_busy():
 		kills_refused += 1
 		return
@@ -316,6 +324,7 @@ func owned_visuals() -> Array[MeshInstance3D]:
 func snapshot() -> Dictionary:
 	return {"loadout": loadout, "closed": closed, "activations": activations, "rejections": rejections.duplicate(),
 		"kills_reported": kills_reported, "kills_charged": kills_charged, "kills_refused": kills_refused,
+		"kills_forwarded": kills_forwarded,
 		"travel_cancels": travel_cancels, "result_cancels": result_cancels, "ready_cues": ready_cues,
 		"charge": charge.snapshot(), "activity": activity.snapshot(),
 		"effect": effect.snapshot() if effect != null else {}, "context_hits": context.hits_dealt,

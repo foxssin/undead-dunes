@@ -14,13 +14,19 @@ One charge starts empty. It takes 90 active combat seconds, with 0.25 seconds of
 
 | Character | Boss-victory option | Mastery option |
 | --- | --- | --- |
-| Gunslinger | Sun Lance: steerable beams; Split Shot divides their total budget | Gravity Core: one moving orb, bounded area ticks and pull |
-| Scattergunner | Crossfire: one four-arm pattern per regular trigger | Dragon Breath: limited primary ignitions and one weaker spread generation |
-| Desert Reaper | Titan Scythe: compositional reach, arc and damage modifier | Last Harvest: three aimed cutting dashes with a Sand Step mutex |
+| Gunslinger | Sun Lance: 5 s of steerable beams at 8 D per target and second (at most 40 D per target); Split Shot divides that budget | Gravity Core: one moving orb, bounded area ticks and pull (unchanged) |
+| Scattergunner | Crossfire: one advancing lattice per regular trigger (a carrier emits 8 left/right branch pairs; at most 12 targets x 0.3 D per trigger) | Dragon Breath: 3 primary ignitions per trigger, immediate spread to 2, once-only death burst to 3 (fresh targets first); secondary burns never spread |
+| Desert Reaper | Titan Scythe: reach and model x2.5, arc x1.35, damage x1.25 | Last Harvest: three aimed 8 m cutting dashes with a Sand Step mutex and Ultimate-owned immunity for the whole sequence |
+
+The playtest rework of 2026-12-07 (user-authorised) set these values; see
+`docs/ULTIMATE-PLAYTEST-REWORK-REPORT.md` for every number, the API and
+ownership decisions and the verification commands.
 
 Damage scale D is the whole normal trigger or swing budget at activation; for the shotgun it is the full volley, not one pellet. Effect damage is snapshotted. Derived Ultimate hits do not recursively trigger ordinary weapon death procs. A genuine Ultimate kill still uses the single accepted kill/XP/drop/achievement pipeline, but does not recharge itself or earn direct-kill mastery XP.
 
-Titan Scythe resolves the ordinary part of a normal-shape hit first, then its amplified share as Ultimate damage. Targets reached only by its enlarged shape take Ultimate damage. Thus a kill that requires the amplification cannot masquerade as an ordinary weapon kill. No Ultimate grants invulnerability.
+Titan Scythe resolves the ordinary part of a normal-shape hit first, then its amplified share as Ultimate damage. Targets reached only by its enlarged shape take Ultimate damage. Thus a kill that requires the amplification cannot masquerade as an ordinary weapon kill.
+
+Last Harvest is the only Ultimate that grants protection (user-authorised playtest rework, superseding the earlier "no invulnerability" rule). It holds an owner-keyed Ultimate protection on the Player from activation, before the first movement, through every dash, aim gap and the final gap. Contacts and hazards, which all reach the player through `CombatController._try_contact_hit`, are refused and postponed while it is held. Completion and every cancellation release only that owner; Sand Step protection and RunState hit immunity are separate and untouched.
 
 ## Mastery and persistence
 
@@ -40,7 +46,7 @@ Pause and modal choices freeze effect time and charge. Travel cancels active eff
 
 Gravity Core offers velocity to the enemy's own next movement step. Each new step revokes unconsumed offers from the previous step, even if an actor did not move. Natural completion or cancellation also revokes outstanding offers, including targets replaced by the latest query. Elites receive reduced pull; bosses refuse displacement. Last Harvest releases its motion lock and owned trails at natural completion as well as cancellation.
 
-Dragon Breath has at most 32 burn records and a bounded one-generation spread queue. Immune phases skip due damage while the burn ages normally. Expired ticks never replay when an enemy becomes targetable again. No deferred burn can hold recharge busy indefinitely through immunity.
+Dragon Breath has at most 32 burn records and one bounded spread queue (24 entries, 4 resolved per step) shared by the immediate spread and the death burst. Each has its own once-only ledger. Death bursts hang off the Arena's accepted-kill pipeline (`UltimateController.on_kill_accepted`), so burn kills, kills by any other source and same-step lethal first hits all count, while removed or rejected deaths never burst. Inherited burns never spread again. During the window every trigger plays one `ultimate_dragon_shot` report instead of `shotgun_blast`, and its pellets wear flame shells. Both revert when the window ends. Crossfire records are bounded (72 live, 24 new per step, 3 ray sweeps each) and drawn as one batched mesh. Immune phases skip due damage while the burn ages normally. Expired ticks never replay when an enemy becomes targetable again. No deferred burn can hold recharge busy indefinitely through immunity.
 
 ## Verification
 

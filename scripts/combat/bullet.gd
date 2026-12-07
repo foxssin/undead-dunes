@@ -36,6 +36,9 @@ extends Node3D
 #   trail       cyan, FIRE (red/orange/yellow, longer) when HOT (Hot Barrel),
 #               else GOLD sparks once the bullet has actually ricocheted
 #   halo        a gold ring added on the FIRST real redirect (any combination)
+#   shell       DRAGON BREATH (payload.incendiary): a translucent flame shell
+#               around the pellet and the FIRE trail (the trail channel is
+#               then owned by the shell; a later ricochet keeps the fire)
 # The materials, ramps and the halo mesh are created once (static, lazily)
 # and never modified afterwards: no bullet ever recolours a shared resource,
 # and no per-bullet material is allocated. Recolouring is presentation only:
@@ -76,6 +79,10 @@ static var _crit_material: StandardMaterial3D
 static var _hot_trail: ParticleProcessMaterial
 static var _gold_trail: ParticleProcessMaterial
 static var _halo_mesh: TorusMesh
+static var _shell_mesh: SphereMesh
+static var _dragon_trail: ParticleProcessMaterial
+const SHELL_COLOR := Color(1.0, 0.45, 0.08, 0.6)
+const DRAGON_TRAIL_LIFETIME := 0.3
 
 # CombatController assigns a normalized horizontal direction before spawning.
 # Normalized means length 1: multiplying it by speed produces the same
@@ -103,6 +110,8 @@ var _hit_ids := {}
 var _excluded: Array[RID] = []
 # Presentation state (validation reads it; gameplay never does).
 var hot := false
+var incendiary := false
+var shell: MeshInstance3D
 var redirected := false
 var ricochets_done: int = 0
 var halo: MeshInstance3D
@@ -136,6 +145,15 @@ func configure(snapshot: AttackPayload, is_critical: bool) -> void:
 			mesh.scale = Vector3.ONE * 1.35
 	if hot:
 		_set_trail(shared_hot_trail(), HOT_TRAIL_LIFETIME)
+	incendiary = snapshot.incendiary
+	if incendiary:
+		shell = MeshInstance3D.new()
+		shell.name = "FlameShell"
+		shell.mesh = shared_shell_mesh()
+		shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(shell)
+		if not hot:
+			_set_trail(shared_dragon_trail(), DRAGON_TRAIL_LIFETIME)
 
 
 func arm_shrapnel(damage_share: float) -> void:
@@ -199,6 +217,30 @@ static func shared_halo_mesh() -> TorusMesh:
 	return _halo_mesh
 
 
+static func shared_shell_mesh() -> SphereMesh:
+	# Dragon Breath: a flat-shaded flame shell clearly larger than the pellet.
+	if _shell_mesh == null:
+		_shell_mesh = SphereMesh.new()
+		_shell_mesh.radius = 0.24
+		_shell_mesh.height = 0.48
+		_shell_mesh.radial_segments = 8
+		_shell_mesh.rings = 4
+		var material := StandardMaterial3D.new()
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		material.albedo_color = SHELL_COLOR
+		_shell_mesh.material = material
+	return _shell_mesh
+
+
+static func shared_dragon_trail() -> ParticleProcessMaterial:
+	# Dragon Breath: a thicker, redder fire trail than Hot Barrel's.
+	if _dragon_trail == null:
+		_dragon_trail = _make_trail(PackedColorArray([Color(1.0, 0.8, 0.3, 1.0), Color(1.0, 0.35, 0.05, 0.9),
+			Color(0.55, 0.05, 0.02, 0.0)]), 0.5, 0.8)
+	return _dragon_trail
+
+
 static func _make_trail(colors: PackedColorArray, scale_min: float, scale_max: float) -> ParticleProcessMaterial:
 	var gradient := Gradient.new()
 	gradient.colors = colors
@@ -239,7 +281,7 @@ func _mark_redirected() -> void:
 		halo.mesh = shared_halo_mesh()
 		halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(halo)
-	if not hot:
+	if not hot and not incendiary:
 		_set_trail(shared_gold_trail())
 
 

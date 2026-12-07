@@ -26,7 +26,7 @@ static func is_mastery_target(enemy: Node) -> bool:
 #   SHRAPNEL         a Shrapnel Charge ground shard (Scattergunner skill)
 #   BLOOD_TRAIL      a Blood Path trail segment (Desert Reaper skill)
 #   ULTIMATE         direct damage of an equipped Ultimate (Sun Lance beam,
-#                    Gravity Core tick, Crossfire arm, Last Harvest cut, the
+#                    Gravity Core tick, Crossfire lattice hit, Last Harvest cut, the
 #                    AMPLIFIED share of a Titan Scythe swing and every Titan
 #                    swing hit outside the normal swing shape)
 #   ULTIMATE_BURN    a Dragon Breath burn tick (primary or inherited); a

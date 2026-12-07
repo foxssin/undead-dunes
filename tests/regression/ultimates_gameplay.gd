@@ -14,23 +14,27 @@ extends SceneTree
 #                per regular direct kill, Ultimate/secondary kills and kills
 #                while busy never charge, one ready cue
 #   sun_lance    activation by the real action, the pistol trigger suppressed,
-#                at most 20 D per target, Split Shot divides (never multiplies)
-#                the budget, a wall stops the beam, ends after 2.5 s
+#                at most 40 D per target at the unchanged 0.8 D/tick rate,
+#                Split Shot divides (never multiplies) the budget, a wall
+#                stops the beam, ends after 5.0 s (playtest rework)
 #   gravity_core moves 2 m/s, pulls normal enemies, elites 25 %, a boss never,
 #                at most 16 target hits per tick, walls stop the core
-#   crossfire    ONE four-arm pattern per regular trigger (never per pellet,
-#                never the follow-up), 0.25 D per arm, the normal salvo
-#                unchanged, live/spawn caps
-#   dragon       at most 3 ignitions per trigger, burn 6 x 0.15 D, one spread
-#                generation of 2 inherited 0.075 D burns, replace/renew/refuse,
-#                32 live burns
-#   titan        x1.8 reach / x1.35 arc / x1.25 damage, normal-shape semantics
-#                kept, titan-only targets ULTIMATE, Soul Harvest only for
-#                normal-shape kills, the modifier restores the normal swing
-#   harvest      three aimed 4 m cutting dashes, 2 D once per target and dash,
+#   crossfire    ONE advancing lattice per regular trigger (never per pellet,
+#                never the follow-up): one carrier, 8 left/right emissions,
+#                0.3 D per target and trigger, the normal salvo unchanged,
+#                live/spawn caps, one batched visual
+#   dragon       at most 3 ignitions per trigger, burn 6 x 0.15 D, one
+#                immediate spread generation of 2 inherited 0.075 D burns,
+#                replace/renew/refuse, 32 live burns (death bursts: the
+#                dedicated ultimate_playtest_rework suite)
+#   titan        x2.5 reach and model / x1.35 arc / x1.25 damage, normal-shape
+#                semantics kept, titan-only targets ULTIMATE, Soul Harvest
+#                only for normal-shape kills, the modifier restores the swing
+#   harvest      three aimed 8 m cutting dashes, 2 D once per target and dash,
 #                Sand Step refused without cooldown during the sequence,
-#                activation refused during Sand Step (charge kept), walls, no
-#                contact protection, no dash_step (Blood Path) emission
+#                activation refused during Sand Step (charge kept), walls,
+#                Ultimate-owned protection (never Sand Step protection), no
+#                dash_step (Blood Path) emission
 #   attribution  Ultimate kills: one kill, one XP shard, no direct-kill credit,
 #                no charge, no Powder Mark blast, no Soul Harvest, no spread
 #   lifecycle    pause freezes, travel ends effects without hits and keeps the
@@ -66,8 +70,8 @@ const FLOW_PAUSED := 1
 const FLOW_UPGRADE := 2
 const FLOW_RESULT := 3
 const FLOW_SECURED := 10
-const SECTION_MINIMUMS := {"loadout": 21, "charge": 14, "sun_lance": 16, "gravity_core": 22, "crossfire": 13,
-	"dragon": 23, "titan": 16, "harvest": 17, "attribution": 11, "lifecycle": 31, "mastery": 15}
+const SECTION_MINIMUMS := {"loadout": 21, "charge": 14, "sun_lance": 18, "gravity_core": 22, "crossfire": 17,
+	"dragon": 23, "titan": 18, "harvest": 21, "attribution": 11, "lifecycle": 32, "mastery": 15}
 
 var checks := 0
 var failures := 0
@@ -468,7 +472,7 @@ func _test_charge() -> void:
 	await physics(2)
 	check(int(controller.kills_refused) == refused_busy + 1 and controller.charge.kill_progress == 0.0
 		and controller.charge.time_progress == 0.0, "while the effect runs no time or kill is charged")
-	await physics(steps(2.7))
+	await physics(steps(5.2))
 	check(not controller.is_busy() and controller.charge.time_progress > 0.0, "charging resumes after the effect ended")
 	if is_instance_valid(walker):
 		walker.queue_free()
@@ -496,10 +500,14 @@ func _test_sun_lance() -> void:
 	check(int(arena.combat.bullets_spawned) == spawned and int(arena.player.attacks_suppressed) > 0,
 		"holding Attack fires no extra shot while the lance burns")
 	check(controller.owned_visuals().size() == 1, "one beam visual")
-	await physics(steps(2.6))
-	check(not controller.is_busy() and not bool(arena.player.ultimate_attack_locked), "the lance ends after 2.5 s")
-	check(int(lance.get("ticks_done")) == 25, "exactly 25 ticks (%d)" % int(lance.get("ticks_done")))
-	check(near(health_lost(tank), 20.0 * d, 0.001), "the target took exactly 20 D (%.3f)" % health_lost(tank))
+	await physics(steps(4.2))
+	check(controller.is_busy() and bool(arena.player.ultimate_attack_locked) and controller.owned_visuals().size() == 1,
+		"the lance still burns ~4.75 s after activation (the old 2.5 s end is gone)")
+	await physics(steps(0.9))
+	check(not controller.is_busy() and not bool(arena.player.ultimate_attack_locked), "the lance ends after 5.0 s")
+	check(int(lance.get("ticks_done")) == 50, "exactly 50 ticks (%d)" % int(lance.get("ticks_done")))
+	check(near(float(lance.get("per_beam_tick")), 0.8 * d), "the per-tick rate is unchanged (0.8 D)")
+	check(near(health_lost(tank), 40.0 * d, 0.001), "the target took exactly 40 D (%.3f)" % health_lost(tank))
 	check(controller.owned_visuals().is_empty(), "the beam visual is freed")
 	# Split Shot: more beams divide the SAME per-target budget.
 	fresh_profile()
@@ -519,10 +527,10 @@ func _test_sun_lance() -> void:
 	check(await activate(split), "Split Shot lance activates")
 	var split_lance: RefCounted = effect_of(split)
 	var beams: int = split_lance.get("beams")
-	check(beams == mini(stats.projectile_count, 7) and near(float(split_lance.get("per_beam_tick")), 20.0 * split_d / float(beams) / 25.0),
-		"%d beams share 20 D per target" % beams)
-	await physics(steps(2.6))
-	check(health_lost(split_tank) <= 20.0 * split_d + 0.001, "a target never takes more than 20 D (%.3f)" % health_lost(split_tank))
+	check(beams == mini(stats.projectile_count, 7) and near(float(split_lance.get("per_beam_tick")), 40.0 * split_d / float(beams) / 50.0),
+		"%d beams share 40 D per target" % beams)
+	await physics(steps(5.1))
+	check(health_lost(split_tank) <= 40.0 * split_d + 0.001, "a target never takes more than 40 D (%.3f)" % health_lost(split_tank))
 	# Walls stop the beam.
 	fresh_profile()
 	unlock(&"sun_lance")
@@ -533,7 +541,7 @@ func _test_sun_lance() -> void:
 	var hidden := spawn(walled, TANK, Vector3(6.0, 0.0, 0.0), 50.0)
 	await physics(3)
 	check(await activate(walled), "walled lance activates")
-	await physics(steps(2.6))
+	await physics(steps(5.1))
 	check(near(health_lost(hidden), 0.0) and int(effect_of(walled).get("walls_clipped")) > 0,
 		"a wall stops the beam: nothing behind it is hit")
 
@@ -646,43 +654,64 @@ func _test_crossfire() -> void:
 	var arena: Node = await new_arena(SCATTERGUNNER, &"crossfire")
 	var controller: Node = arena.ultimates
 	pin_aim(arena, Vector3.RIGHT)
-	var side := spawn(arena, TANK, Vector3(0.0, 0.0, -4.0), 200.0)
+	# Beyond the pellets' reach (5 pellets, +-25 degrees, ~9 m): only the
+	# lattice can touch these two.
+	var side := spawn(arena, TANK, Vector3(6.0, 0.0, -4.5), 200.0)
+	var ahead := spawn(arena, TANK, Vector3(11.0, 0.0, 0.0), 200.0)
 	var d := reference(arena)
 	check(near(d, 5.0), "D of the base shotgun is its TOTAL trigger budget (5.0)")
 	await physics(2)
 	check(await activate(arena), "Crossfire activates")
 	var cross: RefCounted = effect_of(arena)
-	check(near(float(cross.get("per_arm_damage")), 0.25 * d), "each arm carries 0.25 D")
+	check(near(float(cross.get("hit_damage")), 0.3 * d) and near(float(cross.call("trigger_budget")), 3.6 * d),
+		"0.3 D per lattice hit, at most 3.6 D per trigger")
 	var spawned: int = arena.combat.bullets_spawned
+	var origin: Vector3 = arena.player.global_position
 	fire(arena, Vector3.RIGHT)
 	var pellets: int = int(arena.combat.bullets_spawned) - spawned
 	check(pellets == int((arena.player.get_stats() as WeaponStats).projectile_count), "the normal salvo is unchanged (%d pellets)" % pellets)
-	check(int(cross.get("arms_spawned")) == 4 and int(cross.get("triggers_seen")) == 1, "ONE four-arm pattern per trigger")
-	await physics(steps(0.4))
-	check(near(health_lost(side), 0.25 * d, 0.001), "the side target took exactly one arm (%.3f)" % health_lost(side))
-	check(int(cross.get("arm_hits")) >= 1, "arm hits counted")
-	# A Double Blast follow-up never adds a pattern.
+	check(int(cross.get("carriers_spawned")) == 1 and int(cross.get("triggers_seen")) == 1, "ONE lattice carrier per trigger")
+	await physics(steps(0.6))
+	check(int(cross.get("emissions_done")) == 8 and int(cross.get("branches_spawned")) == 16,
+		"the carrier emitted 8 left/right pairs along its flight (%d / %d)" % [int(cross.get("emissions_done")),
+		int(cross.get("branches_spawned"))])
+	var branches: Array = cross.call("record_positions", 1)
+	var min_z := 1.0e9
+	var max_z := -1.0e9
+	var min_x := 1.0e9
+	for point: Vector3 in branches:
+		min_z = minf(min_z, point.z - origin.z)
+		max_z = maxf(max_z, point.z - origin.z)
+		min_x = minf(min_x, point.x - origin.x)
+	check(branches.size() >= 8 and max_z - min_z > 6.0, "the live branches form a broad wall (%.2f m wide)" % (max_z - min_z))
+	check(min_x > 2.0, "the wall has ADVANCED away from the player (closest branch %.2f m ahead)" % min_x)
+	await physics(steps(0.5))
+	check(near(health_lost(side), 0.3 * d, 0.001), "the flank target took exactly one lattice hit (%.3f)" % health_lost(side))
+	check(near(health_lost(ahead), 0.3 * d, 0.001), "the far target ahead took exactly one carrier hit (%.3f)" % health_lost(ahead))
+	check(int(cross.get("lattice_hits")) >= 2 and int(cross.get("max_group_hits")) <= 12, "lattice hits counted, ledger bounded")
+	# A Double Blast follow-up never adds a lattice.
 	var payload := AttackPayload.from_stats(arena.player.get_stats())
 	var follow := payload.make_follow_up(0.6)
 	cross.call("on_trigger", arena.player.global_position, Vector3.RIGHT, follow, controller.context)
-	check(int(cross.get("follow_ups_ignored")) == 1 and int(cross.get("arms_spawned")) == 4, "a follow-up volley adds no arms")
-	# Caps: many triggers in one step.
-	for index in range(20):
+	check(int(cross.get("follow_ups_ignored")) == 1 and int(cross.get("carriers_spawned")) == 1, "a follow-up volley adds no lattice")
+	# Caps: many triggers in one step, then their emissions.
+	for index in range(30):
 		cross.call("on_trigger", arena.player.global_position, Vector3.RIGHT, AttackPayload.from_stats(arena.player.get_stats()),
 			controller.context)
-	check(int(cross.get("max_spawned_step")) <= 8 and int(cross.call("live_arm_count")) <= 48 and int(cross.get("arms_refused")) > 0,
-		"spawns per step and live arms are capped")
-	check(controller.owned_visuals().size() == int(cross.call("live_arm_count")), "one visual per live arm")
-	check(int(arena.combat.bullets_spawned) == spawned + pellets, "arms are never regular bullets")
+	await physics(2)
+	check(int(cross.get("max_spawned_step")) <= 24 and int(cross.call("live_record_count")) <= 72
+		and int(cross.get("records_refused")) > 0, "new records per step (24) and live records (72) are capped")
+	check(controller.owned_visuals().size() == 1, "ONE batched lattice visual, however many records fly")
+	check(int(arena.combat.bullets_spawned) == spawned + pellets, "lattice records are never regular bullets")
 	cross.set("remaining", 0.05)
 	await physics(3)
-	check(not controller.is_busy() and int(cross.call("live_arm_count")) == 0 and controller.owned_visuals().is_empty(),
-		"the window end removes arms and visuals without damage")
+	check(not controller.is_busy() and int(cross.call("live_record_count")) == 0 and controller.owned_visuals().is_empty(),
+		"the window end removes records and the visual without damage")
 	var seen_before: int = cross.get("triggers_seen")
-	var arms_before: int = cross.get("arms_spawned")
+	var carriers_before: int = cross.get("carriers_spawned")
 	fire(arena, Vector3.RIGHT)
-	check(int(cross.get("triggers_seen")) == seen_before and int(cross.get("arms_spawned")) == arms_before,
-		"no pattern after the window")
+	check(int(cross.get("triggers_seen")) == seen_before and int(cross.get("carriers_spawned")) == carriers_before,
+		"no lattice after the window")
 
 
 # ---------------------------------------------------------- dragon breath --
@@ -791,6 +820,9 @@ func _test_titan_scythe() -> void:
 	var inner := spawn(arena, TANK, Vector3(2.0, 0.0, 0.0), 300.0)
 	var outer := spawn(arena, TANK, Vector3(stats.melee_reach + 1.4, 0.0, 0.0), 300.0)
 	var flank := spawn(arena, TANK, Vector3(cos(deg_to_rad(75.0)) * 2.0, 0.0, sin(deg_to_rad(75.0)) * 2.0), 300.0)
+	# Between the OLD x1.8 and the NEW x2.5 reach, and beyond x2.5.
+	var long_reach := spawn(arena, TANK, Vector3(stats.melee_reach * 2.2, 0.0, 0.0), 300.0)
+	var beyond := spawn(arena, TANK, Vector3(stats.melee_reach * 2.5 + 1.6, 0.0, 0.0), 300.0)
 	await physics(3)
 	# Normal swing first: only the inner target is in reach/arc.
 	fire(arena, Vector3.RIGHT)
@@ -798,17 +830,19 @@ func _test_titan_scythe() -> void:
 	check(base_hit > 0.0 and near(health_lost(outer), 0.0) and near(health_lost(flank), 0.0),
 		"a normal swing reaches only the normal shape")
 	await physics(steps(0.8))
-	for target in [inner, outer, flank]:
+	for target in [inner, outer, flank, long_reach, beyond]:
 		target.set("knockback_velocity", Vector3.ZERO)
 	inner.global_position = arena.player.global_position + Vector3(2.0, 0.0, 0.0)
 	outer.global_position = arena.player.global_position + Vector3(stats.melee_reach + 1.4, 0.0, 0.0)
 	flank.global_position = arena.player.global_position + Vector3(cos(deg_to_rad(75.0)) * 2.0, 0.0, sin(deg_to_rad(75.0)) * 2.0)
+	long_reach.global_position = arena.player.global_position + Vector3(stats.melee_reach * 2.2, 0.0, 0.0)
+	beyond.global_position = arena.player.global_position + Vector3(stats.melee_reach * 2.5 + 1.6, 0.0, 0.0)
 	await physics(2)
 	check(await activate(arena), "Titan Scythe activates")
 	var modifier: Dictionary = arena.player.ultimate_melee_modifier
-	check(near(float(modifier.get("reach_mult", 0.0)), 1.8) and near(float(modifier.get("arc_mult", 0.0)), 1.35)
-		and near(float(modifier.get("damage_mult", 0.0)), 1.25), "the swing modifier is x1.8 / x1.35 / x1.25")
-	check(near(float(arena.player.weapon_mesh.scale.x), 1.8), "the visible scythe is scaled")
+	check(near(float(modifier.get("reach_mult", 0.0)), 2.5) and near(float(modifier.get("arc_mult", 0.0)), 1.35)
+		and near(float(modifier.get("damage_mult", 0.0)), 1.25), "the swing modifier is x2.5 / x1.35 / x1.25")
+	check(near(float(arena.player.weapon_mesh.scale.x), 2.5), "the visible scythe is scaled x2.5 (same as the reach)")
 	var inner_before := health_lost(inner)
 	var bonus_before: int = arena.combat.titan_bonus_hits
 	var only_before: int = arena.combat.titan_only_hits
@@ -818,12 +852,14 @@ func _test_titan_scythe() -> void:
 	check(int(arena.combat.titan_bonus_hits) == bonus_before + 1, "its amplified share is a separate ULTIMATE hit")
 	check(near(health_lost(outer), base_hit * 1.25, 0.001) and near(health_lost(flank), base_hit * 1.25, 0.001),
 		"the enlarged reach and arc really hit (x1.25 as ULTIMATE)")
-	check(int(arena.combat.titan_only_hits) == only_before + 2, "two titan-only targets")
+	check(near(health_lost(long_reach), base_hit * 1.25, 0.001), "a target between x1.8 and x2.5 reach is now hit (%.3f)" % health_lost(long_reach))
+	check(near(health_lost(beyond), 0.0), "nothing beyond the x2.5 reach is hit")
+	check(int(arena.combat.titan_only_hits) == only_before + 3, "three titan-only targets")
 	var payload := AttackPayload.from_stats(stats)
 	payload.reach = stats.melee_reach
 	payload.arc_degrees = 120.0
 	arena.player.call("_apply_titan_modifier", payload)
-	check(near(payload.titan_reach, stats.melee_reach * 1.8) and near(payload.titan_arc, 162.0), "reach x1.8, arc 120 -> 162")
+	check(near(payload.titan_reach, stats.melee_reach * 2.5) and near(payload.titan_arc, 162.0), "reach x2.5, arc 120 -> 162")
 	payload.arc_degrees = 250.0
 	arena.player.call("_apply_titan_modifier", payload)
 	check(near(payload.titan_arc, 300.0), "the arc is capped at 300 degrees")
@@ -883,7 +919,9 @@ func _test_last_harvest() -> void:
 	var start := player.global_position
 	check(await activate(arena), "Last Harvest activates")
 	check(bool(player.ultimate_motion_locked) and bool(player.call("is_ultimate_dashing")), "the first dash runs under the lock")
-	check(not bool(player.call("is_contact_protected")), "a cutting dash grants NO contact protection")
+	check(not bool(player.call("is_contact_protected")), "a cutting dash never fakes SAND STEP contact protection")
+	check(bool(player.call("is_ultimate_protected")) and (player.call("ultimate_protection_owners") as Array).has(&"ultimate_last_harvest"),
+		"the sequence holds its OWN Ultimate protection (playtest rework)")
 	check(bool(player.call("phases_enemy_bodies")), "it phases through enemy bodies")
 	var cooldown: float = player.dash_cooldown_remaining
 	var refused: int = player.sand_steps_refused_by_lock
@@ -891,17 +929,20 @@ func _test_last_harvest() -> void:
 		and int(player.sand_steps_refused_by_lock) == refused + 1, "Sand Step is refused without spending its cooldown")
 	await physics(steps(0.3))
 	var first_leg := Vector2(player.global_position.x - start.x, player.global_position.z - start.z).length()
-	check(first_leg > 3.7 and first_leg < 4.2, "the first dash covered ~4 m (%.2f)" % first_leg)
+	check(first_leg > 7.6 and first_leg < 8.2, "the first dash covered ~8 m (%.2f)" % first_leg)
 	check(near(health_lost(first), 2.0 * d, 0.001) and near(health_lost(second), 2.0 * d, 0.001),
 		"each target on the lane took 2 D once")
+	check(bool(player.call("is_ultimate_protected")), "still protected in the first aim gap")
 	pin_aim(arena, Vector3.LEFT)
 	await physics(steps(0.4))
 	var harvest: RefCounted = effect_of(arena)
 	check(int(harvest.get("dashes_started")) == 2, "the second dash started after the gap")
-	await physics(steps(0.9))
+	await physics(steps(1.1))
 	check(int(harvest.get("dashes_started")) == 3 and not controller.is_busy(), "three dashes, then the sequence ends")
 	check(controller.owned_visuals().is_empty(), "natural completion releases the owned cutting trails immediately")
 	check(not bool(player.ultimate_motion_locked) and not bool(player.call("is_ultimate_dashing")), "the lock is released")
+	check(not bool(player.call("is_ultimate_protected")) and int(harvest.get("protection_releases")) == 1,
+		"natural completion releases the Ultimate protection exactly once")
 	check(near(health_lost(first), 4.0 * d, 0.001) and near(health_lost(second), 4.0 * d, 0.001),
 		"the re-aimed second dash cut both targets once more (2 D per target and dash; the third went past)")
 	check(_dash_steps_seen == 0, "no Sand Step dash_step (Blood Path) during the cutting dashes")
@@ -913,6 +954,7 @@ func _test_last_harvest() -> void:
 	await press_ultimate()
 	check(int(controller.rejections.get(&"sand_step_active", 0)) == 1 and controller.charge.is_ready(),
 		"Last Harvest is refused during Sand Step; the charge is kept")
+	check(not bool(player.call("is_ultimate_protected")), "a refused activation grants no protection")
 	await physics(steps(0.4))
 	# A wall stops a cutting dash.
 	pin_aim(arena, Vector3.FORWARD)
@@ -1041,6 +1083,7 @@ func _test_lifecycle() -> void:
 	await frames(8)
 	check(not bool(reaper.player.ultimate_motion_locked) and not bool(reaper.player.call("is_ultimate_dashing")),
 		"travel releases the motion lock and stops the dash")
+	check(not bool(reaper.player.call("is_ultimate_protected")), "travel releases the Ultimate protection")
 	# The secured finale closes the controller in the SAME frame.
 	fresh_profile()
 	unlock(&"sun_lance")

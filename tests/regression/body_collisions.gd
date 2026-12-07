@@ -392,10 +392,14 @@ func _test_data_and_architecture() -> void:
 	check(constants["PRESSURE_TIERS"] == [30, 60, 120, 240], "Cistern pressure has exactly four tiers 30/60/120/240")
 	# Common movement code decides from data and hooks, never from enemy ids,
 	# and never scans the whole crowd.
+	var enemy_id_comparison := RegEx.new()
+	enemy_id_comparison.compile("\\.id\\s*==|\\bid\\s*==\\s*&")
+	check(enemy_id_comparison.search("owner_id == &\"protection\"") == null, "protection owner ids are not enemy-id branches")
+	check(enemy_id_comparison.search("definition.id == &\"walker\"") != null, "actual enemy-id branches remain forbidden")
 	for path in ["res://scripts/enemies/enemy.gd", "res://scripts/player/player.gd", "res://scripts/physics/body_contacts.gd"]:
 		var text := FileAccess.get_file_as_string(path)
 		check(not text.is_empty(), "%s is readable" % path)
-		check(not text.contains(".id ==") and not text.contains("id == &\""), "%s has no enemy-id matches" % path)
+		check(enemy_id_comparison.search(text) == null, "%s has no enemy-id matches" % path)
 		check(not text.contains("get_nodes_in_group(") and not text.contains("get_children()"), "%s has no all-enemy scan" % path)
 	# Variants use the shared hooks instead of copying the physics loop.
 	for path in ["res://scripts/enemies/specialist_enemy.gd", "res://scripts/enemies/carrion_vulture.gd",

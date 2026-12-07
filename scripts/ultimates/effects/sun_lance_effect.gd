@@ -1,16 +1,18 @@
 extends "res://scripts/ultimates/effects/ultimate_effect.gd"
 
 # ---------------------------------------------------------------------------
-# SUN LANCE (first Gunslinger Ultimate). 2.5 s of steerable pistol beams.
+# SUN LANCE (first Gunslinger Ultimate). 5.0 s of steerable pistol beams
+# (playtest rework: was 2.5 s; the damage RATE is unchanged).
 #
 #   - beams = 1 + Split Shot extra projectiles (the pistol's projectile count
 #     frozen at activation, at most max_beams = the pistol's own cap 7), laid
 #     out exactly like the pistol fan (FAN_STEP spread)
-#   - a tick every 0.1 s; the beams follow the LIVE aim (mouse or stick)
-#   - per TARGET at most 20 D over the whole activation, split evenly over
-#     the beams: each beam deals 20 D / beams / 25 ticks per tick, and a
-#     per-target ledger (bounded, max_ledger ids) clamps the total. Split
-#     Shot therefore divides, never multiplies, the budget.
+#   - a tick every 0.1 s (50 ticks); the beams follow the LIVE aim
+#   - per TARGET at most 40 D over the whole activation, split evenly over
+#     the beams: each beam deals 40 D / beams / 50 ticks = 0.8 D / beams per
+#     tick (the same 8 D per target and second as the former 20 D / 2.5 s),
+#     and a per-target ledger (bounded, max_ledger ids) clamps the total.
+#     Split Shot therefore divides, never multiplies, the budget.
 #   - range 22 m; the FIRST wall on a beam's line clips it (one world ray per
 #     beam and tick) and nothing at or behind that point is hit
 #   - one bounded capsule query per beam and tick (max_targets_per_beam);

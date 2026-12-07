@@ -155,6 +155,11 @@ var shrapnel: ShrapnelContext = null
 var titan_reach: float = 0.0
 var titan_arc: float = 0.0
 var titan_damage_mult: float = 1.0
+# DRAGON BREATH (Ultimate; Player SHOT STYLE): presentation only. Every
+# pellet of this trigger (boosted copy and Double Blast follow-up included,
+# so it IS copied) wears a flame shell and trail (bullet.gd). It never
+# changes damage, budgets or procs.
+var incendiary := false
 
 
 static func from_stats(stats: WeaponStats) -> AttackPayload:
@@ -200,7 +205,7 @@ const _COPIED := ["damage", "damage_scale", "crit_multiplier", "execute_threshol
 	"ricochet_range", "ricochet_damage_keep", "reach", "arc_degrees", "is_whirlwind", "bleed_stacks",
 	"bleed_fraction", "bleed_duration", "bleed_spread_targets", "bleed_spread_radius", "impact",
 	"near_radius", "near_damage", "far_damage", "attack_id", "reference_damage", "powder_mark_fraction",
-	"powder_mark_radius"]
+	"powder_mark_radius", "incendiary"]
 
 
 func _copy() -> AttackPayload:

@@ -49,9 +49,13 @@ extends Node
 #     decides a fatal result
 #   - kills, XP and drops (the Arena's kill pipeline receives `defeated`)
 #
-# CONTACT HITS (unchanged rules)
-#   Sand Step protection postpones contacts; otherwise a contact is an
-#   accepted hit unless the 2 s global immunity runs. Several zombies touching
+# CONTACT HITS
+#   Sand Step protection postpones contacts; so does an Ultimate-owned
+#   protection (Player.is_ultimate_protected(): Last Harvest's whole dash
+#   sequence). This judge is the ONE damage entry of the player: enemy and
+#   boss contacts AND ground hazards all arrive here (poll and
+#   _try_contact_hit), so both protections cover every real path. Otherwise
+#   a contact is an accepted hit unless the 2 s global immunity runs. Several zombies touching
 #   in the same physics step count once: the first accepted hit starts the
 #   immunity synchronously. body_entered is only a diagnostic, because Godot
 #   emits it before _physics_process; the poll judges every overlap after the
@@ -90,6 +94,7 @@ var debug_guard: RefCounted
 
 # Diagnostics (validation and the debug inspector; never read by gameplay).
 var protected_contacts: int = 0
+var ultimate_protected_contacts: int = 0
 var immune_contacts: int = 0
 var hazard_hits: int = 0
 var hazard_requests_ignored: int = 0
@@ -393,6 +398,9 @@ func poll_contact_hits() -> void:
 	# when such a contact could count (no Sand Step protection, no immunity).
 	if player.is_contact_protected() or not run_state.can_be_hit():
 		return
+	# An Ultimate protection is judged INSIDE _try_contact_hit (each touching
+	# source is refused and counted there), so the same existing poll covers
+	# contacts and hazards without a second path.
 	for enemy in enemies.get_children():
 		if enemy.has_method("is_touching_player") and enemy.is_touching_player():
 			if _try_contact_hit(enemy):
@@ -429,6 +437,11 @@ func _try_contact_hit(source: Node3D) -> bool:
 		# Postponed, not forgiven: the poll re-checks after protection ends.
 		protected_contacts += 1
 		return false
+	if _ultimate_protected():
+		# Ultimate-owned immunity (Last Harvest): refused before any immunity,
+		# cure, infection, Ward or result side effect; postponed like Sand Step.
+		ultimate_protected_contacts += 1
+		return false
 	if debug_guard != null:
 		if debug_guard.suppress_contact():
 			return false
@@ -463,6 +476,16 @@ func _try_contact_hit(source: Node3D) -> bool:
 		hud.flash(&"hit")
 	hit_accepted.emit(result, source)
 	return true
+
+
+func _ultimate_protected() -> bool:
+	return player != null and player.has_method("is_ultimate_protected") and bool(player.call("is_ultimate_protected"))
+
+
+func judge_contact(source: Node3D) -> bool:
+	# Tests/fixtures: the SAME production judge a polled contact or hazard
+	# reaches (no shortcut, no extra rule).
+	return _try_contact_hit(source)
 
 
 func _on_hazard_requested(definition: HazardDefinition, at_position: Vector3, source_id: int) -> void:
@@ -511,7 +534,8 @@ func clear_transient_actors(keep: Node3D) -> Vector2i:
 
 
 func snapshot() -> Dictionary:
-	return {"protected_contacts": protected_contacts, "immune_contacts": immune_contacts,
+	return {"protected_contacts": protected_contacts, "ultimate_protected_contacts": ultimate_protected_contacts,
+		"immune_contacts": immune_contacts,
 		"hazard_hits": hazard_hits, "hazard_requests_ignored": hazard_requests_ignored,
 		"bullets_spawned": bullets_spawned, "melee_swings": melee_swings,
 		"death_procs_handled": death_procs_handled, "soul_kills_reported": soul_kills_reported,

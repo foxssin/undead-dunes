@@ -190,28 +190,42 @@ func _test_catalog() -> void:
 		"charge numbers: 90 s, +0.25 s per kill, 30 s cap")
 	# The prototype numbers of Umsetzung-v1 (coordinator starting values).
 	var sun := Catalog.tuning(&"sun_lance")
-	check(sun.duration == 2.5 and sun.tick == 0.1 and sun.target_budget_d == 20.0 and sun.range == 22.0, "Sun Lance numbers")
+	check(sun.duration == 5.0 and sun.tick == 0.1 and sun.target_budget_d == 40.0 and sun.range == 22.0,
+		"Sun Lance numbers (playtest rework: 5 s, 40 D per target)")
+	check(is_equal_approx(float(sun.target_budget_d) / float(sun.duration), 20.0 / 2.5),
+		"Sun Lance keeps the ORIGINAL damage rate of 8 D per target and second")
 	var core := Catalog.tuning(&"gravity_core")
 	check(core.duration == 7.0 and core.speed == 2.0 and core.radius == 4.0 and core.tick == 0.25 and core.tick_d == 0.5
 		and core.max_targets == 16 and core.pull_speed == 3.0 and core.elite_pull_factor == 0.25 and core.boss_pull_factor == 0.0,
 		"Gravity Core numbers")
 	var cross := Catalog.tuning(&"crossfire")
-	check(cross.duration == 10.0 and cross.trigger_budget_d == 1.0 and (cross.arm_angles as Array).size() == 4,
-		"Crossfire numbers: 10 s, four arms, 1 D per trigger")
+	check(cross.duration == 10.0 and cross.hit_d == 0.3 and cross.max_hits_per_trigger == 12 and cross.emissions == 8
+		and cross.emit_interval == 0.05 and cross.max_live_records == 72 and cross.max_spawns_per_step == 24,
+		"Crossfire lattice numbers: 10 s, 8 emissions per 0.05 s, 0.3 D x 12 targets, 72 live / 24 per step")
+	check(is_equal_approx(float(cross.trigger_budget_d), float(cross.hit_d) * float(cross.max_hits_per_trigger)),
+		"the documented Crossfire trigger budget (3.6 D) equals 12 x 0.3 D")
+	check(float(cross.branch_speed) * float(cross.emissions) * float(cross.emit_interval) > 0.0
+		and float(cross.branch_range) >= 4.0 and float(cross.carrier_range) >= 12.0, "a broad (>= 8 m) and long lattice")
 	var dragon := Catalog.tuning(&"dragon_breath")
 	check(dragon.duration == 8.0 and dragon.ignites_per_trigger == 3 and dragon.burn_seconds == 3.0 and dragon.burn_tick == 0.5
 		and dragon.burn_tick_d == 0.15 and dragon.spread_targets == 2 and dragon.spread_radius == 2.5
 		and dragon.inherited_tick_d == 0.075 and dragon.max_burns == 32, "Dragon Breath numbers")
+	check(dragon.death_spread_targets == 3 and dragon.death_spread_radius == 3.0 and dragon.max_spread_queue == 24
+		and dragon.max_spread_ledger == 256, "Dragon Breath death burst: 3 targets within 3 m, bounded queue/ledgers")
 	var titan := Catalog.tuning(&"titan_scythe")
-	check(titan.duration == 18.0 and titan.reach_mult == 1.8 and titan.arc_mult == 1.35 and titan.arc_cap == 300.0
-		and titan.damage_mult == 1.25, "Titan Scythe numbers")
+	check(titan.duration == 18.0 and titan.reach_mult == 2.5 and titan.weapon_scale == 2.5 and titan.arc_mult == 1.35
+		and titan.arc_cap == 300.0 and titan.damage_mult == 1.25, "Titan Scythe numbers (reach AND model x2.5)")
 	var harvest := Catalog.tuning(&"last_harvest")
-	check(harvest.dashes == 3 and harvest.gap == 0.25 and harvest.dash_distance == 4.0 and harvest.dash_seconds == 0.2
-		and harvest.damage_d == 2.0 and harvest.max_targets_per_dash == 24, "Last Harvest numbers")
-	check(is_equal_approx(Catalog.duration(&"last_harvest"), 3.0 * 0.2 + 2.0 * 0.25), "Last Harvest sequence length 1.1 s")
+	check(harvest.dashes == 3 and harvest.gap == 0.25 and harvest.dash_distance == 8.0 and harvest.dash_seconds == 0.25
+		and harvest.damage_d == 2.0 and harvest.max_targets_per_dash == 24, "Last Harvest numbers (8 m dashes)")
+	check(is_equal_approx(Catalog.duration(&"last_harvest"), 3.0 * 0.25 + 2.0 * 0.25), "Last Harvest sequence length 1.25 s")
+	# The numbers named in player-facing texts agree with TUNING.
+	check(Catalog.description(&"sun_lance").contains("5 seconds") and Catalog.description(&"crossfire").contains("10 seconds")
+		and Catalog.description(&"dragon_breath").contains("three") and Catalog.description(&"last_harvest").contains("8-metre"),
+		"descriptions name the actual duration / counts / dash length")
 	# A copy never aliases the shared table.
 	sun["duration"] = 99.0
-	check(Catalog.tuning(&"sun_lance").duration == 2.5, "tuning() returns a copy")
+	check(Catalog.tuning(&"sun_lance").duration == 5.0, "tuning() returns a copy")
 	# Texts: every name/description is a real source message in EN/DE/PL.
 	var catalogs := {}
 	for language in ["en", "de", "pl"]:
@@ -222,6 +236,12 @@ func _test_catalog() -> void:
 				"%s.po has \"%s\"" % [language, message.left(32)])
 	check(Catalog.sfx(&"sun_lance") == &"ultimate_sun_lance" and load("res://scripts/audio/sound_bank.gd").has_sfx(&"ultimate_ready"),
 		"SFX ids exist in the existing SoundBank")
+	var bank: Variant = load("res://scripts/audio/sound_bank.gd")
+	for cue: StringName in [&"ultimate_dragon_shot", &"ultimate_burn_burst", &"ultimate_burn"]:
+		check(bool(bank.has_sfx(cue)), "%s exists in the SoundBank" % cue)
+	var shot_spec: Dictionary = bank.get_sfx_spec(&"ultimate_dragon_shot")
+	check(StringName(shot_spec.get("group", &"")) == StringName((bank.get_sfx_spec(&"shotgun_blast") as Dictionary).get("group", &""))
+		and int(shot_spec.get("max_voices", 0)) == 2, "the Dragon Breath report shares the shotgun voice group and limit")
 
 
 # ----------------------------------------------------------------- charge --

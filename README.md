@@ -631,9 +631,9 @@ priority work as for the normal boss.
 
 | Character | First (first regular boss victory) | Second (mastery level 5) |
 |---|---|---|
-| Gunslinger | **Sun Lance**: 2.5 s steerable pistol beams, at most 20 D per target split over 1 + Split Shot beams, 22 m, walls stop it, the normal trigger pauses | **Gravity Core**: one orb, 7 s, 2 m/s forward, radius 4 m, 0.5 D per 0.25 s to at most 16 targets, pull 3 m/s (elites 25 %, bosses never) |
-| Scattergunner | **Crossfire**: 10 s; each regular trigger also fires four side arms, together 1 D | **Dragon Breath**: 8 s; each trigger ignites up to 3 struck enemies (3 s, 0.15 D per 0.5 s), one spread of 2 weaker burns within 2.5 m, at most 32 burns |
-| Desert Reaper | **Titan Scythe**: 18 s; reach x1.8, arc x1.35 (max 300 degrees), swing damage x1.25 | **Last Harvest**: three aimed 4 m cutting dashes, 2 D per target and dash, no invulnerability |
+| Gunslinger | **Sun Lance**: 5 s steerable pistol beams at the unchanged rate of 8 D per target and second (at most 40 D per target) split over 1 + Split Shot beams, 22 m, walls stop it, the normal trigger pauses | **Gravity Core**: one orb, 7 s, 2 m/s forward, radius 4 m, 0.5 D per 0.25 s to at most 16 targets, pull 3 m/s (elites 25 %, bosses never) |
+| Scattergunner | **Crossfire**: 10 s; each regular trigger launches an advancing lattice (a 20 m/s carrier over 16 m emits 8 left/right branch pairs every 0.05 s, branches 12 m/s sideways for 5 m), 0.3 D per hit, each target once per trigger, at most 12 targets (3.6 D) per trigger, walls stop lanes | **Dragon Breath**: 8 s; incendiary report and flaming pellets; each trigger ignites up to 3 struck enemies (3 s, 0.15 D per 0.5 s), immediate spread of 2 weaker burns within 2.5 m, plus a once-only death burst of 3 weaker burns within 3 m (fresh targets first), at most 32 burns |
+| Desert Reaper | **Titan Scythe**: 18 s; reach and model x2.5, arc x1.35 (max 300 degrees), swing damage x1.25 | **Last Harvest**: three aimed 8 m cutting dashes (0.25 s each), 2 D per target and dash, immune to every hit for the whole sequence |
 
 D is the character's normal weapon budget of one trigger or swing at activation (Shotgun: the whole volley, never per pellet).
 

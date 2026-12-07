@@ -19,6 +19,9 @@ extends RefCounted
 #   on_trigger(origin, direction, payload, ctx)   a REGULAR projectile trigger
 #   on_direct_hit(enemy, payload, killed, ctx)    a real bullet's direct hit
 #   on_dash_step(from, to, ctx)                   an Ultimate dash step
+#   on_kill_accepted(enemy, ctx)                  an ACCEPTED kill of the
+#                                                 Arena's ONE pipeline (after
+#                                                 its dedupe; any kind/source)
 # Effects store enemy INSTANCE IDS only (never node references across steps)
 # and bound every ledger, query and visual explicitly.
 # ---------------------------------------------------------------------------
@@ -94,6 +97,10 @@ func on_direct_hit(_enemy: Node3D, _payload: AttackPayload, _killed: bool, _ctx:
 
 
 func on_dash_step(_from: Vector3, _to: Vector3, _ctx: UltimateContext) -> void:
+	pass
+
+
+func on_kill_accepted(_enemy: Node3D, _ctx: UltimateContext) -> void:
 	pass
 
 

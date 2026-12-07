@@ -10,8 +10,10 @@ extends "res://scripts/ultimates/effects/ultimate_effect.gd"
 # swing at once (the next swing). The visible scythe model is scaled for the
 # duration (presentation only).
 #
-#   real reach x1.8, arc x1.35 capped at 300 degrees (a Whirlwind stays 360),
-#   direct swing damage x1.25.
+#   real reach x2.5 (playtest rework; was x1.8) and the visible model scaled
+#   by the SAME x2.5 around the hands, so blade, slash sector and hit shape
+#   keep the normal scythe's proportions; arc x1.35 capped at 300 degrees (a
+#   Whirlwind stays 360), direct swing damage x1.25.
 #
 # ATTRIBUTION (CombatController.perform_melee; see the report's proc table)
 #   - targets inside the NORMAL swing shape keep the normal swing semantics

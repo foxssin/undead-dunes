@@ -4,11 +4,22 @@ extends "res://scripts/ultimates/effects/ultimate_effect.gd"
 # LAST HARVEST (second Desert Reaper Ultimate). ONE activation starts THREE
 # aimed cutting dashes.
 #
-#   - each dash: at most 4 m over 0.2 s along the aim read RIGHT BEFORE that
-#     dash (the player may re-aim in the 0.25 s gaps); the Player moves itself
-#     in its own physics step (move_and_slide: walls stop it, it phases
-#     through enemy BODIES but gains NO contact protection, so contacts are
-#     judged exactly as when walking - no new invulnerability)
+#   - each dash: at most 8 m over 0.25 s (32 m/s; playtest rework, was 4 m
+#     in 0.2 s) along the aim read RIGHT BEFORE that dash (the player may
+#     re-aim in the 0.25 s gaps); the Player moves itself in its own physics
+#     step (move_and_slide is a swept motion: walls stop it at any speed) and
+#     phases through enemy BODIES
+#   - ULTIMATE-OWNED IMMUNITY (user-authorised playtest rework; supersedes
+#     the former "no new invulnerability" rule): begin() grants the Player's
+#     owner-keyed Ultimate protection (PROTECTION_OWNER) BEFORE the first
+#     dash moves, and it is held through every dash, every aim gap, every
+#     phase boundary and the final gap; finish()/cancel() release THIS owner
+#     only (travel, secured finale, result, Restart/Title), never Sand Step
+#     protection, hit immunity or any other owner. Every real damage entry of
+#     the player (enemy/boss contacts and ground hazards; all of them go
+#     through CombatController._try_contact_hit and its poll) refuses while
+#     any owner holds it. A contact still overlapping after the release is
+#     judged normally in the next step (postponed, like Sand Step).
 #   - damage 2 D per target and dash (kind ULTIMATE), each target at most
 #     once per dash (per-dash ledger, at most 24 targets per dash), found by
 #     ONE bounded capsule query per dash physics step along the ACTUAL
@@ -32,6 +43,7 @@ const PHASE_DASH := 1
 const PHASE_GAP := 2
 const REJECT_SAND_STEP := &"sand_step_active"
 const REJECT_MOVING := &"dash_active"
+const PROTECTION_OWNER := &"ultimate_last_harvest"
 
 var phase: int = PHASE_IDLE
 var dash_index: int = 0
@@ -46,6 +58,9 @@ var dash_hits: int = 0
 var dash_targets_capped: int = 0
 var max_hits_in_dash: int = 0
 var dash_steps: int = 0
+var protection_grants: int = 0
+var protection_releases: int = 0
+var _protection_held := false
 
 
 func _init() -> void:
@@ -66,6 +81,11 @@ func begin(ctx: UltimateContext) -> void:
 	super.begin(ctx)
 	dash_index = 0
 	ctx.player.call("set_ultimate_motion_lock", true)
+	# Immunity first: it covers the very first movement step of dash one.
+	if ctx.player.has_method("grant_ultimate_protection"):
+		ctx.player.call("grant_ultimate_protection", PROTECTION_OWNER)
+		_protection_held = true
+		protection_grants += 1
 	ctx.play(Catalog.sfx(id))
 	_start_dash(ctx)
 
@@ -179,11 +199,21 @@ func cancel(ctx: UltimateContext) -> void:
 func _release(ctx: UltimateContext) -> void:
 	_hit_ids.clear()
 	if ctx == null or ctx.player == null or not is_instance_valid(ctx.player):
+		# The player left with the scene: nothing remains to release.
+		_protection_held = false
 		return
 	if ctx.player.has_method("cancel_ultimate_dash"):
 		ctx.player.call("cancel_ultimate_dash")
 	if ctx.player.has_method("set_ultimate_motion_lock"):
 		ctx.player.call("set_ultimate_motion_lock", false)
+	if _protection_held and ctx.player.has_method("release_ultimate_protection"):
+		ctx.player.call("release_ultimate_protection", PROTECTION_OWNER)
+		protection_releases += 1
+	_protection_held = false
+
+
+func holds_protection() -> bool:
+	return _protection_held
 
 
 func _clear_visuals() -> void:
@@ -200,5 +230,6 @@ func snapshot() -> Dictionary:
 	var data := super.snapshot()
 	data.merge({"phase": phase, "dash_index": dash_index, "dashes_started": dashes_started,
 		"dashes_refused": dashes_refused, "dash_hits": dash_hits, "dash_targets_capped": dash_targets_capped,
-		"max_hits_in_dash": max_hits_in_dash, "dash_steps": dash_steps})
+		"max_hits_in_dash": max_hits_in_dash, "dash_steps": dash_steps, "protection_held": _protection_held,
+		"protection_grants": protection_grants, "protection_releases": protection_releases})
 	return data

@@ -26,7 +26,26 @@ extends RefCounted
 # TEXTS
 # name / description / hint are English SOURCE messages translated at the
 # display boundary (localization/*.po); they never contain numbers that
-# could drift from TUNING except where the text names the duration.
+# could drift from TUNING except where the text names the duration, a
+# per-trigger target count or the Last Harvest dash length (the permanent
+# model suite compares those numbers with TUNING).
+#
+# PLAYTEST REWORK 2026-12-07 (user-authorised; supersedes the older
+# Umsetzung-v1 values where they differ, including the former "no new
+# invulnerability" rule of Last Harvest):
+#   Sun Lance     5.0 s at the UNCHANGED damage rate (8 D per target and
+#                 second over all beams): the per-target budget doubles from
+#                 20 D to 40 D; the per-beam tick stays 0.8 D / beams
+#   Gravity Core  unchanged
+#   Crossfire     an advancing LATTICE per accepted regular trigger (see
+#                 crossfire_effect.gd), at most 12 targets x 0.3 D = 3.6 D
+#                 of extra budget per trigger
+#   Dragon Breath 3 primary ignitions per trigger, the immediate spread to 2
+#                 kept, PLUS a once-only death burst to 3 (fresh targets
+#                 first); secondary burns never spread
+#   Titan Scythe  reach AND model scale x2.5 (was x1.8)
+#   Last Harvest  3 dashes of 8 m (was 4 m) in 0.25 s each, Ultimate-owned
+#                 contact immunity for the WHOLE sequence
 # ---------------------------------------------------------------------------
 
 const NONE := &""
@@ -60,7 +79,7 @@ const DEFINITIONS := {
 	SUN_LANCE: {
 		"character": &"gunslinger", "unlock": UNLOCK_BOSS, "sfx": &"ultimate_sun_lance",
 		"name": "Sun Lance",
-		"description": "For 2.5 seconds your pistol becomes a steerable beam of desert sunlight. Split Shot divides the beam; walls stop it.",
+		"description": "For 5 seconds your pistol becomes a steerable beam of desert sunlight. Split Shot divides the beam; walls stop it.",
 	},
 	GRAVITY_CORE: {
 		"character": &"gunslinger", "unlock": UNLOCK_MASTERY, "sfx": &"ultimate_gravity_core",
@@ -70,12 +89,12 @@ const DEFINITIONS := {
 	CROSSFIRE: {
 		"character": &"scattergunner", "unlock": UNLOCK_BOSS, "sfx": &"ultimate_crossfire",
 		"name": "Crossfire",
-		"description": "For 10 seconds every shot also fires four side arms, a wide cross-shaped wall of pellets.",
+		"description": "For 10 seconds every shot also launches a burning carrier that sprays pellets left and right as it flies: a wide lattice wall that sweeps forward. Walls stop it.",
 	},
 	DRAGON_BREATH: {
 		"character": &"scattergunner", "unlock": UNLOCK_MASTERY, "sfx": &"ultimate_dragon_breath",
 		"name": "Dragon Breath",
-		"description": "For 8 seconds each shot sets up to three struck enemies on fire. The flames leap once to nearby enemies.",
+		"description": "For 8 seconds your shells burn: each shot sets up to three struck enemies on fire and the flames leap to two neighbours. A burning enemy that dies bursts, igniting up to three more.",
 	},
 	TITAN_SCYTHE: {
 		"character": &"desert_reaper", "unlock": UNLOCK_BOSS, "sfx": &"ultimate_titan_scythe",
@@ -85,7 +104,7 @@ const DEFINITIONS := {
 	LAST_HARVEST: {
 		"character": &"desert_reaper", "unlock": UNLOCK_MASTERY, "sfx": &"ultimate_last_harvest",
 		"name": "Last Harvest",
-		"description": "Three aimed cutting dashes in a row, each carving a spectral lane through the horde. Aim between the dashes.",
+		"description": "Three aimed 8-metre cutting dashes in a row, each carving a spectral lane through the horde. Nothing can hurt you until the last dash ends. Aim between the dashes.",
 	},
 }
 
@@ -93,10 +112,13 @@ const DEFINITIONS := {
 # (metres), multiples of D, degrees.
 const TUNING := {
 	SUN_LANCE: {
-		"duration": 2.5, "tick": 0.1,
-		# At most 20 D per target over the whole effect, split evenly over
-		# 1 + Split Shot beams (each beam deals at most 20 D / beams per target).
-		"target_budget_d": 20.0, "range": 22.0, "max_beams": 7, "beam_radius": 0.45,
+		"duration": 5.0, "tick": 0.1,
+		# The playtest keeps the ORIGINAL damage RATE (20 D over 2.5 s = 8 D
+		# per target and second) over the doubled window: at most 40 D per
+		# target over the whole effect, split evenly over 1 + Split Shot beams
+		# (each beam deals at most 40 D / beams per target; per tick
+		# 40 D / beams / 50 ticks = 0.8 D / beams, exactly as before).
+		"target_budget_d": 40.0, "range": 22.0, "max_beams": 7, "beam_radius": 0.45,
 		"max_targets_per_beam": 24, "max_ledger": 256,
 	},
 	GRAVITY_CORE: {
@@ -106,24 +128,42 @@ const TUNING := {
 	},
 	CROSSFIRE: {
 		"duration": 10.0,
-		# ONE extra pattern per accepted regular trigger (never per pellet,
-		# never for a Double Blast follow-up): four side arms of ONE bounded
-		# projectile each, together 1 D of extra budget (0.25 D per arm).
-		"trigger_budget_d": 1.0, "arm_angles": [-90.0, -45.0, 45.0, 90.0], "arm_speed": 26.0,
-		"arm_range": 12.0, "max_live_arms": 48, "max_spawns_per_step": 8,
+		# ONE lattice per accepted regular trigger (never per pellet, never
+		# for a Double Blast follow-up). A forward CARRIER flies along the aim
+		# and every emit_interval s emits ONE left and ONE right BRANCH
+		# (emissions times, the first right at launch). Branches move
+		# perpendicular at branch_speed while keeping branch_forward_keep of
+		# the carrier's forward speed, so the emitted pellets form a wide wall
+		# that advances with the carrier. Branches never emit (no recursion).
+		# Damage: hit_d x D per target hit, each target at most ONCE per
+		# trigger (lattice ledger), at most max_hits_per_trigger targets:
+		# trigger budget = 12 x 0.3 D = 3.6 D (D = the shotgun's TOTAL
+		# trigger budget). Pierce: a carrier damages up to carrier_pierce
+		# targets, a branch up to branch_pierce; the first wall stops a lane.
+		"trigger_budget_d": 3.6, "hit_d": 0.3, "max_hits_per_trigger": 12,
+		"carrier_speed": 20.0, "carrier_range": 16.0, "carrier_pierce": 6,
+		"emissions": 8, "emit_interval": 0.05,
+		"branch_speed": 12.0, "branch_range": 5.0, "branch_forward_keep": 0.75, "branch_pierce": 2,
+		"max_live_records": 72, "max_spawns_per_step": 24, "max_sweeps": 3, "shot_height": 0.9,
 	},
 	DRAGON_BREATH: {
 		"duration": 8.0, "ignites_per_trigger": 3, "burn_seconds": 3.0, "burn_tick": 0.5,
 		"burn_tick_d": 0.15, "spread_targets": 2, "spread_radius": 2.5, "inherited_tick_d": 0.075,
-		"max_burns": 32, "max_spread_queue": 16, "max_spread_queries_per_step": 4,
-		"spread_query_results": 8, "max_trigger_ledger": 8,
+		# DEATH BURST (playtest rework): a PRIMARY burning target (or a lethal
+		# first ignition) whose death the Arena accepted ignites up to
+		# death_spread_targets others within death_spread_radius once, fresh
+		# (unburned) targets first, with the inherited strength.
+		"death_spread_targets": 3, "death_spread_radius": 3.0, "death_query_results": 12,
+		"max_burns": 32, "max_spread_queue": 24, "max_spread_queries_per_step": 4,
+		"spread_query_results": 8, "max_trigger_ledger": 8, "max_spread_ledger": 256,
+		"max_death_snapshots": 64, "max_bursts": 12,
 	},
 	TITAN_SCYTHE: {
-		"duration": 18.0, "reach_mult": 1.8, "arc_mult": 1.35, "arc_cap": 300.0, "damage_mult": 1.25,
-		"weapon_scale": 1.8,
+		"duration": 18.0, "reach_mult": 2.5, "arc_mult": 1.35, "arc_cap": 300.0, "damage_mult": 1.25,
+		"weapon_scale": 2.5,
 	},
 	LAST_HARVEST: {
-		"dashes": 3, "gap": 0.25, "dash_distance": 4.0, "dash_seconds": 0.2, "damage_d": 2.0,
+		"dashes": 3, "gap": 0.25, "dash_distance": 8.0, "dash_seconds": 0.25, "damage_d": 2.0,
 		"max_targets_per_dash": 24, "cut_radius": 0.9,
 	},
 }
