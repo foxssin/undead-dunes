@@ -340,13 +340,18 @@ See [ULTIMATES.md](ULTIMATES.md) for the complete prototype contract. `CombatCon
 ## Late Endless XP saturation
 
 
-Each area keeps at most 160 shard records. Close drops still merge using the
+Ordinary drops cap each area at 160 shard records (travel can temporarily
+carry additional in-flight records into an area). Close drops still merge using the
 existing spatial buckets. When the pool is full and no nearby ground record
 exists, the oldest ground shard is reused at the new death position, carrying
 its old XP plus the new reward. This makes later kills visibly collectible
 where combat continues instead of depositing their XP into a distant old pile.
 
-The fallback examines at most 160 records. It changes no spawn/population cap,
+After relocation, the record moves to the back of the area's reuse order:
+repeated distant kills distribute overflow among ground shards instead of
+moving the same crystal repeatedly. Nearby merges do not change this order.
+
+The fallback examines the bounded area's records. It changes no spawn/population cap,
 reward amount, pickup radius, bonus calculation or progression rule. In-flight
 ATTRACT/SWEEP records are never relocated or restarted: if every record is in
 flight, the new XP joins the oldest existing flight and arrives with it.

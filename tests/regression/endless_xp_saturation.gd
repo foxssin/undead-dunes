@@ -31,6 +31,28 @@ func _run() -> void:
 		model.advance(0.05, point, &"surface")
 	check(model.owed == 9 and model.get_record(id).is_empty(), "nearby pickup reaches the relocated shard exactly once")
 	check(model.is_conserved(), "pickup conservation")
+	# Repeated distant kills must rotate records instead of chasing one shard.
+	var rotating := MutationShardModel.new()
+	for index in range(160):
+		rotating.drop(&"surface", Vector3(index * 3.0, 0, 0), 2)
+	var relocated_ids: Array[int] = []
+	var points: Array[Vector3] = []
+	for index in range(160):
+		var kill_point := Vector3(index * 10.0, 0, 100)
+		var moved := rotating.drop(&"surface", kill_point, 3)
+		check(not relocated_ids.has(moved), "rotation uses each ground record before reusing one")
+		relocated_ids.append(moved)
+		points.append(kill_point)
+	for index in range(160):
+		var record := rotating.get_record(relocated_ids[index])
+		check(record.pos == points[index] and record.home == points[index], "earlier drops stay at kill points")
+		check(int(record.xp) == 5, "overflow reward keeps exact old XP")
+	check(rotating.area_count(&"surface") == 160 and rotating.pending_xp() == 800 and rotating.is_conserved(), "rotation conserves XP and cap")
+	var merged := rotating.drop(&"surface", points[0] + Vector3(0.1, 0, 0), 4)
+	check(merged == relocated_ids[0] and int(rotating.get_record(merged).xp) == 9, "relocated bucket accepts local merge")
+	var wrapped := rotating.drop(&"surface", Vector3(-50, 0, 200), 2)
+	check(wrapped == relocated_ids[0], "rotation wraps after every ground record was reused")
+	check(rotating.pending_xp() == 806 and rotating.is_conserved(), "merge and wrap preserve XP")
 	# Existing flight must finish; cap fallback must not reset its timer.
 	var flying := MutationShardModel.new()
 	for index in range(160):

@@ -32,12 +32,13 @@ extends RefCounted
 #   A drop within MERGE_RADIUS of a GROUND record of the same area adds its XP
 #   to that record (nearest wins; 3x3 bucket cells of CELL_SIZE). At
 #   MAX_RECORDS_PER_AREA records the drop is AGGREGATED instead: into the
-#   nearest GROUND record within AGGREGATE_CELLS (5x5 cells), else into the
-#   oldest GROUND record is moved to the new death position with all its XP.
-#   This fallback inspects at most the fixed area cap. If all records fly,
+#   nearest GROUND record within AGGREGATE_CELLS (5x5 cells), else the first
+#   GROUND record in reuse order moves to the new death position with all
+#   its XP and rotates to the back. The fallback scans the bounded area's
+#   records. If all records fly,
 #   extra XP joins the oldest flight without resetting it. The
-#   record count per area never exceeds the cap; total records are bounded by
-#   cap x areas (areas are finite authored data: two shipped).
+#   ordinary drop cap stays fixed; carry_area can temporarily consolidate
+#   flights across areas. Total records are bounded by cap x areas (two shipped).
 #
 # COLLECTION RADIUS (Resonance Gland patch)
 #   advance() takes the effective horizontal pickup radius as an explicit
@@ -257,7 +258,7 @@ func drop(area: StringName, point: Vector3, xp: int) -> int:
 			# A saturated field must still present XP where the player is
 			# fighting. Reuse an old ground record at this death point instead
 			# of silently adding every later kill to a distant old shard.
-			# Scan is bounded by the unchanged 160-record area pool. Never
+			# Scan is bounded by area records, including carried flights. Never
 			# interrupt ATTRACT/SWEEP: if all records fly, XP rides the oldest
 			# existing flight and is paid on its normal completion.
 			for candidate: int in area_ids(area):
@@ -269,6 +270,11 @@ func drop(area: StringName, point: Vector3, xp: int) -> int:
 				existing.pos = point
 				existing.home = point
 				_bucket_add(existing)
+				# Give each old ground shard a turn near current combat. Without
+				# rotation the same first record follows every distant kill.
+				var ids: Array = _order[area]
+				ids.erase(candidate)
+				ids.append(candidate)
 				break
 		if target <= 0:
 			target = int(area_ids(area)[0])
