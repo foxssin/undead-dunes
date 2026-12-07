@@ -64,6 +64,8 @@ const FLOW_RESULT := 3
 const FLOW_AREA_TRAVEL := 6
 const FLOW_MUTATION := 7
 const FLOW_SECURED := 10
+const FLOW_REVEAL := 11
+const RevealFixture := preload("res://tests/support/reward_reveal_fixture.gd")
 const TRIAL_WAVE := 2
 const TRIAL_COMPLETE := 4
 const STEP := 0.05
@@ -239,6 +241,11 @@ func resolve_modals(arena: Node) -> void:
 			return
 		await frames(2)
 		state = int(arena.flow_state)
+		if state == FLOW_REVEAL:
+			# REWARD PRESENTATION (flow change only): a chest's reveal is
+			# continued through its real Continue; choices follow as before.
+			RevealFixture.settle(arena)
+			state = int(arena.flow_state)
 		if state == FLOW_UPGRADE and not arena.level_ups.current_offer.is_empty():
 			arena.level_ups.choose(arena.level_ups.current_offer[0])
 		elif state == FLOW_MUTATION:

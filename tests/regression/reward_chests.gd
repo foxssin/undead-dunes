@@ -70,6 +70,14 @@ const PAD := 4
 const CURE_ONLY := {"cures": 1, "cure_source": &"boss"}
 # Plain test driver (duck-typed; references no autoload-dependent class).
 const InsightQuestDriver := preload("res://tests/support/insight_quest_driver.gd")
+# REWARD PRESENTATION (intentional flow/presentation change): an opening now
+# enters RunFlow REVEAL (state 11) and shows its ACTUAL outcome in the reveal
+# instead of the HUD toast. RevealFixture.settle() presses the reveal's real
+# Continue (the single resume policy then opens the queued choices exactly
+# as before); RevealFixture.text() is the shown outcome text. Every payout,
+# provenance, placement and safety assertion below is unchanged.
+const RevealFixture := preload("res://tests/support/reward_reveal_fixture.gd")
+const FLOW_REVEAL := 11
 
 var checks := 0
 var failures := 0
@@ -253,6 +261,8 @@ func resolve_modals(arena: Node) -> void:
 		if int(arena.flow_state) == FLOW_PLAYING:
 			return
 		await frames(2)
+		if int(arena.flow_state) == FLOW_REVEAL:
+			RevealFixture.settle(arena)
 		if int(arena.flow_state) == FLOW_UPGRADE and not arena.level_ups.current_offer.is_empty():
 			arena.level_ups.choose(arena.level_ups.current_offer[0])
 		elif int(arena.flow_state) == FLOW_MUTATION:
@@ -427,7 +437,9 @@ func _test_lifecycle_and_no_auto_pickup() -> void:
 		and not label.text.contains("[E]") and not label.text.contains("[Cross]"), "the label names the chest and its content, no textual button")
 	check(chests.try_open(), "an explicit interaction opens it")
 	check(state_of(arena, id) == RewardChestModel.State.OPENED and arena.run_state.cures == 1, "OPENED and paid")
-	check(arena.hud.get_toast_text().contains("Cure stored (1/1)"), "the toast reports the actual outcome")
+	check(int(arena.flow_state) == FLOW_REVEAL, "the reveal presents the outcome")
+	RevealFixture.settle(arena)
+	check(RevealFixture.text(arena).contains("Cure stored (1/1)"), "the reveal reports the actual outcome")
 	check(not chests.try_open() and arena.run_state.cures == 1, "an opened chest cannot be opened again")
 	chests.advance(CHEST.OPEN_SECONDS + 0.1)
 	check(chests.get_chest_node(id) == null and chests.model.get_record(id).is_empty() and chests.unopened_in_current_area() == 0,
@@ -448,6 +460,7 @@ func _test_range_area_and_arbitration() -> void:
 	check(chests.select_target() == near, "the nearest chest in reach is the single target")
 	check(chests.try_open() and state_of(arena, near) == RewardChestModel.State.OPENED
 		and state_of(arena, far) == RewardChestModel.State.READY, "one interaction opens exactly one chest")
+	RevealFixture.settle(arena)
 	var tie_a := force_chest(arena, base + Vector3(0.0, 0.0, -2.2), CURE_ONLY, "arb:tie-a")
 	var tie_b := force_chest(arena, base + Vector3(0.0, 0.0, 2.2), CURE_ONLY, "arb:tie-b")
 	check(tie_a < tie_b and chests.select_target() == tie_a, "equal distance: the lowest id wins (deterministic)")
@@ -491,7 +504,10 @@ func _test_range_area_and_arbitration() -> void:
 	check(bool(shelter.is_player_in_reach()) and chests.select_target() == beside, "both the chest and the shelter are in reach")
 	await tap_key(KEY_E)
 	check(state_of(arena, beside) == RewardChestModel.State.OPENED and int(shelter.offers_opened) == 0
-		and int(arena.flow_state) == FLOW_PLAYING, "one E press opens only the chest (no shelter card in the same press)")
+		and int(arena.flow_state) == FLOW_REVEAL, "one E press opens only the chest (its reveal, no shelter card in the same press)")
+	RevealFixture.settle(arena)
+	check(int(arena.flow_state) == FLOW_PLAYING and int(shelter.offers_opened) == 0, "Continue returns to play; the shelter is untouched")
+	await frames(2)
 	await tap_key(KEY_E)
 	check(int(arena.flow_state) == FLOW_ENCOUNTER and int(shelter.offers_opened) == 1,
 		"the next press reaches the shelter: other interactables keep working")
@@ -530,11 +546,15 @@ func _test_real_input_and_glyphs() -> void:
 	check(glyph.prompt.device == "keyboard", "keyboard activity shows the live key glyph")
 	await tap_key(KEY_E)
 	check(state_of(arena, by_key) == RewardChestModel.State.OPENED, "the E key (interact) opens the chest")
+	RevealFixture.settle(arena)
+	await frames(2)
 	arena.run_state.cures = 0
 	var by_pad := force_chest(arena, base + Vector3(-1.5, 0.0, 0.0), CURE_ONLY, "input:pad")
 	await frames(2)
 	await tap_pad(JOY_BUTTON_A)
 	check(state_of(arena, by_pad) == RewardChestModel.State.OPENED, "controller A / Cross (interact) opens the chest")
+	RevealFixture.settle(arena)
+	await frames(2)
 	check(bool(gi.set_binding(&"key", &"interact", {"type": "key", "physical": KEY_F})), "interact rebinds to F")
 	arena.run_state.cures = 0
 	var remapped := force_chest(arena, base + Vector3(0.0, 0.0, 1.5), CURE_ONLY, "input:remap")
@@ -543,6 +563,7 @@ func _test_real_input_and_glyphs() -> void:
 	check(state_of(arena, remapped) == RewardChestModel.State.READY, "the old key no longer opens after remapping")
 	await tap_key(KEY_F)
 	check(state_of(arena, remapped) == RewardChestModel.State.OPENED, "the remapped key opens it")
+	RevealFixture.settle(arena)
 	gi.reset_settings()
 	await frames(2)
 
@@ -682,6 +703,8 @@ func _test_levels_and_mastery() -> void:
 	check(chests.try_open(), "a level chest opens")
 	check(arena.run_state.level == level_before + 1 and arena.run_state.pending_level_ups == 1,
 		"exactly one bonus level and one queued choice")
+	check(int(arena.flow_state) == FLOW_REVEAL, "the outcome is revealed before the choice")
+	RevealFixture.settle(arena)
 	await frames(3)
 	check(int(arena.flow_state) == FLOW_UPGRADE and arena.level_ups.current_offer.size() > 0,
 		"the deferred upgrade modal opens after the effects")
@@ -702,8 +725,9 @@ func _test_levels_and_mastery() -> void:
 	var two := force_chest(arena, base + Vector3(-1.5, 0.0, 0.0), {"levels": 2}, "level:mastery")
 	arena.run_state.grant_bonus_level()
 	check(chests.try_open() and arena.run_state.pending_level_ups == 2, "the chest's level queues behind the pending one")
+	RevealFixture.settle(arena)
 	check(state_of(arena, two) == RewardChestModel.State.READY and int(chests.model.reward_of(two).levels) == 1
-		and arena.hud.get_toast_text().contains("Open it again"), "one bounded payout; the chest truthfully keeps the rest")
+		and RevealFixture.text(arena).contains("Open it again"), "one bounded payout; the chest truthfully keeps the rest")
 	for choice in range(2):
 		await frames(3)
 		check(int(arena.flow_state) == FLOW_UPGRADE and arena.level_ups.current_offer.has(&"dune_mastery"),
@@ -715,6 +739,7 @@ func _test_levels_and_mastery() -> void:
 	chests.advance(CHEST.OPEN_SECONDS + 0.05)
 	root.gui_release_focus()
 	check(chests.try_open() and state_of(arena, two) == RewardChestModel.State.OPENED, "a second interaction pays the remaining level")
+	RevealFixture.settle(arena)
 	await frames(3)
 	check(int(arena.flow_state) == FLOW_UPGRADE and arena.level_ups.current_offer.has(&"dune_mastery"), "it is Mastery again")
 	arena.level_ups.choose(&"dune_mastery")
@@ -730,12 +755,14 @@ func _test_cure_policy() -> void:
 	var base: Vector3 = arena.player.global_position
 	force_chest(arena, base + Vector3(1.5, 0.0, 0.0), CURE_ONLY, "cure:stored")
 	check(chests.try_open() and arena.run_state.cures == 1, "healthy with room: the Cure is stored")
+	RevealFixture.settle(arena)
 	chests.advance(1.0)
 	var pickups_before: int = arena.cures.live_pickups().size()
 	force_chest(arena, base + Vector3(-1.5, 0.0, 0.0), CURE_ONLY, "cure:full")
 	check(arena.run_state.cures == arena.run_state.get_capacity(), "the pouch is full and the player is healthy")
 	check(chests.try_open(), "a chest still opens with a full pouch")
-	var toast: String = arena.hud.get_toast_text()
+	RevealFixture.settle(arena)
+	var toast: String = RevealFixture.text(arena)
 	check(arena.run_state.cures == 1 and arena.run_state.get_capacity() == 1, "no permanent capacity and no extra carried Cure")
 	check(arena.cures.live_pickups().size() == pickups_before + 1, "exactly one Cure is left on the ground (existing full-pouch policy)")
 	check(toast.contains("Cure pouch full (1/1)") and not toast.contains("stored"), "the toast says full explicitly")
@@ -752,8 +779,11 @@ func _test_cure_policy() -> void:
 	check(chests.try_open(), "an infected player opens a chest")
 	check(not arena.run_state.is_infected() and arena.run_state.cures == 0, "infected: the Cure heals at once instead of being stored")
 	check(int(arena.cures.economy.picked_up[CureEconomyModel.SOURCE_INSIGHT].healed) == healed_before + 1, "telemetry records one healed reward Cure")
-	check(arena.hud.get_toast_text().contains("cleansed") and arena.hud.get_toast_text().contains("Bonus level gained"),
-		"the toast names the heal and the level")
+	check(int(arena.flow_state) == FLOW_REVEAL and bool(arena.mutation.has_pending_choice()),
+		"the heal's identity choice waits until the reveal of the whole payout is closed")
+	RevealFixture.settle(arena)
+	check(RevealFixture.text(arena).contains("cleansed") and RevealFixture.text(arena).contains("Bonus level gained"),
+		"the reveal names the heal and the level")
 	await frames(3)
 	check(int(arena.flow_state) == FLOW_MUTATION, "the existing identity choice opens first after a heal")
 	arena.mutation.choose(arena.mutation.get_offer_token(), MutationState.DECLINE)
@@ -997,10 +1027,17 @@ func _test_overflow_drain() -> void:
 		spam_refused = spam_refused and chests.select_target() != oldest and not chests._open(oldest) \
 			and int(chests.model.reward_of(oldest).cures) == owed_here
 		conserved = conserved and paid_cures(arena) + owed_cures(arena) == 25
-		if not checked_modal and int(arena.flow_state) == FLOW_UPGRADE:
-			checked_modal = true
-			var owed_now := owed_cures(arena)
-			check(not chests.try_open() and owed_cures(arena) == owed_now, "an open upgrade choice neither pays nor drops owed Cures")
+		# REWARD PRESENTATION: the opening shows its reveal first; the paid
+		# level's upgrade choice follows its Continue (flow change only).
+		if not checked_modal and int(arena.run_state.pending_level_ups) > 0:
+			var owed_reveal := owed_cures(arena)
+			check(int(arena.flow_state) == FLOW_REVEAL and not chests.try_open() and owed_cures(arena) == owed_reveal,
+				"an open reveal neither pays nor drops owed Cures")
+			RevealFixture.settle(arena)
+			if int(arena.flow_state) == FLOW_UPGRADE:
+				checked_modal = true
+				var owed_now := owed_cures(arena)
+				check(not chests.try_open() and owed_cures(arena) == owed_now, "an open upgrade choice neither pays nor drops owed Cures")
 	check(opens == 12 and checked_modal, "the merged chest is drained by separate interactions (%d)" % opens)
 	check(bounded, "each interaction pays at most one Cure and one level")
 	check(spam_refused, "a repeated or same-frame opening never drains a second payout")
@@ -1052,6 +1089,11 @@ func _test_freeze() -> void:
 	check(chests.try_open(), "opens again once playing")
 	var node: Node3D = chests.get_chest_node(id)
 	var body := node.get_node("Model") as Node3D
+	# REWARD PRESENTATION: the reveal that follows also freezes the animation.
+	var open_scale: Vector3 = body.scale
+	chests.advance(0.2)
+	check(body.scale == open_scale and int(arena.flow_state) == FLOW_REVEAL, "the reveal freezes the open animation too")
+	RevealFixture.settle(arena)
 	chests.advance(0.2)
 	var mid_scale: Vector3 = body.scale
 	arena.toggle_pause()
@@ -1200,6 +1242,10 @@ func _test_scheduled_boss_migration() -> void:
 	check(not chests.try_open() and state_of(arena, boss_chest) == RewardChestModel.State.OPENED
 		and arena.run_state.pending_level_ups == 1 and arena.run_state.cures == cures_before + 1,
 		"the opened boss chest never pays again (exact-once reopening guard)")
+	check(RevealFixture.is_revealing(arena), "the boss reward is revealed before its choice")
+	RevealFixture.settle(arena)
+	check(RevealFixture.text(arena).contains("BOSS REWARD") and RevealFixture.text(arena).contains("+1 Level"),
+		"the reveal shows the boss chest's actual level and Cure")
 	await frames(3)
 	check(int(arena.flow_state) == FLOW_UPGRADE and bool(arena.level_ups.offer_context.get("insight", false))
 		and String(arena.level_ups.offer_context.get("source", "")) == "boss_chest"
@@ -1267,6 +1313,7 @@ func _test_cistern_open_and_return() -> void:
 	root.gui_release_focus()
 	check(chests.try_open() and int(chests.model.reward_of(surface_chest).cures) == 1
 		and state_of(arena, surface_chest) == RewardChestModel.State.READY, "a partly paid chest keeps its remainder")
+	RevealFixture.settle(arena)
 	chests.advance(CHEST.OPEN_SECONDS + 0.05)
 	var surface_cures: int = arena.run_state.cures
 	arena.run_state.immunity_remaining = 9999.0
@@ -1331,6 +1378,7 @@ func _test_cistern_open_and_return() -> void:
 	root.gui_release_focus()
 	check(chests.try_open() and state_of(arena, surface_chest) == RewardChestModel.State.OPENED,
 		"the remainder is paid once after the round trip")
+	RevealFixture.settle(arena)
 	check(int(arena.director.max_enemies) == DirectorRules.SHIPPED_MAX_LIVE_ENEMIES, "the shipped 240 cap is restored")
 	arena.toggle_pause()
 	arena.leave_paused_run(true)

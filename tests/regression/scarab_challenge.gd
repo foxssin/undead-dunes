@@ -99,12 +99,12 @@ func run() -> void:
 	var saved_character: int = session.selected_character
 	for character in [0, 1, 2]:
 		session.selected_character = character
-		var arena: Node = load("res://scenes/run/arena.tscn").instantiate()
-		change_scene_to_node(arena)
+		var character_arena: Node = load("res://scenes/run/arena.tscn").instantiate()
+		change_scene_to_node(character_arena)
 		await frames(6)
-		arena.director.spawning_enabled = false
-		arena.player.set_physics_process(false)
-		var enemy: Node = arena.director.spawn_definition(definition, {}, arena.player.global_position + Vector3(0, 0, -2))
+		character_arena.director.spawning_enabled = false
+		character_arena.player.set_physics_process(false)
+		var enemy: Node = character_arena.director.spawn_definition(definition, {}, character_arena.player.global_position + Vector3(0, 0, -2))
 		check(enemy != null, "real director creates Scarab")
 		if enemy == null:
 			continue
@@ -118,14 +118,14 @@ func run() -> void:
 		check(not is_equal_approx(first.x, later.x) and is_equal_approx(first.length(), 4.8), "weave changes direction at bounded speed")
 		var kills: Array = []
 		enemy.defeated.connect(func(value: Node) -> void: kills.append(value.get_instance_id()))
-		var xp: float = arena.run_state.total_xp
+		var xp: float = character_arena.run_state.total_xp
 		if character == 2:
 			for rank in range(3):
-				arena.player.upgrades.apply(&"extra_pellets")
-		arena.player._perform_attack(Vector3.FORWARD)
+				character_arena.player.upgrades.apply(&"extra_pellets")
+		character_arena.player._perform_attack(Vector3.FORWARD)
 		if character != 1:
 			# Resolve emitted real bullets against the real target, without flaky aim timing.
-			for bullet in arena.bullets.get_children():
+			for bullet in character_arena.bullets.get_children():
 				if character == 2:
 					check(is_equal_approx(bullet.damage, 8.0 / 11.0), "real upgraded shotgun bullet keeps fractional shared damage")
 				bullet._strike(enemy)
@@ -137,44 +137,44 @@ func run() -> void:
 		# Mutation Shards patch: the real pipeline drops the kill XP as ONE
 		# shard at the death position; collecting it grants the XP.
 		var scarab_xp: int = enemy.get_xp_reward()
-		check(kills.size() == 1 and arena.shards.model.dropped_total == scarab_xp and arena.shards.model.drops == 1
-			and arena.run_state.total_xp == xp, "duplicate hit cannot duplicate kill; real pipeline drops one shard")
-		arena.player.global_position = enemy.global_position
+		check(kills.size() == 1 and character_arena.shards.model.dropped_total == scarab_xp and character_arena.shards.model.drops == 1
+			and character_arena.run_state.total_xp == xp, "duplicate hit cannot duplicate kill; real pipeline drops one shard")
+		character_arena.player.global_position = enemy.global_position
 		for step in range(12):
-			arena.advance_frame(0.05)
-		check(arena.run_state.total_xp == xp + scarab_xp, "collecting the Scarab's shard grants its XP once")
+			character_arena.advance_frame(0.05)
+		check(character_arena.run_state.total_xp == xp + scarab_xp, "collecting the Scarab's shard grants its XP once")
 		# Feedback is dispatched once per volley, not per pellet, and settings gate it.
 		if character == 2:
 			gi.device_mode = 1
 			gi.active_device = 5
 			gi.set_rumble_enabled(true)
 			var count: int = gi.rumble_requests
-			arena.player._perform_attack(Vector3.FORWARD)
+			character_arena.player._perform_attack(Vector3.FORWARD)
 			check(gi.rumble_requests == count + 1, "one pulse for eleven shotgun pellets")
-			arena.player.pending_volley = AttackPayload.from_stats(arena.player.upgrades.get_stats()).make_follow_up(0.6)
-			arena.player.pending_volley_remaining = 0.0
-			arena.player.pending_volley_direction = Vector3.FORWARD
-			arena.player._update_pending_volley(0.01)
+			character_arena.player.pending_volley = AttackPayload.from_stats(character_arena.player.upgrades.get_stats()).make_follow_up(0.6)
+			character_arena.player.pending_volley_remaining = 0.0
+			character_arena.player.pending_volley_direction = Vector3.FORWARD
+			character_arena.player._update_pending_volley(0.01)
 			check(gi.rumble_requests == count + 2, "Double Blast gets its own pulse")
-			arena.player._update_follow_up(10.0)
+			character_arena.player._update_follow_up(10.0)
 			check(gi.rumble_requests == count + 2, "pump cue adds no pulse")
 			gi.set_rumble_enabled(false)
-			arena.player._perform_attack(Vector3.FORWARD)
+			character_arena.player._perform_attack(Vector3.FORWARD)
 			check(gi.rumble_requests == count + 2, "disabled rumble sends no pulse")
 			gi.set_rumble_enabled(true)
 			gi.device_mode = 0
-			arena.player._perform_attack(Vector3.FORWARD)
+			character_arena.player._perform_attack(Vector3.FORWARD)
 			check(gi.rumble_requests == count + 2, "mouse mode sends no pulse")
 		if character == 0:
 			# Contact is judged by the real combat poll after an overlap settles.
-			var contact: Node = arena.director.spawn_definition(definition, {}, arena.player.global_position)
+			var contact: Node = character_arena.director.spawn_definition(definition, {}, character_arena.player.global_position)
 			contact.set_physics_process(false)
 			for step in range(3):
 				await physics_frame
-			arena.run_state.immunity_remaining = 0.0
-			var hits: int = arena.run_state.hits_taken
-			arena.combat.poll_contact_hits()
-			check(arena.run_state.hits_taken > hits, "Scarab contact uses real infection pipeline")
+			character_arena.run_state.immunity_remaining = 0.0
+			var hits: int = character_arena.run_state.hits_taken
+			character_arena.combat.poll_contact_hits()
+			check(character_arena.run_state.hits_taken > hits, "Scarab contact uses real infection pipeline")
 		change_scene_to_file("res://scenes/ui/menus/title_screen.tscn")
 		await frames()
 	# Run all authored swarm waves through the live trial queue and kill/reward path.
@@ -277,6 +277,9 @@ func run() -> void:
 	arena.refresh_hud()
 	check(arena.hud.cure_label.text.replace(" ", "").contains("/2"), "HUD displays the second Cure slot")
 	check(not arena.reward_chests.try_open() and arena.run_state.get_capacity() == 2, "an opened chest pays nothing again")
+	# REWARD PRESENTATION (flow change only): continue the chest's reveal
+	# through its real Continue; the bonus upgrade then opens as before.
+	(load("res://tests/support/reward_reveal_fixture.gd") as GDScript).call("settle", arena)
 	# Resolve the real bonus upgrade before returning to the surface.
 	for attempt in range(10):
 		await frames(2)

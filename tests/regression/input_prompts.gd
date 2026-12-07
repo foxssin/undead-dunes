@@ -766,9 +766,14 @@ func _test_shelter_prompt() -> void:
 	check(bool(shelter.is_player_in_reach()) and chests.select_target() == chest_id and prompt.visible,
 		"chest and shelter both in reach; the shelter glyph shows")
 	await tap_key(KEY_E)
+	# REWARD PRESENTATION (intentional flow change): the chest's outcome is
+	# revealed (RunFlow REVEAL = 11) instead of a toast; its real Continue
+	# returns to play. The single-press arbitration itself is unchanged.
 	check(int(chests.model.get_record(chest_id).get("state", -1)) == RewardChestModel.State.OPENED
-		and int(shelter.offers_opened) == 0 and int(arena.flow_state) == FLOW_PLAYING,
+		and int(shelter.offers_opened) == 0 and int(arena.flow_state) == 11,
 		"one E opens only the chest (single-press arbitration kept)")
+	(load("res://tests/support/reward_reveal_fixture.gd") as GDScript).call("settle", arena)
+	check(int(arena.flow_state) == FLOW_PLAYING and int(shelter.offers_opened) == 0, "its Continue returns to play")
 	await frames(3)
 	# The next E opens the card once; Leave changes nothing.
 	key_event(KEY_E, true)

@@ -47,6 +47,7 @@ extends SceneTree
 
 const Paths := preload("res://tests/support/test_paths.gd")
 const InsightQuestDriver := preload("res://tests/support/insight_quest_driver.gd")
+const RevealFixture := preload("res://tests/support/reward_reveal_fixture.gd")
 const ARENA_SCENE := "res://scenes/run/arena.tscn"
 const TITLE_SCENE := "res://scenes/ui/menus/title_screen.tscn"
 const PROFILE_PATH := "user://profiles/local/profile.json"
@@ -419,6 +420,9 @@ func _chest_scene() -> void:
 	arena.player.global_position = point + Vector3(0.0, 0.0, 1.2)
 	root.gui_release_focus()
 	var opened: bool = arena.reward_chests.try_open()
+	# REWARD PRESENTATION (flow change only): the chest's reveal first; its
+	# real Continue opens the same qualifying menu.
+	RevealFixture.settle(arena)
 	await frames(4)
 	if not require(opened and int(arena.flow_state) == FLOW_UPGRADE and bool(lu.offer_context.get("insight", false)),
 			"chest: the qualifying chest opened its real menu"):

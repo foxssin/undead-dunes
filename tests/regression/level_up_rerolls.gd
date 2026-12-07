@@ -49,6 +49,7 @@ extends SceneTree
 # ---------------------------------------------------------------------------
 
 const CHARACTERS := preload("res://scripts/characters/character_catalog.gd")
+const RevealFixture := preload("res://tests/support/reward_reveal_fixture.gd")
 const ARENA_SCENE := "res://scenes/run/arena.tscn"
 const TITLE_SCENE := "res://scenes/ui/menus/title_screen.tscn"
 const PERSISTED := ["user://input_settings.cfg", "user://locale_settings.cfg", "user://audio_settings.cfg",
@@ -925,6 +926,9 @@ func _test_run_scope() -> void:
 		chests._build_node(id, point)
 	root.gui_release_focus()
 	check(bool(chests.try_open()), "a level chest opens")
+	# REWARD PRESENTATION (flow change only): the chest's reveal comes first;
+	# its real Continue opens the same level-up menu.
+	RevealFixture.settle(arena)
 	await frames(4)
 	check(int(arena.flow_state) == FLOW_UPGRADE and int(lu.rerolls_left) == 1 and menu.reroll_button.text == "Reroll (1)"
 		and not menu.reroll_button.disabled, "the chest level-up shows the shared budget (1 left), not a new three")

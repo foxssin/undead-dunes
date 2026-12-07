@@ -497,6 +497,10 @@ func _chest_scenes() -> void:
 	step(arena, 2)
 	root.gui_release_focus()
 	await tap_key(KEY_E)
+	# REWARD PRESENTATION (flow change only): the chest's reveal first (its
+	# own captures: tests/visual/reward_presentation_visual.gd); its real
+	# Continue opens the same upgrade choice.
+	(load("res://tests/support/reward_reveal_fixture.gd") as GDScript).call("settle", arena)
 	await frames(3)
 	var lu: Node = arena.level_ups
 	if require(int(arena.flow_state) == FLOW_UPGRADE and not lu.current_offer.is_empty(), "chest: the real upgrade choice"):
@@ -521,7 +525,7 @@ func _toast_scenes() -> void:
 	var arena: Node = await new_arena(0)
 	if not composed(arena):
 		return
-	var shelter := caravan(arena)
+	var _shelter := caravan(arena)
 	if not require(await reveal(arena), "toast: revealed"):
 		return
 	var hud: Control = arena.hud

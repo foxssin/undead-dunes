@@ -3107,3 +3107,91 @@ msgstr "GRABBEBEN – geh durch die Lücken hinaus"
 
 msgid "ENRAGED - faster, and it shakes the ground"
 msgstr "RASEND – schneller, und es lässt den Boden beben"
+
+#. Reward Presentation: the paused reward reveal (chest summary / unlock notice).
+msgid "RELIC UNCOVERED"
+msgstr "RELIQUIE ENTDECKT"
+
+msgid "BOSS REWARD"
+msgstr "BOSSBELOHNUNG"
+
+msgid "REWARD CHEST"
+msgstr "BELOHNUNGSTRUHE"
+
+msgid "WORLD UNLOCKED"
+msgstr "WELT FREIGESCHALTET"
+
+msgid "ULTIMATE UNLOCKED"
+msgstr "ULTIMATE FREIGESCHALTET"
+
+msgid "CHARACTER UNLOCKED"
+msgstr "CHARAKTER FREIGESCHALTET"
+
+msgid "IN DEVELOPMENT"
+msgstr "IN ENTWICKLUNG"
+
+msgid "Unlocked for a future update."
+msgstr "Für ein zukünftiges Update freigeschaltet."
+
+msgid "Now available as a starting world."
+msgstr "Jetzt als Startwelt verfügbar."
+
+msgid "Now available in Character Select."
+msgstr "Jetzt in der Charakterauswahl verfügbar."
+
+msgid "Ultimate for {character}"
+msgstr "Ultimate für {character}"
+
+msgid "Equip it in Character Select before a run."
+msgstr "Rüste sie vor einem Lauf in der Charakterauswahl aus."
+
+msgid "First regular boss defeated with {character}."
+msgstr "Erster regulärer Boss mit {character} besiegt."
+
+msgid "{character} reached mastery level {level}."
+msgstr "{character} hat Meisterschaftsstufe {level} erreicht."
+
+msgid "Requirement met: {requirement}"
+msgstr "Bedingung erfüllt: {requirement}"
+
+msgid "The Gravebound Pursuer has fallen."
+msgstr "Der Grabgebundene Verfolger ist gefallen."
+
+msgid "New character unlocked: {name}"
+msgstr "Neuer Charakter freigeschaltet: {name}"
+
+msgid "+1 Level"
+msgstr "+1 Stufe"
+
+msgid "+{count} Levels"
+msgstr "+{count} Stufen"
+
+msgid "+{xp} XP"
+msgstr "+{xp} EP"
+
+msgid "Second Cure slot"
+msgstr "Zweiter Heilmittelplatz"
+
+msgid "Cure stored"
+msgstr "Heilmittel eingesteckt"
+
+msgid "Cure pouch full - the Cure was left on the ground"
+msgstr "Heilmitteltasche voll – das Heilmittel liegt am Boden"
+
+msgid "Blessing gained"
+msgstr "Segen erhalten"
+
+msgid "Blessing refreshed (no stacking)"
+msgstr "Segen erneuert (nicht stapelbar)"
+
+msgid "Replaced {blessing}"
+msgstr "Ersetzt: {blessing}"
+
+msgid "This blessing could not be granted."
+msgstr "Dieser Segen konnte nicht gewährt werden."
+
+msgid "Skip"
+msgstr "Überspringen"
+
+msgid "Continue to upgrade"
+msgstr "Weiter zur Verbesserung"

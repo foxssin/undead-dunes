@@ -1549,6 +1549,72 @@ const SFX := {
 			{"wave": "triangle", "note": 86, "at": 0.1, "len": 0.2, "vol": 0.14, "decay": 10.0, "attack": 0.004, "release": 0.08},
 		],
 	},
+
+	# ---------------- REWARD PRESENTATION (scripts/rewards/) ----------------
+	# Four original synthesized cues of the paused reward reveal, requested
+	# ONLY by RewardRevealController's bounded cue plan (RewardPresentationModel
+	# CUES): per chest reveal one open + one reveal chime + at most three card
+	# ticks, per unlock notice one stinger. Never per frame, letter or mesh.
+	# Each has its own group (1 voice), so they never steal the upgrade/oasis
+	# jingles or each other's group, and a Skip never replays a missed cue.
+	# Gameplay sounds: a new arena or the title cuts any tail (no old cue in
+	# a new run). Options Music/SFX gain and mute apply through the SFX bus.
+	&"reward_chest_open": {
+		# Lid release: a soft low wooden knock, a short creak and a rising,
+		# airy sand-hiss swell that builds toward the light burst (~0.6 s).
+		"volume_db": -11.0, "group": &"reward_open", "max_voices": 1, "min_interval": 0.3,
+		"steal": true, "priority": 2, "gameplay": true,
+		"layers": [
+			{"wave": "triangle", "f0": 140.0, "f1": 70.0, "len": 0.14, "vol": 0.7, "attack": 0.003, "release": 0.06},
+			{"wave": "noise", "f0": 22050.0, "lp0": 900.0, "lp1": 300.0, "len": 0.08, "vol": 0.35, "attack": 0.002, "release": 0.04, "seed": 0x2C41},
+			{"wave": "pulse", "duty": 0.125, "f0": 210.0, "f1": 260.0, "at": 0.06, "len": 0.16, "vol": 0.12, "vib_rate": 23.0, "vib_depth": 0.04, "attack": 0.01, "release": 0.05},
+			{"wave": "noise", "f0": 22050.0, "lp0": 400.0, "lp1": 4200.0, "at": 0.1, "len": 0.48, "vol": 0.3, "attack": 0.3, "release": 0.12, "seed": 0x7E11},
+			{"wave": "triangle", "f0": 98.0, "f1": 147.0, "at": 0.12, "len": 0.45, "vol": 0.35, "attack": 0.2, "release": 0.15},
+		],
+	},
+	&"reward_reveal": {
+		# The gold light: a bright rising D major figure on soft triangles
+		# over a held fifth and a thin, high sparkle (~0.8 s).
+		"volume_db": -10.0, "group": &"reward_reveal", "max_voices": 1, "min_interval": 0.3,
+		"steal": true, "priority": 2, "gameplay": true,
+		"layers": [
+			{"wave": "triangle", "note": 74, "at": 0.0, "len": 0.12, "vol": 0.42, "release": 0.05},
+			{"wave": "triangle", "note": 78, "at": 0.06, "len": 0.12, "vol": 0.42, "release": 0.05},
+			{"wave": "triangle", "note": 81, "at": 0.12, "len": 0.12, "vol": 0.42, "release": 0.05},
+			{"wave": "triangle", "note": 86, "at": 0.18, "len": 0.55, "vol": 0.46, "vib_rate": 5.5, "vib_depth": 0.007, "release": 0.3},
+			{"wave": "triangle", "note": 62, "at": 0.0, "len": 0.7, "vol": 0.3, "attack": 0.04, "release": 0.3},
+			{"wave": "triangle", "note": 69, "at": 0.04, "len": 0.66, "vol": 0.22, "attack": 0.04, "release": 0.3},
+			{"wave": "pulse", "duty": 0.125, "note": 98, "at": 0.18, "len": 0.4, "vol": 0.05, "decay": 6.0, "release": 0.2},
+			{"wave": "noise", "f0": 22050.0, "lp0": 7000.0, "lp1": 3000.0, "at": 0.15, "len": 0.5, "vol": 0.05, "attack": 0.05, "release": 0.25, "seed": 0x60AD},
+		],
+	},
+	&"reward_card": {
+		# One revealed card: a short, quiet two-note glint (~0.12 s).
+		"volume_db": -19.0, "group": &"reward_card", "max_voices": 1, "min_interval": 0.06,
+		"steal": false, "priority": 2, "gameplay": true,
+		"layers": [
+			{"wave": "triangle", "note": 88, "len": 0.05, "vol": 0.45, "attack": 0.002, "release": 0.03},
+			{"wave": "triangle", "note": 93, "at": 0.04, "len": 0.08, "vol": 0.4, "decay": 12.0, "attack": 0.002, "release": 0.04},
+		],
+	},
+	&"reward_unlock": {
+		# A permanent unlock: a restrained, solemn stinger. A low open fifth
+		# swells under a slow rising D minor-to-major line that lands on a
+		# sustained high D with gentle vibrato (~1.2 s). No fanfare stacking:
+		# it replaces the banner chime of the same notice.
+		"volume_db": -9.0, "group": &"reward_unlock", "max_voices": 1, "min_interval": 0.3,
+		"steal": true, "priority": 3, "gameplay": true,
+		"layers": [
+			{"wave": "triangle", "note": 38, "len": 1.15, "vol": 0.42, "attack": 0.12, "release": 0.45},
+			{"wave": "triangle", "note": 45, "at": 0.05, "len": 1.1, "vol": 0.3, "attack": 0.15, "release": 0.45},
+			{"wave": "pulse", "duty": 0.25, "note": 62, "at": 0.0, "len": 0.18, "vol": 0.3, "release": 0.06},
+			{"wave": "pulse", "duty": 0.25, "note": 65, "at": 0.16, "len": 0.18, "vol": 0.3, "release": 0.06},
+			{"wave": "pulse", "duty": 0.25, "note": 69, "at": 0.32, "len": 0.18, "vol": 0.32, "release": 0.06},
+			{"wave": "triangle", "note": 78, "at": 0.46, "len": 0.2, "vol": 0.4, "release": 0.08},
+			{"wave": "triangle", "note": 86, "at": 0.6, "len": 0.6, "vol": 0.45, "vib_rate": 5.0, "vib_depth": 0.008, "release": 0.35},
+			{"wave": "noise", "f0": 22050.0, "lp0": 300.0, "lp1": 2400.0, "at": 0.42, "len": 0.6, "vol": 0.08, "attack": 0.1, "release": 0.3, "seed": 0x5E4A},
+		],
+	},
 }
 
 # ---------------------------------------------------------------------------

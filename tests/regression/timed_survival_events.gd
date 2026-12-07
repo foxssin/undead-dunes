@@ -74,6 +74,11 @@ const FLOW_UPGRADE := 2
 const FLOW_RESULT := 3
 const FLOW_MUTATION := 7
 const FLOW_SECURED := 10
+# Reward Presentation: an opened chest now shows its actual outcome in the
+# REVEAL modal (appended state 11) before the queued choices; the fixture
+# drives its real Continue (intentional flow change, payouts unchanged).
+const FLOW_REVEAL := 11
+const RevealFixture := preload("res://tests/support/reward_reveal_fixture.gd")
 const RING := &"runner_ring"
 const OBELISK := &"cursed_obelisk"
 const VULTURES := &"vulture_wave"
@@ -280,6 +285,9 @@ func resolve_modals(arena: Node) -> void:
 			return
 		await frames(2)
 		state = int(arena.flow_state)
+		if state == FLOW_REVEAL:
+			RevealFixture.settle(arena)
+			state = int(arena.flow_state)
 		if state == FLOW_UPGRADE and not arena.level_ups.current_offer.is_empty():
 			arena.level_ups.choose(arena.level_ups.current_offer[0])
 		elif state == FLOW_MUTATION:
@@ -503,9 +511,12 @@ func _test_composition_and_endless() -> void:
 	# Gravebound Pursuer package: the HunterBossController is composed in BOTH
 	# modes (inert in Timed: the hunter is never armed there): 14 Timed, 13
 	# Endless (intentional change).
+	# Reward Presentation: the RewardRevealController (REVEAL modal) is
+	# composed in BOTH modes, right before the chests: 15 Timed, 14 Endless
+	# (intentional change).
 	check(arena.timed_events != null and arena.timed_events.get_parent() == controllers
-		and controllers.get_child_count() == 14 and arena.ultimates.get_parent() == controllers,
-		"Timed composes TimedEvents and Ultimates under Controllers (14 controllers)")
+		and controllers.get_child_count() == 15 and arena.ultimates.get_parent() == controllers,
+		"Timed composes TimedEvents and Ultimates under Controllers (15 controllers)")
 	check(not arena.bosses.schedule.is_hunter_enabled() and int(arena.hunter_boss.victories) == 0,
 		"the hunter controller is inert in Timed Survival (no hunter armed)")
 	check(controllers.get_child(controllers.get_child_count() - 1) == arena.reward_chests,
@@ -523,9 +534,9 @@ func _test_composition_and_endless() -> void:
 	check(String(arena.hud.boss_line.text).begins_with("Boss arrives in"), "the side panel counts down to the finale")
 	paused = false
 	var endless: Node = await new_arena(0, MODE_ENDLESS)
-	check(endless.timed_events == null and endless.get_node("Controllers").get_child_count() == 13
+	check(endless.timed_events == null and endless.get_node("Controllers").get_child_count() == 14
 		and endless.ultimates.get_parent() == endless.get_node("Controllers"),
-		"Endless composes Ultimates and the hunter controller but no timeline (13 controllers: no TimedEvents)")
+		"Endless composes Ultimates and the hunter controller but no timeline (14 controllers: no TimedEvents)")
 	# ENDLESS RUNNER RING (deliberate expected-delta): three authored encounters
 	# in Endless (Cistern trial, Abandoned Caravan, recurring Runner ring).
 	check(is_equal_approx(float(endless.bosses.schedule.next_event_time), 300.0) and endless.encounters.size() == 3,
@@ -1025,6 +1036,8 @@ func _test_obelisk_full_cap_and_mastery() -> void:
 		root.gui_release_focus()
 		var mastery := int(upgrades.ranks.get(&"dune_mastery", 0))
 		check(arena.reward_chests.try_open(), "the MAX build opens the obelisk chest")
+		# Reward Presentation: Continue the real reveal first (flow change only).
+		RevealFixture.settle(arena)
 		await frames(3)
 		check(int(arena.flow_state) == FLOW_UPGRADE and arena.level_ups.current_offer.has(&"dune_mastery"),
 			"its bonus level offers Dune Mastery")
@@ -1324,6 +1337,10 @@ func _test_secured_chest_and_choices() -> void:
 		secured_steps(arena, 0.2)
 		root.gui_release_focus()
 		check(chests.try_open() and not arena.run_state.is_infected(), "opening in SECURED: the Cure heals the infection")
+		# Reward Presentation: the reveal (entered from SECURED) shows the heal
+		# first; its Continue applies the same resume policy (flow change only).
+		check(int(arena.flow_state) == FLOW_REVEAL and arena.flow.secured, "the outcome is revealed from SECURED")
+		RevealFixture.settle(arena)
 		await frames(3)
 		check(int(arena.flow_state) == FLOW_MUTATION or int(arena.flow_state) == FLOW_SECURED,
 			"the identity choice (if due) opens before the result")
@@ -1643,8 +1660,11 @@ func _test_ignored_obelisk_all_characters() -> void:
 			secured_steps(arena, 0.1)
 			root.gui_release_focus()
 			check(arena.reward_chests.try_open(), "character %d: the finale chest opens explicitly" % character)
+			# Reward Presentation: the outcome text is the reveal's (was the HUD
+			# toast); its real Continue resumes SECURED (presentation change only).
+			RevealFixture.settle(arena)
 			if character == 1:
-				check(arena.cures.live_pickups().size() == pickups + 1 and arena.hud.get_toast_text().contains("pouch full"),
+				check(arena.cures.live_pickups().size() == pickups + 1 and RevealFixture.text(arena).contains("pouch full"),
 					"full pouch: the Cure is left on the ground (existing policy)")
 			elif character == 2:
 				check(not arena.run_state.is_infected(), "infected: the Cure heals")

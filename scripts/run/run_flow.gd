@@ -35,26 +35,38 @@ extends RefCounted
 #               is gated on PLAYING runs: no run clock, infection, contact or
 #               hazard judging, projectiles, spawns, events or level-up from
 #               kills. Choices (UPGRADE, MUTATION) and PAUSED return here.
+#   REVEAL      (Reward Presentation, appended = 11) the paused, non-choice
+#               reward reveal (RewardRevealController): the ACTUAL outcome of
+#               a chest that was just paid, or a permanent unlock notice that
+#               GameProgress already recorded and saved. It grants nothing.
+#               Entered from PLAYING/SECURED (a chest opening requests it
+#               BEFORE its payout effects run, see RewardChestController
+#               OPENING ORDER) or from a resolved choice through the Arena's
+#               single resume policy; it resumes through that same policy
+#               (more queued reveals stay inside REVEAL, then a pending
+#               mutation, queued level-ups, else PLAYING/SECURED).
 #
 # The numeric values are part of the debug/test contract (0 = PLAYING,
-# 3 = RESULT, 8 = DISCOVERY, 10 = SECURED ...). New states must be APPENDED.
+# 3 = RESULT, 8 = DISCOVERY, 10 = SECURED, 11 = REVEAL ...). New states must
+# be APPENDED.
 #
 # Allowed transitions:
 #   PLAYING     -> PAUSED, UPGRADE, RESULT, OASIS, AREA_TRAVEL, MUTATION, DISCOVERY,
-#                  ENCOUNTER, SECURED
+#                  ENCOUNTER, SECURED, REVEAL
 #   PAUSED      -> PLAYING, TRANSITION, SECURED
-#   UPGRADE     -> PLAYING, RESULT, MUTATION, SECURED
+#   UPGRADE     -> PLAYING, RESULT, MUTATION, SECURED, REVEAL
 #   RESULT      -> (none)                (Restart/Title reload the whole scene)
 #   TRANSITION  -> PAUSED                (only if Godot rejects the scene change)
-#   OASIS       -> PLAYING, UPGRADE, RESULT, MUTATION, SECURED
-#   AREA_TRAVEL -> PLAYING, UPGRADE, RESULT, MUTATION, SECURED
-#   MUTATION    -> PLAYING, UPGRADE, RESULT, SECURED
-#   DISCOVERY   -> PLAYING, UPGRADE, MUTATION, RESULT, SECURED
-#   ENCOUNTER   -> PLAYING, UPGRADE, MUTATION, RESULT, SECURED
-#   SECURED     -> PAUSED, UPGRADE, MUTATION, RESULT
-# Queued level-ups stay inside UPGRADE (no unpause between them). A rejected
-# request changes nothing and returns false, which is how stale deferred calls
-# and late signals are neutralized.
+#   OASIS       -> PLAYING, UPGRADE, RESULT, MUTATION, SECURED, REVEAL
+#   AREA_TRAVEL -> PLAYING, UPGRADE, RESULT, MUTATION, SECURED, REVEAL
+#   MUTATION    -> PLAYING, UPGRADE, RESULT, SECURED, REVEAL
+#   DISCOVERY   -> PLAYING, UPGRADE, MUTATION, RESULT, SECURED, REVEAL
+#   ENCOUNTER   -> PLAYING, UPGRADE, MUTATION, RESULT, SECURED, REVEAL
+#   SECURED     -> PAUSED, UPGRADE, MUTATION, RESULT, REVEAL
+#   REVEAL      -> PLAYING, UPGRADE, MUTATION, RESULT, SECURED
+# Queued level-ups stay inside UPGRADE (no unpause between them), queued
+# reveals inside REVEAL. A rejected request changes nothing and returns false,
+# which is how stale deferred calls and late signals are neutralized.
 #
 # SECURED PHASE (fail closed)
 # secure() sets the one-way `secured` flag. From then on PLAYING can never be
@@ -68,21 +80,22 @@ extends RefCounted
 # ---------------------------------------------------------------------------
 
 enum State { PLAYING, PAUSED, UPGRADE, RESULT, TRANSITION, OASIS, AREA_TRAVEL, MUTATION, DISCOVERY, ENCOUNTER,
-	SECURED }
+	SECURED, REVEAL }
 
 const TRANSITIONS := {
 	State.PLAYING: [State.PAUSED, State.UPGRADE, State.RESULT, State.OASIS, State.AREA_TRAVEL, State.MUTATION, State.DISCOVERY,
-		State.ENCOUNTER, State.SECURED],
+		State.ENCOUNTER, State.SECURED, State.REVEAL],
 	State.PAUSED: [State.PLAYING, State.TRANSITION, State.SECURED],
-	State.UPGRADE: [State.PLAYING, State.RESULT, State.MUTATION, State.SECURED],
+	State.UPGRADE: [State.PLAYING, State.RESULT, State.MUTATION, State.SECURED, State.REVEAL],
 	State.RESULT: [],
 	State.TRANSITION: [State.PAUSED],
-	State.OASIS: [State.PLAYING, State.UPGRADE, State.RESULT, State.MUTATION, State.SECURED],
-	State.AREA_TRAVEL: [State.PLAYING, State.UPGRADE, State.RESULT, State.MUTATION, State.SECURED],
-	State.MUTATION: [State.PLAYING, State.UPGRADE, State.RESULT, State.SECURED],
-	State.DISCOVERY: [State.PLAYING, State.UPGRADE, State.MUTATION, State.RESULT, State.SECURED],
-	State.ENCOUNTER: [State.PLAYING, State.UPGRADE, State.MUTATION, State.RESULT, State.SECURED],
-	State.SECURED: [State.PAUSED, State.UPGRADE, State.MUTATION, State.RESULT],
+	State.OASIS: [State.PLAYING, State.UPGRADE, State.RESULT, State.MUTATION, State.SECURED, State.REVEAL],
+	State.AREA_TRAVEL: [State.PLAYING, State.UPGRADE, State.RESULT, State.MUTATION, State.SECURED, State.REVEAL],
+	State.MUTATION: [State.PLAYING, State.UPGRADE, State.RESULT, State.SECURED, State.REVEAL],
+	State.DISCOVERY: [State.PLAYING, State.UPGRADE, State.MUTATION, State.RESULT, State.SECURED, State.REVEAL],
+	State.ENCOUNTER: [State.PLAYING, State.UPGRADE, State.MUTATION, State.RESULT, State.SECURED, State.REVEAL],
+	State.SECURED: [State.PAUSED, State.UPGRADE, State.MUTATION, State.RESULT, State.REVEAL],
+	State.REVEAL: [State.PLAYING, State.UPGRADE, State.MUTATION, State.RESULT, State.SECURED],
 }
 const HISTORY_LIMIT := 64
 
@@ -129,6 +142,13 @@ func close_secure_window() -> void:
 	_secure_window_open = false
 
 
+func is_secure_window_open() -> bool:
+	# True only inside the finale frame (between secure() and the owner's
+	# close_secure_window()). The Arena never ENTERS a queued REVEAL while it
+	# is open, so the finale blast keeps its same-frame acceptance untouched.
+	return _secure_window_open
+
+
 func resume_state() -> State:
 	# Where a closed choice, a travel or the pause menu returns to.
 	return State.SECURED if secured else State.PLAYING
@@ -165,16 +185,20 @@ func is_playing() -> bool:
 
 func accepts_same_frame_events() -> bool:
 	# Kills and hazard requests are accepted while PLAYING, and in the states a
-	# PLAYING physics step can enter mid-frame (UPGRADE, OASIS, AREA_TRAVEL,
-	# MUTATION, DISCOVERY, ENCOUNTER): a bullet that was already resolving in
-	# that step still lands. RESULT, PAUSED and TRANSITION reject them.
+	# PLAYING frame can enter before the tree pauses (UPGRADE, OASIS,
+	# AREA_TRAVEL, MUTATION, DISCOVERY, ENCOUNTER and REVEAL, which a chest
+	# opening enters from the input step): a bullet that was already
+	# resolving in that frame still lands. RESULT, PAUSED and TRANSITION
+	# reject them.
 	# After secure() only the SAME frame's genuine deaths still count (one
 	# blast that killed the finale boss and its neighbours); the owner closes
 	# that window at the end of the frame (close_secure_window), after which
 	# every state, SECURED and a choice queued in the finale frame included,
-	# rejects them (see SECURED PHASE).
+	# rejects them (see SECURED PHASE). REVEAL is listed for completeness: the
+	# Arena never enters a queued reveal while the window is open.
 	if secured:
-		return _secure_window_open and (state == State.SECURED or state == State.UPGRADE or state == State.MUTATION)
+		return _secure_window_open and (state == State.SECURED or state == State.UPGRADE or state == State.MUTATION
+			or state == State.REVEAL)
 	return state == State.PLAYING or state == State.UPGRADE or state == State.OASIS \
 		or state == State.AREA_TRAVEL or state == State.MUTATION or state == State.DISCOVERY \
-		or state == State.ENCOUNTER
+		or state == State.ENCOUNTER or state == State.REVEAL

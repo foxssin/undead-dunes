@@ -52,6 +52,10 @@ extends Node3D
 #                           in scripts/timed/), its HUD and
 #                           the SECURED finale panel; composed just before
 #                           the reward chests (it owns no input)
+#   RewardRevealController  the REVEAL modal (Reward Presentation): the
+#                           actual outcome of an opened chest and permanent
+#                           unlock notices (bounded queue); grants nothing;
+#                           composed right before the reward chests
 #   RewardChestController   collectible reward chests (reservation, bounded
 #                           placement, explicit interact opening); composed
 #                           LAST so it gets the interact press first
@@ -75,8 +79,8 @@ extends Node3D
 # INITIALIZATION ORDER (_ready)
 #   1. debug hooks (only debug engine + explicit fixture), RunFlow, RunState
 #   2. controllers (combat, cures, shards, resonance, level-ups, mutation,
-#      optional boss, discovery, oasis, travel, [timed], reward chests); their
-#      signals are connected ONCE here
+#      optional boss, discovery, oasis, travel, reward reveal, [timed],
+#      reward chests); their signals are connected ONCE here
 #   3. pause menu, cursor, spawn markers
 #   4. AreaController (home area loaded synchronously), SpawnDirector,
 #      HazardField, BossDirector
@@ -180,6 +184,24 @@ extends Node3D
 # applied the moment the flow returns to PLAYING (same call, no unpaused
 # frame). RESULT/TRANSITION ignore it. Every return to PLAYING suppresses
 # held gameplay actions until they are released once.
+#
+# REWARD REVEAL (Reward Presentation; scripts/rewards/reward_reveal_controller.gd)
+# RunFlow REVEAL (appended state 11) is an ordinary registered RunModal: the
+# same entry effects (disarm, hide other modals, deferred open with pause,
+# cursor, music duck, stale-opening protection, result cancellation).
+#   chest   the chest controller reserves the reveal right after
+#           RewardChestModel.begin_open and BEFORE any payout effect, so the
+#           whole payout (slot, levels, Cures, blessing) completes inside
+#           REVEAL: notify_infection_cleared() and check_level_up() only
+#           record their choices; after Continue the single resume policy
+#           opens further reveals, the mutation, then queued level-ups,
+#           then PLAYING (SECURED after a secured finale). No combat frame.
+#   notice  a permanent unlock recorded and saved by GameProgress for THIS
+#           run waits in the reveal's bounded queue and opens at a safe
+#           boundary (_try_open_reveal: frame start or the resume policy;
+#           never inside the finale frame, never over PAUSED/RESULT).
+# RESULT cancels the reveal (unshown notices fall back to the banner, run
+# summaries are dropped); a Restart/Title does the same in its _exit_tree.
 #
 # TEARDOWN
 # Restart/Title replace the scene; every controller, model, tween, menu and
@@ -326,6 +348,9 @@ var optional_boss: OptionalBossController
 var discovery: DiscoveryController
 var travel: TravelController
 var reward_chests: RewardChestController
+# The REVEAL modal (Reward Presentation): chest summaries and permanent
+# unlock notices; presents outcomes, grants nothing (see REWARD REVEAL).
+var reward_reveal: RewardRevealController
 # Timed Survival only (null in Endless).
 var timed_events: TimedEventController
 var encounters: Array[RunEncounter] = []
@@ -614,6 +639,15 @@ func _compose_controllers() -> void:
 	discovery.add_channel_interrupt(travel.interrupt_channel)
 	discovery.add_channel_interrupt(oasis.interrupt_channel)
 
+	# REWARD REVEAL (Reward Presentation): the REVEAL modal owner, composed
+	# right BEFORE the reward chests (which stay the last controller). Its
+	# view joins GameUI after every other menu, so it receives Escape first.
+	reward_reveal = RewardRevealController.new()
+	reward_reveal.name = "RewardReveal"
+	root.add_child(reward_reveal)
+	reward_reveal.setup(flow, progress_run, game_ui, _reveal_next_step, GameAudio.play_sfx)
+	reward_reveal.resolved.connect(_resume_after_modal)
+
 	# Reward chests are composed LAST: of all interact owners this one gets
 	# the press first and consumes it only when it opened a chest (see
 	# scripts/rewards/reward_chest_controller.gd INTERACTION).
@@ -624,6 +658,10 @@ func _compose_controllers() -> void:
 	reward_chests.setup(flow, run_state, player, areas, cures, hud, check_level_up, _reserved_points,
 		oasis.grant_blessing, oasis.blessings)
 	reward_chests.changed.connect(refresh_hud)
+	# OPENING ORDER 1b: the reveal is reserved BEFORE any payout effect and
+	# completed with the actual outcome (`opened`), see RewardRevealController.
+	reward_chests.begin_presentation = reward_reveal.reserve_chest
+	reward_chests.opened.connect(reward_reveal.on_chest_opened)
 	optional_boss.reward_chests = reward_chests
 	hunter_boss.reward_chests = reward_chests
 	if mode_policy.timed_events:
@@ -635,7 +673,7 @@ func _compose_controllers() -> void:
 		root.move_child(timed_events, reward_chests.get_index())
 		timed_events.setup(flow, run_state, player, camera, director, bosses, enemies, hud, reward_chests,
 			timed_schedule, maxf(0.1, survival_duration), spawn_seed)
-	_modals = [level_ups, oasis, mutation, discovery]
+	_modals = [level_ups, oasis, mutation, discovery, reward_reveal]
 	for modal in _modals:
 		modal.set_music_ducked = GameAudio.set_music_ducked
 
@@ -841,10 +879,14 @@ func _enter_result() -> void:
 
 
 func _resume_after_modal() -> void:
-	# THE single resume policy after any paused choice or a travel: a pending
-	# mutation first (a due Survival win still wins), then queued level-ups
-	# (the tree stays paused, no combat frame in between), else PLAYING (or
-	# SECURED after a secured finale: RunFlow.resume_state()).
+	# THE single resume policy after any paused choice, a reveal or a travel:
+	# queued reward reveals first (a chest summary already sits in REVEAL;
+	# more entries stay there), then a pending mutation (a due Survival win
+	# still wins), then queued level-ups (the tree stays paused, no combat
+	# frame in between), else PLAYING (or SECURED after a secured finale:
+	# RunFlow.resume_state()).
+	if _try_open_reveal():
+		return
 	if _try_open_mutation():
 		return
 	if run_state.pending_level_ups > 0:
@@ -854,6 +896,36 @@ func _resume_after_modal() -> void:
 			flow.request(RunFlow.State.UPGRADE)
 	else:
 		flow.request(flow.resume_state())
+
+
+func _try_open_reveal() -> bool:
+	# REWARD REVEAL: a queued reveal (a permanent unlock notice recorded by
+	# GameProgress, or a further entry after the one just closed) opens at a
+	# SAFE boundary only: the start of a PLAYING/SECURED frame or this resume
+	# policy, never inside the finale frame (RunFlow.is_secure_window_open)
+	# and never over PAUSED, RESULT or TRANSITION (can_enter refuses). Inside
+	# REVEAL the next entry is shown without leaving it.
+	if reward_reveal == null or not reward_reveal.has_pending():
+		return false
+	if flow.state == RunFlow.State.REVEAL:
+		reward_reveal.present_next()
+		return true
+	if flow.is_secure_window_open() or not flow.can_enter(RunFlow.State.REVEAL):
+		return false
+	# The same-frame Survival victory keeps its priority (as for mutations).
+	if not flow.secured and _check_survival_victory():
+		return true
+	return flow.request(RunFlow.State.REVEAL)
+
+
+func _reveal_next_step() -> StringName:
+	# What the resume policy opens after the reveals (the Continue label:
+	# "Continue to upgrade" only when a level-up choice is truly next).
+	if mutation.has_pending_choice():
+		return &"mutation"
+	if run_state.pending_level_ups > 0:
+		return &"upgrade"
+	return &"resume"
 
 
 func _try_open_mutation() -> bool:
@@ -1016,6 +1088,10 @@ func advance_frame(delta: float) -> void:
 	# fixture's clock jump calls this directly while the tree is paused.
 	if flow == null or not flow.is_playing():
 		return
+	# A reward reveal queued by a grant (REWARD REVEAL) opens at this safe
+	# frame start, before anything of this frame advances.
+	if _try_open_reveal():
+		return
 	# A recovery queued behind another modal/travel must not lose its offer.
 	if _try_open_mutation():
 		return
@@ -1090,8 +1166,11 @@ func advance_secured(delta: float) -> void:
 	if not flow.is_secured_phase() or not is_finite(delta) or delta < 0.0:
 		return
 	secured_time += delta
-	# Queued choices first (shard XP, the chest level, an identity choice
-	# after the chest Cure healed), exactly like the ordinary resume policy.
+	# Queued reveals and choices first (a permanent notice, shard XP, the
+	# chest level, an identity choice after the chest Cure healed), exactly
+	# like the ordinary resume policy.
+	if _try_open_reveal():
+		return
 	if _try_open_mutation():
 		return
 	# The finale shard sweep (bounded model time, independent of visuals) and

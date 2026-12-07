@@ -63,6 +63,12 @@ const TITLE_SCENE := "res://scenes/ui/menus/title_screen.tscn"
 const PROFILE_PATH := "user://profiles/local/profile.json"
 const CHARACTER_CATALOG := "res://scripts/characters/character_catalog.gd"
 const InsightQuestDriver := preload("res://tests/support/insight_quest_driver.gd")
+# REWARD PRESENTATION (intentional flow change): a chest opening shows its
+# actual outcome in the REVEAL modal (state 11) first; the fixture presses its
+# real Continue, after which the single resume policy opens the queued choices
+# exactly as before. Provenance/Insight/payout assertions are unchanged.
+const RevealFixture := preload("res://tests/support/reward_reveal_fixture.gd")
+const FLOW_REVEAL := 11
 const OASIS_RULES := "res://data/run/standard_oasis_reward_rules.tres"
 const FLOW_PLAYING := 0
 const FLOW_UPGRADE := 2
@@ -425,6 +431,8 @@ func drain_heads(arena: Node) -> Array:
 		if int(arena.flow_state) == FLOW_PLAYING:
 			break
 		await frames(2)
+		if int(arena.flow_state) == FLOW_REVEAL:
+			RevealFixture.settle(arena)
 		var lu: Node = arena.level_ups
 		if int(arena.flow_state) == FLOW_UPGRADE and not lu.current_offer.is_empty():
 			heads.append(head_view(arena))
@@ -480,6 +488,8 @@ func open_with_key(arena: Node, chest: int, silent_xp: bool = false) -> Dictiona
 		await tap_key(KEY_E)
 		if chest_state(arena, chest) == RewardChestModel.State.OPENED:
 			facts["opened"] = true
+			# The reveal's real Continue (see RevealFixture above).
+			RevealFixture.settle(arena)
 			return facts
 	return {"opened": false}
 
@@ -537,6 +547,7 @@ func open_chest_at(arena: Node, id: int) -> bool:
 	arena.player.global_position = (point as Vector3) + Vector3(0.0, 0.0, 1.2)
 	root.gui_release_focus()
 	var opened: bool = arena.reward_chests.try_open()
+	RevealFixture.settle(arena)
 	await frames(3)
 	return opened
 
@@ -554,6 +565,8 @@ func resolve_ordinary(arena: Node) -> void:
 		if int(arena.flow_state) == FLOW_PLAYING:
 			return
 		await frames(2)
+		if int(arena.flow_state) == FLOW_REVEAL:
+			RevealFixture.settle(arena)
 		if int(arena.flow_state) == FLOW_UPGRADE and not arena.level_ups.current_offer.is_empty():
 			var pick := first_ordinary(arena.level_ups.current_offer)
 			if pick != &"":
@@ -1494,6 +1507,7 @@ func _test_real_scheduled_boss_chest() -> void:
 		% str(state.choice_queue()))
 	check(not chests.try_open() and state.pending_level_ups == 2 and state.cures == cures_before + 1,
 		"exact-once reopening guard: the opened chest pays nothing again")
+	RevealFixture.settle(arena)
 	await frames(3)
 	if not require(int(arena.flow_state) == FLOW_UPGRADE and not lu.current_offer.is_empty(), "the real upgrade menu opened"):
 		return

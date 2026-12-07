@@ -51,6 +51,26 @@ extends Node
 # disables notifications unless options.notifications is true. The previous
 # profile, store and state are restored untouched by end_debug_lease().
 # Leases nest. While any lease is held the real profile is never written.
+#
+# REWARD PRESENTATION (rich unlock notices; scripts/rewards/)
+# Grants, saves and notification ELIGIBILITY stay here and are unchanged: a
+# grant is recorded, emitted and its save requested exactly as before. Only
+# the ANNOUNCEMENT of a newly granted world / character / Ultimate may be
+# routed to a rich presenter instead of the compact banner:
+#   register_notice_presenter(callable, run)  a live Arena's REVEAL owner
+#   (RewardRevealController). A notice goes there only while notifications
+#   are enabled AND the change came from a fact of THAT run (the accepted
+#   fact currently being applied; a stale run never gets this far);
+#   the presenter may refuse (RESULT, overflow), then the banner announces
+#   the notice's exact legacy fallback (RewardNoticeModel FALLBACK). An
+#   achievement bundled under such a notice is not announced separately.
+#   release_notices(notices)  unshown notices handed back (RESULT, Title,
+#   Restart): the banner announces their fallback, only within the same
+#   store/lease epoch (a lease boundary drops them silently).
+#   mark_notice_shown(notice)  a rich reveal was shown: its banner ids count
+#   as announced (per-session dedupe, no duplicate legacy banner later).
+# Loading, migration, lease defaults and debug runs stay quiet exactly as
+# before (they never reach _after_change or are tainted).
 # ---------------------------------------------------------------------------
 
 signal state_changed(state: int)
@@ -78,6 +98,8 @@ const MasteryRules := preload("res://scripts/ultimates/mastery_rules.gd")
 # (UnlockDefinition) and being able to PLAY it (MapDefinition.content_ready)
 # are separate answers; a new world unlock is announced once by the banner.
 const RunEntryPolicy := preload("res://scripts/progression/unlocks/run_entry_policy.gd")
+# REWARD PRESENTATION: pure builder of rich unlock notices (see header).
+const RewardNotices := preload("res://scripts/rewards/reward_notice_model.gd")
 
 var state: State = State.UNLOADED
 var load_status: int = -1
@@ -103,6 +125,10 @@ var rejected_facts: int = 0
 var platform_requests: int = 0
 var platform_skipped: int = 0
 var ultimates_unlocked: int = 0
+# Reward Presentation diagnostics: notices routed to the rich presenter, and
+# notices announced through the compact fallback after a release.
+var rich_notices_routed: int = 0
+var notices_released: int = 0
 
 const RUNTIME_SAVE_SECONDS := 2.0
 var _runtime_save_remaining := -1.0
@@ -113,6 +139,14 @@ var _save_queued := false
 var _store_token: int = 0
 var _leases: Array[Dictionary] = []
 var _exited := false
+# REWARD PRESENTATION (see header): the one registered presenter, the run it
+# presents for, its registration token and the keys routed this session.
+var _notice_presenter: Callable = Callable()
+var _notice_run: ProgressRun = null
+var _notice_token: int = 0
+var _routed_keys: Dictionary = {}
+# The run whose fact is being applied right now (null otherwise).
+var _fact_run: ProgressRun = null
 
 
 func _ready() -> void:
@@ -415,6 +449,16 @@ func get_active_run() -> ProgressRun:
 
 
 func _on_run_fact(run: ProgressRun, kind: StringName, payload: Dictionary) -> bool:
+	# REWARD PRESENTATION: remember which run delivered the fact while it is
+	# applied, so its grants can be offered to that run's own presenter (a
+	# secured finale commits its result while the Arena is still in SECURED).
+	_fact_run = run
+	var accepted := _apply_run_fact(run, kind, payload)
+	_fact_run = null
+	return accepted
+
+
+func _apply_run_fact(run: ProgressRun, kind: StringName, payload: Dictionary) -> bool:
 	# Only the CURRENT run may report. A replaced Arena, a run from before a
 	# lease boundary or a duplicate result is rejected here.
 	if run == null or run != _active_run:
@@ -471,14 +515,17 @@ func _on_run_fact(run: ProgressRun, kind: StringName, payload: Dictionary) -> bo
 func _after_change(runtime_only: bool = false) -> void:
 	dirty = true
 	var grants := ProgressionRules.evaluate(profile, catalog)
+	var ultimates := UltimateRules.evaluate(profile)
+	# Pure: which grants get a rich notice and which achievements it bundles.
+	var notices: Dictionary = RewardNotices.build(grants, ultimates, catalog)
+	var bundled: Array = notices.get("bundled", [])
 	for achievement_id: StringName in grants.achievements:
-		_on_achievement_granted(achievement_id)
+		_on_achievement_granted(achievement_id, bundled.has(achievement_id))
 	for unlock_id: StringName in grants.unlocks:
 		unlock_granted.emit(unlock_id)
-		_announce_world_unlock(unlock_id)
-	var ultimates := UltimateRules.evaluate(profile)
 	for ultimate_id in ultimates:
 		_on_ultimate_granted(ultimate_id)
+	_announce_notices(notices.get("notices", []))
 	profile_changed.emit()
 	if not runtime_only or not grants.achievements.is_empty() or not grants.unlocks.is_empty() \
 			or not ultimates.is_empty():
@@ -497,36 +544,106 @@ func _process(delta: float) -> void:
 		_request_save()
 
 
-func _on_achievement_granted(achievement_id: StringName) -> void:
+func _on_achievement_granted(achievement_id: StringName, bundled: bool = false) -> void:
+	# `bundled`: shown as the related strip of a rich unlock notice of the
+	# same change (or in its fallback), so no separate banner here.
 	achievement_earned.emit(achievement_id)
 	var definition := catalog.get_achievement(achievement_id)
 	if definition == null:
 		return
-	if notifications_enabled and banner != null:
+	if notifications_enabled and banner != null and not bundled:
 		banner.announce(achievement_id, definition.display_name)
 	_mirror(definition)
-
-
-func _announce_world_unlock(unlock_id: StringName) -> void:
-	# A NEW starting-world unlock (the Necropolis): one local notice through
-	# the same banner queue (per-session dedupe). An unready world says so.
-	var rule := catalog.get_unlock(unlock_id)
-	if rule == null or rule.target_kind != UnlockDefinition.TargetKind.STARTING_MAP:
-		return
-	var map := catalog.get_starting_map(rule.target_id)
-	if map == null or not notifications_enabled or banner == null:
-		return
-	var template := LocText.mark("New world unlocked: {name}") if map.content_ready \
-		else LocText.mark("New world unlocked: {name} (in development)")
-	banner.announce(unlock_id, map.display_name, template)
 
 
 func _on_ultimate_granted(ultimate_id: StringName) -> void:
 	ultimates_unlocked += 1
 	unlock_granted.emit(UltimateCatalog.unlock_id(ultimate_id))
-	if notifications_enabled and banner != null:
-		banner.announce(UltimateCatalog.unlock_id(ultimate_id), UltimateCatalog.display_name(ultimate_id),
-			LocText.mark("Ultimate unlocked: {name}"))
+
+
+func _announce_notices(notices: Array) -> void:
+	# A NEW world / character / Ultimate grant (RewardNoticeModel): the rich
+	# reveal of the live Arena that produced it, else its exact legacy banner
+	# fallback ("New world unlocked: {name} (in development)", "Ultimate
+	# unlocked: {name}", ...). Eligibility is the unchanged notification flag.
+	if not notifications_enabled or banner == null:
+		return
+	for raw: Variant in notices:
+		if not (raw is Dictionary):
+			continue
+		var notice: Dictionary = raw
+		if _route_rich(notice):
+			continue
+		_announce_fallback(notice)
+
+
+func _route_rich(notice: Dictionary) -> bool:
+	# Only grants of the presenter's OWN run (the fact being applied right
+	# now came from it); the presenter itself refuses under RESULT.
+	if not _notice_presenter.is_valid() or _notice_run == null or _fact_run == null or _notice_run != _fact_run:
+		return false
+	var key := String(notice.get("key", ""))
+	if key.is_empty():
+		return false
+	if _routed_keys.has(key):
+		# Already presented or queued this session (defence in depth).
+		return true
+	notice["store_token"] = _store_token
+	if not bool(_notice_presenter.call(notice)):
+		return false
+	_routed_keys[key] = true
+	rich_notices_routed += 1
+	return true
+
+
+func _announce_fallback(notice: Dictionary) -> void:
+	for raw: Variant in notice.get("fallback", []):
+		if raw is Array and (raw as Array).size() >= 3:
+			var entry: Array = raw
+			banner.announce(StringName(entry[0]), String(entry[1]), String(entry[2]))
+
+
+# ------------------------------------------------------ reward presentation --
+
+func register_notice_presenter(presenter: Callable, run: ProgressRun) -> int:
+	# See REWARD PRESENTATION. One presenter at a time (the newest Arena).
+	_notice_token += 1
+	_notice_presenter = presenter
+	_notice_run = run
+	return _notice_token
+
+
+func unregister_notice_presenter(token: int) -> void:
+	# Only the CURRENT registration may unregister (a stale Arena's late exit
+	# never removes the newer Arena's presenter).
+	if token <= 0 or token != _notice_token:
+		return
+	_notice_presenter = Callable()
+	_notice_run = null
+
+
+func has_notice_presenter() -> bool:
+	return _notice_presenter.is_valid() and _notice_run != null
+
+
+func release_notices(notices: Array) -> void:
+	# Unshown rich notices handed back (see REWARD PRESENTATION).
+	for raw: Variant in notices:
+		if not (raw is Dictionary):
+			continue
+		var notice: Dictionary = raw
+		if int(notice.get("store_token", -1)) != _store_token or not notifications_enabled or banner == null:
+			continue
+		notices_released += 1
+		_announce_fallback(notice)
+
+
+func mark_notice_shown(notice: Dictionary) -> void:
+	if banner == null:
+		return
+	for raw: Variant in notice.get("fallback", []):
+		if raw is Array and not (raw as Array).is_empty():
+			banner.mark_announced(StringName((raw as Array)[0]))
 
 
 # ------------------------------------------------------- ultimates, mastery --
@@ -650,6 +767,7 @@ func begin_debug_lease(options: Dictionary = {}) -> void:
 	_save_queued = false
 	_runtime_save_remaining = -1.0
 	_runtime_watermark = {}
+	_routed_keys.clear()
 	if banner != null:
 		banner.clear()
 	state = State.UNLOADED
@@ -661,6 +779,7 @@ func end_debug_lease() -> void:
 		return
 	var saved: Dictionary = _leases.pop_back()
 	_active_run = null
+	_routed_keys.clear()
 	if banner != null:
 		banner.clear()
 	store = saved.store
@@ -698,4 +817,6 @@ func snapshot() -> Dictionary:
 		"results_committed": results_committed, "milestones_committed": milestones_committed,
 		"rejected_facts": rejected_facts, "platform_requests": platform_requests,
 		"platform_skipped": platform_skipped, "ultimates_unlocked": ultimates_unlocked,
+		"rich_notices_routed": rich_notices_routed, "notices_released": notices_released,
+		"notice_presenter": has_notice_presenter(),
 		"active_run": _active_run.snapshot() if _active_run != null else {}}

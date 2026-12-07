@@ -37,6 +37,8 @@ var _root: Control
 var _panel: PanelContainer
 var _label: Label
 var _tween: Tween
+# Owner tokens prevent an exiting Arena from unsuppressing a newer reveal.
+var _presentation_owners: Dictionary = {}
 
 
 func _ready() -> void:
@@ -107,6 +109,33 @@ func announce(achievement_id: StringName, source_name: String, template: String 
 	return true
 
 
+func mark_announced(achievement_id: StringName) -> void:
+	# A rich reward reveal already showed this id (GameProgress.
+	# mark_notice_shown): the per-session dedupe treats it as announced, so
+	# the same notice never appears again as a compact banner. Nothing is
+	# queued or shown here.
+	announced[achievement_id] = true
+
+
+func set_presentation_suppressed(presenter_id: int, suppressed: bool) -> void:
+	if suppressed:
+		_presentation_owners[presenter_id] = true
+	else:
+		_presentation_owners.erase(presenter_id)
+	if not _presentation_owners.is_empty():
+		if _tween != null and _tween.is_valid():
+			_tween.pause()
+		if _panel != null:
+			_panel.hide()
+		return
+	if _current.is_empty():
+		_show_next()
+	else:
+		_panel.show()
+		if _tween != null and _tween.is_valid():
+			_tween.play()
+
+
 func clear() -> void:
 	# Lease boundaries: nothing from a developer/test session lingers.
 	_kill_tween()
@@ -138,6 +167,8 @@ func _on_area_changed() -> void:
 
 
 func _show_next() -> void:
+	if not _presentation_owners.is_empty():
+		return
 	_kill_tween()
 	if queue.is_empty():
 		_current = {}

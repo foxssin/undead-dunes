@@ -84,6 +84,12 @@ const FLOW_UPGRADE := 2
 const FLOW_RESULT := 3
 const FLOW_MUTATION := 7
 const FLOW_ENCOUNTER := 9
+# REWARD PRESENTATION (intentional flow change): the caravan chest's actual
+# outcome (level, Cure, blessing replaced/gained) is shown in the REVEAL modal
+# (state 11) first; the fixture presses its real Continue, after which the
+# queued choice opens exactly as before. Payout assertions are unchanged.
+const FLOW_REVEAL := 11
+const RevealFixture := preload("res://tests/support/reward_reveal_fixture.gd")
 const TRIAL_COMPLETE := 4
 const GUNSLINGER := 0
 const REAPER := 1
@@ -367,6 +373,8 @@ func settle(arena: Node) -> void:
 		if int(arena.flow_state) == FLOW_PLAYING:
 			return
 		await frames(2)
+		if int(arena.flow_state) == FLOW_REVEAL:
+			RevealFixture.settle(arena)
 		var lu: Node = arena.level_ups
 		if int(arena.flow_state) == FLOW_UPGRADE and not lu.current_offer.is_empty():
 			lu.choose(first_ordinary(lu.current_offer))
@@ -979,6 +987,10 @@ func _test_human_route() -> void:
 		and near(state.blessing_hit_immunity_add, 1.0), "Kept Lantern replaced Desert Hunter at the genuine claim")
 	check(int(arena.reward_chests.model.blessings_paid) == 1 and int(arena.reward_chests.blessings_granted) == 1,
 		"the blessing was paid exactly once")
+	check(int(arena.flow_state) == FLOW_REVEAL, "the actual outcome is revealed first")
+	RevealFixture.settle(arena)
+	check(RevealFixture.text(arena).contains("Kept Lantern") and RevealFixture.text(arena).contains("Replaced Desert Hunter"),
+		"the reveal names the gained blessing and the one it replaced")
 	# The real upgrade choice: never Insight.
 	await frames(3)
 	var lu: Node = arena.level_ups
@@ -1178,7 +1190,7 @@ func _test_placement() -> void:
 			cacti.append(cactus)
 	await physics(3)
 	var roll: float = shelter.appear_roll
-	var appear: float = shelter.appear_at
+	var _appear: float = shelter.appear_at
 	shelter.phase = phase_of("DORMANT")
 	shelter.appear_at = arena.elapsed_time
 	var queries_before: int = shelter.probe.queries

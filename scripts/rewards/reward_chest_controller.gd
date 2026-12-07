@@ -87,6 +87,12 @@ extends Node
 #   1. model.begin_open(): ONE bounded payout (<= PAYOUT_LEVELS level, <=
 #      PAYOUT_CURES Cure, the slot if owed) is removed from the owed reward
 #      before anything happens; an emptied chest becomes OPENED
+#   1b. REWARD PRESENTATION: begin_presentation(id) (the Arena's
+#      RewardRevealController.reserve_chest) reserves the summary and enters
+#      RunFlow REVEAL BEFORE any effect below, so nothing a payout triggers
+#      (a healing Cure's mutation choice, the queued level-up) can open a
+#      modal inside this transaction. It pays nothing. When it refuses (no
+#      presenter, queue bound) the old compact toast below is used instead.
 #   2. second Cure slot (BEFORE the Cure, so a full 1/1 pouch has room)
 #   3. bonus level(s) (RunState.grant_bonus_level; pending upgrade choices)
 #   4. Cure(s) per source tag (CureController.grant_reward_cure: heal /
@@ -97,9 +103,16 @@ extends Node
 #      refreshes, another replaces). Before the claim the chest label names
 #      the blessing and, live, which running blessing it would replace.
 #   5. toast with the ACTUAL outcome (and "open it again" while the chest
-#      still owes something), animation, `opened`, `changed`
+#      still owes something), animation, `opened`, `changed`. While the
+#      reveal presents it (1b) the toast and the claim chime are NOT played
+#      (the reveal shows the same outcome with its own cues; no duplicate);
+#      `opened` carries the outcome the reveal renders (plus "source",
+#      "cure_details" with the real counts after each Cure, and the
+#      blessing definition / the name of a replaced blessing)
 #   6. request_level_up: the deferred upgrade modal (or the resume policy
-#      after a mutation choice the heal may have opened) shows queued levels
+#      after a mutation choice the heal may have opened) shows queued levels.
+#      Under REVEAL this request is refused by the flow and the Arena's
+#      single resume policy opens mutation / level-ups after Continue
 #   A chest that still owes something (only possible after a merge) stays
 #   READY; it cannot be opened again during its OPEN_SECONDS pulse, so input
 #   spam cannot drain it in one burst. Every shipped bundle is one payout.
@@ -177,6 +190,11 @@ var reserved_points_provider: Callable
 var grant_blessing: Callable
 # READ-ONLY view of the blessing slot (label replacement line only).
 var blessing_view: BlessingState
+# func(chest_id: int) -> bool: OPENING ORDER 1b (RewardRevealController.
+# reserve_chest). Unset (tests, alternative arenas) = the compact toast path.
+var begin_presentation: Callable
+# Openings whose outcome was handed to the reveal instead of a toast.
+var presented_openings: int = 0
 var model := RewardChestModel.new()
 # RunModePolicy.optional_events (Arena): Timed Survival shows no Insight hint.
 var insight_offers_enabled := true
@@ -373,10 +391,16 @@ func _open(id: int) -> bool:
 	if payout.is_empty():
 		open_refusals += 1
 		return false
+	# 1b. Reserve the reveal (enters REVEAL) BEFORE any effect (see OPENING
+	#     ORDER). It pays nothing; a refusal keeps the compact toast path.
+	var presenting := false
+	if begin_presentation.is_valid():
+		presenting = bool(begin_presentation.call(id))
 	var point: Vector3 = record.point
 	var lines: Array = [LocText.msg("Reward chest opened!")]
 	var outcome := {"id": id, "slot": false, "levels": 0, "xp": 0, "cures": [], "sources": [],
-		"remaining": bool(payout.get("remaining", false))}
+		"remaining": bool(payout.get("remaining", false)), "source": StringName(record.get("source", &"")),
+		"cure_details": [], "presented": presenting}
 	# 2. The run-only second slot first, so the chest's own Cure fits.
 	if bool(payout.get("cure_slot", false)) and run_state.unlock_cistern_cure_slot():
 		outcome.slot = true
@@ -402,12 +426,15 @@ func _open(id: int) -> bool:
 	#    source tag it was earned under; the ACTUAL result is reported.
 	var results: Array = []
 	var paid_sources: Array = []
+	var details: Array = []
 	var by_source: Dictionary = payout.get("cure_sources", {})
 	for source: StringName in CureEconomyModel.SOURCES:
 		for _cure in range(int(by_source.get(source, 0))):
 			var result := cures.grant_reward_cure(point, source)
 			results.append(result)
 			paid_sources.append(source)
+			# The REAL pouch state right after this Cure (reveal cards).
+			details.append({"result": result, "cures": run_state.cures, "capacity": run_state.get_capacity()})
 			if result == RunState.PICKUP_HEALED:
 				lines.append(LocText.msg("The Cure cleansed your infection"))
 			elif result == RunState.PICKUP_STORED:
@@ -419,23 +446,34 @@ func _open(id: int) -> bool:
 					{"cures": run_state.cures, "capacity": run_state.get_capacity()}))
 	outcome.cures = results
 	outcome.sources = paid_sources
+	outcome.cure_details = details
 	# 4b. An owed blessing (already removed from the ledger by begin_open)
 	#     through the run's one blessing owner (see OPENING ORDER).
 	outcome["blessing"] = &""
 	outcome["blessing_result"] = &""
+	outcome["blessing_definition"] = null
+	outcome["blessing_replaced"] = ""
 	var owed_blessing: Variant = payout.get("blessing", null)
 	if owed_blessing is BlessingDefinition:
 		var blessing := owed_blessing as BlessingDefinition
+		# Which running blessing this grant may replace (reveal text only).
+		var replaced := ""
+		if blessing_view != null and blessing_view.is_active() and blessing_view.get_active_id() != blessing.id:
+			replaced = blessing_view.active.display_name
 		var granted := BlessingState.RESULT_REJECTED
 		if grant_blessing.is_valid():
 			granted = StringName(grant_blessing.call(blessing))
 		outcome.blessing = blessing.id
 		outcome.blessing_result = granted
+		outcome.blessing_definition = blessing
+		outcome.blessing_replaced = replaced if granted == BlessingState.RESULT_REPLACED else ""
 		if granted == BlessingState.RESULT_REJECTED:
 			blessings_unpaid += 1
 		else:
 			blessings_granted += 1
-			GameAudio.play_sfx(&"blessing_gain")
+			# The reveal's own cues confirm it while presenting (no layering).
+			if not presenting:
+				GameAudio.play_sfx(&"blessing_gain")
 			lines.append(LocText.msg("{blessing}: {effect}", {"blessing": LocText.msg(blessing.display_name),
 				"effect": blessing.describe_effect_msg()}))
 	if bool(outcome.remaining):
@@ -451,8 +489,12 @@ func _open(id: int) -> bool:
 		if label != null:
 			label.visible = false
 	opens += 1
-	GameAudio.play_sfx(&"insight_claim")
-	hud.show_toast(lines)
+	if presenting:
+		# The reveal shows this exact outcome (see OPENING ORDER 5).
+		presented_openings += 1
+	else:
+		GameAudio.play_sfx(&"insight_claim")
+		hud.show_toast(lines)
 	changed.emit()
 	opened.emit(id, outcome)
 	# 6. Queued levels open through the ordinary deferred modal policy.
@@ -562,6 +604,7 @@ func snapshot() -> Dictionary:
 	data["opens"] = opens
 	data["open_refusals"] = open_refusals
 	data["portal_hints"] = portal_hints
+	data["presented_openings"] = presented_openings
 	data["closed"] = _closed
 	return data
 

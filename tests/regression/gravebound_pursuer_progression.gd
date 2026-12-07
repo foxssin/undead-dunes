@@ -38,6 +38,7 @@ extends SceneTree
 
 const DamageSource := preload("res://scripts/combat/damage_source.gd")
 const RunEntryPolicy := preload("res://scripts/progression/unlocks/run_entry_policy.gd")
+const RevealFixture := preload("res://tests/support/reward_reveal_fixture.gd")
 const ARENA_SCENE := "res://scenes/run/arena.tscn"
 const DEBUG_ARENA_SCENE := "res://scenes/debug/debug_arena.tscn"
 const SELECT_SCENE := "res://scenes/ui/menus/character_select.tscn"
@@ -254,7 +255,13 @@ func _test_genuine() -> void:
 	check(gp.is_achievement_earned(ACHIEVEMENT) and profile().has_unlock(UNLOCK),
 		"achievement AND Necropolis unlock granted IMMEDIATELY at the genuine defeat")
 	check(earned_signals.has(ACHIEVEMENT) and unlock_signals.has(UNLOCK), "both grants were announced to listeners")
-	check(gp.banner.announced.has(ACHIEVEMENT) and gp.banner.announced.has(UNLOCK), "one local notification each (banner queue)")
+	# REWARD PRESENTATION (intentional presentation change): in a live Arena
+	# the world unlock and its bundled achievement become ONE rich reveal
+	# notice (queued for the next safe boundary) instead of two compact
+	# banners; the banner never shows the same notice as well.
+	var queued: PackedStringArray = (arena.reward_reveal.queue as Object).call("keys")
+	check(queued.has("unlock:" + String(UNLOCK)) and not gp.banner.announced.has(ACHIEVEMENT)
+		and not gp.banner.announced.has(UNLOCK), "one local notification: the rich reveal notice (no banner duplicate)")
 	check(int(arena.flow.state) == RunFlow.State.PLAYING and int(arena.results_shown) == 0, "no result: Endless continues")
 	await frames(2)
 	check(store.writes > writes_before, "the grant was SAVED at the end of that frame (before any result)")
@@ -276,6 +283,9 @@ func _test_genuine() -> void:
 	check(arena.run_state.cures == cures_before + 1 and int(arena.cures.economy.spawned.get(CureEconomyModel.SOURCE_BOSS, 0)) == 1,
 		"exactly one Cure (the boss's own; no second generic Cure)")
 	check(not bool(arena.reward_chests.try_open()) and arena.run_state.level == level_before + 1, "the chest never pays again")
+	# REWARD PRESENTATION: the chest summary and the queued unlock notices are
+	# revealed first; their real Continue applies the resume policy.
+	RevealFixture.settle(arena)
 	# Fixture: skip the bonus-level card (the choice itself is ordinary).
 	arena.run_state.pending_level_ups = 0
 	if int(arena.flow.state) == RunFlow.State.UPGRADE:

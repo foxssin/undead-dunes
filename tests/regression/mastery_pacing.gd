@@ -906,7 +906,11 @@ func _test_arena() -> void:
 	var crossing_direct: int = crossing.progress_run.direct_kills
 	check(crossing_direct >= 1 and _xp(&"scattergunner") == 2999 + crossing_direct, "real direct kills crossed 3000 XP")
 	check(_level(&"scattergunner") == 5 and bool(gp.is_ultimate_unlocked(&"dragon_breath")), "level 5 unlocks Dragon Breath")
-	check(unlocked_ids.count(&"ultimate.dragon_breath") == 1 and _announced().has(&"ultimate.dragon_breath"),
+	# REWARD PRESENTATION (intentional presentation change): a grant of the
+	# live Arena's own run is announced by its rich reveal (queued for the
+	# next safe frame, then marked as announced) instead of the banner.
+	var revealed: bool = (crossing.reward_reveal.queue as Object).call("has_key", "unlock:ultimate.dragon_breath")
+	check(unlocked_ids.count(&"ultimate.dragon_breath") == 1 and (_announced().has(&"ultimate.dragon_breath") or revealed),
 		"announced exactly once")
 	check(StringName(crossing.ultimates.loadout) == &"", "the frozen run loadout is not changed mid-run")
 	crossing.finish_run(false, &"hit")

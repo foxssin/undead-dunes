@@ -1,0 +1,7 @@
+[gd_resource type="Resource" script_class="RewardArtwork" format=3]
+
+[ext_resource type="Script" path="res://scripts/definitions/reward_artwork.gd" id="1_artwork"]
+
+[resource]
+script = ExtResource("1_artwork")
+by_id = {}

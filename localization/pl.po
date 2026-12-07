@@ -3107,3 +3107,91 @@ msgstr "GROBOWY WSTRZĄS — wyjdź przez luki"
 
 msgid "ENRAGED - faster, and it shakes the ground"
 msgstr "WŚCIEKŁY — szybszy i trzęsie ziemią"
+
+#. Reward Presentation: the paused reward reveal (chest summary / unlock notice).
+msgid "RELIC UNCOVERED"
+msgstr "ODKRYTO RELIKWIĘ"
+
+msgid "BOSS REWARD"
+msgstr "NAGRODA ZA BOSSA"
+
+msgid "REWARD CHEST"
+msgstr "SKRZYNIA Z NAGRODĄ"
+
+msgid "WORLD UNLOCKED"
+msgstr "ODBLOKOWANO ŚWIAT"
+
+msgid "ULTIMATE UNLOCKED"
+msgstr "ODBLOKOWANO UMIEJĘTNOŚĆ OSTATECZNĄ"
+
+msgid "CHARACTER UNLOCKED"
+msgstr "ODBLOKOWANO POSTAĆ"
+
+msgid "IN DEVELOPMENT"
+msgstr "W PRZYGOTOWANIU"
+
+msgid "Unlocked for a future update."
+msgstr "Odblokowano na potrzeby przyszłej aktualizacji."
+
+msgid "Now available as a starting world."
+msgstr "Teraz dostępny jako świat startowy."
+
+msgid "Now available in Character Select."
+msgstr "Teraz dostępna w wyborze postaci."
+
+msgid "Ultimate for {character}"
+msgstr "Umiejętność ostateczna: {character}"
+
+msgid "Equip it in Character Select before a run."
+msgstr "Wybierz ją w wyborze postaci przed rozgrywką."
+
+msgid "First regular boss defeated with {character}."
+msgstr "Pierwszy zwykły boss pokonany postacią {character}."
+
+msgid "{character} reached mastery level {level}."
+msgstr "{character}: osiągnięto poziom mistrzostwa {level}."
+
+msgid "Requirement met: {requirement}"
+msgstr "Warunek spełniony: {requirement}"
+
+msgid "The Gravebound Pursuer has fallen."
+msgstr "Grobowy Prześladowca poległ."
+
+msgid "New character unlocked: {name}"
+msgstr "Odblokowano nową postać: {name}"
+
+msgid "+1 Level"
+msgstr "+1 poziom"
+
+msgid "+{count} Levels"
+msgstr "Poziomy: +{count}"
+
+msgid "+{xp} XP"
+msgstr "+{xp} PD"
+
+msgid "Second Cure slot"
+msgstr "Drugie miejsce na lek"
+
+msgid "Cure stored"
+msgstr "Lek schowany"
+
+msgid "Cure pouch full - the Cure was left on the ground"
+msgstr "Sakwa na leki pełna – lek został na ziemi"
+
+msgid "Blessing gained"
+msgstr "Zdobyto błogosławieństwo"
+
+msgid "Blessing refreshed (no stacking)"
+msgstr "Odnowiono błogosławieństwo (nie kumuluje się)"
+
+msgid "Replaced {blessing}"
+msgstr "Zastąpiono: {blessing}"
+
+msgid "This blessing could not be granted."
+msgstr "Nie udało się przyznać tego błogosławieństwa."
+
+msgid "Skip"
+msgstr "Pomiń"
+
+msgid "Continue to upgrade"
+msgstr "Dalej do ulepszenia"

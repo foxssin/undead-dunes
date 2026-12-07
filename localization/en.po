@@ -3288,3 +3288,97 @@ msgstr "GRAVE QUAKE - walk out through the gaps"
 
 msgid "ENRAGED - faster, and it shakes the ground"
 msgstr "ENRAGED - faster, and it shakes the ground"
+
+#. Reward Presentation: the paused reward reveal (chest summary / unlock notice).
+msgid "RELIC UNCOVERED"
+msgstr "RELIC UNCOVERED"
+
+msgid "BOSS REWARD"
+msgstr "BOSS REWARD"
+
+msgid "REWARD CHEST"
+msgstr "REWARD CHEST"
+
+msgid "WORLD UNLOCKED"
+msgstr "WORLD UNLOCKED"
+
+msgid "ULTIMATE UNLOCKED"
+msgstr "ULTIMATE UNLOCKED"
+
+msgid "CHARACTER UNLOCKED"
+msgstr "CHARACTER UNLOCKED"
+
+msgid "IN DEVELOPMENT"
+msgstr "IN DEVELOPMENT"
+
+msgid "Unlocked for a future update."
+msgstr "Unlocked for a future update."
+
+msgid "Now available as a starting world."
+msgstr "Now available as a starting world."
+
+msgid "Now available in Character Select."
+msgstr "Now available in Character Select."
+
+#. {character}: character name.
+msgid "Ultimate for {character}"
+msgstr "Ultimate for {character}"
+
+msgid "Equip it in Character Select before a run."
+msgstr "Equip it in Character Select before a run."
+
+msgid "First regular boss defeated with {character}."
+msgstr "First regular boss defeated with {character}."
+
+msgid "{character} reached mastery level {level}."
+msgstr "{character} reached mastery level {level}."
+
+#. {requirement}: the achievement rule that unlocked the content.
+msgid "Requirement met: {requirement}"
+msgstr "Requirement met: {requirement}"
+
+msgid "The Gravebound Pursuer has fallen."
+msgstr "The Gravebound Pursuer has fallen."
+
+#. Notification banner. {name}: character name.
+msgid "New character unlocked: {name}"
+msgstr "New character unlocked: {name}"
+
+#. Reward card titles and lines.
+msgid "+1 Level"
+msgstr "+1 Level"
+
+msgid "+{count} Levels"
+msgstr "+{count} Levels"
+
+msgid "+{xp} XP"
+msgstr "+{xp} XP"
+
+msgid "Second Cure slot"
+msgstr "Second Cure slot"
+
+msgid "Cure stored"
+msgstr "Cure stored"
+
+msgid "Cure pouch full - the Cure was left on the ground"
+msgstr "Cure pouch full - the Cure was left on the ground"
+
+msgid "Blessing gained"
+msgstr "Blessing gained"
+
+msgid "Blessing refreshed (no stacking)"
+msgstr "Blessing refreshed (no stacking)"
+
+#. {blessing}: the blessing that was running before.
+msgid "Replaced {blessing}"
+msgstr "Replaced {blessing}"
+
+msgid "This blessing could not be granted."
+msgstr "This blessing could not be granted."
+
+#. Reveal button: completes the animation only (the reward is already paid).
+msgid "Skip"
+msgstr "Skip"
+
+msgid "Continue to upgrade"
+msgstr "Continue to upgrade"

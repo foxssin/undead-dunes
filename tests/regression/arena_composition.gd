@@ -4,7 +4,7 @@ extends SceneTree
 # Arena composition regression: proves the WIRING and TEARDOWN of the split
 # run architecture with the real arena scene (not isolated models).
 #
-#   composition   thirteen controllers under one node (the reward-chest
+#   composition   fourteen controllers under one node (the reward-chest
 #                 controller, added by the reward-chest patch, LAST so it
 #                 receives the interact press first), one shared RunFlow,
 #                 every signal connected exactly once, default authored
@@ -139,9 +139,13 @@ func _test_composition() -> void:
 	# Gravebound Pursuer package: the HunterBossController (the hunter's ONE
 	# chest and its progression fact; the BossDirector owns the event),
 	# composed right after the optional boss (intentional change 12 -> 13).
-	check(controllers != null and controllers.get_child_count() == 13, "thirteen controllers composed under one Controllers node")
+	# Reward Presentation: the RewardRevealController (the REVEAL modal),
+	# composed right before the reward chests, which stay last (intentional
+	# change 13 -> 14).
+	check(controllers != null and controllers.get_child_count() == 14, "fourteen controllers composed under one Controllers node")
 	var modules: Array = [arena.combat, arena.ultimates, arena.cures, arena.shards, arena.resonance, arena.level_ups,
-		arena.mutation, arena.optional_boss, arena.hunter_boss, arena.discovery, arena.oasis, arena.travel, arena.reward_chests]
+		arena.mutation, arena.optional_boss, arena.hunter_boss, arena.discovery, arena.oasis, arena.travel, arena.reward_reveal,
+		arena.reward_chests]
 	for module in modules:
 		check(is_instance_valid(module) and module.get_parent() == controllers, "controller %s is owned by Controllers" % module.name)
 		check(module.flow == arena.flow, "%s reads the single RunFlow" % module.name)
@@ -159,8 +163,11 @@ func _test_composition() -> void:
 		"the Resonance Gland controller follows the shards and is wired once")
 	check(arena.flow_state == FLOW_PLAYING and arena.flow.history.size() == 1 and arena.flow.history[0] == FLOW_PLAYING,
 		"a fresh run starts in PLAYING")
-	for modal in [arena.level_ups, arena.oasis, arena.mutation, arena.discovery]:
+	for modal in [arena.level_ups, arena.oasis, arena.mutation, arena.discovery, arena.reward_reveal]:
 		check(modal is RunModal, "%s implements the RunModal contract" % modal.name)
+	check(arena.reward_reveal.get_index() == arena.reward_chests.get_index() - 1 and arena._modals.has(arena.reward_reveal)
+		and arena.reward_reveal.resolved.get_connections().size() == 1 and arena.reward_chests.opened.get_connections().size() == 1
+		and arena.reward_chests.begin_presentation.is_valid(), "the reward reveal precedes the chests, registered and wired once")
 	# Every signal is connected exactly once (no duplicate wiring).
 	check(arena.director.enemy_spawned.get_connections().size() == 1, "enemy_spawned wired once")
 	check(arena.combat.hit_accepted.get_connections().size() == 1, "hit_accepted wired once")
@@ -180,8 +187,12 @@ func _test_composition() -> void:
 	check(arena.player.shot_requested.get_connections().size() == 1 and arena.player.melee_requested.get_connections().size() == 1 \
 		and arena.player.contact_protection_ended.get_connections().size() == 1, "player requests wired once")
 	check(arena.bosses.optional_status_changed.get_connections().size() == 1, "optional boss status wired once")
-	check(gi.active_controller_lost.get_connections().size() == baseline_lost + 1 \
-		and gi.aim_source_changed.get_connections().size() == baseline_aim + 1, "one GameInput subscription per live arena")
+	# The reveal owns a second loss listener to release physical input latches;
+	# Arena retains its single pause-policy listener. Both must die on exit.
+	check(gi.active_controller_lost.get_connections().size() == baseline_lost + 2 \
+		and gi.aim_source_changed.get_connections().size() == baseline_aim + 1, "Arena and reveal each own one controller-loss subscription")
+	check(gi.active_controller_lost.is_connected(Callable(arena.reward_reveal.view, "_on_controller_lost")),
+		"the added loss listener belongs to the live reveal view")
 	# Default configuration: the authored trial encounter first (bound by area
 	# id), then every other authored encounter of the scene (the Forgotten
 	# Shelter). Counted from the scene, not hard-coded.
@@ -254,8 +265,8 @@ func _test_two_runs() -> void:
 		and gp.get_active_run() == second.progress_run, "the new run gets a fresh, newer progression record")
 	check(not first_record.finish({"victory": true}) and gp.results_committed == committed_before,
 		"a stale result from the replaced arena is rejected")
-	check(gi.active_controller_lost.get_connections().size() == baseline_lost + 1 \
-		and gi.aim_source_changed.get_connections().size() == baseline_aim + 1, "exactly one live subscription after Restart")
+	check(gi.active_controller_lost.get_connections().size() == baseline_lost + 2 \
+		and gi.aim_source_changed.get_connections().size() == baseline_aim + 1, "only the new Arena and reveal loss listeners survive Restart")
 	second.toggle_pause()
 	second.leave_paused_run(false)
 	await frames(6)
