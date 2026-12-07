@@ -69,7 +69,15 @@ extends Resource
 #   shared fields (id, weight, ranges, recovery, cooldown, sounds). For these
 #   kinds the parent boss keeps the body planted in ATTACK (the non-charge
 #   branch), so no new movement path exists.
-enum Kind { CHARGE, SLAM, VOLLEY, CLEAVE, FURROW, RING }
+# ABOMINATION ESCALATION ADDITION (appended; older values unchanged):
+#   QUAKE (6) the Grave Quake of the ESCALATED Dune Abomination (stage >= 2 of
+#   a regular Endless event only): three staggered ARC bands with aligned
+#   walkable gaps. Its geometry, warnings, stagger and budgets are read from
+#   AbominationEscalation (data/bosses/dune_abomination_escalation.tres) by
+#   scripts/enemies/dune_abomination.gd; this resource only carries the shared
+#   fields (id, weight, ranges, recovery, cooldown, sounds). The body stays
+#   planted in ATTACK (the non-charge branch).
+enum Kind { CHARGE, SLAM, VOLLEY, CLEAVE, FURROW, RING, QUAKE }
 
 @export var id: StringName = &"boss_charge"
 @export var display_name: String = "Charge"

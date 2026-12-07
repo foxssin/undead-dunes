@@ -3096,3 +3096,14 @@ msgstr "Odblokowano nowy świat: {name}"
 
 msgid "New world unlocked: {name} (in development)"
 msgstr "Odblokowano nowy świat: {name} (w przygotowaniu)"
+
+#. Abomination Escalation: the escalated Dune Abomination's new move.
+msgid "Grave Quake"
+msgstr "Grobowy wstrząs"
+
+#. Boss phase hints under the boss bar (escalated Dune Abomination).
+msgid "GRAVE QUAKE - walk out through the gaps"
+msgstr "GROBOWY WSTRZĄS — wyjdź przez luki"
+
+msgid "ENRAGED - faster, and it shakes the ground"
+msgstr "WŚCIEKŁY — szybszy i trzęsie ziemią"

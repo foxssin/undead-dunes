@@ -148,6 +148,17 @@ extends Node3D
 #             spawned for the hunter event (debug/summoned copies never count).
 #   cleanup   the hunter's own hazard ids (boss.owned_hazard_ids()) are
 #             evicted on death, loss and shutdown (result); nothing else.
+#
+# ABOMINATION ESCALATION (no new event kind, no new director)
+#   The spawn setup (_configure_spawned_boss) calls configure_boss() exactly as
+#   shipped, then boss.configure_stage_escalation(regular_endless) where
+#   regular_endless = a REGULAR event of a non-Survival schedule. The boss
+#   applies its own stage (>= 2) and identity gate (scripts/enemies/
+#   dune_abomination.gd STAGE ESCALATION); optional and hunter spawns always
+#   pass false. An escalated boss also receives quake_resolution_query (this
+#   field's has_unresolved_kind) and declares its quake id in
+#   owned_hazard_ids(), which is evicted on death, loss AND result for every
+#   event kind (only declared ids; an unescalated boss declares none).
 # ---------------------------------------------------------------------------
 
 signal boss_spawned(boss: Node3D)
@@ -228,6 +239,8 @@ var hunter_last_emerge_distance: float = 0.0
 var _hunter_node_id: int = 0
 # Hazard ids the CURRENT boss owns (boss.owned_hazard_ids(), captured at spawn).
 var _owned_hazard_ids: Array[StringName] = []
+# Captured before spawn callbacks; retained when current_boss becomes invalid.
+var _owned_hazard_source_id: int = 0
 var _area_id: StringName = &""
 var phase: Phase = Phase.IDLE
 var warning_total: float = 0.0
@@ -603,11 +616,15 @@ func _finish_warning(delta: float = 0.0) -> void:
 		health_multiplier = optional_health_multiplier
 	elif hunter:
 		health_multiplier = 1.0
+	# STAGE ESCALATION (Abomination Escalation): only a REGULAR scheduled event
+	# of an Endless run may escalate; the boss adds the stage and identity gate.
+	var regular_endless := not optional and not hunter and event_kind == EventKind.REGULAR \
+		and schedule != null and not schedule.survival
 	var modifiers := {
 		"health_multiplier": health_multiplier,
 		"elite": false,
 		"xp_reward": 0 if optional else definition.stage_xp(stage),
-		"setup": func(spawned_boss: Node3D) -> void: spawned_boss.configure_boss(definition, stage),
+		"setup": _configure_spawned_boss.bind(definition, stage, regular_endless),
 	}
 	var enemy: Node3D = _spawn_director.spawn_definition(definition.enemy, modifiers, point)
 	if enemy == null:
@@ -616,6 +633,8 @@ func _finish_warning(delta: float = 0.0) -> void:
 	current_boss = enemy
 	if enemy.has_method("is_phase2") and _hazards != null and _hazards.has_method("has_unresolved_kind"):
 		enemy.set("hazard_resolution_query", Callable(_hazards, "has_unresolved_kind"))
+	if enemy.has_method(&"configure_stage_escalation") and _hazards != null and _hazards.has_method("has_unresolved_kind"):
+		enemy.set("quake_resolution_query", Callable(_hazards, "has_unresolved_kind").bind(enemy.get_instance_id()))
 	_boss_left_tree = false
 	if enemy.has_method("set_arena_bounds"):
 		enemy.set_arena_bounds(placement_bounds)
@@ -625,6 +644,7 @@ func _finish_warning(delta: float = 0.0) -> void:
 	bosses_spawned += 1
 	phase = Phase.ACTIVE
 	_owned_hazard_ids.clear()
+	_owned_hazard_source_id = enemy.get_instance_id()
 	if enemy.has_method(&"owned_hazard_ids"):
 		var owned: Array = enemy.call(&"owned_hazard_ids")
 		for id: Variant in owned:
@@ -640,6 +660,15 @@ func _finish_warning(delta: float = 0.0) -> void:
 		_set_hunter_status(HunterStatus.ACTIVE)
 	_request_music(definition.music_cue)
 	boss_spawned.emit(enemy)
+
+
+func _configure_spawned_boss(spawned_boss: Node3D, definition: BossDefinition, stage: int, regular_endless: bool) -> void:
+	# The spawn "setup" hook (before add_child): the shipped configure_boss()
+	# plus the STAGE ESCALATION decision, which the boss refuses unless its own
+	# stage and identity gate pass (the Saint and the Pursuer never escalate).
+	spawned_boss.configure_boss(definition, stage)
+	if spawned_boss.has_method(&"configure_stage_escalation"):
+		spawned_boss.call(&"configure_stage_escalation", regular_endless)
 
 
 func _spawn_failed(delta: float) -> void:
@@ -1036,6 +1065,8 @@ func _on_boss_lost() -> void:
 	phase = Phase.IDLE
 	warning_is_relocation = false
 	_evict_boss_hazards()
+	# The lost actor's declared ids are settled (see _evict_owned_ids).
+	_owned_hazard_ids.clear()
 	event_kind = EventKind.REGULAR
 	_music_restore_pending = accepting
 	if optional:
@@ -1060,6 +1091,11 @@ func shutdown() -> void:
 	# hazard is touched); its status stays as it was (no victory invented).
 	if event_kind == EventKind.HUNTER:
 		_evict_boss_hazards()
+	else:
+		# STAGE ESCALATION: an escalated Abomination's OWN quake bands end with
+		# the run too (only its declared ids; empty for every other boss, so
+		# the shipped slam/pulse behaviour at a result is unchanged).
+		_evict_owned_ids()
 	if _marker != null:
 		_marker.visible = false
 	if _spawn_director != null:
@@ -1114,9 +1150,18 @@ func _evict_boss_hazards() -> void:
 		if pattern.pulse_hazard != null:
 			_hazards.evict_kind(pattern.pulse_hazard.id)
 	# Ids the boss declared itself (owned_hazard_ids; the Gravebound Pursuer's
-	# shaped pieces). Only those ids, never another owner's hazards.
+	# shaped pieces, an escalated Abomination's quake bands). Only those ids,
+	# never another owner's hazards.
+	_evict_owned_ids()
+
+
+func _evict_owned_ids() -> void:
+	if _hazards == null or not _hazards.has_method("evict_kind"):
+		return
+	if _owned_hazard_source_id == 0:
+		return
 	for id in _owned_hazard_ids:
-		_hazards.evict_kind(id)
+		_hazards.evict_kind(id, _owned_hazard_source_id)
 
 
 func _request_music(cue: StringName) -> void:

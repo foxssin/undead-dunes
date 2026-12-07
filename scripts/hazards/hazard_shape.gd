@@ -38,12 +38,21 @@ extends RefCounted
 
 enum Kind { SECTOR, LANE, ARC }
 # Presentation only (the hazard node's ACTIVE look): never read by contains().
-enum Style { PLAIN, BLADE, BONES }
+# QUAKE (appended, Abomination Escalation): cracked earth slabs that tremble
+# late in the warning and burst up while ACTIVE (the Grave Quake bands).
+enum Style { PLAIN, BLADE, BONES, QUAKE }
 
 const HARD_MAX_EXTENT := 16.0
 const HARD_MAX_EXTRA_WARNING := 2.0
 const MAX_SEGMENTS := 32
 const RIM_WIDTH := 0.14
+# ACTIVE OVERRIDE (Abomination Escalation; opt-in, default -1 = none): a piece
+# may carry its OWN active length, applied by the hazard node to its private
+# definition copy after HazardDefinition.sanitized() (whose 0.5 s floor suits
+# puddles). Bounded here so no caller can make an instant or a lasting band.
+# Every older producer leaves it at -1, so their pieces are unchanged.
+const HARD_MIN_ACTIVE_OVERRIDE := 0.2
+const HARD_MAX_ACTIVE_OVERRIDE := 1.5
 
 var kind: int = Kind.SECTOR
 var style: int = Style.PLAIN
@@ -61,6 +70,8 @@ var clip := Rect2()
 # Seconds added to the definition's warning for THIS piece (staggered
 # eruptions of one attack share a definition and differ only here).
 var extra_warning: float = 0.0
+# See ACTIVE OVERRIDE; <= 0 (or NaN) = use the definition's active_seconds.
+var active_override: float = -1.0
 
 
 static func sector(apex: Vector2, facing_angle: float, reach: float, arc_degrees: float) -> HazardShape:
@@ -111,7 +122,14 @@ func sanitized() -> HazardShape:
 	copy.sweep = _clamp(sweep, 0.01, TAU, PI * 0.5)
 	copy.clip = clip if clip.position.is_finite() and clip.size.is_finite() else Rect2()
 	copy.extra_warning = _clamp(extra_warning, 0.0, HARD_MAX_EXTRA_WARNING, 0.0)
+	copy.active_override = -1.0
+	if is_finite(active_override) and active_override > 0.0:
+		copy.active_override = clampf(active_override, HARD_MIN_ACTIVE_OVERRIDE, HARD_MAX_ACTIVE_OVERRIDE)
 	return copy
+
+
+func has_active_override() -> bool:
+	return active_override > 0.0
 
 
 func direction() -> Vector2:
@@ -283,7 +301,7 @@ func snapshot() -> Dictionary:
 	return {"kind": Kind.keys()[kind], "style": Style.keys()[style], "anchor": anchor, "facing": facing,
 		"radius": radius, "half_angle_degrees": rad_to_deg(half_angle), "length": length, "half_width": half_width,
 		"inner_radius": inner_radius, "outer_radius": outer_radius, "start_angle": start_angle, "sweep": sweep,
-		"clip": clip, "extra_warning": extra_warning}
+		"clip": clip, "extra_warning": extra_warning, "active_override": active_override}
 
 
 # --------------------------------------------------------------- internals --

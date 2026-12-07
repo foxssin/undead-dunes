@@ -65,6 +65,35 @@ extends "res://scripts/enemies/enemy.gd"
 # the white hit flash and the death squash cover it. The real hitbox is the
 # capsule from enemy.tscn sized by data/enemies/dune_abomination.tres
 # (radius 1.1 m, height 3.0 m), so bullets on the Y = 0.9 plane always hit.
+#
+# STAGE ESCALATION (Abomination Escalation; numbers: AbominationEscalation,
+# data/bosses/dune_abomination_escalation.tres)
+# The BossDirector calls configure_stage_escalation(regular) in the spawn
+# setup, right after configure_boss() and BEFORE add_child(). It is decided
+# ONCE and only enables when ALL hold: a REGULAR scheduled Endless event
+# (never Timed Survival, the optional Saint or the hunter), stage >=
+# first_stage (2: the nominal 600 s appearance; every later regular stage gets
+# the SAME bounded upgrade), this node's script IS this file (the Thirsting
+# Saint and the Gravebound Pursuer EXTEND it and are refused by identity) and
+# the boss/enemy id is the Abomination's. Then, on this node's sanitized
+# BossDefinition COPY only: approach and catch-up x1.15 (2.8 -> 3.22,
+# 5.0 -> 5.75 m/s, hard capped at 6), plus the GRAVE QUAKE pattern. Charge,
+# turn rate, windups, slam/pulse counts and HP/XP/recovery scaling never change.
+#   GRAVE QUAKE  WINDUP: the boss raises both club arms and trembles; the six
+#                ARC pieces (3 rings x 2, HazardShape.Style.QUAKE) are planned
+#                around the SNAPSHOTTED centre with the gap axis on the
+#                SNAPSHOTTED player bearing and requested at once (their
+#                WARNING is the marker). ATTACK: planted, pounding the sand
+#                once per ring beat (alternating lead arm, accent flash).
+#                The boss leaves ATTACK only when the HazardField reports no
+#                unresolved quake piece (quake_resolution_query, the field's
+#                OWN clocks), bounded by quake_resolve_grace_seconds; and no
+#                later attack may START while any quake piece is unresolved.
+#   LOOK         ashen skin tint, brighter ash-green pustules, glowing cracks
+#                on both clubs (6 extra shared-geometry parts), green eyes and
+#                a faint green idle glow; the accent heats up during the quake.
+#   CLEANUP      owned_hazard_ids() names the quake id ONLY when escalated:
+#                the director evicts exactly it on death, loss and result.
 # ---------------------------------------------------------------------------
 
 enum BossState { EMERGE, APPROACH, WINDUP, ATTACK, RECOVERY, BURROW, HIDDEN, DEATH }
@@ -84,6 +113,14 @@ const STATE_HISTORY_LIMIT := 64
 const CHARGE_TIME_MARGIN := 0.3
 # A pattern may not be chosen a third time in a row while another fits.
 const MAX_PATTERN_STREAK := 2
+# STAGE ESCALATION (see the header).
+const ESCALATION_DEFAULT := preload("res://data/bosses/dune_abomination_escalation.tres")
+const ABOMINATION_SCRIPT_PATH := "res://scripts/enemies/dune_abomination.gd"
+const QUAKE_HAZARD_ID := &"abomination_quake"
+# Seconds an arm stays down in the sand after each quake beat.
+const QUAKE_POUND_SECONDS := 0.16
+
+@export var escalation: AbominationEscalation = ESCALATION_DEFAULT
 
 var boss: BossDefinition
 var stage: int = 1
@@ -143,6 +180,35 @@ var lane_material: StandardMaterial3D
 var lane_fill_material: StandardMaterial3D
 var _body_height: float = 3.0
 
+# STAGE ESCALATION state (see the header). escalation_tune is the sanitized
+# private copy; null until configure_stage_escalation() ran.
+var escalation_tune: AbominationEscalation = null
+var escalation_active := false
+var escalation_decided := false
+# The BossDirector binds HazardField.has_unresolved_kind here (field clocks).
+var quake_resolution_query: Callable = Callable()
+# The CURRENT quake's pieces, centre and gap axis (snapshotted on windup).
+var quake_shapes: Array[HazardShape] = []
+var quake_center := Vector3.ZERO
+var quake_gap_bearing: float = 0.0
+# Decisions in a row where the quake fitted but another move was chosen.
+var quake_skips: int = 0
+var quake_hazard_struck: HazardDefinition
+var quake_hazard_quiet: HazardDefinition
+# Diagnostics (validation; never read by gameplay).
+var escalation_base_speeds := Vector2.ZERO
+var quakes_planned: int = 0
+var quake_pieces_requested: int = 0
+var quake_tell_cues: int = 0
+var quake_resolution_waits: int = 0
+var quake_grace_expiries: int = 0
+var quakes_forced_by_skip: int = 0
+var quake_pound_beat: int = -1
+var escalation_accent_heat: float = 0.0
+var _escalation_accent_material: StandardMaterial3D
+var _abom_eye_material: StandardMaterial3D
+var _abom_pustule_material: StandardMaterial3D
+
 
 func configure_boss(boss_definition: BossDefinition, stage_value: int) -> void:
 	# Called by BossDirector BEFORE add_child() (through the SpawnDirector's
@@ -151,6 +217,88 @@ func configure_boss(boss_definition: BossDefinition, stage_value: int) -> void:
 	stage = maxi(1, stage_value)
 	recovery_scale = boss.stage_recovery_scale(stage)
 	add_to_group(BOSS_GROUP)
+
+
+func configure_stage_escalation(regular_scheduled_event: bool) -> bool:
+	# STAGE ESCALATION (see the header). Called by BossDirector in the spawn
+	# setup after configure_boss() and BEFORE add_child(). Decided ONCE: a
+	# second call or a call inside the tree only reports the decision.
+	if escalation_decided or is_inside_tree() or boss == null:
+		return escalation_active
+	escalation_decided = true
+	escalation_tune = (escalation if escalation != null else AbominationEscalation.new()).sanitized()
+	if not regular_scheduled_event or not escalation_tune.applies_to_stage(stage) or not escalation_identity_ok():
+		return false
+	escalation_active = true
+	escalation_base_speeds = Vector2(boss.approach_speed, boss.catch_up_speed)
+	# The node's OWN sanitized copy; the shared BossDefinition is untouched.
+	boss.approach_speed = escalation_tune.scaled_speed(boss.approach_speed)
+	boss.catch_up_speed = clampf(maxf(escalation_tune.scaled_speed(boss.catch_up_speed), boss.approach_speed),
+		0.5, BossDefinition.HARD_MAX_SPEED)
+	if escalation_tune.quake_pattern != null and boss.patterns.size() < BossDefinition.MAX_PATTERNS:
+		boss.patterns.append(escalation_tune.quake_pattern)
+	quake_hazard_struck = _make_quake_hazard(escalation_tune.quake_strike_sound)
+	quake_hazard_quiet = _make_quake_hazard(&"")
+	return true
+
+
+func escalation_identity_ok() -> bool:
+	# Identity half of the gate: this exact script (not a subclass such as the
+	# Thirsting Saint or the Gravebound Pursuer) AND the Abomination's ids.
+	var own_script := get_script() as Script
+	if own_script == null or own_script.resource_path != ABOMINATION_SCRIPT_PATH:
+		return false
+	var wanted: StringName = escalation_tune.boss_id if escalation_tune != null else &"dune_abomination"
+	if boss == null or boss.id != wanted or boss.enemy == null or boss.enemy.id != wanted:
+		return false
+	return definition == null or definition.id == wanted
+
+
+func is_escalated() -> bool:
+	return escalation_active
+
+
+func owned_hazard_ids() -> Array[StringName]:
+	# The BossDirector evicts EXACTLY these ids on death, loss and result.
+	# Only an escalated Abomination owns one (its Grave Quake bands).
+	var ids: Array[StringName] = []
+	if escalation_active:
+		ids.append(QUAKE_HAZARD_ID)
+	return ids
+
+
+func get_quake_shapes() -> Array[HazardShape]:
+	return quake_shapes
+
+
+func quake_unresolved() -> bool:
+	# True while the HazardField still holds a queued, WARNING or ACTIVE quake
+	# piece (its own clocks). Rejected/evicted pieces never count.
+	return quake_resolution_query.is_valid() and bool(quake_resolution_query.call(QUAKE_HAZARD_ID))
+
+
+func _make_quake_hazard(sound: StringName) -> HazardDefinition:
+	# Private recipe (never shared data). Both recipes share the quake id, so
+	# the per-kind cap, eviction and the resolution query see every piece; only
+	# ONE arc per ring carries the strike cue (bounded: one cue per ring).
+	var hazard := HazardDefinition.new()
+	hazard.id = QUAKE_HAZARD_ID
+	# The disc radius is unused by a shaped piece (HazardShape is the area).
+	hazard.radius = 0.5
+	# 0: the drawn edge IS the hurt edge (player centre inside the band).
+	hazard.contact_margin = 0.0
+	hazard.warning_seconds = escalation_tune.quake_first_warning_seconds
+	# The real band time is each piece's HazardShape.active_override.
+	hazard.active_seconds = 0.5
+	hazard.fade_seconds = escalation_tune.quake_fade_seconds
+	hazard.max_concurrent = AbominationEscalation.MAX_PIECES
+	hazard.color = escalation_tune.quake_color
+	# Above ordinary puddles (0) and slam markers (1): a burst of puddles never
+	# deletes a band the player is reading.
+	hazard.cap_priority = 2
+	hazard.activation_sound = sound
+	hazard.ambient_sound = &""
+	return hazard
 
 
 func _ready() -> void:
@@ -213,13 +361,20 @@ func get_phase_text() -> String:
 		BossState.WINDUP:
 			if active_pattern != null and active_pattern.kind == BossAttackPattern.Kind.CHARGE:
 				return LocText.mark("CHARGE INCOMING - leave the lane")
+			if active_pattern != null and active_pattern.kind == BossAttackPattern.Kind.QUAKE:
+				return LocText.mark("GRAVE QUAKE - walk out through the gaps")
 			return LocText.mark("SLAM INCOMING - leave the marked circles")
 		BossState.ATTACK:
+			if active_pattern != null and active_pattern.kind == BossAttackPattern.Kind.QUAKE:
+				return LocText.mark("GRAVE QUAKE - walk out through the gaps")
 			return LocText.mark("ATTACKING")
 		BossState.RECOVERY:
 			return LocText.mark("STAGGERED - strike now")
 		BossState.BURROW, BossState.HIDDEN:
 			return LocText.mark("BURROWING")
+		BossState.APPROACH:
+			if escalation_active:
+				return LocText.mark("ENRAGED - faster, and it shakes the ground")
 	return ""
 
 
@@ -334,6 +489,10 @@ func can_start_attack(distance: float) -> bool:
 		return false
 	if visible_time < boss.min_visible_seconds:
 		return false
+	# STAGE ESCALATION: no later attack while a quake band is still marked or
+	# hurting on the HazardField's own clock (escalated bosses only).
+	if escalation_active and quake_unresolved():
+		return false
 	for pattern in boss.patterns:
 		if distance >= pattern.min_range and distance <= pattern.max_range:
 			return true
@@ -360,11 +519,37 @@ func choose_pattern(distance: float) -> BossAttackPattern:
 	for pattern in candidates:
 		total += pattern.weight
 	var roll := behavior_rng.randf() * total
+	var chosen: BossAttackPattern = candidates[candidates.size() - 1]
 	for pattern in candidates:
 		roll -= pattern.weight
 		if roll <= 0.0:
-			return pattern
-	return candidates[candidates.size() - 1]
+			chosen = pattern
+			break
+	if escalation_active:
+		chosen = _apply_quake_skip_rule(chosen, candidates)
+	return chosen
+
+
+func _apply_quake_skip_rule(chosen: BossAttackPattern, candidates: Array[BossAttackPattern]) -> BossAttackPattern:
+	# STAGE ESCALATION: the quake is reliably seen. After quake_max_skips
+	# decisions in a row where it fitted (after the anti-repeat filter) but
+	# lost the roll, it is chosen. It can never make a third repeat: a quake
+	# with a streak of two was already filtered out of `candidates`.
+	var quake: BossAttackPattern = null
+	for pattern in candidates:
+		if pattern.kind == BossAttackPattern.Kind.QUAKE:
+			quake = pattern
+	if quake == null:
+		return chosen
+	if chosen == quake:
+		quake_skips = 0
+		return chosen
+	if quake_skips >= escalation_tune.quake_max_skips:
+		quake_skips = 0
+		quakes_forced_by_skip += 1
+		return quake
+	quake_skips += 1
+	return chosen
 
 
 func _start_windup(pattern: BossAttackPattern, to_player: Vector3) -> void:
@@ -403,7 +588,29 @@ func _start_windup(pattern: BossAttackPattern, to_player: Vector3) -> void:
 				var spot := slam_center + Vector3(cos(angle), 0.0, sin(angle)) * pattern.pulse_ring_radius
 				pulse_positions.append(spot)
 				hazard_requested.emit(pattern.pulse_hazard, spot)
+	if pattern.kind == BossAttackPattern.Kind.QUAKE:
+		# STAGE ESCALATION: plan every band now (snapshot); the windup IS the
+		# first band's warning. The pieces are requested on WINDUP entry.
+		_plan_quake()
+		if escalation_active:
+			windup_seconds = escalation_tune.quake_first_warning_seconds
 	_set_state(BossState.WINDUP)
+
+
+func _plan_quake() -> void:
+	# GRAVE QUAKE geometry (see the header and AbominationEscalation): rings
+	# around the snapshotted centre, TWO opposite gaps per ring on ONE shared
+	# axis (straight radial corridors) aimed at the snapshotted player bearing.
+	# Bounded: at most AbominationEscalation.MAX_PIECES pieces.
+	quake_shapes.clear()
+	if not escalation_active or escalation_tune == null:
+		return
+	quake_center = aim_origin
+	var bearing := atan2(aim_direction.z, aim_direction.x)
+	quake_gap_bearing = escalation_tune.gap_axis(bearing)
+	# The ONE geometry model (AbominationEscalation.plan_quake), wall-clipped
+	# to the current area (empty rect = the open desert).
+	quake_shapes = escalation_tune.plan_quake(Vector2(aim_origin.x, aim_origin.z), bearing, arena_bounds)
 
 
 func _attack_velocity(delta: float) -> Vector3:
@@ -419,6 +626,19 @@ func _attack_velocity(delta: float) -> Vector3:
 			speed = minf(speed, remaining / delta)
 		charge_travelled += speed * delta
 		return aim_direction * speed
+	if active_pattern.kind == BossAttackPattern.Kind.QUAKE and escalation_tune != null:
+		# GRAVE QUAKE: planted and pounding; RECOVERY only once the field
+		# resolved every band (bounded by the grace, never a permanent lock).
+		_update_quake_pound()
+		var hold := escalation_tune.attack_hold_seconds()
+		if state_time >= hold:
+			if quake_unresolved():
+				if state_time < hold + escalation_tune.quake_resolve_grace_seconds:
+					quake_resolution_waits += 1
+					return Vector3.ZERO
+				quake_grace_expiries += 1
+			_set_state(BossState.RECOVERY)
+		return Vector3.ZERO
 	# SLAM: planted while the discs fire.
 	if state_time >= active_pattern.attack_seconds:
 		_set_state(BossState.RECOVERY)
@@ -502,7 +722,25 @@ func _on_windup_entered() -> void:
 	# lane/cue until its strike tell begins.
 	if active_pattern.kind == BossAttackPattern.Kind.CHARGE:
 		_show_lane()
+	elif active_pattern.kind == BossAttackPattern.Kind.QUAKE:
+		_request_quake_pieces()
 	GameAudio.play_sfx(active_pattern.telegraph_sound)
+	if active_pattern.kind == BossAttackPattern.Kind.QUAKE:
+		quake_tell_cues += 1
+
+
+func _request_quake_pieces() -> void:
+	# Every planned band through the ONE shaped-hazard path (CombatController
+	# -> HazardField); their WARNING phase is the telegraph. The first arc of
+	# each ring carries the strike cue, the other is silent.
+	if quake_shapes.is_empty() or quake_hazard_struck == null:
+		return
+	quakes_planned += 1
+	var count := mini(quake_shapes.size(), AbominationEscalation.MAX_PIECES)
+	for index in range(count):
+		var recipe := quake_hazard_struck if index % AbominationEscalation.GAPS_PER_RING == 0 else quake_hazard_quiet
+		shaped_hazard_requested.emit(recipe, quake_shapes[index])
+		quake_pieces_requested += 1
 
 
 func _enter_emerge() -> void:
@@ -620,10 +858,17 @@ func _play_hit_feedback(lethal: bool, flash_color: Color = Color.WHITE) -> void:
 func _base_glow() -> Dictionary:
 	# Telegraph/attack orange > recovery purple > elite/carrier (never set
 	# for a boss) > none. See EMISSION LAYERS in enemy.gd.
+	# STAGE ESCALATION: the quake tell glows ash-green instead of orange, and
+	# an escalated body keeps a faint green idle glow (readable at a glance).
+	if escalation_active and active_pattern != null and active_pattern.kind == BossAttackPattern.Kind.QUAKE \
+			and (state == BossState.WINDUP or state == BossState.ATTACK):
+		return {"color": escalation_tune.quake_glow, "energy": 1.7}
 	if state == BossState.WINDUP or state == BossState.ATTACK:
 		return {"color": TELEGRAPH_GLOW, "energy": 1.6}
 	if state == BossState.RECOVERY:
 		return {"color": RECOVERY_GLOW, "energy": 0.7}
+	if escalation_active and (state == BossState.APPROACH or state == BossState.EMERGE):
+		return {"color": escalation_tune.quake_glow, "energy": 0.3}
 	return super()
 
 
@@ -670,14 +915,59 @@ func _update_windup_visual(progress: float) -> void:
 		_update_lane(progress)
 		for pivot in arm_pivots:
 			pivot.rotation.x = 0.6 * progress
+	elif active_pattern.kind == BossAttackPattern.Kind.QUAKE:
+		# GRAVE QUAKE tell: both clubs hauled high over the hump, the body
+		# rocks back and trembles harder, the ash-green accent heats up.
+		body_root.rotation.x = 0.24 * progress
+		body_root.position.x = 0.06 * sin(state_time * 42.0) * progress
+		for pivot in arm_pivots:
+			pivot.rotation.x = -2.8 * progress
+		_set_accent_heat(progress)
 	else:
 		body_root.rotation.x = 0.15 * progress
 		for pivot in arm_pivots:
 			pivot.rotation.x = -2.4 * progress
 
 
+func _update_quake_pound() -> void:
+	# GRAVE QUAKE attack pose, derived from state_time only (freezes with the
+	# run): one pound per ring beat, the lead arm alternating, both clubs
+	# planted for the last band; the accent flashes on every beat.
+	if body_root == null or escalation_tune == null:
+		return
+	var stagger := escalation_tune.quake_stagger_seconds
+	var last := maxi(escalation_tune.ring_count() - 1, 0)
+	var beat := clampi(int(floorf(state_time / stagger)), 0, last)
+	var local := state_time - stagger * float(beat)
+	var lift := 0.0
+	if beat < last:
+		lift = smoothstep(QUAKE_POUND_SECONDS, stagger, local)
+	for index in range(arm_pivots.size()):
+		var lead := (index + beat) % 2 == 0
+		arm_pivots[index].rotation.x = lerpf(0.95, -1.5 if lead else -0.5, lift)
+	body_root.rotation.x = lerpf(-0.32, 0.04, lift)
+	body_root.position.x = 0.0
+	quake_pound_beat = beat
+	_set_accent_heat(1.0 - 0.55 * smoothstep(0.0, QUAKE_POUND_SECONDS * 2.0, local))
+
+
+func _set_accent_heat(heat: float) -> void:
+	# Escalated look only: the club cracks and pustules glow hotter.
+	if not escalation_active or escalation_tune == null:
+		return
+	escalation_accent_heat = clampf(heat, 0.0, 1.0)
+	var color := escalation_tune.accent_color.lerp(escalation_tune.accent_hot_color, escalation_accent_heat)
+	if _escalation_accent_material != null:
+		_escalation_accent_material.albedo_color = color
+	if _abom_pustule_material != null:
+		_abom_pustule_material.albedo_color = color
+
+
 func _update_attack_pose() -> void:
 	if body_root == null or active_pattern == null:
+		return
+	if active_pattern.kind == BossAttackPattern.Kind.QUAKE:
+		_update_quake_pound()
 		return
 	if active_pattern.kind == BossAttackPattern.Kind.SLAM:
 		# Arms smashed down into the sand.
@@ -692,8 +982,10 @@ func _reset_pose() -> void:
 	if body_root == null:
 		return
 	body_root.rotation.x = 0.0
+	body_root.position.x = 0.0
 	for pivot in arm_pivots:
 		pivot.rotation.x = 0.0
+	_set_accent_heat(0.0)
 
 
 func _build_body_visual(radius: float, height: float, _color: Color) -> void:
@@ -741,15 +1033,37 @@ func _build_body_visual(radius: float, height: float, _color: Color) -> void:
 		_add_part(body_root, spike, Vector3(0.0, 3.05 - 0.12 * float(index), 0.55 - 0.32 * float(index)) * s,
 			Vector3(-0.3, 0.0, 0.0), bone)
 	# Glowing eyes and infected pustules (do not flash with the skin).
-	var eye := _flat_material(EYE_COLOR)
+	_abom_eye_material = _flat_material(EYE_COLOR)
 	for side in [-1.0, 1.0]:
 		_add_part(body_root, SharedGeometry.box(Vector3(0.12, 0.08, 0.05) * s), Vector3(0.17 * side, 2.38, -1.28) * s,
-			Vector3.ZERO, eye)
-	var pustule := _flat_material(SKIN_SPOT_COLOR)
+			Vector3.ZERO, _abom_eye_material)
+	_abom_pustule_material = _flat_material(SKIN_SPOT_COLOR)
 	var spots := [Vector3(0.85, 2.5, -0.35), Vector3(-0.9, 2.3, -0.2), Vector3(0.45, 2.9, 0.2),
 		Vector3(-0.35, 2.75, 0.55), Vector3(0.7, 1.7, -0.75)]
 	for spot in spots:
-		_add_part(body_root, SharedGeometry.ball(0.14 * s), spot * s, Vector3.ZERO, pustule)
+		_add_part(body_root, SharedGeometry.ball(0.14 * s), spot * s, Vector3.ZERO, _abom_pustule_material)
+	if escalation_active:
+		_build_escalation_look(s)
+
+
+func _build_escalation_look(s: float) -> void:
+	# STAGE ESCALATION look (bounded: 6 extra shared-geometry parts, private
+	# materials): ashen skin (hit_material keeps the white hit flash, which is
+	# emission), ash-green eyes and pustules, two glowing crack bands around
+	# each club and two large shoulder pustules.
+	hit_material.albedo_color = escalation_tune.skin_tint
+	_abom_eye_material.albedo_color = escalation_tune.eye_color
+	_escalation_accent_material = _flat_material(escalation_tune.accent_color)
+	_abom_pustule_material.albedo_color = escalation_tune.accent_color
+	var crack := SharedGeometry.box(Vector3(0.8, 0.09, 0.8) * s)
+	for index in range(arm_pivots.size()):
+		var side := -1.0 if index == 0 else 1.0
+		for height in [-1.35, -1.85]:
+			_add_part(arm_pivots[index], crack, Vector3(0.2 * side, float(height), -0.15) * s, Vector3.ZERO,
+				_escalation_accent_material)
+	for spot in [Vector3(1.05, 2.75, 0.1), Vector3(-1.05, 2.7, 0.15)]:
+		_add_part(body_root, SharedGeometry.ball(0.21 * s), (spot as Vector3) * s, Vector3.ZERO, _escalation_accent_material)
+	_set_accent_heat(0.0)
 
 
 # PRIVATE (unshared, resizable) primitives. Body parts above use the shared

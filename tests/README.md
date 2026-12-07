@@ -1,5 +1,27 @@
 # Tests
 
+## Abomination Escalation (stage >= 2 Dune Abomination: x1.15 walk + Grave Quake)
+
+Five suites cover the escalation package (details: `docs/ABOMINATION-ESCALATION-IMPLEMENTATION-REPORT.md`, a local coordinator artifact excluded from the install). Same lease/SHA-256/section/exit-code conventions as the Pursuer suites: all four persistence leases before the first scene, autoloads fetched from `/root`, `SECTION <name>` markers with `SECTION <name> checks=N` totals, a section below its minimum fails as `FAIL: SECTION INCOMPLETE`, exit 1 unless every section completed with zero failures. The models suite is pure (no scene, no autoload identifier).
+
+```
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/abomination_escalation_models.gd
+<godot_console.exe> --headless --path . --audio-driver Dummy --fixed-fps 60 --script res://tests/regression/abomination_escalation_gameplay.gd
+<godot_console.exe> --headless --path . --audio-driver Dummy --fixed-fps 60 --script res://tests/regression/abomination_escalation_load.gd
+<godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/abomination_escalation_visual.gd -- --out=<folder>
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/audio/abomination_escalation_audio.gd -- --out=<absolute folder>
+```
+
+| Suite | Sections (minimum checks) | Summary |
+|---|---|---|
+| `regression/abomination_escalation_models.gd` (pure: `AbominationEscalation.plan_quake()`, `HazardShape`, patterns, shared data) | tuning 40, stage_gate 16, geometry 30, timeline 10, corridors 14, wall_clip 10, shape_override 10, enums_data 14, shared 14 | `ABOMINATION ESCALATION MODELS checks=N failures=0 sections=9/9` |
+| `regression/abomination_escalation_gameplay.gd` (real arenas: 300/600/900/1200 schedule with kills, Survival retry, Saint/Pursuer identity, selection, a real quake on the field's clocks, real walk-outs for all three characters, wall clip, cleanup, pause/choice/travel/relocation, cures-first, Sand Step, weapons/bleed/six Ultimates, Last Harvest) | schedule 30, survival 7, identity 16, selection 14, quake 32, corridors 15, wall_clip 6, cleanup 14, flow 15, judge 6, damage 20 | `ABOMINATION ESCALATION GAMEPLAY checks=N failures=0 sections=11/11` |
+| `regression/abomination_escalation_load.gd` (constant 240 actors around a quaking stage-2 boss; functional per-step budgets; wall-clock samples only as `info:`) | stress 16, lifecycle 6, timing 2 | `ABOMINATION ESCALATION LOAD checks=N failures=0 sections=3/3` |
+| `visual/abomination_escalation_visual.gd` (real scenes; PNGs only with a rendering device) | bodies 10, quake 14, hud 24; 13 captures | `ABOMINATION ESCALATION VISUAL captures=13 checks=N failures=0 sections=3/3` (captures=0 headless) |
+| `audio/abomination_escalation_audio.gd` (listening fixture: 2 one-shots, 6 references, 4 mixes + manifest; PCM and routing checks) | - | `ABOMINATION ESCALATION AUDIO files=12 failed=0 checks=N` |
+
+Intended semantic change elsewhere (no assertion edited): `regression/gravebound_pursuer_load.gd` fights "the actual stage-2 (600 s) Dune Abomination" as its comparison baseline; that boss is now the ESCALATED one, so the printed baseline `FIGHT` numbers change. Its only baseline assertion (288 HP) still holds.
+
 ## Gravebound Pursuer (guaranteed Endless hunter, Necropolis unlock)
 
 Six suites cover the Gravebound Pursuer package (details: `docs/GRAVEBOUND-PURSUER-IMPLEMENTATION-REPORT.md`, a local coordinator artifact). The same lease/SHA-256/section/exit-code conventions as the Ultimates suites below apply.

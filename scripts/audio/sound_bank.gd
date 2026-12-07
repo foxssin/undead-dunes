@@ -955,6 +955,37 @@ const SFX := {
 			{"wave": "pulse", "duty": 0.25, "f0": 420.0, "f1": 160.0, "len": 0.12, "vol": 0.2, "attack": 0.002, "release": 0.03},
 		],
 	},
+	# ---- Abomination Escalation: the GRAVE QUAKE (stage >= 2 only) ----
+	# ONE tell per windup (shared boss_tell group: never stacks with another
+	# boss's tell) and ONE strike per ring beat (only one arc per ring carries
+	# the id; shared boss_pulse group, one voice, 0.15 s throttle: the three
+	# beats 0.5 s apart all play, a duplicate never). Timbre: hollow war-drum pounds
+	# and cracking earth, unlike the slam's metallic crack and the Pursuer's
+	# funeral bells. Original, generated in code.
+	&"abomination_quake_tell": {
+		# Quake windup (1.4 s): three accelerating low drum pounds under a
+		# swelling ground rumble and a rising sour groan, ending tight.
+		"volume_db": -8.0, "group": &"boss_tell", "max_voices": 1, "min_interval": 0.3,
+		"steal": true, "priority": 1, "gameplay": true,
+		"layers": [
+			{"wave": "triangle", "f0": 110.0, "f1": 42.0, "len": 0.22, "vol": 0.75, "attack": 0.002, "release": 0.06},
+			{"wave": "triangle", "f0": 115.0, "f1": 42.0, "at": 0.5, "len": 0.22, "vol": 0.8, "attack": 0.002, "release": 0.06},
+			{"wave": "triangle", "f0": 120.0, "f1": 40.0, "at": 0.85, "len": 0.22, "vol": 0.85, "attack": 0.002, "release": 0.06},
+			{"wave": "noise", "f0": 22050.0, "lp0": 180.0, "lp1": 700.0, "len": 1.25, "vol": 0.4, "attack": 0.35, "release": 0.15, "seed": 0x7A91},
+			{"wave": "pulse", "duty": 0.25, "f0": 70.0, "f1": 105.0, "at": 0.3, "len": 0.95, "vol": 0.22, "vib_rate": 7.0, "vib_depth": 0.05, "attack": 0.2, "release": 0.12},
+		],
+	},
+	&"abomination_quake_strike": {
+		# One band bursts (one per ring): a deep hollow pound with a short
+		# gravelly crack of splitting earth.
+		"volume_db": -9.0, "pitch_jitter": 0.04, "group": &"boss_pulse", "max_voices": 1, "min_interval": 0.15,
+		"steal": true, "priority": 1, "gameplay": true,
+		"layers": [
+			{"wave": "triangle", "f0": 95.0, "f1": 34.0, "len": 0.32, "vol": 0.85, "attack": 0.002, "release": 0.08},
+			{"wave": "noise", "f0": 22050.0, "lp0": 2200.0, "lp1": 260.0, "len": 0.3, "vol": 0.5, "attack": 0.002, "release": 0.12, "seed": 0x3D5B},
+			{"wave": "noise", "short": true, "f0": 4000.0, "len": 0.09, "vol": 0.25, "decay": 30.0, "attack": 0.001},
+		],
+	},
 	&"boss_hit": {
 		# Non-lethal hit on the boss: a dull, meaty thud (see header note).
 		"volume_db": -13.0, "pitch_jitter": 0.1, "group": &"boss_hit", "max_voices": 1, "min_interval": 0.09,

@@ -25,8 +25,13 @@ extends Resource
 #   health  x min(1 + health_growth_per_stage x (stage - 1), max_stage_health_multiplier)
 #   XP      x min(1 + xp_growth_per_stage x (stage - 1), max_stage_xp_multiplier)
 #   recovery/cooldown x max(min_recovery_scale, 1 - recovery_shrink_per_stage x (stage - 1))
-# Telegraphs, speeds and hazard counts NEVER scale: every stage keeps the
+# Telegraphs, speeds and hazard counts NEVER scale here: every stage keeps the
 # full reaction windows. Survival only ever meets stage 1.
+# Exception, kept OUTSIDE this resource: the Dune Abomination's own bounded
+# STAGE ESCALATION (AbominationEscalation, data/bosses/dune_abomination_
+# escalation.tres): from regular Endless stage 2 on, its node's sanitized copy
+# walks x1.15 (capped at HARD_MAX_SPEED) and gains the Grave Quake. One fixed
+# upgrade, never compounded; this shared resource is never written.
 # ---------------------------------------------------------------------------
 
 @export var id: StringName = &"dune_abomination"

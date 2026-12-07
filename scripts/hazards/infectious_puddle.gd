@@ -47,6 +47,8 @@ const BUBBLE_COUNT := 4
 # and the shape's extra_warning is added to this node's own warning (staggered
 # eruptions). Without a shape every line below behaves exactly as before.
 const MAX_SPIKES := 10
+# Share of a QUAKE piece's own warning after which its slabs tremble.
+const QUAKE_TREMOR_FROM := 0.6
 const SharedGeometry := preload("res://scripts/presentation/shared_geometry.gd")
 
 var definition: HazardDefinition
@@ -78,6 +80,10 @@ func configure(source: HazardDefinition, order: int, hazard_shape: HazardShape =
 		# The private copy carries this piece's staggered warning (bounded by
 		# HazardShape.HARD_MAX_EXTRA_WARNING); the shared resource is untouched.
 		definition.warning_seconds += shape.extra_warning
+		# HazardShape ACTIVE OVERRIDE (opt-in, bounded there; the Grave Quake's
+		# short bands). Pieces without it keep the definition's active time.
+		if shape.has_active_override():
+			definition.active_seconds = shape.active_override
 
 
 func _ready() -> void:
@@ -234,12 +240,18 @@ func _build_shaped_visual(color: Color) -> void:
 	add_child(_ring)
 	if shape.style == HazardShape.Style.PLAIN:
 		return
-	var spike_material := _make_material(Color(0.93, 0.89, 0.78, 0.95) if shape.style == HazardShape.Style.BONES
-		else Color(minf(color.r + 0.5, 1.0), minf(color.g + 0.5, 1.0), minf(color.b + 0.5, 1.0), 0.9))
+	var spike_material: StandardMaterial3D
 	var spike_mesh: Mesh
 	if shape.style == HazardShape.Style.BONES:
+		spike_material = _make_material(Color(0.93, 0.89, 0.78, 0.95))
 		spike_mesh = SharedGeometry.prism(Vector3(0.28, 1.0, 0.28))
+	elif shape.style == HazardShape.Style.QUAKE:
+		# Grave Quake: cracked sand slabs tinted with the band's ashen green.
+		spike_material = _make_material(Color(lerpf(0.5, color.r, 0.35), lerpf(0.42, color.g, 0.35),
+			lerpf(0.28, color.b, 0.35), 0.95))
+		spike_mesh = SharedGeometry.box(Vector3(0.62, 0.34, 0.46))
 	else:
+		spike_material = _make_material(Color(minf(color.r + 0.5, 1.0), minf(color.g + 0.5, 1.0), minf(color.b + 0.5, 1.0), 0.9))
 		spike_mesh = SharedGeometry.box(Vector3(0.12, 0.05, 0.9))
 	var spots := shape.spike_points(MAX_SPIKES)
 	for index in range(spots.size()):
@@ -249,7 +261,11 @@ func _build_shaped_visual(color: Color) -> void:
 		spike.material_override = spike_material
 		spike.position = Vector3(spot.x, 0.0, spot.y)
 		# Deterministic tilt (captures repeat exactly); presentation only.
-		spike.rotation.y = 0.35 * float(index % 3 - 1) if shape.style == HazardShape.Style.BONES else -shape.facing
+		if shape.style == HazardShape.Style.QUAKE:
+			# Slabs lie along the band (tangent), tilted deterministically.
+			spike.rotation = Vector3(0.22 * float(index % 3 - 1), -atan2(spot.y, spot.x), 0.18 * float(index % 2 * 2 - 1))
+		else:
+			spike.rotation.y = 0.35 * float(index % 3 - 1) if shape.style == HazardShape.Style.BONES else -shape.facing
 		spike.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		spike.visible = false
 		add_child(spike)
@@ -281,7 +297,12 @@ func _update_shaped_visual() -> void:
 			var rate := lerpf(4.0, 10.0, progress)
 			_disc_material.albedo_color.a = lerpf(0.14, 0.38, progress)
 			_ring_material.albedo_color.a = 0.95 if fmod(phase_time * rate, 1.0) < 0.55 else 0.4
-			_set_spikes(false, 0.0)
+			if shape.style == HazardShape.Style.QUAKE and progress >= QUAKE_TREMOR_FROM:
+				# The sand cracks first: low trembling slabs mark the NEXT band
+				# to burst (harmless; the band's own WARNING clock drives it).
+				_set_spikes(true, 0.18 + 0.12 * absf(sin(phase_time * 38.0)))
+			else:
+				_set_spikes(false, 0.0)
 		Phase.ACTIVE:
 			_disc_material.albedo_color.a = 0.6
 			_ring_material.albedo_color.a = 0.95
@@ -298,7 +319,10 @@ func _set_spikes(value: bool, rise: float) -> void:
 		spike.visible = value
 		if value:
 			spike.scale = Vector3(1.0, maxf(0.05, rise), 1.0)
-			spike.position.y = 0.5 * maxf(0.05, rise) if shape != null and shape.style == HazardShape.Style.BONES else 0.12
+			if shape != null and shape.style == HazardShape.Style.QUAKE:
+				spike.position.y = 0.17 * maxf(0.05, rise)
+			else:
+				spike.position.y = 0.5 * maxf(0.05, rise) if shape != null and shape.style == HazardShape.Style.BONES else 0.12
 
 
 func _update_visual() -> void:

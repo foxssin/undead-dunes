@@ -135,10 +135,11 @@ func _flush_pending() -> void:
 	if not is_inside_tree():
 		return
 	for entry in batch:
-		_create_hazard(entry["definition"], entry["position"], entry.get("shape") as HazardShape)
+		_create_hazard(entry["definition"], entry["position"], entry.get("shape") as HazardShape, int(entry.get("source", 0)))
 
 
-func _create_hazard(source: HazardDefinition, position_value: Vector3, hazard_shape: HazardShape = null) -> Node3D:
+func _create_hazard(source: HazardDefinition, position_value: Vector3, hazard_shape: HazardShape = null,
+		source_id: int = 0) -> Node3D:
 	var definition := source.sanitized()
 	# Per-kind cap: evict the oldest LIVE hazard of this id until there is room.
 	var live := _live_of_kind(definition.id)
@@ -160,6 +161,7 @@ func _create_hazard(source: HazardDefinition, position_value: Vector3, hazard_sh
 		hazards_removed_at_node_cap += 1
 	var hazard := PUDDLE_SCRIPT.new()
 	_spawn_counter += 1
+	hazard.set_meta(&"hazard_source_id", source_id)
 	hazard.configure(source, _spawn_counter, hazard_shape)
 	add_child(hazard)
 	var ground_y := position_value.y
@@ -170,14 +172,16 @@ func _create_hazard(source: HazardDefinition, position_value: Vector3, hazard_sh
 	return hazard
 
 
-func has_unresolved_kind(hazard_id: StringName) -> bool:
-	# Bounded to this field's queue and 12 live nodes. A boss combo waits
-	# for the actual telegraph/hurt clock, not a second physics estimate.
+func has_unresolved_kind(hazard_id: StringName, source_id: int = 0) -> bool:
+	# Zero preserves the original whole-kind query. A bound actor identity
+	# restricts both pending and live pieces to that actor's actual clocks.
 	for request: Dictionary in _pending:
-		if (request["definition"] as HazardDefinition).id == hazard_id:
+		if (request["definition"] as HazardDefinition).id == hazard_id \
+				and (source_id == 0 or int(request.get("source", 0)) == source_id):
 			return true
 	for hazard: Node3D in live_hazards():
 		if (hazard.get("definition") as HazardDefinition).id == hazard_id \
+				and (source_id == 0 or int(hazard.get_meta(&"hazard_source_id", 0)) == source_id) \
 				and int(hazard.get("phase")) < 2 and not bool(hazard.get("evicted")):
 			return true
 	return false
@@ -261,16 +265,19 @@ func _node_count() -> int:
 	return count
 
 
-func evict_kind(id: StringName) -> int:
-	# Fade out every LIVE hazard of one id (and drop queued requests of it).
-	# Returns how many were evicted. Safe to call at any time.
+func evict_kind(id: StringName, source_id: int = 0) -> int:
+	# Zero keeps the legacy whole-kind eviction. Boss-owned shaped pieces
+	# use a captured actor identity, even after the actor has left the tree.
 	var kept: Array[Dictionary] = []
 	for entry in _pending:
-		if (entry["definition"] as HazardDefinition).id != id:
+		if (entry["definition"] as HazardDefinition).id != id \
+				or (source_id != 0 and int(entry.get("source", 0)) != source_id):
 			kept.append(entry)
 	_pending = kept
 	var count := 0
 	for hazard in _live_of_kind(id):
+		if source_id != 0 and int(hazard.get_meta(&"hazard_source_id", 0)) != source_id:
+			continue
 		hazard.evict()
 		hazards_evicted += 1
 		count += 1
