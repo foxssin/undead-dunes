@@ -65,6 +65,12 @@ const PixelView := preload("res://scripts/hazards/hazard_pixel_view.gd")
 # contains_point(), phases, eviction, caps and cues are untouched; every other
 # shaped hazard (Pursuer BLADE / BONES, PLAIN) keeps _build_shaped_visual().
 const QuakeView := preload("res://scripts/presentation/abomination_quake_view.gd")
+# WEEPING POOL PIXEL VIEW (Paket E3, presentation only, narrowly opt-in): a
+# CIRCLE hazard (no shape) whose id is saint_pool (SaintPoolView.applies_to)
+# gets one SaintPoolView child instead of the smooth disc/ring/bubbles, driven
+# from _update_visual() with this node's own phase clock. contains_point(),
+# phases, eviction, caps and cues are untouched; every other id is unchanged.
+const SaintPoolView := preload("res://scripts/presentation/saint_pool_view.gd")
 
 var definition: HazardDefinition
 var shape: HazardShape = null
@@ -85,6 +91,7 @@ var _bubbles: Array[MeshInstance3D] = []
 var _spikes: Array[MeshInstance3D] = []
 var _pixel_view: PixelView = null
 var _quake_view: QuakeView = null
+var _saint_pool_view: SaintPoolView = null
 
 
 func configure(source: HazardDefinition, order: int, hazard_shape: HazardShape = null) -> void:
@@ -190,6 +197,11 @@ func get_quake_view() -> QuakeView:
 	return _quake_view
 
 
+func get_saint_pool_view() -> SaintPoolView:
+	# The Weeping Pool pixel presentation, or null for every other hazard.
+	return _saint_pool_view
+
+
 func mark_ambient_pop() -> void:
 	# HazardField calls this only after GameAudio ACCEPTED the field-wide
 	# ambient cue chosen from this hazard (presentation only, see
@@ -211,6 +223,11 @@ func _build_visual() -> void:
 		_quake_view = QuakeView.new()
 		_quake_view.setup(shape)
 		add_child(_quake_view)
+		return
+	if SaintPoolView.applies_to(definition, shape):
+		_saint_pool_view = SaintPoolView.new()
+		_saint_pool_view.setup(definition, spawn_order)
+		add_child(_saint_pool_view)
 		return
 	# Private, unshaded, translucent materials (freed with this node).
 	var color := definition.color
@@ -380,6 +397,9 @@ func _update_visual() -> void:
 		return
 	if _quake_view != null:
 		_quake_view.apply(int(phase), phase_time, definition.warning_seconds, _fade_seconds, evicted)
+		return
+	if _saint_pool_view != null:
+		_saint_pool_view.apply(int(phase), phase_time, definition.warning_seconds, _fade_seconds, evicted)
 		return
 	if _disc == null:
 		return

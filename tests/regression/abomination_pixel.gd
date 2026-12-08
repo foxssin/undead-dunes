@@ -538,8 +538,12 @@ func _test_identity() -> void:
 	var saint: Node3D = arena.director.spawn_definition(saint_definition.enemy,
 		{"setup": func(node: Node) -> void: node.call("configure_boss", saint_definition, 2)},
 		arena.player.global_position + Vector3(9.0, 0.0, 0.0))
-	check(saint != null and saint.get("pixel_fx") == null and (saint.get("lane") as MeshInstance3D).mesh is BoxMesh
-		and saint.get("lane_fill") != null, "the Thirsting Saint keeps its box lane, markers and reflections")
+	# Paket E3 (intentional, topology only): the director-style Saint now owns
+	# its OWN SaintPixelFx lane instead of the box lane; it still never gets the
+	# Abomination renderer this suite covers.
+	check(saint != null and saint.get("pixel_fx") == null and saint.get("saint_fx") != null
+		and saint.get("lane") == (saint.get("saint_fx") as Node).call("lane_node") and saint.get("lane_fill") == null,
+		"the Thirsting Saint never gets the Abomination renderer (its own Saint pixel lane)")
 	var disguised: Node3D = arena.director.spawn_definition(abomination_definition.enemy,
 		{"setup": func(node: Node) -> void: node.call("configure_boss", saint_definition, 2)},
 		arena.player.global_position + Vector3(-9.0, 0.0, 0.0))

@@ -569,8 +569,11 @@ func _probe_caps() -> void:
 func _probe_isolation() -> void:
 	var field := new_field()
 	var saint := spawn_one(field, load(SAINT_POOL_PATH) as HazardDefinition, Vector3.ZERO)
-	check(view_of(saint) == null and saint.get_node_or_null("Disc") != null and saint.get_node_or_null("Ring") != null,
-		"saint_pool keeps its original disc and ring")
+	# Paket E3 (intentional, topology only): saint_pool now owns its OWN
+	# SaintPoolView instead of the smooth Disc/Ring; it still never gets the
+	# lava/poison HazardPixelView this suite covers.
+	check(view_of(saint) == null and saint.get_node_or_null("Disc") == null and saint.get_node_or_null("Ring") == null
+		and saint.call("get_saint_pool_view") != null, "saint_pool never gets the lava/poison pixel view (own Saint pool view)")
 	var slam := load(SLAM_PATH) as HazardDefinition
 	var shape := HazardShape.sector(Vector2(12.0, 0.0), 0.0, 3.0, 90.0)
 	field.request_hazard(slam, shape.anchor3(), 0, shape)

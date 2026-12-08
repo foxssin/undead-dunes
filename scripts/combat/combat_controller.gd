@@ -140,6 +140,7 @@ const ReaperArt := preload("res://scripts/presentation/reaper_pixel_art.gd")
 const ReaperFx := preload("res://scripts/presentation/reaper_pixel_fx.gd")
 const SpecialistFx := preload("res://scripts/presentation/enemy_specialist_pixel_fx.gd")
 const AbominationFx := preload("res://scripts/presentation/abomination_pixel_fx.gd")
+const SaintFx := preload("res://scripts/presentation/saint_pixel_fx.gd")
 # Absolute bound on live projectiles. Normal play stays far below it (a maxed
 # pistol fan peaks near 100); it only guards against runaway data.
 const MAX_LIVE_BULLETS := 256
@@ -483,10 +484,13 @@ func clear_attack_presentation() -> void:
 	# Every enemy specialist's warnings and accents (Paket E1) end now too,
 	# and the Dune Abomination's charge lane / dust / relocation chips (Paket
 	# E2). Grave Quake pieces are NOT cleared here: their look follows their
-	# own HazardField phase (eviction hides them, clear_all frees them).
+	# own HazardField phase (eviction hides them, clear_all frees them). The
+	# Thirsting Saint's lane / reflections / afterimages / relocation accents
+	# (Paket E3) end here too; Weeping Pool views follow their field phase.
 	if is_inside_tree():
 		get_tree().call_group(SpecialistFx.GROUP, &"clear")
 		get_tree().call_group(AbominationFx.GROUP, &"clear")
+		get_tree().call_group(SaintFx.GROUP, &"clear")
 	_accepted_volley_id = 0
 
 

@@ -1,5 +1,26 @@
 # Tests
 
+## Saint Pixel (Thirsting Saint reflections / Mirror Lunge / Weeping Pools VFX + SFX, Paket E3)
+
+Three suites cover `scripts/presentation/saint_pixel_art.gd`, `saint_pixel_fx.gd`, `saint_pool_view.gd`, the identity-gated hooks in `scripts/enemies/thirsting_saint.gd`, the `saint_pool`-only opt-in in `scripts/hazards/infectious_puddle.gd`, the group clear in `combat_controller.gd` and the re-layered cues `saint_warning`, `saint_emerge`, `saint_burrow`, `saint_reflection`, `saint_lunge_tell`, `saint_lunge`, `saint_pools_tell`, `saint_pool_burst`. Shared staging lives in `tests/support/saint_fixture.gd`: an arena with `debug_fixture = true`, the accepted debug entries `insight 3` + `saint_summon` (real offer / claim, real BossDirector spawn) and `saint_attack` (`debug_next_pattern`, legal ranges only). Same lease, SHA-256, section and exit-code conventions as the E2 suites. `--out` must be an absolute folder outside the project.
+
+```
+<godot_console.exe> --headless --path . --audio-driver Dummy --max-fps 60 --script res://tests/regression/saint_pixel.gd
+<godot_console.exe> --path . --audio-driver Dummy --fixed-fps 60 --max-fps 60 --script res://tests/visual/saint_pixel_visual.gd -- --out=<absolute folder>
+<godot_console.exe> --path . --audio-driver Dummy --fixed-fps 60 --max-fps 60 --rendering-method gl_compatibility --script res://tests/visual/saint_pixel_visual.gd -- --out=<other absolute folder>
+<godot_console.exe> --headless --path . --audio-driver Dummy --max-fps 60 --script res://tests/audio/saint_pixel_audio.gd -- --out=<absolute folder>
+```
+
+Headless functional / audio runs use `--max-fps 60` ONLY (`--fixed-fps` disables real-time sync and breaks GameAudio's wall-clock cue admission); the GPU visual run keeps `--fixed-fps 60 --max-fps 60` for its step audit.
+
+| Suite | Sections (minimum checks) | Summary |
+|---|---|---|
+| `regression/saint_pixel.gd` (headless-safe; CPU state only) | art 12, identity 9, lunge 17, pools 16, relocate 5, lifecycle 10, ab 4, stress 8 (+1 teardown) | `SAINT PIXEL checks=N failures=0 sections=8/8` |
+| `visual/saint_pixel_visual.gd` (**real renderer required**; headless prints `UNSUPPORTED` and fails) | lunge 38, relocate 12, pools 30, combined 8, sequence 4, farorigin 9, load 6 (+ size / mapping checks per capture). Slot-hidden ground proofs (lane / reflection spot / pool disc, cover bound = reach + one cell diagonal), escape-half proof, read-back atlas proofs with depth-aware occlusion, far origin via a real leash relocation, 20 s load staging one real lunge and one real volley | `SAINT PIXEL VISUAL captures=N checks=N failures=0 sections=7/7` |
+| `audio/saint_pixel_audio.gd` | catalog 19, pcm 63, arena 12, pool 2, export 16 (+2 teardown) | `SAINT PIXEL AUDIO files=10 CHECKS=N FAILURES=0 sections=5/5` |
+
+Changed existing expectations (topology only, check counts unchanged): `regression/abomination_pixel.gd` identity no longer expects the director-style Saint to keep the box lane; the same single check asserts it never gets the Abomination renderer and that its lane is its own Saint pixel slot. `regression/lava_poison_pixel.gd` isolation no longer expects `saint_pool` to keep the smooth Disc / Ring; the same single check asserts it never gets the lava / poison view and has its own Saint pool view. `regression/enemy_geometry.gd` is unchanged: it spawns the Saint without `configure_boss`, so the identity gate keeps the original lane / reflections there. Numeric checks are not a listening or visual approval.
+
 ## Abomination Pixel (Dune Abomination charge / relocation / Grave Quake VFX + SFX, Paket E2)
 
 Three suites cover `scripts/presentation/abomination_pixel_art.gd`, `abomination_pixel_fx.gd`, `abomination_quake_view.gd`, the identity-gated hooks in `scripts/enemies/dune_abomination.gd`, the quake-only opt-in in `scripts/hazards/infectious_puddle.gd`, the group clear in `combat_controller.gd` and the re-layered cues `boss_burrow`, `boss_charge`, `boss_emerge`, `abomination_quake_tell`, `abomination_quake_strike`. Bosses come from the real BossDirector (regular stage 1 / escalated stage 2; stage 3 = the real Pursuer). Same lease, SHA-256, section and exit-code conventions as the E1 suites. `--out` must be an absolute folder outside the project.

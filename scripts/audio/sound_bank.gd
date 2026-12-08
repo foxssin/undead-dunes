@@ -1132,93 +1132,133 @@ const SFX := {
 	# boss_pulse / boss_hit / boss_death) so the two bosses can never stack
 	# voices, glassy "water and mirror" timbres so the optional boss reads
 	# differently from the brute. All original, generated in code.
+	# Paket E3 (THIRSTING SAINT PIXEL): the eight attack / relocation cues
+	# below were re-LAYERED only (volume, group, voices, interval, steal,
+	# priority, pitch jitter and gameplay flags unchanged); each still plays
+	# once at its existing source transition. Glass = thin 12.5 % pulse pings
+	# with fast decay; water = filtered noise; sand = clocked short grains.
 	&"saint_warning": {
-		# Arrival warning: a slow falling glass chime (A5 E5 C#5 A4) over a low
-		# hollow drone and a faint water rush, ending on a sour high whine.
+		# Arrival warning: a slow falling glass chime (A5 E5 C#5 A4), each note
+		# now with a thin octave glass ping, over a low hollow drone and a faint
+		# water rush, ending on a sour high whine.
 		"volume_db": -9.0, "group": &"boss_alert", "max_voices": 1, "min_interval": 1.0,
 		"steal": false, "priority": 2, "gameplay": true,
 		"layers": [
 			{"wave": "triangle", "note": 81, "len": 0.5, "vol": 0.35, "decay": 3.0, "release": 0.2},
+			{"wave": "pulse", "duty": 0.125, "note": 93, "len": 0.14, "vol": 0.1, "decay": 18.0, "attack": 0.002, "release": 0.05},
 			{"wave": "triangle", "note": 76, "at": 0.35, "len": 0.5, "vol": 0.35, "decay": 3.0, "release": 0.2},
+			{"wave": "pulse", "duty": 0.125, "note": 88, "at": 0.35, "len": 0.14, "vol": 0.09, "decay": 18.0, "attack": 0.002, "release": 0.05},
 			{"wave": "triangle", "note": 73, "at": 0.7, "len": 0.6, "vol": 0.35, "decay": 2.5, "release": 0.25},
+			{"wave": "pulse", "duty": 0.125, "note": 85, "at": 0.7, "len": 0.14, "vol": 0.08, "decay": 18.0, "attack": 0.002, "release": 0.05},
 			{"wave": "triangle", "note": 69, "at": 1.05, "len": 0.8, "vol": 0.4, "decay": 2.0, "release": 0.35},
-			{"wave": "pulse", "duty": 0.5, "f0": 55.0, "f1": 52.0, "len": 1.9, "vol": 0.35, "vib_rate": 2.5, "vib_depth": 0.02, "attack": 0.4, "release": 0.5},
-			{"wave": "noise", "f0": 22050.0, "lp0": 500.0, "lp1": 1600.0, "len": 1.8, "vol": 0.18, "attack": 0.6, "release": 0.6, "seed": 0x51A7},
+			{"wave": "pulse", "duty": 0.125, "note": 81, "at": 1.05, "len": 0.16, "vol": 0.08, "decay": 16.0, "attack": 0.002, "release": 0.05},
+			{"wave": "pulse", "duty": 0.5, "f0": 55.0, "f1": 52.0, "len": 1.9, "vol": 0.3, "vib_rate": 2.5, "vib_depth": 0.02, "attack": 0.4, "release": 0.5},
+			{"wave": "noise", "f0": 22050.0, "lp0": 500.0, "lp1": 1600.0, "len": 1.8, "vol": 0.16, "attack": 0.6, "release": 0.6, "seed": 0x51A7},
 			{"wave": "pulse", "duty": 0.125, "note": 92, "note_to": 91, "at": 1.1, "len": 0.7, "vol": 0.06, "vib_rate": 6.0, "vib_depth": 0.01, "attack": 0.2, "release": 0.25},
 		],
 	},
 	&"saint_emerge": {
-		# Rising from the mirror: a bubbling upward water sweep and a soft
-		# choir-like pulse swelling into a bell.
+		# Rising from the mirror (relocation arrival): a short dry spill of sand
+		# grains first, then the bubbling upward water sweep and a soft
+		# choir-like pulse swelling into a bell with one glass ping.
 		"volume_db": -9.0, "pitch_jitter": 0.03, "group": &"boss_body", "max_voices": 1, "min_interval": 0.5,
 		"steal": true, "priority": 1, "gameplay": true,
 		"layers": [
-			{"wave": "noise", "f0": 22050.0, "lp0": 300.0, "lp1": 2600.0, "len": 1.0, "vol": 0.5, "attack": 0.05, "release": 0.3, "seed": 0x2B61},
-			{"wave": "pulse", "duty": 0.25, "note": 57, "note_to": 64, "len": 1.1, "vol": 0.3, "vib_rate": 5.0, "vib_depth": 0.015, "attack": 0.2, "release": 0.3},
-			{"wave": "triangle", "note": 76, "at": 0.9, "len": 0.6, "vol": 0.4, "decay": 3.5, "release": 0.2},
+			{"wave": "noise", "f0": 7000.0, "len": 0.32, "vol": 0.3, "decay": 9.0, "attack": 0.004, "release": 0.08, "seed": 0x2B62},
+			{"wave": "noise", "f0": 22050.0, "lp0": 300.0, "lp1": 2400.0, "at": 0.1, "len": 0.95, "vol": 0.42, "attack": 0.08, "release": 0.3, "seed": 0x2B61},
+			{"wave": "pulse", "duty": 0.25, "note": 57, "note_to": 64, "at": 0.1, "len": 1.0, "vol": 0.26, "vib_rate": 5.0, "vib_depth": 0.015, "attack": 0.2, "release": 0.3},
+			{"wave": "triangle", "note": 76, "at": 0.9, "len": 0.5, "vol": 0.36, "decay": 3.5, "release": 0.2},
+			{"wave": "pulse", "duty": 0.125, "note": 88, "at": 0.9, "len": 0.14, "vol": 0.07, "decay": 18.0, "attack": 0.002, "release": 0.05},
 		],
 	},
 	&"saint_burrow": {
-		# Sinking away: a draining gurgle falling into the sand.
+		# Sinking away (relocation, not a lunge): a draining gurgle falling into
+		# the sand, a restrained grainy sand trickle and one last glint.
 		"volume_db": -11.0, "group": &"boss_body", "max_voices": 1, "min_interval": 0.5,
 		"steal": true, "priority": 1, "gameplay": true,
 		"layers": [
-			{"wave": "noise", "f0": 22050.0, "lp0": 2200.0, "lp1": 250.0, "len": 0.8, "vol": 0.7, "attack": 0.05, "release": 0.3, "seed": 0x3C29},
-			{"wave": "triangle", "note": 64, "note_to": 45, "len": 0.7, "vol": 0.35, "attack": 0.02, "release": 0.2},
+			{"wave": "noise", "f0": 22050.0, "lp0": 2200.0, "lp1": 250.0, "len": 0.8, "vol": 0.6, "attack": 0.05, "release": 0.3, "seed": 0x3C29},
+			{"wave": "noise", "f0": 5200.0, "f1": 2400.0, "at": 0.05, "len": 0.55, "vol": 0.18, "decay": 4.0, "attack": 0.02, "release": 0.15, "seed": 0x3C2A},
+			{"wave": "triangle", "note": 64, "note_to": 45, "len": 0.7, "vol": 0.32, "attack": 0.02, "release": 0.2},
+			{"wave": "pulse", "duty": 0.125, "note": 84, "note_to": 76, "at": 0.62, "len": 0.16, "vol": 0.06, "decay": 12.0, "attack": 0.002, "release": 0.06},
 		],
 	},
 	&"saint_reflection": {
-		# The EARLY tell (one per reflection stage): a bright mirrored
-		# shimmer, an upward and a downward glass glide crossing each other.
+		# The EARLY tell (one per reflection stage): a cool mirrored shimmer,
+		# an upward and a downward glide crossing each other under three
+		# rising glass pings; ends before the 0.6 s reflection stage does.
 		"volume_db": -10.0, "group": &"boss_tell", "max_voices": 1, "min_interval": 0.3,
 		"steal": true, "priority": 1, "gameplay": true,
 		"layers": [
-			{"wave": "triangle", "note": 79, "note_to": 88, "len": 0.45, "vol": 0.35, "attack": 0.02, "release": 0.12},
-			{"wave": "triangle", "note": 88, "note_to": 79, "len": 0.45, "vol": 0.3, "attack": 0.02, "release": 0.12},
-			{"wave": "noise", "short": true, "f0": 12000.0, "len": 0.4, "vol": 0.06, "attack": 0.1, "release": 0.15},
+			{"wave": "triangle", "note": 79, "note_to": 88, "len": 0.42, "vol": 0.3, "attack": 0.02, "release": 0.12},
+			{"wave": "triangle", "note": 88, "note_to": 79, "len": 0.42, "vol": 0.26, "attack": 0.02, "release": 0.12},
+			{"wave": "pulse", "duty": 0.125, "note": 96, "len": 0.12, "vol": 0.12, "decay": 20.0, "attack": 0.002, "release": 0.05},
+			{"wave": "pulse", "duty": 0.125, "note": 100, "at": 0.08, "len": 0.12, "vol": 0.1, "decay": 20.0, "attack": 0.002, "release": 0.05},
+			{"wave": "pulse", "duty": 0.125, "note": 103, "at": 0.17, "len": 0.14, "vol": 0.08, "decay": 18.0, "attack": 0.002, "release": 0.06},
+			{"wave": "noise", "short": true, "f0": 12000.0, "len": 0.38, "vol": 0.05, "attack": 0.1, "release": 0.15},
 		],
 	},
 	&"saint_lunge_tell": {
-		# LUNGE telegraph: a rising thirsty wail with a tight vibrato over a
-		# low string-like pulse, about the length of the 0.9 s reaction window.
+		# LUNGE telegraph: a glass tick as the lane appears, a rising thirsty
+		# wail with a tight vibrato over a low string-like pulse, and a thin
+		# air swell rising into the sprint; inside the 0.9 s reaction window.
 		"volume_db": -9.0, "pitch_jitter": 0.02, "group": &"boss_tell", "max_voices": 1, "min_interval": 0.3,
 		"steal": true, "priority": 1, "gameplay": true,
 		"layers": [
-			{"wave": "pulse", "duty": 0.25, "note": 64, "note_to": 76, "len": 0.85, "vol": 0.35, "vib_rate": 11.0, "vib_depth": 0.03, "attack": 0.05, "release": 0.1},
-			{"wave": "pulse", "duty": 0.5, "note": 40, "len": 0.85, "vol": 0.3, "attack": 0.05, "release": 0.1},
-			{"wave": "noise", "f0": 22050.0, "lp0": 600.0, "lp1": 2400.0, "len": 0.85, "vol": 0.2, "attack": 0.3, "release": 0.1, "seed": 0x1D3F},
+			{"wave": "pulse", "duty": 0.125, "note": 91, "len": 0.12, "vol": 0.1, "decay": 18.0, "attack": 0.002, "release": 0.05},
+			{"wave": "pulse", "duty": 0.25, "note": 64, "note_to": 76, "len": 0.82, "vol": 0.32, "vib_rate": 11.0, "vib_depth": 0.03, "attack": 0.05, "release": 0.1},
+			{"wave": "pulse", "duty": 0.5, "note": 40, "len": 0.82, "vol": 0.26, "attack": 0.05, "release": 0.1},
+			{"wave": "noise", "f0": 22050.0, "lp0": 600.0, "lp1": 2400.0, "len": 0.82, "vol": 0.18, "attack": 0.3, "release": 0.1, "seed": 0x1D3F},
+			{"wave": "noise", "f0": 22050.0, "lp0": 2500.0, "lp1": 7000.0, "at": 0.5, "len": 0.32, "vol": 0.1, "attack": 0.25, "release": 0.04, "seed": 0x1D40},
 		],
 	},
 	&"saint_lunge": {
-		# The lunge starts: a sharp splash and a hissing rush of water.
+		# The lunge starts: an airy, sharp cut - a bright air rush whose
+		# low-pass closes, a short glassy transient, a thin falling slice and a
+		# light body push (no heavy bass: the sprint, not a hit).
 		"volume_db": -9.0, "pitch_jitter": 0.04, "group": &"boss_attack", "max_voices": 2, "min_interval": 0.1,
 		"steal": true, "priority": 1, "gameplay": true,
 		"layers": [
-			{"wave": "noise", "f0": 22050.0, "lp0": 4000.0, "lp1": 700.0, "len": 0.5, "vol": 0.7, "attack": 0.005, "release": 0.25, "seed": 0x6A1D},
-			{"wave": "triangle", "f0": 180.0, "f1": 60.0, "len": 0.2, "vol": 0.6, "attack": 0.002, "release": 0.05},
+			{"wave": "noise", "f0": 22050.0, "lp0": 7000.0, "lp1": 1800.0, "len": 0.42, "vol": 0.55, "attack": 0.004, "release": 0.2, "seed": 0x6A1D},
+			{"wave": "noise", "short": true, "f0": 11000.0, "len": 0.05, "vol": 0.25, "decay": 50.0, "attack": 0.001},
+			{"wave": "pulse", "duty": 0.125, "f0": 1500.0, "f1": 520.0, "len": 0.09, "vol": 0.16, "attack": 0.002, "release": 0.03},
+			{"wave": "triangle", "f0": 200.0, "f1": 70.0, "len": 0.12, "vol": 0.3, "attack": 0.002, "release": 0.04},
 		],
 	},
 	&"saint_pools_tell": {
-		# POOLS telegraph: three falling drops (one per pool) over a slow
-		# minor-second pulse, so the ear counts the circles.
+		# POOLS telegraph: three falling drops (one per pool), each with a thin
+		# glass plink, over a slow minor-second pulse and a cool water swell
+		# filling up, so the ear counts the circles; inside the 1.2 s warning.
+		# The first drop is a little louder: the pad is still fading in under
+		# it, so it would otherwise read weaker than drops two and three.
 		"volume_db": -10.0, "group": &"boss_tell", "max_voices": 1, "min_interval": 0.3,
 		"steal": true, "priority": 1, "gameplay": true,
 		"layers": [
-			{"wave": "triangle", "note": 84, "note_to": 72, "len": 0.12, "vol": 0.4, "attack": 0.002, "release": 0.04},
-			{"wave": "triangle", "note": 83, "note_to": 71, "at": 0.3, "len": 0.12, "vol": 0.4, "attack": 0.002, "release": 0.04},
-			{"wave": "triangle", "note": 82, "note_to": 70, "at": 0.6, "len": 0.12, "vol": 0.4, "attack": 0.002, "release": 0.04},
-			{"wave": "pulse", "duty": 0.5, "note": 52, "len": 1.1, "vol": 0.18, "attack": 0.1, "release": 0.2},
-			{"wave": "pulse", "duty": 0.5, "note": 53, "len": 1.1, "vol": 0.12, "attack": 0.1, "release": 0.2},
+			{"wave": "triangle", "note": 84, "note_to": 72, "len": 0.12, "vol": 0.44, "attack": 0.002, "release": 0.04},
+			{"wave": "pulse", "duty": 0.125, "note": 96, "len": 0.08, "vol": 0.08, "decay": 25.0, "attack": 0.002, "release": 0.03},
+			{"wave": "triangle", "note": 83, "note_to": 71, "at": 0.3, "len": 0.12, "vol": 0.36, "attack": 0.002, "release": 0.04},
+			{"wave": "pulse", "duty": 0.125, "note": 95, "at": 0.3, "len": 0.08, "vol": 0.08, "decay": 25.0, "attack": 0.002, "release": 0.03},
+			{"wave": "triangle", "note": 82, "note_to": 70, "at": 0.6, "len": 0.12, "vol": 0.36, "attack": 0.002, "release": 0.04},
+			{"wave": "pulse", "duty": 0.125, "note": 94, "at": 0.6, "len": 0.08, "vol": 0.08, "decay": 25.0, "attack": 0.002, "release": 0.03},
+			{"wave": "pulse", "duty": 0.5, "note": 52, "len": 1.1, "vol": 0.12, "attack": 0.1, "release": 0.2},
+			{"wave": "pulse", "duty": 0.5, "note": 53, "len": 1.1, "vol": 0.08, "attack": 0.1, "release": 0.2},
+			{"wave": "noise", "f0": 22050.0, "lp0": 350.0, "lp1": 1500.0, "at": 0.2, "len": 0.9, "vol": 0.1, "attack": 0.5, "release": 0.15, "seed": 0x5E11},
 		],
 	},
 	&"saint_pool_burst": {
 		# The pools turn harmful (HazardField plays it once per disc; this
-		# group's single voice and 0.15 s throttle merge the discs to ONE).
+		# group's single voice and 0.15 s throttle merge the discs to ONE): a
+		# bright liquid slap - a crisp transient, a high splash whose low-pass
+		# closes, a light FALLING body (never the poison's rising wet bass
+		# bloops) and a short glassy overtone with one high drip.
 		"volume_db": -11.0, "pitch_jitter": 0.05, "group": &"boss_pulse", "max_voices": 1, "min_interval": 0.15,
 		"steal": false, "priority": 1, "gameplay": true,
 		"layers": [
-			{"wave": "noise", "f0": 22050.0, "lp0": 3000.0, "lp1": 500.0, "len": 0.35, "vol": 0.6, "attack": 0.003, "release": 0.15, "seed": 0x4E11},
-			{"wave": "triangle", "f0": 220.0, "f1": 90.0, "len": 0.2, "vol": 0.5, "attack": 0.002, "release": 0.05},
+			{"wave": "noise", "short": true, "f0": 10000.0, "len": 0.04, "vol": 0.3, "decay": 60.0, "attack": 0.001},
+			{"wave": "noise", "f0": 22050.0, "lp0": 6500.0, "lp1": 900.0, "len": 0.34, "vol": 0.55, "attack": 0.003, "release": 0.14, "seed": 0x4E11},
+			{"wave": "triangle", "f0": 340.0, "f1": 150.0, "len": 0.13, "vol": 0.42, "attack": 0.002, "release": 0.04},
+			{"wave": "pulse", "duty": 0.25, "note": 93, "at": 0.02, "len": 0.18, "vol": 0.16, "decay": 8.0, "attack": 0.002, "release": 0.05},
+			{"wave": "triangle", "f0": 1300.0, "f1": 760.0, "at": 0.13, "len": 0.06, "vol": 0.14, "attack": 0.002, "release": 0.02},
 		],
 	},
 	&"saint_hit": {

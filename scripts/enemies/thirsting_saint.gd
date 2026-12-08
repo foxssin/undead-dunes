@@ -61,11 +61,36 @@ extends "res://scripts/enemies/dune_abomination.gd"
 # Everything advances from enemy.gd's _physics_process, which stops while the
 # tree is paused; no Timer nodes; the reflections are children of this node
 # and die with it (Restart/Title free the arena).
+#
+# PIXEL PRESENTATION (Paket E3; scripts/presentation/saint_pixel_fx.gd, the
+# pools: scripts/presentation/saint_pool_view.gd)
+# Opt-in ONLY when saint_pixel_identity_ok(): this node's script resource_path
+# IS SAINT_SCRIPT_PATH and its boss / enemy / definition ids are the Saint's.
+# Every other identity keeps the original box lane and smooth reflections
+# (saint_fx stays null); the Abomination's own pixel gate still refuses this
+# script. Presentation only: no state, timer, RNG draw, slot, contact or cue.
+#   REFLECTION  reflection_nodes ARE the renderer's anchors (one exact-reach
+#               spot + one pixel pilgrim each), so get_reflection_count()
+#               counts what is drawn. Early: the pilgrim rises out of a mirror
+#               ripple over an exact dashed spot; STRIKE: it cracks and
+#               shatters while the spot stays as a dim footprint under the real
+#               marker; every exit from WINDUP hides them (unchanged rule).
+#   LUNGE       the exact committed lane from the FIRST STRIKE tick with the
+#               real strike fill; fully lit during the REAL sprint; afterimages
+#               only along the ACTUAL per-step displacement (after
+#               move_and_slide); one sand skid at the REAL RECOVERY after the
+#               sprint (wall stop included); death / burrow / clear show none.
+#   RELOCATE    sinking sand at the real BURROW (cleared at HIDDEN), a rising
+#               ripple at every real EMERGE; the director handoff, cues and
+#               targetability are unchanged (a relocation, never a tunnel).
 # ---------------------------------------------------------------------------
 
 enum Tell { NONE, REFLECTION, STRIKE }
 
 const MAX_REFLECTIONS := 4
+const SaintPixelFx := preload("res://scripts/presentation/saint_pixel_fx.gd")
+const SAINT_SCRIPT_PATH := "res://scripts/enemies/thirsting_saint.gd"
+const SAINT_PIXEL_ID := &"thirsting_saint"
 const REFLECTION_COLOR := Color(0.55, 0.93, 1.0)
 const REFLECTION_GLOW := Color(0.45, 0.9, 1.0)
 const ROBE_TRIM_COLOR := Color(0.95, 0.9, 0.75)
@@ -96,11 +121,26 @@ var reflection_spots: Array[MeshInstance3D] = []
 var _spot_base_radius: float = 0.9
 var reflection_material: StandardMaterial3D
 var halo_material: StandardMaterial3D
+# PIXEL PRESENTATION (null for foreign identities, see the header).
+var saint_fx: SaintPixelFx = null
+# Position at the previous lunge step (ACTUAL displacement for afterimages).
+var _saint_trace_from := Vector3.ZERO
 
 
 func _ready() -> void:
 	super()
 	_build_reflections()
+
+
+func saint_pixel_identity_ok() -> bool:
+	# PIXEL PRESENTATION gate: this exact script AND the Saint's boss / enemy /
+	# definition ids (the BossDirector configures them before add_child()).
+	var own_script := get_script() as Script
+	if own_script == null or own_script.resource_path != SAINT_SCRIPT_PATH:
+		return false
+	if boss == null or boss.id != SAINT_PIXEL_ID or boss.enemy == null or boss.enemy.id != SAINT_PIXEL_ID:
+		return false
+	return definition != null and definition.id == SAINT_PIXEL_ID
 
 
 # --------------------------------------------------------------- queries --
@@ -232,11 +272,54 @@ func _begin_strike_tell() -> void:
 
 
 func _set_state(next: BossState) -> void:
+	var previous := state
 	super(next)
 	# Any exit from WINDUP (attack, death, burrow) ends the tell at once.
 	if state != BossState.WINDUP:
 		tell = Tell.NONE
 		_hide_reflections()
+	# PIXEL PRESENTATION: only REAL transitions (the parent refuses repeats and
+	# anything after DEATH).
+	if saint_fx != null and previous != next and state == next:
+		_saint_fx_transition(previous)
+
+
+func _saint_fx_transition(previous: BossState) -> void:
+	var lunge := active_pattern != null and active_pattern.kind == BossAttackPattern.Kind.CHARGE
+	match state:
+		BossState.ATTACK:
+			if lunge:
+				# The REAL sprint starts here (presentation only, no cue).
+				_saint_trace_from = global_position
+				saint_fx.set_lane_committed()
+				saint_fx.begin_travel(global_position, aim_direction)
+		BossState.RECOVERY:
+			# The REAL end of a sprint (distance covered, wall or player stop).
+			if lunge and previous == BossState.ATTACK:
+				saint_fx.spawn_skid(global_position, aim_direction)
+		BossState.BURROW:
+			saint_fx.begin_burrow()
+		BossState.HIDDEN, BossState.DEATH:
+			saint_fx.clear()
+
+
+func _enter_emerge() -> void:
+	super()
+	if saint_fx != null:
+		saint_fx.begin_emerge()
+
+
+func _after_move(delta: float) -> void:
+	# PIXEL PRESENTATION: this lunge step's ACTUAL displacement gets its
+	# afterimages before the parent's end checks (a wall-stopped step adds
+	# nothing); the renderer clock then advances with this physics step.
+	if saint_fx != null and state == BossState.ATTACK and active_pattern != null \
+			and active_pattern.kind == BossAttackPattern.Kind.CHARGE:
+		saint_fx.note_travel(_saint_trace_from, global_position)
+		_saint_trace_from = global_position
+	super(delta)
+	if saint_fx != null:
+		saint_fx.advance(delta)
 
 
 func _base_glow() -> Dictionary:
@@ -273,7 +356,68 @@ func _update_windup_visual(progress: float) -> void:
 		halo_material.albedo_color = REFLECTION_COLOR if tell == Tell.REFLECTION else HALO_COLOR
 
 
+func _build_lane() -> void:
+	# PIXEL PRESENTATION: the opted-in Saint draws its lane, reflections and
+	# accents through ONE SaintPixelFx (lane = its slot on the shared plane; no
+	# box lane, no lane_fill). Every other identity builds the parent's lane.
+	if not saint_pixel_identity_ok():
+		super()
+		return
+	saint_fx = SaintPixelFx.new()
+	add_child(saint_fx)
+	saint_fx.setup(self)
+	lane = saint_fx.lane_node()
+
+
+func _show_lane() -> void:
+	if saint_fx == null:
+		super()
+		return
+	if active_pattern == null:
+		return
+	# The rectangle the box lane covers: from half a lane width behind the
+	# snapshotted origin, get_lane_length() long, on the player's ground.
+	var half_width := get_lane_half_width()
+	var start := aim_origin - aim_direction * half_width
+	start.y = player.global_position.y if is_instance_valid(player) else aim_origin.y
+	saint_fx.show_lane(start, aim_direction, half_width, get_lane_length(), LANE_LIFT)
+
+
+func _update_lane(progress: float) -> void:
+	if saint_fx == null:
+		super(progress)
+		return
+	saint_fx.set_lane_progress(progress)
+
+
+func _hide_lane() -> void:
+	if saint_fx == null:
+		super()
+		return
+	saint_fx.hide_lane()
+	saint_fx.end_travel()
+
+
+func _danger_radius() -> float:
+	# The real danger radius a reflection spot shows: a pool disc incl. its
+	# contact margin, or the lane half width at the lunge's end point.
+	var danger_radius := _spot_base_radius
+	if active_pattern != null:
+		if active_pattern.kind == BossAttackPattern.Kind.VOLLEY and active_pattern.pulse_hazard != null:
+			danger_radius = active_pattern.pulse_hazard.radius + active_pattern.pulse_hazard.contact_margin
+		elif active_pattern.kind == BossAttackPattern.Kind.CHARGE:
+			danger_radius = get_lane_half_width()
+	return danger_radius
+
+
 func _build_reflections() -> void:
+	if saint_fx != null:
+		# PIXEL PRESENTATION: the renderer's anchors ARE the reflections (no
+		# smooth meshes, no extra nodes): each holds its exact spot and owns
+		# one pilgrim instance of the boss's MultiMesh.
+		reflection_nodes.assign(saint_fx.reflection_anchors())
+		reflection_spots.assign(saint_fx.spot_nodes())
+		return
 	# MAX_REFLECTIONS kneeling silhouettes sharing ONE translucent material.
 	# top_level: world-anchored. Meshes only (see HOW IT HURTS).
 	reflection_material = StandardMaterial3D.new()
@@ -307,12 +451,11 @@ func _build_reflections() -> void:
 func _show_reflections() -> void:
 	# Spot radius = the real danger radius (pool disc incl. contact margin,
 	# or the lane half width at the lunge's end point).
-	var danger_radius := _spot_base_radius
-	if active_pattern != null:
-		if active_pattern.kind == BossAttackPattern.Kind.VOLLEY and active_pattern.pulse_hazard != null:
-			danger_radius = active_pattern.pulse_hazard.radius + active_pattern.pulse_hazard.contact_margin
-		elif active_pattern.kind == BossAttackPattern.Kind.CHARGE:
-			danger_radius = get_lane_half_width()
+	var danger_radius := _danger_radius()
+	if saint_fx != null:
+		saint_fx.show_reflections(strike_points, danger_radius, global_position)
+		_update_reflections()
+		return
 	var spot_scale := danger_radius / maxf(_spot_base_radius, 0.01)
 	for spot in reflection_spots:
 		spot.scale = Vector3(spot_scale, 1.0, spot_scale)
@@ -334,6 +477,14 @@ func _show_reflections() -> void:
 func _update_reflections() -> void:
 	# REFLECTION: rise out of the sand and brighten. STRIKE: fade out while
 	# the real (orange/disc) marker takes over. Derived from state_time only.
+	if saint_fx != null:
+		# PIXEL PRESENTATION: the same clocks pick whole frames (see the header).
+		if tell == Tell.REFLECTION and active_pattern != null:
+			saint_fx.set_reflection_stage(SaintPixelFx.STAGE_EARLY, state_time, active_pattern.reflection_seconds)
+		elif tell == Tell.STRIKE:
+			saint_fx.set_reflection_stage(SaintPixelFx.STAGE_STRIKE, state_time - strike_started_at,
+				windup_seconds - strike_started_at)
+		return
 	if reflection_material == null:
 		return
 	var alpha := 0.0
@@ -356,6 +507,9 @@ func _update_reflections() -> void:
 
 
 func _hide_reflections() -> void:
+	if saint_fx != null:
+		saint_fx.hide_reflections()
+		return
 	for node in reflection_nodes:
 		node.visible = false
 
