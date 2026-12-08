@@ -1,5 +1,24 @@
 # Tests
 
+## Gunslinger Pixel (attack VFX + report routing, Paket C1)
+
+Three suites cover `scripts/presentation/gunslinger_pixel_art.gd` / `gunslinger_pixel_fx.gd`, the hooks in `bullet.gd`, `combat_controller.gd`, `player.gd`, `attack_payload.gd`, `powder_marks.gd`, `arena.gd` and the cues `gun_shot`, `gun_shot_hot`, `powder_blast`. Same lease/SHA-256/section/exit-code conventions as the lava suites (autoloads from `/root`, no autoload-bound static types). Gameplay balance stays covered by `gunslinger_balance`, `character_balance` and `character_skill_expansion`; these suites assert the presentation boundary and that it changes no gameplay fact.
+
+```
+<godot_console.exe> --path . --audio-driver Dummy --fixed-fps 60 --script res://tests/regression/gunslinger_pixel.gd
+<godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/gunslinger_pixel_visual.gd -- --out=<absolute folder>
+<godot_console.exe> --path . --audio-driver Dummy --rendering-method gl_compatibility --script res://tests/visual/gunslinger_pixel_visual.gd -- --out=<other absolute folder>
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/audio/gunslinger_pixel_audio.gd -- --out=<absolute folder>
+```
+
+| Suite | Sections (minimum checks) | Summary |
+|---|---|---|
+| `regression/gunslinger_pixel.gd` (atlas cells, sizes, octants, palette channels, ground cell rule, caches; ownership stamp; real triggers: one muzzle/report per Split Shot, hot muzzle + report, Hot+Crit+Pierce+Ricochet on one real bullet, mid-flight loadout change incl. Dragon Breath; real Powder mark/blast; Steady ring; Scattergunner/Reaper isolation; pause, dense-volley budget overflow with every contact accepted, huge step, travel, secured, result, Restart; far origin at home, +5216 and -6304: custom_aabb encloses every live owned projectile and every drawn quad corner read back from the MultiMesh, same real damage everywhere). **Real renderer required, no `--headless`**: the quad corners are GPU-side MultiMesh buffer readbacks, and the headless/dummy server returns identity transforms for every instance, so all 12 corner checks would fail falsely. Launched headless, it prints `GUNSLINGER PIXEL UNSUPPORTED ...` and a failing summary and exits 2 before any lease, setting or scene change. Mandatory gate: Forward+ (the default renderer), `--fixed-fps 60` recommended | art 35, ownership 8, arena 26, powder 11, steady 9, isolation 7, lifecycle 13, farorigin 26 (+1 teardown) | `GUNSLINGER PIXEL CHECKS=N FAILURES=0 sections=8/8` |
+| `visual/gunslinger_pixel_visual.gd` (real arena; tree paused, time only via real physics steps or `CombatController.advance_effects`; 1280x720 + 640x480 windowed; 15 named stills per size, a 12 fps sequence and `manifest.json`; ~20 s load case as `info:` only) | shots 14, powder 8, steady 4, heavy 8, sequence 3, load 6 | `GUNSLINGER PIXEL VISUAL captures=N checks=N failures=0 sections=6/6` (captures=0 headless) |
+| `audio/gunslinger_pixel_audio.gd` (routing, PCM shape/headroom, real-arena report per trigger, real GameAudio throttles and saturation priority, 8 one-shots + 2 mixes + manifest) | - | `GUNSLINGER PIXEL AUDIO files=10 CHECKS=N FAILURES=0` |
+
+Changed existing expectation (presentation only): `regression/character_skill_audio.gd` now expects a hot-only Gunslinger trigger to play ONE `gun_shot_hot` instead of `gun_shot` at 0.78; its steady + hot "exactly one report" check also counts `gun_shot_hot`. Numeric checks are not a listening or visual approval.
+
 ## Lava Columns + Poison Bubbles (pixel art for boss_slam / boss_pulse / infectious_puddle)
 
 Three suites cover the presentation pass (`scripts/hazards/hazard_pixel_art.gd`, `scripts/hazards/hazard_pixel_view.gd`; the hook in `infectious_puddle.gd`, the stale-cue guard and accepted-cue pop sync in `hazard_field.gd`, five reworked SoundBank cues). Same lease/SHA-256/section/exit-code conventions as the Pursuer suites: all four persistence leases, autoloads fetched from `/root`, production scripts loaded at runtime (no autoload-bound static types), `SECTION <name> checks=N` totals, `FAIL: SECTION INCOMPLETE` below a minimum, exit 1 on any failure. Gameplay contracts are asserted against the shipped data (ids, times, radius + contact margin, caps, cue routing), never against the new art constants.

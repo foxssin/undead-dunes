@@ -260,11 +260,32 @@ const SFX := {
 
 	# ---------------- Weapons (priority 1, one per attack trigger) ----------
 	&"gun_shot": {
+		# The Gunslinger's ONE report per accepted trigger (Split Shot fans
+		# included): a dry bright snap, a short falling crack tone and a
+		# compact low body that is gone after ~90 ms (no tail to smear a fast
+		# cadence). Playback fields unchanged.
 		"volume_db": -13.0, "pitch_jitter": 0.06, "group": &"gun", "max_voices": 3,
 		"min_interval": 0.0, "steal": true, "priority": 1, "gameplay": true,
 		"layers": [
-			{"wave": "pulse", "duty": 0.5, "f0": 1100.0, "f1": 180.0, "len": 0.09, "vol": 0.6, "decay": 22.0, "attack": 0.001},
-			{"wave": "noise", "f0": 12000.0, "len": 0.05, "vol": 0.5, "decay": 60.0, "attack": 0.001},
+			{"wave": "noise", "f0": 15000.0, "len": 0.022, "vol": 0.6, "decay": 120.0, "attack": 0.001},
+			{"wave": "pulse", "duty": 0.25, "f0": 1600.0, "f1": 320.0, "len": 0.05, "vol": 0.45, "decay": 45.0, "attack": 0.001},
+			{"wave": "triangle", "f0": 240.0, "f1": 105.0, "at": 0.003, "len": 0.075, "vol": 0.65, "attack": 0.002, "release": 0.03},
+			{"wave": "noise", "f0": 22050.0, "lp0": 3200.0, "lp1": 600.0, "len": 0.06, "vol": 0.3, "attack": 0.002, "release": 0.03, "seed": 0x6A11},
+		],
+	},
+	&"gun_shot_hot": {
+		# HOT BARREL report of an owned Gunslinger trigger: it REPLACES
+		# gun_shot for that one trigger (same gun group, limits and level, so
+		# it can never stack a second full report). Snap, a heavier body and a
+		# short hot hiss with a faint sizzle instead of a pitch-shifted copy.
+		"volume_db": -13.0, "pitch_jitter": 0.04, "group": &"gun", "max_voices": 3,
+		"min_interval": 0.0, "steal": true, "priority": 1, "gameplay": true,
+		"layers": [
+			{"wave": "noise", "f0": 15000.0, "len": 0.025, "vol": 0.55, "decay": 110.0, "attack": 0.001},
+			{"wave": "pulse", "duty": 0.25, "f0": 1300.0, "f1": 220.0, "len": 0.06, "vol": 0.42, "decay": 38.0, "attack": 0.001},
+			{"wave": "triangle", "f0": 200.0, "f1": 80.0, "at": 0.003, "len": 0.1, "vol": 0.7, "attack": 0.002, "release": 0.04},
+			{"wave": "noise", "f0": 22050.0, "lp0": 9000.0, "lp1": 2600.0, "at": 0.02, "len": 0.2, "vol": 0.34, "attack": 0.02, "release": 0.1, "seed": 0x4F7E},
+			{"wave": "noise", "short": true, "f0": 5200.0, "lp0": 6000.0, "lp1": 3000.0, "at": 0.05, "len": 0.12, "vol": 0.1, "attack": 0.01, "decay": 14.0, "release": 0.05},
 		],
 	},
 	&"saber_swing": {
@@ -1470,16 +1491,20 @@ const SFX := {
 		],
 	},
 	&"powder_blast": {
-		# A Powder Mark explosion that is actually RESOLVED: a dull, muffled
-		# powder thump (closing low-pass burst, falling body, sub) with a
-		# faint grainy crackle afterwards.
+		# A Powder Mark explosion that is actually RESOLVED: a DRY powder crack
+		# (fast-closing low-pass burst), a mid-bass body around 200 -> 70 Hz
+		# instead of a long sub rumble, a gritty push, a short puff and a brief
+		# metallic debris rattle; gone after ~0.27 s so it never masks a lava
+		# or warning cue. Same group, limits and level as before (chains are
+		# bundled per frame by the router and by this group).
 		"volume_db": -11.0, "pitch_jitter": 0.05, "group": &"skill_powder_blast", "max_voices": 2,
 		"min_interval": 0.07, "steal": false, "steal_pool": false, "priority": 0, "gameplay": true,
 		"layers": [
-			{"wave": "noise", "f0": 22050.0, "lp0": 2400.0, "lp1": 260.0, "len": 0.38, "vol": 0.8, "attack": 0.004, "release": 0.16, "seed": 0x6C3D},
-			{"wave": "triangle", "f0": 150.0, "f1": 42.0, "len": 0.32, "vol": 0.85, "attack": 0.004, "release": 0.1},
-			{"wave": "triangle", "f0": 75.0, "f1": 38.0, "at": 0.02, "len": 0.36, "vol": 0.4, "attack": 0.01, "release": 0.15},
-			{"wave": "noise", "f0": 9000.0, "lp0": 3000.0, "lp1": 1200.0, "at": 0.07, "len": 0.2, "vol": 0.18, "attack": 0.01, "release": 0.1, "seed": 0x0F27},
+			{"wave": "noise", "f0": 22050.0, "lp0": 6500.0, "lp1": 900.0, "len": 0.09, "vol": 0.8, "attack": 0.004, "decay": 22.0, "release": 0.03, "seed": 0x6C3D},
+			{"wave": "triangle", "f0": 210.0, "f1": 70.0, "len": 0.24, "vol": 0.85, "attack": 0.004, "release": 0.09},
+			{"wave": "pulse", "duty": 0.5, "f0": 120.0, "f1": 55.0, "at": 0.01, "len": 0.16, "vol": 0.22, "attack": 0.006, "decay": 10.0, "release": 0.05},
+			{"wave": "noise", "f0": 22050.0, "lp0": 2200.0, "lp1": 400.0, "at": 0.02, "len": 0.2, "vol": 0.35, "attack": 0.01, "release": 0.1, "seed": 0x2E91},
+			{"wave": "noise", "short": true, "f0": 7000.0, "lp0": 5000.0, "lp1": 2500.0, "at": 0.12, "len": 0.14, "vol": 0.16, "attack": 0.004, "decay": 18.0, "release": 0.04},
 		],
 	},
 	&"shrapnel_scatter": {

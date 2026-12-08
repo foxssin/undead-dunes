@@ -79,7 +79,10 @@ extends CharacterBody3D
 # CHARACTER SKILL AUDIO (cue IDs: scripts/audio/character_skill_audio.gd)
 # Every trigger/swing still plays exactly ONE base attack sound:
 #   ordinary        weapon.attack_sound (or the Whirlwind sound)
-#   hot only        weapon.attack_sound at HOT_SHOT_PITCH (unchanged)
+#   hot only        an OWNED Gunslinger trigger (GunslingerArt.owns): the hot
+#                   report GunslingerArt.HOT_REPORT (gun_shot_hot, same gun
+#                   group) REPLACES gun_shot; any other weapon keeps
+#                   weapon.attack_sound at HOT_SHOT_PITCH
 #   steady          STEADY_SHOT (a heavier report) instead of the base report;
 #                   steady + hot = STEADY_SHOT once at HOT_SHOT_PITCH, never
 #                   two gunshots
@@ -172,6 +175,8 @@ signal ultimate_dash_step(from: Vector3, to: Vector3)
 const ShrapnelContext := preload("res://scripts/combat/shrapnel_context.gd")
 # Cue IDs and the Hot Barrel report pitch (pure script, names no autoload).
 const SkillAudio := preload("res://scripts/audio/character_skill_audio.gd")
+# Gunslinger pixel style ownership and its hot report (pure script).
+const GunslingerArt := preload("res://scripts/presentation/gunslinger_pixel_art.gd")
 # Character Skill Expansion timings (see the header; one source of truth in
 # WeaponStats, shared with the card text).
 const STEADY_CHARGE_SECONDS := WeaponStats.STEADY_CHARGE_SECONDS
@@ -883,6 +888,9 @@ func _perform_attack(direction: Vector3) -> void:
 			# Dragon Breath (SHOT STYLE): flame shells for every pellet of THIS
 			# trigger, its boosted copy and its Double Blast follow-up.
 			payload.incendiary = ultimate_incendiary
+			# Gunslinger pixel style: frozen into THIS trigger's snapshot (and
+			# its boosted copy) from the weapon resource; presentation only.
+			payload.shot_style = GunslingerArt.style_for_weapon(weapon)
 			# Heavy Impact: ONE budget per original trigger, shared by every
 			# pellet, Pierce hit and the Double Blast follow-up below.
 			if stats.impact_damage > 0.0:
@@ -910,6 +918,11 @@ func _perform_attack(direction: Vector3) -> void:
 				# The stronger report REPLACES the base report (hot keeps its
 				# pitch): one gunshot, never two (see CHARACTER SKILL AUDIO).
 				sound = SkillAudio.STEADY_SHOT
+			elif hot and GunslingerArt.owns(payload):
+				# An owned hot trigger: its own hot report REPLACES gun_shot
+				# (same gun group, one voice); no extra layer, no pitch shift.
+				sound = GunslingerArt.HOT_REPORT
+				sound_pitch = 1.0
 			if hot or steady > 0.0:
 				salvo = payload.make_boosted(stats, hot, steady)
 			# Shrapnel Charge: the regular trigger's selected pellets share

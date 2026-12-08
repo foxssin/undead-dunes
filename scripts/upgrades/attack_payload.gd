@@ -160,6 +160,12 @@ var titan_damage_mult: float = 1.0
 # so it IS copied) wears a flame shell and trail (bullet.gd). It never
 # changes damage, budgets or procs.
 var incendiary := false
+# GUNSLINGER PIXEL STYLE (presentation only; scripts/presentation/
+# gunslinger_pixel_art.gd OWNERSHIP): stamped by Player at the trigger from
+# its weapon resource and copied with the snapshot, so a bullet keeps the look
+# and report style it was fired with. &"" (from_stats, tests, every other
+# weapon) keeps the original visuals. Never read by damage, budgets or procs.
+var shot_style: StringName = &""
 
 
 static func from_stats(stats: WeaponStats) -> AttackPayload:
@@ -205,7 +211,7 @@ const _COPIED := ["damage", "damage_scale", "crit_multiplier", "execute_threshol
 	"ricochet_range", "ricochet_damage_keep", "reach", "arc_degrees", "is_whirlwind", "bleed_stacks",
 	"bleed_fraction", "bleed_duration", "bleed_spread_targets", "bleed_spread_radius", "impact",
 	"near_radius", "near_damage", "far_damage", "attack_id", "reference_damage", "powder_mark_fraction",
-	"powder_mark_radius", "incendiary"]
+	"powder_mark_radius", "incendiary", "shot_style"]
 
 
 func _copy() -> AttackPayload:

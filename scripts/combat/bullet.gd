@@ -54,6 +54,18 @@ extends Node3D
 #                    first enemy contact or at its range end, from THIS
 #                    physics step only. A wall stop, scene exit, travel
 #                    clean-up or teardown drops nothing.
+#
+# GUNSLINGER PIXEL STYLE (Paket C1; scripts/presentation/gunslinger_pixel_*)
+# pixel_style is decided ONCE in configure() from the frozen payload
+# (GunslingerArt.owns: the Gunslinger pistol's own trigger, never an
+# incendiary Dragon Breath shot). Such a bullet hides its sphere and particle
+# trail (their shared, immutable channel resources stay assigned exactly as
+# above, for diagnostics) and is drawn by CombatController.pixel_fx; a real
+# redirect adds no torus halo. Every REAL direct contact (after its damage,
+# pierce-through flagged) and every REAL redirect is reported once to
+# skill_hooks (on_pixel_contact / on_pixel_ricochet) for the pixel accents.
+# Every other bullet is exactly as before. Nothing here touches hit IDs,
+# budgets, falloff, damage or the order pierce -> ricochet.
 @export var speed: float = 32.0
 @export var lifetime: float = 2.0
 
@@ -73,6 +85,7 @@ const HOT_TRAIL_LIFETIME := 0.24
 # global_position + UP * 0.9); a shard looks for the floor this far below.
 const SHOT_HEIGHT := 0.9
 const DamageSource := preload("res://scripts/combat/damage_source.gd")
+const GunslingerArt := preload("res://scripts/presentation/gunslinger_pixel_art.gd")
 
 # Shared, IMMUTABLE presentation resources (see VISUAL LAYERS).
 static var _crit_material: StandardMaterial3D
@@ -121,6 +134,8 @@ var shrapnel_damage: float = 0.0
 var _shrapnel_pending := false
 # Diagnostics: true once this pellet handed its shard to the field.
 var shrapnel_dropped := false
+# Gunslinger pixel style (see the header); frozen at configure().
+var pixel_style := false
 
 
 func configure(snapshot: AttackPayload, is_critical: bool) -> void:
@@ -154,6 +169,16 @@ func configure(snapshot: AttackPayload, is_critical: bool) -> void:
 		add_child(shell)
 		if not hot:
 			_set_trail(shared_dragon_trail(), DRAGON_TRAIL_LIFETIME)
+	pixel_style = GunslingerArt.owns(snapshot)
+	if pixel_style:
+		# Drawn by the pixel renderer instead (see GUNSLINGER PIXEL STYLE).
+		var core := get_node_or_null("MeshInstance3D") as MeshInstance3D
+		if core != null:
+			core.visible = false
+		var particles := get_node_or_null("GPUParticles3D") as GPUParticles3D
+		if particles != null:
+			particles.emitting = false
+			particles.visible = false
 
 
 func arm_shrapnel(damage_share: float) -> void:
@@ -275,7 +300,7 @@ func _mark_redirected() -> void:
 	if redirected:
 		return
 	redirected = true
-	if halo == null:
+	if halo == null and not pixel_style:
 		halo = MeshInstance3D.new()
 		halo.name = "RicochetHalo"
 		halo.mesh = shared_halo_mesh()
@@ -338,6 +363,8 @@ func _physics_process(delta: float) -> void:
 			return
 		var impact: Vector3 = hit["position"]
 		_strike(collider)
+		# Pixel accent of this REAL contact (reduced when the bullet pierces on).
+		_report_pixel(&"on_pixel_contact", impact, pierce_left > 0 and hit_count < MAX_TOTAL_HITS)
 		# First enemy contact: a selected pellet drops its one shard here;
 		# later pierces/ricochets of the same pellet never drop another.
 		_drop_shrapnel(impact)
@@ -414,7 +441,18 @@ func _ricochet_from(impact: Vector3) -> bool:
 	lifetime = maxf(lifetime, payload.ricochet_range / maxf(speed, 1.0) + 0.1)
 	GameAudio.play_sfx(&"ricochet")
 	_mark_redirected()
+	_report_pixel(&"on_pixel_ricochet", global_position, false)
 	return true
+
+
+func _report_pixel(hook: StringName, point: Vector3, pierces: bool) -> void:
+	# Owned bullets only (see GUNSLINGER PIXEL STYLE); one call per real event.
+	if not pixel_style or skill_hooks == null or not is_instance_valid(skill_hooks) or not skill_hooks.has_method(hook):
+		return
+	if hook == &"on_pixel_contact":
+		skill_hooks.call(hook, point, direction, critical, pierces)
+	else:
+		skill_hooks.call(hook, point, direction)
 
 
 func _find_ricochet_target(from: Vector3) -> Node3D:

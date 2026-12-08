@@ -15,7 +15,8 @@ extends SceneTree
 #
 #   steady      ready cue only on false -> true (never while ready, never in
 #               pause), the consumed trigger plays ONE steady_shot instead of
-#               gun_shot, Hot Barrel alone keeps gun_shot, steady + hot = ONE
+#               gun_shot, Hot Barrel alone plays ONE gun_shot_hot instead of
+#               gun_shot (Gunslinger pixel package C1), steady + hot = ONE
 #               base report (gun group starts == 1), payload damage unchanged
 #   powder      first mark only (renewal, duplicate contact and a PAUSED
 #               contact are silent), clustered marks bundle per frame, a blast
@@ -431,26 +432,30 @@ func _test_steady() -> void:
 	# Plain trigger: the ordinary report.
 	fire(arena, Vector3.RIGHT)
 	check(played(&"gun_shot") == gun + 1 and played(&"steady_shot") == strong + 1, "an ordinary trigger plays gun_shot")
-	# Hot Barrel alone keeps its existing report (gun_shot at the hot pitch).
+	# Hot Barrel alone: its own hot report REPLACES gun_shot (Gunslinger pixel
+	# package C1; the same gun group), still exactly one report.
 	check(give(arena, &"long_barrel", 1), "Hot Barrel (Long Barrel) rank 1 applies")
 	var stats: WeaponStats = player.get_stats()
 	check(stats.hot_barrel_every > 0 and not bool(player.steady_ready), "Hot Barrel counts triggers; Steady Hand not ready")
 	player.hot_barrel_counter = stats.hot_barrel_every - 1
 	var salvos: int = player.hot_salvos
+	var hot_reports := played(&"gun_shot_hot")
 	fire(arena, Vector3.RIGHT)
-	check(int(player.hot_salvos) == salvos + 1 and played(&"gun_shot") == gun + 2 and played(&"steady_shot") == strong + 1,
-		"a hot salvo alone plays the existing gun_shot report once")
+	check(int(player.hot_salvos) == salvos + 1 and played(&"gun_shot_hot") == hot_reports + 1 and played(&"gun_shot") == gun + 1
+		and played(&"steady_shot") == strong + 1, "a hot salvo alone plays ONE gun_shot_hot and no gun_shot")
 	# Steady + hot: ONE base report (the stronger one), never two gunshots.
 	await physics(steps(1.1))
 	check(bool(player.steady_ready) and int(player.steady_ready_transitions) == transitions + 2,
 		"ready again (second false -> true transition)")
 	player.hot_barrel_counter = stats.hot_barrel_every - 1
 	var gun_before := played(&"gun_shot")
+	var hot_before := played(&"gun_shot_hot")
 	var strong_before := played(&"steady_shot")
 	captured.clear()
 	fire(arena, Vector3.RIGHT)
 	var salvo: AttackPayload = captured[0][0]
-	var reports := (played(&"gun_shot") - gun_before) + (played(&"steady_shot") - strong_before)
+	var reports := (played(&"gun_shot") - gun_before) + (played(&"gun_shot_hot") - hot_before) \
+		+ (played(&"steady_shot") - strong_before)
 	check(salvo.empowered and salvo.steady_bonus > 0.0 and int(player.hot_salvos) == salvos + 2, "a hot + steady trigger")
 	check(reports == 1 and played(&"steady_shot") == strong_before + 1,
 		"steady + hot starts exactly ONE base report (steady_shot), no duplicate gunshot (%d)" % reports)

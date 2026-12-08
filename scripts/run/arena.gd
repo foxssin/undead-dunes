@@ -891,6 +891,8 @@ func _enter_result() -> void:
 	player.combat_enabled = false
 	# The Ultimate closes for good (effect ended, burns/dashes cleared).
 	ultimates.cancel_for_result()
+	# Gunslinger pixel accents (muzzles, hits, sparks, blasts, foot ring) end.
+	combat.clear_attack_presentation()
 	for modal in _modals:
 		modal.cancel_for_result()
 	# No shard is collected or paid after the outcome (a lost run leaves its

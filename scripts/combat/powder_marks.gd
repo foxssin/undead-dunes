@@ -45,14 +45,20 @@ extends RefCounted
 # clear() (travel clean-up, secured finale) drops every mark, partial count,
 # queued explosion and visual of the old area without damage.
 #
-# VISUALS (no final art; readable placeholders)
-# A small orange ring floats above every marked enemy and a flat orange ring
-# flashes at an explosion. Both use SHARED immutable meshes/materials,
-# parented to the run's effect root (freed with it); at most MAX_MARKS ring
-# nodes and MAX_LIVE_BLASTS flash nodes exist. Every node has a unique name
+# VISUALS (pixel art: scripts/presentation/gunslinger_pixel_art.gd)
+# A small flat pixel reticle (amber ring, gold notches) floats above every
+# marked enemy, and the EXACT blast radius flashes as a pixel ground rim
+# (0.10 m cells, never beyond the radius) for BLAST_SECONDS, cooling in three
+# whole steps on THIS model's clock (advance() = PLAYING steps only; no
+# tween). Both use SHARED immutable meshes/materials, parented to the run's
+# effect root (freed with it); at most MAX_MARKS reticle nodes and
+# MAX_LIVE_BLASTS rim nodes exist. Every node has a unique name
 # ("PowderMark_<order>", "PowderBlast_<order>") and the metadata VISUAL_META
 # (MARK_KIND / BLAST_KIND); mark_visuals() / blast_visuals() list the nodes
 # this model OWNS (ownership is never inferred from a node name).
+# blast_shown(center, radius) is emitted with every RESOLVED explosion; the
+# CombatController's pixel renderer draws the 24 x 24 explosion flipbook and
+# its brief dark remnant from it (presentation only, no damage, no audio).
 #
 # AUDIO EVENTS (Character Skill Audio; this model names no autoload)
 #   mark_applied    emitted once when a target FIRST becomes marked (the same
@@ -67,9 +73,12 @@ extends RefCounted
 
 signal mark_applied
 signal blast_executed
+# Presentation only (see VISUALS): the resolved explosion's centre and radius.
+signal blast_shown(center: Vector3, radius: float)
 
 const DamageSource := preload("res://scripts/combat/damage_source.gd")
 const EffectQueries := preload("res://scripts/combat/effect_queries.gd")
+const GunslingerArt := preload("res://scripts/presentation/gunslinger_pixel_art.gd")
 
 const MARK_HITS := 3
 const MARK_SECONDS := 4.0
@@ -80,15 +89,18 @@ const MAX_EXPLOSIONS_PER_STEP := 4
 const MAX_TARGETS := 24
 const MAX_VERTICAL_GAP := 1.5
 const MAX_LIVE_BLASTS := 8
-const BLAST_SECONDS := 0.22
+const BLAST_SECONDS := 0.25
 const MARK_COLOR := Color(1.0, 0.55, 0.1)
 const BLAST_COLOR := Color(1.0, 0.62, 0.15, 0.85)
 const VISUAL_META := &"skill_effect"
 const MARK_KIND := &"powder_mark"
 const BLAST_KIND := &"powder_blast"
+const BLAST_AGE_META := &"powder_blast_age"
+const BLAST_RADIUS_META := &"powder_blast_radius"
+const BLAST_LIFT := 0.05
 
-static var _mark_mesh: TorusMesh
-static var _blast_mesh: TorusMesh
+static var _mark_mesh: PlaneMesh
+static var _blast_mesh: PlaneMesh
 
 var queries := EffectQueries.new()
 # target instance id -> {"attacks": PackedInt64Array, "order": int}
@@ -265,7 +277,7 @@ func advance(delta: float, effect_root: Node, flow: RunFlow) -> void:
 	# One PLAYING physics step: age/prune marks, then at most
 	# MAX_EXPLOSIONS_PER_STEP explosions.
 	var step := maxf(delta, 0.0)
-	_prune_blasts()
+	_age_blasts(step)
 	for id: int in _marks.keys():
 		var mark: Dictionary = _marks[id]
 		var node := instance_from_id(id) as Node3D
@@ -305,6 +317,7 @@ func _explode(blast: Dictionary, effect_root: Node) -> void:
 	var radius := float(blast["radius"])
 	var damage := float(blast["damage"])
 	_flash(effect_root, center, radius)
+	blast_shown.emit(center, radius)
 	if space == null or damage <= 0.0:
 		return
 	var eye := center + Vector3.UP * 0.9
@@ -403,51 +416,52 @@ func _flash(effect_root: Node, center: Vector3, radius: float) -> void:
 	var ring := MeshInstance3D.new()
 	ring.name = "PowderBlast_%d" % _next_order()
 	ring.set_meta(VISUAL_META, BLAST_KIND)
+	ring.set_meta(BLAST_AGE_META, 0.0)
+	ring.set_meta(BLAST_RADIUS_META, radius)
 	ring.mesh = shared_blast_mesh()
 	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# The REAL radius at once, in whole 0.10 m cells (no growing scale).
+	ring.material_override = GunslingerArt.rim_material(radius, 0)
 	effect_root.add_child(ring)
-	ring.global_position = center + Vector3.UP * 0.08
-	# The unit ring (outer radius 1) is scaled to the REAL blast radius.
-	ring.scale = Vector3(radius, 1.0, radius) * 0.6
+	ring.global_position = center + Vector3.UP * BLAST_LIFT
+	# The unit plane (2 x 2 m) covers the rim texture's whole cell grid.
+	var extent := GunslingerArt.rim_extent(radius)
+	ring.scale = Vector3(extent, 1.0, extent)
 	_blasts.append(ring)
-	# Node-bound tween: pauses with the tree, dies with the effect root.
-	var tween := ring.create_tween()
-	tween.tween_property(ring, "scale", Vector3(radius, 1.0, radius), BLAST_SECONDS)
-	tween.tween_callback(ring.queue_free)
 
 
-func _prune_blasts() -> void:
+func _age_blasts(step: float) -> void:
+	# The rims age only with PLAYING steps (see VISUALS): three cooling stages,
+	# then freed. Entries freed elsewhere (effect-root clean-up) are dropped.
 	for index in range(_blasts.size() - 1, -1, -1):
 		var entry: Variant = _blasts[index]
 		if not is_instance_valid(entry) or (entry as Node).is_queued_for_deletion():
 			_blasts.remove_at(index)
+			continue
+		var ring := entry as MeshInstance3D
+		var age := float(ring.get_meta(BLAST_AGE_META, 0.0)) + step
+		if age >= BLAST_SECONDS:
+			ring.queue_free()
+			_blasts.remove_at(index)
+			continue
+		ring.set_meta(BLAST_AGE_META, age)
+		ring.material_override = GunslingerArt.rim_material(float(ring.get_meta(BLAST_RADIUS_META, 1.0)),
+			GunslingerArt.rim_stage(age, BLAST_SECONDS))
 
 
-static func shared_mark_mesh() -> TorusMesh:
+static func shared_mark_mesh() -> PlaneMesh:
+	# The flat pixel reticle above a marked target (11 x 11 texels, 0.055 m).
 	if _mark_mesh == null:
-		_mark_mesh = TorusMesh.new()
-		_mark_mesh.inner_radius = 0.16
-		_mark_mesh.outer_radius = 0.26
-		_mark_mesh.rings = 12
-		_mark_mesh.ring_segments = 6
-		var material := StandardMaterial3D.new()
-		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		material.albedo_color = MARK_COLOR
-		material.no_depth_test = true
-		_mark_mesh.material = material
+		_mark_mesh = PlaneMesh.new()
+		_mark_mesh.size = Vector2.ONE * float(GunslingerArt.MARK_TEXELS) * GunslingerArt.PIXEL_SIZE
+		_mark_mesh.material = GunslingerArt.mark_material()
 	return _mark_mesh
 
 
-static func shared_blast_mesh() -> TorusMesh:
+static func shared_blast_mesh() -> PlaneMesh:
+	# A unit plane (half width 1 m); each rim node scales it to its cell grid
+	# and wears the shared rim material of its real radius and stage.
 	if _blast_mesh == null:
-		_blast_mesh = TorusMesh.new()
-		_blast_mesh.inner_radius = 0.86
-		_blast_mesh.outer_radius = 1.0
-		_blast_mesh.rings = 32
-		_blast_mesh.ring_segments = 4
-		var material := StandardMaterial3D.new()
-		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		material.albedo_color = BLAST_COLOR
-		_blast_mesh.material = material
+		_blast_mesh = PlaneMesh.new()
+		_blast_mesh.size = Vector2(2.0, 2.0)
 	return _blast_mesh

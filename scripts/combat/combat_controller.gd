@@ -43,6 +43,18 @@ extends Node
 #     Path extensions, renewals, enqueues, overflows and refused drops report
 #     nothing. Audio never changes damage, timing, caps or procs; the router
 #     is cleared with the area and the secured finale like the models.
+#   - GUNSLINGER PIXEL FX (pixel_fx, scripts/presentation/gunslinger_pixel_fx.gd;
+#     presentation only, silent): its child renderer. Fed with
+#       owned bullets   spawn_bullet registers every ACCEPTED owned bullet
+#       muzzle          Player.trigger_fired of an owned trigger, only when
+#                       that trigger's attack id had >= 1 accepted bullet
+#                       (one per trigger, never per pellet; a capped or
+#                       refused trigger shows none)
+#       hits / sparks   bullet.gd on_pixel_contact / on_pixel_ricochet (REAL
+#                       contacts and redirects of owned bullets)
+#       blasts          PowderMarks.blast_shown (a RESOLVED explosion)
+#     advanced with the PLAYING physics step (advance_effects) and cleared
+#     with the area, the secured finale and the run result.
 # DOES NOT OWN
 #   - flow transitions (it only reads RunFlow) and the run result: an accepted
 #     hit is reported through hit_accepted; the Arena interrupts channels and
@@ -74,6 +86,8 @@ const PowderMarks := preload("res://scripts/combat/powder_marks.gd")
 const ShrapnelField := preload("res://scripts/combat/shrapnel_field.gd")
 const BloodTrail := preload("res://scripts/combat/blood_trail.gd")
 const SkillAudio := preload("res://scripts/audio/character_skill_audio.gd")
+const GunslingerArt := preload("res://scripts/presentation/gunslinger_pixel_art.gd")
+const GunslingerFx := preload("res://scripts/presentation/gunslinger_pixel_fx.gd")
 # Absolute bound on live projectiles. Normal play stays far below it (a maxed
 # pistol fan peaks near 100); it only guards against runaway data.
 const MAX_LIVE_BULLETS := 256
@@ -126,12 +140,17 @@ var mastery_direct_hits: int = 0
 var direct_hit_sink: Callable = Callable()
 var titan_bonus_hits: int = 0
 var titan_only_hits: int = 0
+# Gunslinger pixel presentation (see the header); null before setup().
+var pixel_fx: GunslingerFx = null
+# Attack id of the latest trigger with an ACCEPTED bullet (muzzle gate).
+var _accepted_attack_id: int = 0
 
 
 func _init() -> void:
 	skill_audio.sink = GameAudio.play_sfx
 	powder_marks.mark_applied.connect(_on_powder_mark_applied)
 	powder_marks.blast_executed.connect(_on_powder_blast_executed)
+	powder_marks.blast_shown.connect(_on_powder_blast_shown)
 	shrapnel.shard_dropped.connect(_on_shard_dropped)
 	shrapnel.shard_struck.connect(_on_shard_struck)
 	blood_trail.trail_activated.connect(_on_trail_activated)
@@ -151,6 +170,12 @@ func setup(run_flow: RunFlow, state: RunState, actor: Node3D, enemy_root: Node3D
 	player.melee_requested.connect(perform_melee)
 	if player.has_signal(&"dash_step"):
 		player.connect(&"dash_step", on_dash_step)
+	pixel_fx = GunslingerFx.new()
+	pixel_fx.name = "GunslingerPixelFx"
+	add_child(pixel_fx)
+	pixel_fx.setup(player)
+	if player.has_signal(&"trigger_fired"):
+		player.connect(&"trigger_fired", _on_trigger_fired)
 
 
 func track_enemy(enemy: Node3D) -> void:
@@ -185,6 +210,10 @@ func spawn_bullet(origin: Vector3, direction: Vector3, payload: AttackPayload, c
 	bullets.add_child(bullet)
 	bullet.global_position = origin
 	bullets_spawned += 1
+	if payload != null:
+		_accepted_attack_id = payload.attack_id
+	if pixel_fx != null and bool(bullet.pixel_style):
+		pixel_fx.track_projectile(bullet)
 
 
 func perform_melee(origin: Vector3, direction: Vector3, payload: AttackPayload, critical: bool) -> void:
@@ -312,6 +341,8 @@ func advance_effects(delta: float) -> void:
 	# then the Character Skill Expansion effects (marks and at most four
 	# explosions, shard queries, trail queries). Each re-checks the flow
 	# between damaging events, so a kill that opens a choice stops the rest.
+	if pixel_fx != null:
+		pixel_fx.advance(delta)
 	var transfers_before := bleed_spread.transfers
 	bleed_spread.advance(delta, enemies, effects)
 	if bleed_spread.transfers > transfers_before:
@@ -333,6 +364,14 @@ func cancel_pending_effects() -> void:
 	shrapnel.clear()
 	blood_trail.clear()
 	skill_audio.clear()
+	clear_attack_presentation()
+
+
+func clear_attack_presentation() -> void:
+	# Secured finale, area travel and the run result (Arena._enter_result):
+	# every Gunslinger muzzle, hit, spark, blast and the foot ring end now.
+	if pixel_fx != null:
+		pixel_fx.clear()
 
 
 # ------------------------------------------------ character skill audio --
@@ -346,6 +385,35 @@ func _on_powder_mark_applied() -> void:
 
 func _on_powder_blast_executed() -> void:
 	skill_audio.report(SkillAudio.POWDER_BLAST, Engine.get_physics_frames(), flow)
+
+
+func _on_powder_blast_shown(center: Vector3, radius: float) -> void:
+	# A RESOLVED explosion (PowderMarks._explode): its pixel flipbook.
+	if pixel_fx != null:
+		pixel_fx.spawn_blast(center, radius)
+
+
+# --------------------------------------------------- gunslinger pixel fx --
+
+func _on_trigger_fired(origin: Vector3, direction: Vector3, payload: AttackPayload) -> void:
+	# One muzzle per ACCEPTED owned trigger (see the header).
+	if pixel_fx == null or payload == null or not flow.is_playing() or not GunslingerArt.owns(payload):
+		return
+	if payload.attack_id <= 0 or payload.attack_id != _accepted_attack_id:
+		return
+	pixel_fx.spawn_muzzle(origin, direction, payload)
+
+
+func on_pixel_contact(point: Vector3, direction: Vector3, critical: bool, pierces: bool) -> void:
+	# bullet.gd: one REAL direct contact of an owned bullet (after its damage).
+	if pixel_fx != null and flow.accepts_same_frame_events() and not flow.secured:
+		pixel_fx.spawn_hit(point, direction, critical, pierces)
+
+
+func on_pixel_ricochet(point: Vector3, direction: Vector3) -> void:
+	# bullet.gd: one REAL redirect of an owned bullet (new direction).
+	if pixel_fx != null and flow.accepts_same_frame_events() and not flow.secured:
+		pixel_fx.spawn_spark(point, direction)
 
 
 func _on_shard_dropped(attack_id: int) -> void:
@@ -527,6 +595,8 @@ func clear_transient_actors(keep: Node3D) -> Vector2i:
 	blood_trail.clear()
 	# The audio router forgets the old area's frame stamps and trigger ids.
 	skill_audio.clear()
+	# No muzzle, hit, spark, blast or ring of the old area survives.
+	clear_attack_presentation()
 	for enemy in enemies.get_children():
 		if enemy == keep:
 			continue
