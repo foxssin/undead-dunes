@@ -1,5 +1,26 @@
 # Tests
 
+## Pursuer Pixel (Gravebound Pursuer Grave Cleave / Death Furrow / Burial Ring VFX + SFX, Paket E4)
+
+Three suites cover `scripts/presentation/pursuer_pixel_art.gd`, `pursuer_hazard_view.gd`, the exact id + kind + style opt-in in `scripts/hazards/infectious_puddle.gd` (`pursuer_cleave` + SECTOR + BLADE, `pursuer_furrow` + LANE + BONES, `pursuer_ring` + ARC + BONES only) and the re-layered cues `pursuer_warning`, `pursuer_emerge`, `pursuer_burrow`, `pursuer_cleave_tell`, `pursuer_cleave`, `pursuer_furrow_tell`, `pursuer_furrow_erupt`, `pursuer_ring_tell`, `pursuer_ring_erupt`, `pursuer_phase2` (`pursuer_death` untouched). Shared staging lives in `tests/support/pursuer_fixture.gd`: the real BossDirector hunter slot of Desert Dunes Endless (schedule clock moved to just before 900 s, real warning and spawn), `debug_next_pattern` at legal ranges with the screen gate forced on, the cooldown zeroed and the on-screen clock aligned, phase 2 by one real attributed hit, a bounded room through the boss's own `set_arena_bounds()`. Same lease, SHA-256, section and exit-code conventions as the E2 / E3 suites. `--out` must be an absolute folder outside the project.
+
+```
+<godot_console.exe> --headless --path . --audio-driver Dummy --max-fps 60 --script res://tests/regression/pursuer_pixel.gd
+<godot_console.exe> --path . --audio-driver Dummy --fixed-fps 60 --max-fps 60 --script res://tests/visual/pursuer_pixel_visual.gd -- --out=<absolute folder>
+<godot_console.exe> --path . --audio-driver Dummy --fixed-fps 60 --max-fps 60 --rendering-method gl_compatibility --script res://tests/visual/pursuer_pixel_visual.gd -- --out=<other absolute folder>
+<godot_console.exe> --headless --path . --audio-driver Dummy --max-fps 60 --script res://tests/audio/pursuer_pixel_audio.gd -- --out=<absolute folder>
+```
+
+Headless functional / audio runs use `--max-fps 60` ONLY (`--fixed-fps` disables real-time sync and breaks GameAudio's wall-clock cue admission); the GPU visual run keeps `--fixed-fps 60 --max-fps 60` for its step audit.
+
+| Suite | Sections (minimum checks) | Summary |
+|---|---|---|
+| `regression/pursuer_pixel.gd` (headless-safe; CPU state only) | art 11, identity 3, cleave 9, furrow 9, ring 9, phase2 5, lifecycle 12, ab 4, stress 6 (+1 teardown) | `PURSUER PIXEL checks=N failures=0 sections=9/9` |
+| `visual/pursuer_pixel_visual.gd` (**real renderer required**; headless prints `UNSUPPORTED` and fails) | cleave 20, furrow 28, ring 22, combo 10, combined 10, sequence 4, farorigin 9, load 6 (+ size / mapping checks per capture, + the second check of every proof). Step audit on the hunter's physics clock (`fight_time`), `Arena.elapsed_time` AND every live piece's HazardField `age`. Slot-hidden ground proofs per piece (rim cells from the CPU depth mirror changed into a violet danger tone, or not in the harmless fade; every changed pixel inside the EXACT piece incl. its clip rect), gap-corridor / free-annulus proof with every ring ground hidden, wall proof past a bounded room, read-back atlas proofs (sickle / spike / rib) with depth-aware actor occlusion and real HUD masks, far origin via a real leash relocation, 30 s load staging one real cleave, furrow and ring, phase 2 and one real combo | `PURSUER PIXEL VISUAL captures=N checks=N failures=0 sections=8/8` |
+| `audio/pursuer_pixel_audio.gd` | catalog 22, pcm 77, arena 14, pool 2, export 18 (+2 teardown). Exactly 10 one-shots + 2 mixes + `manifest.json`, written only to `--out` | `PURSUER PIXEL AUDIO files=12 CHECKS=N FAILURES=0 sections=5/5` |
+
+No existing test was edited for Paket E4. Overflow diagnostics: `PursuerHazardView.anchors_dropped()` counts planned anchors beyond the kind's cap before the clamp (lane / arc) plus anchors refused by the clearance probes; placement and visuals are unchanged. Numeric checks are not a listening or visual approval.
+
 ## Saint Pixel (Thirsting Saint reflections / Mirror Lunge / Weeping Pools VFX + SFX, Paket E3)
 
 Three suites cover `scripts/presentation/saint_pixel_art.gd`, `saint_pixel_fx.gd`, `saint_pool_view.gd`, the identity-gated hooks in `scripts/enemies/thirsting_saint.gd`, the `saint_pool`-only opt-in in `scripts/hazards/infectious_puddle.gd`, the group clear in `combat_controller.gd` and the re-layered cues `saint_warning`, `saint_emerge`, `saint_burrow`, `saint_reflection`, `saint_lunge_tell`, `saint_lunge`, `saint_pools_tell`, `saint_pool_burst`. Shared staging lives in `tests/support/saint_fixture.gd`: an arena with `debug_fixture = true`, the accepted debug entries `insight 3` + `saint_summon` (real offer / claim, real BossDirector spawn) and `saint_attack` (`debug_next_pattern`, legal ranges only). Same lease, SHA-256, section and exit-code conventions as the E2 suites. `--out` must be an absolute folder outside the project.
