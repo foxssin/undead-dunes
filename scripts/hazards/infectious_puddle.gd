@@ -50,6 +50,13 @@ const MAX_SPIKES := 10
 # Share of a QUAKE piece's own warning after which its slabs tremble.
 const QUAKE_TREMOR_FROM := 0.6
 const SharedGeometry := preload("res://scripts/presentation/shared_geometry.gd")
+# PIXEL-ART HAZARDS (presentation only): circle hazards whose id has a style in
+# HazardPixelArt.STYLE_BY_ID (boss_slam, boss_pulse, infectious_puddle) get one
+# HazardPixelView child instead of the smooth disc/ring/bubbles below. It is
+# driven from _update_visual() with the same phase clock, so contact, phases,
+# eviction and caps are untouched. Every other id keeps the code below as is.
+const PixelArt := preload("res://scripts/hazards/hazard_pixel_art.gd")
+const PixelView := preload("res://scripts/hazards/hazard_pixel_view.gd")
 
 var definition: HazardDefinition
 var shape: HazardShape = null
@@ -68,6 +75,7 @@ var _disc_material: StandardMaterial3D
 var _ring_material: StandardMaterial3D
 var _bubbles: Array[MeshInstance3D] = []
 var _spikes: Array[MeshInstance3D] = []
+var _pixel_view: PixelView = null
 
 
 func configure(source: HazardDefinition, order: int, hazard_shape: HazardShape = null) -> void:
@@ -163,7 +171,28 @@ func evict() -> void:
 
 # ------------------------------------------------------------------ visuals --
 
+func get_pixel_view() -> PixelView:
+	# The pixel-art presentation, or null for the original smooth visuals.
+	return _pixel_view
+
+
+func mark_ambient_pop() -> void:
+	# HazardField calls this only after GameAudio ACCEPTED the field-wide
+	# ambient cue chosen from this hazard (presentation only, see
+	# HazardPixelView AMBIENT POP); a no-op for every other look.
+	if _pixel_view == null or phase != Phase.ACTIVE:
+		return
+	_pixel_view.mark_ambient_pop(age)
+	_update_visual()
+
+
 func _build_visual() -> void:
+	if shape == null and PixelArt.style_for(definition.id) != PixelArt.Style.NONE:
+		_pixel_view = PixelView.new()
+		_pixel_view.name = "PixelHazard"
+		_pixel_view.setup(definition, spawn_order)
+		add_child(_pixel_view)
+		return
 	# Private, unshaded, translucent materials (freed with this node).
 	var color := definition.color
 	_disc_material = _make_material(Color(color.r, color.g, color.b, 0.5))
@@ -327,6 +356,9 @@ func _set_spikes(value: bool, rise: float) -> void:
 
 func _update_visual() -> void:
 	# Derived from phase and phase_time only, so it freezes with the run.
+	if _pixel_view != null:
+		_pixel_view.apply(int(phase), phase_time, age, definition.warning_seconds, _fade_seconds, evicted)
+		return
 	if _disc == null:
 		return
 	if shape != null:

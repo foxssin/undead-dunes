@@ -27,9 +27,10 @@ extends RefCounted
 #                 may only steal a voice of <= priority
 #   steal_pool    optional, default true. false: when all 16 voices are busy
 #                 the request is dropped instead of stealing ANY other voice
-#                 (decorative Character Skill layers: they only ever take a
-#                 FREE voice, so they can never evict a weapon, UI or warning
-#                 voice; those may still steal the decorative voices)
+#                 (decorative Character Skill layers and the puddle_bubble
+#                 ambient: they only ever take a FREE voice, so they can never
+#                 evict a weapon, UI or warning voice; those may still steal
+#                 the decorative voices)
 #   gameplay      true for sounds that belong to a run; GameAudio stops them
 #                 when a new arena or the title screen opens
 #   layers        RetroSynth layer dictionaries (see retro_synth.gd)
@@ -829,27 +830,36 @@ const SFX := {
 		],
 	},
 	&"puddle_hiss": {
-		# Puddle turns ACTIVE (one per puddle): an acid hiss opening up from a
-		# low to a high cutoff with three small rising bubble pops.
+		# Puddle turns ACTIVE (one per puddle, LAVA/POISON PIXEL pass): a wet
+		# acid hiss whose low-pass opens fast, a fine short-mode sizzle on top
+		# and two wet rising bloops. Clearly later and thinner than the
+		# bloated_death body burst that started the warning.
 		"volume_db": -14.0, "pitch_jitter": 0.06, "group": &"hazard", "max_voices": 2,
 		"min_interval": 0.15, "steal": false, "priority": 0, "gameplay": true,
 		"layers": [
-			{"wave": "noise", "f0": 22050.0, "lp0": 1200.0, "lp1": 6000.0, "len": 0.4, "vol": 0.6, "attack": 0.05, "release": 0.15},
-			{"wave": "pulse", "duty": 0.25, "f0": 300.0, "f1": 620.0, "at": 0.05, "len": 0.05, "vol": 0.25, "release": 0.015},
-			{"wave": "pulse", "duty": 0.25, "f0": 360.0, "f1": 760.0, "at": 0.17, "len": 0.05, "vol": 0.22, "release": 0.015},
-			{"wave": "pulse", "duty": 0.25, "f0": 280.0, "f1": 580.0, "at": 0.29, "len": 0.05, "vol": 0.2, "release": 0.015},
+			{"wave": "noise", "f0": 22050.0, "lp0": 900.0, "lp1": 5200.0, "len": 0.36, "vol": 0.6, "attack": 0.02, "release": 0.16, "seed": 0x3A51},
+			{"wave": "noise", "short": true, "f0": 15000.0, "f1": 11000.0, "at": 0.03, "len": 0.24, "vol": 0.1, "attack": 0.03, "release": 0.12},
+			{"wave": "triangle", "f0": 170.0, "f1": 430.0, "at": 0.06, "len": 0.07, "vol": 0.4, "attack": 0.004, "release": 0.02},
+			{"wave": "triangle", "f0": 210.0, "f1": 520.0, "at": 0.2, "len": 0.06, "vol": 0.32, "attack": 0.004, "release": 0.02},
+			{"wave": "noise", "f0": 6000.0, "at": 0.26, "len": 0.015, "vol": 0.18, "decay": 120.0, "attack": 0.001},
 		],
 	},
 	&"puddle_bubble": {
-		# Quiet ambient "bloop-bloop". HazardField plays at most one per
-		# ambient_interval (1.6 s) for ALL puddles together, only while one is
-		# active near the player; one voice, 0.8 s throttle as a safety net.
+		# Quiet ambient "bloop ... pop, bloop ... pop" (LAVA/POISON PIXEL pass).
+		# HazardField plays at most one per ambient_interval (1.6 s) for ALL
+		# puddles together, only while one is active near the player; one
+		# voice, 0.8 s throttle as a safety net. The two bloops start at 0.0
+		# and 0.16 s, the offsets HazardPixelView.FEATURED_POP_SECONDS uses for
+		# the two visible pops of an ACCEPTED cue. Decorative: steal_pool =
+		# false, it only ever takes a free voice.
 		"volume_db": -21.0, "pitch_jitter": 0.12, "group": &"hazard_ambient", "max_voices": 1,
-		"min_interval": 0.8, "steal": false, "priority": 0, "gameplay": true,
+		"min_interval": 0.8, "steal": false, "priority": 0, "steal_pool": false, "gameplay": true,
 		"layers": [
-			{"wave": "triangle", "f0": 210.0, "f1": 470.0, "at": 0.0, "len": 0.07, "vol": 0.6, "attack": 0.004, "release": 0.02},
-			{"wave": "triangle", "f0": 260.0, "f1": 560.0, "at": 0.16, "len": 0.06, "vol": 0.5, "attack": 0.004, "release": 0.02},
-			{"wave": "noise", "f0": 22050.0, "lp0": 500.0, "lp1": 300.0, "len": 0.25, "vol": 0.15, "attack": 0.03, "release": 0.08, "seed": 0x6E19},
+			{"wave": "triangle", "f0": 160.0, "f1": 430.0, "at": 0.0, "len": 0.075, "vol": 0.6, "attack": 0.004, "release": 0.02},
+			{"wave": "noise", "f0": 7000.0, "at": 0.07, "len": 0.014, "vol": 0.2, "decay": 140.0, "attack": 0.001},
+			{"wave": "triangle", "f0": 200.0, "f1": 520.0, "at": 0.16, "len": 0.065, "vol": 0.5, "attack": 0.004, "release": 0.02},
+			{"wave": "noise", "f0": 8000.0, "at": 0.222, "len": 0.012, "vol": 0.16, "decay": 150.0, "attack": 0.001},
+			{"wave": "noise", "f0": 22050.0, "lp0": 450.0, "lp1": 260.0, "len": 0.27, "vol": 0.12, "attack": 0.03, "release": 0.09, "seed": 0x6E19},
 		],
 	},
 
@@ -911,14 +921,20 @@ const SFX := {
 		],
 	},
 	&"boss_slam_windup": {
-		# SLAM telegraph (one per windup): a straining groan rising for 1 s
-		# under a metallic rattle that thickens towards the impact.
+		# SLAM telegraph (one per windup, LAVA/POISON PIXEL pass): a rising
+		# underground rumble (filtered noise opening up over a slow sub swell),
+		# a strained low growl and four dry crust cracks that come faster
+		# towards the eruption. It ends by 1.02 s, before the 1.1 s warning.
 		"volume_db": -9.0, "group": &"boss_tell", "max_voices": 1, "min_interval": 0.3,
 		"steal": true, "priority": 1, "gameplay": true,
 		"layers": [
-			{"wave": "pulse", "duty": 0.25, "f0": 90.0, "f1": 160.0, "len": 1.0, "vol": 0.45, "vib_rate": 9.0, "vib_depth": 0.06, "attack": 0.08, "release": 0.1},
-			{"wave": "triangle", "f0": 55.0, "f1": 80.0, "len": 1.0, "vol": 0.45, "attack": 0.1, "release": 0.1},
-			{"wave": "noise", "short": true, "f0": 9000.0, "f1": 14000.0, "at": 0.3, "len": 0.7, "vol": 0.1, "attack": 0.2, "release": 0.1},
+			{"wave": "noise", "f0": 22050.0, "lp0": 180.0, "lp1": 950.0, "len": 1.0, "vol": 0.6, "attack": 0.25, "release": 0.08, "seed": 0x2C47},
+			{"wave": "triangle", "f0": 42.0, "f1": 68.0, "len": 1.0, "vol": 0.55, "attack": 0.3, "release": 0.08, "vib_rate": 6.0, "vib_depth": 0.04},
+			{"wave": "pulse", "duty": 0.25, "f0": 72.0, "f1": 118.0, "at": 0.15, "len": 0.85, "vol": 0.22, "vib_rate": 11.0, "vib_depth": 0.07, "attack": 0.2, "release": 0.08},
+			{"wave": "noise", "f0": 11000.0, "at": 0.38, "len": 0.03, "vol": 0.22, "decay": 110.0, "attack": 0.001},
+			{"wave": "noise", "f0": 10000.0, "at": 0.62, "len": 0.03, "vol": 0.28, "decay": 110.0, "attack": 0.001},
+			{"wave": "noise", "f0": 12000.0, "at": 0.8, "len": 0.03, "vol": 0.32, "decay": 110.0, "attack": 0.001},
+			{"wave": "noise", "f0": 11000.0, "at": 0.92, "len": 0.03, "vol": 0.36, "decay": 110.0, "attack": 0.001},
 		],
 	},
 	&"boss_charge": {
@@ -932,27 +948,39 @@ const SFX := {
 		],
 	},
 	&"boss_slam": {
-		# The slam impact as the centre disc fires: a noise crack, a falling
-		# sub drop, a buzzing body and a settling cloud of sand.
+		# The slam erupts as the centre disc fires (played ONCE by the boss on
+		# ATTACK entry; the boss_slam hazard itself has no activation cue, LAVA/
+		# POISON PIXEL pass): a dry crust crack, bass pressure (a falling sub
+		# triangle and a decaying square body), a hot noisy eruption whose
+		# low-pass opens and closes again, and a quiet falling settle as the
+		# column sinks.
 		"volume_db": -7.0, "pitch_jitter": 0.03, "group": &"boss_attack", "max_voices": 2, "min_interval": 0.1,
 		"steal": true, "priority": 1, "gameplay": true,
 		"layers": [
-			{"wave": "noise", "f0": 9000.0, "len": 0.5, "vol": 0.8, "decay": 9.0, "attack": 0.001, "release": 0.1},
-			{"wave": "triangle", "f0": 120.0, "f1": 30.0, "len": 0.6, "vol": 0.8, "attack": 0.001, "release": 0.15},
-			{"wave": "pulse", "duty": 0.5, "f0": 85.0, "f1": 35.0, "len": 0.45, "vol": 0.45, "decay": 4.0, "attack": 0.001, "release": 0.1},
-			{"wave": "noise", "f0": 22050.0, "lp0": 1800.0, "lp1": 200.0, "at": 0.08, "len": 0.8, "vol": 0.4, "attack": 0.02, "release": 0.3, "seed": 0x33C1},
+			{"wave": "noise", "f0": 12000.0, "len": 0.05, "vol": 0.7, "decay": 70.0, "attack": 0.001},
+			{"wave": "noise", "short": true, "f0": 4200.0, "at": 0.008, "len": 0.04, "vol": 0.25, "decay": 60.0, "attack": 0.001},
+			{"wave": "triangle", "f0": 110.0, "f1": 32.0, "len": 0.62, "vol": 0.85, "attack": 0.002, "release": 0.16},
+			{"wave": "pulse", "duty": 0.5, "f0": 70.0, "f1": 38.0, "at": 0.01, "len": 0.42, "vol": 0.35, "decay": 5.0, "attack": 0.002, "release": 0.1},
+			{"wave": "noise", "f0": 22050.0, "lp0": 900.0, "lp1": 5200.0, "at": 0.02, "len": 0.22, "vol": 0.55, "attack": 0.01, "release": 0.04, "seed": 0x33C1},
+			{"wave": "noise", "f0": 22050.0, "lp0": 4600.0, "lp1": 700.0, "at": 0.22, "len": 0.48, "vol": 0.42, "attack": 0.01, "release": 0.2, "seed": 0x51A7},
+			{"wave": "noise", "f0": 22050.0, "lp0": 700.0, "lp1": 160.0, "at": 0.62, "len": 0.38, "vol": 0.18, "attack": 0.04, "release": 0.2, "seed": 0x1F3D},
 		],
 	},
 	&"boss_pulse": {
-		# The ring discs fire (HazardField requests one per disc on activation;
-		# this group's single voice and 0.15 s throttle merge the six
-		# simultaneous discs into ONE thud).
+		# The six ring columns erupt (HazardField requests one per disc on
+		# activation; this group's single voice and 0.15 s throttle merge the
+		# six simultaneous discs into ONE cue, never six bass hits). LAVA/
+		# POISON PIXEL pass: a shorter, lighter, higher eruption than the
+		# slam - a small crack, a mid body without a sub drop and a quick
+		# opening hiss.
 		"volume_db": -11.0, "pitch_jitter": 0.05, "group": &"boss_pulse", "max_voices": 1, "min_interval": 0.15,
 		"steal": false, "priority": 1, "gameplay": true,
 		"layers": [
-			{"wave": "triangle", "f0": 150.0, "f1": 50.0, "len": 0.22, "vol": 0.7, "attack": 0.002, "release": 0.05},
-			{"wave": "noise", "f0": 22050.0, "lp0": 1600.0, "lp1": 300.0, "len": 0.3, "vol": 0.5, "attack": 0.004, "release": 0.12, "seed": 0x4D2A},
-			{"wave": "pulse", "duty": 0.25, "f0": 420.0, "f1": 160.0, "len": 0.12, "vol": 0.2, "attack": 0.002, "release": 0.03},
+			{"wave": "noise", "f0": 12000.0, "len": 0.035, "vol": 0.5, "decay": 90.0, "attack": 0.001},
+			{"wave": "triangle", "f0": 190.0, "f1": 85.0, "len": 0.16, "vol": 0.6, "attack": 0.002, "release": 0.04},
+			{"wave": "noise", "f0": 22050.0, "lp0": 1400.0, "lp1": 4800.0, "at": 0.01, "len": 0.12, "vol": 0.45, "attack": 0.008, "release": 0.03, "seed": 0x4D2A},
+			{"wave": "noise", "f0": 22050.0, "lp0": 4000.0, "lp1": 900.0, "at": 0.12, "len": 0.18, "vol": 0.3, "attack": 0.01, "release": 0.1, "seed": 0x2E61},
+			{"wave": "pulse", "duty": 0.125, "f0": 640.0, "f1": 300.0, "at": 0.005, "len": 0.08, "vol": 0.14, "attack": 0.002, "release": 0.03},
 		],
 	},
 	# ---- Abomination Escalation: the GRAVE QUAKE (stage >= 2 only) ----

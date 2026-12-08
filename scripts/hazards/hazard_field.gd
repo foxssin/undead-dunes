@@ -61,6 +61,15 @@ extends Node3D
 #   ambient     at most one ambient_sound per ambient_interval for the WHOLE
 #               field, only while an active hazard is near the player
 # Both are gameplay sounds throttled per group in sound_bank.gd.
+#   stale       a single long frame can carry a hazard from WARNING through
+#               its whole ACTIVE phase into FADING; its activation cue would
+#               then announce an eruption that is already over, so it is
+#               skipped (counted in stale_activation_skips). activation_cues
+#               still counts every activation.
+#   pop sync    presentation only: when GameAudio ACCEPTS the ambient cue
+#               (play_sfx() returns true) the hazard it was chosen from shows
+#               one featured bubble pop (mark_ambient_pop()). A throttled or
+#               dropped cue shows nothing extra; no timing depends on it.
 # ---------------------------------------------------------------------------
 
 const PUDDLE_SCRIPT := preload("res://scripts/hazards/infectious_puddle.gd")
@@ -91,6 +100,8 @@ var hazards_removed_at_node_cap: int = 0
 var activation_cues: int = 0
 var ambient_cues: int = 0
 var shaped_requests: int = 0
+var stale_activation_skips: int = 0
+var ambient_pops_synced: int = 0
 
 
 func request_hazard(definition: HazardDefinition, position_value: Vector3, source_id: int = 0,
@@ -193,13 +204,17 @@ func advance(delta: float) -> void:
 		return
 	var ambient_sound: StringName = &""
 	var ambient_interval := 1.6
+	var ambient_source: Node3D = null
 	for hazard in get_children():
 		if hazard.is_queued_for_deletion():
 			continue
 		var event: StringName = hazard.advance(delta)
 		if event == PUDDLE_SCRIPT.EVENT_ACTIVATED:
 			activation_cues += 1
-			GameAudio.play_sfx(hazard.definition.activation_sound)
+			if hazard.is_active():
+				GameAudio.play_sfx(hazard.definition.activation_sound)
+			else:
+				stale_activation_skips += 1
 		elif event == PUDDLE_SCRIPT.EVENT_DONE:
 			remove_child(hazard)
 			hazard.queue_free()
@@ -208,11 +223,14 @@ func advance(delta: float) -> void:
 		if ambient_sound == &"" and hazard.is_active() and _is_near_player(hazard):
 			ambient_sound = hazard.definition.ambient_sound
 			ambient_interval = hazard.definition.ambient_interval
+			ambient_source = hazard
 	# ONE ambient cue for the whole field, at most once per interval.
 	_ambient_cooldown = maxf(0.0, _ambient_cooldown - delta)
 	if ambient_sound != &"" and _ambient_cooldown <= 0.0:
 		ambient_cues += 1
-		GameAudio.play_sfx(ambient_sound)
+		if GameAudio.play_sfx(ambient_sound) and ambient_source != null:
+			ambient_pops_synced += 1
+			ambient_source.mark_ambient_pop()
 		_ambient_cooldown = ambient_interval
 
 
