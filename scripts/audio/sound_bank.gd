@@ -301,12 +301,17 @@ const SFX := {
 		# (Desert Reaper's scythe): a slower, lower sweep than the
 		# old saber whoosh, plus a short metallic ring from the long blade.
 		# Same melee voice group and limits, so Whirlwind still replaces it.
+		# Paket D retune (layers only; playback fields unchanged): a DIRECTED
+		# sweep (low-pass opening 300 Hz -> 3.6 kHz over 0.2 s, soft 30 ms
+		# onset), a falling triangle body and a SHORT metallic end at the cut:
+		# a narrow pulse ping plus a tiny filtered "tsk" at ~0.13 s; ~0.23 s.
 		"volume_db": -9.0, "pitch_jitter": 0.06, "group": &"melee", "max_voices": 2,
 		"min_interval": 0.0, "steal": true, "priority": 1, "gameplay": true,
 		"layers": [
-			{"wave": "noise", "f0": 22050.0, "lp0": 350.0, "lp1": 3000.0, "len": 0.24, "vol": 0.9, "attack": 0.06, "release": 0.12},
-			{"wave": "triangle", "f0": 190.0, "f1": 95.0, "len": 0.2, "vol": 0.22, "attack": 0.02},
-			{"wave": "pulse", "duty": 0.125, "note": 91, "at": 0.08, "len": 0.16, "vol": 0.12, "decay": 14.0, "release": 0.06},
+			{"wave": "noise", "f0": 22050.0, "lp0": 300.0, "lp1": 3600.0, "len": 0.2, "vol": 0.9, "attack": 0.03, "release": 0.09, "seed": 0x5C17},
+			{"wave": "triangle", "f0": 200.0, "f1": 100.0, "len": 0.16, "vol": 0.24, "attack": 0.01, "release": 0.05},
+			{"wave": "pulse", "duty": 0.125, "note": 93, "at": 0.13, "len": 0.09, "vol": 0.13, "decay": 22.0, "attack": 0.004, "release": 0.04},
+			{"wave": "noise", "short": true, "f0": 9000.0, "lp0": 6000.0, "lp1": 3000.0, "at": 0.12, "len": 0.04, "vol": 0.16, "decay": 40.0, "attack": 0.004, "release": 0.02, "seed": 0x5C18},
 		],
 	},
 	&"shotgun_blast": {
@@ -445,33 +450,44 @@ const SFX := {
 	&"sand_step": {
 		# Sand Step dash: a falling filtered-noise "fwoosh" of kicked sand
 		# with a soft low thump, clearly unlike the rising saber whoosh.
+		# Paket D retune (layers only): SHORTER and DRIER (~0.19 s instead of
+		# 0.25 s): the falling sand whoosh closes faster, the grit is a short
+		# filtered tick and the thump is brief, so it ends before the Blood
+		# Path pull swells and never smears over the next action.
 		"volume_db": -10.0, "pitch_jitter": 0.05, "group": &"dash", "max_voices": 1,
 		"min_interval": 0.05, "steal": true, "priority": 1, "gameplay": true,
 		"layers": [
-			{"wave": "noise", "f0": 22050.0, "lp0": 3500.0, "lp1": 500.0, "len": 0.24, "vol": 0.9, "attack": 0.008, "release": 0.1},
-			{"wave": "noise", "short": true, "f0": 6000.0, "len": 0.12, "vol": 0.15, "decay": 20.0, "attack": 0.002},
-			{"wave": "triangle", "f0": 240.0, "f1": 90.0, "len": 0.14, "vol": 0.35, "attack": 0.004},
+			{"wave": "noise", "f0": 22050.0, "lp0": 3800.0, "lp1": 600.0, "len": 0.18, "vol": 0.9, "attack": 0.006, "release": 0.08, "seed": 0x5A57},
+			{"wave": "noise", "short": true, "f0": 6000.0, "lp0": 5000.0, "lp1": 2500.0, "len": 0.08, "vol": 0.18, "decay": 30.0, "attack": 0.004, "release": 0.03, "seed": 0x5A58},
+			{"wave": "triangle", "f0": 220.0, "f1": 95.0, "len": 0.1, "vol": 0.3, "attack": 0.004, "release": 0.04},
 		],
 	},
 	&"sand_step_ready": {
-		# Very quiet two-note blip when the dash cooldown completes.
+		# Very quiet two-note blip when the dash cooldown completes (the
+		# actual ready transition only; Player plays it). Paket D: same notes,
+		# soft 4 ms onsets so the tiny blip never clicks.
 		"volume_db": -19.0, "group": &"dash_ready", "max_voices": 1, "min_interval": 0.3,
 		"steal": true, "priority": 1, "gameplay": true,
 		"layers": [
-			{"wave": "pulse", "duty": 0.125, "note": 81, "at": 0.0, "len": 0.05, "vol": 0.4, "release": 0.02},
-			{"wave": "pulse", "duty": 0.125, "note": 88, "at": 0.05, "len": 0.08, "vol": 0.4, "decay": 12.0, "release": 0.03},
+			{"wave": "pulse", "duty": 0.125, "note": 81, "at": 0.0, "len": 0.05, "vol": 0.4, "attack": 0.004, "release": 0.02},
+			{"wave": "pulse", "duty": 0.125, "note": 88, "at": 0.05, "len": 0.08, "vol": 0.4, "decay": 12.0, "attack": 0.004, "release": 0.03},
 		],
 	},
 	&"whirlwind": {
 		# Replaces saber_swing on the radial swing (still ONE sound per
 		# attack): the cutoff sweeps up and back down like a full turn, with
 		# a warbling triangle underneath. Shares the melee voice group.
+		# Paket D retune (layers only): BROADER and LOWER than scythe_swing:
+		# the turn opens from 250 Hz, peaks at 4.2 kHz and closes to 350 Hz,
+		# over a low triangle weight (90 -> 60 Hz) and a dark end ring; ~0.42 s.
 		"volume_db": -8.0, "pitch_jitter": 0.05, "group": &"melee", "max_voices": 2,
 		"min_interval": 0.0, "steal": true, "priority": 1, "gameplay": true,
 		"layers": [
-			{"wave": "noise", "f0": 22050.0, "lp0": 400.0, "lp1": 5200.0, "at": 0.0, "len": 0.18, "vol": 0.85, "attack": 0.03, "release": 0.04},
-			{"wave": "noise", "f0": 22050.0, "lp0": 5200.0, "lp1": 600.0, "at": 0.16, "len": 0.2, "vol": 0.75, "attack": 0.02, "release": 0.1, "seed": 0x4B1D},
-			{"wave": "triangle", "f0": 180.0, "f1": 420.0, "len": 0.36, "vol": 0.22, "vib_rate": 18.0, "vib_depth": 0.08, "attack": 0.02, "release": 0.08},
+			{"wave": "noise", "f0": 22050.0, "lp0": 250.0, "lp1": 4200.0, "at": 0.0, "len": 0.2, "vol": 0.85, "attack": 0.04, "release": 0.05, "seed": 0x4B1C},
+			{"wave": "noise", "f0": 22050.0, "lp0": 4200.0, "lp1": 350.0, "at": 0.17, "len": 0.22, "vol": 0.75, "attack": 0.02, "release": 0.12, "seed": 0x4B1D},
+			{"wave": "triangle", "f0": 140.0, "f1": 300.0, "len": 0.38, "vol": 0.22, "vib_rate": 14.0, "vib_depth": 0.07, "attack": 0.03, "release": 0.1},
+			{"wave": "triangle", "f0": 90.0, "f1": 60.0, "at": 0.05, "len": 0.3, "vol": 0.3, "attack": 0.02, "release": 0.1},
+			{"wave": "pulse", "duty": 0.125, "note": 86, "at": 0.3, "len": 0.1, "vol": 0.1, "decay": 18.0, "attack": 0.004, "release": 0.05},
 		],
 	},
 	&"crit_hit": {
@@ -1486,13 +1502,17 @@ const SFX := {
 		# Blood Path ACTIVATION (once per dash): a dark wet swell that rises and
 		# sinks again under a low heartbeat glide, pitched below the Sand Step
 		# fwoosh so the two read as one gesture.
+		# Paket D retune (layers only): a LOW WET PULL that stays under the Sand
+		# Step whoosh: every noise layer below ~900 Hz (Sand Step opens at
+		# 3.8 kHz), a slow 50 ms onset, the pull body peaking after the dash
+		# cue's bright start and a short wet gurgle glide; ~0.38 s.
 		"volume_db": -12.0, "pitch_jitter": 0.04, "group": &"skill_blood_path", "max_voices": 1,
 		"min_interval": 0.1, "steal": false, "steal_pool": false, "priority": 0, "gameplay": true,
 		"layers": [
-			{"wave": "noise", "f0": 22050.0, "lp0": 400.0, "lp1": 1600.0, "len": 0.2, "vol": 0.7, "attack": 0.03, "release": 0.05, "seed": 0x51D3},
-			{"wave": "noise", "f0": 22050.0, "lp0": 1600.0, "lp1": 300.0, "at": 0.16, "len": 0.22, "vol": 0.6, "attack": 0.03, "release": 0.12, "seed": 0x2E71},
-			{"wave": "triangle", "f0": 120.0, "f1": 70.0, "len": 0.3, "vol": 0.55, "attack": 0.01, "release": 0.1},
-			{"wave": "triangle", "f0": 330.0, "f1": 170.0, "at": 0.05, "len": 0.16, "vol": 0.25, "vib_rate": 18.0, "vib_depth": 0.06, "attack": 0.02, "release": 0.06},
+			{"wave": "noise", "f0": 22050.0, "lp0": 300.0, "lp1": 900.0, "len": 0.22, "vol": 0.55, "attack": 0.05, "release": 0.08, "seed": 0x51D3},
+			{"wave": "noise", "f0": 22050.0, "lp0": 900.0, "lp1": 220.0, "at": 0.14, "len": 0.24, "vol": 0.5, "attack": 0.03, "release": 0.12, "seed": 0x2E71},
+			{"wave": "triangle", "f0": 110.0, "f1": 62.0, "len": 0.32, "vol": 0.6, "attack": 0.02, "release": 0.12},
+			{"wave": "triangle", "f0": 240.0, "f1": 140.0, "at": 0.06, "len": 0.14, "vol": 0.18, "vib_rate": 16.0, "vib_depth": 0.05, "attack": 0.02, "release": 0.06},
 		],
 	},
 	&"powder_mark_set": {
@@ -1571,23 +1591,30 @@ const SFX := {
 		# Bleeding Edge APPLICATION (an accepted new stack or an effective
 		# replacement): a wet tearing rip (closing low-pass sweep), a grainy
 		# torn texture, a falling squelch and a short low thud.
+		# Paket D retune (layers only): a tighter PRIMARY rip (0.16 s) with a
+		# brighter tear start (3.4 kHz) so it reads as the scythe's own cut,
+		# clearly apart from the dull inherited seep below.
 		"volume_db": -15.0, "pitch_jitter": 0.08, "group": &"bleed_apply", "max_voices": 2,
 		"min_interval": 0.1, "steal": false, "steal_pool": false, "priority": 0, "gameplay": true,
 		"layers": [
-			{"wave": "noise", "f0": 22050.0, "lp0": 3000.0, "lp1": 450.0, "len": 0.18, "vol": 0.75, "attack": 0.004, "release": 0.07, "seed": 0x7B13},
-			{"wave": "noise", "f0": 7000.0, "lp0": 2500.0, "lp1": 900.0, "at": 0.01, "len": 0.09, "vol": 0.3, "vib_rate": 40.0, "vib_depth": 0.4, "attack": 0.004, "release": 0.04, "seed": 0x2C5F},
-			{"wave": "triangle", "f0": 420.0, "f1": 140.0, "len": 0.14, "vol": 0.45, "attack": 0.004, "release": 0.05},
-			{"wave": "triangle", "f0": 120.0, "f1": 60.0, "at": 0.02, "len": 0.12, "vol": 0.4, "attack": 0.006, "release": 0.05},
+			{"wave": "noise", "f0": 22050.0, "lp0": 3400.0, "lp1": 420.0, "len": 0.16, "vol": 0.75, "attack": 0.004, "release": 0.06, "seed": 0x7B13},
+			{"wave": "noise", "f0": 7000.0, "lp0": 2600.0, "lp1": 800.0, "at": 0.008, "len": 0.08, "vol": 0.28, "vib_rate": 40.0, "vib_depth": 0.4, "attack": 0.004, "release": 0.04, "seed": 0x2C5F},
+			{"wave": "triangle", "f0": 460.0, "f1": 150.0, "len": 0.12, "vol": 0.42, "attack": 0.004, "release": 0.05},
+			{"wave": "triangle", "f0": 130.0, "f1": 58.0, "at": 0.02, "len": 0.12, "vol": 0.42, "attack": 0.006, "release": 0.05},
 		],
 	},
 	&"bleed_rend_inherited": {
 		# INHERITED bleed received from a death spread: a softer wet seep,
 		# quieter than bleed_rend and throttled by the same group.
+		# Paket D retune (layers only): a dull low seep (closing from 1.5 kHz)
+		# with ONE tiny glassy drip on top, the quiet "transfer" signature;
+		# once per step with a real transfer (CombatController), never per tick.
 		"volume_db": -21.0, "pitch_jitter": 0.08, "group": &"bleed_apply", "max_voices": 2,
 		"min_interval": 0.1, "steal": false, "steal_pool": false, "priority": 0, "gameplay": true,
 		"layers": [
-			{"wave": "noise", "f0": 22050.0, "lp0": 1800.0, "lp1": 350.0, "len": 0.14, "vol": 0.7, "attack": 0.006, "release": 0.06, "seed": 0x5E07},
-			{"wave": "triangle", "f0": 300.0, "f1": 130.0, "len": 0.11, "vol": 0.4, "attack": 0.006, "release": 0.05},
+			{"wave": "noise", "f0": 22050.0, "lp0": 1500.0, "lp1": 300.0, "len": 0.12, "vol": 0.6, "attack": 0.008, "release": 0.06, "seed": 0x5E07},
+			{"wave": "triangle", "f0": 260.0, "f1": 120.0, "len": 0.1, "vol": 0.35, "attack": 0.008, "release": 0.05},
+			{"wave": "triangle", "note": 76, "at": 0.03, "len": 0.06, "vol": 0.08, "decay": 30.0, "attack": 0.004, "release": 0.03},
 		],
 	},
 	&"steady_ready": {
@@ -1618,25 +1645,33 @@ const SFX := {
 	&"harvest_charge": {
 		# Harvest Swing STORED a charge: a short dark rising tone with a breath
 		# of air and a small ring at the top.
+		# Paket D retune (layers only): the same dark rise, a tighter air swell
+		# and a small steel glint (narrow pulse) at the top, so the stored
+		# charge sounds like the blade "setting"; ~0.31 s.
 		"volume_db": -17.0, "group": &"skill_harvest_charge", "max_voices": 1,
 		"min_interval": 0.3, "steal": false, "steal_pool": false, "priority": 0, "gameplay": true,
 		"layers": [
-			{"wave": "triangle", "note": 57, "note_to": 69, "len": 0.2, "vol": 0.45, "vib_rate": 9.0, "vib_depth": 0.012, "attack": 0.02, "release": 0.05},
-			{"wave": "noise", "f0": 22050.0, "lp0": 300.0, "lp1": 1400.0, "len": 0.2, "vol": 0.25, "attack": 0.06, "release": 0.06, "seed": 0x1B4D},
-			{"wave": "triangle", "note": 81, "at": 0.17, "len": 0.14, "vol": 0.35, "decay": 12.0, "attack": 0.004, "release": 0.06},
+			{"wave": "triangle", "note": 55, "note_to": 67, "len": 0.18, "vol": 0.45, "vib_rate": 9.0, "vib_depth": 0.012, "attack": 0.02, "release": 0.05},
+			{"wave": "noise", "f0": 22050.0, "lp0": 280.0, "lp1": 1300.0, "len": 0.18, "vol": 0.22, "attack": 0.05, "release": 0.06, "seed": 0x1B4D},
+			{"wave": "triangle", "note": 79, "at": 0.15, "len": 0.14, "vol": 0.35, "decay": 12.0, "attack": 0.004, "release": 0.06},
+			{"wave": "pulse", "duty": 0.125, "note": 91, "at": 0.16, "len": 0.08, "vol": 0.06, "decay": 25.0, "attack": 0.004, "release": 0.03},
 		],
 	},
 	&"harvest_swing": {
 		# The CONSUMED Harvest Swing charge: replaces the base swing sound of
 		# that ONE swing (scythe_swing or whirlwind), hit or miss. A slower,
 		# heavier sweep than scythe_swing with extra low weight and a dark ring.
+		# Paket D retune (layers only): the heavy sweep plus a HEAVIER metallic
+		# end than scythe_swing (narrow pulse ring + a low steel triangle at
+		# the cut), still ONE report; ~0.33 s.
 		"volume_db": -8.0, "pitch_jitter": 0.04, "group": &"melee", "max_voices": 2,
 		"min_interval": 0.0, "steal": true, "priority": 1, "gameplay": true,
 		"layers": [
-			{"wave": "noise", "f0": 22050.0, "lp0": 250.0, "lp1": 2600.0, "len": 0.3, "vol": 0.9, "attack": 0.07, "release": 0.14, "seed": 0x6D2B},
-			{"wave": "triangle", "f0": 160.0, "f1": 70.0, "len": 0.28, "vol": 0.35, "attack": 0.02, "release": 0.08},
-			{"wave": "triangle", "f0": 95.0, "f1": 45.0, "at": 0.12, "len": 0.2, "vol": 0.35, "attack": 0.01, "release": 0.08},
-			{"wave": "triangle", "note": 86, "at": 0.1, "len": 0.2, "vol": 0.14, "decay": 10.0, "attack": 0.004, "release": 0.08},
+			{"wave": "noise", "f0": 22050.0, "lp0": 220.0, "lp1": 2800.0, "len": 0.28, "vol": 0.9, "attack": 0.06, "release": 0.13, "seed": 0x6D2B},
+			{"wave": "triangle", "f0": 150.0, "f1": 65.0, "len": 0.26, "vol": 0.38, "attack": 0.02, "release": 0.08},
+			{"wave": "triangle", "f0": 90.0, "f1": 42.0, "at": 0.11, "len": 0.2, "vol": 0.36, "attack": 0.01, "release": 0.08},
+			{"wave": "pulse", "duty": 0.125, "note": 88, "at": 0.16, "len": 0.14, "vol": 0.12, "decay": 14.0, "attack": 0.004, "release": 0.06},
+			{"wave": "triangle", "note": 76, "at": 0.16, "len": 0.16, "vol": 0.12, "decay": 10.0, "attack": 0.004, "release": 0.06},
 		],
 	},
 

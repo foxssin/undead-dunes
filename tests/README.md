@@ -1,5 +1,24 @@
 # Tests
 
+## Reaper Pixel (attack VFX + cue routing, Paket D)
+
+Three suites cover `scripts/presentation/reaper_pixel_art.gd` / `reaper_pixel_fx.gd`, the hooks in `combat_controller.gd` (swing / accepted bleed / transfer / dash notices), `player.gd` (swing style stamp), `bleed_spread.gd` (`transfer_observer`), `blood_trail.gd` (stage band materials) and the cues `scythe_swing`, `whirlwind`, `bleed_rend`, `bleed_rend_inherited`, `sand_step`, `sand_step_ready`, `blood_path_rush`, `harvest_charge`, `harvest_swing`. Same lease, SHA-256, section and exit-code conventions as the C2 suites. Gameplay rules stay covered by `character_balance`, `character_skill_expansion`, `character_skill_audio` and `presentation_validation` (unchanged; their swings built with `AttackPayload.from_stats` keep the original MeleeSlash).
+
+```
+<godot_console.exe> --headless --path . --audio-driver Dummy --fixed-fps 60 --script res://tests/regression/reaper_pixel.gd
+<godot_console.exe> --path . --audio-driver Dummy --fixed-fps 60 --max-fps 60 --script res://tests/visual/reaper_pixel_visual.gd -- --out=<absolute folder>
+<godot_console.exe> --path . --audio-driver Dummy --fixed-fps 60 --max-fps 60 --rendering-method gl_compatibility --script res://tests/visual/reaper_pixel_visual.gd -- --out=<other absolute folder>
+<godot_console.exe> --headless --path . --audio-driver Dummy --fixed-fps 60 --script res://tests/audio/reaper_pixel_audio.gd -- --out=<absolute folder>
+```
+
+| Suite | Sections (minimum checks) | Summary |
+|---|---|---|
+| `regression/reaper_pixel.gd` (headless-safe; CPU atlas copy and material uniforms, no GPU readbacks: atlas cells/shapes/palette, shared shaders without TIME; ownership; base / Long Reach / Wide Sweep / Whirlwind real swings with exact slot uniforms, MeleeArc agreement per probe, frames, no lingering hits, unstyled A/B damage; Harvest charge glyph / consumed swing / inset afterimage; accepted vs refused / out-of-height bleed; real transfer with conservation and no re-spread; Sand Step dust / marks on actual segments incl. a wall; Blood Path stage materials, caps, once-per-dash damage, bend; Soul Harvest; lifecycle; crowded Whirlwind A/B saturation; Titan / Gunslinger / Scattergunner boundaries, RNG) | art 25, ownership 7, swings 46, harvest 10, bleed 8, transfer 9, dash 14, bloodpath 9, soul 5, lifecycle 7, saturation 9, boundaries 8 (+1 teardown) | `REAPER PIXEL CHECKS=N FAILURES=0 sections=12/12` |
+| `visual/reaper_pixel_visual.gd` (**real renderer required**; real arena, tree paused, audited `step(n)`; 1280x720 + 640x480 windowed; swing base f0/f2, Long Reach, Wide Sweep, Whirlwind f0/f2 + art-detail, Harvest charge / consumed, bleed drops, transfer, Sand Step start / wall end with bent Blood Path, Soul Harvest, combined case with active lava/poison/player/Cure/Mutation Shards; rendered-pixel proofs for sector rims, band cells and read-back atlas instances; 12 fps sequence; far origin ± with read-back quad corners; fixed 20 s load as `info:` with machine info; `manifest.json`). Headless it prints `UNSUPPORTED` and fails | swings 26, skills 30, combined 12, sequence 4, farorigin 10, load 6 (headless-reachable; +1 size check per capture) | `REAPER PIXEL VISUAL captures=N checks=N failures=0 sections=6/6` |
+| `audio/reaper_pixel_audio.gd` (kept playback fields, layer rules, PCM shape/headroom with onset and tail envelopes (no universal jump cap), cue character comparisons, real-arena routing (one report per swing / dash / charge, silent ticks, pause and result), real 16-voice pool admission, 9 one-shots + 2 mixes + manifest; music and voices stopped before quit) | catalog 19, pcm 78, arena 12, pool 5, export 18 (+2 teardown) | `REAPER PIXEL AUDIO files=11 CHECKS=N FAILURES=0 sections=5/5` |
+
+Changed existing expectations: none. Owned Reaper swings no longer add a MeleeSlash node under the effect root (the pooled sector slots draw them); the only existing reader of that node (`validation/presentation_validation.gd`) builds its payload with `from_stats`, so it still gets the unchanged MeleeSlash. Real transfers report through `BleedSpread.transfer_observer` instead of the old streak node (no existing test read it). Numeric checks are not a listening or visual approval.
+
 ## Scattergunner Pixel (attack VFX + cue routing, Paket C2)
 
 Three suites cover `scripts/presentation/scattergunner_pixel_art.gd` / `scattergunner_pixel_fx.gd`, the hooks in `bullet.gd`, `combat_controller.gd`, `player.gd` (`follow_up_fired`), `impact_context.gd`, `enemy.gd` (`_try_impact` notice), `shrapnel_field.gd` and the cues `shotgun_blast`, `shotgun_pump`, `double_blast`, `shrapnel_scatter`, `shrapnel_sting`, `heavy_impact_collision`. They follow the same lease, SHA-256, section and exit-code conventions as the C1 suites. Gameplay balance stays covered by `character_balance`, `character_skill_expansion`, `character_skill_audio` and `dragon_breath_damage` (unchanged).

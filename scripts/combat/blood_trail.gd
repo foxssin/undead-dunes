@@ -75,11 +75,18 @@ extends RefCounted
 #   any further damage. MAX_HITS_PER_DASH ids per hit list; a dash's lists die
 #   with its last segment.
 #
-# VISUALS (no final art): one flat dark-red strip per segment (shared
-# immutable mesh), scaled to the segment's REAL length and oriented along it
-# (a near-zero activation stub uses the dash step's heading). Every strip has
-# a unique name ("BloodTrail_<order>") and the metadata
-# VISUAL_META = VISUAL_KIND; visual_nodes() lists the strips this model owns.
+# VISUALS: one flat strip per segment (shared immutable mesh), scaled to the
+# segment's REAL length and oriented along it (a near-zero activation stub
+# uses the dash step's heading). Every strip has a unique name
+# ("BloodTrail_<order>") and the metadata VISUAL_META = VISUAL_KIND;
+# visual_nodes() lists the strips this model owns. Paket D pixel look
+# (scripts/presentation/reaper_pixel_art.gd BLOOD PATH BAND): the shared mesh
+# wears the dark-red 0.1 m cell-band material, and each strip's
+# material_override is one of the THREE shared stage materials chosen from
+# its segment's remaining ACTIVE seconds (ReaperArt.band_stage: FRESH just
+# after its newest part, FADING in its last 0.5 s). Presentation only: the
+# stage never feeds contact, damage, lifetime or the queries above, and no
+# material, mesh or texture is made per segment or per step.
 #
 # AUDIO EVENT (Character Skill Audio; this model names no autoload)
 #   trail_activated(dash_id, inherited_only)  emitted exactly where
@@ -94,6 +101,7 @@ signal trail_activated(dash_id: int, inherited_only: bool)
 
 const DamageSource := preload("res://scripts/combat/damage_source.gd")
 const EffectQueries := preload("res://scripts/combat/effect_queries.gd")
+const ReaperArt := preload("res://scripts/presentation/reaper_pixel_art.gd")
 
 const TRAIL_SECONDS := 2.0
 const TRAIL_WIDTH := 0.9
@@ -305,6 +313,7 @@ func _add_segment(dash_id: int, dash: Dictionary, from: Vector3, to: Vector3, he
 				if span.length() >= MIN_VISUAL_LENGTH:
 					last["dir"] = span.normalized()
 			_place_visual(last.get("visual", null), last["from"], to, heading)
+			_stage_visual(last)
 			segments_merged += 1
 			return
 	if segments.size() >= MAX_SEGMENTS_PER_DASH:
@@ -361,6 +370,8 @@ func advance(delta: float, effect_root: Node, flow: RunFlow) -> void:
 			if float(segment["remaining"]) <= 0.0:
 				_free_visual(segment.get("visual", null))
 				segments.remove_at(index)
+			else:
+				_stage_visual(segment)
 		if segments.is_empty() and bool(dash["active"]):
 			# The trail is gone: its hit lists die with it.
 			_dashes.erase(dash_id)
@@ -466,10 +477,23 @@ func _make_visual(effect_root: Node, from: Vector3, to: Vector3, heading: Vector
 	strip.name = "BloodTrail_%d" % order
 	strip.set_meta(VISUAL_META, VISUAL_KIND)
 	strip.mesh = shared_segment_mesh()
+	strip.material_override = ReaperArt.band_material(ReaperArt.band_stage(TRAIL_SECONDS, TRAIL_SECONDS))
 	strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	effect_root.add_child(strip)
 	_place_visual(strip, from, to, heading)
 	return strip
+
+
+func _stage_visual(segment: Dictionary) -> void:
+	# Presentation only (see VISUALS): one of three SHARED stage materials from
+	# the segment's remaining active seconds; assigned only when it changes.
+	var visual: Variant = segment.get("visual", null)
+	if not is_instance_valid(visual):
+		return
+	var strip := visual as MeshInstance3D
+	var wanted := ReaperArt.band_material(ReaperArt.band_stage(float(segment["remaining"]), TRAIL_SECONDS))
+	if strip.material_override != wanted:
+		strip.material_override = wanted
 
 
 func _place_visual(visual: Variant, from: Vector3, to: Vector3, heading: Vector2 = Vector2.ZERO) -> void:
@@ -496,9 +520,9 @@ static func shared_segment_mesh() -> BoxMesh:
 	if _segment_mesh == null:
 		_segment_mesh = BoxMesh.new()
 		_segment_mesh.size = Vector3(TRAIL_WIDTH, 0.02, 1.0)
-		var material := StandardMaterial3D.new()
-		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		material.albedo_color = TRAIL_COLOR
-		_segment_mesh.material = material
+		# The shared ACTIVE cell-band material (TRAIL_COLOR stays the documented
+		# body tone; strips override it with their stage, see VISUALS).
+		for stage in range(ReaperArt.BAND_STAGES):
+			ReaperArt.band_material(stage).set_shader_parameter(&"half_width", TRAIL_WIDTH * 0.5)
+		_segment_mesh.material = ReaperArt.band_material(ReaperArt.BAND_ACTIVE)
 	return _segment_mesh

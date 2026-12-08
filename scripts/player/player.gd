@@ -186,6 +186,9 @@ const SkillAudio := preload("res://scripts/audio/character_skill_audio.gd")
 const GunslingerArt := preload("res://scripts/presentation/gunslinger_pixel_art.gd")
 # Scattergunner pixel style ownership (pure script; Paket C2).
 const ScatterArt := preload("res://scripts/presentation/scattergunner_pixel_art.gd")
+# Desert Reaper pixel style ownership (pure script; Paket D): stamped into a
+# swing's snapshot from the weapon resource; presentation only.
+const ReaperArt := preload("res://scripts/presentation/reaper_pixel_art.gd")
 # Character Skill Expansion timings (see the header; one source of truth in
 # WeaponStats, shared with the card text).
 const STEADY_CHARGE_SECONDS := WeaponStats.STEADY_CHARGE_SECONDS
@@ -893,6 +896,9 @@ func _perform_attack(direction: Vector3) -> void:
 			# next swing exactly.
 			if not ultimate_melee_modifier.is_empty():
 				_apply_titan_modifier(payload)
+			# Reaper pixel style (Paket D): frozen into THIS swing's snapshot
+			# from the weapon resource itself; never read by damage or procs.
+			payload.shot_style = ReaperArt.style_for_weapon(weapon)
 			melee_requested.emit(origin, direction, payload, _roll_critical(payload))
 			_animate_swing(payload)
 		_:

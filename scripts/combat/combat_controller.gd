@@ -77,6 +77,23 @@ extends Node
 #                       ShrapnelField.shard_hit_at (strike accent)
 #       Backpedal       Player.backpedal_procs growth (polled by the renderer)
 #     advanced, cleared and freed exactly like pixel_fx.
+#   - DESERT REAPER PIXEL FX (reaper_fx, scripts/presentation/
+#     reaper_pixel_fx.gd; presentation only, silent): a third child renderer
+#     with its own atlas and pooled ground-sector slots, fed with
+#       swing        perform_melee of an OWNED swing (ReaperArt.owns: the
+#                    Player's scythe stamp) that is NOT a Titan Scythe swing:
+#                    the real centre / aim / reach / arc (Whirlwind = 360) and
+#                    a CONSUMED Harvest charge, in the same call that resolves
+#                    the damage. Titan swings and unstyled payloads keep the
+#                    original MeleeSlash node (unchanged)
+#       bleed        each ACCEPTED primary application of an owned swing
+#                    (Enemy.apply_bleed == true; never a refused one)
+#       transfer     BleedSpread.transfer_observer: each ACCEPTED inherited
+#                    transfer, after the recipient took it
+#       Sand Step    every Player.dash_step (before the Blood Path gate)
+#       polled       Soul Harvest activations, the stored Harvest charge
+#     advanced, cleared and freed exactly like pixel_fx. Blood Path strips stay
+#     owned by BloodTrail (pixel band material, see blood_trail.gd VISUALS).
 # DOES NOT OWN
 #   - flow transitions (it only reads RunFlow) and the run result: an accepted
 #     hit is reported through hit_accepted; the Arena interrupts channels and
@@ -112,6 +129,8 @@ const GunslingerArt := preload("res://scripts/presentation/gunslinger_pixel_art.
 const GunslingerFx := preload("res://scripts/presentation/gunslinger_pixel_fx.gd")
 const ScatterArt := preload("res://scripts/presentation/scattergunner_pixel_art.gd")
 const ScatterFx := preload("res://scripts/presentation/scattergunner_pixel_fx.gd")
+const ReaperArt := preload("res://scripts/presentation/reaper_pixel_art.gd")
+const ReaperFx := preload("res://scripts/presentation/reaper_pixel_fx.gd")
 # Absolute bound on live projectiles. Normal play stays far below it (a maxed
 # pistol fan peaks near 100); it only guards against runaway data.
 const MAX_LIVE_BULLETS := 256
@@ -176,6 +195,12 @@ var _accepted_volley_id: int = 0
 # Diagnostics (tests; gameplay never reads them).
 var scatter_muzzles_refused: int = 0
 var impact_collisions_shown: int = 0
+# Desert Reaper pixel presentation (see the header); null before setup().
+var reaper_fx: ReaperFx = null
+# Diagnostics (tests; gameplay never reads them).
+var reaper_swings_shown: int = 0
+var legacy_slashes: int = 0
+var reaper_transfers_noted: int = 0
 
 
 func _init() -> void:
@@ -211,6 +236,11 @@ func setup(run_flow: RunFlow, state: RunState, actor: Node3D, enemy_root: Node3D
 	scatter_fx.name = "ScattergunnerPixelFx"
 	add_child(scatter_fx)
 	scatter_fx.setup(player, shrapnel)
+	reaper_fx = ReaperFx.new()
+	reaper_fx.name = "ReaperPixelFx"
+	add_child(reaper_fx)
+	reaper_fx.setup(player)
+	bleed_spread.transfer_observer = _on_bleed_transfer
 	if player.has_signal(&"trigger_fired"):
 		player.connect(&"trigger_fired", _on_trigger_fired)
 	if player.has_signal(&"follow_up_fired"):
@@ -283,10 +313,21 @@ func perform_melee(origin: Vector3, direction: Vector3, payload: AttackPayload, 
 	var titan_reach := maxf(reach, payload.titan_reach)
 	var titan_arc := maxf(arc, payload.titan_arc)
 	var titan := titan_mult > 1.0 or titan_reach > reach + 0.0001 or titan_arc > arc + 0.0001
-	var slash := MELEE_SLASH.new()
-	effects.add_child(slash)
-	slash.configure(origin, direction, titan_reach if titan else reach, titan_arc if titan else arc,
-		payload.is_whirlwind, titan)
+	# DESERT REAPER PIXEL FX (see the header): an owned non-Titan swing draws
+	# its exact MeleeArc sector (centre = the position the hit test measures
+	# from) through the pooled renderer; everything else keeps the original
+	# MeleeSlash. Presentation only, decided before and independent of hits.
+	var reaper_styled := ReaperArt.owns(payload) and reaper_fx != null
+	if reaper_styled and not titan:
+		reaper_swings_shown += 1
+		reaper_fx.spawn_swing(player.global_position, direction, reach, arc, payload.is_whirlwind,
+			payload.harvest_bonus > 0.0, payload.attack_id)
+	else:
+		legacy_slashes += 1
+		var slash := MELEE_SLASH.new()
+		effects.add_child(slash)
+		slash.configure(origin, direction, titan_reach if titan else reach, titan_arc if titan else arc,
+			payload.is_whirlwind, titan)
 	# HARVEST SWING: this swing's DISTINCT direct targets (a Whirlwind is this
 	# same single test, so its partial contacts belong to one attack and each
 	# target counts once). The empowered bonus scales only the direct hit;
@@ -346,6 +387,9 @@ func perform_melee(origin: Vector3, direction: Vector3, payload: AttackPayload, 
 			if accepted:
 				bleeds_accepted += 1
 				bleed_applications_accepted += 1
+				# A notice AFTER the accepted application (drops; per-frame cap).
+				if reaper_styled:
+					reaper_fx.spawn_bleed(enemy.global_position, enemy)
 			else:
 				bleed_applications_silent += 1
 	if bleeds_accepted > 0:
@@ -391,6 +435,8 @@ func advance_effects(delta: float) -> void:
 		pixel_fx.advance(delta)
 	if scatter_fx != null:
 		scatter_fx.advance(delta)
+	if reaper_fx != null:
+		reaper_fx.advance(delta)
 	var transfers_before := bleed_spread.transfers
 	bleed_spread.advance(delta, enemies, effects)
 	if bleed_spread.transfers > transfers_before:
@@ -423,6 +469,8 @@ func clear_attack_presentation() -> void:
 		pixel_fx.clear()
 	if scatter_fx != null:
 		scatter_fx.clear()
+	if reaper_fx != null:
+		reaper_fx.clear()
 	_accepted_volley_id = 0
 
 
@@ -527,6 +575,16 @@ func _on_trail_activated(_dash_id: int, _inherited_only: bool) -> void:
 	skill_audio.report(SkillAudio.BLOOD_PATH, Engine.get_physics_frames(), flow)
 
 
+func _on_bleed_transfer(from: Vector3, to: Vector3) -> void:
+	# BleedSpread.transfer_observer: ONE accepted inherited transfer (after the
+	# recipient took it). Pixel beads + splash only; the audio cue stays the
+	# existing once-per-step BLEED_REND_INHERITED report in advance_effects.
+	if reaper_fx == null or flow == null or not flow.accepts_same_frame_events() or flow.secured:
+		return
+	reaper_transfers_noted += 1
+	reaper_fx.spawn_transfer(from, to)
+
+
 # ------------------------------------------- character skill expansion --
 
 func on_projectile_contact(enemy: Node3D, payload: AttackPayload) -> void:
@@ -554,6 +612,10 @@ func on_dash_step(dash_id: int, from: Vector3, to: Vector3) -> void:
 	# Player.dash_step: one DASHING physics step's actual movement.
 	if not flow.is_playing():
 		return
+	# Sand Step pixel dust / path marks (presentation only; the renderer
+	# checks the Reaper's weapon and ignores any other character's dash).
+	if reaper_fx != null:
+		reaper_fx.note_dash_step(dash_id, from, to)
 	var stats: WeaponStats = player.call("get_stats")
 	if stats == null or stats.blood_path_seconds <= 0.0:
 		return

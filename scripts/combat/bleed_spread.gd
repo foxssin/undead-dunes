@@ -48,11 +48,17 @@ extends RefCounted
 # Diagnostics are plain counters for validation; gameplay never reads them.
 #
 # FEEDBACK
-# Every transfer flashes the recipient's OWN private material (dark red) and
-# draws one short red streak from the source position: one MeshInstance3D
-# with a shared immutable mesh/material, parented to the effect root (freed
-# by travel clean-up), at most MAX_LIVE_STREAKS alive. No physics body, no
-# area, no per-transfer material.
+# Every transfer flashes the recipient's OWN private material (dark red).
+# PRESENTATION NOTICE (Paket D): when `transfer_observer` is set (the run's
+# CombatController -> ReaperPixelFx) each ACCEPTED transfer (the recipient's
+# receive_inherited_bleed returned true, after it) is reported ONCE as
+# observer(source_position, recipient_position) instead of the streak below:
+# a notice only, it changes no choice, share, timer, count or damage, and a
+# refused recipient reports nothing. Without an observer (pure model tests)
+# the original streak is drawn: one short red MeshInstance3D from the source
+# position with a shared immutable mesh/material, parented to the effect root
+# (freed by travel clean-up), at most MAX_LIVE_STREAKS alive. No physics body,
+# no area, no per-transfer material.
 # ---------------------------------------------------------------------------
 
 const MAX_PENDING := 32
@@ -73,6 +79,8 @@ static var _streak_mesh: BoxMesh
 var _pending: Array[Dictionary] = []
 # Untyped on purpose: entries may already be freed when pruned.
 var _streaks: Array = []
+# Optional presentation notice (see FEEDBACK): func(from: Vector3, to: Vector3).
+var transfer_observer: Callable = Callable()
 
 # Diagnostics.
 var requested: int = 0
@@ -182,7 +190,10 @@ func _process(request: Dictionary, enemy_root: Node, effect_root: Node, transfer
 			transfers += 1
 			damage_transferred += part_total
 			recipient.call("flash_bleed_transfer")
-			_streak(effect_root, request["position"], recipient.global_position)
+			if transfer_observer.is_valid():
+				transfer_observer.call(request["position"], recipient.global_position)
+			else:
+				_streak(effect_root, request["position"], recipient.global_position)
 	return done
 
 
