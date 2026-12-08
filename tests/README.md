@@ -1,5 +1,26 @@
 # Tests
 
+## Abomination Pixel (Dune Abomination charge / relocation / Grave Quake VFX + SFX, Paket E2)
+
+Three suites cover `scripts/presentation/abomination_pixel_art.gd`, `abomination_pixel_fx.gd`, `abomination_quake_view.gd`, the identity-gated hooks in `scripts/enemies/dune_abomination.gd`, the quake-only opt-in in `scripts/hazards/infectious_puddle.gd`, the group clear in `combat_controller.gd` and the re-layered cues `boss_burrow`, `boss_charge`, `boss_emerge`, `abomination_quake_tell`, `abomination_quake_strike`. Bosses come from the real BossDirector (regular stage 1 / escalated stage 2; stage 3 = the real Pursuer). Same lease, SHA-256, section and exit-code conventions as the E1 suites. `--out` must be an absolute folder outside the project.
+
+```
+<godot_console.exe> --headless --path . --audio-driver Dummy --max-fps 60 --script res://tests/regression/abomination_pixel.gd
+<godot_console.exe> --path . --audio-driver Dummy --fixed-fps 60 --max-fps 60 --script res://tests/visual/abomination_pixel_visual.gd -- --out=<absolute folder>
+<godot_console.exe> --path . --audio-driver Dummy --fixed-fps 60 --max-fps 60 --rendering-method gl_compatibility --script res://tests/visual/abomination_pixel_visual.gd -- --out=<other absolute folder>
+<godot_console.exe> --headless --path . --audio-driver Dummy --max-fps 60 --script res://tests/audio/abomination_pixel_audio.gd -- --out=<absolute folder>
+```
+
+The headless functional / audio runs use `--max-fps 60` ONLY: `--fixed-fps` disables real-time synchronization, so GameAudio's wall-clock `min_interval` would drop otherwise valid cues. The GPU visual sequence keeps `--fixed-fps 60 --max-fps 60` (its step audit needs it).
+
+| Suite | Sections (minimum checks) | Summary |
+|---|---|---|
+| `regression/abomination_pixel.gd` (headless-safe; CPU state only) | art 11, identity 9, charge 21, relocate 9, quake 17, lifecycle 9, ab 4, stress 10 (+1 teardown) | `ABOMINATION PIXEL checks=N failures=0 sections=8/8` |
+| `visual/abomination_pixel_visual.gd` (**real renderer required**; headless prints `UNSUPPORTED` and fails) | charge 28, relocate 12, quake 26, combined 12, sequence 5, farorigin 11, load 6 (+ size / mapping checks per capture). Samples under real painted HUD rects count as `ui` (never judged); quake stills reframe the immune player beside the snapshotted centre; the load stages one real quake and one real charge (range / skip rule only) | `ABOMINATION PIXEL VISUAL captures=N checks=N failures=0 sections=7/7` |
+| `audio/abomination_pixel_audio.gd` | catalog 12, pcm 44, arena 11, pool 2, export 13 (+2 teardown) | `ABOMINATION PIXEL AUDIO files=7 CHECKS=N FAILURES=0 sections=5/5` |
+
+Changed existing expectations: none. `regression/enemy_geometry.gd` spawns the Abomination through the SpawnDirector without `configure_boss`, so its BossDefinition has no enemy and the identity gate keeps the original box lane; its mesh counts and lane checks stay valid unchanged (the pixel path is covered by the new suites with real director spawns). Numeric checks are not a listening or visual approval.
+
 ## Enemy Specialists Pixel (Jackal / Vulture / Scorpion attack VFX + SFX, Paket E1)
 
 Three suites cover `scripts/presentation/enemy_specialist_pixel_art.gd` / `enemy_specialist_pixel_fx.gd`, the opt-in pixel marker of `specialist_enemy.gd`, the presentation hooks in `jackal_enemy.gd`, `carrion_vulture.gd`, `burrowing_scorpion.gd`, the group clear in `combat_controller.gd` and the retuned cues `jackal_growl`, `jackal_lunge`, `vulture_warning`, `vulture_dive`, `vulture_impact`, `scorpion_burrow`, `scorpion_warning`, `scorpion_emerge`, `scorpion_rattle`, `scorpion_sting`. Same lease, SHA-256, section and exit-code conventions as the Reaper suites. `--max-fps 60` keeps GameAudio's wall-clock `min_interval` in step with the physics ticks for the cue-count checks.

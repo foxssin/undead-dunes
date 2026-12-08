@@ -57,6 +57,14 @@ const SharedGeometry := preload("res://scripts/presentation/shared_geometry.gd")
 # eviction and caps are untouched. Every other id keeps the code below as is.
 const PixelArt := preload("res://scripts/hazards/hazard_pixel_art.gd")
 const PixelView := preload("res://scripts/hazards/hazard_pixel_view.gd")
+# GRAVE QUAKE PIXEL VIEW (Paket E2, presentation only, narrowly opt-in): a
+# SHAPED hazard whose id is abomination_quake AND whose shape is an ARC with
+# Style.QUAKE (AbominationQuakeView.applies_to) gets one AbominationQuakeView
+# child instead of the smooth fill/rim/slab meshes below, driven from
+# _update_visual() with this node's own phase clock. The HazardShape model,
+# contains_point(), phases, eviction, caps and cues are untouched; every other
+# shaped hazard (Pursuer BLADE / BONES, PLAIN) keeps _build_shaped_visual().
+const QuakeView := preload("res://scripts/presentation/abomination_quake_view.gd")
 
 var definition: HazardDefinition
 var shape: HazardShape = null
@@ -76,6 +84,7 @@ var _ring_material: StandardMaterial3D
 var _bubbles: Array[MeshInstance3D] = []
 var _spikes: Array[MeshInstance3D] = []
 var _pixel_view: PixelView = null
+var _quake_view: QuakeView = null
 
 
 func configure(source: HazardDefinition, order: int, hazard_shape: HazardShape = null) -> void:
@@ -176,6 +185,11 @@ func get_pixel_view() -> PixelView:
 	return _pixel_view
 
 
+func get_quake_view() -> QuakeView:
+	# The Grave Quake pixel presentation, or null for every other hazard.
+	return _quake_view
+
+
 func mark_ambient_pop() -> void:
 	# HazardField calls this only after GameAudio ACCEPTED the field-wide
 	# ambient cue chosen from this hazard (presentation only, see
@@ -192,6 +206,11 @@ func _build_visual() -> void:
 		_pixel_view.name = "PixelHazard"
 		_pixel_view.setup(definition, spawn_order)
 		add_child(_pixel_view)
+		return
+	if QuakeView.applies_to(definition, shape):
+		_quake_view = QuakeView.new()
+		_quake_view.setup(shape)
+		add_child(_quake_view)
 		return
 	# Private, unshaded, translucent materials (freed with this node).
 	var color := definition.color
@@ -358,6 +377,9 @@ func _update_visual() -> void:
 	# Derived from phase and phase_time only, so it freezes with the run.
 	if _pixel_view != null:
 		_pixel_view.apply(int(phase), phase_time, age, definition.warning_seconds, _fade_seconds, evicted)
+		return
+	if _quake_view != null:
+		_quake_view.apply(int(phase), phase_time, definition.warning_seconds, _fade_seconds, evicted)
 		return
 	if _disc == null:
 		return

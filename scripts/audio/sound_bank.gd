@@ -956,24 +956,32 @@ const SFX := {
 		],
 	},
 	&"boss_emerge": {
-		# The boss rises: a sand eruption opening up and settling, a low roar
-		# glide with a heavy growl vibrato and a deep thump.
+		# The boss rises (Paket E2 layers; playback fields unchanged): a deep
+		# heave thump, the sand bursting open, COARSE low-clock chips thrown up
+		# and pattering down, a growling roar glide and a short settling hiss.
 		"volume_db": -8.0, "pitch_jitter": 0.03, "group": &"boss_body", "max_voices": 1, "min_interval": 0.5,
 		"steal": true, "priority": 1, "gameplay": true,
 		"layers": [
-			{"wave": "noise", "f0": 22050.0, "lp0": 300.0, "lp1": 3500.0, "len": 0.6, "vol": 0.7, "attack": 0.02, "release": 0.3},
-			{"wave": "noise", "f0": 22050.0, "lp0": 3500.0, "lp1": 250.0, "at": 0.5, "len": 0.8, "vol": 0.5, "attack": 0.05, "release": 0.4, "seed": 0x1C5A},
-			{"wave": "pulse", "duty": 0.5, "f0": 70.0, "f1": 110.0, "at": 0.15, "len": 1.0, "vol": 0.45, "vib_rate": 18.0, "vib_depth": 0.08, "attack": 0.1, "release": 0.35},
-			{"wave": "triangle", "f0": 120.0, "f1": 38.0, "len": 0.5, "vol": 0.6, "attack": 0.003, "release": 0.1},
+			{"wave": "triangle", "f0": 130.0, "f1": 36.0, "len": 0.45, "vol": 0.7, "attack": 0.003, "release": 0.12},
+			{"wave": "noise", "f0": 22050.0, "lp0": 350.0, "lp1": 3000.0, "at": 0.02, "len": 0.5, "vol": 0.6, "attack": 0.03, "release": 0.25, "seed": 0x1C5A},
+			{"wave": "noise", "f0": 3000.0, "f1": 900.0, "at": 0.08, "len": 0.55, "vol": 0.3, "attack": 0.02, "release": 0.3, "seed": 0x47E1},
+			{"wave": "pulse", "duty": 0.5, "f0": 72.0, "f1": 105.0, "at": 0.18, "len": 0.8, "vol": 0.38, "vib_rate": 17.0, "vib_depth": 0.08, "attack": 0.1, "release": 0.3},
+			{"wave": "noise", "f0": 22050.0, "lp0": 2600.0, "lp1": 220.0, "at": 0.55, "len": 0.5, "vol": 0.35, "attack": 0.04, "release": 0.3, "seed": 0x2D88},
 		],
 	},
 	&"boss_burrow": {
-		# The boss sinks away to relocate: a falling sand slide.
+		# The boss sinks away to relocate (Paket E2 layers; playback fields
+		# unchanged): a SHORT, LOW sand suction - muffled sand swelling in while
+		# its low-pass closes further, slow coarse grains, a sinking sub glide
+		# and a muffled settle once the body is gone. Kept darker than the
+		# emergence's thrown-up chips as a whole cue, not only as it closes.
 		"volume_db": -11.0, "group": &"boss_body", "max_voices": 1, "min_interval": 0.5,
 		"steal": true, "priority": 1, "gameplay": true,
 		"layers": [
-			{"wave": "noise", "f0": 22050.0, "lp0": 2500.0, "lp1": 200.0, "len": 0.8, "vol": 0.8, "attack": 0.05, "release": 0.3},
-			{"wave": "triangle", "f0": 110.0, "f1": 45.0, "len": 0.7, "vol": 0.4, "attack": 0.02, "release": 0.2},
+			{"wave": "noise", "f0": 22050.0, "lp0": 1000.0, "lp1": 180.0, "len": 0.55, "vol": 0.75, "attack": 0.18, "release": 0.06, "seed": 0x2B71},
+			{"wave": "noise", "f0": 900.0, "f1": 350.0, "len": 0.5, "vol": 0.22, "attack": 0.1, "release": 0.12, "seed": 0x1D93},
+			{"wave": "triangle", "f0": 120.0, "f1": 40.0, "at": 0.05, "len": 0.6, "vol": 0.5, "attack": 0.03, "release": 0.2},
+			{"wave": "noise", "f0": 22050.0, "lp0": 500.0, "lp1": 150.0, "at": 0.5, "len": 0.25, "vol": 0.25, "attack": 0.01, "release": 0.15, "seed": 0x6C25},
 		],
 	},
 	&"boss_roar": {
@@ -1007,13 +1015,17 @@ const SFX := {
 		],
 	},
 	&"boss_charge": {
-		# The sprint starts: a heavy stomp and a rising rush of sand.
+		# The sprint starts (Paket E2 layers; playback fields unchanged): a
+		# heavy stomp with a dry impact tick, a ROLLING low growl (fast vibrato
+		# on a hollow square) under a rush of sand opening up, and coarse grit.
 		"volume_db": -9.0, "pitch_jitter": 0.04, "group": &"boss_attack", "max_voices": 2, "min_interval": 0.1,
 		"steal": true, "priority": 1, "gameplay": true,
 		"layers": [
-			{"wave": "triangle", "f0": 140.0, "f1": 45.0, "len": 0.2, "vol": 0.7, "attack": 0.002, "release": 0.05},
-			{"wave": "noise", "f0": 22050.0, "lp0": 600.0, "lp1": 5000.0, "at": 0.03, "len": 0.55, "vol": 0.7, "attack": 0.04, "release": 0.25, "seed": 0x5E3B},
-			{"wave": "pulse", "duty": 0.5, "f0": 95.0, "f1": 70.0, "len": 0.4, "vol": 0.3, "vib_rate": 25.0, "vib_depth": 0.1, "attack": 0.01, "release": 0.12},
+			{"wave": "triangle", "f0": 150.0, "f1": 40.0, "len": 0.22, "vol": 0.8, "attack": 0.002, "release": 0.06},
+			{"wave": "noise", "f0": 12000.0, "len": 0.04, "vol": 0.35, "decay": 80.0, "attack": 0.001},
+			{"wave": "pulse", "duty": 0.5, "f0": 62.0, "f1": 78.0, "at": 0.04, "len": 0.5, "vol": 0.32, "vib_rate": 14.0, "vib_depth": 0.12, "attack": 0.02, "release": 0.15},
+			{"wave": "noise", "f0": 22050.0, "lp0": 500.0, "lp1": 3800.0, "at": 0.05, "len": 0.45, "vol": 0.6, "attack": 0.08, "release": 0.2, "seed": 0x5E3B},
+			{"wave": "noise", "f0": 2400.0, "f1": 1400.0, "at": 0.1, "len": 0.4, "vol": 0.15, "attack": 0.05, "release": 0.15, "seed": 0x3A6F},
 		],
 	},
 	&"boss_slam": {
@@ -1060,27 +1072,37 @@ const SFX := {
 	# and cracking earth, unlike the slam's metallic crack and the Pursuer's
 	# funeral bells. Original, generated in code.
 	&"abomination_quake_tell": {
-		# Quake windup (1.4 s): three accelerating low drum pounds under a
-		# swelling ground rumble and a rising sour groan, ending tight.
+		# Quake windup (1.4 s; Paket E2 layers, playback fields unchanged): the
+		# SAME three accelerating low drum pounds (0.0 / 0.5 / 0.85 s), each
+		# now with a dry earth-crack tick, under a swelling ground rumble and a
+		# sour groan; after the last pound a coarse low-clock crackle rises
+		# towards the first burst, ending tight by 1.3 s.
 		"volume_db": -8.0, "group": &"boss_tell", "max_voices": 1, "min_interval": 0.3,
 		"steal": true, "priority": 1, "gameplay": true,
 		"layers": [
 			{"wave": "triangle", "f0": 110.0, "f1": 42.0, "len": 0.22, "vol": 0.75, "attack": 0.002, "release": 0.06},
 			{"wave": "triangle", "f0": 115.0, "f1": 42.0, "at": 0.5, "len": 0.22, "vol": 0.8, "attack": 0.002, "release": 0.06},
 			{"wave": "triangle", "f0": 120.0, "f1": 40.0, "at": 0.85, "len": 0.22, "vol": 0.85, "attack": 0.002, "release": 0.06},
-			{"wave": "noise", "f0": 22050.0, "lp0": 180.0, "lp1": 700.0, "len": 1.25, "vol": 0.4, "attack": 0.35, "release": 0.15, "seed": 0x7A91},
-			{"wave": "pulse", "duty": 0.25, "f0": 70.0, "f1": 105.0, "at": 0.3, "len": 0.95, "vol": 0.22, "vib_rate": 7.0, "vib_depth": 0.05, "attack": 0.2, "release": 0.12},
+			{"wave": "noise", "f0": 9000.0, "at": 0.01, "len": 0.05, "vol": 0.3, "decay": 60.0, "attack": 0.001, "seed": 0x4E21},
+			{"wave": "noise", "f0": 8500.0, "at": 0.51, "len": 0.05, "vol": 0.34, "decay": 60.0, "attack": 0.001, "seed": 0x29B3},
+			{"wave": "noise", "f0": 8000.0, "at": 0.86, "len": 0.05, "vol": 0.4, "decay": 60.0, "attack": 0.001, "seed": 0x6D17},
+			{"wave": "noise", "f0": 22050.0, "lp0": 160.0, "lp1": 650.0, "len": 1.3, "vol": 0.38, "attack": 0.35, "release": 0.15, "seed": 0x7A91},
+			{"wave": "pulse", "duty": 0.25, "f0": 66.0, "f1": 100.0, "at": 0.3, "len": 0.95, "vol": 0.18, "vib_rate": 7.0, "vib_depth": 0.05, "attack": 0.2, "release": 0.12},
+			{"wave": "noise", "f0": 1400.0, "f1": 2600.0, "at": 0.9, "len": 0.4, "vol": 0.2, "attack": 0.05, "release": 0.1, "seed": 0x5B2D},
 		],
 	},
 	&"abomination_quake_strike": {
-		# One band bursts (one per ring): a deep hollow pound with a short
-		# gravelly crack of splitting earth.
+		# One band bursts (one per ring; Paket E2 layers, playback fields
+		# unchanged): a deep pound, a sharp split, CHUNKY low-clock stone grit
+		# with a second chunk, and a short falling debris tail.
 		"volume_db": -9.0, "pitch_jitter": 0.04, "group": &"boss_pulse", "max_voices": 1, "min_interval": 0.15,
 		"steal": true, "priority": 1, "gameplay": true,
 		"layers": [
-			{"wave": "triangle", "f0": 95.0, "f1": 34.0, "len": 0.32, "vol": 0.85, "attack": 0.002, "release": 0.08},
-			{"wave": "noise", "f0": 22050.0, "lp0": 2200.0, "lp1": 260.0, "len": 0.3, "vol": 0.5, "attack": 0.002, "release": 0.12, "seed": 0x3D5B},
-			{"wave": "noise", "short": true, "f0": 4000.0, "len": 0.09, "vol": 0.25, "decay": 30.0, "attack": 0.001},
+			{"wave": "triangle", "f0": 100.0, "f1": 34.0, "len": 0.3, "vol": 0.85, "attack": 0.002, "release": 0.08},
+			{"wave": "noise", "f0": 12000.0, "len": 0.03, "vol": 0.5, "decay": 90.0, "attack": 0.001},
+			{"wave": "noise", "f0": 2200.0, "f1": 800.0, "at": 0.01, "len": 0.18, "vol": 0.4, "decay": 12.0, "attack": 0.002, "release": 0.04, "seed": 0x3D5B},
+			{"wave": "noise", "short": true, "f0": 3000.0, "at": 0.06, "len": 0.07, "vol": 0.2, "decay": 35.0, "attack": 0.001},
+			{"wave": "noise", "f0": 22050.0, "lp0": 1800.0, "lp1": 240.0, "at": 0.02, "len": 0.32, "vol": 0.4, "attack": 0.004, "release": 0.12, "seed": 0x6A1F},
 		],
 	},
 	&"boss_hit": {

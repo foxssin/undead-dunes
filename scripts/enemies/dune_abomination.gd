@@ -94,6 +94,27 @@ extends "res://scripts/enemies/enemy.gd"
 #                a faint green idle glow; the accent heats up during the quake.
 #   CLEANUP      owned_hazard_ids() names the quake id ONLY when escalated:
 #                the director evicts exactly it on death, loss and result.
+#
+# PIXEL PRESENTATION (Paket E2; scripts/presentation/abomination_pixel_fx.gd,
+# the quake pieces: scripts/presentation/abomination_quake_view.gd)
+# Opt-in ONLY when pixel_identity_ok(): this node's script resource_path IS
+# ABOMINATION_SCRIPT_PATH and its boss / enemy / definition ids are the
+# Abomination's - stage 1 and escalated alike (never gated on escalation). The
+# Thirsting Saint and the Gravebound Pursuer extend this script and keep the
+# original box lane, markers and cues (pixel_fx stays null for them).
+#   CHARGE    the lane is pixel cells of the EXACT committed rectangle
+#             (aim_origin - dir * get_lane_half_width(), get_lane_length(),
+#             continuous snapshot yaw) from the first WINDUP frame with a
+#             progressive fill; fully lit while the REAL ATTACK sprint runs;
+#             hidden at RECOVERY as before. One small dust accent at the real
+#             ATTACK entry; sand puffs spaced along the ACTUAL per-step
+#             displacement after move_and_slide (walls / player applied), none
+#             after RECOVERY, BURROW or death. No extra cue, damage or burst.
+#   RELOCATE  sinking chips at the real BURROW entry, cleared at HIDDEN;
+#             rising chips at every real EMERGE entry (arrival / emerge_at).
+#             Targetability, intangibility, sounds and the director handoff
+#             are unchanged (boss_burrow / boss_emerge still play here once).
+# Everything is presentation only: no state, timer, RNG draw, slot or cue.
 # ---------------------------------------------------------------------------
 
 enum BossState { EMERGE, APPROACH, WINDUP, ATTACK, RECOVERY, BURROW, HIDDEN, DEATH }
@@ -119,6 +140,10 @@ const ABOMINATION_SCRIPT_PATH := "res://scripts/enemies/dune_abomination.gd"
 const QUAKE_HAZARD_ID := &"abomination_quake"
 # Seconds an arm stays down in the sand after each quake beat.
 const QUAKE_POUND_SECONDS := 0.16
+# PIXEL PRESENTATION (see the header).
+const AbominationPixelFx := preload("res://scripts/presentation/abomination_pixel_fx.gd")
+const PIXEL_BOSS_ID := &"dune_abomination"
+const LANE_LIFT := 0.07
 
 @export var escalation: AbominationEscalation = ESCALATION_DEFAULT
 
@@ -208,6 +233,10 @@ var escalation_accent_heat: float = 0.0
 var _escalation_accent_material: StandardMaterial3D
 var _abom_eye_material: StandardMaterial3D
 var _abom_pustule_material: StandardMaterial3D
+# PIXEL PRESENTATION (null for subclasses and foreign identities).
+var pixel_fx: AbominationPixelFx = null
+# Position at the previous charge step (ACTUAL displacement for the puffs).
+var _trace_from := Vector3.ZERO
 
 
 func configure_boss(boss_definition: BossDefinition, stage_value: int) -> void:
@@ -252,6 +281,17 @@ func escalation_identity_ok() -> bool:
 	if boss == null or boss.id != wanted or boss.enemy == null or boss.enemy.id != wanted:
 		return false
 	return definition == null or definition.id == wanted
+
+
+func pixel_identity_ok() -> bool:
+	# PIXEL PRESENTATION gate (see the header): this exact script AND the
+	# Abomination's boss / enemy / definition ids. Independent of escalation.
+	var own_script := get_script() as Script
+	if own_script == null or own_script.resource_path != ABOMINATION_SCRIPT_PATH:
+		return false
+	if boss == null or boss.id != PIXEL_BOSS_ID or boss.enemy == null or boss.enemy.id != PIXEL_BOSS_ID:
+		return false
+	return definition != null and definition.id == PIXEL_BOSS_ID
 
 
 func is_escalated() -> bool:
@@ -645,15 +685,22 @@ func _attack_velocity(delta: float) -> Vector3:
 	return Vector3.ZERO
 
 
-func _after_move(_delta: float) -> void:
+func _after_move(delta: float) -> void:
 	# Charge bookkeeping (nominal distance, so the path length is bounded by
 	# charge_distance even if something slowed the body) and body facing.
 	if state == BossState.ATTACK and active_pattern != null \
 			and active_pattern.kind == BossAttackPattern.Kind.CHARGE:
+		# PIXEL PRESENTATION: this step's ACTUAL displacement gets its puffs
+		# before the end checks below (a wall-stopped step adds nothing).
+		if pixel_fx != null:
+			pixel_fx.note_travel(_trace_from, global_position)
+		_trace_from = global_position
 		if charge_travelled >= get_charge_distance() - 0.001 or is_on_wall() \
 				or state_time >= active_pattern.get_charge_seconds() + CHARGE_TIME_MARGIN:
 			_set_state(BossState.RECOVERY)
 	_face(facing)
+	if pixel_fx != null:
+		pixel_fx.advance(delta)
 
 
 func _recovery_seconds() -> float:
@@ -694,6 +741,11 @@ func _set_state(next: BossState) -> void:
 		BossState.ATTACK:
 			attacks_by_id[active_pattern.id] = int(attacks_by_id.get(active_pattern.id, 0)) + 1
 			charge_travelled = 0.0
+			if pixel_fx != null and active_pattern.kind == BossAttackPattern.Kind.CHARGE:
+				# The REAL sprint starts here (presentation only, no cue).
+				_trace_from = global_position
+				pixel_fx.set_lane_committed()
+				pixel_fx.begin_travel(global_position)
 			GameAudio.play_sfx(active_pattern.attack_sound)
 			_update_attack_pose()
 		BossState.RECOVERY:
@@ -704,14 +756,20 @@ func _set_state(next: BossState) -> void:
 			_hide_lane()
 			_reset_pose()
 			_set_tangible(false)
+			if pixel_fx != null:
+				pixel_fx.begin_burrow()
 			GameAudio.play_sfx(boss.burrow_sound)
 		BossState.HIDDEN:
 			if body_root != null:
 				body_root.visible = false
+			if pixel_fx != null:
+				pixel_fx.clear()
 			relocation_pending = true
 			relocation_requested.emit(self)
 		BossState.DEATH:
 			_hide_lane()
+			if pixel_fx != null:
+				pixel_fx.clear()
 	refresh_base_emission()
 
 
@@ -750,6 +808,8 @@ func _enter_emerge() -> void:
 	if body_root != null:
 		body_root.visible = true
 	_update_rise_visual(0.0)
+	if pixel_fx != null:
+		pixel_fx.begin_emerge()
 	GameAudio.play_sfx(boss.emerge_sound)
 
 
@@ -1109,6 +1169,15 @@ func _build_lane() -> void:
 	# A player whose centre stays outside the lane cannot be bitten by the
 	# charge. A brighter fill grows from the boss to the far end during the
 	# windup. top_level: world-anchored, freed with the boss.
+	# PIXEL PRESENTATION: the opted-in Abomination draws the SAME rectangle as
+	# pixel cells instead (lane = the renderer's slot on the shared plane; no
+	# box lane, no lane_fill). Subclasses build the box lane below unchanged.
+	if pixel_identity_ok():
+		pixel_fx = AbominationPixelFx.new()
+		add_child(pixel_fx)
+		pixel_fx.setup(self)
+		lane = pixel_fx.lane_node()
+		return
 	lane_material = StandardMaterial3D.new()
 	lane_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	lane_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -1158,6 +1227,14 @@ func get_lane_length() -> float:
 func _show_lane() -> void:
 	if lane == null or active_pattern == null:
 		return
+	if pixel_fx != null:
+		# The rectangle the box lane covered: from half a lane width behind the
+		# snapshotted origin, get_lane_length() long, on the player's ground.
+		var half_width := get_lane_half_width()
+		var start := aim_origin - aim_direction * half_width
+		start.y = player.global_position.y if is_instance_valid(player) else aim_origin.y
+		pixel_fx.show_lane(start, aim_direction, half_width, get_lane_length(), LANE_LIFT)
+		return
 	var width := get_lane_half_width() * 2.0
 	var length := get_lane_length()
 	(lane.mesh as BoxMesh).size = Vector3(width, 0.03, length)
@@ -1173,6 +1250,9 @@ func _show_lane() -> void:
 
 
 func _update_lane(progress: float) -> void:
+	if pixel_fx != null:
+		pixel_fx.set_lane_progress(progress)
+		return
 	if lane == null or lane_fill == null or not lane.visible:
 		return
 	var length := get_lane_length()
@@ -1183,6 +1263,10 @@ func _update_lane(progress: float) -> void:
 
 
 func _hide_lane() -> void:
+	if pixel_fx != null:
+		pixel_fx.hide_lane()
+		pixel_fx.end_travel()
+		return
 	if lane != null:
 		lane.visible = false
 
