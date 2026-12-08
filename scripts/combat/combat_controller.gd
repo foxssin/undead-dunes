@@ -94,6 +94,10 @@ extends Node
 #       polled       Soul Harvest activations, the stored Harvest charge
 #     advanced, cleared and freed exactly like pixel_fx. Blood Path strips stay
 #     owned by BloodTrail (pixel band material, see blood_trail.gd VISUALS).
+#   - ENEMY SPECIALIST PIXEL FX (Paket E1): owned by each Jackal / Vulture /
+#     Scorpion (scripts/presentation/enemy_specialist_pixel_fx.gd); this
+#     controller only clears them with the other attack presentation (group
+#     call in clear_attack_presentation: result, travel, secured finale).
 # DOES NOT OWN
 #   - flow transitions (it only reads RunFlow) and the run result: an accepted
 #     hit is reported through hit_accepted; the Arena interrupts channels and
@@ -131,6 +135,7 @@ const ScatterArt := preload("res://scripts/presentation/scattergunner_pixel_art.
 const ScatterFx := preload("res://scripts/presentation/scattergunner_pixel_fx.gd")
 const ReaperArt := preload("res://scripts/presentation/reaper_pixel_art.gd")
 const ReaperFx := preload("res://scripts/presentation/reaper_pixel_fx.gd")
+const SpecialistFx := preload("res://scripts/presentation/enemy_specialist_pixel_fx.gd")
 # Absolute bound on live projectiles. Normal play stays far below it (a maxed
 # pistol fan peaks near 100); it only guards against runaway data.
 const MAX_LIVE_BULLETS := 256
@@ -471,6 +476,9 @@ func clear_attack_presentation() -> void:
 		scatter_fx.clear()
 	if reaper_fx != null:
 		reaper_fx.clear()
+	# Every enemy specialist's warnings and accents (Paket E1) end now too.
+	if is_inside_tree():
+		get_tree().call_group(SpecialistFx.GROUP, &"clear")
 	_accepted_volley_id = 0
 
 

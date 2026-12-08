@@ -62,7 +62,18 @@ extends "res://scripts/enemies/enemy.gd"
 # bleed flash and death squash all work. The real hitbox is still the
 # capsule from enemy.tscn (sized by jackal.tres: height 1.3 m), so bullets on
 # the Y = 0.9 plane always hit it; the visible body spans about 0.57-1.0 m.
+#
+# PIXEL PRESENTATION (Paket E1; scripts/presentation/enemy_specialist_pixel_fx.gd)
+# The lane is pixel cells of the EXACT snapshot (charge_origin,
+# charge_direction, lane_width, charge_distance; continuous yaw): the full
+# footprint from the first TELEGRAPH frame with a progressive fill, fully lit
+# while the REAL CHARGE runs, hidden at RECOVER. During the real charge small
+# sand scratches are spaced along the ACTUAL per-step displacement (walls
+# applied); recovery, stagger and death stop new marks. No extra cue, no burst.
 # ---------------------------------------------------------------------------
+
+const SpecialistPixelFx := preload("res://scripts/presentation/enemy_specialist_pixel_fx.gd")
+const PixelArt := preload("res://scripts/presentation/enemy_specialist_pixel_art.gd")
 
 enum JackalState { APPROACH, CIRCLE, TELEGRAPH, CHARGE, RECOVER }
 
@@ -71,7 +82,7 @@ enum JackalState { APPROACH, CIRCLE, TELEGRAPH, CHARGE, RECOVER }
 # attacker can never block the slot.
 const ATTACK_GROUP := &"charge_attackers"
 const TELEGRAPH_GLOW := Color(1.0, 0.42, 0.08)
-const LANE_COLOR := Color(1.0, 0.32, 0.08)
+const LANE_LIFT := 0.06
 const EYE_COLOR := Color(0.85, 1.0, 0.2)
 const STATE_HISTORY_LIMIT := 32
 # Extra seconds a charge may last beyond distance / speed (wall scraping).
@@ -101,10 +112,11 @@ var screen_check_override: int = -1
 
 var behavior_rng := RandomNumberGenerator.new()
 var canine_root: Node3D
+# The pixel lane slot of pixel_fx (see PIXEL PRESENTATION).
 var lane: MeshInstance3D
-var lane_fill: MeshInstance3D
-var lane_material: StandardMaterial3D
-var lane_fill_material: StandardMaterial3D
+var pixel_fx: SpecialistPixelFx
+# Position at the previous charge step (ACTUAL displacement for the marks).
+var _trace_from := Vector3.ZERO
 
 
 func _ready() -> void:
@@ -161,15 +173,22 @@ func _behavior_velocity(delta: float, to_player: Vector3) -> Vector3:
 	return Vector3.ZERO
 
 
-func _after_move(_delta: float) -> void:
+func _after_move(delta: float) -> void:
 	# Charge bookkeeping and facing. The travelled distance is the nominal
 	# sprint (speed x time, shortened on the last step), so the path length
 	# is bounded by charge_distance even if something slows the body down.
 	if state == JackalState.CHARGE:
+		# Presentation only: this step's ACTUAL displacement gets its marks
+		# before the end checks below (a wall-stopped step adds nothing).
+		if pixel_fx != null:
+			pixel_fx.note_travel(_trace_from, global_position)
+		_trace_from = global_position
 		if charge_travelled >= attack.charge_distance - 0.001 or is_on_wall() \
 				or state_time >= attack.get_charge_seconds() + CHARGE_TIME_MARGIN:
 			_set_state(JackalState.RECOVER)
 	_face(charge_direction if state == JackalState.TELEGRAPH or state == JackalState.CHARGE else velocity)
+	if pixel_fx != null:
+		pixel_fx.advance(delta)
 
 
 func _orbit_velocity(to_player: Vector3, distance: float) -> Vector3:
@@ -245,6 +264,10 @@ func _set_state(next: JackalState) -> void:
 		JackalState.CHARGE:
 			charge_travelled = 0.0
 			charges_started += 1
+			_trace_from = global_position
+			if pixel_fx != null:
+				pixel_fx.set_lane_committed()
+				pixel_fx.begin_travel()
 			GameAudio.play_sfx(definition.attack_sound)
 		JackalState.RECOVER:
 			_end_attack()
@@ -259,8 +282,9 @@ func _end_attack() -> void:
 	if is_in_group(ATTACK_GROUP):
 		remove_from_group(ATTACK_GROUP)
 		cooldown_remaining = attack.cooldown_seconds
-	if lane != null:
-		lane.visible = false
+	if pixel_fx != null:
+		pixel_fx.hide_lane()
+		pixel_fx.end_travel()
 
 
 func apply_knockback(direction: Vector3, strength: float) -> void:
@@ -275,8 +299,11 @@ func apply_knockback(direction: Vector3, strength: float) -> void:
 
 
 func _on_death() -> void:
-	# A dead Jackal frees its attack slot and hides its lane at once.
+	# A dead Jackal frees its attack slot and hides its lane (and every pixel
+	# accent) at once.
 	_end_attack()
+	if pixel_fx != null:
+		pixel_fx.clear()
 
 
 func is_attacking() -> bool:
@@ -376,59 +403,29 @@ func _add_part(shape: PrimitiveMesh, position_value: Vector3, material: Material
 
 
 func _build_lane() -> void:
-	# The ground telegraph: a translucent lane of the exact sprint size plus a
-	# brighter fill that grows from the Jackal to the end of the lane while
-	# the telegraph runs (a countdown you can read without numbers). It is a
-	# top_level child: world-anchored, but freed together with this Jackal.
-	lane_material = StandardMaterial3D.new()
-	lane_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	lane_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	lane_material.albedo_color = Color(LANE_COLOR.r, LANE_COLOR.g, LANE_COLOR.b, 0.25)
-	lane_material.no_depth_test = false
-	# The lane geometry is sized ONCE from the sanitized attack and never
-	# resized (the fill grows by NODE scale), so it is shared geometry; both
-	# lane materials stay private (the alpha follows this Jackal's telegraph).
-	lane = MeshInstance3D.new()
-	lane.name = "ChargeLane"
-	lane.top_level = true
-	lane.mesh = SharedGeometry.box(Vector3(attack.lane_width, 0.03, attack.charge_distance))
-	lane.material_override = lane_material
-	lane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	lane.visible = false
-	add_child(lane)
-	lane_fill_material = StandardMaterial3D.new()
-	lane_fill_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	lane_fill_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	lane_fill_material.albedo_color = Color(LANE_COLOR.r, LANE_COLOR.g, LANE_COLOR.b, 0.55)
-	lane_fill = MeshInstance3D.new()
-	lane_fill.mesh = SharedGeometry.box(Vector3(attack.lane_width * 0.6, 0.035, attack.charge_distance))
-	lane_fill.material_override = lane_fill_material
-	lane_fill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	lane.add_child(lane_fill)
+	# The ground telegraph (see PIXEL PRESENTATION): a pixel-cell lane of the
+	# exact sprint size whose fill grows from the Jackal to the end of the lane
+	# while the telegraph runs. pixel_fx is a top_level child: world-anchored,
+	# freed together with this Jackal; its plane is shared, its material private.
+	pixel_fx = SpecialistPixelFx.new()
+	add_child(pixel_fx)
+	pixel_fx.setup(self, PixelArt.FAMILY_JACKAL)
+	lane = pixel_fx.lane_node()
 
 
 func _show_lane() -> void:
-	if lane == null:
+	# The lane's local -Z points along the snapshot; its start is charge_origin.
+	if pixel_fx == null:
 		return
-	# Centre of the lane is half the sprint ahead of the start; its local -Z
-	# points along the sprint, so the start sits at local z = +length / 2.
-	var center := charge_origin + charge_direction * (attack.charge_distance * 0.5)
-	lane.global_position = Vector3(center.x, charge_origin.y + 0.06, center.z)
-	lane.global_rotation = Vector3(0.0, atan2(-charge_direction.x, -charge_direction.z), 0.0)
-	lane.visible = true
+	pixel_fx.show_lane(charge_origin, charge_direction, attack.lane_width * 0.5, attack.charge_distance, LANE_LIFT)
 	_update_lane(0.0)
 
 
 func _update_lane(progress: float) -> void:
-	# progress 0..1 through the telegraph: the fill grows from the start and
-	# the lane brightens, so the moment of the sprint is predictable.
-	if lane == null or lane_fill == null:
-		return
-	var length := attack.charge_distance
-	var p := clampf(progress, 0.02, 1.0)
-	lane_fill.scale = Vector3(1.0, 1.0, p)
-	lane_fill.position = Vector3(0.0, 0.0, length * 0.5 - length * p * 0.5)
-	lane_material.albedo_color.a = 0.22 + 0.25 * progress
+	# progress 0..1 through the telegraph: the fill grows from the start, so
+	# the moment of the sprint is predictable (the full lane is always drawn).
+	if pixel_fx != null:
+		pixel_fx.set_lane_progress(progress)
 
 
 func _allows_crowd_rest() -> bool:

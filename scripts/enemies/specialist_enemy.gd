@@ -35,8 +35,17 @@ extends "res://scripts/enemies/enemy.gd"
 # BEHAVIOR SEED
 # behavior_seed (assigned by the SpawnDirector) seeds circle times, orbit
 # directions and other cosmetic choices, so seeded runs are reproducible.
+#
+# PIXEL MARKER (explicit OPT-IN, Paket E1)
+# _pixel_marker_family() returns -1 here: every specialist keeps the legacy
+# smooth ring/fill marker below. A variant that returns an
+# EnemySpecialistPixelArt FAMILY_* gets an EnemySpecialistPixelFx child
+# (pixel_fx) instead; the same marker API (show/update/flash/hide_marker,
+# settle_marker, is_marker_visible) then drives its pixel circle at the same
+# FIXED strike_center and exact strike_radius. Only presentation changes.
 # ---------------------------------------------------------------------------
 
+const SpecialistPixelFx := preload("res://scripts/presentation/enemy_specialist_pixel_fx.gd")
 const STATE_HISTORY_LIMIT := 32
 # Matches HazardDefinition.contact_margin: "a good part of the body" inside.
 const CONTACT_MARGIN := 0.2
@@ -70,6 +79,8 @@ var _marker_ring_material: StandardMaterial3D
 var _marker_fill_material: StandardMaterial3D
 var _marker_color := Color(1.0, 0.35, 0.1)
 var _anim_clock: float = 0.0
+# PIXEL MARKER (opt-in only; null keeps the legacy marker).
+var pixel_fx: SpecialistPixelFx = null
 
 
 func bind_attack_budget(budget: SpecialistAttackBudget) -> void:
@@ -254,6 +265,8 @@ func _on_death() -> void:
 	# Runs once right after is_dead (enemy.gd). Variants call super() first.
 	release_attack_slot()
 	hide_marker()
+	if pixel_fx != null:
+		pixel_fx.clear()
 
 
 func _exit_tree() -> void:
@@ -265,7 +278,19 @@ func _exit_tree() -> void:
 
 # ---------------------------------------------------------------- marker --
 
+func _pixel_marker_family() -> int:
+	# PIXEL MARKER opt-in hook (see header): -1 = the legacy marker.
+	return -1
+
+
 func _build_marker() -> void:
+	var family := _pixel_marker_family()
+	if family >= 0:
+		pixel_fx = SpecialistPixelFx.new()
+		add_child(pixel_fx)
+		pixel_fx.setup(self, family)
+		marker = pixel_fx.circle_node()
+		return
 	marker = Node3D.new()
 	marker.name = "StrikeMarker"
 	marker.top_level = true
@@ -284,6 +309,10 @@ func _build_marker() -> void:
 
 func show_marker(color: Color) -> void:
 	# Places the marker at the FIXED strike_center (see header).
+	if pixel_fx != null:
+		# PIXEL MARKER: the family palette replaces `color`.
+		pixel_fx.show_circle(strike_center, strike_radius, MARKER_LIFT)
+		return
 	if marker == null:
 		return
 	_marker_color = color
@@ -296,6 +325,9 @@ func show_marker(color: Color) -> void:
 
 func update_marker(progress: float) -> void:
 	# progress 0..1 through the warning: the fill grows to the exact radius.
+	if pixel_fx != null:
+		pixel_fx.set_circle_progress(progress)
+		return
 	if marker == null or not marker.visible:
 		return
 	var p := clampf(progress, 0.05, 1.0)
@@ -306,6 +338,9 @@ func update_marker(progress: float) -> void:
 
 func flash_marker() -> void:
 	# The strike itself: the whole marked circle lights up.
+	if pixel_fx != null:
+		pixel_fx.strike_circle()
+		return
 	if marker == null:
 		return
 	marker.visible = true
@@ -315,11 +350,26 @@ func flash_marker() -> void:
 
 
 func hide_marker() -> void:
+	if pixel_fx != null:
+		pixel_fx.hide_circle()
+		return
 	if marker != null:
 		marker.visible = false
 
 
+func settle_marker() -> void:
+	# Leaving the strike. PIXEL MARKER: a short harmless remnant after a REAL
+	# strike (never after a skipped one); legacy: hidden, exactly as before.
+	if pixel_fx != null:
+		pixel_fx.settle_circle()
+		return
+	hide_marker()
+
+
 func is_marker_visible() -> bool:
+	# The warning or the live strike circle (a harmless remnant is not a marker).
+	if pixel_fx != null:
+		return pixel_fx.circle_danger_visible()
 	return marker != null and marker.visible
 
 
@@ -346,8 +396,8 @@ static func add_part(parent: Node3D, shape: Mesh, offset: Vector3, material: Mat
 
 
 static func box(size: Vector3) -> BoxMesh:
-	# A PRIVATE, resizable box (the Carrion Vulture's dive lane is resized at
-	# runtime). Immutable body parts use SharedGeometry.box() instead.
+	# A PRIVATE, resizable box for geometry resized at runtime. Immutable body
+	# parts use SharedGeometry.box() instead.
 	var shape := BoxMesh.new()
 	shape.size = size
 	return shape

@@ -41,19 +41,23 @@ extends "res://scripts/enemies/specialist_enemy.gd"
 # bleed ticks pause and resume after it surfaces, knockback is ignored.
 # Despawn, travel clean-up and cap replacement free it silently and release
 # its budget slot.
+#
+# PIXEL PRESENTATION (Paket E1, opt-in PIXEL MARKER of specialist_enemy.gd):
+# the fixed pixel circle, a pixel sand mound on the real (hidden) position, a
+# bounded pebble trail spaced along the ACTUAL tunnel travel, coarse chips at
+# the REAL EMERGE (also when the safety exit surfaces it) and a small sting cut
+# ONLY at the REAL STRIKE entry. The safety exit never shows strike art.
 # ---------------------------------------------------------------------------
+
+const PixelArt := preload("res://scripts/presentation/enemy_specialist_pixel_art.gd")
 
 enum ScorpionState { SURFACE, BURROW, TUNNEL, WARNING, EMERGE, WINDUP, STRIKE, RECOVER, DEATH }
 
 const STRIKE_GLOW := Color(1.0, 0.45, 0.08)
 const MARKER_COLOR := Color(1.0, 0.72, 0.15)
-const SAND_COLOR := Color(0.78, 0.64, 0.4)
 const DARK_CHITIN := Color(0.32, 0.22, 0.12)
 const EYE_COLOR := Color(1.0, 0.2, 0.12)
 const BURIED_DEPTH := 1.1
-const DUST_COUNT := 8
-const DUST_INTERVAL := 0.12
-const DUST_LIFETIME := 0.9
 
 var burrow: BurrowAttack
 var state: ScorpionState = ScorpionState.SURFACE
@@ -74,23 +78,20 @@ var max_hidden_observed: float = 0.0
 var body_root: Node3D
 var _tail_pivot: Node3D
 var _claws: Array[Node3D] = []
-var _mound: MeshInstance3D
-var _dust: Array[MeshInstance3D] = []
-var _dust_age: Array[float] = []
-var _dust_index: int = 0
-var _dust_timer: float = 0.0
-var _dust_material: StandardMaterial3D
 
 
 func _ready() -> void:
 	super()
 	burrow = special as BurrowAttack
-	_build_trace()
 	_update_visuals(0.0)
 
 
 func _default_attack() -> SpecialistAttack:
 	return BurrowAttack.new()
+
+
+func _pixel_marker_family() -> int:
+	return PixelArt.FAMILY_SCORPION
 
 
 # --------------------------------------------------------------- policy --
@@ -175,13 +176,19 @@ func _behavior_velocity(delta: float, to_player: Vector3) -> Vector3:
 func _after_move(delta: float) -> void:
 	# Underground travel is interpolated along the committed line.
 	if state == ScorpionState.TUNNEL:
+		var before := global_position
 		var progress := clampf(state_time / tunnel_seconds, 0.0, 1.0)
 		var point := tunnel_origin.lerp(strike_center, progress)
 		global_position = Vector3(point.x, tunnel_origin.y, point.z)
 		velocity = Vector3.ZERO
+		# Trail marks on this step's ACTUAL displacement (presentation only).
+		if pixel_fx != null:
+			pixel_fx.note_travel(before, global_position)
 		if progress >= 1.0:
 			_set_state(ScorpionState.WARNING)
 	_update_visuals(delta)
+	if pixel_fx != null:
+		pixel_fx.advance(delta)
 
 
 func try_begin_burrow(distance: float) -> bool:
@@ -233,12 +240,22 @@ func _set_state(next: ScorpionState) -> void:
 			show_marker(MARKER_COLOR)
 			update_marker(0.0)
 			GameAudio.play_sfx(burrow.burrow_sound)
+		ScorpionState.TUNNEL:
+			if pixel_fx != null:
+				pixel_fx.begin_travel()
 		ScorpionState.WARNING:
+			if pixel_fx != null:
+				pixel_fx.end_travel()
 			GameAudio.play_sfx(definition.telegraph_sound)
 		ScorpionState.EMERGE:
 			emergences += 1
 			hidden_time = 0.0
 			_face_player()
+			# Coarse chips where it REALLY surfaces (the safety exit included:
+			# surfacing is not strike art).
+			if pixel_fx != null:
+				pixel_fx.end_travel()
+				pixel_fx.spawn_effect(PixelArt.Effect.CHIPS, global_position)
 			GameAudio.play_sfx(burrow.emerge_sound)
 		ScorpionState.WINDUP:
 			update_marker(1.0)
@@ -246,10 +263,13 @@ func _set_state(next: ScorpionState) -> void:
 		ScorpionState.STRIKE:
 			strikes += 1
 			flash_marker()
+			# The sting cut of this REAL strike only (never the safety exit).
+			if pixel_fx != null:
+				pixel_fx.spawn_effect(PixelArt.Effect.STING, strike_center)
 			GameAudio.play_sfx(burrow.strike_sound)
 		ScorpionState.RECOVER:
 			recoveries += 1
-			hide_marker()
+			settle_marker()
 			release_attack_slot()
 		ScorpionState.SURFACE:
 			hide_marker()
@@ -299,7 +319,7 @@ func get_body_depth() -> float:
 	return 0.0
 
 
-func _update_visuals(delta: float) -> void:
+func _update_visuals(_delta: float) -> void:
 	if body_root == null or is_dead:
 		return
 	body_root.position.y = get_body_depth()
@@ -321,37 +341,12 @@ func _update_visuals(delta: float) -> void:
 	var pinch := 0.25 + sin(_anim_clock * 6.0) * 0.2 if state == ScorpionState.SURFACE else 0.1
 	for index in range(_claws.size()):
 		_claws[index].rotation.y = pinch * (1.0 if index == 0 else -1.0)
-	# Sand trace: a mound while sinking, travelling and waiting.
-	if _mound != null:
+	# Sand trace: the pixel mound while sinking, travelling and waiting (same
+	# visibility rule as before; it shakes during the WARNING).
+	if pixel_fx != null:
 		var buried := is_buried() or (state == ScorpionState.EMERGE and state_time < burrow.emerge_seconds * 0.6)
-		_mound.visible = buried and not (state == ScorpionState.BURROW and state_time < burrow.burrow_seconds * 0.3)
-		var shake := sin(_anim_clock * 40.0) * 0.06 if state == ScorpionState.WARNING else 0.0
-		_mound.position = Vector3(shake, 0.06, 0.0)
-	_update_dust(delta)
-
-
-func _update_dust(delta: float) -> void:
-	# A short trail of dust puffs behind the travelling mound (pooled nodes,
-	# never more than DUST_COUNT).
-	if _dust.is_empty() or delta <= 0.0:
-		return
-	if state == ScorpionState.TUNNEL:
-		_dust_timer -= delta
-		if _dust_timer <= 0.0:
-			_dust_timer = DUST_INTERVAL
-			var puff := _dust[_dust_index]
-			_dust_age[_dust_index] = 0.0
-			puff.global_position = Vector3(global_position.x, global_position.y + 0.04, global_position.z)
-			puff.visible = true
-			_dust_index = (_dust_index + 1) % _dust.size()
-	for index in range(_dust.size()):
-		if not _dust[index].visible:
-			continue
-		_dust_age[index] += delta
-		var life := clampf(1.0 - _dust_age[index] / DUST_LIFETIME, 0.0, 1.0)
-		_dust[index].scale = Vector3(0.4 + life * 0.6, 1.0, 0.4 + life * 0.6)
-		if life <= 0.0:
-			_dust[index].visible = false
+		pixel_fx.set_mound(buried and not (state == ScorpionState.BURROW and state_time < burrow.burrow_seconds * 0.3),
+			state == ScorpionState.WARNING)
 
 
 func _build_body_visual(_radius: float, _height: float, _color: Color) -> void:
@@ -401,32 +396,9 @@ func _build_body_visual(_radius: float, _height: float, _color: Color) -> void:
 		add_part(body_root, SharedGeometry.box(Vector3(0.05, 0.05, 0.04)), Vector3(0.09 * side, 0.5, -0.56), eye_material)
 
 
-func _build_trace() -> void:
-	# The sand mound (on the root, so it travels with the hidden body) and a
-	# pooled dust trail (top_level, world anchored, freed with the enemy).
-	# Mound and dust GEOMETRY is shared (immutable): the shake, the puff
-	# shrink and visibility are NODE changes; the materials stay private.
-	var sand := make_material(SAND_COLOR)
-	_mound = add_part(self, SharedGeometry.sphere(0.62, 0.34), Vector3(0.0, 0.06, 0.0), sand)
-	_mound.name = "SandMound"
-	_mound.visible = false
-	_dust_material = make_material(Color(SAND_COLOR.r, SAND_COLOR.g, SAND_COLOR.b, 0.55), true)
-	var disc := SharedGeometry.cylinder(0.32, 0.38, 0.05, 10)
-	for index in range(DUST_COUNT):
-		var puff := MeshInstance3D.new()
-		puff.name = "Dust%d" % index
-		puff.mesh = disc
-		puff.material_override = _dust_material
-		puff.top_level = true
-		puff.visible = false
-		puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(puff)
-		_dust.append(puff)
-		_dust_age.append(0.0)
-
-
 func is_trace_visible() -> bool:
-	return _mound != null and _mound.visible
+	# The REAL rendered state: the pixel mound glyph of pixel_fx.
+	return pixel_fx != null and pixel_fx.mound_visible()
 
 
 func _ground_shadow_visible() -> bool:

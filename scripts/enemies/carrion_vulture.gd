@@ -46,13 +46,20 @@ extends "res://scripts/enemies/specialist_enemy.gd"
 #
 # Despawn, travel clean-up and cap replacement free it silently (no kill, no
 # XP, no drop) and release its budget slot in _exit_tree.
+#
+# PIXEL PRESENTATION (Paket E1, opt-in PIXEL MARKER of specialist_enemy.gd):
+# the fixed circle and the exact committed approach lane are pixel cells
+# (EnemySpecialistPixelFx); one small sand burst at the REAL STRIKE entry; the
+# circle is ACTIVE exactly while STRIKE lasts and leaves a harmless sand
+# remnant at RECOVER. Body, shadow and flight are unchanged.
 # ---------------------------------------------------------------------------
+
+const PixelArt := preload("res://scripts/presentation/enemy_specialist_pixel_art.gd")
 
 enum VultureState { APPROACH, CIRCLE, WARNING, DIVE, STRIKE, RECOVER, ASCEND, DEATH }
 
 const WARNING_GLOW := Color(1.0, 0.36, 0.1)
 const MARKER_COLOR := Color(1.0, 0.3, 0.12)
-const LANE_COLOR := Color(1.0, 0.5, 0.18)
 const HEAD_COLOR := Color(0.78, 0.36, 0.34)
 const BEAK_COLOR := Color(0.93, 0.85, 0.62)
 const RUFF_COLOR := Color(0.86, 0.83, 0.76)
@@ -84,7 +91,6 @@ var _head: Node3D
 var _shadow: MeshInstance3D
 var _shadow_material: StandardMaterial3D
 var _lane: MeshInstance3D
-var _lane_material: StandardMaterial3D
 
 
 func _ready() -> void:
@@ -99,6 +105,10 @@ func _ready() -> void:
 
 func _default_attack() -> SpecialistAttack:
 	return DiveAttack.new()
+
+
+func _pixel_marker_family() -> int:
+	return PixelArt.FAMILY_VULTURE
 
 
 # --------------------------------------------------------------- policy --
@@ -174,7 +184,7 @@ func _behavior_velocity(delta: float, to_player: Vector3) -> Vector3:
 	return Vector3.ZERO
 
 
-func _after_move(_delta: float) -> void:
+func _after_move(delta: float) -> void:
 	# The dive follows the committed lane exactly (no homing, no physics
 	# detours); the landing is the marked point.
 	if state == VultureState.DIVE:
@@ -188,6 +198,8 @@ func _after_move(_delta: float) -> void:
 		if velocity.length_squared() > 0.01:
 			facing = Vector3(velocity.x, 0.0, velocity.z).normalized()
 	_update_visuals()
+	if pixel_fx != null:
+		pixel_fx.advance(delta)
 
 
 func _orbit_velocity(to_player: Vector3, distance: float) -> Vector3:
@@ -250,10 +262,13 @@ func _set_state(next: VultureState) -> void:
 			strikes += 1
 			flash_marker()
 			_hide_lane()
+			# The one sand burst of this REAL landing (presentation only).
+			if pixel_fx != null:
+				pixel_fx.spawn_effect(PixelArt.Effect.BURST, strike_center)
 			GameAudio.play_sfx(dive.strike_sound)
 		VultureState.RECOVER:
 			recoveries += 1
-			hide_marker()
+			settle_marker()
 			release_attack_slot()
 		VultureState.ASCEND:
 			hide_marker()
@@ -346,8 +361,7 @@ func _build_body_visual(_radius: float, _height: float, _color: Color) -> void:
 	var eye_material := make_material(EYE_COLOR, true)
 	# Body GEOMETRY is shared (SharedGeometry, immutable): flapping, the head
 	# bob, lifting and the death squash are NODE transforms. Every material
-	# here stays private. The dive lane (_build_lane) stays a PRIVATE box,
-	# because _show_lane() resizes it.
+	# here stays private. The dive lane is the pixel lane slot (_build_lane).
 	add_part(bird_root, SharedGeometry.box(Vector3(0.52, 0.4, 0.95)), Vector3(0.0, 0.72, 0.05), hit_material)
 	add_part(bird_root, SharedGeometry.box(Vector3(0.44, 0.36, 0.38)), Vector3(0.0, 0.78, -0.44), hit_material)
 	add_part(bird_root, SharedGeometry.box(Vector3(0.5, 0.16, 0.24)), Vector3(0.0, 0.96, -0.6), ruff_material)
@@ -390,44 +404,35 @@ func _build_wing(side: float) -> Node3D:
 
 
 func _build_lane() -> void:
-	# The faint dive lane from the ground shadow to the landing circle.
-	_lane_material = make_material(Color(LANE_COLOR.r, LANE_COLOR.g, LANE_COLOR.b, 0.2), true)
-	_lane = MeshInstance3D.new()
-	_lane.name = "DiveLane"
-	_lane.top_level = true
-	# PRIVATE geometry on purpose: _show_lane() resizes this box per dive.
-	_lane.mesh = box(Vector3(LANE_WIDTH, 0.02, 1.0))
-	_lane.material_override = _lane_material
-	_lane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_lane.visible = false
-	add_child(_lane)
+	# The faint dive lane from the ground shadow to the landing circle: the
+	# pixel lane slot of pixel_fx (shared unit plane, scaled by its node).
+	_lane = pixel_fx.lane_node() if pixel_fx != null else null
 
 
 func _show_lane() -> void:
-	if _lane == null:
+	# The EXACT committed approach lane (dive_origin -> strike_center); a lane
+	# of 0.2 m or less stays hidden, exactly as before.
+	if pixel_fx == null:
 		return
-	var length := maxf(0.2, dive_distance)
-	(_lane.mesh as BoxMesh).size = Vector3(LANE_WIDTH, 0.02, length)
-	var center := dive_origin.lerp(strike_center, 0.5)
-	_lane.global_position = Vector3(center.x, dive_origin.y + MARKER_LIFT * 0.5, center.z)
-	var direction := strike_center - dive_origin
-	_lane.global_rotation = Vector3(0.0, atan2(-direction.x, -direction.z), 0.0)
-	_lane.visible = dive_distance > 0.2
+	if dive_distance <= 0.2:
+		pixel_fx.hide_lane()
+		return
+	pixel_fx.show_lane(dive_origin, strike_center - dive_origin, LANE_WIDTH * 0.5, dive_distance, MARKER_LIFT * 0.5)
 	_update_lane(0.0)
 
 
 func _update_lane(progress: float) -> void:
-	if _lane_material != null:
-		_lane_material.albedo_color.a = 0.14 + 0.2 * clampf(progress, 0.0, 1.0)
+	if pixel_fx != null:
+		pixel_fx.set_lane_progress(progress)
 
 
 func _hide_lane() -> void:
-	if _lane != null:
-		_lane.visible = false
+	if pixel_fx != null:
+		pixel_fx.hide_lane()
 
 
 func is_lane_visible() -> bool:
-	return _lane != null and _lane.visible
+	return pixel_fx != null and pixel_fx.lane_visible()
 
 
 func _allows_crowd_rest() -> bool:

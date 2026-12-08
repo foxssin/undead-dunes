@@ -632,27 +632,28 @@ const SFX := {
 		],
 	},
 	&"jackal_growl": {
-		# TELEGRAPH cue (one per telegraph): a rattling low growl that rises in
-		# pitch plus a thin whine in its second half, so the ear hears the
-		# sprint coming. About 0.6 s, matching the 0.7 s reaction window.
+		# TELEGRAPH cue (one per telegraph): a harsh, short rasping growl (25 %
+		# pulse + rasped noise, fast vibrato) with a rising mid whine in its
+		# second half that cuts through gunfire. 0.5 s inside the 0.7 s window.
 		# Weapon priority: a crowd of enemy noises can never drop a warning.
 		"volume_db": -11.0, "pitch_jitter": 0.04, "group": &"jackal_tell", "max_voices": 2,
 		"min_interval": 0.12, "steal": false, "priority": 1, "gameplay": true,
 		"layers": [
-			{"wave": "pulse", "duty": 0.5, "f0": 105.0, "f1": 150.0, "len": 0.62, "vol": 0.5, "vib_rate": 24.0, "vib_depth": 0.09, "attack": 0.03, "release": 0.08},
-			{"wave": "noise", "f0": 22050.0, "lp0": 450.0, "lp1": 900.0, "len": 0.62, "vol": 0.35, "attack": 0.04, "release": 0.08, "seed": 0x1F3D},
-			{"wave": "pulse", "duty": 0.125, "f0": 380.0, "f1": 760.0, "at": 0.3, "len": 0.32, "vol": 0.18, "attack": 0.05, "release": 0.05},
+			{"wave": "pulse", "duty": 0.25, "f0": 120.0, "f1": 175.0, "len": 0.5, "vol": 0.5, "vib_rate": 28.0, "vib_depth": 0.12, "attack": 0.02, "release": 0.07},
+			{"wave": "noise", "f0": 22050.0, "lp0": 700.0, "lp1": 1500.0, "len": 0.5, "vol": 0.35, "vib_rate": 28.0, "vib_depth": 0.3, "attack": 0.03, "release": 0.07, "seed": 0x1F3D},
+			{"wave": "pulse", "duty": 0.125, "f0": 520.0, "f1": 980.0, "at": 0.22, "len": 0.28, "vol": 0.2, "vib_rate": 14.0, "vib_depth": 0.03, "attack": 0.04, "release": 0.06},
 		],
 	},
 	&"jackal_lunge": {
-		# CHARGE start (one per sprint): a snapping snarl and a rising
-		# filtered-noise rush, distinct from the falling Sand Step whoosh.
+		# CHARGE start (one per sprint): a sharp snap onset, a short rising
+		# filtered-noise rush and a low paw thump; distinct from the falling
+		# Sand Step whoosh and much shorter than the growl.
 		"volume_db": -12.0, "pitch_jitter": 0.06, "group": &"jackal_lunge", "max_voices": 2,
 		"min_interval": 0.08, "steal": false, "priority": 0, "gameplay": true,
 		"layers": [
-			{"wave": "pulse", "duty": 0.25, "f0": 900.0, "f1": 280.0, "len": 0.07, "vol": 0.5, "attack": 0.002, "release": 0.02},
-			{"wave": "noise", "f0": 22050.0, "lp0": 700.0, "lp1": 4500.0, "at": 0.02, "len": 0.22, "vol": 0.7, "attack": 0.02, "release": 0.1},
-			{"wave": "triangle", "f0": 180.0, "f1": 90.0, "len": 0.12, "vol": 0.3, "attack": 0.002},
+			{"wave": "pulse", "duty": 0.25, "f0": 1250.0, "f1": 320.0, "len": 0.05, "vol": 0.55, "attack": 0.006, "release": 0.015},
+			{"wave": "noise", "f0": 22050.0, "lp0": 1200.0, "lp1": 5200.0, "at": 0.012, "len": 0.17, "vol": 0.65, "attack": 0.008, "release": 0.08, "seed": 0x2A51},
+			{"wave": "triangle", "f0": 190.0, "f1": 85.0, "len": 0.1, "vol": 0.35, "attack": 0.006, "release": 0.03},
 		],
 	},
 	&"jackal_yelp": {
@@ -728,33 +729,37 @@ const SFX := {
 		],
 	},
 	&"vulture_warning": {
-		# DIVE WARNING (one per warning): a rising, rattling shriek that ends
-		# near the dive, about the length of the 1.1 s reaction window.
+		# DIVE WARNING (one per warning): a thin, rising tonal shriek with an
+		# octave-lower double and only a little breath, clearly tonal against
+		# the airy dive and the noisy gunfire; 0.82 s inside the 1.1 s window.
 		"volume_db": -11.0, "pitch_jitter": 0.03, "group": &"specialist_tell", "max_voices": 2,
 		"min_interval": 0.15, "steal": false, "priority": 1, "gameplay": true,
 		"layers": [
-			{"wave": "pulse", "duty": 0.125, "f0": 620.0, "f1": 1350.0, "len": 0.9, "vol": 0.35, "vib_rate": 18.0, "vib_depth": 0.05, "attack": 0.05, "release": 0.12},
-			{"wave": "noise", "f0": 22050.0, "lp0": 900.0, "lp1": 3200.0, "len": 0.9, "vol": 0.22, "attack": 0.2, "release": 0.12, "seed": 0x2D47},
-			{"wave": "triangle", "f0": 200.0, "f1": 260.0, "len": 0.9, "vol": 0.2, "attack": 0.1, "release": 0.1},
+			{"wave": "pulse", "duty": 0.125, "f0": 760.0, "f1": 1480.0, "len": 0.82, "vol": 0.38, "vib_rate": 16.0, "vib_depth": 0.06, "attack": 0.04, "release": 0.12},
+			{"wave": "pulse", "duty": 0.25, "f0": 380.0, "f1": 740.0, "len": 0.82, "vol": 0.16, "vib_rate": 16.0, "vib_depth": 0.06, "attack": 0.06, "release": 0.12},
+			{"wave": "noise", "f0": 22050.0, "lp0": 1400.0, "lp1": 2600.0, "at": 0.05, "len": 0.7, "vol": 0.12, "attack": 0.15, "release": 0.1, "seed": 0x2D47},
 		],
 	},
 	&"vulture_dive": {
-		# Dive start: a falling wind rush, distinct from the rising Jackal lunge.
+		# Dive start: an airy falling wind rush (soft attack, closing filter)
+		# with a faint fluttering layer; no tonal shriek, no impact.
 		"volume_db": -12.0, "pitch_jitter": 0.05, "group": &"specialist_attack", "max_voices": 2,
 		"min_interval": 0.08, "steal": false, "priority": 0, "gameplay": true,
 		"layers": [
-			{"wave": "noise", "f0": 22050.0, "lp0": 5200.0, "lp1": 700.0, "len": 0.45, "vol": 0.7, "attack": 0.02, "release": 0.12, "seed": 0x41C3},
-			{"wave": "triangle", "f0": 520.0, "f1": 180.0, "len": 0.35, "vol": 0.25, "attack": 0.01, "release": 0.08},
+			{"wave": "noise", "f0": 22050.0, "lp0": 6000.0, "lp1": 650.0, "len": 0.4, "vol": 0.7, "attack": 0.05, "release": 0.12, "seed": 0x41C3},
+			{"wave": "noise", "f0": 16000.0, "lp0": 3000.0, "lp1": 900.0, "at": 0.04, "len": 0.3, "vol": 0.25, "vib_rate": 9.0, "vib_depth": 0.2, "attack": 0.06, "release": 0.1, "seed": 0x41C9},
+			{"wave": "triangle", "f0": 480.0, "f1": 200.0, "len": 0.32, "vol": 0.14, "attack": 0.05, "release": 0.08},
 		],
 	},
 	&"vulture_impact": {
-		# Landing: a heavy sandy thud and a short wing flap burst.
+		# Landing (the only material hit of the chain): a dry, short sand thud
+		# and a gritty grain crackle; shorter and drier than before.
 		"volume_db": -10.0, "pitch_jitter": 0.05, "group": &"specialist_attack", "max_voices": 2,
 		"min_interval": 0.08, "steal": false, "priority": 0, "gameplay": true,
 		"layers": [
-			{"wave": "triangle", "f0": 150.0, "f1": 45.0, "len": 0.25, "vol": 0.7, "attack": 0.002, "release": 0.06},
-			{"wave": "noise", "f0": 22050.0, "lp0": 2400.0, "lp1": 300.0, "len": 0.3, "vol": 0.6, "attack": 0.002, "release": 0.12, "seed": 0x1E5A},
-			{"wave": "noise", "f0": 9000.0, "at": 0.08, "len": 0.06, "vol": 0.25, "decay": 30.0, "attack": 0.001},
+			{"wave": "triangle", "f0": 150.0, "f1": 48.0, "len": 0.16, "vol": 0.7, "attack": 0.006, "release": 0.05},
+			{"wave": "noise", "f0": 22050.0, "lp0": 3200.0, "lp1": 350.0, "len": 0.2, "vol": 0.6, "attack": 0.006, "release": 0.08, "seed": 0x1E5A},
+			{"wave": "noise", "f0": 7000.0, "lp0": 5000.0, "at": 0.05, "len": 0.09, "vol": 0.28, "decay": 28.0, "attack": 0.002, "release": 0.03, "seed": 0x1E61},
 		],
 	},
 	&"vulture_hit": {
@@ -788,51 +793,61 @@ const SFX := {
 		],
 	},
 	&"scorpion_burrow": {
-		# Digging in: a scraping, falling sand slide.
+		# Digging in: a LOW, dark scraping slide (closing filter, slow scrape
+		# modulation) over a sinking body tone. The noise clock is 1.8 kHz
+		# (not the full 22.05 kHz white clock): its sample-and-hold spectrum
+		# nulls at the clock, and the 18 Hz clock vibrato is the audible scrape;
+		# the one-pole filter starts at 700 Hz, so the 6 dB/oct tail leaves
+		# little energy above 2 kHz (darker than the 3.8 kHz-clock emergence).
 		"volume_db": -12.0, "pitch_jitter": 0.04, "group": &"specialist_attack", "max_voices": 2,
 		"min_interval": 0.1, "steal": false, "priority": 0, "gameplay": true,
 		"layers": [
-			{"wave": "noise", "f0": 22050.0, "lp0": 3600.0, "lp1": 400.0, "len": 0.5, "vol": 0.7, "vib_rate": 22.0, "vib_depth": 0.1, "attack": 0.02, "release": 0.15, "seed": 0x5D19},
-			{"wave": "triangle", "f0": 180.0, "f1": 70.0, "len": 0.45, "vol": 0.3, "attack": 0.02, "release": 0.1},
+			{"wave": "noise", "f0": 1800.0, "lp0": 700.0, "lp1": 260.0, "len": 0.42, "vol": 0.7, "vib_rate": 18.0, "vib_depth": 0.25, "attack": 0.03, "release": 0.14, "seed": 0x5D19},
+			{"wave": "triangle", "f0": 120.0, "f1": 55.0, "len": 0.4, "vol": 0.4, "attack": 0.03, "release": 0.1},
 		],
 	},
 	&"scorpion_warning": {
-		# EMERGE WARNING (one per ambush): a low tremor that rises and ends in
-		# a dry rattle, matching the 1.0 s waiting time under the marked circle.
+		# EMERGE WARNING (one per ambush): a clear rising rumble with a tremor,
+		# a mid-band pulse riding on it (keeps the tell audible over gunfire and
+		# hazards without more gain) and a dry click near its end; 0.82 s
+		# inside the 1.0 s wait under the marked circle.
 		"volume_db": -11.0, "pitch_jitter": 0.03, "group": &"specialist_tell", "max_voices": 2,
 		"min_interval": 0.15, "steal": false, "priority": 1, "gameplay": true,
 		"layers": [
-			{"wave": "pulse", "duty": 0.5, "f0": 55.0, "f1": 90.0, "len": 0.85, "vol": 0.45, "vib_rate": 14.0, "vib_depth": 0.12, "attack": 0.1, "release": 0.1},
-			{"wave": "noise", "f0": 22050.0, "lp0": 300.0, "lp1": 1400.0, "len": 0.85, "vol": 0.35, "attack": 0.15, "release": 0.1, "seed": 0x3B77},
-			{"wave": "noise", "f0": 9000.0, "at": 0.7, "len": 0.04, "vol": 0.3, "decay": 70.0, "attack": 0.001},
+			{"wave": "pulse", "duty": 0.5, "f0": 52.0, "f1": 88.0, "len": 0.82, "vol": 0.42, "vib_rate": 12.0, "vib_depth": 0.14, "attack": 0.08, "release": 0.1},
+			{"wave": "noise", "f0": 22050.0, "lp0": 260.0, "lp1": 1100.0, "len": 0.82, "vol": 0.35, "vib_rate": 12.0, "vib_depth": 0.3, "attack": 0.12, "release": 0.1, "seed": 0x3B77},
+			{"wave": "pulse", "duty": 0.25, "f0": 240.0, "f1": 420.0, "at": 0.1, "len": 0.66, "vol": 0.16, "vib_rate": 12.0, "vib_depth": 0.1, "attack": 0.1, "release": 0.08},
+			{"wave": "noise", "f0": 9000.0, "lp0": 6000.0, "at": 0.72, "len": 0.05, "vol": 0.28, "decay": 60.0, "attack": 0.002, "release": 0.02, "seed": 0x3B7D},
 		],
 	},
 	&"scorpion_emerge": {
-		# Breaking the surface: a sand burst with a rising scrape.
+		# Breaking the surface: a COARSE, grainy sand burst (low noise clock)
+		# with a short spray and a rising scrape tone.
 		"volume_db": -12.0, "pitch_jitter": 0.04, "group": &"specialist_attack", "max_voices": 2,
 		"min_interval": 0.1, "steal": false, "priority": 0, "gameplay": true,
 		"layers": [
-			{"wave": "noise", "f0": 22050.0, "lp0": 500.0, "lp1": 3800.0, "len": 0.35, "vol": 0.7, "attack": 0.01, "release": 0.12, "seed": 0x6E03},
-			{"wave": "triangle", "f0": 90.0, "f1": 210.0, "len": 0.3, "vol": 0.3, "attack": 0.01, "release": 0.08},
+			{"wave": "noise", "f0": 3800.0, "lp0": 900.0, "lp1": 3000.0, "len": 0.3, "vol": 0.7, "attack": 0.008, "release": 0.12, "seed": 0x6E03},
+			{"wave": "noise", "f0": 22050.0, "lp0": 2400.0, "lp1": 600.0, "at": 0.06, "len": 0.2, "vol": 0.3, "decay": 9.0, "attack": 0.004, "release": 0.06, "seed": 0x6E0B},
+			{"wave": "triangle", "f0": 85.0, "f1": 190.0, "len": 0.26, "vol": 0.32, "attack": 0.008, "release": 0.07},
 		],
 	},
 	&"scorpion_rattle": {
-		# Tail cocked: a quick chitin rattle (one per windup).
+		# Tail cocked: a SHORT bright chitin rattle (one per windup).
 		"volume_db": -13.0, "pitch_jitter": 0.05, "group": &"specialist_tell", "max_voices": 2,
 		"min_interval": 0.15, "steal": false, "priority": 1, "gameplay": true,
 		"layers": [
-			{"wave": "noise", "f0": 11000.0, "len": 0.4, "vol": 0.4, "vib_rate": 34.0, "vib_depth": 0.6, "attack": 0.01, "release": 0.08},
-			{"wave": "pulse", "duty": 0.125, "f0": 1800.0, "f1": 2300.0, "len": 0.4, "vol": 0.12, "vib_rate": 34.0, "vib_depth": 0.08, "attack": 0.01, "release": 0.08},
+			{"wave": "noise", "f0": 11000.0, "lp0": 7500.0, "len": 0.28, "vol": 0.45, "vib_rate": 30.0, "vib_depth": 0.6, "attack": 0.006, "release": 0.06, "seed": 0x2C31},
+			{"wave": "pulse", "duty": 0.125, "f0": 1900.0, "f1": 2400.0, "len": 0.28, "vol": 0.12, "vib_rate": 30.0, "vib_depth": 0.08, "attack": 0.006, "release": 0.06},
 		],
 	},
 	&"scorpion_sting": {
-		# The strike: a sharp snap and a short venomous hiss.
+		# The strike: a sharp snap, a short venomous hiss and a small body hit.
 		"volume_db": -10.0, "pitch_jitter": 0.05, "group": &"specialist_attack", "max_voices": 2,
 		"min_interval": 0.08, "steal": false, "priority": 0, "gameplay": true,
 		"layers": [
-			{"wave": "pulse", "duty": 0.25, "f0": 1600.0, "f1": 500.0, "len": 0.06, "vol": 0.5, "attack": 0.001, "release": 0.02},
-			{"wave": "noise", "f0": 22050.0, "lp0": 6000.0, "lp1": 1800.0, "at": 0.03, "len": 0.25, "vol": 0.45, "attack": 0.005, "release": 0.1, "seed": 0x2F68},
-			{"wave": "triangle", "f0": 210.0, "f1": 80.0, "len": 0.12, "vol": 0.35, "attack": 0.002},
+			{"wave": "pulse", "duty": 0.25, "f0": 1800.0, "f1": 430.0, "len": 0.05, "vol": 0.5, "attack": 0.006, "release": 0.015},
+			{"wave": "noise", "f0": 22050.0, "lp0": 6500.0, "lp1": 1900.0, "at": 0.02, "len": 0.17, "vol": 0.42, "attack": 0.004, "release": 0.07, "seed": 0x2F68},
+			{"wave": "triangle", "f0": 230.0, "f1": 80.0, "len": 0.1, "vol": 0.35, "attack": 0.006, "release": 0.03},
 		],
 	},
 	&"scorpion_hit": {

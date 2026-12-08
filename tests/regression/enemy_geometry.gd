@@ -36,9 +36,13 @@ const IDS: Array[String] = ["walker", "runner", "tank", "bloated", "jackal", "sc
 	"burrowing_scorpion", "dune_abomination", "thirsting_saint"]
 # MeshInstance3D nodes per enemy right after spawning (hidden ones included).
 # Unchanged for every type except the Scarab (11 before: hidden capsule,
-# nine parts, shadow; now hidden capsule, one merged body, shadow).
-const MESH_NODES := {"walker": 2, "runner": 2, "tank": 2, "bloated": 8, "jackal": 17, "scarab": 3,
-	"carrion_vulture": 26, "burrowing_scorpion": 44, "dune_abomination": 26, "thirsting_saint": 35}
+# nine parts, shadow; now hidden capsule, one merged body, shadow) and the
+# Paket E1 pixel warnings: Jackal 17 -> 16 (lane + fill boxes -> one pixel
+# lane plane), Vulture 26 -> 25 (ring + fill + private lane box -> pixel circle
+# + pixel lane planes), Scorpion 44 -> 34 (ring + fill + mound sphere + eight
+# dust discs -> one pixel circle plane; mound and trail are MultiMesh sprites).
+const MESH_NODES := {"walker": 2, "runner": 2, "tank": 2, "bloated": 8, "jackal": 16, "scarab": 3,
+	"carrion_vulture": 25, "burrowing_scorpion": 34, "dune_abomination": 26, "thirsting_saint": 35}
 # Types whose capsule is hidden behind a code-built body, and that body's name.
 const CUSTOM_BODY := {"jackal": "CanineBody", "scarab": "ScarabBody", "carrion_vulture": "VultureBody",
 	"burrowing_scorpion": "ScorpionBody", "dune_abomination": "AbominationBody", "thirsting_saint": "SaintBody"}
@@ -91,8 +95,8 @@ func visible_instances(enemy: Node) -> int:
 
 func private_parts(id: String, enemy: Node) -> Array:
 	# Geometry that is RESIZED at runtime and therefore must never be shared.
-	if id == "carrion_vulture":
-		return [enemy._lane]
+	# (The Paket E1 pixel lanes/circles are the shared unit plane scaled by
+	# their NODE, so they are no longer private.)
 	if id == "dune_abomination" or id == "thirsting_saint":
 		return [enemy.lane, enemy.lane_fill]
 	return []
@@ -304,8 +308,9 @@ func check_structure(id: String, a: Node, b: Node) -> void:
 	# Telegraphs and phase visuals start hidden.
 	match id:
 		"jackal":
-			check(not a.lane.visible and a.lane.mesh == b.lane.mesh and a.lane_fill.mesh == b.lane_fill.mesh,
-				"Jackal lanes start hidden on shared, never-resized geometry")
+			check(not a.lane.visible and a.lane.mesh == b.lane.mesh and SharedGeometry.is_shared(a.lane.mesh)
+				and a.lane.material_override != b.lane.material_override,
+				"Jackal lanes start hidden on the shared, never-resized plane with private materials")
 		"carrion_vulture":
 			check(not a.is_lane_visible() and not a.is_marker_visible(), "Vulture lane and landing circle start hidden")
 		"burrowing_scorpion":
@@ -472,21 +477,22 @@ func check_animation_isolation(id: String, a: Node, b: Node) -> void:
 			a.charge_direction = Vector3.FORWARD
 			a._show_lane()
 			a._update_lane(0.5)
-			var fill_a: Node3D = a.lane_fill
-			var fill_b: Node3D = b.lane_fill
-			check(a.lane.visible and not b.lane.visible and fill_a.scale.z < 1.0 and fill_b.scale == Vector3.ONE,
-				"a Jackal telegraph fills only its own lane (node scale on shared geometry)")
-			a.lane.visible = false
+			var lane_a: Dictionary = a.pixel_fx.ground()["lane"]
+			var lane_b: Dictionary = b.pixel_fx.ground()["lane"]
+			check(a.lane.visible and not b.lane.visible and is_equal_approx(float(lane_a["progress"]), 0.5)
+				and is_zero_approx(float(lane_b["progress"])) and a.lane.mesh == b.lane.mesh,
+				"a Jackal telegraph fills only its own lane (private material on the shared plane)")
+			a.pixel_fx.hide_lane()
 		"carrion_vulture":
-			var lane_b: BoxMesh = b._lane.mesh
-			var size_b := lane_b.size
+			var size_b: Vector2 = b.pixel_fx.ground()["lane"]["half_size"]
 			a.dive_origin = a.global_position
 			a.strike_center = a.global_position + Vector3(0.0, 0.0, -4.0)
 			a.dive_distance = 4.0
 			a._show_lane()
-			var lane_a: BoxMesh = a._lane.mesh
-			check(a.is_lane_visible() and is_equal_approx(lane_a.size.z, 4.0) and lane_b.size == size_b and lane_a != lane_b,
-				"resizing one Vulture's dive lane leaves its twin's private lane untouched")
+			var lane_a: Dictionary = a.pixel_fx.ground()["lane"]
+			check(a.is_lane_visible() and is_equal_approx(float(lane_a["length"]), 4.0) and not b.is_lane_visible()
+				and b.pixel_fx.ground()["lane"]["half_size"] == size_b and a._lane.mesh == b._lane.mesh,
+				"one Vulture's dive lane (node scale + private uniforms) leaves its twin's lane untouched")
 			a._hide_lane()
 		"burrowing_scorpion":
 			a.state = a.ScorpionState.TUNNEL
@@ -495,17 +501,11 @@ func check_animation_isolation(id: String, a: Node, b: Node) -> void:
 			var body_b: Node3D = b.body_root
 			check(not body_a.visible and not a._ground_shadow_visible() and body_b.visible and b._ground_shadow_visible(),
 				"a tunnelling Scorpion hides only its own body and shadow")
-			a._update_visuals(0.2)
-			var puffs_a := 0
-			var puffs_b := 0
-			for puff: MeshInstance3D in a._dust:
-				if puff.visible:
-					puffs_a += 1
-			for puff: MeshInstance3D in b._dust:
-				if puff.visible:
-					puffs_b += 1
-			check(puffs_a > 0 and puffs_b == 0 and a.is_trace_visible() and not b.is_trace_visible(),
-				"dust and mound (shared geometry) appear only for the tunnelling Scorpion")
+			a.pixel_fx.begin_travel()
+			a.pixel_fx.note_travel(a.global_position, a.global_position + Vector3(2.5, 0.0, 0.0))
+			check(a.pixel_fx.live_count() > 0 and b.pixel_fx.live_count() == 0 and a.is_trace_visible() and not b.is_trace_visible(),
+				"trail marks and the mound (shared atlas quad) appear only for the tunnelling Scorpion")
+			a.pixel_fx.clear()
 			a.state = a.ScorpionState.SURFACE
 			a._update_visuals(0.0)
 			check(body_a.visible and not a.is_trace_visible(), "surfacing shows the Scorpion body again")
