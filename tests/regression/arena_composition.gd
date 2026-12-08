@@ -74,6 +74,29 @@ func frames(count: int = 3) -> void:
 		await process_frame
 
 
+func listener_count(source: Signal, target: Object, method: StringName) -> int:
+	# Connections of `source` whose callable is bound to `target` (and to
+	# `method`, unless it is empty).
+	var count := 0
+	for connection: Dictionary in source.get_connections():
+		var callable: Callable = connection["callable"]
+		if callable.get_object() == target and (method == &"" or callable.get_method() == method):
+			count += 1
+	return count
+
+
+func has_duplicate_listener(source: Signal) -> bool:
+	# True when one (object, method) pair is connected more than once.
+	var seen := {}
+	for connection: Dictionary in source.get_connections():
+		var callable: Callable = connection["callable"]
+		var key := "%d:%s" % [callable.get_object_id(), String(callable.get_method())]
+		if seen.has(key):
+			return true
+		seen[key] = true
+	return false
+
+
 func _initialize() -> void:
 	run.call_deferred()
 
@@ -151,9 +174,20 @@ func _test_composition() -> void:
 		check(module.flow == arena.flow, "%s reads the single RunFlow" % module.name)
 	check(arena.hunter_boss.get_index() == arena.optional_boss.get_index() + 1 and arena.hunter_boss.reward_chests == arena.reward_chests
 		and arena.hunter_boss.victory_committed.get_connections().size() == 1, "the hunter controller follows the optional boss, wired once")
+	# Player.trigger_fired has exactly two listeners, each connected once:
+	# UltimateController (the Ultimates' trigger hook) and CombatController (the
+	# C1 presentation muzzle). Nothing else listens. The Double Blast
+	# follow_up_fired notice is presentation-only and must never reach the
+	# Ultimates.
+	var fired: Signal = arena.player.trigger_fired
+	var follow_up: Signal = arena.player.follow_up_fired
 	check(arena.ultimates.get_index() == arena.combat.get_index() + 1 and arena.ultimates.changed.get_connections().size() == 1
-		and arena.player.ultimate_requested.get_connections().size() == 1 and arena.player.trigger_fired.get_connections().size() == 1,
-		"the Ultimate controller follows combat and is wired once")
+		and arena.player.ultimate_requested.get_connections().size() == 1
+		and listener_count(fired, arena.ultimates, &"_on_trigger_fired") == 1
+		and listener_count(fired, arena.combat, &"_on_trigger_fired") == 1
+		and fired.get_connections().size() == 2 and not has_duplicate_listener(fired)
+		and listener_count(follow_up, arena.ultimates, &"") == 0 and not has_duplicate_listener(follow_up),
+		"the Ultimate controller follows combat and is wired once (trigger_fired: one Ultimate + one Combat listener; follow_up_fired never feeds the Ultimates)")
 	check(arena.ultimate_loadout == &"" and not arena.ultimates.is_equipped(), "a fresh profile runs with NONE equipped")
 	check(controllers.get_child(controllers.get_child_count() - 1) == arena.reward_chests,
 		"the reward-chest controller is composed last (first to receive interact)")

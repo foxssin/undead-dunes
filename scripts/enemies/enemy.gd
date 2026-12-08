@@ -47,7 +47,9 @@ extends CharacterBody3D
 # eligible enemy body among its own slide contacts (the same loop that offers
 # the harmless neighbour nudge) takes the trigger's impact damage, once per
 # source and target, at most 3 per trigger. It disarms on proc, when the
-# knockback has decayed, on death and on leaving the tree.
+# knockback has decayed, on death and on leaving the tree. After a successful
+# impact's damage call (only then) the context gets ONE presentation notice
+# with the contact's floor point (ImpactContext.note_collision; Paket C2).
 #
 # UNTARGETABLE PHASES (one shared policy: can_take_damage())
 # While can_take_damage() is false (dead, a burrowed boss, an airborne Carrion
@@ -948,7 +950,7 @@ func _transfer_knockback_contacts(knock: Vector3) -> void:
 			continue
 		handled += 1
 		if _impact_context != null:
-			_try_impact(other)
+			_try_impact(other, collision.get_position(), planar)
 		var offer := minf(into * BODY.KNOCKBACK_TRANSFER_FRACTION, BODY.KNOCKBACK_TRANSFER_MAX_SPEED) \
 			* BODY.mass_factor(get_body_mass(), float(other.get_body_mass()))
 		if float(other.receive_body_shove(-normal * offer, self)) > 0.0:
@@ -977,9 +979,11 @@ func is_impact_armed() -> bool:
 	return _impact_context != null
 
 
-func _try_impact(other: Node) -> void:
+func _try_impact(other: Node, contact: Vector3 = Vector3.INF, push: Vector3 = Vector3.ZERO) -> void:
 	# `other` is a slide contact this knocked body pressed into (a wall or the
 	# player never reaches here). Eligible: a live, damageable enemy body.
+	# `contact` / `push` (the slide contact point and this body's knock) are
+	# only handed to the context's presentation notice below.
 	if not other.has_method("take_attributed_hit") or not other.has_method("can_take_damage"):
 		return
 	if bool(other.get("is_dead")) or not bool(other.call("can_take_damage")):
@@ -993,8 +997,18 @@ func _try_impact(other: Node) -> void:
 	if result != ImpactContext.CLAIM_OK:
 		return
 	impact_procs_dealt += 1
+	# The floor point of this collision, captured BEFORE the damage (a kill may
+	# free nothing yet, but the value must not depend on what happens next).
+	var spot := contact
+	if not spot.is_finite():
+		var other_body := other as Node3D
+		spot = (global_position + other_body.global_position) * 0.5 if other_body != null else global_position
+	spot.y = global_position.y
 	# Flat damage only: no knockback, bleed, crit or proc of any kind.
 	other.call("take_attributed_hit", context.damage, DamageSource.IMPACT)
+	# Presentation only, AFTER the damage and the ordinary kill pipeline it may
+	# have run (ImpactContext PRESENTATION): a styled context draws its puff.
+	context.note_collision(spot, push)
 
 
 func _update_body_collision(delta: float) -> void:

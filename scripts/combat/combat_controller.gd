@@ -55,6 +55,28 @@ extends Node
 #       blasts          PowderMarks.blast_shown (a RESOLVED explosion)
 #     advanced with the PLAYING physics step (advance_effects) and cleared
 #     with the area, the secured finale and the run result.
+#   - SCATTERGUNNER PIXEL FX (scatter_fx, scripts/presentation/
+#     scattergunner_pixel_fx.gd; presentation only, silent): a second child
+#     renderer with its own atlas, fed with
+#       owned pellets   spawn_bullet registers every ACCEPTED owned pellet
+#       muzzle          ONE per accepted volley: the primary through
+#                       Player.trigger_fired, the real delayed Double Blast
+#                       volley through Player.follow_up_fired (never
+#                       trigger_fired). The gate is the IDENTITY of the
+#                       volley's own payload object (_accepted_volley_id, set
+#                       by spawn_bullet): a primary and its follow-up share
+#                       one attack id, so the attack id alone would draw a
+#                       ghost muzzle for a follow-up whose pellets were ALL
+#                       refused at the bullet cap
+#       hits            bullet.gd on_scatter_contact (REAL contacts)
+#       Heavy Impact    ImpactContext.note_collision of a styled context
+#                       (Enemy._try_impact, after a CLAIM_OK impact's damage),
+#                       plus the decorative heavy_impact_collision cue through
+#                       skill_audio (one request per physics frame, flow gate)
+#       shards          the live ShrapnelField records (sprites) and
+#                       ShrapnelField.shard_hit_at (strike accent)
+#       Backpedal       Player.backpedal_procs growth (polled by the renderer)
+#     advanced, cleared and freed exactly like pixel_fx.
 # DOES NOT OWN
 #   - flow transitions (it only reads RunFlow) and the run result: an accepted
 #     hit is reported through hit_accepted; the Arena interrupts channels and
@@ -88,6 +110,8 @@ const BloodTrail := preload("res://scripts/combat/blood_trail.gd")
 const SkillAudio := preload("res://scripts/audio/character_skill_audio.gd")
 const GunslingerArt := preload("res://scripts/presentation/gunslinger_pixel_art.gd")
 const GunslingerFx := preload("res://scripts/presentation/gunslinger_pixel_fx.gd")
+const ScatterArt := preload("res://scripts/presentation/scattergunner_pixel_art.gd")
+const ScatterFx := preload("res://scripts/presentation/scattergunner_pixel_fx.gd")
 # Absolute bound on live projectiles. Normal play stays far below it (a maxed
 # pistol fan peaks near 100); it only guards against runaway data.
 const MAX_LIVE_BULLETS := 256
@@ -144,6 +168,14 @@ var titan_only_hits: int = 0
 var pixel_fx: GunslingerFx = null
 # Attack id of the latest trigger with an ACCEPTED bullet (muzzle gate).
 var _accepted_attack_id: int = 0
+# Scattergunner pixel presentation (see the header); null before setup().
+var scatter_fx: ScatterFx = null
+# Instance id of the payload of the latest volley with an ACCEPTED pellet
+# (per-volley muzzle gate; consumed by the muzzle it allows).
+var _accepted_volley_id: int = 0
+# Diagnostics (tests; gameplay never reads them).
+var scatter_muzzles_refused: int = 0
+var impact_collisions_shown: int = 0
 
 
 func _init() -> void:
@@ -153,6 +185,7 @@ func _init() -> void:
 	powder_marks.blast_shown.connect(_on_powder_blast_shown)
 	shrapnel.shard_dropped.connect(_on_shard_dropped)
 	shrapnel.shard_struck.connect(_on_shard_struck)
+	shrapnel.shard_hit_at.connect(_on_shard_hit_at)
 	blood_trail.trail_activated.connect(_on_trail_activated)
 
 
@@ -174,8 +207,14 @@ func setup(run_flow: RunFlow, state: RunState, actor: Node3D, enemy_root: Node3D
 	pixel_fx.name = "GunslingerPixelFx"
 	add_child(pixel_fx)
 	pixel_fx.setup(player)
+	scatter_fx = ScatterFx.new()
+	scatter_fx.name = "ScattergunnerPixelFx"
+	add_child(scatter_fx)
+	scatter_fx.setup(player, shrapnel)
 	if player.has_signal(&"trigger_fired"):
 		player.connect(&"trigger_fired", _on_trigger_fired)
+	if player.has_signal(&"follow_up_fired"):
+		player.connect(&"follow_up_fired", _on_follow_up_fired)
 
 
 func track_enemy(enemy: Node3D) -> void:
@@ -212,8 +251,15 @@ func spawn_bullet(origin: Vector3, direction: Vector3, payload: AttackPayload, c
 	bullets_spawned += 1
 	if payload != null:
 		_accepted_attack_id = payload.attack_id
+		_accepted_volley_id = payload.get_instance_id()
+		# A styled Heavy Impact budget reports its CONFIRMED collisions here.
+		if payload.impact != null and ScatterArt.owns_impact_style(payload.impact.style) \
+				and not payload.impact.observer.is_valid():
+			payload.impact.observer = _on_impact_collision
 	if pixel_fx != null and bool(bullet.pixel_style):
 		pixel_fx.track_projectile(bullet)
+	if scatter_fx != null and bool(bullet.scatter_style):
+		scatter_fx.track_projectile(bullet)
 
 
 func perform_melee(origin: Vector3, direction: Vector3, payload: AttackPayload, critical: bool) -> void:
@@ -343,6 +389,8 @@ func advance_effects(delta: float) -> void:
 	# between damaging events, so a kill that opens a choice stops the rest.
 	if pixel_fx != null:
 		pixel_fx.advance(delta)
+	if scatter_fx != null:
+		scatter_fx.advance(delta)
 	var transfers_before := bleed_spread.transfers
 	bleed_spread.advance(delta, enemies, effects)
 	if bleed_spread.transfers > transfers_before:
@@ -369,9 +417,13 @@ func cancel_pending_effects() -> void:
 
 func clear_attack_presentation() -> void:
 	# Secured finale, area travel and the run result (Arena._enter_result):
-	# every Gunslinger muzzle, hit, spark, blast and the foot ring end now.
+	# every Gunslinger muzzle, hit, spark, blast and the foot ring end now,
+	# and every Scattergunner muzzle, hit, impact, sting and dust accent.
 	if pixel_fx != null:
 		pixel_fx.clear()
+	if scatter_fx != null:
+		scatter_fx.clear()
+	_accepted_volley_id = 0
 
 
 # ------------------------------------------------ character skill audio --
@@ -397,11 +449,58 @@ func _on_powder_blast_shown(center: Vector3, radius: float) -> void:
 
 func _on_trigger_fired(origin: Vector3, direction: Vector3, payload: AttackPayload) -> void:
 	# One muzzle per ACCEPTED owned trigger (see the header).
+	if payload != null and ScatterArt.owns(payload):
+		_show_scatter_muzzle(origin, direction, payload)
+		return
 	if pixel_fx == null or payload == null or not flow.is_playing() or not GunslingerArt.owns(payload):
 		return
 	if payload.attack_id <= 0 or payload.attack_id != _accepted_attack_id:
 		return
 	pixel_fx.spawn_muzzle(origin, direction, payload)
+
+
+# ------------------------------------------------ scattergunner pixel fx --
+
+func _on_follow_up_fired(origin: Vector3, direction: Vector3, payload: AttackPayload) -> void:
+	# Player.follow_up_fired: ONE real Double Blast volley (never trigger_fired).
+	if payload != null and ScatterArt.owns(payload):
+		_show_scatter_muzzle(origin, direction, payload)
+
+
+func _show_scatter_muzzle(origin: Vector3, direction: Vector3, payload: AttackPayload) -> void:
+	# ONE muzzle per volley that really put >= 1 pellet into the world: the
+	# volley's own payload object must be the one spawn_bullet accepted last.
+	# Consumed here, so a repeated notice can never draw a second muzzle.
+	if scatter_fx == null or not flow.is_playing():
+		return
+	if _accepted_volley_id == 0 or payload.get_instance_id() != _accepted_volley_id:
+		scatter_muzzles_refused += 1
+		return
+	_accepted_volley_id = 0
+	scatter_fx.spawn_muzzle(origin, direction, ScatterArt.muzzle_variant(payload))
+
+
+func on_scatter_contact(point: Vector3, direction: Vector3, pierces: bool) -> void:
+	# bullet.gd: one REAL direct contact of an owned pellet (after its damage).
+	if scatter_fx != null and flow.accepts_same_frame_events() and not flow.secured:
+		scatter_fx.spawn_hit(point, direction, pierces)
+
+
+func _on_impact_collision(point: Vector3, direction: Vector3) -> void:
+	# ImpactContext.note_collision of a styled context: a CONFIRMED Heavy
+	# Impact (its damage already dealt). One puff; the cue is bundled per
+	# physics frame by the router and throttled by its own decorative group.
+	if scatter_fx == null or flow == null or not flow.accepts_same_frame_events() or flow.secured:
+		return
+	impact_collisions_shown += 1
+	scatter_fx.spawn_impact(point, direction)
+	skill_audio.report(ScatterArt.IMPACT_CUE, Engine.get_physics_frames(), flow)
+
+
+func _on_shard_hit_at(point: Vector3) -> void:
+	# ShrapnelField: a shard really struck (its damage follows in the same call).
+	if scatter_fx != null and flow != null and flow.accepts_same_frame_events() and not flow.secured:
+		scatter_fx.spawn_sting(point)
 
 
 func on_pixel_contact(point: Vector3, direction: Vector3, critical: bool, pierces: bool) -> void:

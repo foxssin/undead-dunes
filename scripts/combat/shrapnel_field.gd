@@ -36,14 +36,18 @@ extends RefCounted
 #   target. No shard ever walks the enemy list. With 32 shards every shard
 #   is checked at least every second step.
 #
-# VISUALS: one small flat grey-brown sliver per shard (shared immutable mesh),
+# VISUALS: one node per shard (the shared immutable shard SHADOW plane of
+# ScattergunnerPixelArt: a two-step dark pixel shadow in 0.10 m cells),
 # parented to the run's effect root, freed on hit, expiry, replacement and
-# clear(). Every sliver has a unique name ("Shrapnel_<serial>") and the
-# metadata VISUAL_META = VISUAL_KIND; visual_nodes() lists the slivers this
+# clear(). Every node has a unique name ("Shrapnel_<serial>") and the
+# metadata VISUAL_META = VISUAL_KIND; visual_nodes() lists the nodes this
 # model OWNS (ownership is never inferred from a node name: Godot renames a
-# duplicate sibling name).
+# duplicate sibling name). The upright 5 x 4 pixel shard above each shadow is
+# drawn by the run's ScattergunnerPixelFx straight from the live records
+# (shard_point / shard_serial / shard_age), so it exists exactly as long as
+# the shard. Nothing visual ever decides a hit, damage or lifetime.
 #
-# AUDIO EVENTS (Character Skill Audio; this model names no autoload)
+# AUDIO / PRESENTATION EVENTS (this model names no autoload)
 #   shard_dropped(attack_id)  a shard now really LIES on the floor (the same
 #                             moment `dropped` counts it); every refused drop
 #                             (flow, invalid damage, no tree, no walkable
@@ -51,13 +55,17 @@ extends RefCounted
 #                             nothing. The router bundles one cue per trigger.
 #   shard_struck              a shard really DAMAGES an enemy (`hits`);
 #                             expiry, replacement and clear() emit nothing
+#   shard_hit_at(point)       right after shard_struck, with the struck
+#                             shard's floor point (its pixel strike accent)
 # ---------------------------------------------------------------------------
 
 signal shard_dropped(attack_id: int)
 signal shard_struck
+signal shard_hit_at(point: Vector3)
 
 const DamageSource := preload("res://scripts/combat/damage_source.gd")
 const EffectQueries := preload("res://scripts/combat/effect_queries.gd")
+const ScatterArt := preload("res://scripts/presentation/scattergunner_pixel_art.gd")
 
 const MAX_SHARDS := 32
 const LIFETIME := 2.5
@@ -69,12 +77,12 @@ const MAX_VERTICAL_GAP := 1.5
 const SHARD_COLOR := Color(0.42, 0.36, 0.3)
 const VISUAL_META := &"skill_effect"
 const VISUAL_KIND := &"shrapnel"
-
-static var _shard_mesh: BoxMesh
+# The shadow node's height above the floor point (PixelShadows.GROUND_LIFT).
+const SHADOW_LIFT := 0.045
 
 var queries := EffectQueries.new()
 # Oldest first: {"position": Vector3, "damage": float, "remaining": float,
-# "attack_id": int, "visual": MeshInstance3D or null}
+# "attack_id": int, "serial": int, "visual": MeshInstance3D or null}
 var _shards: Array[Dictionary] = []
 var _cursor: int = 0
 var _serial: int = 0
@@ -119,6 +127,21 @@ func remaining_lifetimes() -> PackedFloat64Array:
 	return result
 
 
+# Read-only draw accessors for ScattergunnerPixelFx (index < live_count(),
+# oldest first; no allocation per call).
+func shard_point(index: int) -> Vector3:
+	return _shards[index]["position"]
+
+
+func shard_serial(index: int) -> int:
+	return int(_shards[index].get("serial", 0))
+
+
+func shard_age(index: int) -> float:
+	# Active seconds since the drop (advance() only runs in PLAYING steps).
+	return LIFETIME - float(_shards[index]["remaining"])
+
+
 func visual_count() -> int:
 	return visual_nodes().size()
 
@@ -155,8 +178,9 @@ func drop(point: Vector3, floor_y: float, damage: float, attack_id: int, effect_
 		_free_visual(oldest.get("visual", null))
 		replaced += 1
 	var at: Vector3 = ground
+	var visual := _make_visual(effect_root, at)
 	_shards.append({"position": at, "damage": damage, "remaining": LIFETIME, "attack_id": attack_id,
-		"visual": _make_visual(effect_root, at, attack_id)})
+		"serial": _serial, "visual": visual})
 	dropped += 1
 	max_alive_seen = maxi(max_alive_seen, _shards.size())
 	shard_dropped.emit(attack_id)
@@ -230,8 +254,10 @@ func _try_hit(index: int, space: PhysicsDirectSpaceState3D) -> bool:
 	_shards.remove_at(index)
 	hits += 1
 	damage_dealt += damage
-	# Audio event before the damage (a kill may open a choice mid-step).
+	# Audio event before the damage (a kill may open a choice mid-step), then
+	# the strike accent at this shard's floor point (presentation only).
 	shard_struck.emit()
+	shard_hit_at.emit(at)
 	best.call("take_attributed_hit", damage, DamageSource.SHRAPNEL)
 	return true
 
@@ -241,7 +267,10 @@ func _free_visual(visual: Variant) -> void:
 		(visual as Node).queue_free()
 
 
-func _make_visual(effect_root: Node, at: Vector3, attack_id: int) -> MeshInstance3D:
+func _make_visual(effect_root: Node, at: Vector3) -> MeshInstance3D:
+	# The shard's owned node: its pixel ground shadow (see VISUALS). Not
+	# rotated: the cells stay on the 0.10 m ground grid. Shape variety comes
+	# from the serial (ScattergunnerPixelArt.shard_shape), never from an RNG.
 	var sliver := MeshInstance3D.new()
 	_serial += 1
 	sliver.name = "Shrapnel_%d" % _serial
@@ -249,18 +278,10 @@ func _make_visual(effect_root: Node, at: Vector3, attack_id: int) -> MeshInstanc
 	sliver.mesh = shared_shard_mesh()
 	sliver.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	effect_root.add_child(sliver)
-	sliver.global_position = at + Vector3.UP * 0.04
-	# A deterministic yaw per trigger/shard so neighbours do not look cloned.
-	sliver.rotation.y = float((attack_id * 37 + _shards.size() * 53) % 360) * PI / 180.0
+	sliver.global_position = at + Vector3.UP * SHADOW_LIFT
 	return sliver
 
 
-static func shared_shard_mesh() -> BoxMesh:
-	if _shard_mesh == null:
-		_shard_mesh = BoxMesh.new()
-		_shard_mesh.size = Vector3(0.12, 0.05, 0.34)
-		var material := StandardMaterial3D.new()
-		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		material.albedo_color = SHARD_COLOR
-		_shard_mesh.material = material
-	return _shard_mesh
+static func shared_shard_mesh() -> Mesh:
+	# The one shared, immutable shard shadow plane (prewarmed by the renderer).
+	return ScatterArt.shard_shadow_mesh()

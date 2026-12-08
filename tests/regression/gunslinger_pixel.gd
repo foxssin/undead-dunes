@@ -31,8 +31,10 @@ extends SceneTree
 #   steady     ring APPEAR once at the real readiness change, at the feet,
 #              RELEASE + steady muzzle only on real consumption, hidden at
 #              once when movement discards it
-#   isolation  Scattergunner pellets and the shotgun report are untouched,
-#              the renderer stays idle for them and for the Reaper
+#   isolation  Scattergunner pellets are never Gunslinger-styled (since Paket
+#              C2 they belong to the Scattergunner renderer), the shotgun
+#              report is untouched, this renderer stays idle for them and
+#              for the Reaper
 #   lifecycle  pause freezes the renderer clock; a dense real volley
 #              overflows the HIT budget while every real contact is still
 #              accepted; a huge step expires bursts silently; travel, the
@@ -763,11 +765,14 @@ func _test_isolation() -> void:
 	await physics(2)
 	quiet_audio()
 	fire(arena, Vector3.RIGHT)
+	# Paket C2 changed the shotgun's OWN look (its pellets are now drawn by the
+	# separate Scattergunner renderer); what this check guards is unchanged:
+	# a shotgun pellet is never Gunslinger-styled or fed to THIS renderer.
 	var legacy: bool = arena.bullets.get_child_count() > 0
 	for bullet: Node in arena.bullets.get_children():
-		legacy = legacy and not bool(bullet.get("pixel_style")) and (bullet.get_node("MeshInstance3D") as Node3D).visible \
-			and (bullet.get_node("GPUParticles3D") as GPUParticles3D).emitting
-	check(legacy, "Scattergunner pellets keep the sphere and particle trail")
+		legacy = legacy and not bool(bullet.get("pixel_style")) and bool(bullet.get("scatter_style")) \
+			and bool(arena.combat.scatter_fx.is_tracked(bullet as Node3D))
+	check(legacy, "Scattergunner pellets are never Gunslinger-styled (drawn by their own renderer)")
 	check(fx.projectile_count() == 0 and spawned(fx, Art.Kind.MUZZLE) == 0, "the renderer stays idle for the shotgun")
 	check(played(&"shotgun_blast") == 1 and played(&"gun_shot") == 0 and played(&"gun_shot_hot") == 0, "the shotgun report is untouched")
 	await physics(steps(0.3))

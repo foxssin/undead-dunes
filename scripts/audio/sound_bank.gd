@@ -310,26 +310,38 @@ const SFX := {
 		],
 	},
 	&"shotgun_blast": {
-		# ONE blast per trigger: player.gd plays it outside the pellet loop.
+		# ONE blast per accepted trigger (player.gd plays it outside the pellet
+		# loop). Paket C2 retune (layers only; playback fields unchanged): a
+		# WIDE noise attack (a full-band crack plus a broad low-passed blast
+		# that closes from 7 kHz to 1.1 kHz) over a SHORT low body (triangle
+		# 150 -> 52 Hz and a brief pulse punch). The rendered cue is 0.19 s
+		# (0.198 s at the lowest jittered pitch), so even at the fastest legal
+		# cadence (0.45 s interval, pump at 45 % = 0.2025 s) the pump starts
+		# after the blast has ended.
 		"volume_db": -9.0, "pitch_jitter": 0.04, "group": &"shotgun", "max_voices": 2,
 		"min_interval": 0.0, "steal": true, "priority": 1, "gameplay": true,
 		"layers": [
-			{"wave": "noise", "f0": 9000.0, "len": 0.26, "vol": 0.8, "decay": 13.0, "attack": 0.001, "release": 0.05},
-			{"wave": "pulse", "duty": 0.5, "f0": 160.0, "f1": 45.0, "len": 0.17, "vol": 0.7, "decay": 15.0, "attack": 0.001},
-			{"wave": "noise", "f0": 3000.0, "len": 0.08, "vol": 0.3, "decay": 40.0, "attack": 0.001, "seed": 0x1234},
+			{"wave": "noise", "f0": 11000.0, "len": 0.03, "vol": 0.65, "decay": 70.0, "attack": 0.001},
+			{"wave": "noise", "f0": 22050.0, "lp0": 7000.0, "lp1": 1100.0, "len": 0.18, "vol": 0.8, "decay": 12.0, "attack": 0.002, "release": 0.05, "seed": 0x5C47},
+			{"wave": "triangle", "f0": 150.0, "f1": 52.0, "at": 0.004, "len": 0.14, "vol": 0.8, "attack": 0.003, "release": 0.05},
+			{"wave": "pulse", "duty": 0.5, "f0": 110.0, "f1": 45.0, "len": 0.09, "vol": 0.3, "decay": 22.0, "attack": 0.002},
 		],
 	},
 	&"shotgun_pump": {
-		# Two mechanical clicks ("chk-chak") about 110 ms apart. Player
-		# schedules it at 45% of the current cooldown after each blast.
+		# Two mechanical clicks ("chk ... chak") 100 ms apart with a faint
+		# slide rasp between them. Player schedules it at 45% of the current
+		# cooldown after each blast (unchanged timing). Paket C2 retune (layers
+		# only): a thin bright pull click, a quiet filtered slide, then the
+		# heavier lock with a short metallic knock and a small low thunk.
 		"volume_db": -10.0, "pitch_jitter": 0.03, "group": &"pump", "max_voices": 1,
 		"min_interval": 0.0, "steal": true, "priority": 1, "gameplay": true,
 		"layers": [
-			{"wave": "noise", "short": true, "f0": 15000.0, "at": 0.0, "len": 0.025, "vol": 0.7, "decay": 110.0, "attack": 0.001, "release": 0.005},
-			{"wave": "pulse", "duty": 0.5, "f0": 1300.0, "f1": 800.0, "at": 0.0, "len": 0.018, "vol": 0.3, "attack": 0.001, "release": 0.005},
-			{"wave": "noise", "f0": 7000.0, "at": 0.11, "len": 0.045, "vol": 0.85, "decay": 60.0, "attack": 0.001, "release": 0.01, "seed": 0x2D11},
-			{"wave": "pulse", "duty": 0.5, "f0": 520.0, "f1": 300.0, "at": 0.11, "len": 0.035, "vol": 0.45, "attack": 0.001, "release": 0.01},
-			{"wave": "triangle", "f0": 180.0, "f1": 120.0, "at": 0.11, "len": 0.05, "vol": 0.3, "attack": 0.001},
+			{"wave": "noise", "short": true, "f0": 14000.0, "len": 0.02, "vol": 0.6, "decay": 120.0, "attack": 0.001, "release": 0.004},
+			{"wave": "pulse", "duty": 0.25, "f0": 1500.0, "f1": 900.0, "len": 0.016, "vol": 0.26, "attack": 0.001, "release": 0.004},
+			{"wave": "noise", "f0": 22050.0, "lp0": 2600.0, "lp1": 1700.0, "at": 0.025, "len": 0.06, "vol": 0.16, "attack": 0.01, "release": 0.02, "seed": 0x2D31},
+			{"wave": "noise", "f0": 8000.0, "at": 0.1, "len": 0.04, "vol": 0.85, "decay": 65.0, "attack": 0.001, "release": 0.01, "seed": 0x2D11},
+			{"wave": "pulse", "duty": 0.5, "f0": 600.0, "f1": 320.0, "at": 0.1, "len": 0.03, "vol": 0.42, "attack": 0.001, "release": 0.008},
+			{"wave": "triangle", "f0": 190.0, "f1": 120.0, "at": 0.1, "len": 0.05, "vol": 0.35, "attack": 0.001, "release": 0.015},
 		],
 	},
 
@@ -499,11 +511,16 @@ const SFX := {
 	&"double_blast": {
 		# The follow-up volley: a shorter, lighter cousin of shotgun_blast in
 		# the same voice group, so the two never pile up beyond two voices.
+		# Paket C2 retune (layers only): a thinner crack, a brighter and much
+		# shorter blast noise and a small higher body (190 -> 90 Hz) instead of
+		# the deep pulse: clearly the lighter second salvo, not a second full
+		# report. Played once per REAL follow-up volley (Player).
 		"volume_db": -11.0, "pitch_jitter": 0.04, "group": &"shotgun", "max_voices": 2,
 		"min_interval": 0.0, "steal": true, "priority": 1, "gameplay": true,
 		"layers": [
-			{"wave": "noise", "f0": 7000.0, "len": 0.2, "vol": 0.75, "decay": 16.0, "attack": 0.001, "release": 0.04, "seed": 0x6A5D},
-			{"wave": "pulse", "duty": 0.5, "f0": 130.0, "f1": 50.0, "len": 0.13, "vol": 0.6, "decay": 18.0, "attack": 0.001},
+			{"wave": "noise", "f0": 13000.0, "len": 0.02, "vol": 0.55, "decay": 90.0, "attack": 0.001},
+			{"wave": "noise", "f0": 22050.0, "lp0": 8000.0, "lp1": 1800.0, "len": 0.12, "vol": 0.7, "decay": 18.0, "attack": 0.002, "release": 0.04, "seed": 0x6A5D},
+			{"wave": "triangle", "f0": 190.0, "f1": 90.0, "at": 0.003, "len": 0.08, "vol": 0.5, "attack": 0.003, "release": 0.03},
 		],
 	},
 
@@ -1508,26 +1525,46 @@ const SFX := {
 		],
 	},
 	&"shrapnel_scatter": {
-		# A shard GROUP lands (first successful drop of one regular trigger):
-		# a short metallic splinter, short-mode noise plus three tiny pings.
+		# A shard GROUP lands (first ACCEPTED drop of one regular trigger;
+		# the router bundles the rest of that trigger). Paket C2 retune (layers
+		# only): a grainy metallic tinkle, short-mode noise plus three tiny
+		# falling pings and a soft sand tick, ~0.1 s, far shorter than the blast.
 		"volume_db": -16.0, "pitch_jitter": 0.05, "group": &"skill_shrapnel", "max_voices": 1,
 		"min_interval": 0.08, "steal": false, "steal_pool": false, "priority": 0, "gameplay": true,
 		"layers": [
-			{"wave": "noise", "short": true, "f0": 12000.0, "lp0": 3500.0, "lp1": 1800.0, "len": 0.12, "vol": 0.4, "attack": 0.004, "release": 0.06, "seed": 0x3D19},
-			{"wave": "triangle", "note": 100, "len": 0.06, "vol": 0.35, "decay": 30.0, "attack": 0.004, "release": 0.03},
-			{"wave": "triangle", "note": 103, "at": 0.035, "len": 0.05, "vol": 0.3, "decay": 35.0, "attack": 0.002, "release": 0.03},
-			{"wave": "triangle", "note": 97, "at": 0.07, "len": 0.06, "vol": 0.28, "decay": 30.0, "attack": 0.002, "release": 0.035},
-			{"wave": "triangle", "f0": 260.0, "f1": 180.0, "len": 0.06, "vol": 0.2, "attack": 0.004, "release": 0.03},
+			{"wave": "noise", "short": true, "f0": 9000.0, "lp0": 5200.0, "lp1": 2400.0, "len": 0.07, "vol": 0.45, "decay": 30.0, "attack": 0.004, "release": 0.03, "seed": 0x3D19},
+			{"wave": "triangle", "note": 98, "at": 0.01, "len": 0.04, "vol": 0.3, "decay": 40.0, "attack": 0.002, "release": 0.02},
+			{"wave": "triangle", "note": 104, "at": 0.03, "len": 0.035, "vol": 0.26, "decay": 45.0, "attack": 0.002, "release": 0.02},
+			{"wave": "triangle", "note": 95, "at": 0.055, "len": 0.04, "vol": 0.22, "decay": 40.0, "attack": 0.002, "release": 0.02},
+			{"wave": "noise", "f0": 22050.0, "lp0": 1400.0, "lp1": 600.0, "len": 0.05, "vol": 0.25, "attack": 0.004, "release": 0.025, "seed": 0x3D1A},
 		],
 	},
 	&"shrapnel_sting": {
-		# A shard actually STRIKES an enemy: a quiet, thin sting.
+		# A shard actually STRIKES an enemy (ShrapnelField hit): a quiet, thin
+		# sting. Paket C2 retune (layers only): a narrow metallic pulse glint,
+		# the thin triangle sting and a short gritty prick; ~0.05 s.
 		"volume_db": -19.0, "pitch_jitter": 0.06, "group": &"skill_shrapnel_hit", "max_voices": 1,
 		"min_interval": 0.1, "steal": false, "steal_pool": false, "priority": 0, "gameplay": true,
 		"layers": [
-			{"wave": "triangle", "note": 93, "len": 0.06, "vol": 0.5, "decay": 25.0, "attack": 0.004, "release": 0.03},
-			{"wave": "triangle", "note": 88, "at": 0.012, "len": 0.05, "vol": 0.3, "decay": 30.0, "attack": 0.003, "release": 0.03},
-			{"wave": "noise", "f0": 22050.0, "lp0": 3500.0, "lp1": 1500.0, "len": 0.05, "vol": 0.3, "attack": 0.004, "release": 0.03, "seed": 0x4A61},
+			{"wave": "pulse", "duty": 0.25, "f0": 2600.0, "f1": 1900.0, "len": 0.035, "vol": 0.2, "decay": 50.0, "attack": 0.004, "release": 0.015},
+			{"wave": "triangle", "note": 93, "at": 0.004, "len": 0.05, "vol": 0.45, "decay": 30.0, "attack": 0.003, "release": 0.025},
+			{"wave": "noise", "short": true, "f0": 7000.0, "lp0": 4200.0, "lp1": 1600.0, "len": 0.045, "vol": 0.3, "decay": 35.0, "attack": 0.004, "release": 0.02, "seed": 0x4A61},
+		],
+	},
+	&"heavy_impact_collision": {
+		# Paket C2 (optional cue, added because a confirmed Heavy Impact body
+		# collision had no material sound of its own): a short low material
+		# thump at a CONFIRMED collision only (ImpactContext.note_collision ->
+		# CombatController; never at arming, a refused claim or cleanup).
+		# Decorative: priority 0, own group (1 voice, 0.12 s), steal false and
+		# steal_pool false; the router sends at most one request per physics
+		# frame, so several targets never multiply its loudness.
+		"volume_db": -15.0, "pitch_jitter": 0.06, "group": &"skill_heavy_impact", "max_voices": 1,
+		"min_interval": 0.12, "steal": false, "steal_pool": false, "priority": 0, "gameplay": true,
+		"layers": [
+			{"wave": "triangle", "f0": 130.0, "f1": 58.0, "len": 0.11, "vol": 0.85, "attack": 0.004, "release": 0.04},
+			{"wave": "noise", "f0": 22050.0, "lp0": 1600.0, "lp1": 380.0, "len": 0.08, "vol": 0.55, "decay": 18.0, "attack": 0.004, "release": 0.03, "seed": 0x4E1C},
+			{"wave": "noise", "short": true, "f0": 5000.0, "lp0": 3000.0, "lp1": 1500.0, "at": 0.012, "len": 0.04, "vol": 0.14, "decay": 40.0, "attack": 0.003, "release": 0.015, "seed": 0x4E1D},
 		],
 	},
 	&"bleed_rend": {

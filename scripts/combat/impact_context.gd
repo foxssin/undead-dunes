@@ -28,6 +28,22 @@ extends RefCounted
 # Only successful procs record instance IDs, so both lists hold at most
 # MAX_PROCS ints. The object dies with the last payload/bullet/armed enemy
 # referencing it (RefCounted); nothing global keeps dead actors.
+#
+# PRESENTATION (Paket C2; never read by claim(), damage or any rule above)
+#   style     the trigger's presentation provenance, frozen by Player when it
+#             creates the context (ScattergunnerPixelArt.STYLE_ID for an owned,
+#             non-incendiary shotgun trigger, else &""). An armed body keeps
+#             it after any loadout / Ultimate change; nothing re-derives it
+#             from the current player. Set once in _init, never written later.
+#   observer  optional Callable(point: Vector3, direction: Vector3) attached
+#             by the run's CombatController for an owned style only.
+#             note_collision() is called by Enemy._try_impact AFTER a
+#             CLAIM_OK impact's damage call (never for a refused claim, the
+#             arming or a disarm), with the contact's floor point and the
+#             source's knock direction. It may draw and request a cue; it can
+#             never change the impact, the kill pipeline or another proc.
+# The one-argument constructor (and the default &"" style) keep every older
+# caller exactly as before: no observer, no presentation.
 # ---------------------------------------------------------------------------
 
 const MAX_PROCS := 3
@@ -42,10 +58,22 @@ var damage: float = 0.0
 var procs: int = 0
 var _sources: Array[int] = []
 var _targets: Array[int] = []
+# Presentation provenance and sink (see PRESENTATION).
+var style: StringName = &""
+var observer: Callable = Callable()
+var collisions_noted: int = 0
 
 
-func _init(amount: float = 0.0) -> void:
+func _init(amount: float = 0.0, presentation_style: StringName = &"") -> void:
 	damage = maxf(0.0, amount) if is_finite(amount) else 0.0
+	style = presentation_style
+
+
+func note_collision(point: Vector3, direction: Vector3) -> void:
+	# A CONFIRMED impact (see PRESENTATION): diagnostics, then the optional sink.
+	collisions_noted += 1
+	if observer.is_valid():
+		observer.call(point, direction)
 
 
 func is_spent() -> bool:

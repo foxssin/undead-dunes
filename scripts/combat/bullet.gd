@@ -66,6 +66,14 @@ extends Node3D
 # skill_hooks (on_pixel_contact / on_pixel_ricochet) for the pixel accents.
 # Every other bullet is exactly as before. Nothing here touches hit IDs,
 # budgets, falloff, damage or the order pierce -> ricochet.
+#
+# SCATTERGUNNER PIXEL STYLE (Paket C2; scripts/presentation/scattergunner_pixel_*)
+# scatter_style is decided ONCE in configure() the same way (ScatterArt.owns:
+# the shotgun's own trigger, never an incendiary Dragon Breath shot). Such a
+# pellet hides its sphere and particle trail (channel resources stay assigned)
+# and is drawn by CombatController.scatter_fx; every REAL direct contact (after
+# its damage, pierce-through flagged) is reported once to skill_hooks
+# (on_scatter_contact). pixel_style keeps meaning "Gunslinger-owned" only.
 @export var speed: float = 32.0
 @export var lifetime: float = 2.0
 
@@ -86,6 +94,7 @@ const HOT_TRAIL_LIFETIME := 0.24
 const SHOT_HEIGHT := 0.9
 const DamageSource := preload("res://scripts/combat/damage_source.gd")
 const GunslingerArt := preload("res://scripts/presentation/gunslinger_pixel_art.gd")
+const ScatterArt := preload("res://scripts/presentation/scattergunner_pixel_art.gd")
 
 # Shared, IMMUTABLE presentation resources (see VISUAL LAYERS).
 static var _crit_material: StandardMaterial3D
@@ -136,6 +145,8 @@ var _shrapnel_pending := false
 var shrapnel_dropped := false
 # Gunslinger pixel style (see the header); frozen at configure().
 var pixel_style := false
+# Scattergunner pixel style (see the header); frozen at configure().
+var scatter_style := false
 
 
 func configure(snapshot: AttackPayload, is_critical: bool) -> void:
@@ -170,8 +181,9 @@ func configure(snapshot: AttackPayload, is_critical: bool) -> void:
 		if not hot:
 			_set_trail(shared_dragon_trail(), DRAGON_TRAIL_LIFETIME)
 	pixel_style = GunslingerArt.owns(snapshot)
-	if pixel_style:
-		# Drawn by the pixel renderer instead (see GUNSLINGER PIXEL STYLE).
+	scatter_style = not pixel_style and ScatterArt.owns(snapshot)
+	if pixel_style or scatter_style:
+		# Drawn by a pixel renderer instead (see the two PIXEL STYLE notes).
 		var core := get_node_or_null("MeshInstance3D") as MeshInstance3D
 		if core != null:
 			core.visible = false
@@ -300,7 +312,7 @@ func _mark_redirected() -> void:
 	if redirected:
 		return
 	redirected = true
-	if halo == null and not pixel_style:
+	if halo == null and not pixel_style and not scatter_style:
 		halo = MeshInstance3D.new()
 		halo.name = "RicochetHalo"
 		halo.mesh = shared_halo_mesh()
@@ -446,7 +458,14 @@ func _ricochet_from(impact: Vector3) -> bool:
 
 
 func _report_pixel(hook: StringName, point: Vector3, pierces: bool) -> void:
-	# Owned bullets only (see GUNSLINGER PIXEL STYLE); one call per real event.
+	# Owned bullets only (see the two PIXEL STYLE notes); one call per real event.
+	if scatter_style:
+		# Scattergunner pellets report contacts only (the shotgun never
+		# ricochets; a redirect of such a pellet would stay undrawn).
+		if hook == &"on_pixel_contact" and skill_hooks != null and is_instance_valid(skill_hooks) \
+				and skill_hooks.has_method(&"on_scatter_contact"):
+			skill_hooks.call(&"on_scatter_contact", point, direction, pierces)
+		return
 	if not pixel_style or skill_hooks == null or not is_instance_valid(skill_hooks) or not skill_hooks.has_method(hook):
 		return
 	if hook == &"on_pixel_contact":

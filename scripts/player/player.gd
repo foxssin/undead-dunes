@@ -171,12 +171,21 @@ signal dash_step(dash_id: int, from: Vector3, to: Vector3)
 signal ultimate_requested
 signal trigger_fired(origin: Vector3, direction: Vector3, payload: AttackPayload)
 signal ultimate_dash_step(from: Vector3, to: Vector3)
+# PRESENTATION ONLY (Paket C2; CombatController's Scattergunner muzzle): ONE
+# notice per REAL Double Blast follow-up volley, emitted right after
+# _fire_volley() with that volley's actual origin, direction and payload.
+# Deliberately NOT trigger_fired (which stays primary-only for the Ultimates:
+# Crossfire / Dragon Breath must never see a follow-up); no Ultimate connects
+# to it, and it changes no timing, RNG, count, rumble or sound.
+signal follow_up_fired(origin: Vector3, direction: Vector3, payload: AttackPayload)
 
 const ShrapnelContext := preload("res://scripts/combat/shrapnel_context.gd")
 # Cue IDs and the Hot Barrel report pitch (pure script, names no autoload).
 const SkillAudio := preload("res://scripts/audio/character_skill_audio.gd")
 # Gunslinger pixel style ownership and its hot report (pure script).
 const GunslingerArt := preload("res://scripts/presentation/gunslinger_pixel_art.gd")
+# Scattergunner pixel style ownership (pure script; Paket C2).
+const ScatterArt := preload("res://scripts/presentation/scattergunner_pixel_art.gd")
 # Character Skill Expansion timings (see the header; one source of truth in
 # WeaponStats, shared with the card text).
 const STEADY_CHARGE_SECONDS := WeaponStats.STEADY_CHARGE_SECONDS
@@ -836,7 +845,10 @@ func _update_pending_volley(delta: float) -> void:
 	pending_volley = null
 	pending_volley_remaining = -1.0
 	double_blast_count += 1
-	_fire_volley(global_position + Vector3.UP * 0.9, pending_volley_direction, volley)
+	var volley_origin := global_position + Vector3.UP * 0.9
+	_fire_volley(volley_origin, pending_volley_direction, volley)
+	# Presentation-only notice of THIS real volley (see follow_up_fired).
+	follow_up_fired.emit(volley_origin, pending_volley_direction, volley)
 	# One sound for the whole follow-up volley, never one per pellet.
 	GameAudio.play_sfx(weapon.double_blast_sound)
 
@@ -888,13 +900,19 @@ func _perform_attack(direction: Vector3) -> void:
 			# Dragon Breath (SHOT STYLE): flame shells for every pellet of THIS
 			# trigger, its boosted copy and its Double Blast follow-up.
 			payload.incendiary = ultimate_incendiary
-			# Gunslinger pixel style: frozen into THIS trigger's snapshot (and
-			# its boosted copy) from the weapon resource; presentation only.
-			payload.shot_style = GunslingerArt.style_for_weapon(weapon)
+			# Pixel style (Gunslinger or Scattergunner): frozen into THIS
+			# trigger's snapshot (and its boosted / follow-up copies) from the
+			# weapon resource itself; presentation only.
+			var shot_style := GunslingerArt.style_for_weapon(weapon)
+			if shot_style == &"":
+				shot_style = ScatterArt.style_for_weapon(weapon)
+			payload.shot_style = shot_style
 			# Heavy Impact: ONE budget per original trigger, shared by every
-			# pellet, Pierce hit and the Double Blast follow-up below.
+			# pellet, Pierce hit and the Double Blast follow-up below. Its
+			# presentation provenance is frozen here (never re-derived later).
 			if stats.impact_damage > 0.0:
-				payload.impact = ImpactContext.new(stats.impact_damage)
+				payload.impact = ImpactContext.new(stats.impact_damage,
+					ScatterArt.STYLE_ID if ScatterArt.owns(payload) else &"")
 			# Hot Barrel: count this valid trigger pull (see HOT BARREL).
 			var salvo := payload
 			var hot := false
