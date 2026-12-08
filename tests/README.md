@@ -1,5 +1,21 @@
 # Tests
 
+## Startup Intro (signet before the Title, once per launch)
+
+Two suites cover the startup intro (`scenes/ui/menus/startup_intro.tscn`, the application `main_scene`, routing to `title_screen.tscn`). Same lease/SHA-256/section/exit-code conventions as the Pursuer suites: all four persistence leases before the first scene, autoloads fetched from `/root`, `SECTION <name>` markers with `SECTION <name> checks=N` totals, a section below its minimum fails as `FAIL: SECTION INCOMPLETE`, exit 1 unless every section completed with zero failures. Timing in the regression suite is engine time (sum of process deltas), so it also holds with `--fixed-fps`. Neither suite is started with `--debug-arena`; the debug section injects it through the intro's `launch_args`. The regression suite sets the root view to 1280x720 before the first scene (headless otherwise starts with an undefined size), parks every synthetic pointer event at (1272, 712) in the bottom-right margin, and restores the original root/window size at the end. Title buttons grab focus on `mouse_entered`, and until the first container sort they all sit at the Title's origin, so a top-left park would hover them. The suite asserts the real pointer (`root.get_mouse_position()`, strictly when headless), the viewport's hovered control, the pre-layout menu rects and the recorded hover/focus history. It prints `DIAG title pre-layout ...` once and a `DIAG hover|focus ...` line for every Title hover and every focus move away from Start. If focus is not on Start, the fresh Enter/A is recorded as a failure and not sent, so Quit cannot end the run before the summary. If Quit is activated anyway, `STARTUP INTRO ABORTED ...` is printed. The visual suite sets windowed mode and re-verifies the window/root size before every capture, including after the intro -> Title change. Each PNG must have exactly the requested pixel size. A wrong-sized frame fails and is saved only as `<name>.INVALID-<W>x<H>.png`.
+
+```
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/startup_intro.gd
+<godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/startup_intro_visual.gd -- --out=<absolute folder>
+```
+
+| Suite | Sections (minimum checks) | Summary |
+|---|---|---|
+| `regression/startup_intro.gd` (real intro and Title scenes; `Input.parse_input_event` skips by Enter/Space, left/right/middle mouse and pad Start/A; ignored releases, echoes, modifiers, pointer, wheel, drift, trigger and stick; held Space/A across the bounded release handoff; focus loss; skip-first and timeout-first same-frame races; external replacement; `--debug-arena` forwarding; direct and character-select returns without a replay) | config 30, timeout 20, keyboard 20, mouse 16, joypad 17, ignored 20, race 9, focus 6, debug_route 10, lifecycle 7 | `STARTUP INTRO checks=N failures=0 sections=10/10` |
+| `visual/startup_intro_visual.gd` (intro captured during its hold at full signet opacity, then the Title it opens, at 1280x720, 1152x648 and 640x480; layout checks also headless, pixel checks only with a rendering device) | intro 51, title 30; 6 captures `intro-<size>`, `title-<size>` | `STARTUP INTRO VISUAL captures=6 checks=N failures=0 sections=2/2` (captures=0 headless) |
+
+Intentional change elsewhere: the Title's `COIL PROJECT / TEAM 10` heading (`Eyebrow`) was removed; no existing suite referenced it. Its `.po` entries are left untouched (unused).
+
 ## Desert Dunes Balance (pacing and combination review; fixtures only)
 
 Four suites back `docs/DESERT_DUNES_BALANCE_REPORT.md`. Same lease/SHA-256/section/exit-code conventions as the Pursuer suites. They measure and pin contracts. They are NOT a balance verdict and tune nothing. Measurement lines (`CLOCK`, `PAIR`, `LATE`, `MIX`, `BUDGET`, `HAZARD`, `GRAVITY`, `MATRIX`, `LOAD`) are information for the coordinator and are never asserted.

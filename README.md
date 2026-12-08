@@ -24,7 +24,7 @@ A **Bullet Heaven** (survivor-like) game made as a university team project in Go
 1. `git clone https://github.com/foxssin/coil-project-team-10.git`
 2. Install **Godot 4.7.x, the standard build (GDScript, not .NET)**. The project was tested locally with 4.7.2. Stay on 4.7.2 for now: Godot 4.8 is only a release candidate, and a switch happens later in one agreed commit after a separate evaluation (see `docs/ENGINE_UPGRADE_DECISION.md`, 3 Dec 2026, for the reasons and the go/no-go gates).
 3. In the Project Manager, choose **Import** and pick `project.godot`. The first import takes a while. Wait until the progress bar at the bottom finishes before running anything.
-4. Press **F5** to run the main scene, [`scenes/ui/menus/title_screen.tscn`](scenes/ui/menus/title_screen.tscn).
+4. Press **F5** to run the main scene, [`scenes/ui/menus/startup_intro.tscn`](scenes/ui/menus/startup_intro.tscn): a two-second signet on black (skippable with any key, mouse click or controller button), then [`scenes/ui/menus/title_screen.tscn`](scenes/ui/menus/title_screen.tscn). It plays once per launch; returning to the Title never replays it.
 
 Notes:
 - **Rendering:** the project uses the default Forward+ renderer (Direct3D 12 on Windows) and Jolt Physics, which is built into Godot. No extra install is needed. If your GPU has trouble, try starting with `--rendering-method gl_compatibility` on the command line. That has worked locally as a fallback and doesn't change the project. Don't commit a renderer change to `project.godot` without agreeing on it with the team.

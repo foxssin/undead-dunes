@@ -1,0 +1,100 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://c7ql2sxr4ntv6" path="res://scripts/ui/menus/startup_intro.gd" id="1_intro"]
+[ext_resource type="FontFile" uid="uid://dl7bkvtfwsosf" path="res://assets/fonts/PressStart2P-Regular.ttf" id="2_press"]
+[ext_resource type="FontFile" uid="uid://popxc302llmj" path="res://assets/fonts/Silkscreen-Regular.ttf" id="3_silk"]
+
+[sub_resource type="FontVariation" id="FontVariation_team"]
+base_font = ExtResource("3_silk")
+spacing_glyph = 6
+
+[node name="StartupIntro" type="Control"]
+process_mode = 3
+auto_translate_mode = 2
+texture_filter = 1
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_intro")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Signet" type="VBoxContainer" parent="Center"]
+modulate = Color(1, 1, 1, 0)
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 18
+alignment = 1
+
+[node name="Mark" type="HBoxContainer" parent="Center/Signet"]
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_filter = 2
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="RuleLeft" type="ColorRect" parent="Center/Signet/Mark"]
+custom_minimum_size = Vector2(72, 2)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+color = Color(0.85, 0.66, 0.36, 0.85)
+
+[node name="Diamond" type="ColorRect" parent="Center/Signet/Mark"]
+custom_minimum_size = Vector2(8, 8)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+pivot_offset = Vector2(4, 4)
+rotation = 0.785398
+color = Color(0.93, 0.76, 0.45, 1)
+
+[node name="RuleRight" type="ColorRect" parent="Center/Signet/Mark"]
+custom_minimum_size = Vector2(72, 2)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+color = Color(0.85, 0.66, 0.36, 0.85)
+
+[node name="ProjectName" type="Label" parent="Center/Signet"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.91, 0.82, 1)
+theme_override_fonts/font = ExtResource("2_press")
+theme_override_font_sizes/font_size = 30
+text = "COIL PROJECT"
+horizontal_alignment = 1
+
+[node name="TeamName" type="Label" parent="Center/Signet"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.66, 0.36, 1)
+theme_override_fonts/font = SubResource("FontVariation_team")
+theme_override_font_sizes/font_size = 20
+text = "TEAM 10"
+horizontal_alignment = 1
+
+[node name="Underline" type="ColorRect" parent="Center/Signet"]
+custom_minimum_size = Vector2(160, 2)
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_filter = 2
+color = Color(0.85, 0.66, 0.36, 0.45)
