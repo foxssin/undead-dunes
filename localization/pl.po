@@ -47,6 +47,9 @@ msgstr "Wybierz"
 msgid "Back"
 msgstr "Wstecz"
 
+msgid "Preparing the dunes..."
+msgstr "Przygotowywanie wydm..."
+
 msgid "Choose"
 msgstr "Wybierz"
 

@@ -41,7 +41,12 @@ extends SceneTree
 #   judge       cures-first and Sand Step through the production judge
 #   damage      all three characters' real weapons, Bleeding Edge bleed and all
 #               six Ultimates damage the escalated boss (attributed hits); Last
-#               Harvest's protection refuses a quake band
+#               Harvest's protection refuses a quake band. Crossfire (G revision
+#               1): an AIMED primary takes its instant pellets as PROJECTILE and
+#               is excluded from its own cluster (proven solo on the boss); its
+#               ULTIMATE damage is the cross-line cluster, so the boss is staged
+#               as a SECONDARY on the real 90-degree cross line beside a durable
+#               aimed regular foe, under real activation and held fire
 #
 # Run (from the project root, after a fresh import):
 #   <godot_console.exe> --headless --path . --audio-driver Dummy --fixed-fps 60 \
@@ -1343,6 +1348,14 @@ func _test_damage() -> void:
 		var hits_before := int(controller.context.hits_dealt)
 		var titan_before: int = int(arena.combat.titan_bonus_hits) + int(arena.combat.titan_only_hits)
 		var activated: bool = controller.request_activation()
+		var cross_stage := {}
+		if ultimate_id == Catalog.CROSSFIRE:
+			# Solo primary semantics first, then the real cross-line cluster; the
+			# general measurement below starts AFTER the solo phase, so it counts
+			# only what the boss takes as a cluster secondary.
+			cross_stage = await _crossfire_stage(arena, boss, controller, activated)
+			before = boss.get("health")
+			hits_before = int(controller.context.hits_dealt)
 		Input.action_press(&"shoot")
 		await physics(2)
 		if ultimate_id == Catalog.LAST_HARVEST:
@@ -1364,3 +1377,95 @@ func _test_damage() -> void:
 			ultimate_hits += int(arena.combat.titan_bonus_hits) + int(arena.combat.titan_only_hits) - titan_before
 		check(activated and dealt > 0.0 and ultimate_hits > 0,
 			"%s: accepted ULTIMATE-attributed damage on the escalated boss (%.1f, %d hits)" % [ultimate_id, dealt, ultimate_hits])
+		if ultimate_id == Catalog.CROSSFIRE:
+			_check_crossfire_cluster(cross_stage, controller, dealt, ultimate_hits)
+
+
+func _crossfire_stage(arena: Node, boss: Node3D, controller: Node, activated: bool) -> Dictionary:
+	# G REVISION 1 Crossfire semantics (crossfire_effect.gd): the AIMED body
+	# takes the trigger's instant pellets (DamageSource.PROJECTILE) and is
+	# EXCLUDED from its own impact cluster; the cluster's cross lines strike
+	# OTHER bodies with ULTIMATE hits.
+	var cross: RefCounted = controller.get("effect")
+	var ctx: RefCounted = controller.get("context")
+	var hero: Node3D = arena.player
+	# 1) SOLO: the escalated boss as the aimed primary (the legacy layout).
+	var solo_health: float = boss.get("health")
+	var solo_hits := int(ctx.get("hits_dealt"))
+	var solo_damage := float(ctx.get("damage_dealt"))
+	var solo_primaries := int(cross.get("primary_hits")) if cross != null else 0
+	Input.action_press(&"shoot")
+	await physics(60)
+	Input.action_release(&"shoot")
+	await physics(2)
+	var solo_lost := solo_health - float(boss.get("health"))
+	var solo_impact: Dictionary = cross.call("last_impact") if cross != null else {}
+	check(activated and cross != null and solo_lost > 0.0 and int(cross.get("primary_hits")) > solo_primaries
+		and int(solo_impact.get("target", 0)) == boss.get_instance_id() and bool(solo_impact.get("primary", false)),
+		"crossfire solo: the escalated boss as the AIMED primary takes the instant pellets (%.1f PROJECTILE)" % solo_lost)
+	check(int(ctx.get("hits_dealt")) == solo_hits and is_equal_approx(float(ctx.get("damage_dealt")), solo_damage),
+		"crossfire solo: the aimed primary is excluded from its own cluster (no ULTIMATE hit with no other body near)")
+	if cross == null:
+		return {}
+	# 2) CLUSTER: a durable regular foe is the aimed primary; the boss stands
+	# ON the cluster's 90-degree cross line, `lateral` m beside the REAL impact
+	# point (the foe's near surface). The nearest side pellet ray (+-25 degrees
+	# of the shotgun fan) passes > 2 m from the boss centre, so the boss can
+	# only be reached by the cluster. A bearing free of random cacti is chosen
+	# for the aim corridor and the cross line (independent probes; the
+	# gameplay code is never told the result).
+	var foe_definition := load("res://data/enemies/tank.tres") as EnemyDefinition
+	var radius := foe_definition.radius
+	var standoff := 5.0
+	var lateral := 4.5
+	var y := hero.global_position.y
+	var centre := Vector3(boss.global_position.x, y, boss.global_position.z)
+	var aim := Vector3.ZERO
+	var side := Vector3.ZERO
+	for index in range(16):
+		var candidate := Vector3.RIGHT.rotated(Vector3.UP, TAU * float(index) / 16.0)
+		var normal := candidate.cross(Vector3.UP).normalized()
+		var impact_point := centre - normal * lateral
+		var hero_point := impact_point - candidate * (standoff - radius)
+		if path_clear(arena, hero_point, candidate, 0.0, standoff + radius) and path_clear(arena, impact_point, normal, 0.0, lateral):
+			aim = candidate
+			side = normal
+			break
+	check(aim != Vector3.ZERO, "crossfire staging: a cactus-free aim corridor and cross line around the boss")
+	if aim == Vector3.ZERO:
+		return {}
+	var impact_at := centre - side * lateral
+	hero.global_position = impact_at - aim * (standoff - radius)
+	var foe := arena.director.spawn_definition(foe_definition, {"health_multiplier": 500.0, "xp_reward": 0, "elite": false},
+		impact_at + aim * radius) as Node3D
+	check(foe != null, "crossfire staging: a durable regular foe spawned through the SpawnDirector")
+	if foe == null:
+		return {}
+	foe.set("movement_speed", 0.0)
+	gi._on_pad_activity(4)
+	hero.set("stick_aim_direction", aim)
+	await physics(2)
+	return {"cross": cross, "foe": foe, "primaries": int(cross.get("primary_hits")),
+		"ultimate_damage": float(ctx.get("damage_dealt"))}
+
+
+func _check_crossfire_cluster(stage: Dictionary, controller: Node, dealt: float, ultimate_hits: int) -> void:
+	if stage.is_empty():
+		check(false, "crossfire cluster: staged")
+		return
+	var cross: RefCounted = stage["cross"]
+	var ctx: RefCounted = controller.get("context")
+	var impact: Dictionary = cross.call("last_impact")
+	var foe_ok := is_instance_valid(stage["foe"])
+	var foe: Node3D = stage["foe"] if foe_ok else null
+	foe_ok = foe_ok and not bool(foe.get("is_dead"))
+	var foe_lost := float(foe.get("max_health")) - float(foe.get("health")) if foe_ok else 0.0
+	check(foe_ok and foe_lost > 0.0 and int(cross.get("primary_hits")) > int(stage["primaries"])
+		and int(impact.get("target", 0)) == foe.get_instance_id() and bool(impact.get("primary", false)),
+		"crossfire cluster: the durable regular foe is the AIMED primary, struck by the instant pellets (%.1f)" % foe_lost)
+	var hit := float(cross.get("hit_damage"))
+	var ultimate_damage := float(ctx.get("damage_dealt")) - float(stage["ultimate_damage"])
+	check(hit > 0.0 and absf(dealt - float(ultimate_hits) * hit) <= 0.01 * float(maxi(ultimate_hits, 1))
+		and absf(ultimate_damage - dealt) <= 0.01 * float(maxi(ultimate_hits, 1)),
+		"crossfire cluster: ALL boss damage is ULTIMATE cross-line hits (%d x %.2f = %.1f), none on the aimed primary"
+		% [ultimate_hits, hit, dealt])

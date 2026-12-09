@@ -17,3 +17,6 @@
 
 # Permanent Ultimate presentation documentation.
 !/docs/ULTIMATE_PIXEL.md
+
+# Run-entry render preparation (first-use warm-up) documentation.
+!/docs/PERFORMANCE_WARMUP.md

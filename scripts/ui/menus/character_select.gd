@@ -6,6 +6,9 @@ const CHARACTERS := preload("res://scripts/characters/character_catalog.gd")
 # catalog automatically adds its card (the grid wraps after three columns).
 const CARD_SCENE := preload("res://scenes/ui/menus/character_card.tscn")
 const ARENA_PATH := "res://scenes/run/arena.tscn"
+# RUN ENTRY: Play goes through the one loading phase (bounded render
+# preparation, docs/PERFORMANCE_WARMUP.md), which then opens ARENA_PATH.
+const LOADING_PATH := "res://scenes/ui/menus/run_loading.tscn"
 const TITLE_PATH := "res://scenes/ui/menus/title_screen.tscn"
 
 # Presentation order is independent of persistent gameplay IDs. Keep 1
@@ -554,7 +557,7 @@ func _play() -> void:
 	selected_ultimate = GameProgress.resolve_ultimate(CHARACTERS.get_definition(selected_id).id, selected_ultimate)
 	RunSession.set_ultimate(selected_id, selected_ultimate)
 	GameAudio.play_sfx(&"ui_start")
-	_change_scene(ARENA_PATH)
+	_change_scene(LOADING_PATH)
 
 func _back() -> void:
 	if leaving or loadout_modal.visible:

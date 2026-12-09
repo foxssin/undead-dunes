@@ -66,6 +66,9 @@ msgstr "Select"
 msgid "Back"
 msgstr "Back"
 
+msgid "Preparing the dunes..."
+msgstr "Preparing the dunes..."
+
 msgid "Choose"
 msgstr "Choose"
 

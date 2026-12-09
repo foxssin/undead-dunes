@@ -1347,6 +1347,20 @@ func _build_marker() -> void:
 	_marker.add_child(beam)
 
 
+func build_arrival_marker_preview() -> Node3D:
+	# RENDER WARM-UP ONLY (docs/PERFORMANCE_WARMUP.md): the ONE shipped arrival
+	# marker (_build_marker: same meshes and materials) shown mid-countdown on a
+	# director that was NEVER configured (no schedule, player, spawn director,
+	# music or RNG). Refused on a configured director, so a live run's marker,
+	# warning or schedule is never touched.
+	if schedule != null:
+		return null
+	_build_marker()
+	_marker.visible = true
+	_marker_disc.scale = Vector3(0.6, 1.0, 0.6)
+	return _marker
+
+
 func _update_marker() -> void:
 	# Derived from the warning countdown only, so it freezes with the run.
 	if _marker == null:

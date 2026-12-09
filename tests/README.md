@@ -1,5 +1,25 @@
 # Tests
 
+## Render Warm-up (run-entry first-boss render preparation)
+
+**NOT RUN by the author** (written without an engine or shell). Contract, coverage and limits: [`docs/PERFORMANCE_WARMUP.md`](../docs/PERFORMANCE_WARMUP.md). Reimport first (`--import`): the new `.gd.uid` sidecars must be registered for `regression/resource_paths.gd`. Same lease / SHA-256 / section / exit-code conventions as the Pursuer suites.
+
+```
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/render_warmup.gd
+<godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/render_warmup_visual.gd
+<godot_console.exe> --path . --audio-driver Dummy --rendering-method gl_compatibility --script res://tests/visual/render_warmup_visual.gd
+<godot.exe> --path . --audio-driver Dummy --script res://tests/visual/render_warmup_compare.gd -- --mode=baseline --out=<abs folder>
+<godot.exe> --path . --audio-driver Dummy --script res://tests/visual/render_warmup_compare.gd -- --mode=candidate --out=<abs folder>
+```
+
+| Suite | Sections (minimum checks) | Summary |
+|---|---|---|
+| `regression/render_warmup.gd` (headless only) | support 7, entry 9, lifecycle 18, isolation 7, effects 8 (+1 teardown). Unsupported dummy renderer, cache key; Play -> loading -> arena exactly once, Restart without loading; exactly-once finished / cleanup on completion, cancel, freed owner; no enemy / boss / hazard node or physics body while staging; global RNG (with an idle control), sfx / music counters, RunSession, pause, time scale unchanged. Lifecycle uses the session's test seam `allow_without_renderer` (never marks the cache) | `RENDER WARMUP checks=N failures=0 sections=5/5` |
+| `visual/render_warmup_visual.gd` (**real renderer required**; headless prints `UNSUPPORTED`, exit 2) | prepare 13, reuse 8, cancel 8, invalidate 3 (+1 teardown). Every staged state reached the staging viewport (draws, objects, draw calls); retained shader and both skin emission layers; the real first boss reaches WINDUP and its lane Shader / glowing skin key are retained ones; REUSED entry; Restart; Back cancels; AA change invalidates. Pipeline deltas printed as `info:` | `RENDER WARMUP VISUAL checks=N failures=0 sections=4/4` |
+| `visual/render_warmup_compare.gd` (audit harness; one fresh process per `--mode`) | baseline (preparation disabled by this entry only) vs candidate (production session first, measured separately); `--cases` fresh Endless arenas, real first boss via `debug_force_event`, spawning off, fixture immunity, XP 0, no attacks; per-frame wall ms + five pipeline counters; no fixed fps, time scale or PNG | `RENDER WARMUP COMPARE mode=.. case=..` lines, `render-warmup-<mode>.json`; exit 0 when every case saw spawn and WINDUP |
+
+Changed expectations: none edited. `core_regression.gd` / `progression_wiring.gd` call `CharacterSelect._play()`, which now passes the loading scene (headless: forwarded at once, about one extra frame).
+
 ## G Revision 1 (Sun Lance origin, Crossfire impact cluster + guaranteed aim, Dragon projectiles + engulfing body fire, Titan swept band)
 
 **NOT RUN by the author** (written without an engine or shell). `regression/g_revision1.gd` (headless; sections sun 11, crossfire 31, dragon 18, titan 6; prints `G REVISION 1 checks=N failures=0 sections=4/4`) proves the records. Section minimums equal the checks each section contains (sun's earlier 14 was a miscount of its 11 promised checks). Crossfire adds a straddled centre with a flanker on EVERY pellet ray (configured 4-pellet payload through the real `Player._fire_trigger_volley`) and a legal 5-pellet trigger into a crowd. Dragon adds engulfing body fire on a walker, a tank, an inherited walker and a real boss (staged with its FSM frozen, burn via `apply_burn`) at early / mid / late burn, pause, cleanup, a 32-burn worst case, a real legal max build at the interval floor (shot headroom) and a labelled NON-LEGAL 60-pellet probe. `visual/g_revision1_visual.gd` (real renderer, 1280x720 and 640x480, gameplay AND isolated frames, MultiMesh read-back texels and rendered changed pixels cast back onto the effect plane; body fire sampled per body in bottom / middle / top bands against the same frame with the Ultimate view hidden; prints `G REVISION 1 VISUAL captures=N checks=N failures=0`). Updated older assertions, honestly for the expanded body fire: atlas 79 -> 103 cells, buffer 568 -> 632 instances, and the Paket F dragon-burn legibility limit 50 % -> 80 %. Recognizability is now proven per body by the new visual suite. Staging: `tests/support/ultimate_pixel_fixture.gd` (`cluster_crowd` places 15 bodies on the catalog's cluster lines between the shotgun's pellet rays). The Crossfire assertions of the Paket F / playtest / gameplay / load / model / audio-staging suites were updated to the user-clarified impact-cluster contract.

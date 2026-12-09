@@ -506,6 +506,25 @@ func _build_body_visual(_radius: float, _height: float, _color: Color) -> void:
 	pass
 
 
+func build_presentation_preview() -> bool:
+	# RENDER WARM-UP ONLY (docs/PERFORMANCE_WARMUP.md; presentation only).
+	# Builds this enemy's visual exactly as _ready() would (_configure_variant:
+	# the scene's render capsule and duplicated hit_material, the variant's
+	# _build_body_visual() and the pixel ground shadow) on an instance that
+	# NEVER enters the tree. Moving the visuals into a staging tree is the
+	# caller's job (scripts/presentation/render_warmup.gd), which also frees
+	# this shell. No _ready(), sound, RNG draw, signal, physics space or live
+	# group membership. Refused (nothing built) once inside a tree.
+	if is_inside_tree():
+		return false
+	if mesh == null:
+		mesh = get_node_or_null("MeshInstance3D") as MeshInstance3D
+	if mesh == null:
+		return false
+	_configure_variant()
+	return true
+
+
 func _physics_process(delta: float) -> void:
 	if is_dead:
 		return

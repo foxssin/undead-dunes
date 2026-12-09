@@ -813,6 +813,19 @@ func _enter_emerge() -> void:
 	GameAudio.play_sfx(boss.emerge_sound)
 
 
+func preview_presentation_state(next: BossState) -> bool:
+	# RENDER WARM-UP ONLY (docs/PERFORMANCE_WARMUP.md): on a shell prepared by
+	# enemy.gd build_presentation_preview() that never entered the tree, show
+	# the EMISSION LAYER of `next` through the shipped _base_glow() path (the
+	# WINDUP/ATTACK telegraph glow, the RECOVERY glow). No entry effect, timer,
+	# cue, lane, hazard or history entry. Refused inside a tree.
+	if is_inside_tree():
+		return false
+	state = next
+	refresh_base_emission()
+	return true
+
+
 func emerge_at(point: Vector3) -> bool:
 	# Called by BossDirector after the relocation warning. Returns false if
 	# the boss is not waiting for one (stale call).

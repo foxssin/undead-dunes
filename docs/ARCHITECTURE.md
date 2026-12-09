@@ -320,6 +320,10 @@ and `tests/` trees. It checks resource loading, script compilation, unique UID
 sidecars and current UID resolution without requiring a historical file list.
 Completed folder transitions remain available in Git history.
 
+## Run entry and render preparation
+
+Character Select Play opens `scenes/ui/menus/run_loading.tscn` (`RunLoading`), which runs the bounded, presentation-only `RenderWarmup` (`scripts/presentation/render_warmup.gd`) once per process and renderer configuration, then opens the arena. It stages the first Dune Abomination's shipped visuals (arrival marker, body and glow layers, pixel lane and atlas, slam / pulse hazard views) in its own SubViewport/World3D; the boss scene never enters a tree. Restart reloads the arena directly and reuses the process cache. It owns no run state. Details: [`PERFORMANCE_WARMUP.md`](PERFORMANCE_WARMUP.md).
+
 ## Versioned documents
 
 `.gitignore` ignores `docs/*` except these files:
@@ -328,6 +332,7 @@ Completed folder transitions remain available in Git history.
 - `docs/COMBAT_AND_IDENTITY.md`
 - `docs/STEAM_INTEGRATION_PLAN.md`
 - `docs/ENGINE_UPGRADE_DECISION.md`
+- `docs/PERFORMANCE_WARMUP.md`
 
 Historical package and handoff reports stay local evidence.
 
