@@ -64,6 +64,13 @@ extends RefCounted
 #   Last Harvest  NINE dashes (was 3) of 8 m in 0.125 s each (was 0.25 s;
 #                 64 m/s), still 2 D per target and dash: a target cut by all
 #                 nine dashes takes up to 18 D (was 6 D)
+#
+# G REVISION 1 (2026-12-09, user playtest; supersedes Paket F for Crossfire)
+#   Crossfire     the supplemental volley is an IMPACT CLUSTER of six finite
+#                 crossing lines around the real aimed impact (miss: shown 12 m
+#                 ahead, no damage); the same 12 x 0.3 D per-trigger budget
+#   Sun Lance, Dragon Breath, Titan Scythe: presentation corrections only;
+#                 no number in this table changed for them
 # ---------------------------------------------------------------------------
 
 const NONE := &""
@@ -107,7 +114,7 @@ const DEFINITIONS := {
 	CROSSFIRE: {
 		"character": &"scattergunner", "unlock": UNLOCK_BOSS, "sfx": &"ultimate_crossfire",
 		"name": "Crossfire",
-		"description": "For 10 seconds your shots strike instantly at any distance, and every shot adds crossing volleys that cut left and right across the whole battlefield. Walls stop them.",
+		"description": "For 10 seconds your shots strike instantly at any distance. Where an aimed shot hits, crossing shots burst through the crowd around it; a miss fizzles out. Walls stop them.",
 	},
 	DRAGON_BREATH: {
 		"character": &"scattergunner", "unlock": UNLOCK_MASTERY, "sfx": &"ultimate_dragon_breath",
@@ -162,26 +169,31 @@ const TUNING := {
 	},
 	CROSSFIRE: {
 		"duration": 10.0,
-		# HITSCAN VOLLEYS (Paket F; see crossfire_effect.gd). While the window
-		# runs every pellet the weapon spawns resolves its whole flight at
-		# once (the FORWARD hits; normal PROJECTILE damage and procs, never
-		# doubled), and every accepted regular trigger adds ONE supplemental
-		# ULTIMATE volley: cross_layers lines PERPENDICULAR to the aim through
-		# the points layer_first + k x layer_spacing metres ahead of the
-		# muzzle, each reaching to both sides.
-		# RANGE: no weapon range. A line ends at the first WORLD collider;
-		# otherwise it reaches past the farthest live target (reach_margin
-		# beyond it) and at least min_reach (so its tracer leaves the screen).
-		# safe_reach is only a float-safety ceiling of the ray length, far
-		# beyond any live actor; it is not a gameplay range.
-		# Damage: hit_d x D per target, each target at most ONCE per trigger,
-		# at most max_hits_per_trigger targets (nearest to the muzzle first):
-		# trigger budget = 12 x 0.3 D = 3.6 D (D = the shotgun's TOTAL trigger
-		# budget). max_scan bounds the one live-enemy pass of a trigger.
-		# PRESENTATION caps: max_forward_tracers per trigger, max_live_tracers
-		# and max_live_sparks in total (the oldest decoration is dropped).
+		# G REVISION 1 (user clarification 2026-12-09; supersedes Paket F's
+		# screen-wide perpendicular ladder; see crossfire_effect.gd).
+		# PRIMARY: every pellet resolves at once with no weapon range (normal
+		# PROJECTILE damage and procs, never doubled); if the aimed body (the
+		# aim's first obstruction, snapshotted before any pellet damage) took no
+		# pellet, the nearest pellet that struck nothing hands it its unused hit
+		# (budget-neutral, never an extra shot). Pellet ray
+		# length: the farthest live target + reach_margin, at least min_reach,
+		# at most the float-safety safe_reach (not a gameplay range).
+		# IMPACT CLUSTER (one per accepted regular trigger whose aimed body was
+		# really struck): cross_layers finite lines around the REAL impact,
+		# line k along the aim turned by line_angles[k] degrees, shifted
+		# line_offsets[k] m sideways (<= 1 m), line_half_length m to each side,
+		# wall clipped. Damage hit_d x D per OTHER target (the aimed body is
+		# excluded), each target ONCE per trigger, nearest the impact first,
+		# at most max_hits_per_trigger: 12 x 0.3 D = 3.6 D per trigger.
+		# MISS: the same lines are shown miss_distance m ahead (a wall on the
+		# aim clips it) and fizzle without damage.
+		# BOUNDS: max_scan enemies per pass, max_occlusion_rays line-of-sight
+		# rays per cluster. PRESENTATION caps: max_forward_tracers per trigger,
+		# max_live_tracers / max_live_sparks in total (oldest decoration dropped).
 		"trigger_budget_d": 3.6, "hit_d": 0.3, "max_hits_per_trigger": 12,
-		"cross_layers": 6, "layer_first": 2.5, "layer_spacing": 2.5, "tracer_radius": 0.35,
+		"cross_layers": 6, "line_angles": [0.0, 90.0, 30.0, -30.0, 60.0, -60.0],
+		"line_offsets": [0.0, 0.0, 0.5, -0.5, 0.9, -0.9], "line_half_length": 6.0, "miss_distance": 12.0,
+		"tracer_radius": 0.35, "max_occlusion_rays": 16,
 		"min_reach": 48.0, "reach_margin": 4.0, "safe_reach": 4096.0, "max_scan": 240,
 		"shot_height": 0.9, "max_forward_tracers": 12, "max_live_tracers": 72, "max_live_sparks": 28,
 	},

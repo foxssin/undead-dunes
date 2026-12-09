@@ -51,8 +51,21 @@ extends RefCounted
 
 const GunArt := preload("res://scripts/presentation/gunslinger_pixel_art.gd")
 
+#
+# G REVISION 1 (appended cells; every earlier cell keeps its image and rect)
+#   DRAGON BREATH DRAGON_SHOT 2 frames (a slim white-hot / gold / orange
+#                 incendiary projectile with detached spark specks; flat, pivot
+#                 = the head tip), FAN_SPARK 3 (a short gold spark streak of the
+#                 muzzle fan -> orange -> ember dot; flat, centre pivot)
+#   TITAN SCYTHE  SWEEP 2 variants (outer white / lavender band, inner lavender
+#                 / violet band) x 3 frames: one stepped stroke tile of the swept
+#                 band, laid tangentially along the real swing (flat, centre)
+#   DRAGON BREATH BLAZE 6 variants (3 sizes x PRIMARY orange / INHERITED paler
+#                 gold; blaze_variant()) x 4 frames: one multi-lobed fire tongue
+#                 of the ENGULFING body fire (upright, foot pivot). Sizes
+#                 (visible texels): S 7 x 10, M 9 x 15, L 13 x 24 (BLAZE_SIZES).
 enum Kind { LANCE, LANCE_TRAIL, SUN_MUZZLE, SPARK, CORE, MOTE, STREAK, RIM, TRACER, DRAGON_FLASH, EMBER, SMOKE, FLAME,
-	BURST, CRESCENT, ECHO, ARC, RIBBON, GUARD }
+	BURST, CRESCENT, ECHO, ARC, RIBBON, GUARD, DRAGON_SHOT, FAN_SPARK, SWEEP, BLAZE }
 
 const PIXEL_SIZE := 0.055
 const ATLAS_WIDTH := 256
@@ -64,6 +77,9 @@ const SPARK_SUN := 0
 const SPARK_CROSS := 1
 const FLAME_PRIMARY := 0
 const FLAME_INHERITED := 1
+# BLAZE tongue sizes (visible texels, outline excluded): small, medium, large.
+const BLAZE_SIZES: Array[Vector2i] = [Vector2i(7, 10), Vector2i(9, 15), Vector2i(13, 24)]
+const BLAZE_INHERITED := 3
 const RIBBON_WIDTHS := 4
 const RIBBON_STAGES := 3
 const RIBBON_LENGTH := 16
@@ -106,6 +122,9 @@ const EYE_OUTER := 5.2
 const EYE_RING_OUTER := 4.4
 const EYE_RING_INNER := 2.9
 const EYE_PUPIL := 1.6
+# Titan SWEEP tile rows (TITAN_COLORS keys, top -> bottom).
+const SWEEP_OUTER_KEYS: Array[int] = [4, 3, 3, 2]
+const SWEEP_INNER_KEYS: Array[int] = [3, 2, 2, 6]
 
 static var _atlas: ImageTexture = null
 static var _atlas_image: Image = null
@@ -129,7 +148,7 @@ static func key_of(kind: int, variant: int, frame: int) -> int:
 static func is_flat(kind: int) -> bool:
 	match kind:
 		Kind.LANCE, Kind.LANCE_TRAIL, Kind.SUN_MUZZLE, Kind.STREAK, Kind.RIM, Kind.TRACER, Kind.DRAGON_FLASH, \
-				Kind.CRESCENT, Kind.ECHO, Kind.ARC, Kind.RIBBON, Kind.GUARD:
+				Kind.CRESCENT, Kind.ECHO, Kind.ARC, Kind.RIBBON, Kind.GUARD, Kind.DRAGON_SHOT, Kind.FAN_SPARK, Kind.SWEEP:
 			return true
 	return false
 
@@ -139,7 +158,22 @@ static func is_hairline(kind: int) -> bool:
 
 
 static func is_foot_pivot(kind: int) -> bool:
-	return kind == Kind.SMOKE or kind == Kind.FLAME
+	return kind == Kind.SMOKE or kind == Kind.FLAME or kind == Kind.BLAZE
+
+
+static func blaze_variant(size_class: int, inherited: bool) -> int:
+	# The BLAZE variant of a tongue size class (0 S, 1 M, 2 L) and burn tone.
+	return clampi(size_class, 0, BLAZE_SIZES.size() - 1) + (BLAZE_INHERITED if inherited else 0)
+
+
+static func blaze_height(size_class: int) -> float:
+	# Metres from a BLAZE tongue's foot to its top (outline included).
+	return float(BLAZE_SIZES[clampi(size_class, 0, BLAZE_SIZES.size() - 1)].y + 2) * PIXEL_SIZE
+
+
+static func blaze_width(size_class: int) -> float:
+	# Metres across a BLAZE tongue's cell (outline included).
+	return float(BLAZE_SIZES[clampi(size_class, 0, BLAZE_SIZES.size() - 1)].x + 2) * PIXEL_SIZE
 
 
 static func is_tip_pivot(kind: int) -> bool:
@@ -149,22 +183,24 @@ static func is_tip_pivot(kind: int) -> bool:
 
 static func variant_count(kind: int) -> int:
 	match kind:
-		Kind.SPARK, Kind.FLAME, Kind.ECHO, Kind.RIM, Kind.GUARD:
+		Kind.SPARK, Kind.FLAME, Kind.ECHO, Kind.RIM, Kind.GUARD, Kind.SWEEP:
 			return 2
 		Kind.MOTE:
 			return 3
 		Kind.RIBBON:
 			return RIBBON_WIDTHS
+		Kind.BLAZE:
+			return BLAZE_SIZES.size() * 2
 	return 1
 
 
 static func frame_count(kind: int) -> int:
 	match kind:
-		Kind.LANCE, Kind.LANCE_TRAIL, Kind.STREAK, Kind.EMBER, Kind.CRESCENT:
+		Kind.LANCE, Kind.LANCE_TRAIL, Kind.STREAK, Kind.EMBER, Kind.CRESCENT, Kind.DRAGON_SHOT:
 			return 2
-		Kind.SUN_MUZZLE, Kind.SPARK, Kind.TRACER, Kind.DRAGON_FLASH, Kind.SMOKE, Kind.ARC:
+		Kind.SUN_MUZZLE, Kind.SPARK, Kind.TRACER, Kind.DRAGON_FLASH, Kind.SMOKE, Kind.ARC, Kind.FAN_SPARK, Kind.SWEEP:
 			return 3
-		Kind.CORE, Kind.FLAME, Kind.BURST:
+		Kind.CORE, Kind.FLAME, Kind.BURST, Kind.BLAZE:
 			return 4
 		Kind.RIBBON:
 			return RIBBON_STAGES
@@ -179,9 +215,9 @@ static func colors_for(kind: int) -> Array:
 			return GRAVITY_COLORS
 		Kind.TRACER:
 			return CROSS_COLORS
-		Kind.DRAGON_FLASH, Kind.EMBER, Kind.SMOKE, Kind.FLAME, Kind.BURST:
+		Kind.DRAGON_FLASH, Kind.EMBER, Kind.SMOKE, Kind.FLAME, Kind.BURST, Kind.DRAGON_SHOT, Kind.FAN_SPARK, Kind.BLAZE:
 			return DRAGON_COLORS
-		Kind.CRESCENT, Kind.ECHO, Kind.ARC:
+		Kind.CRESCENT, Kind.ECHO, Kind.ARC, Kind.SWEEP:
 			return TITAN_COLORS
 		Kind.RIBBON, Kind.GUARD:
 			return HARVEST_COLORS
@@ -199,7 +235,19 @@ static func transient_seconds(kind: int) -> float:
 			return float(frame_count(kind)) / 24.0
 		Kind.SMOKE:
 			return float(frame_count(kind)) / SLOW_FPS
+		Kind.FAN_SPARK:
+			return float(frame_count(kind)) / 16.0
+		Kind.SWEEP:
+			# 0.3 s: the band trails the blade through the whole real swing.
+			return float(frame_count(kind)) / 10.0
 	return float(frame_count(kind)) / FPS
+
+
+static func head_reach(kind: int, variant: int = 0) -> float:
+	# Metres of a HEAD-pivot flat cell drawn BEHIND its pivot when uncropped
+	# (UltimatePixelFx.live_head): pivot.x texels x PIXEL_SIZE.
+	var entry := cell(kind, variant, 0)
+	return (entry[1] as Vector2).x * PIXEL_SIZE if entry.size() >= 3 else 0.0
 
 
 static func frame_at(kind: int, age: float) -> int:
@@ -643,6 +691,54 @@ static func _flame_canvas(variant: int, frame: int) -> GunArt.Canvas:
 	return canvas
 
 
+static func _blaze_canvas(variant: int, frame: int) -> GunArt.Canvas:
+	# One tongue of the ENGULFING body fire (Dragon Breath, G revision 1): a
+	# stepped multi-lobed flame, foot on the bottom edge; deep-red tips, orange
+	# body, gold core, a white-hot heart near the base (INHERITED: paler gold
+	# body, gold tips). The tongue bends left / up / right / slightly right and
+	# the side lobe (M / L only) flips side and height per frame.
+	var inherited := variant >= BLAZE_INHERITED
+	var size_class := variant % BLAZE_INHERITED
+	var size: Vector2i = BLAZE_SIZES[size_class]
+	var canvas := GunArt.Canvas.new(size.x + 2, size.y + 2)
+	var lean: float = [-1.0, 0.0, 1.0, 0.4][frame]
+	var outer := 4 if inherited else 3
+	var inner := 5 if inherited else 4
+	var tip_key := 3 if inherited else 2
+	var w := float(size.x)
+	var lobe_side := -1.0 if frame % 2 == 0 else 1.0
+	var lobe_start := 0.3 if frame < 2 else 0.42
+	for row in range(size.y):
+		# row 0 = the tip, size.y - 1 = the base.
+		var t := float(row) / float(size.y - 1)
+		var bend := lean * (1.0 - t) * (1.0 - t) * w * 0.3
+		var middle := w * 0.5 + bend
+		var half := w * 0.5 * clampf(sqrt(t) * 1.08, 0.12, 1.0)
+		if t > 0.85:
+			half *= 1.0 - (t - 0.85) * 1.4
+		var lobe_middle := w * 0.5 + lobe_side * w * 0.3 - bend * 0.5
+		var lobe_half := 0.0
+		if size_class > 0 and t >= lobe_start:
+			lobe_half = w * 0.24 * sqrt((t - lobe_start) / (1.0 - lobe_start))
+		for x in range(size.x):
+			var centre := float(x) + 0.5
+			var distance := absf(centre - middle)
+			var in_main := distance <= half
+			var in_lobe := lobe_half > 0.0 and absf(centre - lobe_middle) <= lobe_half
+			if not in_main and not in_lobe:
+				continue
+			var key := outer
+			if in_main and distance < half * 0.55 and t > 0.3:
+				key = inner
+			if in_main and distance < half * 0.25 and t > 0.62:
+				key = 5
+			if t < 0.16 or (not in_main and t < lobe_start + 0.12):
+				key = tip_key
+			canvas.put(Vector2i(1 + x, 1 + row), key)
+	_outline(canvas)
+	return canvas
+
+
 static func _burst_canvas(frame: int) -> GunArt.Canvas:
 	var canvas := GunArt.Canvas.new(18, 16)
 	var c := Vector2(9.0, 8.0)
@@ -748,6 +844,70 @@ static func _arc_canvas(frame: int) -> GunArt.Canvas:
 	return canvas
 
 
+static func _dragon_shot_canvas(frame: int) -> GunArt.Canvas:
+	# A slim incendiary projectile, head to the EAST (pivot = the head tip):
+	# white-hot head, gold body, orange tail, dark ember tip, detached specks.
+	var canvas := GunArt.Canvas.new(20, 7)
+	for x in range(13, 17 + frame):
+		canvas.put(Vector2i(x, 3), 5)
+	for x in range(12, 16):
+		canvas.put(Vector2i(x, 2), 4)
+		canvas.put(Vector2i(x, 4), 4)
+	for x in range(7, 13):
+		canvas.put(Vector2i(x, 3), 4)
+	for x in range(9, 12):
+		canvas.put(Vector2i(x, 2 + 2 * ((x + frame) % 2)), 3)
+	for x in range(3 + frame, 7):
+		canvas.put(Vector2i(x, 3), 3 if x > 4 else 2)
+	# Detached sparks / embers behind the head (they move between frames).
+	canvas.put(Vector2i(5 - frame, 1), 4)
+	canvas.put(Vector2i(2 + frame * 2, 5), 3)
+	_outline(canvas)
+	return canvas
+
+
+static func _fan_spark_canvas(frame: int) -> GunArt.Canvas:
+	# A short gold spark streak of the muzzle fan (+x = its flight direction).
+	var canvas := GunArt.Canvas.new(10, 5)
+	match frame:
+		0:
+			for x in range(2, 8):
+				canvas.put(Vector2i(x, 2), 5 if x >= 6 else 4)
+		1:
+			for x in range(4, 8):
+				canvas.put(Vector2i(x, 2), 4 if x >= 6 else 3)
+		_:
+			canvas.put(Vector2i(7, 2), 3)
+			canvas.put(Vector2i(5, 2), 2)
+	_outline(canvas)
+	return canvas
+
+
+static func _sweep_canvas(variant: int, frame: int) -> GunArt.Canvas:
+	# One stepped stroke tile of the Titan swept band (tangent = +x). Variant 0
+	# = the outer band (white edge over lavender), 1 = the inner band (lavender
+	# over violet). Frames fade it: bright -> lavender / notched -> violet dashes.
+	var canvas := GunArt.Canvas.new(18, 9)
+	for x in range(1, 17):
+		var step := (x >> 2) % 2
+		for row in range(4):
+			var y := 2 + row + (step if row == 3 else 0)
+			var key: int = SWEEP_OUTER_KEYS[row] if variant == 0 else SWEEP_INNER_KEYS[row]
+			match frame:
+				1:
+					if key == 4:
+						key = 3
+					if row == 0 and x % 3 == 0:
+						continue
+				2:
+					if row == 0 or row == 3 or (x + row) % 3 == 0:
+						continue
+					key = 2 if variant == 0 else 6
+			canvas.put(Vector2i(x, y), key)
+	_outline(canvas)
+	return canvas
+
+
 static func ribbon_rows(width_index: int) -> int:
 	# Body rows of a ribbon width (3, 5, 7, 9 texels).
 	return 3 + 2 * clampi(width_index, 0, RIBBON_WIDTHS - 1)
@@ -845,6 +1005,22 @@ static func _build_atlas() -> void:
 			var ribbon := _ribbon_canvas(width_index, stage)
 			# Pivot = the west edge's middle: segments are laid end to end.
 			entries.append([key_of(Kind.RIBBON, width_index, stage), ribbon, HARVEST_COLORS, Vector2(0.0, float(ribbon.height) * 0.5)])
+	# G REVISION 1: appended LAST, so every earlier cell keeps its place.
+	for frame in range(2):
+		var shot := _dragon_shot_canvas(frame)
+		entries.append([key_of(Kind.DRAGON_SHOT, 0, frame), shot, DRAGON_COLORS, Vector2(float(shot.width) - 1.0, float(shot.height) * 0.5)])
+	for frame in range(3):
+		var fan_spark := _fan_spark_canvas(frame)
+		entries.append([key_of(Kind.FAN_SPARK, 0, frame), fan_spark, DRAGON_COLORS, _center_pivot(fan_spark)])
+		for variant in range(2):
+			var sweep := _sweep_canvas(variant, frame)
+			entries.append([key_of(Kind.SWEEP, variant, frame), sweep, TITAN_COLORS, _center_pivot(sweep)])
+	# G REVISION 1 (engulfing body fire): appended after every earlier cell.
+	for variant in range(BLAZE_SIZES.size() * 2):
+		for frame in range(4):
+			var blaze := _blaze_canvas(variant, frame)
+			entries.append([key_of(Kind.BLAZE, variant, frame), blaze, DRAGON_COLORS,
+				Vector2(float(blaze.width) * 0.5, float(blaze.height))])
 	# Shelf packing, one transparent gutter texel between cells.
 	var places: Array[Vector2i] = []
 	var cursor := Vector2i.ZERO

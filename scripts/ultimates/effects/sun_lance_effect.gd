@@ -53,10 +53,25 @@ extends "res://scripts/ultimates/effects/ultimate_effect.gd"
 #   VISUALS   every live shot is one ivory / gold lance quad on its REAL
 #             position and direction plus its short detached trail; one muzzle
 #             fan per volley; throttled hit sparks (UltimatePixelFx).
+#
+# G REVISION 1 (user playtest: the gold fan stuck out BEHIND the player)
+#   CAUSE     the lance cell's pivot is its head tip, so its 27-texel body
+#             (1.49 m) and the detached trail (up to 2.4 m) were drawn BEHIND
+#             each head, and heads started at the player's centre (the muzzle
+#             flash 0.5 m ahead). Young shots of every volley therefore reached
+#             back through the player in every aim quadrant.
+#   ORIGIN    every lance of a volley starts at the ONE muzzle point M = eye +
+#             live aim x PixelFx.MUZZLE_FORWARD (the muzzle flash's own point),
+#             so flash and shots share their origin, including while moving.
+#             One extra world ray per volley (eye -> M) refuses a muzzle inside
+#             a wall: such a volley's lances end at once, without damage.
+#   DRAWING   UltimatePixelFx.live_head: the lance shows at most `travelled`
+#             metres behind its head and the trail only the part that lies
+#             ahead of M, so nothing visible ever extends behind the muzzle;
+#             a shot keeps exactly one lance item from its first step on.
 # ---------------------------------------------------------------------------
 
 const CADENCE_PITCHES: Array[float] = [1.0, 1.06, 0.97, 1.03]
-const TRAIL_AFTER := 2.2
 const TRAIL_GAP := 0.3
 
 var shot_damage: float = 0.0
@@ -162,13 +177,17 @@ func advance(delta: float, ctx: UltimateContext) -> void:
 
 func _emit_volley(volley: int, lead: float, ctx: UltimateContext, space: PhysicsDirectSpaceState3D) -> void:
 	volleys_emitted += 1
-	var feet := ctx.feet()
-	var origin := feet + Vector3.UP * EYE_HEIGHT
 	var aim := ctx.aim()
+	var eye := ctx.feet() + Vector3.UP * EYE_HEIGHT
+	# The ONE muzzle point of this volley (see G REVISION 1 ORIGIN).
+	var origin := eye + aim * PixelFx.MUZZLE_FORWARD
+	var feet := origin - Vector3.UP * EYE_HEIGHT
 	var reach := float(tuning["range"])
+	var muzzle_walled := ctx.queries.world_hit(space, eye, origin) is Vector3
+	queries_issued += 1
 	var fx := pixel()
 	if fx != null:
-		fx.spawn_sun_muzzle(origin, aim)
+		fx.spawn_sun_muzzle(eye, aim)
 	if volley % maxi(1, int(tuning["cadence_cue_every"])) == 0:
 		# ONE throttled barrage report per group of volleys (never per shot):
 		# the pistol's own report id through its existing voice group.
@@ -181,8 +200,12 @@ func _emit_volley(volley: int, lead: float, ctx: UltimateContext, space: Physics
 		var direction := aim.rotated(Vector3.UP, deg_to_rad(Catalog.sun_lance_angle(volley, lance)))
 		var limit := reach
 		var walled := false
-		var wall: Variant = ctx.queries.world_hit(space, origin, origin + direction * reach)
-		queries_issued += 1
+		var wall: Variant = null
+		if muzzle_walled:
+			wall = origin
+		else:
+			wall = ctx.queries.world_hit(space, origin, origin + direction * reach)
+			queries_issued += 1
 		if wall is Vector3:
 			var wall_point: Vector3 = wall
 			limit = minf(reach, flat_distance(origin, wall_point))
@@ -266,15 +289,17 @@ func _update_visuals() -> void:
 	fx.begin_live()
 	var clock := float(tuning["duration"]) - remaining
 	var frame := PixelArt.loop_frame(PixelArt.Kind.LANCE, clock)
-	var lance_length := 26.0 * PixelArt.PIXEL_SIZE
+	var lance_length := PixelArt.head_reach(PixelArt.Kind.LANCE)
 	for shot in _shots:
 		var direction: Vector3 = shot["direction"]
 		var travelled := float(shot["travelled"])
 		var head: Vector3 = (shot["feet"] as Vector3) + Vector3.UP * EYE_HEIGHT + direction * travelled
 		var flicker := posmod(frame + int(shot["serial"]), 2)
-		fx.live_flat(PixelArt.Kind.LANCE, 0, flicker, head, direction)
-		if travelled > TRAIL_AFTER:
-			fx.live_flat(PixelArt.Kind.LANCE_TRAIL, 0, flicker, head - direction * (lance_length + TRAIL_GAP), direction)
+		# Never behind the muzzle: the lance shows at most the travelled part.
+		fx.live_head(PixelArt.Kind.LANCE, 0, flicker, head, direction, travelled)
+		var trail_room := travelled - lance_length - TRAIL_GAP
+		if trail_room > 0.0:
+			fx.live_head(PixelArt.Kind.LANCE_TRAIL, 0, flicker, head - direction * (lance_length + TRAIL_GAP), direction, trail_room)
 
 
 func dealt_to(enemy: Object) -> float:
@@ -297,6 +322,7 @@ func shot_records() -> Array[Dictionary]:
 		result.append({"serial": int(shot["serial"]), "volley": int(shot["volley"]), "lance": int(shot["lance"]),
 			"direction": direction, "travelled": float(shot["travelled"]), "limit": float(shot["limit"]),
 			"walled": bool(shot["walled"]), "hits": (shot["hits"] as Dictionary).size(),
+			"origin": (shot["feet"] as Vector3) + Vector3.UP * EYE_HEIGHT,
 			"head": (shot["feet"] as Vector3) + Vector3.UP * EYE_HEIGHT + direction * float(shot["travelled"])})
 	return result
 

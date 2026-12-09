@@ -72,6 +72,10 @@ const FLOW_PAUSED := 1
 const FLOW_UPGRADE := 2
 const FLOW_RESULT := 3
 const FLOW_SECURED := 10
+# crossfire: the G revision 1 rewrite left 16 checks under the declared 17
+# (SECTION INCOMPLETE). The minimum is NOT lowered: the window-end proof is now
+# split into a real own-clock expiry check and a cleanup check, and the
+# ordinary shotgun afterwards is proven by its pellets' real flight (18 checks).
 const SECTION_MINIMUMS := {"loadout": 21, "charge": 14, "sun_lance": 18, "gravity_core": 22, "crossfire": 17,
 	"dragon": 23, "titan": 18, "harvest": 21, "attribution": 11, "lifecycle": 32, "mastery": 15}
 
@@ -711,16 +715,18 @@ func _test_crossfire() -> void:
 	# volley per regular trigger, 0.3 D per target, 12 targets / 3.6 D per
 	# trigger, no follow-up volley, the unchanged normal salvo, one batched
 	# visual and a clean window end.
-	# `ahead` stands 17 m out (beyond the pellets' ordinary ~9 m and the old
-	# 16 m carrier), `side` 17 m to the side on the second layer (off screen:
-	# the camera shows ~11 m of ground to that side), `near_side` on the third
-	# layer, `between` exactly between two layers. Everything stays inside the
-	# cactus-free home tile (|x|, |z| < 18 m), so no scenery can interfere; the
-	# > 28 m / camera-independence proofs live in tests/regression/ultimate_pixel.gd.
+	# G REVISION 1 (user clarification, supersedes the perpendicular ladder):
+	# the crossing lines form ONE impact cluster around the REAL aimed hit.
+	# `ahead` stands 17 m out on the aim (beyond the pellets' ordinary ~9 m);
+	# `near_side` stands ON the cluster's 90-degree line 5.4 m beside the impact,
+	# between two pellet rays (the shotgun fans 5 pellets over 50 degrees);
+	# `side` (17 m to the side) and `between` lie far outside every cluster line.
+	# Everything stays inside the cactus-free home tile (|x|, |z| < 18 m).
 	var ahead := spawn(arena, TANK, Vector3(17.0, 0.0, 0.0), 200.0)
+	var impact_x := 17.0 - float(ahead.call("get_body_radius"))
 	var side := spawn(arena, TANK, Vector3(5.0, 0.0, -17.0), 200.0)
-	var near_side := spawn(arena, TANK, Vector3(7.5, 0.0, 6.0), 200.0)
-	var between := spawn(arena, WALKER, Vector3(6.25, 0.0, 9.0), 200.0)
+	var near_side := spawn(arena, WALKER, Vector3(impact_x, 0.0, -5.4), 200.0)
+	var between := spawn(arena, WALKER, Vector3(12.0, 0.0, 9.0), 200.0)
 	var d := reference(arena)
 	check(near(d, 5.0), "D of the base shotgun is its TOTAL trigger budget (5.0)")
 	await physics(2)
@@ -739,21 +745,21 @@ func _test_crossfire() -> void:
 		int(cross.get("pellets_resolved"))])
 	check(near(health_lost(ahead), d / float(pellets), 0.001) and int(arena.combat.direct_hits) == direct_before + 1,
 		"exactly ONE pellet's normal PROJECTILE damage: never doubled as flying pellet AND hitscan (%.3f)" % health_lost(ahead))
-	check(near(health_lost(side), 0.3 * d, 0.001), "a target 17 m to the side (off screen) took exactly one crossing hit (%.3f)" % health_lost(side))
-	check(near(health_lost(near_side), 0.3 * d, 0.001) and near(health_lost(between), 0.0),
-		"the third layer hit its target; a body BETWEEN two layers was not touched")
+	check(near(health_lost(near_side), 0.3 * d, 0.001) and near(health_lost(side), 0.0) and near(health_lost(between), 0.0),
+		"the cluster's cross line hit the body beside the impact (%.3f); bodies far from the impact are untouched" % health_lost(near_side))
 	check(int(cross.get("triggers_seen")) == 1 and int(cross.get("volleys_resolved")) == 1 and int(cross.get("layers_emitted")) == 6
-		and int(cross.get("cross_hits")) == 2, "ONE supplemental volley of six crossing layers per trigger")
+		and int(cross.get("cross_hits")) == 1 and int(cross.get("primary_hits")) == 1,
+		"ONE impact cluster of six crossing lines per trigger, formed on the aimed hit")
+	var impact: Dictionary = cross.call("last_impact")
 	var layers: Array = cross.call("last_layers")
-	var perpendicular := layers.size() == 6
-	var muzzle: Vector3 = arena.player.global_position + Vector3.UP * 0.9
+	var centred := layers.size() == 6 and bool(impact.get("primary", false)) \
+		and absf((impact["point"] as Vector3).x - (arena.player.global_position.x + impact_x)) < 0.1
 	for layer: Dictionary in layers:
-		var span: Vector3 = (layer["to"] as Vector3) - (layer["from"] as Vector3)
-		var spine_point := muzzle + Vector3.RIGHT * float(layer["offset"])
-		perpendicular = perpendicular and absf(span.normalized().dot(Vector3.RIGHT)) < 0.001 \
-			and _line_reaches(arena, spine_point, layer["to"] as Vector3, 48.0) \
-			and _line_reaches(arena, spine_point, layer["from"] as Vector3, 48.0)
-	check(perpendicular, "six layers perpendicular to the aim, each reaching >= 48 m to BOTH sides or exactly its first world collider (no 16 / 22 / 28 m cap)")
+		var centre: Vector3 = layer["centre"]
+		var half_span := (layer["to"] as Vector3).distance_to(layer["from"] as Vector3) * 0.5
+		centred = centred and Vector2(centre.x - (impact["point"] as Vector3).x, centre.z - (impact["point"] as Vector3).z).length() <= 1.0001 \
+			and absf(half_span - 6.0) < 0.001
+	check(centred, "six finite 12 m lines centred within 1 m of the REAL impact on the aimed body (no screen-wide ladder)")
 	var after_fire := [health_lost(ahead), health_lost(side), health_lost(near_side)]
 	await physics(steps(1.0))
 	check(near(health_lost(ahead), float(after_fire[0])) and near(health_lost(side), float(after_fire[1]))
@@ -771,36 +777,56 @@ func _test_crossfire() -> void:
 	check(int(cross.get("triggers_seen")) == 1, "a trigger notice outside live play resolves nothing")
 	arena.toggle_pause()
 	await frames(2)
-	# The per-trigger cap: sixteen bodies on two layers (outside every pellet
-	# line, inside the cactus-free tile); the nearest twelve targets of the
-	# whole volley are hit (near_side, side and ten of these).
-	var row: Array[Node3D] = []
-	for index in range(8):
-		row.append(spawn(arena, WALKER, Vector3(10.0, 0.0, 6.5 + 1.5 * float(index)), 500.0))
-		row.append(spawn(arena, WALKER, Vector3(12.5, 0.0, 7.5 + 1.4 * float(index)), 500.0))
-	await physics(2)
+	# The per-trigger cap (12 x 0.3 D) is staged with 15 cluster bodies in
+	# tests/regression/g_revision1.gd; here: a second trigger stays inside it.
 	var hits_before: int = cross.get("cross_hits")
 	fire(arena, Vector3.RIGHT)
-	var struck := 0
-	var exact := true
-	for enemy in row:
-		if health_lost(enemy) > 0.0:
-			struck += 1
-			exact = exact and near(health_lost(enemy), 0.3 * d, 0.001)
-	check(int(cross.get("cross_hits")) - hits_before == 12 and int(cross.get("max_group_hits")) == 12 and int(cross.get("cap_refusals")) > 0
-		and exact and struck <= 12, "at most 12 targets x 0.3 D per trigger; further bodies are refused (%d of the row struck)" % struck)
+	check(int(cross.get("cross_hits")) - hits_before <= 12 and int(cross.get("max_group_hits")) <= 12
+		and int(cross.get("volleys_resolved")) == 2, "a second trigger: one more cluster, inside the 12 x 0.3 D budget")
 	check(controller.owned_visuals().size() == 1 and int(controller.pixel_fx.transient_count()) <= 160,
 		"ONE batched view, however many tracers and sparks are live")
+	# WINDOW EXPIRY by the effect's OWN clock (3 steps left). A physics_frame
+	# signal is emitted BEFORE that step's nodes process, so N awaited signals
+	# cover only N - 1 controller steps: the old fixed `physics(3)` sampled the
+	# window with one step still to run. Instead the real `remaining` is read
+	# between steps until the effect itself finishes (bounded), and the step
+	# before must still have been live with at most one step left (no early
+	# end, no cancel: finish() ran exactly once, cancels unchanged).
 	cross.set("remaining", 0.05)
-	await physics(3)
-	check(not controller.is_busy() and controller.owned_visuals().is_empty(),
-		"the window end removes every tracer without damage")
+	var completions_before: int = cross.get("completions")
+	var cancels_before: int = cross.get("cancels")
+	var last_live_remaining := -1.0
+	var waited := 0
+	while bool(cross.get("active")) and waited < steps(0.05) + 3:
+		last_live_remaining = float(cross.get("remaining"))
+		await physics(1)
+		waited += 1
+	var step_seconds := 1.0 / float(Engine.physics_ticks_per_second)
+	check(not bool(cross.get("active")) and int(cross.get("completions")) == completions_before + 1
+		and int(cross.get("cancels")) == cancels_before and last_live_remaining > 0.0 and last_live_remaining <= step_seconds + 0.0001,
+		"the window really expires on its own clock: live with %.4f s left one step earlier, then finish() (no cancel)" % last_live_remaining)
+	check(not controller.is_busy() and controller.owned_visuals().is_empty() and int(controller.pixel_fx.transient_count()) == 0
+		and int(cross.call("pending_count")) == 0 and (cross.call("last_layers") as Array).is_empty(),
+		"the window end removes every tracer and cluster line and holds nothing, without damage")
 	var seen_before: int = cross.get("triggers_seen")
+	var resolved_before: int = cross.get("pellets_resolved")
 	var far_before := health_lost(ahead)
 	fire(arena, Vector3.RIGHT)
-	check(int(cross.get("triggers_seen")) == seen_before and int(arena.bullets.get_child_count()) == pellets
-		and near(health_lost(ahead), far_before),
-		"after the window the shotgun is ordinary again: its pellets fly, nothing hits instantly, no volley")
+	var shooter: Vector3 = arena.player.global_position
+	check(int(cross.get("triggers_seen")) == seen_before and int(cross.get("pellets_resolved")) == resolved_before
+		and int(arena.bullets.get_child_count()) == pellets and near(health_lost(ahead), far_before),
+		"after the window the shotgun is ordinary again: nothing resolves instantly, nothing hits, no volley (%d live pellets)"
+		% int(arena.bullets.get_child_count()))
+	# 6 signals = 5 processed steps: ~2.7 m of real flight at 32 m/s.
+	await physics(6)
+	var flown := 0
+	for bullet: Node in arena.bullets.get_children():
+		var at := (bullet as Node3D).global_position
+		if Vector2(at.x - shooter.x, at.z - shooter.z).length() > 1.5 and at.x > shooter.x and (bullet as Node3D).is_physics_processing():
+			flown += 1
+	check(flown == pellets and near(health_lost(ahead), far_before),
+		"... its REAL pellets fly (%d of %d moved > 1.5 m downrange under their own physics) and the target 17 m out is untouched meanwhile"
+		% [flown, pellets])
 
 
 # ---------------------------------------------------------- dragon breath --

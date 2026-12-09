@@ -594,10 +594,22 @@ func view_layers(fx: Node) -> Array:
 		var data := multimesh.get_instance_custom_data(index)
 		var origin := Vector2i(roundi(data.r * atlas_size.x), roundi(data.g * atlas_size.y))
 		var region_size := Vector2i(maxi(roundi(data.b * atlas_size.x), 1), maxi(roundi(data.a * atlas_size.y), 1))
-		if not origins.has(origin):
+		var id := Vector3i(-1, -1, -1)
+		if origins.has(origin):
+			id = origins[origin]
+		else:
+			# G revision 1 HEAD MODE: a tail-cropped cell starts inside its rect
+			# and ends on the rect's east edge (same row, same height).
+			for cell_origin: Vector2i in origins:
+				var cell_id: Vector3i = origins[cell_origin]
+				var rect: Rect2i = PixelArt.cell(cell_id.x, cell_id.y, cell_id.z)[0]
+				if rect.position.y == origin.y and rect.size.y == region_size.y and origin.x > rect.position.x \
+						and absi(origin.x + region_size.x - rect.end.x) <= 1:
+					id = cell_id
+					break
+		if id.x < 0:
 			result.append({"undecoded": true})
 			continue
-		var id: Vector3i = origins[origin]
 		result.append({"placed": view.global_transform * multimesh.get_instance_transform(index),
 			"region": atlas.get_region(Rect2i(origin, region_size)), "size": region_size, "kind": id.x})
 	return result
@@ -865,8 +877,13 @@ func _gravity(size_value: Vector2i, tag: String) -> void:
 func _crossfire(size_value: Vector2i, tag: String) -> void:
 	var arena: Node = await new_arena(Catalog.CROSSFIRE, 6301)
 	var fx: Node = arena.ultimates.pixel_fx
-	for offset: Vector3 in [Vector3(5.0, 0.0, 4.0), Vector3(5.0, 0.0, -5.0), Vector3(7.5, 0.0, 3.0), Vector3(10.0, 0.0, -3.5),
-			Vector3(9.0, 0.0, 0.0), Vector3(12.5, 0.0, 2.0)]:
+	# G REVISION 1: an aimed TANK 9 m out and six walkers ON its impact
+	# cluster's lines (Fixture.cluster_crowd), plus two bystanders.
+	var aimed := Fixture.spawn(arena, TANK, Vector3(9.0, 0.0, 0.0), 500.0)
+	var crowd := Fixture.cluster_crowd(9.0 - float(aimed.call("get_body_radius")))
+	for index: int in [0, 2, 5, 8, 10, 13]:
+		Fixture.spawn(arena, WALKER, crowd[index], 500.0)
+	for offset: Vector3 in [Vector3(5.0, 0.0, 4.0), Vector3(5.0, 0.0, -5.0)]:
 		Fixture.spawn(arena, TANK, offset, 500.0)
 	await step(2)
 	check(await activate(arena), "%s: Crossfire activated by the real action" % tag)
@@ -876,9 +893,9 @@ func _crossfire(size_value: Vector2i, tag: String) -> void:
 	fx.call("refresh")
 	var layers: Array = cross.call("last_layers")
 	check(int(fx.call("transient_count", PixelArt.Kind.TRACER)) == pellets + 6 and layers.size() == 6 and int(cross.get("cross_hits")) >= 4
-		and int(fx.call("transient_count", PixelArt.Kind.SPARK)) >= 1,
-		"%s cross-volley: %d pellet lines + 6 crossing layers from the REAL shot geometry, real hits with sparks" % [tag, pellets])
-	await capture("cross-volley-%s" % tag, size_value, "one trigger: instant forward lines and six perpendicular layers")
+		and int(cross.get("primary_hits")) == 1 and int(fx.call("transient_count", PixelArt.Kind.SPARK)) >= 1,
+		"%s cross-volley: %d pellet lines + a 6-line impact cluster on the aimed hit from the REAL geometry, real hits with sparks" % [tag, pellets])
+	await capture("cross-volley-%s" % tag, size_value, "one trigger: instant aimed hit and the crossing impact cluster")
 	var pair := await hidden_pair(view_nodes(fx))
 	pixel_proof(arena, view_layers(fx), pair, PixelArt.Kind.TRACER, "cross-volley-%s" % tag, 40)
 	legibility(arena, body_points(arena), pair, 0.45, "cross-volley-%s" % tag)
@@ -930,11 +947,16 @@ func _dragon(size_value: Vector2i, tag: String) -> void:
 	var flames: Array = dragon.call("flame_records")
 	check(flames.size() >= 2 and int(fx.call("live_count", PixelArt.Kind.FLAME)) == flames.size() and int(dragon.get("primary_ignitions")) >= 1
 		and int(fx.call("transient_count", PixelArt.Kind.DRAGON_FLASH)) == 0,
-		"%s dragon-burn: one compact body flame per live burn (%d); the flash is long gone (no continuous flamethrower)" % [tag, flames.size()])
-	await capture("dragon-burn-%s" % tag, size_value, "compact body flames on burning targets")
+		"%s dragon-burn: one core body flame per live burn (%d, framed by its engulfing tongues); the flash is long gone (no continuous flamethrower)" % [tag, flames.size()])
+	await capture("dragon-burn-%s" % tag, size_value, "burning targets engulfed: core flame plus stepped fire tongues")
 	pair = await hidden_pair(view_nodes(fx))
 	pixel_proof(arena, view_layers(fx), pair, PixelArt.Kind.FLAME, "dragon-burn-%s" % tag, 12)
-	legibility(arena, body_points(arena), pair, 0.5, "dragon-burn-%s" % tag)
+	# G revision 1 (user request: burning enemies engulfed over their COMPLETE
+	# model) supersedes the compact-flame legibility limit of 50 %: burning
+	# bodies are now meant to be covered by fire tongues. Still bounded (80 %),
+	# and tests/visual/g_revision1_visual.gd proves each body's middle stays
+	# partly visible.
+	legibility(arena, body_points(arena), pair, 0.8, "dragon-burn-%s" % tag)
 	var primary := Fixture.spawn(arena, TANK, Vector3(7.0, 0.0, -3.0), 500.0)
 	for offset: Vector3 in [Vector3(9.0, 0.0, -3.0), Vector3(7.5, 0.0, -5.0), Vector3(6.0, 0.0, -4.6)]:
 		Fixture.spawn(arena, TANK, offset, 500.0)

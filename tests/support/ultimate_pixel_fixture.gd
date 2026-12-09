@@ -210,6 +210,25 @@ static func clear_bearing(arena: Node, forward_metres: float, corridor: float, s
 	return {}
 
 
+static func cluster_crowd(impact_x: float) -> Array[Vector3]:
+	# STAGING (G revision 1 Crossfire): 15 offsets ON the catalog's impact
+	# cluster lines for an aim along +X whose real impact is (impact_x, 0):
+	# five on the 0-degree line behind the aimed body, three on each 30-degree
+	# line, two on each 60-degree line. All lie between the shotgun's 0 and
+	# +-12.5 degree pellet rays (the 0-degree pellet stops on the aimed body),
+	# >= 1 m apart, within 6 m of the impact. Distances to the impact:
+	# 2.0, 2.19 x2, 2.9, 3.04 x2, 3.13 x2, 3.8, 4.04 x2, 4.7 | 5.03 x2, 5.6.
+	var result: Array[Vector3] = []
+	for s: float in [2.0, 2.9, 3.8, 4.7, 5.6]:
+		result.append(Vector3(impact_x + s, 0.0, 0.0))
+	for sign_value: float in [1.0, -1.0]:
+		for s: float in [3.0, 4.0, 5.0]:
+			result.append(Vector3(impact_x + 0.25 + 0.866 * s, 0.0, sign_value * (0.433 - 0.5 * s)))
+		for s: float in [2.0, 3.0]:
+			result.append(Vector3(impact_x + 0.779 + 0.5 * s, 0.0, sign_value * (0.45 - 0.866 * s)))
+	return result
+
+
 static func file_stamps(paths: Array) -> Dictionary:
 	var result := {}
 	for path: String in paths:

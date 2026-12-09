@@ -2874,8 +2874,8 @@ msgstr "Wystrzel jeden wolny, ciężki rdzeń, który przez 7 sekund przyciąga 
 msgid "Crossfire"
 msgstr "Ogień krzyżowy"
 
-msgid "For 10 seconds your shots strike instantly at any distance, and every shot adds crossing volleys that cut left and right across the whole battlefield. Walls stop them."
-msgstr "Przez 10 sekund twoje strzały trafiają natychmiast i na każdą odległość, a każdy strzał dodaje krzyżujące się salwy, które tną w lewo i w prawo przez całe pole bitwy. Ściany je zatrzymują."
+msgid "For 10 seconds your shots strike instantly at any distance. Where an aimed shot hits, crossing shots burst through the crowd around it; a miss fizzles out. Walls stop them."
+msgstr "Przez 10 sekund twoje strzały trafiają natychmiast i na każdą odległość. Tam, gdzie trafi wycelowany strzał, krzyżujące się strzały przebijają tłum dookoła; chybiony strzał gaśnie. Ściany je zatrzymują."
 
 msgid "Dragon Breath"
 msgstr "Smoczy oddech"

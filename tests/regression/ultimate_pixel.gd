@@ -95,7 +95,9 @@ const FLOW_PLAYING := 0
 const FLOW_PAUSED := 1
 const FLOW_UPGRADE := 2
 const FLOW_RESULT := 3
-const EXPECTED_CELLS := 68
+# G revision 1 appended 11 cells (DRAGON_SHOT 2, FAN_SPARK 3, SWEEP 2 x 3) and
+# the engulfing body fire's BLAZE 6 variants x 4 frames = 24.
+const EXPECTED_CELLS := 103
 # Minimum checks per section = the checks a passing run executes there
 # (counted from the source; no padding).
 const SECTION_MINIMUMS := {"art": 9, "sun": 15, "crossfire": 24, "harvest": 15, "preserved": 16, "lifecycle": 13, "ab": 5,
@@ -610,8 +612,11 @@ func _test_crossfire() -> void:
 	var arena: Node = await arena_with(Catalog.CROSSFIRE, 5201)
 	var controller: Node = arena.ultimates
 	var hero: Node3D = arena.player
-	var stage := Fixture.clear_bearing(arena, 46.0, 0.9, 5.0, 34.0)
-	check(not stage.is_empty(), "staging: an aim bearing with a cactus-free 46 m forward and 34 m sideways corridor exists")
+	# G REVISION 1: the crossing shots form an impact cluster around the aimed
+	# hit (supersedes the screen-wide ladder); the sideways corridor is now the
+	# cluster's cross line at the 20 m kill probe.
+	var stage := Fixture.clear_bearing(arena, 46.0, 2.5, 19.5, 6.5)
+	check(not stage.is_empty(), "staging: an aim bearing with a cactus-free 46 m forward and 6.5 m sideways corridor exists")
 	if stage.is_empty():
 		return
 	var aim: Vector3 = stage["aim"]
@@ -638,9 +643,12 @@ func _test_crossfire() -> void:
 	check(near(Fixture.health_lost(far), d / float(pellets), 0.001) and far_distance >= 39.9,
 		"IMMEDIATE forward hit %.1f m away (beyond the old 9 / 16 / 22 / 28 m reaches): exactly ONE pellet's damage (%.3f)"
 		% [far_distance, Fixture.health_lost(far)])
-	check(near(Fixture.health_lost(side_far), 0.3 * d, 0.001), "IMMEDIATE crossing hit 30 m to the side: exactly 0.3 D (%.3f)" % Fixture.health_lost(side_far))
-	check(near(Fixture.health_lost(between), 0.0) and near(Fixture.health_lost(behind), 0.0),
-		"a body between two layers and a body behind the player are untouched")
+	var far_impact: Dictionary = cross.call("last_impact")
+	check(bool(far_impact.get("primary", false)) and int(far_impact.get("target", 0)) == far.get_instance_id()
+		and _flat_gap(far_impact["point"] as Vector3, far.global_position) <= float(far.call("get_body_radius")) + 0.05,
+		"the cluster formed ON the real impact at the aimed body %.1f m away" % far_distance)
+	check(near(Fixture.health_lost(side_far), 0.0) and near(Fixture.health_lost(between), 0.0) and near(Fixture.health_lost(behind), 0.0),
+		"bodies far from the impact and a body behind the player are untouched (no screen-wide ladder)")
 	var reach := float(cross.get("max_reach_seen"))
 	check(camera.global_position.distance_to(hero.global_position) > 600.0 and is_finite(reach) and reach >= 44.0 - 0.01
 		and reach < float(Catalog.tuning(Catalog.CROSSFIRE)["safe_reach"]) and int(cross.get("scans_truncated")) == 0,
@@ -649,8 +657,8 @@ func _test_crossfire() -> void:
 	camera.top_level = false
 	camera.global_transform = camera_home
 	check(int(arena.combat.direct_hits) == direct_before + 1 and int(cross.get("pellets_resolved")) == pellets
-		and int(cross.get("pellet_hits")) == 1 and int(cross.get("cross_hits")) == 1,
-		"attribution kept apart: ONE direct PROJECTILE hit (the pellet) and ONE supplemental ULTIMATE hit")
+		and int(cross.get("pellet_hits")) == 1 and int(cross.get("cross_hits")) == 0,
+		"attribution kept apart: ONE direct PROJECTILE hit (the pellet); the aimed body never takes cluster damage")
 	# LEGAL real-trigger path (the shipped shotgun has max_ricochets 0): every
 	# pellet of this REAL trigger drew exactly ONE straight leg from the muzzle,
 	# and the one struck pellet's leg ends ON the far body, not past it.
@@ -675,7 +683,8 @@ func _test_crossfire() -> void:
 		and int(arena.bullets.get_child_count()) == 0, "never doubled: no pellet is still flying and no hit arrives later")
 	# Kill attribution: a pellet kill is a direct weapon kill, a layer kill is not.
 	var pellet_victim := Fixture.spawn(arena, WALKER, aim * 20.0, 0.01, 1)
-	var layer_victim := Fixture.spawn(arena, WALKER, aim * 7.5 + side * 9.0, 0.01, 1)
+	# On the cluster's cross line 5.4 m beside the 20 m impact, between pellet rays.
+	var layer_victim := Fixture.spawn(arena, WALKER, aim * (20.0 - float(pellet_victim.call("get_body_radius"))) + side * 5.4, 0.01, 1)
 	await physics(2)
 	var direct_kills: int = arena.progress_run.direct_kills
 	var kills: int = arena.kill_count
@@ -686,13 +695,17 @@ func _test_crossfire() -> void:
 	await physics(3)
 	check(int(arena.kill_count) == kills + 2 and int(arena.progress_run.direct_kills) == direct_kills + 1,
 		"two kills through the ONE pipeline; only the pellet kill is a direct weapon kill")
-	# The per-trigger budget, nearest first.
+	# The per-trigger budget, nearest to the impact first: 15 bodies ON the
+	# cluster lines around an aimed body 12 m out (Fixture.cluster_crowd; the
+	# offsets are (forward, lateral) in the aim's own basis).
+	var aimed := Fixture.spawn(arena, TANK, aim * 12.0, 500.0)
 	var row: Array[Node3D] = []
-	for index in range(16):
-		row.append(Fixture.spawn(arena, WALKER, aim * 5.0 + side * (8.0 + float(index)), 500.0))
+	for offset: Vector3 in Fixture.cluster_crowd(12.0 - float(aimed.call("get_body_radius"))):
+		row.append(Fixture.spawn(arena, WALKER, aim * offset.x + side * offset.z, 500.0))
 	await physics(2)
 	var side_before := Fixture.health_lost(side_far)
 	var hits_before: int = cross.get("cross_hits")
+	var refusals_before: int = cross.get("cap_refusals")
 	Fixture.fire(arena, aim)
 	var struck := 0
 	var nearest_only := true
@@ -700,11 +713,12 @@ func _test_crossfire() -> void:
 		var lost := Fixture.health_lost(row[index])
 		if lost > 0.0:
 			struck += 1
-			nearest_only = nearest_only and index < 12 and near(lost, 0.3 * d, 0.001)
+			# cluster_crowd's three farthest bodies: indices 7, 12 (5.03 m) and 4 (5.6 m).
+			nearest_only = nearest_only and index != 4 and index != 7 and index != 12 and near(lost, 0.3 * d, 0.001)
 	check(struck == 12 and nearest_only and int(cross.get("cross_hits")) - hits_before == 12 and near(Fixture.health_lost(side_far), side_before)
-		and int(cross.get("max_group_hits")) == 12 and int(cross.get("cap_refusals")) >= 5,
-		"at most 12 targets x 0.3 D per trigger, the NEAREST twelve; farther bodies are refused (%d struck, %d refusals)"
-		% [struck, int(cross.get("cap_refusals"))])
+		and int(cross.get("max_group_hits")) == 12 and int(cross.get("cap_refusals")) - refusals_before == 3,
+		"at most 12 targets x 0.3 D per trigger, the twelve NEAREST the impact; the 3 farther bodies are refused (%d struck, %d refusals)"
+		% [struck, int(cross.get("cap_refusals")) - refusals_before])
 	var follow := AttackPayload.from_stats(hero.call("get_stats")).make_follow_up(0.6)
 	var volleys_before: int = cross.get("volleys_resolved")
 	cross.call("on_trigger", Fixture.muzzle(arena), aim, follow, controller.context)
@@ -712,8 +726,8 @@ func _test_crossfire() -> void:
 		"a Double Blast follow-up adds no supplemental volley")
 	var fx: Node = controller.pixel_fx
 	check(int(fx.call("transient_count", PixelArt.Kind.TRACER)) <= 72 and int(fx.call("transient_count", PixelArt.Kind.SPARK)) <= 28
-		and int(cross.get("max_rays_trigger")) <= 13 and int(cross.get("max_scan_seen")) <= 240,
-		"bounded: <= 72 tracers, <= 28 sparks, <= 13 world rays and one <= 240 enemy pass per trigger")
+		and int(cross.get("max_rays_trigger")) <= 3 * 6 + 16 + 8 and int(cross.get("max_scan_seen")) <= 240,
+		"bounded: <= 72 tracers, <= 28 sparks, <= 42 rays (8 aim sweeps, 18 line, 16 sight) and one <= 240 enemy pass per trigger")
 	# After the window the shotgun is the ordinary shotgun again.
 	cross.set("remaining", 0.05)
 	await physics(3)
@@ -741,16 +755,18 @@ func _test_crossfire() -> void:
 	var walled_ok: bool = await Fixture.activate(self, walled)
 	var walled_cross: RefCounted = walled.ultimates.effect
 	Fixture.fire(walled, Vector3.RIGHT)
-	var wall_d := float(walled.ultimates.reference_damage())
+	var walled_impact: Dictionary = walled_cross.call("last_impact")
 	check(walled_ok and near(Fixture.health_lost(hidden[0]) + Fixture.health_lost(hidden[1]), 0.0)
-		and int(walled_cross.get("layers_emitted")) == 1 and int(walled_cross.get("layers_blocked")) == 5,
-		"a wall across the aim stops the pellets and every layer behind it (1 layer emitted, 5 blocked)")
-	check(near(Fixture.health_lost(open_side), 0.3 * wall_d, 0.001) and near(Fixture.health_lost(shielded), 0.0),
-		"a wall beside the aim clips only ITS side of a layer")
+		and int(walled_cross.get("misses")) == 1 and (walled_impact["point"] as Vector3).x <= wall_hero.global_position.x + 3.76
+		and int(walled_cross.get("layers_blocked")) >= 1,
+		"a wall across the aim stops the pellets and the aim: the miss fizzles ON the wall; lines centred inside it are not emitted")
+	check(near(Fixture.health_lost(open_side), 0.0) and near(Fixture.health_lost(shielded), 0.0) and int(walled_cross.get("cross_hits")) == 0,
+		"a fizzling miss deals no secondary damage anywhere (no fabricated target)")
 	var clipped := true
 	for layer: Dictionary in walled_cross.call("last_layers"):
-		clipped = clipped and (layer["to"] as Vector3).z <= wall_hero.global_position.z + 5.76 and (layer["to"] as Vector3).z > 5.0
-	check(clipped, "the layer's real end point (its tracer) stops at the side wall")
+		for end: Vector3 in [layer["to"] as Vector3, layer["from"] as Vector3]:
+			clipped = clipped and end.x <= wall_hero.global_position.x + 3.76 and end.z <= wall_hero.global_position.z + 5.76
+	check(clipped, "every fizzle line's real end stops at the walls (never drawn through them)")
 	(walled.ultimates as Node).cancel_for_travel()
 	await _probe_ricochet_legs()
 	# A run WITHOUT an Ultimate: no sink, no renderer, the ordinary shotgun.
@@ -1239,7 +1255,7 @@ func _test_preserved() -> void:
 		and int(dragon.get("spread_applied")) <= 2 * primaries,
 		"at most 3 primary ignitions per trigger, one immediate spread each to at most 2 (%d primaries)" % primaries)
 	check(int(dragon_fx.call("live_count", PixelArt.Kind.FLAME)) == int(dragon.call("burn_count")) and int(dragon.call("burn_count")) <= 32,
-		"one compact body flame per live burn (%d)" % int(dragon.call("burn_count")))
+		"one core body flame per live burn (%d; G revision 1 adds the engulfing BLAZE tongues around it)" % int(dragon.call("burn_count")))
 	await physics(steps(3.3))
 	var primary_damage := 0.0
 	for target in targets:
@@ -1571,9 +1587,12 @@ func _test_budgets() -> void:
 	var fx: Node = controller.pixel_fx
 	var hero: Node3D = arena.player
 	var view := fx.call("view_node") as MultiMeshInstance3D
-	check(view.multimesh.instance_count == PixelFx.MAX_INSTANCES and PixelFx.MAX_INSTANCES == 424 and view.multimesh.mesh == PixelArt.upright_quad()
+	# G revision 1: + 48 tracked Dragon projectiles x (1 + 2 embers); the live
+	# layer holds 32 engulfed burning bodies x 9 quads = 288 (was 224):
+	# 288 + 160 + 40 + 144 = 632.
+	check(view.multimesh.instance_count == PixelFx.MAX_INSTANCES and PixelFx.MAX_INSTANCES == 632 and view.multimesh.mesh == PixelArt.upright_quad()
 		and (view.multimesh.mesh as QuadMesh).material == PixelArt.upright_material() and fx.get_child_count() == 1,
-		"ONE MultiMesh node of 424 instances on the shared quad and material (one draw call), no other node")
+		"ONE MultiMesh node of 632 instances on the shared quad and material (one draw call), no other node")
 	seed(424242)
 	var expected_random := randi()
 	seed(424242)

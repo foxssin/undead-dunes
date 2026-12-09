@@ -49,6 +49,49 @@ extends Node3D
 # exact far from the world origin; the exact local box of every written quad
 # plus BOUNDS_MARGIN becomes the view's custom_aabb (never a fixed range
 # around the origin, never a huge always-visible box).
+#
+# G REVISION 1 (2026-12-09, user playtest corrections)
+#   HEAD MODE   live_head(): a flat head-pivot cell (Sun lance / trail, Dragon
+#               projectile) drawn at most `behind` metres BEHIND its pivot; the
+#               quad AND its UV are cropped from the tail side, so a newly
+#               emitted shot never reaches back past its real muzzle origin.
+#               (Cause of the backwards Sun fan: the 27-texel lance body and its
+#               trail hung 1.5 .. 2.4 m behind each head, from heads that started
+#               at the player's centre.)
+#   MUZZLE      MUZZLE_FORWARD is the ONE barrel-tip offset shared by the Sun
+#               muzzle flash and the Sun shot origin.
+#   DRAGON      track_dragon_shot(): every REAL incendiary pellet is drawn here
+#               at its LIVE position as a slim projectile with trailing embers
+#               (bullet.gd hand_over_presentation hides its sphere / shell /
+#               particles: never drawn twice); spawn_dragon_shot adds a fan of
+#               gold spark streaks to the accepted flash, embers and smoke.
+#   BODY FIRE   blaze_tongue(): the ENGULFING fire of a burning body: its core
+#               FLAME plus BLAZE_TONGUES stepped BLAZE tongues laid around the
+#               body's REAL capsule (radius / height of its definition). Each is
+#               an ordinary depth-tested camera-facing quad shifted SIDEWAYS
+#               along the camera's right axis (Item.side) and onto the plane
+#               touching the capsule's camera side (body_front at its own lift),
+#               so walls / nearer bodies still occlude it. Presentation only.
+#   BODY FIRE LAYOUT (correction after the real-renderer pixel proof): the
+#               gameplay camera is orthographic and tilted 55 degrees, so an
+#               upright body shows only 0.574 x its height on screen while a
+#               camera-facing tongue shows its full size. The first layout used
+#               WORLD lifts: its tongues stacked into tall detached candles that
+#               floated above the head, the feet row started 0.43 r above the
+#               silhouette's real bottom and the centred core flame (plus the
+#               wide edge tongues) covered the whole torso. The layout is now
+#               computed in the body's SCREEN silhouette (body_silhouette, from
+#               the capsule and the LIVE camera's view_upright()): two foot
+#               tongues on its lowest point, two stacked tongues straddling each
+#               edge from the flank to just above the head, and a compact crown
+#               (two tongues + the core FLAME) sunk into the head; the torso
+#               WINDOW between them stays free (see the FIRE_* constants). Sizes
+#               follow the silhouette (walker S, tank M, boss L).
+#   CROSSFIRE   spawn_cross_cluster(): the crossing lines of one REAL impact
+#               cluster (or of a fizzling miss) plus glints where they cross.
+#   TITAN       spawn_titan_swing() also fills the REAL swept angular band with
+#               connected stepped SWEEP strokes (three rings of tiles) revealed
+#               as the blade sweeps; presentation only, the hit test is untouched.
 # ---------------------------------------------------------------------------
 
 const Art := preload("res://scripts/presentation/ultimate_pixel_art.gd")
@@ -56,18 +99,85 @@ const Art := preload("res://scripts/presentation/ultimate_pixel_art.gd")
 const GROUP := &"ultimate_pixel_fx"
 const VISUAL_META := &"ultimate_effect"
 
-const MAX_LIVE := 224
+# ENGULFING BODY FIRE (G revision 1, user request "the complete enemy models
+# enflamed"): a burning body is drawn with its ONE core FLAME plus BLAZE_TONGUES
+# BLAZE tongues = BODY_QUADS live quads, a hard per-enemy cap. Dragon Breath
+# holds at most MAX_BURNING_BODIES live burns (its catalog max_burns), so the
+# live layer is sized for the worst case: 32 x 9 = 288.
+const BLAZE_TONGUES := 8
+const BODY_QUADS := 1 + BLAZE_TONGUES
+# The core FLAME's extra camera-side shift over the crown tongues' plane.
+const CORE_AHEAD := 0.03
+# BODY FIRE LAYOUT (see the header). Fractions of the body's SCREEN silhouette
+# height S (bottom = 0, top = 1) and of its radius r:
+#   torso WINDOW   x in +-FIRE_WINDOW_SIDE r, from FIRE_WINDOW_LOW to
+#                  FIRE_WINDOW_HIGH of S: no tongue or core cell covers it
+#   edge tongues   inner cell edge >= FIRE_EDGE_CLEAR r from the axis (and the
+#                  silhouette edge x = +-r always inside the cell); the flank
+#                  starts at <= FIRE_FLANK_FROM of S, the shoulder ends
+#                  FIRE_SHOULDER_OVER of a tongue above the head and overlaps the
+#                  flank by the same share; body tongue class = the smallest whose
+#                  height >= FIRE_EDGE_SHARE x S (two tongues then span the edge)
+#   foot tongues   feet ON the silhouette's lowest screen point, x = +-FIRE_FOOT_SIDE r
+#   crown          tongues at +-FIRE_CROWN_SIDE r plus the core FLAME on the axis,
+#                  feet above the window and FIRE_CROWN_SINK of a tongue below
+#                  the head's top
+const FIRE_WINDOW_SIDE := 0.35
+const FIRE_WINDOW_LOW := 0.5
+const FIRE_WINDOW_HIGH := 0.74
+const FIRE_EDGE_CLEAR := 0.55
+const FIRE_FLANK_FROM := 0.15
+const FIRE_SHOULDER_OVER := 0.1
+const FIRE_EDGE_SHARE := 0.447
+const FIRE_FOOT_SIDE := 0.6
+const FIRE_CROWN_SIDE := 0.4
+const FIRE_CROWN_SINK := 0.5
+# A small vertical offset between mirrored tongues (no mirror-image look).
+const FIRE_STAGGER := 0.04
+# Below this |UP . camera up| (a near top-down view) the layout is clamped.
+const MIN_UPRIGHT := 0.2
+const MAX_BURNING_BODIES := 32
+const MAX_LIVE := MAX_BURNING_BODIES * BODY_QUADS
 const MAX_TRANSIENT := 160
 const MAX_RIBBONS := 4
 const RIBBON_SEGMENTS := 10
-const MAX_INSTANCES := MAX_LIVE + MAX_TRANSIENT + MAX_RIBBONS * RIBBON_SEGMENTS
+# Dragon Breath projectiles drawn from their live bullets (G revision 1): at
+# most MAX_DRAGON_SHOTS tracked, each one quad plus DRAGON_SHOT_EMBERS specks.
+# LEGAL HEADROOM (measured from the shipped data, not a guess): the shotgun's
+# trigger floor is minimum_interval 0.45 s; a pellet lives at most
+# max_projectile_range / speed = 13.5 / 32 = 0.422 s (< 0.45 s, the shotgun
+# never ricochets), so at most ONE trigger's pellets are alive: max_projectiles
+# 11 plus the previous trigger's Double Blast follow-up (0.12 s later,
+# ceil(0.6 x 11) = 7 pellets) = 18 concurrent incendiary pellets; even a
+# one-step overlap of two triggers and two follow-ups is 36. 48 covers every
+# legal build. Beyond it (configured non-legal payloads only) a pellet keeps
+# its ordinary visible look (counted in dragon_shots_refused), never invisible
+# and never drawn twice. Under instance pressure every shot HEAD is written
+# before any decorative trailing ember, so embers are dropped first.
+const MAX_DRAGON_SHOTS := 48
+const DRAGON_SHOT_EMBERS := 2
+const MAX_INSTANCES := MAX_LIVE + MAX_TRANSIENT + MAX_RIBBONS * RIBBON_SEGMENTS + MAX_DRAGON_SHOTS * (1 + DRAGON_SHOT_EMBERS)
 const MAX_ECHOES := 2
 const MAX_AFTERIMAGES := 4
 const AFTERIMAGE_PARTS := 4
 const HISTORY := 8
 # Per-kind transient budgets (see TRANSIENT layer).
 const BUDGETS := {Art.Kind.SUN_MUZZLE: 3, Art.Kind.SPARK: 28, Art.Kind.TRACER: 72, Art.Kind.DRAGON_FLASH: 3,
-	Art.Kind.EMBER: 40, Art.Kind.SMOKE: 6, Art.Kind.BURST: 12, Art.Kind.ARC: 64}
+	Art.Kind.EMBER: 40, Art.Kind.SMOKE: 6, Art.Kind.BURST: 12, Art.Kind.ARC: 64, Art.Kind.FAN_SPARK: 36,
+	Art.Kind.SWEEP: 96}
+# The ONE barrel-tip offset (metres ahead of the eye point along the aim) of the
+# Sun muzzle flash AND the Sun shot origin.
+const MUZZLE_FORWARD := 0.5
+# Dragon muzzle fan: spark streaks per trigger and their spread (degrees).
+const FAN_SPARKS := 9
+const FAN_HALF_ANGLE := 30.0
+const DRAGON_EMBER_GAP := 0.35
+# Crossfire cluster: at most this many crossing glints per cluster.
+const CLUSTER_GLINTS := 6
+# Titan swept band: ring fractions of the real reach and the tile overlap.
+const SWEEP_RINGS: Array[float] = [0.46, 0.6, 0.74, 0.88]
+const SWEEP_OVERLAP := 0.85
+const SWEEP_LIFT := 0.012
 const SPARKS_PER_FRAME := 6
 # Gravity Core layout.
 const RIM_DASHES := 40
@@ -111,6 +221,7 @@ const MODE_UPRIGHT := 0
 const MODE_FLAT := 1
 const MODE_STRETCH := 2
 const MODE_CROP := 3
+const MODE_HEAD := 4
 
 # Tests only: true keeps every instance out of the buffer (A/B proofs that
 # the presentation never feeds back into gameplay).
@@ -128,6 +239,8 @@ class Item:
 	var length: float = 0.0
 	var nudge: float = 0.0
 	var rise: float = 0.0
+	# UPRIGHT only: metres along the camera's right axis (BODY FIRE tongues).
+	var side: float = 0.0
 
 
 class Burst:
@@ -182,6 +295,9 @@ var _sparks_in_frame: int = 0
 var _box_min := Vector3.ZERO
 var _box_max := Vector3.ZERO
 var _box_empty := true
+# Tracked Dragon projectiles: bullet instance ids and their REAL spawn points.
+var _shot_ids: Array[int] = []
+var _shot_origins: Array[Vector3] = []
 
 # Diagnostics (tests / the load fixture; gameplay never reads them).
 var spawned := {}
@@ -198,6 +314,12 @@ var drawn_instances: int = 0
 var clears: int = 0
 var bounds_updates: int = 0
 var syncs: int = 0
+var dragon_shots_tracked: int = 0
+var dragon_shots_refused: int = 0
+var drawn_dragon_shots: int = 0
+var drawn_dragon_embers: int = 0
+var clusters_spawned: int = 0
+var sweep_tiles: int = 0
 
 
 func setup(player: Node3D, loadout_id: StringName) -> void:
@@ -233,9 +355,116 @@ func begin_live() -> void:
 	_live_count = 0
 
 
-func live_upright(kind: int, variant: int, frame: int, point: Vector3, nudge: float = 0.0, rise: float = 0.0) -> bool:
+func live_upright(kind: int, variant: int, frame: int, point: Vector3, nudge: float = 0.0, rise: float = 0.0,
+		side: float = 0.0) -> bool:
 	# rise: see body_front() (0 for every accent that is not body-attached).
-	return _add_live(kind, variant, frame, MODE_UPRIGHT, point, Vector3.RIGHT, 0.0, nudge, rise)
+	# side: metres along the camera's right axis (see BODY FIRE; 0 elsewhere).
+	return _add_live(kind, variant, frame, MODE_UPRIGHT, point, Vector3.RIGHT, 0.0, nudge, rise,
+		side if is_finite(side) else 0.0)
+
+
+static func body_silhouette(body_radius: float, body_height: float, upright: float) -> Vector2:
+	# (bottom, top) of an upright capsule's SCREEN silhouette in metres along the
+	# camera's up axis, relative to the screen position of its feet (see BODY
+	# FIRE LAYOUT; upright = view_upright()). Its sides are +-radius.
+	var radius := _fire_radius(body_radius)
+	var height := _fire_height(radius, body_height)
+	var squash := _fire_upright(upright)
+	return Vector2(radius * squash - radius, (height - radius) * squash + radius)
+
+
+static func blaze_class(body_radius: float, body_height: float, upright: float) -> int:
+	# The body tongues' size class: the smallest whose two stacked edge tongues
+	# span the silhouette's edge without a gap (capped at L; see LAYOUT).
+	var silhouette := body_silhouette(body_radius, body_height, upright)
+	var span := silhouette.y - silhouette.x
+	for size_class in range(Art.BLAZE_SIZES.size()):
+		if Art.blaze_height(size_class) >= FIRE_EDGE_SHARE * span:
+			return size_class
+	return Art.BLAZE_SIZES.size() - 1
+
+
+static func blaze_slot(body_radius: float, body_height: float, index: int, upright: float) -> Vector3:
+	# BODY FIRE LAYOUT of tongue `index` (0 .. BLAZE_TONGUES - 1) in SCREEN
+	# metres: (side along the camera's right axis, foot along the camera's up
+	# axis relative to the feet's screen point, size class 0 S / 1 M / 2 L).
+	# Pure arithmetic (no allocation per frame).
+	var radius := _fire_radius(body_radius)
+	var silhouette := body_silhouette(body_radius, body_height, upright)
+	var low := silhouette.x
+	var top := silhouette.y
+	var span := top - low
+	var body_class := blaze_class(body_radius, body_height, upright)
+	var foot_class := maxi(body_class - 1, 0)
+	var body_rise := Art.blaze_height(body_class)
+	var edge := maxf(FIRE_EDGE_CLEAR * radius + Art.blaze_width(body_class) * 0.5, radius)
+	var shoulder := top + FIRE_SHOULDER_OVER * body_rise - body_rise
+	var flank := maxf(low, minf(low + FIRE_FLANK_FROM * span, shoulder - (1.0 - FIRE_SHOULDER_OVER) * body_rise))
+	match index:
+		0, 1:
+			var foot_side := FIRE_FOOT_SIDE * radius
+			if Art.blaze_height(foot_class) > FIRE_WINDOW_LOW * span:
+				# A tall foot tongue on a squat body would reach into the window:
+				# its cell moves outward until it clears the window's sides.
+				foot_side = maxf(foot_side, FIRE_WINDOW_SIDE * radius + Art.blaze_width(foot_class) * 0.5)
+			return Vector3(foot_side if index == 1 else -foot_side, low, float(foot_class))
+		2:
+			return Vector3(-edge, flank, float(body_class))
+		3:
+			return Vector3(edge, flank + FIRE_STAGGER, float(body_class))
+		4:
+			return Vector3(-edge, shoulder + FIRE_STAGGER, float(body_class))
+		5:
+			return Vector3(edge, shoulder, float(body_class))
+		6:
+			return Vector3(-FIRE_CROWN_SIDE * radius, blaze_crown(body_radius, body_height, upright), float(foot_class))
+	return Vector3(FIRE_CROWN_SIDE * radius, blaze_crown(body_radius, body_height, upright) + FIRE_STAGGER, float(foot_class))
+
+
+static func blaze_crown(body_radius: float, body_height: float, upright: float) -> float:
+	# Screen foot of the crown (tongues 6 / 7 and the core FLAME): above the
+	# torso window, sunk half a crown tongue into the head.
+	var silhouette := body_silhouette(body_radius, body_height, upright)
+	var crown_rise := Art.blaze_height(maxi(blaze_class(body_radius, body_height, upright) - 1, 0))
+	return maxf(silhouette.x + FIRE_WINDOW_HIGH * (silhouette.y - silhouette.x), silhouette.y - FIRE_CROWN_SINK * crown_rise)
+
+
+static func blaze_tongue(body_radius: float, body_height: float, index: int, upright: float = 1.0) -> Vector3:
+	# The WORLD placement of tongue `index`: (side along the camera's right
+	# axis, lift of its foot above the feet, size class). lift = screen foot /
+	# upright: a point that high above the feet shows exactly at that screen
+	# height (the gameplay camera is orthographic; the camera-side shift of
+	# body_front runs along the view axis and never moves it on screen).
+	var slot := blaze_slot(body_radius, body_height, index, upright)
+	return Vector3(slot.x, slot.y / _fire_upright(upright), slot.z)
+
+
+static func blaze_core_lift(body_radius: float, body_height: float, upright: float = 1.0) -> float:
+	# The core FLAME's foot (world lift, on the body's axis): it crowns the head
+	# between the two crown tongues.
+	return blaze_crown(body_radius, body_height, upright) / _fire_upright(upright)
+
+
+static func _fire_radius(body_radius: float) -> float:
+	return clampf(body_radius, 0.05, 4.0) if is_finite(body_radius) else 0.4
+
+
+static func _fire_height(radius: float, body_height: float) -> float:
+	return clampf(body_height, radius * 2.0, 12.0) if is_finite(body_height) else maxf(radius * 2.0, 1.8)
+
+
+static func _fire_upright(upright: float) -> float:
+	return clampf(upright, MIN_UPRIGHT, 1.0) if is_finite(upright) else 1.0
+
+
+func view_upright() -> float:
+	# How tall one metre of an upright body looks on screen: |world UP . the
+	# camera's up axis| of the live viewport camera (0.574 for the gameplay
+	# camera tilted 55 degrees; 1 = a side view, the fallback without a camera).
+	var camera: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
+	if camera == null:
+		return 1.0
+	return _fire_upright(absf(camera.global_basis.orthonormalized().y.y))
 
 
 static func body_front(body_radius: float, body_height: float, lift: float, swell: float = 1.0) -> Vector2:
@@ -251,8 +480,14 @@ func live_flat(kind: int, variant: int, frame: int, point: Vector3, direction: V
 	return _add_live(kind, variant, frame, MODE_STRETCH if length > 0.0 else MODE_FLAT, point, direction, length, 0.0)
 
 
+func live_head(kind: int, variant: int, frame: int, point: Vector3, direction: Vector3, behind: float) -> bool:
+	# HEAD MODE (see G REVISION 1): the pivot (head tip) on `point`, at most
+	# `behind` metres of the cell drawn behind it (cropped quad and UV).
+	return _add_live(kind, variant, frame, MODE_HEAD, point, direction, maxf(behind, 0.0) if is_finite(behind) else 0.0, 0.0)
+
+
 func _add_live(kind: int, variant: int, frame: int, mode: int, point: Vector3, direction: Vector3, length: float,
-		nudge: float, rise: float = 0.0) -> bool:
+		nudge: float, rise: float = 0.0, side: float = 0.0) -> bool:
 	if _live_count >= MAX_LIVE or not point.is_finite():
 		live_refused += 1
 		return false
@@ -269,6 +504,7 @@ func _add_live(kind: int, variant: int, frame: int, mode: int, point: Vector3, d
 	item.length = length
 	item.nudge = nudge
 	item.rise = rise
+	item.side = side
 	_live_count += 1
 	peak_live = maxi(peak_live, _live_count)
 	return true
@@ -339,7 +575,7 @@ func spawn_spark(point: Vector3, variant: int) -> bool:
 
 func spawn_sun_muzzle(origin: Vector3, direction: Vector3) -> void:
 	# One per REAL volley, at the barrel tip; follows the shooter.
-	var burst := _burst(Art.Kind.SUN_MUZZLE, 0, MODE_FLAT, origin + _flat(direction) * 0.5, direction, 0.0, 0.0, 0.0)
+	var burst := _burst(Art.Kind.SUN_MUZZLE, 0, MODE_FLAT, origin + _flat(direction) * MUZZLE_FORWARD, direction, 0.0, 0.0, 0.0)
 	_follow(burst)
 	_push(burst)
 
@@ -373,6 +609,108 @@ func spawn_dragon_shot(origin: Vector3, direction: Vector3) -> void:
 		var puff := origin + aim * 0.9 + side * (0.45 if index == 0 else -0.45)
 		puff.y = origin.y - 0.2
 		_push(_burst(Art.Kind.SMOKE, 0, MODE_UPRIGHT, puff, aim, 0.0, 1.0 / Art.FPS + 0.5 * float(index) / Art.SLOW_FPS, 0.0))
+	# G revision 1: the GOLDEN FAN. Spark streaks along deterministic rays of the
+	# fan, released in three stepped waves so the white-hot flash visibly
+	# progresses outward (decoration; the pellets are the only real shots).
+	for index in range(FAN_SPARKS):
+		var angle := deg_to_rad(-FAN_HALF_ANGLE + 2.0 * FAN_HALF_ANGLE * float(index) / float(FAN_SPARKS - 1))
+		var ray := aim.rotated(Vector3.UP, angle)
+		var wave := index % 3
+		var reach := 1.3 + 0.9 * float(wave) + 0.25 * float(Art._hash(_serial, index, 13) % 3)
+		var at := origin + ray * reach
+		at.y = origin.y - 0.05 * float(index % 2)
+		_push(_burst(Art.Kind.FAN_SPARK, 0, MODE_FLAT, at, ray, 0.0, float(wave) / 24.0, 0.0))
+
+
+func track_dragon_shot(bullet: Node3D, origin: Vector3) -> bool:
+	# DRAGON BREATH: one REAL incendiary pellet, drawn at its LIVE position as a
+	# slim glowing projectile (see G REVISION 1). The bullet hands its own
+	# sphere / shell / particle trail over, so it is never drawn twice.
+	if bullet == null or not is_instance_valid(bullet) or not origin.is_finite():
+		return false
+	_prune_dragon_shots()
+	if _shot_ids.size() >= MAX_DRAGON_SHOTS:
+		dragon_shots_refused += 1
+		return false
+	if bullet.has_method(&"hand_over_presentation"):
+		bullet.call(&"hand_over_presentation")
+	_shot_ids.append(bullet.get_instance_id())
+	_shot_origins.append(origin)
+	dragon_shots_tracked += 1
+	return true
+
+
+func _prune_dragon_shots() -> void:
+	for index in range(_shot_ids.size() - 1, -1, -1):
+		var node := instance_from_id(_shot_ids[index]) as Node3D
+		if node == null or not node.is_inside_tree() or node.is_queued_for_deletion():
+			_shot_ids.remove_at(index)
+			_shot_origins.remove_at(index)
+
+
+func dragon_shot_count() -> int:
+	_prune_dragon_shots()
+	return _shot_ids.size()
+
+
+func dragon_shot_records() -> Array[Dictionary]:
+	# Tests: {point (live head), origin, direction, behind} of every tracked shot.
+	_prune_dragon_shots()
+	var result: Array[Dictionary] = []
+	for index in range(_shot_ids.size()):
+		var node := instance_from_id(_shot_ids[index]) as Node3D
+		var raw: Vector3 = node.get("direction")
+		var heading := _flat(raw)
+		var travelled := maxf((node.global_position - _shot_origins[index]).dot(heading), 0.0)
+		result.append({"point": node.global_position, "origin": _shot_origins[index], "direction": heading,
+			"behind": minf(travelled, Art.head_reach(Art.Kind.DRAGON_SHOT)), "travelled": travelled})
+	return result
+
+
+func spawn_cross_cluster(impact: Vector3, lines: Array[Dictionary], fizzle: bool) -> void:
+	# CROSSFIRE: the crossing lines of ONE real impact cluster ({from, to}, wall
+	# clipped by the effect) in stepped layers, a glint on the impact and glints
+	# where lines cross near it. A fizzling miss shows the same lines, no hit.
+	if not impact.is_finite():
+		return
+	clusters_spawned += 1
+	for index in range(lines.size()):
+		var from: Vector3 = lines[index]["from"]
+		var to: Vector3 = lines[index]["to"]
+		var span := to - from
+		span.y = 0.0
+		if span.length() < 0.05 or not from.is_finite() or not to.is_finite():
+			continue
+		_push(_burst(Art.Kind.TRACER, 0, MODE_STRETCH, (from + to) * 0.5, span, span.length(), float(index % 3) / 96.0, 0.0))
+	_push(_burst(Art.Kind.SPARK, Art.SPARK_CROSS, MODE_UPRIGHT, impact, Vector3.RIGHT, 0.0, 0.0, SPARK_NUDGE))
+	if fizzle:
+		return
+	var glints := 0
+	for a in range(lines.size()):
+		for b in range(a + 1, lines.size()):
+			if glints >= CLUSTER_GLINTS:
+				return
+			var crossing: Variant = _crossing(lines[a], lines[b])
+			if crossing is Vector3 and Vector2((crossing as Vector3).x - impact.x, (crossing as Vector3).z - impact.z).length() > 0.3:
+				glints += 1
+				_push(_burst(Art.Kind.SPARK, Art.SPARK_CROSS, MODE_UPRIGHT, crossing as Vector3, Vector3.RIGHT, 0.0,
+					float(1 + glints % 2) / 24.0, SPARK_NUDGE))
+
+
+static func _crossing(a: Dictionary, b: Dictionary) -> Variant:
+	# The horizontal crossing point of two finite segments, or null.
+	var p: Vector3 = a["from"]
+	var r: Vector3 = (a["to"] as Vector3) - p
+	var q: Vector3 = b["from"]
+	var s: Vector3 = (b["to"] as Vector3) - q
+	var denominator := r.x * s.z - r.z * s.x
+	if absf(denominator) < 0.0001:
+		return null
+	var t := ((q.x - p.x) * s.z - (q.z - p.z) * s.x) / denominator
+	var u := ((q.x - p.x) * r.z - (q.z - p.z) * r.x) / denominator
+	if t < 0.0 or t > 1.0 or u < 0.0 or u > 1.0:
+		return null
+	return p + r * t
 
 
 func spawn_dragon_burst(center: Vector3, radius: float, reached: Array[Vector3], body_radius: float = 0.0,
@@ -413,6 +751,31 @@ func spawn_titan_swing(center: Vector3, direction: Vector3, reach: float, arc_de
 		var delay := floorf(clampf(seconds, 0.05, 0.4) * float(index) / float(count) * Art.FPS) / Art.FPS
 		_push(_burst(Art.Kind.ARC, 0, MODE_FLAT, Vector3(center.x, center.y + ARC_HEIGHT, center.z) + radial * radius,
 			aim.rotated(Vector3.UP, angle - PI * 0.5), 0.0, delay, 0.0))
+	# G revision 1: the SWEPT BAND. Three rings of connected stepped stroke
+	# tiles inside the same real reach and arc (never beyond either), each tile
+	# revealed when the blade passes its angle and fading over 0.3 s, so the
+	# band trails the blade through the whole swing. Rings alternate a tiny
+	# lift so overlapping tile ends never depth-fight.
+	var tile_rect: Rect2i = Art.cell(Art.Kind.SWEEP, 0, 0)[0]
+	var tile := float(tile_rect.size.x) * Art.PIXEL_SIZE * SWEEP_OVERLAP
+	var sweep_budget := int(BUDGETS[Art.Kind.SWEEP])
+	var per_ring := floori(float(sweep_budget) / float(SWEEP_RINGS.size()))
+	var placed := 0
+	for ring in range(SWEEP_RINGS.size()):
+		var ring_radius := radius * SWEEP_RINGS[ring]
+		var tiles := clampi(ceili(ring_radius * half * 2.0 / tile), 3, per_ring)
+		for index in range(tiles):
+			if placed >= sweep_budget:
+				break
+			var angle := half - 2.0 * half * (float(index) + 0.5) / float(tiles)
+			var radial := aim.rotated(Vector3.UP, angle)
+			var delay := floorf(clampf(seconds, 0.05, 0.4) * (float(index) + 0.5) / float(tiles) * Art.FPS) / Art.FPS
+			var lift := ARC_HEIGHT - 0.04 + SWEEP_LIFT * float((index + ring) % 2)
+			placed += 1
+			_push(_burst(Art.Kind.SWEEP, 0 if ring == SWEEP_RINGS.size() - 1 else 1, MODE_FLAT,
+				Vector3(center.x, center.y + lift, center.z) + radial * ring_radius, aim.rotated(Vector3.UP, angle - PI * 0.5), 0.0,
+				delay, 0.0))
+	sweep_tiles += placed
 	_swing_left = clampf(seconds, 0.05, 0.4) * 1.4 + 0.1
 
 
@@ -686,6 +1049,8 @@ func clear() -> void:
 		echo.visible = false
 	_spark_frame = -1
 	_sparks_in_frame = 0
+	_shot_ids.clear()
+	_shot_origins.clear()
 	clears += 1
 	_sync()
 
@@ -728,7 +1093,7 @@ func _sync() -> void:
 	for live_index in range(_live_count):
 		var item := _live[live_index]
 		_write(multimesh, index, item.entry, item.mode, item.point, item.direction, item.length, item.nudge + item.rise * tilt,
-			facing, world_to_view)
+			facing, world_to_view, item.side)
 		index += 1
 	for burst in _bursts:
 		var frame := Art.frame_at(burst.kind, burst.age)
@@ -744,6 +1109,7 @@ func _sync() -> void:
 		index += 1
 	for ribbon in _ribbons:
 		index = _write_ribbon(multimesh, index, ribbon, facing, world_to_view)
+	index = _write_dragon_shots(multimesh, index, facing, world_to_view)
 	multimesh.visible_instance_count = index
 	drawn_instances = index
 	_apply_bounds()
@@ -783,8 +1149,53 @@ func _write_ribbon(multimesh: MultiMesh, index: int, ribbon: Ribbon, facing: Bas
 	return index
 
 
+func _write_dragon_shots(multimesh: MultiMesh, index: int, facing: Basis, world_to_view: Transform3D) -> int:
+	# Every tracked incendiary pellet at its LIVE position (HEAD MODE: never
+	# drawn behind its real spawn point) plus trailing ember specks that also
+	# stay on the travelled segment.
+	# Pass 1 = every shot HEAD, pass 2 = the decorative embers (dropped FIRST
+	# when the buffer is short; see LEGAL HEADROOM).
+	_prune_dragon_shots()
+	drawn_dragon_shots = 0
+	drawn_dragon_embers = 0
+	var reach := Art.head_reach(Art.Kind.DRAGON_SHOT)
+	var flicker := Art.loop_frame(Art.Kind.DRAGON_SHOT, _clock)
+	for slot in range(_shot_ids.size()):
+		if index >= MAX_INSTANCES:
+			break
+		var node := instance_from_id(_shot_ids[slot]) as Node3D
+		var raw: Vector3 = node.get("direction")
+		var heading := _flat(raw)
+		var head := node.global_position
+		var travelled := maxf((head - _shot_origins[slot]).dot(heading), 0.0)
+		var frame := posmod(flicker + _shot_ids[slot], 2)
+		_write(multimesh, index, Art.cell(Art.Kind.DRAGON_SHOT, 0, frame), MODE_HEAD, head, heading, travelled, 0.0, facing,
+			world_to_view)
+		index += 1
+		drawn_dragon_shots += 1
+	for slot in range(_shot_ids.size()):
+		if index >= MAX_INSTANCES:
+			break
+		var node := instance_from_id(_shot_ids[slot]) as Node3D
+		var raw: Vector3 = node.get("direction")
+		var heading := _flat(raw)
+		var head := node.global_position
+		var travelled := maxf((head - _shot_origins[slot]).dot(heading), 0.0)
+		var frame := posmod(flicker + _shot_ids[slot], 2)
+		for ember in range(DRAGON_SHOT_EMBERS):
+			var back := reach + DRAGON_EMBER_GAP * float(ember + 1)
+			if index >= MAX_INSTANCES or travelled < back + 0.1:
+				break
+			var side := Vector3(-heading.z, 0.0, heading.x) * (0.08 if (ember + frame) % 2 == 0 else -0.08)
+			_write(multimesh, index, Art.cell(Art.Kind.EMBER, 0, (ember + frame) % 2), MODE_UPRIGHT,
+				head - heading * back + side + Vector3.DOWN * 0.1 * float(ember), heading, 0.0, 0.0, facing, world_to_view)
+			index += 1
+			drawn_dragon_embers += 1
+	return index
+
+
 func _write(multimesh: MultiMesh, index: int, entry: Array, mode: int, point: Vector3, direction: Vector3, length: float,
-		nudge: float, facing: Basis, world_to_view: Transform3D) -> void:
+		nudge: float, facing: Basis, world_to_view: Transform3D, side: float = 0.0) -> void:
 	# entry = [Rect2i atlas rect, Vector2 pivot, Rect2 uv] (Art.cell). UPRIGHT:
 	# a camera-facing quad with its pivot texel on `point`. FLAT: the cell's +x
 	# along `direction` in the horizontal plane (STRETCH: `length` metres centred
@@ -804,7 +1215,7 @@ func _write(multimesh: MultiMesh, index: int, entry: Array, mode: int, point: Ve
 	var normal := facing.z
 	var center := point
 	if mode == MODE_UPRIGHT:
-		center += right * ((float(rect.size.x) * 0.5 - pivot.x) * Art.PIXEL_SIZE) \
+		center += right * ((float(rect.size.x) * 0.5 - pivot.x) * Art.PIXEL_SIZE + side) \
 			+ up * ((pivot.y - float(rect.size.y) * 0.5) * Art.PIXEL_SIZE) + normal * nudge
 	else:
 		right = direction
@@ -818,6 +1229,17 @@ func _write(multimesh: MultiMesh, index: int, entry: Array, mode: int, point: Ve
 				width = clampf(length, 0.01, natural)
 				uv.size.x *= width / natural
 				center += right * (width * 0.5)
+			MODE_HEAD:
+				# Pivot = head tip; only `length` metres behind it are drawn (the
+				# TAIL side of quad and UV is cropped), the texels ahead stay.
+				var full := width
+				var ahead := maxf(float(rect.size.x) - pivot.x, 0.0) * Art.PIXEL_SIZE
+				var behind := clampf(length, 0.0, pivot.x * Art.PIXEL_SIZE)
+				width = maxf(behind + ahead, 0.001)
+				var keep := clampf(width / full, 0.0, 1.0)
+				uv.position.x += uv.size.x * (1.0 - keep)
+				uv.size.x *= keep
+				center += right * ((ahead - behind) * 0.5) + up * ((pivot.y - float(rect.size.y) * 0.5) * Art.PIXEL_SIZE)
 			_:
 				center += right * ((float(rect.size.x) * 0.5 - pivot.x) * Art.PIXEL_SIZE) \
 					+ up * ((pivot.y - float(rect.size.y) * 0.5) * Art.PIXEL_SIZE)
@@ -901,7 +1323,7 @@ func echo_count() -> int:
 
 func has_content() -> bool:
 	return _live_count > 0 or not _bursts.is_empty() or not _ribbons.is_empty() or afterimage_count() > 0 \
-		or (_blade != null and is_instance_valid(_blade))
+		or (_blade != null and is_instance_valid(_blade)) or dragon_shot_count() > 0
 
 
 func live_items() -> Array[Dictionary]:
@@ -910,7 +1332,7 @@ func live_items() -> Array[Dictionary]:
 	for index in range(_live_count):
 		var item := _live[index]
 		result.append({"kind": item.kind, "variant": item.variant, "frame": item.frame, "mode": item.mode, "point": item.point,
-			"direction": item.direction, "length": item.length})
+			"direction": item.direction, "length": item.length, "side": item.side, "nudge": item.nudge, "rise": item.rise})
 	return result
 
 
@@ -957,7 +1379,7 @@ func view_node() -> MultiMeshInstance3D:
 func visual_nodes() -> Array[Node3D]:
 	# Every node that currently shows something of this Ultimate.
 	var result: Array[Node3D] = []
-	if _view != null and (_live_count > 0 or not _bursts.is_empty() or not _ribbons.is_empty()):
+	if _view != null and (_live_count > 0 or not _bursts.is_empty() or not _ribbons.is_empty() or dragon_shot_count() > 0):
 		result.append(_view)
 	var blade := blade_node()
 	if blade != null:
@@ -977,4 +1399,7 @@ func snapshot() -> Dictionary:
 		"overflowed": overflowed.duplicate(), "live_refused": live_refused, "throttled_sparks": throttled_sparks,
 		"peak_live": peak_live, "peak_transient": peak_transient, "peak_ribbons": peak_ribbons,
 		"ribbons_started": ribbons_started, "ribbons_evicted": ribbons_evicted, "afterimages_spawned": afterimages_spawned,
-		"drawn": drawn_instances, "clears": clears, "clock": _clock}
+		"drawn": drawn_instances, "clears": clears, "clock": _clock, "dragon_shots": _shot_ids.size(),
+		"dragon_shots_tracked": dragon_shots_tracked, "dragon_shots_refused": dragon_shots_refused,
+		"drawn_dragon_shots": drawn_dragon_shots, "drawn_dragon_embers": drawn_dragon_embers,
+		"clusters": clusters_spawned, "sweep_tiles": sweep_tiles}

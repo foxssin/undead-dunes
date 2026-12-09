@@ -54,6 +54,7 @@ const Catalog := preload("res://scripts/ultimates/ultimate_catalog.gd")
 const Mastery := preload("res://scripts/ultimates/mastery_rules.gd")
 const DamageSource := preload("res://scripts/combat/damage_source.gd")
 const PixelArt := preload("res://scripts/presentation/ultimate_pixel_art.gd")
+const PixelFixture := preload("res://tests/support/ultimate_pixel_fixture.gd")
 const ARENA_SCENE := "res://scenes/run/arena.tscn"
 const TITLE_SCENE := "res://scenes/ui/menus/title_screen.tscn"
 const PERSISTED := ["user://input_settings.cfg", "user://locale_settings.cfg", "user://audio_settings.cfg",
@@ -451,29 +452,27 @@ func _test_crossfire() -> void:
 	var muzzle: Vector3 = (arena.player as Node3D).global_position + Vector3.UP * 0.9
 	var pellets := int((arena.player.get_stats() as WeaponStats).projectile_count)
 	fire(arena, Vector3.RIGHT)
+	# G REVISION 1 (user clarification; supersedes the 2.5 m perpendicular
+	# ladder): an empty field is a MISS. The cluster is shown 12 m ahead and
+	# fizzles; each pellet line is drawn to 12 m (its real ray was unlimited).
 	var layers: Array = cross.call("last_layers")
 	var forward: Array = cross.call("last_forward")
-	var spaced := layers.size() == 6
-	var perpendicular := layers.size() == 6
-	for index in range(layers.size()):
-		var layer: Dictionary = layers[index]
-		var span: Vector3 = (layer["to"] as Vector3) - (layer["from"] as Vector3)
-		var spine_point := muzzle + Vector3.RIGHT * float(layer["offset"])
-		spaced = spaced and near(float(layer["offset"]), 2.5 + 2.5 * float(index)) \
-			and near((layer["from"] as Vector3).x - muzzle.x, float(layer["offset"]), 0.001)
-		perpendicular = perpendicular and absf(span.normalized().dot(Vector3.RIGHT)) < 0.001 \
-			and _line_reaches(arena, spine_point, layer["to"] as Vector3, 48.0) \
-			and _line_reaches(arena, spine_point, layer["from"] as Vector3, 48.0)
+	var impact: Dictionary = cross.call("last_impact")
+	var miss_point := muzzle + Vector3.RIGHT * 12.0
+	var centred := layers.size() == 6 and not bool(impact.get("primary", true)) \
+		and (impact.get("point", Vector3.INF) as Vector3).distance_to(miss_point) < 0.001
+	for layer: Dictionary in layers:
+		centred = centred and (layer["centre"] as Vector3).distance_to(miss_point) <= 1.0001
 	info("layers=%d forward=%d reach=%.1f" % [layers.size(), forward.size(), float(cross.get("max_reach_seen"))])
-	check(spaced, "six crossing layers 2.5 m apart ahead of the muzzle (2.5 .. 15 m)")
-	check(perpendicular, "every layer is perpendicular to the aim and reaches 48 m to both sides (or exactly its first world collider)")
-	var long_lines := forward.size() == pellets
+	check(centred and int(cross.get("misses")) == 1 and int(cross.get("cross_hits")) == 0,
+		"a miss: six lines centred on the point 12 m ahead, no secondary hit")
+	var fizzled := forward.size() == pellets
 	for line: Dictionary in forward:
-		long_lines = long_lines and (line["from"] as Vector3).is_equal_approx(muzzle) \
-			and _line_reaches(arena, muzzle, line["to"] as Vector3, 48.0)
-	check(long_lines, "every pellet line runs from the muzzle to 48 m or its first world collider (no ~9 m range end; %d lines)" % forward.size())
+		fizzled = fizzled and (line["from"] as Vector3).is_equal_approx(muzzle) \
+			and near((line["to"] as Vector3).distance_to(muzzle), 12.0, 0.001) and _line_reaches(arena, muzzle, line["real_to"] as Vector3, 48.0)
+	check(fizzled, "every pellet line is drawn from the muzzle to 12 m and dissipates; its REAL ray still reached 48 m (%d lines)" % forward.size())
 	check(int(fx.call("transient_count", PixelArt.Kind.TRACER)) == pellets + 6 and int(cross.get("pellets_resolved")) == pellets,
-		"the tracers ARE the real geometry: %d pellet lines + 6 layers" % pellets)
+		"the tracers ARE the real geometry: %d pellet lines + 6 cluster lines" % pellets)
 	# Pause freezes the presentation.
 	fire(arena, Vector3.RIGHT)
 	await physics(3)
@@ -489,25 +488,25 @@ func _test_crossfire() -> void:
 	check(int(fx.call("transient_count")) == 0 and int(arena.bullets.get_child_count()) == 0,
 		"0.25 s later every tracer is gone and no pellet is flying")
 	check(int(cross.get("volleys_resolved")) == 2 and int(cross.get("triggers_seen")) == 2 and int(cross.get("layers_emitted")) == 12,
-		"one volley per trigger and nothing recursive: 2 triggers, 2 volleys, 12 layers")
-	# A real crowd beyond the pellets' reach: per-trigger ledger and budget.
+		"one cluster per trigger and nothing recursive: 2 triggers, 2 clusters, 12 lines")
+	# A real crowd around the AIMED hit (G revision 1): per-trigger ledger and
+	# budget. The aimed TANK stands 12 m out; 15 walkers stand ON the cluster
+	# lines between the pellet rays (Fixture.cluster_crowd), so only the
+	# crossing shots can touch them.
 	var band_arena: Node = await new_arena(SCATTERGUNNER, &"crossfire")
 	var band_controller: Node = band_arena.ultimates
 	pin_aim(band_arena, Vector3.RIGHT)
-	# 24 bodies on the third to fifth layer, all to the side of every pellet
-	# line (the pellets' +-25 degree cone ends at z = 5.8 m there) and inside
-	# the cactus-free home tile: only the crossing layers can touch them,
-	# 8 .. 17 m to the side.
+	var aimed := spawn(band_arena, TANK, Vector3(12.0, 0.0, 0.0), 200.0)
 	var band: Array[Node3D] = []
-	for x: float in [7.5, 10.0, 12.5]:
-		for index in range(8):
-			band.append(spawn(band_arena, WALKER, Vector3(x, 0.0, 8.0 + 1.3 * float(index)), 200.0))
+	for offset: Vector3 in PixelFixture.cluster_crowd(12.0 - float(aimed.call("get_body_radius"))):
+		band.append(spawn(band_arena, WALKER, offset, 200.0))
 	var band_d := reference(band_arena)
 	await physics(3)
 	check(await activate(band_arena), "band Crossfire activates")
 	var band_cross: RefCounted = effect_of(band_arena)
-	var band_origin: Vector3 = (band_arena.player as Node3D).global_position
 	fire(band_arena, Vector3.RIGHT)
+	# Nearest-first is judged from the REAL impact point (the cluster's centre).
+	var band_origin: Vector3 = (band_cross.call("last_impact") as Dictionary).get("point", Vector3.INF)
 	var total := 0.0
 	var hit := 0
 	var worst := 0.0
@@ -526,10 +525,10 @@ func _test_crossfire() -> void:
 	info("band: targets_hit=%d total=%.3f D worst=%.3f D cap_refusals=%d repeats=%d walls=%d farthest_struck=%.2f nearest_spared=%.2f" % [
 		hit, total / band_d, worst / band_d, int(band_cross.get("cap_refusals")), int(band_cross.get("ledger_repeats")),
 		int(band_cross.get("lane_walls")), farthest_struck, nearest_spared])
-	check(hit == 12, "one volley really damages a crowd far beyond the pellets, in the firing call itself (%d targets)" % hit)
+	check(hit == 12 and int(band_cross.get("primary_hits")) == 1, "one cluster really damages the crowd around the aimed hit, in the firing call itself (%d targets)" % hit)
 	check(worst <= 0.3 * band_d + 0.001, "no target takes more than ONE 0.3 D hit per trigger (%.3f)" % worst)
-	check(total <= 3.6 * band_d + 0.001 and hit <= 12 and int(band_cross.get("cap_refusals")) == 12,
-		"the trigger stays within 12 targets / 3.6 D; the other twelve bodies were refused (%.3f)" % total)
+	check(total <= 3.6 * band_d + 0.001 and hit <= 12 and int(band_cross.get("cap_refusals")) == 3,
+		"the trigger stays within 12 targets / 3.6 D; the other three bodies were refused (%.3f)" % total)
 	check(near(total, float(band_cross.get("cross_damage")), 0.001), "the enemies' real health loss equals the volley's ledger")
 	check(farthest_struck <= nearest_spared + 0.001, "the twelve NEAREST targets were chosen (%.2f m <= %.2f m)" % [farthest_struck, nearest_spared])
 	# A second trigger has its own ledger (one more hit per target at most).
@@ -541,17 +540,15 @@ func _test_crossfire() -> void:
 	check(worst_two <= 0.6 * band_d + 0.001 and int(band_cross.get("cross_hits")) == 24,
 		"a second trigger is a fresh ledger: at most one more hit per target (%.3f)" % worst_two)
 	check(band_controller.owned_visuals().size() <= 1, "still one batched visual")
-	# Walls: a wall across the aim blocks the pellets, the spine and every
-	# layer behind it; a wall beside the aim clips only its side of a layer.
+	# Walls (G revision 1): a wall across the aim stops the pellets AND the aim:
+	# the fizzling cluster sits on the wall, nothing behind it is hit. A wall
+	# beside the aimed body clips only ITS side of the cluster's cross line.
 	var walled: Node = await new_arena(SCATTERGUNNER, &"crossfire")
 	pin_aim(walled, Vector3.RIGHT)
 	var hero: Node3D = walled.player
 	add_wall(walled, hero.global_position + Vector3(4.0, 1.0, 0.0), Vector3(0.5, 3.0, 16.0))
-	add_wall(walled, hero.global_position + Vector3(2.5, 1.0, 6.0), Vector3(6.0, 3.0, 0.5))
 	var hidden: Array[Node3D] = [spawn(walled, TANK, Vector3(10.0, 0.0, 0.0), 200.0),
 		spawn(walled, TANK, Vector3(8.0, 0.0, -3.0), 200.0), spawn(walled, TANK, Vector3(8.0, 0.0, 3.0), 200.0)]
-	var shielded := spawn(walled, TANK, Vector3(2.5, 0.0, 9.0), 200.0)
-	var open_side := spawn(walled, TANK, Vector3(2.5, 0.0, -9.0), 200.0)
 	await physics(3)
 	check(await activate(walled), "walled Crossfire activates")
 	var walled_cross: RefCounted = effect_of(walled)
@@ -560,22 +557,41 @@ func _test_crossfire() -> void:
 	var behind := 0.0
 	for enemy in hidden:
 		behind += health_lost(enemy)
-	check(near(behind, 0.0) and int(walled_cross.get("lane_walls")) > 0, "a wall stops pellets and layers: nothing behind it is hit")
-	check(int(walled_cross.get("layers_emitted")) == 1 and int(walled_cross.get("layers_blocked")) == 5,
-		"layers beyond the spine's wall are not emitted (%d emitted, %d blocked)" % [int(walled_cross.get("layers_emitted")),
+	var walled_impact: Dictionary = walled_cross.call("last_impact")
+	check(near(behind, 0.0) and int(walled_cross.get("misses")) == 1 and int(walled_cross.get("cross_hits")) == 0
+		and (walled_impact["point"] as Vector3).x <= hero.global_position.x + 3.76,
+		"a wall across the aim: no hit behind it; the miss fizzles ON the wall (no distant wall-hit damage)")
+	check(int(walled_cross.get("layers_blocked")) > 0 and int(walled_cross.get("lane_walls")) > 0,
+		"cluster lines whose centre lies inside the wall are not emitted (%d emitted, %d blocked)" % [int(walled_cross.get("layers_emitted")),
 		int(walled_cross.get("layers_blocked"))])
-	check(near(health_lost(open_side), 0.3 * reference(walled), 0.001) and near(health_lost(shielded), 0.0),
-		"a side wall clips only ITS side of a layer: the open side is hit, the shielded body is not")
-	check(int(walled_cross.get("max_rays_trigger")) <= 13, "world rays per trigger bounded (%d <= 13)" % int(walled_cross.get("max_rays_trigger")))
-	# Travel ends the volley's presentation without damage.
-	fire(walled, Vector3.RIGHT)
+	var walled_rays := int(walled_cross.get("max_rays_trigger"))
+	var sided: Node = await new_arena(SCATTERGUNNER, &"crossfire")
+	pin_aim(sided, Vector3.RIGHT)
+	var side_hero: Node3D = sided.player
+	var side_aimed := spawn(sided, TANK, Vector3(6.0, 0.0, 0.0), 200.0)
+	var side_x := 6.0 - float(side_aimed.call("get_body_radius"))
+	add_wall(sided, side_hero.global_position + Vector3(6.0, 1.0, 2.5), Vector3(6.0, 3.0, 0.5))
+	var shielded := spawn(sided, WALKER, Vector3(side_x, 0.0, 4.0), 200.0)
+	var open_side := spawn(sided, WALKER, Vector3(side_x, 0.0, -4.0), 200.0)
+	await physics(3)
+	check(await activate(sided), "side-walled Crossfire activates")
+	var sided_cross: RefCounted = effect_of(sided)
+	fire(sided, Vector3.RIGHT)
+	check(near(health_lost(open_side), 0.3 * reference(sided), 0.001) and near(health_lost(shielded), 0.0)
+		and int(sided_cross.get("primary_hits")) == 1,
+		"a side wall clips only ITS side of the cross line: the open side is hit, the shielded body is not")
+	var ray_cap := 3 * int(Catalog.tuning(&"crossfire")["cross_layers"]) + int(Catalog.tuning(&"crossfire")["max_occlusion_rays"]) + 8
+	check(int(sided_cross.get("max_rays_trigger")) <= ray_cap and walled_rays <= ray_cap,
+		"rays per trigger bounded (%d / %d <= %d)" % [int(sided_cross.get("max_rays_trigger")), walled_rays, ray_cap])
+	# Travel ends the cluster's presentation without damage.
+	fire(sided, Vector3.RIGHT)
 	await physics(2)
-	var hits_before: int = walled.ultimates.context.hits_dealt
-	walled.travel.debug_enabled = true
-	check(bool(walled.travel.debug_travel_now(true)), "travel starts")
+	var hits_before: int = sided.ultimates.context.hits_dealt
+	sided.travel.debug_enabled = true
+	check(bool(sided.travel.debug_travel_now(true)), "travel starts")
 	await frames(8)
-	check(int((walled.ultimates as Node).pixel_fx.transient_count()) == 0 and (walled.ultimates as Node).owned_visuals().is_empty()
-		and int(walled.ultimates.context.hits_dealt) == hits_before, "travel cleared every tracer without a hit")
+	check(int((sided.ultimates as Node).pixel_fx.transient_count()) == 0 and (sided.ultimates as Node).owned_visuals().is_empty()
+		and int(sided.ultimates.context.hits_dealt) == hits_before, "travel cleared every tracer without a hit")
 
 
 # ------------------------------------------------------ dragon: ignition --

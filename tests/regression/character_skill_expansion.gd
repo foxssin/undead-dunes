@@ -448,8 +448,10 @@ func first_on_line(arena: Node, from: Vector3, to: Vector3) -> Object:
 	return hit.get("collider", null) if not hit.is_empty() else null
 
 
-func powder_diag(arena: Node, target: Node3D, label: String) -> void:
+func powder_diag(arena: Node, target: Variant, label: String) -> void:
 	# Diagnostics of the target, live bullets, the mark and the flow.
+	# target is Variant so an already freed corpse reaches the validity guard
+	# instead of failing the typed-argument check at the call site.
 	var hero: Node3D = arena.player
 	var marks: PowderMarks = arena.combat.powder_marks
 	var bullet_lines := PackedStringArray()
@@ -458,11 +460,14 @@ func powder_diag(arena: Node, target: Node3D, label: String) -> void:
 		bullet_lines.append("%s offset=%s life=%.3f hits=%s queued=%s" % [String(bullet.name),
 			str(bullet.global_position - hero.global_position), float(bullet.get("lifetime")), str(bullet.get("hit_log")),
 			str(bullet.is_queued_for_deletion())])
-	var valid := is_instance_valid(target)
+	var valid: bool = is_instance_valid(target) and target is Node3D
+	var live: Node3D = null
+	if valid:
+		live = target
 	print("info: powder %s flow=%s target_valid=%s offset=%s health=%s dead=%s cause=%s marked=%s mark_left=%.2f bullets_spawned=%d live_bullets=[%s] queued=%d done=%d kills=%d" % [
-		label, flow_name(arena), str(valid), str(target.global_position - hero.global_position) if valid else "-",
-		str(target.get("health")) if valid else "-", str(target.get("is_dead")) if valid else "-",
-		str(target.get("death_cause")) if valid else "-", str(marks.is_marked(target)), marks.remaining_seconds(target),
+		label, flow_name(arena), str(valid), str(live.global_position - hero.global_position) if valid else "-",
+		str(live.get("health")) if valid else "-", str(live.get("is_dead")) if valid else "-",
+		str(live.get("death_cause")) if valid else "-", str(marks.is_marked(live)), marks.remaining_seconds(live),
 		int(arena.combat.bullets_spawned), "; ".join(bullet_lines), marks.explosions_queued, marks.explosions_done,
 		int(arena.kill_count)])
 

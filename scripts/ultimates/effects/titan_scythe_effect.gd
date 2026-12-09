@@ -42,6 +42,11 @@ extends "res://scripts/ultimates/effects/ultimate_effect.gd"
 #          most two short stepped echoes of the blade's own recent positions.
 #          It replaces the legacy filled sector of that swing (never a floor
 #          carpet); the hit test is untouched.
+#          G revision 1: the swept angular band INSIDE that real reach / arc is
+#          also covered by four rings of connected stepped SWEEP strokes,
+#          revealed as the blade passes and fading over 0.3 s (one shared
+#          batch; still at most two blade echoes). VISUAL ONLY: reach, arc,
+#          damage, hits, timing and the window are unchanged.
 #   CUE    the activation cue once. A REAL swing still plays its ONE weapon
 #          report (Player), only deeper: the modifier carries swing_pitch and
 #          the Player applies it to that one report (no second cue, no new cue

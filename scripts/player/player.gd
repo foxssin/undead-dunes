@@ -418,6 +418,9 @@ var ultimate_dash_left: float = 0.0
 var ultimate_dash_time: float = 0.0
 var ultimate_shot_sound: StringName = &""
 var ultimate_incendiary := false
+# true only while a REGULAR trigger's salvo is spawned (_fire_trigger_volley):
+# its trigger_fired notice follows in the same call. Never set for a follow-up.
+var trigger_volley_open := false
 var _ultimate_protection: Dictionary = {}
 # Titan Scythe presentation overlay on the scythe head (see ULTIMATE HOOKS).
 var _ultimate_weapon_overlay: Node3D = null
@@ -974,10 +977,10 @@ func _perform_attack(direction: Vector3) -> void:
 				# report (Hot Barrel keeps its lower pitch): still ONE cue.
 				sound = ultimate_shot_sound
 				ultimate_shot_reports += 1
-			_fire_volley(origin, direction, salvo)
-			# ONE notice per accepted regular trigger, after its normal salvo
-			# (Crossfire / Dragon Breath; the follow-up below never emits it).
-			trigger_fired.emit(origin, direction, salvo)
+			# The salvo plus ONE notice per accepted regular trigger, after its
+			# normal salvo (Crossfire / Dragon Breath; the follow-up below never
+			# emits it). See _fire_trigger_volley.
+			_fire_trigger_volley(origin, direction, salvo)
 			# Double Blast: roll only for a primary trigger, only when no
 			# follow-up is already pending. Bounded to one extra volley.
 			# Built from the ORDINARY payload: never empowered.
@@ -998,6 +1001,18 @@ func _perform_attack(direction: Vector3) -> void:
 	# allowed, even after Fast Pump ranks shorten the interval.
 	if weapon.follow_up_sound != &"":
 		follow_up_remaining = shot_cooldown * weapon.follow_up_delay_fraction
+
+
+func _fire_trigger_volley(origin: Vector3, direction: Vector3, salvo: AttackPayload) -> void:
+	# A REGULAR trigger's salvo and its ONE trigger_fired notice, in the same
+	# call. trigger_volley_open is true only while this salvo's pellets are
+	# spawned, so a listener (Crossfire's guaranteed aim carrier) may hold them
+	# for the notice that is GUARANTEED to follow in this call. Nothing about
+	# count, spread, RNG, rumble, sound or timing changes.
+	trigger_volley_open = true
+	_fire_volley(origin, direction, salvo)
+	trigger_volley_open = false
+	trigger_fired.emit(origin, direction, salvo)
 
 
 func _fire_volley(origin: Vector3, direction: Vector3, payload: AttackPayload) -> void:

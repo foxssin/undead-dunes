@@ -282,14 +282,30 @@ func _crossfire() -> void:
 		var fx := _fx(arena)
 		var tracers := _transient_points(fx, PixelArt.Kind.TRACER)
 		var frame := -1
+		# The G revision 1 cluster lines are revealed in stepped waves (delay
+		# (index % 3) / 96 s, UltimatePixelFx.spawn_cross_cluster): at "near" no
+		# physics step has run since the trigger, so the later waves still WAIT
+		# (negative age, frame -1) and are correctly not drawn yet. The old
+		# check compared the drawn count with ALL 11 tracers including those.
+		# Now: the drawn count equals EXACTLY the revealed one-shot items (no
+		# live layer in Crossfire), and every waiting line has appeared by "mid".
+		var revealed := 0
+		var waiting := 0
+		var shown := 0
 		for record: Dictionary in fx.call("transients"):
+			shown += 1 if int(record["frame"]) >= 0 else 0
 			if int(record["kind"]) == PixelArt.Kind.TRACER:
 				frame = maxi(frame, int(record["frame"]))
+				revealed += 1 if int(record["frame"]) >= 0 else 0
+				waiting += 1 if int(record["frame"]) < 0 and float(record["age"]) < 0.0 else 0
 		var on_screen := _count_on_screen(camera, tracers)
-		print("info: crossfire-%s tracers=%d on_screen=%d colour_frame=%d drawn=%d" % [String(moment[0]), tracers.size(), on_screen, frame,
-			int(fx.get("drawn_instances"))])
-		check(tracers.size() >= 6 and (fx.call("view_node") as Node3D).visible and int(fx.get("drawn_instances")) >= tracers.size(),
-			"crossfire-%s: the batched view draws every tracer (%d)" % [String(moment[0]), tracers.size()])
+		print("info: crossfire-%s tracers=%d revealed=%d waiting=%d on_screen=%d colour_frame=%d drawn=%d shown=%d live=%d" % [String(moment[0]),
+			tracers.size(), revealed, waiting, on_screen, frame, int(fx.get("drawn_instances")), shown, int(fx.call("live_count"))])
+		check(revealed >= 6 and revealed + waiting == tracers.size() and (fx.call("view_node") as Node3D).visible
+			and int(fx.call("live_count")) == 0 and int(fx.get("drawn_instances")) == shown
+			and (String(moment[0]) == "near" or waiting == 0),
+			"crossfire-%s: the batched view draws every revealed tracer (%d drawn of %d revealed items; %d lines still waiting for their stepped reveal)"
+			% [String(moment[0]), int(fx.get("drawn_instances")), shown, waiting])
 		check(on_screen > 0, "crossfire-%s: tracer lines project inside the camera view (%d)" % [String(moment[0]), on_screen])
 		check(frame > previous_frame, "crossfire-%s: the tracers stepped to a later colour frame (%d)" % [String(moment[0]), frame])
 		previous_frame = frame
@@ -344,12 +360,21 @@ func _dragon() -> void:
 	arena.player._perform_attack(Vector3.LEFT)
 	await physics(2)
 	paused = true
+	# G REVISION 1: the incendiary pellets are drawn by the Ultimate's pixel
+	# renderer as slim projectiles; the old round sphere / shell is hidden.
 	var shells := 0
+	var old_spheres := 0
+	var drawn_shots: Array = (arena.ultimates as Node).pixel_fx.call("dragon_shot_records")
+	for record: Dictionary in drawn_shots:
+		if _on_screen(camera, record["point"]):
+			shells += 1
 	for bullet: Node in (arena.bullets as Node).get_children():
 		var shell := bullet.get_node_or_null(^"FlameShell") as Node3D
-		if shell != null and shell.is_visible_in_tree() and _on_screen(camera, shell.global_position):
-			shells += 1
-	check(shells >= 3, "dragon-shells: flame-shelled pellets on screen (%d)" % shells)
+		var core := bullet.get_node_or_null(^"MeshInstance3D") as Node3D
+		if (shell != null and shell.is_visible_in_tree()) or (core != null and core.is_visible_in_tree() and bool(bullet.get("incendiary"))):
+			old_spheres += 1
+	check(shells >= 3 and old_spheres == 0, "dragon-shells: slim pixel incendiary projectiles on screen (%d); no old round sphere / shell drawn (%d)"
+		% [shells, old_spheres])
 	check(bool(arena.player.ultimate_incendiary), "the firing window owns the incendiary shot style")
 	await capture("dragon-shells")
 	paused = false
@@ -368,7 +393,9 @@ func _dragon() -> void:
 		visible_flames, flame_height, int(fx.call("live_count", PixelArt.Kind.FLAME))])
 	check(visible_flames >= 2 and int(fx.call("live_count", PixelArt.Kind.FLAME)) == flames.size(),
 		"dragon-burns: one drawn body flame per living burning target, on screen (%d)" % visible_flames)
-	check(flame_height >= 0.5 and flame_height <= 1.0, "dragon-burns: the flames are compact body flames (%.2f m quad)" % flame_height)
+	# G revision 1: the compact core flame is kept; the engulfing BLAZE tongues
+	# around the whole body are proven by tests/visual/g_revision1_visual.gd.
+	check(flame_height >= 0.5 and flame_height <= 1.0, "dragon-burns: the core body flame cell stays compact (%.2f m quad)" % flame_height)
 	check(int(dragon.get("primary_ignitions")) > 0, "real pellet collisions ignited primary targets")
 	check(int(dragon.get("spread_applied")) > 0, "immediate spread reached secondary targets")
 	await capture("dragon-burns")

@@ -85,7 +85,32 @@ extends "res://scripts/ultimates/effects/ultimate_effect.gd"
 #           radius and detached ember links to every neighbour it ignited (at
 #           most max_bursts live bursts; extra ones are counted and skipped,
 #           the damage is never skipped)
-#   Pellet shells still live in bullet.gd (unchanged).
+#   G REVISION 1 (user playtest: "the fireballs look unchanged")
+#   SHOT    the flash above is joined by a fan of gold spark streaks that
+#           steps outward (UltimatePixelFx.spawn_dragon_shot)
+#   PELLETS every REAL incendiary pellet of the window (on_shot_spawned, the
+#           CombatController sink) is handed to UltimatePixelFx.
+#           track_dragon_shot: a slim white-hot / gold / orange projectile
+#           with trailing embers, drawn at the bullet's LIVE position and never
+#           behind its real spawn point. The bullet hides its old round sphere,
+#           flame shell and particle trail (bullet.gd hand_over_presentation),
+#           so nothing is drawn twice. Motion, count, damage, ignition and
+#           spread are untouched; death bursts are unchanged.
+#   BODY FIRE (user request "the complete enemy models enflamed"; supersedes
+#           the compact chest flame as the whole burn look) every live burn
+#           keeps its core FLAME and adds PixelFx.BLAZE_TONGUES stepped BLAZE
+#           tongues laid out in the body's SCREEN silhouette (its REAL capsule
+#           seen by the live camera; PixelFx BODY FIRE LAYOUT): two foot tongues
+#           on the silhouette's lowest point, two stacked tongues straddling
+#           each edge from the flank to just above the head, a compact crown
+#           of two tongues with the core FLAME on the axis sunk into the head;
+#           the torso window between them stays free, so the model stays
+#           recognizable. Sizes follow the silhouette (walker S, tank M, boss
+#           L). PRIMARY orange with deep-red tips, INHERITED paler gold. Each
+#           quad is depth tested on the camera side of the capsule at its own
+#           lift, so walls still occlude. Hard cap: PixelFx.BODY_QUADS (9) per
+#           body, 32 burns x 9 = MAX_LIVE. Nothing here touches a burn, tick,
+#           spread or the death burst.
 # ---------------------------------------------------------------------------
 
 const APPLY_NEW := 1
@@ -99,7 +124,6 @@ const BURN_SFX := &"ultimate_burn"
 const BURST_SFX := &"ultimate_burn_burst"
 const SHOT_SFX := &"ultimate_dragon_shot"
 const FLAME_FPS := 10.0
-const FLAME_FOOT := 0.4
 
 var primary_tick: float = 0.0
 var inherited_tick: float = 0.0
@@ -113,6 +137,7 @@ var _death_snapshots: Dictionary = {}
 var _clock: float = 0.0
 var shot_flashes: int = 0
 # Diagnostics.
+var pellets_presented: int = 0
 var triggers_tracked: int = 0
 var untracked_hits: int = 0
 var trigger_cap_hits: int = 0
@@ -194,6 +219,17 @@ func on_trigger(origin: Vector3, aim: Vector3, payload: AttackPayload, _ctx: Ult
 	var targets: Array[int] = []
 	_triggers[payload.attack_id] = {"count": 0, "targets": targets, "order": _trigger_order}
 	triggers_tracked += 1
+
+
+func on_shot_spawned(bullet: Node3D, origin: Vector3, _direction: Vector3, payload: AttackPayload,
+		_ctx: UltimateContext) -> void:
+	# PRESENTATION ONLY (see G REVISION 1 PELLETS): an accepted incendiary
+	# pellet is drawn by the Ultimate renderer from its live bullet.
+	if not active or payload == null or not payload.incendiary or bullet == null or not is_instance_valid(bullet):
+		return
+	var fx := pixel()
+	if fx != null and fx.track_dragon_shot(bullet, origin):
+		pellets_presented += 1
 
 
 func on_direct_hit(enemy: Node3D, payload: AttackPayload, killed: bool, ctx: UltimateContext) -> void:
@@ -469,19 +505,35 @@ func _update_visuals() -> void:
 	if fx == null:
 		return
 	fx.begin_live()
+	# The live camera's foreshortening (PixelFx BODY FIRE LAYOUT): the fire is
+	# laid out in each body's SCREEN silhouette.
+	var upright := fx.view_upright()
 	for key: int in _burns.keys():
 		var enemy := live_enemy(key)
 		if enemy == null:
 			continue
 		var inherited := bool((_burns[key] as Dictionary)["inherited"])
 		var frame := posmod(floori(_clock * FLAME_FPS) + key, PixelArt.frame_count(PixelArt.Kind.FLAME))
-		# The flame's foot stays ON the body (FLAME_FOOT above the feet, on its
-		# axis); the quad is drawn on the camera side of THIS body's real capsule
-		# (PixelFx.body_front), never inside it, and stays depth tested.
 		var body := _body_size(enemy)
-		var front := PixelFx.body_front(body.x, body.y, FLAME_FOOT)
+		# The core flame crowns the head ON the body's axis (between the crown
+		# tongues, above the free torso window). Its quad is drawn on the camera
+		# side of THIS body's real capsule at its own lift (PixelFx.body_front)
+		# plus CORE_AHEAD, so it is never inside the body and always in front of
+		# the crown tongues; it stays depth tested.
+		var core_lift := PixelFx.blaze_core_lift(body.x, body.y, upright)
+		var front := PixelFx.body_front(body.x, body.y, core_lift)
 		fx.live_upright(PixelArt.Kind.FLAME, PixelArt.FLAME_INHERITED if inherited else PixelArt.FLAME_PRIMARY, frame,
-			enemy.global_position + Vector3.UP * FLAME_FOOT, maxf(PixelFx.FLAME_NUDGE, front.x), front.y)
+			enemy.global_position + Vector3.UP * core_lift, maxf(PixelFx.FLAME_NUDGE, front.x) + PixelFx.CORE_AHEAD, front.y)
+		# ENGULFING FIRE (see VISUALS BODY FIRE): BLAZE_TONGUES tongues around
+		# the same real capsule, each on the plane touching its camera side at
+		# the tongue's own lift and shifted sideways on screen.
+		var step := floori(_clock * FLAME_FPS)
+		for index in range(PixelFx.BLAZE_TONGUES):
+			var tongue := PixelFx.blaze_tongue(body.x, body.y, index, upright)
+			var place := PixelFx.body_front(body.x, body.y, tongue.y)
+			fx.live_upright(PixelArt.Kind.BLAZE, PixelArt.blaze_variant(int(tongue.z), inherited),
+				posmod(step + key + index * 3, PixelArt.frame_count(PixelArt.Kind.BLAZE)),
+				enemy.global_position + Vector3.UP * tongue.y, maxf(PixelFx.FLAME_NUDGE, place.x), place.y, tongue.x)
 
 
 static func _body_size(enemy: Node3D) -> Vector2:
@@ -558,15 +610,50 @@ func burst_visual_count() -> int:
 	return fx.transient_count(PixelArt.Kind.BURST) if fx != null else 0
 
 
+func _view_upright() -> float:
+	var fx := pixel()
+	return fx.view_upright() if fx != null else 1.0
+
+
 func flame_records() -> Array[Dictionary]:
 	# Tests and the visual fixture: one record per live burn that is drawn
-	# ({id, inherited, point}; point = the flame's foot on its enemy).
+	# ({id, inherited, point}; point = the core flame's foot on its enemy's axis).
 	var result: Array[Dictionary] = []
+	var upright := _view_upright()
 	for key: int in _burns.keys():
 		var enemy := live_enemy(key)
 		if enemy != null:
+			var body := _body_size(enemy)
 			result.append({"id": key, "inherited": bool((_burns[key] as Dictionary)["inherited"]),
-				"point": enemy.global_position + Vector3.UP * FLAME_FOOT})
+				"point": enemy.global_position + Vector3.UP * PixelFx.blaze_core_lift(body.x, body.y, upright)})
+	return result
+
+
+func blaze_records() -> Array[Dictionary]:
+	# Tests and the visual fixture: the ENGULFING fire of every drawn burn
+	# ({id, inherited, feet, radius, height, upright, core_lift, ticks_left,
+	# tongues: [{side, lift, size, foot_v, top_v}]}; lift = world lift of the
+	# tongue's foot, foot_v / top_v = its foot / top in SCREEN metres along the
+	# camera's up axis relative to the feet; upright = the live camera's
+	# view_upright()). Same layout and same order as _update_visuals;
+	# allocation here is test-only.
+	var result: Array[Dictionary] = []
+	var upright := _view_upright()
+	for key: int in _burns.keys():
+		var enemy := live_enemy(key)
+		if enemy == null:
+			continue
+		var body := _body_size(enemy)
+		var tongues: Array[Dictionary] = []
+		for index in range(PixelFx.BLAZE_TONGUES):
+			var tongue := PixelFx.blaze_tongue(body.x, body.y, index, upright)
+			var slot := PixelFx.blaze_slot(body.x, body.y, index, upright)
+			tongues.append({"side": tongue.x, "lift": tongue.y, "size": int(tongue.z), "foot_v": slot.y,
+				"top_v": slot.y + PixelArt.blaze_height(int(tongue.z))})
+		var burn: Dictionary = _burns[key]
+		result.append({"id": key, "inherited": bool(burn["inherited"]), "feet": enemy.global_position, "radius": body.x,
+			"height": body.y, "upright": upright, "core_lift": PixelFx.blaze_core_lift(body.x, body.y, upright),
+			"ticks_left": int(burn["ticks_left"]), "tongues": tongues})
 	return result
 
 
@@ -624,5 +711,6 @@ func snapshot() -> Dictionary:
 		"death_overflowed": death_overflowed, "secondary_deaths": secondary_deaths, "ledger_refusals": ledger_refusals,
 		"invalid_kills": invalid_kills, "bursts_shown": bursts_shown, "burst_visuals_skipped": burst_visuals_skipped,
 		"max_burns_seen": max_burns_seen, "max_spread_queries_step": max_spread_queries_step,
-		"max_queue_seen": max_queue_seen, "primary_tick": primary_tick, "inherited_tick": inherited_tick})
+		"max_queue_seen": max_queue_seen, "primary_tick": primary_tick, "inherited_tick": inherited_tick,
+		"pellets_presented": pellets_presented})
 	return data

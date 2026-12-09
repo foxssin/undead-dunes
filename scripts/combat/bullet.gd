@@ -38,7 +38,9 @@ extends Node3D
 #   halo        a gold ring added on the FIRST real redirect (any combination)
 #   shell       DRAGON BREATH (payload.incendiary): a translucent flame shell
 #               around the pellet and the FIRE trail (the trail channel is
-#               then owned by the shell; a later ricochet keeps the fire)
+#               then owned by the shell; a later ricochet keeps the fire). While
+#               Dragon Breath runs, its pixel renderer takes the pellet over
+#               (hand_over_presentation hides sphere, shell and trail)
 # The materials, ramps and the halo mesh are created once (static, lazily)
 # and never modified afterwards: no bullet ever recolours a shared resource,
 # and no per-bullet material is allocated. Recolouring is presentation only:
@@ -166,6 +168,12 @@ var pixel_style := false
 var scatter_style := false
 # true once resolve_instant() ran (see INSTANT RESOLUTION; diagnostics).
 var instant := false
+# true once an Ultimate renderer took over this pellet's look (Dragon Breath,
+# hand_over_presentation; presentation only).
+var ultimate_drawn := false
+# true once this instant pellet carried its unused hit to the aimed body
+# (carry_to, Crossfire aim carrier; at most once).
+var carried := false
 # The straight legs resolve_instant really flew, as point PAIRS: [start 0,
 # end 0, start 1, end 1 ...] (see INSTANT LEGS). Empty for every other bullet.
 var instant_legs := PackedVector3Array()
@@ -213,6 +221,24 @@ func configure(snapshot: AttackPayload, is_critical: bool) -> void:
 		if particles != null:
 			particles.emitting = false
 			particles.visible = false
+
+
+func hand_over_presentation() -> void:
+	# DRAGON BREATH (G revision 1): the run's UltimatePixelFx draws THIS
+	# incendiary pellet as a slim pixel projectile instead, so the round sphere,
+	# its flame shell and the particle trail are hidden (never drawn twice). The
+	# shared channel resources stay assigned; nothing here touches hit ids,
+	# budgets, motion or damage. Every other bullet never calls this.
+	ultimate_drawn = true
+	var core := get_node_or_null("MeshInstance3D") as MeshInstance3D
+	if core != null:
+		core.visible = false
+	if shell != null:
+		shell.visible = false
+	var particles := get_node_or_null("GPUParticles3D") as GPUParticles3D
+	if particles != null:
+		particles.emitting = false
+		particles.visible = false
 
 
 func arm_shrapnel(damage_share: float) -> void:
@@ -502,6 +528,26 @@ func resolve_instant(reach: float) -> Vector3:
 	_shrapnel_pending = false
 	queue_free()
 	return end
+
+
+func carry_to(target: Node3D, carried_direction: Vector3, point: Vector3) -> bool:
+	# CROSSFIRE AIM CARRIER (G revision 1; crossfire_effect.gd): a pellet that
+	# resolved instantly and struck NOTHING hands its one unused hit to the
+	# aimed body (the trigger's spread straddled it). It is THIS pellet's own
+	# _strike (payload damage, its crit roll, knockback, Heavy Impact, Powder
+	# Mark, note_direct_hit, PROJECTILE kind): never extra damage, at most once.
+	if not instant or carried or hit_count > 0 or target == null or not is_instance_valid(target) \
+			or not target.has_method("take_hit") or _hit_ids.has(target.get_instance_id()):
+		return false
+	if target.has_method("can_take_damage") and not bool(target.call("can_take_damage")):
+		return false
+	carried = true
+	var flat := Vector3(carried_direction.x, 0.0, carried_direction.z)
+	if flat.length_squared() > 0.000001:
+		direction = flat.normalized()
+	_strike(target)
+	_report_pixel(&"on_pixel_contact", point, false)
+	return true
 
 
 func _record_instant_leg(leg_start: Vector3, leg_end: Vector3) -> void:

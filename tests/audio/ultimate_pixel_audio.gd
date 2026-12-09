@@ -458,8 +458,12 @@ func _test_arena() -> void:
 	check(played(&"gun_shot") == after_sun and not Fixture.controller_of(sun).is_busy(), "Sun Lance: nothing sounds after the window (no sustain to stop)")
 	# CROSSFIRE: the normal shotgun report per trigger, nothing per layer / hit.
 	var cross: Node = await _arena(Catalog.CROSSFIRE, 5802)
-	for z: float in [-9.0, -6.0, 6.0, 9.0]:
-		Fixture.spawn(cross, TANK, Vector3(5.0, 0.0, z), 300.0)
+	# G REVISION 1 staging only (sound unchanged): an aimed TANK and four
+	# walkers ON its impact cluster's lines (the clusters replace the ladder).
+	var cross_aimed := Fixture.spawn(cross, TANK, Vector3(8.0, 0.0, 0.0), 300.0)
+	var cross_crowd := Fixture.cluster_crowd(8.0 - float(cross_aimed.call("get_body_radius")))
+	for index: int in [0, 5, 8, 10]:
+		Fixture.spawn(cross, Fixture.WALKER, cross_crowd[index], 300.0)
 	await physics(2)
 	quiet_audio()
 	var cross_ok: bool = await Fixture.activate(self, cross)

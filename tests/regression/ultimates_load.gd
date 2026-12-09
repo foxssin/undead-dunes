@@ -347,6 +347,11 @@ func _scenario(ultimate_id: StringName) -> void:
 	gi._on_keyboard_mouse_activity()
 
 
+func _cross_aim_sweeps() -> int:
+	var script := load("res://scripts/ultimates/effects/crossfire_effect.gd") as GDScript
+	return int(script.get_script_constant_map().get("MAX_AIM_SWEEPS", 8))
+
+
 func _budget(ultimate_id: StringName) -> Dictionary:
 	# Declared per-physics-step budgets (all NONZERO): "shapes"/"rays" are the
 	# shared EffectQueries helper's broadphase shape queries and world/LOS
@@ -358,9 +363,11 @@ func _budget(ultimate_id: StringName) -> Dictionary:
 		# beam ticks. One capsule sweep per live shot (at most max_live_shots,
 		# plus the lead sweep of the shots emitted in this step) and one world
 		# ray per emitted lance (at most max_volleys_per_step volleys).
+		# G revision 1: plus ONE muzzle ray (eye -> muzzle point) per volley.
 		var emitted := int(tuning.lances_per_volley) * int(tuning.max_volleys_per_step)
-		return {"shapes": int(tuning.max_live_shots) + emitted, "rays": emitted,
-			"effect": int(tuning.max_live_shots) + 2 * emitted}
+		var volleys := int(tuning.max_volleys_per_step)
+		return {"shapes": int(tuning.max_live_shots) + emitted, "rays": emitted + volleys,
+			"effect": int(tuning.max_live_shots) + 2 * emitted + volleys}
 	if ultimate_id == &"gravity_core":
 		# one cylinder per tick; one movement ray + one LOS ray per candidate
 		# Includes the initial cast's clipping ray in the first sampled step.
@@ -370,8 +377,12 @@ func _budget(ultimate_id: StringName) -> Dictionary:
 		# records. Per trigger one spine ray and two side rays per crossing
 		# layer through the shared helper (no shape query: the targets come
 		# from ONE bounded pass over the <= 240 live enemies).
-		var per_trigger := 1 + 2 * int(tuning.cross_layers)
-		return {"shapes": 1, "rays": per_trigger, "effect": per_trigger}
+		# G REVISION 1 (impact cluster): per trigger at most 3 helper rays per
+		# cluster line (centre reachability + both ends) and max_occlusion_rays
+		# line-of-sight rays; the effect also counts its own aim-ray sweeps (the
+		# snapshot at the first pellet, plus a re-cast if the trigger's aim differs).
+		var helper_rays := 3 * int(tuning.cross_layers) + int(tuning.max_occlusion_rays)
+		return {"shapes": 1, "rays": helper_rays, "effect": helper_rays + 2 * _cross_aim_sweeps()}
 	if ultimate_id == &"dragon_breath":
 		# at most 4 spread/death queries per step, LOS rays per tried candidate
 		# (immediate spreads read 8 candidates, death bursts 12)
@@ -416,10 +427,11 @@ func _scenario_specifics(ultimate_id: StringName, arena: Node, effect: RefCounte
 		check(int(effect.get("volleys_resolved")) == triggers, "exactly one supplemental volley per trigger (%d)" % int(effect.get("volleys_resolved")))
 		check(int(effect.get("layers_emitted")) + int(effect.get("layers_blocked")) == int(tuning.cross_layers) * triggers
 			and int(effect.get("side_rays")) == 2 * int(effect.get("layers_emitted")),
-			"six crossing layers per trigger (emitted + wall-blocked), two side rays per emitted layer")
+			"six cluster lines per trigger (emitted + wall-blocked), two end rays per emitted line")
+		var ray_cap := 3 * int(tuning.cross_layers) + int(tuning.max_occlusion_rays) + _cross_aim_sweeps()
 		check(int(effect.get("max_scan_seen")) > 0 and int(effect.get("max_scan_seen")) <= int(tuning.max_scan)
-			and int(effect.get("scans_truncated")) == 0 and int(effect.get("max_rays_trigger")) <= 1 + 2 * int(tuning.cross_layers),
-			"one bounded pass over the 240 live enemies and <= 13 world rays per trigger")
+			and int(effect.get("scans_truncated")) == 0 and int(effect.get("max_rays_trigger")) <= ray_cap,
+			"one bounded pass over the 240 live enemies and <= %d rays per trigger (max %d)" % [ray_cap, int(effect.get("max_rays_trigger"))])
 		check(int(effect.get("cross_hits")) > 0 and int(effect.get("max_group_hits")) <= int(tuning.max_hits_per_trigger),
 			"the crossing layers hit the crowd, at most 12 targets per trigger (max %d)" % int(effect.get("max_group_hits")))
 		check(float(effect.get("cross_damage")) <= float(triggers) * float(effect.call("trigger_budget")) + 0.001,

@@ -217,9 +217,17 @@ func _test_catalog() -> void:
 	# branch lattice is replaced by instant hitscan volleys (six perpendicular
 	# layers, no weapon range). Still valid and kept: 10 s, 0.3 D per target,
 	# 12 targets and the 3.6 D budget per trigger.
+	# G REVISION 1 (user clarification): the layers form ONE impact cluster of
+	# six finite crossing lines around the real aimed impact (12 m miss).
 	check(cross.duration == 10.0 and cross.hit_d == 0.3 and cross.max_hits_per_trigger == 12 and cross.cross_layers == 6
-		and cross.layer_first == 2.5 and cross.layer_spacing == 2.5 and cross.max_scan == 240,
-		"Crossfire hitscan numbers: 10 s, 6 crossing layers 2.5 m apart, 0.3 D x 12 targets, one <= 240 enemy pass")
+		and (cross.line_angles as Array).size() == 6 and (cross.line_offsets as Array).size() == 6
+		and float(cross.line_half_length) == 6.0 and float(cross.miss_distance) == 12.0 and cross.max_scan == 240
+		and not cross.has("layer_first") and not cross.has("layer_spacing"),
+		"Crossfire numbers: 10 s, a 6-line impact cluster (6 m half length, 12 m miss), 0.3 D x 12 targets, one <= 240 enemy pass")
+	var offsets_small := true
+	for offset: Variant in cross.line_offsets:
+		offsets_small = offsets_small and absf(float(offset)) <= 1.0
+	check(offsets_small, "every cluster line offset stays within 1 m of the impact")
 	check(is_equal_approx(float(cross.trigger_budget_d), float(cross.hit_d) * float(cross.max_hits_per_trigger)),
 		"the documented Crossfire trigger budget (3.6 D) equals 12 x 0.3 D")
 	check(not cross.has("carrier_range") and not cross.has("branch_range") and is_finite(float(cross.safe_reach))

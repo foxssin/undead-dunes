@@ -2874,8 +2874,8 @@ msgstr "Feuere einen langsamen, schweren Kern ab, der 7 Sekunden lang nahe Untot
 msgid "Crossfire"
 msgstr "Kreuzfeuer"
 
-msgid "For 10 seconds your shots strike instantly at any distance, and every shot adds crossing volleys that cut left and right across the whole battlefield. Walls stop them."
-msgstr "10 Sekunden lang treffen deine Schüsse sofort und auf jede Entfernung, und jeder Schuss fügt kreuzende Salven hinzu, die nach links und rechts über das ganze Schlachtfeld schneiden. Wände halten sie auf."
+msgid "For 10 seconds your shots strike instantly at any distance. Where an aimed shot hits, crossing shots burst through the crowd around it; a miss fizzles out. Walls stop them."
+msgstr "10 Sekunden lang treffen deine Schüsse sofort und auf jede Entfernung. Wo ein gezielter Schuss trifft, schneiden kreuzende Schüsse durch die Menge ringsum; ein Fehlschuss verpufft. Wände halten sie auf."
 
 msgid "Dragon Breath"
 msgstr "Drachenatem"
