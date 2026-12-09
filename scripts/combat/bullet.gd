@@ -74,6 +74,21 @@ extends Node3D
 # and is drawn by CombatController.scatter_fx; every REAL direct contact (after
 # its damage, pierce-through flagged) is reported once to skill_hooks
 # (on_scatter_contact). pixel_style keeps meaning "Gunslinger-owned" only.
+#
+# INSTANT RESOLUTION (Paket F; Crossfire, scripts/ultimates/effects/
+# crossfire_effect.gd): resolve_instant(reach) lets THIS bullet fly its whole
+# path in the physics step it was fired in. It is the same sweep as
+# _physics_process (same mask, hit ids, exclusions, _strike, Pierce before
+# Ricochet, MAX_TOTAL_HITS, pixel reports), only the segment is `reach` metres
+# long instead of speed x delta, and the bullet is freed at the end. Called
+# only by the running Crossfire effect; every other bullet never enters it
+# and _physics_process itself is unchanged.
+# INSTANT LEGS: resolve_instant also records the ACTUAL straight legs it flew
+# (instant_legs: start / end point pairs, at most MAX_INSTANT_LEGS legs). A
+# pierce stays on its leg; every REAL ricochet ends the leg at that impact and
+# starts the next one there. Presentation / diagnostics only (the Crossfire
+# tracers follow these legs instead of one false line from the muzzle to the
+# final end); nothing in the sweep reads it.
 @export var speed: float = 32.0
 @export var lifetime: float = 2.0
 
@@ -86,6 +101,8 @@ extends Node3D
 const MAX_TOTAL_HITS := 9
 # Ray sweeps per physics step (one per pierced enemy plus skipped corpses).
 const MAX_SWEEPS_PER_STEP := 12
+# resolve_instant flies at most MAX_TOTAL_HITS + 1 straight legs (see INSTANT LEGS).
+const MAX_INSTANT_LEGS := MAX_TOTAL_HITS + 1
 const CRIT_COLOR := Color(1.0, 0.62, 0.1)
 const RICOCHET_GOLD := Color(1.0, 0.84, 0.25)
 const HOT_TRAIL_LIFETIME := 0.24
@@ -147,6 +164,11 @@ var shrapnel_dropped := false
 var pixel_style := false
 # Scattergunner pixel style (see the header); frozen at configure().
 var scatter_style := false
+# true once resolve_instant() ran (see INSTANT RESOLUTION; diagnostics).
+var instant := false
+# The straight legs resolve_instant really flew, as point PAIRS: [start 0,
+# end 0, start 1, end 1 ...] (see INSTANT LEGS). Empty for every other bullet.
+var instant_legs := PackedVector3Array()
 
 
 func configure(snapshot: AttackPayload, is_critical: bool) -> void:
@@ -396,6 +418,103 @@ func _physics_process(delta: float) -> void:
 		return
 	# With no (further) collision, commit the movement calculated at the start.
 	global_position = next_position
+
+
+func resolve_instant(reach: float) -> Vector3:
+	# See INSTANT RESOLUTION. Returns the point where this bullet's path ended
+	# (its last impact, the wall that stopped it, or the far end of the ray).
+	# After a ricochet that point is the end of the LAST leg, not of a line from
+	# the muzzle: the real piecewise path is instant_legs (see INSTANT LEGS).
+	# SHRAPNEL: a selected pellet still drops its one shard at its first enemy
+	# contact; without any contact (and without a wall) the shard lands where
+	# the ORDINARY pellet's range would have ended.
+	var end := global_position
+	if instant or not is_inside_tree() or is_queued_for_deletion() or not is_finite(reach) or reach <= 0.0:
+		return end
+	instant = true
+	instant_legs.clear()
+	# The whole path is resolved here: this node never takes an ordinary
+	# flight step afterwards (it is freed at the end of the frame).
+	set_physics_process(false)
+	var ordinary_end := global_position + direction * maxf(speed * lifetime, 0.0)
+	var space := get_world_3d().direct_space_state
+	var from := global_position
+	var legs := 0
+	var contacts := 0
+	# One leg per straight flight; a real ricochet starts the next leg.
+	while legs <= MAX_TOTAL_HITS:
+		legs += 1
+		var leg_start := from
+		var target := from + direction * reach
+		var redirected_now := false
+		var stopped := false
+		var sweeps := 0
+		while sweeps < MAX_SWEEPS_PER_STEP:
+			sweeps += 1
+			var query := PhysicsRayQueryParameters3D.create(from, target, 1 | 4)
+			query.hit_from_inside = true
+			query.exclude = _excluded
+			var hit := space.intersect_ray(query)
+			if hit.is_empty():
+				break
+			var collider := hit["collider"] as Node
+			if collider == null or _hit_ids.has(collider.get_instance_id()) \
+					or (collider.has_method("can_take_damage") and not collider.can_take_damage()):
+				_excluded.append(hit["rid"])
+				continue
+			var impact: Vector3 = hit["position"]
+			end = impact
+			if not collider.has_method("take_hit"):
+				# A wall stops the bullet (and never leaves a shard).
+				_shrapnel_pending = false
+				stopped = true
+				break
+			_strike(collider)
+			contacts += 1
+			_report_pixel(&"on_pixel_contact", impact, pierce_left > 0 and hit_count < MAX_TOTAL_HITS)
+			_drop_shrapnel(impact)
+			_excluded.append(hit["rid"])
+			if hit_count >= MAX_TOTAL_HITS:
+				stopped = true
+				break
+			if pierce_left > 0:
+				pierce_left -= 1
+				chain_scale *= payload.pierce_damage_keep
+				from = impact
+				continue
+			if ricochet_left > 0 and _ricochet_from(impact):
+				from = global_position
+				redirected_now = true
+				break
+			stopped = true
+			break
+		if redirected_now:
+			# This leg really ended at the impact that redirected the bullet.
+			_record_instant_leg(leg_start, end)
+			continue
+		if not stopped:
+			# Nothing (more) on the line: the path leaves the live world.
+			end = target
+			if contacts == 0 and legs == 1:
+				_drop_shrapnel(ordinary_end)
+		_record_instant_leg(leg_start, end)
+		break
+	_shrapnel_pending = false
+	queue_free()
+	return end
+
+
+func _record_instant_leg(leg_start: Vector3, leg_end: Vector3) -> void:
+	# See INSTANT LEGS. Bounded; a leg beyond the bound is simply not recorded
+	# (the sweep itself never depends on this list).
+	if instant_legs.size() >= MAX_INSTANT_LEGS * 2:
+		return
+	instant_legs.append(leg_start)
+	instant_legs.append(leg_end)
+
+
+func instant_leg_count() -> int:
+	return instant_legs.size() >> 1
 
 
 func _strike(collider: Node) -> void:

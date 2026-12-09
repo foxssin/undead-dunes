@@ -17,6 +17,10 @@ extends Node
 #               mastery seconds published to the run's ProgressRun through
 #               the injected mastery sink)
 #   effect      one effect instance of the frozen loadout (effects/*.gd)
+#   pixel_fx    the ONE UltimatePixelFx of an EQUIPPED run (Paket F; a child
+#               of this node, created in setup(); a NONE run has none and sets
+#               no CombatController sink, so it behaves exactly as before).
+#               advance() steps its clock once per PLAYING physics step
 # DOES NOT OWN
 #   the flow (reads RunFlow only), kills/XP/drops (the Arena's ONE kill
 #   pipeline; effects deal Enemy.take_attributed_hit with ULTIMATE kinds),
@@ -50,6 +54,7 @@ const Charge := preload("res://scripts/ultimates/ultimate_charge.gd")
 const Activity := preload("res://scripts/ultimates/combat_activity.gd")
 const UltimateContext := preload("res://scripts/ultimates/ultimate_context.gd")
 const EffectBase := preload("res://scripts/ultimates/effects/ultimate_effect.gd")
+const PixelFx := preload("res://scripts/presentation/ultimate_pixel_fx.gd")
 const EFFECT_SCRIPTS := {
 	&"sun_lance": preload("res://scripts/ultimates/effects/sun_lance_effect.gd"),
 	&"gravity_core": preload("res://scripts/ultimates/effects/gravity_core_effect.gd"),
@@ -78,6 +83,7 @@ var charge := Charge.new()
 var activity := Activity.new()
 var effect: EffectBase = null
 var context := UltimateContext.new()
+var pixel_fx: PixelFx = null
 var closed := false
 var _mastery_sink: Callable = Callable()
 var _last_direct_hits: int = 0
@@ -116,6 +122,12 @@ func setup(run_flow: RunFlow, state: RunState, actor: Node3D, enemy_root: Node3D
 	if Catalog.has(frozen_loadout) and Catalog.character_of(frozen_loadout) == character_id:
 		loadout = frozen_loadout
 		effect = EFFECT_SCRIPTS[frozen_loadout].new()
+		# Paket F: the ONE presentation node of this equipped run.
+		pixel_fx = PixelFx.new()
+		pixel_fx.name = "UltimatePixelFx"
+		add_child(pixel_fx)
+		pixel_fx.setup(actor, loadout)
+		context.fx = pixel_fx
 	if actor.has_signal(&"ultimate_requested"):
 		actor.connect(&"ultimate_requested", request_activation)
 	if actor.has_signal(&"trigger_fired"):
@@ -125,6 +137,11 @@ func setup(run_flow: RunFlow, state: RunState, actor: Node3D, enemy_root: Node3D
 	if combat != null:
 		combat.direct_hit_sink = _on_direct_hit
 		_last_direct_hits = combat.mastery_direct_hits
+		if is_equipped():
+			# Presentation / Crossfire sinks (CombatController ULTIMATE
+			# PRESENTATION SINKS); never set for a run without an Ultimate.
+			combat.ultimate_shot_sink = _on_shot_spawned
+			combat.titan_swing_sink = _on_titan_swing
 
 
 func is_equipped() -> bool:
@@ -147,6 +164,10 @@ func advance(delta: float) -> void:
 	var active := is_active_combat()
 	activity.advance(delta, active)
 	_publish_mastery()
+	# The presentation's ONE clock (one-shot flipbooks age and end here even
+	# after their effect window closed; frozen whenever this step is).
+	if pixel_fx != null:
+		pixel_fx.advance(delta)
 	if is_busy():
 		effect.advance(delta, context)
 		if not effect.is_busy():
@@ -274,6 +295,19 @@ func _on_dash_step(from: Vector3, to: Vector3) -> void:
 		effect.on_dash_step(from, to, context)
 
 
+func _on_shot_spawned(bullet: Node3D, origin: Vector3, direction: Vector3, payload: AttackPayload) -> void:
+	# CombatController.ultimate_shot_sink: one ACCEPTED bullet / pellet.
+	if is_busy() and not closed:
+		effect.on_shot_spawned(bullet, origin, direction, payload, context)
+
+
+func _on_titan_swing(center: Vector3, direction: Vector3, reach: float, arc: float, whirlwind: bool) -> bool:
+	# CombatController.titan_swing_sink: true = the effect drew this swing.
+	if is_busy() and not closed:
+		return effect.on_titan_swing(center, direction, reach, arc, whirlwind, context)
+	return false
+
+
 # -------------------------------------------------------------- lifecycle --
 
 func cancel_for_travel() -> void:
@@ -298,9 +332,13 @@ func _exit_tree() -> void:
 	closed = true
 	if effect != null:
 		effect.cancel(context)
-	if combat != null and is_instance_valid(combat) and combat.direct_hit_sink.is_valid() \
-			and combat.direct_hit_sink.get_object() == self:
-		combat.direct_hit_sink = Callable()
+	if combat != null and is_instance_valid(combat):
+		if combat.direct_hit_sink.is_valid() and combat.direct_hit_sink.get_object() == self:
+			combat.direct_hit_sink = Callable()
+		if combat.ultimate_shot_sink.is_valid() and combat.ultimate_shot_sink.get_object() == self:
+			combat.ultimate_shot_sink = Callable()
+		if combat.titan_swing_sink.is_valid() and combat.titan_swing_sink.get_object() == self:
+			combat.titan_swing_sink = Callable()
 
 
 # ---------------------------------------------------------------- queries --
@@ -314,9 +352,11 @@ func hud_state() -> Dictionary:
 		"closed": closed}
 
 
-func owned_visuals() -> Array[MeshInstance3D]:
+func owned_visuals() -> Array[Node3D]:
+	# The presentation nodes that currently show something of the running
+	# effect (empty when idle; Paket F: batched views, not one node per record).
 	if effect == null:
-		var none: Array[MeshInstance3D] = []
+		var none: Array[Node3D] = []
 		return none
 	return effect.owned_visuals()
 

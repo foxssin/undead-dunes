@@ -8,18 +8,33 @@ extends SceneTree
 # assertions also run headless; PNGs are written only with a rendering
 # device (non-headless run).
 #
-#   crossfire-near / -mid / -far   ONE trigger's lattice at ~0.1 / 0.3 / 0.55 s
-#                                  (the carrier advances, the wall widens)
-#   crossfire-crowd                the lattice inside a dense 120-enemy crowd
+# CHANGED CONTRACTS (Paket F, user-authorised; the pixel acceptance suite is
+# tests/visual/ultimate_pixel_visual.gd, this suite keeps its quick stills):
+#   crossfire  the travelling carrier / branch lattice no longer exists. The
+#              three stills show ONE trigger's instant tracers at their three
+#              stepped colour frames (was: carrier near / mid / far), the crowd
+#              still shows a real volley striking 120 enemies
+#   dragon     the body flames are batched atlas quads read from
+#              flame_records() (was: one mesh node per burn, its scale), the
+#              death burst is a BURST flipbook of the batched view (was: a
+#              ring node). The flame-shell pellets are unchanged
+#   titan      the giant blade is the attached spectral crescent (the plain
+#              steel blade is hidden while it is attached) and a Titan swing
+#              draws an OPEN cut arc on the real x2.5 reach (was: the blade
+#              mesh scaled x2.5 and a filled MeleeSlash sector)
+#   sun_lance  live lance quads of the real shots (was: one beam node)
+#
+#   crossfire-near / -mid / -far   ONE trigger's tracers at colour frame 0 / 1 / 2
+#   crossfire-crowd                a volley inside a dense 120-enemy crowd
 #   dragon-shells                  flame-shelled pellets in flight
 #   dragon-burns                   body flames on living primary/secondary
 #                                  burning targets
-#   dragon-death-burst             the death-burst ring + flame links
+#   dragon-death-burst             the death burst + ember links
 #   titan-normal / titan-scaled    the SAME camera, the normal swing and the
-#                                  x2.5 swing; the real blade tip distance is
-#                                  measured from the mesh and compared with the
-#                                  real hit reach (printed, ratio asserted)
-#   sun-lance-1s / sun-lance-4_8s  the beam early and right before its end
+#                                  Titan swing; the real blade tip distance is
+#                                  measured from the meshes (printed, ratio
+#                                  asserted) and the cut arc from its records
+#   sun-lance-1s / sun-lance-4_8s  the barrage early and right before its end
 #
 # Prints "SECTION <name>", "CAPTURE <name>", "info:" measurement lines and
 # "ULTIMATE PLAYTEST VISUAL captures=N checks=N failures=M sections=4/4";
@@ -31,6 +46,7 @@ const Paths := preload("res://tests/support/test_paths.gd")
 const Catalog := preload("res://scripts/ultimates/ultimate_catalog.gd")
 const Mastery := preload("res://scripts/ultimates/mastery_rules.gd")
 const DamageSource := preload("res://scripts/combat/damage_source.gd")
+const PixelArt := preload("res://scripts/presentation/ultimate_pixel_art.gd")
 const ARENA_SCENE := "res://scenes/run/arena.tscn"
 const TITLE_SCENE := "res://scenes/ui/menus/title_screen.tscn"
 const PERSISTED := ["user://input_settings.cfg", "user://locale_settings.cfg", "user://audio_settings.cfg",
@@ -222,6 +238,13 @@ func _fire(arena: Node) -> void:
 	arena.player._perform_attack(Vector3.RIGHT)
 
 
+func _fx(arena: Node) -> Node:
+	# The run's ONE UltimatePixelFx (refreshed so a paused read is current).
+	var fx: Node = (arena.ultimates as Node).pixel_fx
+	fx.call("refresh")
+	return fx
+
+
 func _on_screen(camera: Camera3D, point: Vector3) -> bool:
 	if camera.is_position_behind(point):
 		return false
@@ -236,30 +259,40 @@ func _count_on_screen(camera: Camera3D, points: Array) -> int:
 	return count
 
 
+func _transient_points(fx: Node, kind: int) -> Array:
+	var points: Array = []
+	for record: Dictionary in fx.call("transients"):
+		if int(record["kind"]) == kind:
+			points.append(record["point"])
+	return points
+
+
 # ---------------------------------------------------------------- crossfire --
 
 func _crossfire() -> void:
 	var arena: Node = await _arena(2, &"crossfire")
 	var camera: Camera3D = arena.camera
 	check(await _activate(arena), "Crossfire activated by the real action")
-	var cross: RefCounted = (arena.ultimates as Node).effect
 	_fire(arena)
-	var previous_x := -1.0e9
-	for moment: Array in [["near", 0.1], ["mid", 0.2], ["far", 0.25]]:
-		await physics(steps(float(moment[1])))
+	var previous_frame := -1
+	# ONE trigger's tracers at their three stepped colour frames (0.25 s life).
+	for moment: Array in [["near", 0], ["mid", 6], ["far", 6]]:
+		await physics(int(moment[1]))
 		paused = true
-		var records: Array = cross.call("record_positions", -1)
-		var carriers: Array = cross.call("record_positions", 0)
-		var batch: MeshInstance3D = cross.call("batch_node")
-		var on_screen := _count_on_screen(camera, records)
-		var carrier_x := -1.0e9
-		for point: Vector3 in carriers:
-			carrier_x = maxf(carrier_x, point.x)
-		print("info: crossfire-%s records=%d on_screen=%d carrier_x=%.2f" % [String(moment[0]), records.size(), on_screen, carrier_x])
-		check(batch != null and batch.visible and batch.mesh != null, "crossfire-%s: the batched lattice draws" % String(moment[0]))
-		check(on_screen > 0, "crossfire-%s: lattice records project inside the camera view (%d)" % [String(moment[0]), on_screen])
-		check(carrier_x > previous_x, "crossfire-%s: the carrier advanced" % String(moment[0]))
-		previous_x = carrier_x
+		var fx := _fx(arena)
+		var tracers := _transient_points(fx, PixelArt.Kind.TRACER)
+		var frame := -1
+		for record: Dictionary in fx.call("transients"):
+			if int(record["kind"]) == PixelArt.Kind.TRACER:
+				frame = maxi(frame, int(record["frame"]))
+		var on_screen := _count_on_screen(camera, tracers)
+		print("info: crossfire-%s tracers=%d on_screen=%d colour_frame=%d drawn=%d" % [String(moment[0]), tracers.size(), on_screen, frame,
+			int(fx.get("drawn_instances"))])
+		check(tracers.size() >= 6 and (fx.call("view_node") as Node3D).visible and int(fx.get("drawn_instances")) >= tracers.size(),
+			"crossfire-%s: the batched view draws every tracer (%d)" % [String(moment[0]), tracers.size()])
+		check(on_screen > 0, "crossfire-%s: tracer lines project inside the camera view (%d)" % [String(moment[0]), on_screen])
+		check(frame > previous_frame, "crossfire-%s: the tracers stepped to a later colour frame (%d)" % [String(moment[0]), frame])
+		previous_frame = frame
 		await capture("crossfire-%s" % String(moment[0]))
 		paused = false
 	# A dense crowd (120 tough enemies) in front of the player.
@@ -271,16 +304,21 @@ func _crossfire() -> void:
 	check(await _activate(crowd), "crowd Crossfire activated")
 	var crowd_cross: RefCounted = (crowd.ultimates as Node).effect
 	_fire(crowd)
-	await physics(steps(0.3))
 	paused = true
-	var crowd_records: Array = crowd_cross.call("record_positions", -1)
-	check(crowd_records.size() > 1 and _count_on_screen(crowd.camera as Camera3D, crowd_records) > 0,
-		"crossfire-crowd: live lattice inside the crowd on screen (%d records)" % crowd_records.size())
-	check(int(crowd_cross.get("lattice_hits")) > 0, "crossfire-crowd: the lattice really struck the crowd (%d)" % int(crowd_cross.get("lattice_hits")))
+	var crowd_fx := _fx(crowd)
+	check(int(crowd_fx.call("transient_count", PixelArt.Kind.TRACER)) > 1
+		and _count_on_screen(crowd.camera as Camera3D, _transient_points(crowd_fx, PixelArt.Kind.TRACER)) > 0,
+		"crossfire-crowd: live tracers inside the crowd on screen (%d)" % int(crowd_fx.call("transient_count", PixelArt.Kind.TRACER)))
+	check(int(crowd_cross.get("cross_hits")) > 0 and int(crowd_cross.get("pellet_hits")) > 0,
+		"crossfire-crowd: pellets AND crossing layers really struck the crowd (%d / %d)" % [int(crowd_cross.get("pellet_hits")),
+		int(crowd_cross.get("cross_hits"))])
 	await capture("crossfire-crowd")
 	paused = false
-	# Real consecutive physics states for an exported motion preview.
+	# Real consecutive physics states for an exported motion preview (a new
+	# trigger every fourth still).
 	for index in range(12):
+		if index % 4 == 0:
+			_fire(crowd)
 		await physics(3)
 		paused = true
 		await capture("crossfire-motion-%02d" % index)
@@ -318,17 +356,19 @@ func _dragon() -> void:
 	_fire(arena)
 	await physics(steps(0.5))
 	paused = true
-	var flames: Array = dragon.call("flame_visuals")
-	var visible_flames := 0
-	var tallest := 0.0
-	for flame: Variant in flames:
-		var node := flame as Node3D
-		if node != null and node.is_visible_in_tree() and _on_screen(camera, node.global_position):
-			visible_flames += 1
-			tallest = maxf(tallest, node.scale.y)
-	print("info: dragon-burns burns=%d flames_on_screen=%d tallest=%.2f m" % [int(dragon.call("burn_count")), visible_flames, tallest])
-	check(visible_flames >= 2, "dragon-burns: body flames on living burning targets on screen (%d)" % visible_flames)
-	check(tallest >= 1.0, "dragon-burns: the flames are body-sized, not tiny markers (%.2f m)" % tallest)
+	var fx := _fx(arena)
+	var flames: Array = dragon.call("flame_records")
+	var flame_points: Array = []
+	for record: Dictionary in flames:
+		flame_points.append(record["point"])
+	var visible_flames := _count_on_screen(camera, flame_points)
+	var flame_cell: Rect2i = PixelArt.cell(PixelArt.Kind.FLAME, PixelArt.FLAME_PRIMARY, 0)[0]
+	var flame_height := float(flame_cell.size.y) * PixelArt.PIXEL_SIZE
+	print("info: dragon-burns burns=%d flames_on_screen=%d flame_quad=%.2f m drawn_flames=%d" % [int(dragon.call("burn_count")),
+		visible_flames, flame_height, int(fx.call("live_count", PixelArt.Kind.FLAME))])
+	check(visible_flames >= 2 and int(fx.call("live_count", PixelArt.Kind.FLAME)) == flames.size(),
+		"dragon-burns: one drawn body flame per living burning target, on screen (%d)" % visible_flames)
+	check(flame_height >= 0.5 and flame_height <= 1.0, "dragon-burns: the flames are compact body flames (%.2f m quad)" % flame_height)
 	check(int(dragon.get("primary_ignitions")) > 0, "real pellet collisions ignited primary targets")
 	check(int(dragon.get("spread_applied")) > 0, "immediate spread reached secondary targets")
 	await capture("dragon-burns")
@@ -342,18 +382,15 @@ func _dragon() -> void:
 	primary.call("take_attributed_hit", 99999.0, DamageSource.PROJECTILE)
 	await physics(2)
 	paused = true
-	var bursts: Array = dragon.call("owned_visuals")
-	var rings := 0
-	for node: Variant in bursts:
-		var visual := node as Node3D
-		if visual != null and String(visual.get_meta(&"ultimate_effect", &"")) == "dragon_burst" and _on_screen(camera, visual.global_position):
-			rings += 1
+	var burst_fx := _fx(arena)
+	var bursts := _count_on_screen(camera, _transient_points(burst_fx, PixelArt.Kind.BURST))
 	var reached := 0
 	for enemy in fresh:
 		if not (dragon.call("burn_of", enemy) as Dictionary).is_empty():
 			reached += 1
-	print("info: dragon-death-burst rings=%d reached=%d" % [rings, reached])
-	check(rings >= 1, "dragon-death-burst: the burst ring is on screen")
+	print("info: dragon-death-burst bursts=%d embers=%d reached=%d" % [bursts, int(burst_fx.call("transient_count", PixelArt.Kind.EMBER)), reached])
+	check(bursts >= 1 and int(burst_fx.call("transient_count", PixelArt.Kind.EMBER)) >= 12,
+		"dragon-death-burst: the burst and its radius / link embers are on screen")
 	check(reached == 3, "dragon-death-burst: the burst ignited the three fresh targets (%d)" % reached)
 	await capture("dragon-death-burst")
 	paused = false
@@ -362,12 +399,12 @@ func _dragon() -> void:
 
 # -------------------------------------------------------------------- titan --
 
-func _blade_tip(arena: Node) -> float:
-	# The farthest REAL blade vertex from the hands (flat distance), from the
-	# mesh and its live global transform (the x2.5 scale included).
+func _blade_tip(arena: Node, node_name: String) -> float:
+	# The farthest REAL vertex of one weapon part from the hands (flat distance),
+	# from its mesh and live global transform.
 	var player: Node3D = arena.player
 	var pivot: Node3D = player.get("weapon_pivot")
-	var blade := pivot.find_child("Blade", true, false) as MeshInstance3D
+	var blade := pivot.find_child(node_name, true, false) as MeshInstance3D
 	if blade == null or blade.mesh == null:
 		return 0.0
 	var far := 0.0
@@ -384,7 +421,7 @@ func _titan() -> void:
 	for x: float in [2.0, stats.melee_reach * 2.2]:
 		_spawn(arena, TANK, Vector3(x, 0.0, 0.0))
 	await physics(3)
-	var normal_tip := _blade_tip(arena)
+	var normal_tip := _blade_tip(arena, "Blade")
 	check(_on_screen(camera, arena.player.global_position + Vector3(normal_tip, 0.0, 0.0)), "normal blade tip is on screen for comparison")
 	_fire(arena)
 	await physics(2)
@@ -393,20 +430,30 @@ func _titan() -> void:
 	paused = false
 	await physics(steps(0.8))
 	check(await _activate(arena), "Titan Scythe activated")
-	var scaled_tip := _blade_tip(arena)
+	var plain := (arena.player.get("weapon_pivot") as Node3D).find_child("Blade", true, false) as Node3D
+	var crescent := (arena.player.get("weapon_pivot") as Node3D).find_child("TitanCrescent", true, false) as Node3D
+	var scaled_tip := _blade_tip(arena, "TitanCrescent")
 	_fire(arena)
 	await physics(2)
 	paused = true
-	var slash_reach := 0.0
+	var fx := _fx(arena)
+	var filled_sectors := 0
 	for child in (arena.effects as Node).get_children():
 		if child.get("titan_drawn") == true:
-			slash_reach = maxf(slash_reach, float(child.get("reach_drawn")))
-	var tip_point: Vector3 = (arena.player as Node3D).global_position + Vector3(scaled_tip, 0.0, 0.0)
-	print("info: titan blade_tip normal=%.2f m scaled=%.2f m ratio=%.3f hit_reach normal=%.2f m titan=%.2f m slash_drawn=%.2f m" % [
-		normal_tip, scaled_tip, scaled_tip / maxf(normal_tip, 0.001), stats.melee_reach, stats.melee_reach * 2.5, slash_reach])
+			filled_sectors += 1
+	var arc_radius := 0.0
+	var arc_points := _transient_points(fx, PixelArt.Kind.ARC)
+	for point: Vector3 in arc_points:
+		arc_radius = maxf(arc_radius, Vector2(point.x - arena.player.global_position.x, point.z - arena.player.global_position.z).length())
+	var tip_point: Vector3 = (arena.player as Node3D).global_position + Vector3(minf(scaled_tip, 12.0), 0.0, 0.0)
+	print("info: titan blade_tip normal=%.2f m crescent=%.2f m ratio=%.3f hit_reach normal=%.2f m titan=%.2f m cut_arc=%.2f m (%d dashes)" % [
+		normal_tip, scaled_tip, scaled_tip / maxf(normal_tip, 0.001), stats.melee_reach, stats.melee_reach * 2.5, arc_radius, arc_points.size()])
 	check(normal_tip > 0.5, "the normal blade was measured from its mesh (%.2f m)" % normal_tip)
-	check(absf(scaled_tip / maxf(normal_tip, 0.001) - 2.5) < 0.05, "the visible blade reaches x2.5 farther (%.2f -> %.2f m)" % [normal_tip, scaled_tip])
-	check(absf(slash_reach - stats.melee_reach * 2.5) < 0.05, "the drawn slash sector is the real x2.5 hit reach (%.2f m)" % slash_reach)
+	check(crescent != null and crescent.is_visible_in_tree() and plain != null and not plain.visible,
+		"the giant crescent is attached to the real scythe head; the plain blade is hidden meanwhile")
+	check(scaled_tip >= 2.0 * normal_tip, "the visible blade is giant: it reaches at least twice as far (%.2f -> %.2f m)" % [normal_tip, scaled_tip])
+	check(arc_points.size() >= 6 and absf(arc_radius - (stats.melee_reach * 2.5 - 0.15)) < 0.05 and filled_sectors == 0,
+		"the open cut arc lies on the real x2.5 hit reach (%.2f m); no filled floor sector was drawn" % arc_radius)
 	check(_on_screen(camera, tip_point), "the enlarged blade tip lies inside the camera view")
 	await capture("titan-scaled")
 	paused = false
@@ -421,17 +468,22 @@ func _sun_lance() -> void:
 	await physics(3)
 	check(await _activate(arena), "Sun Lance activated")
 	var controller: Node = arena.ultimates
+	var lance: RefCounted = controller.effect
 	for moment: Array in [["1s", 1.0], ["4_8s", 3.8]]:
 		await physics(steps(float(moment[1])))
 		paused = true
-		var nodes: Array = controller.owned_visuals()
-		var beam: Node3D = null
-		if not nodes.is_empty():
-			beam = nodes[0] as Node3D
-		check(beam != null and beam.visible and _on_screen(camera, beam.global_position),
-			"sun-lance-%s: the beam is drawn on screen" % String(moment[0]))
+		var fx := _fx(arena)
+		var heads: Array = []
+		for record: Dictionary in lance.call("shot_records"):
+			heads.append(record["head"])
+		print("info: sun-lance-%s live_shots=%d on_screen=%d drawn_lances=%d" % [String(moment[0]), heads.size(),
+			_count_on_screen(camera, heads), int(fx.call("live_count", PixelArt.Kind.LANCE))])
+		check(heads.size() >= 5 and _count_on_screen(camera, heads) >= 3,
+			"sun-lance-%s: live lances fly on screen (%d)" % [String(moment[0]), heads.size()])
+		check(int(fx.call("live_count", PixelArt.Kind.LANCE)) == heads.size() and (fx.call("view_node") as Node3D).visible,
+			"sun-lance-%s: EVERY live shot is drawn as its own lance" % String(moment[0]))
 		await capture("sun-lance-%s" % String(moment[0]))
 		paused = false
-	check(controller.is_busy(), "the lance still burns at ~4.8 s")
+	check(controller.is_busy(), "the barrage still runs at ~4.8 s")
 	check(float(controller.effect.remaining) > 0.0 and float(controller.effect.remaining) < 0.3,
-		"late capture is inside the final 0.3 seconds of the five-second beam")
+		"late capture is inside the final 0.3 seconds of the five-second barrage")

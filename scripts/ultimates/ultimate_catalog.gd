@@ -46,6 +46,24 @@ extends RefCounted
 #   Titan Scythe  reach AND model scale x2.5 (was x1.8)
 #   Last Harvest  3 dashes of 8 m (was 4 m) in 0.25 s each, Ultimate-owned
 #                 contact immunity for the WHOLE sequence
+#
+# PAKET F / ULTIMATE PIXEL 2026-12-08 (user-authorised mechanic revisions;
+# they SUPERSEDE the playtest values above where they differ; everything
+# else, including Gravity Core, Dragon Breath and Titan Scythe, is unchanged;
+# full contract: docs/ULTIMATE_PIXEL.md)
+#   Sun Lance     a 5 s steerable BARRAGE of real swept shots, independent of
+#                 Split Shot: 12 volleys/s x 5 lances = 60 shots/s in a +-20
+#                 degree fan, 90 m/s, 22 m. COORDINATOR PROTOTYPE DEFAULTS, not
+#                 user-calibrated. Per shot 40 D / (12 x 5 s) = 2/3 D; the
+#                 per-target ledger still caps the activation at 40 D
+#   Crossfire     the window makes every pellet of the weapon resolve at once
+#                 with no weapon range limit (PROJECTILE attribution kept),
+#                 and every accepted regular trigger adds ONE supplemental
+#                 hitscan volley of perpendicular crossing layers (at most
+#                 12 targets x 0.3 D = 3.6 D, each target once per trigger)
+#   Last Harvest  NINE dashes (was 3) of 8 m in 0.125 s each (was 0.25 s;
+#                 64 m/s), still 2 D per target and dash: a target cut by all
+#                 nine dashes takes up to 18 D (was 6 D)
 # ---------------------------------------------------------------------------
 
 const NONE := &""
@@ -79,7 +97,7 @@ const DEFINITIONS := {
 	SUN_LANCE: {
 		"character": &"gunslinger", "unlock": UNLOCK_BOSS, "sfx": &"ultimate_sun_lance",
 		"name": "Sun Lance",
-		"description": "For 5 seconds your pistol becomes a steerable beam of desert sunlight. Split Shot divides the beam; walls stop it.",
+		"description": "For 5 seconds your pistol pours out a steerable barrage of sun lances in a wide fan. Split Shot does not change it; walls stop the lances.",
 	},
 	GRAVITY_CORE: {
 		"character": &"gunslinger", "unlock": UNLOCK_MASTERY, "sfx": &"ultimate_gravity_core",
@@ -89,7 +107,7 @@ const DEFINITIONS := {
 	CROSSFIRE: {
 		"character": &"scattergunner", "unlock": UNLOCK_BOSS, "sfx": &"ultimate_crossfire",
 		"name": "Crossfire",
-		"description": "For 10 seconds every shot also launches a burning carrier that sprays pellets left and right as it flies: a wide lattice wall that sweeps forward. Walls stop it.",
+		"description": "For 10 seconds your shots strike instantly at any distance, and every shot adds crossing volleys that cut left and right across the whole battlefield. Walls stop them.",
 	},
 	DRAGON_BREATH: {
 		"character": &"scattergunner", "unlock": UNLOCK_MASTERY, "sfx": &"ultimate_dragon_breath",
@@ -104,7 +122,7 @@ const DEFINITIONS := {
 	LAST_HARVEST: {
 		"character": &"desert_reaper", "unlock": UNLOCK_MASTERY, "sfx": &"ultimate_last_harvest",
 		"name": "Last Harvest",
-		"description": "Three aimed 8-metre cutting dashes in a row, each carving a spectral lane through the horde. Nothing can hurt you until the last dash ends. Aim between the dashes.",
+		"description": "Nine aimed 8-metre cutting dashes in a row, each carving a spectral lane through the horde. Nothing can hurt you until the last dash ends. Aim between the dashes.",
 	},
 }
 
@@ -112,14 +130,30 @@ const DEFINITIONS := {
 # (metres), multiples of D, degrees.
 const TUNING := {
 	SUN_LANCE: {
-		"duration": 5.0, "tick": 0.1,
-		# The playtest keeps the ORIGINAL damage RATE (20 D over 2.5 s = 8 D
-		# per target and second) over the doubled window: at most 40 D per
-		# target over the whole effect, split evenly over 1 + Split Shot beams
-		# (each beam deals at most 40 D / beams per target; per tick
-		# 40 D / beams / 50 ticks = 0.8 D / beams, exactly as before).
-		"target_budget_d": 40.0, "range": 22.0, "max_beams": 7, "beam_radius": 0.45,
-		"max_targets_per_beam": 24, "max_ledger": 256,
+		# BARRAGE (Paket F; coordinator prototype defaults, NOT user-calibrated):
+		# volleys_per_second x lances_per_volley REAL swept shots per second in
+		# a fan of +-fan_half_angle degrees around the live aim, each flying
+		# lance_speed m/s for at most `range` metres. Independent of Split Shot.
+		# FAN PATTERN (deterministic, no RNG): lance j of volley v leaves at
+		#   -fan_half_angle + (j + fan_phases[v % size]) x (2 x half / lances)
+		# so consecutive volleys fill the fan instead of redrawing 5 fixed lines.
+		# DAMAGE: sun_lance_shot_d() = target_budget_d / (volleys_per_second x
+		# duration) = 2/3 D PER SHOT. target_budget_d (40 D) is the preserved
+		# PER-TARGET CEILING: the per-target ledger clamps every target there
+		# however many lines cross it. It is not a promised result: the fan
+		# phase shifts every volley's angles, so a target is not hit by every
+		# volley (one hit per volley would be the theoretical 8 D per second).
+		# Never multiplied by the lance count or by Split Shot.
+		# BOUNDS: at most max_live_shots records (expected ~15 at 90 m/s over
+		# 22 m), max_volleys_per_step catch-up volleys per physics step (a
+		# longer stall DROPS volleys, counted), max_hits_per_shot pierced
+		# targets per shot, max_candidates_per_shot per sweep query.
+		# cadence_cue_every: one throttled barrage report per N volleys (6 / s).
+		"duration": 5.0, "volleys_per_second": 12.0, "lances_per_volley": 5, "fan_half_angle": 20.0,
+		"fan_phases": [0.5, 0.125, 0.75, 0.375, 0.875, 0.25, 0.625, 0.0],
+		"lance_speed": 90.0, "range": 22.0, "target_budget_d": 40.0, "lance_radius": 0.3,
+		"max_hits_per_shot": 6, "max_candidates_per_shot": 10, "max_live_shots": 48,
+		"max_volleys_per_step": 3, "max_ledger": 256, "cadence_cue_every": 2,
 	},
 	GRAVITY_CORE: {
 		"duration": 7.0, "speed": 2.0, "radius": 4.0, "tick": 0.25, "tick_d": 0.5,
@@ -128,23 +162,28 @@ const TUNING := {
 	},
 	CROSSFIRE: {
 		"duration": 10.0,
-		# ONE lattice per accepted regular trigger (never per pellet, never
-		# for a Double Blast follow-up). A forward CARRIER flies along the aim
-		# and every emit_interval s emits ONE left and ONE right BRANCH
-		# (emissions times, the first right at launch). Branches move
-		# perpendicular at branch_speed while keeping branch_forward_keep of
-		# the carrier's forward speed, so the emitted pellets form a wide wall
-		# that advances with the carrier. Branches never emit (no recursion).
-		# Damage: hit_d x D per target hit, each target at most ONCE per
-		# trigger (lattice ledger), at most max_hits_per_trigger targets:
-		# trigger budget = 12 x 0.3 D = 3.6 D (D = the shotgun's TOTAL
-		# trigger budget). Pierce: a carrier damages up to carrier_pierce
-		# targets, a branch up to branch_pierce; the first wall stops a lane.
+		# HITSCAN VOLLEYS (Paket F; see crossfire_effect.gd). While the window
+		# runs every pellet the weapon spawns resolves its whole flight at
+		# once (the FORWARD hits; normal PROJECTILE damage and procs, never
+		# doubled), and every accepted regular trigger adds ONE supplemental
+		# ULTIMATE volley: cross_layers lines PERPENDICULAR to the aim through
+		# the points layer_first + k x layer_spacing metres ahead of the
+		# muzzle, each reaching to both sides.
+		# RANGE: no weapon range. A line ends at the first WORLD collider;
+		# otherwise it reaches past the farthest live target (reach_margin
+		# beyond it) and at least min_reach (so its tracer leaves the screen).
+		# safe_reach is only a float-safety ceiling of the ray length, far
+		# beyond any live actor; it is not a gameplay range.
+		# Damage: hit_d x D per target, each target at most ONCE per trigger,
+		# at most max_hits_per_trigger targets (nearest to the muzzle first):
+		# trigger budget = 12 x 0.3 D = 3.6 D (D = the shotgun's TOTAL trigger
+		# budget). max_scan bounds the one live-enemy pass of a trigger.
+		# PRESENTATION caps: max_forward_tracers per trigger, max_live_tracers
+		# and max_live_sparks in total (the oldest decoration is dropped).
 		"trigger_budget_d": 3.6, "hit_d": 0.3, "max_hits_per_trigger": 12,
-		"carrier_speed": 20.0, "carrier_range": 16.0, "carrier_pierce": 6,
-		"emissions": 8, "emit_interval": 0.05,
-		"branch_speed": 12.0, "branch_range": 5.0, "branch_forward_keep": 0.75, "branch_pierce": 2,
-		"max_live_records": 72, "max_spawns_per_step": 24, "max_sweeps": 3, "shot_height": 0.9,
+		"cross_layers": 6, "layer_first": 2.5, "layer_spacing": 2.5, "tracer_radius": 0.35,
+		"min_reach": 48.0, "reach_margin": 4.0, "safe_reach": 4096.0, "max_scan": 240,
+		"shot_height": 0.9, "max_forward_tracers": 12, "max_live_tracers": 72, "max_live_sparks": 28,
 	},
 	DRAGON_BREATH: {
 		"duration": 8.0, "ignites_per_trigger": 3, "burn_seconds": 3.0, "burn_tick": 0.5,
@@ -161,12 +200,46 @@ const TUNING := {
 	TITAN_SCYTHE: {
 		"duration": 18.0, "reach_mult": 2.5, "arc_mult": 1.35, "arc_cap": 300.0, "damage_mult": 1.25,
 		"weapon_scale": 2.5,
+		# Paket F (audio only): the pitch of the swing's ONE report while the
+		# modifier is set (a heavier, deeper swing; never a second cue).
+		"swing_pitch": 0.72,
 	},
 	LAST_HARVEST: {
-		"dashes": 3, "gap": 0.25, "dash_distance": 8.0, "dash_seconds": 0.25, "damage_d": 2.0,
+		# Paket F: NINE dashes of 8 m in 0.125 s each (64 m/s; was 3 x 0.25 s),
+		# the aim gap unchanged. damage_d stays 2 D per target and dash, so a
+		# target cut once by every dash takes up to dashes x damage_d = 18 D.
+		"dashes": 9, "gap": 0.25, "dash_distance": 8.0, "dash_seconds": 0.125, "damage_d": 2.0,
 		"max_targets_per_dash": 24, "cut_radius": 0.9,
 	},
 }
+
+# AUDIO (Paket F): NO new cue id. Besides its activation cue
+#   Sun Lance     requests the pistol's OWN report (WeaponDefinition.
+#                 attack_sound) once per cadence_cue_every volleys at
+#                 SUN_BARRAGE_PITCH, through that cue's existing "gun" group
+#                 policy: a throttled cadence, never a voice per shot
+#   Crossfire     keeps the normal shotgun report as its only per-trigger cue
+#   Titan Scythe  lowers the pitch of the swing's ONE report (swing_pitch in
+#                 the melee modifier); never a second cue
+#   Last Harvest  one cut cue per dash that really started
+const SUN_BARRAGE_PITCH := 1.25
+const SUN_BARRAGE_FALLBACK_SFX := &"gun_shot"
+
+
+static func sun_lance_shot_d() -> float:
+	# Damage of ONE Sun Lance shot in multiples of D (see TUNING[SUN_LANCE]).
+	var values: Dictionary = TUNING[SUN_LANCE]
+	return float(values["target_budget_d"]) / (float(values["volleys_per_second"]) * float(values["duration"]))
+
+
+static func sun_lance_angle(volley: int, lance: int) -> float:
+	# The deterministic fan angle (degrees, relative to the aim) of one lance.
+	var values: Dictionary = TUNING[SUN_LANCE]
+	var half := float(values["fan_half_angle"])
+	var lances := maxi(1, int(values["lances_per_volley"]))
+	var phases: Array = values["fan_phases"]
+	var phase := float(phases[posmod(volley, phases.size())]) if not phases.is_empty() else 0.5
+	return -half + (float(clampi(lance, 0, lances - 1)) + phase) * (2.0 * half / float(lances))
 
 
 static func ids() -> Array[StringName]:

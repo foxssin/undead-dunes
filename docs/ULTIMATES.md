@@ -14,13 +14,17 @@ One charge starts empty. It takes 90 active combat seconds, with 0.25 seconds of
 
 | Character | Boss-victory option | Mastery option |
 | --- | --- | --- |
-| Gunslinger | Sun Lance: 5 s of steerable beams at 8 D per target and second (at most 40 D per target); Split Shot divides that budget | Gravity Core: one moving orb, bounded area ticks and pull (unchanged) |
-| Scattergunner | Crossfire: one advancing lattice per regular trigger (a carrier emits 8 left/right branch pairs; at most 12 targets x 0.3 D per trigger) | Dragon Breath: 3 primary ignitions per trigger, immediate spread to 2, once-only death burst to 3 (fresh targets first); secondary burns never spread |
-| Desert Reaper | Titan Scythe: reach and model x2.5, arc x1.35, damage x1.25 | Last Harvest: three aimed 8 m cutting dashes with a Sand Step mutex and Ultimate-owned immunity for the whole sequence |
+| Gunslinger | Sun Lance: a 5 s steerable barrage of real shots (12 volleys/s x 5 lances, +-20 degrees, 90 m/s, 22 m), 2/3 D per shot, at most 40 D per target; independent of Split Shot | Gravity Core: one moving orb, bounded area ticks and pull (unchanged) |
+| Scattergunner | Crossfire: for 10 s every pellet resolves at once without a weapon range, and each regular trigger adds one hitscan volley of six perpendicular crossing layers (at most 12 targets x 0.3 D per trigger) | Dragon Breath: 3 primary ignitions per trigger, immediate spread to 2, once-only death burst to 3 (fresh targets first); secondary burns never spread |
+| Desert Reaper | Titan Scythe: reach and model x2.5, arc x1.35, damage x1.25 | Last Harvest: nine aimed 8 m cutting dashes of 0.125 s (2 D per target and dash, up to 18 D on one target) with a Sand Step mutex and Ultimate-owned immunity for the whole sequence |
 
-The playtest rework of 2026-12-07 (user-authorised) set these values; see
-`docs/ULTIMATE-PLAYTEST-REWORK-REPORT.md` for every number, the API and
-ownership decisions and the verification commands.
+The playtest rework of 2026-12-07 (user-authorised) set the earlier values; see
+`docs/ULTIMATE-PLAYTEST-REWORK-REPORT.md`. Paket F (2026-12-08, user-authorised)
+revised Sun Lance, Crossfire and Last Harvest as shown above and replaced the
+placeholder visuals of all six Ultimates with pixel art; every number, the
+range definition, the caps, the audio events and the changed files are in
+[Ultimate Pixel](ULTIMATE_PIXEL.md). The Sun Lance rate is a coordinator
+prototype default, not user-calibrated balance.
 
 Damage scale D is the whole normal trigger or swing budget at activation; for the shotgun it is the full volley, not one pellet. Effect damage is snapshotted. Derived Ultimate hits do not recursively trigger ordinary weapon death procs. A genuine Ultimate kill still uses the single accepted kill/XP/drop/achievement pipeline, but does not recharge itself or earn direct-kill mastery XP.
 
@@ -50,15 +54,15 @@ The existing profile schema stores counters, evidence sets and idempotent unlock
 
 Pause and modal choices freeze effect time and charge. Travel cancels active effects without a refund while retaining already earned charge progress. Secured finale, result and scene replacement close or free the controller. No stale damage or audio queue is replayed.
 
-Gravity Core offers velocity to the enemy's own next movement step. Each new step revokes unconsumed offers from the previous step, even if an actor did not move. Natural completion or cancellation also revokes outstanding offers, including targets replaced by the latest query. Elites receive reduced pull; bosses refuse displacement. Last Harvest releases its motion lock and owned trails at natural completion as well as cancellation.
+Gravity Core offers velocity to the enemy's own next movement step. Each new step revokes unconsumed offers from the previous step, even if an actor did not move. Natural completion or cancellation also revokes outstanding offers, including targets replaced by the latest query. Elites receive reduced pull; bosses refuse displacement. Gravity Core ticks carry the kind `ULTIMATE_FIELD` (every `ULTIMATE` rule; no per-target hit flash or hit sound). Last Harvest releases its motion lock and owned trails at natural completion as well as cancellation.
 
-Dragon Breath has at most 32 burn records and one bounded spread queue (24 entries, 4 resolved per step) shared by the immediate spread and the death burst. Each has its own once-only ledger. Death bursts hang off the Arena's accepted-kill pipeline (`UltimateController.on_kill_accepted`), so burn kills, kills by any other source and same-step lethal first hits all count, while removed or rejected deaths never burst. Inherited burns never spread again. During the window every trigger plays one `ultimate_dragon_shot` report instead of `shotgun_blast`, and its pellets wear flame shells. Both revert when the window ends. Crossfire records are bounded (72 live, 24 new per step, 3 ray sweeps each) and drawn as one batched mesh. Immune phases skip due damage while the burn ages normally. Expired ticks never replay when an enemy becomes targetable again. No deferred burn can hold recharge busy indefinitely through immunity.
+Dragon Breath has at most 32 burn records and one bounded spread queue (24 entries, 4 resolved per step) shared by the immediate spread and the death burst. Each has its own once-only ledger. Death bursts hang off the Arena's accepted-kill pipeline (`UltimateController.on_kill_accepted`), so burn kills, kills by any other source and same-step lethal first hits all count, while removed or rejected deaths never burst. Inherited burns never spread again. During the window every trigger plays one `ultimate_dragon_shot` report instead of `shotgun_blast`, and its pellets wear flame shells. Both revert when the window ends. Crossfire resolves each trigger at once (at most 13 world rays and one pass over the at most 240 live enemies) and keeps nothing in flight; its tracers are bounded decoration (72 live). Immune phases skip due damage while the burn ages normally. Expired ticks never replay when an enemy becomes targetable again. No deferred burn can hold recharge busy indefinitely through immunity.
 
 ## Verification
 
 See `tests/README.md` for native commands. Dedicated suites cover models, actual gameplay, six 240-actor load scenarios and rendered selection/HUD/effects. The load fixture separates ordinary-cadence weapon activity from an explicitly labelled 32-burn admission probe; the latter is boundary stress, not normal-run telemetry. Visual coverage includes 640x480 with five skills, three mutations and an equipped Ultimate. PCM validation includes all `ultimate_*` recipes.
 
-Counts and images establish functional bounds and layout, not final balance or rendered FPS. Current meshes and translations are prototype presentation for later art and playtest refinement.
+Counts and images establish functional bounds and layout, not final balance or rendered FPS. The pixel presentation of the six Ultimates (one batched atlas view per equipped run) is described in [Ultimate Pixel](ULTIMATE_PIXEL.md); translations remain prototype text for later refinement.
 
 
 ## Loadout and Mastery dialog

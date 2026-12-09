@@ -22,15 +22,30 @@ extends RefCounted
 #   on_kill_accepted(enemy, ctx)                  an ACCEPTED kill of the
 #                                                 Arena's ONE pipeline (after
 #                                                 its dedupe; any kind/source)
+#   on_shot_spawned(bullet, origin, direction,    an ACCEPTED bullet / pellet
+#       payload, ctx)                             right after it entered the
+#                                                 tree (CombatController.
+#                                                 spawn_bullet; Crossfire
+#                                                 resolves it at once)
+#   on_titan_swing(center, direction, reach,      a Titan Scythe swing with its
+#       arc, whirlwind, ctx) -> bool              REAL enlarged shape; true =
+#                                                 the effect drew it (no legacy
+#                                                 MeleeSlash sector)
 # Effects store enemy INSTANCE IDS only (never node references across steps)
 # and bound every ledger, query and visual explicitly.
+#
+# PRESENTATION (Paket F): effects never own a node. They feed the run's ONE
+# UltimatePixelFx (ctx.pixel(); scripts/presentation/ultimate_pixel_fx.gd)
+# with their real records; _clear_visuals() empties it. owned_visuals() lists
+# the nodes that currently show something of this effect.
 # ---------------------------------------------------------------------------
 
 const Catalog := preload("res://scripts/ultimates/ultimate_catalog.gd")
-const Visuals := preload("res://scripts/ultimates/ultimate_visuals.gd")
 const DamageSource := preload("res://scripts/combat/damage_source.gd")
 const EffectQueries := preload("res://scripts/combat/effect_queries.gd")
 const UltimateContext := preload("res://scripts/ultimates/ultimate_context.gd")
+const PixelFx := preload("res://scripts/presentation/ultimate_pixel_fx.gd")
+const PixelArt := preload("res://scripts/presentation/ultimate_pixel_art.gd")
 
 const MAX_VERTICAL_GAP := 1.5
 const EYE_HEIGHT := 0.9
@@ -40,7 +55,8 @@ var tuning: Dictionary = {}
 var active := false
 var remaining: float = 0.0
 var reference_damage: float = 0.0
-var _order: int = 0
+# The presentation this effect feeds (set at begin; never a gameplay input).
+var _fx: PixelFx = null
 # Diagnostics shared by every effect.
 var activations: int = 0
 var cancels: int = 0
@@ -62,6 +78,7 @@ func begin(ctx: UltimateContext) -> void:
 	activations += 1
 	reference_damage = maxf(0.0, ctx.reference_damage)
 	remaining = Catalog.duration(id)
+	_fx = ctx.pixel()
 
 
 func advance(_delta: float, _ctx: UltimateContext) -> void:
@@ -104,23 +121,38 @@ func on_kill_accepted(_enemy: Node3D, _ctx: UltimateContext) -> void:
 	pass
 
 
-func owned_visuals() -> Array[MeshInstance3D]:
-	var none: Array[MeshInstance3D] = []
-	return none
+func on_shot_spawned(_bullet: Node3D, _origin: Vector3, _direction: Vector3, _payload: AttackPayload,
+		_ctx: UltimateContext) -> void:
+	pass
+
+
+func on_titan_swing(_center: Vector3, _direction: Vector3, _reach: float, _arc: float, _whirlwind: bool,
+		_ctx: UltimateContext) -> bool:
+	return false
+
+
+func pixel() -> PixelFx:
+	# The live presentation node, or null (model tests, a freed scene).
+	return _fx if _fx != null and is_instance_valid(_fx) and not _fx.is_queued_for_deletion() else null
+
+
+func owned_visuals() -> Array[Node3D]:
+	var fx := pixel()
+	if fx == null or not is_busy():
+		var none: Array[Node3D] = []
+		return none
+	return fx.visual_nodes()
 
 
 func _clear_visuals() -> void:
-	pass
+	var fx := pixel()
+	if fx != null:
+		fx.clear()
 
 
 func snapshot() -> Dictionary:
 	return {"id": id, "active": active, "remaining": remaining, "reference_damage": reference_damage,
 		"activations": activations, "cancels": cancels, "completions": completions, "queries": queries_issued}
-
-
-func _next_order() -> int:
-	_order += 1
-	return _order
 
 
 static func live_enemy(instance_id: int) -> Node3D:
@@ -135,9 +167,9 @@ static func usable(enemy: Node3D, floor_y: float) -> bool:
 	return EffectQueries.usable_target(enemy, floor_y, MAX_VERTICAL_GAP)
 
 
-static func collect_visuals(nodes: Array) -> Array[MeshInstance3D]:
-	var result: Array[MeshInstance3D] = []
-	for node: Variant in nodes:
-		if Visuals.alive(node):
-			result.append(node as MeshInstance3D)
-	return result
+static func body_radius(enemy: Node3D) -> float:
+	return float(enemy.call("get_body_radius")) if enemy.has_method("get_body_radius") else 0.4
+
+
+static func flat_distance(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()

@@ -2862,8 +2862,8 @@ msgstr "Zamach żniwiarza: GOTOWY (+{percent}%)"
 msgid "Sun Lance"
 msgstr "Słoneczna lanca"
 
-msgid "For 5 seconds your pistol becomes a steerable beam of desert sunlight. Split Shot divides the beam; walls stop it."
-msgstr "Przez 5 sekund twój pistolet staje się sterowalną wiązką pustynnego słońca. Rozdzielony strzał dzieli wiązkę; ściany ją zatrzymują."
+msgid "For 5 seconds your pistol pours out a steerable barrage of sun lances in a wide fan. Split Shot does not change it; walls stop the lances."
+msgstr "Przez 5 sekund twój pistolet zasypuje wrogów sterowalną nawałą słonecznych lanc w szerokim wachlarzu. Rozdzielony strzał niczego w niej nie zmienia; ściany zatrzymują lance."
 
 msgid "Gravity Core"
 msgstr "Rdzeń grawitacji"
@@ -2874,8 +2874,8 @@ msgstr "Wystrzel jeden wolny, ciężki rdzeń, który przez 7 sekund przyciąga 
 msgid "Crossfire"
 msgstr "Ogień krzyżowy"
 
-msgid "For 10 seconds every shot also launches a burning carrier that sprays pellets left and right as it flies: a wide lattice wall that sweeps forward. Walls stop it."
-msgstr "Przez 10 sekund każdy strzał wystrzeliwuje też płonący nośnik, który w locie rozsiewa śrut w lewo i w prawo: szeroką ścianę kratownicy sunącą do przodu. Ściany ją zatrzymują."
+msgid "For 10 seconds your shots strike instantly at any distance, and every shot adds crossing volleys that cut left and right across the whole battlefield. Walls stop them."
+msgstr "Przez 10 sekund twoje strzały trafiają natychmiast i na każdą odległość, a każdy strzał dodaje krzyżujące się salwy, które tną w lewo i w prawo przez całe pole bitwy. Ściany je zatrzymują."
 
 msgid "Dragon Breath"
 msgstr "Smoczy oddech"
@@ -2892,8 +2892,8 @@ msgstr "Przez 18 sekund twoja kosa rośnie do ogromnych rozmiarów: większy zas
 msgid "Last Harvest"
 msgstr "Ostatnie żniwo"
 
-msgid "Three aimed 8-metre cutting dashes in a row, each carving a spectral lane through the horde. Nothing can hurt you until the last dash ends. Aim between the dashes."
-msgstr "Trzy wycelowane tnące zrywy po 8 metrów z rzędu, każdy wycina widmową przecinkę przez hordę. Dopóki nie skończy się ostatni zryw, nic nie może cię zranić. Celuj na nowo między zrywami."
+msgid "Nine aimed 8-metre cutting dashes in a row, each carving a spectral lane through the horde. Nothing can hurt you until the last dash ends. Aim between the dashes."
+msgstr "Dziewięć wycelowanych tnących zrywów po 8 metrów z rzędu, każdy wycina widmową przecinkę przez hordę. Dopóki nie skończy się ostatni zryw, nic nie może cię zranić. Celuj na nowo między zrywami."
 
 msgid "Ultimate"
 msgstr "Umiejętność ostateczna"

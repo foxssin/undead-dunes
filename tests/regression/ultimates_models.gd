@@ -190,23 +190,41 @@ func _test_catalog() -> void:
 	check(Catalog.CHARGE_SECONDS == 90.0 and Catalog.KILL_CHARGE_SECONDS == 0.25 and Catalog.KILL_CHARGE_CAP_SECONDS == 30.0,
 		"charge numbers: 90 s, +0.25 s per kill, 30 s cap")
 	# The prototype numbers of Umsetzung-v1 (coordinator starting values).
+	# CHANGED CONTRACT (Paket F, user-authorised): Sun Lance is a barrage of
+	# real shots (12 volleys/s x 5 lances, +-20 degrees, 90 m/s) instead of
+	# 0.1 s beam ticks. Still valid and kept: 5 s, 40 D per target, 22 m, and
+	# ONE lance line still deals the former 8 D per target and second.
 	var sun := Catalog.tuning(&"sun_lance")
-	check(sun.duration == 5.0 and sun.tick == 0.1 and sun.target_budget_d == 40.0 and sun.range == 22.0,
-		"Sun Lance numbers (playtest rework: 5 s, 40 D per target)")
-	check(is_equal_approx(float(sun.target_budget_d) / float(sun.duration), 20.0 / 2.5),
-		"Sun Lance keeps the ORIGINAL damage rate of 8 D per target and second")
+	check(sun.duration == 5.0 and sun.target_budget_d == 40.0 and sun.range == 22.0 and sun.volleys_per_second == 12.0
+		and sun.lances_per_volley == 5 and sun.fan_half_angle == 20.0 and sun.lance_speed == 90.0,
+		"Sun Lance numbers (Paket F: 5 s, 12 x 5 shots/s, +-20 degrees, 90 m/s, 22 m, 40 D per target)")
+	check(is_equal_approx(float(sun.target_budget_d) / float(sun.duration), 20.0 / 2.5)
+		and is_equal_approx(Catalog.sun_lance_shot_d() * float(sun.volleys_per_second), 8.0),
+		"Sun Lance keeps the ORIGINAL damage rate of 8 D per target and second on one lance line (2/3 D per shot)")
+	var fan_ok := not sun.has("max_beams") and not sun.has("tick")
+	for volley in range(16):
+		for lance in range(5):
+			var angle := Catalog.sun_lance_angle(volley, lance)
+			fan_ok = fan_ok and angle >= -20.0 - 0.0001 and angle <= 20.0 + 0.0001 \
+				and is_equal_approx(angle, Catalog.sun_lance_angle(volley + 8, lance))
+	check(fan_ok, "the Sun Lance fan is a deterministic pattern inside +-20 degrees; no Split Shot beam count remains")
 	var core := Catalog.tuning(&"gravity_core")
 	check(core.duration == 7.0 and core.speed == 2.0 and core.radius == 4.0 and core.tick == 0.25 and core.tick_d == 0.5
 		and core.max_targets == 16 and core.pull_speed == 3.0 and core.elite_pull_factor == 0.25 and core.boss_pull_factor == 0.0,
 		"Gravity Core numbers")
 	var cross := Catalog.tuning(&"crossfire")
-	check(cross.duration == 10.0 and cross.hit_d == 0.3 and cross.max_hits_per_trigger == 12 and cross.emissions == 8
-		and cross.emit_interval == 0.05 and cross.max_live_records == 72 and cross.max_spawns_per_step == 24,
-		"Crossfire lattice numbers: 10 s, 8 emissions per 0.05 s, 0.3 D x 12 targets, 72 live / 24 per step")
+	# CHANGED CONTRACT (Paket F, user-authorised): the travelling carrier /
+	# branch lattice is replaced by instant hitscan volleys (six perpendicular
+	# layers, no weapon range). Still valid and kept: 10 s, 0.3 D per target,
+	# 12 targets and the 3.6 D budget per trigger.
+	check(cross.duration == 10.0 and cross.hit_d == 0.3 and cross.max_hits_per_trigger == 12 and cross.cross_layers == 6
+		and cross.layer_first == 2.5 and cross.layer_spacing == 2.5 and cross.max_scan == 240,
+		"Crossfire hitscan numbers: 10 s, 6 crossing layers 2.5 m apart, 0.3 D x 12 targets, one <= 240 enemy pass")
 	check(is_equal_approx(float(cross.trigger_budget_d), float(cross.hit_d) * float(cross.max_hits_per_trigger)),
 		"the documented Crossfire trigger budget (3.6 D) equals 12 x 0.3 D")
-	check(float(cross.branch_speed) * float(cross.emissions) * float(cross.emit_interval) > 0.0
-		and float(cross.branch_range) >= 4.0 and float(cross.carrier_range) >= 12.0, "a broad (>= 8 m) and long lattice")
+	check(not cross.has("carrier_range") and not cross.has("branch_range") and is_finite(float(cross.safe_reach))
+		and float(cross.safe_reach) >= 1000.0 and float(cross.min_reach) > 28.0,
+		"no finite weapon range remains: only a finite float-safety ceiling far beyond the old 16 / 22 / 28 m reaches")
 	var dragon := Catalog.tuning(&"dragon_breath")
 	check(dragon.duration == 8.0 and dragon.ignites_per_trigger == 3 and dragon.burn_seconds == 3.0 and dragon.burn_tick == 0.5
 		and dragon.burn_tick_d == 0.15 and dragon.spread_targets == 2 and dragon.spread_radius == 2.5
@@ -217,12 +235,18 @@ func _test_catalog() -> void:
 	check(titan.duration == 18.0 and titan.reach_mult == 2.5 and titan.weapon_scale == 2.5 and titan.arc_mult == 1.35
 		and titan.arc_cap == 300.0 and titan.damage_mult == 1.25, "Titan Scythe numbers (reach AND model x2.5)")
 	var harvest := Catalog.tuning(&"last_harvest")
-	check(harvest.dashes == 3 and harvest.gap == 0.25 and harvest.dash_distance == 8.0 and harvest.dash_seconds == 0.25
-		and harvest.damage_d == 2.0 and harvest.max_targets_per_dash == 24, "Last Harvest numbers (8 m dashes)")
-	check(is_equal_approx(Catalog.duration(&"last_harvest"), 3.0 * 0.25 + 2.0 * 0.25), "Last Harvest sequence length 1.25 s")
+	# CHANGED CONTRACT (Paket F, user-authorised): NINE dashes of 0.125 s
+	# (was three of 0.25 s). Still valid and kept: 8 m, the 0.25 s gap, 2 D
+	# per target and dash, 24 targets per dash.
+	check(harvest.dashes == 9 and harvest.gap == 0.25 and harvest.dash_distance == 8.0 and harvest.dash_seconds == 0.125
+		and harvest.damage_d == 2.0 and harvest.max_targets_per_dash == 24, "Last Harvest numbers (nine 8 m dashes at 64 m/s)")
+	check(is_equal_approx(Catalog.duration(&"last_harvest"), 9.0 * 0.125 + 8.0 * 0.25), "Last Harvest sequence length 3.125 s")
+	check(is_equal_approx(float(harvest.dashes) * float(harvest.damage_d), 18.0),
+		"the changed per-target maximum is explicit: nine dashes x 2 D = 18 D (never divided back down)")
 	# The numbers named in player-facing texts agree with TUNING.
 	check(Catalog.description(&"sun_lance").contains("5 seconds") and Catalog.description(&"crossfire").contains("10 seconds")
-		and Catalog.description(&"dragon_breath").contains("three") and Catalog.description(&"last_harvest").contains("8-metre"),
+		and Catalog.description(&"dragon_breath").contains("three") and Catalog.description(&"last_harvest").contains("8-metre")
+		and Catalog.description(&"last_harvest").begins_with("Nine"),
 		"descriptions name the actual duration / counts / dash length")
 	# A copy never aliases the shared table.
 	sun["duration"] = 99.0

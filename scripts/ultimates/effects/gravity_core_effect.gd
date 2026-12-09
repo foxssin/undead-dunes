@@ -15,7 +15,17 @@ extends "res://scripts/ultimates/effects/ultimate_effect.gd"
 #     exactly like a body shove: one motion per enemy and physics step, walls
 #     and collisions resolved by the existing integration (no tunnelling, no
 #     second competing move). It never overshoots the core.
-# Damage kind ULTIMATE; nothing here applies knockback, bleed or any proc.
+# Damage: ULTIMATE semantics through the kind ULTIMATE_FIELD (Paket F): the
+# same damage, kill and proc rules as ULTIMATE, but the struck enemy shows no
+# white hit flash and requests no hit sound per tick (DamageSource
+# ULTIMATE_FIELD; scoped to this source only), so a pulled cluster stays
+# legible. Nothing here applies knockback, bleed or any proc.
+#
+# VISUALS (Paket F; UltimatePixelFx.show_gravity, presentation only): a small
+# near-black 20 x 20 pixel core with a stepped violet rim at core_height, an
+# OPEN hairline outline of the true `radius` (bare sand inside, no floor disc)
+# and dust motes on inward spirals. Rules, duration, radius, pull and the boss
+# immunity are unchanged.
 # ---------------------------------------------------------------------------
 
 var core_position := Vector3.ZERO
@@ -25,8 +35,6 @@ var blocked := false
 var tick_timer: float = 0.0
 var _pull_ids: Array[int] = []
 var _offered_pull_ids: Array[int] = []
-var _core_node: MeshInstance3D = null
-var _ring_node: MeshInstance3D = null
 # Diagnostics.
 var ticks_done: int = 0
 var tick_hits: int = 0
@@ -60,8 +68,6 @@ func begin(ctx: UltimateContext) -> void:
 		start = feet
 		blocked = true
 	core_position = Vector3(start.x, floor_y, start.z)
-	_core_node = Visuals.make(ctx.effects, Visuals.KIND_CORE, Visuals.KIND_CORE, _next_order())
-	_ring_node = Visuals.make(ctx.effects, Visuals.KIND_CORE_RING, Visuals.KIND_CORE_RING, _next_order())
 	_update_visuals()
 	ctx.play(Catalog.sfx(id))
 
@@ -161,7 +167,7 @@ func _tick(ctx: UltimateContext) -> void:
 			continue
 		hits += 1
 		tick_hits += 1
-		var killed := ctx.strike(enemy, float(tuning["tick_d"]) * reference_damage, DamageSource.ULTIMATE)
+		var killed := ctx.strike(enemy, float(tuning["tick_d"]) * reference_damage, DamageSource.ULTIMATE_FIELD)
 		if not killed:
 			_pull_ids.append(int(entry["key"]))
 		if not ctx.is_live():
@@ -178,13 +184,12 @@ func _nearer(a: Dictionary, b: Dictionary) -> bool:
 
 
 func _update_visuals() -> void:
-	var height := float(tuning["core_height"])
-	if Visuals.alive(_core_node):
-		_core_node.global_position = core_position + Vector3.UP * height
-	if Visuals.alive(_ring_node):
-		var radius := float(tuning["radius"])
-		_ring_node.global_position = core_position + Vector3.UP * 0.06
-		_ring_node.scale = Vector3(radius, 1.0, radius)
+	# The core, the open outline of the TRUE radius and the inward motes, all
+	# from the effect's own clock (see VISUALS).
+	var fx := pixel()
+	if fx != null and active:
+		fx.show_gravity(core_position, float(tuning["core_height"]), float(tuning["radius"]),
+			float(tuning["duration"]) - remaining)
 
 
 func pull_targets() -> Array[int]:
@@ -213,17 +218,6 @@ func _clear_pulls() -> void:
 			enemy.set("ultimate_pull_velocity", Vector3.ZERO)
 	_pull_ids.clear()
 	_offered_pull_ids.clear()
-
-
-func _clear_visuals() -> void:
-	Visuals.release(_core_node)
-	Visuals.release(_ring_node)
-	_core_node = null
-	_ring_node = null
-
-
-func owned_visuals() -> Array[MeshInstance3D]:
-	return collect_visuals([_core_node, _ring_node])
 
 
 func snapshot() -> Dictionary:

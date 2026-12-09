@@ -631,17 +631,19 @@ priority work as for the normal boss.
 
 | Character | First (first regular boss victory) | Second (mastery level 5) |
 |---|---|---|
-| Gunslinger | **Sun Lance**: 5 s steerable pistol beams at the unchanged rate of 8 D per target and second (at most 40 D per target) split over 1 + Split Shot beams, 22 m, walls stop it, the normal trigger pauses | **Gravity Core**: one orb, 7 s, 2 m/s forward, radius 4 m, 0.5 D per 0.25 s to at most 16 targets, pull 3 m/s (elites 25 %, bosses never) |
-| Scattergunner | **Crossfire**: 10 s; each regular trigger launches an advancing lattice (a 20 m/s carrier over 16 m emits 8 left/right branch pairs every 0.05 s, branches 12 m/s sideways for 5 m), 0.3 D per hit, each target once per trigger, at most 12 targets (3.6 D) per trigger, walls stop lanes | **Dragon Breath**: 8 s; incendiary report and flaming pellets; each trigger ignites up to 3 struck enemies (3 s, 0.15 D per 0.5 s), immediate spread of 2 weaker burns within 2.5 m, plus a once-only death burst of 3 weaker burns within 3 m (fresh targets first), at most 32 burns |
-| Desert Reaper | **Titan Scythe**: 18 s; reach and model x2.5, arc x1.35 (max 300 degrees), swing damage x1.25 | **Last Harvest**: three aimed 8 m cutting dashes (0.25 s each), 2 D per target and dash, immune to every hit for the whole sequence |
+| Gunslinger | **Sun Lance**: a 5 s steerable barrage of real sun lances (12 volleys/s x 5 lances in a +-20 degree fan, 90 m/s, 22 m; 2/3 D per shot, at most 40 D per target), independent of Split Shot, walls stop the lances, the normal trigger pauses | **Gravity Core**: one orb, 7 s, 2 m/s forward, radius 4 m, 0.5 D per 0.25 s to at most 16 targets, pull 3 m/s (elites 25 %, bosses never) |
+| Scattergunner | **Crossfire**: 10 s; every pellet strikes at once with no weapon range, and each regular trigger adds one volley of six perpendicular crossing layers (2.5 m apart ahead of the muzzle, reaching to both sides), 0.3 D per hit, each target once per trigger, at most 12 targets (3.6 D) per trigger, walls stop pellets and layers | **Dragon Breath**: 8 s; incendiary report and flaming pellets; each trigger ignites up to 3 struck enemies (3 s, 0.15 D per 0.5 s), immediate spread of 2 weaker burns within 2.5 m, plus a once-only death burst of 3 weaker burns within 3 m (fresh targets first), at most 32 burns |
+| Desert Reaper | **Titan Scythe**: 18 s; reach and model x2.5, arc x1.35 (max 300 degrees), swing damage x1.25 | **Last Harvest**: nine aimed 8 m cutting dashes (0.125 s each), 2 D per target and dash (up to 18 D on one target), immune to every hit for the whole sequence |
 
 D is the character's normal weapon budget of one trigger or swing at activation (Shotgun: the whole volley, never per pellet).
+
+**Look and sound (Paket F).** All six Ultimates are drawn as pixel art by one batched view per run and use the existing synthesized cues (no new cue id). Sun Lance, Crossfire and Last Harvest were revised with the user's approval; the Sun Lance rate is a prototype default. Geometry, the range definition, caps, audio events and limits: [`docs/ULTIMATE_PIXEL.md`](docs/ULTIMATE_PIXEL.md).
 
 **Mastery (minimal foundation).** 15 levels per character from an explicit total-XP table (Mastery Pacing package: L2 100, L3 700, L4 1700, L5 3000, ... L15 54300; see docs/ULTIMATES.md). The former curve round(100 * (L - 1)^1.65) (L5 985) is retired; stored XP is unchanged and already recorded Ultimate grants are never revoked. A run earns min(600, valid direct weapon kills) + 10 per full qualified active minute (max 10) + 100 per regular boss victory (max 3). Qualified time needs a direct weapon hit within the last 10 active seconds. Lost runs earn XP too. XP is checkpointed live (like kill statistics) and never counted twice. No skins and no stat bonuses.
 
 **Ultimate kills.** They are real kills (count, XP shard, drops, achievements, once), but never charge an Ultimate, never earn mastery kill XP, and never trigger Soul Harvest, Bleeding Edge spread, Powder Mark blasts, Shrapnel or Heavy Impact.
 
-**Tests.** `tests/regression/ultimates_models.gd`, `ultimates_gameplay.gd`, `ultimates_load.gd` and the visual fixture `tests/visual/ultimates_visual.gd`; see [`tests/README.md`](tests/README.md).
+**Tests.** `tests/regression/ultimates_models.gd`, `ultimates_gameplay.gd`, `ultimates_load.gd`, the visual fixture `tests/visual/ultimates_visual.gd` and the Paket F suites `tests/regression/ultimate_pixel.gd`, `tests/visual/ultimate_pixel_visual.gd` and `tests/audio/ultimate_pixel_audio.gd`; see [`tests/README.md`](tests/README.md).
 
 ## Meta progression
 

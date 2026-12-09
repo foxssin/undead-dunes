@@ -71,12 +71,21 @@ extends "res://scripts/ultimates/effects/ultimate_effect.gd"
 #   Travel, the secured finale, a result and Restart/Title clear every burn,
 #   queue, ledger and visual without damage.
 #
-# VISUALS (UltimateVisuals; bounded, owned, tagged)
-#   a body-hugging flame cone per live burn (primary large/deep orange,
-#   inherited smaller/paler), flickering with the effect's own clock; a
-#   death-burst ring scaled to the real death radius plus one flame link per
-#   ignited neighbour (at most max_bursts live bursts; extra ones counted and
-#   skipped, the damage is never skipped). Pellet shells live in bullet.gd.
+# VISUALS (Paket F; UltimatePixelFx, bounded, presentation only)
+#   SHOT    per tracked trigger ONE broad white-hot muzzle wedge that turns
+#           into a gold spark fan, darker embers left in the cone and two brief
+#           smoke puffs (never a continuous flamethrower, no cone damage)
+#   BURN    one compact pixel flame per live burn on its enemy (PRIMARY 8 x 12
+#           texels, INHERITED 6 x 9 and paler), stepped on the effect's clock.
+#           Its foot is on the body's axis; the quad is drawn on the camera
+#           side of the body's REAL capsule (radius / height of its definition)
+#           so the body cannot swallow it; depth tested like everything else
+#   BURST   a small burst flipbook at the death point (drawn in front of the
+#           still-flashing corpse, from its snapshotted capsule), embers ON the real death
+#           radius and detached ember links to every neighbour it ignited (at
+#           most max_bursts live bursts; extra ones are counted and skipped,
+#           the damage is never skipped)
+#   Pellet shells still live in bullet.gd (unchanged).
 # ---------------------------------------------------------------------------
 
 const APPLY_NEW := 1
@@ -89,8 +98,8 @@ const BURN_KIND := &"dragon_burn"
 const BURN_SFX := &"ultimate_burn"
 const BURST_SFX := &"ultimate_burn_burst"
 const SHOT_SFX := &"ultimate_dragon_shot"
-const FLICKER_RATE := 17.0
-const BURST_SECONDS := 0.35
+const FLAME_FPS := 10.0
+const FLAME_FOOT := 0.4
 
 var primary_tick: float = 0.0
 var inherited_tick: float = 0.0
@@ -101,8 +110,8 @@ var _spread_queue: Array[Dictionary] = []
 var _immediate_done: Dictionary = {}
 var _death_done: Dictionary = {}
 var _death_snapshots: Dictionary = {}
-var _bursts: Array = []
 var _clock: float = 0.0
+var shot_flashes: int = 0
 # Diagnostics.
 var triggers_tracked: int = 0
 var untracked_hits: int = 0
@@ -169,11 +178,16 @@ func _set_shot_style(ctx: UltimateContext, on: bool) -> void:
 
 # ------------------------------------------------------------- ignition --
 
-func on_trigger(_origin: Vector3, _aim: Vector3, payload: AttackPayload, _ctx: UltimateContext) -> void:
+func on_trigger(origin: Vector3, aim: Vector3, payload: AttackPayload, _ctx: UltimateContext) -> void:
 	if not active or payload == null or payload.attack_id <= 0 or payload.is_follow_up:
 		return
 	if _triggers.has(payload.attack_id):
 		return
+	# ONE ignition flash per tracked trigger (see VISUALS SHOT).
+	var fx := pixel()
+	if fx != null:
+		shot_flashes += 1
+		fx.spawn_dragon_shot(origin, aim)
 	while _triggers.size() >= int(tuning["max_trigger_ledger"]):
 		_forget_oldest_trigger()
 	_trigger_order += 1
@@ -210,7 +224,7 @@ func on_direct_hit(enemy: Node3D, payload: AttackPayload, killed: bool, ctx: Ult
 		# An already-burning primary was handled synchronously by the accepted
 		# kill hook. Only a previously unburned lethal target needs this path.
 		if not _death_done.has(key):
-			_queue_death(key, death_at as Vector3)
+			_queue_death(key, death_at as Vector3, _body_size(enemy))
 		return
 	ledger["count"] = int(ledger["count"]) + 1
 	targets.append(key)
@@ -224,7 +238,7 @@ func on_direct_hit(enemy: Node3D, payload: AttackPayload, killed: bool, ctx: Ult
 		ctx.play(BURN_SFX)
 
 
-func apply_burn(enemy: Node3D, per_tick: float, inherited: bool, ctx: UltimateContext) -> int:
+func apply_burn(enemy: Node3D, per_tick: float, inherited: bool, _ctx: UltimateContext) -> int:
 	# See BURN. Returns APPLY_*.
 	if enemy == null or not is_instance_valid(enemy) or not (per_tick > 0.0):
 		return APPLY_REFUSED
@@ -240,7 +254,6 @@ func apply_burn(enemy: Node3D, per_tick: float, inherited: bool, ctx: UltimateCo
 			burn["ticks_left"] = full
 			burn["timer"] = float(tuning["burn_tick"])
 			burn["inherited"] = inherited
-			_restyle(burn, ctx)
 			replacements += 1
 			return APPLY_REPLACED
 		if absf(per_tick - current) <= 0.000001:
@@ -253,8 +266,7 @@ func apply_burn(enemy: Node3D, per_tick: float, inherited: bool, ctx: UltimateCo
 		burns_overflowed += 1
 		return APPLY_REFUSED
 	_burns[key] = {"per_tick": per_tick, "ticks_left": full, "timer": float(tuning["burn_tick"]),
-		"inherited": inherited, "node": null}
-	_restyle(_burns[key], ctx)
+		"inherited": inherited}
 	ignitions += 1
 	max_burns_seen = maxi(max_burns_seen, _burns.size())
 	return APPLY_NEW
@@ -278,7 +290,7 @@ func on_kill_accepted(enemy: Node3D, _ctx: UltimateContext) -> void:
 		# A secondary burn never spreads again (no recursion).
 		secondary_deaths += 1
 		return
-	_queue_death(key, at)
+	_queue_death(key, at, _body_size(enemy))
 
 
 func _remember_death(key: int, at: Vector3) -> void:
@@ -306,7 +318,10 @@ func _queue_immediate(source: Node3D) -> void:
 	max_queue_seen = maxi(max_queue_seen, _spread_queue.size())
 
 
-func _queue_death(key: int, at: Vector3) -> void:
+func _queue_death(key: int, at: Vector3, body: Vector2 = Vector2.ZERO) -> void:
+	# body = the corpse's capsule (radius, height), snapshotted with the death
+	# point. PRESENTATION ONLY: it places the burst flipbook in front of the
+	# corpse (_show_burst); no query, radius, target or damage ever reads it.
 	if _death_done.has(key):
 		death_duplicates += 1
 		return
@@ -318,7 +333,7 @@ func _queue_death(key: int, at: Vector3) -> void:
 		spread_overflowed += 1
 		death_overflowed += 1
 		return
-	_spread_queue.append({"kind": SPREAD_DEATH, "position": at, "source": key})
+	_spread_queue.append({"kind": SPREAD_DEATH, "position": at, "source": key, "body": body})
 	deaths_queued += 1
 	max_queue_seen = maxi(max_queue_seen, _spread_queue.size())
 
@@ -392,7 +407,8 @@ func _resolve_spreads(ctx: UltimateContext) -> void:
 				else:
 					spread_applied += 1
 		if death:
-			_show_burst(center, radius, reached, ctx)
+			var corpse: Variant = spread.get("body", Vector2.ZERO)
+			_show_burst(center, radius, reached, ctx, corpse as Vector2 if corpse is Vector2 else Vector2.ZERO)
 			ctx.play(BURST_SFX)
 	max_spread_queries_step = maxi(max_spread_queries_step, done)
 
@@ -441,60 +457,58 @@ func _tick_burns(delta: float, ctx: UltimateContext) -> void:
 
 
 func _drop(key: int) -> void:
-	if not _burns.has(key):
-		return
-	Visuals.release((_burns[key] as Dictionary).get("node", null))
 	_burns.erase(key)
 
 
 # --------------------------------------------------------------- visuals --
 
-func _restyle(burn: Dictionary, ctx: UltimateContext) -> void:
-	# One body flame per burn; inherited burns use the smaller, paler one.
-	Visuals.release(burn.get("node", null))
-	var mesh_kind := Visuals.KIND_FLAME_INHERITED if bool(burn["inherited"]) else Visuals.KIND_FLAME
-	burn["node"] = Visuals.make(ctx.effects, BURN_KIND, mesh_kind, _next_order())
-
-
 func _update_visuals() -> void:
+	# One compact pixel flame per live burn on its enemy (see VISUALS BURN):
+	# the live layer is rebuilt from the real burn records every step.
+	var fx := pixel()
+	if fx == null:
+		return
+	fx.begin_live()
 	for key: int in _burns.keys():
-		var burn: Dictionary = _burns[key]
-		var node: Variant = burn.get("node", null)
 		var enemy := live_enemy(key)
-		if enemy == null or not Visuals.alive(node):
+		if enemy == null:
 			continue
-		var definition: Variant = enemy.get("definition")
-		var height := (definition as EnemyDefinition).height if definition is EnemyDefinition else 1.8
-		var body := float(enemy.call("get_body_radius")) if enemy.has_method("get_body_radius") else 0.45
-		var inherited := bool(burn["inherited"])
-		var flicker := 1.0 + 0.14 * sin(_clock * FLICKER_RATE + float(key % 13))
-		var width := maxf(body, 0.3) * (2.0 if inherited else 2.5)
-		var tall := maxf(height, 0.8) * (0.95 if inherited else 1.05) * flicker
-		var flame := node as Node3D
-		flame.scale = Vector3(width, tall, width)
-		flame.global_position = enemy.global_position + Vector3.UP * (tall * (0.42 if inherited else 0.5))
+		var inherited := bool((_burns[key] as Dictionary)["inherited"])
+		var frame := posmod(floori(_clock * FLAME_FPS) + key, PixelArt.frame_count(PixelArt.Kind.FLAME))
+		# The flame's foot stays ON the body (FLAME_FOOT above the feet, on its
+		# axis); the quad is drawn on the camera side of THIS body's real capsule
+		# (PixelFx.body_front), never inside it, and stays depth tested.
+		var body := _body_size(enemy)
+		var front := PixelFx.body_front(body.x, body.y, FLAME_FOOT)
+		fx.live_upright(PixelArt.Kind.FLAME, PixelArt.FLAME_INHERITED if inherited else PixelArt.FLAME_PRIMARY, frame,
+			enemy.global_position + Vector3.UP * FLAME_FOOT, maxf(PixelFx.FLAME_NUDGE, front.x), front.y)
 
 
-func _show_burst(center: Vector3, radius: float, reached: Array[Vector3], ctx: UltimateContext) -> void:
-	_bursts = _bursts.filter(func(node: Variant) -> bool: return Visuals.alive(node))
-	if _bursts.size() >= int(tuning["max_bursts"]):
+static func _body_size(enemy: Node3D) -> Vector2:
+	# (radius, height) of an enemy's REAL upright capsule (presentation only;
+	# enemy.gd sizes its mesh from the same definition, feet on the origin).
+	if enemy == null or not is_instance_valid(enemy):
+		return Vector2.ZERO
+	var radius := body_radius(enemy)
+	var height := maxf(radius * 2.0, 1.8)
+	var definition: Variant = enemy.get("definition")
+	if definition is EnemyDefinition:
+		height = (definition as EnemyDefinition).height
+	if not is_finite(radius) or not is_finite(height) or radius <= 0.0:
+		return Vector2.ZERO
+	return Vector2(radius, maxf(height, radius * 2.0))
+
+
+func _show_burst(center: Vector3, radius: float, reached: Array[Vector3], _ctx: UltimateContext,
+		body: Vector2 = Vector2.ZERO) -> void:
+	var fx := pixel()
+	if fx == null:
+		return
+	if fx.transient_count(PixelArt.Kind.BURST) >= int(tuning["max_bursts"]):
 		burst_visuals_skipped += 1
 		return
-	var ring := Visuals.make(ctx.effects, Visuals.KIND_BURST, Visuals.KIND_BURST, _next_order())
-	if ring == null:
-		return
 	bursts_shown += 1
-	ring.global_position = center + Vector3.UP * 0.2
-	ring.scale = Vector3.ONE * radius * 0.35
-	_bursts.append(ring)
-	Visuals.fade_out(ring, BURST_SECONDS, 1.0 / 0.35)
-	for point in reached:
-		var link := Visuals.make(ctx.effects, Visuals.KIND_LINK, Visuals.KIND_LINK, _next_order())
-		if link == null:
-			continue
-		Visuals.place_segment(link, center + Vector3.UP * EYE_HEIGHT, point + Vector3.UP * EYE_HEIGHT, 0.22, 0.22)
-		_bursts.append(link)
-		Visuals.fade_out(link, BURST_SECONDS, 1.0)
+	fx.spawn_dragon_burst(center, radius, reached, body.x, body.y)
 
 
 # --------------------------------------------------------------- queries --
@@ -503,9 +517,7 @@ func burn_of(enemy: Object) -> Dictionary:
 	# Tests: a copy of the burn record of one enemy ({} without a burn).
 	if enemy == null or not is_instance_valid(enemy) or not _burns.has(enemy.get_instance_id()):
 		return {}
-	var copy: Dictionary = (_burns[enemy.get_instance_id()] as Dictionary).duplicate()
-	copy.erase("node")
-	return copy
+	return (_burns[enemy.get_instance_id()] as Dictionary).duplicate()
 
 
 func burn_count() -> int:
@@ -541,11 +553,21 @@ func has_immediate_spread(instance_id: int) -> bool:
 
 
 func burst_visual_count() -> int:
-	var count := 0
-	for node: Variant in _bursts:
-		if Visuals.alive(node):
-			count += 1
-	return count
+	# Live death-burst flipbooks (UltimatePixelFx BURST transients).
+	var fx := pixel()
+	return fx.transient_count(PixelArt.Kind.BURST) if fx != null else 0
+
+
+func flame_records() -> Array[Dictionary]:
+	# Tests and the visual fixture: one record per live burn that is drawn
+	# ({id, inherited, point}; point = the flame's foot on its enemy).
+	var result: Array[Dictionary] = []
+	for key: int in _burns.keys():
+		var enemy := live_enemy(key)
+		if enemy != null:
+			result.append({"id": key, "inherited": bool((_burns[key] as Dictionary)["inherited"]),
+				"point": enemy.global_position + Vector3.UP * FLAME_FOOT})
+	return result
 
 
 # -------------------------------------------------------------- lifecycle --
@@ -564,11 +586,7 @@ func cancel(ctx: UltimateContext) -> void:
 
 
 func _clear_visuals() -> void:
-	for key: int in _burns.keys():
-		Visuals.release((_burns[key] as Dictionary).get("node", null))
-	for node: Variant in _bursts:
-		Visuals.release(node)
-	_bursts.clear()
+	super._clear_visuals()
 	_burns.clear()
 	_spread_queue.clear()
 	_triggers.clear()
@@ -589,22 +607,6 @@ func _forget_oldest_trigger() -> void:
 		_triggers.erase(oldest)
 	else:
 		_triggers.clear()
-
-
-func owned_visuals() -> Array[MeshInstance3D]:
-	var nodes: Array = []
-	for key: int in _burns.keys():
-		nodes.append((_burns[key] as Dictionary).get("node", null))
-	nodes.append_array(_bursts)
-	return collect_visuals(nodes)
-
-
-func flame_visuals() -> Array[MeshInstance3D]:
-	# Tests: only the per-burn body flames (owned_visuals adds the bursts).
-	var nodes: Array = []
-	for key: int in _burns.keys():
-		nodes.append((_burns[key] as Dictionary).get("node", null))
-	return collect_visuals(nodes)
 
 
 func snapshot() -> Dictionary:

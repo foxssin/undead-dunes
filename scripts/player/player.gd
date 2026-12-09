@@ -214,10 +214,16 @@ const DASH_COLOR := Color(1.0, 0.78, 0.42)
 #   ULTIMATE_ACTION         the dedicated, rebindable action (Q / right stick
 #                           press by default); read through GameInput like
 #                           Attack and Sand Step (held-input suppression)
-#   attack lock             Sun Lance: the beam IS the weapon; the normal
-#                           trigger does not fire while it burns
+#   attack lock             Sun Lance: the barrage IS the weapon; the normal
+#                           trigger does not fire while it runs
 #   melee modifier          Titan Scythe: copied into each swing's payload
 #                           snapshot (never into WeaponStats or resources)
+#   weapon overlay          Titan Scythe (Paket F, presentation only):
+#                           set_ultimate_weapon_overlay() parents ONE
+#                           Ultimate-owned node to the scythe head (the shaft
+#                           tip) and hides the plain steel blade while it is
+#                           attached; null removes it and shows the blade
+#                           again. Shaft, hands, aim and swing are untouched.
 #   ULTIMATE DASH + MUTEX   Last Harvest: begin_ultimate_dash() moves the body
 #                           in THIS physics step with move_and_slide (walls
 #                           stop it), phasing through enemy BODIES. It only
@@ -413,6 +419,8 @@ var ultimate_dash_time: float = 0.0
 var ultimate_shot_sound: StringName = &""
 var ultimate_incendiary := false
 var _ultimate_protection: Dictionary = {}
+# Titan Scythe presentation overlay on the scythe head (see ULTIMATE HOOKS).
+var _ultimate_weapon_overlay: Node3D = null
 # Diagnostics (validation; gameplay never reads them).
 var ultimate_shot_reports: int = 0
 var ultimate_protection_grants: int = 0
@@ -421,6 +429,8 @@ var ultimate_requests: int = 0
 var ultimate_dashes: int = 0
 var sand_steps_refused_by_lock: int = 0
 var attacks_suppressed: int = 0
+# The pitch of the latest attack's ONE report (Titan Scythe lowers it).
+var last_report_pitch: float = 1.0
 
 # Body collisions (see BODY COLLISIONS). The restore flag is set when contact
 # protection ends and handled in the next movement step, inside physics.
@@ -750,7 +760,7 @@ func _physics_process(delta: float) -> void:
 	if not _pointer_blocked() and not debug_typing and GameInput.gameplay_pressed(&"shoot") \
 			and shot_cooldown <= 0.0 and direction != Vector3.ZERO:
 		if ultimate_attack_locked:
-			# Sun Lance burns: the beam replaces the trigger (no extra shot).
+			# Sun Lance runs: the barrage replaces the trigger (no extra shot).
 			attacks_suppressed += 1
 		else:
 			_perform_attack(direction)
@@ -896,6 +906,9 @@ func _perform_attack(direction: Vector3) -> void:
 			# next swing exactly.
 			if not ultimate_melee_modifier.is_empty():
 				_apply_titan_modifier(payload)
+				# Paket F (audio only): the swing's ONE report plays deeper while
+				# the Titan modifier is set (never a second cue).
+				sound_pitch = clampf(float(ultimate_melee_modifier.get("swing_pitch", 1.0)), 0.5, 1.0)
 			# Reaper pixel style (Paket D): frozen into THIS swing's snapshot
 			# from the weapon resource itself; never read by damage or procs.
 			payload.shot_style = ReaperArt.style_for_weapon(weapon)
@@ -975,6 +988,7 @@ func _perform_attack(direction: Vector3) -> void:
 				pending_volley_remaining = stats.double_blast_delay
 	# Exactly ONE attack sound per trigger, outside the pellet loop:
 	# a five-pellet shotgun blast must not play five overlapping blasts.
+	last_report_pitch = sound_pitch
 	GameAudio.play_sfx(sound, sound_pitch)
 	# An attack-rate blessing shortens the cooldown from the live
 	# stats (see BLESSINGS); without one this is exactly stats.interval.
@@ -1266,6 +1280,38 @@ func set_ultimate_weapon_scale(scale_factor: float) -> void:
 	# Presentation only (the giant Titan Scythe); 1.0 restores the model.
 	if weapon_mesh != null:
 		weapon_mesh.scale = Vector3.ONE * clampf(scale_factor, 0.5, 3.0) if is_finite(scale_factor) else Vector3.ONE
+
+
+func set_ultimate_weapon_overlay(overlay: Node3D) -> bool:
+	# WEAPON OVERLAY (see ULTIMATE HOOKS; presentation only). Returns true when
+	# `overlay` is now attached to the scythe head. A previous overlay is freed;
+	# null (or a weapon without a scythe head) restores the plain blade.
+	if _ultimate_weapon_overlay != null and is_instance_valid(_ultimate_weapon_overlay) \
+			and _ultimate_weapon_overlay != overlay:
+		if _ultimate_weapon_overlay.get_parent() != null:
+			_ultimate_weapon_overlay.get_parent().remove_child(_ultimate_weapon_overlay)
+		_ultimate_weapon_overlay.queue_free()
+	_ultimate_weapon_overlay = null
+	var head := weapon_mesh.get_node_or_null(^"Scythe/Head") as Node3D if weapon_mesh != null else null
+	var blade := head.get_node_or_null(^"Blade") as Node3D if head != null else null
+	if overlay == null or head == null:
+		if blade != null:
+			blade.visible = true
+		if overlay != null and is_instance_valid(overlay):
+			overlay.queue_free()
+		return false
+	if overlay.get_parent() != head:
+		if overlay.get_parent() != null:
+			overlay.get_parent().remove_child(overlay)
+		head.add_child(overlay)
+	_ultimate_weapon_overlay = overlay
+	if blade != null:
+		blade.visible = false
+	return true
+
+
+func has_ultimate_weapon_overlay() -> bool:
+	return _ultimate_weapon_overlay != null and is_instance_valid(_ultimate_weapon_overlay)
 
 
 func set_ultimate_motion_lock(locked: bool) -> void:

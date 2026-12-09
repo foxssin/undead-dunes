@@ -25,12 +25,20 @@ static func is_mastery_target(enemy: Node) -> bool:
 #   POWDER_BLAST     a Powder Mark death explosion (Gunslinger skill)
 #   SHRAPNEL         a Shrapnel Charge ground shard (Scattergunner skill)
 #   BLOOD_TRAIL      a Blood Path trail segment (Desert Reaper skill)
-#   ULTIMATE         direct damage of an equipped Ultimate (Sun Lance beam,
-#                    Gravity Core tick, Crossfire lattice hit, Last Harvest cut, the
+#   ULTIMATE         direct damage of an equipped Ultimate (a Sun Lance shot,
+#                    a Crossfire crossing-layer hit, a Last Harvest cut, the
 #                    AMPLIFIED share of a Titan Scythe swing and every Titan
-#                    swing hit outside the normal swing shape)
+#                    swing hit outside the normal swing shape). A Crossfire
+#                    pellet stays PROJECTILE: it is the weapon's own pellet.
 #   ULTIMATE_BURN    a Dragon Breath burn tick (primary or inherited); a
 #                    silent periodic tick like bleed, but NEVER weapon bleed
+#   ULTIMATE_FIELD   a Gravity Core tick (Paket F). Exactly an ULTIMATE hit
+#                    for every damage, kill and proc rule (is_ultimate,
+#                    is_secondary); only the struck enemy's LOCAL feedback
+#                    differs: no white hit flash and no hit sound per target
+#                    and tick (enemy.gd take_hit), so a pulled cluster does
+#                    not strobe. Scoped to this one source: every other hit
+#                    keeps its feedback.
 #
 # ULTIMATE ATTRIBUTION (scripts/ultimates/, docs/ULTIMATES-IMPLEMENTATION-
 # REPORT.md): both ultimate kinds are SECONDARY. Every proc rule below is a
@@ -65,6 +73,7 @@ const SHRAPNEL := 7
 const BLOOD_TRAIL := 8
 const ULTIMATE := 9
 const ULTIMATE_BURN := 10
+const ULTIMATE_FIELD := 11
 
 
 static func is_bleed(kind: int) -> bool:
@@ -94,7 +103,13 @@ static func is_secondary(kind: int) -> bool:
 
 
 static func is_ultimate(kind: int) -> bool:
-	return kind == ULTIMATE or kind == ULTIMATE_BURN
+	return kind == ULTIMATE or kind == ULTIMATE_BURN or kind == ULTIMATE_FIELD
+
+
+static func is_quiet_field(kind: int) -> bool:
+	# A Gravity Core tick: full ULTIMATE damage semantics, no per-target hit
+	# flash or hit sound (see ULTIMATE_FIELD). Never periodic bleed / burn.
+	return kind == ULTIMATE_FIELD
 
 
 static func is_periodic(kind: int) -> bool:

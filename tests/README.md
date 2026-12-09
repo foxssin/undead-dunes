@@ -1,5 +1,36 @@
 # Tests
 
+## Ultimate Pixel (all six Ultimate VFX + SFX, Sun Lance / Crossfire / Last Harvest revisions, Paket F)
+
+**NOT RUN by the author** (written without an engine or shell); counts are hand-counted from the source. Three suites cover `scripts/presentation/ultimate_pixel_art.gd`, `ultimate_pixel_fx.gd`, the six effects in `scripts/ultimates/effects/`, the narrow hooks (`bullet.gd` `resolve_instant`, `CombatController.ultimate_shot_sink` / `titan_swing_sink`, `DamageSource.ULTIMATE_FIELD`, `Player.set_ultimate_weapon_overlay`) and the four retuned cue layer lists. Shared staging lives in `tests/support/ultimate_pixel_fixture.gd`: the real arena with ONE Ultimate equipped through the real unlock evidence and the Arena's own resolve gate, spawning off, enemies from the SpawnDirector standing still, the pad aim pinned, the charge filled through its model, the activation pressed as the real input action; long-range Crossfire proofs pick an aim bearing whose lines contain no cactus (independent world rays). Same lease, SHA-256, section and exit-code conventions as the E-suites. `--out` must be an absolute folder outside the project. Contracts and caps: [`docs/ULTIMATE_PIXEL.md`](../docs/ULTIMATE_PIXEL.md).
+
+```
+<godot_console.exe> --headless --path . --audio-driver Dummy --max-fps 60 --script res://tests/regression/ultimate_pixel.gd
+<godot_console.exe> --path . --audio-driver Dummy --fixed-fps 60 --max-fps 60 --script res://tests/visual/ultimate_pixel_visual.gd -- --out=<absolute folder>
+<godot_console.exe> --path . --audio-driver Dummy --fixed-fps 60 --max-fps 60 --rendering-method gl_compatibility --script res://tests/visual/ultimate_pixel_visual.gd -- --out=<other absolute folder>
+<godot_console.exe> --headless --path . --audio-driver Dummy --max-fps 60 --script res://tests/audio/ultimate_pixel_audio.gd -- --out=<absolute folder>
+```
+
+Headless functional / audio runs use `--max-fps 60` ONLY; the GPU visual run keeps `--fixed-fps 60 --max-fps 60` for its step audit.
+
+| Suite | Sections (minimum checks) | Summary |
+|---|---|---|
+| `regression/ultimate_pixel.gd` (headless-safe; CPU state only) | art 9, sun 15, crossfire 24, harvest 15, preserved 16, lifecycle 13, ab 5, budgets 8 (+1 teardown). `crossfire` includes the legal real-trigger path check (one straight leg per pellet; the shipped shotgun cannot ricochet) and a labelled SUPPLEMENTAL configured-payload probe (not a legal build) of the resolver's real ricochet legs, corner, walls, tracer cap and clearing. `ab` samples CPU-submitted instance counts every tick (shown > 0, hidden == 0; no GPU read-back) under the A/B-only after-physics `Arena.advance_frame` driver, with ticks / advances / simulated time audited equal | `ULTIMATE PIXEL checks=N failures=0 sections=8/8` |
+| `visual/ultimate_pixel_visual.gd` (**real renderer required**; headless prints `UNSUPPORTED` and fails) | sun 14, gravity 12, crossfire 12, dragon 12, titan 12, harvest 12, sequence 12, farorigin 4, load 12 (+ size / mapping checks per capture, + the eye probe). Step audit on the presentation's physics clock and `Arena.elapsed_time` with the activation press inside a measured step. Subject-hidden A/B pixel proofs: read-back instances decoded to atlas cells, only texels the subject really changed are judged (real depth), hairlines in a 3 x 3 neighbourhood, real HUD masks; legibility of actors and a ground hazard; 15 stills per window size, six 12 fps sequences of six frames, far origin, six sequential 240-actor load runs (timings information only) | `ULTIMATE PIXEL VISUAL captures=N checks=N failures=0 sections=9/9` |
+| `audio/ultimate_pixel_audio.gd` | catalog 17, pcm 47, arena 16, pool 3, export 23 (+2 teardown). Exactly 10 one-shots + 3 mixes + `manifest.json`, written only to `--out`; the unscaled mix sums must peak below 0.99 | `ULTIMATE PIXEL AUDIO files=13 CHECKS=N FAILURES=0 sections=5/5` |
+
+Existing Ultimate suites changed for Paket F (each place carries a `CHANGED CONTRACT` comment; every other check is kept):
+
+| Suite | Changed expectation |
+|---|---|
+| `regression/ultimates_models.gd` | catalog numbers: the Sun Lance barrage keys (12 x 5, +-20 degrees, 90 m/s, 2/3 D per shot, the fan pattern), the Crossfire hitscan keys (six layers, no finite range), nine Last Harvest dashes of 0.125 s and the explicit 18 D maximum |
+| `regression/ultimates_gameplay.gd` | `sun_lance` (real shots, Split Shot independence instead of "beams divide"), `crossfire` (instant pellet and crossing hits instead of the carrier lattice), `harvest` (nine dashes, timing, one cue per dash), the batched-view checks in `dragon` and `lifecycle` |
+| `regression/ultimate_playtest_rework.gd` | `sun_lance` (60 volleys / 300 shots, half-time lower bound), `crossfire` (geometry, pause, band budget, walls, travel for the hitscan volleys), `harvest` (nine dashes, alternating aim), the Crossfire result case in `cleanup` |
+| `regression/ultimates_load.gd` | the Sun Lance and Crossfire per-step budgets and completion counts; nine dashes |
+| `visual/ultimate_playtest_visual.gd`, `visual/ultimates_visual.gd` | the batched pixel view, the attached Titan crescent and the cut arc replace the placeholder mesh nodes |
+
+No E1-E4, weapon, boss, hazard or progression suite was edited. Numeric checks are not a listening or visual approval.
+
 ## Pursuer Pixel (Gravebound Pursuer Grave Cleave / Death Furrow / Burial Ring VFX + SFX, Paket E4)
 
 Three suites cover `scripts/presentation/pursuer_pixel_art.gd`, `pursuer_hazard_view.gd`, the exact id + kind + style opt-in in `scripts/hazards/infectious_puddle.gd` (`pursuer_cleave` + SECTOR + BLADE, `pursuer_furrow` + LANE + BONES, `pursuer_ring` + ARC + BONES only) and the re-layered cues `pursuer_warning`, `pursuer_emerge`, `pursuer_burrow`, `pursuer_cleave_tell`, `pursuer_cleave`, `pursuer_furrow_tell`, `pursuer_furrow_erupt`, `pursuer_ring_tell`, `pursuer_ring_erupt`, `pursuer_phase2` (`pursuer_death` untouched). Shared staging lives in `tests/support/pursuer_fixture.gd`: the real BossDirector hunter slot of Desert Dunes Endless (schedule clock moved to just before 900 s, real warning and spawn), `debug_next_pattern` at legal ranges with the screen gate forced on, the cooldown zeroed and the on-screen clock aligned, phase 2 by one real attributed hit, a bounded room through the boss's own `set_arena_bounds()`. Same lease, SHA-256, section and exit-code conventions as the E2 / E3 suites. `--out` must be an absolute folder outside the project.
@@ -306,7 +337,7 @@ Four suites cover the Ultimates patch (details: `docs/ULTIMATES.md`). All take t
 | `regression/ultimates_load.gd` (one scenario per Ultimate, a constant crowd of 240 living enemies at the shipped cap, every physics step sampled against declared nonzero budgets; `info:` lines are informational wall-clock timings, never asserted) | sun_lance 15, gravity_core 15, crossfire 18, dragon_breath 20, titan_scythe 15, last_harvest 17 | `ULTIMATES LOAD checks=N failures=0 scenarios=6/6` |
 | `regression/ultimate_playtest_rework.gd` (playtest rework 2026-12-07: real triggers, collisions, accepted deaths, the production contact judge, GameAudio's voice pool) | sun_lance 9, crossfire 20, dragon_ignition 10, dragon_death 30, dragon_audio 16, cast_audio 6, harvest 24, cleanup 12, stress 9 | `ULTIMATE PLAYTEST REWORK checks=N failures=0 sections=9/9` |
 | `regression/dragon_breath_damage.gd` (deterministic NONE-vs-Dragon measurement in the real Arena; five scenarios; reports `DAMAGE ...` and `COMPARE ...` lines, asserts only identical setups, real burn damage in the clustered survivor case and the bounds) | five scenario pairs | `DRAGON DAMAGE FIXTURE scenarios=5 checks=N failures=0` |
-| `visual/ultimate_playtest_visual.gd` (Crossfire near/mid/far/crowd, Dragon shells/burns/death burst, Titan normal vs x2.5 with the measured blade tip, Sun Lance at 1 s and 4.8 s) | crossfire 12, dragon 10, titan 6, sun_lance 5; 23 captures | `ULTIMATE PLAYTEST VISUAL captures=23 checks=N failures=0 sections=4/4` |
+| `visual/ultimate_playtest_visual.gd` (Paket F contracts: Crossfire tracers at three colour frames and in a crowd, Dragon shells/burns/death burst, Titan normal vs the attached giant crescent with the measured tip and cut arc, the Sun Lance barrage at 1 s and 4.8 s) | crossfire 12, dragon 10, titan 6, sun_lance 5; 23 captures | `ULTIMATE PLAYTEST VISUAL captures=23 checks=N failures=0 sections=4/4` |
 | `audio/ultimate_playtest_audition.gd` (listening fixture: 9 one-shots, 2 references, 5 mixes + manifest) | - | `ULTIMATE PLAYTEST AUDITION files=16 failed=0` |
 | `visual/ultimates_visual.gd` (real CharacterSelect, HUD and arenas; captures only with a rendering device, checks also headless) | select 84, hud 24, effects 30; 16 captures: `select-<en/de/pl>-<1280x720/640x480>`, `hud-ready-<keyboard/playstation>`, two `hud-full-<keyboard/playstation>-640x480` builds (five skills + three mutations), `effect-<id>` for all six | `ULTIMATES VISUAL captures=16 checks=N failures=0 sections=3/3` |
 

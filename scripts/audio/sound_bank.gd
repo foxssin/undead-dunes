@@ -77,13 +77,22 @@ const SFX := {
 		],
 	},
 	# ---------------- ULTIMATES (scripts/ultimates/) ----------------
-	# One cast cue per ACTIVATION (never per tick, beam, arm, pellet or burn
-	# tick), all in ONE shared group "ultimate_cast" (1 voice, steal: a new
-	# cast replaces an old one), plus the charge-ready chime, ONE throttled
+	# One cast cue per ACTIVATION (never per tick, shot, layer, pellet or burn
+	# tick; Last Harvest plays its cut once per dash that really started),
+	# all in ONE shared group "ultimate_cast" (1 voice, steal: a new cast
+	# replaces an old one), plus the charge-ready chime, ONE throttled
 	# burn crackle group, the throttled Dragon Breath death-burst group and the
 	# Dragon Breath ammunition report (in the shotgun group: it REPLACES the
 	# normal blast for the window). Gameplay sounds: GameAudio cuts them on
 	# pause, Restart and Title. Original synthesized material only.
+	# PAKET F (Ultimate pixel pass): the LAYERS of ultimate_sun_lance,
+	# ultimate_gravity_core, ultimate_crossfire and ultimate_last_harvest were
+	# retuned; every playback field of every Ultimate cue is unchanged and NO
+	# cue id was added (the bank keeps its size). The new per-event sounds use
+	# existing ids: Sun Lance's throttled barrage cadence is the pistol's own
+	# report at a brighter pitch (its "gun" group policy), a Titan swing is the
+	# weapon's one swing report at a lower pitch, Crossfire keeps the normal
+	# shotgun report, Last Harvest plays its cut once per dash that started.
 	&"ultimate_ready": {
 		# The charge is full: a short rising two-note shimmer (player state).
 		"volume_db": -13.0, "group": &"ultimate_ready", "max_voices": 1, "min_interval": 0.5,
@@ -95,33 +104,45 @@ const SFX := {
 		],
 	},
 	&"ultimate_sun_lance": {
-		# A bright searing hum that swells (sunlight beam ignition).
+		# Paket F retune (layers only): the barrage IGNITES. A sunny pulse
+		# strike, a searing pulse that swells behind it and a deep triangle
+		# body; the brief bright noise is the muzzle. One cue per activation
+		# (the barrage cadence itself is the pistol's own throttled report).
 		"volume_db": -9.0, "pitch_jitter": 0.02, "group": &"ultimate_cast", "max_voices": 1,
 		"min_interval": 0.2, "steal": true, "priority": 1, "gameplay": true,
 		"layers": [
-			{"wave": "pulse", "duty": 0.125, "f0": 880.0, "f1": 1320.0, "len": 0.5, "vol": 0.35, "attack": 0.03, "vib_rate": 14.0, "vib_depth": 0.02, "release": 0.2},
-			{"wave": "triangle", "f0": 220.0, "f1": 330.0, "len": 0.6, "vol": 0.45, "attack": 0.05, "release": 0.25},
-			{"wave": "noise", "f0": 22050.0, "lp0": 5000.0, "lp1": 2000.0, "len": 0.35, "vol": 0.18, "attack": 0.02, "release": 0.15, "seed": 0x5A11},
+			{"wave": "pulse", "duty": 0.25, "f0": 1320.0, "f1": 1760.0, "len": 0.16, "vol": 0.4, "attack": 0.004, "release": 0.08},
+			{"wave": "pulse", "duty": 0.125, "f0": 880.0, "f1": 1320.0, "at": 0.06, "len": 0.44, "vol": 0.3, "attack": 0.02, "vib_rate": 14.0, "vib_depth": 0.02, "release": 0.2},
+			{"wave": "triangle", "f0": 196.0, "f1": 294.0, "len": 0.6, "vol": 0.5, "attack": 0.02, "release": 0.25},
+			{"wave": "noise", "f0": 22050.0, "lp0": 6000.0, "lp1": 2400.0, "len": 0.22, "vol": 0.16, "attack": 0.004, "release": 0.12, "seed": 0x5A11},
 		],
 	},
 	&"ultimate_gravity_core": {
-		# A deep falling thrum (a heavy orb leaving the barrel).
+		# Paket F retune (layers only): a COMPACT falling suction. The
+		# triangle drops from 190 Hz to 44 Hz, a darkening noise is the
+		# inrush and a thin, quiet pulse is the restrained rough overtone.
+		# One cue per activation: never a sound per pulled enemy or tick.
 		"volume_db": -8.0, "pitch_jitter": 0.03, "group": &"ultimate_cast", "max_voices": 1,
 		"min_interval": 0.2, "steal": true, "priority": 1, "gameplay": true,
 		"layers": [
-			{"wave": "triangle", "f0": 160.0, "f1": 48.0, "len": 0.7, "vol": 0.8, "attack": 0.01, "vib_rate": 7.0, "vib_depth": 0.05, "release": 0.3},
-			{"wave": "noise", "f0": 22050.0, "lp0": 900.0, "lp1": 200.0, "len": 0.5, "vol": 0.4, "attack": 0.02, "release": 0.25, "seed": 0x6C0E},
-			{"wave": "pulse", "duty": 0.5, "note": 40, "at": 0.05, "len": 0.4, "vol": 0.2, "release": 0.2},
+			{"wave": "triangle", "f0": 190.0, "f1": 44.0, "len": 0.62, "vol": 0.8, "attack": 0.008, "vib_rate": 6.0, "vib_depth": 0.04, "release": 0.28},
+			{"wave": "noise", "f0": 22050.0, "lp0": 1500.0, "lp1": 180.0, "len": 0.5, "vol": 0.34, "attack": 0.03, "release": 0.25, "seed": 0x6C0E},
+			{"wave": "pulse", "duty": 0.125, "f0": 96.0, "f1": 48.0, "at": 0.04, "len": 0.36, "vol": 0.14, "attack": 0.02, "release": 0.2},
 		],
 	},
 	&"ultimate_crossfire": {
-		# A double shotgun rack with a widening metallic ring.
+		# Paket F retune (layers only): the double shotgun rack, then two thin
+		# CROSSING zips (one falling, one rising) over the widening metallic
+		# ring: the activation sign of the instant crossing volleys. The
+		# per-trigger sound stays the normal shotgun report alone.
 		"volume_db": -9.0, "pitch_jitter": 0.03, "group": &"ultimate_cast", "max_voices": 1,
 		"min_interval": 0.2, "steal": true, "priority": 1, "gameplay": true,
 		"layers": [
-			{"wave": "noise", "f0": 22050.0, "lp0": 4200.0, "lp1": 1200.0, "len": 0.06, "vol": 0.6, "attack": 0.003, "release": 0.03, "seed": 0x0C5F},
-			{"wave": "noise", "f0": 22050.0, "lp0": 4200.0, "lp1": 1200.0, "at": 0.12, "len": 0.06, "vol": 0.6, "attack": 0.003, "release": 0.03, "seed": 0x0C60},
-			{"wave": "pulse", "duty": 0.25, "f0": 520.0, "f1": 780.0, "at": 0.18, "len": 0.3, "vol": 0.3, "release": 0.18},
+			{"wave": "noise", "f0": 22050.0, "lp0": 4200.0, "lp1": 1200.0, "len": 0.06, "vol": 0.6, "attack": 0.004, "release": 0.03, "seed": 0x0C5F},
+			{"wave": "noise", "f0": 22050.0, "lp0": 4200.0, "lp1": 1200.0, "at": 0.12, "len": 0.06, "vol": 0.6, "attack": 0.004, "release": 0.03, "seed": 0x0C60},
+			{"wave": "pulse", "duty": 0.125, "f0": 2200.0, "f1": 1100.0, "at": 0.19, "len": 0.09, "vol": 0.26, "attack": 0.004, "release": 0.05},
+			{"wave": "pulse", "duty": 0.125, "f0": 1650.0, "f1": 2600.0, "at": 0.25, "len": 0.09, "vol": 0.22, "attack": 0.004, "release": 0.05},
+			{"wave": "pulse", "duty": 0.25, "f0": 520.0, "f1": 780.0, "at": 0.18, "len": 0.3, "vol": 0.26, "attack": 0.004, "release": 0.18},
 		],
 	},
 	&"ultimate_dragon_breath": {
@@ -183,12 +204,16 @@ const SFX := {
 		],
 	},
 	&"ultimate_last_harvest": {
-		# A sharp spectral cut (one per dash; the effect raises the pitch).
+		# A sharp spectral cut: ONE per dash that really started (nine per
+		# sequence, 0.375 s apart; the effect raises the pitch per dash).
+		# Paket F retune (layers only): shorter (0.15 s, the dash itself now
+		# lasts 0.125 s) so consecutive cuts never smear, with a thin edge.
 		"volume_db": -9.0, "pitch_jitter": 0.02, "group": &"ultimate_cast", "max_voices": 1,
 		"min_interval": 0.12, "steal": true, "priority": 1, "gameplay": true,
 		"layers": [
-			{"wave": "noise", "f0": 22050.0, "lp0": 6000.0, "lp1": 1500.0, "len": 0.16, "vol": 0.7, "attack": 0.004, "release": 0.08, "seed": 0x1A57},
-			{"wave": "triangle", "f0": 660.0, "f1": 220.0, "len": 0.2, "vol": 0.4, "attack": 0.004, "release": 0.1},
+			{"wave": "noise", "f0": 22050.0, "lp0": 7000.0, "lp1": 1600.0, "len": 0.12, "vol": 0.7, "attack": 0.004, "release": 0.06, "seed": 0x1A57},
+			{"wave": "triangle", "f0": 700.0, "f1": 230.0, "len": 0.15, "vol": 0.4, "attack": 0.004, "release": 0.08},
+			{"wave": "pulse", "duty": 0.125, "f0": 1500.0, "f1": 900.0, "at": 0.02, "len": 0.07, "vol": 0.14, "attack": 0.004, "release": 0.04},
 		],
 	},
 	# ---------------- UI (priority 2, processed while paused) ----------------

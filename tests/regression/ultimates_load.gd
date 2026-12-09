@@ -14,9 +14,15 @@ extends SceneTree
 #     live projectiles, live burns, targets per tick/dash, spawns per step)
 #     are never exceeded, and the budget that the crowd must saturate IS
 #     reached (proving the cap is exercised, not vacuous)
-#   - the effect's actual completion counts (ticks, triggers, arms, burns,
-#     swings, dashes) match the real durations
+#   - the effect's actual completion counts (ticks, volleys / shots, triggers,
+#     crossing layers, burns, swings, the nine dashes) match the real durations
+#     (Paket F revised the Sun Lance, Crossfire and Last Harvest contracts)
 #   - the controller ends cleanly (no visuals, no lock, no live burn)
+# STAGING (Last Harvest only): the pinned aim is turned around once in each of
+# the effect's eight aim gaps, so its nine full 8 m dashes stay inside the
+# crowd instead of leaving the ordinary despawn range in one straight line;
+# the re-aim count, the nine real dash paths and the largest distance from the
+# start are asserted. Nothing else differs from the other scenarios.
 # Wall-clock frame times are printed as "info:" lines only (headless, not a
 # rendered FPS claim; never asserted).
 #
@@ -249,7 +255,28 @@ func _scenario(ultimate_id: StringName) -> void:
 	var swings_before: int = arena.combat.melee_swings
 	var total := steps(duration + 3.4)
 	var fire_timer := 0.0
+	# LAST HARVEST STAGING (this scenario only). Nine 8 m dashes along ONE aim
+	# would carry the player 72 m away, past the director's ordinary despawn
+	# range of the standing crowd. So the pinned pad aim is turned around in
+	# the effect's own 0.25 s aim gaps (the legal re-aim the effect documents:
+	# each dash reads the aim right before it starts), once per gap, and the
+	# nine full dashes sweep back and forth through the original crowd. Only
+	# the aim input changes: no actor or player is moved, recentred or topped
+	# up, despawning and every cap stay as shipped.
+	var harvest_dashes := int(Catalog.tuning(Catalog.LAST_HARVEST)["dashes"])
+	var harvest_origin: Vector3 = arena.player.global_position
+	var reaim_for := -1
+	var reaims := 0
+	var max_excursion := 0.0
 	for step in range(total):
+		if ultimate_id == Catalog.LAST_HARVEST and controller.is_busy() and int(effect.get("phase")) == 2 \
+				and int(effect.get("dash_index")) > reaim_for:
+			# First sampled step of the gap after dash `reaim_for` (0-based).
+			reaim_for = int(effect.get("dash_index"))
+			if reaim_for + 1 < harvest_dashes:
+				gi._on_pad_activity(4)
+				arena.player.stick_aim_direction = Vector3.LEFT if reaim_for % 2 == 0 else Vector3.RIGHT
+				reaims += 1
 		# Weapon modifiers need real triggers/swings at the weapon's cadence.
 		if ultimate_id in [Catalog.CROSSFIRE, Catalog.DRAGON_BREATH, Catalog.TITAN_SCYTHE]:
 			fire_timer -= 1.0 / float(Engine.physics_ticks_per_second)
@@ -268,6 +295,8 @@ func _scenario(ultimate_id: StringName) -> void:
 		effect_before = effect.get("queries_issued")
 		max_effect = maxi(max_effect, own)
 		min_alive = mini(min_alive, _alive(arena))
+		var away: Vector3 = arena.player.global_position - harvest_origin
+		max_excursion = maxf(max_excursion, Vector2(away.x, away.z).length())
 		sampled += 1
 		if not controller.is_busy() and step > steps(duration) + 2:
 			break
@@ -280,6 +309,30 @@ func _scenario(ultimate_id: StringName) -> void:
 		ultimate_id, sampled, elapsed_ms, elapsed_ms / float(maxi(sampled, 1)), max_shapes, max_rays, max_effect, min_alive])
 	print("info: %s snapshot %s" % [ultimate_id, str(effect.call("snapshot"))])
 	check(min_alive == CROWD and _alive(arena) == CROWD, "the crowd stayed exactly 240 living enemies (min %d)" % min_alive)
+	if ultimate_id == Catalog.LAST_HARVEST:
+		# Non-vacuity of the staging above: the re-aim is bounded (once per gap
+		# between two dashes), every dash is a REAL full-length dash along the
+		# aim of its gap, and the player never left the original crowd.
+		var paths: Array = effect.call("dash_paths")
+		var dash_distance := float(Catalog.tuning(Catalog.LAST_HARVEST)["dash_distance"])
+		var full := 0
+		var turned := 0
+		var lengths: Array[float] = []
+		for index in range(paths.size()):
+			var travel: Vector3 = (paths[index] as Dictionary)["to"] - (paths[index] as Dictionary)["from"]
+			var length := Vector2(travel.x, travel.z).length()
+			lengths.append(snappedf(length, 0.001))
+			if length >= dash_distance - 0.1 and length <= dash_distance + 0.05:
+				full += 1
+			if (travel.x > 0.0) == (index % 2 == 0) and absf(travel.z) <= 0.05:
+				turned += 1
+		print("info: last_harvest reaims=%d dashes=%s max_excursion=%.2f m" % [reaims, str(lengths), max_excursion])
+		check(reaims == harvest_dashes - 1 and reaim_for == harvest_dashes - 1,
+			"staging: the aim was turned exactly once in each of the %d gaps between two dashes (%d)" % [harvest_dashes - 1, reaims])
+		check(paths.size() == harvest_dashes and full == harvest_dashes and turned == harvest_dashes,
+			"all nine dashes really ran their full %.1f m, alternating +x / -x along the re-aimed direction (%s)" % [dash_distance, str(lengths)])
+		check(max_excursion >= dash_distance - 0.1 and max_excursion <= dash_distance + 0.1,
+			"the player stayed inside the original crowd for the whole sequence (max %.2f m from the start)" % max_excursion)
 	check(int(budget.shapes) > 0 and max_shapes <= int(budget.shapes),
 		"shape queries per step <= %d (max %d)" % [int(budget.shapes), max_shapes])
 	check(int(budget.rays) > 0 and max_rays <= int(budget.rays), "world/LOS rays per step <= %d (max %d)" % [int(budget.rays), max_rays])
@@ -301,16 +354,24 @@ func _budget(ultimate_id: StringName) -> Dictionary:
 	# One physics step (1/60 s) holds at most one tick of every ticking effect.
 	var tuning := Catalog.tuning(ultimate_id)
 	if ultimate_id == &"sun_lance":
-		# one capsule query and one world ray per beam and tick
-		return {"shapes": int(tuning.max_beams), "rays": int(tuning.max_beams), "effect": 2 * int(tuning.max_beams)}
+		# CHANGED CONTRACT (Paket F): a barrage of real swept shots instead of
+		# beam ticks. One capsule sweep per live shot (at most max_live_shots,
+		# plus the lead sweep of the shots emitted in this step) and one world
+		# ray per emitted lance (at most max_volleys_per_step volleys).
+		var emitted := int(tuning.lances_per_volley) * int(tuning.max_volleys_per_step)
+		return {"shapes": int(tuning.max_live_shots) + emitted, "rays": emitted,
+			"effect": int(tuning.max_live_shots) + 2 * emitted}
 	if ultimate_id == &"gravity_core":
 		# one cylinder per tick; one movement ray + one LOS ray per candidate
 		# Includes the initial cast's clipping ray in the first sampled step.
 		return {"shapes": 1, "rays": 2 + int(tuning.max_targets) + 8, "effect": 3}
 	if ultimate_id == &"crossfire":
-		# at most max_sweeps ray sweeps per live lattice record (own ray
-		# object; the shared helper is unused)
-		return {"shapes": 1, "rays": 1, "effect": int(tuning.max_live_records) * int(tuning.max_sweeps)}
+		# CHANGED CONTRACT (Paket F): hitscan volleys instead of lattice
+		# records. Per trigger one spine ray and two side rays per crossing
+		# layer through the shared helper (no shape query: the targets come
+		# from ONE bounded pass over the <= 240 live enemies).
+		var per_trigger := 1 + 2 * int(tuning.cross_layers)
+		return {"shapes": 1, "rays": per_trigger, "effect": per_trigger}
 	if ultimate_id == &"dragon_breath":
 		# at most 4 spread/death queries per step, LOS rays per tried candidate
 		# (immediate spreads read 8 candidates, death bursts 12)
@@ -328,9 +389,18 @@ func _scenario_specifics(ultimate_id: StringName, arena: Node, effect: RefCounte
 	var tuning := Catalog.tuning(ultimate_id)
 	var snapshot: Dictionary = effect.call("snapshot")
 	if ultimate_id == &"sun_lance":
-		check(int(effect.get("ticks_done")) == 50, "completion: 50 lance ticks over 5 s (%d)" % int(effect.get("ticks_done")))
-		check(int(effect.get("beam_hits")) > 0 and int(effect.get("max_candidates_seen")) <= int(tuning.max_targets_per_beam),
-			"targets per beam and tick capped at %d (max %d)" % [int(tuning.max_targets_per_beam), int(effect.get("max_candidates_seen"))])
+		# CHANGED CONTRACT (Paket F): 60 volleys of 5 real shots replace the 50
+		# beam ticks; the bounded ledger check is unchanged.
+		var volleys := roundi(float(tuning.duration) * float(tuning.volleys_per_second))
+		check(int(effect.get("volleys_emitted")) == volleys and int(effect.get("volleys_dropped")) == 0
+			and int(effect.get("shots_fired")) + int(effect.get("shots_refused")) == volleys * int(tuning.lances_per_volley),
+			"completion: %d volleys x %d lances over 5 s (%d volleys, %d shots, %d refused)" % [volleys,
+			int(tuning.lances_per_volley), int(effect.get("volleys_emitted")), int(effect.get("shots_fired")),
+			int(effect.get("shots_refused"))])
+		check(int(effect.get("shot_hits")) > 0 and int(effect.get("max_candidates_seen")) <= int(tuning.max_candidates_per_shot)
+			and int(effect.get("max_live_seen")) > 0 and int(effect.get("max_live_seen")) <= int(tuning.max_live_shots),
+			"sweep candidates capped at %d (max %d), live shots <= %d (max %d)" % [int(tuning.max_candidates_per_shot),
+			int(effect.get("max_candidates_seen")), int(tuning.max_live_shots), int(effect.get("max_live_seen"))])
 		check(int(snapshot.get("ledger_size", -1)) == 0 and int(effect.get("ledger_full")) == 0,
 			"the per-target ledger stayed below 256 and was cleared at the end")
 	elif ultimate_id == &"gravity_core":
@@ -340,19 +410,25 @@ func _scenario_specifics(ultimate_id: StringName, arena: Node, effect: RefCounte
 	elif ultimate_id == &"crossfire":
 		var triggers: int = effect.get("triggers_seen")
 		check(triggers >= 10, "completion: >= 10 regular triggers in 10 s (%d)" % triggers)
-		check(int(effect.get("carriers_spawned")) == triggers, "exactly one lattice carrier per trigger (%d)" % int(effect.get("carriers_spawned")))
-		check(int(effect.get("emissions_done")) <= int(tuning.emissions) * triggers
-			and int(effect.get("branches_spawned")) + int(effect.get("records_refused")) == 2 * int(effect.get("emissions_done")),
-			"two branches per emission, at most 8 emissions per trigger (spawned + refused)")
-		check(int(effect.get("max_live_seen")) <= int(tuning.max_live_records) and int(effect.get("max_spawned_step")) <= int(tuning.max_spawns_per_step)
-			and int(effect.get("max_live_seen")) > 0, "live records <= 72 and spawns per step <= 24")
-		check(int(effect.get("lattice_hits")) > 0 and int(effect.get("max_group_hits")) <= int(tuning.max_hits_per_trigger),
-			"the lattice hit the crowd, at most 12 targets per trigger (max %d)" % int(effect.get("max_group_hits")))
-		check(float(effect.get("lattice_damage")) <= float(triggers) * float(effect.call("trigger_budget")) + 0.001,
-			"lattice damage within triggers x 3.6 D (%.2f)" % float(effect.get("lattice_damage")))
-		print("info: crossfire refusals records=%d cap=%d repeats=%d walls=%d spent=%d max_rays_step=%d" % [
-			int(effect.get("records_refused")), int(effect.get("cap_refusals")), int(effect.get("ledger_repeats")),
-			int(effect.get("lane_walls")), int(effect.get("records_spent")), int(effect.get("max_rays_step"))])
+		# CHANGED CONTRACT (Paket F): one instant supplemental volley per
+		# trigger replaces the carrier / branch records. Kept: one per trigger,
+		# at most 12 targets and 3.6 D per trigger.
+		check(int(effect.get("volleys_resolved")) == triggers, "exactly one supplemental volley per trigger (%d)" % int(effect.get("volleys_resolved")))
+		check(int(effect.get("layers_emitted")) + int(effect.get("layers_blocked")) == int(tuning.cross_layers) * triggers
+			and int(effect.get("side_rays")) == 2 * int(effect.get("layers_emitted")),
+			"six crossing layers per trigger (emitted + wall-blocked), two side rays per emitted layer")
+		check(int(effect.get("max_scan_seen")) > 0 and int(effect.get("max_scan_seen")) <= int(tuning.max_scan)
+			and int(effect.get("scans_truncated")) == 0 and int(effect.get("max_rays_trigger")) <= 1 + 2 * int(tuning.cross_layers),
+			"one bounded pass over the 240 live enemies and <= 13 world rays per trigger")
+		check(int(effect.get("cross_hits")) > 0 and int(effect.get("max_group_hits")) <= int(tuning.max_hits_per_trigger),
+			"the crossing layers hit the crowd, at most 12 targets per trigger (max %d)" % int(effect.get("max_group_hits")))
+		check(float(effect.get("cross_damage")) <= float(triggers) * float(effect.call("trigger_budget")) + 0.001,
+			"supplemental damage within triggers x 3.6 D (%.2f)" % float(effect.get("cross_damage")))
+		check(int(effect.get("pellets_resolved")) >= triggers and int(arena.bullets.get_child_count()) == 0,
+			"every pellet of the window resolved at once: none is still flying (%d resolved)" % int(effect.get("pellets_resolved")))
+		print("info: crossfire cap=%d repeats=%d walls=%d pellet_hits=%d tracers_refused=%d max_reach=%.1f" % [
+			int(effect.get("cap_refusals")), int(effect.get("ledger_repeats")), int(effect.get("lane_walls")),
+			int(effect.get("pellet_hits")), int(effect.get("tracers_refused")), float(effect.get("max_reach_seen"))])
 	elif ultimate_id == &"dragon_breath":
 		check(int(effect.get("triggers_tracked")) >= 9, "completion: >= 9 triggers in 8 s (%d)" % int(effect.get("triggers_tracked")))
 		check(int(effect.get("max_burns_seen")) > 0 and int(effect.get("max_burns_seen")) <= int(tuning.max_burns),
@@ -387,13 +463,16 @@ func _scenario_specifics(ultimate_id: StringName, arena: Node, effect: RefCounte
 		# Last Harvest. A 1.2 m grid puts up to about two dozen bodies on an
 		# 8 m lane, so the 24-target cap is bounded here (reported, not
 		# asserted as saturated).
-		check(int(effect.get("dashes_started")) == int(tuning.dashes), "completion: three cutting dashes")
+		# CHANGED CONTRACT (Paket F): nine dashes (was three); the tuning value
+		# itself is asserted, so the count follows the catalog.
+		check(int(effect.get("dashes_started")) == int(tuning.dashes) and int(tuning.dashes) == 9,
+			"completion: nine cutting dashes (%d)" % int(effect.get("dashes_started")))
 		check(not bool(arena.player.call("is_ultimate_protected")) and int(effect.get("protection_releases")) == 1,
 			"the Ultimate protection was released once at the end")
 		check(int(effect.get("max_hits_in_dash")) > 0 and int(effect.get("max_hits_in_dash")) <= int(tuning.max_targets_per_dash),
 			"targets per dash > 0 and <= 24 (max %d)" % int(effect.get("max_hits_in_dash")))
 		check(int(effect.get("dash_hits")) <= int(tuning.dashes) * int(tuning.max_targets_per_dash),
-			"total cut hits bounded by 3 x 24")
+			"total cut hits bounded by 9 x 24")
 		check(not bool(arena.player.call("is_ultimate_dashing")) and not bool(arena.player.ultimate_motion_locked),
 			"the dash mutex released")
 

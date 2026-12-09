@@ -84,8 +84,10 @@ extends Node
 #                    Player's scythe stamp) that is NOT a Titan Scythe swing:
 #                    the real centre / aim / reach / arc (Whirlwind = 360) and
 #                    a CONSUMED Harvest charge, in the same call that resolves
-#                    the damage. Titan swings and unstyled payloads keep the
-#                    original MeleeSlash node (unchanged)
+#                    the damage. Unstyled payloads keep the original
+#                    MeleeSlash node (unchanged); so does a Titan swing unless
+#                    the run's Titan Scythe effect presents it (Paket F:
+#                    titan_swing_sink, an open cut arc instead of the sector)
 #       bleed        each ACCEPTED primary application of an owned swing
 #                    (Enemy.apply_bleed == true; never a refused one)
 #       transfer     BleedSpread.transfer_observer: each ACCEPTED inherited
@@ -191,6 +193,17 @@ var bleed_applications_silent: int = 0
 var direct_hits: int = 0
 var mastery_direct_hits: int = 0
 var direct_hit_sink: Callable = Callable()
+# ULTIMATE PRESENTATION SINKS (Paket F; both set only by the UltimateController
+# of a run with an equipped Ultimate, both invalid otherwise):
+#   ultimate_shot_sink   func(bullet, origin, direction, payload): every
+#                        ACCEPTED bullet right after it entered the tree
+#   titan_swing_sink     func(center, direction, reach, arc, whirlwind) -> bool:
+#                        a Titan Scythe swing's REAL enlarged shape; true = the
+#                        Ultimate drew its own open cut arc, so no MeleeSlash
+#                        sector is created for that swing
+var ultimate_shot_sink: Callable = Callable()
+var titan_swing_sink: Callable = Callable()
+var titan_swings_presented: int = 0
 var titan_bonus_hits: int = 0
 var titan_only_hits: int = 0
 # Gunslinger pixel presentation (see the header); null before setup().
@@ -300,6 +313,11 @@ func spawn_bullet(origin: Vector3, direction: Vector3, payload: AttackPayload, c
 		pixel_fx.track_projectile(bullet)
 	if scatter_fx != null and bool(bullet.scatter_style):
 		scatter_fx.track_projectile(bullet)
+	# ULTIMATES (Paket F): the run's UltimateController sees every ACCEPTED
+	# bullet (Crossfire resolves it at once, see bullet.gd INSTANT RESOLUTION).
+	# The sink is only set by a run with an equipped Ultimate.
+	if ultimate_shot_sink.is_valid():
+		ultimate_shot_sink.call(bullet, origin, direction, payload)
 
 
 func perform_melee(origin: Vector3, direction: Vector3, payload: AttackPayload, critical: bool) -> void:
@@ -332,6 +350,10 @@ func perform_melee(origin: Vector3, direction: Vector3, payload: AttackPayload, 
 		reaper_swings_shown += 1
 		reaper_fx.spawn_swing(player.global_position, direction, reach, arc, payload.is_whirlwind,
 			payload.harvest_bonus > 0.0, payload.attack_id)
+	elif titan and titan_swing_sink.is_valid() and bool(titan_swing_sink.call(player.global_position, direction,
+			titan_reach, titan_arc, payload.is_whirlwind)):
+		# Paket F: the running Titan Scythe drew this swing's open cut arc.
+		titan_swings_presented += 1
 	else:
 		legacy_slashes += 1
 		var slash := MELEE_SLASH.new()

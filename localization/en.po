@@ -3032,8 +3032,8 @@ msgstr "Harvest Swing: READY (+{percent}%)"
 msgid "Sun Lance"
 msgstr "Sun Lance"
 
-msgid "For 5 seconds your pistol becomes a steerable beam of desert sunlight. Split Shot divides the beam; walls stop it."
-msgstr "For 5 seconds your pistol becomes a steerable beam of desert sunlight. Split Shot divides the beam; walls stop it."
+msgid "For 5 seconds your pistol pours out a steerable barrage of sun lances in a wide fan. Split Shot does not change it; walls stop the lances."
+msgstr "For 5 seconds your pistol pours out a steerable barrage of sun lances in a wide fan. Split Shot does not change it; walls stop the lances."
 
 msgid "Gravity Core"
 msgstr "Gravity Core"
@@ -3044,8 +3044,8 @@ msgstr "Launch one slow, heavy core that drags nearby undead in and grinds them 
 msgid "Crossfire"
 msgstr "Crossfire"
 
-msgid "For 10 seconds every shot also launches a burning carrier that sprays pellets left and right as it flies: a wide lattice wall that sweeps forward. Walls stop it."
-msgstr "For 10 seconds every shot also launches a burning carrier that sprays pellets left and right as it flies: a wide lattice wall that sweeps forward. Walls stop it."
+msgid "For 10 seconds your shots strike instantly at any distance, and every shot adds crossing volleys that cut left and right across the whole battlefield. Walls stop them."
+msgstr "For 10 seconds your shots strike instantly at any distance, and every shot adds crossing volleys that cut left and right across the whole battlefield. Walls stop them."
 
 msgid "Dragon Breath"
 msgstr "Dragon Breath"
@@ -3062,8 +3062,8 @@ msgstr "For 18 seconds your scythe grows to giant size: longer reach, a wider ar
 msgid "Last Harvest"
 msgstr "Last Harvest"
 
-msgid "Three aimed 8-metre cutting dashes in a row, each carving a spectral lane through the horde. Nothing can hurt you until the last dash ends. Aim between the dashes."
-msgstr "Three aimed 8-metre cutting dashes in a row, each carving a spectral lane through the horde. Nothing can hurt you until the last dash ends. Aim between the dashes."
+msgid "Nine aimed 8-metre cutting dashes in a row, each carving a spectral lane through the horde. Nothing can hurt you until the last dash ends. Aim between the dashes."
+msgstr "Nine aimed 8-metre cutting dashes in a row, each carving a spectral lane through the horde. Nothing can hurt you until the last dash ends. Aim between the dashes."
 
 #. Ultimates: unlocks, notice, loadout and mastery.
 msgid "Ultimate"

@@ -7,12 +7,15 @@ extends SceneTree
 # pipeline, the real CombatController contact judge, GameAudio's real voice
 # pool, all four persistence leases). Headless.
 #
-#   sun_lance        real 5 s uptime sampled every physics step, 50 ticks,
-#                    the unchanged 8 D/s rate (20 D at 2.5 s, 40 D at 5 s)
-#   crossfire        moving lattice geometry near/mid/far (carrier advances,
-#                    wall widens), pause freezes it, per-trigger ledger and
-#                    12 x 0.3 D budget on a real crowd, walls stop lanes,
-#                    one carrier per trigger, no branch recursion
+#   (Paket F, user-authorised, revised sun_lance, crossfire and harvest; the
+#   changed expectations carry CHANGED CONTRACT comments in their sections.)
+#   sun_lance        real 5 s uptime sampled every physics step, 60 volleys /
+#                    300 real shots, at least 20 D after 2.5 s, 40 D at 5 s
+#   crossfire        instant hitscan geometry (pellet lines, six perpendicular
+#                    layers), pause freezes the tracers, per-trigger ledger and
+#                    12 x 0.3 D budget on a real crowd (nearest first), walls
+#                    stop pellets and layers, one volley per trigger, nothing
+#                    recursive
 #   dragon_ignition  3 primaries per real trigger max, immediate spread to 2,
 #                    inherited burns never queue, once-only immediate ledger,
 #                    an inherited->primary upgrade queues once
@@ -26,7 +29,7 @@ extends SceneTree
 #                    normal report and plain pellets after the window, the
 #                    shotgun voice budget, pause stop, SFX mute bus, burst cue
 #   cast_audio       each Ultimate's cast cue really reaches GameAudio once
-#   harvest          real per-dash displacement (8 m), Ultimate-owned
+#   harvest          nine real dashes, real per-dash displacement (8 m), Ultimate-owned
 #                    protection in EVERY sampled step (dashes, gaps, phase
 #                    boundaries), contacts AND hazards refused through the
 #                    production judge and the real poll, pause freezes the
@@ -50,6 +53,7 @@ extends SceneTree
 const Catalog := preload("res://scripts/ultimates/ultimate_catalog.gd")
 const Mastery := preload("res://scripts/ultimates/mastery_rules.gd")
 const DamageSource := preload("res://scripts/combat/damage_source.gd")
+const PixelArt := preload("res://scripts/presentation/ultimate_pixel_art.gd")
 const ARENA_SCENE := "res://scenes/run/arena.tscn"
 const TITLE_SCENE := "res://scenes/ui/menus/title_screen.tscn"
 const PERSISTED := ["user://input_settings.cfg", "user://locale_settings.cfg", "user://audio_settings.cfg",
@@ -368,51 +372,73 @@ func _test_sun_lance() -> void:
 	var d := reference(arena)
 	await physics(2)
 	check(await activate(arena), "the real action activates Sun Lance")
+	# CHANGED CONTRACT (Paket F, user-authorised): Sun Lance is a barrage of
+	# real shots (60 volleys x 5 lances, 2/3 D per shot) instead of 50 beam
+	# ticks. Replaced: "50 ticks" and "exactly 20 D after 25 ticks" (several
+	# lance lines may cross a near target, so the half-time value is a lower
+	# bound now). Kept: the sampled 5 s uptime, visuals for ~5 s, 40 D after
+	# 5 s, the 40 D budget, the released lock and the freed visuals.
 	var lance: RefCounted = effect_of(arena)
 	var busy_steps := 3
-	var beam_steps := 0
+	var drawn_steps := 0
 	var at_half := -1.0
+	var peak_live := 0
 	for step in range(steps(5.6)):
 		await physics_frame
 		if controller.is_busy():
 			busy_steps += 1
-		var visuals: Array = controller.owned_visuals()
-		if not visuals.is_empty() and (visuals[0] as Node3D).visible:
-			beam_steps += 1
-		if at_half < 0.0 and int(lance.get("ticks_done")) == 25:
+		var live := int(lance.call("live_shot_count"))
+		peak_live = maxi(peak_live, live)
+		if not controller.owned_visuals().is_empty() and live > 0:
+			drawn_steps += 1
+		if at_half < 0.0 and int(lance.get("volleys_done")) >= 30:
 			at_half = health_lost(tank)
 	var uptime := float(busy_steps) / float(Engine.physics_ticks_per_second)
-	info("uptime=%.3f s beam_visible_steps=%d ticks=%d dealt=%.3f D at_half=%.3f D" % [uptime, beam_steps,
-		int(lance.get("ticks_done")), health_lost(tank) / d, at_half / d])
-	check(uptime >= 4.95 and uptime <= 5.1, "the lance is really active for 5 s (%.3f s)" % uptime)
-	check(float(beam_steps) >= 4.85 * float(Engine.physics_ticks_per_second), "the beam is visible for ~5 s (%d steps)" % beam_steps)
-	check(int(lance.get("ticks_done")) == 50, "50 damage ticks")
-	check(near(at_half, 20.0 * d, 0.001), "after 25 ticks (2.5 s) the target took the OLD total of 20 D (%.3f)" % at_half)
-	check(near(health_lost(tank), 40.0 * d, 0.001), "after 5 s it took 40 D: the rate is unchanged (%.3f)" % health_lost(tank))
+	info("uptime=%.3f s drawn_steps=%d volleys=%d shots=%d peak_live=%d dealt=%.3f D at_half=%.3f D" % [uptime, drawn_steps,
+		int(lance.get("volleys_emitted")), int(lance.get("shots_fired")), peak_live, health_lost(tank) / d, at_half / d])
+	check(uptime >= 4.95 and uptime <= 5.1, "the barrage is really active for 5 s (%.3f s)" % uptime)
+	check(float(drawn_steps) >= 4.8 * float(Engine.physics_ticks_per_second), "live shots are drawn for ~5 s (%d steps)" % drawn_steps)
+	check(int(lance.get("volleys_emitted")) == 60 and int(lance.get("shots_fired")) == 300 and peak_live >= 10 and peak_live <= 48,
+		"60 volleys, 300 real shots, dozens over time and 10..48 live at once (peak %d)" % peak_live)
+	check(at_half >= 20.0 * d - 0.001 and at_half <= 40.0 * d + 0.001,
+		"after 30 volleys (2.5 s) the target took at least the OLD total of 20 D, never above the ceiling (%.3f)" % at_half)
+	check(near(health_lost(tank), 40.0 * d, 0.001), "after 5 s it took exactly the 40 D ceiling (%.3f)" % health_lost(tank))
 	check(near(float(lance.get("target_budget")), 40.0 * d), "the per-target budget is 40 D")
 	check(not controller.is_busy() and not bool(arena.player.ultimate_attack_locked), "the trigger lock is released at the end")
-	check(controller.owned_visuals().is_empty(), "the beam visual is freed")
+	check(controller.owned_visuals().is_empty(), "the barrage's visuals are gone")
 
 
 # ------------------------------------------------------------ crossfire --
 
-func _lattice_shape(cross: RefCounted, origin: Vector3) -> Dictionary:
-	var carriers: Array = cross.call("record_positions", 0)
-	var branches: Array = cross.call("record_positions", 1)
-	var carrier_x := -1.0e9
-	for point: Vector3 in carriers:
-		carrier_x = maxf(carrier_x, point.x - origin.x)
-	var min_z := 1.0e9
-	var max_z := -1.0e9
-	var front_x := -1.0e9
-	var back_x := 1.0e9
-	for point: Vector3 in branches:
-		min_z = minf(min_z, point.z - origin.z)
-		max_z = maxf(max_z, point.z - origin.z)
-		front_x = maxf(front_x, point.x - origin.x)
-		back_x = minf(back_x, point.x - origin.x)
-	return {"carrier_x": carrier_x, "width": maxf(0.0, max_z - min_z), "branches": branches.size(),
-		"front_x": front_x, "back_x": back_x}
+# CHANGED CONTRACT (Paket F, user-authorised) for the whole crossfire
+# section: the slow, finite carrier / branch lattice ("the carrier advances,
+# the wall widens, 8 emissions, lattice records in flight") no longer exists.
+# Crossfire now resolves at once and without a weapon range: the pellets
+# themselves hit instantly and ONE supplemental volley of six perpendicular
+# crossing layers follows each regular trigger. Kept and re-proved here: one
+# volley per trigger, no recursion, pause freezes the presentation, the
+# per-trigger ledger (one 0.3 D hit per target, 12 targets / 3.6 D), a fresh
+# ledger per trigger, one batched visual, walls, and travel without a hit.
+
+func _line_reaches(arena: Node, from: Vector3, to: Vector3, reach: float) -> bool:
+	# true when a recorded line end lies the full `reach` from its start, or
+	# exactly on the first WORLD collider of that line (an independent ray): a
+	# line is never cut by anything but scenery.
+	var span := to - from
+	if span.length() >= reach - 0.01:
+		return true
+	if span.length() < 0.001:
+		return false
+	var query := PhysicsRayQueryParameters3D.create(from, from + span.normalized() * reach, 1)
+	var hit := (arena.player as Node3D).get_world_3d().direct_space_state.intersect_ray(query)
+	return not hit.is_empty() and (hit["position"] as Vector3).distance_to(to) <= 0.05
+
+
+func _tracer_ages(fx: Node) -> Array:
+	var ages: Array = []
+	for record: Dictionary in fx.call("transients"):
+		ages.append([int(record["kind"]), snappedf(float(record["age"]), 0.0001)])
+	return ages
 
 
 func _test_crossfire() -> void:
@@ -421,104 +447,135 @@ func _test_crossfire() -> void:
 	await physics(2)
 	check(await activate(arena), "Crossfire activates")
 	var cross: RefCounted = effect_of(arena)
-	var origin: Vector3 = (arena.player as Node3D).global_position
+	var fx: Node = (arena.ultimates as Node).pixel_fx
+	var muzzle: Vector3 = (arena.player as Node3D).global_position + Vector3.UP * 0.9
+	var pellets := int((arena.player.get_stats() as WeaponStats).projectile_count)
 	fire(arena, Vector3.RIGHT)
-	await physics(steps(0.12))
-	var near_shape := _lattice_shape(cross, origin)
-	await physics(steps(0.2))
-	var mid_shape := _lattice_shape(cross, origin)
-	await physics(steps(0.25))
-	var far_shape := _lattice_shape(cross, origin)
-	info("near=%s mid=%s far=%s" % [str(near_shape), str(mid_shape), str(far_shape)])
-	check(float(mid_shape.carrier_x) > float(near_shape.carrier_x) + 3.0 and float(far_shape.carrier_x) > float(mid_shape.carrier_x) + 3.0,
-		"the carrier ADVANCES (%.1f -> %.1f -> %.1f m)" % [float(near_shape.carrier_x), float(mid_shape.carrier_x), float(far_shape.carrier_x)])
-	check(float(mid_shape.width) > float(near_shape.width) and float(far_shape.width) >= 8.0,
-		"the branch wall WIDENS to a broad wall (%.1f -> %.1f -> %.1f m)" % [float(near_shape.width), float(mid_shape.width), float(far_shape.width)])
-	check(float(far_shape.back_x) > 3.0, "the whole wall moved away from the player (rearmost branch %.1f m ahead)" % float(far_shape.back_x))
-	check(int(cross.get("carriers_spawned")) == 1 and int(cross.get("emissions_done")) == 8
-		and int(cross.get("branches_spawned")) == 16, "one carrier, 8 emissions, 16 branches")
-	# Pause freezes the lattice.
+	var layers: Array = cross.call("last_layers")
+	var forward: Array = cross.call("last_forward")
+	var spaced := layers.size() == 6
+	var perpendicular := layers.size() == 6
+	for index in range(layers.size()):
+		var layer: Dictionary = layers[index]
+		var span: Vector3 = (layer["to"] as Vector3) - (layer["from"] as Vector3)
+		var spine_point := muzzle + Vector3.RIGHT * float(layer["offset"])
+		spaced = spaced and near(float(layer["offset"]), 2.5 + 2.5 * float(index)) \
+			and near((layer["from"] as Vector3).x - muzzle.x, float(layer["offset"]), 0.001)
+		perpendicular = perpendicular and absf(span.normalized().dot(Vector3.RIGHT)) < 0.001 \
+			and _line_reaches(arena, spine_point, layer["to"] as Vector3, 48.0) \
+			and _line_reaches(arena, spine_point, layer["from"] as Vector3, 48.0)
+	info("layers=%d forward=%d reach=%.1f" % [layers.size(), forward.size(), float(cross.get("max_reach_seen"))])
+	check(spaced, "six crossing layers 2.5 m apart ahead of the muzzle (2.5 .. 15 m)")
+	check(perpendicular, "every layer is perpendicular to the aim and reaches 48 m to both sides (or exactly its first world collider)")
+	var long_lines := forward.size() == pellets
+	for line: Dictionary in forward:
+		long_lines = long_lines and (line["from"] as Vector3).is_equal_approx(muzzle) \
+			and _line_reaches(arena, muzzle, line["to"] as Vector3, 48.0)
+	check(long_lines, "every pellet line runs from the muzzle to 48 m or its first world collider (no ~9 m range end; %d lines)" % forward.size())
+	check(int(fx.call("transient_count", PixelArt.Kind.TRACER)) == pellets + 6 and int(cross.get("pellets_resolved")) == pellets,
+		"the tracers ARE the real geometry: %d pellet lines + 6 layers" % pellets)
+	# Pause freezes the presentation.
 	fire(arena, Vector3.RIGHT)
-	await physics(steps(0.15))
-	var before_pause: Array = cross.call("record_positions", -1)
+	await physics(3)
+	var before_pause := _tracer_ages(fx)
 	arena.toggle_pause()
 	await physics(20)
-	var during_pause: Array = cross.call("record_positions", -1)
-	check(int(arena.flow_state) == FLOW_PAUSED and before_pause.size() > 0 and str(before_pause) == str(during_pause),
-		"pause freezes every lattice record (%d records)" % before_pause.size())
+	var during_pause := _tracer_ages(fx)
+	check(int(arena.flow_state) == FLOW_PAUSED and before_pause.size() > 0 and before_pause == during_pause,
+		"pause freezes every tracer (%d records)" % before_pause.size())
 	arena.toggle_pause()
 	await frames(2)
-	await physics(steps(1.0))
-	check(int(cross.call("live_record_count")) == 0 and int(cross.call("group_count")) == 0,
-		"after flight every record and trigger ledger is gone")
-	check(int(cross.get("emissions_done")) <= 8 * int(cross.get("carriers_spawned")) and int(cross.get("carriers_spawned")) == 2,
-		"branches never emit (no recursion): emissions <= 8 per carrier")
+	await physics(steps(0.6))
+	check(int(fx.call("transient_count")) == 0 and int(arena.bullets.get_child_count()) == 0,
+		"0.25 s later every tracer is gone and no pellet is flying")
+	check(int(cross.get("volleys_resolved")) == 2 and int(cross.get("triggers_seen")) == 2 and int(cross.get("layers_emitted")) == 12,
+		"one volley per trigger and nothing recursive: 2 triggers, 2 volleys, 12 layers")
 	# A real crowd beyond the pellets' reach: per-trigger ledger and budget.
 	var band_arena: Node = await new_arena(SCATTERGUNNER, &"crossfire")
 	var band_controller: Node = band_arena.ultimates
 	pin_aim(band_arena, Vector3.RIGHT)
+	# 24 bodies on the third to fifth layer, all to the side of every pellet
+	# line (the pellets' +-25 degree cone ends at z = 5.8 m there) and inside
+	# the cactus-free home tile: only the crossing layers can touch them,
+	# 8 .. 17 m to the side.
 	var band: Array[Node3D] = []
-	for x: float in [10.5, 12.0, 13.5]:
-		for z: float in [-4.2, -2.8, -1.4, 0.0, 1.4, 2.8, 4.2, 5.6]:
-			band.append(spawn(band_arena, TANK, Vector3(x, 0.0, z), 200.0))
+	for x: float in [7.5, 10.0, 12.5]:
+		for index in range(8):
+			band.append(spawn(band_arena, WALKER, Vector3(x, 0.0, 8.0 + 1.3 * float(index)), 200.0))
 	var band_d := reference(band_arena)
 	await physics(3)
 	check(await activate(band_arena), "band Crossfire activates")
 	var band_cross: RefCounted = effect_of(band_arena)
+	var band_origin: Vector3 = (band_arena.player as Node3D).global_position
 	fire(band_arena, Vector3.RIGHT)
-	await physics(steps(1.0))
 	var total := 0.0
 	var hit := 0
 	var worst := 0.0
+	var farthest_struck := 0.0
+	var nearest_spared := 1.0e9
 	for enemy in band:
 		var lost := health_lost(enemy)
+		var distance := Vector2(enemy.global_position.x - band_origin.x, enemy.global_position.z - band_origin.z).length()
 		total += lost
 		worst = maxf(worst, lost)
 		if lost > 0.001:
 			hit += 1
-	info("band: targets_hit=%d total=%.3f D worst=%.3f D cap_refusals=%d repeats=%d spent=%d walls=%d" % [hit, total / band_d,
-		worst / band_d, int(band_cross.get("cap_refusals")), int(band_cross.get("ledger_repeats")),
-		int(band_cross.get("records_spent")), int(band_cross.get("lane_walls"))])
-	check(hit >= 4, "one lattice really damages a crowd beyond the pellets (%d targets)" % hit)
+			farthest_struck = maxf(farthest_struck, distance)
+		else:
+			nearest_spared = minf(nearest_spared, distance)
+	info("band: targets_hit=%d total=%.3f D worst=%.3f D cap_refusals=%d repeats=%d walls=%d farthest_struck=%.2f nearest_spared=%.2f" % [
+		hit, total / band_d, worst / band_d, int(band_cross.get("cap_refusals")), int(band_cross.get("ledger_repeats")),
+		int(band_cross.get("lane_walls")), farthest_struck, nearest_spared])
+	check(hit == 12, "one volley really damages a crowd far beyond the pellets, in the firing call itself (%d targets)" % hit)
 	check(worst <= 0.3 * band_d + 0.001, "no target takes more than ONE 0.3 D hit per trigger (%.3f)" % worst)
-	check(total <= 3.6 * band_d + 0.001 and hit <= 12, "the trigger stays within 12 targets / 3.6 D (%.3f)" % total)
-	check(near(total, float(band_cross.get("lattice_damage")), 0.001), "the enemies' real health loss equals the lattice ledger")
+	check(total <= 3.6 * band_d + 0.001 and hit <= 12 and int(band_cross.get("cap_refusals")) == 12,
+		"the trigger stays within 12 targets / 3.6 D; the other twelve bodies were refused (%.3f)" % total)
+	check(near(total, float(band_cross.get("cross_damage")), 0.001), "the enemies' real health loss equals the volley's ledger")
+	check(farthest_struck <= nearest_spared + 0.001, "the twelve NEAREST targets were chosen (%.2f m <= %.2f m)" % [farthest_struck, nearest_spared])
 	# A second trigger has its own ledger (one more hit per target at most).
 	fire(band_arena, Vector3.RIGHT)
-	await physics(steps(1.0))
+	await physics(2)
 	var worst_two := 0.0
 	for enemy in band:
 		worst_two = maxf(worst_two, health_lost(enemy))
-	check(worst_two <= 0.6 * band_d + 0.001 and int(band_cross.get("lattice_hits")) > hit,
+	check(worst_two <= 0.6 * band_d + 0.001 and int(band_cross.get("cross_hits")) == 24,
 		"a second trigger is a fresh ledger: at most one more hit per target (%.3f)" % worst_two)
 	check(band_controller.owned_visuals().size() <= 1, "still one batched visual")
-	# Walls stop lanes: nothing behind a wall is hit and the carrier stops.
+	# Walls: a wall across the aim blocks the pellets, the spine and every
+	# layer behind it; a wall beside the aim clips only its side of a layer.
 	var walled: Node = await new_arena(SCATTERGUNNER, &"crossfire")
 	pin_aim(walled, Vector3.RIGHT)
 	var hero: Node3D = walled.player
 	add_wall(walled, hero.global_position + Vector3(4.0, 1.0, 0.0), Vector3(0.5, 3.0, 16.0))
+	add_wall(walled, hero.global_position + Vector3(2.5, 1.0, 6.0), Vector3(6.0, 3.0, 0.5))
 	var hidden: Array[Node3D] = [spawn(walled, TANK, Vector3(10.0, 0.0, 0.0), 200.0),
 		spawn(walled, TANK, Vector3(8.0, 0.0, -3.0), 200.0), spawn(walled, TANK, Vector3(8.0, 0.0, 3.0), 200.0)]
+	var shielded := spawn(walled, TANK, Vector3(2.5, 0.0, 9.0), 200.0)
+	var open_side := spawn(walled, TANK, Vector3(2.5, 0.0, -9.0), 200.0)
 	await physics(3)
 	check(await activate(walled), "walled Crossfire activates")
 	var walled_cross: RefCounted = effect_of(walled)
 	fire(walled, Vector3.RIGHT)
-	await physics(steps(1.0))
+	await physics(2)
 	var behind := 0.0
 	for enemy in hidden:
 		behind += health_lost(enemy)
-	check(near(behind, 0.0) and int(walled_cross.get("lane_walls")) > 0, "a wall stops lanes: nothing behind it is hit")
-	check(int(walled_cross.get("emissions_done")) < 8, "a stopped carrier emits no more (%d emissions)" % int(walled_cross.get("emissions_done")))
-	check(int(walled_cross.get("max_rays_step")) <= 72 * 3, "rays per step bounded (%d)" % int(walled_cross.get("max_rays_step")))
-	# Travel ends the lattice without damage.
+	check(near(behind, 0.0) and int(walled_cross.get("lane_walls")) > 0, "a wall stops pellets and layers: nothing behind it is hit")
+	check(int(walled_cross.get("layers_emitted")) == 1 and int(walled_cross.get("layers_blocked")) == 5,
+		"layers beyond the spine's wall are not emitted (%d emitted, %d blocked)" % [int(walled_cross.get("layers_emitted")),
+		int(walled_cross.get("layers_blocked"))])
+	check(near(health_lost(open_side), 0.3 * reference(walled), 0.001) and near(health_lost(shielded), 0.0),
+		"a side wall clips only ITS side of a layer: the open side is hit, the shielded body is not")
+	check(int(walled_cross.get("max_rays_trigger")) <= 13, "world rays per trigger bounded (%d <= 13)" % int(walled_cross.get("max_rays_trigger")))
+	# Travel ends the volley's presentation without damage.
 	fire(walled, Vector3.RIGHT)
 	await physics(2)
 	var hits_before: int = walled.ultimates.context.hits_dealt
 	walled.travel.debug_enabled = true
 	check(bool(walled.travel.debug_travel_now(true)), "travel starts")
 	await frames(8)
-	check(int(walled_cross.call("live_record_count")) == 0 and (walled.ultimates as Node).owned_visuals().is_empty()
-		and int(walled.ultimates.context.hits_dealt) == hits_before, "travel cleared the lattice without a hit")
+	check(int((walled.ultimates as Node).pixel_fx.transient_count()) == 0 and (walled.ultimates as Node).owned_visuals().is_empty()
+		and int(walled.ultimates.context.hits_dealt) == hits_before, "travel cleared every tracer without a hit")
 
 
 # ------------------------------------------------------ dragon: ignition --
@@ -884,9 +941,18 @@ func _test_harvest() -> void:
 	var gap_paused := false
 	var biter_placed := false
 	var guard := 0
-	while controller.is_busy() and guard < steps(3.0):
+	# CHANGED CONTRACT (Paket F, user-authorised): NINE dashes of 0.125 s
+	# (was three of 0.25 s). The loop bound, the sampled-step minimum and the
+	# dash count follow the new sequence (~3.5 s); the aim alternates in every
+	# gap so the body stays on the proven clear 8 m lane. Every protection,
+	# judge, pause and release check is unchanged.
+	var aim_set_for := -1
+	while controller.is_busy() and guard < steps(6.5):
 		guard += 1
 		var phase := int(harvest.get("phase"))
+		if phase == 2 and int(harvest.get("dash_index")) > aim_set_for:
+			aim_set_for = int(harvest.get("dash_index"))
+			pin_aim(arena, Vector3.LEFT if aim_set_for % 2 == 0 else Vector3.RIGHT)
 		phases[phase] = int(phases.get(phase, 0)) + 1
 		sampled += 1
 		if not bool(player.call("is_ultimate_protected")):
@@ -903,7 +969,6 @@ func _test_harvest() -> void:
 			# A REAL overlapping zombie in the first aim gap: the real poll runs.
 			biter_placed = true
 			biter.global_position = player.global_position
-			pin_aim(arena, Vector3.LEFT)
 		if phase == 2 and int(harvest.get("dash_index")) == 1 and not gap_paused:
 			gap_paused = true
 			biter.global_position = player.global_position + Vector3(0.0, 0.0, 30.0)
@@ -914,19 +979,19 @@ func _test_harvest() -> void:
 				"pause freezes the aim gap and keeps the protection")
 			arena.toggle_pause()
 			await frames(2)
-			pin_aim(arena, Vector3.RIGHT)
 		await physics_frame
 	player.disconnect(&"ultimate_dash_step", _on_dash_step)
 	_harvest_effect = null
 	info("sampled=%d phases=%s judged=%d accepted=%d dash_lengths=%s refused=%d" % [sampled, str(phases), judged, accepted,
 		str(_dash_lengths), int(combat.ultimate_protected_contacts) - refused_before])
-	check(sampled >= steps(1.25) and unprotected == 0, "protected in EVERY sampled step of the sequence (%d steps)" % sampled)
+	check(sampled >= steps(3.125) and unprotected == 0, "protected in EVERY sampled step of the nine-dash sequence (%d steps)" % sampled)
 	check(int(phases.get(1, 0)) > 0 and int(phases.get(2, 0)) > 0, "both dash and gap phases were sampled")
 	check(judged >= sampled, "a living zombie was judged in every sampled step (%d judgements)" % judged)
 	check(accepted == 0 and int(arena.run_state.hits_taken) == hits_before, "no contact or hazard hit was accepted")
 	check(int(combat.ultimate_protected_contacts) - refused_before >= judged, "every judged contact was refused by the Ultimate protection")
 	check(biter_placed, "a real zombie overlapped the player in an aim gap")
-	check(_dash_lengths.size() == 3, "three real dashes moved the body")
+	check(_dash_lengths.size() == 9 and int(harvest.get("dashes_started")) == 9 and int(harvest.get("dash_cues")) == 9,
+		"nine real dashes moved the body, one cue each (%d)" % _dash_lengths.size())
 	for index in range(_dash_lengths.size()):
 		check(_dash_lengths[index] >= 7.6 and _dash_lengths[index] <= 8.2, "dash %d moved %.2f m (8 m)" % [index + 1, _dash_lengths[index]])
 	check(not controller.is_busy() and not bool(player.call("is_ultimate_protected")) and int(harvest.get("protection_releases")) == 1,
@@ -941,7 +1006,7 @@ func _test_harvest() -> void:
 	player.call("grant_ultimate_protection", &"probe_owner")
 	controller.charge.add_active_time(Catalog.CHARGE_SECONDS)
 	check(controller.request_activation(), "a second sequence")
-	await physics(steps(2.0))
+	await physics(steps(4.6))
 	var owners: Array = player.call("ultimate_protection_owners")
 	check(not controller.is_busy() and bool(player.call("is_ultimate_protected")) and owners.size() == 1
 		and owners.has(&"probe_owner"), "releasing its owner left the other owner intact")
@@ -1005,11 +1070,15 @@ func _test_cleanup() -> void:
 	check(await activate(cross_arena), "Crossfire at the result")
 	fire(cross_arena, Vector3.RIGHT)
 	await physics(4)
-	var cross: RefCounted = effect_of(cross_arena)
-	check(int(cross.call("live_record_count")) > 0, "lattice records in flight")
+	# CHANGED CONTRACT (Paket F): nothing is in flight any more; what a result
+	# must remove are the live tracers of the instant volley.
+	var cross_fx: Node = (cross_arena.ultimates as Node).pixel_fx
+	check(int(cross_fx.call("transient_count")) > 0 and int(effect_of(cross_arena).get("volleys_resolved")) == 1,
+		"live tracers of one resolved volley")
 	cross_arena.finish_run(false, &"hit")
 	await frames(6)
-	check(int(cross.call("live_record_count")) == 0 and cross.call("batch_node") == null, "the result removed the lattice")
+	check(int(cross_fx.call("transient_count")) == 0 and (cross_arena.ultimates as Node).owned_visuals().is_empty(),
+		"the result removed every tracer")
 	# Titan restart restores nothing stale; Title leaves no Ultimate node.
 	var titan_arena: Node = await new_arena(REAPER, &"titan_scythe")
 	check(await activate(titan_arena), "Titan before Restart")

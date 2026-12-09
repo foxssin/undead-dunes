@@ -1158,6 +1158,12 @@ func take_hit(damage: float = 1.0, from_bleed: bool = false) -> bool:
 			# A Dragon Breath burn tick pulses orange instead (also silent).
 			_play_hit_feedback(false, BURN_FLASH if burn_tick else BLEED_FLASH)
 			return false
+		if DamageSource.is_quiet_field(_incoming_cause):
+			# A Gravity Core tick (DamageSource.ULTIMATE_FIELD): the damage is a
+			# full ULTIMATE hit, but up to 16 pulled targets would flash white and
+			# request their hit sound four times a second. The core's own art
+			# shows the effect; this one source gives no per-target feedback.
+			return false
 		_play_hit_feedback(false)
 		# Audible confirmation that a Tank absorbed the hit. Several pellets
 		# landing in one frame are merged by GameAudio's per-group throttle.

@@ -11,9 +11,10 @@ extends "res://scripts/ultimates/effects/ultimate_effect.gd"
 # duration (presentation only).
 #
 #   real reach x2.5 (playtest rework; was x1.8) and the visible model scaled
-#   by the SAME x2.5 around the hands, so blade, slash sector and hit shape
+#   by the SAME x2.5 around the hands, so shaft, slash shape and hit shape
 #   keep the normal scythe's proportions; arc x1.35 capped at 300 degrees (a
-#   Whirlwind stays 360), direct swing damage x1.25.
+#   Whirlwind stays 360), direct swing damage x1.25. Paket F changed NONE of
+#   these numbers.
 #
 # ATTRIBUTION (CombatController.perform_melee; see the report's proc table)
 #   - targets inside the NORMAL swing shape keep the normal swing semantics
@@ -28,7 +29,29 @@ extends "res://scripts/ultimates/effects/ultimate_effect.gd"
 #     amplified swing as ULTIMATE damage, get knockback but no bleed, and do
 #     not count as Harvest Swing targets.
 # No free invulnerability: nothing here touches contact protection.
+#
+# PRESENTATION AND AUDIO (Paket F; presentation only)
+#   BLADE  for the window the plain steel blade is replaced by a giant
+#          spectral pixel crescent with a violet eye, attached to the REAL
+#          scythe head (Player.set_ultimate_weapon_overlay): the real shaft
+#          and the hands stay, and it follows the real aim and swing. The
+#          ordinary blade returns with the window's end and every cancel.
+#   SWING  CombatController reports every Titan swing with its REAL enlarged
+#          reach and arc (titan_swing_sink -> on_titan_swing): an OPEN stepped
+#          cut arc on that reach, revealed the way the blade sweeps, and at
+#          most two short stepped echoes of the blade's own recent positions.
+#          It replaces the legacy filled sector of that swing (never a floor
+#          carpet); the hit test is untouched.
+#   CUE    the activation cue once. A REAL swing still plays its ONE weapon
+#          report (Player), only deeper: the modifier carries swing_pitch and
+#          the Player applies it to that one report (no second cue, no new cue
+#          id). Nothing per frame or per target.
 # ---------------------------------------------------------------------------
+
+# Diagnostics.
+var swings_seen: int = 0
+var swings_drawn: int = 0
+var blade_attached := false
 
 
 func _init() -> void:
@@ -41,12 +64,15 @@ func begin(ctx: UltimateContext) -> void:
 		ctx.player.call("set_ultimate_melee_modifier", modifier())
 	if ctx.player.has_method("set_ultimate_weapon_scale"):
 		ctx.player.call("set_ultimate_weapon_scale", float(tuning["weapon_scale"]))
+	var fx := pixel()
+	blade_attached = fx != null and fx.attach_blade(ctx.player, float(tuning["weapon_scale"]))
 	ctx.play(Catalog.sfx(id))
 
 
 func modifier() -> Dictionary:
 	return {"reach_mult": float(tuning["reach_mult"]), "arc_mult": float(tuning["arc_mult"]),
-		"arc_cap": float(tuning["arc_cap"]), "damage_mult": float(tuning["damage_mult"])}
+		"arc_cap": float(tuning["arc_cap"]), "damage_mult": float(tuning["damage_mult"]),
+		"swing_pitch": float(tuning["swing_pitch"])}
 
 
 func advance(delta: float, ctx: UltimateContext) -> void:
@@ -57,9 +83,28 @@ func advance(delta: float, ctx: UltimateContext) -> void:
 		finish(ctx)
 
 
+func on_titan_swing(center: Vector3, direction: Vector3, reach: float, arc: float, _whirlwind: bool,
+		ctx: UltimateContext) -> bool:
+	# One REAL Titan swing (see PRESENTATION AND AUDIO). true = drawn here.
+	if not active:
+		return false
+	swings_seen += 1
+	var fx := pixel()
+	if fx == null:
+		return false
+	swings_drawn += 1
+	var seconds := 0.2
+	var weapon: Variant = ctx.player.get("weapon") if ctx.player != null and is_instance_valid(ctx.player) else null
+	if weapon is WeaponDefinition:
+		seconds = (weapon as WeaponDefinition).swing_seconds
+	fx.spawn_titan_swing(center, direction, reach, arc, seconds)
+	return true
+
+
 func finish(ctx: UltimateContext) -> void:
 	super.finish(ctx)
 	_restore(ctx)
+	_clear_visuals()
 
 
 func cancel(ctx: UltimateContext) -> void:
@@ -68,9 +113,21 @@ func cancel(ctx: UltimateContext) -> void:
 
 
 func _restore(ctx: UltimateContext) -> void:
-	if ctx == null or ctx.player == null or not is_instance_valid(ctx.player):
+	blade_attached = false
+	var player: Node3D = ctx.player if ctx != null and ctx.player != null and is_instance_valid(ctx.player) else null
+	var fx := pixel()
+	if fx != null:
+		# The ordinary steel blade returns with the overlay's removal.
+		fx.detach_blade(player)
+	if player == null:
 		return
-	if ctx.player.has_method("set_ultimate_melee_modifier"):
-		ctx.player.call("set_ultimate_melee_modifier", {})
-	if ctx.player.has_method("set_ultimate_weapon_scale"):
-		ctx.player.call("set_ultimate_weapon_scale", 1.0)
+	if player.has_method("set_ultimate_melee_modifier"):
+		player.call("set_ultimate_melee_modifier", {})
+	if player.has_method("set_ultimate_weapon_scale"):
+		player.call("set_ultimate_weapon_scale", 1.0)
+
+
+func snapshot() -> Dictionary:
+	var data := super.snapshot()
+	data.merge({"swings_seen": swings_seen, "swings_drawn": swings_drawn, "blade_attached": blade_attached})
+	return data

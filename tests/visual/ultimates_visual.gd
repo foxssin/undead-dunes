@@ -361,13 +361,13 @@ func _effect_scene(ultimate_id: StringName) -> void:
 	paused = true
 	await frames(2)
 	var camera: Camera3D = arena.camera
-	var nodes: Array = []
-	if ultimate_id == &"titan_scythe":
-		for child in arena.effects.get_children():
-			if child.get("titan_drawn") == true:
-				nodes.append(child)
-	else:
-		nodes = controller.owned_visuals()
+	# CHANGED CONTRACT (Paket F): every Ultimate is drawn by the run's ONE
+	# UltimatePixelFx (a batched MultiMesh view; Titan adds its attached blade
+	# node) instead of one placeholder mesh node per beam / burn / lane, and a
+	# Titan swing draws an open cut arc instead of a MeleeSlash sector. The
+	# "owns visuals / on screen / really draws / tagged" checks are kept.
+	(controller.pixel_fx as Node).call("refresh")
+	var nodes: Array = controller.owned_visuals()
 	check(not nodes.is_empty(), "%s: the effect owns visible visuals (%d)" % [name, nodes.size()])
 	var on_screen := 0
 	for node: Variant in nodes:
@@ -380,16 +380,22 @@ func _effect_scene(ultimate_id: StringName) -> void:
 			on_screen += 1
 	check(on_screen > 0, "%s: at least one owned visual projects inside the camera view (%d)" % [name, on_screen])
 	for node: Variant in nodes:
-		var mesh := node as MeshInstance3D
-		check(mesh != null and mesh.mesh != null, "%s: %s draws a real mesh" % [name, String((node as Node).name)])
+		var draws := false
+		if node is MultiMeshInstance3D:
+			draws = (node as MultiMeshInstance3D).multimesh != null and (node as MultiMeshInstance3D).multimesh.visible_instance_count > 0
+		elif node is MeshInstance3D:
+			draws = (node as MeshInstance3D).mesh != null
+		check(draws, "%s: %s draws real geometry" % [name, String((node as Node).name)])
 		if ultimate_id != &"titan_scythe":
-			check(mesh != null and mesh.has_meta(&"ultimate_effect"), "%s: ownership tag present" % name)
+			check((node as Node).has_meta(&"ultimate_effect"), "%s: ownership tag present" % name)
 		break
 	if ultimate_id == &"titan_scythe" and not nodes.is_empty():
-		var slash: Node = nodes[0]
-		var reach: float = slash.get("reach_drawn")
-		check(reach > float((arena.player.get_stats() as WeaponStats).melee_reach) + 0.5,
-			"%s: the drawn sector is the ENLARGED real reach (%.2f m)" % [name, reach])
+		var arc_radius := 0.0
+		for record: Dictionary in (controller.pixel_fx as Node).call("transients"):
+			var point: Vector3 = record["point"]
+			arc_radius = maxf(arc_radius, Vector2(point.x - arena.player.global_position.x, point.z - arena.player.global_position.z).length())
+		check(arc_radius > float((arena.player.get_stats() as WeaponStats).melee_reach) + 0.5,
+			"%s: the drawn cut arc lies on the ENLARGED real reach (%.2f m)" % [name, arc_radius])
 	await capture(name)
 	paused = false
 	(controller.effect as RefCounted).call("cancel", controller.context)
