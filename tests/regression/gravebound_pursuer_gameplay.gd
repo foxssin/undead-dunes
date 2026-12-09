@@ -30,8 +30,11 @@ extends SceneTree
 #                without reward and re-arm it; a broken definition FAILS
 #                visibly
 #   damage       all three characters' real weapons, Bleeding Edge bleed and
-#                all six Ultimates damage the real boss (attributed hits);
-#                cures-first and Last Harvest protection on its hazards
+#                all six Ultimates damage the real boss (attributed hits;
+#                Crossfire, G revision 1: a REAL cross line of the cluster on
+#                a live aimed anchor runs through the hunter, outside the
+#                pellet fan); cures-first and Last Harvest protection on its
+#                hazards
 #   survival     Timed Survival: no hunter, finale unchanged at 5:00
 #
 # Run (from the project root, after a fresh import):
@@ -183,7 +186,9 @@ func unlock_ultimate(ultimate_id: StringName) -> void:
 	var profile: ProfileData = gp.get_profile()
 	var character_id := Catalog.character_of(ultimate_id)
 	if Catalog.unlock_rule(ultimate_id) == Catalog.UNLOCK_BOSS:
-		profile.add_to_set(&"boss_victory_characters", character_id)
+		# CHANGED CONTRACT (skill trees): the boss bridge is retired; an explicit
+		# recorded grant fixture stands for an owned first option.
+		profile.grant_unlock(Catalog.unlock_id(ultimate_id))
 	else:
 		profile.grant_unlock(Catalog.unlock_id(Catalog.for_character(character_id)[1]))
 
@@ -971,15 +976,29 @@ func _test_damage() -> void:
 			check(false, "%s: hunter spawned" % ultimate_id)
 			continue
 		boss.set_physics_process(false)
-		arena.player.global_position = boss.global_position + Vector3(0.0, 0.0, 3.0 if index == 1 else 5.0)
-		gi._on_pad_activity(4)
-		arena.player.set("stick_aim_direction", Vector3(0.0, 0.0, -1.0))
+		var cross_stage: Dictionary = {}
+		if ultimate_id == Catalog.CROSSFIRE:
+			# G revision 1: Crossfire's ULTIMATE damage is its impact cluster, which
+			# never strikes the AIMED body (that one takes the normal pellet). The
+			# hunter therefore has to stand ON a real cross line of a cluster formed
+			# on ANOTHER live primary target (the anchor), outside the pellet fan.
+			cross_stage = await _stage_crossfire(arena, boss)
+			check(not cross_stage.is_empty(), "crossfire: a world-clear staging bearing exists around the hunter")
+			if cross_stage.is_empty():
+				continue
+		else:
+			arena.player.global_position = boss.global_position + Vector3(0.0, 0.0, 3.0 if index == 1 else 5.0)
+			gi._on_pad_activity(4)
+			arena.player.set("stick_aim_direction", Vector3(0.0, 0.0, -1.0))
 		var controller: Node = arena.ultimates
 		controller.charge.add_active_time(Catalog.CHARGE_SECONDS)
 		var before: float = boss.get("health")
 		var hits_before: int = int(controller.context.hits_dealt)
 		var titan_before: int = int(arena.combat.titan_bonus_hits) + int(arena.combat.titan_only_hits)
 		var activated: bool = controller.request_activation()
+		var cross_before: Dictionary = {}
+		if ultimate_id == Catalog.CROSSFIRE:
+			cross_before = _cross_snapshot(arena, boss, cross_stage)
 		Input.action_press(&"shoot")
 		await physics(2)
 		if ultimate_id == Catalog.LAST_HARVEST:
@@ -1009,6 +1028,143 @@ func _test_damage() -> void:
 			ultimate_hits += int(arena.combat.titan_bonus_hits) + int(arena.combat.titan_only_hits) - titan_before
 		check(activated and dealt > 0.0 and ultimate_hits > 0,
 			"%s: accepted ULTIMATE-attributed damage on the hunter (%.1f, %d hits)" % [ultimate_id, dealt, ultimate_hits])
+		if ultimate_id == Catalog.CROSSFIRE:
+			_check_crossfire_on_hunter(arena, cross_stage, cross_before, dealt, ultimate_hits)
+
+
+# Crossfire staging (G revision 1, scripts/ultimates/effects/crossfire_effect.gd):
+# the anchor is a REAL live Tank the player aims at; its impact cluster's
+# 90-degree cross line (offset 0, half length 6 m) runs through the hunter,
+# CROSS_LATERAL m beside the impact, at 45 degrees from the muzzle: far outside
+# the shotgun's +-25 degree pellet fan, so no pellet can reach the hunter.
+const CROSS_TANK := "res://data/enemies/tank.tres"
+const CROSS_ANCHOR_DISTANCE := 5.0
+const CROSS_LATERAL := 5.0
+const CROSS_LIFT := 0.9
+
+
+func _world_point_free(space: PhysicsDirectSpaceState3D, point: Vector3) -> bool:
+	var query := PhysicsPointQueryParameters3D.new()
+	query.position = point
+	query.collision_mask = 1
+	return space.intersect_point(query, 1).is_empty()
+
+
+func _world_ray_free(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3) -> bool:
+	return space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, 1)).is_empty()
+
+
+func _stage_crossfire(arena: Node, boss: Node3D) -> Dictionary:
+	# STAGING only (independent world rays; the effect is never told anything):
+	# the first of 16 aim bearings x 2 sides whose muzzle->anchor ray and
+	# impact->hunter cross-line half contain no world collider. The hunter stays
+	# where the director placed it; the player and the anchor are placed around
+	# it. {} when no bearing is clear.
+	var hero: Node3D = arena.player
+	var space := hero.get_world_3d().direct_space_state
+	var tank_radius := float((load(CROSS_TANK) as EnemyDefinition).radius)
+	var lift := Vector3.UP * CROSS_LIFT
+	var hunter_at := boss.global_position
+	for heading in range(16):
+		var aim := Vector3.RIGHT.rotated(Vector3.UP, TAU * float(heading) / 16.0)
+		for sign_value: float in [1.0, -1.0]:
+			var side := aim.rotated(Vector3.UP, PI * 0.5) * sign_value
+			var impact := hunter_at - side * CROSS_LATERAL
+			var anchor_at := impact + aim * tank_radius
+			var player_at := impact - aim * CROSS_ANCHOR_DISTANCE
+			if not (_world_point_free(space, player_at + lift) and _world_point_free(space, anchor_at + lift)
+					and _world_ray_free(space, player_at + lift, anchor_at + lift)
+					and _world_ray_free(space, impact + lift, impact + lift + side * 6.0)):
+				continue
+			hero.global_position = player_at
+			var anchor := arena.director.spawn_definition(load(CROSS_TANK), {"health_multiplier": 500.0, "xp_reward": 0,
+				"elite": false}, anchor_at) as Node3D
+			if anchor == null:
+				return {}
+			anchor.set("movement_speed", 0.0)
+			gi._on_pad_activity(4)
+			hero.set("stick_aim_direction", aim)
+			await physics(2)
+			hero.set("stick_aim_direction", aim)
+			return {"anchor": anchor, "aim": aim, "side": side, "anchor_at": anchor.global_position}
+	return {}
+
+
+func _cross_snapshot(arena: Node, boss: Node3D, stage: Dictionary) -> Dictionary:
+	# Validity of the staged geometry from the ACTUAL bodies, and the effect's
+	# counters right after activation (before any trigger).
+	var controller: Node = arena.ultimates
+	var cross: RefCounted = controller.get("effect") as RefCounted
+	var anchor: Node3D = stage["anchor"]
+	var aim: Vector3 = stage["aim"]
+	var hero: Node3D = arena.player
+	var tuning := Catalog.tuning(Catalog.CROSSFIRE)
+	var enemies: Node3D = controller.context.enemies
+	var live: Array[Node3D] = []
+	if enemies != null:
+		for child in enemies.get_children():
+			var body := child as Node3D
+			if body != null and not bool(body.get("is_dead")):
+				live.append(body)
+	check(cross != null and int(Catalog.tuning(Catalog.CROSSFIRE)["cross_layers"]) == 6
+		and live.size() == 2 and live.has(anchor) and live.has(boss),
+		"crossfire fixture: only the live anchor and the hunter in the effect's enemy root (no unrelated bodies, %d live)" % live.size())
+	# The impact the aim ray will meet: the anchor's surface facing the muzzle.
+	var impact := anchor.global_position - aim * float(anchor.call("get_body_radius"))
+	var relative := boss.global_position - impact
+	relative.y = 0.0
+	var cross_line := aim.rotated(Vector3.UP, PI * 0.5)
+	var along := absf(relative.dot(cross_line))
+	var across := absf(relative.dot(aim))
+	var touch := float(tuning["tracer_radius"]) + float(boss.call("get_body_radius"))
+	var to_hunter := boss.global_position - hero.global_position
+	to_hunter.y = 0.0
+	var off_aim := rad_to_deg(to_hunter.normalized().angle_to(aim)) - rad_to_deg(atan2(float(boss.call("get_body_radius")), to_hunter.length()))
+	var half_fan := float((hero.call("get_stats") as WeaponStats).spread_degrees) * 0.5
+	check(along <= float(tuning["line_half_length"]) - 0.5 and across <= touch - 0.5 and off_aim > half_fan + 5.0
+		and bool(boss.call("can_take_damage")),
+		"crossfire fixture: the damageable hunter lies ON the 90-degree cross line (%.2f m along, %.2f m across) and %.1f deg outside the pellet fan" % [along, across, off_aim - half_fan])
+	if cross == null:
+		return {}
+	return {"cross_hits": int(cross.get("cross_hits")), "cross_damage": float(cross.get("cross_damage")),
+		"primary_hits": int(cross.get("primary_hits")), "misses": int(cross.get("misses")),
+		"volleys": int(cross.get("volleys_resolved")), "anchor_health": float(anchor.get("health")),
+		"direct_hits": int(arena.combat.direct_hits)}
+
+
+func _check_crossfire_on_hunter(arena: Node, stage: Dictionary, before: Dictionary, dealt: float,
+		ultimate_hits: int) -> void:
+	# The hunter's damage is EXACTLY the clusters' ULTIMATE damage (Enemy.take_hit
+	# subtracts the amount as given): no pellet reached it, and every cross hit
+	# of these triggers landed on it, none on the (excluded) aimed anchor.
+	var cross: RefCounted = arena.ultimates.get("effect") as RefCounted
+	var anchor: Node3D = stage["anchor"]
+	if cross == null or before.is_empty():
+		check(false, "crossfire: effect diagnostics available")
+		return
+	var volleys := int(cross.get("volleys_resolved")) - int(before["volleys"])
+	var primaries := int(cross.get("primary_hits")) - int(before["primary_hits"])
+	var misses := int(cross.get("misses")) - int(before["misses"])
+	var cross_hits := int(cross.get("cross_hits")) - int(before["cross_hits"])
+	var cross_damage := float(cross.get("cross_damage")) - float(before["cross_damage"])
+	var impact: Dictionary = cross.call("last_impact")
+	var anchor_alive := is_instance_valid(anchor) and anchor.is_inside_tree() and not bool(anchor.get("is_dead"))
+	check(anchor_alive and flat_gap(anchor.global_position, stage["anchor_at"]) < 0.5
+		and float(before["anchor_health"]) - float(anchor.get("health")) > 0.0
+		and int(arena.combat.direct_hits) > int(before["direct_hits"]),
+		"crossfire: the anchor stayed live and in place and took the REAL pellets (normal weapon hits)")
+	check(volleys > 0 and primaries == volleys and misses == 0 and bool(impact.get("primary", false))
+		and int(impact.get("target", 0)) == anchor.get_instance_id(),
+		"crossfire: every real trigger (%d) struck the aimed anchor and formed its cluster there" % volleys)
+	var hit_damage := float(cross.get("hit_damage"))
+	check(cross_hits > 0 and cross_hits == ultimate_hits and absf(dealt - cross_damage) < 0.01
+		and absf(cross_damage - float(cross_hits) * hit_damage) < 0.01,
+		"crossfire: the hunter's whole loss (%.2f) is the cross-layer ULTIMATE damage (%d hits x %.2f), no pellet on it"
+		% [dealt, cross_hits, hit_damage])
+
+
+func flat_gap(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
 
 
 # --------------------------------------------------------------- survival --

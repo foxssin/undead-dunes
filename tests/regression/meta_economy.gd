@@ -371,8 +371,10 @@ func _test_codec() -> void:
 	profile.add_counter(&"enemies_defeated", 301)
 	var text := ProfileCodec.encode(profile)
 	var parsed: Dictionary = JSON.parse_string(text)
-	check(int(parsed.schema_version) == 2 and parsed.economy is Dictionary and int(parsed.economy.version) == 1,
-		"schema 2 with a versioned economy section")
+	# CHANGED CONTRACT (skill trees, package 2a): the root schema is 3; the
+	# economy section itself is unchanged (version 1).
+	check(int(parsed.schema_version) == 3 and parsed.economy is Dictionary and int(parsed.economy.version) == 1,
+		"schema 3 with the unchanged versioned economy section")
 	check(not (parsed.counters as Dictionary).has("coins") and not String(text).contains("mastery_xp"),
 		"the economy never abuses the generic counters")
 	var copy := _decode(text)
@@ -405,7 +407,7 @@ func _test_codec() -> void:
 		var result := ProfileCodec.decode(JSON.stringify(data), local)
 		check(int(result.status) == ProfileCodec.Status.INVALID and result.profile == null,
 			"a malformed economy invalidates the file (backup recovery): " + label)
-	var future := text.replace("\"schema_version\": 2", "\"schema_version\": 3")
+	var future := text.replace("\"schema_version\": 3", "\"schema_version\": 4")
 	check(int(ProfileCodec.decode(future, local).status) == ProfileCodec.Status.FUTURE_SCHEMA, "a newer schema is never interpreted")
 	# CHANGED CONTRACT (QA1): a NEWER economy section version is protected
 	# like a newer root schema (FUTURE_SCHEMA, read-only), never "damaged".
@@ -601,8 +603,8 @@ func _test_store() -> void:
 	var reloaded: ProfileData = store.load_profile().profile
 	check(reloaded.equals(profile) and reloaded.economy.coins == 3000, "loading again re-derives the same result (no double)")
 	profile.revision += 1
-	check(store.save_profile(profile) == OK and String(store.files[primary]).contains("\"schema_version\": 2"),
-		"the next save writes schema 2 with the migrated economy")
+	check(store.save_profile(profile) == OK and String(store.files[primary]).contains("\"schema_version\": 3"),
+		"the next save writes the current schema (3) with the migrated economy")
 	check(String(store.files.get(backup, "")).contains("\"schema_version\": 1"), "the schema-1 copy is kept as the backup")
 	var after: ProfileData = store.load_profile().profile
 	check(after.economy.coins == 3000 and after.economy.has_migration() and after.has_unlock(&"ultimate.gravity_core"),
@@ -643,7 +645,7 @@ func _test_store() -> void:
 	# Future schema / foreign owner files are never written.
 	var future_store := MemoryProfileStore.new(local)
 	future_store.files[future_store.path_of(ProfileStore.Copy.PRIMARY)] = ProfileCodec.encode(after).replace(
-		"\"schema_version\": 2", "\"schema_version\": 9")
+		"\"schema_version\": 3", "\"schema_version\": 9")
 	future_store.files[future_store.path_of(ProfileStore.Copy.BACKUP)] = _v1_text({"mastery_xp.gunslinger": 50})
 	var future_load := future_store.load_profile()
 	check(int(future_load.status) == ProfileStore.LoadStatus.FUTURE_SCHEMA, "a newer file makes the profile read-only")
@@ -715,8 +717,8 @@ func _test_service() -> void:
 	await process_frame
 	await process_frame
 	var primary_text := String(store.files[store.path_of(ProfileStore.Copy.PRIMARY)])
-	check(store.writes > 0 and primary_text.contains("\"schema_version\": 2") and primary_text.contains("\"from_schema\": 1"),
-		"the result save writes schema 2 with the migration receipt")
+	check(store.writes > 0 and primary_text.contains("\"schema_version\": 3") and primary_text.contains("\"from_schema\": 1"),
+		"the result save writes the current schema (3) with the migration receipt")
 	check(not primary_text.contains("mastery_xp.gunslinger"), "no live mastery counter is written")
 	# Reload through a new lease on the same store: no re-migration.
 	gp.end_debug_lease()
@@ -748,7 +750,7 @@ func _test_service() -> void:
 	var future_store := MemoryProfileStore.new(local)
 	var future_profile := ProfileData.create(local)
 	future_store.files[future_store.path_of(ProfileStore.Copy.PRIMARY)] = ProfileCodec.encode(future_profile).replace(
-		"\"schema_version\": 2", "\"schema_version\": 5")
+		"\"schema_version\": 3", "\"schema_version\": 5")
 	gp.begin_debug_lease({"store": future_store})
 	check(bool(gp.is_read_only()), "a future-schema profile is read-only")
 	var guarded: ProgressRun = gp.begin_run({"character_id": &"gunslinger", "eligible": true})

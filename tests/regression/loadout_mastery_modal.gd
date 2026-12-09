@@ -101,9 +101,12 @@ func run() -> void:
 			check(dialog.find_children("*", "ProgressBar", true, false).is_empty()
 				and dialog.find_children("*", "CheckButton", true, false).is_empty(),
 				"no fake XP bar and no invented stat-bonus setting")
-			check(dialog.option_details[2].text.contains(LocText.translate(
-				"Not available yet: it will be earned through this character's skill tree in a later update.")),
-				"the second option honestly says it is not available yet")
+			# CHANGED CONTRACT (skill trees, package 2a): the locked hint names the
+			# real Skill Tree price and prerequisite.
+			check(dialog.option_details[2].text.contains(LocText.render(LocText.msg(
+				"Unlock it in this character's Skill Tree: {cost} Skill Points after {node} rank {rank}.",
+				{"cost": 8, "node": LocText.msg("Walking Speed"), "rank": 1}))),
+				"the second option names its Skill Tree price (8) and prerequisite")
 			dialog.option_buttons[2].grab_focus()
 			await frames()
 			check(dialog.option_details[2].text == dialog.option_buttons[2].tooltip_text,
@@ -157,15 +160,16 @@ func run() -> void:
 		await tap_pad(JOY_BUTTON_B)
 		check(not active_menu.loadout_modal.visible, "controller Back closes")
 		var character_id: StringName = [&"gunslinger", &"desert_reaper", &"scattergunner"][character]
-		gp.get_profile().add_to_set(&"boss_victory_characters", character_id)
-		# CHANGED CONTRACT: the second option through a recorded (retained)
-		# grant, and real per-character Skill Points instead of mastery XP.
+		# CHANGED CONTRACT (skill trees): both options through recorded
+		# (retained) grant fixtures (the boss bridge is retired), and real
+		# per-character Skill Points instead of mastery XP.
+		gp.get_profile().grant_unlock(StringName("ultimate." + String(active_menu.ultimate_ids[1])))
 		gp.get_profile().grant_unlock(StringName("ultimate." + String(active_menu.ultimate_ids[2])))
 		gp.get_profile().economy.credit_units(character_id, (character + 1) * 1800)
 		active_menu.call("_rebuild_ultimates")
 		active_menu.call("_open_loadout")
 		active_menu.loadout_modal.option_buttons[1].emit_signal("pressed")
-		check(session.get_ultimate(character) == active_menu.ultimate_ids[1], "boss-unlocked option equips through real validation")
+		check(session.get_ultimate(character) == active_menu.ultimate_ids[1], "the owned first option equips through real validation")
 		active_menu.loadout_modal.option_buttons[2].emit_signal("pressed")
 		check(session.get_ultimate(character) == active_menu.ultimate_ids[2], "retained option equips through real validation")
 		check(active_menu.loadout_modal.points_label.text.contains(str(character + 1)),

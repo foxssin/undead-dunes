@@ -380,7 +380,8 @@ func _live_context() -> Dictionary:
 	return {
 		"interval": stats.interval,
 		"interval_floor": player.get_attack_interval_floor(),
-		"walk_speed": player.movement_speed * run_state.mutations.multiplier(&"move_multiplier"),
+		# Permanent base (character x skill tree, Player.get_base_walk_speed).
+		"walk_speed": player.get_base_walk_speed() * run_state.mutations.multiplier(&"move_multiplier"),
 		"damage": stats.damage,
 		"hit_immunity": run_state.get_unblessed_hit_immunity(),
 		"site": field.get_site_position(),

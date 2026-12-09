@@ -3075,12 +3075,9 @@ msgstr "Ultimate"
 msgid "Ultimate unlocked: {name}"
 msgstr "Ultimate unlocked: {name}"
 
-msgid "Unlock: defeat a regular boss with this character."
-msgstr "Unlock: defeat a regular boss with this character."
-
-#. The second Ultimate option has no unlock path until the skill-tree update.
-msgid "Not available yet: it will be earned through this character's skill tree in a later update."
-msgstr "Not available yet: it will be earned through this character's skill tree in a later update."
+#. Loadout: a locked Ultimate is bought in the character's Skill Tree. {node} is a tree node name.
+msgid "Unlock it in this character's Skill Tree: {cost} Skill Points after {node} rank {rank}."
+msgstr "Unlock it in this character's Skill Tree: {cost} Skill Points after {node} rank {rank}."
 
 msgid "Ultimate: {ultimate}"
 msgstr "Ultimate: {ultimate}"
@@ -3141,9 +3138,9 @@ msgstr "Coins: {coins}"
 msgid "{character} Skill Points: {points}"
 msgstr "{character} Skill Points: {points}"
 
-#. Loadout dialog: what the two currencies are (nothing is sold yet).
-msgid "Coins are shared by all characters. Skill Points belong to {character}. Both are kept for the skill trees and the shop of a later update."
-msgstr "Coins are shared by all characters. Skill Points belong to {character}. Both are kept for the skill trees and the shop of a later update."
+#. Loadout dialog: what the two currencies are.
+msgid "Coins are shared by all characters and kept for the shop of a later update. Skill Points belong to {character} and are spent in the Skill Tree."
+msgstr "Coins are shared by all characters and kept for the shop of a later update. Skill Points belong to {character} and are spent in the Skill Tree."
 
 #. Character Select summary under the Loadout button.
 msgid "{ultimate} · Coins: {coins} · Skill Points: {points}"
@@ -3420,3 +3417,177 @@ msgstr "Grave Survivor"
 
 msgid "Win a Survive 15 Min run: survive 15:00 and slay the Gravebound Pursuer."
 msgstr "Win a Survive 15 Min run: survive 15:00 and slay the Gravebound Pursuer."
+
+# ------------------------------------------------------ Skill Trees (2a) --
+
+#. Character Select button that opens the Skill Tree dialog.
+msgid "Skill Tree"
+msgstr "Skill Tree"
+
+#. Skill Tree branch names.
+msgid "Weapon"
+msgstr "Weapon"
+
+msgid "Stride"
+msgstr "Stride"
+
+msgid "Harvest"
+msgstr "Harvest"
+
+#. Skill Tree node names, descriptions and effects ({percent} is a whole number).
+msgid "Weapon Damage"
+msgstr "Weapon Damage"
+
+msgid "Your weapon deals more damage. Bleed, Ultimates and other effects based on your weapon damage grow with it."
+msgstr "Your weapon deals more damage. Bleed, Ultimates and other effects based on your weapon damage grow with it."
+
+msgid "+{percent}% weapon damage"
+msgstr "+{percent}% weapon damage"
+
+msgid "Walking Speed"
+msgstr "Walking Speed"
+
+msgid "You walk faster. Sand Step and Ultimate dashes keep their own distance and speed."
+msgstr "You walk faster. Sand Step and Ultimate dashes keep their own distance and speed."
+
+msgid "Shard Magnet"
+msgstr "Shard Magnet"
+
+msgid "Mutation Shards (your XP) are collected from farther away, also while a Resonance Gland is active (at most 8 m). Cures, chests and other pickups are unchanged."
+msgstr "Mutation Shards (your XP) are collected from farther away, also while a Resonance Gland is active (at most 8 m). Cures, chests and other pickups are unchanged."
+
+msgid "+{percent}% Mutation Shard collection radius"
+msgstr "+{percent}% Mutation Shard collection radius"
+
+#. Skill Tree dialog.
+msgid "Skill Tree: {character}"
+msgstr "Skill Tree: {character}"
+
+msgid "Spent in this tree: {spent} of {total}"
+msgstr "Spent in this tree: {spent} of {total}"
+
+msgid "Buy"
+msgstr "Buy"
+
+msgid "Needs rank {rank}"
+msgstr "Needs rank {rank}"
+
+msgid "Ultimate: {name}"
+msgstr "Ultimate: {name}"
+
+msgid "Rank {rank}/{max}"
+msgstr "Rank {rank}/{max}"
+
+#. {effect} is a full effect such as "+4% weapon damage".
+msgid "Now: {effect}"
+msgstr "Now: {effect}"
+
+msgid "Now: no bonus"
+msgstr "Now: no bonus"
+
+msgid "Next: {effect} for {cost} Skill Points"
+msgstr "Next: {effect} for {cost} Skill Points"
+
+msgid "Next: {effect} for {cost} Skill Points (you have {points})"
+msgstr "Next: {effect} for {cost} Skill Points (you have {points})"
+
+msgid "Highest rank reached"
+msgstr "Highest rank reached"
+
+msgid "Cost: {cost} Skill Points"
+msgstr "Cost: {cost} Skill Points"
+
+msgid "Available: confirm to unlock."
+msgstr "Available: confirm to unlock."
+
+msgid "Locked: requires {node} rank {rank}."
+msgstr "Locked: requires {node} rank {rank}."
+
+msgid "Not enough Skill Points: you have {points}."
+msgstr "Not enough Skill Points: you have {points}."
+
+msgid "Owned"
+msgstr "Owned"
+
+msgid "Equip it in the Loadout."
+msgstr "Equip it in the Loadout."
+
+msgid "Owned: kept from earlier progress"
+msgstr "Owned: kept from earlier progress"
+
+msgid "It is yours for free and stays after a respec."
+msgstr "It is yours for free and stays after a respec."
+
+msgid "Skill Points belong to this character and are only spent in its tree. Bonuses apply from your next run."
+msgstr "Skill Points belong to this character and are only spent in its tree. Bonuses apply from your next run."
+
+msgid "Free Respec: get back {refund} Skill Points"
+msgstr "Free Respec: get back {refund} Skill Points"
+
+msgid "Free Respec: nothing to reset"
+msgstr "Free Respec: nothing to reset"
+
+msgid "Free Respec"
+msgstr "Free Respec"
+
+msgid "Reset tree"
+msgstr "Reset tree"
+
+msgid "Reset the whole skill tree of {character} for free? You get back exactly {refund} Skill Points."
+msgstr "Reset the whole skill tree of {character} for free? You get back exactly {refund} Skill Points."
+
+msgid "Bought Ultimates are removed: {names}. If one is equipped, your selection becomes No Ultimate."
+msgstr "Bought Ultimates are removed: {names}. If one is equipped, your selection becomes No Ultimate."
+
+msgid "Kept from earlier progress and not refunded: {names}."
+msgstr "Kept from earlier progress and not refunded: {names}."
+
+msgid "Coins are not affected."
+msgstr "Coins are not affected."
+
+#. Skill Tree dialog: results of an action.
+msgid "Bought {name} rank {rank} for {cost} Skill Points."
+msgstr "Bought {name} rank {rank} for {cost} Skill Points."
+
+msgid "Unlocked {name} for {cost} Skill Points. Equip it in the Loadout."
+msgstr "Unlocked {name} for {cost} Skill Points. Equip it in the Loadout."
+
+msgid "Skill tree reset: {refund} Skill Points returned."
+msgstr "Skill tree reset: {refund} Skill Points returned."
+
+#. {message} is the accepted action's own sentence.
+msgid "{message} It could not be saved yet; it is kept for this session and the game will try again."
+msgstr "{message} It could not be saved yet; it is kept for this session and the game will try again."
+
+msgid "Progress could not be saved yet. Your changes are kept for this session and the game will try again."
+msgstr "Progress could not be saved yet. Your changes are kept for this session and the game will try again."
+
+msgid "This progress file is read-only. Nothing can be bought or reset."
+msgstr "This progress file is read-only. Nothing can be bought or reset."
+
+msgid "Skill trees can only be changed between runs."
+msgstr "Skill trees can only be changed between runs."
+
+msgid "Not enough Skill Points: {cost} needed, {points} available. Nothing was changed."
+msgstr "Not enough Skill Points: {cost} needed, {points} available. Nothing was changed."
+
+msgid "Locked: requires {node} rank {rank}. Nothing was changed."
+msgstr "Locked: requires {node} rank {rank}. Nothing was changed."
+
+msgid "Highest rank reached. Nothing was changed."
+msgstr "Highest rank reached. Nothing was changed."
+
+msgid "You already own this Ultimate. Nothing was changed."
+msgstr "You already own this Ultimate. Nothing was changed."
+
+msgid "You already own this Ultimate from earlier progress. Nothing was changed."
+msgstr "You already own this Ultimate from earlier progress. Nothing was changed."
+
+msgid "Nothing to reset in this tree."
+msgstr "Nothing to reset in this tree."
+
+msgid "The refund does not fit your Skill Point balance. Nothing was changed."
+msgstr "The refund does not fit your Skill Point balance. Nothing was changed."
+
+msgid "This choice is not available. Nothing was changed."
+msgstr "This choice is not available. Nothing was changed."

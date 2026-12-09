@@ -10,8 +10,8 @@ extends Control
 # No profile writes, purchases, reward grants or stat modifiers belong to
 # this dialog. The right column shows the real GLOBAL Coin wallet and the
 # shown character's spendable Skill Points as plain whole numbers (no fake
-# progress bar, no level). Nothing can be bought here yet: spending arrives
-# with the skill trees of a later package.
+# progress bar, no level). Nothing is bought here: Skill Points are spent in
+# the separate Skill Tree dialog (docs/SKILL_TREES.md).
 # ---------------------------------------------------------------------------
 
 signal option_selected(id: StringName)
@@ -183,7 +183,9 @@ func _render() -> void:
 	coins_label.text = LocText.tr_format("Coins: {coins}", {"coins": int(_wallet.get("coins", 0))})
 	points_label.text = LocText.tr_format("{character} Skill Points: {points}",
 		{"character": _character_name, "points": int(_wallet.get("points", 0))})
-	wallet_label.text = LocText.tr_format("Coins are shared by all characters. Skill Points belong to {character}. Both are kept for the skill trees and the shop of a later update.",
+	# CHANGED CONTRACT (skill trees): Skill Points are spent in the Skill Tree
+	# dialog (Character Select); Coins stay saved for a later shop.
+	wallet_label.text = LocText.tr_format("Coins are shared by all characters and kept for the shop of a later update. Skill Points belong to {character} and are spent in the Skill Tree.",
 		{"character": _character_name})
 
 

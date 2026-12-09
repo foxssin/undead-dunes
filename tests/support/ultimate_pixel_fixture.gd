@@ -49,13 +49,10 @@ static func unlock(progress: Node, ultimate_id: StringName) -> void:
 	# The REAL rule data on the (leased) profile.
 	if ultimate_id == &"":
 		return
+	# CHANGED CONTRACT (skill trees, package 2a): the boss bridge is retired, so
+	# both options use an explicit recorded (retained) grant fixture.
 	var profile: ProfileData = progress.call("get_profile")
-	var character_id := Catalog.character_of(ultimate_id)
-	if Catalog.unlock_rule(ultimate_id) == Catalog.UNLOCK_BOSS:
-		profile.add_to_set(&"boss_victory_characters", character_id)
-	else:
-		# The second option: a recorded (retained) grant, its only P1 path.
-		profile.grant_unlock(Catalog.unlock_id(ultimate_id))
+	profile.grant_unlock(Catalog.unlock_id(ultimate_id))
 
 
 static func build_arena(tree: SceneTree, progress: Node, session: Node, ultimate_id: StringName, seed_value: int,

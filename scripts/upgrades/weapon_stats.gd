@@ -290,10 +290,18 @@ var near_damage: float = 1.0
 var far_damage: float = 1.0
 
 
-static func build(weapon: WeaponDefinition, ranks: Dictionary, definitions: Array) -> WeaponStats:
+static func build(weapon: WeaponDefinition, ranks: Dictionary, definitions: Array,
+		meta_damage_multiplier: float = 1.0) -> WeaponStats:
 	# ranks: upgrade id (StringName) -> owned rank (int). definitions: the
 	# UpgradeDefinitions that may contribute (normally the character's pool).
 	# Unknown IDs in ranks are ignored; zero ranks contribute nothing.
+	# meta_damage_multiplier: the run's FROZEN permanent skill tree damage
+	# total (SkillTreeBuild, 1.0 = neutral; docs/SKILL_TREES.md). It joins the
+	# damage_mult product ONCE, next to the run's upgrades, before the weapon
+	# rules (Split Shot volley division, pellets, caps) and before the
+	# mutation / blessing factors, so every per-hit, bleed, secondary and
+	# Ultimate reference (reference_volley) follows it exactly once. A
+	# non-finite or below-neutral value is ignored (neutral stays bit-exact).
 	var modifiers := neutral_modifiers()
 	for definition in definitions:
 		var upgrade := definition as UpgradeDefinition
@@ -309,6 +317,8 @@ static func build(weapon: WeaponDefinition, ranks: Dictionary, definitions: Arra
 				# Reported by UpgradeCatalog.validate(); never crash a run.
 				continue
 			modifiers[stat] = _combine(int(STAT_RULES[stat]), float(modifiers[stat]), upgrade.get_value(stat, rank))
+	if is_finite(meta_damage_multiplier) and meta_damage_multiplier > 1.0:
+		modifiers["damage_mult"] = float(modifiers["damage_mult"]) * meta_damage_multiplier
 	var stats := WeaponStats.new()
 	stats._apply_modifiers(weapon, modifiers)
 	stats.near_damage = stats.damage

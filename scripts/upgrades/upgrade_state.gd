@@ -174,6 +174,16 @@ var excluded_stats := PackedStringArray()
 # from it once. Attack payloads already in flight keep their snapshot.
 const MAX_BLESSING_DAMAGE_MULTIPLIER := 1.5
 var blessing_damage_multiplier: float = 1.0
+# PERMANENT SKILL TREE DAMAGE (package 2a, docs/SKILL_TREES.md): the run's
+# FROZEN total from its SkillTreeBuild, set ONCE at run start by the Arena
+# through Player.apply_meta_build (1.0 = neutral, the default for standalone
+# players and test actors). It is folded into WeaponStats.build's damage_mult
+# product once on every rebuild (live stats, stats_after previews, the
+# no-effect rule, mutation/oasis previews), never multiplied on cached stats.
+# It is not an upgrade rank: no build slot, no card, no RunXP.
+const MAX_META_DAMAGE_MULTIPLIER := 2.0
+var meta_damage_multiplier: float = 1.0
+var meta_damage_locked := false
 # get_build_status() cache (presentation only; never read by eligibility).
 var _build_status_key: Array = []
 var _build_status: Dictionary = {}
@@ -246,7 +256,7 @@ func build_stats_with_mutations(mutation_ids: Array, infected_state: bool,
 	# A HYPOTHETICAL build of the current ranks with the given mutation set
 	# and infection condition (mutation card previews and the usefulness
 	# rule). The same code path as the live stats; grants nothing.
-	var result := WeaponStats.build(weapon, ranks, pool)
+	var result := WeaponStats.build(weapon, ranks, pool, meta_damage_multiplier)
 	MutationState.apply_factors(result, weapon, MutationState.combine(mutation_ids, infected_state))
 	if include_blessing and blessing_damage_multiplier > 1.0:
 		result.scale_damage(blessing_damage_multiplier)
@@ -265,6 +275,19 @@ func set_blessing_damage_multiplier(value: float) -> bool:
 	return true
 
 
+func set_meta_damage_multiplier(value: float) -> bool:
+	# See PERMANENT SKILL TREE DAMAGE. Accepted ONCE per UpgradeState (a run);
+	# a second call is refused so a later profile change can never reach a
+	# running build. Invalid or below-neutral values are 1.0.
+	if meta_damage_locked:
+		return false
+	meta_damage_locked = true
+	var clean := clampf(value, 1.0, MAX_META_DAMAGE_MULTIPLIER) if is_finite(value) else 1.0
+	meta_damage_multiplier = clean
+	stats = _build_stats(ranks)
+	return true
+
+
 func build_unblessed_stats() -> WeaponStats:
 	# A fresh build WITHOUT the temporary blessing factor (oasis card
 	# previews compare against it, so a running blessing never compounds).
@@ -272,7 +295,7 @@ func build_unblessed_stats() -> WeaponStats:
 
 
 func _build_stats(source_ranks: Dictionary, include_blessing: bool = true) -> WeaponStats:
-	var result := WeaponStats.build(weapon, source_ranks, pool)
+	var result := WeaponStats.build(weapon, source_ranks, pool, meta_damage_multiplier)
 	var scaled := false
 	if mutations != null:
 		mutations.apply_weapon_stats(result, weapon)

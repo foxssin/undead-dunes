@@ -2904,11 +2904,8 @@ msgstr "Umiejętność ostateczna"
 msgid "Ultimate unlocked: {name}"
 msgstr "Odblokowano umiejętność ostateczną: {name}"
 
-msgid "Unlock: defeat a regular boss with this character."
-msgstr "Odblokowanie: pokonaj zwykłego bossa tą postacią."
-
-msgid "Not available yet: it will be earned through this character's skill tree in a later update."
-msgstr "Jeszcze niedostępne: zdobędziesz ją w drzewku umiejętności tej postaci w późniejszej aktualizacji."
+msgid "Unlock it in this character's Skill Tree: {cost} Skill Points after {node} rank {rank}."
+msgstr "Odblokuj ją w drzewku umiejętności tej postaci: {cost} pkt. umiejętności po zdobyciu: {node}, ranga {rank}."
 
 msgid "Ultimate: {ultimate}"
 msgstr "Umiejętność ostateczna: {ultimate}"
@@ -2968,9 +2965,9 @@ msgstr "Monety: {coins}"
 msgid "{character} Skill Points: {points}"
 msgstr "Punkty umiejętności ({character}): {points}"
 
-#. Loadout dialog: what the two currencies are (nothing is sold yet).
-msgid "Coins are shared by all characters. Skill Points belong to {character}. Both are kept for the skill trees and the shop of a later update."
-msgstr "Monety są wspólne dla wszystkich postaci. Punkty umiejętności należą do postaci {character}. Jedne i drugie czekają na drzewka umiejętności i sklep w późniejszej aktualizacji."
+#. Loadout dialog: what the two currencies are.
+msgid "Coins are shared by all characters and kept for the shop of a later update. Skill Points belong to {character} and are spent in the Skill Tree."
+msgstr "Monety są wspólne dla wszystkich postaci i czekają na sklep w późniejszej aktualizacji. Punkty umiejętności należą do postaci {character} i wydaje się je w drzewku umiejętności."
 
 #. Character Select summary under the Loadout button.
 msgid "{ultimate} · Coins: {coins} · Skill Points: {points}"
@@ -3228,3 +3225,170 @@ msgstr "Ocalały z grobu"
 
 msgid "Win a Survive 15 Min run: survive 15:00 and slay the Gravebound Pursuer."
 msgstr "Wygraj podejście w trybie Przetrwaj 15 minut: przetrwaj 15:00 i zabij Grobowego Prześladowcę."
+
+# ------------------------------------------------------ Skill Trees (2a) --
+
+msgid "Skill Tree"
+msgstr "Drzewko umiejętności"
+
+msgid "Weapon"
+msgstr "Broń"
+
+msgid "Stride"
+msgstr "Krok"
+
+msgid "Harvest"
+msgstr "Żniwo"
+
+msgid "Weapon Damage"
+msgstr "Obrażenia broni"
+
+msgid "Your weapon deals more damage. Bleed, Ultimates and other effects based on your weapon damage grow with it."
+msgstr "Twoja broń zadaje więcej obrażeń. Krwawienie, umiejętności ostateczne i inne efekty oparte na obrażeniach broni rosną razem z nimi."
+
+msgid "+{percent}% weapon damage"
+msgstr "+{percent}% obrażeń broni"
+
+msgid "Walking Speed"
+msgstr "Prędkość ruchu"
+
+msgid "You walk faster. Sand Step and Ultimate dashes keep their own distance and speed."
+msgstr "Poruszasz się szybciej. Piaskowy krok i zrywy umiejętności ostatecznych zachowują własny dystans i prędkość."
+
+msgid "Shard Magnet"
+msgstr "Magnes odłamków"
+
+msgid "Mutation Shards (your XP) are collected from farther away, also while a Resonance Gland is active (at most 8 m). Cures, chests and other pickups are unchanged."
+msgstr "Odłamki mutacji (twoje PD) zbierasz z większej odległości, także gdy działa gruczoł rezonansu (najwyżej 8 m). Leki, skrzynie i inne przedmioty pozostają bez zmian."
+
+msgid "+{percent}% Mutation Shard collection radius"
+msgstr "+{percent}% promienia zbierania odłamków mutacji"
+
+msgid "Skill Tree: {character}"
+msgstr "Drzewko umiejętności: {character}"
+
+msgid "Spent in this tree: {spent} of {total}"
+msgstr "Wydano w tym drzewku: {spent} z {total}"
+
+msgid "Buy"
+msgstr "Kup"
+
+msgid "Needs rank {rank}"
+msgstr "Wymaga rangi {rank}"
+
+msgid "Ultimate: {name}"
+msgstr "Umiejętność ostateczna: {name}"
+
+msgid "Rank {rank}/{max}"
+msgstr "Ranga {rank}/{max}"
+
+msgid "Now: {effect}"
+msgstr "Teraz: {effect}"
+
+msgid "Now: no bonus"
+msgstr "Teraz: brak premii"
+
+msgid "Next: {effect} for {cost} Skill Points"
+msgstr "Następna ranga: {effect} za {cost} pkt. umiejętności"
+
+msgid "Next: {effect} for {cost} Skill Points (you have {points})"
+msgstr "Następna ranga: {effect} za {cost} pkt. umiejętności (masz {points})"
+
+msgid "Highest rank reached"
+msgstr "Osiągnięto najwyższą rangę"
+
+msgid "Cost: {cost} Skill Points"
+msgstr "Koszt: {cost} pkt. umiejętności"
+
+msgid "Available: confirm to unlock."
+msgstr "Dostępne: potwierdź, aby odblokować."
+
+msgid "Locked: requires {node} rank {rank}."
+msgstr "Zablokowane: wymaga {node}, ranga {rank}."
+
+msgid "Not enough Skill Points: you have {points}."
+msgstr "Za mało punktów umiejętności: masz {points}."
+
+msgid "Owned"
+msgstr "Posiadane"
+
+msgid "Equip it in the Loadout."
+msgstr "Wyposaż ją w oknie Wyposażenie."
+
+msgid "Owned: kept from earlier progress"
+msgstr "Posiadane: zachowane z wcześniejszych postępów"
+
+msgid "It is yours for free and stays after a respec."
+msgstr "Należy do ciebie za darmo i zostaje po resecie drzewka."
+
+msgid "Skill Points belong to this character and are only spent in its tree. Bonuses apply from your next run."
+msgstr "Punkty umiejętności należą do tej postaci i wydaje się je tylko w jej drzewku. Premie działają od następnej rozgrywki."
+
+msgid "Free Respec: get back {refund} Skill Points"
+msgstr "Darmowy reset: odzyskaj {refund} pkt. umiejętności"
+
+msgid "Free Respec: nothing to reset"
+msgstr "Darmowy reset: nie ma czego resetować"
+
+msgid "Free Respec"
+msgstr "Darmowy reset"
+
+msgid "Reset tree"
+msgstr "Zresetuj drzewko"
+
+msgid "Reset the whole skill tree of {character} for free? You get back exactly {refund} Skill Points."
+msgstr "Zresetować za darmo całe drzewko umiejętności postaci {character}? Odzyskasz dokładnie {refund} pkt. umiejętności."
+
+msgid "Bought Ultimates are removed: {names}. If one is equipped, your selection becomes No Ultimate."
+msgstr "Kupione umiejętności ostateczne zostaną usunięte: {names}. Jeśli któraś jest wyposażona, wybór zmieni się na „Bez umiejętności ostatecznej”."
+
+msgid "Kept from earlier progress and not refunded: {names}."
+msgstr "Zachowane z wcześniejszych postępów i niezwracane: {names}."
+
+msgid "Coins are not affected."
+msgstr "Monety pozostają bez zmian."
+
+msgid "Bought {name} rank {rank} for {cost} Skill Points."
+msgstr "Kupiono: {name}, ranga {rank}, za {cost} pkt. umiejętności."
+
+msgid "Unlocked {name} for {cost} Skill Points. Equip it in the Loadout."
+msgstr "Odblokowano: {name} za {cost} pkt. umiejętności. Wyposaż ją w oknie Wyposażenie."
+
+msgid "Skill tree reset: {refund} Skill Points returned."
+msgstr "Drzewko zresetowane: zwrócono {refund} pkt. umiejętności."
+
+msgid "{message} It could not be saved yet; it is kept for this session and the game will try again."
+msgstr "{message} Nie udało się tego jeszcze zapisać; zmiana zostaje na tę sesję, a gra spróbuje ponownie."
+
+msgid "Progress could not be saved yet. Your changes are kept for this session and the game will try again."
+msgstr "Nie udało się jeszcze zapisać postępów. Twoje zmiany zostają na tę sesję, a gra spróbuje ponownie."
+
+msgid "This progress file is read-only. Nothing can be bought or reset."
+msgstr "Ten plik postępów jest tylko do odczytu. Niczego nie można kupić ani zresetować."
+
+msgid "Skill trees can only be changed between runs."
+msgstr "Drzewka umiejętności można zmieniać tylko między rozgrywkami."
+
+msgid "Not enough Skill Points: {cost} needed, {points} available. Nothing was changed."
+msgstr "Za mało punktów umiejętności: potrzeba {cost}, dostępne {points}. Nic nie zmieniono."
+
+msgid "Locked: requires {node} rank {rank}. Nothing was changed."
+msgstr "Zablokowane: wymaga {node}, ranga {rank}. Nic nie zmieniono."
+
+msgid "Highest rank reached. Nothing was changed."
+msgstr "Osiągnięto najwyższą rangę. Nic nie zmieniono."
+
+msgid "You already own this Ultimate. Nothing was changed."
+msgstr "Masz już tę umiejętność ostateczną. Nic nie zmieniono."
+
+msgid "You already own this Ultimate from earlier progress. Nothing was changed."
+msgstr "Masz już tę umiejętność ostateczną z wcześniejszych postępów. Nic nie zmieniono."
+
+msgid "Nothing to reset in this tree."
+msgstr "W tym drzewku nie ma czego resetować."
+
+msgid "The refund does not fit your Skill Point balance. Nothing was changed."
+msgstr "Zwrot nie mieści się w saldzie punktów umiejętności. Nic nie zmieniono."
+
+msgid "This choice is not available. Nothing was changed."
+msgstr "Ten wybór jest niedostępny. Nic nie zmieniono."

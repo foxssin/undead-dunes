@@ -378,6 +378,15 @@ var encounter_context: EncounterContext
 var debug_hooks: RefCounted
 # This run's meta-progression record (see META PROGRESSION).
 var progress_run: ProgressRun
+# PERMANENT SKILL TREE BUILD (package 2a, docs/SKILL_TREES.md): the
+# independent, immutable snapshot of the SPAWNED character's permanent stats,
+# captured ONCE in _ready (GameProgress.capture_run_build) and handed as plain
+# numbers to the Player (walking, weapon damage via UpgradeState) and the
+# run's MutationState (Mutation Shard collection radius). A purchase or respec
+# afterwards never reaches this run; Restart builds a new Arena and captures
+# a fresh snapshot.
+const SkillTreeBuild := preload("res://scripts/progression/skill_trees/skill_tree_build.gd")
+var meta_build: SkillTreeBuild
 
 # What this run's MODE switches on or off (see RUN MODE POLICY). Rebuilt from
 # RunSession.selected_mode by every new Arena (start and Restart).
@@ -488,6 +497,13 @@ func _ready() -> void:
 	is_survival = mode_policy.timed_victory
 	if mode_policy.survival_seconds > 0.0:
 		survival_duration = mode_policy.survival_seconds
+	# PERMANENT SKILL TREE BUILD: snapshot BEFORE the run record opens, for
+	# the character the Player actually spawned (after the run-start gate).
+	meta_build = GameProgress.capture_run_build(player.character.id) as SkillTreeBuild
+	if meta_build == null:
+		meta_build = SkillTreeBuild.new(player.character.id)
+	player.apply_meta_build(meta_build)
+	run_state.mutations.set_meta_shard_radius_multiplier(meta_build.shard_radius_multiplier())
 	_begin_progress_run()
 	player.upgrades.allow_disabled_upgrades = debug_hooks != null
 	# Mode-excluded cards (Timed Survival: Insight) BEFORE any offer exists.

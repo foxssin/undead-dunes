@@ -143,7 +143,8 @@ func presentation_context() -> Dictionary:
 		"current_stats_for": _current_stats_for,
 		"current_interval_for": _current_interval_for,
 		"walk_for": _current_walk_for,
-		"walk_speed": float(player.movement_speed),
+		# Permanent base walking speed (character x skill tree).
+		"walk_speed": float(player.get_base_walk_speed()),
 		"next_infection_base": run_state.base_episode_duration(run_state.infection_episode + 1),
 		"minimum_infection": run_state.rules.minimum_infection_seconds,
 		"base_hit_penalty": run_state.rules.extra_hit_penalty_seconds,

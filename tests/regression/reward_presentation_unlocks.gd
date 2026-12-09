@@ -6,11 +6,12 @@ extends SceneTree
 # arena (kill pipeline -> ProgressRun -> GameProgress), MemoryProfileStore
 # leases only.
 #
-#   genuine    one kill grants (immediately, before any reveal) Sun Lance (the
-#              Gunslinger's first regular boss victory), "The Hunter Becomes
-#              the Hunted" and the Necropolis; the profile is WRITTEN before
-#              any Continue; the reveal shows ULTIMATE UNLOCKED first, then
-#              WORLD UNLOCKED / NECROPOLIS with IN DEVELOPMENT, "Unlocked for
+#   genuine    one kill grants (immediately, before any reveal) "The Hunter
+#              Becomes the Hunted" and the Necropolis; CHANGED CONTRACT (skill
+#              trees, package 2a): the Gunslinger's first regular boss victory
+#              no longer gifts Sun Lance, so no ULTIMATE UNLOCKED notice
+#              exists; the profile is WRITTEN before any Continue; the reveal
+#              shows WORLD UNLOCKED / NECROPOLIS with IN DEVELOPMENT, "Unlocked for
 #              a future update.", the reason and the bundled achievement
 #              strip (its empty icon slot) -- each once, no banner duplicate;
 #              the unrelated "Abomination Slain" stays a compact banner;
@@ -256,19 +257,20 @@ func _test_genuine() -> void:
 	kill(boss)
 	check(int(arena.hunter_boss.victories) == 1, "the real death reached the hunter controller")
 	check(gp.is_achievement_earned(ACHIEVEMENT) and profile().has_unlock(UNLOCK), "achievement + Necropolis granted IMMEDIATELY")
-	check(profile().has_unlock(ULTIMATE), "the first regular boss victory granted Sun Lance IMMEDIATELY")
+	check(not profile().has_unlock(ULTIMATE) and not bool(gp.is_ultimate_unlocked(&"sun_lance")),
+		"CHANGED CONTRACT: the first regular boss victory no longer gifts Sun Lance")
 	check(int(arena.flow_state) == FLOW_PLAYING, "no modal inside the kill (safe boundary later)")
-	check(queue_keys(arena) == PackedStringArray(["unlock:" + String(ULTIMATE), "unlock:" + String(UNLOCK)]),
-		"two rich notices queued in grant order: Ultimate, then the world")
-	check(int(gp.rich_notices_routed) == routed_before + 2, "routed to the rich presenter, not the banner")
+	check(queue_keys(arena) == PackedStringArray(["unlock:" + String(UNLOCK)]),
+		"one rich notice queued: the world (no Ultimate notice)")
+	check(int(gp.rich_notices_routed) == routed_before + 1, "routed to the rich presenter, not the banner")
 	check(not announced().has(ACHIEVEMENT) and not announced().has(UNLOCK) and not announced().has(ULTIMATE),
 		"no compact banner for anything the reveal will show")
 	check(announced().has(&"abomination_slain"), "the unrelated scheduled-boss achievement stays a compact banner")
 	await frames(2)
 	check(store.writes > writes_before, "the profile was WRITTEN at the end of that frame (before any reveal or Continue)")
 	var saved := String(store.files.get(store.path_of(ProfileStore.Copy.PRIMARY), ""))
-	check(saved.contains(String(ACHIEVEMENT)) and saved.contains(String(UNLOCK)) and saved.contains(String(ULTIMATE)),
-		"the saved profile holds all three grants")
+	check(saved.contains(String(ACHIEVEMENT)) and saved.contains(String(UNLOCK)) and not saved.contains(String(ULTIMATE)),
+		"the saved profile holds both grants and no Ultimate record")
 	check(int(arena.flow_state) == FLOW_PLAYING, "still PLAYING while paused by the fixture")
 	# The next frame start opens the reveal.
 	ga.reset_stats()
@@ -276,22 +278,13 @@ func _test_genuine() -> void:
 	check(int(arena.flow_state) == FLOW_REVEAL, "the next safe frame start entered REVEAL")
 	await frames(2)
 	var text := view_text(arena)
-	check(String(reveal.current.get("kind", "")) == "ultimate" and text.contains("ULTIMATE UNLOCKED") and text.contains("SUN LANCE"),
-		"first: ULTIMATE UNLOCKED - SUN LANCE")
-	check(text.contains("Ultimate for Gunslinger") and text.contains("First regular boss defeated with Gunslinger."),
-		"for whom and why")
+	check(String(reveal.current.get("kind", "")) == "world" and not text.contains("ULTIMATE UNLOCKED"),
+		"first and only: the world (no ULTIMATE UNLOCKED notice any more)")
 	check(StringName(arena.ultimates.loadout) == &"" and session.get_ultimate(0) == loadout_before, "nothing was equipped")
 	check(int(ga.sfx_counts.get(&"reward_unlock", 0)) == 1, "one unlock stinger")
 	check(not bool(gp.banner.is_showing()) and not (gp.banner.get_occupied_rect() as Rect2).has_area(),
 		"an unrelated compact banner is suspended while the real rich reveal owns the screen")
 	check(not text.contains("Play"), "no play action")
-	# A real player needs >= 0.5 s (arming + Skip + re-arm) before the next
-	# notice; wait as long so its own stinger is not throttled.
-	await create_timer(0.6, true, false, true).timeout
-	reveal.call("resolve_current")
-	check(int(arena.flow_state) == FLOW_REVEAL and String(reveal.current.get("kind", "")) == "world", "then, still in REVEAL: the world")
-	check(not bool(gp.banner.is_showing()), "the compact notice stays suspended across queued rich notices")
-	text = view_text(arena)
 	check(text.contains("WORLD UNLOCKED") and text.contains("NECROPOLIS"), "WORLD UNLOCKED - NECROPOLIS")
 	check(text.contains("IN DEVELOPMENT") and text.contains("Unlocked for a future update."), "IN DEVELOPMENT, for a future update")
 	check(text.contains("The Gravebound Pursuer has fallen."), "the reason")
@@ -303,7 +296,7 @@ func _test_genuine() -> void:
 	check((view.get("related_row") as Control).visible and not bool(related_icon.call("has_artwork"))
 		and (related_icon as Control).custom_minimum_size.x > 30.0, "the related strip keeps its EMPTY reserved icon slot")
 	check(not bool((view.get("hero") as Object).call("has_artwork")), "the hero slot is empty (no generated art)")
-	check(int(ga.sfx_counts.get(&"reward_unlock", 0)) == 2, "one stinger per notice")
+	check(int(ga.sfx_counts.get(&"reward_unlock", 0)) == 1, "one stinger for the one notice")
 	# Language switch: re-render, never replay.
 	var presents: int = view.present_count
 	var stingers: int = int(ga.sfx_counts.get(&"reward_unlock", 0))
@@ -319,8 +312,8 @@ func _test_genuine() -> void:
 	await frames(1)
 	check(int(view.present_count) == presents and int(ga.sfx_counts.get(&"reward_unlock", 0)) == stingers
 		and int(view.refresh_count) >= 3, "a language switch re-renders the same notice (no replay, no cue)")
-	check(announced().has(ACHIEVEMENT) and announced().has(UNLOCK) and announced().has(ULTIMATE),
-		"shown notices count as announced (per-session dedupe)")
+	check(announced().has(ACHIEVEMENT) and announced().has(UNLOCK) and not announced().has(ULTIMATE),
+		"shown notices count as announced (per-session dedupe); no Ultimate notice exists")
 	check(not banner_queued(ACHIEVEMENT) and not banner_queued(UNLOCK) and not banner_queued(ULTIMATE),
 		"no legacy banner duplicate was queued")
 	reveal.call("resolve_current")
@@ -366,8 +359,8 @@ func _test_genuine() -> void:
 	change_scene_to_file(TITLE_SCENE)
 	await frames(4)
 	relet()
-	check(gp.is_achievement_earned(ACHIEVEMENT) and profile().has_unlock(UNLOCK) and profile().has_unlock(ULTIMATE),
-		"relaunch: every grant survived")
+	check(gp.is_achievement_earned(ACHIEVEMENT) and profile().has_unlock(UNLOCK) and not profile().has_unlock(ULTIMATE),
+		"relaunch: every grant survived (no Ultimate record)")
 	check(announced().is_empty() and not bool(gp.banner.is_showing()), "relaunch: no notice of any kind on load")
 
 
@@ -409,7 +402,7 @@ func _test_quiet() -> void:
 	if boss != null:
 		paused = true
 		kill(boss)
-		check(profile().has_unlock(UNLOCK) and profile().has_unlock(ULTIMATE), "the grants are recorded")
+		check(profile().has_unlock(UNLOCK) and not profile().has_unlock(ULTIMATE), "the grant is recorded (no Ultimate gift)")
 		check(bool((arena.reward_reveal.queue as Object).call("is_empty")) and announced().is_empty(), "no notice (ineligible)")
 		arena.advance_frame(0.016)
 		check(int(arena.flow_state) == FLOW_PLAYING, "no reveal opens")
@@ -457,15 +450,15 @@ func _test_fallback() -> void:
 		return
 	paused = true
 	kill(boss)
-	check(queue_keys(arena).size() == 2, "the notices wait for a safe boundary")
+	check(queue_keys(arena).size() == 1, "the notice waits for a safe boundary")
 	# A fatal outcome in the SAME frame, before any safe boundary.
 	arena.finish_run(false, &"hit")
 	check(int(arena.flow_state) == FLOW_RESULT, "RESULT wins the frame")
 	check(int(arena.reward_reveal.notices_presented) == 0 and bool((arena.reward_reveal.queue as Object).call("is_empty")),
 		"no reveal over the result; the queue was handed back")
-	check(announced().has(ACHIEVEMENT) and announced().has(UNLOCK) and announced().has(ULTIMATE),
+	check(announced().has(ACHIEVEMENT) and announced().has(UNLOCK) and not announced().has(ULTIMATE),
 		"the compact banner announces them instead (exact legacy notices)")
-	check(int(gp.notices_released) >= 2, "counted as released")
+	check(int(gp.notices_released) >= 1, "counted as released")
 	paused = false
 	await frames(3)
 	check(int(arena.results_shown) == 1, "the result is shown once")
@@ -474,7 +467,7 @@ func _test_fallback() -> void:
 	change_scene_to_file(TITLE_SCENE)
 	await frames(4)
 	relet()
-	check(profile().has_unlock(UNLOCK) and profile().has_unlock(ULTIMATE), "nothing was lost")
+	check(profile().has_unlock(UNLOCK) and not profile().has_unlock(ULTIMATE), "nothing was lost (and no Ultimate was gifted)")
 
 
 # --------------------------------------------------------------- overflow --
@@ -499,8 +492,8 @@ func _test_overflow() -> void:
 	kill(boss)
 	check(profile().has_unlock(UNLOCK), "the grant itself is unaffected")
 	check(queue_keys(arena).size() == 4 and not queue_keys(arena).has("unlock:" + String(UNLOCK)), "the full queue refused the new notice")
-	check(announced().has(ACHIEVEMENT) and announced().has(UNLOCK) and announced().has(ULTIMATE),
-		"GameProgress announced the legacy banner instead (nothing lost)")
+	check(announced().has(ACHIEVEMENT) and announced().has(UNLOCK) and not announced().has(ULTIMATE),
+		"GameProgress announced the legacy banner instead (nothing lost; no Ultimate gift)")
 	arena.advance_frame(0.016)
 	await resolve_modals(arena)
 	check(int(reveal.notices_presented) == 4, "the queued four were presented one by one")

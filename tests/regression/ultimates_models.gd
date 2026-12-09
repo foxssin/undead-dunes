@@ -14,10 +14,13 @@ extends SceneTree
 #                no live rule (a legacy mastery counter unlocks nothing on a
 #                schema-2 profile), the permanent economy rates are covered
 #                in depth by regression/meta_economy.gd
-#   unlocks      boss evidence (live set) and the Survival-win migration,
-#                the aggregate boss counter is NO evidence, the second
-#                option only through a recorded grant, cross-character
-#                isolation, grants once, live boss evidence from facts
+#   unlocks      CHANGED CONTRACT (skill trees, package 2a): live boss /
+#                Survival evidence is recorded but unlocks NOTHING (the P1
+#                bridge is retired; older profiles are snapshotted by
+#                regression/skill_trees.gd), a bought tree node is PURCHASED
+#                ownership, the aggregate boss counter is NO evidence, the
+#                second option through a recorded grant, cross-character
+#                isolation, live boss evidence from facts
 #   persistence  codec round trip with counters/sets/unlocks/economy and
 #                unknown ids, future schema and foreign owner are refused
 #                unchanged, damaged JSON never yields an unlock
@@ -25,8 +28,9 @@ extends SceneTree
 #                whole second, cumulative facts, watermark deltas: repeated
 #                runtime facts, the RESULT reconciliation, abandonment and a
 #                tainted run never double-award or award at all
-#   service      GameProgress under a lease: a live boss fact unlocks at once
-#                and saves immediately (not throttled), the notice, the
+#   service      GameProgress under a lease: CHANGED CONTRACT (skill trees) a
+#                live boss fact records the victory but gifts no Ultimate and
+#                announces nothing; with an explicit recorded grant the
 #                gate resolve_ultimate (NONE, corrupt, unknown, cross-character,
 #                locked), nothing is equipped automatically, no live second
 #                unlock however much is earned
@@ -399,23 +403,31 @@ func _test_unlocks() -> void:
 	aggregate.add_to_set(&"completed_run_characters", &"gunslinger")
 	check(Rules.evaluate(aggregate).is_empty() and not Rules.is_unlocked(aggregate, &"sun_lance"),
 		"historical aggregate boss totals and finished runs unlock nothing")
-	# Live evidence: the per-character boss-victory set.
+	# CHANGED CONTRACT (skill trees, package 2a): the P1 boss bridge is retired
+	# on a live schema-3 profile. Boss evidence is recorded (history) but no
+	# longer unlocks or grants anything; the snapshot of OLDER profiles is
+	# covered by regression/skill_trees.gd (migration section).
 	var live := ProfileData.create(local)
 	live.add_to_set(Rules.BOSS_VICTORY_SET, &"gunslinger")
-	check(Rules.is_unlocked(live, &"sun_lance") and not Rules.is_unlocked(live, &"gravity_core"),
-		"a gunslinger boss victory unlocks only Sun Lance")
+	check(not Rules.is_unlocked(live, &"sun_lance") and not Rules.is_unlocked(live, &"gravity_core"),
+		"a live gunslinger boss victory no longer unlocks Sun Lance (bought in the tree instead)")
 	check(not Rules.is_unlocked(live, &"crossfire") and not Rules.is_unlocked(live, &"titan_scythe"),
 		"another character's evidence unlocks nothing for the others")
 	var granted := Rules.evaluate(live)
-	check(_same_ids(granted, [&"sun_lance"]) and live.has_unlock(&"ultimate.sun_lance"), "the grant is recorded")
+	check(granted.is_empty() and not live.has_unlock(&"ultimate.sun_lance"), "evaluation records no grant from boss evidence")
 	var sequence := live.grant_sequence
 	check(Rules.evaluate(live).is_empty() and live.grant_sequence == sequence, "a second evaluation grants nothing")
-	# Migration of EXISTING per-character evidence: a verified Survival win.
+	# A purchased tree node owns the option (paid, refundable provenance).
+	live.skill_trees.set_node(&"gunslinger", &"gunslinger.ultimate.sun_lance", 1, 6)
+	check(Rules.is_unlocked(live, &"sun_lance") and Rules.is_purchased(live, &"sun_lance")
+		and not Rules.is_retained(live, &"sun_lance") and not live.has_unlock(&"ultimate.sun_lance"),
+		"a bought Sun Lance is owned as PURCHASED, never as a generic grant record")
+	# A live Survival win of the Reaper is no proof on a schema-3 profile either.
 	var migrated := ProfileData.create(local)
 	migrated.add_to_set(&"survival_victory_characters", &"desert_reaper")
-	check(Rules.is_unlocked(migrated, &"titan_scythe") and not Rules.is_unlocked(migrated, &"sun_lance"),
-		"a recorded Survival win of the Reaper unlocks Titan Scythe only")
-	check(_same_ids(Rules.evaluate(migrated), [&"titan_scythe"]), "the migrated grant is written once")
+	check(not Rules.is_unlocked(migrated, &"titan_scythe") and not Rules.is_unlocked(migrated, &"sun_lance"),
+		"a live Survival win of the Reaper unlocks nothing (no bridge)")
+	check(Rules.evaluate(migrated).is_empty(), "and nothing is written")
 	# CHANGED CONTRACT: the second option only through a recorded grant.
 	var retained := ProfileData.create(local)
 	retained.grant_unlock(&"ultimate.dragon_breath")
@@ -453,6 +465,9 @@ func _test_persistence() -> void:
 	profile.economy.credit_units(&"gunslinger", 3234 * 9)
 	profile.add_to_set(Rules.BOSS_VICTORY_SET, &"gunslinger")
 	Rules.evaluate(profile)
+	# CHANGED CONTRACT (skill trees): the boss set no longer grants Sun Lance;
+	# the explicit grant fixture stands for an older recorded right.
+	profile.grant_unlock(&"ultimate.sun_lance")
 	profile.grant_unlock(&"ultimate.gravity_core")
 	profile.grant_unlock(&"ultimate.future_option")
 	profile.add_counter(&"retired_metric", 3)
@@ -462,14 +477,15 @@ func _test_persistence() -> void:
 	check(int(decoded.status) == ProfileCodec.Status.OK and copy != null and copy.equals(profile),
 		"the economy, the boss set and Ultimate grants round-trip exactly")
 	check(copy.has_unlock(&"ultimate.sun_lance") and copy.has_unlock(&"ultimate.gravity_core"),
-		"boss evidence and the retained grant: both Gunslinger grants persisted")
+		"both recorded Gunslinger grants persisted")
 	check(copy.has_unlock(&"ultimate.future_option") and copy.get_counter(&"retired_metric") == 3,
 		"unknown ids from other versions are preserved")
-	check(int(decoded.version) == ProfileCodec.SCHEMA_VERSION and ProfileCodec.SCHEMA_VERSION == 2,
-		"the economy section is schema version 2")
+	check(int(decoded.version) == ProfileCodec.SCHEMA_VERSION and ProfileCodec.SCHEMA_VERSION == 3,
+		"the file is schema version 3 (skill trees; CHANGED CONTRACT from 2)")
 	check(Rules.is_unlocked(copy, &"gravity_core") and copy.economy.coins == 3234 and copy.economy.points(&"gunslinger") == 16
 		and copy.economy.units(&"gunslinger") == 306, "3234 Coins and 16 Skill Points + 306/1800 (3234 x 9) after loading")
-	var future := text.replace("\"schema_version\": 2", "\"schema_version\": 3")
+	var future := text.replace("\"schema_version\": %d" % ProfileCodec.SCHEMA_VERSION,
+		"\"schema_version\": %d" % (ProfileCodec.SCHEMA_VERSION + 1))
 	check(int(ProfileCodec.decode(future, local).status) == ProfileCodec.Status.FUTURE_SCHEMA,
 		"a newer schema is refused (read-only in the service)")
 	var foreign := ProfileCodec.decode(text, ProfileOwner.for_account("steam", "76561190000000001"))
@@ -611,23 +627,27 @@ func _test_service() -> void:
 		and LocText.is_descriptor(views[0].hint) and int(views[1].slot) == 1, "views list both options with unlock hints")
 	var wallet: Dictionary = gp.get_wallet_view(&"gunslinger")
 	check(int(wallet.coins) == 0 and int(wallet.points) == 0, "a fresh wallet: 0 Coins, 0 Skill Points")
-	# A live eligible run: a scheduled boss kill unlocks AT ONCE.
+	# CHANGED CONTRACT (skill trees, package 2a): a live scheduled boss kill
+	# still records the verified boss victory, but NO Ultimate is gifted any
+	# more; both options are bought in the character's skill tree.
 	var run: ProgressRun = gp.begin_run({"character_id": &"gunslinger", "mode": &"endless", "starting_map_id": &"desert_dunes",
 		"eligible": true})
 	var writes_before: int = store.writes
 	# A boss kill is never a kill-currency kill (the Arena flags it false).
 	run.record_kill(&"dune_abomination", 555, false)
 	check(run.record_scheduled_boss(555, true), "the boss kill is recorded")
-	check(bool(gp.is_ultimate_unlocked(&"sun_lance")) and gp.get_profile().has_unlock(&"ultimate.sun_lance"),
-		"the first regular boss victory unlocks Sun Lance immediately")
-	check(unlocked_ids.has(&"ultimate.sun_lance") and int(gp.ultimates_unlocked) == 1, "unlock_granted announced once")
+	check(not bool(gp.is_ultimate_unlocked(&"sun_lance")) and not gp.get_profile().has_unlock(&"ultimate.sun_lance")
+		and gp.get_profile().set_has(Rules.BOSS_VICTORY_SET, &"gunslinger"),
+		"the first regular boss victory is recorded but gifts no Sun Lance")
+	check(not unlocked_ids.has(&"ultimate.sun_lance") and int(gp.ultimates_unlocked) == 0, "no unlock is announced")
 	await process_frame
 	await process_frame
-	check(store.writes > writes_before, "the grant is saved at once (not throttled)")
+	check(gp.flush_now() and store.writes > writes_before, "the boss evidence is saved (runtime checkpoint flush)")
 	var banner: Node = gp.banner
-	check(banner != null and (banner.get("announced") as Dictionary).has(&"ultimate.sun_lance"), "the notice was queued")
-	check(String(banner.call("get_text")).contains("Sun Lance") or (banner.get("queue") as Array).size() > 0,
-		"the notice names the Ultimate")
+	check(banner != null and not (banner.get("announced") as Dictionary).has(&"ultimate.sun_lance"), "no Ultimate notice was queued")
+	# The explicit grant fixture stands for an owned right from here on.
+	gp.get_profile().grant_unlock(&"ultimate.sun_lance")
+	check(bool(gp.is_ultimate_unlocked(&"sun_lance")), "an explicit recorded grant is authoritative")
 	check(session.get_ultimate(0) == &"", "nothing is equipped automatically after the unlock")
 	check(gp.resolve_ultimate(&"gunslinger", &"sun_lance") == &"sun_lance", "the unlocked option resolves")
 	check(gp.resolve_ultimate(&"scattergunner", &"sun_lance") == &"" and gp.resolve_ultimate(&"gunslinger", &"crossfire") == &"",
@@ -689,7 +709,7 @@ func _test_service() -> void:
 	var future_profile := ProfileData.create(local)
 	future_profile.grant_unlock(&"ultimate.crossfire")
 	future_store.files[future_store.path_of(ProfileStore.Copy.PRIMARY)] = ProfileCodec.encode(future_profile).replace(
-		"\"schema_version\": 2", "\"schema_version\": 3")
+		"\"schema_version\": %d" % ProfileCodec.SCHEMA_VERSION, "\"schema_version\": %d" % (ProfileCodec.SCHEMA_VERSION + 1))
 	gp.begin_debug_lease({"store": future_store})
 	check(bool(gp.is_read_only()) and not bool(gp.is_ultimate_unlocked(&"crossfire")),
 		"a future-schema file is never interpreted (read-only, fresh view)")

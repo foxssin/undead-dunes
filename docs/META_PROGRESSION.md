@@ -52,9 +52,9 @@ flowchart TD
 
 Profile folders are validated (`ProfileStore.is_safe_root`): only `user://profiles/<id>[/<id>]` or an isolated test folder below `res://tests/output/`, and every segment must be a plain lowercase id. Input, audio and language preferences stay in their own `user://*.cfg` files and are never part of a profile.
 
-### Schema version 2
+### Schema version 3
 
-Plain UTF-8 JSON, keys sorted when written, at most 256 KiB. No Resource, script or Variant object decoding.
+Plain UTF-8 JSON, keys sorted when written, at most 256 KiB. No Resource, script or Variant object decoding. Schema 3 (package 2a) adds the typed `skill_trees` section ([Skill Trees](SKILL_TREES.md): bought nodes with their paid ledger, retained Ultimate rights, the one-time snapshot marker) next to the unchanged `economy` section; the example below shows the shared fields.
 
 ```json
 {
@@ -67,8 +67,9 @@ Plain UTF-8 JSON, keys sorted when written, at most 256 KiB. No Resource, script
 	"owner": {"account": "", "kind": "local"},
 	"profile_id": "local",
 	"revision": 9,
-	"schema_version": 2,
+	"schema_version": 3,
 	"sets": {"survival_victory_characters": ["gunslinger"]},
+	"skill_trees": {"characters": {}, "migration": {}, "retained": {}, "version": 1},
 	"unlocks": {}
 }
 ```
@@ -118,7 +119,7 @@ At most three unreadable files are kept (`profile.unreadable.1.json` to `.3.json
 
 ### Versioning and migration
 
-`ProfileCodec.SCHEMA_VERSION` is 2. A schema-1 file is validated exactly as before (owner first) and then migrated once on the private decoded object (`LegacyMasteryMigration`: retired mastery XP becomes Coins and Skill Points, legitimate Ultimate rights are materialized, the receipt is stored in the same section); the next earned save writes schema 2, which is never migrated again, and decoding the same schema-1 copy again gives the identical result. Earned achievements and unlocks are never dropped. A future version 3 adds a raw step to `ProfileCodec._migrate()`. A file from a newer game is never interpreted and never overwritten.
+`ProfileCodec.SCHEMA_VERSION` is 3. A schema-1 file is validated exactly as before (owner first) and then migrated once on the private decoded object (`LegacyMasteryMigration`: retired mastery XP becomes Coins and Skill Points, legitimate Ultimate rights are materialized, the receipt is stored in the same section); a schema-1 or schema-2 file then gets the one-time skill tree snapshot (`SkillTreeMigration`: every Ultimate right that was legitimate before the trees becomes retained ownership; economy values and generic data are unchanged). The next earned save writes schema 3, which is never migrated again, and decoding the same older copy again gives the identical result. Earned achievements and unlocks are never dropped. A file from a newer game, or with a newer economy or skill tree section, is never interpreted and never overwritten.
 
 New counters and sets (for example the Combat and Identity metrics) are **additive**: a schema-1 profile written before them loads unchanged and gains the keys on its next earned save. No reset or migration is needed; unknown ids and grants from other versions are still preserved.
 
@@ -127,9 +128,10 @@ New counters and sets (for example the Combat and Identity metrics) are **additi
 | Data | Key | Kind | Written when |
 |---|---|---|---|
 | Verified regular boss victory per character | `boss_victory_characters` | set | a live runtime fact of an eligible run with a scheduled boss kill (`ProgressRun.record_scheduled_boss`) |
-| Ultimate unlocks | `ultimate.<id>` | unlock grant (idempotent, never revoked) | `UltimateRules.evaluate` inside `GameProgress._after_change` (a new grant is saved immediately and announced once, "Ultimate unlocked: ..."), or the one-time schema-1 migration (quiet) |
+| Ultimate unlocks (historical) | `ultimate.<id>` | unlock grant (idempotent, never revoked) | written only by the one-time schema-1 migration (quiet) and by older versions; no live rule writes it any more |
+| Retained / purchased Ultimates | `skill_trees.retained`, `skill_trees.characters` | typed section | the one-time schema-1/2 snapshot (quiet); a skill tree purchase or respec |
 
-Rules (`scripts/ultimates/ultimate_rules.gd`, pure; P1 interim boundary of the economy package): the first option of a character needs its id in `boss_victory_characters` **or** in the existing `survival_victory_characters` (a verified Survival win requires slaying the scheduled finale boss with that very character). The aggregate `scheduled_bosses_defeated` counter is never used: it names no character. The second option has **no live rule**: only a recorded grant (already owned, or restored by the migration from legacy level-5 XP) unlocks it; the skill-tree package will make both options tree nodes. A recorded grant is never revoked. `is_unlocked` answers from the grant or the live first-option rule. Nothing is equipped automatically: the loadout is a session choice (`RunSession.selected_ultimates`) that `GameProgress.resolve_ultimate` validates at character selection, Play and run start (unknown, corrupt, cross-character and locked requests resolve to NONE). Tainted runs, stale runs, read-only (future schema / foreign owner) profiles and leases behave exactly as for every other fact: nothing is earned, written or announced outside the rules above. No run id list is stored.
+Rules (`scripts/ultimates/ultimate_rules.gd`, pure; CHANGED by the skill trees, package 2a): both options are bought in the character's skill tree. An Ultimate is owned when it is RETAINED (a recorded grant, a migration receipt right, or the schema-3 snapshot of first-option boss / Survival evidence that existed under P1) or PURCHASED (its tree node). Boss evidence recorded from now on (`boss_victory_characters`) is statistics only and grants nothing; the aggregate `scheduled_bosses_defeated` counter never named a character. A retained right is never revoked or refunded; a purchased one is removed (and refunded) by a free respec. Nothing is equipped automatically: the loadout is a session choice (`RunSession.selected_ultimates`) that `GameProgress.resolve_ultimate` validates at character selection, Play and run start (unknown, corrupt, cross-character and locked requests resolve to NONE). Tainted runs, stale runs, read-only (future schema / foreign owner) profiles and leases behave exactly as for every other fact: nothing is earned, written or announced outside the rules above. No run id list is stored.
 
 ## Service state machine
 

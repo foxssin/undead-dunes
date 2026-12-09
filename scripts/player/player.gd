@@ -313,6 +313,18 @@ const MAX_WALK_MULTIPLIER := 1.5
 @export var movement_speed: float = 8.0
 var blessing_move_multiplier: float = 1.0
 var blessing_attack_rate_multiplier: float = 1.0
+# PERMANENT SKILL TREE BUILD (package 2a, docs/SKILL_TREES.md). The Arena
+# hands the run's FROZEN SkillTreeBuild over ONCE (apply_meta_build) before
+# the first physics step. meta_walk_multiplier joins the walking composition
+# exactly once (walk_multiplier_for: part of the base next to the blessing
+# and the identity factor, under the existing cap rule); the Sand Step and
+# Ultimate dashes keep their own distance and speed. The damage total goes to
+# UpgradeState (rebuild path). A Player that never receives a build (tests,
+# standalone actors) stays neutral; a second build is refused.
+const MAX_META_WALK_MULTIPLIER := 1.5
+const SkillTreeBuild := preload("res://scripts/progression/skill_trees/skill_tree_build.gd")
+var meta_walk_multiplier: float = 1.0
+var meta_build_applied := false
 
 # Only this Player owns ranks and cooldowns. A new scene always resets them,
 # while RunSession remembers just the character and Endless/Survival choice.
@@ -1635,6 +1647,25 @@ func get_unblessed_stats() -> WeaponStats:
 	return upgrades.build_unblessed_stats()
 
 
+func apply_meta_build(build: SkillTreeBuild) -> bool:
+	# See PERMANENT SKILL TREE BUILD. Plain numbers are copied; the build
+	# object is not kept, so nothing can change the run's values later.
+	if meta_build_applied or build == null or upgrades == null:
+		return false
+	meta_build_applied = true
+	var walk := build.walk_multiplier()
+	meta_walk_multiplier = clampf(walk, 1.0, MAX_META_WALK_MULTIPLIER) if is_finite(walk) else 1.0
+	upgrades.set_meta_damage_multiplier(build.damage_multiplier())
+	return true
+
+
+func get_base_walk_speed() -> float:
+	# The permanent walking speed (character base x skill tree), before any
+	# mutation, blessing or temporary perk: the "before" of oasis, mutation and
+	# identity previews.
+	return movement_speed * meta_walk_multiplier
+
+
 func get_walk_speed() -> float:
 	# Identity modifies WALKING only. Dash length and dash velocity retain
 	# their upgrade-defined limits; oasis blessings multiply independently.
@@ -1662,7 +1693,8 @@ func walk_multiplier_for(mutation_move: float) -> float:
 	# capped: with Soul Harvest alone this is exactly base x soul_mult as
 	# before; a value already above the cap from blessing/identity is kept.
 	var clean := mutation_move if is_finite(mutation_move) and mutation_move > 0.0 else 1.0
-	var base := blessing_move_multiplier * clean
+	# The permanent skill tree walking total is part of the base (exactly once).
+	var base := blessing_move_multiplier * clean * meta_walk_multiplier
 	var extra := 0.0
 	if soul_buff_remaining > 0.0 and soul_buff_multiplier > 1.0:
 		extra += soul_buff_multiplier - 1.0

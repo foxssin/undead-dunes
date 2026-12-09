@@ -204,7 +204,9 @@ func unlock_character_ultimates(character: int) -> void:
 	for ultimate_id: StringName in Catalog.BY_CHARACTER[StringName(CHARACTER_NAMES[character])]:
 		var character_id := Catalog.character_of(ultimate_id)
 		if Catalog.unlock_rule(ultimate_id) == Catalog.UNLOCK_BOSS:
-			profile.add_to_set(&"boss_victory_characters", character_id)
+			# CHANGED CONTRACT (skill trees): the boss bridge is retired; an
+			# explicit recorded grant fixture stands for an owned first option.
+			profile.grant_unlock(Catalog.unlock_id(ultimate_id))
 		else:
 			profile.grant_unlock(Catalog.unlock_id(Catalog.for_character(character_id)[1]))
 

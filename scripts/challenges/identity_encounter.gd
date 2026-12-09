@@ -698,7 +698,8 @@ func _options(identity: StringName) -> Array:
 func _preview_context() -> Dictionary:
 	# Every "before" is UNBLESSED, so a running blessing never compounds.
 	var actor := context.player
-	var speed: float = actor.movement_speed * context.run_state.mutations.multiplier(&"move_multiplier")
+	# Permanent base (character x skill tree, Player.get_base_walk_speed).
+	var speed: float = actor.get_base_walk_speed() * context.run_state.mutations.multiplier(&"move_multiplier")
 	var preview := {"walk_speed": speed, "hit_immunity": context.run_state.get_unblessed_hit_immunity()}
 	if actor.has_method(&"get_unblessed_stats"):
 		var stats: WeaponStats = actor.get_unblessed_stats()

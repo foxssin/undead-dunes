@@ -20,8 +20,18 @@ extends RefCounted
 #     "economy": {"version": 1, "coins": 450, "coins_earned": 450,
 #                 "coin_seconds": 0, "characters": {"gunslinger":
 #                 {"points": 5, "points_earned": 5, "units": 1200}},
-#                 "migration": {}}
+#                 "migration": {}},
+#     "skill_trees": {"version": 1, "characters": {"gunslinger":
+#                 {"gunslinger.weapon_damage": {"rank": 2, "paid": 3}}},
+#                 "retained": {"ultimate.sun_lance": "boss_bridge"},
+#                 "migration": {"from_schema": 2}}
 #   }
+# SCHEMA 3 (skill trees, docs/SKILL_TREES.md) adds the typed skill tree
+# section (ProfileSkillTrees). It is validated as STRICTLY as the economy: a
+# missing or malformed section in a schema-3 file makes the file INVALID, a
+# NEWER integral section "version" is FUTURE_SCHEMA (read-only). Both
+# sections are parsed before either verdict, so a newer section is never
+# mistaken for damage.
 # The economy section (ProfileEconomy) is validated STRICTLY: a missing or
 # malformed section in a schema-2 file makes the whole file INVALID, so the
 # store recovers the newest valid copy instead of resetting a wallet. An
@@ -56,6 +66,16 @@ extends RefCounted
 #                                     never migrated again; decoding the same
 #                                     schema-1 copy again yields the same
 #                                     result, so a retry cannot pay twice.
+#                                     It then continues with the 2 -> 3 step.
+#   2 (economy, pre-tree)             the economy section is read exactly as
+#                                     before (values unchanged), then
+#                                     SkillTreeMigration.migrate_to_v3()
+#                                     snapshots every Ultimate right that was
+#                                     legitimate under schema 2 (generic grant,
+#                                     P1 receipt, or first-option boss
+#                                     evidence of the retired bridge) as
+#                                     retained ownership. The next save writes
+#                                     schema 3, never migrated again.
 # A profile whose owner differs from the expected owner is FOREIGN_OWNER
 # (checked BEFORE any migration: a foreign file is never interpreted).
 # Pure model: no autoload identifiers, no file access.
@@ -65,9 +85,12 @@ enum Status { OK, INVALID, FUTURE_SCHEMA, FOREIGN_OWNER }
 
 const Economy := preload("res://scripts/progression/profiles/profile_economy.gd")
 const LegacyMigration := preload("res://scripts/progression/profiles/legacy_mastery_migration.gd")
+const SkillTrees := preload("res://scripts/progression/profiles/profile_skill_trees.gd")
+const TreeMigration := preload("res://scripts/progression/profiles/skill_tree_migration.gd")
 const FORMAT := "undead_dunes.profile"
-const SCHEMA_VERSION := 2
+const SCHEMA_VERSION := 3
 const ECONOMY_SCHEMA_VERSION := 2
+const SKILL_TREE_SCHEMA_VERSION := 3
 
 
 static func encode(profile: ProfileData) -> String:
@@ -87,6 +110,7 @@ static func encode(profile: ProfileData) -> String:
 		"achievements": profile.achievements.duplicate(),
 		"unlocks": profile.unlocks.duplicate(),
 		"economy": profile.economy.to_dict(),
+		"skill_trees": profile.skill_trees.to_dict(),
 	}
 	return JSON.stringify(data, "\t", true) + "\n"
 
@@ -162,22 +186,36 @@ static func decode(text: String, expected: ProfileOwner) -> Dictionary:
 	for records: Dictionary in [profile.achievements, profile.unlocks]:
 		for key: Variant in records:
 			profile.grant_sequence = maxi(profile.grant_sequence, int(records[key]))
+	var parsed_economy := {}
+	var parsed_trees := {}
 	if version >= ECONOMY_SCHEMA_VERSION:
-		var parsed := Economy.from_dict(data.get("economy", null))
+		parsed_economy = Economy.from_dict(data.get("economy", null))
+	if version >= SKILL_TREE_SCHEMA_VERSION:
+		parsed_trees = SkillTrees.from_dict(data.get("skill_trees", null))
+	# A NEWER section (written by a newer game) is protected exactly like a
+	# newer root schema: read-only, never quarantined, never replaced. Both
+	# sections are checked for "future" before either can be called damaged.
+	# The owner was already verified above.
+	for parsed: Dictionary in [parsed_economy, parsed_trees]:
 		if bool(parsed.get("future", false)):
-			# A NEWER economy section (written by a newer game) is protected
-			# exactly like a newer root schema: read-only, never quarantined,
-			# never replaced. The owner was already verified above.
 			result.status = Status.FUTURE_SCHEMA
 			result.reason = String(parsed.reason)
 			return result
-		if not bool(parsed.ok):
+	for parsed: Dictionary in [parsed_economy, parsed_trees]:
+		if not parsed.is_empty() and not bool(parsed.ok):
 			result.reason = String(parsed.reason)
 			return result
-		profile.economy = parsed.economy
+	if version >= ECONOMY_SCHEMA_VERSION:
+		profile.economy = parsed_economy.economy
 	else:
-		# Schema 1: the one-time migration on this private object (header).
+		# Schema 1: the one-time economy migration on this private object.
 		LegacyMigration.migrate_v1(profile)
+	if version >= SKILL_TREE_SCHEMA_VERSION:
+		profile.skill_trees = parsed_trees.section
+	else:
+		# Schema 1 (after the economy step) and schema 2: the one-time retained
+		# Ultimate snapshot before the P1 bridge is retired (header).
+		TreeMigration.migrate_to_v3(profile, version)
 	result.status = Status.OK
 	result.profile = profile
 	result.rejected = rejected

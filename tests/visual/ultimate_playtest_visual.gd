@@ -190,7 +190,9 @@ func _arena(character_index: int, ultimate_id: StringName) -> Node:
 		var profile: ProfileData = gp.get_profile()
 		var character_id := Catalog.character_of(ultimate_id)
 		if Catalog.unlock_rule(ultimate_id) == Catalog.UNLOCK_BOSS:
-			profile.add_to_set(&"boss_victory_characters", character_id)
+			# CHANGED CONTRACT (skill trees): an explicit recorded grant fixture
+			# (the boss bridge is retired).
+			profile.grant_unlock(Catalog.unlock_id(ultimate_id))
 		else:
 			profile.grant_unlock(Catalog.unlock_id(Catalog.for_character(character_id)[1]))
 	paused = false

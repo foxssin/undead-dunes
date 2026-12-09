@@ -2904,11 +2904,8 @@ msgstr "Ultimate"
 msgid "Ultimate unlocked: {name}"
 msgstr "Ultimate freigeschaltet: {name}"
 
-msgid "Unlock: defeat a regular boss with this character."
-msgstr "Freischaltung: Besiege mit diesem Charakter einen regulären Boss."
-
-msgid "Not available yet: it will be earned through this character's skill tree in a later update."
-msgstr "Noch nicht verfügbar: Sie wird in einem späteren Update über den Fertigkeitsbaum dieses Charakters verdient."
+msgid "Unlock it in this character's Skill Tree: {cost} Skill Points after {node} rank {rank}."
+msgstr "Schalte sie im Fertigkeitsbaum dieses Charakters frei: {cost} Fertigkeitspunkte nach {node} Rang {rank}."
 
 msgid "Ultimate: {ultimate}"
 msgstr "Ultimate: {ultimate}"
@@ -2968,9 +2965,9 @@ msgstr "Münzen: {coins}"
 msgid "{character} Skill Points: {points}"
 msgstr "Fertigkeitspunkte ({character}): {points}"
 
-#. Loadout dialog: what the two currencies are (nothing is sold yet).
-msgid "Coins are shared by all characters. Skill Points belong to {character}. Both are kept for the skill trees and the shop of a later update."
-msgstr "Münzen teilen sich alle Charaktere. Fertigkeitspunkte gehören zu {character}. Beides bleibt für die Fertigkeitsbäume und den Shop eines späteren Updates erhalten."
+#. Loadout dialog: what the two currencies are.
+msgid "Coins are shared by all characters and kept for the shop of a later update. Skill Points belong to {character} and are spent in the Skill Tree."
+msgstr "Münzen teilen sich alle Charaktere und bleiben für den Shop eines späteren Updates erhalten. Fertigkeitspunkte gehören zu {character} und werden im Fertigkeitsbaum ausgegeben."
 
 #. Character Select summary under the Loadout button.
 msgid "{ultimate} · Coins: {coins} · Skill Points: {points}"
@@ -3228,3 +3225,170 @@ msgstr "Grabüberlebender"
 
 msgid "Win a Survive 15 Min run: survive 15:00 and slay the Gravebound Pursuer."
 msgstr "Gewinne einen Lauf im Modus 15 Minuten überleben: Überlebe 15:00 und besiege den Grabgebundenen Verfolger."
+
+# ------------------------------------------------------ Skill Trees (2a) --
+
+msgid "Skill Tree"
+msgstr "Fertigkeitsbaum"
+
+msgid "Weapon"
+msgstr "Waffe"
+
+msgid "Stride"
+msgstr "Schritt"
+
+msgid "Harvest"
+msgstr "Ernte"
+
+msgid "Weapon Damage"
+msgstr "Waffenschaden"
+
+msgid "Your weapon deals more damage. Bleed, Ultimates and other effects based on your weapon damage grow with it."
+msgstr "Deine Waffe verursacht mehr Schaden. Blutung, Ultimates und andere Effekte, die auf deinem Waffenschaden beruhen, wachsen mit."
+
+msgid "+{percent}% weapon damage"
+msgstr "+{percent} % Waffenschaden"
+
+msgid "Walking Speed"
+msgstr "Laufgeschwindigkeit"
+
+msgid "You walk faster. Sand Step and Ultimate dashes keep their own distance and speed."
+msgstr "Du läufst schneller. Sandschritt und Ultimate-Sprints behalten ihre eigene Distanz und Geschwindigkeit."
+
+msgid "Shard Magnet"
+msgstr "Splittermagnet"
+
+msgid "Mutation Shards (your XP) are collected from farther away, also while a Resonance Gland is active (at most 8 m). Cures, chests and other pickups are unchanged."
+msgstr "Mutationssplitter (deine EP) werden aus größerer Entfernung eingesammelt, auch während eine Resonanzdrüse wirkt (höchstens 8 m). Heilmittel, Truhen und andere Gegenstände bleiben unverändert."
+
+msgid "+{percent}% Mutation Shard collection radius"
+msgstr "+{percent} % Sammelradius für Mutationssplitter"
+
+msgid "Skill Tree: {character}"
+msgstr "Fertigkeitsbaum: {character}"
+
+msgid "Spent in this tree: {spent} of {total}"
+msgstr "In diesem Baum ausgegeben: {spent} von {total}"
+
+msgid "Buy"
+msgstr "Kaufen"
+
+msgid "Needs rank {rank}"
+msgstr "Benötigt Rang {rank}"
+
+msgid "Ultimate: {name}"
+msgstr "Ultimate: {name}"
+
+msgid "Rank {rank}/{max}"
+msgstr "Rang {rank}/{max}"
+
+msgid "Now: {effect}"
+msgstr "Jetzt: {effect}"
+
+msgid "Now: no bonus"
+msgstr "Jetzt: kein Bonus"
+
+msgid "Next: {effect} for {cost} Skill Points"
+msgstr "Nächster Rang: {effect} für {cost} Fertigkeitspunkte"
+
+msgid "Next: {effect} for {cost} Skill Points (you have {points})"
+msgstr "Nächster Rang: {effect} für {cost} Fertigkeitspunkte (du hast {points})"
+
+msgid "Highest rank reached"
+msgstr "Höchster Rang erreicht"
+
+msgid "Cost: {cost} Skill Points"
+msgstr "Kosten: {cost} Fertigkeitspunkte"
+
+msgid "Available: confirm to unlock."
+msgstr "Verfügbar: Bestätigen zum Freischalten."
+
+msgid "Locked: requires {node} rank {rank}."
+msgstr "Gesperrt: benötigt {node} Rang {rank}."
+
+msgid "Not enough Skill Points: you have {points}."
+msgstr "Nicht genug Fertigkeitspunkte: Du hast {points}."
+
+msgid "Owned"
+msgstr "Im Besitz"
+
+msgid "Equip it in the Loadout."
+msgstr "Rüste sie in der Ausrüstung aus."
+
+msgid "Owned: kept from earlier progress"
+msgstr "Im Besitz: aus früherem Fortschritt behalten"
+
+msgid "It is yours for free and stays after a respec."
+msgstr "Sie gehört dir kostenlos und bleibt auch nach einem Zurücksetzen."
+
+msgid "Skill Points belong to this character and are only spent in its tree. Bonuses apply from your next run."
+msgstr "Fertigkeitspunkte gehören zu diesem Charakter und werden nur in seinem Baum ausgegeben. Boni gelten ab deinem nächsten Lauf."
+
+msgid "Free Respec: get back {refund} Skill Points"
+msgstr "Kostenlos zurücksetzen: {refund} Fertigkeitspunkte zurück"
+
+msgid "Free Respec: nothing to reset"
+msgstr "Kostenlos zurücksetzen: nichts zurückzusetzen"
+
+msgid "Free Respec"
+msgstr "Kostenlos zurücksetzen"
+
+msgid "Reset tree"
+msgstr "Baum zurücksetzen"
+
+msgid "Reset the whole skill tree of {character} for free? You get back exactly {refund} Skill Points."
+msgstr "Den ganzen Fertigkeitsbaum von {character} kostenlos zurücksetzen? Du erhältst genau {refund} Fertigkeitspunkte zurück."
+
+msgid "Bought Ultimates are removed: {names}. If one is equipped, your selection becomes No Ultimate."
+msgstr "Gekaufte Ultimates werden entfernt: {names}. Ist eine davon ausgerüstet, wird deine Auswahl zu „Keine Ultimate“."
+
+msgid "Kept from earlier progress and not refunded: {names}."
+msgstr "Aus früherem Fortschritt behalten und nicht erstattet: {names}."
+
+msgid "Coins are not affected."
+msgstr "Münzen bleiben unverändert."
+
+msgid "Bought {name} rank {rank} for {cost} Skill Points."
+msgstr "{name} Rang {rank} für {cost} Fertigkeitspunkte gekauft."
+
+msgid "Unlocked {name} for {cost} Skill Points. Equip it in the Loadout."
+msgstr "{name} für {cost} Fertigkeitspunkte freigeschaltet. Rüste sie in der Ausrüstung aus."
+
+msgid "Skill tree reset: {refund} Skill Points returned."
+msgstr "Fertigkeitsbaum zurückgesetzt: {refund} Fertigkeitspunkte erstattet."
+
+msgid "{message} It could not be saved yet; it is kept for this session and the game will try again."
+msgstr "{message} Es konnte noch nicht gespeichert werden; es bleibt für diese Sitzung erhalten und das Spiel versucht es erneut."
+
+msgid "Progress could not be saved yet. Your changes are kept for this session and the game will try again."
+msgstr "Der Fortschritt konnte noch nicht gespeichert werden. Deine Änderungen bleiben für diese Sitzung erhalten und das Spiel versucht es erneut."
+
+msgid "This progress file is read-only. Nothing can be bought or reset."
+msgstr "Diese Fortschrittsdatei ist schreibgeschützt. Es kann nichts gekauft oder zurückgesetzt werden."
+
+msgid "Skill trees can only be changed between runs."
+msgstr "Fertigkeitsbäume können nur zwischen Läufen geändert werden."
+
+msgid "Not enough Skill Points: {cost} needed, {points} available. Nothing was changed."
+msgstr "Nicht genug Fertigkeitspunkte: {cost} benötigt, {points} vorhanden. Nichts wurde geändert."
+
+msgid "Locked: requires {node} rank {rank}. Nothing was changed."
+msgstr "Gesperrt: benötigt {node} Rang {rank}. Nichts wurde geändert."
+
+msgid "Highest rank reached. Nothing was changed."
+msgstr "Höchster Rang erreicht. Nichts wurde geändert."
+
+msgid "You already own this Ultimate. Nothing was changed."
+msgstr "Diese Ultimate besitzt du bereits. Nichts wurde geändert."
+
+msgid "You already own this Ultimate from earlier progress. Nothing was changed."
+msgstr "Diese Ultimate besitzt du bereits aus früherem Fortschritt. Nichts wurde geändert."
+
+msgid "Nothing to reset in this tree."
+msgstr "In diesem Baum gibt es nichts zurückzusetzen."
+
+msgid "The refund does not fit your Skill Point balance. Nothing was changed."
+msgstr "Die Erstattung passt nicht in dein Fertigkeitspunkte-Guthaben. Nichts wurde geändert."
+
+msgid "This choice is not available. Nothing was changed."
+msgstr "Diese Auswahl ist nicht verfügbar. Nichts wurde geändert."

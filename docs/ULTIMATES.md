@@ -12,7 +12,7 @@ The `ultimate` action defaults to Q and the right stick press. Both slots are re
 
 One charge starts empty. It takes 90 active combat seconds, with 0.25 seconds of bonus credit per accepted regular direct weapon kill, capped at 30 seconds per cycle. Active combat means PLAYING, not secured, a living player and at least one living targetable enemy in the current area. There is no banking beyond one charge and no recharge while an effect or its lingering part is busy.
 
-| Character | Boss-victory option | Second option (retained grant in P1) |
+| Character | First option (Skill Tree, 6 points) | Second option (Skill Tree, 8 points) |
 | --- | --- | --- |
 | Gunslinger | Sun Lance: a 5 s steerable barrage of real shots (12 volleys/s x 5 lances, +-20 degrees, 90 m/s, 22 m), 2/3 D per shot, at most 40 D per target; independent of Split Shot | Gravity Core: one moving orb, bounded area ticks and pull (unchanged) |
 | Scattergunner | Crossfire: for 10 s every pellet resolves at once without a weapon range and the aimed enemy is hit immediately; at the real impact six finite crossing lines (12 m long, wall clipped) hit up to 12 OTHER targets x 0.3 D per trigger; a miss shows the lines 12 m ahead and fizzles without damage | Dragon Breath: 3 primary ignitions per trigger, immediate spread to 2, once-only death burst to 3 (fresh targets first); secondary burns never spread |
@@ -32,17 +32,21 @@ Titan Scythe resolves the ordinary part of a normal-shape hit first, then its am
 
 Last Harvest is the only Ultimate that grants protection (user-authorised playtest rework, superseding the earlier "no invulnerability" rule). It holds an owner-keyed Ultimate protection on the Player from activation, before the first movement, through every dash, aim gap and the final gap. Contacts and hazards, which all reach the player through `CombatController._try_contact_hit`, are refused and postponed while it is held. Completion and every cancellation release only that owner; Sand Step protection and RunState hit immunity are separate and untouched.
 
-## Unlocks and persistence (Economy & Mastery Migration, P1 interim)
+## Unlocks and persistence (Skill Trees, package 2a)
 
 The 15-level character mastery (`MasteryRules`, mastery XP, run XP caps) is **removed**. Its stored XP was converted once into Coins and Skill Points and its legitimate Ultimate rights were materialized; see [Meta economy](META_ECONOMY.md).
 
-- **First option (bridge until the skill-tree package):** unlocks on the character's first verified regular boss victory. Verified historical Survival victories count as character-specific boss evidence; unattributed global boss totals do not.
-- **Second option:** no live unlock rule. It is available only through a recorded `ultimate.<id>` grant, either already owned or restored by the one-time migration (recorded grants, including ones made under the retired 985-XP curve, are kept; missing grants were restored only for legacy XP at the then-current level-5 threshold of 3000). The locked hint says it will be earned through the character's skill tree in a later update.
-- A recorded grant is never revoked. Both options become skill-tree nodes in package 2; no purchasing exists yet.
+**Both options are bought in the character's Skill Tree** ([Skill Trees](SKILL_TREES.md)): the first for 6 Skill Points after Weapon Damage rank 1, the second for 8 after Walking Speed rank 1. The P1 bridge (the first regular boss victory unlocked the first option for free) is **retired**: a boss victory still pays its +100 Coins / +2 Skill Points, still records the verified per-character boss evidence and still drives achievements and map progression, but grants no Ultimate.
+
+Ownership has two provenances (`UltimateRules`):
+- **Retained** (permanent, free, never refundable, untouched by a respec): a recorded generic `ultimate.<id>` grant, a right in the schema-1 migration receipt, or the schema-3 snapshot `skill_trees.retained`. When a schema-1 or schema-2 profile is loaded, every right that was legitimate under P1 (a grant record, a receipt right, or first-option boss / Survival evidence of that character, also when the bounded grant map was full) is snapshotted ONCE as retained ownership before the bridge disappears. A retained Ultimate is never sold again and grants no free prerequisite rank.
+- **Purchased**: the tree node has rank 1. Purchases never write the generic grant map or the receipt, so a free respec removes paid-only ownership and refunds its paid cost; an equipped bought Ultimate then becomes No Ultimate (never another option).
+
+`UltimateRules.evaluate()` grants nothing any more, so no Ultimate notice can appear twice. NONE, unknown, corrupt, cross-character and unowned requests resolve to NONE as before.
 
 Reward provenance (`DamageSource.PROVENANCE_META`) is stamped at spawn: optional bosses, debug spawns and future summons are excluded from kill currency and from the qualified-time hit window (`DamageSource.is_excluded_target`, `is_reward_target`). The `UltimateCombatActivity` clock that fills the charge also measures the economy's qualified seconds (a recent direct hit AND recent real input, see [Meta economy](META_ECONOMY.md)).
 
-The profile stores evidence sets and idempotent unlock grants; the economy lives in its own typed section (schema 2). Loadout preferences remain session-only, like character selection.
+The profile stores evidence sets and idempotent unlock grants; the economy and the skill trees live in their own typed sections (profile schema 3). Loadout preferences remain session-only, like character selection. Weapon Damage bought in the tree scales D exactly once, through the normal weapon damage rebuild (never a second Ultimate multiplier).
 
 ## Ownership and cleanup
 

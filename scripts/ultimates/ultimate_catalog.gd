@@ -19,13 +19,14 @@ extends RefCounted
 # per-pellet value: an Ultimate budget is never multiplied by pellets.
 #
 # SLOTS AND UNLOCKS (exactly two per character, no third option)
-#   first   unlocked by the character's first verified REGULAR boss victory
-#   second  NO live unlock rule (Economy & Mastery Migration package, P1
-#           interim): available only through a recorded grant the profile
-#           already held or the one-time schema-1 migration materialized
-#           (UNLOCK_RETAINED). The later skill-tree package turns both options
-#           into tree nodes; nothing here sells or purchases them.
-# Unlock records are stored as profile unlock grants "ultimate.<id>".
+# CHANGED CONTRACT (skill trees, package 2a, docs/SKILL_TREES.md): BOTH
+# options are bought in the character's skill tree (SkillTreeCatalog: slot 0
+# for 6 Skill Points after Weapon Damage rank 1, slot 1 for 8 after Walking
+# Speed rank 1). The "unlock" field below is HISTORY only: UNLOCK_BOSS marks
+# the option the retired P1 bridge unlocked with the first regular boss
+# victory, UNLOCK_RETAINED the option that only a recorded right could hold.
+# Rights from before the trees are kept as retained ownership (UltimateRules);
+# historical grant records "ultimate.<id>" are never written by a purchase.
 #
 # TEXTS
 # name / description / hint are English SOURCE messages translated at the

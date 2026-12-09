@@ -667,7 +667,9 @@ func _test_kills_drop_at_death_position() -> void:
 
 
 func _test_late_scattergunner_saturation() -> void:
-	gp.get_profile().add_to_set(&"boss_victory_characters", &"scattergunner")
+	# CHANGED CONTRACT (skill trees): an explicit recorded grant fixture (the
+	# boss bridge is retired).
+	gp.get_profile().grant_unlock(&"ultimate.crossfire")
 	session.set_ultimate(2, &"crossfire")
 	var arena: Node = await new_arena(2)
 	paused = true

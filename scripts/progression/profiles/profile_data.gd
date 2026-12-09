@@ -23,9 +23,16 @@ extends RefCounted
 # bounded section holding the global Coin wallet, each character's Skill
 # Points with their fractional remainder and the one-time schema-1 migration
 # receipt. It is NOT stored in the generic counters.
+#
+# SKILL TREES (profile schema 3; docs/SKILL_TREES.md): `skill_trees` is the
+# typed, bounded section holding each character's bought tree nodes with
+# their PAID cost ledger, the Ultimate ownership retained from before the
+# trees, and the one-time snapshot marker. Paid tree Ultimates live only
+# there (never in `unlocks`), so a respec can remove them.
 # ---------------------------------------------------------------------------
 
 const Economy := preload("res://scripts/progression/profiles/profile_economy.gd")
+const SkillTrees := preload("res://scripts/progression/profiles/profile_skill_trees.gd")
 const MAX_VALUE := 1000000000
 const MAX_KEY_LENGTH := 64
 const MAX_COUNTERS := 128
@@ -48,6 +55,7 @@ var sets: Dictionary = {}
 var achievements: Dictionary = {}
 var unlocks: Dictionary = {}
 var economy: Economy = Economy.new()
+var skill_trees: SkillTrees = SkillTrees.new()
 
 
 static func create(owner: ProfileOwner) -> ProfileData:
@@ -192,6 +200,7 @@ func duplicate_profile() -> ProfileData:
 	copy.achievements = achievements.duplicate(true)
 	copy.unlocks = unlocks.duplicate(true)
 	copy.economy = economy.duplicate_economy()
+	copy.skill_trees = skill_trees.duplicate_section()
 	return copy
 
 
@@ -201,7 +210,7 @@ func equals(other: ProfileData) -> bool:
 		and other.owner_account == owner_account and other.revision == revision \
 		and other.grant_sequence == grant_sequence and other.counters == counters \
 		and other.bests == bests and _sets_equal(other.sets) and other.achievements == achievements \
-		and other.unlocks == unlocks and economy.equals(other.economy)
+		and other.unlocks == unlocks and economy.equals(other.economy) and skill_trees.equals(other.skill_trees)
 
 
 func _sets_equal(other_sets: Dictionary) -> bool:
@@ -215,4 +224,4 @@ func _sets_equal(other_sets: Dictionary) -> bool:
 
 func is_empty_progress() -> bool:
 	return counters.is_empty() and bests.is_empty() and sets.is_empty() \
-		and achievements.is_empty() and unlocks.is_empty() and economy.is_empty()
+		and achievements.is_empty() and unlocks.is_empty() and economy.is_empty() and skill_trees.is_empty()

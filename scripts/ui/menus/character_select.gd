@@ -91,6 +91,18 @@ var _loadout_return_focus: Control
 const RunEntryPolicy := preload("res://scripts/progression/unlocks/run_entry_policy.gd")
 var world_label: Label
 var world_refusal: StringName = &""
+# SKILL TREES (package 2a, docs/SKILL_TREES.md): a focusable "Skill Tree"
+# button right of Loadout opens the Skill Tree dialog (all three characters,
+# purchases and the free respec through GameProgress). No extra gameplay
+# input or rebinding: the existing menu controls reach the button. While the
+# dialog is open, Back closes its top layer only, and Start/Play, Back to the
+# title and the Loadout shortcut are swallowed. Closing it restores the
+# opener's focus and re-validates the Ultimate selection (a respec that
+# removed a bought, equipped Ultimate leaves No Ultimate selected).
+const SkillTreeModal := preload("res://scripts/ui/menus/skill_tree_modal.gd")
+var skill_tree_button: Button
+var skill_tree_modal: Control
+var _skill_tree_return_focus: Control
 
 func _ready() -> void:
 	# Toggle buttons share a group so exactly one card stays selected.
@@ -172,6 +184,14 @@ func _input(event: InputEvent) -> void:
 	var shortcut: bool = (event is InputEventKey and event.is_pressed()
 		and (event.physical_keycode == KEY_M or event.keycode == KEY_M)) \
 		or (event is InputEventJoypadButton and event.is_pressed() and event.button_index == JOY_BUTTON_X)
+	if skill_tree_modal != null and skill_tree_modal.visible:
+		if event.is_action_pressed(&"ui_cancel"):
+			get_viewport().set_input_as_handled()
+			skill_tree_modal.call("handle_cancel")
+		elif event.is_action_pressed(GameInput.PAUSE_ACTION) or shortcut:
+			# Start cannot bypass the dialog; the Loadout shortcut waits.
+			get_viewport().set_input_as_handled()
+		return
 	if loadout_modal.visible:
 		if event.is_action_pressed(&"ui_cancel") or shortcut:
 			get_viewport().set_input_as_handled()
@@ -186,7 +206,7 @@ func _input(event: InputEvent) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	# Back/Escape returns to the title; Start (pause action) plays. GUI
 	# controls get the event first, so an open popup is never bypassed.
-	if leaving or loadout_modal.visible or event.is_echo():
+	if leaving or loadout_modal.visible or _skill_tree_open() or event.is_echo():
 		return
 	if event.is_action_pressed(&"ui_cancel"):
 		get_viewport().set_input_as_handled()
@@ -244,7 +264,11 @@ func _link_focus() -> void:
 	MenuFocus.link_pair(loadout_button, SIDE_TOP, selected_card)
 	MenuFocus.link_pair(loadout_button, SIDE_BOTTOM, play_button)
 	MenuFocus.link_pair(loadout_button, SIDE_LEFT, loadout_button)
-	MenuFocus.link_pair(loadout_button, SIDE_RIGHT, loadout_button)
+	MenuFocus.link_pair(loadout_button, SIDE_RIGHT, skill_tree_button)
+	MenuFocus.link_pair(skill_tree_button, SIDE_TOP, selected_card)
+	MenuFocus.link_pair(skill_tree_button, SIDE_BOTTOM, play_button)
+	MenuFocus.link_pair(skill_tree_button, SIDE_LEFT, loadout_button)
+	MenuFocus.link_pair(skill_tree_button, SIDE_RIGHT, skill_tree_button)
 	for button: Button in [back_button, play_button]:
 		var above: Control = loadout_target if loadout_target != null else selected_card
 		MenuFocus.link_pair(button, SIDE_TOP, above if above != null else button)
@@ -401,12 +425,24 @@ func _build_ultimate_panel() -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 4)
 	ultimate_panel.add_child(column)
+	var actions := HBoxContainer.new()
+	actions.name = "LoadoutActions"
+	actions.alignment = BoxContainer.ALIGNMENT_CENTER
+	actions.add_theme_constant_override("separation", 12)
+	column.add_child(actions)
 	loadout_button = Button.new()
 	loadout_button.text = LocText.mark("Loadout")
 	loadout_button.custom_minimum_size.y = 40
 	loadout_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	loadout_button.pressed.connect(_open_loadout)
-	column.add_child(loadout_button)
+	actions.add_child(loadout_button)
+	skill_tree_button = Button.new()
+	skill_tree_button.name = "SkillTreeButton"
+	skill_tree_button.text = LocText.mark("Skill Tree")
+	skill_tree_button.custom_minimum_size.y = 40
+	skill_tree_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	skill_tree_button.pressed.connect(_open_skill_tree)
+	actions.add_child(skill_tree_button)
 	wallet_label = Label.new()
 	wallet_label.name = "WalletSummary"
 	wallet_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
@@ -421,9 +457,42 @@ func _build_ultimate_panel() -> void:
 	ultimate_heading = loadout_modal.heading
 	ultimate_row = loadout_modal.option_column
 	ultimate_info = loadout_modal.wallet_label
+	skill_tree_modal = SkillTreeModal.new()
+	add_child(skill_tree_modal)
+	skill_tree_modal.closed.connect(_close_skill_tree)
+	skill_tree_modal.tree_changed.connect(_on_skill_tree_changed)
+
+func _skill_tree_open() -> bool:
+	return skill_tree_modal != null and skill_tree_modal.visible
+
+func _open_skill_tree() -> void:
+	if leaving or loadout_modal.visible or _skill_tree_open():
+		return
+	_skill_tree_return_focus = get_viewport().gui_get_focus_owner()
+	MenuFocus.set_branch_focus($MarginContainer, false)
+	skill_tree_modal.call("open_for", CHARACTERS.get_definition(selected_id).id)
+	GameAudio.play_sfx(&"ui_select")
+
+func _close_skill_tree() -> void:
+	if not _skill_tree_open():
+		return
+	skill_tree_modal.hide()
+	MenuFocus.set_branch_focus($MarginContainer, true)
+	# A respec may have removed a bought, equipped Ultimate: re-validate.
+	_rebuild_ultimates()
+	_link_focus()
+	if is_instance_valid(_skill_tree_return_focus) and MenuFocus.can_focus(_skill_tree_return_focus):
+		_skill_tree_return_focus.grab_focus()
+	else:
+		skill_tree_button.grab_focus()
+	GameAudio.play_sfx(&"ui_back")
+
+func _on_skill_tree_changed(_character_id: StringName) -> void:
+	# Keep the summary line truthful behind the dialog (selection included).
+	_rebuild_ultimates()
 
 func _open_loadout() -> void:
-	if leaving or loadout_modal.visible:
+	if leaving or loadout_modal.visible or _skill_tree_open():
 		return
 	_loadout_return_focus = get_viewport().gui_get_focus_owner()
 	MenuFocus.set_branch_focus($MarginContainer, false)
@@ -539,7 +608,7 @@ func _card_for_id(character: int) -> Button:
 	return card_by_id[clampi(character, 0, card_by_id.size() - 1)]
 
 func _play() -> void:
-	if leaving or loadout_modal.visible:
+	if leaving or loadout_modal.visible or _skill_tree_open():
 		return
 	# Selection boundary: a locked character can never start a run here.
 	if is_locked(selected_id) or not GameProgress.is_character_available(CHARACTERS.get_definition(selected_id).id):
@@ -564,7 +633,7 @@ func _play() -> void:
 	_change_scene(LOADING_PATH)
 
 func _back() -> void:
-	if leaving or loadout_modal.visible:
+	if leaving or loadout_modal.visible or _skill_tree_open():
 		return
 	GameAudio.play_sfx(&"ui_back")
 	_change_scene(TITLE_PATH)
@@ -579,11 +648,13 @@ func _change_scene(path: String) -> void:
 		card.disabled = true
 	for option in ultimate_buttons:
 		option.disabled = true
+	skill_tree_button.disabled = true
 	var error := get_tree().change_scene_to_file(path)
 	if error != OK:
 		leaving = false
 		play_button.disabled = false
 		back_button.disabled = false
+		skill_tree_button.disabled = false
 		for index in range(cards.size()):
 			cards[index].disabled = lock_labels.has(_id_at(index))
 		for option in ultimate_buttons:

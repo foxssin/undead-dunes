@@ -14,7 +14,8 @@ extends SceneTree
 #               spawn by the SpawnDirector
 #   boss        a REAL scheduled boss (BossDirector event): +100 Coins and
 #               +2 points for the frozen character, no extra kill Coin, the
-#               verified boss evidence unlocks the first Ultimate (P1 bridge);
+#               verified boss evidence is recorded but CHANGED CONTRACT (skill
+#               trees) gifts no Ultimate any more;
 #               projectile, bleed and Ultimate kills pay the bonus once; an
 #               UNATTRIBUTED (DamageSource.NONE) or debug-EXCLUDED boss death
 #               is still a verified boss victory but pays no currency
@@ -280,8 +281,10 @@ func _test_boss() -> void:
 	check(coins() == before_coins + 100, "the boss pays exactly the +100 bonus (%d)" % (coins() - before_coins))
 	check(int(arena.progress_run.economy_kills) == before_kills, "the boss kill earns no extra kill Coin")
 	check(int(gp.get_wallet_view(&"gunslinger").points) == 2, "the boss adds +2 Skill Points to the played character")
-	check(gp.get_profile().set_has(&"boss_victory_characters", &"gunslinger") and bool(gp.is_ultimate_unlocked(&"sun_lance")),
-		"the verified boss evidence unlocks the first Ultimate (P1 bridge)")
+	# CHANGED CONTRACT (skill trees, package 2a): the P1 bridge is retired; the
+	# verified boss evidence is still recorded but gifts no Ultimate.
+	check(gp.get_profile().set_has(&"boss_victory_characters", &"gunslinger") and not bool(gp.is_ultimate_unlocked(&"sun_lance")),
+		"the verified boss evidence is recorded but no longer unlocks the first Ultimate")
 	check(not bool(gp.is_ultimate_unlocked(&"gravity_core")), "no second Ultimate follows from a boss")
 	# Other ELIGIBLE player families (status, Ultimate) pay the same bonus once.
 	for kind: int in [DamageSource.PRIMARY_BLEED, DamageSource.ULTIMATE]:

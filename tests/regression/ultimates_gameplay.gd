@@ -232,15 +232,10 @@ func fresh_profile() -> void:
 
 
 func unlock(ultimate_id: StringName) -> void:
-	# The REAL rule data of the lease profile: a boss victory for the first
-	# option, a recorded (retained) grant for the second (its only path since
-	# the Economy & Mastery Migration package).
+	# CHANGED CONTRACT (skill trees, package 2a): the boss bridge is retired, so
+	# both options use an explicit recorded (retained) grant fixture.
 	var profile: ProfileData = gp.get_profile()
-	var character_id := Catalog.character_of(ultimate_id)
-	if Catalog.unlock_rule(ultimate_id) == Catalog.UNLOCK_BOSS:
-		profile.add_to_set(&"boss_victory_characters", character_id)
-	else:
-		profile.grant_unlock(Catalog.unlock_id(ultimate_id))
+	profile.grant_unlock(Catalog.unlock_id(ultimate_id))
 
 
 func new_arena(character_index: int, ultimate_id: StringName = &"", mode: int = 0) -> Node:

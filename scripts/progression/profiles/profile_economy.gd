@@ -199,6 +199,49 @@ func credit_units(character_id: StringName, amount: int) -> int:
 	return added
 
 
+# SKILL TREE SPENDING (package 2a, docs/SKILL_TREES.md). Only the SPENDABLE
+# balance of ONE character changes: points_earned (lifetime telemetry), the
+# fractional units, every other character and the Coin wallet are never
+# touched, so spending and refunding can never create lifetime income. The
+# section format is unchanged (economy version 1). SkillTreeRules validates
+# the whole mutation first; these still refuse anything out of bounds.
+
+func can_spend_points(character_id: StringName, amount: int) -> bool:
+	return amount > 0 and characters.has(String(character_id)) and points(character_id) >= amount
+
+
+func spend_points(character_id: StringName, amount: int) -> bool:
+	if not can_spend_points(character_id, amount):
+		return false
+	var entry := _entry(character_id).duplicate()
+	entry["points"] = int(entry.get("points", 0)) - amount
+	characters[String(character_id)] = entry
+	return true
+
+
+func can_refund_points(character_id: StringName, amount: int) -> bool:
+	# A refund must fit the spendable ceiling AND keep points <= points_earned
+	# (the strict section invariant): a ledger claiming more than was ever
+	# earned is refused, never clipped.
+	if amount == 0:
+		return true
+	if amount < 0 or amount > MAX_VALUE or not characters.has(String(character_id)):
+		return false
+	var current := points(character_id)
+	return current <= MAX_VALUE - amount and current + amount <= points_earned(character_id)
+
+
+func refund_points(character_id: StringName, amount: int) -> bool:
+	if not can_refund_points(character_id, amount):
+		return false
+	if amount == 0:
+		return true
+	var entry := _entry(character_id).duplicate()
+	entry["points"] = int(entry.get("points", 0)) + amount
+	characters[String(character_id)] = entry
+	return true
+
+
 # ----------------------------------------------------------------- codec --
 
 func to_dict() -> Dictionary:

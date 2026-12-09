@@ -83,13 +83,12 @@ enum State { UNLOADED, READY, SAVE_FAILED, READ_ONLY }
 const CATALOG_PATH := "res://data/progression/progression_catalog.tres"
 const CHARACTERS := preload("res://scripts/characters/character_catalog.gd")
 const BANNER_SCRIPT := preload("res://scripts/ui/progression/achievement_banner.gd")
-# ULTIMATES (scripts/ultimates/): pure rules on the same profile. Every
-# accepted change re-evaluates the Ultimate unlocks; a new grant is recorded
-# at once, emitted as unlock_granted("ultimate.<id>"), announced once
-# ("Ultimate unlocked: ...") and saved immediately (never throttled like
-# ordinary runtime stats). Nothing here ever EQUIPS an Ultimate: the loadout
-# is chosen in CharacterSelect and frozen per run (resolve_ultimate is the
-# run-start gate).
+# ULTIMATES (scripts/ultimates/): pure rules on the same profile. CHANGED
+# CONTRACT (skill trees): Ultimates are owned through a retained right or a
+# skill tree purchase only; UltimateRules.evaluate() grants nothing from facts
+# any more (the hook stays, so no duplicate notice can appear). Nothing here
+# ever EQUIPS an Ultimate: the loadout is chosen in CharacterSelect and frozen
+# per run (resolve_ultimate is the run-start gate).
 const UltimateCatalog := preload("res://scripts/ultimates/ultimate_catalog.gd")
 const UltimateRules := preload("res://scripts/ultimates/ultimate_rules.gd")
 # PERMANENT ECONOMY (docs/META_ECONOMY.md): global Coins and per-character
@@ -110,6 +109,36 @@ const EconomyRules := preload("res://scripts/economy/meta_economy_rules.gd")
 const RunEntryPolicy := preload("res://scripts/progression/unlocks/run_entry_policy.gd")
 # REWARD PRESENTATION: pure builder of rich unlock notices (see header).
 const RewardNotices := preload("res://scripts/rewards/reward_notice_model.gd")
+# SKILL TREES (package 2a, docs/SKILL_TREES.md). Purchases and the free full
+# respec of ONE character are explicit player actions BETWEEN runs:
+#   GATE        refused (zero mutation) while the profile is READ_ONLY or a
+#               ProgressRun is ACTIVE (playing, paused, any choice, travel,
+#               SECURED: begin_run until RESULT/abandonment). The menu lives in
+#               Character Select only; a finished run's frozen build is a
+#               snapshot, so nothing could change it anyway.
+#   VALIDATION  SkillTreeRules validates the whole mutation first; a refusal
+#               changes nothing and returns its reason.
+#   CONTRACT    ACCEPTED-PENDING-SAVE: an accepted mutation applies wallet,
+#               rank and ledger together to the ONE in-memory profile and is
+#               flushed at once. If that save fails, the mutation stays
+#               ACCEPTED in memory (state SAVE_FAILED) and every later save
+#               request or the exit retries it, exactly like earned progress.
+#               Each file the store writes is one whole profile, so a crash
+#               leaves the newest valid copy either all-before or all-after
+#               (a verified temp may legitimately hold the after state); no
+#               rollback of the disk is pretended. Results report "saved"
+#               separately, so the menu can tell a refusal from an accepted
+#               but unsaved change.
+#   SELECTION   a respec that removes a PAID Ultimate resets that character's
+#               pre-run selection to NONE (never auto-equips the other one).
+#   RUN BUILD   capture_run_build() is the Arena's run-start snapshot of the
+#               spawned character's permanent stats (SkillTreeBuild).
+const SkillTreeRules := preload("res://scripts/progression/skill_trees/skill_tree_rules.gd")
+const SkillTreeCatalog := preload("res://scripts/progression/skill_trees/skill_tree_catalog.gd")
+const SKILL_TREE_READ_ONLY := &"read_only"
+const SKILL_TREE_RUN_ACTIVE := &"run_active"
+
+signal skill_tree_changed(character_id: StringName)
 
 var state: State = State.UNLOADED
 var load_status: int = -1
@@ -140,6 +169,10 @@ var economy_settlements: int = 0
 # notices announced through the compact fallback after a release.
 var rich_notices_routed: int = 0
 var notices_released: int = 0
+# Skill tree diagnostics: accepted mutations, refusals, accepted-but-unsaved.
+var skill_tree_mutations: int = 0
+var skill_tree_refusals: int = 0
+var skill_tree_unsaved: int = 0
 
 const RUNTIME_SAVE_SECONDS := 2.0
 var _runtime_save_remaining := -1.0
@@ -739,17 +772,125 @@ func get_run_economy(run: ProgressRun) -> Dictionary:
 func get_ultimate_views(character_id: StringName) -> Array[Dictionary]:
 	# Plain data for CharacterSelect: one entry per option of the character in
 	# slot order. Texts are English source messages (translated by the menu).
+	# CHANGED CONTRACT (skill trees): both options are bought in the
+	# character's skill tree; "source" is &"retained", &"purchased" or &"".
 	ensure_loaded()
 	var views: Array[Dictionary] = []
 	for ultimate_id in UltimateCatalog.for_character(character_id):
 		var unlocked := UltimateRules.is_unlocked(profile, ultimate_id)
-		var by_boss := UltimateCatalog.unlock_rule(ultimate_id) == UltimateCatalog.UNLOCK_BOSS
+		var tree_node := SkillTreeCatalog.node(SkillTreeCatalog.ultimate_node_id(ultimate_id))
+		var cost := SkillTreeCatalog.total_cost(tree_node)
+		var required := SkillTreeCatalog.node(StringName(tree_node.get("requires", &"")))
 		views.append({"id": ultimate_id, "name": UltimateCatalog.display_name(ultimate_id),
 			"description": UltimateCatalog.description(ultimate_id), "unlocked": unlocked,
-			"slot": UltimateCatalog.slot_of(ultimate_id),
-			"hint": LocText.msg("Unlock: defeat a regular boss with this character.") if by_boss
-				else LocText.msg("Not available yet: it will be earned through this character's skill tree in a later update.")})
+			"slot": UltimateCatalog.slot_of(ultimate_id), "source": UltimateRules.source_of(profile, ultimate_id),
+			"hint": LocText.msg("Unlock it in this character's Skill Tree: {cost} Skill Points after {node} rank {rank}.",
+				{"cost": cost, "node": LocText.msg(String(required.get("name", ""))),
+					"rank": int(tree_node.get("requires_rank", 1))})})
 	return views
+
+
+# -------------------------------------------------------------- skill trees --
+# See SKILL TREES in the header. Menus read plain views; only the two action
+# methods below change the profile.
+
+func skill_tree_block_reason() -> StringName:
+	# &"" when tree actions are allowed now (see GATE).
+	ensure_loaded()
+	if state == State.READ_ONLY:
+		return SKILL_TREE_READ_ONLY
+	if _active_run != null and _active_run.is_active():
+		return SKILL_TREE_RUN_ACTIVE
+	return &""
+
+
+func get_skill_tree_view(character_id: StringName) -> Dictionary:
+	# Plain data for the Skill Tree menu: the character's spendable points, the
+	# node views (SkillTreeRules.node_views), the free respec preview, the
+	# branch names and the current gate. Texts are English source messages.
+	ensure_loaded()
+	var branches: Array[Dictionary] = []
+	for branch: Dictionary in SkillTreeCatalog.BRANCHES:
+		branches.append({"id": branch["id"], "name": branch["name"]})
+	return {"character_id": character_id, "points": profile.economy.points(character_id),
+		"spent": SkillTreeRules.spent_points(profile, character_id),
+		"tree_cost": SkillTreeCatalog.tree_cost(character_id),
+		"nodes": SkillTreeRules.node_views(profile, character_id),
+		"respec": SkillTreeRules.respec_preview(profile, character_id), "branches": branches,
+		"block_reason": skill_tree_block_reason(), "save_failed": state == State.SAVE_FAILED}
+
+
+func preview_skill_tree_respec(character_id: StringName) -> Dictionary:
+	ensure_loaded()
+	return SkillTreeRules.respec_preview(profile, character_id)
+
+
+func purchase_skill_node(character_id: StringName, node_id: StringName) -> Dictionary:
+	# One rank of one node. {"ok", "reason", "cost", "rank", "node",
+	# "ultimate", "saved"}; see SKILL TREES (GATE / CONTRACT).
+	var blocked := skill_tree_block_reason()
+	if blocked != &"":
+		skill_tree_refusals += 1
+		return {"ok": false, "reason": blocked, "cost": 0, "rank": 0, "node": node_id, "ultimate": &"", "saved": false}
+	var result := SkillTreeRules.purchase(profile, character_id, node_id)
+	if not bool(result.ok):
+		skill_tree_refusals += 1
+		result["saved"] = false
+		return result
+	result["saved"] = _commit_skill_tree(character_id)
+	return result
+
+
+func respec_skill_tree(character_id: StringName) -> Dictionary:
+	# The FREE full reset of one character's supported tree. {"ok", "reason",
+	# "refund", "nodes", "kept", "ultimates", "saved"}.
+	var blocked := skill_tree_block_reason()
+	if blocked != &"":
+		skill_tree_refusals += 1
+		return {"ok": false, "reason": blocked, "refund": 0, "nodes": [], "kept": [], "ultimates": [], "saved": false}
+	var result := SkillTreeRules.respec(profile, character_id)
+	if not bool(result.ok):
+		skill_tree_refusals += 1
+		result["saved"] = false
+		return result
+	_sanitize_ultimate_selection(character_id)
+	result["saved"] = _commit_skill_tree(character_id)
+	return result
+
+
+func capture_run_build(character_id: StringName) -> RefCounted:
+	# THE run-start snapshot (Arena): an independent, immutable SkillTreeBuild
+	# of the spawned character's effective stat ranks. Later purchases or a
+	# respec never reach a run that already captured its build.
+	ensure_loaded()
+	return SkillTreeRules.build_for(profile, character_id)
+
+
+func _commit_skill_tree(character_id: StringName) -> bool:
+	# ACCEPTED: the in-memory profile already holds the whole mutation. Flush
+	# now; a failure keeps it accepted and dirty for the next retry.
+	skill_tree_mutations += 1
+	dirty = true
+	profile_changed.emit()
+	skill_tree_changed.emit(character_id)
+	var saved := flush_now()
+	if not saved:
+		skill_tree_unsaved += 1
+	return saved
+
+
+func _sanitize_ultimate_selection(character_id: StringName) -> void:
+	# A pre-run selection of an Ultimate that is no longer owned becomes NONE
+	# (no other option is equipped automatically).
+	var session := get_node_or_null(^"/root/RunSession")
+	if session == null:
+		return
+	for index in range(CHARACTERS.count()):
+		if CHARACTERS.get_definition(index).id != character_id:
+			continue
+		var requested: StringName = session.call("get_ultimate", index)
+		if requested != UltimateCatalog.NONE and resolve_ultimate(character_id, requested) == UltimateCatalog.NONE:
+			session.call("set_ultimate", index, UltimateCatalog.NONE)
 
 
 func _mirror(definition: AchievementDefinition) -> void:
@@ -881,7 +1022,8 @@ func snapshot() -> Dictionary:
 		"results_committed": results_committed, "milestones_committed": milestones_committed,
 		"rejected_facts": rejected_facts, "platform_requests": platform_requests,
 		"platform_skipped": platform_skipped, "ultimates_unlocked": ultimates_unlocked,
-		"economy_settlements": economy_settlements,
+		"economy_settlements": economy_settlements, "skill_tree_mutations": skill_tree_mutations,
+		"skill_tree_refusals": skill_tree_refusals, "skill_tree_unsaved": skill_tree_unsaved,
 		"rich_notices_routed": rich_notices_routed, "notices_released": notices_released,
 		"notice_presenter": has_notice_presenter(),
 		"active_run": _active_run.snapshot() if _active_run != null else {}}

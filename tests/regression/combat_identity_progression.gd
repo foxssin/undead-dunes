@@ -253,7 +253,9 @@ func _test_profile_compatibility() -> void:
 	# economy section; the Combat and Identity fields themselves stayed
 	# additive, and this schema-1 file (no mastery) migrates with an empty
 	# receipt and no credit.
-	check(ProfileCodec.SCHEMA_VERSION == 2 and reloaded.economy.has_migration() and reloaded.economy.coins == 0,
+	# CHANGED CONTRACT (skill trees): the current schema is 3; the schema-1
+	# file still takes the economy step (empty receipt) before the tree step.
+	check(ProfileCodec.SCHEMA_VERSION == 3 and reloaded.economy.has_migration() and reloaded.economy.coins == 0,
 		"the additive fields needed no migration; the economy migration credits nothing without mastery XP")
 	var store := MemoryProfileStore.new(local)
 	profile.revision += 1

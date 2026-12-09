@@ -106,6 +106,11 @@ const DEFINITIONS := [
 	preload("res://data/mutations/plague_core.tres"),
 ]
 
+# PERMANENT SKILL TREE shard radius (see set_meta_shard_radius_multiplier).
+const MAX_META_SHARD_RADIUS_MULTIPLIER := 2.0
+var meta_shard_radius_multiplier: float = 1.0
+var meta_radius_locked := false
+
 # Accepted mutations in acceptance order (stable IDs only).
 var owned: Array[StringName] = []
 # Mirror of RunState's infection (Plague Core); pushed by RunState.
@@ -443,9 +448,31 @@ func shard_xp_percent() -> int:
 func shard_collection_radius(base_radius: float) -> float:
 	# Crystal Veins widens the NORMAL radius (1.75 -> 3.75 m). An active
 	# Resonance radius (7 m) is already larger and stays the TOTAL (never 9 m).
+	# The permanent skill tree multiplier then scales THAT effective radius
+	# exactly once (normal, Crystal Veins or Resonance alike), bounded by the
+	# existing MutationShardModel.MAX_PICKUP_RADIUS (8 m) cap.
 	var normal := MutationShardModel.PICKUP_RADIUS + shard_radius_bonus()
 	var given := base_radius if is_finite(base_radius) and base_radius > 0.0 else MutationShardModel.PICKUP_RADIUS
-	return maxf(given, normal)
+	return meta_scaled_radius(maxf(given, normal))
+
+
+func set_meta_shard_radius_multiplier(value: float) -> bool:
+	# PERMANENT SKILL TREE (package 2a, docs/SKILL_TREES.md): the run's FROZEN
+	# Mutation Shard collection radius total, set ONCE by the Arena at run
+	# start (1.0 = neutral). Not part of ownership, snapshots or offers.
+	if meta_radius_locked:
+		return false
+	meta_radius_locked = true
+	meta_shard_radius_multiplier = clampf(value, 1.0, MAX_META_SHARD_RADIUS_MULTIPLIER) if is_finite(value) else 1.0
+	return true
+
+
+func meta_scaled_radius(radius: float) -> float:
+	# One radius after the permanent multiplier and the 8 m cap. Neutral (1.0)
+	# returns the value unchanged.
+	if meta_shard_radius_multiplier == 1.0:
+		return radius
+	return minf(radius * meta_shard_radius_multiplier, MutationShardModel.MAX_PICKUP_RADIUS)
 
 
 func apply_weapon_stats(stats: WeaponStats, weapon: WeaponDefinition) -> void:
@@ -528,7 +555,8 @@ func options(context: Dictionary = {}) -> Array:
 		var enabled := not owned.has(id) and not is_full() and (not useful.is_valid() or bool(useful.call(id)))
 		var lines: Array = []
 		var tones: Array = []
-		effect_lines(definition, lines, tones)
+		effect_lines(definition, lines, tones, meta_scaled_radius(ResonanceGlandModel.BUFF_RADIUS),
+			effective_radius_increment(definition.delta(&"shard_radius_add")))
 		if definition.has_condition():
 			lines.append(LocText.msg("Now: infected - infected effects active") if infected
 				else LocText.msg("Now: healthy - infected effects inactive"))
@@ -558,9 +586,26 @@ func decline_option() -> Dictionary:
 		"tones": [TONE_NEUTRAL, TONE_NEUTRAL, TONE_CONDITION], "enabled": true}
 
 
-static func effect_lines(definition: MutationDefinition, lines: Array, tones: Array) -> void:
+func effective_radius_increment(radius_add: float) -> float:
+	# The ACTUAL normal collection radius gained by adding `radius_add` to the
+	# currently owned set: the permanent skill tree multiplier and the 8 m cap
+	# applied exactly as shard_collection_radius does (neutral 1.0 returns
+	# radius_add unchanged). Display only; changes nothing.
+	if radius_add <= 0.0:
+		return radius_add
+	var normal := MutationShardModel.PICKUP_RADIUS + shard_radius_bonus()
+	return maxf(meta_scaled_radius(normal + radius_add) - meta_scaled_radius(normal), 0.0)
+
+
+static func effect_lines(definition: MutationDefinition, lines: Array, tones: Array,
+		resonance_radius: float = ResonanceGlandModel.BUFF_RADIUS, radius_increment: float = -1.0) -> void:
 	# One line per REAL effect of the definition (the same fields gameplay
-	# reads): every benefit "good", every disadvantage "bad".
+	# reads): every benefit "good", every disadvantage "bad". resonance_radius:
+	# the run's effective Resonance radius (the permanent skill tree radius
+	# bonus included, see shard_collection_radius); default the plain buff.
+	# radius_increment: the run's effective normal-radius gain for this
+	# definition (see effective_radius_increment); negative (default) shows
+	# the plain definition delta, as static callers always did.
 	var damage := definition.delta(&"damage_delta")
 	if not is_zero_approx(damage):
 		lines.append(LocText.msg("+{percent}% weapon hit damage" if damage > 0.0 else "-{percent}% weapon hit damage",
@@ -600,8 +645,9 @@ static func effect_lines(definition: MutationDefinition, lines: Array, tones: Ar
 		tones.append(TONE_GOOD if move > 0.0 else TONE_BAD)
 	var radius := definition.delta(&"shard_radius_add")
 	if radius > 0.0:
+		var shown := radius_increment if radius_increment >= 0.0 else radius
 		lines.append(LocText.msg("+{meters}m Shard pickup radius (an active Resonance stays {resonance}m in total)",
-			{"meters": LocText.number(radius, 0, 2), "resonance": LocText.number(ResonanceGlandModel.BUFF_RADIUS, 0, 1)}))
+			{"meters": LocText.number(shown, 0, 2), "resonance": LocText.number(resonance_radius, 0, 1)}))
 		tones.append(TONE_GOOD)
 	var xp_percent := int(definition.delta(&"shard_xp_percent"))
 	if xp_percent > 0:
@@ -714,8 +760,10 @@ func _preview_lines(id: StringName, context: Dictionary, lines: Array, tones: Ar
 			lines.append(LocText.msg("Hit immunity {before}s -> {after}s",
 				{"before": LocText.number(b, 0, 2), "after": LocText.number(a, 0, 2)}))
 			tones.append(TONE_NEUTRAL)
-	var radius_before := MutationShardModel.PICKUP_RADIUS + float(before_all["shard_radius_add"])
-	var radius_after := MutationShardModel.PICKUP_RADIUS + float(after_all["shard_radius_add"])
+	# The run's actual normal collection radius (permanent skill tree bonus and
+	# the 8 m cap included, exactly as shard_collection_radius applies them).
+	var radius_before := meta_scaled_radius(MutationShardModel.PICKUP_RADIUS + float(before_all["shard_radius_add"]))
+	var radius_after := meta_scaled_radius(MutationShardModel.PICKUP_RADIUS + float(after_all["shard_radius_add"]))
 	if not is_equal_approx(radius_before, radius_after):
 		lines.append(LocText.msg("Shard pickup radius {before}m -> {after}m",
 			{"before": LocText.number(radius_before, 0, 2), "after": LocText.number(radius_after, 0, 2)}))

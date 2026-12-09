@@ -186,7 +186,9 @@ func unlock(ultimate_id: StringName) -> void:
 	var profile: ProfileData = gp.get_profile()
 	var character_id := Catalog.character_of(ultimate_id)
 	if Catalog.unlock_rule(ultimate_id) == Catalog.UNLOCK_BOSS:
-		profile.add_to_set(&"boss_victory_characters", character_id)
+		# CHANGED CONTRACT (skill trees): an explicit recorded grant fixture
+		# (the boss bridge is retired).
+		profile.grant_unlock(Catalog.unlock_id(ultimate_id))
 	else:
 		profile.grant_unlock(Catalog.unlock_id(Catalog.for_character(character_id)[1]))
 
@@ -227,8 +229,10 @@ func _select_scene(locale: String, size: Vector2i) -> void:
 	check(not info.is_empty() and not info.contains("{"), "%s: the info line is resolved" % name)
 	check(info.begins_with(LocText.tr_format("Locked. {hint}", {"hint": ""}).strip_edges()),
 		"%s: the focused locked option shows its lock state first" % name)
-	check(info.contains(LocText.translate("Not available yet: it will be earned through this character's skill tree in a later update.")),
-		"%s: the hint says the option is not available yet (%s)" % [name, info.replace("\n", " | ")])
+	# CHANGED CONTRACT (skill trees, package 2a): the hint names the Skill Tree.
+	check(info.contains(LocText.render(LocText.msg("Unlock it in this character's Skill Tree: {cost} Skill Points after {node} rank {rank}.",
+		{"cost": 8, "node": LocText.msg("Walking Speed"), "rank": 1}))),
+		"%s: the hint names the Skill Tree price and prerequisite (%s)" % [name, info.replace("\n", " | ")])
 	check(String(dialog.option_labels[2].text).contains(LocText.translate("Gravity Core")), "%s: the locked option is labelled" % name)
 	# CHANGED CONTRACT: the wallet readout replaces the mastery level.
 	check(String(dialog.coins_label.text) == LocText.tr_format("Coins: {coins}", {"coins": 420})
