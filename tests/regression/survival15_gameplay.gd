@@ -52,7 +52,6 @@ extends SceneTree
 # ---------------------------------------------------------------------------
 
 const Catalog := preload("res://scripts/ultimates/ultimate_catalog.gd")
-const Mastery := preload("res://scripts/ultimates/mastery_rules.gd")
 const Characters := preload("res://scripts/characters/character_catalog.gd")
 const DamageSource := preload("res://scripts/combat/damage_source.gd")
 const RevealFixture := preload("res://tests/support/reward_reveal_fixture.gd")
@@ -199,7 +198,7 @@ func unlock_ultimate(ultimate_id: StringName) -> void:
 	if Catalog.unlock_rule(ultimate_id) == Catalog.UNLOCK_BOSS:
 		data.add_to_set(&"boss_victory_characters", character_id)
 	else:
-		data.add_counter(Mastery.counter_key(character_id), Mastery.threshold(Catalog.SECOND_UNLOCK_LEVEL))
+		data.grant_unlock(Catalog.unlock_id(Catalog.for_character(character_id)[1]))
 
 
 func make_arena(mode: int, character: int = 0, ultimate_id: StringName = &"") -> Node:

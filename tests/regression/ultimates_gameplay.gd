@@ -42,8 +42,12 @@ extends SceneTree
 #   lifecycle    pause freezes, travel ends effects without hits and keeps the
 #                charge progress, the secured finale closes (no same-frame
 #                activation), a result closes, Restart/Title free everything
-#   mastery      a real lost run commits its direct-kill XP once (Restart and
-#                Title add nothing), a real boss-free run unlocks nothing
+#   economy      CHANGED CONTRACT (Economy & Mastery Migration; formerly
+#                "mastery"): excluded-provenance targets never qualify time
+#                even under real held fire, AFK hits stop qualifying 10 s
+#                after the last input, a real lost run keeps its Coins and
+#                Skill Points once (RESULT, Restart and Title add nothing),
+#                a real boss-free run unlocks nothing
 #
 # Each section prints "SECTION <name>" and "SECTION <name> checks=N"; a section
 # below its minimum fails as "FAIL: SECTION INCOMPLETE". The summary is
@@ -56,7 +60,6 @@ extends SceneTree
 # ---------------------------------------------------------------------------
 
 const Catalog := preload("res://scripts/ultimates/ultimate_catalog.gd")
-const Mastery := preload("res://scripts/ultimates/mastery_rules.gd")
 const DamageSource := preload("res://scripts/combat/damage_source.gd")
 const ARENA_SCENE := "res://scenes/run/arena.tscn"
 const TITLE_SCENE := "res://scenes/ui/menus/title_screen.tscn"
@@ -77,7 +80,7 @@ const FLOW_SECURED := 10
 # split into a real own-clock expiry check and a cleanup check, and the
 # ordinary shotgun afterwards is proven by its pellets' real flight (18 checks).
 const SECTION_MINIMUMS := {"loadout": 21, "charge": 14, "sun_lance": 18, "gravity_core": 22, "crossfire": 17,
-	"dragon": 23, "titan": 18, "harvest": 21, "attribution": 11, "lifecycle": 32, "mastery": 15}
+	"dragon": 23, "titan": 18, "harvest": 21, "attribution": 11, "lifecycle": 32, "economy": 20}
 
 var checks := 0
 var failures := 0
@@ -182,8 +185,8 @@ func _run_suite() -> void:
 	begin_section("lifecycle")
 	await _test_lifecycle()
 	end_section()
-	begin_section("mastery")
-	await _test_mastery_run()
+	begin_section("economy")
+	await _test_economy_run()
 	end_section()
 	release_inputs()
 	unpin_aim()
@@ -230,14 +233,14 @@ func fresh_profile() -> void:
 
 func unlock(ultimate_id: StringName) -> void:
 	# The REAL rule data of the lease profile: a boss victory for the first
-	# option, the level-5 mastery XP of the current table (3000 since the
-	# Mastery Pacing package) for the second.
+	# option, a recorded (retained) grant for the second (its only path since
+	# the Economy & Mastery Migration package).
 	var profile: ProfileData = gp.get_profile()
 	var character_id := Catalog.character_of(ultimate_id)
 	if Catalog.unlock_rule(ultimate_id) == Catalog.UNLOCK_BOSS:
 		profile.add_to_set(&"boss_victory_characters", character_id)
 	else:
-		profile.add_counter(Mastery.counter_key(character_id), Mastery.threshold(Catalog.SECOND_UNLOCK_LEVEL))
+		profile.grant_unlock(Catalog.unlock_id(ultimate_id))
 
 
 func new_arena(character_index: int, ultimate_id: StringName = &"", mode: int = 0) -> Node:
@@ -440,13 +443,13 @@ func _test_charge() -> void:
 	var target := spawn(arena, WALKER, Vector3(4.0, 0.0, 0.0), 1.0, 1)
 	pin_aim(arena, Vector3.RIGHT)
 	var kill_before: float = controller.charge.kill_progress
-	var direct_before: int = arena.progress_run.direct_kills
+	var direct_before: int = arena.direct_weapon_kills
 	fire(arena, Vector3.RIGHT)
 	await physics(20)
 	check(not is_instance_valid(target) or bool(target.get("is_dead")), "the real bullet killed the walker")
 	check(near(controller.charge.kill_progress, kill_before + Catalog.KILL_CHARGE_SECONDS),
 		"a regular direct kill adds exactly 0.25 s")
-	check(int(arena.progress_run.direct_kills) == direct_before + 1, "and counts as a direct mastery kill")
+	check(int(arena.direct_weapon_kills) == direct_before + 1, "and counts as a direct weapon kill")
 	# An Ultimate kill never charges and never counts as direct.
 	var victim := spawn(arena, WALKER, Vector3(-4.0, 0.0, 0.0), 1.0, 1)
 	var refused: int = controller.kills_refused
@@ -456,7 +459,7 @@ func _test_charge() -> void:
 	check(int(arena.kill_count) == kills + 1 and int(controller.kills_refused) == refused + 1,
 		"an Ultimate kill is one kill but refused for charge")
 	check(near(controller.charge.kill_progress, kill_before + Catalog.KILL_CHARGE_SECONDS)
-		and int(arena.progress_run.direct_kills) == direct_before + 1, "no charge and no direct credit from it")
+		and int(arena.direct_weapon_kills) == direct_before + 1, "no charge and no direct credit from it")
 	# Unattributed damage (hazards, debug take_hit) never charges either.
 	var plain := spawn(arena, WALKER, Vector3(0.0, 0.0, 4.0), 1.0, 1)
 	plain.call("take_hit", 50.0)
@@ -900,14 +903,14 @@ func _test_dragon_breath() -> void:
 	# A burn kill is ULTIMATE_BURN: one kill, no direct credit.
 	var weak := spawn(arena, WALKER, Vector3(0.0, 0.0, 5.0), 1.0, 1)
 	await physics(2)
-	var direct_before: int = arena.progress_run.direct_kills
+	var direct_before: int = arena.direct_weapon_kills
 	var kills_before: int = arena.kill_count
 	dragon.call("_drop", many[0].get_instance_id())
 	dragon.call("apply_burn", weak, 5.0, false, controller.context)
 	await physics(steps(0.6))
 	check((not is_instance_valid(weak) or bool(weak.get("is_dead"))) and int(arena.kill_count) == kills_before + 1,
 		"a burn kill is one kill")
-	check(int(arena.progress_run.direct_kills) == direct_before, "a burn kill is never a direct weapon kill")
+	check(int(arena.direct_weapon_kills) == direct_before, "a burn kill is never a direct weapon kill")
 	# A real boss's HIDDEN phase is immune. Freeze only its own FSM so the
 	# arena's active-time clock can prove burn expiry without a delayed hit.
 	var buried: Node3D = spawn(arena, "res://data/enemies/dune_abomination.tres", Vector3(10.0, 0.0, 0.0), 100.0)
@@ -1116,7 +1119,7 @@ func _test_attribution() -> void:
 	check(was_marked, "three real triggers marked the target")
 	var kills_before: int = arena.kill_count
 	var runtime_before: int = arena.progress_run.runtime_kills
-	var direct_before: int = arena.progress_run.direct_kills
+	var direct_before: int = arena.direct_weapon_kills
 	var procs_before: int = arena.combat.death_procs_handled
 	var blasts_before: int = marks.get("explosions_queued")
 	var consumed_before: int = marks.get("marks_consumed_without_blast")
@@ -1127,7 +1130,7 @@ func _test_attribution() -> void:
 	check(int(arena.kill_count) == kills_before + 1 and int(arena.progress_run.runtime_kills) == runtime_before + 1,
 		"exactly one kill through the ONE pipeline")
 	check(int(arena.combat.death_procs_handled) == procs_before + 1, "death procs claimed once")
-	check(int(arena.progress_run.direct_kills) == direct_before, "no direct-kill mastery credit")
+	check(int(arena.direct_weapon_kills) == direct_before, "no direct weapon kill credit")
 	check(int(marks.get("explosions_queued")) == blasts_before and int(marks.get("marks_consumed_without_blast")) == consumed_before + 1,
 		"a marked target killed by an Ultimate loses its mark without a blast")
 	check(DamageSource.is_secondary(DamageSource.ULTIMATE) and DamageSource.is_secondary(DamageSource.ULTIMATE_BURN),
@@ -1288,40 +1291,56 @@ func _ultimate_nodes(node: Node) -> int:
 	return count
 
 
-# --------------------------------------------------------------- mastery --
+# --------------------------------------------------------------- economy --
 
-func _test_mastery_run() -> void:
+func _held_fire(_arena: Node, steps_held: int) -> void:
+	# REAL held attack input (the shoot action held down; no fresh key-down
+	# per shot), released afterwards.
+	Input.action_press(&"shoot")
+	await physics(steps_held)
+	Input.action_release(&"shoot")
+	await physics(1)
+
+
+func _test_economy_run() -> void:
 	fresh_profile()
 	var excluded_arena: Node = await new_arena(GUNSLINGER, &"")
 	pin_aim(excluded_arena, Vector3.RIGHT)
 	var excluded: Node3D = spawn(excluded_arena, TANK, Vector3(4.0, 0.0, 0.0), 100.0)
-	excluded.set_meta(&"mastery_excluded", true)
+	# A non-regular spawn provenance (what a summoner would stamp at spawn).
+	excluded.set_meta(DamageSource.PROVENANCE_META, DamageSource.PROVENANCE_SUMMONED)
 	await physics(2)
-	fire(excluded_arena, Vector3.RIGHT)
-	await physics(30)
+	await _held_fire(excluded_arena, 30)
 	check(health_lost(excluded) > 0.0 and int(excluded_arena.combat.direct_hits) > 0,
-		"a real weapon hit the excluded summoned target")
-	check(int(excluded_arena.combat.mastery_direct_hits) == 0
+		"real held fire hit the excluded summoned target")
+	check(int(excluded_arena.player.input_activity_steps) > 0, "a held trigger is real gameplay input")
+	check(int(excluded_arena.combat.qualifying_direct_hits) == 0
 		and float(excluded_arena.ultimates.activity.qualified_seconds) == 0.0,
-		"summoned hits cannot refresh the qualified mastery window")
-	excluded.set_meta(&"mastery_excluded", false)
+		"summoned hits cannot refresh the qualified window, even under real input")
+	excluded.set_meta(DamageSource.PROVENANCE_META, DamageSource.PROVENANCE_REGULAR)
 	excluded.add_to_group(&"summoned_enemies")
-	fire(excluded_arena, Vector3.RIGHT)
-	await physics(30)
-	check(int(excluded_arena.combat.mastery_direct_hits) == 0,
-		"group-tagged summoned enemies are excluded too")
+	await _held_fire(excluded_arena, 30)
+	check(int(excluded_arena.combat.qualifying_direct_hits) == 0, "group-tagged summoned enemies are excluded too")
 	excluded.remove_from_group(&"summoned_enemies")
 	excluded.add_to_group(&"debug_enemies")
-	fire(excluded_arena, Vector3.RIGHT)
-	await physics(30)
-	check(int(excluded_arena.combat.mastery_direct_hits) == 0,
-		"debug-only target hits never qualify time")
+	await _held_fire(excluded_arena, 30)
+	check(int(excluded_arena.combat.qualifying_direct_hits) == 0, "debug-only target hits never qualify time")
 	excluded.remove_from_group(&"debug_enemies")
-	fire(excluded_arena, Vector3.RIGHT)
-	await physics(30)
-	check(int(excluded_arena.combat.mastery_direct_hits) > 0
+	await _held_fire(excluded_arena, 30)
+	check(int(excluded_arena.combat.qualifying_direct_hits) > 0
 		and float(excluded_arena.ultimates.activity.qualified_seconds) > 0.0,
-		"the same regular target starts qualifying after exclusion is removed")
+		"the same regular target qualifies under real held fire once exclusion is removed")
+	# AFK: direct hits WITHOUT any input (scripted attacks) stop qualifying at
+	# most 10 active seconds after the last real input.
+	for second in range(13):
+		fire(excluded_arena, Vector3.RIGHT)
+		await physics(steps(1.0))
+	var afk_seconds := float(excluded_arena.ultimates.activity.qualified_seconds)
+	fire(excluded_arena, Vector3.RIGHT)
+	await physics(steps(2.0))
+	check(not excluded_arena.ultimates.activity.is_qualifying()
+		and is_equal_approx(float(excluded_arena.ultimates.activity.qualified_seconds), afk_seconds),
+		"AFK hits keep landing but qualify nothing 10 s after the last input")
 	fresh_profile()
 	var arena: Node = await new_arena(SCATTERGUNNER, &"")
 	pin_aim(arena, Vector3.RIGHT)
@@ -1330,30 +1349,40 @@ func _test_mastery_run() -> void:
 	# A distant living enemy keeps the combat ACTIVE after the walkers fell.
 	spawn(arena, TANK, Vector3(-12.0, 0.0, 0.0), 50.0)
 	await physics(2)
-	fire(arena, Vector3.RIGHT)
-	await physics(20)
-	var direct: int = arena.progress_run.direct_kills
-	check(direct >= 1, "real pellets made direct kills (%d)" % direct)
-	var xp: int = gp.get_mastery_view(&"scattergunner").xp
-	check(xp == direct, "the direct kills are checkpointed as mastery XP at once (%d)" % xp)
+	await _held_fire(arena, 20)
+	var kills: int = arena.progress_run.economy_kills
+	check(kills >= 1, "real pellets made eligible regular kills (%d)" % kills)
+	var wallet: Dictionary = gp.get_wallet_view(&"scattergunner")
+	check(int(wallet.coins) >= kills and int(arena.progress_run.economy_receipt.get("coins", -1)) == int(wallet.coins),
+		"the kills are settled as Coins at once and the run receipt matches the wallet (%d)" % int(wallet.coins))
 	check(int(arena.ultimates.activity.direct_hit_steps) >= 1, "the activity clock saw the direct hits")
 	await physics(steps(2.1))
-	check(int(arena.progress_run.qualified_seconds) >= 2, "active seconds after a direct hit qualify (%d)" % int(arena.progress_run.qualified_seconds))
+	var qualified: int = arena.progress_run.qualified_seconds
+	check(qualified >= 2, "active seconds after a direct hit and real input qualify (%d)" % qualified)
 	arena.finish_run(false, &"hit")
 	await frames(6)
-	var after_result: int = gp.get_mastery_view(&"scattergunner").xp
-	check(after_result == Mastery.run_xp(direct, int(arena.progress_run.qualified_seconds), 0),
-		"the LOST run keeps its XP; the result reconciles without double award (%d)" % after_result)
+	var coins: int = int(gp.get_wallet_view(&"scattergunner").coins)
+	var units := kills * 12 + qualified * 10
+	check(coins == kills + floori(float(qualified) / 6.0),
+		"the LOST run keeps its Coins; the result reconciles without double award (%d)" % coins)
+	check(int(gp.get_wallet_view(&"scattergunner").points) == floori(float(units) / 1800.0)
+		and int(gp.get_profile().economy.units(&"scattergunner")) == units % 1800,
+		"Skill Point units of the run are exact (12 per kill, 10 per second)")
+	check(int(gp.get_wallet_view(&"gunslinger").points) == 0 and int(gp.get_wallet_view(&"desert_reaper").points) == 0
+		and int(gp.get_profile().economy.units(&"gunslinger")) == 0, "only the played character earned Skill Points")
+	var economy: Dictionary = arena.get_result_details().economy
+	check(int(economy.coins) == coins and int(economy.coins_total) == coins and bool(economy.eligible),
+		"the result screen shows the credited run receipt")
 	arena.toggle_pause()
 	paused = false
 	change_scene_to_file(TITLE_SCENE)
 	await frames(8)
-	check(int(gp.get_mastery_view(&"scattergunner").xp) == after_result, "Title adds nothing")
+	check(int(gp.get_wallet_view(&"scattergunner").coins) == coins, "Title adds nothing")
 	var again: Node = await new_arena(SCATTERGUNNER, &"")
 	again.toggle_pause()
 	again.leave_paused_run(true)
 	await frames(8)
-	check(int(gp.get_mastery_view(&"scattergunner").xp) == after_result, "Restart adds nothing")
+	check(int(gp.get_wallet_view(&"scattergunner").coins) == coins, "Restart adds nothing")
 	check(not bool(gp.is_ultimate_unlocked(&"crossfire")), "a run without a boss victory unlocks nothing")
 	check(session.get_ultimate(SCATTERGUNNER) == &"", "no option was equipped automatically")
 	check(int(gp.get_profile().get_counter(&"scheduled_bosses_defeated")) == 0, "no boss fact was invented")

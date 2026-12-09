@@ -183,8 +183,8 @@ func _test_milestones() -> void:
 
 func _test_progress_run() -> void:
 	var delivered: Array = []
-	var sink := func(_run: ProgressRun, kind: StringName, payload: Dictionary) -> bool:
-		delivered.append({"kind": kind, "payload": payload})
+	var sink := func(_run: ProgressRun, kind: StringName, fact: Dictionary) -> bool:
+		delivered.append({"kind": kind, "payload": fact})
 		return true
 	var record := ProgressRun.new(1, {"character_id": &"gunslinger", "mode": &"endless", "starting_map_id": &"desert_dunes",
 		"eligible": true}, sink)
@@ -249,7 +249,12 @@ func _test_profile_compatibility() -> void:
 	check(reloaded.get_counter(ProgressMetrics.CARRION_VULTURES_DEFEATED) == 2
 		and reloaded.set_has(ProgressMetrics.FORGOTTEN_SHELTER_IDENTITIES, &"mutated")
 		and reloaded.has_achievement(&"forgotten_shelter_found"), "the new additive fields are stored and earned")
-	check(ProfileCodec.SCHEMA_VERSION == 1, "no schema migration was needed for additive fields")
+	# CHANGED CONTRACT (Economy & Mastery Migration): schema 2 adds the typed
+	# economy section; the Combat and Identity fields themselves stayed
+	# additive, and this schema-1 file (no mastery) migrates with an empty
+	# receipt and no credit.
+	check(ProfileCodec.SCHEMA_VERSION == 2 and reloaded.economy.has_migration() and reloaded.economy.coins == 0,
+		"the additive fields needed no migration; the economy migration credits nothing without mastery XP")
 	var store := MemoryProfileStore.new(local)
 	profile.revision += 1
 	check(store.save_profile(profile) == OK, "memory save")

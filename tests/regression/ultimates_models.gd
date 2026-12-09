@@ -9,23 +9,27 @@ extends SceneTree
 #                never alias the shared table, EN/DE/PL texts present
 #   charge       90 active s, +0.25 s per kill up to 30 s per cycle, one
 #                charge max, consume starts a new cycle, invalid input ignored
-#   mastery      exactly 15 levels, the explicit Mastery Pacing table
-#                (L2 100, L5 3000, L15 54300), boundaries, run XP
-#                caps (600 kills, 10 minutes, 3 bosses), qualified seconds
+#   bridge       CHANGED CONTRACT (Economy & Mastery Migration, P1): the
+#                retired character mastery is gone; the second option has
+#                no live rule (a legacy mastery counter unlocks nothing on a
+#                schema-2 profile), the permanent economy rates are covered
+#                in depth by regression/meta_economy.gd
 #   unlocks      boss evidence (live set) and the Survival-win migration,
-#                the aggregate boss counter is NO evidence, level 5 for the
-#                second option, cross-character isolation, grants once
-#   persistence  codec round trip with counters/sets/unlocks and unknown ids,
-#                future schema and foreign owner are refused unchanged,
-#                damaged JSON never yields an unlock
-#   emitter      ProgressRun direct kills, qualified seconds publish on XP
-#                change only, cumulative XP, watermark deltas: repeated
+#                the aggregate boss counter is NO evidence, the second
+#                option only through a recorded grant, cross-character
+#                isolation, grants once, live boss evidence from facts
+#   persistence  codec round trip with counters/sets/unlocks/economy and
+#                unknown ids, future schema and foreign owner are refused
+#                unchanged, damaged JSON never yields an unlock
+#   emitter      ProgressRun economy kills, qualified seconds publish per
+#                whole second, cumulative facts, watermark deltas: repeated
 #                runtime facts, the RESULT reconciliation, abandonment and a
 #                tainted run never double-award or award at all
 #   service      GameProgress under a lease: a live boss fact unlocks at once
 #                and saves immediately (not throttled), the notice, the
 #                gate resolve_ultimate (NONE, corrupt, unknown, cross-character,
-#                locked), nothing is equipped automatically, level 5 unlock
+#                locked), nothing is equipped automatically, no live second
+#                unlock however much is earned
 #   input        the "ultimate" action (Q / right stick press), the explicit
 #                unbound state for the optional action only, the load-time
 #                migration that keeps OLDER saved bindings (v1 and v2 files),
@@ -45,14 +49,17 @@ extends SceneTree
 
 const Catalog := preload("res://scripts/ultimates/ultimate_catalog.gd")
 const Charge := preload("res://scripts/ultimates/ultimate_charge.gd")
-const Mastery := preload("res://scripts/ultimates/mastery_rules.gd")
 const Rules := preload("res://scripts/ultimates/ultimate_rules.gd")
 const Activity := preload("res://scripts/ultimates/combat_activity.gd")
+const EconomyRules := preload("res://scripts/economy/meta_economy_rules.gd")
 const TestPaths := preload("res://tests/support/test_paths.gd")
 const PERSISTED := ["user://input_settings.cfg", "user://locale_settings.cfg", "user://audio_settings.cfg",
 	"user://profiles/local/profile.json"]
-const SECTION_MINIMUMS := {"catalog": 65, "charge": 23, "mastery": 33, "unlocks": 26, "persistence": 13,
-	"emitter": 21, "service": 27, "input": 35}
+# CHANGED CONTRACT (Economy & Mastery Migration): "mastery" (33) became
+# "bridge"; unlocks/persistence/emitter/service keep their minimums with the
+# mastery checks replaced by economy / retained-grant checks.
+const SECTION_MINIMUMS := {"catalog": 64, "charge": 25, "bridge": 16, "unlocks": 24, "persistence": 15,
+	"emitter": 22, "service": 25, "input": 35}
 
 var checks := 0
 var failures := 0
@@ -117,8 +124,8 @@ func _run_suite() -> void:
 	begin_section("charge")
 	_test_charge()
 	end_section()
-	begin_section("mastery")
-	_test_mastery()
+	begin_section("bridge")
+	_test_bridge()
 	end_section()
 	begin_section("unlocks")
 	_test_unlocks()
@@ -179,14 +186,14 @@ func _test_catalog() -> void:
 		var options: Array[StringName] = Catalog.for_character(character)
 		check(_same_ids(options, expected[character]),
 			"%s has exactly its two options in slot order (%s)" % [character, str(options)])
-		check(Catalog.unlock_rule(options[0]) == Catalog.UNLOCK_BOSS and Catalog.unlock_rule(options[1]) == Catalog.UNLOCK_MASTERY,
-			"%s: first = boss victory, second = mastery" % character)
+		# CHANGED CONTRACT: the second option's rule is the retained grant.
+		check(Catalog.unlock_rule(options[0]) == Catalog.UNLOCK_BOSS and Catalog.unlock_rule(options[1]) == Catalog.UNLOCK_RETAINED,
+			"%s: first = boss victory, second = retained grant" % character)
 		check(Catalog.slot_of(options[0]) == 0 and Catalog.slot_of(options[1]) == 1, "%s slot indices" % character)
 		for id in options:
 			check(Catalog.character_of(id) == character, "%s belongs to %s" % [id, character])
 	check(Catalog.for_character(&"nobody").is_empty() and not Catalog.has(&"") and not Catalog.has(&"bogus"),
 		"unknown characters/ids have no options")
-	check(Catalog.SECOND_UNLOCK_LEVEL == 5, "the second option unlocks at mastery level 5")
 	check(Catalog.CHARGE_SECONDS == 90.0 and Catalog.KILL_CHARGE_SECONDS == 0.25 and Catalog.KILL_CHARGE_CAP_SECONDS == 30.0,
 		"charge numbers: 90 s, +0.25 s per kill, 30 s cap")
 	# The prototype numbers of Umsetzung-v1 (coordinator starting values).
@@ -309,14 +316,21 @@ func _test_charge() -> void:
 		"90 active seconds alone fill one charge")
 	check(pure_time.charges_completed == 1 and pure_time.charges_consumed == 0, "completion counted once")
 	check(pure_time.snapshot().ready == true and float(pure_time.snapshot().ratio) == 1.0, "snapshot reports readiness")
-	# Activity clock (active time and qualified mastery seconds).
+	# Activity clock (active time and qualified combat seconds). CHANGED
+	# CONTRACT (Economy & Mastery Migration): a qualified second needs BOTH a
+	# recent direct hit AND recent real input (anti-AFK input window).
 	var activity := Activity.new()
 	check(not activity.advance(1.0, false) and activity.active_seconds == 0.0, "inactive time never counts")
 	activity.advance(5.0, true)
 	check(activity.active_seconds == 5.0 and activity.qualified_seconds == 0.0, "presence alone earns no qualified seconds")
 	activity.note_direct_hit()
 	activity.advance(1.0, true)
-	check(is_equal_approx(activity.qualified_seconds, 1.0) and activity.direct_hit_steps == 1, "a direct hit qualifies the step")
+	check(is_equal_approx(activity.qualified_seconds, 0.0) and activity.direct_hit_steps == 1,
+		"a direct hit WITHOUT any real input qualifies nothing")
+	activity.note_direct_hit()
+	activity.note_input()
+	activity.advance(1.0, true)
+	check(is_equal_approx(activity.qualified_seconds, 1.0) and activity.input_steps == 1, "a direct hit plus input qualifies the step")
 	for index in range(12):
 		activity.advance(1.0, true)
 	check(is_equal_approx(activity.qualified_seconds, 10.0), "the window closes after 10 active seconds")
@@ -324,54 +338,52 @@ func _test_charge() -> void:
 	check(is_equal_approx(activity.qualified_seconds, 10.0) and not activity.is_qualifying(), "pauses never extend or age the window")
 	var partial := Activity.new()
 	partial.note_direct_hit()
+	partial.note_input()
 	partial.advance(9.75, true)
 	partial.advance(2.0, true)
 	check(is_equal_approx(partial.qualified_seconds, 10.0), "a step crossing the boundary credits only its overlap")
 	partial.advance(5.0, true)
 	check(is_equal_approx(partial.qualified_seconds, 10.0), "long frames beyond the window add no credit")
+	var idle := Activity.new()
+	idle.note_input()
+	idle.advance(1.0, true)
+	for index in range(30):
+		idle.note_direct_hit()
+		idle.advance(1.0, true)
+	# The input was applied at the start of the first (hitless) second, so
+	# seconds 2..10 of its window qualify (9 s) and nothing after it.
+	check(is_equal_approx(idle.qualified_seconds, 9.0),
+		"AFK: hits keep landing but qualification ends 10 s after the last input (%.2f)" % idle.qualified_seconds)
 
 
-# ---------------------------------------------------------------- mastery --
+# ----------------------------------------------------------------- bridge --
 
-func _test_mastery() -> void:
-	check(Mastery.MAX_LEVEL == 15, "exactly 15 mastery levels")
-	# Intentionally changed expectation (Mastery Pacing package): the former
-	# round(100*(L-1)^1.65) curve (L3 314, L5 985) became the explicit table
-	# below (L2 stays 100, L5 3000, L15 54300).
-	check(Mastery.threshold(1) == 0 and Mastery.threshold(2) == 100 and Mastery.threshold(3) == 700
-		and Mastery.threshold(5) == 3000, "curve values L1 0, L2 100, L3 700, L5 3000")
-	var expected_table := [0, 100, 700, 1700, 3000, 4800, 7300, 10500, 14400, 19000, 24400, 30600, 37600, 45500, 54300]
-	var previous := -1
-	var increasing := true
-	for level in range(1, 16):
-		var value := Mastery.threshold(level)
-		if value <= previous:
-			increasing = false
-		previous = value
-		check(value == int(expected_table[level - 1]), "threshold L%d" % level)
-	check(increasing, "thresholds strictly increase")
-	check(Mastery.threshold(16) == Mastery.threshold(15) and Mastery.threshold(0) == 0, "levels clamp to 1..15")
-	check(Mastery.level_for_xp(0) == 1 and Mastery.level_for_xp(99) == 1 and Mastery.level_for_xp(100) == 2,
-		"level boundaries at 100 XP")
-	check(Mastery.level_for_xp(2999) == 4 and Mastery.level_for_xp(3000) == 5, "level 5 exactly at 3000 XP")
-	check(Mastery.level_for_xp(985) == 3, "the former level-5 total (985 XP) is now level 3")
-	check(Mastery.level_for_xp(1000000000) == 15, "level never exceeds 15")
-	check(Mastery.run_xp(0, 0, 0) == 0, "an empty run earns nothing")
-	check(Mastery.run_xp(250, 0, 0) == 250, "one XP per valid direct kill")
-	check(Mastery.run_xp(5000, 0, 0) == 600, "kill XP caps at 600")
-	check(Mastery.run_xp(0, 59, 0) == 0 and Mastery.run_xp(0, 60, 0) == 10 and Mastery.run_xp(0, 179, 0) == 20,
-		"10 XP per FULL qualified minute")
-	check(Mastery.run_xp(0, 100000, 0) == 100, "time XP caps at 10 minutes")
-	check(Mastery.run_xp(0, 0, 1) == 100 and Mastery.run_xp(0, 0, 9) == 300, "100 XP per regular boss, at most 3")
-	check(Mastery.run_xp(600, 600, 3) == Mastery.MAX_RUN_XP and Mastery.MAX_RUN_XP == 1000, "a run earns at most 1000 XP")
-	check(Mastery.run_xp(-5, -10, -1) == 0, "negative inputs earn nothing")
-	var view := Mastery.view(400)
-	check(int(view.level) == 2 and int(view.level_floor) == 100 and int(view.next_threshold) == 700 and not bool(view.at_max),
-		"view of 400 XP: level 2, next at 700")
-	var top := Mastery.view(Mastery.threshold(15) + 50)
-	check(bool(top.at_max) and int(top.level) == 15, "view at the top level")
-	check(Mastery.counter_key(&"gunslinger") == &"mastery_xp.gunslinger" and ProfileData.is_valid_key("mastery_xp.desert_reaper"),
-		"mastery counters are valid schema-1 counter keys")
+func _test_bridge() -> void:
+	# CHANGED CONTRACT (Economy & Mastery Migration, P1): the 15-level mastery
+	# (MasteryRules, deleted) no longer exists. The second option has no live
+	# rule; the first keeps its verified-boss bridge rule until the tree package.
+	check(not ResourceLoader.exists("res://scripts/ultimates/mastery_rules.gd"),
+		"the retired mastery rules script is gone")
+	for character: StringName in [&"gunslinger", &"scattergunner", &"desert_reaper"]:
+		var second: StringName = Catalog.for_character(character)[1]
+		var veteran := ProfileData.create(local)
+		# A schema-2 profile carrying a stray legacy counter (never live data).
+		veteran.add_counter(StringName("mastery_xp." + String(character)), 54300)
+		check(not Rules.requirement_met(veteran, second) and not Rules.is_unlocked(veteran, second),
+			"%s: legacy mastery XP on a live profile unlocks nothing" % character)
+		check(Rules.evaluate(veteran).is_empty(), "%s: evaluation grants nothing from legacy XP" % character)
+		veteran.grant_unlock(Catalog.unlock_id(second))
+		check(Rules.is_unlocked(veteran, second), "%s: a recorded grant keeps the second option" % character)
+	check(EconomyRules.COINS_PER_KILL == 1 and EconomyRules.COINS_PER_MINUTE == 10 and EconomyRules.COINS_PER_BOSS == 100,
+		"approved Coin rates 1 / 10 per minute / 100")
+	check(EconomyRules.POINT_UNITS == 1800 and EconomyRules.UNITS_PER_KILL * 150 == 1800
+		and EconomyRules.UNITS_PER_SECOND * 180 == 1800 and EconomyRules.UNITS_PER_BOSS == 3600,
+		"approved Skill Point rates: 150 kills, 180 s, 2 per boss")
+	var preview := EconomyRules.preview(300, 300, 1)
+	check(int(preview.coins) == 450 and int(preview.points) == 5, "5 min, 300 kills, 1 boss = 450 Coins / 5 points")
+	check(int(EconomyRules.preview(5000, 0, 0).coins) == 5000, "no 600-kill cap any more")
+	check(int(EconomyRules.preview(0, 3600, 0).coins) == 600, "no 10-minute cap any more (60 min = 600 Coins)")
+	check(int(EconomyRules.preview(0, 0, 9).coins) == 900, "no 3-boss cap any more")
 
 
 # ---------------------------------------------------------------- unlocks --
@@ -404,77 +416,74 @@ func _test_unlocks() -> void:
 	check(Rules.is_unlocked(migrated, &"titan_scythe") and not Rules.is_unlocked(migrated, &"sun_lance"),
 		"a recorded Survival win of the Reaper unlocks Titan Scythe only")
 	check(_same_ids(Rules.evaluate(migrated), [&"titan_scythe"]), "the migrated grant is written once")
-	# Second option by mastery level 5 (3000 XP since the Mastery Pacing package).
-	var mastery := ProfileData.create(local)
-	mastery.add_counter(Mastery.counter_key(&"scattergunner"), 2999)
-	check(not Rules.is_unlocked(mastery, &"dragon_breath"), "2999 XP (level 4) keeps Dragon Breath locked")
-	mastery.add_counter(Mastery.counter_key(&"scattergunner"), 1)
-	check(Rules.is_unlocked(mastery, &"dragon_breath") and not Rules.is_unlocked(mastery, &"crossfire"),
-		"level 5 unlocks Dragon Breath, not the boss option")
-	check(Rules.mastery_level(mastery, &"scattergunner") == 5 and Rules.mastery_level(mastery, &"gunslinger") == 1,
-		"mastery is per character")
+	# CHANGED CONTRACT: the second option only through a recorded grant.
+	var retained := ProfileData.create(local)
+	retained.grant_unlock(&"ultimate.dragon_breath")
+	check(Rules.is_unlocked(retained, &"dragon_breath") and not Rules.is_unlocked(retained, &"crossfire"),
+		"a retained Dragon Breath grant unlocks only Dragon Breath, not the boss option")
+	check(not Rules.is_unlocked(retained, &"gravity_core") and not Rules.is_unlocked(retained, &"last_harvest"),
+		"retained grants are per character")
 	# A recorded grant stays even if the data that earned it is gone.
 	var recorded := ProfileData.create(local)
 	recorded.grant_unlock(&"ultimate.last_harvest")
 	check(Rules.is_unlocked(recorded, &"last_harvest") and not Rules.requirement_met(recorded, &"last_harvest"),
 		"grants are never revoked")
 	check(not Rules.is_unlocked(recorded, &"") and not Rules.is_unlocked(null, &"sun_lance"), "NONE and null are never unlocked")
-	# apply_runtime: watermark deltas.
+	# apply_boss_evidence: the live first-option evidence.
 	var profile := ProfileData.create(local)
-	var watermark := {}
-	check(not Rules.apply_runtime(profile, {"kills": 4, "character_id": &"gunslinger"}, watermark),
-		"facts without mastery_xp change nothing (older emitters, model tests)")
-	check(Rules.apply_runtime(profile, {"character_id": &"gunslinger", "mastery_xp": 120}, watermark)
-		and profile.get_counter(&"mastery_xp.gunslinger") == 120, "first checkpoint adds 120 XP")
-	check(not Rules.apply_runtime(profile, {"character_id": &"gunslinger", "mastery_xp": 120}, watermark)
-		and profile.get_counter(&"mastery_xp.gunslinger") == 120, "a repeated checkpoint adds nothing")
-	Rules.apply_runtime(profile, {"character_id": &"gunslinger", "mastery_xp": 100}, watermark)
-	check(profile.get_counter(&"mastery_xp.gunslinger") == 120, "a lower (stale) value never subtracts or re-adds")
-	Rules.apply_runtime(profile, {"character_id": &"gunslinger", "mastery_xp": 450, "bosses_defeated": 1}, watermark)
-	check(profile.get_counter(&"mastery_xp.gunslinger") == 450 and profile.set_has(Rules.BOSS_VICTORY_SET, &"gunslinger"),
-		"only the delta is added; a boss fact records the character")
-	Rules.apply_runtime(profile, {"character_id": &"gunslinger", "mastery_xp": 99999}, watermark)
-	check(profile.get_counter(&"mastery_xp.gunslinger") == Mastery.MAX_RUN_XP, "a forged run value is bounded to 1000")
-	check(not Rules.apply_runtime(profile, {"character_id": "Bad Id", "mastery_xp": 5}, {}), "invalid character ids are refused")
+	check(not Rules.apply_boss_evidence(profile, &"gunslinger", {"kills": 4}),
+		"facts without a boss record nothing")
+	check(Rules.apply_boss_evidence(profile, &"gunslinger", {"bosses_defeated": 1})
+		and profile.set_has(Rules.BOSS_VICTORY_SET, &"gunslinger"), "a boss fact records the character")
+	check(not Rules.apply_boss_evidence(profile, &"gunslinger", {"bosses_defeated": 2}), "a repeated boss fact adds nothing")
+	check(not Rules.apply_boss_evidence(profile, &"scattergunner", {"bosses_defeated": -3})
+		and not Rules.apply_boss_evidence(profile, &"scattergunner", {"bosses_defeated": NAN}),
+		"negative or non-finite boss counts record nothing")
+	check(not Rules.apply_boss_evidence(profile, &"Bad Id", {"bosses_defeated": 1}), "invalid character ids are refused")
+	check(profile.counters.is_empty(), "no mastery counter is ever written")
 
 
 # ------------------------------------------------------------ persistence --
 
 func _test_persistence() -> void:
+	# CHANGED CONTRACT (Economy & Mastery Migration): schema 2 with the typed
+	# economy section; the retained Gravity Core grant replaces level-5 XP.
 	var profile := ProfileData.create(local)
-	# Intentionally changed expectation (Mastery Pacing): 3234 XP is level 5
-	# under the new table (1234 was level 5 under the former curve).
-	profile.add_counter(&"mastery_xp.gunslinger", 3234)
-	profile.add_counter(&"mastery_xp.desert_reaper", 17)
+	profile.economy.credit_coins(3234)
+	profile.economy.credit_units(&"gunslinger", 3234 * 9)
 	profile.add_to_set(Rules.BOSS_VICTORY_SET, &"gunslinger")
 	Rules.evaluate(profile)
+	profile.grant_unlock(&"ultimate.gravity_core")
 	profile.grant_unlock(&"ultimate.future_option")
 	profile.add_counter(&"retired_metric", 3)
 	var text := ProfileCodec.encode(profile)
 	var decoded := ProfileCodec.decode(text, local)
 	var copy := decoded.profile as ProfileData
 	check(int(decoded.status) == ProfileCodec.Status.OK and copy != null and copy.equals(profile),
-		"mastery counters, the boss set and Ultimate grants round-trip exactly")
+		"the economy, the boss set and Ultimate grants round-trip exactly")
 	check(copy.has_unlock(&"ultimate.sun_lance") and copy.has_unlock(&"ultimate.gravity_core"),
-		"3234 XP (level 5) plus the boss victory: both Gunslinger grants persisted")
+		"boss evidence and the retained grant: both Gunslinger grants persisted")
 	check(copy.has_unlock(&"ultimate.future_option") and copy.get_counter(&"retired_metric") == 3,
 		"unknown ids from other versions are preserved")
-	check(int(decoded.version) == ProfileCodec.SCHEMA_VERSION and ProfileCodec.SCHEMA_VERSION == 1,
-		"no schema change was needed (version 1)")
-	check(Rules.is_unlocked(copy, &"gravity_core") and Rules.mastery_level(copy, &"gunslinger") == 5,
-		"the level is derived from the stored counter after loading")
-	var future := text.replace("\"schema_version\": 1", "\"schema_version\": 2")
+	check(int(decoded.version) == ProfileCodec.SCHEMA_VERSION and ProfileCodec.SCHEMA_VERSION == 2,
+		"the economy section is schema version 2")
+	check(Rules.is_unlocked(copy, &"gravity_core") and copy.economy.coins == 3234 and copy.economy.points(&"gunslinger") == 16
+		and copy.economy.units(&"gunslinger") == 306, "3234 Coins and 16 Skill Points + 306/1800 (3234 x 9) after loading")
+	var future := text.replace("\"schema_version\": 2", "\"schema_version\": 3")
 	check(int(ProfileCodec.decode(future, local).status) == ProfileCodec.Status.FUTURE_SCHEMA,
 		"a newer schema is refused (read-only in the service)")
 	var foreign := ProfileCodec.decode(text, ProfileOwner.for_account("steam", "76561190000000001"))
 	check(int(foreign.status) == ProfileCodec.Status.FOREIGN_OWNER, "a foreign owner is refused")
 	var damaged := ProfileCodec.decode(text.left(int(text.length() * 0.5)), local)
 	check(int(damaged.status) == ProfileCodec.Status.INVALID and damaged.profile == null, "a truncated file yields no profile")
-	var tampered := text.replace("\"mastery_xp.gunslinger\": 3234", "\"mastery_xp.gunslinger\": -40")
+	var tampered := text.replace("\"retired_metric\": 3", "\"retired_metric\": -40")
 	check(tampered != text, "the tamper fixture really replaced the stored counter")
 	var cleaned := ProfileCodec.decode(tampered, local)
-	check(int(cleaned.status) == ProfileCodec.Status.OK and (cleaned.profile as ProfileData).get_counter(&"mastery_xp.gunslinger") == 0
-		and int(cleaned.rejected) >= 1, "a negative mastery counter is dropped, not trusted")
+	check(int(cleaned.status) == ProfileCodec.Status.OK and (cleaned.profile as ProfileData).get_counter(&"retired_metric") == 0
+		and int(cleaned.rejected) >= 1, "a negative counter is dropped, not trusted")
+	var forged := text.replace("\"coins\": 3234", "\"coins\": -40")
+	check(forged != text and int(ProfileCodec.decode(forged, local).status) == ProfileCodec.Status.INVALID,
+		"a negative wallet is never trusted: the whole file is unreadable (backup recovery)")
 	# A store round trip through the real save protocol (in memory).
 	var store := MemoryProfileStore.new(local)
 	check(store.save_profile(profile) == OK, "the profile saves through the store protocol")
@@ -486,7 +495,7 @@ func _test_persistence() -> void:
 	for path: String in store.files:
 		if path.ends_with("profile.backup.json"):
 			backup_text = store.files[path]
-	check(backup_text is String and String(backup_text).contains("mastery_xp.gunslinger"), "the backup keeps the mastery counter")
+	check(backup_text is String and String(backup_text).contains("\"coins_earned\": 3234"), "the backup keeps the wallet")
 
 
 # ---------------------------------------------------------------- emitter --
@@ -501,47 +510,70 @@ func _sink(_run: ProgressRun, kind: StringName, payload: Dictionary) -> bool:
 
 func _test_emitter() -> void:
 	_facts.clear()
+	# CHANGED CONTRACT (Economy & Mastery Migration): cumulative ECONOMY facts
+	# replace the cumulative mastery XP; settlement is MetaEconomyRules.
 	var run := ProgressRun.new(1, {"character_id": &"scattergunner", "mode": &"endless", "starting_map_id": &"desert_dunes"}, _sink)
-	check(run.mastery_xp() == 0, "a new run has no XP")
-	check(run.record_kill(&"walker", 11, true) and run.direct_kills == 1, "a direct kill is tallied")
-	check(run.record_kill(&"walker", 12, false) and run.direct_kills == 1 and run.runtime_kills == 2,
-		"a non-direct kill counts as a kill but not as a direct weapon kill")
-	check(not run.record_kill(&"walker", 11, true) and run.direct_kills == 1, "a replayed kill token is refused")
+	check(run.economy_kills == 0 and run.qualified_seconds == 0, "a new run has no economy facts")
+	check(run.record_kill(&"walker", 11, true) and run.economy_kills == 1, "an eligible kill is tallied")
+	check(run.record_kill(&"walker", 12, false) and run.economy_kills == 1 and run.runtime_kills == 2,
+		"an ineligible kill counts as a kill but earns no kill currency")
+	check(not run.record_kill(&"walker", 11, true) and run.economy_kills == 1, "a replayed kill token is refused")
 	var last: Dictionary = _facts[_facts.size() - 1].payload
-	check(int(last.mastery_xp) == 1 and StringName(last.character_id) == &"scattergunner",
-		"runtime facts carry the cumulative XP and the frozen character")
+	check(int(last.economy_kills) == 1 and StringName(last.character_id) == &"scattergunner",
+		"runtime facts carry the cumulative economy kills and the frozen character")
 	var before := _facts.size()
-	check(run.record_qualified_seconds(30) and _facts.size() == before, "30 qualified seconds change no XP: nothing published")
-	check(run.record_qualified_seconds(61) and _facts.size() == before + 1 and int(_facts[_facts.size() - 1].payload.mastery_xp) == 11,
-		"the 61st qualified second publishes +10 XP")
+	check(run.record_qualified_seconds(30) and _facts.size() == before + 1 and int(_facts[_facts.size() - 1].payload.qualified_seconds) == 30,
+		"new qualified seconds are published")
+	check(run.record_qualified_seconds(61) and int(_facts[_facts.size() - 1].payload.qualified_seconds) == 61,
+		"the cumulative qualified seconds grow")
 	check(not run.record_qualified_seconds(40) and run.qualified_seconds == 61, "qualified seconds never go back")
-	run.record_kill(&"tank", 13, true)
-	check(run.record_scheduled_boss(13) and int(_facts[_facts.size() - 1].payload.mastery_xp) == 112,
-		"a regular boss kill adds 100 XP (2 kills + 10 + 100)")
-	# Watermark deltas through ProgressMetrics, exactly as the service applies.
+	run.record_kill(&"tank", 13, false)
+	check(run.record_scheduled_boss(13, true) and int(_facts[_facts.size() - 1].payload.economy_bosses) == 1,
+		"a verified, currency-eligible regular boss kill is an economy boss")
+	# A verified boss whose death was NOT currency-eligible (unattributed,
+	# debug, excluded: the Arena passes false) stays a verified boss victory
+	# (bosses_defeated) but never an economy boss. Separate run, no sink (its
+	# facts must not enter the replay below).
+	var unpaid := ProgressRun.new(9, {"character_id": &"scattergunner", "mode": &"endless"}, Callable())
+	unpaid.record_kill(&"dune_abomination", 31, false)
+	check(unpaid.record_scheduled_boss(31) and unpaid.runtime_bosses == 1 and unpaid.economy_bosses == 0
+		and int(unpaid.economy_facts().economy_bosses) == 0,
+		"an unflagged boss death is a verified boss victory but no economy boss")
+	unpaid.record_kill(&"dune_abomination", 32, false)
+	check(unpaid.record_scheduled_boss(32, true) and unpaid.runtime_bosses == 2 and unpaid.economy_bosses == 1,
+		"only the eligible boss of the same run counts as an economy boss")
+	# Watermark deltas exactly as the service applies them (economy for the
+	# frozen character, aggregates through ProgressMetrics), replayed twice.
 	var profile := ProfileData.create(local)
 	var watermark := {}
-	for fact: Dictionary in _facts:
-		ProgressMetrics.apply_runtime(profile, fact.payload, watermark)
-	for fact: Dictionary in _facts:
-		ProgressMetrics.apply_runtime(profile, fact.payload, watermark)
-	check(profile.get_counter(&"mastery_xp.scattergunner") == 112, "replayed checkpoints add the XP exactly once (112)")
+	for pass_index in range(2):
+		for fact: Dictionary in _facts:
+			EconomyRules.apply_runtime(profile.economy, run.character_id, fact.payload, watermark)
+			ProgressMetrics.apply_runtime(profile, fact.payload, watermark)
+	# 1 kill + 61 s + 1 boss: 1 + 10 (60 s) + 100 = 111 Coins (1 s remains);
+	# 12 + 610 + 3600 = 4222 units = 2 points + 622 units.
+	check(profile.economy.coins == 111 and profile.economy.coin_seconds == 1, "replayed checkpoints pay exactly once (111 Coins)")
+	check(profile.economy.points(&"scattergunner") == 2 and profile.economy.units(&"scattergunner") == 622,
+		"2 Skill Points + 622/1800 for the Scattergunner only")
 	check(profile.set_has(Rules.BOSS_VICTORY_SET, &"scattergunner"), "the boss fact records the character's boss victory")
 	check(run.finish({"victory": false, "kills": 3, "bosses_defeated": 1, "elapsed": 90.0}), "a LOST run finishes")
 	var result: Dictionary = _facts[_facts.size() - 1].payload
-	check(StringName(_facts[_facts.size() - 1].kind) == ProgressRun.KIND_RESULT and int(result.mastery_xp) == 112,
-		"the result carries the same cumulative XP")
+	check(StringName(_facts[_facts.size() - 1].kind) == ProgressRun.KIND_RESULT and int(result.economy_kills) == 1
+		and int(result.qualified_seconds) == 61 and int(result.economy_bosses) == 1, "the result carries the same cumulative facts")
+	EconomyRules.apply_runtime(profile.economy, run.character_id, result, watermark)
 	ProgressMetrics.apply_runtime(profile, result, watermark)
 	ProgressMetrics.apply_run_result(profile, result, false)
-	check(profile.get_counter(&"mastery_xp.scattergunner") == 112, "the result reconciliation adds nothing twice")
+	check(profile.economy.coins == 111 and profile.economy.points(&"scattergunner") == 2,
+		"the result reconciliation adds nothing twice")
 	check(not run.finish({}) and not run.abandon(), "a finished run accepts no second result or abandonment")
-	check(not run.record_kill(&"walker", 99, true) and run.direct_kills == 2, "no kill after the result")
-	# A run abandoned mid-way keeps its checkpointed XP and gains nothing more.
+	check(not run.record_kill(&"walker", 99, true) and run.economy_kills == 1, "no kill after the result")
+	# A run abandoned mid-way delivers its facts once and gains nothing more.
 	_facts.clear()
 	var abandoned := ProgressRun.new(2, {"character_id": &"gunslinger", "mode": &"survival"}, _sink)
 	for token in range(5):
 		abandoned.record_kill(&"walker", 100 + token, true)
-	check(abandoned.abandon() and abandoned.mastery_xp() == 5, "an abandoned run keeps its live XP")
+	check(abandoned.abandon() and int((_facts[_facts.size() - 1].payload as Dictionary).get("economy_kills", 0)) == 5,
+		"an abandoned run hands its live economy facts to the settlement")
 	check(StringName(_facts[_facts.size() - 1].kind) == ProgressRun.KIND_ABANDON
 		and not abandoned.record_qualified_seconds(600), "nothing is recorded after abandonment")
 	# Tainted runs publish nothing at all.
@@ -553,10 +585,11 @@ func _test_emitter() -> void:
 	for fact: Dictionary in _facts:
 		if StringName(fact.kind) == ProgressRun.KIND_RUNTIME:
 			published += 1
-	check(published == 0, "a tainted (debug) run publishes no mastery fact")
-	check(Mastery.run_xp(tainted.direct_kills, tainted.qualified_seconds, 0) == 101 and tainted.is_tainted(),
+	check(published == 0, "a tainted (debug) run publishes no economy fact")
+	check(tainted.economy_kills == 1 and tainted.qualified_seconds == 600 and tainted.is_tainted(),
 		"its local tally exists (1 kill + 10 minutes) but is never committed")
-	check(int(tainted.snapshot().mastery_xp) == 101, "the snapshot reports run XP for diagnostics")
+	tainted.abandon()
+	check(_facts.size() == 1 and (_facts[0].payload as Dictionary).is_empty(), "a tainted abandonment carries no economy facts")
 
 
 # ---------------------------------------------------------------- service --
@@ -576,14 +609,15 @@ func _test_service() -> void:
 	var views: Array = gp.get_ultimate_views(&"gunslinger")
 	check(views.size() == 2 and StringName(views[0].id) == &"sun_lance" and not bool(views[0].unlocked)
 		and LocText.is_descriptor(views[0].hint) and int(views[1].slot) == 1, "views list both options with unlock hints")
-	var mastery_view: Dictionary = gp.get_mastery_view(&"gunslinger")
-	check(int(mastery_view.level) == 1 and int(mastery_view.max_level) == 15 and int(mastery_view.xp) == 0, "mastery level 1 of 15")
+	var wallet: Dictionary = gp.get_wallet_view(&"gunslinger")
+	check(int(wallet.coins) == 0 and int(wallet.points) == 0, "a fresh wallet: 0 Coins, 0 Skill Points")
 	# A live eligible run: a scheduled boss kill unlocks AT ONCE.
 	var run: ProgressRun = gp.begin_run({"character_id": &"gunslinger", "mode": &"endless", "starting_map_id": &"desert_dunes",
 		"eligible": true})
 	var writes_before: int = store.writes
-	run.record_kill(&"dune_abomination", 555, true)
-	check(run.record_scheduled_boss(555), "the boss kill is recorded")
+	# A boss kill is never a kill-currency kill (the Arena flags it false).
+	run.record_kill(&"dune_abomination", 555, false)
+	check(run.record_scheduled_boss(555, true), "the boss kill is recorded")
 	check(bool(gp.is_ultimate_unlocked(&"sun_lance")) and gp.get_profile().has_unlock(&"ultimate.sun_lance"),
 		"the first regular boss victory unlocks Sun Lance immediately")
 	check(unlocked_ids.has(&"ultimate.sun_lance") and int(gp.ultimates_unlocked) == 1, "unlock_granted announced once")
@@ -601,45 +635,44 @@ func _test_service() -> void:
 	check(gp.resolve_ultimate(&"gunslinger", "sun_lance") == &"sun_lance", "a String request is accepted like a StringName")
 	check(not bool(gp.is_ultimate_unlocked(&"crossfire")) and not bool(gp.is_ultimate_unlocked(&"titan_scythe")),
 		"no other character gained anything")
-	# Mastery through live facts reaches level 5: the second option unlocks.
+	# CHANGED CONTRACT (Economy & Mastery Migration): live facts earn Coins and
+	# Skill Points without any cap, and NO amount unlocks the second option.
 	for token in range(600):
 		run.record_kill(&"walker", 1000 + token, true)
 	run.record_qualified_seconds(600)
-	check(int(gp.get_mastery_view(&"gunslinger").xp) == 800, "600 kills + 10 minutes + 1 boss = 800 XP checkpointed")
-	# Intentionally changed expectation (Mastery Pacing): level 5 needs 3000 XP
-	# (formerly 985, reached by 185 kills of a second run).
-	check(not bool(gp.is_ultimate_unlocked(&"gravity_core")) and int(gp.get_mastery_view(&"gunslinger").level) == 3,
-		"800 XP (level 3) keeps Gravity Core locked")
+	# 600 kills + 600 s + 1 boss: 600 + 100 + 100 = 800 Coins;
+	# 7200 + 6000 + 3600 = 16800 units = 9 points + 600 units.
+	check(int(gp.get_wallet_view(&"gunslinger").coins) == 800 and int(gp.get_wallet_view(&"gunslinger").points) == 9,
+		"600 kills + 10 minutes + 1 boss = 800 Coins / 9 points checkpointed")
+	check(not bool(gp.is_ultimate_unlocked(&"gravity_core")), "earning keeps Gravity Core locked (no live second unlock)")
 	run.finish({"victory": false, "kills": run.runtime_kills, "bosses_defeated": 1, "elapsed": 700.0})
-	check(int(gp.get_mastery_view(&"gunslinger").xp) == 800, "the result adds nothing twice")
+	check(int(gp.get_wallet_view(&"gunslinger").coins) == 800 and int(run.economy_receipt.coins) == 800
+		and int(run.economy_receipt.points) == 9, "the result adds nothing twice and the receipt matches")
 	for run_index in range(2):
-		var capped: ProgressRun = gp.begin_run({"character_id": &"gunslinger", "mode": &"endless", "eligible": true})
-		for token in range(600):
-			capped.record_kill(&"walker", 20000 + token, true)
-		capped.record_qualified_seconds(600)
-		for boss in range(3):
-			capped.record_kill(&"dune_abomination", 30000 + boss, true)
-			capped.record_scheduled_boss(30000 + boss)
-		check(capped.mastery_xp() == Mastery.MAX_RUN_XP, "capped run %d earns exactly 1000 XP" % (run_index + 2))
-		capped.finish({"victory": true, "kills": capped.runtime_kills, "bosses_defeated": 3, "elapsed": 900.0})
-	check(int(gp.get_mastery_view(&"gunslinger").xp) == 2800 and not bool(gp.is_ultimate_unlocked(&"gravity_core")),
-		"2800 XP after three runs (level 4): still locked, no early grant")
+		var big: ProgressRun = gp.begin_run({"character_id": &"gunslinger", "mode": &"endless", "eligible": true})
+		for token in range(3000):
+			big.record_kill(&"walker", 20000 + run_index * 10000 + token, true)
+		big.record_qualified_seconds(1800)
+		for boss in range(6):
+			big.record_kill(&"dune_abomination", 60000 + run_index * 100 + boss, false)
+			big.record_scheduled_boss(60000 + run_index * 100 + boss, true)
+		big.finish({"victory": true, "kills": big.runtime_kills, "bosses_defeated": 6, "elapsed": 1800.0})
+		check(int(big.economy_receipt.coins) == 3900, "30-minute run %d earns 3900 Coins (no cap)" % (run_index + 2))
+	check(int(gp.get_wallet_view(&"gunslinger").coins) == 8600 and not bool(gp.is_ultimate_unlocked(&"gravity_core")),
+		"8600 Coins after three runs: still no second Ultimate")
 	var second: ProgressRun = gp.begin_run({"character_id": &"gunslinger", "mode": &"endless", "eligible": true})
-	for token in range(199):
+	for token in range(7):
 		second.record_kill(&"walker", 5000 + token, true)
-	check(not bool(gp.is_ultimate_unlocked(&"gravity_core")), "2999 XP: one short of level 5")
-	second.record_kill(&"walker", 5199, true)
-	check(int(gp.get_mastery_view(&"gunslinger").level) == 5 and bool(gp.is_ultimate_unlocked(&"gravity_core")),
-		"3000 XP across four runs: level 5 unlocks Gravity Core")
-	check(unlocked_ids.count(&"ultimate.gravity_core") == 1, "the second unlock is announced once")
 	second.abandon()
-	check(int(gp.get_mastery_view(&"gunslinger").xp) == 3000, "abandoning keeps the checkpointed XP and adds nothing")
+	check(int(gp.get_wallet_view(&"gunslinger").coins) == 8607 and int(second.economy_receipt.coins) == 7,
+		"abandoning keeps the checkpointed Coins and adds nothing twice")
+	check(unlocked_ids.count(&"ultimate.gravity_core") == 0, "no second unlock was ever announced")
 	# A tainted run never unlocks or earns.
 	var tainted: ProgressRun = gp.begin_run({"character_id": &"desert_reaper", "eligible": false, "taint_reason": "debug_fixture"})
 	tainted.record_kill(&"dune_abomination", 777, true)
-	tainted.record_scheduled_boss(777)
-	check(not bool(gp.is_ultimate_unlocked(&"titan_scythe")) and int(gp.get_mastery_view(&"desert_reaper").xp) == 0,
-		"a tainted (debug) boss kill grants nothing")
+	tainted.record_scheduled_boss(777, true)
+	check(not bool(gp.is_ultimate_unlocked(&"titan_scythe")) and int(gp.get_wallet_view(&"desert_reaper").points) == 0
+		and int(gp.get_wallet_view(&"desert_reaper").coins) == 8607, "a tainted (debug) boss kill grants nothing")
 	tainted.abandon()
 	# A stale run from before a newer one is refused.
 	var old_run: ProgressRun = gp.begin_run({"character_id": &"scattergunner", "eligible": true})
@@ -656,7 +689,7 @@ func _test_service() -> void:
 	var future_profile := ProfileData.create(local)
 	future_profile.grant_unlock(&"ultimate.crossfire")
 	future_store.files[future_store.path_of(ProfileStore.Copy.PRIMARY)] = ProfileCodec.encode(future_profile).replace(
-		"\"schema_version\": 1", "\"schema_version\": 3")
+		"\"schema_version\": 2", "\"schema_version\": 3")
 	gp.begin_debug_lease({"store": future_store})
 	check(bool(gp.is_read_only()) and not bool(gp.is_ultimate_unlocked(&"crossfire")),
 		"a future-schema file is never interpreted (read-only, fresh view)")

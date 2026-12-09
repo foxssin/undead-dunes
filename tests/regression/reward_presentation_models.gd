@@ -288,9 +288,11 @@ func _test_notices() -> void:
 	check(_render(boss_ultimate.reason) == "First regular boss defeated with Gunslinger.", "the boss-victory reason")
 	check(boss_ultimate.fallback == [[&"ultimate.sun_lance", "Sun Lance", "Ultimate unlocked: {name}"]],
 		"the exact legacy Ultimate banner as fallback")
-	var mastery: Dictionary = (Notices.build({}, [UltimateCatalog.GRAVITY_CORE], catalog).notices as Array)[0]
-	check(_render(mastery.reason) == "Gunslinger reached mastery level %d." % UltimateCatalog.SECOND_UNLOCK_LEVEL,
-		"the mastery reason names the real level")
+	# CHANGED CONTRACT (Economy & Mastery Migration): the second option has no
+	# live mastery rule; a grant of it only comes from retained progress.
+	var retained: Dictionary = (Notices.build({}, [UltimateCatalog.GRAVITY_CORE], catalog).notices as Array)[0]
+	check(_render(retained.reason) == "Kept from Gunslinger's earlier progress.",
+		"the second option's reason names retained progress, never a mastery level")
 	check((Notices.build({}, [&"future_option"], catalog).notices as Array).is_empty(), "an unknown Ultimate builds nothing")
 	check((Notices.build({"unlocks": [&"no_such_unlock"]}, [], catalog).notices as Array).is_empty(), "an unknown unlock builds nothing")
 	check((Notices.build({"achievements": [&"abomination_slain"]}, [], catalog).notices as Array).is_empty(),

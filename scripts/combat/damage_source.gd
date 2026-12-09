@@ -1,11 +1,47 @@
 extends RefCounted
 
-# Spawn owners mark summoned/debug actors before publishing them. The same
-# predicate governs hit-qualified time and kill XP, so farming a summoned
-# target cannot refresh the mastery window even when it never dies.
-static func is_mastery_target(enemy: Node) -> bool:
-	return is_instance_valid(enemy) and not bool(enemy.get_meta(&"mastery_excluded", false)) \
+# REWARD PROVENANCE (permanent economy, docs/META_ECONOMY.md). Assigned AT
+# SPAWN, never guessed on death: SpawnDirector.spawn_definition() stamps
+# every enemy with PROVENANCE_META before it enters the tree, from the spawn
+# owner's "provenance" modifier (default PROVENANCE_REGULAR: ordinary
+# arrivals, scheduled bosses, encounter waves, the rescue carrier). The
+# optional boss owner passes PROVENANCE_OPTIONAL_BOSS, debug spawns
+# PROVENANCE_DEBUG, a future summoner PROVENANCE_SUMMONED. The same
+# predicate governs qualified-time hits and kill currency, so farming a
+# non-regular target can neither earn kill Coins nor refresh the qualified
+# window even when it never dies. An enemy WITHOUT the stamp (a hand-made
+# test actor) is not a reward target.
+const PROVENANCE_META := &"reward_provenance"
+const PROVENANCE_REGULAR := &"regular"
+const PROVENANCE_SUMMONED := &"summoned"
+const PROVENANCE_OPTIONAL_BOSS := &"optional_boss"
+const PROVENANCE_DEBUG := &"debug"
+
+
+static func is_reward_target(enemy: Node) -> bool:
+	return is_instance_valid(enemy) \
+		and StringName(enemy.get_meta(PROVENANCE_META, &"")) == PROVENANCE_REGULAR \
 		and not enemy.is_in_group(&"summoned_enemies") and not enemy.is_in_group(&"debug_enemies")
+
+
+static func is_excluded_target(enemy: Node) -> bool:
+	# The EXPLICIT exclusion (a non-regular stamp, a summoned or debug group).
+	# Governs the Ultimate kill charge and the qualified-time hit window; in
+	# production every enemy carries a stamp, so this equals
+	# `not is_reward_target`. Only the kill currency additionally requires the
+	# positive regular stamp (no stamp, no Coin).
+	if not is_instance_valid(enemy):
+		return true
+	var stamp := StringName(enemy.get_meta(PROVENANCE_META, &""))
+	return (stamp != &"" and stamp != PROVENANCE_REGULAR) or enemy.is_in_group(&"summoned_enemies") \
+		or enemy.is_in_group(&"debug_enemies")
+
+
+static func is_player_attributed(kind: int) -> bool:
+	# Every accepted PLAYER damage family: direct, secondary (blast, shard,
+	# trail, impact), bleed and every Ultimate kind. NONE (hazards, debug,
+	# plain take_hit) and unknown kinds are not.
+	return kind >= PROJECTILE and kind <= ULTIMATE_FIELD
 
 # ---------------------------------------------------------------------------
 # DamageSource: EXPLICIT damage attribution for kills and death procs.
@@ -45,9 +81,9 @@ static func is_mastery_target(enemy: Node) -> bool:
 # whitelist of PROJECTILE / MELEE / PRIMARY_BLEED, so an ultimate kill never
 # counts for Soul Harvest, never spreads bleed, never detonates a Powder Mark,
 # never drops Shrapnel, never arms Heavy Impact and never recharges an
-# Ultimate or earns mastery as a direct weapon kill (is_direct_weapon). The
-# kill itself still goes through the ONE Arena kill pipeline (count, shard XP,
-# drops, achievements) exactly once.
+# Ultimate as a direct weapon kill (is_direct_weapon). The kill itself still
+# goes through the ONE Arena kill pipeline (count, shard XP, drops,
+# achievements, the permanent kill Coin of a reward target) exactly once.
 #
 # PROC POLICY (one place, read by CombatController.on_kill_accepted)
 #   Soul Harvest counts MELEE and PRIMARY_BLEED kills only.
@@ -121,5 +157,6 @@ static func is_periodic(kind: int) -> bool:
 
 static func is_direct_weapon(kind: int) -> bool:
 	# A REGULAR direct weapon kill/hit of the character's own weapon: the only
-	# kind that adds Ultimate kill charge and mastery kill XP.
+	# kind that adds Ultimate kill charge and refreshes the qualified-time
+	# combat window.
 	return kind == PROJECTILE or kind == MELEE

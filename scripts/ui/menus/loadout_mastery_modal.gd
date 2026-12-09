@@ -1,7 +1,19 @@
 extends Control
 
+# ---------------------------------------------------------------------------
+# Loadout dialog (Character Select, M / controller west face button). The
+# file keeps its historical name; the retired character mastery (levels,
+# XP bar, 15-level reward carousel, stat-bonus switch) was removed by the
+# Economy & Mastery Migration package (docs/META_ECONOMY.md).
+#
 # Presentation only: selection is validated by CharacterSelect/GameProgress.
-# No profile writes, reward grants or stat modifiers belong to this dialog.
+# No profile writes, purchases, reward grants or stat modifiers belong to
+# this dialog. The right column shows the real GLOBAL Coin wallet and the
+# shown character's spendable Skill Points as plain whole numbers (no fake
+# progress bar, no level). Nothing can be bought here yet: spending arrives
+# with the skill trees of a later package.
+# ---------------------------------------------------------------------------
+
 signal option_selected(id: StringName)
 signal closed
 
@@ -16,23 +28,15 @@ var option_buttons: Array[Button] = []
 var option_ids: Array[StringName] = []
 var option_labels: Array[Label] = []
 var option_details: Array[Label] = []
-var mastery_label: Label
-var xp_label: Label
-var xp_bar: ProgressBar
-var rewards: ScrollContainer
-var reward_row: HBoxContainer
-var reward_cards: Array[Button] = []
-var reward_labels: Array[Label] = []
-var previous_button: Button
-var next_button: Button
+var coins_label: Label
+var points_label: Label
+var wallet_label: Label
 var done_button: Button
 var close_button: Button
-var bonus_toggle: CheckButton
-var reward_hint: Label
 var prompts: PromptBar
 var _data: Array = []
 var _character_name := ""
-var _mastery: Dictionary = {}
+var _wallet: Dictionary = {}
 var _selected: StringName = &""
 
 
@@ -64,14 +68,14 @@ func _ready() -> void:
 	close_button.custom_minimum_size = Vector2(44, 44)
 	close_button.pressed.connect(func() -> void: closed.emit())
 	header.add_child(close_button)
-	body.add_child(_label(19, INK, LocText.mark("Loadout & Mastery")))
+	body.add_child(_label(19, INK, LocText.mark("Loadout")))
 	var columns := HBoxContainer.new()
 	columns.add_theme_constant_override("separation", 24)
 	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_child(columns)
 	var left := VBoxContainer.new()
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left.size_flags_stretch_ratio = 0.8
+	left.size_flags_stretch_ratio = 1.2
 	columns.add_child(left)
 	left.add_child(_label(20, GOLD, LocText.mark("ULTIMATE")))
 	var options_scroll := ScrollContainer.new()
@@ -84,71 +88,24 @@ func _ready() -> void:
 	option_column.add_theme_constant_override("separation", 10)
 	options_scroll.add_child(option_column)
 	var right := VBoxContainer.new()
+	right.name = "Wallet"
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.add_theme_constant_override("separation", 8)
 	columns.add_child(right)
-	right.add_child(_label(20, GOLD, LocText.mark("CHARACTER MASTERY")))
-	mastery_label = _label(18, INK)
-	right.add_child(mastery_label)
-	xp_bar = ProgressBar.new()
-	xp_bar.custom_minimum_size.y = 18
-	xp_bar.show_percentage = false
-	xp_bar.add_theme_stylebox_override("background", _style(false, Color(0.2, 0.13, 0.07)))
-	xp_bar.add_theme_stylebox_override("fill", _style(false, GOLD))
-	right.add_child(xp_bar)
-	xp_label = _label(14, INK)
-	right.add_child(xp_label)
-	right.add_child(_label(20, GOLD, LocText.mark("MASTERY REWARDS")))
-	rewards = ScrollContainer.new()
-	rewards.name = "Rewards"
-	rewards.custom_minimum_size.y = 176
-	rewards.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	rewards.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	rewards.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
-	rewards.follow_focus = true
-	right.add_child(rewards)
-	reward_row = HBoxContainer.new()
-	reward_row.add_theme_constant_override("separation", 12)
-	rewards.add_child(reward_row)
-	for level in range(1, 16):
-		var card := _button("")
-		card.name = "Reward%d" % level
-		card.custom_minimum_size = Vector2(280, 150)
-		card.mouse_default_cursor_shape = Control.CURSOR_ARROW
-		var content := _card_content(card)
-		content.add_child(_icon())
-		var text := _label(17, INK)
-		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		content.add_child(text)
-		reward_row.add_child(card)
-		card.focus_entered.connect(_reveal_reward.bind(card))
-		reward_cards.append(card)
-		reward_labels.append(text)
-	var controls := HBoxContainer.new()
-	right.add_child(controls)
-	previous_button = _button("‹")
-	previous_button.pressed.connect(_step_reward.bind(-1))
-	controls.add_child(previous_button)
-	reward_hint = _label(14, INK, "Rewards 1–15 · Scroll to explore")
-	reward_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	reward_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	controls.add_child(reward_hint)
-	next_button = _button("›")
-	next_button.pressed.connect(_step_reward.bind(1))
-	controls.add_child(next_button)
+	right.add_child(_label(20, GOLD, LocText.mark("PROGRESS")))
+	coins_label = _label(20, INK)
+	coins_label.name = "Coins"
+	right.add_child(coins_label)
+	points_label = _label(20, INK)
+	points_label.name = "SkillPoints"
+	right.add_child(points_label)
 	right.add_child(HSeparator.new())
-	bonus_toggle = CheckButton.new()
-	bonus_toggle.text = LocText.mark("Mastery stat bonuses")
-	# No shipped stat rewards exist. A disabled OFF switch avoids promising a
-	# functioning setting or writing an unused preference into the profile.
-	bonus_toggle.disabled = true
-	bonus_toggle.button_pressed = false
-	bonus_toggle.focus_mode = Control.FOCUS_NONE
-	right.add_child(bonus_toggle)
-	right.add_child(_label(14, INK, LocText.mark("No stat bonuses yet. Ultimate unlocks remain active.")))
+	wallet_label = _label(14, INK)
+	wallet_label.name = "WalletInfo"
+	right.add_child(wallet_label)
 	var footer := HBoxContainer.new()
 	body.add_child(footer)
-	var note := _label(15, INK, "Changes apply to your next run.")
+	var note := _label(15, INK, LocText.mark("Changes apply to your next run."))
 	note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer.add_child(note)
 	done_button = _button(LocText.mark("Done"))
@@ -164,10 +121,11 @@ func _ready() -> void:
 	hide()
 
 
-func configure(character_name: String, data: Array, mastery: Dictionary, selected: StringName) -> void:
+func configure(character_name: String, data: Array, wallet: Dictionary, selected: StringName) -> void:
+	# wallet: GameProgress.get_wallet_view() ({"coins", "points"}).
 	_character_name = character_name
 	_data = data
-	_mastery = mastery
+	_wallet = wallet
 	_selected = selected
 	var ids: Array[StringName] = []
 	for item: Dictionary in data:
@@ -222,27 +180,11 @@ func _render() -> void:
 		option_buttons[index].add_theme_stylebox_override("normal", _style(chosen, Color(0.14, 0.09, 0.05)))
 		var icon := option_buttons[index].get_node("Content/Icon") as PanelContainer
 		icon.call("set_icon", null, chosen)
-	mastery_label.text = LocText.tr_format("Mastery level {level} / {max}",
-		{"level": int(_mastery.level), "max": int(_mastery.max_level)})
-	xp_bar.min_value = float(_mastery.level_floor)
-	xp_bar.max_value = maxf(xp_bar.min_value + 1, float(_mastery.next_threshold))
-	xp_bar.value = xp_bar.max_value if bool(_mastery.at_max) else float(_mastery.xp)
-	xp_label.text = LocText.tr_format("Mastery XP: {xp} (highest level)", {"xp": int(_mastery.xp)}) \
-		if bool(_mastery.at_max) else LocText.tr_format("Mastery XP: {xp} / {next}",
-			{"xp": int(_mastery.xp), "next": int(_mastery.next_threshold)})
-	for index in range(15):
-		var title := LocText.tr_format("Level {level}", {"level": index + 1})
-		var reward := LocText.translate("Reward placeholder")
-		var granted_early := false
-		if index == 4 and _data.size() == 3:
-			reward = String(_data[2].reward_name)
-			# Mastery Pacing: a grant recorded under the former, faster curve
-			# stays unlocked although the recomputed level may now be lower.
-			granted_early = bool((_data[2] as Dictionary).get("unlocked", false))
-		var status := LocText.translate("Level reached") if index + 1 <= int(_mastery.level) \
-			else (LocText.translate("Unlocked") if granted_early else LocText.translate("Not reached"))
-		reward_labels[index].text = "%s\n%s\n%s" % [title, reward, status]
-		reward_cards[index].tooltip_text = reward_labels[index].text
+	coins_label.text = LocText.tr_format("Coins: {coins}", {"coins": int(_wallet.get("coins", 0))})
+	points_label.text = LocText.tr_format("{character} Skill Points: {points}",
+		{"character": _character_name, "points": int(_wallet.get("points", 0))})
+	wallet_label.text = LocText.tr_format("Coins are shared by all characters. Skill Points belong to {character}. Both are kept for the skill trees and the shop of a later update.",
+		{"character": _character_name})
 
 
 func focus_selection() -> void:
@@ -254,26 +196,12 @@ func focus_selection() -> void:
 func _link_focus() -> void:
 	var all: Array = []
 	all.append_array(option_buttons)
-	all.append_array(reward_cards)
-	all.append_array([previous_button, next_button, done_button, close_button])
+	all.append_array([done_button, close_button])
 	MenuFocus.link_vertical(all)
-	MenuFocus.link_row(reward_cards)
-	for index in range(option_buttons.size()):
-		MenuFocus.link_pair(option_buttons[index], SIDE_RIGHT, reward_cards[0])
-	for card in reward_cards:
-		MenuFocus.link_pair(card, SIDE_TOP, close_button)
-		MenuFocus.link_pair(card, SIDE_BOTTOM, done_button)
-	MenuFocus.link_pair(reward_cards[0], SIDE_LEFT, option_buttons[0])
-	MenuFocus.link_pair(previous_button, SIDE_RIGHT, next_button)
-	MenuFocus.link_pair(next_button, SIDE_LEFT, previous_button)
-	MenuFocus.link_pair(done_button, SIDE_TOP, reward_cards[0])
+	for button in option_buttons:
+		MenuFocus.link_pair(button, SIDE_RIGHT, done_button)
+	MenuFocus.link_pair(done_button, SIDE_LEFT, option_buttons[0])
 	MenuFocus.link_pair(close_button, SIDE_BOTTOM, option_buttons[0])
-
-
-func _reveal_reward(card: Control) -> void:
-	await get_tree().process_frame
-	if is_inside_tree() and card.has_focus():
-		rewards.ensure_control_visible(card)
 
 
 func _on_option_focus(index: int, active: bool) -> void:
@@ -288,17 +216,6 @@ func _on_option_focus(index: int, active: bool) -> void:
 		await get_tree().process_frame
 		if is_inside_tree() and is_instance_valid(button) and button.has_focus():
 			(option_column.get_parent() as ScrollContainer).ensure_control_visible(button)
-
-
-func _step_reward(direction: int) -> void:
-	var current := 0
-	var x := float(rewards.scroll_horizontal)
-	for index in range(reward_cards.size()):
-		if reward_cards[index].position.x <= x + 24:
-			current = index
-	var target := clampi(current + direction, 0, 14)
-	reward_cards[target].grab_focus()
-	rewards.ensure_control_visible(reward_cards[target])
 
 
 func _layout() -> void:

@@ -686,14 +686,14 @@ func _test_crossfire() -> void:
 	# On the cluster's cross line 5.4 m beside the 20 m impact, between pellet rays.
 	var layer_victim := Fixture.spawn(arena, WALKER, aim * (20.0 - float(pellet_victim.call("get_body_radius"))) + side * 5.4, 0.01, 1)
 	await physics(2)
-	var direct_kills: int = arena.progress_run.direct_kills
+	var direct_kills: int = arena.direct_weapon_kills
 	var kills: int = arena.kill_count
 	Fixture.fire(arena, aim)
 	check(bool(pellet_victim.get("is_dead")) and int(pellet_victim.get("death_cause")) == DamageSource.PROJECTILE
 		and bool(layer_victim.get("is_dead")) and int(layer_victim.get("death_cause")) == DamageSource.ULTIMATE,
 		"a pellet kill is PROJECTILE, a crossing-layer kill is ULTIMATE (both in the firing call)")
 	await physics(3)
-	check(int(arena.kill_count) == kills + 2 and int(arena.progress_run.direct_kills) == direct_kills + 1,
+	check(int(arena.kill_count) == kills + 2 and int(arena.direct_weapon_kills) == direct_kills + 1,
 		"two kills through the ONE pipeline; only the pellet kill is a direct weapon kill")
 	# The per-trigger budget, nearest to the impact first: 15 bodies ON the
 	# cluster lines around an aimed body 12 m out (Fixture.cluster_crowd; the
@@ -1001,7 +1001,7 @@ func _test_harvest() -> void:
 	arena.run_state.immunity_remaining = 0.0
 	var hits_before: int = arena.run_state.hits_taken
 	var refused_before: int = combat.ultimate_protected_contacts
-	var direct_kills: int = arena.progress_run.direct_kills
+	var direct_kills: int = arena.direct_weapon_kills
 	var kills: int = arena.kill_count
 	_dash_lengths.clear()
 	_dash_steps.clear()
@@ -1096,7 +1096,7 @@ func _test_harvest() -> void:
 	check(near(Fixture.health_lost(lane_target), 18.0 * d, 0.001) and int(harvest.get("max_hits_in_dash")) <= 24,
 		"a target cut once by every dash took 9 x 2 D = 18 D: the changed maximum, never divided down (%.3f)" % Fixture.health_lost(lane_target))
 	check(cause_of(weak_id) == DamageSource.ULTIMATE and int(arena.kill_count) == kills + 1
-		and int(arena.progress_run.direct_kills) == direct_kills, "a cut kill is ONE ULTIMATE kill and never a direct weapon kill")
+		and int(arena.direct_weapon_kills) == direct_kills, "a cut kill is ONE ULTIMATE kill and never a direct weapon kill")
 	check(int(harvest.get("dash_cues")) == 9
 		and int((controller.context.cue_requests as Dictionary).get(&"ultimate_last_harvest", 0)) - cue_before == 9,
 		"ONE cut cue per executed dash: nine requests, none ahead of a dash")
@@ -1177,7 +1177,7 @@ func _test_preserved() -> void:
 	await physics(3)
 	var start_normal := normal.global_position
 	var start_boss := boss_like.global_position
-	var direct_kills: int = arena.progress_run.direct_kills
+	var direct_kills: int = arena.direct_weapon_kills
 	# The enemy's hit-flash tween object BEFORE any tick (a new flash would
 	# replace it with a new Tween).
 	var flash_before: Variant = normal.get("hit_tween")
@@ -1204,7 +1204,7 @@ func _test_preserved() -> void:
 		and DamageSource.is_secondary(DamageSource.ULTIMATE_FIELD)
 		and not DamageSource.is_direct_weapon(DamageSource.ULTIMATE_FIELD) and not DamageSource.is_periodic(DamageSource.ULTIMATE_FIELD),
 		"the suppression is scoped to the Gravity source: any other ULTIMATE hit still flashes; the kind keeps every ULTIMATE rule")
-	check(cause_of(doomed_id) == DamageSource.ULTIMATE_FIELD and int(arena.progress_run.direct_kills) == direct_kills, "a tick kill is an Ultimate kill, never a direct weapon kill")
+	check(cause_of(doomed_id) == DamageSource.ULTIMATE_FIELD and int(arena.direct_weapon_kills) == direct_kills, "a tick kill is an Ultimate kill, never a direct weapon kill")
 	var moved := Fixture.health_lost(normal) > 0.0 and Vector2(normal.global_position.x - start_normal.x, normal.global_position.z - start_normal.z).length() > 0.5
 	check(moved and boss_like.global_position.distance_to(start_boss) < 0.01 and int(core.get("max_tick_hits")) <= 16
 		and float(core.get("travelled")) > 3.5 and float(core.get("travelled")) < 4.5,

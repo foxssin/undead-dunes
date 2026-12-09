@@ -732,6 +732,9 @@ func _finish_warning(delta: float = 0.0) -> void:
 		"elite": false,
 		"xp_reward": 0 if optional else definition.stage_xp(stage),
 		"setup": _configure_spawned_boss.bind(definition, stage, regular_endless),
+		# REWARD PROVENANCE (DamageSource), stamped at spawn: the optional boss
+		# never earns kill currency, a boss bonus or qualified-time hits.
+		"provenance": &"optional_boss" if optional else &"regular",
 	}
 	var enemy: Node3D = _spawn_director.spawn_definition(definition.enemy, modifiers, point)
 	if enemy == null:
@@ -758,7 +761,6 @@ func _finish_warning(delta: float = 0.0) -> void:
 			_owned_hazard_ids.append(StringName(id))
 	if optional:
 		_optional_node_id = enemy.get_instance_id()
-		enemy.set_meta(&"mastery_excluded", true)
 		_set_optional_status(OptionalStatus.ACTIVE)
 	if hunter:
 		_hunter_node_id = enemy.get_instance_id()

@@ -24,7 +24,7 @@ extends "res://scripts/ultimates/effects/ultimate_effect.gd"
 #     by the normal share is a regular MELEE kill (the normal swing would have
 #     killed); a kill that needed the amplified share is an ULTIMATE kill and
 #     never counts as a qualifying regular kill (no Soul Harvest, no spread,
-#     no charge, no mastery kill).
+#     no Ultimate charge; it still earns the ordinary kill Coin).
 #   - targets reachable ONLY through the enlarged reach/arc take the whole
 #     amplified swing as ULTIMATE damage, get knockback but no bleed, and do
 #     not count as Harvest Swing targets.

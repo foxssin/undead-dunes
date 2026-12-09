@@ -165,7 +165,9 @@ func _test_codec_roundtrip() -> void:
 	check(text == ProfileCodec.encode(profile), "encoding is deterministic")
 	var parsed: Variant = JSON.parse_string(text)
 	check(parsed is Dictionary and String(parsed.get("format", "")) == ProfileCodec.FORMAT \
-		and int(parsed.get("schema_version", 0)) == 1, "plain JSON with format marker and schema version")
+		and int(parsed.get("schema_version", 0)) == ProfileCodec.SCHEMA_VERSION and ProfileCodec.SCHEMA_VERSION == 2 \
+		and parsed.get("economy", null) is Dictionary,
+		"plain JSON with format marker, schema version 2 and the economy section (CHANGED CONTRACT: economy package)")
 	var decoded := ProfileCodec.decode(text, local)
 	check(int(decoded.status) == ProfileCodec.Status.OK and int(decoded.rejected) == 0, "round trip decodes cleanly")
 	var copy: ProfileData = decoded.profile

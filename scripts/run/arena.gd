@@ -26,7 +26,7 @@ extends Node3D
 #   CombatController        attacks, contact/hazard hit judging
 #   UltimateController      the run's FROZEN Ultimate loadout (NONE allowed),
 #                           its one charge, its one effect and the shared
-#                           active-combat / mastery clock (composed right
+#                           active-combat / qualified-time clock (composed right
 #                           after combat; scripts/ultimates/)
 #   CureController          ground cures, drops, rescue cure, heartbeat
 #   MutationShardController collectible enemy-kill XP (Mutation Shards):
@@ -387,6 +387,9 @@ var mode_policy: RunModePolicy = RunModePolicy.new()
 var is_survival := false
 var elapsed_time: float = 0.0
 var kill_count: int = 0
+# Diagnostics (tests): accepted kills classified as a regular DIRECT weapon
+# kill (Ultimate kill charge); gameplay never reads it.
+var direct_weapon_kills: int = 0
 # Scheduled-boss kills only (optional bosses are counted by their owner).
 var boss_kills: int = 0
 # Endless time-based difficulty level from the director (HUD only).
@@ -562,13 +565,14 @@ func _compose_controllers() -> void:
 	combat.hit_accepted.connect(_on_hit_accepted)
 
 	# ULTIMATES (scripts/ultimates/ultimate_controller.gd): composed right
-	# after combat. Its SFX sink is the existing voice pool; qualified mastery
-	# seconds go to this run's ProgressRun (the authoritative fact emitter).
+	# after combat. Its SFX sink is the existing voice pool; qualified combat
+	# seconds (permanent economy) go to this run's ProgressRun (the
+	# authoritative fact emitter).
 	ultimates = UltimateController.new()
 	ultimates.name = "Ultimates"
 	root.add_child(ultimates)
 	ultimates.setup(flow, run_state, player, enemies, effects, combat, ultimate_loadout, GameAudio.play_sfx,
-		_on_mastery_seconds)
+		_on_qualified_seconds)
 	ultimates.changed.connect(refresh_hud)
 
 	cures = CureController.new()
@@ -1092,8 +1096,8 @@ func _physics_process(delta: float) -> void:
 		ultimates.advance(delta)
 
 
-func _on_mastery_seconds(seconds: int) -> void:
-	# UltimateController: whole qualified active combat seconds (mastery).
+func _on_qualified_seconds(seconds: int) -> void:
+	# UltimateController: whole qualified active combat seconds (economy).
 	if progress_run != null:
 		progress_run.record_qualified_seconds(seconds)
 
@@ -1445,17 +1449,34 @@ func on_enemy_defeated(enemy: Node3D) -> void:
 	# handling. Removal/replacement never enters this real death pipeline.
 	if not is_instance_valid(enemy) or enemy.definition == null or not enemy.is_dead:
 		return
-	# KILL CLASSIFICATION (Ultimates and mastery): a VALID DIRECT weapon kill
-	# is a direct PROJECTILE/MELEE kill of a non-summoned enemy. Ultimate,
-	# burn, secondary and unattributed kills and the summoned optional boss
-	# still count as kills below (XP, drops, achievements once) but never
-	# charge an Ultimate or earn mastery kill XP.
-	var summoned: bool = not DamageSource.is_mastery_target(enemy) \
+	# KILL CLASSIFICATION (Ultimates and the permanent economy), from facts
+	# frozen BEFORE the death (spawn provenance, the killing damage kind):
+	#   direct   a PROJECTILE/MELEE kill of a non-excluded enemy: Ultimate
+	#            kill charge only
+	#   economy  ONE kill Coin / 12 point units: a REGULAR-provenance enemy
+	#            (DamageSource REWARD PROVENANCE) killed by ANY player damage
+	#            family (direct, secondary, bleed, Ultimate), never a boss
+	#            (scheduled bosses earn the boss bonus instead), never an
+	#            optional boss, summoned, debug or unattributed death
+	# Every accepted kill still counts below (XP, drops, achievements once).
+	var summoned: bool = DamageSource.is_excluded_target(enemy) \
 		or (enemy.is_in_group(&"bosses") and optional_boss.is_optional_kill(enemy))
 	var direct: bool = DamageSource.is_direct_weapon(int(enemy.death_cause)) and not summoned
-	if progress_run != null and not progress_run.record_kill(enemy.definition.id, enemy.get_instance_id(), direct):
+	#   economy boss  the +100 Coin / +2 point boss bonus: the SAME positive
+	#            eligibility (regular provenance, a player damage family, not
+	#            excluded) for a scheduled boss. An unattributed, debug or
+	#            excluded boss death is still a verified boss victory below
+	#            (statistics, achievements, first-Ultimate evidence) but pays
+	#            no currency.
+	var paid_death: bool = not summoned and DamageSource.is_reward_target(enemy) \
+		and DamageSource.is_player_attributed(int(enemy.death_cause))
+	var economy: bool = paid_death and not enemy.is_in_group(&"bosses")
+	var economy_boss: bool = paid_death and enemy.is_in_group(&"bosses")
+	if progress_run != null and not progress_run.record_kill(enemy.definition.id, enemy.get_instance_id(), economy):
 		return
 	kill_count += 1
+	if direct:
+		direct_weapon_kills += 1
 	# Weapon death procs (Soul Harvest, Bleeding Edge spread) for THIS
 	# accepted kill, once; the controller decides from the killing kind.
 	combat.on_kill_accepted(enemy)
@@ -1526,7 +1547,7 @@ func on_enemy_defeated(enemy: Node3D) -> void:
 		# extra level or slot is invented.
 		boss_kills += 1
 		if progress_run != null:
-			progress_run.record_scheduled_boss(enemy.get_instance_id())
+			progress_run.record_scheduled_boss(enemy.get_instance_id(), economy_boss)
 		if hunter_kill and mode_policy.hunter_finale:
 			# SURVIVE 15 MIN FINALE: the accepted death of THE finale actor.
 			_on_finale_hunter_defeated(enemy, origin, reward_cures, fallen_name)
@@ -1859,7 +1880,22 @@ func get_result_details() -> Dictionary:
 		"victory_secured": victory_secured,
 		# Survive 15 Min: the finale was the Gravebound Pursuer.
 		"finale_hunter": mode_policy.hunter_finale,
+		# PERMANENT ECONOMY: what GameProgress actually credited for this run
+		# (its receipt; zero for a tainted run) and the resulting totals.
+		"economy": get_economy_result(),
 	}
+
+
+func get_economy_result() -> Dictionary:
+	# Plain data: this run's credited Coins / Skill Points (the service's
+	# receipt, never recomputed here) and the wallet after it.
+	var earned: Dictionary = GameProgress.get_run_economy(progress_run)
+	var character_id: StringName = player.character.id if player != null and player.character != null else &""
+	var wallet: Dictionary = GameProgress.get_wallet_view(character_id)
+	return {"coins": int(earned.coins), "points": int(earned.points), "coins_total": int(wallet.coins),
+		"points_total": int(wallet.points), "character_name": player.character.display_name \
+			if player != null and player.character != null else "",
+		"eligible": progress_run != null and not progress_run.is_tainted()}
 
 
 func _show_result(victory: bool) -> void:

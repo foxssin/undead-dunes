@@ -45,7 +45,6 @@ extends SceneTree
 # ---------------------------------------------------------------------------
 
 const Catalog := preload("res://scripts/ultimates/ultimate_catalog.gd")
-const Mastery := preload("res://scripts/ultimates/mastery_rules.gd")
 const DamageSource := preload("res://scripts/combat/damage_source.gd")
 const ARENA_SCENE := "res://scenes/run/arena.tscn"
 const DEBUG_ARENA_SCENE := "res://scenes/debug/debug_arena.tscn"
@@ -186,7 +185,7 @@ func unlock_ultimate(ultimate_id: StringName) -> void:
 	if Catalog.unlock_rule(ultimate_id) == Catalog.UNLOCK_BOSS:
 		profile.add_to_set(&"boss_victory_characters", character_id)
 	else:
-		profile.add_counter(Mastery.counter_key(character_id), Mastery.threshold(Catalog.SECOND_UNLOCK_LEVEL))
+		profile.grant_unlock(Catalog.unlock_id(Catalog.for_character(character_id)[1]))
 
 
 func make_arena(character: int, mode: int = 0, ultimate_id: StringName = &"", setup: Callable = Callable()) -> Node:
@@ -379,7 +378,7 @@ func _test_arrival() -> void:
 	check(int(boss.get("state")) == S_EMERGE and not bool(boss.call("can_infect")) and not bool(boss.call("is_grounded")),
 		"EMERGE is harmless (no contact, no body)")
 	check(is_equal_approx(float(boss.get("max_health")), 900.0), "900 effective HP (no stage or director scaling)")
-	check(boss.is_in_group(&"bosses") and DamageSource.is_mastery_target(boss), "a real scheduled boss (mastery eligible)")
+	check(boss.is_in_group(&"bosses") and DamageSource.is_reward_target(boss), "a real scheduled boss (regular reward provenance)")
 	check(int(bosses.hunter_status) == H_ACTIVE, "hunter status ACTIVE")
 	await wait_state(boss, S_APPROACH, 400)
 	check(int(boss.get("state")) == S_APPROACH, "it rises into APPROACH")

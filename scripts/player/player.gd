@@ -466,6 +466,15 @@ var stick_aim_direction := Vector3.ZERO
 var aim_indicator: MeshInstance3D
 # Last aim direction used this physics step (validation reads it).
 var current_aim_direction := Vector3.ZERO
+# REAL GAMEPLAY INPUT (permanent economy, UltimateCombatActivity input
+# window): incremented once per physics step in which, with combat enabled,
+# the player moves (move input), changes the aim by more than
+# ACTIVITY_AIM_DOT, presses dash or the Ultimate, or HOLDS the attack action
+# (a held trigger is real play). Only a counter: nothing else reads input
+# for it, and gameplay never depends on it.
+var input_activity_steps: int = 0
+var _activity_aim := Vector3.ZERO
+const ACTIVITY_AIM_DOT := 0.9994
 const AIM_INDICATOR_DISTANCE := 1.35
 # Aim smoothing: response 1.0 turns at AIM_SMOOTH_MIN_RATE (rad/s-like
 # exponential rate); response 0.0 snaps instantly.
@@ -677,6 +686,7 @@ func _physics_process(delta: float) -> void:
 	var direction := _compute_aim_direction(delta)
 	current_aim_direction = direction
 	_update_aim_indicator(direction)
+	_note_input_activity(move_direction, direction)
 
 	# Dash timers run before movement so a dash started this step moves now.
 	# A new dash needs combat enabled: no dashing out of a result screen or
@@ -767,6 +777,23 @@ func _physics_process(delta: float) -> void:
 			attacks_suppressed += 1
 		else:
 			_perform_attack(direction)
+
+
+func _note_input_activity(move_direction: Vector3, aim: Vector3) -> void:
+	# See REAL GAMEPLAY INPUT. Reads only the actions this step already uses.
+	if not combat_enabled or debug_typing:
+		return
+	var active := move_direction.length_squared() > 0.0001
+	if not active and aim != Vector3.ZERO and _activity_aim != Vector3.ZERO:
+		# The first aim of a run is only a reference, not an input.
+		active = _activity_aim.dot(aim) < ACTIVITY_AIM_DOT
+	if not active:
+		active = GameInput.gameplay_pressed(&"shoot") or GameInput.gameplay_just_pressed(DASH_ACTION) \
+			or GameInput.gameplay_just_pressed(ULTIMATE_ACTION)
+	if aim != Vector3.ZERO:
+		_activity_aim = aim
+	if active:
+		input_activity_steps += 1
 
 
 func _pointer_blocked() -> bool:

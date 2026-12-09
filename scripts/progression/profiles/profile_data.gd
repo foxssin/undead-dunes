@@ -18,8 +18,14 @@ extends RefCounted
 # Every mutator is bounded (MAX_* constants) and idempotent where it records
 # a grant. Nothing here touches files: ProfileCodec turns it into JSON and
 # ProfileStore writes it. Pure model, no autoload identifiers.
+#
+# ECONOMY (profile schema 2; docs/META_ECONOMY.md): `economy` is the typed,
+# bounded section holding the global Coin wallet, each character's Skill
+# Points with their fractional remainder and the one-time schema-1 migration
+# receipt. It is NOT stored in the generic counters.
 # ---------------------------------------------------------------------------
 
+const Economy := preload("res://scripts/progression/profiles/profile_economy.gd")
 const MAX_VALUE := 1000000000
 const MAX_KEY_LENGTH := 64
 const MAX_COUNTERS := 128
@@ -41,6 +47,7 @@ var bests: Dictionary = {}
 var sets: Dictionary = {}
 var achievements: Dictionary = {}
 var unlocks: Dictionary = {}
+var economy: Economy = Economy.new()
 
 
 static func create(owner: ProfileOwner) -> ProfileData:
@@ -184,6 +191,7 @@ func duplicate_profile() -> ProfileData:
 	copy.sets = sets.duplicate(true)
 	copy.achievements = achievements.duplicate(true)
 	copy.unlocks = unlocks.duplicate(true)
+	copy.economy = economy.duplicate_economy()
 	return copy
 
 
@@ -193,7 +201,7 @@ func equals(other: ProfileData) -> bool:
 		and other.owner_account == owner_account and other.revision == revision \
 		and other.grant_sequence == grant_sequence and other.counters == counters \
 		and other.bests == bests and _sets_equal(other.sets) and other.achievements == achievements \
-		and other.unlocks == unlocks
+		and other.unlocks == unlocks and economy.equals(other.economy)
 
 
 func _sets_equal(other_sets: Dictionary) -> bool:
@@ -207,4 +215,4 @@ func _sets_equal(other_sets: Dictionary) -> bool:
 
 func is_empty_progress() -> bool:
 	return counters.is_empty() and bests.is_empty() and sets.is_empty() \
-		and achievements.is_empty() and unlocks.is_empty()
+		and achievements.is_empty() and unlocks.is_empty() and economy.is_empty()

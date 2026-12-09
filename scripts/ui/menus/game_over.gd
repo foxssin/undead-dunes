@@ -125,7 +125,26 @@ func _render() -> void:
 	# counts as the required boss in the lines above.
 	if int(details.get("optional_bosses_defeated", 0)) > 0:
 		lines.append(LocText.translate("The Thirsting Saint answered and fell"))
+	lines.append_array(economy_lines(details.get("economy", {})))
 	summary.text = "\n".join(lines)
+
+
+static func economy_lines(value: Variant) -> PackedStringArray:
+	# PERMANENT ECONOMY readout: what this run actually earned (the service's
+	# receipt) and the totals after it. Whole Coins and Skill Points only.
+	var lines := PackedStringArray()
+	if not value is Dictionary or (value as Dictionary).is_empty():
+		return lines
+	var economy: Dictionary = value
+	if not bool(economy.get("eligible", true)):
+		lines.append(LocText.translate("Practice run: no Coins or Skill Points are earned."))
+		return lines
+	lines.append(LocText.tr_format("Coins earned: +{coins} (total {total})",
+		{"coins": int(economy.get("coins", 0)), "total": int(economy.get("coins_total", 0))}))
+	lines.append(LocText.tr_format("{character} Skill Points earned: +{points} (total {total})",
+		{"character": LocText.translate(String(economy.get("character_name", ""))),
+			"points": int(economy.get("points", 0)), "total": int(economy.get("points_total", 0))}))
+	return lines
 
 
 func _on_locale_changed(_locale: String) -> void:

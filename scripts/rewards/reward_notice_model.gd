@@ -127,8 +127,9 @@ static func ultimate_notice(ultimate_id: StringName) -> Dictionary:
 	if UltimateCatalog.unlock_rule(ultimate_id) == UltimateCatalog.UNLOCK_BOSS:
 		reason = LocText.msg("First regular boss defeated with {character}.", {"character": LocText.msg(character_name)})
 	else:
-		reason = LocText.msg("{character} reached mastery level {level}.",
-			{"character": LocText.msg(character_name), "level": UltimateCatalog.SECOND_UNLOCK_LEVEL})
+		# The second option has no live unlock rule in P1 (UltimateRules); a
+		# grant of it only ever comes from earlier, retained progress.
+		reason = LocText.msg("Kept from {character}'s earlier progress.", {"character": LocText.msg(character_name)})
 	var no_related: Array[Dictionary] = []
 	return {"key": notice_key(grant_id), "scope": Queue.SCOPE_PERMANENT, "kind": Queue.KIND_ULTIMATE,
 		"grant_id": grant_id, "target_id": ultimate_id, "name": UltimateCatalog.display_name(ultimate_id),

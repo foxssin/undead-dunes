@@ -72,6 +72,8 @@ var prompt_bar: PromptBar
 # Diagnostics for tests: how often the list was rebuilt.
 var render_count: int = 0
 var _empty_label: Label
+# The wallet line (see _render_wallet), created on the first render.
+var wallet_label: Label
 var _row_style: StyleBoxFlat
 var _row_focus_style: StyleBoxFlat
 var _earned_row_style: StyleBoxFlat
@@ -239,7 +241,25 @@ func _restore_scroll() -> void:
 		scroll.ensure_control_visible(rows[focused])
 
 
+func _render_wallet() -> void:
+	# PERMANENT ECONOMY: one read-only line under the summary with the global
+	# Coin wallet and every character's Skill Points (whole numbers only).
+	if wallet_label == null:
+		wallet_label = _make_label("", 15, INFO_COLOR)
+		wallet_label.name = "Wallet"
+		wallet_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		wallet_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		summary_label.add_sibling(wallet_label)
+	var view: Dictionary = GameProgress.get_economy_view()
+	var parts := PackedStringArray([LocText.tr_format("Coins: {coins}", {"coins": int(view.get("coins", 0))})])
+	for entry: Dictionary in view.get("characters", []):
+		parts.append(LocText.tr_format("{character} Skill Points: {points}",
+			{"character": LocText.translate(String(entry.get("name", ""))), "points": int(entry.get("points", 0))}))
+	wallet_label.text = " · ".join(parts)
+
+
 func _render_status() -> void:
+	_render_wallet()
 	var status: Dictionary = GameProgress.get_status()
 	var message := String(status.get("message", ""))
 	status_label.text = LocText.translate(message)

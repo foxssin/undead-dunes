@@ -31,7 +31,6 @@ extends SceneTree
 
 const Paths := preload("res://tests/support/test_paths.gd")
 const Catalog := preload("res://scripts/ultimates/ultimate_catalog.gd")
-const Mastery := preload("res://scripts/ultimates/mastery_rules.gd")
 const ARENA_SCENE := "res://scenes/run/arena.tscn"
 const SELECT_SCENE := "res://scenes/ui/menus/character_select.tscn"
 const TITLE_SCENE := "res://scenes/ui/menus/title_screen.tscn"
@@ -189,7 +188,7 @@ func unlock(ultimate_id: StringName) -> void:
 	if Catalog.unlock_rule(ultimate_id) == Catalog.UNLOCK_BOSS:
 		profile.add_to_set(&"boss_victory_characters", character_id)
 	else:
-		profile.add_counter(Mastery.counter_key(character_id), Mastery.threshold(Catalog.SECOND_UNLOCK_LEVEL))
+		profile.grant_unlock(Catalog.unlock_id(Catalog.for_character(character_id)[1]))
 
 
 func fresh_profile() -> void:
@@ -202,7 +201,10 @@ func fresh_profile() -> void:
 func _select_scene(locale: String, size: Vector2i) -> void:
 	fresh_profile()
 	unlock(&"sun_lance")
-	gp.get_profile().add_counter(Mastery.counter_key(&"gunslinger"), 420)
+	# CHANGED CONTRACT (Economy & Mastery Migration): a real wallet instead
+	# of mastery XP (420 Coins, 3 Gunslinger Skill Points).
+	gp.get_profile().economy.credit_coins(420)
+	gp.get_profile().economy.credit_units(&"gunslinger", 3 * 1800)
 	set_window(size)
 	gl.set_locale_now(locale)
 	session.selected_mode = 0
@@ -225,12 +227,13 @@ func _select_scene(locale: String, size: Vector2i) -> void:
 	check(not info.is_empty() and not info.contains("{"), "%s: the info line is resolved" % name)
 	check(info.begins_with(LocText.tr_format("Locked. {hint}", {"hint": ""}).strip_edges()),
 		"%s: the focused locked option shows its lock state first" % name)
-	check(info.contains("5"), "%s: the hint names mastery level 5 (%s)" % [name, info.replace("\n", " | ")])
+	check(info.contains(LocText.translate("Not available yet: it will be earned through this character's skill tree in a later update.")),
+		"%s: the hint says the option is not available yet (%s)" % [name, info.replace("\n", " | ")])
 	check(String(dialog.option_labels[2].text).contains(LocText.translate("Gravity Core")), "%s: the locked option is labelled" % name)
-	# Intentionally changed expectation (Mastery Pacing): 420 XP is level 2 of
-	# the new table (L3 700); it was level 3 on the retired curve (L3 314).
-	check(String(dialog.mastery_label.text).begins_with(LocText.tr_format("Mastery level {level} / {max}", {"level": 2, "max": 15}))
-		and not String(dialog.mastery_label.text).contains("{"), "%s: 420 XP shows mastery level 2 / 15 (%s)" % [name, dialog.mastery_label.text])
+	# CHANGED CONTRACT: the wallet readout replaces the mastery level.
+	check(String(dialog.coins_label.text) == LocText.tr_format("Coins: {coins}", {"coins": 420})
+		and String(dialog.points_label.text).contains("3") and not String(dialog.points_label.text).contains("{"),
+		"%s: 420 Coins and 3 Skill Points shown (%s / %s)" % [name, dialog.coins_label.text, dialog.points_label.text])
 	check(inside(dialog.panel), "%s: the modal lies inside the visible rect" % name)
 	for button in select.ultimate_buttons:
 		check(inside(button), "%s: option %s inside the visible rect" % [name, String(button.name)])

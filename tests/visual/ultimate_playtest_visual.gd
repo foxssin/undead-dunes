@@ -44,7 +44,6 @@ extends SceneTree
 
 const Paths := preload("res://tests/support/test_paths.gd")
 const Catalog := preload("res://scripts/ultimates/ultimate_catalog.gd")
-const Mastery := preload("res://scripts/ultimates/mastery_rules.gd")
 const DamageSource := preload("res://scripts/combat/damage_source.gd")
 const PixelArt := preload("res://scripts/presentation/ultimate_pixel_art.gd")
 const ARENA_SCENE := "res://scenes/run/arena.tscn"
@@ -193,7 +192,7 @@ func _arena(character_index: int, ultimate_id: StringName) -> Node:
 		if Catalog.unlock_rule(ultimate_id) == Catalog.UNLOCK_BOSS:
 			profile.add_to_set(&"boss_victory_characters", character_id)
 		else:
-			profile.add_counter(Mastery.counter_key(character_id), Mastery.threshold(Catalog.SECOND_UNLOCK_LEVEL))
+			profile.grant_unlock(Catalog.unlock_id(Catalog.for_character(character_id)[1]))
 	paused = false
 	session.selected_character = character_index
 	session.selected_mode = 0

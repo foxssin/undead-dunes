@@ -93,9 +93,17 @@ func run() -> void:
 			check(dialog.visible, "M opens modal")
 			check(menu.cards[0].focus_mode == Control.FOCUS_NONE, "background focus blocked")
 			check(inside(dialog.panel) and inside(dialog.done_button), "modal and Done inside viewport: panel=%s done=%s viewport=%s" % [dialog.panel.get_global_rect(), dialog.done_button.get_global_rect(), root.get_visible_rect()])
-			check(dialog.option_buttons.size() == 3 and dialog.reward_cards.size() == 15, "three options, fifteen rewards")
-			check(dialog.bonus_toggle.disabled and not dialog.bonus_toggle.button_pressed, "no invented stat bonuses or active fake setting")
-			check(dialog.option_details[2].text.contains("5"), "real level-5 unlock hint retained")
+			# CHANGED CONTRACT (Economy & Mastery Migration): the mastery level,
+			# XP bar, 15-level carousel and stat-bonus switch are gone; the
+			# dialog shows the real wallet and the honest second-option hint.
+			check(dialog.option_buttons.size() == 3 and dialog.coins_label != null and dialog.points_label != null,
+				"three options and the wallet readout")
+			check(dialog.find_children("*", "ProgressBar", true, false).is_empty()
+				and dialog.find_children("*", "CheckButton", true, false).is_empty(),
+				"no fake XP bar and no invented stat-bonus setting")
+			check(dialog.option_details[2].text.contains(LocText.translate(
+				"Not available yet: it will be earned through this character's skill tree in a later update.")),
+				"the second option honestly says it is not available yet")
 			dialog.option_buttons[2].grab_focus()
 			await frames()
 			check(dialog.option_details[2].text == dialog.option_buttons[2].tooltip_text,
@@ -106,8 +114,10 @@ func run() -> void:
 				var icon: Control = button.get_node("Content/Icon")
 				check(is_equal_approx(icon.size.x, 68) and is_equal_approx(icon.size.y, 68), "ultimate uses achievement artwork dimensions")
 				check(icon.get_node("Art").texture == null, "unfinished artwork stays an honest empty placeholder")
-			check(dialog.reward_labels[4].text.contains(LocText.translate("Gravity Core")), "level-5 reward derives from character's Ultimate")
-			check(not dialog.mastery_label.text.contains("{"), "mastery text resolved")
+			check(dialog.coins_label.text == LocText.tr_format("Coins: {coins}", {"coins": 0}),
+				"the global wallet shows the real (empty) balance")
+			check(not dialog.points_label.text.contains("{") and not dialog.wallet_label.text.contains("{")
+				and dialog.points_label.text.contains("0"), "Skill Point text resolved")
 			var prior: StringName = menu.selected_ultimate
 			dialog.option_buttons[2].emit_signal("pressed")
 			check(menu.selected_ultimate == prior, "locked Ultimate refuses equip")
@@ -116,16 +126,12 @@ func run() -> void:
 			menu.call("_play")
 			menu.call("_back")
 			check(current_scene == menu and not menu.leaving, "direct scene actions also guarded")
-			dialog.reward_cards[0].grab_focus()
+			dialog.option_buttons[0].grab_focus()
 			await frames()
-			for index in range(14):
-				await tap_key(KEY_RIGHT)
-			check(root.gui_get_focus_owner() == dialog.reward_cards[14] and dialog.rewards.scroll_horizontal > 0,
-				"real right navigation reaches level 15 and scrolls it into view")
-			check(dialog.rewards.get_global_rect().grow(1).encloses(dialog.reward_cards[14].get_global_rect()),
-				"last reward lies inside carousel after focus scroll")
-			await capture("%s-%dx%d-level15" % [locale, dimensions.x, dimensions.y])
-			dialog.reward_cards[0].grab_focus()
+			await tap_key(KEY_RIGHT)
+			check(root.gui_get_focus_owner() == dialog.done_button, "real right navigation leads from an option to Done")
+			check(inside(dialog.coins_label) and inside(dialog.points_label), "the wallet readout lies inside the viewport")
+			dialog.option_buttons[0].grab_focus()
 			await frames()
 			await capture("%s-%dx%d" % [locale, dimensions.x, dimensions.y])
 			for index in range(28):
@@ -145,22 +151,25 @@ func run() -> void:
 		check(gi.get_action_prompt(&"menu_loadout", 1).get("symbol") == "square", "PlayStation square prompt")
 		gi.set_prompt_family(&"xbox")
 		check(gi.get_action_prompt(&"menu_loadout", 1).get("label") == "X", "Xbox X prompt")
-		check(active_menu.loadout_modal.reward_labels[4].text.contains(active_menu.call("_ultimate_name", active_menu.ultimate_ids[2])),
-			"reward level 5 follows selected character")
+		check(active_menu.loadout_modal.points_label.text.contains(
+			LocText.translate(String(load("res://scripts/characters/character_catalog.gd").get_definition(character).display_name))),
+			"the Skill Point readout follows the selected character")
 		await tap_pad(JOY_BUTTON_B)
 		check(not active_menu.loadout_modal.visible, "controller Back closes")
 		var character_id: StringName = [&"gunslinger", &"desert_reaper", &"scattergunner"][character]
 		gp.get_profile().add_to_set(&"boss_victory_characters", character_id)
-		# Intentionally changed expectation (Mastery Pacing): level 5 is 3000 XP
-		# (formerly 985).
-		gp.get_profile().add_counter(StringName("mastery_xp." + String(character_id)), 3000)
+		# CHANGED CONTRACT: the second option through a recorded (retained)
+		# grant, and real per-character Skill Points instead of mastery XP.
+		gp.get_profile().grant_unlock(StringName("ultimate." + String(active_menu.ultimate_ids[2])))
+		gp.get_profile().economy.credit_units(character_id, (character + 1) * 1800)
 		active_menu.call("_rebuild_ultimates")
 		active_menu.call("_open_loadout")
 		active_menu.loadout_modal.option_buttons[1].emit_signal("pressed")
 		check(session.get_ultimate(character) == active_menu.ultimate_ids[1], "boss-unlocked option equips through real validation")
 		active_menu.loadout_modal.option_buttons[2].emit_signal("pressed")
-		check(session.get_ultimate(character) == active_menu.ultimate_ids[2], "level-5 option equips through real validation")
-		check(int(active_menu.loadout_modal.xp_bar.value) == 3000, "progress bar uses actual profile XP")
+		check(session.get_ultimate(character) == active_menu.ultimate_ids[2], "retained option equips through real validation")
+		check(active_menu.loadout_modal.points_label.text.contains(str(character + 1)),
+			"the readout shows the character's actual Skill Points (%s)" % active_menu.loadout_modal.points_label.text)
 		active_menu.loadout_modal.option_buttons[0].emit_signal("pressed")
 		check(session.get_ultimate(character) == &"", "No Ultimate stays a valid explicit choice")
 		active_menu.call("_close_loadout")

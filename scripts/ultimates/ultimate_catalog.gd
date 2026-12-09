@@ -20,7 +20,11 @@ extends RefCounted
 #
 # SLOTS AND UNLOCKS (exactly two per character, no third option)
 #   first   unlocked by the character's first verified REGULAR boss victory
-#   second  unlocked at character mastery level SECOND_UNLOCK_LEVEL (5)
+#   second  NO live unlock rule (Economy & Mastery Migration package, P1
+#           interim): available only through a recorded grant the profile
+#           already held or the one-time schema-1 migration materialized
+#           (UNLOCK_RETAINED). The later skill-tree package turns both options
+#           into tree nodes; nothing here sells or purchases them.
 # Unlock records are stored as profile unlock grants "ultimate.<id>".
 #
 # TEXTS
@@ -82,8 +86,8 @@ const TITAN_SCYTHE := &"titan_scythe"
 const LAST_HARVEST := &"last_harvest"
 
 const UNLOCK_BOSS := &"boss_victory"
-const UNLOCK_MASTERY := &"mastery_level"
-const SECOND_UNLOCK_LEVEL := 5
+# The second option has no live unlock rule in P1 (see SLOTS AND UNLOCKS).
+const UNLOCK_RETAINED := &"retained_grant"
 const UNLOCK_PREFIX := "ultimate."
 
 # Charge (Umsetzung-v1 System): 90 active combat seconds fill one charge;
@@ -107,7 +111,7 @@ const DEFINITIONS := {
 		"description": "For 5 seconds your pistol pours out a steerable barrage of sun lances in a wide fan. Split Shot does not change it; walls stop the lances.",
 	},
 	GRAVITY_CORE: {
-		"character": &"gunslinger", "unlock": UNLOCK_MASTERY, "sfx": &"ultimate_gravity_core",
+		"character": &"gunslinger", "unlock": UNLOCK_RETAINED, "sfx": &"ultimate_gravity_core",
 		"name": "Gravity Core",
 		"description": "Launch one slow, heavy core that drags nearby undead in and grinds them down for 7 seconds. Bosses do not budge.",
 	},
@@ -117,7 +121,7 @@ const DEFINITIONS := {
 		"description": "For 10 seconds your shots strike instantly at any distance. Where an aimed shot hits, crossing shots burst through the crowd around it; a miss fizzles out. Walls stop them.",
 	},
 	DRAGON_BREATH: {
-		"character": &"scattergunner", "unlock": UNLOCK_MASTERY, "sfx": &"ultimate_dragon_breath",
+		"character": &"scattergunner", "unlock": UNLOCK_RETAINED, "sfx": &"ultimate_dragon_breath",
 		"name": "Dragon Breath",
 		"description": "For 8 seconds your shells burn: each shot sets up to three struck enemies on fire and the flames leap to two neighbours. A burning enemy that dies bursts, igniting up to three more.",
 	},
@@ -127,7 +131,7 @@ const DEFINITIONS := {
 		"description": "For 18 seconds your scythe grows to giant size: longer reach, a wider arc and heavier swings.",
 	},
 	LAST_HARVEST: {
-		"character": &"desert_reaper", "unlock": UNLOCK_MASTERY, "sfx": &"ultimate_last_harvest",
+		"character": &"desert_reaper", "unlock": UNLOCK_RETAINED, "sfx": &"ultimate_last_harvest",
 		"name": "Last Harvest",
 		"description": "Nine aimed 8-metre cutting dashes in a row, each carving a spectral lane through the horde. Nothing can hurt you until the last dash ends. Aim between the dashes.",
 	},
@@ -287,7 +291,7 @@ static func character_of(id: StringName) -> StringName:
 
 
 static func slot_of(id: StringName) -> int:
-	# 0 = first (boss victory), 1 = second (mastery), -1 = unknown.
+	# 0 = first (boss victory), 1 = second (retained grant), -1 = unknown.
 	var character := character_of(id)
 	if character == NONE:
 		return -1

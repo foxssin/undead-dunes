@@ -348,9 +348,9 @@ func _spawn(a: Node3D, options: Dictionary) -> String:
 		if not point.is_finite() or not AreaBounds.contains(a.areas.get_bounds(), point, 1.5):
 			return reject("cursor outside the active area's floor")
 	for index in range(count):
-		var spawned: Node3D = a.director.spawn_definition(definition, {}, point)
+		# Debug spawns carry the DEBUG reward provenance from spawn on.
+		var spawned: Node3D = a.director.spawn_definition(definition, {"provenance": &"debug"}, point)
 		if spawned != null:
-			spawned.set_meta(&"mastery_excluded", true)
 			made += 1
 	return "Spawned %d / %d (live cap and placement rules apply)" % [made, count]
 

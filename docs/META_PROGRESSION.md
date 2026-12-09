@@ -1,6 +1,6 @@
 # Meta progression
 
-Status: **implemented, local and offline.** One local profile per owner, declarative achievements, character and starting-world unlock rules, Ultimate unlocks with a minimal 15-level character mastery (see [Unlockable Ultimates and character mastery](#unlockable-ultimates-and-character-mastery-still-schema-1)), and a read-only Progress screen (Title and Pause). There is no Steam integration, no Cloud sync, no currency, no permanent stat bonus and no run resume. Engine: Godot 4.7.2 standard (GDScript).
+Status: **implemented, local and offline.** One local profile per owner, declarative achievements, character and starting-world unlock rules, Ultimate unlocks (see [Unlockable Ultimates](#unlockable-ultimates)), the permanent economy of global Coins and per-character Skill Points ([Meta economy](META_ECONOMY.md); nothing can be bought yet), and a read-only Progress screen (Title and Pause). The former 15-level character mastery was removed and converted once (profile schema 2). There is no Steam integration, no Cloud sync, no shop, no permanent stat bonus and no run resume. Engine: Godot 4.7.2 standard (GDScript).
 
 This document covers ownership, the profile format and recovery, the fact and commit rules, eligibility, the debug and test leases, the extension interfaces and the known limits. Step-by-step recipes for adding an achievement or an unlock rule are in the README section [Meta progression](../README.md#meta-progression). The future storefront adapter is described in [`STEAM_INTEGRATION_PLAN.md`](STEAM_INTEGRATION_PLAN.md).
 
@@ -52,7 +52,7 @@ flowchart TD
 
 Profile folders are validated (`ProfileStore.is_safe_root`): only `user://profiles/<id>[/<id>]` or an isolated test folder below `res://tests/output/`, and every segment must be a plain lowercase id. Input, audio and language preferences stay in their own `user://*.cfg` files and are never part of a profile.
 
-### Schema version 1
+### Schema version 2
 
 Plain UTF-8 JSON, keys sorted when written, at most 256 KiB. No Resource, script or Variant object decoding.
 
@@ -61,16 +61,19 @@ Plain UTF-8 JSON, keys sorted when written, at most 256 KiB. No Resource, script
 	"achievements": {"first_run_completed": 1, "survival_victory": 2},
 	"bests": {"endless_best_seconds": 421},
 	"counters": {"enemies_defeated": 812, "runs_completed": 7, "survival_victories": 1},
+	"economy": {"characters": {}, "coin_seconds": 0, "coins": 0, "coins_earned": 0, "migration": {}, "version": 1},
 	"format": "undead_dunes.profile",
 	"grant_sequence": 2,
 	"owner": {"account": "", "kind": "local"},
 	"profile_id": "local",
 	"revision": 9,
-	"schema_version": 1,
+	"schema_version": 2,
 	"sets": {"survival_victory_characters": ["gunslinger"]},
 	"unlocks": {}
 }
 ```
+
+`economy` is the typed, strictly validated section of [Meta economy](META_ECONOMY.md) (wallet, per-character Skill Points and remainders, the one-time migration receipt). A missing or malformed section in a schema-2 file makes that copy unreadable, so recovery uses the newest valid copy. A section with a NEWER `version` than this game knows is treated like a newer `schema_version` (read-only, never quarantined or overwritten). Economy amounts use their own JSON-exact bound (`ProfileEconomy.MAX_VALUE`, 10^15); the generic 1,000,000,000 bound below is unchanged.
 
 | Field | Meaning | Validation |
 |---|---|---|
@@ -115,21 +118,18 @@ At most three unreadable files are kept (`profile.unreadable.1.json` to `.3.json
 
 ### Versioning and migration
 
-`ProfileCodec.SCHEMA_VERSION` is 1. A future version 2 adds a step to `ProfileCodec._migrate()` that converts version 1 data before validation and never drops earned achievements or unlocks. A file from a newer game is never interpreted and never overwritten.
+`ProfileCodec.SCHEMA_VERSION` is 2. A schema-1 file is validated exactly as before (owner first) and then migrated once on the private decoded object (`LegacyMasteryMigration`: retired mastery XP becomes Coins and Skill Points, legitimate Ultimate rights are materialized, the receipt is stored in the same section); the next earned save writes schema 2, which is never migrated again, and decoding the same schema-1 copy again gives the identical result. Earned achievements and unlocks are never dropped. A future version 3 adds a raw step to `ProfileCodec._migrate()`. A file from a newer game is never interpreted and never overwritten.
 
 New counters and sets (for example the Combat and Identity metrics) are **additive**: a schema-1 profile written before them loads unchanged and gains the keys on its next earned save. No reset or migration is needed; unknown ids and grants from other versions are still preserved.
 
-### Unlockable Ultimates and character mastery (still schema 1)
-
-The Ultimates patch uses only existing schema-1 aggregates, so `SCHEMA_VERSION` stays 1:
+### Unlockable Ultimates
 
 | Data | Key | Kind | Written when |
 |---|---|---|---|
-| Character mastery XP | `mastery_xp.<character id>` | counter (grows only) | every live runtime fact of an eligible run, as the positive delta of the run's cumulative XP over the service's per-run watermark (the RESULT reconciliation and Restart/Title add nothing twice) |
 | Verified regular boss victory per character | `boss_victory_characters` | set | a live runtime fact of an eligible run with a scheduled boss kill (`ProgressRun.record_scheduled_boss`) |
-| Ultimate unlocks | `ultimate.<id>` | unlock grant (idempotent, never revoked) | `UltimateRules.evaluate` inside `GameProgress._after_change`; a new grant is saved immediately (not throttled) and announced once ("Ultimate unlocked: ...") |
+| Ultimate unlocks | `ultimate.<id>` | unlock grant (idempotent, never revoked) | `UltimateRules.evaluate` inside `GameProgress._after_change` (a new grant is saved immediately and announced once, "Ultimate unlocked: ..."), or the one-time schema-1 migration (quiet) |
 
-Rules (`scripts/ultimates/ultimate_rules.gd`, pure): the first option of a character needs its id in `boss_victory_characters` **or** in the existing `survival_victory_characters` (a verified Survival win requires slaying the scheduled finale boss with that very character, so it is honoured as migrated evidence). The aggregate `scheduled_bosses_defeated` counter is never used: it names no character. The second option needs mastery level 5 (3000 XP since the Mastery Pacing package; the former curve needed 985). A recorded `ultimate.<id>` grant is never revoked, even when the level derived from the unchanged XP counter is now lower; XP without a recorded grant is judged by the current table only. `is_unlocked` answers from the grant or the live rule, so a migrated profile is honoured without a load-time write; the grant itself is written by the next accepted change. Nothing is equipped automatically: the loadout is a session choice (`RunSession.selected_ultimates`) that `GameProgress.resolve_ultimate` validates at character selection, Play and run start (unknown, corrupt, cross-character and locked requests resolve to NONE). Tainted runs, stale runs, read-only (future schema / foreign owner) profiles and leases behave exactly as for every other fact: nothing is earned, written or announced outside the rules above. No run id list is stored.
+Rules (`scripts/ultimates/ultimate_rules.gd`, pure; P1 interim boundary of the economy package): the first option of a character needs its id in `boss_victory_characters` **or** in the existing `survival_victory_characters` (a verified Survival win requires slaying the scheduled finale boss with that very character). The aggregate `scheduled_bosses_defeated` counter is never used: it names no character. The second option has **no live rule**: only a recorded grant (already owned, or restored by the migration from legacy level-5 XP) unlocks it; the skill-tree package will make both options tree nodes. A recorded grant is never revoked. `is_unlocked` answers from the grant or the live first-option rule. Nothing is equipped automatically: the loadout is a session choice (`RunSession.selected_ultimates`) that `GameProgress.resolve_ultimate` validates at character selection, Play and run start (unknown, corrupt, cross-character and locked requests resolve to NONE). Tainted runs, stale runs, read-only (future schema / foreign owner) profiles and leases behave exactly as for every other fact: nothing is earned, written or announced outside the rules above. No run id list is stored.
 
 ## Service state machine
 
@@ -212,7 +212,7 @@ Definitions live in [`data/progression/achievements/`](../data/progression/achie
 
 The four Combat and Identity achievements are appended after the original ten; ids, order and API names of the original ten are unchanged.
 
-**Survival15 package.** `survival15_victory` ("Grave Survivor", `ACH_GRAVE_SURVIVOR`, metric `survival15_victories` ≥ 1, empty artwork binding) is APPENDED last; every earlier id, order and API name is unchanged. A verified Survive 15 Min win (time AND the genuine Pursuer finale kill, progress mode `survival15`) feeds only this counter: never `survival_victories`/`survival_victory_characters` (Survive 5 Min) and never `endless_best_seconds`. Mode-neutral genuine facts (kills, scheduled boss kills, completed runs, mastery) count as before. `hunter_becomes_hunted` keeps its id, metric, subject and API name; its rule text now reads "Defeat the Gravebound Pursuer on the Desert Dunes in Endless or Survive 15 Min." (EN/DE/PL).
+**Survival15 package.** `survival15_victory` ("Grave Survivor", `ACH_GRAVE_SURVIVOR`, metric `survival15_victories` ≥ 1, empty artwork binding) is APPENDED last; every earlier id, order and API name is unchanged. A verified Survive 15 Min win (time AND the genuine Pursuer finale kill, progress mode `survival15`) feeds only this counter: never `survival_victories`/`survival_victory_characters` (Survive 5 Min) and never `endless_best_seconds`. Mode-neutral genuine facts (kills, scheduled boss kills, completed runs, Coins and Skill Points) count as before. `hunter_becomes_hunted` keeps its id, metric, subject and API name; its rule text now reads "Defeat the Gravebound Pursuer on the Desert Dunes in Endless or Survive 15 Min." (EN/DE/PL).
 
 Supported metrics are listed in `ProgressMetrics.KINDS` (COUNTER, SET, BEST). There is no expression language and no script in data. `ProgressionCatalog.validate()` reports duplicate ids, unsupported metrics, goals outside 1..1,000,000, a subject on a non-set metric, unknown or self prerequisites, prerequisite cycles, malformed or duplicate API names, and every unlock mistake listed below. `GameProgress` validates the shipped catalog at startup in debug builds and the regression suites assert that it is clean.
 

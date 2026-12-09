@@ -4,7 +4,8 @@ extends Node
 # ---------------------------------------------------------------------------
 # UltimateController: the run-owned owner of the equipped Ultimate, its ONE
 # charge, its ONE effect object and the shared ACTIVE COMBAT clock (also the
-# mastery clock). Created by the Arena in _compose_controllers() right after
+# qualified-time clock of the permanent economy). Created by the Arena in
+# _compose_controllers() right after
 # the CombatController; freed with the scene (Restart/Title).
 #
 # OWNS
@@ -14,8 +15,9 @@ extends Node
 #   charge      UltimateCharge (90 active s, +0.25 s per accepted regular
 #               direct weapon kill up to 30 s per cycle, one charge max)
 #   activity    UltimateCombatActivity (active combat time, qualified
-#               mastery seconds published to the run's ProgressRun through
-#               the injected mastery sink)
+#               combat seconds published to the run's ProgressRun through
+#               the injected qualified-seconds sink; fed by reward-eligible
+#               direct hits and the Player's real-input counter)
 #   effect      one effect instance of the frozen loadout (effects/*.gd)
 #   pixel_fx    the ONE UltimatePixelFx of an EQUIPPED run (Paket F; a child
 #               of this node, created in setup(); a NONE run has none and sets
@@ -85,8 +87,9 @@ var effect: EffectBase = null
 var context := UltimateContext.new()
 var pixel_fx: PixelFx = null
 var closed := false
-var _mastery_sink: Callable = Callable()
+var _qualified_sink: Callable = Callable()
 var _last_direct_hits: int = 0
+var _last_input_steps: int = 0
 var _published_seconds: int = 0
 # Diagnostics (tests and the debug inspector; gameplay never reads them).
 var activations: int = 0
@@ -102,13 +105,14 @@ var ready_cues: int = 0
 
 func setup(run_flow: RunFlow, state: RunState, actor: Node3D, enemy_root: Node3D, effect_root: Node3D,
 		combat_controller: CombatController, frozen_loadout: StringName, sfx_sink: Callable,
-		mastery_sink: Callable) -> void:
+		qualified_sink: Callable) -> void:
 	flow = run_flow
 	run_state = state
 	player = actor
 	enemies = enemy_root
 	combat = combat_controller
-	_mastery_sink = mastery_sink
+	_qualified_sink = qualified_sink
+	_last_input_steps = _player_input_steps()
 	context.flow = run_flow
 	context.player = actor
 	context.enemies = enemy_root
@@ -136,7 +140,7 @@ func setup(run_flow: RunFlow, state: RunState, actor: Node3D, enemy_root: Node3D
 		actor.connect(&"ultimate_dash_step", _on_dash_step)
 	if combat != null:
 		combat.direct_hit_sink = _on_direct_hit
-		_last_direct_hits = combat.mastery_direct_hits
+		_last_direct_hits = combat.qualifying_direct_hits
 		if is_equipped():
 			# Presentation / Crossfire sinks (CombatController ULTIMATE
 			# PRESENTATION SINKS); never set for a run without an Ultimate.
@@ -158,12 +162,16 @@ func advance(delta: float) -> void:
 	# One PLAYING physics step (Arena PHYSICS ORDER, after the weapon effects).
 	if closed or flow == null or not flow.is_playing() or flow.secured:
 		return
-	if combat != null and combat.mastery_direct_hits != _last_direct_hits:
-		_last_direct_hits = combat.mastery_direct_hits
+	if combat != null and combat.qualifying_direct_hits != _last_direct_hits:
+		_last_direct_hits = combat.qualifying_direct_hits
 		activity.note_direct_hit()
+	var input_steps := _player_input_steps()
+	if input_steps != _last_input_steps:
+		_last_input_steps = input_steps
+		activity.note_input()
 	var active := is_active_combat()
 	activity.advance(delta, active)
-	_publish_mastery()
+	_publish_qualified()
 	# The presentation's ONE clock (one-shot flipbooks age and end here even
 	# after their effect window closed; frozen whenever this step is).
 	if pixel_fx != null:
@@ -193,13 +201,22 @@ func is_active_combat() -> bool:
 	return false
 
 
-func _publish_mastery() -> void:
+func _player_input_steps() -> int:
+	# The Player's real-input counter (Player.input_activity_steps); a plain
+	# integer read once per step, no polling of input devices here.
+	if not is_instance_valid(player):
+		return 0
+	var value: Variant = player.get("input_activity_steps")
+	return int(value) if value is int else 0
+
+
+func _publish_qualified() -> void:
 	var whole := activity.qualified_whole_seconds()
 	if whole <= _published_seconds:
 		return
 	_published_seconds = whole
-	if _mastery_sink.is_valid():
-		_mastery_sink.call(whole)
+	if _qualified_sink.is_valid():
+		_qualified_sink.call(whole)
 
 
 # ------------------------------------------------------------------ kills --

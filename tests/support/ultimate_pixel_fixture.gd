@@ -29,7 +29,6 @@ extends RefCounted
 # ---------------------------------------------------------------------------
 
 const Catalog := preload("res://scripts/ultimates/ultimate_catalog.gd")
-const Mastery := preload("res://scripts/ultimates/mastery_rules.gd")
 const ARENA_SCENE := "res://scenes/run/arena.tscn"
 const WALKER := "res://data/enemies/walker.tres"
 const TANK := "res://data/enemies/tank.tres"
@@ -55,7 +54,8 @@ static func unlock(progress: Node, ultimate_id: StringName) -> void:
 	if Catalog.unlock_rule(ultimate_id) == Catalog.UNLOCK_BOSS:
 		profile.add_to_set(&"boss_victory_characters", character_id)
 	else:
-		profile.add_counter(Mastery.counter_key(character_id), Mastery.threshold(Catalog.SECOND_UNLOCK_LEVEL))
+		# The second option: a recorded (retained) grant, its only P1 path.
+		profile.grant_unlock(Catalog.unlock_id(ultimate_id))
 
 
 static func build_arena(tree: SceneTree, progress: Node, session: Node, ultimate_id: StringName, seed_value: int,

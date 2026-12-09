@@ -184,14 +184,16 @@ var harvest_swings_counted: int = 0
 var skill_audio := SkillAudio.new()
 var bleed_applications_accepted: int = 0
 var bleed_applications_silent: int = 0
-# DIRECT WEAPON HITS (Ultimates and mastery): every real bullet/pellet strike
-# (bullet.gd -> note_direct_hit) and every NORMAL-shape melee hit. The run's
-# UltimateController reads the counter once per PLAYING physics step for the
-# qualified mastery seconds and receives each bullet hit through the optional
-# direct_hit_sink (Dragon Breath ignition). Ultimate, burn, bleed, blast,
-# shard, trail and impact damage never count here.
+# DIRECT WEAPON HITS (Ultimates and the permanent economy): every real
+# bullet/pellet strike (bullet.gd -> note_direct_hit) and every NORMAL-shape
+# melee hit. The run's UltimateController reads qualifying_direct_hits (hits
+# on targets that are not explicitly excluded, DamageSource REWARD
+# PROVENANCE) once per PLAYING physics step for the qualified combat seconds
+# and receives each bullet hit through the optional direct_hit_sink (Dragon
+# Breath ignition). Ultimate, burn, bleed, blast, shard, trail and impact
+# damage never count here.
 var direct_hits: int = 0
-var mastery_direct_hits: int = 0
+var qualifying_direct_hits: int = 0
 var direct_hit_sink: Callable = Callable()
 # ULTIMATE PRESENTATION SINKS (Paket F; both set only by the UltimateController
 # of a run with an equipped Ultimate, both invalid otherwise):
@@ -397,8 +399,8 @@ func perform_melee(origin: Vector3, direction: Vector3, payload: AttackPayload, 
 			continue
 		direct_targets += 1
 		direct_hits += 1
-		if DamageSource.is_mastery_target(enemy):
-			mastery_direct_hits += 1
+		if not DamageSource.is_excluded_target(enemy):
+			qualifying_direct_hits += 1
 		var killed: bool = enemy.take_attributed_hit(amount * harvest_factor, DamageSource.MELEE)
 		if not killed and titan_mult > 1.0:
 			# The amplified share; a kill by it is an ULTIMATE kill.
@@ -639,8 +641,8 @@ func on_projectile_contact(enemy: Node3D, payload: AttackPayload) -> void:
 func note_direct_hit(enemy: Node3D, payload: AttackPayload, killed: bool) -> void:
 	# bullet.gd: one DIRECT projectile strike, reported after its damage.
 	direct_hits += 1
-	if DamageSource.is_mastery_target(enemy):
-		mastery_direct_hits += 1
+	if not DamageSource.is_excluded_target(enemy):
+		qualifying_direct_hits += 1
 	if direct_hit_sink.is_valid():
 		direct_hit_sink.call(enemy, payload, killed)
 

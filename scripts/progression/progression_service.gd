@@ -83,16 +83,26 @@ enum State { UNLOADED, READY, SAVE_FAILED, READ_ONLY }
 const CATALOG_PATH := "res://data/progression/progression_catalog.tres"
 const CHARACTERS := preload("res://scripts/characters/character_catalog.gd")
 const BANNER_SCRIPT := preload("res://scripts/ui/progression/achievement_banner.gd")
-# ULTIMATES AND CHARACTER MASTERY (scripts/ultimates/): pure rules on the same
-# profile. Every accepted change re-evaluates the Ultimate unlocks; a new
-# grant is recorded at once, emitted as unlock_granted("ultimate.<id>"),
-# announced once ("Ultimate unlocked: ...") and saved immediately (never
-# throttled like ordinary runtime stats). Nothing here ever EQUIPS an
-# Ultimate: the loadout is chosen in CharacterSelect and frozen per run
-# (resolve_ultimate is the run-start gate).
+# ULTIMATES (scripts/ultimates/): pure rules on the same profile. Every
+# accepted change re-evaluates the Ultimate unlocks; a new grant is recorded
+# at once, emitted as unlock_granted("ultimate.<id>"), announced once
+# ("Ultimate unlocked: ...") and saved immediately (never throttled like
+# ordinary runtime stats). Nothing here ever EQUIPS an Ultimate: the loadout
+# is chosen in CharacterSelect and frozen per run (resolve_ultimate is the
+# run-start gate).
 const UltimateCatalog := preload("res://scripts/ultimates/ultimate_catalog.gd")
 const UltimateRules := preload("res://scripts/ultimates/ultimate_rules.gd")
-const MasteryRules := preload("res://scripts/ultimates/mastery_rules.gd")
+# PERMANENT ECONOMY (docs/META_ECONOMY.md): global Coins and per-character
+# Skill Points live in the profile's typed economy section. Every eligible
+# run fact (runtime checkpoint, RESULT, abandonment) is SETTLED here for the
+# run's FROZEN character: only the positive delta over the per-run watermark
+# is credited (MetaEconomyRules.apply_runtime), so no checkpoint, duplicate,
+# reconciliation or late callback pays twice. The credited amounts are
+# written back to the run's economy_receipt (result screen). Economy-only
+# changes ride the ordinary runtime checkpoint cadence (RUNTIME_SAVE_SECONDS)
+# and are flushed on RESULT, abandonment and exit; tainted runs and leases
+# behave exactly as for every other fact.
+const EconomyRules := preload("res://scripts/economy/meta_economy_rules.gd")
 # STARTING WORLDS AND CONTENT READINESS (Gravebound Pursuer package): the one
 # run-entry validation (pure; see run_entry_policy.gd). Earning a world
 # (UnlockDefinition) and being able to PLAY it (MapDefinition.content_ready)
@@ -125,6 +135,7 @@ var rejected_facts: int = 0
 var platform_requests: int = 0
 var platform_skipped: int = 0
 var ultimates_unlocked: int = 0
+var economy_settlements: int = 0
 # Reward Presentation diagnostics: notices routed to the rich presenter, and
 # notices announced through the compact fallback after a release.
 var rich_notices_routed: int = 0
@@ -466,6 +477,11 @@ func _apply_run_fact(run: ProgressRun, kind: StringName, payload: Dictionary) ->
 		return false
 	match kind:
 		ProgressRun.KIND_ABANDON:
+			# Earned economy facts are settled before the run is dropped (a
+			# loss or an abandonment keeps what was earned).
+			if not run.is_tainted() and _settle_economy(run, payload):
+				dirty = true
+				profile_changed.emit()
 			_active_run = null
 			# Accepted live facts survive Title/Restart even without an award.
 			_request_save()
@@ -474,8 +490,11 @@ func _apply_run_fact(run: ProgressRun, kind: StringName, payload: Dictionary) ->
 			if run.is_tainted() or not run.is_active():
 				rejected_facts += 1
 				return false
+			var economy_changed := _settle_economy(run, payload)
 			if ProgressMetrics.apply_runtime(profile, payload, _runtime_watermark):
 				_after_change(true)
+			elif economy_changed:
+				_after_economy_change()
 			return true
 		ProgressRun.KIND_MILESTONE:
 			if run.is_tainted():
@@ -508,13 +527,32 @@ func _apply_run_fact(run: ProgressRun, kind: StringName, payload: Dictionary) ->
 				rejected_facts += 1
 				return false
 			results_committed += 1
-			var changed := ProgressMetrics.apply_runtime(profile, payload, _runtime_watermark)
+			var changed := _settle_economy(run, payload)
+			changed = ProgressMetrics.apply_runtime(profile, payload, _runtime_watermark) or changed
 			changed = ProgressMetrics.apply_run_result(profile, payload, false) or changed
 			if changed:
 				_after_change()
 			return true
 	rejected_facts += 1
 	return false
+
+
+func _settle_economy(run: ProgressRun, payload: Dictionary) -> bool:
+	# See PERMANENT ECONOMY. The FROZEN run character, never the payload's.
+	var changed := EconomyRules.apply_runtime(profile.economy, run.character_id, payload, _runtime_watermark)
+	if changed:
+		economy_settlements += 1
+	run.economy_receipt = EconomyRules.receipt(_runtime_watermark)
+	return changed
+
+
+func _after_economy_change() -> void:
+	# An economy-only checkpoint: no achievement or unlock can follow from it,
+	# so it is batched on the runtime cadence (never a per-frame disk write).
+	dirty = true
+	profile_changed.emit()
+	if _runtime_save_remaining < 0.0:
+		_runtime_save_remaining = RUNTIME_SAVE_SECONDS
 
 
 func _after_change(runtime_only: bool = false) -> void:
@@ -651,7 +689,7 @@ func mark_notice_shown(notice: Dictionary) -> void:
 			banner.mark_announced(StringName((raw as Array)[0]))
 
 
-# ------------------------------------------------------- ultimates, mastery --
+# ------------------------------------------------------- ultimates, economy --
 # Read-only views and the run-start gate. Menus never change the profile.
 
 func is_ultimate_unlocked(ultimate_id: StringName) -> bool:
@@ -671,9 +709,31 @@ func resolve_ultimate(character_id: StringName, requested: Variant) -> StringNam
 	return wanted if UltimateRules.is_unlocked(profile, wanted) else UltimateCatalog.NONE
 
 
-func get_mastery_view(character_id: StringName) -> Dictionary:
+func get_wallet_view(character_id: StringName) -> Dictionary:
+	# Plain data for menus: the GLOBAL Coin wallet and THIS character's
+	# spendable Skill Points (whole amounts only; the bounded fractional
+	# remainder is an accounting detail, never shown as a bar).
 	ensure_loaded()
-	return MasteryRules.view(UltimateRules.mastery_xp(profile, character_id))
+	return {"coins": profile.economy.coins, "character_id": character_id,
+		"points": profile.economy.points(character_id)}
+
+
+func get_economy_view() -> Dictionary:
+	# Plain data for the Progress screen: the wallet and every shipped
+	# character's Skill Points in menu order.
+	ensure_loaded()
+	var characters: Array[Dictionary] = []
+	for index in CHARACTERS.get_menu_order():
+		var definition: CharacterDefinition = CHARACTERS.get_definition(index)
+		characters.append({"id": definition.id, "name": definition.display_name,
+			"points": profile.economy.points(definition.id)})
+	return {"coins": profile.economy.coins, "characters": characters}
+
+
+func get_run_economy(run: ProgressRun) -> Dictionary:
+	# What the service credited for `run` (its receipt; zero when none).
+	var receipt: Dictionary = run.economy_receipt if run != null else {}
+	return {"coins": int(receipt.get("coins", 0)), "points": int(receipt.get("points", 0))}
 
 
 func get_ultimate_views(character_id: StringName) -> Array[Dictionary]:
@@ -688,8 +748,7 @@ func get_ultimate_views(character_id: StringName) -> Array[Dictionary]:
 			"description": UltimateCatalog.description(ultimate_id), "unlocked": unlocked,
 			"slot": UltimateCatalog.slot_of(ultimate_id),
 			"hint": LocText.msg("Unlock: defeat a regular boss with this character.") if by_boss
-				else LocText.msg("Unlock: reach mastery level {level} with this character.",
-					{"level": UltimateCatalog.SECOND_UNLOCK_LEVEL})})
+				else LocText.msg("Not available yet: it will be earned through this character's skill tree in a later update.")})
 	return views
 
 
@@ -822,6 +881,7 @@ func snapshot() -> Dictionary:
 		"results_committed": results_committed, "milestones_committed": milestones_committed,
 		"rejected_facts": rejected_facts, "platform_requests": platform_requests,
 		"platform_skipped": platform_skipped, "ultimates_unlocked": ultimates_unlocked,
+		"economy_settlements": economy_settlements,
 		"rich_notices_routed": rich_notices_routed, "notices_released": notices_released,
 		"notice_presenter": has_notice_presenter(),
 		"active_run": _active_run.snapshot() if _active_run != null else {}}

@@ -145,6 +145,11 @@ const ENEMY_SCENE := preload("res://scenes/enemies/enemy.tscn")
 # Enemy.configure_cure_carrier().
 const RESCUE_CARRIER_DEFINITION := preload("res://data/enemies/tank.tres")
 const TERRAIN_BUDGET := preload("res://scripts/enemies/terrain_steering_budget.gd")
+# REWARD PROVENANCE (DamageSource): stamped on every enemy at spawn, before
+# it enters the tree. spawn_definition() takes the owner's "provenance"
+# modifier (default regular); the rescue carrier and ordinary arrivals are
+# regular.
+const DamageSource := preload("res://scripts/combat/damage_source.gd")
 const MARKER_HISTORY_LIMIT := 64
 # Bounded-area placement (see AREAS).
 const MAX_MARKER_TRIES := 6
@@ -461,6 +466,10 @@ func spawn_definition(definition: EnemyDefinition, modifiers: Dictionary = {}, a
 		# Consumed BEFORE the enemy enters the tree, so the live count and the
 		# reservation never count the same slot twice.
 		_consume_reservation(reservation)
+	# The spawn owner's reward provenance (never decided on death).
+	var provenance: Variant = modifiers.get("provenance", DamageSource.PROVENANCE_REGULAR)
+	enemy.set_meta(DamageSource.PROVENANCE_META, StringName(provenance) if (provenance is StringName \
+		or provenance is String) else DamageSource.PROVENANCE_SUMMONED)
 	_add_enemy(enemy, position)
 	return enemy
 
@@ -720,6 +729,9 @@ func _add_enemy(enemy: Node3D, spawn_position: Vector3) -> void:
 	# enemy enters the tree), so every enemy reports hits, kills and hazard
 	# requests the same way.
 	enemy.player = _player
+	if not enemy.has_meta(DamageSource.PROVENANCE_META):
+		# The rescue carrier path: an ordinary regular enemy.
+		enemy.set_meta(DamageSource.PROVENANCE_META, DamageSource.PROVENANCE_REGULAR)
 	# Specialists share the run's attack budget (no global owner exists).
 	if enemy.has_method("bind_attack_budget"):
 		enemy.bind_attack_budget(attack_budget)

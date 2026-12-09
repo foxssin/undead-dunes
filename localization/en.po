@@ -3068,7 +3068,7 @@ msgstr "Last Harvest"
 msgid "Nine aimed 8-metre cutting dashes in a row, each carving a spectral lane through the horde. Nothing can hurt you until the last dash ends. Aim between the dashes."
 msgstr "Nine aimed 8-metre cutting dashes in a row, each carving a spectral lane through the horde. Nothing can hurt you until the last dash ends. Aim between the dashes."
 
-#. Ultimates: unlocks, notice, loadout and mastery.
+#. Ultimates: unlocks, notice and loadout.
 msgid "Ultimate"
 msgstr "Ultimate"
 
@@ -3078,8 +3078,9 @@ msgstr "Ultimate unlocked: {name}"
 msgid "Unlock: defeat a regular boss with this character."
 msgstr "Unlock: defeat a regular boss with this character."
 
-msgid "Unlock: reach mastery level {level} with this character."
-msgstr "Unlock: reach mastery level {level} with this character."
+#. The second Ultimate option has no unlock path until the skill-tree update.
+msgid "Not available yet: it will be earned through this character's skill tree in a later update."
+msgstr "Not available yet: it will be earned through this character's skill tree in a later update."
 
 msgid "Ultimate: {ultimate}"
 msgstr "Ultimate: {ultimate}"
@@ -3102,15 +3103,6 @@ msgstr "Equipped"
 msgid "Unlocked: select to equip"
 msgstr "Unlocked: select to equip"
 
-msgid "Mastery level {level} / {max}"
-msgstr "Mastery level {level} / {max}"
-
-msgid "Mastery XP: {xp} / {next}"
-msgstr "Mastery XP: {xp} / {next}"
-
-msgid "Mastery XP: {xp} (highest level)"
-msgstr "Mastery XP: {xp} (highest level)"
-
 #. Ultimates: HUD line ({input:ultimate} is the live button glyph).
 msgid "{ultimate}: {percent}%"
 msgstr "{ultimate}: {percent}%"
@@ -3121,61 +3113,52 @@ msgstr "{ultimate} {input:ultimate}: READY"
 msgid "{ultimate}: ACTIVE {seconds}s"
 msgstr "{ultimate}: ACTIVE {seconds}s"
 
-#. Loadout and Mastery modal.
-msgid "Loadout & Mastery"
-msgstr "Loadout & Mastery"
+#. Loadout dialog (Character Select).
+msgid "Loadout"
+msgstr "Loadout"
 
-#. Loadout and Mastery modal.
+#. Loadout dialog.
 msgid "ULTIMATE"
 msgstr "ULTIMATE"
 
-#. Loadout and Mastery modal.
-msgid "CHARACTER MASTERY"
-msgstr "CHARACTER MASTERY"
-
-#. Loadout and Mastery modal.
-msgid "MASTERY REWARDS"
-msgstr "MASTERY REWARDS"
-
-#. Loadout and Mastery modal.
-msgid "Rewards 1–15 · Scroll to explore"
-msgstr "Rewards 1–15 · Scroll to explore"
-
-#. Loadout and Mastery modal.
-msgid "Mastery stat bonuses"
-msgstr "Mastery stat bonuses"
-
-#. Loadout and Mastery modal.
-msgid "No stat bonuses yet. Ultimate unlocks remain active."
-msgstr "No stat bonuses yet. Ultimate unlocks remain active."
-
-#. Loadout and Mastery modal.
+#. Loadout dialog.
 msgid "Changes apply to your next run."
 msgstr "Changes apply to your next run."
 
-#. Loadout and Mastery modal.
+#. Loadout dialog.
 msgid "Done"
 msgstr "Done"
 
-#. Loadout and Mastery modal.
+#. Loadout dialog.
 msgid "Close"
 msgstr "Close"
 
-#. Loadout and Mastery modal.
-msgid "Reward placeholder"
-msgstr "Reward placeholder"
+#. Permanent economy: the global Coin wallet.
+msgid "Coins: {coins}"
+msgstr "Coins: {coins}"
 
-#. Loadout and Mastery modal.
-msgid "Level reached"
-msgstr "Level reached"
+#. Permanent economy: one character's spendable Skill Points.
+msgid "{character} Skill Points: {points}"
+msgstr "{character} Skill Points: {points}"
 
-#. Loadout and Mastery modal.
-msgid "Not reached"
-msgstr "Not reached"
+#. Loadout dialog: what the two currencies are (nothing is sold yet).
+msgid "Coins are shared by all characters. Skill Points belong to {character}. Both are kept for the skill trees and the shop of a later update."
+msgstr "Coins are shared by all characters. Skill Points belong to {character}. Both are kept for the skill trees and the shop of a later update."
 
-#. Loadout and Mastery modal.
-msgid "{ultimate} · Mastery level {level}"
-msgstr "{ultimate} · Mastery level {level}"
+#. Character Select summary under the Loadout button.
+msgid "{ultimate} · Coins: {coins} · Skill Points: {points}"
+msgstr "{ultimate} · Coins: {coins} · Skill Points: {points}"
+
+#. Result screen: this run's earnings and the new totals.
+msgid "Coins earned: +{coins} (total {total})"
+msgstr "Coins earned: +{coins} (total {total})"
+
+msgid "{character} Skill Points earned: +{points} (total {total})"
+msgstr "{character} Skill Points earned: +{points} (total {total})"
+
+#. Result screen of a developer/debug run that earns nothing.
+msgid "Practice run: no Coins or Skill Points are earned."
+msgstr "Practice run: no Coins or Skill Points are earned."
 
 # ------------------------------------------------- Gravebound Pursuer --
 
@@ -3333,8 +3316,8 @@ msgstr "Equip it in Character Select before a run."
 msgid "First regular boss defeated with {character}."
 msgstr "First regular boss defeated with {character}."
 
-msgid "{character} reached mastery level {level}."
-msgstr "{character} reached mastery level {level}."
+msgid "Kept from {character}'s earlier progress."
+msgstr "Kept from {character}'s earlier progress."
 
 #. {requirement}: the achievement rule that unlocked the content.
 msgid "Requirement met: {requirement}"

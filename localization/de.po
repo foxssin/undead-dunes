@@ -2907,8 +2907,8 @@ msgstr "Ultimate freigeschaltet: {name}"
 msgid "Unlock: defeat a regular boss with this character."
 msgstr "Freischaltung: Besiege mit diesem Charakter einen regulären Boss."
 
-msgid "Unlock: reach mastery level {level} with this character."
-msgstr "Freischaltung: Erreiche mit diesem Charakter Meisterschaftsstufe {level}."
+msgid "Not available yet: it will be earned through this character's skill tree in a later update."
+msgstr "Noch nicht verfügbar: Sie wird in einem späteren Update über den Fertigkeitsbaum dieses Charakters verdient."
 
 msgid "Ultimate: {ultimate}"
 msgstr "Ultimate: {ultimate}"
@@ -2931,15 +2931,6 @@ msgstr "Ausgerüstet"
 msgid "Unlocked: select to equip"
 msgstr "Freigeschaltet: zum Ausrüsten auswählen"
 
-msgid "Mastery level {level} / {max}"
-msgstr "Meisterschaftsstufe {level} / {max}"
-
-msgid "Mastery XP: {xp} / {next}"
-msgstr "Meisterschafts-EP: {xp} / {next}"
-
-msgid "Mastery XP: {xp} (highest level)"
-msgstr "Meisterschafts-EP: {xp} (höchste Stufe)"
-
 msgid "{ultimate}: {percent}%"
 msgstr "{ultimate}: {percent} %"
 
@@ -2949,61 +2940,52 @@ msgstr "{ultimate} {input:ultimate}: BEREIT"
 msgid "{ultimate}: ACTIVE {seconds}s"
 msgstr "{ultimate}: AKTIV {seconds} s"
 
-#. Loadout and Mastery modal.
-msgid "Loadout & Mastery"
-msgstr "Ausrüstung & Meisterschaft"
+#. Loadout dialog (Character Select).
+msgid "Loadout"
+msgstr "Ausrüstung"
 
-#. Loadout and Mastery modal.
+#. Loadout dialog.
 msgid "ULTIMATE"
 msgstr "ULTIMATE"
 
-#. Loadout and Mastery modal.
-msgid "CHARACTER MASTERY"
-msgstr "CHARAKTER-MEISTERSCHAFT"
-
-#. Loadout and Mastery modal.
-msgid "MASTERY REWARDS"
-msgstr "MEISTERSCHAFTSBELOHNUNGEN"
-
-#. Loadout and Mastery modal.
-msgid "Rewards 1–15 · Scroll to explore"
-msgstr "Belohnungen 1–15 · Zum Ansehen scrollen"
-
-#. Loadout and Mastery modal.
-msgid "Mastery stat bonuses"
-msgstr "Meisterschafts-Stat-Boni"
-
-#. Loadout and Mastery modal.
-msgid "No stat bonuses yet. Ultimate unlocks remain active."
-msgstr "Noch keine Stat-Boni. Ultimate-Freischaltungen bleiben aktiv."
-
-#. Loadout and Mastery modal.
+#. Loadout dialog.
 msgid "Changes apply to your next run."
 msgstr "Änderungen gelten für deinen nächsten Run."
 
-#. Loadout and Mastery modal.
+#. Loadout dialog.
 msgid "Done"
 msgstr "Fertig"
 
-#. Loadout and Mastery modal.
+#. Loadout dialog.
 msgid "Close"
 msgstr "Schließen"
 
-#. Loadout and Mastery modal.
-msgid "Reward placeholder"
-msgstr "Belohnung folgt"
+#. Permanent economy: the global Coin wallet.
+msgid "Coins: {coins}"
+msgstr "Münzen: {coins}"
 
-#. Loadout and Mastery modal.
-msgid "Level reached"
-msgstr "Level erreicht"
+#. Permanent economy: one character's spendable Skill Points.
+msgid "{character} Skill Points: {points}"
+msgstr "Fertigkeitspunkte ({character}): {points}"
 
-#. Loadout and Mastery modal.
-msgid "Not reached"
-msgstr "Noch nicht erreicht"
+#. Loadout dialog: what the two currencies are (nothing is sold yet).
+msgid "Coins are shared by all characters. Skill Points belong to {character}. Both are kept for the skill trees and the shop of a later update."
+msgstr "Münzen teilen sich alle Charaktere. Fertigkeitspunkte gehören zu {character}. Beides bleibt für die Fertigkeitsbäume und den Shop eines späteren Updates erhalten."
 
-#. Loadout and Mastery modal.
-msgid "{ultimate} · Mastery level {level}"
-msgstr "{ultimate} · Meisterschaftslevel {level}"
+#. Character Select summary under the Loadout button.
+msgid "{ultimate} · Coins: {coins} · Skill Points: {points}"
+msgstr "{ultimate} · Münzen: {coins} · Fertigkeitspunkte: {points}"
+
+#. Result screen: this run's earnings and the new totals.
+msgid "Coins earned: +{coins} (total {total})"
+msgstr "Münzen verdient: +{coins} (gesamt {total})"
+
+msgid "{character} Skill Points earned: +{points} (total {total})"
+msgstr "Fertigkeitspunkte verdient ({character}): +{points} (gesamt {total})"
+
+#. Result screen of a developer/debug run that earns nothing.
+msgid "Practice run: no Coins or Skill Points are earned."
+msgstr "Übungslauf: Es werden keine Münzen oder Fertigkeitspunkte verdient."
 
 # ------------------------------------------------- Gravebound Pursuer --
 
@@ -3151,8 +3133,8 @@ msgstr "Rüste sie vor einem Lauf in der Charakterauswahl aus."
 msgid "First regular boss defeated with {character}."
 msgstr "Erster regulärer Boss mit {character} besiegt."
 
-msgid "{character} reached mastery level {level}."
-msgstr "{character} hat Meisterschaftsstufe {level} erreicht."
+msgid "Kept from {character}'s earlier progress."
+msgstr "Aus dem bisherigen Fortschritt von {character} übernommen."
 
 msgid "Requirement met: {requirement}"
 msgstr "Bedingung erfüllt: {requirement}"

@@ -4,10 +4,10 @@ extends RefCounted
 # ---------------------------------------------------------------------------
 # ProfileCodec: the versioned, validated JSON format of a ProfileData.
 #
-# FORMAT (schema version 1, UTF-8 JSON, keys sorted when written)
+# FORMAT (schema version 2, UTF-8 JSON, keys sorted when written)
 #   {
 #     "format": "undead_dunes.profile",
-#     "schema_version": 1,
+#     "schema_version": 2,
 #     "profile_id": "local",
 #     "owner": {"kind": "local", "account": ""},
 #     "revision": 4,
@@ -16,12 +16,24 @@ extends RefCounted
 #     "bests": {"endless_best_seconds": 421},
 #     "sets": {"survival_victory_characters": ["gunslinger"]},
 #     "achievements": {"first_run_completed": 1},
-#     "unlocks": {}
+#     "unlocks": {},
+#     "economy": {"version": 1, "coins": 450, "coins_earned": 450,
+#                 "coin_seconds": 0, "characters": {"gunslinger":
+#                 {"points": 5, "points_earned": 5, "units": 1200}},
+#                 "migration": {}}
 #   }
+# The economy section (ProfileEconomy) is validated STRICTLY: a missing or
+# malformed section in a schema-2 file makes the whole file INVALID, so the
+# store recovers the newest valid copy instead of resetting a wallet. An
+# economy section with a NEWER integral "version" than this game knows is
+# FUTURE_SCHEMA (read-only, never quarantined or overwritten), exactly like
+# a newer root schema_version (after the owner check).
 #
 # DECODING NEVER TRUSTS THE FILE. Plain JSON only (no Resource, no script, no
-# Variant object decoding). Every number must be a finite, non-negative
-# integer inside ProfileData.MAX_VALUE; every key a stable id; every
+# Variant object decoding). Every generic number must be a finite,
+# non-negative integer inside ProfileData.MAX_VALUE (economy amounts use the
+# economy's own JSON-exact bound, ProfileEconomy.MAX_VALUE); every key a
+# stable id; every
 # collection bounded. A wrong root type, a missing/unknown "format", a
 # missing owner or a malformed header makes the whole file INVALID (the
 # store then recovers a backup and keeps the unreadable file aside). Bad
@@ -32,17 +44,30 @@ extends RefCounted
 #   schema_version > SCHEMA_VERSION   FUTURE_SCHEMA: written by a newer game.
 #                                     It is never interpreted or overwritten.
 #   schema_version < 1 or not an int  INVALID
-#   older supported versions          upgraded step by step in _migrate()
-#                                     (version 1 is the first format, so the
-#                                     chain is empty today)
-# A profile whose owner differs from the expected owner is FOREIGN_OWNER.
+#   1 (pre-economy)                   validated exactly like before, then
+#                                     upgraded by the ONE-TIME migration
+#                                     LegacyMasteryMigration.migrate_v1() on
+#                                     the freshly decoded private object:
+#                                     retired mastery XP becomes Coins and
+#                                     Skill Points, legitimate Ultimate rights
+#                                     are materialized, and the receipt is
+#                                     stored in the same economy section. The
+#                                     next save writes schema 2, which is
+#                                     never migrated again; decoding the same
+#                                     schema-1 copy again yields the same
+#                                     result, so a retry cannot pay twice.
+# A profile whose owner differs from the expected owner is FOREIGN_OWNER
+# (checked BEFORE any migration: a foreign file is never interpreted).
 # Pure model: no autoload identifiers, no file access.
 # ---------------------------------------------------------------------------
 
 enum Status { OK, INVALID, FUTURE_SCHEMA, FOREIGN_OWNER }
 
+const Economy := preload("res://scripts/progression/profiles/profile_economy.gd")
+const LegacyMigration := preload("res://scripts/progression/profiles/legacy_mastery_migration.gd")
 const FORMAT := "undead_dunes.profile"
-const SCHEMA_VERSION := 1
+const SCHEMA_VERSION := 2
+const ECONOMY_SCHEMA_VERSION := 2
 
 
 static func encode(profile: ProfileData) -> String:
@@ -61,6 +86,7 @@ static func encode(profile: ProfileData) -> String:
 		"sets": sets_out,
 		"achievements": profile.achievements.duplicate(),
 		"unlocks": profile.unlocks.duplicate(),
+		"economy": profile.economy.to_dict(),
 	}
 	return JSON.stringify(data, "\t", true) + "\n"
 
@@ -136,6 +162,22 @@ static func decode(text: String, expected: ProfileOwner) -> Dictionary:
 	for records: Dictionary in [profile.achievements, profile.unlocks]:
 		for key: Variant in records:
 			profile.grant_sequence = maxi(profile.grant_sequence, int(records[key]))
+	if version >= ECONOMY_SCHEMA_VERSION:
+		var parsed := Economy.from_dict(data.get("economy", null))
+		if bool(parsed.get("future", false)):
+			# A NEWER economy section (written by a newer game) is protected
+			# exactly like a newer root schema: read-only, never quarantined,
+			# never replaced. The owner was already verified above.
+			result.status = Status.FUTURE_SCHEMA
+			result.reason = String(parsed.reason)
+			return result
+		if not bool(parsed.ok):
+			result.reason = String(parsed.reason)
+			return result
+		profile.economy = parsed.economy
+	else:
+		# Schema 1: the one-time migration on this private object (header).
+		LegacyMigration.migrate_v1(profile)
 	result.status = Status.OK
 	result.profile = profile
 	result.rejected = rejected
@@ -203,12 +245,13 @@ static func _read_sets(source: Variant, target: Dictionary) -> int:
 
 
 static func _migrate(data: Dictionary, from_version: int) -> Dictionary:
-	# Upgrade an older supported schema to SCHEMA_VERSION one step at a time.
-	# Version 1 is the first schema, so nothing needs converting yet. A future
-	# version 2 adds a branch here, for example:
-	#   if version == 1:
-	#       data = _migrate_1_to_2(data)
-	#       version = 2
+	# Raw-JSON upgrade chain (runs BEFORE validation). The 1 -> 2 step needs
+	# no raw change: schema 1 shares every schema-2 field except "economy",
+	# which decode() builds on the validated object (LegacyMigration). A
+	# future version 3 adds a raw branch here, for example:
+	#   if version == 2:
+	#       data = _migrate_2_to_3(data)
+	#       version = 3
 	# Never drop earned achievements or unlocks during a migration.
 	var version := from_version
 	while version < SCHEMA_VERSION:

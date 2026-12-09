@@ -465,8 +465,10 @@ func _test_profiles() -> void:
 	# Future schema: read-only, never written.
 	gp.end_debug_lease()
 	store = MemoryProfileStore.new(ProfileOwner.local_owner())
-	store.files[store.path_of(ProfileStore.Copy.PRIMARY)] = _encoded(3, {}, {}, {}).replace("\"schema_version\": 1",
-		"\"schema_version\": 99")
+	# CHANGED CONTRACT (Economy & Mastery Migration): the encoder writes
+	# schema 2, so the fixture patches that version to a future one.
+	store.files[store.path_of(ProfileStore.Copy.PRIMARY)] = _encoded(3, {}, {}, {}).replace(
+		"\"schema_version\": %d" % ProfileCodec.SCHEMA_VERSION, "\"schema_version\": 99")
 	gp.begin_debug_lease({"store": store})
 	check(bool(gp.is_read_only()), "a future-schema profile is read-only")
 	_grant_through_service()

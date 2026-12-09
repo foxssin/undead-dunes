@@ -46,7 +46,6 @@ extends SceneTree
 # ---------------------------------------------------------------------------
 
 const Catalog := preload("res://scripts/ultimates/ultimate_catalog.gd")
-const Mastery := preload("res://scripts/ultimates/mastery_rules.gd")
 const DamageSource := preload("res://scripts/combat/damage_source.gd")
 const ARENA_SCENE := "res://scenes/run/arena.tscn"
 const TITLE_SCENE := "res://scenes/ui/menus/title_screen.tscn"
@@ -148,7 +147,7 @@ func _arena(dragon: bool) -> Node:
 	gp.end_debug_lease()
 	gp.begin_debug_lease()
 	if dragon:
-		gp.get_profile().add_counter(Mastery.counter_key(&"scattergunner"), Mastery.threshold(Catalog.SECOND_UNLOCK_LEVEL))
+		gp.get_profile().grant_unlock(Catalog.unlock_id(&"dragon_breath"))
 	session.selected_character = SCATTERGUNNER
 	session.selected_mode = 0
 	session.set_ultimate(SCATTERGUNNER, &"dragon_breath" if dragon else &"")

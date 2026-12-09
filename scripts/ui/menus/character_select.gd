@@ -69,7 +69,9 @@ var ultimate_panel: PanelContainer
 var ultimate_heading: Label
 var ultimate_row: BoxContainer
 var ultimate_info: Label
-var mastery_label: Label
+# One compact summary under the Loadout button: the equipped Ultimate, the
+# GLOBAL Coin wallet and the selected character's Skill Points.
+var wallet_label: Label
 var ultimate_buttons: Array[Button] = []
 var ultimate_ids: Array[StringName] = []
 var ultimate_views: Dictionary = {}
@@ -144,7 +146,7 @@ func _ready() -> void:
 	prompt_bar = PromptBar.new()
 	prompt_bar.set_entries([[GameInput.PROMPT_NAVIGATE, LocText.mark("Choose")],
 		[GameInput.PROMPT_CONFIRM, LocText.mark("Select")],
-		[GameInput.PROMPT_LOADOUT, LocText.mark("Loadout & Mastery")], [GameInput.PAUSE_ACTION, LocText.mark("Play")],
+		[GameInput.PROMPT_LOADOUT, LocText.mark("Loadout")], [GameInput.PAUSE_ACTION, LocText.mark("Play")],
 		[GameInput.PROMPT_BACK, LocText.mark("Back")]])
 	hint_label.add_sibling(prompt_bar)
 	hint_label.hide()
@@ -400,23 +402,25 @@ func _build_ultimate_panel() -> void:
 	column.add_theme_constant_override("separation", 4)
 	ultimate_panel.add_child(column)
 	loadout_button = Button.new()
-	loadout_button.text = LocText.mark("Loadout & Mastery")
+	loadout_button.text = LocText.mark("Loadout")
 	loadout_button.custom_minimum_size.y = 40
 	loadout_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	loadout_button.pressed.connect(_open_loadout)
 	column.add_child(loadout_button)
-	mastery_label = Label.new()
-	mastery_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	mastery_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	mastery_label.add_theme_font_size_override("font_size", 14)
-	column.add_child(mastery_label)
+	wallet_label = Label.new()
+	wallet_label.name = "WalletSummary"
+	wallet_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	wallet_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	wallet_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	wallet_label.add_theme_font_size_override("font_size", 14)
+	column.add_child(wallet_label)
 	loadout_modal = LoadoutModal.new()
 	add_child(loadout_modal)
 	loadout_modal.option_selected.connect(_on_ultimate_pressed)
 	loadout_modal.closed.connect(_close_loadout)
 	ultimate_heading = loadout_modal.heading
 	ultimate_row = loadout_modal.option_column
-	ultimate_info = loadout_modal.xp_label
+	ultimate_info = loadout_modal.wallet_label
 
 func _open_loadout() -> void:
 	if leaving or loadout_modal.visible:
@@ -491,7 +495,7 @@ func _render_ultimates() -> void:
 	if loadout_modal == null:
 		return
 	var definition := CHARACTERS.get_definition(selected_id)
-	var mastery: Dictionary = GameProgress.get_mastery_view(definition.id)
+	var wallet: Dictionary = GameProgress.get_wallet_view(definition.id)
 	var data: Array = []
 	for id in ultimate_ids:
 		var title := _ultimate_name(id)
@@ -508,10 +512,10 @@ func _render_ultimates() -> void:
 			tooltip += "\n" + LocText.translate(UltimateCatalog.description(id))
 		data.append({"id": id, "title": title, "detail": detail, "tooltip": tooltip, "reward_name": _ultimate_name(id),
 			"unlocked": id == ULTIMATE_NONE or not is_ultimate_locked(id)})
-	loadout_modal.call("configure", LocText.translate(definition.display_name), data, mastery, selected_ultimate)
+	loadout_modal.call("configure", LocText.translate(definition.display_name), data, wallet, selected_ultimate)
 	ultimate_buttons.assign(loadout_modal.option_buttons)
-	mastery_label.text = LocText.tr_format("{ultimate} · Mastery level {level}",
-		{"ultimate": _ultimate_name(selected_ultimate), "level": int(mastery.level)})
+	wallet_label.text = LocText.tr_format("{ultimate} · Coins: {coins} · Skill Points: {points}",
+		{"ultimate": _ultimate_name(selected_ultimate), "coins": int(wallet.coins), "points": int(wallet.points)})
 
 func _ultimate_name(ultimate_id: StringName) -> String:
 	if ultimate_id == ULTIMATE_NONE:

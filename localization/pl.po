@@ -2907,8 +2907,8 @@ msgstr "Odblokowano umiejętność ostateczną: {name}"
 msgid "Unlock: defeat a regular boss with this character."
 msgstr "Odblokowanie: pokonaj zwykłego bossa tą postacią."
 
-msgid "Unlock: reach mastery level {level} with this character."
-msgstr "Odblokowanie: osiągnij tą postacią poziom mistrzostwa {level}."
+msgid "Not available yet: it will be earned through this character's skill tree in a later update."
+msgstr "Jeszcze niedostępne: zdobędziesz ją w drzewku umiejętności tej postaci w późniejszej aktualizacji."
 
 msgid "Ultimate: {ultimate}"
 msgstr "Umiejętność ostateczna: {ultimate}"
@@ -2931,15 +2931,6 @@ msgstr "Wyposażone"
 msgid "Unlocked: select to equip"
 msgstr "Odblokowane: wybierz, aby wyposażyć"
 
-msgid "Mastery level {level} / {max}"
-msgstr "Poziom mistrzostwa {level} / {max}"
-
-msgid "Mastery XP: {xp} / {next}"
-msgstr "PD mistrzostwa: {xp} / {next}"
-
-msgid "Mastery XP: {xp} (highest level)"
-msgstr "PD mistrzostwa: {xp} (najwyższy poziom)"
-
 msgid "{ultimate}: {percent}%"
 msgstr "{ultimate}: {percent}%"
 
@@ -2949,61 +2940,52 @@ msgstr "{ultimate} {input:ultimate}: GOTOWA"
 msgid "{ultimate}: ACTIVE {seconds}s"
 msgstr "{ultimate}: AKTYWNA {seconds} s"
 
-#. Loadout and Mastery modal.
-msgid "Loadout & Mastery"
-msgstr "Wyposażenie i mistrzostwo"
+#. Loadout dialog (Character Select).
+msgid "Loadout"
+msgstr "Wyposażenie"
 
-#. Loadout and Mastery modal.
+#. Loadout dialog.
 msgid "ULTIMATE"
 msgstr "ZDOLNOŚĆ SPECJALNA"
 
-#. Loadout and Mastery modal.
-msgid "CHARACTER MASTERY"
-msgstr "MISTRZOSTWO POSTACI"
-
-#. Loadout and Mastery modal.
-msgid "MASTERY REWARDS"
-msgstr "NAGRODY MISTRZOSTWA"
-
-#. Loadout and Mastery modal.
-msgid "Rewards 1–15 · Scroll to explore"
-msgstr "Nagrody 1–15 · Przewiń, aby zobaczyć"
-
-#. Loadout and Mastery modal.
-msgid "Mastery stat bonuses"
-msgstr "Premie do statystyk z mistrzostwa"
-
-#. Loadout and Mastery modal.
-msgid "No stat bonuses yet. Ultimate unlocks remain active."
-msgstr "Brak premii do statystyk. Odblokowane zdolności pozostają dostępne."
-
-#. Loadout and Mastery modal.
+#. Loadout dialog.
 msgid "Changes apply to your next run."
 msgstr "Zmiany dotyczą następnej rozgrywki."
 
-#. Loadout and Mastery modal.
+#. Loadout dialog.
 msgid "Done"
 msgstr "Gotowe"
 
-#. Loadout and Mastery modal.
+#. Loadout dialog.
 msgid "Close"
 msgstr "Zamknij"
 
-#. Loadout and Mastery modal.
-msgid "Reward placeholder"
-msgstr "Nagroda w przygotowaniu"
+#. Permanent economy: the global Coin wallet.
+msgid "Coins: {coins}"
+msgstr "Monety: {coins}"
 
-#. Loadout and Mastery modal.
-msgid "Level reached"
-msgstr "Poziom osiągnięty"
+#. Permanent economy: one character's spendable Skill Points.
+msgid "{character} Skill Points: {points}"
+msgstr "Punkty umiejętności ({character}): {points}"
 
-#. Loadout and Mastery modal.
-msgid "Not reached"
-msgstr "Jeszcze nie osiągnięto"
+#. Loadout dialog: what the two currencies are (nothing is sold yet).
+msgid "Coins are shared by all characters. Skill Points belong to {character}. Both are kept for the skill trees and the shop of a later update."
+msgstr "Monety są wspólne dla wszystkich postaci. Punkty umiejętności należą do postaci {character}. Jedne i drugie czekają na drzewka umiejętności i sklep w późniejszej aktualizacji."
 
-#. Loadout and Mastery modal.
-msgid "{ultimate} · Mastery level {level}"
-msgstr "{ultimate} · Poziom mistrzostwa {level}"
+#. Character Select summary under the Loadout button.
+msgid "{ultimate} · Coins: {coins} · Skill Points: {points}"
+msgstr "{ultimate} · Monety: {coins} · Punkty umiejętności: {points}"
+
+#. Result screen: this run's earnings and the new totals.
+msgid "Coins earned: +{coins} (total {total})"
+msgstr "Zdobyte monety: +{coins} (łącznie {total})"
+
+msgid "{character} Skill Points earned: +{points} (total {total})"
+msgstr "Zdobyte punkty umiejętności ({character}): +{points} (łącznie {total})"
+
+#. Result screen of a developer/debug run that earns nothing.
+msgid "Practice run: no Coins or Skill Points are earned."
+msgstr "Bieg treningowy: nie zdobywasz monet ani punktów umiejętności."
 
 # ------------------------------------------------- Gravebound Pursuer --
 
@@ -3151,8 +3133,8 @@ msgstr "Wybierz ją w wyborze postaci przed rozgrywką."
 msgid "First regular boss defeated with {character}."
 msgstr "Pierwszy zwykły boss pokonany postacią {character}."
 
-msgid "{character} reached mastery level {level}."
-msgstr "{character}: osiągnięto poziom mistrzostwa {level}."
+msgid "Kept from {character}'s earlier progress."
+msgstr "Zachowano z wcześniejszych postępów postaci {character}."
 
 msgid "Requirement met: {requirement}"
 msgstr "Warunek spełniony: {requirement}"
