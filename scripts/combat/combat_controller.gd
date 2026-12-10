@@ -103,6 +103,17 @@ extends Node
 #   - DUNE ABOMINATION PIXEL FX (Paket E2): owned by the Abomination itself
 #     (scripts/presentation/abomination_pixel_fx.gd); cleared by the same
 #     group call. Grave Quake views belong to their hazard nodes.
+#   - HOSTILE PROJECTILES (package 3c; hostile, scripts/combat/
+#     hostile_projectiles.gd): the run-owned pool (12 spit nodes) and the
+#     run-wide warning budget (2) of the Bloated poison spit, bound to every
+#     enemy that asks (track_enemy -> bind_hostile_projectiles, before it
+#     enters the tree). Advanced ONLY by the Arena's PLAYING physics step
+#     (advance_hostile, after the passives), cleared on AREA_TRAVEL and the
+#     area swap (cancel_hostile_for_travel / clear_transient_actors), closed
+#     for good on SECURED / RESULT (close_hostile_attacks). A spit's physical
+#     player contact reaches THIS controller's one judge (judge_hostile_hit
+#     -> _try_contact_hit): protections, immunity, cures first, exactly like
+#     a bite. Scrap Guardian shields are its interceptor (set by the Arena).
 # DOES NOT OWN
 #   - flow transitions (it only reads RunFlow) and the run result: an accepted
 #     hit is reported through hit_accepted; the Arena interrupts channels and
@@ -143,6 +154,7 @@ const ReaperFx := preload("res://scripts/presentation/reaper_pixel_fx.gd")
 const SpecialistFx := preload("res://scripts/presentation/enemy_specialist_pixel_fx.gd")
 const AbominationFx := preload("res://scripts/presentation/abomination_pixel_fx.gd")
 const SaintFx := preload("res://scripts/presentation/saint_pixel_fx.gd")
+const HostileProjectilesScript := preload("res://scripts/combat/hostile_projectiles.gd")
 # Absolute bound on live projectiles. Normal play stays far below it (a maxed
 # pistol fan peaks near 100); it only guards against runaway data.
 const MAX_LIVE_BULLETS := 256
@@ -226,6 +238,9 @@ var reaper_fx: ReaperFx = null
 var reaper_swings_shown: int = 0
 var legacy_slashes: int = 0
 var reaper_transfers_noted: int = 0
+# Hostile projectiles (see the header); null before setup().
+var hostile: Node = null
+var hostile_judged: int = 0
 
 
 func _init() -> void:
@@ -270,12 +285,19 @@ func setup(run_flow: RunFlow, state: RunState, actor: Node3D, enemy_root: Node3D
 		player.connect(&"trigger_fired", _on_trigger_fired)
 	if player.has_signal(&"follow_up_fired"):
 		player.connect(&"follow_up_fired", _on_follow_up_fired)
+	hostile = HostileProjectilesScript.new()
+	hostile.name = "HostileProjectiles"
+	add_child(hostile)
+	hostile.call(&"setup", run_flow, actor, judge_hostile_hit)
 
 
 func track_enemy(enemy: Node3D) -> void:
 	# Called for every enemy the SpawnDirector announces, BEFORE it enters the
 	# tree. The enemy's instance ID travels with its hazard requests, so
-	# HazardField can ignore a duplicate from one death.
+	# HazardField can ignore a duplicate from one death. An enemy with a
+	# ranged module (the Bloated spit) gets the run's hostile projectile pool.
+	if hostile != null and enemy.has_method(&"bind_hostile_projectiles"):
+		enemy.call(&"bind_hostile_projectiles", hostile)
 	enemy.player_touched.connect(_on_player_touched)
 	enemy.hazard_requested.connect(_on_hazard_requested.bind(enemy.get_instance_id()))
 	if enemy.has_signal(&"shaped_hazard_requested"):
@@ -295,7 +317,9 @@ func spawn_bullet(origin: Vector3, direction: Vector3, payload: AttackPayload, c
 	bullet.direction = direction
 	# Fixed origin for Predatory Hunger's per-target distance (bullet.gd).
 	bullet.attack_origin = origin
-	bullet.configure(payload, critical)
+	# The third argument names the shooter in the bullet's frozen AttackContext
+	# (metadata only; package 3c).
+	bullet.configure(payload, critical, player.get_instance_id())
 	# Character Skill Expansion hooks: Powder Mark contacts and, for a
 	# SELECTED real pellet only, its one Shrapnel Charge shard.
 	bullet.skill_hooks = self
@@ -486,7 +510,9 @@ func advance_effects(delta: float) -> void:
 
 func cancel_pending_effects() -> void:
 	# Secured finale: every queued or lingering weapon effect ends without
-	# damage (spreads, marks, explosions, shards, trails).
+	# damage (spreads, marks, explosions, shards, trails); every hostile spit
+	# and warning ends too (package 3c).
+	close_hostile_attacks()
 	bleed_spread.clear()
 	powder_marks.clear()
 	shrapnel.clear()
@@ -763,6 +789,40 @@ func judge_contact(source: Node3D) -> bool:
 	return _try_contact_hit(source)
 
 
+# ---------------------------------------------------- hostile projectiles --
+
+func judge_hostile_hit(source: Node3D) -> bool:
+	# HostileProjectiles: ONE spit physically touched the player (the spit is
+	# already consumed). The SAME judge as a bite or a hazard: Sand Step and
+	# Ultimate protections, immunity, cures first, infection / worsening /
+	# fatal result. No second infection pipeline exists.
+	hostile_judged += 1
+	return _try_contact_hit(source)
+
+
+func advance_hostile(delta: float) -> void:
+	# The Arena's PLAYING physics step, after the passives (see the header).
+	if hostile != null:
+		hostile.call(&"advance", delta)
+
+
+func set_projectile_interceptor(interceptor: RefCounted) -> void:
+	# The Arena hands in the run's Scrap Guardians effect (or null).
+	if hostile != null:
+		hostile.call(&"set_interceptor", interceptor)
+
+
+func cancel_hostile_for_travel() -> void:
+	if hostile != null:
+		hostile.call(&"clear_for_travel")
+
+
+func close_hostile_attacks() -> void:
+	# SECURED finale / RESULT: idempotent; no spit flies or hits afterwards.
+	if hostile != null:
+		hostile.call(&"close")
+
+
 func _on_hazard_requested(definition: HazardDefinition, at_position: Vector3, source_id: int) -> void:
 	# A hazard is only accepted while the run is live: PLAYING, or a modal
 	# state entered in the same frame (the kill itself still counts there).
@@ -792,6 +852,8 @@ func clear_transient_actors(keep: Node3D) -> Vector2i:
 	var removed_bullets := 0
 	# Pending spreads belong to the old area: cancelled, never delivered.
 	bleed_spread.clear()
+	# So do flying enemy spits and their warnings (package 3c).
+	cancel_hostile_for_travel()
 	# So do Powder Marks (the kept rescue carrier included), queued blasts,
 	# shards and Blood Path trails: removed without damage, before their
 	# visuals under the effect root are freed below.
@@ -832,4 +894,6 @@ func snapshot() -> Dictionary:
 		"blood_trail_segments": blood_trail.segment_count(), "harvest_swings_counted": harvest_swings_counted,
 		"bleed_applications_accepted": bleed_applications_accepted,
 		"bleed_applications_silent": bleed_applications_silent, "skill_audio": skill_audio.snapshot(),
-		"direct_hits": direct_hits, "titan_bonus_hits": titan_bonus_hits, "titan_only_hits": titan_only_hits}
+		"direct_hits": direct_hits, "titan_bonus_hits": titan_bonus_hits, "titan_only_hits": titan_only_hits,
+		"hostile_judged": hostile_judged,
+		"hostile": (hostile.call(&"snapshot") as Dictionary) if hostile != null else {}}

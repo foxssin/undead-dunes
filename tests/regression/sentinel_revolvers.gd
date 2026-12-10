@@ -202,8 +202,9 @@ func _test_pool() -> void:
 	check(card != null and card.id == CARD and card.max_rank == 3 and card.passive_id == Rules.ID and card.is_passive_card()
 		and card.rank_values.is_empty(), "one passive card, max rank 3, no weapon stats")
 	check(UpgradeCatalog.validate().is_empty(), "the upgrade catalog validates (%s)" % ", ".join(UpgradeCatalog.validate()))
-	check(UpgradeCatalog.passive_card(WardenRules.ID) != null and UpgradeCatalog.passive_cards().size() == 2,
-		"Warden Blades keeps its card; two passive cards in total")
+	# CHANGED COUNT (package 3c): Scrap Guardians appended a third passive card.
+	check(UpgradeCatalog.passive_card(WardenRules.ID) != null and UpgradeCatalog.passive_cards().size() == 3,
+		"Warden Blades keeps its card; three passive cards in total (package 3c)")
 	for index in range(CHARACTERS.count()):
 		var definition := CHARACTERS.get_definition(index)
 		var ids: Array[StringName] = []
@@ -342,7 +343,9 @@ func _test_attribution() -> void:
 	check(DamageSource.is_quiet_hit(kind), "keeps the flash; no per-target hit sound")
 	check(DamageSource.is_player_attributed(DamageSource.PASSIVE) and not DamageSource.is_player_attributed(13),
 		"no new kind beyond PASSIVE exists")
-	check(PassiveCatalog.ids() == [WardenRules.ID, Rules.ID], "catalog order: Warden Blades, then Sentinel Revolvers (appended)")
+	# CHANGED COUNT (package 3c): Scrap Guardians is appended after both.
+	check(PassiveCatalog.ids() == [WardenRules.ID, Rules.ID, &"scrap_guardians"],
+		"catalog order: Warden Blades, then Sentinel Revolvers, then Scrap Guardians (appended)")
 
 
 # ------------------------------------------------------------------ pools --

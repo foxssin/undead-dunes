@@ -51,6 +51,10 @@ const Rules := preload("res://scripts/passives/sentinel_revolvers_rules.gd")
 const DamageSource := preload("res://scripts/combat/damage_source.gd")
 const EffectQueries := preload("res://scripts/combat/effect_queries.gd")
 const BODY := preload("res://scripts/physics/body_contacts.gd")
+# Shared segment / sweep building block of every flying projectile (package
+# 3c); composition only: the shots stay packed arrays.
+const Kernel := preload("res://scripts/combat/projectile_kernel.gd")
+const AttackContext := preload("res://scripts/combat/attack_context.gd")
 const NO_KEY := -1
 # Refusal-memory "by" codes below 0: a FULL-query reject, a paged deferral.
 const REJECTED := -1
@@ -84,6 +88,21 @@ var _aim_yaw := PackedFloat32Array([0.0, 0.0])
 var _aim_left := PackedFloat32Array([0.0, 0.0])
 var _ray := PhysicsRayQueryParameters3D.new()
 var _exclude: Array[RID] = []
+# The slot / segment end the kernel visitor of the current sweep reacts for.
+var _sweep_slot: int = -1
+var _sweep_to := Vector3.ZERO
+# PER-FLIGHT METADATA (package 3c projectile foundation): slot -> the FROZEN
+# AttackContext of the shot flying in that slot (null while the slot is free).
+# Made ONCE per fired shot in _fire (a RefCounted value, no node, nothing per
+# step): team PLAYER, source = the owner actor's instance id at launch,
+# attack_id = the firing cadence tick (shots of one rank III tick share it),
+# a fresh global flight id (also when a slot is reused), kind = PASSIVE,
+# infects / interceptable false. The hit uses the context's damage_kind;
+# _release drops it on expiry, wall, hit, travel and close. A later rank or
+# build change never touches a context already in flight.
+var _contexts: Array[AttackContext] = []
+var contexts_issued: int = 0
+var contexts_retired: int = 0
 # Per-tick search scratch.
 var _muzzle_state := PackedInt32Array([-1, -1])
 var _los: Array[Dictionary] = [{}, {}]
@@ -170,6 +189,8 @@ func _init() -> void:
 	_age.resize(Rules.MAX_PROJECTILES)
 	_limit.resize(Rules.MAX_PROJECTILES)
 	_amount.resize(Rules.MAX_PROJECTILES)
+	_contexts.resize(Rules.MAX_PROJECTILES)
+	_contexts.fill(null)
 	_ray.collide_with_areas = false
 	_ray.collide_with_bodies = true
 	_ray.collision_mask = BODY.WORLD | BODY.ENEMY_HIT
@@ -205,13 +226,29 @@ func projectile_positions() -> Array[Vector3]:
 
 func projectile_records() -> Array[Dictionary]:
 	# Plain copies of the live shots (tests): position, direction, travelled,
-	# age, flight limit, damage.
+	# age, flight limit, damage, plus the plain fields of the shot's frozen
+	# AttackContext (team, source_id, attack_id, flight_id, damage_kind,
+	# infects, interceptable, frozen; no object reference leaves the effect).
 	var result: Array[Dictionary] = []
 	for slot in range(Rules.MAX_PROJECTILES):
 		if _active[slot] != 0:
-			result.append({"slot": slot, "position": _position[slot], "direction": _direction[slot],
-				"travelled": _travelled[slot], "age": _age[slot], "limit": _limit[slot], "damage": _amount[slot]})
+			var record := {"slot": slot, "position": _position[slot], "direction": _direction[slot],
+				"travelled": _travelled[slot], "age": _age[slot], "limit": _limit[slot], "damage": _amount[slot]}
+			var attack := _contexts[slot]
+			if attack != null:
+				record.merge(attack.describe())
+			result.append(record)
 	return result
+
+
+func live_context_count() -> int:
+	# Contexts currently held by the pool (equals active_count(): every live
+	# shot has exactly one, every free slot none).
+	var count := 0
+	for attack in _contexts:
+		if attack != null:
+			count += 1
+	return count
 
 
 func revolver_positions() -> Array[Vector3]:
@@ -283,13 +320,16 @@ func _present(step: float) -> void:
 # ------------------------------------------------------------ projectiles --
 
 func _move_projectiles(space: PhysicsDirectSpaceState3D, step: float) -> void:
+	# PROJECTILE FOUNDATION (package 3c): the segment and the sweep come from
+	# the shared ProjectileKernel by composition (no node or material per
+	# shot); the order, budgets and outcomes are unchanged.
 	var live := 0
 	var rays_before := sweep_rays
 	for slot in range(Rules.MAX_PROJECTILES):
 		if _active[slot] == 0:
 			continue
 		var time_left := maxf(Rules.lifetime(rank) - _age[slot], 0.0)
-		var length := minf(Rules.PROJECTILE_SPEED * minf(step, time_left), _limit[slot] - _travelled[slot])
+		var length := Kernel.segment_length(Rules.PROJECTILE_SPEED, step, time_left, _limit[slot] - _travelled[slot])
 		_age[slot] += step
 		if length <= 0.0:
 			_expire(slot)
@@ -311,34 +351,17 @@ func _move_projectiles(space: PhysicsDirectSpaceState3D, step: float) -> void:
 
 
 func _sweep(space: PhysicsDirectSpaceState3D, slot: int, from: Vector3, to: Vector3) -> bool:
-	# true: the shot flies on (nothing valid on the segment).
+	# true: the shot flies on (nothing valid on the segment). The bounded
+	# re-cast loop is ProjectileKernel.sweep (at most Rules.MAX_SWEEPS rays);
+	# _visit_shot is this shot's reaction to each contact.
 	_exclude.clear()
-	var sweeps := 0
-	while sweeps < Rules.MAX_SWEEPS:
-		sweeps += 1
-		sweep_rays += 1
-		_ray.from = from
-		_ray.to = to
-		_ray.exclude = _exclude
-		var hit := space.intersect_ray(_ray)
-		if hit.is_empty():
-			return true
-		var collider := hit.get("collider") as Node
-		var at: Vector3 = hit.get("position", to)
-		if collider == null or not is_instance_valid(collider) or not collider.has_method("take_attributed_hit"):
-			# Scenery (layer 1): the wall stops the shot, nothing is damaged.
-			wall_stops += 1
-			_expire(slot)
-			if view != null and is_instance_valid(view):
-				view.call("impact", at)
-			return false
-		var usable: bool = collider is Node3D and collider.get("is_dead") != true \
-			and (not collider.has_method("can_take_damage") or collider.call("can_take_damage") == true)
-		if not usable:
-			passed_through += 1
-			_exclude.append(hit.get("rid", RID()))
-			continue
-		_strike(collider as Node3D, at, slot)
+	_sweep_slot = slot
+	_sweep_to = to
+	var outcome := Kernel.sweep(space, _ray, from, to, _exclude, Rules.MAX_SWEEPS, _visit_shot)
+	sweep_rays += outcome.y
+	if outcome.x == Kernel.CLEAR:
+		return true
+	if outcome.x == Kernel.STOPPED:
 		return false
 	# Bounded: a segment crowded with corpses ends the shot instead of risking
 	# a tunnel past a valid body.
@@ -347,12 +370,35 @@ func _sweep(space: PhysicsDirectSpaceState3D, slot: int, from: Vector3, to: Vect
 	return false
 
 
+func _visit_shot(hit: Dictionary) -> int:
+	var collider := hit.get("collider") as Node
+	var at: Vector3 = hit.get("position", _sweep_to)
+	if collider == null or not is_instance_valid(collider) or not collider.has_method("take_attributed_hit"):
+		# Scenery (layer 1): the wall stops the shot, nothing is damaged.
+		wall_stops += 1
+		_expire(_sweep_slot)
+		if view != null and is_instance_valid(view):
+			view.call("impact", at)
+		return Kernel.STOP
+	var usable: bool = collider is Node3D and collider.get("is_dead") != true \
+		and (not collider.has_method("can_take_damage") or collider.call("can_take_damage") == true)
+	if not usable:
+		passed_through += 1
+		return Kernel.SKIP
+	_strike(collider as Node3D, at, _sweep_slot)
+	return Kernel.STOP
+
+
 func _strike(enemy: Node3D, at: Vector3, slot: int) -> void:
 	var amount := _amount[slot]
+	# The kind comes from the shot's frozen context (always PASSIVE for this
+	# producer); read before _expire releases it.
+	var attack := _contexts[slot]
+	var kind: int = attack.damage_kind if attack != null else DamageSource.PASSIVE
 	_expire(slot)
 	hits_attempted += 1
 	var before := float(enemy.get("health")) if "health" in enemy else NAN
-	var killed := bool(enemy.call("take_attributed_hit", amount, DamageSource.PASSIVE))
+	var killed := bool(enemy.call("take_attributed_hit", amount, kind))
 	var after := float(enemy.get("health")) if is_instance_valid(enemy) and "health" in enemy else NAN
 	var accepted := killed or (is_finite(before) and is_finite(after) and after < before)
 	if not accepted:
@@ -370,9 +416,17 @@ func _expire(slot: int) -> void:
 	if _active[slot] == 0:
 		return
 	_active[slot] = 0
+	_release(slot)
 	expired += 1
 	if view != null and is_instance_valid(view):
 		view.call("hide_projectile", slot)
+
+
+func _release(slot: int) -> void:
+	# The slot's flight is over: its frozen context retires with it.
+	if _contexts[slot] != null:
+		_contexts[slot] = null
+		contexts_retired += 1
 
 
 func _free_slot() -> int:
@@ -850,6 +904,12 @@ func _fire(revolver: int, pick: Dictionary) -> bool:
 	_age[slot] = 0.0
 	_limit[slot] = Rules.flight_distance(rank)
 	_amount[slot] = amount
+	# This flight's own frozen metadata (see _contexts): owner id, the firing
+	# tick (ticks counts fired ticks; this one is ticks + 1), a new flight id.
+	var owner_id := player.get_instance_id() if player != null and is_instance_valid(player) else 0
+	_release(slot)
+	_contexts[slot] = AttackContext.new(AttackContext.TEAM_PLAYER, owner_id, ticks + 1, DamageSource.PASSIVE, false, false)
+	contexts_issued += 1
 	_aim_yaw[revolver] = atan2(direction.z, direction.x)
 	_aim_left[revolver] = Rules.AIM_HOLD
 	shots_fired += 1
@@ -880,6 +940,7 @@ func _play() -> void:
 func _clear_projectiles() -> void:
 	for slot in range(Rules.MAX_PROJECTILES):
 		_active[slot] = 0
+		_release(slot)
 	if view != null and is_instance_valid(view):
 		view.call("clear")
 

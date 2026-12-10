@@ -402,13 +402,32 @@ func _test_data_and_architecture() -> void:
 		check(enemy_id_comparison.search(text) == null, "%s has no enemy-id matches" % path)
 		check(not text.contains("get_nodes_in_group(") and not text.contains("get_children()"), "%s has no all-enemy scan" % path)
 	# Variants use the shared hooks instead of copying the physics loop.
+	# The raw-bit guard targets the ACTOR's own body bits only: a line-anchored
+	# bare or self. collision_layer / collision_mask assignment (incl. compound
+	# ops) or set_collision_layer/mask[_value]() call. A named query object's
+	# filter (e.g. _spit_ray.collision_mask for a PhysicsRayQueryParameters3D)
+	# is not the body's bits and stays allowed.
+	var own_bit_write := RegEx.new()
+	own_bit_write.compile("(?m)^[ \\t]*(?:self\\.)?(?:collision_(?:layer|mask)[ \\t]*[|&^+\\-]?=(?!=)"
+		+ "|set_collision_(?:layer|mask)(?:_value)?[ \\t]*\\()")
+	check(own_bit_write.search("\tcollision_mask = BODY.WORLD") != null
+		and own_bit_write.search("\t\tcollision_layer = 0") != null
+		and own_bit_write.search("\tself.collision_mask = 0") != null
+		and own_bit_write.search("\tcollision_mask |= BODY.ENEMY_PRESENT") != null
+		and own_bit_write.search("\tset_collision_layer_value(3, false)") != null,
+		"the bit guard catches bare and self. writes to the actor's own collision bits")
+	check(own_bit_write.search("\t\t_spit_ray.collision_mask = BODY.WORLD") == null
+		and own_bit_write.search("\t_params.collision_mask = WORLD_MASK") == null
+		and own_bit_write.search("\tif collision_mask == BODY.WORLD:") == null
+		and own_bit_write.search("\tvar hit := (body.collision_layer & WORLD_LAYER) != 0") == null,
+		"the bit guard allows named query-object filters and read-only comparisons")
 	for path in ["res://scripts/enemies/specialist_enemy.gd", "res://scripts/enemies/carrion_vulture.gd",
 			"res://scripts/enemies/burrowing_scorpion.gd", "res://scripts/enemies/jackal_enemy.gd",
 			"res://scripts/enemies/dune_abomination.gd", "res://scripts/enemies/thirsting_saint.gd",
 			"res://scripts/enemies/bloated_enemy.gd", "res://scripts/enemies/scarab_enemy.gd"]:
 		var text := FileAccess.get_file_as_string(path)
 		check(not text.contains("func _physics_process") and not text.contains("move_and_slide(")
-			and not text.contains("collision_mask =") and not text.contains("collision_layer ="),
+			and own_bit_write.search(text) == null,
 			"%s overrides hooks, not the physics step or raw collision bits" % path.get_file())
 	for pair in [["res://scripts/enemies/carrion_vulture.gd", "func is_grounded"],
 			["res://scripts/enemies/burrowing_scorpion.gd", "func is_grounded"],

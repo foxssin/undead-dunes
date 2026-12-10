@@ -1,5 +1,18 @@
-extends Node3D
+extends "res://scripts/combat/projectile_attack_3d.gd"
 
+# PROJECTILE FOUNDATION (package 3c): this script extends the thin
+# ProjectileAttack3D parent (scripts/combat/projectile_attack_3d.gd), which
+# owns speed / lifetime / direction (same names, same exports, same
+# defaults), the frozen AttackContext and THE one flight step
+# (step_flight: lifetime, straight segment, resolve, commit). This bullet only
+# answers the hooks: _resolve_segment (the sweep below, through the shared
+# ProjectileKernel) and _on_range_end (Shrapnel range-end shard). Every rule
+# described below is unchanged: same mask, exclusions, hit ids, MAX_TOTAL_HITS,
+# MAX_SWEEPS_PER_STEP (an exhausted sweep still commits the motion), Pierce
+# BEFORE Ricochet, crit / execute / falloff through AttackPayload.hit_damage,
+# Powder Mark before damage, impact / shrapnel sharing, pixel reports and the
+# Crossfire instant resolution (the SAME visitor logic on a `reach` segment).
+#
 # Bullets travel at a fixed speed and are removed after a short lifetime.
 # This also cleans up shots that never hit an enemy.
 # speed is measured in world units per second; lifetime is in seconds.
@@ -91,8 +104,7 @@ extends Node3D
 # starts the next one there. Presentation / diagnostics only (the Crossfire
 # tracers follow these legs instead of one false line from the muzzle to the
 # final end); nothing in the sweep reads it.
-@export var speed: float = 32.0
-@export var lifetime: float = 2.0
+# speed (32.0) and lifetime (2.0) are the parent's exports (see the top).
 
 # Capture damage at firing time: upgrading a weapon changes future shots,
 # not bullets that are already travelling through the arena. Only used as a
@@ -111,6 +123,9 @@ const HOT_TRAIL_LIFETIME := 0.24
 # Height of the firing plane above the shooter's feet (Player fires from
 # global_position + UP * 0.9); a shard looks for the floor this far below.
 const SHOT_HEIGHT := 0.9
+# Ray mask of a bullet: WORLD (1) | ENEMY_HIT (4); the player layer (2) is
+# never part of it.
+const SHOT_MASK := 1 | 4
 const DamageSource := preload("res://scripts/combat/damage_source.gd")
 const GunslingerArt := preload("res://scripts/presentation/gunslinger_pixel_art.gd")
 const ScatterArt := preload("res://scripts/presentation/scattergunner_pixel_art.gd")
@@ -125,10 +140,9 @@ static var _dragon_trail: ParticleProcessMaterial
 const SHELL_COLOR := Color(1.0, 0.45, 0.08, 0.6)
 const DRAGON_TRAIL_LIFETIME := 0.3
 
-# CombatController assigns a normalized horizontal direction before spawning.
-# Normalized means length 1: multiplying it by speed produces the same
-# travel speed in every direction, including diagonal directions.
-var direction := Vector3.FORWARD
+# CombatController assigns a normalized horizontal direction (the parent's
+# `direction`) before spawning. Normalized means length 1: multiplying it by
+# speed produces the same travel speed in every direction.
 
 # Snapshot of the attack (see scripts/upgrades/attack_payload.gd).
 var payload: AttackPayload
@@ -177,13 +191,23 @@ var carried := false
 # The straight legs resolve_instant really flew, as point PAIRS: [start 0,
 # end 0, start 1, end 1 ...] (see INSTANT LEGS). Empty for every other bullet.
 var instant_legs := PackedVector3Array()
+# resolve_instant scratch (the visitor's view of the current leg; members
+# because a visitor cannot write the caller's locals).
+var _instant_end := Vector3.ZERO
+var _leg_redirected := false
+var _leg_stopped := false
+var _instant_contacts: int = 0
 
 
-func configure(snapshot: AttackPayload, is_critical: bool) -> void:
+func configure(snapshot: AttackPayload, is_critical: bool, source_id: int = 0) -> void:
 	# Called by CombatController BEFORE add_child(), so the first physics step
-	# already uses the snapshot values.
+	# already uses the snapshot values. The frozen AttackContext names the
+	# PLAYER team, the trigger's attack id and the PROJECTILE kind; it is
+	# metadata only (never interceptable, never a damage formula).
 	payload = snapshot
 	critical = is_critical
+	context = AttackContext.new(AttackContext.TEAM_PLAYER, source_id, snapshot.attack_id if snapshot != null else 0,
+		DamageSource.PROJECTILE, false, false)
 	if snapshot == null:
 		return
 	speed = snapshot.projectile_speed
@@ -370,80 +394,65 @@ func _mark_redirected() -> void:
 		_set_trail(shared_gold_trail())
 
 
-func _physics_process(delta: float) -> void:
-	# Count down using elapsed seconds instead of a number of frames.
-	# Return immediately when expired so the bullet cannot hit afterward.
-	lifetime -= delta
-	if lifetime <= 0.0:
-		# Range end: a selected pellet leaves its shard where it stopped.
-		_drop_shrapnel(global_position)
-		queue_free()
-		return
+func _on_range_end() -> void:
+	# ProjectileAttack3D hook: the lifetime ran out (checked before any motion,
+	# so the bullet cannot hit afterwards). Range end: a selected pellet leaves
+	# its shard where it stopped.
+	_drop_shrapnel(global_position)
+	queue_free()
 
-	# Sweep the entire movement segment instead of checking only the end.
-	# A fast bullet can otherwise jump through an enemy between frames.
-	# Layer 1 is the environment and layer 3 is the enemy layer (value 4).
-	# The player uses layer 2 and is therefore excluded from this query.
-	# The bullet is a Node3D with a visible mesh, not a physics body;
-	# this ray query is what detects collisions during its movement.
-	var from := global_position
-	var next_position := global_position + direction * speed * delta
-	var space := get_world_3d().direct_space_state
 
-	# A pierced enemy does not stop the sweep: the rest of this step's
-	# segment is checked again from the impact point, with every enemy hit so
-	# far excluded. Corpses still present in this physics snapshot are also
-	# excluded and the sweep repeats, rather than wasting the bullet.
-	var sweeps := 0
-	while sweeps < MAX_SWEEPS_PER_STEP:
-		sweeps += 1
-		# Collision masks use bit values rather than layer numbers:
-		# layer 1 = 1, layer 2 = 2, layer 3 = 4. Bitwise OR combines 1 and 4
-		# into a mask that detects the environment and enemies only.
-		var query := PhysicsRayQueryParameters3D.create(from, next_position, 1 | 4)
-		# Also detect a collider if the ray starts inside its shape, for example
-		# when firing while very close to an enemy.
-		query.hit_from_inside = true
-		query.exclude = _excluded
-		var hit := space.intersect_ray(query)
-		if hit.is_empty():
-			break
-		var collider := hit["collider"] as Node
-		if collider == null or _hit_ids.has(collider.get_instance_id()) \
-				or (collider.has_method("can_take_damage") and not collider.can_take_damage()):
-			_excluded.append(hit["rid"])
-			continue
-		# Enemies provide take_hit(); ordinary environment bodies do not.
-		# This keeps the bullet independent of a specific enemy script type.
-		# A wall stops the bullet without receiving damage (no wall bounces).
-		if not collider.has_method("take_hit"):
-			# A wall contact never leaves a shard (Shrapnel Charge).
-			_shrapnel_pending = false
-			queue_free()
-			return
-		var impact: Vector3 = hit["position"]
-		_strike(collider)
-		# Pixel accent of this REAL contact (reduced when the bullet pierces on).
-		_report_pixel(&"on_pixel_contact", impact, pierce_left > 0 and hit_count < MAX_TOTAL_HITS)
-		# First enemy contact: a selected pellet drops its one shard here;
-		# later pierces/ricochets of the same pellet never drop another.
-		_drop_shrapnel(impact)
-		_excluded.append(hit["rid"])
-		if hit_count >= MAX_TOTAL_HITS:
-			queue_free()
-			return
-		if pierce_left > 0:
-			pierce_left -= 1
-			chain_scale *= payload.pierce_damage_keep
-			from = impact
-			continue
-		if ricochet_left > 0 and _ricochet_from(impact):
-			return
-		# Budgets spent: this impact consumes the projectile.
+func _resolve_segment(from: Vector3, to: Vector3) -> bool:
+	# ProjectileAttack3D hook: sweep the entire movement segment instead of
+	# checking only the end (a fast bullet could otherwise jump through an
+	# enemy between frames). The mask is WORLD (1) | ENEMY_HIT (4); the player
+	# layer (2) is never part of it. The bullet is a Node3D with a visible
+	# mesh, not a physics body; this ray sweep is what detects collisions.
+	# A pierced enemy does not stop the sweep: the rest of this step's segment
+	# is checked again from the impact point (CONTINUE), with every enemy hit
+	# so far excluded. Corpses still present in this physics snapshot are
+	# also excluded and the sweep repeats (SKIP), rather than wasting the
+	# bullet. With no (further) collision, or once the sweep bound is spent,
+	# the movement is committed (true).
+	var outcome := sweep_segment(from, to, SHOT_MASK, _excluded, MAX_SWEEPS_PER_STEP, _visit_flight)
+	return outcome.x != Kernel.STOPPED
+
+
+func _visit_flight(hit: Dictionary) -> int:
+	# One ray contact of an ordinary flight step (see _resolve_segment).
+	var collider := hit["collider"] as Node
+	if collider == null or _hit_ids.has(collider.get_instance_id()) \
+			or (collider.has_method("can_take_damage") and not collider.can_take_damage()):
+		return Kernel.SKIP
+	# Enemies provide take_hit(); ordinary environment bodies do not. This
+	# keeps the bullet independent of a specific enemy script type. A wall
+	# stops the bullet without receiving damage (no wall bounces).
+	if not collider.has_method("take_hit"):
+		# A wall contact never leaves a shard (Shrapnel Charge).
+		_shrapnel_pending = false
 		queue_free()
-		return
-	# With no (further) collision, commit the movement calculated at the start.
-	global_position = next_position
+		return Kernel.STOP
+	var impact: Vector3 = hit["position"]
+	_strike(collider)
+	# Pixel accent of this REAL contact (reduced when the bullet pierces on).
+	_report_pixel(&"on_pixel_contact", impact, pierce_left > 0 and hit_count < MAX_TOTAL_HITS)
+	# First enemy contact: a selected pellet drops its one shard here; later
+	# pierces/ricochets of the same pellet never drop another.
+	_drop_shrapnel(impact)
+	_excluded.append(hit["rid"])
+	if hit_count >= MAX_TOTAL_HITS:
+		queue_free()
+		return Kernel.STOP
+	if pierce_left > 0:
+		# PIERCE BEFORE RICOCHET: the pierce budget is always spent first.
+		pierce_left -= 1
+		chain_scale *= payload.pierce_damage_keep
+		return Kernel.CONTINUE
+	if ricochet_left > 0 and _ricochet_from(impact):
+		return Kernel.STOP
+	# Budgets spent: this impact consumes the projectile.
+	queue_free()
+	return Kernel.STOP
 
 
 func resolve_instant(reach: float) -> Vector3:
@@ -454,80 +463,76 @@ func resolve_instant(reach: float) -> Vector3:
 	# SHRAPNEL: a selected pellet still drops its one shard at its first enemy
 	# contact; without any contact (and without a wall) the shard lands where
 	# the ORDINARY pellet's range would have ended.
-	var end := global_position
+	# Each leg is the SAME kernel sweep as an ordinary step (_visit_instant is
+	# _visit_flight with the leg bookkeeping instead of freeing the node).
 	if instant or not is_inside_tree() or is_queued_for_deletion() or not is_finite(reach) or reach <= 0.0:
-		return end
+		return global_position
 	instant = true
 	instant_legs.clear()
 	# The whole path is resolved here: this node never takes an ordinary
 	# flight step afterwards (it is freed at the end of the frame).
 	set_physics_process(false)
 	var ordinary_end := global_position + direction * maxf(speed * lifetime, 0.0)
-	var space := get_world_3d().direct_space_state
 	var from := global_position
 	var legs := 0
-	var contacts := 0
+	_instant_end = global_position
+	_instant_contacts = 0
 	# One leg per straight flight; a real ricochet starts the next leg.
 	while legs <= MAX_TOTAL_HITS:
 		legs += 1
 		var leg_start := from
 		var target := from + direction * reach
-		var redirected_now := false
-		var stopped := false
-		var sweeps := 0
-		while sweeps < MAX_SWEEPS_PER_STEP:
-			sweeps += 1
-			var query := PhysicsRayQueryParameters3D.create(from, target, 1 | 4)
-			query.hit_from_inside = true
-			query.exclude = _excluded
-			var hit := space.intersect_ray(query)
-			if hit.is_empty():
-				break
-			var collider := hit["collider"] as Node
-			if collider == null or _hit_ids.has(collider.get_instance_id()) \
-					or (collider.has_method("can_take_damage") and not collider.can_take_damage()):
-				_excluded.append(hit["rid"])
-				continue
-			var impact: Vector3 = hit["position"]
-			end = impact
-			if not collider.has_method("take_hit"):
-				# A wall stops the bullet (and never leaves a shard).
-				_shrapnel_pending = false
-				stopped = true
-				break
-			_strike(collider)
-			contacts += 1
-			_report_pixel(&"on_pixel_contact", impact, pierce_left > 0 and hit_count < MAX_TOTAL_HITS)
-			_drop_shrapnel(impact)
-			_excluded.append(hit["rid"])
-			if hit_count >= MAX_TOTAL_HITS:
-				stopped = true
-				break
-			if pierce_left > 0:
-				pierce_left -= 1
-				chain_scale *= payload.pierce_damage_keep
-				from = impact
-				continue
-			if ricochet_left > 0 and _ricochet_from(impact):
-				from = global_position
-				redirected_now = true
-				break
-			stopped = true
-			break
-		if redirected_now:
-			# This leg really ended at the impact that redirected the bullet.
-			_record_instant_leg(leg_start, end)
+		_leg_redirected = false
+		_leg_stopped = false
+		sweep_segment(from, target, SHOT_MASK, _excluded, MAX_SWEEPS_PER_STEP, _visit_instant)
+		if _leg_redirected:
+			# This leg really ended at the impact that redirected the bullet;
+			# the next leg starts where the ricochet placed it.
+			from = global_position
+			_record_instant_leg(leg_start, _instant_end)
 			continue
-		if not stopped:
+		if not _leg_stopped:
 			# Nothing (more) on the line: the path leaves the live world.
-			end = target
-			if contacts == 0 and legs == 1:
+			_instant_end = target
+			if _instant_contacts == 0 and legs == 1:
 				_drop_shrapnel(ordinary_end)
-		_record_instant_leg(leg_start, end)
+		_record_instant_leg(leg_start, _instant_end)
 		break
 	_shrapnel_pending = false
 	queue_free()
-	return end
+	return _instant_end
+
+
+func _visit_instant(hit: Dictionary) -> int:
+	# One ray contact of an instant leg (see resolve_instant).
+	var collider := hit["collider"] as Node
+	if collider == null or _hit_ids.has(collider.get_instance_id()) \
+			or (collider.has_method("can_take_damage") and not collider.can_take_damage()):
+		return Kernel.SKIP
+	var impact: Vector3 = hit["position"]
+	_instant_end = impact
+	if not collider.has_method("take_hit"):
+		# A wall stops the bullet (and never leaves a shard).
+		_shrapnel_pending = false
+		_leg_stopped = true
+		return Kernel.STOP
+	_strike(collider)
+	_instant_contacts += 1
+	_report_pixel(&"on_pixel_contact", impact, pierce_left > 0 and hit_count < MAX_TOTAL_HITS)
+	_drop_shrapnel(impact)
+	_excluded.append(hit["rid"])
+	if hit_count >= MAX_TOTAL_HITS:
+		_leg_stopped = true
+		return Kernel.STOP
+	if pierce_left > 0:
+		pierce_left -= 1
+		chain_scale *= payload.pierce_damage_keep
+		return Kernel.CONTINUE
+	if ricochet_left > 0 and _ricochet_from(impact):
+		_leg_redirected = true
+		return Kernel.STOP
+	_leg_stopped = true
+	return Kernel.STOP
 
 
 func carry_to(target: Node3D, carried_direction: Vector3, point: Vector3) -> bool:

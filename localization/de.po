@@ -3838,3 +3838,33 @@ msgstr "Keine Zielsuche, kein Durchschlag, kein Abpraller; Wände stoppen die Sc
 
 msgid "Base form: {revolvers} revolvers on a {radius} m orbit share one shot every {seconds} s at the nearest visible enemy within {range} m, {damage} damage per hit; walls block them. The same for every character; level-ups add up to {ranks} run ranks."
 msgstr "Grundform: {revolvers} Revolver auf einer Kreisbahn von {radius} m teilen sich einen Schuss alle {seconds} s auf den nächsten sichtbaren Gegner innerhalb von {range} m, {damage} Schaden pro Treffer; Wände blockieren sie. Für jede Figur gleich; Stufenaufstiege geben bis zu {ranks} Laufränge."
+
+msgid "Scrap Guardians"
+msgstr "Schrottwächter"
+
+msgid "Two scrap shields circle you and block an enemy projectile when charged; they recharge over time and deal no damage. Works for every character once equipped; level-ups can improve it."
+msgstr "Zwei Schrottschilde kreisen um dich und blocken geladen ein gegnerisches Geschoss; sie laden mit der Zeit nach und verursachen keinen Schaden. Wirkt für jede Figur, sobald ausgerüstet; Stufenaufstiege können sie verbessern."
+
+msgid "SCRAP GUARDIANS"
+msgstr "SCHROTTWÄCHTER"
+
+msgid "Improve your equipped Scrap Guardians: a faster recharge, a third shield, then a second stored charge."
+msgstr "Verbessere deine ausgerüsteten Schrottwächter: schnelleres Nachladen, ein dritter Schild, dann eine zweite gespeicherte Ladung."
+
+msgid "Recharge: one charge every {before} -> {after}"
+msgstr "Nachladen: eine Ladung alle {before} -> {after}"
+
+msgid "Shields: {before} -> {after}, sharing the same charges"
+msgstr "Schilde: {before} -> {after}, mit denselben Ladungen"
+
+msgid "Stored charges: {before} -> {after}, still one per {seconds}"
+msgstr "Gespeicherte Ladungen: {before} -> {after}, weiterhin eine pro {seconds}"
+
+msgid "The new charge must recharge first"
+msgstr "Die neue Ladung muss erst nachladen"
+
+msgid "Blocks enemy projectiles only; no damage, no reflection"
+msgstr "Blockt nur gegnerische Geschosse; kein Schaden, keine Reflexion"
+
+msgid "Base form: {shields} scrap shields on a {radius} m orbit share {charges} block charge; each block removes one enemy projectile, one charge returns every {seconds} s. No damage or reflection. The same for every character; level-ups add up to {ranks} run ranks."
+msgstr "Grundform: {shields} Schrottschilde auf einer Kreisbahn von {radius} m teilen sich {charges} Blockladung; jeder Block entfernt ein gegnerisches Geschoss, eine Ladung kehrt alle {seconds} s zurück. Kein Schaden, keine Reflexion. Für jede Figur gleich; Stufenaufstiege geben bis zu {ranks} Laufränge."

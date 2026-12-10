@@ -69,6 +69,7 @@ const ShrapnelFieldScript := preload("res://scripts/combat/shrapnel_field.gd")
 const BloodTrailScript := preload("res://scripts/combat/blood_trail.gd")
 const WardenRules := preload("res://scripts/passives/warden_blades_rules.gd")
 const SentinelRules := preload("res://scripts/passives/sentinel_revolvers_rules.gd")
+const ScrapRules := preload("res://scripts/passives/scrap_guardians_rules.gd")
 
 const GOOD := ChoiceCard.TONE_GOOD
 const BAD := ChoiceCard.TONE_BAD
@@ -262,6 +263,8 @@ static func passive_rows(passive_id: StringName, rank: int) -> Array:
 	var rows: Array = []
 	if passive_id == SentinelRules.ID:
 		return sentinel_rows(rank)
+	if passive_id == ScrapRules.ID:
+		return scrap_rows(rank)
 	if passive_id != WardenRules.ID:
 		return rows
 	var before := WardenRules.rank_effect(rank)
@@ -312,6 +315,30 @@ static func sentinel_rows(rank: int) -> Array:
 			rows.append(_row(&"sentinel_targets", CONDITION, LocText.translate("Same total damage per tick; prefers two different targets")))
 	rows.append(_row(&"sentinel_rules", CONDITION, LocText.translate("No homing, pierce or ricochet; walls stop the shots")))
 	rows.append(_row(&"sentinel_parity", NEUTRAL, LocText.translate("Same for every character: weapon, crit and bleed bonuses do not apply")))
+	return rows
+
+
+static func scrap_rows(rank: int) -> Array:
+	# The NEXT Scrap Guardians run rank, from ScrapGuardiansRules (the same
+	# numbers the PassiveController uses). Cumulative ranks.
+	var rows: Array = []
+	var before := ScrapRules.rank_effect(rank)
+	var after := ScrapRules.rank_effect(rank + 1)
+	match rank + 1:
+		1:
+			rows.append(_row(&"scrap_recharge", GOOD, LocText.tr_format("Recharge: one charge every {before} -> {after}",
+				{"before": seconds_text(float(before["recharge"])), "after": seconds_text(float(after["recharge"]))}),
+				before["recharge"], after["recharge"], true))
+		2:
+			rows.append(_row(&"scrap_shields", GOOD, LocText.tr_format("Shields: {before} -> {after}, sharing the same charges",
+				{"before": int(before["shields"]), "after": int(after["shields"])}), before["shields"], after["shields"], true))
+		3:
+			rows.append(_row(&"scrap_capacity", GOOD, LocText.tr_format("Stored charges: {before} -> {after}, still one per {seconds}",
+				{"before": int(before["capacity"]), "after": int(after["capacity"]),
+					"seconds": seconds_text(float(after["recharge"]))}), before["capacity"], after["capacity"], true))
+			rows.append(_row(&"scrap_no_refill", CONDITION, LocText.translate("The new charge must recharge first")))
+	rows.append(_row(&"scrap_rules", CONDITION, LocText.translate("Blocks enemy projectiles only; no damage, no reflection")))
+	rows.append(_row(&"scrap_parity", NEUTRAL, LocText.translate("Same for every character: weapon, crit and bleed bonuses do not apply")))
 	return rows
 
 

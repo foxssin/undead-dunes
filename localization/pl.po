@@ -3838,3 +3838,33 @@ msgstr "Bez naprowadzania, przebicia i rykoszetów; ściany zatrzymują strzały
 
 msgid "Base form: {revolvers} revolvers on a {radius} m orbit share one shot every {seconds} s at the nearest visible enemy within {range} m, {damage} damage per hit; walls block them. The same for every character; level-ups add up to {ranks} run ranks."
 msgstr "Forma podstawowa: {revolvers} rewolwery na orbicie {radius} m dzielą jeden strzał co {seconds} s w najbliższego widocznego wroga w zasięgu {range} m, {damage} obrażeń na trafienie; ściany je blokują. Tak samo dla każdej postaci; awanse dają do {ranks} rang w rozgrywce."
+
+msgid "Scrap Guardians"
+msgstr "Złomowi Strażnicy"
+
+msgid "Two scrap shields circle you and block an enemy projectile when charged; they recharge over time and deal no damage. Works for every character once equipped; level-ups can improve it."
+msgstr "Dwie złomowe tarcze krążą wokół ciebie i, gdy są naładowane, blokują wrogi pocisk; ładują się z czasem i nie zadają obrażeń. Działa dla każdej postaci po wyposażeniu; awanse mogą je ulepszyć."
+
+msgid "SCRAP GUARDIANS"
+msgstr "ZŁOMOWI STRAŻNICY"
+
+msgid "Improve your equipped Scrap Guardians: a faster recharge, a third shield, then a second stored charge."
+msgstr "Ulepsz wyposażonych Złomowych Strażników: szybsze ładowanie, trzecia tarcza, potem drugi zapasowy ładunek."
+
+msgid "Recharge: one charge every {before} -> {after}"
+msgstr "Ładowanie: jeden ładunek co {before} -> {after}"
+
+msgid "Shields: {before} -> {after}, sharing the same charges"
+msgstr "Tarcze: {before} -> {after}, ze wspólnymi ładunkami"
+
+msgid "Stored charges: {before} -> {after}, still one per {seconds}"
+msgstr "Zapasowe ładunki: {before} -> {after}, nadal jeden co {seconds}"
+
+msgid "The new charge must recharge first"
+msgstr "Nowy ładunek musi się najpierw naładować"
+
+msgid "Blocks enemy projectiles only; no damage, no reflection"
+msgstr "Blokuje tylko wrogie pociski; bez obrażeń, bez odbicia"
+
+msgid "Base form: {shields} scrap shields on a {radius} m orbit share {charges} block charge; each block removes one enemy projectile, one charge returns every {seconds} s. No damage or reflection. The same for every character; level-ups add up to {ranks} run ranks."
+msgstr "Forma podstawowa: {shields} złomowe tarcze na orbicie {radius} m dzielą {charges} ładunek blokady; każda blokada usuwa jeden wrogi pocisk, jeden ładunek wraca co {seconds} s. Bez obrażeń i odbicia. Tak samo dla każdej postaci; awanse dają do {ranks} rang w rozgrywce."

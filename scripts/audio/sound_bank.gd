@@ -331,6 +331,45 @@ const SFX := {
 			{"wave": "pulse", "duty": 0.25, "note": 88, "at": 0.03, "len": 0.08, "vol": 0.12, "vib_rate": 12.0, "vib_depth": 0.01, "attack": 0.004, "release": 0.05},
 		],
 	},
+	&"scrap_block": {
+		# SCRAP GUARDIANS (package 3c, scripts/passives/): ONE metallic clang per
+		# real block (never per query, shield or recharge). A bright detuned
+		# pulse pair (struck sheet metal), a short noise scrape and a light
+		# falling triangle body. Its own one-voice group with a short floor;
+		# steal_pool false: it only takes a FREE voice and never evicts a
+		# weapon, UI or warning voice. Original synthesized material.
+		"volume_db": -15.0, "pitch_jitter": 0.04, "group": &"scrap_guard", "max_voices": 1,
+		"min_interval": 0.08, "steal": false, "priority": 1, "steal_pool": false, "gameplay": true,
+		"layers": [
+			{"wave": "pulse", "duty": 0.125, "f0": 1960.0, "f1": 1720.0, "len": 0.16, "vol": 0.3, "decay": 18.0, "attack": 0.001},
+			{"wave": "pulse", "duty": 0.25, "f0": 2470.0, "f1": 2300.0, "len": 0.12, "vol": 0.2, "decay": 22.0, "attack": 0.001},
+			{"wave": "noise", "f0": 22050.0, "lp0": 7000.0, "lp1": 2200.0, "len": 0.05, "vol": 0.35, "decay": 60.0, "attack": 0.001, "seed": 0x5C4A},
+			{"wave": "triangle", "f0": 420.0, "f1": 260.0, "len": 0.09, "vol": 0.35, "attack": 0.002, "release": 0.04},
+		],
+	},
+	&"bloated_spit_charge": {
+		# BLOATED POISON SPIT (package 3c): ONE wet, rising gurgle when a
+		# warning starts (never per frame). Bubbly low-passed noise swelling
+		# under a slow upward triangle. Its own one-voice group (at most two
+		# warnings run at once anyway); an enemy-priority sound that only takes
+		# a FREE voice. Original synthesized material.
+		"volume_db": -14.0, "pitch_jitter": 0.06, "group": &"bloated_spit_charge", "max_voices": 1,
+		"min_interval": 0.3, "steal": false, "priority": 0, "steal_pool": false, "gameplay": true,
+		"layers": [
+			{"wave": "noise", "f0": 22050.0, "lp0": 400.0, "lp1": 1400.0, "len": 0.55, "vol": 0.5, "attack": 0.12, "release": 0.12, "seed": 0x6B1E},
+			{"wave": "triangle", "f0": 140.0, "f1": 260.0, "len": 0.55, "vol": 0.45, "attack": 0.08, "vib_rate": 11.0, "vib_depth": 0.05, "release": 0.1},
+		],
+	},
+	&"bloated_spit": {
+		# BLOATED POISON SPIT (package 3c): ONE short wet "ptoo" when the spit
+		# really leaves the belly (a refused launch plays nothing).
+		"volume_db": -13.0, "pitch_jitter": 0.06, "group": &"bloated_spit", "max_voices": 1,
+		"min_interval": 0.2, "steal": false, "priority": 0, "steal_pool": false, "gameplay": true,
+		"layers": [
+			{"wave": "noise", "f0": 22050.0, "lp0": 2600.0, "lp1": 700.0, "len": 0.12, "vol": 0.55, "decay": 24.0, "attack": 0.003, "seed": 0x6B1F},
+			{"wave": "triangle", "f0": 320.0, "f1": 120.0, "len": 0.14, "vol": 0.5, "attack": 0.002, "release": 0.05},
+		],
+	},
 	&"saber_swing": {
 		# Filtered noise whose cutoff rises: an airy "whoosh", not a gunshot.
 		"volume_db": -9.0, "pitch_jitter": 0.08, "group": &"melee", "max_voices": 2,

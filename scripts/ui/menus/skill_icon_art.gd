@@ -7,8 +7,8 @@ extends RefCounted
 # 4x. No downloaded or external asset; presentation only (never an id).
 #
 # Palette: sand S, bronze B, dark D, teal (Reaper / spectral) T, pale P,
-# rust R, green G, azure A (Sentinel Revolvers). Unknown ids fall back to
-# "node".
+# rust R, green G, azure A (Sentinel Revolvers), metal M (Scrap Guardians).
+# Unknown ids fall back to "node".
 # ---------------------------------------------------------------------------
 
 const SIZE := 12
@@ -18,6 +18,8 @@ const COLORS := {
 	"G": Color(0.62, 0.92, 0.55),
 	# Azure: the Sentinel Revolvers' spectral player colour (package 3b).
 	"A": Color(0.42, 0.74, 1.0),
+	# Metal: the Scrap Guardians' rustic silver plate (package 3c).
+	"M": Color(0.76, 0.78, 0.8),
 }
 const MAPS := {
 	&"weapon_damage": [
@@ -43,6 +45,10 @@ const MAPS := {
 	&"sentinel_revolvers": [
 		"....AAAA....", "..AA....AA..", ".A........A.", "A.SSSSSSSSPA", "A.SBBBBBBBPA", "A.SSSBS....A",
 		"A.DDSB.....A", ".ADD......A.", ".ADD.....A..", "..AA...AA...", "....AAA.....", "............",
+	],
+	&"scrap_guardians": [
+		"..BBBBBBBB..", ".BMMMPMMMMB.", ".BMPMMMDMMB.", ".BMMMMMMMMB.", ".BBBDBBDBBB.", ".BMMMMDMMMB.",
+		"..BMMMMMMB..", "..BMPMMMMB..", "...BMMMMB...", "....BMMB....", "S....BB....S", ".S........S.",
 	],
 	&"cure_capacity": [
 		"....BBBB....", ".....SS.....", ".....SS.....", "....SSSS....", "...SGGGGS...", "..SGGGGGGS..",

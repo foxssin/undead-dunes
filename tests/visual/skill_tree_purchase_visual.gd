@@ -283,13 +283,22 @@ func _trees_scenario(dimensions: Vector2i, locale: String) -> void:
 		await frames(4)
 		var who := "%s %s" % [tag, character_id]
 		check(String(dialog.character_id) == String(character_id), "%s: the tab shows its tree" % who)
-		# CHANGED CONTRACT (package 3b): the Gunslinger tree also sells a passive
-		# (Sentinel Revolvers), so only the Scattergunner keeps 5 nodes / 2 edges.
-		var has_passive := character_id != &"scattergunner"
-		check((dialog.node_order as Array).size() == (6 if has_passive else 5),
-			"%s: %d nodes" % [who, 6 if has_passive else 5])
-		check((dialog._edges as Array).size() == (3 if has_passive else 2),
-			"%s: connectors only for real prerequisites" % who)
+		# CHANGED CONTRACT (package 3b: Sentinel Revolvers on the Gunslinger
+		# tree; package 3c: Scrap Guardians on the Scattergunner tree): every
+		# tree now sells one passive, so all three show 6 nodes / 3 connectors
+		# (the passive's own Walking Speed I prerequisite is the third edge).
+		check((dialog.node_order as Array).size() == 6, "%s: 6 nodes" % who)
+		check((dialog._edges as Array).size() == 3, "%s: connectors only for real prerequisites" % who)
+		if character_id == &"scattergunner":
+			var order_ids: Array[String] = []
+			for item: Variant in dialog.node_order:
+				order_ids.append(String(item))
+			var scrap_edge := false
+			for edge: Array in dialog._edges:
+				scrap_edge = scrap_edge or (String(edge[0]) == "scattergunner.walk_speed"
+					and String(edge[1]) == "scattergunner.passive.scrap_guardians")
+			check(order_ids.has("scattergunner.passive.scrap_guardians") and scrap_edge,
+				"%s: the Scrap Guardians node is drawn, gated only by Walking Speed I" % who)
 		var reaper_edges_ok := true
 		for edge: Array in dialog._edges:
 			reaper_edges_ok = reaper_edges_ok and not String(edge[0]).contains("ultimate") and not String(edge[0]).contains("passive")

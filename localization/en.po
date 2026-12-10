@@ -4057,3 +4057,34 @@ msgstr "No homing, pierce or ricochet; walls stop the shots"
 
 msgid "Base form: {revolvers} revolvers on a {radius} m orbit share one shot every {seconds} s at the nearest visible enemy within {range} m, {damage} damage per hit; walls block them. The same for every character; level-ups add up to {ranks} run ranks."
 msgstr "Base form: {revolvers} revolvers on a {radius} m orbit share one shot every {seconds} s at the nearest visible enemy within {range} m, {damage} damage per hit; walls block them. The same for every character; level-ups add up to {ranks} run ranks."
+
+#. Package 3c: Scrap Guardians (passive, upgrade card, Skill Tree detail).
+msgid "Scrap Guardians"
+msgstr "Scrap Guardians"
+
+msgid "Two scrap shields circle you and block an enemy projectile when charged; they recharge over time and deal no damage. Works for every character once equipped; level-ups can improve it."
+msgstr "Two scrap shields circle you and block an enemy projectile when charged; they recharge over time and deal no damage. Works for every character once equipped; level-ups can improve it."
+
+msgid "SCRAP GUARDIANS"
+msgstr "SCRAP GUARDIANS"
+
+msgid "Improve your equipped Scrap Guardians: a faster recharge, a third shield, then a second stored charge."
+msgstr "Improve your equipped Scrap Guardians: a faster recharge, a third shield, then a second stored charge."
+
+msgid "Recharge: one charge every {before} -> {after}"
+msgstr "Recharge: one charge every {before} -> {after}"
+
+msgid "Shields: {before} -> {after}, sharing the same charges"
+msgstr "Shields: {before} -> {after}, sharing the same charges"
+
+msgid "Stored charges: {before} -> {after}, still one per {seconds}"
+msgstr "Stored charges: {before} -> {after}, still one per {seconds}"
+
+msgid "The new charge must recharge first"
+msgstr "The new charge must recharge first"
+
+msgid "Blocks enemy projectiles only; no damage, no reflection"
+msgstr "Blocks enemy projectiles only; no damage, no reflection"
+
+msgid "Base form: {shields} scrap shields on a {radius} m orbit share {charges} block charge; each block removes one enemy projectile, one charge returns every {seconds} s. No damage or reflection. The same for every character; level-ups add up to {ranks} run ranks."
+msgstr "Base form: {shields} scrap shields on a {radius} m orbit share {charges} block charge; each block removes one enemy projectile, one charge returns every {seconds} s. No damage or reflection. The same for every character; level-ups add up to {ranks} run ranks."

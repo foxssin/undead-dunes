@@ -85,6 +85,8 @@ const PASSIVE_DEFINITIONS := [
 	preload("res://data/upgrades/warden_blades.tres"),
 	# Package 3b (appended).
 	preload("res://data/upgrades/sentinel_revolvers.tres"),
+	# Package 3c (appended).
+	preload("res://data/upgrades/scrap_guardians.tres"),
 ]
 
 

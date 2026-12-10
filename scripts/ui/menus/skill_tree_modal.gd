@@ -67,6 +67,7 @@ const UltimateCatalog := preload("res://scripts/ultimates/ultimate_catalog.gd")
 const PassiveCatalog := preload("res://scripts/progression/passives/passive_catalog.gd")
 const WardenRules := preload("res://scripts/passives/warden_blades_rules.gd")
 const SentinelRules := preload("res://scripts/passives/sentinel_revolvers_rules.gd")
+const ScrapRules := preload("res://scripts/passives/scrap_guardians_rules.gd")
 const IconArt := preload("res://scripts/ui/menus/skill_icon_art.gd")
 const Style := preload("res://scripts/ui/menus/skill_tree_style.gd")
 const PurchaseModal := preload("res://scripts/ui/menus/skill_purchase_modal.gd")
@@ -1352,7 +1353,17 @@ func _detail_effect_text(node_view: Dictionary, kind: StringName) -> String:
 		text += "\n" + warden_numbers_text()
 	elif kind == TreeCatalog.KIND_PASSIVE and StringName(node_view.get("passive", &"")) == SentinelRules.ID:
 		text += "\n" + sentinel_numbers_text()
+	elif kind == TreeCatalog.KIND_PASSIVE and StringName(node_view.get("passive", &"")) == ScrapRules.ID:
+		text += "\n" + scrap_numbers_text()
 	return text
+
+
+static func scrap_numbers_text() -> String:
+	# The base form's exact numbers (ScrapGuardiansRules), localized decimals.
+	return LocText.tr_format("Base form: {shields} scrap shields on a {radius} m orbit share {charges} block charge; each block removes one enemy projectile, one charge returns every {seconds} s. No damage or reflection. The same for every character; level-ups add up to {ranks} run ranks.",
+		{"shields": ScrapRules.BASE_SHIELDS, "radius": LocText.format_number(ScrapRules.ORBIT_RADIUS, 1, 1),
+			"charges": ScrapRules.BASE_CAPACITY, "seconds": LocText.format_number(ScrapRules.BASE_RECHARGE, 0, 1),
+			"ranks": ScrapRules.MAX_RANK})
 
 
 static func sentinel_numbers_text() -> String:

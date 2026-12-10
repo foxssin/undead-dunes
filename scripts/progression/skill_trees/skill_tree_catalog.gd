@@ -54,9 +54,14 @@ extends RefCounted
 #                                         Speed rank 1 (package 3b; a SIBLING
 #                                         of Gravity Core, whose own path is
 #                                         unchanged)
+#   scattergunner.passive.scrap_guardians branch "stride", tier 1, 1 rank,
+#                                         6 Scattergunner SP, requires
+#                                         Walking Speed rank 1 (package 3c; a
+#                                         SIBLING of Dragon Breath, whose own
+#                                         path is unchanged)
 #
-# The Reaper's and the Gunslinger's full trees therefore cost 32 + 6 = 38
-# (full_tree_cost()); the Scattergunner's stays 32.
+# Every character's full tree therefore costs 32 + 6 = 38 (full_tree_cost());
+# the 2a shape (nodes_for / tree_cost 32) is unchanged.
 # ---------------------------------------------------------------------------
 
 const UltimateCatalog := preload("res://scripts/ultimates/ultimate_catalog.gd")
@@ -115,6 +120,9 @@ const PASSIVE_TEMPLATES := [
 		"requires": "walk_speed", "requires_rank": 1},
 	# Package 3b (appended): the Gunslinger's Sentinel Revolvers.
 	{"passive": &"sentinel_revolvers", "character": &"gunslinger", "branch": BRANCH_STRIDE, "tier": 1, "cost": 6,
+		"requires": "walk_speed", "requires_rank": 1},
+	# Package 3c (appended): the Scattergunner's Scrap Guardians.
+	{"passive": &"scrap_guardians", "character": &"scattergunner", "branch": BRANCH_STRIDE, "tier": 1, "cost": 6,
 		"requires": "walk_speed", "requires_rank": 1},
 ]
 

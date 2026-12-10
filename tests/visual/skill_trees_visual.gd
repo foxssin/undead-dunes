@@ -442,9 +442,22 @@ func _controller_scenario() -> void:
 	check(gp.get_profile().skill_trees.rank(&"scattergunner", &"scattergunner.walk_speed") == 1
 		and not bool(dialog.call("is_purchase_open")), "%s: D-pad Right + A on the armed purchase button buys once" % tag)
 	check(root.gui_get_focus_owner() == dialog.call("node_button", &"scattergunner.walk_speed"), "%s: focus returns to the node" % tag)
+	# CHANGED CONTRACT (package 3c): Walking Speed now gates TWO tier-1 stride
+	# siblings, Dragon Breath and Scrap Guardians (6 SP). D-pad Down follows a
+	# connection to one of them; both must be reachable by the controller,
+	# the new passive node included, and the Ultimate is still reached.
+	var dragon: Control = dialog.call("node_button", &"scattergunner.ultimate.dragon_breath")
+	var scrap: Control = dialog.call("node_button", &"scattergunner.passive.scrap_guardians")
 	await tap_pad(JOY_BUTTON_DPAD_DOWN)
-	check(root.gui_get_focus_owner() == dialog.call("node_button", &"scattergunner.ultimate.dragon_breath"),
-		"%s: D-pad Down follows the connection to Dragon Breath" % tag)
+	var landed := root.gui_get_focus_owner()
+	check(scrap != null and dragon != null and (landed == dragon or landed == scrap),
+		"%s: D-pad Down follows a Walking Speed connection (Dragon Breath / Scrap Guardians)" % tag)
+	if landed == dragon:
+		await tap_pad(JOY_BUTTON_DPAD_RIGHT)
+	check(root.gui_get_focus_owner() == scrap and String(dialog.call("detail_text")).findn("Scrap Guardians") >= 0,
+		"%s: the controller reaches the new Scrap Guardians node and its detail" % tag)
+	await tap_pad(JOY_BUTTON_DPAD_LEFT)
+	check(root.gui_get_focus_owner() == dragon, "%s: D-pad Left from Scrap Guardians reaches Dragon Breath" % tag)
 	await tap_pad(JOY_BUTTON_START)
 	check(current_scene == select and dialog.visible, "%s: Start cannot launch a run under the dialog" % tag)
 	await tap_pad(JOY_BUTTON_B)

@@ -16,6 +16,9 @@ extends RefCounted
 #   sentinel_revolvers   gunslinger.passive.sentinel_revolvers       sentinel_revolvers
 #                        (package 3b: 6 Gunslinger SP, requires
 #                        Walking Speed 1; a sibling of Gravity Core)
+#   scrap_guardians      scattergunner.passive.scrap_guardians       scrap_guardians
+#                        (package 3c: 6 Scattergunner SP, requires
+#                        Walking Speed 1; a sibling of Dragon Breath)
 #
 # Catalog order is the stable display / loadout-cycle order; entries are
 # only ever APPENDED.
@@ -28,6 +31,7 @@ extends RefCounted
 
 const WARDEN_BLADES := &"warden_blades"
 const SENTINEL_REVOLVERS := &"sentinel_revolvers"
+const SCRAP_GUARDIANS := &"scrap_guardians"
 const NONE := &""
 
 const PASSIVES := [
@@ -39,6 +43,11 @@ const PASSIVES := [
 		"upgrade_id": &"sentinel_revolvers", "name": "Sentinel Revolvers",
 		"description": "Two spectral revolvers orbit you and take turns shooting the nearest visible enemy. Works for every character once equipped; level-ups can improve it.",
 		"icon": &"sentinel_revolvers"},
+	# Package 3c (appended).
+	{"id": SCRAP_GUARDIANS, "origin_character": &"scattergunner", "origin_suffix": "passive.scrap_guardians",
+		"upgrade_id": &"scrap_guardians", "name": "Scrap Guardians",
+		"description": "Two scrap shields circle you and block an enemy projectile when charged; they recharge over time and deal no damage. Works for every character once equipped; level-ups can improve it.",
+		"icon": &"scrap_guardians"},
 ]
 
 

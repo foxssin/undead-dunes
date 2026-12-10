@@ -3,10 +3,24 @@
 [ext_resource type="Script" uid="uid://ykuml68ro5x7" path="res://scripts/definitions/enemy_definition.gd" id="1_enemy"]
 [ext_resource type="Script" uid="uid://c4aov0xwae6gt" path="res://scripts/definitions/hazard_definition.gd" id="2_hazard"]
 [ext_resource type="PackedScene" path="res://scenes/enemies/bloated.tscn" id="3_scene"]
+[ext_resource type="Script" path="res://scripts/definitions/spit_attack.gd" id="4_spit"]
 
 [sub_resource type="Resource" id="Hazard_puddle"]
 script = ExtResource("2_hazard")
 radius = 2.2
+
+[sub_resource type="Resource" id="Spit_attack"]
+script = ExtResource("4_spit")
+warning_seconds = 0.9
+cooldown_seconds = 7.0
+min_visible_seconds = 0.75
+min_age_seconds = 2.0
+min_range = 3.0
+max_range = 7.0
+speed = 6.0
+launch_angle_degrees = 35.0
+max_distance = 9.0
+lifetime = 1.5
 
 [resource]
 script = ExtResource("1_enemy")
@@ -24,6 +38,7 @@ spawn_cost = 5.0
 max_alive = 8
 scene = ExtResource("3_scene")
 death_hazard = SubResource("Hazard_puddle")
+spit_attack = SubResource("Spit_attack")
 spawn_sound = &"bloated_groan"
 spawn_sound_chance = 0.9
 hit_sound = &"bloated_hit"

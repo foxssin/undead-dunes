@@ -113,7 +113,10 @@ extends Node3D
 #   Skill Expansion effects: Powder Mark ageing and at most four blasts,
 #   Shrapnel shard queries, Blood Path trail queries) -> Ultimate step
 #   (active combat clock, charge, the one running effect) -> passive step
-#   (Warden Blades: one bounded query, budgeted cuts, rank III pulse)
+#   (Warden Blades: one bounded query, budgeted cuts, rank III pulse;
+#   Sentinel Revolvers; Scrap Guardians shield orbit and recharge) -> hostile
+#   projectiles (package 3c: the Bloated spit pool, judged against walls,
+#   the Scrap Guardian shields of THIS step and the player)
 # so a cure or a completed drink reached in the same step is applied before a
 # bite is judged, and an accepted hit resets the portal channel before a
 # travel could commit. The end of Sand Step protection replays the first
@@ -618,6 +621,9 @@ func _compose_controllers() -> void:
 	root.add_child(passives)
 	passives.call("setup", flow, player, meta_build.equipped_passives() if meta_build != null else [],
 		GameAudio.play_sfx)
+	# Package 3c: an equipped Scrap Guardians effect intercepts hostile
+	# projectiles (null otherwise: the pool then never asks for a shield).
+	combat.set_projectile_interceptor(passives.call("projectile_interceptor"))
 
 	cures = CureController.new()
 	cures.name = "Cures"
@@ -902,6 +908,8 @@ func _enter_flow(state: int, previous: int) -> void:
 			# the reached charge progress stays (nothing is refunded).
 			ultimates.cancel_for_travel()
 			passives.call("cancel_for_travel")
+			# Flying spits and warnings never cross the fade (package 3c).
+			combat.cancel_hostile_for_travel()
 			travel.on_travel_entered()
 		RunFlow.State.RESULT:
 			_enter_result()
@@ -947,6 +955,8 @@ func _enter_result() -> void:
 	ultimates.cancel_for_result()
 	# Equipped passives stop and hide for good (death, victory, technical end).
 	passives.call("cancel_for_result")
+	# Every enemy spit and warning ends for good: no hidden hit after RESULT.
+	combat.close_hostile_attacks()
 	# Gunslinger pixel accents (muzzles, hits, sparks, blasts, foot ring) end.
 	combat.clear_attack_presentation()
 	for modal in _modals:
@@ -1148,6 +1158,8 @@ func _physics_process(delta: float) -> void:
 		ultimates.advance(delta)
 	if flow.is_playing():
 		passives.call("advance", delta)
+	if flow.is_playing():
+		combat.advance_hostile(delta)
 
 
 func _on_qualified_seconds(seconds: int) -> void:

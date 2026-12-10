@@ -98,6 +98,11 @@ extends Resource
 # Hazard requested ONCE on a real death (never on distance cleanup or cap
 # replacement), e.g. the Bloated Zombie's infectious puddle.
 @export var death_hazard: HazardDefinition
+# Telegraphed ranged module (package 3c): a SpitAttack
+# (scripts/definitions/spit_attack.gd) read ONLY by scripts/enemies/
+# bloated_enemy.gd. Typed as Resource because the module script is preloaded
+# by path, never a global class. Null = no spit; every other enemy ignores it.
+@export var spit_attack: Resource
 
 @export_group("Audio")
 # Sound IDs from scripts/audio/sound_bank.gd. GameAudio throttles the whole

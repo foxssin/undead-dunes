@@ -12,10 +12,16 @@ extends Node
 #   sentinel        one SentinelRevolversEffect when Sentinel Revolvers is
 #                   equipped (package 3b)
 #   sentinel_view   its ONE SentinelRevolversView (fixed sprite pools)
-#   Both may be equipped together (Shared Passive Slots II): independent
-#   effects, independent run ranks (their own level-up cards), independent
-#   query / ray / projectile / audio budgets. A Warden-only build composes
-#   exactly what it composed before package 3b.
+#   scrap           one ScrapGuardiansEffect when Scrap Guardians is equipped
+#                   (package 3c): the shared block-charge pool and the swept
+#                   shield geometry; it is also the run's PROJECTILE
+#                   INTERCEPTOR (projectile_interceptor(), handed by the Arena
+#                   to CombatController's hostile projectile pool)
+#   scrap_view      its ONE ScrapGuardiansView (fixed sprite pools)
+#   All three may be equipped together (Shared Passive Slots III):
+#   independent effects, independent run ranks (their own level-up cards),
+#   independent query / ray / projectile / audio budgets. A Warden-only or
+#   Warden + Sentinel build composes exactly what it composed before.
 # READS
 #   the Player's UpgradeState run rank of each passive card (level-ups);
 #   restoring the same run (pause, choices, travel) reuses the same effects
@@ -48,6 +54,9 @@ const WardenView := preload("res://scripts/passives/warden_blades_view.gd")
 const SentinelRules := preload("res://scripts/passives/sentinel_revolvers_rules.gd")
 const SentinelEffect := preload("res://scripts/passives/sentinel_revolvers_effect.gd")
 const SentinelView := preload("res://scripts/passives/sentinel_revolvers_view.gd")
+const ScrapRules := preload("res://scripts/passives/scrap_guardians_rules.gd")
+const ScrapEffect := preload("res://scripts/passives/scrap_guardians_effect.gd")
+const ScrapView := preload("res://scripts/passives/scrap_guardians_view.gd")
 const RANK_NUMERALS: Array[String] = ["", " I", " II", " III"]
 
 var flow: RunFlow
@@ -57,6 +66,8 @@ var warden: WardenEffect = null
 var warden_view: Node3D = null
 var sentinel: SentinelEffect = null
 var sentinel_view: Node3D = null
+var scrap: ScrapEffect = null
+var scrap_view: Node3D = null
 var closed := false
 var _setup_done := false
 # Diagnostics.
@@ -87,7 +98,17 @@ func setup(run_flow: RunFlow, actor: Node3D, frozen_passives: Array, sfx_sink: C
 		add_child(sentinel_view)
 		sentinel = SentinelEffect.new()
 		sentinel.setup(run_flow, actor, sfx_sink, sentinel_view)
+	if equipped.has(ScrapRules.ID):
+		scrap_view = ScrapView.new()
+		add_child(scrap_view)
+		scrap = ScrapEffect.new()
+		scrap.setup(run_flow, actor, sfx_sink, scrap_view)
 	return true
+
+
+func projectile_interceptor() -> RefCounted:
+	# The run's hostile projectile interceptor (Scrap Guardians) or null.
+	return scrap
 
 
 func has_passive(passive_id: StringName) -> bool:
@@ -117,6 +138,10 @@ func advance(delta: float) -> void:
 	# The Warden's cut may have ended the run in this very step.
 	if sentinel != null and not closed and flow.is_playing() and not flow.secured:
 		sentinel.advance(delta, passive_rank(SentinelRules.ID), space)
+	# The shields queries nothing; their swept geometry of THIS step is read
+	# by the hostile projectile pool right after (Arena PHYSICS ORDER).
+	if scrap != null and not closed and flow.is_playing() and not flow.secured:
+		scrap.advance(delta, passive_rank(ScrapRules.ID))
 
 
 func _space() -> PhysicsDirectSpaceState3D:
@@ -126,13 +151,16 @@ func _space() -> PhysicsDirectSpaceState3D:
 
 
 func cancel_for_travel() -> void:
-	if warden == null and sentinel == null:
+	if warden == null and sentinel == null and scrap == null:
 		return
 	travel_cancels += 1
 	if warden != null:
 		warden.reset_transient()
 	if sentinel != null:
 		sentinel.reset_transient()
+	if scrap != null:
+		# Sparks and drawn shields are hidden; charges, countdown and rank stay.
+		scrap.reset_transient()
 	changed.emit()
 
 
@@ -144,6 +172,8 @@ func cancel_for_result() -> void:
 	result_cancels += 1
 	if sentinel != null:
 		sentinel.close()
+	if scrap != null:
+		scrap.close()
 	for view: Node3D in _views():
 		view.call("clear")
 	changed.emit()
@@ -153,6 +183,8 @@ func _exit_tree() -> void:
 	closed = true
 	if sentinel != null:
 		sentinel.close()
+	if scrap != null:
+		scrap.close()
 
 
 func owned_visuals() -> Array[Node3D]:
@@ -171,6 +203,8 @@ func _views() -> Array[Node3D]:
 		result.append(warden_view)
 	if sentinel_view != null and is_instance_valid(sentinel_view):
 		result.append(sentinel_view)
+	if scrap_view != null and is_instance_valid(scrap_view):
+		result.append(scrap_view)
 	return result
 
 
@@ -190,6 +224,11 @@ func hud_state() -> Dictionary:
 				"rank": sentinel_rank, "range": SentinelRules.shot_range(sentinel_rank),
 				"interval": SentinelRules.interval(sentinel_rank), "shots": SentinelRules.shots_per_tick(sentinel_rank),
 				"live_shots": sentinel.active_count(), "closed": closed})
+		elif passive_id == ScrapRules.ID and scrap != null:
+			var scrap_rank := passive_rank(ScrapRules.ID)
+			entries.append({"id": ScrapRules.ID, "name": PassiveCatalog.display_name(ScrapRules.ID), "rank": scrap_rank,
+				"shields": ScrapRules.shield_count(scrap_rank), "charges": scrap.charges,
+				"capacity": ScrapRules.capacity(scrap_rank), "recharge_left": scrap.recharge_left, "closed": closed})
 	if entries.is_empty():
 		return {}
 	var result: Dictionary = entries[0].duplicate()
@@ -213,4 +252,5 @@ func snapshot() -> Dictionary:
 		"result_cancels": result_cancels, "setups_refused": setups_refused,
 		"warden": warden.snapshot() if warden != null else {},
 		"sentinel": sentinel.snapshot() if sentinel != null else {},
+		"scrap": scrap.snapshot() if scrap != null else {},
 		"views": get_child_count()}

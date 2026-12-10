@@ -270,8 +270,10 @@ func _test_catalog() -> void:
 	# Scattergunner keeps 5 nodes / 32 SP.
 	check(TreeCatalog.all_nodes_for(&"gunslinger").size() == 6 and TreeCatalog.full_tree_cost(&"gunslinger") == 38,
 		"the Gunslinger: 6 nodes, 38 SP (package 3b)")
-	check(TreeCatalog.all_nodes_for(&"scattergunner").size() == 5 and TreeCatalog.full_tree_cost(&"scattergunner") == 32,
-		"the Scattergunner: 5 nodes, 32 SP")
+	# CHANGED CONTRACT (package 3c): the Scattergunner's tree also sells Scrap
+	# Guardians (6 SP, Walking Speed rank 1): 6 nodes / 38 SP as well.
+	check(TreeCatalog.all_nodes_for(&"scattergunner").size() == 6 and TreeCatalog.full_tree_cost(&"scattergunner") == 38,
+		"the Scattergunner: 6 nodes, 38 SP (package 3c)")
 	var sentinel := TreeCatalog.node(&"gunslinger.passive.sentinel_revolvers")
 	check(not sentinel.is_empty() and StringName(sentinel.kind) == TreeCatalog.KIND_PASSIVE and TreeCatalog.total_cost(sentinel) == 6
 		and StringName(sentinel.requires) == &"gunslinger.walk_speed" and int(sentinel.requires_rank) == 1
