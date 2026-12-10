@@ -29,9 +29,11 @@ extends RefCounted
 #                 [{"payer": "gunslinger", "paid": 3}]},
 #                 "retained": {"shared.rerolls": {"rank": 1,
 #                 "provenance": "legacy_rerolls"}},
-#                 "migration": {"from_schema": 3}}
+#                 "migration": {"from_schema": 3}},
+#     "passive_loadouts": {"version": 1, "characters": {"gunslinger":
+#                 ["warden_blades"]}, "migration": {"from_schema": 4}}
 #   }
-# (The current writer is schema 4; the example keys above are cumulative.)
+# (The current writer is schema 5; the example keys above are cumulative.)
 # SCHEMA 3 (skill trees, docs/SKILL_TREES.md) adds the typed skill tree
 # section (ProfileSkillTrees). It is validated as STRICTLY as the economy: a
 # missing or malformed section in a schema-3 file makes the file INVALID, a
@@ -98,6 +100,14 @@ extends RefCounted
 # strictly as the other two sections: missing or malformed in a schema-4
 # file = INVALID (backup recovery), a NEWER integral section version =
 # FUTURE_SCHEMA (read-only). A schema-4 file is NEVER snapshotted again.
+# SCHEMA 5 (passive loadouts, package 3a, docs/PASSIVES.md) adds the typed
+# "passive_loadouts" section (ProfilePassiveLoadouts): each character's
+# equipped passives. Validated as strictly as the other sections (missing or
+# malformed in a schema-5 file = INVALID, a NEWER integral section version =
+# FUTURE_SCHEMA, read-only). Schemas 1..4 run their own steps above first;
+# then the section starts EMPTY with the marker {"from_schema": n} (nothing
+# could be equipped before; no right or equipment is invented). Every older
+# section keeps its exact values.
 # A profile whose owner differs from the expected owner is FOREIGN_OWNER
 # (checked BEFORE any migration: a foreign file is never interpreted).
 # Pure model: no autoload identifiers, no file access.
@@ -111,11 +121,13 @@ const SkillTrees := preload("res://scripts/progression/profiles/profile_skill_tr
 const TreeMigration := preload("res://scripts/progression/profiles/skill_tree_migration.gd")
 const SharedProgression := preload("res://scripts/progression/profiles/profile_shared_progression.gd")
 const SharedMigration := preload("res://scripts/progression/profiles/shared_progression_migration.gd")
+const PassiveLoadouts := preload("res://scripts/progression/profiles/profile_passive_loadouts.gd")
 const FORMAT := "undead_dunes.profile"
-const SCHEMA_VERSION := 4
+const SCHEMA_VERSION := 5
 const ECONOMY_SCHEMA_VERSION := 2
 const SKILL_TREE_SCHEMA_VERSION := 3
 const SHARED_SCHEMA_VERSION := 4
+const PASSIVE_LOADOUT_SCHEMA_VERSION := 5
 
 
 static func encode(profile: ProfileData) -> String:
@@ -137,6 +149,7 @@ static func encode(profile: ProfileData) -> String:
 		"economy": profile.economy.to_dict(),
 		"skill_trees": profile.skill_trees.to_dict(),
 		"shared_progression": profile.shared_progression.to_dict(),
+		"passive_loadouts": profile.passive_loadouts.to_dict(),
 	}
 	return JSON.stringify(data, "\t", true) + "\n"
 
@@ -215,22 +228,25 @@ static func decode(text: String, expected: ProfileOwner) -> Dictionary:
 	var parsed_economy := {}
 	var parsed_trees := {}
 	var parsed_shared := {}
+	var parsed_loadouts := {}
 	if version >= ECONOMY_SCHEMA_VERSION:
 		parsed_economy = Economy.from_dict(data.get("economy", null))
 	if version >= SKILL_TREE_SCHEMA_VERSION:
 		parsed_trees = SkillTrees.from_dict(data.get("skill_trees", null))
 	if version >= SHARED_SCHEMA_VERSION:
 		parsed_shared = SharedProgression.from_dict(data.get("shared_progression", null))
+	if version >= PASSIVE_LOADOUT_SCHEMA_VERSION:
+		parsed_loadouts = PassiveLoadouts.from_dict(data.get("passive_loadouts", null))
 	# A NEWER section (written by a newer game) is protected exactly like a
 	# newer root schema: read-only, never quarantined, never replaced. Every
 	# section is checked for "future" before any can be called damaged.
 	# The owner was already verified above.
-	for parsed: Dictionary in [parsed_economy, parsed_trees, parsed_shared]:
+	for parsed: Dictionary in [parsed_economy, parsed_trees, parsed_shared, parsed_loadouts]:
 		if bool(parsed.get("future", false)):
 			result.status = Status.FUTURE_SCHEMA
 			result.reason = String(parsed.reason)
 			return result
-	for parsed: Dictionary in [parsed_economy, parsed_trees, parsed_shared]:
+	for parsed: Dictionary in [parsed_economy, parsed_trees, parsed_shared, parsed_loadouts]:
 		if not parsed.is_empty() and not bool(parsed.ok):
 			result.reason = String(parsed.reason)
 			return result
@@ -251,6 +267,12 @@ static func decode(text: String, expected: ProfileOwner) -> Dictionary:
 		# Schemas 1, 2 and 3 (after their own steps above): the one-time shared
 		# recognition snapshot (header). A schema-4 file never reaches it.
 		SharedMigration.migrate_to_v4(profile, version)
+	if version >= PASSIVE_LOADOUT_SCHEMA_VERSION:
+		profile.passive_loadouts = parsed_loadouts.section
+	else:
+		# Schemas 1..4 (after their own steps above): an EMPTY loadout section
+		# with its marker. A schema-5 file never reaches this.
+		profile.passive_loadouts = PassiveLoadouts.migrated(version)
 	result.status = Status.OK
 	result.profile = profile
 	result.rejected = rejected

@@ -1,0 +1,125 @@
+extends RefCounted
+
+# ---------------------------------------------------------------------------
+# SkillIconArt: the small pixel icons of the Skill Tree / purchase dialog /
+# passive loadout (package 3a). Generated HERE from 12 x 12 character maps
+# into ImageTextures (cached per id), drawn with nearest filtering at 3x or
+# 4x. No downloaded or external asset; presentation only (never an id).
+#
+# Palette: sand S, bronze B, dark D, teal (Reaper / spectral) T, pale P,
+# rust R, green G. Unknown ids fall back to "node".
+# ---------------------------------------------------------------------------
+
+const SIZE := 12
+const COLORS := {
+	"S": Color(0.95, 0.86, 0.66), "B": Color(0.72, 0.5, 0.26), "D": Color(0.24, 0.16, 0.1),
+	"T": Color(0.38, 0.96, 0.86), "P": Color(0.86, 1.0, 0.96), "R": Color(0.86, 0.38, 0.24),
+	"G": Color(0.62, 0.92, 0.55),
+}
+const MAPS := {
+	&"weapon_damage": [
+		"..........SS", ".........SPS", "........SPS.", ".......SPS..", "......SPS...", ".D...SPS....",
+		".DD.SPS.....", "..DBPS......", "...BB.......", "..B.BD......", ".B....D.....", "B...........",
+	],
+	&"walk_speed": [
+		"............", "...BBB......", "...BSB......", "...BSB......", "...BSB......", "...BSBB.....",
+		"...BSSSBB...", "...BSSSSSB..", "...BBBBBBBB.", "............", ".S.S.S......", "............",
+	],
+	&"shard_radius": [
+		".....T......", "....TPT.....", "...TPPPT....", "...TPPPT....", "....TPT.....", ".....T......",
+		"............", ".B......B...", "B........B..", "B........B..", ".B......B...", "..BBBBBB....",
+	],
+	&"ultimate": [
+		".....S......", ".....S......", "..S..S..S...", "...S.S.S....", "....SPS.....", "SSSSPRPSSSS.",
+		"....SPS.....", "...S.S.S....", "..S..S..S...", ".....S......", ".....S......", "............",
+	],
+	&"warden_blades": [
+		"....TTT.....", "..TT...T....", ".T.......T..", ".T..PP...T..", "T..P..P...T.", "T..P.SP...T.",
+		".T..PP...T..", ".TT.....T...", "...T..TT....", "....TT......", "PPP......PPP", "............",
+	],
+	&"cure_capacity": [
+		"....BBBB....", ".....SS.....", ".....SS.....", "....SSSS....", "...SGGGGS...", "..SGGGGGGS..",
+		"..SGGGGGGS..", "..SGGGGGGS..", "..SGGGGGGS..", "...SSSSSS...", "............", "............",
+	],
+	&"starting_cure": [
+		"....BBBB....", ".....SS.....", "....SSSS....", "...SGGGGS...", "..SGGPGGGS..", "..SGPPPGGS..",
+		"..SGGPGGGS..", "..SGGGGGGS..", "...SSSSSS...", "............", "BBBBBBBBBBBB", "............",
+	],
+	&"insight": [
+		"............", "............", "...SSSSSS...", "..S......S..", ".S..TTTT..S.", "S..TTPPTT..S",
+		".S..TTTT..S.", "..S......S..", "...SSSSSS...", "............", "............", "............",
+	],
+	&"rerolls": [
+		"............", "..SSSSSSS...", "..S.....S...", "..S.B...S...", "..S...B.S...", "..S.....S...",
+		"..SSSSSSS...", "..........R.", ".R.......RR.", ".RR......R..", "..RRRRRRR...", "............",
+	],
+	&"passive_slots": [
+		"............", ".BBBB..BBBB.", ".B..B..B..B.", ".B.TB..B..B.", ".BBBB..BBBB.", "............",
+		"............", ".BBBB..BBBB.", ".B..B..B..B.", ".B..B..B..B.", ".BBBB..BBBB.", "............",
+	],
+	&"lock": [
+		"............", "....SSSS....", "...S....S...", "...S....S...", "...S....S...", "..BBBBBBBB..",
+		"..BDDDDDDB..", "..BDDSSDDB..", "..BDDSSDDB..", "..BDDDDDDB..", "..BBBBBBBB..", "............",
+	],
+	&"node": [
+		"............", "............", "....BBBB....", "...B....B...", "..B..SS..B..", "..B.SSSS.B..",
+		"..B.SSSS.B..", "..B..SS..B..", "...B....B...", "....BBBB....", "............", "............",
+	],
+}
+
+static var _cache: Dictionary = {}
+
+
+static func texture(icon_id: StringName) -> ImageTexture:
+	var key := icon_id if MAPS.has(icon_id) else &"node"
+	if _cache.has(key):
+		return _cache[key]
+	var image := Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
+	image.fill(Color(0, 0, 0, 0))
+	var rows: Array = MAPS[key]
+	for y in range(mini(rows.size(), SIZE)):
+		var row := String(rows[y])
+		for x in range(mini(row.length(), SIZE)):
+			var code := row[x]
+			if COLORS.has(code):
+				image.set_pixel(x, y, COLORS[code])
+	var result := ImageTexture.create_from_image(image)
+	_cache[key] = result
+	return result
+
+
+static func for_tree_node(kind: StringName, stat: StringName, passive: StringName) -> StringName:
+	# The icon id of a character tree node.
+	if kind == &"ultimate":
+		return &"ultimate"
+	if kind == &"passive":
+		return passive if MAPS.has(passive) else &"node"
+	return stat if MAPS.has(stat) else &"node"
+
+
+static func for_shared_node(node_id: StringName) -> StringName:
+	var text := String(node_id)
+	var suffix := StringName(text.substr(text.find(".") + 1)) if text.contains(".") else node_id
+	match suffix:
+		&"cure_capacity":
+			return &"cure_capacity"
+		&"starting_cure":
+			return &"starting_cure"
+		&"insight":
+			return &"insight"
+		&"rerolls":
+			return &"rerolls"
+		&"passive_slots":
+			return &"passive_slots"
+	return &"node"
+
+
+static func icon_rect(icon_id: StringName, pixels: int = 36) -> TextureRect:
+	var rect := TextureRect.new()
+	rect.texture = texture(icon_id)
+	rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	rect.custom_minimum_size = Vector2(pixels, pixels)
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return rect

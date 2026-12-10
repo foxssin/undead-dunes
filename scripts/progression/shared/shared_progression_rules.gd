@@ -15,7 +15,8 @@ extends RefCounted
 #   this order, change NOTHING (wallet, ledger, ranks, RNG):
 #     unknown_character    not one of the three stable characters
 #     unknown_node         not a catalog node (also malformed / foreign ids)
-#     future_content       a planned node (passive slots): nothing to buy yet
+#     future_content       a planned node: nothing to buy yet (none since
+#                          package 3a made Passive Slots purchasable)
 #     maxed                the node is at its maximum rank
 #     prerequisite         a required OTHER node rank is missing (none today;
 #                          the previous rank of the same node is implicit)
@@ -37,7 +38,9 @@ extends RefCounted
 #
 # RUN EFFECTS (effects): the plain values a run freezes at its start
 #   (SkillTreeBuild): Cure capacity 1..3, starting Cures 0..1, Insight 0..3,
-#   rerolls per run 0 or 3, passive slot capacity 1..3 (preparation only).
+#   rerolls per run 0 or 3, passive slot capacity 1..3 (package 3a: the
+#   passive loadout of every character; a shared respec that lowers it
+#   clears the equipment beyond the new capacity before the next run).
 # ---------------------------------------------------------------------------
 
 const Catalog := preload("res://scripts/progression/shared/shared_progression_catalog.gd")
@@ -254,7 +257,8 @@ static func rerolls_per_run(profile: ProfileData) -> int:
 
 
 static func passive_slot_capacity(profile: ProfileData) -> int:
-	# PREPARATION ONLY (no equipable passives exist yet): default 1.
+	# Passive equipment slots of EVERY character: 1 free, 2 / 3 with Passive
+	# Slots II / III (package 3a; PassiveLoadoutRules reads it).
 	return int(effects(profile)[Catalog.EFFECT_PASSIVE_SLOTS])
 
 

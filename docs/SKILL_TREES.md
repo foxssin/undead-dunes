@@ -59,6 +59,8 @@ At run start the Arena captures `GameProgress.capture_run_build(spawned characte
 
 ## Menu
 
+> **CHANGED by package 3a** (see "Package 3a" below): Confirm on a node no longer buys; it opens the shared purchase dialog. Refusals are shown inside that dialog. The 2a description below is otherwise still accurate.
+
 Character Select has a focusable **Skill Tree** button next to Loadout (no new gameplay input or rebinding). The dialog shows tabs for the three characters (menu order), the shown character's points and what this tree has spent, the three branches with their connections ("Needs rank 1"), every node's rank, current TOTAL bonus, next effect and cost, owned / kept / maxed / locked / not-enough states, the focused node's description, the last action's result and a gate line (read-only, between runs only, save pending). Confirm buys one rank of the focused node; the **Free Respec** button opens a confirmation with the exact refund, the bought Ultimates it removes and the kept ones (Cancel is the default focus). Back closes the top layer only (the confirmation, then the dialog), Start / Back / the Loadout shortcut never leak to Character Select, and the opener's focus is restored. Usable at 640x480 and 1280x720 (narrow windows stack the branches; the tree scrolls). EN, DE and PL ship. The Loadout dialog keeps its Ultimate picker (No Ultimate valid, one slot); a locked option names its tree price and prerequisite.
 
 ## Code map and tests
@@ -75,3 +77,34 @@ Character Select has a focusable **Skill Tree** button next to Loadout (no new g
 | Menu | `scripts/ui/menus/skill_tree_modal.gd`, `scripts/ui/menus/character_select.gd` |
 
 Suites: `tests/regression/skill_trees.gd`, `tests/regression/skill_trees_gameplay.gd`, `tests/visual/skill_trees_visual.gd` (see `tests/README.md`).
+
+## Package 3a: tree look, purchase dialog, passive node
+
+### The Reaper's passive node
+
+The Desert Reaper's tree also sells **Warden Blades** (`desert_reaper.passive.warden_blades`, Stride branch, tier 1, 6 SP, requires Walking Speed rank 1; a sibling of Last Harvest; see [`PASSIVES.md`](PASSIVES.md)). `SkillTreeCatalog.nodes_for()` / `tree_cost()` keep the 2a five-node shape (32 SP) for every character; `all_nodes_for()` / `full_tree_cost()` include passive nodes: **Reaper 6 nodes / 38 SP**, Gunslinger and Scattergunner 5 / 32. Purchases, the respec, the spent ledger, the views and the menu use `all_nodes_for()`. The existing node ids and the Ultimate prerequisites are unchanged.
+
+### Look (`scripts/ui/menus/skill_tree_style.gd`, `skill_icon_art.gd`)
+
+- Dark charcoal / brown panels, sand text, bronze pixel borders (square corners, no anti-aliasing), and one restrained accent per character (Gunslinger amber, **Reaper teal**, Scattergunner rust) on focus rims, owned nodes, rank pips and met connectors.
+- Top: heading, the shown character's **persistent wallet** ("<character> Skill Points: N", plus spent of total; on the Shared page "<character> pays: N"), the character tabs and the page row **<character> Tree | Shared Skills (all characters) | Passive Loadout**.
+- Middle: the node **graph**. Columns are branches (the Reaper's Stride branch is two columns wide for its two tier-1 nodes), rows are tiers. Nodes are icon buttons (locally generated 12x12 pixel icons, no downloads) with the name, rank pips, "Rank x/y" (or the kind) and a short readable **state word**: `Available: N SP`, `Need N SP`, `Locked: N SP`, `Owned`, `Owned (kept)`, `Max`. Pixel elbow **connectors are drawn only for real prerequisites** ("requires"), lit when met. The Shared page has none (its nodes require no other node).
+- Right: the **detail panel** of the focused (or hovered) node: kind, full state sentence, rank, effect now / next (Warden Blades also states its exact base numbers), the prerequisite (met / missing), the price and payer with balance, the hint that Confirm opens the purchase dialog, and the **passive loadout summary** with an "Equip passives" button.
+- Bottom: the page's respec button, Done and the prompt bar (keyboard / mouse / controller glyphs of the active device).
+- **Compact (physical window < 1000 px, e.g. 640x480)**: canvas_items stretch keeps a 1280-wide virtual canvas, so every remembered font is scaled x1.5 (>= 10 physical px), the detail panel moves below the graph, and the whole middle scrolls (follow focus). Modals use the full width; nothing is clipped.
+
+### Purchase dialog (`scripts/ui/menus/skill_purchase_modal.gd`)
+
+ONE dialog for every character-node and shared-node purchase and rank-up. A node press (Enter / click / controller south) **never buys**; it opens the dialog with the LIVE quote (`GameProgress.get_purchase_quote`): icon, name, target ("Rank a -> b of max" or "One-time unlock"), Effect, Cost ("X Skill Points"), Paid by (on the Shared page: "<character> (shared skill for all characters)"), Balance ("before -> after", or "before, missing N"), a status line and **[Cancel] [Unlock for X SP | Unlock rank N for X SP]**.
+
+- Not buyable (insufficient points, locked prerequisite, owned / maxed / retained, read-only, between runs only, offer changed) is shown in the SAME layout: the localized reason (insufficient: have, cost, missing), the purchase button disabled (never hidden), Cancel renamed **Back** and focused.
+- **Input safety**: Cancel is the initial focus. The dialog arms only after 0.25 s AND once no Confirm / mouse button is held, so the opening press, a held Confirm, key repeat (echoes are swallowed) or a double click never buy; after each request it disarms again. Back closes only the top layer (purchase dialog -> respec confirmation -> tree) and restores the node's focus; Start / Back / M never leak to Character Select.
+- **Live validation**: the purchase passes the shown node id, target rank and cost; the payer and scope must still be what the dialog opened for. GameProgress re-quotes live and refuses a mismatch as **stale** (nothing changes); the dialog then shows the new quote with "The offer changed. Check the new price and confirm again." A stale view can never execute a different transaction.
+- **Outcome**: accepted and saved (success message in the tree), accepted but not saved yet (the message and the status line say so; kept in memory and retried; the next quote is the next rank, so it is never paid twice), refused (in the dialog). Opening the next purchase dialog clears the previous success receipt below the tree, so no message outside the dialog can be mistaken for the new quote's result (a pending save stays visible in the status line). Nothing is equipped automatically after buying a passive.
+- The separate Free Respec and Shared Respec confirmations are unchanged (Cancel default); a character respec also names removed passives, a shared respec names emptied passive slots.
+
+### Passive Loadout page and the Loadout dialog
+
+`scripts/ui/menus/passive_loadout_panel.gd` shows the shown character's three slots (locked slots name their Passive Slots unlock and price), cycles owned passives on press (empty allowed, never twice), explains where unowned passives are bought and that more follow later. It is the Skill Tree's third page and also sits in the Loadout dialog's right column (M / west button). The Character Select summary under Loadout names the passives a run started now would equip.
+
+Suites (3a): `tests/regression/skill_tree_purchase_modal.gd`, `tests/visual/skill_tree_purchase_visual.gd`, plus the passive suites in [`PASSIVES.md`](PASSIVES.md).

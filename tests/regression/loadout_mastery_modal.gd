@@ -132,7 +132,14 @@ func run() -> void:
 			dialog.option_buttons[0].grab_focus()
 			await frames()
 			await tap_key(KEY_RIGHT)
-			check(root.gui_get_focus_owner() == dialog.done_button, "real right navigation leads from an option to Done")
+			# CHANGED CONTRACT (package 3a): the right column also holds the
+			# passive slots; Right from an option reaches slot 1, and Done is
+			# reached from the last slot (Down), never lost.
+			var slots: Array = dialog.passive_panel.get("slot_buttons")
+			check(root.gui_get_focus_owner() == slots[0], "real right navigation leads from an option to passive slot 1")
+			for step in range(slots.size()):
+				await tap_key(KEY_DOWN)
+			check(root.gui_get_focus_owner() == dialog.done_button, "Down from the last passive slot reaches Done")
 			check(inside(dialog.coins_label) and inside(dialog.points_label), "the wallet readout lies inside the viewport")
 			dialog.option_buttons[0].grab_focus()
 			await frames()

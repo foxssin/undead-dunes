@@ -40,6 +40,15 @@ extends RefCounted
 # STATS (build_for): the TOTAL bonuses of one character's effective stat
 #   ranks (stored rank clamped to the node maximum) as an immutable
 #   SkillTreeBuild. Ultimate nodes add no stat.
+#
+# PASSIVE NODES (package 3a, docs/PASSIVES.md): a tree may sell an equipable
+#   passive (SkillTreeCatalog.passive_nodes_for). It is bought like an
+#   Ultimate node (one rank, "owned" when bought again, prerequisite rank 1)
+#   and is part of the respec: the respec refunds its paid cost and removes
+#   the passive's ownership ("passives" in the preview). Every rule here
+#   iterates all_nodes_for(); nodes_for() keeps the 2a shape. build_for()
+#   also freezes the character's VALID passive loadout
+#   (PassiveLoadoutRules.run_loadout) into the same snapshot.
 # ---------------------------------------------------------------------------
 
 const Catalog := preload("res://scripts/progression/skill_trees/skill_tree_catalog.gd")
@@ -48,6 +57,7 @@ const Trees := preload("res://scripts/progression/profiles/profile_skill_trees.g
 const UltimateCatalog := preload("res://scripts/ultimates/ultimate_catalog.gd")
 const UltimateRules := preload("res://scripts/ultimates/ultimate_rules.gd")
 const SharedRules := preload("res://scripts/progression/shared/shared_progression_rules.gd")
+const PassiveRules := preload("res://scripts/progression/passives/passive_loadout_rules.gd")
 
 const OK_REASON := &""
 const REASON_UNKNOWN_CHARACTER := &"unknown_character"
@@ -99,6 +109,9 @@ static func check_purchase(profile: ProfileData, character_id: StringName, node_
 			return REASON_OWNED
 		if UltimateRules.is_retained(profile, ultimate_id):
 			return REASON_RETAINED
+	elif StringName(entry["kind"]) == Catalog.KIND_PASSIVE:
+		if current >= 1:
+			return REASON_OWNED
 	elif current >= int(entry["max_rank"]):
 		return REASON_MAXED
 	var required := StringName(entry["requires"])
@@ -118,7 +131,8 @@ static func check_purchase(profile: ProfileData, character_id: StringName, node_
 
 static func purchase(profile: ProfileData, character_id: StringName, node_id: StringName) -> Dictionary:
 	# {"ok", "reason", "cost", "rank", "node", "ultimate"}. Validate-then-apply.
-	var result := {"ok": false, "reason": OK_REASON, "cost": 0, "rank": 0, "node": node_id, "ultimate": &""}
+	var result := {"ok": false, "reason": OK_REASON, "cost": 0, "rank": 0, "node": node_id, "ultimate": &"",
+		"passive": &""}
 	var reason := check_purchase(profile, character_id, node_id)
 	if reason != OK_REASON:
 		result.reason = reason
@@ -141,20 +155,24 @@ static func purchase(profile: ProfileData, character_id: StringName, node_id: St
 	result.cost = cost
 	result.rank = next_rank
 	result.ultimate = StringName(entry.get("ultimate", &""))
+	result.passive = StringName(entry.get("passive", &""))
 	return result
 
 
 static func respec_preview(profile: ProfileData, character_id: StringName) -> Dictionary:
 	# {"ok", "reason", "refund", "nodes": node ids removed, "kept": retained
-	#  Ultimate ids that stay owned, "ultimates": paid Ultimate ids removed}.
-	var result := {"ok": false, "reason": OK_REASON, "refund": 0, "nodes": [], "kept": [], "ultimates": []}
+	#  Ultimate ids that stay owned, "ultimates": paid Ultimate ids removed,
+	#  "passives": owned passives removed (package 3a)}.
+	var result := {"ok": false, "reason": OK_REASON, "refund": 0, "nodes": [], "kept": [], "ultimates": [],
+		"passives": []}
 	if profile == null or not Catalog.has_character(character_id):
 		result.reason = REASON_UNKNOWN_CHARACTER
 		return result
 	var refund := 0
 	var removed: Array[StringName] = []
 	var paid_ultimates: Array[StringName] = []
-	for entry in Catalog.nodes_for(character_id):
+	var removed_passives: Array[StringName] = []
+	for entry in Catalog.all_nodes_for(character_id):
 		var id := StringName(entry["id"])
 		if stored_rank(profile, character_id, id) < 1:
 			continue
@@ -166,6 +184,8 @@ static func respec_preview(profile: ProfileData, character_id: StringName) -> Di
 		removed.append(id)
 		if StringName(entry["kind"]) == Catalog.KIND_ULTIMATE:
 			paid_ultimates.append(StringName(entry["ultimate"]))
+		elif StringName(entry["kind"]) == Catalog.KIND_PASSIVE:
+			removed_passives.append(StringName(entry["passive"]))
 	var kept: Array[StringName] = []
 	for ultimate_id in UltimateCatalog.for_character(character_id):
 		if UltimateRules.is_retained(profile, ultimate_id):
@@ -174,6 +194,7 @@ static func respec_preview(profile: ProfileData, character_id: StringName) -> Di
 	result.nodes = removed
 	result.kept = kept
 	result.ultimates = paid_ultimates
+	result.passives = removed_passives
 	if removed.is_empty():
 		result.reason = REASON_NOTHING_TO_RESET
 		return result
@@ -202,7 +223,7 @@ static func spent_points(profile: ProfileData, character_id: StringName) -> int:
 	var total := 0
 	if profile == null:
 		return 0
-	for entry in Catalog.nodes_for(character_id):
+	for entry in Catalog.all_nodes_for(character_id):
 		total = mini(Trees.MAX_PAID, total + maxi(0, profile.skill_trees.paid(character_id, StringName(entry["id"]))))
 	return total
 
@@ -232,7 +253,9 @@ static func build_for(profile: ProfileData, character_id: StringName) -> RefCoun
 					walk = 1.0 + bonus
 				Catalog.STAT_SHARD_RADIUS:
 					radius = 1.0 + bonus
-	return Build.new(character_id, damage, walk, radius, ranks, SharedRules.effects(profile))
+	# Package 3a: the character's VALID passive loadout, frozen with the rest.
+	return Build.new(character_id, damage, walk, radius, ranks, SharedRules.effects(profile),
+		PassiveRules.run_loadout(profile, character_id))
 
 
 static func node_views(profile: ProfileData, character_id: StringName) -> Array[Dictionary]:
@@ -242,7 +265,7 @@ static func node_views(profile: ProfileData, character_id: StringName) -> Array[
 	if profile == null or not Catalog.has_character(character_id):
 		return views
 	var points := profile.economy.points(character_id)
-	for entry in Catalog.nodes_for(character_id):
+	for entry in Catalog.all_nodes_for(character_id):
 		var id := StringName(entry["id"])
 		var owned := effective_rank(profile, entry)
 		var maximum := int(entry["max_rank"])
@@ -258,6 +281,9 @@ static func node_views(profile: ProfileData, character_id: StringName) -> Array[
 			elif retained:
 				state = STATE_RETAINED
 				next_cost = 0
+		elif kind == Catalog.KIND_PASSIVE:
+			if owned >= 1:
+				state = STATE_OWNED
 		elif owned >= maximum:
 			state = STATE_MAXED
 		if state == STATE_AVAILABLE:
@@ -268,7 +294,8 @@ static func node_views(profile: ProfileData, character_id: StringName) -> Array[
 		var required := StringName(entry["requires"])
 		var required_entry := Catalog.node(required) if required != &"" else {}
 		views.append({"id": id, "kind": kind, "stat": entry["stat"], "branch": entry["branch"], "tier": entry["tier"],
-			"ultimate": entry["ultimate"], "name": entry["name"], "description": entry["description"],
+			"ultimate": entry["ultimate"], "passive": entry.get("passive", &""), "name": entry["name"],
+			"description": entry["description"],
 			"effect": entry["effect"], "rank": owned, "max_rank": maximum,
 			"total_percent": roundi(Catalog.total_bonus(entry, owned) * 100.0),
 			"next_percent": roundi(Catalog.total_bonus(entry, owned + 1) * 100.0) if owned < maximum else 0,

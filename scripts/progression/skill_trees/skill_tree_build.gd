@@ -27,12 +27,19 @@ extends RefCounted
 #   starting_cures()    Cures packed at the start of a NEW run 0..1
 #   insight_rank()      permanent Insight 0..3 (RunState.insight binds it)
 #   rerolls_per_run()   level-up rerolls of this run: 0 (locked) or 3
-#   passive_slots()     passive equipment capacity 1..3 (PREPARATION ONLY:
-#                       no equipable passive exists yet, nothing reads it in
-#                       gameplay)
+#   passive_slots()     passive equipment capacity 1..3
 # The 2a multipliers are unaffected (a neutral shared block keeps them
 # bit-exact) and is_neutral() keeps its 2a meaning (stats only).
+#
+# PASSIVE LOADOUT (package 3a, docs/PASSIVES.md): equipped_passives() is the
+# character's VALID equipped passives at capture time (owned, catalog ids,
+# unique, at most passive_slots(), slot order). The Arena composes the run's
+# PassiveController from exactly this list; an equip change, purchase or
+# respec afterwards never reaches the running build. A build without the
+# argument (tests, neutral) has no passive.
 # ---------------------------------------------------------------------------
+
+const PassiveCatalog := preload("res://scripts/progression/passives/passive_catalog.gd")
 
 const MAX_DAMAGE_MULTIPLIER := 2.0
 const MAX_WALK_MULTIPLIER := 1.5
@@ -55,10 +62,12 @@ var _starting_cures := 0
 var _insight_rank := 0
 var _rerolls_per_run := 0
 var _passive_slots := BASE_PASSIVE_SLOTS
+var _passives: Array[StringName] = []
 
 
 func _init(owner_id: StringName = &"", damage_value: float = 1.0, walk_value: float = 1.0,
-		radius_value: float = 1.0, rank_table: Dictionary = {}, shared: Dictionary = {}) -> void:
+		radius_value: float = 1.0, rank_table: Dictionary = {}, shared: Dictionary = {},
+		passive_list: Array = []) -> void:
 	_character_id = owner_id
 	_damage = _clean(damage_value, MAX_DAMAGE_MULTIPLIER)
 	_walk = _clean(walk_value, MAX_WALK_MULTIPLIER)
@@ -74,6 +83,13 @@ func _init(owner_id: StringName = &"", damage_value: float = 1.0, walk_value: fl
 	_rerolls_per_run = _clean_rerolls(shared.get(&"rerolls_per_run", 0))
 	_passive_slots = _clean_int(shared.get(&"passive_slots", BASE_PASSIVE_SLOTS), BASE_PASSIVE_SLOTS,
 		MAX_PASSIVE_SLOTS, BASE_PASSIVE_SLOTS)
+	# Known catalog passives only, each once, never more than the slots.
+	for value: Variant in passive_list:
+		if not (value is StringName or value is String):
+			continue
+		var passive_id := StringName(value)
+		if PassiveCatalog.has(passive_id) and not _passives.has(passive_id) and _passives.size() < _passive_slots:
+			_passives.append(passive_id)
 
 
 static func neutral(owner_id: StringName = &"") -> RefCounted:
@@ -159,6 +175,15 @@ func passive_slots() -> int:
 	return _passive_slots
 
 
+func equipped_passives() -> Array[StringName]:
+	# A COPY of the frozen, valid passive loadout (slot order).
+	return _passives.duplicate()
+
+
+func has_passive(passive_id: StringName) -> bool:
+	return _passives.has(passive_id)
+
+
 func shared_effects() -> Dictionary:
 	# A COPY of the frozen shared block (plain ints).
 	return {&"cure_capacity": _cure_capacity, &"starting_cures": _starting_cures, &"insight_rank": _insight_rank,
@@ -172,4 +197,4 @@ func is_shared_neutral() -> bool:
 
 func snapshot() -> Dictionary:
 	return {"character_id": _character_id, "damage": _damage, "walk": _walk, "shard_radius": _shard_radius,
-		"ranks": _ranks.duplicate(true), "shared": shared_effects()}
+		"ranks": _ranks.duplicate(true), "shared": shared_effects(), "passives": _passives.duplicate()}

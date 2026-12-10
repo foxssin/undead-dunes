@@ -24,8 +24,14 @@ const BODY := preload("res://scripts/physics/body_contacts.gd")
 # Diagnostics (load fixture): native queries issued by this helper.
 var shape_queries: int = 0
 var ray_queries: int = 0
+# The last shape query: its raw result count (before de-duplication; equal to
+# max_results when the query was FULL) and the RIDs of the returned bodies,
+# aligned with the returned array (Warden Blades candidate paging).
+var last_raw_results: int = 0
+var last_rids: Array[RID] = []
 
 var _shape_params := PhysicsShapeQueryParameters3D.new()
+var _excluding := false
 var _ray_params := PhysicsRayQueryParameters3D.new()
 var _cylinder := CylinderShape3D.new()
 var _box := BoxShape3D.new()
@@ -42,13 +48,14 @@ func _init() -> void:
 
 
 func enemies_in_cylinder(space: PhysicsDirectSpaceState3D, center: Vector3, radius: float, height: float,
-		max_results: int) -> Array[Node3D]:
+		max_results: int, exclude: Array[RID] = []) -> Array[Node3D]:
 	# Enemy bodies overlapping an upright cylinder whose BOTTOM is `center`.
+	# `exclude`: bodies this ONE query skips (bounded by the caller).
 	_cylinder.radius = maxf(radius, 0.05)
 	_cylinder.height = maxf(height, 0.1)
 	_shape_params.shape = _cylinder
 	_shape_params.transform = Transform3D(Basis.IDENTITY, center + Vector3.UP * (_cylinder.height * 0.5))
-	return _collect(space, max_results)
+	return _collect(space, max_results, exclude)
 
 
 func enemies_in_box(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, half_width: float, height: float,
@@ -85,18 +92,29 @@ func enemies_along(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3,
 	return _collect(space, max_results)
 
 
-func _collect(space: PhysicsDirectSpaceState3D, max_results: int) -> Array[Node3D]:
+func _collect(space: PhysicsDirectSpaceState3D, max_results: int, exclude: Array[RID] = []) -> Array[Node3D]:
 	var result: Array[Node3D] = []
+	last_raw_results = 0
+	last_rids.clear()
 	if space == null or max_results <= 0:
 		return result
+	# The parameter object is reused: an exclusion never leaks into a later
+	# query that did not ask for one.
+	if _excluding or not exclude.is_empty():
+		_shape_params.exclude = exclude
+		_excluding = not exclude.is_empty()
 	shape_queries += 1
 	var seen := {}
-	for hit: Dictionary in space.intersect_shape(_shape_params, max_results):
+	var hits := space.intersect_shape(_shape_params, max_results)
+	last_raw_results = hits.size()
+	for hit: Dictionary in hits:
 		var enemy := hit.get("collider") as Node3D
 		if enemy == null or seen.has(enemy.get_instance_id()):
 			continue
 		seen[enemy.get_instance_id()] = true
 		result.append(enemy)
+		var rid: RID = hit.get("rid", RID())
+		last_rids.append(rid)
 	return result
 
 

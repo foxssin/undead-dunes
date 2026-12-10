@@ -36,11 +36,17 @@ extends RefCounted
 # slots): per-rank paid ledgers with their payer, the free retained floors
 # recognised from older profiles and the one-time marker. Never stored in
 # the generic counters.
+#
+# PASSIVE LOADOUTS (profile schema 5; docs/PASSIVES.md): `passive_loadouts`
+# is the typed, bounded section of each character's EQUIPPED passives (a
+# preference, never ownership: a passive is owned through its origin tree
+# node). Never stored in the generic counters.
 # ---------------------------------------------------------------------------
 
 const Economy := preload("res://scripts/progression/profiles/profile_economy.gd")
 const SkillTrees := preload("res://scripts/progression/profiles/profile_skill_trees.gd")
 const SharedProgression := preload("res://scripts/progression/profiles/profile_shared_progression.gd")
+const PassiveLoadouts := preload("res://scripts/progression/profiles/profile_passive_loadouts.gd")
 const MAX_VALUE := 1000000000
 const MAX_KEY_LENGTH := 64
 const MAX_COUNTERS := 128
@@ -65,6 +71,7 @@ var unlocks: Dictionary = {}
 var economy: Economy = Economy.new()
 var skill_trees: SkillTrees = SkillTrees.new()
 var shared_progression: SharedProgression = SharedProgression.new()
+var passive_loadouts: PassiveLoadouts = PassiveLoadouts.new()
 
 
 static func create(owner: ProfileOwner) -> ProfileData:
@@ -211,6 +218,7 @@ func duplicate_profile() -> ProfileData:
 	copy.economy = economy.duplicate_economy()
 	copy.skill_trees = skill_trees.duplicate_section()
 	copy.shared_progression = shared_progression.duplicate_section()
+	copy.passive_loadouts = passive_loadouts.duplicate_section()
 	return copy
 
 
@@ -221,7 +229,7 @@ func equals(other: ProfileData) -> bool:
 		and other.grant_sequence == grant_sequence and other.counters == counters \
 		and other.bests == bests and _sets_equal(other.sets) and other.achievements == achievements \
 		and other.unlocks == unlocks and economy.equals(other.economy) and skill_trees.equals(other.skill_trees) \
-		and shared_progression.equals(other.shared_progression)
+		and shared_progression.equals(other.shared_progression) and passive_loadouts.equals(other.passive_loadouts)
 
 
 func _sets_equal(other_sets: Dictionary) -> bool:
@@ -236,4 +244,4 @@ func _sets_equal(other_sets: Dictionary) -> bool:
 func is_empty_progress() -> bool:
 	return counters.is_empty() and bests.is_empty() and sets.is_empty() \
 		and achievements.is_empty() and unlocks.is_empty() and economy.is_empty() and skill_trees.is_empty() \
-		and shared_progression.is_empty()
+		and shared_progression.is_empty() and passive_loadouts.is_empty()

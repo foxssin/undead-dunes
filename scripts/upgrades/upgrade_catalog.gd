@@ -76,15 +76,38 @@ const DEFINITIONS := [
 	preload("res://data/upgrades/harvest_swing.tres"),
 ]
 
+# PASSIVE CARDS (package 3a, docs/PASSIVES.md): improvements of an equipable
+# passive. They are NOT part of any character's base pool (for_character),
+# so runs without the passive keep exactly their old pool, order and seeded
+# offers. UpgradeState.bind_passives() appends the card of each EQUIPPED
+# passive to that run's pool once at run start.
+const PASSIVE_DEFINITIONS := [
+	preload("res://data/upgrades/warden_blades.tres"),
+]
+
 
 static func all() -> Array:
 	return DEFINITIONS
+
+
+static func passive_cards() -> Array:
+	return PASSIVE_DEFINITIONS
+
+
+static func passive_card(passive_id: StringName) -> UpgradeDefinition:
+	for definition in PASSIVE_DEFINITIONS:
+		if (definition as UpgradeDefinition).passive_id == passive_id:
+			return definition
+	return null
 
 
 static func get_definition(id: StringName) -> UpgradeDefinition:
 	# Linear search over ~32 entries is cheap and keeps this script stateless.
 	# Returns null for unknown IDs; callers treat that as "invalid choice".
 	for definition in DEFINITIONS:
+		if (definition as UpgradeDefinition).id == id:
+			return definition
+	for definition in PASSIVE_DEFINITIONS:
 		if (definition as UpgradeDefinition).id == id:
 			return definition
 	return null
@@ -105,11 +128,23 @@ static func validate() -> PackedStringArray:
 	# Returns human-readable problems; an empty array means the data is sane.
 	var problems := PackedStringArray()
 	var seen := {}
+	for definition in PASSIVE_DEFINITIONS:
+		var card := definition as UpgradeDefinition
+		if card == null or not card.is_passive_card():
+			problems.append("A passive card entry has no passive_id.")
+			continue
+		if seen.has(card.id):
+			problems.append("Duplicate upgrade id %s." % String(card.id))
+		seen[card.id] = true
+		if not card.rank_values.is_empty() or card.is_uncapped() or not [1, 3, 5].has(card.max_rank):
+			problems.append("%s: a passive card has no weapon stats and a finite max_rank." % String(card.id))
 	for definition in DEFINITIONS:
 		var upgrade := definition as UpgradeDefinition
 		if upgrade == null:
 			problems.append("A catalog entry is not an UpgradeDefinition.")
 			continue
+		if upgrade.is_passive_card():
+			problems.append("%s: passive cards belong to PASSIVE_DEFINITIONS." % String(upgrade.id))
 		var label := String(upgrade.id)
 		if upgrade.id == &"":
 			problems.append("An upgrade has an empty id.")

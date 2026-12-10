@@ -282,6 +282,30 @@ func all_nodes_reachable(dialog: Control) -> bool:
 	return inside(dialog.respec_button) and inside(dialog.done_button) and inside(dialog.page_button(&"shared"))
 
 
+func wait_armed(dialog: Control) -> bool:
+	# The purchase dialog ignores presses until it armed (package 3a).
+	var modal: Control = dialog.purchase_modal
+	for index in range(60):
+		if bool(modal.call("is_armed")):
+			return true
+		await create_timer(0.05, true, false, true).timeout
+	return false
+
+
+func buy_focused(dialog: Control) -> void:
+	# CHANGED CONTRACT (package 3a): Enter opens the purchase dialog (Cancel
+	# focused); Right + Enter on the armed purchase button buys.
+	await tap_key(KEY_ENTER)
+	await wait_armed(dialog)
+	await tap_key(KEY_RIGHT)
+	await tap_key(KEY_ENTER)
+	await frames(2)
+
+
+func modal_status(dialog: Control) -> String:
+	return String((dialog.purchase_modal as Control).get("status_label").text)
+
+
 func to_shared_page(dialog: Control) -> bool:
 	# RAW keyboard: from the first node Up reaches the selected (character)
 	# page button, Right the Shared page button, Enter opens it.
@@ -314,32 +338,51 @@ func _menu_scenario(dimensions: Vector2i, locale: String) -> void:
 		"%s: the heading says the skills are owned once for all" % tag)
 	check(String(dialog.points_label.text).contains(LocText.translate("Gunslinger")) and String(dialog.points_label.text).contains("20"),
 		"%s: the payer (Gunslinger) and its points are shown" % tag)
+	# CHANGED CONTRACT (package 3a): each node shows name, rank and a short
+	# state word; the focused node's detail panel carries effects and payers.
 	var pouch := String(dialog.call("node_text", CAPACITY))
-	check(pouch.contains(LocText.tr_format("Rank {rank}/{max}", {"rank": 2, "max": 2}))
-		and pouch.contains(LocText.translate("Carry up to 3 Cures")) and pouch.contains(LocText.translate("Highest rank reached")),
-		"%s: the pouch shows rank 2/2 owned for all and its current effect" % tag)
-	var rerolls := String(dialog.call("node_text", REROLLS))
-	check(rerolls.contains(LocText.tr_format("{rank} kept from earlier progress", {"rank": 1}))
+	check(pouch.contains(LocText.tr_format("Rank {rank}/{max}", {"rank": 2, "max": 2})) and pouch.contains(LocText.translate("Max")),
+		"%s: the pouch shows rank 2/2, maxed" % tag)
+	(dialog.call("node_button", CAPACITY) as Button).grab_focus()
+	await frames(2)
+	var pouch_detail := String(dialog.call("detail_text"))
+	check(pouch_detail.contains(LocText.translate("Carry up to 3 Cures")) and pouch_detail.contains(LocText.translate("Highest rank reached")),
+		"%s: the pouch detail names its current effect and the highest rank" % tag)
+	(dialog.call("node_button", REROLLS) as Button).grab_focus()
+	await frames(2)
+	var rerolls := String(dialog.call("detail_text"))
+	check(rerolls.contains(LocText.tr_format("Rank {rank} is kept for free from your earlier progress and is never refunded.", {"rank": 1}))
 		and rerolls.contains(LocText.translate("3 level-up rerolls per run")), "%s: the reroll right is shown as kept" % tag)
 	var insight := String(dialog.call("node_text", INSIGHT))
-	check(insight.contains(LocText.translate("Insight 2: also see buried memories")) and insight.contains("5"),
-		"%s: Insight shows its next effect and cost (5)" % tag)
-	var planned := String(dialog.call("node_text", PASSIVE))
-	check(planned.contains(LocText.translate("Planned: not available yet")), "%s: Passive Slots is a planned preview" % tag)
+	check(insight.contains(LocText.tr_format("Available: {cost} SP", {"cost": 5})), "%s: Insight shows its next cost (5)" % tag)
+	(dialog.call("node_button", INSIGHT) as Button).grab_focus()
+	await frames(2)
+	check(String(dialog.call("detail_text")).contains(LocText.translate("Insight 2: also see buried memories")),
+		"%s: the Insight detail names the next effect" % tag)
+	var slots_text := String(dialog.call("node_text", PASSIVE))
+	check(slots_text.contains(LocText.tr_format("Available: {cost} SP", {"cost": 6})),
+		"%s: Passive Slots is purchasable (rank II for 6, package 3a)" % tag)
 	check(text_resolved(dialog), "%s: every text is resolved" % tag)
 	check(await all_nodes_reachable(dialog), "%s: every node and the footer can be reached inside the window" % tag)
 	var holder: Control = root.gui_get_focus_owner()
 	check(holder != null and holder != opener and dialog.is_ancestor_of(holder), "%s: focus is trapped in the dialog" % tag)
 	await capture("shared-%s-%s" % [locale, size_tag(dimensions)])
-	# The planned node refuses with a clear reason, nothing changes.
+	# CHANGED CONTRACT (package 3a): Enter on Passive Slots opens the purchase
+	# dialog naming the PAYER; cancelling changes nothing.
 	var before := ProfileCodec.encode(gp.get_profile())
-	var planned_button: Button = dialog.call("node_button", PASSIVE)
-	planned_button.grab_focus()
+	var slots_button: Button = dialog.call("node_button", PASSIVE)
+	slots_button.grab_focus()
 	await frames(2)
 	await tap_key(KEY_ENTER)
-	check(ProfileCodec.encode(gp.get_profile()) == before and String(dialog.message_label.text) == LocText.render(LocText.msg(
-		"Not available yet: passive equipment comes in a later update. Nothing was changed.")),
-		"%s: Enter on the planned node changes nothing and says why" % tag)
+	var modal: Control = dialog.purchase_modal
+	check(bool(dialog.call("is_purchase_open")) and String(modal.get("payer_label").text) == LocText.tr_format(
+		"{character} (shared skill for all characters)", {"character": LocText.translate("Gunslinger")})
+		and String(modal.get("balance_label").text) == LocText.tr_format("{before} -> {after} Skill Points", {"before": 20, "after": 14}),
+		"%s: the shared purchase dialog names the payer and the balance 20 -> 14" % tag)
+	await capture("shared-purchase-%s-%s" % [locale, size_tag(dimensions)])
+	await tap_key(KEY_ESCAPE)
+	check(ProfileCodec.encode(gp.get_profile()) == before and not bool(dialog.call("is_purchase_open")) and dialog.visible,
+		"%s: cancelling the dialog changes nothing; the Skill Tree stays open" % tag)
 	# Switch the payer through the tabs: the Reaper pays the next Insight rank.
 	var reaper_tab: Button = dialog.tab_buttons[dialog.tab_ids.find(&"desert_reaper")]
 	reaper_tab.emit_signal("pressed")
@@ -352,9 +395,9 @@ func _menu_scenario(dimensions: Vector2i, locale: String) -> void:
 	await frames(2)
 	var reaper_before: int = int(gp.get_wallet_view(&"desert_reaper").points)
 	var gun_before: int = int(gp.get_wallet_view(&"gunslinger").points)
-	await tap_key(KEY_ENTER)
+	await buy_focused(dialog)
 	check(int(gp.get_wallet_view(&"desert_reaper").points) == reaper_before - 5 and int(gp.get_wallet_view(&"gunslinger").points) == gun_before
-		and SharedRules.insight_rank(gp.get_profile()) == 2, "%s: Enter buys Insight 2 with the Reaper's points only" % tag)
+		and SharedRules.insight_rank(gp.get_profile()) == 2, "%s: the confirmed dialog buys Insight 2 with the Reaper's points only" % tag)
 	check(String(dialog.detail_label.text).contains(LocText.translate("Desert Reaper")),
 		"%s: the focused node's detail names its payers" % tag)
 	# The SHARED respec confirmation.
@@ -460,8 +503,11 @@ func _read_only_scenario() -> void:
 	focused.grab_focus()
 	await frames(2)
 	await tap_key(KEY_ENTER)
-	check(store.writes == 0 and bool(dialog.respec_button.disabled), "%s: nothing is bought or written; respec disabled" % tag)
+	check(store.writes == 0 and bool(dialog.respec_button.disabled) and modal_status(dialog) == LocText.translate(
+		"This progress file is read-only. Nothing can be bought or reset."), "%s: nothing is bought or written; respec disabled" % tag)
 	await capture("shared-readonly-en-1280x720")
+	await tap_key(KEY_ESCAPE)
+	check(not bool(dialog.call("is_purchase_open")) and dialog.visible, "%s: Escape closes the purchase dialog first" % tag)
 	await tap_key(KEY_ESCAPE)
 	check(not dialog.visible, "%s: Escape closes" % tag)
 
@@ -479,7 +525,7 @@ func _unsaved_scenario() -> void:
 	var start: Button = dialog.call("node_button", &"shared.starting_cure")
 	start.grab_focus()
 	await frames(2)
-	await tap_key(KEY_ENTER)
+	await buy_focused(dialog)
 	var result: Dictionary = dialog.last_result
 	check(bool(result.get("ok", false)) and not bool(result.get("saved", true)), "%s: accepted, not saved" % tag)
 	check(String(dialog.message_label.text).contains(LocText.render(LocText.msg(

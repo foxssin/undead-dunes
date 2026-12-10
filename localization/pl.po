@@ -3252,6 +3252,9 @@ msgstr "+{percent}% obrażeń broni"
 msgid "Walking Speed"
 msgstr "Prędkość ruchu"
 
+msgid "Walk Speed"
+msgstr "Prędkość ruchu"
+
 msgid "You walk faster. Sand Step and Ultimate dashes keep their own distance and speed."
 msgstr "Poruszasz się szybciej. Piaskowy krok i zrywy umiejętności ostatecznych zachowują własny dystans i prędkość."
 
@@ -3589,3 +3592,216 @@ msgstr "ŚWIEŻA INSPIRACJA"
 
 msgid "Fresh inspiration: +1 level"
 msgstr "Świeża inspiracja: +1 poziom"
+
+msgid "Warden Blades"
+msgstr "Ostrza Strażnika"
+
+msgid "Two spectral blades circle you and cut enemies they touch. Works for every character once equipped; level-ups can improve it."
+msgstr "Dwa widmowe ostrza krążą wokół ciebie i tną wrogów, których dotkną. Działa dla każdej postaci po wyposażeniu; awanse mogą je ulepszyć."
+
+msgid "More passive equipment slots for every character. The first slot is free; a passive is equipped in the Loadout and never twice by the same character."
+msgstr "Więcej miejsc pasywnych dla każdej postaci. Pierwsze miejsce jest darmowe; zdolność pasywną zakłada się w oknie Wyposażenie i nigdy dwa razy u tej samej postaci."
+
+msgid "WARDEN BLADES"
+msgstr "OSTRZA STRAŻNIKA"
+
+msgid "Improve your equipped Warden Blades: a wider orbit, a third blade, then a warding pulse."
+msgstr "Ulepsz wyposażone Ostrza Strażnika: szersza orbita, trzecie ostrze, potem impuls ochronny."
+
+msgid "Wider orbit: {before} m -> {after} m"
+msgstr "Szersza orbita: {before} m -> {after} m"
+
+msgid "Blades: {before} -> {after}"
+msgstr "Ostrza: {before} -> {after}"
+
+msgid "Damage per blade hit: {before} -> {after}"
+msgstr "Obrażenia na trafienie ostrzem: {before} -> {after}"
+
+msgid "Each enemy is still cut at most once every {seconds} by all blades"
+msgstr "Każdy wróg nadal może zostać trafiony przez wszystkie ostrza najwyżej raz na {seconds}"
+
+msgid "Warding pulse: after {hits} blade hits, push up to {targets} enemies out of the orbit (no damage)"
+msgstr "Impuls ochronny: po {hits} trafieniach ostrzami odpycha do {targets} wrogów z orbity (bez obrażeń)"
+
+msgid "At most once every {seconds}; no stored pulses"
+msgstr "Najwyżej raz na {seconds}; impulsy się nie kumulują"
+
+msgid "Same for every character: weapon, crit and bleed bonuses do not apply"
+msgstr "Tak samo dla każdej postaci: premie broni, trafień krytycznych i krwawienia nie działają"
+
+msgid "Passive Loadout"
+msgstr "Wyposażenie pasywne"
+
+msgid "Passive Loadout: {character}"
+msgstr "Wyposażenie pasywne: {character}"
+
+msgid "Max"
+msgstr "Maks."
+
+msgid "Locked: {cost} SP"
+msgstr "Zablokowane: {cost} PU"
+
+msgid "Need {cost} SP"
+msgstr "Potrzeba {cost} PU"
+
+msgid "Planned"
+msgstr "Planowane"
+
+msgid "Owned (kept)"
+msgstr "Posiadane (zachowane)"
+
+msgid "Available: {cost} SP"
+msgstr "Dostępne: {cost} PU"
+
+msgid "Passive"
+msgstr "Pasywna"
+
+msgid "Shared skill"
+msgstr "Wspólna umiejętność"
+
+msgid "Permanent bonus"
+msgstr "Stała premia"
+
+msgid "Requires {node} rank {rank} (met)"
+msgstr "Wymaga: {node}, ranga {rank} (spełnione)"
+
+msgid "Requires {node} rank {rank} (missing)"
+msgstr "Wymaga: {node}, ranga {rank} (brak)"
+
+msgid "No requirement"
+msgstr "Brak wymagań"
+
+msgid "Price: {cost} Skill Points, paid by {character} (has {points})"
+msgstr "Cena: {cost} pkt. umiejętności, płaci {character} (ma {points})"
+
+msgid "Confirm opens the purchase dialog. Nothing is bought before you confirm there."
+msgstr "Potwierdzenie otwiera okno zakupu. Nic nie zostanie kupione, zanim tam nie potwierdzisz."
+
+msgid "Every character can equip it on the Passive Loadout page."
+msgstr "Każda postać może ją założyć na stronie Wyposażenie pasywne."
+
+msgid "Base form: {blades} blades on a {radius} m orbit, {damage} damage per hit, each enemy at most once every {seconds} s. The same for every character; level-ups add up to {ranks} run ranks."
+msgstr "Forma podstawowa: {blades} ostrza na orbicie {radius} m, {damage} obrażeń na trafienie, każdy wróg najwyżej raz na {seconds} s. Tak samo dla każdej postaci; awanse dają do {ranks} rang w rozgrywce."
+
+msgid "empty"
+msgstr "puste"
+
+msgid "{character}: {count} of {max} slots unlocked. Equipped: {names}."
+msgstr "{character}: odblokowane miejsca {count} z {max}. Wyposażone: {names}."
+
+msgid "Equip passives"
+msgstr "Wyposaż zdolności pasywne"
+
+msgid "Bought passives are removed: {names}. Every character's passive loadout loses them before the next run."
+msgstr "Kupione zdolności pasywne zostaną usunięte: {names}. Przed następną rozgrywką znikną z wyposażenia każdej postaci."
+
+msgid "Passive slots that are removed are emptied for every character before the next run."
+msgstr "Usunięte miejsca pasywne zostaną opróżnione u każdej postaci przed następną rozgrywką."
+
+msgid "Unlocked {name} for {cost} Skill Points. Every character can equip it on the Passive Loadout page; nothing was equipped automatically."
+msgstr "Odblokowano {name} za {cost} pkt. umiejętności. Każda postać może ją założyć na stronie Wyposażenie pasywne; nic nie zostało założone automatycznie."
+
+msgid "{message} Passives that are no longer available were unequipped."
+msgstr "{message} Niedostępne już zdolności pasywne zostały zdjęte."
+
+msgid "Passives work on their own and need no button. Equip them per character; every run freezes the loadout at its start."
+msgstr "Zdolności pasywne działają same i nie wymagają przycisku. Zakładaj je osobno dla każdej postaci; każda rozgrywka zapamiętuje wyposażenie na starcie."
+
+msgid "Effect"
+msgstr "Efekt"
+
+msgid "Cost"
+msgstr "Koszt"
+
+msgid "Paid by"
+msgstr "Płaci"
+
+msgid "Balance"
+msgstr "Saldo"
+
+msgid "Already owned"
+msgstr "Już posiadane"
+
+msgid "One-time unlock"
+msgstr "Jednorazowe odblokowanie"
+
+msgid "Rank {from} -> {rank} of {max}"
+msgstr "Ranga {from} -> {rank} z {max}"
+
+msgid "{cost} Skill Points"
+msgstr "{cost} pkt. umiejętności"
+
+msgid "{character} (shared skill for all characters)"
+msgstr "{character} (wspólna umiejętność wszystkich postaci)"
+
+msgid "{points} Skill Points"
+msgstr "{points} pkt. umiejętności"
+
+msgid "{before} Skill Points, {missing} missing"
+msgstr "{before} pkt. umiejętności, brakuje {missing}"
+
+msgid "{before} -> {after} Skill Points"
+msgstr "{before} -> {after} pkt. umiejętności"
+
+msgid "Unlock for {cost} SP"
+msgstr "Odblokuj za {cost} PU"
+
+msgid "Unlock rank {rank} for {cost} SP"
+msgstr "Odblokuj rangę {rank} za {cost} PU"
+
+msgid "Not enough Skill Points: you have {points}, this costs {cost}. {missing} missing."
+msgstr "Za mało punktów umiejętności: masz {points}, koszt to {cost}. Brakuje {missing}."
+
+msgid "You already own this. Nothing was changed."
+msgstr "Już to posiadasz. Nic nie zostało zmienione."
+
+msgid "The offer changed. Check the new price and confirm again."
+msgstr "Oferta się zmieniła. Sprawdź nową cenę i potwierdź ponownie."
+
+msgid "Passive slots of {character}"
+msgstr "Miejsca pasywne: {character}"
+
+msgid "Slot {slot}: locked - unlock it with Passive Slots on the Shared page ({cost} SP)"
+msgstr "Miejsce {slot}: zablokowane - odblokuj je umiejętnością Miejsca pasywne na stronie wspólnej ({cost} PU)"
+
+msgid "Slot {slot}: empty"
+msgstr "Miejsce {slot}: puste"
+
+msgid "Slot {slot}: {passive}"
+msgstr "Miejsce {slot}: {passive}"
+
+msgid "{passive}: buy it in the {character} tree for {cost} SP (needs {node} rank {rank}). Once bought, every character can equip it."
+msgstr "{passive}: kup w drzewku postaci {character} za {cost} PU (wymaga: {node}, ranga {rank}). Po zakupie każda postać może ją założyć."
+
+msgid "Press a slot to change it. Empty slots are allowed; a passive works on its own and needs no button."
+msgstr "Naciśnij miejsce, aby je zmienić. Puste miejsca są dozwolone; zdolność pasywna działa sama i nie wymaga przycisku."
+
+msgid "More passives will follow in later updates."
+msgstr "Kolejne zdolności pasywne pojawią się w późniejszych aktualizacjach."
+
+msgid "Slot {slot} is locked. Unlock it with Passive Slots on the Shared page ({cost} SP)."
+msgstr "Miejsce {slot} jest zablokowane. Odblokuj je umiejętnością Miejsca pasywne na stronie wspólnej ({cost} PU)."
+
+msgid "No passive to equip yet. More passives will follow in later updates."
+msgstr "Nie ma jeszcze zdolności pasywnej do założenia. Kolejne pojawią się w późniejszych aktualizacjach."
+
+msgid "Slot {slot} is empty now. Changes apply to your next run."
+msgstr "Miejsce {slot} jest teraz puste. Zmiany obowiązują od następnej rozgrywki."
+
+msgid "{passive} equipped in slot {slot}. Changes apply to your next run."
+msgstr "{passive} założono w miejscu {slot}. Zmiany obowiązują od następnej rozgrywki."
+
+msgid "You do not own this passive yet. Nothing was changed."
+msgstr "Nie posiadasz jeszcze tej zdolności pasywnej. Nic nie zostało zmienione."
+
+msgid "This passive is already equipped in another slot. Nothing was changed."
+msgstr "Ta zdolność pasywna jest już założona w innym miejscu. Nic nie zostało zmienione."
+
+msgid "This slot is locked. Nothing was changed."
+msgstr "To miejsce jest zablokowane. Nic nie zostało zmienione."
+
+msgid "Passives: none equipped"
+msgstr "Zdolności pasywne: brak"
+
+msgid "Passives: {passives}"
+msgstr "Zdolności pasywne: {passives}"

@@ -4,7 +4,7 @@ extends SceneTree
 # Arena composition regression: proves the WIRING and TEARDOWN of the split
 # run architecture with the real arena scene (not isolated models).
 #
-#   composition   fourteen controllers under one node (the reward-chest
+#   composition   fifteen controllers under one node (the reward-chest
 #                 controller, added by the reward-chest patch, LAST so it
 #                 receives the interact press first), one shared RunFlow,
 #                 every signal connected exactly once, default authored
@@ -165,8 +165,11 @@ func _test_composition() -> void:
 	# Reward Presentation: the RewardRevealController (the REVEAL modal),
 	# composed right before the reward chests, which stay last (intentional
 	# change 13 -> 14).
-	check(controllers != null and controllers.get_child_count() == 14, "fourteen controllers composed under one Controllers node")
-	var modules: Array = [arena.combat, arena.ultimates, arena.cures, arena.shards, arena.resonance, arena.level_ups,
+	# Passives package 3a: the PassiveController, composed right after the
+	# Ultimates even with NO passive equipped (inert then) (intentional change
+	# 14 -> 15).
+	check(controllers != null and controllers.get_child_count() == 15, "fifteen controllers composed under one Controllers node")
+	var modules: Array = [arena.combat, arena.ultimates, arena.passives, arena.cures, arena.shards, arena.resonance, arena.level_ups,
 		arena.mutation, arena.optional_boss, arena.hunter_boss, arena.discovery, arena.oasis, arena.travel, arena.reward_reveal,
 		arena.reward_chests]
 	for module in modules:
@@ -189,6 +192,15 @@ func _test_composition() -> void:
 		and listener_count(follow_up, arena.ultimates, &"") == 0 and not has_duplicate_listener(follow_up),
 		"the Ultimate controller follows combat and is wired once (trigger_fired: one Ultimate + one Combat listener; follow_up_fired never feeds the Ultimates)")
 	check(arena.ultimate_loadout == &"" and not arena.ultimates.is_equipped(), "a fresh profile runs with NONE equipped")
+	# Passives package 3a: one PassiveController right after the Ultimates,
+	# reading the single RunFlow, inert in a fresh no-passive run.
+	check(is_instance_valid(arena.passives) and arena.passives.get_parent() == controllers
+		and arena.passives.get_index() == arena.ultimates.get_index() + 1 and arena.passives.flow == arena.flow,
+		"the PassiveController follows the Ultimates under Controllers and reads the single RunFlow")
+	check(not arena.passives.is_equipped() and arena.passives.equipped.is_empty() and arena.passives.warden == null
+		and arena.passives.warden_view == null and arena.passives.get_child_count() == 0 and not arena.passives.closed
+		and arena.passives.hud_state().is_empty() and arena.passives.owned_visuals().is_empty(),
+		"a fresh profile runs with NO passive equipped (the PassiveController is inert)")
 	check(controllers.get_child(controllers.get_child_count() - 1) == arena.reward_chests,
 		"the reward-chest controller is composed last (first to receive interact)")
 	check(arena.reward_chests.changed.get_connections().size() == 1 and arena.optional_boss.reward_chests == arena.reward_chests \

@@ -39,9 +39,10 @@ static func is_excluded_target(enemy: Node) -> bool:
 
 static func is_player_attributed(kind: int) -> bool:
 	# Every accepted PLAYER damage family: direct, secondary (blast, shard,
-	# trail, impact), bleed and every Ultimate kind. NONE (hazards, debug,
-	# plain take_hit) and unknown kinds are not.
-	return kind >= PROJECTILE and kind <= ULTIMATE_FIELD
+	# trail, impact), bleed, every Ultimate kind and an equipped passive
+	# (PASSIVE, package 3a). NONE (hazards, debug, plain take_hit) and unknown
+	# kinds are not.
+	return kind >= PROJECTILE and kind <= PASSIVE
 
 # ---------------------------------------------------------------------------
 # DamageSource: EXPLICIT damage attribution for kills and death procs.
@@ -75,6 +76,19 @@ static func is_player_attributed(kind: int) -> bool:
 #                    and tick (enemy.gd take_hit), so a pulled cluster does
 #                    not strobe. Scoped to this one source: every other hit
 #                    keeps its feedback.
+#   PASSIVE          an equipped PASSIVE's own damage (package 3a,
+#                    docs/PASSIVES.md: a Warden Blades cut). SECONDARY and
+#                    proc-free like an Ultimate kind: no Soul Harvest, bleed
+#                    spread, Powder Mark, Shrapnel, Heavy Impact, crit, pellet
+#                    or ricochet logic, never a direct weapon hit (no Ultimate
+#                    kill charge, never refreshes the qualified-time combat
+#                    window), never an Ultimate kind. Its kills are ordinary
+#                    player kills of the ONE Arena kill pipeline (count, shard
+#                    XP, drops, the kill Coin of a reward target for the
+#                    played character). The struck enemy keeps its white hit
+#                    flash but requests no per-target hit sound
+#                    (is_quiet_hit): the passive's owner plays ONE restrained
+#                    cue behind a shared cooldown instead.
 #
 # ULTIMATE ATTRIBUTION (scripts/ultimates/, docs/ULTIMATES-IMPLEMENTATION-
 # REPORT.md): both ultimate kinds are SECONDARY. Every proc rule below is a
@@ -110,6 +124,7 @@ const BLOOD_TRAIL := 8
 const ULTIMATE := 9
 const ULTIMATE_BURN := 10
 const ULTIMATE_FIELD := 11
+const PASSIVE := 12
 
 
 static func is_bleed(kind: int) -> bool:
@@ -135,7 +150,18 @@ static func may_detonate_mark(kind: int) -> bool:
 
 static func is_secondary(kind: int) -> bool:
 	return kind == INHERITED_BLEED or kind == IMPACT or kind == POWDER_BLAST or kind == SHRAPNEL \
-		or kind == BLOOD_TRAIL or is_ultimate(kind)
+		or kind == BLOOD_TRAIL or is_ultimate(kind) or kind == PASSIVE
+
+
+static func is_passive(kind: int) -> bool:
+	return kind == PASSIVE
+
+
+static func is_quiet_hit(kind: int) -> bool:
+	# A non-lethal hit that keeps the white flash but requests NO per-target
+	# hit sound (see PASSIVE). Gravity Core ticks are quieter still
+	# (is_quiet_field: no flash either).
+	return kind == PASSIVE
 
 
 static func is_ultimate(kind: int) -> bool:

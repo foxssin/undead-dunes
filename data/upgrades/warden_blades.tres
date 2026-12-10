@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="UpgradeDefinition" format=3]
+[ext_resource type="Script" path="res://scripts/definitions/upgrade_definition.gd" id="1"]
+[resource]
+script = ExtResource("1")
+id = &"warden_blades"
+display_name = "WARDEN BLADES"
+description = "Improve your equipped Warden Blades: a wider orbit, a third blade, then a warding pulse."
+category = 0
+character_tags = PackedStringArray("*")
+max_rank = 3
+weight = 1.0
+enabled_in_runs = true
+rank_values = {}
+passive_id = &"warden_blades"

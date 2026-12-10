@@ -258,6 +258,21 @@ func _test_catalog() -> void:
 	check(TreeCatalog.node(&"gunslinger.ultimate.sun_lance").ultimate == &"sun_lance"
 		and TreeCatalog.node(&"desert_reaper.ultimate.last_harvest").ultimate == &"last_harvest",
 		"Ultimate nodes sell exactly the existing catalog Ultimates")
+	# CHANGED CONTRACT (package 3a): the Reaper's tree also sells the Warden
+	# Blades passive (6 SP, Walking Speed rank 1): 6 nodes / 38 SP in total;
+	# the Gunslinger and Scattergunner keep 5 nodes / 32 SP. nodes_for() and
+	# tree_cost() keep the 2a five-node shape for every character.
+	var warden := TreeCatalog.node(&"desert_reaper.passive.warden_blades")
+	check(TreeCatalog.all_nodes_for(&"desert_reaper").size() == 6 and TreeCatalog.full_tree_cost(&"desert_reaper") == 38,
+		"the Reaper: 6 nodes, 38 SP")
+	check(TreeCatalog.all_nodes_for(&"gunslinger").size() == 5 and TreeCatalog.full_tree_cost(&"gunslinger") == 32
+		and TreeCatalog.all_nodes_for(&"scattergunner").size() == 5 and TreeCatalog.full_tree_cost(&"scattergunner") == 32,
+		"the Gunslinger and the Scattergunner: 5 nodes, 32 SP each")
+	check(not warden.is_empty() and StringName(warden.kind) == TreeCatalog.KIND_PASSIVE and TreeCatalog.total_cost(warden) == 6
+		and StringName(warden.requires) == &"desert_reaper.walk_speed" and int(warden.requires_rank) == 1
+		and StringName(warden.passive) == &"warden_blades", "Warden Blades: 6 SP, needs Walking Speed rank 1")
+	check(StringName(TreeCatalog.node(&"desert_reaper.ultimate.last_harvest").requires) == &"desert_reaper.walk_speed",
+		"Last Harvest keeps its own prerequisite (Walking Speed), never Warden Blades")
 	check(TreeCatalog.node(&"gunslinger.active.dust_devil").is_empty() and TreeCatalog.node(&"").is_empty()
 		and TreeCatalog.node(&"nobody.weapon_damage").is_empty(), "unimplemented / unknown nodes do not exist (no paid placeholders)")
 	check(TreeCatalog.cost_of_rank(TreeCatalog.node(&"gunslinger.weapon_damage"), 4) == -1
@@ -574,10 +589,11 @@ func _test_codec() -> void:
 	profile.skill_trees.retained["ultimate.titan_scythe"] = Trees.RETAINED_IMPORTED
 	var text := ProfileCodec.encode(profile)
 	var parsed: Dictionary = JSON.parse_string(text)
-	# CHANGED CONTRACT (package 2b): the root schema is 4 (new shared section);
-	# the skill tree section itself is unchanged (version 1).
-	check(int(parsed.schema_version) == 4 and parsed.skill_trees is Dictionary and int(parsed.skill_trees.version) == 1,
-		"schema 4 with the unchanged versioned skill tree section")
+	# CHANGED CONTRACT (package 2b, then 3a): the root schema is 5 (shared
+	# section, then passive loadouts); the skill tree section itself is
+	# unchanged (version 1).
+	check(int(parsed.schema_version) == 5 and parsed.skill_trees is Dictionary and int(parsed.skill_trees.version) == 1,
+		"schema 5 with the unchanged versioned skill tree section")
 	check(int(parsed.economy.version) == Economy.VERSION, "the economy section version is unchanged (1)")
 	var copy := _decode(text)
 	check(copy != null and copy.equals(profile), "the tree round-trips exactly")
@@ -770,9 +786,9 @@ func _test_store() -> void:
 		"a schema-2 primary loads migrated")
 	check(store.writes == 0 and String(store.files[primary]).contains("\"schema_version\": 2"), "loading never writes")
 	profile.revision += 1
-	# CHANGED CONTRACT (package 2b): the current writer is schema 4.
-	check(store.save_profile(profile) == OK and String(store.files[primary]).contains("\"schema_version\": 4")
-		and String(store.files.get(backup, "")).contains("\"schema_version\": 2"), "the next save writes schema 4; schema 2 is the backup")
+	# CHANGED CONTRACT (package 2b, then 3a): the current writer is schema 5.
+	check(store.save_profile(profile) == OK and String(store.files[primary]).contains("\"schema_version\": 5")
+		and String(store.files.get(backup, "")).contains("\"schema_version\": 2"), "the next save writes schema 5; schema 2 is the backup")
 	check(store.load_profile().profile.equals(profile), "the newest copy wins and equals memory")
 	# A newer TREE section in any copy is read-only.
 	var older := profile.duplicate_profile()
@@ -861,6 +877,9 @@ func _test_service() -> void:
 	var view: Dictionary = gp.get_skill_tree_view(&"gunslinger")
 	check(int(view.points) == 30 and (view.nodes as Array).size() == 5 and int(view.tree_cost) == 32
 		and (view.branches as Array).size() == 3, "the view: points, five nodes, three branches, total 32")
+	var reaper_view: Dictionary = gp.get_skill_tree_view(&"desert_reaper")
+	check((reaper_view.nodes as Array).size() == 6 and int(reaper_view.tree_cost) == 38,
+		"package 3a: the Reaper view has six nodes (Warden Blades included), total 38")
 	var writes := store.writes
 	var bought: Dictionary = gp.purchase_skill_node(&"gunslinger", &"gunslinger.weapon_damage")
 	check(bool(bought.ok) and bool(bought.saved) and store.writes > writes, "an accepted purchase is saved at once")

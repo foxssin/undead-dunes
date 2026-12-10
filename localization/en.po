@@ -3447,6 +3447,9 @@ msgstr "+{percent}% weapon damage"
 msgid "Walking Speed"
 msgstr "Walking Speed"
 
+msgid "Walk Speed"
+msgstr "Walk Speed"
+
 msgid "You walk faster. Sand Step and Ultimate dashes keep their own distance and speed."
 msgstr "You walk faster. Sand Step and Ultimate dashes keep their own distance and speed."
 
@@ -3797,3 +3800,226 @@ msgstr "FRESH INSPIRATION"
 
 msgid "Fresh inspiration: +1 level"
 msgstr "Fresh inspiration: +1 level"
+
+#. Package 3a: the Warden Blades passive (catalog, level-up card).
+msgid "Warden Blades"
+msgstr "Warden Blades"
+
+msgid "Two spectral blades circle you and cut enemies they touch. Works for every character once equipped; level-ups can improve it."
+msgstr "Two spectral blades circle you and cut enemies they touch. Works for every character once equipped; level-ups can improve it."
+
+msgid "More passive equipment slots for every character. The first slot is free; a passive is equipped in the Loadout and never twice by the same character."
+msgstr "More passive equipment slots for every character. The first slot is free; a passive is equipped in the Loadout and never twice by the same character."
+
+msgid "WARDEN BLADES"
+msgstr "WARDEN BLADES"
+
+msgid "Improve your equipped Warden Blades: a wider orbit, a third blade, then a warding pulse."
+msgstr "Improve your equipped Warden Blades: a wider orbit, a third blade, then a warding pulse."
+
+#. Level-up card rows. {before}/{after}: numbers, {seconds}: a duration text.
+msgid "Wider orbit: {before} m -> {after} m"
+msgstr "Wider orbit: {before} m -> {after} m"
+
+msgid "Blades: {before} -> {after}"
+msgstr "Blades: {before} -> {after}"
+
+msgid "Damage per blade hit: {before} -> {after}"
+msgstr "Damage per blade hit: {before} -> {after}"
+
+msgid "Each enemy is still cut at most once every {seconds} by all blades"
+msgstr "Each enemy is still cut at most once every {seconds} by all blades"
+
+msgid "Warding pulse: after {hits} blade hits, push up to {targets} enemies out of the orbit (no damage)"
+msgstr "Warding pulse: after {hits} blade hits, push up to {targets} enemies out of the orbit (no damage)"
+
+msgid "At most once every {seconds}; no stored pulses"
+msgstr "At most once every {seconds}; no stored pulses"
+
+msgid "Same for every character: weapon, crit and bleed bonuses do not apply"
+msgstr "Same for every character: weapon, crit and bleed bonuses do not apply"
+
+#. Skill Tree dialog (package 3a): pages, node states, detail panel.
+msgid "Passive Loadout"
+msgstr "Passive Loadout"
+
+msgid "Passive Loadout: {character}"
+msgstr "Passive Loadout: {character}"
+
+#. Node state words. SP = Skill Points.
+msgid "Max"
+msgstr "Max"
+
+msgid "Locked: {cost} SP"
+msgstr "Locked: {cost} SP"
+
+msgid "Need {cost} SP"
+msgstr "Need {cost} SP"
+
+msgid "Planned"
+msgstr "Planned"
+
+msgid "Owned (kept)"
+msgstr "Owned (kept)"
+
+msgid "Available: {cost} SP"
+msgstr "Available: {cost} SP"
+
+msgid "Passive"
+msgstr "Passive"
+
+msgid "Shared skill"
+msgstr "Shared skill"
+
+msgid "Permanent bonus"
+msgstr "Permanent bonus"
+
+msgid "Requires {node} rank {rank} (met)"
+msgstr "Requires {node} rank {rank} (met)"
+
+msgid "Requires {node} rank {rank} (missing)"
+msgstr "Requires {node} rank {rank} (missing)"
+
+msgid "No requirement"
+msgstr "No requirement"
+
+msgid "Price: {cost} Skill Points, paid by {character} (has {points})"
+msgstr "Price: {cost} Skill Points, paid by {character} (has {points})"
+
+msgid "Confirm opens the purchase dialog. Nothing is bought before you confirm there."
+msgstr "Confirm opens the purchase dialog. Nothing is bought before you confirm there."
+
+msgid "Every character can equip it on the Passive Loadout page."
+msgstr "Every character can equip it on the Passive Loadout page."
+
+#. {radius}/{damage}/{seconds}: localized decimals.
+msgid "Base form: {blades} blades on a {radius} m orbit, {damage} damage per hit, each enemy at most once every {seconds} s. The same for every character; level-ups add up to {ranks} run ranks."
+msgstr "Base form: {blades} blades on a {radius} m orbit, {damage} damage per hit, each enemy at most once every {seconds} s. The same for every character; level-ups add up to {ranks} run ranks."
+
+#. An empty passive slot in a list.
+msgid "empty"
+msgstr "empty"
+
+msgid "{character}: {count} of {max} slots unlocked. Equipped: {names}."
+msgstr "{character}: {count} of {max} slots unlocked. Equipped: {names}."
+
+msgid "Equip passives"
+msgstr "Equip passives"
+
+msgid "Bought passives are removed: {names}. Every character's passive loadout loses them before the next run."
+msgstr "Bought passives are removed: {names}. Every character's passive loadout loses them before the next run."
+
+msgid "Passive slots that are removed are emptied for every character before the next run."
+msgstr "Passive slots that are removed are emptied for every character before the next run."
+
+msgid "Unlocked {name} for {cost} Skill Points. Every character can equip it on the Passive Loadout page; nothing was equipped automatically."
+msgstr "Unlocked {name} for {cost} Skill Points. Every character can equip it on the Passive Loadout page; nothing was equipped automatically."
+
+msgid "{message} Passives that are no longer available were unequipped."
+msgstr "{message} Passives that are no longer available were unequipped."
+
+msgid "Passives work on their own and need no button. Equip them per character; every run freezes the loadout at its start."
+msgstr "Passives work on their own and need no button. Equip them per character; every run freezes the loadout at its start."
+
+#. Purchase dialog (every Skill Tree purchase and rank-up).
+msgid "Effect"
+msgstr "Effect"
+
+msgid "Cost"
+msgstr "Cost"
+
+msgid "Paid by"
+msgstr "Paid by"
+
+msgid "Balance"
+msgstr "Balance"
+
+msgid "Already owned"
+msgstr "Already owned"
+
+msgid "One-time unlock"
+msgstr "One-time unlock"
+
+#. {from}: current rank, {rank}: rank being bought, {max}: highest rank.
+msgid "Rank {from} -> {rank} of {max}"
+msgstr "Rank {from} -> {rank} of {max}"
+
+msgid "{cost} Skill Points"
+msgstr "{cost} Skill Points"
+
+msgid "{character} (shared skill for all characters)"
+msgstr "{character} (shared skill for all characters)"
+
+msgid "{points} Skill Points"
+msgstr "{points} Skill Points"
+
+msgid "{before} Skill Points, {missing} missing"
+msgstr "{before} Skill Points, {missing} missing"
+
+msgid "{before} -> {after} Skill Points"
+msgstr "{before} -> {after} Skill Points"
+
+msgid "Unlock for {cost} SP"
+msgstr "Unlock for {cost} SP"
+
+msgid "Unlock rank {rank} for {cost} SP"
+msgstr "Unlock rank {rank} for {cost} SP"
+
+msgid "Not enough Skill Points: you have {points}, this costs {cost}. {missing} missing."
+msgstr "Not enough Skill Points: you have {points}, this costs {cost}. {missing} missing."
+
+msgid "You already own this. Nothing was changed."
+msgstr "You already own this. Nothing was changed."
+
+msgid "The offer changed. Check the new price and confirm again."
+msgstr "The offer changed. Check the new price and confirm again."
+
+#. Passive loadout panel (Loadout dialog and Skill Tree page).
+msgid "Passive slots of {character}"
+msgstr "Passive slots of {character}"
+
+msgid "Slot {slot}: locked - unlock it with Passive Slots on the Shared page ({cost} SP)"
+msgstr "Slot {slot}: locked - unlock it with Passive Slots on the Shared page ({cost} SP)"
+
+msgid "Slot {slot}: empty"
+msgstr "Slot {slot}: empty"
+
+msgid "Slot {slot}: {passive}"
+msgstr "Slot {slot}: {passive}"
+
+msgid "{passive}: buy it in the {character} tree for {cost} SP (needs {node} rank {rank}). Once bought, every character can equip it."
+msgstr "{passive}: buy it in the {character} tree for {cost} SP (needs {node} rank {rank}). Once bought, every character can equip it."
+
+msgid "Press a slot to change it. Empty slots are allowed; a passive works on its own and needs no button."
+msgstr "Press a slot to change it. Empty slots are allowed; a passive works on its own and needs no button."
+
+msgid "More passives will follow in later updates."
+msgstr "More passives will follow in later updates."
+
+msgid "Slot {slot} is locked. Unlock it with Passive Slots on the Shared page ({cost} SP)."
+msgstr "Slot {slot} is locked. Unlock it with Passive Slots on the Shared page ({cost} SP)."
+
+msgid "No passive to equip yet. More passives will follow in later updates."
+msgstr "No passive to equip yet. More passives will follow in later updates."
+
+msgid "Slot {slot} is empty now. Changes apply to your next run."
+msgstr "Slot {slot} is empty now. Changes apply to your next run."
+
+msgid "{passive} equipped in slot {slot}. Changes apply to your next run."
+msgstr "{passive} equipped in slot {slot}. Changes apply to your next run."
+
+msgid "You do not own this passive yet. Nothing was changed."
+msgstr "You do not own this passive yet. Nothing was changed."
+
+msgid "This passive is already equipped in another slot. Nothing was changed."
+msgstr "This passive is already equipped in another slot. Nothing was changed."
+
+msgid "This slot is locked. Nothing was changed."
+msgstr "This slot is locked. Nothing was changed."
+
+#. Character Select summary under Loadout.
+msgid "Passives: none equipped"
+msgstr "Passives: none equipped"
+
+msgid "Passives: {passives}"
+msgstr "Passives: {passives}"

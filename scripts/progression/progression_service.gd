@@ -138,8 +138,8 @@ const SkillTreeCatalog := preload("res://scripts/progression/skill_trees/skill_t
 const SKILL_TREE_READ_ONLY := &"read_only"
 const SKILL_TREE_RUN_ACTIVE := &"run_active"
 # SHARED PROGRESSION (package 2b, docs/SHARED_PROGRESSION.md): the GLOBAL
-# nodes (Cure pouch, packed Cure, Insight, level-up rerolls, planned passive
-# slots), owned once for all characters and paid with the Skill Points of
+# nodes (Cure pouch, packed Cure, Insight, level-up rerolls, passive slots
+# since package 3a), owned once for all characters and paid with the Skill Points of
 # the character the player is viewing. Same GATE (read-only profile, any
 # ACTIVE run) and the same ACCEPTED-PENDING-SAVE contract as the trees.
 # purchase_shared_node / respec_shared are the only mutators; the shared
@@ -149,9 +149,30 @@ const SKILL_TREE_RUN_ACTIVE := &"run_active"
 # character's 2a stats (SkillTreeBuild).
 const SharedRules := preload("res://scripts/progression/shared/shared_progression_rules.gd")
 const SharedCatalog := preload("res://scripts/progression/shared/shared_progression_catalog.gd")
+# PASSIVE LOADOUTS (package 3a, docs/PASSIVES.md): equipable passives are
+# OWNED through their origin tree node and EQUIPPED per character (one free
+# slot, Shared Passive Slots II / III). equip_passive() is the only loadout
+# mutator: same GATE (read-only profile, any ACTIVE run) and the same
+# ACCEPTED-PENDING-SAVE contract as the trees. Nothing is ever equipped
+# automatically. A respec (character or shared) that removes ownership or
+# slots clears the now-invalid equipment of EVERY character in the SAME
+# accepted mutation (PassiveLoadoutRules.sanitize), so the next run never
+# starts with it; a running build is a frozen snapshot and stays stable.
+# PURCHASE QUOTES: get_purchase_quote() is the plain, LIVE description of
+# one purchase (target rank, cost, payer, balance before/after, shortfall
+# or refusal) for the shared purchase dialog. purchase_skill_node /
+# purchase_shared_node accept the quoted target rank and cost; when the live
+# state no longer matches them the purchase is REFUSED as "stale" (nothing
+# changes), so a stale dialog can never execute a different transaction.
+const PassiveRules := preload("res://scripts/progression/passives/passive_loadout_rules.gd")
+const PassiveCatalog := preload("res://scripts/progression/passives/passive_catalog.gd")
+const PURCHASE_STALE := &"stale"
+const SCOPE_CHARACTER := &"character"
+const SCOPE_SHARED := &"shared"
 
 signal skill_tree_changed(character_id: StringName)
 signal shared_progression_changed
+signal passive_loadout_changed(character_id: StringName)
 
 var state: State = State.UNLOADED
 var load_status: int = -1
@@ -191,6 +212,12 @@ var shared_mutations: int = 0
 var shared_refusals: int = 0
 var shared_unsaved: int = 0
 var trial_claims_paid: int = 0
+# Passive loadout diagnostics (package 3a).
+var passive_mutations: int = 0
+var passive_refusals: int = 0
+var passive_unsaved: int = 0
+var loadouts_sanitized: int = 0
+var stale_purchases: int = 0
 
 const RUNTIME_SAVE_SECONDS := 2.0
 var _runtime_save_remaining := -1.0
@@ -860,9 +887,11 @@ func get_skill_tree_view(character_id: StringName) -> Dictionary:
 	var branches: Array[Dictionary] = []
 	for branch: Dictionary in SkillTreeCatalog.BRANCHES:
 		branches.append({"id": branch["id"], "name": branch["name"]})
+	# "tree_cost" is the FULL tree (passive nodes included, package 3a): the
+	# Reaper's 32 + 6; the other characters keep 32.
 	return {"character_id": character_id, "points": profile.economy.points(character_id),
 		"spent": SkillTreeRules.spent_points(profile, character_id),
-		"tree_cost": SkillTreeCatalog.tree_cost(character_id),
+		"tree_cost": SkillTreeCatalog.full_tree_cost(character_id),
 		"nodes": SkillTreeRules.node_views(profile, character_id),
 		"respec": SkillTreeRules.respec_preview(profile, character_id), "branches": branches,
 		"block_reason": skill_tree_block_reason(), "save_failed": state == State.SAVE_FAILED}
@@ -873,13 +902,22 @@ func preview_skill_tree_respec(character_id: StringName) -> Dictionary:
 	return SkillTreeRules.respec_preview(profile, character_id)
 
 
-func purchase_skill_node(character_id: StringName, node_id: StringName) -> Dictionary:
+func purchase_skill_node(character_id: StringName, node_id: StringName, expected_rank: int = -1,
+		expected_cost: int = -1) -> Dictionary:
 	# One rank of one node. {"ok", "reason", "cost", "rank", "node",
-	# "ultimate", "saved"}; see SKILL TREES (GATE / CONTRACT).
+	# "ultimate", "passive", "saved"}; see SKILL TREES (GATE / CONTRACT).
+	# expected_rank / expected_cost (>= 0): the purchase dialog's quote; a
+	# live mismatch is refused as "stale" (see PURCHASE QUOTES).
 	var blocked := skill_tree_block_reason()
 	if blocked != &"":
 		skill_tree_refusals += 1
-		return {"ok": false, "reason": blocked, "cost": 0, "rank": 0, "node": node_id, "ultimate": &"", "saved": false}
+		return {"ok": false, "reason": blocked, "cost": 0, "rank": 0, "node": node_id, "ultimate": &"", "passive": &"",
+			"saved": false}
+	if not _quote_matches(get_purchase_quote(SCOPE_CHARACTER, character_id, node_id), expected_rank, expected_cost):
+		skill_tree_refusals += 1
+		stale_purchases += 1
+		return {"ok": false, "reason": PURCHASE_STALE, "cost": 0, "rank": 0, "node": node_id, "ultimate": &"",
+			"passive": &"", "saved": false}
 	var result := SkillTreeRules.purchase(profile, character_id, node_id)
 	if not bool(result.ok):
 		skill_tree_refusals += 1
@@ -895,13 +933,17 @@ func respec_skill_tree(character_id: StringName) -> Dictionary:
 	var blocked := skill_tree_block_reason()
 	if blocked != &"":
 		skill_tree_refusals += 1
-		return {"ok": false, "reason": blocked, "refund": 0, "nodes": [], "kept": [], "ultimates": [], "saved": false}
+		return {"ok": false, "reason": blocked, "refund": 0, "nodes": [], "kept": [], "ultimates": [], "passives": [],
+			"loadouts_cleared": {}, "saved": false}
 	var result := SkillTreeRules.respec(profile, character_id)
 	if not bool(result.ok):
 		skill_tree_refusals += 1
 		result["saved"] = false
 		return result
 	_sanitize_ultimate_selection(character_id)
+	# Package 3a: a removed passive leaves every character's loadout in the
+	# SAME accepted mutation (one save; all-before or all-after on disk).
+	result["loadouts_cleared"] = _sanitize_loadouts()
 	result["saved"] = _commit_skill_tree(character_id)
 	return result
 
@@ -949,13 +991,20 @@ func get_shared_effects() -> Dictionary:
 	return SharedRules.effects(profile)
 
 
-func purchase_shared_node(payer: StringName, node_id: StringName) -> Dictionary:
+func purchase_shared_node(payer: StringName, node_id: StringName, expected_rank: int = -1,
+		expected_cost: int = -1) -> Dictionary:
 	# One rank of one SHARED node, paid by `payer`. {"ok", "reason", "cost",
-	# "rank", "node", "payer", "saved"}; same GATE / CONTRACT as the trees.
+	# "rank", "node", "payer", "saved"}; same GATE / CONTRACT as the trees and
+	# the same "stale" quote check (see PURCHASE QUOTES).
 	var blocked := skill_tree_block_reason()
 	if blocked != &"":
 		shared_refusals += 1
 		return {"ok": false, "reason": blocked, "cost": 0, "rank": 0, "node": node_id, "payer": payer, "saved": false}
+	if not _quote_matches(get_purchase_quote(SCOPE_SHARED, payer, node_id), expected_rank, expected_cost):
+		shared_refusals += 1
+		stale_purchases += 1
+		return {"ok": false, "reason": PURCHASE_STALE, "cost": 0, "rank": 0, "node": node_id, "payer": payer,
+			"saved": false}
 	var result := SharedRules.purchase(profile, payer, node_id)
 	if not bool(result.ok):
 		shared_refusals += 1
@@ -972,14 +1021,170 @@ func respec_shared() -> Dictionary:
 	if blocked != &"":
 		shared_refusals += 1
 		return {"ok": false, "reason": blocked, "refunds": {}, "total": 0, "nodes": [], "removed": {}, "kept": [],
-			"saved": false}
+			"loadouts_cleared": {}, "saved": false}
 	var result := SharedRules.respec(profile)
 	if not bool(result.ok):
 		shared_refusals += 1
 		result["saved"] = false
 		return result
+	# Package 3a: fewer passive slots clear the equipment beyond them.
+	result["loadouts_cleared"] = _sanitize_loadouts()
 	result["saved"] = _commit_shared()
 	return result
+
+
+# ------------------------------------------------------- purchase quotes --
+# See PURCHASE QUOTES in the header.
+
+func get_purchase_quote(scope: StringName, payer: StringName, node_id: StringName) -> Dictionary:
+	# {"scope", "node", "payer", "kind", "name", "description", "current_rank",
+	#  "target_rank", "max_rank", "cost", "points_before", "points_after",
+	#  "shortfall", "reason", "ok", "effect_now", "effect_next", "requires",
+	#  "requires_name", "requires_rank", "ultimate", "passive",
+	#  "block_reason", "save_failed"}. Texts are English source messages.
+	ensure_loaded()
+	var quote := {"scope": scope, "node": node_id, "payer": payer, "kind": &"", "name": "", "description": "",
+		"current_rank": 0, "target_rank": 0, "max_rank": 0, "cost": 0, "points_before": 0, "points_after": 0,
+		"shortfall": 0, "reason": &"unknown_node", "ok": false, "effect_now": "", "effect_next": "",
+		"requires": &"", "requires_name": "", "requires_rank": 0, "ultimate": &"", "passive": &"",
+		"percent_now": 0, "percent_next": 0, "block_reason": skill_tree_block_reason(),
+		"save_failed": state == State.SAVE_FAILED}
+	var points := profile.economy.points(payer) if SharedCatalog.has_character(payer) else 0
+	quote.points_before = points
+	if scope == SCOPE_SHARED:
+		var entry := SharedCatalog.node(node_id)
+		if entry.is_empty():
+			return quote
+		var current := SharedRules.effective_rank(profile, entry)
+		var maximum := int(entry["max_rank"])
+		quote.kind = &"shared"
+		quote.name = String(entry["name"])
+		quote.description = String(entry["description"])
+		quote.current_rank = current
+		quote.max_rank = maximum
+		quote.target_rank = mini(current + 1, maximum)
+		quote.cost = maxi(0, SharedCatalog.cost_of_rank(entry, current + 1)) if current < maximum else 0
+		quote.effect_now = SharedCatalog.effect_text(entry, current)
+		quote.effect_next = SharedCatalog.effect_text(entry, current + 1) if current < maximum else ""
+		quote.reason = SharedRules.check_purchase(profile, payer, node_id)
+	else:
+		var entry := SkillTreeCatalog.node(node_id)
+		if entry.is_empty():
+			return quote
+		var current := SkillTreeRules.effective_rank(profile, entry)
+		var maximum := int(entry["max_rank"])
+		quote.kind = StringName(entry["kind"])
+		quote.name = String(entry["name"])
+		quote.description = String(entry["description"])
+		quote.current_rank = current
+		quote.max_rank = maximum
+		quote.target_rank = mini(current + 1, maximum)
+		quote.cost = maxi(0, SkillTreeCatalog.cost_of_rank(entry, current + 1)) if current < maximum else 0
+		quote.ultimate = StringName(entry.get("ultimate", &""))
+		quote.passive = StringName(entry.get("passive", &""))
+		quote.requires = StringName(entry.get("requires", &""))
+		quote.requires_rank = int(entry.get("requires_rank", 0))
+		quote.requires_name = String(SkillTreeCatalog.node(quote.requires).get("name", "")) if quote.requires != &"" else ""
+		quote.effect_now = String(entry.get("effect", ""))
+		quote.percent_now = roundi(SkillTreeCatalog.total_bonus(entry, current) * 100.0)
+		quote.percent_next = roundi(SkillTreeCatalog.total_bonus(entry, current + 1) * 100.0) if current < maximum else 0
+		quote.reason = SkillTreeRules.check_purchase(profile, payer, node_id)
+	quote.points_after = points - int(quote.cost)
+	quote.shortfall = maxi(0, int(quote.cost) - points)
+	if StringName(quote.block_reason) != &"":
+		quote.reason = StringName(quote.block_reason)
+	quote.ok = StringName(quote.reason) == &""
+	return quote
+
+
+func _quote_matches(quote: Dictionary, expected_rank: int, expected_cost: int) -> bool:
+	# No expectation (-1) = the plain 2a/2b call. Otherwise the LIVE target
+	# rank and cost must be exactly what the dialog showed.
+	if expected_rank >= 0 and int(quote.get("target_rank", -1)) != expected_rank:
+		return false
+	if expected_cost >= 0 and int(quote.get("cost", -1)) != expected_cost:
+		return false
+	if (expected_rank >= 0 or expected_cost >= 0) and int(quote.get("current_rank", 0)) >= int(quote.get("max_rank", 0)):
+		return false
+	return true
+
+
+# ---------------------------------------------------------- passive loadout --
+# See PASSIVE LOADOUTS in the header.
+
+func get_passive_loadout_view(character_id: StringName) -> Dictionary:
+	# {"character_id", "capacity", "max_slots", "slots": [{"index", "passive",
+	#  "name", "locked", "unlock_cost"}], "owned": [{"id", "name",
+	#  "description", "equipped", "origin_name"}], "known": every catalog
+	#  passive [{"id", "name", "owned", "origin_node", "origin_character",
+	#  "cost", "requires_name"}], "block_reason", "save_failed"}.
+	ensure_loaded()
+	var capacity := PassiveRules.slot_capacity(profile)
+	var effective := PassiveRules.effective_slots(profile, character_id)
+	var slot_node := SharedCatalog.node(SharedCatalog.NODE_PASSIVE_SLOTS)
+	var slots: Array[Dictionary] = []
+	for index in range(SharedCatalog.MAX_PASSIVE_SLOTS):
+		var passive_id: StringName = effective[index] if index < effective.size() else PassiveCatalog.NONE
+		slots.append({"index": index, "passive": passive_id, "name": PassiveCatalog.display_name(passive_id),
+			"locked": index >= capacity, "unlock_rank": index,
+			"unlock_cost": maxi(0, SharedCatalog.cost_of_rank(slot_node, index)) if index > 0 else 0})
+	var owned: Array[Dictionary] = []
+	var known: Array[Dictionary] = []
+	for passive_id in PassiveCatalog.ids():
+		var origin := SkillTreeCatalog.node(PassiveCatalog.origin_node(passive_id))
+		var is_owned := PassiveRules.is_owned(profile, passive_id)
+		var required := SkillTreeCatalog.node(StringName(origin.get("requires", &"")))
+		known.append({"id": passive_id, "name": PassiveCatalog.display_name(passive_id), "owned": is_owned,
+			"origin_node": PassiveCatalog.origin_node(passive_id),
+			"origin_character": PassiveCatalog.origin_character(passive_id),
+			"cost": SkillTreeCatalog.total_cost(origin), "requires_name": String(required.get("name", "")),
+			"requires_rank": int(origin.get("requires_rank", 1))})
+		if is_owned:
+			owned.append({"id": passive_id, "name": PassiveCatalog.display_name(passive_id),
+				"description": PassiveCatalog.description(passive_id), "equipped": effective.has(passive_id)})
+	return {"character_id": character_id, "capacity": capacity, "max_slots": SharedCatalog.MAX_PASSIVE_SLOTS,
+		"slots": slots, "owned": owned, "known": known, "block_reason": skill_tree_block_reason(),
+		"save_failed": state == State.SAVE_FAILED}
+
+
+func get_run_passives(character_id: StringName) -> Array[StringName]:
+	# What a run started NOW would equip (menus only; the Arena uses its build).
+	ensure_loaded()
+	return PassiveRules.run_loadout(profile, character_id)
+
+
+func equip_passive(character_id: StringName, slot_index: int, passive_id: StringName) -> Dictionary:
+	# Equip (or, with &"", unequip) ONE slot of ONE character. {"ok", "reason",
+	# "character", "slot", "passive", "previous", "saved"}. See PASSIVE LOADOUTS.
+	var blocked := skill_tree_block_reason()
+	if blocked != &"":
+		passive_refusals += 1
+		return {"ok": false, "reason": blocked, "character": character_id, "slot": slot_index, "passive": passive_id,
+			"previous": &"", "saved": false}
+	var result := PassiveRules.equip(profile, character_id, slot_index, passive_id)
+	if not bool(result.ok):
+		passive_refusals += 1
+		result["saved"] = false
+		return result
+	passive_mutations += 1
+	dirty = true
+	profile_changed.emit()
+	passive_loadout_changed.emit(character_id)
+	var saved := flush_now()
+	if not saved:
+		passive_unsaved += 1
+	result["saved"] = saved
+	return result
+
+
+func _sanitize_loadouts() -> Dictionary:
+	# Inside an already ACCEPTED respec (before its commit/save).
+	var outcome := PassiveRules.sanitize(profile)
+	if bool(outcome.changed):
+		loadouts_sanitized += 1
+		for character_id: Variant in (outcome.cleared as Dictionary):
+			passive_loadout_changed.emit(StringName(character_id))
+	return outcome.cleared
 
 
 func _commit_shared() -> bool:
@@ -1153,7 +1358,9 @@ func snapshot() -> Dictionary:
 		"economy_settlements": economy_settlements, "skill_tree_mutations": skill_tree_mutations,
 		"skill_tree_refusals": skill_tree_refusals, "skill_tree_unsaved": skill_tree_unsaved,
 		"shared_mutations": shared_mutations, "shared_refusals": shared_refusals, "shared_unsaved": shared_unsaved,
-		"trial_claims_paid": trial_claims_paid,
+		"trial_claims_paid": trial_claims_paid, "passive_mutations": passive_mutations,
+		"passive_refusals": passive_refusals, "passive_unsaved": passive_unsaved,
+		"loadouts_sanitized": loadouts_sanitized, "stale_purchases": stale_purchases,
 		"rich_notices_routed": rich_notices_routed, "notices_released": notices_released,
 		"notice_presenter": has_notice_presenter(),
 		"active_run": _active_run.snapshot() if _active_run != null else {}}

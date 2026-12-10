@@ -383,10 +383,11 @@ func _test_codec() -> void:
 	var text := ProfileCodec.encode(profile)
 	var parsed: Dictionary = JSON.parse_string(text)
 	# CHANGED CONTRACT (skill trees 2a, then shared progression 2b): the root
-	# schema is 4; the economy section itself is unchanged (version 1).
-	check(int(parsed.schema_version) == ProfileCodec.SCHEMA_VERSION and ProfileCodec.SCHEMA_VERSION == 4
+	# schema is 5 since package 3a (passive loadouts); the economy section
+	# itself is unchanged (version 1).
+	check(int(parsed.schema_version) == ProfileCodec.SCHEMA_VERSION and ProfileCodec.SCHEMA_VERSION == 5
 		and parsed.economy is Dictionary and int(parsed.economy.version) == 1,
-		"the current root schema (4) with the unchanged versioned economy section")
+		"the current root schema (5) with the unchanged versioned economy section")
 	check(not (parsed.counters as Dictionary).has("coins") and not String(text).contains("mastery_xp"),
 		"the economy never abuses the generic counters")
 	var copy := _decode(text)

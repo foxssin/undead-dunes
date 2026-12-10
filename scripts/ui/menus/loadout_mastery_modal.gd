@@ -12,12 +12,20 @@ extends Control
 # shown character's spendable Skill Points as plain whole numbers (no fake
 # progress bar, no level). Nothing is bought here: Skill Points are spent in
 # the separate Skill Tree dialog (docs/SKILL_TREES.md).
+#
+# PASSIVES (package 3a, docs/PASSIVES.md): the right column also holds the
+# shown character's PassiveLoadoutPanel (equip / unequip owned passives in
+# the unlocked slots; every change goes through GameProgress.equip_passive).
+# configure_passives() binds it to the shown character; Right from an
+# Ultimate option reaches the first slot, the last slot leads down to Done.
 # ---------------------------------------------------------------------------
 
 signal option_selected(id: StringName)
 signal closed
+signal passives_changed(character_id: StringName)
 
 const IconSlot := preload("res://scripts/ui/progression/achievement_icon_slot.gd")
+const PassivePanel := preload("res://scripts/ui/menus/passive_loadout_panel.gd")
 const GOLD := Color(1.0, 0.83, 0.49)
 const INK := Color(0.95, 0.88, 0.74)
 
@@ -34,6 +42,7 @@ var wallet_label: Label
 var done_button: Button
 var close_button: Button
 var prompts: PromptBar
+var passive_panel: VBoxContainer
 var _data: Array = []
 var _character_name := ""
 var _wallet: Dictionary = {}
@@ -87,11 +96,20 @@ func _ready() -> void:
 	option_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	option_column.add_theme_constant_override("separation", 10)
 	options_scroll.add_child(option_column)
+	# Package 3a: the right column also holds the passive slots, so it scrolls
+	# (following focus) instead of growing out of the panel.
+	var right_scroll := ScrollContainer.new()
+	right_scroll.name = "WalletScroll"
+	right_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	right_scroll.follow_focus = true
+	columns.add_child(right_scroll)
 	var right := VBoxContainer.new()
 	right.name = "Wallet"
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.add_theme_constant_override("separation", 8)
-	columns.add_child(right)
+	right_scroll.add_child(right)
 	right.add_child(_label(20, GOLD, LocText.mark("PROGRESS")))
 	coins_label = _label(20, INK)
 	coins_label.name = "Coins"
@@ -103,6 +121,10 @@ func _ready() -> void:
 	wallet_label = _label(14, INK)
 	wallet_label.name = "WalletInfo"
 	right.add_child(wallet_label)
+	right.add_child(HSeparator.new())
+	passive_panel = PassivePanel.new()
+	right.add_child(passive_panel)
+	passive_panel.loadout_changed.connect(func(character_id: StringName) -> void: passives_changed.emit(character_id))
 	var footer := HBoxContainer.new()
 	body.add_child(footer)
 	var note := _label(15, INK, LocText.mark("Changes apply to your next run."))
@@ -189,6 +211,14 @@ func _render() -> void:
 		{"character": _character_name})
 
 
+func configure_passives(character_id: StringName) -> void:
+	# Binds the passive slots to the shown character (see PASSIVES).
+	if passive_panel != null:
+		passive_panel.call("configure", character_id, true)
+		if visible:
+			_link_focus()
+
+
 func focus_selection() -> void:
 	_link_focus()
 	var index := maxi(0, option_ids.find(_selected))
@@ -200,10 +230,25 @@ func _link_focus() -> void:
 	all.append_array(option_buttons)
 	all.append_array([done_button, close_button])
 	MenuFocus.link_vertical(all)
+	var slots: Array = passive_panel.get("slot_buttons") if passive_panel != null else []
+	var first_slot: Control = MenuFocus.first_focusable(slots)
+	var right_target: Control = first_slot if first_slot != null else done_button
 	for button in option_buttons:
-		MenuFocus.link_pair(button, SIDE_RIGHT, done_button)
+		MenuFocus.link_pair(button, SIDE_RIGHT, right_target)
 	MenuFocus.link_pair(done_button, SIDE_LEFT, option_buttons[0])
 	MenuFocus.link_pair(close_button, SIDE_BOTTOM, option_buttons[0])
+	if first_slot != null:
+		var usable: Array = []
+		for slot: Variant in slots:
+			if MenuFocus.can_focus(slot as Control):
+				usable.append(slot)
+		for index in range(usable.size()):
+			var slot := usable[index] as Control
+			MenuFocus.link_pair(slot, SIDE_TOP, usable[index - 1] if index > 0 else close_button)
+			MenuFocus.link_pair(slot, SIDE_BOTTOM, usable[index + 1] if index < usable.size() - 1 else done_button)
+			MenuFocus.link_pair(slot, SIDE_LEFT, option_buttons[maxi(0, option_ids.find(_selected))])
+			MenuFocus.link_pair(slot, SIDE_RIGHT, slot)
+		MenuFocus.link_pair(done_button, SIDE_TOP, usable[usable.size() - 1])
 
 
 func _on_option_focus(index: int, active: bool) -> void:

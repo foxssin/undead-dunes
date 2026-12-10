@@ -19,12 +19,14 @@ extends RefCounted
 #   shared.insight        3      3 / 5 / 7         Insight 1 / 2 / 3 (base 0)
 #   shared.rerolls        1      4                 3 level-up rerolls per run
 #   shared.passive_slots  2      6 / 10            2 / 3 passive equipment
-#                                                  slots (base 1) - PLANNED:
-#                                                  not purchasable until real
-#                                                  passive equipment exists
+#                                                  slots per character
+#                                                  (base 1 free slot)
 #
-# The four useful nodes cost 12 + 6 + 15 + 4 = 37 points. The planned passive
-# ranks (16) are not counted as purchasable progress. Multi-rank nodes are
+# CHANGED CONTRACT (package 3a, docs/PASSIVES.md): equipable passives exist
+# (Warden Blades), so Passive Slots is purchasable: rank II for 6, rank III
+# for 10 (III needs II, the implicit previous rank). All five nodes cost
+# 12 + 6 + 15 + 4 + 16 = 53 points; nothing is planned any more (the
+# "future" flag and planned_cost() stay for later content). Multi-rank nodes are
 # bought rank by rank: the previous rank of the same node is the
 # prerequisite. "requires" names an optional OTHER node (none today:
 # starting_cure is independent of cure_capacity; the base pouch holds it).
@@ -91,9 +93,9 @@ const NODES := [
 		"description": "Every run gets three rerolls, shared by all level-up choices of that run. Mutation, oasis and discovery choices cannot be rerolled.",
 		"effects": ["No level-up rerolls", "3 level-up rerolls per run"]},
 	{"id": NODE_PASSIVE_SLOTS, "branch": BRANCH_EQUIPMENT, "effect_kind": EFFECT_PASSIVE_SLOTS,
-		"costs": [6, 10], "values": [1, 2, 3], "requires": &"", "future": true,
+		"costs": [6, 10], "values": [1, 2, 3], "requires": &"", "future": false,
 		"name": "Passive Slots",
-		"description": "Planned: more slots for passive equipment. It cannot be bought until passive equipment exists in the game.",
+		"description": "More passive equipment slots for every character. The first slot is free; a passive is equipped in the Loadout and never twice by the same character.",
 		"effects": ["1 passive equipment slot", "2 passive equipment slots", "3 passive equipment slots"]},
 ]
 
@@ -183,7 +185,7 @@ static func effect_text(entry: Dictionary, owned_rank: int) -> String:
 
 
 static func purchasable_cost() -> int:
-	# Every currently purchasable rank (planned nodes excluded): 37.
+	# Every currently purchasable rank (planned nodes excluded): 53 since 3a.
 	var total := 0
 	for entry in nodes():
 		if not bool(entry["future"]):
@@ -192,7 +194,7 @@ static func purchasable_cost() -> int:
 
 
 static func planned_cost() -> int:
-	# The planned (not yet purchasable) ranks: 16.
+	# The planned (not yet purchasable) ranks: 0 since 3a.
 	var total := 0
 	for entry in nodes():
 		if bool(entry["future"]):

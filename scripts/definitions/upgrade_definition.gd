@@ -91,6 +91,18 @@ enum Category { OFFENSE, UTILITY, MASTERY }
 # True: offered only after every finite card of the character is exhausted.
 @export var requires_exhausted_pool: bool = false
 
+@export_group("Passive (package 3a)")
+# A PASSIVE CARD improves an equipped passive (PassiveCatalog id, e.g.
+# &"warden_blades") instead of weapon stats: rank_values stays empty and the
+# card is part of a run's pool ONLY while that passive is equipped
+# (UpgradeState PASSIVE CARDS). It is a normal build skill otherwise: its
+# first rank takes one of the five slots, max_rank is respected.
+@export var passive_id: StringName = &""
+
+
+func is_passive_card() -> bool:
+	return passive_id != &""
+
 
 func is_uncapped() -> bool:
 	return max_rank <= 0

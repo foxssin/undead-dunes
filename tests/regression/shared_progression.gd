@@ -7,8 +7,9 @@ extends SceneTree
 # ledger seams, without gameplay scenes. Headless. Worker-written; the
 # coordinator imports and executes it.
 #
-#   catalog    five stable ids, costs 4/8, 6, 3/5/7, 4 (37 useful) and the
-#              planned 6/10 (16), totals 1/2/3 Cures, 0/1 packed Cure,
+#   catalog    five stable ids, costs 4/8, 6, 3/5/7, 4 (37) and Passive
+#              Slots 6/10 (16; purchasable since package 3a: 53 in total,
+#              nothing planned), totals 1/2/3 Cures, 0/1 packed Cure,
 #              Insight 0..3, 0/3 rerolls, 1/2/3 passive slots; 2a trees
 #              still 32 each; EN/DE/PL carry every source message
 #   purchase   one owner for all three characters, mixed payers per rank,
@@ -197,6 +198,8 @@ func _as_schema(profile: ProfileData, schema: int) -> String:
 	# The profile exactly as an OLDER build wrote it (sections it lacked
 	# removed, root schema lowered).
 	var data: Dictionary = JSON.parse_string(ProfileCodec.encode(profile))
+	# Package 3a: no pre-5 build wrote the passive loadout section.
+	data.erase("passive_loadouts")
 	data.erase("shared_progression")
 	if schema < 3:
 		data.erase("skill_trees")
@@ -292,7 +295,8 @@ func _test_catalog() -> void:
 		START: [[6], [0, 1], false],
 		INSIGHT: [[3, 5, 7], [0, 1, 2, 3], false],
 		REROLLS: [[4], [0, 3], false],
-		PASSIVE: [[6, 10], [1, 2, 3], true],
+		# CHANGED CONTRACT (package 3a): Passive Slots is purchasable now.
+		PASSIVE: [[6, 10], [1, 2, 3], false],
 	}
 	for id: StringName in expected:
 		var entry := SharedCatalog.node(id)
@@ -304,8 +308,9 @@ func _test_catalog() -> void:
 	check(SharedCatalog.total_cost(SharedCatalog.node(CAPACITY)) == 12 and SharedCatalog.total_cost(SharedCatalog.node(START)) == 6
 		and SharedCatalog.total_cost(SharedCatalog.node(INSIGHT)) == 15 and SharedCatalog.total_cost(SharedCatalog.node(REROLLS)) == 4,
 		"useful node totals 12 + 6 + 15 + 4")
-	check(SharedCatalog.purchasable_cost() == 37 and SharedCatalog.planned_cost() == 16,
-		"37 purchasable points; the planned passive ranks add 16 that are not purchasable")
+	check(SharedCatalog.total_cost(SharedCatalog.node(PASSIVE)) == 16, "Passive Slots II + III cost 6 + 10")
+	check(SharedCatalog.purchasable_cost() == 53 and SharedCatalog.planned_cost() == 0,
+		"package 3a: 37 + the 16 Passive Slot points are purchasable (53); nothing is planned any more")
 	for character_id: StringName in [GUN, REAPER, SCATTER]:
 		check(TreeCatalog.tree_cost(character_id) == 32, "%s: the 2a tree still costs 32" % character_id)
 	check(SharedCatalog.effect_text(SharedCatalog.node(INSIGHT), 3) == "Insight 3: also see veiled encounters"
@@ -366,7 +371,6 @@ func _test_purchase() -> void:
 	# Refusals, each byte-identical.
 	text = ProfileCodec.encode(profile)
 	var refusals := [
-		[PASSIVE, GUN, SharedRules.REASON_FUTURE, "the planned Passive Slots node (future content)"],
 		[&"shared.nope", GUN, SharedRules.REASON_UNKNOWN_NODE, "an unknown shared id"],
 		[&"gunslinger.weapon_damage", GUN, SharedRules.REASON_UNKNOWN_NODE, "a per-character node id"],
 		[&"", GUN, SharedRules.REASON_UNKNOWN_NODE, "an empty id"],
@@ -378,6 +382,22 @@ func _test_purchase() -> void:
 		var result := SharedRules.purchase(profile, StringName(refusal[1]), StringName(refusal[0]))
 		check(not bool(result.ok) and StringName(result.reason) == StringName(refusal[2]) and ProfileCodec.encode(profile) == text,
 			"refused with %s, nothing changed: %s" % [refusal[2], refusal[3]])
+	# CHANGED CONTRACT (package 3a): Passive Slots II (6) then III (10);
+	# III needs II (the previous rank of the same node); different payers.
+	var slots := _rich({GUN: 6, REAPER: 10})
+	check(SharedRules.passive_slot_capacity(slots) == 1, "one free passive slot before any purchase")
+	var slot_two := SharedRules.purchase(slots, GUN, PASSIVE)
+	check(bool(slot_two.ok) and int(slot_two.cost) == 6 and int(slot_two.rank) == 1
+		and SharedRules.passive_slot_capacity(slots) == 2 and slots.economy.points(GUN) == 0,
+		"Passive Slots II costs 6 and opens slot 2")
+	var slot_three := SharedRules.purchase(slots, REAPER, PASSIVE)
+	check(bool(slot_three.ok) and int(slot_three.cost) == 10 and SharedRules.passive_slot_capacity(slots) == 3
+		and slots.economy.points(REAPER) == 0, "Passive Slots III costs 10 (another payer) and opens slot 3")
+	check(SharedRules.purchase(slots, GUN, PASSIVE).reason == SharedRules.REASON_MAXED, "a fourth slot does not exist")
+	var only_three := _rich({GUN: 10})
+	check(SharedRules.check_purchase(only_three, GUN, PASSIVE) == SharedRules.OK_REASON
+		and int(SharedRules.purchase(only_three, GUN, PASSIVE).cost) == 6,
+		"10 points never skip rank II: the first purchase is always rank II for 6")
 	var poor := _rich({GUN: 3})
 	var poor_text := ProfileCodec.encode(poor)
 	check(SharedRules.purchase(poor, GUN, CAPACITY).reason == SharedRules.REASON_INSUFFICIENT and ProfileCodec.encode(poor) == poor_text,
@@ -497,8 +517,11 @@ func _test_codec() -> void:
 	profile.shared_progression.retained["shared.future_floor"] = {"rank": 2, "provenance": Shared.RETAINED_CISTERN_CLEAR}
 	var text := ProfileCodec.encode(profile)
 	var parsed: Dictionary = JSON.parse_string(text)
-	check(int(parsed.schema_version) == 4 and parsed.shared_progression is Dictionary
-		and int(parsed.shared_progression.version) == Shared.VERSION, "schema 4 with a versioned shared section")
+	# CHANGED CONTRACT (package 3a): the current writer is schema 5 (passive
+	# loadouts); the shared section itself is unchanged.
+	check(int(parsed.schema_version) == ProfileCodec.SCHEMA_VERSION and ProfileCodec.SCHEMA_VERSION == 5
+		and parsed.shared_progression is Dictionary and int(parsed.shared_progression.version) == Shared.VERSION,
+		"schema 5 with the unchanged versioned shared section")
 	check(int(parsed.economy.version) == Economy.VERSION and int(parsed.skill_trees.version) == 1,
 		"the economy and skill tree section versions are unchanged")
 	var copy := _decode(text)
@@ -527,7 +550,8 @@ func _test_codec() -> void:
 	check(_status(future) == ProfileCodec.Status.FUTURE_SCHEMA, "a NEWER shared section is FUTURE_SCHEMA (read-only)")
 	var foreign := future.replace("\"account\": \"\"", "\"account\": \"someone_else\"").replace("\"kind\": \"local\"", "\"kind\": \"steam\"")
 	check(_status(foreign) == ProfileCodec.Status.FOREIGN_OWNER, "the owner check comes before the future-section verdict")
-	var root_future := text.replace("\"schema_version\": 4", "\"schema_version\": 5")
+	var root_future := text.replace("\"schema_version\": %d" % ProfileCodec.SCHEMA_VERSION,
+		"\"schema_version\": %d" % (ProfileCodec.SCHEMA_VERSION + 1))
 	check(_status(root_future) == ProfileCodec.Status.FUTURE_SCHEMA, "a newer root schema is FUTURE_SCHEMA")
 
 
@@ -647,8 +671,9 @@ func _test_store() -> void:
 		"a schema-3 primary loads migrated")
 	check(store.writes == 0 and String(store.files[primary]).contains("\"schema_version\": 3"), "loading never writes")
 	profile.revision += 1
-	check(store.save_profile(profile) == OK and String(store.files[primary]).contains("\"schema_version\": 4")
-		and String(store.files.get(backup, "")).contains("\"schema_version\": 3"), "the next save writes schema 4; schema 3 is the backup")
+	check(store.save_profile(profile) == OK and String(store.files[primary]).contains("\"schema_version\": %d" % ProfileCodec.SCHEMA_VERSION)
+		and String(store.files.get(backup, "")).contains("\"schema_version\": 3"),
+		"the next save writes the current schema (5 since package 3a); schema 3 is the backup")
 	check(store.load_profile().profile.equals(profile), "the newest copy wins and equals memory")
 	# A newer shared section in any copy is read-only.
 	var newer := profile.duplicate_profile()
@@ -718,19 +743,28 @@ func _test_service() -> void:
 	_credit(REAPER, 20)
 	var view: Dictionary = gp.get_shared_view(GUN)
 	check(int(view.points) == 20 and (view.nodes as Array).size() == 5 and StringName(view.block_reason) == &""
-		and int(view.purchasable_cost) == 37, "the shared view: payer points, five nodes, 37 purchasable, open gate")
-	var planned: Dictionary = (view.nodes as Array)[4]
-	check(StringName(planned.id) == PASSIVE and StringName(planned.state) == SharedRules.STATE_PLANNED and bool(planned.future),
-		"the planned node is shown as a planned preview")
+		and int(view.purchasable_cost) == 53, "the shared view: payer points, five nodes, 53 purchasable (3a), open gate")
+	var slots_view: Dictionary = (view.nodes as Array)[4]
+	check(StringName(slots_view.id) == PASSIVE and StringName(slots_view.state) == SharedRules.STATE_AVAILABLE
+		and not bool(slots_view.future) and int(slots_view.next_cost) == 6,
+		"package 3a: Passive Slots is an available node (rank II for 6)")
 	var bought: Dictionary = gp.purchase_shared_node(GUN, CAPACITY)
 	check(bool(bought.ok) and bool(bought.saved) and int(gp.shared_mutations) >= 1, "an accepted purchase is saved at once")
 	var reaper_view: Dictionary = gp.get_shared_view(REAPER)
 	check(int((reaper_view.nodes as Array)[0].rank) == 1 and int(reaper_view.points) == 20,
 		"the Reaper tab sees the SAME owned rank and pays with its own points")
 	check(int((reaper_view.wallets as Dictionary)[GUN]) == 16, "wallets of every payer are shown")
-	var future_buy: Dictionary = gp.purchase_shared_node(GUN, PASSIVE)
-	check(not bool(future_buy.ok) and StringName(future_buy.reason) == SharedRules.REASON_FUTURE
-		and gp.get_profile().economy.points(GUN) == 16, "the public purchase refuses the planned node (no debit)")
+	# CHANGED CONTRACT (package 3a): the public purchase sells Passive Slots;
+	# a quoted purchase whose quote no longer matches is refused as "stale".
+	var slot_quote: Dictionary = gp.get_purchase_quote(&"shared", REAPER, PASSIVE)
+	check(bool(slot_quote.ok) and int(slot_quote.target_rank) == 1 and int(slot_quote.cost) == 6
+		and int(slot_quote.points_before) == 20 and int(slot_quote.points_after) == 14, "the live quote: rank II for 6, 20 -> 14")
+	var slot_buy: Dictionary = gp.purchase_shared_node(REAPER, PASSIVE, int(slot_quote.target_rank), int(slot_quote.cost))
+	check(bool(slot_buy.ok) and gp.get_profile().economy.points(REAPER) == 14 and gp.get_profile().economy.points(GUN) == 16,
+		"the Reaper pays Passive Slots II; the Gunslinger pays nothing")
+	var stale_buy: Dictionary = gp.purchase_shared_node(REAPER, PASSIVE, int(slot_quote.target_rank), int(slot_quote.cost))
+	check(not bool(stale_buy.ok) and StringName(stale_buy.reason) == &"stale" and gp.get_profile().economy.points(REAPER) == 14
+		and SharedRules.passive_slot_capacity(gp.get_profile()) == 2, "replaying the old quote is stale: no second debit, no rank III")
 	# Frozen capture.
 	var build := gp.capture_run_build(GUN) as TreeBuild
 	check(build.cure_capacity() == 2 and build.rerolls_per_run() == 0, "the capture freezes pouch 2, rerolls locked")

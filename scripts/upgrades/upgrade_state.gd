@@ -117,6 +117,20 @@ extends RefCounted
 #   outside the previous offer. Earlier offers may recur later; nothing is
 #   banished.
 #
+# PASSIVE CARDS (package 3a, docs/PASSIVES.md)
+#   A card with UpgradeDefinition.passive_id improves an EQUIPPED passive
+#   (Warden Blades ranks I-III) instead of weapon stats. bind_passives(ids)
+#   is called ONCE by the Arena with the run's frozen loadout and appends
+#   each equipped passive's card to THIS run's pool (catalog order after the
+#   base pool). Without the passive the card is not in the pool at all
+#   ("not_in_pool"), so only equipped passives get offers, and runs without
+#   one keep their exact old pool and seeded offers. Equipping takes NO slot
+#   (the base form works at rank 0); the FIRST chosen rank is an ordinary
+#   build skill and takes one of the five slots; max_rank (3) is respected and
+#   a maxed card counts as exhausted, so Dune Mastery follows the normal
+#   rules. Each passive rank has a defined effect, so the no-effect rule
+#   never blocks it (no weapon stat changes). A second bind is refused.
+#
 # VALIDATION AT THE GAMEPLAY BOUNDARY
 # apply() re-checks eligibility itself, so a UI bug, a stale button or a
 # crafted ID cannot exceed a cap or skip a prerequisite. Whether the ID was
@@ -184,6 +198,9 @@ var blessing_damage_multiplier: float = 1.0
 const MAX_META_DAMAGE_MULTIPLIER := 2.0
 var meta_damage_multiplier: float = 1.0
 var meta_damage_locked := false
+# See PASSIVE CARDS: the run's frozen equipped passives (bound once).
+var equipped_passives: Array[StringName] = []
+var passives_bound := false
 # get_build_status() cache (presentation only; never read by eligibility).
 var _build_status_key: Array = []
 var _build_status: Dictionary = {}
@@ -203,6 +220,38 @@ func _init(character: CharacterDefinition = null, pool_override: Array = []) -> 
 			if definition is UpgradeDefinition:
 				pool.append(definition)
 	stats = _build_stats(ranks)
+
+
+func bind_passives(passive_ids: Array) -> bool:
+	# See PASSIVE CARDS. ONCE per UpgradeState (a run).
+	if passives_bound:
+		return false
+	passives_bound = true
+	for value: Variant in passive_ids:
+		if not (value is StringName or value is String):
+			continue
+		var passive_id := StringName(value)
+		var card := Catalog.passive_card(passive_id)
+		if card == null or equipped_passives.has(passive_id):
+			continue
+		equipped_passives.append(passive_id)
+		if get_definition(card.id) == null:
+			pool.append(card)
+	return true
+
+
+func has_passive(passive_id: StringName) -> bool:
+	return equipped_passives.has(passive_id)
+
+
+func passive_rank(passive_id: StringName) -> int:
+	# The run rank of an equipped passive's card (0 = base form).
+	var card := Catalog.passive_card(passive_id)
+	return get_rank(card.id) if card != null and has_passive(passive_id) else 0
+
+
+static func is_passive_card(definition: UpgradeDefinition) -> bool:
+	return definition != null and definition.is_passive_card()
 
 
 func get_rank(id: StringName) -> int:
@@ -493,6 +542,10 @@ func _has_eligible_finite_card() -> bool:
 
 
 func _rank_has_effect(id: StringName) -> bool:
+	# PASSIVE CARDS: every rank below the cap has its own defined effect.
+	var definition := get_definition(id)
+	if is_passive_card(definition):
+		return has_passive(definition.passive_id) and (definition.is_uncapped() or get_rank(id) < definition.max_rank)
 	# The projectile chain preserves the first point of base damage. Thus a
 	# retention-only rank cannot help a weapon still dealing <= 1 damage:
 	# both 50% and 70% retention leave that same protected point unchanged.

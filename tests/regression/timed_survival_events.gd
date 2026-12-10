@@ -14,7 +14,8 @@ extends SceneTree
 #                guardian ledger (genuine kills vs losses, bounded refills,
 #                once-only reward, abandonment)
 #   composition  Timed composes TimedEvents before the chests (chests stay
-#                last); Endless composes nothing new and keeps its schedule
+#                last); Endless composes nothing new and keeps its schedule;
+#                both compose an inert PassiveController after the Ultimates
 #   ring         warning + hold, batches <= ring_batch_size per frame, 18
 #                unscaled 1-HP Runners on an 11 m ring, nobody on/near the
 #                player or overlapping, no arrivals during the hold, no burst
@@ -514,9 +515,14 @@ func _test_composition_and_endless() -> void:
 	# Reward Presentation: the RewardRevealController (REVEAL modal) is
 	# composed in BOTH modes, right before the chests: 15 Timed, 14 Endless
 	# (intentional change).
+	# Passives package 3a: the PassiveController is composed in BOTH modes,
+	# right after the Ultimates, even with no passive equipped (inert then):
+	# 16 Timed, 15 Endless (intentional change).
 	check(arena.timed_events != null and arena.timed_events.get_parent() == controllers
-		and controllers.get_child_count() == 15 and arena.ultimates.get_parent() == controllers,
-		"Timed composes TimedEvents and Ultimates under Controllers (15 controllers)")
+		and controllers.get_child_count() == 16 and arena.ultimates.get_parent() == controllers,
+		"Timed composes TimedEvents and Ultimates under Controllers (16 controllers)")
+	check(_passives_composed_inert(arena, controllers),
+		"Timed: the PassiveController follows the Ultimates, reads the single RunFlow and is inert (no passive equipped)")
 	check(not arena.bosses.schedule.is_hunter_enabled() and int(arena.hunter_boss.victories) == 0,
 		"the hunter controller is inert in Timed Survival (no hunter armed)")
 	check(controllers.get_child(controllers.get_child_count() - 1) == arena.reward_chests,
@@ -534,9 +540,11 @@ func _test_composition_and_endless() -> void:
 	check(String(arena.hud.boss_line.text).begins_with("Boss arrives in"), "the side panel counts down to the finale")
 	paused = false
 	var endless: Node = await new_arena(0, MODE_ENDLESS)
-	check(endless.timed_events == null and endless.get_node("Controllers").get_child_count() == 14
+	check(endless.timed_events == null and endless.get_node("Controllers").get_child_count() == 15
 		and endless.ultimates.get_parent() == endless.get_node("Controllers"),
-		"Endless composes Ultimates and the hunter controller but no timeline (14 controllers: no TimedEvents)")
+		"Endless composes Ultimates and the hunter controller but no timeline (15 controllers: no TimedEvents)")
+	check(_passives_composed_inert(endless, endless.get_node("Controllers")),
+		"Endless: the PassiveController follows the Ultimates, reads the single RunFlow and is inert (no passive equipped)")
 	# ENDLESS RUNNER RING (deliberate expected-delta): three authored encounters
 	# in Endless (Cistern trial, Abandoned Caravan, recurring Runner ring).
 	check(is_equal_approx(float(endless.bosses.schedule.next_event_time), 300.0) and endless.encounters.size() == 3,
@@ -548,6 +556,18 @@ func _test_composition_and_endless() -> void:
 	check(not bool(endless.director.timeline_hold) and int(endless.director.timeline_transitions) == 0
 		and endless.hud.get_timed_text().is_empty(), "Endless gets no Runner ring at 90 s")
 	await to_title()
+
+
+func _passives_composed_inert(arena: Node, controllers: Node) -> bool:
+	# Passives package 3a: one PassiveController under Controllers, right after
+	# the Ultimates, sharing the single RunFlow; a fresh (leased) profile equips
+	# no passive, so it owns no effect, no view and no visuals.
+	var passives: Node = arena.get("passives")
+	return passives != null and is_instance_valid(passives) and passives.get_parent() == controllers \
+		and passives.get_index() == arena.ultimates.get_index() + 1 and passives.flow == arena.flow \
+		and not passives.is_equipped() and passives.equipped.is_empty() and passives.warden == null \
+		and passives.warden_view == null and passives.get_child_count() == 0 and not passives.closed \
+		and passives.hud_state().is_empty() and passives.owned_visuals().is_empty()
 
 
 # --------------------------------------------------------------- runner ring --

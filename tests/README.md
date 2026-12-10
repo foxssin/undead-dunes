@@ -464,6 +464,40 @@ Intentionally changed expectations of package 2b (each place carries a `CHANGED 
 | `regression/resonance_item_pickups.gd`, `visual/resonance_item_pickups_visual.gd` | the two-slot pouch fixture sets the run's private rules copy instead of the retired Cistern slot |
 | `regression/skill_trees.gd`, `regression/meta_economy.gd`, `regression/progression_profiles.gd`, `regression/combat_identity_progression.gd`, `regression/ultimates_models.gd` | root schema 4 (new `shared_progression` section; economy / skill tree section versions unchanged) |
 
+## Warden Blades, Passive Loadouts and the Tree UI (package 3a)
+
+**NOT RUN by the author** (written by the worker without an engine or shell; the coordinator executes them). Contracts: [`docs/PASSIVES.md`](../docs/PASSIVES.md) and [`docs/SKILL_TREES.md`](../docs/SKILL_TREES.md) "Package 3a". Reimport first (`--import`): the new scripts ship WITHOUT `.gd.uid` sidecars (the importer generates them). Same lease / SHA-256 / section-minimum / exit-code conventions as the 2a / 2b suites.
+
+```
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/warden_blades.gd
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/passive_loadouts.gd
+<godot_console.exe> --headless --path . --audio-driver Dummy --max-fps 60 --script res://tests/regression/warden_blades_gameplay.gd
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/skill_tree_purchase_modal.gd
+<godot.exe> --path . --audio-driver Dummy --rendering-method forward_plus --script res://tests/visual/warden_blades_visual.gd -- --out=<folder>/forward
+<godot.exe> --path . --audio-driver Dummy --rendering-method gl_compatibility --script res://tests/visual/warden_blades_visual.gd -- --out=<folder>/compat
+<godot.exe> --path . --audio-driver Dummy --rendering-method forward_plus --script res://tests/visual/skill_tree_purchase_visual.gd -- --out=<folder>/forward
+<godot.exe> --path . --audio-driver Dummy --rendering-method gl_compatibility --script res://tests/visual/skill_tree_purchase_visual.gd -- --out=<folder>/compat
+```
+
+| Suite | Sections (minimum checks) | Summary |
+|---|---|---|
+| `regression/warden_blades.gd` (pure) | rules 30 (0.5 per hit, rank II exactly 1/3, blades / radius / pulse / budgets, even spacing, fair order, candidate paging), pool 18 (not in any base pool, bound once, no slot until the first rank, max 3, a full build keeps the base form), presentation 12 (0.5 -> 0.33 rows, EN/DE/PL), attribution 10 (PASSIVE proc-free, quiet, never direct / Ultimate), pools 12 (3 blades / 6 sparks / 1 ring, one effect, second setup refused) | `WARDEN BLADES checks=N failures=0 sections=5/5` |
+| `regression/passive_loadouts.gd` (pure + service) | ownership 12, equip 22, respec 16, codec 26 (schema 5, strict section, FUTURE_SCHEMA, schema 4 / 3 migration), store 8, service 20 (quotes, stale, gates, pending save), build 10 | `PASSIVE LOADOUTS checks=N failures=0 sections=7/7` |
+| `regression/warden_blades_gameplay.gd` (real arenas) | equip 14, cuts 18 (0.5 per cut, 0.6 s lockout, Walker kill via PASSIVE, no direct hits, identical for all characters), walls 4, ranks 14 (1.7 m, three blades at 1/3, pulses >= 4 s apart, charge <= 12, <= 8 targets, no pulse damage), lifecycle 18 (pause / choice freeze without catch-up, travel, Restart, result, Title), density 16 (exactly 300 real enemies via an explicit, restored director cap override to the 300 research candidate + 96 saturated static targets on the blade circle that must ALL be cut (candidate paging, bounded exclusion, pruning) + 240 walled pocket: one query per step, <= 64 candidates, <= 16 hits, bounded ledger / rays / cues; prints `DENSITY crowd300 ...`, `DENSITY saturated96 ...` and `DENSITY pocket240 ...` with measured microseconds) | `WARDEN BLADES GAMEPLAY checks=N failures=0 sections=6/6` |
+| `regression/skill_tree_purchase_modal.gd` (real Character Select) | every 60 (every node of every tree and the Shared page opens the ONE dialog; Cancel first; Back restores focus), input 22 (opening press, held Confirm, echo, double click never buy; one armed press = one rank; Back stack; M / Play guarded; controller), states 16 (locked, insufficient in the same layout, retained, read-only, active run), live 10 (stale quote, foreign payer / node), save 8 (saved vs pending vs refused; never paid twice), warden 22 (buy via dialog, no auto-equip, Passive Loadout page, Passive Slots II / III; a tree tab never changes the selected character: the Reaper summary stays, then the Gunslinger is selected explicitly and its summary / Loadout dialog follow), respec 6 | `SKILL TREE PURCHASE MODAL checks=N failures=0 sections=7/7` |
+| `visual/warden_blades_visual.gd` (both renderers) | ranks 48 (3 characters x base + ranks I-III: visible blades on the true orbit, evenly spaced, pooled; pulse ring at 1.7 m), lifecycle 8 (crowd, blades hidden in every AREA_TRAVEL frame and back after PLAYING resumes, Restart) | `WARDEN BLADES VISUAL captures=N checks=N failures=0 sections=2/2` |
+| `visual/skill_tree_purchase_visual.gd` (both renderers) | trees 120 (3 characters x Character / Shared / Loadout pages, EN/DE/PL, 1280x720 + 640x480, connectors only for real prerequisites, reachable), dialog 90 (rank-up, locked, Warden unlock, insufficient, stale, shared payer, pending save), layout 30 (compact 640x480: >= 10 physical px text, no clipped dialog / label) | `SKILL TREE PURCHASE VISUAL captures=N checks=N failures=0 sections=3/3` |
+
+Intentionally changed expectations of package 3a (each place carries a `CHANGED CONTRACT` comment; no unrelated assertion was relaxed):
+
+| Suite | Changed expectation |
+|---|---|
+| `regression/skill_trees.gd` | the Reaper tree is 6 nodes / 38 SP (Warden Blades, 6 SP, Walking Speed 1), the others stay 5 / 32; `nodes_for` / `tree_cost` keep the 2a shape; root schema 5 |
+| `regression/shared_progression.gd` | Passive Slots is purchasable (6 / 10, 53 in total, nothing planned); its refusal row became a purchase check (II then III, never skipping II); the service view / purchase use the live quote and a stale replay; root schema 5; the schema-3 fixture also drops `passive_loadouts` |
+| `regression/meta_economy.gd`, `regression/progression_profiles.gd`, `regression/combat_identity_progression.gd`, `regression/ultimates_models.gd` | root schema 5 (new `passive_loadouts` section; every older section version unchanged) |
+| `visual/skill_trees_visual.gd`, `visual/shared_progression_visual.gd` | purchases are TWO steps (Enter opens the purchase dialog, Right + Enter on the armed button buys); refusals are read from the purchase dialog's status instead of the tree's message line; nodes show a short state word ("Owned (kept)", "Max", "Available: N SP") and the detail panel carries the long texts; the planned Passive Slots preview became a purchasable node |
+| `regression/loadout_mastery_modal.gd` | Right from an Ultimate option now reaches passive slot 1; Down from the last slot reaches Done |
+
 Persistence recovery edge cases are covered by
 `tests/regression/progression_recovery_edges.gd`: after an interrupted save,
 a second failed or altered write must retain the latest verified temporary

@@ -67,6 +67,7 @@ const ImpactContextScript := preload("res://scripts/combat/impact_context.gd")
 const PowderMarksScript := preload("res://scripts/combat/powder_marks.gd")
 const ShrapnelFieldScript := preload("res://scripts/combat/shrapnel_field.gd")
 const BloodTrailScript := preload("res://scripts/combat/blood_trail.gd")
+const WardenRules := preload("res://scripts/passives/warden_blades_rules.gd")
 
 const GOOD := ChoiceCard.TONE_GOOD
 const BAD := ChoiceCard.TONE_BAD
@@ -157,6 +158,8 @@ static func describe(upgrades: UpgradeState, id: StringName, context: Dictionary
 			"artwork": null, "rows": [_row(&"unavailable", UNAVAILABLE, LocText.translate("Not available"))]}
 	if UpgradeState.is_insight_card(definition):
 		return describe_insight(upgrades, definition, context)
+	if UpgradeState.is_passive_card(definition):
+		return describe_passive(upgrades, definition)
 	var rank := upgrades.get_rank(id)
 	var reason := upgrades.check_rank_up(id)
 	var view := {
@@ -220,6 +223,65 @@ static func describe_insight(upgrades: UpgradeState, definition: UpgradeDefiniti
 	rows.append(_row(&"insight_cost", CONDITION, LocText.translate("Takes this chest's level-up choice")))
 	view["rows"] = rows
 	return view
+
+
+static func describe_passive(upgrades: UpgradeState, definition: UpgradeDefinition) -> Dictionary:
+	# A PASSIVE CARD (UpgradeState PASSIVE CARDS, package 3a): the next run
+	# rank of an equipped passive, from WardenBladesRules (the same numbers
+	# the PassiveController uses). Weapon stats never change.
+	var rank := upgrades.get_rank(definition.id)
+	var reason := upgrades.check_rank_up(definition.id)
+	var view := {
+		"id": definition.id,
+		"title": LocText.translate(definition.display_name),
+		"is_new": rank <= 0,
+		"badge": LocText.translate("NEW") if rank <= 0 else "",
+		"current_rank": rank,
+		"next_rank": rank + 1,
+		"max_rank": definition.max_rank,
+		"enabled": reason == UpgradeState.OK_REASON,
+		"reason": reason,
+		"artwork": definition.artwork,
+		"passive": definition.passive_id,
+	}
+	view["rank"] = LocText.translate("MAX") if rank >= definition.max_rank \
+		else LocText.tr_format("Next rank: {rank}/{max}", {"rank": rank + 1, "max": definition.max_rank})
+	var rows: Array = []
+	if reason != UpgradeState.OK_REASON:
+		rows.append(_row(&"unavailable", UNAVAILABLE, LocText.translate(String(REASONS.get(reason, "Not available")))))
+	if rank < definition.max_rank:
+		rows.append_array(passive_rows(definition.passive_id, rank))
+	view["rows"] = rows
+	return view
+
+
+static func passive_rows(passive_id: StringName, rank: int) -> Array:
+	# What the NEXT run rank of the passive changes (only Warden Blades today).
+	var rows: Array = []
+	if passive_id != WardenRules.ID:
+		return rows
+	var before := WardenRules.rank_effect(rank)
+	var after := WardenRules.rank_effect(rank + 1)
+	match rank + 1:
+		1:
+			var radii := pair_text(float(before.radius), float(after.radius), 1, 2)
+			rows.append(_row(&"warden_radius", GOOD, LocText.tr_format("Wider orbit: {before} m -> {after} m",
+				{"before": radii[0], "after": radii[1]}), before.radius, after.radius, true))
+		2:
+			rows.append(_row(&"warden_blades", GOOD, LocText.tr_format("Blades: {before} -> {after}",
+				{"before": int(before.blades), "after": int(after.blades)}), before.blades, after.blades, true))
+			var damages := pair_text(float(before.damage), float(after.damage), 0, 2)
+			rows.append(_row(&"warden_damage", BAD, LocText.tr_format("Damage per blade hit: {before} -> {after}",
+				{"before": damages[0], "after": damages[1]}), before.damage, after.damage))
+			rows.append(_row(&"warden_lockout", CONDITION, LocText.tr_format("Each enemy is still cut at most once every {seconds} by all blades",
+				{"seconds": seconds_text(WardenRules.HIT_COOLDOWN, 1)})))
+		3:
+			rows.append(_row(&"warden_pulse", GOOD, LocText.tr_format("Warding pulse: after {hits} blade hits, push up to {targets} enemies out of the orbit (no damage)",
+				{"hits": WardenRules.PULSE_HITS, "targets": WardenRules.PULSE_TARGETS}), 0, 1, true))
+			rows.append(_row(&"warden_pulse_limit", CONDITION, LocText.tr_format("At most once every {seconds}; no stored pulses",
+				{"seconds": seconds_text(WardenRules.PULSE_COOLDOWN)})))
+	rows.append(_row(&"warden_parity", NEUTRAL, LocText.translate("Same for every character: weapon, crit and bleed bonuses do not apply")))
+	return rows
 
 
 static func effect_rows(upgrades: UpgradeState, definition: UpgradeDefinition) -> Array:

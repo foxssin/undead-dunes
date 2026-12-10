@@ -10,7 +10,9 @@ extends SceneTree
 #   dialog    opened by the focusable Skill Tree button (real Enter), focus
 #             trapped, background unfocusable, every node / cost / respec
 #             button inside the viewport (scrolled as needed), resolved text,
-#             real purchases (Enter on the focused node), refusals named,
+#             real TWO-STEP purchases (package 3a: Enter opens the purchase
+#             dialog, Right + Enter on the armed button buys), refusals named
+#             INSIDE the purchase dialog,
 #             the free respec preview + confirmation (Escape closes ONLY the
 #             confirmation, then the dialog; Start never plays), restored
 #             opener focus, the Loadout summary follows; controller D-pad /
@@ -222,6 +224,31 @@ func focus_node(dialog: Control, node_id: StringName) -> Button:
 	return button
 
 
+func wait_armed(dialog: Control) -> bool:
+	# The purchase dialog ignores presses until it armed (package 3a).
+	var modal: Control = dialog.purchase_modal
+	for index in range(60):
+		if bool(modal.call("is_armed")):
+			return true
+		await create_timer(0.05, true, false, true).timeout
+	return false
+
+
+func buy_focused(dialog: Control) -> void:
+	# CHANGED CONTRACT (package 3a): a purchase is TWO steps with REAL keys.
+	# Enter opens the purchase dialog (Cancel focused), Right reaches the
+	# purchase button, Enter buys once the dialog armed.
+	await tap_key(KEY_ENTER)
+	await wait_armed(dialog)
+	await tap_key(KEY_RIGHT)
+	await tap_key(KEY_ENTER)
+	await frames(2)
+
+
+func modal_status(dialog: Control) -> String:
+	return String((dialog.purchase_modal as Control).get("status_label").text)
+
+
 func text_resolved(dialog: Control) -> bool:
 	for label: Label in dialog.find_children("*", "Label", true, false):
 		if label.is_visible_in_tree() and (label.text.contains("{") or label.text.contains("}")):
@@ -274,35 +301,53 @@ func _dialog_scenario(dimensions: Vector2i, locale: String) -> void:
 	check(shard_text.contains(LocText.translate("Shard Magnet")), "%s: the radius node names Mutation Shards (Shard Magnet)" % tag)
 	check(await all_nodes_reachable(dialog), "%s: every node and the footer can be scrolled into view" % tag)
 	await capture("tree-fresh-%s" % tag)
-	# Refusal first: the Ultimate before its prerequisite.
+	# Refusal first: the Ultimate before its prerequisite. CHANGED CONTRACT
+	# (package 3a): Enter opens the purchase dialog, which explains the lock
+	# in place (purchase disabled, Back focused); nothing outside it.
 	await focus_node(dialog, &"gunslinger.ultimate.sun_lance")
 	await tap_key(KEY_ENTER)
-	check(String(dialog.message_label.text) == LocText.render(LocText.msg("Locked: requires {node} rank {rank}. Nothing was changed.",
-		{"node": LocText.msg("Weapon Damage"), "rank": 1})), "%s: the locked refusal names the prerequisite" % tag)
+	check(bool(dialog.call("is_purchase_open")) and modal_status(dialog) == LocText.tr_format("Locked: requires {node} rank {rank}.",
+		{"node": LocText.translate("Weapon Damage"), "rank": 1}), "%s: the purchase dialog names the prerequisite" % tag)
+	check(bool(dialog.purchase_modal.confirm_button.disabled) and root.gui_get_focus_owner() == dialog.purchase_modal.cancel_button,
+		"%s: the purchase button is disabled, Back is focused" % tag)
+	check(String(dialog.message_label.text).is_empty(), "%s: no stray refusal message outside the dialog" % tag)
+	await tap_key(KEY_ESCAPE)
+	check(not bool(dialog.call("is_purchase_open")) and dialog.visible
+		and root.gui_get_focus_owner() == dialog.call("node_button", &"gunslinger.ultimate.sun_lance"),
+		"%s: Escape closes only the purchase dialog and restores the node's focus" % tag)
 	check(int(gp.get_wallet_view(&"gunslinger").points) == 12, "%s: a refusal spends nothing" % tag)
-	# Real purchases (Enter on the focused node).
+	# Opening alone never buys.
 	await focus_node(dialog, &"gunslinger.weapon_damage")
 	await tap_key(KEY_ENTER)
+	check(bool(dialog.call("is_purchase_open")) and int(gp.get_wallet_view(&"gunslinger").points) == 12
+		and root.gui_get_focus_owner() == dialog.purchase_modal.cancel_button, "%s: Enter on a node only opens the dialog (Cancel focused)" % tag)
+	await capture("tree-purchase-open-%s" % tag)
+	await tap_key(KEY_ESCAPE)
+	# Real purchases (two steps with real keys).
+	await buy_focused(dialog)
 	check(int(gp.get_wallet_view(&"gunslinger").points) == 11 and gp.get_profile().skill_trees.rank(&"gunslinger", &"gunslinger.weapon_damage") == 1,
-		"%s: Enter bought Weapon Damage rank 1 (12 -> 11)" % tag)
+		"%s: the confirmed dialog bought Weapon Damage rank 1 (12 -> 11)" % tag)
 	check(String(dialog.call("node_text", &"gunslinger.weapon_damage")).contains("1/3"), "%s: the node shows rank 1/3" % tag)
 	check(String(dialog.points_label.text).contains("11"), "%s: the point readout follows" % tag)
+	await buy_focused(dialog)
+	await buy_focused(dialog)
 	await tap_key(KEY_ENTER)
-	await tap_key(KEY_ENTER)
-	await tap_key(KEY_ENTER)
-	check(int(gp.get_wallet_view(&"gunslinger").points) == 6 and String(dialog.message_label.text).contains(
-		LocText.translate("Highest rank reached. Nothing was changed.")), "%s: ranks 2-3 cost 2+3; a fourth press is refused" % tag)
+	check(int(gp.get_wallet_view(&"gunslinger").points) == 6 and modal_status(dialog) == LocText.translate("Highest rank reached. Nothing was changed."),
+		"%s: ranks 2-3 cost 2+3; a fourth opening shows the highest rank, not buyable" % tag)
+	await tap_key(KEY_ESCAPE)
 	await focus_node(dialog, &"gunslinger.ultimate.sun_lance")
-	await tap_key(KEY_ENTER)
+	await buy_focused(dialog)
 	check(bool(gp.is_ultimate_unlocked(&"sun_lance")) and int(gp.get_wallet_view(&"gunslinger").points) == 0,
 		"%s: Sun Lance bought for 6" % tag)
 	check(String(dialog.call("node_text", &"gunslinger.ultimate.sun_lance")).contains(LocText.translate("Owned")),
 		"%s: the Ultimate node shows Owned" % tag)
 	await focus_node(dialog, &"gunslinger.walk_speed")
 	await tap_key(KEY_ENTER)
-	check(String(dialog.message_label.text).begins_with(LocText.render(LocText.msg(
-		"Not enough Skill Points: {cost} needed, {points} available. Nothing was changed.", {"cost": 1, "points": 0}))),
-		"%s: an unaffordable node is refused with the exact numbers" % tag)
+	check(modal_status(dialog) == LocText.tr_format("Not enough Skill Points: you have {points}, this costs {cost}. {missing} missing.",
+		{"points": 0, "cost": 1, "missing": 1}), "%s: the insufficient-funds state is in the SAME dialog with exact numbers" % tag)
+	check(bool(dialog.purchase_modal.confirm_button.disabled), "%s: the purchase is blocked" % tag)
+	await capture("tree-insufficient-%s" % tag)
+	await tap_key(KEY_ESCAPE)
 	check(text_resolved(dialog), "%s: texts stay resolved after actions" % tag)
 	await capture("tree-paid-%s" % tag)
 	# Keyboard navigation stays inside and follows the tree.
@@ -381,7 +426,19 @@ func _controller_scenario() -> void:
 	check(root.gui_get_focus_owner() == dialog.call("node_button", &"scattergunner.walk_speed"),
 		"%s: D-pad Right moves to the next branch" % tag)
 	await tap_pad(JOY_BUTTON_A)
-	check(gp.get_profile().skill_trees.rank(&"scattergunner", &"scattergunner.walk_speed") == 1, "%s: A buys the focused node" % tag)
+	check(bool(dialog.call("is_purchase_open")) and gp.get_profile().skill_trees.rank(&"scattergunner", &"scattergunner.walk_speed") == 0,
+		"%s: A opens the purchase dialog, nothing bought yet" % tag)
+	check(dialog.purchase_modal.prompts.get_glyphs().size() > 0, "%s: the dialog shows controller prompts" % tag)
+	await tap_pad(JOY_BUTTON_A)
+	check(gp.get_profile().skill_trees.rank(&"scattergunner", &"scattergunner.walk_speed") == 0,
+		"%s: an immediate second A (Cancel focused, not armed) never buys" % tag)
+	await tap_pad(JOY_BUTTON_A)
+	await wait_armed(dialog)
+	await tap_pad(JOY_BUTTON_DPAD_RIGHT)
+	await tap_pad(JOY_BUTTON_A)
+	check(gp.get_profile().skill_trees.rank(&"scattergunner", &"scattergunner.walk_speed") == 1
+		and not bool(dialog.call("is_purchase_open")), "%s: D-pad Right + A on the armed purchase button buys once" % tag)
+	check(root.gui_get_focus_owner() == dialog.call("node_button", &"scattergunner.walk_speed"), "%s: focus returns to the node" % tag)
 	await tap_pad(JOY_BUTTON_DPAD_DOWN)
 	check(root.gui_get_focus_owner() == dialog.call("node_button", &"scattergunner.ultimate.dragon_breath"),
 		"%s: D-pad Down follows the connection to Dragon Breath" % tag)
@@ -408,15 +465,26 @@ func _veteran_scenario(locale: String, dimensions: Vector2i) -> void:
 	check(dialog.visible and String(dialog.character_id) == "desert_reaper", "%s: the Reaper tree is open" % tag)
 	var titan := String(dialog.call("node_text", &"desert_reaper.ultimate.titan_scythe"))
 	var harvest := String(dialog.call("node_text", &"desert_reaper.ultimate.last_harvest"))
-	check(titan.contains(LocText.translate("Owned: kept from earlier progress"))
-		and harvest.contains(LocText.translate("Owned: kept from earlier progress")), "%s: both retained Ultimates show as kept" % tag)
-	check(not titan.contains(LocText.tr_format("Cost: {cost} Skill Points", {"cost": 6})), "%s: a kept Ultimate shows no price" % tag)
+	# CHANGED CONTRACT (package 3a): the node shows the short state word; the
+	# detail panel carries the full sentence.
+	check(titan.contains(LocText.translate("Owned (kept)")) and harvest.contains(LocText.translate("Owned (kept)")),
+		"%s: both retained Ultimates show as kept" % tag)
+	check(not titan.contains("6"), "%s: a kept Ultimate shows no price" % tag)
 	await focus_node(dialog, &"desert_reaper.ultimate.titan_scythe")
+	check(String(dialog.call("detail_text")).contains(LocText.translate("Owned: kept from earlier progress")),
+		"%s: the detail panel explains the kept Ultimate" % tag)
 	await tap_key(KEY_ENTER)
-	check(int(gp.get_wallet_view(&"desert_reaper").points) == 15 and String(dialog.message_label.text) == LocText.render(LocText.msg(
-		"You already own this Ultimate from earlier progress. Nothing was changed.")), "%s: a kept Ultimate is never charged" % tag)
+	check(int(gp.get_wallet_view(&"desert_reaper").points) == 15 and modal_status(dialog) == LocText.translate(
+		"You already own this Ultimate from earlier progress. Nothing was changed.")
+		and bool(dialog.purchase_modal.confirm_button.disabled), "%s: a kept Ultimate is never charged" % tag)
+	await tap_key(KEY_ESCAPE)
+	# Package 3a: Warden Blades sits beside Last Harvest (both need Walking
+	# Speed only; owning Last Harvest never unlocks it and is never required).
+	var warden := String(dialog.call("node_text", &"desert_reaper.passive.warden_blades"))
+	check(warden.contains(LocText.translate("Warden Blades")) and warden.contains(LocText.tr_format("Locked: {cost} SP", {"cost": 6})),
+		"%s: Warden Blades is locked behind Walking Speed (6 SP) although Last Harvest is owned" % tag)
 	await focus_node(dialog, &"desert_reaper.shard_radius")
-	await tap_key(KEY_ENTER)
+	await buy_focused(dialog)
 	dialog.respec_button.grab_focus()
 	await frames(2)
 	await tap_key(KEY_ENTER)
@@ -447,9 +515,14 @@ func _read_only_scenario() -> void:
 		"%s: the read-only status is shown" % tag)
 	await focus_node(dialog, &"gunslinger.weapon_damage")
 	await tap_key(KEY_ENTER)
+	await wait_armed(dialog)
+	dialog.call("confirm_purchase")
 	check(store.writes == 0 and gp.get_profile().skill_trees.node_count(&"gunslinger") == 0
-		and String(dialog.message_label.text) == LocText.translate("This progress file is read-only. Nothing can be bought or reset."),
-		"%s: a purchase is refused truthfully, nothing written" % tag)
+		and modal_status(dialog) == LocText.translate("This progress file is read-only. Nothing can be bought or reset.")
+		and bool(dialog.purchase_modal.confirm_button.disabled),
+		"%s: the purchase dialog refuses truthfully (read-only), nothing written" % tag)
+	await capture("tree-%s-dialog" % tag)
+	await tap_key(KEY_ESCAPE)
 	check(dialog.respec_button.disabled, "%s: the respec is unavailable" % tag)
 	await capture("tree-%s" % tag)
 	await tap_key(KEY_ESCAPE)
@@ -466,7 +539,7 @@ func _save_failure_scenario() -> void:
 	var select: Control = await open_select("de", Vector2i(1280, 720))
 	var dialog: Control = await open_tree(select)
 	await focus_node(dialog, &"gunslinger.walk_speed")
-	await tap_key(KEY_ENTER)
+	await buy_focused(dialog)
 	var accepted := LocText.render(LocText.msg("Bought {name} rank {rank} for {cost} Skill Points.",
 		{"name": LocText.translate("Walking Speed"), "rank": 1, "cost": 1}))
 	check(String(dialog.message_label.text).begins_with(accepted) and String(dialog.message_label.text).length() > accepted.length(),
@@ -474,6 +547,10 @@ func _save_failure_scenario() -> void:
 	check(String(dialog.status_label.text) == LocText.translate("Progress could not be saved yet. Your changes are kept for this session and the game will try again."),
 		"%s: the status names the pending save" % tag)
 	check(int(gp.get_wallet_view(&"gunslinger").points) == 4, "%s: the accepted change is kept in memory" % tag)
+	var again: Dictionary = dialog.call("open_purchase", &"gunslinger.walk_speed")
+	check(int(again.get("target_rank", 0)) == 2 and int(again.get("cost", 0)) == 2,
+		"%s: pending save is never sold twice: the next offer is rank 2 for 2" % tag)
+	dialog.call("close_purchase")
 	await capture("tree-%s" % tag)
 	store.fail_writes = false
 	check(gp.flush_now(), "%s: the retry saves" % tag)

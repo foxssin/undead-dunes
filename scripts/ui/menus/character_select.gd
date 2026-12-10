@@ -100,6 +100,10 @@ var world_refusal: StringName = &""
 # opener's focus and re-validates the Ultimate selection (a respec that
 # removed a bought, equipped Ultimate leaves No Ultimate selected).
 const SkillTreeModal := preload("res://scripts/ui/menus/skill_tree_modal.gd")
+# PASSIVES (package 3a, docs/PASSIVES.md): the summary under Loadout names
+# the passives a run started now would equip; the Loadout dialog and the
+# Skill Tree's "Passive Loadout" page both edit them (summary refreshed).
+const PassiveCatalog := preload("res://scripts/progression/passives/passive_catalog.gd")
 var skill_tree_button: Button
 var skill_tree_modal: Control
 var _skill_tree_return_focus: Control
@@ -454,6 +458,7 @@ func _build_ultimate_panel() -> void:
 	add_child(loadout_modal)
 	loadout_modal.option_selected.connect(_on_ultimate_pressed)
 	loadout_modal.closed.connect(_close_loadout)
+	loadout_modal.passives_changed.connect(func(_character_id: StringName) -> void: _render_ultimates())
 	ultimate_heading = loadout_modal.heading
 	ultimate_row = loadout_modal.option_column
 	ultimate_info = loadout_modal.wallet_label
@@ -582,9 +587,20 @@ func _render_ultimates() -> void:
 		data.append({"id": id, "title": title, "detail": detail, "tooltip": tooltip, "reward_name": _ultimate_name(id),
 			"unlocked": id == ULTIMATE_NONE or not is_ultimate_locked(id)})
 	loadout_modal.call("configure", LocText.translate(definition.display_name), data, wallet, selected_ultimate)
+	loadout_modal.call("configure_passives", definition.id)
 	ultimate_buttons.assign(loadout_modal.option_buttons)
 	wallet_label.text = LocText.tr_format("{ultimate} · Coins: {coins} · Skill Points: {points}",
-		{"ultimate": _ultimate_name(selected_ultimate), "coins": int(wallet.coins), "points": int(wallet.points)})
+		{"ultimate": _ultimate_name(selected_ultimate), "coins": int(wallet.coins), "points": int(wallet.points)}) \
+		+ "\n" + passive_summary(definition.id)
+
+func passive_summary(character_id: StringName) -> String:
+	# Package 3a: what a run started now would equip (never the live run).
+	var names := PackedStringArray()
+	for passive_id: StringName in GameProgress.get_run_passives(character_id):
+		names.append(LocText.translate(PassiveCatalog.display_name(passive_id)))
+	if names.is_empty():
+		return LocText.translate("Passives: none equipped")
+	return LocText.tr_format("Passives: {passives}", {"passives": ", ".join(names)})
 
 func _ultimate_name(ultimate_id: StringName) -> String:
 	if ultimate_id == ULTIMATE_NONE:

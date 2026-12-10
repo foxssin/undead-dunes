@@ -480,8 +480,8 @@ func _test_persistence() -> void:
 		"both recorded Gunslinger grants persisted")
 	check(copy.has_unlock(&"ultimate.future_option") and copy.get_counter(&"retired_metric") == 3,
 		"unknown ids from other versions are preserved")
-	check(int(decoded.version) == ProfileCodec.SCHEMA_VERSION and ProfileCodec.SCHEMA_VERSION == 4,
-		"the file is schema version 4 (CHANGED CONTRACT: skill trees 3, shared progression 4)")
+	check(int(decoded.version) == ProfileCodec.SCHEMA_VERSION and ProfileCodec.SCHEMA_VERSION == 5,
+		"the file is schema version 5 (CHANGED CONTRACT: skill trees 3, shared progression 4, passive loadouts 5)")
 	check(Rules.is_unlocked(copy, &"gravity_core") and copy.economy.coins == 3234 and copy.economy.points(&"gunslinger") == 16
 		and copy.economy.units(&"gunslinger") == 306, "3234 Coins and 16 Skill Points + 306/1800 (3234 x 9) after loading")
 	var future := text.replace("\"schema_version\": %d" % ProfileCodec.SCHEMA_VERSION,

@@ -36,12 +36,29 @@ extends RefCounted
 # The future 12-node design (actives, passives, modifiers) is NOT part of this
 # table; adding a node later means appending a template here, never reusing a
 # suffix.
+#
+# PASSIVE NODES (package 3a, docs/PASSIVES.md): a character tree may also
+# sell an equipable PASSIVE (PassiveCatalog). They are listed by
+# passive_nodes_for() and NOT by nodes_for(), which keeps the identical 2a
+# five-node shape (and tree_cost() 32) of every character. all_nodes_for()
+# is nodes_for() + passive_nodes_for(); purchases, the respec, the spent
+# ledger and the menu use it, and node() finds every kind. Today exactly ONE
+# passive node exists:
+#
+#   desert_reaper.passive.warden_blades   branch "stride", tier 1, 1 rank,
+#                                         6 Reaper SP, requires Walking
+#                                         Speed rank 1 (a SIBLING of Last
+#                                         Harvest; neither requires the other)
+#
+# The Reaper's full tree therefore costs 32 + 6 = 38 (full_tree_cost()).
 # ---------------------------------------------------------------------------
 
 const UltimateCatalog := preload("res://scripts/ultimates/ultimate_catalog.gd")
+const PassiveCatalog := preload("res://scripts/progression/passives/passive_catalog.gd")
 
 const KIND_STAT := &"stat"
 const KIND_ULTIMATE := &"ultimate"
+const KIND_PASSIVE := &"passive"
 const STAT_DAMAGE := &"weapon_damage"
 const STAT_WALK := &"walk_speed"
 const STAT_SHARD_RADIUS := &"shard_radius"
@@ -85,6 +102,13 @@ const ULTIMATE_TEMPLATES := [
 	{"slot": 1, "branch": BRANCH_STRIDE, "tier": 1, "cost": 8, "requires": "walk_speed", "requires_rank": 1},
 ]
 
+# Passive node templates (see PASSIVE NODES): one per PassiveCatalog entry,
+# placed in its origin character's tree only.
+const PASSIVE_TEMPLATES := [
+	{"passive": &"warden_blades", "character": &"desert_reaper", "branch": BRANCH_STRIDE, "tier": 1, "cost": 6,
+		"requires": "walk_speed", "requires_rank": 1},
+]
+
 
 static func characters() -> Array[StringName]:
 	var result: Array[StringName] = []
@@ -124,7 +148,7 @@ static func nodes_for(character_id: StringName) -> Array[Dictionary]:
 		result.append({"id": node_id(character_id, String(template["suffix"])), "character": character_id,
 			"kind": KIND_STAT, "stat": StringName(template["stat"]), "branch": StringName(template["branch"]),
 			"tier": int(template["tier"]), "max_rank": costs.size(), "costs": costs, "totals": totals,
-			"requires": &"", "requires_rank": 0, "ultimate": &"",
+			"requires": &"", "requires_rank": 0, "ultimate": &"", "passive": &"",
 			"name": String(template["name"]), "description": String(template["description"]),
 			"effect": String(template["effect"])})
 	var options := UltimateCatalog.for_character(character_id)
@@ -140,18 +164,55 @@ static func nodes_for(character_id: StringName) -> Array[Dictionary]:
 			"requires": node_id(character_id, String(template["requires"])), "requires_rank": int(template["requires_rank"]),
 			"ultimate": ultimate_id, "slot": slot,
 			"name": UltimateCatalog.display_name(ultimate_id), "description": UltimateCatalog.description(ultimate_id),
+			"effect": "", "passive": &""})
+	return result
+
+
+static func passive_nodes_for(character_id: StringName) -> Array[Dictionary]:
+	# The equipable-passive nodes sold in this character's tree (see PASSIVE
+	# NODES). Fresh dictionaries.
+	var result: Array[Dictionary] = []
+	if not has_character(character_id):
+		return result
+	for template: Dictionary in PASSIVE_TEMPLATES:
+		if StringName(template["character"]) != character_id:
+			continue
+		var passive_id := StringName(template["passive"])
+		if not PassiveCatalog.has(passive_id):
+			continue
+		result.append({"id": PassiveCatalog.origin_node(passive_id), "character": character_id,
+			"kind": KIND_PASSIVE, "stat": &"", "branch": StringName(template["branch"]), "tier": int(template["tier"]),
+			"max_rank": 1, "costs": PackedInt64Array([int(template["cost"])]), "totals": PackedFloat64Array(),
+			"requires": node_id(character_id, String(template["requires"])),
+			"requires_rank": int(template["requires_rank"]), "ultimate": &"", "passive": passive_id,
+			"name": PassiveCatalog.display_name(passive_id), "description": PassiveCatalog.description(passive_id),
 			"effect": ""})
 	return result
 
 
+static func all_nodes_for(character_id: StringName) -> Array[Dictionary]:
+	# nodes_for() followed by passive_nodes_for() (purchases, respec, ledger,
+	# menu).
+	var result := nodes_for(character_id)
+	result.append_array(passive_nodes_for(character_id))
+	return result
+
+
+static func full_tree_cost(character_id: StringName) -> int:
+	var total := 0
+	for entry in all_nodes_for(character_id):
+		total += total_cost(entry)
+	return total
+
+
 static func node(id: StringName) -> Dictionary:
-	# The implemented node with this id ({} when unknown).
+	# The implemented node with this id ({} when unknown), passives included.
 	var text := String(id)
 	var dot := text.find(".")
 	if dot <= 0:
 		return {}
 	var character_id := StringName(text.left(dot))
-	for entry in nodes_for(character_id):
+	for entry in all_nodes_for(character_id):
 		if StringName(entry["id"]) == id:
 			return entry
 	return {}

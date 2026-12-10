@@ -28,6 +28,9 @@ extends Node3D
 #                           its one charge, its one effect and the shared
 #                           active-combat / qualified-time clock (composed right
 #                           after combat; scripts/ultimates/)
+#   PassiveController       the run's FROZEN equipped passives (Warden Blades;
+#                           package 3a, scripts/passives/), composed right
+#                           after the Ultimates
 #   CureController          ground cures, drops, rescue cure, heartbeat
 #   MutationShardController collectible enemy-kill XP (Mutation Shards):
 #                           drop at the death point, proximity pickup,
@@ -108,7 +111,8 @@ extends Node3D
 #   weapon effects (bounded Bleeding Edge spread queue, then the Character
 #   Skill Expansion effects: Powder Mark ageing and at most four blasts,
 #   Shrapnel shard queries, Blood Path trail queries) -> Ultimate step
-#   (active combat clock, charge, the one running effect)
+#   (active combat clock, charge, the one running effect) -> passive step
+#   (Warden Blades: one bounded query, budgeted cuts, rank III pulse)
 # so a cure or a completed drink reached in the same step is applied before a
 # bite is judged, and an accepted hit resets the portal channel before a
 # travel could commit. The end of Sand Step protection replays the first
@@ -384,6 +388,13 @@ var progress_run: ProgressRun
 # a fresh snapshot.
 const SkillTreeBuild := preload("res://scripts/progression/skill_trees/skill_tree_build.gd")
 var meta_build: SkillTreeBuild
+# PASSIVES (package 3a, docs/PASSIVES.md): the run's equipped passives FROZEN
+# in meta_build (equipped_passives) drive ONE PassiveController, composed
+# right after the Ultimates and stepped right after them in the PLAYING
+# physics step. UpgradeState.bind_passives() adds the improvement card of
+# each equipped passive to this run's pool once.
+const PassiveControllerScript := preload("res://scripts/passives/passive_controller.gd")
+var passives: Node
 
 # What this run's MODE switches on or off (see RUN MODE POLICY). Rebuilt from
 # RunSession.selected_mode by every new Arena (start and Restart).
@@ -515,6 +526,8 @@ func _ready() -> void:
 	# Mode-excluded cards (Timed Survival: Insight) BEFORE any offer exists.
 	player.upgrades.set_excluded_stats(mode_policy.excluded_upgrade_stats)
 	player.upgrades.bind_mutations(run_state.mutations)
+	# PASSIVES: only the frozen, valid loadout gets its card into the pool.
+	player.upgrades.bind_passives(meta_build.equipped_passives())
 	# ULTIMATE LOADOUT: the session's request for THIS character, validated by
 	# the one gate (locked, unknown, corrupt or cross-character -> NONE) and
 	# frozen for the whole run; an unlock earned during the run never equips.
@@ -596,6 +609,14 @@ func _compose_controllers() -> void:
 	ultimates.setup(flow, run_state, player, enemies, effects, combat, ultimate_loadout, GameAudio.play_sfx,
 		_on_qualified_seconds)
 	ultimates.changed.connect(refresh_hud)
+
+	# PASSIVES (scripts/passives/passive_controller.gd): the frozen loadout of
+	# this run's build; no input, no Ultimate interaction, its own SFX budget.
+	passives = PassiveControllerScript.new()
+	passives.name = "Passives"
+	root.add_child(passives)
+	passives.call("setup", flow, player, meta_build.equipped_passives() if meta_build != null else [],
+		GameAudio.play_sfx)
 
 	cures = CureController.new()
 	cures.name = "Cures"
@@ -879,6 +900,7 @@ func _enter_flow(state: int, previous: int) -> void:
 			# A running Ultimate ends here, without hits or catch-up events;
 			# the reached charge progress stays (nothing is refunded).
 			ultimates.cancel_for_travel()
+			passives.call("cancel_for_travel")
 			travel.on_travel_entered()
 		RunFlow.State.RESULT:
 			_enter_result()
@@ -922,6 +944,8 @@ func _enter_result() -> void:
 	player.combat_enabled = false
 	# The Ultimate closes for good (effect ended, burns/dashes cleared).
 	ultimates.cancel_for_result()
+	# Equipped passives stop and hide for good (death, victory, technical end).
+	passives.call("cancel_for_result")
 	# Gunslinger pixel accents (muzzles, hits, sparks, blasts, foot ring) end.
 	combat.clear_attack_presentation()
 	for modal in _modals:
@@ -1121,6 +1145,8 @@ func _physics_process(delta: float) -> void:
 		combat.advance_effects(delta)
 	if flow.is_playing():
 		ultimates.advance(delta)
+	if flow.is_playing():
+		passives.call("advance", delta)
 
 
 func _on_qualified_seconds(seconds: int) -> void:
@@ -1700,6 +1726,8 @@ func _secure_victory() -> bool:
 	# No Ultimate may keep running (or start, even in this same frame) after
 	# the secured victory: its effect, burns and cutting dashes end now.
 	ultimates.cancel_for_result()
+	# Equipped passives stop too (no cut after the secured victory).
+	passives.call("cancel_for_result")
 	GameInput.stop_rumble()
 	# The boss loop hands back to the area music for the reward walk.
 	var cue: StringName = areas.get_music_cue()

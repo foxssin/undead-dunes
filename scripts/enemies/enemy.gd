@@ -1184,6 +1184,10 @@ func take_hit(damage: float = 1.0, from_bleed: bool = false) -> bool:
 			# shows the effect; this one source gives no per-target feedback.
 			return false
 		_play_hit_feedback(false)
+		if DamageSource.is_quiet_hit(_incoming_cause):
+			# An equipped passive's cut (DamageSource.PASSIVE, package 3a): the
+			# flash stays, the passive's owner plays one shared, cooled-down cue.
+			return false
 		# Audible confirmation that a Tank absorbed the hit. Several pellets
 		# landing in one frame are merged by GameAudio's per-group throttle.
 		GameAudio.play_sfx(definition.hit_sound)
