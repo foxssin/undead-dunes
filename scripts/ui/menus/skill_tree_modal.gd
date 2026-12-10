@@ -21,8 +21,10 @@ extends Control
 #   character  the shown character's tree: SkillTreeCatalog.all_nodes_for()
 #              placed by branch (columns) and tier (rows). Connectors are
 #              drawn ONLY for real prerequisites ("requires"); the Reaper's
-#              Last Harvest and Warden Blades are siblings under Walking
-#              Speed (neither requires the other). Free full respec.
+#              Last Harvest and Warden Blades (and, package 3b, the
+#              Gunslinger's Gravity Core and Sentinel Revolvers) are siblings
+#              under Walking Speed (neither requires the other). Free full
+#              respec.
 #   shared     the GLOBAL shared nodes, paid with the points of the shown
 #              character (the PAYER, named on the page and in the dialog);
 #              its own separate Shared Respec.
@@ -64,6 +66,7 @@ const SharedRules := preload("res://scripts/progression/shared/shared_progressio
 const UltimateCatalog := preload("res://scripts/ultimates/ultimate_catalog.gd")
 const PassiveCatalog := preload("res://scripts/progression/passives/passive_catalog.gd")
 const WardenRules := preload("res://scripts/passives/warden_blades_rules.gd")
+const SentinelRules := preload("res://scripts/passives/sentinel_revolvers_rules.gd")
 const IconArt := preload("res://scripts/ui/menus/skill_icon_art.gd")
 const Style := preload("res://scripts/ui/menus/skill_tree_style.gd")
 const PurchaseModal := preload("res://scripts/ui/menus/skill_purchase_modal.gd")
@@ -1347,7 +1350,18 @@ func _detail_effect_text(node_view: Dictionary, kind: StringName) -> String:
 	var text := LocText.translate(String(node_view.get("description", "")))
 	if kind == TreeCatalog.KIND_PASSIVE and StringName(node_view.get("passive", &"")) == WardenRules.ID:
 		text += "\n" + warden_numbers_text()
+	elif kind == TreeCatalog.KIND_PASSIVE and StringName(node_view.get("passive", &"")) == SentinelRules.ID:
+		text += "\n" + sentinel_numbers_text()
 	return text
+
+
+static func sentinel_numbers_text() -> String:
+	# The base form's exact numbers (SentinelRevolversRules), localized decimals.
+	return LocText.tr_format("Base form: {revolvers} revolvers on a {radius} m orbit share one shot every {seconds} s at the nearest visible enemy within {range} m, {damage} damage per hit; walls block them. The same for every character; level-ups add up to {ranks} run ranks.",
+		{"revolvers": SentinelRules.REVOLVERS, "radius": LocText.format_number(SentinelRules.ORBIT_RADIUS, 1, 1),
+			"seconds": LocText.format_number(SentinelRules.BASE_INTERVAL, 1, 2),
+			"range": LocText.format_number(SentinelRules.BASE_RANGE, 0, 1),
+			"damage": LocText.format_number(SentinelRules.BASE_DAMAGE, 1, 2), "ranks": SentinelRules.MAX_RANK})
 
 
 static func warden_numbers_text() -> String:

@@ -81,13 +81,16 @@ var refused_ultimates: int = 0
 var loadout_button: Button
 var loadout_modal: Control
 var _loadout_return_focus: Control
-# STARTING WORLD STATUS (Gravebound Pursuer package): one compact, read-only
-# label under the loadout summary. It names the world the run starts in and
-# every registered future world's state ("Locked. <hint>" or "Unlocked - In
-# development"). Nothing here is focusable (only one world is startable), so
-# keyboard/controller navigation is unchanged. Play re-checks the selection
-# with GameProgress.check_run_entry (refused, never substituted) and the
-# Arena checks it again at run entry.
+# STARTING WORLD STATUS (Gravebound Pursuer package; user steering in package
+# 3b): one compact, read-only label under the loadout summary that is HIDDEN
+# in normal selection. The former informational lines ("World: <world>" and
+# every future world's "Locked. <hint>" / "Unlocked - In development") are no
+# longer shown here (the Progress screen's Content rows keep the world unlock
+# status). The label only appears with ACTIONABLE feedback after a refused
+# Play (why the remembered world cannot start). Nothing here is focusable, so
+# keyboard/controller navigation is unchanged. The unlock rules are
+# unchanged: Play re-checks the selection with GameProgress.check_run_entry
+# (refused, never substituted) and the Arena checks it again at run entry.
 const RunEntryPolicy := preload("res://scripts/progression/unlocks/run_entry_policy.gd")
 var world_label: Label
 var world_refusal: StringName = &""
@@ -389,28 +392,15 @@ func _build_world_label() -> void:
 	world_label.focus_mode = Control.FOCUS_NONE
 	world_label.add_theme_font_size_override("font_size", 14)
 	world_label.add_theme_color_override("font_color", INFO_COLOR)
+	world_label.visible = false
 	ultimate_panel.add_sibling(world_label)
 	_render_world()
 
 func world_status_lines() -> PackedStringArray:
-	# The rendered lines (tests and accessibility helpers).
+	# The rendered lines (tests and accessibility helpers). Normal selection
+	# shows NOTHING (no world summary, no future-world unlock explanation);
+	# only the actionable reason of a refused Play is shown.
 	var lines := PackedStringArray()
-	for view: Dictionary in GameProgress.get_starting_map_views():
-		var params := {"world": LocText.translate(String(view["name"]))}
-		if StringName(view["id"]) == RunSession.selected_map_id and bool(view["startable"]):
-			lines.append(LocText.tr_format("World: {world}", params))
-		elif bool(view["available"]) and not bool(view["ready"]):
-			lines.append(LocText.tr_format("{world}: Unlocked - In development", params))
-		elif not bool(view["available"]):
-			var hint := String(view["hint"])
-			if hint.is_empty():
-				var names := PackedStringArray()
-				for source: String in view["missing"]:
-					names.append(LocText.translate(source))
-				params["hint"] = LocText.tr_format("Requires: {requirements}", {"requirements": ", ".join(names)})
-			else:
-				params["hint"] = LocText.translate(hint)
-			lines.append(LocText.tr_format("{world}: Locked. {hint}", params))
 	if world_refusal != &"":
 		lines.append(LocText.translate(RunEntryPolicy.message_for(world_refusal)))
 	return lines
@@ -418,7 +408,10 @@ func world_status_lines() -> PackedStringArray:
 func _render_world() -> void:
 	if world_label == null:
 		return
-	world_label.text = "\n".join(world_status_lines())
+	var lines := world_status_lines()
+	world_label.text = "\n".join(lines)
+	# Hidden (and so taking no layout space) unless there is feedback.
+	world_label.visible = not lines.is_empty()
 
 # ------------------------------------------------------- ultimate loadout --
 

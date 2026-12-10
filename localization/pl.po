@@ -3805,3 +3805,36 @@ msgstr "Zdolności pasywne: brak"
 
 msgid "Passives: {passives}"
 msgstr "Zdolności pasywne: {passives}"
+
+msgid "Sentinel Revolvers"
+msgstr "Rewolwery Wartownika"
+
+msgid "Two spectral revolvers orbit you and take turns shooting the nearest visible enemy. Works for every character once equipped; level-ups can improve it."
+msgstr "Dwa widmowe rewolwery krążą wokół ciebie i na zmianę strzelają do najbliższego widocznego wroga. Działa dla każdej postaci po założeniu; awanse mogą ją ulepszyć."
+
+msgid "SENTINEL REVOLVERS"
+msgstr "REWOLWERY WARTOWNIKA"
+
+msgid "Improve your equipped Sentinel Revolvers: longer range, a faster shared cadence, then one shot from each revolver."
+msgstr "Ulepsz założone Rewolwery Wartownika: większy zasięg, szybszy wspólny rytm, potem strzał z każdego rewolweru."
+
+msgid "Range: {before} m -> {after} m"
+msgstr "Zasięg: {before} m -> {after} m"
+
+msgid "Shared cadence: one tick every {before} -> {after}"
+msgstr "Wspólny rytm: jeden takt co {before} -> {after}"
+
+msgid "Shots per tick: {before} -> {after}, one from each revolver"
+msgstr "Strzały na takt: {before} -> {after}, po jednym z każdego rewolweru"
+
+msgid "Damage per shot: {before} -> {after}"
+msgstr "Obrażenia na strzał: {before} -> {after}"
+
+msgid "Same total damage per tick; prefers two different targets"
+msgstr "Te same łączne obrażenia na takt; woli dwa różne cele"
+
+msgid "No homing, pierce or ricochet; walls stop the shots"
+msgstr "Bez naprowadzania, przebicia i rykoszetów; ściany zatrzymują strzały"
+
+msgid "Base form: {revolvers} revolvers on a {radius} m orbit share one shot every {seconds} s at the nearest visible enemy within {range} m, {damage} damage per hit; walls block them. The same for every character; level-ups add up to {ranks} run ranks."
+msgstr "Forma podstawowa: {revolvers} rewolwery na orbicie {radius} m dzielą jeden strzał co {seconds} s w najbliższego widocznego wroga w zasięgu {range} m, {damage} obrażeń na trafienie; ściany je blokują. Tak samo dla każdej postaci; awanse dają do {ranks} rang w rozgrywce."

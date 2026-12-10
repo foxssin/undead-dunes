@@ -68,6 +68,7 @@ const PowderMarksScript := preload("res://scripts/combat/powder_marks.gd")
 const ShrapnelFieldScript := preload("res://scripts/combat/shrapnel_field.gd")
 const BloodTrailScript := preload("res://scripts/combat/blood_trail.gd")
 const WardenRules := preload("res://scripts/passives/warden_blades_rules.gd")
+const SentinelRules := preload("res://scripts/passives/sentinel_revolvers_rules.gd")
 
 const GOOD := ChoiceCard.TONE_GOOD
 const BAD := ChoiceCard.TONE_BAD
@@ -256,8 +257,11 @@ static func describe_passive(upgrades: UpgradeState, definition: UpgradeDefiniti
 
 
 static func passive_rows(passive_id: StringName, rank: int) -> Array:
-	# What the NEXT run rank of the passive changes (only Warden Blades today).
+	# What the NEXT run rank of the passive changes (Warden Blades, package 3b
+	# Sentinel Revolvers).
 	var rows: Array = []
+	if passive_id == SentinelRules.ID:
+		return sentinel_rows(rank)
 	if passive_id != WardenRules.ID:
 		return rows
 	var before := WardenRules.rank_effect(rank)
@@ -281,6 +285,33 @@ static func passive_rows(passive_id: StringName, rank: int) -> Array:
 			rows.append(_row(&"warden_pulse_limit", CONDITION, LocText.tr_format("At most once every {seconds}; no stored pulses",
 				{"seconds": seconds_text(WardenRules.PULSE_COOLDOWN)})))
 	rows.append(_row(&"warden_parity", NEUTRAL, LocText.translate("Same for every character: weapon, crit and bleed bonuses do not apply")))
+	return rows
+
+
+static func sentinel_rows(rank: int) -> Array:
+	# The NEXT Sentinel Revolvers run rank, from SentinelRevolversRules (the
+	# same numbers the PassiveController uses). Cumulative ranks.
+	var rows: Array = []
+	var before := SentinelRules.rank_effect(rank)
+	var after := SentinelRules.rank_effect(rank + 1)
+	match rank + 1:
+		1:
+			var ranges := pair_text(float(before["range"]), float(after["range"]), 1, 2)
+			rows.append(_row(&"sentinel_range", GOOD, LocText.tr_format("Range: {before} m -> {after} m",
+				{"before": ranges[0], "after": ranges[1]}), before["range"], after["range"], true))
+		2:
+			rows.append(_row(&"sentinel_interval", GOOD, LocText.tr_format("Shared cadence: one tick every {before} -> {after}",
+				{"before": seconds_text(float(before["interval"]), 1), "after": seconds_text(float(after["interval"]), 1)}),
+				before["interval"], after["interval"], true))
+		3:
+			rows.append(_row(&"sentinel_shots", GOOD, LocText.tr_format("Shots per tick: {before} -> {after}, one from each revolver",
+				{"before": int(before["shots"]), "after": int(after["shots"])}), before["shots"], after["shots"], true))
+			var damages := pair_text(float(before["damage"]), float(after["damage"]), 0, 2)
+			rows.append(_row(&"sentinel_damage", BAD, LocText.tr_format("Damage per shot: {before} -> {after}",
+				{"before": damages[0], "after": damages[1]}), before["damage"], after["damage"]))
+			rows.append(_row(&"sentinel_targets", CONDITION, LocText.translate("Same total damage per tick; prefers two different targets")))
+	rows.append(_row(&"sentinel_rules", CONDITION, LocText.translate("No homing, pierce or ricochet; walls stop the shots")))
+	rows.append(_row(&"sentinel_parity", NEUTRAL, LocText.translate("Same for every character: weapon, crit and bleed bonuses do not apply")))
 	return rows
 
 

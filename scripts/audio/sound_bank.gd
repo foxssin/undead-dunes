@@ -313,6 +313,24 @@ const SFX := {
 			{"wave": "noise", "short": true, "f0": 5200.0, "lp0": 6000.0, "lp1": 3000.0, "at": 0.05, "len": 0.12, "vol": 0.1, "attack": 0.01, "decay": 14.0, "release": 0.05},
 		],
 	},
+	&"sentinel_shot": {
+		# SENTINEL REVOLVERS (package 3b, scripts/passives/): ONE short report
+		# per shared cadence tick (never per shot, revolver or hit; rank III's
+		# two simultaneous shots share it). A small, dry crack (short noise
+		# snap, a falling thin pulse, a light triangle body) with a faint
+		# spectral ping on top: clearly smaller and quieter than the
+		# Gunslinger's own gun_shot. Its own one-voice group with a 0.25 s
+		# floor; steal_pool false: it only takes a FREE voice and never evicts
+		# a weapon, UI or warning voice. Original synthesized material.
+		"volume_db": -17.0, "pitch_jitter": 0.05, "group": &"sentinel", "max_voices": 1,
+		"min_interval": 0.25, "steal": false, "priority": 1, "steal_pool": false, "gameplay": true,
+		"layers": [
+			{"wave": "noise", "f0": 16000.0, "len": 0.02, "vol": 0.45, "decay": 120.0, "attack": 0.001, "seed": 0x5E71},
+			{"wave": "pulse", "duty": 0.125, "f0": 1800.0, "f1": 600.0, "len": 0.05, "vol": 0.3, "decay": 45.0, "attack": 0.001},
+			{"wave": "triangle", "f0": 330.0, "f1": 160.0, "len": 0.07, "vol": 0.4, "attack": 0.002, "release": 0.03},
+			{"wave": "pulse", "duty": 0.25, "note": 88, "at": 0.03, "len": 0.08, "vol": 0.12, "vib_rate": 12.0, "vib_depth": 0.01, "attack": 0.004, "release": 0.05},
+		],
+	},
 	&"saber_swing": {
 		# Filtered noise whose cutoff rises: an airy "whoosh", not a gunshot.
 		"volume_db": -9.0, "pitch_jitter": 0.08, "group": &"melee", "max_voices": 2,

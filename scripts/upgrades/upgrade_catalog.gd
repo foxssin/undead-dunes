@@ -83,6 +83,8 @@ const DEFINITIONS := [
 # passive to that run's pool once at run start.
 const PASSIVE_DEFINITIONS := [
 	preload("res://data/upgrades/warden_blades.tres"),
+	# Package 3b (appended).
+	preload("res://data/upgrades/sentinel_revolvers.tres"),
 ]
 
 

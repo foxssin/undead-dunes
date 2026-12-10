@@ -7,7 +7,8 @@ extends RefCounted
 # 4x. No downloaded or external asset; presentation only (never an id).
 #
 # Palette: sand S, bronze B, dark D, teal (Reaper / spectral) T, pale P,
-# rust R, green G. Unknown ids fall back to "node".
+# rust R, green G, azure A (Sentinel Revolvers). Unknown ids fall back to
+# "node".
 # ---------------------------------------------------------------------------
 
 const SIZE := 12
@@ -15,6 +16,8 @@ const COLORS := {
 	"S": Color(0.95, 0.86, 0.66), "B": Color(0.72, 0.5, 0.26), "D": Color(0.24, 0.16, 0.1),
 	"T": Color(0.38, 0.96, 0.86), "P": Color(0.86, 1.0, 0.96), "R": Color(0.86, 0.38, 0.24),
 	"G": Color(0.62, 0.92, 0.55),
+	# Azure: the Sentinel Revolvers' spectral player colour (package 3b).
+	"A": Color(0.42, 0.74, 1.0),
 }
 const MAPS := {
 	&"weapon_damage": [
@@ -36,6 +39,10 @@ const MAPS := {
 	&"warden_blades": [
 		"....TTT.....", "..TT...T....", ".T.......T..", ".T..PP...T..", "T..P..P...T.", "T..P.SP...T.",
 		".T..PP...T..", ".TT.....T...", "...T..TT....", "....TT......", "PPP......PPP", "............",
+	],
+	&"sentinel_revolvers": [
+		"....AAAA....", "..AA....AA..", ".A........A.", "A.SSSSSSSSPA", "A.SBBBBBBBPA", "A.SSSBS....A",
+		"A.DDSB.....A", ".ADD......A.", ".ADD.....A..", "..AA...AA...", "....AAA.....", "............",
 	],
 	&"cure_capacity": [
 		"....BBBB....", ".....SS.....", ".....SS.....", "....SSSS....", "...SGGGGS...", "..SGGGGGGS..",

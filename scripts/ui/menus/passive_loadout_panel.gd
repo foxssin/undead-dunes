@@ -152,16 +152,19 @@ func render() -> void:
 func hint_text() -> String:
 	var parts := PackedStringArray()
 	var owned: Array = view.get("owned", [])
-	if owned.is_empty():
-		for raw: Variant in view.get("known", []):
-			var known: Dictionary = raw
-			parts.append(LocText.tr_format("{passive}: buy it in the {character} tree for {cost} SP (needs {node} rank {rank}). Once bought, every character can equip it.",
-				{"passive": LocText.translate(String(known.get("name", ""))),
-					"character": _character_name(StringName(known.get("origin_character", &""))),
-					"cost": int(known.get("cost", 0)), "node": LocText.translate(String(known.get("requires_name", ""))),
-					"rank": int(known.get("requires_rank", 1))}))
-	else:
+	if not owned.is_empty():
 		parts.append(LocText.translate("Press a slot to change it. Empty slots are allowed; a passive works on its own and needs no button."))
+	# Every passive not owned yet names where it is bought (package 3b: more
+	# than one passive exists, so an owned one never hides the others).
+	for raw: Variant in view.get("known", []):
+		var known: Dictionary = raw
+		if bool(known.get("owned", false)):
+			continue
+		parts.append(LocText.tr_format("{passive}: buy it in the {character} tree for {cost} SP (needs {node} rank {rank}). Once bought, every character can equip it.",
+			{"passive": LocText.translate(String(known.get("name", ""))),
+				"character": _character_name(StringName(known.get("origin_character", &""))),
+				"cost": int(known.get("cost", 0)), "node": LocText.translate(String(known.get("requires_name", ""))),
+				"rank": int(known.get("requires_rank", 1))}))
 	parts.append(LocText.translate("More passives will follow in later updates."))
 	var blocked := StringName(view.get("block_reason", &""))
 	if blocked == &"read_only":

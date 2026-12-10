@@ -203,8 +203,11 @@ func _as_schema(profile: ProfileData, schema: int) -> String:
 # -------------------------------------------------------------- ownership --
 
 func _test_ownership() -> void:
-	check(PassiveCatalog.ids() == [WARDEN] and PassiveCatalog.origin_node(WARDEN) == WARDEN_NODE
-		and PassiveCatalog.origin_character(WARDEN) == REAPER, "one passive, sold in the Reaper's tree")
+	# CHANGED CONTRACT (package 3b): the catalog now holds two passives (Warden
+	# Blades first, Sentinel Revolvers appended); multi-passive coverage lives
+	# in tests/regression/sentinel_revolvers_transactions.gd.
+	check(PassiveCatalog.ids() == [WARDEN, &"sentinel_revolvers"] and PassiveCatalog.origin_node(WARDEN) == WARDEN_NODE
+		and PassiveCatalog.origin_character(WARDEN) == REAPER, "Warden Blades is sold in the Reaper's tree (first catalog entry)")
 	check(PassiveCatalog.passive_of_node(WARDEN_NODE) == WARDEN and PassiveCatalog.passive_of_node(LAST_HARVEST) == &"",
 		"the origin node maps back to the passive; an Ultimate node does not")
 	var profile := _rich({REAPER: 20})
@@ -444,9 +447,12 @@ func _test_service() -> void:
 	check(int(view.capacity) == 1 and int(view.max_slots) == 3 and (view.slots as Array).size() == 3
 		and bool((view.slots as Array)[1].locked) and int((view.slots as Array)[1].unlock_cost) == 6
 		and int((view.slots as Array)[2].unlock_cost) == 10, "the view: 1 open slot, slot 2 for 6, slot 3 for 10")
-	check((view.owned as Array).is_empty() and (view.known as Array).size() == 1
-		and int((view.known as Array)[0].cost) == 6 and StringName((view.known as Array)[0].origin_character) == REAPER,
-		"nothing owned; the known passive names its tree and price")
+	# CHANGED CONTRACT (package 3b): two known passives (Warden Blades first,
+	# then the Gunslinger's Sentinel Revolvers), both 6 SP.
+	check((view.owned as Array).is_empty() and (view.known as Array).size() == 2
+		and int((view.known as Array)[0].cost) == 6 and StringName((view.known as Array)[0].origin_character) == REAPER
+		and int((view.known as Array)[1].cost) == 6 and StringName((view.known as Array)[1].origin_character) == GUN,
+		"nothing owned; each known passive names its tree and price")
 	var refused: Dictionary = gp.equip_passive(GUN, 0, WARDEN)
 	check(not bool(refused.ok) and StringName(refused.reason) == PassiveRules.REASON_NOT_OWNED and not bool(refused.saved),
 		"an unowned passive is refused")

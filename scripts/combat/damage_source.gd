@@ -77,7 +77,8 @@ static func is_player_attributed(kind: int) -> bool:
 #                    not strobe. Scoped to this one source: every other hit
 #                    keeps its feedback.
 #   PASSIVE          an equipped PASSIVE's own damage (package 3a,
-#                    docs/PASSIVES.md: a Warden Blades cut). SECONDARY and
+#                    docs/PASSIVES.md: a Warden Blades cut; package 3b: a
+#                    Sentinel Revolvers shot, alias PASSIVE_WEAPON). SECONDARY and
 #                    proc-free like an Ultimate kind: no Soul Harvest, bleed
 #                    spread, Powder Mark, Shrapnel, Heavy Impact, crit, pellet
 #                    or ricochet logic, never a direct weapon hit (no Ultimate
@@ -125,6 +126,11 @@ const ULTIMATE := 9
 const ULTIMATE_BURN := 10
 const ULTIMATE_FIELD := 11
 const PASSIVE := 12
+# PASSIVE_WEAPON (package 3b): the SAME kind under its package name. A
+# Sentinel Revolvers shot uses it exactly like a Warden Blades cut (secondary,
+# proc-free, quiet, never a direct weapon hit, kills through the ONE kill
+# pipeline). An alias, not a new kind: every rule above already covers it.
+const PASSIVE_WEAPON := PASSIVE
 
 
 static func is_bleed(kind: int) -> bool:

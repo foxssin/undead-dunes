@@ -1,0 +1,477 @@
+extends SceneTree
+
+# ---------------------------------------------------------------------------
+# SENTINEL REVOLVERS (package 3b, docs/PASSIVES.md): the pure rules, the
+# run-rank card in the level-up pool (alone and together with Warden Blades),
+# its presentation and texts, the damage attribution, the fixed presentation
+# pools, the controller's once-only composition of one or both passives, the
+# synthesized shot cue and the Skill Tree icon. Headless, no arena (the
+# real-arena behaviour is sentinel_revolvers_gameplay.gd; profiles and
+# transactions are sentinel_revolvers_transactions.gd). Worker-written; the
+# coordinator imports and executes it.
+#
+#   rules         2 revolvers opposite on a 1.1 m orbit, 3.2 s per revolution,
+#                 0.8 s shared cadence (II 0.65 s), range 7 m (I 8.5 m),
+#                 18 m/s, 0.6 s lifetime, flight distance = range, 0.5 damage
+#                 (III two shots of 0.25: the same 0.5 per tick), exactly two
+#                 revolvers at every rank, budgets, nearest-first order
+#   pool          the card is in no base pool; bind adds it only when
+#                 equipped; equipping takes no slot, the first rank one;
+#                 max rank 3; with Warden Blades both cards are independent
+#                 (own ranks, one slot each); a full build offers neither
+#   presentation  card rows read the rules; Warden rows unchanged; the Skill
+#                 Tree detail names the base numbers; EN/DE/PL have every source
+#   attribution   PASSIVE_WEAPON is the existing PASSIVE kind: player damage,
+#                 secondary, proc-free, quiet, never direct / Ultimate
+#   pools         view pools 2 revolvers / 16 shots / 2 muzzles / 6 impacts
+#                 never grow; the controller composes ONE Sentinel (and ONE
+#                 Warden when both are equipped), refuses a second setup,
+#                 closes on a result; the orbit / MAX_STEP clamp on a bare actor
+#   assets        the sentinel_shot SFX exists (own one-voice group, never
+#                 steals the pool) and renders; the icon is generated locally
+#
+# Summary: "SENTINEL REVOLVERS checks=N failures=M sections=K/6"; exit 1 on
+# any failure or an incomplete section.
+# Run: <godot_console.exe> --headless --path . --audio-driver Dummy \
+#          --script res://tests/regression/sentinel_revolvers.gd
+# ---------------------------------------------------------------------------
+
+const Rules := preload("res://scripts/passives/sentinel_revolvers_rules.gd")
+const WardenRules := preload("res://scripts/passives/warden_blades_rules.gd")
+const SentinelView := preload("res://scripts/passives/sentinel_revolvers_view.gd")
+const SentinelEffect := preload("res://scripts/passives/sentinel_revolvers_effect.gd")
+const PassiveController := preload("res://scripts/passives/passive_controller.gd")
+const PassiveCatalog := preload("res://scripts/progression/passives/passive_catalog.gd")
+const DamageSource := preload("res://scripts/combat/damage_source.gd")
+const UpgradeCatalog := preload("res://scripts/upgrades/upgrade_catalog.gd")
+# The Skill Tree modal script names the GameLocale autoload, which a
+# compile-time preload of this SceneTree script cannot resolve: it is LOADED
+# AT RUNTIME (after the autoloads exist) where it is used.
+const SKILL_TREE_MODAL_PATH := "res://scripts/ui/menus/skill_tree_modal.gd"
+const IconArt := preload("res://scripts/ui/menus/skill_icon_art.gd")
+const SoundBank := preload("res://scripts/audio/sound_bank.gd")
+const CHARACTERS := preload("res://scripts/characters/character_catalog.gd")
+const SECTION_MINIMUMS := {"rules": 36, "pool": 24, "presentation": 20, "attribution": 9, "pools": 22, "assets": 8}
+const CARD := &"sentinel_revolvers"
+const WARDEN_CARD := &"warden_blades"
+
+var checks := 0
+var failures := 0
+var section := ""
+var section_counts := {}
+var sections_complete := 0
+
+
+func check(value: bool, label: String) -> void:
+	checks += 1
+	section_counts[section] = int(section_counts.get(section, 0)) + 1
+	if not value:
+		failures += 1
+		print("FAIL: [", section, "] ", label)
+
+
+func begin_section(section_name: String) -> void:
+	section = section_name
+	section_counts[section_name] = 0
+	print("SECTION ", section_name)
+
+
+func end_section() -> void:
+	var count := int(section_counts.get(section, 0))
+	print("SECTION %s checks=%d" % [section, count])
+	if count < int(SECTION_MINIMUMS.get(section, 1)):
+		failures += 1
+		print("FAIL: SECTION INCOMPLETE %s (%d < %d)" % [section, count, int(SECTION_MINIMUMS.get(section, 1))])
+	else:
+		sections_complete += 1
+
+
+func _initialize() -> void:
+	_run_suite.call_deferred()
+
+
+func _run_suite() -> void:
+	root.get_node("GameLocale").call("begin_debug_lease")
+	root.get_node("GameLocale").call("set_locale_now", "en")
+	begin_section("rules")
+	_test_rules()
+	end_section()
+	begin_section("pool")
+	_test_pool()
+	end_section()
+	begin_section("presentation")
+	_test_presentation()
+	end_section()
+	begin_section("attribution")
+	_test_attribution()
+	end_section()
+	begin_section("pools")
+	await _test_pools()
+	end_section()
+	begin_section("assets")
+	_test_assets()
+	end_section()
+	root.get_node("GameLocale").call("set_locale_now", "en")
+	root.get_node("GameLocale").call("end_debug_lease")
+	print("SENTINEL REVOLVERS checks=%d failures=%d sections=%d/%d" % [checks, failures, sections_complete,
+		SECTION_MINIMUMS.size()])
+	quit(0 if failures == 0 and sections_complete == SECTION_MINIMUMS.size() else 1)
+
+
+func _state(character_index: int) -> UpgradeState:
+	return UpgradeState.new(CHARACTERS.get_definition(character_index))
+
+
+func _row_keys(view: Dictionary) -> Array:
+	var keys: Array = []
+	for row: Dictionary in view.get("rows", []):
+		keys.append(row.key)
+	return keys
+
+
+func _row(view: Dictionary, key: StringName) -> Dictionary:
+	for row: Dictionary in view.get("rows", []):
+		if StringName(row.key) == key:
+			return row
+	return {}
+
+
+# ------------------------------------------------------------------ rules --
+
+func _test_rules() -> void:
+	check(Rules.ID == PassiveCatalog.SENTINEL_REVOLVERS and Rules.CARD_ID == CARD and Rules.MAX_RANK == 3, "stable ids, max rank 3")
+	check(Rules.REVOLVERS == 2 and Rules.ORBIT_RADIUS == 1.1 and Rules.REVOLUTION_SECONDS == 3.2,
+		"two revolvers on a 1.1 m orbit, 3.2 s per revolution")
+	for rank in range(-1, 5):
+		check(Rules.revolver_count(rank) == 2, "exactly two revolvers at rank %d" % rank)
+	check(is_equal_approx(Rules.angular_speed(), TAU / 3.2), "angular speed = one revolution per 3.2 s")
+	var a := Rules.revolver_offset(0.7, 0)
+	var b := Rules.revolver_offset(0.7, 1)
+	check(is_equal_approx(Vector2(a.x, a.z).length(), 1.1) and is_equal_approx(Vector2(b.x, b.z).length(), 1.1)
+		and a.y == 0.0 and b.y == 0.0, "both revolvers sit exactly on the 1.1 m orbit")
+	check(a.is_equal_approx(-b), "the two revolvers are exactly opposite each other")
+	check(is_equal_approx(wrapf(Rules.revolver_angle(5.0, 1) - Rules.revolver_angle(5.0, 0), 0.0, TAU), PI),
+		"angles differ by exactly pi")
+	check(Rules.revolver_angle(TAU * 4.0 + 0.3, 1) >= 0.0 and Rules.revolver_angle(TAU * 4.0 + 0.3, 1) < TAU,
+		"angles wrap into one revolution")
+	check(Rules.BASE_INTERVAL == 0.8 and Rules.interval(0) == 0.8 and Rules.interval(1) == 0.8
+		and Rules.interval(2) == 0.65 and Rules.interval(3) == 0.65, "cadence 0.8 / 0.8 / 0.65 / 0.65 s (II, cumulative)")
+	check(Rules.shot_range(0) == 7.0 and Rules.shot_range(1) == 8.5 and Rules.shot_range(2) == 8.5 and Rules.shot_range(3) == 8.5,
+		"range 7 m, 8.5 m from rank I (cumulative)")
+	check(Rules.flight_distance(0) == 7.0 and Rules.flight_distance(1) == 8.5 and Rules.flight_distance(3) == 8.5,
+		"the visible flight distance follows the range")
+	check(Rules.PROJECTILE_SPEED == 18.0 and Rules.lifetime(0) == 0.6 and Rules.lifetime(3) == 0.6, "18 m/s, 0.6 s lifetime")
+	for rank in range(4):
+		check(Rules.flight_distance(rank) / Rules.PROJECTILE_SPEED <= Rules.lifetime(rank) + 0.000001,
+			"rank %d: the flight distance is reachable within the lifetime (consistent TTL)" % rank)
+	check(Rules.damage(0) == 0.5 and Rules.damage(1) == 0.5 and Rules.damage(2) == 0.5 and Rules.damage(3) == 0.25,
+		"damage per shot 0.5 / 0.5 / 0.5 / 0.25")
+	check(Rules.shots_per_tick(0) == 1 and Rules.shots_per_tick(2) == 1 and Rules.shots_per_tick(3) == 2,
+		"one shot per tick, two at rank III")
+	for rank in range(4):
+		check(is_equal_approx(Rules.damage_per_tick(rank), 0.5), "rank %d: 0.5 damage per tick (no hidden jump)" % rank)
+	check(Rules.clamp_rank(-3) == 0 and Rules.clamp_rank(9) == 3 and Rules.damage(99) == Rules.damage(3)
+		and Rules.interval(-1) == 0.8, "ranks clamp; out-of-range ranks never invent values")
+	check(Rules.MAX_PROJECTILES == 16 and Rules.CANDIDATE_BUDGET <= 64 and Rules.LOS_RAY_BUDGET <= 12
+		and Rules.MAX_SWEEPS <= 4 and is_equal_approx(Rules.MAX_STEP, 0.05), "fixed budgets: 16 shots, bounded queries / rays")
+	var radii := Rules.search_radii(0)
+	check(radii.size() <= Rules.SEARCH_RINGS and radii[radii.size() - 1] == 7.0, "rings end at the 7 m range")
+	var ascending := true
+	for index in range(radii.size() - 1):
+		ascending = ascending and radii[index] < radii[index + 1]
+	check(ascending and Rules.search_radii(1)[Rules.search_radii(1).size() - 1] == 8.5, "rings ascend; rank I ends at 8.5 m")
+	var near_one := {"distance": 2.0, "key": 50}
+	var far_one := {"distance": 3.0, "key": 1}
+	var tie := {"distance": 2.0, "key": 60}
+	check(Rules.nearer(near_one, far_one) and not Rules.nearer(far_one, near_one), "the nearer target first")
+	check(Rules.nearer(near_one, tie) and not Rules.nearer(tie, near_one), "ties: the smaller id first (deterministic)")
+	check(Rules.reaches(Vector3.ZERO, Vector3(7.3, 0.0, 0.0), 0.45, 0) and not Rules.reaches(Vector3.ZERO, Vector3(7.6, 0.0, 0.0), 0.45, 0),
+		"the muzzle reach limit counts the target's body radius (7 m flight)")
+	check(Rules.reaches(Vector3.ZERO, Vector3(8.8, 0.0, 0.0), 0.45, 1), "rank I reaches 8.5 m of flight")
+	var effect := Rules.rank_effect(3)
+	check(int(effect.revolvers) == 2 and float(effect["range"]) == 8.5 and float(effect.interval) == 0.65
+		and int(effect.shots) == 2 and float(effect.damage) == 0.25 and is_equal_approx(float(effect.damage_per_tick), 0.5),
+		"rank_effect(3) states the exact cumulative numbers")
+	check(Rules.SHOT_SFX == &"sentinel_shot" and Rules.AIM_HOLD > 0.0 and Rules.SEARCH_RETRY > 0.0, "one shot cue id; aim hold; retry")
+
+
+# ------------------------------------------------------------------- pool --
+
+func _test_pool() -> void:
+	var card := UpgradeCatalog.passive_card(Rules.ID)
+	check(card != null and card.id == CARD and card.max_rank == 3 and card.passive_id == Rules.ID and card.is_passive_card()
+		and card.rank_values.is_empty(), "one passive card, max rank 3, no weapon stats")
+	check(UpgradeCatalog.validate().is_empty(), "the upgrade catalog validates (%s)" % ", ".join(UpgradeCatalog.validate()))
+	check(UpgradeCatalog.passive_card(WardenRules.ID) != null and UpgradeCatalog.passive_cards().size() == 2,
+		"Warden Blades keeps its card; two passive cards in total")
+	for index in range(CHARACTERS.count()):
+		var definition := CHARACTERS.get_definition(index)
+		var ids: Array[StringName] = []
+		for upgrade in UpgradeCatalog.for_character(definition.id):
+			ids.append(upgrade.id)
+		check(not ids.has(CARD), "%s: the card is not in the base pool" % definition.id)
+		var plain := _state(index)
+		check(plain.check_rank_up(CARD) == UpgradeState.REASON_NOT_IN_POOL, "%s: without the passive it is never offered" % definition.id)
+	var state := _state(0)
+	var size := state.pool.size()
+	check(state.bind_passives([Rules.ID, Rules.ID, &"junk", 7]) and state.pool.size() == size + 1, "binding adds the card once")
+	check(not state.bind_passives([WardenRules.ID]) and not state.has_passive(WardenRules.ID), "a second bind is refused")
+	check(state.passive_rank(Rules.ID) == 0 and state.get_selected_count() == 0, "equipped: base form, no build slot")
+	check(state.check_rank_up(WARDEN_CARD) == UpgradeState.REASON_NOT_IN_POOL, "only the EQUIPPED passive's card is offered")
+	var damage_before := state.get_stats().damage
+	check(state.apply(CARD) and state.passive_rank(Rules.ID) == 1 and state.get_selected_count() == 1, "rank I takes one slot")
+	check(state.apply(CARD) and state.apply(CARD) and state.passive_rank(Rules.ID) == 3 and state.get_selected_count() == 1,
+		"ranks II and III take no further slot")
+	check(not state.apply(CARD) and state.check_rank_up(CARD) == UpgradeState.REASON_MAXED and state.is_skill_exhausted(CARD),
+		"rank IV refused; a maxed card counts as exhausted (normal replacement rules)")
+	check(is_equal_approx(state.get_stats().damage, damage_before), "passive ranks never change weapon stats")
+	# Warden Blades + Sentinel Revolvers together (Shared Passive Slots II).
+	for index in range(CHARACTERS.count()):
+		var both := _state(index)
+		var base_size := both.pool.size()
+		check(both.bind_passives([WardenRules.ID, Rules.ID]) and both.pool.size() == base_size + 2,
+			"%d: both cards join the pool" % index)
+		check(both.get_eligible_ids().has(CARD) and both.get_eligible_ids().has(WARDEN_CARD) and both.get_selected_count() == 0,
+			"%d: both offered; equipping both takes no slot" % index)
+		both.apply(CARD)
+		both.apply(WARDEN_CARD)
+		both.apply(WARDEN_CARD)
+		check(both.passive_rank(Rules.ID) == 1 and both.passive_rank(WardenRules.ID) == 2 and both.get_selected_count() == 2,
+			"%d: independent run ranks; each passive's first rank takes its own slot" % index)
+	# A full build keeps both base forms and offers neither card.
+	var full := _state(2)
+	full.bind_passives([WardenRules.ID, Rules.ID])
+	var guard := 0
+	while full.get_selected_count() < UpgradeState.MAX_SELECTED_SKILLS and guard < 40:
+		guard += 1
+		var picked := false
+		for id in full.get_eligible_ids():
+			if id != CARD and id != WARDEN_CARD and full.get_rank(id) == 0 and full.apply(id):
+				picked = true
+				break
+		if not picked:
+			break
+	check(full.get_selected_count() == UpgradeState.MAX_SELECTED_SKILLS, "five other skills fill the build")
+	check(full.check_rank_up(CARD) == UpgradeState.REASON_BUILD_FULL and full.check_rank_up(WARDEN_CARD) == UpgradeState.REASON_BUILD_FULL,
+		"a full build offers neither unchosen passive card")
+	check(full.has_passive(Rules.ID) and full.passive_rank(Rules.ID) == 0 and full.has_passive(WardenRules.ID),
+		"both base forms stay (rank 0)")
+
+
+# ----------------------------------------------------------- presentation --
+
+func _test_presentation() -> void:
+	var state := _state(1)
+	state.bind_passives([Rules.ID])
+	var first := UpgradePresentation.describe(state, CARD)
+	var keys := _row_keys(first)
+	check(keys.has(&"sentinel_range") and keys.has(&"sentinel_rules") and keys.has(&"sentinel_parity")
+		and not keys.has(&"sentinel_damage"), "rank I: the range, the rules line and the parity line")
+	check(String(_row(first, &"sentinel_range").text) == "Range: 7.0 m -> 8.5 m", "rank I text (EN): %s" % _row(first, &"sentinel_range").text)
+	check(is_equal_approx(float(_row(first, &"sentinel_range").before), 7.0) and is_equal_approx(float(_row(first, &"sentinel_range").after), 8.5),
+		"rank I row numbers 7 -> 8.5")
+	check(String(first.title) == "SENTINEL REVOLVERS" and bool(first.enabled) and String(first.rank) == "Next rank: 1/3",
+		"title, enabled, next rank 1/3")
+	state.apply(CARD)
+	var second := UpgradePresentation.describe(state, CARD)
+	check(String(_row(second, &"sentinel_interval").text) == "Shared cadence: one tick every 0.8s -> 0.65s",
+		"rank II text: %s" % _row(second, &"sentinel_interval").text)
+	check(is_equal_approx(float(_row(second, &"sentinel_interval").after), 0.65), "rank II row: 0.65 s")
+	state.apply(CARD)
+	var third := UpgradePresentation.describe(state, CARD)
+	check(String(_row(third, &"sentinel_shots").text) == "Shots per tick: 1 -> 2, one from each revolver", "rank III shots text")
+	check(String(_row(third, &"sentinel_damage").text) == "Damage per shot: 0.5 -> 0.25", "rank III damage text 0.5 -> 0.25")
+	check(_row_keys(third).has(&"sentinel_targets"), "rank III: same total, prefers different targets")
+	state.apply(CARD)
+	check(String(UpgradePresentation.describe(state, CARD).rank) == "MAX", "a maxed card says MAX")
+	# Warden Blades rows are unchanged by package 3b.
+	var warden := _state(1)
+	warden.bind_passives([WardenRules.ID])
+	check(String(_row(UpgradePresentation.describe(warden, WARDEN_CARD), &"warden_radius").text) == "Wider orbit: 1.4 m -> 1.7 m",
+		"Warden Blades rank I row unchanged")
+	var modal_script := load(SKILL_TREE_MODAL_PATH) as GDScript
+	check(modal_script != null, "the Skill Tree modal script loads at runtime")
+	var detail := String(modal_script.call("sentinel_numbers_text")) if modal_script != null else ""
+	check(detail.contains("1.1") and detail.contains("0.8") and detail.contains("7") and detail.contains("0.5") and detail.contains("3"),
+		"the Skill Tree detail names 1.1 m, 0.8 s, 7 m, 0.5 and 3 ranks: %s" % detail)
+	root.get_node("GameLocale").call("set_locale_now", "de")
+	var german := String(modal_script.call("sentinel_numbers_text")) if modal_script != null else ""
+	check(german.contains("1,1") and german.contains("0,8") and not german.contains("{"), "German detail uses decimal commas: %s" % german)
+	check(String(UpgradePresentation.describe(state, CARD).title) == "WÄCHTERREVOLVER", "German card title")
+	root.get_node("GameLocale").call("set_locale_now", "pl")
+	var polish := String(modal_script.call("sentinel_numbers_text")) if modal_script != null else ""
+	check(polish.contains("1,1") and polish.contains("0,8") and polish.contains("0,5") and not polish.contains("{"),
+		"Polish detail uses decimal commas: %s" % polish)
+	check(String(PassiveCatalog.display_name(Rules.ID)) == "Sentinel Revolvers"
+		and LocText.translate(PassiveCatalog.display_name(Rules.ID)) == "Rewolwery Wartownika", "Polish passive name")
+	root.get_node("GameLocale").call("set_locale_now", "en")
+	var catalogs := {}
+	for language in ["en", "de", "pl"]:
+		catalogs[language] = FileAccess.get_file_as_string("res://localization/%s.po" % language)
+	var sources := PackedStringArray([PassiveCatalog.display_name(Rules.ID), PassiveCatalog.description(Rules.ID),
+		card_text("display"), card_text("description"), "Range: {before} m -> {after} m",
+		"Shared cadence: one tick every {before} -> {after}", "Shots per tick: {before} -> {after}, one from each revolver",
+		"Damage per shot: {before} -> {after}", "Same total damage per tick; prefers two different targets",
+		"No homing, pierce or ricochet; walls stop the shots",
+		"Same for every character: weapon, crit and bleed bonuses do not apply",
+		"Base form: {revolvers} revolvers on a {radius} m orbit share one shot every {seconds} s at the nearest visible enemy within {range} m, {damage} damage per hit; walls block them. The same for every character; level-ups add up to {ranks} run ranks.",
+		"Passives: {passives}"])
+	for message in sources:
+		var present := true
+		for language: String in catalogs:
+			present = present and String(catalogs[language]).contains("msgid \"%s\"" % message.c_escape())
+		check(present, "EN/DE/PL have \"%s\"" % message.left(40))
+
+
+func card_text(field: String) -> String:
+	var card := UpgradeCatalog.passive_card(Rules.ID)
+	return card.display_name if field == "display" else card.description
+
+
+# ------------------------------------------------------------ attribution --
+
+func _test_attribution() -> void:
+	var kind := DamageSource.PASSIVE_WEAPON
+	check(kind == DamageSource.PASSIVE, "PASSIVE_WEAPON is the existing PASSIVE kind (no new damage family)")
+	check(DamageSource.is_player_attributed(kind), "player damage (kills credit the played character)")
+	check(DamageSource.is_secondary(kind) and DamageSource.is_passive(kind), "secondary and passive")
+	check(not DamageSource.is_direct_weapon(kind), "never a direct weapon hit (no Ultimate charge / qualified time)")
+	check(not DamageSource.counts_for_soul_harvest(kind) and not DamageSource.may_spread_bleed(kind)
+		and not DamageSource.may_detonate_mark(kind), "no weapon death procs")
+	check(not DamageSource.is_ultimate(kind) and not DamageSource.is_periodic(kind), "not an Ultimate, not a tick")
+	check(DamageSource.is_quiet_hit(kind), "keeps the flash; no per-target hit sound")
+	check(DamageSource.is_player_attributed(DamageSource.PASSIVE) and not DamageSource.is_player_attributed(13),
+		"no new kind beyond PASSIVE exists")
+	check(PassiveCatalog.ids() == [WardenRules.ID, Rules.ID], "catalog order: Warden Blades, then Sentinel Revolvers (appended)")
+
+
+# ------------------------------------------------------------------ pools --
+
+func _test_pools() -> void:
+	var view: Node3D = SentinelView.new()
+	root.add_child(view)
+	await process_frame
+	check(int(view.revolvers.size()) == 2 and int(view.projectiles.size()) == 16 and int(view.muzzles.size()) == 2
+		and int(view.impacts.size()) == 6, "the view creates 2 revolvers, 16 shots, 2 muzzles, 6 impacts once")
+	var children := view.get_child_count()
+	check(children == int(view.call("pool_size")) and children == 26, "26 pooled sprites")
+	for index in range(40):
+		view.call("impact", Vector3(float(index), 0.0, 0.0))
+		view.call("show_projectile", index, Vector3.ZERO, 0.0)
+	check(view.get_child_count() == children and int(view.impacts_shown) == 40, "40 impacts reuse the 6 sparks")
+	check(int(view.call("visible_projectiles")) == 16, "never more than 16 visible shots (slots past 15 ignored)")
+	var pair: Array[Vector3] = [Vector3(1.1, 0.9, 0.0), Vector3(-1.1, 0.9, 0.0), Vector3(0.0, 0.9, 1.1)]
+	view.call("show_revolvers", pair, PackedFloat32Array([0.0, PI, 1.0]))
+	check(int(view.shown_revolvers) == 2, "never more than two revolvers are shown")
+	view.call("muzzle", 0, Vector3.ZERO)
+	view.call("muzzle", 1, Vector3.ONE)
+	view.call("advance", 1.0)
+	check(not view.muzzles[0].visible and not view.impacts[0].visible and view.revolvers[0].visible,
+		"muzzles and impacts fade; revolvers stay")
+	view.call("clear")
+	check((view.call("visible_nodes") as Array).is_empty() and view.get_child_count() == children, "clear() hides everything")
+	# The revolver points along its aim: +X of the flat sprite follows the yaw.
+	var yaw := 0.9
+	var axis: Vector3 = SentinelView.flat_basis(yaw).x
+	check(Vector2(axis.x, axis.z).normalized().is_equal_approx(Vector2(cos(yaw), sin(yaw))) and absf(axis.y) < 0.0001,
+		"the flat sprite's +X points along the aim yaw")
+	var gun: Image = SentinelView.revolver_image()
+	var tracer: Image = SentinelView.projectile_image()
+	check(gun.get_width() == 16 and gun.get_height() == 10 and tracer.get_width() == 10 and tracer.get_height() == 5,
+		"revolver 16 x 10, tracer 10 x 5 pixel art")
+	check(_count_colour(gun, SentinelView.CONTOUR) >= 12 and _count_colour(gun, SentinelView.BRASS) >= 10
+		and _count_colour(gun, SentinelView.AZURE) >= 2, "the revolver: dark contour, brass body, azure muzzle")
+	check(_count_colour(tracer, SentinelView.AZURE) >= 4 and _count_colour(tracer, SentinelView.PALE) >= 5
+		and _count_colour(tracer, SentinelView.CONTOUR) >= 8, "the tracer: azure tail, pale core, dark contour")
+	view.queue_free()
+	# Controller composition.
+	var actor := Node3D.new()
+	root.add_child(actor)
+	var controller: Node = PassiveController.new()
+	root.add_child(controller)
+	check(bool(controller.call("setup", null, actor, [Rules.ID, Rules.ID, &"junk", 3], Callable())),
+		"the controller composes from the frozen list")
+	check((controller.equipped as Array) == [Rules.ID] and controller.sentinel != null and controller.warden == null
+		and controller.get_child_count() == 1, "ONE Sentinel effect and ONE view; no Warden")
+	check(not bool(controller.call("setup", null, actor, [Rules.ID], Callable())) and int(controller.setups_refused) == 1
+		and controller.get_child_count() == 1, "a second setup is refused (no duplicate revolvers)")
+	var hud: Dictionary = controller.call("hud_state")
+	check(StringName(hud.get("id", &"")) == Rules.ID and (hud.passives as Array).size() == 1 and String(hud.line).contains("Sentinel Revolvers"),
+		"hud state names Sentinel Revolvers")
+	var both: Node = PassiveController.new()
+	root.add_child(both)
+	both.call("setup", null, actor, [WardenRules.ID, Rules.ID], Callable())
+	check(both.warden != null and both.sentinel != null and both.get_child_count() == 2 and (both.equipped as Array) == [WardenRules.ID, Rules.ID],
+		"both passives: one Warden and one Sentinel, two views")
+	var both_hud: Dictionary = both.call("hud_state")
+	check((both_hud.passives as Array).size() == 2 and StringName(both_hud.id) == WardenRules.ID
+		and String(both_hud.line).contains("Warden Blades") and String(both_hud.line).contains("Sentinel Revolvers"),
+		"hud state lists both in loadout order (first entry keeps the 3a shape)")
+	check((both.call("snapshot") as Dictionary).has("sentinel") and not ((both.call("snapshot") as Dictionary).sentinel as Dictionary).is_empty(),
+		"the snapshot exposes the Sentinel diagnostics")
+	# The orbit on a bare actor (no flow, no space: no shot can happen).
+	var effect: RefCounted = controller.sentinel
+	for index in range(10):
+		effect.call("advance", 1.0, 0, null)
+	check(is_equal_approx(float(effect.clock), 10.0 * Rules.MAX_STEP), "each advance moves at most 1/20 s (no catch-up)")
+	check(is_equal_approx(float(effect.phase), wrapf(Rules.angular_speed() * 10.0 * Rules.MAX_STEP, 0.0, TAU)), "the phase follows 3.2 s per turn")
+	var spots: Array = effect.call("revolver_positions")
+	check(spots.size() == 2 and is_equal_approx(Vector2((spots[0] as Vector3).x, (spots[0] as Vector3).z).length(), 1.1)
+		and is_equal_approx((spots[0] as Vector3).y, Rules.MUZZLE_HEIGHT), "revolvers at 1.1 m, muzzle height")
+	check(int(effect.shots_fired) == 0 and int(effect.call("active_count")) == 0, "without flow / space: no shot")
+	check(int((controller.sentinel_view as Node).shown_revolvers) == 2, "the view shows the two revolvers")
+	controller.call("cancel_for_result")
+	check(bool(controller.closed) and bool(effect.closed) and (controller.call("owned_visuals") as Array).is_empty(),
+		"a result closes the effect and hides every sprite")
+	var steps_closed := int(effect.steps)
+	controller.call("advance", 0.05)
+	effect.call("advance", 0.05, 0, null)
+	check(int(effect.steps) == steps_closed, "a closed Sentinel never steps")
+	var empty: Node = PassiveController.new()
+	root.add_child(empty)
+	empty.call("setup", null, actor, [], Callable())
+	check(empty.sentinel == null and empty.sentinel_view == null and empty.get_child_count() == 0
+		and (empty.call("hud_state") as Dictionary).is_empty(), "no passive: nothing composed")
+	for node: Node in [controller, both, empty, actor]:
+		node.queue_free()
+	await process_frame
+
+
+func _count_colour(image: Image, colour: Color) -> int:
+	var count := 0
+	for y in range(image.get_height()):
+		for x in range(image.get_width()):
+			var pixel := image.get_pixel(x, y)
+			if pixel.a > 0.0 and absf(pixel.r - colour.r) < 0.01 and absf(pixel.g - colour.g) < 0.01 and absf(pixel.b - colour.b) < 0.01:
+				count += 1
+	return count
+
+
+# ----------------------------------------------------------------- assets --
+
+func _test_assets() -> void:
+	check(SoundBank.has_sfx(Rules.SHOT_SFX), "the sentinel_shot cue exists in the SoundBank")
+	var spec: Dictionary = SoundBank.get_sfx_spec(Rules.SHOT_SFX)
+	check(StringName(spec.get("group", &"")) == &"sentinel" and int(spec.get("max_voices", 0)) == 1,
+		"its own one-voice group")
+	check(float(spec.get("min_interval", 0.0)) > 0.0 and float(spec.get("min_interval", 1.0)) < Rules.RANK_TWO_INTERVAL,
+		"a throttle below the fastest cadence (one cue per tick stays audible)")
+	check(spec.get("steal_pool", true) == false and bool(spec.get("gameplay", false)) and not bool(spec.get("steal", true)),
+		"never steals another voice; a gameplay sound (cut on pause / Restart / Title)")
+	var samples: PackedFloat32Array = SoundBank.render_sfx(Rules.SHOT_SFX)
+	var peak := 0.0
+	for value in samples:
+		peak = maxf(peak, absf(value))
+	check(samples.size() > 0 and samples.size() < 22050 and peak > 0.1 and peak <= 1.0,
+		"it renders a short, non-silent, unclipped one-shot (%d frames, peak %.2f)" % [samples.size(), peak])
+	check(float(spec.get("volume_db", 0.0)) < float(SoundBank.get_sfx_spec(&"gun_shot").get("volume_db", 0.0)),
+		"quieter than the Gunslinger's own report")
+	check(PassiveCatalog.icon_id(Rules.ID) == &"sentinel_revolvers" and IconArt.MAPS.has(&"sentinel_revolvers")
+		and IconArt.for_tree_node(&"passive", &"", Rules.ID) == &"sentinel_revolvers", "a generated Skill Tree icon")
+	var icon := IconArt.texture(&"sentinel_revolvers").get_image()
+	check(icon.get_width() == 12 and _count_colour(icon, IconArt.COLORS["A"]) >= 10
+		and IconArt.texture(&"sentinel_revolvers") != IconArt.texture(&"node"), "a 12 x 12 azure-ringed revolver icon, not the fallback")
+	var rows_ok := true
+	for row: Variant in IconArt.MAPS[&"sentinel_revolvers"]:
+		rows_ok = rows_ok and String(row).length() == 12
+	check(rows_ok and (IconArt.MAPS[&"sentinel_revolvers"] as Array).size() == 12, "every icon row has 12 pixels")

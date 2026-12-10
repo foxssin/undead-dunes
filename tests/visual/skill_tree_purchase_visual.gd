@@ -283,9 +283,12 @@ func _trees_scenario(dimensions: Vector2i, locale: String) -> void:
 		await frames(4)
 		var who := "%s %s" % [tag, character_id]
 		check(String(dialog.character_id) == String(character_id), "%s: the tab shows its tree" % who)
-		check((dialog.node_order as Array).size() == (6 if character_id == &"desert_reaper" else 5),
-			"%s: %d nodes" % [who, 6 if character_id == &"desert_reaper" else 5])
-		check((dialog._edges as Array).size() == (3 if character_id == &"desert_reaper" else 2),
+		# CHANGED CONTRACT (package 3b): the Gunslinger tree also sells a passive
+		# (Sentinel Revolvers), so only the Scattergunner keeps 5 nodes / 2 edges.
+		var has_passive := character_id != &"scattergunner"
+		check((dialog.node_order as Array).size() == (6 if has_passive else 5),
+			"%s: %d nodes" % [who, 6 if has_passive else 5])
+		check((dialog._edges as Array).size() == (3 if has_passive else 2),
 			"%s: connectors only for real prerequisites" % who)
 		var reaper_edges_ok := true
 		for edge: Array in dialog._edges:

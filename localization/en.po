@@ -4023,3 +4023,37 @@ msgstr "Passives: none equipped"
 
 msgid "Passives: {passives}"
 msgstr "Passives: {passives}"
+
+#. Package 3b: Sentinel Revolvers (passive, upgrade card, Skill Tree detail).
+msgid "Sentinel Revolvers"
+msgstr "Sentinel Revolvers"
+
+msgid "Two spectral revolvers orbit you and take turns shooting the nearest visible enemy. Works for every character once equipped; level-ups can improve it."
+msgstr "Two spectral revolvers orbit you and take turns shooting the nearest visible enemy. Works for every character once equipped; level-ups can improve it."
+
+msgid "SENTINEL REVOLVERS"
+msgstr "SENTINEL REVOLVERS"
+
+msgid "Improve your equipped Sentinel Revolvers: longer range, a faster shared cadence, then one shot from each revolver."
+msgstr "Improve your equipped Sentinel Revolvers: longer range, a faster shared cadence, then one shot from each revolver."
+
+msgid "Range: {before} m -> {after} m"
+msgstr "Range: {before} m -> {after} m"
+
+msgid "Shared cadence: one tick every {before} -> {after}"
+msgstr "Shared cadence: one tick every {before} -> {after}"
+
+msgid "Shots per tick: {before} -> {after}, one from each revolver"
+msgstr "Shots per tick: {before} -> {after}, one from each revolver"
+
+msgid "Damage per shot: {before} -> {after}"
+msgstr "Damage per shot: {before} -> {after}"
+
+msgid "Same total damage per tick; prefers two different targets"
+msgstr "Same total damage per tick; prefers two different targets"
+
+msgid "No homing, pierce or ricochet; walls stop the shots"
+msgstr "No homing, pierce or ricochet; walls stop the shots"
+
+msgid "Base form: {revolvers} revolvers on a {radius} m orbit share one shot every {seconds} s at the nearest visible enemy within {range} m, {damage} damage per hit; walls block them. The same for every character; level-ups add up to {ranks} run ranks."
+msgstr "Base form: {revolvers} revolvers on a {radius} m orbit share one shot every {seconds} s at the nearest visible enemy within {range} m, {damage} damage per hit; walls block them. The same for every character; level-ups add up to {ranks} run ranks."

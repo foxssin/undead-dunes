@@ -2,18 +2,24 @@ extends Node
 
 # ---------------------------------------------------------------------------
 # PassiveController: the run-owned owner of the EQUIPPED passives (package
-# 3a, docs/PASSIVES.md). Composed by the Arena in _compose_controllers()
+# 3a / 3b, docs/PASSIVES.md). Composed by the Arena in _compose_controllers()
 # right after the UltimateController, from the passive list FROZEN in the
 # run's SkillTreeBuild (never the live profile); freed with the scene.
 #
-# OWNS
-#   warden      one WardenBladesEffect when Warden Blades is equipped (never
-#               two: the frozen list is unique and setup() runs once)
-#   view        its ONE WardenBladesView (fixed sprite pools)
+# OWNS (each at most ONCE: the frozen list is unique and setup() runs once)
+#   warden          one WardenBladesEffect when Warden Blades is equipped
+#   warden_view     its ONE WardenBladesView (fixed sprite pools)
+#   sentinel        one SentinelRevolversEffect when Sentinel Revolvers is
+#                   equipped (package 3b)
+#   sentinel_view   its ONE SentinelRevolversView (fixed sprite pools)
+#   Both may be equipped together (Shared Passive Slots II): independent
+#   effects, independent run ranks (their own level-up cards), independent
+#   query / ray / projectile / audio budgets. A Warden-only build composes
+#   exactly what it composed before package 3b.
 # READS
 #   the Player's UpgradeState run rank of each passive card (level-ups);
-#   restoring the same run (pause, choices, travel) reuses the same effect
-#   and view, so no second set of blades can ever appear
+#   restoring the same run (pause, choices, travel) reuses the same effects
+#   and views, so no second set of blades / revolvers can ever appear
 # DOES NOT OWN
 #   kills/XP/drops (the Arena's ONE kill pipeline through Enemy.defeated),
 #   input (passives need NO new gameplay input), progression policy, audio
@@ -22,13 +28,14 @@ extends Node
 # FLOW AND LIFECYCLE
 #   advance()            the Arena's PLAYING physics step only (after the
 #                        Ultimate step): pause, every choice, travel, SECURED
-#                        and RESULT freeze the blades; no catch-up afterwards
-#   cancel_for_travel()  AREA_TRAVEL entry: blades hidden, ledger and pulse
-#                        charge forgotten; they reappear at the player on the
-#                        first PLAYING step of the new area (same rank)
+#                        and RESULT freeze every passive; no catch-up
+#   cancel_for_travel()  AREA_TRAVEL entry: everything hidden; blade ledger,
+#                        pulse charge, live revolver shots and flashes are
+#                        dropped; they reappear at the player on the first
+#                        PLAYING step of the new area (same ranks)
 #   cancel_for_result()  SECURED finale, RESULT (death included): closes for
-#                        good, everything hidden
-#   _exit_tree()         Restart/Title/teardown: closed; the view is freed
+#                        good, every shot removed, everything hidden
+#   _exit_tree()         Restart/Title/teardown: closed; the views are freed
 #                        with this node
 # ---------------------------------------------------------------------------
 
@@ -38,12 +45,18 @@ const PassiveCatalog := preload("res://scripts/progression/passives/passive_cata
 const WardenRules := preload("res://scripts/passives/warden_blades_rules.gd")
 const WardenEffect := preload("res://scripts/passives/warden_blades_effect.gd")
 const WardenView := preload("res://scripts/passives/warden_blades_view.gd")
+const SentinelRules := preload("res://scripts/passives/sentinel_revolvers_rules.gd")
+const SentinelEffect := preload("res://scripts/passives/sentinel_revolvers_effect.gd")
+const SentinelView := preload("res://scripts/passives/sentinel_revolvers_view.gd")
+const RANK_NUMERALS: Array[String] = ["", " I", " II", " III"]
 
 var flow: RunFlow
 var player: Node3D
 var equipped: Array[StringName] = []
 var warden: WardenEffect = null
 var warden_view: Node3D = null
+var sentinel: SentinelEffect = null
+var sentinel_view: Node3D = null
 var closed := false
 var _setup_done := false
 # Diagnostics.
@@ -53,7 +66,7 @@ var setups_refused: int = 0
 
 
 func setup(run_flow: RunFlow, actor: Node3D, frozen_passives: Array, sfx_sink: Callable) -> bool:
-	# ONCE per run; a second call is refused (no duplicate blades).
+	# ONCE per run; a second call is refused (no duplicate blades/revolvers).
 	if _setup_done:
 		setups_refused += 1
 		return false
@@ -69,6 +82,11 @@ func setup(run_flow: RunFlow, actor: Node3D, frozen_passives: Array, sfx_sink: C
 		add_child(warden_view)
 		warden = WardenEffect.new()
 		warden.setup(run_flow, actor, sfx_sink, warden_view)
+	if equipped.has(SentinelRules.ID):
+		sentinel_view = SentinelView.new()
+		add_child(sentinel_view)
+		sentinel = SentinelEffect.new()
+		sentinel.setup(run_flow, actor, sfx_sink, sentinel_view)
 	return true
 
 
@@ -93,8 +111,12 @@ func advance(delta: float) -> void:
 	# One PLAYING physics step (Arena PHYSICS ORDER, after the Ultimate).
 	if closed or flow == null or not flow.is_playing() or flow.secured:
 		return
+	var space := _space()
 	if warden != null:
-		warden.advance(delta, passive_rank(WardenRules.ID), _space())
+		warden.advance(delta, passive_rank(WardenRules.ID), space)
+	# The Warden's cut may have ended the run in this very step.
+	if sentinel != null and not closed and flow.is_playing() and not flow.secured:
+		sentinel.advance(delta, passive_rank(SentinelRules.ID), space)
 
 
 func _space() -> PhysicsDirectSpaceState3D:
@@ -104,10 +126,14 @@ func _space() -> PhysicsDirectSpaceState3D:
 
 
 func cancel_for_travel() -> void:
+	if warden == null and sentinel == null:
+		return
+	travel_cancels += 1
 	if warden != null:
-		travel_cancels += 1
 		warden.reset_transient()
-		changed.emit()
+	if sentinel != null:
+		sentinel.reset_transient()
+	changed.emit()
 
 
 func cancel_for_result() -> void:
@@ -116,33 +142,75 @@ func cancel_for_result() -> void:
 		return
 	closed = true
 	result_cancels += 1
-	if warden_view != null and is_instance_valid(warden_view):
-		warden_view.call("clear")
+	if sentinel != null:
+		sentinel.close()
+	for view: Node3D in _views():
+		view.call("clear")
 	changed.emit()
 
 
 func _exit_tree() -> void:
 	closed = true
+	if sentinel != null:
+		sentinel.close()
 
 
 func owned_visuals() -> Array[Node3D]:
 	var nodes: Array[Node3D] = []
-	if warden_view != null and is_instance_valid(warden_view):
-		nodes.assign(warden_view.call("visible_nodes"))
+	for view: Node3D in _views():
+		var shown: Array[Node3D] = []
+		shown.assign(view.call("visible_nodes"))
+		nodes.append_array(shown)
 	return nodes
+
+
+func _views() -> Array[Node3D]:
+	# The live views in a fixed order (never a freed one).
+	var result: Array[Node3D] = []
+	if warden_view != null and is_instance_valid(warden_view):
+		result.append(warden_view)
+	if sentinel_view != null and is_instance_valid(sentinel_view):
+		result.append(sentinel_view)
+	return result
 
 
 func hud_state() -> Dictionary:
 	# Plain data for a compact HUD/inspector line ({} = no passive equipped).
-	if warden == null:
+	# "passives" lists every equipped passive in loadout order; the top-level
+	# keys repeat the FIRST entry (the package 3a shape of a single passive).
+	var entries: Array[Dictionary] = []
+	for passive_id in equipped:
+		if passive_id == WardenRules.ID and warden != null:
+			var warden_rank := passive_rank(WardenRules.ID)
+			entries.append({"id": WardenRules.ID, "name": PassiveCatalog.display_name(WardenRules.ID), "rank": warden_rank,
+				"charge": warden.charge, "pulse": WardenRules.has_pulse(warden_rank), "closed": closed})
+		elif passive_id == SentinelRules.ID and sentinel != null:
+			var sentinel_rank := passive_rank(SentinelRules.ID)
+			entries.append({"id": SentinelRules.ID, "name": PassiveCatalog.display_name(SentinelRules.ID),
+				"rank": sentinel_rank, "range": SentinelRules.shot_range(sentinel_rank),
+				"interval": SentinelRules.interval(sentinel_rank), "shots": SentinelRules.shots_per_tick(sentinel_rank),
+				"live_shots": sentinel.active_count(), "closed": closed})
+	if entries.is_empty():
 		return {}
-	var rank := passive_rank(WardenRules.ID)
-	return {"id": WardenRules.ID, "name": PassiveCatalog.display_name(WardenRules.ID), "rank": rank,
-		"charge": warden.charge, "pulse": WardenRules.has_pulse(rank), "closed": closed}
+	var result: Dictionary = entries[0].duplicate()
+	result["passives"] = entries
+	result["line"] = hud_line(entries)
+	return result
+
+
+static func hud_line(entries: Array[Dictionary]) -> String:
+	# "Warden Blades I · Sentinel Revolvers" in the current language (rank 0 =
+	# the base form shows no numeral).
+	var parts := PackedStringArray()
+	for entry in entries:
+		var rank_value := clampi(int(entry.get("rank", 0)), 0, RANK_NUMERALS.size() - 1)
+		parts.append(LocText.translate(String(entry.get("name", ""))) + RANK_NUMERALS[rank_value])
+	return LocText.tr_format("Passives: {passives}", {"passives": ", ".join(parts)})
 
 
 func snapshot() -> Dictionary:
 	return {"equipped": equipped.duplicate(), "closed": closed, "travel_cancels": travel_cancels,
 		"result_cancels": result_cancels, "setups_refused": setups_refused,
 		"warden": warden.snapshot() if warden != null else {},
+		"sentinel": sentinel.snapshot() if sentinel != null else {},
 		"views": get_child_count()}

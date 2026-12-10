@@ -10,9 +10,15 @@ extends RefCounted
 # free, Shared Passive Slots II/III add more). Nothing is equipped
 # automatically after a purchase.
 #
-#   id              origin node (character tree)            run card
-#   warden_blades   desert_reaper.passive.warden_blades     warden_blades
-#                   (6 Reaper SP, requires Walking Speed 1)
+#   id                   origin node (character tree)                run card
+#   warden_blades        desert_reaper.passive.warden_blades         warden_blades
+#                        (6 Reaper SP, requires Walking Speed 1)
+#   sentinel_revolvers   gunslinger.passive.sentinel_revolvers       sentinel_revolvers
+#                        (package 3b: 6 Gunslinger SP, requires
+#                        Walking Speed 1; a sibling of Gravity Core)
+#
+# Catalog order is the stable display / loadout-cycle order; entries are
+# only ever APPENDED.
 #
 # A passive needs NO new gameplay input: it works on its own while equipped.
 # Ids are stable profile keys (ProfilePassiveLoadouts) and upgrade card ids
@@ -21,6 +27,7 @@ extends RefCounted
 # ---------------------------------------------------------------------------
 
 const WARDEN_BLADES := &"warden_blades"
+const SENTINEL_REVOLVERS := &"sentinel_revolvers"
 const NONE := &""
 
 const PASSIVES := [
@@ -28,6 +35,10 @@ const PASSIVES := [
 		"upgrade_id": &"warden_blades", "name": "Warden Blades",
 		"description": "Two spectral blades circle you and cut enemies they touch. Works for every character once equipped; level-ups can improve it.",
 		"icon": &"warden_blades"},
+	{"id": SENTINEL_REVOLVERS, "origin_character": &"gunslinger", "origin_suffix": "passive.sentinel_revolvers",
+		"upgrade_id": &"sentinel_revolvers", "name": "Sentinel Revolvers",
+		"description": "Two spectral revolvers orbit you and take turns shooting the nearest visible enemy. Works for every character once equipped; level-ups can improve it.",
+		"icon": &"sentinel_revolvers"},
 ]
 
 

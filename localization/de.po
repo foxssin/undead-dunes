@@ -3805,3 +3805,36 @@ msgstr "Passive: keine ausgerüstet"
 
 msgid "Passives: {passives}"
 msgstr "Passive: {passives}"
+
+msgid "Sentinel Revolvers"
+msgstr "Wächterrevolver"
+
+msgid "Two spectral revolvers orbit you and take turns shooting the nearest visible enemy. Works for every character once equipped; level-ups can improve it."
+msgstr "Zwei Geisterrevolver kreisen um dich und schießen abwechselnd auf den nächsten sichtbaren Gegner. Wirkt für jede Figur, sobald ausgerüstet; Stufenaufstiege können sie verbessern."
+
+msgid "SENTINEL REVOLVERS"
+msgstr "WÄCHTERREVOLVER"
+
+msgid "Improve your equipped Sentinel Revolvers: longer range, a faster shared cadence, then one shot from each revolver."
+msgstr "Verbessere deine ausgerüsteten Wächterrevolver: mehr Reichweite, ein schnellerer gemeinsamer Takt, dann ein Schuss aus jedem Revolver."
+
+msgid "Range: {before} m -> {after} m"
+msgstr "Reichweite: {before} m -> {after} m"
+
+msgid "Shared cadence: one tick every {before} -> {after}"
+msgstr "Gemeinsamer Takt: ein Takt alle {before} -> {after}"
+
+msgid "Shots per tick: {before} -> {after}, one from each revolver"
+msgstr "Schüsse pro Takt: {before} -> {after}, einer aus jedem Revolver"
+
+msgid "Damage per shot: {before} -> {after}"
+msgstr "Schaden pro Schuss: {before} -> {after}"
+
+msgid "Same total damage per tick; prefers two different targets"
+msgstr "Gleicher Gesamtschaden pro Takt; bevorzugt zwei verschiedene Ziele"
+
+msgid "No homing, pierce or ricochet; walls stop the shots"
+msgstr "Keine Zielsuche, kein Durchschlag, kein Abpraller; Wände stoppen die Schüsse"
+
+msgid "Base form: {revolvers} revolvers on a {radius} m orbit share one shot every {seconds} s at the nearest visible enemy within {range} m, {damage} damage per hit; walls block them. The same for every character; level-ups add up to {ranks} run ranks."
+msgstr "Grundform: {revolvers} Revolver auf einer Kreisbahn von {radius} m teilen sich einen Schuss alle {seconds} s auf den nächsten sichtbaren Gegner innerhalb von {range} m, {damage} Schaden pro Treffer; Wände blockieren sie. Für jede Figur gleich; Stufenaufstiege geben bis zu {ranks} Laufränge."

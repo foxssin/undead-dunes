@@ -289,7 +289,10 @@ func _dialog_scenario(dimensions: Vector2i, locale: String) -> void:
 	var focus := root.gui_get_focus_owner()
 	check(focus != null and dialog.is_ancestor_of(focus), "%s: focus starts inside the dialog" % tag)
 	check(inside(dialog.panel), "%s: the dialog panel lies inside the viewport (%s)" % [tag, dialog.panel.get_global_rect()])
-	check(String(dialog.character_id) == "gunslinger" and (dialog.node_order as Array).size() == 5, "%s: five Gunslinger nodes" % tag)
+	# CHANGED CONTRACT (package 3b): the Gunslinger tree also sells Sentinel
+	# Revolvers, so it shows six nodes (like the Reaper's Warden Blades tree).
+	check(String(dialog.character_id) == "gunslinger" and (dialog.node_order as Array).size() == 6
+		and (dialog.node_order as Array).has(&"gunslinger.passive.sentinel_revolvers"), "%s: six Gunslinger nodes" % tag)
 	check(text_resolved(dialog), "%s: every visible text is resolved" % tag)
 	check(String(dialog.points_label.text).contains("12"), "%s: the 12 available points are shown (%s)" % [tag, dialog.points_label.text])
 	check(dialog.find_children("*", "ProgressBar", true, false).is_empty(), "%s: no XP / mastery bar" % tag)

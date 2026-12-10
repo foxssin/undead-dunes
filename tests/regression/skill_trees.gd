@@ -265,9 +265,19 @@ func _test_catalog() -> void:
 	var warden := TreeCatalog.node(&"desert_reaper.passive.warden_blades")
 	check(TreeCatalog.all_nodes_for(&"desert_reaper").size() == 6 and TreeCatalog.full_tree_cost(&"desert_reaper") == 38,
 		"the Reaper: 6 nodes, 38 SP")
-	check(TreeCatalog.all_nodes_for(&"gunslinger").size() == 5 and TreeCatalog.full_tree_cost(&"gunslinger") == 32
-		and TreeCatalog.all_nodes_for(&"scattergunner").size() == 5 and TreeCatalog.full_tree_cost(&"scattergunner") == 32,
-		"the Gunslinger and the Scattergunner: 5 nodes, 32 SP each")
+	# CHANGED CONTRACT (package 3b): the Gunslinger's tree also sells Sentinel
+	# Revolvers (6 SP, Walking Speed rank 1): 6 nodes / 38 SP; only the
+	# Scattergunner keeps 5 nodes / 32 SP.
+	check(TreeCatalog.all_nodes_for(&"gunslinger").size() == 6 and TreeCatalog.full_tree_cost(&"gunslinger") == 38,
+		"the Gunslinger: 6 nodes, 38 SP (package 3b)")
+	check(TreeCatalog.all_nodes_for(&"scattergunner").size() == 5 and TreeCatalog.full_tree_cost(&"scattergunner") == 32,
+		"the Scattergunner: 5 nodes, 32 SP")
+	var sentinel := TreeCatalog.node(&"gunslinger.passive.sentinel_revolvers")
+	check(not sentinel.is_empty() and StringName(sentinel.kind) == TreeCatalog.KIND_PASSIVE and TreeCatalog.total_cost(sentinel) == 6
+		and StringName(sentinel.requires) == &"gunslinger.walk_speed" and int(sentinel.requires_rank) == 1
+		and StringName(sentinel.passive) == &"sentinel_revolvers", "Sentinel Revolvers: 6 SP, needs Walking Speed rank 1")
+	check(StringName(TreeCatalog.node(&"gunslinger.ultimate.gravity_core").requires) == &"gunslinger.walk_speed",
+		"Gravity Core keeps its own prerequisite (Walking Speed), never Sentinel Revolvers")
 	check(not warden.is_empty() and StringName(warden.kind) == TreeCatalog.KIND_PASSIVE and TreeCatalog.total_cost(warden) == 6
 		and StringName(warden.requires) == &"desert_reaper.walk_speed" and int(warden.requires_rank) == 1
 		and StringName(warden.passive) == &"warden_blades", "Warden Blades: 6 SP, needs Walking Speed rank 1")
@@ -875,8 +885,9 @@ func _test_service() -> void:
 	gp.begin_debug_lease({"store": store, "notifications": true})
 	check(gp.skill_tree_block_reason() == &"", "between runs: tree actions allowed")
 	var view: Dictionary = gp.get_skill_tree_view(&"gunslinger")
-	check(int(view.points) == 30 and (view.nodes as Array).size() == 5 and int(view.tree_cost) == 32
-		and (view.branches as Array).size() == 3, "the view: points, five nodes, three branches, total 32")
+	# CHANGED CONTRACT (package 3b): Sentinel Revolvers is a sixth Gunslinger node.
+	check(int(view.points) == 30 and (view.nodes as Array).size() == 6 and int(view.tree_cost) == 38
+		and (view.branches as Array).size() == 3, "the view: points, six nodes (Sentinel Revolvers included), three branches, total 38")
 	var reaper_view: Dictionary = gp.get_skill_tree_view(&"desert_reaper")
 	check((reaper_view.nodes as Array).size() == 6 and int(reaper_view.tree_cost) == 38,
 		"package 3a: the Reaper view has six nodes (Warden Blades included), total 38")

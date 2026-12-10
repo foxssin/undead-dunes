@@ -42,15 +42,21 @@ extends RefCounted
 # passive_nodes_for() and NOT by nodes_for(), which keeps the identical 2a
 # five-node shape (and tree_cost() 32) of every character. all_nodes_for()
 # is nodes_for() + passive_nodes_for(); purchases, the respec, the spent
-# ledger and the menu use it, and node() finds every kind. Today exactly ONE
-# passive node exists:
+# ledger and the menu use it, and node() finds every kind. Two passive
+# nodes exist:
 #
 #   desert_reaper.passive.warden_blades   branch "stride", tier 1, 1 rank,
 #                                         6 Reaper SP, requires Walking
 #                                         Speed rank 1 (a SIBLING of Last
 #                                         Harvest; neither requires the other)
+#   gunslinger.passive.sentinel_revolvers branch "stride", tier 1, 1 rank,
+#                                         6 Gunslinger SP, requires Walking
+#                                         Speed rank 1 (package 3b; a SIBLING
+#                                         of Gravity Core, whose own path is
+#                                         unchanged)
 #
-# The Reaper's full tree therefore costs 32 + 6 = 38 (full_tree_cost()).
+# The Reaper's and the Gunslinger's full trees therefore cost 32 + 6 = 38
+# (full_tree_cost()); the Scattergunner's stays 32.
 # ---------------------------------------------------------------------------
 
 const UltimateCatalog := preload("res://scripts/ultimates/ultimate_catalog.gd")
@@ -106,6 +112,9 @@ const ULTIMATE_TEMPLATES := [
 # placed in its origin character's tree only.
 const PASSIVE_TEMPLATES := [
 	{"passive": &"warden_blades", "character": &"desert_reaper", "branch": BRANCH_STRIDE, "tier": 1, "cost": 6,
+		"requires": "walk_speed", "requires_rank": 1},
+	# Package 3b (appended): the Gunslinger's Sentinel Revolvers.
+	{"passive": &"sentinel_revolvers", "character": &"gunslinger", "branch": BRANCH_STRIDE, "tier": 1, "cost": 6,
 		"requires": "walk_speed", "requires_rank": 1},
 ]
 

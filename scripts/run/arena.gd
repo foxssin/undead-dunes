@@ -28,9 +28,10 @@ extends Node3D
 #                           its one charge, its one effect and the shared
 #                           active-combat / qualified-time clock (composed right
 #                           after combat; scripts/ultimates/)
-#   PassiveController       the run's FROZEN equipped passives (Warden Blades;
-#                           package 3a, scripts/passives/), composed right
-#                           after the Ultimates
+#   PassiveController       the run's FROZEN equipped passives (Warden Blades,
+#                           package 3a; Sentinel Revolvers, package 3b;
+#                           scripts/passives/), composed right after the
+#                           Ultimates
 #   CureController          ground cures, drops, rescue cure, heartbeat
 #   MutationShardController collectible enemy-kill XP (Mutation Shards):
 #                           drop at the death point, proximity pickup,

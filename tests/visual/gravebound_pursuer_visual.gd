@@ -14,8 +14,13 @@ extends SceneTree
 #   attack-ring          the three broken burial arcs with their gaps
 #   phase2               the raised blade (red edge/eyes) at <= 50% HP
 #   chest                the special chest after the genuine defeat
-#   necropolis-locked-<locale>      CharacterSelect world status (locked hint)
-#   necropolis-unlocked-<locale>    CharacterSelect "Unlocked - In development"
+#   character-select-<locale>           NORMAL CharacterSelect (EN/DE/PL, +EN
+#                                       640x480): no world summary, no
+#                                       Necropolis unlock text (3b user steering)
+#   character-select-unlocked-<locale>  the same after the unlock (no
+#                                       "Unlocked - In development" line)
+#   character-select-refused-en         a forged Necropolis Play is refused
+#                                       with the actionable reason
 #   necropolis-progress  Progress > Content row of the earned future world
 # Checks: the boss and every marked piece project inside the camera viewport
 # (the warning point OUTSIDE it), resolved texts, labels inside the view.
@@ -290,18 +295,60 @@ func _fight_scenes() -> void:
 
 # ------------------------------------------------------------- necropolis --
 
-func _select_capture(locale: String, size: Vector2i, name_value: String, expected: String) -> void:
+func _open_select(locale: String, size: Vector2i) -> Control:
 	set_window(size)
 	gl.set_locale_now(locale)
 	paused = false
 	change_scene_to_file(SELECT_SCENE)
 	await frames(6)
-	var select: Control = current_scene
+	return current_scene as Control
+
+
+func _select_capture(locale: String, size: Vector2i, name_value: String, absent: Array) -> void:
+	# CHANGED CONTRACT (package 3b, user steering): the NORMAL character
+	# selection shows no world summary and no Necropolis unlock explanation
+	# (the world status label stays hidden); controller focus is unchanged.
+	var select: Control = await _open_select(locale, size)
 	var label: Label = select.get("world_label")
-	var text := String(label.text) if label != null else ""
-	check(text.contains(expected) and not text.contains("{"), "%s: '%s'" % [name_value, text.replace("\n", " | ")])
-	check(label != null and root.get_visible_rect().grow(1.0).encloses(label.get_global_rect()), "%s: inside the view" % name_value)
+	var shown := _visible_text(select)
+	var clean := not shown.contains("{")
+	for fragment: Variant in absent:
+		clean = clean and not shown.contains(String(fragment))
+	check(label != null and not label.visible and String(label.text).is_empty() and clean,
+		"%s: no world summary / Necropolis unlock line" % name_value)
+	check(_buttons_ok(select), "%s: Play / Loadout / Skill Tree focusable, inside the view, focus links valid" % name_value)
 	await capture(name_value)
+
+
+func _buttons_ok(select: Control) -> bool:
+	var view_rect := root.get_visible_rect().grow(1.0)
+	var play: Button = select.get("play_button")
+	var loadout: Button = select.get("loadout_button")
+	var skill_tree: Button = select.get("skill_tree_button")
+	for control: Button in [play, loadout, skill_tree]:
+		if control == null or not control.is_visible_in_tree() or control.disabled or control.focus_mode == Control.FOCUS_NONE \
+				or not view_rect.encloses(control.get_global_rect()):
+			return false
+	return loadout.get_node(loadout.focus_neighbor_bottom) == play and loadout.get_node(loadout.focus_neighbor_right) == skill_tree \
+		and skill_tree.get_node(skill_tree.focus_neighbor_left) == loadout and skill_tree.get_node(skill_tree.focus_neighbor_bottom) == play
+
+
+func _visible_text(node: Node) -> String:
+	# Every VISIBLE label / button text (the source and its translation).
+	var parts := PackedStringArray()
+	var raw := ""
+	if node is Label and (node as Label).is_visible_in_tree():
+		raw = (node as Label).text
+	elif node is Button and (node as Button).is_visible_in_tree():
+		raw = (node as Button).text
+	if not raw.is_empty():
+		parts.append(raw)
+		parts.append(node.tr(raw))
+	for child in node.get_children():
+		var inner := _visible_text(child)
+		if not inner.is_empty():
+			parts.append(inner)
+	return "\n".join(parts)
 
 
 func _necropolis_scenes() -> void:
@@ -309,19 +356,36 @@ func _necropolis_scenes() -> void:
 	gp.end_debug_lease()
 	gp.begin_debug_lease()
 	session.selected_map_id = &"desert_dunes"
-	var locked := {"en": "Necropolis: Locked.", "de": "Nekropole: Gesperrt.", "pl": "Nekropolia: zablokowane."}
+	var locked := {"en": ["World: Desert Dunes", "Necropolis: Locked", "Defeat the Gravebound Pursuer"],
+		"de": ["Welt: Wüstendünen", "Nekropole: Gesperrt", "Besiege den Grabgebundenen Verfolger"],
+		"pl": ["Świat: Pustynne wydmy", "Nekropolia: zablokowane", "Pokonaj Grobowego Prześladowcę"]}
 	for locale: String in ["en", "de", "pl"]:
-		await _select_capture(locale, Vector2i(1280, 720), "necropolis-locked-%s" % locale, String(locked[locale]))
-	await _select_capture("en", Vector2i(640, 480), "necropolis-locked-en-640x480", "Necropolis: Locked.")
+		await _select_capture(locale, Vector2i(1280, 720), "character-select-%s" % locale, locked[locale])
+	await _select_capture("en", Vector2i(640, 480), "character-select-en-640x480", locked["en"])
 	var run: ProgressRun = gp.begin_run({"character_id": &"gunslinger", "mode": &"endless", "starting_map_id": &"desert_dunes"})
 	run.record_kill(&"gravebound_pursuer", 5)
 	run.record_scheduled_boss(5)
 	run.record_hunter_victory(5, &"gravebound_pursuer")
 	run.abandon()
-	var opened := {"en": "Necropolis: Unlocked - In development", "de": "Nekropole: Freigeschaltet – in Entwicklung",
-		"pl": "Nekropolia: odblokowane — w przygotowaniu"}
+	var opened := {"en": ["World: Desert Dunes", "Necropolis: Unlocked - In development"],
+		"de": ["Welt: Wüstendünen", "Nekropole: Freigeschaltet – in Entwicklung"],
+		"pl": ["Świat: Pustynne wydmy", "Nekropolia: odblokowane — w przygotowaniu"]}
 	for locale: String in ["en", "de", "pl"]:
-		await _select_capture(locale, Vector2i(1280, 720), "necropolis-unlocked-%s" % locale, String(opened[locale]))
+		await _select_capture(locale, Vector2i(1280, 720), "character-select-unlocked-%s" % locale, opened[locale])
+	# A forged / unavailable world is still refused by Play, with actionable
+	# feedback (the only time the status label shows).
+	var refusing: Control = await _open_select("en", Vector2i(1280, 720))
+	session.selected_map_id = &"necropolis"
+	var refused_before := int(refusing.get("refused_plays"))
+	refusing.call("_play")
+	await frames(3)
+	var feedback: Label = refusing.get("world_label")
+	check(current_scene == refusing and int(refusing.get("refused_plays")) == refused_before + 1 and feedback.visible
+		and String(feedback.text).contains("still in development")
+		and root.get_visible_rect().grow(1.0).encloses(feedback.get_global_rect()),
+		"refused: a forged Necropolis selection is refused and says why")
+	await capture("character-select-refused-en")
+	session.selected_map_id = &"desert_dunes"
 	set_window(Vector2i(1280, 720))
 	gl.set_locale_now("en")
 	change_scene_to_file(TITLE_SCENE)

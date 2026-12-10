@@ -506,34 +506,79 @@ func _inside(control: Control) -> bool:
 	return control != null and control.is_visible_in_tree() and root.get_visible_rect().grow(1.0).encloses(control.get_global_rect())
 
 
+func _starting_view(map_id: StringName) -> Dictionary:
+	for view: Dictionary in gp.get_starting_map_views():
+		if StringName(view["id"]) == map_id:
+			return view
+	return {}
+
+
+func _visible_text(node: Node) -> String:
+	# Every VISIBLE label / button text under `node` (what the player reads).
+	# Auto-translated controls store the English source in `text`: both the
+	# source and its translation are collected.
+	var parts := PackedStringArray()
+	var raw := ""
+	if node is Label and (node as Label).is_visible_in_tree():
+		raw = (node as Label).text
+	elif node is Button and (node as Button).is_visible_in_tree():
+		raw = (node as Button).text
+	if not raw.is_empty():
+		parts.append(raw)
+		parts.append(node.tr(raw))
+	for child in node.get_children():
+		var inner := _visible_text(child)
+		if not inner.is_empty():
+			parts.append(inner)
+	return "\n".join(parts)
+
+
 func _test_menu() -> void:
 	begin("menu")
 	lease(false)
 	session.selected_map_id = &"desert_dunes"
-	var expected_locked := {"en": ["World: Desert Dunes", "Necropolis: Locked. Defeat the Gravebound Pursuer"],
-		"de": ["Welt: Wüstendünen", "Nekropole: Gesperrt. Besiege den Grabgebundenen Verfolger"],
-		"pl": ["Świat: Pustynne wydmy", "Nekropolia: zablokowane. Pokonaj Grobowego Prześladowcę"]}
+	# CHANGED CONTRACT (package 3b, user steering): the character selection no
+	# longer shows the informational world lines ("World: Desert Dunes" and the
+	# long "Necropolis: Locked. Defeat the Gravebound Pursuer ..." text). The
+	# unlock rules themselves are unchanged and are asserted on the
+	# GameProgress starting-map views (the data the Progress screen renders);
+	# only the actionable reason of a refused Play is still shown.
+	var removed_lines := {"en": ["World: Desert Dunes", "Necropolis: Locked", "Defeat the Gravebound Pursuer"],
+		"de": ["Welt: Wüstendünen", "Nekropole: Gesperrt", "Besiege den Grabgebundenen Verfolger"],
+		"pl": ["Świat: Pustynne wydmy", "Nekropolia: zablokowane", "Pokonaj Grobowego Prześladowcę"]}
+	var locked_view := _starting_view(&"necropolis")
+	check(not bool(locked_view.get("available", true)) and not bool(locked_view.get("startable", true))
+		and String(locked_view.get("hint", "")).contains("Gravebound Pursuer"),
+		"the Necropolis stays locked behind the Gravebound Pursuer (unlock rule and hint unchanged)")
+	check(bool(_starting_view(&"desert_dunes").get("startable", false)), "the Desert Dunes stay the startable world")
 	for size: Vector2i in [Vector2i(1280, 720), Vector2i(640, 480)]:
 		for locale: String in ["en", "de", "pl"]:
 			var select: Control = await _select(locale, size)
 			var label: Label = select.get("world_label")
-			var text := String(label.text) if label != null else ""
-			check(text.contains(String(expected_locked[locale][0])) and text.contains(String(expected_locked[locale][1])),
-				"%s %dx%d: locked status '%s'" % [locale, size.x, size.y, text.replace("\n", " | ")])
-			check(_inside(label) and _inside(select.get("play_button")), "%s %dx%d: status and Play inside the view" % [locale, size.x, size.y])
+			var shown := _visible_text(select)
+			var absent := true
+			for fragment: Variant in removed_lines[locale]:
+				absent = absent and not shown.contains(String(fragment))
+			check(label != null and not label.visible and String(label.text).is_empty() and absent,
+				"%s %dx%d: no world summary / Necropolis unlock text in normal selection" % [locale, size.x, size.y])
+			check(_inside(select.get("play_button")) and _inside(select.get("loadout_button")),
+				"%s %dx%d: Play and Loadout inside the view" % [locale, size.x, size.y])
 	gl.set_locale_now("en")
 	if DisplayServer.get_name() != "headless":
 		DisplayServer.window_set_size(Vector2i(1280, 720))
 	root.size = Vector2i(1280, 720)
-	# Earn it (through the verified service path), then the status changes.
+	# Earn it (through the verified service path): the unlock state changes in
+	# the data; the selection screen still shows no world line.
 	_grant_through_service()
-	var expected_open := {"en": "Necropolis: Unlocked - In development", "de": "Nekropole: Freigeschaltet – in Entwicklung",
-		"pl": "Nekropolia: odblokowane — w przygotowaniu"}
+	var open_view := _starting_view(&"necropolis")
+	check(bool(open_view.get("available", false)) and not bool(open_view.get("ready", true))
+		and not bool(open_view.get("startable", true)), "earned: the Necropolis is unlocked but still in development")
+	var removed_open := {"en": "Unlocked - In development", "de": "Freigeschaltet – in Entwicklung", "pl": "odblokowane — w przygotowaniu"}
 	for locale: String in ["en", "de", "pl"]:
 		var select: Control = await _select(locale, Vector2i(1280, 720))
 		var label: Label = select.get("world_label")
-		check(label != null and String(label.text).contains(String(expected_open[locale])),
-			"%s: 'Unlocked - In development'" % locale)
+		check(label != null and not label.visible and not _visible_text(select).contains(String(removed_open[locale])),
+			"%s: no 'Unlocked - In development' line in normal selection" % locale)
 	gl.set_locale_now("en")
 	var final_select: Control = await _select("en", Vector2i(1280, 720))
 	var loadout: Button = final_select.get("loadout_button")
@@ -545,7 +590,9 @@ func _test_menu() -> void:
 	final_select.call("_play")
 	await frames(3)
 	check(current_scene == final_select and int(final_select.get("refused_plays")) == refused + 1, "Play refuses a forged Necropolis selection")
-	check(String((final_select.get("world_label") as Label).text).contains("still in development"), "and says why")
+	var refusal_label := final_select.get("world_label") as Label
+	check(refusal_label.visible and String(refusal_label.text).contains("still in development") and _inside(refusal_label),
+		"and says why (actionable feedback stays visible)")
 	session.selected_map_id = &"desert_dunes"
 	# Progress screen Content row.
 	paused = false
