@@ -50,18 +50,31 @@ func run() -> void:
 	check(model.get_capacity() == 1, "fresh run starts with one Cure slot")
 	model.collect_cure()
 	check(not model.can_collect_cure(), "1/1 pouch is initially full")
-	check(model.unlock_cistern_cure_slot() and model.get_capacity() == 2 and model.cures == 1, "unlock adds capacity without refilling")
-	check(model.collect_cure() == RunState.PICKUP_STORED and not model.can_collect_cure(), "second Cure stores; third is rejected")
-	check(model.collect_cure() == RunState.PICKUP_FULL, "full 2/2 pouch retains ground pickup")
-	check(not model.unlock_cistern_cure_slot() and model.get_capacity() == 2, "second slot cannot stack")
+	# CHANGED CONTRACT (package 2b, docs/SHARED_PROGRESSION.md): the per-run
+	# Cistern slot is retired (always refused); a second slot is the shared
+	# Cure Pouch node, bound ONCE at run start (bind_meta_supplies).
+	check(not model.unlock_cistern_cure_slot() and model.get_capacity() == 1 and model.cures == 1,
+		"the retired Cistern slot unlock is refused; nothing changes")
+	var pouch := RunState.new()
+	check(pouch.bind_meta_supplies(2, 0) and pouch.get_capacity() == 2 and pouch.cures == 0,
+		"the shared pouch binds capacity 2 without filling it")
+	pouch.collect_cure()
+	check(pouch.collect_cure() == RunState.PICKUP_STORED and not pouch.can_collect_cure(), "second Cure stores; third is rejected")
+	check(pouch.collect_cure() == RunState.PICKUP_FULL, "full 2/2 pouch retains ground pickup")
+	check(not pouch.bind_meta_supplies(3, 1) and pouch.get_capacity() == 2 and pouch.cures == 2, "a second bind cannot stack or refill")
 	var restored := RunState.new()
-	check(restored.restore_snapshot(model.to_snapshot()) and restored.get_capacity() == 2 and restored.cures == 2, "current snapshot preserves both carried Cures and slot")
-	var legacy := model.to_snapshot()
-	legacy.version = 4
-	check(restored.restore_snapshot(legacy) and restored.get_capacity() == 1 and restored.cures == 1, "legacy snapshot resets reward and clamps inventory")
-	check(model.register_hit() == RunState.HIT_CURED and model.cures == 1, "first carried Cure is consumed")
-	model.immunity_remaining = 0.0
-	check(model.register_hit() == RunState.HIT_CURED and model.cures == 0, "second carried Cure is consumed")
+	check(restored.restore_snapshot(pouch.to_snapshot()) and restored.get_capacity() == 1 and restored.cures == 1,
+		"a snapshot never raises the restoring run's own capacity (clamped to its 1/1 pouch)")
+	var legacy := pouch.to_snapshot()
+	legacy.version = 5
+	legacy["cistern_cure_slot_unlocked"] = true
+	check(restored.restore_snapshot(legacy) and restored.get_capacity() == 1 and restored.cures == 1,
+		"a legacy v5 slot flag grants no slot and clamps inventory")
+	# The two-Cure consumption runs on the bound 2/2 pouch (the base `model`
+	# holds only one Cure): 2 -> 1 -> 0, with the immunity reset between hits.
+	check(pouch.register_hit() == RunState.HIT_CURED and pouch.cures == 1, "first carried Cure is consumed (2 -> 1)")
+	pouch.immunity_remaining = 0.0
+	check(pouch.register_hit() == RunState.HIT_CURED and pouch.cures == 0, "second carried Cure is consumed (1 -> 0)")
 	check(RunState.new().get_capacity() == 1 and model.rules.cure_capacity == 1, "new run and shared rules keep base capacity")
 	var definition: EnemyDefinition = load("res://data/enemies/scarab.tres")
 	check(definition.max_health == 3 and definition.height > 0.9 and definition.scene != null, "Scarab has real weapon-plane hitbox and authored stats")
@@ -272,11 +285,13 @@ func run() -> void:
 		arena.player.global_position = (chest_points[0] as Vector3) + Vector3(0.0, 0.0, 1.2)
 		root.gui_release_focus()
 		check(arena.reward_chests.try_open(), "the chest opens through the real interaction path")
-	check(arena.run_state.get_capacity() == 2, "opening grants the second run-owned Cure slot")
+	# CHANGED CONTRACT (package 2b): the chest grants NO run Cure slot any more.
+	check(arena.run_state.get_capacity() == 1 and not arena.run_state.cistern_cure_slot_unlocked,
+		"opening grants no run Cure slot (the shared pouch decides capacity)")
 	check(arena.run_state.level == level_before_chest + 1, "opening grants exactly one bonus level")
 	arena.refresh_hud()
-	check(arena.hud.cure_label.text.replace(" ", "").contains("/2"), "HUD displays the second Cure slot")
-	check(not arena.reward_chests.try_open() and arena.run_state.get_capacity() == 2, "an opened chest pays nothing again")
+	check(arena.hud.cure_label.text.replace(" ", "").contains("/1"), "HUD keeps the 1-slot pouch")
+	check(not arena.reward_chests.try_open() and arena.run_state.get_capacity() == 1, "an opened chest pays nothing again")
 	# REWARD PRESENTATION (flow change only): continue the chest's reveal
 	# through its real Continue; the bonus upgrade then opens as before.
 	(load("res://tests/support/reward_reveal_fixture.gd") as GDScript).call("settle", arena)
@@ -406,7 +421,8 @@ func run() -> void:
 	check(director.live_enemy_count() <= 240 and director.max_enemies == 240, "the 240 crowd runs through real physics frames within its tier")
 	check(arena.travel.debug_travel_now(true), "return to surface after clear")
 	await frames(8)
-	check(arena.get_area_id() == &"surface" and arena.run_state.get_capacity() == 2, "second slot survives area travel")
+	check(arena.get_area_id() == &"surface" and arena.run_state.get_capacity() == 1,
+		"area travel changes no capacity (CHANGED CONTRACT: no run slot)")
 	check(director.max_enemies == 240 and director.max_enemies == DirectorRules.SHIPPED_MAX_LIVE_ENEMIES,
 		"leaving Cistern restores the shipped surface 240 cap (the same cap in both areas)")
 	check(trial.pressure_pending == 0, "travel clears pending pressure")

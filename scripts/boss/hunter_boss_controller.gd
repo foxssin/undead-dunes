@@ -92,8 +92,10 @@ func on_defeated(enemy: Node3D, origin: Vector3, reward_cures: int, fallen_name:
 	if reward_chests != null:
 		chest_id = reward_chests.request_chest({"key": CHEST_KEY_PREFIX + str(_victory_token),
 			"source": CHEST_SOURCE, "origin": origin,
+			# CHANGED CONTRACT (package 2b): an ordinary level, never
+			# Insight-eligible (Insight is the permanent shared node).
 			"reward": {"levels": 1, "cures": cures, "cure_source": CureEconomyModel.SOURCE_BOSS,
-				"level_source": RunState.CHOICE_SOURCE_BOSS_CHEST, "insight_eligible": true}})
+				"level_source": RunState.CHOICE_SOURCE_BOSS_CHEST}})
 	if chest_id > 0:
 		_toast(LocText.msg("{boss} has fallen! The hunter becomes the hunted. A special chest appeared.",
 			{"boss": LocText.msg(fallen_name)}))

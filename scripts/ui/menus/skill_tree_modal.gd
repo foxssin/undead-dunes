@@ -2,22 +2,32 @@ extends Control
 
 # ---------------------------------------------------------------------------
 # Skill Tree dialog (Character Select, the focusable "Skill Tree" button next
-# to Loadout; package 2a, docs/SKILL_TREES.md). One tab per character (menu
-# order), the shown character's spendable Skill Points, three small branches
-# with the five implemented nodes and their connections, the FREE full
-# respec with a preview + confirmation.
+# to Loadout; package 2a, docs/SKILL_TREES.md; shared page package 2b,
+# docs/SHARED_PROGRESSION.md). One tab per character (menu order), the shown
+# character's spendable Skill Points, and two PAGES reachable from every tab:
+#   character  three small branches with the five nodes of THAT character and
+#              its FREE full respec (unchanged 2a behaviour)
+#   shared     the GLOBAL shared nodes (Cure Pouch, Packed Cure, Insight,
+#              Level-up Rerolls, the planned Passive Slots), owned once for
+#              every character and paid with the points of the character
+#              whose tab is selected (the PAYER), with its OWN separate free
+#              Shared Respec that returns every paid rank to its original
+#              payer
 #
 # Presentation and input only: every purchase / respec goes through
-# GameProgress (purchase_skill_node, respec_skill_tree), which validates,
-# gates (read-only profile, active run) and saves. The dialog shows the
-# OUTCOME truthfully: a refusal (nothing changed), an accepted and saved
-# change, or an accepted change whose save failed (kept for this session and
-# retried by the game). Coins are never spent here.
+# GameProgress (purchase_skill_node, respec_skill_tree, purchase_shared_node,
+# respec_shared), which validates, gates (read-only profile, active run) and
+# saves. The dialog shows the OUTCOME truthfully: a refusal (nothing
+# changed), an accepted and saved change, or an accepted change whose save
+# failed (kept for this session and retried by the game). Coins are never
+# spent here. The planned Passive Slots node is a visible, disabled preview:
+# it cannot be bought until passive equipment exists.
 #
-# Navigation: Left/Right/Up/Down move between tabs, nodes and the footer;
-# Confirm buys one rank of the focused node; Back closes the TOP layer only
-# (the confirmation first, then the dialog; Character Select restores the
-# opener's focus). Stable node ids are used everywhere, never positions.
+# Navigation: Left/Right/Up/Down move between tabs, the page row, nodes and
+# the footer; Confirm buys one rank of the focused node; Back closes the TOP
+# layer only (the confirmation first, then the dialog; Character Select
+# restores the opener's focus). Cancel is the default focus of both respec
+# confirmations. Stable node ids are used everywhere, never positions.
 # ---------------------------------------------------------------------------
 
 signal closed
@@ -26,10 +36,14 @@ signal tree_changed(character_id: StringName)
 const CHARACTERS := preload("res://scripts/characters/character_catalog.gd")
 const TreeCatalog := preload("res://scripts/progression/skill_trees/skill_tree_catalog.gd")
 const Rules := preload("res://scripts/progression/skill_trees/skill_tree_rules.gd")
+const SharedCatalog := preload("res://scripts/progression/shared/shared_progression_catalog.gd")
+const SharedRules := preload("res://scripts/progression/shared/shared_progression_rules.gd")
 const UltimateCatalog := preload("res://scripts/ultimates/ultimate_catalog.gd")
 # GameProgress gate reasons (mirrors SKILL_TREE_READ_ONLY / _RUN_ACTIVE).
 const BLOCK_READ_ONLY := &"read_only"
 const BLOCK_RUN_ACTIVE := &"run_active"
+const PAGE_CHARACTER := &"character"
+const PAGE_SHARED := &"shared"
 const GOLD := Color(1.0, 0.83, 0.49)
 const INK := Color(0.95, 0.88, 0.74)
 const GOOD := Color(0.62, 0.92, 0.55)
@@ -42,6 +56,9 @@ var heading: Label
 var tab_row: HBoxContainer
 var tab_buttons: Array[Button] = []
 var tab_ids: Array[StringName] = []
+var page_row: HBoxContainer
+var page_buttons: Array[Button] = []
+var page_ids: Array[StringName] = [PAGE_CHARACTER, PAGE_SHARED]
 var points_label: Label
 var status_label: Label
 var message_label: Label
@@ -57,10 +74,12 @@ var done_button: Button
 var close_button: Button
 var prompts: PromptBar
 var confirm_layer: Control
+var confirm_title: Label
 var confirm_text: Label
 var confirm_button: Button
 var cancel_button: Button
 var character_id: StringName = &""
+var page: StringName = PAGE_CHARACTER
 var view: Dictionary = {}
 # The last action's feedback: a source message / LocText descriptor and tone.
 var message: Variant = ""
@@ -70,8 +89,16 @@ var purchases_accepted: int = 0
 var purchases_refused: int = 0
 var respecs_accepted: int = 0
 var respecs_refused: int = 0
+var shared_purchases_accepted: int = 0
+var shared_purchases_refused: int = 0
+var shared_respecs_accepted: int = 0
+var shared_respecs_refused: int = 0
 var last_result: Dictionary = {}
 var _focused_node: StringName = &""
+# Which respec the open confirmation belongs to (PAGE_*).
+var _confirm_page: StringName = PAGE_CHARACTER
+# The branch ids of the current page in display order.
+var _branch_order: Array[StringName] = []
 
 
 func _ready() -> void:
@@ -118,6 +145,24 @@ func _ready() -> void:
 		tab_row.add_child(tab)
 		tab_buttons.append(tab)
 		tab_ids.append(definition.id)
+	# PAGES: the shown character's own tree, or the shared skills it pays for.
+	page_row = HBoxContainer.new()
+	page_row.name = "Pages"
+	page_row.add_theme_constant_override("separation", 8)
+	body.add_child(page_row)
+	var page_group := ButtonGroup.new()
+	for page_id in page_ids:
+		var entry_button := _button("")
+		entry_button.name = "Page_%s" % String(page_id)
+		entry_button.toggle_mode = true
+		entry_button.button_group = page_group
+		entry_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		entry_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		# Rendered (translated) by _render with the character's name.
+		entry_button.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		entry_button.pressed.connect(_on_page_pressed.bind(page_id))
+		page_row.add_child(entry_button)
+		page_buttons.append(entry_button)
 	points_label = _label(20, INK)
 	points_label.name = "Points"
 	body.add_child(points_label)
@@ -135,14 +180,7 @@ func _ready() -> void:
 	branch_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	branch_box.add_theme_constant_override("separation", 16)
 	tree_scroll.add_child(branch_box)
-	for branch: Dictionary in TreeCatalog.BRANCHES:
-		var column := VBoxContainer.new()
-		column.name = "Branch_%s" % String(branch["id"])
-		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		column.add_theme_constant_override("separation", 6)
-		column.add_child(_label(18, GOLD, String(branch["name"])))
-		branch_box.add_child(column)
-		branch_columns[StringName(branch["id"])] = column
+	_rebuild_columns()
 	detail_label = _label(15, INK)
 	detail_label.name = "Detail"
 	body.add_child(detail_label)
@@ -192,6 +230,7 @@ func _input(event: InputEvent) -> void:
 func open_for(shown_character: StringName) -> void:
 	message = ""
 	message_tone = INK
+	page = PAGE_CHARACTER
 	show()
 	_select_character(shown_character)
 	_focus_default()
@@ -214,6 +253,30 @@ func show_character(shown_character: StringName) -> void:
 	_select_character(shown_character)
 
 
+func show_page(target: StringName) -> void:
+	# The same boundary as pressing a page button (tests, accessibility).
+	if not page_ids.has(target) or is_confirming():
+		return
+	if target == page:
+		return
+	page = target
+	message = ""
+	_focused_node = &""
+	_rebuild_columns()
+	_rebuild_nodes()
+	_render()
+	_focus_default()
+
+
+func is_shared_page() -> bool:
+	return page == PAGE_SHARED
+
+
+func page_button(target: StringName) -> Button:
+	var index := page_ids.find(target)
+	return page_buttons[index] if index >= 0 and index < page_buttons.size() else null
+
+
 func buy(node_id: StringName) -> Dictionary:
 	# The same boundary as a press (tests and accessibility helpers).
 	_on_node_pressed(node_id)
@@ -224,6 +287,8 @@ func confirm_respec() -> Dictionary:
 	# The confirmation's accept (tests use it after open_respec_confirmation).
 	if not is_confirming():
 		return {}
+	if _confirm_page == PAGE_SHARED:
+		return _confirm_shared_respec()
 	var result: Dictionary = GameProgress.respec_skill_tree(character_id)
 	last_result = result
 	close_respec_confirmation()
@@ -247,6 +312,11 @@ func confirm_respec() -> Dictionary:
 
 
 func open_respec_confirmation() -> void:
+	# The respec of the CURRENT page: the character's own tree or the shared
+	# skills. They are separate actions with separate confirmations.
+	if page == PAGE_SHARED:
+		_open_shared_respec_confirmation()
+		return
 	var preview: Dictionary = GameProgress.preview_skill_tree_respec(character_id)
 	var blocked: StringName = GameProgress.skill_tree_block_reason()
 	if blocked != &"" or not bool(preview.get("ok", false)):
@@ -270,17 +340,9 @@ func open_respec_confirmation() -> void:
 		kept_names.append(LocText.translate(UltimateCatalog.display_name(StringName(ultimate_id))))
 	if not kept_names.is_empty():
 		lines.append(LocText.tr_format("Kept from earlier progress and not refunded: {names}.", {"names": ", ".join(kept_names)}))
+	lines.append(LocText.translate("Shared skills are not affected."))
 	lines.append(LocText.translate("Coins are not affected."))
-	confirm_text.text = "\n".join(lines)
-	MenuFocus.set_branch_focus(panel, false)
-	confirm_layer.show()
-	MenuFocus.link_row([confirm_button, cancel_button])
-	for button: Button in [confirm_button, cancel_button]:
-		MenuFocus.link_pair(button, SIDE_TOP, button)
-		MenuFocus.link_pair(button, SIDE_BOTTOM, button)
-	# Cancel is the safe default focus.
-	cancel_button.grab_focus()
-	GameAudio.play_sfx(&"ui_select")
+	_show_confirmation(PAGE_CHARACTER, LocText.translate("Free Respec"), lines, LocText.translate("Reset tree"))
 
 
 func close_respec_confirmation() -> void:
@@ -308,6 +370,88 @@ func node_text(node_id: StringName) -> String:
 	return "\n".join(parts)
 
 
+# ----------------------------------------------------------- shared actions --
+
+func _open_shared_respec_confirmation() -> void:
+	var preview: Dictionary = GameProgress.preview_shared_respec()
+	var blocked: StringName = GameProgress.skill_tree_block_reason()
+	if blocked != &"" or not bool(preview.get("ok", false)):
+		shared_respecs_refused += 1
+		message = _shared_reason_message(blocked if blocked != &"" else StringName(preview.get("reason", &"")), {})
+		message_tone = WARN
+		GameAudio.play_sfx(&"ui_back")
+		_render()
+		return
+	var lines := PackedStringArray()
+	lines.append(LocText.tr_format("Reset all shared skills for free? Every paid rank goes back to the character who paid it ({total} Skill Points in total):",
+		{"total": int(preview.get("total", 0))}))
+	var refunds: Dictionary = preview.get("refunds", {})
+	for id in tab_ids:
+		var amount := int(refunds.get(String(id), 0))
+		if amount > 0:
+			lines.append(LocText.tr_format("{character}: +{points} Skill Points",
+				{"character": _character_name(id), "points": amount}))
+	var kept := PackedStringArray()
+	for raw: Variant in preview.get("kept", []):
+		var entry: Dictionary = raw
+		var node_entry := SharedCatalog.node(StringName(entry.get("id", &"")))
+		kept.append(LocText.tr_format("{name} rank {rank}", {"name": LocText.translate(String(node_entry.get("name", ""))),
+			"rank": int(entry.get("rank", 0))}))
+	if not kept.is_empty():
+		lines.append(LocText.tr_format("Kept from earlier progress and not refunded: {names}.", {"names": ", ".join(kept)}))
+	lines.append(LocText.translate("Character skill trees, Ultimates and Coins are not affected."))
+	_show_confirmation(PAGE_SHARED, LocText.translate("Shared Respec"), lines, LocText.translate("Reset shared skills"))
+
+
+func _confirm_shared_respec() -> Dictionary:
+	var result: Dictionary = GameProgress.respec_shared()
+	last_result = result
+	close_respec_confirmation()
+	if bool(result.get("ok", false)):
+		shared_respecs_accepted += 1
+		message = LocText.msg("Shared skills reset: {refund} Skill Points returned to the characters who paid them.",
+			{"refund": int(result.get("total", 0))})
+		message_tone = GOOD
+		if not bool(result.get("saved", false)):
+			message = _unsaved(message)
+			message_tone = WARN
+		GameAudio.play_sfx(&"ui_select")
+		tree_changed.emit(character_id)
+	else:
+		shared_respecs_refused += 1
+		message = _shared_reason_message(StringName(result.get("reason", &"")), {})
+		message_tone = WARN
+		GameAudio.play_sfx(&"ui_back")
+	_render()
+	_focus_default()
+	return result
+
+
+func _on_shared_node_pressed(node_id: StringName) -> void:
+	var result: Dictionary = GameProgress.purchase_shared_node(character_id, node_id)
+	last_result = result
+	var entry := SharedCatalog.node(node_id)
+	var node_name := LocText.translate(String(entry.get("name", "")))
+	if bool(result.get("ok", false)):
+		shared_purchases_accepted += 1
+		message = LocText.msg("Bought {name} rank {rank} for {cost} Skill Points of {character}. It works for every character from your next run.",
+			{"name": node_name, "rank": int(result.rank), "cost": int(result.cost),
+				"character": _character_name(character_id)})
+		message_tone = GOOD
+		if not bool(result.get("saved", false)):
+			message = _unsaved(message)
+			message_tone = WARN
+		GameAudio.play_sfx(&"ui_select")
+		tree_changed.emit(character_id)
+	else:
+		shared_purchases_refused += 1
+		message = _shared_reason_message(StringName(result.get("reason", &"")), entry)
+		message_tone = WARN
+		GameAudio.play_sfx(&"ui_back")
+	_focused_node = node_id
+	_render()
+
+
 # ----------------------------------------------------------------- actions --
 
 func _on_tab_pressed(shown_character: StringName) -> void:
@@ -318,8 +462,22 @@ func _on_tab_pressed(shown_character: StringName) -> void:
 	_select_character(shown_character)
 
 
+func _on_page_pressed(target: StringName) -> void:
+	if target == page:
+		_sync_page_buttons()
+		return
+	GameAudio.play_sfx(&"ui_select")
+	show_page(target)
+	var button := page_button(target)
+	if button != null and MenuFocus.can_focus(button):
+		button.grab_focus()
+
+
 func _on_node_pressed(node_id: StringName) -> void:
 	if not visible or is_confirming():
+		return
+	if page == PAGE_SHARED:
+		_on_shared_node_pressed(node_id)
 		return
 	var result: Dictionary = GameProgress.purchase_skill_node(character_id, node_id)
 	last_result = result
@@ -361,6 +519,7 @@ func _select_character(shown_character: StringName) -> void:
 	_focused_node = &""
 	for index in range(tab_buttons.size()):
 		tab_buttons[index].set_pressed_no_signal(tab_ids[index] == character_id)
+	_rebuild_columns()
 	_rebuild_nodes()
 	_render()
 
@@ -372,11 +531,43 @@ func _on_locale_changed(_locale: String) -> void:
 
 # ------------------------------------------------------------------ layout --
 
+func _branches() -> Array:
+	return SharedCatalog.BRANCHES if page == PAGE_SHARED else TreeCatalog.BRANCHES
+
+
+func _rebuild_columns() -> void:
+	# One column per branch of the CURRENT page (header label + nodes).
+	var wanted: Array[StringName] = []
+	for branch: Dictionary in _branches():
+		wanted.append(StringName(branch["id"]))
+	if wanted == _branch_order and not branch_columns.is_empty():
+		return
+	for column: VBoxContainer in branch_columns.values():
+		branch_box.remove_child(column)
+		column.queue_free()
+	branch_columns.clear()
+	node_buttons.clear()
+	node_labels.clear()
+	node_order.clear()
+	_branch_order = wanted
+	for branch: Dictionary in _branches():
+		var column := VBoxContainer.new()
+		column.name = "Branch_%s" % String(branch["id"])
+		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		column.add_theme_constant_override("separation", 6)
+		var title := _label(18, GOLD, String(branch["name"]))
+		title.set_meta(&"branch_title", String(branch["name"]))
+		column.add_child(title)
+		branch_box.add_child(column)
+		branch_columns[StringName(branch["id"])] = column
+
+
 func _rebuild_nodes() -> void:
 	for id: StringName in node_buttons:
 		var old: Button = node_buttons[id]
-		old.get_parent().remove_child(old)
-		old.queue_free()
+		if is_instance_valid(old) and old.get_parent() != null:
+			old.get_parent().remove_child(old)
+			old.queue_free()
 	for column: VBoxContainer in branch_columns.values():
 		for child in column.get_children():
 			if child.has_meta(&"connector"):
@@ -385,12 +576,13 @@ func _rebuild_nodes() -> void:
 	node_buttons.clear()
 	node_labels.clear()
 	node_order.clear()
-	for entry in TreeCatalog.nodes_for(character_id):
+	var entries: Array[Dictionary] = SharedCatalog.nodes() if page == PAGE_SHARED else TreeCatalog.nodes_for(character_id)
+	for entry in entries:
 		var id := StringName(entry["id"])
 		var column: VBoxContainer = branch_columns.get(StringName(entry["branch"]), null)
 		if column == null:
 			continue
-		if StringName(entry["requires"]) != &"":
+		if page == PAGE_CHARACTER and StringName(entry["requires"]) != &"":
 			column.add_child(_connector(int(entry["requires_rank"])))
 		var button := _button("")
 		button.name = "Node_%s" % String(id).replace(".", "_")
@@ -464,18 +656,24 @@ func _fit_node(button: Button) -> void:
 func _render() -> void:
 	if character_id == &"":
 		return
-	view = GameProgress.get_skill_tree_view(character_id)
+	_sync_page_buttons()
 	var character_name := _character_name(character_id)
+	(page_buttons[0] as Button).text = LocText.tr_format("{character} Tree", {"character": character_name})
+	(page_buttons[1] as Button).text = LocText.translate("Shared Skills (all characters)")
+	for column: VBoxContainer in branch_columns.values():
+		var title := column.get_child(0) as Label
+		if title != null and title.has_meta(&"branch_title"):
+			title.text = LocText.translate(String(title.get_meta(&"branch_title")))
+	if page == PAGE_SHARED:
+		_render_shared(character_name)
+		return
+	view = GameProgress.get_skill_tree_view(character_id)
 	heading.text = LocText.tr_format("Skill Tree: {character}", {"character": character_name})
 	points_label.text = LocText.tr_format("{character} Skill Points: {points}",
 		{"character": character_name, "points": int(view.get("points", 0))}) + "   " \
 		+ LocText.tr_format("Spent in this tree: {spent} of {total}", {"spent": int(view.get("spent", 0)),
 			"total": int(view.get("tree_cost", 0))})
-	status_label.text = _status_text()
-	status_label.visible = not status_label.text.is_empty()
-	message_label.text = LocText.render(message) if not (message is String and String(message).is_empty()) else ""
-	message_label.add_theme_color_override("font_color", message_tone)
-	message_label.visible = not message_label.text.is_empty()
+	_render_common()
 	for node_view: Dictionary in view.get("nodes", []):
 		_render_node(node_view)
 	for column: VBoxContainer in branch_columns.values():
@@ -491,6 +689,40 @@ func _render() -> void:
 	MenuFocus.sync_disabled([respec_button])
 	_render_detail()
 	_link_focus()
+
+
+func _render_shared(character_name: String) -> void:
+	view = GameProgress.get_shared_view(character_id)
+	heading.text = LocText.translate("Shared Skills: owned once for all characters")
+	points_label.text = LocText.tr_format("{character} pays: {points} Skill Points",
+		{"character": character_name, "points": int(view.get("points", 0))}) + "   " \
+		+ LocText.tr_format("Spent on shared skills: {spent} of {total}", {"spent": int(view.get("spent", 0)),
+			"total": int(view.get("purchasable_cost", 0))})
+	_render_common()
+	for node_view: Dictionary in view.get("nodes", []):
+		_render_shared_node(node_view)
+	var preview: Dictionary = view.get("respec", {})
+	var blocked := StringName(view.get("block_reason", &""))
+	respec_button.text = LocText.tr_format("Shared Respec: return {refund} Skill Points to their payers",
+		{"refund": int(preview.get("total", 0))}) if bool(preview.get("ok", false)) \
+		else LocText.translate("Shared Respec: nothing to reset")
+	respec_button.disabled = blocked != &"" or not bool(preview.get("ok", false))
+	MenuFocus.sync_disabled([respec_button])
+	_render_detail()
+	_link_focus()
+
+
+func _render_common() -> void:
+	status_label.text = _status_text()
+	status_label.visible = not status_label.text.is_empty()
+	message_label.text = LocText.render(message) if not (message is String and String(message).is_empty()) else ""
+	message_label.add_theme_color_override("font_color", message_tone)
+	message_label.visible = not message_label.text.is_empty()
+
+
+func _sync_page_buttons() -> void:
+	for index in range(page_buttons.size()):
+		page_buttons[index].set_pressed_no_signal(page_ids[index] == page)
 
 
 func _render_node(node_view: Dictionary) -> void:
@@ -516,6 +748,63 @@ func _render_node(node_view: Dictionary) -> void:
 	(labels[3] as Label).add_theme_color_override("font_color",
 		GOOD if highlight else (WARN if state in [Rules.STATE_LOCKED, Rules.STATE_UNAFFORDABLE] else INK))
 	button.tooltip_text = LocText.translate(String(node_view["description"]))
+
+
+func _render_shared_node(node_view: Dictionary) -> void:
+	var id := StringName(node_view["id"])
+	var labels: Array = node_labels.get(id, [])
+	var button: Button = node_buttons.get(id, null)
+	if labels.size() < 4 or button == null:
+		return
+	var state := StringName(node_view["state"])
+	var lines := shared_node_lines(node_view, character_id)
+	(labels[0] as Label).text = LocText.translate(String(node_view["name"]))
+	for index in range(3):
+		(labels[index + 1] as Label).text = lines[index] if index < lines.size() else ""
+		(labels[index + 1] as Label).visible = index < lines.size() and not lines[index].is_empty()
+	var owned := int(node_view["rank"]) > 0
+	var fill := Color(0.12, 0.16, 0.08) if owned else Color(0.14, 0.09, 0.05)
+	if state == SharedRules.STATE_PLANNED:
+		fill = Color(0.08, 0.07, 0.07)
+	button.add_theme_stylebox_override("normal", _style(owned, fill))
+	(labels[3] as Label).add_theme_color_override("font_color", GOOD if state == SharedRules.STATE_MAXED
+		else (MUTED if state == SharedRules.STATE_PLANNED
+			else (WARN if state in [SharedRules.STATE_LOCKED, SharedRules.STATE_UNAFFORDABLE] else INK)))
+	button.tooltip_text = LocText.translate(String(node_view["description"]))
+
+
+static func shared_node_lines(node_view: Dictionary, payer: StringName) -> PackedStringArray:
+	# [rank / ownership, current effect, next step] in the current language.
+	# Player-facing facts only (no ids, no implementation words).
+	var lines := PackedStringArray()
+	var state := StringName(node_view["state"])
+	var owned := int(node_view["rank"])
+	var maximum := int(node_view["max_rank"])
+	var kept := int(node_view.get("retained_rank", 0))
+	var cost := int(node_view["next_cost"])
+	var points := int(node_view.get("points", 0))
+	if state == SharedRules.STATE_PLANNED:
+		lines.append(LocText.translate("Planned: not available yet"))
+		lines.append(LocText.tr_format("Now: {effect}", {"effect": LocText.translate(String(node_view["current_effect"]))}))
+		lines.append(LocText.tr_format("Later: {effect} ({cost} Skill Points). Needs passive equipment, which is not in the game yet.",
+			{"effect": LocText.translate(String(node_view["next_effect"])), "cost": cost}))
+		return lines
+	var rank_line := LocText.tr_format("Rank {rank}/{max}", {"rank": owned, "max": maximum})
+	if kept > 0:
+		rank_line += " - " + LocText.tr_format("{rank} kept from earlier progress", {"rank": kept})
+	lines.append(rank_line)
+	lines.append(LocText.tr_format("Now: {effect}", {"effect": LocText.translate(String(node_view["current_effect"]))}))
+	if state == SharedRules.STATE_MAXED:
+		lines.append(LocText.translate("Highest rank reached"))
+		return lines
+	var next := LocText.translate(String(node_view["next_effect"]))
+	if state == SharedRules.STATE_UNAFFORDABLE:
+		lines.append(LocText.tr_format("Next: {effect} for {cost} Skill Points of {character} (has {points})",
+			{"effect": next, "cost": cost, "character": _static_character_name(payer), "points": points}))
+	else:
+		lines.append(LocText.tr_format("Next: {effect} for {cost} Skill Points of {character}",
+			{"effect": next, "cost": cost, "character": _static_character_name(payer)}))
+	return lines
 
 
 func _node_lines(node_view: Dictionary) -> PackedStringArray:
@@ -564,10 +853,36 @@ func _node_lines(node_view: Dictionary) -> PackedStringArray:
 func _render_detail() -> void:
 	var id := _focused_node
 	if id == &"" or not node_buttons.has(id):
-		detail_label.text = LocText.translate("Skill Points belong to this character and are only spent in its tree. Bonuses apply from your next run.")
+		if page == PAGE_SHARED:
+			detail_label.text = LocText.translate("Shared skills work for every character. The character selected above pays with its own Skill Points. Changes apply from your next run.")
+		else:
+			detail_label.text = LocText.translate("Skill Points belong to this character and are only spent in its tree. Bonuses apply from your next run.")
+		return
+	if page == PAGE_SHARED:
+		detail_label.text = shared_detail_text(_view_of(id))
 		return
 	var entry := TreeCatalog.node(id)
 	detail_label.text = LocText.translate(String(entry.get("description", "")))
+
+
+func shared_detail_text(node_view: Dictionary) -> String:
+	# The focused shared node: its description, who paid which rank and what
+	# was kept for free (player-facing facts only).
+	if node_view.is_empty():
+		return ""
+	var parts := PackedStringArray([LocText.translate(String(node_view.get("description", "")))])
+	var payers := PackedStringArray()
+	for raw: Variant in node_view.get("ledger", []):
+		var line: Dictionary = raw
+		payers.append(LocText.tr_format("{character} {points}", {"character": _character_name(StringName(line.get("payer", ""))),
+			"points": int(line.get("paid", 0))}))
+	if not payers.is_empty():
+		parts.append(LocText.tr_format("Paid by: {payers}.", {"payers": ", ".join(payers)}))
+	var kept := int(node_view.get("retained_rank", 0))
+	if kept > 0:
+		parts.append(LocText.tr_format("Rank {rank} is kept for free from your earlier progress and is never refunded.",
+			{"rank": kept}))
+	return " ".join(parts)
 
 
 func _status_text() -> String:
@@ -609,12 +924,36 @@ func _reason_message(reason: StringName, entry: Dictionary) -> Variant:
 	return LocText.msg("This choice is not available. Nothing was changed.")
 
 
+func _shared_reason_message(reason: StringName, entry: Dictionary) -> Variant:
+	if reason == BLOCK_READ_ONLY or reason == BLOCK_RUN_ACTIVE:
+		return _reason_message(reason, {})
+	if reason == SharedRules.REASON_FUTURE:
+		return LocText.msg("Not available yet: passive equipment comes in a later update. Nothing was changed.")
+	if reason == SharedRules.REASON_INSUFFICIENT:
+		var cost := 0
+		if not entry.is_empty():
+			cost = maxi(0, SharedCatalog.cost_of_rank(entry, SharedRules.effective_rank(GameProgress.get_profile(), entry) + 1))
+		return LocText.msg("Not enough Skill Points: {cost} needed, {points} available. Nothing was changed.",
+			{"cost": cost, "points": int(GameProgress.get_wallet_view(character_id).points)})
+	if reason == SharedRules.REASON_MAXED:
+		return LocText.msg("Highest rank reached. Nothing was changed.")
+	if reason == SharedRules.REASON_NOTHING_TO_RESET:
+		return LocText.msg("No shared skill was bought, so there is nothing to reset.")
+	if reason == SharedRules.REASON_REFUND_OVERFLOW:
+		return LocText.msg("A refund does not fit a character's Skill Point balance. Nothing was changed.")
+	return LocText.msg("This choice is not available. Nothing was changed.")
+
+
 func _unsaved(accepted: Variant) -> Variant:
 	return LocText.msg("{message} It could not be saved yet; it is kept for this session and the game will try again.",
 		{"message": accepted})
 
 
 func _character_name(shown_character: StringName) -> String:
+	return _static_character_name(shown_character)
+
+
+static func _static_character_name(shown_character: StringName) -> String:
 	for index in range(CHARACTERS.count()):
 		var definition := CHARACTERS.get_definition(index)
 		if definition.id == shown_character:
@@ -640,7 +979,8 @@ func _focus_default() -> void:
 	if target == null:
 		for id in node_order:
 			var node_view := _view_of(id)
-			if StringName(node_view.get("state", &"")) == Rules.STATE_AVAILABLE:
+			var state := StringName(node_view.get("state", &""))
+			if state == Rules.STATE_AVAILABLE or state == SharedRules.STATE_AVAILABLE:
 				target = node_buttons[id]
 				break
 	if target == null and not node_order.is_empty():
@@ -662,15 +1002,17 @@ func _link_focus() -> void:
 	if node_order.is_empty() or done_button == null:
 		return
 	MenuFocus.link_row(tab_buttons)
+	MenuFocus.link_row(page_buttons)
 	var selected_tab: Button = tab_buttons[maxi(0, tab_ids.find(character_id))]
+	var selected_page: Button = page_buttons[maxi(0, page_ids.find(page))]
 	var footer: Array = [respec_button, done_button]
 	MenuFocus.link_row(footer)
 	var footer_entry: Control = MenuFocus.first_focusable(footer)
 	# Columns of node buttons in branch order (top to bottom).
 	var columns: Array = []
-	for branch: Dictionary in TreeCatalog.BRANCHES:
+	for branch_id in _branch_order:
 		var column_nodes: Array[Button] = []
-		var column: VBoxContainer = branch_columns.get(StringName(branch["id"]), null)
+		var column: VBoxContainer = branch_columns.get(branch_id, null)
 		if column == null:
 			continue
 		for child in column.get_children():
@@ -678,10 +1020,15 @@ func _link_focus() -> void:
 				column_nodes.append(child)
 		if not column_nodes.is_empty():
 			columns.append(column_nodes)
+	if columns.is_empty():
+		return
 	var first_node: Button = columns[0][0]
 	for tab in tab_buttons:
-		MenuFocus.link_pair(tab, SIDE_BOTTOM, first_node)
+		MenuFocus.link_pair(tab, SIDE_BOTTOM, selected_page)
 		MenuFocus.link_pair(tab, SIDE_TOP, tab)
+	for page_entry in page_buttons:
+		MenuFocus.link_pair(page_entry, SIDE_TOP, selected_tab)
+		MenuFocus.link_pair(page_entry, SIDE_BOTTOM, first_node)
 	if branch_box.vertical:
 		# Narrow: one reading-order list.
 		var flat: Array = []
@@ -689,7 +1036,7 @@ func _link_focus() -> void:
 			flat.append_array(column_nodes)
 		for index in range(flat.size()):
 			var button: Button = flat[index]
-			var above: Control = selected_tab
+			var above: Control = selected_page
 			if index > 0:
 				above = flat[index - 1]
 			var below: Control = footer_entry
@@ -708,7 +1055,7 @@ func _link_focus() -> void:
 			var column_nodes: Array = columns[column_index]
 			for row in range(column_nodes.size()):
 				var button: Button = column_nodes[row]
-				var above: Control = selected_tab
+				var above: Control = selected_page
 				if row > 0:
 					above = column_nodes[row - 1]
 				var below: Control = footer_entry
@@ -741,6 +1088,22 @@ func _link_focus() -> void:
 
 # ----------------------------------------------------------------- helpers --
 
+func _show_confirmation(kind: StringName, title: String, lines: PackedStringArray, accept: String) -> void:
+	_confirm_page = kind
+	confirm_title.text = title
+	confirm_text.text = "\n".join(lines)
+	confirm_button.text = accept
+	MenuFocus.set_branch_focus(panel, false)
+	confirm_layer.show()
+	MenuFocus.link_row([confirm_button, cancel_button])
+	for button: Button in [confirm_button, cancel_button]:
+		MenuFocus.link_pair(button, SIDE_TOP, button)
+		MenuFocus.link_pair(button, SIDE_BOTTOM, button)
+	# Cancel is the safe default focus.
+	cancel_button.grab_focus()
+	GameAudio.play_sfx(&"ui_select")
+
+
 func _build_confirmation() -> void:
 	confirm_layer = Control.new()
 	confirm_layer.name = "RespecConfirmation"
@@ -759,15 +1122,20 @@ func _build_confirmation() -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 12)
 	box.add_child(column)
-	column.add_child(_label(22, GOLD, LocText.mark("Free Respec")))
+	# Titles and the accept text are rendered (translated) when shown.
+	confirm_title = _label(22, GOLD)
+	confirm_title.name = "ConfirmTitle"
+	confirm_title.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	column.add_child(confirm_title)
 	confirm_text = _label(17, INK)
 	confirm_text.name = "ConfirmText"
 	column.add_child(confirm_text)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	column.add_child(row)
-	confirm_button = _button(LocText.mark("Reset tree"))
+	confirm_button = _button("")
 	confirm_button.name = "ConfirmRespec"
+	confirm_button.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	confirm_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	confirm_button.pressed.connect(confirm_respec)
 	row.add_child(confirm_button)

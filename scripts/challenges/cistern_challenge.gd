@@ -28,10 +28,16 @@ extends RunEncounter
 #
 # The reward is RESERVED once at the verified clear as one collectible reward
 # chest (RewardChestController, EncounterContext.reward_chests) placed beside
-# the player in this room: a second carried-Cure slot for this run only, a
-# bonus level (the real three-card modal) and one Cure, all paid when the
-# player opens the chest (slot first). A full pouch leaves that Cure as a
-# normal ground pickup. Re-entering, replays or input spam never pay again.
+# the player in this room: a bonus level (the real three-card modal), one
+# Cure and (package 2b, docs/SHARED_PROGRESSION.md) a TRIAL CLAIM for 100
+# Coins and +2 Skill Points of the run's character. Everything is paid only
+# when the player opens the chest; the currency only through the run's
+# ProgressRun (verified clear + this chest's identity, once per run, never
+# for a tainted / debug run) with the service's fixed amounts. CHANGED
+# CONTRACT: the chest no longer grants a run Cure slot and its level is no
+# longer Insight-eligible (both are permanent shared nodes now). A full
+# pouch leaves that Cure as a normal ground pickup (no free slot to make it
+# fit). Re-entering, replays or input spam never pay again.
 # The pressure keeps running around the chest; the return portal names an
 # unopened chest, and leaving without it is allowed (it stays here).
 #
@@ -323,21 +329,20 @@ func _complete() -> void:
 	# This happens once only; later ordinary trips retain their reuse timer.
 	context.areas.model.cooldown_remaining = 0.0
 	context.refresh_portal.call()
-	# REWARD CHEST: the transferable benefits (second Cure slot for THIS run,
-	# bonus level, Cure) are reserved in ONE chest beside the player and paid
-	# only when it is opened (slot first, so a full 1/1 pouch has room). The
-	# clear itself, the milestone, the unlocked return and the pressure stay
-	# immediate facts of the verified clear.
+	# REWARD CHEST: the transferable benefits (bonus level, Cure and the trial
+	# claim for Coins / Skill Points) are reserved in ONE chest beside the
+	# player and paid only when it is opened. The clear itself, the
+	# milestone, the unlocked return and the pressure stay immediate facts of
+	# the verified clear. No amount is announced here: only an actually paid
+	# claim is shown (chest reveal, toast, result).
 	if context.reward_chests != null:
 		reward_chest_id = context.reward_chests.request_chest({"key": "encounter:" + String(MILESTONE_ID),
 			"source": &"cistern_trial", "origin": context.player.global_position, "area": area_id,
-			"reward": {"levels": 1, "cures": 1, "cure_slot": true,
+			"reward": {"levels": 1, "cures": 1,
 				"cure_source": CureEconomyModel.SOURCE_CHALLENGE,
-				# Insight Rework: this chest's ONE level-up choice is an
-				# explicit Insight-qualifying source (RunState CHOICE PROVENANCE).
-				"level_source": RunState.CHOICE_SOURCE_CISTERN_CHEST, "insight_eligible": true}})
-	context.hud.show_toast(LocText.msg(
-		"Cistern cleared! A reward chest holds a bonus level, a Cure and a second Cure slot for this run."))
+				"level_source": RunState.CHOICE_SOURCE_CISTERN_CHEST,
+				"trial_claim": RewardChestModel.TRIAL_CISTERN}})
+	context.hud.show_toast(LocText.msg("Cistern cleared! A reward chest appeared beside you."))
 
 
 func _refresh_banner() -> void:

@@ -1,6 +1,6 @@
 # Skill Trees (package 2a: core)
 
-Status: **implemented (package 2a, Skill Trees Core).** Each of the three characters has a small permanent skill tree bought with that character's own Skill Points between runs. Profile schema: **3**. Coins are not spent here (they stay saved for a later shop). Not part of 2a: the global supply / Insight / Cure nodes and passive slots (package 2b), new actives, passives, modifiers, skins and the shop.
+Status: **implemented (package 2a, Skill Trees Core).** Each of the three characters has a small permanent skill tree bought with that character's own Skill Points between runs. Profile schema: **3** (now **4**: package 2b added the shared section, see [SHARED_PROGRESSION.md](SHARED_PROGRESSION.md); this tree, its section version and its ledger are unchanged). Coins are not spent here (they stay saved for a later shop). The global Cure / Insight / reroll nodes and the planned passive slots are package 2b ([SHARED_PROGRESSION.md](SHARED_PROGRESSION.md)): a separate Shared page and a separate Shared Respec in the same dialog; the per-character respec below never touches them. Not part of 2a/2b: new actives, passives, modifiers, skins and the shop.
 
 ## The tree (identical shape for every character)
 

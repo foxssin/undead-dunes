@@ -144,6 +144,13 @@ static func economy_lines(value: Variant) -> PackedStringArray:
 	lines.append(LocText.tr_format("{character} Skill Points earned: +{points} (total {total})",
 		{"character": LocText.translate(String(economy.get("character_name", ""))),
 			"points": int(economy.get("points", 0)), "total": int(economy.get("points_total", 0))}))
+	# Package 2b: the opened Cistern chest's share of the amounts above (only
+	# when it was actually paid; refused claims show nothing).
+	var trial_coins := int(economy.get("trial_coins", 0))
+	var trial_points := int(economy.get("trial_points", 0))
+	if trial_coins > 0 or trial_points > 0:
+		lines.append(LocText.tr_format("Including the Cistern chest: +{coins} Coins, +{points} Skill Points",
+			{"coins": trial_coins, "points": trial_points}))
 	return lines
 
 

@@ -3392,3 +3392,200 @@ msgstr "Zwrot nie mieści się w saldzie punktów umiejętności. Nic nie zmieni
 
 msgid "This choice is not available. Nothing was changed."
 msgstr "Ten wybór jest niedostępny. Nic nie zmieniono."
+
+# ------------------------------------------- Shared Progression (2b) --
+
+msgid "Supplies"
+msgstr "Zapasy"
+
+msgid "Perception"
+msgstr "Percepcja"
+
+msgid "Training"
+msgstr "Trening"
+
+msgid "Equipment"
+msgstr "Ekwipunek"
+
+msgid "Cure Pouch"
+msgstr "Sakwa na leki"
+
+msgid "Every character can carry more Cures. Buying a rank never fills the pouch: Cures are still found in the desert."
+msgstr "Każda postać może nosić więcej leków. Zakup rangi nigdy nie napełnia sakwy: leki nadal znajdujesz na pustyni."
+
+msgid "Carry up to 1 Cure"
+msgstr "Noś maksymalnie 1 lek"
+
+msgid "Carry up to 2 Cures"
+msgstr "Noś maksymalnie 2 leki"
+
+msgid "Carry up to 3 Cures"
+msgstr "Noś maksymalnie 3 leki"
+
+msgid "Packed Cure"
+msgstr "Spakowany lek"
+
+msgid "Every new run of every character starts with exactly one carried Cure. It is packed, not found: it earns nothing and is not refilled during the run."
+msgstr "Każde nowe podejście każdej postaci zaczyna się z dokładnie jednym noszonym lekiem. Jest spakowany, a nie znaleziony: nic nie daje i nie jest uzupełniany w trakcie podejścia."
+
+msgid "Start a run without a Cure"
+msgstr "Zaczynasz podejście bez leku"
+
+msgid "Start every run with 1 Cure"
+msgstr "Zaczynasz każde podejście z 1 lekiem"
+
+msgid "Insight"
+msgstr "Wgląd"
+
+msgid "Permanent perception for every character. It reveals optional desert content in modes that have it; quest stations still have to be found and completed in each run."
+msgstr "Stała percepcja dla każdej postaci. Odsłania opcjonalne treści pustyni w trybach, które je mają; stacje zadania nadal trzeba odnaleźć i ukończyć w każdym podejściu."
+
+msgid "No Insight"
+msgstr "Brak wglądu"
+
+msgid "Insight 1: see desert traces"
+msgstr "Wgląd 1: widzisz ślady na pustyni"
+
+msgid "Insight 2: also see buried memories"
+msgstr "Wgląd 2: widzisz też pogrzebane wspomnienia"
+
+msgid "Insight 3: also see veiled encounters"
+msgstr "Wgląd 3: widzisz też ukryte spotkania"
+
+msgid "Level-up Rerolls"
+msgstr "Ponowne losowania przy awansie"
+
+msgid "Every run gets three rerolls, shared by all level-up choices of that run. Mutation, oasis and discovery choices cannot be rerolled."
+msgstr "Każde podejście dostaje trzy ponowne losowania, wspólne dla wszystkich wyborów przy awansie w tym podejściu. Wyborów mutacji, oazy i odkryć nie można losować ponownie."
+
+msgid "No level-up rerolls"
+msgstr "Brak ponownych losowań przy awansie"
+
+msgid "3 level-up rerolls per run"
+msgstr "3 ponowne losowania przy awansie na podejście"
+
+msgid "Passive Slots"
+msgstr "Miejsca pasywne"
+
+msgid "Planned: more slots for passive equipment. It cannot be bought until passive equipment exists in the game."
+msgstr "Planowane: więcej miejsc na pasywny ekwipunek. Nie można tego kupić, dopóki w grze nie ma pasywnego ekwipunku."
+
+msgid "1 passive equipment slot"
+msgstr "1 miejsce na pasywny ekwipunek"
+
+msgid "2 passive equipment slots"
+msgstr "2 miejsca na pasywny ekwipunek"
+
+msgid "3 passive equipment slots"
+msgstr "3 miejsca na pasywny ekwipunek"
+
+msgid "{character} Tree"
+msgstr "Drzewko: {character}"
+
+msgid "Shared Skills (all characters)"
+msgstr "Wspólne umiejętności (wszystkie postacie)"
+
+msgid "Shared Skills: owned once for all characters"
+msgstr "Wspólne umiejętności: posiadane raz dla wszystkich postaci"
+
+msgid "{character} pays: {points} Skill Points"
+msgstr "Płaci {character}: {points} pkt. umiejętności"
+
+msgid "Spent on shared skills: {spent} of {total}"
+msgstr "Wydano na wspólne umiejętności: {spent} z {total}"
+
+msgid "Shared Respec: return {refund} Skill Points to their payers"
+msgstr "Wspólny reset: zwróć {refund} pkt. umiejętności płacącym"
+
+msgid "Shared Respec: nothing to reset"
+msgstr "Wspólny reset: nie ma czego resetować"
+
+msgid "Shared skills are not affected."
+msgstr "Wspólne umiejętności pozostają bez zmian."
+
+msgid "Reset all shared skills for free? Every paid rank goes back to the character who paid it ({total} Skill Points in total):"
+msgstr "Zresetować za darmo wszystkie wspólne umiejętności? Każda opłacona ranga wraca do postaci, która za nią zapłaciła (łącznie {total} pkt. umiejętności):"
+
+msgid "{character}: +{points} Skill Points"
+msgstr "{character}: +{points} pkt. umiejętności"
+
+msgid "{name} rank {rank}"
+msgstr "{name}, ranga {rank}"
+
+msgid "Character skill trees, Ultimates and Coins are not affected."
+msgstr "Drzewka umiejętności postaci, umiejętności ostateczne i monety pozostają bez zmian."
+
+msgid "Shared Respec"
+msgstr "Wspólny reset"
+
+msgid "Reset shared skills"
+msgstr "Zresetuj wspólne umiejętności"
+
+msgid "Shared skills reset: {refund} Skill Points returned to the characters who paid them."
+msgstr "Wspólne umiejętności zresetowane: {refund} pkt. umiejętności wróciło do postaci, które za nie zapłaciły."
+
+msgid "Bought {name} rank {rank} for {cost} Skill Points of {character}. It works for every character from your next run."
+msgstr "Kupiono: {name}, ranga {rank}, za {cost} pkt. umiejętności postaci {character}. Działa dla każdej postaci od następnego podejścia."
+
+msgid "Planned: not available yet"
+msgstr "Planowane: jeszcze niedostępne"
+
+msgid "Later: {effect} ({cost} Skill Points). Needs passive equipment, which is not in the game yet."
+msgstr "Później: {effect} ({cost} pkt. umiejętności). Wymaga pasywnego ekwipunku, którego jeszcze nie ma w grze."
+
+msgid "{rank} kept from earlier progress"
+msgstr "{rank} zachowane z wcześniejszych postępów"
+
+msgid "Next: {effect} for {cost} Skill Points of {character} (has {points})"
+msgstr "Następna ranga: {effect} za {cost} pkt. umiejętności postaci {character} (ma {points})"
+
+msgid "Next: {effect} for {cost} Skill Points of {character}"
+msgstr "Następna ranga: {effect} za {cost} pkt. umiejętności postaci {character}"
+
+msgid "Shared skills work for every character. The character selected above pays with its own Skill Points. Changes apply from your next run."
+msgstr "Wspólne umiejętności działają dla każdej postaci. Płaci postać wybrana powyżej, własnymi punktami umiejętności. Zmiany obowiązują od następnego podejścia."
+
+msgid "{character} {points}"
+msgstr "{character} {points}"
+
+msgid "Paid by: {payers}."
+msgstr "Zapłacili: {payers}."
+
+msgid "Rank {rank} is kept for free from your earlier progress and is never refunded."
+msgstr "Ranga {rank} zostaje za darmo z wcześniejszych postępów i nigdy nie jest zwracana."
+
+msgid "Not available yet: passive equipment comes in a later update. Nothing was changed."
+msgstr "Jeszcze niedostępne: pasywny ekwipunek pojawi się w późniejszej aktualizacji. Nic nie zmieniono."
+
+msgid "No shared skill was bought, so there is nothing to reset."
+msgstr "Nie kupiono żadnej wspólnej umiejętności, więc nie ma czego resetować."
+
+msgid "A refund does not fit a character's Skill Point balance. Nothing was changed."
+msgstr "Zwrot nie mieści się w saldzie punktów umiejętności jednej z postaci. Nic nie zmieniono."
+
+msgid "Reroll (locked)"
+msgstr "Losuj ponownie (zablokowane)"
+
+msgid "Unlock level-up rerolls in the Shared Skill Tree."
+msgstr "Odblokuj ponowne losowania przy awansie we wspólnych umiejętnościach drzewka."
+
+msgid "Rerolls are locked: unlock them in the Shared Skill Tree."
+msgstr "Ponowne losowania są zablokowane: odblokuj je we wspólnych umiejętnościach drzewka."
+
+msgid "+{coins} Coins, +{points} Skill Points"
+msgstr "+{coins} monet, +{points} pkt. umiejętności"
+
+msgid "Cistern Spoils"
+msgstr "Łup z cysterny"
+
+msgid "Cistern cleared! A reward chest appeared beside you."
+msgstr "Cysterna ukończona! Obok ciebie pojawiła się skrzynia z nagrodą."
+
+msgid "Including the Cistern chest: +{coins} Coins, +{points} Skill Points"
+msgstr "W tym ze skrzyni z cysterny: +{coins} monet, +{points} pkt. umiejętności"
+
+msgid "FRESH INSPIRATION"
+msgstr "ŚWIEŻA INSPIRACJA"
+
+msgid "Fresh inspiration: +1 level"
+msgstr "Świeża inspiracja: +1 poziom"

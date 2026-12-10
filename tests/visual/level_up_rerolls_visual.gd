@@ -29,6 +29,7 @@ extends SceneTree
 # ---------------------------------------------------------------------------
 
 const Paths := preload("res://tests/support/test_paths.gd")
+const SharedFixture := preload("res://tests/support/shared_progression_fixture.gd")
 const ARENA_SCENE := "res://scenes/run/arena.tscn"
 const TITLE_SCENE := "res://scenes/ui/menus/title_screen.tscn"
 const OUTPUT := "level_up_rerolls_visual"
@@ -81,6 +82,11 @@ func run() -> void:
 	gl.begin_debug_lease()
 	ga.debug_persistence_leases += 1
 	gp.begin_debug_lease()
+	# CHANGED CONTRACT (package 2b, docs/SHARED_PROGRESSION.md): rerolls are
+	# the shared node; these captures keep the owned-reroll states through an
+	# explicit fixture (the locked state is captured by
+	# tests/visual/shared_progression_visual.gd).
+	check(SharedFixture.own_legacy_rerolls(gp), "fixture: the leased profile owns the shared reroll node")
 	gi.reset_settings()
 	gi._on_keyboard_mouse_activity()
 	gl.set_locale_now("en")

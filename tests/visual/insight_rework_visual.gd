@@ -7,16 +7,21 @@ extends SceneTree
 # headless too; PNG captures are written only with a rendering device.
 # Worker-written, NOT RUN by the worker.
 #
+# CHANGED CONTRACT (package 2b, docs/SHARED_PROGRESSION.md): Insight is the
+# permanent shared node; the chest Insight card and Sharpened Sight are
+# retired. The two first scenes now capture their REPLACEMENT; rank-gated
+# scenes raise the rank through the gated set_rank fixture path. The
+# per-scene check counts in EXPECTED below are from before 2b (the capture
+# count is unchanged).
+#
 # SWEPT SCENES (en/de/pl at 640x480 and 1280x720, plus the long developer
 # pseudo locale en_XA at 640x480 = 7 captures each):
-#   chest-insight-*   a qualifying reward-chest level-up (real chest ledger,
-#                     real opening, real frozen qualifying context) showing
-#                     the Insight card with its SEPARATE rank "Insight rank:
-#                     1/3", the INSIGHT badge, the cost row and the header's
-#                     chest line next to two ordinary cards
-#   oasis-insight-*   a real Oasis offer: SHARPENED SIGHT (+1 Insight rank)
-#                     next to FRESH INSIGHT (an ordinary bonus level) and a
-#                     blessing; both titles distinct, no claim is made
+#   chest-ordinary-*  a reward chest from the LEGACY Cistern spec (real chest
+#                     ledger, real opening): no Insight / slot label line and
+#                     an ordinary three-card level-up without Insight
+#   oasis-inspiration-*  a real Oasis offer where a legacy Sharpened Sight
+#                     weight is present but never drawn: FRESH INSPIRATION
+#                     (an ordinary bonus level), a blessing and Drink Deeply
 #   mirror-human-*    the Mirrored Oasis summon card (real quest + real
 #   mirror-mutated-*  interaction) with the Human / Mutated description
 #   hud-*             the HUD: "Dune Sight: 1 / 3" + ONE short quest line in
@@ -409,36 +414,30 @@ func _chest_scene() -> void:
 	var lu: Node = arena.level_ups
 	var base: Vector3 = arena.player.global_position
 	var point := base + Vector3(2.0, 0.0, 0.0)
+	# CHANGED CONTRACT (package 2b, docs/SHARED_PROGRESSION.md): a chest built
+	# from the LEGACY Cistern spec no longer announces or offers Insight; its
+	# choice is an ordinary level-up (captures: chest-ordinary-*).
 	var chest := force_chest(arena, point, CISTERN_REWARD, "visual:cistern")
 	await frames(3)
 	var node: Node3D = arena.reward_chests.get_chest_node(chest)
 	var hint: Label3D = null
 	if node != null:
 		hint = node.get_node_or_null("Hint") as Label3D
-	check(hint != null and hint.visible and hint.text.contains(LocText.translate("Its level-up choice may offer +1 Insight")),
-		"chest: the world label announces the optional Insight choice")
+	check(hint != null and hint.visible and not hint.text.contains("Insight")
+		and not hint.text.contains(LocText.translate("Second Cure slot for this run")),
+		"chest: the world label announces neither Insight nor a run Cure slot")
 	arena.player.global_position = point + Vector3(0.0, 0.0, 1.2)
 	root.gui_release_focus()
 	var opened: bool = arena.reward_chests.try_open()
 	# REWARD PRESENTATION (flow change only): the chest's reveal first; its
-	# real Continue opens the same qualifying menu.
+	# real Continue opens the menu.
 	RevealFixture.settle(arena)
 	await frames(4)
-	if not require(opened and int(arena.flow_state) == FLOW_UPGRADE and bool(lu.offer_context.get("insight", false)),
-			"chest: the qualifying chest opened its real menu"):
+	if not require(opened and int(arena.flow_state) == FLOW_UPGRADE and not bool(lu.offer_context.get("insight", true)),
+			"chest: the legacy chest opened an ordinary real menu"):
 		return
-	# View fixture: the Insight card next to two ordinary cards under the SAME
-	# frozen qualifying context (the draw itself is covered by the regression).
-	var shown: Array[StringName] = [INSIGHT_CARD]
-	var upgrades: UpgradeState = arena.player.upgrades
-	for id in upgrades.get_offer_candidates(lu.offer_context):
-		if id != INSIGHT_CARD and shown.size() < 3:
-			shown.append(id)
-	lu.current_offer = shown
-	lu._present()
-	await frames(3)
 	var before := menu_facts(arena)
-	await sweep("chest-insight", _verify_chest.bind(arena))
+	await sweep("chest-ordinary", _verify_chest.bind(arena))
 	check(menu_facts(arena) == before, "chest: captures never chose, rerolled or spent anything")
 	await leave()
 	completed_sections.append("chest")
@@ -448,25 +447,25 @@ func _verify_chest(label: String, arena: Node) -> void:
 	# Exactly TEN checks.
 	var menu: Control = arena.upgrade_menu
 	assert_modal(label, menu.get_panel(), menu.choices, 3)
-	var view: Dictionary = menu.get_card_view(0)
-	check(bool(view.get("insight", false)) and bool(view.get("enabled", false)),
-		"%s: the Insight card is shown and selectable" % label)
-	check(String(view.get("rank", "")) == LocText.tr_format("Insight rank: {rank}/{max}", {"rank": 1, "max": 3}),
-		"%s: its rank is the SEPARATE Insight rank (%s)" % [label, String(view.get("rank", ""))])
-	check(String(view.get("badge", "")) == LocText.translate("INSIGHT") and not String(view.get("title", "")).is_empty(),
-		"%s: INSIGHT badge and title" % label)
-	check(String(menu.get_header_text()).contains(LocText.translate(
-		"Reward chest choice: may also offer +1 Insight (separate from skills).")), "%s: the header explains the chest choice" % label)
-	var rows := rows_text(view)
-	check(rows.contains(LocText.translate("Takes this chest's level-up choice"))
-		and rows.contains(LocText.translate("Separate Insight rank: no skill slot, no combat stats")),
-		"%s: the card states its cost and that it is no skill" % label)
+	var no_insight := true
+	for index in range(3):
+		if bool(menu.get_card_view(index).get("insight", false)):
+			no_insight = false
+	check(no_insight and not arena.level_ups.current_offer.has(INSIGHT_CARD), "%s: no Insight card is shown" % label)
+	check(bool(menu.get_card_view(0).get("enabled", false)) and not String(menu.get_card_view(0).get("title", "")).is_empty(),
+		"%s: ordinary, selectable cards" % label)
+	check(not String(menu.get_header_text()).contains(LocText.translate(
+		"Reward chest choice: may also offer +1 Insight (separate from skills).")), "%s: no Insight chest line" % label)
+	check(not placeholder(String(menu.get_header_text())), "%s: the header has no placeholder" % label)
 
 
 # ------------------------------------------------------- oasis Insight card --
 
 func _oasis_scene() -> void:
-	var arena: Node = await new_arena(oasis_pool({&"sharpened_sight": 100.0, &"fresh_insight": 100.0, &"swift_sands": 100.0}))
+	# The legacy Sharpened Sight weight stays in this test pool on purpose (it
+	# must never be drawn); Drink Deeply fills the third card.
+	var arena: Node = await new_arena(oasis_pool({&"sharpened_sight": 100.0, &"fresh_insight": 100.0, &"swift_sands": 100.0,
+		&"drink": 100.0}))
 	if not composed(arena):
 		return
 	paused = true
@@ -480,7 +479,7 @@ func _oasis_scene() -> void:
 	if not require(opened, "oasis: the real oasis offer opened"):
 		paused = false
 		return
-	await sweep("oasis-insight", _verify_oasis.bind(arena))
+	await sweep("oasis-inspiration", _verify_oasis.bind(arena))
 	check(int(arena.oasis.claims) == 0 and arena.run_state.insight.get_rank() == 0
 		and arena.run_state.pending_level_ups == 0, "oasis: captures claimed nothing")
 	await leave()
@@ -489,19 +488,18 @@ func _oasis_scene() -> void:
 
 func _verify_oasis(label: String, arena: Node) -> void:
 	# Exactly NINE checks.
+	# CHANGED CONTRACT (package 2b): Sharpened Sight is removed (even with a
+	# weight in this test pool); Fresh Insight is shown as FRESH INSPIRATION.
 	var menu: Control = arena.oasis_menu
 	assert_modal(label, menu.get_panel(), menu.choices, 3)
 	var sharpened := card_view_by_id(menu.card_views, &"sharpened_sight")
 	var fresh := card_view_by_id(menu.card_views, &"fresh_insight")
-	check(String(sharpened.get("title", "")) == LocText.translate("SHARPENED SIGHT"),
-		"%s: SHARPENED SIGHT is offered (%s)" % [label, String(sharpened.get("title", ""))])
-	check(rows_text(sharpened).contains(LocText.tr_format("+1 Insight rank ({before} -> {after} of {max})",
-		{"before": 0, "after": 1, "max": 3})), "%s: it raises the Insight rank 0 -> 1 of 3" % label)
-	check(String(fresh.get("title", "")) == LocText.translate("FRESH INSIGHT")
-		and rows_text(fresh).contains(LocText.translate("+1 level now, with a normal upgrade choice")),
-		"%s: FRESH INSIGHT stays an ordinary bonus level" % label)
-	check(String(sharpened.get("title", "")) != String(fresh.get("title", "")) and not String(menu.heading.text).is_empty(),
-		"%s: the two cards are clearly distinct; the heading is shown" % label)
+	check(sharpened.is_empty(), "%s: SHARPENED SIGHT is never offered" % label)
+	check(String(fresh.get("title", "")) == LocText.translate("FRESH INSPIRATION"),
+		"%s: the bonus level is titled FRESH INSPIRATION (%s)" % [label, String(fresh.get("title", ""))])
+	check(rows_text(fresh).contains(LocText.translate("+1 level now, with a normal upgrade choice")),
+		"%s: FRESH INSPIRATION stays an ordinary bonus level" % label)
+	check(not String(menu.heading.text).is_empty(), "%s: the heading is shown" % label)
 
 
 # ----------------------------------------------------- mirror human/mutated --
@@ -526,8 +524,9 @@ func _mirror_scenes() -> void:
 	if not composed(arena):
 		return
 	var state: RunState = arena.run_state
-	for index in range(3):
-		state.insight.grant_rank(InsightState.SOURCE_OASIS)
+	# CHANGED CONTRACT (package 2b): the gated fixture path stands in for the
+	# permanent shared Insight 3 (no live grant source exists any more).
+	state.insight.set_rank(3)
 	var reached: String = InsightQuestDriver.reach(arena, &"thirsting_saint", root)
 	if not require(reached.is_empty(), "mirror: the real quest revealed the Mirrored Oasis " + reached):
 		return
@@ -576,7 +575,7 @@ func _hud_scene() -> void:
 	if not composed(arena):
 		return
 	var state: RunState = arena.run_state
-	state.insight.grant_rank(InsightState.SOURCE_OASIS)
+	state.insight.set_rank(1)
 	var upgrades: UpgradeState = arena.player.upgrades
 	var eligible := upgrades.get_eligible_ids()
 	if not eligible.is_empty():
@@ -628,7 +627,7 @@ func _world_scenes() -> void:
 	var state: RunState = arena.run_state
 	var quest: InsightQuestState = state.insight.quest
 	var field: Node = arena.discovery.field
-	state.insight.grant_rank(InsightState.SOURCE_OASIS)
+	state.insight.set_rank(1)
 	advance(arena, 16)
 	# Three directional trace segments.
 	var traces: Array[StringName] = [&"trace_1", &"trace_2", &"trace_3"]
@@ -658,7 +657,7 @@ func _world_scenes() -> void:
 	await frames(2)
 	_verify_locked("cache-locked", arena, &"memory_cache", 2)
 	await capture("cache-locked")
-	state.insight.grant_rank(InsightState.SOURCE_OASIS)
+	state.insight.set_rank(2)
 	await advance_settled(arena, 16)
 	var cache_point: Variant = quest.get_placement(&"memory_cache")
 	if not require(cache_point is Vector3, "gates: Insight 2 reveals the cache"):
@@ -677,7 +676,7 @@ func _world_scenes() -> void:
 	await frames(2)
 	_verify_locked("shrine-locked", arena, &"echo_shrine", 3)
 	await capture("shrine-locked")
-	state.insight.grant_rank(InsightState.SOURCE_OASIS)
+	state.insight.set_rank(3)
 	await advance_settled(arena, 16)
 	var shrine_point: Variant = quest.get_placement(&"echo_shrine")
 	if not require(shrine_point is Vector3, "gates: Insight 3 reveals the shrine"):

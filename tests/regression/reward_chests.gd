@@ -37,13 +37,15 @@ extends SceneTree
 #   bosses       scheduled boss: kill XP/achievement/kill facts at defeat,
 #                Cure moved into one chest, replayed callbacks and deletion
 #                reserve nothing. INSIGHT REWORK expected-delta: the regular
-#                Endless boss chest also owes ONE qualifying (boss_chest)
-#                bonus level, paid once on opening into the real menu
+#                Endless boss chest also owes ONE (boss_chest) bonus level,
+#                paid once on opening into the real menu (CHANGED CONTRACT,
+#                package 2b: never Insight-qualifying)
 #   Cistern      clear facts immediate, chest placed inside the room while
 #                the 30/60/120/240 pressure keeps running, return caption and
-#                one approach hint, slot-before-Cure on a full pouch, travel
+#                one approach hint, a full 1/1 pouch keeps its normal ground
+#                overflow (CHANGED CONTRACT, package 2b: no run slot), travel
 #                keeps/hides chests, leaving without opening pays nothing,
-#                Restart resets the run-only slot and every chest
+#                Restart resets every chest
 #   Survival     Timed Survival reserves no chest before its events (the
 #                Patch 2 finale and obelisk chests are covered by
 #                tests/regression/timed_survival_events.gd)
@@ -401,8 +403,11 @@ func _test_overflow_conservation() -> void:
 		{"levels": 1, "cures": 1, "cure_slot": true, "cure_source": CureEconomyModel.SOURCE_CHALLENGE})
 	bundle.mark_placed(cistern, Vector3.ZERO)
 	var single := bundle.begin_open(cistern)
-	check(bool(single.cure_slot) and int(single.levels) == 1 and int(single.cures) == 1 and not bool(single.remaining)
-		and int(single.cure_sources[CureEconomyModel.SOURCE_CHALLENGE]) == 1, "a shipped bundle is paid by one opening")
+	# CHANGED CONTRACT (package 2b, docs/SHARED_PROGRESSION.md): a legacy
+	# Cistern spec's run-slot flag is dropped; the slot is never paid.
+	check(not bool(single.cure_slot) and int(single.levels) == 1 and int(single.cures) == 1 and not bool(single.remaining)
+		and int(single.cure_sources[CureEconomyModel.SOURCE_CHALLENGE]) == 1 and int(bundle.legacy_slots_dropped) == 1,
+		"a shipped bundle is paid by one opening (the legacy slot flag is dropped)")
 
 
 # --------------------------------------------------------------- lifecycle --
@@ -596,7 +601,12 @@ func _test_label_layout() -> void:
 	var viewport: SubViewport = prompt.get_node("PromptViewport")
 	var camera: Camera3D = arena.camera
 	var screen: Rect2 = root.get_visible_rect()
-	var cases := [[single, 2], [bundle, 4]]
+	# CHANGED CONTRACT (package 2b): the legacy bundle's run-slot flag is
+	# dropped at reservation, so its label is title + level + Cure = THREE
+	# lines (formerly four with the retired slot line).
+	check(not bool(chests.model.reward_of(bundle).get("cure_slot", true)),
+		"the layout bundle owes no retired Cure slot (no slot line is rendered)")
+	var cases := [[single, 2], [bundle, 3]]
 	var heights := {}
 	for entry: Array in cases:
 		var id: int = entry[0]
@@ -642,7 +652,7 @@ func _test_label_layout() -> void:
 				check(screen.has_point(top) and screen.has_point(left) and screen.has_point(far_right),
 					"%s: the whole label stays on screen" % tag)
 				heights[lines] = label_box.size.y
-	check(float(heights.get(4, 0.0)) > float(heights.get(2, 0.0)), "more content lines grow the label (upwards, away from the prompt)")
+	check(float(heights.get(3, 0.0)) > float(heights.get(2, 0.0)), "more content lines grow the label (upwards, away from the prompt)")
 	gl.set_locale_now("en")
 	gi.reset_settings()
 	await frames(2)
@@ -1203,8 +1213,10 @@ func _test_scheduled_boss_migration() -> void:
 	var owed: Dictionary = chests.model.reward_of(boss_chest)
 	check(int(owed.get("levels", 0)) == 1 and int(owed.get("cures", 0)) == 1 and not bool(owed.get("cure_slot", true)),
 		"the boss chest owes exactly 1 bonus level + the existing boss Cure (%s)" % str(owed))
-	check(chests.model.provenance_of(boss_chest) == [{"source": &"boss_chest", "insight": true, "count": 1}],
-		"its one level is the versioned qualifying boss_chest choice")
+	# CHANGED CONTRACT (package 2b): that level is an ORDINARY boss_chest
+	# choice (Insight is the permanent shared node).
+	check(chests.model.provenance_of(boss_chest) == [{"source": &"boss_chest", "insight": false, "count": 1}],
+		"its one level is the versioned (unqualified) boss_chest choice")
 	var level_at_kill: int = arena.run_state.level
 	var pending_at_kill: int = arena.run_state.pending_level_ups
 	check(arena.run_state.qualifying_choices() == 0, "nothing is queued at the kill (paid only on opening)")
@@ -1236,9 +1248,9 @@ func _test_scheduled_boss_migration() -> void:
 	# INSIGHT REWORK expected-delta: + exactly one bonus level (the XP bar is
 	# filled once) queued as ONE qualifying boss_chest choice.
 	check(arena.run_state.level == level_before_open + 1 and arena.run_state.total_xp == total_before_open + earned_expected
-		and arena.run_state.pending_level_ups == 1 and arena.run_state.qualifying_choices() == 1
+		and arena.run_state.pending_level_ups == 1 and arena.run_state.qualifying_choices() == 0
 		and String(arena.run_state.peek_choice().get("source", "")) == "boss_chest",
-		"opening also pays exactly one qualifying bonus level (+%d XP)" % earned_expected)
+		"opening also pays exactly one ordinary bonus level (+%d XP)" % earned_expected)
 	check(not chests.try_open() and state_of(arena, boss_chest) == RewardChestModel.State.OPENED
 		and arena.run_state.pending_level_ups == 1 and arena.run_state.cures == cures_before + 1,
 		"the opened boss chest never pays again (exact-once reopening guard)")
@@ -1247,15 +1259,15 @@ func _test_scheduled_boss_migration() -> void:
 	check(RevealFixture.text(arena).contains("BOSS REWARD") and RevealFixture.text(arena).contains("+1 Level"),
 		"the reveal shows the boss chest's actual level and Cure")
 	await frames(3)
-	check(int(arena.flow_state) == FLOW_UPGRADE and bool(arena.level_ups.offer_context.get("insight", false))
+	check(int(arena.flow_state) == FLOW_UPGRADE and not bool(arena.level_ups.offer_context.get("insight", true))
 		and String(arena.level_ups.offer_context.get("source", "")) == "boss_chest"
 		and int(arena.level_ups.offer_context.get("serial", -1)) == serial_before,
-		"the real three-card menu opens for that one versioned qualifying choice")
+		"the real three-card menu opens for that one versioned choice")
 	var insight_cards := 0
 	for id: StringName in arena.level_ups.current_offer:
 		if id == &"dune_sight":
 			insight_cards += 1
-	check(insight_cards <= 1 and arena.level_ups.current_offer.size() <= 3, "at most one Insight card among up to three")
+	check(insight_cards == 0 and arena.level_ups.current_offer.size() <= 3, "no Insight card among up to three")
 	chests.advance(1.0)
 	await resolve_modals(arena)
 	check(arena.run_state.pending_level_ups == 0 and arena.run_state.qualifying_choices() == 0
@@ -1356,9 +1368,13 @@ func _test_cistern_open_and_return() -> void:
 	paused = false
 	root.gui_release_focus()
 	var level_before: int = arena.run_state.level
+	var ground_before: int = arena.cures.live_pickups().size()
 	check(chests.try_open(), "the chest opens amid the pressure")
-	check(arena.run_state.get_capacity() == 2 and arena.run_state.cures == 2,
-		"the slot opens BEFORE the Cure, so a full 1/1 pouch stores it (2/2)")
+	# CHANGED CONTRACT (package 2b): no run slot any more; a full 1/1 pouch
+	# keeps the normal overflow (the chest's Cure waits on the ground).
+	check(arena.run_state.get_capacity() == 1 and arena.run_state.cures == 1
+		and arena.cures.live_pickups().size() == ground_before + 1,
+		"no slot: a full 1/1 pouch leaves the chest's Cure on the ground")
 	check(arena.run_state.level == level_before + 1, "one bonus level")
 	check(arena.sealed_portal_caption() == "", "the caption clears once the chest is open")
 	for enemy in arena.enemies.get_children():
@@ -1368,8 +1384,8 @@ func _test_cistern_open_and_return() -> void:
 	var cures_now: int = arena.run_state.cures
 	check(bool(arena.travel.debug_travel_now(true)), "return to the surface")
 	await frames(8)
-	check(arena.get_area_id() == &"surface" and arena.run_state.get_capacity() == 2 and arena.run_state.cures == cures_now
-		and chests.model.reserved_count == 2, "travel keeps the slot and pays nothing again")
+	check(arena.get_area_id() == &"surface" and arena.run_state.get_capacity() == 1 and arena.run_state.cures == cures_now
+		and chests.model.reserved_count == 2, "travel keeps the pouch and pays nothing again")
 	check(arena.areas.model.home_portal_retired, "the portal retires on the actual return")
 	check(chests.get_chest_node(surface_chest).visible and chests.unopened_in_current_area() == 1
 		and int(chests.model.reward_of(surface_chest).cures) == 1, "the surface chest is back with exactly its remainder")

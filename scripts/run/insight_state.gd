@@ -6,14 +6,19 @@ extends RefCounted
 # Discovery content explicitly calls try_discover() at its claim boundary;
 # acquiring a rank never silently grants loot or spawns an enemy.
 #
-# INSIGHT RANK (Insight Rework): a separate per-run rank 0..3, OUTSIDE the
-# five combat skill slots and the three mutation slots. It is NOT an
-# UpgradeState rank: the stable card id dune_sight only names the choice.
-# Gameplay raises it ONLY through grant_rank(source) with an explicit
-# qualifying source (GRANT_SOURCES): a qualifying queued chest choice
-# (LevelUpController) or the Oasis +1 Insight card. set_rank() remains for
-# snapshot restore and explicitly gated debug fixtures. Restart creates a
-# new RunState and therefore rank 0 and a fresh quest; nothing is permanent.
+# INSIGHT RANK: a separate perception rank 0..3, OUTSIDE the five combat
+# skill slots and the three mutation slots. It is NOT an UpgradeState rank.
+# CHANGED CONTRACT (package 2b, docs/SHARED_PROGRESSION.md): Insight is the
+# PERMANENT shared node shared.insight. The Arena binds the rank its frozen
+# SkillTreeBuild captured ONCE at run start (bind_permanent_rank). No
+# gameplay source raises it any more: GRANT_SOURCES is EMPTY, so
+# grant_rank() always refuses (the retired chest Insight choice and the
+# retired Oasis Sharpened Sight fail closed). restore_snapshot() NEVER
+# changes the rank: an old snapshot's per-run rank is not a right and can
+# neither raise nor lower the frozen entitlement. set_rank() remains ONLY for
+# explicitly gated debug fixtures. Restart creates a new RunState that binds
+# the then-current permanent rank and a fresh, EMPTY quest ledger: owning
+# Insight 3 never pre-completes a station or summons anything.
 #
 # QUEST: `quest` (InsightQuestState) is the connected exploration quest of
 # this run (Lost Tracks -> Memory Cache -> Echo Shrine -> Mirrored Oasis).
@@ -23,10 +28,11 @@ signal changed
 
 const MAX_RANK := 3
 const SNAPSHOT_VERSION := 2
-# Producer sources allowed to raise the rank (see INSIGHT RANK).
+# The retired producer sources (kept as names so stale callers fail closed;
+# see INSIGHT RANK). GRANT_SOURCES is empty: nothing raises the rank live.
 const SOURCE_CHEST_CHOICE := &"chest_choice"
 const SOURCE_OASIS := &"oasis"
-const GRANT_SOURCES: Array[StringName] = [SOURCE_CHEST_CHOICE, SOURCE_OASIS]
+const GRANT_SOURCES: Array[StringName] = []
 const MAX_DISCOVERIES := 256
 const CAPABILITIES := {&"traces": 1, &"memories": 2, &"veiled_encounters": 3}
 const IDENTITIES := [&"any", &"human", &"mutated"]
@@ -53,10 +59,36 @@ var quest := InsightQuestState.new()
 # Diagnostics: accepted / refused grant_rank() calls per run.
 var rank_grants: int = 0
 var rank_grant_refusals: int = 0
+# The frozen permanent entitlement of this run (see INSIGHT RANK).
+var _permanent_rank := 0
+var _permanent_bound := false
+# Diagnostics: snapshot ranks that restore_snapshot() ignored.
+var snapshot_ranks_ignored: int = 0
 
 
 func get_rank() -> int:
 	return _rank
+
+
+func bind_permanent_rank(value: int) -> bool:
+	# ONCE per run (the Arena, from its frozen SkillTreeBuild); a second bind
+	# is refused and changes nothing.
+	if _permanent_bound:
+		return false
+	_permanent_bound = true
+	_permanent_rank = clampi(value, 0, MAX_RANK)
+	if _rank != _permanent_rank:
+		_rank = _permanent_rank
+		changed.emit()
+	return true
+
+
+func get_permanent_rank() -> int:
+	return _permanent_rank
+
+
+func is_permanent_bound() -> bool:
+	return _permanent_bound
 
 
 func can_grant_rank() -> bool:
@@ -200,14 +232,15 @@ func restore_snapshot(data: Dictionary) -> bool:
 	# fall back to safe values; no unbounded list is processed or retained.
 	# Version 1 (before the Insight Rework) has no quest block: the quest is
 	# adapted from its ledger (InsightQuestState.adapt_legacy_ledger).
+	# CHANGED CONTRACT (package 2b): the snapshot's "rank" is IGNORED; the
+	# live (frozen permanent) rank stays exactly as it is.
 	if not is_supported_version(data):
 		return false
 	var version := int(data.get("version", 1))
 	var raw_quest: Variant = data.get("quest", {})
 	var raw: Variant = data.get("rank", 0)
-	var restored_rank := 0
-	if (raw is int or raw is float) and is_finite(float(raw)):
-		restored_rank = int(clampf(float(raw), 0.0, float(MAX_RANK)))
+	if (raw is int or raw is float) and is_finite(float(raw)) and int(clampf(float(raw), 0.0, float(MAX_RANK))) != _rank:
+		snapshot_ranks_ignored += 1
 	var restored: Dictionary = {}
 	var ids: Variant = data.get("discoveries", [])
 	if ids is Array or ids is PackedStringArray:
@@ -217,7 +250,6 @@ func restore_snapshot(data: Dictionary) -> bool:
 				var id := StringName(value)
 				if _valid_id(id):
 					restored[id] = true
-	_rank = restored_rank
 	_discoveries = restored
 	# Transient holds never survive a restore (see RESERVED SLOTS).
 	_reserved = 0

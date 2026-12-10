@@ -63,6 +63,19 @@ const MAX_RUN_BOSSES := 10000
 
 const WATERMARK_KEY := "economy"
 
+# CISTERN CHEST CURRENCY (package 2b, docs/SHARED_PROGRESSION.md): opening the
+# chest a VERIFIED Cistern trial clear reserved pays FIXED amounts once per
+# genuine encounter per run: COINS to the global wallet and POINTS whole
+# Skill Points to the run's FROZEN character. The amounts are constants here
+# and never read from a reward dictionary. It is a separate, dedicated claim
+# (credit_trial_reward): it never touches the kill / time / boss watermarks,
+# the P1 rates or the fractional point units, and lifetime telemetry
+# saturation never blocks it (only the spendable ceilings do, and then the
+# whole claim is refused unchanged: all-before or all-after).
+const TRIAL_CISTERN := &"cistern_trial"
+const TRIAL_COINS := {TRIAL_CISTERN: 100}
+const TRIAL_POINTS := {TRIAL_CISTERN: 2}
+
 
 static func credit(economy: Economy, character_id: StringName, kills: int, seconds: int, bosses: int) -> Dictionary:
 	# Credits the given NEW contributions once. Returns {"coins", "points"}
@@ -123,11 +136,56 @@ static func apply_runtime(economy: Economy, character_id: StringName, facts: Dic
 		or economy.units(character_id) != before_units
 
 
+static func can_credit_trial(economy: Economy, character_id: StringName, trial: StringName) -> bool:
+	# Pure: both fixed amounts fit the spendable ceilings (and the character map).
+	if economy == null or character_id == &"" or not TRIAL_COINS.has(trial) \
+			or not Economy.is_valid_key(String(character_id)):
+		return false
+	var coins := int(TRIAL_COINS[trial])
+	var points := int(TRIAL_POINTS[trial])
+	if economy.coins > Economy.MAX_VALUE - coins:
+		return false
+	if not economy.characters.has(String(character_id)) and economy.characters.size() >= Economy.MAX_CHARACTERS:
+		return false
+	return economy.points(character_id) <= Economy.MAX_VALUE - points
+
+
+static func credit_trial_reward(economy: Economy, character_id: StringName, trial: StringName,
+		watermark: Dictionary) -> Dictionary:
+	# See CISTERN CHEST CURRENCY. Validate-then-apply; {"ok", "coins",
+	# "points"} with the amounts ACTUALLY credited (0 / 0 when refused). The
+	# run receipt (watermark) records them beside, never inside, the
+	# kill / time / boss watermarks.
+	var result := {"ok": false, "coins": 0, "points": 0}
+	if not can_credit_trial(economy, character_id, trial):
+		return result
+	var units_before := economy.units(character_id)
+	var coins := economy.credit_coins(int(TRIAL_COINS[trial]))
+	# Whole points through the unit path: units_before + n x POINT_UNITS keeps
+	# the fractional remainder exactly as it was.
+	var points := economy.credit_units(character_id, int(TRIAL_POINTS[trial]) * POINT_UNITS)
+	if economy.units(character_id) != units_before:
+		push_warning("MetaEconomyRules: the trial credit changed a fractional remainder.")
+	var mark: Dictionary = watermark.get(WATERMARK_KEY, {})
+	mark["coins"] = int(mark.get("coins", 0)) + coins
+	mark["points"] = int(mark.get("points", 0)) + points
+	mark["trial_coins"] = int(mark.get("trial_coins", 0)) + coins
+	mark["trial_points"] = int(mark.get("trial_points", 0)) + points
+	watermark[WATERMARK_KEY] = mark
+	result.ok = true
+	result.coins = coins
+	result.points = points
+	return result
+
+
 static func receipt(watermark: Dictionary) -> Dictionary:
-	# The run's settled facts and credited amounts (plain data).
+	# The run's settled facts and credited amounts (plain data). "coins" /
+	# "points" include the Cistern chest claim; "trial_coins" /
+	# "trial_points" name that part separately (result screen line).
 	var mark: Dictionary = watermark.get(WATERMARK_KEY, {})
 	return {"kills": int(mark.get("kills", 0)), "seconds": int(mark.get("seconds", 0)),
-		"bosses": int(mark.get("bosses", 0)), "coins": int(mark.get("coins", 0)), "points": int(mark.get("points", 0))}
+		"bosses": int(mark.get("bosses", 0)), "coins": int(mark.get("coins", 0)), "points": int(mark.get("points", 0)),
+		"trial_coins": int(mark.get("trial_coins", 0)), "trial_points": int(mark.get("trial_points", 0))}
 
 
 static func _bounded(value: Variant, maximum: int) -> int:

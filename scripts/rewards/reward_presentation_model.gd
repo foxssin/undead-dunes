@@ -10,8 +10,12 @@ extends RefCounted
 # CHEST SUMMARY (chest_view): one card per benefit the payout ACTUALLY
 # produced, read from RewardChestController's `opened` outcome. Nothing is
 # selectable and nothing is invented:
-#   slot      "Second Cure slot" (only when the slot was really unlocked)
+#   slot      RETIRED (package 2b): no chest grants a run Cure slot any more,
+#             so no slot card is ever built (a legacy outcome flag is ignored)
 #   levels    "+1 Level" / "+{count} Levels" with the XP the level filled
+#   currency  "+{coins} Coins, +{points} Skill Points" with the amounts the
+#             run ACTUALLY credited for a trial claim (the Cistern chest);
+#             nothing for a refused claim
 #   cures     one card per paid Cure with its REAL result: healed
 #             ("The Cure cleansed your infection"), stored ("Cure stored
 #             (n/capacity)") or full ("Cure pouch full (n/capacity) - the Cure
@@ -66,6 +70,9 @@ const ART_CARD_CURE_STORED := &"card.cure_stored"
 const ART_CARD_CURE_FULL := &"card.cure_full"
 const ART_CARD_CURE_SLOT := &"card.cure_slot"
 const ART_CARD_BLESSING := &"card.blessing"
+# Package 2b: the trial claim's currency card (an empty reserved art slot
+# until an artist assigns one, like every other card).
+const ART_CARD_CURRENCY := &"card.currency"
 
 const CUE_CHEST_OPEN := &"reward_chest_open"
 const CUE_REVEAL := &"reward_reveal"
@@ -107,9 +114,7 @@ static func chest_entry(chest_id: int, epoch: int, payout_index: int) -> Diction
 
 static func chest_cards(outcome: Dictionary) -> Array[Dictionary]:
 	var cards: Array[Dictionary] = []
-	if bool(outcome.get("slot", false)):
-		cards.append(_card(ART_CARD_CURE_SLOT, LocText.msg("Second Cure slot"),
-			[LocText.msg("Second Cure slot unlocked for this run")], TONE_GOOD))
+	# CHANGED CONTRACT (package 2b): no slot card (see CHEST SUMMARY).
 	var levels := int(outcome.get("levels", 0))
 	if levels > 0:
 		var lines: Array = []
@@ -133,6 +138,11 @@ static func chest_cards(outcome: Dictionary) -> Array[Dictionary]:
 		var card := _cure_card(raw_detail as Dictionary)
 		if not card.is_empty():
 			cards.append(card)
+	var coins := int(outcome.get("coins", 0))
+	var points := int(outcome.get("points", 0))
+	if coins > 0 or points > 0:
+		cards.append(_card(ART_CARD_CURRENCY, LocText.msg("Cistern Spoils"),
+			[LocText.msg("+{coins} Coins, +{points} Skill Points", {"coins": coins, "points": points})], TONE_GOOD))
 	var blessing: Variant = outcome.get("blessing_definition", null)
 	if blessing is BlessingDefinition:
 		cards.append(_blessing_card(blessing as BlessingDefinition, StringName(outcome.get("blessing_result", &"")),

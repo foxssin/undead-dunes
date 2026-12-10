@@ -209,7 +209,10 @@ func _mixed_scene() -> void:
 	var arena: Node = await new_arena()
 	var state: RunState = arena.run_state
 	var feet := feet_of(arena)
-	check(state.unlock_cistern_cure_slot() and state.get_capacity() == 2, "two free pouch slots")
+	# CHANGED CONTRACT (package 2b): the run Cistern slot is retired; explicit
+	# fixture on THIS run's private sanitized rules copy (2-slot pouch).
+	state.rules.cure_capacity = 2
+	check(state.get_capacity() == 2, "two free pouch slots")
 	place_shards(arena, 6.0, [0.4, 2.6, 4.4])
 	var ordinary: Node3D = arena.cures.spawn_cure(feet + Vector3(-4.5, 0.0, -2.0), false)
 	state.cures = state.get_capacity()

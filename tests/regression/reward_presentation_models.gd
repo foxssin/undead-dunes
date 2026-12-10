@@ -354,15 +354,20 @@ func _test_chest() -> void:
 	check(_card_text(legacy[0]) == "Cure\nCure stored", "an outcome without counts invents none")
 	var legacy_full := Model.chest_cards({"cures": [&"full"]})
 	check(_card_text(legacy_full[0]) == "Cure\nCure pouch full - the Cure was left on the ground", "legacy full without counts")
-	# The Cistern bundle: slot first, then level, then the Cure (2/2 after the slot).
+	# CHANGED CONTRACT (package 2b, docs/SHARED_PROGRESSION.md): the Cistern
+	# chest no longer grants a run Cure slot; it pays level, Cure and the
+	# actually credited trial currency. A legacy "slot" outcome flag renders
+	# no slot card.
 	var bundle := Model.chest_cards({"slot": true, "levels": 1, "xp": 20,
-		"cure_details": [{"result": &"stored", "cures": 2, "capacity": 2}]})
-	check(bundle.size() == 3, "slot + level + Cure: three cards")
-	check(StringName(bundle[0].art_key) == Model.ART_CARD_CURE_SLOT and _card_text(bundle[0])
-		== "Second Cure slot\nSecond Cure slot unlocked for this run", "the second Cure slot card")
-	check(StringName(bundle[1].art_key) == Model.ART_CARD_LEVEL and _card_text(bundle[2]) == "Cure\nCure stored (2/2)",
-		"order: slot, level, Cure (2/2)")
-	check(not _cards_text(Model.chest_cards({"levels": 1})).contains("slot"), "no slot card unless it was unlocked")
+		"cure_details": [{"result": &"stored", "cures": 2, "capacity": 2}], "coins": 100, "points": 2})
+	check(bundle.size() == 3, "level + Cure + currency: three cards (no slot card)")
+	check(StringName(bundle[0].art_key) == Model.ART_CARD_LEVEL and _card_text(bundle[1]) == "Cure\nCure stored (2/2)",
+		"order: level, Cure (2/2)")
+	check(StringName(bundle[2].art_key) == Model.ART_CARD_CURRENCY
+		and _card_text(bundle[2]) == "Cistern Spoils\n+100 Coins, +2 Skill Points", "the actually credited currency card")
+	check(not _cards_text(Model.chest_cards({"levels": 1})).contains("slot")
+		and not _cards_text(Model.chest_cards({"levels": 1, "coins": 0, "points": 0})).contains("Coins"),
+		"no slot card ever; no currency card without an actual credit")
 	# Blessings.
 	var swift: BlessingDefinition = load("res://data/blessings/swift_sands.tres")
 	var fury: BlessingDefinition = load("res://data/blessings/suns_fury.tres")

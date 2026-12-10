@@ -4,9 +4,10 @@ extends Resource
 # ---------------------------------------------------------------------------
 # OasisRewardRules: tuning of the OASIS REWARD POOL.
 #
-# THE POOL (twelve independently selectable options; stable option ids)
+# THE POOL (eleven independently selectable options since package 2b;
+# stable option ids)
 # A finished drinking channel opens a paused modal with exactly three
-# DISTINCT, AVAILABLE options drawn from twelve (see OasisRewardModel):
+# DISTINCT, AVAILABLE options drawn from eleven (see OasisRewardModel):
 #   INSTANT (applied at the claim; never touch the blessing slot)
 #     drink             infected: heal (real recovery, immunity max(current,
 #                       drink_immunity_seconds)); healthy: +1 stored Cure if
@@ -15,19 +16,21 @@ extends Resource
 #                       max(supplies_min_xp, floor(supplies_xp_fraction x the
 #                       FULL requirement of the current level)), frozen when
 #                       the offer is created
-#     fresh_insight     exactly one bonus level (RunState.grant_bonus_level)
+#     fresh_insight     exactly one bonus level (RunState.grant_bonus_level);
+#                       shown as "Fresh Inspiration" (package 2b): it is an
+#                       ordinary level, never perception. Stable id unchanged
 #     resonant_water    the existing Resonance effect (7 m radius for shards,
 #                       usable Cures and other glands for
 #                       ResonanceGlandModel.BUFF_SECONDS), refreshed
 #     cleansing_spring  heal an active infection (normal Cure immunity) AND
 #                       one physical Cure on the ground at the oasis
 #     offering          one stored Cure -> one bonus level
-#     sharpened_sight   +1 INSIGHT RANK (Insight Rework; InsightState
-#                       .grant_rank(SOURCE_OASIS)), separate from skills and
-#                       levels; never offered at Insight 3. A rare exploration
-#                       gift with the same default weight as Fresh Insight
-#                       (RARE_WEIGHT 25); no older weight was changed. Fresh
-#                       Insight stays an ordinary bonus level.
+#     (sharpened_sight  REMOVED in package 2b: Insight is the permanent
+#                       shared node now. The id is listed in REMOVED_OPTIONS:
+#                       never in the pool, never drawn, a stale / legacy
+#                       claim for it is refused; a "sharpened_sight" weight
+#                       in data is ignored. Every draw still offers three
+#                       distinct valid cards from the remaining pool.)
 #   BLESSINGS (the ONE shared blessing slot; ids = `blessings` ids)
 #     swift_sands (Flowing Sands), suns_fury, desert_hunter, steady_pulse,
 #     oasis_ward, buried_talisman
@@ -53,12 +56,13 @@ const OPTION_FRESH_INSIGHT := &"fresh_insight"
 const OPTION_RESONANT_WATER := &"resonant_water"
 const OPTION_CLEANSING_SPRING := &"cleansing_spring"
 const OPTION_OFFERING := &"offering"
+# Retired option id (package 2b): never part of the pool (see THE POOL).
 const OPTION_SHARPENED_SIGHT := &"sharpened_sight"
-# Instant options in their stable draw order (the Insight card is APPENDED,
-# so the older options keep their positions).
+const REMOVED_OPTIONS: Array[StringName] = [OPTION_SHARPENED_SIGHT]
+# Instant options in their stable draw order.
 const INSTANT_OPTIONS: Array[StringName] = [OPTION_DRINK, OPTION_SUPPLIES, OPTION_FRESH_INSIGHT,
-	OPTION_RESONANT_WATER, OPTION_CLEANSING_SPRING, OPTION_OFFERING, OPTION_SHARPENED_SIGHT]
-const RARE_OPTIONS: Array[StringName] = [OPTION_FRESH_INSIGHT, OPTION_CLEANSING_SPRING, OPTION_SHARPENED_SIGHT]
+	OPTION_RESONANT_WATER, OPTION_CLEANSING_SPRING, OPTION_OFFERING]
+const RARE_OPTIONS: Array[StringName] = [OPTION_FRESH_INSIGHT, OPTION_CLEANSING_SPRING]
 const DEFAULT_WEIGHT := 100.0
 const RARE_WEIGHT := 25.0
 const MAX_WEIGHT := 10000.0
@@ -90,7 +94,7 @@ func sanitized() -> OasisRewardRules:
 			continue
 		var clean := definition.sanitized()
 		# One option per id: a duplicate id would be two cards of one choice.
-		if seen.has(clean.id) or INSTANT_OPTIONS.has(clean.id):
+		if seen.has(clean.id) or INSTANT_OPTIONS.has(clean.id) or REMOVED_OPTIONS.has(clean.id):
 			continue
 		seen[clean.id] = true
 		pool.append(clean)

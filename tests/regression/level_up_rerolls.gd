@@ -50,6 +50,7 @@ extends SceneTree
 
 const CHARACTERS := preload("res://scripts/characters/character_catalog.gd")
 const RevealFixture := preload("res://tests/support/reward_reveal_fixture.gd")
+const SharedFixture := preload("res://tests/support/shared_progression_fixture.gd")
 const ARENA_SCENE := "res://scenes/run/arena.tscn"
 const TITLE_SCENE := "res://scenes/ui/menus/title_screen.tscn"
 const PERSISTED := ["user://input_settings.cfg", "user://locale_settings.cfg", "user://audio_settings.cfg",
@@ -113,6 +114,12 @@ func run() -> void:
 	gl.begin_debug_lease()
 	ga.debug_persistence_leases += 1
 	gp.begin_debug_lease()
+	# CHANGED CONTRACT (package 2b, docs/SHARED_PROGRESSION.md): rerolls are
+	# the shared node shared.rerolls; a fresh profile is locked. This suite
+	# keeps testing the three-reroll budget through an EXPLICIT owned fixture
+	# (the free retained right an imported pre-2b profile gets). Every budget,
+	# RNG, stale and input assertion below is unchanged.
+	check(SharedFixture.own_legacy_rerolls(gp), "fixture: the leased profile owns the shared reroll node")
 	gi.reset_settings()
 	gi._on_keyboard_mouse_activity()
 	gl.set_locale_now("en")

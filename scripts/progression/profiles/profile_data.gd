@@ -29,10 +29,18 @@ extends RefCounted
 # their PAID cost ledger, the Ultimate ownership retained from before the
 # trees, and the one-time snapshot marker. Paid tree Ultimates live only
 # there (never in `unlocks`), so a respec can remove them.
+#
+# SHARED PROGRESSION (profile schema 4; docs/SHARED_PROGRESSION.md):
+# `shared_progression` is the typed, bounded section of the global nodes
+# (Cure pouch, packed Cure, Insight, level-up rerolls, planned passive
+# slots): per-rank paid ledgers with their payer, the free retained floors
+# recognised from older profiles and the one-time marker. Never stored in
+# the generic counters.
 # ---------------------------------------------------------------------------
 
 const Economy := preload("res://scripts/progression/profiles/profile_economy.gd")
 const SkillTrees := preload("res://scripts/progression/profiles/profile_skill_trees.gd")
+const SharedProgression := preload("res://scripts/progression/profiles/profile_shared_progression.gd")
 const MAX_VALUE := 1000000000
 const MAX_KEY_LENGTH := 64
 const MAX_COUNTERS := 128
@@ -56,6 +64,7 @@ var achievements: Dictionary = {}
 var unlocks: Dictionary = {}
 var economy: Economy = Economy.new()
 var skill_trees: SkillTrees = SkillTrees.new()
+var shared_progression: SharedProgression = SharedProgression.new()
 
 
 static func create(owner: ProfileOwner) -> ProfileData:
@@ -201,6 +210,7 @@ func duplicate_profile() -> ProfileData:
 	copy.unlocks = unlocks.duplicate(true)
 	copy.economy = economy.duplicate_economy()
 	copy.skill_trees = skill_trees.duplicate_section()
+	copy.shared_progression = shared_progression.duplicate_section()
 	return copy
 
 
@@ -210,7 +220,8 @@ func equals(other: ProfileData) -> bool:
 		and other.owner_account == owner_account and other.revision == revision \
 		and other.grant_sequence == grant_sequence and other.counters == counters \
 		and other.bests == bests and _sets_equal(other.sets) and other.achievements == achievements \
-		and other.unlocks == unlocks and economy.equals(other.economy) and skill_trees.equals(other.skill_trees)
+		and other.unlocks == unlocks and economy.equals(other.economy) and skill_trees.equals(other.skill_trees) \
+		and shared_progression.equals(other.shared_progression)
 
 
 func _sets_equal(other_sets: Dictionary) -> bool:
@@ -224,4 +235,5 @@ func _sets_equal(other_sets: Dictionary) -> bool:
 
 func is_empty_progress() -> bool:
 	return counters.is_empty() and bests.is_empty() and sets.is_empty() \
-		and achievements.is_empty() and unlocks.is_empty() and economy.is_empty() and skill_trees.is_empty()
+		and achievements.is_empty() and unlocks.is_empty() and economy.is_empty() and skill_trees.is_empty() \
+		and shared_progression.is_empty()

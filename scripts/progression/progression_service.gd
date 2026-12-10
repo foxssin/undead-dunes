@@ -137,8 +137,21 @@ const SkillTreeRules := preload("res://scripts/progression/skill_trees/skill_tre
 const SkillTreeCatalog := preload("res://scripts/progression/skill_trees/skill_tree_catalog.gd")
 const SKILL_TREE_READ_ONLY := &"read_only"
 const SKILL_TREE_RUN_ACTIVE := &"run_active"
+# SHARED PROGRESSION (package 2b, docs/SHARED_PROGRESSION.md): the GLOBAL
+# nodes (Cure pouch, packed Cure, Insight, level-up rerolls, planned passive
+# slots), owned once for all characters and paid with the Skill Points of
+# the character the player is viewing. Same GATE (read-only profile, any
+# ACTIVE run) and the same ACCEPTED-PENDING-SAVE contract as the trees.
+# purchase_shared_node / respec_shared are the only mutators; the shared
+# respec is SEPARATE from the per-character respec (which never touches the
+# shared nodes) and refunds every paid rank to its ORIGINAL payer.
+# capture_run_build() freezes the shared effects together with the spawned
+# character's 2a stats (SkillTreeBuild).
+const SharedRules := preload("res://scripts/progression/shared/shared_progression_rules.gd")
+const SharedCatalog := preload("res://scripts/progression/shared/shared_progression_catalog.gd")
 
 signal skill_tree_changed(character_id: StringName)
+signal shared_progression_changed
 
 var state: State = State.UNLOADED
 var load_status: int = -1
@@ -173,6 +186,11 @@ var notices_released: int = 0
 var skill_tree_mutations: int = 0
 var skill_tree_refusals: int = 0
 var skill_tree_unsaved: int = 0
+# Shared progression diagnostics (package 2b).
+var shared_mutations: int = 0
+var shared_refusals: int = 0
+var shared_unsaved: int = 0
+var trial_claims_paid: int = 0
 
 const RUNTIME_SAVE_SECONDS := 2.0
 var _runtime_save_remaining := -1.0
@@ -566,8 +584,35 @@ func _apply_run_fact(run: ProgressRun, kind: StringName, payload: Dictionary) ->
 			if changed:
 				_after_change()
 			return true
+		ProgressRun.KIND_TRIAL_CLAIM:
+			return _apply_trial_claim(run, payload)
 	rejected_facts += 1
 	return false
+
+
+func _apply_trial_claim(run: ProgressRun, payload: Dictionary) -> bool:
+	# CISTERN CHEST CURRENCY (MetaEconomyRules): ProgressRun already verified
+	# the clear, the chest identity and once-per-run; here the CURRENT, ACTIVE,
+	# untainted run is checked again and the FIXED amounts are credited to the
+	# run's FROZEN character in ONE in-memory step (Coins + points together),
+	# then saved like any accepted earned progress (accepted-pending-save: a
+	# failed write keeps it dirty and retries; a read-only profile keeps it in
+	# memory only, exactly like kill / time / boss income).
+	if run.is_tainted() or not run.is_active():
+		rejected_facts += 1
+		return false
+	var credited := EconomyRules.credit_trial_reward(profile.economy, run.character_id,
+		StringName(payload.get("trial", &"")), _runtime_watermark)
+	if not bool(credited.ok):
+		rejected_facts += 1
+		return false
+	payload["result"] = credited
+	run.economy_receipt = EconomyRules.receipt(_runtime_watermark)
+	trial_claims_paid += 1
+	dirty = true
+	profile_changed.emit()
+	_request_save()
+	return true
 
 
 func _settle_economy(run: ProgressRun, payload: Dictionary) -> bool:
@@ -765,8 +810,11 @@ func get_economy_view() -> Dictionary:
 
 func get_run_economy(run: ProgressRun) -> Dictionary:
 	# What the service credited for `run` (its receipt; zero when none).
+	# "coins" / "points" include a paid Cistern chest claim; "trial_coins" /
+	# "trial_points" name that part (package 2b).
 	var receipt: Dictionary = run.economy_receipt if run != null else {}
-	return {"coins": int(receipt.get("coins", 0)), "points": int(receipt.get("points", 0))}
+	return {"coins": int(receipt.get("coins", 0)), "points": int(receipt.get("points", 0)),
+		"trial_coins": int(receipt.get("trial_coins", 0)), "trial_points": int(receipt.get("trial_points", 0))}
 
 
 func get_ultimate_views(character_id: StringName) -> Array[Dictionary]:
@@ -860,10 +908,90 @@ func respec_skill_tree(character_id: StringName) -> Dictionary:
 
 func capture_run_build(character_id: StringName) -> RefCounted:
 	# THE run-start snapshot (Arena): an independent, immutable SkillTreeBuild
-	# of the spawned character's effective stat ranks. Later purchases or a
-	# respec never reach a run that already captured its build.
+	# of the spawned character's effective stat ranks AND the global shared
+	# effects (package 2b). Later purchases or a respec never reach a run
+	# that already captured its build.
 	ensure_loaded()
 	return SkillTreeRules.build_for(profile, character_id)
+
+
+# -------------------------------------------------------- shared progression --
+# See SHARED PROGRESSION in the header. Menus read plain views; only the two
+# action methods below change the profile.
+
+func get_shared_view(payer: StringName) -> Dictionary:
+	# Plain data for the shared page: the payer's spendable points, every
+	# shared node view (SharedProgressionRules.node_views), the shared respec
+	# preview, branch names, every character's points (refund targets) and
+	# the current gate. Texts are English source messages.
+	ensure_loaded()
+	var branches: Array[Dictionary] = []
+	for branch: Dictionary in SharedCatalog.BRANCHES:
+		branches.append({"id": branch["id"], "name": branch["name"]})
+	var wallets := {}
+	for character_id in SharedCatalog.characters():
+		wallets[character_id] = profile.economy.points(character_id)
+	return {"payer": payer, "points": profile.economy.points(payer), "wallets": wallets,
+		"spent": SharedRules.spent_total(profile), "purchasable_cost": SharedCatalog.purchasable_cost(),
+		"nodes": SharedRules.node_views(profile, payer), "respec": SharedRules.respec_preview(profile),
+		"branches": branches, "effects": SharedRules.effects(profile),
+		"block_reason": skill_tree_block_reason(), "save_failed": state == State.SAVE_FAILED}
+
+
+func preview_shared_respec() -> Dictionary:
+	ensure_loaded()
+	return SharedRules.respec_preview(profile)
+
+
+func get_shared_effects() -> Dictionary:
+	# The effects a run started NOW would freeze (menus; never a live run).
+	ensure_loaded()
+	return SharedRules.effects(profile)
+
+
+func purchase_shared_node(payer: StringName, node_id: StringName) -> Dictionary:
+	# One rank of one SHARED node, paid by `payer`. {"ok", "reason", "cost",
+	# "rank", "node", "payer", "saved"}; same GATE / CONTRACT as the trees.
+	var blocked := skill_tree_block_reason()
+	if blocked != &"":
+		shared_refusals += 1
+		return {"ok": false, "reason": blocked, "cost": 0, "rank": 0, "node": node_id, "payer": payer, "saved": false}
+	var result := SharedRules.purchase(profile, payer, node_id)
+	if not bool(result.ok):
+		shared_refusals += 1
+		result["saved"] = false
+		return result
+	result["saved"] = _commit_shared()
+	return result
+
+
+func respec_shared() -> Dictionary:
+	# The SEPARATE free full shared respec. {"ok", "reason", "refunds",
+	# "total", "nodes", "removed", "kept", "saved"}.
+	var blocked := skill_tree_block_reason()
+	if blocked != &"":
+		shared_refusals += 1
+		return {"ok": false, "reason": blocked, "refunds": {}, "total": 0, "nodes": [], "removed": {}, "kept": [],
+			"saved": false}
+	var result := SharedRules.respec(profile)
+	if not bool(result.ok):
+		shared_refusals += 1
+		result["saved"] = false
+		return result
+	result["saved"] = _commit_shared()
+	return result
+
+
+func _commit_shared() -> bool:
+	# ACCEPTED (see _commit_skill_tree): flush now; a failure keeps it dirty.
+	shared_mutations += 1
+	dirty = true
+	profile_changed.emit()
+	shared_progression_changed.emit()
+	var saved := flush_now()
+	if not saved:
+		shared_unsaved += 1
+	return saved
 
 
 func _commit_skill_tree(character_id: StringName) -> bool:
@@ -1024,6 +1152,8 @@ func snapshot() -> Dictionary:
 		"platform_skipped": platform_skipped, "ultimates_unlocked": ultimates_unlocked,
 		"economy_settlements": economy_settlements, "skill_tree_mutations": skill_tree_mutations,
 		"skill_tree_refusals": skill_tree_refusals, "skill_tree_unsaved": skill_tree_unsaved,
+		"shared_mutations": shared_mutations, "shared_refusals": shared_refusals, "shared_unsaved": shared_unsaved,
+		"trial_claims_paid": trial_claims_paid,
 		"rich_notices_routed": rich_notices_routed, "notices_released": notices_released,
 		"notice_presenter": has_notice_presenter(),
 		"active_run": _active_run.snapshot() if _active_run != null else {}}

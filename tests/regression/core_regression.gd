@@ -49,15 +49,42 @@ func run():
 	check(state.mutations.commit(state.mutations.offer_token(), picked), "first offered mutation accepted")
 	state.insight.set_rank(3)
 	state.insight.try_discover(&"coordinator.persist", 3)
+	# CHANGED CONTRACT (package 2b): Insight is the PERMANENT shared node; a
+	# snapshot's per-run rank is ignored on restore (it can neither raise nor
+	# lower the rank the run bound once at start). The restore fixture binds
+	# permanent rank 2, deliberately different from the snapshot's rank 3.
 	var restored := RunState.new()
+	check(restored.insight.bind_permanent_rank(2) and restored.insight.get_rank() == 2,
+		"permanent-rank restore fixture bound (rank 2)")
 	check(restored.restore_snapshot(state.to_snapshot()), "current snapshot")
 	check(restored.mutations.get_id() == picked and restored.mutations.due.size() == 2, "mutation pool restored")
 	check(restored.insight.has_discovered(&"coordinator.persist"), "ledger restored")
+	check(restored.insight.get_rank() == 2 and restored.insight.get_permanent_rank() == 2,
+		"current snapshot keeps the frozen permanent Insight rank (snapshot rank 3 ignored)")
 	for version in [1, 2, 3, 4]:
 		var legacy := state.to_snapshot()
 		legacy.version = version
 		check(restored.restore_snapshot(legacy), "legacy supported")
-		check(restored.insight.get_rank() == (3 if version >= 4 else 0), "legacy Insight compatibility")
+		check(restored.insight.get_rank() == 2 and restored.insight.is_permanent_bound(),
+			"legacy Insight compatibility: v%d keeps the frozen permanent rank" % version)
+		check(restored.insight.has_discovered(&"coordinator.persist") == (version >= 4),
+			"legacy Insight ledger: v%d restores the ledger only from version 4" % version)
+	# Neutral rank: a run bound to permanent rank 0 is never raised by a
+	# rank-3 snapshot (current or legacy v4); the ledger still restores.
+	var neutral := RunState.new()
+	check(neutral.insight.bind_permanent_rank(0) and neutral.insight.get_rank() == 0, "neutral restore fixture bound (rank 0)")
+	for version in [4, RunState.SNAPSHOT_VERSION]:
+		var ranked := state.to_snapshot()
+		ranked.version = version
+		check(neutral.restore_snapshot(ranked) and neutral.insight.get_rank() == 0
+			and neutral.insight.has_discovered(&"coordinator.persist"),
+			"neutral rank: a v%d snapshot with rank 3 grants no Insight" % version)
+	# A rank-0 snapshot never lowers a permanent rank 3 either.
+	var owned := RunState.new()
+	check(owned.insight.bind_permanent_rank(3), "owned restore fixture bound (rank 3)")
+	var unranked := state.to_snapshot()
+	(unranked.insight as Dictionary).rank = 0
+	check(owned.restore_snapshot(unranked) and owned.insight.get_rank() == 3, "a rank-0 snapshot never lowers the permanent rank")
 	check(Catalog.validate().is_empty(), "upgrade catalog")
 	for character in Characters.DEFINITIONS:
 		# INSIGHT REWORK (deliberate expected-delta): Dune Sight is in every

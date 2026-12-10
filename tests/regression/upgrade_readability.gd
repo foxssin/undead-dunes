@@ -705,14 +705,28 @@ func _check_insight_card_ranks() -> void:
 			and not texts(plain).is_empty() and String(texts(plain)[0]) == "Only from a boss or Cistern reward chest choice",
 			"%s: unqualified head -> disabled Insight card with its source rule (%s)" % [who, describe_text(plain)])
 		check(run_state.consume_level_up(), "%s: the unqualified head is consumed" % who)
+		# CHANGED CONTRACT (package 2b, docs/SHARED_PROGRESSION.md): Insight is
+		# the permanent shared node. A boss chest level that still asks for
+		# Insight eligibility queues an UNQUALIFIED head, the card stays
+		# disabled with its source rule and no chest-choice grant raises the
+		# rank. The card's presentation per rank is still verified below with
+		# an EXPLICIT presentation context (the rank set by the gated fixture
+		# path), so its readability contract is kept for the shipped data.
+		check(run_state.grant_bonus_level(RunState.CHOICE_SOURCE_BOSS_CHEST, true) > 0
+			and not bool(insight_context(run_state).insight) and run_state.qualifying_choices() == 0,
+			"%s: a legacy 'qualifying' boss chest level is queued UNQUALIFIED" % who)
+		check(not run_state.insight.grant_rank(InsightState.SOURCE_CHEST_CHOICE)
+			and not run_state.insight.grant_rank(InsightState.SOURCE_OASIS) and run_state.insight.get_rank() == 0,
+			"%s: the retired chest / Oasis grant sources raise nothing" % who)
+		check(run_state.consume_level_up(), "%s: that head is consumed" % who)
 		for insight_rank in range(InsightState.MAX_RANK + 1):
 			var label := "%s Insight rank %d" % [who, insight_rank]
-			check(run_state.grant_bonus_level(RunState.CHOICE_SOURCE_BOSS_CHEST, true) > 0,
-				"%s: a qualifying boss chest level is queued" % label)
+			run_state.insight.set_rank(insight_rank)
 			var context := insight_context(run_state)
-			check(bool(context.insight) and StringName(context.source) == RunState.CHOICE_SOURCE_BOSS_CHEST
-				and int(context.insight_rank) == insight_rank and run_state.insight.get_rank() == insight_rank,
-				"%s: qualifying context carries the separate rank" % label)
+			context["insight"] = true
+			check(StringName(context.source) == &"" and int(context.insight_rank) == insight_rank
+				and run_state.insight.get_rank() == insight_rank,
+				"%s: explicit presentation context carries the separate rank" % label)
 			var view := UpgradePresentation.describe(state, INSIGHT_CARD, context)
 			var primary := 0
 			for row: Dictionary in view.get("rows", []):
@@ -736,10 +750,9 @@ func _check_insight_card_ranks() -> void:
 				check(is_equal_approx(float(stage.get("before", NAN)), float(insight_rank))
 					and is_equal_approx(float(stage.get("after", NAN)), float(insight_rank + 1)),
 					"%s: the stage row's before/after are the real separate ranks" % label)
-				check(run_state.insight.grant_rank(InsightState.SOURCE_CHEST_CHOICE)
-					and run_state.insight.get_rank() == insight_rank + 1
-					and is_equal_approx(float(stage.get("after", NAN)), float(run_state.insight.get_rank())),
-					"%s: the real chest-choice grant reaches exactly the previewed rank" % label)
+				check(not run_state.insight.grant_rank(InsightState.SOURCE_CHEST_CHOICE)
+					and run_state.insight.get_rank() == insight_rank,
+					"%s: CHANGED CONTRACT: no chest-choice grant raises the rank any more" % label)
 			else:
 				check(not bool(view.get("enabled", true)) and String(view.get("rank", "")) == "MAX"
 					and StringName(view.get("reason", &"")) == UpgradeState.REASON_INSIGHT_MAXED
@@ -750,7 +763,6 @@ func _check_insight_card_ranks() -> void:
 				check(not run_state.insight.grant_rank(InsightState.SOURCE_CHEST_CHOICE)
 					and run_state.insight.get_rank() == InsightState.MAX_RANK,
 					"%s: no grant beyond the cap" % label)
-			check(run_state.consume_level_up(), "%s: the chest choice is consumed" % label)
 		check(state.ranks.is_empty() and state.get_selected_count() == 0 and state.stats == stats_before,
 			"%s: the Insight card never gave a combat rank, skill slot or stat change" % who)
 

@@ -3392,3 +3392,200 @@ msgstr "Die Erstattung passt nicht in dein Fertigkeitspunkte-Guthaben. Nichts wu
 
 msgid "This choice is not available. Nothing was changed."
 msgstr "Diese Auswahl ist nicht verfügbar. Nichts wurde geändert."
+
+# ------------------------------------------- Shared Progression (2b) --
+
+msgid "Supplies"
+msgstr "Vorräte"
+
+msgid "Perception"
+msgstr "Wahrnehmung"
+
+msgid "Training"
+msgstr "Training"
+
+msgid "Equipment"
+msgstr "Ausrüstung"
+
+msgid "Cure Pouch"
+msgstr "Heilmitteltasche"
+
+msgid "Every character can carry more Cures. Buying a rank never fills the pouch: Cures are still found in the desert."
+msgstr "Jede Figur kann mehr Heilmittel tragen. Ein gekaufter Rang füllt die Tasche nie auf: Heilmittel findest du weiterhin in der Wüste."
+
+msgid "Carry up to 1 Cure"
+msgstr "Trage bis zu 1 Heilmittel"
+
+msgid "Carry up to 2 Cures"
+msgstr "Trage bis zu 2 Heilmittel"
+
+msgid "Carry up to 3 Cures"
+msgstr "Trage bis zu 3 Heilmittel"
+
+msgid "Packed Cure"
+msgstr "Eingepacktes Heilmittel"
+
+msgid "Every new run of every character starts with exactly one carried Cure. It is packed, not found: it earns nothing and is not refilled during the run."
+msgstr "Jeder neue Lauf jeder Figur beginnt mit genau einem getragenen Heilmittel. Es ist eingepackt, nicht gefunden: Es bringt nichts ein und wird während des Laufs nicht nachgefüllt."
+
+msgid "Start a run without a Cure"
+msgstr "Lauf ohne Heilmittel beginnen"
+
+msgid "Start every run with 1 Cure"
+msgstr "Jeden Lauf mit 1 Heilmittel beginnen"
+
+msgid "Insight"
+msgstr "Einsicht"
+
+msgid "Permanent perception for every character. It reveals optional desert content in modes that have it; quest stations still have to be found and completed in each run."
+msgstr "Dauerhafte Wahrnehmung für jede Figur. Sie enthüllt optionale Wüsteninhalte in Modi, die sie haben; Queststationen müssen in jedem Lauf weiterhin gefunden und abgeschlossen werden."
+
+msgid "No Insight"
+msgstr "Keine Einsicht"
+
+msgid "Insight 1: see desert traces"
+msgstr "Einsicht 1: Wüstenspuren sehen"
+
+msgid "Insight 2: also see buried memories"
+msgstr "Einsicht 2: auch verschüttete Erinnerungen sehen"
+
+msgid "Insight 3: also see veiled encounters"
+msgstr "Einsicht 3: auch verborgene Begegnungen sehen"
+
+msgid "Level-up Rerolls"
+msgstr "Neuwürfe beim Stufenaufstieg"
+
+msgid "Every run gets three rerolls, shared by all level-up choices of that run. Mutation, oasis and discovery choices cannot be rerolled."
+msgstr "Jeder Lauf erhält drei Neuwürfe, die sich alle Stufenaufstiegs-Auswahlen dieses Laufs teilen. Mutations-, Oasen- und Entdeckungsauswahlen können nicht neu gewürfelt werden."
+
+msgid "No level-up rerolls"
+msgstr "Keine Neuwürfe beim Stufenaufstieg"
+
+msgid "3 level-up rerolls per run"
+msgstr "3 Neuwürfe beim Stufenaufstieg pro Lauf"
+
+msgid "Passive Slots"
+msgstr "Passivplätze"
+
+msgid "Planned: more slots for passive equipment. It cannot be bought until passive equipment exists in the game."
+msgstr "Geplant: mehr Plätze für passive Ausrüstung. Erst kaufbar, wenn es passive Ausrüstung im Spiel gibt."
+
+msgid "1 passive equipment slot"
+msgstr "1 Platz für passive Ausrüstung"
+
+msgid "2 passive equipment slots"
+msgstr "2 Plätze für passive Ausrüstung"
+
+msgid "3 passive equipment slots"
+msgstr "3 Plätze für passive Ausrüstung"
+
+msgid "{character} Tree"
+msgstr "Baum: {character}"
+
+msgid "Shared Skills (all characters)"
+msgstr "Gemeinsame Fertigkeiten (alle Figuren)"
+
+msgid "Shared Skills: owned once for all characters"
+msgstr "Gemeinsame Fertigkeiten: einmal für alle Figuren"
+
+msgid "{character} pays: {points} Skill Points"
+msgstr "{character} bezahlt: {points} Fertigkeitspunkte"
+
+msgid "Spent on shared skills: {spent} of {total}"
+msgstr "Für gemeinsame Fertigkeiten ausgegeben: {spent} von {total}"
+
+msgid "Shared Respec: return {refund} Skill Points to their payers"
+msgstr "Gemeinsam zurücksetzen: {refund} Fertigkeitspunkte an die Zahler zurück"
+
+msgid "Shared Respec: nothing to reset"
+msgstr "Gemeinsam zurücksetzen: nichts zurückzusetzen"
+
+msgid "Shared skills are not affected."
+msgstr "Gemeinsame Fertigkeiten bleiben unverändert."
+
+msgid "Reset all shared skills for free? Every paid rank goes back to the character who paid it ({total} Skill Points in total):"
+msgstr "Alle gemeinsamen Fertigkeiten kostenlos zurücksetzen? Jeder bezahlte Rang geht an die Figur zurück, die ihn bezahlt hat ({total} Fertigkeitspunkte insgesamt):"
+
+msgid "{character}: +{points} Skill Points"
+msgstr "{character}: +{points} Fertigkeitspunkte"
+
+msgid "{name} rank {rank}"
+msgstr "{name} Rang {rank}"
+
+msgid "Character skill trees, Ultimates and Coins are not affected."
+msgstr "Fertigkeitsbäume der Figuren, Ultimates und Münzen bleiben unverändert."
+
+msgid "Shared Respec"
+msgstr "Gemeinsam zurücksetzen"
+
+msgid "Reset shared skills"
+msgstr "Gemeinsame Fertigkeiten zurücksetzen"
+
+msgid "Shared skills reset: {refund} Skill Points returned to the characters who paid them."
+msgstr "Gemeinsame Fertigkeiten zurückgesetzt: {refund} Fertigkeitspunkte gingen an die Figuren zurück, die sie bezahlt haben."
+
+msgid "Bought {name} rank {rank} for {cost} Skill Points of {character}. It works for every character from your next run."
+msgstr "{name} Rang {rank} für {cost} Fertigkeitspunkte von {character} gekauft. Wirkt ab deinem nächsten Lauf für jede Figur."
+
+msgid "Planned: not available yet"
+msgstr "Geplant: noch nicht verfügbar"
+
+msgid "Later: {effect} ({cost} Skill Points). Needs passive equipment, which is not in the game yet."
+msgstr "Später: {effect} ({cost} Fertigkeitspunkte). Benötigt passive Ausrüstung, die es noch nicht im Spiel gibt."
+
+msgid "{rank} kept from earlier progress"
+msgstr "{rank} aus früherem Fortschritt behalten"
+
+msgid "Next: {effect} for {cost} Skill Points of {character} (has {points})"
+msgstr "Nächster Rang: {effect} für {cost} Fertigkeitspunkte von {character} (hat {points})"
+
+msgid "Next: {effect} for {cost} Skill Points of {character}"
+msgstr "Nächster Rang: {effect} für {cost} Fertigkeitspunkte von {character}"
+
+msgid "Shared skills work for every character. The character selected above pays with its own Skill Points. Changes apply from your next run."
+msgstr "Gemeinsame Fertigkeiten wirken für jede Figur. Die oben gewählte Figur bezahlt mit ihren eigenen Fertigkeitspunkten. Änderungen gelten ab deinem nächsten Lauf."
+
+msgid "{character} {points}"
+msgstr "{character} {points}"
+
+msgid "Paid by: {payers}."
+msgstr "Bezahlt von: {payers}."
+
+msgid "Rank {rank} is kept for free from your earlier progress and is never refunded."
+msgstr "Rang {rank} bleibt dir kostenlos aus früherem Fortschritt erhalten und wird nie erstattet."
+
+msgid "Not available yet: passive equipment comes in a later update. Nothing was changed."
+msgstr "Noch nicht verfügbar: Passive Ausrüstung kommt mit einem späteren Update. Nichts wurde geändert."
+
+msgid "No shared skill was bought, so there is nothing to reset."
+msgstr "Es wurde keine gemeinsame Fertigkeit gekauft, daher gibt es nichts zurückzusetzen."
+
+msgid "A refund does not fit a character's Skill Point balance. Nothing was changed."
+msgstr "Eine Erstattung passt nicht in das Fertigkeitspunkte-Guthaben einer Figur. Nichts wurde geändert."
+
+msgid "Reroll (locked)"
+msgstr "Neu würfeln (gesperrt)"
+
+msgid "Unlock level-up rerolls in the Shared Skill Tree."
+msgstr "Schalte Neuwürfe bei den gemeinsamen Fertigkeiten im Fertigkeitsbaum frei."
+
+msgid "Rerolls are locked: unlock them in the Shared Skill Tree."
+msgstr "Neuwürfe sind gesperrt: Schalte sie bei den gemeinsamen Fertigkeiten im Fertigkeitsbaum frei."
+
+msgid "+{coins} Coins, +{points} Skill Points"
+msgstr "+{coins} Münzen, +{points} Fertigkeitspunkte"
+
+msgid "Cistern Spoils"
+msgstr "Zisternenbeute"
+
+msgid "Cistern cleared! A reward chest appeared beside you."
+msgstr "Zisterne geschafft! Neben dir ist eine Belohnungstruhe erschienen."
+
+msgid "Including the Cistern chest: +{coins} Coins, +{points} Skill Points"
+msgstr "Davon aus der Zisternentruhe: +{coins} Münzen, +{points} Fertigkeitspunkte"
+
+msgid "FRESH INSPIRATION"
+msgstr "FRISCHE INSPIRATION"
+
+msgid "Fresh inspiration: +1 level"
+msgstr "Frische Inspiration: +1 Stufe"

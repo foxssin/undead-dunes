@@ -471,14 +471,17 @@ func _test_variants() -> void:
 	check(ledger(arena).pickups == before.pickups + 1 and ledger(arena).cures == before.cures, "exactly one ground pickup nearby")
 	Fixture.settle(arena)
 	check(int(arena.flow_state) == FLOW_PLAYING, "Continue -> PLAYING")
-	# Second slot + level + Cure on a full 1/1 pouch.
+	# CHANGED CONTRACT (package 2b, docs/SHARED_PROGRESSION.md): a LEGACY
+	# slot + level + Cure spec on a full 1/1 pouch: the slot flag is dropped,
+	# so the reveal shows the level and the ACTUAL full-pouch overflow only.
 	arena.reward_chests.advance(1.0)
 	force_chest(arena, Vector3(0.0, 0.0, 1.5), {"levels": 1, "cures": 1, "cure_slot": true, "cure_source": &"boss"}, "rp:slot")
 	before = ledger(arena)
 	text = _open_and_text(arena)
-	check(text.contains("Second Cure slot") and text.contains("Cure stored (2/2)") and text.contains("+1 Level"),
-		"slot first, so the Cure is stored 2/2, plus the level")
-	check(ledger(arena).capacity == 2 and ledger(arena).cures == 2, "the real pouch: 2/2")
+	check(not text.contains("Second Cure slot") and text.contains("Cure pouch full (1/1) - the Cure was left on the ground")
+		and text.contains("+1 Level"), "no slot card: the level plus the actual full-pouch outcome")
+	check(ledger(arena).capacity == 1 and ledger(arena).cures == 1 and ledger(arena).pickups == before.pickups + 1,
+		"the real pouch stays 1/1; the Cure waits on the ground")
 	Fixture.settle(arena)
 	await resolve_modals(arena)
 	# Blessings: gained, replaced, refreshed.

@@ -698,7 +698,11 @@ func _test_rescue_and_reward() -> void:
 func _test_eligibility_loss() -> void:
 	var arena: Node = await new_arena()
 	var state: RunState = arena.run_state
-	check(state.unlock_cistern_cure_slot() and state.get_capacity() == 2, "a second pouch slot (the run's Cistern slot)")
+	# CHANGED CONTRACT (package 2b): the run Cistern slot is retired; this
+	# fixture gives THIS run's private sanitized rules copy a 2-slot pouch
+	# (never the shared resource; the shared pouch node is bound at run start).
+	state.rules.cure_capacity = 2
+	check(not state.unlock_cistern_cure_slot() and state.get_capacity() == 2, "a second pouch slot (explicit run fixture)")
 	var a := cure_at(arena, Vector3(4.0, 0.0, 0.0))
 	var b := cure_at(arena, Vector3(-4.0, 0.0, 0.0))
 	var c := cure_at(arena, Vector3(0.0, 0.0, 4.0))
@@ -729,7 +733,8 @@ func _test_arrival_revalidation() -> void:
 	# fly again and be stored (it is never stuck).
 	var arena: Node = await new_arena()
 	var state: RunState = arena.run_state
-	state.unlock_cistern_cure_slot()
+	# CHANGED CONTRACT (package 2b): explicit 2-slot fixture (see above).
+	state.rules.cure_capacity = 2
 	var a := cure_at(arena, Vector3(3.0, 0.0, 0.0))
 	var b := cure_at(arena, Vector3(-3.0, 0.0, 0.0))
 	check(grant(arena) and a != null and b != null, "Resonance active, two Cures 3 m away, two free slots")
@@ -994,10 +999,10 @@ func _test_travel_return_and_carry() -> void:
 	var rescue_ref: WeakRef = weakref(rescue)
 	var ordinary_ref: WeakRef = weakref(ordinary)
 	var seen := {}
-	var on_arrived := func(arrival: Vector3) -> void:
+	var on_arrived := func(arrived_at: Vector3) -> void:
 		# Runs right after the Arena's own `arrived` handler (area context,
 		# then the rescue carry), still inside the AREA_TRAVEL swap.
-		seen["arrival"] = arrival
+		seen["arrival"] = arrived_at
 		var carried: Node3D = valid_item(rescue_ref.get_ref())
 		if carried != null:
 			seen["rescue_same"] = cures.rescue_pickup == carried and is_live(carried)

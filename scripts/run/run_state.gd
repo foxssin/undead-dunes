@@ -89,7 +89,10 @@ const PICKUP_STORED := &"stored"
 const PICKUP_FULL := &"full"
 const PICKUP_ENDED := &"ended"
 
-# Snapshot version 6 adds the per-choice provenance queue ("choice_queue",
+# Snapshot version 7 (package 2b) adds "meta_supplies" (the run's frozen
+# shared Cure policy, informational: see SHARED SUPPLIES) and ignores the
+# retired "cistern_cure_slot_unlocked" flag of versions 5/6.
+# Version 6 added the per-choice provenance queue ("choice_queue",
 # see CHOICE PROVENANCE). Version 5 added the Cistern Cure slot. Version 4
 # added Insight and its discovery ledger. Version 3 added
 # the permanent mutation decision. Version 2 added
@@ -98,7 +101,24 @@ const PICKUP_ENDED := &"ended"
 # "mutation" block carries its OWN version (MutationState.SNAPSHOT_VERSION 2:
 # the pool); a version-1 block (one decision) is adapted by MutationState.
 # The nested "insight" block is version 1 (adapted) or 2 (with the quest).
-const SNAPSHOT_VERSION := 6
+const SNAPSHOT_VERSION := 7
+
+# SHARED SUPPLIES (package 2b, docs/SHARED_PROGRESSION.md)
+# bind_meta_supplies(capacity, starting) is called ONCE by the Arena at run
+# start with the values its frozen SkillTreeBuild captured (Cure pouch 1..3,
+# packed Cure 0..1). The capacity is bound FIRST; get_capacity() is then
+# max(rules.cure_capacity, bound capacity), so a higher explicit fixture /
+# rules capacity is never reduced and the shared RunRules resource is never
+# modified. Then a packed Cure sets the carried Cures to EXACTLY one at the
+# start of this NEW run (never +1 on an arbitrary amount, never all slots):
+# it is not a pickup, not a recovery and not a use (cures_collected /
+# cures_used / mutation recovery unchanged), grants no immunity, healing,
+# XP or currency. A second bind is refused: pause, choices, travel, area
+# re-entry and snapshot restore never refill or duplicate it; Restart is a
+# new RunState (a new run) and binds again. Ordinary consumption, Offering
+# trades, rescue carriers and full-pouch drops follow the normal rules.
+# The per-run Cistern slot reward is RETIRED: cistern_cure_slot_unlocked is a
+# read-only compatibility view that is always false.
 
 # CHOICE PROVENANCE (Insight Rework)
 # Every pending level-up choice carries the provenance FROZEN when it was
@@ -106,12 +126,12 @@ const SNAPSHOT_VERSION := 6
 #   {"source": StringName, "insight": bool}
 # add_xp() (collected Mutation Shards, oasis Supplies, quest Shard bundles)
 # queues CHOICE_SOURCE_XP; grant_bonus_level() queues its caller's source,
-# by default CHOICE_SOURCE_BONUS. "insight" is true ONLY when the producer
-# passed insight_eligible = true explicitly AND its source is one of
-# INSIGHT_CHOICE_SOURCES (the regular scheduled Endless boss chest and the
-# Cistern completion chest, paid by RewardChestController). Nothing is
-# inferred from a generic chest flag or a UI label; the default generic
-# grant APIs stay unqualified (fail closed).
+# by default CHOICE_SOURCE_BONUS. CHANGED CONTRACT (package 2b): Insight is
+# a PERMANENT shared node now, so no level-up choice qualifies for an
+# Insight card any more: INSIGHT_CHOICE_SOURCES is EMPTY and "insight" is
+# always false (a legacy insight_eligible flag, a v6 snapshot row or a
+# generic chest flag can never make it true). The source labels below stay
+# as plain provenance (boss chest, Cistern chest) for diagnostics.
 # The queue is stored as run-length entries {"source", "insight", "count"}
 # (bounded by the number of grants, not levels). pending_level_ups is a
 # synchronized VIEW of it: an external write (fixtures, legacy tools) pops
@@ -123,7 +143,10 @@ const CHOICE_SOURCE_BONUS := &"bonus"
 const CHOICE_SOURCE_LEGACY := &"legacy"
 const CHOICE_SOURCE_BOSS_CHEST := &"boss_chest"
 const CHOICE_SOURCE_CISTERN_CHEST := &"cistern_chest"
-const INSIGHT_CHOICE_SOURCES: Array[StringName] = [CHOICE_SOURCE_BOSS_CHEST, CHOICE_SOURCE_CISTERN_CHEST]
+const INSIGHT_CHOICE_SOURCES: Array[StringName] = []
+# SHARED SUPPLIES bounds (SkillTreeBuild sanitizes the same way).
+const MAX_META_CURE_CAPACITY := 3
+const MAX_META_STARTING_CURES := 1
 const MAX_SOURCE_LENGTH := 32
 const OLDEST_SUPPORTED_SNAPSHOT := 1
 
@@ -183,8 +206,21 @@ var rescue_episode: int = 0
 
 # -------------------------------------------------------------------- cures
 var cures: int = 0
-# Run-owned reward, never a mutation of the shared RunRules resource.
-var cistern_cure_slot_unlocked := false
+# RETIRED (package 2b): the per-run Cistern slot no longer exists. Kept as a
+# read-only compatibility view for older callers and snapshots: always
+# false, writes are ignored (see SHARED SUPPLIES).
+var cistern_cure_slot_unlocked: bool:
+	get:
+		return false
+	set(_value):
+		legacy_slot_writes_ignored += 1
+var legacy_slot_writes_ignored: int = 0
+# SHARED SUPPLIES (bound once; 0 = not bound: the rules capacity alone).
+var _meta_cure_capacity: int = 0
+var _meta_starting_cures: int = 0
+var _meta_bound := false
+# Packed Cures actually placed in the pouch by bind_meta_supplies (0 or 1).
+var starting_cures_granted: int = 0
 
 # --------------------------------------------------------------- experience
 var level: int = 1
@@ -237,15 +273,39 @@ func can_be_hit() -> bool:
 
 
 func get_capacity() -> int:
-	return maxi(rules.cure_capacity, 2) if cistern_cure_slot_unlocked else rules.cure_capacity
+	# See SHARED SUPPLIES: never below the rules capacity.
+	return maxi(rules.cure_capacity, _meta_cure_capacity)
 
 
 func unlock_cistern_cure_slot() -> bool:
-	# Exactly one second slot for this run; no item refill or repeated growth.
-	if expired or cistern_cure_slot_unlocked:
+	# RETIRED (package 2b): the Cistern no longer grants a run slot. Always
+	# refused, nothing changes (fail closed for stale callers).
+	return false
+
+
+func bind_meta_supplies(capacity: int, starting_cures: int) -> bool:
+	# See SHARED SUPPLIES. ONCE per RunState; returns false (nothing changes)
+	# for a second bind or after the result.
+	if _meta_bound or expired:
 		return false
-	cistern_cure_slot_unlocked = true
+	_meta_bound = true
+	_meta_cure_capacity = clampi(capacity, 1, MAX_META_CURE_CAPACITY)
+	_meta_starting_cures = clampi(starting_cures, 0, MAX_META_STARTING_CURES)
+	# Capacity first, then exactly one packed Cure (not +1, never a refill).
+	if _meta_starting_cures > 0 and not infected and cures < 1 and get_capacity() >= 1:
+		cures = 1
+		starting_cures_granted = 1
 	return true
+
+
+func is_meta_bound() -> bool:
+	return _meta_bound
+
+
+func get_meta_supplies() -> Dictionary:
+	# The run's frozen shared Cure policy (plain data; snapshot/HUD/tests).
+	return {"bound": _meta_bound, "capacity": _meta_cure_capacity, "starting_cures": _meta_starting_cures,
+		"starting_granted": starting_cures_granted}
 
 
 func can_collect_cure() -> bool:
@@ -688,7 +748,9 @@ func to_snapshot() -> Dictionary:
 		"infection_episode": infection_episode,
 		"rescue_episode": rescue_episode,
 		"cures": cures,
-		"cistern_cure_slot_unlocked": cistern_cure_slot_unlocked,
+		# Version 7: the frozen shared Cure policy of this run (informational;
+		# restore never re-binds, raises or refills from it).
+		"meta_supplies": get_meta_supplies(),
 		"level": level,
 		"xp": xp,
 		"total_xp": total_xp,
@@ -708,7 +770,11 @@ func restore_snapshot(data: Dictionary) -> bool:
 	# Restores a snapshot made by to_snapshot(). Returns false (and changes
 	# nothing) for an unsupported version. Out-of-range values are CLAMPED to
 	# the rules of THIS state, so a snapshot can never break the invariants.
-	# Before version 5 there is no Cistern slot reward; restore base capacity.
+	# Package 2b: the carried Cures are clamped to THIS run's live capacity
+	# (rules + the shared pouch bound at its start). Neither the retired
+	# "cistern_cure_slot_unlocked" flag (versions 5/6) nor the informational
+	# "meta_supplies" block (version 7) can raise the capacity, re-bind the
+	# frozen entitlement or pack another Cure.
 	# Version 1 snapshots carry no infection_duration; it is then
 	# derived from the episode count, exactly as register_hit() would have.
 	var version := int(data.get("version", -1))
@@ -740,7 +806,6 @@ func restore_snapshot(data: Dictionary) -> bool:
 		infection_duration = clampf(duration, rules.minimum_infection_seconds, get_max_infection_duration())
 	infection_remaining = _clean_float(data.get("infection_remaining", 0.0), 0.0, get_infection_duration())
 	rescue_episode = clampi(int(data.get("rescue_episode", 0)), 0, infection_episode)
-	cistern_cure_slot_unlocked = version >= 5 and data.get("cistern_cure_slot_unlocked", false) == true
 	cures = clampi(int(data.get("cures", 0)), 0, get_capacity())
 	level = maxi(1, int(data.get("level", 1)))
 	xp = clampi(int(data.get("xp", 0)), 0, xp_required(level) - 1)

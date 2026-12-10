@@ -685,7 +685,21 @@ func _test_compat() -> void:
 		var chest := chest_with_prefix(endless, "boss:")
 		var owed: Dictionary = endless.reward_chests.model.reward_of(int(chest.get("id", 0)))
 		check(int(owed.get("levels", 0)) == 1 and int(owed.get("cures", 0)) == 1, "Endless boss chest unchanged")
-		check(insight_of(endless, int(chest.get("id", 0))), "with its Insight-eligible level (unchanged)")
+		# CHANGED CONTRACT (package 2b): Insight is the permanent shared node,
+		# so the scheduled Endless boss chest still owes its ordinary bonus
+		# level but declares it explicitly NON-qualifying (no Insight card).
+		var provenance: Array = endless.reward_chests.model.provenance_of(int(chest.get("id", 0)))
+		var declared_levels := 0
+		var all_explicitly_unqualified := not provenance.is_empty()
+		for entry: Variant in provenance:
+			var flag: Variant = (entry as Dictionary).get("insight", null) if entry is Dictionary else null
+			if not (flag is bool) or bool(flag):
+				all_explicitly_unqualified = false
+			else:
+				declared_levels += int((entry as Dictionary).get("count", 0))
+		check(all_explicitly_unqualified and declared_levels == int(owed.get("levels", 0)) and declared_levels == 1
+			and not insight_of(endless, int(chest.get("id", 0))),
+			"with its same bonus level, declared explicitly non-qualifying (no Insight eligibility)")
 		paused = false
 
 

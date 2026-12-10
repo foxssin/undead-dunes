@@ -46,6 +46,17 @@ extends SceneTree
 #                physical Shard bundles collected exactly once (bonus once),
 #                Timed Survival exclusion, Restart reset, HUD lines
 #
+# CHANGED CONTRACT (package 2b, docs/SHARED_PROGRESSION.md): Insight is the
+# PERMANENT shared node bound at run start. The chest-choice Insight card,
+# the Oasis Sharpened Sight card and the Cistern run Cure slot are retired.
+# The sections above keep their real flows but now prove the fail-closed
+# replacement: no head ever qualifies, no Insight card is offered, rerolled
+# or accepted, a stale Sharpened Sight claim is refused, legacy chest specs
+# drop their slot, and the genuine Cistern chest pays level + Cure + its
+# fixed 100 Coins / 2 Skill Points once. Rank-gated quest checks raise the
+# rank through the gated set_rank fixture path. Rerolls use an explicit
+# owned fixture (SharedProgressionFixture.own_legacy_rerolls).
+#
 # FAIL VISIBLY: every section ends with done(<section>); the run checks that
 # all SECTIONS completed, so a script error or a missing arena piece (checked
 # by composed()/require()) can never end in a misleading "failures=0".
@@ -68,6 +79,7 @@ const InsightQuestDriver := preload("res://tests/support/insight_quest_driver.gd
 # real Continue, after which the single resume policy opens the queued choices
 # exactly as before. Provenance/Insight/payout assertions are unchanged.
 const RevealFixture := preload("res://tests/support/reward_reveal_fixture.gd")
+const SharedFixture := preload("res://tests/support/shared_progression_fixture.gd")
 const FLOW_REVEAL := 11
 const OASIS_RULES := "res://data/run/standard_oasis_reward_rules.tres"
 const FLOW_PLAYING := 0
@@ -181,6 +193,9 @@ func run() -> void:
 	gl.begin_debug_lease()
 	ga.debug_persistence_leases += 1
 	gp.begin_debug_lease()
+	# CHANGED CONTRACT (package 2b): rerolls are the shared node; this suite's
+	# reroll checks keep the old intention through an explicit owned fixture.
+	check(SharedFixture.own_legacy_rerolls(gp), "fixture: the leased profile owns the shared reroll node")
 	gi.reset_settings()
 	gl.set_locale_now("en")
 	_test_queue_model()
@@ -594,8 +609,11 @@ func _test_queue_model() -> void:
 	state.grant_bonus_level(&"saint_chest", false)
 	state.grant_bonus_level()
 	state.grant_bonus_level(&"oasis", true)
-	check(state.pending_level_ups == 6 and state.qualifying_choices() == 1,
-		"only the explicit qualifying chest source is Insight-eligible (a spoofed flag on another source is not)")
+	# CHANGED CONTRACT (package 2b, docs/SHARED_PROGRESSION.md): Insight is a
+	# permanent shared node, so NO source qualifies any more (the former
+	# Cistern / boss chest sources included). Provenance labels stay exact.
+	check(state.pending_level_ups == 6 and state.qualifying_choices() == 0 and RunState.INSIGHT_CHOICE_SOURCES.is_empty(),
+		"no source is Insight-eligible any more (not even the former chest sources)")
 	var heads: Array = []
 	var serials: Array = []
 	while state.pending_level_ups > 0:
@@ -603,8 +621,8 @@ func _test_queue_model() -> void:
 		heads.append([String(head.source), bool(head.insight)])
 		serials.append(int(head.serial))
 		state.consume_level_up()
-	check(heads == [["xp", false], ["xp", false], ["cistern_chest", true], ["saint_chest", false], ["bonus", false],
-		["oasis", false]], "FIFO provenance matches the grant order (%s)" % str(heads))
+	check(heads == [["xp", false], ["xp", false], ["cistern_chest", false], ["saint_chest", false], ["bonus", false],
+		["oasis", false]], "FIFO provenance matches the grant order, all unqualified (%s)" % str(heads))
 	var distinct := {}
 	for value in serials:
 		distinct[value] = true
@@ -612,23 +630,31 @@ func _test_queue_model() -> void:
 	# External counter edits (fixtures/tools) stay synchronized and unqualified.
 	state.grant_bonus_level(RunState.CHOICE_SOURCE_BOSS_CHEST, true)
 	state.pending_level_ups = 3
-	check(state.pending_level_ups == 3 and state.qualifying_choices() == 1 and bool(state.peek_choice().insight),
+	check(state.pending_level_ups == 3 and state.qualifying_choices() == 0 and not bool(state.peek_choice().insight)
+		and String(state.peek_choice().source) == "boss_chest",
 		"raising the counter appends unqualified legacy choices behind the real one")
 	var serial := state.choice_serial()
 	state.pending_level_ups = 2
-	check(state.choice_serial() != serial and state.qualifying_choices() == 0 and state.pending_level_ups == 2,
-		"lowering the counter drops the OLDEST choice (the qualifying head is gone, never relabelled)")
+	check(state.choice_serial() != serial and state.qualifying_choices() == 0 and state.pending_level_ups == 2
+		and String(state.peek_choice().source) == "legacy",
+		"lowering the counter drops the OLDEST choice (never relabelled)")
 	state.pending_level_ups = 0
 	check(state.choice_queue().is_empty() and state.peek_choice().is_empty(), "zero pending = empty queue")
-	# Snapshot round trip (version 6).
+	# Snapshot round trip (CHANGED CONTRACT: version 7, package 2b).
 	var live := RunState.new()
 	live.add_xp(live.xp_required(1))
 	live.grant_bonus_level(RunState.CHOICE_SOURCE_CISTERN_CHEST, true)
 	var data := live.to_snapshot()
-	check(int(data.version) == 6 and (data.choice_queue as Array).size() == 2, "snapshot v6 carries the run-length queue")
+	check(int(data.version) == 7 and (data.choice_queue as Array).size() == 2, "snapshot v7 carries the run-length queue")
 	var copy := RunState.new()
-	check(copy.restore_snapshot(data) and copy.pending_level_ups == 2 and copy.qualifying_choices() == 1
-		and copy.choice_queue() == live.choice_queue(), "a v6 snapshot restores the exact provenance")
+	check(copy.restore_snapshot(data) and copy.pending_level_ups == 2 and copy.qualifying_choices() == 0
+		and copy.choice_queue() == live.choice_queue(), "a v7 snapshot restores the exact (unqualified) provenance")
+	var v6 := data.duplicate(true)
+	v6.version = 6
+	v6.choice_queue = [{"source": "xp", "insight": false, "count": 1}, {"source": "cistern_chest", "insight": true, "count": 1}]
+	check(copy.restore_snapshot(v6) and copy.pending_level_ups == 2 and copy.qualifying_choices() == 0
+		and String(copy.choice_queue()[1].source) == "cistern_chest",
+		"a v6 'qualifying' cistern row restores its source but NEVER the Insight flag")
 	# Legacy and malformed queues fail closed.
 	var legacy := data.duplicate(true)
 	legacy.version = 5
@@ -644,12 +670,15 @@ func _test_queue_model() -> void:
 	var broken := data.duplicate(true)
 	broken.choice_queue = "nonsense"
 	check(copy.restore_snapshot(broken) and copy.qualifying_choices() == 0, "a malformed queue fails closed")
-	# The legacy Insight block (version 1) restores rank and adapts the quest.
+	# The legacy Insight block (version 1) adapts the quest. CHANGED CONTRACT
+	# (package 2b): its per-run rank is NOT a right and is ignored; the live
+	# (frozen permanent) rank stays.
 	var old := data.duplicate(true)
 	old.insight = {"version": 1, "rank": 2, "discoveries": ["insight.surface.memory_cache"]}
-	check(copy.restore_snapshot(old) and copy.insight.get_rank() == 2 and copy.insight.quest.is_completed(&"memory_cache")
+	var live_rank := copy.insight.get_rank()
+	check(copy.restore_snapshot(old) and copy.insight.get_rank() == live_rank and copy.insight.quest.is_completed(&"memory_cache")
 		and copy.insight.quest.owed_rewards().is_empty() and bool(copy.insight.quest.legacy_adapted),
-		"a legacy Insight ledger maps onto the quest conservatively (no reward owed again)")
+		"a legacy Insight ledger maps onto the quest conservatively; its old rank grants nothing")
 	var future := data.duplicate(true)
 	future.insight = {"version": 9, "rank": 1}
 	var rank_before := copy.insight.get_rank()
@@ -729,10 +758,13 @@ func _test_chest_provenance_model() -> void:
 	check(ledger.reserve("bad-flag", &"x", &"surface", Vector3.ZERO, {"levels": 1, "insight_eligible": 1}) == 0
 		and ledger.reserve("bad-source", &"x", &"surface", Vector3.ZERO, {"levels": 1, "level_source": 5}) == 0,
 		"a non-bool Insight flag or a malformed source refuses the whole reservation")
+	# CHANGED CONTRACT (package 2b): a legacy reward spec still asking for the
+	# run Cure slot is sanitized: the slot is DROPPED (never owed or paid).
 	var snapshot := ledger.reward_of(cistern)
-	check(int(snapshot.levels) == 1 and int(snapshot.cures) == 1 and bool(snapshot.cure_slot)
+	check(int(snapshot.levels) == 1 and int(snapshot.cures) == 1 and not bool(snapshot.cure_slot)
+		and int(ledger.legacy_slots_dropped) == 1
 		and not snapshot.has("level_provenance") and not snapshot.has("insight_eligible"),
-		"the reward snapshot itself is unchanged by provenance")
+		"the legacy slot flag is dropped; the reward snapshot is otherwise unchanged by provenance")
 	# A full area merges exactly, provenance included.
 	var bounded := RewardChestModel.new()
 	for index in range(RewardChestModel.MAX_LIVE_PER_AREA):
@@ -743,7 +775,11 @@ func _test_chest_provenance_model() -> void:
 	bounded.mark_placed(merged, Vector3.ZERO)
 	var payout := bounded.begin_open(merged)
 	check((payout.level_provenance as Array) == [{"source": &"cistern_chest", "insight": true}]
-		and bounded.provenance_of(merged).is_empty(), "the payout pops exactly the paid level's provenance")
+		and bounded.provenance_of(merged).is_empty() and not bool(payout.cure_slot),
+		"the payout pops exactly the paid level's provenance (and never a slot)")
+	var replay := RunState.new()
+	replay.grant_bonus_level(&"cistern_chest", true)
+	check(replay.qualifying_choices() == 0, "CHANGED CONTRACT: a legacy 'insight' chest flag never qualifies in RunState")
 	# A generic chest request WITHOUT provenance keys stays unqualified (no
 	# accidental Insight on Saint/Timed/Quest/Oasis/generic bonus levels).
 	var generic := ledger.reserve("generic", &"timed_finale", &"surface", Vector3.ZERO, {"levels": 1})
@@ -758,19 +794,21 @@ func _test_chest_provenance_model() -> void:
 # ----------------------------------------------------------- oasis option --
 
 func _test_oasis_option_model() -> void:
+	# CHANGED CONTRACT (package 2b, docs/SHARED_PROGRESSION.md): Sharpened
+	# Sight (+1 Insight) is REMOVED from the Oasis pool; Insight is the
+	# permanent shared node. Fresh Insight stays an ordinary bonus level.
 	var rules: OasisRewardRules = load("res://data/run/standard_oasis_reward_rules.tres")
 	var clean := rules.sanitized()
-	check(is_equal_approx(clean.weight_of(&"sharpened_sight"), 25.0) and is_equal_approx(clean.weight_of(&"fresh_insight"), 25.0)
-		and is_equal_approx(clean.weight_of(&"drink"), 100.0), "Sharpened Sight: rare weight 25; older weights unchanged")
+	check(not clean.option_ids().has(&"sharpened_sight") and is_equal_approx(clean.weight_of(&"sharpened_sight"), 0.0)
+		and is_equal_approx(clean.weight_of(&"fresh_insight"), 25.0) and is_equal_approx(clean.weight_of(&"drink"), 100.0),
+		"Sharpened Sight is not in the pool; the other weights are unchanged")
 	var model := OasisRewardModel.new(rules, 9)
 	var state := RunState.new()
 	var blessings := BlessingState.new()
-	check(not model.is_available(&"sharpened_sight", state, blessings, {}), "not available without the mode's permission")
-	check(model.is_available(&"sharpened_sight", state, blessings, {"insight_allowed": true}), "available in Endless below rank 3")
-	state.insight.set_rank(3)
-	check(not model.is_available(&"sharpened_sight", state, blessings, {"insight_allowed": true}), "excluded at Insight 3")
-	state.insight.set_rank(1)
-	# Claim through a pool where only it and two blessings can be drawn.
+	check(not model.is_available(&"sharpened_sight", state, blessings, {})
+		and not model.is_available(&"sharpened_sight", state, blessings, {"insight_allowed": true}),
+		"never available, whatever a (legacy) context says")
+	# A legacy weight in data cannot bring it back.
 	var only := OasisRewardRules.new()
 	only.blessings = rules.blessings.duplicate()
 	var weights := {}
@@ -779,22 +817,20 @@ func _test_oasis_option_model() -> void:
 	weights[&"sharpened_sight"] = 25.0
 	weights[&"swift_sands"] = 100.0
 	weights[&"suns_fury"] = 100.0
+	weights[&"fresh_insight"] = 25.0
 	only.option_weights = weights
 	var pool := OasisRewardModel.new(only, 4)
 	var context := {"insight_allowed": true}
 	pool.create_offer(state, blessings, context)
-	check(pool.option_ids().has(&"sharpened_sight"), "the instant pick is Sharpened Sight")
-	var level_before := state.level
-	var pending_before := state.pending_level_ups
+	check(not pool.option_ids().has(&"sharpened_sight") and pool.option_ids().size() == 3,
+		"three valid cards are drawn; the removed card never appears")
+	var rank_before := state.insight.get_rank()
 	var result := pool.claim(pool.token, &"sharpened_sight", state, blessings, context, {})
-	check(bool(result.ok) and StringName(result.outcome) == OasisRewardModel.OUTCOME_INSIGHT and state.insight.get_rank() == 2
-		and state.level == level_before and state.pending_level_ups == pending_before,
-		"+1 Insight rank: no level, no queued choice")
-	check(not bool(pool.claim(result.get("token", 0), &"sharpened_sight", state, blessings, context, {}).ok),
-		"a replayed claim grants nothing")
-	check(not state.insight.grant_rank(&"xp") and state.insight.get_rank() == 2, "an unknown grant source fails closed")
-	state.insight.set_rank(3)
-	check(not state.insight.grant_rank(InsightState.SOURCE_OASIS) and state.insight.get_rank() == 3, "the cap holds")
+	check(not bool(result.ok) and StringName(result.outcome) == OasisRewardModel.REJECT_UNKNOWN
+		and state.insight.get_rank() == rank_before and pool.has_offer(),
+		"a stale Sharpened Sight claim is refused as unknown; nothing changes, the offer stays")
+	check(not state.insight.grant_rank(InsightState.SOURCE_OASIS) and not state.insight.grant_rank(&"xp")
+		and state.insight.get_rank() == rank_before, "no grant source raises the rank any more")
 	done("oasis_model")
 
 
@@ -945,34 +981,39 @@ func _test_qualifying_chest_choice() -> void:
 	var state: RunState = arena.run_state
 	var lu: Node = arena.level_ups
 	var base: Vector3 = arena.player.global_position
+	# CHANGED CONTRACT (package 2b, docs/SHARED_PROGRESSION.md): a chest built
+	# from the LEGACY Cistern spec (slot + insight_eligible) pays its level and
+	# Cure only: the slot is dropped, its choice is UNQUALIFIED, the Insight
+	# card is neither offered nor accepted and the rank never rises.
 	var chest := force_chest(arena, base + Vector3(2.0, 0.0, 0.0), CISTERN_REWARD, "test:cistern")
-	check(chest > 0 and arena.reward_chests.insight_qualifies(chest), "the chest advertises a possible Insight choice")
+	check(chest > 0 and not arena.reward_chests.insight_qualifies(chest), "the legacy chest advertises no Insight choice")
 	var capacity_before := state.get_capacity()
-	check(await open_chest_at(arena, chest), "the real interaction opens the qualifying chest")
-	check(int(arena.flow_state) == FLOW_UPGRADE and state.pending_level_ups == 1 and bool(lu.offer_context.get("insight", false))
-		and StringName(lu.offer_context.get("source", &"")) == &"cistern_chest", "the chest's ONE choice is a qualifying head")
-	check(state.get_capacity() == maxi(capacity_before, 2), "other chest components (second Cure slot) are preserved")
-	check(arena.player.upgrades.get_offer_candidates(lu.offer_context).has(INSIGHT_CARD), "Insight is a candidate of this choice")
-	check(arena.upgrade_menu.get_header_text().contains("+1 Insight"), "the menu explains the qualifying chest choice")
-	# Deterministic acceptance: the drawn context stays, the card set is forced.
+	var rank_before := state.insight.get_rank()
+	check(await open_chest_at(arena, chest), "the real interaction opens the legacy chest")
+	check(int(arena.flow_state) == FLOW_UPGRADE and state.pending_level_ups == 1 and not bool(lu.offer_context.get("insight", true))
+		and StringName(lu.offer_context.get("source", &"")) == &"cistern_chest", "the chest's ONE choice keeps its source, unqualified")
+	check(state.get_capacity() == capacity_before and not state.cistern_cure_slot_unlocked, "no run Cure slot is granted")
+	check(not arena.player.upgrades.get_offer_candidates(lu.offer_context).has(INSIGHT_CARD)
+		and not lu.current_offer.has(INSIGHT_CARD), "Insight is not a candidate of this choice")
+	check(not arena.upgrade_menu.get_header_text().contains("+1 Insight"), "the menu shows no Insight chest hint")
+	# A forced (spoofed) Insight card is refused at acceptance: no rank, the
+	# choice is NOT consumed, the ordinary card stays choosable.
 	var context: Dictionary = lu.offer_context.duplicate()
 	var ordinary := first_ordinary(lu.current_offer)
 	var forced: Array[StringName] = [INSIGHT_CARD, ordinary]
 	lu.current_offer = forced
 	lu._present()
 	await frames(2)
-	var view: Dictionary = arena.upgrade_menu.get_card_view(0)
-	check(bool(view.get("insight", false)) and bool(view.get("enabled", false)) and String(view.get("rank", "")) == "Insight rank: 1/3",
-		"the Insight card renders its separate rank, enabled")
 	var selected_before: int = arena.player.upgrades.get_selected_count()
-	var total_ranks_before: int = arena.player.upgrades.get_total_ranks()
 	lu.choose(INSIGHT_CARD)
 	await frames(2)
-	check(state.insight.get_rank() == 1 and state.pending_level_ups == 0 and int(lu.insight_grants) == 1,
-		"accepting Insight consumes exactly the one chest choice and grants +1 rank")
-	check(arena.player.upgrades.get_selected_count() == selected_before and arena.player.upgrades.get_total_ranks() == total_ranks_before
-		and arena.player.upgrades.get_rank(INSIGHT_CARD) == 0, "no combat rank, no skill slot, no second choice")
-	check(int(arena.flow_state) == FLOW_PLAYING and int(context.serial) != state.choice_serial(), "play resumes; the head is spent")
+	check(state.insight.get_rank() == rank_before and state.pending_level_ups == 1 and int(lu.insight_grants) == 0,
+		"a spoofed Insight card grants nothing and consumes no choice")
+	check(arena.player.upgrades.get_selected_count() == selected_before and arena.player.upgrades.get_rank(INSIGHT_CARD) == 0,
+		"no combat rank, no skill slot")
+	lu.choose(ordinary)
+	await frames(2)
+	check(int(arena.flow_state) == FLOW_PLAYING and int(context.serial) != state.choice_serial(), "the ordinary card resolves the head")
 	await resolve_ordinary(arena)
 	paused = false
 	done("qualifying_chest")
@@ -1015,7 +1056,8 @@ func _test_mixed_queue_and_stale_cards() -> void:
 			lu.current_offer = real
 		lu.choose(first_ordinary(lu.current_offer))
 		await frames(2)
-	check(contexts == [["xp", false], ["xp", false], ["cistern_chest", true]], "XP heads first, then the chest (%s)" % str(contexts))
+	# CHANGED CONTRACT (package 2b): the chest head is unqualified too.
+	check(contexts == [["xp", false], ["xp", false], ["cistern_chest", false]], "XP heads first, then the chest (%s)" % str(contexts))
 	check(not insight_in_unqualified, "no Insight card in collected-XP level-ups")
 	await resolve_ordinary(arena)
 	# Saint chest + a direct bonus level: never qualifying.
@@ -1035,7 +1077,8 @@ func _test_mixed_queue_and_stale_cards() -> void:
 	state.grant_bonus_level(RunState.CHOICE_SOURCE_CISTERN_CHEST, true)
 	arena.discovery.set_area_context(&"cistern", Rect2(Vector2(-20, -20), Vector2(40, 40)))
 	arena.discovery.set_area_context(&"surface", Rect2())
-	check(state.qualifying_choices() == 1, "an area change never relabels or drops queued provenance")
+	check(state.qualifying_choices() == 0 and String(state.choice_queue()[0].source) == "cistern_chest",
+		"an area change never relabels or drops queued provenance (CHANGED CONTRACT: unqualified)")
 	arena.check_level_up()
 	await resolve_ordinary(arena)
 	paused = false
@@ -1051,17 +1094,21 @@ func _test_rerolls_keep_source() -> void:
 	var chest := force_chest(arena, arena.player.global_position + Vector3(2.0, 0.0, 0.0), CISTERN_REWARD, "reroll:cistern")
 	if not require(await open_chest_at(arena, chest) and int(arena.flow_state) == FLOW_UPGRADE, "the qualifying chest opened the menu"):
 		return
+	# Rerolls need the shared reroll node: this suite's lease owns it through
+	# the explicit fixture in run() (CHANGED CONTRACT, package 2b). The chest
+	# head is unqualified now, so rerolls must keep it unqualified too.
 	var serial := int(lu.offer_context.get("serial", -1))
 	var same := true
 	for attempt in range(3):
 		lu.reroll(lu.offer_version)
-		if int(lu.offer_context.get("serial", -2)) != serial or not bool(lu.offer_context.get("insight", false)) \
-				or StringName(lu.offer_context.get("source", &"")) != &"cistern_chest":
+		if int(lu.offer_context.get("serial", -2)) != serial or bool(lu.offer_context.get("insight", true)) \
+				or StringName(lu.offer_context.get("source", &"")) != &"cistern_chest" or lu.current_offer.has(INSIGHT_CARD):
 			same = false
 		for id in lu.current_offer:
 			if not arena.player.upgrades.is_offer_eligible(id, lu.offer_context):
 				same = false
-	check(same and int(lu.rerolls_used) == 3 and int(lu.rerolls_left) == 0, "three shared rerolls keep the chest's source and identity")
+	check(same and int(lu.rerolls_used) == 3 and int(lu.rerolls_left) == 0,
+		"three shared rerolls keep the chest's source and identity and never add Insight")
 	var offer_before: Array = lu.current_offer.duplicate()
 	check(not lu.reroll(lu.offer_version) and lu.current_offer == offer_before
 		and StringName(lu.last_reroll_rejection) == &"exhausted", "the shared budget is exhausted for the whole run")
@@ -1089,16 +1136,18 @@ func _test_full_build_and_mastery() -> void:
 	check(upgrades.get_selected_count() == 5 and upgrades.is_build_complete(), "a maxed five-skill build (MAX LEVEL)")
 	var candidates := upgrades.get_offer_candidates(QUALIFYING)
 	check(candidates.has(MASTERY) and candidates.has(INSIGHT_CARD) and candidates.size() == 2,
-		"MAX LEVEL: Mastery and Insight coexist in a qualifying offer (fewer cards are valid)")
+		"seam (pure): MAX LEVEL Mastery and an explicitly qualifying context still coexist")
+	# CHANGED CONTRACT (package 2b): the real chest choice is never qualifying,
+	# so the real MAX LEVEL offer is Mastery only.
 	var chest := force_chest(arena, arena.player.global_position + Vector3(2.0, 0.0, 0.0), CISTERN_REWARD, "full:cistern")
 	if not require(await open_chest_at(arena, chest) and int(arena.flow_state) == FLOW_UPGRADE, "the chest opened the menu"):
 		return
 	var lu: Node = arena.level_ups
-	check(lu.current_offer.size() == 2 and lu.current_offer.has(INSIGHT_CARD), "the real offer holds Mastery + Insight")
-	lu.choose(INSIGHT_CARD)
+	check(lu.current_offer == [MASTERY] and not lu.current_offer.has(INSIGHT_CARD), "the real offer holds Mastery only")
+	lu.choose(MASTERY)
 	await frames(2)
-	check(state.insight.get_rank() == 1 and upgrades.get_selected_count() == 5 and upgrades.is_build_complete()
-		and upgrades.is_eligible(MASTERY), "Insight from a full build: no sixth skill, Mastery stays unlocked")
+	check(state.insight.get_rank() == 0 and upgrades.get_selected_count() == 5 and upgrades.is_build_complete()
+		and upgrades.is_eligible(MASTERY), "a full build: no sixth skill, no Insight, Mastery stays unlocked")
 	await resolve_ordinary(arena)
 	paused = false
 	done("full_build")
@@ -1116,7 +1165,10 @@ func _test_real_trail_walk() -> void:
 		arena.advance_frame(STEP)
 	check(not quest.has_placement(&"trace_1") and field.sites.is_empty() and arena.discovery.objective() == null,
 		"Insight 0: no station, no objective")
-	check(state.insight.grant_rank(InsightState.SOURCE_OASIS), "Insight 1 through a qualifying grant")
+	# CHANGED CONTRACT (package 2b): no live grant source; the gated fixture
+	# path stands in for a permanent Insight 1.
+	check(not state.insight.grant_rank(InsightState.SOURCE_OASIS) and state.insight.set_rank(1),
+		"Insight 1 through the gated fixture path (no live grant source)")
 	for index in range(12):
 		arena.advance_frame(STEP)
 	var first: Variant = quest.get_placement(&"trace_1")
@@ -1236,7 +1288,11 @@ func _test_rank_gates_and_rewards() -> void:
 	var state: RunState = arena.run_state
 	var quest: InsightQuestState = state.insight.quest
 	var shards: Node = arena.shards
-	state.insight.grant_rank(InsightState.SOURCE_OASIS)
+	# CHANGED CONTRACT (package 2b): no live grant source exists any more; the
+	# rank-gate checks raise the rank through the gated fixture path (set_rank)
+	# exactly one step at a time, as the retired Oasis card did.
+	check(not state.insight.grant_rank(InsightState.SOURCE_OASIS), "the retired Oasis grant source is refused")
+	state.insight.set_rank(state.insight.get_rank() + 1)
 	var reached: String = InsightQuestDriver.reach(arena, &"trace_3", root)
 	if not require(reached.is_empty(), "the real quest reaches trace 3 at Insight 1 " + reached):
 		return
@@ -1284,7 +1340,7 @@ func _test_rank_gates_and_rewards() -> void:
 	var trace3: Vector3 = quest.get_placement(&"trace_3") if quest.has_placement(&"trace_3") else Vector3.ZERO
 	arena.player.global_position = trace3 + Vector3(0.0, 0.0, 1.4)
 	arena.discovery.field.mark_discontinuity()
-	state.insight.grant_rank(InsightState.SOURCE_OASIS)
+	state.insight.set_rank(state.insight.get_rank() + 1)
 	for index in range(12):
 		arena.advance_frame(STEP)
 	var cache: Variant = quest.get_placement(&"memory_cache")
@@ -1306,7 +1362,7 @@ func _test_rank_gates_and_rewards() -> void:
 	var cache_collected: int = await collect_bundle(arena, cache_entry.point)
 	check(cache_collected == cache_expected and shards.model.is_conserved(),
 		"the cache bundle is collected physically exactly once (%d)" % cache_collected)
-	state.insight.grant_rank(InsightState.SOURCE_OASIS)
+	state.insight.set_rank(state.insight.get_rank() + 1)
 	if not require(InsightQuestDriver.reach(arena, &"echo_shrine", root).is_empty(), "the shrine is reached at Insight 3"):
 		return
 	var shrine_expected := maxi(1, ceili(float(state.xp_required(state.level))))
@@ -1373,7 +1429,10 @@ func _test_timed_survival_excluded() -> void:
 	check(state.insight.quest.placements().is_empty() and arena.discovery.field.sites.is_empty()
 		and arena.discovery.objective() == null, "Timed Survival: no quest station, no objective")
 	var context: Dictionary = arena.oasis._live_context()
-	check(not bool(context.get("insight_allowed", true)), "Timed Survival: no Sharpened Sight permission")
+	# CHANGED CONTRACT (package 2b): Sharpened Sight is removed in every mode,
+	# so the Oasis context no longer carries an Insight permission at all.
+	check(not context.has("insight_allowed") and not arena.oasis.rewards.rules.option_ids().has(&"sharpened_sight"),
+		"Timed Survival: no Sharpened Sight (removed everywhere)")
 	check(not bool(arena.reward_chests.insight_offers_enabled), "Timed Survival: chests never advertise Insight")
 	check(arena.player.upgrades.check_insight_offer(INSIGHT_CARD, QUALIFYING) == UpgradeState.REASON_MODE_EXCLUDED,
 		"Timed Survival: even a qualifying context is mode-excluded")
@@ -1402,7 +1461,9 @@ func _test_hud_and_languages() -> void:
 	var arena: Node = await new_arena()
 	if not composed(arena):
 		return
-	arena.run_state.insight.grant_rank(InsightState.SOURCE_OASIS)
+	# CHANGED CONTRACT (package 2b): the gated fixture path instead of the
+	# retired Oasis grant source.
+	arena.run_state.insight.set_rank(1)
 	paused = true
 	for index in range(12):
 		arena.advance_frame(STEP)
@@ -1450,8 +1511,11 @@ func _test_real_scheduled_boss_chest() -> void:
 	var owed: Dictionary = chests.model.reward_of(chest)
 	check(int(owed.get("levels", 0)) == 1 and int(owed.get("cures", 0)) == 1 and not bool(owed.get("cure_slot", true)),
 		"the regular Endless boss chest owes exactly 1 bonus level + its existing Cure (%s)" % str(owed))
-	check(chests.model.provenance_of(chest) == [{"source": &"boss_chest", "insight": true, "count": 1}],
-		"its one level carries the explicit qualifying boss_chest provenance")
+	# CHANGED CONTRACT (package 2b, docs/SHARED_PROGRESSION.md) throughout this
+	# section: the boss chest level is an ORDINARY (unqualified) bonus level;
+	# Insight is the permanent shared node. Every other flow check is kept.
+	check(chests.model.provenance_of(chest) == [{"source": &"boss_chest", "insight": false, "count": 1}],
+		"its one level carries the boss_chest provenance, unqualified")
 	check(state.level == level_at_kill and state.pending_level_ups == pending_at_kill and state.total_xp == total_at_kill
 		and int(arena.shards.model.dropped_total) - dropped_at_kill == kill_xp,
 		"the kill pays no level/XP directly: its XP is the boss's collectible shard")
@@ -1485,7 +1549,7 @@ func _test_real_scheduled_boss_chest() -> void:
 	await drain_heads(arena)
 	var label := (chests.get_chest_node(chest) as Node3D).get_node_or_null("Hint") as Label3D
 	check(label != null and label.visible and label.text.contains("Bonus level") and label.text.contains("Cure")
-		and label.text.contains("+1 Insight"), "the chest label lists the level, the Cure and the optional Insight choice")
+		and not label.text.contains("Insight"), "the chest label lists the level and the Cure, no Insight line")
 	# Mixed queue: one collected-XP level (test tool: the production add_xp
 	# path, no frame in between), then the real E key opens the chest.
 	var level_before := state.level
@@ -1503,7 +1567,7 @@ func _test_real_scheduled_boss_chest() -> void:
 	check(state.level == level_before + 2 and state.total_xp == total_before + xp_part + earned
 		and state.cures == cures_before + 1, "XP/level accounting: +1 XP level, +1 chest level (+%d XP), +1 stored Cure" % earned)
 	check(state.choice_queue() == [{"source": "xp", "insight": false, "count": 1},
-		{"source": "boss_chest", "insight": true, "count": 1}], "the queue: XP first, then ONE qualifying boss choice (%s)"
+		{"source": "boss_chest", "insight": false, "count": 1}], "the queue: XP first, then ONE ordinary boss choice (%s)"
 		% str(state.choice_queue()))
 	check(not chests.try_open() and state.pending_level_ups == 2 and state.cures == cures_before + 1,
 		"exact-once reopening guard: the opened chest pays nothing again")
@@ -1519,10 +1583,11 @@ func _test_real_scheduled_boss_chest() -> void:
 	if not require(await press_card(arena, first_ordinary(lu.current_offer)), "the XP head is chosen through a real card button"):
 		return
 	# Head 2: the boss chest choice.
-	check(String(lu.offer_context.get("source", "")) == "boss_chest" and bool(lu.offer_context.get("insight", false))
+	check(String(lu.offer_context.get("source", "")) == "boss_chest" and not bool(lu.offer_context.get("insight", true))
 		and int(lu.offer_context.get("serial", -1)) == serial_xp + 1 and int(lu.offer_version) > xp_version,
-		"the head changes to the qualifying boss choice with a new offer identity")
-	check(String(menu.get_header_text()).contains("+1 Insight"), "the menu explains the qualifying boss chest choice")
+		"the head changes to the (unqualified) boss choice with a new offer identity")
+	check(not String(menu.get_header_text()).contains("+1 Insight") and not lu.current_offer.has(INSIGHT_CARD),
+		"no Insight chest line and no Insight card")
 	var stale_refused: int = menu.rejected_stale
 	stale_callback.call()
 	check(int(menu.rejected_stale) == stale_refused + 1 and state.pending_level_ups == 1,
@@ -1534,7 +1599,7 @@ func _test_real_scheduled_boss_chest() -> void:
 	for attempt in range(3):
 		if not await press_reroll(arena):
 			kept = false
-		if int(lu.offer_context.get("serial", -2)) != serial or not bool(lu.offer_context.get("insight", false)) \
+		if int(lu.offer_context.get("serial", -2)) != serial or bool(lu.offer_context.get("insight", true)) \
 				or String(lu.offer_context.get("source", "")) != "boss_chest":
 			kept = false
 		var cards := 0
@@ -1546,22 +1611,16 @@ func _test_real_scheduled_boss_chest() -> void:
 		if cards > 1 or lu.current_offer.size() > 3:
 			at_most_one = false
 	check(kept and int(lu.rerolls_used) == 3 and int(lu.rerolls_left) == 0,
-		"three shared rerolls keep the boss source, serial and the Insight filter")
-	check(at_most_one, "every reroll shows at most one Insight card among up to three")
+		"three shared rerolls keep the boss source, serial and the (closed) Insight filter")
+	check(at_most_one and not lu.current_offer.has(INSIGHT_CARD), "rerolls never add an Insight card")
 	check(not bool(menu.is_reroll_available()) and String(menu.get_header_text()).contains("No free rerolls left"),
 		"the shared budget is spent (button disabled, reason shown)")
 	# The selection: the real card button, exactly one choice consumed.
 	var rank_before := state.insight.get_rank()
 	var ranks_before := upgrades.get_total_ranks()
-	var selected_before := upgrades.get_selected_count()
-	if lu.current_offer.has(INSIGHT_CARD):
-		check(await press_card(arena, INSIGHT_CARD), "the drawn Insight card is chosen through the real menu")
-		check(state.insight.get_rank() == rank_before + 1 and upgrades.get_total_ranks() == ranks_before
-			and upgrades.get_selected_count() == selected_before, "Insight +1 used the boss choice: no combat rank, no skill slot")
-	else:
-		check(await press_card(arena, first_ordinary(lu.current_offer)), "an ordinary card is chosen through the real menu")
-		check(state.insight.get_rank() == rank_before and upgrades.get_total_ranks() == ranks_before + 1,
-			"the ordinary card used the boss choice (no free extra Insight)")
+	check(await press_card(arena, first_ordinary(lu.current_offer)), "an ordinary card is chosen through the real menu")
+	check(state.insight.get_rank() == rank_before and upgrades.get_total_ranks() == ranks_before + 1,
+		"the ordinary card used the boss choice (the rank never moves in a run)")
 	await frames(2)
 	check(state.pending_level_ups == 0 and state.qualifying_choices() == 0 and int(arena.flow_state) == FLOW_PLAYING,
 		"exactly the queued choices were consumed; play resumes")
@@ -1579,8 +1638,8 @@ func _test_real_scheduled_boss_chest() -> void:
 	var second_chest := chest_by_key(arena, "boss:%d" % second.get_instance_id())
 	if not require(second_chest > 0, "the second kill reserved its own chest"):
 		return
-	check(chests.model.provenance_of(second_chest) == [{"source": &"boss_chest", "insight": true, "count": 1}],
-		"every regular boss chest carries the same qualifying level")
+	check(chests.model.provenance_of(second_chest) == [{"source": &"boss_chest", "insight": false, "count": 1}],
+		"every regular boss chest carries the same ordinary level")
 	await collect_heads(arena, second_death)
 	place_pending(arena)
 	if not require(chests.get_chest_point(second_chest) is Vector3, "the second chest was placed"):
@@ -1591,15 +1650,14 @@ func _test_real_scheduled_boss_chest() -> void:
 		return
 	await frames(3)
 	if not require(int(arena.flow_state) == FLOW_UPGRADE and head_view(arena)[0] == "boss_chest",
-			"the second boss chest opened its qualifying choice"):
+			"the second boss chest opened its choice"):
 		return
-	check(lu.current_offer.size() == 2 and lu.current_offer.has(MASTERY) and lu.current_offer.has(INSIGHT_CARD),
-		"MAX LEVEL boss choice: Mastery + Insight (%s)" % str(lu.current_offer))
+	check(lu.current_offer == [MASTERY], "MAX LEVEL boss choice: Mastery only, no Insight (%s)" % str(lu.current_offer))
 	check(StringName(lu.reroll_block_reason()) == &"exhausted" and not bool(menu.is_reroll_available()),
 		"the budget spent on the first chest stays spent")
-	check(await press_card(arena, INSIGHT_CARD), "the Insight card is chosen through the real menu")
-	check(state.insight.get_rank() == rank_second + 1 and upgrades.get_selected_count() == 5 and upgrades.is_eligible(MASTERY)
-		and state.pending_level_ups == 0, "Insight +1 from the boss chest; no sixth skill; Mastery stays unlocked")
+	check(await press_card(arena, MASTERY), "Mastery is chosen through the real menu")
+	check(state.insight.get_rank() == rank_second and upgrades.get_selected_count() == 5 and upgrades.is_eligible(MASTERY)
+		and state.pending_level_ups == 0, "no Insight from the boss chest; no sixth skill; Mastery stays unlocked")
 	var dropped_before: int = arena.shards.model.dropped_total
 	var kills_before: int = arena.kill_count
 	var victim: Node3D = arena.director.spawn_definition(load("res://data/enemies/walker.tres") as EnemyDefinition,
@@ -1608,7 +1666,7 @@ func _test_real_scheduled_boss_chest() -> void:
 		victim.set_physics_process(false)
 		victim.call("take_hit", float(victim.health) + 1.0)
 		check(arena.kill_count == kills_before + 1 and arena.shards.model.dropped_total == dropped_before + 3,
-			"choosing Insight from the second real boss chest does not disable XP drops")
+			"resolving the second real boss chest does not disable XP drops")
 	await resolve_ordinary(arena)
 	paused = false
 	done("scheduled_boss")
@@ -1665,11 +1723,16 @@ func _test_full_cistern_completion() -> void:
 	var chest := int(trial.reward_chest_id)
 	check(int(trial.reward_claims) == 1 and chest > 0 and chest_by_key(arena, "encounter:cistern_trial_cleared") == chest,
 		"the verified clear reserved its chest exactly once")
+	# CHANGED CONTRACT (package 2b, docs/SHARED_PROGRESSION.md): the Cistern
+	# chest owes level + Cure + the fixed trial currency claim; NO run Cure
+	# slot and NO Insight-qualifying level (both are permanent shared nodes).
 	var owed: Dictionary = chests.model.reward_of(chest)
-	check(int(owed.get("levels", 0)) == 1 and int(owed.get("cures", 0)) == 1 and bool(owed.get("cure_slot", false))
-		and chests.model.provenance_of(chest) == [{"source": &"cistern_chest", "insight": true, "count": 1}],
-		"the chest owes the approved slot + level + Cure; its level qualifies")
+	check(int(owed.get("levels", 0)) == 1 and int(owed.get("cures", 0)) == 1 and not bool(owed.get("cure_slot", true))
+		and chests.model.provenance_of(chest) == [{"source": &"cistern_chest", "insight": false, "count": 1}]
+		and chests.model.trial_claims_of(chest) == [{"trial": &"cistern_trial", "key": "encounter:cistern_trial_cleared"}],
+		"the chest owes level + Cure + the trial claim; no slot, the level is ordinary")
 	check(state.get_capacity() == 1 and not state.cistern_cure_slot_unlocked, "nothing of the chest is paid at the clear")
+	var coins_at_clear: int = int(gp.get_wallet_view(&"gunslinger").coins)
 	await resolve_ordinary(arena)
 	place_pending(arena)
 	if not require(chests.get_chest_point(chest) is Vector3, "the Cistern chest was physically placed in the room"):
@@ -1677,12 +1740,17 @@ func _test_full_cistern_completion() -> void:
 	var before: Dictionary = await open_with_key(arena, chest)
 	if not require(bool(before.get("opened", false)), "the real E key opened the Cistern chest"):
 		return
-	check(state.get_capacity() == 2 and state.cistern_cure_slot_unlocked and state.cures == int(before.cures) + 1,
-		"the second Cure slot first, then the Cure (%d/%d)" % [state.cures, state.get_capacity()])
+	check(state.get_capacity() == 1 and not state.cistern_cure_slot_unlocked
+		and state.cures == mini(int(before.cures) + 1, state.get_capacity()),
+		"no slot: the Cure follows the normal pouch rule (%d/%d)" % [state.cures, state.get_capacity()])
 	check(state.level == int(before.level) + 1 and state.pending_level_ups == int(before.pending) + 1
-		and state.qualifying_choices() == 1, "one bonus level queued as ONE qualifying choice")
-	check(not chests.try_open() and not state.unlock_cistern_cure_slot() and state.get_capacity() == 2,
-		"no duplicate payout: chest and slot pay once")
+		and state.qualifying_choices() == 0, "one bonus level queued as ONE ordinary choice")
+	var run_receipt: Dictionary = gp.get_run_economy(arena.progress_run)
+	check(int(gp.get_wallet_view(&"gunslinger").coins) >= coins_at_clear + 100 and int(chests.trial_claims_credited) == 1
+		and int(run_receipt.trial_coins) == 100 and int(run_receipt.trial_points) == 2,
+		"the genuine opening paid the fixed 100 Coins / 2 Skill Points once (run receipt)")
+	check(not chests.try_open() and not state.unlock_cistern_cure_slot() and state.get_capacity() == 1,
+		"no duplicate payout and no slot")
 	await frames(3)
 	if not require(int(arena.flow_state) == FLOW_UPGRADE, "the real upgrade menu opened"):
 		return
@@ -1692,28 +1760,25 @@ func _test_full_cistern_completion() -> void:
 			break
 		check(head_view(arena)[1] == false and head_view(arena)[2] == false, "an earlier XP head never offers Insight")
 		await press_card(arena, first_ordinary(lu.current_offer))
-	if not require(head_view(arena)[0] == "cistern_chest" and bool(lu.offer_context.get("insight", false)),
-			"the Cistern chest choice is the qualifying head"):
+	if not require(head_view(arena)[0] == "cistern_chest" and not bool(lu.offer_context.get("insight", true)),
+			"the Cistern chest choice is an ordinary head"):
 		return
-	check(String(arena.upgrade_menu.get_header_text()).contains("+1 Insight"), "the menu explains the qualifying choice")
+	check(not String(arena.upgrade_menu.get_header_text()).contains("+1 Insight") and not lu.current_offer.has(INSIGHT_CARD),
+		"no Insight line and no Insight card")
 	var rank_before := state.insight.get_rank()
 	var ranks_before := upgrades.get_total_ranks()
-	if lu.current_offer.has(INSIGHT_CARD):
-		check(await press_card(arena, INSIGHT_CARD), "the drawn Insight card is chosen through the real menu")
-		check(state.insight.get_rank() == rank_before + 1 and upgrades.get_total_ranks() == ranks_before,
-			"Insight +1 used the Cistern choice")
-	else:
-		check(await press_card(arena, first_ordinary(lu.current_offer)), "an ordinary card is chosen through the real menu")
-		check(state.insight.get_rank() == rank_before and upgrades.get_total_ranks() == ranks_before + 1,
-			"the ordinary card used the Cistern choice (no free extra Insight)")
+	check(await press_card(arena, first_ordinary(lu.current_offer)), "an ordinary card is chosen through the real menu")
+	check(state.insight.get_rank() == rank_before and upgrades.get_total_ranks() == ranks_before + 1,
+		"the ordinary card used the Cistern choice (the rank never moves in a run)")
 	await resolve_ordinary(arena)
-	check(state.qualifying_choices() == 0, "the qualifying choice was consumed exactly once")
+	check(state.qualifying_choices() == 0, "nothing qualifying remains")
 	var reserved: int = chests.model.reserved_count
 	var level_after := state.level
 	root.gui_release_focus()
 	await tap_key(KEY_E)
 	check(int(chests.model.reserved_count) == reserved and int(trial.reward_claims) == 1 and state.level == level_after
-		and state.get_capacity() == 2, "another press, the pressure and the clear pay nothing more")
+		and state.get_capacity() == 1 and int(gp.get_run_economy(arena.progress_run).trial_coins) == 100,
+		"another press, the pressure and the clear pay nothing more (no second currency claim)")
 	paused = false
 	done("cistern_completion")
 
@@ -1728,16 +1793,20 @@ func _test_mixed_sources_queue() -> void:
 	var state: RunState = arena.run_state
 	var quest: InsightQuestState = state.insight.quest
 	var chests: Node = arena.reward_chests
-	# 1. Oasis: Sharpened Sight raises the rank and queues NO choice; the XP
-	#    choice already waiting stays an ordinary head.
+	# 1. Oasis. CHANGED CONTRACT (package 2b): Sharpened Sight is removed; even
+	#    a weight for it in (test) data never draws it and a stale claim is
+	#    refused. The blessing claim queues NO choice; the XP choice already
+	#    waiting stays an ordinary head.
 	paused = true
 	fill_bar_silently(state, 0)
 	if not require(state.pending_level_ups == 1 and await open_oasis(arena), "a real oasis offer with an XP choice waiting"):
 		return
-	check(arena.oasis.rewards.option_ids().has(&"sharpened_sight") and arena.oasis.rewards.option_ids().has(&"fresh_insight"),
-		"the oasis shows Sharpened Sight next to Fresh Insight")
-	check(claim_oasis(arena, &"sharpened_sight") and state.insight.get_rank() == 1 and state.pending_level_ups == 1,
-		"Sharpened Sight: +1 Insight rank, no queued choice")
+	check(not arena.oasis.rewards.option_ids().has(&"sharpened_sight") and arena.oasis.rewards.option_ids().has(&"fresh_insight"),
+		"the oasis shows Fresh Insight (Fresh Inspiration) but never Sharpened Sight")
+	check(not claim_oasis(arena, &"sharpened_sight") and state.insight.get_rank() == 0 and state.pending_level_ups == 1
+		and arena.oasis.rewards.has_offer(), "a stale Sharpened Sight claim is refused; nothing changes")
+	check(claim_oasis(arena, &"swift_sands") and state.insight.get_rank() == 0 and state.pending_level_ups == 1,
+		"a blessing claim: no rank, no queued choice")
 	paused = false
 	var heads: Array = await drain_heads(arena)
 	check(heads == [["xp", false, false]], "the waiting XP head stays unqualified (%s)" % str(heads))
@@ -1748,11 +1817,14 @@ func _test_mixed_sources_queue() -> void:
 	if not require(await open_oasis(arena), "a second real oasis offer"):
 		paused = false
 		return
-	check(claim_oasis(arena, &"fresh_insight") and state.insight.get_rank() == 1, "Fresh Insight claimed (no rank)")
+	check(claim_oasis(arena, &"fresh_insight") and state.insight.get_rank() == 0, "Fresh Insight claimed (no rank)")
 	paused = false
 	heads = await drain_heads(arena)
 	check(heads == [["xp", false, false], ["bonus", false, false]],
-		"XP then the Fresh Insight bonus level: both unqualified, no Insight card at rank 1 (%s)" % str(heads))
+		"XP then the Fresh Insight bonus level: both unqualified, no Insight card (%s)" % str(heads))
+	# The Lost Tracks need Insight 1: the gated fixture path (CHANGED CONTRACT:
+	# no live grant source exists any more).
+	state.insight.set_rank(1)
 	# 3. Quest: the real Lost Tracks bundle, collected physically, gives
 	#    ordinary XP heads only.
 	var reached: String = InsightQuestDriver.reach(arena, &"trace_3", root)
@@ -1770,8 +1842,7 @@ func _test_mixed_sources_queue() -> void:
 			quest_ok = false
 	check(quest_ok, "the collected quest bundle levels are ordinary XP heads (%s)" % str(heads))
 	# 4. Saint: the real summon and kill reserve an UNQUALIFIED chest level.
-	state.insight.grant_rank(InsightState.SOURCE_OASIS)
-	state.insight.grant_rank(InsightState.SOURCE_OASIS)
+	state.insight.set_rank(3)
 	reached = InsightQuestDriver.reach(arena, &"thirsting_saint", root)
 	if not require(reached.is_empty(), "the real quest revealed the Mirrored Oasis " + reached):
 		return
@@ -1825,9 +1896,10 @@ func _test_directional_arena() -> void:
 	var state: RunState = arena.run_state
 	var quest: InsightQuestState = state.insight.quest
 	var field: Node = arena.discovery.field
-	# Insight 3 EARLY: all three ranks before the first trace.
-	for index in range(3):
-		state.insight.grant_rank(InsightState.SOURCE_OASIS)
+	# Insight 3 EARLY: all three ranks before the first trace (CHANGED
+	# CONTRACT, package 2b: the gated fixture path stands in for the permanent
+	# rank a shared Insight 3 binds at run start).
+	state.insight.set_rank(3)
 	paused = true
 	for index in range(16):
 		arena.advance_frame(STEP)

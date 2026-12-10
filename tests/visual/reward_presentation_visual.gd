@@ -5,7 +5,8 @@ extends SceneTree
 # (the frozen gameplay behind, darkened) and layout checks that also run
 # headless (captures need a rendering device; headless prints captures=0).
 #
-#   chest     a real reserved chest (second slot + level + Cure, 2/2) opened
+#   chest     a real reserved chest (level + Cure, 2/2; the legacy second-slot
+#             flag is dropped since package 2b, so no slot card) opened
 #             through the production path: mid-reveal (the light burst) and
 #             the ready state in EN/DE/PL at 1280x720 and 640x480, every art
 #             slot EMPTY (reserved frames only); then an in-memory test
@@ -17,9 +18,12 @@ extends SceneTree
 #             both sizes, switching language and window size LIVE on the same
 #             notice (no re-present)
 #   ultimate  ULTIMATE UNLOCKED in EN/DE/PL at both sizes
-#   scroll    a bounded 8-card bundle on a standalone view at 640x480 and
-#             1280x720: the card area scrolls (controller Down scrolls it),
-#             header and Continue stay on screen
+#   scroll    a bounded 12-card stress bundle on a standalone view at 640x480
+#             and 1280x720: the card area scrolls (controller Down scrolls
+#             it), header and Continue stay on screen. The bundle is an
+#             EXPLICIT standalone presentation outcome (never granted by any
+#             run): its currency fields (coins/points) replace the retired
+#             slot flag, so it shows the currency card and never a slot card
 # Every state checks: the panel inside the LOGICAL visible rect, every visible
 # label fully shown (no clipped line) inside the panel, every card inside the
 # panel (or the scroll area), the Continue button inside with untrimmed text,
@@ -272,7 +276,13 @@ func _test_chest(arena: Node) -> void:
 	var reveal: Object = arena.reward_reveal
 	var view: Object = reveal.get("view")
 	var chests: Node = arena.reward_chests
-	arena.run_state.cures = arena.run_state.get_capacity()
+	# CHANGED CONTRACT (package 2b, docs/SHARED_PROGRESSION.md): no chest grants
+	# a run Cure slot any more (a legacy flag is dropped). The 2/2 storage
+	# card is kept through an explicit 2-slot fixture on THIS run's private
+	# sanitized rules copy (as the shared Cure Pouch would give); the summary
+	# now holds the two actual benefit cards: level and Cure.
+	arena.run_state.rules.cure_capacity = 2
+	arena.run_state.cures = 1
 	var point: Vector3 = arena.player.global_position + Vector3(1.6, 0.0, 0.0)
 	var id: int = chests.model.reserve("visual:chest", &"cistern_trial", arena.get_area_id(), point,
 		{"levels": 1, "cures": 1, "cure_slot": true, "cure_source": &"boss"})
@@ -303,7 +313,8 @@ func _test_chest(arena: Node) -> void:
 			var text: String = view.call("rendered_text")
 			var expected := {"en": "Cure stored (2/2)", "de": "Heilmittel eingesteckt (2/2)", "pl": "Lek schowany (2/2)"}
 			check(text.contains(String(expected[locale])), "%s: the actual Cure result in the language" % tag)
-			check((view.call("visible_cards") as Array).size() == 3, "%s: three actual benefit cards" % tag)
+			check((view.call("visible_cards") as Array).size() == 2 and not text.contains("Second Cure slot"),
+				"%s: two actual benefit cards (no slot card)" % tag)
 			var empty_slots := true
 			for card: Variant in view.call("visible_cards"):
 				empty_slots = empty_slots and not bool(((card as Object).get("icon_slot") as Object).call("has_artwork"))
@@ -318,8 +329,7 @@ func _test_chest(arena: Node) -> void:
 	var table := RewardArtwork.new()
 	var hero_texture := _test_texture(48, 32, Color(0.3, 0.5, 0.7))
 	var card_texture := _test_texture(16, 16, Color(0.7, 0.4, 0.2))
-	table.by_id = {&"chest.reward": hero_texture, &"card.level": card_texture, &"card.cure_stored": card_texture,
-		&"card.cure_slot": card_texture}
+	table.by_id = {&"chest.reward": hero_texture, &"card.level": card_texture, &"card.cure_stored": card_texture}
 	view.call("set_artwork", table)
 	await frames(4)
 	check(hero.call("get_texture") == hero_texture, "the assigned hero texture is shown")
@@ -331,7 +341,7 @@ func _test_chest(arena: Node) -> void:
 	for card: Variant in view.call("visible_cards"):
 		if ((card as Object).get("icon_slot") as Object).call("get_texture") == card_texture:
 			assigned += 1
-	check(assigned == 3, "the assigned card textures are shown by stable id")
+	check(assigned == 2, "the assigned card textures are shown by stable id")
 	check(RewardArtwork.load_default().by_id.is_empty(), "the shared table is untouched")
 	check_layout(view, "chest assigned")
 	await capture("chest-assigned-en-1280x720", view)
@@ -408,15 +418,47 @@ func _test_scroll() -> void:
 	host.add_child(view)
 	var cards: Array[Dictionary] = []
 	var swift: BlessingDefinition = load("res://data/blessings/swift_sands.tres")
-	var outcome := {"slot": true, "levels": 3, "xp": 120, "cure_details": [{"result": &"healed", "cures": 0, "capacity": 2},
+	# CHANGED CONTRACT (package 2b): the retired slot flag built no card any
+	# more; this EXPLICIT standalone presentation stress outcome (never a run
+	# grant) carries the supported currency fields instead, so the bundle
+	# again holds 12 cards (level, healed, stored, full, currency, blessing).
+	var outcome := {"coins": 100, "points": 2, "levels": 3, "xp": 120,
+		"cure_details": [{"result": &"healed", "cures": 0, "capacity": 2},
 		{"result": &"stored", "cures": 1, "capacity": 2}, {"result": &"full", "cures": 2, "capacity": 2}],
 		"blessing_definition": swift, "blessing_result": &"replaced", "blessing_replaced": "Sun's Fury", "remaining": true,
 		"source": &"scheduled_boss"}
 	cards = Model.chest_cards(outcome)
+	check(cards.size() == 6, "the stress outcome yields six actual benefit cards (%d)" % cards.size())
+	var currency_cards := 0
+	var slot_cards := 0
+	for card: Dictionary in cards:
+		var art_key := StringName(card.get("art_key", &""))
+		if art_key == Model.ART_CARD_CURE_SLOT:
+			slot_cards += 1
+		if art_key == Model.ART_CARD_CURRENCY:
+			currency_cards += 1
+			var title: Variant = card.get("title")
+			var lines: Array = card.get("lines", [])
+			check(LocText.is_descriptor(title) and String((title as Dictionary)[LocText.KEY_MSG]) == "Cistern Spoils",
+				"the currency card title is the production source descriptor")
+			var line: Variant = lines[0] if lines.size() == 1 else null
+			check(LocText.is_descriptor(line)
+				and String((line as Dictionary)[LocText.KEY_MSG]) == "+{coins} Coins, +{points} Skill Points"
+				and int(((line as Dictionary)[LocText.KEY_PARAMS] as Dictionary).get("coins", -1)) == 100
+				and int(((line as Dictionary)[LocText.KEY_PARAMS] as Dictionary).get("points", -1)) == 2,
+				"the currency card line carries the outcome's coins 100 / points 2")
+			check(StringName(card.get("tone", &"")) == Model.TONE_GOOD, "the currency card uses the good tone")
+	check(currency_cards == 1, "exactly one currency card (stable art id %s)" % String(Model.ART_CARD_CURRENCY))
+	check(slot_cards == 0, "no retired slot card (%s) exists" % String(Model.ART_CARD_CURE_SLOT))
 	for index in range(5):
 		cards.append_array(Model.chest_cards({"levels": 1, "xp": 7 + index}))
 	cards.append_array(Model.chest_cards({"cure_details": [{"result": &"stored", "cures": 2, "capacity": 2}]}))
 	check(cards.size() == 12, "a bounded 12-card stress bundle (%d; one real payout holds at most 4)" % cards.size())
+	var bundle_slots := 0
+	for card: Dictionary in cards:
+		if StringName(card.get("art_key", &"")) == Model.ART_CARD_CURE_SLOT:
+			bundle_slots += 1
+	check(bundle_slots == 0, "the whole stress bundle holds no slot card")
 	var model := Model.chest_view({"kind": Queue.KIND_CHEST, "outcome": outcome}, Model.NEXT_UPGRADE)
 	model["cards"] = cards
 	for size in SIZES:
@@ -429,6 +471,9 @@ func _test_scroll() -> void:
 		var tag := "scroll %dx%d" % [size.x, size.y]
 		check_layout(view, tag)
 		check((view.call("visible_cards") as Array).size() == 12, "%s: all twelve cards exist" % tag)
+		var rendered: String = view.call("rendered_text")
+		check(rendered.contains("Cistern Spoils") and not rendered.contains("Second Cure slot"),
+			"%s: the currency card is rendered, no slot card" % tag)
 		check(bool(view.call("is_scrolling")), "%s: the bounded card area scrolls instead of overflowing" % tag)
 		if bool(view.call("is_scrolling")):
 			var scroll: ScrollContainer = view.get("scroll")

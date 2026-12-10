@@ -142,7 +142,10 @@ var finale_relief_seconds := 0.0
 var midboss_max_attempts := 0
 # Bonus levels in a genuine regular/midboss chest (Endless 1, Survival 5 0).
 var scheduled_boss_chest_levels := 1
-# That level may show an Insight card (Endless only).
+# Historical policy flag (Insight Rework). CHANGED CONTRACT (package 2b): no
+# gameplay reads it any more; the boss chest level is never Insight-eligible
+# (Insight is the permanent shared node). Kept as plain policy data so the
+# mode table and its tests stay comparable.
 var boss_chest_insight := true
 # The timeline data (TIMELINE_*; &"" = none).
 var timeline: StringName = &""

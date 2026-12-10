@@ -18,14 +18,15 @@ extends SceneTree
 #                reconciliation, the frozen character (never the payload's),
 #                the run receipt, older facts without economy keys; a
 #                verified boss that is NOT currency-eligible pays nothing
-#   codec        schema 2 round trip, STRICT economy validation (missing,
+#   codec        current-schema (ProfileCodec.SCHEMA_VERSION) round trip, STRICT economy validation (missing,
 #                older / negative / fractional / string section version,
 #                negative, coins > earned, remainder out of range, points >
 #                earned, bad ids, a receipt that does not add up, receipt XP
 #                above the schema-1 bound, amounts above the economy bound),
 #                a NEWER section version is FUTURE_SCHEMA (not INVALID),
 #                3,000,000,000 Coins round-trip exactly, unknown character
-#                ids preserved, future schema, foreign owner (refused BEFORE
+#                ids preserved, future root schema (SCHEMA_VERSION + 1),
+#                foreign owner (refused BEFORE
 #                any migration)
 #   migration    schema-1 fixtures 0 / 100 / 3000 / 54300 XP per character,
 #                three characters mixed, the global Coin SUM, recorded
@@ -40,14 +41,14 @@ extends SceneTree
 #                every unknown id
 #   store        the real save protocol (MemoryProfileStore + failure
 #                injection): a schema-1 primary migrates once and is saved
-#                as schema 2; a retried save after a failure cannot pay
+#                as the current schema; a retried save after a failure cannot pay
 #                twice; backup / temp recovery picks the newest valid copy
 #                and never multiplies; a future-schema or foreign file is
 #                never written; a newer ECONOMY SECTION in the primary, the
 #                temp or the backup is never quarantined or overwritten
 #   service      GameProgress under leases: a schema-1 profile loads migrated
 #                QUIETLY (no write, no notice), a live run settles once and
-#                saves schema 2 with the receipt, a reload never re-migrates,
+#                saves the current schema with the receipt, a reload never re-migrates,
 #                tainted / stale / duplicate facts earn nothing, read-only
 #                profiles stay unwritten, ending the lease restores everything
 #
@@ -185,12 +186,22 @@ func _set_receipt_xp(data: Dictionary, xp: int) -> void:
 
 
 func _future_economy_text(profile: ProfileData) -> String:
-	# The profile as a NEWER game would write it: same schema 2, but an
-	# economy section version this game does not know (with a new field).
+	# The profile as a NEWER game would write it: the same (current) root
+	# schema, but an economy section version this game does not know (with a
+	# new field).
 	var data: Dictionary = JSON.parse_string(ProfileCodec.encode(profile))
 	var economy: Dictionary = data.economy
 	economy.version = Economy.VERSION + 1
 	economy["future_tree"] = {"nodes": ["alpha"]}
+	return JSON.stringify(data, "\t", true) + "\n"
+
+
+func _future_root_text(profile: ProfileData, ahead: int = 1) -> String:
+	# The profile as a NEWER game would write it: a root schema_version
+	# above ProfileCodec.SCHEMA_VERSION, built from the parsed current file
+	# (a text replace of an older number would leave a CURRENT file).
+	var data: Dictionary = JSON.parse_string(ProfileCodec.encode(profile))
+	data.schema_version = ProfileCodec.SCHEMA_VERSION + ahead
 	return JSON.stringify(data, "\t", true) + "\n"
 
 
@@ -371,10 +382,11 @@ func _test_codec() -> void:
 	profile.add_counter(&"enemies_defeated", 301)
 	var text := ProfileCodec.encode(profile)
 	var parsed: Dictionary = JSON.parse_string(text)
-	# CHANGED CONTRACT (skill trees, package 2a): the root schema is 3; the
-	# economy section itself is unchanged (version 1).
-	check(int(parsed.schema_version) == 3 and parsed.economy is Dictionary and int(parsed.economy.version) == 1,
-		"schema 3 with the unchanged versioned economy section")
+	# CHANGED CONTRACT (skill trees 2a, then shared progression 2b): the root
+	# schema is 4; the economy section itself is unchanged (version 1).
+	check(int(parsed.schema_version) == ProfileCodec.SCHEMA_VERSION and ProfileCodec.SCHEMA_VERSION == 4
+		and parsed.economy is Dictionary and int(parsed.economy.version) == 1,
+		"the current root schema (4) with the unchanged versioned economy section")
 	check(not (parsed.counters as Dictionary).has("coins") and not String(text).contains("mastery_xp"),
 		"the economy never abuses the generic counters")
 	var copy := _decode(text)
@@ -407,8 +419,9 @@ func _test_codec() -> void:
 		var result := ProfileCodec.decode(JSON.stringify(data), local)
 		check(int(result.status) == ProfileCodec.Status.INVALID and result.profile == null,
 			"a malformed economy invalidates the file (backup recovery): " + label)
-	var future := text.replace("\"schema_version\": 3", "\"schema_version\": 4")
-	check(int(ProfileCodec.decode(future, local).status) == ProfileCodec.Status.FUTURE_SCHEMA, "a newer schema is never interpreted")
+	var future := ProfileCodec.decode(_future_root_text(profile), local)
+	check(int(future.status) == ProfileCodec.Status.FUTURE_SCHEMA and future.profile == null,
+		"a newer root schema (SCHEMA_VERSION + 1) is never interpreted")
 	# CHANGED CONTRACT (QA1): a NEWER economy section version is protected
 	# like a newer root schema (FUTURE_SCHEMA, read-only), never "damaged".
 	var future_section := ProfileCodec.decode(_future_economy_text(profile), local)
@@ -511,7 +524,7 @@ func _test_migration() -> void:
 	var second := _decode(source)
 	check(first != null and second != null and first.equals(second), "decoding the same schema-1 copy twice is identical")
 	var saved := _decode(ProfileCodec.encode(first))
-	check(saved != null and saved.equals(first), "the migrated profile round-trips as schema 2 without change")
+	check(saved != null and saved.equals(first), "the migrated profile round-trips as the current schema without change")
 	Migration.migrate_v1(saved)
 	check(saved.equals(first), "a second migration call on a migrated profile changes nothing")
 	check(first.economy.coins == 4321 + 3000 and int(first.economy.migration.coins) == first.economy.coins_earned,
@@ -537,7 +550,7 @@ func _test_migration() -> void:
 			and int((maxed.economy.migration.legacy_mastery_xp as Dictionary).get(String(character_id), -1)) == old_max
 	check(maxed_points, "each character: exactly 5,000,000 points, the receipt lists its full XP")
 	var maxed_copy: ProfileData = _decode(ProfileCodec.encode(maxed)) if maxed != null else null
-	check(maxed_copy != null and maxed_copy.equals(maxed), "the maximal migration survives the schema-2 round trip unchanged")
+	check(maxed_copy != null and maxed_copy.equals(maxed), "the maximal migration survives the current-schema round trip unchanged")
 	check(maxed_copy != null and maxed_copy.economy.credit_coins(7) == 7 and maxed_copy.economy.coins == 3000000007,
 		"a maximal veteran keeps earning after the migration")
 	var over := _decode(_v1_text({"mastery_xp.gunslinger": old_max + 1, "mastery_xp.scattergunner": 5}))
@@ -581,7 +594,7 @@ func _test_migration() -> void:
 	for ultimate_id in Catalog.ids():
 		reloaded_rights = reloaded_rights and Rules.is_unlocked(full_copy, ultimate_id)
 	check(full_copy != null and full_copy.equals(full_map) and reloaded_rights,
-		"after the schema-2 round trip every right and unknown id is still there")
+		"after the current-schema round trip every right and unknown id is still there")
 	check(full_text.to_utf8_buffer().size() < ProfileStore.MAX_BYTES, "the crowded profile stays inside the file size bound")
 	var without_evidence := _decode(_v1_text({"mastery_xp.gunslinger": 2999}, {}, crowded_unlocks))
 	check(without_evidence != null and not Rules.is_unlocked(without_evidence, &"gravity_core")
@@ -603,12 +616,14 @@ func _test_store() -> void:
 	var reloaded: ProfileData = store.load_profile().profile
 	check(reloaded.equals(profile) and reloaded.economy.coins == 3000, "loading again re-derives the same result (no double)")
 	profile.revision += 1
-	check(store.save_profile(profile) == OK and String(store.files[primary]).contains("\"schema_version\": 3"),
-		"the next save writes the current schema (3) with the migrated economy")
+	# CHANGED CONTRACT (package 2b): the current writer is ProfileCodec.SCHEMA_VERSION (4).
+	check(store.save_profile(profile) == OK
+		and int((JSON.parse_string(String(store.files[primary])) as Dictionary).schema_version) == ProfileCodec.SCHEMA_VERSION,
+		"the next save writes the current schema (%d) with the migrated economy" % ProfileCodec.SCHEMA_VERSION)
 	check(String(store.files.get(backup, "")).contains("\"schema_version\": 1"), "the schema-1 copy is kept as the backup")
 	var after: ProfileData = store.load_profile().profile
 	check(after.economy.coins == 3000 and after.economy.has_migration() and after.has_unlock(&"ultimate.gravity_core"),
-		"the newest (schema-2) copy wins: credited exactly once")
+		"the newest (current-schema) copy wins: credited exactly once")
 	# Unreadable primary: the schema-1 backup is recovered and migrated once.
 	store.files[primary] = "{ truncated"
 	var recovered := store.load_profile()
@@ -644,8 +659,7 @@ func _test_store() -> void:
 		"a truncated write never replaces the verified copy")
 	# Future schema / foreign owner files are never written.
 	var future_store := MemoryProfileStore.new(local)
-	future_store.files[future_store.path_of(ProfileStore.Copy.PRIMARY)] = ProfileCodec.encode(after).replace(
-		"\"schema_version\": 3", "\"schema_version\": 9")
+	future_store.files[future_store.path_of(ProfileStore.Copy.PRIMARY)] = _future_root_text(after, 5)
 	future_store.files[future_store.path_of(ProfileStore.Copy.BACKUP)] = _v1_text({"mastery_xp.gunslinger": 50})
 	var future_load := future_store.load_profile()
 	check(int(future_load.status) == ProfileStore.LoadStatus.FUTURE_SCHEMA, "a newer file makes the profile read-only")
@@ -702,7 +716,7 @@ func _test_service() -> void:
 	check(store.writes == 0 and granted.is_empty(), "loading and migrating write nothing and announce nothing")
 	var view: Dictionary = gp.get_economy_view()
 	check(int(view.coins) == 3350 and (view.characters as Array).size() == 3, "the Progress view lists the wallet and three characters")
-	# A live eligible run: settle, save schema 2, receipt.
+	# A live eligible run: settle, save the current schema, receipt.
 	var run: ProgressRun = gp.begin_run({"character_id": &"desert_reaper", "mode": &"endless", "eligible": true})
 	for token in range(150):
 		run.record_kill(&"walker", 10 + token, true)
@@ -717,8 +731,10 @@ func _test_service() -> void:
 	await process_frame
 	await process_frame
 	var primary_text := String(store.files[store.path_of(ProfileStore.Copy.PRIMARY)])
-	check(store.writes > 0 and primary_text.contains("\"schema_version\": 3") and primary_text.contains("\"from_schema\": 1"),
-		"the result save writes the current schema (3) with the migration receipt")
+	# CHANGED CONTRACT (package 2b): the current writer is ProfileCodec.SCHEMA_VERSION (4).
+	check(store.writes > 0 and int((JSON.parse_string(primary_text) as Dictionary).schema_version) == ProfileCodec.SCHEMA_VERSION
+		and primary_text.contains("\"from_schema\": 1"),
+		"the result save writes the current schema (%d) with the migration receipt" % ProfileCodec.SCHEMA_VERSION)
 	check(not primary_text.contains("mastery_xp.gunslinger"), "no live mastery counter is written")
 	# Reload through a new lease on the same store: no re-migration.
 	gp.end_debug_lease()
@@ -749,8 +765,7 @@ func _test_service() -> void:
 	# Read-only (future schema) profile: in-memory only, never written.
 	var future_store := MemoryProfileStore.new(local)
 	var future_profile := ProfileData.create(local)
-	future_store.files[future_store.path_of(ProfileStore.Copy.PRIMARY)] = ProfileCodec.encode(future_profile).replace(
-		"\"schema_version\": 3", "\"schema_version\": 5")
+	future_store.files[future_store.path_of(ProfileStore.Copy.PRIMARY)] = _future_root_text(future_profile)
 	gp.begin_debug_lease({"store": future_store})
 	check(bool(gp.is_read_only()), "a future-schema profile is read-only")
 	var guarded: ProgressRun = gp.begin_run({"character_id": &"gunslinger", "eligible": true})

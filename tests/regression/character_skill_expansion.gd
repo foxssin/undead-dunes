@@ -79,6 +79,7 @@ const ShrapnelField := preload("res://scripts/combat/shrapnel_field.gd")
 const BloodTrail := preload("res://scripts/combat/blood_trail.gd")
 const EffectQueriesScript := preload("res://scripts/combat/effect_queries.gd")
 const BODY := preload("res://scripts/physics/body_contacts.gd")
+const SharedFixture := preload("res://tests/support/shared_progression_fixture.gd")
 const ARENA_SCENE := "res://scenes/run/arena.tscn"
 const TITLE_SCENE := "res://scenes/ui/menus/title_screen.tscn"
 const CHOICE_ARTWORK := "res://data/ui/choice_artwork.tres"
@@ -188,6 +189,10 @@ func run() -> void:
 	gl.begin_debug_lease()
 	ga.debug_persistence_leases += 1
 	gp.begin_debug_lease()
+	# CHANGED CONTRACT (package 2b, docs/SHARED_PROGRESSION.md): rerolls are
+	# the shared node; the reroll-assisted offer search below keeps its
+	# intention through an explicit owned fixture.
+	SharedFixture.own_legacy_rerolls(gp)
 	gl.set_locale_now("en")
 	begin_section("data")
 	_test_data()

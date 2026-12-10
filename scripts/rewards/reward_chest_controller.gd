@@ -29,17 +29,15 @@ extends Node
 #                  "source": StringName, diagnostics only,
 #                  "origin": Vector3, where the completion happened,
 #                  "area": StringName (optional, default: current area),
-#                  "reward": {"levels": int, "cures": int, "cure_slot": bool,
+#                  "reward": {"levels": int, "cures": int,
 #                             "cure_source": StringName,
 #                             "level_source": StringName (optional),
-#                             "insight_eligible": bool (optional, default
-#                             false; see RewardChestModel LEVEL PROVENANCE)}})
+#                             "trial_claim": StringName (optional; see
+#                             RewardChestModel TRIAL CLAIM)}})
 #                  -> chest id or 0
-#   Insight-qualifying producers (Insight Rework): the regular scheduled
-#   Endless boss (1 bonus level + its Cure, level_source boss_chest; see
-#   Arena SCHEDULED BOSS CHEST) and the Cistern completion (cistern_chest)
-#   pass insight_eligible = true; the Saint, the Timed finale and the
-#   Obelisk do not, and a generic request without the keys stays unqualified.
+#   CHANGED CONTRACT (package 2b): a legacy "cure_slot" flag is dropped (no
+#   run slot exists) and a legacy "insight_eligible" flag never qualifies a
+#   level (Insight is the permanent shared node, docs/SHARED_PROGRESSION.md).
 #   The reward dictionary is validated and copied at once (per-chest owed
 #   snapshot); a repeated key or an invalid/empty reward is refused. At the
 #   per-area chest bound a reward is merged EXACTLY into the oldest unopened
@@ -93,10 +91,17 @@ extends Node
 #      (a healing Cure's mutation choice, the queued level-up) can open a
 #      modal inside this transaction. It pays nothing. When it refuses (no
 #      presenter, queue bound) the old compact toast below is used instead.
-#   2. second Cure slot (BEFORE the Cure, so a full 1/1 pouch has room)
+#   2. RETIRED (package 2b): the run-only second Cure slot no longer exists;
+#      nothing grants a slot here (a full pouch keeps its normal overflow)
 #   3. bonus level(s) (RunState.grant_bonus_level; pending upgrade choices)
 #   4. Cure(s) per source tag (CureController.grant_reward_cure: heal /
 #      store / full -> one ground pickup)
+#   4a. an owed TRIAL CLAIM (RewardChestModel; today only the Cistern chest)
+#      through claim_trial (the Arena's ProgressRun.claim_trial_reward):
+#      the run verifies the clear and the chest identity and credits FIXED
+#      Coins / Skill Points once. Only the ACTUALLY credited amounts reach
+#      the outcome ("coins", "points"), the toast and the reveal; a refused
+#      claim (tainted / debug run, replay) shows nothing
 #   4b. an owed temporary blessing (RewardChestModel OWED BLESSING; today
 #      only the identity encounter's chest) through the run's ONE blessing
 #      owner (`grant_blessing`, OasisController.grant_blessing: same id
@@ -193,6 +198,12 @@ var blessing_view: BlessingState
 # func(chest_id: int) -> bool: OPENING ORDER 1b (RewardRevealController.
 # reserve_chest). Unset (tests, alternative arenas) = the compact toast path.
 var begin_presentation: Callable
+# func(trial: StringName, chest_key: String) -> Dictionary: OPENING ORDER 4a
+# (Arena -> ProgressRun.claim_trial_reward). Unset = no currency is paid.
+var claim_trial: Callable
+# Diagnostics: trial claims credited / refused at opening.
+var trial_claims_credited: int = 0
+var trial_claims_refused: int = 0
 # Openings whose outcome was handed to the reveal instead of a toast.
 var presented_openings: int = 0
 var model := RewardChestModel.new()
@@ -400,11 +411,8 @@ func _open(id: int) -> bool:
 	var lines: Array = [LocText.msg("Reward chest opened!")]
 	var outcome := {"id": id, "slot": false, "levels": 0, "xp": 0, "cures": [], "sources": [],
 		"remaining": bool(payout.get("remaining", false)), "source": StringName(record.get("source", &"")),
-		"cure_details": [], "presented": presenting}
-	# 2. The run-only second slot first, so the chest's own Cure fits.
-	if bool(payout.get("cure_slot", false)) and run_state.unlock_cistern_cure_slot():
-		outcome.slot = true
-		lines.append(LocText.msg("Second Cure slot unlocked for this run"))
+		"cure_details": [], "presented": presenting, "coins": 0, "points": 0}
+	# 2. (Retired run slot: nothing is granted; "slot" stays false.)
 	# 3. Bonus level(s) (<= PAYOUT_LEVELS; one upgrade choice each), each
 	#    queued with the provenance its producer declared (RewardChestModel
 	#    LEVEL PROVENANCE; RunState decides the Insight flag fail-closed).
@@ -447,6 +455,26 @@ func _open(id: int) -> bool:
 	outcome.cures = results
 	outcome.sources = paid_sources
 	outcome.cure_details = details
+	# 4a. Owed trial claims (already removed from the ledger by begin_open):
+	#     the run decides and credits; only actual amounts are shown.
+	for raw_claim: Variant in payout.get("trial_claims", []):
+		if not (raw_claim is Dictionary):
+			continue
+		var claim: Dictionary = raw_claim
+		var credited: Dictionary = {}
+		if claim_trial.is_valid():
+			var answer: Variant = claim_trial.call(StringName(claim.get("trial", &"")), String(claim.get("key", "")))
+			if answer is Dictionary:
+				credited = answer
+		if bool(credited.get("ok", false)):
+			trial_claims_credited += 1
+			outcome.coins = int(outcome.coins) + int(credited.get("coins", 0))
+			outcome.points = int(outcome.points) + int(credited.get("points", 0))
+		else:
+			trial_claims_refused += 1
+	if int(outcome.coins) > 0 or int(outcome.points) > 0:
+		lines.append(LocText.msg("+{coins} Coins, +{points} Skill Points",
+			{"coins": int(outcome.coins), "points": int(outcome.points)}))
 	# 4b. An owed blessing (already removed from the ledger by begin_open)
 	#     through the run's one blessing owner (see OPENING ORDER).
 	outcome["blessing"] = &""
@@ -547,9 +575,10 @@ func get_target_id() -> int:
 
 
 func insight_qualifies(id: int) -> bool:
-	# Presentation hint only: an owed level of this chest was declared
-	# Insight-eligible by its producer AND Insight can still rise this run.
-	if run_state == null or not run_state.insight.can_grant_rank() or not insight_offers_enabled:
+	# CHANGED CONTRACT (package 2b): no chest level is Insight-qualifying any
+	# more (RunState INSIGHT_CHOICE_SOURCES is empty), so this stays false and
+	# the "+1 Insight" chest label line is retired. Kept for older callers.
+	if run_state == null or not insight_offers_enabled:
 		return false
 	for entry: Dictionary in model.provenance_of(id):
 		if bool(entry.get("insight", false)) and RunState.INSIGHT_CHOICE_SOURCES.has(StringName(entry.get("source", &""))):
@@ -570,8 +599,7 @@ static func describe(reward: Dictionary) -> Array:
 		lines.append(LocText.msg("Cure"))
 	elif count > 1:
 		lines.append(LocText.msg("{count} Cures", {"count": count}))
-	if bool(reward.get("cure_slot", false)):
-		lines.append(LocText.msg("Second Cure slot for this run"))
+	# (Package 2b: the retired run Cure slot is never owed, so never listed.)
 	return lines
 
 
@@ -605,6 +633,8 @@ func snapshot() -> Dictionary:
 	data["open_refusals"] = open_refusals
 	data["portal_hints"] = portal_hints
 	data["presented_openings"] = presented_openings
+	data["trial_claims_credited"] = trial_claims_credited
+	data["trial_claims_refused"] = trial_claims_refused
 	data["closed"] = _closed
 	return data
 
@@ -869,8 +899,6 @@ func _refresh_presentation() -> void:
 			var text := LocText.translate("Reward Chest")
 			var content_lines := describe(model.reward_of(id))
 			content_lines.append_array(describe_blessing(model.blessing_of(id), blessing_view))
-			if insight_qualifies(id):
-				content_lines.append(LocText.msg("Its level-up choice may offer +1 Insight"))
 			var content := LocText.render(content_lines)
 			if not content.is_empty():
 				text += "\n" + content

@@ -295,10 +295,8 @@ func _render() -> Button:
 		lines.append(LocText.tr_format("Build full: only ranks of your {max} skills can appear.", {"max": maximum}))
 	if int(build.get("selected", 0)) > 0:
 		lines.append(LocText.tr_format("Your skills: {skills}", {"skills": upgrades.describe_selected_skills()}))
-	# A qualifying reward-chest choice says so (one short line; the Insight
-	# rank itself is separate from the skills above).
-	if source_context.get("insight", false) == true:
-		lines.append(LocText.translate("Reward chest choice: may also offer +1 Insight (separate from skills)."))
+	# (Package 2b: the reward-chest "+1 Insight" hint is retired with the chest
+	# Insight source; Insight is a permanent shared node now.)
 	var reroll_reason := _render_reroll()
 	if not reroll_reason.is_empty():
 		lines.append(reroll_reason)
@@ -342,6 +340,14 @@ func _render_reroll() -> String:
 	var maximum := int(reroll_status.get("max", remaining))
 	var reason := StringName(reroll_status.get("reason", &"inactive"))
 	var enabled := is_reroll_available() and not selection_submitted
+	# Package 2b: a run without the shared reroll node shows a LOCKED button
+	# (never a count) and says where to unlock it; locked / exhausted / no
+	# alternative are three different lines.
+	if bool(reroll_status.get("locked", false)):
+		reroll_button.text = LocText.translate("Reroll (locked)")
+		reroll_button.disabled = true
+		reroll_button.tooltip_text = LocText.translate("Unlock level-up rerolls in the Shared Skill Tree.")
+		return LocText.translate("Rerolls are locked: unlock them in the Shared Skill Tree.")
 	reroll_button.text = LocText.tr_format("Reroll ({count})", {"count": remaining})
 	reroll_button.disabled = not enabled
 	reroll_button.tooltip_text = LocText.tr_format("Replace these cards with a new draw. Free rerolls left this run: {count} / {max}",

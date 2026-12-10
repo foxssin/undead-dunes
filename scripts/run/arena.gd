@@ -269,15 +269,12 @@ const VICTORY_MUSIC_FADE_IN := 0.05
 const SECURED_RETIRE_PER_FRAME := 16
 const SECURED_SETTLE_SECONDS := 1.5
 const FINALE_CHEST_SOURCE := &"timed_finale"
-# SCHEDULED BOSS CHEST (Insight Rework, approved source rule): every genuine
-# regular scheduled ENDLESS boss chest pays ONE ordinary bonus-level upgrade
-# choice next to its existing boss Cure. That level is queued with explicit
-# provenance boss_chest / insight_eligible = true, so its ONE choice may
-# (weight 0.65, never guaranteed) show at most one Insight card among up to
-# three normal combat/Mastery cards; picking it consumes that same choice. Every
-# other reward source (the Timed Survival finale chest, optional encounter
-# chests, map features and generic chest requests) is unaffected and keeps its
-# own, unqualified rewards.
+# SCHEDULED BOSS CHEST: every genuine regular scheduled ENDLESS boss chest
+# pays ONE ordinary bonus-level upgrade choice next to its existing boss
+# Cure (provenance boss_chest). CHANGED CONTRACT (package 2b): that choice no
+# longer offers an Insight card; Insight is the permanent shared node bound
+# at run start (docs/SHARED_PROGRESSION.md). Every other reward source keeps
+# its own rewards.
 const SCHEDULED_BOSS_CHEST_LEVELS := 1
 # SURVIVE 15 MIN: the result cause of the technical end when the finale can
 # never begin (no victory, nothing invented).
@@ -504,6 +501,15 @@ func _ready() -> void:
 		meta_build = SkillTreeBuild.new(player.character.id)
 	player.apply_meta_build(meta_build)
 	run_state.mutations.set_meta_shard_radius_multiplier(meta_build.shard_radius_multiplier())
+	# SHARED PROGRESSION (package 2b, docs/SHARED_PROGRESSION.md): the SAME
+	# frozen snapshot binds the global effects ONCE, before anything can
+	# collect, trade or present a Cure: pouch capacity first, then exactly one
+	# packed Cure for this new run (not a pickup: no telemetry, recovery,
+	# XP or currency), and the permanent Insight rank (the quest ledger stays
+	# fresh and empty). The level-up reroll permission is bound right after
+	# the controllers exist (_compose_controllers below).
+	run_state.bind_meta_supplies(meta_build.cure_capacity(), meta_build.starting_cures())
+	run_state.insight.bind_permanent_rank(meta_build.insight_rank())
 	_begin_progress_run()
 	player.upgrades.allow_disabled_upgrades = debug_hooks != null
 	# Mode-excluded cards (Timed Survival: Insight) BEFORE any offer exists.
@@ -623,6 +629,8 @@ func _compose_controllers() -> void:
 	level_ups.name = "LevelUps"
 	root.add_child(level_ups)
 	level_ups.setup(flow, player, run_state, upgrade_menu, upgrade_seed)
+	# Shared node shared.rerolls, frozen with this run's build (0 = locked).
+	level_ups.bind_reroll_permission(meta_build.rerolls_per_run() if meta_build != null else 0)
 	level_ups.resolved.connect(_resume_after_modal)
 	level_ups.changed.connect(refresh_hud)
 
@@ -713,6 +721,9 @@ func _compose_controllers() -> void:
 	# completed with the actual outcome (`opened`), see RewardRevealController.
 	reward_chests.begin_presentation = reward_reveal.reserve_chest
 	reward_chests.opened.connect(reward_reveal.on_chest_opened)
+	# Package 2b: the Cistern chest's Coins / Skill Points are claimed through
+	# THIS run's ProgressRun only (verified clear + chest identity, once).
+	reward_chests.claim_trial = _claim_trial_reward
 	optional_boss.reward_chests = reward_chests
 	hunter_boss.reward_chests = reward_chests
 	if mode_policy.timed_events:
@@ -1596,11 +1607,12 @@ func on_enemy_defeated(enemy: Node3D) -> void:
 			refresh_hud()
 			check_level_up()
 			return
-		# Insight Rework (see SCHEDULED BOSS CHEST): the regular Endless boss
-		# chest owes its Cure PLUS one qualifying bonus level, reserved once
-		# under this genuine kill's key (RunModePolicy: Endless 1 level with
-		# Insight eligibility; Survive 5 Min 0, defensive; Survive 15 Min
-		# midbosses 1 level + their earned Cure, NO Insight).
+		# SCHEDULED BOSS CHEST: the regular Endless boss chest owes its Cure
+		# PLUS one ordinary bonus level, reserved once under this genuine
+		# kill's key (RunModePolicy: Endless 1 level; Survive 5 Min 0,
+		# defensive; Survive 15 Min midbosses 1 level + their earned Cure).
+		# CHANGED CONTRACT (package 2b): the level is never Insight-eligible
+		# any more (Insight is the permanent shared node).
 		var boss_levels: int = mode_policy.scheduled_boss_chest_levels
 		var midboss_chest: bool = not mode_policy.midboss_times.is_empty() and boss_levels > 0
 		if accepted and (reward_cures > 0 or midboss_chest) and not is_victory_due():
@@ -1608,8 +1620,7 @@ func on_enemy_defeated(enemy: Node3D) -> void:
 				"source": &"scheduled_boss", "origin": origin,
 				"reward": {"cures": reward_cures, "cure_source": CureEconomyModel.SOURCE_BOSS,
 					"levels": boss_levels,
-					"level_source": RunState.CHOICE_SOURCE_BOSS_CHEST,
-					"insight_eligible": boss_levels > 0 and mode_policy.boss_chest_insight}})
+					"level_source": RunState.CHOICE_SOURCE_BOSS_CHEST}})
 		if chest_id > 0:
 			hud.show_toast(LocText.msg("{boss} has fallen! A reward chest appeared.", {"boss": LocText.msg(fallen_name)}))
 		else:
@@ -1796,6 +1807,15 @@ func _commit_progress_result() -> void:
 	})
 
 
+func _claim_trial_reward(trial: StringName, chest_key: String) -> Dictionary:
+	# RewardChestController OPENING ORDER 4a: THIS run's ProgressRun decides
+	# (verified clear, chest identity, once per run, untainted) and the
+	# service credits fixed amounts. No amount is ever passed in.
+	if progress_run == null:
+		return {"ok": false, "coins": 0, "points": 0}
+	return progress_run.claim_trial_reward(trial, chest_key)
+
+
 func _on_encounter_milestone(milestone_id: StringName, subject: StringName = &"") -> void:
 	if progress_run != null:
 		progress_run.record_milestone(milestone_id, subject)
@@ -1911,7 +1931,9 @@ func get_economy_result() -> Dictionary:
 	return {"coins": int(earned.coins), "points": int(earned.points), "coins_total": int(wallet.coins),
 		"points_total": int(wallet.points), "character_name": player.character.display_name \
 			if player != null and player.character != null else "",
-		"eligible": progress_run != null and not progress_run.is_tainted()}
+		"eligible": progress_run != null and not progress_run.is_tainted(),
+		# Package 2b: the part of the totals above that the Cistern chest paid.
+		"trial_coins": int(earned.get("trial_coins", 0)), "trial_points": int(earned.get("trial_points", 0))}
 
 
 func _show_result(victory: bool) -> void:

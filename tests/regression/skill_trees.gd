@@ -574,8 +574,10 @@ func _test_codec() -> void:
 	profile.skill_trees.retained["ultimate.titan_scythe"] = Trees.RETAINED_IMPORTED
 	var text := ProfileCodec.encode(profile)
 	var parsed: Dictionary = JSON.parse_string(text)
-	check(int(parsed.schema_version) == 3 and parsed.skill_trees is Dictionary and int(parsed.skill_trees.version) == 1,
-		"schema 3 with a versioned skill tree section")
+	# CHANGED CONTRACT (package 2b): the root schema is 4 (new shared section);
+	# the skill tree section itself is unchanged (version 1).
+	check(int(parsed.schema_version) == 4 and parsed.skill_trees is Dictionary and int(parsed.skill_trees.version) == 1,
+		"schema 4 with the unchanged versioned skill tree section")
 	check(int(parsed.economy.version) == Economy.VERSION, "the economy section version is unchanged (1)")
 	var copy := _decode(text)
 	check(copy != null and copy.equals(profile), "the tree round-trips exactly")
@@ -615,8 +617,18 @@ func _test_codec() -> void:
 	both.economy.coins = -5
 	check(int(ProfileCodec.decode(JSON.stringify(both), local).status) == ProfileCodec.Status.FUTURE_SCHEMA,
 		"a newer tree section is never mistaken for damage of another section")
-	var root_future := text.replace("\"schema_version\": 3", "\"schema_version\": 4")
-	check(int(ProfileCodec.decode(root_future, local).status) == ProfileCodec.Status.FUTURE_SCHEMA, "a newer root schema too")
+	# A genuinely NEWER root: built from the parsed current file with
+	# SCHEMA_VERSION + 1 (the current writer already emits SCHEMA_VERSION, so
+	# a text replace of an older number would leave a current file).
+	var root_data: Dictionary = JSON.parse_string(text)
+	check(int(root_data.schema_version) == ProfileCodec.SCHEMA_VERSION, "the encoded text is the current root schema")
+	root_data.schema_version = ProfileCodec.SCHEMA_VERSION + 1
+	var root_future_result := ProfileCodec.decode(JSON.stringify(root_data), local)
+	check(int(root_future_result.status) == ProfileCodec.Status.FUTURE_SCHEMA and root_future_result.profile == null,
+		"a newer root schema too")
+	root_data.economy.coins = -5
+	check(int(ProfileCodec.decode(JSON.stringify(root_data), local).status) == ProfileCodec.Status.FUTURE_SCHEMA,
+		"a newer root schema is never mistaken for damage of a section")
 
 
 # --------------------------------------------------------------- migration --
@@ -758,8 +770,9 @@ func _test_store() -> void:
 		"a schema-2 primary loads migrated")
 	check(store.writes == 0 and String(store.files[primary]).contains("\"schema_version\": 2"), "loading never writes")
 	profile.revision += 1
-	check(store.save_profile(profile) == OK and String(store.files[primary]).contains("\"schema_version\": 3")
-		and String(store.files.get(backup, "")).contains("\"schema_version\": 2"), "the next save writes schema 3; schema 2 is the backup")
+	# CHANGED CONTRACT (package 2b): the current writer is schema 4.
+	check(store.save_profile(profile) == OK and String(store.files[primary]).contains("\"schema_version\": 4")
+		and String(store.files.get(backup, "")).contains("\"schema_version\": 2"), "the next save writes schema 4; schema 2 is the backup")
 	check(store.load_profile().profile.equals(profile), "the newest copy wins and equals memory")
 	# A newer TREE section in any copy is read-only.
 	var older := profile.duplicate_profile()

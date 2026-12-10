@@ -26,6 +26,19 @@ extends RunModal
 # shown offer, even when a small-pool reroll kept the same ID in it: ID
 # membership alone is never enough on the UI path.
 #
+# REROLL PERMISSION (package 2b, docs/SHARED_PROGRESSION.md; CHANGED
+#   CONTRACT): rerolls are the shared node shared.rerolls. A fresh profile
+#   does NOT own it. The Arena calls bind_reroll_permission(n) ONCE at run
+#   start with the value its frozen SkillTreeBuild captured (3 = owned, also
+#   a free retained right of an older profile; 0 = locked). Until/unless
+#   bound with 3, every reroll path (the menu button, a raw keyboard /
+#   controller press, a direct reroll(version) call) is refused with
+#   REROLL_LOCKED BEFORE any RNG, budget, offer, version, XP or choice change
+#   and without the select sound. A second bind is refused, so buying the
+#   node or a respec during the run can never hot-swap the permission or
+#   refill the budget; Restart builds a new controller and binds again; area
+#   travel keeps this controller (same budget).
+#
 # FREE LEVEL-UP REROLLS (approved patch)
 #   - REROLLS_PER_RUN (3) successful rerolls for the WHOLE run, shared by all
 #     ordinary level-up choices, including bonus levels from reward chests
@@ -65,14 +78,12 @@ extends RunModal
 #     - the head serial must still be the offer's (a consumed/replaced head
 #       makes the offer stale: refused, and a fresh offer for the real head
 #       is shown);
-#     - the Insight card (stable id dune_sight) is accepted only for a
-#       qualifying head (insight == true, frozen at grant time) below the
-#       rank cap and outside a mode exclusion; it then raises
-#       RunState.insight through InsightState.grant_rank(SOURCE_CHEST_CHOICE)
-#       and consumes exactly that ONE queued choice (no combat rank, no skill
-#       slot, no second choice).
-#   A stale Insight card from an earlier qualifying choice can therefore
-#   never grant Insight during a later XP/bonus choice.
+#     - CHANGED CONTRACT (package 2b): no head qualifies for the Insight card
+#       any more (Insight is the permanent shared node). choice_context()
+#       always reports insight = false, so offers, rerolls and the
+#       alternative scan never contain it, and a stale / forged Insight
+#       card is refused at acceptance (InsightState.grant_rank refuses
+#       every source) without consuming the choice.
 #
 # SIGNALS
 #   upgrade_applied(id)  an accepted card was resolved (a combat rank applied
@@ -98,6 +109,8 @@ const REROLL_EXHAUSTED := &"exhausted"
 const REROLL_NO_ALTERNATIVE := &"no_alternative"
 const REROLL_STALE := &"stale"
 const REROLL_INVALID := &"invalid"
+# See REROLL PERMISSION.
+const REROLL_LOCKED := &"locked"
 # Salt of the reroll stream derived from the upgrade seed.
 const REROLL_SEED_SALT := "level_up_reroll"
 
@@ -120,7 +133,11 @@ var current_offer: Array[StringName] = []:
 	set(value):
 		current_offer = value
 		offer_version += 1
-var rerolls_left: int = REROLLS_PER_RUN
+var rerolls_left: int = 0
+# See REROLL PERMISSION.
+var rerolls_permitted := false
+var _reroll_permission_bound := false
+var locked_reroll_refusals: int = 0
 
 # Diagnostics for validation: offers drawn, rejected submissions, accepted.
 # offers_generated counts NORMAL draws only (one per level-up); rerolls are
@@ -145,9 +162,25 @@ func setup(run_flow: RunFlow, actor: Node3D, state: RunState, upgrade_menu: Cont
 	else:
 		rng.randomize()
 		reroll_rng.randomize()
-	rerolls_left = REROLLS_PER_RUN
+	# Locked until bind_reroll_permission() (see REROLL PERMISSION).
+	rerolls_left = 0
 	menu.upgrade_chosen.connect(_on_menu_choice)
 	menu.reroll_requested.connect(reroll)
+
+
+func bind_reroll_permission(rerolls_per_run: int) -> bool:
+	# See REROLL PERMISSION. ONCE; anything but exactly REROLLS_PER_RUN binds
+	# the locked state. Returns false (nothing changes) for a second call.
+	if _reroll_permission_bound:
+		return false
+	_reroll_permission_bound = true
+	rerolls_permitted = rerolls_per_run == REROLLS_PER_RUN
+	rerolls_left = REROLLS_PER_RUN if rerolls_permitted else 0
+	return true
+
+
+func is_reroll_permission_bound() -> bool:
+	return _reroll_permission_bound
 
 
 func open_modal() -> void:
@@ -186,8 +219,9 @@ func present_next() -> void:
 func choice_context() -> Dictionary:
 	# The provenance context of the CURRENT head choice (see CHOICE
 	# PROVENANCE). {} fields fail closed: no head -> no Insight.
+	# CHANGED CONTRACT (package 2b): "insight" is always false.
 	var head := run_state.peek_choice()
-	return {"source": head.get("source", &""), "insight": head.get("insight", false) == true,
+	return {"source": head.get("source", &""), "insight": false,
 		"serial": run_state.choice_serial(), "insight_rank": run_state.insight.get_rank(),
 		"insight_max": InsightState.MAX_RANK}
 
@@ -299,6 +333,8 @@ func reroll_block_reason() -> StringName:
 	# The scan uses the offer's FROZEN provenance context (same source).
 	if not is_modal_active():
 		return REROLL_INACTIVE
+	if not rerolls_permitted:
+		return REROLL_LOCKED
 	if current_offer.is_empty() or run_state.pending_level_ups <= 0:
 		return REROLL_NO_OFFER
 	if not _head_matches():
@@ -313,15 +349,23 @@ func reroll_block_reason() -> StringName:
 func get_reroll_status() -> Dictionary:
 	# What the menu shows: {"remaining", "max", "available", "reason",
 	# "version"} for the current offer identity.
+	# "locked": the run has no reroll permission (REROLL PERMISSION).
 	var reason := reroll_block_reason()
 	return {"remaining": rerolls_left, "max": REROLLS_PER_RUN, "available": reason == REROLL_OK,
-		"reason": reason, "version": offer_version}
+		"reason": reason, "version": offer_version, "locked": not rerolls_permitted}
 
 
 func reroll(version: int) -> bool:
 	# See FREE LEVEL-UP REROLLS. Returns true only for a committed reroll.
 	if not is_modal_active():
 		_refuse_reroll(REROLL_INACTIVE, false)
+		return false
+	if not rerolls_permitted:
+		# REROLL PERMISSION: refused FIRST, before the stale-head redraw path,
+		# any RNG, budget, offer or version change and without a sound. The
+		# same offer is re-presented only to unlock a menu that submitted.
+		locked_reroll_refusals += 1
+		_refuse_reroll(REROLL_LOCKED, true)
 		return false
 	if not current_offer.is_empty() and not _head_matches():
 		# The offer's head choice is gone: no budget/RNG, a fresh offer for
@@ -388,5 +432,6 @@ func snapshot() -> Dictionary:
 	return {"offer": current_offer.duplicate(), "generated": offers_generated,
 		"rejected": rejected_choices, "claimed": upgrades_claimed, "version": offer_version,
 		"rerolls_left": rerolls_left, "rerolls_used": rerolls_used, "rerolls_rejected": rejected_rerolls,
+		"rerolls_permitted": rerolls_permitted, "locked_reroll_refusals": locked_reroll_refusals,
 		"context": offer_context.duplicate(), "insight_grants": insight_grants,
 		"insight_refusals": insight_refusals, "stale_head_refusals": stale_head_refusals}

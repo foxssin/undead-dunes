@@ -32,12 +32,27 @@ extends RefCounted
 #   cure_sources  {CureEconomyModel source: count}; sums to `cures`; only the
 #                 five known sources (unknown tags count as "normal", as in
 #                 CureEconomyModel.normalize_source), so it stays bounded
-#   cure_slot     the run-only second carried-Cure slot is owed
+#   cure_slot     RETIRED (package 2b): always false. A legacy request that
+#                 still sets it has the flag DROPPED (counted in
+#                 legacy_slots_dropped); a request whose only benefit was the
+#                 slot is refused. No chest can grant a run Cure slot.
 # One reservation may ask for at most MAX_RESERVATION_LEVELS levels and
 # MAX_RESERVATION_CURES Cures (the shipped producers ask for 1 each). A
 # request outside 0..max, a non-boolean slot flag or a request without any
 # benefit is REFUSED (reserve() returns 0, nothing is accepted); nothing is
 # ever clamped after acceptance.
+#
+# TRIAL CLAIM (package 2b, docs/SHARED_PROGRESSION.md): a producer may attach
+# "trial_claim": a KNOWN trial id (TRIAL_CLAIMS; today only the Cistern). It
+# carries NO amount. It is kept beside the reward snapshot (record
+# "trial_claims": [{"trial", "key"}] with the producer's own reservation
+# key, so a merge into another chest keeps the authoritative identity) and
+# handed out by the FIRST payout of that chest, removed from the record in
+# the same step, before any effect. The controller then asks the run's
+# ProgressRun (claim_trial_reward), which verifies the clear and the key and
+# credits fixed amounts once. An unknown / non-StringName value REFUSES the
+# reservation. A legacy "insight_eligible" flag is still type-checked but can
+# never qualify a level (RunState INSIGHT_CHOICE_SOURCES is empty).
 #
 # OVERFLOW (bounded chests, exact counts)
 #   At most MAX_LIVE_PER_AREA unopened chests exist per area and at most
@@ -98,8 +113,15 @@ const PAYOUT_LEVELS := 1
 const PAYOUT_CURES := 1
 # See LEVEL PROVENANCE.
 const DEFAULT_LEVEL_SOURCE := &"chest"
+# See TRIAL CLAIM.
+const TRIAL_CISTERN := &"cistern_trial"
+const TRIAL_CLAIMS: Array[StringName] = [TRIAL_CISTERN]
 
 var _records: Array[Dictionary] = []
+# Legacy cure_slot flags dropped at reservation (see REWARD SNAPSHOT).
+var legacy_slots_dropped: int = 0
+# Trial claims handed out by a payout (see TRIAL CLAIM).
+var trial_claims_paid: int = 0
 var _key_ring: Array[String] = []
 var _next_id: int = 1
 
@@ -125,16 +147,27 @@ static func sanitize_reward(raw: Dictionary) -> Dictionary:
 		return {}
 	var levels: int = levels_value
 	var cures: int = cures_value
-	var slot: bool = slot_value
 	if levels < 0 or levels > MAX_RESERVATION_LEVELS or cures < 0 or cures > MAX_RESERVATION_CURES:
 		return {}
-	if levels == 0 and cures == 0 and not slot:
+	# The retired slot is never owed (see REWARD SNAPSHOT); a slot-only
+	# request has no benefit left and is refused.
+	if levels == 0 and cures == 0:
 		return {}
 	var sources := {}
 	if cures > 0:
 		var source := CureEconomyModel.normalize_source(StringName(raw.get("cure_source", CureEconomyModel.SOURCE_BOSS)))
 		sources[source] = cures
-	return {"levels": levels, "cures": cures, "cure_slot": slot, "cure_sources": sources}
+	return {"levels": levels, "cures": cures, "cure_slot": false, "cure_sources": sources}
+
+
+static func sanitize_trial(raw: Dictionary) -> Variant:
+	# See TRIAL CLAIM: null = none, a known trial id = owed, false = REFUSE.
+	if not raw.has("trial_claim") or raw.get("trial_claim") == null:
+		return null
+	var value: Variant = raw.get("trial_claim")
+	if not (value is StringName) or not TRIAL_CLAIMS.has(value):
+		return false
+	return value
 
 
 static func sanitize_provenance(raw: Dictionary, levels: int) -> Variant:
@@ -179,10 +212,16 @@ func reserve(key: String, source: StringName, area: StringName, origin: Vector3,
 	var reward := sanitize_reward(raw_reward)
 	var provenance: Variant = sanitize_provenance(raw_reward, int(reward.get("levels", 0)))
 	var blessing: Variant = sanitize_blessing(raw_reward)
+	var trial: Variant = sanitize_trial(raw_reward)
 	if key.is_empty() or area == &"" or reward.is_empty() or provenance == null or not origin.is_finite() \
-			or has_key(key) or (blessing is bool):
+			or has_key(key) or (blessing is bool) or (trial is bool):
 		refused_count += 1
 		return 0
+	if raw_reward.get("cure_slot", false) == true:
+		legacy_slots_dropped += 1
+	var claims: Array = []
+	if trial != null:
+		claims.append({"trial": trial, "key": key})
 	var area_live := live_count(area)
 	if area_live >= MAX_LIVE_PER_AREA:
 		var target := _oldest_live(area, blessing != null)
@@ -193,6 +232,9 @@ func reserve(key: String, source: StringName, area: StringName, origin: Vector3,
 		(target.level_provenance as Array).append_array(provenance)
 		if blessing != null:
 			target["blessing"] = blessing
+		var owed_claims: Array = target.get("trial_claims", [])
+		owed_claims.append_array(claims)
+		target["trial_claims"] = owed_claims
 		_remember(key)
 		merged_count += 1
 		return int(target.id)
@@ -203,7 +245,8 @@ func reserve(key: String, source: StringName, area: StringName, origin: Vector3,
 	_next_id += 1
 	_records.append({"id": id, "key": key, "source": source, "area": area, "origin": origin,
 		"point": null, "state": State.PENDING, "reward": reward, "attempts": 0, "cycles": 0,
-		"wait": 0.0, "relaxed": false, "level_provenance": provenance, "blessing": blessing})
+		"wait": 0.0, "relaxed": false, "level_provenance": provenance, "blessing": blessing,
+		"trial_claims": claims})
 	_remember(key)
 	reserved_count += 1
 	return id
@@ -303,11 +346,18 @@ func begin_open(id: int) -> Dictionary:
 		return {}
 	var reward: Dictionary = record.reward
 	var owed_sources: Dictionary = reward.cure_sources
-	var payout := {"levels": mini(int(reward.levels), PAYOUT_LEVELS), "cure_slot": bool(reward.cure_slot),
+	# The retired slot is never paid (reward.cure_slot is always false).
+	var payout := {"levels": mini(int(reward.levels), PAYOUT_LEVELS), "cure_slot": false,
 		"cures": 0, "cure_sources": {}}
 	reward.levels = int(reward.levels) - int(payout.levels)
 	payout["level_provenance"] = _pop_provenance(record, int(payout.levels))
 	reward.cure_slot = false
+	# TRIAL CLAIM: handed out by this payout and removed from the record in
+	# the same step, before the controller applies anything.
+	var claims: Array = record.get("trial_claims", [])
+	payout["trial_claims"] = claims.duplicate(true)
+	trial_claims_paid += claims.size()
+	record["trial_claims"] = []
 	var budget := PAYOUT_CURES
 	for source: StringName in CureEconomyModel.SOURCES:
 		if budget <= 0:
@@ -360,10 +410,18 @@ func snapshot() -> Dictionary:
 			"cycles": record.cycles, "relaxed": record.relaxed,
 			"reward": (record.reward as Dictionary).duplicate(true),
 			"level_provenance": (record.get("level_provenance", []) as Array).duplicate(true),
-			"blessing": owed_blessing.id if owed_blessing != null else &""})
+			"blessing": owed_blessing.id if owed_blessing != null else &"",
+			"trial_claims": (record.get("trial_claims", []) as Array).duplicate(true)})
 	return {"records": rows, "reserved": reserved_count, "refused": refused_count, "merged": merged_count,
 		"opened": opened_count, "payouts": payout_count, "open_refusals": open_refusals,
-		"key_history": _key_ring.size(), "owed": owed_totals(), "blessings_paid": blessings_paid}
+		"key_history": _key_ring.size(), "owed": owed_totals(), "blessings_paid": blessings_paid,
+		"legacy_slots_dropped": legacy_slots_dropped, "trial_claims_paid": trial_claims_paid}
+
+
+func trial_claims_of(id: int) -> Array:
+	# A deep copy of the trial claims a chest still owes (tests, inspector).
+	var record := get_record(id)
+	return (record.get("trial_claims", []) as Array).duplicate(true) if not record.is_empty() else []
 
 
 # --------------------------------------------------------------- internals --

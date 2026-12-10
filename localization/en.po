@@ -3591,3 +3591,209 @@ msgstr "The refund does not fit your Skill Point balance. Nothing was changed."
 
 msgid "This choice is not available. Nothing was changed."
 msgstr "This choice is not available. Nothing was changed."
+
+# ------------------------------------------- Shared Progression (2b) --
+
+#. Shared skill branch names.
+msgid "Supplies"
+msgstr "Supplies"
+
+msgid "Perception"
+msgstr "Perception"
+
+msgid "Training"
+msgstr "Training"
+
+msgid "Equipment"
+msgstr "Equipment"
+
+#. Shared skill names, descriptions and per-rank effects.
+msgid "Cure Pouch"
+msgstr "Cure Pouch"
+
+msgid "Every character can carry more Cures. Buying a rank never fills the pouch: Cures are still found in the desert."
+msgstr "Every character can carry more Cures. Buying a rank never fills the pouch: Cures are still found in the desert."
+
+msgid "Carry up to 1 Cure"
+msgstr "Carry up to 1 Cure"
+
+msgid "Carry up to 2 Cures"
+msgstr "Carry up to 2 Cures"
+
+msgid "Carry up to 3 Cures"
+msgstr "Carry up to 3 Cures"
+
+msgid "Packed Cure"
+msgstr "Packed Cure"
+
+msgid "Every new run of every character starts with exactly one carried Cure. It is packed, not found: it earns nothing and is not refilled during the run."
+msgstr "Every new run of every character starts with exactly one carried Cure. It is packed, not found: it earns nothing and is not refilled during the run."
+
+msgid "Start a run without a Cure"
+msgstr "Start a run without a Cure"
+
+msgid "Start every run with 1 Cure"
+msgstr "Start every run with 1 Cure"
+
+msgid "Insight"
+msgstr "Insight"
+
+msgid "Permanent perception for every character. It reveals optional desert content in modes that have it; quest stations still have to be found and completed in each run."
+msgstr "Permanent perception for every character. It reveals optional desert content in modes that have it; quest stations still have to be found and completed in each run."
+
+msgid "No Insight"
+msgstr "No Insight"
+
+msgid "Insight 1: see desert traces"
+msgstr "Insight 1: see desert traces"
+
+msgid "Insight 2: also see buried memories"
+msgstr "Insight 2: also see buried memories"
+
+msgid "Insight 3: also see veiled encounters"
+msgstr "Insight 3: also see veiled encounters"
+
+msgid "Level-up Rerolls"
+msgstr "Level-up Rerolls"
+
+msgid "Every run gets three rerolls, shared by all level-up choices of that run. Mutation, oasis and discovery choices cannot be rerolled."
+msgstr "Every run gets three rerolls, shared by all level-up choices of that run. Mutation, oasis and discovery choices cannot be rerolled."
+
+msgid "No level-up rerolls"
+msgstr "No level-up rerolls"
+
+msgid "3 level-up rerolls per run"
+msgstr "3 level-up rerolls per run"
+
+msgid "Passive Slots"
+msgstr "Passive Slots"
+
+msgid "Planned: more slots for passive equipment. It cannot be bought until passive equipment exists in the game."
+msgstr "Planned: more slots for passive equipment. It cannot be bought until passive equipment exists in the game."
+
+msgid "1 passive equipment slot"
+msgstr "1 passive equipment slot"
+
+msgid "2 passive equipment slots"
+msgstr "2 passive equipment slots"
+
+msgid "3 passive equipment slots"
+msgstr "3 passive equipment slots"
+
+#. Skill Tree dialog: pages. {character}: character name.
+msgid "{character} Tree"
+msgstr "{character} Tree"
+
+msgid "Shared Skills (all characters)"
+msgstr "Shared Skills (all characters)"
+
+msgid "Shared Skills: owned once for all characters"
+msgstr "Shared Skills: owned once for all characters"
+
+#. {character}: the character whose Skill Points pay for shared skills.
+msgid "{character} pays: {points} Skill Points"
+msgstr "{character} pays: {points} Skill Points"
+
+msgid "Spent on shared skills: {spent} of {total}"
+msgstr "Spent on shared skills: {spent} of {total}"
+
+msgid "Shared Respec: return {refund} Skill Points to their payers"
+msgstr "Shared Respec: return {refund} Skill Points to their payers"
+
+msgid "Shared Respec: nothing to reset"
+msgstr "Shared Respec: nothing to reset"
+
+msgid "Shared skills are not affected."
+msgstr "Shared skills are not affected."
+
+msgid "Reset all shared skills for free? Every paid rank goes back to the character who paid it ({total} Skill Points in total):"
+msgstr "Reset all shared skills for free? Every paid rank goes back to the character who paid it ({total} Skill Points in total):"
+
+msgid "{character}: +{points} Skill Points"
+msgstr "{character}: +{points} Skill Points"
+
+#. {name}: shared skill name, {rank}: rank number.
+msgid "{name} rank {rank}"
+msgstr "{name} rank {rank}"
+
+msgid "Character skill trees, Ultimates and Coins are not affected."
+msgstr "Character skill trees, Ultimates and Coins are not affected."
+
+msgid "Shared Respec"
+msgstr "Shared Respec"
+
+msgid "Reset shared skills"
+msgstr "Reset shared skills"
+
+msgid "Shared skills reset: {refund} Skill Points returned to the characters who paid them."
+msgstr "Shared skills reset: {refund} Skill Points returned to the characters who paid them."
+
+msgid "Bought {name} rank {rank} for {cost} Skill Points of {character}. It works for every character from your next run."
+msgstr "Bought {name} rank {rank} for {cost} Skill Points of {character}. It works for every character from your next run."
+
+msgid "Planned: not available yet"
+msgstr "Planned: not available yet"
+
+msgid "Later: {effect} ({cost} Skill Points). Needs passive equipment, which is not in the game yet."
+msgstr "Later: {effect} ({cost} Skill Points). Needs passive equipment, which is not in the game yet."
+
+msgid "{rank} kept from earlier progress"
+msgstr "{rank} kept from earlier progress"
+
+msgid "Next: {effect} for {cost} Skill Points of {character} (has {points})"
+msgstr "Next: {effect} for {cost} Skill Points of {character} (has {points})"
+
+msgid "Next: {effect} for {cost} Skill Points of {character}"
+msgstr "Next: {effect} for {cost} Skill Points of {character}"
+
+msgid "Shared skills work for every character. The character selected above pays with its own Skill Points. Changes apply from your next run."
+msgstr "Shared skills work for every character. The character selected above pays with its own Skill Points. Changes apply from your next run."
+
+#. Payer list entry: character name and the Skill Points it paid.
+msgid "{character} {points}"
+msgstr "{character} {points}"
+
+msgid "Paid by: {payers}."
+msgstr "Paid by: {payers}."
+
+msgid "Rank {rank} is kept for free from your earlier progress and is never refunded."
+msgstr "Rank {rank} is kept for free from your earlier progress and is never refunded."
+
+msgid "Not available yet: passive equipment comes in a later update. Nothing was changed."
+msgstr "Not available yet: passive equipment comes in a later update. Nothing was changed."
+
+msgid "No shared skill was bought, so there is nothing to reset."
+msgstr "No shared skill was bought, so there is nothing to reset."
+
+msgid "A refund does not fit a character's Skill Point balance. Nothing was changed."
+msgstr "A refund does not fit a character's Skill Point balance. Nothing was changed."
+
+#. Level-up modal: the reroll button without the shared reroll skill.
+msgid "Reroll (locked)"
+msgstr "Reroll (locked)"
+
+msgid "Unlock level-up rerolls in the Shared Skill Tree."
+msgstr "Unlock level-up rerolls in the Shared Skill Tree."
+
+msgid "Rerolls are locked: unlock them in the Shared Skill Tree."
+msgstr "Rerolls are locked: unlock them in the Shared Skill Tree."
+
+#. Cistern chest: the Coins and Skill Points actually credited.
+msgid "+{coins} Coins, +{points} Skill Points"
+msgstr "+{coins} Coins, +{points} Skill Points"
+
+msgid "Cistern Spoils"
+msgstr "Cistern Spoils"
+
+msgid "Cistern cleared! A reward chest appeared beside you."
+msgstr "Cistern cleared! A reward chest appeared beside you."
+
+msgid "Including the Cistern chest: +{coins} Coins, +{points} Skill Points"
+msgstr "Including the Cistern chest: +{coins} Coins, +{points} Skill Points"
+
+#. Oasis card: one ordinary bonus level (stable id fresh_insight).
+msgid "FRESH INSPIRATION"
+msgstr "FRESH INSPIRATION"
+
+msgid "Fresh inspiration: +1 level"
+msgstr "Fresh inspiration: +1 level"

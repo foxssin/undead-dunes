@@ -65,6 +65,16 @@ extends RefCounted
 #   boss victory inside the facts (bosses_defeated > 0) is also the live
 #   evidence of the character's first regular boss victory (first Ultimate,
 #   the P1 bridge rule, committed at once).
+#
+# TRIAL CHEST CLAIM (package 2b, docs/SHARED_PROGRESSION.md)
+#   claim_trial_reward(trial, chest_key) is the ONLY path of the Cistern
+#   chest's Coins / Skill Points. Accepted at most ONCE per trial per run and
+#   only while ACTIVE and ELIGIBLE (not tainted), for a known trial whose
+#   verified clear THIS run already recorded as a milestone, and for the
+#   authoritative chest identity that clear reserved (TRIAL_CHEST_KEYS). The
+#   claim carries no amount: the service credits its own fixed constants
+#   (MetaEconomyRules TRIAL_*). A refused or replayed claim is counted and
+#   pays nothing. The result (the actually credited amounts) is returned.
 # Pure model: no autoload identifiers. The sink is the service callback
 #   func(run: ProgressRun, kind: StringName, payload: Dictionary) -> bool.
 # ---------------------------------------------------------------------------
@@ -75,6 +85,11 @@ const KIND_MILESTONE := &"milestone"
 const KIND_RUNTIME := &"runtime"
 const KIND_RESULT := &"result"
 const KIND_ABANDON := &"abandon"
+const KIND_TRIAL_CLAIM := &"trial_claim"
+# See TRIAL CHEST CLAIM: trial id -> [milestone key that proves the verified
+# clear, the chest key the clear reserved].
+const TRIAL_CISTERN := &"cistern_trial"
+const TRIAL_CHEST_KEYS := {TRIAL_CISTERN: ["cistern_trial_cleared|", "encounter:cistern_trial_cleared"]}
 const MAX_MILESTONES := 16
 const MAX_TAINT_REASONS := 8
 # Distinct enemy ids tallied per run (ids beyond this are ignored).
@@ -105,6 +120,8 @@ var qualified_seconds := 0
 # What the service actually credited for this run so far (plain data:
 # "coins", "points", "kills", "seconds", "bosses"); empty until settled.
 var economy_receipt: Dictionary = {}
+# See TRIAL CHEST CLAIM: trial id -> true once claimed (or refused for good).
+var trial_claims: Dictionary = {}
 var _kill_tokens: Dictionary = {}
 var _boss_tokens: Dictionary = {}
 var _sink: Callable
@@ -253,6 +270,38 @@ func record_qualified_seconds(seconds: int) -> bool:
 	return true
 
 
+func claim_trial_reward(trial: StringName, chest_key: String) -> Dictionary:
+	# See TRIAL CHEST CLAIM. {"ok", "coins", "points", "reason"}.
+	var refused := {"ok": false, "coins": 0, "points": 0, "reason": &"refused"}
+	if state != State.ACTIVE or not eligible:
+		rejected_calls += 1
+		refused.reason = &"ineligible"
+		return refused
+	if not TRIAL_CHEST_KEYS.has(trial):
+		rejected_calls += 1
+		refused.reason = &"unknown_trial"
+		return refused
+	var keys: Array = TRIAL_CHEST_KEYS[trial]
+	if not milestones.has(String(keys[0])) or chest_key != String(keys[1]):
+		rejected_calls += 1
+		refused.reason = &"unverified"
+		return refused
+	if trial_claims.has(trial):
+		rejected_calls += 1
+		refused.reason = &"claimed"
+		return refused
+	# Consumed BEFORE the service runs: a re-entrant or replayed call can never
+	# reach the wallet a second time, even if this one is refused below.
+	trial_claims[trial] = true
+	var payload := {"trial": trial, "result": {}}
+	if not _deliver(KIND_TRIAL_CLAIM, payload):
+		refused.reason = &"refused"
+		return refused
+	var credited: Dictionary = payload.get("result", {})
+	return {"ok": true, "coins": int(credited.get("coins", 0)), "points": int(credited.get("points", 0)),
+		"reason": &""}
+
+
 func economy_facts() -> Dictionary:
 	# The run's CUMULATIVE economy inputs (see PERMANENT ECONOMY INPUTS).
 	# Economy bosses only from this run's token-verified
@@ -319,7 +368,7 @@ func snapshot() -> Dictionary:
 		"kills_by_enemy": kills_by_enemy.duplicate(), "runtime_kills": runtime_kills,
 		"runtime_bosses": runtime_bosses, "runtime_seconds": runtime_seconds,
 		"economy_kills": economy_kills, "economy_bosses": economy_bosses, "qualified_seconds": qualified_seconds,
-		"economy_receipt": economy_receipt.duplicate(),
+		"economy_receipt": economy_receipt.duplicate(), "trial_claims": trial_claims.keys(),
 		"committed_facts": committed_facts, "rejected_calls": rejected_calls}
 
 

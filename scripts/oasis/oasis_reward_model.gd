@@ -7,7 +7,7 @@ extends RefCounted
 # WHO DOES WHAT
 #   OasisModel        (pure)  opportunities, lifetime, cooldown, channel.
 #   OasisField        (node)  site placement, visuals, drying, sounds.
-#   OasisRewardModel  (this)  availability of the twelve options, the
+#   OasisRewardModel  (this)  availability of the eleven options, the
 #                             weighted draw, the FROZEN offer of three cards
 #                             and the validated claim. No nodes, audio or UI.
 #   OasisController           live facts and the three world SERVICES a claim
@@ -16,8 +16,12 @@ extends RefCounted
 #   OasisRewardMenu   (UI)    shows the cards, emits (token, option id).
 #
 # THE POOL (ids and tuning: OasisRewardRules)
-#   instant   drink, supplies, fresh_insight, resonant_water,
-#             cleansing_spring, offering, sharpened_sight (+1 Insight rank)
+#   instant   drink, supplies, fresh_insight ("Fresh Inspiration": one
+#             ordinary bonus level), resonant_water, cleansing_spring,
+#             offering. CHANGED CONTRACT (package 2b): sharpened_sight
+#             (+1 Insight rank) is REMOVED (OasisRewardRules.REMOVED_OPTIONS):
+#             never available, never drawn; a stale claim for it is refused
+#             as unknown and changes nothing
 #   blessing  one option per OasisRewardRules.blessings entry (the ONE shared
 #             blessing slot, BlessingState)
 # AVAILABILITY (is_available) is decided from the RunState, the BlessingState
@@ -30,7 +34,6 @@ extends RefCounted
 #   cleansing_spring  context.ground_cure_room and a context.site (a safe
 #                     ground Cure must be producible WITHOUT replacing one)
 #   offering          at least one carried Cure
-#   sharpened_sight   context.insight_allowed and Insight rank below 3
 #   blessings        has_effect(); an attack-rate blessing only when it
 #                     shortens the UNBLESSED final interval above the weapon
 #                     floor (context.interval / interval_floor), so it is
@@ -73,10 +76,8 @@ const OPTION_FRESH_INSIGHT := OasisRewardRules.OPTION_FRESH_INSIGHT
 const OPTION_RESONANT_WATER := OasisRewardRules.OPTION_RESONANT_WATER
 const OPTION_CLEANSING_SPRING := OasisRewardRules.OPTION_CLEANSING_SPRING
 const OPTION_OFFERING := OasisRewardRules.OPTION_OFFERING
-# +1 Insight rank (Insight Rework). Available while the run's Insight rank is
-# below its cap AND context.insight_allowed (the controller's mode policy:
-# Endless only). Claimed through InsightState.grant_rank(SOURCE_OASIS); never
-# a bonus level, never an upgrade choice.
+# The REMOVED +1 Insight card (package 2b): kept only as a name so stale
+# callers and tests can prove it is refused (see THE POOL).
 const OPTION_SHARPENED_SIGHT := OasisRewardRules.OPTION_SHARPENED_SIGHT
 
 const CATEGORY_INSTANT := &"instant"
@@ -92,7 +93,6 @@ const OUTCOME_RESONANCE := &"resonance"
 const OUTCOME_SPRING := &"spring"
 const OUTCOME_OFFERING := &"offering"
 const OUTCOME_BLESSING := &"blessing"
-const OUTCOME_INSIGHT := &"insight"
 const REJECT_NO_OFFER := &"no_offer"
 const REJECT_STALE := &"stale"
 const REJECT_UNKNOWN := &"unknown"
@@ -134,7 +134,6 @@ var cancelled: int = 0
 var rng_draws: int = 0
 var supplies_xp_total: int = 0
 var levels_granted: int = 0
-var insight_granted: int = 0
 var cures_traded: int = 0
 var last_reject: StringName = &""
 
@@ -186,8 +185,8 @@ func is_available(option: StringName, state: RunState, _blessing_state: Blessing
 			return bool(context.get("ground_cure_room", false)) and context.get("site", null) is Vector3
 		OPTION_OFFERING:
 			return state.cures > 0
-		OPTION_SHARPENED_SIGHT:
-			return bool(context.get("insight_allowed", false)) and state.insight.can_grant_rank()
+	if OasisRewardRules.REMOVED_OPTIONS.has(option):
+		return false
 	var definition := rules.get_blessing(option)
 	if definition == null or not definition.has_effect():
 		return false
@@ -362,13 +361,6 @@ func claim(claim_token: int, option_id: StringName, state: RunState, blessing_st
 			result["outcome"] = OUTCOME_OFFERING
 			levels_granted += 1
 			cures_traded += 1
-		OPTION_SHARPENED_SIGHT:
-			# _still_valid() just confirmed rank < cap; grant_rank re-checks.
-			if not state.insight.grant_rank(InsightState.SOURCE_OASIS):
-				return _reject(REJECT_INVALID)
-			result["outcome"] = OUTCOME_INSIGHT
-			result["insight_rank"] = state.insight.get_rank()
-			insight_granted += 1
 		_:
 			var definition: BlessingDefinition = option.get("blessing", null)
 			result["blessing_result"] = blessing_state.apply(definition)
@@ -392,7 +384,6 @@ func snapshot() -> Dictionary:
 		"rng_draws": rng_draws,
 		"supplies_xp": supplies_xp_total,
 		"levels": levels_granted,
-		"insight": insight_granted,
 		"cures_traded": cures_traded,
 		"pending": has_offer(),
 		"token": token,
@@ -464,8 +455,8 @@ func _still_valid(option: Dictionary, state: RunState, blessing_state: BlessingS
 				and option.get("site", null) is Vector3
 		OPTION_OFFERING:
 			return state.cures > 0 and not state.is_infected()
-		OPTION_SHARPENED_SIGHT:
-			return bool(live.get("insight_allowed", false)) and state.insight.can_grant_rank()
+	if OasisRewardRules.REMOVED_OPTIONS.has(StringName(option.get("id", &""))):
+		return false
 	return blessing_state != null and option.get("blessing", null) is BlessingDefinition
 
 
@@ -508,7 +499,9 @@ func _build_option(option: StringName, state: RunState, blessing_state: Blessing
 			if state.xp + amount >= state.xp_to_next_level():
 				_line(lines, tones, TONE_GOOD, LocText.msg("Enough for a level-up once collected!"))
 		OPTION_FRESH_INSIGHT:
-			entry["title"] = LocText.msg("FRESH INSIGHT")
+			# Package 2b: the visible name says what it is (an ordinary level,
+			# not perception); the stable id fresh_insight is unchanged.
+			entry["title"] = LocText.msg("FRESH INSPIRATION")
 			_line(lines, tones, TONE_GOOD, LocText.msg("+1 level now, with a normal upgrade choice"))
 		OPTION_RESONANT_WATER:
 			entry["title"] = LocText.msg("RESONANT WATER")
@@ -544,12 +537,6 @@ func _build_option(option: StringName, state: RunState, blessing_state: Blessing
 			_line(lines, tones, TONE_BAD, LocText.msg("Give up 1 stored Cure (pouch {before} -> {after} of {capacity})",
 				{"before": state.cures, "after": state.cures - 1, "capacity": state.get_capacity()}))
 			_line(lines, tones, TONE_GOOD, LocText.msg("+1 level now, with a normal upgrade choice"))
-		OPTION_SHARPENED_SIGHT:
-			entry["title"] = LocText.msg("SHARPENED SIGHT")
-			var rank := state.insight.get_rank()
-			_line(lines, tones, TONE_GOOD, LocText.msg("+1 Insight rank ({before} -> {after} of {max})",
-				{"before": rank, "after": mini(rank + 1, InsightState.MAX_RANK), "max": InsightState.MAX_RANK}))
-			_line(lines, tones, TONE_NEUTRAL, LocText.msg("Separate from skills and levels: reveals the next quest station"))
 		_:
 			var definition := rules.get_blessing(option)
 			entry["blessing"] = definition

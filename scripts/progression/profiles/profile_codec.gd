@@ -24,8 +24,14 @@ extends RefCounted
 #     "skill_trees": {"version": 1, "characters": {"gunslinger":
 #                 {"gunslinger.weapon_damage": {"rank": 2, "paid": 3}}},
 #                 "retained": {"ultimate.sun_lance": "boss_bridge"},
-#                 "migration": {"from_schema": 2}}
+#                 "migration": {"from_schema": 2}},
+#     "shared_progression": {"version": 1, "nodes": {"shared.insight":
+#                 [{"payer": "gunslinger", "paid": 3}]},
+#                 "retained": {"shared.rerolls": {"rank": 1,
+#                 "provenance": "legacy_rerolls"}},
+#                 "migration": {"from_schema": 3}}
 #   }
+# (The current writer is schema 4; the example keys above are cumulative.)
 # SCHEMA 3 (skill trees, docs/SKILL_TREES.md) adds the typed skill tree
 # section (ProfileSkillTrees). It is validated as STRICTLY as the economy: a
 # missing or malformed section in a schema-3 file makes the file INVALID, a
@@ -76,6 +82,22 @@ extends RefCounted
 #                                     evidence of the retired bridge) as
 #                                     retained ownership. The next save writes
 #                                     schema 3, never migrated again.
+#   3 (skill trees, pre-shared)       the economy and skill tree sections are
+#                                     read exactly as before (every wallet,
+#                                     paid ledger and retained Ultimate right
+#                                     unchanged), then
+#                                     SharedProgressionMigration.migrate_to_v4()
+#                                     records the shared rights this older
+#                                     profile proves (universal rerolls, a
+#                                     verified Cistern clear, the exact
+#                                     Thirsting Saint id) as free RETAINED
+#                                     floors. Schemas 1 and 2 run their own
+#                                     steps first and then the same snapshot.
+# SCHEMA 4 (shared progression, docs/SHARED_PROGRESSION.md) adds the typed
+# "shared_progression" section (ProfileSharedProgression), validated as
+# strictly as the other two sections: missing or malformed in a schema-4
+# file = INVALID (backup recovery), a NEWER integral section version =
+# FUTURE_SCHEMA (read-only). A schema-4 file is NEVER snapshotted again.
 # A profile whose owner differs from the expected owner is FOREIGN_OWNER
 # (checked BEFORE any migration: a foreign file is never interpreted).
 # Pure model: no autoload identifiers, no file access.
@@ -87,10 +109,13 @@ const Economy := preload("res://scripts/progression/profiles/profile_economy.gd"
 const LegacyMigration := preload("res://scripts/progression/profiles/legacy_mastery_migration.gd")
 const SkillTrees := preload("res://scripts/progression/profiles/profile_skill_trees.gd")
 const TreeMigration := preload("res://scripts/progression/profiles/skill_tree_migration.gd")
+const SharedProgression := preload("res://scripts/progression/profiles/profile_shared_progression.gd")
+const SharedMigration := preload("res://scripts/progression/profiles/shared_progression_migration.gd")
 const FORMAT := "undead_dunes.profile"
-const SCHEMA_VERSION := 3
+const SCHEMA_VERSION := 4
 const ECONOMY_SCHEMA_VERSION := 2
 const SKILL_TREE_SCHEMA_VERSION := 3
+const SHARED_SCHEMA_VERSION := 4
 
 
 static func encode(profile: ProfileData) -> String:
@@ -111,6 +136,7 @@ static func encode(profile: ProfileData) -> String:
 		"unlocks": profile.unlocks.duplicate(),
 		"economy": profile.economy.to_dict(),
 		"skill_trees": profile.skill_trees.to_dict(),
+		"shared_progression": profile.shared_progression.to_dict(),
 	}
 	return JSON.stringify(data, "\t", true) + "\n"
 
@@ -188,20 +214,23 @@ static func decode(text: String, expected: ProfileOwner) -> Dictionary:
 			profile.grant_sequence = maxi(profile.grant_sequence, int(records[key]))
 	var parsed_economy := {}
 	var parsed_trees := {}
+	var parsed_shared := {}
 	if version >= ECONOMY_SCHEMA_VERSION:
 		parsed_economy = Economy.from_dict(data.get("economy", null))
 	if version >= SKILL_TREE_SCHEMA_VERSION:
 		parsed_trees = SkillTrees.from_dict(data.get("skill_trees", null))
+	if version >= SHARED_SCHEMA_VERSION:
+		parsed_shared = SharedProgression.from_dict(data.get("shared_progression", null))
 	# A NEWER section (written by a newer game) is protected exactly like a
-	# newer root schema: read-only, never quarantined, never replaced. Both
-	# sections are checked for "future" before either can be called damaged.
+	# newer root schema: read-only, never quarantined, never replaced. Every
+	# section is checked for "future" before any can be called damaged.
 	# The owner was already verified above.
-	for parsed: Dictionary in [parsed_economy, parsed_trees]:
+	for parsed: Dictionary in [parsed_economy, parsed_trees, parsed_shared]:
 		if bool(parsed.get("future", false)):
 			result.status = Status.FUTURE_SCHEMA
 			result.reason = String(parsed.reason)
 			return result
-	for parsed: Dictionary in [parsed_economy, parsed_trees]:
+	for parsed: Dictionary in [parsed_economy, parsed_trees, parsed_shared]:
 		if not parsed.is_empty() and not bool(parsed.ok):
 			result.reason = String(parsed.reason)
 			return result
@@ -216,6 +245,12 @@ static func decode(text: String, expected: ProfileOwner) -> Dictionary:
 		# Schema 1 (after the economy step) and schema 2: the one-time retained
 		# Ultimate snapshot before the P1 bridge is retired (header).
 		TreeMigration.migrate_to_v3(profile, version)
+	if version >= SHARED_SCHEMA_VERSION:
+		profile.shared_progression = parsed_shared.section
+	else:
+		# Schemas 1, 2 and 3 (after their own steps above): the one-time shared
+		# recognition snapshot (header). A schema-4 file never reaches it.
+		SharedMigration.migrate_to_v4(profile, version)
 	result.status = Status.OK
 	result.profile = profile
 	result.rejected = rejected

@@ -90,6 +90,7 @@ const FLOW_ENCOUNTER := 9
 # queued choice opens exactly as before. Payout assertions are unchanged.
 const FLOW_REVEAL := 11
 const RevealFixture := preload("res://tests/support/reward_reveal_fixture.gd")
+const SharedFixture := preload("res://tests/support/shared_progression_fixture.gd")
 const TRIAL_COMPLETE := 4
 const GUNSLINGER := 0
 const REAPER := 1
@@ -192,6 +193,9 @@ func run() -> void:
 	# One profile store for both routes: Two Ways Home needs both identities.
 	var store := MemoryProfileStore.new(ProfileOwner.local_owner())
 	gp.begin_debug_lease({"store": store})
+	# CHANGED CONTRACT (package 2b): rerolls are the shared node; the route
+	# checks of an untouched three-reroll budget keep an explicit owned fixture.
+	check(SharedFixture.own_legacy_rerolls(gp), "fixture: the leased profile owns the shared reroll node")
 	await _test_human_route()
 	await _test_mutated_route()
 	gp.end_debug_lease()
@@ -1124,6 +1128,10 @@ func _test_mutated_route() -> void:
 
 func _test_insight_queue() -> void:
 	gp.begin_debug_lease({"store": MemoryProfileStore.new(ProfileOwner.local_owner())})
+	# CHANGED CONTRACT (package 2b, docs/SHARED_PROGRESSION.md): rerolls are
+	# the shared node (explicit owned fixture keeps this check's intention)
+	# and NO head qualifies for Insight any more, the boss head included.
+	check(SharedFixture.own_legacy_rerolls(gp), "fixture: the leased profile owns the shared reroll node")
 	var arena: Node = await new_arena()
 	if not composed(arena):
 		gp.end_debug_lease()
@@ -1132,21 +1140,22 @@ func _test_insight_queue() -> void:
 	var state: RunState = arena.run_state
 	var source: StringName = shelter.CHEST_LEVEL_SOURCE
 	check(source == CHEST_SOURCE and not RunState.INSIGHT_CHOICE_SOURCES.has(source), "the caravan source is not an Insight source")
-	# A qualifying boss head, then the caravan level (the chest's exact call),
-	# then ordinary XP.
+	# A (formerly qualifying) boss head, then the caravan level (the chest's
+	# exact call), then ordinary XP.
 	state.grant_bonus_level(RunState.CHOICE_SOURCE_BOSS_CHEST, true)
 	state.grant_bonus_level(source, true)
 	state.add_xp(state.xp_to_next_level())
 	var queue: Array = state.choice_queue()
-	check(queue.size() == 3 and bool(queue[0].insight) and not bool(queue[1].insight) and not bool(queue[2].insight),
-		"boss head qualifies; caravan (even if flagged) and XP never do")
+	check(queue.size() == 3 and not bool(queue[0].insight) and not bool(queue[1].insight) and not bool(queue[2].insight),
+		"no head qualifies: boss, caravan (even if flagged) and XP")
 	arena.check_level_up()
 	await frames(3)
 	var lu: Node = arena.level_ups
 	if not require(int(arena.flow_state) == FLOW_UPGRADE, "the real upgrade modal opened"):
 		gp.end_debug_lease()
 		return
-	check(bool(lu.offer_context.get("insight", false)), "the boss head is the qualifying choice")
+	check(not bool(lu.offer_context.get("insight", true)) and not lu.current_offer.has(INSIGHT_CARD),
+		"the boss head is an ordinary choice")
 	lu.choose(first_ordinary(lu.current_offer))
 	await frames(3)
 	check(not bool(lu.offer_context.get("insight", false)) and not lu.current_offer.has(INSIGHT_CARD)

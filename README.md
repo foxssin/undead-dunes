@@ -7,7 +7,7 @@ A **Bullet Heaven** (survivor-like) game made as a university team project in Go
 - **Input and language:** keyboard/mouse and PC gamepads (Xbox, PlayStation, Nintendo, Steam-style or generic button prompts), rebindable controls, and an English text catalog prepared for more languages. See [Controllers and input](#controllers-and-input) and [Localization](#localization).
 - **Infection instead of HP:** the first zombie hit starts a 30 s countdown. Each later infection in the same run starts 3 s shorter, down to 5 s. Another hit while infected removes 5 s. Every accepted hit gives 2 s of immunity. You can carry **1 Cure**. A carried Cure is used automatically by the hit that would infect you. Picking one up while infected heals you at once.
 - **Progression:** every kill drops its XP as a small **Mutation Shard** where the enemy fell; walk within 1.75 m and it flies into you (no button). A rare **Resonance Gland** drop widens that to 7 m for 30 seconds and also pulls usable Cures and other glands to you. See [Mutation Shards](#mutation-shards) and [Resonance Gland](#resonance-gland). Each level up offers a choice of up to 3 upgrade cards. A run builds at most **five** skills; once they are maxed the HUD shows `MAX LEVEL` and further level-ups offer the endless *Dune Mastery* reward.
-- **Quicksand and Sunken Cistern:** after 90 s on the surface, a quicksand portal appears. Stand in its ring to sink into a closed cistern room. The Return is sealed until you clear a 3-wave trial. Clearing it once per run leaves a **reward chest** with one bonus level (a real upgrade choice), a Cure and a second carried-Cure slot for that run.
+- **Quicksand and Sunken Cistern:** after 90 s on the surface, a quicksand portal appears. Stand in its ring to sink into a closed cistern room. The Return is sealed until you clear a 3-wave trial. Clearing it once per run leaves a **reward chest** with one bonus level (a real upgrade choice), a Cure, **100 Coins and 2 Skill Points** for the run's character (paid once, when you open it). More Cure slots, a packed starting Cure, Insight and level-up rerolls are permanent **Shared Skills** (see below and `docs/SHARED_PROGRESSION.md`).
 - **Reward chests:** boss victories, the cistern trial and the Timed Survival obelisk guardians leave a collectible chest (the Memory Cache placeholder model in amber) near where they were won. Open it with **Interact** (E / A / Cross, rebindable) within 2.6 m; walking over it never collects it. See [Reward chests](#reward-chests).
 - **Also in the game:** rescue carriers (a marked Tank that always drops a Cure if you are infected with none in hand), rare oases offering three random rewards from a pool of twelve (see [Oasis reward pool](#oasis-reward-pool)), elites, and the Bloated Zombie's infectious death puddles.
 - **Endless Runner ring:** from 3:00 on the first map's surface, a seeded 15 % chance every 30 active seconds announces a ring of 24/32/40 Runners (1.5 s warning, one escape gap, 120 s cooldown after it ends). See [Endless recurring Runner ring](#endless-recurring-runner-ring).
@@ -230,7 +230,7 @@ Valid stat keys are the entries of `WeaponStats.STAT_RULES`. Each key also has a
 **Things to know about offers**
 - A rank is offered only if it **changes at least one final stat after the weapon caps**. For example, `crit_chance` on a weapon with `max_crit_chance = 0` is never offered.
 - An offer has up to 3 **distinct**, weighted cards and includes at least one OFFENSE card when one is eligible. The offer is frozen until you make a valid choice or use a reroll. Late in a run you may see fewer cards.
-- **Level-up rerolls (three per run).** The level-up modal's footer has a **Reroll (n)** button (`Neu würfeln (n)`, `Losuj ponownie (n)`). Every run gets **three free successful rerolls in total**. All ordinary level-up choices share them, including bonus levels from reward chests. The count survives queued levels, travel and the Cistern; Restart or a new run resets it. A reroll replaces the whole offer with a new one that has at least one card outside the current offer. When enough alternatives exist, every card is new. Card weights and the offense guarantee still apply, and a small pool keeps only the overlap it needs. A reroll never costs XP, a level, a rank or a skill slot; choosing a card afterwards is still the only rank. The button is visibly disabled, with a reason line, when the budget is spent or no other card can be offered (for example *Dune Mastery* alone at MAX LEVEL). Oasis, mutation, Insight discovery and Shelter choices have no reroll. Details: `LevelUpController` (budget, offer version, own reroll RNG stream) and `UpgradeState.generate_reroll()`.
+- **Level-up rerolls (three per run, a Shared Skill).** The level-up modal's footer has a **Reroll (n)** button (`Neu würfeln (n)`, `Losuj ponownie (n)`). Rerolls are unlocked by the shared node **Level-up Rerolls** (4 Skill Points, owned once for all characters; profiles from before package 2b keep them for free). Without it the button reads **Reroll (locked)** and names the Shared Skill Tree. With it every run gets **three successful rerolls in total**. All ordinary level-up choices share them, including bonus levels from reward chests. The count survives queued levels, travel and the Cistern; Restart or a new run resets it. A reroll replaces the whole offer with a new one that has at least one card outside the current offer. When enough alternatives exist, every card is new. Card weights and the offense guarantee still apply, and a small pool keeps only the overlap it needs. A reroll never costs XP, a level, a rank or a skill slot; choosing a card afterwards is still the only rank. The button is visibly disabled, with a reason line, when the budget is spent or no other card can be offered (for example *Dune Mastery* alone at MAX LEVEL). Oasis, mutation, Insight discovery and Shelter choices have no reroll. Details: `LevelUpController` (budget, offer version, own reroll RNG stream) and `UpgradeState.generate_reroll()`.
 - **Five-skill builds (every mode and character).** A run selects at most **five** distinct finite skills (`UpgradeState.MAX_SELECTED_SKILLS`); every finite card counts, including Sand Step and Dune Sight. Further ranks of a selected skill take no slot. Once five are selected, only their ranks are offered, and a sixth skill is refused at the `apply()` boundary as well (`build_full`), so stale cards and crafted IDs cannot add one. Bonus levels, the second Cure slot and challenge XP are not skill picks.
 - **MAX LEVEL.** When every selected skill is maxed, or *effectively* maxed (its next rank would change no final stat; shown as `[MAX]`), the HUD and the level-up card show `MAX LEVEL`. Character levels and XP keep counting.
 - *Dune Mastery* (`max_rank 0`, `uncapped_stats`, `requires_exhausted_pool`) is the separate endless reward. It appears from the next level-up after the selected build is exhausted, not after the whole catalog, and it never takes a build slot. It stays uncapped with its unchanged `1 + 0.1 * sqrt(rank)` damage curve. Weapon caps can make a rank ineffective before its nominal maximum. If a later stat change gives such a rank an effect again, the rank is offered again and Mastery waits behind it; nothing is latched.
@@ -445,15 +445,12 @@ The real mutation menu opens. Inspect includes its pool state; Reset clears it.
 > **Insight Rework (current behaviour; see `INSIGHT-REWORK-REPORT.md`).**
 > Insight is a SEPARATE per-run rank 0-3 (HUD "Dune Sight: N / 3"), outside
 > the five skill slots and the three mutation slots; it never affects build
-> fullness, MAX LEVEL or Mastery. It rises only through a qualifying source in
-> Endless: the one level-up choice of a Cistern completion chest and of every
-> regular scheduled Endless boss chest (which now pays its Cure PLUS one bonus
-> level with a normal three-card choice) may include the stable
-> `dune_sight` card (at most one, weight 0.65, never guaranteed; taking it
-> uses that one choice instead of a combat rank), and the
-> Oasis gift **Sharpened Sight** (+1 Insight, rare weight 25). Collected-Shard
-> level-ups, ordinary bonus levels, quest rewards, the Saint chest, Timed and
-> Shelter rewards never offer it. Restart resets rank and quest.
+> fullness, MAX LEVEL or Mastery. **Package 2b:** Insight is the permanent
+> Shared Skill **Insight** (3 / 5 / 7 Skill Points for ranks 1 / 2 / 3, owned
+> once for all characters) and is set at the start of every run; nothing in a
+> run raises it any more (the chest Insight choice and the Oasis gift
+> Sharpened Sight are removed; Fresh Insight is now shown as **Fresh
+> Inspiration**, an ordinary bonus level). Every run starts its quest fresh.
 > The surface-only quest: **Lost Tracks** (Insight 1, three traces; after each
 > trace you must WALK about 12 m in the direction it points before the next
 > appears; the third pays Shards worth 25% of the current level's full
@@ -982,12 +979,13 @@ the quicksand disappears for the rest of the run, preventing a second visit;
 travel clears pending spawns. No extra completion rewards.
 
 Trial completion leaves one reward chest beside you holding a bonus level, a
-Cure and a second carried-Cure slot for this run, all paid when you open it
-(the slot first, so a full 1/1 pouch still stores the Cure). The clear
+Cure and (package 2b) 100 Coins + 2 Skill Points for the run's character, all
+paid when you open it (a full pouch leaves the Cure on the ground as usual;
+the old run-only second Cure slot is replaced by the permanent Cure Pouch
+Shared Skill). The clear
 milestone/achievement, the unlocked Return and the post-clear pressure start
-immediately; the chest stays available while the pressure runs. The slot
-survives travel/snapshots and resets for a new run/Restart; it does not refill
-the pouch or modify base rules.
+immediately; the chest stays available while the pressure runs. The Coins and
+Skill Points are paid once per run and only for a genuine (non-debug) run.
 
 ### Mutation Shards
 
@@ -1175,9 +1173,9 @@ controller (`RewardChestController`, composed last under `Controllers`).
 
 | Producer | Recorded at the defeat/clear | Paid when the chest opens |
 |---|---|---|
-| Scheduled boss (Dune Abomination, Endless) | kill, kill XP (dropped as its Mutation Shard), boss counter, schedule, achievement | its guaranteed Cure (formerly dropped on the ground) + one bonus level (Insight Rework: its one normal three-card choice may include +1 Insight) |
+| Scheduled boss (Dune Abomination, Endless) | kill, kill XP (dropped as its Mutation Shard), boss counter, schedule, achievement | its guaranteed Cure (formerly dropped on the ground) + one ordinary bonus level (package 2b: never an Insight choice) |
 | Optional Thirsting Saint | kill, ledger completion, milestone/achievement | one bonus level + one Cure |
-| Cistern trial | clear, milestone/achievement, Return unlock, pressure | second Cure slot (run only), one bonus level, one Cure |
+| Cistern trial | clear, milestone/achievement, Return unlock, pressure | one bonus level, one Cure, 100 Coins + 2 Skill Points of the run character (package 2b; verified claim, once per run) |
 | Timed Survival finale (Dune Abomination) | kill, kill XP (its shard, swept into you), boss counter, achievement, the secured victory (committed once) | its guaranteed Cure, in the SECURED reward phase |
 | Timed Survival Cursed Obelisk guardians | each genuine guardian kill (ordinary kill + its shard) | one bonus level + one Cure |
 

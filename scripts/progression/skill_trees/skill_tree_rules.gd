@@ -47,6 +47,7 @@ const Build := preload("res://scripts/progression/skill_trees/skill_tree_build.g
 const Trees := preload("res://scripts/progression/profiles/profile_skill_trees.gd")
 const UltimateCatalog := preload("res://scripts/ultimates/ultimate_catalog.gd")
 const UltimateRules := preload("res://scripts/ultimates/ultimate_rules.gd")
+const SharedRules := preload("res://scripts/progression/shared/shared_progression_rules.gd")
 
 const OK_REASON := &""
 const REASON_UNKNOWN_CHARACTER := &"unknown_character"
@@ -207,7 +208,10 @@ static func spent_points(profile: ProfileData, character_id: StringName) -> int:
 
 
 static func build_for(profile: ProfileData, character_id: StringName) -> RefCounted:
-	# The immutable run snapshot of ONE character (neutral for an unknown one).
+	# The immutable run snapshot of ONE character (neutral stats for an
+	# unknown one). Package 2b: the same snapshot also freezes the GLOBAL
+	# shared effects of this profile (SharedProgressionRules.effects), so the
+	# whole permanent entitlement of a run is captured at one moment.
 	var damage := 1.0
 	var walk := 1.0
 	var radius := 1.0
@@ -228,7 +232,7 @@ static func build_for(profile: ProfileData, character_id: StringName) -> RefCoun
 					walk = 1.0 + bonus
 				Catalog.STAT_SHARD_RADIUS:
 					radius = 1.0 + bonus
-	return Build.new(character_id, damage, walk, radius, ranks)
+	return Build.new(character_id, damage, walk, radius, ranks, SharedRules.effects(profile))
 
 
 static func node_views(profile: ProfileData, character_id: StringName) -> Array[Dictionary]:
