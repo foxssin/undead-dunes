@@ -495,10 +495,22 @@ func _test_architecture() -> void:
 		var text := executable_source(path)
 		check(text.contains("func _terrain_steering_kind") and not text.contains("move_and_slide(")
 			and not text.contains("func _physics_process"), "%s answers the steering hook per phase, no own physics step" % path.get_file())
-	for path in ["res://scripts/enemies/scarab_enemy.gd", "res://scripts/enemies/bloated_enemy.gd",
-			"res://scripts/enemies/thirsting_saint.gd"]:
+	for path in ["res://scripts/enemies/scarab_enemy.gd", "res://scripts/enemies/thirsting_saint.gd"]:
 		check(not executable_source(path).contains("func _terrain_steering_kind"),
 			"%s inherits its steering rule (no duplicate)" % path.get_file())
+	# Bloated (package 3c spit) is a PHASE-HOOK specialist: its hook only
+	# disables steering during SPIT_WARNING and otherwise defers to super();
+	# it owns no physics step and no steering algorithm of its own. The live
+	# per-phase answers are checked in _test_phase_eligibility.
+	var bloated_text := executable_source("res://scripts/enemies/bloated_enemy.gd")
+	check(bloated_text.contains("func _terrain_steering_kind() -> int:") and bloated_text.contains("spit_state == SPIT_WARNING")
+		and bloated_text.contains("return TerrainSteering.KIND_NONE") and bloated_text.contains("return super()"),
+		"bloated_enemy.gd answers the steering hook per spit phase (NONE in SPIT_WARNING, else super)")
+	check(not bloated_text.contains("move_and_slide(") and not bloated_text.contains("func _physics_process")
+		and not bloated_text.contains("func _terrain_kind_now") and not bloated_text.contains("_terrain.steer(")
+		and not bloated_text.contains("_observe_terrain(") and not bloated_text.contains("TerrainSteering.new")
+		and not bloated_text.contains("cast_motion("),
+		"bloated_enemy.gd has no own physics step and no duplicate steering algorithm")
 	check(TerrainBudget.MAX_CASTS_PER_TICK == 24 and TerrainBudget.MAX_CASTS_PER_REQUEST == 2 and TerrainBudget.WORLD_MASK == BODY.WORLD,
 		"hard bounds: 24 probes per tick per run, 2 per admission, world layer only")
 	var clamp_probe := TerrainBudget.new()
@@ -1062,6 +1074,29 @@ func _test_phase_eligibility() -> void:
 		_eligible(chaser, path.get_file(), "walk", pursuit)
 		chaser.call("take_hit", 1000.0)
 		_eligible(chaser, path.get_file(), "dead", none)
+	# Bloated spit phases on a live body (no HostileProjectiles bound in the
+	# sandbox, so the spit module stays frozen and only the state set here
+	# changes): READY and cooldown pursue, SPIT_WARNING disables steering,
+	# back to READY restores it; a real death stays NONE through the dead guard.
+	var bloated := add_enemy(BLOATED, Vector3(-20.0, 0.0, 20.0))
+	await physics(2)
+	var bloated_script: Script = bloated.get_script()
+	var bloated_constants: Dictionary = bloated_script.get_script_constant_map()
+	var spit_ready := int(bloated_constants["SPIT_READY"])
+	var spit_warning := int(bloated_constants["SPIT_WARNING"])
+	check(int(bloated.get("spit_state")) == spit_ready, "Bloated starts its spit module READY")
+	_eligible(bloated, "bloated", "READY", pursuit)
+	bloated.set("spit_cooldown", 5.0)
+	_eligible(bloated, "bloated", "COOLDOWN", pursuit)
+	bloated.set("spit_state", spit_warning)
+	check(int(bloated.get("spit_state")) == spit_warning, "Bloated is in SPIT_WARNING")
+	_eligible(bloated, "bloated", "WARNING", none)
+	bloated.set("spit_state", spit_ready)
+	_eligible(bloated, "bloated", "READY again", pursuit)
+	bloated.set("spit_state", spit_warning)
+	bloated.call("take_hit", 1000.0)
+	check(bool(bloated.get("is_dead")), "Bloated really died")
+	_eligible(bloated, "bloated", "dead", none)
 	var jackal := add_enemy(JACKAL, Vector3(-20.0, 0.0, 0.0))
 	make_passive(jackal)
 	await physics(2)

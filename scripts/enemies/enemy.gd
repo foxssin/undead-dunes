@@ -41,6 +41,18 @@ extends CharacterBody3D
 # death_bleed_residue. The run consumes both exactly once
 # (CombatController.on_kill_accepted, guarded by death_procs_claimed).
 #
+# DEATH CONTEXT (package 4a; scripts/combat/death_context.gd)
+# The lethal hit also freezes ONE DeathContext (get_death_context()): this
+# enemy's instance id, its world position AT the lethal hit, the killing kind
+# (== death_cause) and the definition id. It is created right after
+# death_cause, BEFORE _on_death(), `defeated` and `hazard_requested`, so every
+# consumer (Arena drops, Bleeding Edge spread, Powder Mark explosion, the
+# death hazard) reads the SAME frozen point even if the corpse is moved or
+# freed later. The is_dead guard means at most one context per enemy: a
+# reentrant or repeated lethal call returns false before reaching it.
+# Removal paths (distance cleanup, cap replacement, thinning, travel and
+# secured clean-up) never create one: get_death_context() stays null.
+#
 # HEAVY IMPACT (scripts/combat/impact_context.gd)
 # A pellet that hits this enemy while it SURVIVES and accepts real knockback
 # arms it (arm_impact). While it still carries that knockback, the first
@@ -189,9 +201,9 @@ extends CharacterBody3D
 # HAZARD REQUESTS
 # hazard_requested(definition, position) asks the run for a ground hazard
 # (HazardField resolves it outside the physics callback). Every enemy emits
-# it once for EnemyDefinition.death_hazard on a REAL death (take_hit); a
-# future boss attack module can emit the same signal at any time. Distance
-# cleanup and cap replacement never emit it.
+# it once for EnemyDefinition.death_hazard on a REAL death (take_hit), at the
+# DeathContext's frozen death point; a future boss attack module can emit the
+# same signal at any time. Distance cleanup and cap replacement never emit it.
 #
 # EMISSION LAYERS (one material, one owner)
 # hit_material shows, in priority order: the short hit/bleed flash (tween),
@@ -207,6 +219,7 @@ const BODY := preload("res://scripts/physics/body_contacts.gd")
 # Never resize a mesh obtained from it; materials stay private per enemy.
 const SharedGeometry := preload("res://scripts/presentation/shared_geometry.gd")
 const DamageSource := preload("res://scripts/combat/damage_source.gd")
+const DeathContext := preload("res://scripts/combat/death_context.gd")
 const ImpactContext := preload("res://scripts/combat/impact_context.gd")
 const TerrainSteering := preload("res://scripts/enemies/terrain_steering.gd")
 const TerrainSteeringBudget := preload("res://scripts/enemies/terrain_steering_budget.gd")
@@ -353,6 +366,8 @@ var death_cause: int = DamageSource.NONE
 var death_bleed_residue: Dictionary = {}
 # Set by the run when it consumed this death's procs (duplicate guard).
 var death_procs_claimed := false
+# DEATH CONTEXT (see header): null until the lethal hit, then frozen.
+var _death_context: DeathContext = null
 
 # HEAVY IMPACT (see header): the armed trigger context, or null.
 var _impact_context: ImpactContext = null
@@ -1196,6 +1211,9 @@ func take_hit(damage: float = 1.0, from_bleed: bool = false) -> bool:
 	# DAMAGE ATTRIBUTION: record the killing kind and, for a death that may
 	# spread, the remaining PRIMARY bleed, BEFORE `defeated` fires.
 	death_cause = _incoming_cause
+	# DEATH CONTEXT: frozen here, before any hook or signal (see header).
+	_death_context = DeathContext.new(get_instance_id(), global_position if is_inside_tree() else position,
+		death_cause, definition.id if definition != null else &"")
 	if DamageSource.may_spread_bleed(death_cause):
 		death_bleed_residue = _primary_bleed_residue()
 	bleed_stacks.clear()
@@ -1230,9 +1248,11 @@ func take_hit(damage: float = 1.0, from_bleed: bool = false) -> bool:
 	defeated.emit(self)
 	# A real death may leave a hazard (the Bloated Zombie's puddle). The
 	# is_dead guard makes this exactly ONE request per enemy; HazardField
-	# creates the node later, outside this physics/bullet callback.
+	# creates the node later, outside this physics/bullet callback. Its point
+	# is the frozen death point (a `defeated` listener moving the corpse can
+	# never move the puddle).
 	if definition.death_hazard != null:
-		hazard_requested.emit(definition.death_hazard, global_position)
+		hazard_requested.emit(definition.death_hazard, _death_context.position)
 	# Short visual hit feedback before removal
 	_play_hit_feedback(true)
 	return true
@@ -1252,6 +1272,12 @@ func take_attributed_hit(damage: float, kind: int) -> bool:
 	var killed := take_hit(damage, DamageSource.is_periodic(kind))
 	_incoming_cause = DamageSource.NONE
 	return killed
+
+
+func get_death_context() -> DeathContext:
+	# The frozen facts of this enemy's genuine death, or null (alive, or
+	# removed without dying). Immutable; safe to keep after the node is gone.
+	return _death_context
 
 
 func take_bleed_residue() -> Dictionary:

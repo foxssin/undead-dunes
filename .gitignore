@@ -26,3 +26,6 @@
 
 # Run-entry render preparation (first-use warm-up) documentation.
 !/docs/PERFORMANCE_WARMUP.md
+
+# Permanent combat foundations (package 4a architecture + planned combat requirements).
+!/docs/COMBAT_FOUNDATIONS.md

@@ -50,6 +50,8 @@ const MAX_SPIKES := 10
 # Share of a QUAKE piece's own warning after which its slabs tremble.
 const QUAKE_TREMOR_FROM := 0.6
 const SharedGeometry := preload("res://scripts/presentation/shared_geometry.gd")
+# Shared planar circle test of contains_point() (package 4a).
+const EffectQueries := preload("res://scripts/combat/effect_queries.gd")
 # PIXEL-ART HAZARDS (presentation only): circle hazards whose id has a style in
 # HazardPixelArt.STYLE_BY_ID (boss_slam, boss_pulse, infectious_puddle) get one
 # HazardPixelView child instead of the smooth disc/ring/bubbles below. It is
@@ -149,9 +151,9 @@ func contains_point(point: Vector3) -> bool:
 	# own anchor, which is where the field placed this node).
 	if shape != null:
 		return shape.contains_point(point, definition.contact_margin)
-	var offset := Vector2(point.x - global_position.x, point.z - global_position.z)
-	var reach := definition.radius + definition.contact_margin
-	return offset.length_squared() <= reach * reach
+	# The shared inclusive planar circle test (EffectQueries AREA TARGET
+	# SELECTION); this stays a PLAYER contact rule, never enemy damage.
+	return EffectQueries.within_flat_reach(global_position, point, definition.radius + definition.contact_margin)
 
 
 func advance(delta: float) -> StringName:

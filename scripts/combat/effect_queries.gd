@@ -17,13 +17,49 @@ extends RefCounted
 # OWNERSHIP
 # One instance per effect owner (CombatController creates them). Pure helper:
 # no timers, no state besides the reused query objects and counters.
+#
+# AREA TARGET SELECTION (package 4a; area_targets + within_flat_reach)
+# The shared primitive of a round ground effect that hurts ENEMIES. Target
+# selection only: it returns the accepted enemies and deals no damage, plays
+# nothing and draws nothing (the caller owns damage, kind and presentation).
+#   candidates  ONE upright cylinder query (bottom AREA_QUERY_DROP below the
+#               centre, AREA_QUERY_HEIGHT tall, the effect radius) on the enemy
+#               hit layer, bounded by the caller's max_candidates; a body seen
+#               through several colliders/shapes counts ONCE (_collect dedupe)
+#   exclude     the effect's own source (its instance id; 0 = none)
+#   usable      alive, damageable now, take_attributed_hit, and on the same
+#               level: |enemy.y - centre.y| <= max_vertical_gap
+#   radius      planar distance <= radius + the target's body radius
+#               (get_body_radius(), DEFAULT_BODY_RADIUS without it), inclusive
+#   sight       ONE world ray per remaining candidate from AREA_SIGHT_HEIGHT
+#               above the centre to the same height on the target: scenery
+#               (layer 1) blocks, other enemies never do
+# Users: PowderMarks explosions (the only enemy-damaging area effect routed
+# through it). within_flat_reach is the shared inclusive planar circle test;
+# the circular InfectiousPuddle contact test (a PLAYER contact rule with its
+# own warning / duration semantics, never an enemy explosion) delegates its
+# distance check to it. Other shapes (Ultimate forms, HazardShape sectors /
+# lanes / arcs, Dragon Breath spreads, Bleeding Edge recipient choice) keep
+# their own geometry on purpose.
 # ---------------------------------------------------------------------------
 
 const BODY := preload("res://scripts/physics/body_contacts.gd")
 
+const AREA_QUERY_DROP := 0.5
+const AREA_QUERY_HEIGHT := 3.0
+const AREA_SIGHT_HEIGHT := 0.9
+const DEFAULT_BODY_RADIUS := 0.4
+
 # Diagnostics (load fixture): native queries issued by this helper.
 var shape_queries: int = 0
 var ray_queries: int = 0
+# AREA TARGET SELECTION diagnostics (tests; gameplay never reads them).
+var area_queries: int = 0
+var area_candidates: int = 0
+var area_accepted: int = 0
+var area_rejected_unusable: int = 0
+var area_rejected_range: int = 0
+var area_rejected_sight: int = 0
 # The last shape query: its raw result count (before de-duplication; equal to
 # max_results when the query was FULL) and the RIDs of the returned bodies,
 # aligned with the returned array (Warden Blades candidate paging).
@@ -164,6 +200,46 @@ func ground_below(space: PhysicsDirectSpaceState3D, point: Vector3, expected_flo
 	if normal.y < 0.7 or absf(floor_point.y - expected_floor) > tolerance:
 		return null
 	return floor_point
+
+
+func area_targets(space: PhysicsDirectSpaceState3D, center: Vector3, radius: float, max_candidates: int,
+		max_vertical_gap: float, exclude_id: int = 0) -> Array[Node3D]:
+	# See AREA TARGET SELECTION. Accepted targets in query order; no damage.
+	var result: Array[Node3D] = []
+	if space == null or max_candidates <= 0:
+		return result
+	area_queries += 1
+	var eye := center + Vector3.UP * AREA_SIGHT_HEIGHT
+	var candidates := enemies_in_cylinder(space, center + Vector3.DOWN * AREA_QUERY_DROP, radius, AREA_QUERY_HEIGHT,
+		max_candidates)
+	for enemy in candidates:
+		area_candidates += 1
+		if exclude_id != 0 and enemy.get_instance_id() == exclude_id:
+			continue
+		if not usable_target(enemy, center.y, max_vertical_gap):
+			area_rejected_unusable += 1
+			continue
+		if not within_flat_reach(center, enemy.global_position, radius + body_radius_of(enemy)):
+			area_rejected_range += 1
+			continue
+		if not line_clear(space, eye, enemy.global_position + Vector3.UP * AREA_SIGHT_HEIGHT):
+			area_rejected_sight += 1
+			continue
+		result.append(enemy)
+	area_accepted += result.size()
+	return result
+
+
+static func within_flat_reach(center: Vector3, point: Vector3, reach: float) -> bool:
+	# Inclusive planar circle test (X/Z only; height is the caller's rule).
+	var offset := Vector2(point.x - center.x, point.z - center.z)
+	return offset.length_squared() <= reach * reach
+
+
+static func body_radius_of(enemy: Node3D) -> float:
+	if enemy != null and enemy.has_method("get_body_radius"):
+		return float(enemy.call("get_body_radius"))
+	return DEFAULT_BODY_RADIUS
 
 
 static func usable_target(enemy: Node3D, floor_y: float, max_gap: float) -> bool:

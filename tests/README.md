@@ -553,6 +553,25 @@ Intentionally changed expectations of package 3b (each place carries a `CHANGED 
 
 Intentionally changed expectations of package 3c (each place carries a `CHANGED COUNT` / `CHANGED CONTRACT` comment): `regression/sentinel_revolvers.gd` (three passive cards; catalog order Warden, Sentinel, Scrap), `regression/passive_loadouts.gd` (three catalog passives), `regression/skill_trees.gd` (the Scattergunner tree is 6 nodes / 38 SP like the others), `visual/skill_tree_purchase_visual.gd` (every tree draws 6 nodes / 3 connectors; the Scrap Guardians node and its Walking Speed edge are named), `visual/skill_trees_visual.gd` (controller: D-pad Down from Walking Speed reaches one of the two tier-1 stride siblings, the new Scrap Guardians node is focused with its detail, D-pad Left reaches Dragon Breath). Shared geometry (fix pass): `regression/scrap_guardians.gd` presentation / view and `visual/scrap_guardians_visual.gd` shields assert every shield sprite spans 2 x `SHIELD_RADIUS`; the spit suites assert the glob spans 2 x its frozen radius.
 
+## Combat lifecycle and death effects (package 4a)
+
+**NOT RUN by the author** (written by the worker without an engine or shell; the coordinator executes them). Contract: [`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md) "Combat lifecycle and effect primitives (package 4a)"; status `docs/PACKAGE_4A_STATUS.md` (local). New scripts ship WITH `.gd.uid` sidecars; reimport first (`--import`). Same lease / SHA-256 / section-minimum / exit-code conventions as the 3c suites. Test enemies are spawned through the real `SpawnDirector` and pinned in place (`player = null` skips their motion step; physics, collisions and the kill pipeline stay real); a `defeated` listener connected BEFORE the Arena's moves corpses to prove the frozen death point.
+
+```
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/combat_lifecycle.gd
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/death_effects_gameplay.gd
+<godot.exe> --path . --audio-driver Dummy --fixed-fps 60 --rendering-method forward_plus --script res://tests/visual/death_effects_visual.gd -- --out=<folder>/forward
+<godot.exe> --path . --audio-driver Dummy --fixed-fps 60 --rendering-method gl_compatibility --script res://tests/visual/death_effects_visual.gd -- --out=<folder>/compat
+```
+
+| Suite | Sections (minimum checks) | Summary |
+|---|---|---|
+| `regression/combat_lifecycle.gd` (models + real arenas; Node-derived production scripts and the fixture `tests/fixtures/hazard_field_batch_probe.gd` are LOADED at runtime, never preloaded by the SceneTree main script, because they reference autoloads) | context 25 (frozen fields, refused writes, every DamageSource kind), queue 40 (cap / FIFO / overflow, read-only entries, gate, reentrant drain, clear / close during a drain, idempotent clear / close / reopen, separate instances; regression: clear / close / clear+push INSIDE the gate), batch 15 (regression: HazardField detached flush batch with clear_all / close / close+reopen / clear+push / evict_kind after the first creation, push and nested flush), death 28 (one context before `defeated`, 5 hits + reentrant listener = one notice / kill / shard, moved and freed corpse, shard at the frozen point; regression: a listener before the Arena moving the corpse and rewriting `death_cause` changes no blast, direct-kill class or drop point), removal 16 (distance cleanup, cap replacement, thinning, travel), sources 40 (real death per kind: blast and Soul Harvest permissions), geometry 17 (radius + body radius, height gap, wall, double collider, exclusion, candidate bound, puddle circle = shared primitive) | `COMBAT LIFECYCLE checks=N failures=0 sections=7/7` |
+| `regression/death_effects_gameplay.gd` (real arenas) | puddle 15 (one real Bloated puddle at the frozen point, WARNING -> ACTIVE, contact boundary, no enemy damage), gates 16 (same-frame UPGRADE, pause, travel clean-up, closed field, result), powder 11 (real marked blast at the frozen point, wall, chain ban, counts), queue 15 (pause / modal freeze, clear during a drain, travel, result), budgets 7 (32 blasts vs 20 puddle requests in one frame; only 32 marks exist before the burst because `MAX_MARKS` = 32 evicts the oldest, the 33rd walker is marked after the first 32 deaths in the same burst and overflows the blast queue), density 11 (60 simultaneous deaths; prints the burst time as information), reaper 4 (MELEE death: Soul Harvest once, spread from the frozen point) | `DEATH EFFECTS GAMEPLAY checks=N failures=0 sections=7/7` |
+| `visual/death_effects_visual.gd` (both renderers, 1280x720 / 640x480) | puddle 18 (real Bloated puddle WARNING and ACTIVE), powder 12 (real resolved blast next to a surviving tank), combined 14 (ACTIVE puddle + blast) | `DEATH EFFECTS VISUAL captures=N checks=N failures=0 sections=3/3` |
+
+No existing assertion was changed by package 4a.
+
 Persistence recovery edge cases are covered by
 `tests/regression/progression_recovery_edges.gd`: after an interrupted save,
 a second failed or altered write must retain the latest verified temporary

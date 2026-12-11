@@ -18,26 +18,41 @@ extends RefCounted
 # Because the contact is registered before the damage, a third hit that also
 # kills marks first, so the kill detonates.
 #
-# DEATH (on_kill_accepted, from the Arena's ONE kill pipeline, once per kill)
-# A marked target whose killing DamageSource may detonate (own direct weapon
-# damage or own bleed: DamageSource.may_detonate_mark) queues ONE explosion
-# at its death point. Explosions (POWDER_BLAST), shards, trails, Heavy Impact
-# and inherited bleed never detonate a mark: a marked enemy killed by an
-# explosion simply loses its mark, so no chain can form. Removal paths
-# (despawn, cap replacement, thinning, travel clean-up, secured retirement)
-# never reach the kill pipeline: their marks are dropped silently by the
-# per-step prune, never exploded.
+# DEATH (on_death, from the Arena's ONE kill pipeline, once per kill)
+# CombatController.on_kill_accepted hands over the victim's frozen
+# DeathContext (scripts/combat/death_context.gd: victim id, death position at
+# the lethal hit, killing kind). A marked target whose killing DamageSource
+# may detonate (own direct weapon damage or own bleed:
+# DamageSource.may_detonate_mark) queues ONE explosion at that FROZEN death
+# point (moving or freeing the corpse later never moves the blast). The mark
+# itself is the dedupe: it is consumed by the first death notice, so a
+# repeated notice finds no mark and queues nothing. on_kill_accepted(enemy,
+# cause) stays as the thin adapter of older callers (a genuine death's frozen
+# context always wins over its `cause` argument). Explosions
+# (POWDER_BLAST), shards, trails, Heavy Impact and inherited bleed never
+# detonate a mark: a marked enemy killed by an explosion simply loses its
+# mark, so no chain can form. Removal paths (despawn, cap replacement,
+# thinning, travel clean-up, secured retirement) never reach the kill
+# pipeline: their marks are dropped silently by the per-step prune, never
+# exploded.
 #
 # LIMITS (deterministic)
 #   MAX_MARKS (32) active marks; a new mark beyond it REPLACES the oldest one
 #   without an explosion. MAX_PROGRESS (64) targets with partial counts; the
-#   oldest partial count is forgotten first. MAX_QUEUE (32) pending explosions;
-#   an explosion arriving at a full queue is dropped (counted in
-#   overflowed): only the SECONDARY effect is lost, never the kill, its drop
-#   or its XP, which the pipeline already accepted. advance() resolves at most
-#   MAX_EXPLOSIONS_PER_STEP (4) per PLAYING physics step, each with ONE
-#   bounded cylinder query (MAX_TARGETS results) plus a world ray per target.
-#   Explosion damage is flat (no crit, no execute, no knockback, no bleed).
+#   oldest partial count is forgotten first. MAX_QUEUE (32) pending explosions
+#   in this model's OWN DeferredEffectQueue (scripts/combat/
+#   deferred_effect_queue.gd; never shared with hazards or other procs); an
+#   explosion arriving at a full queue is dropped (counted in overflowed):
+#   only the SECONDARY effect is lost, never the kill, its drop or its XP,
+#   which the pipeline already accepted. advance() resolves at most
+#   MAX_EXPLOSIONS_PER_STEP (4) per PLAYING physics step (the queue's flow
+#   gate is asked before EVERY explosion), each with ONE bounded area target
+#   selection (EffectQueries.area_targets: MAX_TARGETS candidates, body radius
+#   included, MAX_VERTICAL_GAP, a world ray per candidate). Selection, damage
+#   and presentation are separate steps of _explode(); a resolved explosion is
+#   atomic (all its selected targets are hit even when one of its kills opens
+#   a modal or clears the queue), the NEXT one waits. Explosion damage is flat
+#   (no crit, no execute, no knockback, no bleed).
 #
 # ACTIVE TIME AND AREAS
 # advance() only runs in PLAYING physics steps (Arena physics order), so pause,
@@ -77,6 +92,8 @@ signal blast_executed
 signal blast_shown(center: Vector3, radius: float)
 
 const DamageSource := preload("res://scripts/combat/damage_source.gd")
+const DeathContext := preload("res://scripts/combat/death_context.gd")
+const DeferredEffectQueue := preload("res://scripts/combat/deferred_effect_queue.gd")
 const EffectQueries := preload("res://scripts/combat/effect_queries.gd")
 const GunslingerArt := preload("res://scripts/presentation/gunslinger_pixel_art.gd")
 
@@ -109,7 +126,8 @@ var _progress: Dictionary = {}
 # "order": int, "visual": MeshInstance3D or null}
 var _marks: Dictionary = {}
 # FIFO of {"position": Vector3, "damage": float, "radius": float, "source_id": int}
-var _queue: Array[Dictionary] = []
+# (read-only copies; plain values only, never a node).
+var _queue := DeferredEffectQueue.new(MAX_QUEUE)
 # Untyped: entries may already be freed when pruned.
 var _blasts: Array = []
 var _order: int = 0
@@ -143,6 +161,11 @@ func progress_count() -> int:
 
 func pending_count() -> int:
 	return _queue.size()
+
+
+func queue_diagnostics() -> Dictionary:
+	# The explosion queue's own counters (a new dictionary; tests only).
+	return _queue.diagnostics()
 
 
 func is_marked(enemy: Object) -> bool:
@@ -236,29 +259,48 @@ func register_contact(enemy: Node3D, payload: AttackPayload, effect_root: Node) 
 
 
 func on_kill_accepted(enemy: Node3D, cause: int) -> void:
-	# The Arena's single kill pipeline, once per genuine kill (see DEATH).
+	# Thin adapter for older callers (see DEATH). A GENUINE death's own frozen
+	# DeathContext always wins (its point AND its killing kind; `cause` is
+	# ignored then). Only a hand-made notice without a context gets a
+	# snapshot taken now, with `cause` as its kind.
 	if enemy == null:
 		return
 	var id := enemy.get_instance_id()
+	var frozen: DeathContext = null
+	if enemy.has_method("get_death_context"):
+		frozen = enemy.call("get_death_context") as DeathContext
+	if frozen != null and frozen.victim_id == id:
+		on_death(frozen)
+		return
+	var at := enemy.global_position if enemy.is_inside_tree() else enemy.position
+	on_death(DeathContext.new(id, at, cause))
+
+
+func on_death(context: DeathContext) -> void:
+	# The Arena's single kill pipeline, once per genuine kill (see DEATH).
+	if context == null or not context.is_valid():
+		return
+	var id := context.victim_id
 	_progress.erase(id)
 	if not _marks.has(id):
 		return
 	var mark: Dictionary = _marks[id]
 	_drop_mark(id)
-	if not DamageSource.may_detonate_mark(cause):
+	if not context.may_detonate_mark():
 		marks_consumed_without_blast += 1
 		return
-	if _queue.size() >= MAX_QUEUE:
+	var pushed := _queue.push({"position": context.position, "damage": float(mark["damage"]),
+		"radius": float(mark["radius"]), "source_id": id})
+	if pushed != DeferredEffectQueue.PUSH_OK:
 		overflowed += 1
 		return
-	_queue.append({"position": enemy.global_position, "damage": float(mark["damage"]),
-		"radius": float(mark["radius"]), "source_id": id})
 	explosions_queued += 1
 	max_queue_seen = maxi(max_queue_seen, _queue.size())
 
 
 func clear() -> void:
 	# Travel / secured finale: nothing of the old area survives (no damage).
+	# Idempotent; a drain running right now stops before its next explosion.
 	cleared += _marks.size() + _queue.size()
 	for id: int in _marks.keys():
 		_free_visual((_marks[id] as Dictionary).get("visual", null))
@@ -298,16 +340,20 @@ func advance(delta: float, effect_root: Node, flow: RunFlow) -> void:
 		var holder := instance_from_id(id) as Node3D
 		if holder == null or not holder.is_inside_tree() or holder.get("is_dead") == true:
 			_progress.erase(id)
-	var done := 0
-	while not _queue.is_empty() and done < MAX_EXPLOSIONS_PER_STEP:
-		if flow != null and not flow.is_playing():
-			break
-		var blast: Dictionary = _queue.pop_front()
-		done += 1
-		_explode(blast, effect_root)
+	if _queue.is_empty():
+		return
+	# At most MAX_EXPLOSIONS_PER_STEP; the flow gate is asked before EVERY
+	# explosion, so a kill that opens a modal stops the rest (no catch-up).
+	_queue.drain(MAX_EXPLOSIONS_PER_STEP, _explode.bind(effect_root), _may_resolve.bind(flow))
+
+
+func _may_resolve(flow: RunFlow) -> bool:
+	return flow == null or flow.is_playing()
 
 
 func _explode(blast: Dictionary, effect_root: Node) -> void:
+	# Trigger (the queued entry) -> target selection -> damage; the audio
+	# event and the presentation never decide a target or a damage value.
 	explosions_done += 1
 	# Audio event before any damage: a blast kill that opens a choice still
 	# belongs to this resolved explosion (see AUDIO EVENTS).
@@ -320,18 +366,11 @@ func _explode(blast: Dictionary, effect_root: Node) -> void:
 	blast_shown.emit(center, radius)
 	if space == null or damage <= 0.0:
 		return
-	var eye := center + Vector3.UP * 0.9
-	for enemy in queries.enemies_in_cylinder(space, center + Vector3.DOWN * 0.5, radius, 3.0, MAX_TARGETS):
-		if enemy.get_instance_id() == int(blast["source_id"]):
-			continue
+	var targets := queries.area_targets(space, center, radius, MAX_TARGETS, MAX_VERTICAL_GAP, int(blast["source_id"]))
+	for enemy in targets:
+		# Re-checked without a query: a target may have died since selection
+		# (an earlier victim's kill pipeline); never hit a corpse.
 		if not EffectQueries.usable_target(enemy, center.y, MAX_VERTICAL_GAP):
-			continue
-		var offset := enemy.global_position - center
-		offset.y = 0.0
-		var body_radius := float(enemy.call("get_body_radius")) if enemy.has_method("get_body_radius") else 0.4
-		if offset.length() > radius + body_radius:
-			continue
-		if not queries.line_clear(space, eye, enemy.global_position + Vector3.UP * 0.9):
 			continue
 		blast_hits += 1
 		blast_damage += damage

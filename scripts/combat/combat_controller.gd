@@ -20,7 +20,18 @@ extends Node
 #     and the bounded Bleeding Edge spread queue (scripts/combat/
 #     bleed_spread.gd, advanced once per PLAYING physics step). The killing
 #     DamageSource kind decides; secondary kills (inherited bleed, Heavy
-#     Impact) never start a proc, so nothing chains.
+#     Impact) never start a proc, so nothing chains. Every queued proc copies
+#     the victim's frozen DeathContext (package 4a, death_context_of: id and
+#     death point at the lethal hit; never the node), so a corpse moved or
+#     freed later can never move a spread or a Powder Mark explosion. The
+#     frozen killing kind is authoritative too: a listener rewriting the
+#     legacy Enemy.death_cause after a genuine death changes no proc and no
+#     Arena kill classification.
+#     Queued Powder Mark explosions and HazardField requests (the Bloated
+#     death puddle) each use their OWN DeferredEffectQueue instance
+#     (scripts/combat/deferred_effect_queue.gd): separate caps, budgets and
+#     order; the Arena's kill dedupe (XP, drops, Coins, mastery,
+#     achievements, Ultimate charge) stays in the Arena, outside any queue.
 #   - the CHARACTER SKILL EXPANSION effects, each a bounded run-owned model
 #     advanced in the same PLAYING physics step as the spread queue and
 #     cleared with the area (clear_transient_actors) and the secured finale
@@ -140,6 +151,7 @@ signal hit_accepted(result: StringName, source: Node3D)
 const BULLET_SCENE := preload("res://scenes/combat/bullet.tscn")
 const MELEE_SLASH := preload("res://scripts/combat/melee_slash.gd")
 const DamageSource := preload("res://scripts/combat/damage_source.gd")
+const DeathContext := preload("res://scripts/combat/death_context.gd")
 const BleedSpread := preload("res://scripts/combat/bleed_spread.gd")
 const PowderMarks := preload("res://scripts/combat/powder_marks.gd")
 const ShrapnelField := preload("res://scripts/combat/shrapnel_field.gd")
@@ -471,17 +483,42 @@ func on_kill_accepted(enemy: Node3D) -> void:
 		return
 	enemy.death_procs_claimed = true
 	death_procs_handled += 1
-	var cause := int(enemy.death_cause)
+	# DEATH CONTEXT (package 4a): every proc below reads the victim's FROZEN
+	# facts (id, death point, killing kind), never the node and never the
+	# mutable legacy death_cause of a genuine death (see death_context_of).
+	var context := death_context_of(enemy, int(enemy.death_cause))
+	var cause := context.cause
 	if DamageSource.counts_for_soul_harvest(cause) and player.has_method("register_scythe_kill"):
 		soul_kills_reported += 1
 		player.register_scythe_kill()
 	var residue: Dictionary = enemy.take_bleed_residue()
 	if not residue.is_empty() and DamageSource.may_spread_bleed(cause):
-		bleed_spread.enqueue(enemy.global_position, enemy.get_instance_id(), residue)
+		bleed_spread.enqueue(context.position, context.victim_id, residue)
 	# Powder Mark: a marked genuine kill by an eligible kind queues ONE blast
 	# (never after a secured victory; the finale clears every effect).
 	if not flow.secured:
-		powder_marks.on_kill_accepted(enemy, cause)
+		powder_marks.on_death(context)
+
+
+static func death_context_of(enemy: Node3D, fallback_cause: int) -> DeathContext:
+	# AUTHORITATIVE death facts for every genuine consumer (this controller's
+	# procs, the Arena's kill classification and drop origin, PowderMarks).
+	# A GENUINE death (the enemy's own frozen context from its lethal hit)
+	# always wins: a `defeated` listener that moves the corpse or rewrites the
+	# legacy `death_cause` afterwards can change neither the point nor the
+	# killing kind any consumer sees. Only a notice WITHOUT a context (a
+	# fixture emitting `defeated` by hand, no lethal hit) gets a compatibility
+	# snapshot of the same victim taken now, with `fallback_cause` as its kind.
+	var id := enemy.get_instance_id()
+	var frozen: DeathContext = null
+	if enemy.has_method("get_death_context"):
+		frozen = enemy.call("get_death_context") as DeathContext
+	if frozen != null and frozen.victim_id == id:
+		return frozen
+	var at := enemy.global_position if enemy.is_inside_tree() else enemy.position
+	var definition: Variant = enemy.get("definition")
+	var definition_name: StringName = (definition as EnemyDefinition).id if definition is EnemyDefinition else &""
+	return DeathContext.new(id, at, fallback_cause, definition_name)
 
 
 func advance_effects(delta: float) -> void:

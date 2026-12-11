@@ -53,6 +53,18 @@ extends Node3D
 #              two puddles). Exception: the boss slam legitimately requests
 #              several ring discs of one id in one frame, at different
 #              positions, so the position is part of the duplicate test.
+#              The queue is this field's OWN DeferredEffectQueue (package 4a,
+#              scripts/combat/deferred_effect_queue.gd): the same bounded
+#              kernel PowderMarks uses for its explosions, but a separate
+#              instance with this field's cap, dedupe and batch flush, so
+#              puddles and player procs never compete for one queue.
+#   closed     `accepting = false` (secured finale, result) CLOSES that queue:
+#              requests still pending from the same frame are dropped (never
+#              created) and new ones are rejected; `accepting = true`
+#              reopens it. clear_all() is idempotent. A clear or close that
+#              happens WHILE the flush creates its detached batch (a creation
+#              callback ending the area) also drops the rest of that batch
+#              (requests_invalidated); see _flush_pending().
 #   kind       evict_kind(id) fades out every live hazard of one id (the boss
 #              uses it when it dies, so its pending markers disappear).
 #
@@ -73,6 +85,7 @@ extends Node3D
 # ---------------------------------------------------------------------------
 
 const PUDDLE_SCRIPT := preload("res://scripts/hazards/infectious_puddle.gd")
+const DeferredEffectQueue := preload("res://scripts/combat/deferred_effect_queue.gd")
 const HARD_MAX_HAZARDS := 12
 const MAX_PENDING_REQUESTS := 16
 # The ambient cue only plays while an active hazard is this close (metres).
@@ -81,12 +94,24 @@ const AMBIENT_RANGE := 14.0
 # The player: provides the ground height for new hazards and the ambient
 # range check. Assigned by the Arena.
 var ground_reference: Node3D
-# False rejects every new request (the Arena never needs it in normal play;
-# kept as an explicit off switch for future events and tests).
-var accepting := true
+# Queued requests of THIS frame, {"definition", "position", "source",
+# "shape"} (read-only copies; see CAPS AND EVICTION POLICY, requests).
+var _requests := DeferredEffectQueue.new(MAX_PENDING_REQUESTS)
+# False rejects every new request and drops the ones still pending (the
+# secured finale and the result set it; see CAPS AND EVICTION POLICY, closed).
+var accepting := true:
+	set(value):
+		accepting = value
+		if value:
+			_requests.reopen()
+		else:
+			requests_dropped_closed += _requests.close()
 
-var _pending: Array[Dictionary] = []
 var _flush_queued := false
+# Nesting depth of _flush_pending() (flush_now() may run inside a batch) and
+# the evict_kind() calls issued while a detached batch is being created.
+var _flush_depth: int = 0
+var _batch_evictions: Array[Dictionary] = []
 var _spawn_counter: int = 0
 var _ambient_cooldown: float = 0.0
 
@@ -102,6 +127,10 @@ var ambient_cues: int = 0
 var shaped_requests: int = 0
 var stale_activation_skips: int = 0
 var ambient_pops_synced: int = 0
+var requests_dropped_closed: int = 0
+# Entries of an already detached flush batch dropped because the field was
+# cleared, closed or the kind evicted while that batch was being created.
+var requests_invalidated: int = 0
 
 
 func request_hazard(definition: HazardDefinition, position_value: Vector3, source_id: int = 0,
@@ -116,18 +145,22 @@ func request_hazard(definition: HazardDefinition, position_value: Vector3, sourc
 	if not accepting or definition == null or not position_value.is_finite():
 		requests_rejected += 1
 		return false
-	if _pending.size() >= MAX_PENDING_REQUESTS:
+	if _requests.size() >= MAX_PENDING_REQUESTS:
 		requests_rejected += 1
 		return false
 	if source_id != 0:
-		for entry in _pending:
-			if int(entry["source"]) == source_id and (entry["definition"] as HazardDefinition).id == definition.id \
-					and (entry["position"] as Vector3).is_equal_approx(position_value) and entry.get("shape") == hazard_shape:
-				requests_rejected += 1
-				return false
+		var same_request := func(entry: Dictionary) -> bool:
+			return int(entry["source"]) == source_id and (entry["definition"] as HazardDefinition).id == definition.id \
+				and (entry["position"] as Vector3).is_equal_approx(position_value) and entry.get("shape") == hazard_shape
+		if _requests.any_where(same_request):
+			requests_rejected += 1
+			return false
+	if _requests.push({"definition": definition, "position": position_value, "source": source_id,
+			"shape": hazard_shape}) != DeferredEffectQueue.PUSH_OK:
+		requests_rejected += 1
+		return false
 	if hazard_shape != null:
 		shaped_requests += 1
-	_pending.append({"definition": definition, "position": position_value, "source": source_id, "shape": hazard_shape})
 	if not _flush_queued:
 		_flush_queued = true
 		_flush_pending.call_deferred()
@@ -140,13 +173,48 @@ func flush_now() -> void:
 
 
 func _flush_pending() -> void:
+	# ONE deferred end-of-frame batch (see WHY REQUESTS ARE QUEUED). A closed
+	# field (accepting = false) has nothing left to take: close() dropped it.
+	# DETACHED BATCH: every _create_hazard() is a callback boundary (a
+	# subclass, an eviction or a listener may clear_all(), close the field or
+	# evict a kind). Before EACH entry the queue epoch, `accepting` and the
+	# tree are re-checked; a clear or close invalidates the whole rest of this
+	# batch (counted in requests_invalidated, never created; a later reopen
+	# or a stale deferred flush cannot revive it, the batch is local), and an
+	# evict_kind() drops the rest's matching entries the same way it drops
+	# queued ones. Requests pushed meanwhile belong to the next batch.
 	_flush_queued = false
-	var batch := _pending
-	_pending = []
-	if not is_inside_tree():
+	var batch := _requests.take_all()
+	if not is_inside_tree() or not accepting:
 		return
-	for entry in batch:
+	var epoch := _requests.epoch()
+	_flush_depth += 1
+	var evictions_seen := _batch_evictions.size()
+	for index in range(batch.size()):
+		if _requests.epoch() != epoch or not accepting or not is_inside_tree():
+			requests_invalidated += batch.size() - index
+			break
+		var entry: Dictionary = batch[index]
+		if _evicted_during_batch(entry, evictions_seen):
+			requests_invalidated += 1
+			continue
 		_create_hazard(entry["definition"], entry["position"], entry.get("shape") as HazardShape, int(entry.get("source", 0)))
+	_flush_depth -= 1
+	if _flush_depth == 0:
+		_batch_evictions.clear()
+
+
+func _evicted_during_batch(entry: Dictionary, since: int) -> bool:
+	# True when an evict_kind() issued after this batch was detached selects
+	# the entry (same id, and the same source unless the eviction was whole-kind).
+	var kind := (entry["definition"] as HazardDefinition).id
+	var source := int(entry.get("source", 0))
+	for index in range(since, _batch_evictions.size()):
+		var eviction: Dictionary = _batch_evictions[index]
+		var evicted_source := int(eviction["source"])
+		if StringName(eviction["id"]) == kind and (evicted_source == 0 or evicted_source == source):
+			return true
+	return false
 
 
 func _create_hazard(source: HazardDefinition, position_value: Vector3, hazard_shape: HazardShape = null,
@@ -186,10 +254,11 @@ func _create_hazard(source: HazardDefinition, position_value: Vector3, hazard_sh
 func has_unresolved_kind(hazard_id: StringName, source_id: int = 0) -> bool:
 	# Zero preserves the original whole-kind query. A bound actor identity
 	# restricts both pending and live pieces to that actor's actual clocks.
-	for request: Dictionary in _pending:
-		if (request["definition"] as HazardDefinition).id == hazard_id \
-				and (source_id == 0 or int(request.get("source", 0)) == source_id):
-			return true
+	var pending_match := func(request: Dictionary) -> bool:
+		return (request["definition"] as HazardDefinition).id == hazard_id \
+			and (source_id == 0 or int(request.get("source", 0)) == source_id)
+	if _requests.any_where(pending_match):
+		return true
 	for hazard: Node3D in live_hazards():
 		if (hazard.get("definition") as HazardDefinition).id == hazard_id \
 				and (source_id == 0 or int(hazard.get_meta(&"hazard_source_id", 0)) == source_id) \
@@ -252,13 +321,18 @@ func live_hazards() -> Array[Node3D]:
 
 
 func pending_count() -> int:
-	return _pending.size()
+	return _requests.size()
+
+
+func request_queue_diagnostics() -> Dictionary:
+	# The request queue's own counters (a new dictionary; tests only).
+	return _requests.diagnostics()
 
 
 func clear_all() -> void:
 	# Removes every hazard and pending request for the current area swap.
-	# Restart/Title free this field together with the whole arena.
-	_pending.clear()
+	# Restart/Title free this field together with the whole arena. Idempotent.
+	_requests.clear()
 	for hazard in get_children():
 		remove_child(hazard)
 		hazard.queue_free()
@@ -286,12 +360,15 @@ func _node_count() -> int:
 func evict_kind(id: StringName, source_id: int = 0) -> int:
 	# Zero keeps the legacy whole-kind eviction. Boss-owned shaped pieces
 	# use a captured actor identity, even after the actor has left the tree.
-	var kept: Array[Dictionary] = []
-	for entry in _pending:
-		if (entry["definition"] as HazardDefinition).id != id \
-				or (source_id != 0 and int(entry.get("source", 0)) != source_id):
-			kept.append(entry)
-	_pending = kept
+	var owned_request := func(entry: Dictionary) -> bool:
+		return (entry["definition"] as HazardDefinition).id == id \
+			and (source_id == 0 or int(entry.get("source", 0)) == source_id)
+	_requests.remove_where(owned_request)
+	if _flush_depth > 0:
+		# A flush is creating a detached batch right now: its remaining
+		# entries of this kind/source must not appear either (bounded: cleared
+		# when the outermost flush ends).
+		_batch_evictions.append({"id": id, "source": source_id})
 	var count := 0
 	for hazard in _live_of_kind(id):
 		if source_id != 0 and int(hazard.get_meta(&"hazard_source_id", 0)) != source_id:

@@ -1515,6 +1515,12 @@ func on_enemy_defeated(enemy: Node3D) -> void:
 	# handling. Removal/replacement never enters this real death pipeline.
 	if not is_instance_valid(enemy) or enemy.definition == null or not enemy.is_dead:
 		return
+	# The AUTHORITATIVE facts of this death (package 4a): a genuine death's
+	# frozen DeathContext (killing kind, death point) wins over the mutable
+	# legacy death_cause and the live corpse position, so an earlier
+	# `defeated` listener rewriting either changes no classification and no
+	# drop point. A hand-emitted notice without a context falls back to them.
+	var death := CombatController.death_context_of(enemy, int(enemy.death_cause))
 	# KILL CLASSIFICATION (Ultimates and the permanent economy), from facts
 	# frozen BEFORE the death (spawn provenance, the killing damage kind):
 	#   direct   a PROJECTILE/MELEE kill of a non-excluded enemy: Ultimate
@@ -1527,7 +1533,7 @@ func on_enemy_defeated(enemy: Node3D) -> void:
 	# Every accepted kill still counts below (XP, drops, achievements once).
 	var summoned: bool = DamageSource.is_excluded_target(enemy) \
 		or (enemy.is_in_group(&"bosses") and optional_boss.is_optional_kill(enemy))
-	var direct: bool = DamageSource.is_direct_weapon(int(enemy.death_cause)) and not summoned
+	var direct: bool = DamageSource.is_direct_weapon(death.cause) and not summoned
 	#   economy boss  the +100 Coin / +2 point boss bonus: the SAME positive
 	#            eligibility (regular provenance, a player damage family, not
 	#            excluded) for a scheduled boss. An unattributed, debug or
@@ -1535,7 +1541,7 @@ func on_enemy_defeated(enemy: Node3D) -> void:
 	#            (statistics, achievements, first-Ultimate evidence) but pays
 	#            no currency.
 	var paid_death: bool = not summoned and DamageSource.is_reward_target(enemy) \
-		and DamageSource.is_player_attributed(int(enemy.death_cause))
+		and DamageSource.is_player_attributed(death.cause)
 	var economy: bool = paid_death and not enemy.is_in_group(&"bosses")
 	var economy_boss: bool = paid_death and enemy.is_in_group(&"bosses")
 	if progress_run != null and not progress_run.record_kill(enemy.definition.id, enemy.get_instance_id(), economy):
@@ -1561,7 +1567,9 @@ func on_enemy_defeated(enemy: Node3D) -> void:
 	var fallen_name := ""
 	var origin := player.global_position
 	if is_instance_valid(enemy):
-		origin = enemy.global_position
+		# The FROZEN death point of this genuine kill (Enemy DEATH CONTEXT);
+		# the live position only for a hand-emitted fixture notice.
+		origin = death.position
 		carrier = bool(enemy.is_cure_carrier)
 		boss_kill = enemy.is_in_group(&"bosses")
 		if boss_kill:
