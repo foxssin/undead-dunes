@@ -2,10 +2,10 @@
 
 Permanent, versioned record of the combat architecture decisions. It has two strictly separated parts:
 
-- **Part A — implemented (package 4a).** What the code does today. Details and file links: [`ARCHITECTURE.md`](ARCHITECTURE.md), section "Combat lifecycle and effect primitives (package 4a)".
-- **Part B — PLANNED, NOT YET IMPLEMENTED.** Requirements the user has stated for later packages. The proposed extensions and shared abstractions in Part B were not implemented by 4a, do not change current gameplay and fix no concrete value; existing systems Part B mentions (for example Bleed, Burn, Immunity, `RunFlow`, `MeleeArc`) remain as they are today. Every number, reward and sequencing decision that is not written here is **undecided**. The user asked for package 4a first; the order of the later packages will be planned after 4a.
+- **Part A — implemented (packages 4a and 4b).** What the code does today. Details and file links: [`ARCHITECTURE.md`](ARCHITECTURE.md), sections "Combat lifecycle and effect primitives (package 4a)" and "Enemy AI core (package 4b)", and [`ENEMY_AI_CORE.md`](ENEMY_AI_CORE.md).
+- **Part B — PLANNED, NOT YET IMPLEMENTED.** Requirements the user has stated for later packages. The proposed extensions and shared abstractions in Part B were not implemented by 4a or 4b (except the first slice of B3, now in A5), do not change current gameplay and fix no concrete value; existing systems Part B mentions (for example Bleed, Burn, Immunity, `RunFlow`, `MeleeArc`) remain as they are today. Every number, reward and sequencing decision that is not written here is **undecided**. The order of the later packages is planned package by package with the user.
 
-Local package status / QA evidence (not versioned): `docs/PACKAGE_4A_STATUS.md`.
+QA evidence for each package is published by the coordinator with its delivery; this document records architecture, not test results. Local working notes (not versioned, not a QA source): `docs/PACKAGE_4A_STATUS.md`, `docs/PACKAGE_4B_STATUS.md`.
 
 ---
 
@@ -37,6 +37,14 @@ Local package status / QA evidence (not versioned): `docs/PACKAGE_4A_STATUS.md`.
 
 Body-contact infection, movement / steering / knockback / shove / pull, the Bloated spit (passes through enemies; no friendly fire), Jackal and boss charges, melee resolution (`CombatController.perform_melee` + `MeleeArc`; `melee_slash.gd` is VFX only), player HP, zombie HP and damage scaling, rewards, `DamageSource` kinds and policies, Dragon Breath's own death snapshot.
 
+### A5. Shared enemy AI building blocks and the distance-holding Bloated (package 4b)
+
+The first slice of B3, implemented and independently validated in package 4b. Full contract: [`ENEMY_AI_CORE.md`](ENEMY_AI_CORE.md).
+
+- Three small, typed, actor-owned pure models in `scripts/enemies/ai/`: `EnemyAIContext` (facts as values / ids, written by the owner from real current facts), `RangeIntent` (APPROACH / HOLD / RETREAT with hysteresis, pressures, bounded cornered fallback) and `AttackPhase` (READY / WINDUP / COOLDOWN, fire as a one-time event, one advance per active step, idempotent end paths). This is the "local behaviour phases" layer of B1, kept separate from the actor lifecycle and from `RunFlow`. No universal FSM, no behaviour-tree interpreter.
+- First user: the Bloated keeps its distance (decided start tuning: band 4.2..5.8 m, hysteresis 0.3 m) and bombards with the EXISTING telegraphed ballistic spit, whose data, timing, gates, budgets, flight and judge are unchanged. Movement reuses the inherited chase, the existing terrain steering (a retreat is steered as `KIND_AUTHORED` and, through the default-false hook `Enemy._terrain_observes_near_player`, may navigate scenery even next to the player), the crowd rest, knockback, shove and pull; one physical movement loop. A bound but closed / freed / non-PLAYING service stops every voluntary AI action and clock (physical impulses still apply); the spit's fire is a one-time event per windup.
+- Deliberately unchanged in 4b: every other enemy and boss, contact infection, HP / damage scaling, stats, rewards, friendly fire, melee, flesh throw, charge tracking, blood art, map selection, the shipped 240 caps.
+
 ---
 
 ## Part B — PLANNED, NOT YET IMPLEMENTED
@@ -60,10 +68,10 @@ Everything below is a future requirement. **The proposed extensions and shared a
 - Requires a future extension: weapon / attack ids and tags FROZEN at the hit (in the `AttackContext` / `DeathContext` style). The current `DamageSource.PROJECTILE` cannot distinguish a pistol from a shotgun. The active weapon must NEVER be read later at death or presentation time.
 - Presentation alone never grants new damage, procs, XP or rewards.
 
-### B3. Shared enemy / boss AI building blocks (planned)
+### B3. Shared enemy / boss AI building blocks (first slice implemented in 4b, rest planned)
 
-- Shared AI actions, conditions and context usable by regular enemies and bosses (no per-enemy copy of the same logic).
-- Bloater future behaviour: keeps distance / retreats and bombards with the EXISTING telegraphed ballistic poison spit.
+- **Implemented (A5):** context / conditions, the distance intent and the attack phase clock, used by the Bloater, which now keeps distance / retreats and bombards with the EXISTING telegraphed ballistic poison spit.
+- **Still planned:** adopting the building blocks for further regular enemies and bosses (no per-enemy copy of the same logic), plus any further actions or phases (e.g. RECOVER / ACTIVE strike phases, melee actions) — added only when a real attack needs them. Values undecided.
 
 ### B4. Base zombie attacks when blocked by other units (planned)
 
@@ -74,7 +82,7 @@ Everything below is a future requirement. **The proposed extensions and shared a
 ### B5. Enemy-to-enemy influence and friendly fire (planned)
 
 - Explicit, opt-in enemy-to-enemy effects: boss attacks and the Bloated's on-death poison may affect or kill other units.
-- Current state (unchanged in 4a): the Bloated spit passes through enemies, and hazards judge only the player.
+- Current state (unchanged in 4a and 4b): the Bloated spit passes through enemies, and hazards judge only the player.
 - Needs explicit team / target / effect rules and attribution for enemy and environment damage.
 - Undecided: rewards, XP, drops, quest credit and mixed player contributions for such kills.
 - Must never accidentally credit player procs, Ultimate charge or Coins.

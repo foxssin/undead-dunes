@@ -103,6 +103,14 @@ extends Resource
 # bloated_enemy.gd. Typed as Resource because the module script is preloaded
 # by path, never a global class. Null = no spit; every other enemy ignores it.
 @export var spit_attack: Resource
+# Preferred distance band of a RANGED enemy's locomotion (package 4b): a
+# RangeBand (scripts/definitions/range_band.gd) copied and sanitized per
+# actor into its RangeIntent (scripts/enemies/ai/range_intent.gd). Read ONLY
+# by scripts/enemies/bloated_enemy.gd, and only in its ranged mode (a spit
+# module AND a bound HostileProjectiles service). Null = the RangeBand
+# defaults. It never changes an attack's own range gate. Typed as Resource
+# for the same reason as spit_attack. Every other enemy ignores it.
+@export var range_band: Resource
 
 @export_group("Audio")
 # Sound IDs from scripts/audio/sound_bank.gd. GameAudio throttles the whole

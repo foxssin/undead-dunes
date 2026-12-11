@@ -448,6 +448,18 @@ func reset() -> void:
 	_has_position = false
 
 
+func cancel_detour() -> void:
+	# The owner's movement INTENT changed (package 4b: a ranged enemy switching
+	# between approach / hold / retreat), so a side choice or a detour made
+	# for the OLD goal must not keep steering the new one. Ends PENDING /
+	# DETOUR now (counted as a cancel, like KIND_NONE). Unlike reset(), the
+	# SEALED cooldown, the failure count and the episode count are KEPT, so
+	# repeated intent changes can never bypass the bounds or spam probes.
+	if mode == Mode.DETOUR or mode == Mode.PENDING:
+		_end(EXIT_CANCEL)
+	stall_steps = 0
+
+
 func release() -> void:
 	# The enemy died or left the tree: settle the run counters exactly once.
 	if _released:

@@ -115,8 +115,17 @@ extends CharacterBody3D
 #   accepts_body_shove()                   may a walking push move it now?
 #   _terrain_steering_kind()               may THIS step's locomotion steer
 #                                          around scenery? (TERRAIN STEERING)
+#   _terrain_observes_near_player(kind)    may scenery contacts be judged
+#                                          even next to the player? (default
+#                                          false; TERRAIN STEERING)
 #   _pursuit_field_exempt()                never slowed by the obelisk zone
 #                                          (OBELISK ZONE PURSUIT; bosses)
+# and may CALL notify_locomotion_intent_changed() (package 4b) when their own
+# movement intent changes (approach / hold / retreat): it wakes a crowd rest
+# and cancels a terrain detour chosen for the old goal. A RETREAT that must be
+# steered by its OWN direction (not towards the player) answers
+# KIND_AUTHORED from _terrain_steering_kind(); the real player offset used
+# for contact, infection and the near-player rules is never replaced.
 # Knockback, bleed, body collisions and shoves, the Sand Step phasing,
 # distance cleanup, hit flash and the death squash stay here, so they work
 # for every variant. The boss (scripts/enemies/dune_abomination.gd) is such a
@@ -177,7 +186,16 @@ extends CharacterBody3D
 # _terrain_steering_kind() (KIND_NONE / KIND_PURSUIT / KIND_AUTHORED) and is
 # always NONE while the body is not present or passes enemy bodies (charges).
 # Contacts are only judged on the floor, without knockback, shove or a pending
-# overlap release, and never next to the player. The state object is created
+# overlap release, and never next to the player (within body radius +
+# TERRAIN_PLAYER_RADIUS + TERRAIN_NEAR_PLAYER): pursuit there is combat.
+# The ONE exception is the hook _terrain_observes_near_player(kind) (package
+# 4b, default false, so every existing enemy keeps exactly the old rule): a
+# variant whose locomotion has its OWN goal away from the player (the
+# Bloated's RETREAT, KIND_AUTHORED) may answer true, so a wall behind it can
+# be navigated even close to the player. It relaxes only that distance
+# exclusion: to_player stays the REAL offset for every rule, pressing the
+# player is still never a detour, and the algorithm, budget and bounds are
+# shared and unchanged. The state object is created
 # lazily on the first real scenery stall and released on death/exit.
 #
 # OBELISK ZONE PURSUIT (Timed Survival; scripts/timed/obelisk_zone_field.gd)
@@ -746,6 +764,16 @@ func _terrain_kind_now() -> int:
 	return _terrain_steering_kind()
 
 
+func _terrain_observes_near_player(_kind: int) -> bool:
+	# Hook (see TERRAIN STEERING): may THIS step's scenery contacts be judged
+	# although the body is next to the player? Default false: near-player
+	# pursuit is combat, never a detour (the exact pre-4b rule for every
+	# enemy). Only a variant with an authored goal AWAY from the player (the
+	# Bloated's retreat) answers true, and only for that locomotion. The
+	# answer never changes to_player, layers, speed or the steering budget.
+	return false
+
+
 func bind_terrain_budget(budget: TerrainSteeringBudget) -> void:
 	# Called by SpawnDirector BEFORE add_child(): one probe budget per run.
 	terrain_budget = budget
@@ -761,7 +789,8 @@ func _observe_terrain(steer_kind: int, intended: Vector3, to_player: Vector3, kn
 	var reach := get_body_radius() + TERRAIN_PLAYER_RADIUS + TERRAIN_NEAR_PLAYER
 	var can_observe := kind != TerrainSteering.KIND_NONE and is_on_floor() \
 		and knock.length_squared() <= 0.0001 and shove.length_squared() <= 0.0001 \
-		and _body_release.is_empty() and to_player.length_squared() > reach * reach
+		and _body_release.is_empty() \
+		and (to_player.length_squared() > reach * reach or _terrain_observes_near_player(kind))
 	var requested := Vector2(intended.x, intended.z).length() * delta
 	var displacement := global_position - before
 	if _terrain == null:
@@ -779,6 +808,23 @@ func reset_terrain_steering() -> void:
 	# Relocation/travel: forget every local detour decision of this body.
 	if _terrain != null:
 		_terrain.reset()
+
+
+func notify_locomotion_intent_changed() -> void:
+	# Generic hook for variants that own a movement INTENT (package 4b; the
+	# Bloated's APPROACH / HOLD / RETREAT, docs/ENEMY_AI_CORE.md). Call it from
+	# _behavior_velocity() on the step the intent changes: an active CROWD
+	# MOTION REST ends (wake_crowd_motion: the next motion query runs) and a
+	# TERRAIN STEERING side choice / detour made for the old goal is cancelled
+	# (TerrainSteering.cancel_detour keeps its seal / failure bounds). Nothing
+	# else changes: speed, layers, knockback, shoves and pulls are untouched.
+	# The shared chase never calls it, so every other enemy moves exactly as
+	# before.
+	if is_dead:
+		return
+	wake_crowd_motion()
+	if _terrain != null:
+		_terrain.cancel_detour()
 
 
 func get_terrain_steering() -> TerrainSteering:

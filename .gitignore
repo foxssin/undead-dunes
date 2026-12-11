@@ -4,28 +4,7 @@
 # Local handoff reports, history and evidence stay out of version control.
 # Active architecture, research and testing docs are listed explicitly.
 /docs/*
-!/docs/ENGINE_UPGRADE_DECISION.md
 !/docs/ARCHITECTURE.md
-!/docs/STEAM_INTEGRATION_PLAN.md
-!/docs/META_PROGRESSION.md
+
 # Generated test output (screenshots, temporary settings fixtures).
 /tests/output/
-
-# Permanent Ultimate and loadout documentation belongs in commits.
-!/docs/ULTIMATES.md
-!/docs/LOADOUT_MASTERY_MODAL.md
-# Permanent economy (Coins, Skill Points, mastery migration) documentation.
-!/docs/META_ECONOMY.md
-# Permanent skill tree (package 2a) documentation.
-!/docs/SKILL_TREES.md
-# Permanent passive (packages 3a / 3b) documentation.
-!/docs/PASSIVES.md
-
-# Permanent Ultimate presentation documentation.
-!/docs/ULTIMATE_PIXEL.md
-
-# Run-entry render preparation (first-use warm-up) documentation.
-!/docs/PERFORMANCE_WARMUP.md
-
-# Permanent combat foundations (package 4a architecture + planned combat requirements).
-!/docs/COMBAT_FOUNDATIONS.md
