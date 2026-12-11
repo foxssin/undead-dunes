@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/definitions/enemy_definition.gd" id="1_enemy"]
 [ext_resource type="Script" path="res://scripts/definitions/melee_attack.gd" id="2_melee"]
+[ext_resource type="Script" path="res://scripts/definitions/flesh_throw_attack.gd" id="3_flesh"]
 
 [sub_resource type="Resource" id="Melee_attack"]
 script = ExtResource("2_melee")
@@ -21,6 +22,32 @@ infects = true
 windup_sound = &"walker_groan"
 strike_sound = &"jackal_lunge"
 
+[sub_resource type="Resource" id="Flesh_throw"]
+script = ExtResource("3_flesh")
+min_blocked_seconds = 1.5
+max_progress_ratio = 0.2
+min_intent_speed = 0.5
+rest_gap_seconds = 0.12
+min_range = 2.2
+max_range = 6.5
+max_vertical_gap = 1.0
+min_age_seconds = 2.0
+min_visible_seconds = 0.75
+warning_seconds = 0.65
+cooldown_seconds = 8.0
+retry_seconds = 0.5
+speed = 7.0
+launch_angle_degrees = 25.0
+radius = 0.18
+shot_height = 1.1
+max_distance = 8.0
+lifetime = 1.5
+screen_margin = 48.0
+infects = true
+interceptable = true
+warning_sound = &"walker_groan"
+fire_sound = &"bloated_spit"
+
 [resource]
 script = ExtResource("1_enemy")
 id = &"walker"
@@ -34,6 +61,7 @@ xp_reward = 1
 cure_drop_chance = 0.0015
 spawn_cost = 1.0
 melee_attack = SubResource("Melee_attack")
+flesh_throw = SubResource("Flesh_throw")
 spawn_sound = &"walker_groan"
 spawn_sound_chance = 0.45
 hit_sound = &"enemy_hit"

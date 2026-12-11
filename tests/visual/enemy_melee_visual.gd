@@ -34,7 +34,6 @@ extends SceneTree
 const Paths := preload("res://tests/support/test_paths.gd")
 const OUTPUT := "enemy_melee_visual"
 const ARENA_SCENE := "res://scenes/run/arena.tscn"
-const TITLE_SCENE := "res://scenes/ui/menus/title_screen.tscn"
 const PROFILES := [["walker", "res://data/enemies/walker.tres"], ["runner", "res://data/enemies/runner.tres"],
 	["tank", "res://data/enemies/tank.tres"], ["scarab", "res://data/enemies/scarab.tres"]]
 const PERSISTED := ["user://input_settings.cfg", "user://locale_settings.cfg", "user://audio_settings.cfg",
@@ -146,18 +145,7 @@ func _run_suite() -> void:
 		await _density(size_value, tag)
 		section = "cancel"
 		await _cancel(size_value, tag)
-	paused = false
-	change_scene_to_file(TITLE_SCENE)
-	await frames(6)
-	session.selected_character = saved_character
-	session.selected_mode = saved_mode
-	session.selected_ultimates = saved_ultimates
-	gp.end_debug_lease()
-	gl.end_debug_lease()
-	gi.end_debug_lease()
-	ga.debug_persistence_leases = maxi(0, int(ga.debug_persistence_leases) - 1)
-	ga.stop_all_sfx()
-	ga.stop_music(0.0)
+	await _teardown(saved_character, saved_mode, saved_ultimates)
 	section = "teardown"
 	check(_file_stamps() == stamps, "the real input/locale/audio/progress files are byte-identical (SHA-256)")
 	var file := FileAccess.open(Paths.output_file(OUTPUT, "manifest.json"), FileAccess.WRITE)
@@ -180,7 +168,53 @@ func _run_suite() -> void:
 			complete += 1
 	print("ENEMY MELEE VISUAL captures=%d checks=%d failures=%d sections=%d/%d" % [captures, checks, failures, complete,
 		SECTION_MINIMUMS.size()])
-	quit(0 if failures == 0 and complete == SECTION_MINIMUMS.size() else 1)
+	# Deferred: this coroutine (and every await frame above it) returns first;
+	# the engine then quits at the next idle point with nothing of ours pending.
+	quit.call_deferred(0 if failures == 0 and complete == SECTION_MINIMUMS.size() else 1)
+
+
+func _teardown(saved_character: int, saved_mode: int, saved_ultimates: Dictionary) -> void:
+	# TEARDOWN OWNERSHIP. The suite owns: the current scene (the last Arena),
+	# the RunSession selection it changed, the four debug persistence leases
+	# and the GameAudio voices/music the Arena started. It releases them in
+	# that order. It deliberately does NOT load the title screen: the title's
+	# _ready() requests music and starts focus coroutines and a looping tween
+	# that would still be in flight at quit. A bare Node owns nothing.
+	paused = false
+	var old_scene_id: int = current_scene.get_instance_id() if current_scene != null else 0
+	arena = null
+	var neutral := Node.new()
+	neutral.name = "VisualTeardown"
+	change_scene_to_node(neutral)
+	# The swap is deferred; the old Arena is freed when it happens (bounded).
+	var swapped := await wait_until(_scene_released.bind(neutral, old_scene_id), 3000)
+	if not swapped:
+		print("info: teardown: the Arena was not released within 3000 ms")
+	# Drain deferred work of the freed Arena: queued frees, physics removals,
+	# one rendered frame without it.
+	await physics_frames(2)
+	await frames(3)
+	if rendering():
+		await RenderingServer.frame_post_draw
+	session.selected_character = saved_character
+	session.selected_mode = saved_mode
+	session.selected_ultimates = saved_ultimates
+	gp.end_debug_lease()
+	gl.end_debug_lease()
+	gi.end_debug_lease()
+	ga.debug_persistence_leases = maxi(0, int(ga.debug_persistence_leases) - 1)
+	ga.stop_all_sfx()
+	ga.stop_music(0.0)
+	# GameAudio stops processing once no background music render is pending
+	# (its _exit_tree would otherwise block on one); bounded wait.
+	var audio_idle := await wait_until(func() -> bool: return not ga.is_processing(), 10000)
+	if not audio_idle:
+		print("info: teardown: a GameAudio music render was still pending after 10000 ms")
+	await frames(2)
+
+
+func _scene_released(neutral: Node, old_scene_id: int) -> bool:
+	return current_scene == neutral and (old_scene_id == 0 or not is_instance_id_valid(old_scene_id))
 
 
 # ---------------------------------------------------------------- staging --

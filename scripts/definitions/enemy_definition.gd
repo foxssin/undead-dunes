@@ -120,6 +120,15 @@ extends Resource
 # the old contact rule stays (every other enemy, boss and hazard). Typed as
 # Resource for the same reason as spit_attack.
 @export var melee_attack: Resource
+# Walker FLESH THROW module (package 4d): an OPTIONAL FleshThrowAttack
+# (scripts/definitions/flesh_throw_attack.gd) read ONLY by the shared actor
+# path of scripts/enemies/enemy.gd (WALKER FLESH THROW,
+# docs/ZOMBIE_FLESH_THROW.md). Shipped on walker.tres only; null for every
+# other enemy and boss, which therefore never sample blockades or throw. It is
+# used only when the run bound its flesh projectile pool
+# (CombatController.track_enemy); a never-bound actor ignores it. Typed as
+# Resource for the same reason as spit_attack.
+@export var flesh_throw: Resource
 
 @export_group("Audio")
 # Sound IDs from scripts/audio/sound_bank.gd. GameAudio throttles the whole

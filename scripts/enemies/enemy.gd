@@ -311,10 +311,102 @@ extends CharacterBody3D
 # slot and the live gate refuses its strike before the deferred removal.
 # Every other enemy (no module) never enters this path.
 #
+# WALKER FLESH THROW (package 4d; docs/ZOMBIE_FLESH_THROW.md)
+# ONLY an actor whose EnemyDefinition carries a FleshThrowAttack module (the
+# shipped Walker) may, IN ADDITION to its 4c melee, lob a telegraphed meat
+# chunk when OTHER UNITS keep it from advancing for a sustained time. It is no
+# ranged enemy and no distance AI: the chase, the melee and the crowd rest are
+# unchanged; Runner / Tank / Scarab / Bloated / bosses have no module and never
+# enter this path. Pieces and OWNERSHIP (all private to this actor):
+#   flesh           the sanitized PRIVATE copy of the module
+#   flesh_phase     an AttackPhase (READY / WINDUP / COOLDOWN only): the ONE
+#                   local throw clock; no second FSM, no mirrored timers
+#   flesh_blockade  a UnitBlockade (scripts/enemies/ai/unit_blockade.gd): the
+#                   pure evidence model (values / ids only)
+#   flesh_ai        an EnemyAIContext: active age and CONTINUOUS on-screen time
+#   _flesh_context  the FROZEN AttackContext of the running warning (TEAM_ENEMY,
+#                   source = this id, DamageSource.NONE, the module's EXPLICIT
+#                   infects / interceptable flags), handed to the launch
+#   flesh_service   the run's flesh HostileProjectiles instance (budgets, pooled
+#                   warning sets, start rays, the shared ballistics / resolve /
+#                   judge path; CombatController.track_enemy binds it)
+# SAMPLING (the adapter; after THIS body's one move_and_slide, LIVE only):
+#   the INTENT is the step's voluntary velocity after the melee / flesh gates
+#   and BEFORE terrain steering, impulses or gravity; the PROGRESS is the real
+#   post-move displacement along it. The slide contacts of THIS resolved step
+#   (at most BODY.MAX_SLIDE_SCAN, already computed by the solver: no new cast,
+#   no group scan) are read ONLY when the step stalled against something
+#   (is_on_wall, serious intent, low progress). A contact is
+#     floor / ceiling (|normal.y| >= 0.5)        ignored
+#     the player                                 PLAYER (resets: never a blocker)
+#     an enemy body (has is_body_active)         a UNIT blocker only while it is
+#                                                alive, solid, in the tree, not
+#                                                queued and its horizontal normal
+#                                                presses against the intent;
+#                                                otherwise neutral
+#     anything else pressing against the intent  WORLD (resets: a unit jam
+#                                                beside a wall never counts)
+#   A terrain-owned stall (_observe_terrain) or an active detour is WORLD too.
+#   Impulse steps (knockback, shove, pull), steps off the floor, a pending
+#   overlap release, any committed attack phase (melee WINDUP / ACTIVE /
+#   RECOVERY, the flesh WINDUP) and every non-LIVE step reset the evidence:
+#   none of them can ever add progress towards a throw.
+# REST GAPS: a crowd-rested step reads NO slide contact (they are stale). It
+#   may only BRIDGE fresh evidence: the stored blocker ids are revalidated
+#   (alive, solid, in the tree, not queued, moved <= CROWD_REST_BLOCKER_DRIFT),
+#   the body has not moved (<= CROWD_REST_WAKE_DRIFT) and the player's
+#   direction has not turned; the gap since the last REAL qualifying sample
+#   must stay <= the module's rest_gap_seconds (0.12 s > the 0.1 s rest
+#   bound). A rested jam therefore still reaches the threshold in bounded
+#   ACTIVE time; the crowd rest is NOT disabled for Walkers.
+# COST: the clock / age / screen check per LIVE step (the screen projection
+#   only within max_range + FLESH_SCREEN_MARGIN), the contact read only for a
+#   stalled body within max_range + FLESH_SAMPLE_MARGIN, at most two cheap id
+#   lookups per rested step; no node, material, texture or large dictionary
+#   per step (the ball and warning art are the pool's fixed nodes).
+# CLOCK AND ARBITRATION: flesh_phase.advance() runs at most ONCE per physics
+#   frame (_flesh_frame stamp) and only while the flesh service is LIVE; its
+#   one-time fire event can not be republished by a zero delta, a second call
+#   or a callback. Melee has priority: a committed melee attack blocks every
+#   flesh start, and a running flesh WINDUP blocks every new melee start, so
+#   the two are never committed together. During the windup the voluntary
+#   velocity is ZERO and steering is KIND_NONE; knockback, shoves and pulls
+#   still move the body in the same loop.
+# START (post-move, READY, retry over): jammed evidence (UnitBlockade.
+#   is_jammed), the player 2.2 .. 6.5 m flat and <= 1 m vertical, active age
+#   >= 2 s, continuously on screen >= 0.75 s, present on the floor, not queued,
+#   no melee committed, a free warning (cheap pool query first), ONE world ray
+#   (the pool caps them at 4 per step), then the warning slot (which reserves a
+#   flight) and the clock. The target is the player's GROUND point at that
+#   moment: FIXED, never updated. A refused start waits retry_seconds +
+#   FLESH_RETRY_STAGGER x (seed % 4) (no RNG draw).
+# FIRE: the windup's one fire event. The throw origin is the REAL current body
+#   (after any knockback) at shot_height, aimed at the FIXED target. The phase
+#   is FINISHED (cooldown) and the running state cleared BEFORE the pool is
+#   called, so no callback inside the launch can cancel, cue or launch twice.
+#   The pool binds the launch to the warning's flight and to its epoch: a
+#   travel clear / close run by a listener of the warning hide or of the ball's
+#   reveal makes the launch refuse (nothing flies, counted as a cancel). The
+#   tail after the pool call never releases a set or resets the pose of a
+#   NEWER warning a callback armed meanwhile.
+#   ONE fire cue only for a real launch. A ball already flying keeps flying
+#   after this body dies (its context keeps only the frozen source id); a
+#   warning that has not fired never does.
+# NOT LIVE: bound with the service FROZEN (pause, modal, travel) holds a
+#   windup and stops every flesh clock; CLOSED / FREED cancels it. Either one
+#   stops all voluntary motion (as the melee rule). A NEVER-bound actor (bare
+#   sandbox, editor) samples nothing, starts nothing and keeps the exact old
+#   chase and contact fallback.
+# END PATHS (synchronous, idempotent): death (take_hit, before hooks and
+#   signals), leaving the tree (abort, no cooldown), the pool's travel clear /
+#   close (cancel_flesh_warning), a closed service seen in the step, a queued
+#   body, a failed show / follow. A stale caller (an older flight) never
+#   cancels a newer warning (_cancel_flesh_flight).
+#
 # EMISSION LAYERS (one material, one owner)
 # hit_material shows, in priority order: the short hit/bleed flash (tween),
-# then the persistent glow from _base_glow() (attack telegraph > rescue
-# carrier > elite), else nothing. refresh_base_emission() re-applies the
+# then the persistent glow from _base_glow() (attack telegraph, including the
+# Walker's flesh windup > rescue carrier > elite), else nothing. refresh_base_emission() re-applies the
 # glow after a state change but never interrupts a running flash; the flash
 # tween re-applies it when it ends. Nothing else writes emission, so the
 # carrier marker, elite glow, Jackal telegraph and hit flash never fight.
@@ -491,6 +583,55 @@ var melee_strike_cues: int = 0
 var melee_frozen_steps: int = 0
 var melee_advances: int = 0
 
+# WALKER FLESH THROW (see the header section of the same name). Every name is
+# prefixed (flesh / Flesh) so no variant constant or member can collide.
+const FleshAttackData := preload("res://scripts/definitions/flesh_throw_attack.gd")
+const FleshBlockadeModel := preload("res://scripts/enemies/ai/unit_blockade.gd")
+const FleshAIContextModel := preload("res://scripts/enemies/ai/enemy_ai_context.gd")
+const FleshArtScript := preload("res://scripts/presentation/walker_flesh_art.gd")
+# Per-instance retry stagger (seconds x seed % 4; deterministic, no RNG draw).
+const FLESH_RETRY_STAGGER := 0.05
+# Contacts are only read for a stalled body this close (max_range + margin).
+const FLESH_SAMPLE_MARGIN := 1.0
+# The on-screen projection is only computed this close (max_range + margin);
+# farther bodies count as off screen (their continuous time restarts).
+const FLESH_SCREEN_MARGIN := 2.0
+# The held chunk sits this far above the release height (presentation).
+const FLESH_CHARGE_LIFT := 0.15
+# Spawn clearance of the ball in front of the body (metres).
+const FLESH_SPAWN_CLEARANCE := 0.05
+# Pose and glow of the windup (presentation only): lean back to throw.
+const FLESH_WINDUP_LEAN := 0.34
+const FLESH_GLOW_ENERGY := 0.7
+var flesh: Resource = null
+var flesh_phase: MeleePhaseModel = null
+var flesh_blockade: FleshBlockadeModel = null
+var flesh_ai: FleshAIContextModel = null
+var flesh_service: Node = null
+# Test hook: -1 uses the real camera, 0 forces "off screen", 1 "on screen".
+var flesh_screen_override: int = -1
+var _flesh_bound := false
+var _flesh_frame: int = -1
+var _flesh_nonlive := false
+var _flesh_context: MeleeAttackContext = null
+# The player's GROUND point captured at the warning start (FIXED) and the
+# flat aim of that moment (the fallback when the target lies under the body).
+var _flesh_target := Vector3.INF
+var _flesh_aim := Vector3.ZERO
+# Diagnostics (tests, inspector; gameplay never reads them).
+var flesh_starts: int = 0
+var flesh_launches: int = 0
+var flesh_cancels: int = 0
+var flesh_refusals: int = 0
+var flesh_los_blocked: int = 0
+var flesh_warning_cues: int = 0
+var flesh_fire_cues: int = 0
+var flesh_frozen_steps: int = 0
+var flesh_advances: int = 0
+var flesh_samples: int = 0
+var flesh_contact_reads: int = 0
+var flesh_rest_steps: int = 0
+
 # The contact Area3D, resolved once. The contact judge polls
 # is_touching_player() on every live enemy every physics step while the player
 # can be hit (240 x 60 Hz); this avoids a NodePath lookup per poll. Same node,
@@ -623,6 +764,8 @@ func _ready() -> void:
 		max_slides = CROWD_MAX_SLIDES
 	# ENEMY MELEE: private module copy and models (nothing without a module).
 	_setup_melee()
+	# WALKER FLESH THROW: private module copy and models (Walker only).
+	_setup_flesh()
 	# Announce the arrival. The chance keeps common Walkers from groaning on
 	# every spawn; GameAudio additionally throttles the shared voice group.
 	if randf() < definition.spawn_sound_chance:
@@ -742,15 +885,25 @@ func _physics_process(delta: float) -> void:
 	if melee_phase != null:
 		melee_state = _melee_service_state()
 	_melee_nonlive = melee_state == MELEE_SERVICE_FROZEN or melee_state == MELEE_SERVICE_CLOSED
+	# WALKER FLESH THROW: the flesh pool's state, read ONCE per step with the
+	# same meaning (NONE = never bound: nothing changes for this body).
+	var flesh_state: int = MELEE_SERVICE_NONE
+	if flesh_phase != null:
+		flesh_state = _flesh_service_state()
+	_flesh_nonlive = flesh_state == MELEE_SERVICE_FROZEN or flesh_state == MELEE_SERVICE_CLOSED
 	# The behavior decides where to go; knockback is added on top for every
 	# variant, so Heavy Impact pellets and the scythe push Jackals and Bloated too.
 	var desired := Vector3.ZERO
-	if not _melee_nonlive:
+	if not _melee_nonlive and not _flesh_nonlive:
 		desired = _behavior_velocity(delta, to_player)
 	# ENEMY MELEE: the attack clock (once per frame, LIVE only) and, while an
 	# attack is committed, ZERO voluntary velocity. Impulses are added below.
 	if melee_state != MELEE_SERVICE_NONE:
 		desired = _melee_velocity(delta, to_player, desired, melee_state)
+	# WALKER FLESH THROW: the throw clock (once per frame, LIVE only) and,
+	# during its windup, ZERO voluntary velocity. Impulses are added below.
+	if flesh_state != MELEE_SERVICE_NONE:
+		desired = _flesh_velocity(delta, to_player, desired, flesh_state)
 	# TERRAIN STEERING: the behaviour's intent is kept for the contact judge;
 	# an active detour only redirects it (same speed). Knockback and shoves are
 	# added below, unchanged.
@@ -782,12 +935,14 @@ func _physics_process(delta: float) -> void:
 	# CROWD MOTION REST: only the native motion query of a blocked, distant
 	# pursuer is deferred; the behavior step above, bleed, phases and the
 	# contact area ran normally this step.
-	if _resolve_motion_now(to_player, knock, shove):
-		var before := global_position
+	# (before / terrain_owned are also read by the flesh sampling after the move.)
+	var before := global_position
+	var terrain_owned := false
+	var resolved := _resolve_motion_now(to_player, knock, shove)
+	if resolved:
 		var requested := Vector2(velocity.x, velocity.z).length() * delta
 		move_and_slide()
 		crowd_motion_queries += 1
-		var terrain_owned := false
 		if _terrain != null or is_on_wall():
 			terrain_owned = _observe_terrain(steer_kind, intended, to_player, knock, shove, before, delta)
 		_record_crowd_motion(to_player, knock, shove, before, requested, terrain_owned)
@@ -804,10 +959,15 @@ func _physics_process(delta: float) -> void:
 		crowd_rest_steps += 1
 		velocity = Vector3.ZERO
 	_after_move(delta)
-	if melee_phase != null:
+	if flesh_state == MELEE_SERVICE_LIVE:
+		# WALKER FLESH THROW: the blockade sample of THIS step (real contacts of
+		# a resolved step, or a revalidated bridge of a rested one), the
+		# post-move warning placement and a possible start (see the header).
+		_flesh_after_move(delta, intended, knock + shove + pull, before, resolved, terrain_owned)
+	if melee_phase != null or flesh_phase != null:
 		# The warning follows the REAL post-move body (knockback, shove, pull)
 		# in the same step: placement only, no clock, cue or slot change.
-		if melee_state == MELEE_SERVICE_LIVE:
+		if melee_phase != null and melee_state == MELEE_SERVICE_LIVE:
 			_follow_melee_warning()
 		# Presentation only, AFTER the variant's own facing (_after_move).
 		_update_melee_pose()
@@ -940,6 +1100,10 @@ func _terrain_kind_now() -> int:
 	# ENEMY MELEE: a committed attack is no locomotion; neither is a bound
 	# melee actor whose service is not live (no voluntary motion at all).
 	if melee_phase != null and (_melee_nonlive or melee_phase.is_committed()):
+		return TerrainSteering.KIND_NONE
+	# WALKER FLESH THROW: a windup is no locomotion either; nor is a bound flesh
+	# actor whose pool is not live.
+	if flesh_phase != null and (_flesh_nonlive or flesh_phase.is_winding_up()):
 		return TerrainSteering.KIND_NONE
 	return _terrain_steering_kind()
 
@@ -1209,6 +1373,10 @@ func _try_begin_melee(to_player: Vector3) -> void:
 	# queued for deletion (cleanup, cap replacement) never starts an attack.
 	if player == null or not is_instance_valid(player) or not is_body_present() or is_queued_for_deletion():
 		return
+	# WALKER FLESH THROW arbitration: a running flesh windup blocks every new
+	# melee start (no refusal is counted: the melee simply waits for the throw).
+	if flesh_phase != null and flesh_phase.is_winding_up():
+		return
 	_sync_melee_models()
 	if Vector2(to_player.x, to_player.z).length() > _melee_start_distance:
 		return
@@ -1450,22 +1618,32 @@ func _update_melee_pose() -> void:
 	# Presentation only (never read by the simulation): the visual root leans
 	# back in the windup, lunges on the strike and straightens through the
 	# recovery, facing the FIXED aim. Rotation only (the death squash owns
-	# the scale, the hit flash the material).
+	# the scale, the hit flash the material). WALKER FLESH THROW shares this ONE
+	# owned pose: a committed melee attack wins; otherwise a flesh windup leans
+	# the body back (the throw) facing the flesh aim. A melee actor that is not
+	# throwing behaves exactly as before.
 	var root := visual_root
 	if root == null or not is_instance_valid(root):
 		return
-	if not melee_phase.is_committed():
+	var melee_committed := melee_phase != null and melee_phase.is_committed()
+	var flesh_windup := flesh_phase != null and flesh_phase.is_winding_up() and _flesh_context != null
+	if not melee_committed and not flesh_windup:
 		_restore_melee_pose()
 		return
 	if not _melee_posed:
 		_melee_posed = true
 		_melee_pose_base = root.rotation
 	var pitch := MELEE_STRIKE_LEAN
-	if melee_phase.phase == MeleePhaseModel.WINDUP:
-		pitch = MELEE_WINDUP_LEAN * melee_phase.windup_progress()
-	elif melee_phase.phase == MeleePhaseModel.RECOVERY:
-		pitch = MELEE_STRIKE_LEAN * (1.0 - melee_phase.recovery_progress())
-	var aim := melee_combo.aim
+	var aim := Vector3.ZERO
+	if melee_committed:
+		if melee_phase.phase == MeleePhaseModel.WINDUP:
+			pitch = MELEE_WINDUP_LEAN * melee_phase.windup_progress()
+		elif melee_phase.phase == MeleePhaseModel.RECOVERY:
+			pitch = MELEE_STRIKE_LEAN * (1.0 - melee_phase.recovery_progress())
+		aim = melee_combo.aim
+	else:
+		pitch = FLESH_WINDUP_LEAN * flesh_phase.windup_progress()
+		aim = _flesh_aim_now()
 	root.rotation = Vector3(_melee_pose_base.x + pitch, atan2(-aim.x, -aim.z), _melee_pose_base.z)
 
 
@@ -1495,6 +1673,451 @@ func melee_snapshot() -> Dictionary:
 		"start_distance": _melee_start_distance,
 		"clock": melee_phase.snapshot() if melee_phase != null else {},
 		"combo": melee_combo.snapshot() if melee_combo != null else {}}
+
+
+# ----------------------------------------------------- walker flesh throw --
+# See the header section WALKER FLESH THROW. Everything below is a no-op for an
+# enemy without a FleshThrowAttack module (flesh_phase stays null).
+
+func bind_flesh_projectiles(service: Node) -> void:
+	# CombatController.track_enemy, BEFORE the body enters the tree. Every
+	# tracked enemy is offered the flesh pool; only a flesh module uses it.
+	flesh_service = service
+	_flesh_bound = service != null
+
+
+func uses_flesh_throw() -> bool:
+	# A flesh module AND a bound pool (bound stays true when the pool is later
+	# closed or freed: that is CLOSED, never the never-bound fallback).
+	return flesh != null and _flesh_bound
+
+
+func _setup_flesh() -> void:
+	var source: Resource = definition.flesh_throw if definition != null else null
+	if source == null or source.get_script() != FleshAttackData:
+		return
+	flesh = source.call(&"sanitized")
+	flesh_phase = MeleePhaseModel.new()
+	flesh_blockade = FleshBlockadeModel.new()
+	flesh_ai = FleshAIContextModel.new(_melee_seed())
+	_sync_flesh_models()
+
+
+func _sync_flesh_models() -> void:
+	# Clock and evidence thresholds from THIS actor's own module copy (a test
+	# or a future modifier may edit the copy; the shared resource never changes).
+	var stagger := FLESH_RETRY_STAGGER * float(posmod(_melee_seed(), 4))
+	flesh_phase.configure(float(flesh.get(&"warning_seconds")), float(flesh.get(&"cooldown_seconds")),
+		float(flesh.get(&"retry_seconds")) + stagger)
+	flesh_blockade.configure(float(flesh.get(&"min_blocked_seconds")), float(flesh.get(&"max_progress_ratio")),
+		float(flesh.get(&"min_intent_speed")), float(flesh.get(&"rest_gap_seconds")))
+
+
+func _flesh_service_state() -> int:
+	# The same four states as the melee service (MELEE_SERVICE_*).
+	if not _flesh_bound:
+		return MELEE_SERVICE_NONE
+	if flesh_service == null or not is_instance_valid(flesh_service) or bool(flesh_service.get(&"closed")):
+		return MELEE_SERVICE_CLOSED
+	if bool(flesh_service.call(&"is_live")):
+		return MELEE_SERVICE_LIVE
+	return MELEE_SERVICE_FROZEN
+
+
+func _flesh_velocity(delta: float, to_player: Vector3, desired: Vector3, state: int) -> Vector3:
+	# Called once per physics step of a BOUND flesh actor with the state read at
+	# the top of the step (see NOT LIVE / CLOCK AND ARBITRATION).
+	if state == MELEE_SERVICE_CLOSED:
+		# A closed (or freed) pool is no fallback: a running windup ends now, no
+		# clock advances, the evidence is dropped, no voluntary motion.
+		if flesh_phase.is_winding_up():
+			_end_flesh(false)
+		flesh_blockade.reset(FleshBlockadeModel.REASON_CONTEXT)
+		return Vector3.ZERO
+	if state != MELEE_SERVICE_LIVE:
+		# FROZEN (pause, modal, travel, secured): a windup holds; no clock, no
+		# start, no evidence (none survives a context change), no motion.
+		flesh_frozen_steps += 1
+		flesh_blockade.reset(FleshBlockadeModel.REASON_CONTEXT)
+		return Vector3.ZERO
+	if is_queued_for_deletion():
+		# A body queued for deletion is no attacker any more.
+		if flesh_phase.is_winding_up():
+			_end_flesh(false)
+		return desired
+	var frame := Engine.get_physics_frames()
+	if frame != _flesh_frame:
+		_flesh_frame = frame
+		_tick_flesh(delta, to_player)
+	return Vector3.ZERO if flesh_phase.is_winding_up() else desired
+
+
+func _tick_flesh(delta: float, to_player: Vector3) -> void:
+	# The ONE active advance of this frame (clock, age, continuous screen time)
+	# and its consequences for a running windup. Starts happen post-move.
+	flesh_ai.advance_active(delta, _flesh_on_screen(to_player))
+	var due := flesh_phase.advance(delta)
+	flesh_advances += 1
+	if not flesh_phase.is_winding_up():
+		return
+	if due:
+		_fire_flesh()
+		return
+	var flight := flesh_flight()
+	if not _show_flesh_warning():
+		_cancel_flesh_flight(flight)
+
+
+func _flesh_on_screen(to_player: Vector3) -> bool:
+	# The body's centre projects inside the viewport (screen_margin px from the
+	# edge) in front of the camera. Only computed near the player (see COST).
+	if flesh_screen_override >= 0:
+		return flesh_screen_override == 1
+	var reach := float(flesh.get(&"max_range")) + FLESH_SCREEN_MARGIN
+	if Vector2(to_player.x, to_player.z).length_squared() > reach * reach or not is_inside_tree():
+		return false
+	var camera := get_viewport().get_camera_3d()
+	if camera == null or not camera.is_inside_tree():
+		return false
+	var point := global_position + Vector3.UP * 0.9
+	if camera.is_position_behind(point):
+		return false
+	var rect := get_viewport().get_visible_rect().grow(-float(flesh.get(&"screen_margin")))
+	return rect.has_point(camera.unproject_position(point))
+
+
+func _flesh_after_move(delta: float, intended: Vector3, impulse: Vector3, before: Vector3, resolved: bool,
+		terrain_owned: bool) -> void:
+	# LIVE steps only, after _after_move (see SAMPLING / REST GAPS / START).
+	if is_dead or flesh_phase == null or is_queued_for_deletion():
+		return
+	if flesh_phase.is_winding_up():
+		# An attack phase is never "stuck": no evidence; the warning follows the
+		# REAL post-move body (placement only).
+		flesh_blockade.reset(FleshBlockadeModel.REASON_PHASE)
+		_follow_flesh_warning()
+		return
+	if melee_phase != null and melee_phase.is_committed():
+		flesh_blockade.reset(FleshBlockadeModel.REASON_PHASE)
+		return
+	if player == null or not is_instance_valid(player):
+		flesh_blockade.reset(FleshBlockadeModel.REASON_CONTEXT)
+		return
+	var to_target := player.global_position - global_position
+	to_target.y = 0.0
+	var reach := float(flesh.get(&"max_range")) + FLESH_SAMPLE_MARGIN
+	if to_target.length_squared() > reach * reach:
+		# Bounded cost: far bodies never read contacts (and keep no evidence).
+		flesh_blockade.reset(FleshBlockadeModel.REASON_RANGE)
+		return
+	if resolved:
+		_sample_flesh_blockade(delta, intended, impulse, before, terrain_owned)
+	else:
+		_bridge_flesh_blockade(delta, to_target)
+	if flesh_blockade.is_jammed() and flesh_phase.can_start():
+		_try_begin_flesh(to_target)
+
+
+func _sample_flesh_blockade(delta: float, intended: Vector3, impulse: Vector3, before: Vector3, terrain_owned: bool) -> void:
+	# ONE real resolved step (see SAMPLING). Never casts; reads at most
+	# BODY.MAX_SLIDE_SCAN contacts and only for a stalled body.
+	flesh_samples += 1
+	var model := flesh_blockade
+	if Vector2(impulse.x, impulse.z).length_squared() > 0.0001:
+		model.reset(FleshBlockadeModel.REASON_IMPULSE)
+		return
+	if not is_on_floor() or not _body_release.is_empty() or not is_body_active():
+		model.reset(FleshBlockadeModel.REASON_CONTEXT)
+		return
+	if terrain_owned or is_terrain_detouring():
+		model.reset(FleshBlockadeModel.REASON_WORLD)
+		return
+	var intent_speed := Vector2(intended.x, intended.z).length()
+	var direction := FleshBlockadeModel.flat_unit(intended)
+	var requested := intent_speed * delta
+	var progress := FleshBlockadeModel.progress_along(global_position - before, direction)
+	var world_blocked := false
+	var player_contact := false
+	model.begin_sample()
+	if is_on_wall() and intent_speed >= model.min_intent_speed and progress < model.progress_ratio * requested:
+		flesh_contact_reads += 1
+		for index in range(mini(get_slide_collision_count(), BODY.MAX_SLIDE_SCAN)):
+			var contact := get_slide_collision(index)
+			var normal := contact.get_normal()
+			if absf(normal.y) >= 0.5:
+				continue
+			var other := contact.get_collider() as Node3D
+			if other == null or other == self:
+				continue
+			if other == player:
+				player_contact = true
+				continue
+			if other.has_method(&"is_body_active"):
+				# An enemy body: a UNIT blocker only while alive, solid and pressing;
+				# a phasing / dead / queued body is neutral (never world, never unit).
+				if _is_flesh_unit_blocker(other) and FleshBlockadeModel.pressing(normal, direction):
+					model.offer_blocker(other.get_instance_id(), other.global_position)
+				continue
+			if FleshBlockadeModel.pressing(normal, direction):
+				world_blocked = true
+	model.commit(delta, intent_speed, requested, progress, world_blocked, player_contact, global_position,
+		player.get_instance_id(), player.global_position)
+
+
+func _is_flesh_unit_blocker(other: Node3D) -> bool:
+	return is_instance_valid(other) and other.is_inside_tree() and not other.is_queued_for_deletion() \
+		and other.get(&"is_dead") != true and bool(other.call(&"is_body_active"))
+
+
+func _bridge_flesh_blockade(delta: float, to_target: Vector3) -> void:
+	# ONE crowd-rested step (see REST GAPS): no slide contact is read; stored
+	# blocker ids and positions, our own position and the heading are
+	# revalidated cheaply (at most MAX_BLOCKERS id lookups).
+	flesh_rest_steps += 1
+	var model := flesh_blockade
+	var valid := model.has_evidence and model.last_position.is_finite() \
+		and global_position.distance_to(model.last_position) <= CROWD_REST_WAKE_DRIFT \
+		and FleshBlockadeModel.flat_unit(to_target).dot(model.heading) >= FleshBlockadeModel.HEADING_DOT
+	if valid:
+		for index in range(model.blocker_count):
+			var blocker := instance_from_id(model.stored_blocker_id(index)) as Node3D
+			if blocker == null or not _is_flesh_unit_blocker(blocker) \
+					or blocker.global_position.distance_to(model.stored_blocker_spot(index)) > CROWD_REST_BLOCKER_DRIFT:
+				valid = false
+				break
+	model.bridge(delta, valid)
+
+
+func _try_begin_flesh(to_target: Vector3) -> void:
+	# See START. Cheap gates first, then the pool's non-reserving capacity
+	# query, ONE budgeted world ray, the reservation and the clock.
+	if player == null or not is_instance_valid(player) or not is_body_present() or is_queued_for_deletion() \
+			or not is_on_floor():
+		return
+	if melee_phase != null and melee_phase.is_committed():
+		return
+	var distance := Vector2(to_target.x, to_target.z).length()
+	if distance < float(flesh.get(&"min_range")) or distance > float(flesh.get(&"max_range")):
+		return
+	if absf(player.global_position.y - global_position.y) > float(flesh.get(&"max_vertical_gap")):
+		return
+	if flesh_ai.active_age < float(flesh.get(&"min_age_seconds")) \
+			or flesh_ai.visible_time < float(flesh.get(&"min_visible_seconds")):
+		return
+	# The clock durations come from the CURRENT private copy (before any query).
+	_sync_flesh_models()
+	if flesh_service == null or not is_instance_valid(flesh_service) \
+			or not bool(flesh_service.call(&"has_warning_capacity")):
+		flesh_refusals += 1
+		flesh_phase.refuse()
+		return
+	var lift := Vector3.UP * float(flesh.get(&"shot_height"))
+	var line := int(flesh_service.call(&"start_line_clear", global_position + lift, player.global_position + lift))
+	if line != 1:
+		if line == 0:
+			flesh_los_blocked += 1
+		else:
+			flesh_refusals += 1
+		flesh_phase.refuse()
+		return
+	var context := MeleeAttackContext.new(MeleeAttackContext.TEAM_ENEMY, get_instance_id(), flesh_starts + 1,
+		DamageSource.NONE, bool(flesh.get(&"infects")), bool(flesh.get(&"interceptable")))
+	if not bool(flesh_service.call(&"try_begin_warning", self, context.flight_id)):
+		flesh_refusals += 1
+		flesh_phase.refuse()
+		return
+	if not flesh_phase.try_start():
+		# Unreachable after can_start(); never keep a reservation without a windup.
+		flesh_service.call(&"end_warning", self)
+		return
+	_flesh_context = context
+	# FIXED target: the player's ground point NOW (never updated afterwards).
+	_flesh_target = player.global_position
+	var fallback := _flesh_aim if _flesh_aim != Vector3.ZERO else MeleeComboModel.seeded_direction(_melee_seed())
+	_flesh_aim = MeleeComboModel.flat_unit(to_target, fallback)
+	flesh_starts += 1
+	# The jam that caused this throw is consumed (a new one must be proved).
+	flesh_blockade.reset(FleshBlockadeModel.REASON_FIRED)
+	notify_locomotion_intent_changed()
+	if not _show_flesh_warning():
+		# Not shown (or ended inside a callback): no throw, no cue. Only THIS
+		# flight is cancelled; a newer one a callback started keeps running.
+		_cancel_flesh_flight(context.flight_id)
+		return
+	flesh_warning_cues += 1
+	_play_melee_sound(StringName(flesh.get(&"warning_sound")))
+	refresh_base_emission()
+
+
+func _flesh_aim_now() -> Vector3:
+	# The flat direction from the body's CURRENT position to the FIXED target
+	# (the start aim when the target lies right under the body).
+	if not _flesh_target.is_finite():
+		return _flesh_aim
+	var flat_offset := Vector3(_flesh_target.x - global_position.x, 0.0, _flesh_target.z - global_position.z)
+	return flat_offset.normalized() if flat_offset.length_squared() > 0.0001 else _flesh_aim
+
+
+func _flesh_charge_point(aim: Vector3) -> Vector3:
+	return global_position + Vector3.UP * (float(flesh.get(&"shot_height")) + FLESH_CHARGE_LIFT) \
+		+ aim * (get_body_radius() * 0.95)
+
+
+func _flesh_warning_active() -> bool:
+	return is_flesh_warning_running(flesh_flight())
+
+
+func _show_flesh_warning() -> bool:
+	# Places and reveals the pooled warning set for THIS windup step (the pool
+	# revalidates after each part). false = no longer shown: no throw.
+	if _flesh_context == null or flesh_service == null or not is_instance_valid(flesh_service):
+		return false
+	if not _flesh_warning_active():
+		return false
+	var aim := _flesh_aim_now()
+	return bool(flesh_service.call(&"show_warning", self, _flesh_context.flight_id, _flesh_charge_point(aim), aim,
+		_flesh_target, flesh_phase.windup_progress(), get_body_radius()))
+
+
+func _follow_flesh_warning() -> void:
+	# POST-MOVE placement of a shown warning (no clock, cue, reveal or slot).
+	if _flesh_context == null or is_dead or flesh_service == null or not is_instance_valid(flesh_service):
+		return
+	var flight := _flesh_context.flight_id
+	if not is_flesh_warning_running(flight):
+		return
+	var aim := _flesh_aim_now()
+	if not bool(flesh_service.call(&"follow_warning", self, flight, _flesh_charge_point(aim), aim, _flesh_target,
+			flesh_phase.windup_progress(), get_body_radius())):
+		_cancel_flesh_flight(flight)
+
+
+func _fire_flesh() -> void:
+	# The FIRE event claimed by this frame's advance (see FIRE).
+	if not flesh_phase.is_winding_up():
+		return
+	if is_dead or is_queued_for_deletion():
+		_end_flesh(false)
+		return
+	var context := _flesh_context
+	var target := _flesh_target
+	var aim := _flesh_aim_now()
+	var body_point := global_position + Vector3.UP * float(flesh.get(&"shot_height"))
+	var spawn_point := body_point + aim * (get_body_radius() + float(flesh.get(&"radius")) + FLESH_SPAWN_CLEARANCE)
+	# FINISH FIRST: the cooldown starts and the running state is gone before
+	# the pool (and every callback inside it) runs.
+	var finished := flesh_phase.finish()
+	_flesh_context = null
+	_flesh_target = Vector3.INF
+	var fired := finished and context != null and target.is_finite() and flesh_service != null \
+		and is_instance_valid(flesh_service) \
+		and bool(flesh_service.call(&"launch", self, body_point, spawn_point, target, flesh, context))
+	# CALLBACK BOUNDARY: the launch hides / reveals pooled parts, so listeners
+	# (a travel clear, a close) may have run. The pool refuses a launch of a
+	# dropped epoch itself (fired = false, nothing flies). A NEWER warning a
+	# callback armed meanwhile owns the set and the pose: this stale tail
+	# leaves both alone.
+	var rearmed := flesh_flight() != 0
+	if fired:
+		flesh_launches += 1
+		flesh_fire_cues += 1
+		_play_melee_sound(StringName(flesh.get(&"fire_sound")))
+	elif finished:
+		flesh_cancels += 1
+	if not rearmed:
+		_release_flesh_warning()
+		_restore_melee_pose()
+	if not is_dead:
+		notify_locomotion_intent_changed()
+		refresh_base_emission()
+
+
+func _end_flesh(fired: bool) -> void:
+	# A synchronous, idempotent end of a running windup (death, closed pool,
+	# travel / close, queued body, failed show): ONE cooldown (finish() is
+	# idempotent), the reservation and pooled art released, evidence dropped,
+	# the owned pose reset NOW.
+	if flesh_phase == null:
+		return
+	var ended := flesh_phase.finish()
+	if ended and not fired:
+		flesh_cancels += 1
+	_flesh_context = null
+	_flesh_target = Vector3.INF
+	_release_flesh_warning()
+	if ended:
+		flesh_blockade.reset(FleshBlockadeModel.REASON_PHASE)
+		if melee_phase == null or not melee_phase.is_committed():
+			_restore_melee_pose()
+		if not is_dead:
+			notify_locomotion_intent_changed()
+			refresh_base_emission()
+
+
+func _release_flesh_warning() -> void:
+	# Idempotent: the pool's end_warning returns false for a holder it no
+	# longer knows (and hides nothing more).
+	if flesh_service != null and is_instance_valid(flesh_service):
+		flesh_service.call(&"end_warning", self)
+
+
+func _cancel_flesh_flight(flight: int) -> void:
+	# The cancel of a caller that validated flight `flight`: a callback may
+	# already have ended it AND started a newer one, which is left alone.
+	var current := flesh_flight()
+	if current != 0 and current != flight:
+		return
+	_end_flesh(false)
+
+
+func flesh_flight() -> int:
+	# The flight id of the running warning's frozen context (0 = none).
+	return _flesh_context.flight_id if _flesh_context != null else 0
+
+
+func is_flesh_warning_running(flight: int) -> bool:
+	# The pool's revalidation: THIS warning is in its windup (a dead or queued
+	# body runs nothing any more).
+	return not is_dead and not is_queued_for_deletion() and flesh_phase != null and _flesh_context != null \
+		and _flesh_context.flight_id == flight and flesh_phase.is_winding_up()
+
+
+func cancel_flesh_warning() -> void:
+	# The pool's travel clear / close: a running warning ends NOW (no throw,
+	# cooldown started); otherwise only the (idempotent) release. Never throws.
+	if flesh_phase == null:
+		return
+	if flesh_phase.is_winding_up():
+		_end_flesh(false)
+	else:
+		_release_flesh_warning()
+	flesh_blockade.reset(FleshBlockadeModel.REASON_CONTEXT)
+
+
+func flesh_target() -> Vector3:
+	# Diagnostics: the FIXED ground point of the running warning (INF: none).
+	return _flesh_target
+
+
+func flesh_snapshot() -> Dictionary:
+	# Diagnostics (tests, inspector; a new dictionary per call, never read by
+	# the AI).
+	var service := MELEE_SERVICE_NONE
+	if flesh_phase != null:
+		service = _flesh_service_state()
+	return {"enabled": flesh != null, "bound": _flesh_bound, "uses": uses_flesh_throw(), "service": service,
+		"phase": flesh_phase.phase if flesh_phase != null else -1,
+		"blocked_active_seconds": flesh_blockade.blocked_seconds if flesh_blockade != null else 0.0,
+		"jammed": flesh_blockade.is_jammed() if flesh_blockade != null else false,
+		"samples": flesh_samples, "contact_reads": flesh_contact_reads, "rest_steps": flesh_rest_steps,
+		"starts": flesh_starts, "launches": flesh_launches, "cancels": flesh_cancels, "refusals": flesh_refusals,
+		"los_blocked": flesh_los_blocked, "warning_cues": flesh_warning_cues, "fire_cues": flesh_fire_cues,
+		"frozen_steps": flesh_frozen_steps, "advances": flesh_advances, "flight": flesh_flight(),
+		"target": _flesh_target, "aim": _flesh_aim,
+		"age": flesh_ai.active_age if flesh_ai != null else 0.0,
+		"visible_time": flesh_ai.visible_time if flesh_ai != null else 0.0,
+		"clock": flesh_phase.snapshot() if flesh_phase != null else {},
+		"blockade": flesh_blockade.snapshot() if flesh_blockade != null else {}}
 
 
 # ------------------------------------------------------- body collisions --
@@ -1781,6 +2404,16 @@ func _exit_tree() -> void:
 			melee_cancels += 1
 		_end_melee_combo()
 		_restore_melee_pose()
+	# WALKER FLESH THROW: a leaving body keeps no warning, reservation or
+	# evidence; a running windup is dropped WITHOUT a cooldown (abort).
+	if flesh_phase != null:
+		if flesh_phase.abort():
+			flesh_cancels += 1
+		_flesh_context = null
+		_flesh_target = Vector3.INF
+		_release_flesh_warning()
+		flesh_blockade.reset(FleshBlockadeModel.REASON_CONTEXT)
+		_restore_melee_pose()
 
 
 func can_take_damage() -> bool:
@@ -1897,6 +2530,11 @@ func take_hit(damage: float = 1.0, from_bleed: bool = false) -> bool:
 	# warning released), before any variant hook or signal.
 	if melee_phase != null:
 		_cancel_melee()
+	# WALKER FLESH THROW: an unfired warning NEVER fires after a death (its
+	# reservation and pooled art are released now); a ball already flying
+	# keeps flying (it only knows the frozen source id).
+	if flesh_phase != null:
+		_end_flesh(false)
 	# Variant cleanup (the Jackal hides its lane and frees its attack slot).
 	_on_death()
 	# The is_dead guard above means each enemy requests its death sound once.
@@ -2277,6 +2915,9 @@ func release_cure_carrier() -> void:
 func _base_glow() -> Dictionary:
 	# Hook: the persistent emission of this enemy, {"color", "energy"}, or an
 	# empty dictionary for none. Variants call super() as their fallback.
+	# WALKER FLESH THROW: the windup's telegraph glow comes first.
+	if not is_dead and flesh_phase != null and flesh_phase.is_winding_up() and _flesh_context != null:
+		return {"color": FleshArtScript.GLOW, "energy": FLESH_GLOW_ENERGY}
 	if is_cure_carrier:
 		return {"color": CARRIER_GLOW, "energy": CARRIER_GLOW_ENERGY}
 	if is_elite:

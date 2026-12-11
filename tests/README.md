@@ -1,8 +1,25 @@
 # Tests
 
+## Zombie Flesh Throw (package 4d: the Walker's lob on a real unit jam)
+
+**NOT RUN by the author** (written without an engine, shell or renderer; QA pending). **Fix round 1 (also NOT RUN):** core adds the missing blockade / phase cases (hand counts 48 / 14; minimums unchanged), pool regressions for one judgement per flight (nested judge, reentrant advance, slot reuse), a clear during the fire and inside the ball's reveal, the charge-only overlay; sources read executable code only and the real RangeBand fields; the sandbox wall is staged in the sandbox with a positive obstruction proof. Gameplay adds judge 4b (a REAL `hit_accepted` listener re-judging the same ball: one hit) and lifecycle 4b (a REAL Walker's fire with a charge hide listener running a travel clear: nothing flies). Contract, start tuning, budgets and the unit-vs-world rules are in the local `docs/ZOMBIE_FLESH_THROW.md`. Reimport first (`--import`) so the existing `.gd.uid` sidecars (`flesh_throw_attack.gd`, `unit_blockade.gd`, `walker_flesh_art.gd`, `tests/fixtures/flesh_holder.gd` and the three suites) are registered for `regression/resource_paths.gd`. The lease, SHA-256, section and exit-code conventions match the 4c suites. Production Node scripts are loaded at runtime only. The broad 4c / Bloated / shield / projectile / body / terrain / lifecycle / death / economy / status regressions are expected to stay unchanged, and no existing expectation was edited for 4d.
+
+```
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/zombie_flesh_throw_core.gd
+<godot_console.exe> --headless --path . --audio-driver Dummy --max-fps 60 --script res://tests/regression/zombie_flesh_throw_gameplay.gd
+<godot_console.exe> --path . --audio-driver Dummy --fixed-fps 60 --max-fps 60 --script res://tests/visual/zombie_flesh_throw_visual.gd -- --out=<absolute folder>
+<godot_console.exe> --path . --audio-driver Dummy --fixed-fps 60 --max-fps 60 --rendering-method gl_compatibility --script res://tests/visual/zombie_flesh_throw_visual.gd -- --out=<other absolute folder>
+```
+
+| Suite | Sections (minimum checks) | Summary |
+|---|---|---|
+| `regression/zombie_flesh_throw_core.gd` (headless) | data 30, blockade 45, phase 12, art 14, pool 45, sources 16, sandbox 45. Shipped start tuning, explicit flags, private sanitized copies, every other enemy without a module, the lob over the whole range. `UnitBlockade`: threshold, every reset reason, rest alone never counts, bounded rested jam, blocker slots. `AttackPhase` as the flesh clock. Six cached meat-red textures. Default pool unchanged (12 / 2 / 6, poison); configured flesh pool (6 / 2 / 4, 4 rays, pooled sets): reservation, ray cap, frozen context, real launch / flight / judge with the BALL as source, false flag, admission blocked in a hide listener, stale sweep, dead / queued holders, nested close. Source contracts (one `move_and_slide`, frame-stamped clock, no cast / RNG / node in the flesh section, both pools after the passives, one judge, no hazard). Real-physics sandbox: unit jam -> warning -> ball; free chase, wall and never-bound negatives; closed / paused / modal / freed | `ZOMBIE FLESH THROW CORE checks=N failures=M sections=K/7` |
+| `regression/zombie_flesh_throw_gameplay.gd` (headless) | jam 34, judge 24, negatives 30, gates 14, arbitration 13, budget 14, lifecycle 40, shield 10, load 14, infected 4. Real arenas, director spawns, a wall of parked immovable Tanks. **jam**: fresh contacts and bridged rests -> one warning on the FIXED point -> 0.65 s windup without motion -> real ball (player stepped aside: ground, no judge) -> 8 s cooldown -> judged once. **judge**: cures FIRST in the same step, immunity / Ultimate protection consume once, `infects = false` refused before side effects, no XP / hazard / enemy damage. **negatives**: free chase, short contact, blocker death, wall, pocket, unit jam behind a wall (LOS), pressing the player, knockback, far rest, target change. **gates**: age, visibility (forced off, real camera far), range, `min_range`. **arbitration**: windup blocks melee, knockback mid-windup (real origin, fixed aim). **budget**: four Walkers (<= 2 warnings, <= 6 flights, refusals, no starvation, 8 s cooldown, stagger, Bloated not starved). **lifecycle**: death, source death in flight, queued, travel, pause, secured, exit, RESULT, Restart, hide-listener admission, nested close. **shield**: real block (one charge, no judge), wall first (no charge). **load**: 240 Walkers bounded, 300 isolated, 240 restored. **infected**: one real INFECTION | `ZOMBIE FLESH THROW GAMEPLAY checks=N failures=M sections=K/10` |
+| `visual/zombie_flesh_throw_visual.gd` (**real renderer required**; headless prints `UNSUPPORTED` and fails) | warning 26, flight 20, impact 8, shield 14, density 28, cancel 6. 1280x720 and 640x480 on Forward+ and Compatibility: warning (chunk, hint, marker; the real camera path where a lane projects on screen), flight (drawn at the frozen lob point with the physical diameter, ends on the marker), impact spatter, shield, density (both held warnings proved in a crowd), cancel. State asserted before each PNG, real PNG size, A/B proofs with only the subject hidden (0.06 / 6 pixels), red-dominant meat pixels; `manifest.json` | `ZOMBIE FLESH THROW VISUAL captures=N checks=N failures=M sections=K/6` |
+
 ## Enemy Melee (package 4c: Walker / Runner / Tank / Scarab strikes, explicit infecting attacks)
 
-**NOT RUN by the author** (written without an engine, shell or renderer; QA pending). Contract, tuning, caps and the migration boundary: local `docs/ENEMY_MELEE.md`. Reimport first (`--import`): the new `.gd.uid` sidecars (`melee_attack.gd`, `melee_combo.gd`, `enemy_melee_service.gd`, `enemy_melee_art.gd` and the three suites) must be registered for `regression/resource_paths.gd`. Same lease / SHA-256 / section / exit-code conventions as the 4b suites; production Node scripts are loaded at runtime only (autoloads first).
+Written without an engine by the author. The coordinator has since verified it independently (73 reports, 8 installer cases), and it has been pushed. Contract, tuning, caps and the migration boundary: local `docs/ENEMY_MELEE.md`. Reimport first (`--import`): the new `.gd.uid` sidecars (`melee_attack.gd`, `melee_combo.gd`, `enemy_melee_service.gd`, `enemy_melee_art.gd` and the three suites) must be registered for `regression/resource_paths.gd`. Same lease / SHA-256 / section / exit-code conventions as the 4b suites; production Node scripts are loaded at runtime only (autoloads first).
 
 ```
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/enemy_melee_core.gd
@@ -2396,3 +2413,22 @@ steady 18, powder 20, shrapnel 14, bleed 25, blood_path 18, harvest 20,
 lifecycle 28, stress 81, teardown 1) and `CHARACTER SKILL AUDIO AUDITION
 files=22 failed=0`. Worker status: NOT RUN (written without an engine or
 shell); counts are hand-counted from the source.
+
+## Coordinator verification (11 December 2026, package 4d)
+
+The coordinator independently executed strict production/test checks and
+83 source-bound runtime/renderer reports. Real unit jams, world-only
+negative controls, shields and wall-first impacts, closed/freed services,
+public-judge reentry, fire-time cancellation and slot-reuse visibility passed.
+The existing broad gameplay regressions and frozen movement/lifecycle controls
+also passed. Forward+ and Compatibility were exercised at 1280x720 and 640x480,
+including actual per-warning pixel proofs in dense scenes. Earlier worker-only
+NOT RUN / QA_PENDING notes describe the implementation stage, before these runs.
+
+Installer transactions and a fresh installed complete-project runtime are
+separate release gates, recorded in the delivery verification folder. The user
+integrates and commits/pushes the original project. No player HP/damage scaling,
+stats/Luck, chest Coins, Map Selection, enemy friendly fire, charge changes or
+weapon-dependent death art were added. The shipped actor cap remains240; load
+measurements are diagnostics rather than a frame-rate promise. Only
+ARCHITECTURE.md is tracked under docs; other contract notes remain local.

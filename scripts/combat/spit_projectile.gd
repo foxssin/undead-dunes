@@ -38,9 +38,35 @@ extends "res://scripts/combat/projectile_attack_3d.gd"
 # pool is judging this spit's physical player contact; a released / idle slot
 # is never an infection source. No reference to the Bloated that fired it:
 # the frozen AttackContext keeps only its instance id (source_id).
+# ART PROFILE (package 4d): the owning pool sets art_profile BEFORE the slot
+# enters the tree. &"poison" (the default, the Bloated pool) draws exactly the
+# historical BloatedSpitArt glob; &"flesh" (the Walker flesh pool) draws the
+# WalkerFleshArt meat chunk with the same ids, the same physical-size contract
+# (_fit_to_radius) and the same trail / shadow layout. The profile is
+# presentation only: motion, contacts and the judge never read it.
+# ONE-SHOT JUDGE OFFER (package 4d fix; judge_once, set by a CONFIGURED pool
+# before the slot enters the tree; the default poison slots keep the plain
+# `judging` query above, unchanged): the pool opens AT MOST ONE offer per
+# flight (open_judge_offer, bound to this flight's generation) before it hands
+# the contact to the judge, and can_infect() CLAIMS that offer atomically on
+# its first question inside CombatController._try_contact_hit, i.e. before
+# register_hit, cures, feedback and hit_accepted. Any later question about
+# the same flight (a hit_accepted listener that clears the immunity and
+# judges this ball again, a reentrant advance / resolve, a stale callback
+# after the slot was cleared or reused by a newer flight) answers false.
+# A false infects flag, a protected or an immune contact consume the offer
+# just the same: one flight, one judgement.
+# REVEAL REVALIDATION (launch): showing the node and each of its parts emits
+# visibility_changed synchronously; a listener may clear / close the pool or
+# even reuse this slot. After EVERY reveal the flight must still be this
+# launch's (active, same generation); otherwise the launch stops, and a slot
+# that is still this generation's is hidden whole (never half shown).
 # ---------------------------------------------------------------------------
 
 const SpitArt := preload("res://scripts/presentation/bloated_spit_art.gd")
+const FleshArt := preload("res://scripts/presentation/walker_flesh_art.gd")
+const ART_POISON := &"poison"
+const ART_FLESH := &"flesh"
 const TRAIL_GAP := 0.22
 const MOTION_PIECES := 4
 # The lifetime guard on top of lob_time (one MAX_STEP of the pool).
@@ -49,6 +75,8 @@ const SHADOW_LIFT := 0.03
 const LAND_EPSILON := 0.000001
 
 var slot: int = -1
+# See ART PROFILE (set by the pool before _ready; never changed afterwards).
+var art_profile: StringName = ART_POISON
 var active := false
 var generation: int = 0
 # The physical contact radius of this shot (SpitAttack.radius).
@@ -56,6 +84,16 @@ var radius: float = 0.22
 var pool: Node = null
 # true only while the pool hands this spit's player contact to the judge.
 var judging := false
+# See ONE-SHOT JUDGE OFFER (configured pools only; false = the default rule).
+var judge_once := false
+# The generation that already received its one offer (0 = none yet) and
+# whether that offer is still unclaimed.
+var _offered_generation: int = 0
+var _offer_open := false
+# Diagnostics (tests): offers opened / claimed and questions refused.
+var offers_opened: int = 0
+var offers_claimed: int = 0
+var offers_refused: int = 0
 # The frozen lob (see THE LOB).
 var lob_origin := Vector3.ZERO
 var lob_heading := Vector3.FORWARD
@@ -77,15 +115,16 @@ var shadow: Sprite3D
 func _ready() -> void:
 	set_physics_process(false)
 	top_level = true
-	glob = SpitArt.billboard(&"glob")
+	var flesh := art_profile == ART_FLESH
+	glob = FleshArt.billboard(&"glob") if flesh else SpitArt.billboard(&"glob")
 	glob.name = "Glob"
 	add_child(glob)
-	trail = SpitArt.billboard(&"glob")
+	trail = FleshArt.billboard(&"glob") if flesh else SpitArt.billboard(&"glob")
 	trail.name = "Trail"
 	trail.scale = Vector3.ONE * 0.55
 	trail.modulate = Color(1, 1, 1, 0.55)
 	add_child(trail)
-	shadow = SpitArt.flat(&"shadow")
+	shadow = FleshArt.flat(&"shadow") if flesh else SpitArt.flat(&"shadow")
 	shadow.name = "Shadow"
 	shadow.top_level = true
 	shadow.modulate = Color(1, 1, 1, 0.45)
@@ -93,12 +132,17 @@ func _ready() -> void:
 	visible = false
 
 
-func launch(owner_pool: Node, lob: Dictionary, ball_radius: float, attack: AttackContext) -> void:
-	# Called by the pool for a FREE slot with a solved, valid lob.
+func launch(owner_pool: Node, lob: Dictionary, ball_radius: float, attack: AttackContext) -> bool:
+	# Called by the pool for a FREE slot with a solved, valid lob. Returns
+	# false when a callback of a reveal ended (or replaced) this flight before
+	# the launch completed (see REVEAL REVALIDATION); the default pool ignores
+	# the answer (without listeners it is always true).
 	pool = owner_pool
 	generation += 1
+	var mine := generation
 	active = true
 	judging = false
+	_offer_open = false
 	landed = false
 	context = attack
 	radius = ball_radius
@@ -121,12 +165,46 @@ func launch(owner_pool: Node, lob: Dictionary, ball_radius: float, attack: Attac
 	peak_y = lob_origin.y
 	global_position = lob_origin
 	visible = true
+	if not _still_mine(mine):
+		return false
 	if glob != null:
 		_fit_to_radius()
 		glob.visible = true
+		if not _still_mine(mine):
+			return false
 		trail.visible = true
+		if not _still_mine(mine):
+			return false
 		shadow.visible = true
+		if not _still_mine(mine):
+			return false
 	refresh_presentation()
+	return true
+
+
+func _still_mine(mine: int) -> bool:
+	# REVEAL REVALIDATION: true while the launch `mine` still owns this slot.
+	# A cleared flight of the same generation is hidden whole; a NEWER flight
+	# (a callback relaunched the slot) is never touched.
+	if active and generation == mine:
+		return true
+	if generation == mine:
+		_hide_parts(mine)
+	return false
+
+
+func _hide_parts(mine: int) -> void:
+	# Hides the node and each part that is still visible (no redundant change,
+	# so no redundant callback), stopping as soon as a hide callback handed the
+	# slot to a NEWER flight. Bounded: the node and three parts.
+	if visible:
+		visible = false
+	if generation == mine and glob != null and is_instance_valid(glob) and glob.visible:
+		glob.visible = false
+	if generation == mine and trail != null and is_instance_valid(trail) and trail.visible:
+		trail.visible = false
+	if generation == mine and shadow != null and is_instance_valid(shadow) and shadow.visible:
+		shadow.visible = false
 
 
 func _fit_to_radius() -> void:
@@ -154,6 +232,18 @@ func glob_extent() -> float:
 func deactivate() -> void:
 	active = false
 	judging = false
+	_offer_open = false
+	if judge_once:
+		# CONFIGURED SLOTS (package 4d fix02, release-hide reuse): hiding the
+		# node or any part emits visibility_changed synchronously, and a hide
+		# listener may legally reserve + launch a NEWER flight into this very
+		# slot (it is free the moment `active` is false). The rest of this
+		# release must then never touch the newer flight's parts, so the hide
+		# is bound to the generation being released and re-checked at every
+		# part boundary (_hide_parts). Bounded: the node and three parts.
+		_hide_parts(generation)
+		return
+	# The default (poison) slots keep their historical unconditional hide.
 	visible = false
 	if glob != null:
 		glob.visible = false
@@ -161,8 +251,37 @@ func deactivate() -> void:
 		shadow.visible = false
 
 
+func open_judge_offer() -> bool:
+	# See ONE-SHOT JUDGE OFFER. The pool calls this right before it hands this
+	# flight's player contact to the judge. false = this flight already had
+	# its one offer (or is no live flight): the pool must not judge it again.
+	if not active or (judge_once and _offered_generation == generation):
+		offers_refused += 1
+		return false
+	_offered_generation = generation
+	_offer_open = true
+	judging = true
+	offers_opened += 1
+	return true
+
+
 func can_infect() -> bool:
-	return judging and context != null and context.infects
+	if not judge_once:
+		# The default (poison) rule, unchanged.
+		return judging and context != null and context.infects
+	# ONE-SHOT JUDGE OFFER: the first question claims (closes) the offer
+	# BEFORE anything else is decided, so no nested or stale question can see
+	# it open again; only a live flight of the offered generation with an
+	# explicit infects flag answers true.
+	if not _offer_open:
+		if judging:
+			offers_refused += 1
+		return false
+	_offer_open = false
+	if not judging or not active or _offered_generation != generation or context == null or not context.infects:
+		return false
+	offers_claimed += 1
+	return true
 
 
 func point_at(t: float) -> Vector3:

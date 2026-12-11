@@ -125,6 +125,28 @@ extends Node
 #     player contact reaches THIS controller's one judge (judge_hostile_hit
 #     -> _try_contact_hit): protections, immunity, cures first, exactly like
 #     a bite. Scrap Guardian shields are its interceptor (set by the Arena).
+#   - WALKER FLESH PROJECTILES (package 4d; flesh_hostile, a SECOND,
+#     configured HostileProjectiles instance "FleshProjectiles",
+#     docs/ZOMBIE_FLESH_THROW.md): 2 warnings / 6 flights / 4 puffs, 4 start
+#     rays per step, pooled warning art. Bound to every tracked enemy
+#     (track_enemy -> bind_flesh_projectiles, before it enters the tree; only
+#     an actor with a FleshThrowAttack module, the Walker, uses it). Separate
+#     from the poison pool so neither can starve the other (open totals: 12
+#     poison + 6 flesh flights). EXACTLY the same lifecycle as the poison pool:
+#     advance_hostile steps BOTH after the same passive step (shields already
+#     moved), the interceptor is handed to BOTH, travel clears / secured /
+#     RESULT close BOTH. A flesh ball's physical player contact reaches THIS
+#     controller's one judge through judge_flesh_hit -> _try_contact_hit with
+#     the BALL as the source (its frozen context decides can_infect: an
+#     explicit infects = false is refused before register_hit / cures); the
+#     Walker's own body contact stays migrated (never re-enabled). ONE
+#     JUDGEMENT PER FLIGHT: the flesh pool opens exactly one offer per ball
+#     flight and the ball's can_infect() CLAIMS it on the first question in
+#     _try_contact_hit, i.e. before register_hit, cures, feedback and
+#     hit_accepted (SpitProjectile ONE-SHOT JUDGE OFFER). A listener that
+#     clears the immunity and calls judge_flesh_hit with the same ball again
+#     is refused like any other non-infecting source: one hit per flight.
+#     This judge stays the one path; nothing here was copied.
 #   - ENEMY MELEE (package 4c; enemy_melee, scripts/combat/
 #     enemy_melee_service.gd, docs/ENEMY_MELEE.md): the run-owned slot budget
 #     (6), pooled warnings and hit resolver of the Walker / Runner / Tank /
@@ -206,6 +228,11 @@ const SaintFx := preload("res://scripts/presentation/saint_pixel_fx.gd")
 const HostileProjectilesScript := preload("res://scripts/combat/hostile_projectiles.gd")
 const EnemyMeleeServiceScript := preload("res://scripts/combat/enemy_melee_service.gd")
 const AttackContext := preload("res://scripts/combat/attack_context.gd")
+# WALKER FLESH PROJECTILES budgets (see the header; bounded again by the pool).
+const FLESH_WARNINGS := 2
+const FLESH_PROJECTILES := 6
+const FLESH_PUFFS := 4
+const FLESH_START_RAYS_PER_STEP := 4
 # Absolute bound on live projectiles. Normal play stays far below it (a maxed
 # pistol fan peaks near 100); it only guards against runaway data.
 const MAX_LIVE_BULLETS := 256
@@ -292,6 +319,9 @@ var reaper_transfers_noted: int = 0
 # Hostile projectiles (see the header); null before setup().
 var hostile: Node = null
 var hostile_judged: int = 0
+# Walker flesh projectiles (see the header); null before setup().
+var flesh_hostile: Node = null
+var flesh_judged: int = 0
 # Enemy melee service (see the header); null before setup().
 var enemy_melee: Node = null
 var enemy_melee_judged: int = 0
@@ -345,6 +375,13 @@ func setup(run_flow: RunFlow, state: RunState, actor: Node3D, enemy_root: Node3D
 	hostile.name = "HostileProjectiles"
 	add_child(hostile)
 	hostile.call(&"setup", run_flow, actor, judge_hostile_hit)
+	# The flesh pool is configured BEFORE its setup creates any slot.
+	flesh_hostile = HostileProjectilesScript.new()
+	flesh_hostile.name = "FleshProjectiles"
+	flesh_hostile.call(&"configure_pool", &"flesh", FLESH_PROJECTILES, FLESH_WARNINGS, FLESH_PUFFS,
+		FLESH_START_RAYS_PER_STEP, &"cancel_flesh_warning", &"is_flesh_warning_running", &"flesh_flight", true)
+	add_child(flesh_hostile)
+	flesh_hostile.call(&"setup", run_flow, actor, judge_flesh_hit)
 	enemy_melee = EnemyMeleeServiceScript.new()
 	enemy_melee.name = "EnemyMelee"
 	add_child(enemy_melee)
@@ -360,6 +397,10 @@ func track_enemy(enemy: Node3D) -> void:
 	# uses it, see enemy.gd ENEMY MELEE).
 	if hostile != null and enemy.has_method(&"bind_hostile_projectiles"):
 		enemy.call(&"bind_hostile_projectiles", hostile)
+	# Every enemy is offered the flesh pool too; only a FleshThrowAttack module
+	# (the Walker) uses it (enemy.gd WALKER FLESH THROW).
+	if flesh_hostile != null and enemy.has_method(&"bind_flesh_projectiles"):
+		enemy.call(&"bind_flesh_projectiles", flesh_hostile)
 	if enemy_melee != null and enemy.has_method(&"bind_enemy_melee"):
 		enemy.call(&"bind_enemy_melee", enemy_melee)
 	enemy.player_touched.connect(_on_player_touched)
@@ -960,21 +1001,41 @@ func judge_hostile_hit(source: Node3D) -> bool:
 	return _try_contact_hit(source)
 
 
+func judge_flesh_hit(source: Node3D) -> bool:
+	# The flesh pool: ONE flesh ball physically touched the player (already
+	# consumed by the pool). The SAME judge with the BALL as the source: its
+	# can_infect() answers its frozen context's EXPLICIT infects flag, so a
+	# false flag is refused before the debug guard, register_hit, cures and
+	# feedback. No second register_hit path, no player proc, no reward.
+	flesh_judged += 1
+	return _try_contact_hit(source)
+
+
 func advance_hostile(delta: float) -> void:
 	# The Arena's PLAYING physics step, after the passives (see the header).
+	# Both pools step after the SAME passive shield motion; the flesh pool
+	# re-checks the flow itself (a poison hit that ended the run stops it).
 	if hostile != null:
 		hostile.call(&"advance", delta)
+	if flesh_hostile != null:
+		flesh_hostile.call(&"advance", delta)
 
 
 func set_projectile_interceptor(interceptor: RefCounted) -> void:
-	# The Arena hands in the run's Scrap Guardians effect (or null).
+	# The Arena hands in the run's Scrap Guardians effect (or null); both
+	# enemy projectile pools share the one interceptor.
 	if hostile != null:
 		hostile.call(&"set_interceptor", interceptor)
+	if flesh_hostile != null:
+		flesh_hostile.call(&"set_interceptor", interceptor)
 
 
 func cancel_hostile_for_travel() -> void:
 	if hostile != null:
 		hostile.call(&"clear_for_travel")
+	# Flesh balls, warnings and reservations never cross the fade (4d).
+	if flesh_hostile != null:
+		flesh_hostile.call(&"clear_for_travel")
 	# Enemy melee strikes and warnings never cross the fade either (4c).
 	if enemy_melee != null:
 		enemy_melee.call(&"clear_for_travel")
@@ -985,6 +1046,8 @@ func close_hostile_attacks() -> void:
 	# no enemy melee strike starts or lands afterwards (4c).
 	if hostile != null:
 		hostile.call(&"close")
+	if flesh_hostile != null:
+		flesh_hostile.call(&"close")
 	if enemy_melee != null:
 		enemy_melee.call(&"close")
 
@@ -1063,6 +1126,8 @@ func snapshot() -> Dictionary:
 		"direct_hits": direct_hits, "titan_bonus_hits": titan_bonus_hits, "titan_only_hits": titan_only_hits,
 		"hostile_judged": hostile_judged,
 		"hostile": (hostile.call(&"snapshot") as Dictionary) if hostile != null else {},
+		"flesh_judged": flesh_judged,
+		"flesh_hostile": (flesh_hostile.call(&"snapshot") as Dictionary) if flesh_hostile != null else {},
 		"enemy_melee_judged": enemy_melee_judged, "enemy_melee_refused_flag": enemy_melee_refused_flag,
 		"migrated_contacts_refused": migrated_contacts_refused,
 		"enemy_melee": (enemy_melee.call(&"snapshot") as Dictionary) if enemy_melee != null else {}}
