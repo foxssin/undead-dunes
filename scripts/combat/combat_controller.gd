@@ -125,6 +125,17 @@ extends Node
 #     player contact reaches THIS controller's one judge (judge_hostile_hit
 #     -> _try_contact_hit): protections, immunity, cures first, exactly like
 #     a bite. Scrap Guardian shields are its interceptor (set by the Arena).
+#   - ENEMY MELEE (package 4c; enemy_melee, scripts/combat/
+#     enemy_melee_service.gd, docs/ENEMY_MELEE.md): the run-owned slot budget
+#     (6), pooled warnings and hit resolver of the Walker / Runner / Tank /
+#     Scarab strikes, bound to every tracked enemy (track_enemy ->
+#     bind_enemy_melee, before it enters the tree; only actors with a
+#     MeleeAttack module use it). Resolved at the START of poll_contact_hits,
+#     i.e. in the Arena's PLAYING step AFTER the cure pickups; each candidate
+#     reaches THIS controller's one judge with its FROZEN AttackContext
+#     (judge_melee_hit -> _try_contact_hit(source, attack)). Cleared with the
+#     hostile projectiles on travel (cancel_hostile_for_travel) and closed with
+#     them on SECURED / RESULT (close_hostile_attacks).
 # DOES NOT OWN
 #   - flow transitions (it only reads RunFlow) and the run result: an accepted
 #     hit is reported through hit_accepted; the Arena interrupts channels and
@@ -142,6 +153,32 @@ extends Node
 #   immunity synchronously. body_entered is only a diagnostic, because Godot
 #   emits it before _physics_process; the poll judges every overlap after the
 #   cure pickups of the same step (see Arena SIMULTANEOUS EVENTS).
+#   EXPLICIT ATTACKS (package 4c): _try_contact_hit(source, attack) with a
+#   frozen ENEMY AttackContext (an enemy melee strike) asks neither
+#   source.can_infect() nor source.infects_on_contact(); instead the context
+#   must say infects (false: refused before ANY side effect: no debug guard,
+#   register_hit, cure, infection or feedback), belong to this source, and
+#   the source must confirm the exact context is still live and OPEN the
+#   offer (begin_melee_judgement -> is_melee_strike_live: context, hit window,
+#   held slot, no accepted hit, live service, not queued for deletion; the
+#   offer is then IN FLIGHT and any reentrant judge call for it is refused).
+#   Everything after that is the SAME judge. ATOMIC ACCEPTANCE: right after
+#   register_hit accepts, the source's combo ledger is marked
+#   (_close_melee_offer -> end_melee_judgement), BEFORE the cure / HUD /
+#   audio / rumble feedback and hit_accepted, so a listener that clears the
+#   immunity and calls judge_melee_hit again gets no second hit from the same
+#   combo. Every refusal after the offer opened (protections, debug guard,
+#   immunity, ended run) closes it without marking anything.
+#   MIGRATED CONTACT: without a context, a source whose infects_on_contact()
+#   answers false (a BOUND Walker / Runner / Tank / Scarab) is refused right
+#   after the Sand Step / Ultimate protection checks (their diagnostics are
+#   unchanged) and before the debug guard, register_hit, cures and feedback
+#   (migrated_contacts_refused): plain contact and judge_contact() on such an
+#   actor are harmless; only its real strike can infect.
+#   LEGACY MIGRATION BOUNDARY: the Bloated, Jackal, Vulture, Scorpion, the
+#   bosses and the hazards keep their contact / strike rules unchanged; only
+#   the four melee profiles moved to explicit attacks. Moving the rest to
+#   attack flags is a separate, still OPEN step (docs/ENEMY_MELEE.md).
 # ---------------------------------------------------------------------------
 
 # An ACCEPTED hit after its own feedback was played. result is a
@@ -167,6 +204,8 @@ const SpecialistFx := preload("res://scripts/presentation/enemy_specialist_pixel
 const AbominationFx := preload("res://scripts/presentation/abomination_pixel_fx.gd")
 const SaintFx := preload("res://scripts/presentation/saint_pixel_fx.gd")
 const HostileProjectilesScript := preload("res://scripts/combat/hostile_projectiles.gd")
+const EnemyMeleeServiceScript := preload("res://scripts/combat/enemy_melee_service.gd")
+const AttackContext := preload("res://scripts/combat/attack_context.gd")
 # Absolute bound on live projectiles. Normal play stays far below it (a maxed
 # pistol fan peaks near 100); it only guards against runaway data.
 const MAX_LIVE_BULLETS := 256
@@ -253,6 +292,11 @@ var reaper_transfers_noted: int = 0
 # Hostile projectiles (see the header); null before setup().
 var hostile: Node = null
 var hostile_judged: int = 0
+# Enemy melee service (see the header); null before setup().
+var enemy_melee: Node = null
+var enemy_melee_judged: int = 0
+var enemy_melee_refused_flag: int = 0
+var migrated_contacts_refused: int = 0
 
 
 func _init() -> void:
@@ -301,15 +345,23 @@ func setup(run_flow: RunFlow, state: RunState, actor: Node3D, enemy_root: Node3D
 	hostile.name = "HostileProjectiles"
 	add_child(hostile)
 	hostile.call(&"setup", run_flow, actor, judge_hostile_hit)
+	enemy_melee = EnemyMeleeServiceScript.new()
+	enemy_melee.name = "EnemyMelee"
+	add_child(enemy_melee)
+	enemy_melee.call(&"setup", run_flow, actor, judge_melee_hit)
 
 
 func track_enemy(enemy: Node3D) -> void:
 	# Called for every enemy the SpawnDirector announces, BEFORE it enters the
 	# tree. The enemy's instance ID travels with its hazard requests, so
 	# HazardField can ignore a duplicate from one death. An enemy with a
-	# ranged module (the Bloated spit) gets the run's hostile projectile pool.
+	# ranged module (the Bloated spit) gets the run's hostile projectile pool;
+	# every enemy is offered the melee service (only a MeleeAttack module
+	# uses it, see enemy.gd ENEMY MELEE).
 	if hostile != null and enemy.has_method(&"bind_hostile_projectiles"):
 		enemy.call(&"bind_hostile_projectiles", hostile)
+	if enemy_melee != null and enemy.has_method(&"bind_enemy_melee"):
+		enemy.call(&"bind_enemy_melee", enemy_melee)
 	enemy.player_touched.connect(_on_player_touched)
 	enemy.hazard_requested.connect(_on_hazard_requested.bind(enemy.get_instance_id()))
 	if enemy.has_signal(&"shaped_hazard_requested"):
@@ -732,6 +784,10 @@ func on_dash_step(dash_id: int, from: Vector3, to: Vector3) -> void:
 # ------------------------------------------------------------ contact hits --
 
 func poll_contact_hits() -> void:
+	# ENEMY MELEE first (package 4c): every bound strike's CURRENT span is
+	# judged exactly once (a refused span, protected or immune, is consumed,
+	# never kept for a later poll such as the contact-protection end).
+	resolve_enemy_melee()
 	# Ask every live enemy whether it is still touching the player, but only
 	# when such a contact could count (no Sand Step protection, no immunity).
 	if player.is_contact_protected() or not run_state.can_be_hit():
@@ -758,15 +814,32 @@ func _on_player_touched(enemy: Node3D) -> void:
 		protected_contacts += 1
 
 
-func _try_contact_hit(source: Node3D) -> bool:
+func _try_contact_hit(source: Node3D, attack: AttackContext = null) -> bool:
 	# Returns true when the contact was ACCEPTED as a hit. `source` is any
 	# infection source: a zombie or a ground hazard. Both answer can_infect();
 	# a dead zombie or an inactive puddle is ignored without touching immunity.
+	# `attack` (package 4c): an EXPLICIT enemy attack's frozen context (see
+	# CONTACT HITS, EXPLICIT ATTACKS); null = the legacy contact path.
 	if not flow.is_playing():
 		return false
 	if source == null or not is_instance_valid(source):
 		return false
-	if source.has_method("can_infect"):
+	if attack != null:
+		# Explicit attack: its own flags and live gate replace can_infect().
+		if not attack.frozen or not attack.is_enemy() or attack.source_id != source.get_instance_id():
+			return false
+		if not attack.infects:
+			enemy_melee_refused_flag += 1
+			return false
+		# OPEN THE OFFER: the source's live gate (is_melee_strike_live inside
+		# begin_melee_judgement; a body queued for deletion is refused) and,
+		# when it passes, the offer is IN FLIGHT: a reentrant call from any
+		# callback below is refused until _close_melee_offer(). Every refusal
+		# after this point closes the offer without marking anything.
+		if source.is_queued_for_deletion() or not source.has_method(&"begin_melee_judgement") \
+				or not bool(source.call(&"begin_melee_judgement", attack)):
+			return false
+	elif source.has_method("can_infect"):
 		if not source.can_infect():
 			return false
 	elif source.is_dead:
@@ -774,22 +847,37 @@ func _try_contact_hit(source: Node3D) -> bool:
 	if player.is_contact_protected():
 		# Postponed, not forgiven: the poll re-checks after protection ends.
 		protected_contacts += 1
+		_close_melee_offer(attack, false)
 		return false
 	if _ultimate_protected():
 		# Ultimate-owned immunity (Last Harvest): refused before any immunity,
 		# cure, infection, Ward or result side effect; postponed like Sand Step.
 		ultimate_protected_contacts += 1
+		_close_melee_offer(attack, false)
+		return false
+	if attack == null and source.has_method(&"infects_on_contact") and not bool(source.call(&"infects_on_contact")):
+		# ENEMY MELEE migration (4c): a migrated melee actor's plain contact
+		# never infects (only its explicit strike does). Refused before the
+		# debug guard, immunity, cures, infection, Ward and feedback.
+		migrated_contacts_refused += 1
 		return false
 	if debug_guard != null:
 		if debug_guard.suppress_contact():
+			_close_melee_offer(attack, false)
 			return false
 		debug_guard.guard_hit()
 	var result := run_state.register_hit()
 	if result == RunState.HIT_IMMUNE:
 		immune_contacts += 1
+		_close_melee_offer(attack, false)
 		return false
 	if result == RunState.HIT_ENDED:
+		_close_melee_offer(attack, false)
 		return false
+	# ACCEPTED. An explicit strike's combo ledger is marked NOW, before the
+	# feedback and the hit_accepted signal below (whose listeners may clear
+	# the immunity and call this judge again): one accepted hit per combo.
+	_close_melee_offer(attack, true)
 	if source.is_in_group(&"hazards"):
 		hazard_hits += 1
 	# Rumble mirrors the hit severity; GameInput scales it by the player's
@@ -816,14 +904,49 @@ func _try_contact_hit(source: Node3D) -> bool:
 	return true
 
 
+func _close_melee_offer(attack: AttackContext, accepted: bool) -> void:
+	# Closes an explicit strike's offer opened by begin_melee_judgement
+	# (see _try_contact_hit); a no-op for the legacy path (attack == null).
+	# accepted = true marks the source's combo ledger (end_melee_judgement:
+	# only this exact context, once; a cancelled / dead / re-armed source
+	# marks nothing). The source is found again by the context's frozen
+	# source id, so a source freed meanwhile is never touched (no freed
+	# object is ever bound to a typed variable).
+	if attack == null:
+		return
+	var owner_node := instance_from_id(attack.source_id)
+	if owner_node != null and owner_node.has_method(&"end_melee_judgement"):
+		owner_node.call(&"end_melee_judgement", attack, accepted)
+
+
 func _ultimate_protected() -> bool:
 	return player != null and player.has_method("is_ultimate_protected") and bool(player.call("is_ultimate_protected"))
 
 
 func judge_contact(source: Node3D) -> bool:
 	# Tests/fixtures: the SAME production judge a polled contact or hazard
-	# reaches (no shortcut, no extra rule).
+	# reaches (no shortcut, no extra rule). A migrated melee actor without a
+	# real strike is refused here exactly like in the poll (can_infect).
 	return _try_contact_hit(source)
+
+
+# ------------------------------------------------------------ enemy melee --
+
+func resolve_enemy_melee() -> int:
+	# The Arena's PLAYING step (via poll_contact_hits, AFTER the cure pickups):
+	# the service judges each bound strike's current span once. Returns the
+	# accepted hits of this pass.
+	if enemy_melee == null:
+		return 0
+	return int(enemy_melee.call(&"resolve"))
+
+
+func judge_melee_hit(source: Node3D, attack: AttackContext) -> bool:
+	# EnemyMeleeService: ONE real strike candidate (in a hit window, in reach,
+	# clear line). The SAME judge as a bite, a hazard or a spit; the frozen
+	# context's flags and the source's live gate are checked first.
+	enemy_melee_judged += 1
+	return _try_contact_hit(source, attack)
 
 
 # ---------------------------------------------------- hostile projectiles --
@@ -852,12 +975,18 @@ func set_projectile_interceptor(interceptor: RefCounted) -> void:
 func cancel_hostile_for_travel() -> void:
 	if hostile != null:
 		hostile.call(&"clear_for_travel")
+	# Enemy melee strikes and warnings never cross the fade either (4c).
+	if enemy_melee != null:
+		enemy_melee.call(&"clear_for_travel")
 
 
 func close_hostile_attacks() -> void:
-	# SECURED finale / RESULT: idempotent; no spit flies or hits afterwards.
+	# SECURED finale / RESULT: idempotent; no spit flies or hits afterwards,
+	# no enemy melee strike starts or lands afterwards (4c).
 	if hostile != null:
 		hostile.call(&"close")
+	if enemy_melee != null:
+		enemy_melee.call(&"close")
 
 
 func _on_hazard_requested(definition: HazardDefinition, at_position: Vector3, source_id: int) -> void:
@@ -933,4 +1062,7 @@ func snapshot() -> Dictionary:
 		"bleed_applications_silent": bleed_applications_silent, "skill_audio": skill_audio.snapshot(),
 		"direct_hits": direct_hits, "titan_bonus_hits": titan_bonus_hits, "titan_only_hits": titan_only_hits,
 		"hostile_judged": hostile_judged,
-		"hostile": (hostile.call(&"snapshot") as Dictionary) if hostile != null else {}}
+		"hostile": (hostile.call(&"snapshot") as Dictionary) if hostile != null else {},
+		"enemy_melee_judged": enemy_melee_judged, "enemy_melee_refused_flag": enemy_melee_refused_flag,
+		"migrated_contacts_refused": migrated_contacts_refused,
+		"enemy_melee": (enemy_melee.call(&"snapshot") as Dictionary) if enemy_melee != null else {}}

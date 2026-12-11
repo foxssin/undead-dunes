@@ -223,6 +223,94 @@ extends CharacterBody3D
 # DeathContext's frozen death point; a future boss attack module can emit the
 # same signal at any time. Distance cleanup and cap replacement never emit it.
 #
+# ENEMY MELEE (package 4c; docs/ENEMY_MELEE.md)
+# ONE shared melee path for every actor whose EnemyDefinition carries a
+# MeleeAttack module (shipped: Walker slow grab / bite, Runner fast double
+# claw, Tank heavy wide ARM SLAM, Scarab short pincer bite; each only its own
+# data numbers, art id and cues). There is no per-profile hit algorithm and no
+# second physics loop. Pieces and OWNERSHIP:
+#   melee          this actor's PRIVATE sanitized copy of the module (the
+#                  shared resource is never written)
+#   melee_phase    its AttackPhase clock (READY / WINDUP / ACTIVE / RECOVERY /
+#                  COOLDOWN, scripts/enemies/ai/attack_phase.gd STRIKE EXTENSION)
+#   melee_combo    its MeleeCombo (fixed aim, target id, hit windows, span and
+#                  accepted-hit ledgers, MeleeArc geometry; melee_combo.gd)
+#   melee_context  the FROZEN AttackContext of the current combo: TEAM_ENEMY,
+#                  source = this instance id, DamageSource.NONE (no player
+#                  damage kind, no reward proc), infects = the module's EXPLICIT
+#                  flag, interceptable = false (Scrap Guardians only block
+#                  projectiles; there is no melee block)
+#   melee_service  the run's EnemyMeleeService (CombatController.track_enemy ->
+#                  bind_enemy_melee, before add_child): slot budget, pooled
+#                  warnings, the hit resolver (scripts/combat/
+#                  enemy_melee_service.gd)
+# CLOCK: melee_phase.advance() runs at most ONCE per physics frame
+# (_melee_frame stamp: reentry, a second call or a crowd-rested step can never
+# advance it twice) and only while the service is LIVE (PLAYING): pause,
+# modals and travel freeze it (no catch-up); it runs in this ONE
+# _physics_process right after _behavior_velocity() (whose own bookkeeping,
+# e.g. the Scarab weave clock, keeps running while LIVE), also while the
+# crowd rest parks the motion query.
+# NOT LIVE (bound actor, service FROZEN, CLOSED or FREED): the state is read
+# FIRST in every step, before the behaviour hook and for every phase (far
+# READY, COOLDOWN, committed). Then NO voluntary action at all: the behaviour
+# hook is not asked (its clocks stand still), the intent is zero, the terrain
+# kind is NONE, no melee clock (phase, retry, spawn stagger, cooldown)
+# advances and nothing starts. FROZEN holds a committed attack; CLOSED /
+# FREED cancels it. Knockback, shoves and pulls are still applied by the same
+# loop (no early return from _physics_process).
+# MOTION: while committed (WINDUP / ACTIVE / RECOVERY) the voluntary velocity
+# is ZERO and _terrain_kind_now() answers KIND_NONE (a detour is cancelled);
+# knockback, body shoves and Ultimate pulls are still added by the same loop,
+# so a struck or pulled attacker really moves and its swing ORIGIN follows
+# its real body (the aim stays fixed). After move_and_slide the warning is
+# placed again at the real POST-MOVE body (_follow_melee_warning: placement
+# only, no clock, cue or slot), so the ground sector always shows the
+# geometry the resolver judges next. Start and end of an attack call
+# notify_locomotion_intent_changed(), so no old crowd rest or detour direction
+# survives; before and after an attack the ordinary chase (and the Scarab
+# weave, same shape and speed) is unchanged. No lunge, teleport or speed-up.
+# START (READY, retry over, service LIVE): present on the floor, the player
+# within the module's start distance (MeleeAttack.start_distance: real reach +
+# the player's real capsule radius - margin, never closer than touching) and
+# max_vertical_gap, a free run slot (cheap check first), ONE world ray
+# (service cap per step), then the slot is taken, the WINDUP starts and the
+# aim is FIXED to the player's current flat direction (zero distance: the
+# last heading, else a deterministic per-instance direction). A refused start
+# waits retry_seconds + MELEE_RETRY_STAGGER x (seed % 4); a fresh actor also
+# waits a deterministic spawn stagger. A warning that cannot be shown cancels
+# the attack (an unseen attack never strikes).
+# STRIKE: the windup's one-time fire event becomes ACTIVE (begin_active); the
+# slot is released when ACTIVE ends (RECOVERY), recovery and cooldown are
+# this actor's own. Hits are NOT judged here: the Arena's PLAYING step asks
+# the service AFTER the cure pickups (cures first), the service asks
+# melee_strike_candidate() (one span claim, real positions) and hands the
+# frozen context to CombatController's ONE judge. The judge opens the offer
+# with begin_melee_judgement() (the live gate is_melee_strike_live(): context,
+# window, slot, ledger, live service, not queued for deletion; then the offer
+# is IN FLIGHT and every reentrant offer is refused) and closes it with
+# end_melee_judgement(): an accepted hit marks the combo's ledger right after
+# register_hit, BEFORE any cure / HUD / audio / signal callback. At most ONE
+# accepted hit per combo, also against a callback calling the public judge.
+# INFECTION MIGRATION: a BOUND melee actor never infects by plain contact
+# (infects_on_contact() false; can_infect() still answers "alive", so
+# protection diagnostics are unchanged; the body stays solid, collision
+# masks unchanged): the legacy contact poll and judge_contact() on it are
+# harmless outside a real strike. LEGACY FALLBACK: an actor that was NEVER bound (editor scene, bare
+# sandbox, plain test) keeps the old chase AND the old contact infection; the
+# data module alone starts nothing. A bound service that is later CLOSED or
+# FREED is no fallback: a running attack is cancelled, nothing new starts,
+# contact stays harmless and there is no voluntary motion (see NOT LIVE).
+# END PATHS (all synchronous and idempotent): death (take_hit, before
+# _on_death), leaving the tree (_exit_tree: abort, no cooldown), the service's
+# travel clear / close (cancel_melee_attack), a closed service seen in the
+# step, a lost slot or a failed warning. Each ends the combo (no later span
+# can be claimed), releases the slot (hides every warning part) and resets
+# the owned pose at once. A body QUEUED FOR DELETION is no attacker any more:
+# it starts nothing, its warning fails revalidation, the service prunes its
+# slot and the live gate refuses its strike before the deferred removal.
+# Every other enemy (no module) never enters this path.
+#
 # EMISSION LAYERS (one material, one owner)
 # hit_material shows, in priority order: the short hit/bleed flash (tween),
 # then the persistent glow from _base_glow() (attack telegraph > rescue
@@ -355,6 +443,54 @@ var _terrain: TerrainSteering = null
 # OBELISK ZONE PURSUIT (see the header section of the same name).
 var pursuit_field: ObeliskZoneField = null
 
+# ENEMY MELEE (see the header section of the same name). Names are prefixed
+# so no variant constant / member can collide with them.
+const MeleeAttackData := preload("res://scripts/definitions/melee_attack.gd")
+const MeleePhaseModel := preload("res://scripts/enemies/ai/attack_phase.gd")
+const MeleeComboModel := preload("res://scripts/enemies/ai/melee_combo.gd")
+const MeleeAttackContext := preload("res://scripts/combat/attack_context.gd")
+const MELEE_SERVICE_NONE := 0
+const MELEE_SERVICE_LIVE := 1
+const MELEE_SERVICE_FROZEN := 2
+const MELEE_SERVICE_CLOSED := 3
+# Per-instance retry stagger (seconds x seed % 4) and spawn stagger (same).
+const MELEE_RETRY_STAGGER := 0.05
+const MELEE_SPAWN_STAGGER := 0.05
+# Body pose (presentation only, radians of pitch): lean back in the windup,
+# forward on the strike, back to upright through the recovery.
+const MELEE_WINDUP_LEAN := 0.28
+const MELEE_STRIKE_LEAN := -0.38
+var melee: Resource = null
+var melee_phase: MeleePhaseModel = null
+var melee_combo: MeleeComboModel = null
+var melee_service: Node = null
+var melee_context: MeleeAttackContext = null
+# True once a real service was bound (a later freed service is CLOSED, never
+# the never-bound legacy fallback).
+var _melee_bound := false
+var _melee_frame: int = -1
+var _melee_start_distance: float = 0.0
+var _melee_heading := Vector3.ZERO
+var _melee_posed := false
+var _melee_pose_base := Vector3.ZERO
+# True for this step when the actor is BOUND and its service is FROZEN or
+# CLOSED (set at the top of _physics_process; read by _terrain_kind_now).
+var _melee_nonlive := false
+# The frozen context currently INSIDE the judge (see begin_melee_judgement):
+# while set, the live gate refuses every other offer (reentrant callbacks).
+var _melee_offer: RefCounted = null
+# Diagnostics (tests, inspector; gameplay never reads them).
+var melee_starts: int = 0
+var melee_refusals: int = 0
+var melee_los_blocked: int = 0
+var melee_cancels: int = 0
+var melee_strikes: int = 0
+var melee_hits_accepted: int = 0
+var melee_windup_cues: int = 0
+var melee_strike_cues: int = 0
+var melee_frozen_steps: int = 0
+var melee_advances: int = 0
+
 # The contact Area3D, resolved once. The contact judge polls
 # is_touching_player() on every live enemy every physics step while the player
 # can be hit (240 x 60 Hz); this avoids a NodePath lookup per poll. Same node,
@@ -454,8 +590,22 @@ func get_cure_drop_chance() -> float:
 func can_infect() -> bool:
 	# Whether a contact with this enemy may count as a hit right now. The
 	# run's contact judge asks every infection source the same question
-	# (enemies and HazardField hazards alike).
+	# (enemies and HazardField hazards alike). Unchanged by package 4c: a
+	# migrated melee actor is still a live hostile source (protection
+	# diagnostics keep counting it); whether its PLAYER CONTACT may infect is
+	# the separate question infects_on_contact() below.
 	return not is_dead
+
+
+func infects_on_contact() -> bool:
+	# ENEMY MELEE migration (package 4c): may a plain CONTACT with this body
+	# (the legacy poll, judge_contact) become an infection? false for a BOUND
+	# melee actor: only its real strike, judged with an explicit frozen
+	# AttackContext, reaches the infection (CombatController checks this
+	# AFTER the Sand Step / Ultimate protections and BEFORE the debug guard,
+	# register_hit, cures and feedback). A never-bound actor (legacy fallback)
+	# and every enemy without a melee module keep the old contact rule.
+	return not uses_melee_attacks()
 
 
 func _ready() -> void:
@@ -471,6 +621,8 @@ func _ready() -> void:
 	_crowd_rest_ticks = maxi(1, int(floorf(CROWD_REST_MAX_SECONDS * float(Engine.physics_ticks_per_second) + 0.0001)) - 1)
 	if _allows_crowd_rest():
 		max_slides = CROWD_MAX_SLIDES
+	# ENEMY MELEE: private module copy and models (nothing without a module).
+	_setup_melee()
 	# Announce the arrival. The chance keeps common Walkers from groaning on
 	# every spawn; GameAudio additionally throttles the shared voice group.
 	if randf() < definition.spawn_sound_chance:
@@ -579,9 +731,26 @@ func _physics_process(delta: float) -> void:
 		# _is_despawn_exempt(); they relocate near the player instead.)
 		queue_free()
 		return
+	# ENEMY MELEE: the service state is read ONCE per step, BEFORE the
+	# behaviour. A BOUND melee actor whose service is not LIVE (paused flow,
+	# modal, travel, secured, closed or freed) takes NO voluntary action at
+	# all: its behaviour hook (and every clock inside it, e.g. the Scarab
+	# weave) is not asked, its intent is zero, its terrain kind is NONE. The
+	# common physics below still runs, so knockback, shoves and Ultimate pulls
+	# move it. Never-bound actors (state NONE) keep the exact old chase.
+	var melee_state: int = MELEE_SERVICE_NONE
+	if melee_phase != null:
+		melee_state = _melee_service_state()
+	_melee_nonlive = melee_state == MELEE_SERVICE_FROZEN or melee_state == MELEE_SERVICE_CLOSED
 	# The behavior decides where to go; knockback is added on top for every
 	# variant, so Heavy Impact pellets and the scythe push Jackals and Bloated too.
-	var desired := _behavior_velocity(delta, to_player)
+	var desired := Vector3.ZERO
+	if not _melee_nonlive:
+		desired = _behavior_velocity(delta, to_player)
+	# ENEMY MELEE: the attack clock (once per frame, LIVE only) and, while an
+	# attack is committed, ZERO voluntary velocity. Impulses are added below.
+	if melee_state != MELEE_SERVICE_NONE:
+		desired = _melee_velocity(delta, to_player, desired, melee_state)
 	# TERRAIN STEERING: the behaviour's intent is kept for the contact judge;
 	# an active detour only redirects it (same speed). Knockback and shoves are
 	# added below, unchanged.
@@ -635,6 +804,13 @@ func _physics_process(delta: float) -> void:
 		crowd_rest_steps += 1
 		velocity = Vector3.ZERO
 	_after_move(delta)
+	if melee_phase != null:
+		# The warning follows the REAL post-move body (knockback, shove, pull)
+		# in the same step: placement only, no clock, cue or slot change.
+		if melee_state == MELEE_SERVICE_LIVE:
+			_follow_melee_warning()
+		# Presentation only, AFTER the variant's own facing (_after_move).
+		_update_melee_pose()
 	if ground_shadow != null:
 		ground_shadow.visible = _ground_shadow_visible()
 
@@ -760,6 +936,10 @@ func _terrain_kind_now() -> int:
 	# Never while not present (airborne, buried, emerging, dead) or while a
 	# committed charge passes enemy bodies; otherwise the variant decides.
 	if is_dead or not is_body_present() or _passes_enemy_bodies():
+		return TerrainSteering.KIND_NONE
+	# ENEMY MELEE: a committed attack is no locomotion; neither is a bound
+	# melee actor whose service is not live (no voluntary motion at all).
+	if melee_phase != null and (_melee_nonlive or melee_phase.is_committed()):
 		return TerrainSteering.KIND_NONE
 	return _terrain_steering_kind()
 
@@ -891,6 +1071,430 @@ func _pursuit_field_exempt() -> bool:
 func _after_move(_delta: float) -> void:
 	# Hook: runs after move_and_slide() (walls, travelled distance, facing).
 	pass
+
+
+# ------------------------------------------------------------ enemy melee --
+# See the header section ENEMY MELEE. Everything below is a no-op for an
+# enemy without a MeleeAttack module (melee_phase stays null).
+
+func bind_enemy_melee(service: Node) -> void:
+	# CombatController.track_enemy, BEFORE the body enters the tree. Every
+	# tracked enemy is offered the service; only a melee module uses it.
+	melee_service = service
+	_melee_bound = service != null
+
+
+func uses_melee_attacks() -> bool:
+	# The migrated path: a melee module AND a bound service (bound stays true
+	# when the service is later closed or freed).
+	return melee != null and _melee_bound
+
+
+func _setup_melee() -> void:
+	var source: Resource = definition.melee_attack if definition != null else null
+	if source == null or source.get_script() != MeleeAttackData:
+		return
+	melee = source.call(&"sanitized")
+	melee_phase = MeleePhaseModel.new()
+	melee_combo = MeleeComboModel.new()
+	_sync_melee_models()
+	# Deterministic SPAWN STAGGER: a wave spawned together never starts its
+	# first attacks on the same frame (0 .. 0.15 s by instance seed).
+	melee_phase.prime_retry(MELEE_SPAWN_STAGGER * float(posmod(_melee_seed(), 4)))
+
+
+func _melee_seed() -> int:
+	return behavior_seed if behavior_seed != 0 else get_instance_id()
+
+
+func _sync_melee_models() -> void:
+	# The clock, combo and start distance come from THIS actor's own module
+	# copy (a test or a future modifier may edit the copy; the shared resource
+	# never changes). Called at setup and before every start.
+	var stagger := MELEE_RETRY_STAGGER * float(posmod(_melee_seed(), 4))
+	melee_phase.configure(float(melee.get(&"windup_seconds")), float(melee.get(&"cooldown_seconds")),
+		float(melee.get(&"retry_seconds")) + stagger)
+	melee_phase.configure_strike(float(melee.get(&"active_seconds")), float(melee.get(&"recovery_seconds")))
+	melee_combo.configure(melee.get(&"hit_windows"), float(melee.get(&"reach")), float(melee.get(&"arc_degrees")),
+		float(melee.get(&"max_vertical_gap")))
+	_melee_start_distance = float(melee.call(&"start_distance", get_body_radius(), _melee_player_radius()))
+
+
+func _melee_player_radius() -> float:
+	if melee_service != null and is_instance_valid(melee_service):
+		return float(melee_service.get(&"player_radius"))
+	return TERRAIN_PLAYER_RADIUS
+
+
+func melee_strike_height() -> float:
+	# Height of the attacker's line-of-sight ray (never above its own body).
+	var top := maxf(0.3, (definition.height if definition != null else 1.8) - 0.1)
+	return clampf(float(melee.get(&"strike_height")) if melee != null else 0.9, 0.3, top)
+
+
+func _melee_service_state() -> int:
+	if not _melee_bound:
+		return MELEE_SERVICE_NONE
+	if melee_service == null or not is_instance_valid(melee_service) or bool(melee_service.get(&"closed")):
+		return MELEE_SERVICE_CLOSED
+	if bool(melee_service.call(&"is_live")):
+		return MELEE_SERVICE_LIVE
+	return MELEE_SERVICE_FROZEN
+
+
+func _melee_velocity(delta: float, to_player: Vector3, desired: Vector3, state: int) -> Vector3:
+	# Called once per physics step of a BOUND melee actor (see CLOCK / MOTION)
+	# with the service state read at the top of the step. The state is checked
+	# FIRST, for every phase (far READY, COOLDOWN, committed alike): only a
+	# LIVE service lets the actor act.
+	if state == MELEE_SERVICE_CLOSED:
+		# A closed (or freed) service is no fallback: a running attack ends
+		# now (its pose resets at once), nothing new starts, no clock (phase,
+		# retry, spawn stagger, cooldown) advances and there is NO voluntary
+		# motion; only impulses (knockback, shove, pull) still move the body.
+		if melee_phase.is_committed():
+			_cancel_melee()
+		return Vector3.ZERO
+	if state != MELEE_SERVICE_LIVE:
+		# FROZEN (not PLAYING: pause, modal, travel, secured): no clock, no
+		# start, no voluntary motion; a committed attack holds its pose.
+		melee_frozen_steps += 1
+		return Vector3.ZERO
+	if desired.length_squared() > 0.0001:
+		_melee_heading = desired
+	# Cheap exit for the crowd: an idle actor out of start range has no clock
+	# to advance and nothing to start (no further service query, no allocation).
+	if melee_phase.phase == MeleePhaseModel.READY and melee_phase.retry_left <= 0.0 \
+			and to_player.length_squared() > _melee_start_distance * _melee_start_distance:
+		return desired
+	var frame := Engine.get_physics_frames()
+	if frame != _melee_frame:
+		_melee_frame = frame
+		_tick_melee(delta, to_player)
+	return Vector3.ZERO if melee_phase.is_committed() else desired
+
+
+func _tick_melee(delta: float, to_player: Vector3) -> void:
+	# The ONE active advance of this frame and its consequences.
+	var before := melee_phase.phase
+	var due := melee_phase.advance(delta)
+	melee_advances += 1
+	var now := melee_phase.phase
+	if before == MeleePhaseModel.ACTIVE and now != MeleePhaseModel.ACTIVE:
+		# END OF THE STRIKE: the combo can claim no more spans and the slot
+		# (with its warning) is released; recovery / cooldown stay ours.
+		_end_melee_combo()
+	if now == MeleePhaseModel.WINDUP:
+		if due:
+			_begin_melee_strike()
+		else:
+			var flight := melee_flight()
+			if not _show_melee_warning():
+				_cancel_melee_flight(flight)
+		return
+	if now == MeleePhaseModel.ACTIVE:
+		_present_melee_strike()
+		return
+	if now == MeleePhaseModel.RECOVERY:
+		return
+	if before == MeleePhaseModel.ACTIVE or before == MeleePhaseModel.RECOVERY:
+		# The attack is over: the ordinary pursuit is free again.
+		notify_locomotion_intent_changed()
+	if melee_phase.can_start():
+		_try_begin_melee(to_player)
+
+
+func _try_begin_melee(to_player: Vector3) -> void:
+	# See START. Every refusal waits the staggered retry. A body already
+	# queued for deletion (cleanup, cap replacement) never starts an attack.
+	if player == null or not is_instance_valid(player) or not is_body_present() or is_queued_for_deletion():
+		return
+	_sync_melee_models()
+	if Vector2(to_player.x, to_player.z).length() > _melee_start_distance:
+		return
+	if absf(player.global_position.y - global_position.y) > float(melee.get(&"max_vertical_gap")):
+		return
+	if not bool(melee_service.call(&"has_free_slot")):
+		melee_refusals += 1
+		melee_phase.refuse()
+		return
+	var line := int(melee_service.call(&"start_line_clear", self, melee_strike_height()))
+	if line != 1:
+		if line == 0:
+			melee_los_blocked += 1
+		else:
+			melee_refusals += 1
+		melee_phase.refuse()
+		return
+	var context := MeleeAttackContext.new(MeleeAttackContext.TEAM_ENEMY, get_instance_id(), melee_starts + 1,
+		DamageSource.NONE, bool(melee.get(&"infects")), false)
+	if int(melee_service.call(&"try_begin", self, context.flight_id)) < 0:
+		melee_refusals += 1
+		melee_phase.refuse()
+		return
+	if not melee_phase.try_start():
+		# Unreachable after can_start(); never keep a slot without an attack.
+		melee_service.call(&"end_attack", self)
+		return
+	melee_context = context
+	melee_starts += 1
+	var fallback := _melee_heading if _melee_heading != Vector3.ZERO else MeleeComboModel.seeded_direction(_melee_seed())
+	melee_combo.begin(context.flight_id, player.get_instance_id(), MeleeComboModel.flat_unit(to_player, fallback))
+	notify_locomotion_intent_changed()
+	if not _show_melee_warning():
+		# Not shown (or ended inside a callback): no attack, no cue. Only THIS
+		# combo is cancelled; a newer one a callback started keeps running.
+		_cancel_melee_flight(context.flight_id)
+		return
+	melee_windup_cues += 1
+	_play_melee_sound(StringName(melee.get(&"windup_sound")))
+
+
+func _begin_melee_strike() -> void:
+	# The windup's ONE fire event (claimed by this frame's advance) becomes
+	# the strike.
+	if not melee_phase.begin_active():
+		_cancel_melee()
+		return
+	melee_strikes += 1
+	_present_melee_strike()
+
+
+func _present_melee_strike() -> void:
+	# Warning of the strike (bright sector, accent while a window is open;
+	# the Runner's second claw mirrored) and ONE cue per opened window.
+	var from := melee_phase.active_span_start
+	var to := melee_phase.active_elapsed
+	var window := melee_combo.window_at(from, to)
+	var flight := melee_flight()
+	if not _show_melee_warning(window >= 0, window == 1):
+		_cancel_melee_flight(flight)
+		return
+	if melee_combo.take_window_cue(from, to) >= 0:
+		melee_strike_cues += 1
+		_play_melee_sound(StringName(melee.get(&"strike_sound")))
+
+
+func _show_melee_warning(striking: bool = false, mirrored: bool = false) -> bool:
+	if melee_context == null or melee_service == null or not is_instance_valid(melee_service):
+		return false
+	return bool(melee_service.call(&"show_warning", self, melee_context.flight_id, StringName(melee.get(&"profile")),
+		float(melee.get(&"reach")), float(melee.get(&"arc_degrees")), melee_combo.aim, melee_phase.windup_progress(),
+		striking, mirrored, get_body_radius()))
+
+
+func _cancel_melee() -> void:
+	# A synchronous, idempotent end of a running attack (death, closed
+	# service, travel / close, lost slot, failed warning): COOLDOWN, combo
+	# ended, slot and warning released. The owned pose (pitch / roll) resets
+	# NOW, so a cancel followed by a pause or a death never keeps the lean.
+	var ended := melee_phase.interrupt()
+	if ended:
+		melee_cancels += 1
+	_end_melee_combo()
+	_restore_melee_pose()
+	if ended and not is_dead:
+		notify_locomotion_intent_changed()
+
+
+func _end_melee_combo() -> void:
+	# The combo claims no more spans; the frozen context can never match a
+	# live gate again (an offer still inside the judge is dropped too); the
+	# slot (and every warning part) is released.
+	if melee_combo != null:
+		melee_combo.end()
+	melee_context = null
+	_melee_offer = null
+	if melee_service != null and is_instance_valid(melee_service):
+		melee_service.call(&"end_attack", self)
+
+
+func _follow_melee_warning() -> void:
+	# POST-MOVE placement (see MOTION): after move_and_slide the warning of a
+	# running windup / strike is moved to the body's REAL position along the
+	# FIXED aim. No clock, cue, slot claim or visibility change; a warning that
+	# is no longer valid (lost slot, missing part, an end path inside a
+	# callback) cancels the attack exactly like a failed show.
+	if melee_context == null or is_dead or melee_service == null or not is_instance_valid(melee_service):
+		return
+	var flight := melee_context.flight_id
+	if not is_melee_attack_running(flight):
+		return
+	if _melee_service_state() != MELEE_SERVICE_LIVE:
+		return
+	if not bool(melee_service.call(&"follow_warning", self, flight, melee_combo.aim, float(melee.get(&"reach")),
+			get_body_radius())):
+		_cancel_melee_flight(flight)
+
+
+func _cancel_melee_flight(flight: int) -> void:
+	# The cancel of a caller that validated combo `flight` (a failed show /
+	# follow). A visibility callback may already have ended that combo AND
+	# started a newer one; the stale caller then leaves the newer combo (its
+	# slot, warning and clock) alone. No combo, or the same one: cancel.
+	var current := melee_flight()
+	if current != 0 and current != flight:
+		return
+	_cancel_melee()
+
+
+func melee_flight() -> int:
+	# The flight id of the running combo's frozen context (0 = none). The
+	# service's travel clear / close uses it to leave a NEWER combo alone.
+	return melee_context.flight_id if melee_context != null else 0
+
+
+func cancel_melee_attack() -> void:
+	# The service's travel clear / close (see END PATHS). Idempotent.
+	if melee_phase == null:
+		return
+	_cancel_melee()
+
+
+func is_melee_attack_running(flight: int) -> bool:
+	# The service's warning revalidation: THIS combo is in its windup or strike
+	# (a body queued for deletion runs nothing any more).
+	return not is_dead and not is_queued_for_deletion() and melee_phase != null and melee_context != null \
+		and melee_context.flight_id == flight \
+		and (melee_phase.phase == MeleePhaseModel.WINDUP or melee_phase.phase == MeleePhaseModel.ACTIVE)
+
+
+func melee_strike_candidate(target_feet: Vector3, target_radius: float, target_id: int) -> RefCounted:
+	# The service's ONE claim of this frame's strike span (see MeleeCombo SPAN
+	# LEDGER) plus the geometry from this body's REAL current position.
+	# Returns the frozen context when the player is a real candidate (the
+	# line of sight and the judge follow), else null. The span is consumed in
+	# every case.
+	if is_dead or is_queued_for_deletion() or melee_phase == null or melee_context == null \
+			or not melee_phase.is_striking():
+		return null
+	if melee_combo.claim_span(melee_phase.active_steps, melee_phase.active_span_start, melee_phase.active_elapsed) < 0:
+		return null
+	if target_id != melee_combo.target_id:
+		return null
+	if not melee_combo.reaches(global_position, target_feet, target_radius):
+		return null
+	return melee_context
+
+
+func is_melee_strike_live(attack: RefCounted) -> bool:
+	# The judge's LIVE GATE (CombatController._try_contact_hit with an
+	# explicit context): a living bound actor not queued for deletion, this
+	# exact frozen context, no other offer of it inside the judge right now,
+	# a running strike whose CURRENT span lies in a hit window, no accepted
+	# hit in this combo, the run slot still held for this flight and a live
+	# service. A stale context (ended combo, released slot, closed window) or a
+	# duplicate offer (already accepted, or reentrant) is refused.
+	# The service must also have its admission OPEN: while it hides a slot or
+	# runs a travel clear / close sweep (admission_closed(), the CANCELLATION
+	# TRANSACTION) a holder whose later slot is not yet released still "holds"
+	# it, and the service stays is_live(). A visibility callback of an earlier
+	# slot could otherwise judge that holder through the PUBLIC judge
+	# (CombatController.judge_melee_hit) and land a hit inside the cancellation,
+	# bypassing resolve()'s own _cancel_depth guard. This gate is shared by
+	# resolve() and the public judge, so both are refused alike.
+	if is_dead or is_queued_for_deletion() or not uses_melee_attacks() or attack == null or attack != melee_context:
+		return false
+	if _melee_offer != null:
+		return false
+	if not melee_phase.is_striking() or not melee_combo.may_hit(melee_context.flight_id):
+		return false
+	if melee_combo.window_at(melee_phase.active_span_start, melee_phase.active_elapsed) < 0:
+		return false
+	if _melee_service_state() != MELEE_SERVICE_LIVE:
+		return false
+	if bool(melee_service.call(&"admission_closed")):
+		return false
+	return bool(melee_service.call(&"holds", self, melee_context.flight_id))
+
+
+func begin_melee_judgement(attack: RefCounted) -> bool:
+	# The judge OPENS an offer of `attack` (after its frozen flags, before
+	# protection / debug guard / register_hit). Passes the live gate, then
+	# marks the offer IN FLIGHT: until end_melee_judgement() every other judge
+	# call for this actor (a reentrant callback, a second public call) is
+	# refused by the live gate. Returns false when the offer is refused.
+	if not is_melee_strike_live(attack):
+		return false
+	_melee_offer = attack
+	return true
+
+
+func end_melee_judgement(attack: RefCounted, accepted: bool) -> void:
+	# The judge CLOSES the offer it opened. Accepted: the combo's ledger is
+	# marked HERE, inside the judge, right after register_hit accepted and
+	# BEFORE any cure / HUD / audio / hit_accepted callback can run, so no
+	# callback can obtain a second hit from this combo. Refused (protected,
+	# immune, guard, ended run): nothing is marked. An offer that was dropped
+	# meanwhile (cancel, death, travel inside a callback) marks nothing, and a
+	# NEW combo's context never matches the old offer. Idempotent.
+	if attack == null or _melee_offer != attack:
+		return
+	_melee_offer = null
+	if accepted:
+		note_melee_hit_accepted(attack)
+
+
+func note_melee_hit_accepted(attack: RefCounted) -> void:
+	# The combo's accepted-hit ledger: only this exact running context, once.
+	if attack != null and attack == melee_context and melee_combo.note_accepted(melee_context.flight_id):
+		melee_hits_accepted += 1
+
+
+func _play_melee_sound(id: StringName) -> void:
+	if id != &"":
+		GameAudio.play_sfx(id)
+
+
+func _update_melee_pose() -> void:
+	# Presentation only (never read by the simulation): the visual root leans
+	# back in the windup, lunges on the strike and straightens through the
+	# recovery, facing the FIXED aim. Rotation only (the death squash owns
+	# the scale, the hit flash the material).
+	var root := visual_root
+	if root == null or not is_instance_valid(root):
+		return
+	if not melee_phase.is_committed():
+		_restore_melee_pose()
+		return
+	if not _melee_posed:
+		_melee_posed = true
+		_melee_pose_base = root.rotation
+	var pitch := MELEE_STRIKE_LEAN
+	if melee_phase.phase == MeleePhaseModel.WINDUP:
+		pitch = MELEE_WINDUP_LEAN * melee_phase.windup_progress()
+	elif melee_phase.phase == MeleePhaseModel.RECOVERY:
+		pitch = MELEE_STRIKE_LEAN * (1.0 - melee_phase.recovery_progress())
+	var aim := melee_combo.aim
+	root.rotation = Vector3(_melee_pose_base.x + pitch, atan2(-aim.x, -aim.z), _melee_pose_base.z)
+
+
+func _restore_melee_pose() -> void:
+	# Gives back the OWNED part of the pose (pitch and roll of visual_root)
+	# exactly once. Yaw is left alone (the variant's own facing, e.g. the
+	# Scarab's turn with its weave, takes it back on its next move); scale
+	# (death squash) and material (hit flash) are never touched here.
+	if not _melee_posed:
+		return
+	_melee_posed = false
+	var root := visual_root
+	if root == null or not is_instance_valid(root):
+		return
+	root.rotation = Vector3(_melee_pose_base.x, root.rotation.y, _melee_pose_base.z)
+
+
+func melee_snapshot() -> Dictionary:
+	# Diagnostics (tests, inspector; a new dictionary per call).
+	return {"enabled": melee != null, "bound": _melee_bound, "uses": uses_melee_attacks(),
+		"phase": melee_phase.phase if melee_phase != null else -1,
+		"profile": StringName(melee.get(&"profile")) if melee != null else &"",
+		"flight": melee_context.flight_id if melee_context != null else 0, "starts": melee_starts,
+		"refusals": melee_refusals, "los_blocked": melee_los_blocked, "cancels": melee_cancels,
+		"strikes": melee_strikes, "hits_accepted": melee_hits_accepted, "windup_cues": melee_windup_cues,
+		"strike_cues": melee_strike_cues, "frozen_steps": melee_frozen_steps, "advances": melee_advances,
+		"start_distance": _melee_start_distance,
+		"clock": melee_phase.snapshot() if melee_phase != null else {},
+		"combo": melee_combo.snapshot() if melee_combo != null else {}}
 
 
 # ------------------------------------------------------- body collisions --
@@ -1171,6 +1775,12 @@ func _exit_tree() -> void:
 	_impact_context = null
 	if _terrain != null:
 		_terrain.release()
+	# ENEMY MELEE: a leaving body never keeps a slot, a warning or a strike.
+	if melee_phase != null:
+		if melee_phase.abort():
+			melee_cancels += 1
+		_end_melee_combo()
+		_restore_melee_pose()
 
 
 func can_take_damage() -> bool:
@@ -1283,6 +1893,10 @@ func take_hit(damage: float = 1.0, from_bleed: bool = false) -> bool:
 	# Monitoring changes must be deferred if physics is flushing queries.
 	# Contact callbacks are also protected by is_dead in the meantime.
 	$ContactArea.set_deferred("monitoring", false)
+	# ENEMY MELEE: a real death ends any attack now (no later span, slot and
+	# warning released), before any variant hook or signal.
+	if melee_phase != null:
+		_cancel_melee()
 	# Variant cleanup (the Jackal hides its lane and frees its attack slot).
 	_on_death()
 	# The is_dead guard above means each enemy requests its death sound once.

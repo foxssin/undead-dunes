@@ -56,7 +56,8 @@ const ARENA_SCENE := "res://scenes/run/arena.tscn"
 const TITLE_SCENE := "res://scenes/ui/menus/title_screen.tscn"
 const RULES := "res://data/run/standard_oasis_reward_rules.tres"
 const RUN_RULES := "res://data/run/standard_run_rules.tres"
-const WALKER := "res://data/enemies/walker.tres"
+# Package 4c: the legacy contact source of spawn_walker() (see there).
+const BLOATED_SOURCE_DEFINITION := "res://data/enemies/bloated.tres"
 const KEPT_LANTERN := "res://data/blessings/kept_lantern.tres"
 const HUNTERS_SCENT := "res://data/blessings/hunters_scent.tres"
 const PERSISTED := ["user://input_settings.cfg", "user://locale_settings.cfg", "user://audio_settings.cfg",
@@ -398,7 +399,14 @@ func steps(arena: Node, total: float, step: float = STEP) -> void:
 
 
 func spawn_walker(arena: Node, point: Vector3) -> Node3D:
-	var enemy: Node3D = arena.director.spawn_definition(load(WALKER), {}, point)
+	# CHANGED CONTRACT (package 4c, docs/ENEMY_MELEE.md): this helper only
+	# provides a LEGACY CONTACT source for the judge checks of the ward /
+	# immunity / cure order below. A director-spawned Walker is now a migrated
+	# melee actor whose plain contact never infects (only its real strike), so
+	# the helper spawns the Bloated, whose body contact is still a legacy
+	# infection source (LEGACY MIGRATION BOUNDARY). Its physics stays off as
+	# before (no spit, no motion). Every assertion is unchanged.
+	var enemy: Node3D = arena.director.spawn_definition(load(BLOATED_SOURCE_DEFINITION), {}, point)
 	if enemy != null:
 		enemy.set_physics_process(false)
 	return enemy

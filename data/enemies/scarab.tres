@@ -2,6 +2,25 @@
 
 [ext_resource type="Script" path="res://scripts/definitions/enemy_definition.gd" id="1_enemy"]
 [ext_resource type="PackedScene" path="res://scenes/enemies/scarab.tscn" id="2_scene"]
+[ext_resource type="Script" path="res://scripts/definitions/melee_attack.gd" id="3_melee"]
+
+[sub_resource type="Resource" id="Melee_attack"]
+script = ExtResource("3_melee")
+profile = &"scarab"
+windup_seconds = 0.35
+active_seconds = 0.1
+hit_windows = PackedVector2Array(0, 0.1)
+recovery_seconds = 0.4
+cooldown_seconds = 0.55
+retry_seconds = 0.25
+reach = 0.95
+arc_degrees = 55.0
+start_margin = 0.2
+max_vertical_gap = 1.0
+strike_height = 0.9
+infects = true
+windup_sound = &"scorpion_click"
+strike_sound = &"jackal_lunge"
 
 [resource]
 script = ExtResource("1_enemy")
@@ -18,6 +37,7 @@ cure_drop_chance = 0.004
 spawn_cost = 3.0
 max_alive = 0
 scene = ExtResource("2_scene")
+melee_attack = SubResource("Melee_attack")
 hit_sound = &"enemy_hit"
 body_shove_resistance = 0.55
 body_shove_max_speed = 3.2

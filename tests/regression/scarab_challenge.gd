@@ -187,7 +187,21 @@ func run() -> void:
 			character_arena.run_state.immunity_remaining = 0.0
 			var hits: int = character_arena.run_state.hits_taken
 			character_arena.combat.poll_contact_hits()
-			check(character_arena.run_state.hits_taken > hits, "Scarab contact uses real infection pipeline")
+			# CHANGED CONTRACT (package 4c, docs/ENEMY_MELEE.md): the director's
+			# Scarab is a MIGRATED melee actor. Its plain contact (the same real
+			# poll) is now harmless; its real pincer bite infects through the
+			# same pipeline. The body is moved 1 m in front of the player and its
+			# physics enabled; bounded wait of 4 s (one full Scarab cycle).
+			check(character_arena.run_state.hits_taken == hits, "Scarab contact ALONE is harmless (migrated melee actor)")
+			(contact as Node3D).global_position = character_arena.player.global_position + Vector3(1.0, 0.0, 0.0)
+			contact.set_physics_process(true)
+			var bitten := false
+			for step in range(240):
+				await physics_frame
+				if character_arena.run_state.hits_taken > hits:
+					bitten = true
+					break
+			check(bitten and int(contact.get("melee_hits_accepted")) == 1, "Scarab's real pincer bite uses real infection pipeline")
 		change_scene_to_file("res://scenes/ui/menus/title_screen.tscn")
 		await frames()
 	# Run all authored swarm waves through the live trial queue and kill/reward path.
@@ -419,8 +433,60 @@ func run() -> void:
 	for frame in range(5):
 		await physics_frame
 	check(director.live_enemy_count() <= 240 and director.max_enemies == 240, "the 240 crowd runs through real physics frames within its tier")
+	# PACKAGE 4c (docs/ENEMY_MELEE.md): the REAL Cistern crowd (Runners and
+	# Scarabs created by the trial through SpawnDirector -> track_enemy) is
+	# bound to the run's ONE melee service. Eight of them are placed on a
+	# ring inside their start distance (fixture placement only), the player is
+	# immune, then 3 s of real physics: their strikes reach the one judge
+	# (refused as immune), never more than 6 bound attacks, the 12-part
+	# warning pool never grows, every held slot shows its sector, no hit.
+	var melee_service: Node = arena.combat.get("enemy_melee")
+	var saved_immunity: float = arena.run_state.immunity_remaining
+	arena.run_state.immunity_remaining = 1.0e6
+	var unbound := 0
+	var ring: Array[Node3D] = []
+	for enemy in arena.enemies.get_children():
+		if enemy.is_dead or not (enemy.definition.id == &"runner" or enemy.definition.id == &"scarab"):
+			continue
+		if not bool(enemy.call("uses_melee_attacks")) or bool(enemy.call("infects_on_contact")):
+			unbound += 1
+		var wanted: StringName = &"runner" if ring.size() % 2 == 0 else &"scarab"
+		if ring.size() < 8 and enemy.definition.id == wanted:
+			ring.append(enemy as Node3D)
+	check(unbound == 0, "every Cistern Runner / Scarab is a BOUND melee actor (contact never infects)")
+	check(melee_service != null and int(melee_service.call("pool_size")) == 12 and ring.size() == 8,
+		"one service with a 12-part pool; eight real Cistern actors for the ring (%d)" % ring.size())
+	var hero_spot: Vector3 = arena.player.global_position
+	for index in range(ring.size()):
+		var angle := TAU * float(index) / float(ring.size())
+		ring[index].global_position = hero_spot + Vector3(cos(angle), 0.0, sin(angle)) * 1.1
+	var pool_nodes: int = melee_service.get_child_count() if melee_service != null else -1
+	var granted_before: int = int(melee_service.get("slots_granted")) if melee_service != null else 0
+	var immune_before: int = arena.combat.immune_contacts
+	var hits_before: int = arena.run_state.hits_taken
+	var held_peak := 0
+	var shown := true
+	for frame in range(180):
+		await physics_frame
+		if melee_service == null:
+			break
+		held_peak = maxi(held_peak, int(melee_service.call("held_count")))
+		for actor in ring:
+			if is_instance_valid(actor):
+				var slot := int(melee_service.call("slot_of", actor))
+				shown = shown and (slot < 0 or bool((melee_service.call("slot_parts_visible", slot) as Array)[0]))
+	check(melee_service != null and held_peak >= 1 and held_peak <= 6
+		and int(melee_service.get("slots_granted")) > granted_before,
+		"the Cistern crowd attacks through the service, never more than 6 bound (peak %d)" % held_peak)
+	check(int(arena.combat.immune_contacts) > immune_before and int(arena.run_state.hits_taken) == hits_before,
+		"their real strikes reach the one judge and the immune player takes no hit")
+	check(melee_service != null and shown and melee_service.get_child_count() == pool_nodes
+		and int(melee_service.call("visible_parts")) <= 12, "every held slot shows its warning; the 12-part pool never grows")
+	arena.run_state.immunity_remaining = saved_immunity
 	check(arena.travel.debug_travel_now(true), "return to surface after clear")
 	await frames(8)
+	check(melee_service != null and int(melee_service.call("held_count")) == 0 and int(melee_service.call("visible_parts")) == 0
+		and not bool(melee_service.get("closed")), "travel clears every Cistern attack and warning; the service stays open")
 	check(arena.get_area_id() == &"surface" and arena.run_state.get_capacity() == 1,
 		"area travel changes no capacity (CHANGED CONTRACT: no run slot)")
 	check(director.max_enemies == 240 and director.max_enemies == DirectorRules.SHIPPED_MAX_LIVE_ENEMIES,

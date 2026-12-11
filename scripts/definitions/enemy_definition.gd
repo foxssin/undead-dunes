@@ -111,6 +111,15 @@ extends Resource
 # defaults. It never changes an attack's own range gate. Typed as Resource
 # for the same reason as spit_attack. Every other enemy ignores it.
 @export var range_band: Resource
+# Enemy MELEE module (package 4c): a MeleeAttack (scripts/definitions/
+# melee_attack.gd) read ONLY by the shared melee path of scripts/enemies/
+# enemy.gd (ENEMY MELEE, docs/ENEMY_MELEE.md). Shipped on walker / runner /
+# tank / scarab. It is used only when the run bound its EnemyMeleeService
+# (CombatController.track_enemy); then the body's plain contact no longer
+# infects and only a real strike reaches the infection judge. Null = no melee:
+# the old contact rule stays (every other enemy, boss and hazard). Typed as
+# Resource for the same reason as spit_attack.
+@export var melee_attack: Resource
 
 @export_group("Audio")
 # Sound IDs from scripts/audio/sound_bank.gd. GameAudio throttles the whole

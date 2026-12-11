@@ -1,6 +1,25 @@
 [gd_resource type="Resource" script_class="EnemyDefinition" format=3]
 
 [ext_resource type="Script" path="res://scripts/definitions/enemy_definition.gd" id="1_enemy"]
+[ext_resource type="Script" path="res://scripts/definitions/melee_attack.gd" id="2_melee"]
+
+[sub_resource type="Resource" id="Melee_attack"]
+script = ExtResource("2_melee")
+profile = &"tank"
+windup_seconds = 0.85
+active_seconds = 0.2
+hit_windows = PackedVector2Array(0, 0.2)
+recovery_seconds = 0.9
+cooldown_seconds = 0.9
+retry_seconds = 0.25
+reach = 1.95
+arc_degrees = 135.0
+start_margin = 0.2
+max_vertical_gap = 1.0
+strike_height = 0.9
+infects = true
+windup_sound = &"tank_roar"
+strike_sound = &"jackal_lunge"
 
 [resource]
 script = ExtResource("1_enemy")
@@ -14,6 +33,7 @@ color = Color(0.55, 0.16, 0.8, 1)
 xp_reward = 4
 cure_drop_chance = 0.01
 spawn_cost = 4.0
+melee_attack = SubResource("Melee_attack")
 spawn_sound = &"tank_roar"
 spawn_sound_chance = 1.0
 hit_sound = &"enemy_hit"

@@ -1806,8 +1806,17 @@ func _test_real_arena() -> void:
 		"contact: the routed Walker overlaps the infection ContactArea")
 	fresh.run_state.immunity_remaining = 0.0
 	var hits: int = fresh.run_state.hits_taken
-	fresh.combat.poll_contact_hits()
-	check(int(fresh.run_state.hits_taken) == hits + 1, "contact: one hit is accepted through the real poll")
+	# CHANGED CONTRACT (package 4c, docs/ENEMY_MELEE.md): the routed Walker is
+	# a MIGRATED melee actor; its plain contact is harmless and only its real
+	# strike infects. The old "one hit through the real poll" is now: the
+	# contact judge alone accepts nothing, then the routed body's real strike
+	# lands ONCE through the Arena's own step (bounded: one Walker cycle), and
+	# the hit immunity still applies to the poll afterwards (unchanged check).
+	check(not bool(fresh.combat.judge_contact(biter)) and int(fresh.run_state.hits_taken) == hits,
+		"contact: the routed Walker's plain contact alone is harmless")
+	check(await until(3.0, func() -> bool: return int(fresh.run_state.hits_taken) > hits),
+		"contact: the routed Walker's real strike lands")
+	check(int(fresh.run_state.hits_taken) == hits + 1, "contact: one hit is accepted through the real pipeline")
 	fresh.combat.poll_contact_hits()
 	check(int(fresh.run_state.hits_taken) == hits + 1, "contact: the hit immunity still applies")
 	fresh.run_state.immunity_remaining = 1.0e6

@@ -1125,7 +1125,18 @@ func _test_arena_movement_and_menus() -> void:
 	await physics(4)
 	check(mover.global_position.is_equal_approx(frozen), "paused: no movement step at all")
 	mover.set_physics_process(false)
-	check(absf(manual_speed(outside[0]) - 2.0) < EPS, "(a step forced behind the pause menu is unslowed)")
+	# CHANGED CONTRACT (package 4c): this used to expect a forced step behind
+	# the pause menu to run the full 2.0 m/s chase ("unslowed"). The director's
+	# Walkers are now BOUND melee actors, and a bound melee actor takes NO
+	# voluntary step while the run is not PLAYING (docs/ENEMY_MELEE.md, NOT
+	# LIVE). The old assertion is therefore split into the two invariants it
+	# really guarded: the circle grants no slow (factor exactly 1.0), AND the
+	# forced real _physics_process step of the bound Walker moves it at zero
+	# voluntary speed (not 2.0 m/s and not 1.4 m/s).
+	check(is_equal_approx(zone.pursuit_factor_at(outside[0].global_position), 1.0),
+		"(behind the pause menu the circle's slow factor is exactly 1.0: no slow granted)")
+	check(bool(outside[0].call("uses_melee_attacks")) and manual_speed(outside[0]) < EPS,
+		"(a step forced behind the pause menu moves the bound melee Walker at zero voluntary speed)")
 	place_player(arena, Vector3(0.0, 0.0, -6.5))
 	arena.toggle_pause()
 	paused = true
@@ -1138,7 +1149,13 @@ func _test_arena_movement_and_menus() -> void:
 	arena.run_state.grant_bonus_level()
 	arena.check_level_up()
 	check(int(arena.flow_state) == FLOW_UPGRADE and not zone.is_active(), "an upgrade choice grants no slow")
-	check(absf(manual_speed(outside[0]) - 2.0) < EPS, "(a step forced behind the choice is unslowed)")
+	# CHANGED CONTRACT (package 4c): same split as behind the pause menu (the
+	# upgrade choice is not PLAYING either): no slow factor, and the forced step
+	# of the bound melee Walker has zero voluntary speed instead of 2.0 m/s.
+	check(is_equal_approx(zone.pursuit_factor_at(outside[0].global_position), 1.0),
+		"(behind the choice the circle's slow factor is exactly 1.0: no slow granted)")
+	check(bool(outside[0].call("uses_melee_attacks")) and manual_speed(outside[0]) < EPS,
+		"(a step forced behind the choice moves the bound melee Walker at zero voluntary speed)")
 	await resolve_modals(arena)
 	paused = true
 	place_player(arena, Vector3(1.0, 0.0, 0.5))

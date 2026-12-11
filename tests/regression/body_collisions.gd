@@ -1380,8 +1380,24 @@ func _test_arena_contact_and_rewards() -> void:
 	check(bool(walker.call("is_touching_player")), "a blocked zombie still overlaps the infection ContactArea")
 	arena.run_state.immunity_remaining = 0.0
 	var hits: int = arena.run_state.hits_taken
-	arena.combat.poll_contact_hits()
-	check(int(arena.run_state.hits_taken) > hits, "contact while blocked infects through the real pipeline")
+	# CHANGED CONTRACT (package 4c, docs/ENEMY_MELEE.md): a director-spawned
+	# Walker is a MIGRATED melee actor. Its plain contact no longer infects;
+	# only its real strike does. The old single assertion ("contact while
+	# blocked infects") is split into: the contact alone is refused by the
+	# same judge, then the real strike of the same blocked body infects
+	# through the same pipeline (bounded wait: one full Walker cycle).
+	var refused_before: int = arena.combat.migrated_contacts_refused
+	check(not bool(arena.combat.judge_contact(walker)) and int(arena.run_state.hits_taken) == hits
+		and int(arena.combat.migrated_contacts_refused) == refused_before + 1,
+		"contact while blocked ALONE is harmless (migrated Walker)")
+	var struck := false
+	for index in range(steps(3.0)):
+		await physics_frame
+		if int(arena.run_state.hits_taken) > hits:
+			struck = true
+			break
+	check(struck and int(walker.get("melee_hits_accepted")) == 1,
+		"the blocked Walker's real strike infects through the real pipeline")
 	arena.run_state.immunity_remaining = 1.0e6
 	# A real bullet kills the pressing zombie: one reward, body cleared at once.
 	var kills: int = arena.kill_count
