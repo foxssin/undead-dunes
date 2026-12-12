@@ -15,7 +15,9 @@ extends RefCounted
 #   levels    "+1 Level" / "+{count} Levels" with the XP the level filled
 #   currency  "+{coins} Coins, +{points} Skill Points" with the amounts the
 #             run ACTUALLY credited for a trial claim (the Cistern chest);
-#             nothing for a refused claim
+#             nothing for a refused claim. Coin Rewards: "Boss Spoils" /
+#             "+{coins} Coins" with the boss Coins ACTUALLY credited
+#             (outcome "boss_coins"); nothing for a refused claim
 #   cures     one card per paid Cure with its REAL result: healed
 #             ("The Cure cleansed your infection"), stored ("Cure stored
 #             (n/capacity)") or full ("Cure pouch full (n/capacity) - the Cure
@@ -143,6 +145,11 @@ static func chest_cards(outcome: Dictionary) -> Array[Dictionary]:
 	if coins > 0 or points > 0:
 		cards.append(_card(ART_CARD_CURRENCY, LocText.msg("Cistern Spoils"),
 			[LocText.msg("+{coins} Coins, +{points} Skill Points", {"coins": coins, "points": points})], TONE_GOOD))
+	# Coin Rewards: the boss Coins the run ACTUALLY credited for this chest.
+	var boss_coins := int(outcome.get("boss_coins", 0))
+	if boss_coins > 0:
+		cards.append(_card(ART_CARD_CURRENCY, LocText.msg("Boss Spoils"),
+			[LocText.msg("+{coins} Coins", {"coins": boss_coins})], TONE_GOOD))
 	var blessing: Variant = outcome.get("blessing_definition", null)
 	if blessing is BlessingDefinition:
 		cards.append(_blessing_card(blessing as BlessingDefinition, StringName(outcome.get("blessing_result", &"")),

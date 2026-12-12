@@ -5,12 +5,14 @@ extends RefCounted
 # (package 4e, docs/COMBAT_TARGETING.md "Reward eligibility"). Preloaded
 # (never a global class); static functions over plain values only.
 #
-# NOT LIVE IN 4e
-#   Nothing in the running game calls this yet. The Arena's ONE kill pipeline
-#   (arena.gd on_enemy_defeated), CombatController.on_kill_accepted, the
-#   Ultimate charge and every Coin payout keep their CURRENT rules unchanged.
-#   This model only states eligibility so a later package can switch the
-#   pipeline over deliberately (and test the switch). It never credits
+# LIVE SCOPE (CHANGED CONTRACT, Coin Rewards; was "not live" in 4e)
+#   Exactly ONE answer is live: the Arena's ONE kill pipeline (arena.gd
+#   on_enemy_defeated) reads `coin_drop_eligible` of every accepted death
+#   (frozen killing hit, spawn facts) to decide whether that death may ROLL
+#   for a physical Coin pickup (docs/COIN_REWARDS.md). Every other answer
+#   (XP, kill credit, procs, Ultimate charge) is still NOT live:
+#   CombatController.on_kill_accepted, the Ultimate charge and Skill Point
+#   units keep their current rules unchanged. This model never credits
 #   anything, never touches an autoload and never reads a node.
 #
 # INPUTS (all explicit)
@@ -59,10 +61,11 @@ extends RefCounted
 #   deposits currency directly. coin_drop_eligible may be true ONLY for a
 #   direct player kill (CLASS_PLAYER / CLASS_LEGACY_PLAYER) of a REGULAR,
 #   non-excluded, non-boss victim; assists and causal chains are excluded.
-#   Drop chance, amount, magnet, despawn and persistence are OPEN. Today's
-#   automatic kill / time / boss Coin payouts are LEGACY and migrate in a
-#   separate follow-up (which must also audit Chest and Cistern rewards so
-#   nothing pays twice).
+#   Coin Rewards decided the rest: 5 % chance of ONE 20-Coin pickup, the
+#   normal 1.75 m pickup radius (Resonance-consistent), no magnet, no
+#   despawn, kept per area until the run ends; the automatic kill / time /
+#   boss payouts are retired (the boss's 100 Coins moved into its chest; the
+#   Cistern chest keeps its own 100 / +2 claim and is never paid twice).
 #
 # SPAWN EXCLUSIONS are never erased by attribution: an excluded victim gives
 # no Ultimate charge and no Coin drop whatever the class (XP / drops follow

@@ -5,6 +5,12 @@ extends SceneTree
 # (Economy & Mastery Migration package, docs/META_ECONOMY.md) without
 # gameplay scenes. Headless.
 #
+#   CHANGED CONTRACT (Coin Rewards, docs/COIN_REWARDS.md): kills, seconds
+#                and bosses pay Skill Point units only; every former kill /
+#                time / boss Coin expectation is now 0, the legacy Coin
+#                remainder is inert, and Coins come from verified claims
+#                (MetaEconomyRules.credit_coin_claim). Point expectations,
+#                codec, migration and store checks are unchanged.
 #   rates        the approved rates and the four worked examples, exact
 #                fractions across runs (Coin seconds, point units), mixed
 #                migration + runtime fractions, per-character isolation with
@@ -213,29 +219,33 @@ func _decode(text: String) -> ProfileData:
 # ------------------------------------------------------------------ rates --
 
 func _test_rates() -> void:
+	# CHANGED CONTRACT (Coin Rewards, docs/COIN_REWARDS.md): kills, qualified
+	# seconds and bosses pay Skill Point units ONLY; no automatic Coins. Every
+	# point expectation below is unchanged; every Coin expectation is now 0.
 	var a := EconomyRules.preview(120, 180, 0)
-	check(int(a.coins) == 150 and int(a.points) == 1 and int(a.units) == 1440,
-		"3 min, 120 kills, 0 bosses: 150 Coins, 1 point, 1440/1800 kept")
+	check(int(a.coins) == 0 and int(a.points) == 1 and int(a.units) == 1440,
+		"3 min, 120 kills, 0 bosses: no automatic Coins, 1 point, 1440/1800 kept")
 	var b := EconomyRules.preview(300, 300, 1)
-	check(int(b.coins) == 450 and int(b.points) == 5 and int(b.units) == 1200, "5 min, 300 kills, 1 boss: 450 / 5")
+	check(int(b.coins) == 0 and int(b.points) == 5 and int(b.units) == 1200, "5 min, 300 kills, 1 boss: 0 Coins / 5 points")
 	var c := EconomyRules.preview(1200, 900, 3)
-	check(int(c.coins) == 1650 and int(c.points) == 19 and int(c.units) == 0, "15 min, 1200 kills, 3 bosses: 1650 / 19")
+	check(int(c.coins) == 0 and int(c.points) == 19 and int(c.units) == 0, "15 min, 1200 kills, 3 bosses: 0 Coins / 19 points")
 	var d := EconomyRules.preview(3000, 1800, 6)
-	check(int(d.coins) == 3900 and int(d.points) == 42 and int(d.units) == 0, "30 min, 3000 kills, 6 bosses: 3900 / 42")
+	check(int(d.coins) == 0 and int(d.points) == 42 and int(d.units) == 0, "30 min, 3000 kills, 6 bosses: 0 Coins / 42 points")
 	check(int(EconomyRules.preview(150, 0, 0).points) == 1 and int(EconomyRules.preview(149, 0, 0).points) == 0,
 		"one point per 150 kills")
 	check(int(EconomyRules.preview(0, 180, 0).points) == 1 and int(EconomyRules.preview(0, 179, 0).points) == 0,
 		"one point per 180 qualified seconds")
-	check(int(EconomyRules.preview(0, 0, 1).points) == 2 and int(EconomyRules.preview(0, 0, 1).coins) == 100,
-		"a verified boss: +100 Coins, +2 points")
-	check(int(EconomyRules.preview(0, 59, 0).coins) == 9 and int(EconomyRules.preview(0, 59, 0).coin_seconds) == 5,
-		"59 s: 9 time Coins, 5 seconds carried (10 per minute = 1 per 6 s)")
+	check(int(EconomyRules.preview(0, 0, 1).points) == 2 and int(EconomyRules.preview(0, 0, 1).coins) == 0,
+		"a verified boss: +2 points, no automatic Coins (its 100 Coins live in its chest)")
+	check(int(EconomyRules.preview(0, 59, 0, 5).coins) == 0 and int(EconomyRules.preview(0, 59, 0, 5).coin_seconds) == 5,
+		"59 s on a legacy 5 s remainder: no time Coin, the remainder stays inert (5)")
 	# Exact fractions across runs (one economy, several runs).
 	var economy := Economy.new()
 	var total_coins := 0
 	for run in range(4):
 		total_coins += int(EconomyRules.credit(economy, &"gunslinger", 37, 5, 0).coins)
-	check(total_coins == 4 * 37 + 3 and economy.coin_seconds == 2, "4 runs x 5 s: 20 s = 3 time Coins + 2 s carried")
+	check(total_coins == 0 and economy.coin_seconds == 0 and economy.coins == 0,
+		"4 runs x 5 s: no time Coins and no remainder is ever written")
 	check(economy.points(&"gunslinger") == 1 and economy.units(&"gunslinger") == 4 * (37 * 12 + 50) - 1800,
 		"4 x (37 kills + 5 s) = 1976 units = 1 point + 176 units, nothing truncated")
 	var halves := Economy.new()
@@ -249,22 +259,27 @@ func _test_rates() -> void:
 		"100 legacy XP: 100 Coins and half a point")
 	EconomyRules.credit(mixed.economy, &"scattergunner", 0, 90, 0)
 	check(mixed.economy.points(&"scattergunner") == 1 and mixed.economy.units(&"scattergunner") == 0
-		and mixed.economy.coins == 115, "+90 qualified s (900 units, 15 Coins) completes the migrated half point")
-	# Per-character isolation; Coins are one global sum.
+		and mixed.economy.coins == 100, "+90 qualified s (900 units, no Coins) completes the migrated half point")
+	# Per-character isolation; Coins are one global sum (of verified claims).
 	var shared := Economy.new()
 	EconomyRules.credit(shared, &"gunslinger", 150, 0, 0)
 	EconomyRules.credit(shared, &"scattergunner", 300, 0, 0)
 	check(shared.points(&"gunslinger") == 1 and shared.points(&"scattergunner") == 2 and shared.points(&"desert_reaper") == 0,
 		"points belong to the character that earned them")
-	check(shared.coins == 450 and shared.coins_earned == 450, "Coins are one global sum (150 + 300)")
-	# No per-run caps (the retired 600 kills / 10 min / 3 bosses).
-	check(int(EconomyRules.preview(5000, 0, 0).coins) == 5000, "5000 kills: 5000 Coins (no 600 cap)")
-	check(int(EconomyRules.preview(0, 3600, 0).coins) == 600, "60 qualified minutes: 600 Coins (no 10-minute cap)")
-	check(int(EconomyRules.preview(0, 0, 12).coins) == 1200 and int(EconomyRules.preview(0, 0, 12).points) == 24,
-		"12 bosses: 1200 Coins, 24 points (no 3-boss cap)")
+	var shared_mark := {}
+	EconomyRules.credit_coin_claim(shared, EconomyRules.CLAIM_PICKUP, 20, shared_mark)
+	EconomyRules.credit_coin_claim(shared, EconomyRules.CLAIM_BOSS_CHEST, 100, {})
+	check(shared.coins == 120 and shared.coins_earned == 120,
+		"kills pay no Coins; Coins are one global sum of verified claims (20 + 100)")
+	# No per-run caps (the retired 600 kills / 10 min / 3 bosses) and no
+	# automatic Coins at any size.
+	check(int(EconomyRules.preview(5000, 0, 0).coins) == 0, "5000 kills: no automatic Coins")
+	check(int(EconomyRules.preview(0, 3600, 0).coins) == 0, "60 qualified minutes: no time Coins")
+	check(int(EconomyRules.preview(0, 0, 12).coins) == 0 and int(EconomyRules.preview(0, 0, 12).points) == 24,
+		"12 bosses: no automatic Coins, 24 points (no 3-boss cap)")
 	var endless := EconomyRules.preview(20000, 7200, 24)
-	check(int(endless.coins) == 20000 + 1200 + 2400 and int(endless.points) == floori((20000 * 12 + 7200 * 10 + 24 * 3600) / 1800.0),
-		"a 2-hour Endless run is paid linearly, never diminished")
+	check(int(endless.coins) == 0 and int(endless.points) == floori((20000 * 12 + 7200 * 10 + 24 * 3600) / 1800.0),
+		"a 2-hour Endless run is paid linearly in points, never diminished, and mints no Coins")
 	# Bounds, overflow and malformed input.
 	check(int(EconomyRules.preview(-5, -10, -1).coins) == 0 and int(EconomyRules.preview(-5, -10, -1).points) == 0,
 		"negative inputs earn nothing")
@@ -290,13 +305,14 @@ func _test_rates() -> void:
 	var spent_mark := {}
 	var spent_live: Economy = _decode(ProfileCodec.encode(spent)).economy
 	EconomyRules.apply_runtime(spent_live, &"gunslinger", {"economy_kills": 150, "qualified_seconds": 6, "economy_bosses": 1}, spent_mark)
-	check(spent_live.coins == 150 + 1 + 100 and spent_live.points(&"gunslinger") == 3
-		and int(EconomyRules.receipt(spent_mark).coins) == 251 and int(EconomyRules.receipt(spent_mark).points) == 3,
-		"a live run on saturated telemetry pays the full amounts and the run receipt states them")
+	EconomyRules.credit_coin_claim(spent_live, EconomyRules.CLAIM_BOSS_CHEST, 100, spent_mark)
+	check(spent_live.coins == 100 and spent_live.points(&"gunslinger") == 3
+		and int(EconomyRules.receipt(spent_mark).coins) == 100 and int(EconomyRules.receipt(spent_mark).points) == 3,
+		"a live run on saturated telemetry pays its full points and a full verified Coin claim; the receipt states them")
 	var huge := Economy.new()
 	EconomyRules.credit(huge, &"gunslinger", EconomyRules.MAX_RUN_KILLS * 5, EconomyRules.MAX_RUN_SECONDS * 5, 99999999)
-	# 1,000,000 kills + 100 x 10,000 bosses + 604,800 s / 6 = 2,100,800.
-	check(huge.coins == 2100800, "forged per-run amounts are bounded by the sanity limits (%d)" % huge.coins)
+	# Forged per-run amounts can never mint Coins any more (Coin Rewards).
+	check(huge.coins == 0 and huge.coin_seconds == 0, "forged per-run amounts mint no Coins (%d)" % huge.coins)
 	check(huge.units(&"gunslinger") >= 0 and huge.units(&"gunslinger") < 1800 and huge.points(&"gunslinger") > 0,
 		"the remainder always stays inside 0..1799")
 	check(Economy.new().credit_units(&"Bad Id", 1800) == 0 and Economy.new().credit_units(&"gunslinger", -5) == 0,
@@ -313,20 +329,24 @@ func _test_rates() -> void:
 func _test_settlement() -> void:
 	var economy := Economy.new()
 	var mark := {}
+	# CHANGED CONTRACT (Coin Rewards): settlement pays Skill Point units only;
+	# the watermark idempotence is asserted on the units now (Coins stay 0).
 	check(not EconomyRules.apply_runtime(economy, &"gunslinger", {"kills": 9}, mark), "facts without economy keys pay nothing")
-	check(EconomyRules.apply_runtime(economy, &"gunslinger", {"economy_kills": 10}, mark) and economy.coins == 10,
-		"the first checkpoint pays its 10 kills")
-	check(not EconomyRules.apply_runtime(economy, &"gunslinger", {"economy_kills": 10}, mark) and economy.coins == 10,
-		"a repeated checkpoint pays nothing")
-	check(not EconomyRules.apply_runtime(economy, &"gunslinger", {"economy_kills": 4}, mark) and economy.coins == 10,
-		"a stale lower value never subtracts or re-pays")
+	check(EconomyRules.apply_runtime(economy, &"gunslinger", {"economy_kills": 10}, mark) and economy.coins == 0
+		and economy.units(&"gunslinger") == 120, "the first checkpoint pays its 10 kills as 120 units, no Coins")
+	check(not EconomyRules.apply_runtime(economy, &"gunslinger", {"economy_kills": 10}, mark)
+		and economy.units(&"gunslinger") == 120, "a repeated checkpoint pays nothing")
+	check(not EconomyRules.apply_runtime(economy, &"gunslinger", {"economy_kills": 4}, mark)
+		and economy.units(&"gunslinger") == 120, "a stale lower value never subtracts or re-pays")
 	EconomyRules.apply_runtime(economy, &"gunslinger", {"economy_kills": 12, "qualified_seconds": 6, "economy_bosses": 1}, mark)
-	check(economy.coins == 10 + 2 + 1 + 100, "only the delta is paid (2 kills, 6 s, 1 boss)")
+	check(economy.coins == 0 and economy.points(&"gunslinger") == 2 and economy.units(&"gunslinger") == 120 + 24 + 60 + 3600 - 3600,
+		"only the delta is paid (2 kills, 6 s, 1 boss = 3684 units), no Coins")
 	EconomyRules.apply_runtime(economy, &"gunslinger", {"economy_kills": 12, "qualified_seconds": 3, "economy_bosses": 0}, mark)
-	check(economy.coins == 113, "out-of-order facts never re-pay")
+	check(economy.coins == 0 and economy.points(&"gunslinger") == 2 and economy.units(&"gunslinger") == 204,
+		"out-of-order facts never re-pay")
 	var receipt := EconomyRules.receipt(mark)
-	check(int(receipt.coins) == 113 and int(receipt.kills) == 12 and int(receipt.seconds) == 6 and int(receipt.bosses) == 1,
-		"the receipt records exactly what was settled")
+	check(int(receipt.coins) == 0 and int(receipt.kills) == 12 and int(receipt.seconds) == 6 and int(receipt.bosses) == 1,
+		"the receipt records exactly what was settled (no Coins)")
 	check(int(receipt.points) == economy.points(&"gunslinger"), "the receipt's points match the credited points")
 	check(not EconomyRules.apply_runtime(economy, &"", {"economy_kills": 50}, {}), "no character, no settlement")
 	EconomyRules.apply_runtime(economy, &"desert_reaper", {"economy_kills": 150, "character_id": &"gunslinger"}, {})
@@ -366,11 +386,12 @@ func _test_settlement() -> void:
 	for index in range(facts.size() - 1, -1, -1):
 		EconomyRules.apply_runtime(backward, run.character_id, facts[index].payload, backward_mark)
 		EconomyRules.apply_runtime(backward, run.character_id, facts[index].payload, backward_mark)
-	check(forward.coins == 30 + 10 + 100 and forward.coin_seconds == 5, "30 kills + 65 s + 1 boss = 140 Coins, 5 s carried")
+	check(forward.coins == 0 and forward.coin_seconds == 0, "30 kills + 65 s + 1 boss = no automatic Coins, no remainder")
 	check(backward.equals(forward), "replaying the facts backwards and twice settles exactly the same economy")
 	check(forward.units(&"scattergunner") == (30 * 12 + 650 + 3600) % 1800 and forward.points(&"scattergunner") == 2,
 		"4610 units = 2 points + 1010 units")
-	check(int(EconomyRules.receipt(forward_mark).coins) == 140, "the run receipt is 140 Coins")
+	check(int(EconomyRules.receipt(forward_mark).coins) == 0 and int(EconomyRules.receipt(forward_mark).points) == 2,
+		"the run receipt is 0 Coins, 2 points")
 
 
 # ------------------------------------------------------------------ codec --
@@ -722,12 +743,14 @@ func _test_service() -> void:
 	for token in range(150):
 		run.record_kill(&"walker", 10 + token, true)
 	run.record_qualified_seconds(12)
-	check(int(gp.get_wallet_view(&"desert_reaper").coins) == 3350 + 150 + 2, "live kills and seconds settle at once")
+	# CHANGED CONTRACT (Coin Rewards): live kills and seconds settle Skill
+	# Point units at once but no automatic Coins (the wallet stays 3350).
+	check(int(gp.get_wallet_view(&"desert_reaper").coins) == 3350, "live kills and seconds settle at once, without Coins")
 	check(int(gp.get_wallet_view(&"desert_reaper").points) == 2 and int(gp.get_profile().economy.units(&"desert_reaper")) == 450 + 120,
 		"150 kills add one whole point; the migrated half point is kept")
 	run.finish({"victory": false, "kills": 150, "bosses_defeated": 0, "elapsed": 20.0})
-	check(int(run.economy_receipt.coins) == 152 and int(gp.get_run_economy(run).points) == 1, "the receipt: +152 Coins, +1 point")
-	check(not run.finish({"victory": true}) and int(gp.get_wallet_view(&"desert_reaper").coins) == 3502,
+	check(int(run.economy_receipt.coins) == 0 and int(gp.get_run_economy(run).points) == 1, "the receipt: +0 Coins, +1 point")
+	check(not run.finish({"victory": true}) and int(gp.get_wallet_view(&"desert_reaper").coins) == 3350,
 		"a duplicate result is refused and pays nothing")
 	await process_frame
 	await process_frame
@@ -740,25 +763,28 @@ func _test_service() -> void:
 	# Reload through a new lease on the same store: no re-migration.
 	gp.end_debug_lease()
 	gp.begin_debug_lease({"store": store})
-	check(int(gp.get_wallet_view(&"gunslinger").coins) == 3502 and int(gp.get_wallet_view(&"gunslinger").points) == 15,
+	check(int(gp.get_wallet_view(&"gunslinger").coins) == 3350 and int(gp.get_wallet_view(&"gunslinger").points) == 15,
 		"a reload restores the same wallet (never re-migrated)")
 	# Tainted, stale and late facts earn nothing.
+	var gun_units: int = gp.get_profile().economy.units(&"gunslinger")
 	var tainted: ProgressRun = gp.begin_run({"character_id": &"gunslinger", "eligible": false, "taint_reason": "debug_fixture"})
 	for token in range(50):
 		tainted.record_kill(&"walker", 500 + token, true)
 	tainted.record_qualified_seconds(600)
 	tainted.finish({"victory": true})
-	check(int(gp.get_wallet_view(&"gunslinger").coins) == 3502 and int(tainted.economy_receipt.get("coins", 0)) == 0,
-		"a tainted (debug) run earns nothing")
+	check(int(gp.get_wallet_view(&"gunslinger").coins) == 3350 and int(tainted.economy_receipt.get("coins", 0)) == 0
+		and int(gp.get_profile().economy.units(&"gunslinger")) == gun_units, "a tainted (debug) run earns nothing")
 	var old_run: ProgressRun = gp.begin_run({"character_id": &"gunslinger", "eligible": true})
 	var newer_run: ProgressRun = gp.begin_run({"character_id": &"gunslinger", "eligible": true})
-	check(not old_run.record_kill(&"walker", 900, true) and int(gp.get_wallet_view(&"gunslinger").coins) == 3502,
+	check(not old_run.record_kill(&"walker", 900, true) and int(gp.get_profile().economy.units(&"gunslinger")) == gun_units,
 		"a replaced (stale) run cannot earn")
 	newer_run.record_kill(&"walker", 901, true)
 	newer_run.abandon()
-	check(int(gp.get_wallet_view(&"gunslinger").coins) == 3503 and int(newer_run.economy_receipt.coins) == 1,
-		"an abandoned run keeps its settled Coin")
-	check(not newer_run.record_kill(&"walker", 902, true) and int(gp.get_wallet_view(&"gunslinger").coins) == 3503,
+	# CHANGED CONTRACT (Coin Rewards): the kill settles its 12 units, no Coin.
+	check(int(gp.get_wallet_view(&"gunslinger").coins) == 3350 and int(newer_run.economy_receipt.coins) == 0
+		and int(gp.get_profile().economy.units(&"gunslinger")) == gun_units + 12,
+		"an abandoned run keeps its settled kill units (no automatic Coin)")
+	check(not newer_run.record_kill(&"walker", 902, true) and int(gp.get_profile().economy.units(&"gunslinger")) == gun_units + 12,
 		"a late callback after abandonment pays nothing")
 	check(not bool(gp.is_ultimate_unlocked(&"last_harvest")) and not bool(gp.is_ultimate_unlocked(&"dragon_breath")),
 		"earning never unlocks a second Ultimate in P1")

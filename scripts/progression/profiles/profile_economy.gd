@@ -17,8 +17,12 @@ extends RefCounted
 #   coins_earned   lifetime credited Coins (monotonic TELEMETRY; coins <=
 #                  coins_earned). It saturates at MAX_VALUE but never limits
 #                  income: only the WALLET ceiling does (see credit_coins)
-#   coin_seconds   qualified-second remainder towards the next time Coin
-#                  (0 .. COIN_SECONDS - 1; 10 Coins per minute = 1 per 6 s)
+#   coin_seconds   LEGACY, INERT (Coin Rewards): the qualified-second
+#                  remainder of the retired time Coins (0 .. COIN_SECONDS - 1).
+#                  Still read, validated and written unchanged, but no
+#                  production path credits from it any more, so an old
+#                  remainder can never mint a Coin (MetaEconomyRules LEGACY
+#                  COIN REMAINDER)
 #   characters     character id -> {"points": spendable Skill Points,
 #                  "points_earned": lifetime credited points (points <=
 #                  points_earned), "units": fractional point remainder in
@@ -167,7 +171,11 @@ func credit_coins(amount: int) -> int:
 
 
 func credit_coin_seconds(seconds: int) -> int:
-	# Qualified seconds -> whole time Coins; the remainder carries across runs.
+	# LEGACY section helper (Coin Rewards): qualified seconds -> whole time
+	# Coins with a carried remainder. NO production caller since the Coin
+	# Rewards package (time never pays Coins); kept only so older fixtures can
+	# still build a profile with a legacy remainder. Never call it from a
+	# rule, a run or the service.
 	if seconds <= 0:
 		return 0
 	var total := clampi(coin_seconds, 0, COIN_SECONDS - 1) + clampi(seconds, 0, MAX_VALUE)

@@ -46,7 +46,9 @@ extends SceneTree
 #                "mastery"): excluded-provenance targets never qualify time
 #                even under real held fire, AFK hits stop qualifying 10 s
 #                after the last input, a real lost run keeps its Coins and
-#                Skill Points once (RESULT, Restart and Title add nothing),
+#                Skill Points once (RESULT, Restart and Title add nothing;
+#                CHANGED CONTRACT Coin Rewards: its Coins are only the
+#                physical pickups it collected, kills / time pay none),
 #                a real boss-free run unlocks nothing
 #
 # Each section prints "SECTION <name>" and "SECTION <name> checks=N"; a section
@@ -1348,8 +1350,12 @@ func _test_economy_run() -> void:
 	var kills: int = arena.progress_run.economy_kills
 	check(kills >= 1, "real pellets made eligible regular kills (%d)" % kills)
 	var wallet: Dictionary = gp.get_wallet_view(&"scattergunner")
-	check(int(wallet.coins) >= kills and int(arena.progress_run.economy_receipt.get("coins", -1)) == int(wallet.coins),
-		"the kills are settled as Coins at once and the run receipt matches the wallet (%d)" % int(wallet.coins))
+	# CHANGED CONTRACT (Coin Rewards): kills pay no automatic Coins; the wallet
+	# holds exactly the physical pickups this run actually collected.
+	check(int(wallet.coins) == int(arena.coins.coins_credited)
+		and int(arena.progress_run.economy_receipt.get("coins", 0)) == int(wallet.coins)
+		and int(gp.get_profile().economy.units(&"scattergunner")) > 0,
+		"the kills settle Skill Point units at once; Coins only from collected pickups (%d)" % int(wallet.coins))
 	check(int(arena.ultimates.activity.direct_hit_steps) >= 1, "the activity clock saw the direct hits")
 	await physics(steps(2.1))
 	var qualified: int = arena.progress_run.qualified_seconds
@@ -1358,8 +1364,10 @@ func _test_economy_run() -> void:
 	await frames(6)
 	var coins: int = int(gp.get_wallet_view(&"scattergunner").coins)
 	var units := kills * 12 + qualified * 10
-	check(coins == kills + floori(float(qualified) / 6.0),
-		"the LOST run keeps its Coins; the result reconciles without double award (%d)" % coins)
+	# CHANGED CONTRACT (Coin Rewards): no kill / time Coins; only collected
+	# pickups (20 each) are in the wallet, never re-paid by the result.
+	check(coins == int(arena.coins.coins_credited) and coins % 20 == 0,
+		"the LOST run keeps its collected Coins only; the result reconciles without double award (%d)" % coins)
 	check(int(gp.get_wallet_view(&"scattergunner").points) == floori(float(units) / 1800.0)
 		and int(gp.get_profile().economy.units(&"scattergunner")) == units % 1800,
 		"Skill Point units of the run are exact (12 per kill, 10 per second)")

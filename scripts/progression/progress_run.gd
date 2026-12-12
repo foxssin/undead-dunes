@@ -45,10 +45,13 @@ extends RefCounted
 #   as a completion or victory. After taint, new facts are excluded permanently.
 #
 # PERMANENT ECONOMY INPUTS (scripts/economy/meta_economy_rules.gd)
+#   CHANGED CONTRACT (Coin Rewards): these inputs pay Skill Point units only;
+#   Coins come solely from the COIN ENTITLEMENTS below.
 #   record_kill(..., economy = true) marks an accepted kill as ELIGIBLE for
-#   kill currency (the Arena decides at the kill from facts frozen at spawn:
-#   regular spawn provenance, any player damage family, not a boss).
-#   record_scheduled_boss(token, economy = true) counts the boss bonus only
+#   kill Skill Point units (the Arena decides at the kill from facts frozen
+#   at spawn: regular spawn provenance, any player damage family, not a boss).
+#   record_scheduled_boss(token, economy = true) counts the boss bonus (+2
+#   points; its 100 Coins became a boss-chest entitlement) only
 #   for an EXPLICITLY eligible boss death (the Arena decides at the kill:
 #   regular spawn provenance, a player damage family, not excluded). An
 #   unattributed (hazard/debug/plain take_hit), excluded or unflagged boss
@@ -75,6 +78,43 @@ extends RefCounted
 #   claim carries no amount: the service credits its own fixed constants
 #   (MetaEconomyRules TRIAL_*). A refused or replayed claim is counted and
 #   pays nothing. The result (the actually credited amounts) is returned.
+#
+# COIN ENTITLEMENTS (Coin Rewards, docs/COIN_REWARDS.md). This run is the
+#   ONLY authority over its Coins; gameplay never names an amount.
+#   pickups   begin_coin_roll(token) admits exactly ONE drop roll per
+#             accepted kill token (record_kill first; never a boss token,
+#             never twice, never for a tainted or ended run). After a hit,
+#             issue_coin_drop(token, merge_into) creates a server-owned drop
+#             entitlement worth MetaEconomyRules.COIN_DROP_VALUE, or adds
+#             that fixed value to an outstanding entitlement (a merged ground
+#             pickup keeps ONE entitlement, so the ledger stays bounded by the
+#             ground records, MAX_COIN_DROPS). claim_coin_drop(id) consumes
+#             the entitlement BEFORE the service is asked; an unknown, already
+#             claimed or foreign id pays nothing.
+#   boss      record_scheduled_boss(token, economy = true) of an untainted run
+#             registers ONE boss-chest entitlement for that token.
+#             claim_boss_coins(token, chest_key) pays it once, only for the
+#             chest key the boss reservation used ("boss:", "hunter:" or
+#             "timed_finale:" + token); a forged key is refused WITHOUT
+#             consuming the genuine entitlement.
+#   service   every claim is delivered as KIND_COIN_CLAIM with a one-shot
+#             serial only; the service reads the fixed source / amount back
+#             through take_coin_claim(serial), so a forged payload, a replayed
+#             serial or another run's serial pays nothing.
+#   Uncollected pickups and unopened chests are simply never paid: no
+#   automatic payout at a finale, travel, result, death, Restart or Title.
+#
+# SECURED REWARD WINDOW (Coin Rewards). A secured Timed finale commits its
+#   RESULT at the end of the finale frame (finish), long before the player
+#   walks to the finale chest. finish(result, true) keeps a NARROW window
+#   open for exactly this finished run: claims_open() stays true for Coin
+#   claims only (pickups collected and the boss chest opened during the real
+#   SECURED reward walk). Nothing else is reopened: every milestone, kill,
+#   boss, time, trial or result call stays refused (state FINISHED), and the
+#   result itself is committed once, unchanged and undelayed.
+#   close_reward_window() (the Arena's real RESULT entry, Restart / Title via
+#   abandon(), a newer run or a lease boundary through the service) closes
+#   it for good; it can never be reopened.
 # Pure model: no autoload identifiers. The sink is the service callback
 #   func(run: ProgressRun, kind: StringName, payload: Dictionary) -> bool.
 # ---------------------------------------------------------------------------
@@ -86,6 +126,15 @@ const KIND_RUNTIME := &"runtime"
 const KIND_RESULT := &"result"
 const KIND_ABANDON := &"abandon"
 const KIND_TRIAL_CLAIM := &"trial_claim"
+# See COIN ENTITLEMENTS / SECURED REWARD WINDOW.
+const KIND_COIN_CLAIM := &"coin_claim"
+const KIND_REWARD_CLOSE := &"reward_close"
+const EconomyRules := preload("res://scripts/economy/meta_economy_rules.gd")
+# Outstanding pickup entitlements of one run (>= every ground record the
+# Coin ledger can hold: 128 per area x 8 areas).
+const MAX_COIN_DROPS := 1024
+# The chest keys a scheduled boss reservation uses, followed by its token.
+const BOSS_CHEST_KEY_PREFIXES: Array[String] = ["boss:", "hunter:", "timed_finale:"]
 # See TRIAL CHEST CLAIM: trial id -> [milestone key that proves the verified
 # clear, the chest key the clear reserved].
 const TRIAL_CISTERN := &"cistern_trial"
@@ -122,8 +171,25 @@ var qualified_seconds := 0
 var economy_receipt: Dictionary = {}
 # See TRIAL CHEST CLAIM: trial id -> true once claimed (or refused for good).
 var trial_claims: Dictionary = {}
+# COIN ENTITLEMENTS diagnostics (tests, inspector; never read by gameplay).
+var coin_rolls := 0
+var coin_drops_issued := 0
+var coin_claims_paid := 0
+var coin_claims_refused := 0
 var _kill_tokens: Dictionary = {}
 var _boss_tokens: Dictionary = {}
+# kill token -> false (rolled, nothing issued) / true (a drop was issued).
+var _coin_rolls: Dictionary = {}
+# drop entitlement id -> fixed value still owed (merged pickups: n x 20).
+var _coin_drops: Dictionary = {}
+var _next_coin_drop := 1
+# boss kill token -> true (owed) / false (claimed).
+var _boss_coin_tokens: Dictionary = {}
+# See SECURED REWARD WINDOW.
+var _reward_window := false
+# The ONE claim being delivered right now ({"serial", "source", "coins"}).
+var _claim_serial := 0
+var _pending_claim: Dictionary = {}
 var _sink: Callable
 
 
@@ -231,8 +297,10 @@ func record_scheduled_boss(event_token: int, economy: bool = false) -> bool:
 	# (regular spawn provenance, a player damage family, not excluded). The
 	# verified boss victory (runtime_bosses: statistics, achievements, the
 	# first-Ultimate evidence) is accepted either way; only an eligible boss
-	# also counts as an economy boss (+100 Coins, +2 points). Default false:
-	# a caller that states nothing earns no currency.
+	# also counts as an economy boss (+2 points) and, in an untainted run,
+	# owes its 100 Coins through ONE boss-chest entitlement (COIN
+	# ENTITLEMENTS). Default false: a caller that states nothing earns no
+	# currency.
 	if state != State.ACTIVE or event_token == 0 or not _kill_tokens.has(event_token) or _boss_tokens.has(event_token) \
 			or runtime_bosses >= ProgressMetrics.MAX_RUN_BOSSES:
 		rejected_calls += 1
@@ -241,6 +309,9 @@ func record_scheduled_boss(event_token: int, economy: bool = false) -> bool:
 	runtime_bosses += 1
 	if economy:
 		economy_bosses = mini(economy_bosses + 1, ProgressMetrics.MAX_RUN_BOSSES)
+		# COIN ENTITLEMENTS: the boss Coins now live in this boss's chest.
+		if eligible:
+			_boss_coin_tokens[event_token] = true
 	_publish_runtime()
 	return true
 
@@ -302,6 +373,152 @@ func claim_trial_reward(trial: StringName, chest_key: String) -> Dictionary:
 		"reason": &""}
 
 
+# ------------------------------------------------------ coin entitlements --
+
+func claims_open() -> bool:
+	# Coin claims are accepted while ACTIVE, or FINISHED with the secured
+	# reward window still open (see SECURED REWARD WINDOW). Never tainted.
+	return eligible and (state == State.ACTIVE or (state == State.FINISHED and _reward_window))
+
+
+func has_reward_window() -> bool:
+	return _reward_window and state == State.FINISHED
+
+
+func begin_coin_roll(event_token: int) -> bool:
+	# See COIN ENTITLEMENTS: admits the ONE drop roll of an accepted kill.
+	# The caller (the Arena's Coin controller) rolls only after `true`.
+	if state != State.ACTIVE or not eligible or event_token == 0 or not _kill_tokens.has(event_token) \
+			or _coin_rolls.has(event_token) or _boss_tokens.has(event_token):
+		rejected_calls += 1
+		return false
+	_coin_rolls[event_token] = false
+	coin_rolls += 1
+	return true
+
+
+func issue_coin_drop(event_token: int, merge_into: int = 0) -> int:
+	# After a winning roll of THIS token: a NEW entitlement worth the fixed
+	# drop value (merge_into = 0), or the same fixed value added to the
+	# outstanding entitlement `merge_into` (the ground pickup it merged into).
+	# Returns the entitlement id now owing the value, or 0 (refused: nothing
+	# is owed). Once per rolled token.
+	if state != State.ACTIVE or not eligible or not _coin_rolls.has(event_token) or bool(_coin_rolls[event_token]):
+		rejected_calls += 1
+		return 0
+	var id := merge_into
+	if merge_into != 0:
+		if not _coin_drops.has(merge_into):
+			rejected_calls += 1
+			return 0
+		_coin_drops[merge_into] = mini(int(_coin_drops[merge_into]) + EconomyRules.COIN_DROP_VALUE,
+			EconomyRules.MAX_PICKUP_CLAIM)
+	else:
+		if _coin_drops.size() >= MAX_COIN_DROPS:
+			rejected_calls += 1
+			return 0
+		id = _next_coin_drop
+		_next_coin_drop += 1
+		_coin_drops[id] = EconomyRules.COIN_DROP_VALUE
+	_coin_rolls[event_token] = true
+	coin_drops_issued += 1
+	return id
+
+
+func coin_drop_value(drop_id: int) -> int:
+	# What an outstanding pickup entitlement still owes (0 = none).
+	return int(_coin_drops.get(drop_id, 0))
+
+
+func outstanding_coin_drops() -> int:
+	return _coin_drops.size()
+
+
+func has_boss_coin_entitlement(event_token: int) -> bool:
+	# True while the boss-chest Coins of this token are owed (not claimed).
+	return bool(_boss_coin_tokens.get(event_token, false))
+
+
+static func is_boss_chest_key(event_token: int, chest_key: String) -> bool:
+	# The authoritative chest identities of one scheduled boss kill.
+	if event_token == 0:
+		return false
+	for prefix in BOSS_CHEST_KEY_PREFIXES:
+		if chest_key == prefix + str(event_token):
+			return true
+	return false
+
+
+func claim_coin_drop(drop_id: int) -> Dictionary:
+	# A physical Coin pickup the player actually collected. {"ok", "coins",
+	# "reason"} with the amount ACTUALLY credited.
+	var refused := {"ok": false, "coins": 0, "reason": &"closed"}
+	if not claims_open():
+		return _refuse_coin_claim(refused)
+	if drop_id <= 0 or not _coin_drops.has(drop_id):
+		refused.reason = &"unknown"
+		return _refuse_coin_claim(refused)
+	var value := int(_coin_drops[drop_id])
+	# Consumed BEFORE the service runs: a re-entrant or replayed claim of this
+	# id finds nothing, even if this one is refused below.
+	_coin_drops.erase(drop_id)
+	return _deliver_coin_claim(EconomyRules.CLAIM_PICKUP, value)
+
+
+func claim_boss_coins(event_token: int, chest_key: String) -> Dictionary:
+	# The boss chest's Coins (see COIN ENTITLEMENTS). {"ok", "coins", "reason"}.
+	var refused := {"ok": false, "coins": 0, "reason": &"closed"}
+	if not claims_open():
+		return _refuse_coin_claim(refused)
+	if not _boss_coin_tokens.has(event_token) or not is_boss_chest_key(event_token, chest_key):
+		# A forged token or chest identity never burns the genuine entitlement.
+		refused.reason = &"unverified"
+		return _refuse_coin_claim(refused)
+	if not bool(_boss_coin_tokens[event_token]):
+		refused.reason = &"claimed"
+		return _refuse_coin_claim(refused)
+	_boss_coin_tokens[event_token] = false
+	return _deliver_coin_claim(EconomyRules.CLAIM_BOSS_CHEST, EconomyRules.BOSS_CHEST_COINS)
+
+
+func take_coin_claim(serial: int) -> Dictionary:
+	# The service's ONE read of the claim being delivered: {"source", "coins"}
+	# for the current serial, consumed on read; {} for anything else.
+	if _pending_claim.is_empty() or serial <= 0 or int(_pending_claim.get("serial", 0)) != serial:
+		return {}
+	var claim := {"source": _pending_claim.source, "coins": int(_pending_claim.coins)}
+	_pending_claim = {}
+	return claim
+
+
+func close_reward_window() -> bool:
+	# See SECURED REWARD WINDOW. Idempotent; true only for the call that closed it.
+	if not _reward_window:
+		return false
+	_reward_window = false
+	_deliver(KIND_REWARD_CLOSE, {})
+	return true
+
+
+func _deliver_coin_claim(source: StringName, coins: int) -> Dictionary:
+	_claim_serial += 1
+	_pending_claim = {"serial": _claim_serial, "source": source, "coins": coins}
+	var payload := {"claim": _claim_serial, "result": {}}
+	var accepted := _deliver(KIND_COIN_CLAIM, payload)
+	_pending_claim = {}
+	if not accepted:
+		return _refuse_coin_claim({"ok": false, "coins": 0, "reason": &"refused"})
+	var credited: Dictionary = payload.get("result", {})
+	coin_claims_paid += 1
+	return {"ok": true, "coins": int(credited.get("coins", 0)), "reason": &""}
+
+
+func _refuse_coin_claim(refused: Dictionary) -> Dictionary:
+	rejected_calls += 1
+	coin_claims_refused += 1
+	return refused
+
+
 func economy_facts() -> Dictionary:
 	# The run's CUMULATIVE economy inputs (see PERMANENT ECONOMY INPUTS).
 	# Economy bosses only from this run's token-verified
@@ -324,11 +541,16 @@ func get_kills(enemy_id: StringName) -> int:
 	return int(kills_by_enemy.get(String(enemy_id), 0))
 
 
-func finish(result: Dictionary) -> bool:
+func finish(result: Dictionary, reward_window: bool = false) -> bool:
 	# result: "victory", "survival_requirement_met", "elapsed", "kills",
 	# "bosses_defeated" (see ProgressMetrics.apply_run_result). The frozen
 	# run facts and the kill tally are added here, so a caller cannot change
 	# them at the end.
+	# `reward_window`: the secured Timed finale keeps Coin claims open after
+	# this result (see SECURED REWARD WINDOW); every other caller passes
+	# false. The flag is set BEFORE delivery so the service registers the
+	# window while it commits the result, and dropped again if the service
+	# refuses the result (a stale run never keeps a window).
 	if state != State.ACTIVE:
 		rejected_calls += 1
 		return false
@@ -336,6 +558,7 @@ func finish(result: Dictionary) -> bool:
 	if not eligible:
 		_deliver(KIND_ABANDON, {})
 		return false
+	_reward_window = reward_window
 	var payload := result.duplicate()
 	payload["character_id"] = character_id
 	payload["mode"] = mode
@@ -348,13 +571,19 @@ func finish(result: Dictionary) -> bool:
 	payload["elapsed"] = maxi(runtime_seconds, ProgressMetrics._bounded_seconds(result.get("elapsed", 0)))
 	# Cumulative economy facts: the service settles only the missing delta.
 	payload.merge(economy_facts(), true)
-	return _deliver(KIND_RESULT, payload)
+	var accepted := _deliver(KIND_RESULT, payload)
+	if not accepted:
+		_reward_window = false
+	return accepted
 
 
 func abandon() -> bool:
 	# Restart / Title / exit: earned economy facts are settled (a loss or an
 	# abandonment keeps what was earned); nothing counts as a completion.
+	# A FINISHED run's open reward window closes here (Restart / Title from
+	# the secured reward walk); it is still not an abandonment.
 	if state != State.ACTIVE:
+		close_reward_window()
 		return false
 	state = State.ABANDONED
 	_deliver(KIND_ABANDON, economy_facts() if eligible else {})
@@ -369,13 +598,16 @@ func snapshot() -> Dictionary:
 		"runtime_bosses": runtime_bosses, "runtime_seconds": runtime_seconds,
 		"economy_kills": economy_kills, "economy_bosses": economy_bosses, "qualified_seconds": qualified_seconds,
 		"economy_receipt": economy_receipt.duplicate(), "trial_claims": trial_claims.keys(),
-		"committed_facts": committed_facts, "rejected_calls": rejected_calls}
+		"committed_facts": committed_facts, "rejected_calls": rejected_calls,
+		"coin_rolls": coin_rolls, "coin_drops_issued": coin_drops_issued, "coin_drops_outstanding": _coin_drops.size(),
+		"coin_claims_paid": coin_claims_paid, "coin_claims_refused": coin_claims_refused,
+		"boss_coin_entitlements": _boss_coin_tokens.size(), "reward_window": has_reward_window()}
 
 
 func _deliver(kind: StringName, payload: Dictionary) -> bool:
 	if not _sink.is_valid():
 		return false
 	var accepted := bool(_sink.call(self, kind, payload))
-	if accepted and kind != KIND_ABANDON:
+	if accepted and kind != KIND_ABANDON and kind != KIND_REWARD_CLOSE:
 		committed_facts += 1
 	return accepted

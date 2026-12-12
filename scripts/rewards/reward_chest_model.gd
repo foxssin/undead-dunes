@@ -89,6 +89,21 @@ extends RefCounted
 #   RunState.grant_bonus_level(source, insight_eligible). RunState accepts the
 #   Insight flag only for its own INSIGHT_CHOICE_SOURCES (fail closed).
 #
+# BOSS COIN CLAIM (Coin Rewards, docs/COIN_REWARDS.md): a scheduled boss
+# producer (generic / Survive 15 midboss, the Endless hunter, both secured
+# finales) may attach "boss_coins": the int event token of that boss kill,
+# passed ONLY when the run holds a currency-eligible boss entitlement for it.
+# It carries NO amount. It is kept beside the reward snapshot (record
+# "coin_claims": [{"token", "key"}] with the producer's own reservation key,
+# so a merge into another chest keeps every original claim identity and
+# token) and handed out by the FIRST payout of that chest, removed from the
+# record in the same step, before any effect. The controller then asks the
+# run (ProgressRun.claim_boss_coins), which verifies token + key and pays the
+# fixed 100 Coins once. A boss Coin claim is a benefit of its own: a chest
+# that owes only Coins (a boss whose Cure roll failed, a finale with no
+# Cure) is valid. A non-int, negative or otherwise malformed value REFUSES
+# the reservation; 0 / null means "none owed".
+#
 # OWED BLESSING (Abandoned Caravan patch)
 #   A reservation may also owe ONE temporary blessing ("blessing": a shared,
 #   read-only BlessingDefinition with a real effect). It is kept beside the
@@ -122,6 +137,8 @@ var _records: Array[Dictionary] = []
 var legacy_slots_dropped: int = 0
 # Trial claims handed out by a payout (see TRIAL CLAIM).
 var trial_claims_paid: int = 0
+# Boss Coin claims handed out by a payout (see BOSS COIN CLAIM).
+var coin_claims_paid: int = 0
 var _key_ring: Array[String] = []
 var _next_id: int = 1
 
@@ -170,6 +187,29 @@ static func sanitize_trial(raw: Dictionary) -> Variant:
 	return value
 
 
+static func sanitize_boss_coins(raw: Dictionary) -> Variant:
+	# See BOSS COIN CLAIM: null = none, an int token > 0 = owed, false = REFUSE.
+	if not raw.has("boss_coins") or raw.get("boss_coins") == null:
+		return null
+	var value: Variant = raw.get("boss_coins")
+	if not (value is int):
+		return false
+	if int(value) == 0:
+		return null
+	if int(value) < 0:
+		return false
+	return int(value)
+
+
+static func is_benefitless(raw: Dictionary) -> bool:
+	# Well-formed but without a level or Cure (a currency-only reservation).
+	var levels_value: Variant = raw.get("levels", 0)
+	var cures_value: Variant = raw.get("cures", 0)
+	var slot_value: Variant = raw.get("cure_slot", false)
+	return levels_value is int and cures_value is int and slot_value is bool and int(levels_value) == 0 \
+		and int(cures_value) == 0
+
+
 static func sanitize_provenance(raw: Dictionary, levels: int) -> Variant:
 	# See LEVEL PROVENANCE: [] for no levels, one run for `levels` levels, or
 	# null (REFUSE the reservation) for a malformed flag/source.
@@ -210,11 +250,15 @@ func reserve(key: String, source: StringName, area: StringName, origin: Vector3,
 	# Returns the id of the chest that now OWES this reward (a new one, or the
 	# merge target at the per-area bound), or 0 when refused.
 	var reward := sanitize_reward(raw_reward)
+	var coin_token: Variant = sanitize_boss_coins(raw_reward)
+	if reward.is_empty() and coin_token is int and is_benefitless(raw_reward):
+		# BOSS COIN CLAIM: the owed Coins alone make the chest worth opening.
+		reward = {"levels": 0, "cures": 0, "cure_slot": false, "cure_sources": {}}
 	var provenance: Variant = sanitize_provenance(raw_reward, int(reward.get("levels", 0)))
 	var blessing: Variant = sanitize_blessing(raw_reward)
 	var trial: Variant = sanitize_trial(raw_reward)
 	if key.is_empty() or area == &"" or reward.is_empty() or provenance == null or not origin.is_finite() \
-			or has_key(key) or (blessing is bool) or (trial is bool):
+			or has_key(key) or (blessing is bool) or (trial is bool) or (coin_token is bool):
 		refused_count += 1
 		return 0
 	if raw_reward.get("cure_slot", false) == true:
@@ -222,6 +266,9 @@ func reserve(key: String, source: StringName, area: StringName, origin: Vector3,
 	var claims: Array = []
 	if trial != null:
 		claims.append({"trial": trial, "key": key})
+	var coin_claims: Array = []
+	if coin_token is int:
+		coin_claims.append({"token": int(coin_token), "key": key})
 	var area_live := live_count(area)
 	if area_live >= MAX_LIVE_PER_AREA:
 		var target := _oldest_live(area, blessing != null)
@@ -235,6 +282,10 @@ func reserve(key: String, source: StringName, area: StringName, origin: Vector3,
 		var owed_claims: Array = target.get("trial_claims", [])
 		owed_claims.append_array(claims)
 		target["trial_claims"] = owed_claims
+		# BOSS COIN CLAIM: every original identity survives the merge.
+		var owed_coins: Array = target.get("coin_claims", [])
+		owed_coins.append_array(coin_claims)
+		target["coin_claims"] = owed_coins
 		_remember(key)
 		merged_count += 1
 		return int(target.id)
@@ -246,7 +297,7 @@ func reserve(key: String, source: StringName, area: StringName, origin: Vector3,
 	_records.append({"id": id, "key": key, "source": source, "area": area, "origin": origin,
 		"point": null, "state": State.PENDING, "reward": reward, "attempts": 0, "cycles": 0,
 		"wait": 0.0, "relaxed": false, "level_provenance": provenance, "blessing": blessing,
-		"trial_claims": claims})
+		"trial_claims": claims, "coin_claims": coin_claims})
 	_remember(key)
 	reserved_count += 1
 	return id
@@ -358,6 +409,11 @@ func begin_open(id: int) -> Dictionary:
 	payout["trial_claims"] = claims.duplicate(true)
 	trial_claims_paid += claims.size()
 	record["trial_claims"] = []
+	# BOSS COIN CLAIM: likewise handed out once and removed in the same step.
+	var coin_claims: Array = record.get("coin_claims", [])
+	payout["coin_claims"] = coin_claims.duplicate(true)
+	coin_claims_paid += coin_claims.size()
+	record["coin_claims"] = []
 	var budget := PAYOUT_CURES
 	for source: StringName in CureEconomyModel.SOURCES:
 		if budget <= 0:
@@ -411,17 +467,25 @@ func snapshot() -> Dictionary:
 			"reward": (record.reward as Dictionary).duplicate(true),
 			"level_provenance": (record.get("level_provenance", []) as Array).duplicate(true),
 			"blessing": owed_blessing.id if owed_blessing != null else &"",
-			"trial_claims": (record.get("trial_claims", []) as Array).duplicate(true)})
+			"trial_claims": (record.get("trial_claims", []) as Array).duplicate(true),
+			"coin_claims": (record.get("coin_claims", []) as Array).duplicate(true)})
 	return {"records": rows, "reserved": reserved_count, "refused": refused_count, "merged": merged_count,
 		"opened": opened_count, "payouts": payout_count, "open_refusals": open_refusals,
 		"key_history": _key_ring.size(), "owed": owed_totals(), "blessings_paid": blessings_paid,
-		"legacy_slots_dropped": legacy_slots_dropped, "trial_claims_paid": trial_claims_paid}
+		"legacy_slots_dropped": legacy_slots_dropped, "trial_claims_paid": trial_claims_paid,
+		"coin_claims_paid": coin_claims_paid}
 
 
 func trial_claims_of(id: int) -> Array:
 	# A deep copy of the trial claims a chest still owes (tests, inspector).
 	var record := get_record(id)
 	return (record.get("trial_claims", []) as Array).duplicate(true) if not record.is_empty() else []
+
+
+func coin_claims_of(id: int) -> Array:
+	# A deep copy of the boss Coin claims a chest still owes (label, tests).
+	var record := get_record(id)
+	return (record.get("coin_claims", []) as Array).duplicate(true) if not record.is_empty() else []
 
 
 # --------------------------------------------------------------- internals --

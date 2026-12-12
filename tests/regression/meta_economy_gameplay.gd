@@ -4,6 +4,14 @@ extends SceneTree
 # META ECONOMY GAMEPLAY: the permanent economy through REAL composed arenas
 # (Economy & Mastery Migration package, docs/META_ECONOMY.md). Headless.
 #
+#   CHANGED CONTRACT (Coin Rewards, docs/COIN_REWARDS.md): no kill, time or
+#               boss kill pays Coins automatically any more. Below, every
+#               former "+1 Coin per kill" is "one Coin ROLL per eligible
+#               kill, no automatic Coin" (the 12 point units are unchanged),
+#               the boss's +100 is "owed by its chest" (opened and paid in
+#               tests/regression/coin_rewards_gameplay.gd), and the lifecycle
+#               is asserted on the kill point units. Check counts and section
+#               minimums are unchanged.
 #   families    every accepted player damage family (direct projectile and
 #               melee, primary / inherited bleed, impact, powder blast,
 #               shrapnel, blood trail, Ultimate, Ultimate burn, Ultimate
@@ -214,29 +222,41 @@ func coins() -> int:
 	return int(gp.get_wallet_view(&"gunslinger").coins)
 
 
+func units() -> int:
+	# The Gunslinger's Skill Point progress in 1/1800 units (points included).
+	return int(gp.get_wallet_view(&"gunslinger").points) * 1800 + int(gp.get_profile().economy.units(&"gunslinger"))
+
+
 # ------------------------------------------------------------- families --
 
 func _test_families() -> void:
 	fresh_lease()
 	var arena: Node = await new_arena(GUNSLINGER)
 	var offset := 0
+	# CHANGED CONTRACT (Coin Rewards, docs/COIN_REWARDS.md): an eligible kill
+	# pays NO automatic Coin any more; it rolls ONCE for a physical pickup
+	# (left uncollected 6 m away here) and still earns its 12 point units.
 	for kind: int in FAMILIES:
 		var victim := spawn(arena, WALKER, Vector3(6.0 + float(offset % 4), 0.0, -4.0 + floorf(float(offset) / 4.0) * 2.0))
 		offset += 1
 		var before_coins := coins()
 		var before_kills: int = arena.kill_count
+		var before_rolls: int = arena.coins.rolls
 		var killed: bool = victim != null and bool(victim.take_attributed_hit(1.0e6, kind))
 		await physics(1)
-		check(killed and int(arena.kill_count) == before_kills + 1 and coins() == before_coins + 1,
-			"damage family %d: one accepted kill earns exactly one Coin" % kind)
+		check(killed and int(arena.kill_count) == before_kills + 1 and coins() == before_coins
+			and int(arena.coins.rolls) == before_rolls + 1,
+			"damage family %d: one accepted kill rolls one Coin drop and pays no automatic Coin" % kind)
 	var stamped := spawn(arena, WALKER, Vector3(-6.0, 0.0, 0.0))
 	check(stamped != null and StringName(stamped.get_meta(DamageSource.PROVENANCE_META, &"")) == DamageSource.PROVENANCE_REGULAR,
 		"the SpawnDirector stamps regular provenance at spawn")
 	var before := coins()
 	var kills_before: int = arena.kill_count
+	var rolls_before: int = arena.coins.rolls
 	stamped.take_hit(1.0e6)
 	await physics(1)
-	check(int(arena.kill_count) == kills_before + 1 and coins() == before, "an unattributed death counts as a kill but earns no Coin")
+	check(int(arena.kill_count) == kills_before + 1 and coins() == before and int(arena.coins.rolls) == rolls_before,
+		"an unattributed death counts as a kill but earns no Coin (no roll)")
 	for provenance: StringName in [DamageSource.PROVENANCE_SUMMONED, DamageSource.PROVENANCE_OPTIONAL_BOSS,
 			DamageSource.PROVENANCE_DEBUG]:
 		var excluded := spawn(arena, WALKER, Vector3(-6.0, 0.0, 3.0), {"provenance": provenance})
@@ -244,18 +264,21 @@ func _test_families() -> void:
 			"%s provenance is stamped at spawn" % provenance)
 		before = coins()
 		kills_before = arena.kill_count
+		rolls_before = arena.coins.rolls
 		excluded.take_attributed_hit(1.0e6, DamageSource.PROJECTILE)
 		await physics(1)
-		check(int(arena.kill_count) == kills_before + 1 and coins() == before,
-			"a %s kill still counts but earns no kill currency" % provenance)
+		check(int(arena.kill_count) == kills_before + 1 and coins() == before and int(arena.coins.rolls) == rolls_before,
+			"a %s kill still counts but earns no kill currency (no roll)" % provenance)
 	var twice := spawn(arena, WALKER, Vector3(-6.0, 0.0, -3.0))
 	before = coins()
+	rolls_before = arena.coins.rolls
 	twice.take_attributed_hit(1.0e6, DamageSource.PROJECTILE)
 	arena.on_enemy_defeated(twice)
 	if is_instance_valid(twice):
 		twice.emit_signal(&"defeated", twice)
 	await physics(1)
-	check(coins() == before + 1, "a replayed death (direct call and duplicate signal) is paid once")
+	check(coins() == before and int(arena.coins.rolls) == rolls_before + 1,
+		"a replayed death (direct call and duplicate signal) rolls once and pays no automatic Coin")
 	check(int(arena.progress_run.economy_kills) == FAMILIES.size() + 1, "the run tallied exactly the eligible kills")
 	check(int(gp.get_wallet_view(&"gunslinger").points) == 0
 		and int(gp.get_profile().economy.units(&"gunslinger")) == (FAMILIES.size() + 1) * 12,
@@ -278,7 +301,10 @@ func _test_boss() -> void:
 	var before_kills: int = arena.progress_run.economy_kills
 	await _kill_boss(boss, DamageSource.PROJECTILE)
 	check(int(arena.progress_run.runtime_bosses) == 1, "the boss victory is verified once")
-	check(coins() == before_coins + 100, "the boss pays exactly the +100 bonus (%d)" % (coins() - before_coins))
+	# CHANGED CONTRACT (Coin Rewards): the +100 boss Coins are no longer paid
+	# at the kill; the boss's reward chest owes them (opened in coin_rewards_*).
+	check(coins() == before_coins and _chest_coin_claims(arena) == 1,
+		"the boss pays no automatic Coins; its chest owes exactly one 100-Coin claim (%d)" % (coins() - before_coins))
 	check(int(arena.progress_run.economy_kills) == before_kills, "the boss kill earns no extra kill Coin")
 	check(int(gp.get_wallet_view(&"gunslinger").points) == 2, "the boss adds +2 Skill Points to the played character")
 	# CHANGED CONTRACT (skill trees, package 2a): the P1 bridge is retired; the
@@ -289,19 +315,23 @@ func _test_boss() -> void:
 	# Other ELIGIBLE player families (status, Ultimate) pay the same bonus once.
 	for kind: int in [DamageSource.PRIMARY_BLEED, DamageSource.ULTIMATE]:
 		var paid: Dictionary = await _boss_scenario(kind, false)
-		check(bool(paid.spawned) and int(paid.bosses) == 1 and int(paid.economy_bosses) == 1 and int(paid.coins) == 100
-			and int(paid.points) == 2 and int(paid.kill_coins) == 0,
-			"damage family %d: a real scheduled boss pays +100 / +2 exactly once (%d Coins)" % [kind, int(paid.coins)])
+		check(bool(paid.spawned) and int(paid.bosses) == 1 and int(paid.economy_bosses) == 1 and int(paid.coins) == 0
+			and int(paid.chest_claims) == 1 and int(paid.points) == 2 and int(paid.kill_coins) == 0,
+			"damage family %d: a real scheduled boss pays +2 once and owes its 100 Coins in its chest (%d Coins at the kill)"
+				% [kind, int(paid.coins)])
 	# UNATTRIBUTED and EXCLUDED boss deaths: still a verified boss victory
 	# (statistics, first-Ultimate evidence, unchanged policy) but NO currency.
 	var unattributed: Dictionary = await _boss_scenario(DamageSource.NONE, false)
 	check(bool(unattributed.spawned) and int(unattributed.bosses) == 1 and int(unattributed.economy_bosses) == 0,
 		"an unattributed boss death is a verified boss victory but no economy boss")
-	check(int(unattributed.coins) == 0 and int(unattributed.points) == 0 and int(unattributed.kill_coins) == 0,
-		"an unattributed boss death earns no Coins and no points (%d / %d)" % [int(unattributed.coins), int(unattributed.points)])
+	check(int(unattributed.coins) == 0 and int(unattributed.points) == 0 and int(unattributed.kill_coins) == 0
+		and int(unattributed.chest_claims) == 0,
+		"an unattributed boss death earns no Coins, no points and no chest Coin claim (%d / %d)"
+			% [int(unattributed.coins), int(unattributed.points)])
 	var excluded: Dictionary = await _boss_scenario(DamageSource.PROJECTILE, true)
 	check(bool(excluded.spawned) and int(excluded.bosses) == 1 and int(excluded.economy_bosses) == 0
-		and int(excluded.coins) == 0 and int(excluded.points) == 0, "a debug-excluded boss killed by a projectile pays nothing")
+		and int(excluded.coins) == 0 and int(excluded.points) == 0 and int(excluded.chest_claims) == 0,
+		"a debug-excluded boss killed by a projectile pays nothing (no chest Coin claim)")
 
 
 func _scheduled_boss(arena: Node) -> Node3D:
@@ -332,7 +362,8 @@ func _boss_scenario(kind: int, exclude: bool) -> Dictionary:
 	# run's boss facts and the currency it earned.
 	fresh_lease()
 	var arena: Node = await new_arena(GUNSLINGER)
-	var result := {"spawned": false, "bosses": 0, "economy_bosses": 0, "coins": 0, "points": 0, "kill_coins": 0}
+	var result := {"spawned": false, "bosses": 0, "economy_bosses": 0, "coins": 0, "points": 0, "kill_coins": 0,
+		"chest_claims": 0}
 	var boss: Node3D = await _scheduled_boss(arena)
 	if boss == null:
 		return result
@@ -347,7 +378,16 @@ func _boss_scenario(kind: int, exclude: bool) -> Dictionary:
 	result.coins = coins() - before_coins
 	result.points = int(gp.get_wallet_view(&"gunslinger").points)
 	result.kill_coins = int(arena.progress_run.economy_kills) - before_kills
+	result.chest_claims = _chest_coin_claims(arena)
 	return result
+
+
+func _chest_coin_claims(arena: Node) -> int:
+	# Boss Coin claims owed by every reward chest of the run (Coin Rewards).
+	var total := 0
+	for record: Dictionary in arena.reward_chests.model.records():
+		total += arena.reward_chests.model.coin_claims_of(int(record.id)).size()
+	return total
 
 
 # ----------------------------------------------------------------- input --
@@ -371,9 +411,14 @@ func _test_input() -> void:
 	check(int(arena.player.input_activity_steps) >= steps(3.0), "every held-fire step is real input (no fresh key-down needed)")
 	check(int(run.economy_kills) >= 1, "real held fire made eligible kills (%d)" % int(run.economy_kills))
 	check(int(run.qualified_seconds) >= 3, "held fire on regular enemies qualifies time (%d s)" % int(run.qualified_seconds))
-	var expected_coins := int(run.economy_kills) + floori(float(run.qualified_seconds) / 6.0)
+	# CHANGED CONTRACT (Coin Rewards): kills and qualified seconds settle
+	# Skill Point units exactly; the wallet holds only collected pickups.
+	var expected_coins: int = arena.coins.coins_credited
+	var expected_units := int(run.economy_kills) * 12 + int(run.qualified_seconds) * 10
 	check(int(gp.get_wallet_view(&"scattergunner").coins) == expected_coins
-		and int(run.economy_receipt.coins) == expected_coins, "live checkpoints settled exactly (%d Coins)" % expected_coins)
+		and int(run.economy_receipt.coins) == expected_coins
+		and int(gp.get_wallet_view(&"scattergunner").points) * 1800 + int(gp.get_profile().economy.units(&"scattergunner"))
+			== expected_units, "live checkpoints settled exactly (%d units, %d collected Coins)" % [expected_units, expected_coins])
 	var settled: int = gp.economy_settlements - settlements_before
 	check(settled >= 1 and settled <= int(run.runtime_kills) + int(run.qualified_seconds) + 2,
 		"settlement work is bounded by the accepted facts (%d)" % settled)
@@ -384,41 +429,44 @@ func _test_input() -> void:
 # ------------------------------------------------------------- lifecycle --
 
 func _test_lifecycle() -> void:
+	# CHANGED CONTRACT (Coin Rewards): the lifecycle is asserted on the kill
+	# Skill Point units (12 each; formerly also one Coin each). No kill pays a
+	# Coin; the drops of these kills fall 6 m away and stay uncollected.
 	fresh_lease()
 	var arena: Node = await new_arena(GUNSLINGER)
 	for index in range(9):
 		var victim := spawn(arena, WALKER, Vector3(6.0, 0.0, -4.0 + float(index)))
 		victim.take_attributed_hit(1.0e6, DamageSource.POWDER_BLAST)
 	await physics(2)
-	check(coins() == 9, "nine live kills are checkpointed at once")
+	check(units() == 108 and coins() == 0, "nine live kills are checkpointed at once (108 units, no Coin)")
 	await create_timer(2.6, true, false, true).timeout
 	check(store.writes > 0, "the runtime checkpoint cadence saved the wallet (no per-frame write)")
 	arena.finish_run(false, &"hit")
 	await frames(6)
 	var details: Dictionary = arena.get_result_details().economy
-	check(int(details.coins) == 9 and int(details.coins_total) == 9 and int(details.points) == 0 and bool(details.eligible),
+	check(int(details.coins) == 0 and int(details.coins_total) == 0 and int(details.points) == 0 and bool(details.eligible),
 		"the result readout shows the receipt and the totals")
-	check(not arena.progress_run.finish({"victory": true}) and coins() == 9, "a second result pays nothing")
+	check(not arena.progress_run.finish({"victory": true}) and units() == 108 and coins() == 0, "a second result pays nothing")
 	arena.toggle_pause()
 	paused = false
 	change_scene_to_file(TITLE_SCENE)
 	await frames(8)
-	check(coins() == 9, "Title after the result adds nothing")
+	check(units() == 108 and coins() == 0, "Title after the result adds nothing")
 	# Reload the same store through a new lease: the wallet matches the receipt.
 	gp.end_debug_lease()
 	gp.begin_debug_lease({"store": store})
-	check(coins() == 9 and int(gp.get_profile().economy.units(&"gunslinger")) == 108, "the reloaded wallet matches (9 Coins, 108 units)")
-	# Abandon mid-run (Restart): checkpointed Coins stay, nothing doubles.
+	check(coins() == 0 and units() == 108, "the reloaded wallet matches (0 Coins, 108 units)")
+	# Abandon mid-run (Restart): checkpointed units stay, nothing doubles.
 	var second: Node = await new_arena(GUNSLINGER)
 	for index in range(4):
 		var victim := spawn(second, WALKER, Vector3(6.0, 0.0, float(index)))
 		victim.take_attributed_hit(1.0e6, DamageSource.ULTIMATE)
 	await physics(2)
-	check(coins() == 13, "four Ultimate kills add four Coins")
+	check(units() == 156 and coins() == 0, "four Ultimate kills add 48 units and no Coin")
 	second.toggle_pause()
 	second.leave_paused_run(true)
 	await frames(8)
-	check(coins() == 13, "Restart (abandonment) keeps the four and adds nothing")
+	check(units() == 156 and coins() == 0, "Restart (abandonment) keeps the four and adds nothing")
 	var third: Node = current_scene
 	check(third != second and third.progress_run != null and int(third.progress_run.economy_kills) == 0,
 		"the restarted arena runs a fresh ProgressRun")
@@ -428,7 +476,7 @@ func _test_lifecycle() -> void:
 	await physics(2)
 	third.finish_run(false, &"hit")
 	await frames(6)
-	check(coins() == 14 and int(third.get_result_details().economy.coins) == 1, "a LOST run keeps its Coin")
+	check(units() == 168 and int(third.get_result_details().economy.coins) == 0, "a LOST run keeps its kill units")
 	third.toggle_pause()
 	paused = false
 	# A debug fixture run (tainted) earns nothing at all.
@@ -441,7 +489,8 @@ func _test_lifecycle() -> void:
 	await physics(2)
 	debug_arena.finish_run(false, &"hit")
 	await frames(6)
-	check(coins() == 14, "debug fixture kills earn nothing")
+	check(units() == 168 and coins() == 0 and int(debug_arena.coins.rolls) == 0,
+		"debug fixture kills earn nothing (no units, no Coin roll)")
 	check(not bool(debug_arena.get_result_details().economy.eligible), "its result says no Coins are earned")
 	debug_arena.toggle_pause()
 	paused = false

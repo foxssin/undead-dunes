@@ -3794,6 +3794,22 @@ msgstr "Cistern cleared! A reward chest appeared beside you."
 msgid "Including the Cistern chest: +{coins} Coins, +{points} Skill Points"
 msgstr "Including the Cistern chest: +{coins} Coins, +{points} Skill Points"
 
+#. Coin Rewards: the reveal card of the Coins a boss chest actually paid.
+msgid "Boss Spoils"
+msgstr "Boss Spoils"
+
+#. Coin Rewards: Coins actually credited (boss chest reveal card and toast).
+msgid "+{coins} Coins"
+msgstr "+{coins} Coins"
+
+#. Coin Rewards: the boss Coins a reward chest still owes (chest label line).
+msgid "{coins} Coins"
+msgstr "{coins} Coins"
+
+#. Coin Rewards: result screen, the opened boss chests' share of the Coins.
+msgid "Including boss chests: +{coins} Coins"
+msgstr "Including boss chests: +{coins} Coins"
+
 #. Oasis card: one ordinary bonus level (stable id fresh_insight).
 msgid "FRESH INSPIRATION"
 msgstr "FRESH INSPIRATION"

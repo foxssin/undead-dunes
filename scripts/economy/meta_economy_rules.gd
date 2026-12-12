@@ -2,27 +2,42 @@ extends RefCounted
 
 # ---------------------------------------------------------------------------
 # MetaEconomyRules: the APPROVED permanent reward rates (Economy & Mastery
-# Migration package, docs/META_ECONOMY.md) and the idempotent settlement of a
+# Migration package, docs/META_ECONOMY.md; Coin sources changed by the Coin
+# Rewards package, docs/COIN_REWARDS.md) and the idempotent settlement of a
 # run's cumulative facts into ONE profile's economy section. Pure, preloaded,
 # no autoload identifiers; GameProgress is the only production caller.
 #
-# RATES (no per-run cap, no diminishing Endless reward)
-#   Coins (GLOBAL wallet, summed over every character)
-#     1 per eligible regular enemy kill
-#     10 per qualified combat minute = 1 per COIN_SECONDS (6) qualified
-#        seconds; the 0..5 second remainder carries across runs
-#     100 per verified regular scheduled boss victory (the boss kill itself
-#        earns no kill Coin: the bonus replaces it)
-#   Skill Points (the run's FROZEN character only), exact in 1/1800 points:
+# COINS (GLOBAL wallet, summed over every character) - CHANGED CONTRACT
+# (Coin Rewards). Coins are NEVER paid automatically for kills, time or a
+# boss kill any more. They come ONLY from three explicit, verified claims:
+#   coin pickup   a PHYSICAL ground Coin the player actually collected. An
+#                 eligible regular kill rolls COIN_DROP_PERCENT (5 %) once;
+#                 a hit drops ONE Coin pickup worth COIN_DROP_VALUE (20), so
+#                 the mean stays 1 Coin per eligible kill, but only real
+#                 collection credits it (merged pickups: n x 20)
+#   boss chest    BOSS_CHEST_COINS (100, the former automatic boss bonus)
+#                 owed by the reward chest of a verified, currency-eligible
+#                 scheduled boss, paid once when that chest is opened
+#   Cistern chest TRIAL_COINS (100) + TRIAL_POINTS (2), unchanged (below)
+# The claim AMOUNTS are constants here; ProgressRun owns the entitlements and
+# the service credits through credit_coin_claim() / credit_trial_reward().
+#
+# SKILL POINTS (the run's FROZEN character only), exact in 1/1800 points,
+# UNCHANGED:
 #     +12 units per eligible kill        (1 point per 150 kills)
 #     +10 units per qualified second     (1 point per 180 seconds)
 #     +3600 units per verified boss      (+2 points)
 #     the 0..1799 unit remainder carries across runs per character
-# Examples from an empty profile (full qualifying seconds):
-#   3 min, 120 kills, 0 bosses  ->  150 Coins,  1 point (+1440 units)
-#   5 min, 300 kills, 1 boss    ->  450 Coins,  5 points (+1200 units)
-#   15 min, 1200 kills, 3 bosses -> 1650 Coins, 19 points
-#   30 min, 3000 kills, 6 bosses -> 3900 Coins, 42 points
+# Examples from an empty profile (full qualifying seconds), points only:
+#   3 min, 120 kills, 0 bosses  ->  1 point (+1440 units)
+#   5 min, 300 kills, 1 boss    ->  5 points (+1200 units)
+#   15 min, 1200 kills, 3 bosses -> 19 points
+#   30 min, 3000 kills, 6 bosses -> 42 points
+#
+# LEGACY COIN REMAINDER (coin_seconds): the profile keeps its 0..5 second
+# remainder of the retired time Coins INERT. Nothing here reads or writes it
+# any more, so an old remainder can never mint a Coin later; it is preserved
+# byte-identically (no profile schema change, no wallet migration).
 #
 # ELIGIBILITY is decided upstream and only COUNTED here: the Arena flags a
 # kill as eligible (spawn provenance "regular", a player damage family, not a
@@ -36,22 +51,28 @@ extends RefCounted
 # SETTLEMENT (apply_runtime): a run publishes CUMULATIVE facts
 # ("economy_kills", "qualified_seconds", "economy_bosses"). The service's
 # per-run watermark remembers what was already settled; only the positive
-# delta is credited, so repeated checkpoints, the RESULT reconciliation, a
-# late duplicate, Restart, Title and abandonment can never pay twice. The
-# watermark also accumulates the run's credited Coins / points (the run
-# receipt shown on the result screen).
+# delta is credited (as Skill Point units), so repeated checkpoints, the
+# RESULT reconciliation, a late duplicate, Restart, Title and abandonment can
+# never pay twice. The watermark also accumulates the run's credited Coins /
+# points (the run receipt shown on the result screen).
 # ---------------------------------------------------------------------------
 
 const Economy := preload("res://scripts/progression/profiles/profile_economy.gd")
 
-const COINS_PER_KILL := 1
-const COINS_PER_MINUTE := 10
+# The inert legacy remainder's bound (profile codec), kept for the section.
 const COIN_SECONDS := Economy.COIN_SECONDS
-const COINS_PER_BOSS := 100
 const POINT_UNITS := Economy.POINT_UNITS
 const UNITS_PER_KILL := 12
 const UNITS_PER_SECOND := 10
 const UNITS_PER_BOSS := 3600
+
+# COINS (see the header): the confirmed Coin Rewards balance.
+const COIN_DROP_PERCENT := 5
+const COIN_DROP_VALUE := 20
+const BOSS_CHEST_COINS := 100
+# Claim sources (ProgressRun -> GameProgress); anything else pays nothing.
+const CLAIM_PICKUP := &"coin_pickup"
+const CLAIM_BOSS_CHEST := &"boss_chest"
 
 const FACT_KILLS := "economy_kills"
 const FACT_SECONDS := "qualified_seconds"
@@ -60,6 +81,9 @@ const FACT_BOSSES := "economy_bosses"
 const MAX_RUN_KILLS := 1000000
 const MAX_RUN_SECONDS := 604800
 const MAX_RUN_BOSSES := 10000
+# The largest single pickup claim: every eligible kill of a run dropped and
+# merged into ONE pickup (bounded by the run's kill sanity limit).
+const MAX_PICKUP_CLAIM := COIN_DROP_VALUE * MAX_RUN_KILLS
 
 const WATERMARK_KEY := "economy"
 
@@ -71,7 +95,8 @@ const WATERMARK_KEY := "economy"
 # (credit_trial_reward): it never touches the kill / time / boss watermarks,
 # the P1 rates or the fractional point units, and lifetime telemetry
 # saturation never blocks it (only the spendable ceilings do, and then the
-# whole claim is refused unchanged: all-before or all-after).
+# whole claim is refused unchanged: all-before or all-after). The Coin
+# Rewards package does NOT pay it again as a generic Coin claim.
 const TRIAL_CISTERN := &"cistern_trial"
 const TRIAL_COINS := {TRIAL_CISTERN: 100}
 const TRIAL_POINTS := {TRIAL_CISTERN: 2}
@@ -79,16 +104,15 @@ const TRIAL_POINTS := {TRIAL_CISTERN: 2}
 
 static func credit(economy: Economy, character_id: StringName, kills: int, seconds: int, bosses: int) -> Dictionary:
 	# Credits the given NEW contributions once. Returns {"coins", "points"}
-	# actually added (whole amounts; remainders stay in the section).
+	# actually added. CHANGED CONTRACT (Coin Rewards): kills, seconds and
+	# bosses credit Skill Point units only; "coins" is always 0 and the inert
+	# coin_seconds remainder is never touched.
 	var result := {"coins": 0, "points": 0}
 	if economy == null:
 		return result
 	var k := clampi(kills, 0, MAX_RUN_KILLS)
 	var s := clampi(seconds, 0, MAX_RUN_SECONDS)
 	var b := clampi(bosses, 0, MAX_RUN_BOSSES)
-	var coins := economy.credit_coins(k * COINS_PER_KILL + b * COINS_PER_BOSS)
-	coins += economy.credit_coin_seconds(s)
-	result.coins = coins
 	if character_id != &"":
 		result.points = economy.credit_units(character_id, k * UNITS_PER_KILL + s * UNITS_PER_SECOND + b * UNITS_PER_BOSS)
 	return result
@@ -96,7 +120,9 @@ static func credit(economy: Economy, character_id: StringName, kills: int, secon
 
 static func preview(kills: int, seconds: int, bosses: int, coin_remainder: int = 0, unit_remainder: int = 0) -> Dictionary:
 	# Pure arithmetic of one run on top of the given remainders (examples,
-	# tests). Returns {"coins", "points", "coin_seconds", "units"}.
+	# tests). Returns {"coins", "points", "coin_seconds", "units"}: "coins" is
+	# always 0 (no automatic Coins) and "coin_seconds" is the given remainder,
+	# returned unchanged (inert, see LEGACY COIN REMAINDER).
 	var economy := Economy.new()
 	economy.coin_seconds = clampi(coin_remainder, 0, COIN_SECONDS - 1)
 	if unit_remainder > 0:
@@ -123,18 +149,63 @@ static func apply_runtime(economy: Economy, character_id: StringName, facts: Dic
 	var delta_bosses := bosses - int(mark.get("bosses", 0))
 	if delta_kills <= 0 and delta_seconds <= 0 and delta_bosses <= 0:
 		return false
-	var before_seconds := economy.coin_seconds
 	var before_units := economy.units(character_id)
 	var earned := credit(economy, character_id, delta_kills, delta_seconds, delta_bosses)
 	mark["kills"] = kills
 	mark["seconds"] = seconds
 	mark["bosses"] = bosses
-	mark["coins"] = int(mark.get("coins", 0)) + int(earned.coins)
 	mark["points"] = int(mark.get("points", 0)) + int(earned.points)
 	watermark[WATERMARK_KEY] = mark
-	return int(earned.coins) > 0 or int(earned.points) > 0 or economy.coin_seconds != before_seconds \
-		or economy.units(character_id) != before_units
+	return int(earned.points) > 0 or economy.units(character_id) != before_units
 
+
+# ------------------------------------------------------------ coin claims --
+
+static func is_valid_coin_claim(source: StringName, coins: int) -> bool:
+	# Only the two known claim sources with their FIXED amounts: a pickup is a
+	# positive whole number of COIN_DROP_VALUE (merged pickups), a boss chest
+	# exactly BOSS_CHEST_COINS. Everything else (unknown source, 0, negative,
+	# odd amounts, absurd sizes) is refused.
+	if source == CLAIM_PICKUP:
+		return coins >= COIN_DROP_VALUE and coins <= MAX_PICKUP_CLAIM and coins % COIN_DROP_VALUE == 0
+	if source == CLAIM_BOSS_CHEST:
+		return coins == BOSS_CHEST_COINS
+	return false
+
+
+static func can_credit_coins(economy: Economy, coins: int) -> bool:
+	# The whole amount fits the spendable wallet ceiling (lifetime telemetry
+	# saturation never blocks income, see ProfileEconomy.credit_coins).
+	return economy != null and coins > 0 and economy.coins <= Economy.MAX_VALUE - coins
+
+
+static func credit_coin_claim(economy: Economy, source: StringName, coins: int, watermark: Dictionary) -> Dictionary:
+	# One VERIFIED Coin claim (ProgressRun already consumed its entitlement).
+	# Validate-then-apply: the WHOLE amount or nothing (a wallet at its
+	# ceiling refuses the claim unchanged; it is never truncated). Returns
+	# {"ok", "coins", "source"} with the amount ACTUALLY credited. The run
+	# receipt (watermark) records it under "coins" and its source share
+	# ("pickup_coins" / "boss_coins"), never inside the kill / time / boss
+	# watermarks.
+	var result := {"ok": false, "coins": 0, "source": source}
+	if not is_valid_coin_claim(source, coins) or not can_credit_coins(economy, coins):
+		return result
+	var added := economy.credit_coins(coins)
+	if added != coins:
+		# Unreachable after can_credit_coins (defence in depth): never report
+		# more than was credited.
+		push_warning("MetaEconomyRules: a Coin claim was only partly credited.")
+	var mark: Dictionary = watermark.get(WATERMARK_KEY, {})
+	mark["coins"] = int(mark.get("coins", 0)) + added
+	var share_key := "pickup_coins" if source == CLAIM_PICKUP else "boss_coins"
+	mark[share_key] = int(mark.get(share_key, 0)) + added
+	watermark[WATERMARK_KEY] = mark
+	result.ok = added > 0
+	result.coins = added
+	return result
+
+
+# ---------------------------------------------------------- Cistern chest --
 
 static func can_credit_trial(economy: Economy, character_id: StringName, trial: StringName) -> bool:
 	# Pure: both fixed amounts fit the spendable ceilings (and the character map).
@@ -179,13 +250,15 @@ static func credit_trial_reward(economy: Economy, character_id: StringName, tria
 
 
 static func receipt(watermark: Dictionary) -> Dictionary:
-	# The run's settled facts and credited amounts (plain data). "coins" /
-	# "points" include the Cistern chest claim; "trial_coins" /
-	# "trial_points" name that part separately (result screen line).
+	# The run's settled facts and credited amounts (plain data). "coins" is
+	# every Coin credited for the run (collected pickups, boss chests, the
+	# Cistern chest); "pickup_coins" / "boss_coins" / "trial_coins" name the
+	# shares; "points" includes the Cistern chest's "trial_points".
 	var mark: Dictionary = watermark.get(WATERMARK_KEY, {})
 	return {"kills": int(mark.get("kills", 0)), "seconds": int(mark.get("seconds", 0)),
 		"bosses": int(mark.get("bosses", 0)), "coins": int(mark.get("coins", 0)), "points": int(mark.get("points", 0)),
-		"trial_coins": int(mark.get("trial_coins", 0)), "trial_points": int(mark.get("trial_points", 0))}
+		"trial_coins": int(mark.get("trial_coins", 0)), "trial_points": int(mark.get("trial_points", 0)),
+		"pickup_coins": int(mark.get("pickup_coins", 0)), "boss_coins": int(mark.get("boss_coins", 0))}
 
 
 static func _bounded(value: Variant, maximum: int) -> int:

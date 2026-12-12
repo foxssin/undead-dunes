@@ -3587,6 +3587,18 @@ msgstr "Cysterna ukończona! Obok ciebie pojawiła się skrzynia z nagrodą."
 msgid "Including the Cistern chest: +{coins} Coins, +{points} Skill Points"
 msgstr "W tym ze skrzyni z cysterny: +{coins} monet, +{points} pkt. umiejętności"
 
+msgid "Boss Spoils"
+msgstr "Łup z bossa"
+
+msgid "+{coins} Coins"
+msgstr "+{coins} monet"
+
+msgid "{coins} Coins"
+msgstr "{coins} monet"
+
+msgid "Including boss chests: +{coins} Coins"
+msgstr "W tym ze skrzyń bossów: +{coins} monet"
+
 msgid "FRESH INSPIRATION"
 msgstr "ŚWIEŻA INSPIRACJA"
 

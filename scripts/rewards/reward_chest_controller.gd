@@ -33,7 +33,9 @@ extends Node
 #                             "cure_source": StringName,
 #                             "level_source": StringName (optional),
 #                             "trial_claim": StringName (optional; see
-#                             RewardChestModel TRIAL CLAIM)}})
+#                             RewardChestModel TRIAL CLAIM),
+#                             "boss_coins": int boss kill token (optional;
+#                             see RewardChestModel BOSS COIN CLAIM)}})
 #                  -> chest id or 0
 #   CHANGED CONTRACT (package 2b): a legacy "cure_slot" flag is dropped (no
 #   run slot exists) and a legacy "insight_eligible" flag never qualifies a
@@ -102,6 +104,13 @@ extends Node
 #      Coins / Skill Points once. Only the ACTUALLY credited amounts reach
 #      the outcome ("coins", "points"), the toast and the reveal; a refused
 #      claim (tainted / debug run, replay) shows nothing
+#   4a'. owed BOSS COIN CLAIMS (RewardChestModel BOSS COIN CLAIM; Coin
+#      Rewards) through claim_boss_coins (the Arena's ProgressRun.
+#      claim_boss_coins): the run verifies the boss token and this chest's
+#      reservation key and credits the fixed 100 Coins once per claim (a
+#      merged chest pays every original claim). Only the ACTUALLY credited
+#      Coins reach the outcome ("boss_coins"), the toast and the reveal; a
+#      refused claim (tainted run, closed window, replay) shows nothing
 #   4b. an owed temporary blessing (RewardChestModel OWED BLESSING; today
 #      only the identity encounter's chest) through the run's ONE blessing
 #      owner (`grant_blessing`, OasisController.grant_blessing: same id
@@ -141,6 +150,8 @@ extends Node
 signal changed
 signal opened(chest_id: int, outcome: Dictionary)
 
+# The fixed boss-chest Coin amount (label line only; the run pays it).
+const EconomyRules := preload("res://scripts/economy/meta_economy_rules.gd")
 const INTERACT_RANGE := 2.6
 const HINT_RANGE := 9.0
 # LABEL LAYOUT: the content label and the Open prompt share ONE world anchor
@@ -204,6 +215,12 @@ var claim_trial: Callable
 # Diagnostics: trial claims credited / refused at opening.
 var trial_claims_credited: int = 0
 var trial_claims_refused: int = 0
+# func(event_token: int, chest_key: String) -> Dictionary: OPENING ORDER 4a'
+# (Arena -> ProgressRun.claim_boss_coins). Unset = no boss Coins are paid.
+var claim_boss_coins: Callable
+# Diagnostics: boss Coin claims credited / refused at opening.
+var boss_coin_claims_credited: int = 0
+var boss_coin_claims_refused: int = 0
 # Openings whose outcome was handed to the reveal instead of a toast.
 var presented_openings: int = 0
 var model := RewardChestModel.new()
@@ -411,7 +428,7 @@ func _open(id: int) -> bool:
 	var lines: Array = [LocText.msg("Reward chest opened!")]
 	var outcome := {"id": id, "slot": false, "levels": 0, "xp": 0, "cures": [], "sources": [],
 		"remaining": bool(payout.get("remaining", false)), "source": StringName(record.get("source", &"")),
-		"cure_details": [], "presented": presenting, "coins": 0, "points": 0}
+		"cure_details": [], "presented": presenting, "coins": 0, "points": 0, "boss_coins": 0}
 	# 2. (Retired run slot: nothing is granted; "slot" stays false.)
 	# 3. Bonus level(s) (<= PAYOUT_LEVELS; one upgrade choice each), each
 	#    queued with the provenance its producer declared (RewardChestModel
@@ -475,6 +492,24 @@ func _open(id: int) -> bool:
 	if int(outcome.coins) > 0 or int(outcome.points) > 0:
 		lines.append(LocText.msg("+{coins} Coins, +{points} Skill Points",
 			{"coins": int(outcome.coins), "points": int(outcome.points)}))
+	# 4a'. Owed boss Coin claims (already removed from the ledger by
+	#      begin_open): the run verifies token + key; only credited Coins show.
+	for raw_coin: Variant in payout.get("coin_claims", []):
+		if not (raw_coin is Dictionary):
+			continue
+		var coin_claim: Dictionary = raw_coin
+		var answer: Dictionary = {}
+		if claim_boss_coins.is_valid():
+			var reply: Variant = claim_boss_coins.call(int(coin_claim.get("token", 0)), String(coin_claim.get("key", "")))
+			if reply is Dictionary:
+				answer = reply
+		if bool(answer.get("ok", false)) and int(answer.get("coins", 0)) > 0:
+			boss_coin_claims_credited += 1
+			outcome.boss_coins = int(outcome.boss_coins) + int(answer.get("coins", 0))
+		else:
+			boss_coin_claims_refused += 1
+	if int(outcome.boss_coins) > 0:
+		lines.append(LocText.msg("+{coins} Coins", {"coins": int(outcome.boss_coins)}))
 	# 4b. An owed blessing (already removed from the ledger by begin_open)
 	#     through the run's one blessing owner (see OPENING ORDER).
 	outcome["blessing"] = &""
@@ -603,6 +638,15 @@ static func describe(reward: Dictionary) -> Array:
 	return lines
 
 
+static func describe_coin_claims(claims: int) -> Array:
+	# The owed boss Coins as a label line (LocText descriptor): the fixed
+	# amount per claim; [] when the chest owes none. What opening ACTUALLY
+	# credits is reported separately (outcome "boss_coins").
+	if claims <= 0:
+		return []
+	return [LocText.msg("{coins} Coins", {"coins": claims * EconomyRules.BOSS_CHEST_COINS})]
+
+
 static func describe_blessing(blessing: BlessingDefinition, slot: BlessingState) -> Array:
 	# The owed blessing's label lines (LocText descriptors): its effect and,
 	# while another blessing runs, what opening the chest replaces (the
@@ -635,6 +679,8 @@ func snapshot() -> Dictionary:
 	data["presented_openings"] = presented_openings
 	data["trial_claims_credited"] = trial_claims_credited
 	data["trial_claims_refused"] = trial_claims_refused
+	data["boss_coin_claims_credited"] = boss_coin_claims_credited
+	data["boss_coin_claims_refused"] = boss_coin_claims_refused
 	data["closed"] = _closed
 	return data
 
@@ -898,6 +944,7 @@ func _refresh_presentation() -> void:
 		if label.visible:
 			var text := LocText.translate("Reward Chest")
 			var content_lines := describe(model.reward_of(id))
+			content_lines.append_array(describe_coin_claims(model.coin_claims_of(id).size()))
 			content_lines.append_array(describe_blessing(model.blessing_of(id), blessing_view))
 			var content := LocText.render(content_lines)
 			if not content.is_empty():

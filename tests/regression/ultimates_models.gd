@@ -378,16 +378,22 @@ func _test_bridge() -> void:
 		check(Rules.evaluate(veteran).is_empty(), "%s: evaluation grants nothing from legacy XP" % character)
 		veteran.grant_unlock(Catalog.unlock_id(second))
 		check(Rules.is_unlocked(veteran, second), "%s: a recorded grant keeps the second option" % character)
-	check(EconomyRules.COINS_PER_KILL == 1 and EconomyRules.COINS_PER_MINUTE == 10 and EconomyRules.COINS_PER_BOSS == 100,
-		"approved Coin rates 1 / 10 per minute / 100")
+	# CHANGED CONTRACT (Coin Rewards, docs/COIN_REWARDS.md): the automatic
+	# 1 / 10 per minute / 100 Coin rates are retired; Coins come from 5 % x 20
+	# physical pickups and the 100-Coin boss chest. Point rates unchanged.
+	check(EconomyRules.COIN_DROP_PERCENT == 5 and EconomyRules.COIN_DROP_VALUE == 20
+		and EconomyRules.BOSS_CHEST_COINS == 100, "approved Coin sources: 5 % x 20 pickups, 100 per boss chest")
 	check(EconomyRules.POINT_UNITS == 1800 and EconomyRules.UNITS_PER_KILL * 150 == 1800
 		and EconomyRules.UNITS_PER_SECOND * 180 == 1800 and EconomyRules.UNITS_PER_BOSS == 3600,
 		"approved Skill Point rates: 150 kills, 180 s, 2 per boss")
 	var preview := EconomyRules.preview(300, 300, 1)
-	check(int(preview.coins) == 450 and int(preview.points) == 5, "5 min, 300 kills, 1 boss = 450 Coins / 5 points")
-	check(int(EconomyRules.preview(5000, 0, 0).coins) == 5000, "no 600-kill cap any more")
-	check(int(EconomyRules.preview(0, 3600, 0).coins) == 600, "no 10-minute cap any more (60 min = 600 Coins)")
-	check(int(EconomyRules.preview(0, 0, 9).coins) == 900, "no 3-boss cap any more")
+	check(int(preview.coins) == 0 and int(preview.points) == 5, "5 min, 300 kills, 1 boss = no automatic Coins / 5 points")
+	check(int(EconomyRules.preview(5000, 0, 0).coins) == 0 and int(EconomyRules.preview(5000, 0, 0).points) == 33,
+		"5000 kills: no automatic Coins, 33 points (no 600-kill cap)")
+	check(int(EconomyRules.preview(0, 3600, 0).coins) == 0 and int(EconomyRules.preview(0, 3600, 0).points) == 20,
+		"60 qualified minutes: no time Coins, 20 points (no 10-minute cap)")
+	check(int(EconomyRules.preview(0, 0, 9).coins) == 0 and int(EconomyRules.preview(0, 0, 9).points) == 18,
+		"9 bosses: no automatic Coins, 18 points (no 3-boss cap)")
 
 
 # ---------------------------------------------------------------- unlocks --
@@ -566,9 +572,11 @@ func _test_emitter() -> void:
 		for fact: Dictionary in _facts:
 			EconomyRules.apply_runtime(profile.economy, run.character_id, fact.payload, watermark)
 			ProgressMetrics.apply_runtime(profile, fact.payload, watermark)
-	# 1 kill + 61 s + 1 boss: 1 + 10 (60 s) + 100 = 111 Coins (1 s remains);
+	# CHANGED CONTRACT (Coin Rewards): 1 kill + 61 s + 1 boss pay NO automatic
+	# Coins (formerly 111) and write no remainder;
 	# 12 + 610 + 3600 = 4222 units = 2 points + 622 units.
-	check(profile.economy.coins == 111 and profile.economy.coin_seconds == 1, "replayed checkpoints pay exactly once (111 Coins)")
+	check(profile.economy.coins == 0 and profile.economy.coin_seconds == 0,
+		"replayed checkpoints mint no Coins and no remainder")
 	check(profile.economy.points(&"scattergunner") == 2 and profile.economy.units(&"scattergunner") == 622,
 		"2 Skill Points + 622/1800 for the Scattergunner only")
 	check(profile.set_has(Rules.BOSS_VICTORY_SET, &"scattergunner"), "the boss fact records the character's boss victory")
@@ -579,7 +587,7 @@ func _test_emitter() -> void:
 	EconomyRules.apply_runtime(profile.economy, run.character_id, result, watermark)
 	ProgressMetrics.apply_runtime(profile, result, watermark)
 	ProgressMetrics.apply_run_result(profile, result, false)
-	check(profile.economy.coins == 111 and profile.economy.points(&"scattergunner") == 2,
+	check(profile.economy.coins == 0 and profile.economy.points(&"scattergunner") == 2,
 		"the result reconciliation adds nothing twice")
 	check(not run.finish({}) and not run.abandon(), "a finished run accepts no second result or abandonment")
 	check(not run.record_kill(&"walker", 99, true) and run.economy_kills == 1, "no kill after the result")
@@ -655,18 +663,20 @@ func _test_service() -> void:
 	check(gp.resolve_ultimate(&"gunslinger", "sun_lance") == &"sun_lance", "a String request is accepted like a StringName")
 	check(not bool(gp.is_ultimate_unlocked(&"crossfire")) and not bool(gp.is_ultimate_unlocked(&"titan_scythe")),
 		"no other character gained anything")
-	# CHANGED CONTRACT (Economy & Mastery Migration): live facts earn Coins and
-	# Skill Points without any cap, and NO amount unlocks the second option.
+	# CHANGED CONTRACT (Economy & Mastery Migration): live facts earn Skill
+	# Points without any cap, and NO amount unlocks the second option.
+	# CHANGED CONTRACT (Coin Rewards): they earn NO automatic Coins any more
+	# (formerly 800 / 3900 / 8600 / 8607); the point expectations are unchanged.
 	for token in range(600):
 		run.record_kill(&"walker", 1000 + token, true)
 	run.record_qualified_seconds(600)
-	# 600 kills + 600 s + 1 boss: 600 + 100 + 100 = 800 Coins;
+	# 600 kills + 600 s + 1 boss: no automatic Coins;
 	# 7200 + 6000 + 3600 = 16800 units = 9 points + 600 units.
-	check(int(gp.get_wallet_view(&"gunslinger").coins) == 800 and int(gp.get_wallet_view(&"gunslinger").points) == 9,
-		"600 kills + 10 minutes + 1 boss = 800 Coins / 9 points checkpointed")
+	check(int(gp.get_wallet_view(&"gunslinger").coins) == 0 and int(gp.get_wallet_view(&"gunslinger").points) == 9,
+		"600 kills + 10 minutes + 1 boss = 0 Coins / 9 points checkpointed")
 	check(not bool(gp.is_ultimate_unlocked(&"gravity_core")), "earning keeps Gravity Core locked (no live second unlock)")
 	run.finish({"victory": false, "kills": run.runtime_kills, "bosses_defeated": 1, "elapsed": 700.0})
-	check(int(gp.get_wallet_view(&"gunslinger").coins) == 800 and int(run.economy_receipt.coins) == 800
+	check(int(gp.get_wallet_view(&"gunslinger").coins) == 0 and int(run.economy_receipt.coins) == 0
 		and int(run.economy_receipt.points) == 9, "the result adds nothing twice and the receipt matches")
 	for run_index in range(2):
 		var big: ProgressRun = gp.begin_run({"character_id": &"gunslinger", "mode": &"endless", "eligible": true})
@@ -677,22 +687,25 @@ func _test_service() -> void:
 			big.record_kill(&"dune_abomination", 60000 + run_index * 100 + boss, false)
 			big.record_scheduled_boss(60000 + run_index * 100 + boss, true)
 		big.finish({"victory": true, "kills": big.runtime_kills, "bosses_defeated": 6, "elapsed": 1800.0})
-		check(int(big.economy_receipt.coins) == 3900, "30-minute run %d earns 3900 Coins (no cap)" % (run_index + 2))
-	check(int(gp.get_wallet_view(&"gunslinger").coins) == 8600 and not bool(gp.is_ultimate_unlocked(&"gravity_core")),
-		"8600 Coins after three runs: still no second Ultimate")
+		check(int(big.economy_receipt.coins) == 0 and int(big.economy_receipt.points) == 42,
+			"30-minute run %d earns 42 points and no automatic Coins (no cap)" % (run_index + 2))
+	check(int(gp.get_wallet_view(&"gunslinger").coins) == 0 and int(gp.get_wallet_view(&"gunslinger").points) == 93
+		and not bool(gp.is_ultimate_unlocked(&"gravity_core")), "93 points and no Coins after three runs: still no second Ultimate")
 	var second: ProgressRun = gp.begin_run({"character_id": &"gunslinger", "mode": &"endless", "eligible": true})
 	for token in range(7):
 		second.record_kill(&"walker", 5000 + token, true)
 	second.abandon()
-	check(int(gp.get_wallet_view(&"gunslinger").coins) == 8607 and int(second.economy_receipt.coins) == 7,
-		"abandoning keeps the checkpointed Coins and adds nothing twice")
+	check(int(gp.get_wallet_view(&"gunslinger").coins) == 0 and int(second.economy_receipt.coins) == 0
+		and int(gp.get_profile().economy.units(&"gunslinger")) == 600 + 7 * 12,
+		"abandoning keeps the checkpointed kill units and adds nothing twice")
 	check(unlocked_ids.count(&"ultimate.gravity_core") == 0, "no second unlock was ever announced")
 	# A tainted run never unlocks or earns.
 	var tainted: ProgressRun = gp.begin_run({"character_id": &"desert_reaper", "eligible": false, "taint_reason": "debug_fixture"})
 	tainted.record_kill(&"dune_abomination", 777, true)
 	tainted.record_scheduled_boss(777, true)
 	check(not bool(gp.is_ultimate_unlocked(&"titan_scythe")) and int(gp.get_wallet_view(&"desert_reaper").points) == 0
-		and int(gp.get_wallet_view(&"desert_reaper").coins) == 8607, "a tainted (debug) boss kill grants nothing")
+		and int(gp.get_wallet_view(&"desert_reaper").coins) == 0 and not tainted.has_boss_coin_entitlement(777),
+		"a tainted (debug) boss kill grants nothing (no points, no boss-chest Coin entitlement)")
 	tainted.abandon()
 	# A stale run from before a newer one is refused.
 	var old_run: ProgressRun = gp.begin_run({"character_id": &"scattergunner", "eligible": true})

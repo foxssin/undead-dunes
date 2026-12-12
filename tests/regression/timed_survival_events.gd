@@ -518,9 +518,11 @@ func _test_composition_and_endless() -> void:
 	# Passives package 3a: the PassiveController is composed in BOTH modes,
 	# right after the Ultimates, even with no passive equipped (inert then):
 	# 16 Timed, 15 Endless (intentional change).
+	# Coin Rewards: the CoinDropController is composed in BOTH modes, right
+	# after the Resonance Gland: 17 Timed, 16 Endless (intentional change).
 	check(arena.timed_events != null and arena.timed_events.get_parent() == controllers
-		and controllers.get_child_count() == 16 and arena.ultimates.get_parent() == controllers,
-		"Timed composes TimedEvents and Ultimates under Controllers (16 controllers)")
+		and controllers.get_child_count() == 17 and arena.ultimates.get_parent() == controllers,
+		"Timed composes TimedEvents, Ultimates and the Coin controller under Controllers (17 controllers)")
 	check(_passives_composed_inert(arena, controllers),
 		"Timed: the PassiveController follows the Ultimates, reads the single RunFlow and is inert (no passive equipped)")
 	check(not arena.bosses.schedule.is_hunter_enabled() and int(arena.hunter_boss.victories) == 0,
@@ -540,9 +542,11 @@ func _test_composition_and_endless() -> void:
 	check(String(arena.hud.boss_line.text).begins_with("Boss arrives in"), "the side panel counts down to the finale")
 	paused = false
 	var endless: Node = await new_arena(0, MODE_ENDLESS)
-	check(endless.timed_events == null and endless.get_node("Controllers").get_child_count() == 15
+	# Coin Rewards: the CoinDropController is one more Endless controller
+	# (intentional count change 15 -> 16; still no TimedEvents).
+	check(endless.timed_events == null and endless.get_node("Controllers").get_child_count() == 16
 		and endless.ultimates.get_parent() == endless.get_node("Controllers"),
-		"Endless composes Ultimates and the hunter controller but no timeline (15 controllers: no TimedEvents)")
+		"Endless composes Ultimates, the hunter and the Coin controller but no timeline (16 controllers: no TimedEvents)")
 	check(_passives_composed_inert(endless, endless.get_node("Controllers")),
 		"Endless: the PassiveController follows the Ultimates, reads the single RunFlow and is inert (no passive equipped)")
 	# ENDLESS RUNNER RING (deliberate expected-delta): three authored encounters

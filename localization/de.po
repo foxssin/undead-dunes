@@ -3587,6 +3587,18 @@ msgstr "Zisterne geschafft! Neben dir ist eine Belohnungstruhe erschienen."
 msgid "Including the Cistern chest: +{coins} Coins, +{points} Skill Points"
 msgstr "Davon aus der Zisternentruhe: +{coins} Münzen, +{points} Fertigkeitspunkte"
 
+msgid "Boss Spoils"
+msgstr "Bossbeute"
+
+msgid "+{coins} Coins"
+msgstr "+{coins} Münzen"
+
+msgid "{coins} Coins"
+msgstr "{coins} Münzen"
+
+msgid "Including boss chests: +{coins} Coins"
+msgstr "Davon aus Bosstruhen: +{coins} Münzen"
+
 msgid "FRESH INSPIRATION"
 msgstr "FRISCHE INSPIRATION"
 

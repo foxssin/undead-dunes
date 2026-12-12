@@ -830,9 +830,18 @@ func _test_sources() -> void:
 		check(pure, "%s is a pure RefCounted model (no tree, scene query, autoload, RNG or step)" % path.get_file())
 	var arena_code := _strip_comments(FileAccess.get_file_as_string("res://scripts/run/arena.gd"))
 	var combat_code := _strip_comments(FileAccess.get_file_as_string("res://scripts/combat/combat_controller.gd"))
-	check(not arena_code.contains("reward_eligibility") and not combat_code.contains("reward_eligibility")
-		and not arena_code.contains("RewardEligibility") and not combat_code.contains("RewardEligibility"),
-		"the new reward policy is NOT wired into the live kill pipeline in 4e")
+	# CHANGED CONTRACT (Coin Rewards, docs/COIN_REWARDS.md): the Arena now
+	# reads exactly ONE answer of the policy live, `coin_drop_eligible` (the
+	# Coin roll gate). Every other answer stays unwired, and the combat
+	# controller still never reads the policy.
+	check(arena_code.count("RewardEligibility.decide(") == 1 and arena_code.contains("\"coin_drop_eligible\"")
+		and not combat_code.contains("reward_eligibility") and not combat_code.contains("RewardEligibility"),
+		"the reward policy is live ONLY for the Arena's Coin drop decision")
+	var other_answers := false
+	for key: String in ["\"xp_and_drops\"", "\"kill_credit\"", "\"assist_credit\"", "\"weapon_procs\"", "\"soul_harvest\"",
+			"\"bleed_spread\"", "\"powder_mark\"", "\"ultimate_charge\"", "\"coin_credit\"", "\"instigator_id\""]:
+		other_answers = other_answers or arena_code.contains(key)
+	check(not other_answers, "no other RewardEligibility answer (XP, credit, procs, charge, coin credit) is wired live")
 	check(not arena_code.contains("chain_ledger") and not combat_code.contains("chain_ledger"),
 		"no live chain mechanic uses the ledger in 4e")
 	var autoloads := PackedStringArray()

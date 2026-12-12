@@ -195,8 +195,15 @@ func _test_select() -> void:
 			var select: Control = current_scene
 			var name := "select-%s-%dx%d" % [locale, size.x, size.y]
 			var summary := String(select.wallet_label.text)
-			check(summary == LocText.tr_format("{ultimate} · Coins: {coins} · Skill Points: {points}",
-				{"ultimate": LocText.translate("No Ultimate"), "coins": 57400, "points": 271}),
+			# Historical fixture repair (not a Coin contract change): since package 3a the
+			# select summary appends a second row listing equipped passives. This fixture
+			# equips none, so the exact expected text is the wallet/points row, a newline,
+			# and the translated "none equipped" row. Built independently of the product's
+			# passive_summary() so the check still catches regressions in either row.
+			var expected_summary := LocText.tr_format("{ultimate} · Coins: {coins} · Skill Points: {points}",
+				{"ultimate": LocText.translate("No Ultimate"), "coins": 57400, "points": 271}) \
+				+ "\n" + LocText.translate("Passives: none equipped")
+			check(summary == expected_summary,
 				"%s: the summary shows the global wallet and the Reaper's points (%s)" % [name, summary])
 			check(inside(select.wallet_label) and inside(select.play_button), "%s: summary and Play visible" % name)
 			no_mastery_text(select, name)
@@ -247,15 +254,18 @@ func _test_result() -> void:
 			var name := "result-%s-%dx%d" % [locale, size.x, size.y]
 			var summary: Label = arena.game_over.summary
 			var text := String(summary.text)
-			check(text.contains(LocText.tr_format("Coins earned: +{coins} (total {total})", {"coins": 7, "total": 57407})),
-				"%s: the result shows +7 Coins and the new total (%s)" % [name, text.replace("\n", " | ")])
+			# CHANGED CONTRACT (Coin Rewards): the seven kills pay no automatic
+			# Coins (their drops, if any, lie uncollected 6 m away), so the
+			# readout is +0 on the migrated 57,400 (formerly +7 / 57,407).
+			check(text.contains(LocText.tr_format("Coins earned: +{coins} (total {total})", {"coins": 0, "total": 57400})),
+				"%s: the result shows +0 Coins and the unchanged total (%s)" % [name, text.replace("\n", " | ")])
 			check(text.contains(LocText.tr_format("{character} Skill Points earned: +{points} (total {total})",
 				{"character": LocText.translate(String(arena.player.character.display_name)), "points": 0, "total": 0})),
 				"%s: the result shows the Gunslinger's Skill Points" % name)
 			check(inside(summary) and inside(arena.game_over.restart_button) and inside(arena.game_over.title_button),
 				"%s: the readout and the buttons fit the window" % name)
 			no_mastery_text(arena.game_over, name)
-			check(int(gp.get_wallet_view(&"gunslinger").coins) == 57407, "%s: the wallet matches the readout" % name)
+			check(int(gp.get_wallet_view(&"gunslinger").coins) == 57400, "%s: the wallet matches the readout" % name)
 			await capture(name)
 			arena.toggle_pause()
 			paused = false

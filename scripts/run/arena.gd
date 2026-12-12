@@ -43,6 +43,12 @@ extends Node3D
 #                           collection radius and pulls usable ground Cures
 #                           (through the CureController) and other glands of
 #                           the current area (composed right after shards)
+#   CoinDropController      COIN REWARDS (scripts/coins/, docs/COIN_REWARDS.md):
+#                           physical 20-Coin pickups (own seeded RNG stream,
+#                           one roll per eligible accepted kill, 5 %), bounded
+#                           per-area ledger, proximity pickup with the
+#                           gland's radius; every Coin is claimed through the
+#                           run's ProgressRun (composed right after resonance)
 #   LevelUpController      UPGRADE modal, frozen upgrade offer, upgrade rng
 #   MutationController      MUTATION modal (RunState.mutations owns identity)
 #   OasisController         OASIS modal, the frozen 3-of-12 reward pool offer
@@ -102,7 +108,8 @@ extends Node3D
 #   Gland (buff tick, ground expiry, cooldown, pull of glands and usable
 #   Cures with the step's ACTIVE share, landing on expiry, gland pickup;
 #   pulled Cures are still collected only by the physics step's cure
-#   pickups) -> Mutation Shards
+#   pickups) -> Coin pickups (Coin Rewards; the gland's radius of THIS
+#   frame, claims through the run) -> Mutation Shards
 #   (LAST, with the gland's collection radius of THIS frame: a collection
 #   that queues a level-up opens the modal after every other system of this
 #   frame ran, exactly like a kill did)
@@ -185,9 +192,16 @@ extends Node3D
 #      flights of Cures and glands land where they are
 #      (ResonanceGlandController.land_flights): nothing pulls or collects
 #      them in SECURED and the sweep never includes them
+#   6. COIN REWARDS: the finale chest also owes the boss's verified Coins
+#      (reserved even without a Cure). The result committed in step 2 keeps
+#      a NARROW reward window open for THIS run's Coin claims only
+#      (ProgressRun SECURED REWARD WINDOW): ground Coins collected by hand
+#      and the opened finale chest are credited and appear in the receipt;
+#      nothing else is reopened. RESULT / Restart / Title close it. There is
+#      no Coin sweep and no automatic payout.
 # SECURED frames (advance_secured) run only: queued level-up/identity choices,
-# the shard sweep and its bounded drain, chest placement/opening, enemy
-# retirement, the HUD and the finish hold.
+# the shard sweep and its bounded drain, Coin pickups, chest placement/
+# opening, enemy retirement, the HUD and the finish hold.
 # OUTCOME BOUNDARY: once secured, finish_run() refuses every defeat request
 # and _on_hit_accepted() ignores stale hits before any side effect, in every
 # state (SECURED, PAUSED, a choice queued in the finale frame); a defeat
@@ -253,6 +267,10 @@ signal debug_navigation_requested(restart: bool)
 # The crosshair texture is 32 by 32 pixels; its center is the hotspot.
 const CROSSHAIR := preload("res://assets/ui/crosshair.svg")
 const DamageSource := preload("res://scripts/combat/damage_source.gd")
+# COIN REWARDS (docs/COIN_REWARDS.md): the 4e eligibility model is LIVE for
+# the Coin drop decision only; the physical pickups' owner is composed below.
+const RewardEligibility := preload("res://scripts/combat/reward_eligibility.gd")
+const CoinDropControllerScript := preload("res://scripts/coins/coin_drop_controller.gd")
 const RUN_ENTRY_POLICY := preload("res://scripts/progression/unlocks/run_entry_policy.gd")
 const TITLE_SCENE := "res://scenes/ui/menus/title_screen.tscn"
 const DEBUG_HOOKS_SCRIPT := "res://scripts/debug/debug_hooks.gd"
@@ -366,6 +384,8 @@ var cures: CureController
 var shards: MutationShardController
 # The Resonance Gland drop and buff (see ResonanceGlandController).
 var resonance: ResonanceGlandController
+# Physical Coin pickups (see COIN REWARDS and CoinDropController).
+var coins: CoinDropControllerScript
 var level_ups: LevelUpController
 var mutation: MutationController
 var oasis: OasisController
@@ -653,6 +673,16 @@ func _compose_controllers() -> void:
 	resonance.setup(flow, player, areas, loot_seed, cures)
 	resonance.changed.connect(refresh_hud)
 
+	# COIN REWARDS: physical Coin pickups (own RNG stream derived from the loot
+	# seed, never the XP / Cure / Resonance streams). Its pickup radius is the
+	# Resonance Gland's collection radius of the same step (1.75 m, 7.0 m while
+	# resonant); every Coin is paid only through THIS run's ProgressRun
+	# (scripts/coins/coin_drop_controller.gd).
+	coins = CoinDropControllerScript.new()
+	coins.name = "Coins"
+	root.add_child(coins)
+	coins.setup(flow, player, camera, areas, loot_seed, progress_run, resonance.collection_radius)
+
 	level_ups = LevelUpController.new()
 	level_ups.name = "LevelUps"
 	root.add_child(level_ups)
@@ -752,6 +782,9 @@ func _compose_controllers() -> void:
 	# Package 2b: the Cistern chest's Coins / Skill Points are claimed through
 	# THIS run's ProgressRun only (verified clear + chest identity, once).
 	reward_chests.claim_trial = _claim_trial_reward
+	# Coin Rewards: a boss chest's 100 Coins are claimed through THIS run's
+	# ProgressRun only (verified boss token + the chest's own key, once).
+	reward_chests.claim_boss_coins = _claim_boss_coins
 	optional_boss.reward_chests = reward_chests
 	hunter_boss.reward_chests = reward_chests
 	if mode_policy.timed_events:
@@ -967,7 +1000,14 @@ func _enter_result() -> void:
 	# The gland ledger closes too: no drop, pickup or buff time after the
 	# outcome, and the player's resonance tint is removed.
 	resonance.cancel_for_result()
+	# COIN REWARDS: no Coin drops or pickups after the outcome; uncollected
+	# Coins and unopened chests are never paid automatically.
+	coins.cancel_for_result()
 	reward_chests.cancel_for_result()
+	# ...and the secured reward window (if any) closes with the real RESULT:
+	# the receipt the result screen reads is final from here on.
+	if progress_run != null:
+		progress_run.close_reward_window()
 	if timed_events != null:
 		timed_events.cancel_for_result()
 	hud.update_locator(false, Vector2.ZERO)
@@ -1269,6 +1309,11 @@ func advance_frame(delta: float) -> void:
 	# never changes the flow, never collects a Cure and never grants XP.
 	if flow.is_playing():
 		resonance.advance(delta)
+	# COIN REWARDS: physical Coin pickups right after the gland, with the
+	# same step's Resonance radius; collection claims through the run only.
+	# It never changes the flow and never opens a modal.
+	if flow.is_playing():
+		coins.advance(delta)
 	# Mutation Shards LAST (see PER-FRAME ORDER): proximity pickup within the
 	# gland's radius, flights and the bounded drain; a gained level requests
 	# the modal itself.
@@ -1301,6 +1346,9 @@ func advance_secured(delta: float) -> void:
 	if run_state.pending_level_ups > 0:
 		flow.request(RunFlow.State.UPGRADE)
 		return
+	# COIN REWARDS: the reward walk may still collect ground Coins by hand
+	# (no sweep, no magnet; the gland is frozen, its radius is read as is).
+	coins.advance(delta)
 	_retire_secured_enemies()
 	reward_chests.advance(delta)
 	if not flow.is_secured_phase():
@@ -1525,7 +1573,8 @@ func on_enemy_defeated(enemy: Node3D) -> void:
 	# frozen BEFORE the death (spawn provenance, the killing damage kind):
 	#   direct   a PROJECTILE/MELEE kill of a non-excluded enemy: Ultimate
 	#            kill charge only
-	#   economy  ONE kill Coin / 12 point units: a REGULAR-provenance enemy
+	#   economy  12 Skill Point units (CHANGED CONTRACT, Coin Rewards: no
+	#            automatic kill Coin any more): a REGULAR-provenance enemy
 	#            (DamageSource REWARD PROVENANCE) killed by ANY player damage
 	#            family (direct, secondary, bleed, Ultimate), never a boss
 	#            (scheduled bosses earn the boss bonus instead), never an
@@ -1534,7 +1583,8 @@ func on_enemy_defeated(enemy: Node3D) -> void:
 	var summoned: bool = DamageSource.is_excluded_target(enemy) \
 		or (enemy.is_in_group(&"bosses") and optional_boss.is_optional_kill(enemy))
 	var direct: bool = DamageSource.is_direct_weapon(death.cause) and not summoned
-	#   economy boss  the +100 Coin / +2 point boss bonus: the SAME positive
+	#   economy boss  the +2 point boss bonus and (Coin Rewards) the boss's
+	#            100-Coin CHEST entitlement: the SAME positive
 	#            eligibility (regular provenance, a player damage family, not
 	#            excluded) for a scheduled boss. An unattributed, debug or
 	#            excluded boss death is still a verified boss victory below
@@ -1544,7 +1594,20 @@ func on_enemy_defeated(enemy: Node3D) -> void:
 		and DamageSource.is_player_attributed(death.cause)
 	var economy: bool = paid_death and not enemy.is_in_group(&"bosses")
 	var economy_boss: bool = paid_death and enemy.is_in_group(&"bosses")
-	if progress_run != null and not progress_run.record_kill(enemy.definition.id, enemy.get_instance_id(), economy):
+	#   coin drop  COIN REWARDS: the accepted 4e RewardEligibility decision of
+	#            this death from its FROZEN killing-hit provenance and the
+	#            spawn facts (regular stamp, exclusions, boss). Only a direct or
+	#            explicit legacy-bridge PLAYER kill of a regular, non-excluded,
+	#            non-boss victim may ROLL for a Coin; enemy / environment,
+	#            anonymous player identities, assists and causal chains never
+	#            do, and coin_credit stays false (no kill pays Coins directly).
+	#            Decided HERE, before any listener below can touch the node.
+	var coin_drop: bool = bool(RewardEligibility.decide(death.get_killing_hit(), DamageSource.is_reward_target(enemy),
+		summoned, enemy.is_in_group(&"bosses")).get("coin_drop_eligible", false))
+	# The accepted kill token (the victim's instance id), kept as a value: the
+	# Coin roll and the boss-chest Coins below must not read a freed node.
+	var enemy_token: int = enemy.get_instance_id()
+	if progress_run != null and not progress_run.record_kill(enemy.definition.id, enemy_token, economy):
 		return
 	kill_count += 1
 	if direct:
@@ -1600,6 +1663,11 @@ func on_enemy_defeated(enemy: Node3D) -> void:
 	# (never the Cure roll's result, never XP multipliers). Boss, optional
 	# boss and rescue-carrier kills never roll; Cure gates never matter.
 	resonance.on_enemy_killed(origin, drop_chance, carrier, boss_kill)
+	# COIN REWARDS: an eligible death rolls ONCE on the Coin controller's own
+	# stream (after the run admitted this kill token); a hit leaves ONE
+	# physical 20-Coin pickup at the frozen death point. Nothing is paid here.
+	coins.on_enemy_killed(origin, enemy_token, coin_drop)
+	var boss_coin_token := 0
 	if optional_kill:
 		# Never boss_kills, never the schedule or the Survival requirement.
 		optional_boss.on_defeated(enemy, origin, fallen_name)
@@ -1621,19 +1689,26 @@ func on_enemy_defeated(enemy: Node3D) -> void:
 		# extra level or slot is invented.
 		boss_kills += 1
 		if progress_run != null:
-			progress_run.record_scheduled_boss(enemy.get_instance_id(), economy_boss)
+			progress_run.record_scheduled_boss(enemy_token, economy_boss)
+			# COIN REWARDS (BOSS CHEST COINS): the former automatic +100 boss
+			# Coins are now a verified entitlement of THIS kill token, owed by
+			# this boss's ONE reward chest (generic / midboss, hunter, both
+			# secured finales). Only a currency-eligible boss of an untainted
+			# run has one; nothing is paid at the kill.
+			if progress_run.has_boss_coin_entitlement(enemy_token):
+				boss_coin_token = enemy_token
 		if hunter_kill and mode_policy.hunter_finale:
 			# SURVIVE 15 MIN FINALE: the accepted death of THE finale actor.
-			_on_finale_hunter_defeated(enemy, origin, reward_cures, fallen_name)
+			_on_finale_hunter_defeated(enemy, origin, reward_cures, fallen_name, boss_coin_token)
 			refresh_hud()
 			check_level_up()
 			return
 		if hunter_kill:
 			# THE HUNTER (a scheduled event): its ONE special chest (level +
-			# this kill's earned Cure) and its progression fact, both inside
-			# HunterBossController.on_defeated; the generic boss chest is NOT
-			# requested (no second Cure). Endless continues.
-			hunter_boss.on_defeated(enemy, origin, reward_cures, fallen_name)
+			# this kill's earned Cure + its boss Coins) and its progression
+			# fact, both inside HunterBossController.on_defeated; the generic
+			# boss chest is NOT requested (no second Cure). Endless continues.
+			hunter_boss.on_defeated(enemy, origin, reward_cures, fallen_name, boss_coin_token)
 			refresh_hud()
 			check_level_up()
 			return
@@ -1641,10 +1716,13 @@ func on_enemy_defeated(enemy: Node3D) -> void:
 		var chest_id := 0
 		if accepted and is_victory_due() and mode_policy.secured_finale:
 			if _secure_victory():
-				if reward_cures > 0:
-					chest_id = reward_chests.request_chest({"key": "timed_finale:%d" % enemy.get_instance_id(),
+				# The finale chest is reserved for the earned Cure AND/OR the
+				# boss Coins (a finale whose Cure roll failed still owes them).
+				if reward_cures > 0 or boss_coin_token != 0:
+					chest_id = reward_chests.request_chest({"key": "timed_finale:%d" % enemy_token,
 						"source": FINALE_CHEST_SOURCE, "origin": origin,
-						"reward": {"cures": reward_cures, "cure_source": CureEconomyModel.SOURCE_BOSS}})
+						"reward": _boss_chest_reward({"cures": reward_cures, "cure_source": CureEconomyModel.SOURCE_BOSS},
+							boss_coin_token)})
 				finale_chest_id = chest_id
 			if chest_id > 0:
 				hud.show_toast(LocText.msg("{boss} has fallen! Victory secured. A reward chest appeared.",
@@ -1660,14 +1738,19 @@ func on_enemy_defeated(enemy: Node3D) -> void:
 		# defensive; Survive 15 Min midbosses 1 level + their earned Cure).
 		# CHANGED CONTRACT (package 2b): the level is never Insight-eligible
 		# any more (Insight is the permanent shared node).
+		# COIN REWARDS: the chest also carries this boss's verified Coin claim.
+		# Its existing contents are NOT rebalanced: the bonus level stays tied
+		# to the old condition (an earned Cure or a midboss chest), so a boss
+		# whose Cure roll failed reserves a Coins-only chest, never a new level.
 		var boss_levels: int = mode_policy.scheduled_boss_chest_levels
 		var midboss_chest: bool = not mode_policy.midboss_times.is_empty() and boss_levels > 0
-		if accepted and (reward_cures > 0 or midboss_chest) and not is_victory_due():
-			chest_id = reward_chests.request_chest({"key": "boss:%d" % enemy.get_instance_id(),
+		var legacy_chest: bool = reward_cures > 0 or midboss_chest
+		if accepted and (legacy_chest or boss_coin_token != 0) and not is_victory_due():
+			chest_id = reward_chests.request_chest({"key": "boss:%d" % enemy_token,
 				"source": &"scheduled_boss", "origin": origin,
-				"reward": {"cures": reward_cures, "cure_source": CureEconomyModel.SOURCE_BOSS,
-					"levels": boss_levels,
-					"level_source": RunState.CHOICE_SOURCE_BOSS_CHEST}})
+				"reward": _boss_chest_reward({"cures": reward_cures, "cure_source": CureEconomyModel.SOURCE_BOSS,
+					"levels": boss_levels if legacy_chest else 0,
+					"level_source": RunState.CHOICE_SOURCE_BOSS_CHEST}, boss_coin_token)})
 		if chest_id > 0:
 			hud.show_toast(LocText.msg("{boss} has fallen! A reward chest appeared.", {"boss": LocText.msg(fallen_name)}))
 		else:
@@ -1768,7 +1851,11 @@ func _freeze_after_secure() -> void:
 	# phase cannot lose the win; the RESULT entry later commits nothing.
 	flow.close_secure_window()
 	if victory_secured:
-		_commit_progress_result()
+		# COIN REWARDS: the result is committed NOW (unchanged, undelayed) but
+		# this run's Coin claims stay open for the secured reward walk only,
+		# unless the flow already left it (RESULT / TRANSITION).
+		var walk_open := flow.state != RunFlow.State.RESULT and flow.state != RunFlow.State.TRANSITION
+		_commit_progress_result(walk_open)
 	if not is_inside_tree() or not victory_secured or flow.state == RunFlow.State.TRANSITION:
 		return
 	hazards.clear_all()
@@ -1839,11 +1926,15 @@ func _begin_progress_run() -> void:
 	})
 
 
-func _commit_progress_result() -> void:
+func _commit_progress_result(reward_window: bool = false) -> void:
 	# Called from the single RESULT entry (or, for a SECURED finale, from
 	# _secure_victory, after which the RESULT entry commits nothing again).
 	# A Survival win counts only when the real requirement (time AND
 	# scheduled boss) is met.
+	# `reward_window` (Coin Rewards): only the secured finale passes true, so
+	# THIS finished run keeps accepting Coin claims (manually collected Coins,
+	# the finale chest's boss Coins) during the real SECURED reward walk; the
+	# RESULT entry closes it (see SECURED FINALE).
 	if progress_run == null or _progress_committed:
 		return
 	_progress_committed = true
@@ -1853,7 +1944,25 @@ func _commit_progress_result() -> void:
 		"elapsed": elapsed_time,
 		"kills": kill_count,
 		"bosses_defeated": boss_kills,
-	})
+	}, reward_window)
+
+
+func _boss_chest_reward(reward: Dictionary, boss_coin_token: int) -> Dictionary:
+	# COIN REWARDS: a boss chest reservation plus its verified Coin claim (the
+	# boss kill token only; the run owns the fixed amount). 0 = none owed.
+	if boss_coin_token != 0:
+		reward["boss_coins"] = boss_coin_token
+	return reward
+
+
+func _claim_boss_coins(event_token: int, chest_key: String) -> Dictionary:
+	# RewardChestController OPENING ORDER 4a': THIS run's ProgressRun decides
+	# (verified currency-eligible boss token, this chest's key, once, claims
+	# still open: ACTIVE or the secured reward window) and the service
+	# credits the fixed 100 Coins. No amount is ever passed in.
+	if progress_run == null:
+		return {"ok": false, "coins": 0}
+	return progress_run.claim_boss_coins(event_token, chest_key)
 
 
 func _claim_trial_reward(trial: StringName, chest_key: String) -> Dictionary:
@@ -1884,7 +1993,8 @@ func _on_hunter_victory(boss_id: StringName, event_token: int) -> void:
 		progress_run.record_hunter_victory(event_token, boss_id)
 
 
-func _on_finale_hunter_defeated(enemy: Node3D, origin: Vector3, reward_cures: int, fallen_name: String) -> void:
+func _on_finale_hunter_defeated(enemy: Node3D, origin: Vector3, reward_cures: int, fallen_name: String,
+		boss_coin_token: int = 0) -> void:
 	# SURVIVE 15 MIN FINALE, inside the ONE kill pipeline, in this order:
 	#   1. the director accepts the genuine death of THE finale actor (never a
 	#      midboss, a copy, a removed or a stale node): HunterBossController.
@@ -1896,14 +2006,17 @@ func _on_finale_hunter_defeated(enemy: Node3D, origin: Vector3, reward_cures: in
 	#   4. the verified hunter fact (ProgressRun.record_hunter_victory, mode
 	#      checked): the existing Necropolis achievement/unlock is saved at
 	#      the end of this frame; its reveal waits for the next safe boundary
+	# COIN REWARDS: the ONE finale chest also owes the hunter's verified boss
+	# Coins (`boss_coin_token`); it is reserved even when no Cure was earned.
 	if not hunter_boss.accept_finale(enemy):
 		return
 	var chest_id := 0
 	if is_victory_due() and mode_policy.secured_finale and _secure_victory():
-		if reward_cures > 0:
+		if reward_cures > 0 or boss_coin_token != 0:
 			chest_id = reward_chests.request_chest({"key": "timed_finale:%d" % enemy.get_instance_id(),
 				"source": FINALE_CHEST_SOURCE, "origin": origin,
-				"reward": {"cures": reward_cures, "cure_source": CureEconomyModel.SOURCE_BOSS}})
+				"reward": _boss_chest_reward({"cures": reward_cures, "cure_source": CureEconomyModel.SOURCE_BOSS},
+					boss_coin_token)})
 		finale_chest_id = chest_id
 	if chest_id > 0:
 		hud.show_toast(LocText.msg("{boss} has fallen! Victory secured. A reward chest appeared.",
@@ -1982,7 +2095,10 @@ func get_economy_result() -> Dictionary:
 			if player != null and player.character != null else "",
 		"eligible": progress_run != null and not progress_run.is_tainted(),
 		# Package 2b: the part of the totals above that the Cistern chest paid.
-		"trial_coins": int(earned.get("trial_coins", 0)), "trial_points": int(earned.get("trial_points", 0))}
+		"trial_coins": int(earned.get("trial_coins", 0)), "trial_points": int(earned.get("trial_points", 0)),
+		# Coin Rewards: the shares of collected pickups and opened boss chests
+		# (the secured reward walk included).
+		"pickup_coins": int(earned.get("pickup_coins", 0)), "boss_coins": int(earned.get("boss_coins", 0))}
 
 
 func _show_result(victory: bool) -> void:
@@ -2165,6 +2281,7 @@ func _apply_area_context(retarget_map: bool) -> void:
 	reward_chests.set_area_context(areas.get_current_id(), areas.get_bounds())
 	shards.set_area_context(areas.get_current_id(), areas.get_bounds())
 	resonance.set_area_context(areas.get_current_id(), areas.get_bounds())
+	coins.set_area_context(areas.get_current_id(), areas.get_bounds())
 	if timed_events != null:
 		timed_events.set_area_context(areas.get_bounds())
 	cures.set_area_presence(areas.get_current_id())

@@ -14,6 +14,8 @@ extends Node
 #     Cure through the existing chest / CureController caps (a full pouch
 #     leaves it as an ordinary ground pickup, never a refund). That Cure IS
 #     the boss's earned guaranteed Cure: no second generic boss chest/Cure.
+#     Coin Rewards: a currency-eligible hunter kill's 100 boss Coins ride in
+#     the SAME chest as a verified claim (never a second chest or payout).
 #   - the progression fact: victory_committed(boss_id, event_token) is
 #     emitted ONCE, right after the director accepted the genuine death, so
 #     the Arena reports it to ProgressRun.record_hunter_victory, which
@@ -76,10 +78,14 @@ func is_hunter_kill(enemy: Node) -> bool:
 	return is_instance_valid(enemy) and bool(bosses.is_hunter_boss(enemy))
 
 
-func on_defeated(enemy: Node3D, origin: Vector3, reward_cures: int, fallen_name: String) -> bool:
+func on_defeated(enemy: Node3D, origin: Vector3, reward_cures: int, fallen_name: String,
+		boss_coin_token: int = 0) -> bool:
 	# Called by the Arena kill pipeline for the hunter node (after its XP shard
 	# and the scheduled-boss fact). Returns true when THIS call committed the
 	# victory. The director accepts only the CURRENT, genuinely dead hunter.
+	# `boss_coin_token` (Coin Rewards): this kill's token when the run holds a
+	# currency-eligible boss-Coin entitlement for it, else 0. The special
+	# chest then also owes that claim (RewardChestModel BOSS COIN CLAIM).
 	kills += 1
 	if victories > 0 or not bosses.on_boss_defeated(enemy, float(clock.call())):
 		reward_rejections += 1
@@ -90,12 +96,14 @@ func on_defeated(enemy: Node3D, origin: Vector3, reward_cures: int, fallen_name:
 	# 1.0) goes into THIS chest; the generic boss chest is never requested.
 	var cures := 1 if reward_cures > 0 else 0
 	if reward_chests != null:
+		# CHANGED CONTRACT (package 2b): an ordinary level, never
+		# Insight-eligible (Insight is the permanent shared node).
+		var reward := {"levels": 1, "cures": cures, "cure_source": CureEconomyModel.SOURCE_BOSS,
+			"level_source": RunState.CHOICE_SOURCE_BOSS_CHEST}
+		if boss_coin_token != 0 and boss_coin_token == _victory_token:
+			reward["boss_coins"] = boss_coin_token
 		chest_id = reward_chests.request_chest({"key": CHEST_KEY_PREFIX + str(_victory_token),
-			"source": CHEST_SOURCE, "origin": origin,
-			# CHANGED CONTRACT (package 2b): an ordinary level, never
-			# Insight-eligible (Insight is the permanent shared node).
-			"reward": {"levels": 1, "cures": cures, "cure_source": CureEconomyModel.SOURCE_BOSS,
-				"level_source": RunState.CHOICE_SOURCE_BOSS_CHEST}})
+			"source": CHEST_SOURCE, "origin": origin, "reward": reward})
 	if chest_id > 0:
 		_toast(LocText.msg("{boss} has fallen! The hunter becomes the hunted. A special chest appeared.",
 			{"boss": LocText.msg(fallen_name)}))

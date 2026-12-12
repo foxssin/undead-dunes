@@ -151,6 +151,11 @@ static func economy_lines(value: Variant) -> PackedStringArray:
 	if trial_coins > 0 or trial_points > 0:
 		lines.append(LocText.tr_format("Including the Cistern chest: +{coins} Coins, +{points} Skill Points",
 			{"coins": trial_coins, "points": trial_points}))
+	# Coin Rewards: the opened boss chests' share (the former automatic boss
+	# Coins), only when actually paid; collected ground Coins are the rest.
+	var boss_coins := int(economy.get("boss_coins", 0))
+	if boss_coins > 0:
+		lines.append(LocText.tr_format("Including boss chests: +{coins} Coins", {"coins": boss_coins}))
 	return lines
 
 

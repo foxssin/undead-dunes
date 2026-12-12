@@ -4,7 +4,8 @@ extends SceneTree
 # Arena composition regression: proves the WIRING and TEARDOWN of the split
 # run architecture with the real arena scene (not isolated models).
 #
-#   composition   fifteen controllers under one node (the reward-chest
+#   composition   sixteen controllers under one node (Coin Rewards added the
+#                 Coin controller right after the gland; the reward-chest
 #                 controller, added by the reward-chest patch, LAST so it
 #                 receives the interact press first), one shared RunFlow,
 #                 every signal connected exactly once, default authored
@@ -168,10 +169,12 @@ func _test_composition() -> void:
 	# Passives package 3a: the PassiveController, composed right after the
 	# Ultimates even with NO passive equipped (inert then) (intentional change
 	# 14 -> 15).
-	check(controllers != null and controllers.get_child_count() == 15, "fifteen controllers composed under one Controllers node")
-	var modules: Array = [arena.combat, arena.ultimates, arena.passives, arena.cures, arena.shards, arena.resonance, arena.level_ups,
-		arena.mutation, arena.optional_boss, arena.hunter_boss, arena.discovery, arena.oasis, arena.travel, arena.reward_reveal,
-		arena.reward_chests]
+	# Coin Rewards: the CoinDropController (physical Coin pickups), composed
+	# right after the Resonance Gland controller (intentional change 15 -> 16).
+	check(controllers != null and controllers.get_child_count() == 16, "sixteen controllers composed under one Controllers node")
+	var modules: Array = [arena.combat, arena.ultimates, arena.passives, arena.cures, arena.shards, arena.resonance, arena.coins,
+		arena.level_ups, arena.mutation, arena.optional_boss, arena.hunter_boss, arena.discovery, arena.oasis, arena.travel,
+		arena.reward_reveal, arena.reward_chests]
 	for module in modules:
 		check(is_instance_valid(module) and module.get_parent() == controllers, "controller %s is owned by Controllers" % module.name)
 		check(module.flow == arena.flow, "%s reads the single RunFlow" % module.name)
@@ -207,6 +210,9 @@ func _test_composition() -> void:
 		and arena.encounter_context.reward_chests == arena.reward_chests, "reward chests wired once and shared")
 	check(arena.resonance.get_index() == arena.shards.get_index() + 1 and arena.resonance.changed.get_connections().size() == 1,
 		"the Resonance Gland controller follows the shards and is wired once")
+	check(arena.coins.get_index() == arena.resonance.get_index() + 1 and arena.coins.authority == arena.progress_run
+		and arena.reward_chests.claim_boss_coins.is_valid() and arena.coins.live_count() == 0,
+		"the Coin controller follows the gland, reports to THIS run's ProgressRun and starts empty")
 	check(arena.flow_state == FLOW_PLAYING and arena.flow.history.size() == 1 and arena.flow.history[0] == FLOW_PLAYING,
 		"a fresh run starts in PLAYING")
 	for modal in [arena.level_ups, arena.oasis, arena.mutation, arena.discovery, arena.reward_reveal]:

@@ -101,6 +101,17 @@ const UltimateRules := preload("res://scripts/ultimates/ultimate_rules.gd")
 # changes ride the ordinary runtime checkpoint cadence (RUNTIME_SAVE_SECONDS)
 # and are flushed on RESULT, abandonment and exit; tainted runs and leases
 # behave exactly as for every other fact.
+# CHANGED CONTRACT (Coin Rewards, docs/COIN_REWARDS.md): settlement credits
+# Skill Point units only. Coins arrive solely as KIND_COIN_CLAIM facts (a
+# collected ground pickup, an opened boss chest) and the unchanged Cistern
+# trial claim. A Coin claim is accepted only from the CURRENT active run or
+# from the ONE finished run whose secured reward window is open
+# (_reward_run, see ProgressRun SECURED REWARD WINDOW); its source and fixed
+# amount are read back from the run (take_coin_claim), never from the
+# payload. Pickups ride the runtime checkpoint cadence (no per-pickup disk
+# write); a boss chest saves like the trial claim. The window is closed by
+# the run's real RESULT / Restart / Title, by begin_run() and at every lease
+# boundary; a closed or replaced window never pays.
 const EconomyRules := preload("res://scripts/economy/meta_economy_rules.gd")
 # STARTING WORLDS AND CONTENT READINESS (Gravebound Pursuer package): the one
 # run-entry validation (pure; see run_entry_policy.gd). Earning a world
@@ -212,6 +223,9 @@ var shared_mutations: int = 0
 var shared_refusals: int = 0
 var shared_unsaved: int = 0
 var trial_claims_paid: int = 0
+# Coin Rewards diagnostics: verified Coin claims credited / refused.
+var coin_claims_paid: int = 0
+var coin_claims_refused: int = 0
 # Passive loadout diagnostics (package 3a).
 var passive_mutations: int = 0
 var passive_refusals: int = 0
@@ -223,6 +237,8 @@ const RUNTIME_SAVE_SECONDS := 2.0
 var _runtime_save_remaining := -1.0
 var _runtime_watermark: Dictionary = {}
 var _active_run: ProgressRun
+# The ONE finished run whose secured reward window is open (Coin claims only).
+var _reward_run: ProgressRun = null
 var _run_generation: int = 0
 var _save_queued := false
 var _store_token: int = 0
@@ -262,6 +278,7 @@ func _exit_tree() -> void:
 	if _exited:
 		return
 	_exited = true
+	_close_reward_window()
 	if _active_run != null and _active_run.is_active():
 		_active_run.abandon()
 	_flush_for_exit()
@@ -521,6 +538,8 @@ func begin_run(facts: Dictionary) -> ProgressRun:
 	# facts: "character_id", "mode", "starting_map_id", "eligible",
 	# "taint_reason". Returns the run object the caller reports to.
 	ensure_loaded()
+	# A newer run ends any open secured reward window first (Coin Rewards).
+	_close_reward_window()
 	if _active_run != null and _active_run.is_active():
 		_active_run.abandon()
 	_run_generation += 1
@@ -549,7 +568,13 @@ func _on_run_fact(run: ProgressRun, kind: StringName, payload: Dictionary) -> bo
 
 func _apply_run_fact(run: ProgressRun, kind: StringName, payload: Dictionary) -> bool:
 	# Only the CURRENT run may report. A replaced Arena, a run from before a
-	# lease boundary or a duplicate result is rejected here.
+	# lease boundary or a duplicate result is rejected here. The ONE exception
+	# (Coin Rewards): the finished run of an open secured reward window may
+	# still deliver Coin claims and close its window; nothing else.
+	if run != null and kind == ProgressRun.KIND_REWARD_CLOSE:
+		return _on_reward_window_closed(run)
+	if run != null and run == _reward_run and kind == ProgressRun.KIND_COIN_CLAIM:
+		return _apply_coin_claim(run, payload)
 	if run == null or run != _active_run:
 		rejected_facts += 1
 		return false
@@ -604,6 +629,11 @@ func _apply_run_fact(run: ProgressRun, kind: StringName, payload: Dictionary) ->
 			if run.is_tainted():
 				rejected_facts += 1
 				return false
+			# SECURED REWARD WINDOW: this finished run may still claim Coins
+			# (and only Coins) until its window closes. The watermark stays
+			# the run's own receipt until begin_run() replaces it.
+			if run.has_reward_window():
+				_reward_run = run
 			results_committed += 1
 			var changed := _settle_economy(run, payload)
 			changed = ProgressMetrics.apply_runtime(profile, payload, _runtime_watermark) or changed
@@ -613,8 +643,68 @@ func _apply_run_fact(run: ProgressRun, kind: StringName, payload: Dictionary) ->
 			return true
 		ProgressRun.KIND_TRIAL_CLAIM:
 			return _apply_trial_claim(run, payload)
+		ProgressRun.KIND_COIN_CLAIM:
+			return _apply_coin_claim(run, payload)
 	rejected_facts += 1
 	return false
+
+
+func _apply_coin_claim(run: ProgressRun, payload: Dictionary) -> bool:
+	# COIN REWARDS: a verified Coin claim of the CURRENT active run or of the
+	# open reward-window run. The run already consumed its entitlement; the
+	# source and the FIXED amount are read back through the one-shot serial
+	# (a forged payload, replayed serial or another run's serial finds
+	# nothing), validated by MetaEconomyRules and credited whole or not at
+	# all (wallet ceiling). Accepted-pending-save like all earned progress: a
+	# pickup rides the runtime checkpoint cadence, a boss chest requests the
+	# batched save at once; a read-only profile keeps it in memory only.
+	var open := (run == _active_run and run.is_active()) or (run == _reward_run and run.has_reward_window())
+	if run.is_tainted() or not open:
+		rejected_facts += 1
+		coin_claims_refused += 1
+		return false
+	var claim: Dictionary = run.take_coin_claim(int(payload.get("claim", 0)))
+	if claim.is_empty():
+		rejected_facts += 1
+		coin_claims_refused += 1
+		return false
+	var source := StringName(claim.get("source", &""))
+	var credited := EconomyRules.credit_coin_claim(profile.economy, source, int(claim.get("coins", 0)), _runtime_watermark)
+	if not bool(credited.ok):
+		rejected_facts += 1
+		coin_claims_refused += 1
+		return false
+	payload["result"] = credited
+	run.economy_receipt = EconomyRules.receipt(_runtime_watermark)
+	coin_claims_paid += 1
+	if source == EconomyRules.CLAIM_BOSS_CHEST:
+		dirty = true
+		profile_changed.emit()
+		_request_save()
+	else:
+		_after_economy_change()
+	return true
+
+
+func _on_reward_window_closed(run: ProgressRun) -> bool:
+	# The run closed its own secured reward window (RESULT, Restart, Title):
+	# no further claim is accepted; whatever it earned is saved now.
+	if run != _reward_run:
+		return false
+	_reward_run = null
+	_request_save()
+	return true
+
+
+func _close_reward_window() -> void:
+	# A boundary (newer run, lease swap, exit) ends an open window first. The
+	# run closes itself (its own state, then the service hook above); the
+	# reference is dropped either way, so a stale window can never pay.
+	if _reward_run == null:
+		return
+	var previous := _reward_run
+	_reward_run = null
+	previous.close_reward_window()
 
 
 func _apply_trial_claim(run: ProgressRun, payload: Dictionary) -> bool:
@@ -838,10 +928,18 @@ func get_economy_view() -> Dictionary:
 func get_run_economy(run: ProgressRun) -> Dictionary:
 	# What the service credited for `run` (its receipt; zero when none).
 	# "coins" / "points" include a paid Cistern chest claim; "trial_coins" /
-	# "trial_points" name that part (package 2b).
+	# "trial_points" name that part (package 2b). Coin Rewards: "coins" also
+	# holds the collected pickups ("pickup_coins") and opened boss chests
+	# ("boss_coins"), including claims of the secured reward walk.
 	var receipt: Dictionary = run.economy_receipt if run != null else {}
 	return {"coins": int(receipt.get("coins", 0)), "points": int(receipt.get("points", 0)),
-		"trial_coins": int(receipt.get("trial_coins", 0)), "trial_points": int(receipt.get("trial_points", 0))}
+		"trial_coins": int(receipt.get("trial_coins", 0)), "trial_points": int(receipt.get("trial_points", 0)),
+		"pickup_coins": int(receipt.get("pickup_coins", 0)), "boss_coins": int(receipt.get("boss_coins", 0))}
+
+
+func has_reward_window(run: ProgressRun) -> bool:
+	# True while `run` is the finished run whose secured reward window is open.
+	return run != null and run == _reward_run and run.has_reward_window()
 
 
 func get_ultimate_views(character_id: StringName) -> Array[Dictionary]:
@@ -1292,6 +1390,9 @@ func _flush_for_exit() -> void:
 func begin_debug_lease(options: Dictionary = {}) -> void:
 	# options: "store" ProfileStore, "catalog" ProgressionCatalog,
 	# "provider" PlatformProvider, "notifications" bool (default false).
+	# A lease boundary closes an open secured reward window BEFORE the swap,
+	# so no claim of the old profile's run can reach the leased profile.
+	_close_reward_window()
 	_leases.append(_capture())
 	_active_run = null
 	var lease_store: Variant = options.get("store", null)
@@ -1315,6 +1416,7 @@ func begin_debug_lease(options: Dictionary = {}) -> void:
 func end_debug_lease() -> void:
 	if _leases.is_empty():
 		return
+	_close_reward_window()
 	var saved: Dictionary = _leases.pop_back()
 	_active_run = null
 	_routed_keys.clear()
@@ -1358,7 +1460,9 @@ func snapshot() -> Dictionary:
 		"economy_settlements": economy_settlements, "skill_tree_mutations": skill_tree_mutations,
 		"skill_tree_refusals": skill_tree_refusals, "skill_tree_unsaved": skill_tree_unsaved,
 		"shared_mutations": shared_mutations, "shared_refusals": shared_refusals, "shared_unsaved": shared_unsaved,
-		"trial_claims_paid": trial_claims_paid, "passive_mutations": passive_mutations,
+		"trial_claims_paid": trial_claims_paid, "coin_claims_paid": coin_claims_paid,
+		"coin_claims_refused": coin_claims_refused, "reward_window": _reward_run != null,
+		"passive_mutations": passive_mutations,
 		"passive_refusals": passive_refusals, "passive_unsaved": passive_unsaved,
 		"loadouts_sanitized": loadouts_sanitized, "stale_purchases": stale_purchases,
 		"rich_notices_routed": rich_notices_routed, "notices_released": notices_released,
