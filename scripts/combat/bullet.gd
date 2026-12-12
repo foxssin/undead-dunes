@@ -43,6 +43,18 @@ extends "res://scripts/combat/projectile_attack_3d.gd"
 # target offers it. A surviving target that accepted knockback is armed with
 # the payload's shared per-trigger ImpactContext (Heavy Impact); the bullet
 # itself never deals impact damage.
+# PROVENANCE (package 4e, docs/COMBAT_TARGETING.md): a configured bullet's
+# frozen AttackContext also carries the trigger's stable weapon key
+# (AttackPayload.weapon_key, stamped by Player), its attack key (primary_shot
+# / follow_up_shot) and the player's default TargetPolicy. A receiver that
+# offers take_provenanced_hit (Enemy) gets that frozen HitProvenance instead
+# of the bare kind: the SAME PROJECTILE transaction, but a lethal hit freezes
+# the real shooter id / weapon / attack into the victim's DeathContext, even
+# when the shooter was freed during the flight (only its id is held). An
+# Enemy already queued for deletion (a removal) refuses that offer with no
+# damage and no metadata change, so removal is never turned into death. Other
+# receivers (fixtures, duck-typed targets) keep the old calls. Knockback asks
+# the same policy for PUSH (permitted on enemies: unchanged).
 #
 # VISUAL LAYERS (each property owns ONE channel, so none hides another)
 #   core mesh   cyan (scene material) or orange + 1.35 scale when CRITICAL
@@ -127,6 +139,8 @@ const SHOT_HEIGHT := 0.9
 # never part of it.
 const SHOT_MASK := 1 | 4
 const DamageSource := preload("res://scripts/combat/damage_source.gd")
+const Provenance := preload("res://scripts/combat/hit_provenance.gd")
+const Team := preload("res://scripts/combat/combat_team.gd")
 const GunslingerArt := preload("res://scripts/presentation/gunslinger_pixel_art.gd")
 const ScatterArt := preload("res://scripts/presentation/scattergunner_pixel_art.gd")
 
@@ -206,8 +220,15 @@ func configure(snapshot: AttackPayload, is_critical: bool, source_id: int = 0) -
 	# metadata only (never interceptable, never a damage formula).
 	payload = snapshot
 	critical = is_critical
+	# PROVENANCE (package 4e): the context also freezes the trigger's stable
+	# weapon key (stamped by Player from the weapon resource) and this
+	# volley's attack key; without a snapshot both stay explicitly UNKNOWN.
+	var weapon_key: StringName = snapshot.weapon_key if snapshot != null else &""
+	var attack_key: StringName = &""
+	if snapshot != null:
+		attack_key = Provenance.ATTACK_FOLLOW_UP_SHOT if snapshot.is_follow_up else Provenance.ATTACK_PRIMARY_SHOT
 	context = AttackContext.new(AttackContext.TEAM_PLAYER, source_id, snapshot.attack_id if snapshot != null else 0,
-		DamageSource.PROJECTILE, false, false)
+		DamageSource.PROJECTILE, false, false, weapon_key, attack_key)
 	if snapshot == null:
 		return
 	speed = snapshot.projectile_speed
@@ -580,7 +601,15 @@ func _strike(collider: Node) -> void:
 	if payload != null:
 		amount = payload.hit_damage(collider, critical, chain_scale, attack_origin)
 	var result: Variant
-	if collider.has_method("take_attributed_hit"):
+	if context != null and collider.has_method("take_provenanced_hit"):
+		# PROVENANCE (package 4e): the SAME accepted-hit transaction with this
+		# flight's frozen provenance (PROJECTILE kind, the player's default
+		# policy permits DAMAGE on enemies), so a lethal hit freezes the
+		# real source / weapon / attack into the victim's DeathContext.
+		# A body already queued for deletion refuses the offer (false, no
+		# damage): a removal in progress is never turned into a death.
+		result = collider.take_provenanced_hit(amount, context.get_hit_provenance())
+	elif collider.has_method("take_attributed_hit"):
 		result = collider.take_attributed_hit(amount, DamageSource.PROJECTILE)
 	else:
 		result = collider.take_hit(amount)
@@ -598,12 +627,23 @@ func _strike(collider: Node) -> void:
 		# One crit cue per projectile (not per pierce), and GameAudio throttles
 		# the crit group so a 7-bullet fan cannot stack seven pings.
 		GameAudio.play_sfx(&"crit_hit")
-	if not killed and payload != null and payload.knockback > 0.0 and collider.has_method("apply_knockback"):
+	# The PUSH effect is a separate permission of the same policy (the player
+	# default permits it on enemies, so knockback is exactly as before).
+	if not killed and payload != null and payload.knockback > 0.0 and collider.has_method("apply_knockback") \
+			and _may_push(collider):
 		collider.apply_knockback(direction, payload.knockback)
 		# Heavy Impact: arm the survivor with this trigger's shared budget. The
 		# enemy accepts only while it really carries the knockback.
 		if payload.impact != null and collider.has_method("arm_impact"):
 			collider.arm_impact(payload.impact)
+
+
+func _may_push(collider: Node) -> bool:
+	# Bullet receivers are enemy-hit-layer bodies (SHOT_MASK), i.e. enemies.
+	# An unconfigured bullet (no context) keeps the historical behaviour.
+	if context == null:
+		return true
+	return context.permits(Team.ENEMY, collider.get_instance_id(), Team.EFFECT_PUSH)
 
 
 func _ricochet_from(impact: Vector3) -> bool:

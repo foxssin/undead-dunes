@@ -42,6 +42,14 @@ static func is_player_attributed(kind: int) -> bool:
 	# trail, impact), bleed, every Ultimate kind and an equipped passive
 	# (PASSIVE, package 3a). NONE (hazards, debug, plain take_hit) and unknown
 	# kinds are not.
+	# PACKAGE 4e AUDIT: this is a numeric RANGE kept for the LIVE pipeline
+	# only (Arena Coins, DeathContext.is_player_attributed). A kind appended
+	# after PASSIVE would fall outside it, but a kind inserted inside it would
+	# silently become player-attributed, so no enemy / environment kind may
+	# ever be added here (none was; nothing was renumbered). New policies
+	# decide ownership from explicit facts instead: CombatTeam, the
+	# HitProvenance source / reward instigator and the explicit
+	# HitProvenance.LEGACY_PLAYER_KINDS list (docs/COMBAT_TARGETING.md).
 	return kind >= PROJECTILE and kind <= PASSIVE
 
 # ---------------------------------------------------------------------------

@@ -166,6 +166,13 @@ var incendiary := false
 # and report style it was fired with. &"" (from_stats, tests, every other
 # weapon) keeps the original visuals. Never read by damage, budgets or procs.
 var shot_style: StringName = &""
+# PROVENANCE (package 4e, docs/COMBAT_TARGETING.md): the STABLE key of the
+# weapon resource that pulled this trigger (HitProvenance.weapon_key_for, e.g.
+# &"pistol"), stamped by Player at the trigger and copied with the snapshot
+# (boosted copies and Double Blast follow-ups keep it). Never a display name;
+# &"" (from_stats, tests) means UNKNOWN. Metadata only: never read by damage,
+# budgets or procs. bullet.gd freezes it into the flight's AttackContext.
+var weapon_key: StringName = &""
 
 
 static func from_stats(stats: WeaponStats) -> AttackPayload:
@@ -211,7 +218,7 @@ const _COPIED := ["damage", "damage_scale", "crit_multiplier", "execute_threshol
 	"ricochet_range", "ricochet_damage_keep", "reach", "arc_degrees", "is_whirlwind", "bleed_stacks",
 	"bleed_fraction", "bleed_duration", "bleed_spread_targets", "bleed_spread_radius", "impact",
 	"near_radius", "near_damage", "far_damage", "attack_id", "reference_damage", "powder_mark_fraction",
-	"powder_mark_radius", "incendiary", "shot_style"]
+	"powder_mark_radius", "incendiary", "shot_style", "weapon_key"]
 
 
 func _copy() -> AttackPayload:

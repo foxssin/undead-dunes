@@ -1,0 +1,130 @@
+extends RefCounted
+
+# ---------------------------------------------------------------------------
+# RewardEligibility: the ACCEPTED future reward rules as a PURE decision
+# (package 4e, docs/COMBAT_TARGETING.md "Reward eligibility"). Preloaded
+# (never a global class); static functions over plain values only.
+#
+# NOT LIVE IN 4e
+#   Nothing in the running game calls this yet. The Arena's ONE kill pipeline
+#   (arena.gd on_enemy_defeated), CombatController.on_kill_accepted, the
+#   Ultimate charge and every Coin payout keep their CURRENT rules unchanged.
+#   This model only states eligibility so a later package can switch the
+#   pipeline over deliberately (and test the switch). It never credits
+#   anything, never touches an autoload and never reads a node.
+#
+# INPUTS (all explicit)
+#   killing_hit    the victim's frozen killing HitProvenance (DeathContext.
+#                  get_killing_hit()), or null
+#   reward_target  DamageSource.is_reward_target(victim) at death (REGULAR
+#                  spawn stamp, not summoned / debug)
+#   excluded       DamageSource.is_excluded_target(victim), or an optional
+#                  boss kill (spawn exclusions: debug / summoned / optional)
+#   boss           the victim is a boss
+#   player_assist  an EXPLICIT assist qualification decided by the caller.
+#                  This package invents no wall-clock window and keeps no
+#                  damage-contributor dictionary.
+#
+# KILL CLASSES (exactly one)
+#   CLASS_PLAYER         the PLAYER's own attack (source and instigator
+#                        PLAYER). Current proc rules by the technical kind:
+#                        DamageSource whitelists decide Soul Harvest / bleed
+#                        spread / Powder Mark, Ultimate charge only for a
+#                        direct weapon kind; nothing is broadened.
+#   CLASS_LEGACY_PLAYER  an UNMIGRATED producer whose legacy kind is an
+#                        existing player family (HitProvenance LEGACY bridge):
+#                        exactly the same answers as CLASS_PLAYER, so melee,
+#                        passives, Ultimates and bleed keep today's rules.
+#   CLASS_CAUSAL_CHAIN   an ENEMY / ENVIRONMENT damage source whose reward
+#                        instigator is the PLAYER through an EXPLICIT
+#                        derivation (e.g. a player-triggered Bloater chain):
+#                        XP / drops and player kill credit; the damage stays
+#                        enemy-owned, so no weapon proc and no Ultimate charge
+#   CLASS_ASSIST         no player kill, but player_assist is true: XP / drops
+#                        and assist credit, no kill credit, procs or charge
+#   CLASS_NONE           pure enemy / environment kills, unknown identities
+#                        and legacy unattributed (NONE) deaths: nothing.
+#                        UNKNOWN REWARD IDENTITY fails closed: a non-legacy
+#                        hit naming the PLAYER team as source or instigator
+#                        with id 0 (HitProvenance.has_anonymous_player_
+#                        identity) is CLASS_NONE, never a player / causal
+#                        kill. Ids are compared only, never dereferenced.
+#                        The LEGACY bridge (identity explicitly unknown by
+#                        design, see HitProvenance LEGACY) and the caller-
+#                        qualified assist input keep their documented rules.
+#
+# COINS (CRITICAL end design)
+#   Coins will ONLY come from occasional PHYSICAL collectible Coin drops and
+#   from Chest rewards. coin_credit is therefore ALWAYS false: no class ever
+#   deposits currency directly. coin_drop_eligible may be true ONLY for a
+#   direct player kill (CLASS_PLAYER / CLASS_LEGACY_PLAYER) of a REGULAR,
+#   non-excluded, non-boss victim; assists and causal chains are excluded.
+#   Drop chance, amount, magnet, despawn and persistence are OPEN. Today's
+#   automatic kill / time / boss Coin payouts are LEGACY and migrate in a
+#   separate follow-up (which must also audit Chest and Cistern rewards so
+#   nothing pays twice).
+#
+# SPAWN EXCLUSIONS are never erased by attribution: an excluded victim gives
+# no Ultimate charge and no Coin drop whatever the class (XP / drops follow
+# the class exactly like the current pipeline, which also drops the shard of
+# an excluded kill; the optional boss is worth 0 XP by data).
+# ---------------------------------------------------------------------------
+
+const DamageSource := preload("res://scripts/combat/damage_source.gd")
+const HitProvenance := preload("res://scripts/combat/hit_provenance.gd")
+
+const CLASS_NONE := &"none"
+const CLASS_PLAYER := &"player"
+const CLASS_LEGACY_PLAYER := &"legacy_player"
+const CLASS_CAUSAL_CHAIN := &"causal_chain"
+const CLASS_ASSIST := &"assist"
+
+
+static func kill_class(killing_hit: HitProvenance, player_assist: bool = false) -> StringName:
+	# The class of one death (see KILL CLASSES). Fails closed.
+	var player_kill := CLASS_NONE
+	if killing_hit != null and killing_hit.is_valid():
+		if killing_hit.legacy_bridge:
+			if killing_hit.legacy_player_family:
+				player_kill = CLASS_LEGACY_PLAYER
+		elif killing_hit.has_anonymous_player_identity():
+			# UNKNOWN reward identity (PLAYER team, id 0): fails closed. Only the
+			# explicit assist input below can still qualify.
+			player_kill = CLASS_NONE
+		elif killing_hit.is_player_instigated():
+			player_kill = CLASS_PLAYER if killing_hit.is_player_source() else CLASS_CAUSAL_CHAIN
+	if player_kill == CLASS_NONE and player_assist:
+		return CLASS_ASSIST
+	return player_kill
+
+
+static func decide(killing_hit: HitProvenance, reward_target: bool, excluded: bool, boss: bool,
+		player_assist: bool = false) -> Dictionary:
+	# A NEW dictionary of plain values per call. Keys:
+	#   kill_class, xp_and_drops, kill_credit, assist_credit, weapon_procs,
+	#   soul_harvest, bleed_spread, powder_mark, ultimate_charge,
+	#   coin_drop_eligible, coin_credit (always false), instigator_id
+	var klass := kill_class(killing_hit, player_assist)
+	var kind := killing_hit.damage_kind if killing_hit != null else DamageSource.NONE
+	var direct_class := klass == CLASS_PLAYER or klass == CLASS_LEGACY_PLAYER
+	var rewarded := direct_class or klass == CLASS_CAUSAL_CHAIN or klass == CLASS_ASSIST
+	# Weapon death procs: ONLY the player's own (or legacy player) damage, and
+	# only through the existing DamageSource whitelists (never broadened).
+	var soul := direct_class and DamageSource.counts_for_soul_harvest(kind)
+	var spread := direct_class and DamageSource.may_spread_bleed(kind)
+	var mark := direct_class and DamageSource.may_detonate_mark(kind)
+	return {
+		"kill_class": klass,
+		"xp_and_drops": rewarded,
+		"kill_credit": direct_class or klass == CLASS_CAUSAL_CHAIN,
+		"assist_credit": klass == CLASS_ASSIST,
+		"weapon_procs": soul or spread or mark,
+		"soul_harvest": soul,
+		"bleed_spread": spread,
+		"powder_mark": mark,
+		# Current rule: a regular DIRECT weapon kill of a non-excluded victim.
+		"ultimate_charge": direct_class and DamageSource.is_direct_weapon(kind) and not excluded,
+		"coin_drop_eligible": direct_class and reward_target and not excluded and not boss,
+		"coin_credit": false,
+		"instigator_id": killing_hit.instigator_id if killing_hit != null and rewarded and klass != CLASS_ASSIST else 0,
+	}

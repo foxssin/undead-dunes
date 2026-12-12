@@ -1,5 +1,19 @@
 # Tests
 
+## Combat Targeting and Provenance (package 4e: target policy, frozen hit / death provenance, reward eligibility, bounded chains)
+
+**QA_PENDING: NOT RUN by the author** (written without an engine, shell or renderer). The coordinator runs both suites independently. Contract and boundaries: local `docs/COMBAT_TARGETING.md`; permanent summary in `docs/ARCHITECTURE.md` "Combat targeting and provenance (package 4e)". Reimport first (`--import`) so the new `.gd.uid` sidecars (`combat_team.gd`, `target_policy.gd`, `hit_provenance.gd`, `reward_eligibility.gd`, `chain_ledger.gd` and the two suites) are registered for `regression/resource_paths.gd`. The core suite is pure: it takes no lease and touches no autoload state. The gameplay suite follows the 4c / 4d lease, SHA-256, section and exit-code conventions, and it loads production Node scripts at runtime only. No new art was requested, so there is no visual suite. No existing expectation was edited for 4e.
+
+```
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/combat_targeting_core.gd
+<godot_console.exe> --headless --path . --audio-driver Dummy --max-fps 60 --script res://tests/regression/combat_targeting_gameplay.gd
+```
+
+| Suite | Sections (minimum checks) | Summary |
+|---|---|---|
+| `regression/combat_targeting_core.gd` (headless, pure) | teams 12, policy 32, provenance 38, context 25, reward 42, chain 60, sources 13. `CombatTeam` vocabularies and their explicit mapping. `TargetPolicy` has frozen compatibility defaults (no friendly fire, no self damage); same-team permission is opt-in and self is explicit; PUSH / DAMAGE / STATUS are separate; unknown values fail closed. `HitProvenance` is frozen and value-only, with explicit UNKNOWN keys and weapon keys taken from the resource. The legacy bridge uses an explicit kind list. Derivation never mutates and carries the instigator only on request. `AttackContext` / `DeathContext` keep their EXACT golden `describe()` keys. `RewardEligibility` covers player, legacy, enemy, environment, assist, causal chain, pure enemy chain, boss targeting and spawn exclusions; Coins are never credited; an unknown reward identity (PLAYER team, id 0) fails closed. `ChainLedger` covers the 4 / 32 / 256 start tuning, invalid configs, every bound, duplicates, retire / clear / close / open epochs, retirement saturation (never evicted, never resurrected, repeated stale work refused), stale work, nested `begin_step` and the pause rule. Sources: DamageSource is unchanged and the new models are pure and not live | `COMBAT TARGETING CORE checks=N failures=M sections=K/7` |
+| `regression/combat_targeting_gameplay.gd` (headless) | projectile 21, freed 9, rejected 22, unattributed 15, nested 18, removal 12, rewards 18. Real arenas and director spawns. A real `Player._perform_attack` bullet kills a Walker: the ONE frozen `DeathContext` holds the shooter id, `pistol`, `primary_shot`, the trigger id and the flight root, already inside `defeated`. The live pipeline is unchanged and agrees with the model, and the snapshot survives freeing the victim. A temporary substitute shooter (not the original Player) freed in flight is still named. Bad damage, ENEMY / null / legacy / unknown provenances, dead and buried-Scorpion targets never record. A nonlethal player hit followed by an unattributed / legacy MELEE kill never inherits. A runtime reentry subclass covers nested transactions and corpse listeners. A queued body refuses even a lethal provenance offer (no damage, last hit unchanged, no death / notice / kill), and travel clean-up is no death. Corpses are only read before the next await. Debug exclusion vs live; an explicit test-only causal chain from a real Bloated death through a `ChainLedger` and an opt-in policy; the default enemy policy still refuses; a pure enemy chain earns nothing | `COMBAT TARGETING GAMEPLAY checks=N failures=M sections=K/7` |
+
 ## Zombie Flesh Throw (package 4d: the Walker's lob on a real unit jam)
 
 **NOT RUN by the author** (written without an engine, shell or renderer; QA pending). **Fix round 1 (also NOT RUN):** core adds the missing blockade / phase cases (hand counts 48 / 14; minimums unchanged), pool regressions for one judgement per flight (nested judge, reentrant advance, slot reuse), a clear during the fire and inside the ball's reveal, the charge-only overlay; sources read executable code only and the real RangeBand fields; the sandbox wall is staged in the sandbox with a positive obstruction proof. Gameplay adds judge 4b (a REAL `hit_accepted` listener re-judging the same ball: one hit) and lifecycle 4b (a REAL Walker's fire with a charge hide listener running a travel clear: nothing flies). Contract, start tuning, budgets and the unit-vs-world rules are in the local `docs/ZOMBIE_FLESH_THROW.md`. Reimport first (`--import`) so the existing `.gd.uid` sidecars (`flesh_throw_attack.gd`, `unit_blockade.gd`, `walker_flesh_art.gd`, `tests/fixtures/flesh_holder.gd` and the three suites) are registered for `regression/resource_paths.gd`. The lease, SHA-256, section and exit-code conventions match the 4c suites. Production Node scripts are loaded at runtime only. The broad 4c / Bloated / shield / projectile / body / terrain / lifecycle / death / economy / status regressions are expected to stay unchanged, and no existing expectation was edited for 4d.
@@ -2432,3 +2446,25 @@ stats/Luck, chest Coins, Map Selection, enemy friendly fire, charge changes or
 weapon-dependent death art were added. The shipped actor cap remains240; load
 measurements are diagnostics rather than a frame-rate promise. Only
 ARCHITECTURE.md is tracked under docs; other contract notes remain local.
+
+## Coordinator verification (11 December 2026, package 4e)
+
+The coordinator independently executed strict production/test checks and
+88 source-bound runtime/renderer reports. Independent controls cover
+frozen ownership and reward identities, retirement saturation, queued removal,
+nested death notices, unattributed lethal hits and the actual original Player
+being freed before its original physical bullet kills a retained target.
+The broad gameplay regressions and exact frozen movement/lifecycle controls
+also passed. Forward+ and Compatibility were exercised at 1280x720 and 640x480,
+including actual per-warning pixel proofs in dense scenes. Earlier worker-only
+NOT RUN / QA_PENDING notes describe the implementation stage before these runs.
+
+Installer transactions and a fresh installed complete-project runtime remain
+separate final release gates in the delivery verification folder. The user
+integrates and commits/pushes the original. This package stays on Godot4.7.2;
+the requested Godot4.8 research/migration is separate. No friendly fire,
+charge behavior, death art, HP/scaling, stats/Luck or Map Selection was added.
+Live rewards are unchanged. Coin end design remains ONLY occasional physical
+collectible drops plus Chest rewards; automatic kill/time/boss payouts are
+legacy for a separate migration, including the Cistern/duplicate-reward audit.
+Only ARCHITECTURE.md is tracked under docs; other contracts remain local.

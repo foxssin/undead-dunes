@@ -53,6 +53,37 @@ extends CharacterBody3D
 # Removal paths (distance cleanup, cap replacement, thinning, travel and
 # secured clean-up) never create one: get_death_context() stays null.
 #
+# HIT TRANSACTION AND PROVENANCE (package 4e; docs/COMBAT_TARGETING.md)
+# take_provenanced_hit(damage, provenance) is the NEW receiver adapter for an
+# attack that carries a frozen HitProvenance (today: every player bullet /
+# pellet, bullet.gd). It refuses, with NO damage and NO metadata change, a
+# null / invalid / legacy provenance and a provenance whose TargetPolicy does
+# not permit DAMAGE on this ENEMY (so no enemy friendly fire can enter here).
+# A permitted offer is the SAME take_attributed_hit transaction with the
+# provenance's kind (same damage, feedback, death and procs as before). A body
+# already queued for deletion (a removal in progress) REFUSES the offer
+# outright: no damage, no feedback, no last-hit update, no death, no
+# `defeated`, no procs and no rewards (counted in provenance_queued_refused).
+# Removal is not death, so a retirement can never be turned into a genuine
+# death through this adapter. (The OLD take_hit / take_attributed_hit keep
+# their historical behaviour on such a body unchanged; that compatibility
+# boundary belongs to the unmigrated producers, see HitProvenance LEGACY.)
+# The kind / provenance of a call are STAGED for exactly the take_hit depth
+# they were staged for (_staged_depth vs _hit_depth) and RESTORED afterwards,
+# never reset to NONE: a nested call on the same enemy (a callback re-hitting
+# it) restores the outer transaction, and a DIRECT take_hit() nested inside
+# an attributed one is unattributed (it never inherits the outer kind or
+# provenance). Outside nesting this is exactly the old NONE reset.
+# ONLY an ACCEPTED hit (alive, damageable, finite damage > 0) replaces the
+# last accepted hit (get_last_accepted_hit()). Every accepted hit replaces
+# it, a legacy one with the explicit HitProvenance.legacy(kind) bridge
+# (identity UNKNOWN), so unattributed damage never inherits an earlier
+# player's provenance. The lethal hit's provenance is frozen into the ONE
+# DeathContext (DeathContext.get_killing_hit()) before _on_death, `defeated`
+# and `hazard_requested`. Legacy producers (melee, passives, Ultimates,
+# bleed, secondary skills, hazards, debug) keep take_hit /
+# take_attributed_hit unchanged (see HitProvenance LEGACY).
+#
 # HEAVY IMPACT (scripts/combat/impact_context.gd)
 # A pellet that hits this enemy while it SURVIVES and accepts real knockback
 # arms it (arm_impact). While it still carries that knockback, the first
@@ -418,6 +449,8 @@ const BODY := preload("res://scripts/physics/body_contacts.gd")
 const SharedGeometry := preload("res://scripts/presentation/shared_geometry.gd")
 const DamageSource := preload("res://scripts/combat/damage_source.gd")
 const DeathContext := preload("res://scripts/combat/death_context.gd")
+const HitProvenance := preload("res://scripts/combat/hit_provenance.gd")
+const CombatTeam := preload("res://scripts/combat/combat_team.gd")
 const ImpactContext := preload("res://scripts/combat/impact_context.gd")
 const TerrainSteering := preload("res://scripts/enemies/terrain_steering.gd")
 const TerrainSteeringBudget := preload("res://scripts/enemies/terrain_steering_budget.gd")
@@ -655,6 +688,17 @@ var inherited_bleed_taken: float = 0.0
 # DAMAGE ATTRIBUTION (see header). _incoming_cause is only set for the
 # duration of one take_attributed_hit() call.
 var _incoming_cause: int = DamageSource.NONE
+# HIT TRANSACTION AND PROVENANCE (see header): the staged provenance of the
+# current call, the take_hit depth it was staged for, the current take_hit
+# depth, and the last ACCEPTED hit (frozen value; never a node).
+var _incoming_provenance: HitProvenance = null
+var _staged_depth: int = 0
+var _hit_depth: int = 0
+var _last_accepted_hit: HitProvenance = null
+# Diagnostics (tests; gameplay never reads them).
+var provenance_hits_accepted: int = 0
+var provenance_offers_refused: int = 0
+var provenance_queued_refused: int = 0
 var death_cause: int = DamageSource.NONE
 # {"schedule": PackedFloat64Array, "timer": float, "spread": int,
 # "radius": float} or empty; consumed once by take_bleed_residue().
@@ -2462,10 +2506,30 @@ func take_hit(damage: float = 1.0, from_bleed: bool = false) -> bool:
 	# skip knockback/bleed on corpses. Reject invalid damage rather than
 	# healing or producing a false hit. The default also keeps simple
 	# take_hit() calls useful in editor tests.
+	# HIT TRANSACTION (package 4e, see header): the staged kind / provenance
+	# belong to THIS depth only; a direct call (nothing staged for it) is
+	# unattributed (NONE, legacy bridge) exactly as before.
+	_hit_depth += 1
+	var staged := _staged_depth == _hit_depth
+	var cause := _incoming_cause if staged else DamageSource.NONE
+	var provenance: HitProvenance = _incoming_provenance if staged else null
+	var killed := _resolve_hit(damage, from_bleed, cause, provenance)
+	_hit_depth -= 1
+	return killed
+
+
+func _resolve_hit(damage: float, from_bleed: bool, cause: int, provenance: HitProvenance) -> bool:
+	# The unchanged body of take_hit(), reading the transaction's own kind.
 	if is_dead or not can_take_damage() or not (damage > 0.0) or not is_finite(damage):
 		return false
 	health = maxf(0.0, health - damage)
-	var burn_tick := from_bleed and _incoming_cause == DamageSource.ULTIMATE_BURN
+	# ACCEPTED: only now may the last accepted hit change (see header). A
+	# legacy / unattributed hit records the explicit legacy bridge.
+	var accepted_hit: HitProvenance = provenance if provenance != null else (HitProvenance.legacy(cause) as HitProvenance)
+	_last_accepted_hit = accepted_hit
+	if provenance != null:
+		provenance_hits_accepted += 1
+	var burn_tick := from_bleed and cause == DamageSource.ULTIMATE_BURN
 	if burn_tick:
 		burn_damage_taken += damage
 	elif from_bleed:
@@ -2481,14 +2545,14 @@ func take_hit(damage: float = 1.0, from_bleed: bool = false) -> bool:
 			# A Dragon Breath burn tick pulses orange instead (also silent).
 			_play_hit_feedback(false, BURN_FLASH if burn_tick else BLEED_FLASH)
 			return false
-		if DamageSource.is_quiet_field(_incoming_cause):
+		if DamageSource.is_quiet_field(cause):
 			# A Gravity Core tick (DamageSource.ULTIMATE_FIELD): the damage is a
 			# full ULTIMATE hit, but up to 16 pulled targets would flash white and
 			# request their hit sound four times a second. The core's own art
 			# shows the effect; this one source gives no per-target feedback.
 			return false
 		_play_hit_feedback(false)
-		if DamageSource.is_quiet_hit(_incoming_cause):
+		if DamageSource.is_quiet_hit(cause):
 			# An equipped passive's cut (DamageSource.PASSIVE, package 3a): the
 			# flash stays, the passive's owner plays one shared, cooled-down cue.
 			return false
@@ -2499,10 +2563,12 @@ func take_hit(damage: float = 1.0, from_bleed: bool = false) -> bool:
 	health = 0.0
 	# DAMAGE ATTRIBUTION: record the killing kind and, for a death that may
 	# spread, the remaining PRIMARY bleed, BEFORE `defeated` fires.
-	death_cause = _incoming_cause
-	# DEATH CONTEXT: frozen here, before any hook or signal (see header).
+	death_cause = cause
+	# DEATH CONTEXT: frozen here, before any hook or signal (see header),
+	# with THIS lethal hit's provenance (package 4e; the local copy, so no
+	# callback can swap it in between).
 	_death_context = DeathContext.new(get_instance_id(), global_position if is_inside_tree() else position,
-		death_cause, definition.id if definition != null else &"")
+		death_cause, definition.id if definition != null else &"", accepted_hit)
 	if DamageSource.may_spread_bleed(death_cause):
 		death_bleed_residue = _primary_bleed_residue()
 	bleed_stacks.clear()
@@ -2565,11 +2631,48 @@ func take_attributed_hit(damage: float, kind: int) -> bool:
 	# take_hit() with an explicit DamageSource kind (see DAMAGE ATTRIBUTION).
 	# Goes through the (possibly overridden) take_hit, so every phase rule of
 	# a variant still decides. Bleed kinds are proc-free bleed damage.
+	# A legacy producer: its accepted hit records the legacy bridge.
+	return _staged_hit(damage, kind, null)
+
+
+func take_provenanced_hit(damage: float, provenance: HitProvenance) -> bool:
+	# The package 4e receiver adapter (see HIT TRANSACTION AND PROVENANCE).
+	# Refusals change nothing: no damage, no feedback, no last-hit update.
+	if provenance == null or not provenance.is_valid() or provenance.legacy_bridge \
+			or not provenance.permits(CombatTeam.ENEMY, get_instance_id(), CombatTeam.EFFECT_DAMAGE):
+		provenance_offers_refused += 1
+		return false
+	if is_queued_for_deletion():
+		# A removal in progress is not a death (see header): refuse the offer
+		# without damage or any metadata change. Never falls back to the
+		# legacy path, so no death, notice, proc or reward can be manufactured.
+		provenance_queued_refused += 1
+		return false
+	return _staged_hit(damage, provenance.damage_kind, provenance)
+
+
+func _staged_hit(damage: float, kind: int, provenance: HitProvenance) -> bool:
+	# Stage the kind / provenance for exactly the NEXT take_hit depth, run the
+	# (possibly overridden) take_hit, then RESTORE what was staged before, so a
+	# nested call never resets an outer transaction (see header).
+	var saved_cause := _incoming_cause
+	var saved_provenance := _incoming_provenance
+	var saved_depth := _staged_depth
 	_incoming_cause = kind
+	_incoming_provenance = provenance
+	_staged_depth = _hit_depth + 1
 	# Periodic proc-free ticks (weapon bleed, Ultimate burns) are silent.
 	var killed := take_hit(damage, DamageSource.is_periodic(kind))
-	_incoming_cause = DamageSource.NONE
+	_incoming_cause = saved_cause
+	_incoming_provenance = saved_provenance
+	_staged_depth = saved_depth
 	return killed
+
+
+func get_last_accepted_hit() -> HitProvenance:
+	# The frozen provenance of the last ACCEPTED hit (null before the first).
+	# A legacy / unattributed hit answers the HitProvenance.legacy bridge.
+	return _last_accepted_hit
 
 
 func get_death_context() -> DeathContext:

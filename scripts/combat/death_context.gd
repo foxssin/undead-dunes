@@ -31,9 +31,26 @@ extends RefCounted
 # PROC PREDICATES
 #   Thin delegations to DamageSource (the ONE proc policy); this object adds
 #   no rule of its own.
+#
+# KILLING HIT PROVENANCE (package 4e, docs/COMBAT_TARGETING.md)
+#   An optional TRAILING constructor argument: the frozen HitProvenance of the
+#   hit that killed (Enemy's last ACCEPTED hit, i.e. this lethal one), read
+#   through get_killing_hit(). It is frozen into the context BEFORE any death
+#   hook, signal or callback, holds only values (source team / id, kind,
+#   weapon / attack keys, reward instigator, chain root / generation) and so
+#   survives the attacker AND the victim being freed. A legacy producer's
+#   killing hit is the explicit HitProvenance.legacy(kind) bridge (identity
+#   UNKNOWN, never a guessed weapon). A fixture / adapter context without one
+#   answers null. describe() keeps its EXACT key set (golden controls);
+#   describe_provenance() is the separate diagnostics accessor.
+#   derive_death_effect() builds a NEW frozen child provenance for an effect
+#   this death causes (e.g. a future Bloater poison chain); the killing hit
+#   and this context are never mutated.
 # ---------------------------------------------------------------------------
 
 const DamageSource := preload("res://scripts/combat/damage_source.gd")
+const HitProvenance := preload("res://scripts/combat/hit_provenance.gd")
+const TargetPolicy := preload("res://scripts/combat/target_policy.gd")
 
 var victim_id: int = 0:
 	set(value):
@@ -59,14 +76,22 @@ var frozen: bool = false:
 		else:
 			writes_refused += 1
 var writes_refused: int = 0
+# Package 4e (see KILLING HIT PROVENANCE): frozen with the context.
+var _killing_hit: HitProvenance = null:
+	set(value):
+		if _guard():
+			_killing_hit = value
 
 
 func _init(victim: int = 0, at: Vector3 = Vector3.ZERO, killing_kind: int = DamageSource.NONE,
-		definition_name: StringName = &"") -> void:
+		definition_name: StringName = &"", killing_hit: HitProvenance = null) -> void:
 	victim_id = victim
 	position = at if at.is_finite() else Vector3.ZERO
 	cause = killing_kind
 	definition_id = definition_name
+	# Only a FROZEN provenance is kept (a mutable one cannot exist, but a
+	# foreign object is never stored).
+	_killing_hit = killing_hit if killing_hit != null and killing_hit.frozen else null
 	frozen = true
 
 
@@ -101,3 +126,33 @@ func describe() -> Dictionary:
 	# A NEW dictionary per call (diagnostics); never an inner container.
 	return {"victim_id": victim_id, "position": position, "cause": cause, "definition_id": definition_id,
 		"frozen": frozen}
+
+
+# ------------------------------------------------- package 4e accessors --
+
+func get_killing_hit() -> HitProvenance:
+	# The frozen provenance of the lethal hit, or null (see the header).
+	return _killing_hit
+
+
+func has_killing_hit() -> bool:
+	return _killing_hit != null
+
+
+func describe_provenance() -> Dictionary:
+	# Separate diagnostics (a NEW dictionary, the nested provenance described
+	# as a new dictionary as well); describe() stays unchanged.
+	return {"victim_id": victim_id, "cause": cause,
+		"killing_hit": _killing_hit.describe_provenance() if _killing_hit != null else {}}
+
+
+func derive_death_effect(team: int, kind: int, attack_name: StringName = &"",
+		effect_policy: TargetPolicy = null, carry_instigator: bool = false) -> HitProvenance:
+	# A NEW frozen provenance for an effect caused BY this death, owned by the
+	# dead victim (source id = victim_id, e.g. ENEMY-owned poison). The reward
+	# instigator moves on only when the caller passes carry_instigator = true
+	# (an explicit causal chain); otherwise the effect credits its own owner.
+	# Null without a valid killing hit: no chain starts from an unknown death.
+	if _killing_hit == null or not _killing_hit.is_valid() or _killing_hit.legacy_bridge:
+		return null
+	return _killing_hit.derive(team, victim_id, kind, attack_name, effect_policy, carry_instigator, false) as HitProvenance

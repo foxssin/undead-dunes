@@ -189,6 +189,8 @@ const ScatterArt := preload("res://scripts/presentation/scattergunner_pixel_art.
 # Desert Reaper pixel style ownership (pure script; Paket D): stamped into a
 # swing's snapshot from the weapon resource; presentation only.
 const ReaperArt := preload("res://scripts/presentation/reaper_pixel_art.gd")
+# Package 4e provenance (pure script): the stable weapon key of a trigger.
+const HitProvenance := preload("res://scripts/combat/hit_provenance.gd")
 # Character Skill Expansion timings (see the header; one source of truth in
 # WeaponStats, shared with the card text).
 const STEADY_CHARGE_SECONDS := WeaponStats.STEADY_CHARGE_SECONDS
@@ -917,6 +919,10 @@ func _perform_attack(direction: Vector3) -> void:
 	var payload := AttackPayload.from_stats(stats)
 	# One unique id per trigger/swing (see ACTION IDS).
 	payload.attack_id = _next_action_id()
+	# PROVENANCE (package 4e): the stable key of THIS weapon resource, frozen
+	# into the snapshot at the trigger (metadata only; never a display name,
+	# never re-read from the player later).
+	payload.weapon_key = HitProvenance.weapon_key_for(weapon)
 	var sound := weapon.attack_sound
 	# The ONE base report's pitch (see CHARACTER SKILL AUDIO).
 	var sound_pitch := 1.0

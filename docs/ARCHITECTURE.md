@@ -432,6 +432,35 @@ Status: independently engine/renderer verified by the coordinator. Source-bound 
 - **Art.** [`walker_flesh_art.gd`](../scripts/presentation/walker_flesh_art.gd) provides six cached procedural pixel textures (a red meat chunk, never the green poison glob) selected by the pool's art profile; the chunk is drawn at the ball's physical 0.18 m radius. Only the pooled warning CHARGE skips the depth test (transparent pass, render priority 10) so the held chunk stays readable behind the very units that jam the Walker; the flying ball, hint, marker and poison art keep normal depth (tradeoff documented locally). The windup leans the body back and glows. It reuses the existing SoundBank cues `walker_groan` and `bloated_spit`. Art and audio never decide simulation.
 - **Tests (coordinator verified).** `tests/regression/zombie_flesh_throw_core.gd`, `tests/regression/zombie_flesh_throw_gameplay.gd`, `tests/visual/zombie_flesh_throw_visual.gd`; see `tests/README.md`.
 
+## Combat targeting and provenance (package 4e)
+
+Status: independently engine/renderer verified by the coordinator. Installer transactions and full fresh-install runtime are separate final release gates. Local contract: `docs/COMBAT_TARGETING.md` (not versioned). Foundation only: ordinary gameplay/rewards/procs/timing/physics/art are preserved. Queued removal offers are rejected to prevent a false death; no friendly fire, new charge or death chain.
+
+- **Separate dimensions.** These are separate facts, never merged into one enum:
+  - team / origin: [`combat_team.gd`](../scripts/combat/combat_team.gd) `UNKNOWN / PLAYER / ENEMY / ENVIRONMENT`, explicitly mapped from `AttackContext.TEAM_*`
+  - effect kind: `PUSH / DAMAGE / STATUS`
+  - target permission
+  - the technical `DamageSource` kind: unchanged, with no kind added or renumbered
+  - the reward instigator
+
+  `DamageSource.is_player_attributed` (a numeric range) stays for the live pipeline only. New policies decide ownership from explicit team / instigator facts and the explicit `HitProvenance.LEGACY_PLAYER_KINDS` list.
+- **`TargetPolicy`** ([`target_policy.gd`](../scripts/combat/target_policy.gd)): an immutable value with target-team mask, effects on other teams, OPT-IN same-team effects and EXPLICIT self effects (a team mask never enables self damage). `permits()` is pure and fails closed.
+  - Compatibility defaults: PLAYER → enemies (push / damage / status); ENEMY → player (damage; infection stays `AttackContext.infects`); ENVIRONMENT → player.
+  - Carried by `AttackContext` (optional trailing constructor argument, `get_target_policy()`).
+  - Interception stays the Scrap Guardian rule.
+- **`HitProvenance`** ([`hit_provenance.gd`](../scripts/combat/hit_provenance.gd)): frozen and value-only. It holds the source team / id, kind, stable `weapon_key` / `attack_key` (`UNKNOWN_KEY` when unknown, never a display name), attack / flight id, reward instigator, `chain_root_id` and `generation`. `derive()` creates new values and moves the instigator only by explicit carry. `legacy(kind)` is the compatibility bridge for unmigrated producers; it invents no team, id or weapon.
+  - `AttackContext` freezes one provenance per flight (`get_hit_provenance()`). The Player stamps `AttackPayload.weapon_key` from the weapon resource at the trigger.
+  - `describe()` key sets of `AttackContext` / `DeathContext` are unchanged; the new facts have separate accessors.
+- **Real integration.** A player bullet hands its frozen provenance to `Enemy.take_provenanced_hit`, which runs the same accepted-hit transaction.
+  - Refusals change nothing: null / legacy / unknown provenances, or policies without `DAMAGE` on enemies.
+  - A body already queued for deletion refuses the offer: no damage, no last-hit change, no death, notice, proc or reward. Removal is not death. The old `take_hit` / `take_attributed_hit` keep their legacy behaviour.
+  - Kind and provenance are staged per `take_hit` depth and restored, never reset. Only accepted damage replaces `get_last_accepted_hit()`; legacy / unattributed hits record the legacy bridge.
+  - The lethal hit's provenance is frozen into the ONE `DeathContext` (`get_killing_hit()`) before `_on_death`, `defeated` and `hazard_requested`. It survives a freed shooter and a freed victim. Removal stays no death.
+- **Reward eligibility** ([`reward_eligibility.gd`](../scripts/combat/reward_eligibility.gd)): the accepted future rules as a pure decision. Classes: player, legacy player, causal chain, explicit assist, none; spawn exclusions are kept. An unknown reward identity (the PLAYER team with id 0) fails closed to none; the legacy bridge and the explicit assist input keep their documented rules. **Not wired into the live pipeline in 4e**; switching live ownership / rewards over is a separate, deliberate package.
+  - **Coin end design:** Coins only from occasional physical collectible Coin drops and Chest rewards. The current automatic kill / time / boss payouts are legacy and migrate in a separate follow-up. That follow-up must audit all old sources, including the Cistern rewards, and prevent duplicate payouts. Drop chance / amount / magnet / despawn / persistence are open. No class ever credits Coins.
+- **Bounded chains** ([`chain_ledger.gd`](../scripts/combat/chain_ledger.gd)): per-owner admission with ids only and no queue. Start tuning 4 generations / 32 events per active step / 256 per root (coordinator prototype values for model tests). It validates configs, refuses duplicates, stale epochs and exhausted roots, and never banks paused time or resets on nested calls. Retired roots are kept in a bounded set and never evicted. When the set is full, the ledger saturates and refuses every untracked root until an explicit `clear()` or a new epoch, so a retired root never resurrects. No live chain uses it.
+- **Tests (QA_PENDING):** `tests/regression/combat_targeting_core.gd` and `tests/regression/combat_targeting_gameplay.gd`; see `tests/README.md`.
+
 ## Bloated poison spit (package 3c, ballistic lob)
 
 Data [`spit_attack.gd`](../scripts/definitions/spit_attack.gd) (`EnemyDefinition.spit_attack`, `data/enemies/bloated.tres`); producer [`bloated_enemy.gd`](../scripts/enemies/bloated_enemy.gd); pool and judge [`hostile_projectiles.gd`](../scripts/combat/hostile_projectiles.gd) (the run's DEFAULT-profile instance, child of the CombatController; package 4d adds a separately configured "FleshProjectiles" instance of the same script, see "Walker flesh throw", without changing this profile); ball [`spit_projectile.gd`](../scripts/combat/spit_projectile.gd); pixel art [`bloated_spit_art.gd`](../scripts/presentation/bloated_spit_art.gd). Values are coordinator prototype tuning.
