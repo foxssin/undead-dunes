@@ -123,6 +123,26 @@ const MUSIC_DUCK_DB := -8.0
 const MUSIC_DUCK_IN_SECONDS := 0.15
 const MUSIC_DUCK_OUT_SECONDS := 0.4
 
+# SHUTDOWN MIX FENCE (see _fence_released_playbacks()). Only used when the
+# autoload leaves the tree after it really released an owned playback.
+# AudioServer mixes in steps of its internal buffer (hard-coded to 512 frames
+# in Godot 4.8 audio_server.cpp). A driver callback starts a new step only when
+# the frames of the previous step are used up, so callbacks that started after
+# the stop and together cover MORE than one step's frames must contain a mix
+# step that started after the stop.
+const SHUTDOWN_MIX_STEP_FRAMES := 512
+# Watchdog for the whole fence. Normally the fence ends after one or two
+# driver periods (about 10-25 ms); the watchdog only matters when the audio
+# thread stalls or stops mixing.
+const SHUTDOWN_FENCE_WATCHDOG_USEC := 200000
+# A last mix older than this at fence start means no live audio thread mixes
+# (never started, inactive output, or a manually driven driver): skip the wait.
+const SHUTDOWN_FENCE_STALE_USEC := 250000
+# Sleep slice bounds. Each slice follows AudioServer.get_time_to_next_mix() and
+# never exceeds the maximum, so the watchdog is checked regularly.
+const SHUTDOWN_FENCE_MIN_SLICE_USEC := 250
+const SHUTDOWN_FENCE_MAX_SLICE_USEC := 20000
+
 # Navigation actions that may voice a focus change (see _input()).
 const NAVIGATION_ACTIONS := [&"ui_up", &"ui_down", &"ui_left", &"ui_right", &"ui_focus_next", &"ui_focus_prev"]
 
@@ -181,6 +201,11 @@ var _last_group_start_msec: Dictionary = {}  # group -> Time.get_ticks_msec()
 var _warned_ids: Dictionary = {}
 # Frame number of the most recent keyboard/gamepad navigation event.
 var _navigation_frame: int = -1
+# Conservative shutdown ownership bit: set when an owned player really
+# started a playback (at play()) or still hands one over on tree exit (see
+# _note_released_playback()). Normal stops never clear it; it is consumed
+# only by _fence_released_playbacks(), which runs exclusively at tree exit.
+var _released_playback_pending := false
 
 
 func _ready() -> void:
@@ -191,15 +216,22 @@ func _ready() -> void:
 	set_music_volume(music_volume)
 	set_sfx_volume(sfx_volume)
 
+	# CHILD-OWNED EARLY STOP (see _release_owned_audio_player()). Each owned
+	# player stops ITSELF from its own tree_exiting signal. The connection is
+	# made BEFORE add_child() so it already covers the very first exit and
+	# every later re-entry/exit; it is an ordinary persistent connection (not
+	# CONNECT_ONE_SHOT) because the player may enter and leave the tree again.
 	_music_player = AudioStreamPlayer.new()
 	_music_player.name = "MusicPlayer"
 	_music_player.bus = MUSIC_BUS
+	_music_player.tree_exiting.connect(_release_owned_audio_player.bind(_music_player))
 	add_child(_music_player)
 
 	for index in range(VOICE_COUNT):
 		var voice := AudioStreamPlayer.new()
 		voice.name = "SfxVoice%d" % index
 		voice.bus = SFX_BUS
+		voice.tree_exiting.connect(_release_owned_audio_player.bind(voice))
 		add_child(voice)
 		_voices.append(voice)
 		_voice_sound.append(&"")
@@ -216,14 +248,233 @@ func _ready() -> void:
 	_prefetch_next_music()
 
 
+func _release_owned_audio_player(owned_player: AudioStreamPlayer) -> void:
+	# CHILD EXIT ORDERING (Godot 4.8 Node::_propagate_exit_tree). When this
+	# autoload leaves the tree, the engine FIRST exits every child completely
+	# and only then this node. For each child the order is: the child's own
+	# children, its _exit_tree(), its tree_exiting signal (this handler), and
+	# finally its native NOTIFICATION_EXIT_TREE. For an AudioStreamPlayer that
+	# notification unconditionally pauses (set_stream_paused(true)) every
+	# playback still in its playback list. GameAudio._exit_tree() below runs
+	# only AFTER all of that, so it is too late to be the first stopper of its
+	# own players: the native pause could still meet a live playback and, in
+	# a timing-dependent way, leave an AudioStreamWAV / AudioStreamPlaybackWAV
+	# reachable at engine exit.
+	#
+	# Stopping here, from the child's own signal, empties the playback list
+	# before the native pause runs, so that pause has nothing to touch.
+	# Dropping the stream releases the cached AudioStreamWAV reference too.
+	# The handler only fires on tree exit (quit, or a test removing a private
+	# instance); live playback, fades, ducking and pause behaviour are not
+	# affected. Idempotent: stop() on a stopped player and clearing an empty
+	# stream are no-ops, and the parent teardown below repeats both safely.
+	#
+	# stop() only MARKS the playback for deletion (AudioServer state
+	# FADE_OUT_TO_DELETION); the audio thread removes it in a later mix step.
+	# Remember that a playback was really handed over, so the parent teardown
+	# can confirm that such a mix step ran (_fence_released_playbacks()). The
+	# bit is usually already set since the player's last play(); this call
+	# only adds it again for a playback still held at exit.
+	if not is_instance_valid(owned_player):
+		return
+	_note_released_playback(owned_player)
+	owned_player.stop()
+	owned_player.stream = null
+
+
+func _note_released_playback(owned_player: AudioStreamPlayer) -> void:
+	# Sets the conservative shutdown ownership bit when the player really owns
+	# a playback right now: it is playing or still holds a playback object (for
+	# example a paused one). A failed play() (no stream, not inside the tree)
+	# or a stopped / never used player sets nothing.
+	#
+	# Called at the two real start sites (_start_music_stream(), play_sfx())
+	# right after play(), and again on exit. The bit is set from the first
+	# real start on and is NEVER cleared by a normal stop, voice steal or
+	# natural end: such a stop empties the player's own playback list at once,
+	# while the AudioServer deletion of that playback is still asynchronous.
+	# Without the early bit an instance whose players were already stopped
+	# before the exit (e.g. stop_all_sfx() / stop_music(0.0) right before a
+	# test frees it) would skip the fence. Only _fence_released_playbacks()
+	# consumes the bit, and that runs exclusively at tree exit; live stops
+	# never wait. Instances that never started anything stay false.
+	if owned_player.playing or owned_player.has_stream_playback():
+		_released_playback_pending = true
+
+
 func _exit_tree() -> void:
-	# Never leave a worker running past the autoload; waiting also releases
-	# the task IDs cleanly. Quitting within the first few seconds therefore
-	# waits for the remaining part of the arena-loop render (renders cannot
-	# be interrupted half-way; the validation report lists the measured time).
+	# SHUTDOWN TEARDOWN. The autoload leaves the tree only when the game quits
+	# (or when a test frees a private instance). Release every playback
+	# reference here so no AudioStreamWAV / AudioStreamPlaybackWAV is still
+	# owned by a player when the engine checks for leaked objects at exit.
+	#
+	# This is the PARENT teardown. By the time it runs, every child player has
+	# already exited the tree and has stopped itself through
+	# _release_owned_audio_player() (child-owned early stop). This function
+	# still owns everything the children cannot: request generations, tweens,
+	# the stream caches, worker joins and the result buffers. Step 3 repeats
+	# the player stop as a harmless safety net.
+	#
+	# 1) Forget the wanted cue and invalidate every outstanding request: a
+	#    play_music_after() timer still pending in the SceneTree, a fade-out
+	#    callback or a render that completes meanwhile all compare against
+	#    _music_generation / _current_cue and therefore can no longer start
+	#    (or restart) music during teardown.
+	_current_cue = &""
+	_music_generation += 1
+	# 2) Stop the fade and duck tweens so no tween keeps a bound callback
+	#    (and through it this node's player) alive.
+	_kill_music_tween()
+	_kill_duck_tween()
+	# 3) Stop the music player and every SFX voice and drop their stream
+	#    references; stopping marks the active stream playbacks for deletion
+	#    by the audio thread (see step 6).
+	if is_instance_valid(_music_player):
+		_note_released_playback(_music_player)
+		_music_player.stop()
+		_music_player.stream = null
+	for voice in _voices:
+		if is_instance_valid(voice):
+			_note_released_playback(voice)
+			voice.stop()
+			voice.stream = null
+	# 4) Drop the cached streams. They are only rebuilt by _ready() (SFX) or a
+	#    new render (music), so this matters solely for shutdown.
+	_music_streams.clear()
+	_sfx_streams.clear()
+	# 5) Never leave a worker running past the autoload; waiting also releases
+	#    the task IDs cleanly. Quitting within the first few seconds therefore
+	#    waits for the remaining part of the arena-loop render (renders cannot
+	#    be interrupted half-way; the validation report lists the measured time).
 	for task_id in _music_tasks.values():
 		WorkerThreadPool.wait_for_task_completion(task_id)
 	_music_tasks.clear()
+	# All workers are joined, so their raw PCM results can be dropped without
+	# racing a writer; no stream is ever built from them after teardown.
+	_results_mutex.lock()
+	_music_results.clear()
+	_results_mutex.unlock()
+	set_process(false)
+	# 6) Only if an owned player really started a playback since the last
+	#    fence (stopped before this exit or handed over now): confirm that
+	#    the audio thread completed a mix step that started after the stops,
+	#    so the marked playbacks have left the AudioServer playback list before
+	#    the engine shuts the driver down. Runs last so the worker joins above
+	#    can already overlap with audio callbacks. Bounded; see the function.
+	_fence_released_playbacks()
+
+
+func _fence_released_playbacks() -> void:
+	# WHY (Godot 4.8 AudioServer). stop() / stop_playback_stream() only sets
+	# the playback state to FADE_OUT_TO_DELETION. The audio thread removes the
+	# list node (and with it the AudioStreamPlayback reference) in its next
+	# _mix_step(); the main thread frees removed nodes later. On quit the
+	# engine stops the driver in AudioServer::finish() before that may have
+	# happened, and a node still in the list keeps its AudioStreamWAV /
+	# AudioStreamPlaybackWAV alive past the exit check. AudioServer.lock()
+	# alone is only a fence: it waits for a running callback but cannot make a
+	# pending deletion happen. So this function first OBSERVES real mixer
+	# progress after the stops, then fences it with lock()/unlock().
+	#
+	# HOW progress is observed (no float-jitter heuristic). The driver records
+	# the start time of every callback inside its driver lock, and
+	# get_time_since_last_mix() reads it under the same lock, so a newer value
+	# can only be seen after that callback has fully finished. Each sample
+	# brackets the newest callback start between two Time.get_ticks_usec()
+	# readings (same clock as the engine); a callback counts as NEW only when
+	# its earliest possible start lies after the latest possible start of the
+	# previously known one. With an unchanged callback this is impossible, so
+	# there are no false positives; at worst progress is detected one poll
+	# later. Each new callback contributes a lower bound of its frame count.
+	# Once the new callbacks cover more than SHUTDOWN_MIX_STEP_FRAMES frames,
+	# a mix step that started after the stops has run.
+	#
+	# GUARDS. Only called from _exit_tree() and only once per set of playbacks
+	# started or handed over since the last fence (never on pause, travel,
+	# music changes, live stops or running frames).
+	# No await (the engine would not wait for it), no wait while holding the
+	# AudioServer lock, every sleep bounded by SHUTDOWN_FENCE_MAX_SLICE_USEC
+	# and the whole fence by SHUTDOWN_FENCE_WATCHDOG_USEC. Without a live
+	# audio thread or with invalid timing values the fence is skipped. A skip
+	# or timeout is reported with print_verbose and otherwise changes nothing:
+	# no mute, no gain change, no suppressed engine diagnostics.
+	if not _released_playback_pending:
+		return
+	_released_playback_pending = false
+	var mix_rate := AudioServer.get_mix_rate()
+	if not is_finite(mix_rate) or mix_rate <= 0.0:
+		print_verbose("GameAudio: shutdown mix fence skipped (no valid mix rate).")
+		return
+	var fence_started := Time.get_ticks_usec()
+	var baseline := _sample_mix_clock(mix_rate)
+	if not bool(baseline["valid"]) or int(baseline["since_usec"]) > SHUTDOWN_FENCE_STALE_USEC:
+		print_verbose("GameAudio: shutdown mix fence skipped (no live audio mixing).")
+		return
+	var known_start_max := int(baseline["start_max"])
+	var covered_frames := 0
+	var time_to_next := float(baseline["to_next"])
+	while covered_frames <= SHUTDOWN_MIX_STEP_FRAMES:
+		var elapsed := Time.get_ticks_usec() - fence_started
+		if elapsed >= SHUTDOWN_FENCE_WATCHDOG_USEC:
+			print_verbose("GameAudio: shutdown mix fence watchdog expired after %d us (%d frames confirmed)." % [elapsed, covered_frames])
+			return
+		# Sleep until the driver's next expected callback (plus a minimal slice
+		# so an overdue callback is polled without spinning), never beyond the
+		# maximum slice or the watchdog.
+		var slice := SHUTDOWN_FENCE_MIN_SLICE_USEC
+		if time_to_next > 0.0:
+			slice += int(minf(time_to_next * 1000000.0, float(SHUTDOWN_FENCE_MAX_SLICE_USEC)))
+		slice = mini(mini(slice, SHUTDOWN_FENCE_MAX_SLICE_USEC), SHUTDOWN_FENCE_WATCHDOG_USEC - elapsed)
+		OS.delay_usec(maxi(slice, 1))
+		var sample := _sample_mix_clock(mix_rate)
+		if not bool(sample["valid"]):
+			time_to_next = 0.0
+			continue
+		time_to_next = float(sample["to_next"])
+		if int(sample["start_min"]) > known_start_max:
+			covered_frames += int(sample["frames"])
+			known_start_max = int(sample["start_max"])
+	# A mix step after the stops is confirmed. Take and release the driver
+	# lock once (nothing is waited for while holding it) as an explicit fence:
+	# no callback is half-way through when the teardown continues.
+	AudioServer.lock()
+	AudioServer.unlock()
+
+
+func _sample_mix_clock(mix_rate: float) -> Dictionary:
+	# One reading of the driver's mix clock for _fence_released_playbacks().
+	#   start_min / start_max  bracket of the newest callback start (usec, on
+	#                          the Time.get_ticks_usec() clock): start = t - since
+	#                          with the read time t between `before` and `after`.
+	#   frames                 lower bound of that callback's frame count, or 0
+	#                          when it cannot be bounded safely.
+	#   to_next                driver estimate of the time to the next callback.
+	var before := Time.get_ticks_usec()
+	var since := AudioServer.get_time_since_last_mix()
+	var after := Time.get_ticks_usec()
+	var to_next := AudioServer.get_time_to_next_mix()
+	var since_check := AudioServer.get_time_since_last_mix()
+	var after_check := Time.get_ticks_usec()
+	if not is_finite(since) or not is_finite(to_next) or not is_finite(since_check) or since < 0.0:
+		return {"valid": false}
+	# The engine divides whole microseconds by 1e6, so rounding recovers them.
+	var since_usec := roundi(since * 1000000.0)
+	var frames := 0
+	# get_time_to_next_mix() = period - (t_next - start) and since = t - start
+	# with t <= t_next, so (since + to_next) * mix_rate never exceeds the
+	# callback's real frame count, PROVIDED no newer callback started between
+	# the reads. A newer callback would make since_check smaller than the
+	# whole read window; only a larger since_check proves the same callback.
+	if roundi(since_check * 1000000.0) > after_check - before:
+		frames = maxi(0, floori((since + to_next) * mix_rate))
+	return {
+		"valid": true,
+		"since_usec": since_usec,
+		"start_min": before - since_usec,
+		"start_max": after - since_usec,
+		"frames": frames,
+		"to_next": to_next,
+	}
 
 
 func _process(_delta: float) -> void:
@@ -543,6 +794,10 @@ func _start_music_stream(stream: AudioStreamWAV, fade_in_seconds: float = MUSIC_
 	_music_player.stream = stream
 	_set_music_fade_db(FADE_FLOOR_DB)
 	_music_player.play()
+	# Shutdown ownership (see _note_released_playback()): from the first real
+	# start on, the exit fence must run even if the music is stopped long
+	# before the tree exit.
+	_note_released_playback(_music_player)
 	music_start_count += 1
 	# Both callers start the stream of the currently wanted cue.
 	music_cue_starts[_current_cue] = int(music_cue_starts.get(_current_cue, 0)) + 1
@@ -643,6 +898,10 @@ func play_sfx(id: StringName, pitch_scale: float = 1.0) -> bool:
 	var jitter := float(spec.get("pitch_jitter", 0.0))
 	voice.pitch_scale = maxf(0.05, pitch_scale * (1.0 + randf_range(-jitter, jitter)))
 	voice.play()
+	# Shutdown ownership (see _note_released_playback()): a voice that is
+	# stopped, stolen or ends naturally before the tree exit still needs the
+	# exit fence.
+	_note_released_playback(voice)
 	_voice_sound[voice_index] = id
 	_voice_started_msec[voice_index] = now
 	_last_group_start_msec[group] = now

@@ -7,7 +7,13 @@ This document describes the project layout and how one run is composed. It cover
 
 It is versioned with the code (see [Versioned documents](#versioned-documents)).
 
-Engine: **Godot 4.7.2** standard (GDScript), Jolt Physics, Forward+ (D3D12 on Windows) by default; the Compatibility renderer is also supported.
+Engine: **Godot 4.8-stable** standard (GDScript; targeted build `4.8.stable.official.6b1d9928d`), Jolt Physics, Forward+ (D3D12 on Windows) by default; the Compatibility renderer is also supported. The move from 4.7.2 is a minimal migration:
+- **Engine marker and default policy:** `project.godot` declares the `"4.8"` feature, and 4.8's new built-in fullscreen shortcut is turned off (`window/size/enable_toggle_fullscreen_shortcut=false`) to keep input parity.
+- **Harmless 4.8 serialization/import defaults:** 4.8's own `InputEvent` serialization in `project.godot` and its image import defaults. No input action is added, removed or rebound, and the input behaviour does not change.
+- **Editor-only export exclusion:** the Windows export preset excludes `addons/*` (the editor plugin stays enabled for development).
+- **Audio shutdown compatibility cleanup:** `GameAudio` releases its players and streams on quit (see [Teardown](#5-initialization-order-and-teardown)). Live playback is unchanged.
+
+Scenes, UIDs, gameplay code, data, tests and goldens are unchanged. This list describes the source changes only. It does not claim that any verification gate has passed: the reviewed migration delivery gates are the record of that. Package status lines below that mention engine verification refer to the earlier 4.7.2 runs.
 
 ## 1. Folder layout
 
@@ -66,8 +72,8 @@ Engine: **Godot 4.7.2** standard (GDScript), Jolt Physics, Forward+ (D3D12 on Wi
 | `data/` | shared read-only tuning resources (`.tres`) |
 | `data/progression/` | `progression_catalog.tres` (the registration point), `achievements/*.tres`, `unlocks/*.tres`. Player profiles live in `user://profiles/<id>/`, never in `res://` |
 | `tests/` | versioned headless and visual test suites; see [`tests/README.md`](../tests/README.md). Never exported |
-| `docs/` | Versioned: this file, `META_PROGRESSION.md`, `COMBAT_AND_IDENTITY.md`, `STEAM_INTEGRATION_PLAN.md`, `ENGINE_UPGRADE_DECISION.md`. All other reports are local only (git-ignored) |
-| `addons/` | third-party addons with their licenses (untouched) |
+| `docs/` | Only this file (`docs/ARCHITECTURE.md`) is versioned. Every other document under `docs/` (for example `META_PROGRESSION.md`, `COMBAT_AND_IDENTITY.md`, `STEAM_INTEGRATION_PLAN.md`, `ENGINE_UPGRADE_DECISION.md`) and every report is local only (git-ignored); see [Versioned documents](#versioned-documents) |
+| `addons/` | third-party addons with their licenses (untouched). Editor-only: the plugin stays enabled for development, and the Windows export preset excludes `addons/*` from the packaged game |
 
 ### Meta progression folders
 
@@ -259,6 +265,10 @@ Removal paths (distance cleanup, cap replacement, crowd thinning, travel clean-u
 - Encounters free their own UI in `_exit_tree`.
 - `RunFlow` and the models are RefCounted and are released with the scene (the `CharacterSkillAudio` router included: it holds no node, and its cues are gameplay SFX that `GameAudio.stop_gameplay_sfx` cuts on pause, Restart and Title).
 - The SceneTree `paused` flag is cleared before every scene change (`leave_paused_run`).
+- **Quit, step 1: child-owned early stop.** When a node leaves the tree, Godot 4.8 (`Node::_propagate_exit_tree`) first exits all of its children completely and only then the node itself. For each child the order is: its `_exit_tree()`, its `tree_exiting` signal, then its native `NOTIFICATION_EXIT_TREE`. On an `AudioStreamPlayer` that notification pauses every playback still in its list. So a parent `_exit_tree()` runs too late to stop its own players first. Every player owned by `GameAudio` (the music player and each SFX voice) therefore has a persistent `tree_exiting` connection to `_release_owned_audio_player`, made before `add_child()` so that it covers every exit and re-entry. That handler stops the player and clears its stream before the native pause runs, so the pause finds no live playback.
+- **Quit, step 2: parent teardown.** `GameAudio._exit_tree()` (the autoload leaves the tree only when the game quits) runs after its children have exited. It clears the wanted cue and bumps the music generation, so pending `play_music_after` timers, fade callbacks and finishing renders cannot start music again. It then kills the fade/duck tweens, stops the players again as a harmless safety net, releases the cached music/SFX streams, joins any music render worker as before and clears the render results under the mutex.
+- **Quit, step 3: bounded shutdown mix fence.** `stop()` only marks a playback for deletion (`FADE_OUT_TO_DELETION`); the audio thread removes it from the AudioServer playback list in its next mix step, and on quit the driver may be stopped before that happens. So the end of `GameAudio._exit_tree()` calls `_fence_released_playbacks()` only when an owned player really started a playback since the last fence, or step 1 or 2 really handed one over (the player was playing or still held a playback object). The conservative ownership bit `_released_playback_pending` is set right after each successful `play()` (`_start_music_stream()`, `play_sfx()`). Normal stops, voice steals and natural ends never clear it. Only the fence consumes it, so it covers playbacks that were stopped before the exit, when the AudioServer deletion is still pending but the players' own lists are already empty (Fix 04). It waits until new driver callbacks after the stops cover more than one AudioServer mix step (512 frames). It detects them from `AudioServer.get_time_since_last_mix()` resets bracketed by `Time.get_ticks_usec()`, and sleeps in slices tied to `get_time_to_next_mix()` (at most 20 ms each). It then takes and releases `AudioServer.lock()` once as a fence. It never waits while holding the lock, uses no `await`, and gives up after a 200 ms watchdog. It skips the wait when no audio thread has mixed within 250 ms or the timing values are invalid (only `print_verbose` reports this). It runs exclusively at tree exit, never on pause, travel, music changes, live stops or during play. The usual cost is one or two driver periods at quit. Instances that never started a playback skip it. (The earlier Fix 03 limit, that playbacks stopped before the exit were not covered, no longer applies since Fix 04.)
+- Together, the three steps release audio playback objects before the engine's exit check. Live playback, fades, ducking and pause behaviour are unchanged.
 
 ## 6. Extension recipes
 
