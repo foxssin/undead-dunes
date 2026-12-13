@@ -287,8 +287,10 @@ func _trees_scenario(dimensions: Vector2i, locale: String) -> void:
 		# tree; package 3c: Scrap Guardians on the Scattergunner tree): every
 		# tree now sells one passive, so all three show 6 nodes / 3 connectors
 		# (the passive's own Walking Speed I prerequisite is the third edge).
-		check((dialog.node_order as Array).size() == 6, "%s: 6 nodes" % who)
-		check((dialog._edges as Array).size() == 3, "%s: connectors only for real prerequisites" % who)
+		# CHANGED CONTRACT (step 8): + Vitality, Armour (needs Vitality I) and
+		# Fortune (needs Shard Magnet I): 9 nodes and 3 + 2 = 5 real connectors.
+		check((dialog.node_order as Array).size() == 9, "%s: 9 nodes" % who)
+		check((dialog._edges as Array).size() == 5, "%s: connectors only for real prerequisites" % who)
 		if character_id == &"scattergunner":
 			var order_ids: Array[String] = []
 			for item: Variant in dialog.node_order:

@@ -60,7 +60,9 @@ const UltimateRules := preload("res://scripts/ultimates/ultimate_rules.gd")
 const FaultyStore := preload("res://tests/fixtures/faulty_memory_profile_store.gd")
 const PERSISTED := ["user://input_settings.cfg", "user://locale_settings.cfg", "user://audio_settings.cfg",
 	"user://profiles/local/profile.json"]
-const SECTION_MINIMUMS := {"catalog": 30, "rules": 40, "respec": 24, "codec": 22, "migration": 34, "store": 18,
+# Fix01: catalog raised from 30 to its FULL count 78 (73 incl. one check per
+# source message + 5 PO-parser controls).
+const SECTION_MINIMUMS := {"catalog": 78, "rules": 40, "respec": 24, "codec": 22, "migration": 34, "store": 18,
 	"service": 30}
 const CHARACTER_IDS: Array[StringName] = [&"gunslinger", &"desert_reaper", &"scattergunner"]
 # GameProgress skill tree gate reasons (SKILL_TREE_READ_ONLY / _RUN_ACTIVE).
@@ -263,17 +265,30 @@ func _test_catalog() -> void:
 	# the Gunslinger and Scattergunner keep 5 nodes / 32 SP. nodes_for() and
 	# tree_cost() keep the 2a five-node shape for every character.
 	var warden := TreeCatalog.node(&"desert_reaper.passive.warden_blades")
-	check(TreeCatalog.all_nodes_for(&"desert_reaper").size() == 6 and TreeCatalog.full_tree_cost(&"desert_reaper") == 38,
-		"the Reaper: 6 nodes, 38 SP")
+	# CHANGED CONTRACT (step 8, docs/ARCHITECTURE.md "Character base stats"):
+	# every tree also sells the three always-active base-stat nodes Vitality /
+	# Armour / Fortune (1 + 2 + 3 SP each = 18 SP). all_nodes_for() is
+	# therefore 6 + 3 = 9 nodes and full_tree_cost() 38 + 18 = 56 for EVERY
+	# character. The passive-inclusive 38 SP part (passive_nodes_for +
+	# nodes_for) is still checked exactly below via the 2a shape plus the
+	# passive price, and nodes_for() / tree_cost() keep the 2a 5 / 32 shape.
+	check(TreeCatalog.all_nodes_for(&"desert_reaper").size() == 9 and TreeCatalog.full_tree_cost(&"desert_reaper") == 56,
+		"the Reaper: 9 nodes, 56 SP (38 + 18 base-stat SP, step 8)")
+	check(TreeCatalog.passive_nodes_for(&"desert_reaper").size() == 1
+		and TreeCatalog.tree_cost(&"desert_reaper") + TreeCatalog.total_cost(warden) == 38,
+		"the Reaper's pre-step-8 part is still 6 nodes / 38 SP")
 	# CHANGED CONTRACT (package 3b): the Gunslinger's tree also sells Sentinel
-	# Revolvers (6 SP, Walking Speed rank 1): 6 nodes / 38 SP; only the
-	# Scattergunner keeps 5 nodes / 32 SP.
-	check(TreeCatalog.all_nodes_for(&"gunslinger").size() == 6 and TreeCatalog.full_tree_cost(&"gunslinger") == 38,
-		"the Gunslinger: 6 nodes, 38 SP (package 3b)")
+	# Revolvers (6 SP, Walking Speed rank 1); step 8 adds 18 SP of base stats.
+	check(TreeCatalog.all_nodes_for(&"gunslinger").size() == 9 and TreeCatalog.full_tree_cost(&"gunslinger") == 56,
+		"the Gunslinger: 9 nodes, 56 SP (package 3b + step 8)")
 	# CHANGED CONTRACT (package 3c): the Scattergunner's tree also sells Scrap
-	# Guardians (6 SP, Walking Speed rank 1): 6 nodes / 38 SP as well.
-	check(TreeCatalog.all_nodes_for(&"scattergunner").size() == 6 and TreeCatalog.full_tree_cost(&"scattergunner") == 38,
-		"the Scattergunner: 6 nodes, 38 SP (package 3c)")
+	# Guardians (6 SP, Walking Speed rank 1); step 8 adds 18 SP of base stats.
+	check(TreeCatalog.all_nodes_for(&"scattergunner").size() == 9 and TreeCatalog.full_tree_cost(&"scattergunner") == 56,
+		"the Scattergunner: 9 nodes, 56 SP (package 3c + step 8)")
+	for character_id in CHARACTER_IDS:
+		check(TreeCatalog.base_stat_nodes_for(character_id).size() == 3
+			and TreeCatalog.full_tree_cost(character_id) - TreeCatalog.base_stat_tree_cost(character_id) == 38,
+			"%s: removing the three step-8 base-stat nodes leaves exactly the old 38 SP tree" % character_id)
 	var sentinel := TreeCatalog.node(&"gunslinger.passive.sentinel_revolvers")
 	check(not sentinel.is_empty() and StringName(sentinel.kind) == TreeCatalog.KIND_PASSIVE and TreeCatalog.total_cost(sentinel) == 6
 		and StringName(sentinel.requires) == &"gunslinger.walk_speed" and int(sentinel.requires_rank) == 1
@@ -289,14 +304,128 @@ func _test_catalog() -> void:
 		and TreeCatalog.node(&"nobody.weapon_damage").is_empty(), "unimplemented / unknown nodes do not exist (no paid placeholders)")
 	check(TreeCatalog.cost_of_rank(TreeCatalog.node(&"gunslinger.weapon_damage"), 4) == -1
 		and TreeCatalog.cost_of_rank(TreeCatalog.node(&"gunslinger.weapon_damage"), 0) == -1, "ranks outside 1..max have no price")
+	# Fix01: exact msgid sets from a real PO parse (canonical gettext double-
+	# quoted strings; String.c_escape() wrongly escapes apostrophes).
+	_test_po_parser_controls()
 	var catalogs := {}
 	for language in ["en", "de", "pl"]:
-		catalogs[language] = FileAccess.get_file_as_string("res://localization/%s.po" % language)
+		catalogs[language] = _po_msgids(FileAccess.get_file_as_string("res://localization/%s.po" % language))
 	for message in TreeCatalog.source_messages():
 		var present := true
 		for language: String in catalogs:
-			present = present and String(catalogs[language]).contains("msgid \"%s\"" % message.c_escape())
+			var ids: Dictionary = catalogs[language]
+			present = present and ids.has(message)
 		check(present, "EN/DE/PL have \"%s\"" % message.left(40))
+
+
+# Fix01: canonical gettext PO string parsing. A msgid is one or more adjacent
+# double-quoted C-like literals; ONLY backslash, double quote and control
+# characters are escaped, an apostrophe stays literal (String.c_escape() would
+# write \' and never match). Returns the EXACT set of msgids: msgstr text,
+# obsolete "#~" entries and malformed literals never count, and a message only
+# matches as a whole (no prefix / substring matching).
+func _po_msgids(po_text: String) -> Dictionary:
+	var ids := {}
+	var current := ""
+	var collecting := false
+	var valid := false
+	for raw_line: String in po_text.split("\n"):
+		var line := raw_line.strip_edges()
+		if collecting and line.begins_with("\""):
+			var part := _po_unquote(line)
+			valid = valid and part.size() == 1
+			if part.size() == 1:
+				current += part[0]
+			continue
+		if collecting and valid:
+			ids[current] = true
+		collecting = false
+		if line.begins_with("msgid "):
+			var first := _po_unquote(line.substr(6).strip_edges())
+			collecting = true
+			valid = first.size() == 1
+			current = first[0] if valid else ""
+	if collecting and valid:
+		ids[current] = true
+	return ids
+
+
+# One PO double-quoted literal -> [text], or [] when it is malformed (missing
+# quotes, an unescaped inner quote, a dangling or unknown escape).
+func _po_unquote(literal: String) -> PackedStringArray:
+	if literal.length() < 2 or not literal.begins_with("\"") or not literal.ends_with("\""):
+		return PackedStringArray()
+	var body := literal.substr(1, literal.length() - 2)
+	var text := ""
+	var index := 0
+	while index < body.length():
+		var character := body[index]
+		if character == "\"":
+			return PackedStringArray()
+		if character != "\\":
+			text += character
+			index += 1
+			continue
+		if index + 1 >= body.length():
+			return PackedStringArray()
+		var escaped := body[index + 1]
+		match escaped:
+			"n":
+				text += "\n"
+			"t":
+				text += "\t"
+			"r":
+				text += "\r"
+			"\"":
+				text += "\""
+			"\\":
+				text += "\\"
+			_:
+				return PackedStringArray()
+		index += 2
+	return PackedStringArray([text])
+
+
+# Positive / negative controls of the PO parser on a fixed CRLF fixture (5
+# checks, counted in the catalog minimum).
+func _test_po_parser_controls() -> void:
+	var fixture := "\r\n".join(PackedStringArray([
+		"msgid \"\"",
+		"msgstr \"\"",
+		"\"Language: en\\n\"",
+		"",
+		"#. An apostrophe stays unescaped in a canonical PO string.",
+		"msgid \"Adds to your character's armour.\"",
+		"msgstr \"Translated armour text\"",
+		"",
+		"msgid \"Say \\\"hi\\\" to C:\\\\sand\\\\dune\"",
+		"msgstr \"Quoted\"",
+		"",
+		"msgid \"\"",
+		"\"Wrapped \"",
+		"\"message\"",
+		"msgstr \"Wrapped\"",
+		"",
+		"#~ msgid \"Obsolete entry\"",
+		"#~ msgstr \"Obsolete\"",
+		"",
+		"msgid \"Unterminated",
+		"msgstr \"Broken\"",
+		"",
+		"msgid \"Dangling escape\\\"",
+		"msgstr \"Broken\"",
+	]))
+	var ids := _po_msgids(fixture)
+	check(ids.has("Adds to your character's armour.") and "character's".c_escape() != "character's",
+		"PO control: a canonical apostrophe msgid is found (c_escape would have altered it)")
+	check(not ids.has("Adds to your character's Luck.") and not ids.has("Adds to your character's")
+		and not ids.has("Translated armour text") and not ids.has("Obsolete entry"),
+		"PO control: an absent message, a mere prefix, msgstr text and an obsolete #~ entry are NOT msgids")
+	check(ids.has("Say \"hi\" to C:\\sand\\dune") and not ids.has("Say \\\"hi\\\" to C:\\\\sand\\\\dune"),
+		"PO control: escaped double quotes / backslashes are decoded exactly (raw escaped form never matches)")
+	check(ids.has("Wrapped message") and not ids.has("Wrapped "), "PO control: a wrapped msgid joins its continuation lines")
+	check(not ids.has("Unterminated") and not ids.has("Dangling escape\\") and not ids.has("Dangling escape")
+		and ids.size() == 4, "PO control: malformed literals never yield a msgid (exactly 4 valid ids: header + 3)")
 
 
 # ------------------------------------------------------------------ rules --
@@ -888,11 +1017,14 @@ func _test_service() -> void:
 	check(gp.skill_tree_block_reason() == &"", "between runs: tree actions allowed")
 	var view: Dictionary = gp.get_skill_tree_view(&"gunslinger")
 	# CHANGED CONTRACT (package 3b): Sentinel Revolvers is a sixth Gunslinger node.
-	check(int(view.points) == 30 and (view.nodes as Array).size() == 6 and int(view.tree_cost) == 38
-		and (view.branches as Array).size() == 3, "the view: points, six nodes (Sentinel Revolvers included), three branches, total 38")
+	# CHANGED CONTRACT (step 8): + Vitality / Armour / Fortune (nine nodes),
+	# a fourth branch "Survival" and the truthful full total 56.
+	check(int(view.points) == 30 and (view.nodes as Array).size() == 9 and int(view.tree_cost) == 56
+		and (view.branches as Array).size() == 4,
+		"the view: points, nine nodes (Sentinel Revolvers + three base stats), four branches, total 56")
 	var reaper_view: Dictionary = gp.get_skill_tree_view(&"desert_reaper")
-	check((reaper_view.nodes as Array).size() == 6 and int(reaper_view.tree_cost) == 38,
-		"package 3a: the Reaper view has six nodes (Warden Blades included), total 38")
+	check((reaper_view.nodes as Array).size() == 9 and int(reaper_view.tree_cost) == 56,
+		"package 3a + step 8: the Reaper view has nine nodes (Warden Blades and base stats included), total 56")
 	var writes := store.writes
 	var bought: Dictionary = gp.purchase_skill_node(&"gunslinger", &"gunslinger.weapon_damage")
 	check(bool(bought.ok) and bool(bought.saved) and store.writes > writes, "an accepted purchase is saved at once")

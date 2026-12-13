@@ -327,6 +327,9 @@ const MAX_META_WALK_MULTIPLIER := 1.5
 const SkillTreeBuild := preload("res://scripts/progression/skill_trees/skill_tree_build.gd")
 var meta_walk_multiplier: float = 1.0
 var meta_build_applied := false
+# Step 8: true once apply_meta_build replaced movement_speed with the
+# selected character's frozen base walking speed (diagnostics / tests).
+var character_walk_speed_applied := false
 
 # Only this Player owns ranks and cooldowns. A new scene always resets them,
 # while RunSession remembers just the character and Endless/Survival choice.
@@ -1656,11 +1659,24 @@ func get_unblessed_stats() -> WeaponStats:
 func apply_meta_build(build: SkillTreeBuild) -> bool:
 	# See PERMANENT SKILL TREE BUILD. Plain numbers are copied; the build
 	# object is not kept, so nothing can change the run's values later.
+	# Step 8 (docs/ARCHITECTURE.md "Character base stats"): a build carrying
+	# the selected character's base profile REPLACES the neutral
+	# movement_speed (8 m/s) with that character's frozen base walking speed
+	# (Gunslinger 8.0, Desert Reaper 8.5, Scattergunner 7.5). It is the ONLY
+	# base of the walking composition, so it counts exactly once: get_walk_speed()
+	# = movement_speed x walk_multiplier_for(...) (Walking Speed ranks,
+	# blessing, identity, perks and caps unchanged). Sand Step / Ultimate
+	# dashes never read movement_speed. A neutral build keeps 8 m/s.
 	if meta_build_applied or build == null or upgrades == null:
 		return false
 	meta_build_applied = true
 	var walk := build.walk_multiplier()
 	meta_walk_multiplier = clampf(walk, 1.0, MAX_META_WALK_MULTIPLIER) if is_finite(walk) else 1.0
+	if build.has_character_profile():
+		var base_speed := build.walk_speed()
+		if is_finite(base_speed) and base_speed > 0.0:
+			movement_speed = base_speed
+			character_walk_speed_applied = true
 	upgrades.set_meta_damage_multiplier(build.damage_multiplier())
 	return true
 

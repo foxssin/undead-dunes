@@ -320,8 +320,11 @@ func _test_tree() -> void:
 	for item: Dictionary in TreeCatalog.passive_nodes_for(&"scattergunner"):
 		ids.append(item.get("id", &""))
 	check(ids == [NODE_ID], "the Scattergunner's only passive node")
-	check(TreeCatalog.tree_cost(&"scattergunner") == 32 and TreeCatalog.full_tree_cost(&"scattergunner") == 38,
-		"the 2a shape (32) is unchanged; the full tree costs 38")
+	# CHANGED CONTRACT (step 8): the full tree also holds the three base-stat
+	# nodes (18 SP): 38 + 18 = 56. The passive part itself is unchanged.
+	check(TreeCatalog.tree_cost(&"scattergunner") == 32 and TreeCatalog.full_tree_cost(&"scattergunner") == 56
+		and TreeCatalog.full_tree_cost(&"scattergunner") - TreeCatalog.base_stat_tree_cost(&"scattergunner") == 38,
+		"the 2a shape (32) is unchanged; the full tree costs 56 (38 + 18 base stats)")
 	check(PassiveCatalog.icon_id(Rules.ID) == &"scrap_guardians" and IconArt.MAPS.has(&"scrap_guardians")
 		and IconArt.texture(&"scrap_guardians") != IconArt.texture(&"node"), "a generated icon, not the fallback")
 	var rows_ok := (IconArt.MAPS[&"scrap_guardians"] as Array).size() == 12

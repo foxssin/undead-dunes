@@ -60,8 +60,29 @@ extends RefCounted
 #                                         SIBLING of Dragon Breath, whose own
 #                                         path is unchanged)
 #
-# Every character's full tree therefore costs 32 + 6 = 38 (full_tree_cost());
+# Every character's full tree therefore costs 32 + 6 = 38 before Step 8;
 # the 2a shape (nodes_for / tree_cost 32) is unchanged.
+#
+# BASE-STAT NODES (Step 8, docs/ARCHITECTURE.md "Character base stats"):
+# three ALWAYS-ACTIVE permanent stat nodes per character, APPENDED after the
+# passive nodes (base_stat_nodes_for). They are kind "stat" (bought rank by
+# rank like Weapon Damage) with "base_stat": true, never equipable passives or
+# run upgrade families (passive slots and the five-family limit unchanged):
+#
+#   branch "survival" (new)          branch "harvest"
+#   [Vitality 3 ranks]               [Shard Magnet 3 ranks]   (existing)
+#          | rank 1                         | rank 1
+#   [Armour 3 ranks]                 [Fortune 3 ranks]
+#
+#   vitality  +5 / +10 / +15 % maximum HP           costs 1 / 2 / 3
+#   armour    +2 / +4 / +6 percentage points armour costs 1 / 2 / 3
+#   fortune   +10 / +20 / +30 % relative Luck       costs 1 / 2 / 3
+#
+# 18 SP more per character: full_tree_cost() = 38 + 18 = 56 for every
+# character (base_stat_tree_cost() 18). nodes_for() / tree_cost() (5 nodes /
+# 32 SP) and passive_nodes_for() keep their exact earlier meaning;
+# all_nodes_for() = nodes_for + passive_nodes_for + base_stat_nodes_for, in
+# that order, so every earlier node keeps its position.
 # ---------------------------------------------------------------------------
 
 const UltimateCatalog := preload("res://scripts/ultimates/ultimate_catalog.gd")
@@ -73,18 +94,47 @@ const KIND_PASSIVE := &"passive"
 const STAT_DAMAGE := &"weapon_damage"
 const STAT_WALK := &"walk_speed"
 const STAT_SHARD_RADIUS := &"shard_radius"
+# Step 8 base-stat node stats (see BASE-STAT NODES).
+const STAT_VITALITY := &"vitality"
+const STAT_ARMOUR := &"armour"
+const STAT_FORTUNE := &"fortune"
 const BRANCH_WEAPON := &"weapon"
 const BRANCH_STRIDE := &"stride"
 const BRANCH_HARVEST := &"harvest"
+const BRANCH_SURVIVAL := &"survival"
 const ULTIMATE_PREFIX := "ultimate."
 
 # The three stable characters in catalog index order (0, 1, 2).
 const CHARACTER_IDS: Array[StringName] = [&"gunslinger", &"desert_reaper", &"scattergunner"]
 
+# Branch order is the menu's column order; Survival (Step 8) is appended.
 const BRANCHES := [
 	{"id": BRANCH_WEAPON, "name": "Weapon"},
 	{"id": BRANCH_STRIDE, "name": "Stride"},
 	{"id": BRANCH_HARVEST, "name": "Harvest"},
+	{"id": BRANCH_SURVIVAL, "name": "Survival"},
+]
+
+# Step 8 base-stat node templates (see BASE-STAT NODES). Same shape as
+# STAT_TEMPLATES plus an optional same-character prerequisite. "totals" are
+# TOTAL fractions per rank; "costs" INCREMENTAL SP. Armour totals are
+# FRACTIONS of damage (0.02 = 2 percentage points of armour).
+const BASE_STAT_TEMPLATES := [
+	{"suffix": "vitality", "stat": STAT_VITALITY, "branch": BRANCH_SURVIVAL, "tier": 0,
+		"costs": [1, 2, 3], "totals": [0.05, 0.10, 0.15], "requires": "", "requires_rank": 0,
+		"name": "Vitality",
+		"description": "Your maximum health grows by a share of your character's base health. Every run starts at full health. Medkits and Mend Wounds still heal the same amount.",
+		"effect": "+{percent}% maximum health"},
+	{"suffix": "armour", "stat": STAT_ARMOUR, "branch": BRANCH_SURVIVAL, "tier": 1,
+		"costs": [1, 2, 3], "totals": [0.02, 0.04, 0.06], "requires": "vitality", "requires_rank": 1,
+		"name": "Armour",
+		"description": "Adds to your character's armour. Armour reduces the health damage of every enemy hit (at most 50 %). Infection, its timer and Cures are unchanged.",
+		"effect": "+{percent} percentage points armour"},
+	{"suffix": "fortune", "stat": STAT_FORTUNE, "branch": BRANCH_HARVEST, "tier": 1,
+		"costs": [1, 2, 3], "totals": [0.10, 0.20, 0.30], "requires": "shard_radius", "requires_rank": 1,
+		"name": "Fortune",
+		"description": "Adds to your character's Luck. Luck raises the chance that a defeated enemy drops Coins or a Medkit, relative to the normal chance. Coin and Medkit amounts, chests and guaranteed rewards are unchanged.",
+		"effect": "+{percent}% Luck"},
 ]
 
 # Stat node templates. "totals" are the TOTAL bonus at each rank (fractions),
@@ -207,11 +257,48 @@ static func passive_nodes_for(character_id: StringName) -> Array[Dictionary]:
 	return result
 
 
+static func base_stat_nodes_for(character_id: StringName) -> Array[Dictionary]:
+	# The three Step 8 base-stat nodes of this character (see BASE-STAT NODES)
+	# in template order (Vitality, Armour, Fortune). Fresh dictionaries.
+	var result: Array[Dictionary] = []
+	if not has_character(character_id):
+		return result
+	for template: Dictionary in BASE_STAT_TEMPLATES:
+		var costs := PackedInt64Array()
+		for value: Variant in template["costs"]:
+			costs.append(int(value))
+		var totals := PackedFloat64Array()
+		for value: Variant in template["totals"]:
+			totals.append(float(value))
+		var requires_suffix := String(template["requires"])
+		result.append({"id": node_id(character_id, String(template["suffix"])), "character": character_id,
+			"kind": KIND_STAT, "stat": StringName(template["stat"]), "branch": StringName(template["branch"]),
+			"tier": int(template["tier"]), "max_rank": costs.size(), "costs": costs, "totals": totals,
+			"requires": node_id(character_id, requires_suffix) if requires_suffix != "" else &"",
+			"requires_rank": int(template["requires_rank"]), "ultimate": &"", "passive": &"",
+			"base_stat": true, "name": String(template["name"]), "description": String(template["description"]),
+			"effect": String(template["effect"])})
+	return result
+
+
+static func is_base_stat(entry: Dictionary) -> bool:
+	return bool(entry.get("base_stat", false))
+
+
+static func base_stat_tree_cost(character_id: StringName) -> int:
+	# The 18 SP of the three base-stat nodes (6 + 6 + 6).
+	var total := 0
+	for entry in base_stat_nodes_for(character_id):
+		total += total_cost(entry)
+	return total
+
+
 static func all_nodes_for(character_id: StringName) -> Array[Dictionary]:
-	# nodes_for() followed by passive_nodes_for() (purchases, respec, ledger,
-	# menu).
+	# nodes_for(), then passive_nodes_for(), then base_stat_nodes_for()
+	# (purchases, respec, ledger, menu). Earlier nodes keep their positions.
 	var result := nodes_for(character_id)
 	result.append_array(passive_nodes_for(character_id))
+	result.append_array(base_stat_nodes_for(character_id))
 	return result
 
 
@@ -289,6 +376,10 @@ static func source_messages() -> PackedStringArray:
 	for branch: Dictionary in BRANCHES:
 		messages.append(String(branch["name"]))
 	for template: Dictionary in STAT_TEMPLATES:
+		messages.append(String(template["name"]))
+		messages.append(String(template["description"]))
+		messages.append(String(template["effect"]))
+	for template: Dictionary in BASE_STAT_TEMPLATES:
 		messages.append(String(template["name"]))
 		messages.append(String(template["description"]))
 		messages.append(String(template["effect"]))

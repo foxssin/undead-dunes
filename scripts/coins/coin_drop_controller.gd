@@ -24,7 +24,7 @@ extends Node
 #   basis), the AreaController (area id, floor height, bounds), the run's
 #   ProgressRun (authority) and a radius Callable (the Arena hands the
 #   Resonance Gland's collection_radius: 1.75 m, 7.0 m while resonant; no new
-#   magnet, luck or stat).
+#   magnet or radius stat; Step 8 Luck only scales the roll chance, DROPS 2).
 #
 # DROPS (on_enemy_killed, from the Arena's ONE kill pipeline)
 #   Only for an ACCEPTED genuine death whose frozen killing-hit provenance and
@@ -33,7 +33,10 @@ extends Node
 #   1. ProgressRun.begin_coin_roll(token): exactly ONE roll per accepted kill
 #      token (a replayed or re-entrant death notice, a boss, a tainted or
 #      ended run is refused BEFORE any random number is drawn)
-#   2. ONE roll: COIN_DROP_PERCENT (5) in 100 on this controller's stream
+#   2. ONE roll: COIN_DROP_PERCENT (5) in 100 on this controller's stream,
+#      scaled by the run's character Luck (Step 8, bind_luck / LuckRoll:
+#      chance = min(1, 5 % x (1 + luck)); luck 0 is the exact legacy integer
+#      draw; the Coin VALUE stays 20)
 #   3. a hit asks the model where the pickup goes (merge / new / aggregate)
 #      and the run for the entitlement (issue_coin_drop, merged into the
 #      target's entitlement when it joins a record); only then the record
@@ -67,6 +70,7 @@ const Model := preload("res://scripts/coins/coin_drop_model.gd")
 const Art := preload("res://scripts/coins/coin_art.gd")
 const EconomyRules := preload("res://scripts/economy/meta_economy_rules.gd")
 const SharedGeometry := preload("res://scripts/presentation/shared_geometry.gd")
+const LuckRoll := preload("res://scripts/characters/luck_roll.gd")
 
 const SEED_SALT := "coin_drop"
 const RESULT_INELIGIBLE := &"ineligible"
@@ -111,6 +115,9 @@ var rng := RandomNumberGenerator.new()
 var seed_value: int = 0
 var area: StringName = &""
 var bounds := Rect2()
+# Step 8: the run's frozen character Luck (bind_luck, once; 0 = legacy roll).
+var luck_bonus: float = 0.0
+var _luck_bound := false
 
 var _closed := false
 var _advancing := false
@@ -146,9 +153,20 @@ static func derive_seed(loot_seed: int) -> int:
 	return mixed if mixed != 0 else 1
 
 
-static func roll_hits(generator: RandomNumberGenerator) -> bool:
-	# THE Coin roll: exactly one random number, COIN_DROP_PERCENT in 100.
-	return generator.randi_range(1, 100) <= EconomyRules.COIN_DROP_PERCENT
+static func roll_hits(generator: RandomNumberGenerator, luck: float = 0.0) -> bool:
+	# THE Coin roll: exactly one random number, COIN_DROP_PERCENT in 100
+	# scaled by the relative Luck (LuckRoll; luck 0 = the legacy integer draw).
+	return LuckRoll.roll(generator, EconomyRules.COIN_DROP_PERCENT, luck)
+
+
+func bind_luck(value: float) -> bool:
+	# Step 8: the Arena binds the run's character Luck ONCE, right after setup
+	# and before any kill. A second bind or a bind after a roll is refused.
+	if _luck_bound or rolls > 0 or _closed:
+		return false
+	_luck_bound = true
+	luck_bonus = LuckRoll.sanitized_luck(value)
+	return true
 
 
 func setup(run_flow: RunFlow, actor: Node3D, view: Camera3D, area_controller: Node, loot_seed: int,
@@ -183,7 +201,7 @@ func on_enemy_killed(origin: Vector3, event_token: int, eligible: bool) -> Strin
 		duplicate_rolls_refused += 1
 		return RESULT_REFUSED
 	rolls += 1
-	if not roll_hits(rng):
+	if not roll_hits(rng, luck_bonus):
 		misses += 1
 		return RESULT_MISS
 	var point := Vector3(origin.x, _ground_y(), origin.z)
@@ -314,6 +332,8 @@ func snapshot() -> Dictionary:
 	var data := model.snapshot()
 	data["area"] = area
 	data["seed"] = seed_value
+	data["luck"] = luck_bonus
+	data["chance"] = LuckRoll.chance(float(EconomyRules.COIN_DROP_PERCENT), luck_bonus)
 	data["rolls"] = rolls
 	data["misses"] = misses
 	data["drops_made"] = drops_made

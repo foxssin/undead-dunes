@@ -40,6 +40,7 @@ const FaultyStore := preload("res://tests/fixtures/faulty_memory_profile_store.g
 const CHARACTERS := preload("res://scripts/characters/character_catalog.gd")
 const TreeCatalog := preload("res://scripts/progression/skill_trees/skill_tree_catalog.gd")
 const SharedCatalog := preload("res://scripts/progression/shared/shared_progression_catalog.gd")
+const WardenRules := preload("res://scripts/passives/warden_blades_rules.gd")
 const SELECT := "res://scenes/ui/menus/character_select.tscn"
 const TITLE := "res://scenes/ui/menus/title_screen.tscn"
 const PERSISTED := ["user://input_settings.cfg", "user://locale_settings.cfg", "user://audio_settings.cfg",
@@ -597,7 +598,24 @@ func _test_warden() -> void:
 		profile.skill_trees.retained["ultimate.last_harvest"] = "imported"))
 	var select: Control = await open_select(1)
 	var dialog: Control = await open_tree(select)
-	check(String(dialog.character_id) == "desert_reaper" and (dialog.node_order as Array).size() == 6, "the Reaper tree has six nodes")
+	# CHANGED CONTRACT (step 8 Fix01): the Reaper tree gained the three
+	# base-stat nodes Vitality / Armour / Fortune, so the graph has exactly 9
+	# nodes (was 6). The six legacy nodes stay listed explicitly.
+	check(String(dialog.character_id) == "desert_reaper" and (dialog.node_order as Array).size() == 9,
+		"the Reaper tree has exactly nine nodes (six legacy + three base-stat nodes, step 8)")
+	var shown_ids := {}
+	for shown_id: StringName in dialog.node_order:
+		shown_ids[String(shown_id)] = true
+	var expected_ids := PackedStringArray(["desert_reaper.weapon_damage", "desert_reaper.walk_speed",
+		"desert_reaper.shard_radius", "desert_reaper.ultimate.titan_scythe", "desert_reaper.ultimate.last_harvest",
+		"desert_reaper.passive.warden_blades", "desert_reaper.vitality", "desert_reaper.armour", "desert_reaper.fortune"])
+	var missing_ids := PackedStringArray()
+	for expected_id in expected_ids:
+		if not shown_ids.has(expected_id):
+			missing_ids.append(expected_id)
+	check(missing_ids.is_empty() and shown_ids.size() == expected_ids.size(),
+		"the Reaper graph shows the legacy stats / both Ultimates / Warden Blades plus Vitality / Armour / Fortune (missing: %s)"
+		% ", ".join(missing_ids))
 	var warden_node := &"desert_reaper.passive.warden_blades"
 	await focus_node(dialog, warden_node)
 	await tap_key(KEY_ENTER)
@@ -626,7 +644,14 @@ func _test_warden() -> void:
 	check(String(dialog.message_label.text) == LocText.render(LocText.msg("Unlocked {name} for {cost} Skill Points. Every character can equip it on the Passive Loadout page; nothing was equipped automatically.",
 		{"name": LocText.msg("Warden Blades"), "cost": 6})), "the success message points to the Passive Loadout page")
 	check(String(dialog.call("node_text", warden_node)).contains("Owned"), "the node shows Owned")
-	check(String(dialog.call("detail_text")).contains("0.5"), "the detail states the exact base damage 0.5")
+	# CHANGED CONTRACT (step 8 Fix01): the approved Step 7 x100 health unit
+	# made WardenBladesRules.BASE_DAMAGE 50 (legacy 0.5); the old "0.5"
+	# expectation was stale before step 8. The detail must show the EXACT
+	# formatted damage-per-hit clause, not just any "50" (e.g. the armour cap).
+	check(is_equal_approx(WardenRules.BASE_DAMAGE, 50.0) and LocText.format_number(WardenRules.BASE_DAMAGE, 1, 2) == "50.0",
+		"WardenBladesRules.BASE_DAMAGE is exactly 50 (EN format 50.0)")
+	check(String(dialog.call("detail_text")).contains(", 50.0 damage per hit, "),
+		"the detail states the exact base damage: 50.0 damage per hit")
 	# The Passive Loadout page equips it for the Gunslinger.
 	var gun_tab: Button = dialog.tab_buttons[dialog.tab_ids.find(&"gunslinger")]
 	gun_tab.emit_signal("pressed")

@@ -64,6 +64,35 @@ extends Resource
 @export var sprite_frames: SpriteFrames
 @export var hide_weapon_with_sprite: bool = true
 
+# ---------------------------------------------------------------------------
+# BASE STATS (Step 8, docs/ARCHITECTURE.md "Character base stats")
+# The character's OWN starting profile before any permanent purchase:
+#   base_max_hp      maximum (and starting) health in HP
+#   base_walk_speed  walking speed in m/s (replaces the Player's neutral
+#                    movement_speed ONCE through the run's frozen snapshot)
+#   base_armour      fraction of hostile HP damage prevented (0.10 = 10 %)
+#   base_luck        RELATIVE bonus to the random Coin / Medkit drop chance
+#                    (0.10 = the chances are multiplied by 1.10)
+# These values are DATA only. Gameplay never reads them from this shared
+# Resource during a run: GameProgress.capture_run_build() copies
+# base_stat_profile() (plain numbers) into the run's immutable SkillTreeBuild
+# together with the purchased Vitality / Armour / Fortune ranks, and the
+# Player / RunState / drop controllers read that snapshot only. The defaults
+# are the neutral test-actor values (100 HP, 8 m/s, no armour, no luck).
+# ---------------------------------------------------------------------------
+@export_group("Base stats")
+@export var base_max_hp: float = 100.0
+@export var base_walk_speed: float = 8.0
+@export_range(0.0, 0.5, 0.01) var base_armour: float = 0.0
+@export_range(0.0, 1.0, 0.01) var base_luck: float = 0.0
+
+
+func base_stat_profile() -> Dictionary:
+	# A PLAIN copy of the base stats (no reference to this Resource). The
+	# snapshot (SkillTreeBuild) sanitizes every value again.
+	return {"base_max_hp": base_max_hp, "base_walk_speed": base_walk_speed, "base_armour": base_armour,
+		"base_luck": base_luck}
+
 
 func uses_sprite_art() -> bool:
 	return uses_scene_sprite or sprite_frames != null

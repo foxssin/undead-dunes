@@ -271,13 +271,19 @@ func force_roll(arena: Node, hit: bool) -> bool:
 	# Deterministic test randomness: a PROBE copy of the run's own Coin stream
 	# finds the next draw that hits (or misses); the stream is positioned at
 	# exactly that draw. Nothing else reads this stream.
+	# CHANGED CONTRACT (Step 8, docs/ARCHITECTURE.md "Character base stats"):
+	# this suite runs the Gunslinger, whose +10 % relative Luck makes the
+	# live roll ONE randf() < 5.5 % (LuckRoll). The probe therefore predicts
+	# with the controller's own roll_hits(rng, luck) and the run's bound Luck
+	# instead of the legacy randi_range draw (identical at luck 0).
 	var rng: RandomNumberGenerator = arena.coins.rng
+	var luck: float = float(arena.coins.luck_bonus)
 	var probe := RandomNumberGenerator.new()
 	probe.seed = rng.seed
 	probe.state = rng.state
 	for attempt in range(1000):
 		var at: int = probe.state
-		var hits := probe.randi_range(1, 100) <= 5
+		var hits := CoinController.roll_hits(probe, luck)
 		if hits == hit:
 			rng.state = at
 			return true

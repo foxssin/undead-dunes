@@ -549,8 +549,11 @@ func _test_build() -> void:
 	check(TreeBuild.neutral(GUN).equipped_passives().is_empty(), "a neutral build has no passive")
 	var neutral_stats := TreeRules.build_for(profile, REAPER) as TreeBuild
 	check(is_equal_approx(neutral_stats.damage_multiplier(), 1.0), "owning Warden Blades adds no weapon stat")
-	check(TreeCatalog.nodes_for(REAPER).size() == 5 and TreeCatalog.all_nodes_for(REAPER).size() == 6,
-		"the passive node is outside the 2a five-node shape")
+	# CHANGED CONTRACT (step 8): all_nodes_for() also lists the three base-stat
+	# nodes (6 + 3 = 9); the passive is still outside the 2a five-node shape.
+	check(TreeCatalog.nodes_for(REAPER).size() == 5 and TreeCatalog.all_nodes_for(REAPER).size() == 9
+		and TreeCatalog.passive_nodes_for(REAPER).size() == 1,
+		"the passive node is outside the 2a five-node shape (nine nodes with the step-8 base stats)")
 	# Passive Slots II: the build freezes the larger capacity and a slot-2 item.
 	check(bool(SharedRules.purchase(profile, GUN, SLOTS).ok) and bool(PassiveRules.equip(profile, GUN, 1, WARDEN).ok),
 		"Passive Slots II bought; the Gunslinger equips slot 2 with slot 1 empty")

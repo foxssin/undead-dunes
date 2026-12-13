@@ -72,6 +72,7 @@ const IconArt := preload("res://scripts/ui/menus/skill_icon_art.gd")
 const Style := preload("res://scripts/ui/menus/skill_tree_style.gd")
 const PurchaseModal := preload("res://scripts/ui/menus/skill_purchase_modal.gd")
 const PassivePanel := preload("res://scripts/ui/menus/passive_loadout_panel.gd")
+const StatText := preload("res://scripts/ui/menus/character_stat_text.gd")
 # GameProgress gate reasons (mirrors SKILL_TREE_READ_ONLY / _RUN_ACTIVE).
 const BLOCK_READ_ONLY := &"read_only"
 const BLOCK_RUN_ACTIVE := &"run_active"
@@ -124,6 +125,11 @@ var detail_hint: Label
 var loadout_title: Label
 var loadout_summary: Label
 var loadout_button: Button
+# Step 8 character stat preview (see _build_detail / _render_stats).
+var stats_separator: HSeparator
+var stats_title: Label
+var stats_label: Label
+var stats_note: Label
 var node_buttons: Dictionary = {}
 var node_order: Array[StringName] = []
 var node_labels: Dictionary = {}
@@ -1036,6 +1042,7 @@ func _render() -> void:
 	else:
 		_render_character(character_name)
 	_render_detail()
+	_render_stats()
 	_render_loadout_summary()
 	links.queue_redraw()
 	_link_focus()
@@ -1285,6 +1292,30 @@ func _render_detail() -> void:
 	if not shared and kind == TreeCatalog.KIND_STAT:
 		detail_label.text = LocText.translate(String(node_view.get("description", "")))
 	detail_label.visible = not detail_label.text.is_empty()
+
+
+func _render_stats() -> void:
+	# Step 8: the character page's stat preview (see _build_detail). The view
+	# comes from get_skill_tree_view()["stats"] (the same snapshot path a run
+	# freezes), so it always matches the purchases shown in the graph.
+	if stats_label == null:
+		return
+	var shown := page == PAGE_CHARACTER and character_id != &""
+	for item: Control in [stats_separator, stats_title, stats_label, stats_note]:
+		item.visible = shown
+	if not shown:
+		return
+	stats_title.text = StatText.heading()
+	stats_label.text = "\n".join(stat_preview_lines())
+	stats_note.text = StatText.explanation()
+
+
+func stat_preview_lines() -> PackedStringArray:
+	# The rendered stat lines of the shown character (tests, accessibility).
+	var stats: Dictionary = view.get("stats", {}) if page == PAGE_CHARACTER else {}
+	if stats.is_empty() and character_id != &"":
+		stats = GameProgress.get_character_stat_view(character_id)
+	return StatText.lines(stats)
 
 
 func _show(label: Label, text: String, color: Color = INK) -> void:
@@ -1690,6 +1721,21 @@ func _build_detail() -> void:
 	detail_hint = _label(14, MUTED)
 	detail_hint.name = "DetailHint"
 	column.add_child(detail_hint)
+	# CHARACTER STATS (Step 8): the shown character's HP / Walking Speed /
+	# Armour / Luck with the CURRENT permanent purchases (base in brackets
+	# when different). Character page only; refreshed with every render, so a
+	# purchase or respec shows its effect at once.
+	stats_separator = HSeparator.new()
+	column.add_child(stats_separator)
+	stats_title = _label(16, GOLD)
+	stats_title.name = "StatsTitle"
+	column.add_child(stats_title)
+	stats_label = _label(14, INK)
+	stats_label.name = "CharacterStats"
+	column.add_child(stats_label)
+	stats_note = _label(13, MUTED)
+	stats_note.name = "StatsNote"
+	column.add_child(stats_note)
 	column.add_child(HSeparator.new())
 	loadout_title = _label(16, GOLD)
 	loadout_title.name = "LoadoutTitle"

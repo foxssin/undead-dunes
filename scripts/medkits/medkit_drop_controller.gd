@@ -32,8 +32,11 @@ extends Node
 #   removal or replayed death).
 #   1. the model admits ONE roll per kill token (a repeated notice is refused
 #      before any random number is drawn)
-#   2. ONE roll: RunRules.medkit_drop_percent (2) in 100 on this stream. Full
-#      health does NOT skip the roll (kits may lie on the ground for later)
+#   2. ONE roll: RunRules.medkit_drop_percent (2) in 100 on this stream,
+#      scaled by the run's character Luck (Step 8, LuckRoll: chance =
+#      min(1, 2 % x (1 + luck)); luck 0 is the exact legacy integer draw).
+#      Full health does NOT skip the roll (kits may lie on the ground for
+#      later)
 #   3. a hit places ONE kit at the FROZEN death point on the current area's
 #      floor, clamped inside the area bounds; a full area (8 kits) or a ninth
 #      area refuses it (counted, nothing else happens). No boss kit, no
@@ -61,6 +64,7 @@ signal changed
 const Model := preload("res://scripts/medkits/medkit_drop_model.gd")
 const Art := preload("res://scripts/medkits/medkit_art.gd")
 const SharedGeometry := preload("res://scripts/presentation/shared_geometry.gd")
+const LuckRoll := preload("res://scripts/characters/luck_roll.gd")
 
 const SEED_SALT := "medkit_drop"
 const RESULT_INELIGIBLE := &"ineligible"
@@ -98,6 +102,9 @@ var model := Model.new()
 var rng := RandomNumberGenerator.new()
 var seed_value: int = 0
 var drop_percent: int = 2
+# Step 8: the run's frozen character Luck (RunState.get_luck_bonus at setup;
+# 0 = the exact legacy roll). Never changes heal_amount.
+var luck_bonus: float = 0.0
 var heal_amount: float = 25.0
 var area: StringName = &""
 var bounds := Rect2()
@@ -135,9 +142,10 @@ static func derive_seed(loot_seed: int) -> int:
 	return mixed if mixed != 0 else 1
 
 
-static func roll_hits(generator: RandomNumberGenerator, percent: int) -> bool:
-	# THE medkit roll: exactly one random number, `percent` in 100.
-	return generator.randi_range(1, 100) <= percent
+static func roll_hits(generator: RandomNumberGenerator, percent: int, luck: float = 0.0) -> bool:
+	# THE medkit roll: exactly one random number, `percent` in 100 scaled by
+	# the relative Luck (LuckRoll; luck 0 = the legacy integer draw).
+	return LuckRoll.roll(generator, percent, luck)
 
 
 func setup(run_flow: RunFlow, run_state: RunState, actor: Node3D, view: Camera3D, area_controller: Node,
@@ -149,9 +157,11 @@ func setup(run_flow: RunFlow, run_state: RunState, actor: Node3D, view: Camera3D
 	areas = area_controller
 	radius_provider = radius_source
 	if state != null:
-		# The sanitized run rules (Step 8 luck would scale the chance here).
+		# The sanitized run rules; Step 8: the run's bound character Luck
+		# (the Arena binds RunState.bind_character_stats BEFORE this setup).
 		drop_percent = state.rules.medkit_drop_percent
 		heal_amount = state.rules.medkit_heal_hp
+		luck_bonus = LuckRoll.sanitized_luck(state.get_luck_bonus())
 	var derived := derive_seed(loot_seed)
 	if derived != 0:
 		rng.seed = derived
@@ -176,7 +186,7 @@ func on_enemy_killed(origin: Vector3, event_token: int, eligible: bool) -> Strin
 		duplicate_rolls_refused += 1
 		return RESULT_REFUSED
 	rolls += 1
-	if not roll_hits(rng, drop_percent):
+	if not roll_hits(rng, drop_percent, luck_bonus):
 		misses += 1
 		return RESULT_MISS
 	var point := Vector3(origin.x, _ground_y(), origin.z)
@@ -281,6 +291,8 @@ func snapshot() -> Dictionary:
 	data["area"] = area
 	data["seed"] = seed_value
 	data["percent"] = drop_percent
+	data["luck"] = luck_bonus
+	data["chance"] = LuckRoll.chance(float(drop_percent), luck_bonus)
 	data["heal"] = heal_amount
 	data["rolls"] = rolls
 	data["misses"] = misses

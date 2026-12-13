@@ -985,14 +985,16 @@ func get_skill_tree_view(character_id: StringName) -> Dictionary:
 	var branches: Array[Dictionary] = []
 	for branch: Dictionary in SkillTreeCatalog.BRANCHES:
 		branches.append({"id": branch["id"], "name": branch["name"]})
-	# "tree_cost" is the FULL tree (passive nodes included, package 3a): the
-	# Reaper's 32 + 6; the other characters keep 32.
+	# "tree_cost" is the FULL tree (passive and Step 8 base-stat nodes
+	# included): 32 + 6 + 18 = 56 for every character. "stats" (Step 8) is
+	# the base vs effective character stat preview (get_character_stat_view).
 	return {"character_id": character_id, "points": profile.economy.points(character_id),
 		"spent": SkillTreeRules.spent_points(profile, character_id),
 		"tree_cost": SkillTreeCatalog.full_tree_cost(character_id),
 		"nodes": SkillTreeRules.node_views(profile, character_id),
 		"respec": SkillTreeRules.respec_preview(profile, character_id), "branches": branches,
-		"block_reason": skill_tree_block_reason(), "save_failed": state == State.SAVE_FAILED}
+		"block_reason": skill_tree_block_reason(), "save_failed": state == State.SAVE_FAILED,
+		"stats": get_character_stat_view(character_id)}
 
 
 func preview_skill_tree_respec(character_id: StringName) -> Dictionary:
@@ -1051,8 +1053,35 @@ func capture_run_build(character_id: StringName) -> RefCounted:
 	# of the spawned character's effective stat ranks AND the global shared
 	# effects (package 2b). Later purchases or a respec never reach a run
 	# that already captured its build.
+	# Step 8 (docs/ARCHITECTURE.md "Character base stats"): the spawned
+	# character's base profile is COPIED (plain numbers) into the same
+	# snapshot together with the purchased Vitality / Armour / Fortune ranks.
 	ensure_loaded()
-	return SkillTreeRules.build_for(profile, character_id)
+	return SkillTreeRules.build_for(profile, character_id, character_base_profile(character_id))
+
+
+func character_base_profile(character_id: StringName) -> Dictionary:
+	# Step 8: the PLAIN base stats of the catalog character with this stable id
+	# ({} for an unknown id: a neutral snapshot). Read-only; never cached.
+	for index in range(CHARACTERS.count()):
+		var definition: CharacterDefinition = CHARACTERS.get_definition(index)
+		if definition != null and definition.id == character_id:
+			return definition.base_stat_profile()
+	return {}
+
+
+func get_character_stat_view(character_id: StringName) -> Dictionary:
+	# Step 8: plain preview data for the character selection and the Skill
+	# Tree: the base profile and the EFFECTIVE values with this profile's
+	# current permanent purchases (exactly what the next run would freeze).
+	# Built through the same snapshot code path as capture_run_build().
+	ensure_loaded()
+	var build: RefCounted = SkillTreeRules.build_for(profile, character_id, character_base_profile(character_id))
+	if build == null or not build.has_method(&"character_stats"):
+		return {}
+	var view: Dictionary = build.call(&"character_stats")
+	view["character_id"] = character_id
+	return view
 
 
 # -------------------------------------------------------- shared progression --

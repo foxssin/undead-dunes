@@ -3267,6 +3267,92 @@ msgstr "Mutationssplitter (deine EP) werden aus größerer Entfernung eingesamme
 msgid "+{percent}% Mutation Shard collection radius"
 msgstr "+{percent} % Sammelradius für Mutationssplitter"
 
+#. Step 8 character base stats: Skill Tree branch, nodes and effects.
+msgid "Survival"
+msgstr "Überleben"
+
+msgid "Vitality"
+msgstr "Vitalität"
+
+msgid "Your maximum health grows by a share of your character's base health. Every run starts at full health. Medkits and Mend Wounds still heal the same amount."
+msgstr "Dein maximales Leben wächst um einen Anteil des Grundlebens deines Charakters. Jeder Lauf beginnt mit vollem Leben. Verbandskästen und „Wunden versorgen“ heilen weiterhin gleich viel."
+
+msgid "+{percent}% maximum health"
+msgstr "+{percent} % maximales Leben"
+
+msgid "Armour"
+msgstr "Rüstung"
+
+msgid "Adds to your character's armour. Armour reduces the health damage of every enemy hit (at most 50 %). Infection, its timer and Cures are unchanged."
+msgstr "Erhöht die Rüstung deines Charakters. Rüstung verringert den Lebensschaden jedes gegnerischen Treffers (höchstens 50 %). Infektion, ihr Timer und Heilmittel bleiben unverändert."
+
+msgid "+{percent} percentage points armour"
+msgstr "+{percent} Prozentpunkte Rüstung"
+
+msgid "Fortune"
+msgstr "Fortuna"
+
+msgid "Adds to your character's Luck. Luck raises the chance that a defeated enemy drops Coins or a Medkit, relative to the normal chance. Coin and Medkit amounts, chests and guaranteed rewards are unchanged."
+msgstr "Erhöht das Glück deines Charakters. Glück erhöht die Chance, dass ein besiegter Gegner Münzen oder einen Verbandskasten fallen lässt, relativ zur normalen Chance. Münz- und Heilmengen, Truhen und garantierte Belohnungen bleiben unverändert."
+
+msgid "+{percent}% Luck"
+msgstr "+{percent} % Glück"
+
+#. Step 8 character stat previews (Character Selection cards, Skill Tree).
+msgid "Character stats for your next run"
+msgstr "Charakterwerte für deinen nächsten Lauf"
+
+msgid "Base values of this character plus its permanent Skill Tree bonuses. Armour reduces the health damage of enemy hits (at most 50%). Luck raises the normal Coin and Medkit drop chance relatively, it never guarantees a reward."
+msgstr "Grundwerte dieses Charakters plus seine dauerhaften Fähigkeitsbaum-Boni. Rüstung verringert den Lebensschaden gegnerischer Treffer (höchstens 50 %). Glück erhöht die normale Chance auf Münzen und Verbandskästen relativ, es garantiert nie eine Belohnung."
+
+msgid "Health: {value} HP"
+msgstr "Leben: {value} LP"
+
+msgid "Health: {value} HP (base {base} HP)"
+msgstr "Leben: {value} LP (Basis {base} LP)"
+
+msgid "Walking Speed: {value} m/s"
+msgstr "Laufgeschwindigkeit: {value} m/s"
+
+msgid "Walking Speed: {value} m/s (base {base} m/s)"
+msgstr "Laufgeschwindigkeit: {value} m/s (Basis {base} m/s)"
+
+msgid "Armour: {value}% less damage from enemy hits"
+msgstr "Rüstung: {value} % weniger Schaden durch gegnerische Treffer"
+
+msgid "Armour: {value}% less damage from enemy hits (base {base}%)"
+msgstr "Rüstung: {value} % weniger Schaden durch gegnerische Treffer (Basis {base} %)"
+
+msgid "Luck: +{value}% Coin and Medkit drop chance (relative)"
+msgstr "Glück: +{value} % Chance auf Münzen und Verbandskästen (relativ)"
+
+msgid "Luck: +{value}% Coin and Medkit drop chance (relative, base +{base}%)"
+msgstr "Glück: +{value} % Chance auf Münzen und Verbandskästen (relativ, Basis +{base} %)"
+
+msgid "{value} HP"
+msgstr "{value} LP"
+
+msgid "{value} HP (base {base})"
+msgstr "{value} LP (Basis {base})"
+
+msgid "{value} m/s"
+msgstr "{value} m/s"
+
+msgid "{value} m/s (base {base})"
+msgstr "{value} m/s (Basis {base})"
+
+msgid "Armour {value}%"
+msgstr "Rüstung {value} %"
+
+msgid "Armour {value}% (base {base}%)"
+msgstr "Rüstung {value} % (Basis {base} %)"
+
+msgid "Luck +{value}%"
+msgstr "Glück +{value} %"
+
+msgid "Luck +{value}% (base +{base}%)"
+msgstr "Glück +{value} % (Basis +{base} %)"
+
 msgid "Skill Tree: {character}"
 msgstr "Fertigkeitsbaum: {character}"
 

@@ -548,8 +548,17 @@ func _ready() -> void:
 	# the character the Player actually spawned (after the run-start gate).
 	meta_build = GameProgress.capture_run_build(player.character.id) as SkillTreeBuild
 	if meta_build == null:
-		meta_build = SkillTreeBuild.new(player.character.id)
+		# Defensive fallback: still the spawned character's PLAIN base profile.
+		meta_build = SkillTreeBuild.new(player.character.id, 1.0, 1.0, 1.0, {}, {}, [],
+			player.character.base_stat_profile())
 	player.apply_meta_build(meta_build)
+	# CHARACTER BASE STATS (Step 8, docs/ARCHITECTURE.md "Character base
+	# stats"): the SAME frozen snapshot binds the run's authoritative maximum
+	# HP (base x (1 + Vitality); the run starts full), armour and Luck ONCE,
+	# before the first gameplay step and before the Coin / Medkit controllers
+	# are composed (they read the bound Luck). The Player already took the
+	# base walking speed in apply_meta_build. Restart = new Arena = new capture.
+	run_state.bind_character_stats(meta_build.max_hp(), meta_build.armour(), meta_build.luck())
 	run_state.mutations.set_meta_shard_radius_multiplier(meta_build.shard_radius_multiplier())
 	# SHARED PROGRESSION (package 2b, docs/SHARED_PROGRESSION.md): the SAME
 	# frozen snapshot binds the global effects ONCE, before anything can
@@ -697,6 +706,8 @@ func _compose_controllers() -> void:
 	coins.name = "Coins"
 	root.add_child(coins)
 	coins.setup(flow, player, camera, areas, loot_seed, progress_run, resonance.collection_radius)
+	# Step 8: the run's bound character Luck scales the ONE Coin roll.
+	coins.bind_luck(run_state.get_luck_bonus())
 
 	# MEDKITS (Step 7): physical bandage kits that heal HEALTH only (own RNG
 	# stream derived from the loot seed, never the XP / Cure / Resonance /

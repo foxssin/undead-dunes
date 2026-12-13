@@ -12,3 +12,7 @@ menu_order = 1
 body_color = Color(0.7, 0.34, 0.14, 1)
 style_text = "Strength: Close-range burst damage\nWeakness: Slow, short-range shots"
 weapon = ExtResource("2_weapon")
+base_max_hp = 120.0
+base_walk_speed = 7.5
+base_armour = 0.1
+base_luck = 0.0

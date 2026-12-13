@@ -316,8 +316,10 @@ func _test_respec() -> void:
 			GUN_WALK, &"gunslinger.shard_radius", &"gunslinger.shard_radius", &"gunslinger.shard_radius",
 			&"gunslinger.ultimate.sun_lance", GRAVITY, SENTINEL_NODE]:
 		all_ok = all_ok and bool(TreeRules.purchase(maxed, GUN, node_id).ok)
+	# Step 8 appends three base-stat nodes (18 SP, base_stats_core.gd); the
+	# twelve purchases above are still exactly the pre-step-8 38 SP part.
 	check(all_ok and maxed.economy.points(GUN) == 0 and TreeRules.spent_points(maxed, GUN) == 38,
-		"the whole Gunslinger tree now costs exactly 38")
+		"the pre-step-8 Gunslinger tree (incl. Sentinel Revolvers) still costs exactly 38")
 
 
 # ------------------------------------------------------------------ codec --
@@ -391,7 +393,9 @@ func _test_service() -> void:
 	var ids: Array = []
 	for node_view: Dictionary in tree.nodes:
 		ids.append(StringName(node_view.id))
-	check(ids.has(SENTINEL_NODE) and int(tree.tree_cost) == 38, "the Gunslinger view lists Sentinel Revolvers (38 SP tree)")
+	# CHANGED CONTRACT (step 8): the truthful full tree total adds the three
+	# base-stat nodes (38 + 18 = 56).
+	check(ids.has(SENTINEL_NODE) and int(tree.tree_cost) == 56, "the Gunslinger view lists Sentinel Revolvers (56 SP tree since step 8)")
 	var quote: Dictionary = gp.get_purchase_quote(&"character", GUN, SENTINEL_NODE)
 	check(not bool(quote.ok) and StringName(quote.reason) == TreeRules.REASON_PREREQUISITE
 		and String(quote.requires_name) == "Walking Speed", "the quote explains the prerequisite")

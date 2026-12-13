@@ -1035,13 +1035,17 @@ func _test_flow() -> void:
 
 func force_medkit(arena: Node, hit: bool) -> bool:
 	# Deterministic: position the run's MEDKIT stream at its next hit / miss.
+	# CHANGED CONTRACT (Step 8, docs/ARCHITECTURE.md "Character base stats"):
+	# make_arena runs the Gunslinger (+10 % relative Luck), so the live roll is
+	# ONE randf() < 2.2 %; the probe predicts with the controller's own
+	# roll_hits(rng, percent, luck) (the legacy integer draw at luck 0).
 	var rng: RandomNumberGenerator = arena.medkits.rng
 	var probe := RandomNumberGenerator.new()
 	probe.seed = rng.seed
 	probe.state = rng.state
 	for attempt in range(2000):
 		var at: int = probe.state
-		if (probe.randi_range(1, 100) <= 2) == hit:
+		if bool(arena.medkits.call("roll_hits", probe, int(arena.medkits.drop_percent), float(arena.medkits.luck_bonus))) == hit:
 			rng.state = at
 			return true
 	return false
@@ -1060,7 +1064,8 @@ func _test_medkit() -> void:
 	var coin_probe := RandomNumberGenerator.new()
 	coin_probe.seed = arena.coins.rng.seed
 	coin_probe.state = coin_state
-	coin_probe.randi_range(1, 100)
+	# Step 8: the Coin channel's own one-draw roll with the run's Luck.
+	arena.coins.call("roll_hits", coin_probe, float(arena.coins.luck_bonus))
 	var rolls_before: int = medkits.rolls
 	var victim := spawn(arena, WALKER, Vector3(3.0, 0.0, 0.0))
 	if require(victim != null, "an eligible Walker"):

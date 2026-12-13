@@ -3267,6 +3267,92 @@ msgstr "Odłamki mutacji (twoje PD) zbierasz z większej odległości, także gd
 msgid "+{percent}% Mutation Shard collection radius"
 msgstr "+{percent}% promienia zbierania odłamków mutacji"
 
+#. Step 8 character base stats: Skill Tree branch, nodes and effects.
+msgid "Survival"
+msgstr "Przetrwanie"
+
+msgid "Vitality"
+msgstr "Witalność"
+
+msgid "Your maximum health grows by a share of your character's base health. Every run starts at full health. Medkits and Mend Wounds still heal the same amount."
+msgstr "Twoje maksymalne zdrowie rośnie o część bazowego zdrowia postaci. Każdy bieg zaczyna się z pełnym zdrowiem. Apteczki i „Opatrz rany” nadal leczą tyle samo."
+
+msgid "+{percent}% maximum health"
+msgstr "+{percent}% maksymalnego zdrowia"
+
+msgid "Armour"
+msgstr "Pancerz"
+
+msgid "Adds to your character's armour. Armour reduces the health damage of every enemy hit (at most 50 %). Infection, its timer and Cures are unchanged."
+msgstr "Zwiększa pancerz postaci. Pancerz zmniejsza obrażenia zdrowia od każdego trafienia wroga (najwyżej 50%). Infekcja, jej licznik i lekarstwa pozostają bez zmian."
+
+msgid "+{percent} percentage points armour"
+msgstr "+{percent} pkt proc. pancerza"
+
+msgid "Fortune"
+msgstr "Fortuna"
+
+msgid "Adds to your character's Luck. Luck raises the chance that a defeated enemy drops Coins or a Medkit, relative to the normal chance. Coin and Medkit amounts, chests and guaranteed rewards are unchanged."
+msgstr "Zwiększa szczęście postaci. Szczęście podnosi szansę, że pokonany wróg upuści monety lub apteczkę, względem normalnej szansy. Liczba monet i leczenie apteczek, skrzynie i gwarantowane nagrody pozostają bez zmian."
+
+msgid "+{percent}% Luck"
+msgstr "+{percent}% szczęścia"
+
+#. Step 8 character stat previews (Character Selection cards, Skill Tree).
+msgid "Character stats for your next run"
+msgstr "Statystyki postaci w następnym biegu"
+
+msgid "Base values of this character plus its permanent Skill Tree bonuses. Armour reduces the health damage of enemy hits (at most 50%). Luck raises the normal Coin and Medkit drop chance relatively, it never guarantees a reward."
+msgstr "Wartości bazowe tej postaci plus jej stałe premie z drzewka umiejętności. Pancerz zmniejsza obrażenia zdrowia od trafień wrogów (najwyżej 50%). Szczęście względnie podnosi normalną szansę na monety i apteczki, nigdy nie gwarantuje nagrody."
+
+msgid "Health: {value} HP"
+msgstr "Zdrowie: {value} PZ"
+
+msgid "Health: {value} HP (base {base} HP)"
+msgstr "Zdrowie: {value} PZ (bazowo {base} PZ)"
+
+msgid "Walking Speed: {value} m/s"
+msgstr "Prędkość ruchu: {value} m/s"
+
+msgid "Walking Speed: {value} m/s (base {base} m/s)"
+msgstr "Prędkość ruchu: {value} m/s (bazowo {base} m/s)"
+
+msgid "Armour: {value}% less damage from enemy hits"
+msgstr "Pancerz: {value}% mniej obrażeń od trafień wrogów"
+
+msgid "Armour: {value}% less damage from enemy hits (base {base}%)"
+msgstr "Pancerz: {value}% mniej obrażeń od trafień wrogów (bazowo {base}%)"
+
+msgid "Luck: +{value}% Coin and Medkit drop chance (relative)"
+msgstr "Szczęście: +{value}% szansy na monety i apteczki (względnie)"
+
+msgid "Luck: +{value}% Coin and Medkit drop chance (relative, base +{base}%)"
+msgstr "Szczęście: +{value}% szansy na monety i apteczki (względnie, bazowo +{base}%)"
+
+msgid "{value} HP"
+msgstr "{value} PZ"
+
+msgid "{value} HP (base {base})"
+msgstr "{value} PZ (bazowo {base})"
+
+msgid "{value} m/s"
+msgstr "{value} m/s"
+
+msgid "{value} m/s (base {base})"
+msgstr "{value} m/s (bazowo {base})"
+
+msgid "Armour {value}%"
+msgstr "Pancerz {value}%"
+
+msgid "Armour {value}% (base {base}%)"
+msgstr "Pancerz {value}% (bazowo {base}%)"
+
+msgid "Luck +{value}%"
+msgstr "Szczęście +{value}%"
+
+msgid "Luck +{value}% (base +{base}%)"
+msgstr "Szczęście +{value}% (bazowo +{base}%)"
+
 msgid "Skill Tree: {character}"
 msgstr "Drzewko umiejętności: {character}"
 

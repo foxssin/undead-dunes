@@ -3462,6 +3462,94 @@ msgstr "Mutation Shards (your XP) are collected from farther away, also while a 
 msgid "+{percent}% Mutation Shard collection radius"
 msgstr "+{percent}% Mutation Shard collection radius"
 
+#. Step 8 character base stats: Skill Tree branch, nodes and effects
+#. ({percent} is a whole number; Armour adds percentage points).
+msgid "Survival"
+msgstr "Survival"
+
+msgid "Vitality"
+msgstr "Vitality"
+
+msgid "Your maximum health grows by a share of your character's base health. Every run starts at full health. Medkits and Mend Wounds still heal the same amount."
+msgstr "Your maximum health grows by a share of your character's base health. Every run starts at full health. Medkits and Mend Wounds still heal the same amount."
+
+msgid "+{percent}% maximum health"
+msgstr "+{percent}% maximum health"
+
+msgid "Armour"
+msgstr "Armour"
+
+msgid "Adds to your character's armour. Armour reduces the health damage of every enemy hit (at most 50 %). Infection, its timer and Cures are unchanged."
+msgstr "Adds to your character's armour. Armour reduces the health damage of every enemy hit (at most 50 %). Infection, its timer and Cures are unchanged."
+
+msgid "+{percent} percentage points armour"
+msgstr "+{percent} percentage points armour"
+
+msgid "Fortune"
+msgstr "Fortune"
+
+msgid "Adds to your character's Luck. Luck raises the chance that a defeated enemy drops Coins or a Medkit, relative to the normal chance. Coin and Medkit amounts, chests and guaranteed rewards are unchanged."
+msgstr "Adds to your character's Luck. Luck raises the chance that a defeated enemy drops Coins or a Medkit, relative to the normal chance. Coin and Medkit amounts, chests and guaranteed rewards are unchanged."
+
+msgid "+{percent}% Luck"
+msgstr "+{percent}% Luck"
+
+#. Step 8 character stat previews (Character Selection cards, Skill Tree).
+#. {value} / {base} are locale-formatted numbers; Luck is a RELATIVE bonus.
+msgid "Character stats for your next run"
+msgstr "Character stats for your next run"
+
+msgid "Base values of this character plus its permanent Skill Tree bonuses. Armour reduces the health damage of enemy hits (at most 50%). Luck raises the normal Coin and Medkit drop chance relatively, it never guarantees a reward."
+msgstr "Base values of this character plus its permanent Skill Tree bonuses. Armour reduces the health damage of enemy hits (at most 50%). Luck raises the normal Coin and Medkit drop chance relatively, it never guarantees a reward."
+
+msgid "Health: {value} HP"
+msgstr "Health: {value} HP"
+
+msgid "Health: {value} HP (base {base} HP)"
+msgstr "Health: {value} HP (base {base} HP)"
+
+msgid "Walking Speed: {value} m/s"
+msgstr "Walking Speed: {value} m/s"
+
+msgid "Walking Speed: {value} m/s (base {base} m/s)"
+msgstr "Walking Speed: {value} m/s (base {base} m/s)"
+
+msgid "Armour: {value}% less damage from enemy hits"
+msgstr "Armour: {value}% less damage from enemy hits"
+
+msgid "Armour: {value}% less damage from enemy hits (base {base}%)"
+msgstr "Armour: {value}% less damage from enemy hits (base {base}%)"
+
+msgid "Luck: +{value}% Coin and Medkit drop chance (relative)"
+msgstr "Luck: +{value}% Coin and Medkit drop chance (relative)"
+
+msgid "Luck: +{value}% Coin and Medkit drop chance (relative, base +{base}%)"
+msgstr "Luck: +{value}% Coin and Medkit drop chance (relative, base +{base}%)"
+
+msgid "{value} HP"
+msgstr "{value} HP"
+
+msgid "{value} HP (base {base})"
+msgstr "{value} HP (base {base})"
+
+msgid "{value} m/s"
+msgstr "{value} m/s"
+
+msgid "{value} m/s (base {base})"
+msgstr "{value} m/s (base {base})"
+
+msgid "Armour {value}%"
+msgstr "Armour {value}%"
+
+msgid "Armour {value}% (base {base}%)"
+msgstr "Armour {value}% (base {base}%)"
+
+msgid "Luck +{value}%"
+msgstr "Luck +{value}%"
+
+msgid "Luck +{value}% (base +{base}%)"
+msgstr "Luck +{value}% (base +{base}%)"
+
 #. Skill Tree dialog.
 msgid "Skill Tree: {character}"
 msgstr "Skill Tree: {character}"

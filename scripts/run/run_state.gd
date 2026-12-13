@@ -54,11 +54,25 @@ extends RefCounted
 # helper: it is apply_player_hit(0.0, true), i.e. exactly the old infection
 # rule with no HP damage. No runtime contact path calls it (CombatController
 # judges every hit through apply_player_hit with an explicit frozen profile).
-# STEP 8 HOOKS (prepared, not implemented): _mitigate_hp_damage() is the one
-# place armour will reduce an accepted hit's HP damage (exactly once, after
-# immunity, before the lethal check); max_hp is read from the rules today and
-# is where a per-character vitality will be bound; the medkit roll chance is
-# read from the rules (a luck stat would scale it there).
+# CHARACTER STATS (Step 8, docs/ARCHITECTURE.md "Character base stats"):
+#   bind_character_stats(max_hp, armour, luck) is called ONCE by the Arena
+#   with the values of the run's frozen SkillTreeBuild, before the first
+#   gameplay step (refused after any hit, heal or result, and a second time).
+#   It sets max_hp AND hp to the character maximum (base x (1 + Vitality)),
+#   so every run starts at full health. RunState is the AUTHORITATIVE owner
+#   of the run's max_hp, armour and luck afterwards; a state that is never
+#   bound (fixtures, neutral actors) keeps rules.player_max_hp, armour 0 and
+#   luck 0. Restart is a new RunState and binds fresh values.
+#   ARMOUR: _mitigate_hp_damage() reduces an ACCEPTED hit's sanitized HP
+#   damage exactly once: dealt = damage x (1 - armour), after immunity and
+#   before the subtraction / lethal check / signals (30 at 10 % -> 27). The
+#   attack's own hp_damage (AttackContext, pooled specs) is never changed:
+#   the caller passes a plain float. last_hit_incoming_hp / last_hit_dealt_hp
+#   and hp_damage_prevented report the raw and reduced amounts. Infection,
+#   immunity, Cures and the result codes are unchanged; positive damage
+#   stays positive (armour <= 0.50), death only at actual zero.
+#   LUCK: get_luck_bonus() is read by the Coin and Medkit drop controllers
+#   (LuckRoll); RunState itself rolls nothing.
 #
 # RESULT CODES
 # Infection and pickup methods return StringName outcome codes for sound/HUD
@@ -147,6 +161,11 @@ const FULL_HP_EPSILON := 0.0001
 # profiles are 10..40 HP, the heals 25 HP).
 const MAX_HIT_HP_DAMAGE := 1000.0
 const MAX_HEAL_HP := 1000.0
+# Step 8 CHARACTER STATS bounds (SkillTreeBuild sanitizes the same way).
+const MAX_ARMOUR := 0.5
+const MAX_LUCK := 4.0
+const MIN_CHARACTER_MAX_HP := 1.0
+const MAX_CHARACTER_MAX_HP := 20000.0
 
 const TICK_NONE := &""
 const TICK_EXPIRED := &"expired"
@@ -264,6 +283,8 @@ var insight := InsightState.new()
 # See PLAYER VITALITY. max_hp comes from the sanitized rules (identical for
 # every character in Step 7); hp is this run's own state: Restart / Title
 # build a new RunState (full HP), travel / pause / choices keep this object.
+# Step 8: bind_character_stats() replaces the rules maximum once per run with
+# the character's frozen maximum (see CHARACTER STATS).
 var max_hp: float = 100.0
 var hp: float = 100.0
 # Why the run was lost (DEFEAT_*); DEFEAT_NONE while it is alive.
@@ -273,6 +294,16 @@ var hp_damage_taken: float = 0.0
 var hp_healed: float = 0.0
 var hp_heals: int = 0
 var damage_hits: int = 0
+# Step 8 CHARACTER STATS (bound once; see the header). armour is a fraction
+# in [0, MAX_ARMOUR]; luck_bonus a RELATIVE drop-chance bonus >= 0.
+var armour: float = 0.0
+var luck_bonus: float = 0.0
+var _character_bound := false
+# Raw vs reduced HP of the LAST accepted damaging hit, and the total HP armour
+# prevented (statistics / feedback; never read by gameplay rules).
+var last_hit_incoming_hp: float = 0.0
+var last_hit_dealt_hp: float = 0.0
+var hp_damage_prevented: float = 0.0
 
 # ---------------------------------------------------------------- infection
 var infected := false
@@ -412,6 +443,48 @@ func bind_meta_supplies(capacity: int, starting_cures: int) -> bool:
 
 func is_meta_bound() -> bool:
 	return _meta_bound
+
+
+func bind_character_stats(character_max_hp: float, armour_fraction: float, luck_value: float) -> bool:
+	# See CHARACTER STATS. ONCE per RunState and only while the run is still
+	# untouched (no accepted hit, no damage, no heal, not expired); returns
+	# false and changes nothing otherwise. Invalid values fail neutral: a
+	# non-finite maximum keeps the rules maximum, armour / luck fall to 0.
+	if _character_bound or expired or hits_taken > 0 or hp_damage_taken > 0.0 or hp_heals > 0:
+		return false
+	_character_bound = true
+	if is_finite(character_max_hp) and character_max_hp > 0.0:
+		max_hp = clampf(character_max_hp, MIN_CHARACTER_MAX_HP, MAX_CHARACTER_MAX_HP)
+	hp = max_hp
+	armour = clampf(armour_fraction, 0.0, MAX_ARMOUR) if is_finite(armour_fraction) else 0.0
+	luck_bonus = clampf(luck_value, 0.0, MAX_LUCK) if is_finite(luck_value) else 0.0
+	return true
+
+
+func is_character_bound() -> bool:
+	return _character_bound
+
+
+func get_armour() -> float:
+	return armour
+
+
+func get_luck_bonus() -> float:
+	return luck_bonus
+
+
+func get_character_stats() -> Dictionary:
+	# Plain data (snapshot / HUD / tests): the run's authoritative values.
+	return {"bound": _character_bound, "max_hp": max_hp, "armour": armour, "luck": luck_bonus}
+
+
+static func mitigated_hp_damage(damage: float, armour_fraction: float) -> float:
+	# THE armour formula (pure; previews and tests use the same code):
+	# damage x (1 - armour), armour sanitized into [0, MAX_ARMOUR]. Invalid
+	# damage deals nothing; invalid armour is neutral (full damage).
+	var clean := sanitized_hp_damage(damage)
+	var reduction := clampf(armour_fraction, 0.0, MAX_ARMOUR) if is_finite(armour_fraction) else 0.0
+	return clean * (1.0 - reduction)
 
 
 func get_meta_supplies() -> Dictionary:
@@ -558,9 +631,16 @@ func apply_player_hit(hp_damage: float, infects: bool) -> StringName:
 
 
 func _mitigate_hp_damage(damage: float) -> float:
-	# STEP 8 HOOK (armour; not implemented): the accepted hit's HP damage
-	# after mitigation, applied exactly once. Identity in Step 7.
-	return damage
+	# Step 8 ARMOUR (see CHARACTER STATS): the accepted hit's HP damage after
+	# the run's armour, applied exactly once (the only caller is
+	# apply_player_hit, after immunity and before the subtraction). Records
+	# the raw and reduced amounts; never changes the attack itself.
+	var dealt := mitigated_hp_damage(damage, armour)
+	if damage > 0.0:
+		last_hit_incoming_hp = damage
+		last_hit_dealt_hp = dealt
+		hp_damage_prevented += maxf(0.0, damage - dealt)
+	return dealt
 
 
 func _apply_infection() -> StringName:
@@ -928,6 +1008,10 @@ func to_snapshot() -> Dictionary:
 		"hp_damage_taken": hp_damage_taken,
 		"hp_healed": hp_healed,
 		"hp_heals": hp_heals,
+		# Step 8 (additive, informational like "max_hp"): the bound character
+		# stats. Restore never re-binds, raises or lowers them from here.
+		"character_stats": get_character_stats(),
+		"hp_damage_prevented": hp_damage_prevented,
 		"defeat_reason": String(defeat_reason),
 		"infected": infected,
 		"infection_remaining": infection_remaining,

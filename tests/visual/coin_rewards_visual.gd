@@ -206,13 +206,16 @@ func new_arena() -> Node:
 
 func force_hit(arena: Node) -> bool:
 	# Deterministic: position the run's Coin stream at its next hit.
+	# CHANGED CONTRACT (Step 8): the Gunslinger's +10 % relative Luck makes the
+	# live roll ONE randf() < 5.5 %; predict with the controller's own
+	# roll_hits(rng, luck) (the legacy integer draw at luck 0).
 	var rng: RandomNumberGenerator = arena.coins.rng
 	var probe := RandomNumberGenerator.new()
 	probe.seed = rng.seed
 	probe.state = rng.state
 	for attempt in range(1000):
 		var at: int = probe.state
-		if probe.randi_range(1, 100) <= 5:
+		if bool(arena.coins.call("roll_hits", probe, float(arena.coins.luck_bonus))):
 			rng.state = at
 			return true
 	return false
@@ -312,7 +315,7 @@ func viewport_to_image(point: Vector2, expected: Vector2i) -> Vector2:
 	return (point - root.get_visible_rect().position) * scale
 
 
-func pixels_per_art_pixel(arena: Node, record: Dictionary, expected: Vector2i) -> float:
+func pixels_per_art_pixel(_arena: Node, record: Dictionary, expected: Vector2i) -> float:
 	# The projected HEIGHT of one art pixel in CAPTURE-IMAGE pixels (the spin
 	# only narrows the width).
 	var camera := root.get_camera_3d()

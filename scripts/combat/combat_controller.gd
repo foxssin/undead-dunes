@@ -360,6 +360,8 @@ var accepted_hits: int = 0
 var infecting_hits: int = 0
 var damage_only_hits: int = 0
 var hp_damage_dealt: float = 0.0
+# Step 8: the HP actually subtracted after armour (diagnostics only).
+var hp_damage_applied: float = 0.0
 
 
 func _init() -> void:
@@ -962,7 +964,12 @@ func _try_contact_hit(source: Node3D, attack: AttackContext = null) -> bool:
 	elif source.has_method(&"commit_player_hit"):
 		source.call(&"commit_player_hit", attack)
 	accepted_hits += 1
+	# hp_damage_dealt keeps the RAW frozen attack value (provenance); Step 8:
+	# hp_damage_applied is what armour let through (RunState's ONE
+	# mitigation; the attack / pooled spec itself is never rewritten).
 	hp_damage_dealt += maxf(0.0, attack.hp_damage)
+	if attack.hp_damage > 0.0:
+		hp_damage_applied += run_state.last_hit_dealt_hp
 	if attack.infects:
 		infecting_hits += 1
 	elif attack.hp_damage > 0.0:

@@ -50,6 +50,20 @@ const MAPS := {
 		"..BBBBBBBB..", ".BMMMPMMMMB.", ".BMPMMMDMMB.", ".BMMMMMMMMB.", ".BBBDBBDBBB.", ".BMMMMDMMMB.",
 		"..BMMMMMMB..", "..BMPMMMMB..", "...BMMMMB...", "....BMMB....", "S....BB....S", ".S........S.",
 	],
+	# Step 8 base-stat nodes (keyed by the node's stat id): a heart (Vitality),
+	# a shield (Armour) and a lucky coin (Fortune).
+	&"vitality": [
+		"............", ".RRR...RRR..", "RPPRR.RRRRR.", "RPRRRRRRRRR.", "RRRRRRRRRRR.", "RRRRRRRRRRR.",
+		".RRRRRRRRR..", "..RRRRRRR...", "...RRRRR....", "....RRR.....", ".....R......", "............",
+	],
+	&"armour": [
+		"............", ".BBBBBBBBBB.", ".BMMMMMMPMB.", ".BMMMMMMMPB.", ".BMMMDDMMMB.", ".BMMDDDDMMB.",
+		"..BMMDDMMB..", "..BMMMMMMB..", "...BMMMMB...", "....BMMB....", ".....BB.....", "............",
+	],
+	&"fortune": [
+		"..........P.", "...BBBB..PSP", "..BSSSSB..P.", ".BSSPSSSB...", ".BSPSBBSB...", ".BSSSBSSB...",
+		".BSSSBSSB...", ".BSSBBSSB...", "..BSSSSB....", "...BBBB.....", "......G.G...", ".......G....",
+	],
 	&"cure_capacity": [
 		"....BBBB....", ".....SS.....", ".....SS.....", "....SSSS....", "...SGGGGS...", "..SGGGGGGS..",
 		"..SGGGGGGS..", "..SGGGGGGS..", "..SGGGGGGS..", "...SSSSSS...", "............", "............",

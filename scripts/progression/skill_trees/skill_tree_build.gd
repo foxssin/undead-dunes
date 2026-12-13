@@ -37,9 +37,38 @@ extends RefCounted
 # PassiveController from exactly this list; an equip change, purchase or
 # respec afterwards never reaches the running build. A build without the
 # argument (tests, neutral) has no passive.
+#
+# CHARACTER BASE STATS (Step 8, docs/ARCHITECTURE.md "Character base
+# stats"): the optional `stat_block` freezes, as PLAIN sanitized floats,
+#   the spawned character's base profile (CharacterDefinition.
+#   base_stat_profile(): base_max_hp, base_walk_speed, base_armour,
+#   base_luck) and the purchased totals (vitality, armour_bonus, fortune).
+# Derived run values (each computed from the frozen numbers only):
+#   max_hp()      base_max_hp x (1 + vitality)
+#   walk_speed()  base_walk_speed (m/s). It REPLACES the Player's neutral
+#                 movement_speed once; walk_multiplier() and every other
+#                 factor still multiply it exactly once (no double base)
+#   armour()      clamp(base_armour + armour_bonus, 0, MAX_ARMOUR = 0.50)
+#   luck()        clamp(base_luck + fortune, 0, MAX_LUCK) (RELATIVE bonus)
+# Missing keys use the neutral test-actor values (100 HP, 8 m/s, 0, 0);
+# a non-finite or out-of-range value fails neutral / is clamped.
+# has_character_profile() is true only when a base profile was supplied (a
+# genuine selected-character run); a neutral build leaves the Player's
+# movement_speed and the RunState rules maximum untouched.
 # ---------------------------------------------------------------------------
 
 const PassiveCatalog := preload("res://scripts/progression/passives/passive_catalog.gd")
+
+# Step 8 bounds (see CHARACTER BASE STATS).
+const NEUTRAL_MAX_HP := 100.0
+const NEUTRAL_WALK_SPEED := 8.0
+const MIN_BASE_MAX_HP := 1.0
+const MAX_BASE_MAX_HP := 10000.0
+const MIN_BASE_WALK_SPEED := 0.5
+const MAX_BASE_WALK_SPEED := 20.0
+const MAX_ARMOUR := 0.5
+const MAX_LUCK := 4.0
+const MAX_VITALITY := 1.0
 
 const MAX_DAMAGE_MULTIPLIER := 2.0
 const MAX_WALK_MULTIPLIER := 1.5
@@ -63,12 +92,33 @@ var _insight_rank := 0
 var _rerolls_per_run := 0
 var _passive_slots := BASE_PASSIVE_SLOTS
 var _passives: Array[StringName] = []
+# Step 8 (see CHARACTER BASE STATS): plain frozen numbers only.
+var _has_profile := false
+var _base_max_hp := NEUTRAL_MAX_HP
+var _base_walk_speed := NEUTRAL_WALK_SPEED
+var _base_armour := 0.0
+var _base_luck := 0.0
+var _vitality := 0.0
+var _armour_bonus := 0.0
+var _fortune := 0.0
 
 
 func _init(owner_id: StringName = &"", damage_value: float = 1.0, walk_value: float = 1.0,
 		radius_value: float = 1.0, rank_table: Dictionary = {}, shared: Dictionary = {},
-		passive_list: Array = []) -> void:
+		passive_list: Array = [], stat_block: Dictionary = {}) -> void:
 	_character_id = owner_id
+	# Step 8: a base profile counts as supplied only with all four base keys.
+	_has_profile = stat_block.has("base_max_hp") and stat_block.has("base_walk_speed") \
+		and stat_block.has("base_armour") and stat_block.has("base_luck")
+	_base_max_hp = _clean_float(stat_block.get("base_max_hp", NEUTRAL_MAX_HP), MIN_BASE_MAX_HP, MAX_BASE_MAX_HP,
+		NEUTRAL_MAX_HP)
+	_base_walk_speed = _clean_float(stat_block.get("base_walk_speed", NEUTRAL_WALK_SPEED), MIN_BASE_WALK_SPEED,
+		MAX_BASE_WALK_SPEED, NEUTRAL_WALK_SPEED)
+	_base_armour = _clean_float(stat_block.get("base_armour", 0.0), 0.0, MAX_ARMOUR, 0.0)
+	_base_luck = _clean_float(stat_block.get("base_luck", 0.0), 0.0, MAX_LUCK, 0.0)
+	_vitality = _clean_float(stat_block.get("vitality", 0.0), 0.0, MAX_VITALITY, 0.0)
+	_armour_bonus = _clean_float(stat_block.get("armour_bonus", 0.0), 0.0, MAX_ARMOUR, 0.0)
+	_fortune = _clean_float(stat_block.get("fortune", 0.0), 0.0, MAX_LUCK, 0.0)
 	_damage = _clean(damage_value, MAX_DAMAGE_MULTIPLIER)
 	_walk = _clean(walk_value, MAX_WALK_MULTIPLIER)
 	_shard_radius = _clean(radius_value, MAX_SHARD_RADIUS_MULTIPLIER)
@@ -111,6 +161,17 @@ static func _clean_int(value: Variant, minimum: int, maximum: int, fallback: int
 	if value is float and is_finite(float(value)) and float(value) == floorf(float(value)):
 		return clampi(int(value), minimum, maximum)
 	return fallback
+
+
+static func _clean_float(value: Variant, minimum: float, maximum: float, fallback: float) -> float:
+	# Step 8: a finite int/float clamped into minimum..maximum; any other type,
+	# NaN or INF is the neutral fallback (never a crash, never a huge value).
+	if not (value is float or value is int):
+		return fallback
+	var number := float(value)
+	if not is_finite(number):
+		return fallback
+	return clampf(number, minimum, maximum)
 
 
 static func _clean_rerolls(value: Variant) -> int:
@@ -195,6 +256,79 @@ func is_shared_neutral() -> bool:
 		and _rerolls_per_run == 0 and _passive_slots == BASE_PASSIVE_SLOTS
 
 
+# ------------------------------------------------- Step 8 character stats --
+# See CHARACTER BASE STATS. Read-only; every value is a frozen plain number.
+
+func has_character_profile() -> bool:
+	return _has_profile
+
+
+func base_max_hp() -> float:
+	return _base_max_hp
+
+
+func base_walk_speed() -> float:
+	return _base_walk_speed
+
+
+func base_armour() -> float:
+	return _base_armour
+
+
+func base_luck() -> float:
+	return _base_luck
+
+
+func vitality_bonus() -> float:
+	return _vitality
+
+
+func armour_bonus() -> float:
+	return _armour_bonus
+
+
+func fortune_bonus() -> float:
+	return _fortune
+
+
+func max_hp() -> float:
+	# Base HP x (1 + Vitality total), e.g. 120 x 1.15 = 138.
+	return _base_max_hp * (1.0 + _vitality)
+
+
+func walk_speed() -> float:
+	# The character's base walking speed (m/s). Skill-tree Walking Speed,
+	# identity, blessings and mutations multiply it ONCE in the Player.
+	return _base_walk_speed
+
+
+func armour() -> float:
+	# Total armour fraction, clamped to [0, MAX_ARMOUR].
+	return clampf(_base_armour + _armour_bonus, 0.0, MAX_ARMOUR)
+
+
+func luck() -> float:
+	# Total RELATIVE drop-chance bonus, clamped to [0, MAX_LUCK].
+	return clampf(_base_luck + _fortune, 0.0, MAX_LUCK)
+
+
+func is_base_stat_neutral() -> bool:
+	# No purchased Vitality / Armour / Fortune (the base profile may differ).
+	return _vitality == 0.0 and _armour_bonus == 0.0 and _fortune == 0.0
+
+
+func character_stats() -> Dictionary:
+	# A COPY of the frozen stat block plus the derived run values.
+	# "walk_effective" is the permanent walking speed a run would start with
+	# (base x the Walking Speed nodes), the same value as the Player's
+	# get_base_walk_speed() after apply_meta_build (menu previews only).
+	return {"has_profile": _has_profile, "base_max_hp": _base_max_hp, "base_walk_speed": _base_walk_speed,
+		"base_armour": _base_armour, "base_luck": _base_luck, "vitality": _vitality,
+		"armour_bonus": _armour_bonus, "fortune": _fortune, "max_hp": max_hp(), "walk_speed": walk_speed(),
+		"walk_effective": _base_walk_speed * _walk, "armour": armour(), "luck": luck()}
+
+
 func snapshot() -> Dictionary:
 	return {"character_id": _character_id, "damage": _damage, "walk": _walk, "shard_radius": _shard_radius,
-		"ranks": _ranks.duplicate(true), "shared": shared_effects(), "passives": _passives.duplicate()}
+		"ranks": _ranks.duplicate(true), "shared": shared_effects(), "passives": _passives.duplicate(),
+		"stats": character_stats()}

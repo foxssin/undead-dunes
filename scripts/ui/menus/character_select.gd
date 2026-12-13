@@ -110,6 +110,29 @@ const PassiveCatalog := preload("res://scripts/progression/passives/passive_cata
 var skill_tree_button: Button
 var skill_tree_modal: Control
 var _skill_tree_return_focus: Control
+# CHARACTER STATS (Step 8, docs/ARCHITECTURE.md "Character base stats"): one
+# compact stat label per card (gameplay ID -> Label) and the plain stat view
+# it shows (GameProgress.get_character_stat_view: the values a run started
+# now would freeze). The card's tooltip holds the full explanation.
+const StatText := preload("res://scripts/ui/menus/character_stat_text.gd")
+var stats_labels: Dictionary = {}
+var stat_views: Dictionary = {}
+# CONTENT-AWARE CARD HEIGHT (Step 8 Fix01): a CharacterCard is a Button whose
+# anchored MarginContainer/VBox content (artwork, wrapped name / strength +
+# weakness / stat summary / lock text) does NOT raise the Button's minimum
+# size. After every content or width change the card's minimum HEIGHT becomes
+# the content's real combined minimum (wrapped at the card's CURRENT width),
+# never below the scene's own floor (character_card.tscn, 310 px). Width is
+# never touched, nothing is hidden or shrunk, and the height is recomputed
+# from scratch every pass, so a shorter text (another locale, a respec)
+# returns the card to its floor instead of keeping a stale taller height.
+# Passes are coalesced into ONE deferred call and bounded per frame, so a
+# resize can never feed back into a layout loop; they never move focus.
+const CARD_FIT_PASSES_PER_FRAME := 4
+var _card_floor_heights: Dictionary = {}
+var _card_fit_queued := false
+var _card_fit_frame := -1
+var _card_fit_passes := 0
 
 func _ready() -> void:
 	# Toggle buttons share a group so exactly one card stays selected.
@@ -132,13 +155,34 @@ func _ready() -> void:
 		var style_label := contents.get_node("StyleLabel") as Label
 		style_label.text = definition.style_text
 		style_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		# CHARACTER STATS (Step 8): the card's compact HP / m/s / Armour / Luck
+		# summary (effective with this character's permanent purchases, base in
+		# brackets when different), placed right after the strength/weakness
+		# text. Rendered by _render_stats (locale changes, Skill Tree purchases).
+		var stats_label := Label.new()
+		stats_label.name = "StatsLabel"
+		stats_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		stats_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		stats_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		stats_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		stats_label.add_theme_font_size_override("font_size", 14)
+		stats_label.add_theme_color_override("font_color", INFO_COLOR)
+		style_label.add_sibling(stats_label)
+		stats_labels[character] = stats_label
 		card.button_group = group
 		card.pressed.connect(_on_card_pressed.bind(character))
 		card.focus_entered.connect(_reveal_card.bind(card))
 		cards.append(card)
 		card_by_id[character] = card
+		# Fix01: content-aware height. The scene's minimum height is the floor;
+		# a content minimum change (wrapping, text, locale) or a card resize
+		# (column switch, window size) queues one coalesced re-fit.
+		_card_floor_heights[card] = card.custom_minimum_size.y
+		(card.get_node("MarginContainer") as Control).minimum_size_changed.connect(_queue_card_fit)
+		card.resized.connect(_queue_card_fit)
 		if not GameProgress.is_character_available(definition.id):
 			_lock_card(card, contents, character)
+	_render_stats()
 	# State the run goal of the chosen mode under the heading.
 	var instructions := get_node_or_null("MarginContainer/VBoxContainer/Instructions") as Label
 	if instructions != null:
@@ -237,6 +281,8 @@ func _update_columns() -> void:
 	_link_focus()
 	if not cards.is_empty():
 		_reveal_card(_card_for_id(selected_id))
+	# Fix01: the card width (and so the wrapping) may change with the columns.
+	_queue_card_fit()
 
 func _link_focus() -> void:
 	# Grid neighbours follow the CURRENT column count: Left/Right inside a row,
@@ -323,6 +369,7 @@ func _render_lock(character: int) -> void:
 	for source: String in GameProgress.get_missing_requirement_names(UnlockDefinition.TargetKind.CHARACTER, definition.id):
 		names.append(LocText.translate(source))
 	label.text = LocText.tr_format("Locked. Requires: {requirements}", {"requirements": ", ".join(names)})
+	_queue_card_fit()
 
 func _reveal_card(card: Control) -> void:
 	# A resize can change the grid after focus was already assigned. Wait
@@ -368,6 +415,90 @@ func _on_locale_changed(_locale: String) -> void:
 		_render_lock(character)
 	_render_ultimates()
 	_render_world()
+	_render_stats()
+
+# ------------------------------------------------------- character stats --
+
+func _render_stats() -> void:
+	# Step 8: every card's stat summary from the CURRENT profile (re-read after
+	# a Skill Tree purchase / respec and on a language change). Locked cards
+	# show their stats too (the profile is public information).
+	for character: int in stats_labels:
+		var label: Label = stats_labels[character]
+		var definition := CHARACTERS.get_definition(character)
+		var stats: Dictionary = GameProgress.get_character_stat_view(definition.id)
+		stat_views[character] = stats
+		label.text = "\n".join(StatText.compact_lines(stats))
+		_card_for_id(character).tooltip_text = StatText.tooltip(stats)
+	# Fix01: initial render, locale change, purchase and respec all land here.
+	_queue_card_fit()
+
+func _queue_card_fit() -> void:
+	# Coalesces every trigger of one frame into ONE deferred pass (never
+	# re-entrant inside a container sort). Ignored during teardown.
+	if _card_fit_queued or not is_inside_tree() or is_queued_for_deletion():
+		return
+	_card_fit_queued = true
+	_fit_cards.call_deferred()
+
+func _fit_cards() -> void:
+	_card_fit_queued = false
+	if not is_inside_tree() or is_queued_for_deletion() or cards.is_empty():
+		return
+	# Bounded: at most CARD_FIT_PASSES_PER_FRAME passes per process frame; any
+	# further request waits for the next frame (no min-size feedback loop).
+	var frame := Engine.get_process_frames()
+	if frame != _card_fit_frame:
+		_card_fit_frame = frame
+		_card_fit_passes = 0
+	_card_fit_passes += 1
+	if _card_fit_passes > CARD_FIT_PASSES_PER_FRAME:
+		_card_fit_queued = true
+		get_tree().process_frame.connect(_fit_cards, CONNECT_ONE_SHOT)
+		return
+	var changed := false
+	for card in cards:
+		changed = _fit_card(card) or changed
+	if changed:
+		_reveal_focused_card()
+
+func _fit_card(card: Button) -> bool:
+	# The card's minimum height = max(scene floor, the content's real combined
+	# minimum at the card's CURRENT width). Returns whether it changed.
+	if not is_instance_valid(card) or not card.is_inside_tree():
+		return false
+	var content := card.get_node_or_null("MarginContainer") as Control
+	if content == null or content.size.x < 1.0:
+		# Not laid out yet: its first resize queues the real measurement.
+		return false
+	# Wrapped labels cache their minimum height for their previous width; drop
+	# the caches so the measurement uses the current wrapping and text.
+	for label: Node in content.find_children("*", "Label", true, false):
+		(label as Control).update_minimum_size()
+	var floor_height := float(_card_floor_heights.get(card, card.custom_minimum_size.y))
+	var target := maxf(floor_height, ceilf(content.get_combined_minimum_size().y))
+	if absf(card.custom_minimum_size.y - target) < 1.0:
+		return false
+	card.custom_minimum_size = Vector2(card.custom_minimum_size.x, target)
+	return true
+
+func _reveal_focused_card() -> void:
+	# After a height change keep a FOCUSED card scrolled into view. Never moves
+	# focus, and does nothing while a dialog is open or Play / Back has focus.
+	if leaving or _skill_tree_open() or (loadout_modal != null and loadout_modal.visible):
+		return
+	var focused := get_viewport().gui_get_focus_owner()
+	if focused is Button and cards.has(focused as Button):
+		_reveal_card(focused as Control)
+
+func card_floor_height(character: int) -> float:
+	# The scene's minimum card height (tests and accessibility helpers).
+	return float(_card_floor_heights.get(_card_for_id(character), 0.0))
+
+func stat_lines(character: int) -> PackedStringArray:
+	# The rendered card lines (tests and accessibility helpers).
+	var label: Label = stats_labels.get(clampi(character, 0, CHARACTERS.count() - 1), null)
+	return PackedStringArray() if label == null else label.text.split("\n")
 
 # --------------------------------------------------------- starting world --
 
@@ -478,6 +609,7 @@ func _close_skill_tree() -> void:
 	MenuFocus.set_branch_focus($MarginContainer, true)
 	# A respec may have removed a bought, equipped Ultimate: re-validate.
 	_rebuild_ultimates()
+	_render_stats()
 	_link_focus()
 	if is_instance_valid(_skill_tree_return_focus) and MenuFocus.can_focus(_skill_tree_return_focus):
 		_skill_tree_return_focus.grab_focus()
@@ -486,8 +618,10 @@ func _close_skill_tree() -> void:
 	GameAudio.play_sfx(&"ui_back")
 
 func _on_skill_tree_changed(_character_id: StringName) -> void:
-	# Keep the summary line truthful behind the dialog (selection included).
+	# Keep the summary line truthful behind the dialog (selection included);
+	# Step 8: the cards' stat previews follow purchases / respecs at once.
 	_rebuild_ultimates()
+	_render_stats()
 
 func _open_loadout() -> void:
 	if leaving or loadout_modal.visible or _skill_tree_open():
