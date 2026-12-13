@@ -2,7 +2,8 @@ class_name HazardDefinition
 extends Resource
 
 # ---------------------------------------------------------------------------
-# HazardDefinition: a temporary infectious area on the ground.
+# HazardDefinition: a temporary hostile area on the ground (infectious only
+# when its explicit profile says so; see PLAYER HIT PROFILE).
 #
 # WHO USES IT
 # EnemyDefinition.death_hazard (the Bloated Zombie's death puddle) points at
@@ -21,6 +22,18 @@ extends Resource
 #            immunity, Sand Step protection and cures-before-contact order
 #            all apply exactly as they do for zombie bites.
 #   FADING   fade_seconds: harmless, fades out, then the node is freed.
+#
+# PLAYER HIT PROFILE (Step 7)
+# hp_damage (player HP per accepted hit), infects and the stable attack_key
+# are EXPLICIT data; the script defaults (0 HP, no infection) make a hazard
+# HARMLESS, so a new hazard never invents a default attack. The hazard node
+# freezes the profile when it is created (InfectiousPuddle.configure). Only an
+# ACTIVE field can hit, through the ONE player judge and the global immunity:
+# standing in it may hit again after the immunity ended, never once per frame.
+# Shipped: bloated death poison 10 HP + infects; boss_slam 40 / boss_pulse 30 /
+# saint_pool 30 / abomination_quake 40 / pursuer_cleave 30 / pursuer_furrow 30 /
+# pursuer_ring 30, none infecting (the last four are built in code from their
+# tuning resources; see the Step 7 source matrix).
 #
 # HARD BOUNDS (sanitized())
 # Radius, lifetime and the field-wide cap are clamped so that no data file
@@ -51,6 +64,12 @@ extends Resource
 # while the player is reading it.
 @export_range(0, 9) var cap_priority: int = 0
 
+@export_group("Player hit")
+# See PLAYER HIT PROFILE. attack_key empty = the hazard id.
+@export_range(0.0, 100.0) var hp_damage: float = 0.0
+@export var infects: bool = false
+@export var attack_key: StringName = &""
+
 @export_group("Audio")
 # One cue when the hazard turns from WARNING to ACTIVE.
 @export var activation_sound: StringName = &"puddle_hiss"
@@ -80,6 +99,10 @@ func sanitized() -> HazardDefinition:
 	copy.activation_sound = activation_sound
 	copy.ambient_sound = ambient_sound
 	copy.ambient_interval = _finite_clamp(ambient_interval, 0.5, 10.0, 1.6)
+	# PLAYER HIT PROFILE: an invalid value deals nothing (never a default hit).
+	copy.hp_damage = _finite_clamp(hp_damage, 0.0, 100.0, 0.0)
+	copy.infects = infects
+	copy.attack_key = attack_key if attack_key != &"" else copy.id
 	return copy
 
 

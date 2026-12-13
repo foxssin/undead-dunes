@@ -77,7 +77,8 @@ func run() -> void:
 	check(pouch.register_hit() == RunState.HIT_CURED and pouch.cures == 0, "second carried Cure is consumed (1 -> 0)")
 	check(RunState.new().get_capacity() == 1 and model.rules.cure_capacity == 1, "new run and shared rules keep base capacity")
 	var definition: EnemyDefinition = load("res://data/enemies/scarab.tres")
-	check(definition.max_health == 3 and definition.height > 0.9 and definition.scene != null, "Scarab has real weapon-plane hitbox and authored stats")
+	# Step 7 scale contract (Changed-Contracts-DE.md, "Einheit x100"): 3 -> 300.
+	check(definition.max_health == 300 and definition.height > 0.9 and definition.scene != null, "Scarab has real weapon-plane hitbox and authored stats")
 	for path in ["res://data/maps/desert_dunes.tres", "res://data/maps/sunken_cistern.tres"]:
 		var map: MapDefinition = load(path)
 		for stage in map.spawn_stages:
@@ -90,7 +91,10 @@ func run() -> void:
 	var shells := UpgradeState.new(shotgun)
 	for rank in range(4):
 		var stats := shells.get_stats()
-		check(stats.projectile_count == 5 + rank * 2 and is_equal_approx(stats.damage * stats.projectile_count, 5.0 + rank), "Extra Pellets rank %d shares the growing volley budget" % rank)
+		# Step 7 scale contract (Changed-Contracts-DE.md, "Fix08"): the volley
+		# budget is absolute damage: 500/600/700/800 (was 5/6/7/8), i.e.
+		# 100 x (5 + rank). Pellet counts 5/7/9/11 are unchanged.
+		check(stats.projectile_count == 5 + rank * 2 and is_equal_approx(stats.damage * stats.projectile_count, 100.0 * (5.0 + rank)), "Extra Pellets rank %d shares the growing volley budget" % rank)
 		var payload := AttackPayload.from_stats(stats)
 		check(payload.hit_damage(null, false, 0.5) <= stats.damage, "pierce floor cannot inflate a fractional pellet")
 		var follow_up := payload.make_follow_up(0.6)
@@ -140,7 +144,8 @@ func run() -> void:
 			# Resolve emitted real bullets against the real target, without flaky aim timing.
 			for bullet in character_arena.bullets.get_children():
 				if character == 2:
-					check(is_equal_approx(bullet.damage, 8.0 / 11.0), "real upgraded shotgun bullet keeps fractional shared damage")
+					# Step 7 scale contract (Changed-Contracts-DE.md, "Einheit x100"): 8/11 -> 800/11.
+					check(is_equal_approx(bullet.damage, 800.0 / 11.0), "real upgraded shotgun bullet keeps fractional shared damage")
 				bullet._strike(enemy)
 		check(enemy.health < before, "real weapon damages Scarab: %d" % character)
 		if not enemy.is_dead:

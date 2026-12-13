@@ -18,6 +18,8 @@ start_margin = 0.2
 max_vertical_gap = 1.0
 strike_height = 0.9
 infects = true
+hp_damage = 12.0
+attack_key = &"runner_double_claw"
 windup_sound = &"runner_shriek"
 strike_sound = &"jackal_lunge"
 
@@ -26,7 +28,7 @@ script = ExtResource("1_enemy")
 id = &"runner"
 display_name = "Runner"
 movement_speed = 3.5
-max_health = 1
+max_health = 100
 radius = 0.32
 height = 1.5
 color = Color(1, 0.48, 0.06, 1)

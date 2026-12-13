@@ -39,10 +39,17 @@ extends "res://scripts/enemies/enemy.gd"
 # pellets are counters.
 #
 # FAIRNESS RULES
-# - Contact is judged by the arena exactly like any zombie bite (polled
-#   ContactArea, one hit, then the global hit immunity). A charge never deals
-#   extra damage, never kills outright and never touches the player's
-#   movement or camera (enemies never move the player; it only collides).
+# - PLAYER HIT (Step 7, CHANGED CONTRACT): ONLY the real CHARGE hurts. The
+#   ChargeAttack profile (jackal_charge: 25 HP, no infection) is frozen into
+#   ONE AttackContext when the TELEGRAPH starts; current_player_attack()
+#   answers it only while the state is CHARGE and this charge has not landed
+#   a hit yet. The geometry is the polled ContactArea of the sprinting body;
+#   the player judge applies the global immunity and calls
+#   commit_player_hit() before any feedback: at most ONE accepted hit per
+#   charge. APPROACH / CIRCLE / TELEGRAPH / RECOVER bodies are harmless. A
+#   charge never kills outright beyond its HP damage and never touches the
+#   player's movement or camera (enemies never move the player; it only
+#   collides).
 # - Sand Step phasing works through the shared body collision step
 #   (enemy.gd BODY COLLISIONS).
 # - BODY: a circling/recovering Jackal is a heavy-ish solid body that a
@@ -117,6 +124,11 @@ var lane: MeshInstance3D
 var pixel_fx: SpecialistPixelFx
 # Position at the previous charge step (ACTUAL displacement for the marks).
 var _trace_from := Vector3.ZERO
+# PLAYER HIT (Step 7, see FAIRNESS RULES): the frozen context of the current
+# attack, its once-per-charge ledger and a diagnostic counter.
+var _charge_attack: MeleeAttackContext = null
+var _charge_hit_landed := false
+var charge_hits_accepted: int = 0
 
 
 func _ready() -> void:
@@ -235,6 +247,10 @@ func _start_telegraph(to_player: Vector3) -> void:
 	charge_direction = direction.normalized()
 	charge_origin = global_position
 	charge_travelled = 0.0
+	# PLAYER HIT (Step 7): this attack's profile is frozen NOW.
+	_charge_attack = MeleeAttackContext.new(MeleeAttackContext.TEAM_ENEMY, get_instance_id(), telegraphs_started + 1,
+		DamageSource.NONE, attack.infects, false, &"", attack.attack_key, null, attack.hp_damage)
+	_charge_hit_landed = false
 	_set_state(JackalState.TELEGRAPH)
 
 
@@ -308,6 +324,28 @@ func _on_death() -> void:
 
 func is_attacking() -> bool:
 	return state == JackalState.TELEGRAPH or state == JackalState.CHARGE
+
+
+func current_player_attack() -> MeleeAttackContext:
+	# PLAYER HIT (see FAIRNESS RULES): the frozen profile during the real
+	# CHARGE until its one accepted hit; null in every other state.
+	if is_dead or is_queued_for_deletion() or state != JackalState.CHARGE or _charge_hit_landed:
+		return null
+	if _charge_attack == null or not _charge_attack.affects_player():
+		return null
+	return _charge_attack
+
+
+func commit_player_hit(hit_attack: MeleeAttackContext) -> void:
+	# The judge ACCEPTED a hit of this charge: no second one from it.
+	if hit_attack != null and hit_attack == _charge_attack:
+		_charge_hit_landed = true
+		charge_hits_accepted += 1
+
+
+func get_charge_attack() -> MeleeAttackContext:
+	# The frozen context of the current / last charge (tests, inspector).
+	return _charge_attack
 
 
 func _passes_enemy_bodies() -> bool:

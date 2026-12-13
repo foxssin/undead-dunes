@@ -5,7 +5,7 @@ A **Bullet Heaven** (survivor-like) game made as a university team project in Go
 - **Modes:** *Endless* with recurring boss events and every optional event, *Survive 5 Min* (Timed Survival), and *Survive 15 Min* (see [Survival15](docs/SURVIVAL_15.md)). The five-minute Timed Survival has its own authored timeline instead of the Endless optional events (no Cistern/quicksand, no oasis, no Insight sites or Insight (Dune Sight) upgrades, no Forgotten Shelter, no optional summon): a Runner ring at 1:30, an optional Cursed Obelisk at 2:30, a Carrion Vulture wave at 3:45 and the Dune Abomination finale at 5:00. Only the genuine finale kill wins (never the timer alone); it secures the victory and lets you open the finale reward chest before the result. See [Timed Survival events and finale](#timed-survival-events-and-finale). Its ordinary spawn stages, income and mixture advance on a director pacing clock at twice the active time: 60 s of Survival spawns like 120 s of Endless, from the same initial rate. Enemy health, elites, XP and the run clock keep real time. One `RunModePolicy` (`scripts/run/run_mode_policy.gd`) holds these rules.
 - **Characters**, in menu order: Gunslinger (Pistol), Scattergunner (Shotgun), Desert Reaper (Scythe).
 - **Input and language:** keyboard/mouse and PC gamepads (Xbox, PlayStation, Nintendo, Steam-style or generic button prompts), rebindable controls, and an English text catalog prepared for more languages. See [Controllers and input](#controllers-and-input) and [Localization](#localization).
-- **Infection instead of HP:** the first zombie hit starts a 30 s countdown. Each later infection in the same run starts 3 s shorter, down to 5 s. Another hit while infected removes 5 s. Every accepted hit gives 2 s of immunity. You can carry **1 Cure**. A carried Cure is used automatically by the hit that would infect you. Picking one up while infected heals you at once.
+- **Health and infection (two separate dimensions):** every character starts a run at **100 / 100 health** (no regeneration). Each enemy attack has an explicit profile: HP damage (Walker 15, Runner double claw 12 per combo, Tank 30, Scarab 10, flesh throw / Bloated spit / death poison 10, Jackal charge 25, Vulture dive / Scorpion eruption 20, boss attacks 30..40) and whether it **infects** (zombie flesh and poison do; Scarabs, Jackals, Vultures, Scorpions and boss attacks do not). Plain body contact never hurts: only a real attack does. The first infecting hit starts a 30 s countdown. Each later infection in the same run starts 3 s shorter, down to 5 s. Another infecting hit while infected removes 5 s; non-infecting hits only cost health. Every accepted hit gives 2 s of immunity (for health and infection together). You can carry **1 Cure**: a carried Cure is used automatically by the hit that would START an infection (the hit's health damage still applies) and is never used by a hit that kills. Picking one up while infected heals the infection at once (never health). The run is lost when health reaches 0 or the countdown runs out. **Bandage kits** (2 % of eligible ordinary kills, +25 health on pickup, left lying at full health) and the oasis card **Mend Wounds** (+25, offered only when wounded) restore health. Enemy health and all player damage use a x100 unit (a Walker has 100 health, a Pistol shot deals 100) with unchanged hits-to-kill.
 - **Progression:** every kill drops its XP as a small **Mutation Shard** where the enemy fell; walk within 1.75 m and it flies into you (no button). A rare **Resonance Gland** drop widens that to 7 m for 30 seconds and also pulls usable Cures and other glands to you. See [Mutation Shards](#mutation-shards) and [Resonance Gland](#resonance-gland). Each level up offers a choice of up to 3 upgrade cards. A run builds at most **five** skills; once they are maxed the HUD shows `MAX LEVEL` and further level-ups offer the endless *Dune Mastery* reward.
 - **Quicksand and Sunken Cistern:** after 90 s on the surface, a quicksand portal appears. Stand in its ring to sink into a closed cistern room. The Return is sealed until you clear a 3-wave trial. Clearing it once per run leaves a **reward chest** with one bonus level (a real upgrade choice), a Cure, **100 Coins and 2 Skill Points** for the run's character (paid once, when you open it). More Cure slots, a packed starting Cure, Insight and level-up rerolls are permanent **Shared Skills** (see below and `docs/SHARED_PROGRESSION.md`).
 - **Reward chests:** boss victories, the cistern trial and the Timed Survival obelisk guardians leave a collectible chest (the Memory Cache placeholder model in amber) near where they were won. Open it with **Interact** (E / A / Cross, rebindable) within 2.6 m; walking over it never collects it. See [Reward chests](#reward-chests).
@@ -270,7 +270,8 @@ Enemies: [`data/enemies/*.tres`](data/enemies) ([`EnemyDefinition`](scripts/defi
 
 For an existing enemy, edit that resource's Inspector fields. To introduce a new variant:
 
-1. Give it a unique `id` and set the stats: `movement_speed`, `max_health`, `radius`, `height`, `color`. Keep `height` above about 1.0, because bullets fly at Y = 0.9.
+1. Give it a unique `id` and set the stats: `movement_speed`, `max_health`, `radius`, `height`, `color`. `max_health` uses the x100 unit ([`health_scale.gd`](scripts/combat/health_scale.gd)): 100 = one Pistol shot, a base Walker. Keep `height` above about 1.0, because bullets fly at Y = 0.9.
+   A new enemy hurts the player ONLY through an explicitly configured attack module (`melee_attack`, `charge_attack`, `special_attack`, `spit_attack`, `flesh_throw`, `death_hazard`) with `hp_damage` (player HP, never x100), `infects` and a stable `attack_key`; the script defaults are harmless (0 HP, no infection) and plain body contact never hurts.
 2. Set the rewards: `xp_reward` (dropped as a Mutation Shard on a real kill; 0 = no shard), and `cure_drop_chance` (default 0, so no drops).
 3. Set the director fields: `spawn_cost` and `max_alive` (0 = only the global cap). Leave `is_boss` false for ordinary enemies; set it true for boss assets, which require BossDirector setup. Add sound IDs if you want sounds.
 4. Add it to the spawn stages ([`EnemySpawnStage`](scripts/definitions/enemy_spawn_stage.gd)) of **both** maps. Each map is edited separately:
@@ -412,8 +413,8 @@ no skill slot and no reroll.
 | Mutated Legs | +25% walking speed | New infection timers 20% shorter |
 | Fevered Body | +25% attack rate (existing floor applies) | -15% weapon damage |
 | Crystal Veins | +2 m normal Shard radius (1.75 -> 3.75 m; Resonance stays 7 m total), +10% collected Shard XP | -10% walking speed |
-| Scar Armour | +1 s hit immunity, infected follow-up hits cost 2 s less | -15% walking speed |
-| Unstable Metabolism | New infection timers 40% longer (may exceed 30 s) | Infected follow-up hits cost 3 s more |
+| Scar Armour | +1 s hit immunity (health and infection), infecting follow-up hits while infected cost 2 s less | -15% walking speed |
+| Unstable Metabolism | New infection timers 40% longer (may exceed 30 s) | Infecting follow-up hits while infected cost 3 s more |
 | Predatory Hunger | +30% weapon damage against targets within 3 m | -15% against targets beyond 3 m |
 | Plague Core | While infected: +25% weapon damage, +15% walking speed | While healthy: -10% attack rate |
 
@@ -552,8 +553,10 @@ followed by the real telegraph:
 | Mirror Lunge | A reflection kneels at the lane's end (0.6 s) | Orange lane (0.9 s) | The body sprinting along the committed lane |
 | Weeping Pools | Reflections rise on you and beside you (0.7 s) | Blue circles fill (1.2 s) | The circles, briefly. Stepping back (away from the Saint) always escapes |
 
-The reflections can't hurt you and can't be hit. Hits use the normal infection
-rules: the 2 s immunity, Sand Step protection and cures-first order. The Saint
+The reflections can't hurt you and can't be hit. The Mirror Lunge sprint deals
+40 health, a Weeping Pool 30; neither infects, and the Saint's body is harmless
+outside the sprint. Hits use the normal rules: the 2 s immunity and Sand Step
+protection. The Saint
 attacks only after it has been on screen for a moment. If you run far away, it
 sinks and rises near you again after a new marked warning. Portals stay sealed
 during the fight, as with any boss.
@@ -585,7 +588,7 @@ consumed or reset.
   the early tell. `VOLLEY` (`kind = 2`) places `pulse_count` discs (at most 4)
   of `pulse_hazard`, at `pulse_ring_radius` from the player's position.
 - [`data/enemies/thirsting_saint.tres`](data/enemies/thirsting_saint.tres): the
-  body (`is_boss = true`, health 150, radius 0.9). Keep `xp_reward 0` and
+  body (`is_boss = true`, health 15000 in the x100 unit, radius 0.9). Keep `xp_reward 0` and
   `cure_drop_chance 0`, because the reward comes from the ledger commit.
 - [`data/hazards/saint_pool.tres`](data/hazards/saint_pool.tres): the pool disc.
 - The boss behaviour is in

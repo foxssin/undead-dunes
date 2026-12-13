@@ -10,14 +10,14 @@ extends SceneTree
 #               PassiveController effect for every character; no loadout =
 #               no effect; the run's loadout is frozen at its start; the card
 #               joins the pool only when equipped
-#   cuts        visible blade sweeps cut touching enemies for exactly 0.5 per
-#               hit (Walker 1 HP: two cuts), the shared 0.6 s lockout, kills
+#   cuts        visible blade sweeps cut touching enemies for exactly 50 per
+#               hit (x100 unit; Walker 100 HP: two cuts), the shared 0.6 s lockout, kills
 #               through the ONE kill pipeline (kill count, PASSIVE death
 #               cause), no direct weapon hit / qualified-time counter, the
 #               same damage for all three characters (a maxed Weapon Damage
 #               tree changes nothing), small knockback through the enemy
 #   walls       a wall between the player and the enemy blocks every cut
-#   ranks       rank I reaches 1.7 m, rank II has three blades at exactly 1/3,
+#   ranks       rank I reaches 1.7 m, rank II has three blades at exactly 100/3,
 #               rank III pulses after 12 confirmed hits, at most 8 targets,
 #               at least 4 s apart, charge capped at 12, no damage
 #   lifecycle   pause and a level-up choice freeze the blades without
@@ -340,8 +340,13 @@ func _test_cuts() -> void:
 			return
 		var confirmed := int(result.confirmed)
 		check(confirmed >= 2, "%s: the blades cut a touching enemy repeatedly (%d)" % [CHARACTER_IDS[index], confirmed])
-		check(is_equal_approx(float(result.lost), 0.5 * float(confirmed)),
-			"%s: every accepted cut deals exactly 0.5 (%.3f lost / %d)" % [CHARACTER_IDS[index], float(result.lost), confirmed])
+		# Step 7 scale contract (Changed-Contracts-DE.md, "Fix08"): every absolute
+		# Warden damage in this file is x100: base cut 0.5 -> 50, Walker left
+		# 0.5 -> 50 HP (of 100), rank II cut 1/3 -> 100/3 (exact float quotient,
+		# never a rounded 33.33). Cut counts, the 0.6 s lockout, reaches, the
+		# rank III pulse rules and the fairness comparison are unchanged.
+		check(is_equal_approx(float(result.lost), 50.0 * float(confirmed)),
+			"%s: every accepted cut deals exactly 50 (%.3f lost / %d)" % [CHARACTER_IDS[index], float(result.lost), confirmed])
 		check(float(result.min_gap) >= Rules.HIT_COOLDOWN - 0.0001,
 			"%s: the same enemy is never cut twice within 0.6 s (min gap %.3f)" % [CHARACTER_IDS[index], float(result.min_gap)])
 		check(int(result.direct) == 0 and int(result.qualifying) == 0,
@@ -349,7 +354,7 @@ func _test_cuts() -> void:
 		per_hit.append(float(result.lost) / maxf(1.0, float(confirmed)))
 	check(per_hit.size() == 3 and is_equal_approx(per_hit[0], per_hit[1]) and is_equal_approx(per_hit[1], per_hit[2]),
 		"identical damage for all three characters (a maxed Weapon Damage tree changes nothing)")
-	# A Walker (1 HP) dies on the second cut through the ONE kill pipeline.
+	# A Walker (100 HP, x100 unit) dies on the second cut through the ONE kill pipeline.
 	var arena: Node = await new_arena(REAPER)
 	var walker := spawn(arena, WALKER, Vector3(Rules.BASE_RADIUS, 0.0, 0.0))
 	var warden := warden_of(arena)
@@ -361,7 +366,8 @@ func _test_cuts() -> void:
 			first_hit_health = float(walker.get("health"))
 		if int(warden.kills) > 0:
 			break
-	check(is_equal_approx(first_hit_health, 0.5), "a Walker survives the first cut with 0.5 HP (float health)")
+	# Step 7 scale contract ("Fix08"): 100 HP - one 50 cut = 50 HP left.
+	check(is_equal_approx(first_hit_health, 50.0), "a Walker survives the first cut with 50 HP (float health)")
 	check(int(warden.kills) == 1 and int(arena.kill_count) == kills_before + 1, "the second cut kills: one kill in the run count")
 	check(not is_instance_valid(walker) or (bool(walker.get("is_dead")) and int(walker.get("death_cause")) == DamageSource.PASSIVE),
 		"the death is attributed to PASSIVE")
@@ -422,8 +428,9 @@ func _test_ranks() -> void:
 	var dealt_before := float(warden.damage_dealt)
 	await physics(steps(3.0))
 	var hits := int(warden.hits_confirmed) - before
-	check(hits >= 2 and is_equal_approx((float(warden.damage_dealt) - dealt_before) / float(maxi(1, hits)), 1.0 / 3.0),
-		"rank II: each cut deals exactly 1/3 (%d cuts)" % hits)
+	# Step 7 scale contract ("Fix08"): rank II cut 1/3 -> 100/3 (exact quotient).
+	check(hits >= 2 and is_equal_approx((float(warden.damage_dealt) - dealt_before) / float(maxi(1, hits)), 100.0 / 3.0),
+		"rank II: each cut deals exactly 100/3 (%d cuts)" % hits)
 	check(arena.player.upgrades.get_selected_count() == 1, "ranks II/III take no further slot")
 	# Rank III: a ring of tanks feeds confirmed hits.
 	check(rank_up(arena, 1) and Rules.has_pulse(int(arena.passives.passive_rank(Rules.ID))), "rank III chosen")

@@ -78,9 +78,11 @@ const FLOW_MUTATION := 7
 const SEED := 6262
 const PAD := 4
 const SIZES := [Vector2i(640, 480), Vector2i(1280, 720), Vector2i(1920, 1080)]
+# Step 7 (reports/Changed-Contracts-DE.md, "Oasenkatalog"): mend_wounds is part
+# of the pool now; listed so a test-only pool zeroes it like every other id.
 const OASIS_IDS: Array[StringName] = [&"drink", &"supplies", &"fresh_insight", &"resonant_water",
 	&"cleansing_spring", &"offering", &"swift_sands", &"suns_fury", &"desert_hunter", &"steady_pulse",
-	&"oasis_ward", &"buried_talisman"]
+	&"oasis_ward", &"buried_talisman", &"mend_wounds"]
 const GOOD := &"good"
 const BAD := &"bad"
 const NEUTRAL := &"neutral"
@@ -804,15 +806,20 @@ func _test_examples() -> void:
 		and String(reach.rank) == "Next rank: 1/5", "Long Reach: +0.3 m reach / 3.0 m -> 3.3 m (%s)" % describe_text(reach))
 	check(not describe_text(reach).contains("reaches further"), "Long Reach: no redundant description paragraph")
 	# Approved concept card 3: SHARPENED EDGE (base and with Infected Arm).
+	# STEP 7 SCALE CONTRACT (reports/Changed-Contracts-DE.md, "Einheit x100"):
+	# every per-hit number on a card is the legacy value x100 with the SAME
+	# rounding rule (1..2 decimals): 2.0 -> 200.0, 2.24 -> 224.0, 2.6 -> 260.0,
+	# 2.912 -> 291.2, 1.0 -> 100.0, 0.333 -> 33.33, 0.857 -> 85.71, 0.5 -> 50.0,
+	# 0.6 -> 60.0, 1.25 -> 125.0. Percentages, counts and seconds unchanged.
 	var edge := UpgradePresentation.describe(reaper, &"sharpened_edge")
-	check(texts(edge) == ["+12% damage", "2.0 -> 2.24 per hit"] and tones(edge) == [GOOD, NEUTRAL],
-		"Sharpened Edge: +12%% damage / 2.0 -> 2.24 per hit (%s)" % describe_text(edge))
-	# MUTATION POOL (intentional change): Infected Arm is now +30% (2.0 ->
-	# 2.6 per hit); Sharpened Edge's +12% then reads 2.6 -> 2.91 (2.912).
+	check(texts(edge) == ["+12% damage", "200.0 -> 224.0 per hit"] and tones(edge) == [GOOD, NEUTRAL],
+		"Sharpened Edge: +12%% damage / 200.0 -> 224.0 per hit (%s)" % describe_text(edge))
+	# MUTATION POOL (intentional change): Infected Arm is now +30% (200 ->
+	# 260 per hit); Sharpened Edge's +12% then reads 260.0 -> 291.2 (291.2).
 	var armed := mutated(REAPER, &"infected_arm")
 	var armed_edge := UpgradePresentation.describe(armed, &"sharpened_edge")
-	check(texts(armed_edge) == ["+12% damage", "2.6 -> 2.91 per hit"],
-		"Sharpened Edge with Infected Arm: 2.6 -> 2.91 per hit (%s)" % describe_text(armed_edge))
+	check(texts(armed_edge) == ["+12% damage", "260.0 -> 291.2 per hit"],
+		"Sharpened Edge with Infected Arm: 260.0 -> 291.2 per hit (%s)" % describe_text(armed_edge))
 	reaper.apply(&"sharpened_edge")
 	var second := UpgradePresentation.describe(reaper, &"sharpened_edge")
 	check(String(texts(second)[0]) == "+11% damage" and not describe_text(second).contains("24%")
@@ -828,7 +835,7 @@ func _test_examples() -> void:
 	check(texts(quick) == ["+11% attack rate", "0.45s -> 0.405s between attacks"] and tones(quick) == [GOOD, NEUTRAL],
 		"Quickdraw: the true rate gain (0.45 / 0.405 - 1), interval drop is good (%s)" % describe_text(quick))
 	var split := UpgradePresentation.describe(gun, &"split_shot")
-	check(texts(split) == ["+2 bullets per shot", "Same total damage, shared by 3 bullets", "1.0 -> 0.33 damage per bullet"]
+	check(texts(split) == ["+2 bullets per shot", "Same total damage, shared by 3 bullets", "100.0 -> 33.33 damage per bullet"]
 		and tones(split) == [GOOD, CONDITION, BAD], "Split Shot: bullets, shared budget, weaker bullets (%s)" % describe_text(split))
 	var deadeye := UpgradePresentation.describe(gun, &"deadeye")
 	check(String(texts(deadeye)[0]) == "+6% critical hit chance" and String(texts(deadeye)[1]).begins_with("0% -> 6% chance")
@@ -874,10 +881,10 @@ func _test_examples() -> void:
 	# Shotgun: pellets share a GROWING volley; Heavy Impact new and derived.
 	var shotgun := state_for(SCATTERGUNNER)
 	var pellets := UpgradePresentation.describe(shotgun, &"extra_pellets")
-	check(texts(pellets) == ["+2 pellets per shot", "+20% total volley damage", "1.0 -> 0.86 damage per pellet"]
+	check(texts(pellets) == ["+2 pellets per shot", "+20% total volley damage", "100.0 -> 85.71 damage per pellet"]
 		and tones(pellets) == [GOOD, GOOD, BAD], "Extra Pellets: count, real volley gain, weaker pellets (%s)" % describe_text(pellets))
 	var impact := UpgradePresentation.describe(shotgun, &"stopping_power")
-	check(texts(impact) == ["Shoves survivors back: +4.0 knockback", "A shoved enemy deals 0.5 damage to the first enemy it hits",
+	check(texts(impact) == ["Shoves survivors back: +4.0 knockback", "A shoved enemy deals 50.0 damage to the first enemy it hits",
 		"At most 3 impacts per shot"], "Heavy Impact new (%s)" % describe_text(impact))
 	var choke := UpgradePresentation.describe(shotgun, &"tight_choke")
 	check(texts(choke) == ["10% tighter spread: more pellets on one target", "50 deg -> 45 deg"], "Tight Choke (%s)" % describe_text(choke))
@@ -886,13 +893,14 @@ func _test_examples() -> void:
 	shotgun.apply(&"stopping_power")
 	var buckshot := UpgradePresentation.describe(shotgun, &"buckshot")
 	var derived := row_with(buckshot, &"impact")
-	check(String(texts(buckshot)[0]) == "+20% damage" and String(derived.get("text", "")) == "Impact damage 0.5 -> 0.6"
+	check(String(texts(buckshot)[0]) == "+20% damage" and String(derived.get("text", "")) == "Impact damage 50.0 -> 60.0"
 		and is_equal_approx(float(derived.after), shotgun.stats_after(&"buckshot").impact_damage),
 		"Buckshot: derived Heavy Impact damage matches the real next stats (%s)" % describe_text(buckshot))
 	shotgun.apply(&"fast_pump")
 	var double := UpgradePresentation.describe(shotgun, &"double_blast")
 	check(texts(double) == ["+15% chance of a follow-up volley", "The follow-up fires 60% of the pellets"], "Double Blast (%s)" % describe_text(double))
-	# A retention-only rank needs pellets above 1 damage (UpgradeState rule).
+	# A retention-only rank needs pellets above the chain floor (UpgradeState
+	# rule; Step 7 unit: above 100 damage, the legacy 1).
 	shotgun.apply(&"buckshot")
 	shotgun.apply(&"breach_shot")
 	var breach := UpgradePresentation.describe(shotgun, &"breach_shot")
@@ -921,7 +929,7 @@ func _test_examples() -> void:
 	blessed.set_blessing_damage_multiplier(1.25)
 	var heavy := UpgradePresentation.describe(blessed, &"heavy_rounds")
 	var heavy_row := row_with(heavy, &"damage")
-	check(is_equal_approx(float(heavy_row.before), blessed.stats.damage) and is_equal_approx(float(heavy_row.before), 1.25)
+	check(is_equal_approx(float(heavy_row.before), blessed.stats.damage) and is_equal_approx(float(heavy_row.before), 125.0)
 		and String(texts(heavy)[0]) == "+25% damage", "a blessed run previews the live per-hit damage (%s)" % describe_text(heavy))
 	# Localized concept cards.
 	gl.set_locale_now("de")
@@ -1127,7 +1135,8 @@ func _test_mutation_options() -> void:
 		by_id[StringName(option.kind)] = option
 		check((option.tones as Array).size() == (option.lines as Array).size(), "%s: one tone per line" % option.kind)
 	var arm: Dictionary = by_id[&"infected_arm"]
-	check(rendered_lines(arm) == ["+30% weapon hit damage", "-15% attack rate", "Damage per hit 2.0 -> 2.6",
+	# Step 7 scale contract: the Reaper's 2.0 per hit is 200 (x1.3 = 260, x0.85 = 170).
+	check(rendered_lines(arm) == ["+30% weapon hit damage", "-15% attack rate", "Damage per hit 200.0 -> 260.0",
 		"Attack interval 0.65s -> 0.765s"] and Array(arm.tones) == [GOOD, BAD, NEUTRAL, NEUTRAL],
 		"Infected Arm: green gain, red cost, real before/after (%s)" % str(rendered_lines(arm)))
 	var legs: Dictionary = by_id[&"mutated_legs"]
@@ -1135,7 +1144,7 @@ func _test_mutation_options() -> void:
 		"Walk speed 8.0 -> 10.0 (Sand Step unchanged)", "Next new infection timer 30s -> 24s"]
 		and Array(legs.tones) == [GOOD, BAD, NEUTRAL, NEUTRAL], "Mutated Legs (%s)" % str(rendered_lines(legs)))
 	var fever: Dictionary = by_id[&"fevered_body"]
-	check(rendered_lines(fever) == ["-15% weapon hit damage", "+25% attack rate", "Damage per hit 2.0 -> 1.7",
+	check(rendered_lines(fever) == ["-15% weapon hit damage", "+25% attack rate", "Damage per hit 200.0 -> 170.0",
 		"Attack interval 0.65s -> 0.52s"] and Array(fever.tones) == [BAD, GOOD, NEUTRAL, NEUTRAL],
 		"Fevered Body: the damage loss is a visible downside (%s)" % str(rendered_lines(fever)))
 	var human: Dictionary = by_id[MutationState.DECLINE]

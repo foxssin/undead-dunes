@@ -61,11 +61,12 @@ enum SpreadMode { FAN_STEP, FIXED_TOTAL }
 
 @export_group("Damage")
 # Damage per projectile (or per-volley budget when sharing is enabled),
-# or per enemy hit by a melee sweep. Damage is a float
-# and enemy health is a float too, so a +25% rank on a 1-damage
-# pistol really is 1.25 and a base 6-health Tank needs fewer hits once the
-# fractions add up (see enemy.gd take_hit()).
-@export var damage: float = 1.0
+# or per enemy hit by a melee sweep, in the Step 7 unit (scripts/combat/
+# health_scale.gd: x100 of the legacy points; Pistol 100, Saber 200, Shotgun
+# 500). Damage is a float and enemy health is a float too, so a +25% rank on
+# a 100-damage pistol really is 125 and a base 600-health Tank needs fewer
+# hits once the fractions add up (see enemy.gd take_hit()).
+@export var damage: float = 100.0
 # Critical hits multiply one projectile's damage. The chance starts at 0 and
 # is raised by upgrades such as Deadeye, never beyond max_crit_chance.
 @export var crit_multiplier: float = 2.0

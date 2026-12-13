@@ -8,11 +8,15 @@ extends CharacterBody3D
 # A scene placed by hand (or an F6 test) without a definition becomes a Walker.
 #
 # DAMAGE PRECISION
-# Health and damage are floats. A Heavy Rounds pistol deals 1.25, so a
-# base 6-health Tank needs five hits at rank 1 but four at rank 2 (1.5 each).
+# Health and damage are floats in the Step 7 unit (scripts/combat/
+# health_scale.gd: x100 of the legacy points). A Heavy Rounds pistol deals
+# 125, so a base 600-health Tank needs five hits at rank 1 but four at rank 2
+# (150 each) - exactly the legacy 1.25 / 6 / 1.5 hit counts.
 # Fractional damage from bleed and pierce falloff accumulates instead of being
 # rounded away. Double Blast is weaker by pellet COUNT, not damage per pellet.
-# Death uses a tiny epsilon so whole-damage hits still kill at the boundary.
+# Death uses a small epsilon so whole-damage hits still kill at the boundary;
+# it is the legacy 0.001 x HealthScale.UNIT, so the boundary cases are the
+# same as before the unit change.
 #
 # BLEED (Desert Reaper's Bleeding Edge)
 # apply_bleed() adds a stack that deals its total damage in equal ticks over
@@ -268,8 +272,9 @@ extends CharacterBody3D
 #                  accepted-hit ledgers, MeleeArc geometry; melee_combo.gd)
 #   melee_context  the FROZEN AttackContext of the current combo: TEAM_ENEMY,
 #                  source = this instance id, DamageSource.NONE (no player
-#                  damage kind, no reward proc), infects = the module's EXPLICIT
-#                  flag, interceptable = false (Scrap Guardians only block
+#                  damage kind, no reward proc), infects / hp_damage /
+#                  attack_key = the module's EXPLICIT profile (Step 7),
+#                  interceptable = false (Scrap Guardians only block
 #                  projectiles; there is no melee block)
 #   melee_service  the run's EnemyMeleeService (CombatController.track_enemy ->
 #                  bind_enemy_melee, before add_child): slot budget, pooled
@@ -323,13 +328,15 @@ extends CharacterBody3D
 # end_melee_judgement(): an accepted hit marks the combo's ledger right after
 # register_hit, BEFORE any cure / HUD / audio / signal callback. At most ONE
 # accepted hit per combo, also against a callback calling the public judge.
-# INFECTION MIGRATION: a BOUND melee actor never infects by plain contact
-# (infects_on_contact() false; can_infect() still answers "alive", so
-# protection diagnostics are unchanged; the body stays solid, collision
-# masks unchanged): the legacy contact poll and judge_contact() on it are
-# harmless outside a real strike. LEGACY FALLBACK: an actor that was NEVER bound (editor scene, bare
-# sandbox, plain test) keeps the old chase AND the old contact infection; the
-# data module alone starts nothing. A bound service that is later CLOSED or
+# CONTACT MIGRATION (4c, COMPLETED by Step 7): no enemy body ever harms or
+# infects by plain contact (current_player_attack() is null for the base body,
+# infects_on_contact() is false; the body stays solid, collision masks
+# unchanged): the contact poll and judge_contact() on it are harmless outside
+# a real attack. The strike carries its module's explicit hp_damage / infects
+# / attack_key, frozen at the windup start. A NEVER-bound actor (editor scene,
+# bare sandbox, plain test) keeps the old chase but NO contact infection any
+# more (CHANGED CONTRACT: the legacy contact fallback was removed); the data
+# module alone starts nothing. A bound service that is later CLOSED or
 # FREED is no fallback: a running attack is cancelled, nothing new starts,
 # contact stays harmless and there is no voluntary motion (see NOT LIVE).
 # END PATHS (all synchronous and idempotent): death (take_hit, before
@@ -459,7 +466,8 @@ const TerrainSteeringBudget := preload("res://scripts/enemies/terrain_steering_b
 const TERRAIN_NEAR_PLAYER := 0.35
 # Player capsule radius used for that distance (player.tscn).
 const TERRAIN_PLAYER_RADIUS := 0.45
-const DEATH_EPSILON := 0.001
+# = HealthScale.DEATH_EPSILON (legacy 0.001 x UNIT 100; see DAMAGE PRECISION).
+const DEATH_EPSILON := 0.1
 const MAX_BLEED_STACKS := 5
 const BLEED_TICK_INTERVAL := 0.5
 # Inherited (spread) bleed entries one enemy may hold at once. A full enemy is
@@ -493,8 +501,9 @@ signal shaped_hazard_requested(definition: HazardDefinition, hazard_shape: Hazar
 # Stats belong to this instance and are filled from its variant at startup.
 # The player reference is assigned by the arena before adding the enemy.
 var movement_speed: float = 2.0
-var max_health: float = 1.0
-var health: float = 1.0
+# Step 7 unit (HealthScale): a base Walker's 100 before _configure_variant().
+var max_health: float = 100.0
+var health: float = 100.0
 var player: Node3D
 var is_dead := false
 
@@ -783,14 +792,31 @@ func can_infect() -> bool:
 
 
 func infects_on_contact() -> bool:
-	# ENEMY MELEE migration (package 4c): may a plain CONTACT with this body
-	# (the legacy poll, judge_contact) become an infection? false for a BOUND
-	# melee actor: only its real strike, judged with an explicit frozen
-	# AttackContext, reaches the infection (CombatController checks this
-	# AFTER the Sand Step / Ultimate protections and BEFORE the debug guard,
-	# register_hit, cures and feedback). A never-bound actor (legacy fallback)
-	# and every enemy without a melee module keep the old contact rule.
-	return not uses_melee_attacks()
+	# CHANGED CONTRACT (Step 7, the completed migration): plain CONTACT with
+	# ANY enemy body never harms or infects, bound or never bound, with or
+	# without a melee module. Kept as a legacy query for older callers; the
+	# player judge asks current_player_attack() instead.
+	return false
+
+
+func current_player_attack() -> MeleeAttackContext:
+	# (MeleeAttackContext is this file's preload of the ONE AttackContext
+	# script; the name is historical, every hostile attack uses it.)
+	# PLAYER HIT JUDGE question (Step 7, CombatController._source_attack): the
+	# frozen AttackContext of THIS body's attack that is LIVE right now and may
+	# still land, else null. The base body has none: idle, walking, crowd
+	# resting, recovering, dead or never-bound bodies are harmless; a melee
+	# strike reaches the judge through the melee service instead. Variants
+	# with a body-borne attack (Jackal CHARGE, Vulture / Scorpion STRIKE, the
+	# bosses' CHARGE sweep) override this.
+	return null
+
+
+func commit_player_hit(_attack: MeleeAttackContext) -> void:
+	# Called by the player judge right after it ACCEPTED a hit of
+	# current_player_attack(), BEFORE any feedback or signal: the variant marks
+	# its once-per-attack ledger here (see Jackal, specialists, bosses).
+	pass
 
 
 func _ready() -> void:
@@ -1438,8 +1464,11 @@ func _try_begin_melee(to_player: Vector3) -> void:
 			melee_refusals += 1
 		melee_phase.refuse()
 		return
+	# PLAYER HIT PROFILE (Step 7): the module's explicit hp_damage / infects
+	# and its stable attack key are frozen into this combo's context NOW.
 	var context := MeleeAttackContext.new(MeleeAttackContext.TEAM_ENEMY, get_instance_id(), melee_starts + 1,
-		DamageSource.NONE, bool(melee.get(&"infects")), false)
+		DamageSource.NONE, bool(melee.get(&"infects")), false, &"", StringName(melee.get(&"attack_key")), null,
+		float(melee.get(&"hp_damage")))
 	if int(melee_service.call(&"try_begin", self, context.flight_id)) < 0:
 		melee_refusals += 1
 		melee_phase.refuse()
@@ -1964,8 +1993,11 @@ func _try_begin_flesh(to_target: Vector3) -> void:
 			flesh_refusals += 1
 		flesh_phase.refuse()
 		return
+	# PLAYER HIT PROFILE (Step 7): frozen at the warning start, handed to the
+	# launch; the flying ball keeps exactly this profile.
 	var context := MeleeAttackContext.new(MeleeAttackContext.TEAM_ENEMY, get_instance_id(), flesh_starts + 1,
-		DamageSource.NONE, bool(flesh.get(&"infects")), bool(flesh.get(&"interceptable")))
+		DamageSource.NONE, bool(flesh.get(&"infects")), bool(flesh.get(&"interceptable")), &"",
+		StringName(flesh.get(&"attack_key")), null, float(flesh.get(&"hp_damage")))
 	if not bool(flesh_service.call(&"try_begin_warning", self, context.flight_id)):
 		flesh_refusals += 1
 		flesh_phase.refuse()
@@ -2501,11 +2533,12 @@ func is_touching_player() -> bool:
 	return area != null and area.overlaps_body(player)
 
 
-func take_hit(damage: float = 1.0, from_bleed: bool = false) -> bool:
+func take_hit(damage: float = 100.0, from_bleed: bool = false) -> bool:
 	# Returns true only when THIS hit killed the enemy. Callers use that to
 	# skip knockback/bleed on corpses. Reject invalid damage rather than
-	# healing or producing a false hit. The default also keeps simple
-	# take_hit() calls useful in editor tests.
+	# healing or producing a false hit. The default (one legacy point in the
+	# Step 7 unit: 100, a base Walker's health) also keeps simple take_hit()
+	# calls useful in editor tests.
 	# HIT TRANSACTION (package 4e, see header): the staged kind / provenance
 	# belong to THIS depth only; a direct call (nothing staged for it) is
 	# unattributed (NONE, legacy bridge) exactly as before.

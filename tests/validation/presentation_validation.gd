@@ -48,6 +48,14 @@ const SCENE_PLACEHOLDERS := ["0%", "Selected: Gunslinger / Pistol",
 	"Cures: 0 / 2", "INFECTED: 30.0s", "Sand Step [Space]: READY",
 	"Arrow keys to navigate  |  Enter to select", "UPGRADE",
 	"Level 2 reached!\nChoose one upgrade. The run is paused."]
+# Fix09: the startup signet is deliberately UNTRANSLATED branding. Its scene
+# root sets Node.AUTO_TRANSLATE_MODE_DISABLED (tests/regression/startup_intro.gd
+# asserts that mode and both texts), so "COIL PROJECT" / "TEAM 10" are never
+# looked up in a catalog and need no msgid. They are NOT scene placeholders:
+# only these two literals, only in this scene, and only while the real scene
+# keeps the signet translation-disabled are exempt (see _is_untranslated_signet).
+const SIGNET_SCENE := "res://scenes/ui/menus/startup_intro.tscn"
+const SIGNET_TEXTS := {"COIL PROJECT": "Center/Signet/ProjectName", "TEAM 10": "Center/Signet/TeamName"}
 # Player-facing messages removed with the simplified Controls menu. They must
 # not linger in any catalog (or in code) once unreferenced.
 const OBSOLETE_MESSAGES := ["Movement deadzone", "Aim deadzone", "Aim smoothing", "Instant", "Off",
@@ -378,6 +386,13 @@ func _test_catalog_coverage() -> void:
 		if not _has(word, "input"):
 			missing.append("input name: " + word)
 	# 4. Static scene texts.
+	# Fix09: the REAL startup intro, instantiated outside the tree (no _ready,
+	# freed below), decides the narrow untranslated-signet exemption.
+	var signet_packed := load(SIGNET_SCENE) as PackedScene
+	var signet_root: Node = signet_packed.instantiate() if signet_packed != null else null
+	check(signet_root != null, "the startup intro instantiates for the signet exemption")
+	_check_signet_predicate(signet_packed, signet_root)
+	var signet_exempt := PackedStringArray()
 	var scene_regex := RegEx.create_from_string('(?m)^text = "((?:[^"\\\\]|\\\\.)*)"')
 	for path in _files("res://scenes", ".tscn"):
 		if path.begins_with("res://scenes/debug/"):
@@ -386,8 +401,16 @@ func _test_catalog_coverage() -> void:
 			var raw := found.get_string(1).replace("\r", "")
 			if SCENE_PLACEHOLDERS.has(raw) or not RegEx.create_from_string("[A-Za-z]").search(raw):
 				continue
+			if _is_untranslated_signet(path, raw, signet_root):
+				signet_exempt.append(raw)
+				continue
 			if not _has(raw.c_unescape()):
 				missing.append("%s: %s" % [path.get_file(), raw])
+	signet_exempt.sort()
+	check(signet_exempt == PackedStringArray(["COIL PROJECT", "TEAM 10"]),
+		"exactly the two translation-disabled signet literals are exempt, once each %s" % str(signet_exempt))
+	if signet_root != null:
+		signet_root.free()
 	for item in missing:
 		print("  missing from en.po: ", item)
 	check(missing.is_empty(), "every player-facing source message is in the English catalog")
@@ -399,6 +422,86 @@ func _test_catalog_coverage() -> void:
 			if text.contains("msgid \"%s\"" % message.c_escape()):
 				lingering.append("%s: %s" % [path.get_file(), message])
 	check(lingering.is_empty(), "obsolete deadzone/smoothing/percentage messages removed from catalogs %s" % str(lingering))
+
+
+func _is_untranslated_signet(path: String, raw: String, scene_root: Node) -> bool:
+	# Fix09 NARROW exemption from the scene catalog check. True ONLY when:
+	#   - the text comes from SIGNET_SCENE and is one of the two SIGNET_TEXTS,
+	#   - the given instance of that scene has a translation-DISABLED root,
+	#   - exactly ONE node in it carries this text, at the authorized label path,
+	#   - that label and every ancestor below the root INHERIT (none re-enables).
+	# Everything else (other scenes, other texts, translatable branding) is
+	# checked against the catalog as before.
+	if path != SIGNET_SCENE or not SIGNET_TEXTS.has(raw) or scene_root == null:
+		return false
+	if scene_root.auto_translate_mode != Node.AUTO_TRANSLATE_MODE_DISABLED:
+		return false
+	var text := raw.c_unescape()
+	var carriers: Array[Node] = []
+	_collect_text_nodes(scene_root, text, carriers)
+	var label := scene_root.get_node_or_null(NodePath(String(SIGNET_TEXTS[raw]))) as Label
+	if label == null or label.text != text or carriers.size() != 1 or carriers[0] != label:
+		return false
+	var node: Node = label
+	while node != scene_root:
+		if node == null or node.auto_translate_mode != Node.AUTO_TRANSLATE_MODE_INHERIT:
+			return false
+		node = node.get_parent()
+	return true
+
+
+func _collect_text_nodes(node: Node, text: String, into: Array[Node]) -> void:
+	if "text" in node and str(node.get("text")) == text:
+		into.append(node)
+	for child in node.get_children():
+		_collect_text_nodes(child, text, into)
+
+
+func _check_signet_predicate(packed: PackedScene, real_root: Node) -> void:
+	# Fix09: positive and negative controls of the narrow signet exemption.
+	# Every probe is a fresh instance outside the tree, freed right after.
+	check(real_root != null and real_root.auto_translate_mode == Node.AUTO_TRANSLATE_MODE_DISABLED
+		and _is_untranslated_signet(SIGNET_SCENE, "COIL PROJECT", real_root)
+		and _is_untranslated_signet(SIGNET_SCENE, "TEAM 10", real_root),
+		"signet exemption: the real translation-disabled signet texts are accepted")
+	check(not _is_untranslated_signet("res://scenes/ui/menus/title_screen.tscn", "COIL PROJECT", real_root)
+		and not _is_untranslated_signet("res://scenes/ui/menus/startup_intro_copy.tscn", "TEAM 10", real_root),
+		"signet exemption: the same words in another scene are refused")
+	check(not _is_untranslated_signet(SIGNET_SCENE, "PLAY", real_root)
+		and not _is_untranslated_signet(SIGNET_SCENE, "Coil Project", real_root)
+		and not _is_untranslated_signet(SIGNET_SCENE, "TEAM 1", real_root)
+		and not _is_untranslated_signet(SIGNET_SCENE, "", real_root),
+		"signet exemption: unrelated or altered texts in the signet scene are refused")
+	check(not _is_untranslated_signet(SIGNET_SCENE, "COIL PROJECT", null),
+		"signet exemption: no verified scene instance, no exemption")
+	if packed == null:
+		check(false, "signet exemption: the startup intro scene loads for the negative probes")
+		return
+	# Translation-enabled branding: the root re-enabled (ALWAYS / INHERIT).
+	for mode in [Node.AUTO_TRANSLATE_MODE_ALWAYS, Node.AUTO_TRANSLATE_MODE_INHERIT]:
+		var enabled := packed.instantiate()
+		enabled.auto_translate_mode = mode
+		check(not _is_untranslated_signet(SIGNET_SCENE, "COIL PROJECT", enabled)
+			and not _is_untranslated_signet(SIGNET_SCENE, "TEAM 10", enabled),
+			"signet exemption: a translation-enabled root (mode %d) is refused" % mode)
+		enabled.free()
+	# A re-enabled ancestor or label below the disabled root is refused too.
+	for relative in ["Center", "Center/Signet", "Center/Signet/ProjectName"]:
+		var reenabled := packed.instantiate()
+		var node := reenabled.get_node_or_null(NodePath(relative))
+		if node != null:
+			node.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_ALWAYS
+		check(node != null and not _is_untranslated_signet(SIGNET_SCENE, "COIL PROJECT", reenabled),
+			"signet exemption: %s re-enabling translation is refused" % relative)
+		reenabled.free()
+	# The same words on a second, translatable node of the scene are refused.
+	var duplicated := packed.instantiate()
+	var extra := Label.new()
+	extra.text = "TEAM 10"
+	duplicated.add_child(extra)
+	check(not _is_untranslated_signet(SIGNET_SCENE, "TEAM 10", duplicated),
+		"signet exemption: a second node carrying the signet text is refused")
+	duplicated.free()
 
 
 func _files(root_path: String, suffix: String) -> PackedStringArray:
@@ -913,8 +1016,10 @@ func _test_scythe() -> void:
 	check(weapon.display_name == "Scythe" and weapon.attack_sound == &"scythe_swing", "Scythe name and sound")
 	check(weapon.model_kind == WeaponDefinition.ModelKind.SCYTHE, "scythe model selected by data")
 	var stats: WeaponStats = player.get_stats()
+	# Step 7 scale contract (Changed-Contracts-DE.md "Fix07"): scythe damage is
+	# x100 at the source (saber.tres 2.0 -> 200.0); reach, arc and interval unchanged.
 	check(is_equal_approx(stats.melee_reach, 3.0) and is_equal_approx(stats.arc_degrees, 120.0) \
-		and is_equal_approx(stats.interval, 0.65) and is_equal_approx(stats.damage, 2.0), "documented scythe tuning")
+		and is_equal_approx(stats.interval, 0.65) and is_equal_approx(stats.damage, 200.0), "documented scythe tuning")
 	check(player.weapon_mesh.visible and player.weapon_mesh.get_node_or_null("Scythe/Head/Blade") != null, "scythe visible (not hidden by the inactive sprite)")
 	check(not (player.get_node("AnimatedSprite3D") as AnimatedSprite3D).visible and player.body_mesh.visible, "Reaper keeps its own body")
 	var center: Vector3 = player.global_position

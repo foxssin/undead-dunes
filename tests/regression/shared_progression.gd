@@ -919,7 +919,13 @@ func _test_build() -> void:
 	state.register_hit()
 	check(state.cures == 0 and state.cures_used == 1, "the packed Cure is consumed normally")
 	var data := state.to_snapshot()
-	check(int(data.version) == 7 and (data.meta_supplies as Dictionary).get("starting_granted") == 1,
+	# SNAPSHOT CONTRACT (Changed-Contracts-DE.md, "Fix09"): old RunState snapshot
+	# version 7 -> new version 8 (Step 7 adds the player vitality "hp"/"max_hp").
+	# The frozen Cure policy ("meta_supplies".starting_granted == 1) is carried
+	# unchanged. Exact version, never ">=": a later bump must revisit this test.
+	# register_hit() is the legacy 0-HP infecting hit, so the vitality is full.
+	check(int(data.version) == 8 and (data.meta_supplies as Dictionary).get("starting_granted") == 1
+		and float(data.get("hp", -1.0)) == 100.0 and float(data.get("max_hp", -1.0)) == 100.0,
 		"snapshot v7 carries the frozen Cure policy")
 	var restored := RunState.new()
 	check(restored.restore_snapshot(data) and not restored.is_meta_bound() and restored.get_capacity() == 1 and restored.cures == 0,

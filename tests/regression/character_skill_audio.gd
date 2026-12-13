@@ -529,8 +529,10 @@ func _test_powder() -> void:
 	# Kills: enqueue is silent; each RESOLVED blast is an event (4 per step).
 	var kills_before: int = arena.kill_count
 	var done_before := marks.explosions_done
+	# Step 7 scale contract (Changed-Contracts-DE.md "Fix07"): lethal fixture
+	# hits are x100 like enemy HP (Walker x10 = 1000 HP; 50.0 -> 5000.0).
 	for enemy in crowd:
-		enemy.call("take_attributed_hit", 50.0, DamageSource.PROJECTILE)
+		enemy.call("take_attributed_hit", 5000.0, DamageSource.PROJECTILE)
 	check(marks.pending_count() == 5 and routed(arena, "events", SkillAudio.POWDER_BLAST) == 0,
 		"five marked kills queue five blasts; the enqueue is silent")
 	await physics(4)
@@ -545,7 +547,8 @@ func _test_powder() -> void:
 	# The XP-carrying marked Tank: one kill, one drop, one blast.
 	var drops_before: int = arena.shards.model.drops
 	var blasts_before := routed(arena, "events", SkillAudio.POWDER_BLAST)
-	tank.call("take_attributed_hit", 500.0, DamageSource.PROJECTILE)
+	# Step 7 scale contract (Fix07): Tank x50 = 30000 HP (was 300); 500.0 -> 50000.0.
+	tank.call("take_attributed_hit", 50000.0, DamageSource.PROJECTILE)
 	await physics(3)
 	check(int(arena.kill_count) == kills_before + 6 and int(arena.shards.model.drops) == drops_before + 1,
 		"the XP kill dropped its shard exactly once")
@@ -563,7 +566,8 @@ func _test_powder() -> void:
 	# cap never replaces one): 32 blasts queue, the 33rd overflows.
 	for enemy in flood:
 		mark(arena, enemy, payloads)
-		enemy.call("take_attributed_hit", 5.0, DamageSource.PROJECTILE)
+		# Step 7 scale contract (Fix07): 5.0 -> 500.0 against 100 HP Walkers.
+		enemy.call("take_attributed_hit", 500.0, DamageSource.PROJECTILE)
 	check(marks.overflowed == overflow_before + 1 and marks.pending_count() == 32, "the 33rd blast overflows")
 	await physics(12)
 	var flood_done := marks.explosions_done - done_flood
@@ -600,7 +604,8 @@ func _test_shrapnel() -> void:
 	check(field.hits == 2 and routed(arena, "events", SkillAudio.SHRAPNEL_STING) == 2, "two real shard hits: two events")
 	check(routed(arena, "requested", SkillAudio.SHRAPNEL_STING) <= 2 and routed(arena, "requested", SkillAudio.SHRAPNEL_STING) >= 1
 		and routed(arena, "started", SkillAudio.SHRAPNEL_STING) >= 1, "the hits produced at least one, at most two sting requests")
-	check(near(health_lost(first) + health_lost(second), 1.5, 0.0001), "shard damage unchanged (0.75 each)")
+	# Step 7 scale contract (Changed-Contracts-DE.md, "Einheit x100"): 0.75 each -> 75 each.
+	check(near(health_lost(first) + health_lost(second), 150.0, 0.0001), "shard damage unchanged in hits (75 each)")
 	# A wall stops every pellet: no shard, no event.
 	arena.combat.clear_transient_actors(null)
 	var wall := add_wall(arena, hero.global_position + Vector3(1.6, 1.5, 0.0), Vector3(0.4, 3.0, 9.0))
@@ -626,7 +631,8 @@ func _test_shrapnel() -> void:
 	var tank_damage := 0.0
 	for tank in tanks:
 		tank_damage += health_lost(tank)
-	check(near(tank_damage, 6.5, 0.001), "five pellets + two shards: 6.5 damage (%.3f)" % tank_damage)
+	# Step 7 scale contract (Fix07): 5 pellets 500 + two shards 150 = 650 (was 6.5).
+	check(near(tank_damage, 650.0, 0.001), "five pellets + two shards: 650 damage (%.3f)" % tank_damage)
 	var accounting := routed(arena, "events", SkillAudio.SHRAPNEL_STING) == routed(arena, "gated", SkillAudio.SHRAPNEL_STING) \
 		+ routed(arena, "bundled", SkillAudio.SHRAPNEL_STING) + routed(arena, "requested", SkillAudio.SHRAPNEL_STING)
 	check(accounting and routed(arena, "events", SkillAudio.SHRAPNEL_STING) == field.hits, "every shard hit is one accounted event")
@@ -701,7 +707,8 @@ func _test_bleed() -> void:
 		"invalid damage or no stack allowance is rejected")
 	var dead := spawn(arena, WALKER, Vector3(4.0, 0.0, -4.0), 1.0)
 	await physics(1)
-	dead.call("take_attributed_hit", 50.0, DamageSource.PROJECTILE)
+	# Step 7 scale contract (Fix07): 50.0 -> 5000.0 against the 100 HP Walker.
+	dead.call("take_attributed_hit", 5000.0, DamageSource.PROJECTILE)
 	check(bool(dead.get("is_dead")) and not bool(dead.call("apply_bleed", 2.0, 2.0, 1)), "a dead target is rejected")
 	check(routed(arena, "events", SkillAudio.BLEED_REND) == 1, "direct model calls never route a cue (CombatController owns it)")
 	# Same-frame repeat swing on the same targets: silent when the cap only refreshes.
@@ -1069,8 +1076,9 @@ func _test_lifecycle() -> void:
 	for enemy in crowd:
 		mark(arena, enemy, payloads)
 	var done_before := marks.explosions_done
+	# Step 7 scale contract (Fix07): Walker x10 = 1000 HP; 50.0 -> 5000.0.
 	for enemy in crowd:
-		enemy.call("take_attributed_hit", 50.0, DamageSource.PROJECTILE)
+		enemy.call("take_attributed_hit", 5000.0, DamageSource.PROJECTILE)
 	arena.toggle_pause()
 	check(int(arena.flow_state) == FLOW_PAUSED and marks.pending_count() == 8, "eight blasts queued, the run is paused")
 	await frames(30)

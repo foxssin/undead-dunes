@@ -45,10 +45,14 @@ extends "res://scripts/enemies/dune_abomination.gd"
 #       so a step back always escapes. Hurt = HazardField discs.
 #
 # HOW IT HURTS (no second damage path)
-# Body contact: Arena's contact poll (is_touching_player + can_infect) ->
-# Arena._try_contact_hit -> RunState.register_hit, with the same 2 s global
-# immunity, Sand Step protection and cures-first order as any zombie. Pools:
-# HazardField hazards judged by the same poll. Reflections are plain meshes
+# Lunge: inherited from dune_abomination.gd (Step 7): the body hurts ONLY
+# during the real CHARGE sprint (current_player_attack answers the windup's
+# frozen saint_mirror_lunge profile, 40 HP, no infection, one accepted hit per
+# lunge); a walking / winding-up / recovering body is harmless. The ONE judge
+# CombatController._try_contact_hit -> RunState.apply_player_hit applies the
+# same 2 s global immunity, Sand Step protection and cures-first order as any
+# attack. Pools: HazardField hazards (saint_weeping_pool, 30 HP, no
+# infection) judged by the same poll. Reflections are plain meshes
 # (no collision, no Area3D, no group): they can neither hurt nor be hit.
 #
 # LIMITS / ALLOCATIONS

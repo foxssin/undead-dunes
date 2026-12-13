@@ -3880,3 +3880,45 @@ msgstr "Blokuje tylko wrogie pociski; bez obrażeń, bez odbicia"
 
 msgid "Base form: {shields} scrap shields on a {radius} m orbit share {charges} block charge; each block removes one enemy projectile, one charge returns every {seconds} s. No damage or reflection. The same for every character; level-ups add up to {ranks} run ranks."
 msgstr "Forma podstawowa: {shields} złomowe tarcze na orbicie {radius} m dzielą {charges} ładunek blokady; każda blokada usuwa jeden wrogi pocisk, jeden ładunek wraca co {seconds} s. Bez obrażeń i odbicia. Tak samo dla każdej postaci; awanse dają do {ranks} rang w rozgrywce."
+
+msgid "Health: {hp} / {max}"
+msgstr "Zdrowie: {hp} / {max}"
+
+msgid "Your health ran out. The dunes claimed you. Try again?"
+msgstr "Skończyło ci się zdrowie. Wydmy cię pochłonęły. Spróbować jeszcze raz?"
+
+msgid "MEND WOUNDS"
+msgstr "OPATRZ RANY"
+
+msgid "+{heal} health now ({before} -> {after} of {max})"
+msgstr "+{heal} zdrowia od razu ({before} -> {after} z {max})"
+
+msgid "Heals wounds only: the infection and your Cures are unchanged"
+msgstr "Leczy tylko rany: infekcja i lekarstwa pozostają bez zmian"
+
+msgid "The oasis mended your wounds (+{heal} health)"
+msgstr "Oaza opatrzyła twoje rany (+{heal} zdrowia)"
+
+msgid "Infecting hits while infected cost {seconds}s more"
+msgstr "Zarażające trafienia podczas infekcji kosztują o {seconds}s więcej"
+
+msgid "Infecting hits while infected cost {seconds}s less"
+msgstr "Zarażające trafienia podczas infekcji kosztują o {seconds}s mniej"
+
+msgid "Infecting hits while infected cost {after}s instead of {before}s"
+msgstr "Zarażające trafienia podczas infekcji kosztują {after}s zamiast {before}s"
+
+msgid "Infecting hits while infected still cost {seconds}s; also slows a later infection"
+msgstr "Zarażające trafienia podczas infekcji nadal kosztują {seconds}s; działa też na późniejszą infekcję"
+
+msgid "Health damage, infection and hit penalties still apply. No time limit."
+msgstr "Utrata zdrowia, infekcja i kary za trafienia nadal obowiązują. Bez limitu czasu."
+
+msgid "Only after hits that land; health damage, infection and hit penalties still apply"
+msgstr "Tylko po trafieniach, które się liczą; utrata zdrowia, infekcja i kary za trafienia nadal obowiązują"
+
+msgid "+1s hit immunity\nInfecting hits while infected cost 2s less\n-15% walking speed"
+msgstr "+1s odporności na trafienia\nZarażające trafienia podczas infekcji kosztują o 2s mniej\n-15% szybkości chodu"
+
+msgid "New infection timers are 40% longer\nInfecting hits while infected cost 3s more"
+msgstr "Nowe infekcje trwają o 40% dłużej\nZarażające trafienia podczas infekcji kosztują o 3s więcej"

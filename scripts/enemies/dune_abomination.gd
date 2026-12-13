@@ -46,13 +46,23 @@ extends "res://scripts/enemies/enemy.gd"
 #             marked warning near the player and calls emerge_at().
 #   DEATH     entered once from _on_death(); a long collapse, then freed.
 #
-# HOW IT HURTS (no second damage path)
-# Body contact is judged by the Arena's normal contact poll
-# (is_touching_player + can_infect -> Arena._try_contact_hit ->
-# RunState.register_hit), with the same 2 s immunity, Sand Step protection
-# and cures-first order as any zombie. Slam discs are HazardField hazards,
-# judged by the same poll. This script never calls RunState, never kills the
-# player and never touches the player's movement or camera.
+# HOW IT HURTS (no second damage path; CHANGED CONTRACT, Step 7)
+# Only REAL attacks hurt, each with an EXPLICIT frozen player profile:
+#   CHARGE  the body during the committed sprint (ATTACK + CHARGE pattern),
+#           the pattern's hp_damage / infects / attack_key frozen at the windup
+#           start (abomination_burrowing_charge, saint_mirror_lunge: 40 HP, no
+#           infection), at most ONE accepted hit per charge
+#           (current_player_attack / commit_player_hit, geometry = the polled
+#           ContactArea of the sprinting body)
+#   SLAM / VOLLEY / QUAKE (and the Pursuer's pieces): HazardField hazards with
+#           their own profiles, judged by the same poll
+# The body is HARMLESS while it emerges, approaches, winds up, slams,
+# recovers or burrows (it infected on contact in four states before Step 7);
+# no boss melee was invented. Everything goes through the ONE player judge
+# (CombatController._try_contact_hit -> RunState.apply_player_hit) with the
+# same 2 s immunity, Sand Step protection and cures-first order as any
+# attack. This script never calls RunState and never touches the player's
+# movement or camera.
 #
 # PAUSE / RESULT / RESTART
 # Every timer is advanced from _physics_process (enemy.gd), which stops while
@@ -237,6 +247,11 @@ var _abom_pustule_material: StandardMaterial3D
 var pixel_fx: AbominationPixelFx = null
 # Position at the previous charge step (ACTUAL displacement for the puffs).
 var _trace_from := Vector3.ZERO
+# HOW IT HURTS (Step 7): the frozen context of the current windup, its
+# once-per-charge ledger and a diagnostic counter.
+var _boss_attack: MeleeAttackContext = null
+var _boss_hit_landed := false
+var boss_hits_accepted: int = 0
 
 
 func configure_boss(boss_definition: BossDefinition, stage_value: int) -> void:
@@ -338,6 +353,10 @@ func _make_quake_hazard(sound: StringName) -> HazardDefinition:
 	hazard.cap_priority = 2
 	hazard.activation_sound = sound
 	hazard.ambient_sound = &""
+	# PLAYER HIT PROFILE (Step 7): the tuning's explicit Grave Quake profile.
+	hazard.hp_damage = escalation_tune.quake_hp_damage
+	hazard.infects = escalation_tune.quake_infects
+	hazard.attack_key = escalation_tune.quake_attack_key
 	return hazard
 
 
@@ -365,11 +384,35 @@ func _ready() -> void:
 # --------------------------------------------------------------- queries --
 
 func can_infect() -> bool:
-	# Contact only counts while the boss is fully present (see EMERGE/BURROW).
-	if is_dead:
-		return false
-	return state == BossState.APPROACH or state == BossState.WINDUP \
-		or state == BossState.ATTACK or state == BossState.RECOVERY
+	# Legacy query (CHANGED CONTRACT, Step 7): the body can hit ONLY during a
+	# real CHARGE sprint (see HOW IT HURTS); walking, winding up, slamming,
+	# recovering, emerging and burrowing bodies are harmless.
+	return current_player_attack() != null
+
+
+func current_player_attack() -> MeleeAttackContext:
+	# PLAYER HIT JUDGE question (see HOW IT HURTS): the windup's frozen CHARGE
+	# profile while the sprint itself runs (ATTACK + CHARGE pattern) and this
+	# charge has not landed its one accepted hit; null otherwise.
+	if is_dead or is_queued_for_deletion() or state != BossState.ATTACK or _boss_hit_landed:
+		return null
+	if active_pattern == null or active_pattern.kind != BossAttackPattern.Kind.CHARGE:
+		return null
+	if _boss_attack == null or not _boss_attack.affects_player():
+		return null
+	return _boss_attack
+
+
+func commit_player_hit(hit_attack: MeleeAttackContext) -> void:
+	# The judge ACCEPTED a hit of this charge: no second one from it.
+	if hit_attack != null and hit_attack == _boss_attack:
+		_boss_hit_landed = true
+		boss_hits_accepted += 1
+
+
+func get_boss_attack() -> MeleeAttackContext:
+	# The frozen context of the current / last windup (tests, inspector).
+	return _boss_attack
 
 
 func can_take_damage() -> bool:
@@ -604,6 +647,14 @@ func _start_windup(pattern: BossAttackPattern, to_player: Vector3) -> void:
 	facing = aim_direction
 	charge_travelled = 0.0
 	charge_distance_snapshot = -1.0
+	# HOW IT HURTS (Step 7): ONE frozen context per windup. Only a CHARGE
+	# pattern's body sweep uses it; hazard-based patterns carry their own
+	# profiles in their hazards and leave this context harmless.
+	var sweeps := pattern.kind == BossAttackPattern.Kind.CHARGE
+	_boss_attack = MeleeAttackContext.new(MeleeAttackContext.TEAM_ENEMY, get_instance_id(), windups_started + 1,
+		DamageSource.NONE, pattern.infects and sweeps, false, &"", pattern.attack_key, null,
+		pattern.hp_damage if sweeps else 0.0)
+	_boss_hit_landed = false
 	if pattern.kind == BossAttackPattern.Kind.CHARGE:
 		# End the lane at the wall (see BOUNDED ROOMS).
 		var free_distance := AreaBounds.distance_to_wall(arena_bounds, aim_origin, aim_direction)
@@ -886,7 +937,7 @@ func apply_knockback(direction: Vector3, strength: float) -> void:
 	knockback_ignored += 1
 
 
-func take_hit(damage: float = 1.0, from_bleed: bool = false) -> bool:
+func take_hit(damage: float = 100.0, from_bleed: bool = false) -> bool:
 	# Underground the boss cannot be damaged.
 	if not can_take_damage():
 		return false

@@ -131,8 +131,8 @@ func physics(count: int) -> void:
 		await physics_frame
 
 
-func steps(seconds: float) -> int:
-	return int(ceilf(seconds * float(Engine.physics_ticks_per_second)))
+func steps(duration_seconds: float) -> int:
+	return int(ceilf(duration_seconds * float(Engine.physics_ticks_per_second)))
 
 
 func seconds(value: float) -> void:
@@ -242,6 +242,24 @@ func raw_sum(ids: Array, field: String) -> float:
 	for id: Variant in ids:
 		total += float(MutationState.get_definition(StringName(id)).get(field))
 	return total
+
+
+func number_token_at(text: String, token: String) -> int:
+	# Index of `token` as a WHOLE number in `text`, or -1: the character before
+	# it is no digit / decimal separator, and after it comes neither a digit nor
+	# a separator followed by a digit (so "1260,0", "260,05" or "260,0,5" never
+	# count). Used for the localized decimal-comma damage previews.
+	var at := text.find(token)
+	while at >= 0:
+		var end := at + token.length()
+		var before_ok := at == 0 or not (text[at - 1] in "0123456789.,")
+		var after_ok := end >= text.length() or not (text[end] in "0123456789")
+		if after_ok and end + 1 < text.length() and text[end] in ".," and text[end + 1] in "0123456789":
+			after_ok = false
+		if before_ok and after_ok:
+			return at
+		at = text.find(token, at + 1)
+	return -1
 
 
 func heal_episode_model(state: RunState) -> void:
@@ -555,8 +573,9 @@ func _test_weapon_factors() -> void:
 	var ordinary := AttackPayload.from_stats(gun.get_stats())
 	var hot := ordinary.make_empowered(gun.get_stats())
 	var hot_mult := gun.get_stats().hot_damage_mult
+	# Step 7 scale contract: the Pistol's 1.0 is 100 (near 1.3 -> 130).
 	check(near(hot.near_damage, ordinary.near_damage * hot_mult) and near(hot.far_damage, ordinary.far_damage * hot_mult)
-		and near(ordinary.near_damage, 1.3), "Hot Barrel scales near and far once (x%.1f)" % hot_mult)
+		and near(ordinary.near_damage, 130.0), "Hot Barrel scales near and far once (x%.1f)" % hot_mult)
 	# Heavy Impact: the distance-neutral budget (Arm scales it, Predatory not).
 	var impact_base := UpgradeState.new(shotgun)
 	impact_base.apply(&"stopping_power")
@@ -876,11 +895,15 @@ func _test_presentation_model() -> void:
 		texts[StringName(option.kind)] = lines
 		check((option.lines as Array).size() == (option.tones as Array).size(), "%s: one tone per line" % option.kind)
 	var arm: Array = texts[&"infected_arm"]
-	check(arm.has("Damage per hit (within 3m) 2.6 -> 3.2") and arm.has("Damage per hit (beyond 3m) 1.7 -> 2.3"),
+	# STEP 7 SCALE CONTRACT (reports/Changed-Contracts-DE.md, "Einheit x100"): the
+	# Reaper's 2.0 legacy damage is 200 now; every previewed damage is exactly
+	# the old value x100 (2.6 -> 260.0, 3.2 -> 320.0, 1.7 -> 170.0, 2.3 -> 230.0,
+	# 3.1 -> 310.0), same rows, same rounding rule (1..2 decimals).
+	check(arm.has("Damage per hit (within 3m) 260.0 -> 320.0") and arm.has("Damage per hit (beyond 3m) 170.0 -> 230.0"),
 		"owned Predatory: labelled near/far stacked previews (%s)" % str(arm))
 	var plague: Array = texts[&"plague_core"]
 	check(plague.has("While healthy: -10% attack rate") and plague.has("Now: healthy - infected effects inactive")
-		and plague.has("Damage per hit (while infected, within 3m) 2.6 -> 3.1"),
+		and plague.has("Damage per hit (while infected, within 3m) 260.0 -> 310.0"),
 		"Plague Core: its healthy drawback, the current condition and the infected scenario (%s)" % str(plague))
 	var crystal: Array = texts[&"crystal_veins"]
 	check(crystal.has("Shard pickup radius 1.75m -> 3.75m") and crystal.has("Collected Shard XP bonus +25% -> +35%")
@@ -890,9 +913,19 @@ func _test_presentation_model() -> void:
 	check(decline.has("Owned mutations: 1/3"), "the decline card names the owned count")
 	gl.set_locale_now("de")
 	var german := LocText.render(options[0].lines[2])
-	check(german.contains("2,6") and german.contains("3,2"), "German renders the same frozen preview with a decimal comma (%s)" % german)
+	# STEP 7 SCALE CONTRACT (Changed-Contracts-DE.md, "Fix09"): the same frozen
+	# near preview as the English "260.0 -> 320.0" above. Old legacy-unit
+	# tokens 2,6 / 3,2 -> new absolute damage 260,0 / 320,0 (x100). The decimal
+	# comma must sit INSIDE the damage number (whole-number token, never a
+	# fragment of another number or an unrelated range/time value), the dot
+	# form must be absent, and the order old -> new is kept.
+	var de_old := number_token_at(german, "260,0")
+	var de_new := number_token_at(german, "320,0")
+	check(de_old >= 0 and de_new > de_old and not german.contains("260.0") and not german.contains("320.0"),
+		"German renders the same frozen preview with a decimal comma (%s)" % german)
 	gl.set_locale_now("pl")
-	check(LocText.render(options[0].lines[2]).contains("2,6"), "Polish uses the decimal comma too")
+	var polish := LocText.render(options[0].lines[2])
+	check(number_token_at(polish, "260,0") >= 0 and not polish.contains("260.0"), "Polish uses the decimal comma too")
 	gl.set_locale_now("en")
 	var hud := owning([&"infected_arm", &"plague_core"])
 	check(LocText.render(hud.hud_lines()) == "Mutated 2/3\nInfected Arm\nPlague Core (inactive)", "compact HUD lines")
@@ -1016,15 +1049,19 @@ func _test_gunslinger_hits() -> void:
 	var arena: Node = await new_arena(GUNSLINGER)
 	own_in_arena(arena, [&"predatory_hunger"])
 	var stats: WeaponStats = arena.player.get_stats()
-	check(near(stats.near_damage, 1.3) and near(stats.far_damage, 0.85), "the live pistol stats carry near/far")
+	# STEP 7 SCALE CONTRACT (reports/Changed-Contracts-DE.md, "Einheit x100"):
+	# every absolute damage / health loss below is the legacy value x100
+	# (1.3 -> 130, 0.85 -> 85, 1.0 -> 100, 1.25 -> 125, 2.25 -> 225); the
+	# absolute tolerances are unchanged (relatively 100x stricter).
+	check(near(stats.near_damage, 130.0) and near(stats.far_damage, 85.0), "the live pistol stats carry near/far")
 	var near_tank := spawn(arena, TANK, Vector3(2.0, 0.0, 0.0))
 	var far_tank := spawn(arena, TANK, Vector3(0.0, 0.0, 7.0))
 	await physics(2)
 	fire(arena, Vector3.RIGHT, AttackPayload.from_stats(stats))
 	fire(arena, Vector3.BACK, AttackPayload.from_stats(stats))
 	await physics(steps(0.6))
-	check(near(health_lost(near_tank), 1.3, 0.001) and near(health_lost(far_tank), 0.85, 0.001),
-		"real bullets: 1.3 within 3 m, 0.85 beyond (%.3f / %.3f)" % [health_lost(near_tank), health_lost(far_tank)])
+	check(near(health_lost(near_tank), 130.0, 0.001) and near(health_lost(far_tank), 85.0, 0.001),
+		"real bullets: 130 within 3 m, 85 beyond (%.3f / %.3f)" % [health_lost(near_tank), health_lost(far_tank)])
 	# The origin is fixed when fired: moving next to the target changes nothing.
 	arena.combat.clear_transient_actors(null)
 	await physics(1)
@@ -1034,7 +1071,7 @@ func _test_gunslinger_hits() -> void:
 	var origin: Vector3 = bullet.get("attack_origin")
 	arena.player.global_position = moving_target.global_position - Vector3(1.0, 0.0, 0.0)
 	await physics(steps(0.6))
-	check(near(health_lost(moving_target), 0.85, 0.001) and origin.is_finite(),
+	check(near(health_lost(moving_target), 85.0, 0.001) and origin.is_finite(),
 		"a moving player never re-buckets a projectile (%.3f)" % health_lost(moving_target))
 	arena.player.global_position = origin - Vector3.UP * 0.9
 	await physics(2)
@@ -1047,13 +1084,13 @@ func _test_gunslinger_hits() -> void:
 	await physics(2)
 	fire(arena, Vector3.RIGHT, AttackPayload.from_stats(arena.player.get_stats()))
 	await physics(steps(0.6))
-	check(near(health_lost(first), 1.3, 0.001) and near(health_lost(second), 0.85, 0.001),
+	check(near(health_lost(first), 130.0, 0.001) and near(health_lost(second), 85.0, 0.001),
 		"pierce: the first target near, the pierced one far (%.3f / %.3f)" % [health_lost(first), health_lost(second)])
 	# Plague Core: a bullet in flight keeps its healthy snapshot.
 	var plague_arena: Node = await new_arena(GUNSLINGER)
 	own_in_arena(plague_arena, [&"plague_core"])
 	var healthy: WeaponStats = plague_arena.player.get_stats()
-	check(near(healthy.damage, 1.0) and near(healthy.interval, 0.5), "Plague Core healthy: 1.0 damage, 0.45 / 0.9 = 0.5 s")
+	check(near(healthy.damage, 100.0) and near(healthy.interval, 0.5), "Plague Core healthy: 100 damage, 0.45 / 0.9 = 0.5 s")
 	var target := spawn(plague_arena, TANK, Vector3(12.0, 0.0, 0.0))
 	await physics(2)
 	plague_arena.player.shot_cooldown = 0.3
@@ -1062,14 +1099,14 @@ func _test_gunslinger_hits() -> void:
 	check(plague_arena.run_state.register_hit() == RunState.HIT_INFECTED, "infected while the bullet flies")
 	plague_arena.run_state.immunity_remaining = 1.0e6
 	var infected_stats: WeaponStats = plague_arena.player.get_stats()
-	check(near(infected_stats.damage, 1.25) and near(infected_stats.interval, 0.45) and near(float(plague_arena.player.shot_cooldown), 0.3),
-		"future attacks rebuild at once (1.25, 0.45 s); the running cooldown is untouched")
+	check(near(infected_stats.damage, 125.0) and near(infected_stats.interval, 0.45) and near(float(plague_arena.player.shot_cooldown), 0.3),
+		"future attacks rebuild at once (125, 0.45 s); the running cooldown is untouched")
 	check(near(float(plague_arena.player.get_walk_multiplier()), 1.15), "infected walking +15% at once")
 	await physics(steps(0.6))
-	check(near(health_lost(target), 1.0, 0.001), "the in-flight bullet keeps its healthy 1.0 (%.3f)" % health_lost(target))
+	check(near(health_lost(target), 100.0, 0.001), "the in-flight bullet keeps its healthy 100 (%.3f)" % health_lost(target))
 	fire(plague_arena, Vector3.RIGHT, AttackPayload.from_stats(plague_arena.player.get_stats()))
 	await physics(steps(0.6))
-	check(near(health_lost(target), 2.25, 0.001), "the next bullet deals the infected 1.25")
+	check(near(health_lost(target), 225.0, 0.001), "the next bullet deals the infected 125")
 
 
 func _test_scattergunner_hits() -> void:
@@ -1085,15 +1122,16 @@ func _test_scattergunner_hits() -> void:
 		var payload: AttackPayload = entry[0]
 		if not near(payload.near_damage, stats.damage * 1.3) or not near(payload.far_damage, stats.damage * 0.85):
 			shared = false
-	check(shared and near(stats.near_damage * float(stats.projectile_count), 5.0 * 1.3),
-		"every pellet carries the shared budget's near/far share once (5 x 1.3 = 6.5)")
+	# Step 7 scale contract: the Shotgun budget 5.0 is 500 (x1.3 = 650).
+	check(shared and near(stats.near_damage * float(stats.projectile_count), 500.0 * 1.3),
+		"every pellet carries the shared budget's near/far share once (500 x 1.3 = 650)")
 	arena.combat.clear_transient_actors(null)
 	await physics(1)
 	var close := spawn(arena, TANK, Vector3(2.0, 0.0, 0.0))
 	await physics(2)
 	fire(arena, Vector3.RIGHT, AttackPayload.from_stats(stats))
 	await physics(steps(0.5))
-	check(near(health_lost(close), 1.3, 0.001), "one real pellet within 3 m deals 1.3 (%.3f)" % health_lost(close))
+	check(near(health_lost(close), 130.0, 0.001), "one real pellet within 3 m deals 130 (%.3f)" % health_lost(close))
 	# Heavy Impact: Infected Arm scales the trigger budget once.
 	var impact_arena: Node = await new_arena(SCATTERGUNNER)
 	give(impact_arena, &"stopping_power", 3)
@@ -1107,8 +1145,9 @@ func _test_scattergunner_hits() -> void:
 	impact_arena.player.shot_requested.disconnect(capture)
 	var context: RefCounted = (captured[0][0] as AttackPayload).impact
 	await physics(steps(0.8))
-	check(context != null and near(float(context.get("damage")), 1.3) and near(health_lost(slammed), 1.3, 0.001)
-		and int(source.get("impact_procs_dealt")) == 1, "Heavy Impact 1.0 x 1.3 = 1.3 exactly once (%.3f)" % health_lost(slammed))
+	# Step 7 scale contract: the Heavy Impact budget 1.0 is 100 (x1.3 = 130).
+	check(context != null and near(float(context.get("damage")), 130.0) and near(health_lost(slammed), 130.0, 0.001)
+		and int(source.get("impact_procs_dealt")) == 1, "Heavy Impact 100 x 1.3 = 130 exactly once (%.3f)" % health_lost(slammed))
 
 
 func _test_reaper_hits() -> void:
@@ -1228,26 +1267,29 @@ func preview_fingerprint(arena: Node) -> Array:
 
 func _test_truthful_previews() -> void:
 	gl.set_locale_now("en")
-	# A) Desert Reaper (2.0 per hit, 0.65 s) under Desert Hunter (+25%).
+	# A) Desert Reaper (200 per hit, 0.65 s) under Desert Hunter (+25%).
+	# STEP 7 SCALE CONTRACT (reports/Changed-Contracts-DE.md, "Einheit x100"):
+	# every damage value below is exactly the legacy value x100 (2.0 -> 200,
+	# 2.5 -> 250, 2.6 -> 260, 3.25 -> 325); rates and walk speeds unchanged.
 	var arena: Node = await new_arena(REAPER)
 	var hero: Node = arena.player
 	arena.oasis.apply_blessing(load(DESERT_HUNTER))
-	check(near(float(hero.get_stats().damage), 2.5), "fixture: a real Desert Hunter makes the Reaper's live damage 2.5")
+	check(near(float(hero.get_stats().damage), 250.0), "fixture: a real Desert Hunter makes the Reaper's live damage 250")
 	check(await open_pending(arena, [], [&"infected_arm", &"mutated_legs", &"fevered_body"], 0), "preview offer opens")
 	var menu: Control = arena.mutation.menu
 	var live_stats: WeaponStats = hero.get_stats()
 	var arm_now: WeaponStats = hero.upgrades.build_stats_with_mutations([&"infected_arm"], false, true)
 	var arm_rows := card_rows(menu, &"infected_arm")
-	check(arm_rows.has("Damage per hit 2.5 -> 3.25") and near(arm_now.damage, 3.25)
+	check(arm_rows.has("Damage per hit 250.0 -> 325.0") and near(arm_now.damage, 325.0)
 		and arm_rows.has(row_text(&"damage", null, live_stats.damage, arm_now.damage)),
-		"Arm under Desert Hunter: the unlabelled row is the real current 2.5 -> 3.25 (%s)" % str(arm_rows))
-	check(arm_rows.has(after_bonus("Damage per hit 2.0 -> 2.6")) and not arm_rows.has("Damage per hit 2.0 -> 2.6"),
-		"the permanent 2.0 -> 2.6 appears ONLY as the labelled after-bonus row")
+		"Arm under Desert Hunter: the unlabelled row is the real current 250 -> 325 (%s)" % str(arm_rows))
+	check(arm_rows.has(after_bonus("Damage per hit 200.0 -> 260.0")) and not arm_rows.has("Damage per hit 200.0 -> 260.0"),
+		"the permanent 200 -> 260 appears ONLY as the labelled after-bonus row")
 	check(arm_rows.has("Attack interval 0.65s -> 0.765s") and not has_labelled_row(arm_rows, "Attack interval"),
 		"no rate blessing: one interval row, no labelled duplicate")
 	var fever_now: WeaponStats = hero.upgrades.build_stats_with_mutations([&"fevered_body"], false, true)
 	check(card_rows(menu, &"fevered_body").has(row_text(&"damage", null, live_stats.damage, fever_now.damage))
-		and near(fever_now.damage, 2.5 * 0.85), "Fevered Body: current 2.5 -> %.4f (its cost under the blessing)" % fever_now.damage)
+		and near(fever_now.damage, 250.0 * 0.85), "Fevered Body: current 250 -> %.4f (its cost under the blessing)" % fever_now.damage)
 	var speed := float(hero.movement_speed)
 	var legs_rows := card_rows(menu, &"mutated_legs")
 	check(legs_rows.has(row_text(&"walk", null, hero.get_walk_speed(), speed * 1.25)) and not has_labelled_row(legs_rows, "Walk"),
@@ -1270,8 +1312,8 @@ func _test_truthful_previews() -> void:
 		and legs_rows.has(after_bonus(row_text(&"walk", null, speed, speed * 1.25))),
 		"Swift Sands: current %.2f -> %.2f, permanent only labelled (%s)" % [hero.get_walk_speed(), speed * 1.5, str(legs_rows)])
 	arm_rows = card_rows(menu, &"infected_arm")
-	check(arm_rows.has("Damage per hit 2.0 -> 2.6") and not has_labelled_row(arm_rows, "Damage"),
-		"after Desert Hunter ended the damage row is the plain current 2.0 -> 2.6")
+	check(arm_rows.has("Damage per hit 200.0 -> 260.0") and not has_labelled_row(arm_rows, "Damage"),
+		"after Desert Hunter ended the damage row is the plain current 200 -> 260")
 	# Expiry through the real blessing clock: neutral again, same offer.
 	arena.oasis.advance_blessing(60.0)
 	arena.mutation.refresh_previews()
@@ -1283,12 +1325,12 @@ func _test_truthful_previews() -> void:
 	# Accept under Desert Hunter: the real result equals the shown "after".
 	arena.oasis.apply_blessing(load(DESERT_HUNTER))
 	arena.mutation.refresh_previews()
-	check(card_rows(menu, &"infected_arm").has("Damage per hit 2.5 -> 3.25"), "Desert Hunter again: 2.5 -> 3.25")
+	check(card_rows(menu, &"infected_arm").has("Damage per hit 250.0 -> 325.0"), "Desert Hunter again: 250 -> 325")
 	await seconds(0.45)
 	arena.mutation.choose(1, &"infected_arm")
 	await frames(3)
-	check(arena.run_state.mutations.get_owned() == [&"infected_arm"] and near(float(hero.get_stats().damage), 3.25),
-		"the accepted Arm really deals the previewed 3.25 while Desert Hunter runs (%.4f)" % float(hero.get_stats().damage))
+	check(arena.run_state.mutations.get_owned() == [&"infected_arm"] and near(float(hero.get_stats().damage), 325.0),
+		"the accepted Arm really deals the previewed 325 while Desert Hunter runs (%.4f)" % float(hero.get_stats().damage))
 
 	# B) A REAL Soul Harvest burst (8 scythe kills) and its walking cap.
 	var reaper: Node = await new_arena(REAPER)
@@ -1346,17 +1388,18 @@ func _test_truthful_previews() -> void:
 	var near_scenario := LocText.msg("within {meters}m", {"meters": LocText.number(3.0, 0, 1)})
 	var far_scenario := LocText.msg("beyond {meters}m", {"meters": LocText.number(3.0, 0, 1)})
 	var hunt_arm := card_rows(hunt_menu, &"infected_arm")
-	check(near(owned_now.near_damage, 1.3 * 1.25) and near(with_arm.near_damage, 1.6 * 1.25)
+	# Step 7 scale contract: the Pistol's near 1.3 / 1.6 are 130 / 160.
+	check(near(owned_now.near_damage, 130.0 * 1.25) and near(with_arm.near_damage, 160.0 * 1.25)
 		and hunt_arm.has(row_text(&"damage", near_scenario, owned_now.near_damage, with_arm.near_damage))
 		and hunt_arm.has(row_text(&"damage", far_scenario, owned_now.far_damage, with_arm.far_damage))
-		and hunt_arm.has(after_bonus(row_text(&"damage", near_scenario, 1.3, 1.6))),
+		and hunt_arm.has(after_bonus(row_text(&"damage", near_scenario, 130.0, 160.0))),
 		"owned Predatory: near/far current rows from the live stats, permanent labelled (%s)" % str(hunt_arm))
 	var infected_word := LocText.msg("while infected")
 	var infected_near := LocText.msg("{condition}, {distance}", {"condition": infected_word, "distance": near_scenario})
 	var plague_before: WeaponStats = pistol.upgrades.build_stats_with_mutations([&"predatory_hunger"], true, true)
 	var plague_after: WeaponStats = pistol.upgrades.build_stats_with_mutations([&"predatory_hunger", &"plague_core"], true, true)
 	var plague_rows := card_rows(hunt_menu, &"plague_core")
-	check(near(plague_after.near_damage, 1.55 * 1.25)
+	check(near(plague_after.near_damage, 155.0 * 1.25)
 		and plague_rows.has(row_text(&"damage", infected_near, plague_before.near_damage, plague_after.near_damage))
 		and plague_rows.has(row_text(&"walk", infected_word, pistol.walk_speed_for(1.0), pistol.walk_speed_for(1.15))),
 		"Plague Core: the infected/near scenario with the active blessing and the infected walk (%s)" % str(plague_rows))

@@ -15,13 +15,16 @@ recovery_seconds = 1.8
 cooldown_seconds = 4.0
 max_concurrent = 2
 strike_sound = &"scorpion_sting"
+hp_damage = 20.0
+infects = false
+attack_key = &"scorpion_eruption"
 
 [resource]
 script = ExtResource("1_enemy")
 id = &"burrowing_scorpion"
 display_name = "Burrowing Scorpion"
 movement_speed = 2.4
-max_health = 5
+max_health = 500
 knockback_resistance = 0.3
 radius = 0.6
 height = 1.2

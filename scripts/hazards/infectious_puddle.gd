@@ -8,11 +8,14 @@ extends Node3D
 # HazardField (scripts/hazards/hazard_field.gd) creates, advances, evicts
 # and frees these nodes. The Arena's contact poll asks the field for a
 # hazard under the player and then judges the hit with the SAME code as a
-# zombie bite (Arena._try_contact_hit -> RunState.register_hit), so global
-# hit immunity, Sand Step protection and the cures-before-contact order
-# apply automatically. This node itself never damages anything; it only:
+# zombie bite (CombatController._try_contact_hit -> RunState.apply_player_hit
+# with THIS field's frozen profile), so global hit immunity, Sand Step
+# protection and the cures-before-contact order apply automatically. This
+# node itself never damages anything; it only:
 #   - shows its warning, active and fading looks;
-#   - answers contains_point() (a horizontal circle test) and can_infect();
+#   - answers contains_point() (a horizontal circle test), can_infect() (the
+#     live-field gate) and current_player_attack() (Step 7: its frozen
+#     hp_damage / infects profile, null while harmless);
 #   - ages when the field calls advance(delta) and reports phase changes.
 #
 # PHASES (a tiny state machine, all time is ACTIVE play time)
@@ -83,6 +86,8 @@ const SaintPoolView := preload("res://scripts/presentation/saint_pool_view.gd")
 # phases, eviction, caps and cues are untouched; every other id / kind /
 # style keeps _build_shaped_visual() or its own view.
 const PursuerView := preload("res://scripts/presentation/pursuer_hazard_view.gd")
+# PLAYER HIT PROFILE (Step 7; see current_player_attack).
+const AttackContextScript := preload("res://scripts/combat/attack_context.gd")
 
 var definition: HazardDefinition
 var shape: HazardShape = null
@@ -105,12 +110,19 @@ var _pixel_view: PixelView = null
 var _quake_view: QuakeView = null
 var _saint_pool_view: SaintPoolView = null
 var _pursuer_view: PursuerView = null
+# The frozen PLAYER HIT PROFILE of this field (set in configure()).
+var _attack: AttackContextScript = null
 
 
 func configure(source: HazardDefinition, order: int, hazard_shape: HazardShape = null) -> void:
 	# Call before add_child(). Always works on a sanitized copy.
 	definition = (source if source != null else HazardDefinition.new()).sanitized()
 	spawn_order = order
+	# PLAYER HIT PROFILE (Step 7): frozen ONCE, now, from the sanitized copy
+	# (an ENVIRONMENT attack owned by this node; a harmless definition keeps a
+	# no-op profile that the judge refuses).
+	_attack = AttackContextScript.new(AttackContextScript.TEAM_ENVIRONMENT, get_instance_id(), 0, 0,
+		definition.infects, false, &"", definition.attack_key, null, definition.hp_damage)
 	_fade_seconds = definition.fade_seconds
 	shape = hazard_shape.sanitized() if hazard_shape != null else null
 	if shape != null:
@@ -141,8 +153,23 @@ func is_live() -> bool:
 
 
 func can_infect() -> bool:
-	# The Arena's contact judge asks every infection source this question.
+	# Is this field LIVE (ACTIVE, not evicted, in the tree)? The legacy name of
+	# the "real active field" gate; whether a live field harms is its profile.
 	return phase == Phase.ACTIVE and not evicted and is_inside_tree()
+
+
+func current_player_attack() -> AttackContextScript:
+	# PLAYER HIT JUDGE question (Step 7): the frozen profile while the field is
+	# ACTIVE and the profile does something, else null (harmless). No ledger:
+	# the global immunity alone spaces repeated hits of a field.
+	if not can_infect() or _attack == null or not _attack.affects_player():
+		return null
+	return _attack
+
+
+func get_player_attack() -> AttackContextScript:
+	# The frozen profile in every phase (tests, inspector); never a judge path.
+	return _attack
 
 
 func contains_point(point: Vector3) -> bool:

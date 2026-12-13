@@ -9,13 +9,16 @@ script = ExtResource("2_dive")
 strike_seconds = 0.18
 cooldown_seconds = 3.2
 strike_sound = &"vulture_impact"
+hp_damage = 20.0
+infects = false
+attack_key = &"vulture_dive"
 
 [resource]
 script = ExtResource("1_enemy")
 id = &"carrion_vulture"
 display_name = "Carrion Vulture"
 movement_speed = 4.6
-max_health = 4
+max_health = 400
 radius = 0.5
 height = 1.4
 color = Color(0.3, 0.22, 0.17, 1)

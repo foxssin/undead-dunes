@@ -42,7 +42,8 @@ extends "res://scripts/enemies/dune_abomination.gd"
 # the Arena's one contact poll (immunity, Sand Step / Last Harvest protection,
 # cures-first). This script never calls RunState and never infects directly.
 #
-# PHASE 2 (health <= phase2_health_fraction of max, i.e. 450 of 900)
+# PHASE 2 (health <= phase2_health_fraction of max, i.e. 45000 of 90000 in
+# the Step 7 health unit; the fraction itself is unchanged)
 #   The blade is raised (visual), approach speed becomes 3.8 m/s and the next
 #   attack waits phase2_raise_seconds. A Grave Cleave is then followed by ONE
 #   Death Furrow (combo) whose lane is snapshotted when the cleave's active
@@ -121,12 +122,17 @@ func configure_boss(boss_definition: BossDefinition, stage_value: int) -> void:
 
 func _configure_tuning() -> void:
 	tune = (tuning if tuning != null else PursuerTuning.new()).sanitized()
+	# PLAYER HIT PROFILES (Step 7): each recipe carries its tuning's explicit
+	# profile and a stable attack key (never the display name).
 	cleave_hazard = _make_hazard(CLEAVE_HAZARD_ID, tune.cleave_color, tune.cleave_windup_seconds,
-		tune.cleave_active_seconds, &"pursuer_cleave")
+		tune.cleave_active_seconds, &"pursuer_cleave", tune.cleave_hp_damage, tune.cleave_infects,
+		&"pursuer_grave_cleave")
 	furrow_hazard = _make_hazard(FURROW_HAZARD_ID, tune.furrow_color, tune.furrow_warning_seconds,
-		tune.furrow_active_seconds, &"pursuer_furrow_erupt")
+		tune.furrow_active_seconds, &"pursuer_furrow_erupt", tune.furrow_hp_damage, tune.furrow_infects,
+		&"pursuer_death_furrow")
 	ring_hazard = _make_hazard(RING_HAZARD_ID, tune.ring_color, tune.ring_warning_seconds,
-		tune.ring_active_seconds, &"pursuer_ring_erupt")
+		tune.ring_active_seconds, &"pursuer_ring_erupt", tune.ring_hp_damage, tune.ring_infects,
+		&"pursuer_burial_ring")
 
 
 func _ready() -> void:
@@ -135,8 +141,12 @@ func _ready() -> void:
 	super()
 
 
-static func _make_hazard(id: StringName, color: Color, warning: float, active: float, sound: StringName) -> HazardDefinition:
+static func _make_hazard(id: StringName, color: Color, warning: float, active: float, sound: StringName,
+		hp_damage: float = 0.0, infects: bool = false, key: StringName = &"") -> HazardDefinition:
 	var hazard := HazardDefinition.new()
+	hazard.hp_damage = hp_damage
+	hazard.infects = infects
+	hazard.attack_key = key
 	hazard.id = id
 	# The disc radius is unused by a shaped piece (HazardShape is the area).
 	hazard.radius = 0.5

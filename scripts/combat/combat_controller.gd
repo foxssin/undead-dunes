@@ -9,9 +9,10 @@ extends Node
 #   - projectile creation (Player.shot_requested) with the live-bullet bound
 #   - melee resolution (Player.melee_requested): one sector test per living
 #     enemy per swing, bleed and knockback (same maths as MeleeArc)
-#   - the contact poll and _try_contact_hit(): Sand Step protection, global
-#     immunity via RunState.register_hit(), hazards judged like bites, and the
-#     immediate hit feedback (sound, HUD flash, rumble)
+#   - the contact poll and _try_contact_hit() (the ONE player judge, see
+#     PLAYER HIT JUDGE): Sand Step protection, the explicit frozen attack
+#     profile, global immunity / HP / infection via RunState.apply_player_hit(),
+#     and the immediate hit feedback (sound, HUD flash, rumble)
 #   - hazard requests from enemies (forwarded to HazardField when the flow
 #     accepts same-frame events)
 #   - clearing transient actors for an area swap (no death, no XP, no drops)
@@ -176,31 +177,54 @@ extends Node
 #   emits it before _physics_process; the poll judges every overlap after the
 #   cure pickups of the same step (see Arena SIMULTANEOUS EVENTS).
 #   EXPLICIT ATTACKS (package 4c): _try_contact_hit(source, attack) with a
-#   frozen ENEMY AttackContext (an enemy melee strike) asks neither
-#   source.can_infect() nor source.infects_on_contact(); instead the context
-#   must say infects (false: refused before ANY side effect: no debug guard,
-#   register_hit, cure, infection or feedback), belong to this source, and
+#   frozen ENEMY AttackContext (an enemy melee strike) asks the source for
+#   nothing else; instead the context must carry an effective profile
+#   (affects_player(); a no-op profile is refused before ANY side effect: no
+#   debug guard, model decision, cure, infection or feedback), belong to this source, and
 #   the source must confirm the exact context is still live and OPEN the
 #   offer (begin_melee_judgement -> is_melee_strike_live: context, hit window,
 #   held slot, no accepted hit, live service, not queued for deletion; the
 #   offer is then IN FLIGHT and any reentrant judge call for it is refused).
 #   Everything after that is the SAME judge. ATOMIC ACCEPTANCE: right after
-#   register_hit accepts, the source's combo ledger is marked
+#   the model accepts, the source's combo ledger is marked
 #   (_close_melee_offer -> end_melee_judgement), BEFORE the cure / HUD /
 #   audio / rumble feedback and hit_accepted, so a listener that clears the
 #   immunity and calls judge_melee_hit again gets no second hit from the same
 #   combo. Every refusal after the offer opened (protections, debug guard,
 #   immunity, ended run) closes it without marking anything.
-#   MIGRATED CONTACT: without a context, a source whose infects_on_contact()
-#   answers false (a BOUND Walker / Runner / Tank / Scarab) is refused right
-#   after the Sand Step / Ultimate protection checks (their diagnostics are
-#   unchanged) and before the debug guard, register_hit, cures and feedback
-#   (migrated_contacts_refused): plain contact and judge_contact() on such an
-#   actor are harmless; only its real strike can infect.
-#   LEGACY MIGRATION BOUNDARY: the Bloated, Jackal, Vulture, Scorpion, the
-#   bosses and the hazards keep their contact / strike rules unchanged; only
-#   the four melee profiles moved to explicit attacks. Moving the rest to
-#   attack flags is a separate, still OPEN step (docs/ENEMY_MELEE.md).
+#   (Step 7: the melee strike's frozen profile replaces the old "infects
+#   true or refused" rule; see PLAYER HIT JUDGE.)
+#
+# PLAYER HIT JUDGE (Step 7, the COMPLETED migration; docs/ARCHITECTURE.md
+# "Player health and the hostile hit profile")
+#   Every hostile hit carries an EXPLICIT frozen AttackContext profile
+#   (hp_damage in player HP + infects), frozen when its attack began:
+#     melee strike   handed in by the melee service (judge_melee_hit)
+#     every other    the source's OWN answer, current_player_attack():
+#                    a Jackal CHARGE, a Vulture dive / Scorpion eruption
+#                    STRIKE, a boss CHARGE sweep (Abomination, Saint), a
+#                    hostile ball's claimed one-shot offer (spit / flesh), an
+#                    ACTIVE hazard field (puddle, slam, pulse, pool, quake,
+#                    Pursuer pieces)
+#   A source without that query, without a live attack, or with a profile
+#   that does nothing (0 HP and infects false) is HARMLESS: refused before any
+#   side effect (harmless_contacts_refused; migrated_contacts_refused for a
+#   melee actor). Plain contact with ANY enemy body (idle, walking,
+#   recovering, stunned, dead; never-bound sandbox actors included) never
+#   harms or infects: there is no legacy contact fallback any more.
+#   ORDER: flow, live source, live attack window, geometry (the poll / the
+#   resolver / the pool), Sand Step / Ultimate protection, debug guard, then
+#   ONE model decision RunState.apply_player_hit(hp_damage, infects): global
+#   2 s immunity (covers HP and infection; arrival protection and the Oasis /
+#   identity Ward feed the same immunity), HP damage, lethal priority, then
+#   the legacy infection / Cure rules for an infecting hit only. After an
+#   ACCEPTED decision the attack's ledger is marked (melee combo,
+#   commit_player_hit of a charge / strike / boss sweep) BEFORE feedback,
+#   audio, HUD and hit_accepted, so a reentrant listener can never take a
+#   second hit from the same attack. hp_damage > 0 with infects = false is a
+#   REAL damaging hit (it was refused before Step 7). Hazards have no ledger:
+#   standing in an ACTIVE field may hit again only after the immunity ended
+#   (never once per frame, never a stored late proposal).
 # ---------------------------------------------------------------------------
 
 # An ACCEPTED hit after its own feedback was played. result is a
@@ -239,6 +263,9 @@ const MAX_LIVE_BULLETS := 256
 # Pitch of the hit cue for a hit that shortens a running infection; a new
 # infection uses the normal pitch, so the two are easy to tell apart.
 const WORSENED_HIT_PITCH := 0.8
+# Pitch of the plain impact cue of a damage-only hit (Step 7): the existing
+# enemy_hit sound, lowered, so it never sounds like the infection cue.
+const DAMAGE_HIT_PITCH := 0.62
 
 var flow: RunFlow
 var run_state: RunState
@@ -327,6 +354,12 @@ var enemy_melee: Node = null
 var enemy_melee_judged: int = 0
 var enemy_melee_refused_flag: int = 0
 var migrated_contacts_refused: int = 0
+# PLAYER HIT JUDGE diagnostics (Step 7; tests and the inspector only).
+var harmless_contacts_refused: int = 0
+var accepted_hits: int = 0
+var infecting_hits: int = 0
+var damage_only_hits: int = 0
+var hp_damage_dealt: float = 0.0
 
 
 func _init() -> void:
@@ -836,6 +869,12 @@ func poll_contact_hits() -> void:
 	# An Ultimate protection is judged INSIDE _try_contact_hit (each touching
 	# source is refused and counted there), so the same existing poll covers
 	# contacts and hazards without a second path.
+	# STEP 7: a touching body is offered to the judge exactly as before, but
+	# the judge accepts ONLY an enemy whose REAL attack is live right now (a
+	# frozen current_player_attack(): a Jackal CHARGE, a Vulture / Scorpion
+	# STRIKE, a boss CHARGE sweep); an idle, walking, recovering, stunned or
+	# dead body is refused as harmless (counted) before any side effect, so
+	# plain body contact can never become a hit.
 	for enemy in enemies.get_children():
 		if enemy.has_method("is_touching_player") and enemy.is_touching_player():
 			if _try_contact_hit(enemy):
@@ -856,20 +895,22 @@ func _on_player_touched(enemy: Node3D) -> void:
 
 
 func _try_contact_hit(source: Node3D, attack: AttackContext = null) -> bool:
-	# Returns true when the contact was ACCEPTED as a hit. `source` is any
-	# infection source: a zombie or a ground hazard. Both answer can_infect();
-	# a dead zombie or an inactive puddle is ignored without touching immunity.
-	# `attack` (package 4c): an EXPLICIT enemy attack's frozen context (see
-	# CONTACT HITS, EXPLICIT ATTACKS); null = the legacy contact path.
+	# THE ONE PLAYER JUDGE (see PLAYER HIT JUDGE). Returns true when the hit
+	# was ACCEPTED. `source` is the attacking enemy, a hostile ball or a ground
+	# hazard. `attack` (package 4c): an enemy melee strike's frozen context
+	# handed in by the melee service; null = the source answers its OWN live
+	# attack through current_player_attack() (no answer = harmless contact).
 	if not flow.is_playing():
 		return false
 	if source == null or not is_instance_valid(source):
 		return false
-	if attack != null:
-		# Explicit attack: its own flags and live gate replace can_infect().
+	var melee_offer := attack != null
+	if melee_offer:
+		# Explicit melee strike: its frozen profile and live gate.
 		if not attack.frozen or not attack.is_enemy() or attack.source_id != source.get_instance_id():
 			return false
-		if not attack.infects:
+		if not attack.affects_player():
+			# A profile that does nothing (0 HP, infects false): no hit.
 			enemy_melee_refused_flag += 1
 			return false
 		# OPEN THE OFFER: the source's live gate (is_melee_strike_live inside
@@ -880,49 +921,83 @@ func _try_contact_hit(source: Node3D, attack: AttackContext = null) -> bool:
 		if source.is_queued_for_deletion() or not source.has_method(&"begin_melee_judgement") \
 				or not bool(source.call(&"begin_melee_judgement", attack)):
 			return false
-	elif source.has_method("can_infect"):
-		if not source.can_infect():
+	else:
+		attack = _source_attack(source)
+		if attack == null:
 			return false
-	elif source.is_dead:
-		return false
+	var offer := attack if melee_offer else null
 	if player.is_contact_protected():
 		# Postponed, not forgiven: the poll re-checks after protection ends.
 		protected_contacts += 1
-		_close_melee_offer(attack, false)
+		_close_melee_offer(offer, false)
 		return false
 	if _ultimate_protected():
 		# Ultimate-owned immunity (Last Harvest): refused before any immunity,
 		# cure, infection, Ward or result side effect; postponed like Sand Step.
 		ultimate_protected_contacts += 1
-		_close_melee_offer(attack, false)
-		return false
-	if attack == null and source.has_method(&"infects_on_contact") and not bool(source.call(&"infects_on_contact")):
-		# ENEMY MELEE migration (4c): a migrated melee actor's plain contact
-		# never infects (only its explicit strike does). Refused before the
-		# debug guard, immunity, cures, infection, Ward and feedback.
-		migrated_contacts_refused += 1
+		_close_melee_offer(offer, false)
 		return false
 	if debug_guard != null:
 		if debug_guard.suppress_contact():
-			_close_melee_offer(attack, false)
+			_close_melee_offer(offer, false)
 			return false
-		debug_guard.guard_hit()
-	var result := run_state.register_hit()
+		debug_guard.guard_hit(attack.hp_damage)
+	# ONE atomic model decision: global immunity, HP, infection, Cures, the
+	# lethal priority (RunState.apply_player_hit). Nothing below can revert it.
+	var result := run_state.apply_player_hit(attack.hp_damage, attack.infects)
 	if result == RunState.HIT_IMMUNE:
 		immune_contacts += 1
-		_close_melee_offer(attack, false)
+		_close_melee_offer(offer, false)
 		return false
-	if result == RunState.HIT_ENDED:
-		_close_melee_offer(attack, false)
+	if result == RunState.HIT_ENDED or result == RunState.HIT_NONE:
+		_close_melee_offer(offer, false)
 		return false
-	# ACCEPTED. An explicit strike's combo ledger is marked NOW, before the
-	# feedback and the hit_accepted signal below (whose listeners may clear
-	# the immunity and call this judge again): one accepted hit per combo.
-	_close_melee_offer(attack, true)
+	# ACCEPTED. The attack's ledger is marked NOW, before the feedback and the
+	# hit_accepted signal below (whose listeners may clear the immunity and
+	# call this judge again): one accepted hit per melee combo, per charge,
+	# per dive / eruption strike and per boss charge; a ball's one-shot offer
+	# was already claimed by its current_player_attack().
+	if melee_offer:
+		_close_melee_offer(attack, true)
+	elif source.has_method(&"commit_player_hit"):
+		source.call(&"commit_player_hit", attack)
+	accepted_hits += 1
+	hp_damage_dealt += maxf(0.0, attack.hp_damage)
+	if attack.infects:
+		infecting_hits += 1
+	elif attack.hp_damage > 0.0:
+		damage_only_hits += 1
 	if source.is_in_group(&"hazards"):
 		hazard_hits += 1
-	# Rumble mirrors the hit severity; GameInput scales it by the player's
-	# intensity level, skips it while disabled and stops it under every menu.
+	_play_hit_feedback(result)
+	hit_accepted.emit(result, source)
+	return true
+
+
+func _source_attack(source: Node3D) -> AttackContext:
+	# The source's OWN live, frozen attack (see PLAYER HIT JUDGE), or null for
+	# a harmless contact. No profile is ever invented: a source without the
+	# query, without a live attack or with a no-op profile is harmless.
+	if source.is_queued_for_deletion() or not source.has_method(&"current_player_attack"):
+		harmless_contacts_refused += 1
+		return null
+	var answer: Variant = source.call(&"current_player_attack")
+	var context: AttackContext = answer as AttackContext if answer is AttackContext else null
+	if context == null or not context.frozen or not context.affects_player():
+		harmless_contacts_refused += 1
+		if source.has_method(&"uses_melee_attacks") and bool(source.call(&"uses_melee_attacks")):
+			# The 4c diagnostic: a melee actor's plain body contact is harmless.
+			migrated_contacts_refused += 1
+		return null
+	return context
+
+
+func _play_hit_feedback(result: StringName) -> void:
+	# Immediate feedback of an ACCEPTED hit. Rumble mirrors the severity;
+	# GameInput scales it by the player's intensity level, skips it while
+	# disabled and stops it under every menu. A damage-only hit is told apart
+	# from an infection: the plain impact cue (enemy_hit, lowered) and the red
+	# damage flash instead of the infection cue and its green flash.
 	if result == RunState.HIT_CURED:
 		# The bite still lands (sound and flash), but the carried cure removes
 		# the infection at once: heal cue and green flash.
@@ -941,8 +1016,13 @@ func _try_contact_hit(source: Node3D, attack: AttackContext = null) -> bool:
 	elif result == RunState.HIT_FATAL:
 		GameAudio.play_sfx(&"infection_hit", WORSENED_HIT_PITCH)
 		hud.flash(&"hit")
-	hit_accepted.emit(result, source)
-	return true
+	elif result == RunState.HIT_DAMAGED:
+		GameAudio.play_sfx(&"enemy_hit", DAMAGE_HIT_PITCH)
+		hud.flash(&"damage")
+		GameInput.rumble(0.45, 0.6, 0.2)
+	elif result == RunState.HIT_KILLED:
+		GameAudio.play_sfx(&"enemy_hit", DAMAGE_HIT_PITCH)
+		hud.flash(&"damage")
 
 
 func _close_melee_offer(attack: AttackContext, accepted: bool) -> void:
@@ -966,8 +1046,8 @@ func _ultimate_protected() -> bool:
 
 func judge_contact(source: Node3D) -> bool:
 	# Tests/fixtures: the SAME production judge a polled contact or hazard
-	# reaches (no shortcut, no extra rule). A migrated melee actor without a
-	# real strike is refused here exactly like in the poll (can_infect).
+	# reaches (no shortcut, no extra rule). A body without a live attack is
+	# refused here exactly like in the poll (current_player_attack).
 	return _try_contact_hit(source)
 
 
@@ -995,8 +1075,8 @@ func judge_melee_hit(source: Node3D, attack: AttackContext) -> bool:
 func judge_hostile_hit(source: Node3D) -> bool:
 	# HostileProjectiles: ONE spit physically touched the player (the spit is
 	# already consumed). The SAME judge as a bite or a hazard: Sand Step and
-	# Ultimate protections, immunity, cures first, infection / worsening /
-	# fatal result. No second infection pipeline exists.
+	# Ultimate protections, immunity, the ball's frozen profile (HP damage,
+	# infection, cures first), lethal / fatal result. No second pipeline.
 	hostile_judged += 1
 	return _try_contact_hit(source)
 
@@ -1004,9 +1084,10 @@ func judge_hostile_hit(source: Node3D) -> bool:
 func judge_flesh_hit(source: Node3D) -> bool:
 	# The flesh pool: ONE flesh ball physically touched the player (already
 	# consumed by the pool). The SAME judge with the BALL as the source: its
-	# can_infect() answers its frozen context's EXPLICIT infects flag, so a
-	# false flag is refused before the debug guard, register_hit, cures and
-	# feedback. No second register_hit path, no player proc, no reward.
+	# current_player_attack() claims the flight's one offer and answers its
+	# frozen profile (walker.tres: 10 HP + infects), so a no-op profile is
+	# refused before the debug guard, the model, cures and feedback. No
+	# second hit path, no player proc, no reward.
 	flesh_judged += 1
 	return _try_contact_hit(source)
 
@@ -1130,4 +1211,6 @@ func snapshot() -> Dictionary:
 		"flesh_hostile": (flesh_hostile.call(&"snapshot") as Dictionary) if flesh_hostile != null else {},
 		"enemy_melee_judged": enemy_melee_judged, "enemy_melee_refused_flag": enemy_melee_refused_flag,
 		"migrated_contacts_refused": migrated_contacts_refused,
+		"harmless_contacts_refused": harmless_contacts_refused, "accepted_hits": accepted_hits,
+		"infecting_hits": infecting_hits, "damage_only_hits": damage_only_hits, "hp_damage_dealt": hp_damage_dealt,
 		"enemy_melee": (enemy_melee.call(&"snapshot") as Dictionary) if enemy_melee != null else {}}

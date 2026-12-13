@@ -21,8 +21,11 @@ extends Resource
 #   ATTACK    CHARGE: straight along the snapshot at charge_speed until
 #                     charge_distance is covered (the final step is shortened),
 #                     a body is hit or a safety time runs out. The hurt is the
-#                     boss body itself, judged by the arena's normal contact
-#                     poll (Arena._try_contact_hit -> RunState.register_hit).
+#                     boss body itself DURING THIS SPRINT ONLY, judged by the
+#                     run's ONE player judge with this pattern's explicit
+#                     profile (Step 7: hp_damage / infects / attack_key below,
+#                     frozen at the windup start; at most ONE accepted hit per
+#                     charge). The boss body is harmless in every other state.
 #             SLAM:   the windup requested one centre hazard (slam_hazard) and
 #                     pulse_count ring hazards (pulse_hazard) through the
 #                     existing HazardField; their own WARNING phase IS the
@@ -98,6 +101,13 @@ enum Kind { CHARGE, SLAM, VOLLEY, CLEAVE, FURROW, RING, QUAKE }
 @export_group("Charge")
 @export var charge_speed: float = 11.0
 @export var charge_distance: float = 12.0
+# PLAYER HIT PROFILE of the CHARGE body sweep (Step 7). Harmless by default;
+# shipped: abomination_burrowing_charge and saint_mirror_lunge, 40 HP each,
+# neither infecting. Hazard-based kinds (SLAM, VOLLEY, QUAKE, CLEAVE, FURROW,
+# RING) ignore these: their hazards carry their own explicit profile.
+@export_range(0.0, 100.0) var hp_damage: float = 0.0
+@export var infects: bool = false
+@export var attack_key: StringName = &""
 
 @export_group("Slam")
 # Centre disc around the boss's position at the start of the windup.
@@ -148,6 +158,10 @@ func sanitized() -> BossAttackPattern:
 	copy.cooldown_seconds = _finite_clamp(cooldown_seconds, 0.5, 30.0, 2.0)
 	copy.charge_speed = _finite_clamp(charge_speed, 1.0, HARD_MAX_CHARGE_SPEED, 11.0)
 	copy.charge_distance = _finite_clamp(charge_distance, 1.0, HARD_MAX_CHARGE_DISTANCE, 12.0)
+	# PLAYER HIT PROFILE: an invalid value deals nothing (never a default hit).
+	copy.hp_damage = _finite_clamp(hp_damage, 0.0, 100.0, 0.0)
+	copy.infects = infects
+	copy.attack_key = attack_key
 	copy.pulse_count = clampi(pulse_count, 0, HARD_MAX_PULSES)
 	copy.pulse_ring_radius = _finite_clamp(pulse_ring_radius, 1.0, 12.0, 5.5)
 	copy.attack_seconds = _finite_clamp(attack_seconds, 0.2, 4.0, 1.1)

@@ -164,12 +164,15 @@ func _test_rules() -> void:
 	for rank in range(4):
 		check(Rules.flight_distance(rank) / Rules.PROJECTILE_SPEED <= Rules.lifetime(rank) + 0.000001,
 			"rank %d: the flight distance is reachable within the lifetime (consistent TTL)" % rank)
-	check(Rules.damage(0) == 0.5 and Rules.damage(1) == 0.5 and Rules.damage(2) == 0.5 and Rules.damage(3) == 0.25,
-		"damage per shot 0.5 / 0.5 / 0.5 / 0.25")
+	# STEP 7 SCALE CONTRACT (reports/Changed-Contracts-DE.md, "Einheit x100"):
+	# 0.5 / 0.25 per shot are 50 / 25 in the x100 enemy-health unit (the same
+	# two shots per base Walker); every other number is unchanged.
+	check(Rules.damage(0) == 50.0 and Rules.damage(1) == 50.0 and Rules.damage(2) == 50.0 and Rules.damage(3) == 25.0,
+		"damage per shot 50 / 50 / 50 / 25")
 	check(Rules.shots_per_tick(0) == 1 and Rules.shots_per_tick(2) == 1 and Rules.shots_per_tick(3) == 2,
 		"one shot per tick, two at rank III")
 	for rank in range(4):
-		check(is_equal_approx(Rules.damage_per_tick(rank), 0.5), "rank %d: 0.5 damage per tick (no hidden jump)" % rank)
+		check(is_equal_approx(Rules.damage_per_tick(rank), 50.0), "rank %d: 50 damage per tick (no hidden jump)" % rank)
 	check(Rules.clamp_rank(-3) == 0 and Rules.clamp_rank(9) == 3 and Rules.damage(99) == Rules.damage(3)
 		and Rules.interval(-1) == 0.8, "ranks clamp; out-of-range ranks never invent values")
 	check(Rules.MAX_PROJECTILES == 16 and Rules.CANDIDATE_BUDGET <= 64 and Rules.LOS_RAY_BUDGET <= 12
@@ -190,7 +193,7 @@ func _test_rules() -> void:
 	check(Rules.reaches(Vector3.ZERO, Vector3(8.8, 0.0, 0.0), 0.45, 1), "rank I reaches 8.5 m of flight")
 	var effect := Rules.rank_effect(3)
 	check(int(effect.revolvers) == 2 and float(effect["range"]) == 8.5 and float(effect.interval) == 0.65
-		and int(effect.shots) == 2 and float(effect.damage) == 0.25 and is_equal_approx(float(effect.damage_per_tick), 0.5),
+		and int(effect.shots) == 2 and float(effect.damage) == 25.0 and is_equal_approx(float(effect.damage_per_tick), 50.0),
 		"rank_effect(3) states the exact cumulative numbers")
 	check(Rules.SHOT_SFX == &"sentinel_shot" and Rules.AIM_HOLD > 0.0 and Rules.SEARCH_RETRY > 0.0, "one shot cue id; aim hold; retry")
 
@@ -281,7 +284,7 @@ func _test_presentation() -> void:
 	state.apply(CARD)
 	var third := UpgradePresentation.describe(state, CARD)
 	check(String(_row(third, &"sentinel_shots").text) == "Shots per tick: 1 -> 2, one from each revolver", "rank III shots text")
-	check(String(_row(third, &"sentinel_damage").text) == "Damage per shot: 0.5 -> 0.25", "rank III damage text 0.5 -> 0.25")
+	check(String(_row(third, &"sentinel_damage").text) == "Damage per shot: 50 -> 25", "rank III damage text 50 -> 25")
 	check(_row_keys(third).has(&"sentinel_targets"), "rank III: same total, prefers different targets")
 	state.apply(CARD)
 	check(String(UpgradePresentation.describe(state, CARD).rank) == "MAX", "a maxed card says MAX")
@@ -293,15 +296,15 @@ func _test_presentation() -> void:
 	var modal_script := load(SKILL_TREE_MODAL_PATH) as GDScript
 	check(modal_script != null, "the Skill Tree modal script loads at runtime")
 	var detail := String(modal_script.call("sentinel_numbers_text")) if modal_script != null else ""
-	check(detail.contains("1.1") and detail.contains("0.8") and detail.contains("7") and detail.contains("0.5") and detail.contains("3"),
-		"the Skill Tree detail names 1.1 m, 0.8 s, 7 m, 0.5 and 3 ranks: %s" % detail)
+	check(detail.contains("1.1") and detail.contains("0.8") and detail.contains("7") and detail.contains("50.0 damage") and detail.contains("3"),
+		"the Skill Tree detail names 1.1 m, 0.8 s, 7 m, 50.0 damage (Step 7 unit) and 3 ranks: %s" % detail)
 	root.get_node("GameLocale").call("set_locale_now", "de")
 	var german := String(modal_script.call("sentinel_numbers_text")) if modal_script != null else ""
 	check(german.contains("1,1") and german.contains("0,8") and not german.contains("{"), "German detail uses decimal commas: %s" % german)
 	check(String(UpgradePresentation.describe(state, CARD).title) == "WÄCHTERREVOLVER", "German card title")
 	root.get_node("GameLocale").call("set_locale_now", "pl")
 	var polish := String(modal_script.call("sentinel_numbers_text")) if modal_script != null else ""
-	check(polish.contains("1,1") and polish.contains("0,8") and polish.contains("0,5") and not polish.contains("{"),
+	check(polish.contains("1,1") and polish.contains("0,8") and polish.contains("50,0") and not polish.contains("{"),
 		"Polish detail uses decimal commas: %s" % polish)
 	check(String(PassiveCatalog.display_name(Rules.ID)) == "Sentinel Revolvers"
 		and LocText.translate(PassiveCatalog.display_name(Rules.ID)) == "Rewolwery Wartownika", "Polish passive name")

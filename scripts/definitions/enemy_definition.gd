@@ -44,9 +44,13 @@ extends Resource
 @export var is_boss: bool = false
 # World units per second while chasing the player.
 @export var movement_speed: float = 2.0
-# Number of damage points before death; 1 means any hit kills. Damage is a
-# float, so 3 health can take 1.5 + 1.5 from upgraded hits.
-@export var max_health: int = 1
+# Health points before death, in the Step 7 unit (scripts/combat/
+# health_scale.gd: x100 of the legacy points): a base Walker has 100, so any
+# base weapon hit (100) kills it; a 300-health Scarab can take 150 + 150 from
+# upgraded hits. Damage is a float. Shipped: Walker / Runner 100, Jackal 200,
+# Scarab 300, Vulture 400, Bloated / Scorpion 500, Tank 600, Saint 15000,
+# Dune Abomination 18000, Gravebound Pursuer 90000.
+@export var max_health: int = 100
 # Fraction of knockback ignored (0 = full push, 0.6 = keeps 40%). The
 # shipped Walker/Runner/Tank keep 0 so the existing saber push is unchanged.
 # Boss definitions can use a high value (the Dune Abomination uses 0.85),

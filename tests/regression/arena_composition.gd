@@ -171,10 +171,13 @@ func _test_composition() -> void:
 	# 14 -> 15).
 	# Coin Rewards: the CoinDropController (physical Coin pickups), composed
 	# right after the Resonance Gland controller (intentional change 15 -> 16).
-	check(controllers != null and controllers.get_child_count() == 16, "sixteen controllers composed under one Controllers node")
+	# STEP 7 (reports/Changed-Contracts-DE.md, "Komposition"): the
+	# MedkitDropController (physical bandage kits), composed right after the
+	# Coins (intentional change 16 -> 17).
+	check(controllers != null and controllers.get_child_count() == 17, "seventeen controllers composed under one Controllers node")
 	var modules: Array = [arena.combat, arena.ultimates, arena.passives, arena.cures, arena.shards, arena.resonance, arena.coins,
-		arena.level_ups, arena.mutation, arena.optional_boss, arena.hunter_boss, arena.discovery, arena.oasis, arena.travel,
-		arena.reward_reveal, arena.reward_chests]
+		arena.medkits, arena.level_ups, arena.mutation, arena.optional_boss, arena.hunter_boss, arena.discovery, arena.oasis,
+		arena.travel, arena.reward_reveal, arena.reward_chests]
 	for module in modules:
 		check(is_instance_valid(module) and module.get_parent() == controllers, "controller %s is owned by Controllers" % module.name)
 		check(module.flow == arena.flow, "%s reads the single RunFlow" % module.name)

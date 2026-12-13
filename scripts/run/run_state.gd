@@ -24,11 +24,52 @@ extends RefCounted
 # methods in any order. Area travel retains this same live model; snapshots
 # support inspection/validation and possible future persistence instead.
 #
+# PLAYER VITALITY (Step 7, docs/ARCHITECTURE.md "Player health and the
+# hostile hit profile")
+# Every character starts a run at rules.player_max_hp (100) HP. HP and the
+# infection are TWO separate dimensions of the ONE accepted hit:
+#   apply_player_hit(hp_damage, infects)   the ONLY runtime entry. One atomic
+#       decision per accepted hit, in this order (nothing is changed when the
+#       hit is refused, so there is never a partial hit):
+#         1. ended run -> HIT_ENDED; a no-op profile (0 HP, infects false) ->
+#            HIT_NONE; running global immunity -> HIT_IMMUNE (counted)
+#         2. ACCEPTED: hits_taken, the ONE global immunity (get_hit_immunity,
+#            the same ACCEPTED-HIT IMMUNITY ORDER as before) for HP AND
+#            infection together
+#         3. HP damage (through the Step 8 mitigation hook, identity today).
+#            HP <= 0 -> HIT_KILLED: the run is lost by HEALTH. A lethal hit
+#            consumes no carried Cure, starts no infection / episode and
+#            applies no hit penalty (HP death is the unambiguous cause, even
+#            when the infection penalty would also have been fatal)
+#         4. infects false -> HIT_DAMAGED (the infection, its timer, episode
+#            and the carried Cures are untouched)
+#         5. infects true -> exactly the legacy infection rules below
+#            (HIT_CURED / HIT_INFECTED / HIT_WORSENED / HIT_FATAL)
+#   heal_hp(amount)   physical medkits and the Oasis "Mend Wounds" card:
+#       +amount capped at max_hp, returns the HP really gained (0 at full HP,
+#       after the result or at 0 HP: healing never revives). It never touches
+#       the infection, the Cures or the immunity.
+#   There is NO passive regeneration anywhere.
+# LEGACY register_hit() is kept ONLY as a pure-model / fixture compatibility
+# helper: it is apply_player_hit(0.0, true), i.e. exactly the old infection
+# rule with no HP damage. No runtime contact path calls it (CombatController
+# judges every hit through apply_player_hit with an explicit frozen profile).
+# STEP 8 HOOKS (prepared, not implemented): _mitigate_hp_damage() is the one
+# place armour will reduce an accepted hit's HP damage (exactly once, after
+# immunity, before the lethal check); max_hp is read from the rules today and
+# is where a per-character vitality will be bound; the medkit roll chance is
+# read from the rules (a luck stat would scale it there).
+#
 # RESULT CODES
 # Infection and pickup methods return StringName outcome codes for sound/HUD
 # feedback. XP helpers instead report level counts or the awarded bonus XP.
-#   register_hit()   HIT_IMMUNE    ignored: inside the post-hit immunity
-#                    HIT_ENDED     ignored: the infection already ran out
+#   apply_player_hit() / register_hit()
+#                    HIT_NONE      ignored: the profile does nothing (0 HP and
+#                                  no infection); nothing changes
+#                    HIT_IMMUNE    ignored: inside the post-hit immunity
+#                    HIT_ENDED     ignored: the run is already lost
+#                    HIT_DAMAGED   HP damage only (a non-infecting attack)
+#                    HIT_KILLED    the HP damage emptied the health (defeat)
 #                    HIT_CURED     a carried cure was used up automatically
 #                    HIT_INFECTED  a new infection countdown started
 #                    HIT_WORSENED  the running countdown lost penalty seconds
@@ -45,6 +86,8 @@ extends RefCounted
 #   - infected implies cures == 0 (a carried cure is used at once; a cure
 #     picked up while infected heals instead of being stored)
 #   - once expired, nothing changes any more (terminal, like RESULT)
+#   - 0 <= hp <= max_hp; hp > 0 while not expired; hp == 0 exactly for a
+#     DEFEAT_HEALTH loss (Step 7)
 #   - level >= 1, 0 <= xp < xp_required(level), pending_level_ups >= 0
 #   - once an infection has started, minimum_infection_seconds <=
 #     infection_duration <= get_max_infection_duration() (infection_seconds
@@ -74,12 +117,36 @@ extends RefCounted
 #     the owned offsets): 5 - 2 (Scar Armour) + 3 (Unstable Metabolism) = 6.
 # ---------------------------------------------------------------------------
 
+const HIT_NONE := &"none"
 const HIT_IMMUNE := &"immune"
 const HIT_ENDED := &"ended"
+const HIT_DAMAGED := &"damaged"
+const HIT_KILLED := &"killed"
 const HIT_CURED := &"cured"
 const HIT_INFECTED := &"infected"
 const HIT_WORSENED := &"worsened"
 const HIT_FATAL := &"fatal"
+
+# Why the run was lost (defeat_reason; empty while alive). HEALTH is the
+# Step 7 HP death; INFECTION the countdown running out; HIT the legacy
+# "a further infecting hit's penalty emptied the countdown".
+const DEFEAT_NONE := &""
+const DEFEAT_HEALTH := &"health"
+const DEFEAT_INFECTION := &"infection"
+const DEFEAT_HIT := &"hit"
+# PLAYER HP DEATH BOUNDARY: the player dies at ACTUAL zero HP (hp <= 0.0;
+# damage clamps at 0.0, so an exactly lethal hit lands on 0.0). Any positive
+# remainder, however small (e.g. 0.0001 HP), is alive. This is deliberately
+# NOT the enemy rule (Enemy.DEATH_EPSILON = legacy 0.001 x 100), which keeps
+# the legacy hit-count parity of the x100 scale and is unrelated.
+# FULL_HP_EPSILON is only the "already at full health" tolerance of heals
+# (needs_healing): a float remainder below it is no reason to spend a medkit
+# or offer Mend Wounds. It never decides life or death.
+const FULL_HP_EPSILON := 0.0001
+# Upper bound of ONE hit's HP damage and ONE heal (data safety; the approved
+# profiles are 10..40 HP, the heals 25 HP).
+const MAX_HIT_HP_DAMAGE := 1000.0
+const MAX_HEAL_HP := 1000.0
 
 const TICK_NONE := &""
 const TICK_EXPIRED := &"expired"
@@ -89,7 +156,16 @@ const PICKUP_STORED := &"stored"
 const PICKUP_FULL := &"full"
 const PICKUP_ENDED := &"ended"
 
-# Snapshot version 7 (package 2b) adds "meta_supplies" (the run's frozen
+# Snapshot version 8 (Step 7) adds the player VITALITY: "hp", "max_hp"
+# (informational: the live maximum always comes from the rules and is never
+# raised by a snapshot), "hp_damage_taken", "hp_healed", "hp_heals" and
+# "defeat_reason". MIGRATION: a valid snapshot of versions 1..7 has no HP and
+# restores HEALTHY at the full live max_hp (an old lost run stays lost, with
+# the infection as its reason). A version-8 "hp" that is not a finite number
+# REJECTS the whole restore (nothing changes, like an unsupported nested
+# format); a finite value above the maximum is CLAMPED; a live (not expired)
+# state with 0 HP is contradictory and is rejected too.
+# Version 7 (package 2b) adds "meta_supplies" (the run's frozen
 # shared Cure policy, informational: see SHARED SUPPLIES) and ignores the
 # retired "cistern_cure_slot_unlocked" flag of versions 5/6.
 # Version 6 added the per-choice provenance queue ("choice_queue",
@@ -101,7 +177,7 @@ const PICKUP_ENDED := &"ended"
 # "mutation" block carries its OWN version (MutationState.SNAPSHOT_VERSION 2:
 # the pool); a version-1 block (one decision) is adapted by MutationState.
 # The nested "insight" block is version 1 (adapted) or 2 (with the quest).
-const SNAPSHOT_VERSION := 7
+const SNAPSHOT_VERSION := 8
 
 # SHARED SUPPLIES (package 2b, docs/SHARED_PROGRESSION.md)
 # bind_meta_supplies(capacity, starting) is called ONCE by the Arena at run
@@ -184,6 +260,20 @@ var mutations := MutationState.new()
 # Persistent perception/ledger within this run, not a second death timer.
 var insight := InsightState.new()
 
+# ----------------------------------------------------------------- vitality
+# See PLAYER VITALITY. max_hp comes from the sanitized rules (identical for
+# every character in Step 7); hp is this run's own state: Restart / Title
+# build a new RunState (full HP), travel / pause / choices keep this object.
+var max_hp: float = 100.0
+var hp: float = 100.0
+# Why the run was lost (DEFEAT_*); DEFEAT_NONE while it is alive.
+var defeat_reason: StringName = DEFEAT_NONE
+# Statistics (never read by gameplay rules).
+var hp_damage_taken: float = 0.0
+var hp_healed: float = 0.0
+var hp_heals: int = 0
+var damage_hits: int = 0
+
 # ---------------------------------------------------------------- infection
 var infected := false
 # Seconds of active play left before the infection ends the run.
@@ -255,12 +345,34 @@ var cures_traded: int = 0
 func _init(source_rules: RunRules = null) -> void:
 	# Always work on a sanitized copy (see RunRules.sanitized()).
 	rules = (source_rules if source_rules != null else RunRules.new()).sanitized()
+	# A new run starts healthy at the full maximum (see PLAYER VITALITY).
+	max_hp = rules.player_max_hp
+	hp = max_hp
 
 
 # ------------------------------------------------------------------ queries --
 
 func is_infected() -> bool:
 	return infected and not expired
+
+
+func is_alive() -> bool:
+	# Not lost (by health or infection) and above zero HP.
+	return not expired and hp > 0.0
+
+
+func needs_healing() -> bool:
+	# A heal would gain something NOW (medkit pickup / Mend Wounds card). Never
+	# true at 0 HP or after the result: healing cannot revive.
+	return is_alive() and hp < max_hp - FULL_HP_EPSILON
+
+
+func get_hp_ratio() -> float:
+	return clampf(hp / maxf(max_hp, 0.001), 0.0, 1.0)
+
+
+func is_health_defeat() -> bool:
+	return expired and defeat_reason == DEFEAT_HEALTH
 
 
 func is_immune() -> bool:
@@ -394,21 +506,70 @@ func get_warning_level() -> int:
 # ------------------------------------------------------- infection actions --
 
 func register_hit() -> StringName:
-	# One zombie contact that reached the player (the Arena has already
-	# rejected contacts during Sand Step protection). See RESULT CODES.
+	# LEGACY PURE-MODEL HELPER (see PLAYER VITALITY): an infecting hit with no
+	# HP damage, i.e. exactly the pre-Step-7 infection rule. Kept for fixtures
+	# and model tests only; no runtime contact path calls it.
+	return apply_player_hit(0.0, true)
+
+
+static func sanitized_hp_damage(value: float) -> float:
+	# A hit's HP damage as used by the model: finite, 0..MAX_HIT_HP_DAMAGE.
+	# Invalid values (NaN, INF, negative) deal nothing: they never heal and
+	# never invent damage.
+	if not is_finite(value) or value <= 0.0:
+		return 0.0
+	return minf(value, MAX_HIT_HP_DAMAGE)
+
+
+func apply_player_hit(hp_damage: float, infects: bool) -> StringName:
+	# THE accepted-hit decision of one hostile attack that reached the player
+	# (the CombatController has already checked the attack window, geometry,
+	# Sand Step / Ultimate / debug protection). See PLAYER VITALITY for the
+	# order; everything a listener may observe is final when this returns.
 	if expired:
 		return HIT_ENDED
+	var damage := sanitized_hp_damage(hp_damage)
+	if damage <= 0.0 and not infects:
+		# A profile that does nothing is no hit: no immunity, no statistic.
+		return HIT_NONE
 	if immunity_remaining > 0.0:
 		hits_ignored += 1
 		return HIT_IMMUNE
 	hits_taken += 1
 	# Every accepted hit grants the same global immunity, whatever happened
-	# (plus Scar Armour's offset once; see ACCEPTED-HIT IMMUNITY ORDER).
+	# (plus Scar Armour's offset once; see ACCEPTED-HIT IMMUNITY ORDER). It
+	# covers HP AND infection: there is no second timer.
 	immunity_remaining = get_hit_immunity()
+	var dealt := _mitigate_hp_damage(damage)
+	if dealt > 0.0:
+		var before := hp
+		hp = maxf(0.0, hp - dealt)
+		hp_damage_taken += before - hp
+		damage_hits += 1
+		if hp <= 0.0:
+			# HP DEATH (actual zero, see PLAYER HP DEATH BOUNDARY) first: no
+			# Cure, no new infection / episode, no penalty.
+			hp = 0.0
+			_expire(DEFEAT_HEALTH)
+			return HIT_KILLED
+	if not infects:
+		return HIT_DAMAGED
+	return _apply_infection()
+
+
+func _mitigate_hp_damage(damage: float) -> float:
+	# STEP 8 HOOK (armour; not implemented): the accepted hit's HP damage
+	# after mitigation, applied exactly once. Identity in Step 7.
+	return damage
+
+
+func _apply_infection() -> StringName:
+	# The legacy infection rule of an ACCEPTED infecting hit (immunity and
+	# hits_taken were already handled by the caller).
 	if infected:
 		infection_remaining = maxf(0.0, infection_remaining - get_extra_hit_penalty())
 		if infection_remaining <= TIME_EPSILON:
-			_expire()
+			_expire(DEFEAT_HIT)
 			return HIT_FATAL
 		return HIT_WORSENED
 	if cures > 0:
@@ -446,7 +607,8 @@ func advance(delta: float, infection_delta: float = -1.0) -> StringName:
 	if infected:
 		infection_remaining = maxf(0.0, infection_remaining - countdown)
 		if infection_remaining <= TIME_EPSILON:
-			_expire()
+			# The natural countdown end stays an INFECTION death.
+			_expire(DEFEAT_INFECTION)
 			return TICK_EXPIRED
 	return TICK_NONE
 
@@ -569,7 +731,27 @@ func mark_rescue_granted() -> void:
 	rescue_episode = infection_episode
 
 
-func _expire() -> void:
+func heal_hp(amount: float) -> float:
+	# A medkit pickup or the Oasis "Mend Wounds" card (see PLAYER VITALITY).
+	# Returns the HP really gained: 0 (nothing changes) for an invalid amount,
+	# at full HP, at 0 HP or after the result. Healing NEVER revives, never
+	# cures the infection, never touches Cures or immunity.
+	if not needs_healing() or not is_finite(amount) or amount <= 0.0:
+		return 0.0
+	var gained := minf(minf(amount, MAX_HEAL_HP), max_hp - hp)
+	if gained <= 0.0:
+		return 0.0
+	hp = minf(max_hp, hp + gained)
+	hp_healed += gained
+	hp_heals += 1
+	return gained
+
+
+func _expire(reason: StringName = DEFEAT_INFECTION) -> void:
+	# Terminal: the run is lost. `reason` is DEFEAT_HEALTH, DEFEAT_INFECTION
+	# or DEFEAT_HIT; the first terminal reason is kept.
+	if not expired:
+		defeat_reason = reason
 	expired = true
 	infection_remaining = 0.0
 	# Immunity no longer matters; clear it so displays do not show it.
@@ -740,6 +922,13 @@ func to_snapshot() -> Dictionary:
 		"version": SNAPSHOT_VERSION,
 		"mutation": mutations.to_snapshot(),
 		"insight": insight.to_snapshot(),
+		# Version 8: the player vitality (see the SNAPSHOT_VERSION note).
+		"max_hp": max_hp,
+		"hp": hp,
+		"hp_damage_taken": hp_damage_taken,
+		"hp_healed": hp_healed,
+		"hp_heals": hp_heals,
+		"defeat_reason": String(defeat_reason),
 		"infected": infected,
 		"infection_remaining": infection_remaining,
 		"infection_duration": infection_duration,
@@ -785,6 +974,36 @@ func restore_snapshot(data: Dictionary) -> bool:
 	if version >= 4 and data.get("insight", {}) is Dictionary:
 		if not InsightState.is_supported_version(data.get("insight", {}) as Dictionary):
 			return false
+	# VITALITY (version 8, see the SNAPSHOT_VERSION note): validated BEFORE any
+	# field changes. Older versions restore healthy at the live maximum.
+	var restored_hp := max_hp
+	var restored_reason := DEFEAT_NONE
+	var snapshot_expired := bool(data.get("expired", false))
+	if version >= 8:
+		var raw_hp: Variant = data.get("hp", null)
+		if not (raw_hp is float or raw_hp is int) or not is_finite(float(raw_hp)):
+			return false
+		restored_hp = clampf(float(raw_hp), 0.0, max_hp)
+		if restored_hp <= 0.0 and not snapshot_expired:
+			# Alive with no health is contradictory: refuse, change nothing.
+			return false
+		var raw_reason := StringName(str(data.get("defeat_reason", "")))
+		if raw_reason in [DEFEAT_HEALTH, DEFEAT_INFECTION, DEFEAT_HIT]:
+			restored_reason = raw_reason
+	if snapshot_expired and restored_reason == DEFEAT_NONE:
+		# A lost legacy run (or a v8 run without a valid reason) was an
+		# infection death: the only defeat that existed before Step 7.
+		restored_reason = DEFEAT_INFECTION
+	if not snapshot_expired:
+		restored_reason = DEFEAT_NONE
+	if restored_reason == DEFEAT_HEALTH:
+		restored_hp = 0.0
+	hp = restored_hp
+	defeat_reason = restored_reason
+	hp_damage_taken = _clean_float(data.get("hp_damage_taken", 0.0), 0.0, 1.0e12) if version >= 8 else 0.0
+	hp_healed = _clean_float(data.get("hp_healed", 0.0), 0.0, 1.0e12) if version >= 8 else 0.0
+	var raw_heals: Variant = data.get("hp_heals", 0)
+	hp_heals = maxi(0, int(raw_heals)) if version >= 8 and (raw_heals is int or (raw_heals is float and is_finite(raw_heals))) else 0
 	# Old snapshots represent Human runs with no mutation offer consumed.
 	mutations.restore_snapshot(data.get("mutation", {}) if version >= 3 and data.get("mutation", {}) is Dictionary else {})
 	insight.restore_snapshot(data.get("insight", {}) if version >= 4 and data.get("insight", {}) is Dictionary else {})

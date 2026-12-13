@@ -19,6 +19,8 @@ start_margin = 0.2
 max_vertical_gap = 1.0
 strike_height = 0.9
 infects = true
+hp_damage = 15.0
+attack_key = &"walker_melee"
 windup_sound = &"walker_groan"
 strike_sound = &"jackal_lunge"
 
@@ -45,6 +47,8 @@ lifetime = 1.5
 screen_margin = 48.0
 infects = true
 interceptable = true
+hp_damage = 10.0
+attack_key = &"walker_flesh_throw"
 warning_sound = &"walker_groan"
 fire_sound = &"bloated_spit"
 
@@ -53,7 +57,7 @@ script = ExtResource("1_enemy")
 id = &"walker"
 display_name = "Walker"
 movement_speed = 2.0
-max_health = 1
+max_health = 100
 radius = 0.45
 height = 1.8
 color = Color(0.85, 0.08, 0.07, 1)

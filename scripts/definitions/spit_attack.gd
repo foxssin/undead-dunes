@@ -32,6 +32,11 @@ extends Resource
 #   sphere sweep, shields, the player's capsule). No homing, no retargeting,
 #   no splash, no puddle; passes through enemies; ground / wall contacts end
 #   it with a short pixel puff and nothing else.
+# PLAYER HIT PROFILE (Step 7) hp_damage, infects, interceptable and the stable
+#   attack_key are EXPLICIT data (script defaults 0 HP / no infection: an
+#   unconfigured module never invents an attack; the shipped Bloated says
+#   10 HP + infects, interceptable, attack_key bloated_spit). The pool freezes
+#   them into the ball's AttackContext at LAUNCH (HostileProjectiles).
 # COOLDOWN cooldown_seconds after every finished or cancelled attack; a
 #   refused start (budget, line, pool) waits retry_seconds instead.
 # Every time here is ACTIVE play time (paused, choices and travel freeze it).
@@ -61,6 +66,11 @@ extends Resource
 @export_range(0.0, 200.0) var screen_margin: float = 48.0
 @export var warning_sound: StringName = &"bloated_spit_charge"
 @export var fire_sound: StringName = &"bloated_spit"
+# PLAYER HIT PROFILE (see the header).
+@export_range(0.0, 100.0) var hp_damage: float = 0.0
+@export var infects: bool = false
+@export var interceptable: bool = true
+@export var attack_key: StringName = &""
 
 
 func sanitized() -> Resource:
@@ -81,4 +91,5 @@ func sanitized() -> Resource:
 	copy.set(&"shot_height", clampf(shot_height, 0.3, 1.8))
 	copy.set(&"retry_seconds", clampf(retry_seconds, 0.05, 2.0))
 	copy.set(&"screen_margin", clampf(screen_margin, 0.0, 200.0))
+	copy.set(&"hp_damage", clampf(hp_damage, 0.0, 100.0) if is_finite(hp_damage) else 0.0)
 	return copy

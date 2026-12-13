@@ -40,6 +40,10 @@ const TITLE_SCENE := "res://scenes/ui/menus/title_screen.tscn"
 const WALKER := "res://data/enemies/walker.tres"
 const TANK := "res://data/enemies/tank.tres"
 const BLOATED := "res://data/enemies/bloated.tres"
+# Step 7 scale contract (Changed-Contracts-DE.md "Fix07"): the legacy lethal
+# fixture hit 50.0 is x100 like enemy HP (Walker 100, Bloated 500 at
+# health_multiplier 1.0), so every "real death" here is still a genuine kill.
+const LETHAL_HIT := 5000.0
 const OUTPUT := "death_effects_visual"
 const PERSISTED := ["user://input_settings.cfg", "user://locale_settings.cfg", "user://audio_settings.cfg",
 	"user://profiles/local/profile.json"]
@@ -345,7 +349,7 @@ func _puddle(size_value: Vector2i, tag: String) -> void:
 	var death_point := bloated.global_position
 	move_before_arena(arena, bloated, Vector3(-6.0, 0.0, -2.0))
 	paused = true
-	check(bool(bloated.call("take_attributed_hit", 50.0, DamageSource.PROJECTILE)), "%s puddle: a real lethal hit" % tag)
+	check(bool(bloated.call("take_attributed_hit", LETHAL_HIT, DamageSource.PROJECTILE)), "%s puddle: a real lethal hit" % tag)
 	var context: DeathContext = bloated.call("get_death_context")
 	await frames(2)
 	var live := puddles(arena)
@@ -390,7 +394,7 @@ func _powder(size_value: Vector2i, tag: String) -> void:
 	var death_point := marked.global_position
 	move_before_arena(arena, marked, Vector3(-5.0, 0.0, 3.0))
 	var done := marks.explosions_done
-	marked.call("take_attributed_hit", 50.0, DamageSource.PROJECTILE)
+	marked.call("take_attributed_hit", LETHAL_HIT, DamageSource.PROJECTILE)
 	var resolved := await step_until(func() -> bool: return marks.explosions_done > done, 8)
 	check(resolved and blasts_spawned(arena) == 1 and marks.blast_visuals().size() == 1,
 		"%s powder: ONE real explosion -> one flipbook and one exact rim" % tag)
@@ -421,14 +425,14 @@ func _combined(size_value: Vector2i, tag: String) -> void:
 	var marked := spawn(arena, WALKER, Vector3(3.5, 0.0, 0.0), 1.0)
 	var tank := spawn(arena, TANK, Vector3(4.5, 0.0, 1.0), 60.0)
 	await step(2)
-	bloated.call("take_attributed_hit", 50.0, DamageSource.PROJECTILE)
+	bloated.call("take_attributed_hit", LETHAL_HIT, DamageSource.PROJECTILE)
 	var reached := await step_until(_one_active_puddle.bind(arena), 90)
 	check(reached, "%s combined: the real puddle is ACTIVE" % tag)
 	for payload: AttackPayload in payloads:
 		arena.combat.on_projectile_contact(marked, payload)
 	var marks: PowderMarks = arena.combat.powder_marks
 	var done := marks.explosions_done
-	marked.call("take_attributed_hit", 50.0, DamageSource.PROJECTILE)
+	marked.call("take_attributed_hit", LETHAL_HIT, DamageSource.PROJECTILE)
 	var resolved := await step_until(func() -> bool: return marks.explosions_done > done, 8)
 	check(resolved and marks.blast_visuals().size() == 1, "%s combined: the real blast resolved" % tag)
 	check(puddles(arena).size() == 1 and int(puddles(arena)[0].get("phase")) == PHASE_ACTIVE,

@@ -304,9 +304,15 @@ func advance(delta: float) -> void:
 
 
 func find_touching(point: Vector3) -> Node3D:
-	# The first ACTIVE hazard containing the point (the player's position).
+	# The first ACTIVE hazard containing the point (the player's position)
+	# whose frozen profile can hit (Step 7: a harmless field never hides a
+	# damaging one lying under the same point).
 	for hazard in get_children():
-		if not hazard.is_queued_for_deletion() and hazard.can_infect() and hazard.contains_point(point):
+		if hazard.is_queued_for_deletion() or not hazard.can_infect():
+			continue
+		if hazard.has_method(&"current_player_attack") and hazard.call(&"current_player_attack") == null:
+			continue
+		if hazard.contains_point(point):
 			return hazard
 	return null
 

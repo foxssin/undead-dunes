@@ -109,14 +109,18 @@ func _state(character_index: int) -> UpgradeState:
 # ------------------------------------------------------------------ rules --
 
 func _test_rules() -> void:
-	check(Rules.BASE_DAMAGE == 0.5, "base damage is exactly 0.5 per blade hit (user-approved, replaces 10)")
-	check(Rules.RANK_TWO_DAMAGE == 1.0 / 3.0 and is_equal_approx(Rules.RANK_TWO_DAMAGE, Rules.BASE_DAMAGE * 2.0 / 3.0),
-		"rank II deals exactly 1/3 per blade (2/3 of the base)")
-	check(Rules.RANK_TWO_DAMAGE != 0.33 and Rules.RANK_TWO_DAMAGE != 0.0 and Rules.RANK_TWO_DAMAGE != 1.0,
+	# STEP 7 SCALE CONTRACT (reports/Changed-Contracts-DE.md, "Einheit x100"):
+	# the user-approved 0.5 / 1/3 per blade hit are 50 / 100/3 in the x100
+	# enemy-health unit (a base Walker has 100 HP): the same two hits per
+	# Walker at rank 0, the same three at rank II. Exact floats as before.
+	check(Rules.BASE_DAMAGE == 50.0, "base damage is exactly 50 per blade hit (the approved 0.5 x 100)")
+	check(Rules.RANK_TWO_DAMAGE == 100.0 / 3.0 and is_equal_approx(Rules.RANK_TWO_DAMAGE, Rules.BASE_DAMAGE * 2.0 / 3.0),
+		"rank II deals exactly 100/3 per blade (2/3 of the base)")
+	check(Rules.RANK_TWO_DAMAGE != 33.33 and Rules.RANK_TWO_DAMAGE != 0.0 and Rules.RANK_TWO_DAMAGE != 100.0,
 		"rank II is never silently rounded")
-	check(is_equal_approx(Rules.damage(2) * 3.0, 1.0), "three rank-II blades together equal two base blades (1.0)")
-	check(Rules.damage(0) == 0.5 and Rules.damage(1) == 0.5 and Rules.damage(2) == 1.0 / 3.0 and Rules.damage(3) == 1.0 / 3.0,
-		"damage per rank 0.5 / 0.5 / 1/3 / 1/3")
+	check(is_equal_approx(Rules.damage(2) * 3.0, 100.0), "three rank-II blades together equal two base blades (100)")
+	check(Rules.damage(0) == 50.0 and Rules.damage(1) == 50.0 and Rules.damage(2) == 100.0 / 3.0 and Rules.damage(3) == 100.0 / 3.0,
+		"damage per rank 50 / 50 / 100/3 / 100/3")
 	check(Rules.blade_count(0) == 2 and Rules.blade_count(1) == 2 and Rules.blade_count(2) == 3 and Rules.blade_count(3) == 3,
 		"blades 2 / 2 / 3 / 3")
 	check(Rules.radius(0) == 1.4 and Rules.radius(1) == 1.7 and Rules.radius(2) == 1.7 and Rules.radius(3) == 1.7,
@@ -165,7 +169,7 @@ func _test_rules() -> void:
 		ordered = ordered and not Rules.fair_before(crowd[index + 1], crowd[index])
 	check(ordered, "sorting a crowd with fair_before is a consistent total order")
 	var effect := Rules.rank_effect(2)
-	check(int(effect.blades) == 3 and float(effect.radius) == 1.7 and float(effect.damage) == 1.0 / 3.0
+	check(int(effect.blades) == 3 and float(effect.radius) == 1.7 and float(effect.damage) == 100.0 / 3.0
 		and float(effect.cooldown) == 0.6 and not bool(effect.pulse), "rank_effect(2) states the exact numbers")
 	check(bool(Rules.rank_effect(3).pulse) and int(Rules.rank_effect(3).pulse_targets) == 8, "rank_effect(3) has the pulse")
 	check(Rules.BLADE_RADIUS > 0.0 and Rules.BLADE_RADIUS < Rules.BASE_RADIUS, "the blade's hit size is smaller than the orbit")
@@ -257,9 +261,10 @@ func _test_presentation() -> void:
 	for row: Dictionary in second.rows:
 		second_keys.append(row.key)
 	var damage_row: Dictionary = second.rows[second_keys.find(&"warden_damage")]
-	check(is_equal_approx(float(damage_row.before), 0.5) and is_equal_approx(float(damage_row.after), 1.0 / 3.0),
-		"rank II row: 0.5 -> 1/3 damage per hit")
-	check(String(damage_row.text) == "Damage per blade hit: 0.5 -> 0.33", "rank II text names 0.5 -> 0.33 (never 10 / 6.67)")
+	# Step 7 scale contract: 0.5 -> 1/3 is 50 -> 100/3 (shown "50 -> 33.33").
+	check(is_equal_approx(float(damage_row.before), 50.0) and is_equal_approx(float(damage_row.after), 100.0 / 3.0),
+		"rank II row: 50 -> 100/3 damage per hit")
+	check(String(damage_row.text) == "Damage per blade hit: 50 -> 33.33", "rank II text names 50 -> 33.33 (never 10 / 6.67)")
 	check(second_keys.has(&"warden_blades") and second_keys.has(&"warden_lockout"), "rank II: 3 blades, the unchanged lockout")
 	state.apply(CARD)
 	var third := UpgradePresentation.describe(state, CARD)

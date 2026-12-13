@@ -76,6 +76,12 @@ extends Node
 # to the EXISTING judge (CombatController._try_contact_hit through the
 # injected `judge`): protections, immunity, cures first, mutation and result
 # flow exactly like a bite. A shield block never reaches the judge.
+# ONE JUDGEMENT PER FLIGHT (every pool; the default pool since Fix10): the
+# contact opens the ball's ONE-SHOT JUDGE OFFER first, the ball claims it on
+# the judge's first question, and the release after the judge is bound to the
+# flight's generation (see _hit_player_once). A reentrant hit_accepted
+# listener can never take a second hit from the same ball, even with the
+# global immunity cleared.
 # A spit never deals damage to enemies, never splashes and never leaves a
 # puddle (no hazard request exists on any path here).
 #
@@ -101,8 +107,9 @@ extends Node
 # A configured launch may pass the holder's own FROZEN AttackContext (built
 # at its warning start: TEAM_ENEMY, source = the holder, explicit infects /
 # interceptable flags, DamageSource.NONE); a context that is not frozen, not
-# ENEMY or not the holder's is refused. Without one the default context
-# (infects, interceptable) is built exactly as before.
+# ENEMY or not the holder's is refused. Without one, the launch freezes a
+# context from the spec's EXPLICIT profile (profile_context, Step 7: hp_damage,
+# infects, interceptable, attack_key); there is no invented default attack.
 # POOLED WARNING ART (configured profiles only): capacity_warnings sets of
 # three Sprite3D (charge, hint, landing marker), created ONCE at setup with
 # the profile's cached art, are bound to a warning at its start (holder id +
@@ -123,7 +130,8 @@ extends Node
 #   queued bodies  a holder queued for deletion is refused, pruned and never
 #                  launched
 # CONFIGURED TRANSACTIONS (package 4d fix; configured pools only, the default
-# poison path is byte-for-byte the historical one):
+# poison path is the historical one EXCEPT the judge bullet, which Fix10
+# applies to every pool):
 #   clear / close  _drop_everything moves the epoch FIRST and holds _drop_depth
 #                  while it deactivates the balls and puffs, so a visibility
 #                  listener of a part being dropped can neither be admitted
@@ -139,7 +147,8 @@ extends Node
 #                     REVALIDATION); then the epoch, the flow and the ball's
 #                     generation are checked again; a ball a callback cleared
 #                     stays hidden and is not counted as launched
-#   judge          _hit_player opens the ball's ONE-SHOT JUDGE OFFER (bound
+#   judge          (EVERY pool since Fix10, the default poison pool too)
+#                  _hit_player opens the ball's ONE-SHOT JUDGE OFFER (bound
 #                  to its generation) before the judge; a flight that already
 #                  had its offer is consumed without a second judgement. After
 #                  the judge the ball is released only while it is still the
@@ -333,7 +342,9 @@ func setup(run_flow: RunFlow, actor: Node3D, judge_callable: Callable) -> void:
 			spit.set(&"slot", index)
 			# ART PROFILE (spit_projectile.gd): set before the slot enters the tree.
 			spit.set(&"art_profile", profile)
-			# ONE-SHOT JUDGE OFFER (spit_projectile.gd): configured pools only.
+			# ONE-SHOT JUDGE OFFER (spit_projectile.gd): the offer itself applies
+			# to every slot (Fix10); judge_once only selects the configured-pool
+			# details (claiming can_infect, generation-bound hide).
 			spit.set(&"judge_once", _configured)
 			add_child(spit)
 			slots.append(spit)
@@ -863,7 +874,12 @@ func launch(holder: Node, body_point: Vector3, spawn_point: Vector3, ground_poin
 		return false
 	var attack: AttackContext = frozen_attack
 	if attack == null:
-		attack = AttackContext.new(AttackContext.TEAM_ENEMY, holder.get_instance_id(), 0, DamageSource.NONE, true, true)
+		# PLAYER HIT PROFILE (Step 7): no invented default attack. The ball's
+		# profile is frozen NOW from the launching module's EXPLICIT data
+		# (SpitAttack hp_damage / infects / interceptable / attack_key); a spec
+		# without them launches a harmless ball (0 HP, no infection), which the
+		# judge refuses before any side effect.
+		attack = profile_context(holder, spec)
 	if not _configured:
 		# The default (poison) path, unchanged.
 		spit.call(&"launch", self, lob, ball_radius, attack)
@@ -884,6 +900,26 @@ func launch(holder: Node, body_point: Vector3, spawn_point: Vector3, ground_poin
 	launched += 1
 	max_active = maxi(max_active, active_count())
 	return true
+
+
+static func profile_context(holder: Node, spec: Resource) -> AttackContext:
+	# The frozen TEAM_ENEMY context of a default-path launch, built ONLY from
+	# the module's explicit fields (see launch). Missing / invalid values are
+	# neutral: 0 HP, no infection, not interceptable unless the module says so.
+	var raw_damage: Variant = spec.get(&"hp_damage") if spec != null else null
+	var damage := float(raw_damage) if (raw_damage is float or raw_damage is int) and is_finite(float(raw_damage)) else 0.0
+	# Custom module fields are read through Resource.get() and are therefore
+	# Variant: only a genuine bool `true` counts (an int 1, a String "true" or a
+	# missing field stays neutral). Explicit `: bool` keeps the strict parser
+	# from having to infer a type out of a Variant comparison.
+	var raw_infects: Variant = spec.get(&"infects") if spec != null else null
+	var infects: bool = raw_infects is bool and bool(raw_infects)
+	var raw_intercept: Variant = spec.get(&"interceptable") if spec != null else null
+	var intercept: bool = raw_intercept is bool and bool(raw_intercept)
+	var raw_key: Variant = spec.get(&"attack_key") if spec != null else null
+	var key: StringName = StringName(raw_key) if raw_key is StringName or raw_key is String else &""
+	return AttackContext.new(AttackContext.TEAM_ENEMY, holder.get_instance_id(), 0, DamageSource.NONE, infects,
+		intercept, &"", key, null, damage)
 
 
 func _stale_flight_caller(holder: Node, frozen_attack: AttackContext) -> bool:
@@ -1031,28 +1067,29 @@ func player_toi(from: Vector3, to: Vector3, spit_radius: float, f0: float = 0.0,
 
 func _hit_player(spit: Node3D, point: Vector3) -> void:
 	# The physical contact consumes this spit ONCE, whatever the judge says.
-	if _configured:
-		_hit_player_once(spit, point)
-		return
-	player_contacts += 1
-	spit.set(&"judging", true)
-	var accepted := false
-	if judge.is_valid():
-		accepted = bool(judge.call(spit))
-	if accepted:
-		judged_accepted += 1
-	# The judge may have ended the run (close() already released every slot).
-	release(spit, OUTCOME_PLAYER, point)
+	# Fix10: EVERY pool, the default poison pool included, judges through the
+	# flight's ONE-SHOT JUDGE OFFER and the generation-bound release below.
+	# The old default path only set `judging` before the judge, so a
+	# hit_accepted listener that cleared the immunity could make the same ball
+	# hit twice, and a listener that cleared + relaunched this slot lost the
+	# newer flight to the old contact's release.
+	_hit_player_once(spit, point)
 
 
 func _hit_player_once(spit: Node3D, point: Vector3) -> void:
-	# Configured pools (see CONFIGURED TRANSACTIONS, judge): the SAME judge
-	# call, but the flight's ONE offer is opened first and the release after
-	# the judge is bound to this flight's generation.
+	# Every pool (see CONFIGURED TRANSACTIONS, judge; default pool since
+	# Fix10): the SAME judge call, but the flight's ONE offer is opened first
+	# and the release after the judge is bound to this flight's generation.
+	# CLAIM / CLEANUP ORDER
+	#   1. remember the flight (generation) that touched the player
+	#   2. open its one offer; a flight that already had it is only consumed
+	#   3. the judge: the ball's current_player_attack() claims the offer
+	#      before RunState / feedback / hit_accepted (SpitProjectile)
+	#   4. release ONLY while the slot still holds the remembered flight
 	var generation := int(spit.get(&"generation"))
 	if not bool(spit.call(&"open_judge_offer")):
-		# This flight already had its judgement (a reentrant step reached it
-		# again): consumed, never judged twice.
+		# REPEAT GATE: this flight already had its judgement (a reentrant
+		# step reached it again): consumed, never judged twice.
 		repeat_contacts_consumed += 1
 		release(spit, OUTCOME_PLAYER, point)
 		return
@@ -1062,8 +1099,11 @@ func _hit_player_once(spit: Node3D, point: Vector3) -> void:
 		accepted = bool(judge.call(spit))
 	if accepted:
 		judged_accepted += 1
-	# CALLBACK BOUNDARY: the judge's feedback / hit_accepted listeners may have
-	# ended the run, cleared the pool or even relaunched this slot.
+	# CALLBACK BOUNDARY (generation gate): the judge's feedback / hit_accepted
+	# listeners may have ended the run, cleared the pool or even relaunched
+	# this slot. A NEWER flight in the slot is never released, hidden or
+	# puffed by this older contact; an ended / cleared same flight is already
+	# inactive, so release() below does nothing for it.
 	if int(spit.get(&"generation")) != generation:
 		stale_releases_skipped += 1
 		return

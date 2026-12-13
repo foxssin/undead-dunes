@@ -198,7 +198,9 @@ var interval: float = 0.5
 # Exposed to previews/eligibility; Arena copies the purchased stage into
 # RunState.insight. It is intentionally absent from attack payloads.
 var insight_rank: int = 0
-var damage: float = 1.0
+# Step 7 unit (scripts/combat/health_scale.gd): from_weapon() overwrites it
+# with the weapon's damage (Pistol 100); the default is one legacy point.
+var damage: float = 100.0
 var crit_chance: float = 0.0
 var crit_multiplier: float = 2.0
 var execute_threshold: float = 0.0
@@ -286,8 +288,9 @@ var harvest_swing_bonus: float = 0.0
 var mutation_damage_factor: float = 1.0
 var mutation_rate_factor: float = 1.0
 var near_radius: float = 0.0
-var near_damage: float = 1.0
-var far_damage: float = 1.0
+# Step 7 unit defaults (one legacy point = 100), like `damage`.
+var near_damage: float = 100.0
+var far_damage: float = 100.0
 
 
 static func build(weapon: WeaponDefinition, ranks: Dictionary, definitions: Array,

@@ -4104,3 +4104,50 @@ msgstr "Blocks enemy projectiles only; no damage, no reflection"
 
 msgid "Base form: {shields} scrap shields on a {radius} m orbit share {charges} block charge; each block removes one enemy projectile, one charge returns every {seconds} s. No damage or reflection. The same for every character; level-ups add up to {ranks} run ranks."
 msgstr "Base form: {shields} scrap shields on a {radius} m orbit share {charges} block charge; each block removes one enemy projectile, one charge returns every {seconds} s. No damage or reflection. The same for every character; level-ups add up to {ranks} run ranks."
+
+#. Step 7: the player's health line on the HUD. {hp}/{max}: whole numbers or one decimal.
+msgid "Health: {hp} / {max}"
+msgstr "Health: {hp} / {max}"
+
+#. Step 7: result screen when the player's HEALTH reached zero (never an infection death).
+msgid "Your health ran out. The dunes claimed you. Try again?"
+msgstr "Your health ran out. The dunes claimed you. Try again?"
+
+#. Step 7: Oasis card that restores health (stable id mend_wounds).
+msgid "MEND WOUNDS"
+msgstr "MEND WOUNDS"
+
+#. {heal}: health restored, {before}/{after}: health now and after, {max}: maximum health.
+msgid "+{heal} health now ({before} -> {after} of {max})"
+msgstr "+{heal} health now ({before} -> {after} of {max})"
+
+msgid "Heals wounds only: the infection and your Cures are unchanged"
+msgstr "Heals wounds only: the infection and your Cures are unchanged"
+
+msgid "The oasis mended your wounds (+{heal} health)"
+msgstr "The oasis mended your wounds (+{heal} health)"
+
+#. Step 7: only an INFECTING hit while already infected costs countdown seconds.
+msgid "Infecting hits while infected cost {seconds}s more"
+msgstr "Infecting hits while infected cost {seconds}s more"
+
+msgid "Infecting hits while infected cost {seconds}s less"
+msgstr "Infecting hits while infected cost {seconds}s less"
+
+msgid "Infecting hits while infected cost {after}s instead of {before}s"
+msgstr "Infecting hits while infected cost {after}s instead of {before}s"
+
+msgid "Infecting hits while infected still cost {seconds}s; also slows a later infection"
+msgstr "Infecting hits while infected still cost {seconds}s; also slows a later infection"
+
+msgid "Health damage, infection and hit penalties still apply. No time limit."
+msgstr "Health damage, infection and hit penalties still apply. No time limit."
+
+msgid "Only after hits that land; health damage, infection and hit penalties still apply"
+msgstr "Only after hits that land; health damage, infection and hit penalties still apply"
+
+msgid "+1s hit immunity\nInfecting hits while infected cost 2s less\n-15% walking speed"
+msgstr "+1s hit immunity\nInfecting hits while infected cost 2s less\n-15% walking speed"
+
+msgid "New infection timers are 40% longer\nInfecting hits while infected cost 3s more"
+msgstr "New infection timers are 40% longer\nInfecting hits while infected cost 3s more"

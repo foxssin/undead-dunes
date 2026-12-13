@@ -24,8 +24,9 @@ extends RefCounted
 #   projectile's flight distance as well.
 #   PROJECTILE: a real, visible shot (no hitscan): 18 m/s, at most 7 m of
 #   flight and 0.6 s of lifetime (the 0.6 s would cover 10.8 m, so the
-#   flight distance is the binding limit at every rank), 0.5 damage in the
-#   current 1-HP zombie scale, IDENTICAL for all characters. Every physics
+#   flight distance is the binding limit at every rank), 50 damage in the
+#   Step 7 100-HP zombie unit (the legacy 0.5 of the 1-HP scale x
+#   HealthScale.UNIT), IDENTICAL for all characters. Every physics
 #   step SWEEPS the travelled segment with a ray against walls and enemy
 #   bodies (no tunnelling); the FIRST valid body ends the shot, a wall stops
 #   it. No homing, pierce, ricochet, split, crit, bleed or weapon proc.
@@ -35,8 +36,8 @@ extends RefCounted
 # RUN RANKS (level-up card "sentinel_revolvers", max 3; cumulative)
 #   I    range 8.5 m (target reach AND projectile flight distance)
 #   II   shared cadence 0.65 s
-#   III  each tick fires TWO simultaneous shots, one per revolver, 0.25
-#        damage each (the same 0.5 per tick: no hidden total damage jump).
+#   III  each tick fires TWO simultaneous shots, one per revolver, 25
+#        damage each (the same 50 per tick: no hidden total damage jump).
 #        Different valid targets are preferred; one shared target is allowed.
 #   Exactly two revolvers at every rank.
 # BUDGETS: at most MAX_PROJECTILES (16) live shots of this passive; target
@@ -124,8 +125,9 @@ const BASE_RANGE := 7.0
 const RANK_ONE_RANGE := 8.5
 const PROJECTILE_SPEED := 18.0
 const PROJECTILE_LIFETIME := 0.6
-const BASE_DAMAGE := 0.5
-const RANK_THREE_DAMAGE := 0.25
+# Step 7 unit (HealthScale.UNIT 100): the legacy 0.5 and 0.25.
+const BASE_DAMAGE := 50.0
+const RANK_THREE_DAMAGE := 25.0
 const MAX_PROJECTILES := 16
 # Height of the revolver plane / muzzle above the player's feet and of the
 # aim point above the target's feet (the enemy capsule centre is 0.9 m).

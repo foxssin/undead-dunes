@@ -1293,7 +1293,10 @@ func _test_sandbox() -> void:
 	snap = _snap(bare)
 	check(not bool(snap["bound"]) and int(snap["samples"]) == 0 and int(snap["starts"]) == 0 and int(snap["advances"]) == 0,
 		"never bound: no sample, no clock, no throw (data module alone does nothing)")
-	check(bool(bare.call("infects_on_contact")), "never bound: the old contact rule is unchanged")
+	# STEP 7 CHANGED CONTRACT (reports/Changed-Contracts-DE.md, "Koerperkontakt"):
+	# OLD a never-bound actor kept the legacy contact infection; NEW no body harms.
+	check(not bool(bare.call("infects_on_contact")) and bare.call("current_player_attack") == null,
+		"never bound: its plain body contact is harmless (no legacy contact rule)")
 	await _clear([bare] + wall)
 	# 5. NOT LIVE: closed / paused / modal / freed, idle jam and committed windup.
 	for mode: String in ["closed", "paused", "modal", "freed"]:

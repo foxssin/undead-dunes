@@ -33,10 +33,11 @@ extends "res://scripts/combat/projectile_attack_3d.gd"
 #   _on_range_end()            landed -> released as ground (puff); the
 #                              lifetime guard (lob_time + one MAX_STEP, never
 #                              reached in a normal flight) -> expired
-# No homing: nothing here ever reads the player. can_infect() answers the
-# existing contact judge (CombatController._try_contact_hit) ONLY while the
-# pool is judging this spit's physical player contact; a released / idle slot
-# is never an infection source. No reference to the Bloated that fired it:
+# No homing: nothing here ever reads the player. current_player_attack()
+# (Step 7; can_infect() before) answers the player judge
+# (CombatController._try_contact_hit) ONLY while the pool is judging this
+# spit's physical player contact, and only ONCE per flight (see ONE-SHOT JUDGE
+# OFFER); a released / idle slot is never a source. No reference to the Bloated that fired it:
 # the frozen AttackContext keeps only its instance id (source_id).
 # ART PROFILE (package 4d): the owning pool sets art_profile BEFORE the slot
 # enters the tree. &"poison" (the default, the Bloated pool) draws exactly the
@@ -44,18 +45,27 @@ extends "res://scripts/combat/projectile_attack_3d.gd"
 # WalkerFleshArt meat chunk with the same ids, the same physical-size contract
 # (_fit_to_radius) and the same trail / shadow layout. The profile is
 # presentation only: motion, contacts and the judge never read it.
-# ONE-SHOT JUDGE OFFER (package 4d fix; judge_once, set by a CONFIGURED pool
-# before the slot enters the tree; the default poison slots keep the plain
-# `judging` query above, unchanged): the pool opens AT MOST ONE offer per
-# flight (open_judge_offer, bound to this flight's generation) before it hands
-# the contact to the judge, and can_infect() CLAIMS that offer atomically on
-# its first question inside CombatController._try_contact_hit, i.e. before
-# register_hit, cures, feedback and hit_accepted. Any later question about
-# the same flight (a hit_accepted listener that clears the immunity and
-# judges this ball again, a reentrant advance / resolve, a stale callback
-# after the slot was cleared or reused by a newer flight) answers false.
-# A false infects flag, a protected or an immune contact consume the offer
-# just the same: one flight, one judgement.
+# ONE-SHOT JUDGE OFFER (package 4d fix for configured pools; Fix10 extends
+# it to EVERY slot, the default poison slots included): the pool opens AT
+# MOST ONE offer per flight (open_judge_offer, bound to this flight's
+# generation) before it hands the contact to the judge, and
+# current_player_attack() CLAIMS that offer atomically on its first question
+# inside CombatController._try_contact_hit, i.e. before
+# RunState.apply_player_hit, cures, feedback and hit_accepted. Any later
+# question about the same flight (a hit_accepted listener that clears the
+# global immunity and judges this ball again, a reentrant advance / resolve,
+# a stale callback after the slot was cleared or reused by a newer flight)
+# answers null. A no-op profile, a protected or an immune contact consume
+# the offer just the same: one flight, one judgement. The rule never relies
+# on the global immunity, and a NEW flight (a new generation) gets its own
+# offer: a pooled slot is never disabled for good.
+# judge_once (set by a CONFIGURED pool before the slot enters the tree) now
+# only selects two configured-pool details: the legacy can_infect() also
+# claims the offer there, and deactivate() hides generation-bound. On the
+# default slots can_infect() is a read-only view that never claims.
+# Before Fix10 the default slots answered current_player_attack() whenever
+# `judging` was true, so a hit_accepted listener could take a second hit
+# (and a second infection penalty) from the same physical flight.
 # REVEAL REVALIDATION (launch): showing the node and each of its parts emits
 # visibility_changed synchronously; a listener may clear / close the pool or
 # even reuse this slot. After EVERY reveal the flight must still be this
@@ -82,12 +92,14 @@ var generation: int = 0
 # The physical contact radius of this shot (SpitAttack.radius).
 var radius: float = 0.22
 var pool: Node = null
-# true only while the pool hands this spit's player contact to the judge.
+# true only while the pool hands this spit's player contact to the judge
+# (set by open_judge_offer, cleared by launch / deactivate). On its own it
+# grants nothing: the judge also needs the still-unclaimed offer below.
 var judging := false
-# See ONE-SHOT JUDGE OFFER (configured pools only; false = the default rule).
+# See ONE-SHOT JUDGE OFFER (configured pools; false = a default poison slot).
 var judge_once := false
 # The generation that already received its one offer (0 = none yet) and
-# whether that offer is still unclaimed.
+# whether that offer is still unclaimed. Every slot uses both (Fix10).
 var _offered_generation: int = 0
 var _offer_open := false
 # Diagnostics (tests): offers opened / claimed and questions refused.
@@ -255,7 +267,12 @@ func open_judge_offer() -> bool:
 	# See ONE-SHOT JUDGE OFFER. The pool calls this right before it hands this
 	# flight's player contact to the judge. false = this flight already had
 	# its one offer (or is no live flight): the pool must not judge it again.
-	if not active or (judge_once and _offered_generation == generation):
+	# GENERATION GATE (every slot since Fix10; before, configured only): the
+	# offer is bound to the flight, not to the slot. A second contact of the
+	# SAME generation (e.g. a judge callback that steps the default pool again
+	# while this ball is still active) is refused here, while the next launch
+	# (generation + 1) opens a fresh offer.
+	if not active or _offered_generation == generation:
 		offers_refused += 1
 		return false
 	_offered_generation = generation
@@ -267,8 +284,14 @@ func open_judge_offer() -> bool:
 
 func can_infect() -> bool:
 	if not judge_once:
-		# The default (poison) rule, unchanged.
-		return judging and context != null and context.infects
+		# DEFAULT (poison) slots: the legacy infection-only query is READ-ONLY
+		# (Fix10). It answers true only while this generation's offer is still
+		# open and unclaimed, and it never claims it. So a caller that asks this
+		# legacy question first can never use up the offer that the real judge
+		# (current_player_attack) needs, and a flight whose offer was already
+		# claimed never reports itself as an infection source again.
+		return judging and _offer_open and active and _offered_generation == generation \
+			and context != null and context.infects
 	# ONE-SHOT JUDGE OFFER: the first question claims (closes) the offer
 	# BEFORE anything else is decided, so no nested or stale question can see
 	# it open again; only a live flight of the offered generation with an
@@ -282,6 +305,37 @@ func can_infect() -> bool:
 		return false
 	offers_claimed += 1
 	return true
+
+
+func current_player_attack() -> AttackContext:
+	# PLAYER HIT JUDGE question (Step 7, CombatController._source_attack): the
+	# ball's frozen profile while the pool hands its contact to the judge, else
+	# null. The ONE-SHOT JUDGE OFFER rule for EVERY slot (Fix10: the default
+	# poison slots included; they used to answer whenever `judging` was true),
+	# with the profile (affects_player: HP damage and / or infection) as the
+	# answer: a damaging non-infecting ball is a real hit.
+	# ONCE-PER-ATTACK GATE: an offer that is already claimed (or was never
+	# opened) answers null. This is what refuses a hit_accepted listener that
+	# clears the global immunity and judges the SAME ball again, whatever the
+	# immunity says.
+	if not _offer_open:
+		if judging:
+			offers_refused += 1
+		return null
+	# ATOMIC CLAIM: the offer closes BEFORE anything is decided, i.e. before
+	# RunState.apply_player_hit, cures, feedback and hit_accepted can run any
+	# callback. A no-op profile, a protected or an immune contact therefore
+	# consume this flight's judgement too (the contact already consumed the
+	# ball physically).
+	_offer_open = false
+	# FLIGHT GATE: only the live flight that received this offer (same
+	# generation) answers; a stale question after the slot was cleared or
+	# relaunched by a newer flight gets nothing.
+	if not judging or not active or _offered_generation != generation or context == null \
+			or not context.affects_player():
+		return null
+	offers_claimed += 1
+	return context
 
 
 func point_at(t: float) -> Vector3:

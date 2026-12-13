@@ -56,8 +56,9 @@ const ARENA_SCENE := "res://scenes/run/arena.tscn"
 const TITLE_SCENE := "res://scenes/ui/menus/title_screen.tscn"
 const RULES := "res://data/run/standard_oasis_reward_rules.tres"
 const RUN_RULES := "res://data/run/standard_run_rules.tres"
-# Package 4c: the legacy contact source of spawn_walker() (see there).
-const BLOATED_SOURCE_DEFINITION := "res://data/enemies/bloated.tres"
+# Package 4c / Step 7: the explicit infecting source of spawn_walker() (see
+# there); loaded at runtime (a Node fixture is never preloaded here).
+const EXPLICIT_SOURCE := "res://tests/fixtures/explicit_attack_source.gd"
 const KEPT_LANTERN := "res://data/blessings/kept_lantern.tres"
 const HUNTERS_SCENT := "res://data/blessings/hunters_scent.tres"
 const PERSISTED := ["user://input_settings.cfg", "user://locale_settings.cfg", "user://audio_settings.cfg",
@@ -79,11 +80,14 @@ const STEP := 0.05
 const SEED := 5151
 const PAD := 4
 const MASTERY := &"dune_mastery"
+# STEP 7 CHANGED CONTRACT (reports/Changed-Contracts-DE.md, "Oasenkatalog"):
+# the appended instant card mend_wounds (+25 HP, only below full health)
+# joins the pool: 13 option ids, 7 instant options.
 const ALL_IDS: Array[StringName] = [&"drink", &"supplies", &"fresh_insight", &"resonant_water",
 	&"cleansing_spring", &"offering", &"swift_sands", &"suns_fury", &"desert_hunter", &"steady_pulse",
-	&"oasis_ward", &"buried_talisman"]
+	&"oasis_ward", &"buried_talisman", &"mend_wounds"]
 const INSTANTS: Array[StringName] = [&"drink", &"supplies", &"fresh_insight", &"resonant_water",
-	&"cleansing_spring", &"offering"]
+	&"cleansing_spring", &"offering", &"mend_wounds"]
 
 var checks := 0
 var failures := 0
@@ -400,16 +404,21 @@ func steps(arena: Node, total: float, step: float = STEP) -> void:
 
 func spawn_walker(arena: Node, point: Vector3) -> Node3D:
 	# CHANGED CONTRACT (package 4c, docs/ENEMY_MELEE.md): this helper only
-	# provides a LEGACY CONTACT source for the judge checks of the ward /
-	# immunity / cure order below. A director-spawned Walker is now a migrated
-	# melee actor whose plain contact never infects (only its real strike), so
-	# the helper spawns the Bloated, whose body contact is still a legacy
-	# infection source (LEGACY MIGRATION BOUNDARY). Its physics stays off as
-	# before (no spit, no motion). Every assertion is unchanged.
-	var enemy: Node3D = arena.director.spawn_definition(load(BLOATED_SOURCE_DEFINITION), {}, point)
-	if enemy != null:
-		enemy.set_physics_process(false)
-	return enemy
+	# provides an INFECTING source for the judge checks of the ward / immunity
+	# / cure order below.
+	# STEP 7 CHANGED CONTRACT (reports/Changed-Contracts-DE.md, "Koerperkontakt"):
+	# OLD the Bloated's plain BODY was the legacy contact infection source; NEW
+	# no enemy body ever harms, so the source is the explicit-attack fixture
+	# (tests/fixtures/explicit_attack_source.gd) carrying the Bloated's REAL
+	# shipped death-poison profile (10 HP + infects), judged by the unchanged
+	# production judge. Every assertion is unchanged (five accepted hits cost
+	# 50 HP: never a health death).
+	var source: Node3D = (load(EXPLICIT_SOURCE) as GDScript).new()
+	source.name = "ExplicitAttackSource"
+	source.call(&"configure_bloated_poison")
+	arena.add_child(source)
+	source.global_position = point
+	return source
 
 
 func contact(arena: Node, enemy: Node3D) -> bool:
@@ -449,12 +458,16 @@ func _test_rules_and_data() -> void:
 	# CHANGED CONTRACT (package 2b, docs/SHARED_PROGRESSION.md): Sharpened
 	# Sight (+1 Insight) is REMOVED again (Insight is the permanent shared
 	# node): back to six instant options; no other weight changed.
-	check(ids.size() == 12 and unique.size() == 12, "twelve unique option ids (%s)" % str(ids))
+	# STEP 7 CHANGED CONTRACT: OLD twelve ids; NEW thirteen (mend_wounds appended).
+	check(ids.size() == 13 and unique.size() == 13, "thirteen unique option ids (%s)" % str(ids))
 	for id in ALL_IDS:
 		check(ids.has(id), "the pool holds %s" % id)
 	check(not ids.has(&"sharpened_sight") and OasisRewardRules.REMOVED_OPTIONS.has(&"sharpened_sight"),
 		"the pool no longer holds sharpened_sight (listed as removed)")
-	check(OasisRewardRules.INSTANT_OPTIONS.size() == 6 and rules.blessing_ids().size() == 6, "six instant options and six blessings")
+	# STEP 7 CHANGED CONTRACT: OLD six instant options; NEW seven (Mend Wounds
+	# APPENDED last, so every older option keeps its draw position).
+	check(OasisRewardRules.INSTANT_OPTIONS.size() == 7 and rules.blessing_ids().size() == 6
+		and OasisRewardRules.INSTANT_OPTIONS[6] == &"mend_wounds", "seven instant options (Mend Wounds last) and six blessings")
 	for id in ALL_IDS:
 		var expected := 25.0 if id == &"fresh_insight" or id == &"cleansing_spring" else 100.0
 		check(near(rules.weight_of(id), expected), "%s has relative weight %d" % [id, roundi(expected)])
@@ -499,8 +512,9 @@ func _test_rules_and_data() -> void:
 		and near(clean.weight_of(&"offering"), 100.0) and near(clean.weight_of(&"fresh_insight"), OasisRewardRules.MAX_WEIGHT)
 		and not clean.option_weights.has(&"nonsense"), "weights: negative -> 0, invalid -> default, huge -> bounded, unknown ignored")
 	# CHANGED CONTRACT (package 2b): six instant options (Sharpened Sight
-	# removed) + the one surviving blessing = 7.
-	check(clean.blessings.size() == 1 and clean.option_ids().size() == 7,
+	# removed) + the one surviving blessing = 7. STEP 7 CHANGED CONTRACT: seven
+	# instant options (Mend Wounds) + the one surviving blessing = 8.
+	check(clean.blessings.size() == 1 and clean.option_ids().size() == 8,
 		"a duplicate blessing id and a blessing named like an instant option are dropped")
 	# ABANDONED CARAVAN patch (deliberate): the two identity blessings were
 	# reworked from the shared +12% walk speed into Kept Lantern (+1 s
@@ -571,10 +585,41 @@ func _test_draw() -> void:
 	check(fresh > 0 and spring > 0, "rare options do appear (%d / %d)" % [fresh, spring])
 	check(fresh < common_min and spring < common_min,
 		"rare options appear less often than any common instant (%d, %d < %d)" % [fresh, spring, common_min])
+	# STEP 7 CHANGED CONTRACT (Changed-Contracts-DE.md, "Fix08"): mend_wounds
+	# is offered only below full health. The fixture above is a FRESH run at
+	# full HP, so it correctly never draws it. Its positive coverage comes from
+	# the WOUNDED pass below. The id keeps its own "drawn over many seeds"
+	# assertion (no id is dropped), and the full-HP loop is unchanged.
+	var wounded := standard_state()
+	check(wounded.apply_player_hit(40.0, false) == RunState.HIT_DAMAGED and near(wounded.hp, 60.0)
+		and wounded.needs_healing() and not wounded.is_infected() and wounded.cures == state.cures,
+		"fixture: a wounded, uninfected run (60 / 100 HP, the same pouch)")
+	# A copy of the shipped rules whose ONLY change is Mend Wounds at weight 0.
+	var no_mend_rules := rules.sanitized()
+	no_mend_rules.option_weights[&"mend_wounds"] = 0.0
+	var wounded_counts := {}
+	var parity_breaks := 0
+	for seed_value in range(1, seed_count + 1):
+		var wounded_model := OasisRewardModel.new(rules, seed_value)
+		wounded_model.create_offer(wounded, blessings, context)
+		for id in wounded_model.option_ids():
+			wounded_counts[id] = int(wounded_counts.get(id, 0)) + 1
+		var healthy_model := OasisRewardModel.new(rules, seed_value)
+		healthy_model.create_offer(state, blessings, context)
+		var filtered_model := OasisRewardModel.new(no_mend_rules, seed_value)
+		filtered_model.create_offer(wounded, blessings, context)
+		if healthy_model.option_ids() != filtered_model.option_ids():
+			parity_breaks += 1
 	for id in ALL_IDS:
-		if id != &"offering":
+		if id == &"mend_wounds":
+			check(int(wounded_counts.get(id, 0)) > 0, "%s is drawn over many seeds (wounded run, %d draws)"
+				% [id, int(wounded_counts.get(id, 0))])
+		elif id != &"offering":
 			check(int(counts.get(id, 0)) > 0, "%s is drawn over many seeds" % id)
 	check(int(counts.get(&"offering", 0)) == 0, "no carried Cure: Offering is never drawn")
+	check(int(counts.get(&"mend_wounds", 0)) == 0, "full health: Mend Wounds is never drawn (%d)" % int(counts.get(&"mend_wounds", 0)))
+	check(parity_breaks == 0, "seed parity: full-HP draws equal wounded draws from the pool without Mend Wounds (%d of %d differ)"
+		% [parity_breaks, seed_count])
 	# Fixed-seed reproducibility.
 	var first := OasisRewardModel.new(rules, 99)
 	var second := OasisRewardModel.new(rules, 99)
@@ -634,7 +679,10 @@ func _test_availability() -> void:
 	var state := standard_state()
 	var blessings := BlessingState.new()
 	var context := full_context()
-	check(model.available_options(state, blessings, context).size() == 11, "a healthy run with room: every option but Offering")
+	# Step 7: the fresh state is at FULL health, so Mend Wounds is filtered out
+	# too; the count stays 11 (13 options - Offering - Mend Wounds).
+	check(model.available_options(state, blessings, context).size() == 11,
+		"a healthy run with room at full health: every option but Offering and Mend Wounds")
 	state.cures = state.get_capacity()
 	var full := model.available_options(state, blessings, context)
 	check(not full.has(&"drink") and full.has(&"offering") and full.has(&"cleansing_spring"),
@@ -984,7 +1032,8 @@ func _test_composition_and_streams() -> void:
 	check(oasis.shards == arena.shards and oasis.cures == arena.cures and oasis.resonance == arena.resonance,
 		"the oasis uses the existing shard, Cure and Resonance owners as services")
 	# CHANGED CONTRACT (package 2b): Sharpened Sight removed (twelve options).
-	check(oasis.rewards.rules.option_ids().size() == 12, "the arena runs the twelve-option pool")
+	# STEP 7 CHANGED CONTRACT: Mend Wounds appended (thirteen options).
+	check(oasis.rewards.rules.option_ids().size() == 13, "the arena runs the thirteen-option pool")
 	var loot: int = arena.cures.loot_rng.state
 	var gland: int = arena.resonance.model.rng.state
 	var appear: int = arena.oases.model.rng.state
@@ -1343,7 +1392,14 @@ func _test_desert_hunter(character: int) -> void:
 	var base: WeaponStats = player.get_stats()
 	check(await open_oasis(arena), "character %d: oasis" % character)
 	var preview := LocText.render(arena.oasis.rewards.get_option(&"desert_hunter").lines)
-	check(preview.contains("%.2f -> %.2f" % [base.damage, base.damage * 1.25]), "character %d: the card previews hit damage" % character)
+	# STEP 7 CHANGED CONTRACT (Changed-Contracts-DE.md, "Fix08"): the preview
+	# shows the REAL x100 per-hit damage with the documented 1..2 decimals of
+	# the upgrade cards (oasis_reward_model.gd preview_msg: LocText.number(v,
+	# 1, 2), e.g. "100.0 -> 125.0"), no longer the fixed "%.2f" ("1.00 -> 1.25").
+	# The +25% factor and the real base.damage are unchanged.
+	var hunter_line := "%s -> %s" % [LocText.format_number(base.damage, 1, 2), LocText.format_number(base.damage * 1.25, 1, 2)]
+	check(preview.contains(hunter_line),
+		"character %d: the card previews hit damage (%s in %s)" % [character, hunter_line, preview])
 	claim(arena, &"desert_hunter")
 	await resolve_modals(arena)
 	var blessed: WeaponStats = player.get_stats()

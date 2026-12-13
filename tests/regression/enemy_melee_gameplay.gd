@@ -69,7 +69,7 @@ extends SceneTree
 #              actor, every held slot visible, constant 12-part pool; a missing
 #              warning part cancels without a hit, a synchronous cancel from a
 #              warning visibility callback hides every part
-#   infected   (last, own arena) a real strike starts a real INFECTION
+#   infected   (last, own arena) a real Walker strike starts a real INFECTION
 #   load       240 real actors (Runners + Scarabs) next to the player for 6 s:
 #              <= 6 held, <= 6 resolution rays per pass, <= 4 start rays per
 #              step, every held slot visible, real strikes refused as immune,
@@ -104,15 +104,18 @@ const P_RECOVERY := 4
 const KIND_NONE := 0
 const STRIKE_CUE := &"jackal_lunge"
 # Shipped tuning (docs/ENEMY_MELEE.md; coordinator start tuning).
+# STEP 7 CHANGED CONTRACT (reports/Changed-Contracts-DE.md, "Angriffsprofile"):
+# each profile also names its approved player hit ("hp", "infects"); OLD all
+# four said infects = true, NEW the Scarab bite deals 10 HP without infection.
 const TUNING := {
 	WALKER: {"profile": &"walker", "windup": 0.55, "active": 0.14, "recovery": 0.6, "cooldown": 0.65, "reach": 1.15,
-		"arc": 75.0, "windows": 1, "cue": &"walker_groan"},
+		"arc": 75.0, "windows": 1, "cue": &"walker_groan", "hp": 15.0, "infects": true},
 	RUNNER: {"profile": &"runner", "windup": 0.23, "active": 0.32, "recovery": 0.5, "cooldown": 0.45, "reach": 1.05,
-		"arc": 70.0, "windows": 2, "cue": &"runner_shriek"},
+		"arc": 70.0, "windows": 2, "cue": &"runner_shriek", "hp": 12.0, "infects": true},
 	TANK: {"profile": &"tank", "windup": 0.85, "active": 0.2, "recovery": 0.9, "cooldown": 0.9, "reach": 1.95,
-		"arc": 135.0, "windows": 1, "cue": &"tank_roar"},
+		"arc": 135.0, "windows": 1, "cue": &"tank_roar", "hp": 30.0, "infects": true},
 	SCARAB: {"profile": &"scarab", "windup": 0.35, "active": 0.1, "recovery": 0.4, "cooldown": 0.55, "reach": 0.95,
-		"arc": 55.0, "windows": 1, "cue": &"scorpion_click"},
+		"arc": 55.0, "windows": 1, "cue": &"scorpion_click", "hp": 10.0, "infects": false},
 }
 const SECTION_MINIMUMS := {"profiles": 80, "judge": 18, "runner": 20, "evade": 28, "lifecycle": 32, "budget": 12,
 	"infected": 4, "load": 12}
@@ -477,8 +480,9 @@ func _test_profiles() -> void:
 			"%s: the shipped timeline" % tag)
 		check(absf(float(data.get("reach")) - float(tune["reach"])) < 0.0001
 			and absf(float(data.get("arc_degrees")) - float(tune["arc"])) < 0.0001
-			and (data.get("hit_windows") as PackedVector2Array).size() == int(tune["windows"]) and bool(data.get("infects")),
-			"%s: reach / arc / windows / explicit infects = true" % tag)
+			and (data.get("hit_windows") as PackedVector2Array).size() == int(tune["windows"])
+			and bool(data.get("infects")) == bool(tune["infects"]) and absf(float(data.get("hp_damage")) - float(tune["hp"])) < 0.0001,
+			"%s: reach / arc / windows / the explicit approved profile (Step 7)" % tag)
 		var start_distance := float((enemy.call("melee_snapshot") as Dictionary).get("start_distance", 0.0))
 		var radius := float(enemy.call("get_body_radius"))
 		check(start_distance > radius + 0.45 and start_distance <= float(tune["reach"]) + 0.45 + 0.0001,
@@ -570,9 +574,16 @@ func _test_profiles() -> void:
 		_hit_results.clear()
 		check(await wait_phase(enemy, P_RECOVERY, 2.0), "%s: second strike completed" % tag)
 		arena.run_state.immunity_remaining = 1.0e6
+		# Step 7 (Changed-Contracts-DE.md, "Angriffsprofile"): an infecting
+		# profile is still stopped by the carried Cure (HIT_CURED, Cure used); the
+		# non-infecting Scarab bite is a damage-only hit that KEEPS the Cure.
+		var infecting := bool(tune["infects"])
+		var expected_result := RunState.HIT_CURED if infecting else RunState.HIT_DAMAGED
+		var expected_cures := 0 if infecting else 1
 		check(int(enemy.get("melee_hits_accepted")) == accepted_before + 1 and _hit_results.size() == 1
-			and _hit_results[0] == RunState.HIT_CURED and not bool(arena.run_state.infected) and int(arena.run_state.cures) == 0,
-			"%s: a real strike is ONE accepted hit through the judge (the carried Cure stops it)" % tag)
+			and _hit_results[0] == expected_result and not bool(arena.run_state.infected)
+			and int(arena.run_state.cures) == expected_cures,
+			"%s: a real strike is ONE accepted hit through the judge (%s)" % [tag, String(expected_result)])
 	check(int((service.call("snapshot") as Dictionary).get("max_held", 0)) == 1, "one actor never holds two slots")
 
 
@@ -668,14 +679,22 @@ func _test_judge() -> void:
 	state.immunity_remaining = 1.0e6
 	reset_area(arena)
 	await physics(2)
-	# 4. infects = false: judged and refused BEFORE any side effect.
+	# 4. A NO-OP profile: judged and refused BEFORE any side effect.
+	# STEP 7 CHANGED CONTRACT (reports/Changed-Contracts-DE.md, "infects=false"):
+	# OLD infects = false alone was refused; NEW infects = false with HP damage
+	# is a REAL damaging hit (covered by tests/regression/
+	# health_damage_gameplay.gd), so the refused fixture now also has 0 HP:
+	# exactly the profile that still does nothing.
 	var harmless := spawn_melee(arena, WALKER, direction * 1.3)
 	if not require(harmless != null, "a walker for the flag case"):
 		return
 	(harmless.get("melee") as Resource).set("infects", false)
+	(harmless.get("melee") as Resource).set("hp_damage", 0.0)
 	if not require(await wait_phase(harmless, P_WINDUP, 3.0), "it starts an attack"):
 		return
-	check(not bool((harmless.get("melee_context") as RefCounted).get("infects")), "its frozen context says infects = false")
+	check(not bool((harmless.get("melee_context") as RefCounted).get("infects"))
+		and is_zero_approx(float((harmless.get("melee_context") as RefCounted).get("hp_damage"))),
+		"its frozen context says infects = false and 0 HP (a no-op profile)")
 	state.immunity_remaining = 0.0
 	state.cures = 1
 	hits = state.hits_taken
@@ -1078,15 +1097,18 @@ func _test_lifecycle() -> void:
 			"leaving the tree releases the slot and the warning")
 		check(phase_of(leaver) == P_READY and int(leaver.get("melee_cancels")) == 1, "a strike aborted on exit (no cooldown)")
 		leaver.queue_free()
-	# A never-bound actor (bare instance, same data): legacy fallback.
+	# A never-bound actor (bare instance, same data): no attack.
+	# STEP 7 CHANGED CONTRACT (reports/Changed-Contracts-DE.md, "Koerperkontakt"):
+	# OLD it kept the legacy contact infection; NEW its body is harmless too.
 	var bare: CharacterBody3D = (load("res://scenes/enemies/enemy.tscn") as PackedScene).instantiate()
 	bare.set("definition", load(WALKER))
 	bare.set("player", arena.player)
 	arena.enemies.add_child(bare)
 	bare.global_position = arena.player.global_position + direction * 1.2
 	await physics(steps(1.5))
-	check(not bool(bare.call("uses_melee_attacks")) and bool(bare.call("infects_on_contact"))
-		and int(bare.get("melee_starts")) == 0, "never bound: no attack, the old contact rule (data module alone starts nothing)")
+	check(not bool(bare.call("uses_melee_attacks")) and not bool(bare.call("infects_on_contact"))
+		and bare.call("current_player_attack") == null and int(bare.get("melee_starts")) == 0,
+		"never bound: no attack and a harmless body (data module alone starts nothing)")
 	bare.queue_free()
 	# RESULT: the run's own result path closes the service.
 	reset_area(arena)
@@ -1482,16 +1504,23 @@ func _test_infected() -> void:
 		return
 	var state: RunState = arena.run_state
 	var direction := clear_direction(arena, 3.0)
-	var scarab := spawn_melee(arena, SCARAB, direction * 1.2)
-	if not require(scarab != null and await wait_phase(scarab, P_WINDUP, 3.0), "a scarab winds up"):
+	# STEP 7 CHANGED CONTRACT (reports/Changed-Contracts-DE.md, "Fix07"): OLD the
+	# infection producer was a Scarab (all four profiles infected). NEW the
+	# approved Scarab bite is 10 HP with infects = false (HIT_DAMAGED, see the
+	# TUNING table and the profiles section), so the infection-positive producer
+	# is a real WALKER (15 HP, infects = true) at the suite's standard walker
+	# strike distance (1.3, as in the lifecycle/cures cases). Every infection,
+	# episode, ledger and judge assertion below is unchanged.
+	var walker := spawn_melee(arena, WALKER, direction * 1.3)
+	if not require(walker != null and await wait_phase(walker, P_WINDUP, 3.0), "a walker winds up"):
 		return
 	state.cures = 0
 	state.immunity_remaining = 0.0
 	_hit_results.clear()
-	await wait_phase(scarab, P_RECOVERY, 2.0)
+	await wait_phase(walker, P_RECOVERY, 2.0)
 	check(_hit_results.size() == 1 and _hit_results[0] == RunState.HIT_INFECTED, "a real strike starts a real INFECTION")
 	check(bool(state.infected) and state.infection_episode == 1, "the infection episode began through the one judge")
-	check(int(scarab.get("melee_hits_accepted")) == 1, "the strike's ledger has the accepted hit")
+	check(int(walker.get("melee_hits_accepted")) == 1, "the strike's ledger has the accepted hit")
 	check(int(arena.combat.get("enemy_melee_judged")) >= 1, "it came through judge_melee_hit")
 
 

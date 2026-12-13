@@ -25,8 +25,12 @@ extends Resource
 #                 knockback of at least stagger_knockback staggers it.
 #   4. RECOVER    nearly still for recover_seconds: the punish window.
 #   Then the next charge waits at least cooldown_seconds.
-# Contact during any state uses the normal infection pipeline (one hit, then
-# the global hit immunity); a charge never deals extra damage or kills.
+# PLAYER HIT PROFILE (Step 7, CHANGED CONTRACT): ONLY the real CHARGE can hit
+# (the body's contact area during the sprint, at most ONE accepted hit per
+# charge, then the global hit immunity); APPROACH / CIRCLE / TELEGRAPH /
+# RECOVER bodies are harmless. hp_damage / infects / attack_key are EXPLICIT
+# (script defaults harmless; the shipped Jackal: jackal_charge, 25 HP, no
+# infection) and frozen when the TELEGRAPH starts.
 #
 # HARD BOUNDS (independent of the data, applied by sanitized())
 # Speeds and distances are clamped so that no data file can make a charge
@@ -61,6 +65,10 @@ extends Resource
 # At most this many attackers (of ANY type using a ChargeAttack) may be in
 # TELEGRAPH or CHARGE at the same time; the others keep circling.
 @export var max_concurrent_attackers: int = 3
+# PLAYER HIT PROFILE (see the header).
+@export_range(0.0, 100.0) var hp_damage: float = 0.0
+@export var infects: bool = false
+@export var attack_key: StringName = &""
 
 const HARD_MAX_CHARGE_SPEED := 14.0
 const HARD_MAX_CHARGE_DISTANCE := 10.0
@@ -86,6 +94,10 @@ func sanitized() -> ChargeAttack:
 	copy.cooldown_seconds = _finite_clamp(cooldown_seconds, 0.5, 20.0, 2.6)
 	copy.stagger_knockback = _finite_clamp(stagger_knockback, 0.1, 12.0, 2.5)
 	copy.max_concurrent_attackers = clampi(max_concurrent_attackers, 1, HARD_MAX_CONCURRENT)
+	# PLAYER HIT PROFILE: an invalid value deals nothing (never a default hit).
+	copy.hp_damage = _finite_clamp(hp_damage, 0.0, 100.0, 0.0)
+	copy.infects = infects
+	copy.attack_key = attack_key
 	return copy
 
 

@@ -79,9 +79,11 @@ const WALKER := "res://data/enemies/walker.tres"
 const OASIS_RULES := "res://data/run/standard_oasis_reward_rules.tres"
 const PERSISTED := ["user://input_settings.cfg", "user://locale_settings.cfg", "user://audio_settings.cfg",
 	"user://profiles/local/profile.json"]
+# Step 7 (reports/Changed-Contracts-DE.md, "Oasenkatalog"): mend_wounds is part
+# of the pool now; listed so a test-only pool zeroes it like every other id.
 const OASIS_IDS: Array[StringName] = [&"drink", &"supplies", &"fresh_insight", &"resonant_water",
 	&"cleansing_spring", &"offering", &"swift_sands", &"suns_fury", &"desert_hunter", &"steady_pulse",
-	&"oasis_ward", &"buried_talisman"]
+	&"oasis_ward", &"buried_talisman", &"mend_wounds"]
 const MODE_ENDLESS := 0
 const MODE_SURVIVAL := 1
 const FLOW_PLAYING := 0

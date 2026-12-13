@@ -35,6 +35,35 @@ const HIT_FLASH_COLOR := Color(0.35, 0.85, 0.2)
 const CURE_FLASH_COLOR := Color(0.75, 1.0, 0.85)
 var flash_tween: Tween
 
+# ---------------------------------------------------------------------------
+# HEALTH (Step 7; update_health)
+# health_label     "Health: 75 / 100" directly ABOVE the Cure line, always
+#                  shown during a run (the player's second, separate
+#                  dimension next to the infection countdown below)
+# health_progress  a thin red bar of the same ratio; it turns to the darker
+#                  warning red at or below HEALTH_LOW_RATIO
+# The values are the RunState's own (rounded for display only, see
+# HealthScale.display_amount); the text is rebuilt only when the displayed
+# text or the language changes. Flash kinds (flash): &"hit" infection (green),
+# &"cure" Cure (pale green), &"damage" a damage-only / lethal HP hit (red),
+# &"heal" a medkit / Mend Wounds HP heal (warm), so HP and infection
+# feedback are never confused. No per-hit text or modal.
+# ---------------------------------------------------------------------------
+const HEALTH_COLOR := Color(1.0, 0.62, 0.58)
+const HEALTH_BAR_COLOR := Color(0.86, 0.2, 0.16)
+const HEALTH_LOW_BAR_COLOR := Color(0.55, 0.06, 0.05)
+const HEALTH_LOW_RATIO := 0.25
+const DAMAGE_FLASH_COLOR := Color(0.92, 0.1, 0.08)
+const HEAL_FLASH_COLOR := Color(1.0, 0.78, 0.6)
+const HealthScale := preload("res://scripts/combat/health_scale.gd")
+var health_label: Label
+var health_progress: ProgressBar
+var _health_fill: StyleBoxFlat
+var _health_hp: float = -1.0
+var _health_max: float = -1.0
+# Diagnostics: how often the health text was actually rebuilt.
+var health_text_writes: int = 0
+
 # Ability feedback: Sand Step readiness/cooldown (from the start for a base
 # dash), the Whirlwind countdown, the Hot Barrel shot counter / READY and the
 # Soul Harvest kill counter / active burst. Each line stays hidden until the
@@ -305,10 +334,11 @@ func _ready() -> void:
 	_build_reward_widget()
 	_build_timed_widgets()
 	_build_resonance_widget()
+	_build_health_widgets()
 	for label: Label in [mode_label, time_label, kills_label, difficulty_label, level_label, xp_label,
 			character_label, cure_label, infection_label, ability_label, boss_name_label, boss_phase_label,
 			boss_banner, boss_line, oasis_label, toast_label, blessing_label, portal_label, build_label,
-			reward_label, event_banner, event_line, secured_title, secured_status, resonance_label]:
+			reward_label, event_banner, event_line, secured_title, secured_status, resonance_label, health_label]:
 		label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	ability_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ability_label.custom_minimum_size.x = 220.0
@@ -338,6 +368,7 @@ func _on_locale_changed(_locale: String) -> void:
 	_rerender_toast()
 	_rerender_timed()
 	_rerender_resonance()
+	_rerender_health()
 	_queue_notification_layout()
 
 
@@ -544,15 +575,72 @@ func update_condition(infected: bool, remaining: float, total: float, immune_rem
 	infection_progress.visible = infected
 
 
+func update_health(hp: float, max_hp: float) -> void:
+	# See HEALTH. Plain RunState values; display rounding only.
+	if health_label == null or health_progress == null:
+		return
+	health_label.visible = true
+	health_progress.visible = true
+	var ratio := clampf(hp / maxf(max_hp, 0.001), 0.0, 1.0) if is_finite(hp) and is_finite(max_hp) else 0.0
+	health_progress.value = ratio
+	if _health_fill != null:
+		_health_fill.bg_color = HEALTH_LOW_BAR_COLOR if ratio <= HEALTH_LOW_RATIO else HEALTH_BAR_COLOR
+	if is_equal_approx(hp, _health_hp) and is_equal_approx(max_hp, _health_max):
+		return
+	_health_hp = hp
+	_health_max = max_hp
+	_write_health_text()
+
+
+func get_health_text() -> String:
+	# The visible health line ("" while hidden; tests and captures).
+	return health_label.text if health_label != null and health_label.visible else ""
+
+
+func _write_health_text() -> void:
+	var text := LocText.tr_format("Health: {hp} / {max}",
+		{"hp": HealthScale.display_amount(maxf(0.0, _health_hp)), "max": HealthScale.display_amount(_health_max)})
+	if health_label.text != text:
+		health_label.text = text
+		health_text_writes += 1
+
+
+func _rerender_health() -> void:
+	if health_label != null and _health_max >= 0.0:
+		_write_health_text()
+
+
+func _build_health_widgets() -> void:
+	# See HEALTH: directly above the Cure line, so the run's two separate
+	# dimensions (health, then Cures / infection) read top-down.
+	var box := cure_label.get_parent()
+	health_label = _make_label(16, HEALTH_COLOR)
+	health_label.name = "HealthLabel"
+	box.add_child(health_label)
+	box.move_child(health_label, cure_label.get_index())
+	health_progress = _make_bar(HEALTH_BAR_COLOR, 8.0)
+	health_progress.name = "HealthProgress"
+	_health_fill = health_progress.get_theme_stylebox(&"fill") as StyleBoxFlat
+	box.add_child(health_progress)
+	box.move_child(health_progress, health_label.get_index() + 1)
+
+
 func flash(kind: StringName) -> void:
-	# Short full-screen tint: green for a zombie hit (infection), pale for a
-	# cure. The tween keeps running while the tree is paused (a fatal hit is
+	# Short full-screen tint: green for an infecting zombie hit, pale for a
+	# cure, red for a damage-only / lethal HP hit, warm for an HP heal (Step
+	# 7). The tween keeps running while the tree is paused (a fatal hit is
 	# followed at once by the paused result screen, and a tint frozen under
 	# a menu would look like a bug); it is purely cosmetic and is destroyed
 	# with the arena on Restart/Title.
 	if flash_tween != null and flash_tween.is_valid():
 		flash_tween.kill()
-	var color := CURE_FLASH_COLOR if kind == &"cure" else HIT_FLASH_COLOR
+	var color := HIT_FLASH_COLOR
+	if kind == &"cure":
+		color = CURE_FLASH_COLOR
+	elif kind == &"damage":
+		color = DAMAGE_FLASH_COLOR
+	elif kind == &"heal":
+		color = HEAL_FLASH_COLOR
 	hit_flash.color = Color(color.r, color.g, color.b, 0.35)
 	flash_tween = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	flash_tween.tween_property(hit_flash, "color:a", 0.0, 0.35)

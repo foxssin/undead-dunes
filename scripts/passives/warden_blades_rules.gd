@@ -8,8 +8,9 @@ extends RefCounted
 #
 # BASE FORM (equipped; run rank 0)
 #   2 blades, evenly spaced on ONE shared circular orbit around the player,
-#   radius 1.4 m, one revolution per 2.4 s, 0.5 damage per blade hit (user
-#   approved against Pistol 1 damage / Walker 1 HP) and a
+#   radius 1.4 m, one revolution per 2.4 s, 50 damage per blade hit (Step 7
+#   unit, scripts/combat/health_scale.gd: the user-approved legacy 0.5
+#   against Pistol 1 damage / Walker 1 HP, now 100 / 100) and a
 #   small knockback impulse (strength 1.5 through Enemy.apply_knockback, so
 #   every knockback resistance / immunity rule of the enemy applies).
 #   Damage is IDENTICAL for all characters: no weapon damage, crit, bleed,
@@ -18,7 +19,7 @@ extends RefCounted
 #   blades together (one ledger, not one per blade).
 # RUN RANKS (level-up card "warden_blades", max 3; each includes the last)
 #   I    orbit radius 1.7 m
-#   II   3 blades, each hit deals 2/3 of the base damage (1/3, kept as an
+#   II   3 blades, each hit deals 2/3 of the base damage (100/3, kept as an
 #        exact float: never silently rounded); the SAME 0.6 s lockout
 #   III  after 12 CONFIRMED blade hits (accepted, nonzero damage) a pure
 #        knockback PULSE (strength 4.0, no damage) pushes at most 8 enemies
@@ -58,9 +59,10 @@ const RANK_TWO_BLADES := 3
 const BASE_RADIUS := 1.4
 const RANK_ONE_RADIUS := 1.7
 const REVOLUTION_SECONDS := 2.4
-const BASE_DAMAGE := 0.5
-# Rank II: 2/3 of the base damage per hit, the exact float 1/3 (0.333...).
-const RANK_TWO_DAMAGE := 1.0 / 3.0
+# Step 7 unit (HealthScale.UNIT 100): the legacy 0.5 and 1/3.
+const BASE_DAMAGE := 50.0
+# Rank II: 2/3 of the base damage per hit, the exact float 100/3 (33.333...).
+const RANK_TWO_DAMAGE := 100.0 / 3.0
 const HIT_COOLDOWN := 0.6
 const KNOCKBACK := 1.5
 const PULSE_HITS := 12

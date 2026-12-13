@@ -4,7 +4,7 @@
 script = ExtResource("1")
 id = &"scar_armour"
 display_name = "Scar Armour"
-description = "+1s hit immunity\nFurther infected hits cost 2s less\n-15% walking speed"
+description = "+1s hit immunity\nInfecting hits while infected cost 2s less\n-15% walking speed"
 move_delta = -0.15
 hit_penalty_add = -2.0
 hit_immunity_add = 1.0

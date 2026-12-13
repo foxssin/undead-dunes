@@ -99,6 +99,12 @@ const DEFAULT_RADII := [3.0, 6.0, 9.0]
 # was chosen, the quake is chosen (reliably seen; anti-repeat still applies).
 @export var quake_max_skips: int = 2
 @export var quake_strike_sound: StringName = &"abomination_quake_strike"
+# PLAYER HIT PROFILE of every quake band (Step 7). Script defaults are
+# harmless; the shipped tuning (dune_abomination_escalation.tres) says 40 HP
+# (a heavy slam), no infection (earth and stone), abomination_grave_quake.
+@export_range(0.0, 100.0) var quake_hp_damage: float = 0.0
+@export var quake_infects: bool = false
+@export var quake_attack_key: StringName = &""
 
 @export_group("Look")
 @export var skin_tint: Color = Color(0.46, 0.43, 0.36)
@@ -138,6 +144,9 @@ func sanitized() -> AbominationEscalation:
 	copy.quake_resolve_grace_seconds = _clamp(quake_resolve_grace_seconds, 0.25, 4.0, 1.5)
 	copy.quake_max_skips = clampi(quake_max_skips, 1, 6)
 	copy.quake_strike_sound = quake_strike_sound
+	copy.quake_hp_damage = _clamp(quake_hp_damage, 0.0, 100.0, 0.0)
+	copy.quake_infects = quake_infects
+	copy.quake_attack_key = quake_attack_key
 	copy.skin_tint = skin_tint
 	copy.accent_color = accent_color
 	copy.accent_hot_color = accent_hot_color

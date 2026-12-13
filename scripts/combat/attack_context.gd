@@ -46,6 +46,21 @@ extends RefCounted
 #   (source id); an ENEMY context names that enemy, whatever it targets.
 #   describe() keeps its EXACT key set (golden controls); the new facts have
 #   their own accessors and describe_provenance().
+#
+# PLAYER HIT PROFILE (Step 7, docs/ARCHITECTURE.md "Player health and the
+# hostile hit profile")
+#   A further optional TRAILING constructor argument freezes hp_damage: the
+#   PLAYER HP an accepted hit of this ENEMY / ENVIRONMENT attack deals (player
+#   HP units, 0..RunState.MAX_HIT_HP_DAMAGE; invalid values become 0). Together
+#   with `infects` it is the attack's explicit profile, frozen when the attack
+#   begins (windup / warning / launch) and judged by CombatController's ONE
+#   player judge (RunState.apply_player_hit). A context whose profile does
+#   nothing (0 HP and infects false) is refused there before any side effect:
+#   no producer can invent a default attack. hp_damage > 0 with infects =
+#   false is a REAL damaging hit (CHANGED CONTRACT: it was refused before
+#   Step 7). describe() is unchanged; describe_player_hit() reports the
+#   profile separately. A PLAYER flight keeps hp_damage 0 (it never targets
+#   the player).
 # ---------------------------------------------------------------------------
 
 const HitProvenance := preload("res://scripts/combat/hit_provenance.gd")
@@ -58,6 +73,8 @@ const TEAM_ENEMY := 2
 # Package 4e: an environment-owned attack (hazards, the world). No producer
 # uses it yet; CombatTeam.from_attack_team maps it explicitly.
 const TEAM_ENVIRONMENT := 3
+# PLAYER HIT PROFILE bound of one hit (equals RunState.MAX_HIT_HP_DAMAGE).
+const MAX_PLAYER_HP_DAMAGE := 1000.0
 
 static var _next_flight: int = 0
 
@@ -89,6 +106,11 @@ var interceptable: bool = false:
 	set(value):
 		if _guard():
 			interceptable = value
+# Step 7 (see PLAYER HIT PROFILE): player HP dealt by an accepted hit.
+var hp_damage: float = 0.0:
+	set(value):
+		if _guard():
+			hp_damage = value
 var frozen: bool = false:
 	set(value):
 		# One way only: a frozen context never thaws.
@@ -106,7 +128,7 @@ var _provenance: HitProvenance = null:
 
 func _init(team_value: int = TEAM_NONE, source: int = 0, attack: int = 0, kind: int = 0,
 		infects_player: bool = false, may_intercept: bool = false, weapon_key: StringName = &"",
-		attack_key: StringName = &"", policy: TargetPolicy = null) -> void:
+		attack_key: StringName = &"", policy: TargetPolicy = null, player_hp_damage: float = 0.0) -> void:
 	team = team_value
 	source_id = source
 	attack_id = attack
@@ -114,6 +136,10 @@ func _init(team_value: int = TEAM_NONE, source: int = 0, attack: int = 0, kind: 
 	damage_kind = kind
 	infects = infects_player
 	interceptable = may_intercept
+	# PLAYER HIT PROFILE: finite, never negative, bounded; a friendly flight
+	# never carries player damage.
+	if team_value != TEAM_PLAYER and is_finite(player_hp_damage) and player_hp_damage > 0.0:
+		hp_damage = minf(player_hp_damage, MAX_PLAYER_HP_DAMAGE)
 	var owner_team := CombatTeam.from_attack_team(team_value)
 	# The reward instigator is the attack's own owner (never its target).
 	_provenance = HitProvenance.new(owner_team, source, kind, weapon_key, attack_key, attack, flight_id, owner_team,
@@ -144,6 +170,25 @@ func is_friendly() -> bool:
 func may_be_intercepted() -> bool:
 	# The ONLY question a Scrap Guardian shield asks (see the header).
 	return frozen and team == TEAM_ENEMY and interceptable
+
+
+func affects_player() -> bool:
+	# PLAYER HIT PROFILE: does an accepted hit of this frozen hostile attack
+	# change anything (HP damage and / or infection)? A context that answers
+	# false is refused by the player judge before any side effect.
+	return frozen and (team == TEAM_ENEMY or team == TEAM_ENVIRONMENT) and (hp_damage > 0.0 or infects)
+
+
+func hostile_attack_key() -> StringName:
+	# The stable attack key of this flight's frozen provenance (&"" unknown).
+	var key: StringName = _provenance.attack_key if _provenance != null else &""
+	return &"" if key == HitProvenance.UNKNOWN_KEY else key
+
+
+func describe_player_hit() -> Dictionary:
+	# Separate diagnostics of the PLAYER HIT PROFILE (describe() is golden).
+	return {"attack_key": hostile_attack_key(), "hp_damage": hp_damage, "infects": infects, "team": team,
+		"source_id": source_id, "flight_id": flight_id}
 
 
 func describe() -> Dictionary:

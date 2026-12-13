@@ -333,7 +333,9 @@ func _test_schedule() -> void:
 	bosses.advance(10.0, arena.elapsed_time)
 	await frames(1)
 	var second: Node3D = bosses.get_boss()
-	check(second != null and is_equal_approx(float(second.get("max_health")), 180.0 * 1.6), "stage 2 health 288 as shipped")
+	# STEP 7 SCALE CONTRACT (reports/Changed-Contracts-DE.md, "Einheit x100"):
+	# authored boss health x100 (180 -> 18000, 900 -> 90000).
+	check(second != null and is_equal_approx(float(second.get("max_health")), 18000.0 * 1.6), "stage 2 health 28800 as shipped")
 	if second != null:
 		second.take_attributed_hit(float(second.get("health")) + 1.0, DamageSource.PROJECTILE)
 	check(int(arena.boss_kills) == 2 and is_equal_approx(schedule.next_event_time, 1200.0),
@@ -382,7 +384,7 @@ func _test_arrival() -> void:
 	check(offset >= 9.49 and float(bosses.hunter_last_emerge_distance) >= 9.49, "emergence >= 9.5 m (%.2f)" % offset)
 	check(int(boss.get("state")) == S_EMERGE and not bool(boss.call("can_infect")) and not bool(boss.call("is_grounded")),
 		"EMERGE is harmless (no contact, no body)")
-	check(is_equal_approx(float(boss.get("max_health")), 900.0), "900 effective HP (no stage or director scaling)")
+	check(is_equal_approx(float(boss.get("max_health")), 90000.0), "90000 effective HP (no stage or director scaling)")
 	check(boss.is_in_group(&"bosses") and DamageSource.is_reward_target(boss), "a real scheduled boss (regular reward provenance)")
 	check(int(bosses.hunter_status) == H_ACTIVE, "hunter status ACTIVE")
 	await wait_state(boss, S_APPROACH, 400)
@@ -680,10 +682,16 @@ func _test_attacks() -> void:
 	arena.run_state.cures = 1
 	arena.run_state.immunity_remaining = 0.0
 	var cures_used: int = arena.run_state.cures_used
+	var hp_before: float = arena.run_state.hp
 	arena.player.global_position = victim
 	var judged: bool = under != null and bool(arena.combat.judge_contact(under))
-	check(judged and int(arena.run_state.cures_used) == cures_used + 1 and int(arena.run_state.cures) == 0,
-		"a hit by the blade uses the carried Cure FIRST (no direct infection)")
+	# STEP 7 CHANGED CONTRACT (reports/Changed-Contracts-DE.md, "Boss-Hazards"):
+	# OLD every blade hit was an infection hit (Cure first); NEW the Grave Cleave
+	# piece (hazard id pursuer_cleave) carries attack_key pursuer_grave_cleave
+	# (gravebound_pursuer.gd _configure_tuning) = 30 HP, infects false.
+	check(judged and int(arena.run_state.cures_used) == cures_used and int(arena.run_state.cures) == 1
+		and is_equal_approx(float(arena.run_state.hp), hp_before - 30.0) and not arena.run_state.is_infected(),
+		"a hit by the blade deals its explicit 30 HP and never infects (the carried Cure is kept)")
 	arena.run_state.immunity_remaining = 1.0e6
 
 
@@ -960,7 +968,7 @@ func _test_damage() -> void:
 			await physics(30)
 			check(arena.player.global_position.distance_to(dash_origin) > 1.0,
 				"the real Sand Step moves out of the marked lane")
-		check(is_equal_approx(float(boss.get("max_health")), 900.0), "character %d: against the genuine 900 HP" % character)
+		check(is_equal_approx(float(boss.get("max_health")), 90000.0), "character %d: against the genuine 90000 HP" % character)
 	for ultimate_id: StringName in Catalog.ids():
 		fresh_profile()
 		unlock_ultimate(ultimate_id)

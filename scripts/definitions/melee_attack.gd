@@ -39,12 +39,20 @@ extends Resource
 #                      start_margin (never below the touching distance of both
 #                      solid capsules + MIN_START_SLACK, so an attack is never
 #                      started where it can not land)
-# INFECTION
-#   infects            EXPLICIT: true sends an accepted strike to the existing
-#                      infection judge (CombatController._try_contact_hit).
-#                      false (the script default) makes the resolver refuse it
-#                      before register_hit, cures, infection or feedback. The
-#                      four shipped profiles say true in their data.
+# PLAYER HIT PROFILE (Step 7; both EXPLICIT, frozen into the combo's
+# AttackContext at the windup start)
+#   hp_damage          player HP one ACCEPTED strike deals (the Runner's double
+#                      claw: the total of its combo, at most ONE accepted hit).
+#                      Script default 0: an unconfigured module deals nothing.
+#   infects            true: the accepted strike ALSO reaches the infection
+#                      rules (Cures first). false: a pure damage hit (CHANGED
+#                      CONTRACT: it was refused before Step 7). A module with
+#                      hp_damage 0 and infects false is refused by the judge
+#                      before any side effect.
+#   attack_key         the stable provenance key of the strike (never a
+#                      display name). Shipped: walker_melee 15 HP + infects,
+#                      runner_double_claw 12 + infects, tank_arm_slam 30 +
+#                      infects, scarab_bite 10 (no infection).
 # PRESENTATION
 #   profile            art id (enemy_melee_art.gd): &"walker", &"runner",
 #                      &"tank", &"scarab"
@@ -71,6 +79,8 @@ const MIN_START_SLACK := 0.12
 @export_range(0.1, 2.0) var max_vertical_gap: float = 1.0
 @export_range(0.3, 1.8) var strike_height: float = 0.9
 @export var infects: bool = false
+@export_range(0.0, 100.0) var hp_damage: float = 0.0
+@export var attack_key: StringName = &""
 @export var windup_sound: StringName = &""
 @export var strike_sound: StringName = &""
 
@@ -96,6 +106,8 @@ func sanitized() -> Resource:
 	copy.set(&"max_vertical_gap", _finite(max_vertical_gap, 0.1, 2.0, 1.0))
 	copy.set(&"strike_height", _finite(strike_height, 0.3, 1.8, 0.9))
 	copy.set(&"hit_windows", sanitized_windows(hit_windows, active))
+	# PLAYER HIT PROFILE: an invalid value deals nothing (never a default hit).
+	copy.set(&"hp_damage", _finite(hp_damage, 0.0, 100.0, 0.0))
 	return copy
 
 

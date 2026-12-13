@@ -10,8 +10,10 @@ extends "res://scripts/enemies/specialist_enemy.gd"
 # show it travelling, and nothing can hurt until it has fully surfaced.
 #
 # STATE MACHINE (one enum, one _set_state() boundary)
-#   SURFACE  walks at movement_speed. Hittable; body contact infects like any
-#            zombie. It digs in only when ALL hold: the cooldown elapsed, the
+#   SURFACE  walks at movement_speed. Hittable; body contact is HARMLESS
+#            (CHANGED CONTRACT, Step 7: it infected like any zombie before;
+#            only the marked STRIKE hits, profile scorpion_eruption 20 HP, no
+#            infection). It digs in only when ALL hold: the cooldown elapsed, the
 #            player is between burrow_min_distance and burrow_max_distance,
 #            it has been ON SCREEN for min_visible_seconds, and the run's
 #            SpecialistAttackBudget grants a slot.
@@ -115,7 +117,9 @@ func is_striking() -> bool:
 
 
 func is_body_harmful() -> bool:
-	return state == ScorpionState.SURFACE
+	# Step 7: a walking (SURFACE) body never harms; the hook stays for the
+	# specialist snapshot and older callers and always answers false.
+	return false
 
 
 func accepts_knockback() -> bool:
@@ -236,6 +240,8 @@ func _set_state(next: ScorpionState) -> void:
 	match next:
 		ScorpionState.BURROW:
 			attacks_started += 1
+			# STRIKE PROFILE (Step 7): this eruption's frozen 20 HP profile.
+			arm_strike_attack()
 			burrows_started += 1
 			show_marker(MARKER_COLOR)
 			update_marker(0.0)

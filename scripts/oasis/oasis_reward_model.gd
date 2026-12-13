@@ -34,6 +34,12 @@ extends RefCounted
 #   cleansing_spring  context.ground_cure_room and a context.site (a safe
 #                     ground Cure must be producible WITHOUT replacing one)
 #   offering          at least one carried Cure
+#   mend_wounds       Step 7: the player is alive and BELOW full health
+#                     (RunState.needs_healing); at full health it is filtered
+#                     out BEFORE drawing, so a full-health draw consumes the
+#                     reward stream exactly as before. The claim re-checks it
+#                     (healed meanwhile to full: refused, card greyed out, no
+#                     consumption without benefit, never a double heal)
 #   blessings        has_effect(); an attack-rate blessing only when it
 #                     shortens the UNBLESSED final interval above the weapon
 #                     floor (context.interval / interval_floor), so it is
@@ -76,9 +82,13 @@ const OPTION_FRESH_INSIGHT := OasisRewardRules.OPTION_FRESH_INSIGHT
 const OPTION_RESONANT_WATER := OasisRewardRules.OPTION_RESONANT_WATER
 const OPTION_CLEANSING_SPRING := OasisRewardRules.OPTION_CLEANSING_SPRING
 const OPTION_OFFERING := OasisRewardRules.OPTION_OFFERING
+# Step 7: the HP heal card (see AVAILABILITY / CLAIMS).
+const OPTION_MEND_WOUNDS := OasisRewardRules.OPTION_MEND_WOUNDS
 # The REMOVED +1 Insight card (package 2b): kept only as a name so stale
 # callers and tests can prove it is refused (see THE POOL).
 const OPTION_SHARPENED_SIGHT := OasisRewardRules.OPTION_SHARPENED_SIGHT
+
+const HealthScale := preload("res://scripts/combat/health_scale.gd")
 
 const CATEGORY_INSTANT := &"instant"
 const CATEGORY_BLESSING := &"blessing"
@@ -93,6 +103,7 @@ const OUTCOME_RESONANCE := &"resonance"
 const OUTCOME_SPRING := &"spring"
 const OUTCOME_OFFERING := &"offering"
 const OUTCOME_BLESSING := &"blessing"
+const OUTCOME_MENDED := &"mended"
 const REJECT_NO_OFFER := &"no_offer"
 const REJECT_STALE := &"stale"
 const REJECT_UNKNOWN := &"unknown"
@@ -135,6 +146,8 @@ var rng_draws: int = 0
 var supplies_xp_total: int = 0
 var levels_granted: int = 0
 var cures_traded: int = 0
+# Step 7: HP restored by claimed Mend Wounds cards (statistic).
+var hp_mended: float = 0.0
 var last_reject: StringName = &""
 
 
@@ -185,6 +198,8 @@ func is_available(option: StringName, state: RunState, _blessing_state: Blessing
 			return bool(context.get("ground_cure_room", false)) and context.get("site", null) is Vector3
 		OPTION_OFFERING:
 			return state.cures > 0
+		OPTION_MEND_WOUNDS:
+			return state.needs_healing()
 	if OasisRewardRules.REMOVED_OPTIONS.has(option):
 		return false
 	var definition := rules.get_blessing(option)
@@ -361,6 +376,13 @@ func claim(claim_token: int, option_id: StringName, state: RunState, blessing_st
 			result["outcome"] = OUTCOME_OFFERING
 			levels_granted += 1
 			cures_traded += 1
+		OPTION_MEND_WOUNDS:
+			# Validated just above (_still_valid: still below full health), so
+			# this heal always gains something; capped at the maximum.
+			var gained := state.heal_hp(float(option.get("heal", rules.mend_hp)))
+			result["healed"] = gained
+			result["outcome"] = OUTCOME_MENDED
+			hp_mended += gained
 		_:
 			var definition: BlessingDefinition = option.get("blessing", null)
 			result["blessing_result"] = blessing_state.apply(definition)
@@ -455,6 +477,8 @@ func _still_valid(option: Dictionary, state: RunState, blessing_state: BlessingS
 				and option.get("site", null) is Vector3
 		OPTION_OFFERING:
 			return state.cures > 0 and not state.is_infected()
+		OPTION_MEND_WOUNDS:
+			return state.needs_healing()
 	if OasisRewardRules.REMOVED_OPTIONS.has(StringName(option.get("id", &""))):
 		return false
 	return blessing_state != null and option.get("blessing", null) is BlessingDefinition
@@ -537,6 +561,16 @@ func _build_option(option: StringName, state: RunState, blessing_state: Blessing
 			_line(lines, tones, TONE_BAD, LocText.msg("Give up 1 stored Cure (pouch {before} -> {after} of {capacity})",
 				{"before": state.cures, "after": state.cures - 1, "capacity": state.get_capacity()}))
 			_line(lines, tones, TONE_GOOD, LocText.msg("+1 level now, with a normal upgrade choice"))
+		OPTION_MEND_WOUNDS:
+			# Step 7: the frozen heal amount and the real before -> after health
+			# at the offer (the claim heals from the LIVE health, capped).
+			entry["title"] = LocText.msg("MEND WOUNDS")
+			entry["heal"] = rules.mend_hp
+			var after := minf(state.max_hp, state.hp + rules.mend_hp)
+			_line(lines, tones, TONE_GOOD, LocText.msg("+{heal} health now ({before} -> {after} of {max})",
+				{"heal": HealthScale.display_amount(rules.mend_hp), "before": HealthScale.display_amount(state.hp),
+				"after": HealthScale.display_amount(after), "max": HealthScale.display_amount(state.max_hp)}))
+			_line(lines, tones, TONE_CONDITION, LocText.msg("Heals wounds only: the infection and your Cures are unchanged"))
 		_:
 			var definition := rules.get_blessing(option)
 			entry["blessing"] = definition
@@ -595,9 +629,11 @@ static func preview_msg(definition: BlessingDefinition, context: Dictionary) -> 
 		return LocText.msg("Attack interval {before}s -> {after}s",
 			{"before": LocText.number(interval, 2, 2), "after": LocText.number(after, 2, 2)})
 	if definition.kind == BlessingDefinition.KIND_WEAPON_DAMAGE and context.has("damage"):
+		# Step 7 unit (x100): the same 1..2 decimals as the upgrade cards
+		# ("100.0 -> 125.0" instead of the old two-decimal "1.00 -> 1.25").
 		var damage := float(context["damage"])
 		return LocText.msg("Damage per hit {before} -> {after}",
-			{"before": LocText.number(damage, 2, 2), "after": LocText.number(damage * definition.get_multiplier(), 2, 2)})
+			{"before": LocText.number(damage, 1, 2), "after": LocText.number(damage * definition.get_multiplier(), 1, 2)})
 	if definition.kind == BlessingDefinition.KIND_HIT_IMMUNITY and context.has("hit_immunity"):
 		# "before" is the UNBLESSED composed value (base + mutation offsets);
 		# the addition is applied once on top, exactly like RunState.
@@ -612,14 +648,16 @@ static func detail_msg(definition: BlessingDefinition, state: RunState) -> Dicti
 	# The rule a player must know besides the numbers ({} when none).
 	if definition.kind == BlessingDefinition.KIND_INFECTION_SLOW:
 		var penalty := state.get_extra_hit_penalty() if state != null else 5.0
-		return LocText.msg("Further infected hits still cost {seconds}s; also slows a later infection",
+		# Step 7 wording: only INFECTING hits cost countdown seconds.
+		return LocText.msg("Infecting hits while infected still cost {seconds}s; also slows a later infection",
 			{"seconds": _seconds(penalty)})
 	if definition.kind == BlessingDefinition.KIND_WARD:
-		return LocText.msg("Infection and hit penalties still apply. No time limit.")
+		# The ward lengthens the immunity only; every hit's HP damage stays.
+		return LocText.msg("Health damage, infection and hit penalties still apply. No time limit.")
 	if definition.kind == BlessingDefinition.KIND_SHARD_XP:
 		return LocText.msg("Only shards collected while it lasts; not chests or levels")
 	if definition.kind == BlessingDefinition.KIND_HIT_IMMUNITY:
-		return LocText.msg("Only after hits that land; infection and hit penalties still apply")
+		return LocText.msg("Only after hits that land; health damage, infection and hit penalties still apply")
 	return {}
 
 

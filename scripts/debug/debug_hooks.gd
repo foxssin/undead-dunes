@@ -16,6 +16,8 @@ extends RefCounted
 # ---------------------------------------------------------------------------
 
 const EXPIRY_FLOOR := 0.05
+# Godmode "no fatal expiry": the HP a guarded lethal hit leaves (Step 7).
+const HP_FLOOR := 1.0
 const ENEMY_PATH := "res://data/enemies/"
 const INSIGHT_PROBES := "res://scripts/debug/insight_probes.gd"
 # RunFlow.State values used here (numeric debug contract).
@@ -63,16 +65,24 @@ func guard_clock(delta: float) -> void:
 		guarded_expiries += 1
 
 
-func guard_hit() -> void:
+func guard_hit(hp_damage: float = 0.0) -> void:
 	# The same protection applies when a further bite subtracts five seconds.
-	# An immune contact must not extend the clock. register_hit still records
+	# An immune contact must not extend the clock. The model still records
 	# the real accepted hit and grants its ordinary immunity afterward.
+	# Step 7: a hit whose HP damage would be lethal leaves the fixture at
+	# HP_FLOOR instead (the hit, its immunity and its infection still apply).
 	var a := arena()
 	if a == null or not no_fatal_expiry:
 		return
 	var state: RunState = a.run_state
-	if state.is_infected() and state.immunity_remaining <= 0.0 and state.infection_remaining <= state.rules.extra_hit_penalty_seconds + EXPIRY_FLOOR:
+	if state.immunity_remaining > 0.0 or state.expired:
+		return
+	if state.is_infected() and state.infection_remaining <= state.rules.extra_hit_penalty_seconds + EXPIRY_FLOOR:
 		state.infection_remaining = state.rules.extra_hit_penalty_seconds + EXPIRY_FLOOR
+		guarded_expiries += 1
+	var damage := RunState.sanitized_hp_damage(hp_damage)
+	if damage > 0.0 and state.hp - damage <= HP_FLOOR:
+		state.hp = minf(state.max_hp, damage + HP_FLOOR)
 		guarded_expiries += 1
 
 

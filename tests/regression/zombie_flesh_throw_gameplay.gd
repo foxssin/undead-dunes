@@ -605,7 +605,12 @@ func throw_once(arena: Node, direction: Vector3, infects: bool = true) -> Dictio
 	if walker == null:
 		return {}
 	if not infects:
+		# STEP 7 CHANGED CONTRACT (reports/Changed-Contracts-DE.md,
+		# "infects=false"): infects = false WITH HP damage is a real damaging
+		# hit now (covered by health_damage_gameplay.gd), so the refused
+		# "harmless" ball of this fixture is the no-op profile: 0 HP, no infection.
 		(walker.get("flesh") as Resource).set("infects", false)
+		(walker.get("flesh") as Resource).set("hp_damage", 0.0)
 	if not await wait_member(walker, "flesh_launches", 1, 6.0):
 		return {"walker": walker}
 	return {"walker": walker, "ball": ball_from(pool_of(arena), walker.get_instance_id())}
@@ -829,12 +834,14 @@ func _test_judge() -> void:
 		state.immunity_remaining = 1.0e6
 		check(state.hits_taken == hits and int(arena.combat.get("flesh_judged")) == judged and not bool(state.infected),
 			"nothing is delivered after the protection ends")
-	# 4. infects = false: judged, refused before any side effect, consumed.
+	# 4. A no-op profile (infects = false, 0 HP): judged, refused before any
+	# side effect, consumed.
 	var harmless := await throw_once(arena, direction, false)
 	ball = harmless.get("ball")
 	if require(ball != null, "false flag: a real ball flies"):
 		var context: RefCounted = ball.get("context")
-		check(context != null and not bool(context.get("infects")), "its frozen context says infects = false")
+		check(context != null and not bool(context.get("infects")) and is_zero_approx(float(context.get("hp_damage"))),
+			"its frozen context says infects = false and 0 HP (a no-op profile)")
 		if require(await wait_contact(pool, ball, 1.6), "false flag: contact predicted"):
 			state.immunity_remaining = 0.0
 			state.cures = 1

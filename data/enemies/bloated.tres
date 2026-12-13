@@ -9,6 +9,9 @@
 [sub_resource type="Resource" id="Hazard_puddle"]
 script = ExtResource("2_hazard")
 radius = 2.2
+hp_damage = 10.0
+infects = true
+attack_key = &"bloated_death_poison"
 
 [sub_resource type="Resource" id="Spit_attack"]
 script = ExtResource("4_spit")
@@ -22,6 +25,10 @@ speed = 6.0
 launch_angle_degrees = 35.0
 max_distance = 9.0
 lifetime = 1.5
+hp_damage = 10.0
+infects = true
+interceptable = true
+attack_key = &"bloated_spit"
 
 [sub_resource type="Resource" id="Range_band"]
 script = ExtResource("5_band")
@@ -34,7 +41,7 @@ script = ExtResource("1_enemy")
 id = &"bloated"
 display_name = "Bloated Zombie"
 movement_speed = 1.0
-max_health = 5
+max_health = 500
 knockback_resistance = 0.4
 radius = 0.75
 height = 2.0

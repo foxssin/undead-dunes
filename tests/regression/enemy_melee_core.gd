@@ -181,11 +181,16 @@ func _test_data() -> void:
 	var floor_start := float(huge.call("start_distance", 0.7, 0.45))
 	check(near(floor_start, 0.95) or floor_start >= 0.7 + 0.45, "a start never closer than touching (or the reach limit)")
 	check(floor_start <= 0.5 + 0.45 + EPS, "a start never beyond the real reach + radius")
+	# STEP 7 CHANGED CONTRACT (reports/Changed-Contracts-DE.md, "Angriffsprofile"):
+	# OLD every shipped profile said infects = true; NEW the user-approved
+	# profiles (row[8] hp_damage, row[9] infects): Walker 15 + infects, Runner
+	# 12 + infects (one accepted hit per double claw), Tank 30 + infects,
+	# Scarab bite 10 WITHOUT infection. Timeline / geometry columns unchanged.
 	var table := {
-		WALKER: [&"walker", 0.55, 0.14, 0.6, 0.65, 1.15, 75.0, 1],
-		RUNNER: [&"runner", 0.23, 0.32, 0.5, 0.45, 1.05, 70.0, 2],
-		TANK: [&"tank", 0.85, 0.2, 0.9, 0.9, 1.95, 135.0, 1],
-		SCARAB: [&"scarab", 0.35, 0.1, 0.4, 0.55, 0.95, 55.0, 1],
+		WALKER: [&"walker", 0.55, 0.14, 0.6, 0.65, 1.15, 75.0, 1, 15.0, true],
+		RUNNER: [&"runner", 0.23, 0.32, 0.5, 0.45, 1.05, 70.0, 2, 12.0, true],
+		TANK: [&"tank", 0.85, 0.2, 0.9, 0.9, 1.95, 135.0, 1, 30.0, true],
+		SCARAB: [&"scarab", 0.35, 0.1, 0.4, 0.55, 0.95, 55.0, 1, 10.0, false],
 	}
 	for path: String in table:
 		var row: Array = table[path]
@@ -195,8 +200,9 @@ func _test_data() -> void:
 		if module == null:
 			continue
 		var data: Resource = module.call("sanitized")
-		check(StringName(data.get("profile")) == row[0] and bool(data.get("infects")),
-			"%s: profile id and EXPLICIT infects = true" % path.get_file())
+		check(StringName(data.get("profile")) == row[0] and bool(data.get("infects")) == bool(row[9])
+			and near(float(data.get("hp_damage")), float(row[8])),
+			"%s: profile id and the EXPLICIT approved profile (%.0f HP, infects %s)" % [path.get_file(), float(row[8]), str(row[9])])
 		check(near(float(data.get("windup_seconds")), float(row[1])) and near(float(data.get("active_seconds")), float(row[2]))
 			and near(float(data.get("recovery_seconds")), float(row[3])) and near(float(data.get("cooldown_seconds")), float(row[4])),
 			"%s: the start-tuning timeline" % path.get_file())
@@ -495,17 +501,21 @@ func _test_sources() -> void:
 	var combat := FileAccess.get_file_as_string("res://scripts/combat/combat_controller.gd")
 	check(combat.contains("func judge_melee_hit") and combat.contains("return _try_contact_hit(source, attack)"),
 		"melee candidates reach the ONE existing judge")
-	check(combat.contains("infects_on_contact") and combat.contains("\"begin_melee_judgement\", attack"),
-		"the judge gates migrated contacts and opens the offer through the source's live gate")
-	# QA F2: the ledger is marked inside the judge, right after register_hit
+	# STEP 7 CHANGED CONTRACT (reports/Changed-Contracts-DE.md, "Koerperkontakt"
+	# / "Spielerurteil"): the judge no longer asks infects_on_contact(); every
+	# non-melee source must answer current_player_attack() with an explicit
+	# frozen profile, and the ONE model decision is RunState.apply_player_hit.
+	check(combat.contains("current_player_attack") and combat.contains("\"begin_melee_judgement\", attack"),
+		"the judge gates body contacts by the explicit live attack and opens the melee offer through the source's live gate")
+	# QA F2: the ledger is marked inside the judge, right after the model
 	# accepted and BEFORE the feedback / hit_accepted callbacks (the real
 	# callback regression lives in enemy_melee_gameplay.gd, section runner).
 	var judge_text := combat.substr(combat.find("func _try_contact_hit"))
-	var register_at := judge_text.find("run_state.register_hit()")
+	var register_at := judge_text.find("run_state.apply_player_hit(")
 	var mark_at := judge_text.find("_close_melee_offer(attack, true)")
 	var emit_at := judge_text.find("hit_accepted.emit(result, source)")
 	check(register_at > 0 and mark_at > register_at and emit_at > mark_at and judge_text.find("play_sfx") > mark_at,
-		"the accepted-hit ledger is marked after register_hit and before any feedback or signal")
+		"the accepted-hit ledger is marked after the model decision and before any feedback or signal")
 	var arena := FileAccess.get_file_as_string("res://scripts/run/arena.gd")
 	var physics_at := arena.find("func _physics_process")
 	var cures_at := arena.find("cures.collect_touching()", physics_at)
@@ -577,7 +587,10 @@ func _test_fallback() -> void:
 	_build_sandbox()
 	await physics_frame
 	await physics_frame
-	# 1. Never bound: the exact old chase, no attack, the old contact rule.
+	# 1. Never bound: the exact old chase, no attack.
+	# STEP 7 CHANGED CONTRACT (reports/Changed-Contracts-DE.md, "Koerperkontakt"):
+	# OLD a never-bound actor kept the legacy contact infection; NEW no enemy
+	# body ever harms (no live attack, infects_on_contact() false).
 	var legacy := spawn_bare(Vector3(4.0, 0.0, 0.0), null)
 	for index in range(10):
 		await physics_frame
@@ -587,7 +600,8 @@ func _test_fallback() -> void:
 	var expected := to_hero.normalized() * float(legacy.call("pursuit_speed"))
 	check(Vector3(velocity.x, 0.0, velocity.z).distance_to(expected) < 0.01, "never bound: the inherited straight chase")
 	check(legacy.get("melee") != null and not bool(legacy.call("uses_melee_attacks")), "the module alone is not the melee path")
-	check(bool(legacy.call("infects_on_contact")) and bool(legacy.call("can_infect")), "never bound: the old contact rule")
+	check(not bool(legacy.call("infects_on_contact")) and legacy.call("current_player_attack") == null,
+		"never bound: its plain body contact is harmless (no legacy contact fallback)")
 	for index in range(120):
 		await physics_frame
 	check(int(legacy.get("melee_starts")) == 0 and int((legacy.get("melee_phase") as RefCounted).get("phase")) == AttackPhase.READY,

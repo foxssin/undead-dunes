@@ -11,7 +11,8 @@ extends "res://scripts/enemies/enemy.gd"
 #   is_targetable()    can bullets, ricochets, the Scythe, bleed ticks and
 #                      knockback affect this body right now?
 #   is_striking()      is the marked strike circle harmful right now?
-#   is_body_harmful()  does ordinary body contact infect right now?
+#   is_body_harmful()  RETIRED by Step 7: kept as a hook, but ordinary body
+#                      contact never harms any more (see STRIKE PROFILE)
 # From those, can_take_damage() / can_infect() / is_touching_player() are
 # derived ONCE here, so projectile pierce, ricochet target selection, melee,
 # bleed suspension (enemy.gd UNTARGETABLE PHASES) and the contact poll all
@@ -81,6 +82,11 @@ var _marker_color := Color(1.0, 0.35, 0.1)
 var _anim_clock: float = 0.0
 # PIXEL MARKER (opt-in only; null keeps the legacy marker).
 var pixel_fx: SpecialistPixelFx = null
+# STRIKE PROFILE (Step 7): the frozen context of the current attack and its
+# once-per-strike ledger; strike_hits_accepted is a diagnostic.
+var _strike_attack: MeleeAttackContext = null
+var _strike_hit_landed := false
+var strike_hits_accepted: int = 0
 
 
 func bind_attack_budget(budget: SpecialistAttackBudget) -> void:
@@ -140,19 +146,57 @@ func can_take_damage() -> bool:
 
 
 func can_infect() -> bool:
-	return not is_dead and (is_striking() or is_body_harmful())
+	# Legacy query: is a hit possible right now? Since Step 7 only the marked
+	# STRIKE window can hit (is_body_harmful() no longer harms).
+	return not is_dead and is_striking()
 
 
 func is_touching_player() -> bool:
-	# The contact poll asks every enemy; a strike counts inside its marked
-	# circle, a harmful body through the ordinary ContactArea overlap.
+	# The strike GEOMETRY: the player inside the FIXED marked circle while the
+	# strike lasts. The body (ContactArea) is never a hit area any more.
 	if is_dead or not is_instance_valid(player):
 		return false
 	if is_striking():
 		return is_point_in_strike(player.global_position)
-	if is_body_harmful():
-		return super()
 	return false
+
+
+# ------------------------------------------------- player hit (Step 7) --
+# STRIKE PROFILE: the concrete specialist calls arm_strike_attack() when its
+# warning STARTS; the module's explicit hp_damage / infects / attack_key are
+# frozen into ONE AttackContext for this attack (a new warning = a new
+# context, a new flight id). current_player_attack() answers it ONLY while
+# is_striking() and before this strike's one accepted hit; the player judge
+# then calls commit_player_hit() BEFORE any feedback, so a reentrant judge
+# call (a listener clearing the immunity) can never take a second hit from
+# the same strike. Recovery, airborne, buried, dead and idle bodies answer
+# null: harmless.
+
+func arm_strike_attack() -> void:
+	_strike_attack = MeleeAttackContext.new(MeleeAttackContext.TEAM_ENEMY, get_instance_id(), attacks_started,
+		DamageSource.NONE, special.infects if special != null else false, false, &"",
+		special.attack_key if special != null else &"", null, special.hp_damage if special != null else 0.0)
+	_strike_hit_landed = false
+
+
+func current_player_attack() -> MeleeAttackContext:
+	if is_dead or is_queued_for_deletion() or not is_striking() or _strike_hit_landed:
+		return null
+	if _strike_attack == null or not _strike_attack.affects_player():
+		return null
+	return _strike_attack
+
+
+func commit_player_hit(attack: MeleeAttackContext) -> void:
+	# Marks THIS strike's one accepted hit (a stale context changes nothing).
+	if attack != null and attack == _strike_attack:
+		_strike_hit_landed = true
+		strike_hits_accepted += 1
+
+
+func get_strike_attack() -> MeleeAttackContext:
+	# The frozen context of the current / last attack (tests, inspector).
+	return _strike_attack
 
 
 func is_point_in_strike(point: Vector3) -> bool:

@@ -12,6 +12,14 @@ extends SceneTree
 #                                   (charges + the replacement line)
 #   cards-b-<locale>-<size>[-pad]   Offering (cost), Steady Pulse and Resonant
 #                                   Water refreshing a running Resonance
+#   cards-c-<locale>-<size>[-pad]   (Fix08) a WOUNDED run: Mend Wounds, Drink
+#                                   Deeply and Scavenge Supplies. 100 HP, Cures
+#                                   and immunity cleared, one accepted 40 HP
+#                                   infecting hit -> 60 / 100 HP, infected, no
+#                                   Cure: Mend shows "+25 ... (60 -> 85 of 100)"
+#                                   plus its "infection unchanged" condition,
+#                                   Drink shows the cleanse instead. en/de/pl
+#                                   only (no en_XA pseudo pass for this set)
 #   hud-<locale>-<size>             the side panel with an active Oasis Ward
 #                                   ("charges left") AND Resonance, plus a
 #                                   reward toast: no overlap, inside the panel
@@ -22,7 +30,12 @@ extends SceneTree
 # button text, every card inside the menu rect, the panel's minimum size
 # within the 1280x720 logical canvas, the live prompt bar present, the HUD
 # blessing/Resonance lines visible inside the side panel and the toast clear
-# of every reserved HUD rect.
+# of every reserved HUD rect. SET_C adds: the wounded/infected fixture, the
+# real offer holding all three ids, the model's frozen 25 HP heal, the REAL
+# Mend ChoiceCard (found by its option id) showing the exact heal line and the
+# condition line, and a Drink card that cleanses and shows no heal line.
+# Fix09: SET_C refreshes the real HUD after its model hit and checks that the
+# background HUD shows the same localized Health 60 / 100 and the infection.
 #
 #   <godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/oasis_pool_visual.gd [-- --out=<folder>]
 # Prints "OASIS POOL VISUAL captures=N checks=N failures=M".
@@ -36,11 +49,20 @@ const OUTPUT := "oasis_pool_visual"
 const SIZES := [Vector2i(1280, 720), Vector2i(1920, 1080), Vector2i(640, 480)]
 const LIMIT := Vector2(1280, 720)
 const PAD := 4
+# Step 7 (reports/Changed-Contracts-DE.md, "Oasenkatalog"): mend_wounds is part
+# of the pool now; listed so a test-only pool zeroes it like every other id.
 const ALL_IDS: Array[StringName] = [&"drink", &"supplies", &"fresh_insight", &"resonant_water",
 	&"cleansing_spring", &"offering", &"swift_sands", &"suns_fury", &"desert_hunter", &"steady_pulse",
-	&"oasis_ward", &"buried_talisman"]
+	&"oasis_ward", &"buried_talisman", &"mend_wounds"]
 const SET_A := {&"supplies": 100.0, &"cleansing_spring": 100.0, &"oasis_ward": 100.0}
 const SET_B := {&"offering": 100.0, &"steady_pulse": 100.0, &"resonant_water": 100.0}
+# Fix08 (reports/Changed-Contracts-DE.md, "Fix08"): the heal card on a wounded run.
+const SET_C := {&"mend_wounds": 100.0, &"drink": 100.0, &"supplies": 100.0}
+const SET_C_HIT_HP := 40.0
+# The production HUD/card amount formatter (whole numbers without decimals).
+const HealthScale := preload("res://scripts/combat/health_scale.gd")
+const MEND_HEAL_MSG := "+{heal} health now ({before} -> {after} of {max})"
+const MEND_CONDITION_MSG := "Heals wounds only: the infection and your Cures are unchanged"
 
 var checks := 0
 var failures := 0
@@ -88,6 +110,8 @@ func run() -> void:
 			await _cards("a", SET_A, locale, suffix, "")
 			await _cards("b", SET_B, locale, suffix, "")
 			if locale != "en_XA":
+				# Fix08: the wounded heal card set, en/de/pl at every size.
+				await _cards("c", SET_C, locale, suffix, "")
 				await _hud(locale, suffix)
 	set_window(Vector2i(1280, 720))
 	gi._on_pad_activity(PAD)
@@ -96,6 +120,8 @@ func run() -> void:
 		for locale in ["en", "de", "pl"]:
 			gl.set_locale_now(locale)
 			await _cards("a", SET_A, locale, "1280x720", "-" + String(family))
+			# Fix08: the wounded heal card set with the pad prompts as well.
+			await _cards("c", SET_C, locale, "1280x720", "-" + String(family))
 	gi.set_prompt_family(&"auto")
 	gi._on_keyboard_mouse_activity()
 	gl.set_locale_now("en")
@@ -137,6 +163,9 @@ func pool_rules(weights: Dictionary) -> OasisRewardRules:
 	rules.supplies_xp_fraction = shipped.supplies_xp_fraction
 	rules.supplies_min_xp = shipped.supplies_min_xp
 	rules.drink_immunity_seconds = shipped.drink_immunity_seconds
+	# Fix08: the shipped Mend Wounds heal (SET_C); no effect on SET_A/SET_B,
+	# where its weight is 0.
+	rules.mend_hp = shipped.mend_hp
 	var blessings: Array[BlessingDefinition] = shipped.blessings.duplicate()
 	rules.blessings = blessings
 	var all := {}
@@ -189,7 +218,7 @@ func _cards(set_name: String, weights: Dictionary, locale: String, suffix: Strin
 		state.immunity_remaining = 9999.0
 		arena.oasis.apply_blessing(rules.get_blessing(&"desert_hunter"))
 		arena.oasis.blessings.advance(13.0)
-	else:
+	elif set_name == "b":
 		# A carried Cure (Offering), a running Resonance (refresh line) and a
 		# running Oasis Ward (charges in the Steady Pulse replacement line).
 		state.cures = 1
@@ -197,6 +226,24 @@ func _cards(set_name: String, weights: Dictionary, locale: String, suffix: Strin
 		arena.oasis.apply_blessing(rules.get_blessing(&"oasis_ward"))
 		arena.oasis.blessings.consume_ward_charge()
 	var label := "cards-%s-%s-%s%s" % [set_name, locale, suffix, pad_suffix]
+	if set_name == "c":
+		# Fix08 WOUNDED fixture: Cures and immunity cleared FIRST, then ONE real
+		# accepted 40 HP infecting hit through the model: 100 -> 60 HP, infected
+		# (no Cure stops it). Immunity is restored afterwards, as in new_arena.
+		state.cures = 0
+		state.immunity_remaining = 0.0
+		var outcome: StringName = state.apply_player_hit(SET_C_HIT_HP, true)
+		# Fix09 STAGING: this direct model call bypasses the runtime combat path
+		# (hit_accepted -> arena HUD refresh), so the paused fixture's background
+		# HUD still showed 100 / 100 and no infection. Refresh the REAL HUD once
+		# through the production arena.refresh_hud() (no label edits), with the
+		# real post-hit immunity, before the guard immunity is restored and the
+		# cards are opened / rendered.
+		arena.refresh_hud()
+		state.immunity_remaining = 9999.0
+		check(outcome == RunState.HIT_INFECTED and is_equal_approx(state.hp, 60.0) and is_equal_approx(state.max_hp, 100.0)
+			and state.is_infected() and state.cures == 0 and state.needs_healing(),
+			"%s: wounded fixture 60 / 100 HP, infected, no Cure (%s, %.1f HP)" % [label, outcome, state.hp])
 	check(await open_oasis(arena), "%s: the real modal opens" % label)
 	var menu: Control = arena.oasis_menu
 	var visible := 0
@@ -225,9 +272,94 @@ func _cards(set_name: String, weights: Dictionary, locale: String, suffix: Strin
 	if set_name == "a":
 		var ward := LocText.render(arena.oasis.rewards.get_option(&"oasis_ward").lines)
 		check(ward.contains(LocText.render(LocText.msg("Desert Hunter"))), "%s: the Ward card names the replaced blessing" % label)
+	if set_name == "c":
+		_check_mend_cards(arena, menu, state, label, locale)
+		_check_wounded_hud(arena, state, label, locale)
 	if locale != "en_XA":
 		await capture(label)
 	await _leave(arena)
+
+
+func _check_mend_cards(arena: Node, menu: Control, state: RunState, label: String, locale: String) -> void:
+	# Fix08 SET_C: everything below is read from the REAL offer the
+	# OasisController drew (OasisRewardModel) and the REAL OasisRewardMenu
+	# ChoiceCards it rendered; no text is mocked. Cards are found by option id.
+	var rewards: OasisRewardModel = arena.oasis.rewards
+	var offered := rewards.option_ids()
+	check(offered.size() == 3 and offered.has(&"mend_wounds") and offered.has(&"drink") and offered.has(&"supplies"),
+		"%s: the real offer holds Mend Wounds, Drink Deeply and Supplies (%s)" % [label, str(offered)])
+	var mend_option := rewards.get_option(&"mend_wounds")
+	var heal_amount := float(mend_option.get("heal", -1.0))
+	check(is_equal_approx(heal_amount, 25.0) and is_equal_approx(heal_amount, rewards.rules.mend_hp)
+		and bool(mend_option.get("enabled", false)),
+		"%s: the frozen Mend heal is the shipped 25 HP and the card is enabled (%.1f)" % [label, heal_amount])
+	var drink_option := rewards.get_option(&"drink")
+	check(StringName(drink_option.get("mode", &"")) == OasisRewardModel.MODE_HEAL,
+		"%s: Drink Deeply is in its infected (cleanse) mode" % label)
+	var mend_card: ChoiceCard = null
+	var drink_card: ChoiceCard = null
+	for button: ChoiceCard in menu.choices:
+		if not button.visible:
+			continue
+		var card_id := StringName(button.view.get("id", &""))
+		if card_id == &"mend_wounds":
+			mend_card = button
+		elif card_id == &"drink":
+			drink_card = button
+	check(mend_card != null and not mend_card.disabled, "%s: the Mend Wounds ChoiceCard is shown and selectable" % label)
+	check(drink_card != null, "%s: the Drink Deeply ChoiceCard is shown" % label)
+	if mend_card == null or drink_card == null:
+		return
+	# The expected heal line from the LIVE fixture (current HP, current max HP,
+	# the frozen 25), rendered in the current locale through the same catalog.
+	var after_hp := minf(state.max_hp, state.hp + heal_amount)
+	var heal_line := LocText.render(LocText.msg(MEND_HEAL_MSG, {"heal": HealthScale.display_amount(heal_amount),
+		"before": HealthScale.display_amount(state.hp), "after": HealthScale.display_amount(after_hp),
+		"max": HealthScale.display_amount(state.max_hp)}))
+	var condition_line := LocText.render(LocText.msg(MEND_CONDITION_MSG))
+	var mend_rows: Array[Label] = mend_card.get_row_labels()
+	var mend_tones: Array[StringName] = mend_card.get_row_tones()
+	check(mend_rows.size() == 2 and mend_rows[0].text == heal_line and mend_tones[0] == ChoiceCard.TONE_GOOD,
+		"%s: the Mend card's benefit row is the real heal line (%s)" % [label, mend_card.get_display_text()])
+	check(mend_rows.size() == 2 and mend_rows[1].text == condition_line and mend_tones[1] == ChoiceCard.TONE_CONDITION,
+		"%s: the Mend card shows its uncured-infection condition row" % label)
+	check(mend_card.title_label.text == LocText.render(LocText.msg("MEND WOUNDS")) and not mend_card.title_label.text.is_empty(),
+		"%s: the Mend card title (%s)" % [label, mend_card.title_label.text])
+	if locale == "en":
+		check(heal_line == "+25 health now (60 -> 85 of 100)", "%s: English heal line reads 60 -> 85 of 100 (%s)" % [label, heal_line])
+	else:
+		check(heal_line != "+25 health now (60 -> 85 of 100)" and heal_line.contains("+25") and heal_line.contains("60")
+			and heal_line.contains("85") and heal_line.contains("100"),
+			"%s: the heal line is translated and keeps 25 / 60 -> 85 / 100 (%s)" % [label, heal_line])
+	# Drink Deeply is visibly different: it cleanses and never shows the heal.
+	var cleanse_line := LocText.render(LocText.msg("Cleanse the infection now"))
+	var drink_text := drink_card.get_display_text()
+	var drink_has_cleanse := false
+	var drink_has_heal := false
+	for row: Label in drink_card.get_row_labels():
+		drink_has_cleanse = drink_has_cleanse or row.text == cleanse_line
+		drink_has_heal = drink_has_heal or row.text == heal_line or row.text == condition_line
+	check(drink_has_cleanse and not drink_has_heal and drink_text != mend_card.get_display_text(),
+		"%s: Drink Deeply shows the cleanse and no Mend heal line (%s)" % [label, drink_text])
+
+
+func _check_wounded_hud(arena: Node, state: RunState, label: String, locale: String) -> void:
+	# Fix09 SET_C staging: the background HUD in the capture must match the
+	# same wounded / infected RunState as the Mend card (60 -> 85 of 100). Read
+	# from the REAL RunHud right before the capture; the expected health line is
+	# rendered through the same catalog and amount formatter as the HUD.
+	var hud: Control = arena.hud
+	var expected := LocText.tr_format("Health: {hp} / {max}",
+		{"hp": HealthScale.display_amount(state.hp), "max": HealthScale.display_amount(state.max_hp)})
+	var shown: String = hud.get_health_text()
+	check(is_equal_approx(state.hp, 60.0) and is_equal_approx(state.max_hp, 100.0) and shown == expected
+		and (locale != "en" or shown == "Health: 60 / 100"),
+		"%s: the real HUD health line is the localized 60 / 100 (%s)" % [label, shown])
+	var infection: Label = hud.infection_label
+	var infection_bar: ProgressBar = hud.infection_progress
+	check(state.is_infected() and infection.is_visible_in_tree() and not infection.text.is_empty()
+		and not infection.text.contains("{") and infection_bar.is_visible_in_tree(),
+		"%s: the real HUD shows the infection of the same RunState (%s)" % [label, infection.text])
 
 
 func _hud(locale: String, suffix: String) -> void:

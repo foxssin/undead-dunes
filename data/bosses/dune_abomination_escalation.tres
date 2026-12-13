@@ -19,3 +19,6 @@ telegraph_sound = &"abomination_quake_tell"
 script = ExtResource("1_escalation")
 quake_pattern = SubResource("Pattern_quake")
 quake_radii = PackedFloat32Array(3, 6, 9)
+quake_hp_damage = 40.0
+quake_infects = false
+quake_attack_key = &"abomination_grave_quake"

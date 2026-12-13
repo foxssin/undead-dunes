@@ -665,8 +665,10 @@ static func effect_lines(definition: MutationDefinition, lines: Array, tones: Ar
 		tones.append(TONE_GOOD if duration > 0.0 else TONE_BAD)
 	var penalty := definition.delta(&"hit_penalty_add")
 	if not is_zero_approx(penalty):
-		lines.append(LocText.msg("Further infected hits cost {seconds}s more" if penalty > 0.0
-			else "Further infected hits cost {seconds}s less", {"seconds": LocText.number(absf(penalty), 0, 1)}))
+		# Step 7 wording: only an INFECTING hit while already infected costs
+		# countdown seconds; a damage-only hit never does.
+		lines.append(LocText.msg("Infecting hits while infected cost {seconds}s more" if penalty > 0.0
+			else "Infecting hits while infected cost {seconds}s less", {"seconds": LocText.number(absf(penalty), 0, 1)}))
 		tones.append(TONE_BAD if penalty > 0.0 else TONE_GOOD)
 
 
@@ -749,7 +751,7 @@ func _preview_lines(id: StringName, context: Dictionary, lines: Array, tones: Ar
 		var b := maxf(0.0, base + float(before_all["hit_penalty_add"]))
 		var a := maxf(0.0, base + float(after_all["hit_penalty_add"]))
 		if not is_equal_approx(a, b):
-			lines.append(LocText.msg("Further infected hits cost {after}s instead of {before}s",
+			lines.append(LocText.msg("Infecting hits while infected cost {after}s instead of {before}s",
 				{"before": LocText.number(b, 0, 1), "after": LocText.number(a, 0, 1)}))
 			tones.append(TONE_NEUTRAL)
 	if context.has("base_immunity"):

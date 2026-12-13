@@ -28,7 +28,11 @@ func run() -> void:
 	var upgrades := UpgradeState.new(character)
 	var base := upgrades.get_stats()
 	check(is_equal_approx(base.interval, 0.45) and is_equal_approx(base.projectile_range, 18.0), "starting pistol is 0.45s and 18m")
-	check(is_equal_approx(base.damage, 1.0), "single bullet keeps one damage")
+	# Step 7 scale contract (Changed-Contracts-DE.md "Fix07"): absolute damage is
+	# x100 at the source (pistol 1.0 -> 100.0). Only absolute damage values are
+	# scaled in this file; counts, budgets as ratios, chain_scale, crit/execute
+	# multipliers, intervals, ranges and lifetimes are dimensionless/unchanged.
+	check(is_equal_approx(base.damage, 100.0), "single bullet keeps one damage")
 	var pool: Array = load("res://scripts/upgrades/upgrade_catalog.gd").for_character(&"gunslinger")
 	for split in range(4):
 		for heavy in [0, 1, 5]:
@@ -41,11 +45,11 @@ func run() -> void:
 			check(payload.hit_damage(null, false, 0.4) <= stats.damage + 0.00001, "chain floor never raises a fractional split bullet")
 	var mastery := WeaponStats.build(character.weapon, {&"split_shot": 3, &"dune_mastery": 10}, pool)
 	var unsplit_mastery := WeaponStats.build(character.weapon, {&"dune_mastery": 10}, pool)
-	check(is_equal_approx(mastery.damage * mastery.projectile_count, unsplit_mastery.damage) and unsplit_mastery.damage > 1.0, "mastery increases the shared volley budget")
+	check(is_equal_approx(mastery.damage * mastery.projectile_count, unsplit_mastery.damage) and unsplit_mastery.damage > 100.0, "mastery increases the shared volley budget")
 	var capped := character.weapon.duplicate() as WeaponDefinition
 	capped.max_projectiles = 4
 	var clamped := WeaponStats.build(capped, {&"split_shot": 3}, pool)
-	check(clamped.projectile_count == 4 and is_equal_approx(clamped.damage * 4.0, 1.0), "division uses the actual capped count")
+	check(clamped.projectile_count == 4 and is_equal_approx(clamped.damage * 4.0, 100.0), "division uses the actual capped count")
 	for rank in range(5):
 		check(upgrades.apply(&"quickdraw"), "Quickdraw rank remains effective")
 		check(upgrades.get_stats().interval >= character.weapon.minimum_interval, "Quickdraw respects cadence floor")
@@ -71,7 +75,7 @@ func run() -> void:
 	arm.apply_weapon_stats(arm_stats, character.weapon)
 	# MUTATION POOL: the approved Infected Arm value is +30% (was +25%); the
 	# legacy single-choice snapshot is adapted to owning it.
-	check(is_equal_approx(arm_stats.damage * arm_stats.projectile_count, 2.5 * 1.3), "Infected Arm scales the divided budget without multiplying it by bullet count")
+	check(is_equal_approx(arm_stats.damage * arm_stats.projectile_count, 250.0 * 1.3), "Infected Arm scales the divided budget without multiplying it by bullet count")
 	var fever := MutationState.new()
 	fever.restore_snapshot({"recovered": true, "choice": "fevered_body"})
 	var fast := WeaponStats.build(character.weapon, {&"quickdraw": 5}, pool)
@@ -82,10 +86,10 @@ func run() -> void:
 	var shells := UpgradeState.new(shotgun)
 	for rank in range(3):
 		shells.apply(&"extra_pellets")
-	check(shells.stats.projectile_count == 11 and is_equal_approx(shells.stats.damage * 11.0, 8.0), "shotgun upgraded volley shares its eight-damage budget")
+	check(shells.stats.projectile_count == 11 and is_equal_approx(shells.stats.damage * 11.0, 800.0), "shotgun upgraded volley shares its eight-damage budget")
 	var reaper: CharacterDefinition = load("res://data/characters/desert_reaper.tres")
 	var scythe := UpgradeState.new(reaper)
-	check(is_equal_approx(scythe.stats.damage, 2.0) and is_equal_approx(scythe.stats.interval, 0.65), "scythe tuning unchanged")
+	check(is_equal_approx(scythe.stats.damage, 200.0) and is_equal_approx(scythe.stats.interval, 0.65), "scythe tuning unchanged")
 	root.get_node("RunSession").selected_character = 0
 	var arena: Node = load("res://scenes/run/arena.tscn").instantiate()
 	change_scene_to_node(arena)
@@ -109,17 +113,17 @@ func run() -> void:
 	var initial_health: float = tank.health
 	for bullet: Node in arena.bullets.get_children():
 		bullet.set_physics_process(false)
-		check(is_equal_approx(float(bullet.damage), 2.5 / 7.0) and is_equal_approx(float(bullet.lifetime), 0.5625), "real bullet receives fractional damage and short flight lifetime")
+		check(is_equal_approx(float(bullet.damage), 250.0 / 7.0) and is_equal_approx(float(bullet.lifetime), 0.5625), "real bullet receives fractional damage and short flight lifetime")
 		bullet._strike(tank)
-	check(is_equal_approx(float(tank.health), initial_health - 2.5), "seven actual bullet impacts deal one upgraded volley budget")
+	check(is_equal_approx(float(tank.health), initial_health - 250.0), "seven actual bullet impacts deal one upgraded volley budget")
 	var snapshot := emitted[0]
 	player.upgrades.ranks[&"split_shot"] = 0
 	player.upgrades.refresh_stats()
-	check(is_equal_approx(snapshot.damage, 2.5 / 7.0) and snapshot.projectile_count == 7, "in-flight snapshot survives later rank changes")
-	check(is_equal_approx(snapshot.hit_damage(tank, true), 5.0 / 7.0), "critical split hit remains fractional")
+	check(is_equal_approx(snapshot.damage, 250.0 / 7.0) and snapshot.projectile_count == 7, "in-flight snapshot survives later rank changes")
+	check(is_equal_approx(snapshot.hit_damage(tank, true), 500.0 / 7.0), "critical split hit remains fractional")
 	snapshot.execute_threshold = 1.0
 	snapshot.execute_damage_mult = 2.0
-	check(is_equal_approx(snapshot.hit_damage(tank, true), 10.0 / 7.0), "Execution and critical combine after split damage")
+	check(is_equal_approx(snapshot.hit_damage(tank, true), 1000.0 / 7.0), "Execution and critical combine after split damage")
 	player.shot_requested.disconnect(observe)
 	change_scene_to_file("res://scenes/ui/menus/title_screen.tscn")
 	await frames(8)

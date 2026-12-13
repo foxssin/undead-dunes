@@ -97,6 +97,18 @@ extends Resource
 @export var xp_linear_step: int = 10
 @export var xp_quadratic: float = 0.5
 
+# VITALITY (Step 7, user-approved): every character starts a run at
+# player_max_hp (identical for all three characters until the Step 8
+# character profiles; no armour, no regeneration). Hostile attacks deal their
+# OWN explicit HP damage in these player HP units (never the x100 enemy-health
+# unit, see scripts/combat/health_scale.gd).
+# Medkits: one roll of medkit_drop_percent in 100 per eligible ordinary kill
+# (the Coin drop eligibility; own RNG stream), each pickup heals medkit_heal_hp.
+@export_group("Vitality")
+@export var player_max_hp: float = 100.0
+@export var medkit_heal_hp: float = 25.0
+@export_range(0, 100) var medkit_drop_percent: int = 2
+
 
 func sanitized() -> RunRules:
 	# Returns a clamped COPY. The shared resource itself is left untouched,
@@ -125,6 +137,10 @@ func sanitized() -> RunRules:
 	copy.xp_first_level = clampi(xp_first_level, 5, 100000)
 	copy.xp_linear_step = clampi(xp_linear_step, 0, 100000)
 	copy.xp_quadratic = _finite_clamp(xp_quadratic, 0.0, 100.0, 0.5)
+	# VITALITY: a broken value falls back to the approved numbers.
+	copy.player_max_hp = _finite_clamp(player_max_hp, 1.0, 10000.0, 100.0)
+	copy.medkit_heal_hp = _finite_clamp(medkit_heal_hp, 1.0, copy.player_max_hp, 25.0)
+	copy.medkit_drop_percent = clampi(medkit_drop_percent, 0, 100)
 	return copy
 
 

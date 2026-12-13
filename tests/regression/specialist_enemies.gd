@@ -407,7 +407,8 @@ func _test_vulture_lifecycle() -> void:
 	# Inside the circle: one accepted bite through the ordinary judge.
 	clear_immunity(arena)
 	player.global_position = Vector3(center.x + 0.6, home.y, center.z)
-	check(poll_hit(arena), "the landing infects inside the marked circle")
+	# Step 7: the landing is an accepted 20 HP hit (vulture_dive, no infection).
+	check(poll_hit(arena), "the landing hits inside the marked circle")
 	player.global_position = home
 	check(await step_until(vulture, "RECOVER", 1.0) >= 0.0, "STRIKE -> RECOVER")
 	check(vulture.can_take_damage() and not vulture.can_infect() and not vulture.holds_attack_slot(),
@@ -450,7 +451,10 @@ func _test_scorpion_lifecycle() -> void:
 	if scorpion == null:
 		return
 	var burrow: BurrowAttack = scorpion.burrow
-	check(scorpion.can_take_damage() and scorpion.can_infect(), "on the surface it is hittable and its body infects like a zombie")
+	# STEP 7 CHANGED CONTRACT (reports/Changed-Contracts-DE.md, "Koerperkontakt"):
+	# OLD the walking (SURFACE) body infected like a zombie; NEW every enemy
+	# body is harmless, only the marked STRIKE hits (20 HP, no infection).
+	check(scorpion.can_take_damage() and not scorpion.can_infect(), "on the surface it is hittable and its body is harmless")
 	scorpion.debug_ready_attack()
 	var to_burrow := await step_until(scorpion, "BURROW", 3.0)
 	check(to_burrow >= 0.0, "SURFACE -> BURROW in range, on screen and with a slot")
@@ -484,7 +488,8 @@ func _test_scorpion_lifecycle() -> void:
 	check(await step_until(scorpion, "STRIKE", 2.0) >= burrow.windup_seconds - 0.02, "WINDUP -> STRIKE")
 	clear_immunity(arena)
 	player.global_position = center + Vector3(0.5, 0, 0)
-	check(scorpion.is_striking() and poll_hit(arena), "the sting infects inside the marked circle")
+	# Step 7: the sting is an accepted 20 HP hit (scorpion_eruption, no infection).
+	check(scorpion.is_striking() and poll_hit(arena), "the sting hits inside the marked circle")
 	player.global_position = home + Vector3(-6, 0, 0)
 	check(await step_until(scorpion, "RECOVER", 1.0) >= 0.0, "STRIKE -> RECOVER")
 	check(scorpion.can_take_damage() and not scorpion.can_infect() and not scorpion.holds_attack_slot(),
@@ -680,7 +685,10 @@ func _test_kill_pipeline() -> void:
 	var arena: Node = await new_arena(CHARACTER_PISTOL)
 	var vulture: Node = spawn(arena, VULTURE, Vector3(0, 0, -9))
 	var xp_before: int = arena.run_state.xp + arena.run_state.level * 100000
-	vulture.take_hit(100.0)
+	# Step 7 scale contract (Changed-Contracts-DE.md, "Einheit x100"): the
+	# overkill stays an overkill (100 on 4 HP -> 10000 on 400 HP), so this
+	# negative control keeps its strength.
+	vulture.take_hit(10000.0)
 	check(not bool(vulture.is_dead) and arena.kill_count == 0, "an airborne vulture cannot be killed directly")
 	vulture.debug_ready_attack()
 	await step_until(vulture, "WARNING", 6.0)
@@ -694,10 +702,10 @@ func _test_kill_pipeline() -> void:
 	check(reward > 0 and arena.shards.model.dropped_total == reward and arena.shards.model.drops == 1,
 		"its kill drops its XP as one shard through the ordinary pipeline")
 	arena.player.global_position = vulture.global_position
-	for step in range(12):
+	for frame_index in range(12):
 		arena.advance_frame(0.05)
 	check(arena.run_state.xp + arena.run_state.level * 100000 > xp_before, "its kill awards XP through the ordinary pipeline")
 	check(arena.progress_run.get_kills(&"carrion_vulture") == 1, "the kill is tallied by stable enemy id")
 	check(String(vulture.get_specialist_state_name()) == "DEATH" and not vulture.is_marker_visible(), "death is terminal and hides the marker")
-	vulture.take_hit(5.0)
+	vulture.take_hit(500.0)
 	check(arena.kill_count == 1, "a corpse cannot die twice")

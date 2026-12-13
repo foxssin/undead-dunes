@@ -59,6 +59,13 @@ const FLOW_UPGRADE := 2
 const FLOW_RESULT := 3
 const PHASE_WARNING := 0
 const PHASE_ACTIVE := 1
+# Step 7 scale contract (Changed-Contracts-DE.md "Fix07"): enemy HP is x100 at
+# the source (Walker 1 -> 100, Bloated 5 -> 500; Enemy.max_health = authored x
+# health_multiplier). The legacy lethal fixture hit 50.0 is therefore x100, so
+# every "genuine death" here is still a real overkill take_attributed_hit
+# against a health_multiplier 1.0 Walker/Bloated (no forced death, no fake
+# context). Used ONLY for hits that the legacy suite already meant as lethal.
+const LETHAL_HIT := 5000.0
 const SECTION_MINIMUMS := {"puddle": 15, "gates": 16, "powder": 11, "queue": 15, "budgets": 7, "density": 11, "reaper": 4}
 
 var checks := 0
@@ -333,14 +340,14 @@ func _test_puddle() -> void:
 	var drops_before: int = arena.shards.model.drops
 	var procs_before: int = arena.combat.death_procs_handled
 	var received_before: int = arena.hazards.requests_received
-	check(bool(bloated.call("take_attributed_hit", 50.0, DamageSource.PROJECTILE)), "a real lethal projectile hit")
+	check(bool(bloated.call("take_attributed_hit", LETHAL_HIT, DamageSource.PROJECTILE)), "a real lethal projectile hit")
 	var moved_point := bloated.global_position
 	var context: DeathContext = bloated.call("get_death_context")
 	check(int(arena.hazards.pending_count()) == 1 and int(arena.hazards.requests_received) == received_before + 1,
 		"exactly ONE hazard request is pending in the death frame")
 	check(puddles(arena).is_empty(), "no node is created inside the damage call (deferred flush)")
 	# Repeated notices and hits add nothing.
-	bloated.call("take_attributed_hit", 50.0, DamageSource.PROJECTILE)
+	bloated.call("take_attributed_hit", LETHAL_HIT, DamageSource.PROJECTILE)
 	arena.on_enemy_defeated(bloated)
 	check(int(arena.hazards.pending_count()) == 1 and int(arena.kill_count) == kills_before + 1
 		and int(arena.combat.death_procs_handled) == procs_before + 1 and int(arena.shards.model.drops) == drops_before + 1,
@@ -384,7 +391,7 @@ func _test_gates() -> void:
 	open_upgrade(arena)
 	check(int(arena.flow_state) == FLOW_UPGRADE, "an upgrade choice is open")
 	var kills_before: int = arena.kill_count
-	modal_bloated.call("take_attributed_hit", 50.0, DamageSource.PROJECTILE)
+	modal_bloated.call("take_attributed_hit", LETHAL_HIT, DamageSource.PROJECTILE)
 	await frames(2)
 	var live := puddles(arena)
 	check(int(arena.kill_count) == kills_before + 1 and live.size() == 1, "the same-frame modal kill counted and left ONE puddle")
@@ -402,7 +409,7 @@ func _test_gates() -> void:
 	var paused_age := float(live[0].get("age"))
 	var paused_bloated := spawn(arena, BLOATED, Vector3(-5.0, 0.0, -4.0), 1.0)
 	var ignored_before: int = arena.combat.hazard_requests_ignored
-	paused_bloated.call("take_attributed_hit", 50.0, DamageSource.PROJECTILE)
+	paused_bloated.call("take_attributed_hit", LETHAL_HIT, DamageSource.PROJECTILE)
 	await frames(20)
 	check(near(float(live[0].get("age")), paused_age), "pause freezes the puddle")
 	check(int(arena.combat.hazard_requests_ignored) == ignored_before + 1 and puddles(arena).size() == 1,
@@ -412,7 +419,7 @@ func _test_gates() -> void:
 	# Travel clean-up in the SAME frame as the death drops the pending request.
 	var travel_bloated := spawn(arena, BLOATED, Vector3(4.0, 0.0, 6.0), 1.0)
 	await physics(2)
-	travel_bloated.call("take_attributed_hit", 50.0, DamageSource.PROJECTILE)
+	travel_bloated.call("take_attributed_hit", LETHAL_HIT, DamageSource.PROJECTILE)
 	check(int(arena.hazards.pending_count()) == 1, "the request is pending")
 	arena.combat.clear_transient_actors(null)
 	check(int(arena.hazards.pending_count()) == 0, "travel clean-up drops it before the flush")
@@ -422,7 +429,7 @@ func _test_gates() -> void:
 	var closed_bloated := spawn(arena, BLOATED, Vector3(-4.0, 0.0, 6.0), 1.0)
 	await physics(2)
 	var dropped_before: int = arena.hazards.requests_dropped_closed
-	closed_bloated.call("take_attributed_hit", 50.0, DamageSource.PROJECTILE)
+	closed_bloated.call("take_attributed_hit", LETHAL_HIT, DamageSource.PROJECTILE)
 	check(int(arena.hazards.pending_count()) == 1, "pending before the field closes")
 	arena.hazards.accepting = false
 	check(int(arena.hazards.pending_count()) == 0 and int(arena.hazards.requests_dropped_closed) == dropped_before + 1,
@@ -434,7 +441,7 @@ func _test_gates() -> void:
 	arena.hazards.accepting = true
 	var reopened := spawn(arena, BLOATED, Vector3(0.0, 0.0, 8.0), 1.0)
 	await physics(2)
-	reopened.call("take_attributed_hit", 50.0, DamageSource.PROJECTILE)
+	reopened.call("take_attributed_hit", LETHAL_HIT, DamageSource.PROJECTILE)
 	await frames(2)
 	check(puddles(arena).size() == 1, "a reopened field works exactly as before")
 	# After the result: the kill is not accepted and requests nothing.
@@ -445,7 +452,7 @@ func _test_gates() -> void:
 	check(int(arena.flow_state) == FLOW_RESULT, "the run reached its result")
 	var result_kills: int = arena.kill_count
 	var created_before: int = arena.hazards.hazards_created
-	late.call("take_attributed_hit", 50.0, DamageSource.PROJECTILE)
+	late.call("take_attributed_hit", LETHAL_HIT, DamageSource.PROJECTILE)
 	await frames(4)
 	check(int(arena.kill_count) == result_kills and int(arena.hazards.hazards_created) == created_before,
 		"a death after the result counts nothing and creates no puddle")
@@ -481,7 +488,7 @@ func _test_powder() -> void:
 	move_before_arena(arena, target, Vector3(9.0, 0.0, 5.0))
 	var kills_before: int = arena.kill_count
 	var drops_before: int = arena.shards.model.drops
-	target.call("take_attributed_hit", 50.0, DamageSource.PROJECTILE)
+	target.call("take_attributed_hit", LETHAL_HIT, DamageSource.PROJECTILE)
 	check(marks.pending_count() == 1 and marks.explosions_queued == 1, "ONE blast queued for the marked projectile kill")
 	check(not flat_near(target.global_position, death_point, 1.0), "the corpse was moved away before the blast resolved")
 	var resolved := 0
@@ -526,7 +533,7 @@ func queue_blasts(arena: Node, payloads: Array, count: int, origin: Vector3) -> 
 	for victim in victims:
 		mark(arena, victim, payloads)
 	for victim in victims:
-		victim.call("take_attributed_hit", 50.0, DamageSource.PROJECTILE)
+		victim.call("take_attributed_hit", LETHAL_HIT, DamageSource.PROJECTILE)
 	return victims
 
 
@@ -628,9 +635,9 @@ func _test_budgets() -> void:
 	var rejected_before: int = arena.hazards.requests_rejected
 	# ONE frame: 32 blasts, 20 puddle requests, then the 33rd blast.
 	for index in range(32):
-		walkers[index].call("take_attributed_hit", 50.0, DamageSource.PROJECTILE)
+		walkers[index].call("take_attributed_hit", LETHAL_HIT, DamageSource.PROJECTILE)
 	for bloated in bloateds:
-		bloated.call("take_attributed_hit", 50.0, DamageSource.PROJECTILE)
+		bloated.call("take_attributed_hit", LETHAL_HIT, DamageSource.PROJECTILE)
 	check(marks.pending_count() == PowderMarks.MAX_QUEUE and marks.overflowed == 0,
 		"32 blasts queued; the puddle flood took no blast slot")
 	check(int(arena.hazards.pending_count()) == 16 and int(arena.hazards.requests_rejected) == rejected_before + 4,
@@ -639,7 +646,7 @@ func _test_budgets() -> void:
 	# cannot evict a pending one: the first 32 marks were consumed), then dies.
 	mark(arena, walkers[32], payloads)
 	check(marks.is_marked(walkers[32]) and marks.marks_replaced == 0, "the 33rd walker is marked without evicting a mark")
-	walkers[32].call("take_attributed_hit", 50.0, DamageSource.PROJECTILE)
+	walkers[32].call("take_attributed_hit", LETHAL_HIT, DamageSource.PROJECTILE)
 	check(marks.overflowed == 1 and marks.pending_count() == PowderMarks.MAX_QUEUE and int(arena.hazards.pending_count()) == 16,
 		"the 33rd blast overflows only the blast queue")
 	var queue_diag := marks.queue_diagnostics()
@@ -676,7 +683,7 @@ func _test_density() -> void:
 	var procs_before: int = arena.combat.death_procs_handled
 	var started := Time.get_ticks_usec()
 	for victim in victims:
-		victim.call("take_attributed_hit", 50.0, DamageSource.PROJECTILE)
+		victim.call("take_attributed_hit", LETHAL_HIT, DamageSource.PROJECTILE)
 	var burst_usec := Time.get_ticks_usec() - started
 	print("info: density burst of %d genuine deaths took %d usec (information only)" % [victims.size(), burst_usec])
 	check(int(arena.kill_count) == kills_before + 60 and int(arena.combat.death_procs_handled) == procs_before + 60,
@@ -721,12 +728,16 @@ func _test_reaper() -> void:
 	var source := spawn(arena, WALKER, Vector3(0.0, 0.0, 4.0), 1.0)
 	var recipient := spawn(arena, WALKER, Vector3(0.0, 0.0, 5.6), 50.0)
 	await physics(2)
-	source.call("apply_bleed", 2.0, 2.0, 1, 1, 3.0)
+	# Step 7 scale contract (Fix07): absolute damage only is x100 -- the bleed
+	# TOTAL 2.0 -> 200.0 and the lethal MELEE hit 5.0 -> 500.0 against the
+	# 100 HP Walker (was 1 HP). Duration 2.0 s, 1 stack, 1 spread target and
+	# the 3.0 m radius are not damage and stay unchanged.
+	source.call("apply_bleed", 200.0, 2.0, 1, 1, 3.0)
 	var death_point := source.global_position
 	move_before_arena(arena, source, Vector3(0.0, 0.0, -12.0))
 	var soul_before: int = arena.combat.soul_kills_reported
 	var requested_before: int = arena.combat.bleed_spread.requested
-	source.call("take_attributed_hit", 5.0, DamageSource.MELEE)
+	source.call("take_attributed_hit", 500.0, DamageSource.MELEE)
 	check(int(arena.combat.soul_kills_reported) == soul_before + 1, "the MELEE kill counted Soul Harvest once")
 	check(int(arena.combat.bleed_spread.requested) == requested_before + 1 and int(arena.combat.bleed_spread.pending_count()) == 1,
 		"one spread request queued")

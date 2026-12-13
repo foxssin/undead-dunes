@@ -158,6 +158,24 @@ func make_spec(speed: float = 6.0, angle: float = 35.0) -> Resource:
 	return raw.call(&"sanitized")
 
 
+# STEP 7 CHANGED CONTRACT (Changed-Contracts-DE.md, "Fix08"): a bare
+# SpitAttack.new() is NEUTRAL (0 HP, no infection; spit_attack.gd header
+# "PLAYER HIT PROFILE"). The old flight test got an implicit infectious launch
+# from it. The positive ENEMY / infects / interceptable flight now uses an
+# EXPLICIT authored profile, the same values as the shipped bloated.tres
+# Spit_attack (10 HP, infects, interceptable, attack_key bloated_spit).
+# make_spec() and the script defaults stay neutral; kinematics are unchanged.
+func make_profiled_spec(speed: float = 6.0, angle: float = 35.0) -> Resource:
+	var authored: Resource = SpitAttackScript.new()
+	authored.set(&"speed", speed)
+	authored.set(&"launch_angle_degrees", angle)
+	authored.set(&"hp_damage", 10.0)
+	authored.set(&"infects", true)
+	authored.set(&"interceptable", true)
+	authored.set(&"attack_key", &"bloated_spit")
+	return authored.call(&"sanitized")
+
+
 func _judge(_source: Node3D) -> bool:
 	judge_calls += 1
 	return false
@@ -377,7 +395,9 @@ func _test_flight() -> void:
 	var holder := keep(Holder.new()) as Node3D
 	holder.global_position = base
 	check(bool(pool.call(&"try_begin_warning", holder)) and int(pool.call(&"warning_count")) == 1, "a warning slot is granted")
-	var spec := make_spec()
+	# STEP 7 CHANGED CONTRACT ("Fix08"): explicit authored profile, see
+	# make_profiled_spec(). Same 6 m/s / 35 deg kinematics as make_spec().
+	var spec := make_profiled_spec()
 	var spawn_point := base + Vector3(1.02, 0.9, 0)
 	var ground := base + Vector3(6.0, 0, 0)
 	check(bool(pool.call(&"launch", holder, base + Vector3(0, 0.9, 0), spawn_point, ground, spec)), "one lob is launched")
@@ -391,7 +411,9 @@ func _test_flight() -> void:
 		return
 	var attack := spit.context
 	check(attack != null and attack.is_enemy() and attack.infects and attack.may_be_intercepted()
-		and attack.source_id == holder.get_instance_id(), "ENEMY, infects, interceptable; only the holder's id")
+		and attack.source_id == holder.get_instance_id() and is_equal_approx(attack.hp_damage, 10.0)
+		and attack.hostile_attack_key() == &"bloated_spit",
+		"ENEMY, infects, interceptable; only the holder's id (explicit 10 HP bloated_spit profile frozen at launch)")
 	check(not spit.is_physics_processing() and spit is ParentScript, "a pool-driven ProjectileAttack3D (no own physics step)")
 	check(spit.global_position.is_equal_approx(spawn_point) and absf(spit.lob_time - 4.98 / 6.0) < 0.0001,
 		"it starts at the real spawn point; flight time 4.98 m / 6 m/s")

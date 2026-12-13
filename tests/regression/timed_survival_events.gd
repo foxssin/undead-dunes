@@ -520,9 +520,13 @@ func _test_composition_and_endless() -> void:
 	# 16 Timed, 15 Endless (intentional change).
 	# Coin Rewards: the CoinDropController is composed in BOTH modes, right
 	# after the Resonance Gland: 17 Timed, 16 Endless (intentional change).
+	# STEP 7 (reports/Changed-Contracts-DE.md, "Komposition"): the
+	# MedkitDropController is composed in BOTH modes, right after the Coins:
+	# 18 Timed, 17 Endless (intentional change).
 	check(arena.timed_events != null and arena.timed_events.get_parent() == controllers
-		and controllers.get_child_count() == 17 and arena.ultimates.get_parent() == controllers,
-		"Timed composes TimedEvents, Ultimates and the Coin controller under Controllers (17 controllers)")
+		and controllers.get_child_count() == 18 and arena.ultimates.get_parent() == controllers
+		and arena.medkits.get_parent() == controllers,
+		"Timed composes TimedEvents, Ultimates, the Coin and the Medkit controller under Controllers (18 controllers)")
 	check(_passives_composed_inert(arena, controllers),
 		"Timed: the PassiveController follows the Ultimates, reads the single RunFlow and is inert (no passive equipped)")
 	check(not arena.bosses.schedule.is_hunter_enabled() and int(arena.hunter_boss.victories) == 0,
@@ -544,9 +548,10 @@ func _test_composition_and_endless() -> void:
 	var endless: Node = await new_arena(0, MODE_ENDLESS)
 	# Coin Rewards: the CoinDropController is one more Endless controller
 	# (intentional count change 15 -> 16; still no TimedEvents).
-	check(endless.timed_events == null and endless.get_node("Controllers").get_child_count() == 16
+	# STEP 7: the MedkitDropController too (intentional count change 16 -> 17).
+	check(endless.timed_events == null and endless.get_node("Controllers").get_child_count() == 17
 		and endless.ultimates.get_parent() == endless.get_node("Controllers"),
-		"Endless composes Ultimates, the hunter and the Coin controller but no timeline (16 controllers: no TimedEvents)")
+		"Endless composes Ultimates, the hunter, the Coin and the Medkit controller but no timeline (17 controllers: no TimedEvents)")
 	check(_passives_composed_inert(endless, endless.get_node("Controllers")),
 		"Endless: the PassiveController follows the Ultimates, reads the single RunFlow and is inert (no passive equipped)")
 	# ENDLESS RUNNER RING (deliberate expected-delta): three authored encounters
@@ -627,7 +632,9 @@ func _test_runner_ring() -> void:
 		var runner := runners[index]
 		if absf(flat(runner.global_position, center) - 11.0) > 0.05 or flat(runner.global_position, arena.player.global_position) < 10.5:
 			geometry_ok = false
-		if not is_equal_approx(float(runner.max_health), 1.0) or bool(runner.is_elite) or runner.definition.id != &"runner" \
+		# Step 7 scale contract (Changed-Contracts-DE.md, "Einheit x100"): an
+		# unscaled ring Runner has 100 HP (the legacy 1).
+		if not is_equal_approx(float(runner.max_health), 100.0) or bool(runner.is_elite) or runner.definition.id != &"runner" \
 				or bool(runner.is_event_protected):
 			weak_ok = false
 		for other in range(index + 1, runners.size()):
@@ -664,7 +671,9 @@ func _test_runner_ring() -> void:
 	if survivor != null:
 		var death: Vector3 = survivor.global_position
 		var dropped: int = arena.shards.model.dropped_total
-		survivor.take_hit(1.0)
+		# Step 7 scale contract (Changed-Contracts-DE.md, "Einheit x100"): one
+		# legacy point (1.0) kills the 1-HP Runner; it is 100 against 100 HP.
+		survivor.take_hit(100.0)
 		# Mutation Shards patch: the base XP is dropped as a shard and paid on
 		# collection (formerly granted at the kill).
 		check(arena.kill_count == kills + 1 and arena.run_state.total_xp == xp and arena.shards.model.dropped_total == dropped + 2,
@@ -906,8 +915,12 @@ func _test_obelisk_hold_and_cohort() -> void:
 	arena.director.set_event_pressure(false)
 	check(far.is_inside_tree() and _guardians(arena).size() == 3, "crowd thinning skips guardians")
 	# An ordinary kill is never a guardian kill.
+	# Step 7 scale contract (Changed-Contracts-DE.md, "Einheit x100"): every
+	# overkill take_hit(99.0) of this suite is take_hit(9900.0) now, so it still
+	# KILLS a 100-HP Walker (otherwise the kill / no-credit controls would be
+	# vacuous).
 	var ordinary := walker_at(arena, arena.player.global_position + Vector3(0.0, 0.0, 15.0))
-	ordinary.take_hit(99.0)
+	ordinary.take_hit(9900.0)
 	check(int(timed.model.kills_credited) == 0, "an ordinary kill is not credited to the cohort")
 	# Genuine kill, replayed callback, deletion + refill.
 	var first: Node3D = guardians[0]
@@ -1260,7 +1273,7 @@ func _test_secured_safety() -> void:
 	check(arena.bullets.get_child_count() == 0 and arena.kill_count == kills, "no projectile or swing exists")
 	var shards_dropped: int = arena.shards.model.dropped_total
 	if is_instance_valid(near):
-		near.take_hit(99.0)
+		near.take_hit(9900.0)
 	check(arena.kill_count == kills and arena.run_state.hits_taken == hits
 		and arena.shards.model.dropped_total == shards_dropped, "a forced late death is never credited (no shard either)")
 	# Mutation Shards patch: the boss XP arrives through its swept shard, so
@@ -1398,11 +1411,11 @@ func _test_same_frame_modal_secure() -> void:
 	check(int(arena.flow_state) == FLOW_UPGRADE and arena.flow.secured and bool(arena.victory_secured),
 		"the same-frame finale kill is accepted and secures behind the modal")
 	var kills: int = arena.kill_count
-	same_frame.take_hit(99.0)
+	same_frame.take_hit(9900.0)
 	check(arena.kill_count == kills + 1, "a genuine death in the same frame (same blast) still counts")
 	await frames(1)
 	paused = true
-	later.take_hit(99.0)
+	later.take_hit(9900.0)
 	check(arena.kill_count == kills + 1, "after the finale frame no death is credited")
 	await resolve_modals(arena)
 	check(int(arena.flow_state) == FLOW_SECURED, "the modal resumes in SECURED, never PLAYING")

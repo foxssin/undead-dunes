@@ -61,6 +61,8 @@ const PERSISTED := ["user://input_settings.cfg", "user://locale_settings.cfg", "
 const WALKER := "res://data/enemies/walker.tres"
 const TANK := "res://data/enemies/tank.tres"
 const SAINT_POOL := "res://data/hazards/saint_pool.tres"
+# Step 7: the explicit-attack fixture of the Last Harvest probe (runtime load).
+const EXPLICIT_SOURCE := "res://tests/fixtures/explicit_attack_source.gd"
 const GUNSLINGER := 0
 const REAPER := 1
 const SCATTERGUNNER := 2
@@ -683,7 +685,9 @@ func _test_dragon_death() -> void:
 	# A real non-lethal hit leaves the source nearly dead; its next burn tick kills it.
 	var kills_before: int = arena.kill_count
 	var queued_before: int = dragon.get("deaths_queued")
-	source.call("take_attributed_hit", float(source.get("health")) - 0.2, DamageSource.ULTIMATE)
+	# Step 7 scale contract (Changed-Contracts-DE.md, "Einheit x100"): the
+	# legacy 0.2 HP left is 20 HP (the burn tick of 0.15 D still kills it).
+	source.call("take_attributed_hit", float(source.get("health")) - 20.0, DamageSource.ULTIMATE)
 	check(not is_dead(source), "the source survives the softening hit")
 	for step in range(steps(0.6)):
 		if is_dead(source):
@@ -710,7 +714,11 @@ func _test_dragon_death() -> void:
 	var secondary_before: int = dragon.get("secondary_deaths")
 	var deaths_before: int = dragon.get("deaths_queued")
 	var ignitions_before: int = dragon.get("ignitions")
-	fresh[0].call("take_attributed_hit", 99999.0, DamageSource.PROJECTILE)
+	# Step 7 scale contract (Changed-Contracts-DE.md, "Fix08"): every forced
+	# external killing blow in this file is x100, 99999 -> 9999900. A Tank x300
+	# now has 600 x 300 = 180000 HP (was 1800), so 99999 no longer killed it and
+	# the death routes below were never reached. This is the same ~55x overkill.
+	fresh[0].call("take_attributed_hit", 9999900.0, DamageSource.PROJECTILE)
 	await physics(4)
 	check(is_dead(fresh[0]) and int(dragon.get("secondary_deaths")) == secondary_before + 1
 		and int(dragon.get("deaths_queued")) == deaths_before, "a secondary burn's death never bursts")
@@ -728,7 +736,8 @@ func _test_dragon_death() -> void:
 	await physics(2)
 	deaths_before = dragon.get("deaths_queued")
 	var forwarded: int = controller.kills_forwarded
-	primary.call("take_attributed_hit", 99999.0, DamageSource.PROJECTILE)
+	# Step 7 scale contract ("Fix08"): x100 killing blow on a 180000 HP Tank.
+	primary.call("take_attributed_hit", 9999900.0, DamageSource.PROJECTILE)
 	check(is_dead(primary) and int(dragon.get("deaths_queued")) == deaths_before + 1,
 		"an external (weapon) killing blow on a burning primary bursts once")
 	check(int(controller.kills_forwarded) == forwarded + 1, "through the controller's accepted-kill forwarding")
@@ -796,7 +805,8 @@ func _test_dragon_death() -> void:
 	check(arena.player.ultimate_shot_sound == &"" and not bool(arena.player.ultimate_incendiary),
 		"the normal report and plain pellets return with the window's end")
 	deaths_before = dragon.get("deaths_queued")
-	late.call("take_attributed_hit", 99999.0, DamageSource.PROJECTILE)
+	# Step 7 scale contract ("Fix08"): x100 killing blow on a 180000 HP Tank.
+	late.call("take_attributed_hit", 9999900.0, DamageSource.PROJECTILE)
 	check(int(dragon.get("deaths_queued")) == deaths_before + 1, "a still-burning primary dying after the window bursts once")
 	var tracked: int = dragon.get("triggers_tracked")
 	await physics(steps(0.9))
@@ -873,7 +883,9 @@ func _test_dragon_audio() -> void:
 	await physics(2)
 	dragon.call("apply_burn", target, float(dragon.get("primary_tick")), false, controller.context)
 	ga.reset_stats()
-	target.call("take_attributed_hit", 99999.0, DamageSource.PROJECTILE)
+	# Step 7 scale contract (Changed-Contracts-DE.md, "Fix08"): x100 killing
+	# blow, 99999 -> 9999900. A Tank x300 has 180000 HP (was 1800).
+	target.call("take_attributed_hit", 9999900.0, DamageSource.PROJECTILE)
 	await physics(3)
 	check(sfx_count(&"ultimate_burn_burst") == 1, "ONE death-burst cue")
 	check(sfx_count(&"ultimate_dragon_shot") == 0 and sfx_count(&"ultimate_burn") == 0,
@@ -931,6 +943,14 @@ func _test_harvest() -> void:
 	var combat: Node = arena.combat
 	pin_aim(arena, Vector3.RIGHT)
 	var biter := spawn(arena, WALKER, Vector3(0.0, 0.0, 30.0), 50.0)
+	# STEP 7 CHANGED CONTRACT (reports/Changed-Contracts-DE.md, "Koerperkontakt"):
+	# OLD the plain Walker body was the judged bite; NEW a body is harmless
+	# (refused as harmless BEFORE the protection), so the judged bite is the
+	# explicit-attack fixture with the REAL walker.tres melee profile (15 HP +
+	# infects). The real Walker still overlaps the player in the aim gap.
+	var bite: Node3D = (load(EXPLICIT_SOURCE) as GDScript).new()
+	bite.call(&"configure_from_melee", load(WALKER) as EnemyDefinition)
+	arena.add_child(bite)
 	var hazard := _active_hazard(arena, player.global_position + Vector3(-25.0, 0.0, -25.0))
 	check(hazard != null and bool(hazard.call("can_infect")), "a real ACTIVE ground hazard exists")
 	await physics(2)
@@ -976,7 +996,7 @@ func _test_harvest() -> void:
 			unprotected += 1
 		# The production judge for a bite AND a hazard, every sampled step
 		# (only while the source itself could infect, so no count is vacuous).
-		for source: Variant in [biter, hazard]:
+		for source: Variant in [bite, hazard]:
 			if source == null or not is_instance_valid(source) or not bool(source.call("can_infect")):
 				continue
 			judged += 1
@@ -1003,7 +1023,7 @@ func _test_harvest() -> void:
 		str(_dash_lengths), int(combat.ultimate_protected_contacts) - refused_before])
 	check(sampled >= steps(3.125) and unprotected == 0, "protected in EVERY sampled step of the nine-dash sequence (%d steps)" % sampled)
 	check(int(phases.get(1, 0)) > 0 and int(phases.get(2, 0)) > 0, "both dash and gap phases were sampled")
-	check(judged >= sampled, "a living zombie was judged in every sampled step (%d judgements)" % judged)
+	check(judged >= sampled, "a real zombie bite profile was judged in every sampled step (%d judgements)" % judged)
 	check(accepted == 0 and int(arena.run_state.hits_taken) == hits_before, "no contact or hazard hit was accepted")
 	check(int(combat.ultimate_protected_contacts) - refused_before >= judged, "every judged contact was refused by the Ultimate protection")
 	check(biter_placed, "a real zombie overlapped the player in an aim gap")

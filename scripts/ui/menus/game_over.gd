@@ -57,8 +57,10 @@ func show_result(victory: bool, elapsed: float, kills: int, details: Dictionary 
 	# from defeat without altering the shared scene-change behavior.
 	# details (optional so older callers keep working):
 	#   "level" character level reached, "cures_used" cures consumed,
-	#   "infected" still infected at the end, "cause" &"infection" when the
-	#   countdown ran out or &"hit" when a hit penalty emptied it.
+	#   "infected" still infected at the end, "cause" &"health" when the
+	#   player's HP reached zero (Step 7), &"infection" when the countdown ran
+	#   out or &"hit" when an infecting hit's penalty emptied it. The legacy
+	#   texts of &"infection" / &"hit" / a missing cause are unchanged.
 	_result = {"victory": victory, "elapsed": elapsed, "kills": kills, "details": details.duplicate()}
 	_render()
 	var heading_color := Color(1.0, 0.83, 0.49) if victory else Color(1.0, 0.5, 0.35)
@@ -100,6 +102,10 @@ func _render() -> void:
 			message.text = LocText.translate("You survived the dunes, still infected!")
 		else:
 			message.text = LocText.translate("You survived the dunes!")
+	elif cause == &"health":
+		# Step 7: the HEALTH reached zero. Its own sentence: an HP death is
+		# never reported as an infection death (and vice versa).
+		message.text = LocText.translate("Your health ran out. The dunes claimed you. Try again?")
 	elif cause == &"hit":
 		message.text = LocText.translate("One bite too many. The infection took you. Try again?")
 	elif details.has("cause"):

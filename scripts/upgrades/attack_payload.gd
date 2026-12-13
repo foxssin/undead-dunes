@@ -24,16 +24,17 @@ extends RefCounted
 # Execution only MULTIPLIES damage. It never sets health to zero, so a
 # boss with a large health pool is damaged, not instantly killed.
 #
-# WHY FALLOFF STOPS AT 1.0 DAMAGE (balance decision)
-# Walkers and Runners, most of every wave, have exactly 1 health, and the
-# rank-zero basic weapons deal at least 1 per projectile. A plain multiplicative falloff
-# (1.0 x 0.68) would let a "piercing" bullet pass through a row of Walkers
+# WHY FALLOFF STOPS AT 100 DAMAGE (balance decision; Step 7 unit, see
+# scripts/combat/health_scale.gd: the legacy 1.0 x 100)
+# Walkers and Runners, most of every wave, have exactly 100 health, and the
+# rank-zero basic weapons deal at least 100 per projectile. A plain multiplicative falloff
+# (100 x 0.68) would let a "piercing" bullet pass through a row of Walkers
 # without killing the second one, which reads as broken. So a chained hit
-# keeps min(base, 1.0) in full and only the BONUS damage above it falls off:
-#   pistol 1.0, any chain        -> 1.0 (still kills Walkers)
-#   Heavy Rounds 5 (2.5), keep 0.6 -> 1.0 + 1.5 x 0.6 = 1.9 on the 2nd target
-# Split Shot and Extra Pellets may produce sub-one damage: keeping min(base, 1.0) never
-# raises those fractional hits to 1.0.
+# keeps min(base, 100) in full and only the BONUS damage above it falls off:
+#   pistol 100, any chain          -> 100 (still kills Walkers)
+#   Heavy Rounds 5 (250), keep 0.6 -> 100 + 150 x 0.6 = 190 on the 2nd target
+# Split Shot and Extra Pellets may produce sub-100 damage: keeping min(base, 100) never
+# raises those fractional hits to 100.
 # Falloff therefore bounds upgraded damage against Tanks and bosses,
 # which is what it exists for.
 #
@@ -91,11 +92,13 @@ extends RefCounted
 const ImpactContext := preload("res://scripts/combat/impact_context.gd")
 const ShrapnelContext := preload("res://scripts/combat/shrapnel_context.gd")
 
-# Chained hits never fall below this much damage (see header).
-const CHAIN_DAMAGE_FLOOR := 1.0
+# Chained hits never fall below this much damage (see header). Step 7 unit:
+# the legacy 1.0 x HealthScale.UNIT (one base Walker's health).
+const CHAIN_DAMAGE_FLOOR := 100.0
 
-# Base damage of a single hit (already includes Heavy Rounds, Mastery ...).
-var damage: float = 1.0
+# Base damage of a single hit (already includes Heavy Rounds, Mastery ...);
+# the default is one legacy point in the Step 7 unit.
+var damage: float = 100.0
 # Extra multiplier for special volleys. 1.0 for every shipped attack; kept
 # so a future "weaker echo" effect needs no new damage path.
 var damage_scale: float = 1.0
@@ -136,8 +139,9 @@ var bleed_spread_targets: int = 0
 var bleed_spread_radius: float = 0.0
 # Predatory Hunger snapshot (see MUTATION POOL); 0 radius = no distance rule.
 var near_radius: float = 0.0
-var near_damage: float = 1.0
-var far_damage: float = 1.0
+# Step 7 unit defaults (one legacy point = 100), like `damage`.
+var near_damage: float = 100.0
+var far_damage: float = 100.0
 # Character Skill Expansion (see the header).
 var attack_id: int = 0
 var reference_damage: float = 0.0

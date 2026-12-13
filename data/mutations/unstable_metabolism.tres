@@ -4,6 +4,6 @@
 script = ExtResource("1")
 id = &"unstable_metabolism"
 display_name = "Unstable Metabolism"
-description = "New infection timers are 40% longer\nFurther infected hits cost 3s more"
+description = "New infection timers are 40% longer\nInfecting hits while infected cost 3s more"
 infection_duration_delta = 0.4
 hit_penalty_add = 3.0

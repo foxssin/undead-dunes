@@ -87,6 +87,10 @@ const DamageSource := preload("res://scripts/combat/damage_source.gd")
 const TITLE_SCENE := "res://scenes/ui/menus/title_screen.tscn"
 const SAINT_POOL := "res://data/hazards/saint_pool.tres"
 const ABOMINATION := "res://data/enemies/dune_abomination.tres"
+# Step 7: the boss pattern data and the explicit-attack fixture of the Last
+# Harvest protection probe (loaded at runtime; a Node fixture is never preloaded).
+const ABOMINATION_BOSS := "res://data/bosses/dune_abomination.tres"
+const EXPLICIT_SOURCE := "res://tests/fixtures/explicit_attack_source.gd"
 const PERSISTED := ["user://input_settings.cfg", "user://locale_settings.cfg", "user://audio_settings.cfg",
 	"user://profiles/local/profile.json"]
 const WALKER := Fixture.WALKER
@@ -469,7 +473,10 @@ func _test_sun() -> void:
 	var outside := Fixture.spawn(arena, TANK, Vector3(12.0, 0.0, 9.0), 500.0)
 	var d := float(controller.reference_damage())
 	await physics(2)
-	check(await Fixture.activate(self, arena) and near(d, 1.0), "the real action activates Sun Lance (D = the pistol's whole trigger budget)")
+	# Step 7 scale contract (Changed-Contracts-DE.md, "Fix09"): the reference
+	# damage D is x100, old 1.0 -> new 100.0 (the pistol's whole trigger budget).
+	# Every assertion below stays D-relative (shot_damage = 2/3 D = 66.67 now).
+	check(await Fixture.activate(self, arena) and near(d, 100.0), "the real action activates Sun Lance (D = the pistol's whole trigger budget)")
 	var lance: RefCounted = controller.effect
 	var fx: Node = controller.pixel_fx
 	check(near(float(lance.get("shot_damage")), d * 40.0 / 60.0) and near(float(lance.call("shots_per_second")), 60.0)
@@ -628,7 +635,10 @@ func _test_crossfire() -> void:
 	var behind := Fixture.spawn(arena, WALKER, aim * -6.0, 200.0)
 	var d := float(controller.reference_damage())
 	await physics(2)
-	check(await Fixture.activate(self, arena) and near(d, 5.0), "Crossfire activates (D = the shotgun's TOTAL trigger budget, 5.0)")
+	# Step 7 scale contract (Changed-Contracts-DE.md, "Fix09"): the shotgun's
+	# TOTAL trigger budget D is x100, old 5.0 -> new 500.0. All later damage,
+	# kinematic and geometry assertions stay D-relative / unit-free.
+	check(await Fixture.activate(self, arena) and near(d, 500.0), "Crossfire activates (D = the shotgun's TOTAL trigger budget, 500.0)")
 	var cross: RefCounted = controller.effect
 	var pellets := int((hero.call("get_stats") as WeaponStats).projectile_count)
 	# The RENDER camera is moved 700 m away: damage must not depend on it.
@@ -989,9 +999,25 @@ func _test_harvest() -> void:
 	var lane_target := Fixture.spawn(arena, TANK, Vector3(4.0, 0.0, 0.0), 500.0)
 	var weak_id := watch(Fixture.spawn(arena, WALKER, Vector3(6.0, 0.0, 0.0), 0.01, 1))
 	var d := float(controller.reference_damage())
+	# STEP 7 CHANGED CONTRACT (reports/Changed-Contracts-DE.md, "Koerperkontakt"):
+	# OLD the probe judged a plain Walker body and an idle boss body as real
+	# infection sources; NEW every enemy body is harmless (refused as harmless
+	# BEFORE the protection check), so the "enemy" and "boss" roles are the
+	# explicit-attack fixture carrying the REAL shipped profiles (walker.tres
+	# melee 15 HP + infects; the Abomination's charge pattern 40 HP) and reach
+	# the SAME production judge path as every non-melee attack. The real
+	# bodies stay spawned (unchanged staging); the hazard stays the real field.
+	var source_script := load(EXPLICIT_SOURCE) as GDScript
+	var enemy_attack: Node3D = source_script.new()
+	enemy_attack.call(&"configure_from_melee", load(WALKER) as EnemyDefinition)
+	arena.add_child(enemy_attack)
+	var boss_attack: Node3D = source_script.new()
+	boss_attack.call(&"configure_from_pattern", (load(ABOMINATION_BOSS) as BossDefinition).patterns[0])
+	arena.add_child(boss_attack)
 	await physics(2)
-	check(hazard != null and bool(hazard.call("can_infect")) and bool(boss.call("can_infect")) and bool(biter.call("can_infect")),
-		"staging: a living enemy, a boss and an ACTIVE ground hazard can all really infect")
+	check(hazard != null and bool(hazard.call("can_infect")) and bool(boss_attack.call("can_infect"))
+		and bool(enemy_attack.call("can_infect")) and not bool(boss.call("can_infect")) and bool(biter.call("can_infect")),
+		"staging: an enemy attack, a boss attack and an ACTIVE ground hazard can all really hit (the idle boss body cannot)")
 	var staged_active := float((hazard.get("definition") as HazardDefinition).active_seconds) if hazard != null else 0.0
 	check(hazard != null and probe_pool != shared_pool and near(staged_active, float(probe_pool.active_seconds))
 		and staged_active >= sequence_seconds + 6.0 and float((load(SAINT_POOL) as HazardDefinition).active_seconds) == shared_active
@@ -1025,7 +1051,7 @@ func _test_harvest() -> void:
 	# A sampled step in which a source was freed or could not infect is a
 	# FAILURE of the probe (counted here), never a silently skipped sample.
 	var missed := {"enemy": 0, "boss": 0, "hazard": 0}
-	var sources: Array = [["enemy", biter], ["boss", boss], ["hazard", hazard]]
+	var sources: Array = [["enemy", enemy_attack], ["boss", boss_attack], ["hazard", hazard]]
 	var accepted := 0
 	var guard_drawn := 0
 	var peak_ribbons := 0
@@ -1266,7 +1292,11 @@ func _test_preserved() -> void:
 		Fixture.spawn(dragon_arena, TANK, Vector3(-5.0, 0.0, 1.8), 300.0), Fixture.spawn(dragon_arena, TANK, Vector3(-5.0, 0.0, -1.8), 300.0)]
 	await physics(2)
 	dragon.call("apply_burn", primary, float(dragon.get("primary_tick")), false, dragon_controller.context)
-	primary.call("take_attributed_hit", 99999.0, DamageSource.PROJECTILE)
+	# Step 7 scale contract (Changed-Contracts-DE.md, "Fix09"; same as
+	# ultimate_playtest_rework Fix08): the forced killing blow is x100,
+	# old 99999 -> new 9999900. A Tank x300 now has 600 x 300 = 180000 HP
+	# (was 1800), so 99999 no longer killed it and the death burst never fired.
+	primary.call("take_attributed_hit", 9999900.0, DamageSource.PROJECTILE)
 	await physics(2)
 	var reached := 0
 	for enemy in fresh:

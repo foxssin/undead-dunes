@@ -546,15 +546,17 @@ func _rank_has_effect(id: StringName) -> bool:
 	var definition := get_definition(id)
 	if is_passive_card(definition):
 		return has_passive(definition.passive_id) and (definition.is_uncapped() or get_rank(id) < definition.max_rank)
-	# The projectile chain preserves the first point of base damage. Thus a
-	# retention-only rank cannot help a weapon still dealing <= 1 damage:
-	# both 50% and 70% retention leave that same protected point unchanged.
+	# The projectile chain preserves the first legacy point of base damage
+	# (AttackPayload.CHAIN_DAMAGE_FLOOR: 100 in the Step 7 unit, see
+	# scripts/combat/health_scale.gd). Thus a retention-only rank cannot help a
+	# weapon still dealing <= that floor: both 50% and 70% retention leave the
+	# same protected amount unchanged.
 	# Exclude that rank until a damage upgrade makes retention meaningful.
 	# Apply the same rule to offers AND Mastery exhaustion to avoid offering
 	# a dead rank or leaving the pool permanently blocked behind it.
 	var after := stats_after(id)
 	var changed := stats.changed_fields(after)
-	if stats.damage <= 1.0 and after.damage <= 1.0:
+	if stats.damage <= AttackPayload.CHAIN_DAMAGE_FLOOR and after.damage <= AttackPayload.CHAIN_DAMAGE_FLOOR:
 		var retention_index := changed.find("pierce_damage_keep")
 		if retention_index >= 0:
 			changed.remove_at(retention_index)

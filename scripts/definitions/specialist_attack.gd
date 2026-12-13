@@ -16,8 +16,10 @@ extends Resource
 #   - the aim (strike_center) is FIXED when the warning starts and a ground
 #     marker of strike_radius shows it for at least warning_seconds of ACTIVE
 #     play (pause, menus and travel freeze every timer);
-#   - only the strike window (strike_seconds) can infect, through the run's
-#     ordinary contact judge (immunity, Sand Step protection, cures first);
+#   - only the strike window (strike_seconds) can hit, through the run's
+#     ONE player judge (immunity, Sand Step protection, cures first), with
+#     the EXPLICIT profile below, frozen when the warning starts; at most ONE
+#     accepted hit per strike. The body itself never harms (Step 7);
 #   - recovery_seconds follow on the ground: hittable and harmless. Recovery
 #     is long enough for the Pistol, Shotgun and Scythe to connect;
 #   - the next attack waits cooldown_seconds after the recovery.
@@ -41,6 +43,13 @@ extends Resource
 @export_range(1, 4) var max_concurrent: int = 1
 # One cue when the strike lands (empty = silent).
 @export var strike_sound: StringName = &""
+# PLAYER HIT PROFILE (Step 7): player HP one accepted strike deals, whether it
+# also infects, and its stable provenance key. Script defaults are harmless
+# (0 HP, no infection): an unconfigured module never invents an attack.
+# Shipped: vulture_dive 20 HP / scorpion_eruption 20 HP, neither infecting.
+@export_range(0.0, 100.0) var hp_damage: float = 0.0
+@export var infects: bool = false
+@export var attack_key: StringName = &""
 
 const HARD_MIN_WARNING := 0.8
 const HARD_MAX_WARNING := 3.0
@@ -74,6 +83,9 @@ func _sanitize_into(copy: SpecialistAttack) -> void:
 	copy.cooldown_seconds = finite_clamp(cooldown_seconds, 0.5, 30.0, 3.0)
 	copy.max_concurrent = clampi(max_concurrent, 1, HARD_MAX_CONCURRENT)
 	copy.strike_sound = strike_sound
+	copy.hp_damage = finite_clamp(hp_damage, 0.0, 100.0, 0.0)
+	copy.infects = infects
+	copy.attack_key = attack_key
 
 
 static func finite_clamp(value: float, low: float, high: float, fallback: float) -> float:

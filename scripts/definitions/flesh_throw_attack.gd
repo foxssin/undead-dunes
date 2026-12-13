@@ -40,10 +40,13 @@ extends Resource
 #   player's capsule), shot_height the release height above the feet. A start
 #   whose flat flight exceeds max_distance or lifetime is refused and counts as
 #   a cancelled attack. No homing, no splash, no puddle, no enemy effect.
-# INFECTION infects is EXPLICIT (script default false, the shipped Walker says
-#   true): a false flag consumes the ball on contact but never reaches
-#   register_hit, a cure or an infection. interceptable (shipped true) lets a
-#   Scrap Guardian shield block it (exactly one charge).
+# PLAYER HIT PROFILE (Step 7) hp_damage and infects are EXPLICIT (script
+#   defaults 0 / false; the shipped Walker says 10 HP + infects, attack_key
+#   walker_flesh_throw) and frozen at the warning start. hp_damage > 0 with
+#   infects false is a real damaging hit; 0 HP and false consumes the ball on
+#   contact but is refused by the judge before any side effect. interceptable
+#   (shipped true) lets a Scrap Guardian shield block it (exactly one charge),
+#   whatever its infection flag.
 # COOLDOWN cooldown_seconds after every fired OR cancelled warning; a refused
 #   start (line, budget, gates) waits retry_seconds plus the actor's small
 #   deterministic per-instance stagger (no RNG draw).
@@ -80,6 +83,8 @@ extends Resource
 @export_range(0.0, 200.0) var screen_margin: float = 48.0
 @export var infects: bool = false
 @export var interceptable: bool = true
+@export_range(0.0, 100.0) var hp_damage: float = 0.0
+@export var attack_key: StringName = &""
 # Existing SoundBank cues (no new audio): ONE per started warning, ONE per
 # really launched ball.
 @export var warning_sound: StringName = &""
@@ -114,4 +119,6 @@ func sanitized() -> Resource:
 	copy.set(&"max_distance", _finite(max_distance, 1.0, 20.0, 8.0))
 	copy.set(&"lifetime", _finite(lifetime, 0.2, 4.0, 1.5))
 	copy.set(&"screen_margin", _finite(screen_margin, 0.0, 200.0, 48.0))
+	# PLAYER HIT PROFILE: an invalid value deals nothing (never a default hit).
+	copy.set(&"hp_damage", _finite(hp_damage, 0.0, 100.0, 0.0))
 	return copy

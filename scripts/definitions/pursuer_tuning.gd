@@ -78,6 +78,19 @@ const MAX_GAPS_PER_RING := 3
 @export var furrow_color: Color = Color(0.86, 0.74, 0.52)
 @export var ring_color: Color = Color(0.62, 0.36, 0.95)
 
+# PLAYER HIT PROFILES of the three attacks (Step 7; per accepted hit of ONE
+# piece, the global immunity spaces the pieces). Script defaults are
+# harmless; the shipped tuning (gravebound_pursuer_tuning.tres) says 30 HP
+# for each (normal boss close / ground attacks: a rusted blade sector, bone
+# eruptions), none infecting (blade and bone, no infected flesh / poison).
+@export_group("Player hit")
+@export_range(0.0, 100.0) var cleave_hp_damage: float = 0.0
+@export var cleave_infects: bool = false
+@export_range(0.0, 100.0) var furrow_hp_damage: float = 0.0
+@export var furrow_infects: bool = false
+@export_range(0.0, 100.0) var ring_hp_damage: float = 0.0
+@export var ring_infects: bool = false
+
 
 func sanitized() -> PursuerTuning:
 	var copy := PursuerTuning.new()
@@ -112,6 +125,13 @@ func sanitized() -> PursuerTuning:
 	copy.cleave_color = cleave_color
 	copy.furrow_color = furrow_color
 	copy.ring_color = ring_color
+	# PLAYER HIT PROFILES: an invalid value deals nothing (never a default hit).
+	copy.cleave_hp_damage = _clamp(cleave_hp_damage, 0.0, 100.0, 0.0)
+	copy.cleave_infects = cleave_infects
+	copy.furrow_hp_damage = _clamp(furrow_hp_damage, 0.0, 100.0, 0.0)
+	copy.furrow_infects = furrow_infects
+	copy.ring_hp_damage = _clamp(ring_hp_damage, 0.0, 100.0, 0.0)
+	copy.ring_infects = ring_infects
 	return copy
 
 

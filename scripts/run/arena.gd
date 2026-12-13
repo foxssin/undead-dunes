@@ -49,6 +49,11 @@ extends Node3D
 #                           per-area ledger, proximity pickup with the
 #                           gland's radius; every Coin is claimed through the
 #                           run's ProgressRun (composed right after resonance)
+#   MedkitDropController    MEDKITS (Step 7, scripts/medkits/): physical
+#                           bandage kits healing +25 HP (own seeded RNG
+#                           stream, one 2 % roll per Coin-eligible accepted
+#                           kill, <= 8 per area / 8 areas, nearest-kit pickup
+#                           only below full health; composed right after coins)
 #   LevelUpController      UPGRADE modal, frozen upgrade offer, upgrade rng
 #   MutationController      MUTATION modal (RunState.mutations owns identity)
 #   OasisController         OASIS modal, the frozen 3-of-12 reward pool offer
@@ -271,6 +276,8 @@ const DamageSource := preload("res://scripts/combat/damage_source.gd")
 # the Coin drop decision only; the physical pickups' owner is composed below.
 const RewardEligibility := preload("res://scripts/combat/reward_eligibility.gd")
 const CoinDropControllerScript := preload("res://scripts/coins/coin_drop_controller.gd")
+# Step 7: the physical bandage kits (health pickups).
+const MedkitDropControllerScript := preload("res://scripts/medkits/medkit_drop_controller.gd")
 const RUN_ENTRY_POLICY := preload("res://scripts/progression/unlocks/run_entry_policy.gd")
 const TITLE_SCENE := "res://scenes/ui/menus/title_screen.tscn"
 const DEBUG_HOOKS_SCRIPT := "res://scripts/debug/debug_hooks.gd"
@@ -305,6 +312,10 @@ const SCHEDULED_BOSS_CHEST_LEVELS := 1
 # SURVIVE 15 MIN: the result cause of the technical end when the finale can
 # never begin (no victory, nothing invented).
 const FINALE_UNAVAILABLE_CAUSE := &"finale_unavailable"
+# Step 7: the result cause of a run lost because the player's HEALTH reached
+# zero. &"infection" (the countdown ran out) and &"hit" (a further infecting
+# hit's penalty emptied the countdown) keep their legacy meaning and texts.
+const DEFEAT_HEALTH_CAUSE := &"health"
 
 # Survival requires at least this many active gameplay seconds AND the finale
 # boss defeated. The menu advertises five minutes, so keep 300 for builds.
@@ -386,6 +397,8 @@ var shards: MutationShardController
 var resonance: ResonanceGlandController
 # Physical Coin pickups (see COIN REWARDS and CoinDropController).
 var coins: CoinDropControllerScript
+# Physical medkits (see MEDKITS in _compose_controllers; Step 7).
+var medkits: MedkitDropControllerScript
 var level_ups: LevelUpController
 var mutation: MutationController
 var oasis: OasisController
@@ -435,7 +448,9 @@ var direct_weapon_kills: int = 0
 var boss_kills: int = 0
 # Endless time-based difficulty level from the director (HUD only).
 var difficulty_level: int = 1
-# Why the run was lost: &"infection" or &"hit". Empty for victories.
+# Why the run was lost: &"health" (Step 7: HP reached zero), &"infection"
+# (the countdown ran out) or &"hit" (an infecting hit's penalty emptied the
+# countdown). Empty for victories.
 var defeat_cause: StringName = &""
 var controller_pauses: int = 0
 # Result screens actually shown (exactly one per finished run).
@@ -682,6 +697,17 @@ func _compose_controllers() -> void:
 	coins.name = "Coins"
 	root.add_child(coins)
 	coins.setup(flow, player, camera, areas, loot_seed, progress_run, resonance.collection_radius)
+
+	# MEDKITS (Step 7): physical bandage kits that heal HEALTH only (own RNG
+	# stream derived from the loot seed, never the XP / Cure / Resonance /
+	# Coin / Oasis streams; the Coin drop's frozen eligibility; the same
+	# Resonance-consistent pickup radius; scripts/medkits/).
+	medkits = MedkitDropControllerScript.new()
+	medkits.name = "Medkits"
+	root.add_child(medkits)
+	medkits.setup(flow, run_state, player, camera, areas, loot_seed, resonance.collection_radius)
+	medkits.flash_sink = Callable(hud, &"flash")
+	medkits.changed.connect(refresh_hud)
 
 	level_ups = LevelUpController.new()
 	level_ups.name = "LevelUps"
@@ -1003,6 +1029,8 @@ func _enter_result() -> void:
 	# COIN REWARDS: no Coin drops or pickups after the outcome; uncollected
 	# Coins and unopened chests are never paid automatically.
 	coins.cancel_for_result()
+	# MEDKITS: no kit drops or heals after the outcome (healing never revives).
+	medkits.cancel_for_result()
 	reward_chests.cancel_for_result()
 	# ...and the secured reward window (if any) closes with the real RESULT:
 	# the receipt the result screen reads is final from here on.
@@ -1314,6 +1342,11 @@ func advance_frame(delta: float) -> void:
 	# It never changes the flow and never opens a modal.
 	if flow.is_playing():
 		coins.advance(delta)
+	# MEDKITS (Step 7): right after the Coins, with the same step's radius;
+	# one kit at most, only while the player is below full health. It never
+	# changes the flow and never opens a modal.
+	if flow.is_playing():
+		medkits.advance(delta)
 	# Mutation Shards LAST (see PER-FRAME ORDER): proximity pickup within the
 	# gland's radius, flights and the bounded drain; a gained level requests
 	# the modal itself.
@@ -1349,6 +1382,9 @@ func advance_secured(delta: float) -> void:
 	# COIN REWARDS: the reward walk may still collect ground Coins by hand
 	# (no sweep, no magnet; the gland is frozen, its radius is read as is).
 	coins.advance(delta)
+	# MEDKITS (Step 7): a kit may still be taken by hand in the reward walk; it
+	# only heals (no result / achievement commit, no Coin window touched).
+	medkits.advance(delta)
 	_retire_secured_enemies()
 	reward_chests.advance(delta)
 	if not flow.is_secured_phase():
@@ -1667,6 +1703,9 @@ func on_enemy_defeated(enemy: Node3D) -> void:
 	# stream (after the run admitted this kill token); a hit leaves ONE
 	# physical 20-Coin pickup at the frozen death point. Nothing is paid here.
 	coins.on_enemy_killed(origin, enemy_token, coin_drop)
+	# MEDKITS (Step 7): the SAME frozen eligibility and kill token, ONE roll on
+	# the medkit stream (2 %); full health never skips the roll.
+	medkits.on_enemy_killed(origin, enemy_token, coin_drop)
 	var boss_coin_token := 0
 	if optional_kill:
 		# Never boss_kills, never the schedule or the Survival requirement.
@@ -1770,13 +1809,18 @@ func _on_hit_accepted(result: StringName, _source: Node3D) -> void:
 	if victory_secured:
 		stale_outcomes_refused += 1
 		return
-	# Oasis Ward first: a protected cured/infected/worsened hit gets the
-	# ward's immunity (max, never added); fatal/stale hits consume nothing.
+	# Oasis Ward first: a protected non-fatal hit (damaged / cured / infected
+	# / worsened) gets the ward's immunity (max, never added); lethal, fatal
+	# and stale hits consume nothing.
 	oasis.on_hit_accepted(result)
 	oasis.interrupt_channel()
 	travel.interrupt_channel()
 	if result == RunState.HIT_INFECTED:
 		cures.on_infection_started()
+	elif result == RunState.HIT_KILLED:
+		# Step 7: the health reached zero (the unambiguous cause, even when the
+		# infection penalty would also have been fatal; see RunState).
+		finish_run(false, DEFEAT_HEALTH_CAUSE)
 	elif result == RunState.HIT_FATAL:
 		finish_run(false, &"hit")
 	refresh_hud()
@@ -2065,6 +2109,10 @@ func get_result_details() -> Dictionary:
 		"hits_taken": run_state.hits_taken,
 		"infected": run_state.is_infected(),
 		"cause": defeat_cause,
+		# Step 7: the player's health at the end (informational; the cause
+		# above alone decides the defeat text).
+		"hp": run_state.hp,
+		"max_hp": run_state.max_hp,
 		# Scheduled bosses slain, the Survival flag ("survived AND slew the
 		# boss") and every claimed oasis gift.
 		"bosses_defeated": boss_kills,
@@ -2167,6 +2215,9 @@ func refresh_hud() -> void:
 	hud.update_condition(run_state.is_infected(), run_state.infection_remaining,
 		run_state.get_infection_duration(), run_state.immunity_remaining,
 		run_state.get_warning_level(), run_state.cures, run_state.get_capacity(), elapsed_time)
+	# Step 7: the player's health, straight from the RunState.
+	if hud.has_method(&"update_health"):
+		hud.update_health(run_state.hp, run_state.max_hp)
 	# Identity block: "Human" or "Mutated N/3" + owned names (Plague Core shows
 	# whether its infected effects are active). Separate from Skills N/5.
 	# Insight: the separate run rank (never a skill) and a SHORT quest line.
@@ -2282,6 +2333,7 @@ func _apply_area_context(retarget_map: bool) -> void:
 	shards.set_area_context(areas.get_current_id(), areas.get_bounds())
 	resonance.set_area_context(areas.get_current_id(), areas.get_bounds())
 	coins.set_area_context(areas.get_current_id(), areas.get_bounds())
+	medkits.set_area_context(areas.get_current_id(), areas.get_bounds())
 	if timed_events != null:
 		timed_events.set_area_context(areas.get_bounds())
 	cures.set_area_presence(areas.get_current_id())

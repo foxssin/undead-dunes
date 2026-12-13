@@ -321,7 +321,8 @@ func _test_rules() -> void:
 	check(boss.arrival_warning_seconds >= 3.0 and boss.relocate_warning_seconds >= 1.6 and boss.min_emerge_distance >= 9.0,
 		"arrival >= 3 s, re-emerge >= 1.6 s, emergence >= 9 m")
 	check(is_equal_approx(boss.approach_speed, 3.2) and boss.catch_up_speed <= 6.0, "approach 3.2, catch-up <= 6")
-	check(boss.enemy != null and boss.enemy.max_health == 900 and is_equal_approx(boss.enemy.radius, 1.25)
+	# Step 7 scale contract (Changed-Contracts-DE.md, "Einheit x100"): 900 -> 90000.
+	check(boss.enemy != null and boss.enemy.max_health == 90000 and is_equal_approx(boss.enemy.radius, 1.25)
 		and is_equal_approx(boss.enemy.height, 3.8) and boss.enemy.is_boss, "900 HP, 1.25 m radius, 3.8 m tall, boss-tagged")
 	check(is_equal_approx(boss.stage_health_multiplier(1), 1.0), "stage 1 health multiplier 1.0 (900 effective HP)")
 

@@ -297,15 +297,20 @@ func _test_stats_and_previews() -> void:
 	check(preview.contains("Hot Barrel") and preview.contains("every 12 shots") and preview.contains("Hot salvo speed"),
 		"the Hot Barrel preview is truthful (%s)" % preview)
 	# Heavy Impact: knockback kept, reference pellet from the BASE count.
+	# Step 7 scale contract (Changed-Contracts-DE.md, "Fix08"): impact_damage
+	# is ABSOLUTE damage. The reference pellet is 500 / 5 = 100 (legacy 1.0),
+	# so ranks 1/2/3 are 50/75/100 (legacy 0.5/0.75/1.0) and Extra Pellets 3
+	# (budget 800) gives 800 / 5 = 160 (legacy 1.6). The knockback values and
+	# the 0.5/0.75/1.0 rank ratios are dimensionless and unchanged.
 	var shotgun := character(SCATTERGUNNER)
 	var shotgun_pool: Array = Catalog.for_character(&"scattergunner")
 	for rank in range(1, 4):
 		var stats := WeaponStats.build(shotgun.weapon, {&"stopping_power": rank}, shotgun_pool)
 		check(is_equal_approx(stats.knockback, [4.0, 6.5, 9.0][rank - 1]), "Heavy Impact rank %d keeps knockback %.1f" % [rank, stats.knockback])
-		check(is_equal_approx(stats.impact_damage, [0.5, 0.75, 1.0][rank - 1]), "Heavy Impact rank %d = %.2f of reference 1.0" % [rank, stats.impact_damage])
+		check(is_equal_approx(stats.impact_damage, [50.0, 75.0, 100.0][rank - 1]), "Heavy Impact rank %d = %.2f of reference pellet 100" % [rank, stats.impact_damage])
 	var pellets := WeaponStats.build(shotgun.weapon, {&"stopping_power": 3, &"extra_pellets": 3}, shotgun_pool)
-	check(pellets.projectile_count == 11 and is_equal_approx(pellets.impact_damage, 1.6),
-		"Extra Pellets 3 (11 pellets, budget 8): reference 8/5 = 1.6 (%.3f)" % pellets.impact_damage)
+	check(pellets.projectile_count == 11 and is_equal_approx(pellets.impact_damage, 160.0),
+		"Extra Pellets 3 (11 pellets, budget 800): reference 800/5 = 160 (%.3f)" % pellets.impact_damage)
 	var arm := MutationState.new()
 	arm.restore_snapshot({"recovered": true, "choice": "infected_arm"})
 	var mutated := UpgradeState.new(shotgun)
@@ -632,7 +637,9 @@ func _test_pierce_then_ricochet_visuals() -> void:
 		check(hit_log.size() >= 2 and hit_log[0] == ids[0] and hit_log[1] == ids[1], "pierce hits the two tanks in line first (%s)" % str(hit_log))
 		await physics(steps(0.5))
 		check(not redirect_seen_before_pierce_spent, "a ricochet never happens before the pierce budget is spent")
-		var expected_first := 2.0 if hot else 1.0
+		# Step 7 scale contract (Changed-Contracts-DE.md, "Einheit x100"): the
+		# Pistol's 1.0 (hot 2.0) is 100 (200).
+		var expected_first := 200.0 if hot else 100.0
 		if critical:
 			expected_first *= 2.0
 		check(near(health_lost(first), expected_first, 0.001), "the first tank takes exactly one hit (%.3f)" % health_lost(first))
@@ -655,7 +662,9 @@ func _shotgun_arena(rank: int, extra_pellets: int = 0) -> Node:
 
 
 func _test_heavy_impact_single() -> void:
-	for setup in [[1, 0, 0.5], [3, 0, 1.0], [3, 3, 1.6]]:
+	# Step 7 scale contract (Changed-Contracts-DE.md, "Einheit x100"): the
+	# impact budgets 0.5 / 1.0 / 1.6 are 50 / 100 / 160.
+	for setup in [[1, 0, 50.0], [3, 0, 100.0], [3, 3, 160.0]]:
 		var arena: Node = await _shotgun_arena(setup[0], setup[1])
 		var label := "rank %d / Extra Pellets %d" % [setup[0], setup[1]]
 		var source := spawn(arena, WALKER, Vector3(2.5, 0.0, 0.0), 50.0)
@@ -702,7 +711,8 @@ func _test_heavy_impact_budget() -> void:
 			damaged += 1
 			total += health_lost(target)
 	check(armed == 5, "all five directly hit survivors were armed (%d)" % armed)
-	check(context.procs == 3 and dealt == 3 and damaged == 3 and near(total, 3.0, 0.001),
+	# Step 7 scale contract: three impacts of 100 (the legacy 3 x 1.0).
+	check(context.procs == 3 and dealt == 3 and damaged == 3 and near(total, 300.0, 0.001),
 		"one trigger deals at most 3 impacts (procs %d, damaged %d, total %.2f)" % [context.procs, damaged, total])
 
 
@@ -735,7 +745,7 @@ func _test_heavy_impact_contacts() -> void:
 	var tank_start := tank.global_position
 	arena.player._perform_attack(Vector3.RIGHT)
 	await physics(steps(1.0))
-	check(near(health_lost(tank), 1.0, 0.001), "the Tank takes exactly one impact (%.3f)" % health_lost(tank))
+	check(near(health_lost(tank), 100.0, 0.001), "the Tank takes exactly one impact (%.3f)" % health_lost(tank))
 	check(Vector2(tank.global_position.x - tank_start.x, tank.global_position.z - tank_start.z).length() < 0.02, "the immovable Tank is not moved")
 	check(health_lost(behind) == 0.0 and int(behind.get("body_shoves_received")) == 0, "no shove train or recursive impact behind the Tank")
 	check(source.global_position.x < tank.global_position.x - 0.45 - 0.7 + 0.06, "the Tank stopped the shoved source")
@@ -747,7 +757,8 @@ func _test_heavy_impact_contacts() -> void:
 	var right := spawn(arena, WALKER, Vector3(3.0, 0.0, 1.4), 50.0)
 	var shared := spawn(arena, TANK, Vector3(4.4, 0.0, 0.0), 50.0)
 	await physics(3)
-	var context := ImpactContext.new(1.0)
+	# Step 7 scale contract: a one-legacy-point impact budget is 100.
+	var context := ImpactContext.new(100.0)
 	var payload := AttackPayload.from_stats(arena.player.get_stats())
 	payload.impact = context
 	for actor: Node3D in [left, right]:
@@ -757,7 +768,7 @@ func _test_heavy_impact_contacts() -> void:
 		arena.combat.spawn_bullet(actor.global_position - direction * 2.0 + Vector3.UP * 0.9, direction, payload, false)
 	await physics(steps(1.0))
 	var shared_procs := int(left.get("impact_procs_dealt")) + int(right.get("impact_procs_dealt"))
-	check(near(health_lost(shared), 1.0, 0.001) and shared_procs == 1,
+	check(near(health_lost(shared), 100.0, 0.001) and shared_procs == 1,
 		"one target receives at most one impact per trigger (lost %.2f, procs %d)" % [health_lost(shared), shared_procs])
 	arena.combat.clear_transient_actors(null)
 	# A secondary kill: the slammed Walker dies once, rewarded once, no procs.
@@ -849,18 +860,21 @@ func _test_soul_harvest() -> void:
 		arena.on_enemy_defeated(victim)
 	check(int(player.soul_kill_counter) == 7 and not bool(player.is_soul_harvest_active()), "seven kills (with duplicate callbacks) count seven")
 	# Non-scythe kills never count.
+	# Step 7 scale contract (Changed-Contracts-DE.md, "Einheit x100"): the
+	# overkill 5.0 on a 1-HP Walker is 500 on a 100-HP Walker; the bleed of
+	# 8.0 over 2 s on a 3x Walker (3 HP) is 800 on 300 HP (same two ticks).
 	var shot := spawn(arena, WALKER, Vector3(0.0, 0.0, 3.0))
-	shot.take_attributed_hit(5.0, DamageSource.PROJECTILE)
+	shot.take_attributed_hit(500.0, DamageSource.PROJECTILE)
 	var bumped := spawn(arena, WALKER, Vector3(0.0, 0.0, -3.0))
-	bumped.take_attributed_hit(5.0, DamageSource.IMPACT)
+	bumped.take_attributed_hit(500.0, DamageSource.IMPACT)
 	var inherited := spawn(arena, WALKER, Vector3(-3.0, 0.0, 0.0))
-	inherited.take_attributed_hit(5.0, DamageSource.INHERITED_BLEED)
+	inherited.take_attributed_hit(500.0, DamageSource.INHERITED_BLEED)
 	var hazard := spawn(arena, WALKER, Vector3(-3.0, 0.0, 2.0))
-	hazard.take_hit(5.0)
+	hazard.take_hit(500.0)
 	check(int(player.soul_kill_counter) == 7 and int(arena.kill_count) == 12, "projectile, impact, inherited and unattributed kills never count")
 	# The eighth scythe kill: a PRIMARY bleed kill through the real tick.
 	var bleeder := spawn(arena, WALKER, Vector3(0.0, 0.0, 4.0), 3.0)
-	bleeder.apply_bleed(8.0, 2.0, 1)
+	bleeder.apply_bleed(800.0, 2.0, 1)
 	for index in range(steps(1.2)):
 		await physics_frame
 		if bool(bleeder.get("is_dead")):
@@ -1060,7 +1074,10 @@ func _test_bleed_spread_secondary() -> void:
 	# Primary-bleed death spreads once.
 	var source := spawn(arena, WALKER, Vector3(0.0, 0.0, 4.0), 1.0)
 	var weak := spawn(arena, WALKER, Vector3(1.0, 0.0, 4.0), 1.0)
-	source.apply_bleed(4.0, 2.0, 1, 3, 3.0)
+	# Step 7 scale contract (Changed-Contracts-DE.md, "Einheit x100"): every
+	# bleed / overkill amount in this test is the legacy value x100 against
+	# 100-HP Walkers (4.0 -> 400, 5.0 -> 500, 2.0 -> 200): same ticks, same kills.
+	source.apply_bleed(400.0, 2.0, 1, 3, 3.0)
 	var requested: int = arena.combat.bleed_spread.requested
 	var kills: int = arena.kill_count
 	var soul_before: int = player.soul_kills_counted
@@ -1089,8 +1106,8 @@ func _test_bleed_spread_secondary() -> void:
 	# A Heavy Impact kill with primary bleed left never spreads.
 	var bumped := spawn(arena, WALKER, Vector3(-3.0, 0.0, 0.0), 1.0)
 	spawn(arena, WALKER, Vector3(-3.0, 0.0, 1.0), 50.0)
-	bumped.apply_bleed(4.0, 2.0, 1, 3, 3.0)
-	bumped.take_attributed_hit(5.0, DamageSource.IMPACT)
+	bumped.apply_bleed(400.0, 2.0, 1, 3, 3.0)
+	bumped.take_attributed_hit(500.0, DamageSource.IMPACT)
 	var bumped_cause := int(bumped.get("death_cause"))
 	var bumped_residue := (bumped.get("death_bleed_residue") as Dictionary).is_empty()
 	await physics(2)
@@ -1105,8 +1122,8 @@ func _test_bleed_spread_secondary() -> void:
 	check(not bool(full.call("can_receive_inherited_bleed")), "three inherited entries fill an enemy")
 	var spare := spawn(arena, WALKER, Vector3(0.0, 0.0, 6.6), 50.0)
 	var dying := spawn(arena, WALKER, Vector3(0.0, 0.0, 5.8), 1.0)
-	dying.apply_bleed(2.0, 2.0, 1, 1, 3.0)
-	dying.take_attributed_hit(5.0, DamageSource.MELEE)
+	dying.apply_bleed(200.0, 2.0, 1, 1, 3.0)
+	dying.take_attributed_hit(500.0, DamageSource.MELEE)
 	await physics(2)
 	check((full.get("inherited_bleed") as Array).size() == 3 and (spare.get("inherited_bleed") as Array).size() == 1,
 		"a full nearer enemy is skipped for the next eligible one")
@@ -1178,7 +1195,8 @@ func _test_stress_bleed_wave() -> void:
 	var dying := 0
 	for index in range(actors.size()):
 		if index % 2 == 0:
-			actors[index].apply_bleed(3.0, 2.0, 1, 3, 3.0)
+			# Step 7 scale contract: 3.0 -> 300 against a 100-HP Walker.
+			actors[index].apply_bleed(300.0, 2.0, 1, 3, 3.0)
 			dying += 1
 	var spread: RefCounted = arena.combat.bleed_spread
 	var kills: int = arena.kill_count

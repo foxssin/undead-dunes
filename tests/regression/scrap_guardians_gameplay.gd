@@ -583,7 +583,9 @@ func _test_order() -> void:
 		bullet.global_position = hero.global_position + Vector3.UP * 0.9
 		await physics(5)
 	await physics(steps(0.4))
-	check(tank != null and float(tank.get("max_health")) - float(tank.get("health")) >= 3.0, "player bullets cross the orbit and hit")
+	# Step 7 scale contract (Changed-Contracts-DE.md, "Einheit x100"): 3 legacy
+	# points of bullet damage are 300 (the same three Pistol hits).
+	check(tank != null and float(tank.get("max_health")) - float(tank.get("health")) >= 300.0, "player bullets cross the orbit and hit")
 	check(int(effect.get("intercept_queries")) == queries and int(effect.get("charges")) == 1 and int(effect.get("blocks")) == 1,
 		"player bullets never ask or spend the shields")
 

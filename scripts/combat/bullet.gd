@@ -121,7 +121,8 @@ extends "res://scripts/combat/projectile_attack_3d.gd"
 # Capture damage at firing time: upgrading a weapon changes future shots,
 # not bullets that are already travelling through the arena. Only used as a
 # fallback when no payload was supplied (simple editor tests).
-@export var damage: float = 1.0
+# Step 7 unit (HealthScale): one legacy point = 100; configure() overwrites it.
+@export var damage: float = 100.0
 
 # 1 first hit + WeaponStats.HARD_MAX_PIERCE (4) + HARD_MAX_RICOCHET (4).
 const MAX_TOTAL_HITS := 9

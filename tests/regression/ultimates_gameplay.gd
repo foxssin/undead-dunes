@@ -451,7 +451,10 @@ func _test_charge() -> void:
 	var victim := spawn(arena, WALKER, Vector3(-4.0, 0.0, 0.0), 1.0, 1)
 	var refused: int = controller.kills_refused
 	var kills: int = arena.kill_count
-	controller.context.strike(victim, 50.0, DamageSource.ULTIMATE)
+	# Step 7 scale contract (Changed-Contracts-DE.md "Fix07"): the three lethal
+	# fixture hits of this block are x100 (50.0 -> 5000.0) against the 100 HP
+	# Walker (was 1 HP), so each stays a genuine kill.
+	controller.context.strike(victim, 5000.0, DamageSource.ULTIMATE)
 	await physics(2)
 	check(int(arena.kill_count) == kills + 1 and int(controller.kills_refused) == refused + 1,
 		"an Ultimate kill is one kill but refused for charge")
@@ -459,7 +462,7 @@ func _test_charge() -> void:
 		and int(arena.direct_weapon_kills) == direct_before + 1, "no charge and no direct credit from it")
 	# Unattributed damage (hazards, debug take_hit) never charges either.
 	var plain := spawn(arena, WALKER, Vector3(0.0, 0.0, 4.0), 1.0, 1)
-	plain.call("take_hit", 50.0)
+	plain.call("take_hit", 5000.0)
 	await physics(2)
 	check(int(controller.kills_refused) == refused + 2, "an unattributed kill is refused")
 	# The controller completes the charge in a real step: ONE ready cue.
@@ -475,7 +478,7 @@ func _test_charge() -> void:
 	check(await activate(arena), "activation consumes the charge")
 	var busy_kill := spawn(arena, WALKER, Vector3(0.0, 0.0, -4.0), 1.0, 1)
 	var refused_busy: int = controller.kills_refused
-	busy_kill.call("take_attributed_hit", 50.0, DamageSource.PROJECTILE)
+	busy_kill.call("take_attributed_hit", 5000.0, DamageSource.PROJECTILE)
 	await physics(2)
 	check(int(controller.kills_refused) == refused_busy + 1 and controller.charge.kill_progress == 0.0
 		and controller.charge.time_progress == 0.0, "while the effect runs no time or kill is charged")
@@ -495,7 +498,10 @@ func _test_sun_lance() -> void:
 	pin_aim(arena, Vector3.RIGHT)
 	var tank := spawn(arena, TANK, Vector3(6.0, 0.0, 0.0), 200.0)
 	var d := reference(arena)
-	check(near(d, 1.0), "D of the base pistol is its whole trigger budget (1.0)")
+	# Step 7 scale contract (Changed-Contracts-DE.md, "Fix08"): D is ABSOLUTE
+	# damage; the x100 base pistol budget is 100 (was 1.0). Every D-relative
+	# factor below (2/3 D, 40 D, 60 shots/s) is unchanged.
+	check(near(d, 100.0), "D of the base pistol is its whole trigger budget (100)")
 	await physics(2)
 	check(await activate(arena), "the real action activates Sun Lance")
 	# CHANGED CONTRACT (Paket F, user-authorised): Sun Lance is a barrage of
@@ -728,7 +734,10 @@ func _test_crossfire() -> void:
 	var near_side := spawn(arena, WALKER, Vector3(impact_x, 0.0, -5.4), 200.0)
 	var between := spawn(arena, WALKER, Vector3(12.0, 0.0, 9.0), 200.0)
 	var d := reference(arena)
-	check(near(d, 5.0), "D of the base shotgun is its TOTAL trigger budget (5.0)")
+	# Step 7 scale contract (Changed-Contracts-DE.md, "Fix08"): the x100 base
+	# shotgun budget is 5 pellets x 100 = 500 (was 5.0). The 0.3 D / 3.6 D
+	# factors and the d / pellets split below are unchanged.
+	check(near(d, 500.0), "D of the base shotgun is its TOTAL trigger budget (500)")
 	await physics(2)
 	check(await activate(arena), "Crossfire activates")
 	var cross: RefCounted = effect_of(arena)
@@ -903,7 +912,13 @@ func _test_dragon_breath() -> void:
 	var direct_before: int = arena.direct_weapon_kills
 	var kills_before: int = arena.kill_count
 	dragon.call("_drop", many[0].get_instance_id())
-	dragon.call("apply_burn", weak, 5.0, false, controller.context)
+	# Step 7 scale contract (Changed-Contracts-DE.md, "Fix08"): the burn tick is
+	# absolute damage. The weak Walker (x1.0) now has 100 HP, so the lethal tick
+	# is 500 (was 5.0 on 1 HP; the same 5x overkill). With 5.0 the Walker
+	# survived, its burn stayed live in the slot freed by _drop above, and the
+	# 32-burn cap then refused the boss burn below. The kill must be REAL: no
+	# fake kill, no pool clearing.
+	dragon.call("apply_burn", weak, 500.0, false, controller.context)
 	await physics(steps(0.6))
 	check((not is_instance_valid(weak) or bool(weak.get("is_dead"))) and int(arena.kill_count) == kills_before + 1,
 		"a burn kill is one kill")
@@ -1120,7 +1135,10 @@ func _test_attribution() -> void:
 	var procs_before: int = arena.combat.death_procs_handled
 	var blasts_before: int = marks.get("explosions_queued")
 	var consumed_before: int = marks.get("marks_consumed_without_blast")
-	controller.context.strike(marked, 999.0, DamageSource.ULTIMATE)
+	# Step 7 scale contract (Fix07): overkills are x100 like enemy HP (Tank x2 =
+	# 1200 HP; 999.0 -> 99900.0, Walker 100 HP; 99.0 -> 9900.0 below), so the
+	# FIRST strike kills and the repeated one really reaches a corpse.
+	controller.context.strike(marked, 99900.0, DamageSource.ULTIMATE)
 	var cause: int = marked.get("death_cause")
 	await physics(3)
 	check(cause == DamageSource.ULTIMATE, "the killing kind is ULTIMATE")
@@ -1140,8 +1158,8 @@ func _test_attribution() -> void:
 	var dropped := spawn(arena, WALKER, Vector3(-3.0, 0.0, 0.0), 1.0, 7)
 	await physics(2)
 	var dropped_before: int = arena.shards.model.dropped_total
-	controller.context.strike(dropped, 99.0, DamageSource.ULTIMATE)
-	controller.context.strike(dropped, 99.0, DamageSource.ULTIMATE)
+	controller.context.strike(dropped, 9900.0, DamageSource.ULTIMATE)
+	controller.context.strike(dropped, 9900.0, DamageSource.ULTIMATE)
 	await physics(2)
 	check(int(arena.shards.model.dropped_total) == dropped_before + 7 and int(arena.kill_count) == kills_before + 2,
 		"the Ultimate kill dropped its 7 XP exactly once (a repeated strike on the corpse adds nothing)")

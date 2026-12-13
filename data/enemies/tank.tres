@@ -18,6 +18,8 @@ start_margin = 0.2
 max_vertical_gap = 1.0
 strike_height = 0.9
 infects = true
+hp_damage = 30.0
+attack_key = &"tank_arm_slam"
 windup_sound = &"tank_roar"
 strike_sound = &"jackal_lunge"
 
@@ -26,7 +28,7 @@ script = ExtResource("1_enemy")
 id = &"tank"
 display_name = "Tank"
 movement_speed = 1.2
-max_health = 6
+max_health = 600
 radius = 0.7
 height = 2.3
 color = Color(0.55, 0.16, 0.8, 1)

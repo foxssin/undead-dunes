@@ -31,8 +31,8 @@ extends SceneTree
 #               only (Double Blast never triggers), 0.4 s active, 0.5 s lock,
 #               forward ends it, real walking distance, additive walk cap,
 #               unchanged collision mask, pause, travel
-#   shrapnel    Shrapnel Charge: evenly selected pellets, 0.75 x 2 at rank 1
-#               (5 volley damage), real range-end and first-hit shards on the
+#   shrapnel    Shrapnel Charge: evenly selected pellets, 75 x 2 at rank 1
+#               (500 volley damage, x100 unit), real range-end and first-hit shards on the
 #               floor, a wall stops pellets without shards, one enemy once,
 #               Double Blast has none, 32 shards, 2.5 s active, pause, travel
 #   blood_path  Blood Path: Sand Step phasing confirmed (mask), activation by a
@@ -582,14 +582,17 @@ func _test_data() -> void:
 	check(near(WeaponStats.build(reaper.weapon, {&"blood_path": 3}, Catalog.for_character(&"desert_reaper")).blood_path_seconds, 0.0),
 		"Blood Path without bleed has no effect (never a no-effect offer)")
 	# Reference budgets: the noncritical normal trigger after ordinary upgrades.
-	check(near(WeaponStats.build(pistol.weapon, {}, everything).reference_volley(), 1.0)
-		and near(WeaponStats.build(pistol.weapon, {&"split_shot": 3}, everything).reference_volley(), 1.0, 0.0001),
-		"pistol reference 1.0, Split Shot shares (not multiplies) it")
+	# Step 7 scale contract (Changed-Contracts-DE.md "Fix07"): reference_volley()
+	# is absolute damage, x100 at the source (pistol 1 -> 100, shotgun 5 -> 500,
+	# Extra Pellets 3 8 -> 800, scythe 2 -> 200). Tolerances are unchanged.
+	check(near(WeaponStats.build(pistol.weapon, {}, everything).reference_volley(), 100.0)
+		and near(WeaponStats.build(pistol.weapon, {&"split_shot": 3}, everything).reference_volley(), 100.0, 0.0001),
+		"pistol reference 100, Split Shot shares (not multiplies) it")
 	var shotgun := character(SCATTERGUNNER)
-	check(near(WeaponStats.build(shotgun.weapon, {}, everything).reference_volley(), 5.0)
-		and near(WeaponStats.build(shotgun.weapon, {&"extra_pellets": 3}, everything).reference_volley(), 8.0, 0.001),
-		"shotgun reference 5 volley damage; Extra Pellets 3 -> 8")
-	check(near(WeaponStats.build(reaper.weapon, {}, everything).reference_volley(), 2.0), "scythe reference: one 2.0 hit")
+	check(near(WeaponStats.build(shotgun.weapon, {}, everything).reference_volley(), 500.0)
+		and near(WeaponStats.build(shotgun.weapon, {&"extra_pellets": 3}, everything).reference_volley(), 800.0, 0.001),
+		"shotgun reference 500 volley damage; Extra Pellets 3 -> 800")
+	check(near(WeaponStats.build(reaper.weapon, {}, everything).reference_volley(), 200.0), "scythe reference: one 200 hit")
 	# No hidden balance change: the earlier cards build identical stats with
 	# and without the six new definitions in the pool.
 	for index in [GUNSLINGER, SCATTERGUNNER, REAPER]:
@@ -815,7 +818,8 @@ func _test_steady_hand() -> void:
 	captured.clear()
 	fire(arena, Vector3.RIGHT)
 	var plain: AttackPayload = captured[0][0]
-	check(near(plain.damage, 1.0) and near(plain.steady_bonus, 0.0) and near(float(player.steady_charge), half),
+	# Step 7 scale contract (Fix07): the plain pistol shot is 100 (was 1.0).
+	check(near(plain.damage, 100.0) and near(plain.steady_bonus, 0.0) and near(float(player.steady_charge), half),
 		"firing while charging is a normal shot and keeps the charge")
 	arena.toggle_pause()
 	await frames(20)
@@ -1051,7 +1055,8 @@ func _test_powder_explosion() -> void:
 	await physics(2)
 	powder_diag(arena, target, "after-blast")
 	check(marks.explosions_done == 1 and marks.explosions_queued == 1, "exactly one blast for the marked projectile kill")
-	check(near(health_lost(inside), 0.6, 0.0001), "inside the 1.5 m radius: flat 0.6 damage (%.3f)" % health_lost(inside))
+	# Step 7 scale contract (Changed-Contracts-DE.md, "Einheit x100"): flat 0.6 -> 60.
+	check(near(health_lost(inside), 60.0, 0.0001), "inside the 1.5 m radius: flat 60 damage (%.3f)" % health_lost(inside))
 	check(near(health_lost(outside), 0.0) and near(health_lost(walled), 0.0), "outside the radius and behind a wall: nothing")
 	check(death_cause_of(chained_id) == DamageSource.POWDER_BLAST,
 		"the blast kills the marked neighbour (POWDER_BLAST, cause %d)" % death_cause_of(chained_id))
@@ -1076,7 +1081,9 @@ func _test_powder_explosion() -> void:
 	# A secondary kind never detonates: unattributed (hazard/debug) damage.
 	var hazard_victim := spawn(arena, WALKER, Vector3(-4.0, 0.0, 3.0), 1.0)
 	_mark_with_triggers(arena, hazard_victim, payloads)
-	hazard_victim.call("take_hit", 5.0)
+	# Step 7 scale contract (Fix07): 5.0 -> 500.0 so this stays a real KILL of
+	# the 100 HP Walker (5.0 would leave it alive and pass vacuously).
+	hazard_victim.call("take_hit", 500.0)
 	await physics(2)
 	check(marks.explosions_queued == queued_before, "an unattributed kill of a marked enemy never explodes")
 
@@ -1107,11 +1114,12 @@ func _test_powder_bounds() -> void:
 		"at most 32 marks: the 33rd replaces the oldest without a blast")
 	check(marks.max_marks_seen <= PowderMarks.MAX_MARKS, "never more than 32 marks at once")
 	var kills_before: int = arena.kill_count
+	# Step 7 scale contract (Fix07): lethal 5.0 -> 500.0 against 100 HP Walkers.
 	for index in range(1, 33):
-		crowd[index].call("take_attributed_hit", 5.0, DamageSource.PROJECTILE)
+		crowd[index].call("take_attributed_hit", 500.0, DamageSource.PROJECTILE)
 	check(marks.pending_count() == 32, "32 marked projectile kills queue 32 blasts")
 	_mark_with_triggers(arena, crowd[33], payloads)
-	crowd[33].call("take_attributed_hit", 5.0, DamageSource.PROJECTILE)
+	crowd[33].call("take_attributed_hit", 500.0, DamageSource.PROJECTILE)
 	check(marks.overflowed == 1 and marks.pending_count() == 32, "the 33rd blast overflows: only the secondary effect is lost")
 	check(int(arena.kill_count) == kills_before + 33 and bool(crowd[33].get("death_procs_claimed")),
 		"every one of the 33 kills (the overflowed one included) went through the kill pipeline once")
@@ -1251,7 +1259,10 @@ func _test_shrapnel() -> void:
 	var context: ShrapnelContext = (captured[0][0] as AttackPayload).shrapnel
 	check(captured.size() == 5 and context != null and context.selected == PackedInt32Array([1, 3]),
 		"a regular trigger selects 2 of its 5 real pellets")
-	check(near(context.per_shard, 0.75, 0.0001) and context.tickets_granted == 2, "5 volley damage x 30% = two shards of 0.75")
+	# Step 7 scale contract (Changed-Contracts-DE.md, "Fix08"): per_shard is
+	# absolute damage: 30% of the x100 volley 500 over 2 shards = 75 (was 0.75
+	# of 5). The 30% fraction and the 2 tickets are unchanged.
+	check(near(context.per_shard, 75.0, 0.0001) and context.tickets_granted == 2, "500 volley damage x 30% = two shards of 75")
 	var armed := 0
 	for bullet: Node in arena.bullets.get_children():
 		if bool(bullet.has_pending_shrapnel()):
@@ -1262,7 +1273,8 @@ func _test_shrapnel() -> void:
 	var total := 0.0
 	for value in damages:
 		total += value
-	check(field.live_count() == 2 and near(total, 1.5, 0.0001), "range end: two shards worth 1.5 together (budget 30%% of 5)")
+	# Step 7 scale contract (Fix07): 30% of the x100 shotgun volley 500 = 150 (was 1.5 of 5).
+	check(field.live_count() == 2 and near(total, 150.0, 0.0001), "range end: two shards worth 150 together (budget 30%% of 500)")
 	var hero: Node3D = arena.player
 	var on_floor := true
 	for at in field.shard_positions():
@@ -1285,7 +1297,8 @@ func _test_shrapnel() -> void:
 	var twin_b := spawn(arena, WALKER, spot - hero.global_position + Vector3(-0.15, 0.0, 0.0), 10.0)
 	await physics(4)
 	var lost := health_lost(twin_a) + health_lost(twin_b)
-	check(near(lost, 0.75, 0.0001) and (near(health_lost(twin_a), 0.0) or near(health_lost(twin_b), 0.0)),
+	# Step 7 scale contract (Changed-Contracts-DE.md, "Einheit x100"): one shard 0.75 -> 75.
+	check(near(lost, 75.0, 0.0001) and (near(health_lost(twin_a), 0.0) or near(health_lost(twin_b), 0.0)),
 		"a shard hits exactly ONE enemy once (%.2f / %.2f)" % [health_lost(twin_a), health_lost(twin_b)])
 	check(field.live_count() == 1 and field.hits == 1, "the used shard disappeared")
 	# First contact: pellets striking a wall of tanks drop their shards there.
@@ -1306,7 +1319,8 @@ func _test_shrapnel() -> void:
 	var tank_damage := 0.0
 	for tank in tanks:
 		tank_damage += health_lost(tank)
-	check(near(tank_damage, 5.0 + 1.5, 0.001), "five pellets + two shards: 6.5 damage in total (%.3f)" % tank_damage)
+	# Step 7 scale contract (Fix07): x100 -> 500 + 150 (was 5.0 + 1.5); Tank x20 = 12000 HP survives.
+	check(near(tank_damage, 500.0 + 150.0, 0.001), "five pellets + two shards: 650 damage in total (%.3f)" % tank_damage)
 	# A wall stops every pellet without a shard.
 	arena.combat.clear_transient_actors(null)
 	var wall := add_wall(arena, hero.global_position + Vector3(1.6, 1.5, 0.0), Vector3(0.4, 3.0, 9.0))
@@ -1986,8 +2000,13 @@ func _test_previews() -> void:
 	var steady := _texts(UpgradePresentation.describe(gun, &"steady_hand"))
 	check(steady.size() >= 1 and steady[0] == "Stand still 1s: next shot +50% damage", "Steady Hand: %s" % str(steady))
 	var powder := _texts(UpgradePresentation.describe(gun, &"powder_mark"))
+	# Step 7 scale contract (Changed-Contracts-DE.md, "Fix08"): the blast line
+	# shows absolute damage 60% x 100 = "60.0" (was "0.6"); the "60%" fraction,
+	# the 4s mark and the 1.5 m radius are unchanged. One decimal is the
+	# documented LocText.format_number(value, 1, 2) precision (the same call
+	# as the Heavy Rounds preview check below).
 	check(powder.has("3 hits from different shots mark an enemy for 4s")
-		and powder.has("Marked enemy killed: explosion for 60% of shot damage") and powder.has("0.6 damage within 1.5 m"),
+		and powder.has("Marked enemy killed: explosion for 60% of shot damage") and powder.has("60.0 damage within 1.5 m"),
 		"Powder Mark: %s" % str(powder))
 	gun.apply(&"steady_hand")
 	var steady_two := _texts(UpgradePresentation.describe(gun, &"steady_hand"))
@@ -1996,7 +2015,9 @@ func _test_previews() -> void:
 	var backpedal := _texts(UpgradePresentation.describe(shotgun, &"backpedal"))
 	check(backpedal.size() >= 1 and backpedal[0] == "Shoot while backing away: +20% walking speed for 0.4s", "Backpedal: %s" % str(backpedal))
 	var shrapnel := _texts(UpgradePresentation.describe(shotgun, &"shrapnel_charge"))
-	check(shrapnel.has("2 ground shards: together up to +30% volley damage") and shrapnel.has("0.75 damage per shard; each hits one enemy once"),
+	# Step 7 scale contract (Changed-Contracts-DE.md, "Fix08"): 75 per shard
+	# (30% of the x100 volley 500 over 2 shards), shown as "75.0" (was "0.75").
+	check(shrapnel.has("2 ground shards: together up to +30% volley damage") and shrapnel.has("75.0 damage per shard; each hits one enemy once"),
 		"Shrapnel Charge: %s" % str(shrapnel))
 	var reaper := UpgradeState.new(character(REAPER))
 	meet_prerequisites(reaper, &"blood_path")
@@ -2018,7 +2039,10 @@ func _test_previews() -> void:
 		var localized := _texts(UpgradePresentation.describe(UpgradeState.new(character(SCATTERGUNNER)), &"shrapnel_charge"))
 		check(localized.size() == 3 and not localized.has("2 ground shards: together up to +30% volley damage"),
 			"%s: Shrapnel Charge is translated (%s)" % [locale, str(localized)])
-		check(" ".join(localized).contains("0,75"), "%s: decimal comma (%s)" % [locale, str(localized)])
+		# Step 7 scale contract (Changed-Contracts-DE.md, "Fix08"): the shard
+		# number 75 is rendered "75,0" in de/pl (was "0,75"). The assertion still
+		# requires the decimal comma INSIDE the damage number, not the "2,5s".
+		check(" ".join(localized).contains("75,0"), "%s: decimal comma (%s)" % [locale, str(localized)])
 		for index in [GUNSLINGER, SCATTERGUNNER, REAPER]:
 			for id: StringName in NEW_IDS[index]:
 				var state := UpgradeState.new(character(index))

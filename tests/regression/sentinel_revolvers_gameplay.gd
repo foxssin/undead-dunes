@@ -17,7 +17,7 @@ extends SceneTree
 #               at most 7 m of flight / 0.6 s, expires without a hit when the
 #               target is gone; nothing beyond the 7 m range is targeted; the
 #               muzzle reach is bounded
-#   kills       0.5 per hit (Walker 1 HP: two hits), PASSIVE death cause, the
+#   kills       50 per hit (x100 unit; Walker 100 HP: two hits), PASSIVE death cause, the
 #               ONE kill pipeline (kill count, the played character's economy
 #               kill), never a direct weapon hit / qualified time; identical
 #               damage for all three characters (a maxed Weapon Damage tree
@@ -25,8 +25,8 @@ extends SceneTree
 #   walls       no target behind a wall; no shot from a muzzle orbiting behind
 #               a wall; a wall stops a shot in flight; an invisible body in
 #               the line takes the hit (first body ends the shot, no pierce)
-#   ranks       I 8.5 m, II 0.65 s, III two simultaneous 0.25 shots per tick
-#               (different targets preferred, a shared one allowed, still 0.5
+#   ranks       I 8.5 m, II 0.65 s, III two simultaneous 25 shots per tick
+#               (different targets preferred, a shared one allowed, still 50
 #               per tick), always exactly two revolvers, no rank IV
 #   combo       Warden Blades + Sentinel Revolvers (Shared Passive Slots II)
 #               for all three characters: both composed, independent ranks
@@ -400,14 +400,16 @@ func _test_cadence() -> void:
 	check(int(effect.ticks) == int(effect.shots_fired) and int(effect.shots_fired) == shots_log.size(), "exactly ONE shot per tick")
 	check(int(effect.sfx_requests) == int(effect.ticks), "one shot sound per tick (%d / %d)" % [int(effect.sfx_requests), int(effect.ticks)])
 	check(int((ga.sfx_counts as Dictionary).get(Rules.SHOT_SFX, 0)) - ga_before <= int(effect.ticks), "GameAudio started at most one cue per tick")
+	# STEP 7 SCALE CONTRACT (reports/Changed-Contracts-DE.md, "Einheit x100"):
+	# the legacy 0.5 per shot is 50 (same hit count, same shots per kill).
 	var all_half := true
 	for entry: Dictionary in shots_log:
-		all_half = all_half and is_equal_approx(float(entry.damage), 0.5) and int(entry.target) == tank.get_instance_id()
-	check(all_half, "every shot carries 0.5 damage at the one target")
+		all_half = all_half and is_equal_approx(float(entry.damage), 50.0) and int(entry.target) == tank.get_instance_id()
+	check(all_half, "every shot carries 50 damage at the one target")
 	var hits := int(effect.hits_confirmed)
 	check(hits >= shots_log.size() - 1 and hits <= shots_log.size(), "every shot that had time to arrive hit (%d / %d)"
 		% [hits, shots_log.size()])
-	check(is_equal_approx(health_lost(tank), 0.5 * float(hits)), "health lost = 0.5 x hits (%.3f)" % health_lost(tank))
+	check(is_equal_approx(health_lost(tank), 50.0 * float(hits)), "health lost = 50 x hits (%.3f)" % health_lost(tank))
 	check(int(effect.max_active) <= 2, "at most a shot or two in flight at this cadence")
 	# No target: no shot, nothing stored; a new target gets ONE shot.
 	var quiet: Node = await new_arena(REAPER)
@@ -512,8 +514,13 @@ func _test_kills() -> void:
 		per_hit.append(health_lost(tank) / maxf(1.0, float(hits)))
 		check(hits >= 2 and int(character_arena.combat.direct_hits) == 0 and int(character_arena.combat.qualifying_direct_hits) == 0,
 			"%s: %d hits, never direct weapon hits / qualified time" % [CHARACTER_IDS[index], hits])
-	check(per_hit.size() == 3 and is_equal_approx(per_hit[0], 0.5) and is_equal_approx(per_hit[1], 0.5) and is_equal_approx(per_hit[2], 0.5),
-		"identical 0.5 per hit for all characters (a maxed Weapon Damage tree changes nothing)")
+	# Step 7 scale contract (Changed-Contracts-DE.md, "Fix08"): every absolute
+	# Sentinel damage in this file is x100: base shot 0.5 -> 50, rank III shot
+	# 0.25 -> 25, rank III tick 0.5 -> 50, Walker left 0.5 -> 50 HP (of 100), and
+	# the Warden rank II cut 1/3 -> 100/3. Hit, shot and tick counts, intervals,
+	# ranges and geometry are unchanged.
+	check(per_hit.size() == 3 and is_equal_approx(per_hit[0], 50.0) and is_equal_approx(per_hit[1], 50.0) and is_equal_approx(per_hit[2], 50.0),
+		"identical 50 per hit for all characters (a maxed Weapon Damage tree changes nothing)")
 	var arena: Node = await new_arena(SCATTERGUNNER)
 	var effect := sentinel_of(arena)
 	var walker := spawn(arena, WALKER, clear_direction(arena, 4.0) * 3.0)
@@ -526,7 +533,8 @@ func _test_kills() -> void:
 			first_hit_health = float(walker.get("health"))
 		if int(effect.kills) > 0:
 			break
-	check(is_equal_approx(first_hit_health, 0.5), "a Walker survives the first shot with 0.5 HP")
+	# Step 7 scale contract ("Fix08"): Walker 100 HP - one 50 shot = 50 HP left.
+	check(is_equal_approx(first_hit_health, 50.0), "a Walker survives the first shot with 50 HP")
 	check(int(effect.kills) == 1 and int(arena.kill_count) == kills_before + 1, "the second shot kills: one kill in the run count")
 	check(not is_instance_valid(walker) or int(walker.get("death_cause")) == DamageSource.PASSIVE_WEAPON, "death attributed to PASSIVE")
 	check(int(arena.progress_run.economy_kills) == economy_before + 1 and StringName(arena.progress_run.character_id) == &"scattergunner",
@@ -645,14 +653,14 @@ func _test_ranks() -> void:
 	var dealt_before := float(effect.damage_dealt)
 	var hits_before := int(effect.hits_confirmed)
 	# A rank-II shot may still be flying to the 7.6 m target: its damage was
-	# snapshotted at FIRE (0.5) and is NOT retuned by the rank-up. The window
+	# snapshotted at FIRE (Rules.BASE_DAMAGE, x100: 50) and is NOT retuned by the rank-up. The window
 	# therefore first lets every old-rank shot resolve (within its lifetime),
 	# proves the old/new split exactly, then measures pure rank-III hits.
 	var old_shots: Array = effect.call("projectile_records")
 	var old_kept := true
 	for record: Dictionary in old_shots:
 		old_kept = old_kept and is_equal_approx(float(record.damage), Rules.BASE_DAMAGE)
-	check(old_kept, "shots flying at the rank-up keep their FIRE damage 0.5 (%d in flight)" % old_shots.size())
+	check(old_kept, "shots flying at the rank-up keep their FIRE damage 50 (%d in flight)" % old_shots.size())
 	var window := steps(4.0)
 	var settle := 0
 	var settled := true
@@ -671,7 +679,7 @@ func _test_ranks() -> void:
 	var old_hits := (dealt_mid - dealt_before - Rules.RANK_THREE_DAMAGE * float(transition_hits)) \
 		/ (Rules.BASE_DAMAGE - Rules.RANK_THREE_DAMAGE)
 	check(absf(old_hits - roundf(old_hits)) < 0.001 and roundi(old_hits) >= 0 and roundi(old_hits) <= old_shots.size(),
-		"transition: exactly %d old 0.5 hit(s) + %d new 0.25 hit(s) (%.3f dealt, %d old shots flying)" % [roundi(old_hits),
+		"transition: exactly %d old 50 hit(s) + %d new 25 hit(s) (%.3f dealt, %d old shots flying)" % [roundi(old_hits),
 			transition_hits - roundi(old_hits), dealt_mid - dealt_before, old_shots.size()])
 	await physics(window - settle)
 	var ticks := int(effect.ticks) - ticks_before
@@ -679,8 +687,9 @@ func _test_ranks() -> void:
 	check(ticks >= 4 and shots == ticks * 2, "rank III: two shots per tick (%d shots / %d ticks)" % [shots, ticks])
 	check(int(effect.distinct_target_ticks) - distinct_before == ticks, "both targets are covered every tick (different targets preferred)")
 	var hits := int(effect.hits_confirmed) - hits_mid
-	check(hits >= 2 and is_equal_approx((float(effect.damage_dealt) - dealt_mid) / float(hits), 0.25),
-		"rank III: 0.25 per hit once the old shots resolved (%d hits, %.3f dealt)" % [hits, float(effect.damage_dealt) - dealt_mid])
+	# Step 7 scale contract ("Fix08"): rank III shot 0.25 -> 25.
+	check(hits >= 2 and is_equal_approx((float(effect.damage_dealt) - dealt_mid) / float(hits), 25.0),
+		"rank III: 25 per hit once the old shots resolved (%d hits, %.3f dealt)" % [hits, float(effect.damage_dealt) - dealt_mid])
 	var tick_damage := {}
 	var revolvers_used := {}
 	for entry: Dictionary in effect.call("fire_log"):
@@ -689,8 +698,9 @@ func _test_ranks() -> void:
 			revolvers_used[int(entry.revolver)] = true
 	var per_tick_ok := not tick_damage.is_empty()
 	for value: Variant in tick_damage.values():
-		per_tick_ok = per_tick_ok and is_equal_approx(float(value), 0.5)
-	check(per_tick_ok and revolvers_used.size() == 2, "0.5 per tick in total, one shot from each revolver")
+		# Step 7 scale contract ("Fix08"): rank III tick 2 x 25 = 50 (was 0.5).
+		per_tick_ok = per_tick_ok and is_equal_approx(float(value), 50.0)
+	check(per_tick_ok and revolvers_used.size() == 2, "50 per tick in total, one shot from each revolver")
 	check(int(effect.sfx_requests) == int(effect.ticks), "still ONE sound per tick")
 	check(health_lost(second) > 0.0 and health_lost(far) > 0.0, "both targets take damage")
 	check(int(view.shown_revolvers) == 2, "rank III: exactly two revolvers")
@@ -703,7 +713,8 @@ func _test_ranks() -> void:
 	await physics(steps(3.0))
 	check(int(solo_effect.shared_target_ticks) >= 1 and int(solo_effect.distinct_target_ticks) == 0,
 		"one target: both revolvers share it (%d shared ticks)" % int(solo_effect.shared_target_ticks))
-	check(is_equal_approx(health_lost(only), 0.25 * float(int(solo_effect.hits_confirmed))), "every shared hit is 0.25")
+	# Step 7 scale contract ("Fix08"): shared rank III hit 0.25 -> 25.
+	check(is_equal_approx(health_lost(only), 25.0 * float(int(solo_effect.hits_confirmed))), "every shared hit is 25")
 
 
 # ------------------------------------------------------------------ combo --
@@ -732,9 +743,11 @@ func _test_combo() -> void:
 		var warden: RefCounted = controller.warden
 		var sentinel: RefCounted = controller.sentinel
 		check(int(warden.hits_confirmed) >= 2 and int(sentinel.hits_confirmed) >= 2, "%s: both passives deal damage" % who)
-		check(is_equal_approx(float(warden.damage_dealt) / float(maxi(1, int(warden.hits_confirmed))), 1.0 / 3.0)
-			and is_equal_approx(float(sentinel.damage_dealt) / float(maxi(1, int(sentinel.hits_confirmed))), 0.5),
-			"%s: Warden rank II 1/3 per cut, Sentinel 0.5 per shot (independent)" % who)
+		# Step 7 scale contract ("Fix08"): Warden rank II cut 1/3 -> 100/3 (exact
+		# float quotient, never a rounded 33.33), Sentinel shot 0.5 -> 50.
+		check(is_equal_approx(float(warden.damage_dealt) / float(maxi(1, int(warden.hits_confirmed))), 100.0 / 3.0)
+			and is_equal_approx(float(sentinel.damage_dealt) / float(maxi(1, int(sentinel.hits_confirmed))), 50.0),
+			"%s: Warden rank II 100/3 per cut, Sentinel 50 per shot (independent)" % who)
 		check(is_equal_approx(health_lost(close) + health_lost(far), float(warden.damage_dealt) + float(sentinel.damage_dealt)),
 			"%s: total damage = Warden + Sentinel, nothing else" % who)
 		check(int(controller.snapshot().views) == 2 and (controller.owned_visuals() as Array).size() <= 3 + 6 + 1 + 26,

@@ -418,7 +418,10 @@ func _test_schedule() -> void:
 		check(boss_speeds(first).is_equal_approx(Vector2(2.8, 5.0)), "stage 1 walks 2.8 / 5.0 m/s as shipped")
 		check(pattern_ids(first) == [&"boss_charge", &"boss_slam"], "stage 1: charge + slam only")
 		check(owned_ids(first).is_empty(), "stage 1 declares no hazard id")
-		check(is_equal_approx(float(first.get("max_health")), 180.0), "stage 1 health 180")
+		# STEP 7 SCALE CONTRACT (reports/Changed-Contracts-DE.md, "Einheit x100"):
+		# authored boss health x100 (180 -> 18000, 900 -> 90000); every stage
+		# multiplier (x1.6, x2.8) and every hit count unchanged.
+		check(is_equal_approx(float(first.get("max_health")), 18000.0), "stage 1 health 18000")
 		check(int(bosses.get("_owned_hazard_ids").size()) == 0, "the director holds no owned id for it")
 	kill(first)
 	check(int(arena.boss_kills) == 1 and is_equal_approx(schedule.next_event_time, 600.0), "killed through the kill pipeline; next 600")
@@ -440,7 +443,7 @@ func _test_schedule() -> void:
 		check(owned_ids(second) == [QUAKE_ID] and bosses.get("_owned_hazard_ids") == [QUAKE_ID],
 			"stage 2 declares exactly its quake id, captured by the director")
 		check((second.get("quake_resolution_query") as Callable).is_valid(), "the field's resolution query is bound")
-		check(is_equal_approx(float(second.get("max_health")), 180.0 * 1.6), "stage 2 health 288 exactly as shipped")
+		check(is_equal_approx(float(second.get("max_health")), 18000.0 * 1.6), "stage 2 health 28800 exactly as shipped")
 		check(int(second.call("get_xp_reward")) == shared_definition.stage_xp(2), "stage 2 XP exactly as shipped")
 		check(is_equal_approx(float(second.get("recovery_scale")), shared_definition.stage_recovery_scale(2)),
 			"stage 2 recovery scale exactly as shipped")
@@ -475,7 +478,7 @@ func _test_schedule() -> void:
 		check(is_equal_approx(boss_speeds(hunter).x, 3.2) and not pattern_ids(hunter).has(&"boss_quake"),
 			"the Pursuer keeps 3.2 m/s and its own three moves")
 		check(owned_ids(hunter) == [&"pursuer_cleave", &"pursuer_furrow", &"pursuer_ring"], "the Pursuer keeps its own ids")
-		check(is_equal_approx(float(hunter.get("max_health")), 900.0), "the Pursuer keeps 900 HP")
+		check(is_equal_approx(float(hunter.get("max_health")), 90000.0), "the Pursuer keeps 90000 HP")
 	kill(hunter)
 	arena.advance_frame(0.1)
 	check(is_equal_approx(schedule.next_event_time, 1200.0), "after the hunter: 1200")
@@ -491,7 +494,7 @@ func _test_schedule() -> void:
 		check(boss_speeds(fourth).is_equal_approx(Vector2(2.8 * 1.15, 5.0 * 1.15)),
 			"stage 4: the SAME 3.22 / 5.75 m/s (no per-stage compounding)")
 		check(pattern_ids(fourth).count(&"boss_quake") == 1 and pattern_ids(fourth).size() == 3, "exactly one quake pattern")
-		check(is_equal_approx(float(fourth.get("max_health")), 180.0 * 2.8), "stage 4 health x2.8 exactly as shipped")
+		check(is_equal_approx(float(fourth.get("max_health")), 18000.0 * 2.8), "stage 4 health x2.8 exactly as shipped")
 	check(is_equal_approx(shared_definition.approach_speed, 2.8) and shared_definition.patterns.size() == 2
 		and is_equal_approx((bosses.get("boss") as BossDefinition).approach_speed, 2.8),
 		"the shared and the director's Abomination definitions are untouched")
@@ -1263,9 +1266,15 @@ func _test_judge() -> void:
 	arena.run_state.cures = 1
 	arena.run_state.immunity_remaining = 0.0
 	var cures_used: int = arena.run_state.cures_used
+	var hp_before: float = arena.run_state.hp
 	var judged: bool = under != null and bool(arena.combat.judge_contact(under))
-	check(judged and int(arena.run_state.cures_used) == cures_used + 1 and int(arena.run_state.cures) == 0,
-		"a quake hit uses the carried Cure FIRST (no direct infection)")
+	# STEP 7 CHANGED CONTRACT (reports/Changed-Contracts-DE.md, "Boss-Hazards"):
+	# OLD every quake hit was an infection hit (the carried Cure was used
+	# first); NEW the quake band has its explicit profile abomination_grave_quake
+	# = 40 HP, infects false: the hit lands, the Cure is KEPT, no infection.
+	check(judged and int(arena.run_state.cures_used) == cures_used and int(arena.run_state.cures) == 1
+		and is_equal_approx(float(arena.run_state.hp), hp_before - 40.0) and not arena.run_state.is_infected(),
+		"a quake hit deals its explicit 40 HP and never infects (the carried Cure is kept)")
 	arena.run_state.immunity_remaining = 1.0e6
 	arena.hazards.evict_kind(QUAKE_ID)
 	await frames(1)
@@ -1323,7 +1332,7 @@ func _test_damage() -> void:
 			await physics(90)
 			check(float(boss.get("bleed_damage_taken")) > 0.0, "Bleeding Edge bleed ticks on the escalated boss (%.1f)"
 				% float(boss.get("bleed_damage_taken")))
-		check(is_equal_approx(float(boss.get("max_health")), 288.0), "character %d: against the shipped stage-2 288 HP" % character)
+		check(is_equal_approx(float(boss.get("max_health")), 28800.0), "character %d: against the shipped stage-2 28800 HP" % character)
 	for ultimate_id: StringName in Catalog.ids():
 		fresh_profile()
 		unlock_ultimate(ultimate_id)

@@ -25,6 +25,12 @@ extends Resource
 #     cleansing_spring  heal an active infection (normal Cure immunity) AND
 #                       one physical Cure on the ground at the oasis
 #     offering          one stored Cure -> one bonus level
+#     mend_wounds       Step 7: +mend_hp (25) HEALTH, capped at the maximum.
+#                       Offered only while the player is below full health;
+#                       never cures the infection, never touches Cures or
+#                       immunity. APPENDED to the instant options (the pool is
+#                       now twelve instant/blessing options plus the
+#                       retired id), so a full-health draw is unchanged
 #     (sharpened_sight  REMOVED in package 2b: Insight is the permanent
 #                       shared node now. The id is listed in REMOVED_OPTIONS:
 #                       never in the pool, never drawn, a stale / legacy
@@ -56,12 +62,15 @@ const OPTION_FRESH_INSIGHT := &"fresh_insight"
 const OPTION_RESONANT_WATER := &"resonant_water"
 const OPTION_CLEANSING_SPRING := &"cleansing_spring"
 const OPTION_OFFERING := &"offering"
+# Step 7 (see THE POOL): the HP heal card.
+const OPTION_MEND_WOUNDS := &"mend_wounds"
 # Retired option id (package 2b): never part of the pool (see THE POOL).
 const OPTION_SHARPENED_SIGHT := &"sharpened_sight"
 const REMOVED_OPTIONS: Array[StringName] = [OPTION_SHARPENED_SIGHT]
-# Instant options in their stable draw order.
+# Instant options in their stable draw order (Mend Wounds APPENDED, so the
+# order and weights of every older option are unchanged).
 const INSTANT_OPTIONS: Array[StringName] = [OPTION_DRINK, OPTION_SUPPLIES, OPTION_FRESH_INSIGHT,
-	OPTION_RESONANT_WATER, OPTION_CLEANSING_SPRING, OPTION_OFFERING]
+	OPTION_RESONANT_WATER, OPTION_CLEANSING_SPRING, OPTION_OFFERING, OPTION_MEND_WOUNDS]
 const RARE_OPTIONS: Array[StringName] = [OPTION_FRESH_INSIGHT, OPTION_CLEANSING_SPRING]
 const DEFAULT_WEIGHT := 100.0
 const RARE_WEIGHT := 25.0
@@ -72,6 +81,8 @@ const MAX_WEIGHT := 10000.0
 @export_range(1, 1000) var supplies_min_xp: int = 1
 # DRINK DEEPLY: immunity after healing, as max(existing, this).
 @export_range(0.0, 6.0, 0.5) var drink_immunity_seconds: float = 4.0
+# MEND WOUNDS (Step 7): player HP restored by the card (user-approved 25).
+@export_range(1.0, 100.0) var mend_hp: float = 25.0
 # Relative draw weights per option id (see WEIGHTS).
 @export var option_weights: Dictionary = {}
 # The blessing options (one per definition).
@@ -87,6 +98,7 @@ func sanitized() -> OasisRewardRules:
 	copy.supplies_min_xp = clampi(supplies_min_xp, 1, 1000)
 	copy.drink_immunity_seconds = clampf(drink_immunity_seconds, 0.0, HARD_MAX_DRINK_IMMUNITY) \
 		if is_finite(drink_immunity_seconds) else 4.0
+	copy.mend_hp = clampf(mend_hp, 1.0, 100.0) if is_finite(mend_hp) else 25.0
 	var pool: Array[BlessingDefinition] = []
 	var seen := {}
 	for definition in blessings:
