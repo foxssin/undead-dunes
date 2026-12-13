@@ -200,6 +200,17 @@ var _tangible := true
 # Diagnostics for validation (never read by gameplay).
 var state_history: Array[int] = [BossState.EMERGE]
 var windups_started: int = 0
+# ENEMY INTERACTIONS (Step 9, docs/ARCHITECTURE.md "Enemy interactions"):
+# the AUTHORITATIVE identity of ONE committed attack. Incremented exactly once
+# at the top of _start_windup (the Abomination, the Saint and the Pursuer all
+# commit through it), BEFORE any piece is requested, so every hazard piece of
+# one attack (slam centre + pulses, every Grave Quake band, every Weeping Pool
+# of a volley, every Pursuer cleave / furrow / ring piece) is requested under
+# the SAME serial and a genuine later attack always gets a new one. The run's
+# EnemyInteractions reads it ONCE when a piece is requested (frozen into the
+# piece's EnemyEffectContext) and never again. Unlike windups_started (which
+# counts WINDUP entries) it is never read by gameplay of this boss.
+var hazard_attack_serial: int = 0
 var attacks_by_id: Dictionary = {}
 var last_windup_seconds: float = 0.0
 var knockback_ignored: int = 0
@@ -637,6 +648,8 @@ func _apply_quake_skip_rule(chosen: BossAttackPattern, candidates: Array[BossAtt
 
 func _start_windup(pattern: BossAttackPattern, to_player: Vector3) -> void:
 	# SNAPSHOT everything the attack will use, then telegraph it.
+	# Step 9: a NEW authoritative attack identity before any piece is requested.
+	hazard_attack_serial += 1
 	active_pattern = pattern
 	windup_seconds = pattern.get_windup_seconds()
 	aim_origin = global_position

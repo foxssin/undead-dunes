@@ -27,7 +27,11 @@ extends Node
 #     freed later can never move a spread or a Powder Mark explosion. The
 #     frozen killing kind is authoritative too: a listener rewriting the
 #     legacy Enemy.death_cause after a genuine death changes no proc and no
-#     Arena kill classification.
+#     Arena kill classification. The CALLER grants proc permission explicitly
+#     (on_kill_accepted procs_permitted, default true): the Arena's Step 9
+#     enemy-field branch passes false, so such a death is cleanup only
+#     (claim consumed, residual bleed released, Powder Mark removed without
+#     a blast) whatever its frozen killing kind.
 #     Queued Powder Mark explosions and HazardField requests (the Bloated
 #     death puddle) each use their OWN DeferredEffectQueue instance
 #     (scripts/combat/deferred_effect_queue.gd): separate caps, budgets and
@@ -159,6 +163,18 @@ extends Node
 #     (judge_melee_hit -> _try_contact_hit(source, attack)). Cleared with the
 #     hostile projectiles on travel (cancel_hostile_for_travel) and closed with
 #     them on SECURED / RESULT (close_hostile_attacks).
+#   - ENEMY INTERACTIONS (Step 9; enemy_interactions, scripts/combat/
+#     enemy_interactions.gd, docs/ARCHITECTURE.md "Enemy interactions"): the
+#     run's ONE active gameplay clock (tick at the START of advance_effects,
+#     bound to every tracked enemy for the 5 s assist), the FREEZING of every
+#     opted-in hazard request inside _on_hazard_requested /
+#     _on_shaped_hazard_requested (Bloated death poison, selected boss ground
+#     attacks; a refused poison follow-up creates NO field), and the bounded,
+#     fair enemy target work of ACTIVE opted-in pieces (resolve at the END of
+#     advance_effects, behind the flow gate). Cleared with the hostile pools on
+#     travel (new epoch), closed with them on SECURED / RESULT. The player
+#     contact of every hazard is untouched (the one judge, the piece's own
+#     Step 7 profile).
 # DOES NOT OWN
 #   - flow transitions (it only reads RunFlow) and the run result: an accepted
 #     hit is reported through hit_accepted; the Arena interrupts channels and
@@ -252,6 +268,8 @@ const SaintFx := preload("res://scripts/presentation/saint_pixel_fx.gd")
 const HostileProjectilesScript := preload("res://scripts/combat/hostile_projectiles.gd")
 const EnemyMeleeServiceScript := preload("res://scripts/combat/enemy_melee_service.gd")
 const AttackContext := preload("res://scripts/combat/attack_context.gd")
+# ENEMY INTERACTIONS (Step 9): the run-owned enemy-field service.
+const EnemyInteractionsScript := preload("res://scripts/combat/enemy_interactions.gd")
 # WALKER FLESH PROJECTILES budgets (see the header; bounded again by the pool).
 const FLESH_WARNINGS := 2
 const FLESH_PROJECTILES := 6
@@ -288,6 +306,11 @@ var bullets_spawned: int = 0
 var melee_swings: int = 0
 var death_procs_handled: int = 0
 var soul_kills_reported: int = 0
+# Step 9 Fix01 (on_kill_accepted PROC PERMISSION): claimed deaths whose caller
+# withheld every proc (cleanup only), and how many of them released a
+# residual bleed without spreading it.
+var death_procs_withheld: int = 0
+var bleed_residue_released: int = 0
 
 # Bleeding Edge death spread (run-owned, bounded; see bleed_spread.gd).
 var bleed_spread := BleedSpread.new()
@@ -362,6 +385,12 @@ var damage_only_hits: int = 0
 var hp_damage_dealt: float = 0.0
 # Step 8: the HP actually subtracted after armour (diagnostics only).
 var hp_damage_applied: float = 0.0
+# ENEMY INTERACTIONS (Step 9; see the header): the clock, request freezing
+# and bounded enemy target work of opted-in enemy fields. Its diagnostics
+# are its own snapshot() (snapshot() below keeps its key set).
+var enemy_interactions := EnemyInteractionsScript.new()
+# Death-poison follow-ups refused by the chain budget (no field at all).
+var hazard_requests_suppressed: int = 0
 
 
 func _init() -> void:
@@ -385,6 +414,7 @@ func setup(run_flow: RunFlow, state: RunState, actor: Node3D, enemy_root: Node3D
 	effects = effect_root
 	hazards = hazard_field
 	hud = run_hud
+	enemy_interactions.setup(run_flow, hazard_field, actor)
 	player.shot_requested.connect(spawn_bullet)
 	player.melee_requested.connect(perform_melee)
 	if player.has_signal(&"dash_step"):
@@ -438,6 +468,9 @@ func track_enemy(enemy: Node3D) -> void:
 		enemy.call(&"bind_flesh_projectiles", flesh_hostile)
 	if enemy_melee != null and enemy.has_method(&"bind_enemy_melee"):
 		enemy.call(&"bind_enemy_melee", enemy_melee)
+	# Step 9: the run's ONE active gameplay clock (assist window).
+	if enemy.has_method(&"bind_interaction_clock"):
+		enemy.call(&"bind_interaction_clock", enemy_interactions)
 	enemy.player_touched.connect(_on_player_touched)
 	enemy.hazard_requested.connect(_on_hazard_requested.bind(enemy.get_instance_id()))
 	if enemy.has_signal(&"shaped_hazard_requested"):
@@ -601,10 +634,22 @@ func perform_melee(origin: Vector3, direction: Vector3, payload: AttackPayload, 
 
 # ------------------------------------------------------- death procs --
 
-func on_kill_accepted(enemy: Node3D) -> void:
+func on_kill_accepted(enemy: Node3D, procs_permitted: bool = true) -> void:
 	# Called by the Arena for every ACCEPTED kill (after its dedupe), before
 	# XP. The enemy's own flag makes a duplicated callback a no-op, so a kill
 	# can never advance Soul Harvest twice or enqueue two spreads.
+	# PROC PERMISSION (Step 9 Fix01): `procs_permitted` is the CALLER's explicit
+	# source policy, separate from the frozen killing kind. true (the default,
+	# every pre-Step 9 caller and the unchanged legacy / direct-player branch)
+	# keeps the old behaviour exactly: the frozen killing kind decides Soul
+	# Harvest, the bleed spread and a Powder Mark blast. false (the Arena's
+	# enemy-field branch: causal, assist and none routes of an enemy / environment
+	# sourced death) is CLEANUP ONLY: the once-only death_procs_claimed flag is
+	# still consumed, the residual bleed is taken and released (never spread),
+	# a Powder Mark is removed WITHOUT a blast, and nothing is counted as a proc.
+	# The frozen DeathContext and its killing kind / provenance are never
+	# rewritten: an enemy-owned hit carrying a player weapon kind (MELEE,
+	# PROJECTILE, ...) is refused by this permission, not by its numeric kind.
 	if enemy == null or not is_instance_valid(enemy) or not ("death_procs_claimed" in enemy):
 		return
 	if bool(enemy.death_procs_claimed):
@@ -615,6 +660,14 @@ func on_kill_accepted(enemy: Node3D) -> void:
 	# facts (id, death point, killing kind), never the node and never the
 	# mutable legacy death_cause of a genuine death (see death_context_of).
 	var context := death_context_of(enemy, int(enemy.death_cause))
+	if not procs_permitted:
+		death_procs_withheld += 1
+		var released: Dictionary = enemy.take_bleed_residue()
+		if not released.is_empty():
+			bleed_residue_released += 1
+		if not flow.secured:
+			powder_marks.on_death(context, false)
+		return
 	var cause := context.cause
 	if DamageSource.counts_for_soul_harvest(cause) and player.has_method("register_scythe_kill"):
 		soul_kills_reported += 1
@@ -654,6 +707,10 @@ func advance_effects(delta: float) -> void:
 	# then the Character Skill Expansion effects (marks and at most four
 	# explosions, shard queries, trail queries). Each re-checks the flow
 	# between damaging events, so a kill that opens a choice stops the rest.
+	# Step 9: the ONE active gameplay clock advances FIRST (every PLAYING
+	# physics step, before any damage of this step); the enemy-field target
+	# work runs LAST (after the weapon effects), behind its own flow gate.
+	enemy_interactions.tick(delta)
 	if pixel_fx != null:
 		pixel_fx.advance(delta)
 	if scatter_fx != null:
@@ -671,6 +728,8 @@ func advance_effects(delta: float) -> void:
 		shrapnel.advance(delta, effects, flow)
 	if flow.is_playing():
 		blood_trail.advance(delta, effects, flow)
+	if flow.is_playing():
+		enemy_interactions.resolve(delta)
 
 
 func cancel_pending_effects() -> void:
@@ -1127,6 +1186,9 @@ func cancel_hostile_for_travel() -> void:
 	# Enemy melee strikes and warnings never cross the fade either (4c).
 	if enemy_melee != null:
 		enemy_melee.call(&"clear_for_travel")
+	# Step 9: a new enemy-field epoch; no root, ledger or piece of the old
+	# area can damage or reopen anything afterwards.
+	enemy_interactions.clear()
 
 
 func close_hostile_attacks() -> void:
@@ -1138,6 +1200,8 @@ func close_hostile_attacks() -> void:
 		flesh_hostile.call(&"close")
 	if enemy_melee != null:
 		enemy_melee.call(&"close")
+	# Step 9: no enemy field freezes or damages anything afterwards.
+	enemy_interactions.close()
 
 
 func _on_hazard_requested(definition: HazardDefinition, at_position: Vector3, source_id: int) -> void:
@@ -1146,7 +1210,18 @@ func _on_hazard_requested(definition: HazardDefinition, at_position: Vector3, so
 	if not flow.accepts_same_frame_events():
 		hazard_requests_ignored += 1
 		return
-	hazards.request_hazard(definition, at_position, source_id)
+	# Step 9 (ENEMY INTERACTIONS): the enemy-damage facts are frozen NOW,
+	# inside the producer's own emit; a refused poison follow-up creates no
+	# field at all. Without a context the call is exactly the old one.
+	var frozen := enemy_interactions.freeze_request(definition, source_id)
+	if bool(frozen.get("suppress", false)):
+		hazard_requests_suppressed += 1
+		return
+	var effect_context := frozen.get("context") as RefCounted
+	if effect_context == null:
+		hazards.request_hazard(definition, at_position, source_id)
+	else:
+		hazards.request_hazard(definition, at_position, source_id, null, effect_context)
 
 
 func _on_shaped_hazard_requested(definition: HazardDefinition, hazard_shape: HazardShape, source_id: int) -> void:
@@ -1155,7 +1230,16 @@ func _on_shaped_hazard_requested(definition: HazardDefinition, hazard_shape: Haz
 	if not flow.accepts_same_frame_events() or hazard_shape == null:
 		hazard_requests_ignored += 1
 		return
-	hazards.request_hazard(definition, hazard_shape.anchor3(), source_id, hazard_shape)
+	# Step 9: frozen exactly like a disc request (see above).
+	var frozen := enemy_interactions.freeze_request(definition, source_id)
+	if bool(frozen.get("suppress", false)):
+		hazard_requests_suppressed += 1
+		return
+	var effect_context := frozen.get("context") as RefCounted
+	if effect_context == null:
+		hazards.request_hazard(definition, hazard_shape.anchor3(), source_id, hazard_shape)
+	else:
+		hazards.request_hazard(definition, hazard_shape.anchor3(), source_id, hazard_shape, effect_context)
 
 
 # ---------------------------------------------------------- area swaps --

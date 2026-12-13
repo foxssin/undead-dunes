@@ -28,7 +28,9 @@ extends RefCounted
 # itself is the dedupe: it is consumed by the first death notice, so a
 # repeated notice finds no mark and queues nothing. on_kill_accepted(enemy,
 # cause) stays as the thin adapter of older callers (a genuine death's frozen
-# context always wins over its `cause` argument). Explosions
+# context always wins over its `cause` argument). A caller that withholds
+# death procs (Step 9 enemy-field deaths: on_death(context, false)) consumes
+# the mark WITHOUT a blast whatever the killing kind. Explosions
 # (POWDER_BLAST), shards, trails, Heavy Impact and inherited bleed never
 # detonate a mark: a marked enemy killed by an explosion simply loses its
 # mark, so no chain can form. Removal paths (despawn, cap replacement,
@@ -276,8 +278,13 @@ func on_kill_accepted(enemy: Node3D, cause: int) -> void:
 	on_death(DeathContext.new(id, at, cause))
 
 
-func on_death(context: DeathContext) -> void:
+func on_death(context: DeathContext, detonation_permitted: bool = true) -> void:
 	# The Arena's single kill pipeline, once per genuine kill (see DEATH).
+	# `detonation_permitted` (Step 9 Fix01, default true = unchanged): the
+	# caller's explicit proc permission (CombatController.on_kill_accepted).
+	# false removes the victim's partial count and mark WITHOUT a blast
+	# (counted in marks_consumed_without_blast), whatever its frozen killing
+	# kind; the context itself is never rewritten.
 	if context == null or not context.is_valid():
 		return
 	var id := context.victim_id
@@ -286,7 +293,7 @@ func on_death(context: DeathContext) -> void:
 		return
 	var mark: Dictionary = _marks[id]
 	_drop_mark(id)
-	if not context.may_detonate_mark():
+	if not detonation_permitted or not context.may_detonate_mark():
 		marks_consumed_without_blast += 1
 		return
 	var pushed := _queue.push({"position": context.position, "damage": float(mark["damage"]),

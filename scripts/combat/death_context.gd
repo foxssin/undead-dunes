@@ -81,10 +81,19 @@ var _killing_hit: HitProvenance = null:
 	set(value):
 		if _guard():
 			_killing_hit = value
+# Step 9 (ASSIST, docs/ARCHITECTURE.md "Enemy interactions"): an optional
+# TRAILING constructor fact, frozen with the context: the victim's last
+# ACCEPTED positive player-owned hit was at most 5 ACTIVE PLAYING seconds old
+# at the lethal hit (Enemy._assist_qualified_now). False for fixtures,
+# adapters and never-bound actors. describe() keeps its golden keys.
+var _player_assist: bool = false:
+	set(value):
+		if _guard():
+			_player_assist = value
 
 
 func _init(victim: int = 0, at: Vector3 = Vector3.ZERO, killing_kind: int = DamageSource.NONE,
-		definition_name: StringName = &"", killing_hit: HitProvenance = null) -> void:
+		definition_name: StringName = &"", killing_hit: HitProvenance = null, player_assist: bool = false) -> void:
 	victim_id = victim
 	position = at if at.is_finite() else Vector3.ZERO
 	cause = killing_kind
@@ -92,6 +101,7 @@ func _init(victim: int = 0, at: Vector3 = Vector3.ZERO, killing_kind: int = Dama
 	# Only a FROZEN provenance is kept (a mutable one cannot exist, but a
 	# foreign object is never stored).
 	_killing_hit = killing_hit if killing_hit != null and killing_hit.frozen else null
+	_player_assist = player_assist
 	frozen = true
 
 
@@ -137,6 +147,11 @@ func get_killing_hit() -> HitProvenance:
 
 func has_killing_hit() -> bool:
 	return _killing_hit != null
+
+
+func player_assist_qualified() -> bool:
+	# Step 9: the frozen assist qualification (see _player_assist).
+	return _player_assist
 
 
 func describe_provenance() -> Dictionary:

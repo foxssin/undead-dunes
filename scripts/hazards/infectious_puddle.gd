@@ -112,6 +112,15 @@ var _saint_pool_view: SaintPoolView = null
 var _pursuer_view: PursuerView = null
 # The frozen PLAYER HIT PROFILE of this field (set in configure()).
 var _attack: AttackContextScript = null
+# ENEMY EFFECT (Step 9, docs/ARCHITECTURE.md "Enemy interactions"): the frozen
+# EnemyEffectContext of an OPTED-IN piece (Bloated death poison, selected boss
+# ground attacks), attached by HazardField right after creation; null for
+# every other hazard. This node NEVER damages enemies itself and never reads
+# the context: the run's EnemyInteractions step asks the field for ACTIVE
+# pieces (can_infect) and judges targets against THIS node's own geometry
+# (the same circle / HazardShape the player contact uses). Phases, warning,
+# visuals, eviction, caps and the player contact are untouched.
+var enemy_effect: RefCounted = null
 
 
 func configure(source: HazardDefinition, order: int, hazard_shape: HazardShape = null) -> void:

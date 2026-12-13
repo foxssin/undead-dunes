@@ -88,6 +88,21 @@ extends CharacterBody3D
 # bleed, secondary skills, hazards, debug) keep take_hit /
 # take_attributed_hit unchanged (see HitProvenance LEGACY).
 #
+# ENEMY INTERACTIONS (Step 9; docs/ARCHITECTURE.md "Enemy interactions")
+# Opted-in enemy ground effects (the Bloated death poison, selected boss
+# ground attacks) reach normal units ONLY through take_provenanced_hit with
+# their frozen ENEMY provenance and explicit same-team DAMAGE policy. A boss
+# REFUSES every non-PLAYER-source provenance (refuses_enemy_effects(); no
+# damage, no feedback, no last-hit update), so no boss can be hurt or farmed
+# by these sources. ASSIST: bind_interaction_clock() hands in the run's ONE
+# active gameplay clock; every ACCEPTED positive hit of an honest player-owned
+# source (a migrated player attack with a known id, or the explicit legacy
+# player family) stamps its step, and the lethal hit freezes "the last such
+# hit is at most 5 active PLAYING seconds old" into the DeathContext
+# (player_assist_qualified()). Enemy / chain / unknown hits never refresh it.
+# enemy_reward_claimed is the Arena's once-only preclaim of a NEW
+# enemy-effect death route (direct / legacy deaths keep record_kill dedupe).
+#
 # HEAVY IMPACT (scripts/combat/impact_context.gd)
 # A pellet that hits this enemy while it SURVIVES and accepts real knockback
 # arms it (arm_impact). While it still carries that knockback, the first
@@ -716,6 +731,16 @@ var death_bleed_residue: Dictionary = {}
 var death_procs_claimed := false
 # DEATH CONTEXT (see header): null until the lethal hit, then frozen.
 var _death_context: DeathContext = null
+# ENEMY INTERACTIONS (Step 9, see header): the run's ONE active gameplay
+# clock (EnemyInteractions, bound by CombatController.track_enemy before the
+# enemy enters the tree; null for never-bound sandbox actors, which therefore
+# never qualify an assist), the clock step of the last ACCEPTED positive
+# PLAYER-OWNED hit (-1 = none), the Arena's once-only reward preclaim of a
+# NEW enemy-effect death route, and diagnostics.
+var _interaction_clock: RefCounted = null
+var _player_hit_step: int = -1
+var enemy_reward_claimed := false
+var enemy_effects_refused: int = 0
 
 # HEAVY IMPACT (see header): the armed trigger context, or null.
 var _impact_context: ImpactContext = null
@@ -2560,6 +2585,13 @@ func _resolve_hit(damage: float, from_bleed: bool, cause: int, provenance: HitPr
 	# legacy / unattributed hit records the explicit legacy bridge.
 	var accepted_hit: HitProvenance = provenance if provenance != null else (HitProvenance.legacy(cause) as HitProvenance)
 	_last_accepted_hit = accepted_hit
+	# ASSIST CLOCK (Step 9, see header): ONLY an accepted positive hit of an
+	# HONEST player-owned source stamps the active clock: a migrated player
+	# attack with a known id, or the explicit legacy player family (melee,
+	# bleed, secondary skills, passives, Ultimates). Enemy / environment /
+	# chain damage, unknown and legacy NONE hits never refresh it.
+	if _interaction_clock != null and (accepted_hit.is_player_source() or accepted_hit.legacy_player_family):
+		_player_hit_step = int(_interaction_clock.call(&"active_step"))
 	if provenance != null:
 		provenance_hits_accepted += 1
 	var burn_tick := from_bleed and cause == DamageSource.ULTIMATE_BURN
@@ -2601,7 +2633,7 @@ func _resolve_hit(damage: float, from_bleed: bool, cause: int, provenance: HitPr
 	# with THIS lethal hit's provenance (package 4e; the local copy, so no
 	# callback can swap it in between).
 	_death_context = DeathContext.new(get_instance_id(), global_position if is_inside_tree() else position,
-		death_cause, definition.id if definition != null else &"", accepted_hit)
+		death_cause, definition.id if definition != null else &"", accepted_hit, _assist_qualified_now())
 	if DamageSource.may_spread_bleed(death_cause):
 		death_bleed_residue = _primary_bleed_residue()
 	bleed_stacks.clear()
@@ -2675,6 +2707,13 @@ func take_provenanced_hit(damage: float, provenance: HitProvenance) -> bool:
 			or not provenance.permits(CombatTeam.ENEMY, get_instance_id(), CombatTeam.EFFECT_DAMAGE):
 		provenance_offers_refused += 1
 		return false
+	if provenance.source_team != CombatTeam.PLAYER and refuses_enemy_effects():
+		# BOSS IMMUNITY (Step 9): a boss never takes damage from an enemy- or
+		# environment-owned effect (another boss's, its own, a poison field),
+		# whatever the effect's policy says. Refused like a policy refusal:
+		# no damage, no feedback, no last-hit update.
+		enemy_effects_refused += 1
+		return false
 	if is_queued_for_deletion():
 		# A removal in progress is not a death (see header): refuse the offer
 		# without damage or any metadata change. Never falls back to the
@@ -2712,6 +2751,39 @@ func get_death_context() -> DeathContext:
 	# The frozen facts of this enemy's genuine death, or null (alive, or
 	# removed without dying). Immutable; safe to keep after the node is gone.
 	return _death_context
+
+
+# --------------------------------------------- Step 9 enemy interactions --
+
+func bind_interaction_clock(clock: RefCounted) -> void:
+	# The run's EnemyInteractions (the ONE active gameplay clock), bound before
+	# the enemy enters the tree. Only its active_step() / assist_window_steps()
+	# are ever asked; the enemy never advances it.
+	_interaction_clock = clock
+
+
+func refuses_enemy_effects() -> bool:
+	# BOSS IMMUNITY: every boss (the Abomination, the Saint, the Pursuer, the
+	# optional and hunter bosses) refuses enemy- / environment-owned damage,
+	# its own and other bosses' included. Normal units (summoned and debug
+	# ones too) accept it; their reward exclusions stay spawn facts.
+	return is_in_group(&"bosses")
+
+
+func last_player_hit_step() -> int:
+	# The clock step of the last ACCEPTED positive player-owned hit (-1: none).
+	return _player_hit_step
+
+
+func _assist_qualified_now() -> bool:
+	# ASSIST (frozen at death): an accepted player-owned hit at most
+	# ASSIST_WINDOW active PLAYING steps ago (EnemyEffectRules: 5 s; the bound
+	# is inclusive). Only the run clock's PLAYING steps count, so pauses,
+	# modals and travel never age it; an unbound actor never qualifies.
+	if _interaction_clock == null or _player_hit_step < 0:
+		return false
+	var age := int(_interaction_clock.call(&"active_step")) - _player_hit_step
+	return age >= 0 and age <= int(_interaction_clock.call(&"assist_window_steps"))
 
 
 func take_bleed_residue() -> Dictionary:

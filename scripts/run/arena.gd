@@ -275,6 +275,8 @@ const DamageSource := preload("res://scripts/combat/damage_source.gd")
 # COIN REWARDS (docs/COIN_REWARDS.md): the 4e eligibility model is LIVE for
 # the Coin drop decision only; the physical pickups' owner is composed below.
 const RewardEligibility := preload("res://scripts/combat/reward_eligibility.gd")
+# Step 9: the frozen death facts handed to the enemy-effect route.
+const DeathContext := preload("res://scripts/combat/death_context.gd")
 const CoinDropControllerScript := preload("res://scripts/coins/coin_drop_controller.gd")
 # Step 7: the physical bandage kits (health pickups).
 const MedkitDropControllerScript := preload("res://scripts/medkits/medkit_drop_controller.gd")
@@ -446,6 +448,14 @@ var kill_count: int = 0
 var direct_weapon_kills: int = 0
 # Scheduled-boss kills only (optional bosses are counted by their owner).
 var boss_kills: int = 0
+# ENEMY INTERACTIONS (Step 9, _on_enemy_effect_death): kills of a
+# player-caused poison chain (also inside kill_count), separate assist credit
+# (never inside kill_count), pure enemy kills that earned nothing, and
+# refused replayed notices of those routes.
+var causal_chain_kills: int = 0
+var assist_kills: int = 0
+var enemy_effect_kills_unrewarded: int = 0
+var enemy_effect_notices_refused: int = 0
 # Endless time-based difficulty level from the director (HUD only).
 var difficulty_level: int = 1
 # Why the run was lost: &"health" (Step 7: HP reached zero), &"infection"
@@ -1616,6 +1626,20 @@ func on_enemy_defeated(enemy: Node3D) -> void:
 	# `defeated` listener rewriting either changes no classification and no
 	# drop point. A hand-emitted notice without a context falls back to them.
 	var death := CombatController.death_context_of(enemy, int(enemy.death_cause))
+	# ENEMY INTERACTIONS (Step 9, CHANGED CONTRACT; RewardEligibility ARENA
+	# PIPELINE ROUTE): ONE route from the FROZEN killing hit and the FROZEN
+	# assist fact, decided here, before any listener below can touch the node.
+	# Every death that existed before Step 9 (no killing hit = hand-emitted
+	# fixture notice, the legacy bridge incl. legacy NONE, every PLAYER-team
+	# source) stays on the UNCHANGED pipeline below. Only the NEW enemy /
+	# environment-sourced deaths of Step 9 enemy fields take the causal /
+	# assist / none branch. Bosses refuse every such source at the receiver
+	# (Enemy.refuses_enemy_effects), so a boss death is always the unchanged
+	# pipeline (boss rewards / completion can never come from enemy fields).
+	var route: StringName = RewardEligibility.pipeline_route(death.get_killing_hit(), death.player_assist_qualified())
+	if route != RewardEligibility.ROUTE_LEGACY and not enemy.is_in_group(&"bosses"):
+		_on_enemy_effect_death(enemy, death, route)
+		return
 	# KILL CLASSIFICATION (Ultimates and the permanent economy), from facts
 	# frozen BEFORE the death (spawn provenance, the killing damage kind):
 	#   direct   a PROJECTILE/MELEE kill of a non-excluded enemy: Ultimate
@@ -1807,6 +1831,76 @@ func on_enemy_defeated(enemy: Node3D) -> void:
 			hud.show_toast(LocText.msg("{boss} has fallen!", {"boss": LocText.msg(fallen_name)}))
 		if _check_survival_victory():
 			return
+	refresh_hud()
+	check_level_up()
+
+
+func _on_enemy_effect_death(enemy: Node3D, death: DeathContext, route: StringName) -> void:
+	# ENEMY INTERACTIONS (Step 9): the NEW branch of the ONE kill pipeline for a
+	# death caused by an opted-in enemy field (see on_enemy_defeated). The
+	# accepted 4e RewardEligibility classes decide, never the numeric kind:
+	#   ROUTE_CAUSAL  (player-caused poison chain) XP shard, eligible non-Coin
+	#                 drops (Cure roll, Resonance roll, the rescue carrier's
+	#                 guaranteed Cure), causal KILL credit: ProgressRun.
+	#                 record_kill WITHOUT economy units, kill_count, the Timed
+	#                 guardian credit
+	#   ROUTE_ASSIST  XP shard, eligible non-Coin drops, separate assist
+	#                 credit (assist_kills); NO kill credit / record_kill
+	#   ROUTE_NONE    world bookkeeping only: no XP, drop, roll, statistic,
+	#                 quest credit or currency
+	# EVERY route: no Coin roll, no medkit roll (both keep their existing
+	# direct-player-only eligibility), no Skill Point kill unit, no Ultimate
+	# charge or Ultimate effect forwarding, no weapon proc. The proc refusal is
+	# an EXPLICIT permission of this branch (CombatController.on_kill_accepted
+	# with procs_permitted = false), never an inference from the numeric
+	# killing kind: an enemy / environment-sourced hit may carry ANY kind
+	# (MELEE, PROJECTILE, ...) and still fires no Soul Harvest, no bleed spread
+	# and no Powder Mark blast. The frozen DeathContext is never rewritten.
+	# ONCE-ONLY: the victim's enemy_reward_claimed is PRECLAIMED before any
+	# callback, so a replayed / reentrant notice changes nothing; the deferred
+	# work of the death (the Bloated's own puddle) was already decided by the
+	# chain budget, never here, and never twice.
+	if bool(enemy.get("enemy_reward_claimed")):
+		enemy_effect_notices_refused += 1
+		return
+	enemy.set("enemy_reward_claimed", true)
+	var token: int = enemy.get_instance_id()
+	var carrier: bool = bool(enemy.is_cure_carrier)
+	var reward := 1
+	var drop_chance := 0.0
+	if enemy.has_method("get_xp_reward"):
+		reward = enemy.get_xp_reward()
+		drop_chance = enemy.get_cure_drop_chance()
+	elif enemy.definition != null:
+		reward = enemy.definition.xp_reward
+		drop_chance = enemy.definition.cure_drop_chance
+	# The frozen death point (never the live corpse).
+	var origin: Vector3 = death.position
+	if route == RewardEligibility.ROUTE_CAUSAL:
+		# Causal kill credit: the run's kill tally and dedupe, economy = false.
+		if progress_run != null and not progress_run.record_kill(enemy.definition.id, token, false):
+			return
+		kill_count += 1
+		causal_chain_kills += 1
+	# WORLD BOOKKEEPING: the death's once-only proc claim as CLEANUP ONLY
+	# (procs_permitted = false on every route): the claim is consumed, a
+	# residual bleed is released without a spread, a Powder Mark is removed
+	# without a blast, no Soul Harvest. Never a weapon proc from this branch.
+	combat.on_kill_accepted(enemy, false)
+	if route == RewardEligibility.ROUTE_NONE:
+		enemy_effect_kills_unrewarded += 1
+		if carrier and director.has_method("forget_carrier"):
+			# The rescue director must forget its carrier (world state); no Cure.
+			director.forget_carrier(enemy)
+		return
+	if route == RewardEligibility.ROUTE_CAUSAL:
+		if timed_events != null:
+			timed_events.on_kill_accepted(enemy)
+	else:
+		assist_kills += 1
+	shards.drop(origin, reward)
+	cures.on_enemy_killed(enemy, origin, drop_chance, carrier, false, false)
+	resonance.on_enemy_killed(origin, drop_chance, carrier, false)
 	refresh_hud()
 	check_level_up()
 

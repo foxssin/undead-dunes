@@ -14,6 +14,10 @@ extends RefCounted
 #   CombatController.on_kill_accepted, the Ultimate charge and Skill Point
 #   units keep their current rules unchanged. This model never credits
 #   anything, never touches an autoload and never reads a node.
+#   Step 9 (CHANGED CONTRACT): pipeline_route() is LIVE too. It sends ONLY
+#   the new enemy / environment-sourced deaths (Step 9 enemy fields) into the
+#   causal / assist / none branches; every death that existed before keeps
+#   ROUTE_LEGACY, i.e. the unchanged pipeline (see ARENA PIPELINE ROUTE).
 #
 # INPUTS (all explicit)
 #   killing_hit    the victim's frozen killing HitProvenance (DeathContext.
@@ -75,12 +79,61 @@ extends RefCounted
 
 const DamageSource := preload("res://scripts/combat/damage_source.gd")
 const HitProvenance := preload("res://scripts/combat/hit_provenance.gd")
+const CombatTeam := preload("res://scripts/combat/combat_team.gd")
 
 const CLASS_NONE := &"none"
 const CLASS_PLAYER := &"player"
 const CLASS_LEGACY_PLAYER := &"legacy_player"
 const CLASS_CAUSAL_CHAIN := &"causal_chain"
 const CLASS_ASSIST := &"assist"
+
+# ---------------------------------------------------------------------------
+# ARENA PIPELINE ROUTE (Step 9, CHANGED CONTRACT; docs/ARCHITECTURE.md
+# "Enemy interactions"). Which branch of the Arena's ONE kill pipeline a
+# genuine death takes, decided ONCE from the frozen killing hit and the
+# frozen assist fact, BEFORE any mutable callback:
+#   ROUTE_LEGACY  the UNCHANGED current pipeline (every rule, order, RNG
+#                 draw and counter exactly as before): no frozen killing hit
+#                 (a hand-emitted historical fixture notice: compatibility
+#                 snapshot), the LEGACY bridge (melee, bleed, skills,
+#                 passives, Ultimates, plain take_hit / hazards / debug:
+#                 their current rules, including legacy NONE), and every
+#                 PLAYER-team source (migrated player attacks, the anonymous
+#                 test bullet included: the player's own path is unchanged)
+#   ROUTE_CAUSAL  a NEW enemy / environment-sourced kill whose explicit
+#                 reward instigator is the PLAYER with a known id
+#                 (CLASS_CAUSAL_CHAIN): XP, eligible non-Coin drops, causal
+#                 kill credit; no Coin, no economy kill units, no weapon
+#                 proc, no Ultimate charge or forwarding
+#   ROUTE_ASSIST  a NEW enemy / environment-sourced kill without player
+#                 credit but with the frozen 5 s assist (CLASS_ASSIST): XP,
+#                 eligible non-Coin drops, separate assist credit; NO kill
+#                 credit, no Coin, no economy units, no proc, no charge
+#   ROUTE_NONE    a NEW pure enemy / environment kill (or an unknown /
+#                 anonymous instigator, which fails closed): world death
+#                 bookkeeping only, no player reward of any kind
+# Only Step 9 enemy-owned fields produce enemy / environment-sourced killing
+# hits on enemies, so ROUTE_CAUSAL / ASSIST / NONE are reachable only by the
+# NEW deaths; nothing that was rewarded before changes route.
+# ---------------------------------------------------------------------------
+const ROUTE_LEGACY := &"legacy"
+const ROUTE_CAUSAL := &"causal"
+const ROUTE_ASSIST := &"assist"
+const ROUTE_NONE := &"none"
+
+
+static func pipeline_route(killing_hit: HitProvenance, player_assist: bool = false) -> StringName:
+	# See ARENA PIPELINE ROUTE. Pure; fails closed for the new routes.
+	if killing_hit == null or not killing_hit.frozen or killing_hit.legacy_bridge:
+		return ROUTE_LEGACY
+	if killing_hit.source_team == CombatTeam.PLAYER:
+		return ROUTE_LEGACY
+	match kill_class(killing_hit, player_assist):
+		CLASS_CAUSAL_CHAIN:
+			return ROUTE_CAUSAL
+		CLASS_ASSIST:
+			return ROUTE_ASSIST
+	return ROUTE_NONE
 
 
 static func kill_class(killing_hit: HitProvenance, player_assist: bool = false) -> StringName:

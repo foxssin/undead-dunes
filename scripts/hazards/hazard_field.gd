@@ -82,6 +82,19 @@ extends Node3D
 #               (play_sfx() returns true) the hazard it was chosen from shows
 #               one featured bubble pop (mark_ambient_pop()). A throttled or
 #               dropped cue shows nothing extra; no timing depends on it.
+#
+# ENEMY EFFECT CONTEXT (Step 9, docs/ARCHITECTURE.md "Enemy interactions")
+#   request_hazard() takes an OPTIONAL trailing EnemyEffectContext (frozen by
+#   the run's EnemyInteractions when the producer requested the piece). It is
+#   carried as one more value of the queued entry and set on the created node
+#   (InfectiousPuddle.enemy_effect). Nothing else changes: the duplicate test,
+#   the 16 pending / 12 node / per-kind caps, eviction, the deferred batch and
+#   its close / clear / evict invalidation treat the entry exactly as before
+#   (a dropped or invalidated entry simply never creates its node, so its
+#   context never damages anything). Every existing caller passes no context
+#   and gets exactly the old hazard. enemy_effect_contexts() /
+#   enemy_effect_fields() are read-only views for the EnemyInteractions step
+#   (bookkeeping release and target work); this field never damages enemies.
 # ---------------------------------------------------------------------------
 
 const PUDDLE_SCRIPT := preload("res://scripts/hazards/infectious_puddle.gd")
@@ -134,7 +147,7 @@ var requests_invalidated: int = 0
 
 
 func request_hazard(definition: HazardDefinition, position_value: Vector3, source_id: int = 0,
-		hazard_shape: HazardShape = null) -> bool:
+		hazard_shape: HazardShape = null, effect_context: RefCounted = null) -> bool:
 	# Queue one hazard; returns false when it was rejected (invalid input,
 	# field closed, duplicate from the same source, or too many this frame).
 	# SHAPED HAZARDS (Gravebound Pursuer): an optional HazardShape replaces the
@@ -156,7 +169,7 @@ func request_hazard(definition: HazardDefinition, position_value: Vector3, sourc
 			requests_rejected += 1
 			return false
 	if _requests.push({"definition": definition, "position": position_value, "source": source_id,
-			"shape": hazard_shape}) != DeferredEffectQueue.PUSH_OK:
+			"shape": hazard_shape, "enemy_effect": effect_context}) != DeferredEffectQueue.PUSH_OK:
 		requests_rejected += 1
 		return false
 	if hazard_shape != null:
@@ -198,7 +211,15 @@ func _flush_pending() -> void:
 		if _evicted_during_batch(entry, evictions_seen):
 			requests_invalidated += 1
 			continue
-		_create_hazard(entry["definition"], entry["position"], entry.get("shape") as HazardShape, int(entry.get("source", 0)))
+		var created := _create_hazard(entry["definition"], entry["position"], entry.get("shape") as HazardShape,
+			int(entry.get("source", 0)))
+		# Step 9 (ENEMY EFFECT CONTEXT): attached right after creation, in the
+		# same call (the _create_hazard signature is unchanged for subclasses).
+		# A node a creation callback already removed simply keeps nothing.
+		var effect_context := entry.get("enemy_effect") as RefCounted
+		if effect_context != null and is_instance_valid(created) and not created.is_queued_for_deletion() \
+				and "enemy_effect" in created:
+			created.set(&"enemy_effect", effect_context)
 	_flush_depth -= 1
 	if _flush_depth == 0:
 		_batch_evictions.clear()
@@ -328,6 +349,41 @@ func live_hazards() -> Array[Node3D]:
 
 func pending_count() -> int:
 	return _requests.size()
+
+
+func enemy_effect_contexts() -> Array[RefCounted]:
+	# Step 9 (ENEMY EFFECT CONTEXT): the contexts that still have WORK ahead:
+	# every PENDING request that carries one and every LIVE (warning / active,
+	# not evicted) node that carries one. Fading, evicted and removed pieces
+	# are not listed: they can never damage again, so their chain and ledger
+	# bookkeeping may be released. Bounded by 16 pending + 12 nodes. Read-only.
+	var result: Array[RefCounted] = []
+	var collect := func(entry: Dictionary) -> bool:
+		var context := entry.get("enemy_effect") as RefCounted
+		if context != null:
+			result.append(context)
+		return false
+	_requests.any_where(collect)
+	for hazard in get_children():
+		if hazard.is_queued_for_deletion() or not hazard.is_live() or bool(hazard.get("evicted")):
+			continue
+		var context := hazard.get("enemy_effect") as RefCounted
+		if context != null:
+			result.append(context)
+	return result
+
+
+func enemy_effect_fields() -> Array[Node3D]:
+	# Step 9: the nodes that may damage enemies NOW: ACTIVE, not evicted, in the
+	# tree (InfectiousPuddle.can_infect) and carrying a context; oldest first
+	# (creation order). WARNING and FADING pieces are never listed.
+	var result: Array[Node3D] = []
+	for hazard in get_children():
+		if hazard.is_queued_for_deletion() or not hazard.can_infect():
+			continue
+		if hazard.get("enemy_effect") != null:
+			result.append(hazard)
+	return result
 
 
 func request_queue_diagnostics() -> Dictionary:
