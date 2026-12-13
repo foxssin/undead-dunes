@@ -44,6 +44,10 @@ extends RefCounted
 #   STOMP     ATTACK-entry dust wave, 3 frames                (SAND)
 #   SINK      burrow: chips falling into a funnel, 5 frames    (SAND)
 #   RISE      emerge: crack, chips thrown up and falling, 5    (SAND)
+#             SINK / RISE are 63 texels wide: a low sand ridge around the
+#             emergence perimeter plus coarse rim chips 1.21-1.65 m beside
+#             the root on BOTH sides from the first frame (outside the body),
+#             the old central funnel / crack art on the centre column.
 #   SLAB      quake earth slab, 3 shapes x 5 frames: bump, half, full,
 #             broken, rubble                                   (EARTH)
 #   FRAGMENT  quake stone chip arc, 3 frames                   (EARTH)
@@ -111,8 +115,19 @@ const GROUND_ALPHAS := [0.9, 0.42, 0.62, 0.9, 0.94, 0.8, 0.55, 0.24]
 
 const PUFF_SIZE := Vector2i(13, 9)
 const STOMP_SIZE := Vector2i(19, 9)
-const SINK_SIZE := Vector2i(19, 12)
-const RISE_SIZE := Vector2i(19, 14)
+# SINK / RISE are the ground bursts AROUND the emergence perimeter: 63 texels
+# (3.465 m) wide at the unchanged 0.055 m texel, pivot on the centre column, so
+# their rim debris lies 1.21-1.65 m beside the root, OUTSIDE the boss capsule
+# (radius 1.1 m) and the rising body's silhouette. The old 19-texel (1.045 m)
+# canvases lay wholly inside the capsule and were entirely hidden behind the
+# body at natural ground depth. BURST_SHIFT moves the old central art onto the
+# new centre column (old pivot 9.5 -> 31.5). Rim chips are painted on the LEFT
+# rim at canvas x <= BURST_RIM_INNER - 1 (2x2 chip reaches x <= 9, centre
+# lateral >= 1.21 m) and mirrored onto the right rim.
+const SINK_SIZE := Vector2i(63, 12)
+const RISE_SIZE := Vector2i(63, 14)
+const BURST_SHIFT := 22
+const BURST_RIM_INNER := 9
 const SLAB_SIZE := Vector2i(13, 11)
 const FRAGMENT_SIZE := Vector2i(7, 7)
 
@@ -713,8 +728,34 @@ static func _stomp_canvas(frame_index: int) -> GunArt.Canvas:
 	return canvas
 
 
+static func _shifted(at: Vector2i) -> Vector2i:
+	# Old 19-texel central art -> the centre column of the wide burst canvas.
+	return at + Vector2i(BURST_SHIFT, 0)
+
+
+static func _rim_chip(canvas: GunArt.Canvas, at: Vector2i) -> void:
+	# One coarse chip on the LEFT rim (at.x + 1 <= BURST_RIM_INNER) and its
+	# mirror on the right rim (same light-top-left shading on both sides).
+	_chip(canvas, at, K_BODY)
+	_chip(canvas, Vector2i(canvas.width - 2 - at.x, at.y), K_BODY)
+
+
+static func _rim_rubble(canvas: GunArt.Canvas, at: Vector2i) -> void:
+	# A settled two-texel rubble bit on both rims (dark, then sand).
+	for left: int in [at.x, canvas.width - 2 - at.x]:
+		canvas.put(Vector2i(left, at.y), K_DARK)
+		canvas.put(Vector2i(left + 1, at.y), K_BODY)
+
+
+static func _ridge(canvas: GunArt.Canvas, y: float, rx: float, ry: float, key: int) -> void:
+	# The low heaved sand ring around the emergence perimeter (centre column).
+	_ellipse(canvas, Vector2(float(canvas.width) * 0.5, y), rx, ry, key)
+
+
 static func _sink_canvas(frame_index: int) -> GunArt.Canvas:
-	# BURROW: chips slide down into a widening funnel, then a small mound.
+	# BURROW: the sand ring around the perimeter caves in; coarse rim chips
+	# slide down and inward on both sides (staying outside the body), the old
+	# central chips slide into a widening funnel, then a small mound.
 	var canvas := GunArt.Canvas.new(SINK_SIZE.x, SINK_SIZE.y)
 	var chips: Array = [
 		[Vector2i(3, 3), Vector2i(7, 1), Vector2i(11, 1), Vector2i(15, 3)],
@@ -723,45 +764,76 @@ static func _sink_canvas(frame_index: int) -> GunArt.Canvas:
 		[Vector2i(8, 7), Vector2i(10, 7)],
 		[],
 	]
+	var rim: Array = [
+		[Vector2i(2, 5), Vector2i(5, 3), Vector2i(7, 6)],
+		[Vector2i(3, 6), Vector2i(6, 4), Vector2i(7, 7)],
+		[Vector2i(4, 7), Vector2i(7, 6)],
+		[Vector2i(5, 8), Vector2i(7, 8)],
+		[],
+	]
+	var ridge: Array[float] = [28.5, 27.5, 26.0, 24.5, 23.0]
 	var widths: Array[float] = [7.0, 6.0, 5.0, 4.0, 3.0]
-	_ellipse(canvas, Vector2(9.5, 9.4), widths[frame_index], 1.3, K_BODY)
+	_ridge(canvas, 9.7, ridge[frame_index], 0.9, K_BODY)
+	_ellipse(canvas, Vector2(9.5 + BURST_SHIFT, 9.4), widths[frame_index], 1.3, K_BODY)
 	if frame_index >= 2 and frame_index <= 3:
-		_ellipse(canvas, Vector2(9.5, 9.6), 2.5 if frame_index == 2 else 1.6, 0.7, K_DARK)
+		_ellipse(canvas, Vector2(9.5 + BURST_SHIFT, 9.6), 2.5 if frame_index == 2 else 1.6, 0.7, K_DARK)
 	if frame_index == 4:
-		canvas.put(Vector2i(9, 8), K_LIGHT)
-		canvas.put(Vector2i(10, 9), K_DARK)
+		canvas.put(_shifted(Vector2i(9, 8)), K_LIGHT)
+		canvas.put(_shifted(Vector2i(10, 9)), K_DARK)
+		for at: Vector2i in [Vector2i(4, 8), Vector2i(7, 8)]:
+			_rim_rubble(canvas, at)
 	for at: Vector2i in chips[frame_index]:
-		_chip(canvas, at, K_BODY)
+		_chip(canvas, _shifted(at), K_BODY)
+	for at: Vector2i in rim[frame_index]:
+		_rim_chip(canvas, at)
 	_outline(canvas)
 	return canvas
 
 
 static func _rise_canvas(frame_index: int) -> GunArt.Canvas:
-	# EMERGE: the sand cracks, heaves and throws coarse chips up and out.
+	# EMERGE: the sand ring around the perimeter cracks and heaves, coarse rim
+	# chips are thrown up and fall back on both sides (outside the body) while
+	# the old central crack / chips play on the centre column.
 	var canvas := GunArt.Canvas.new(RISE_SIZE.x, RISE_SIZE.y)
+	var c := 9.5 + float(BURST_SHIFT)
 	match frame_index:
 		0:
-			_ellipse(canvas, Vector2(9.5, 11.2), 4.0, 1.4, K_BODY)
-			for x in range(4, 15):
+			_ridge(canvas, 11.7, 28.5, 1.0, K_BODY)
+			_ellipse(canvas, Vector2(c, 11.2), 4.0, 1.4, K_BODY)
+			for x in range(4, 59):
 				canvas.put(Vector2i(x, 12), K_DARK if x % 2 == 0 else K_ACCENT)
+			for at: Vector2i in [Vector2i(3, 9), Vector2i(6, 8)]:
+				_rim_chip(canvas, at)
 		1:
-			_ellipse(canvas, Vector2(9.5, 10.8), 5.5, 2.0, K_BODY)
-			canvas.put(Vector2i(9, 9), K_CORE)
-			_chip(canvas, Vector2i(6, 7), K_BODY)
-			_chip(canvas, Vector2i(11, 6), K_BODY)
+			_ridge(canvas, 11.4, 28.5, 1.3, K_BODY)
+			_ellipse(canvas, Vector2(c, 10.8), 5.5, 2.0, K_BODY)
+			canvas.put(_shifted(Vector2i(9, 9)), K_CORE)
+			_chip(canvas, _shifted(Vector2i(6, 7)), K_BODY)
+			_chip(canvas, _shifted(Vector2i(11, 6)), K_BODY)
+			for at: Vector2i in [Vector2i(2, 6), Vector2i(6, 5), Vector2i(8, 8)]:
+				_rim_chip(canvas, at)
 		2:
-			_ellipse(canvas, Vector2(9.5, 11.4), 6.0, 1.4, K_BODY)
+			_ridge(canvas, 11.6, 29.0, 1.1, K_BODY)
+			_ellipse(canvas, Vector2(c, 11.4), 6.0, 1.4, K_BODY)
 			for at: Vector2i in [Vector2i(3, 5), Vector2i(7, 3), Vector2i(11, 2), Vector2i(14, 5)]:
-				_chip(canvas, at, K_BODY)
+				_chip(canvas, _shifted(at), K_BODY)
+			for at: Vector2i in [Vector2i(2, 3), Vector2i(5, 2), Vector2i(8, 4)]:
+				_rim_chip(canvas, at)
 		3:
-			_ellipse(canvas, Vector2(9.5, 11.6), 6.5, 1.1, K_DARK)
+			_ridge(canvas, 11.8, 29.0, 0.9, K_DARK)
+			_ellipse(canvas, Vector2(c, 11.6), 6.5, 1.1, K_DARK)
 			for at: Vector2i in [Vector2i(2, 3), Vector2i(6, 1), Vector2i(12, 1), Vector2i(15, 3)]:
-				_chip(canvas, at, K_BODY)
+				_chip(canvas, _shifted(at), K_BODY)
+			for at: Vector2i in [Vector2i(2, 5), Vector2i(6, 4), Vector2i(8, 7)]:
+				_rim_chip(canvas, at)
 		_:
-			_ellipse(canvas, Vector2(9.5, 11.8), 7.0, 0.9, K_BODY)
+			_ridge(canvas, 11.8, 29.0, 0.9, K_BODY)
+			_ellipse(canvas, Vector2(c, 11.8), 7.0, 0.9, K_BODY)
 			for at: Vector2i in [Vector2i(3, 8), Vector2i(8, 7), Vector2i(12, 8), Vector2i(15, 9)]:
-				canvas.put(at, K_DARK)
-				canvas.put(at + Vector2i(1, 0), K_BODY)
+				canvas.put(_shifted(at), K_DARK)
+				canvas.put(_shifted(at) + Vector2i(1, 0), K_BODY)
+			for at: Vector2i in [Vector2i(3, 10), Vector2i(6, 9), Vector2i(8, 10)]:
+				_rim_rubble(canvas, at)
 	_outline(canvas)
 	return canvas
 

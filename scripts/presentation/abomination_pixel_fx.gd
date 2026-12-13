@@ -39,11 +39,15 @@ extends Node3D
 # (no tween, timer or shader TIME); pause and modals freeze it; a long step
 # shows the right later frame or ends a record (no catch-up). The lane's sprint
 # frame comes from the same clock.
-# DEPTH: records near the boss's capsule (relocation chips, the stomp, a fresh
-# puff still under the body) are pushed along the camera back vector just past
-# the capsule's front support (orthographic: no screen offset) so they read in
+# DEPTH: charge records near the boss's capsule (the stomp, a fresh puff still
+# under the body) are pushed along the camera back vector just past the
+# capsule's front support (orthographic: no screen offset) so they read in
 # front of the huge body; puffs the boss has left behind keep FRONT_MARGIN only
-# and are depth-sorted honestly against every other body.
+# and are depth-sorted honestly against every other body. SINK / RISE
+# (relocation chips) always keep FRONT_MARGIN only, at their world ground
+# anchor: the clearance pushed them past the boss front plane and over an
+# unrelated player on the emergence point. The rising body may now hide chips
+# while it emerges; that is intended (see depth_nudge).
 # CULLING: custom_aabb is the local box of every written quad (any world pos).
 # ---------------------------------------------------------------------------
 
@@ -410,11 +414,23 @@ func _sync() -> void:
 		var point := owner_at if record.follow and owner_alive else record.point
 		var near_body := owner_alive and Vector2(point.x - owner_at.x, point.z - owner_at.z).length() <= reach
 		index = _write(multimesh, index, Art.cell(kind, 0, frame_index), point + Vector3.UP * FOOT_LIFT, right, up, back,
-			nudge if near_body else FRONT_MARGIN, world_to_view)
+			depth_nudge(record.effect, near_body, nudge), world_to_view)
 	multimesh.visible_instance_count = index
 	drawn_instances = index
 	_view.visible = index > 0
 	_apply_bounds()
+
+
+static func depth_nudge(effect: int, near_body: bool, clearance: float) -> float:
+	# Camera-back push of one record. Only charge PUFF / STOMP near the capsule
+	# keep the capsule clearance. SINK / RISE sit at NATURAL ground depth
+	# (FRONT_MARGIN): the clearance would carry them past the huge boss front
+	# plane and so in front of an unrelated player standing on the emergence
+	# point. Natural depth lets the rising body honestly hide chips as it
+	# emerges, which is intentionally preferable to painting them over others.
+	if effect == Effect.SINK or effect == Effect.RISE:
+		return FRONT_MARGIN
+	return clearance if near_body else FRONT_MARGIN
 
 
 func _clearance(back: Vector3) -> float:
