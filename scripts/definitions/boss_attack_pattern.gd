@@ -80,6 +80,22 @@ extends Resource
 #   scripts/enemies/dune_abomination.gd; this resource only carries the shared
 #   fields (id, weight, ranges, recovery, cooldown, sounds). The body stays
 #   planted in ATTACK (the non-charge branch).
+# CHARGE TRACKING ADDITION (Step 10, CHANGED CONTRACT for opted-in CHARGE
+# patterns only; every field defaults to DISABLED / zero, so other patterns
+# and unconfigured charges keep the exact straight, non-homing sprint):
+#   tracking_*    ONLY the first tracking_window_fraction of the REAL sprint
+#                 may turn towards the player (turn rate per second, cumulative
+#                 absolute budget, then locked; frozen per attack by
+#                 scripts/enemies/ai/charge_tracking.gd). Shipped: Burrowing
+#                 Charge 35 % / 45 deg/s / 18 deg, Mirror Lunge 25 % / 90 deg/s /
+#                 22 deg.
+#   enemy_damage / enemy_shove_*  per NORMAL enemy unit swept by the sprint,
+#                 once per charge: enemy HP (enemy-owned provenance; Step 9
+#                 reward routes, never player credit) and ONE forward shove
+#                 attenuated by the target's body_shove_resistance and clipped
+#                 by terrain. Shipped for both named charges: 100 HP and up to
+#                 1.2 m over 0.25 s. Bosses (the charger itself included) are
+#                 immune; the player is never shoved.
 enum Kind { CHARGE, SLAM, VOLLEY, CLEAVE, FURROW, RING, QUAKE }
 
 @export var id: StringName = &"boss_charge"
@@ -108,6 +124,14 @@ enum Kind { CHARGE, SLAM, VOLLEY, CLEAVE, FURROW, RING, QUAKE }
 @export_range(0.0, 100.0) var hp_damage: float = 0.0
 @export var infects: bool = false
 @export var attack_key: StringName = &""
+# CHARGE TRACKING ADDITION (see the header). Disabled by default.
+@export var tracking_enabled: bool = false
+@export_range(0.0, 1.0) var tracking_window_fraction: float = 0.0
+@export_range(0.0, 360.0) var tracking_turn_rate_degrees: float = 0.0
+@export_range(0.0, 90.0) var tracking_max_turn_degrees: float = 0.0
+@export_range(0.0, 10000.0) var enemy_damage: float = 0.0
+@export_range(0.0, 3.0) var enemy_shove_distance: float = 0.0
+@export_range(0.0, 1.0) var enemy_shove_seconds: float = 0.25
 
 @export_group("Slam")
 # Centre disc around the boss's position at the start of the windup.
@@ -141,6 +165,11 @@ const HARD_MAX_PULSES := 8
 # The early reflection tell is bounded so it can never stall a
 # fight (it ADDS to the full telegraph, it never replaces it).
 const HARD_MAX_REFLECTION := 2.0
+# Step 10 bounds of the enemy impact (enemy HP, metres, seconds).
+const HARD_MAX_ENEMY_DAMAGE := 10000.0
+const HARD_MAX_ENEMY_SHOVE := 3.0
+const HARD_MIN_ENEMY_SHOVE_SECONDS := 0.05
+const HARD_MAX_ENEMY_SHOVE_SECONDS := 1.0
 
 
 func sanitized() -> BossAttackPattern:
@@ -162,6 +191,16 @@ func sanitized() -> BossAttackPattern:
 	copy.hp_damage = _finite_clamp(hp_damage, 0.0, 100.0, 0.0)
 	copy.infects = infects
 	copy.attack_key = attack_key
+	# CHARGE TRACKING ADDITION: an invalid value disables; only a CHARGE uses it.
+	var charging := kind == Kind.CHARGE
+	copy.tracking_enabled = charging and tracking_enabled == true
+	copy.tracking_window_fraction = _finite_clamp(tracking_window_fraction, 0.0, 1.0, 0.0)
+	copy.tracking_turn_rate_degrees = _finite_clamp(tracking_turn_rate_degrees, 0.0, 360.0, 0.0)
+	copy.tracking_max_turn_degrees = _finite_clamp(tracking_max_turn_degrees, 0.0, 90.0, 0.0)
+	copy.enemy_damage = _finite_clamp(enemy_damage, 0.0, HARD_MAX_ENEMY_DAMAGE, 0.0) if charging else 0.0
+	copy.enemy_shove_distance = _finite_clamp(enemy_shove_distance, 0.0, HARD_MAX_ENEMY_SHOVE, 0.0) if charging else 0.0
+	copy.enemy_shove_seconds = _finite_clamp(enemy_shove_seconds, HARD_MIN_ENEMY_SHOVE_SECONDS,
+		HARD_MAX_ENEMY_SHOVE_SECONDS, 0.25)
 	copy.pulse_count = clampi(pulse_count, 0, HARD_MAX_PULSES)
 	copy.pulse_ring_radius = _finite_clamp(pulse_ring_radius, 1.0, 12.0, 5.5)
 	copy.attack_seconds = _finite_clamp(attack_seconds, 0.2, 4.0, 1.1)

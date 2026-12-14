@@ -125,12 +125,82 @@ extends "res://scripts/enemies/enemy.gd"
 #             Targetability, intangibility, sounds and the director handoff
 #             are unchanged (boss_burrow / boss_emerge still play here once).
 # Everything is presentation only: no state, timer, RNG draw, slot or cue.
+#
+# CHARGE TRACKING (Step 10, CHANGED CONTRACT; docs/ARCHITECTURE.md "Charge
+# tracking"). Applies to a CHARGE pattern that opts in (Burrowing Charge,
+# Mirror Lunge) of a boss BOUND to a run (enemy.gd "Step 10 charge impacts",
+# MIGRATION BOUNDARY); frozen on WINDUP entry. Other patterns, other bosses and
+# never-bound bosses keep the exact straight sprint and the ContactArea poll.
+#   TRACKING   only the first tracking_window_fraction of the REAL sprint
+#              (nominal distance) may turn the heading (aim_direction / facing)
+#              towards the player's current position, bounded per second and
+#              by a cumulative absolute budget (ChargeTracking); then locked.
+#              aim_origin keeps the windup snapshot; speed, distance budget,
+#              windup, reflection, recovery and cooldown are unchanged. In a
+#              BOUNDED room the sprint never runs past the room's wall along
+#              its CURRENT heading (it ends there, like the snapshot clip).
+#   PLAYER HIT a SWEPT contact of each step's ACTUAL displacement replaces the
+#              polled ContactArea (ChargeImpacts PLAYER); offered to the next
+#              poll, expiring at the boss's next step; ONE accepted hit per
+#              charge (unchanged ledger).
+#   ENEMIES    each normal unit swept by the sprint takes enemy_damage ONCE per
+#              charge through its own provenance gate (enemy-owned source and
+#              instigator: Step 9 ASSIST / NONE routes, never player credit,
+#              poison chains rooted in the enemy) and ONE forward shove
+#              (resistance, terrain). Bosses, the charger itself included, are
+#              immune; the player is never shoved.
+#   WARNING    the windup lane stays the exact snapshot rectangle; under it the
+#              subtle ChargeFanView shows everywhere the tracked sprint can
+#              reach. During the sprint the lane is re-placed on the REMAINING
+#              path from the body's actual position and heading (move_lane)
+#              and the fan shrinks with the remaining correction; at the lock
+#              the fan disappears. The rise / sink presentation is untouched.
+#   END PATHS  RECOVERY after a natural end keeps only the last step's contact
+#              for one poll; death, burrow, travel / result
+#              (cancel_tracked_charge) void it and close the ledger.
+#
+# STEP 10 PHASE 2 (approved addition, ESCALATED identity only: the gate of
+# STAGE ESCALATION above - this exact script and ids, a regular Endless event,
+# stage >= 2; first appearances, Timed Survival, the Saint, the Pursuer and
+# optional / hunter events are untouched; no health-based phase exists).
+# Numbers: AbominationEscalation "Step 10 Phase 2" (the shipped .tres).
+#   ESCALATED TRACKING  the Burrowing Charge's frozen profile becomes 50 % of
+#              the nominal sprint at <= 60 deg/s, <= 30 deg cumulative (instead
+#              of 35 % / 45 / 18), frozen on WINDUP entry like every profile.
+#              Speed, range, windup, recovery and the 40 HP non-infecting player
+#              profile are unchanged.
+#   SLAM ORBIT each admitted slam freezes ONE HazardOrbit (scripts/hazards/
+#              hazard_orbit.gd): centre = the slam's snapshotted centre, the
+#              existing 5.5 m ring radius, 30 deg/s, the escalation's 1.5 s
+#              ACTIVE seconds, and a direction that ALTERNATES per admitted
+#              orbit slam (orbit_slams_admitted: +1, -1, +1, ...; no RNG draw,
+#              the ring's start angle keeps its existing single behavior_rng
+#              draw). The six OUTER columns are requested through
+#              orbit_hazard_requested with a private boss_pulse recipe copy
+#              (only active_seconds = 1.5; warning 1.7 s, 30 HP, no infection,
+#              id, caps and cue unchanged). The central boss_slam column stays
+#              an ordinary static request.
+#   PLANTED    the boss leaves ATTACK only after attack_seconds AND once the
+#              orbit reports no live column (every column finished ACTIVE,
+#              was evicted or freed), bounded by slam_orbit_hold_limit (pulse
+#              warning - windup + active + cleanup grace); no attack may start
+#              while the last orbit is unresolved, so no charge overlaps it.
+#   MISSING    (Fix08) a request the HazardField refused or dropped never
+#              becomes a column. When the hold limit expires (the grace
+#              boundary, slam_orbit_grace_expiries) the orbit retires exactly
+#              those missing requests (HazardOrbit.retire_missing; counted in
+#              slam_orbit_requests_retired, `requested` kept), so a later
+#              attack is possible again; a still live registered column keeps
+#              blocking until its own clock ends it. No new timer, no re-request.
 # ---------------------------------------------------------------------------
 
 enum BossState { EMERGE, APPROACH, WINDUP, ATTACK, RECOVERY, BURROW, HIDDEN, DEATH }
 
 # The BossDirector waits for this after a burrow (see HIDDEN).
 signal relocation_requested(boss_node: Node3D)
+# STEP 10 PHASE 2 (SLAM ORBIT): one outer column of an escalated slam with its
+# frozen HazardOrbit (CombatController._on_orbit_hazard_requested).
+signal orbit_hazard_requested(definition: HazardDefinition, position: Vector3, orbit: RefCounted)
 
 const BOSS_GROUP := &"bosses"
 const TELEGRAPH_GLOW := Color(1.0, 0.32, 0.06)
@@ -154,6 +224,12 @@ const QUAKE_POUND_SECONDS := 0.16
 const AbominationPixelFx := preload("res://scripts/presentation/abomination_pixel_fx.gd")
 const PIXEL_BOSS_ID := &"dune_abomination"
 const LANE_LIFT := 0.07
+# CHARGE TRACKING (see the header).
+const ChargeTracking := preload("res://scripts/enemies/ai/charge_tracking.gd")
+const ChargeFanView := preload("res://scripts/presentation/charge_fan_view.gd")
+const AbominationPixelArt := preload("res://scripts/presentation/abomination_pixel_art.gd")
+# STEP 10 PHASE 2 (see the header).
+const HazardOrbitModel := preload("res://scripts/hazards/hazard_orbit.gd")
 
 @export var escalation: AbominationEscalation = ESCALATION_DEFAULT
 
@@ -263,6 +339,33 @@ var _trace_from := Vector3.ZERO
 var _boss_attack: MeleeAttackContext = null
 var _boss_hit_landed := false
 var boss_hits_accepted: int = 0
+# CHARGE TRACKING (Step 10, see the header). Frozen on WINDUP entry of a
+# CHARGE: whether this attack is bound (tracked / swept), its profile and its
+# enemy-owned provenance.
+var tracking := ChargeTracking.new()
+var impacts: ChargeImpactsModel = null
+var fan: ChargeFanView = null
+var _charge_bound := false
+var _tracking_profile: ChargeTracking.Profile = null
+var _charge_provenance: HitProvenance = null
+var _sweep_from := Vector3.ZERO
+var _sweep_player_from := Vector3.INF
+var _sweep_contact := false
+var _sweep_contact_flight: int = 0
+var sweep_contacts: int = 0
+var sweep_contacts_voided: int = 0
+var wall_room_stops: int = 0
+# STEP 10 PHASE 2 (see the header). The orbit of the CURRENT / last slam, the
+# run-owned alternation counter, the private orbit pulse recipe and the hold.
+var current_slam_orbit: RefCounted = null
+var orbit_slams_admitted: int = 0
+var slam_orbit_hold_limit: float = 0.0
+var _orbit_pulse_recipe: HazardDefinition = null
+var escalated_tracking_attacks: int = 0
+var slam_orbit_hold_steps: int = 0
+var slam_orbit_grace_expiries: int = 0
+# Fix08: orbit requests retired as never created at a hold expiry (diagnostic).
+var slam_orbit_requests_retired: int = 0
 
 
 func configure_boss(boss_definition: BossDefinition, stage_value: int) -> void:
@@ -405,13 +508,70 @@ func current_player_attack() -> MeleeAttackContext:
 	# PLAYER HIT JUDGE question (see HOW IT HURTS): the windup's frozen CHARGE
 	# profile while the sprint itself runs (ATTACK + CHARGE pattern) and this
 	# charge has not landed its one accepted hit; null otherwise.
-	if is_dead or is_queued_for_deletion() or state != BossState.ATTACK or _boss_hit_landed:
+	# CHARGE TRACKING: also for the ONE poll after the sprint's final step when
+	# that step really swept the player (it expires at the boss's next step).
+	if is_dead or is_queued_for_deletion() or _boss_hit_landed:
+		return null
+	if state != BossState.ATTACK and not _sweep_contact_live():
 		return null
 	if active_pattern == null or active_pattern.kind != BossAttackPattern.Kind.CHARGE:
 		return null
 	if _boss_attack == null or not _boss_attack.affects_player():
 		return null
 	return _boss_attack
+
+
+func is_touching_player() -> bool:
+	# CHARGE TRACKING: a bound sprint touches the player only through its
+	# SWEPT contact (see the header); every other state and every never-bound
+	# boss keep the ContactArea overlap.
+	if _charge_bound and ((state == BossState.ATTACK and _is_charge_pattern()) or _sweep_contact_live()):
+		return not is_dead and _sweep_contact_live()
+	return super()
+
+
+func _is_charge_pattern() -> bool:
+	return active_pattern != null and active_pattern.kind == BossAttackPattern.Kind.CHARGE
+
+
+func _sweep_contact_live() -> bool:
+	return _sweep_contact and _boss_attack != null and _sweep_contact_flight == _boss_attack.flight_id
+
+
+func _void_sweep_contact() -> void:
+	# Death, burrow or a cancellation: the pending swept contact is dropped.
+	if _sweep_contact:
+		sweep_contacts_voided += 1
+	_sweep_contact = false
+	_sweep_contact_flight = 0
+
+
+func _charge_attack_running(flight: int) -> bool:
+	# enemy.gd hook: this exact charge is still sprinting.
+	return not is_dead and state == BossState.ATTACK and _is_charge_pattern() and _boss_attack != null \
+		and _boss_attack.flight_id == flight
+
+
+func cancel_tracked_charge() -> void:
+	# Travel / result (CombatController, group ChargeTracking.CHARGER_GROUP):
+	# a charge windup or sprint ends NOW, with no stale contact, impact or
+	# warning; the ordinary RECOVERY follows (no damage, no cue).
+	if is_dead:
+		return
+	_void_sweep_contact()
+	if (state == BossState.WINDUP or state == BossState.ATTACK) and _is_charge_pattern():
+		_set_state(BossState.RECOVERY)
+	else:
+		_end_tracked_charge()
+
+
+func tracking_snapshot() -> Dictionary:
+	# Diagnostics (tests, inspector; a new dictionary per call).
+	return {"bound": _charge_bound, "profile": _tracking_profile.describe() if _tracking_profile != null else {},
+		"tracking": tracking.snapshot(), "impacts": impacts.snapshot() if impacts != null else {},
+		"enemy": charge_impact_snapshot(), "sweep_contact": _sweep_contact, "sweep_contacts": sweep_contacts,
+		"sweep_contacts_voided": sweep_contacts_voided, "wall_room_stops": wall_room_stops,
+		"fan": fan.state() if fan != null else {}, "direction": aim_direction}
 
 
 func commit_player_hit(hit_attack: MeleeAttackContext) -> void:
@@ -502,6 +662,9 @@ func get_charge_distance() -> float:
 func _behavior_velocity(delta: float, to_player: Vector3) -> Vector3:
 	# Called by Enemy._physics_process (never while paused). Advances the
 	# state clock and returns the desired horizontal velocity.
+	# CHARGE TRACKING: the previous step's swept contact had its poll; it
+	# expires now (offered for exactly one boss step).
+	_sweep_contact = false
 	state_time += delta
 	cooldown_remaining = maxf(0.0, cooldown_remaining - delta)
 	if _is_on_screen():
@@ -586,6 +749,9 @@ func can_start_attack(distance: float) -> bool:
 	# STAGE ESCALATION: no later attack while a quake band is still marked or
 	# hurting on the HazardField's own clock (escalated bosses only).
 	if escalation_active and quake_unresolved():
+		return false
+	# STEP 10 PHASE 2: no attack (no charge) overlaps a live orbiting slam.
+	if slam_orbit_unresolved():
 		return false
 	for pattern in boss.patterns:
 		if distance >= pattern.min_range and distance <= pattern.max_range:
@@ -673,6 +839,23 @@ func _start_windup(pattern: BossAttackPattern, to_player: Vector3) -> void:
 		var free_distance := AreaBounds.distance_to_wall(arena_bounds, aim_origin, aim_direction)
 		var body_radius := definition.radius if definition != null else 0.45
 		charge_distance_snapshot = clampf(free_distance - body_radius - 0.1, 0.0, pattern.charge_distance)
+	# CHARGE TRACKING (Step 10): bound or legacy, the profile and the
+	# enemy-owned provenance of THIS attack are frozen NOW.
+	_void_sweep_contact()
+	_charge_bound = sweeps and is_run_bound()
+	_tracking_profile = ChargeTracking.make_profile(pattern.tracking_enabled, pattern.tracking_window_fraction,
+		pattern.tracking_turn_rate_degrees, pattern.tracking_max_turn_degrees) if _charge_bound else ChargeTracking.Profile.new()
+	if _charge_bound and _uses_escalated_tracking(pattern):
+		# STEP 10 PHASE 2: the escalated identity's own profile, frozen NOW.
+		_tracking_profile = ChargeTracking.make_profile(true, escalation_tune.charge_tracking_window_fraction,
+			escalation_tune.charge_tracking_turn_rate_degrees, escalation_tune.charge_tracking_max_turn_degrees)
+		escalated_tracking_attacks += 1
+	_charge_provenance = make_charge_provenance(pattern.attack_key, _boss_attack.flight_id, pattern.enemy_damage > 0.0) \
+		if _charge_bound else null
+	if _charge_bound:
+		if impacts == null:
+			impacts = ChargeImpactsModel.new()
+		add_to_group(ChargeTracking.CHARGER_GROUP)
 	pulse_positions.clear()
 	if pattern.id == last_pattern_id:
 		pattern_streak += 1
@@ -681,6 +864,9 @@ func _start_windup(pattern: BossAttackPattern, to_player: Vector3) -> void:
 		last_pattern_id = pattern.id
 	if pattern.kind == BossAttackPattern.Kind.SLAM:
 		slam_center = aim_origin
+		# STEP 10 PHASE 2: an escalated slam freezes its orbit NOW (before any
+		# request); every other slam keeps the exact static ring.
+		current_slam_orbit = _admit_slam_orbit(pattern)
 		# The hazards' WARNING phase is the telegraph; the HazardField places
 		# them at the player's ground height, outside this physics callback.
 		if pattern.slam_hazard != null:
@@ -691,7 +877,11 @@ func _start_windup(pattern: BossAttackPattern, to_player: Vector3) -> void:
 				var angle := start_angle + TAU * float(index) / float(pattern.pulse_count)
 				var spot := slam_center + Vector3(cos(angle), 0.0, sin(angle)) * pattern.pulse_ring_radius
 				pulse_positions.append(spot)
-				hazard_requested.emit(pattern.pulse_hazard, spot)
+				if current_slam_orbit != null:
+					current_slam_orbit.call(&"note_requested")
+					orbit_hazard_requested.emit(_orbit_pulse_recipe, spot, current_slam_orbit)
+				else:
+					hazard_requested.emit(pattern.pulse_hazard, spot)
 	if pattern.kind == BossAttackPattern.Kind.QUAKE:
 		# STAGE ESCALATION: plan every band now (snapshot); the windup IS the
 		# first band's warning. The pieces are requested on WINDUP entry.
@@ -699,6 +889,44 @@ func _start_windup(pattern: BossAttackPattern, to_player: Vector3) -> void:
 		if escalation_active:
 			windup_seconds = escalation_tune.quake_first_warning_seconds
 	_set_state(BossState.WINDUP)
+
+
+func _uses_escalated_tracking(pattern: BossAttackPattern) -> bool:
+	# STEP 10 PHASE 2: the escalated identity's own Burrowing Charge profile.
+	return escalation_active and escalation_tune != null and escalation_tune.charge_tracking_enabled \
+		and pattern != null and pattern.kind == BossAttackPattern.Kind.CHARGE and escalation_identity_ok()
+
+
+func _admit_slam_orbit(pattern: BossAttackPattern) -> RefCounted:
+	# STEP 10 PHASE 2 (SLAM ORBIT): the frozen orbit of THIS slam, or null for
+	# every non-escalated boss / disabled tuning / slam without outer columns.
+	slam_orbit_hold_limit = 0.0
+	if not escalation_active or escalation_tune == null or not escalation_tune.slam_orbit_enabled:
+		return null
+	if pattern == null or pattern.pulse_hazard == null or pattern.pulse_count <= 0 or not escalation_identity_ok():
+		return null
+	if _orbit_pulse_recipe == null:
+		# Private copy: ONLY the active phase changes (id, warning, profile, cap,
+		# cue stay the shipped boss_pulse values).
+		_orbit_pulse_recipe = pattern.pulse_hazard.sanitized()
+		_orbit_pulse_recipe.active_seconds = escalation_tune.slam_orbit_active_seconds
+	var direction := 1.0 if orbit_slams_admitted % 2 == 0 else -1.0
+	var orbit := HazardOrbitModel.make(slam_center, pattern.pulse_ring_radius, direction,
+		escalation_tune.slam_orbit_rate_degrees, escalation_tune.slam_orbit_active_seconds, pattern.pulse_count,
+		hazard_attack_serial, get_instance_id())
+	if orbit == null:
+		return null
+	orbit_slams_admitted += 1
+	# PLANTED bound (see the header), measured in ATTACK state time.
+	var pulse_offset := maxf(0.0, _orbit_pulse_recipe.warning_seconds - pattern.get_windup_seconds())
+	slam_orbit_hold_limit = maxf(pattern.attack_seconds, pulse_offset + float(orbit.get(&"active_seconds"))
+		+ escalation_tune.slam_orbit_cleanup_grace_seconds)
+	return orbit
+
+
+func slam_orbit_unresolved() -> bool:
+	# STEP 10 PHASE 2: a column of the current / last slam may still warn or hurt.
+	return current_slam_orbit != null and bool(current_slam_orbit.call(&"unresolved"))
 
 
 func _plan_quake() -> void:
@@ -724,11 +952,35 @@ func _attack_velocity(delta: float) -> Vector3:
 	if active_pattern.kind == BossAttackPattern.Kind.CHARGE:
 		# Straight along the snapshot; the final step is shortened so the
 		# sprint covers exactly charge_distance (never past the lane).
+		# CHARGE TRACKING: a bound, opted-in sprint may first turn its heading
+		# for this step's share of the tracking window, then moves the whole
+		# step along it; in a bounded room it never runs past the wall along
+		# the CURRENT heading (the sprint then ends at that wall).
 		var remaining := maxf(0.0, get_charge_distance() - charge_travelled)
 		var speed := active_pattern.charge_speed
 		if delta > 0.0:
 			speed = minf(speed, remaining / delta)
-		charge_travelled += speed * delta
+		var step := speed * delta
+		if _charge_bound and tracking.active:
+			var desired := Vector3.ZERO
+			if is_run_live() and player != null and is_instance_valid(player):
+				desired = player.global_position - global_position
+			tracking.advance(step, desired)
+			if tracking.cumulative > 0.0:
+				aim_direction = tracking.heading
+				facing = aim_direction
+			if AreaBounds.is_bounded(arena_bounds) and delta > 0.0:
+				var body_radius := definition.radius if definition != null else 0.45
+				var room := maxf(0.0, AreaBounds.distance_to_wall(arena_bounds, global_position, aim_direction)
+					- body_radius - 0.1)
+				if step > room:
+					# Ends at the wall: the nominal budget is spent at once.
+					wall_room_stops += 1
+					step = room
+					speed = room / delta
+					charge_travelled = get_charge_distance()
+		charge_travelled = minf(charge_travelled + step, maxf(get_charge_distance(), charge_travelled))
+		_sweep_from = global_position
 		return aim_direction * speed
 	if active_pattern.kind == BossAttackPattern.Kind.QUAKE and escalation_tune != null:
 		# GRAVE QUAKE: planted and pounding; RECOVERY only once the field
@@ -745,6 +997,21 @@ func _attack_velocity(delta: float) -> Vector3:
 		return Vector3.ZERO
 	# SLAM: planted while the discs fire.
 	if state_time >= active_pattern.attack_seconds:
+		if active_pattern.kind == BossAttackPattern.Kind.SLAM and slam_orbit_unresolved():
+			# STEP 10 PHASE 2 (PLANTED): stay until every orbiting column ended
+			# its ACTIVE phase, bounded by the hold limit (never a lock).
+			if state_time < slam_orbit_hold_limit:
+				slam_orbit_hold_steps += 1
+				return Vector3.ZERO
+			slam_orbit_grace_expiries += 1
+			# Fix08 (MISSING-REQUEST RETIREMENT): at this existing bounded
+			# boundary every request that never became a column (refused by a
+			# full queue, dropped or invalidated) is retired, so a finished slam
+			# cannot block every later attack forever. Registered columns stay
+			# authoritative: a still LIVE one keeps slam_orbit_unresolved() true
+			# until its own clock ends it. Nothing is re-requested or delayed.
+			if current_slam_orbit != null:
+				slam_orbit_requests_retired += int(current_slam_orbit.call(&"retire_missing"))
 		_set_state(BossState.RECOVERY)
 	return Vector3.ZERO
 
@@ -759,12 +1026,125 @@ func _after_move(delta: float) -> void:
 		if pixel_fx != null:
 			pixel_fx.note_travel(_trace_from, global_position)
 		_trace_from = global_position
-		if charge_travelled >= get_charge_distance() - 0.001 or is_on_wall() \
-				or state_time >= active_pattern.get_charge_seconds() + CHARGE_TIME_MARGIN:
+		# CHARGE TRACKING: this step's swept player / enemy contacts, BEFORE the
+		# end checks, so the final step of a sprint still counts.
+		if _charge_bound:
+			_sweep_step()
+		if state == BossState.ATTACK and _is_charge_pattern() and (charge_travelled >= get_charge_distance() - 0.001 \
+				or is_on_wall() or state_time >= active_pattern.get_charge_seconds() + CHARGE_TIME_MARGIN):
+			# NATURAL END: nothing is carried over. Every enemy contact was
+			# judged and acted on in the SAME step that swept it (ChargeImpacts
+			# SAME-STEP COVERAGE); there is no end-of-sprint catch-up.
 			_set_state(BossState.RECOVERY)
+		elif state == BossState.ATTACK and _is_charge_pattern() and _charge_bound:
+			_update_tracked_warning()
 	_face(facing)
 	if pixel_fx != null:
 		pixel_fx.advance(delta)
+
+
+func _sweep_step() -> void:
+	# CHARGE TRACKING: the swept contacts of THIS step's actual displacement
+	# (_sweep_from -> the post-move position). The player contact is only
+	# offered to the next poll (the judge decides); enemy impacts act now.
+	if impacts == null or _boss_attack == null:
+		return
+	var from := _sweep_from
+	var to := global_position
+	if player != null and is_instance_valid(player):
+		var player_now := player.global_position
+		var player_before := _sweep_player_from if _sweep_player_from.is_finite() else player_now
+		if not _boss_hit_landed and _boss_attack.affects_player() \
+				and _sweep_charge_player(impacts, from, to, player_before, player_now):
+			_sweep_contact = true
+			_sweep_contact_flight = _boss_attack.flight_id
+			sweep_contacts += 1
+		_sweep_player_from = player_now
+	_apply_charge_impacts(impacts, from, to, _charge_provenance, active_pattern.enemy_damage,
+		active_pattern.enemy_shove_distance, active_pattern.enemy_shove_seconds, aim_direction, _boss_attack.flight_id)
+
+
+func _update_tracked_warning() -> void:
+	# CHARGE TRACKING presentation: the lane on the REMAINING path from the
+	# body's actual position and heading; the fan while correction is still
+	# permitted, gone at the lock.
+	var remaining := maxf(0.0, get_charge_distance() - charge_travelled)
+	var half_width := get_lane_half_width()
+	_move_lane_to(global_position, aim_direction, remaining)
+	if fan == null:
+		return
+	if tracking.correction_permitted():
+		fan.show_fan(global_position, aim_direction, tracking.remaining_turn_possible(), half_width, remaining,
+			_fan_ground_y() - global_position.y + LANE_LIFT * 0.5)
+	else:
+		fan.hide_fan()
+
+
+func _fan_ground_y() -> float:
+	# The lanes lie on the player's ground (see _show_lane).
+	return player.global_position.y if player != null and is_instance_valid(player) else global_position.y
+
+
+func _move_lane_to(origin: Vector3, direction: Vector3, remaining: float) -> void:
+	# CHARGE TRACKING: re-place the SHOWN lane on the remaining path (the same
+	# rectangle convention as _show_lane: half a width behind the centre,
+	# remaining + both rounded ends). Placement only (no phase / cue change).
+	# The Thirsting Saint overrides it for its own renderer.
+	var half_width := get_lane_half_width()
+	var length := remaining + 2.0 * half_width
+	if pixel_fx != null:
+		var start := origin - direction * half_width
+		start.y = _fan_ground_y()
+		pixel_fx.move_lane(start, direction, half_width, length, LANE_LIFT)
+		return
+	if lane == null or not lane.visible or not (lane.mesh is BoxMesh):
+		return
+	(lane.mesh as BoxMesh).size = Vector3(half_width * 2.0, 0.03, length)
+	if lane_fill != null and lane_fill.mesh is BoxMesh:
+		(lane_fill.mesh as BoxMesh).size = Vector3(half_width * 1.2, 0.035, length)
+		lane_fill.scale = Vector3.ONE
+		lane_fill.position = Vector3.ZERO
+	var center := origin + direction * (remaining * 0.5)
+	lane.global_position = Vector3(center.x, _fan_ground_y() + 0.07, center.z)
+	lane.global_rotation = Vector3(0.0, atan2(-direction.x, -direction.z), 0.0)
+
+
+func _fan_palette() -> Array:
+	# [outline, base] of the boss's own lane palette (the Saint overrides it).
+	return [AbominationPixelArt.LANE_GROUND[0], AbominationPixelArt.LANE_GROUND[1]]
+
+
+func _show_tracking_fan() -> void:
+	# CHARGE TRACKING: the whole reachable fan of the coming sprint from the
+	# windup snapshot, shown together with the lane (parent and Saint). The fan
+	# node is created LAZILY by the first bound, opted-in charge windup.
+	if not _charge_bound or active_pattern == null or not _is_charge_pattern():
+		return
+	var turn := ChargeTracking.max_possible_turn(_tracking_profile, get_charge_distance(), active_pattern.charge_speed)
+	if turn <= 0.0:
+		if fan != null:
+			fan.hide_fan()
+		return
+	if fan == null:
+		var palette := _fan_palette()
+		fan = ChargeFanView.new()
+		add_child(fan)
+		fan.setup(palette[0], palette[1])
+	fan.show_fan(aim_origin, aim_direction, turn, get_lane_half_width(), get_charge_distance(),
+		_fan_ground_y() - aim_origin.y + LANE_LIFT * 0.5)
+
+
+func _end_tracked_charge() -> void:
+	# CHARGE TRACKING: the tracker, the enemy ledger, the fan and the group end
+	# with the attack (idempotent; a natural end keeps only the last step's
+	# swept contact, see the header).
+	tracking.end()
+	if impacts != null:
+		impacts.close()
+	if fan != null:
+		fan.hide_fan()
+	if is_in_group(ChargeTracking.CHARGER_GROUP):
+		remove_from_group(ChargeTracking.CHARGER_GROUP)
 
 
 func _recovery_seconds() -> float:
@@ -794,6 +1174,8 @@ func _set_state(next: BossState) -> void:
 			active_pattern = null
 			charge_distance_snapshot = -1.0
 			far_time = 0.0
+			_void_sweep_contact()
+			_end_tracked_charge()
 			_hide_lane()
 			_reset_pose()
 		BossState.WINDUP:
@@ -805,6 +1187,16 @@ func _set_state(next: BossState) -> void:
 		BossState.ATTACK:
 			attacks_by_id[active_pattern.id] = int(attacks_by_id.get(active_pattern.id, 0)) + 1
 			charge_travelled = 0.0
+			# CHARGE TRACKING: the REAL sprint starts the tracker and the
+			# once-per-charge enemy ledger (a bound CHARGE only).
+			_sweep_from = global_position
+			_void_sweep_contact()
+			if _charge_bound and _is_charge_pattern() and _boss_attack != null:
+				tracking.begin(_boss_attack.flight_id, aim_direction, get_charge_distance(), active_pattern.charge_speed,
+					_tracking_profile)
+				if impacts != null:
+					impacts.begin(_boss_attack.flight_id)
+				_sweep_player_from = player.global_position if player != null and is_instance_valid(player) else Vector3.INF
 			if pixel_fx != null and active_pattern.kind == BossAttackPattern.Kind.CHARGE:
 				# The REAL sprint starts here (presentation only, no cue).
 				_trace_from = global_position
@@ -813,10 +1205,13 @@ func _set_state(next: BossState) -> void:
 			GameAudio.play_sfx(active_pattern.attack_sound)
 			_update_attack_pose()
 		BossState.RECOVERY:
+			_end_tracked_charge()
 			_hide_lane()
 			_reset_pose()
 		BossState.BURROW:
 			relocations += 1
+			_void_sweep_contact()
+			_end_tracked_charge()
 			_hide_lane()
 			_reset_pose()
 			_set_tangible(false)
@@ -831,6 +1226,10 @@ func _set_state(next: BossState) -> void:
 			relocation_pending = true
 			relocation_requested.emit(self)
 		BossState.DEATH:
+			_void_sweep_contact()
+			_end_tracked_charge()
+			if fan != null:
+				fan.clear()
 			_hide_lane()
 			if pixel_fx != null:
 				pixel_fx.clear()
@@ -1311,6 +1710,7 @@ func _show_lane() -> void:
 		var start := aim_origin - aim_direction * half_width
 		start.y = player.global_position.y if is_instance_valid(player) else aim_origin.y
 		pixel_fx.show_lane(start, aim_direction, half_width, get_lane_length(), LANE_LIFT)
+		_show_tracking_fan()
 		return
 	var width := get_lane_half_width() * 2.0
 	var length := get_lane_length()
@@ -1324,6 +1724,7 @@ func _show_lane() -> void:
 	lane.global_rotation = Vector3(0.0, atan2(-aim_direction.x, -aim_direction.z), 0.0)
 	lane.visible = true
 	_update_lane(0.0)
+	_show_tracking_fan()
 
 
 func _update_lane(progress: float) -> void:

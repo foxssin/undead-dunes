@@ -32,6 +32,24 @@ extends Resource
 # (script defaults harmless; the shipped Jackal: jackal_charge, 25 HP, no
 # infection) and frozen when the TELEGRAPH starts.
 #
+# CHARGE TRACKING (Step 10, CHANGED CONTRACT for opted-in data; every field
+# below defaults to DISABLED / zero, so an unconfigured charge stays the exact
+# straight, non-homing sprint described above):
+#   tracking_enabled / tracking_window_fraction / tracking_turn_rate_degrees /
+#   tracking_max_turn_degrees  ONLY the first window_fraction of the REAL
+#                 sprint may turn towards the player, at most turn_rate per
+#                 second and max_turn degrees of CUMULATIVE ABSOLUTE turn
+#                 (reversals spend budget too); then the heading is locked.
+#                 Frozen per attack (scripts/enemies/ai/charge_tracking.gd).
+#                 Shipped Jackal: 1/3, 75 deg/s, 20 deg.
+#   enemy_shove_distance / enemy_shove_seconds  ONE brief forward shove per
+#                 normal enemy unit swept by the charge, attenuated by the
+#                 target's existing body_shove_resistance and clipped by
+#                 terrain. Shipped Jackal: up to 0.8 m over 0.2 s.
+#   enemy_damage  enemy HP dealt once per normal unit per charge (enemy-owned
+#                 provenance, Step 9 reward routes). Shipped Jackal: 0.
+# Bosses are never affected; the player is never shoved.
+#
 # HARD BOUNDS (independent of the data, applied by sanitized())
 # Speeds and distances are clamped so that no data file can make a charge
 # unreadable: at most HARD_MAX_CHARGE_SPEED m/s over HARD_MAX_CHARGE_DISTANCE,
@@ -69,8 +87,21 @@ extends Resource
 @export_range(0.0, 100.0) var hp_damage: float = 0.0
 @export var infects: bool = false
 @export var attack_key: StringName = &""
+# CHARGE TRACKING (see the header). Disabled by default.
+@export var tracking_enabled: bool = false
+@export_range(0.0, 1.0) var tracking_window_fraction: float = 0.0
+@export_range(0.0, 360.0) var tracking_turn_rate_degrees: float = 0.0
+@export_range(0.0, 90.0) var tracking_max_turn_degrees: float = 0.0
+@export_range(0.0, 3.0) var enemy_shove_distance: float = 0.0
+@export_range(0.0, 1.0) var enemy_shove_seconds: float = 0.2
+@export_range(0.0, 10000.0) var enemy_damage: float = 0.0
 
 const HARD_MAX_CHARGE_SPEED := 14.0
+# Step 10 bounds of the enemy impact (metres, seconds, enemy HP).
+const HARD_MAX_ENEMY_SHOVE := 3.0
+const HARD_MIN_ENEMY_SHOVE_SECONDS := 0.05
+const HARD_MAX_ENEMY_SHOVE_SECONDS := 1.0
+const HARD_MAX_ENEMY_DAMAGE := 10000.0
 const HARD_MAX_CHARGE_DISTANCE := 10.0
 const HARD_MIN_TELEGRAPH := 0.45
 const HARD_MAX_CONCURRENT := 6
@@ -98,6 +129,17 @@ func sanitized() -> ChargeAttack:
 	copy.hp_damage = _finite_clamp(hp_damage, 0.0, 100.0, 0.0)
 	copy.infects = infects
 	copy.attack_key = attack_key
+	# CHARGE TRACKING: an invalid value disables (never a default homing,
+	# shove or damage). The tracking numbers are sanitized again by
+	# ChargeTracking.make_profile() when an attack freezes them.
+	copy.tracking_enabled = tracking_enabled == true
+	copy.tracking_window_fraction = _finite_clamp(tracking_window_fraction, 0.0, 1.0, 0.0)
+	copy.tracking_turn_rate_degrees = _finite_clamp(tracking_turn_rate_degrees, 0.0, 360.0, 0.0)
+	copy.tracking_max_turn_degrees = _finite_clamp(tracking_max_turn_degrees, 0.0, 90.0, 0.0)
+	copy.enemy_shove_distance = _finite_clamp(enemy_shove_distance, 0.0, HARD_MAX_ENEMY_SHOVE, 0.0)
+	copy.enemy_shove_seconds = _finite_clamp(enemy_shove_seconds, HARD_MIN_ENEMY_SHOVE_SECONDS,
+		HARD_MAX_ENEMY_SHOVE_SECONDS, 0.2)
+	copy.enemy_damage = _finite_clamp(enemy_damage, 0.0, HARD_MAX_ENEMY_DAMAGE, 0.0)
 	return copy
 
 

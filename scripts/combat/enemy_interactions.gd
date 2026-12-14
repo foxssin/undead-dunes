@@ -654,6 +654,11 @@ func _resolve_field(field: Node3D, delta: float, epoch: int) -> void:
 	var center := field.global_position
 	var owner_id := context.owner_id
 	var extent := shape.max_extent() if shape != null else definition.radius
+	# Step 10 Phase 2 (ESCALATED SLAM ORBIT): an orbiting column is judged on
+	# the disc swept along this step's arc; the query grows by the arc's chord.
+	var orbiting: Node3D = field if shape == null and field.get(&"orbit") != null else null
+	if orbiting != null:
+		extent += float(orbiting.call(&"orbit_sweep_extent"))
 	var page: Array[RID] = []
 	if _pages.has(context.effect_id):
 		page = _pages[context.effect_id]
@@ -679,7 +684,7 @@ func _resolve_field(field: Node3D, delta: float, epoch: int) -> void:
 			candidates_ineligible += 1
 			continue
 		var target_id := target.get_instance_id()
-		var seen := _observe_in_field(target_id, owner_id, shape, definition.radius, center, space)
+		var seen := _observe_in_field(target_id, owner_id, shape, definition.radius, center, space, orbiting)
 		if seen != SEEN_CLEAR:
 			if seen == SEEN_INELIGIBLE:
 				candidates_ineligible += 1
@@ -762,7 +767,11 @@ func _observe(target_id: int) -> int:
 
 
 func _observe_in_field(target_id: int, owner_id: int, shape: HazardShape, radius: float, center: Vector3,
-		space: PhysicsDirectSpaceState3D) -> int:
+		space: PhysicsDirectSpaceState3D, orbiting: Node3D = null) -> int:
+	# `orbiting` (Step 10 Phase 2, optional): an orbiting escalated-slam column.
+	# Then `inside` is its disc swept along this step's arc with the real body
+	# radius (InfectiousPuddle.orbit_contains) and the sight ray starts at the
+	# swept arc's point closest to the target (orbit_closest_point).
 	# ONE CURRENT observation of one target for one piece, shared by the sweep
 	# and the member pass (the caller keeps its own diagnostics). In order:
 	#   eligible  _observe's facts, not the piece's owner, within
@@ -789,13 +798,21 @@ func _observe_in_field(target_id: int, owner_id: int, shape: HazardShape, radius
 	if shape != null:
 		if not shape.contains_point(at, body):
 			return SEEN_OUTSIDE
+	elif orbiting != null:
+		if not bool(orbiting.call(&"orbit_contains", at, body)):
+			return SEEN_OUTSIDE
 	elif not EffectQueries.within_flat_reach(center, at, radius + body):
 		return SEEN_OUTSIDE
 	sight_checks += 1
 	if space == null:
 		return SEEN_BLOCKED
 	var lift := Vector3.UP * EffectQueries.AREA_SIGHT_HEIGHT
-	var eye := (center if shape == null else _sight_origin(shape, center, at)) + lift
+	var origin := center
+	if shape != null:
+		origin = _sight_origin(shape, center, at)
+	elif orbiting != null:
+		origin = orbiting.call(&"orbit_closest_point", at)
+	var eye := origin + lift
 	var goal := at + lift
 	var space_id := space.get_instance_id()
 	if _memo_ray[slot] != RAY_NONE and _memo_ray_space[slot] == space_id and _memo_ray_from[slot] == eye \

@@ -95,6 +95,23 @@ extends Node3D
 #   and gets exactly the old hazard. enemy_effect_contexts() /
 #   enemy_effect_fields() are read-only views for the EnemyInteractions step
 #   (bookkeeping release and target work); this field never damages enemies.
+#
+# ESCALATED SLAM ORBIT (Step 10 Phase 2, docs/ARCHITECTURE.md "Escalated slam
+# orbit")
+#   request_hazard() takes a second OPTIONAL trailing value: a frozen
+#   HazardOrbit (scripts/hazards/hazard_orbit.gd), sent ONLY by an escalated
+#   Dune Abomination for its six outer boss_pulse columns
+#   (CombatController._on_orbit_hazard_requested). It rides in the queued entry
+#   exactly like the enemy context and is attached right after creation
+#   (InfectiousPuddle.attach_orbit, which registers the column with the orbit).
+#   Duplicates, caps, eviction, the deferred batch and its invalidation are
+#   unchanged; a dropped entry creates no column and registers nothing.
+#   find_touching(): an orbiting column additionally needs ONE clear world ray
+#   from its swept arc to the player (contact_sight_clear; every other hazard
+#   answers true without a ray). end_orbit_step(): called by CombatController
+#   at the end of every PLAYING physics step (after the player poll and the
+#   enemy resolve of that step) so each step judges exactly the arc travelled
+#   since the previous one. Bounded by the node cap (12).
 # ---------------------------------------------------------------------------
 
 const PUDDLE_SCRIPT := preload("res://scripts/hazards/infectious_puddle.gd")
@@ -147,7 +164,7 @@ var requests_invalidated: int = 0
 
 
 func request_hazard(definition: HazardDefinition, position_value: Vector3, source_id: int = 0,
-		hazard_shape: HazardShape = null, effect_context: RefCounted = null) -> bool:
+		hazard_shape: HazardShape = null, effect_context: RefCounted = null, orbit: RefCounted = null) -> bool:
 	# Queue one hazard; returns false when it was rejected (invalid input,
 	# field closed, duplicate from the same source, or too many this frame).
 	# SHAPED HAZARDS (Gravebound Pursuer): an optional HazardShape replaces the
@@ -169,7 +186,7 @@ func request_hazard(definition: HazardDefinition, position_value: Vector3, sourc
 			requests_rejected += 1
 			return false
 	if _requests.push({"definition": definition, "position": position_value, "source": source_id,
-			"shape": hazard_shape, "enemy_effect": effect_context}) != DeferredEffectQueue.PUSH_OK:
+			"shape": hazard_shape, "enemy_effect": effect_context, "orbit": orbit}) != DeferredEffectQueue.PUSH_OK:
 		requests_rejected += 1
 		return false
 	if hazard_shape != null:
@@ -220,6 +237,11 @@ func _flush_pending() -> void:
 		if effect_context != null and is_instance_valid(created) and not created.is_queued_for_deletion() \
 				and "enemy_effect" in created:
 			created.set(&"enemy_effect", effect_context)
+		# ESCALATED SLAM ORBIT: attached (and registered) the same way.
+		var orbit := entry.get("orbit") as RefCounted
+		if orbit != null and is_instance_valid(created) and not created.is_queued_for_deletion() \
+				and created.has_method(&"attach_orbit"):
+			created.call(&"attach_orbit", orbit)
 	_flush_depth -= 1
 	if _flush_depth == 0:
 		_batch_evictions.clear()
@@ -334,8 +356,18 @@ func find_touching(point: Vector3) -> Node3D:
 		if hazard.has_method(&"current_player_attack") and hazard.call(&"current_player_attack") == null:
 			continue
 		if hazard.contains_point(point):
+			# ESCALATED SLAM ORBIT: an orbiting column never hits behind scenery.
+			if hazard.has_method(&"contact_sight_clear") and not bool(hazard.call(&"contact_sight_clear", point)):
+				continue
 			return hazard
 	return null
+
+
+func end_orbit_step() -> void:
+	# See ESCALATED SLAM ORBIT: the end of one PLAYING physics step.
+	for hazard in get_children():
+		if not hazard.is_queued_for_deletion() and hazard.get(&"orbit") != null:
+			hazard.call(&"end_orbit_step")
 
 
 func live_hazards() -> Array[Node3D]:

@@ -3,13 +3,14 @@
 [ext_resource type="Script" path="res://scripts/definitions/enemy_definition.gd" id="1_enemy"]
 [ext_resource type="PackedScene" path="res://scenes/enemies/scarab.tscn" id="2_scene"]
 [ext_resource type="Script" path="res://scripts/definitions/melee_attack.gd" id="3_melee"]
+[ext_resource type="Script" path="res://scripts/definitions/flank_role.gd" id="4_flank"]
 
 [sub_resource type="Resource" id="Melee_attack"]
 script = ExtResource("3_melee")
 profile = &"scarab"
 windup_seconds = 0.35
-active_seconds = 0.1
-hit_windows = PackedVector2Array(0, 0.1)
+active_seconds = 0.16
+hit_windows = PackedVector2Array(0.06, 0.16)
 recovery_seconds = 0.4
 cooldown_seconds = 0.55
 retry_seconds = 0.25
@@ -23,6 +24,34 @@ hp_damage = 10.0
 attack_key = &"scarab_bite"
 windup_sound = &"scorpion_click"
 strike_sound = &"jackal_lunge"
+lunge_distance = 0.7
+lunge_seconds = 0.16
+tracking_enabled = true
+tracking_window_fraction = 0.5
+tracking_turn_rate_degrees = 120.0
+tracking_max_turn_degrees = 10.0
+
+[sub_resource type="Resource" id="Flank_role"]
+script = ExtResource("4_flank")
+approach_speed = 5.6
+heading_smoothing_seconds = 0.25
+heading_retain_seconds = 1.0
+min_heading_speed = 0.2
+rear_distance = 2.5
+rear_sector_degrees = 60.0
+lateral_bearing_degrees = 110.0
+lateral_radius = 2.5
+lateral_step_degrees = 60.0
+side_hold_seconds = 1.0
+side_flip_heading_degrees = 90.0
+blocked_fallback_seconds = 0.6
+blocked_progress_ratio = 0.35
+fallback_hold_seconds = 1.5
+weave_strength = 0.3
+occupancy_radius = 8.0
+occupancy_min_bearing_degrees = 45.0
+imbalance_threshold = 2
+side_reevaluate_seconds = 0.5
 
 [resource]
 script = ExtResource("1_enemy")
@@ -40,6 +69,7 @@ spawn_cost = 3.0
 max_alive = 0
 scene = ExtResource("2_scene")
 melee_attack = SubResource("Melee_attack")
+flank_role = SubResource("Flank_role")
 hit_sound = &"enemy_hit"
 body_shove_resistance = 0.55
 body_shove_max_speed = 3.2

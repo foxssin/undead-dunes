@@ -38,7 +38,11 @@ extends SceneTree
 #              clear_attack_presentation, result, death mid-charge, disabled
 #   ab         two identical seeded runs, the second with every renderer
 #              DETACHED: per-tick state / position / boss RNG state, attack /
-#              piece / field / contact / hit / kill counters are identical
+#              piece / field / contact / hit / kill / quake-resolution
+#              counters are identical; inside each run a test-owned
+#              LockstepPump replaces the Arena's idle-frame clock (one real
+#              advance_frame per physics step after the boss, hazard flush at
+#              a fixed phase), audited and removed on every return path
 #   stress     bounded budgets, overflow drops decoration only, the global RNG
 #              untouched by renderer paths, materials per instance, far-origin
 #              local bounds, per-instance isolation
@@ -86,8 +90,129 @@ const BOUNDARY_TOLERANCE := 0.0002
 # Minimum checks per section = the checks a passing run executes there
 # (charge runs _run_charge twice: 2 x 8 + 5); counted from the source, no
 # padding. A section that returns early is reported INCOMPLETE.
-const SECTION_MINIMUMS := {"art": 11, "identity": 9, "charge": 21, "relocate": 9, "quake": 17, "lifecycle": 9, "ab": 4,
+const SECTION_MINIMUMS := {"art": 11, "identity": 9, "charge": 21, "relocate": 9, "quake": 17, "lifecycle": 9, "ab": 9,
 	"stress": 10}
+# A/B trace windows (unchanged): charge samples 0..149, quake samples 150..409.
+const AB_CHARGE_SAMPLES := 150
+const AB_QUAKE_SAMPLES := 260
+
+
+# A/B ONLY (tests/README.md, Abomination Pixel, "A/B clock"). The HazardField
+# is advanced only from Arena._process (the IDLE frame, variable process delta)
+# while the boss and the trace run on PHYSICS ticks; the quake's last ring and
+# the boss's hold end at the same nominal 2.75 s, so the per-tick unresolved
+# query depended on how idle frames interleaved with physics steps (CPU load).
+# Inside _scenario ONLY, this test-owned node replaces that idle clock:
+# Arena.set_process(false), then once per PHYSICS step, after every
+# default-priority _physics_process (boss, player, Arena contact poll):
+#   1. HazardField.flush_now(): the requests this step emitted (the boss's
+#      quake pieces at WINDUP entry) are created NOW, before the field advances;
+#   2. exactly what the disabled Arena._process would have done (secured ->
+#      advance_secured, else the REAL advance_frame) with the PHYSICS delta;
+#   3. HazardField.flush_now() again: requests emitted DURING the advance are
+#      created before the next advance (the bounded queue's take_all empties it,
+#      so the engine's still-queued deferred flush later finds nothing: no
+#      duplicate creation).
+# Pausable like the Arena itself. No production code or engine flag changes;
+# it only audits (never corrects) what the clocks did.
+class LockstepPump extends Node:
+	const LATE_PRIORITY := 100000
+	var arena: Node = null
+	var field: Node = null
+	var steps: int = 0
+	var last_delta: float = 0.0
+	# Distinct physics deltas seen (value -> steps).
+	var deltas: Dictionary = {}
+	var paused_steps: int = 0
+	var arena_processing_steps: int = 0
+	var secured_steps: int = 0
+	# Hazards created by the pump's own flushes (before / after the advance).
+	var pre_flush_created: int = 0
+	var post_flush_created: int = 0
+	# Hazards created BETWEEN two pump steps (by anything else).
+	var foreign_created: int = 0
+	# A piece whose age changed between two pump steps, or that was first seen
+	# already aged: something other than the pump advanced the field.
+	var foreign_advances: int = 0
+	# A piece alive across one pump advance whose age did not grow by EXACTLY
+	# that step's delta (0 or 2+ field advances in one pump step).
+	var missed_advances: int = 0
+	var piece_advances: int = 0
+	# Pump steps that ended with a request still pending.
+	var unflushed_steps: int = 0
+	var _ages: Dictionary = {}
+	var _created_at_end: int = -1
+
+	func _init(target: Node) -> void:
+		arena = target
+		field = target.get("hazards")
+		name = "AbLockstepPump"
+		process_mode = Node.PROCESS_MODE_PAUSABLE
+		process_physics_priority = LATE_PRIORITY
+
+	func _physics_process(delta: float) -> void:
+		if not is_instance_valid(arena) or not is_instance_valid(field):
+			return
+		steps += 1
+		last_delta = delta
+		deltas[delta] = int(deltas.get(delta, 0)) + 1
+		if get_tree().paused:
+			paused_steps += 1
+		if arena.is_processing():
+			arena_processing_steps += 1
+		var created := int(field.get("hazards_created"))
+		if _created_at_end >= 0 and created != _created_at_end:
+			foreign_created += created - _created_at_end
+		for piece: Node in _pieces():
+			var id := piece.get_instance_id()
+			var age := float(piece.get("age"))
+			if (_ages.has(id) and age != float(_ages[id])) or (not _ages.has(id) and age != 0.0):
+				foreign_advances += 1
+		field.call("flush_now")
+		pre_flush_created += int(field.get("hazards_created")) - created
+		var before := {}
+		for piece: Node in _pieces():
+			before[piece.get_instance_id()] = float(piece.get("age"))
+		var flow: Object = arena.get("flow")
+		if flow != null and bool(flow.call("is_secured_phase")):
+			secured_steps += 1
+			arena.call("advance_secured", delta)
+		else:
+			arena.call("advance_frame", delta)
+		for piece: Node in _pieces():
+			var id := piece.get_instance_id()
+			if before.has(id):
+				if float(piece.get("age")) == float(before[id]) + delta:
+					piece_advances += 1
+				else:
+					missed_advances += 1
+		var mid := int(field.get("hazards_created"))
+		field.call("flush_now")
+		post_flush_created += int(field.get("hazards_created")) - mid
+		if int(field.call("pending_count")) > 0:
+			unflushed_steps += 1
+		_ages.clear()
+		for piece: Node in _pieces():
+			_ages[piece.get_instance_id()] = float(piece.get("age"))
+		_created_at_end = int(field.get("hazards_created"))
+
+	func _pieces() -> Array[Node]:
+		var result: Array[Node] = []
+		for piece: Node in field.get_children():
+			if not piece.is_queued_for_deletion():
+				result.append(piece)
+		return result
+
+	func audit() -> Dictionary:
+		# A snapshot (new dictionary); physics_frames lets the caller compare
+		# pump steps with the engine's real physics steps over a span.
+		return {"physics_frames": Engine.get_physics_frames(), "steps": steps, "paused_steps": paused_steps,
+			"arena_processing_steps": arena_processing_steps, "secured_steps": secured_steps,
+			"pre_flush_created": pre_flush_created, "post_flush_created": post_flush_created,
+			"foreign_created": foreign_created, "foreign_advances": foreign_advances, "missed_advances": missed_advances,
+			"piece_advances": piece_advances, "unflushed_steps": unflushed_steps,
+			"hazards_created": int(field.get("hazards_created")) if is_instance_valid(field) else -1,
+			"deltas": deltas.duplicate(), "mode": process_mode, "priority": process_physics_priority}
 
 var checks := 0
 var failures := 0
@@ -999,30 +1124,55 @@ func _test_lifecycle() -> void:
 
 func _scenario(detach: bool) -> Dictionary:
 	# One seeded scripted fight: a charge, then a quake, recorded per tick.
+	# CLOCK: from right after make_arena until this function returns, the
+	# Arena's idle _process is off and LockstepPump advances the real run loop
+	# once per physics step (see LockstepPump; tests/README.md "A/B clock").
+	# The boss is spawned after the pump is installed. Every return path below
+	# removes the pump and restores the Arena's processing (_remove_pump).
 	Fx.detach_new = detach
 	QuakeView.detach_new = detach
 	seed(424242)
 	var arena: Node = await make_arena(1313)
+	var was_processing := arena.is_processing()
+	arena.set_process(false)
+	var pump := LockstepPump.new(arena)
+	root.add_child(pump)
 	var boss: Node3D = await ready_boss(arena, 2)
 	var trace: Array = []
+	# Per sample, next to (never inside) the trace: [engine physics frame,
+	# pump steps, Arena.elapsed_time]; all read at the same physics_frame.
+	var clock: Array = []
 	if boss == null:
-		return {"trace": trace}
+		var aborted := _remove_pump(arena, pump, was_processing)
+		Fx.detach_new = false
+		QuakeView.detach_new = false
+		return {"trace": trace, "clock": clock, "counters": [], "drew": false, "span": {}, "pump": aborted}
 	var rng: RandomNumberGenerator = boss.get("behavior_rng")
 	await force_pattern(arena, boss, 12.0, 33.0, false)
-	for tick in range(150):
+	var span_start := pump.audit()
+	var requested_start := int(boss.get("quake_pieces_requested"))
+	for tick in range(AB_CHARGE_SAMPLES):
 		trace.append([int(boss.get("state")), boss.global_position.snapped(Vector3.ONE * 0.0001), rng.state])
+		clock.append([Engine.get_physics_frames(), pump.steps, float(arena.get("elapsed_time"))])
 		await physics_frame
 	await wait_state(boss, S_APPROACH, 300)
 	await force_pattern(arena, boss, 8.0, 33.0, true)
-	for tick in range(260):
+	for tick in range(AB_QUAKE_SAMPLES):
 		trace.append([int(boss.get("state")), boss.global_position.snapped(Vector3.ONE * 0.0001), rng.state,
 			arena.hazards.call("has_unresolved_kind", QUAKE_ID)])
+		clock.append([Engine.get_physics_frames(), pump.steps, float(arena.get("elapsed_time"))])
 		await physics_frame
+	var span_end := pump.audit()
+	var span := {"start": span_start, "end": span_end,
+		"quake_requested": int(boss.get("quake_pieces_requested")) - requested_start}
 	var field: Node3D = arena.hazards
+	# The boss's resolution waits / grace expiries and the field's stale
+	# activations are exactly the values a field-clock phase shift would move.
 	var counters := [boss.get("attacks_by_id"), int(boss.get("quake_pieces_requested")), int(boss.get("windups_started")),
 		int(field.get("hazards_created")), int(field.get("hazards_evicted")), int(field.get("activation_cues")),
 		int(arena.combat.immune_contacts), int(arena.combat.hazard_hits), int(arena.run_state.hits_taken),
-		int(arena.run_state.hits_ignored)]
+		int(arena.run_state.hits_ignored), int(boss.get("quake_resolution_waits")), int(boss.get("quake_grace_expiries")),
+		int(field.get("stale_activation_skips"))]
 	var defeated := [0]
 	boss.connect(&"defeated", func(_enemy: Node) -> void: defeated[0] = int(defeated[0]) + 1)
 	kill(boss)
@@ -1031,9 +1181,128 @@ func _scenario(detach: bool) -> Dictionary:
 	counters.append(int(boss.get("state")))
 	var fx := fx_of(boss)
 	var drew := fx != null and fx.lane_shows > 0
+	var removed := _remove_pump(arena, pump, was_processing)
 	Fx.detach_new = false
 	QuakeView.detach_new = false
-	return {"trace": trace, "counters": counters, "drew": drew}
+	return {"trace": trace, "clock": clock, "counters": counters, "drew": drew, "span": span, "pump": removed}
+
+
+func _pump_nodes() -> int:
+	var count := 0
+	for node: Node in root.find_children("*", "", true, false):
+		if node is LockstepPump:
+			count += 1
+	return count
+
+
+func _remove_pump(arena: Node, pump: LockstepPump, was_processing: bool) -> Dictionary:
+	# Frees the pump at once (no deferred free, no extra frame) and restores
+	# the Arena's own _process; reports what it really found afterwards.
+	var life: Dictionary = pump.audit() if is_instance_valid(pump) else {}
+	if is_instance_valid(pump):
+		if pump.get_parent() != null:
+			pump.get_parent().remove_child(pump)
+		pump.free()
+	if is_instance_valid(arena):
+		arena.set_process(was_processing)
+	return {"life": life, "was_processing": was_processing, "freed": not is_instance_valid(pump),
+		"processing_after": is_instance_valid(arena) and arena.is_processing(), "leftover": _pump_nodes()}
+
+
+func _span_delta(run: Dictionary, key: String) -> int:
+	var span: Dictionary = run.get("span", {})
+	if not span.has("start") or not span.has("end"):
+		return -1
+	return int((span["end"] as Dictionary)[key]) - int((span["start"] as Dictionary)[key])
+
+
+func _pump_clock_problem(run: Dictionary) -> String:
+	# "" when the pump really was the run loop's only clock: one pump step and
+	# one advance_frame (elapsed_time += delta, exact) per real physics step
+	# across every sample of both windows, as many pump steps as physics steps
+	# over the whole span (gap included), one fixed physics delta, never while
+	# paused, never with Arena._process enabled.
+	var clock: Array = run.get("clock", [])
+	var life: Dictionary = (run.get("pump", {}) as Dictionary).get("life", {})
+	if clock.size() != AB_CHARGE_SAMPLES + AB_QUAKE_SAMPLES or life.is_empty():
+		return "clock samples %d, pump audit %s" % [clock.size(), str(not life.is_empty())]
+	var deltas: Dictionary = life["deltas"]
+	if deltas.size() != 1:
+		return "pump saw %d distinct deltas %s" % [deltas.size(), str(deltas.keys())]
+	var delta: float = deltas.keys()[0]
+	if absf(delta - 1.0 / float(Engine.physics_ticks_per_second)) > 1.0e-9:
+		return "pump delta %.12f is not one physics step" % delta
+	if int(life["paused_steps"]) != 0 or int(life["arena_processing_steps"]) != 0:
+		return "pump stepped %d times while paused, %d times with Arena._process on" % [int(life["paused_steps"]),
+			int(life["arena_processing_steps"])]
+	if int(life["mode"]) != Node.PROCESS_MODE_PAUSABLE or int(life["priority"]) != LockstepPump.LATE_PRIORITY:
+		return "pump mode %d / priority %d" % [int(life["mode"]), int(life["priority"])]
+	for index in range(1, clock.size()):
+		if index == AB_CHARGE_SAMPLES:
+			continue
+		var previous: Array = clock[index - 1]
+		var current: Array = clock[index]
+		if int(current[0]) - int(previous[0]) != 1 or int(current[1]) - int(previous[1]) != 1 \
+				or float(current[2]) != float(previous[2]) + delta:
+			return "sample %d: physics +%d, pump +%d, elapsed %.9f -> %.9f" % [index, int(current[0]) - int(previous[0]),
+				int(current[1]) - int(previous[1]), float(previous[2]), float(current[2])]
+	var physics_span := int(clock[clock.size() - 1][0]) - int(clock[0][0])
+	var pump_span := int(clock[clock.size() - 1][1]) - int(clock[0][1])
+	if physics_span != pump_span or _span_delta(run, "steps") != _span_delta(run, "physics_frames"):
+		return "pump steps %d / %d vs physics steps %d / %d over the span" % [pump_span, _span_delta(run, "steps"),
+			physics_span, _span_delta(run, "physics_frames")]
+	return ""
+
+
+func _pump_field_problem(run: Dictionary) -> String:
+	# "" when, over the span, the field advanced exactly once per pump step and
+	# nowhere else: no piece aged between pump steps or was first seen aged, every
+	# piece alive across a pump advance aged by exactly that delta (not 0, not
+	# twice), the queue was empty at the end of every pump step, and real quake
+	# pieces were observed (not vacuous).
+	var problems: Array[String] = []
+	for key: String in ["foreign_advances", "missed_advances", "unflushed_steps", "secured_steps"]:
+		if _span_delta(run, key) != 0:
+			problems.append("%s=%d" % [key, _span_delta(run, key)])
+	var life: Dictionary = (run.get("pump", {}) as Dictionary).get("life", {})
+	if life.is_empty() or int(life["foreign_advances"]) != 0:
+		problems.append("lifetime foreign_advances=%s" % str(life.get("foreign_advances", "?")))
+	if _span_delta(run, "piece_advances") <= 0:
+		problems.append("no piece advance observed (%d)" % _span_delta(run, "piece_advances"))
+	return ", ".join(problems)
+
+
+func _pump_creation_problem(run: Dictionary) -> String:
+	# "" when every hazard created over the span came from the pump's flushes
+	# (none between pump steps), and the boss's quake requests were created by
+	# the pre-advance flush of the step that emitted them.
+	var span: Dictionary = run.get("span", {})
+	var requested := int(span.get("quake_requested", -1))
+	var pre := _span_delta(run, "pre_flush_created")
+	var post := _span_delta(run, "post_flush_created")
+	var foreign := _span_delta(run, "foreign_created")
+	var created := _span_delta(run, "hazards_created")
+	if requested <= 0 or foreign != 0 or pre + post != created or pre < requested:
+		return "quake requested %d, created %d = pre-advance %d + post-advance %d, between steps %d" % [requested, created,
+			pre, post, foreign]
+	return ""
+
+
+func _pump_restore_problem(run: Dictionary) -> String:
+	var removed: Dictionary = run.get("pump", {})
+	if removed.is_empty():
+		return "no pump report"
+	if not bool(removed["was_processing"]) or not bool(removed["processing_after"]) or not bool(removed["freed"]) \
+			or int(removed["leftover"]) != 0:
+		return "Arena processing before %s after %s, pump freed %s, pump nodes left %d" % [str(removed["was_processing"]),
+			str(removed["processing_after"]), str(removed["freed"]), int(removed["leftover"])]
+	return ""
+
+
+func _both(problem_a: String, problem_b: String) -> String:
+	if problem_a == "" and problem_b == "":
+		return "ok"
+	return "drawn: %s | detached: %s" % [problem_a if problem_a != "" else "ok", problem_b if problem_b != "" else "ok"]
 
 
 func _test_ab() -> void:
@@ -1052,6 +1321,33 @@ func _test_ab() -> void:
 	check(drawn["counters"] == detached["counters"], "attack / piece / field / contact / hit / kill counters are identical %s vs %s"
 		% [str(drawn["counters"]), str(detached["counters"])])
 	check(bool(drawn["drew"]) and not bool(detached["drew"]), "the first run really drew, the second really was detached")
+	# Clock guards: the renderer must be the ONLY difference between the runs.
+	var clock_report := _both(_pump_clock_problem(drawn), _pump_clock_problem(detached))
+	check(clock_report == "ok", "both runs: one pump step and one real advance_frame per real physics step at one fixed physics delta, pausable, Arena._process off (%s)"
+		% clock_report)
+	var field_report := _both(_pump_field_problem(drawn), _pump_field_problem(detached))
+	check(field_report == "ok", "both runs: the HazardField advanced exactly once per pump step and never elsewhere; no request left pending (%s)"
+		% field_report)
+	var creation_report := _both(_pump_creation_problem(drawn), _pump_creation_problem(detached))
+	check(creation_report == "ok", "both runs: every hazard was created by the pump's flushes, the quake pieces before the advance of their own step (%s)"
+		% creation_report)
+	var elapsed_a: Array = []
+	var elapsed_b: Array = []
+	for sample: Array in drawn["clock"]:
+		elapsed_a.append(sample[2])
+	for sample: Array in detached["clock"]:
+		elapsed_b.append(sample[2])
+	var life_a: Dictionary = (drawn["pump"] as Dictionary).get("life", {})
+	var life_b: Dictionary = (detached["pump"] as Dictionary).get("life", {})
+	check(elapsed_a.size() == AB_CHARGE_SAMPLES + AB_QUAKE_SAMPLES and elapsed_a == elapsed_b
+		and (life_a.get("deltas", {}) as Dictionary).keys() == (life_b.get("deltas", {}) as Dictionary).keys()
+		and _span_delta(drawn, "steps") == _span_delta(detached, "steps")
+		and _span_delta(drawn, "pre_flush_created") == _span_delta(detached, "pre_flush_created"),
+		"both runs drove the IDENTICAL clock: per-sample elapsed_time, delta, span steps and pre-advance creations")
+	var restore_report := _both(_pump_restore_problem(drawn), _pump_restore_problem(detached))
+	check(restore_report == "ok" and _pump_nodes() == 0,
+		"both runs: the pump was freed and the Arena's _process restored on return; no pump left (%s, now %d)"
+		% [restore_report, _pump_nodes()])
 
 
 # ----------------------------------------------------------------- stress --

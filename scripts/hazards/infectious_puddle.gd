@@ -88,6 +88,27 @@ const SaintPoolView := preload("res://scripts/presentation/saint_pool_view.gd")
 const PursuerView := preload("res://scripts/presentation/pursuer_hazard_view.gd")
 # PLAYER HIT PROFILE (Step 7; see current_player_attack).
 const AttackContextScript := preload("res://scripts/combat/attack_context.gd")
+# ESCALATED SLAM ORBIT (Step 10 Phase 2, docs/ARCHITECTURE.md "Escalated slam
+# orbit"; opt-in per node, null for every other hazard). The HazardField
+# attaches a frozen HazardOrbit (scripts/hazards/hazard_orbit.gd) right after
+# creating one of the six OUTER boss_pulse columns of an ESCALATED Abomination
+# slam. Then, and only then:
+#   MOTION   the node's ground position is the orbit point at its own ACTIVE
+#            clock (HazardOrbit MOTION): fixed in WARNING, 30 deg/s for the
+#            1.5 s ACTIVE phase (45 deg), frozen in FADING and when evicted.
+#   CONTACT  contains_point() tests the disc swept along the arc travelled since
+#            the field's last end_orbit_step() (once per PLAYING physics step):
+#            the player poll and the enemy resolve of that step judge every
+#            position the column really occupied (no tunnelling, no static old
+#            footprint). contact_sight_clear(): ONE world ray from the swept
+#            arc's closest point to the player (nothing is hit behind scenery).
+#   VISUAL   the column's own pixel view moves with the node; one
+#            OrbitSweepView child shows the swept footprint + direction during
+#            WARNING and the remaining footprint during ACTIVE.
+# Phases, profile (30 HP, no infection), caps, eviction and cues are untouched.
+const HazardOrbitScript := preload("res://scripts/hazards/hazard_orbit.gd")
+const OrbitSweepView := preload("res://scripts/presentation/orbit_sweep_view.gd")
+const OrbitEffectQueries := preload("res://scripts/combat/effect_queries.gd")
 
 var definition: HazardDefinition
 var shape: HazardShape = null
@@ -121,6 +142,18 @@ var _attack: AttackContextScript = null
 # (the same circle / HazardShape the player contact uses). Phases, warning,
 # visuals, eviction, caps and the player contact are untouched.
 var enemy_effect: RefCounted = null
+# ESCALATED SLAM ORBIT state (see above; untouched without an orbit).
+var orbit: RefCounted = null
+var orbit_start_angle: float = 0.0
+var orbit_angle: float = 0.0
+var orbit_swept_from: float = 0.0
+var orbit_active_elapsed: float = 0.0
+var orbit_frozen := false
+var _orbit_view: OrbitSweepView = null
+var _orbit_queries: OrbitEffectQueries = null
+# Diagnostics.
+var orbit_contact_rays: int = 0
+var orbit_contact_blocked: int = 0
 
 
 func configure(source: HazardDefinition, order: int, hazard_shape: HazardShape = null) -> void:
@@ -187,9 +220,139 @@ func contains_point(point: Vector3) -> bool:
 	# own anchor, which is where the field placed this node).
 	if shape != null:
 		return shape.contains_point(point, definition.contact_margin)
+	if orbit != null:
+		# ESCALATED SLAM ORBIT: the disc swept along this step's arc.
+		return orbit_contains(point, definition.contact_margin)
 	# The shared inclusive planar circle test (EffectQueries AREA TARGET
 	# SELECTION); this stays a PLAYER contact rule, never enemy damage.
 	return EffectQueries.within_flat_reach(global_position, point, definition.radius + definition.contact_margin)
+
+
+# ------------------------------------------------------ escalated slam orbit --
+
+func attach_orbit(value: RefCounted) -> bool:
+	# HazardField, right after creating this node (in the tree, placed). Once.
+	if value == null or orbit != null or shape != null or phase != Phase.WARNING or not is_inside_tree():
+		return false
+	orbit = value
+	orbit_start_angle = float(orbit.call(&"bearing_of", global_position))
+	orbit_angle = orbit_start_angle
+	orbit_swept_from = orbit_start_angle
+	orbit_active_elapsed = 0.0
+	# Exactly on the frozen ring (the field placed it there; float noise only).
+	global_position = orbit.call(&"point_at", orbit_angle, global_position.y)
+	orbit.call(&"register", self)
+	_orbit_view = OrbitSweepView.new()
+	add_child(_orbit_view)
+	_orbit_view.setup()
+	_update_orbit_view()
+	return true
+
+
+func orbit_final_angle() -> float:
+	if orbit == null:
+		return 0.0
+	return float(orbit.call(&"angle_at", orbit_start_angle, float(orbit.get(&"active_seconds"))))
+
+
+func orbit_contains(point: Vector3, margin: float) -> bool:
+	# The column disc (radius + margin) swept along the arc since the last
+	# physics consumption (HazardOrbit SWEPT ARC CONTACT).
+	if orbit == null:
+		return false
+	var reach := definition.radius + maxf(margin, 0.0)
+	return HazardOrbitScript.arc_distance(point, orbit.get(&"center"), float(orbit.get(&"radius")), orbit_swept_from,
+		orbit_angle) <= reach
+
+
+func orbit_closest_point(point: Vector3) -> Vector3:
+	# The swept arc's point closest to `point` (at this node's ground height):
+	# the reference point of every sight ray of this step.
+	if orbit == null:
+		return global_position
+	var closest: Vector3 = HazardOrbitScript.arc_closest(point, orbit.get(&"center"), float(orbit.get(&"radius")),
+		orbit_swept_from, orbit_angle)
+	return Vector3(closest.x, global_position.y, closest.z)
+
+
+func orbit_sweep_extent() -> float:
+	# The chord of this step's swept arc (candidate queries grow by it).
+	if orbit == null:
+		return 0.0
+	var r := float(orbit.get(&"radius"))
+	return 2.0 * r * sin(minf(absf(orbit_angle - orbit_swept_from), PI) * 0.5)
+
+
+func end_orbit_step() -> void:
+	# HazardField.end_orbit_step (end of every PLAYING physics step): the next
+	# step's swept arc starts where this one ended.
+	orbit_swept_from = orbit_angle
+
+
+func contact_sight_clear(point: Vector3) -> bool:
+	# PLAYER contact of an orbiting column: ONE world ray from the swept arc's
+	# closest point to the player (scenery blocks). Every other hazard keeps the
+	# old rule (no ray, always true).
+	if orbit == null:
+		return true
+	var world := get_world_3d()
+	var space: PhysicsDirectSpaceState3D = world.direct_space_state if world != null else null
+	if space == null:
+		return false
+	if _orbit_queries == null:
+		_orbit_queries = OrbitEffectQueries.new()
+	var lift := Vector3.UP * OrbitEffectQueries.AREA_SIGHT_HEIGHT
+	orbit_contact_rays += 1
+	var clear := _orbit_queries.line_clear(space, orbit_closest_point(point) + lift, point + lift)
+	if not clear:
+		orbit_contact_blocked += 1
+	return clear
+
+
+func _advance_orbit() -> void:
+	# MOTION (HazardOrbit): a pure function of this node's own ACTIVE clock.
+	if orbit == null:
+		return
+	if not orbit_frozen:
+		var active := float(orbit.get(&"active_seconds"))
+		if phase == Phase.ACTIVE:
+			orbit_active_elapsed = minf(phase_time, active)
+		elif phase == Phase.FADING or phase == Phase.DONE:
+			# A natural end: exactly the full sweep (evict() froze it earlier).
+			orbit_active_elapsed = active
+			orbit_frozen = true
+	orbit_angle = float(orbit.call(&"angle_at", orbit_start_angle, orbit_active_elapsed))
+	global_position = orbit.call(&"point_at", orbit_angle, global_position.y)
+
+
+func _update_orbit_view() -> void:
+	if _orbit_view == null or orbit == null:
+		return
+	var final_angle := orbit_final_angle()
+	var direction := float(orbit.get(&"direction"))
+	var column_radius := definition.radius + definition.contact_margin
+	if phase == Phase.WARNING and not evicted:
+		_orbit_view.show_arc(orbit.get(&"center"), float(orbit.get(&"radius")), column_radius, orbit_start_angle,
+			final_angle, direction, global_position.y)
+	elif phase == Phase.ACTIVE and not evicted:
+		_orbit_view.show_arc(orbit.get(&"center"), float(orbit.get(&"radius")), column_radius, orbit_angle,
+			final_angle, direction, global_position.y)
+	else:
+		_orbit_view.hide_arc()
+
+
+func get_orbit_view() -> OrbitSweepView:
+	return _orbit_view
+
+
+func orbit_snapshot() -> Dictionary:
+	# Diagnostics (tests, inspector; a new dictionary per call).
+	if orbit == null:
+		return {}
+	return {"start": orbit_start_angle, "angle": orbit_angle, "swept_from": orbit_swept_from,
+		"final": orbit_final_angle(), "elapsed": orbit_active_elapsed, "frozen": orbit_frozen,
+		"contact_rays": orbit_contact_rays, "contact_blocked": orbit_contact_blocked,
+		"view": _orbit_view.state() if _orbit_view != null else {}}
 
 
 func advance(delta: float) -> StringName:
@@ -218,19 +381,28 @@ func advance(delta: float) -> StringName:
 			break
 		else:
 			break
+	if orbit != null:
+		# ESCALATED SLAM ORBIT: the position follows this node's own clock.
+		_advance_orbit()
+		_update_orbit_view()
 	_update_visual()
 	return event
 
 
 func evict() -> void:
 	# Cap policy: stop infecting now and fade out quickly. Safe to repeat.
+	# An orbiting column freezes where it stands (no motion after eviction).
+	if orbit != null:
+		orbit_frozen = true
 	if phase == Phase.DONE or phase == Phase.FADING:
 		evicted = true
+		_update_orbit_view()
 		return
 	evicted = true
 	phase = Phase.FADING
 	phase_time = 0.0
 	_fade_seconds = minf(EVICT_FADE_SECONDS, definition.fade_seconds)
+	_update_orbit_view()
 	_update_visual()
 
 

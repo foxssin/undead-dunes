@@ -265,6 +265,9 @@ const ReaperFx := preload("res://scripts/presentation/reaper_pixel_fx.gd")
 const SpecialistFx := preload("res://scripts/presentation/enemy_specialist_pixel_fx.gd")
 const AbominationFx := preload("res://scripts/presentation/abomination_pixel_fx.gd")
 const SaintFx := preload("res://scripts/presentation/saint_pixel_fx.gd")
+# Step 10 (charge tracking): the fan group and the tracked-charger group.
+const ChargeFanView := preload("res://scripts/presentation/charge_fan_view.gd")
+const ChargeTracking := preload("res://scripts/enemies/ai/charge_tracking.gd")
 const HostileProjectilesScript := preload("res://scripts/combat/hostile_projectiles.gd")
 const EnemyMeleeServiceScript := preload("res://scripts/combat/enemy_melee_service.gd")
 const AttackContext := preload("res://scripts/combat/attack_context.gd")
@@ -475,6 +478,10 @@ func track_enemy(enemy: Node3D) -> void:
 	enemy.hazard_requested.connect(_on_hazard_requested.bind(enemy.get_instance_id()))
 	if enemy.has_signal(&"shaped_hazard_requested"):
 		enemy.connect(&"shaped_hazard_requested", _on_shaped_hazard_requested.bind(enemy.get_instance_id()))
+	# Step 10 Phase 2: only the Dune Abomination script declares it (escalated
+	# slam orbit columns); every other enemy has no such signal.
+	if enemy.has_signal(&"orbit_hazard_requested"):
+		enemy.connect(&"orbit_hazard_requested", _on_orbit_hazard_requested.bind(enemy.get_instance_id()))
 
 
 # ------------------------------------------------------------- attacks --
@@ -730,6 +737,11 @@ func advance_effects(delta: float) -> void:
 		blood_trail.advance(delta, effects, flow)
 	if flow.is_playing():
 		enemy_interactions.resolve(delta)
+	# Step 10 Phase 2 (ESCALATED SLAM ORBIT): this step's player poll and enemy
+	# resolve judged the arc travelled since the previous step; the next step
+	# starts from here (HazardField.end_orbit_step, bounded by the node cap).
+	if hazards != null:
+		hazards.end_orbit_step()
 
 
 func cancel_pending_effects() -> void:
@@ -765,6 +777,8 @@ func clear_attack_presentation() -> void:
 		get_tree().call_group(SpecialistFx.GROUP, &"clear")
 		get_tree().call_group(AbominationFx.GROUP, &"clear")
 		get_tree().call_group(SaintFx.GROUP, &"clear")
+		# Step 10: every tracked charge's turning fan ends too.
+		get_tree().call_group(ChargeFanView.GROUP, &"clear")
 	_accepted_volley_id = 0
 
 
@@ -1189,6 +1203,8 @@ func cancel_hostile_for_travel() -> void:
 	# Step 9: a new enemy-field epoch; no root, ledger or piece of the old
 	# area can damage or reopen anything afterwards.
 	enemy_interactions.clear()
+	# Step 10: no tracked charge windup / sprint crosses the fade.
+	_cancel_tracked_charges()
 
 
 func close_hostile_attacks() -> void:
@@ -1202,6 +1218,17 @@ func close_hostile_attacks() -> void:
 		enemy_melee.call(&"close")
 	# Step 9: no enemy field freezes or damages anything afterwards.
 	enemy_interactions.close()
+	# Step 10: every running tracked charge ends now (no stale contact, ledger
+	# or warning; the closed service already refuses every enemy impact).
+	_cancel_tracked_charges()
+
+
+func _cancel_tracked_charges() -> void:
+	# Step 10 (charge tracking): every attacker in ChargeTracking.CHARGER_GROUP
+	# (bound Jackal / boss charges with a running telegraph, windup or sprint)
+	# ends its attack synchronously. Bounded by the group (live attackers only).
+	if is_inside_tree():
+		get_tree().call_group(ChargeTracking.CHARGER_GROUP, &"cancel_tracked_charge")
 
 
 func _on_hazard_requested(definition: HazardDefinition, at_position: Vector3, source_id: int) -> void:
@@ -1240,6 +1267,23 @@ func _on_shaped_hazard_requested(definition: HazardDefinition, hazard_shape: Haz
 		hazards.request_hazard(definition, hazard_shape.anchor3(), source_id, hazard_shape)
 	else:
 		hazards.request_hazard(definition, hazard_shape.anchor3(), source_id, hazard_shape, effect_context)
+
+
+func _on_orbit_hazard_requested(definition: HazardDefinition, at_position: Vector3, orbit: RefCounted,
+		source_id: int) -> void:
+	# Step 10 Phase 2 (ESCALATED SLAM ORBIT): one outer column of an escalated
+	# Dune Abomination slam. The same live-run gate and the same Step 9 freeze
+	# as a disc request (the shared per-slam DISCRETE ledger "b:<owner>:
+	# <serial>"); the frozen HazardOrbit rides along to the created node.
+	if not flow.accepts_same_frame_events():
+		hazard_requests_ignored += 1
+		return
+	var frozen := enemy_interactions.freeze_request(definition, source_id)
+	if bool(frozen.get("suppress", false)):
+		hazard_requests_suppressed += 1
+		return
+	var effect_context := frozen.get("context") as RefCounted
+	hazards.request_hazard(definition, at_position, source_id, null, effect_context, orbit)
 
 
 # ---------------------------------------------------------- area swaps --

@@ -133,6 +133,13 @@ extends Resource
 # (CombatController.track_enemy); a never-bound actor ignores it. Typed as
 # Resource for the same reason as spit_attack.
 @export var flesh_throw: Resource
+# CISTERN SCARAB FLANKER role tuning (Step 10 addition): a FlankRole
+# (scripts/definitions/flank_role.gd) read ONLY by scripts/enemies/
+# scarab_enemy.gd, and only when the Cistern trial binds the role through its
+# explicit spawn context. Shipped on scarab.tres only; null for every other
+# enemy and boss. A Scarab spawned anywhere else ignores it. Typed as Resource
+# for the same reason as spit_attack.
+@export var flank_role: Resource
 
 @export_group("Audio")
 # Sound IDs from scripts/audio/sound_bank.gd. GameAudio throttles the whole

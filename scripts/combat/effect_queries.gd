@@ -111,10 +111,12 @@ func enemies_in_box(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3
 
 
 func enemies_along(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, radius: float, height_center: float,
-		max_results: int) -> Array[Node3D]:
+		max_results: int, exclude: Array[RID] = []) -> Array[Node3D]:
 	# Enemy bodies overlapping a horizontal capsule swept from `from` to `to`
-	# (the player's ACTUAL movement of one physics step) at height_center
-	# above the floor point.
+	# (the player's ACTUAL movement of one physics step, or since Step 10 a
+	# charging enemy's: scripts/combat/charge_impacts.gd) at height_center
+	# above the floor point. `exclude` (optional, Step 10 paging): bodies this
+	# ONE query skips; the default empty list keeps every older caller exact.
 	var flat := Vector3(to.x - from.x, 0.0, to.z - from.z)
 	var length := flat.length()
 	var forward := flat / length if length > 0.0001 else Vector3.FORWARD
@@ -125,7 +127,7 @@ func enemies_along(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3,
 	var basis := Basis.looking_at(forward, Vector3.UP) * Basis(Vector3.RIGHT, PI * 0.5)
 	var middle := (from + to) * 0.5 + Vector3.UP * height_center
 	_shape_params.transform = Transform3D(basis, middle)
-	return _collect(space, max_results)
+	return _collect(space, max_results, exclude)
 
 
 func _collect(space: PhysicsDirectSpaceState3D, max_results: int, exclude: Array[RID] = []) -> Array[Node3D]:

@@ -58,6 +58,23 @@ extends Resource
 #                      &"tank", &"scarab"
 #   windup_sound       ONE cue per started windup (existing SoundBank ids)
 #   strike_sound       ONE cue per opened hit window (never per frame)
+# STRIKE LUNGE + TRACKING (Step 10, explicit opt-in; every field defaults to
+# DISABLED / zero, so the Walker, Runner and Tank are unchanged)
+#   lunge_distance     metres the body moves along its (tracked) aim during
+#                      the FIRST lunge_seconds of the ACTIVE strike, at a
+#                      constant speed, split truthfully over partial steps;
+#                      bounded by HARD_MAX_LUNGE_DISTANCE and never longer
+#                      than the strike itself (clamped to active_seconds).
+#                      Walls stop / slide it like any move_and_slide; it never
+#                      damages or shoves another enemy.
+#   tracking_*         ONLY the first tracking_window_fraction of the lunge may
+#                      turn the aim towards the player (turn rate per second,
+#                      cumulative absolute budget), then the aim is LOCKED;
+#                      frozen per strike (scripts/enemies/ai/charge_tracking.gd).
+#   Shipped Scarab: active 0.16 s (CHANGED from 0.10 s: the lunge lives inside
+#   the strike), hit window 0.06..0.16 s (only the final 0.10 s bites), lunge
+#   0.7 m over 0.16 s, tracking 50 % / 120 deg/s / 10 deg. Windup 0.35 s,
+#   recovery 0.40 s and the start distance are unchanged.
 # sanitized() returns a bounded private copy; the shared resource is never
 # written (every actor owns its copy, see enemy.gd ENEMY MELEE).
 # ---------------------------------------------------------------------------
@@ -83,6 +100,16 @@ const MIN_START_SLACK := 0.12
 @export var attack_key: StringName = &""
 @export var windup_sound: StringName = &""
 @export var strike_sound: StringName = &""
+# STRIKE LUNGE + TRACKING (see the header). Disabled by default.
+@export_range(0.0, 2.0) var lunge_distance: float = 0.0
+@export_range(0.0, 1.5) var lunge_seconds: float = 0.0
+@export var tracking_enabled: bool = false
+@export_range(0.0, 1.0) var tracking_window_fraction: float = 0.0
+@export_range(0.0, 360.0) var tracking_turn_rate_degrees: float = 0.0
+@export_range(0.0, 90.0) var tracking_max_turn_degrees: float = 0.0
+
+const HARD_MAX_LUNGE_DISTANCE := 2.0
+const MIN_LUNGE_SECONDS := 0.02
 
 
 func _finite(value: float, low: float, high: float, fallback: float) -> float:
@@ -108,7 +135,25 @@ func sanitized() -> Resource:
 	copy.set(&"hit_windows", sanitized_windows(hit_windows, active))
 	# PLAYER HIT PROFILE: an invalid value deals nothing (never a default hit).
 	copy.set(&"hp_damage", _finite(hp_damage, 0.0, 100.0, 0.0))
+	# STRIKE LUNGE + TRACKING: invalid values disable (no lunge, no turn). A
+	# lunge needs a positive distance AND a positive duration inside the strike.
+	var lunge := _finite(lunge_distance, 0.0, HARD_MAX_LUNGE_DISTANCE, 0.0)
+	var lunge_time := _finite(lunge_seconds, 0.0, active, 0.0)
+	if lunge <= 0.0 or lunge_time < MIN_LUNGE_SECONDS:
+		lunge = 0.0
+		lunge_time = 0.0
+	copy.set(&"lunge_distance", lunge)
+	copy.set(&"lunge_seconds", lunge_time)
+	copy.set(&"tracking_enabled", tracking_enabled == true and lunge > 0.0)
+	copy.set(&"tracking_window_fraction", _finite(tracking_window_fraction, 0.0, 1.0, 0.0))
+	copy.set(&"tracking_turn_rate_degrees", _finite(tracking_turn_rate_degrees, 0.0, 360.0, 0.0))
+	copy.set(&"tracking_max_turn_degrees", _finite(tracking_max_turn_degrees, 0.0, 90.0, 0.0))
 	return copy
+
+
+func has_lunge() -> bool:
+	# True on a sanitized copy whose strike moves the body (see the header).
+	return lunge_distance > 0.0 and lunge_seconds > 0.0
 
 
 static func sanitized_windows(source: PackedVector2Array, active: float) -> PackedVector2Array:

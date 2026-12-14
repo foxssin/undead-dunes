@@ -23,8 +23,29 @@ extends Resource
 #   catch-up  x speed_multiplier (5.0 -> 5.75 m/s), hard capped at max_speed
 #             (<= BossDefinition.HARD_MAX_SPEED = Enemy.MAX_PURSUIT_SPEED 6)
 #   + ONE pattern: quake_pattern (BossAttackPattern.Kind.QUAKE)
-# It NEVER changes: charge speed/distance, turn rate, existing windups, slam /
-# pulse counts, health / XP / recovery scaling (BossDefinition STAGES).
+#   + STEP 10 PHASE 2 (approved addition; script defaults DISABLED, the
+#     shipped .tres opts in; no health-based phase is involved):
+#     charge_tracking_*  the escalated Burrowing Charge tracks during the
+#                        first 50 % of its nominal sprint at <= 60 deg/s and
+#                        <= 30 deg cumulative absolute correction (replacing
+#                        the normal 35 % / 45 deg/s / 18 deg for THIS
+#                        identity only), frozen per attack; then locked
+#     slam_orbit_*       the six OUTER boss_pulse columns of each slam orbit
+#                        the slam's fixed snapshotted centre at the existing
+#                        5.5 m ring radius, 30 deg/s for an ACTIVE phase of
+#                        1.5 s (45 deg); the 1.7 s pulse warning, the central
+#                        column, damage and counts are unchanged; direction
+#                        alternates per admitted slam; the boss stays planted
+#                        until every column's ACTIVE phase ended, bounded by
+#                        slam_orbit_cleanup_grace_seconds
+# It NEVER changes: charge speed/distance, existing windups, slam / pulse
+# counts, health / XP / recovery scaling (BossDefinition STAGES). The boss's
+# ordinary turn rate is not scaled either. The ONE turn-related exception is
+# the opted-in STEP 10 PHASE 2 profile above: when the shipped .tres enables
+# charge_tracking_*, the escalated identity's Burrowing Charge uses that
+# tracking window / turn rate / cumulative turn cap (frozen per attack)
+# instead of the normal 35 % / 45 deg/s / 18 deg profile. With the script
+# defaults (disabled) nothing about turning changes.
 #
 # GRAVE QUAKE (the new move; geometry read by the boss script)
 #   The boss plants its club arms and pounds the sand: three concentric ARC
@@ -69,6 +90,14 @@ const GAPS_PER_RING := 2
 const MAX_PIECES := MAX_RINGS * GAPS_PER_RING
 const QUAKE_HAZARD_ID := &"abomination_quake"
 const DEFAULT_RADII := [3.0, 6.0, 9.0]
+# STEP 10 PHASE 2 bounds (see the header).
+const HARD_MAX_TRACKING_RATE := 360.0
+const HARD_MAX_TRACKING_TURN := 90.0
+const HARD_MAX_ORBIT_RATE := 60.0
+const HARD_MIN_ORBIT_ACTIVE := 0.5
+const HARD_MAX_ORBIT_ACTIVE := 2.0
+const HARD_MIN_ORBIT_GRACE := 0.05
+const HARD_MAX_ORBIT_GRACE := 1.0
 
 @export var enabled: bool = true
 # The boss/enemy id the escalation belongs to (identity gate).
@@ -105,6 +134,18 @@ const DEFAULT_RADII := [3.0, 6.0, 9.0]
 @export_range(0.0, 100.0) var quake_hp_damage: float = 0.0
 @export var quake_infects: bool = false
 @export var quake_attack_key: StringName = &""
+
+@export_group("Step 10 Phase 2")
+# Escalated Burrowing Charge tracking (see the header). Disabled by default.
+@export var charge_tracking_enabled: bool = false
+@export_range(0.0, 1.0) var charge_tracking_window_fraction: float = 0.0
+@export_range(0.0, 360.0) var charge_tracking_turn_rate_degrees: float = 0.0
+@export_range(0.0, 90.0) var charge_tracking_max_turn_degrees: float = 0.0
+# Escalated slam orbit of the outer columns (see the header). Disabled by default.
+@export var slam_orbit_enabled: bool = false
+@export_range(0.0, 60.0) var slam_orbit_rate_degrees: float = 0.0
+@export_range(0.5, 2.0) var slam_orbit_active_seconds: float = 0.5
+@export_range(0.05, 1.0) var slam_orbit_cleanup_grace_seconds: float = 0.25
 
 @export_group("Look")
 @export var skin_tint: Color = Color(0.46, 0.43, 0.36)
@@ -147,6 +188,17 @@ func sanitized() -> AbominationEscalation:
 	copy.quake_hp_damage = _clamp(quake_hp_damage, 0.0, 100.0, 0.0)
 	copy.quake_infects = quake_infects
 	copy.quake_attack_key = quake_attack_key
+	# STEP 10 PHASE 2: only a genuine bool true with usable numbers opts in.
+	copy.charge_tracking_window_fraction = _clamp(charge_tracking_window_fraction, 0.0, 1.0, 0.0)
+	copy.charge_tracking_turn_rate_degrees = _clamp(charge_tracking_turn_rate_degrees, 0.0, HARD_MAX_TRACKING_RATE, 0.0)
+	copy.charge_tracking_max_turn_degrees = _clamp(charge_tracking_max_turn_degrees, 0.0, HARD_MAX_TRACKING_TURN, 0.0)
+	copy.charge_tracking_enabled = charge_tracking_enabled == true and copy.charge_tracking_window_fraction > 0.0 \
+		and copy.charge_tracking_turn_rate_degrees > 0.0 and copy.charge_tracking_max_turn_degrees > 0.0
+	copy.slam_orbit_rate_degrees = _clamp(slam_orbit_rate_degrees, 0.0, HARD_MAX_ORBIT_RATE, 0.0)
+	copy.slam_orbit_active_seconds = _clamp(slam_orbit_active_seconds, HARD_MIN_ORBIT_ACTIVE, HARD_MAX_ORBIT_ACTIVE, 0.5)
+	copy.slam_orbit_cleanup_grace_seconds = _clamp(slam_orbit_cleanup_grace_seconds, HARD_MIN_ORBIT_GRACE,
+		HARD_MAX_ORBIT_GRACE, 0.25)
+	copy.slam_orbit_enabled = slam_orbit_enabled == true and copy.slam_orbit_rate_degrees > 0.0
 	copy.skin_tint = skin_tint
 	copy.accent_color = accent_color
 	copy.accent_hot_color = accent_hot_color
@@ -264,6 +316,11 @@ func plan_quake(center: Vector2, aim_bearing: float, clip: Rect2) -> Array[Hazar
 	return pieces
 
 
+func slam_orbit_total_degrees() -> float:
+	# STEP 10 PHASE 2: one outer column's whole sweep (30 deg/s x 1.5 s = 45).
+	return slam_orbit_rate_degrees * slam_orbit_active_seconds if slam_orbit_enabled else 0.0
+
+
 func ring_of_piece(piece_index: int) -> int:
 	# plan_quake() order: GAPS_PER_RING pieces per ring, inner ring first.
 	if piece_index < 0:
@@ -278,7 +335,12 @@ func snapshot() -> Dictionary:
 		"quake_first_warning_seconds": quake_first_warning_seconds, "quake_stagger_seconds": quake_stagger_seconds,
 		"quake_active_seconds": quake_active_seconds, "quake_fade_seconds": quake_fade_seconds,
 		"quake_resolve_grace_seconds": quake_resolve_grace_seconds, "quake_max_skips": quake_max_skips,
-		"pieces": piece_count()}
+		"pieces": piece_count(), "charge_tracking_enabled": charge_tracking_enabled,
+		"charge_tracking_window_fraction": charge_tracking_window_fraction,
+		"charge_tracking_turn_rate_degrees": charge_tracking_turn_rate_degrees,
+		"charge_tracking_max_turn_degrees": charge_tracking_max_turn_degrees, "slam_orbit_enabled": slam_orbit_enabled,
+		"slam_orbit_rate_degrees": slam_orbit_rate_degrees, "slam_orbit_active_seconds": slam_orbit_active_seconds,
+		"slam_orbit_cleanup_grace_seconds": slam_orbit_cleanup_grace_seconds}
 
 
 static func _clamp(value: float, low: float, high: float, fallback: float) -> float:

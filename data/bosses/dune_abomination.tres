@@ -17,6 +17,13 @@ charge_distance = 13.0
 hp_damage = 40.0
 infects = false
 attack_key = &"abomination_burrowing_charge"
+tracking_enabled = true
+tracking_window_fraction = 0.35
+tracking_turn_rate_degrees = 45.0
+tracking_max_turn_degrees = 18.0
+enemy_damage = 100.0
+enemy_shove_distance = 1.2
+enemy_shove_seconds = 0.25
 telegraph_sound = &"boss_roar"
 attack_sound = &"boss_charge"
 

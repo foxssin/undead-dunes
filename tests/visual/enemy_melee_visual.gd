@@ -7,8 +7,9 @@ extends SceneTree
 # on Forward+ AND Compatibility.
 #
 # For 1280x720 and 640x480 (windowed), per profile (Walker, Runner, Tank,
-# Scarab): WARNING (mid windup), STRIKE (ACTIVE, accent shown), RECOVERY (no
-# warning part left, body pose leaning); then a DENSITY still (twelve attackers
+# Scarab): WARNING (mid windup), STRIKE (ACTIVE, accent shown; Scarab: see
+# below), RECOVERY (no warning part left, body pose leaning); then a DENSITY
+# still (twelve attackers
 # around the player, at most 6 bound warnings) and a CANCEL still (a travel
 # clear during a windup leaves no warning remnant). The tree is PAUSED for
 # every still (the run clock and every attack clock stand still).
@@ -18,6 +19,13 @@ extends SceneTree
 #   - A/B difference: the same paused frame captured again with ONLY the
 #     subject part hidden (sector or accent); some pixels inside the subject's
 #     projected screen box must change, and the part is restored afterwards
+#   - SCARAB STRIKE EXCEPTION (Fix09; the user removed the above-body pincer
+#     billboard, enemy_melee_service ACCENTLESS_PROFILES): the ACTIVE ground
+#     sector is visible and the pincer accent is hidden; hiding ONLY the
+#     pincer changes ZERO pixels in the box where it would be drawn (the
+#     restore keeps it hidden), and the positive A/B of the ACTIVE ground
+#     sector (>= 6 pixels) proves the strike warning is really drawn.
+#     Walker / Runner / Tank keep the visible accent and its >= 6 pixel proof.
 #   - DENSITY (QA F10): the same A/B proof for EVERY held ground sector of the
 #     dense still, one at a time, in the unchanged crowd (a visible=true flag
 #     alone is not accepted as proof that a warning can be seen)
@@ -43,7 +51,12 @@ const P_WINDUP := 1
 const P_ACTIVE := 3
 const P_RECOVERY := 4
 const SIZES := [Vector2i(1280, 720), Vector2i(640, 480)]
-# Per window size: 4 profiles x (warning 5, strike 5, recovery 4) + density 4
+# Fix09 SCARAB PINCER EXCEPTION (user-authorized Spread05, the service's
+# ACCENTLESS_PROFILES gate): these profiles' strikes draw NO billboard accent.
+const ACCENTLESS := ["scarab"]
+# Per window size: 1 window check + 4 profiles x (warning 7, strike 6,
+# recovery 4); the Scarab strike has 8 (posed, sector-without-pincer state,
+# capture 2, pincer absence 2, ACTIVE sector A/B 2) + density 4
 # (+ per held sector: flagged visible, A/B pixels, restored; + all proved) +
 # cancel 3 (+ size / A-B checks counted inside).
 # density 16: the per-held-sector pixel proofs must really run (at least one
@@ -360,6 +373,28 @@ func ab_proof(label: String, part: Sprite3D, shown: Image, box: Rect2i, expected
 	check(part.visible, "%s: the part is restored after the A/B proof" % label)
 
 
+func absence_proof(label: String, part: Sprite3D, shown: Image, box: Rect2i, expected: Vector2i) -> void:
+	# Fix09 SCARAB PINCER EXCEPTION (user-authorized Spread05): the strike
+	# accent of an accentless profile is ABSENT. The same paused frame is
+	# captured again with ONLY that pooled accent hidden: ZERO pixels may change
+	# (same 0.06 threshold as every A/B proof) inside the box where the accent
+	# WOULD be drawn, and the restore keeps the part's ORIGINAL (hidden) state.
+	# The box must be a real on-screen area, so an empty box never passes.
+	if not rendering():
+		return
+	var was := part.visible
+	part.visible = false
+	var hidden := await grab(expected)
+	part.visible = was
+	await frames(2)
+	var measured := shown != null and hidden != null and hidden.get_size() == shown.get_size() and box.has_area()
+	var changed := changed_pixels(shown, hidden, box) if measured else -1
+	check(not was and measured and changed == 0,
+		"%s: absent before the A/B (visible=%s) and hiding ONLY it changes %d pixels (0 required) in its would-be box %s"
+		% [label, str(was), changed, str(box)])
+	check(part.visible == was and not part.visible, "%s: the restore keeps the original hidden state" % label)
+
+
 # --------------------------------------------------------------- profiles --
 
 func _profile(tag_name: String, path: String, size_value: Vector2i, size_tag: String) -> void:
@@ -389,18 +424,43 @@ func _profile(tag_name: String, path: String, size_value: Vector2i, size_tag: St
 			size_value)
 		await ab_proof("%s %s sector" % [tag_name, size_tag], zone, shown, box, size_value)
 	paused = false
-	# STRIKE (ACTIVE, accent).
+	# STRIKE (ACTIVE: accent; the Scarab shows its sector WITHOUT the pincer).
 	var strike_ok := await wait_phase(enemy, P_ACTIVE, 3.0)
 	paused = true
 	var accent: Sprite3D = melee.call("accent_sprite", slot)
 	check(strike_ok and phase_of(enemy) == P_ACTIVE, "%s %s: posed in its STRIKE" % [tag_name, size_tag])
-	check(accent != null and accent.visible and zone != null and zone.visible, "%s %s: bright sector + strike accent" % [tag_name,
-		size_tag])
-	var strike := await capture("%s-strike-%s" % [tag_name, size_tag], size_value, {"phase": "active", "profile": tag_name})
-	if strike != null and accent != null:
-		var accent_box := screen_box([accent.global_position + Vector3(0.35, 0.35, 0.0), accent.global_position - Vector3(0.35, 0.35, 0.0)],
-			size_value)
-		await ab_proof("%s %s accent" % [tag_name, size_tag], accent, strike, accent_box, size_value)
+	if not ACCENTLESS.has(tag_name):
+		# Walker / Runner / Tank: unchanged contract (sector AND accent drawn).
+		check(accent != null and accent.visible and zone != null and zone.visible, "%s %s: bright sector + strike accent" % [tag_name,
+			size_tag])
+		var strike := await capture("%s-strike-%s" % [tag_name, size_tag], size_value, {"phase": "active", "profile": tag_name})
+		if strike != null and accent != null:
+			var accent_box := screen_box([accent.global_position + Vector3(0.35, 0.35, 0.0), accent.global_position - Vector3(0.35, 0.35, 0.0)],
+				size_value)
+			await ab_proof("%s %s accent" % [tag_name, size_tag], accent, strike, accent_box, size_value)
+	else:
+		# Fix09 SCARAB PINCER EXCEPTION (see the header): the ACTIVE ground
+		# sector is the visible warning, the pincer accent is absent.
+		var parts := melee.call("slot_parts_visible", slot) as Array
+		check(accent != null and not accent.visible and zone != null and zone.visible
+			and parts.size() == 2 and bool(parts[0]) and not bool(parts[1]),
+			"%s %s: ACTIVE ground sector shows, the pincer accent is absent (hidden)" % [tag_name, size_tag])
+		var strike := await capture("%s-strike-%s" % [tag_name, size_tag], size_value, {"phase": "active", "profile": tag_name,
+			"accent": "absent (Scarab pincer removed)"})
+		if strike != null and accent != null and zone != null:
+			# The box where the pincer WOULD be drawn (the service's own accent
+			# placement for this holder), never the stale pooled position.
+			var strike_origin := enemy.global_position
+			var strike_aim: Vector3 = (enemy.get("melee_combo") as RefCounted).get("aim")
+			var pincer_at: Vector3 = melee.call("_accent_point", strike_origin, strike_aim, reach,
+				float(enemy.call("get_body_radius")))
+			var pincer_box := screen_box([pincer_at + Vector3(0.35, 0.35, 0.0), pincer_at - Vector3(0.35, 0.35, 0.0)], size_value)
+			await absence_proof("%s %s pincer accent" % [tag_name, size_tag], accent, strike, pincer_box, size_value)
+			# POSITIVE: the ACTIVE ground sector is really drawn (>= 6 pixels).
+			var sector_box := screen_box([strike_origin + strike_aim * reach * 0.5, strike_origin + strike_aim * reach,
+				strike_origin + strike_aim.rotated(Vector3.UP, 0.4) * reach, strike_origin + strike_aim.rotated(Vector3.UP, -0.4) * reach],
+				size_value)
+			await ab_proof("%s %s ACTIVE sector" % [tag_name, size_tag], zone, strike, sector_box, size_value)
 	paused = false
 	# RECOVERY: no warning part left; the body still leans.
 	var recovery_ok := await wait_phase(enemy, P_RECOVERY, 2.0)

@@ -30,7 +30,8 @@ extends SceneTree
 #   art        zone textures: size 2R+3, centre transparent, rim on +X at the
 #              reach, nothing outside the arc, cached and bounded; accents
 #   sources    contracts: one move_and_slide in enemy.gd, no physics step in
-#              the models / service, pure models, the judge path, Arena order
+#              the models / service, pure models (executable code only:
+#              comments never trip the scan), the judge path, Arena order
 #              (cures before the poll), every game spawn through the
 #              director's track_enemy path, no register_hit outside the judge
 #   fallback   a bare actor with the module but NEVER bound: the exact old
@@ -186,11 +187,16 @@ func _test_data() -> void:
 	# profiles (row[8] hp_damage, row[9] infects): Walker 15 + infects, Runner
 	# 12 + infects (one accepted hit per double claw), Tank 30 + infects,
 	# Scarab bite 10 WITHOUT infection. Timeline / geometry columns unchanged.
+	# STEP 10 CHANGED CONTRACT (reports/Changed-Contracts-DE.md, Scarab lunge):
+	# OLD Scarab active 0.10 s, NEW 0.16 s (the approved 0.7 m / 0.16 s lunge
+	# lives inside the strike; still ONE window, now 0.06..0.16 s = the final
+	# 0.10 s). Windup 0.35, recovery 0.40, cooldown, reach, arc, window count
+	# and the player profile are unchanged; no other row changed.
 	var table := {
 		WALKER: [&"walker", 0.55, 0.14, 0.6, 0.65, 1.15, 75.0, 1, 15.0, true],
 		RUNNER: [&"runner", 0.23, 0.32, 0.5, 0.45, 1.05, 70.0, 2, 12.0, true],
 		TANK: [&"tank", 0.85, 0.2, 0.9, 0.9, 1.95, 135.0, 1, 30.0, true],
-		SCARAB: [&"scarab", 0.35, 0.1, 0.4, 0.55, 0.95, 55.0, 1, 10.0, false],
+		SCARAB: [&"scarab", 0.35, 0.16, 0.4, 0.55, 0.95, 55.0, 1, 10.0, false],
 	}
 	for path: String in table:
 		var row: Array = table[path]
@@ -482,6 +488,38 @@ func _code_lines(text: String, statement: String) -> int:
 	return count
 
 
+func _code_only(text: String) -> String:
+	# Fix09: the EXECUTABLE code of a script for token scans. Every comment
+	# (whole-line or trailing, a '#' outside a string literal) and every blank
+	# line is dropped, so documentation that merely MENTIONS a banned call
+	# (melee_attack.gd: "like any move_and_slide") neither fails nor satisfies
+	# a scan. String literals are kept intact (a '#' inside quotes is not a
+	# comment), so a banned token in executable code is still found.
+	var lines := PackedStringArray()
+	for line in text.split("\n"):
+		var quote := ""
+		var escaped := false
+		var cut := -1
+		for index in range(line.length()):
+			var character := line[index]
+			if quote != "":
+				if escaped:
+					escaped = false
+				elif character == "\\":
+					escaped = true
+				elif character == quote:
+					quote = ""
+			elif character == "\"" or character == "'":
+				quote = character
+			elif character == "#":
+				cut = index
+				break
+		var code := line if cut < 0 else line.substr(0, cut)
+		if not code.strip_edges().is_empty():
+			lines.append(code)
+	return "\n".join(lines)
+
+
 func _test_sources() -> void:
 	var enemy := FileAccess.get_file_as_string("res://scripts/enemies/enemy.gd")
 	check(_code_lines(enemy, "move_and_slide()") == 1, "enemy.gd keeps ONE move_and_slide (no second movement loop)")
@@ -490,8 +528,11 @@ func _test_sources() -> void:
 		"the attack clock advances at most once per physics frame")
 	for path: String in ["res://scripts/enemies/ai/melee_combo.gd", "res://scripts/enemies/ai/attack_phase.gd",
 			"res://scripts/presentation/enemy_melee_art.gd", "res://scripts/definitions/melee_attack.gd"]:
-		var text := FileAccess.get_file_as_string(path)
-		var pure := not text.contains("func _physics_process") and not text.contains("move_and_slide")
+		# Fix09: executable code only (comments / blank lines stripped); the
+		# banned tokens are unchanged. The file must really have code, so an
+		# unreadable / empty file never passes as "pure".
+		var text := _code_only(FileAccess.get_file_as_string(path))
+		var pure := not text.is_empty() and not text.contains("func _physics_process") and not text.contains("move_and_slide")
 		for token in ["get_tree", "GameAudio", "add_child", "get_world_3d", "intersect_", "randf", "randi("]:
 			pure = pure and not text.contains(token)
 		check(pure, "%s: no tree, world query, autoload, RNG or physics step" % path.get_file())

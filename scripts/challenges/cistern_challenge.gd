@@ -44,7 +44,28 @@ extends RunEncounter
 # Meta progression: the verified clear commits MILESTONE_ID once, right after
 # the reward reservation. ABORTED (invalid data), an unfinished trial, a
 # result or Restart never commits it.
+#
+# CISTERN SCARAB FLANKER ROLE (Step 10 addition, docs/ARCHITECTURE.md): this
+# encounter owns ONE run-owned FlankHeading (scripts/enemies/ai/
+# flank_heading.gd). advance() updates it ONCE per active PLAYING frame in the
+# bound area from the player's deliberate movement intent and look direction.
+# Every Scarab this encounter spawns (waves AND post-clear pressure) gets it
+# through the SpawnDirector "setup" hook (_bind_spawn_role ->
+# ScarabEnemy.configure_cistern_role, before add_child); Runners have no such
+# method and are untouched. Spawn counts, tiers, refills, caps, rewards, the
+# queue order and every RNG stream are unchanged.
+# SIDE COORDINATION (user-authorized Spread05 extension, FlankHeading
+# header): right after the heading update, advance() runs the context's ONE
+# bounded population pass (coordinate) per active PLAYING frame in the bound
+# area: it rebuilds the actual flank / rear occupancy and the incoming
+# reservations of the <= 240 registered Scarabs and re-evaluates due front
+# approaches. No pass, clock or decision runs while paused, travelling, on a
+# result or outside the Cistern. The registry is reset when the player leaves
+# the bound area, on the run result and when this encounter leaves the tree;
+# a Scarab's death or tree exit releases its own entry at once.
 # ---------------------------------------------------------------------------
+
+const FlankHeading := preload("res://scripts/enemies/ai/flank_heading.gd")
 
 enum Phase { IDLE, INTRO, WAVE, REST, COMPLETE, ABORTED }
 const INTRO_SECONDS := 3.0
@@ -116,6 +137,9 @@ var _live: Dictionary = {}
 var _saved_spawning := false
 var _banner: Label
 var _complete_seconds := 6.0
+# CISTERN SCARAB FLANKER ROLE (see the header): the shared heading context.
+var flank_heading: FlankHeading = FlankHeading.new(_scarab_flank_tuning())
+var flank_roles_bound: int = 0
 
 
 func _init() -> void:
@@ -157,10 +181,15 @@ func _exit_tree() -> void:
 	# freed encounter never leaves an orphan objective behind.
 	if is_instance_valid(_banner):
 		_banner.queue_free()
+	# SIDE COORDINATION: no registration outlives the encounter.
+	flank_heading.reset()
 
 
 func on_area_entered(_area: StringName) -> void:
 	if not is_in_bound_area():
+		# SIDE COORDINATION: the travel swap cleared every Cistern actor; the
+		# shared registry starts empty for the next visit.
+		flank_heading.reset()
 		_release_pressure()
 		if phase == Phase.COMPLETE and context.current_area() == context.areas.model.home_area:
 			context.areas.model.retire_home_portal()
@@ -219,6 +248,10 @@ func advance(delta: float) -> void:
 			context.refresh_portal.call()
 		_banner.hide()
 		return
+	# CISTERN SCARAB FLANKER ROLE: the shared heading, once per active frame,
+	# then the ONE side-coordination pass on that heading.
+	_update_flank_heading(delta)
+	_coordinate_flank_sides(delta)
 	if phase == Phase.IDLE:
 		on_area_entered(context.current_area())
 	if phase in [Phase.COMPLETE, Phase.ABORTED]:
@@ -249,6 +282,39 @@ func advance(delta: float) -> void:
 				phase = Phase.REST
 				remaining = REST_SECONDS
 	_refresh_banner()
+
+
+func _update_flank_heading(delta: float) -> void:
+	# See CISTERN SCARAB FLANKER ROLE: deliberate intent and look only.
+	var hero := context.player
+	if hero == null or not is_instance_valid(hero) or not hero.has_method(&"movement_intent"):
+		return
+	flank_heading.update(delta, hero.call(&"movement_intent"), hero.call(&"look_direction"))
+
+
+func _coordinate_flank_sides(delta: float) -> void:
+	# See SIDE COORDINATION: the player's real position, one bounded pass.
+	var hero := context.player
+	if hero == null or not is_instance_valid(hero) or not hero.is_inside_tree():
+		return
+	flank_heading.coordinate(delta, hero.global_position)
+
+
+func _bind_spawn_role(enemy: Node) -> void:
+	# The explicit Cistern spawn context (SpawnDirector "setup", before
+	# add_child). Only a Scarab with the FlankRole module accepts it.
+	if enemy != null and enemy.has_method(&"configure_cistern_role") \
+			and bool(enemy.call(&"configure_cistern_role", flank_heading)):
+		flank_roles_bound += 1
+
+
+static func _scarab_flank_tuning() -> Resource:
+	# The shipped Scarab's FlankRole (tuning for the shared heading); null keeps
+	# FlankHeading's documented defaults.
+	var scarab := load(ENEMY_PATH % "scarab") as EnemyDefinition
+	if scarab == null or scarab.flank_role == null or not scarab.flank_role.has_method(&"sanitized"):
+		return null
+	return scarab.flank_role.call(&"sanitized")
 
 
 func _start_wave() -> void:
@@ -284,7 +350,8 @@ func _spawn_batch() -> void:
 		var definition: EnemyDefinition = load(ENEMY_PATH % recipe.id)
 		var elite: bool = recipe.elite
 		var health := budget.health_multiplier(elapsed) * (budget.rules.elite_health_multiplier if elite else 1.0)
-		var modifiers := {"health_multiplier": health, "elite": elite, "xp_reward": budget.xp_for(definition.xp_reward, elapsed, elite)}
+		var modifiers := {"health_multiplier": health, "elite": elite, "xp_reward": budget.xp_for(definition.xp_reward, elapsed, elite),
+			"setup": _bind_spawn_role}
 		var enemy: Node3D = director.spawn_definition(definition, modifiers)
 		if enemy == null:
 			break
@@ -453,6 +520,8 @@ func _abort(reason: String) -> void:
 func on_run_result() -> void:
 	if is_instance_valid(_banner):
 		_banner.hide()
+	# SIDE COORDINATION: a finished run keeps no registration.
+	flank_heading.reset()
 
 
 func hide_objective() -> void:
@@ -516,7 +585,7 @@ func _advance_pressure(delta: float) -> void:
 		var budget: SpawnBudget = director.model
 		var elapsed := context.elapsed()
 		var modifiers := {"health_multiplier": budget.health_multiplier(elapsed),
-			"xp_reward": budget.xp_for(definition.xp_reward, elapsed, false)}
+			"xp_reward": budget.xp_for(definition.xp_reward, elapsed, false), "setup": _bind_spawn_role}
 		var enemy := director.spawn_definition(definition, modifiers)
 		if enemy == null:
 			break

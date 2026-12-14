@@ -11,6 +11,13 @@ charge_speed = 14.0
 hp_damage = 25.0
 infects = false
 attack_key = &"jackal_charge"
+tracking_enabled = true
+tracking_window_fraction = 0.333333
+tracking_turn_rate_degrees = 75.0
+tracking_max_turn_degrees = 20.0
+enemy_shove_distance = 0.8
+enemy_shove_seconds = 0.2
+enemy_damage = 0.0
 
 [resource]
 script = ExtResource("1_enemy")

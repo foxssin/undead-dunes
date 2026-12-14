@@ -536,6 +536,15 @@ var knockback_velocity := Vector3.ZERO
 # effect itself.
 const MAX_ULTIMATE_PULL_SPEED := 3.0
 var ultimate_pull_velocity := Vector3.ZERO
+# Step 10 CHARGE SHOVE (see receive_charge_shove): the running shove of a
+# charge that ran over this body, its remaining seconds and diagnostics.
+const CHARGE_SHOVE_MAX_DISTANCE := 3.0
+const CHARGE_SHOVE_MIN_SECONDS := 0.05
+const CHARGE_SHOVE_MAX_SECONDS := 1.0
+var _charge_shove_velocity := Vector3.ZERO
+var _charge_shove_left: float = 0.0
+var charge_shoves_received: int = 0
+var charge_shove_accepted: float = 0.0
 var ultimate_pulls_received: int = 0
 # Dragon Breath burn damage received (ULTIMATE_BURN ticks; never bleed).
 var burn_damage_taken: float = 0.0
@@ -639,6 +648,21 @@ var melee_windup_cues: int = 0
 var melee_strike_cues: int = 0
 var melee_frozen_steps: int = 0
 var melee_advances: int = 0
+# Step 10 STRIKE LUNGE + TRACKING (opted-in modules only, the Scarab; see
+# _begin_lunge). melee_tracking exists only for a module with a lunge.
+const ChargeTrackingModel := preload("res://scripts/enemies/ai/charge_tracking.gd")
+var melee_tracking: ChargeTrackingModel = null
+# Frozen per combo at the windup start: the tracking profile and the lunge.
+var _lunge_profile: RefCounted = null
+var _lunge_distance: float = 0.0
+var _lunge_seconds: float = 0.0
+var _lunge_travelled: float = 0.0
+var _lunge_velocity := Vector3.ZERO
+# The body position BEFORE this step's lunge move (INF: no lunge move this
+# step); the strike judge also tests the span's start (see melee_strike_candidate).
+var _lunge_from := Vector3.INF
+var lunge_steps: int = 0
+var lunges_started: int = 0
 
 # WALKER FLESH THROW (see the header section of the same name). Every name is
 # prefixed (flesh / Flesh) so no variant constant or member can collide.
@@ -1012,7 +1036,10 @@ func _physics_process(delta: float) -> void:
 	# A pending body shove (BODY COLLISIONS). The part of the pursuit that
 	# presses back into the pusher is dropped for this step: the pusher's body
 	# would block it anyway, and keeping it would cancel the shove.
-	var shove := _consume_body_shove()
+	# Step 10 CHARGE SHOVE: this step's share of a running charge shove joins
+	# the walking shove (same rules; zero for every body that was never run
+	# over, so their step is unchanged).
+	var shove := _consume_body_shove() + _consume_charge_shove(delta)
 	if shove != Vector3.ZERO:
 		var away := shove.normalized()
 		var pressing := desired.dot(away)
@@ -1356,6 +1383,9 @@ func _setup_melee() -> void:
 	melee = source.call(&"sanitized")
 	melee_phase = MeleePhaseModel.new()
 	melee_combo = MeleeComboModel.new()
+	# Step 10: only a module whose strike really moves the body owns a tracker.
+	if bool(melee.call(&"has_lunge")):
+		melee_tracking = ChargeTrackingModel.new()
 	_sync_melee_models()
 	# Deterministic SPAWN STAGGER: a wave spawned together never starts its
 	# first attacks on the same frame (0 .. 0.15 s by instance seed).
@@ -1430,7 +1460,12 @@ func _melee_velocity(delta: float, to_player: Vector3, desired: Vector3, state: 
 	if frame != _melee_frame:
 		_melee_frame = frame
 		_tick_melee(delta, to_player)
-	return Vector3.ZERO if melee_phase.is_committed() else desired
+	if melee_phase.is_committed():
+		# Step 10: an opted-in strike LUNGE is the one voluntary motion of a
+		# committed attack (this frame's share, computed once by _tick_melee);
+		# every other committed step and every other module stay at zero.
+		return _lunge_velocity if melee_phase.is_striking() else Vector3.ZERO
+	return desired
 
 
 func _tick_melee(delta: float, to_player: Vector3) -> void:
@@ -1439,6 +1474,9 @@ func _tick_melee(delta: float, to_player: Vector3) -> void:
 	var due := melee_phase.advance(delta)
 	melee_advances += 1
 	var now := melee_phase.phase
+	# Step 10: this frame's lunge share is decided below (zero unless striking).
+	_lunge_velocity = Vector3.ZERO
+	_lunge_from = Vector3.INF
 	if before == MeleePhaseModel.ACTIVE and now != MeleePhaseModel.ACTIVE:
 		# END OF THE STRIKE: the combo can claim no more spans and the slot
 		# (with its warning) is released; recovery / cooldown stay ours.
@@ -1452,6 +1490,7 @@ func _tick_melee(delta: float, to_player: Vector3) -> void:
 				_cancel_melee_flight(flight)
 		return
 	if now == MeleePhaseModel.ACTIVE:
+		_advance_lunge(delta)
 		_present_melee_strike()
 		return
 	if now == MeleePhaseModel.RECOVERY:
@@ -1506,6 +1545,7 @@ func _try_begin_melee(to_player: Vector3) -> void:
 	melee_starts += 1
 	var fallback := _melee_heading if _melee_heading != Vector3.ZERO else MeleeComboModel.seeded_direction(_melee_seed())
 	melee_combo.begin(context.flight_id, player.get_instance_id(), MeleeComboModel.flat_unit(to_player, fallback))
+	_freeze_lunge()
 	notify_locomotion_intent_changed()
 	if not _show_melee_warning():
 		# Not shown (or ended inside a callback): no attack, no cue. Only THIS
@@ -1523,7 +1563,113 @@ func _begin_melee_strike() -> void:
 		_cancel_melee()
 		return
 	melee_strikes += 1
+	_begin_lunge()
 	_present_melee_strike()
+
+
+# ------------------------------------------- Step 10 strike lunge + tracking --
+# STRIKE LUNGE (opted-in MeleeAttack modules only: the Scarab, melee_attack.gd
+# STRIKE LUNGE + TRACKING). Inside the ACTIVE strike the body moves
+# lunge_distance along the combo's aim at a constant speed during the first
+# lunge_seconds of the strike timeline. Each ACTIVE step publishes its span
+# [active_span_start, active_elapsed] (AttackPhase); the lunge share of THIS
+# step is exactly speed x (the span's part inside [0, lunge_seconds]), so
+# partial steps and 30 / 60 / 120 Hz add up to the same nominal distance,
+# never more (bounded by the remaining lunge). The share becomes this step's
+# voluntary velocity (share / delta) and is resolved by the ONE
+# move_and_slide: walls stop / slide it, other bodies block it, knockback and
+# shoves still add. KIND_NONE terrain steering (a committed attack) keeps it
+# on its aim. TRACKING: before the share moves, the frozen ChargeTracking
+# model may turn the aim towards the player's CURRENT position for the span's
+# part inside the tracking window only (rate x time, cumulative absolute
+# budget), then the aim is locked; MeleeCombo.track_aim() carries the turned
+# aim into the strike geometry, the warning and the pose. Pause, modals,
+# travel and the secured / closed service never tick the melee clock, so the
+# lunge freezes or ends with it. The lunge never damages, shoves or claims
+# anything of another enemy (no enemy sweep for a melee lunge).
+
+func _freeze_lunge() -> void:
+	# The windup start freezes the lunge and its tracking profile for THIS
+	# combo (a later edit of the module copy changes nothing until the next one).
+	if melee_tracking == null:
+		return
+	_lunge_distance = float(melee.get(&"lunge_distance"))
+	_lunge_seconds = float(melee.get(&"lunge_seconds"))
+	_lunge_profile = ChargeTrackingModel.make_profile(melee.get(&"tracking_enabled"),
+		float(melee.get(&"tracking_window_fraction")), float(melee.get(&"tracking_turn_rate_degrees")),
+		float(melee.get(&"tracking_max_turn_degrees")))
+	_lunge_travelled = 0.0
+	melee_tracking.end()
+
+
+func _begin_lunge() -> void:
+	# The strike's first (zero-length) span: the tracker starts on the windup's
+	# fixed aim with the frozen path and speed.
+	if melee_tracking == null or melee_context == null or _lunge_seconds <= 0.0 or _lunge_distance <= 0.0:
+		return
+	melee_tracking.begin(melee_context.flight_id, melee_combo.aim, _lunge_distance, _lunge_distance / _lunge_seconds,
+		_lunge_profile as ChargeTrackingModel.Profile)
+	_lunge_travelled = 0.0
+	lunges_started += 1
+
+
+func _advance_lunge(delta: float) -> void:
+	# This ACTIVE step's lunge share and tracked aim (see STRIKE LUNGE).
+	if melee_tracking == null or not melee_tracking.active or not is_finite(delta) or delta <= 0.0:
+		return
+	var speed := _lunge_distance / maxf(_lunge_seconds, 0.0001)
+	var from := minf(melee_phase.active_span_start, _lunge_seconds)
+	var to := minf(melee_phase.active_elapsed, _lunge_seconds)
+	var share := minf(maxf(0.0, (to - from) * speed), maxf(0.0, _lunge_distance - _lunge_travelled))
+	if share <= 0.0:
+		return
+	var desired := Vector3.ZERO
+	if player != null and is_instance_valid(player) and player.get_instance_id() == melee_combo.target_id:
+		desired = player.global_position - global_position
+	melee_tracking.advance(share, desired)
+	if melee_tracking.cumulative > 0.0:
+		melee_combo.track_aim(melee_tracking.heading)
+	_lunge_travelled += share
+	_lunge_from = global_position
+	_lunge_velocity = melee_combo.aim * (share / delta)
+	lunge_steps += 1
+
+
+func _lunge_warning_extra() -> Vector2:
+	# The SUPERSET the warning must show (x = extra reach in metres, y = extra
+	# FULL arc in degrees), quantized to three stages so the cached zone
+	# textures stay bounded (EnemyMeleeArt ZONE_CACHE_MAX):
+	#   possible  windup, and the strike while the aim may still turn: the
+	#             whole lunge ahead plus twice the largest possible correction
+	#   locked    the aim is fixed: at most the locked part of the lunge ahead
+	#   done      the lunge is over: the exact module sector
+	# A sector of reach + d and arc + 2 x turn contains every sector the body
+	# can still bite from (see docs/ARCHITECTURE.md "Charge tracking").
+	if melee_tracking == null or _lunge_distance <= 0.0:
+		return Vector2.ZERO
+	var profile := _lunge_profile as ChargeTrackingModel.Profile
+	var speed := _lunge_distance / maxf(_lunge_seconds, 0.0001)
+	var possible := Vector2(_lunge_distance,
+		2.0 * rad_to_deg(ChargeTrackingModel.max_possible_turn(profile, _lunge_distance, speed)))
+	if melee_phase.phase == MeleePhaseModel.WINDUP:
+		return possible
+	if not melee_phase.is_striking() or not melee_tracking.active:
+		return Vector2.ZERO
+	if melee_tracking.correction_permitted():
+		return possible
+	if _lunge_travelled < _lunge_distance - 0.0001:
+		var fraction := profile.window_fraction if profile != null and profile.enabled else 0.0
+		return Vector2(_lunge_distance * (1.0 - fraction), 0.0)
+	return Vector2.ZERO
+
+
+func lunge_snapshot() -> Dictionary:
+	# Diagnostics (tests, inspector; a new dictionary per call).
+	return {"enabled": melee_tracking != null, "distance": _lunge_distance, "seconds": _lunge_seconds,
+		"travelled": _lunge_travelled, "velocity": _lunge_velocity, "from": _lunge_from, "steps": lunge_steps,
+		"started": lunges_started, "aim": melee_combo.aim if melee_combo != null else Vector3.ZERO,
+		"warning_extra": _lunge_warning_extra(),
+		"tracking": melee_tracking.snapshot() if melee_tracking != null else {}}
 
 
 func _present_melee_strike() -> void:
@@ -1544,9 +1690,12 @@ func _present_melee_strike() -> void:
 func _show_melee_warning(striking: bool = false, mirrored: bool = false) -> bool:
 	if melee_context == null or melee_service == null or not is_instance_valid(melee_service):
 		return false
+	# Step 10: a lunge module shows the staged superset (_lunge_warning_extra:
+	# never a falsely small fixed sector while the body can still move / turn).
+	var extra := _lunge_warning_extra()
 	return bool(melee_service.call(&"show_warning", self, melee_context.flight_id, StringName(melee.get(&"profile")),
-		float(melee.get(&"reach")), float(melee.get(&"arc_degrees")), melee_combo.aim, melee_phase.windup_progress(),
-		striking, mirrored, get_body_radius()))
+		float(melee.get(&"reach")) + extra.x, float(melee.get(&"arc_degrees")) + extra.y, melee_combo.aim,
+		melee_phase.windup_progress(), striking, mirrored, get_body_radius()))
 
 
 func _cancel_melee() -> void:
@@ -1569,6 +1718,10 @@ func _end_melee_combo() -> void:
 	# slot (and every warning part) is released.
 	if melee_combo != null:
 		melee_combo.end()
+	# Step 10: no lunge share or tracked turn survives its combo.
+	_lunge_velocity = Vector3.ZERO
+	if melee_tracking != null:
+		melee_tracking.end()
 	melee_context = null
 	_melee_offer = null
 	if melee_service != null and is_instance_valid(melee_service):
@@ -1588,8 +1741,8 @@ func _follow_melee_warning() -> void:
 		return
 	if _melee_service_state() != MELEE_SERVICE_LIVE:
 		return
-	if not bool(melee_service.call(&"follow_warning", self, flight, melee_combo.aim, float(melee.get(&"reach")),
-			get_body_radius())):
+	if not bool(melee_service.call(&"follow_warning", self, flight, melee_combo.aim,
+			float(melee.get(&"reach")) + _lunge_warning_extra().x, get_body_radius())):
 		_cancel_melee_flight(flight)
 
 
@@ -1639,7 +1792,13 @@ func melee_strike_candidate(target_feet: Vector3, target_radius: float, target_i
 	if target_id != melee_combo.target_id:
 		return null
 	if not melee_combo.reaches(global_position, target_feet, target_radius):
-		return null
+		# Step 10 STRIKE LUNGE SWEEP: a span whose step moved the body is judged
+		# from BOTH ends of that step's actual (wall-clipped) displacement with
+		# the current tracked aim: the step's start (_lunge_from) and its end
+		# (the current position). The lunge moves <= 0.15 m per 30 Hz step,
+		# far below the reach, so the two sectors cover the swept arc.
+		if not _lunge_from.is_finite() or not melee_combo.reaches(_lunge_from, target_feet, target_radius):
+			return null
 	return melee_context
 
 
@@ -2308,6 +2467,67 @@ func _consume_body_shove() -> Vector3:
 	return shove
 
 
+func receive_charge_shove(direction: Vector3, distance: float, seconds: float) -> float:
+	# Step 10 CHARGE SHOVE: a charging Jackal / boss ran over THIS normal unit
+	# (scripts/combat/charge_impacts.gd selects it once per charge). ONE brief
+	# forward shove of up to `distance` metres spread evenly over `seconds` of
+	# this body's own physics steps, attenuated by the EXISTING
+	# body_shove_resistance (1 = immovable) and clipped by terrain because it
+	# is resolved by this body's one move_and_slide like every shove. Refused
+	# (0) for a dead / queued / leaving body, a boss and every phase that
+	# refuses walking shoves (committed attacks, airborne, buried). A newer
+	# charge shove REPLACES a running one (never stacks into a launch). It is
+	# never knockback: no damage, stagger, proc, Heavy Impact or transfer to a
+	# neighbour (only knockback_velocity is ever transferred), so a pushed
+	# body never becomes a damage projectile. Returns the accepted distance.
+	if is_dead or is_queued_for_deletion() or not is_inside_tree() or is_in_group(&"bosses"):
+		return 0.0
+	if not accepts_body_shove():
+		return 0.0
+	var flat := Vector3(direction.x, 0.0, direction.z)
+	if not flat.is_finite() or flat.length_squared() < 0.0001 or not is_finite(distance) or not is_finite(seconds):
+		return 0.0
+	var span := clampf(seconds, CHARGE_SHOVE_MIN_SECONDS, CHARGE_SHOVE_MAX_SECONDS)
+	var accepted := clampf(distance, 0.0, CHARGE_SHOVE_MAX_DISTANCE) * (1.0 - get_body_shove_resistance())
+	if accepted <= 0.0001:
+		return 0.0
+	_charge_shove_velocity = flat.normalized() * (accepted / span)
+	_charge_shove_left = span
+	charge_shoves_received += 1
+	charge_shove_accepted += accepted
+	# Resolved by the very next step, never by a crowd rest.
+	wake_crowd_motion()
+	return accepted
+
+
+func _consume_charge_shove(delta: float) -> Vector3:
+	# This step's share of a running charge shove (see receive_charge_shove):
+	# exactly velocity x min(delta, time left) of displacement, so partial
+	# steps and any physics rate add up to the accepted distance (when there
+	# is room) and nothing is banked across a pause (no step = no share).
+	if _charge_shove_left <= 0.0:
+		return Vector3.ZERO
+	if not is_finite(delta) or delta <= 0.0:
+		return Vector3.ZERO
+	if not accepts_body_shove():
+		# A phase that refuses shoves ends the running one (never resumed later).
+		_charge_shove_left = 0.0
+		_charge_shove_velocity = Vector3.ZERO
+		return Vector3.ZERO
+	var used := minf(delta, _charge_shove_left)
+	_charge_shove_left -= used
+	var share := _charge_shove_velocity * (used / delta)
+	if _charge_shove_left <= 0.0:
+		_charge_shove_left = 0.0
+		_charge_shove_velocity = Vector3.ZERO
+	return share
+
+
+func charge_shove_remaining() -> float:
+	# Seconds of a running charge shove still ahead (diagnostics, tests).
+	return _charge_shove_left
+
+
 func receive_ultimate_pull(pull: Vector3) -> float:
 	# See ULTIMATE PULL. Returns the accepted speed (0 = refused).
 	if is_dead or is_in_group(&"bosses") or not accepts_body_shove():
@@ -2497,6 +2717,9 @@ func _exit_tree() -> void:
 	# An armed Heavy Impact never survives leaving the arena.
 	_body_release.clear()
 	_impact_context = null
+	# Step 10: a leaving body never carries a charge shove into another area.
+	_charge_shove_velocity = Vector3.ZERO
+	_charge_shove_left = 0.0
 	if _terrain != null:
 		_terrain.release()
 	# ENEMY MELEE: a leaving body never keeps a slot, a warning or a strike.
@@ -2648,6 +2871,8 @@ func _resolve_hit(damage: float, from_bleed: bool, cause: int, provenance: HitPr
 	velocity = Vector3.ZERO
 	body_shove_velocity = Vector3.ZERO
 	ultimate_pull_velocity = Vector3.ZERO
+	_charge_shove_velocity = Vector3.ZERO
+	_charge_shove_left = 0.0
 	collision_layer = 0
 	collision_mask = 0
 	_body_present_last = false
@@ -2751,6 +2976,138 @@ func get_death_context() -> DeathContext:
 	# The frozen facts of this enemy's genuine death, or null (alive, or
 	# removed without dying). Immutable; safe to keep after the node is gone.
 	return _death_context
+
+
+# ----------------------------------------------- Step 10 charge impacts --
+# Shared by the Jackal charge and the boss CHARGE (jackal_enemy.gd,
+# dune_abomination.gd; docs/ARCHITECTURE.md "Charge tracking"). MIGRATION
+# BOUNDARY (like ENEMY MELEE): tracking, the swept contact and the enemy
+# impacts apply ONLY to an attacker BOUND to a run (CombatController
+# .track_enemy -> bind_enemy_melee); a never-bound actor (sandbox, editor
+# fixture) keeps the exact legacy straight charge and its ContactArea poll.
+# Enemy impacts additionally need the run LIVE (PLAYING, not closed).
+
+const ChargeImpactsModel := preload("res://scripts/combat/charge_impacts.gd")
+const ChargeTargetPolicy := preload("res://scripts/combat/target_policy.gd")
+# The ContactArea margin (see _configure_variant): the swept contact uses the
+# same body reach the polled overlap used.
+const CHARGE_CONTACT_MARGIN := 0.05
+const CHARGE_VERTICAL_GAP := 1.5
+# Diagnostics (tests, inspector; gameplay never reads them).
+var charge_enemy_hits: int = 0
+var charge_enemy_kills: int = 0
+var charge_enemy_shoves: int = 0
+var charge_enemy_refusals: int = 0
+var charge_impact_stops: int = 0
+
+
+func is_run_bound() -> bool:
+	# Bound to a run's combat services (see MIGRATION BOUNDARY above).
+	return _melee_bound
+
+
+func is_run_live() -> bool:
+	# Bound AND the run is PLAYING with open services right now.
+	return _melee_bound and _melee_service_state() == MELEE_SERVICE_LIVE
+
+
+func charge_contact_radius() -> float:
+	# The body reach of a charge sweep (body radius + the ContactArea margin).
+	return get_body_radius() + CHARGE_CONTACT_MARGIN
+
+
+func make_charge_provenance(attack_key: StringName, flight: int, damages_enemies: bool) -> HitProvenance:
+	# The FROZEN enemy-owned provenance of ONE charge's enemy impacts: source
+	# and REWARD INSTIGATOR are this enemy (never the player: a charge is no
+	# player causal root), DamageSource.NONE, the stable attack key, an
+	# explicit policy: DAMAGE on the player (the hit itself goes through the
+	# player judge with the AttackContext profile), PUSH on other enemies and
+	# DAMAGE on them only when the charge deals enemy damage; never self.
+	var same := CombatTeam.EFFECT_PUSH | (CombatTeam.EFFECT_DAMAGE if damages_enemies else CombatTeam.EFFECT_NONE)
+	var policy := ChargeTargetPolicy.new(CombatTeam.team_bit(CombatTeam.PLAYER) | CombatTeam.team_bit(CombatTeam.ENEMY),
+		CombatTeam.EFFECT_DAMAGE, same, CombatTeam.EFFECT_NONE)
+	return HitProvenance.new(CombatTeam.ENEMY, get_instance_id(), DamageSource.NONE, &"", attack_key, flight, flight,
+		CombatTeam.ENEMY, get_instance_id(), 0, 0, policy, false)
+
+
+func _sweep_charge_player(impacts: ChargeImpactsModel, a0: Vector3, a1: Vector3, p0: Vector3, p1: Vector3) -> bool:
+	# The player's swept contact of this attacker step (ChargeImpacts PLAYER).
+	if impacts == null or player == null or not is_instance_valid(player) or not player.is_inside_tree():
+		return false
+	var reach := charge_contact_radius() + BODY.body_radius_of(player)
+	return impacts.sweep_player(get_world_3d().direct_space_state, a0, a1, p0, p1, reach, CHARGE_VERTICAL_GAP)
+
+
+func _charge_attack_running(_flight: int) -> bool:
+	# Hook: is the charge `flight` still this attacker's live attack? (Jackal
+	# CHARGE / boss ATTACK + CHARGE). The base body never charges.
+	return false
+
+
+func _apply_charge_impacts(impacts: ChargeImpactsModel, a0: Vector3, a1: Vector3, provenance: HitProvenance,
+		damage: float, shove_distance: float, shove_seconds: float, heading: Vector3, flight: int) -> int:
+	# This step's ENEMY impacts (ChargeImpacts ENEMIES selects and records,
+	# path order): per newly swept normal unit ONE damage call through the
+	# receiver's own provenance gate (take_provenanced_hit: boss immunity,
+	# policy, queued bodies) and, while it still lives, ONE charge shove
+	# (receive_charge_shove: resistance, terrain). SAME-STEP COVERAGE: the
+	# batch holds only targets fully judged against THIS step's swept segment
+	# (geometry, eligibility, height, current world line) and is applied now;
+	# nothing is carried to a later step or paid at the natural end. Every
+	# call runs foreign code (death, the kill pipeline, a modal, travel, a
+	# clear): the run, this body and this exact charge are re-checked before
+	# EACH target and before its shove, and the step stops at once when any
+	# of them ended (the remaining batch is dropped, never paid later).
+	# Returns the targets acted on.
+	if impacts == null or provenance == null or (damage <= 0.0 and shove_distance <= 0.0):
+		return 0
+	if is_dead or not is_inside_tree() or not is_run_live() or not _charge_attack_running(flight):
+		return 0
+	var targets: Array[Node3D] = impacts.sweep_enemies(get_world_3d().direct_space_state, self, a0, a1,
+		charge_contact_radius())
+	return _act_on_charge_targets(targets, provenance, damage, shove_distance, shove_seconds, heading, flight)
+
+
+func _act_on_charge_targets(targets: Array[Node3D], provenance: HitProvenance, damage: float,
+		shove_distance: float, shove_seconds: float, heading: Vector3, flight: int) -> int:
+	# Per admitted target (already in the ledger) ONE damage call and ONE shove,
+	# re-checking the run, this body and this exact charge before EACH target.
+	var acted := 0
+	for target in targets:
+		if is_dead or not is_inside_tree() or not is_run_live() or not _charge_attack_running(flight):
+			charge_impact_stops += 1
+			break
+		if not is_instance_valid(target) or not target.is_inside_tree() or target.is_queued_for_deletion() \
+				or bool(target.get(&"is_dead")):
+			continue
+		var target_id := target.get_instance_id()
+		acted += 1
+		if damage > 0.0:
+			var before := float(target.get(&"health"))
+			var killed := bool(target.call(&"take_provenanced_hit", damage, provenance))
+			if killed:
+				charge_enemy_kills += 1
+			if killed or (is_instance_valid(target) and float(target.get(&"health")) < before):
+				charge_enemy_hits += 1
+			else:
+				charge_enemy_refusals += 1
+		if shove_distance <= 0.0 or not is_instance_valid(target) or bool(target.get(&"is_dead")):
+			continue
+		if is_dead or not is_run_live() or not _charge_attack_running(flight):
+			charge_impact_stops += 1
+			break
+		if not provenance.permits(CombatTeam.ENEMY, target_id, CombatTeam.EFFECT_PUSH):
+			charge_enemy_refusals += 1
+			continue
+		if float(target.call(&"receive_charge_shove", heading, shove_distance, shove_seconds)) > 0.0:
+			charge_enemy_shoves += 1
+	return acted
+
+
+func charge_impact_snapshot() -> Dictionary:
+	# Diagnostics (tests, inspector; a new dictionary per call).
+	return {"hits": charge_enemy_hits, "kills": charge_enemy_kills, "shoves": charge_enemy_shoves,
+		"refusals": charge_enemy_refusals, "stops": charge_impact_stops}
 
 
 # --------------------------------------------- Step 9 enemy interactions --

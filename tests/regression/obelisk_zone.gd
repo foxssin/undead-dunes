@@ -30,7 +30,14 @@ extends SceneTree
 #                steering detours a real cactus at the slowed speed and is never
 #                faster; Dune Abomination and Thirsting Saint exempt
 #   source       the field owns no node/timer/Area3D/scan/RNG; movement_speed
-#                is written in one place only; bosses never call pursuit_speed
+#                is written exactly by the clamped Enemy configure step and the
+#                ONE authorized clamped Cistern-role startup speed in
+#                Scarab._ready (Fix09), nowhere else; bosses never call
+#                pursuit_speed
+#   scarab role  (Fix09) a real role-bound Scarab under the real field: the
+#                authored 5.6 m/s over outside / inside / disabled cycles, 5.6
+#                x 0.7 only while the zone is eligible, never written by the
+#                slow; a default unbound Scarab stays 4.8
 #   arena        composition (one field per Timed run, bound to every spawn,
 #                none in Endless, cap 240), active EXACTLY while the marker
 #                shows, ring/disc/clearance probe = 4.5 m, marker on the ground,
@@ -72,6 +79,17 @@ const SCORPION := "res://data/enemies/burrowing_scorpion.tres"
 const ABOMINATION := "res://data/enemies/dune_abomination.tres"
 const SAINT := "res://data/enemies/thirsting_saint.tres"
 const FIELD_SOURCE := "res://scripts/timed/obelisk_zone_field.gd"
+# Fix09 narrowed movement_speed write contract (see _test_source_architecture).
+const ENEMY_SOURCE := "res://scripts/enemies/enemy.gd"
+const SCARAB_SOURCE := "res://scripts/enemies/scarab_enemy.gd"
+const FLANK_HEADING_SOURCE := "res://scripts/enemies/ai/flank_heading.gd"
+const CONFIGURE_WRITE := "movement_speed = clampf(definition.movement_speed, 0.0, MAX_PURSUIT_SPEED)"
+const ROLE_STARTUP_WRITE := "movement_speed = clampf(float(flank_role.get(&\"approach_speed\")), 0.0, MAX_PURSUIT_SPEED)"
+# Any assignment / compound assignment (never ==) or a reflective set().
+const SPEED_WRITE_PATTERN := "(?<![A-Za-z0-9_])movement_speed\\s*[-+*/]?=(?!=)|set\\(\\s*&?\"movement_speed\""
+# Old 167 checks + 2 (the one write check split into 3) + 18 (Fix09 Scarab
+# role runtime): a run that silently skips checks fails.
+const MIN_CHECKS := 187
 const PERSISTED := ["user://input_settings.cfg", "user://locale_settings.cfg", "user://audio_settings.cfg",
 	"user://profiles/local/profile.json"]
 const MODE_ENDLESS := 0
@@ -151,6 +169,7 @@ func run() -> void:
 	_test_source_architecture()
 	await _test_sandbox_rule()
 	await _test_sandbox_composition()
+	await _test_sandbox_scarab_role()
 	await _test_sandbox_jackal_and_scorpion()
 	await _test_sandbox_vulture()
 	await _test_sandbox_impulses()
@@ -181,6 +200,9 @@ func run() -> void:
 	ga.stop_music(0.0)
 	Input.use_accumulated_input = original_accumulated_input
 	await create_timer(0.3, true, false, true).timeout
+	if checks < MIN_CHECKS:
+		failures += 1
+		print("FAIL: INCOMPLETE run (%d < %d checks)" % [checks, MIN_CHECKS])
 	print("OBELISK ZONE checks=%d failures=%d" % [checks, failures])
 	quit(0 if failures == 0 else 1)
 
@@ -248,6 +270,36 @@ func code_only(path: String) -> String:
 	return "\n".join(lines)
 
 
+func enemy_scripts(folder: String) -> PackedStringArray:
+	# Every .gd under folder, subfolders included (sorted, deterministic).
+	var result := PackedStringArray()
+	for file_name in DirAccess.get_files_at(folder):
+		if file_name.ends_with(".gd"):
+			result.append(folder.path_join(file_name))
+	for sub in DirAccess.get_directories_at(folder):
+		result.append_array(enemy_scripts(folder.path_join(sub)))
+	return result
+
+
+func movement_speed_writes(path: String) -> Array[Dictionary]:
+	# Every executable line of path that WRITES movement_speed, with its
+	# enclosing function signature and the previous code line (its guard).
+	var pattern := RegEx.create_from_string(SPEED_WRITE_PATTERN)
+	var result: Array[Dictionary] = []
+	var function_line := ""
+	var previous := ""
+	for line in code_only(path).split("\n"):
+		var text := line.strip_edges()
+		if text.is_empty():
+			continue
+		if line.begins_with("func ") or line.begins_with("static func "):
+			function_line = text
+		if pattern.search(text) != null:
+			result.append({"line": text, "function": function_line, "guard": previous})
+		previous = text
+	return result
+
+
 # ------------------------------------------------------------------ sandbox --
 
 func new_sandbox() -> void:
@@ -302,10 +354,14 @@ func add_enemy(path: String, at: Vector3, zoned: bool = true, elite: bool = fals
 	return add_enemy_definition(load(path) as EnemyDefinition, at, zoned, elite)
 
 
-func add_enemy_definition(definition: EnemyDefinition, at: Vector3, zoned: bool = true, elite: bool = false) -> CharacterBody3D:
+func add_enemy_definition(definition: EnemyDefinition, at: Vector3, zoned: bool = true, elite: bool = false,
+		flank_context: RefCounted = null) -> CharacterBody3D:
 	# The SpawnDirector instancing contract (definition, player, modifiers,
 	# budgets and the field BEFORE add_child); protected so distance cleanup
 	# never removes a test actor; off screen so no attack starts by itself.
+	# Fix09: a non-null flank_context is the Cistern spawn context, applied
+	# exactly like CisternChallenge's "setup" hook (configure_cistern_role,
+	# BEFORE add_child); every existing caller passes none.
 	var scene: PackedScene = definition.scene
 	if scene == null:
 		scene = load(ENEMY_SCENE)
@@ -319,6 +375,8 @@ func add_enemy_definition(definition: EnemyDefinition, at: Vector3, zoned: bool 
 	enemy.call("bind_terrain_budget", budget)
 	if zoned:
 		enemy.call("bind_pursuit_field", field)
+	if flank_context != null:
+		enemy.set_meta(&"fix09_role_bound", bool(enemy.call("configure_cistern_role", flank_context)))
 	enemy.position = sandbox.to_local(at)
 	sandbox.add_child(enemy)
 	return enemy
@@ -581,13 +639,31 @@ func _test_source_architecture() -> void:
 	for token: String in ["Area3D", "Timer", "Node.new", "add_child", "get_children", "get_nodes_in_group", "get_tree",
 			"randf", "randi", "RandomNumberGenerator", "movement_speed", "velocity", "signal ", "connect("]:
 		check(not source.contains(token), "the zone field never uses %s (no node, scan, RNG or body write)" % token)
-	var writes := 0
-	for file_name in DirAccess.get_files_at("res://scripts/enemies"):
-		if not file_name.ends_with(".gd"):
-			continue
-		var code := code_only("res://scripts/enemies".path_join(file_name))
-		writes += code.count("movement_speed =") + code.count("movement_speed *=") + code.count("movement_speed /=")
-	check(writes == 1, "movement_speed is written in ONE place (the clamped configure step); the slow never mutates it")
+	# Fix09 NARROWED CONTRACT (supersedes "ONE write in all enemy scripts"):
+	# exactly the clamped configure step in Enemy plus exactly the authorized
+	# Cistern-role startup clamp in Scarab._ready; no other write anywhere
+	# under res://scripts/enemies (subfolders included); the slow never writes.
+	var by_file := {}
+	var total := 0
+	for path: String in enemy_scripts("res://scripts/enemies"):
+		var found := movement_speed_writes(path)
+		total += found.size()
+		if not found.is_empty():
+			by_file[path] = found
+	var enemy_writes: Array = by_file.get(ENEMY_SOURCE, [])
+	check(enemy_writes.size() == 1 and String(enemy_writes[0]["line"]) == CONFIGURE_WRITE
+		and String(enemy_writes[0]["function"]).begins_with("func _configure_variant("),
+		"Enemy writes movement_speed exactly ONCE: the clamped configure step in _configure_variant (%s)" % str(enemy_writes))
+	var scarab_writes: Array = by_file.get(SCARAB_SOURCE, [])
+	check(scarab_writes.size() == 1 and String(scarab_writes[0]["line"]) == ROLE_STARTUP_WRITE
+		and String(scarab_writes[0]["function"]).begins_with("func _ready(")
+		and String(scarab_writes[0]["guard"]) == "if is_cistern_flanker():",
+		"Scarab writes movement_speed exactly ONCE: the authorized clamped Cistern-role startup speed in _ready, guarded by is_cistern_flanker() (%s)"
+		% str(scarab_writes))
+	var others := by_file.keys().filter(func(path: Variant) -> bool: return path != ENEMY_SOURCE and path != SCARAB_SOURCE)
+	check(others.is_empty() and total == 2,
+		"no other movement_speed write in any enemy script (%d writes in total, extra files %s); the slow never mutates it"
+		% [total, str(others)])
 	for path: String in ["res://scripts/enemies/dune_abomination.gd", "res://scripts/enemies/thirsting_saint.gd"]:
 		check(not code_only(path).contains("pursuit_speed("), "%s never reads the slowed pursuit speed" % path.get_file())
 	var director_code := code_only("res://scripts/director/spawn_director.gd")
@@ -749,6 +825,92 @@ func _test_sandbox_composition() -> void:
 			shape_ok = false
 	check(shape_ok and is_equal_approx(scarab_speed, 4.8),
 		"Scarab outside: the weave direction is unchanged and its speed is exactly 4.8 x 0.7")
+
+
+func _test_sandbox_scarab_role() -> void:
+	# Fix09: the authorized Cistern-role startup speed (Scarab._ready) under the
+	# REAL field. A role-bound Scarab (the shipped definition's FlankRole, a
+	# real FlankHeading context, configure_cistern_role BEFORE add_child exactly
+	# like the Cistern setup hook, the sandbox field bound) starts at its
+	# authored 5.6 m/s; over three outside / inside / disabled-field cycles
+	# (single manual steps at 1/60 s) it pursues at 5.6 x 0.7 ONLY while the
+	# zone is really eligible (active, player inside, body outside) and at 5.6
+	# otherwise, and its movement_speed stays 5.6 throughout (the slow never
+	# writes it). A default unbound Scarab beside it stays at 4.8.
+	await new_sandbox()
+	var definition := load(SCARAB) as EnemyDefinition
+	var role_source: Resource = definition.flank_role
+	var authored := float(role_source.get(&"approach_speed")) if role_source != null else -1.0
+	var base := float(definition.movement_speed)
+	check(is_equal_approx(authored, 5.6) and is_equal_approx(base, 4.8),
+		"Scarab data: authored Cistern-role approach 5.6 m/s, definition speed 4.8 m/s (got %.3f / %.3f)" % [authored, base])
+	var flank_heading_script := load(FLANK_HEADING_SOURCE) as GDScript
+	var context: RefCounted = flank_heading_script.new(role_source.call(&"sanitized") if role_source != null else null)
+	var outside := Vector3(10.0, 0.0, 6.0)
+	var plain_outside := Vector3(-10.0, 0.0, 6.0)
+	var inside := Vector3(2.6, 0.0, 1.2)
+	var bound := add_enemy_definition(definition, outside, true, false, context)
+	var plain := add_enemy(SCARAB, plain_outside)
+	bound.set_physics_process(false)
+	plain.set_physics_process(false)
+	await physics_frame
+	check(bool(bound.get_meta(&"fix09_role_bound", false)) and bool(bound.call("is_cistern_flanker"))
+		and bound.get("pursuit_field") == field and is_equal_approx(float(bound.get("movement_speed")), authored),
+		"the Cistern-role Scarab (configure_cistern_role before add_child, real field bound) starts at its authored 5.6 m/s (got %.3f)"
+		% float(bound.get("movement_speed")))
+	check(not bool(plain.call("is_cistern_flanker")) and plain.get("pursuit_field") == field
+		and is_equal_approx(float(plain.get("movement_speed")), base),
+		"a default unbound Scarab (same field) keeps 4.8 m/s (got %.3f)" % float(plain.get("movement_speed")))
+	for cycle in range(3):
+		# OUTSIDE the circle, zone eligible: the role speed is slowed.
+		bound.global_position = outside
+		plain.global_position = plain_outside
+		await physics_frame
+		var slowed := manual_speed(bound)
+		var plain_slowed := manual_speed(plain)
+		check(field.is_active() and field.player_inside() and float(bound.call("pursuit_factor")) == ObeliskZoneField.SLOW_FACTOR
+			and absf(float(bound.call("pursuit_speed")) - authored * SLOW) < EPS and absf(slowed - authored * SLOW) < EPS
+			and is_equal_approx(float(bound.get("movement_speed")), authored),
+			"role Scarab cycle %d OUTSIDE (zone eligible): %.3f m/s = 5.6 x 0.7, movement_speed stays 5.6" % [cycle, slowed])
+		check(absf(plain_slowed - base * SLOW) < EPS and is_equal_approx(float(plain.get("movement_speed")), base),
+			"unbound Scarab cycle %d OUTSIDE: %.3f m/s = 4.8 x 0.7, movement_speed stays 4.8" % [cycle, plain_slowed])
+		# INSIDE the circle: full role speed.
+		bound.global_position = inside
+		await physics_frame
+		var full := manual_speed(bound)
+		check(float(bound.call("pursuit_factor")) == 1.0 and absf(full - authored) < EPS
+			and is_equal_approx(float(bound.get("movement_speed")), authored),
+			"role Scarab cycle %d INSIDE: %.3f m/s = 5.6 (no slow), movement_speed stays 5.6" % [cycle, full])
+		# Field DISABLED (circle closed), body outside again: full role speed.
+		field.set_active(false)
+		bound.global_position = outside
+		await physics_frame
+		var closed := manual_speed(bound)
+		check(not field.is_active() and float(bound.call("pursuit_factor")) == 1.0 and absf(closed - authored) < EPS
+			and is_equal_approx(float(bound.get("movement_speed")), authored),
+			"role Scarab cycle %d field DISABLED: %.3f m/s = 5.6, movement_speed stays 5.6" % [cycle, closed])
+		field.set_active(true, Vector3.ZERO)
+	# The player outside the circle: the zone is not eligible either.
+	bound.global_position = outside
+	hero.global_position = Vector3(30.0, 0.0, -30.0)
+	await physics_frame
+	var away := manual_speed(bound)
+	check(field.is_active() and not field.player_inside() and float(bound.call("pursuit_factor")) == 1.0
+		and absf(away - authored) < EPS and is_equal_approx(float(bound.get("movement_speed")), authored),
+		"role Scarab with the player OUTSIDE the circle: %.3f m/s = 5.6 (zone not eligible)" % away)
+	hero.global_position = Vector3.ZERO
+	check(is_equal_approx(float(definition.movement_speed), 4.8) and is_equal_approx(float(role_source.get(&"approach_speed")), 5.6)
+		and is_equal_approx(float(bound.get("movement_speed")), authored) and is_equal_approx(float(plain.get("movement_speed")), base),
+		"no base mutation: definition 4.8, authored role 5.6, role body 5.6, unbound body 4.8 after every cycle")
+	# Teardown: both bodies out of the space, the field active again at the
+	# sandbox centre and the player back on it.
+	remove_enemy(bound)
+	remove_enemy(plain)
+	await physics_frame
+	var removed := (not is_instance_valid(bound) or bound.get_parent() == null) \
+		and (not is_instance_valid(plain) or plain.get_parent() == null)
+	check(removed and field.is_active() and field.player_inside() and flat(hero.global_position, Vector3.ZERO) < 0.05,
+		"Scarab role teardown: both bodies removed, the field active again, the player restored at the centre")
 
 
 func _test_sandbox_jackal_and_scorpion() -> void:

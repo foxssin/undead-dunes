@@ -1149,6 +1149,21 @@ func is_dashing() -> bool:
 	return move_phase == MovePhase.DASHING
 
 
+func movement_intent() -> Vector3:
+	# Step 10 (Cistern Scarab flanker, read by FlankHeading): this physics
+	# step's DELIBERATE ground movement (m/s): the move input x walk speed, or
+	# the Sand Step direction x dash speed while dashing. Knockback, collision
+	# displacement, travel and teleports are never part of it. Read-only.
+	if move_phase == MovePhase.DASHING:
+		return Vector3(dash_direction.x, 0.0, dash_direction.z) * dash_speed
+	return Vector3(_step_move_direction.x, 0.0, _step_move_direction.z) * get_walk_speed()
+
+
+func look_direction() -> Vector3:
+	# Step 10: the current aim / look direction (zero when unusable). Read-only.
+	return Vector3(current_aim_direction.x, 0.0, current_aim_direction.z)
+
+
 func is_contact_protected() -> bool:
 	# True during the dash and its short grace period (see DASH_GRACE).
 	return move_phase != MovePhase.NORMAL

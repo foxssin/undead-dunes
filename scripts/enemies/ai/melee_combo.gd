@@ -71,6 +71,8 @@ var spans_claimed: int = 0
 var spans_rejected: int = 0
 var accepted_hits: int = 0
 var cues: int = 0
+# Step 10: accepted track_aim() calls (opted-in lunge modules only).
+var aim_tracks: int = 0
 
 
 func configure(window_list: PackedVector2Array, reach_value: float, arc_value: float, gap: float) -> void:
@@ -103,6 +105,20 @@ func end() -> void:
 	# The combo is over (recovery reached, cancelled, dead). Idempotent. The
 	# flight id is kept for diagnostics but nothing can be claimed any more.
 	running = false
+
+
+func track_aim(direction: Vector3) -> bool:
+	# Step 10 (CHANGED CONTRACT for opted-in lunge modules only, the Scarab):
+	# the owner's ChargeTracking model may turn the aim of the RUNNING combo
+	# during the early part of its strike lunge (bounded rate and budget, then
+	# locked; scripts/enemies/ai/charge_tracking.gd). Every module without a
+	# lunge never calls this, so its aim stays fixed exactly as described in
+	# TARGET LOCK. Refused (false) for a combo that is not running.
+	if not running:
+		return false
+	aim = flat_unit(direction, aim)
+	aim_tracks += 1
+	return true
 
 
 func window_at(span_start: float, span_end: float) -> int:

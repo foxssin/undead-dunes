@@ -87,12 +87,22 @@ extends "res://scripts/enemies/dune_abomination.gd"
 #   RELOCATE    sinking sand at the real BURROW (cleared at HIDDEN), a rising
 #               ripple at every real EMERGE; the director handoff, cues and
 #               targetability are unchanged (a relocation, never a tunnel).
+#
+# CHARGE TRACKING (Step 10; inherited from dune_abomination.gd "CHARGE
+# TRACKING"): the Mirror Lunge opts in (first 25 % of the real sprint, at most
+# 90 deg/s and 22 deg cumulative, then locked; 100 enemy HP + one 1.2 m shove
+# per normal unit and lunge). The reflection still kneels at the SNAPSHOT lane
+# end (an early, harmless tell; known limitation: a tracked lunge may end up
+# to the fan's angle away from it). The turning fan appears with the real lane
+# at the first STRIKE tick; during the sprint the Saint's own lane follows the
+# remaining path (move_lane) and the skid uses the actual final heading.
 # ---------------------------------------------------------------------------
 
 enum Tell { NONE, REFLECTION, STRIKE }
 
 const MAX_REFLECTIONS := 4
 const SaintPixelFx := preload("res://scripts/presentation/saint_pixel_fx.gd")
+const SaintPixelArt := preload("res://scripts/presentation/saint_pixel_art.gd")
 const SAINT_SCRIPT_PATH := "res://scripts/enemies/thirsting_saint.gd"
 const SAINT_PIXEL_ID := &"thirsting_saint"
 const REFLECTION_COLOR := Color(0.55, 0.93, 1.0)
@@ -385,6 +395,28 @@ func _show_lane() -> void:
 	var start := aim_origin - aim_direction * half_width
 	start.y = player.global_position.y if is_instance_valid(player) else aim_origin.y
 	saint_fx.show_lane(start, aim_direction, half_width, get_lane_length(), LANE_LIFT)
+	# CHARGE TRACKING (Step 10, dune_abomination.gd): the turning fan under the
+	# real lane from the FIRST STRIKE tick (never during the harmless reflection).
+	_show_tracking_fan()
+
+
+func _move_lane_to(origin: Vector3, direction: Vector3, remaining: float) -> void:
+	# CHARGE TRACKING: the opted-in Saint re-places its OWN pixel lane on the
+	# remaining path; every other identity uses the parent's lanes.
+	if saint_fx == null:
+		super(origin, direction, remaining)
+		return
+	var half_width := get_lane_half_width()
+	var start := origin - direction * half_width
+	start.y = player.global_position.y if is_instance_valid(player) else origin.y
+	saint_fx.move_lane(start, direction, half_width, remaining + 2.0 * half_width, LANE_LIFT)
+
+
+func _fan_palette() -> Array:
+	# The Saint's cyan lane palette for the opted-in renderer.
+	if saint_fx == null:
+		return super()
+	return [SaintPixelArt.GROUND_COLORS[0], SaintPixelArt.GROUND_COLORS[1]]
 
 
 func _update_lane(progress: float) -> void:

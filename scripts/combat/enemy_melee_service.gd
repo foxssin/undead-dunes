@@ -37,6 +37,22 @@ extends Node
 #                            always shown; a warning that cannot be shown (a
 #                            pool part freed by someone else, a callback ending
 #                            it) cancels the attack: no unseen strike can hit.
+#                            The GROUND SECTOR is that mandatory warning for
+#                            every profile.
+#   ACCENT PROFILE GATE      (user-authorized Spread05 change) the billboard
+#                            strike accent above the attacker is drawn only for
+#                            profiles NOT listed in ACCENTLESS_PROFILES. The
+#                            Scarab (its closing-pincers billboard) is listed:
+#                            its bites show the ground sector, the real model /
+#                            lunge, the cues and the same slot budget and hit
+#                            judgement, but no accent. The gate is a
+#                            PRESENTATION choice only: an absent accent is never
+#                            a failed show (it cannot cancel a valid strike),
+#                            no transparent stand-in is drawn, and the pooled
+#                            accent of an accentless strike is HIDDEN first (a
+#                            stale accent left by an earlier holder of the slot
+#                            can never stay visible). Walker / Runner / Tank
+#                            accents are unchanged.
 #   MAX_START_RAYS_PER_STEP  (4) start line-of-sight rays per physics step;
 #                            beyond that a start is refused (retry)
 #   resolution rays          at most ONE ray per real CANDIDATE (span inside a
@@ -100,6 +116,11 @@ extends Node
 # A failed show / follow hides a slot only while it is free or still bound to
 # the SAME holder and flight: a slot re-granted inside a callback belongs to
 # a newer combo whose visuals are never touched by the stale caller.
+# Fix06: show_warning's stale-accent hide is such a callback point BEFORE any
+# zone mutation; right after it the exact holder / flight / slot, the service
+# state and the pool parts are revalidated (_still_owns_slot), so a callback
+# that re-grants the slot can never have its sector moved, retextured or
+# retoned by the stale caller.
 # The sweep snapshots every holder (id, weak ref, flight) BEFORE releasing
 # anything; since admission is closed from that moment, the outermost sweep's
 # snapshot covers every holder of the transaction. Holders are cancelled
@@ -125,6 +146,9 @@ const ACCENT_HEIGHT := 0.85
 # outer sweep. A deeper call only advances the epoch; the enclosing sweeps
 # still release and hide every slot before the outermost returns.
 const MAX_CANCEL_DEPTH := MAX_SLOTS * 2 + 2
+# ACCENT PROFILE GATE (see the header): profiles whose strikes draw NO
+# billboard accent. Only the Scarab (its closing-pincers sprite).
+const ACCENTLESS_PROFILES: Array[StringName] = [&"scarab"]
 
 var flow: RunFlow
 var player: Node3D
@@ -186,6 +210,10 @@ var passes_blocked: int = 0
 var nested_cancels: int = 0
 var cancel_depth_capped: int = 0
 var cancels_skipped_rearmed: int = 0
+# ACCENT PROFILE GATE: striking shows of an accentless profile (each one drew
+# the sector without an accent) and stale pooled accents it had to hide.
+var accents_suppressed: int = 0
+var stale_accents_hidden: int = 0
 
 
 func _init() -> void:
@@ -412,6 +440,11 @@ func _hide_if_owned(index: int, holder_id: int, flight: int) -> void:
 
 # --------------------------------------------------------------- warnings --
 
+static func profile_shows_accent(profile: StringName) -> bool:
+	# ACCENT PROFILE GATE (see the header): false only for ACCENTLESS_PROFILES.
+	return not ACCENTLESS_PROFILES.has(profile)
+
+
 func show_warning(holder: Node3D, flight: int, profile: StringName, reach: float, arc_degrees: float,
 		aim: Vector3, progress: float, striking: bool, mirrored: bool, body_radius: float) -> bool:
 	# Places and shows the slot's warning for THIS step of the holder's combo
@@ -445,11 +478,29 @@ func show_warning(holder: Node3D, flight: int, profile: StringName, reach: float
 	var zone := _zones[index]
 	var accent := _accents[index]
 	var origin := holder.global_position
-	# A stale accent (the strike's window closed) is hidden FIRST: its
+	# ACCENT PROFILE GATE: an accentless profile's strike shows the sector only.
+	var draws_accent := striking and profile_shows_accent(profile)
+	if striking and not draws_accent:
+		accents_suppressed += 1
+	# A stale accent (the strike's window closed, or a profile that draws none
+	# whose slot still shows an earlier holder's accent) is hidden FIRST: its
 	# visibility callback then runs before the revalidated reveals below, so
 	# no end path can slip in after the final check.
-	if not striking and accent.visible:
+	if not draws_accent and accent.visible:
+		if striking:
+			stale_accents_hidden += 1
 		accent.visible = false
+		# Fix06 F2: that hide ran ANY visibility callback synchronously (it may
+		# have cancelled this holder and even re-granted THIS slot to another
+		# holder that already showed its own warning). Revalidate the exact
+		# holder, flight, slot, service state and pool parts BEFORE the first
+		# zone mutation: a stale caller never moves, retextures, retones or
+		# hides a newer owner's sector (ownership-aware cleanup only).
+		# Counters exactly like the former late _reveal refusal: one failure.
+		if not _still_owns_slot(index, zone, accent, holder, flight):
+			warnings_failed += 1
+			_hide_if_owned(index, holder_id, flight)
+			return false
 	var texture := Art.zone_texture(profile, reach, arc_degrees)
 	if zone.texture != texture:
 		zone.texture = texture
@@ -458,7 +509,7 @@ func show_warning(holder: Node3D, flight: int, profile: StringName, reach: float
 	zone.modulate = Color(1.0, 1.0, 1.0, 1.0) if striking else Color(0.92, 0.92, 0.92, 0.32 + 0.48 * tone)
 	if not _reveal(index, zone, holder, holder_id, flight):
 		return false
-	if striking:
+	if draws_accent:
 		var accent_texture := Art.accent_texture(profile)
 		if accent.texture != accent_texture:
 			accent.texture = accent_texture
@@ -526,6 +577,28 @@ func follow_warning(holder: Node3D, flight: int, aim: Vector3, reach: float, bod
 	warnings_failed += 1
 	_hide_if_owned(index, holder_id, flight)
 	return false
+
+
+func _still_owns_slot(index: int, zone: Variant, accent: Variant, holder: Variant, flight: int) -> bool:
+	# Fix06 F2 revalidation after a reentrant accent hide (see show_warning):
+	# the SAME live holder still holds the SAME slot for the SAME flight and
+	# still runs that attack, the service is live and not cancelling, and the
+	# slot's pooled parts are the same valid nodes. Missing parts fail closed.
+	# Untyped parameters, validity first: a part / holder freed by the callback
+	# is never bound to a typed variable (a runtime error, not a false).
+	if not is_instance_valid(holder) or not _is_attacker_alive(holder as Node3D):
+		return false
+	if index < 0 or index >= MAX_SLOTS or slot_of(holder) != index or _flights[index] != flight:
+		return false
+	if _cancel_depth > 0 or not is_live():
+		return false
+	if index >= _zones.size() or index >= _accents.size():
+		return false
+	if not is_instance_valid(zone) or not is_instance_valid(accent) \
+			or not is_instance_valid(_zones[index]) or not is_instance_valid(_accents[index]) \
+			or _zones[index] != zone or _accents[index] != accent:
+		return false
+	return bool(holder.call(&"is_melee_attack_running", flight))
 
 
 func _reveal(index: int, part: Sprite3D, holder: Node3D, holder_id: int, flight: int) -> bool:
@@ -767,4 +840,5 @@ func snapshot() -> Dictionary:
 		"travel_clears": travel_clears, "closes": closes, "cancels_sent": cancels_sent, "epoch": epoch,
 		"passes_invalidated": passes_invalidated, "admissions_blocked": admissions_blocked, "shows_blocked": shows_blocked,
 		"passes_blocked": passes_blocked, "nested_cancels": nested_cancels, "cancel_depth_capped": cancel_depth_capped,
-		"cancels_skipped_rearmed": cancels_skipped_rearmed}
+		"cancels_skipped_rearmed": cancels_skipped_rearmed, "accents_suppressed": accents_suppressed,
+		"stale_accents_hidden": stale_accents_hidden}

@@ -134,6 +134,8 @@ var clears: int = 0
 var bounds_updates: int = 0
 var lane_shows: int = 0
 var commits: int = 0
+# Step 10: remaining-path re-placements of a tracked lunge (move_lane).
+var lane_moves: int = 0
 var reflection_shows: int = 0
 # The last few REAL sprint starts (x, z, dir x, dir z), bounded to 4 entries.
 var travel_starts: Array[Vector4] = []
@@ -247,6 +249,26 @@ func show_lane(start: Vector3, direction: Vector3, half_width: float, length: fl
 	set_lane_progress(0.0)
 	_lane.visible = true
 	lane_shows += 1
+
+
+func move_lane(start: Vector3, direction: Vector3, half_width: float, length: float, lift: float) -> void:
+	# Step 10 (charge tracking): re-places a SHOWN lane on the REMAINING path
+	# of a tracked lunge (start half a width behind the body's current centre,
+	# the current heading, the remaining path + both rounded ends). Placement
+	# and geometry only: phase, fill, glint frame, lane_shows and commits are
+	# untouched, and a hidden lane stays hidden.
+	if detached or _lane == null or _lane_phase == Art.PHASE_HIDDEN:
+		return
+	var flat := Vector3(direction.x, 0.0, direction.z)
+	flat = flat.normalized() if flat.length_squared() > 0.000001 else Vector3.FORWARD
+	var safe_length := maxf(length, 0.0) if is_finite(length) else 0.0
+	var half := Art.lane_half_extent(half_width, safe_length)
+	var center := start + flat * (safe_length * 0.5)
+	_lane.global_transform = Transform3D(Art.lane_basis(flat, half), Vector3(center.x, start.y + lift, center.z))
+	_lane_material.set_shader_parameter(&"half_size", half)
+	_lane_material.set_shader_parameter(&"lane_half_width", half_width)
+	_lane_material.set_shader_parameter(&"lane_length", safe_length)
+	lane_moves += 1
 
 
 func set_lane_progress(progress: float) -> void:

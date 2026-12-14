@@ -231,6 +231,24 @@ func show_lane(origin: Vector3, direction: Vector3, half_width: float, length: f
 	_lane.visible = true
 
 
+func move_lane(origin: Vector3, direction: Vector3, half_width: float, length: float, lift: float) -> void:
+	# Step 10 (charge tracking): re-places a SHOWN lane on the REMAINING path
+	# of a tracked charge (the body's current position and heading, the
+	# remaining path budget). Placement and geometry only: the phase, the
+	# progress and every counter are untouched, and a hidden lane stays hidden.
+	if detached or _lane == null or _lane_phase == Art.PHASE_HIDDEN:
+		return
+	var flat := Vector3(direction.x, 0.0, direction.z)
+	flat = flat.normalized() if flat.length_squared() > 0.000001 else Vector3.FORWARD
+	var safe_length := maxf(length, 0.0) if is_finite(length) else 0.0
+	var half := Art.lane_half_extent(half_width, safe_length)
+	var center := origin + flat * (safe_length * 0.5)
+	_lane.global_transform = Transform3D(Art.lane_basis(flat, half), Vector3(center.x, origin.y + lift, center.z))
+	_lane_material.set_shader_parameter(&"half_size", half)
+	_lane_material.set_shader_parameter(&"lane_half_width", half_width)
+	_lane_material.set_shader_parameter(&"lane_length", safe_length)
+
+
 func set_lane_progress(progress: float) -> void:
 	if detached or _lane == null:
 		return

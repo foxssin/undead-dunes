@@ -77,10 +77,45 @@ extends "res://scripts/enemies/enemy.gd"
 # while the REAL CHARGE runs, hidden at RECOVER. During the real charge small
 # sand scratches are spaced along the ACTUAL per-step displacement (walls
 # applied); recovery, stagger and death stop new marks. No extra cue, no burst.
+#
+# CHARGE TRACKING (Step 10, CHANGED CONTRACT; docs/ARCHITECTURE.md "Charge
+# tracking"). Applies to a Jackal BOUND to a run (enemy.gd "Step 10 charge
+# impacts", MIGRATION BOUNDARY) whose ChargeAttack opts in (jackal.tres);
+# everything is frozen when the TELEGRAPH starts. A never-bound Jackal keeps
+# the exact straight sprint and the ContactArea poll described above.
+#   TRACKING   only the FIRST THIRD of the real sprint (nominal distance) may
+#              turn the heading towards the player's current position, at
+#              most 75 deg/s and 20 deg cumulative absolute turn
+#              (ChargeTracking); then the heading is locked. Speed 14 m/s,
+#              distance, telegraph, recovery, cooldown, the attacker slot and
+#              the stagger counter are unchanged.
+#   PLAYER HIT the polled ContactArea is replaced by a SWEPT contact of each
+#              step's ACTUAL displacement (ChargeImpacts PLAYER: relative
+#              motion, body reach, height, one world ray). A step's contact is
+#              offered to the ONE judge by the next poll (is_touching_player /
+#              current_player_attack), also when that step ended the sprint,
+#              and it expires at this Jackal's next step (never banked).
+#              Still ONE accepted hit per charge (commit_player_hit ledger).
+#   ENEMIES    each normal unit swept by the sprint gets ONE forward shove
+#              (0.8 m over 0.2 s, its body_shove_resistance, terrain) and NO
+#              damage, credit, assist or reward (ChargeImpacts ENEMIES, once
+#              per charge, path order; bosses immune).
+#   WARNING    the TELEGRAPH lane stays the exact snapshot; under it the
+#              subtle ChargeFanView shows every place the tracked sprint can
+#              still reach. During the sprint the lane is re-placed on the
+#              REMAINING path from the body's actual position and heading
+#              (pixel_fx.move_lane) and the fan shrinks to the remaining
+#              correction; at the lock the fan disappears and the lane alone
+#              is the fixed remaining path.
+#   END PATHS  stagger, death, travel / result (cancel_tracked_charge) void
+#              the pending contact and close the ledger; recovery after a
+#              natural end keeps only the last step's contact for one poll.
 # ---------------------------------------------------------------------------
 
 const SpecialistPixelFx := preload("res://scripts/presentation/enemy_specialist_pixel_fx.gd")
 const PixelArt := preload("res://scripts/presentation/enemy_specialist_pixel_art.gd")
+const ChargeTracking := preload("res://scripts/enemies/ai/charge_tracking.gd")
+const ChargeFanView := preload("res://scripts/presentation/charge_fan_view.gd")
 
 enum JackalState { APPROACH, CIRCLE, TELEGRAPH, CHARGE, RECOVER }
 
@@ -129,6 +164,22 @@ var _trace_from := Vector3.ZERO
 var _charge_attack: MeleeAttackContext = null
 var _charge_hit_landed := false
 var charge_hits_accepted: int = 0
+# CHARGE TRACKING (Step 10, see the header). Frozen when the TELEGRAPH starts:
+# whether this attack is a bound (tracked / swept) one and its profile.
+var tracking := ChargeTracking.new()
+var impacts: ChargeImpactsModel = null
+var fan: ChargeFanView = null
+var _charge_bound := false
+var _tracking_profile: ChargeTracking.Profile = null
+var _charge_provenance: HitProvenance = null
+# This step's sweep: the body before the move, the player's position at the
+# previous Jackal step, and the swept contact offered to the next poll.
+var _sweep_from := Vector3.ZERO
+var _sweep_player_from := Vector3.INF
+var _sweep_contact := false
+var _sweep_contact_flight: int = 0
+var sweep_contacts: int = 0
+var sweep_contacts_voided: int = 0
 
 
 func _ready() -> void:
@@ -149,6 +200,9 @@ func _ready() -> void:
 func _behavior_velocity(delta: float, to_player: Vector3) -> Vector3:
 	# Called by Enemy._physics_process (never while paused). Advances this
 	# state's clock and returns the desired horizontal velocity.
+	# CHARGE TRACKING: the previous step's swept contact had its poll; it
+	# expires now (a contact is offered for exactly one attacker step).
+	_sweep_contact = false
 	state_time += delta
 	cooldown_remaining = maxf(0.0, cooldown_remaining - delta)
 	if _is_on_screen():
@@ -195,9 +249,18 @@ func _after_move(delta: float) -> void:
 		if pixel_fx != null:
 			pixel_fx.note_travel(_trace_from, global_position)
 		_trace_from = global_position
-		if charge_travelled >= attack.charge_distance - 0.001 or is_on_wall() \
-				or state_time >= attack.get_charge_seconds() + CHARGE_TIME_MARGIN:
+		# CHARGE TRACKING: this step's swept player / enemy contacts, BEFORE the
+		# end checks, so the final step of a sprint still counts.
+		if _charge_bound:
+			_sweep_step()
+		if state == JackalState.CHARGE and (charge_travelled >= attack.charge_distance - 0.001 or is_on_wall() \
+				or state_time >= attack.get_charge_seconds() + CHARGE_TIME_MARGIN):
+			# NATURAL END: nothing is carried over. Every enemy contact was
+			# judged and acted on in the SAME step that swept it (ChargeImpacts
+			# SAME-STEP COVERAGE); there is no end-of-charge catch-up.
 			_set_state(JackalState.RECOVER)
+		elif state == JackalState.CHARGE and _charge_bound:
+			_update_tracked_warning()
 	_face(charge_direction if state == JackalState.TELEGRAPH or state == JackalState.CHARGE else velocity)
 	if pixel_fx != null:
 		pixel_fx.advance(delta)
@@ -218,12 +281,100 @@ func _orbit_velocity(to_player: Vector3, distance: float) -> Vector3:
 func _charge_velocity(delta: float) -> Vector3:
 	# Straight along the snapshot. The final step is shortened so the sprint
 	# covers exactly charge_distance (no overshoot past the shown lane).
+	# CHARGE TRACKING: a bound, opted-in charge may first turn its heading for
+	# this step's share of the tracking window (ChargeTracking WINDOW), then
+	# the whole step moves along the (possibly turned) heading.
 	var remaining := maxf(0.0, attack.charge_distance - charge_travelled)
 	var speed := attack.charge_speed
 	if delta > 0.0:
 		speed = minf(speed, remaining / delta)
-	charge_travelled += speed * delta
+	var step := speed * delta
+	if _charge_bound and tracking.active:
+		var desired := Vector3.ZERO
+		if is_run_live() and player != null and is_instance_valid(player):
+			desired = player.global_position - global_position
+		tracking.advance(step, desired)
+		if tracking.cumulative > 0.0:
+			charge_direction = tracking.heading
+	charge_travelled += step
+	_sweep_from = global_position
 	return charge_direction * speed
+
+
+func _sweep_step() -> void:
+	# CHARGE TRACKING: the swept contacts of THIS step's actual displacement
+	# (_sweep_from -> the post-move position). The player contact is only
+	# offered to the next poll (the judge decides); the enemy impacts act now.
+	var from := _sweep_from
+	var to := global_position
+	if impacts == null:
+		return
+	if player != null and is_instance_valid(player):
+		var player_now := player.global_position
+		var player_before := _sweep_player_from if _sweep_player_from.is_finite() else player_now
+		if not _charge_hit_landed and _charge_attack != null and _charge_attack.affects_player() \
+				and _sweep_charge_player(impacts, from, to, player_before, player_now):
+			_sweep_contact = true
+			_sweep_contact_flight = _charge_attack.flight_id
+			sweep_contacts += 1
+		_sweep_player_from = player_now
+	if _charge_attack != null:
+		_apply_charge_impacts(impacts, from, to, _charge_provenance, attack.enemy_damage, attack.enemy_shove_distance,
+			attack.enemy_shove_seconds, charge_direction, _charge_attack.flight_id)
+
+
+func _update_tracked_warning() -> void:
+	# CHARGE TRACKING presentation: the lane on the REMAINING path from the
+	# body's actual position and heading; the fan while correction is still
+	# permitted, gone at the lock.
+	var remaining := maxf(0.0, attack.charge_distance - charge_travelled)
+	if pixel_fx != null:
+		pixel_fx.move_lane(global_position, charge_direction, attack.lane_width * 0.5, remaining, LANE_LIFT)
+	if fan == null:
+		return
+	if tracking.correction_permitted():
+		fan.show_fan(global_position, charge_direction, tracking.remaining_turn_possible(), attack.lane_width * 0.5,
+			remaining, LANE_LIFT * 0.5)
+	else:
+		fan.hide_fan()
+
+
+func _void_sweep_contact() -> void:
+	# A stagger, death or cancellation: the pending swept contact is dropped.
+	if _sweep_contact:
+		sweep_contacts_voided += 1
+	_sweep_contact = false
+	_sweep_contact_flight = 0
+
+
+func _sweep_contact_live() -> bool:
+	return _sweep_contact and _charge_attack != null and _sweep_contact_flight == _charge_attack.flight_id
+
+
+func _charge_attack_running(flight: int) -> bool:
+	# enemy.gd hook: this exact charge is still sprinting.
+	return not is_dead and state == JackalState.CHARGE and _charge_attack != null and _charge_attack.flight_id == flight
+
+
+func cancel_tracked_charge() -> void:
+	# Travel / result (CombatController, group ChargeTracking.CHARGER_GROUP):
+	# a telegraph or sprint ends NOW, with no stale contact, impact or warning.
+	if is_dead:
+		return
+	_void_sweep_contact()
+	if state == JackalState.TELEGRAPH or state == JackalState.CHARGE:
+		_set_state(JackalState.RECOVER)
+	else:
+		_end_attack()
+
+
+func tracking_snapshot() -> Dictionary:
+	# Diagnostics (tests, inspector; a new dictionary per call).
+	return {"bound": _charge_bound, "profile": _tracking_profile.describe() if _tracking_profile != null else {},
+		"tracking": tracking.snapshot(), "impacts": impacts.snapshot() if impacts != null else {},
+		"enemy": charge_impact_snapshot(), "sweep_contact": _sweep_contact, "sweep_contacts": sweep_contacts,
+		"sweep_contacts_voided": sweep_contacts_voided, "fan": fan.state() if fan != null else {},
+		"direction": charge_direction}
 
 
 func can_start_telegraph(distance: float) -> bool:
@@ -251,7 +402,20 @@ func _start_telegraph(to_player: Vector3) -> void:
 	_charge_attack = MeleeAttackContext.new(MeleeAttackContext.TEAM_ENEMY, get_instance_id(), telegraphs_started + 1,
 		DamageSource.NONE, attack.infects, false, &"", attack.attack_key, null, attack.hp_damage)
 	_charge_hit_landed = false
+	# CHARGE TRACKING (Step 10): bound or legacy, the profile and the
+	# enemy-owned provenance are frozen NOW for this whole attack.
+	_void_sweep_contact()
+	_charge_bound = is_run_bound()
+	_tracking_profile = ChargeTracking.make_profile(attack.tracking_enabled, attack.tracking_window_fraction,
+		attack.tracking_turn_rate_degrees, attack.tracking_max_turn_degrees) if _charge_bound else ChargeTracking.Profile.new()
+	_charge_provenance = make_charge_provenance(attack.attack_key, _charge_attack.flight_id, attack.enemy_damage > 0.0) \
+		if _charge_bound else null
+	if _charge_bound and impacts == null:
+		impacts = ChargeImpactsModel.new()
 	_set_state(JackalState.TELEGRAPH)
+	if _charge_bound:
+		add_to_group(ChargeTracking.CHARGER_GROUP)
+		_show_telegraph_fan()
 
 
 func _set_state(next: JackalState) -> void:
@@ -281,6 +445,16 @@ func _set_state(next: JackalState) -> void:
 			charge_travelled = 0.0
 			charges_started += 1
 			_trace_from = global_position
+			# CHARGE TRACKING: the REAL sprint starts the tracker and the
+			# once-per-charge enemy ledger (a bound attack only).
+			_sweep_from = global_position
+			_void_sweep_contact()
+			if _charge_bound and _charge_attack != null:
+				tracking.begin(_charge_attack.flight_id, charge_direction, attack.charge_distance, attack.charge_speed,
+					_tracking_profile)
+				if impacts != null:
+					impacts.begin(_charge_attack.flight_id)
+				_sweep_player_from = player.global_position if player != null and is_instance_valid(player) else Vector3.INF
 			if pixel_fx != null:
 				pixel_fx.set_lane_committed()
 				pixel_fx.begin_travel()
@@ -301,6 +475,16 @@ func _end_attack() -> void:
 	if pixel_fx != null:
 		pixel_fx.hide_lane()
 		pixel_fx.end_travel()
+	# CHARGE TRACKING: the tracker, the enemy ledger and the fan end with the
+	# attack (a natural end keeps only the last step's swept contact for one
+	# poll; stagger / death / cancel void it before calling this).
+	tracking.end()
+	if impacts != null:
+		impacts.close()
+	if fan != null:
+		fan.hide_fan()
+	if is_in_group(ChargeTracking.CHARGER_GROUP):
+		remove_from_group(ChargeTracking.CHARGER_GROUP)
 
 
 func apply_knockback(direction: Vector3, strength: float) -> void:
@@ -311,15 +495,20 @@ func apply_knockback(direction: Vector3, strength: float) -> void:
 	if (state == JackalState.TELEGRAPH or state == JackalState.CHARGE) \
 			and knockback_velocity.length() >= attack.stagger_knockback:
 		staggers += 1
+		# A stagger is a legitimate counter: no pending contact survives it.
+		_void_sweep_contact()
 		_set_state(JackalState.RECOVER)
 
 
 func _on_death() -> void:
 	# A dead Jackal frees its attack slot and hides its lane (and every pixel
 	# accent) at once.
+	_void_sweep_contact()
 	_end_attack()
 	if pixel_fx != null:
 		pixel_fx.clear()
+	if fan != null:
+		fan.clear()
 
 
 func is_attacking() -> bool:
@@ -329,11 +518,24 @@ func is_attacking() -> bool:
 func current_player_attack() -> MeleeAttackContext:
 	# PLAYER HIT (see FAIRNESS RULES): the frozen profile during the real
 	# CHARGE until its one accepted hit; null in every other state.
-	if is_dead or is_queued_for_deletion() or state != JackalState.CHARGE or _charge_hit_landed:
+	# CHARGE TRACKING: also for the ONE poll after the sprint's final step when
+	# that step really swept the player (its contact expires at the next step).
+	if is_dead or is_queued_for_deletion() or _charge_hit_landed:
+		return null
+	if state != JackalState.CHARGE and not _sweep_contact_live():
 		return null
 	if _charge_attack == null or not _charge_attack.affects_player():
 		return null
 	return _charge_attack
+
+
+func is_touching_player() -> bool:
+	# CHARGE TRACKING: a bound sprint touches the player only through its
+	# SWEPT contact (the actual per-step displacement; see the header). Every
+	# other state and every never-bound Jackal keeps the ContactArea overlap.
+	if _charge_bound and (state == JackalState.CHARGE or _sweep_contact_live()):
+		return not is_dead and _sweep_contact_live()
+	return super()
 
 
 func commit_player_hit(hit_attack: MeleeAttackContext) -> void:
@@ -449,6 +651,24 @@ func _build_lane() -> void:
 	add_child(pixel_fx)
 	pixel_fx.setup(self, PixelArt.FAMILY_JACKAL)
 	lane = pixel_fx.lane_node()
+
+
+func _show_telegraph_fan() -> void:
+	# CHARGE TRACKING: the whole reachable fan of the coming sprint, from the
+	# snapshot (the largest correction its frozen profile can ever make).
+	# The fan node is created LAZILY by the first bound, opted-in telegraph
+	# (a never-bound or non-tracking Jackal never builds one; the Jackal's own
+	# lane outline / base colours; see ChargeFanView).
+	var turn := ChargeTracking.max_possible_turn(_tracking_profile, attack.charge_distance, attack.charge_speed)
+	if turn <= 0.0:
+		if fan != null:
+			fan.hide_fan()
+		return
+	if fan == null:
+		fan = ChargeFanView.new()
+		add_child(fan)
+		fan.setup(PixelArt.JACKAL_GROUND[0], PixelArt.JACKAL_GROUND[1])
+	fan.show_fan(charge_origin, charge_direction, turn, attack.lane_width * 0.5, attack.charge_distance, LANE_LIFT * 0.5)
 
 
 func _show_lane() -> void:
