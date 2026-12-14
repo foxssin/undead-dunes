@@ -456,6 +456,35 @@ extends CharacterBody3D
 #   body, a failed show / follow. A stale caller (an older flight) never
 #   cancels a newer warning (_cancel_flesh_flight).
 #
+# WEAPON DEATH PRESENTATION (Step 11; docs/ARCHITECTURE.md "Weapon-dependent
+# death presentation")
+# A presentation-only consumer of the frozen death facts; no rule above
+# changes. VISUAL ATTRIBUTION: take_provenanced_hit(damage, provenance,
+# visual) and take_attributed_visual_hit(damage, kind, visual) stage an
+# optional frozen DeathVisualHint for exactly the take_hit depth they stage
+# the kind / provenance for (saved and restored the same way). Every ACCEPTED
+# hit replaces _last_accepted_visual (with the staged hint only when it
+# matches the accepted kind, otherwise null), so an earlier pistol hit never
+# decorates a later bleed / Ultimate / enemy / unknown kill; a refused,
+# immune, queued or non-positive hit changes nothing. The lethal hit freezes
+# it into the ONE DeathContext (get_visual_hint) with the killing provenance.
+# ADMISSION: after is_dead, the collision bits and the frozen context, but
+# BEFORE every reentrant cleanup (_cancel_melee and its warning
+# visibility_changed, _end_flesh, the _on_death hook), the death sound,
+# `defeated` and the death hazard request, the pure WeaponDeathProfiles
+# selector reads that frozen context plus weapon_death_body() (the ORIGINAL
+# lethal scope fact: the ordinary base Walker only, read before any callback
+# can flip is_elite / carrier). A cleanup callback that clears the renderer
+# (a run-epoch change) removes the already-admitted effect; it can never be
+# admitted afterwards. A selected profile hands a VALUE-only request to the run's renderer
+# (bind_weapon_death, CombatController.track_enemy, before add_child). Only an
+# ADMITTED death hides this body's capsule and shadow in the lethal feedback
+# instead of the white squash, with the SAME LETHAL_FEEDBACK_SECONDS removal;
+# a fallback (unknown, indirect, enemy, environment, out-of-scope, refused or
+# never-bound) keeps the existing flash + squash exactly. Removal paths never
+# reach this code (no context, no admission). Nothing here moves a body,
+# changes collision, damage, procs, rewards, loot RNG or the free timing.
+#
 # EMISSION LAYERS (one material, one owner)
 # hit_material shows, in priority order: the short hit/bleed flash (tween),
 # then the persistent glow from _base_glow() (attack telegraph, including the
@@ -474,6 +503,8 @@ const DeathContext := preload("res://scripts/combat/death_context.gd")
 const HitProvenance := preload("res://scripts/combat/hit_provenance.gd")
 const CombatTeam := preload("res://scripts/combat/combat_team.gd")
 const ImpactContext := preload("res://scripts/combat/impact_context.gd")
+const DeathVisualHint := preload("res://scripts/combat/death_visual_hint.gd")
+const WeaponDeathProfiles := preload("res://scripts/presentation/weapon_death_profiles.gd")
 const TerrainSteering := preload("res://scripts/enemies/terrain_steering.gd")
 const TerrainSteeringBudget := preload("res://scripts/enemies/terrain_steering_budget.gd")
 # TERRAIN STEERING: no scenery stall is judged this close to the player
@@ -490,6 +521,9 @@ const BLEED_TICK_INTERVAL := 0.5
 const MAX_INHERITED_BLEED := 3
 # Longest inherited schedule accepted (ticks): bounded memory per entry.
 const MAX_INHERITED_TICKS := 12
+# The lethal feedback's duration before the body is freed (the white squash;
+# the same removal timing when a weapon death presentation took over).
+const LETHAL_FEEDBACK_SECONDS := 0.08
 const BLEED_FLASH := Color(0.9, 0.05, 0.05)
 const CARRIER_GLOW := Color(0.3, 1.0, 0.35)
 const CARRIER_GLOW_ENERGY := 0.9
@@ -743,6 +777,13 @@ var _incoming_provenance: HitProvenance = null
 var _staged_depth: int = 0
 var _hit_depth: int = 0
 var _last_accepted_hit: HitProvenance = null
+# Step 11 (WEAPON DEATH PRESENTATION): the staged / last accepted visual hint,
+# the run renderer's admission sink and two diagnostics of the lethal hit.
+var _incoming_visual: DeathVisualHint = null
+var _last_accepted_visual: DeathVisualHint = null
+var _weapon_death_sink: Callable = Callable()
+var weapon_death_profile: int = WeaponDeathProfiles.NONE
+var weapon_death_presented := false
 # Diagnostics (tests; gameplay never reads them).
 var provenance_hits_accepted: int = 0
 var provenance_offers_refused: int = 0
@@ -2794,12 +2835,16 @@ func take_hit(damage: float = 100.0, from_bleed: bool = false) -> bool:
 	var staged := _staged_depth == _hit_depth
 	var cause := _incoming_cause if staged else DamageSource.NONE
 	var provenance: HitProvenance = _incoming_provenance if staged else null
-	var killed := _resolve_hit(damage, from_bleed, cause, provenance)
+	# Step 11: the visual hint belongs to the SAME staged depth (a direct
+	# take_hit nested inside a decorated one carries none).
+	var visual: DeathVisualHint = _incoming_visual if staged else null
+	var killed := _resolve_hit(damage, from_bleed, cause, provenance, visual)
 	_hit_depth -= 1
 	return killed
 
 
-func _resolve_hit(damage: float, from_bleed: bool, cause: int, provenance: HitProvenance) -> bool:
+func _resolve_hit(damage: float, from_bleed: bool, cause: int, provenance: HitProvenance,
+		visual: DeathVisualHint = null) -> bool:
 	# The unchanged body of take_hit(), reading the transaction's own kind.
 	if is_dead or not can_take_damage() or not (damage > 0.0) or not is_finite(damage):
 		return false
@@ -2808,6 +2853,10 @@ func _resolve_hit(damage: float, from_bleed: bool, cause: int, provenance: HitPr
 	# legacy / unattributed hit records the explicit legacy bridge.
 	var accepted_hit: HitProvenance = provenance if provenance != null else (HitProvenance.legacy(cause) as HitProvenance)
 	_last_accepted_hit = accepted_hit
+	# Step 11 VISUAL ATTRIBUTION (see WEAPON DEATH PRESENTATION): EVERY accepted
+	# hit replaces it; only a frozen hint of THIS transaction's kind is kept.
+	var accepted_visual: DeathVisualHint = visual if DeathVisualHint.matches(visual, cause) else null
+	_last_accepted_visual = accepted_visual
 	# ASSIST CLOCK (Step 9, see header): ONLY an accepted positive hit of an
 	# HONEST player-owned source stamps the active clock: a migrated player
 	# attack with a known id, or the explicit legacy player family (melee,
@@ -2856,7 +2905,7 @@ func _resolve_hit(damage: float, from_bleed: bool, cause: int, provenance: HitPr
 	# with THIS lethal hit's provenance (package 4e; the local copy, so no
 	# callback can swap it in between).
 	_death_context = DeathContext.new(get_instance_id(), global_position if is_inside_tree() else position,
-		death_cause, definition.id if definition != null else &"", accepted_hit, _assist_qualified_now())
+		death_cause, definition.id if definition != null else &"", accepted_hit, _assist_qualified_now(), accepted_visual)
 	if DamageSource.may_spread_bleed(death_cause):
 		death_bleed_residue = _primary_bleed_residue()
 	bleed_stacks.clear()
@@ -2882,6 +2931,15 @@ func _resolve_hit(damage: float, from_bleed: bool, cause: int, provenance: HitPr
 	# Monitoring changes must be deferred if physics is flushing queries.
 	# Contact callbacks are also protected by is_dead in the meantime.
 	$ContactArea.set_deferred("monitoring", false)
+	# Step 11 WEAPON DEATH PRESENTATION: chosen and admitted (or not) HERE, from
+	# the frozen context and the ORIGINAL lethal scope fact, after is_dead, the
+	# collision bits and the context but BEFORE the first reentrant cleanup
+	# below (the melee warning's visibility_changed, the flesh art release,
+	# _on_death) and before `defeated`. A callback in that cleanup therefore can
+	# neither change the chosen profile (e.g. by flipping is_elite) nor revive
+	# an effect after a run-epoch clear: a clear it performs removes the
+	# already-admitted effect like any other. Presentation only (see header).
+	_present_weapon_death()
 	# ENEMY MELEE: a real death ends any attack now (no later span, slot and
 	# warning released), before any variant hook or signal.
 	if melee_phase != null:
@@ -2925,9 +2983,20 @@ func take_attributed_hit(damage: float, kind: int) -> bool:
 	return _staged_hit(damage, kind, null)
 
 
-func take_provenanced_hit(damage: float, provenance: HitProvenance) -> bool:
+func take_attributed_visual_hit(damage: float, kind: int, visual: DeathVisualHint) -> bool:
+	# Step 11: EXACTLY take_attributed_hit (the same legacy transaction, legacy
+	# bridge, procs and rewards) plus a frozen presentation hint staged for the
+	# same depth (the scythe swing, CombatController.perform_melee). The hint is
+	# presentation metadata only and never names an identity (see
+	# DeathVisualHint).
+	return _staged_hit(damage, kind, null, visual)
+
+
+func take_provenanced_hit(damage: float, provenance: HitProvenance, visual: DeathVisualHint = null) -> bool:
 	# The package 4e receiver adapter (see HIT TRANSACTION AND PROVENANCE).
 	# Refusals change nothing: no damage, no feedback, no last-hit update.
+	# Step 11: `visual` (optional, a real bullet's frozen hint) is staged with
+	# the provenance; a refused offer never reaches the staging.
 	if provenance == null or not provenance.is_valid() or provenance.legacy_bridge \
 			or not provenance.permits(CombatTeam.ENEMY, get_instance_id(), CombatTeam.EFFECT_DAMAGE):
 		provenance_offers_refused += 1
@@ -2945,23 +3014,27 @@ func take_provenanced_hit(damage: float, provenance: HitProvenance) -> bool:
 		# legacy path, so no death, notice, proc or reward can be manufactured.
 		provenance_queued_refused += 1
 		return false
-	return _staged_hit(damage, provenance.damage_kind, provenance)
+	return _staged_hit(damage, provenance.damage_kind, provenance, visual)
 
 
-func _staged_hit(damage: float, kind: int, provenance: HitProvenance) -> bool:
-	# Stage the kind / provenance for exactly the NEXT take_hit depth, run the
-	# (possibly overridden) take_hit, then RESTORE what was staged before, so a
-	# nested call never resets an outer transaction (see header).
+func _staged_hit(damage: float, kind: int, provenance: HitProvenance, visual: DeathVisualHint = null) -> bool:
+	# Stage the kind / provenance (and the Step 11 visual hint) for exactly the
+	# NEXT take_hit depth, run the (possibly overridden) take_hit, then RESTORE
+	# what was staged before, so a nested call never resets an outer
+	# transaction (see header).
 	var saved_cause := _incoming_cause
 	var saved_provenance := _incoming_provenance
+	var saved_visual := _incoming_visual
 	var saved_depth := _staged_depth
 	_incoming_cause = kind
 	_incoming_provenance = provenance
+	_incoming_visual = visual
 	_staged_depth = _hit_depth + 1
 	# Periodic proc-free ticks (weapon bleed, Ultimate burns) are silent.
 	var killed := take_hit(damage, DamageSource.is_periodic(kind))
 	_incoming_cause = saved_cause
 	_incoming_provenance = saved_provenance
+	_incoming_visual = saved_visual
 	_staged_depth = saved_depth
 	return killed
 
@@ -2976,6 +3049,47 @@ func get_death_context() -> DeathContext:
 	# The frozen facts of this enemy's genuine death, or null (alive, or
 	# removed without dying). Immutable; safe to keep after the node is gone.
 	return _death_context
+
+
+# ------------------------------------- Step 11 weapon death presentation --
+
+func bind_weapon_death(sink: Callable) -> void:
+	# CombatController.track_enemy, before add_child: the run renderer's
+	# admission (WeaponDeathFx.admit). Never bound = always the fallback.
+	_weapon_death_sink = sink
+
+
+func get_last_accepted_visual() -> DeathVisualHint:
+	# The frozen visual hint of the last ACCEPTED hit (null when that hit had
+	# none). Diagnostics; the death reads its own frozen copy.
+	return _last_accepted_visual
+
+
+func weapon_death_body() -> bool:
+	# The FROZEN scope fact (see WEAPON DEATH PRESENTATION): true ONLY for the
+	# ordinary base Walker: definition id walker from the shipped walker.tres,
+	# this base script itself (every specialist / boss is a variant script),
+	# neither elite nor a rescue carrier, never a boss. Read once at the lethal
+	# hit; Runner / Tank share this script but not the definition.
+	if definition == null or definition.id != WeaponDeathProfiles.WALKER_ID \
+			or definition.resource_path != WeaponDeathProfiles.WALKER_DEFINITION_PATH:
+		return false
+	var own_script := get_script() as Script
+	if own_script == null or own_script.resource_path != WeaponDeathProfiles.BASE_ENEMY_SCRIPT_PATH:
+		return false
+	return not is_elite and not is_cure_carrier and not is_in_group(&"bosses")
+
+
+func _present_weapon_death() -> void:
+	# Called once from the lethal transaction (see WEAPON DEATH PRESENTATION).
+	# The profile is chosen from the FROZEN context only; the request holds
+	# plain values. A refused admission keeps the fallback squash.
+	weapon_death_presented = false
+	weapon_death_profile = WeaponDeathProfiles.select(_death_context, weapon_death_body())
+	if weapon_death_profile == WeaponDeathProfiles.NONE or not _weapon_death_sink.is_valid():
+		return
+	var request := WeaponDeathProfiles.make_request(_death_context, weapon_death_profile)
+	weapon_death_presented = bool(_weapon_death_sink.call(request))
 
 
 # ----------------------------------------------- Step 10 charge impacts --
@@ -3422,6 +3536,20 @@ func _play_hit_feedback(lethal: bool, flash_color: Color = Color.WHITE) -> void:
 	# Bleed ticks pass a dark red flash_color instead of white.
 	if hit_tween != null and hit_tween.is_valid():
 		hit_tween.kill()
+	if lethal and weapon_death_presented:
+		# Step 11: the run's WeaponDeathFx draws THIS death (burst / collapse /
+		# fragments / split), so the capsule and its shadow are hidden instead
+		# of squashed (never drawn twice) and the body is freed after the SAME
+		# LETHAL_FEEDBACK_SECONDS as before. Nothing else changes.
+		var body_node: Node3D = visual_root if visual_root != null else mesh
+		if body_node != null:
+			body_node.visible = false
+		if ground_shadow != null:
+			ground_shadow.visible = false
+		hit_tween = create_tween()
+		hit_tween.tween_interval(LETHAL_FEEDBACK_SECONDS)
+		hit_tween.tween_callback(queue_free)
+		return
 	hit_material.emission_enabled = true
 	hit_material.emission = flash_color
 	hit_material.emission_energy_multiplier = 4.0
@@ -3430,7 +3558,8 @@ func _play_hit_feedback(lethal: bool, flash_color: Color = Color.WHITE) -> void:
 		# Upset (compress) it until it is short and wide/flat, while it is
 		# glowing white-hot.tet
 		# (visual_root is the capsule mesh, or a variant's own body node.)
-		hit_tween.tween_property(visual_root if visual_root != null else mesh, "scale", Vector3(1.35, 0.5, 1.35), 0.08)
+		hit_tween.tween_property(visual_root if visual_root != null else mesh, "scale", Vector3(1.35, 0.5, 1.35),
+			LETHAL_FEEDBACK_SECONDS)
 		hit_tween.tween_callback(queue_free)
 	else:
 		hit_tween.tween_property(hit_material, "emission_energy_multiplier", 0.0, 0.1)

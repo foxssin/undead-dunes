@@ -46,11 +46,25 @@ extends RefCounted
 #   derive_death_effect() builds a NEW frozen child provenance for an effect
 #   this death causes (e.g. a future Bloater poison chain); the killing hit
 #   and this context are never mutated.
+#
+# KILLING HIT PRESENTATION (Step 11, docs/ARCHITECTURE.md "Weapon-dependent
+# death presentation")
+#   An optional TRAILING constructor argument after the Step 9 assist fact:
+#   the frozen DeathVisualHint the lethal ACCEPTED hit carried (weapon /
+#   attack keys, ids, flat direction, swing centre), read through
+#   get_visual_hint(). Enemy keeps a hint only when it matches the accepted
+#   transaction's kind and resets it on every other accepted hit, so this is
+#   the lethal hit's own presentation identity or null (fixtures, adapters,
+#   every indirect / enemy / environment / unknown death). It is presentation
+#   metadata ONLY: no proc, reward, credit or eligibility rule reads it.
+#   describe() and describe_provenance() keep their EXACT key sets (golden
+#   controls); describe_visual() is a separate diagnostics accessor.
 # ---------------------------------------------------------------------------
 
 const DamageSource := preload("res://scripts/combat/damage_source.gd")
 const HitProvenance := preload("res://scripts/combat/hit_provenance.gd")
 const TargetPolicy := preload("res://scripts/combat/target_policy.gd")
+const DeathVisualHint := preload("res://scripts/combat/death_visual_hint.gd")
 
 var victim_id: int = 0:
 	set(value):
@@ -90,10 +104,16 @@ var _player_assist: bool = false:
 	set(value):
 		if _guard():
 			_player_assist = value
+# Step 11 (see KILLING HIT PRESENTATION): frozen with the context.
+var _visual_hint: DeathVisualHint = null:
+	set(value):
+		if _guard():
+			_visual_hint = value
 
 
 func _init(victim: int = 0, at: Vector3 = Vector3.ZERO, killing_kind: int = DamageSource.NONE,
-		definition_name: StringName = &"", killing_hit: HitProvenance = null, player_assist: bool = false) -> void:
+		definition_name: StringName = &"", killing_hit: HitProvenance = null, player_assist: bool = false,
+		visual_hint: DeathVisualHint = null) -> void:
 	victim_id = victim
 	position = at if at.is_finite() else Vector3.ZERO
 	cause = killing_kind
@@ -102,6 +122,9 @@ func _init(victim: int = 0, at: Vector3 = Vector3.ZERO, killing_kind: int = Dama
 	# foreign object is never stored).
 	_killing_hit = killing_hit if killing_hit != null and killing_hit.frozen else null
 	_player_assist = player_assist
+	# Step 11: only a FROZEN hint of the killing kind is kept (the same rule
+	# Enemy applies when the hit is accepted; repeated here for adapters).
+	_visual_hint = visual_hint if DeathVisualHint.matches(visual_hint, killing_kind) else null
 	frozen = true
 
 
@@ -152,6 +175,22 @@ func has_killing_hit() -> bool:
 func player_assist_qualified() -> bool:
 	# Step 9: the frozen assist qualification (see _player_assist).
 	return _player_assist
+
+
+func get_visual_hint() -> DeathVisualHint:
+	# Step 11: the lethal hit's frozen presentation hint, or null (see KILLING
+	# HIT PRESENTATION). Immutable; safe to keep after every node is gone.
+	return _visual_hint
+
+
+func has_visual_hint() -> bool:
+	return _visual_hint != null
+
+
+func describe_visual() -> Dictionary:
+	# Step 11 diagnostics (a NEW dictionary); describe() stays unchanged.
+	return {"victim_id": victim_id, "cause": cause, "definition_id": definition_id,
+		"visual_hint": _visual_hint.describe() if _visual_hint != null else {}}
 
 
 func describe_provenance() -> Dictionary:

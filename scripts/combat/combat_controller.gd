@@ -175,6 +175,22 @@ extends Node
 #     travel (new epoch), closed with them on SECURED / RESULT. The player
 #     contact of every hazard is untouched (the one judge, the piece's own
 #     Step 7 profile).
+#   - WEAPON DEATH PRESENTATION (Step 11; weapon_death_fx, scripts/presentation/
+#     weapon_death_fx.gd, docs/ARCHITECTURE.md "Weapon-dependent death
+#     presentation"; presentation only, silent): the run's ONE bounded pooled
+#     renderer of the pistol / shotgun / scythe deaths of ordinary base
+#     Walkers. Its admission is bound to every tracked enemy (track_enemy ->
+#     bind_weapon_death, before it enters the tree) and is called ONLY by the
+#     enemy's own lethal transaction, before `defeated`, with value-only
+#     requests from the frozen DeathContext. perform_melee freezes ONE
+#     DeathVisualHint per real swing (weapon key, attack id, aim, swing
+#     centre) and hands it to every NORMAL-shape MELEE hit of that swing
+#     (Enemy.take_attributed_visual_hit: the SAME legacy transaction). Advanced
+#     with the PLAYING physics step (advance_effects), cleared on travel entry /
+#     the area swap / the result / the secured finale (clear_attack_presentation,
+#     cancel_hostile_for_travel) and closed for the rest of the run on SECURED /
+#     RESULT (close_hostile_attacks). It never decides damage, death, procs,
+#     rewards or loot.
 # DOES NOT OWN
 #   - flow transitions (it only reads RunFlow) and the run result: an accepted
 #     hit is reported through hit_accepted; the Arena interrupts channels and
@@ -273,6 +289,9 @@ const EnemyMeleeServiceScript := preload("res://scripts/combat/enemy_melee_servi
 const AttackContext := preload("res://scripts/combat/attack_context.gd")
 # ENEMY INTERACTIONS (Step 9): the run-owned enemy-field service.
 const EnemyInteractionsScript := preload("res://scripts/combat/enemy_interactions.gd")
+# Step 11 (WEAPON DEATH PRESENTATION, see the header).
+const WeaponDeathFx := preload("res://scripts/presentation/weapon_death_fx.gd")
+const DeathVisualHint := preload("res://scripts/combat/death_visual_hint.gd")
 # WALKER FLESH PROJECTILES budgets (see the header; bounded again by the pool).
 const FLESH_WARNINGS := 2
 const FLESH_PROJECTILES := 6
@@ -394,6 +413,10 @@ var hp_damage_applied: float = 0.0
 var enemy_interactions := EnemyInteractionsScript.new()
 # Death-poison follow-ups refused by the chain budget (no field at all).
 var hazard_requests_suppressed: int = 0
+# Step 11: the run's weapon death renderer (see the header) and the number of
+# real swings that froze a visual hint (diagnostics).
+var weapon_death_fx: WeaponDeathFx = null
+var melee_visual_hints: int = 0
 
 
 func _init() -> void:
@@ -434,6 +457,11 @@ func setup(run_flow: RunFlow, state: RunState, actor: Node3D, enemy_root: Node3D
 	reaper_fx.name = "ReaperPixelFx"
 	add_child(reaper_fx)
 	reaper_fx.setup(player)
+	# Step 11: the weapon death renderer (bounded pool, prewarmed here).
+	weapon_death_fx = WeaponDeathFx.new()
+	weapon_death_fx.name = "WeaponDeathFx"
+	add_child(weapon_death_fx)
+	weapon_death_fx.setup(run_flow)
 	bleed_spread.transfer_observer = _on_bleed_transfer
 	if player.has_signal(&"trigger_fired"):
 		player.connect(&"trigger_fired", _on_trigger_fired)
@@ -474,6 +502,10 @@ func track_enemy(enemy: Node3D) -> void:
 	# Step 9: the run's ONE active gameplay clock (assist window).
 	if enemy.has_method(&"bind_interaction_clock"):
 		enemy.call(&"bind_interaction_clock", enemy_interactions)
+	# Step 11: the weapon death renderer's admission (only an ordinary base
+	# Walker's selected lethal hit ever calls it; see enemy.gd).
+	if weapon_death_fx != null and enemy.has_method(&"bind_weapon_death"):
+		enemy.call(&"bind_weapon_death", weapon_death_fx.admit)
 	enemy.player_touched.connect(_on_player_touched)
 	enemy.hazard_requested.connect(_on_hazard_requested.bind(enemy.get_instance_id()))
 	if enemy.has_signal(&"shaped_hazard_requested"):
@@ -571,6 +603,14 @@ func perform_melee(origin: Vector3, direction: Vector3, payload: AttackPayload, 
 	# target counts once). The empowered bonus scales only the direct hit;
 	# bleed is computed from the unboosted amount.
 	var harvest_factor := 1.0 + clampf(payload.harvest_bonus, 0.0, WeaponStats.HARD_MAX_HARVEST_BONUS)
+	# Step 11 (WEAPON DEATH PRESENTATION): ONE frozen visual hint for THIS
+	# swing: the trigger's weapon key (stamped from the weapon resource), its
+	# attack id and Whirlwind flag, the swing's aim and the centre the MeleeArc
+	# test measures from. Presentation metadata only; only the NORMAL-shape
+	# MELEE hit below carries it (never a Titan ULTIMATE share).
+	var swing_hint := DeathVisualHint.for_melee_swing(payload.weapon_key, payload.attack_id, payload.is_whirlwind,
+		direction, player.global_position) as DeathVisualHint
+	melee_visual_hints += 1
 	var direct_targets := 0
 	# Character Skill Audio: accepted, effective bleed applications of THIS
 	# swing (one cue per swing, never one per target).
@@ -605,7 +645,13 @@ func perform_melee(origin: Vector3, direction: Vector3, payload: AttackPayload, 
 		direct_hits += 1
 		if not DamageSource.is_excluded_target(enemy):
 			qualifying_direct_hits += 1
-		var killed: bool = enemy.take_attributed_hit(amount * harvest_factor, DamageSource.MELEE)
+		# The SAME legacy MELEE transaction; an enemy that offers the Step 11
+		# adapter also receives the swing's frozen visual hint.
+		var killed: bool = false
+		if enemy.has_method(&"take_attributed_visual_hit"):
+			killed = enemy.take_attributed_visual_hit(amount * harvest_factor, DamageSource.MELEE, swing_hint)
+		else:
+			killed = enemy.take_attributed_hit(amount * harvest_factor, DamageSource.MELEE)
 		if not killed and titan_mult > 1.0:
 			# The amplified share; a kill by it is an ULTIMATE kill.
 			titan_bonus_hits += 1
@@ -724,6 +770,9 @@ func advance_effects(delta: float) -> void:
 		scatter_fx.advance(delta)
 	if reaper_fx != null:
 		reaper_fx.advance(delta)
+	# Step 11: the weapon death renderer's ONLY clock (PLAYING steps only).
+	if weapon_death_fx != null:
+		weapon_death_fx.advance(delta)
 	var transfers_before := bleed_spread.transfers
 	bleed_spread.advance(delta, enemies, effects)
 	if bleed_spread.transfers > transfers_before:
@@ -767,6 +816,9 @@ func clear_attack_presentation() -> void:
 		scatter_fx.clear()
 	if reaper_fx != null:
 		reaper_fx.clear()
+	# Step 11: every weapon death burst, body piece, pool and streak ends now.
+	if weapon_death_fx != null:
+		weapon_death_fx.clear()
 	# Every enemy specialist's warnings and accents (Paket E1) end now too,
 	# and the Dune Abomination's charge lane / dust / relocation chips (Paket
 	# E2). Grave Quake pieces are NOT cleared here: their look follows their
@@ -1205,6 +1257,11 @@ func cancel_hostile_for_travel() -> void:
 	enemy_interactions.clear()
 	# Step 10: no tracked charge windup / sprint crosses the fade.
 	_cancel_tracked_charges()
+	# Step 11: no weapon death decoration survives the travel ENTRY (the area
+	# swap clears again through clear_attack_presentation); the renderer
+	# itself refuses every admission while AREA_TRAVEL runs.
+	if weapon_death_fx != null:
+		weapon_death_fx.clear()
 
 
 func close_hostile_attacks() -> void:
@@ -1221,6 +1278,9 @@ func close_hostile_attacks() -> void:
 	# Step 10: every running tracked charge ends now (no stale contact, ledger
 	# or warning; the closed service already refuses every enemy impact).
 	_cancel_tracked_charges()
+	# Step 11: no weapon death presentation is shown or admitted afterwards.
+	if weapon_death_fx != null:
+		weapon_death_fx.close()
 
 
 func _cancel_tracked_charges() -> void:

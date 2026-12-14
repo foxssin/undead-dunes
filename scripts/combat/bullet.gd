@@ -55,6 +55,14 @@ extends "res://scripts/combat/projectile_attack_3d.gd"
 # damage and no metadata change, so removal is never turned into death. Other
 # receivers (fixtures, duck-typed targets) keep the old calls. Knockback asks
 # the same policy for PUSH (permitted on enemies: unchanged).
+# STEP 11 VISUAL HINT (docs/ARCHITECTURE.md "Weapon-dependent death
+# presentation"): the same offer also hands Enemy ONE frozen DeathVisualHint
+# built from THIS flight's own frozen provenance (weapon / attack keys, attack
+# and flight ids) and this bullet's CURRENT physical travel direction at the
+# strike (after a real ricochet: the new leg). Presentation metadata only: it
+# changes no damage, hit id, budget, proc, reward or the order pierce ->
+# ricochet. Cached per direction (a new value only when the direction really
+# changed), never re-read from the Player.
 #
 # VISUAL LAYERS (each property owns ONE channel, so none hides another)
 #   core mesh   cyan (scene material) or orange + 1.35 scale when CRITICAL
@@ -144,6 +152,7 @@ const Provenance := preload("res://scripts/combat/hit_provenance.gd")
 const Team := preload("res://scripts/combat/combat_team.gd")
 const GunslingerArt := preload("res://scripts/presentation/gunslinger_pixel_art.gd")
 const ScatterArt := preload("res://scripts/presentation/scattergunner_pixel_art.gd")
+const DeathVisualHint := preload("res://scripts/combat/death_visual_hint.gd")
 
 # Shared, IMMUTABLE presentation resources (see VISUAL LAYERS).
 static var _crit_material: StandardMaterial3D
@@ -212,6 +221,10 @@ var _instant_end := Vector3.ZERO
 var _leg_redirected := false
 var _leg_stopped := false
 var _instant_contacts: int = 0
+# Step 11 VISUAL HINT cache (see the header): the last built hint and the
+# travel direction it was built for.
+var _death_hint: DeathVisualHint = null
+var _death_hint_direction := Vector3.INF
 
 
 func configure(snapshot: AttackPayload, is_critical: bool, source_id: int = 0) -> void:
@@ -609,7 +622,13 @@ func _strike(collider: Node) -> void:
 		# real source / weapon / attack into the victim's DeathContext.
 		# A body already queued for deletion refuses the offer (false, no
 		# damage): a removal in progress is never turned into a death.
-		result = collider.take_provenanced_hit(amount, context.get_hit_provenance())
+		# Step 11: plus this strike's frozen visual hint (see VISUAL HINT); a
+		# provenance no hint can be built from keeps the plain 4e offer.
+		var hint := _visual_hint()
+		if hint != null:
+			result = collider.take_provenanced_hit(amount, context.get_hit_provenance(), hint)
+		else:
+			result = collider.take_provenanced_hit(amount, context.get_hit_provenance())
 	elif collider.has_method("take_attributed_hit"):
 		result = collider.take_attributed_hit(amount, DamageSource.PROJECTILE)
 	else:
@@ -637,6 +656,17 @@ func _strike(collider: Node) -> void:
 		# enemy accepts only while it really carries the knockback.
 		if payload.impact != null and collider.has_method("arm_impact"):
 			collider.arm_impact(payload.impact)
+
+
+func _visual_hint() -> DeathVisualHint:
+	# This strike's frozen presentation hint (see VISUAL HINT): rebuilt only
+	# when the real travel direction changed since the last strike.
+	if context == null:
+		return null
+	if _death_hint == null or _death_hint_direction != direction:
+		_death_hint = DeathVisualHint.for_projectile(context.get_hit_provenance(), direction) as DeathVisualHint
+		_death_hint_direction = direction
+	return _death_hint
 
 
 func _may_push(collider: Node) -> bool:
