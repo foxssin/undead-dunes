@@ -1,0 +1,206 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="Red"]
+albedo_color = Color(0.85, 0.08, 0.07, 1)
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_bw5fp"]
+material = SubResource("Red")
+height = 1.4
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_dy7ip"]
+albedo_color = Color(0.3, 0.22, 0.17, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_e7f3h"]
+size = Vector3(0.52, 0.4, 0.95)
+
+[sub_resource type="BoxMesh" id="BoxMesh_46qoy"]
+size = Vector3(0.44, 0.36, 0.38)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_u0414"]
+albedo_color = Color(0.86, 0.83, 0.76, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_fj46e"]
+size = Vector3(0.5, 0.16, 0.24)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_srvqc"]
+albedo_color = Color(0.78, 0.36, 0.34, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_leair"]
+size = Vector3(0.13, 0.13, 0.34)
+
+[sub_resource type="SphereMesh" id="SphereMesh_hegj6"]
+radius = 0.15
+height = 0.28
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ejn1y"]
+albedo_color = Color(0.93, 0.85, 0.62, 1)
+
+[sub_resource type="PrismMesh" id="PrismMesh_haonl"]
+size = Vector3(0.1, 0.22, 0.12)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_xu8g5"]
+shading_mode = 0
+albedo_color = Color(1, 0.86, 0.2, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_4xehk"]
+size = Vector3(0.04, 0.04, 0.03)
+
+[sub_resource type="PrismMesh" id="PrismMesh_g0q2j"]
+size = Vector3(0.62, 0.5, 0.07)
+
+[sub_resource type="BoxMesh" id="BoxMesh_g573k"]
+size = Vector3(0.07, 0.44, 0.07)
+
+[sub_resource type="BoxMesh" id="BoxMesh_eveel"]
+size = Vector3(0.16, 0.04, 0.2)
+
+[sub_resource type="BoxMesh" id="BoxMesh_2dwmi"]
+size = Vector3(1.2, 0.06, 0.6)
+
+[sub_resource type="BoxMesh" id="BoxMesh_6ause"]
+size = Vector3(0.34, 0.04, 0.11)
+
+[node name="CarrionVultureVisual" type="Node3D" unique_id=467855573]
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=313566471]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7, 0)
+visible = false
+mesh = SubResource("CapsuleMesh_bw5fp")
+surface_material_override/0 = SubResource("StandardMaterial3D_dy7ip")
+
+[node name="VultureBody" type="Node3D" parent="." unique_id=1959191577]
+
+[node name="_MeshInstance3D_20" type="MeshInstance3D" parent="VultureBody" unique_id=252423577]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.72, 0.05)
+material_override = SubResource("StandardMaterial3D_dy7ip")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_e7f3h")
+
+[node name="_MeshInstance3D_21" type="MeshInstance3D" parent="VultureBody" unique_id=1075988971]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.78, -0.44)
+material_override = SubResource("StandardMaterial3D_dy7ip")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_46qoy")
+
+[node name="_MeshInstance3D_22" type="MeshInstance3D" parent="VultureBody" unique_id=1965750489]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.96, -0.6)
+material_override = SubResource("StandardMaterial3D_u0414")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_fj46e")
+
+[node name="Head" type="Node3D" parent="VultureBody" unique_id=946019812]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, -0.66)
+
+[node name="_MeshInstance3D_23" type="MeshInstance3D" parent="VultureBody/Head" unique_id=796190777]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.06, -0.14)
+material_override = SubResource("StandardMaterial3D_srvqc")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_leair")
+
+[node name="_MeshInstance3D_24" type="MeshInstance3D" parent="VultureBody/Head" unique_id=944031361]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.12, -0.34)
+material_override = SubResource("StandardMaterial3D_srvqc")
+cast_shadow = 0
+mesh = SubResource("SphereMesh_hegj6")
+
+[node name="_MeshInstance3D_25" type="MeshInstance3D" parent="VultureBody/Head" unique_id=1920064668]
+transform = Transform3D(1, 0, 0, 0, -0.3681245, 0.9297765, 0, -0.9297765, -0.3681245, 0, 0.07, -0.53)
+material_override = SubResource("StandardMaterial3D_ejn1y")
+cast_shadow = 0
+mesh = SubResource("PrismMesh_haonl")
+
+[node name="_MeshInstance3D_26" type="MeshInstance3D" parent="VultureBody/Head" unique_id=1018799748]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.08, 0.17, -0.42)
+material_override = SubResource("StandardMaterial3D_xu8g5")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_4xehk")
+
+[node name="_MeshInstance3D_27" type="MeshInstance3D" parent="VultureBody/Head" unique_id=1766407036]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.08, 0.17, -0.42)
+material_override = SubResource("StandardMaterial3D_xu8g5")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_4xehk")
+
+[node name="_MeshInstance3D_28" type="MeshInstance3D" parent="VultureBody" unique_id=1758984398]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0.7, 0.72)
+material_override = SubResource("StandardMaterial3D_dy7ip")
+cast_shadow = 0
+mesh = SubResource("PrismMesh_g0q2j")
+
+[node name="_MeshInstance3D_29" type="MeshInstance3D" parent="VultureBody" unique_id=1970151830]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.14, 0.3, 0.12)
+material_override = SubResource("StandardMaterial3D_ejn1y")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_g573k")
+
+[node name="_MeshInstance3D_30" type="MeshInstance3D" parent="VultureBody" unique_id=375608562]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.14, 0.06, 0.06)
+material_override = SubResource("StandardMaterial3D_ejn1y")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_eveel")
+
+[node name="_MeshInstance3D_31" type="MeshInstance3D" parent="VultureBody" unique_id=1859003031]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.14, 0.3, 0.12)
+material_override = SubResource("StandardMaterial3D_ejn1y")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_g573k")
+
+[node name="_MeshInstance3D_32" type="MeshInstance3D" parent="VultureBody" unique_id=1673325737]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.14, 0.06, 0.06)
+material_override = SubResource("StandardMaterial3D_ejn1y")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_eveel")
+
+[node name="WingLeft" type="Node3D" parent="VultureBody" unique_id=2003307661]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.26, 0.86, -0.02)
+
+[node name="_MeshInstance3D_33" type="MeshInstance3D" parent="VultureBody/WingLeft" unique_id=1921588247]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.62, 0, 0.04)
+material_override = SubResource("StandardMaterial3D_dy7ip")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_2dwmi")
+
+[node name="_MeshInstance3D_34" type="MeshInstance3D" parent="VultureBody/WingLeft" unique_id=38140324]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.32, -0.01, -0.18)
+material_override = SubResource("StandardMaterial3D_dy7ip")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_6ause")
+
+[node name="_MeshInstance3D_35" type="MeshInstance3D" parent="VultureBody/WingLeft" unique_id=930688798]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.38, -0.01, -0.02)
+material_override = SubResource("StandardMaterial3D_dy7ip")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_6ause")
+
+[node name="_MeshInstance3D_36" type="MeshInstance3D" parent="VultureBody/WingLeft" unique_id=263405712]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.44, -0.01, 0.14)
+material_override = SubResource("StandardMaterial3D_dy7ip")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_6ause")
+
+[node name="WingRight" type="Node3D" parent="VultureBody" unique_id=1324723509]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.26, 0.86, -0.02)
+
+[node name="_MeshInstance3D_37" type="MeshInstance3D" parent="VultureBody/WingRight" unique_id=1072158994]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.62, 0, 0.04)
+material_override = SubResource("StandardMaterial3D_dy7ip")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_2dwmi")
+
+[node name="_MeshInstance3D_38" type="MeshInstance3D" parent="VultureBody/WingRight" unique_id=368866465]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.32, -0.01, -0.18)
+material_override = SubResource("StandardMaterial3D_dy7ip")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_6ause")
+
+[node name="_MeshInstance3D_39" type="MeshInstance3D" parent="VultureBody/WingRight" unique_id=1973201967]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.38, -0.01, -0.02)
+material_override = SubResource("StandardMaterial3D_dy7ip")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_6ause")
+
+[node name="_MeshInstance3D_40" type="MeshInstance3D" parent="VultureBody/WingRight" unique_id=1388985345]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.44, -0.01, 0.14)
+material_override = SubResource("StandardMaterial3D_dy7ip")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_6ause")

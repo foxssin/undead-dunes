@@ -1,0 +1,19 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="Red"]
+albedo_color = Color(0.85, 0.08, 0.07, 1)
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_coavd"]
+material = SubResource("Red")
+radius = 0.7
+height = 2.3
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_3xfli"]
+albedo_color = Color(0.55, 0.16, 0.8, 1)
+
+[node name="TankVisual" type="Node3D" unique_id=396306975]
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=594006023]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.15, 0)
+mesh = SubResource("CapsuleMesh_coavd")
+surface_material_override/0 = SubResource("StandardMaterial3D_3xfli")

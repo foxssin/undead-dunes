@@ -476,6 +476,20 @@ var body_mesh: MeshInstance3D
 # synchronized with the status visuals above.
 var body_sprite: AnimatedSprite3D
 var _last_facing := "down"
+# ACTOR PRESENTATION (docs/ARCHITECTURE.md "Actor presentation"): the
+# character's ActorAppearance (shared, read-only) and, when its visual_scene
+# replaced the capsule / scene sprite, the runtime binding of that visual.
+# Presentation only: shots, pellets, swings, collision and contact keep the
+# actor-space values above. Diagnostics: appearance_problems (a rejected
+# visual), weapon_appearance (the instanced weapon look, if any).
+const ActorVisualBindingScript := preload("res://scripts/presentation/actors/actor_visual_binding.gd")
+const ActorVisualAuditScript := preload("res://scripts/presentation/actors/actor_visual_audit.gd")
+# Seconds a custom visual holds its attack animation after a trigger / swing.
+const CUSTOM_ATTACK_SECONDS := 0.25
+var appearance: ActorAppearance = null
+var visual_binding: ActorVisualBindingScript = null
+var appearance_problems := PackedStringArray()
+var weapon_appearance: Node3D = null
 
 # Controller aim state (see CONTROLLER AIM AND INPUT). The stick
 # direction belongs to this Player, so every new run starts without one.
@@ -525,8 +539,9 @@ func _ready() -> void:
 	# body colour and their visible weapon (the Reaper's scythe included).
 	var supplied_sprite := get_node_or_null("AnimatedSprite3D") as AnimatedSprite3D
 	var uses_sprite := character.uses_sprite_art() and supplied_sprite != null
-	if uses_sprite and character.sprite_frames != null:
-		supplied_sprite.sprite_frames = character.sprite_frames
+	var frames := character.effective_sprite_frames()
+	if uses_sprite and frames != null:
+		supplied_sprite.sprite_frames = frames
 	if supplied_sprite != null:
 		supplied_sprite.visible = uses_sprite
 	body_sprite = supplied_sprite if uses_sprite else null
@@ -535,6 +550,8 @@ func _ready() -> void:
 		PixelShadows.configure_sprite(shadow)
 	if body_mesh != null:
 		body_mesh.visible = not uses_sprite
+	# ACTOR PRESENTATION: a custom visual scene replaces capsule and sprite.
+	_bind_custom_visual(supplied_sprite, shadow)
 	_build_weapon_model()
 	_build_aim_indicator()
 	# Solid enemy bodies block the player from the first frame.
@@ -575,6 +592,99 @@ func _build_weapon_model() -> void:
 	# so it does not clip through the 2.5D character art.
 	if body_sprite != null and character.hide_weapon_with_sprite:
 		weapon_mesh.visible = false
+	# ACTOR PRESENTATION: sprite visual scenes follow the same rule; the
+	# appearance may hide the code-built weapon or replace its look.
+	if visual_binding != null and visual_binding.is_sprite_visual() and character.hide_weapon_with_sprite:
+		weapon_mesh.visible = false
+	_apply_weapon_appearance()
+
+
+func _bind_custom_visual(supplied_sprite: AnimatedSprite3D, shadow: Sprite3D) -> void:
+	# A valid custom visual scene replaces the capsule and the scene sprite; a
+	# rejected one (physics / gameplay nodes, foreign scripts) keeps the
+	# compatible look and reports why. Called once from _ready.
+	appearance = character.appearance
+	if not character.uses_custom_visual():
+		return
+	var binding := ActorVisualBindingScript.new()
+	if not binding.bind(self, appearance):
+		appearance_problems = binding.problems
+		push_warning("Player: the %s appearance visual was rejected (%s); the built-in look is kept."
+			% [character.id, "; ".join(binding.problems)])
+		return
+	visual_binding = binding
+	if body_mesh != null:
+		body_mesh.visible = false
+	if supplied_sprite != null:
+		supplied_sprite.visible = false
+	body_sprite = null
+	if shadow != null and not appearance.shadow_visible:
+		shadow.visible = false
+
+
+func _apply_weapon_appearance() -> void:
+	# Optional weapon look (ActorAppearance weapon group). It is a child of the
+	# weapon swing node, so it turns with the real aim and swing; the code-built
+	# parts are hidden. Never an origin: shots and swings read actor space.
+	if appearance == null:
+		return
+	if appearance.weapon_scene != null:
+		var instance: Node = null
+		if appearance.weapon_scene.can_instantiate():
+			instance = appearance.weapon_scene.instantiate()
+		var report := ActorVisualAuditScript.audit_instance(instance)
+		if instance is Node3D and (report["errors"] as PackedStringArray).is_empty():
+			# Bounded walk over the existing direct weapon parts only (taken
+			# before the appearance instance is added, so it is never hidden).
+			var part_count := weapon_mesh.get_child_count()
+			for part_index in range(part_count):
+				var part := weapon_mesh.get_child(part_index)
+				if part is Node3D:
+					(part as Node3D).visible = false
+			weapon_appearance = instance as Node3D
+			weapon_appearance.name = "WeaponAppearance"
+			weapon_mesh.add_child(weapon_appearance)
+		else:
+			appearance_problems.append_array(report["errors"] as PackedStringArray)
+			push_warning("Player: the %s weapon appearance was rejected (%s); the code-built weapon is kept."
+				% [character.id, "; ".join(report["errors"] as PackedStringArray)])
+			if instance != null:
+				instance.free()
+	if appearance.hide_weapon:
+		weapon_mesh.visible = false
+
+
+func _update_custom_visual(delta: float, move_dir: Vector3, aim_dir: Vector3) -> void:
+	# Facing, directional sprites and idle / move of a custom visual (the
+	# legacy sprite rule: the aim while firing, else the movement).
+	if visual_binding == null:
+		return
+	var firing := combat_enabled and not _pointer_blocked() and not debug_typing \
+		and GameInput.gameplay_pressed(&"shoot") and aim_dir != Vector3.ZERO
+	var facing_vec := aim_dir if firing else move_dir
+	if facing_vec.length_squared() > 0.001:
+		visual_binding.set_direction(facing_vec)
+		if appearance.face_movement and not visual_binding.is_sprite_visual():
+			visual_binding.root.rotation.y = atan2(-facing_vec.x, -facing_vec.z)
+	visual_binding.update_locomotion(velocity, delta, false)
+
+
+func _present_custom_attack() -> void:
+	if visual_binding != null:
+		visual_binding.pulse_action(&"attack", CUSTOM_ATTACK_SECONDS)
+
+
+func get_visual_anchor_position(anchor: StringName) -> Vector3:
+	# A COSMETIC anchor (weapon / effect / overhead) for effects: the custom
+	# visual's anchor node, else the appearance's actor-space fallback height.
+	# Never an attack origin.
+	var node: Node3D = null
+	if visual_binding != null:
+		node = visual_binding.anchor_node(anchor)
+	if node != null and node.is_inside_tree():
+		return node.global_position
+	var height := appearance.fallback_height(anchor) if appearance != null else 0.9
+	return global_position + Vector3.UP * height
 
 
 func _build_scythe() -> MeshInstance3D:
@@ -776,6 +886,7 @@ func _physics_process(delta: float) -> void:
 		if ultimate_dash_left <= 0.0001 or ultimate_dash_time <= 0.0:
 			_end_ultimate_dash()
 	_update_sprite_animation(move_direction, direction)
+	_update_custom_visual(delta, move_direction, direction)
 
 	if direction != Vector3.ZERO:
 		weapon_pivot.look_at(weapon_pivot.global_position + direction, Vector3.UP)
@@ -919,6 +1030,9 @@ func _perform_attack(direction: Vector3) -> void:
 	# a projectile already in flight or an attack already being resolved.
 	var stats := upgrades.get_stats()
 	var origin := global_position + Vector3.UP * 0.9
+	# ACTOR PRESENTATION: the custom visual's attack animation (presentation
+	# only; the origin above stays the actor-space shot height).
+	_present_custom_attack()
 	var payload := AttackPayload.from_stats(stats)
 	# One unique id per trigger/swing (see ACTION IDS).
 	payload.attack_id = _next_action_id()
@@ -1601,6 +1715,41 @@ func _refresh_body_visual() -> void:
 			body_sprite.modulate = Color(RESONANCE_MODULATE.r, RESONANCE_MODULATE.g, RESONANCE_MODULATE.b, alpha)
 		else:
 			body_sprite.modulate = Color(1.0, 1.0, 1.0, alpha)
+
+	if visual_binding != null:
+		_refresh_custom_visual_status(blink_off, wave)
+
+
+func _refresh_custom_visual_status(blink_off: bool, wave: float) -> void:
+	# ACTOR PRESENTATION: the SAME status priority as the capsule material and
+	# the scene sprite above, written only to the custom visual's per-instance
+	# overlay / sprite modulate (never to its shared materials).
+	var alpha := IMMUNITY_TRANSPARENCY if blink_off else 1.0
+	var tint := Color(1.0, 1.0, 1.0, alpha)
+	var glow := Color.BLACK
+	var energy := 0.0
+	if move_phase != MovePhase.NORMAL:
+		tint = Color(1.4, 1.15, 0.7, alpha)
+		glow = DASH_COLOR
+		energy = 1.4
+	elif status_infected:
+		tint = Color(0.5, 1.0 + 0.5 * wave, 0.5, alpha)
+		glow = INFECTION_COLOR
+		energy = 0.35 + 1.1 * wave
+	elif soul_buff_remaining > 0.0:
+		tint = Color(0.85, 1.1, 1.3, alpha)
+		glow = SOUL_COLOR
+		energy = 0.9
+	elif status_resonance:
+		tint = Color(RESONANCE_MODULATE.r, RESONANCE_MODULATE.g, RESONANCE_MODULATE.b, alpha)
+		glow = RESONANCE_COLOR
+		energy = RESONANCE_EMISSION
+	if visual_binding.is_sprite_visual():
+		visual_binding.apply_sprite_modulate(tint)
+	else:
+		visual_binding.apply_status(energy > 0.0, glow, energy)
+		visual_binding.apply_transparency(IMMUNITY_TRANSPARENCY if blink_off else 0.0)
+	visual_binding.set_status_active(status_infected)
 
 
 func _update_sprite_animation(move_dir: Vector3, aim_dir: Vector3) -> void:

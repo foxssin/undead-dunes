@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ActorAppearance" format=3]
+
+[ext_resource type="Script" path="res://scripts/presentation/actors/actor_appearance.gd" id="1_appearance"]
+[ext_resource type="PackedScene" path="res://scenes/actors/visuals/defaults/jackal_visual.tscn" id="2_default"]
+
+[resource]
+resource_name = "jackal"
+script = ExtResource("1_appearance")
+default_visual = ExtResource("2_default")
+fallback_weapon_height = 0.95
+fallback_effect_height = 0.8
+fallback_overhead_height = 1.9

@@ -341,12 +341,34 @@ func _update_visuals() -> void:
 		_wing_right.rotation.z = -wing
 	if _head != null:
 		_head.rotation.x = -0.35 + sin(_anim_clock * 3.0) * 0.12 if state == VultureState.RECOVER else 0.0
+	if visual_binding != null:
+		# ACTOR PRESENTATION: flight is the special motion of a custom visual.
+		var action := &""
+		match state:
+			VultureState.WARNING:
+				action = &"windup"
+			VultureState.DIVE, VultureState.STRIKE:
+				action = &"attack"
+			VultureState.RECOVER:
+				action = &"recover"
+			_:
+				action = &"special" if is_airborne() else &""
+		_present_action(action)
 	# The ground shadow grows and fades with height: it is always under the
 	# real (grounded) collision root, so it shows where the bird can land.
 	if _shadow != null:
 		var spread := 1.0 + altitude * 0.14
 		_shadow.scale = Vector3(spread, 1.0, spread)
 		_shadow_material.albedo_color.a = clampf(0.32 - altitude * 0.035, 0.16, 0.32)
+
+
+func _bind_custom_visual(root: Node3D, _radius: float, _height: float) -> void:
+	# ACTOR PRESENTATION: the custom visual is the lifted, turned body; the
+	# grounded shadow under the real root is rebuilt exactly as below (wings
+	# and head exist only on the built-in body).
+	bird_root = root
+	_shadow = PixelShadows.add_to(self, Vector2(1.4, 1.0))
+	_shadow_material = _shadow.material_override as StandardMaterial3D
 
 
 func _build_body_visual(_radius: float, _height: float, _color: Color) -> void:

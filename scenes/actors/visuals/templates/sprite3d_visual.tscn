@@ -1,0 +1,26 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/presentation/actors/actor_visual.gd" id="1_visual"]
+[ext_resource type="Texture2D" uid="uid://xxfypnk7k8i0" path="res://assets/sprites/gunslinger_sheet.png" id="2_sheet"]
+
+[node name="SpriteVisual" type="Node3D"]
+script = ExtResource("1_visual")
+expected_animations = Array[StringName]([])
+
+[node name="Sprite" type="Sprite3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+pixel_size = 0.035
+billboard = 1
+texture_filter = 0
+texture = ExtResource("2_sheet")
+region_enabled = true
+region_rect = Rect2(0, 0, 64, 64)
+
+[node name="WeaponAnchor" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.35, 0.95, -0.2)
+
+[node name="EffectAnchor" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+
+[node name="OverheadAnchor" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.4, 0)

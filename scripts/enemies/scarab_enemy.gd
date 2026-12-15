@@ -307,6 +307,14 @@ func _build_body_visual(radius: float, height: float, _color: Color) -> void:
 			_part(part[0], part[1], part[2])
 	visual_root = scarab_body
 
+func _bind_custom_visual(root: Node3D, _radius: float, _height: float) -> void:
+	# ACTOR PRESENTATION: the custom visual is the body the weave turns.
+	scarab_body = root
+
+
+func _custom_visual_faces_itself() -> bool:
+	return true
+
 func _part(label: String, size: Vector3, point: Vector3) -> void:
 	var part := MeshInstance3D.new()
 	part.name = label

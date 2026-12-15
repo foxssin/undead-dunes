@@ -1164,6 +1164,9 @@ func _set_state(next: BossState) -> void:
 	state_history.append(next)
 	if state_history.size() > STATE_HISTORY_LIMIT:
 		state_history.remove_at(0)
+	# ACTOR PRESENTATION: a custom visual's animation follows the state (no-op
+	# for the built-in body; nothing is read back).
+	_present_action(_boss_action_for(next))
 	match next:
 		BossState.APPROACH:
 			if previous == BossState.RECOVERY and active_pattern != null:
@@ -1384,9 +1387,20 @@ func _play_hit_feedback(lethal: bool, flash_color: Color = Color.WHITE) -> void:
 	hit_tween = create_tween()
 	var target: Node3D = visual_root if visual_root != null else mesh
 	hit_tween.set_parallel(true)
-	hit_tween.tween_property(target, "scale", Vector3(1.4, 0.25, 1.4), 1.1).set_ease(Tween.EASE_IN)
-	hit_tween.tween_property(target, "position:y", -0.6, 1.1).set_ease(Tween.EASE_IN)
-	hit_tween.tween_property(hit_material, "emission_energy_multiplier", 0.0, 1.1)
+	if visual_binding != null:
+		# ACTOR PRESENTATION: the custom visual plays its death pose; the same
+		# 1.1 s collapse (unless the appearance turned procedural poses off)
+		# and the flash fade mirrored to its per-instance overlay.
+		visual_binding.play_death()
+		_mirror_custom_status()
+		if visual_binding.procedural_pose:
+			hit_tween.tween_property(target, "scale", Vector3(1.4, 0.25, 1.4), 1.1).set_ease(Tween.EASE_IN)
+			hit_tween.tween_property(target, "position:y", -0.6, 1.1).set_ease(Tween.EASE_IN)
+		hit_tween.tween_method(_set_flash_energy, 3.0, 0.0, 1.1)
+	else:
+		hit_tween.tween_property(target, "scale", Vector3(1.4, 0.25, 1.4), 1.1).set_ease(Tween.EASE_IN)
+		hit_tween.tween_property(target, "position:y", -0.6, 1.1).set_ease(Tween.EASE_IN)
+		hit_tween.tween_property(hit_material, "emission_energy_multiplier", 0.0, 1.1)
 	hit_tween.set_parallel(false)
 	hit_tween.tween_callback(queue_free)
 
@@ -1424,6 +1438,32 @@ func _is_on_screen() -> bool:
 
 
 # ----------------------------------------------------------------- visuals --
+
+func _bind_custom_visual(root: Node3D, _radius: float, height: float) -> void:
+	# ACTOR PRESENTATION: the custom visual takes the body root's place, so
+	# rise / sink, lean, facing and the collapse move it; the club arms
+	# (arm_pivots) and the escalation accents exist only on the built-in body.
+	# Used by the Gravebound Pursuer and the Thirsting Saint as well.
+	_body_height = height
+	body_root = root
+
+
+func _custom_visual_faces_itself() -> bool:
+	return true
+
+
+func _boss_action_for(next: int) -> StringName:
+	match next:
+		BossState.WINDUP:
+			return &"windup"
+		BossState.ATTACK:
+			return &"attack"
+		BossState.RECOVERY:
+			return &"recover"
+		BossState.EMERGE, BossState.BURROW, BossState.HIDDEN:
+			return &"special"
+	return &""
+
 
 func _face(direction: Vector3) -> void:
 	direction.y = 0.0

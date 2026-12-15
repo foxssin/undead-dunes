@@ -1,6 +1,7 @@
 [gd_resource type="Resource" script_class="EnemyDefinition" format=3 uid="uid://dwg7ks8l8axux"]
 
 [ext_resource type="Script" uid="uid://ykuml68ro5x7" path="res://scripts/definitions/enemy_definition.gd" id="1_enemy"]
+[ext_resource type="Resource" path="res://data/appearances/jackal.tres" id="9_appearance"]
 [ext_resource type="Script" uid="uid://7e3ck5sg32i6" path="res://scripts/definitions/charge_attack.gd" id="2_charge"]
 [ext_resource type="PackedScene" path="res://scenes/enemies/jackal.tscn" id="3_scene"]
 
@@ -21,6 +22,7 @@ enemy_damage = 0.0
 
 [resource]
 script = ExtResource("1_enemy")
+appearance = ExtResource("9_appearance")
 id = &"jackal"
 display_name = "Infected Jackal"
 movement_speed = 5.5

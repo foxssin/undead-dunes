@@ -135,7 +135,7 @@ const HARD_MAX_ORBIT_GRACE := 1.0
 @export var quake_infects: bool = false
 @export var quake_attack_key: StringName = &""
 
-@export_group("Step 10 Phase 2")
+@export_group("Escalated charge and slam orbit")
 # Escalated Burrowing Charge tracking (see the header). Disabled by default.
 @export var charge_tracking_enabled: bool = false
 @export_range(0.0, 1.0) var charge_tracking_window_fraction: float = 0.0

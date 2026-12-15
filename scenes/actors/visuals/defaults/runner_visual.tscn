@@ -1,0 +1,19 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="Red"]
+albedo_color = Color(0.85, 0.08, 0.07, 1)
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_g70rw"]
+material = SubResource("Red")
+radius = 0.32
+height = 1.5
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_l6qde"]
+albedo_color = Color(1, 0.48, 0.06, 1)
+
+[node name="RunnerVisual" type="Node3D" unique_id=372243310]
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=1319616422]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.75, 0)
+mesh = SubResource("CapsuleMesh_g70rw")
+surface_material_override/0 = SubResource("StandardMaterial3D_l6qde")

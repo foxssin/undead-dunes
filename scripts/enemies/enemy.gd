@@ -844,6 +844,29 @@ var hit_tween: Tween
 var visual_root: Node3D
 var ground_shadow: MeshInstance3D
 
+# ACTOR PRESENTATION (docs/ARCHITECTURE.md "Actor presentation"). The
+# definition's ActorAppearance (shared, read-only) and, when it replaces the
+# built-in body, the binding of the custom visual (null = built-in body, the
+# unchanged code above and in the variants). With a binding, visual_root is
+# the binding's ActorVisual node: the variant hooks (_bind_custom_visual)
+# point their own root (CanineBody, ScorpionBody, ...) at it, so lean, lift,
+# sink, facing and the death squash drive the custom art, while built-in
+# sub-parts (tails, wings, arms) simply do not exist. Physical size, hit
+# tests, attack origins and geometry never read the visual.
+const ActorVisualBindingScript := preload("res://scripts/presentation/actors/actor_visual_binding.gd")
+var appearance: ActorAppearance = null
+var visual_binding: ActorVisualBindingScript = null
+var appearance_problems := PackedStringArray()
+var _shadow_enabled := true
+# The death art resolved ONCE when the appearance is bound (spawn time) and
+# the registered sheet key (WeaponDeathProfiles DEATH ART). The lethal hit only
+# READS these frozen values (no callback, no lookup, no instancing).
+var _death_art_mode: int = WeaponDeathProfiles.ART_BUILT_IN
+var _death_art_key: int = 0
+# Diagnostics of the lethal hit (tests).
+var weapon_death_art: int = WeaponDeathProfiles.ART_BUILT_IN
+var weapon_death_hides_body := false
+
 
 func configure_spawn(health_multiplier_value: float, elite: bool, xp_reward: int, seed_value: int = 0) -> void:
 	# Called by SpawnDirector BEFORE add_child(); _ready() applies it once.
@@ -978,12 +1001,23 @@ func _configure_variant() -> void:
 	hit_material.albedo_color = color
 	mesh.set_surface_override_material(0, hit_material)
 	visual_root = mesh
-	# Variants may add or replace geometry here; they reuse hit_material so
-	# the white hit flash still covers their whole body.
-	_build_body_visual(radius, height, color)
+	# ACTOR PRESENTATION: a valid custom visual replaces the built-in body; a
+	# rejected or absent one keeps it (see the header section).
+	_bind_appearance()
+	if visual_binding == null:
+		# Variants may add or replace geometry here; they reuse hit_material so
+		# the white hit flash still covers their whole body.
+		_build_body_visual(radius, height, color)
+	else:
+		_bind_custom_visual(visual_binding.root, radius, height)
 	ground_shadow = get_node_or_null("GroundShadow") as MeshInstance3D
 	if ground_shadow == null:
-		ground_shadow = PixelShadows.add_to(self, Vector2(radius * 2.6, radius * 1.7))
+		var shadow_size := Vector2(radius * 2.6, radius * 1.7)
+		if appearance != null and appearance.shadow_size.x > 0.0 and appearance.shadow_size.y > 0.0:
+			shadow_size = appearance.shadow_size
+		ground_shadow = PixelShadows.add_to(self, shadow_size)
+	if not _shadow_enabled:
+		ground_shadow.visible = false
 	if is_cure_carrier:
 		_build_carrier_beacon(height)
 	refresh_base_emission()
@@ -992,6 +1026,117 @@ func _configure_variant() -> void:
 func _build_body_visual(_radius: float, _height: float, _color: Color) -> void:
 	# Hook (see BEHAVIOR AND BODY HOOKS). The shared chaser keeps its capsule.
 	pass
+
+
+# ---------------------------------------------------------- actor presentation --
+
+func _bind_appearance() -> void:
+	# Spawn time (from _configure_variant, also for the out-of-tree render
+	# warm-up shell). Instancing and validation happen HERE, never at a death.
+	appearance = definition.appearance if definition != null else null
+	visual_binding = null
+	appearance_problems = PackedStringArray()
+	_shadow_enabled = appearance == null or appearance.shadow_visible
+	var custom := false
+	if appearance != null and appearance.uses_custom_body():
+		var binding := ActorVisualBindingScript.new()
+		if binding.bind(self, appearance):
+			visual_binding = binding
+			custom = true
+			mesh.visible = false
+			visual_root = binding.root
+		else:
+			appearance_problems = binding.problems
+			push_warning("Enemy %s: the appearance visual was rejected (%s); the built-in body is kept."
+				% [definition.id, "; ".join(binding.problems)])
+	_resolve_death_art(custom)
+
+
+func _resolve_death_art(custom: bool) -> void:
+	# WeaponDeathProfiles DEATH ART, resolved once and frozen for the lethal hit.
+	var mode := WeaponDeathProfiles.APPEARANCE_AUTO
+	var authored: ActorDeathArt = null
+	if appearance != null:
+		mode = int(appearance.death_art)
+		authored = appearance.authored_death_art
+	var usable := authored != null and authored.is_usable()
+	_death_art_mode = WeaponDeathProfiles.resolve_art(mode, custom, usable)
+	_death_art_key = 0
+	if _death_art_mode == WeaponDeathProfiles.ART_AUTHORED:
+		_death_art_key = _register_death_art(authored)
+		if _death_art_key <= 0:
+			_death_art_mode = WeaponDeathProfiles.ART_BLOOD_ONLY if custom else WeaponDeathProfiles.ART_BUILT_IN
+
+
+func _register_death_art(art: ActorDeathArt) -> int:
+	# The run renderer copies the sheet ONCE (WeaponDeathFx.register_death_art).
+	if not _weapon_death_sink.is_valid():
+		return 0
+	var target := _weapon_death_sink.get_object()
+	if target == null or not target.has_method(&"register_death_art"):
+		return 0
+	return int(target.call(&"register_death_art", art))
+
+
+func death_art_mode() -> int:
+	return _death_art_mode
+
+
+func _bind_custom_visual(_root: Node3D, _radius: float, _height: float) -> void:
+	# Hook: a variant points its own body root at the custom visual root (and
+	# rebuilds purely visual helpers such as its shadow). The shared chaser has
+	# nothing to point.
+	pass
+
+
+func _custom_visual_faces_itself() -> bool:
+	# Hook: true when the variant already turns its body root (Jackal, Scarab,
+	# specialists, Bloated, bosses); the shared chaser lets the binding face
+	# the movement direction.
+	return false
+
+
+func uses_custom_visual() -> bool:
+	return visual_binding != null
+
+
+func _present_action(state: StringName) -> void:
+	# Animation request of a custom visual (windup / attack / recover /
+	# special; &"" = locomotion). A no-op for built-in bodies. Presentation
+	# only: no gameplay state is read back.
+	if visual_binding != null and not is_dead:
+		visual_binding.set_action(state)
+
+
+func get_visual_anchor_position(anchor: StringName) -> Vector3:
+	# A COSMETIC anchor (weapon / effect / overhead) for effects: the custom
+	# visual's anchor node, else the appearance's actor-space fallback height.
+	# Never an attack origin, range or hit test.
+	var node: Node3D = null
+	if visual_binding != null:
+		node = visual_binding.anchor_node(anchor)
+	if node != null and node.is_inside_tree():
+		return node.global_position
+	var height := appearance.fallback_height(anchor) if appearance != null else 0.9
+	return (global_position if is_inside_tree() else position) + Vector3.UP * height
+
+
+func _mirror_custom_status() -> void:
+	# The emission layer (EMISSION LAYERS) onto the custom visual's own
+	# per-instance overlay / sprite modulate.
+	if visual_binding == null or hit_material == null:
+		return
+	visual_binding.apply_status(hit_material.emission_enabled, hit_material.emission,
+		hit_material.emission_energy_multiplier)
+	visual_binding.set_status_active(is_elite or is_cure_carrier)
+
+
+func _set_flash_energy(value: float) -> void:
+	# The hit flash fade of a custom visual (one value, two owners in sync).
+	if hit_material == null:
+		return
+	hit_material.emission_energy_multiplier = value
+	_mirror_custom_status()
 
 
 func build_presentation_preview() -> bool:
@@ -1135,7 +1280,11 @@ func _physics_process(delta: float) -> void:
 		# Presentation only, AFTER the variant's own facing (_after_move).
 		_update_melee_pose()
 	if ground_shadow != null:
-		ground_shadow.visible = _ground_shadow_visible()
+		ground_shadow.visible = _ground_shadow_visible() and _shadow_enabled
+	if visual_binding != null:
+		# ACTOR PRESENTATION: idle / move and (shared chasers) the movement
+		# facing of a custom visual; reads velocity, writes the visual only.
+		visual_binding.update_locomotion(velocity, delta, not _custom_visual_faces_itself() and not _melee_posed)
 
 
 # ------------------------------------------------------ crowd motion rest --
@@ -1933,15 +2082,25 @@ func _update_melee_pose() -> void:
 		_melee_pose_base = root.rotation
 	var pitch := MELEE_STRIKE_LEAN
 	var aim := Vector3.ZERO
+	var action := &"attack"
 	if melee_committed:
 		if melee_phase.phase == MeleePhaseModel.WINDUP:
 			pitch = MELEE_WINDUP_LEAN * melee_phase.windup_progress()
+			action = &"windup"
 		elif melee_phase.phase == MeleePhaseModel.RECOVERY:
 			pitch = MELEE_STRIKE_LEAN * (1.0 - melee_phase.recovery_progress())
+			action = &"recover"
 		aim = melee_combo.aim
 	else:
 		pitch = FLESH_WINDUP_LEAN * flesh_phase.windup_progress()
 		aim = _flesh_aim_now()
+		action = &"windup"
+	if visual_binding != null:
+		# ACTOR PRESENTATION: the custom visual's own attack animation; the
+		# procedural lean only when the appearance keeps it.
+		visual_binding.set_action(action)
+		if not visual_binding.procedural_pose:
+			pitch = 0.0
 	root.rotation = Vector3(_melee_pose_base.x + pitch, atan2(-aim.x, -aim.z), _melee_pose_base.z)
 
 
@@ -1953,6 +2112,8 @@ func _restore_melee_pose() -> void:
 	if not _melee_posed:
 		return
 	_melee_posed = false
+	if visual_binding != null:
+		visual_binding.set_action(&"")
 	var root := visual_root
 	if root == null or not is_instance_valid(root):
 		return
@@ -3084,12 +3245,26 @@ func _present_weapon_death() -> void:
 	# Called once from the lethal transaction (see WEAPON DEATH PRESENTATION).
 	# The profile is chosen from the FROZEN context only; the request holds
 	# plain values. A refused admission keeps the fallback squash.
+	# ACTOR PRESENTATION: the death art was resolved and frozen when the
+	# appearance was bound (_resolve_death_art); this reads two ints only and
+	# calls nothing but the sink. The shipped built-in look keeps the
+	# one-argument admission exactly.
 	weapon_death_presented = false
+	weapon_death_hides_body = false
+	weapon_death_art = _death_art_mode
 	weapon_death_profile = WeaponDeathProfiles.select(_death_context, weapon_death_body())
 	if weapon_death_profile == WeaponDeathProfiles.NONE or not _weapon_death_sink.is_valid():
 		return
+	if _death_art_mode == WeaponDeathProfiles.ART_REGULAR_POSE:
+		# This look keeps its regular death pose: no weapon pieces at all.
+		weapon_death_profile = WeaponDeathProfiles.NONE
+		return
 	var request := WeaponDeathProfiles.make_request(_death_context, weapon_death_profile)
-	weapon_death_presented = bool(_weapon_death_sink.call(request))
+	if _death_art_mode == WeaponDeathProfiles.ART_BUILT_IN:
+		weapon_death_presented = bool(_weapon_death_sink.call(request))
+	else:
+		weapon_death_presented = bool(_weapon_death_sink.call(request, _death_art_mode, _death_art_key))
+	weapon_death_hides_body = weapon_death_presented and WeaponDeathProfiles.hides_body(_death_art_mode)
 
 
 # ------------------------------------- charge impacts (charge tracking) --
@@ -3536,7 +3711,7 @@ func _play_hit_feedback(lethal: bool, flash_color: Color = Color.WHITE) -> void:
 	# Bleed ticks pass a dark red flash_color instead of white.
 	if hit_tween != null and hit_tween.is_valid():
 		hit_tween.kill()
-	if lethal and weapon_death_presented:
+	if lethal and weapon_death_presented and weapon_death_hides_body:
 		# Weapon death presentation: the run's WeaponDeathFx draws THIS death (burst / collapse /
 		# fragments / split), so the capsule and its shadow are hidden instead
 		# of squashed (never drawn twice) and the body is freed after the SAME
@@ -3549,6 +3724,9 @@ func _play_hit_feedback(lethal: bool, flash_color: Color = Color.WHITE) -> void:
 		hit_tween = create_tween()
 		hit_tween.tween_interval(LETHAL_FEEDBACK_SECONDS)
 		hit_tween.tween_callback(queue_free)
+		return
+	if visual_binding != null:
+		_play_custom_hit_feedback(lethal, flash_color)
 		return
 	hit_material.emission_enabled = true
 	hit_material.emission = flash_color
@@ -3568,6 +3746,31 @@ func _play_hit_feedback(lethal: bool, flash_color: Color = Color.WHITE) -> void:
 		hit_tween.tween_callback(_apply_base_emission)
 	# Node-bound tweens pause with gameplay and are destroyed with the enemy.
 	# An upgrade may freeze the flash safely until a card has been chosen.
+
+
+func _play_custom_hit_feedback(lethal: bool, flash_color: Color) -> void:
+	# ACTOR PRESENTATION: the same flash, timing and removal for a custom
+	# visual. The flash is written to hit_material (the emission layer's one
+	# owner) and mirrored to the visual's per-instance overlay / modulate. A
+	# lethal hit plays the visual's death pose (or the squash) and frees the
+	# body after the SAME LETHAL_FEEDBACK_SECONDS: no actor waits for art.
+	hit_material.emission_enabled = true
+	hit_material.emission = flash_color
+	hit_material.emission_energy_multiplier = 4.0
+	_mirror_custom_status()
+	hit_tween = create_tween()
+	if lethal:
+		visual_binding.play_death()
+		var target: Node3D = visual_root if visual_root != null else visual_binding.root
+		if visual_binding.procedural_pose and target != null:
+			hit_tween.tween_property(target, "scale", Vector3(1.35, 0.5, 1.35), LETHAL_FEEDBACK_SECONDS)
+		else:
+			hit_tween.tween_interval(LETHAL_FEEDBACK_SECONDS)
+		hit_tween.tween_callback(queue_free)
+		return
+	visual_binding.play_hit()
+	hit_tween.tween_method(_set_flash_energy, 4.0, 0.0, 0.1)
+	hit_tween.tween_callback(_apply_base_emission)
 
 
 func _on_body_entered(body: Node3D) -> void:
@@ -3633,10 +3836,12 @@ func _apply_base_emission() -> void:
 	var glow := _base_glow()
 	if glow.is_empty():
 		hit_material.emission_enabled = false
+		_mirror_custom_status()
 		return
 	hit_material.emission_enabled = true
 	hit_material.emission = glow["color"]
 	hit_material.emission_energy_multiplier = float(glow["energy"])
+	_mirror_custom_status()
 
 
 func _restore_base_emission() -> void:

@@ -58,11 +58,24 @@ extends Resource
 # Characters without art (Desert Reaper, Scattergunner) keep their coloured
 # body AND their visible weapon model. Text fields above are English SOURCE
 # messages translated at display (see README "Localization").
+#
+# appearance (ActorAppearance, docs/ARCHITECTURE.md "Actor presentation") is
+# the replaceable look on top of these compatible fields:
+#   visual_scene    a custom model / sprite scene REPLACES the capsule and
+#                   the scene sprite (the weapon follows hide_weapon_with_sprite
+#                   for sprite visuals and the appearance's hide_weapon)
+#   sprite_frames   new frames for the player scene's own AnimatedSprite3D
+#                   (the same directional walk_* path as sprite_frames here;
+#                   the appearance wins when both are set)
+#   weapon_scene    an optional weapon look on the weapon swing node
+# Empty fields keep the behaviour above exactly. Shots, pellets and swings
+# keep their actor-space origins whatever is drawn.
 # ---------------------------------------------------------------------------
 @export_group("Presentation")
 @export var uses_scene_sprite: bool = false
 @export var sprite_frames: SpriteFrames
 @export var hide_weapon_with_sprite: bool = true
+@export var appearance: ActorAppearance
 
 # ---------------------------------------------------------------------------
 # BASE STATS (docs/ARCHITECTURE.md "Character base stats")
@@ -95,7 +108,21 @@ func base_stat_profile() -> Dictionary:
 
 
 func uses_sprite_art() -> bool:
-	return uses_scene_sprite or sprite_frames != null
+	return uses_scene_sprite or sprite_frames != null or (appearance != null and appearance.visual_scene == null \
+		and appearance.sprite_frames != null)
+
+
+func effective_sprite_frames() -> SpriteFrames:
+	# The frames for the player scene's AnimatedSprite3D: the appearance's
+	# (when it has no visual scene of its own), else the legacy field.
+	if appearance != null and appearance.visual_scene == null and appearance.sprite_frames != null:
+		return appearance.sprite_frames
+	return sprite_frames
+
+
+func uses_custom_visual() -> bool:
+	# A custom visual scene replaces the capsule and the scene sprite.
+	return appearance != null and appearance.visual_scene != null
 
 
 func get_card_title() -> String:

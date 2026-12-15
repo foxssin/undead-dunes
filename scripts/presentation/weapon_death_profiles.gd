@@ -61,6 +61,26 @@ extends RefCounted
 # never move, query or touch a gameplay actor, never cast a ray and never draw
 # from a gameplay RNG. Cosmetic variation comes from noise(seed, n): an
 # integer hash of frozen values (victim id, attack id, profile).
+#
+# DEATH ART (docs/ARCHITECTURE.md "Actor presentation", death art): which
+# pieces of a selected profile match the victim's LOOK. The Walker resolves
+# its art mode ONCE when its appearance is bound (spawn time, resolve_art):
+#   ART_BUILT_IN      every piece, the built-in red Walker body pieces
+#                     included (the shipped default; only while the built-in
+#                     capsule body is shown)
+#   ART_BLOOD_ONLY    art-free blood only (bursts, drops, pools, streaks,
+#                     slash, arc); never a body or fragment piece, so no red
+#                     capsule piece is ever drawn over custom art; the body
+#                     keeps its regular death pose
+#   ART_AUTHORED      body-family and fragment pieces from a REGISTERED
+#                     ActorDeathArt sheet (WeaponDeathFx.register_death_art),
+#                     blood from the shared atlas; a missing region skips
+#                     that piece
+#   ART_REGULAR_POSE  no weapon-dependent pieces; the regular death pose
+# The mode (and the registered sheet key) are frozen into the admitted
+# record, so a running effect keeps the look captured at the lethal hit.
+# Profile selection, bounds, lifetimes and motion are identical for every
+# mode; only drawing is filtered.
 # ---------------------------------------------------------------------------
 
 const DamageSource := preload("res://scripts/combat/damage_source.gd")
@@ -98,6 +118,21 @@ const REASON_NOT_PLAYER := &"not_player"
 const REASON_IDENTITY_MISMATCH := &"identity_mismatch"
 const REASON_UNKNOWN_WEAPON := &"unknown_weapon"
 const REASON_INDIRECT := &"indirect_kind"
+
+# Death art modes (see DEATH ART). ART_BUILT_IN is the shipped default.
+const ART_BUILT_IN := 0
+const ART_BLOOD_ONLY := 1
+const ART_AUTHORED := 2
+const ART_REGULAR_POSE := 3
+const ART_NAMES := {ART_BUILT_IN: &"built_in", ART_BLOOD_ONLY: &"blood_only", ART_AUTHORED: &"authored",
+	ART_REGULAR_POSE: &"regular_pose"}
+# ActorAppearance.DeathArt values (AUTO, BUILT_IN_WALKER, BLOOD_ONLY,
+# REGULAR_POSE, AUTHORED), mirrored here so this file needs no class lookup.
+const APPEARANCE_AUTO := 0
+const APPEARANCE_BUILT_IN_WALKER := 1
+const APPEARANCE_BLOOD_ONLY := 2
+const APPEARANCE_REGULAR_POSE := 3
+const APPEARANCE_AUTHORED := 4
 
 # Run bounds (see RUN BOUNDS).
 const MAX_RECORDS := 32
@@ -239,6 +274,53 @@ static func lifetime(profile: int) -> float:
 
 static func profile_name(profile: int) -> StringName:
 	return PROFILE_NAMES.get(profile, &"fallback")
+
+
+# --------------------------------------------------------------- death art --
+
+static func is_art(art: int) -> bool:
+	return art == ART_BUILT_IN or art == ART_BLOOD_ONLY or art == ART_AUTHORED or art == ART_REGULAR_POSE
+
+
+static func art_name(art: int) -> StringName:
+	return ART_NAMES.get(art, &"unknown")
+
+
+static func resolve_art(appearance_mode: int, custom_body: bool, authored_usable: bool) -> int:
+	# The ONE pure decision (see DEATH ART). Never yields ART_BUILT_IN for a
+	# custom body: the built-in red pieces only ever decorate the built-in
+	# capsule body.
+	match appearance_mode:
+		APPEARANCE_BLOOD_ONLY:
+			return ART_BLOOD_ONLY
+		APPEARANCE_REGULAR_POSE:
+			return ART_REGULAR_POSE
+		APPEARANCE_AUTHORED:
+			if authored_usable:
+				return ART_AUTHORED
+	return ART_BLOOD_ONLY if custom_body else ART_BUILT_IN
+
+
+static func art_draws(art: int, kind: int) -> bool:
+	# Whether a piece of `kind` is drawn at all for this art mode (the
+	# authored mode draws body / fragment kinds from its own sheet).
+	match art:
+		ART_BUILT_IN, ART_AUTHORED:
+			return true
+		ART_BLOOD_ONLY:
+			return not is_figure_kind(kind)
+	return false
+
+
+static func is_figure_kind(kind: int) -> bool:
+	# Pieces that depict the victim's body (never drawn over unknown art).
+	return Art.is_body(kind) or kind == Art.Kind.FRAGMENT
+
+
+static func hides_body(art: int) -> bool:
+	# An admitted death hides the actor's own body only when its pieces draw
+	# the body (built-in or authored); blood-only keeps the regular pose.
+	return art == ART_BUILT_IN or art == ART_AUTHORED
 
 
 # ---------------------------------------------------------------- request --

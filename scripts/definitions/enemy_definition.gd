@@ -173,6 +173,18 @@ extends Resource
 # heavier neighbours yield less (BodyContacts.mass_factor).
 @export_range(0.1, 50.0) var body_mass: float = 1.0
 
+@export_group("Appearance")
+# ACTOR PRESENTATION (docs/ARCHITECTURE.md "Actor presentation"): the
+# replaceable LOOK of this variant (scripts/presentation/actors/
+# actor_appearance.gd). It is NOT the gameplay scene: `scene` above stays the
+# complete gameplay variant (script, collision, contact area). The appearance
+# only chooses what is drawn on top of that unchanged root: a visual scene /
+# SpriteFrames, placement, animation names, anchors, shadow and the death art.
+# The shipped files (data/appearances/<id>.tres) keep the built-in bodies.
+# radius / height / color above remain the PHYSICAL size and the built-in
+# body colour; a custom visual never changes the capsule.
+@export var appearance: ActorAppearance
+
 
 func is_boss_definition(configured_boss: EnemyDefinition = null) -> bool:
 	# Shared decision for the debug menu, command validation and trial data.

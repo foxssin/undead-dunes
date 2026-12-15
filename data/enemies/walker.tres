@@ -1,6 +1,7 @@
 [gd_resource type="Resource" script_class="EnemyDefinition" format=3]
 
 [ext_resource type="Script" path="res://scripts/definitions/enemy_definition.gd" id="1_enemy"]
+[ext_resource type="Resource" path="res://data/appearances/walker.tres" id="9_appearance"]
 [ext_resource type="Script" path="res://scripts/definitions/melee_attack.gd" id="2_melee"]
 [ext_resource type="Script" path="res://scripts/definitions/flesh_throw_attack.gd" id="3_flesh"]
 
@@ -54,6 +55,7 @@ fire_sound = &"bloated_spit"
 
 [resource]
 script = ExtResource("1_enemy")
+appearance = ExtResource("9_appearance")
 id = &"walker"
 display_name = "Walker"
 movement_speed = 2.0

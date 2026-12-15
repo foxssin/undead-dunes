@@ -419,37 +419,46 @@ func _update_windup_visual(progress: float) -> void:
 	if active_pattern == null or body_root == null or not OWN_KINDS.has(int(active_pattern.kind)):
 		super(progress)
 		return
+	# (A custom visual has no blade / arm pivots: only the body lean applies.)
+	var arms := _blade_pivot != null and _left_pivot != null
 	match int(active_pattern.kind):
 		BossAttackPattern.Kind.CLEAVE:
 			# Blade drawn back and out to the side.
 			body_root.rotation.x = 0.1 * progress
-			_blade_pivot.rotation = Vector3(-0.5 * progress, 0.0, -1.3 * progress)
+			if arms:
+				_blade_pivot.rotation = Vector3(-0.5 * progress, 0.0, -1.3 * progress)
 		BossAttackPattern.Kind.FURROW:
 			# Blade lifted high over the hood, ready to be driven down.
 			body_root.rotation.x = 0.18 * progress
-			_blade_pivot.rotation = Vector3(-2.7 * progress, 0.0, -0.2 * progress)
+			if arms:
+				_blade_pivot.rotation = Vector3(-2.7 * progress, 0.0, -0.2 * progress)
 		BossAttackPattern.Kind.RING:
 			# Both arms raised: the grave is called up around it.
 			body_root.rotation.x = 0.12 * progress
-			_blade_pivot.rotation = Vector3(-2.3 * progress, 0.0, 0.0)
-			_left_pivot.rotation = Vector3(-2.3 * progress, 0.0, 0.0)
+			if arms:
+				_blade_pivot.rotation = Vector3(-2.3 * progress, 0.0, 0.0)
+				_left_pivot.rotation = Vector3(-2.3 * progress, 0.0, 0.0)
 
 
 func _update_attack_pose() -> void:
 	if body_root == null or active_pattern == null or not OWN_KINDS.has(int(active_pattern.kind)):
 		super()
 		return
+	var arms := _blade_pivot != null and _left_pivot != null
 	match int(active_pattern.kind):
 		BossAttackPattern.Kind.CLEAVE:
 			body_root.rotation.x = -0.25
-			_blade_pivot.rotation = Vector3(1.1, 0.0, 1.1)
+			if arms:
+				_blade_pivot.rotation = Vector3(1.1, 0.0, 1.1)
 		BossAttackPattern.Kind.FURROW:
 			body_root.rotation.x = -0.4
-			_blade_pivot.rotation = Vector3(1.35, 0.0, 0.0)
+			if arms:
+				_blade_pivot.rotation = Vector3(1.35, 0.0, 0.0)
 		BossAttackPattern.Kind.RING:
 			body_root.rotation.x = -0.3
-			_blade_pivot.rotation = Vector3(1.0, 0.0, 0.0)
-			_left_pivot.rotation = Vector3(1.0, 0.0, 0.0)
+			if arms:
+				_blade_pivot.rotation = Vector3(1.0, 0.0, 0.0)
+				_left_pivot.rotation = Vector3(1.0, 0.0, 0.0)
 
 
 func _reset_pose() -> void:

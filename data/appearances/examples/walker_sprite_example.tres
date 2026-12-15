@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ActorAppearance" format=3]
+
+[ext_resource type="Script" path="res://scripts/presentation/actors/actor_appearance.gd" id="1_appearance"]
+[ext_resource type="SpriteFrames" path="res://assets/sprites/gunslinger_frames.tres" id="2_frames"]
+
+[resource]
+resource_name = "walker_sprite_example"
+script = ExtResource("1_appearance")
+sprite_frames = ExtResource("2_frames")
+tint = Color(1, 0.55, 0.5, 1)
+fallback_weapon_height = 1.15
+fallback_effect_height = 0.9
+fallback_overhead_height = 2.4

@@ -1,0 +1,68 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="Red"]
+albedo_color = Color(0.85, 0.08, 0.07, 1)
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_md1fu"]
+material = SubResource("Red")
+radius = 0.75
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_b0yts"]
+albedo_color = Color(0.56, 0.64, 0.24, 1)
+
+[sub_resource type="SphereMesh" id="SphereMesh_koyvr"]
+radius = 0.84
+height = 1.425
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_fqkbw"]
+shading_mode = 0
+albedo_color = Color(0.62, 1, 0.25, 1)
+
+[sub_resource type="SphereMesh" id="SphereMesh_ynjm6"]
+radius = 0.11
+height = 0.22
+
+[sub_resource type="SphereMesh" id="SphereMesh_vljw6"]
+radius = 0.14
+height = 0.28
+
+[sub_resource type="SphereMesh" id="SphereMesh_ulp6v"]
+radius = 0.17
+height = 0.34
+
+[node name="BloatedVisual" type="Node3D" unique_id=1852563609]
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=1124920776]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+mesh = SubResource("CapsuleMesh_md1fu")
+surface_material_override/0 = SubResource("StandardMaterial3D_b0yts")
+
+[node name="Belly" type="MeshInstance3D" parent="MeshInstance3D" unique_id=1757775143]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.12, -0.135)
+material_override = SubResource("StandardMaterial3D_b0yts")
+mesh = SubResource("SphereMesh_koyvr")
+
+[node name="_MeshInstance3D_2" type="MeshInstance3D" parent="MeshInstance3D/Belly" unique_id=1078519684]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5301363, 0.24097107, -0.5301363)
+material_override = SubResource("StandardMaterial3D_fqkbw")
+mesh = SubResource("SphereMesh_ynjm6")
+
+[node name="_MeshInstance3D_3" type="MeshInstance3D" parent="MeshInstance3D/Belly" unique_id=1227607711]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.62447363, 0.10407893, -0.46835515)
+material_override = SubResource("StandardMaterial3D_fqkbw")
+mesh = SubResource("SphereMesh_vljw6")
+
+[node name="_MeshInstance3D_4" type="MeshInstance3D" parent="MeshInstance3D/Belly" unique_id=970992723]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.1331118, 0.39933535, -0.665559)
+material_override = SubResource("StandardMaterial3D_fqkbw")
+mesh = SubResource("SphereMesh_ulp6v")
+
+[node name="_MeshInstance3D_5" type="MeshInstance3D" parent="MeshInstance3D/Belly" unique_id=2081340195]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.22847691, -0.18278152, -0.73112607)
+material_override = SubResource("StandardMaterial3D_fqkbw")
+mesh = SubResource("SphereMesh_ynjm6")
+
+[node name="_MeshInstance3D_6" type="MeshInstance3D" parent="MeshInstance3D/Belly" unique_id=1848182776]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.74162173, -0.15891896, 0.21189193)
+material_override = SubResource("StandardMaterial3D_fqkbw")
+mesh = SubResource("SphereMesh_vljw6")

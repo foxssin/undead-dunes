@@ -54,12 +54,29 @@ extends Node3D
 # collapse down to the ground; pools and streaks lie flat on the frozen ground
 # point. CULLING: the written quads' exact local box + BOUNDS_MARGIN becomes
 # custom_aabb (the ReaperPixelFx rule).
+#
+# DEATH ART (WeaponDeathProfiles DEATH ART; docs/ARCHITECTURE.md "Actor
+# presentation"): admit(request, art, sheet_key) freezes the victim's art mode
+# into the record. ART_BLOOD_ONLY draws no body or fragment piece; ART_AUTHORED
+# draws them from a sheet registered BEFORE any death
+# (register_death_art, called by the Walker when its appearance is bound):
+# at most MAX_SHEETS sheets per renderer, each with ONE MultiMeshInstance3D,
+# one ShaderMaterial and one quad created at registration, and a FROZEN copy
+# of the sheet texture reference and regions, so a later resource edit never
+# changes a running effect. Nothing is created per death; a renderer without
+# authored art keeps exactly one view node. Default Walkers keep the one-
+# argument admit(request) and ART_BUILT_IN.
 # ---------------------------------------------------------------------------
 
 const Profiles := preload("res://scripts/presentation/weapon_death_profiles.gd")
 const Art := preload("res://scripts/presentation/weapon_death_art.gd")
 
 const BOUNDS_MARGIN := 0.5
+# Registered authored death-art sheets per renderer (see DEATH ART).
+const MAX_SHEETS := 4
+# The built-in body canvas centre above its bottom row, in metres: authored
+# body pieces put their bottom row where the built-in canvas has its own.
+const BODY_CENTRE_HEIGHT := Art.BODY_CANVAS * 0.5 * Art.PIXEL_SIZE
 
 
 # One admitted death: plain values only (see ADMISSION).
@@ -74,6 +91,19 @@ class Record:
 	var attack_id: int = 0
 	var order: int = 0
 	var pieces: int = 0
+	var art: int = 0
+	var sheet: int = 0
+
+
+# One registered authored death-art sheet (frozen copies; see DEATH ART).
+class Sheet:
+	var key: int = 0
+	var texture: Texture2D = null
+	var size := Vector2.ONE
+	var pixel: float = 0.055
+	var regions: Dictionary = {}
+	var view: MultiMeshInstance3D = null
+	var drawn: int = 0
 
 
 var flow: RunFlow = null
@@ -110,6 +140,14 @@ var sync_usec: int = 0
 var advances: int = 0
 var advance_usec: int = 0
 var bounds_updates: int = 0
+var admitted_by_art := {Profiles.ART_BUILT_IN: 0, Profiles.ART_BLOOD_ONLY: 0, Profiles.ART_AUTHORED: 0}
+var art_downgrades: int = 0
+var sheets_refused: int = 0
+var sheet_drawn_pieces: int = 0
+
+var _sheets: Array[Sheet] = []
+# ActorDeathArt instance id -> registered key (one registration per resource).
+var _sheet_keys: Dictionary = {}
 
 var _box_min := Vector3.ZERO
 var _box_max := Vector3.ZERO
@@ -148,8 +186,9 @@ func accepts() -> bool:
 	return flow.accepts_same_frame_events()
 
 
-func admit(request: Dictionary) -> bool:
-	# ONE genuine selected death (see ADMISSION); true when it is drawn.
+func admit(request: Dictionary, art: int = Profiles.ART_BUILT_IN, sheet_key: int = 0) -> bool:
+	# ONE genuine selected death (see ADMISSION); true when it is drawn. `art`
+	# / `sheet_key`: the victim's frozen death art (see DEATH ART).
 	offers += 1
 	if _closed:
 		refused_closed += 1
@@ -161,9 +200,17 @@ func admit(request: Dictionary) -> bool:
 		refused_invalid += 1
 		return false
 	var clean := Profiles.sanitize_request(request)
-	if clean.is_empty():
+	if clean.is_empty() or not Profiles.is_art(art) or art == Profiles.ART_REGULAR_POSE:
 		refused_invalid += 1
 		return false
+	var sheet := 0
+	if art == Profiles.ART_AUTHORED:
+		if sheet_key >= 1 and sheet_key <= _sheets.size():
+			sheet = sheet_key
+		else:
+			# An unknown sheet never falls back to the built-in body pieces.
+			art = Profiles.ART_BLOOD_ONLY
+			art_downgrades += 1
 	var profile := int(clean["profile"])
 	var need := Profiles.piece_count(profile)
 	# Saturated: evict the OLDEST decoration until the new one fits.
@@ -193,10 +240,13 @@ func admit(request: Dictionary) -> bool:
 	slot.attack_id = int(clean["attack_id"])
 	slot.order = _order
 	slot.pieces = need
+	slot.art = art
+	slot.sheet = sheet
 	_live += 1
 	_reserved += need
 	admitted += 1
 	admitted_by_profile[profile] = int(admitted_by_profile.get(profile, 0)) + 1
+	admitted_by_art[art] = int(admitted_by_art.get(art, 0)) + 1
 	peak_records = maxi(peak_records, _live)
 	peak_reserved = maxi(peak_reserved, _reserved)
 	return true
@@ -217,6 +267,95 @@ func _release(record: Record) -> void:
 	_live -= 1
 	_reserved -= record.pieces
 	record.pieces = 0
+
+
+# ------------------------------------------------------------------ sheets --
+
+func register_death_art(art: Resource) -> int:
+	# Registers an ActorDeathArt ONCE (see DEATH ART); its key (1..MAX_SHEETS)
+	# or 0 when it is unusable or every sheet slot is taken (the caller then
+	# uses ART_BLOOD_ONLY). Spawn-time only: never called by a death.
+	if art == null or not art.has_method(&"is_usable") or not bool(art.call(&"is_usable")):
+		sheets_refused += 1
+		return 0
+	var known: Variant = _sheet_keys.get(art.get_instance_id())
+	if known is int:
+		return int(known)
+	if _sheets.size() >= MAX_SHEETS or _view == null:
+		sheets_refused += 1
+		return 0
+	var texture := art.get(&"atlas") as Texture2D
+	var sheet := Sheet.new()
+	sheet.key = _sheets.size() + 1
+	sheet.texture = texture
+	sheet.size = Vector2(maxf(1.0, float(texture.get_width())), maxf(1.0, float(texture.get_height())))
+	sheet.pixel = float(art.get(&"pixel_size"))
+	sheet.regions = art.call(&"frozen_regions") as Dictionary
+	var material := ShaderMaterial.new()
+	material.shader = Art.upright_material().shader
+	material.set_shader_parameter(&"atlas", texture)
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE
+	quad.material = material
+	var multimesh := MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.use_custom_data = true
+	multimesh.mesh = quad
+	multimesh.instance_count = Profiles.MAX_PIECES
+	multimesh.visible_instance_count = 0
+	sheet.view = MultiMeshInstance3D.new()
+	sheet.view.name = "DeathArtSheet%d" % sheet.key
+	sheet.view.multimesh = multimesh
+	sheet.view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sheet.view.custom_aabb = _view.custom_aabb
+	add_child(sheet.view)
+	_sheets.append(sheet)
+	_sheet_keys[art.get_instance_id()] = sheet.key
+	return sheet.key
+
+
+func sheet_count() -> int:
+	return _sheets.size()
+
+
+static func _region_list(kind: int) -> String:
+	match kind:
+		Art.Kind.BODY:
+			return "body"
+		Art.Kind.STUMP:
+			return "stump"
+		Art.Kind.TOP_HALF:
+			return "top_half"
+		Art.Kind.BOTTOM_HALF:
+			return "bottom_half"
+		Art.Kind.FRAGMENT:
+			return "fragment"
+	return ""
+
+
+func _sheet_cell(sheet: Sheet, kind: int, variant: int, frame: int) -> Array:
+	# [Rect2i region, Vector2 pivot, Rect2 uv] of an authored piece, or []
+	# when the sheet has no region for it (the piece is skipped).
+	var list: Variant = sheet.regions.get(_region_list(kind))
+	if not (list is Array) or (list as Array).is_empty():
+		return []
+	var regions := list as Array
+	var index := (variant & ~Art.FADE) if kind == Art.Kind.FRAGMENT else frame
+	if index < 0 or index >= regions.size():
+		if kind == Art.Kind.FRAGMENT:
+			return []
+		index = regions.size() - 1
+	var region: Variant = regions[index]
+	if not (region is Rect2i) or (region as Rect2i).size.x <= 0 or (region as Rect2i).size.y <= 0:
+		return []
+	var rect := region as Rect2i
+	var uv := Rect2(Vector2(rect.position) / sheet.size, Vector2(rect.size) / sheet.size)
+	var pivot := Vector2(float(rect.size.x) * 0.5, float(rect.size.y) * 0.5)
+	if Art.is_body(kind):
+		pivot.y = float(rect.size.y) - BODY_CENTRE_HEIGHT / sheet.pixel
+		if (variant & Art.SIDE_LEFT) != 0:
+			uv = Rect2(uv.position.x + uv.size.x, uv.position.y, -uv.size.x, uv.size.y)
+	return [rect, pivot, uv]
 
 
 # ------------------------------------------------------------------- clock --
@@ -273,9 +412,12 @@ func _sync() -> void:
 	syncs += 1
 	var multimesh := _view.multimesh
 	var camera: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
+	for sheet in _sheets:
+		sheet.drawn = 0
 	if camera == null or _live == 0:
 		multimesh.visible_instance_count = 0
 		drawn_pieces = 0
+		_finish_sheets()
 		sync_usec += Time.get_ticks_usec() - started
 		return
 	var facing := camera.global_basis.orthonormalized()
@@ -294,30 +436,53 @@ func _sync() -> void:
 			if not Profiles.piece(record.profile, piece_index, record.age, record.seed_value, record.direction, right, up,
 					_piece):
 				continue
-			var entry := Art.cell(_piece.kind, _piece.variant, _piece.frame)
-			if entry.size() < 3:
+			if record.art != Profiles.ART_BUILT_IN and not Profiles.art_draws(record.art, _piece.kind):
 				continue
 			var anchor := record.point + _piece.offset
 			if not _piece.natural:
 				anchor += Vector3.UP * _piece.depth_y + up * (_piece.screen - _piece.depth_y * up.y)
+			if record.art == Profiles.ART_AUTHORED and Profiles.is_figure_kind(_piece.kind):
+				# Authored figure piece: drawn from its registered sheet.
+				var target: Sheet = _sheets[record.sheet - 1] if record.sheet >= 1 and record.sheet <= _sheets.size() else null
+				if target == null or target.drawn >= Profiles.MAX_PIECES:
+					continue
+				var authored := _sheet_cell(target, _piece.kind, _piece.variant, _piece.frame)
+				if authored.size() < 3:
+					continue
+				target.drawn = _write(target.view.multimesh, target.drawn, authored, anchor, _piece.flat, _piece.axis, right,
+					up, back, world_to_view, target.pixel)
+				continue
+			var entry := Art.cell(_piece.kind, _piece.variant, _piece.frame)
+			if entry.size() < 3:
+				continue
 			index = _write(multimesh, index, entry, anchor, _piece.flat, _piece.axis, right, up, back, world_to_view)
 	multimesh.visible_instance_count = index
 	drawn_pieces = index
 	peak_drawn = maxi(peak_drawn, index)
+	_finish_sheets()
 	_apply_bounds()
 	sync_usec += Time.get_ticks_usec() - started
 
 
+func _finish_sheets() -> void:
+	var total := 0
+	for sheet in _sheets:
+		sheet.view.multimesh.visible_instance_count = sheet.drawn
+		total += sheet.drawn
+	sheet_drawn_pieces = total
+
+
 func _write(multimesh: MultiMesh, index: int, entry: Array, anchor: Vector3, flat: bool, axis: Vector3, right: Vector3,
-		up: Vector3, back: Vector3, world_to_view: Transform3D) -> int:
+		up: Vector3, back: Vector3, world_to_view: Transform3D, pixel: float = Art.PIXEL_SIZE) -> int:
 	# entry = [Rect2i atlas rect, Vector2 pivot, Rect2 uv] (Art.cell). The quad
-	# is the cell at PIXEL_SIZE metres per texel with its pivot texel on
-	# `anchor`; flat pieces lie on the floor with their +x along `axis`.
+	# is the cell at `pixel` metres per texel (PIXEL_SIZE for the shared atlas)
+	# with its pivot texel on `anchor`; flat pieces lie on the floor with
+	# their +x along `axis`.
 	var rect: Rect2i = entry[0]
 	var pivot: Vector2 = entry[1]
 	var uv: Rect2 = entry[2]
-	var width := float(rect.size.x) * Art.PIXEL_SIZE
-	var height := float(rect.size.y) * Art.PIXEL_SIZE
+	var width := float(rect.size.x) * pixel
+	var height := float(rect.size.y) * pixel
 	var along := right
 	var across := up
 	var normal := back
@@ -353,6 +518,8 @@ func _apply_bounds() -> void:
 	if box != _view.custom_aabb:
 		_view.custom_aabb = box
 		bounds_updates += 1
+	for sheet in _sheets:
+		sheet.view.custom_aabb = box
 
 
 # ------------------------------------------------------------ diagnostics --
@@ -388,7 +555,8 @@ func records() -> Array[Dictionary]:
 		if record.active:
 			result.append({"profile": record.profile, "age": record.age, "point": record.point,
 				"direction": record.direction, "seed": record.seed_value, "victim_id": record.victim_id,
-				"attack_id": record.attack_id, "order": record.order, "pieces": record.pieces})
+				"attack_id": record.attack_id, "order": record.order, "pieces": record.pieces, "art": record.art,
+				"sheet": record.sheet})
 	result.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["order"]) < int(b["order"]))
 	return result
 
@@ -400,4 +568,6 @@ func snapshot() -> Dictionary:
 		"evicted_pieces": evicted_pieces, "retired": retired, "cleared_records": cleared_records, "clears": clears,
 		"closes": closes, "closed": _closed, "epoch": _epoch, "peak_records": peak_records,
 		"peak_reserved": peak_reserved, "peak_drawn": peak_drawn, "drawn": drawn_pieces, "syncs": syncs,
-		"sync_usec": sync_usec, "advances": advances, "advance_usec": advance_usec, "clock": _clock}
+		"sync_usec": sync_usec, "advances": advances, "advance_usec": advance_usec, "clock": _clock,
+		"admitted_by_art": admitted_by_art.duplicate(), "art_downgrades": art_downgrades, "sheets": _sheets.size(),
+		"sheets_refused": sheets_refused, "sheet_drawn": sheet_drawn_pieces}

@@ -1,6 +1,7 @@
 [gd_resource type="Resource" script_class="EnemyDefinition" format=3 uid="uid://dmigrfn22mjrq"]
 
 [ext_resource type="Script" uid="uid://ykuml68ro5x7" path="res://scripts/definitions/enemy_definition.gd" id="1_enemy"]
+[ext_resource type="Resource" path="res://data/appearances/bloated.tres" id="9_appearance"]
 [ext_resource type="Script" uid="uid://c4aov0xwae6gt" path="res://scripts/definitions/hazard_definition.gd" id="2_hazard"]
 [ext_resource type="PackedScene" path="res://scenes/enemies/bloated.tscn" id="3_scene"]
 [ext_resource type="Script" path="res://scripts/definitions/spit_attack.gd" id="4_spit"]
@@ -38,6 +39,7 @@ hysteresis = 0.3
 
 [resource]
 script = ExtResource("1_enemy")
+appearance = ExtResource("9_appearance")
 id = &"bloated"
 display_name = "Bloated Zombie"
 movement_speed = 1.0

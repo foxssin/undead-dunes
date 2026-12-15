@@ -1,0 +1,115 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="Red"]
+albedo_color = Color(0.85, 0.08, 0.07, 1)
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_e7ryc"]
+material = SubResource("Red")
+radius = 0.45
+height = 1.3
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_av3y4"]
+albedo_color = Color(0.6, 0.5, 0.32, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_esmpm"]
+size = Vector3(0.44, 0.42, 1.05)
+
+[sub_resource type="BoxMesh" id="BoxMesh_864hm"]
+size = Vector3(0.38, 0.4, 0.32)
+
+[sub_resource type="BoxMesh" id="BoxMesh_vamft"]
+size = Vector3(0.32, 0.3, 0.36)
+
+[sub_resource type="BoxMesh" id="BoxMesh_a63df"]
+size = Vector3(0.18, 0.16, 0.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_eh8b6"]
+size = Vector3(0.12, 0.6, 0.12)
+
+[sub_resource type="BoxMesh" id="BoxMesh_pkcon"]
+size = Vector3(0.1, 0.1, 0.48)
+
+[sub_resource type="PrismMesh" id="PrismMesh_evh1k"]
+size = Vector3(0.13, 0.22, 0.07)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_kpqsr"]
+shading_mode = 0
+albedo_color = Color(0.85, 1, 0.2, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_y132x"]
+size = Vector3(0.06, 0.05, 0.04)
+
+[node name="JackalVisual" type="Node3D" unique_id=627621181]
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=386085777]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.65, 0)
+visible = false
+mesh = SubResource("CapsuleMesh_e7ryc")
+surface_material_override/0 = SubResource("StandardMaterial3D_av3y4")
+
+[node name="CanineBody" type="Node3D" parent="." unique_id=652406726]
+
+[node name="_MeshInstance3D_7" type="MeshInstance3D" parent="CanineBody" unique_id=1467682468]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.78, 0)
+material_override = SubResource("StandardMaterial3D_av3y4")
+mesh = SubResource("BoxMesh_esmpm")
+
+[node name="_MeshInstance3D_8" type="MeshInstance3D" parent="CanineBody" unique_id=421433021]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.93, -0.5)
+material_override = SubResource("StandardMaterial3D_av3y4")
+mesh = SubResource("BoxMesh_864hm")
+
+[node name="_MeshInstance3D_9" type="MeshInstance3D" parent="CanineBody" unique_id=213414840]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.08, -0.74)
+material_override = SubResource("StandardMaterial3D_av3y4")
+mesh = SubResource("BoxMesh_vamft")
+
+[node name="_MeshInstance3D_10" type="MeshInstance3D" parent="CanineBody" unique_id=436438970]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, -1.02)
+material_override = SubResource("StandardMaterial3D_av3y4")
+mesh = SubResource("BoxMesh_a63df")
+
+[node name="_MeshInstance3D_11" type="MeshInstance3D" parent="CanineBody" unique_id=941236214]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.15, 0.3, -0.38)
+material_override = SubResource("StandardMaterial3D_av3y4")
+mesh = SubResource("BoxMesh_eh8b6")
+
+[node name="_MeshInstance3D_12" type="MeshInstance3D" parent="CanineBody" unique_id=1315331133]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.15, 0.3, -0.38)
+material_override = SubResource("StandardMaterial3D_av3y4")
+mesh = SubResource("BoxMesh_eh8b6")
+
+[node name="_MeshInstance3D_13" type="MeshInstance3D" parent="CanineBody" unique_id=1289940482]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.15, 0.3, 0.38)
+material_override = SubResource("StandardMaterial3D_av3y4")
+mesh = SubResource("BoxMesh_eh8b6")
+
+[node name="_MeshInstance3D_14" type="MeshInstance3D" parent="CanineBody" unique_id=317633106]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.15, 0.3, 0.38)
+material_override = SubResource("StandardMaterial3D_av3y4")
+mesh = SubResource("BoxMesh_eh8b6")
+
+[node name="_MeshInstance3D_15" type="MeshInstance3D" parent="CanineBody" unique_id=660533238]
+transform = Transform3D(1, 0, 0, 0, 0.90044713, -0.43496552, 0, 0.43496552, 0.90044713, 0, 0.92, 0.72)
+material_override = SubResource("StandardMaterial3D_av3y4")
+mesh = SubResource("BoxMesh_pkcon")
+
+[node name="_MeshInstance3D_16" type="MeshInstance3D" parent="CanineBody" unique_id=1741403873]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.1, 1.33, -0.68)
+material_override = SubResource("StandardMaterial3D_av3y4")
+mesh = SubResource("PrismMesh_evh1k")
+
+[node name="_MeshInstance3D_17" type="MeshInstance3D" parent="CanineBody" unique_id=1409969261]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.1, 1.33, -0.68)
+material_override = SubResource("StandardMaterial3D_av3y4")
+mesh = SubResource("PrismMesh_evh1k")
+
+[node name="_MeshInstance3D_18" type="MeshInstance3D" parent="CanineBody" unique_id=1200715068]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.09, 1.14, -0.93)
+material_override = SubResource("StandardMaterial3D_kpqsr")
+mesh = SubResource("BoxMesh_y132x")
+
+[node name="_MeshInstance3D_19" type="MeshInstance3D" parent="CanineBody" unique_id=1143222389]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.09, 1.14, -0.93)
+material_override = SubResource("StandardMaterial3D_kpqsr")
+mesh = SubResource("BoxMesh_y132x")

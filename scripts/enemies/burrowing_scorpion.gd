@@ -347,12 +347,31 @@ func _update_visuals(_delta: float) -> void:
 	var pinch := 0.25 + sin(_anim_clock * 6.0) * 0.2 if state == ScorpionState.SURFACE else 0.1
 	for index in range(_claws.size()):
 		_claws[index].rotation.y = pinch * (1.0 if index == 0 else -1.0)
+	if visual_binding != null:
+		# ACTOR PRESENTATION: burrowing is the special motion of a custom visual.
+		var action := &""
+		match state:
+			ScorpionState.WINDUP:
+				action = &"windup"
+			ScorpionState.STRIKE:
+				action = &"attack"
+			ScorpionState.RECOVER:
+				action = &"recover"
+			ScorpionState.BURROW, ScorpionState.TUNNEL, ScorpionState.WARNING, ScorpionState.EMERGE:
+				action = &"special"
+		_present_action(action)
 	# Sand trace: the pixel mound while sinking, travelling and waiting (same
 	# visibility rule as before; it shakes during the WARNING).
 	if pixel_fx != null:
 		var buried := is_buried() or (state == ScorpionState.EMERGE and state_time < burrow.emerge_seconds * 0.6)
 		pixel_fx.set_mound(buried and not (state == ScorpionState.BURROW and state_time < burrow.burrow_seconds * 0.3),
 			state == ScorpionState.WARNING)
+
+
+func _bind_custom_visual(root: Node3D, _radius: float, _height: float) -> void:
+	# ACTOR PRESENTATION: the custom visual sinks, hides and turns like the
+	# built-in body; tail and claws exist only on the built-in body.
+	body_root = root
 
 
 func _build_body_visual(_radius: float, _height: float, _color: Color) -> void:

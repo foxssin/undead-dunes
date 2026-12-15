@@ -447,6 +447,11 @@ static func box(size: Vector3) -> BoxMesh:
 	return shape
 
 
+func _custom_visual_faces_itself() -> bool:
+	# ACTOR PRESENTATION: specialists turn their own body root (face_towards).
+	return true
+
+
 static func face_towards(node: Node3D, direction: Vector3) -> void:
 	# Turn a visual (never the hitbox) to a horizontal direction; -Z forward.
 	direction.y = 0.0

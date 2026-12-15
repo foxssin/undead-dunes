@@ -1,10 +1,12 @@
 [gd_resource type="Resource" script_class="CharacterDefinition" format=3]
 
 [ext_resource type="Script" path="res://scripts/definitions/character_definition.gd" id="1_character"]
+[ext_resource type="Resource" path="res://data/appearances/desert_reaper.tres" id="9_appearance"]
 [ext_resource type="Resource" path="res://data/weapons/saber.tres" id="2_weapon"]
 
 [resource]
 script = ExtResource("1_character")
+appearance = ExtResource("9_appearance")
 id = &"desert_reaper"
 display_name = "Desert Reaper"
 card_title = "Desert Reaper\nScythe"

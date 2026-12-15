@@ -1,0 +1,281 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="Red"]
+albedo_color = Color(0.85, 0.08, 0.07, 1)
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_qqbha"]
+material = SubResource("Red")
+radius = 0.6
+height = 1.2
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_fatq0"]
+albedo_color = Color(0.66, 0.46, 0.22, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_g8yi3"]
+size = Vector3(0.66, 0.26, 0.62)
+
+[sub_resource type="BoxMesh" id="BoxMesh_smyjn"]
+size = Vector3(0.62, 0.22, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_qr1df"]
+albedo_color = Color(0.32, 0.22, 0.12, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_40g4v"]
+size = Vector3(0.64, 0.04, 0.05)
+
+[sub_resource type="BoxMesh" id="BoxMesh_ukgay"]
+size = Vector3(0.54, 0.22, 0.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_n5jgm"]
+size = Vector3(0.56, 0.04, 0.05)
+
+[sub_resource type="BoxMesh" id="BoxMesh_wjff7"]
+size = Vector3(0.46, 0.22, 0.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_rfl8r"]
+size = Vector3(0.48, 0.04, 0.05)
+
+[sub_resource type="BoxMesh" id="BoxMesh_224yu"]
+size = Vector3(0.2, 0.2, 0.26)
+
+[sub_resource type="BoxMesh" id="BoxMesh_l7f4g"]
+size = Vector3(0.18, 0.18, 0.24)
+
+[sub_resource type="BoxMesh" id="BoxMesh_6xcpe"]
+size = Vector3(0.16, 0.16, 0.22)
+
+[sub_resource type="BoxMesh" id="BoxMesh_6i258"]
+size = Vector3(0.14, 0.14, 0.2)
+
+[sub_resource type="BoxMesh" id="BoxMesh_su0o0"]
+size = Vector3(0.12, 0.12, 0.18)
+
+[sub_resource type="PrismMesh" id="PrismMesh_lo4r4"]
+size = Vector3(0.12, 0.26, 0.12)
+
+[sub_resource type="BoxMesh" id="BoxMesh_vhabq"]
+size = Vector3(0.12, 0.1, 0.36)
+
+[sub_resource type="BoxMesh" id="BoxMesh_4i4ui"]
+size = Vector3(0.2, 0.12, 0.2)
+
+[sub_resource type="BoxMesh" id="BoxMesh_7wbf8"]
+size = Vector3(0.06, 0.08, 0.26)
+
+[sub_resource type="BoxMesh" id="BoxMesh_rej1u"]
+size = Vector3(0.06, 0.08, 0.22)
+
+[sub_resource type="BoxMesh" id="BoxMesh_p4p42"]
+size = Vector3(0.42, 0.05, 0.06)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_dsfvf"]
+shading_mode = 0
+albedo_color = Color(1, 0.2, 0.12, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_3qvwh"]
+size = Vector3(0.05, 0.05, 0.04)
+
+[node name="BurrowingScorpionVisual" type="Node3D" unique_id=1502410297]
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=1197795462]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
+visible = false
+mesh = SubResource("CapsuleMesh_qqbha")
+surface_material_override/0 = SubResource("StandardMaterial3D_fatq0")
+
+[node name="ScorpionBody" type="Node3D" parent="." unique_id=200425316]
+
+[node name="_MeshInstance3D_41" type="MeshInstance3D" parent="ScorpionBody" unique_id=1825391381]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.36, -0.28)
+material_override = SubResource("StandardMaterial3D_fatq0")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_g8yi3")
+
+[node name="_MeshInstance3D_42" type="MeshInstance3D" parent="ScorpionBody" unique_id=863052248]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.34, 0.12)
+material_override = SubResource("StandardMaterial3D_fatq0")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_smyjn")
+
+[node name="_MeshInstance3D_43" type="MeshInstance3D" parent="ScorpionBody" unique_id=217150144]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.46, 0.25)
+material_override = SubResource("StandardMaterial3D_qr1df")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_40g4v")
+
+[node name="_MeshInstance3D_44" type="MeshInstance3D" parent="ScorpionBody" unique_id=2066276866]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.34, 0.42)
+material_override = SubResource("StandardMaterial3D_fatq0")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_ukgay")
+
+[node name="_MeshInstance3D_45" type="MeshInstance3D" parent="ScorpionBody" unique_id=1313617078]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.46, 0.55)
+material_override = SubResource("StandardMaterial3D_qr1df")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_n5jgm")
+
+[node name="_MeshInstance3D_46" type="MeshInstance3D" parent="ScorpionBody" unique_id=194585957]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.34, 0.72)
+material_override = SubResource("StandardMaterial3D_fatq0")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_wjff7")
+
+[node name="_MeshInstance3D_47" type="MeshInstance3D" parent="ScorpionBody" unique_id=1142732790]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.46, 0.85)
+material_override = SubResource("StandardMaterial3D_qr1df")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_rfl8r")
+
+[node name="Tail" type="Node3D" parent="ScorpionBody" unique_id=959994953]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4, 0.8)
+
+[node name="_MeshInstance3D_48" type="MeshInstance3D" parent="ScorpionBody/Tail" unique_id=1977655316]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 0.16)
+material_override = SubResource("StandardMaterial3D_fatq0")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_224yu")
+
+[node name="_MeshInstance3D_49" type="MeshInstance3D" parent="ScorpionBody/Tail" unique_id=1926017657]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3, 0.26)
+material_override = SubResource("StandardMaterial3D_fatq0")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_l7f4g")
+
+[node name="_MeshInstance3D_50" type="MeshInstance3D" parent="ScorpionBody/Tail" unique_id=1249127483]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.52, 0.24)
+material_override = SubResource("StandardMaterial3D_fatq0")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_6xcpe")
+
+[node name="_MeshInstance3D_51" type="MeshInstance3D" parent="ScorpionBody/Tail" unique_id=1607153819]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7, 0.1)
+material_override = SubResource("StandardMaterial3D_fatq0")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_6i258")
+
+[node name="_MeshInstance3D_52" type="MeshInstance3D" parent="ScorpionBody/Tail" unique_id=791991606]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, -0.1)
+material_override = SubResource("StandardMaterial3D_fatq0")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_su0o0")
+
+[node name="_MeshInstance3D_53" type="MeshInstance3D" parent="ScorpionBody/Tail" unique_id=2057004427]
+transform = Transform3D(1, 0, 0, 0, -0.70710677, 0.70710677, 0, -0.70710677, -0.70710677, 0, 0.72, -0.3)
+material_override = SubResource("StandardMaterial3D_qr1df")
+cast_shadow = 0
+mesh = SubResource("PrismMesh_lo4r4")
+
+[node name="Claw" type="Node3D" parent="ScorpionBody" unique_id=1918758729]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.26, 0.36, -0.56)
+
+[node name="_MeshInstance3D_54" type="MeshInstance3D" parent="ScorpionBody/Claw" unique_id=1325501347]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.06, 0, -0.18)
+material_override = SubResource("StandardMaterial3D_fatq0")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_vhabq")
+
+[node name="_MeshInstance3D_55" type="MeshInstance3D" parent="ScorpionBody/Claw" unique_id=939703136]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.1, 0, -0.42)
+material_override = SubResource("StandardMaterial3D_fatq0")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_4i4ui")
+
+[node name="_MeshInstance3D_56" type="MeshInstance3D" parent="ScorpionBody/Claw" unique_id=1595218237]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.16, 0, -0.62)
+material_override = SubResource("StandardMaterial3D_qr1df")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_7wbf8")
+
+[node name="_MeshInstance3D_57" type="MeshInstance3D" parent="ScorpionBody/Claw" unique_id=1653814602]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.04, 0, -0.6)
+material_override = SubResource("StandardMaterial3D_qr1df")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_rej1u")
+
+[node name="_MeshInstance3D_58" type="MeshInstance3D" parent="ScorpionBody" unique_id=2072973541]
+transform = Transform3D(0.8525245, -0.52268726, 0, 0.52268726, 0.8525245, 0, 0, 0, 1, -0.42, 0.2, -0.36)
+material_override = SubResource("StandardMaterial3D_qr1df")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_p4p42")
+
+[node name="_MeshInstance3D_59" type="MeshInstance3D" parent="ScorpionBody" unique_id=406583021]
+transform = Transform3D(0.8525245, -0.52268726, 0, 0.52268726, 0.8525245, 0, 0, 0, 1, -0.42, 0.2, -0.16)
+material_override = SubResource("StandardMaterial3D_qr1df")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_p4p42")
+
+[node name="_MeshInstance3D_60" type="MeshInstance3D" parent="ScorpionBody" unique_id=1745242026]
+transform = Transform3D(0.8525245, -0.52268726, 0, 0.52268726, 0.8525245, 0, 0, 0, 1, -0.42, 0.2, 0.04)
+material_override = SubResource("StandardMaterial3D_qr1df")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_p4p42")
+
+[node name="_MeshInstance3D_61" type="MeshInstance3D" parent="ScorpionBody" unique_id=808040986]
+transform = Transform3D(0.8525245, -0.52268726, 0, 0.52268726, 0.8525245, 0, 0, 0, 1, -0.42, 0.2, 0.24)
+material_override = SubResource("StandardMaterial3D_qr1df")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_p4p42")
+
+[node name="_MeshInstance3D_62" type="MeshInstance3D" parent="ScorpionBody" unique_id=1553914438]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.09, 0.5, -0.56)
+material_override = SubResource("StandardMaterial3D_dsfvf")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_3qvwh")
+
+[node name="_Node3D_63" type="Node3D" parent="ScorpionBody" unique_id=1575619329]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.26, 0.36, -0.56)
+
+[node name="_MeshInstance3D_64" type="MeshInstance3D" parent="ScorpionBody/_Node3D_63" unique_id=1464122447]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.06, 0, -0.18)
+material_override = SubResource("StandardMaterial3D_fatq0")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_vhabq")
+
+[node name="_MeshInstance3D_65" type="MeshInstance3D" parent="ScorpionBody/_Node3D_63" unique_id=1354544962]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.1, 0, -0.42)
+material_override = SubResource("StandardMaterial3D_fatq0")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_4i4ui")
+
+[node name="_MeshInstance3D_66" type="MeshInstance3D" parent="ScorpionBody/_Node3D_63" unique_id=1123518884]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.16, 0, -0.62)
+material_override = SubResource("StandardMaterial3D_qr1df")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_7wbf8")
+
+[node name="_MeshInstance3D_67" type="MeshInstance3D" parent="ScorpionBody/_Node3D_63" unique_id=1428227679]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.04, 0, -0.6)
+material_override = SubResource("StandardMaterial3D_qr1df")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_rej1u")
+
+[node name="_MeshInstance3D_68" type="MeshInstance3D" parent="ScorpionBody" unique_id=1842733046]
+transform = Transform3D(0.8525245, 0.52268726, 0, -0.52268726, 0.8525245, 0, 0, 0, 1, 0.42, 0.2, -0.36)
+material_override = SubResource("StandardMaterial3D_qr1df")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_p4p42")
+
+[node name="_MeshInstance3D_69" type="MeshInstance3D" parent="ScorpionBody" unique_id=1144981808]
+transform = Transform3D(0.8525245, 0.52268726, 0, -0.52268726, 0.8525245, 0, 0, 0, 1, 0.42, 0.2, -0.16)
+material_override = SubResource("StandardMaterial3D_qr1df")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_p4p42")
+
+[node name="_MeshInstance3D_70" type="MeshInstance3D" parent="ScorpionBody" unique_id=1508240971]
+transform = Transform3D(0.8525245, 0.52268726, 0, -0.52268726, 0.8525245, 0, 0, 0, 1, 0.42, 0.2, 0.04)
+material_override = SubResource("StandardMaterial3D_qr1df")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_p4p42")
+
+[node name="_MeshInstance3D_71" type="MeshInstance3D" parent="ScorpionBody" unique_id=1642362546]
+transform = Transform3D(0.8525245, 0.52268726, 0, -0.52268726, 0.8525245, 0, 0, 0, 1, 0.42, 0.2, 0.24)
+material_override = SubResource("StandardMaterial3D_qr1df")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_p4p42")
+
+[node name="_MeshInstance3D_72" type="MeshInstance3D" parent="ScorpionBody" unique_id=712375497]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.09, 0.5, -0.56)
+material_override = SubResource("StandardMaterial3D_dsfvf")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_3qvwh")

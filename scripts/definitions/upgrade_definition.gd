@@ -91,7 +91,7 @@ enum Category { OFFENSE, UTILITY, MASTERY }
 # True: offered only after every finite card of the character is exhausted.
 @export var requires_exhausted_pool: bool = false
 
-@export_group("Passive (package 3a)")
+@export_group("Passive card")
 # A PASSIVE CARD improves an equipped passive (PassiveCatalog id, e.g.
 # &"warden_blades") instead of weapon stats: rank_values stays empty and the
 # card is part of a run's pool ONLY while that passive is equipped

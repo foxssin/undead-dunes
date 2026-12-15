@@ -1,5 +1,18 @@
 # Tests
 
+## Actor presentation (replaceable actor looks: models, SpriteFrames, death art)
+
+Design: [`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md#actor-presentation). Reimport first (`--import`) so the new `.gd.uid` sidecars (`scripts/presentation/actors/*.gd` and the four suites) and the global classes `ActorAppearance`, `ActorDeathArt`, `ActorVisual`, `ActorAppearancePreview` are registered. Same lease / SHA-256 / section / exit-code conventions as the weapon death suites; every minimum is the section's full count.
+
+| Suite | Command | Declared section minima |
+|---|---|---|
+| `tests/regression/actor_presentation_core.gd` | `--headless --path . --audio-driver Dummy --script res://tests/regression/actor_presentation_core.gd` | `ACTOR PRESENTATION CORE ... sections=6/6`: catalog 42, audit 19, binding 31, rejection 6, preview 9, death_art 32 |
+| `tests/regression/actor_presentation_gameplay.gd` | `--headless --path . --audio-driver Dummy --fixed-fps 60 --script res://tests/regression/actor_presentation_gameplay.gd` | `ACTOR PRESENTATION GAMEPLAY ... sections=10/10`: defaults 22, swap 32, rejection 5, fallbacks 5, status 7, parity 7, poses 14, death 11, bounded 4, warmup 6 (+1 teardown) |
+| `tests/regression/actor_default_visuals.gd` | `--headless --path . --audio-driver Dummy --script res://tests/regression/actor_default_visuals.gd` | `ACTOR DEFAULT VISUALS ... sections=4/4`: stored 53, parity 36, preview 30, swap 17 (stored originals `scenes/actors/visuals/defaults/*_visual.tscn`: visual-only + source SHA-256 of the 11 enemy originals; runtime `build_presentation_preview()` parity per enemy and the player scene capsule / sprite; preview shows the real original; custom path separate) |
+| `tests/visual/actor_presentation_visual.gd` | `--path . --audio-driver Dummy --fixed-fps 60 --max-fps 60 --script res://tests/visual/actor_presentation_visual.gd -- --out=<absolute folder OUTSIDE the project>`, again with `--rendering-method gl_compatibility` | `ACTOR PRESENTATION VISUAL ... sections=2/2` per renderer; minima summed over 1280x720 + 640x480: looks 14, feedback 12 (+1 teardown); 26 captures per renderer (per size: default, plain / model / sprite each with a `-hidden` companion, flash-before, flash, flash-faded, pause-a, pause-b, death). Headless prints UNSUPPORTED and fails |
+
+Custom looks are applied by temporarily assigning an `ActorAppearance` to the cached shipped definition and restored per section (teardown asserts the originals). Effect on other suites: none with the shipped data (every default appearance keeps the built-in body; the one-argument weapon death admission, node names, materials and shared geometry are unchanged).
+
 ## Weapon death presentation (pistol burst + collapse, shotgun burst + fragments, scythe slash + split for ordinary base Walkers)
 
 Design: [`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md#weapon-dependent-death-presentation). Reimport first (`--import`) so every `.gd.uid` sidecar (`death_visual_hint.gd`, `weapon_death_art.gd`, `weapon_death_profiles.gd`, `weapon_death_fx.gd` and the three suites) is registered for `regression/resource_paths.gd`. Same lease / SHA-256 / section / exit-code conventions as the enemy-interaction and charge-tracking suites; Node production scripts are reached at runtime only (the core suite loads `weapon_death_fx.gd` with `load()`).

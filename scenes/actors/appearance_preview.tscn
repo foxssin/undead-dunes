@@ -1,0 +1,18 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/presentation/actors/actor_appearance_preview.gd" id="1_preview"]
+[ext_resource type="Resource" path="res://data/enemies/walker.tres" id="2_definition"]
+
+[node name="AppearancePreview" type="Node3D"]
+
+[node name="Preview" type="Node3D" parent="."]
+script = ExtResource("1_preview")
+definition = ExtResource("2_definition")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.5, 0.866, 0, -0.866, 0.5, 0, 6, 0)
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.574, 0.819, 0, -0.819, 0.574, 0, 4.2, 3.6)
+projection = 1
+size = 4.0

@@ -258,6 +258,11 @@ func _sync_spit_phase() -> void:
 		float(spit.get(&"retry_seconds")))
 
 
+func _custom_visual_faces_itself() -> bool:
+	# The belly-facing rule (_face_target / the spit aim) turns visual_root.
+	return true
+
+
 func _build_body_visual(radius: float, height: float, _color: Color) -> void:
 	# The capsule mesh is centred at height / 2; children use its local space.
 	# Geometry is SHARED (SharedGeometry, immutable): breathing scales the
@@ -298,6 +303,9 @@ func _after_move(delta: float) -> void:
 		range_intent.note_motion(_step_request, moved, delta)
 	_step_request = 0.0
 	_step_live = false
+	# ACTOR PRESENTATION: a custom visual winds up during the spit warning.
+	if visual_binding != null:
+		_present_action(&"windup" if spit_state == SPIT_WARNING else &"")
 	# Slow breathing swell (belly only; see BODY). Active time only.
 	if belly == null:
 		return
@@ -393,13 +401,16 @@ func _range_velocity(delta: float, to_player: Vector3) -> Vector3:
 func _face_target(delta: float) -> void:
 	# Outside a warning the belly (mesh -Z) turns towards the REAL player;
 	# during a warning the aim fixed at its start stays authoritative.
-	if mesh == null:
+	# (visual_root IS the capsule mesh for the built-in body, or the custom
+	# visual of the appearance.)
+	var body: Node3D = visual_root if visual_root != null else mesh
+	if body == null:
 		return
 	var toward := ai_context.toward_direction()
 	if toward == Vector3.ZERO:
 		return
 	var goal := atan2(-toward.x, -toward.z)
-	mesh.rotation.y = lerp_angle(mesh.rotation.y, goal, clampf(FACE_TURN_RATE * delta, 0.0, 1.0))
+	body.rotation.y = lerp_angle(body.rotation.y, goal, clampf(FACE_TURN_RATE * delta, 0.0, 1.0))
 
 
 func _terrain_steering_kind() -> int:
@@ -513,8 +524,9 @@ func _try_begin_spit(to_player: Vector3) -> void:
 	spit_target = player.global_position
 	spit_direction = Vector3(to_player.x, 0.0, to_player.z).normalized()
 	# The belly (pushed to -Z in mesh space) faces the FIXED aim.
-	if mesh != null:
-		mesh.rotation.y = atan2(-spit_direction.x, -spit_direction.z)
+	var body: Node3D = visual_root if visual_root != null else mesh
+	if body != null:
+		body.rotation.y = atan2(-spit_direction.x, -spit_direction.z)
 	_play_spit_sound(StringName(spit.get(&"warning_sound")))
 	if not _show_spit_warning(0.0):
 		# A synchronous cancel / close / death inside the art's callbacks

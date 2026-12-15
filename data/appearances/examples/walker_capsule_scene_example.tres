@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ActorAppearance" format=3]
+
+[ext_resource type="Script" path="res://scripts/presentation/actors/actor_appearance.gd" id="1_appearance"]
+[ext_resource type="PackedScene" path="res://scenes/actors/visuals/examples/walker_capsule_visual.tscn" id="2_scene"]
+
+[resource]
+resource_name = "walker_capsule_scene_example"
+script = ExtResource("1_appearance")
+visual_scene = ExtResource("2_scene")
+fallback_weapon_height = 1.15
+fallback_effect_height = 0.9
+fallback_overhead_height = 2.4

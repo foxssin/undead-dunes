@@ -44,7 +44,7 @@ const LIFT := 0.03
 const SHADER_CODE := """
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, blend_mix, depth_draw_never;
-// Step 10 escalated-slam orbit footprint (orbit_sweep_view.gd PIXEL STYLE).
+// Escalated-slam orbit footprint (orbit_sweep_view.gd PIXEL STYLE).
 // q = world (x, z) offset from the orbit centre. No TIME.
 uniform float half_size = 1.0;
 uniform float ring_radius = 5.5;

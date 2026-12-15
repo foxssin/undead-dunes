@@ -17,7 +17,7 @@ A **Bullet Heaven** (survivor-like) game made as a university team project in Go
 
 ## Contents
 
-[Setup](#setup) · [Controls](#controls) · [Controllers and input](#controllers-and-input) · [Localization](#localization) · [Project layout](#project-layout) · [Edit the Sunken Cistern](#edit-the-sunken-cistern) · [Add or edit a character](#add-or-edit-a-character) · [Weapons and abilities](#weapons-and-abilities) · [Upgrades](#upgrades) · [Enemies](#enemies) · [Combat and Identity](#combat-and-identity) · [Unlockable Ultimates](#unlockable-ultimates) · [Meta progression](#meta-progression) · [Debug arena](#debug-arena) · [Audio](#audio) · [Windows export](#windows-export) · [Git and team practice](#git-and-team-practice) · [Current limitations](#current-limitations)
+[Setup](#setup) · [Controls](#controls) · [Controllers and input](#controllers-and-input) · [Localization](#localization) · [Project layout](#project-layout) · [Edit the Sunken Cistern](#edit-the-sunken-cistern) · [Change actor looks (models and sprites)](#change-actor-looks-models-and-sprites) · [Add or edit a character](#add-or-edit-a-character) · [Weapons and abilities](#weapons-and-abilities) · [Upgrades](#upgrades) · [Enemies](#enemies) · [Combat and Identity](#combat-and-identity) · [Unlockable Ultimates](#unlockable-ultimates) · [Meta progression](#meta-progression) · [Debug arena](#debug-arena) · [Audio](#audio) · [Windows export](#windows-export) · [Git and team practice](#git-and-team-practice) · [Current limitations](#current-limitations)
 
 ## Setup
 
@@ -165,6 +165,41 @@ Save with **Ctrl+S**. Reopen the scene or start a run: your materials, textures,
 
 Technical contract: [Editable Sunken Cistern](docs/ARCHITECTURE.md#editable-sunken-cistern). Tests: `tests/regression/cistern_authoring.gd` and `tests/visual/cistern_authoring_visual.gd` ([`tests/README.md`](tests/README.md)).
 
+## Change actor looks (models and sprites)
+
+Every player character and every enemy, specialist and boss has a look resource: [`data/appearances/<id>.tres`](data/appearances) ([`ActorAppearance`](scripts/presentation/actors/actor_appearance.gd)), referenced by the `appearance` field of its definition (`data/characters/*.tres` *Presentation* group, `data/enemies/*.tres` *Appearance* group). The shipped files keep the built-in looks: the coloured capsules, the Jackal / Scarab / Bloated / Vulture / Scorpion / boss bodies, the Gunslinger's sprite sheet. Changing a look never needs a script edit.
+
+**The original looks as saved scenes.** Each look resource also points at its actor's ORIGINAL look stored as a real scene, *Original look > Default Visual*: [`scenes/actors/visuals/defaults/<id>_visual.tscn`](scenes/actors/visuals/defaults) (all 14: `walker`, `runner`, `tank`, `bloated`, `jackal`, `scarab`, `carrion_vulture`, `burrowing_scorpion`, `dune_abomination`, `gravebound_pursuer`, `thirsting_saint`, `gunslinger`, `desert_reaper`, `scattergunner`). They hold the exact meshes, materials, positions and part names the game shows (for example `CanineBody`, `VultureBody/WingLeft`, `ScorpionBody/Tail`, `PursuerBody/BladePivot/GraveBlade`; the player originals reuse the player capsule and the Gunslinger's [`gunslinger_frames.tres`](assets/sprites/gunslinger_frames.tres)). Click the scene in the Inspector and choose *Edit* (or double-click it in the FileSystem dock) to inspect it; the appearance preview shows it. In the game the actor script still builds this same body and animates its named parts (wing beats, tail, claws, blade and arm swings), so editing the original file does NOT change the game: duplicate it, edit the copy and assign the copy to *Body > Visual Scene*. A replacement always uses the custom-look path described below (whole-body facing, lean, lift, sink and squash plus your own animations; the code-driven part motions of the built-in body do not apply to it).
+
+| You want to | Do this |
+|---|---|
+| Give an enemy a 3D model | Import your `.glb` / `.gltf`, open `data/appearances/walker.tres` (or the enemy's file) and drag the model file onto *Body > Visual Scene*. Save. |
+| Use your own sprite animation | Create a SpriteFrames resource (animations `idle`, `move`, `attack`, `hit`, `death`, optionally with `_up`/`_down`/`_left`/`_right`) and drag it onto *Body > Sprite Frames* (leave *Visual Scene* empty). The stored [`animated_sprite3d_visual.tscn`](scenes/actors/visuals/templates/animated_sprite3d_visual.tscn) shows it. |
+| Give the Gunslinger new frames | Drag the SpriteFrames onto *Sprite Frames* of `data/appearances/gunslinger.tres`: the player keeps its directional `walk_*` animation and status tints. |
+| Give the Reaper or Scattergunner a model | *Visual Scene* in `data/appearances/desert_reaper.tres` / `scattergunner.tres`; the code-built weapon stays (tick *Weapon > Hide Weapon* to hide it, or set *Weapon > Weapon Scene* to your own weapon model). |
+| Move, scale or turn the art | *Placement*: *Foot Offset* (the actor's floor point; the model origin belongs between the feet), *Visual Scale*, *Yaw Offset Degrees* (actors look along -Z; use 180 for a model that faces +Z). |
+| Recolour without new art | *Body > Material Override* (3D) or *Tint* (sprites). |
+| Start from the original look | Duplicate `scenes/actors/visuals/defaults/<id>_visual.tscn` (for example `jackal_visual.tscn` → `my_jackal_visual.tscn`), edit the copy (materials, meshes, extra parts) and drag it onto *Body > Visual Scene*. |
+| Go back to the built-in look | Clear *Visual Scene* and *Sprite Frames* (leave *Original look > Default Visual* as it is). |
+
+Ready-made starting points: [`scenes/actors/visuals/templates/`](scenes/actors/visuals/templates) (`imported_model_visual.tscn`: a placeholder model with every animation and the three anchors; `sprite3d_visual.tscn`: one Sprite3D; `animated_sprite3d_visual.tscn`: a directional AnimatedSprite3D) and the examples [`data/appearances/examples/`](data/appearances/examples) (model, SpriteFrames, and [`walker_capsule_visual.tscn`](scenes/actors/visuals/examples/walker_capsule_visual.tscn), the default Walker capsule as a saved scene). For your own model, duplicate the imported-model template and replace its `Model` children with an instance of your `.glb`, or use the `.glb` directly.
+
+**Preview without playing.** Open [`scenes/actors/appearance_preview.tscn`](scenes/actors/appearance_preview.tscn), select `Preview` and assign a definition (or just an appearance). The viewport shows your visual next to the translucent collision capsule; a definition that keeps its built-in look shows its saved original (rest pose) instead of a placeholder; *Preview State* plays idle / move / windup / attack / recover / special / hit / death / status. Problems appear as the yellow warning triangle. Nothing of the game runs in this scene.
+
+**Size, foot point and collision.** What you see and what is hit are separate. The capsule that is hit, blocks and infects stays the definition's `radius` / `height` (enemies) or the player scene's 0.45 x 1.8 m capsule, whatever the art. *Visual Scale* changes only the picture. Keep the art roughly inside the capsule so hits look fair; to change the real body size, ask a programmer (it changes gameplay).
+
+**Visual anchors are not attack points.** Add Marker3D nodes named `WeaponAnchor` (hands), `EffectAnchor` (body centre) and `OverheadAnchor` (above the head), or point *Anchors* at your own nodes. They place cosmetic effects only. Shots, pellets, swings, spit, flesh throws, melee reach and every hit test keep their fixed actor-space origins, so a model without anchors (or with oddly placed ones) never changes where an attack comes from or goes. Missing anchors use the *fallback heights*.
+
+**Animations.** Name them `idle`, `move`, `windup`, `attack`, `recover`, `special` (flight, burrowing, emerging), `hit`, `death`, `status` (infected player, elite enemy), or type your own names into *Facing and animation*. Missing ones are never fatal: windup falls back to attack, move / recover / special / status to idle; hit and death simply keep the current animation. Turn off *Procedural Pose* if your animations already lean, squash and collapse; otherwise the game adds its code poses on top. Enemies are still removed 0.08 s after a kill (bosses keep their 1.1 s collapse): a long death animation is cut off.
+
+**Sprites.** Import pixel art with *Filter* off, use *Billboard* enabled and a *Pixel Size* such that the sprite is about as tall as the capsule (the Gunslinger: 64 px frames at 0.035 m). Directional names use the screen direction (`_down` faces the camera).
+
+**Models must stay purely visual.** A visual scene may contain meshes, sprites, AnimationPlayer / AnimationTree, lights, particles and Marker3D nodes only. Collision (a `.glb` imported with generated collision or `-col` / `-colonly` names), areas, physics bodies, cameras, audio players, timers, groups or scripts other than `ActorVisual` make the game REFUSE the look and keep the built-in one, with a warning that names the node. Fix it in the model's import settings.
+
+**Death effects.** Ordinary Walkers killed by the pistol, shotgun or scythe get weapon-specific pixel deaths. They draw the built-in red body pieces ONLY over the built-in capsule; with your own look (*Death > Death Art* AUTO) the game draws the blood effects and your body plays its own death pose. *Death Art* REGULAR_POSE turns the blood effects off; AUTHORED uses an [`ActorDeathArt`](scripts/presentation/actors/actor_death_art.gd) sheet whose regions you paint yourself (body collapse, shotgun stump, scythe halves, fragments). Nothing cuts your sprite sheet automatically. A look change applies to enemies spawned afterwards; effects already on screen keep the look they died with.
+
+Technical contract: [Actor presentation](docs/ARCHITECTURE.md#actor-presentation). Tests: `tests/regression/actor_presentation_core.gd`, `tests/regression/actor_presentation_gameplay.gd`, `tests/regression/actor_default_visuals.gd`, `tests/visual/actor_presentation_visual.gd` ([`tests/README.md`](tests/README.md)).
+
 ## Add or edit a character
 
 Characters: [`data/characters/*.tres`](data/characters) ([`CharacterDefinition`](scripts/definitions/character_definition.gd)), listed in [`scripts/characters/character_catalog.gd`](scripts/characters/character_catalog.gd).
@@ -177,7 +212,7 @@ To edit an existing character, open its `.tres` in the FileSystem dock and chang
    - `display_name`, `card_title`: two lines (name, weapon), for example `Dust Ranger\nRifle`.
    - `style_text`: the strength and weakness lines.
    - `body_color`, `menu_order`, `weapon`.
-   - *Presentation*: leave `uses_scene_sprite` off to use the coloured capsule and the visible weapon model. Assign your own `sprite_frames` (with `walk_up/down/left/right`) for sprite art; `hide_weapon_with_sprite` hides the code-built weapon when the art draws one. Only the Gunslinger uses the shared scene's sprite sheet today.
+   - *Presentation*: leave `uses_scene_sprite` off to use the coloured capsule and the visible weapon model. Assign your own `sprite_frames` (with `walk_up/down/left/right`) for sprite art; `hide_weapon_with_sprite` hides the code-built weapon when the art draws one. Only the Gunslinger uses the shared scene's sprite sheet today. For a model or new frames, give the character its own `appearance` (duplicate a file in `data/appearances/`; see [Change actor looks](#change-actor-looks-models-and-sprites)).
    - Add the new display texts to `localization/en.po` (see [Localization](#localization)).
 3. **Append** a `preload(...)` line to the end of `CharacterCatalog.DEFINITIONS`. Never insert in the middle or reorder. The array index is the gameplay ID stored in `RunSession.selected_character` (0 Gunslinger, 1 Desert Reaper, 2 Scattergunner).
 4. On-screen order comes from `menu_order` (`get_menu_order()` currently returns `[0, 2, 1]`); ties retain catalog order.

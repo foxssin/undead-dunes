@@ -262,6 +262,10 @@ func _after_move(delta: float) -> void:
 		elif state == JackalState.CHARGE and _charge_bound:
 			_update_tracked_warning()
 	_face(charge_direction if state == JackalState.TELEGRAPH or state == JackalState.CHARGE else velocity)
+	# ACTOR PRESENTATION: a custom visual's animation follows the attack state.
+	if visual_binding != null:
+		_present_action(&"windup" if state == JackalState.TELEGRAPH else (&"attack" if state == JackalState.CHARGE
+			else (&"recover" if state == JackalState.RECOVER else &"")))
 	if pixel_fx != null:
 		pixel_fx.advance(delta)
 
@@ -593,6 +597,15 @@ func _face(direction: Vector3) -> void:
 	if canine_root == null or direction.length_squared() < 0.01:
 		return
 	canine_root.rotation.y = atan2(-direction.x, -direction.z)
+
+
+func _bind_custom_visual(root: Node3D, _radius: float, _height: float) -> void:
+	# ACTOR PRESENTATION: the custom visual is the body the Jackal turns.
+	canine_root = root
+
+
+func _custom_visual_faces_itself() -> bool:
+	return true
 
 
 func _build_body_visual(_radius: float, _height: float, _color: Color) -> void:

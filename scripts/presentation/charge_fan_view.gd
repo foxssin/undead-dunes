@@ -53,7 +53,7 @@ const MAX_HALF_ANGLE := PI * 0.5
 const FAN_SHADER_CODE := """
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, blend_mix, depth_draw_never;
-// Step 10 tracked-charge fan (charge_fan_view.gd PIXEL STYLE). The region is
+// Tracked-charge fan (charge_fan_view.gd PIXEL STYLE). The region is
 // every point within half_width of a path of length fan_length from the apex
 // whose heading stays within +-half_angle of the shown axis. No TIME.
 uniform vec2 half_size = vec2(1.0, 1.0);
