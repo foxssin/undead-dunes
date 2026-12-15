@@ -1,0 +1,6 @@
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://dw7hy3cs5p8n"]
+
+[resource]
+resource_name = "CisternColumn"
+albedo_color = Color(0.36, 0.5, 0.52, 1)
+roughness = 0.85

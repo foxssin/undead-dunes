@@ -919,6 +919,7 @@ All of these use `--headless --audio-driver Dummy`:
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/victory_music.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/audio/character_skill_audio.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/character_skill_audio.gd
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/cistern_authoring.gd
 <godot_console.exe> --headless --path . --script res://tests/visual/merge_sprite_check.gd
 <godot_console.exe> --headless --path . --script res://tests/tools/scan_scripts.gd
 <godot_console.exe> --headless --path . --script res://tests/tools/input_dump.gd
@@ -963,6 +964,7 @@ All of these use `--headless --audio-driver Dummy`:
 | `audio/character_skill_audio.gd` | `SECTION <name>` markers, `info: pcm <id> ...` lines, `SECTION <name> checks=N` totals, then `CHARACTER SKILL AUDIO PCM checks=N failures=M sections=5/5` |
 | `regression/character_skill_audio.gd` | `SECTION <name>` markers and `SECTION <name> checks=N` totals, `info: stress ...` lines, then `CHARACTER SKILL AUDIO checks=N failures=M sections=9/9` |
 | `audio/character_skill_audio_audition.gd` | `WROTE <path> ...` lines, `MANIFEST <path>`, then `CHARACTER SKILL AUDIO AUDITION files=N failed=M` (listening fixture) |
+| `regression/cistern_authoring.gd` | `SECTION <name>` markers and `SECTION <name> checks=N` totals, then `CISTERN AUTHORING checks=N failures=M sections=14/14` (see [Cistern authoring](#cistern-authoring)) |
 | `visual/merge_sprite_check.gd` | `MERGE SPRITES checks=N failures=M` |
 | `tools/scan_scripts.gd` | `COORDINATOR PARSER checked=N failed=M` |
 | `tools/input_dump.gd` | Input map listing (informational; no pass or fail) |
@@ -1054,6 +1056,7 @@ Run these without `--headless`. Captures go to `res://tests/output/<suite>/` (gi
 <godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/level_up_rerolls_visual.gd [-- --out=<folder>]
 <godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/obelisk_zone_visual.gd [-- --out=<folder>]
 <godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/mutation_pool_visual.gd [-- --out=<folder>]
+<godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/cistern_authoring_visual.gd [-- --out=<folder>]
 ```
 
 `mutation_pool_visual.gd` renders the real mutation modal over paused arenas (fixed seeds) in English, German, Polish and the pseudo locale (`en_XA`) at 640x480 and 1280x720: `first-*` (milestone 1 after a real healed infection: three seeded cards + Remain Human) and `stacked-*` (a run owning Predatory Hunger at milestone 2: Plague Core with its healthy drawback, current condition and infected/near/far scenarios, Infected Arm with stacked near/far previews, Crystal Veins with the Resonance exception and the composed XP bonus, and No further mutation). Resize coverage: `first-show-de-1280x720` (the modal's very first show in German, the case most prone to clipping), `*-resize-<locale>-<size>` checks for DE/PL/`en_XA` across repeated 1280x720 <-> 640x480 resizes plus focus of all four cards, and `*-settled-en_XA-1280x720` captures; every scene additionally checks that the panel keeps the outer margin and is centred on the actual canvas. Headless it runs only its checks (cards on screen and inside their cards at full height, readable size, no placeholder, decline title, every card reachable by focus, frozen offer). It prints `MUTATION POOL VISUAL captures=N checks=N failures=M`.
@@ -1121,6 +1124,33 @@ Record native results for each reviewed change. Physical controllers are not cov
 `tests/regression/cistern_presentation.gd` checks surface-only tracks and memory caches, preserved placement across real area travel, live world-space interaction glyphs (PlayStation, Xbox, keyboard), locale refresh, boss blocking and water transparency ordering. It takes all four persistence leases. Run headless for assertions, or with a rendering device and `-- --out=<folder>` for cache-glyph and Gunslinger-in-water screenshots.
 
 Expected summary: `CISTERN PRESENTATION checks=N failures=0`.
+
+## Cistern authoring
+
+`tests/regression/cistern_authoring.gd` (headless, real physics, real arena travel; all four persistence leases) covers the stored, editor-authored Sunken Cistern (`scenes/areas/cistern_area.tscn`, contract in [`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md#editable-sunken-cistern)). Every expected number is written out in the suite, independently of the scene.
+
+| Section | Minimum | What it proves |
+|---|---|---|
+| `stored` | 52 | the PackedScene's SceneState holds `Lighting`, `Art`, `Physics`, `Markers`, 15 prefab instances (7 columns, 3 stumps, 4 walls, the stairs) and the external floor material; an instance BEFORE `_ready` already holds the whole room; `_ready` adds, renames or moves nothing and keeps the authored floor material |
+| `texture` | 12 | `stone_floor.png` equals the original 32 x 32 generator texel for texel, no mipmaps, not VRAM-compressed; floor material UV (24, 18, 1), nearest-with-mipmaps, roughness 0.9 |
+| `fidelity` | 120 | floor collider 104 x 0.4 x 80 at y -0.2, walls 2 m thick and 4 m tall with inner faces +-48 / +-36, exactly five bodies on layer 1, visible wall heights 4 / 0.6 / 2.4, the column loop (x +-40, 12 m, every third a stump), water, stairs, lamps, lights, environment, markers |
+| `binding` | 20 | bound once, before tree entry, to world (0, 0, -2400); faces, markers and floor in world space; a second bind never moves it; a moved definition moves the room; no definition keeps the preview |
+| `refusal` | 26 | wider / shorter bounds, moved portal or arrival, unbounded, missing fixed portal or arrival, missing / moved / rotated / too low walls, raised floor, collision inside Art, a second floor, an Area3D, a wall off layer 1 and a missing marker are refused with a reason; cosmetic edits are accepted; the AreaController returns null and counts a layout refusal |
+| `warnings` | 24 | `@tool`, no autoload names in the editor-side scripts, no file writes or code-built nodes; configuration warnings for physical edits only (with the coupled-change text), cosmetic hints, the root hint, a missing reference definition; the editor poll changes nothing; the running preview stays at the origin |
+| `instances` | 16 | one per-instance material copy per authored material, never shared between instances or with the `.tres`; alpha = 0.5 + 0.08 sin(1.7 t), energy = 1.6 + 0.5 sin(2.3 t); an artist-tuned material and amplitudes are kept |
+| `pause` | 6 | the clock, water alpha and rift energy freeze with the tree and resume |
+| `physics` | 21 | real rays land on the one floor at y 0 and stop at each inner wall face; collision ends at 4 m; columns, stumps, stairs, lamps and water never collide; one floor body under the centre; a CharacterBody3D stops at the wall and stands on the floor |
+| `artist` | 24 | a tinted floor material (same texture and UV), a prefab swap and a custom model column survive pack / save / reload and the real controller + bind + `_ready`; physics unchanged; the fixture file is deleted |
+| `travel` | 22 | real travel down: the stored scene bound once, one floor and four walls, the player on the arrival marker, the ONE controller portal on the portal marker, markers hidden; return travel frees it |
+| `rollback` | 17 | a mismatched definition is refused BEFORE the surface is touched: same visual instance (not queued for deletion), player position, music cue, live enemy, travel model and bounds; one failed travel, no Cistern node added |
+| `freeze` | 14 | `cistern.tres` values, Scarab 5.6 m/s flank speed, trial pressure cap 240 and tiers, trial reward 100 Coins + 2 Skill Points, arrival margin and height, portal radius, Cistern music cue |
+| `teardown` | 6 | sandbox freed, fixture deleted, leases released, shared materials untouched, user files byte-identical |
+
+A section below its minimum fails as `FAIL: SECTION INCOMPLETE`. The refusal, rollback and double-bind cases print the expected `AreaController: scene ... refused` and `bind_area() called again` warnings. Expected summary: `CISTERN AUTHORING checks=N failures=0 sections=14/14`.
+
+`tests/visual/cistern_authoring_visual.gd` renders the bound room through the real arena camera after a real travel: `arrival-1280x720`, `arrival-640x480`, `stairs-1280x720`, `stairs-640x480`, `guides-hidden-1280x720` and `guides-1280x720` (Markers made visible for that capture only). With a renderer it samples the stone floor (teal, not the background), the water channel (differs from the stone) and the arrival guide (visible only in the guide capture). Headless it runs only its projection checks. It prints `CISTERN AUTHORING VISUAL captures=N checks=N failures=M sections=5/5` (captures=6 with a rendering device).
+
+The actual Godot editor open / edit / save / reopen round trip of the scene is a separate manual or plugin-driven check on a disposable copy of the project; these suites prove the stored data, the runtime binding and the pack / save / reload path.
 
 ## Pixel shadow policy
 

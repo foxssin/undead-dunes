@@ -1004,6 +1004,9 @@ msgstr "POWRÓT"
 msgid "RETURN - SEALED"
 msgstr "POWRÓT — ZAPIECZĘTOWANY"
 
+msgid "RETURN TO THE DUNES"
+msgstr "POWRÓT NA WYDMY"
+
 msgid "THE DUNE ABOMINATION"
 msgstr "PLUGASTWO WYDM"
 

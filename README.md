@@ -17,7 +17,7 @@ A **Bullet Heaven** (survivor-like) game made as a university team project in Go
 
 ## Contents
 
-[Setup](#setup) · [Controls](#controls) · [Controllers and input](#controllers-and-input) · [Localization](#localization) · [Project layout](#project-layout) · [Add or edit a character](#add-or-edit-a-character) · [Weapons and abilities](#weapons-and-abilities) · [Upgrades](#upgrades) · [Enemies](#enemies) · [Combat and Identity](#combat-and-identity) · [Unlockable Ultimates](#unlockable-ultimates) · [Meta progression](#meta-progression) · [Debug arena](#debug-arena) · [Audio](#audio) · [Windows export](#windows-export) · [Git and team practice](#git-and-team-practice) · [Current limitations](#current-limitations)
+[Setup](#setup) · [Controls](#controls) · [Controllers and input](#controllers-and-input) · [Localization](#localization) · [Project layout](#project-layout) · [Edit the Sunken Cistern](#edit-the-sunken-cistern) · [Add or edit a character](#add-or-edit-a-character) · [Weapons and abilities](#weapons-and-abilities) · [Upgrades](#upgrades) · [Enemies](#enemies) · [Combat and Identity](#combat-and-identity) · [Unlockable Ultimates](#unlockable-ultimates) · [Meta progression](#meta-progression) · [Debug arena](#debug-arena) · [Audio](#audio) · [Windows export](#windows-export) · [Git and team practice](#git-and-team-practice) · [Current limitations](#current-limitations)
 
 ## Setup
 
@@ -128,7 +128,7 @@ Preferences live in `user://input_settings.cfg` (versioned; every value is type-
 | `data/` | Tuning resources (`.tres`): `characters/`, `weapons/`, `upgrades/`, `enemies/`, `bosses/`, `hazards/`, `maps/`, `areas/`, `blessings/`, `encounters/` (identity encounters such as the Forgotten Shelter), `run/`, `progression/` (catalog, `achievements/`, `unlocks/`) |
 | `tests/` | Versioned test suites (never exported). See [`tests/README.md`](tests/README.md) |
 | `docs/` | Versioned: [`ARCHITECTURE.md`](docs/ARCHITECTURE.md) only; every other file under `docs/` is a local working note and is not part of the repository |
-| `assets/` | Tiles, shaders, UI crosshair |
+| `assets/` | Tiles, shaders, UI crosshair; `environments/cistern/` holds the Sunken Cistern's floor texture, materials and environment (see [Edit the Sunken Cistern](#edit-the-sunken-cistern)) |
 | `addons/AsepriteWizard/` | Third-party editor plugin (keep its LICENSE) |
 
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) explains each folder, who owns what in a run and how to add arenas, areas, encounters and modals; its [Meta progression folders](docs/ARCHITECTURE.md#meta-progression-folders) table and the [Meta progression](#meta-progression) section below cover profiles, achievements and unlocks.
@@ -139,6 +139,31 @@ Preferences live in `user://input_settings.cfg` (versioned; every value is type-
 - The `RunSession` autoload holds the selected mode, character index and a one-shot debug-entry flag, in memory.
 - The game saves music/SFX preferences from Options to `user://audio_settings.cfg`, the language to `user://locale_settings.cfg` and controls to `user://input_settings.cfg`. These are three separate files, each written when its menu closes.
 - Meta progression (statistics, achievements, unlock records) lives in `user://profiles/local/profile.json`, owned by the `GameProgress` autoload. It is written only after progress was earned (batched, once per frame at most), never on startup and never for debug-fixture runs. It is separate from the three preference files. There is no save game of an in-progress run; engine caches and logs are separate from player progress.
+
+## Edit the Sunken Cistern
+
+The Cistern room is a normal saved scene: [`scenes/areas/cistern_area.tscn`](scenes/areas/cistern_area.tscn). Open it from the FileSystem dock (double-click). It is authored around the scene origin; the game places it at its world position by itself, so never move the `CisternArea` root.
+
+**What you may change freely (cosmetic).** Everything under `Art` and `Lighting`, and every material:
+
+| You want to | Do this |
+|---|---|
+| Recolour or retexture the floor | Select `Art/Floor`, then in the Inspector *Geometry > Material Override* either edit the shared material [`assets/environments/cistern/cistern_stone_floor.tres`](assets/environments/cistern/cistern_stone_floor.tres) (changes every use) or choose *Make Unique* / load another material (this scene only). The default texture is [`stone_floor.png`](assets/environments/cistern/stone_floor.png) (32 x 32, one tile per 4 m via *UV1 > Scale* (24, 18, 1), nearest filtering). Keep the UV scale when you swap the texture, or tiles change size. |
+| Change wall, column, stair, water, rift or lamp colours | Edit `cistern_wall.tres`, `cistern_column.tres`, `cistern_stairs.tres`, `cistern_water.tres`, `cistern_rift.tres` or `cistern_lamp.tres` in `assets/environments/cistern/`. The water alpha (0.5) and rift energy (1.6) are the centres of their animation. |
+| Change mood light or fog | Select `Lighting/CisternEnvironment` (its `cistern_environment.tres`), `Lighting/CisternLight` or a lamp light. |
+| Swap one column | Note its *Transform > Position* (e.g. `Art/Columns/ColumnWest1` is at (-40, 0, -26)), delete it, right-click `Art/Columns` > *Instantiate Child Scene...*, pick `scenes/areas/cistern/cistern_column_stump.tscn` or your own model scene, give it the old name and position. The prefab root is the column's foot on the floor. |
+| Change all columns | Edit [`scenes/areas/cistern/cistern_column.tscn`](scenes/areas/cistern/cistern_column.tscn) (the seven full columns) or `cistern_column_stump.tscn` (the three stumps), e.g. replace its `Mesh` with your model. |
+| Change wall looks | Edit [`scenes/areas/cistern/cistern_wall.tscn`](scenes/areas/cistern/cistern_wall.tscn) (a 1 m block; each instance's *Scale* is its visible size) or replace an `Art/Walls/*` instance. |
+| Change the return landmark | Edit [`scenes/areas/cistern/cistern_stairs.tscn`](scenes/areas/cistern/cistern_stairs.tscn) (steps, rift arch, sign). Keep `Art/ReturnStairs` on the portal marker. |
+| Add animated water or glow | Put a mesh into the group `cistern_water` (alpha shimmer) or `cistern_rift_glow` (emission pulse) in the Node dock > Groups. Strength and speed are the `Animation` exports on the `CisternArea` root. |
+
+Save with **Ctrl+S**. Reopen the scene or start a run: your materials, textures, UV and models are used exactly as saved; nothing is rebuilt at startup.
+
+**Imported models must stay cosmetic.** Art may contain meshes only. If an imported model brings its own collision (StaticBody3D, Area3D, CSG with *Use Collision*, a GridMap on a collision layer), remove it: the game refuses a Cistern with extra collision and the travel rolls back to the desert.
+
+**What is coupled to gameplay (physical).** `Physics/Floor`, `Physics/Walls/*` (blue collision boxes in the editor) and `Markers/PortalMarker` / `Markers/ArrivalMarker` (magenta and green discs; editor guides, invisible in the game) must match [`data/areas/cistern.tres`](data/areas/cistern.tres): room bounds 96 x 72 m (inner wall faces at x +-48, z +-36 around the scene origin), floor top at y 0, portal at (0, 0, -26), arrival at (0, 0, 6). If you change one, change the others in the same commit, together with a programmer: spawns, arrivals and the trial use the definition. When they disagree, the `CisternArea` root shows a yellow warning triangle in the Scene dock that explains what differs, and the game refuses the room (travel safely stays in the desert) instead of guessing. Moving `Art` never causes a warning, except two hints: the visible floor away from y 0 and the return stairs away from the portal marker.
+
+Technical contract: [Editable Sunken Cistern](docs/ARCHITECTURE.md#editable-sunken-cistern). Tests: `tests/regression/cistern_authoring.gd` and `tests/visual/cistern_authoring_visual.gd` ([`tests/README.md`](tests/README.md)).
 
 ## Add or edit a character
 

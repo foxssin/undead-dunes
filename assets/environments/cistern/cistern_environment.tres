@@ -1,0 +1,12 @@
+[gd_resource type="Environment" format=3 uid="uid://bp8vm3hx6t2c"]
+
+[resource]
+resource_name = "CisternEnvironment"
+background_mode = 1
+background_color = Color(0.02, 0.04, 0.06, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.3, 0.52, 0.58, 1)
+ambient_light_energy = 0.75
+fog_enabled = true
+fog_light_color = Color(0.08, 0.16, 0.2, 1)
+fog_density = 0.008

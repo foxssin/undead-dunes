@@ -1,0 +1,78 @@
+[gd_scene format=3 uid="uid://bh5wq7dz3m8r"]
+
+[ext_resource type="Material" uid="uid://bn6kd2vf9h4s" path="res://assets/environments/cistern/cistern_stairs.tres" id="1_stairs"]
+[ext_resource type="Material" uid="uid://dt9cg5wm3k7p" path="res://assets/environments/cistern/cistern_rift.tres" id="2_rift"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_step1"]
+size = Vector3(7, 0.35, 1.2)
+
+[sub_resource type="BoxMesh" id="BoxMesh_step2"]
+size = Vector3(6.4, 0.7, 1.2)
+
+[sub_resource type="BoxMesh" id="BoxMesh_step3"]
+size = Vector3(5.8, 1.05, 1.2)
+
+[sub_resource type="BoxMesh" id="BoxMesh_step4"]
+size = Vector3(5.2, 1.4, 1.2)
+
+[sub_resource type="BoxMesh" id="BoxMesh_step5"]
+size = Vector3(4.6, 1.75, 1.2)
+
+[sub_resource type="BoxMesh" id="BoxMesh_pillar"]
+size = Vector3(0.5, 4.2, 0.5)
+
+[sub_resource type="BoxMesh" id="BoxMesh_lintel"]
+size = Vector3(5.7, 0.5, 0.5)
+
+[node name="CisternReturnStairs" type="Node3D"]
+
+[node name="Step1" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.175, -2.6)
+mesh = SubResource("BoxMesh_step1")
+material_override = ExtResource("1_stairs")
+
+[node name="Step2" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.35, -3.8)
+mesh = SubResource("BoxMesh_step2")
+material_override = ExtResource("1_stairs")
+
+[node name="Step3" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.525, -5)
+mesh = SubResource("BoxMesh_step3")
+material_override = ExtResource("1_stairs")
+
+[node name="Step4" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7, -6.2)
+mesh = SubResource("BoxMesh_step4")
+material_override = ExtResource("1_stairs")
+
+[node name="Step5" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.875, -7.4)
+mesh = SubResource("BoxMesh_step5")
+material_override = ExtResource("1_stairs")
+
+[node name="RiftPillarWest" type="MeshInstance3D" parent="." groups=["cistern_rift_glow"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.6, 2.1, -8.4)
+mesh = SubResource("BoxMesh_pillar")
+material_override = ExtResource("2_rift")
+
+[node name="RiftPillarEast" type="MeshInstance3D" parent="." groups=["cistern_rift_glow"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.6, 2.1, -8.4)
+mesh = SubResource("BoxMesh_pillar")
+material_override = ExtResource("2_rift")
+
+[node name="RiftLintel" type="MeshInstance3D" parent="." groups=["cistern_rift_glow"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.4, -8.4)
+mesh = SubResource("BoxMesh_lintel")
+material_override = ExtResource("2_rift")
+
+[node name="ReturnSign" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.6, -6)
+pixel_size = 0.012
+billboard = 1
+no_depth_test = true
+modulate = Color(1, 0.82, 0.45, 1)
+outline_modulate = Color(0.08, 0.05, 0, 1)
+text = "RETURN TO THE DUNES"
+font_size = 72
+outline_size = 14

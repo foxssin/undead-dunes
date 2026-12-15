@@ -1,0 +1,15 @@
+[gd_scene format=3 uid="uid://dq3nv8hw2c5k"]
+
+[ext_resource type="Material" uid="uid://dw7hy3cs5p8n" path="res://assets/environments/cistern/cistern_column.tres" id="1_column"]
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_column"]
+top_radius = 0.8
+bottom_radius = 0.95
+height = 3.2
+
+[node name="CisternColumn" type="Node3D"]
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
+mesh = SubResource("CylinderMesh_column")
+material_override = ExtResource("1_column")

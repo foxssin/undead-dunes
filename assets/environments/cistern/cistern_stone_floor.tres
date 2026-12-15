@@ -1,0 +1,10 @@
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://cj2wp6nb8x3f"]
+
+[ext_resource type="Texture2D" uid="uid://dk4ms9tq2v7b" path="res://assets/environments/cistern/stone_floor.png" id="1_stone"]
+
+[resource]
+resource_name = "CisternStoneFloor"
+albedo_texture = ExtResource("1_stone")
+roughness = 0.9
+uv1_scale = Vector3(24, 18, 1)
+texture_filter = 2

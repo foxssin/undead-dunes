@@ -25,7 +25,7 @@ The engine move changes no scene, UID, gameplay code, data, test or golden file;
 | `scenes/player/` | `player.tscn` |
 | `scenes/enemies/` | `enemy.tscn` (base) and inherited variant scenes (jackal, bloated, carrion vulture, burrowing scorpion, bosses) |
 | `scenes/combat/` | `bullet.tscn` |
-| `scenes/areas/` | area visuals (`surface_area.tscn`, `cistern_area.tscn`) and `desert_tile.tscn` |
+| `scenes/areas/` | area visuals (`surface_area.tscn`, `cistern_area.tscn`) and `desert_tile.tscn`; `cistern/` holds the Cistern's reusable prefabs (`cistern_wall.tscn`, `cistern_column.tscn`, `cistern_column_stump.tscn`, `cistern_stairs.tscn`), see [Editable Sunken Cistern](#editable-sunken-cistern) |
 | `scenes/ui/menus/` | title, character select and card, pause, game over, upgrade, audio options |
 | `scenes/ui/hud/` | `run_hud.tscn` |
 | `scenes/ui/progression/` | `progress_screen.tscn` (read-only Progress screen, instanced by Title and Pause) |
@@ -45,7 +45,7 @@ The engine move changes no scene, UID, gameplay code, data, test or golden file;
 | `scripts/oasis/` | `oasis_controller.gd`, oasis field, site, models (`oasis_model.gd` appearance/channel, `oasis_reward_model.gd` the twelve-option reward pool); tuning in `scripts/definitions/oasis_reward_rules.gd` and `blessing_definition.gd`, the slot in `scripts/run/blessing_state.gd` |
 | `scripts/boss/` | `boss_director.gd`, `boss_schedule.gd`, `optional_boss_controller.gd` |
 | `scripts/insight/` | `discovery_controller.gd`, discovery field, model, visibility |
-| `scripts/areas/` | `area_controller.gd`, `travel_controller.gd`, travel model, portal, area visuals, desert ground |
+| `scripts/areas/` | `area_controller.gd`, `travel_controller.gd`, travel model, portal, area visuals (`area_visual.gd` base contract, `surface_area.gd`, the `@tool` `cistern_area.gd` binding / validation / animation script), desert ground |
 | `scripts/challenges/` | authored encounters (`cistern_challenge.gd`; `identity_encounter.gd` with its model, modal, pure route model `identity_route_model.gd`, bounded world probe `site_probe.gd` and the procedural wreck placeholder `caravan_wreck.gd`, used by the Abandoned Caravan, internal id `forgotten_shelter`; the recurring Endless Runner ring `runner_ring_encounter.gd` with its pure schedule `runner_ring_schedule.gd` and bounded layout planner `runner_ring_layout.gd`, tuned by `scripts/definitions/runner_ring_rules.gd` / `data/encounters/runner_ring.tres`) |
 | `scripts/director/` | spawn director, spawn budget, spawn points, `specialist_attack_budget.gd` (run-owned bound on simultaneous specialist attacks) |
 | `scripts/enemies/` | `enemy.gd` (base), `specialist_enemy.gd` (shared specialist layer) and enemy and boss behaviours; `terrain_steering.gd` (per-enemy state of the local boundary following around static scenery, created lazily on the first scenery stall) and `terrain_steering_budget.gd` (run-owned per-physics-tick probe bound, held by the `SpawnDirector` like the specialist attack budget); `ai/` (pure actor-owned AI models: `enemy_ai_context.gd`, `range_intent.gd`, `attack_phase.gd`, `melee_combo.gd`, `unit_blockade.gd`, `charge_tracking.gd`, `flank_heading.gd`; see [Enemy AI core](#enemy-ai-core)) |
@@ -74,6 +74,7 @@ The engine move changes no scene, UID, gameplay code, data, test or golden file;
 | `tests/` | versioned headless and visual test suites; see [`tests/README.md`](../tests/README.md). Never exported |
 | `docs/` | Only this file (`docs/ARCHITECTURE.md`) is versioned; every other file under `docs/` is a local working note (git-ignored); see [Versioned documents](#versioned-documents) |
 | `addons/` | third-party addons with their licenses (untouched). Editor-only: the plugin stays enabled for development, and the Windows export preset excludes `addons/*` from the packaged game |
+| `assets/environments/cistern/` | the Sunken Cistern's external, Inspector-editable art resources: `stone_floor.png` (32 x 32 stone tile, lossless import without mipmaps), `cistern_stone_floor.tres`, `cistern_wall.tres`, `cistern_column.tres`, `cistern_water.tres`, `cistern_stairs.tres`, `cistern_rift.tres`, `cistern_lamp.tres` (StandardMaterial3D) and `cistern_environment.tres` (Environment) |
 
 ### Meta progression folders
 
@@ -174,6 +175,9 @@ The Arena forwards milestone ids without naming them. A run is tainted (commits 
 - **EncounterContext** ([`encounter_context.gd`](../scripts/run/encounter_context.gd), RefCounted)
   - Typed service bundle: flow, run state, player, spawn director, boss director, areas, HUD, cures, a read-only `blessings` view, `clock`, `request_level_up`, `refresh_portal`, `request_modal`, `grant_blessing` (the existing BlessingState rules), `interaction_blocker`, `activity_blocker` (`activity_block_reason(asker)`: another encounter's scripted activity), `reserved_points` (active event spaces to keep clear of), `interrupt_channels`, `seed_value` (the run's area seed), `debug_enabled`.
   - Encounters never receive the Arena.
+- **Area visual** ([`area_visual.gd`](../scripts/areas/area_visual.gd), Node3D; one per `AreaDefinition.visual_scene_path`)
+  - `AreaController.instantiate_visual(definition)` loads the scene and calls `validate_area(definition)` while the instance is still outside the tree: `""` accepts it, any other string refuses it (counted in `load_failures` and `layout_refusals`, reason in `last_refusal`), and the controller returns null BEFORE the current area is deactivated, so travel rolls back. The base answer is `""`; the Cistern checks its stored physics and markers (see [Editable Sunken Cistern](#editable-sunken-cistern)).
+  - `bind_area(definition, player)` runs once, before `add_child`; `_on_bound()` is the subclass hook.
 - **Callables instead of back-references.** Controllers receive cross-cutting questions as Callables, so none of them holds the Arena:
   - the clock (`get_elapsed_time`);
   - blockers (`travel_block_reason`, `interaction_block_reason`, `_summon_block_reason`, `sealed_portal_caption`);
@@ -284,6 +288,7 @@ Removal paths (distance cleanup, cap replacement, crowd thinning, travel clean-u
   1. Add an `AreaDefinition` in `data/areas/` and its visual scene in `scenes/areas/`.
   2. Register it with the `AreaController`.
   3. Bind area-specific rules as an encounter with `area_id = &"<id>"`, never as Arena code.
+  4. For a bounded room, author the scene around the local origin and let its script check its stored colliders and markers in `validate_area()`, as `cistern_area.gd` does.
 - **New encounter**
   1. Write a script that `extends RunEncounter` (see `scripts/challenges/cistern_challenge.gd`).
   2. Set `area_id`.
@@ -340,6 +345,31 @@ Character Select Play opens `scenes/ui/menus/run_loading.tscn` (`RunLoading`), w
 ## Abomination upright FX depth
 
 `scripts/presentation/abomination_pixel_fx.gd` (`depth_nudge`): the BURROW / EMERGE chips (SINK / RISE) are drawn at natural ground depth: `FRONT_MARGIN` along the camera back vector from the boss ROOT's ground anchor (only `body_root` rises or sinks). The near-capsule clearance (in front of the boss's capsule front support) is kept only for charge PUFF / STOMP. Trade-off: the emerging body may honestly hide chips, instead of the chips being painted over an unrelated player standing on the emergence point. Overlapping opaque capsules are not solved with custom shaders, player masks or global priorities. Visibility comes from the FOOTPRINT instead (`scripts/presentation/abomination_pixel_art.gd`): the SINK / RISE canvases are 63 texels wide (3.465 m at the shared 0.055 m texel; pivot on the centre column, bottom row). A 19-texel canvas (1.045 m) would lie wholly inside the 1.1 m capsule and therefore entirely behind the body at natural depth. Every one of the five frames draws a low sand ridge around the emergence perimeter and coarse rim chips 1.21-1.65 m beside the root on both sides, outside the body silhouette; the central funnel / crack art sits on the centre column (`BURST_SHIFT`). Palette, texel size, frame timings, budgets, caps and the single atlas build are shared with every other atlas kind (PUFF, STOMP, SLAB, FRAGMENT); `abomination_pixel_fx.gd` sizes each quad from its atlas rect / pivot. Tests: `tests/regression/abomination_emerge_layering.gd` is a GPU geometry regression (REAL RENDERER REQUIRED; headless prints UNSUPPORTED and exits 1) and `tests/visual/abomination_emerge_layering_visual.gd` proves mask-independent rim visibility plus player-over-rim overlap.
+
+## Editable Sunken Cistern
+
+`scenes/areas/cistern_area.tscn` is a stored, editor-authored scene: every mesh, collider, light and material is a saved node or resource, and `scripts/areas/cistern_area.gd` builds nothing. The artist workflow is in the README section *Edit the Sunken Cistern*.
+
+**Local origin, one world binding.** The scene is authored around its local origin: the room centre is (0, 0, 0) and the walkable floor is local y 0. `bind_area()` moves the root ONCE (before tree entry) to `area_origin(definition)` = (bounds centre X, `floor_y`, bounds centre Z), world (0, 0, -2400) for `data/areas/cistern.tres` (bounds `Rect2(-48, -2436, 96, 72)`, portal (0, 0, -2426), arrival (0, 0, -2394)). A second bind never moves it again. Opened on its own (editor, F6, test sandbox) it stays at the origin and needs neither a Player nor an autoload.
+
+**Scene groups.**
+
+| Group | Contents | Contract |
+|---|---|---|
+| `Lighting` | `CisternEnvironment` (external `cistern_environment.tres`), `CisternLight` (directional, no shadows), `RiftGlow`, four lamp lights | cosmetic |
+| `Art` | `Floor` (96 x 72 plane, `cistern_stone_floor.tres`: `stone_floor.png`, UV (24, 18, 1) = one tile per 4 m, nearest-with-mipmaps, roughness 0.9), `Walls` (four `cistern_wall.tscn` unit blocks; the instance scale is the visible size: north 4 m, south 0.6 m lip, east / west 2.4 m), `Columns` (ten instances at x +-40, every 12 m from z -26, every third a `cistern_column_stump.tscn`), `Water` (group `cistern_water`), `ReturnStairs` (`cistern_stairs.tscn` at the portal; the rift parts are in group `cistern_rift_glow`), `Lamps` | cosmetic: never collides, never validated for refusal |
+| `Physics` | `Floor` (StaticBody3D, BoxShape3D 104 x 0.4 x 80 centred at y -0.2) and `Walls/{North,South,West,East}Wall` (2 m thick, 4 m tall boxes whose inner faces lie on x +-48 / z +-36) | physical, world layer 1, coupled to the AreaDefinition |
+| `Markers` | `PortalMarker` (0, 0, -26), `ArrivalMarker` (0, 0, 6): Marker3D guides with coloured footprints | coupled to `portal_point` / `arrival_point`; hidden at runtime, because the ONE portal node belongs to the `AreaController` |
+
+**Physical vs cosmetic.** `validate_area(definition)` / `layout_problems(definition)` compare the STORED physics with the definition that is actually being loaded, before the old area is touched; nothing is clamped or corrected. A refusal names the first mismatches: an unbounded or missing definition; a missing, rotated or scaled contract collider; not exactly one enabled BoxShape3D per contract body; a body off world layer 1; inner wall faces not on the bounds (relative to the local origin); a wall that does not span its room side, is thinner than 1 m, does not reach the floor or is lower than 2 m; a floor collider whose top is not local y 0 or that does not reach 2 m beyond the bounds; any other collision object anywhere in the scene (including collision inside an imported model, a second floor, CSG with collision or a GridMap on a collision layer); portal / arrival markers that do not match the definition. Moving `Art`, `Lighting` or materials is never refused. Changing the room size or portal therefore means editing the `Physics` boxes, the `Markers` AND `data/areas/cistern.tres` together; spawn bounds, arrival clamping and the trial follow the definition.
+
+**Editor warnings.** The script is `@tool`. In the editor it only reads: `_get_configuration_warnings()` lists every physical mismatch against `area_definition_path` (default `res://data/areas/cistern.tres`) with the coupled-change explanation, a moved root, and cosmetic hints (visible floor off y 0, return stairs away from the portal marker). A 0.5 s read-only poll of `layout_signature()` refreshes the warning icon; it never assigns materials, moves nodes, hides markers, writes files or marks the scene dirty, and it names no autoload.
+
+**Animation.** At runtime `_ready()` gives every node in `cistern_water` (albedo alpha) and `cistern_rift_glow` (emission energy) a duplicate of its OWN authored material that belongs to this scene instance (one copy per authored material and instance). The value = authored value + amplitude x sin(clock x speed) with the root exports `water_alpha_amplitude` 0.08, `water_shimmer_speed` 1.7, `rift_glow_amplitude` 0.5, `rift_glow_speed` 2.3; the authored alpha 0.5 and energy 1.6 are the centres. The clock advances in `_process` (PAUSABLE, inherited from the arena). Shared material resources and other instances are never changed; unanimated surfaces keep their shared, Inspector-visible resources.
+
+**Default art fidelity.** `stone_floor.png` is the original generated 32 x 32 RGB stone tile, extracted losslessly; its import keeps it lossless (`compress/mode=0`, `detect_3d/compress_to=0`) and without mipmaps, like the original `ImageTexture`. Every default position, size, colour, light and environment value equals the previous code-built room. The return sign's text "RETURN TO THE DUNES" is a scene text and therefore a catalog message (English unchanged; German and Polish translated).
+
+**Tests.** `tests/regression/cistern_authoring.gd` (stored scene, texture, fidelity, binding, refusal, warnings, instances, pause, physics, artist save / reload, real travel, rollback, gameplay freeze) and `tests/visual/cistern_authoring_visual.gd` (real camera captures at 1280x720 and 640x480); see [`tests/README.md`](../tests/README.md).
 
 ## Versioned documents
 

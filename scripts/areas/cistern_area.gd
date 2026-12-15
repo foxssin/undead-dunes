@@ -1,333 +1,598 @@
+@tool
 extends "res://scripts/areas/area_visual.gd"
 
 # ---------------------------------------------------------------------------
-# THE SUNKEN CISTERN: the first underground area, visual scene
-# scenes/areas/cistern_area.tscn. Everything is code-built placeholder art
-# (boxes, cylinders, planes, one small generated stone texture); no external
-# assets, and the user's desert texture/portraits stay untouched.
+# THE SUNKEN CISTERN: the stored, editor-authored area visual scene
+# scenes/areas/cistern_area.tscn. Nothing is built in code: every mesh,
+# collider, light and material is a saved node or resource that an artist
+# opens, edits and saves in the Godot editor like any other scene.
 #
-# GEOMETRY COMES FROM THE AreaDefinition (single source of truth)
-# The room is built from area.bounds (data/areas/cistern.tres: 96 x 72 m on
-# the X/Z plane, centred far away from the desert origin so hidden surface
-# objects can never overlap it). The SAME rect is what the SpawnDirector,
-# BossDirector, AreaController and arena use to keep actors inside, so the
-# walls and the placement rules can never disagree.
+# LOCAL ORIGIN AUTHORING, ONE WORLD BINDING
+# The scene is authored around its LOCAL ORIGIN: the room centre is (0, 0, 0)
+# and the walkable floor surface is local y = 0. At runtime the
+# AreaController calls bind_area() once, before the scene enters the tree;
+# this script then moves the root ONCE to area_origin(definition) = (bounds
+# centre X, floor_y, bounds centre Z), which is world (0, 0, -2400) for
+# data/areas/cistern.tres. Opened on its own (editor, F6, a test sandbox) the
+# room stays at the origin and needs no Player and no autoload.
 #
-# WHAT IS WALKABLE / SOLID (world collision layer 1, like the desert tiles)
-#   Floor      one StaticBody3D box covering the room plus the wall footprint
-#              (top surface exactly at area.floor_y).
-#   Walls      four StaticBody3D boxes, 2 m thick, WALL_COLLISION_HEIGHT tall,
-#              whose INNER faces lie exactly on the rect edges. Player and
-#              enemies (mask includes layer 1) cannot leave the room; bullets
-#              (ray mask 1 | 4) stop at them.
-# The VISIBLE wall heights differ from the collision: the south wall (between
-# the tilted camera and the player) is only a low lip so it never hides the
-# player, east/west are medium, the north wall is tall.
+# SCENE GROUPS
+#   Lighting  CisternEnvironment (WorldEnvironment with the external
+#             cistern_environment.tres), CisternLight, RiftGlow and the four
+#             lamp lights
+#   Art       COSMETIC ONLY, no collision: Floor (96 x 72 plane, external
+#             cistern_stone_floor.tres with stone_floor.png and its UV scale),
+#             Walls (cistern_wall.tscn instances, scale = visible size),
+#             Columns (cistern_column.tscn / cistern_column_stump.tscn
+#             instances), Water, ReturnStairs (cistern_stairs.tscn), Lamps
+#   Physics   the walkable / solid contract on world collision layer 1:
+#             Physics/Floor and Physics/Walls/{North,South,West,East}Wall,
+#             one enabled BoxShape3D each
+#   Markers   PortalMarker and ArrivalMarker: where the AreaController puts
+#             the ONE return portal and the arriving player. Editor guides;
+#             hidden at runtime because the real portal node belongs to the
+#             AreaController
 #
-# COSMETIC ONLY (no collision, so AI steering is unaffected)
-# Columns, shallow water pools and channels, rubble, the return stairs and the
-# glowing rift, lamps. The ONE return portal node itself is owned by the
-# AreaController (scripts/areas/quicksand_portal.gd), placed at
-# area.portal_point at the foot of these stairs.
+# PHYSICAL CONTRACT (validate_area / layout_problems)
+# Physics and Markers are coupled to the AreaDefinition and are checked
+# against the definition that is actually being loaded BEFORE the controller
+# touches the current area. Any mismatch refuses the scene, so travel rolls
+# back with the old area, player, music and models untouched. Nothing is
+# clamped or corrected silently:
+#   - the AreaDefinition is bounded
+#   - the inner wall faces lie exactly on the bounds, relative to the local
+#     origin (+-48 / +-36 for the shipped 96 x 72 room); each wall spans the
+#     room side, is at least MIN_WALL_THICKNESS thick, reaches the floor and
+#     is at least MIN_WALL_HEIGHT tall
+#   - Physics/Floor has its top at local y 0 and reaches FLOOR_MARGIN under
+#     the walls
+#   - colliders are neither rotated nor scaled (resize the BoxShape3D)
+#   - no other collision object exists anywhere in the scene (one floor, four
+#     walls; cosmetic Art never adds physics)
+#   - PortalMarker / ArrivalMarker match portal_point / arrival_point
+# Art, Lighting and materials are free cosmetic edits and are never checked
+# for refusal. In the editor the same checks (plus cosmetic hints) appear as
+# configuration warnings on the CisternArea root.
 #
-# LIGHT
-# A WorldEnvironment (dark blue background, teal ambient light, light fog), a
-# dim cool directional light without shadows and a few teal / warm omni
-# lights. Freed with the scene, so the surface gets its old look back.
+# EDITOR WARNINGS AGAINST THE AUTHORED DEFINITION
+# The warnings compare the room with the AreaDefinition exactly as it is
+# stored in area_definition_path, reading only its exported fields.
+# AreaDefinition is not a tool script, so none of its methods can run in the
+# editor. The runtime sanitizes a loaded definition (finite numbers, a minimum
+# room size, portal and arrival on the floor inside the walls); an authored
+# value that this would change is reported as its own warning instead of
+# being corrected here, because the room would then be compared with a
+# different value at runtime.
+#
+# ANIMATION (runtime only, pausable)
+# Nodes in the group WATER_GROUP shimmer (albedo alpha) and nodes in
+# RIFT_GROUP breathe (emission energy). At _ready each animated surface gets
+# a duplicate of ITS authored material that belongs to this scene instance
+# only. The copy carries every authored value of its source (albedo colour,
+# emission colour / energy / texture, ...), and the authored water colour and
+# rift energy are cached: each frame writes the cached RGB with the moving
+# alpha, and the cached energy plus the glow. The shared material resources
+# and other scene instances are never changed, and the inspector values are
+# the centre of the animation. The clock advances in _process, which
+# inherits the arena's PAUSABLE mode.
+#
+# EDITOR SAFETY
+# In the editor this script only reads the scene: it never duplicates or
+# assigns materials, moves nodes, hides markers or writes files. A cheap
+# poll refreshes the configuration warnings when the physical layout changes.
+# It references no autoload (GameAudio, RunSession, GameProgress ...) and
+# calls no method of a non-tool script.
 # ---------------------------------------------------------------------------
 
-const FLOOR_COLOR := Color(0.24, 0.42, 0.46)
-const FLOOR_LINE_COLOR := Color(0.13, 0.25, 0.29)
-const WALL_COLOR := Color(0.16, 0.26, 0.31)
-const COLUMN_COLOR := Color(0.36, 0.5, 0.52)
-const WATER_COLOR := Color(0.18, 0.62, 0.72, 0.55)
-const STAIR_COLOR := Color(0.55, 0.5, 0.38)
-const RIFT_COLOR := Color(1.0, 0.82, 0.45)
-const LAMP_COLOR := Color(0.35, 0.95, 0.9)
-const WALL_THICKNESS := 2.0
-const WALL_COLLISION_HEIGHT := 4.0
-const TEXTURE_SIZE := 32
-const TEXTURE_HALF := 16
+const WATER_GROUP := &"cistern_water"
+const RIFT_GROUP := &"cistern_rift_glow"
+const MARKERS_PATH := NodePath("Markers")
+const PORTAL_MARKER_PATH := NodePath("Markers/PortalMarker")
+const ARRIVAL_MARKER_PATH := NodePath("Markers/ArrivalMarker")
+const FLOOR_BODY_PATH := NodePath("Physics/Floor")
+const NORTH_WALL_PATH := NodePath("Physics/Walls/NorthWall")
+const SOUTH_WALL_PATH := NodePath("Physics/Walls/SouthWall")
+const WEST_WALL_PATH := NodePath("Physics/Walls/WestWall")
+const EAST_WALL_PATH := NodePath("Physics/Walls/EastWall")
+const ART_FLOOR_PATH := NodePath("Art/Floor")
+const RETURN_STAIRS_PATH := NodePath("Art/ReturnStairs")
+# Collision layer 1 = world (floor, walls, scenery), like the desert tiles.
+const WORLD_LAYER := 1
+# Metres. Authored positions must match the definition this closely.
+const TOLERANCE := 0.01
+const MIN_WALL_THICKNESS := 1.0
+const MIN_WALL_HEIGHT := 2.0
+# The floor collider must reach at least this far beyond the inner faces.
+const FLOOR_MARGIN := 2.0
+# Cosmetic hint only: the return landmark should stand at the portal.
+const STAIRS_HINT_DISTANCE := 0.5
+const WARNING_POLL_SECONDS := 0.5
+# The runtime sanitizer's rules, read as constants (no non-tool code runs):
+# the smallest bounded room and the distance a fixed portal or arrival point
+# keeps from the walls.
+const MIN_ROOM_SIZE := AreaDefinition.MIN_BOUNDED_SIZE
+const POINT_WALL_MARGIN := AreaBounds.DEFAULT_MARGIN
 
-var _water_materials: Array[StandardMaterial3D] = []
-var _rift_material: StandardMaterial3D
+# The AreaDefinition the editor compares this scene with (configuration
+# warnings only; at runtime the definition supplied by bind/validate is used).
+@export_file("*.tres") var area_definition_path: String = "res://data/areas/cistern.tres"
+
+@export_group("Animation")
+# Water: alpha = authored alpha + amplitude * sin(time * speed).
+@export_range(0.0, 1.0, 0.01) var water_alpha_amplitude: float = 0.08
+@export_range(0.0, 10.0, 0.01) var water_shimmer_speed: float = 1.7
+# Rift: energy = authored emission energy + amplitude * sin(time * speed).
+@export_range(0.0, 8.0, 0.01) var rift_glow_amplitude: float = 0.5
+@export_range(0.0, 10.0, 0.01) var rift_glow_speed: float = 2.3
+
+# Diagnostics (validation; never read by gameplay).
+var bind_count: int = 0
+var bound_origin: Vector3 = Vector3.ZERO
+
+var _origin_bound := false
+var _water_materials: Array[BaseMaterial3D] = []
+var _water_base_colors: PackedColorArray = PackedColorArray()
+var _rift_materials: Array[BaseMaterial3D] = []
+var _rift_base_energy: PackedFloat32Array = PackedFloat32Array()
 var _clock: float = 0.0
+var _warning_poll: float = 0.0
+var _layout_signature: String = ""
 
 
 func _ready() -> void:
-	if area == null:
-		# Opened on its own (F6/editor): a default room around the origin.
-		area = AreaDefinition.new()
-		area.bounded = true
-		area.bounds = Rect2(-48.0, -36.0, 96.0, 72.0)
-		area.portal_point = Vector3(0.0, 0.0, -26.0)
-		area = area.sanitized()
-	_build_environment()
-	_build_floor_and_walls()
-	_build_water()
-	_build_columns()
-	_build_stairs()
-	_build_lamps()
+	if Engine.is_editor_hint():
+		# Editor: read-only; only the configuration-warning poll runs.
+		set_process(true)
+		return
+	var markers := get_node_or_null(MARKERS_PATH) as Node3D
+	if markers != null:
+		markers.visible = false
+	_prepare_animated_materials()
+	set_process(not _water_materials.is_empty() or not _rift_materials.is_empty())
 
 
 func _process(delta: float) -> void:
-	# Gentle water shimmer and a breathing rift glow. Pausable: freezes with
-	# menus and the travel fade like every other visual.
+	if Engine.is_editor_hint():
+		_poll_editor_warnings(delta)
+		return
 	_clock += delta
-	var shimmer := 0.5 + 0.08 * sin(_clock * 1.7)
-	for material in _water_materials:
-		material.albedo_color.a = shimmer
-	if _rift_material != null:
-		_rift_material.emission_energy_multiplier = 1.6 + 0.5 * sin(_clock * 2.3)
+	_apply_animation()
 
 
-# ------------------------------------------------------------------ builders --
+# ------------------------------------------------------------- binding --
 
-func _build_environment() -> void:
-	var environment := Environment.new()
-	environment.background_mode = Environment.BG_COLOR
-	environment.background_color = Color(0.02, 0.04, 0.06)
-	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color(0.3, 0.52, 0.58)
-	environment.ambient_light_energy = 0.75
-	environment.fog_enabled = true
-	environment.fog_light_color = Color(0.08, 0.16, 0.2)
-	environment.fog_density = 0.008
-	var world := WorldEnvironment.new()
-	world.name = "CisternEnvironment"
-	world.environment = environment
-	add_child(world)
-	var light := DirectionalLight3D.new()
-	light.name = "CisternLight"
-	light.light_color = Color(0.6, 0.85, 0.95)
-	light.light_energy = 0.45
-	light.shadow_enabled = false
-	light.rotation = Vector3(deg_to_rad(-60.0), deg_to_rad(25.0), 0.0)
-	add_child(light)
+static func area_origin(definition: AreaDefinition) -> Vector3:
+	# The world point that corresponds to the scene's local origin.
+	var center := definition.bounds.get_center()
+	return Vector3(center.x, definition.floor_y, center.y)
 
 
-func _build_floor_and_walls() -> void:
-	var rect := area.bounds
-	var floor_y := area.floor_y
-	var center := Vector3(rect.get_center().x, floor_y, rect.get_center().y)
-	# Floor collision: covers the room AND the wall footprint.
-	var floor_body := StaticBody3D.new()
-	floor_body.name = "CisternFloor"
-	add_child(floor_body)
-	floor_body.position = center + Vector3(0.0, -0.2, 0.0)
-	var floor_shape := CollisionShape3D.new()
-	var floor_box := BoxShape3D.new()
-	floor_box.size = Vector3(rect.size.x + WALL_THICKNESS * 4.0, 0.4, rect.size.y + WALL_THICKNESS * 4.0)
-	floor_shape.shape = floor_box
-	floor_body.add_child(floor_shape)
-	# Visible stone floor: a tiled, generated texture (nearest filtering for
-	# the retro look), one tile per 4 m.
-	var floor_mesh := MeshInstance3D.new()
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(rect.size.x, rect.size.y)
-	floor_mesh.mesh = plane
-	var floor_material := StandardMaterial3D.new()
-	floor_material.albedo_texture = _make_stone_texture()
-	floor_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
-	floor_material.uv1_scale = Vector3(rect.size.x / 4.0, rect.size.y / 4.0, 1.0)
-	floor_material.roughness = 0.9
-	floor_mesh.material_override = floor_material
-	floor_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	floor_mesh.position = Vector3(0.0, 0.2, 0.0)
-	floor_body.add_child(floor_mesh)
-	# Walls: [centre offset, size of the collision box, visible height].
-	var half_x := rect.size.x * 0.5
-	var half_z := rect.size.y * 0.5
-	var t := WALL_THICKNESS
-	var walls := [
-		["NorthWall", Vector3(0.0, 0.0, -half_z - t * 0.5), Vector3(rect.size.x + t * 2.0, WALL_COLLISION_HEIGHT, t), 4.0],
-		["SouthWall", Vector3(0.0, 0.0, half_z + t * 0.5), Vector3(rect.size.x + t * 2.0, WALL_COLLISION_HEIGHT, t), 0.6],
-		["WestWall", Vector3(-half_x - t * 0.5, 0.0, 0.0), Vector3(t, WALL_COLLISION_HEIGHT, rect.size.y), 2.4],
-		["EastWall", Vector3(half_x + t * 0.5, 0.0, 0.0), Vector3(t, WALL_COLLISION_HEIGHT, rect.size.y), 2.4],
-	]
-	var wall_material := _flat_material(WALL_COLOR, false)
-	for entry in walls:
-		var body := StaticBody3D.new()
-		body.name = String(entry[0])
-		add_child(body)
-		var size: Vector3 = entry[2]
-		body.position = center + (entry[1] as Vector3) + Vector3(0.0, size.y * 0.5, 0.0)
-		var shape := CollisionShape3D.new()
-		var box := BoxShape3D.new()
-		box.size = size
-		shape.shape = box
-		body.add_child(shape)
-		var visible_height := float(entry[3])
-		var wall_mesh := MeshInstance3D.new()
-		var visual := BoxMesh.new()
-		visual.size = Vector3(size.x, visible_height, size.z)
-		wall_mesh.mesh = visual
-		wall_mesh.material_override = wall_material
-		wall_mesh.position = Vector3(0.0, visible_height * 0.5 - size.y * 0.5, 0.0)
-		body.add_child(wall_mesh)
+func _on_bound() -> void:
+	bind_count += 1
+	if area == null:
+		return
+	if _origin_bound:
+		push_warning("CisternArea: bind_area() called again; the world origin stays at %s." % bound_origin)
+		return
+	_origin_bound = true
+	bound_origin = area_origin(area)
+	transform = Transform3D(Basis.IDENTITY, bound_origin)
 
 
-func _build_water() -> void:
-	# Shallow, purely cosmetic pools and a long channel (no collision, no
-	# slowdown): the "cistern" read from the top-down camera.
-	var rect := area.bounds
-	var center := Vector3(rect.get_center().x, area.floor_y, rect.get_center().y)
-	var pools := [
-		[Vector3(-22.0, 0.0, -12.0), Vector2(14.0, 9.0)],
-		[Vector3(23.0, 0.0, 10.0), Vector2(12.0, 10.0)],
-		[Vector3(-18.0, 0.0, 18.0), Vector2(9.0, 6.0)],
-		[Vector3(0.0, 0.0, 2.0), Vector2(4.0, rect.size.y * 0.55)],
-	]
-	for pool in pools:
-		var material := _flat_material(WATER_COLOR, true)
-		# Ground overlays draw before transparent billboard characters.
-		# Keep normal depth testing so walls still occlude the water.
-		material.render_priority = -10
-		material.emission_enabled = true
-		material.emission = Color(0.1, 0.4, 0.45)
-		material.emission_energy_multiplier = 0.4
-		_water_materials.append(material)
-		var water := MeshInstance3D.new()
-		var plane := PlaneMesh.new()
-		plane.size = pool[1]
-		water.mesh = plane
-		water.material_override = material
-		water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(water)
-		water.position = center + (pool[0] as Vector3) + Vector3(0.0, 0.03, 0.0)
+func is_origin_bound() -> bool:
+	return _origin_bound
 
 
-func _build_columns() -> void:
-	# Two colonnades along the long sides plus broken stumps (cosmetic).
-	var rect := area.bounds
-	var center := Vector3(rect.get_center().x, area.floor_y, rect.get_center().y)
-	var material := _flat_material(COLUMN_COLOR, false)
-	var column_mesh := CylinderMesh.new()
-	column_mesh.top_radius = 0.8
-	column_mesh.bottom_radius = 0.95
-	column_mesh.height = 3.2
-	var stump_mesh := CylinderMesh.new()
-	stump_mesh.top_radius = 0.7
-	stump_mesh.bottom_radius = 0.95
-	stump_mesh.height = 1.1
-	var x_offset := rect.size.x * 0.5 - 8.0
-	var z := -rect.size.y * 0.5 + 10.0
-	var index := 0
-	while z < rect.size.y * 0.5 - 6.0:
-		for side in [-1.0, 1.0]:
-			var column := MeshInstance3D.new()
-			# Every third column is broken: a short stump.
-			var broken := index % 3 == 2
-			column.mesh = stump_mesh if broken else column_mesh
-			column.material_override = material
-			add_child(column)
-			var height := 1.1 if broken else 3.2
-			column.position = center + Vector3(x_offset * float(side), height * 0.5, z)
-			index += 1
-		z += 12.0
+# ---------------------------------------------------------- validation --
+
+func validate_area(definition: AreaDefinition) -> String:
+	# AreaController hook, called BEFORE bind_area() while the scene is still
+	# outside the tree. "" = compatible; otherwise the developer-facing reason.
+	return "; ".join(layout_problems(definition))
 
 
-func _build_stairs() -> void:
-	# The clear RETURN landmark: stone steps rising towards the north wall
-	# behind the portal point, a glowing rift arch and a floating sign.
-	var origin := area.portal_point
-	var stair_material := _flat_material(STAIR_COLOR, false)
-	for step in range(5):
-		var mesh_instance := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = Vector3(7.0 - float(step) * 0.6, 0.35 * float(step + 1), 1.2)
-		mesh_instance.mesh = box
-		mesh_instance.material_override = stair_material
-		add_child(mesh_instance)
-		mesh_instance.position = origin + Vector3(0.0, box.size.y * 0.5, -2.6 - 1.2 * float(step))
-	_rift_material = StandardMaterial3D.new()
-	_rift_material.albedo_color = RIFT_COLOR
-	_rift_material.emission_enabled = true
-	_rift_material.emission = RIFT_COLOR
-	_rift_material.emission_energy_multiplier = 1.8
-	for side in [-1.0, 1.0]:
-		var pillar := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = Vector3(0.5, 4.2, 0.5)
-		pillar.mesh = box
-		pillar.material_override = _rift_material
-		add_child(pillar)
-		pillar.position = origin + Vector3(2.6 * float(side), 2.1, -8.4)
-	var lintel := MeshInstance3D.new()
-	var top := BoxMesh.new()
-	top.size = Vector3(5.7, 0.5, 0.5)
-	lintel.mesh = top
-	lintel.material_override = _rift_material
-	add_child(lintel)
-	lintel.position = origin + Vector3(0.0, 4.4, -8.4)
-	var glow := OmniLight3D.new()
-	glow.light_color = RIFT_COLOR
-	glow.light_energy = 2.2
-	glow.omni_range = 11.0
-	add_child(glow)
-	glow.position = origin + Vector3(0.0, 2.5, -4.0)
-	var sign_label := Label3D.new()
-	sign_label.name = "ReturnSign"
-	sign_label.text = "RETURN TO THE DUNES"
-	sign_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	sign_label.font_size = 72
-	sign_label.outline_size = 14
-	sign_label.modulate = RIFT_COLOR
-	sign_label.outline_modulate = Color(0.08, 0.05, 0.0)
-	sign_label.pixel_size = 0.012
-	sign_label.no_depth_test = true
-	add_child(sign_label)
-	sign_label.position = origin + Vector3(0.0, 5.6, -6.0)
+func layout_problems(definition: AreaDefinition) -> PackedStringArray:
+	var problems := PackedStringArray()
+	if definition == null:
+		problems.append("no AreaDefinition was supplied")
+		return problems
+	if not definition.bounded or definition.bounds.size.x <= 0.0 or definition.bounds.size.y <= 0.0:
+		problems.append("AreaDefinition '%s' is not a bounded room" % definition.id)
+		return problems
+	var world_origin := area_origin(definition)
+	var room := Rect2(definition.bounds.position - Vector2(world_origin.x, world_origin.z), definition.bounds.size)
+	_check_collision_objects(problems)
+	_check_floor(room, problems)
+	_check_walls(room, problems)
+	_check_markers(definition, world_origin, problems)
+	return problems
 
 
-func _build_lamps() -> void:
-	# A few teal lamps (small glowing cubes with an omni light) for mood.
-	var rect := area.bounds
-	var center := Vector3(rect.get_center().x, area.floor_y, rect.get_center().y)
-	var lamp_material := _flat_material(LAMP_COLOR, false)
-	lamp_material.emission_enabled = true
-	lamp_material.emission = LAMP_COLOR
-	lamp_material.emission_energy_multiplier = 2.0
-	var spots := [Vector3(-30.0, 0.0, -20.0), Vector3(30.0, 0.0, -20.0), Vector3(-30.0, 0.0, 22.0), Vector3(30.0, 0.0, 22.0)]
-	for spot in spots:
-		var lamp := MeshInstance3D.new()
-		var cube := BoxMesh.new()
-		cube.size = Vector3(0.4, 0.4, 0.4)
-		lamp.mesh = cube
-		lamp.material_override = lamp_material
-		add_child(lamp)
-		lamp.position = center + (spot as Vector3) + Vector3(0.0, 2.2, 0.0)
-		var light := OmniLight3D.new()
-		light.light_color = LAMP_COLOR
-		light.light_energy = 1.4
-		light.omni_range = 14.0
-		add_child(light)
-		light.position = lamp.position
+func _check_collision_objects(problems: PackedStringArray) -> void:
+	# Exactly the five contract bodies may collide; anything else (a collider
+	# inside an imported model, a second floor, a CSG or GridMap with
+	# collision) would make the room's physics differ from its definition.
+	var allowed: Array[Node] = []
+	for path: NodePath in [FLOOR_BODY_PATH, NORTH_WALL_PATH, SOUTH_WALL_PATH, WEST_WALL_PATH, EAST_WALL_PATH]:
+		var body := get_node_or_null(path)
+		if body != null:
+			allowed.append(body)
+	var found: Array[Node] = []
+	_collect_colliding(self, found)
+	for node in found:
+		if not allowed.has(node):
+			problems.append("unexpected collision node %s (physics belongs only to Physics/Floor and Physics/Walls; Art stays cosmetic)" % get_path_to(node))
 
 
-# ------------------------------------------------------------------ helpers --
-
-func _make_stone_texture() -> ImageTexture:
-	# A 32 x 32 stone tile: four slabs separated by dark mortar lines, with a
-	# deterministic speckle so repeats do not look perfectly flat.
-	var image := Image.create(TEXTURE_SIZE, TEXTURE_SIZE, false, Image.FORMAT_RGB8)
-	var half := TEXTURE_HALF
-	for y in range(TEXTURE_SIZE):
-		for x in range(TEXTURE_SIZE):
-			var mortar := x % half == 0 or y % half == 0
-			var color := FLOOR_LINE_COLOR if mortar else FLOOR_COLOR
-			if not mortar:
-				var speckle := float((x * 37 + y * 91 + (x * y) % 13) % 17) / 17.0
-				color = color.darkened(0.12 * speckle)
-			image.set_pixel(x, y, color)
-	return ImageTexture.create_from_image(image)
+func _collect_colliding(node: Node, into: Array[Node]) -> void:
+	for child in node.get_children():
+		if child is CollisionObject3D:
+			into.append(child)
+		elif child.is_class("CSGShape3D") and bool(child.get("use_collision")):
+			into.append(child)
+		elif child.is_class("GridMap") and int(child.get("collision_layer")) != 0:
+			into.append(child)
+		_collect_colliding(child, into)
 
 
-static func _flat_material(color: Color, transparent: bool) -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.roughness = 0.85
-	if transparent:
-		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	return material
+func _check_floor(room: Rect2, problems: PackedStringArray) -> void:
+	var box := _collider_box(FLOOR_BODY_PATH, problems)
+	if not box.has_volume():
+		return
+	if absf(box.end.y) > TOLERANCE:
+		problems.append("Physics/Floor top is at local y %.2f; the walkable surface must be local y 0 (AreaDefinition.floor_y)" % box.end.y)
+	var needed := room.grow(FLOOR_MARGIN)
+	if box.position.x > needed.position.x + TOLERANCE or box.end.x < needed.end.x - TOLERANCE \
+			or box.position.z > needed.position.y + TOLERANCE or box.end.z < needed.end.y - TOLERANCE:
+		problems.append("Physics/Floor does not reach %.1f m beyond the room bounds %s (x %.2f..%.2f, z %.2f..%.2f)"
+			% [FLOOR_MARGIN, room, box.position.x, box.end.x, box.position.z, box.end.z])
+
+
+func _check_walls(room: Rect2, problems: PackedStringArray) -> void:
+	var north := _collider_box(NORTH_WALL_PATH, problems)
+	if north.has_volume():
+		_expect_face(NORTH_WALL_PATH, "z", north.end.z, room.position.y, problems)
+		_expect_span(NORTH_WALL_PATH, "x", north.position.x, north.end.x, room.position.x, room.end.x, problems)
+		_expect_wall_body(NORTH_WALL_PATH, north, north.size.z, problems)
+	var south := _collider_box(SOUTH_WALL_PATH, problems)
+	if south.has_volume():
+		_expect_face(SOUTH_WALL_PATH, "z", south.position.z, room.end.y, problems)
+		_expect_span(SOUTH_WALL_PATH, "x", south.position.x, south.end.x, room.position.x, room.end.x, problems)
+		_expect_wall_body(SOUTH_WALL_PATH, south, south.size.z, problems)
+	var west := _collider_box(WEST_WALL_PATH, problems)
+	if west.has_volume():
+		_expect_face(WEST_WALL_PATH, "x", west.end.x, room.position.x, problems)
+		_expect_span(WEST_WALL_PATH, "z", west.position.z, west.end.z, room.position.y, room.end.y, problems)
+		_expect_wall_body(WEST_WALL_PATH, west, west.size.x, problems)
+	var east := _collider_box(EAST_WALL_PATH, problems)
+	if east.has_volume():
+		_expect_face(EAST_WALL_PATH, "x", east.position.x, room.end.x, problems)
+		_expect_span(EAST_WALL_PATH, "z", east.position.z, east.end.z, room.position.y, room.end.y, problems)
+		_expect_wall_body(EAST_WALL_PATH, east, east.size.x, problems)
+
+
+func _expect_face(path: NodePath, axis: String, actual: float, wanted: float, problems: PackedStringArray) -> void:
+	if absf(actual - wanted) > TOLERANCE:
+		problems.append("%s inner face is at local %s %.2f but the AreaDefinition bounds need %.2f" % [path, axis, actual, wanted])
+
+
+func _expect_span(path: NodePath, axis: String, low: float, high: float, wanted_low: float, wanted_high: float,
+		problems: PackedStringArray) -> void:
+	if low > wanted_low + TOLERANCE or high < wanted_high - TOLERANCE:
+		problems.append("%s covers local %s %.2f..%.2f but must span the whole room side %.2f..%.2f" % [path, axis, low, high, wanted_low, wanted_high])
+
+
+func _expect_wall_body(path: NodePath, box: AABB, thickness: float, problems: PackedStringArray) -> void:
+	if thickness < MIN_WALL_THICKNESS - TOLERANCE:
+		problems.append("%s is %.2f m thick; walls need at least %.1f m" % [path, thickness, MIN_WALL_THICKNESS])
+	if box.position.y > TOLERANCE or box.end.y < MIN_WALL_HEIGHT - TOLERANCE:
+		problems.append("%s collision spans local y %.2f..%.2f; it must reach the floor (y 0) and be at least %.1f m tall"
+			% [path, box.position.y, box.end.y, MIN_WALL_HEIGHT])
+
+
+func _check_markers(definition: AreaDefinition, world_origin: Vector3, problems: PackedStringArray) -> void:
+	if not definition.portal_fixed:
+		problems.append("AreaDefinition '%s' has no fixed portal; this room places its return portal at Markers/PortalMarker" % definition.id)
+	else:
+		_expect_marker(PORTAL_MARKER_PATH, definition.portal_point - world_origin, "portal_point", problems)
+	if not definition.has_arrival_point:
+		problems.append("AreaDefinition '%s' has no arrival point; this room places arrivals at Markers/ArrivalMarker" % definition.id)
+	else:
+		_expect_marker(ARRIVAL_MARKER_PATH, definition.arrival_point - world_origin, "arrival_point", problems)
+
+
+func _expect_marker(path: NodePath, wanted: Vector3, field: String, problems: PackedStringArray) -> void:
+	var marker := get_node_or_null(path) as Node3D
+	if marker == null:
+		problems.append("missing marker %s" % path)
+		return
+	var at := _transform_in_room(marker).origin
+	if absf(at.x - wanted.x) > TOLERANCE or absf(at.y - wanted.y) > TOLERANCE or absf(at.z - wanted.z) > TOLERANCE:
+		problems.append("%s is at local %s but AreaDefinition.%s is local %s" % [path, at, field, wanted])
+
+
+func _collider_box(path: NodePath, problems: PackedStringArray) -> AABB:
+	# The body's single box in root-local coordinates; an empty AABB (and a
+	# problem) when the body does not follow the contract.
+	var body := get_node_or_null(path) as StaticBody3D
+	if body == null:
+		problems.append("missing StaticBody3D %s" % path)
+		return AABB()
+	if (body.collision_layer & WORLD_LAYER) == 0:
+		problems.append("%s is not on world collision layer 1" % path)
+	var shapes: Array[CollisionShape3D] = []
+	var other_shapes := 0
+	for child in body.get_children():
+		if child is CollisionShape3D:
+			shapes.append(child as CollisionShape3D)
+		elif child is CollisionPolygon3D:
+			other_shapes += 1
+	if shapes.size() != 1 or other_shapes > 0:
+		problems.append("%s needs exactly one CollisionShape3D (found %d shapes, %d polygons)" % [path, shapes.size(), other_shapes])
+		return AABB()
+	var shape_node := shapes[0]
+	var box_shape := shape_node.shape as BoxShape3D
+	if box_shape == null or shape_node.disabled:
+		problems.append("%s needs one enabled BoxShape3D" % path)
+		return AABB()
+	var placed := _transform_in_room(shape_node)
+	if not placed.basis.is_equal_approx(Basis.IDENTITY):
+		problems.append("%s must not be rotated or scaled (resize its BoxShape3D instead)" % path)
+		return AABB()
+	return AABB(placed.origin - box_shape.size * 0.5, box_shape.size)
+
+
+func _transform_in_room(node: Node3D) -> Transform3D:
+	# The node's transform relative to this root, valid outside the tree.
+	var result := node.transform
+	var parent := node.get_parent()
+	while parent != null and parent != self:
+		var parent_3d := parent as Node3D
+		if parent_3d != null:
+			result = parent_3d.transform * result
+		parent = parent.get_parent()
+	return result
+
+
+# ------------------------------------------------------ editor warnings --
+
+func _get_configuration_warnings() -> PackedStringArray:
+	var warnings := PackedStringArray()
+	var definition := _reference_definition()
+	if definition == null:
+		warnings.append("Cannot load area_definition_path '%s', so the physical layout cannot be compared with its AreaDefinition." % area_definition_path)
+	else:
+		warnings.append_array(definition_warnings(definition))
+	if not transform.is_equal_approx(Transform3D.IDENTITY):
+		warnings.append("Keep the CisternArea root at the origin without rotation or scale: at runtime it is placed at the AreaDefinition world centre. Move child nodes instead.")
+	warnings.append_array(_cosmetic_hints())
+	return warnings
+
+
+func _cosmetic_hints() -> PackedStringArray:
+	# Cosmetic only: these never refuse the room.
+	var hints := PackedStringArray()
+	var floor_art := get_node_or_null(ART_FLOOR_PATH) as Node3D
+	if floor_art != null and absf(_transform_in_room(floor_art).origin.y) > TOLERANCE:
+		hints.append("Art/Floor is not at local y 0, so the visible floor no longer matches the walkable surface (cosmetic).")
+	var stairs := get_node_or_null(RETURN_STAIRS_PATH) as Node3D
+	var marker := get_node_or_null(PORTAL_MARKER_PATH) as Node3D
+	if stairs != null and marker != null:
+		var stairs_at := _transform_in_room(stairs).origin
+		var marker_at := _transform_in_room(marker).origin
+		if Vector2(stairs_at.x - marker_at.x, stairs_at.z - marker_at.z).length() > STAIRS_HINT_DISTANCE:
+			hints.append("Art/ReturnStairs no longer stands at Markers/PortalMarker; the return landmark will not frame the portal (cosmetic).")
+	return hints
+
+
+func definition_warnings(definition: AreaDefinition) -> PackedStringArray:
+	# Configuration warnings for the AUTHORED definition: first every value the
+	# runtime would correct, then every physical mismatch between this room and
+	# the authored values. Reads exported fields only (editor safe).
+	var warnings := PackedStringArray()
+	for problem in authoring_problems(definition):
+		warnings.append(("AREA DEFINITION %s: %s. The game corrects this value when it loads the definition, so the room "
+			+ "would be compared with a different value and may be refused; fix the AreaDefinition, and move the Physics "
+			+ "colliders and Markers with it.") % [area_definition_path, problem])
+	if definition != null and not _authored_numbers_finite(definition):
+		return warnings
+	for problem in layout_problems(definition):
+		warnings.append(("PHYSICAL LAYOUT does not match %s: %s. The game refuses this room and travel rolls back. "
+			+ "Physics colliders, Markers and the AreaDefinition (bounds, floor_y, portal_point, arrival_point) "
+			+ "must be changed together; Art, Lighting and materials are free to edit.") % [area_definition_path, problem])
+	return warnings
+
+
+func authoring_problems(definition: AreaDefinition) -> PackedStringArray:
+	# Authored values the runtime sanitizer would change, reported as they are
+	# stored (never clamped here). Exported fields and constants only.
+	var problems := PackedStringArray()
+	if definition == null:
+		return problems
+	if not is_finite(definition.floor_y):
+		problems.append("floor_y %s is not a finite number" % definition.floor_y)
+	var rect := definition.bounds
+	if not _rect_finite(rect):
+		problems.append("bounds %s are not finite numbers" % rect)
+		return problems
+	if definition.bounded and rect.size.x > 0.0 and rect.size.y > 0.0 \
+			and (rect.size.x < MIN_ROOM_SIZE - TOLERANCE or rect.size.y < MIN_ROOM_SIZE - TOLERANCE):
+		problems.append("bounds %s are smaller than the minimum room of %.0f x %.0f m" % [rect, MIN_ROOM_SIZE, MIN_ROOM_SIZE])
+	if definition.portal_fixed:
+		_expect_authored_point(definition, definition.portal_point, "portal_point", problems)
+	if definition.has_arrival_point:
+		_expect_authored_point(definition, definition.arrival_point, "arrival_point", problems)
+	return problems
+
+
+func _expect_authored_point(definition: AreaDefinition, point: Vector3, field: String, problems: PackedStringArray) -> void:
+	if not point.is_finite():
+		problems.append("%s %s is not finite" % [field, point])
+		return
+	if is_finite(definition.floor_y) and absf(point.y - definition.floor_y) > TOLERANCE:
+		problems.append("%s %s is not on floor_y %.2f" % [field, point, definition.floor_y])
+	var rect := definition.bounds
+	if not definition.bounded or rect.size.x < POINT_WALL_MARGIN * 2.0 or rect.size.y < POINT_WALL_MARGIN * 2.0:
+		return
+	var inner := rect.grow(-POINT_WALL_MARGIN)
+	if point.x < inner.position.x - TOLERANCE or point.x > inner.end.x + TOLERANCE \
+			or point.z < inner.position.y - TOLERANCE or point.z > inner.end.y + TOLERANCE:
+		problems.append("%s %s is not at least %.1f m inside the bounds %s" % [field, point, POINT_WALL_MARGIN, rect])
+
+
+func _authored_numbers_finite(definition: AreaDefinition) -> bool:
+	# The physical comparison is meaningless with NaN / INF values; those are
+	# already reported by authoring_problems().
+	if not is_finite(definition.floor_y) or not _rect_finite(definition.bounds):
+		return false
+	if definition.portal_fixed and not definition.portal_point.is_finite():
+		return false
+	return not (definition.has_arrival_point and not definition.arrival_point.is_finite())
+
+
+func _rect_finite(rect: Rect2) -> bool:
+	return is_finite(rect.position.x) and is_finite(rect.position.y) and is_finite(rect.size.x) and is_finite(rect.size.y)
+
+
+func _reference_definition() -> AreaDefinition:
+	# The authored resource itself, never a runtime copy: its methods are not
+	# available in the editor, and the warnings must show authored values.
+	if area_definition_path.is_empty() or not ResourceLoader.exists(area_definition_path):
+		return null
+	return ResourceLoader.load(area_definition_path) as AreaDefinition
+
+
+func _poll_editor_warnings(delta: float) -> void:
+	# Read-only: refreshes the warning icon when the physical layout changed.
+	_warning_poll += delta
+	if _warning_poll < WARNING_POLL_SECONDS:
+		return
+	_warning_poll = 0.0
+	var signature := layout_signature()
+	if signature != _layout_signature:
+		_layout_signature = signature
+		update_configuration_warnings()
+
+
+func layout_signature() -> String:
+	# A cheap fingerprint of everything the physical checks read.
+	var parts := PackedStringArray([str(transform)])
+	var found: Array[Node] = []
+	_collect_colliding(self, found)
+	parts.append(str(found.size()))
+	for path: NodePath in [FLOOR_BODY_PATH, NORTH_WALL_PATH, SOUTH_WALL_PATH, WEST_WALL_PATH, EAST_WALL_PATH,
+			PORTAL_MARKER_PATH, ARRIVAL_MARKER_PATH, ART_FLOOR_PATH, RETURN_STAIRS_PATH]:
+		var node := get_node_or_null(path) as Node3D
+		if node == null:
+			parts.append("%s:-" % path)
+			continue
+		parts.append("%s:%s" % [path, _transform_in_room(node)])
+		for child in node.get_children():
+			var shape_node := child as CollisionShape3D
+			if shape_node != null:
+				var box_shape := shape_node.shape as BoxShape3D
+				parts.append("%s:%s:%s" % [shape_node.transform, box_shape.size if box_shape != null else Vector3.ZERO, shape_node.disabled])
+	return "|".join(parts)
+
+
+# ----------------------------------------------------------- animation --
+
+func _prepare_animated_materials() -> void:
+	# Runtime only. One duplicate per authored material and scene instance.
+	var copies: Dictionary = {}
+	var water_nodes: Array[GeometryInstance3D] = []
+	_collect_group(self, WATER_GROUP, water_nodes)
+	for node in water_nodes:
+		for material in _instance_materials(node, copies):
+			if not _water_materials.has(material):
+				_water_materials.append(material)
+				_water_base_colors.append(material.albedo_color)
+	var rift_nodes: Array[GeometryInstance3D] = []
+	_collect_group(self, RIFT_GROUP, rift_nodes)
+	for node in rift_nodes:
+		for material in _instance_materials(node, copies):
+			if not _rift_materials.has(material):
+				_rift_materials.append(material)
+				_rift_base_energy.append(material.emission_energy_multiplier)
+
+
+func _collect_group(node: Node, group: StringName, into: Array[GeometryInstance3D]) -> void:
+	# A grouped node animates itself, or (a grouped prefab root) its meshes.
+	for child in node.get_children():
+		if child.is_in_group(group):
+			_collect_geometry(child, into)
+		else:
+			_collect_group(child, group, into)
+
+
+func _collect_geometry(node: Node, into: Array[GeometryInstance3D]) -> void:
+	if node is GeometryInstance3D:
+		into.append(node as GeometryInstance3D)
+	for child in node.get_children():
+		_collect_geometry(child, into)
+
+
+func _instance_materials(node: GeometryInstance3D, copies: Dictionary) -> Array[BaseMaterial3D]:
+	var result: Array[BaseMaterial3D] = []
+	if node.material_override != null:
+		var override_copy := _instance_copy(node.material_override, copies)
+		if override_copy != null:
+			node.material_override = override_copy
+			result.append(override_copy)
+		return result
+	var mesh_node := node as MeshInstance3D
+	if mesh_node == null or mesh_node.mesh == null:
+		return result
+	for surface in range(mesh_node.mesh.get_surface_count()):
+		var surface_copy := _instance_copy(mesh_node.get_active_material(surface), copies)
+		if surface_copy != null:
+			mesh_node.set_surface_override_material(surface, surface_copy)
+			result.append(surface_copy)
+	return result
+
+
+func _instance_copy(source: Material, copies: Dictionary) -> BaseMaterial3D:
+	var authored := source as BaseMaterial3D
+	if authored == null:
+		return null
+	if copies.has(authored):
+		return copies[authored] as BaseMaterial3D
+	var copy := authored.duplicate() as BaseMaterial3D
+	_carry_authored_values(authored, copy)
+	copies[authored] = copy
+	return copy
+
+
+func _carry_authored_values(authored: BaseMaterial3D, copy: BaseMaterial3D) -> void:
+	# Resource.duplicate() copies only the properties that are flagged for
+	# storage at that moment. This pass compares every listed property of the
+	# authored material with the copy and sets each value the copy does not
+	# hold, so the instance material equals its authored source (albedo,
+	# emission colour / energy / texture, ...) before the animation moves alpha
+	# or energy. Resource identity (path, name, scene id) stays the copy's own.
+	var skipped: int = PROPERTY_USAGE_CATEGORY | PROPERTY_USAGE_GROUP | PROPERTY_USAGE_SUBGROUP
+	for property: Dictionary in authored.get_property_list():
+		if (int(property.get("usage", 0)) & skipped) != 0:
+			continue
+		var property_name := String(property.get("name", ""))
+		if property_name.is_empty() or property_name.begins_with("resource_") or property_name == "script":
+			continue
+		var value: Variant = authored.get(property_name)
+		var current: Variant = copy.get(property_name)
+		if typeof(current) != typeof(value) or current != value:
+			copy.set(property_name, value)
+
+
+func _apply_animation() -> void:
+	var shimmer := water_alpha_amplitude * sin(_clock * water_shimmer_speed)
+	for index in range(_water_materials.size()):
+		# The cached authored RGB with the moving alpha: the colour cannot drift.
+		var authored := _water_base_colors[index]
+		_water_materials[index].albedo_color = Color(authored, clampf(authored.a + shimmer, 0.0, 1.0))
+	var glow := rift_glow_amplitude * sin(_clock * rift_glow_speed)
+	for index in range(_rift_materials.size()):
+		_rift_materials[index].emission_energy_multiplier = maxf(0.0, _rift_base_energy[index] + glow)
+
+
+func get_animation_clock() -> float:
+	return _clock

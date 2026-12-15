@@ -36,11 +36,14 @@ extends Node3D
 #
 # FAILURE SAFETY
 # instantiate_visual() never throws: a missing path, a scene that is not an
-# area visual (no bind_area) or the validation hook debug_fail_next_load
-# return null BEFORE anything was changed, so the arena can roll back with
-# the old visual, music, models and player position untouched. If even the
-# home area cannot be loaded at startup, a plain fallback floor keeps the run
-# playable instead of dropping the player into the void.
+# area visual (no bind_area), a scene whose validate_area() refuses the
+# supplied definition (stored walls, floor or portal / arrival markers that
+# do not match it, see scripts/areas/cistern_area.gd) or the validation hook
+# debug_fail_next_load return null BEFORE anything was changed, so the arena
+# can roll back with the old visual, music, models and player position
+# untouched. If even the home area cannot be loaded at startup, a plain
+# fallback floor keeps the run playable instead of dropping the player into
+# the void.
 # ---------------------------------------------------------------------------
 
 const PORTAL_SCRIPT := preload("res://scripts/areas/quicksand_portal.gd")
@@ -75,6 +78,10 @@ var debug_fail_next_load := false
 var visuals_loaded: int = 0
 var visuals_freed: int = 0
 var load_failures: int = 0
+# Loads refused by the scene's validate_area() (included in load_failures)
+# and the last developer-facing reason.
+var layout_refusals: int = 0
+var last_refusal: String = ""
 var channel_cues: int = 0
 var used_fallback_floor := false
 
@@ -294,6 +301,16 @@ func instantiate_visual(definition: AreaDefinition) -> Node3D:
 	if not (instance is Node3D) or not instance.has_method("bind_area"):
 		instance.free()
 		load_failures += 1
+		return null
+	# The stored scene must match THIS definition (bounds, floor, portal and
+	# arrival) before the current area is deactivated; never clamped here.
+	var problem: String = String(instance.call("validate_area", definition)) if instance.has_method("validate_area") else ""
+	if not problem.is_empty():
+		last_refusal = "%s: %s" % [definition.id, problem]
+		push_warning("AreaController: scene %s refused for area '%s': %s" % [definition.visual_scene_path, definition.id, problem])
+		instance.free()
+		load_failures += 1
+		layout_refusals += 1
 		return null
 	return instance as Node3D
 

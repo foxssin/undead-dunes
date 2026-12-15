@@ -11,11 +11,18 @@ extends Node3D
 # when the player travels (see scripts/areas/area_controller.gd).
 #
 # CONTRACT (called by AreaController, in this order)
+#   validate_area(definition)      right after instantiation, while the scene
+#                                  is still OUTSIDE the tree and BEFORE the
+#                                  current area is touched: "" = the scene is
+#                                  compatible with this AreaDefinition;
+#                                  anything else is a developer-facing reason
+#                                  and the load fails (travel rolls back).
+#                                  Default: always compatible
 #   bind_area(definition, player)  BEFORE add_child(): the sanitized
 #                                  AreaDefinition (bounds, portal point ...)
 #                                  and the live Player (for ground that
 #                                  follows the player, like the desert tiles)
-#   _ready()                       build / position the geometry
+#   _ready()                       position / prepare the geometry
 # A scene that does not use this script (or a subclass) is rejected by the
 # controller as a failed load, so the travel rolls back safely.
 #
@@ -25,6 +32,10 @@ extends Node3D
 
 var area: AreaDefinition
 var player: Node3D
+
+
+func validate_area(_definition: AreaDefinition) -> String:
+	return ""
 
 
 func bind_area(definition: AreaDefinition, player_node: Node3D) -> void:

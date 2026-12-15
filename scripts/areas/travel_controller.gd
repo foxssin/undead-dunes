@@ -27,7 +27,9 @@ extends Node
 #   1. enter: disarm, cancel transient player actions (cooldowns kept), sink
 #      cue, music duck; kills already in flight in this frame still count
 #   2. deferred: pause the tree, fade to black (fade_seconds)
-#   3. swap: load the new visual FIRST. Failure -> rollback (nothing touched;
+#   3. swap: load and validate the new visual FIRST (missing scene, not an
+#      area visual, or a stored layout that its validate_area() refuses for
+#      the destination definition). Failure -> rollback (nothing touched;
 #      cooldown starts; a non-home destination closes for the run). Success
 #      -> clear transient actors, move the player to the arrival point,
 #      activate the new visual, emit `arrived` (the Arena retargets every

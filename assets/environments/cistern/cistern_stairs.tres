@@ -1,0 +1,6 @@
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://bn6kd2vf9h4s"]
+
+[resource]
+resource_name = "CisternStairs"
+albedo_color = Color(0.55, 0.5, 0.38, 1)
+roughness = 0.85
