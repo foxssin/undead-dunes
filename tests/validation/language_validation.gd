@@ -178,7 +178,9 @@ func run() -> void:
 	state.insight.set_rank(3)
 	var model := InsightDiscoveryModel.new()
 	# Insight quest: the first quest station (placed through the pure quest
-	# model at the origin; the field's world probes are not needed here).
+	# model at the origin; the field's world probes are not needed here). Its
+	# scheduled wait passes through the model's own Insight tick first.
+	state.insight.quest.advance_timing(state.insight.quest.timing_wait(&"trace_1"), 3)
 	check(state.insight.quest.record_placement(&"trace_1", Vector3.ZERO, 3), "first trace placed in the model")
 	var definition: InsightDiscoveryDefinition = load("res://data/insight/lost_trace_1.tres")
 	check(model.create_offer(definition, &"surface", Vector3.ZERO, state, Vector3.ZERO), "actual discovery offer opens")

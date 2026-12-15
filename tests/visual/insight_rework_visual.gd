@@ -580,6 +580,9 @@ func _hud_scene() -> void:
 	var eligible := upgrades.get_eligible_ids()
 	if not eligible.is_empty():
 		arena.player.apply_upgrade(eligible[0])
+	# INSIGHT TIMING (updated fixture): the first trace's scheduled wait
+	# passes through the real Insight tick before the stepped frames.
+	InsightQuestDriver.elapse_wait(arena, &"trace_1")
 	advance(arena, 16)
 	paused = true
 	if not require(state.insight.quest.has_placement(&"trace_1") and upgrades.get_selected_count() == 1,
@@ -628,6 +631,9 @@ func _world_scenes() -> void:
 	var quest: InsightQuestState = state.insight.quest
 	var field: Node = arena.discovery.field
 	state.insight.set_rank(1)
+	# INSIGHT TIMING (updated fixture): each timed station's scheduled wait
+	# passes through the real Insight tick (InsightQuestDriver.elapse_wait).
+	InsightQuestDriver.elapse_wait(arena, &"trace_1")
 	advance(arena, 16)
 	# Three directional trace segments.
 	var traces: Array[StringName] = [&"trace_1", &"trace_2", &"trace_3"]
@@ -658,6 +664,7 @@ func _world_scenes() -> void:
 	_verify_locked("cache-locked", arena, &"memory_cache", 2)
 	await capture("cache-locked")
 	state.insight.set_rank(2)
+	InsightQuestDriver.elapse_wait(arena, &"memory_cache")
 	await advance_settled(arena, 16)
 	var cache_point: Variant = quest.get_placement(&"memory_cache")
 	if not require(cache_point is Vector3, "gates: Insight 2 reveals the cache"):
@@ -677,6 +684,7 @@ func _world_scenes() -> void:
 	_verify_locked("shrine-locked", arena, &"echo_shrine", 3)
 	await capture("shrine-locked")
 	state.insight.set_rank(3)
+	InsightQuestDriver.elapse_wait(arena, &"echo_shrine")
 	await advance_settled(arena, 16)
 	var shrine_point: Variant = quest.get_placement(&"echo_shrine")
 	if not require(shrine_point is Vector3, "gates: Insight 3 reveals the shrine"):

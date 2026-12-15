@@ -27,8 +27,10 @@ extends Node3D
 #
 # PLACEMENT (independent quest RNG: hash of the area seed, the station and
 # the cycle; combat/loot/boss streams are untouched)
-#   trace_1    ring (first_trace_min..max radius) around the player when
-#              Insight 1 is first usable on the surface
+#   trace_1    ring (first_trace_min..max radius) around the player once
+#              Insight 1 is met and its timer accepted (InsightQuestState
+#              TIMING; the cache, shrine and mirror are timed the same way:
+#              needs_placement() answers false until then, so no task runs)
 #   heading    for a segment from station P: heading_candidates evenly spaced
 #              directions from a random start; the frozen WAYPOINT is
 #              P + heading x (segment_distance + lead_distance). A candidate

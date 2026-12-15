@@ -29,6 +29,12 @@ extends SceneTree
 # ledger slots, so the near-full fixtures fill the ledger to an EXACT number
 # of free slots instead of a fixed count. New negatives: rank 3 with a fresh
 # quest, with the shrine still open, and with a revealed but unplaced mirror.
+#
+# INSIGHT TIMING (deliberate fixture delta): the first trace, cache, shrine
+# and mirror are scheduled by the quest's run-local timers. prepare_quest()
+# passes each timed station's remaining certain wait through the model's own
+# tick (InsightQuestState.advance_timing) right before its placement; the
+# timing rules themselves are covered by tests/regression/insight_rework.gd.
 # Every section must reach its minimum number of checks (fail visible). The
 # runner must also treat any engine ERROR / SCRIPT ERROR line as a failure:
 # this script cannot observe engine errors itself.
@@ -138,6 +144,7 @@ func prepare_quest(run_state: RunState, station_count: int, place_mirror: bool) 
 			var origin: Vector3 = QUEST_POINTS[index - 1]
 			if not quest.freeze_heading(Vector2(point.x - origin.x, point.z - origin.z), point) or not quest.debug_arrive():
 				return false
+		quest.advance_timing(quest.timing_wait(station), rank)
 		if not quest.record_placement(station, point, rank):
 			return false
 		var station_definition: InsightDiscoveryDefinition = load(String(STATION_DEFINITIONS[station]))
@@ -147,8 +154,10 @@ func prepare_quest(run_state: RunState, station_count: int, place_mirror: bool) 
 		if not bool(result.get("ok", false)) or not quest.is_completed(station) \
 				or not run_state.insight.has_discovered(station_definition.claim_id(SURFACE)):
 			return false
-	if place_mirror and not quest.record_placement(MIRROR, Vector3.ZERO, rank):
-		return false
+	if place_mirror:
+		quest.advance_timing(quest.timing_wait(MIRROR), rank)
+		if not quest.record_placement(MIRROR, Vector3.ZERO, rank):
+			return false
 	return true
 
 func ledger_ids(run_state: RunState) -> Array:
@@ -215,6 +224,9 @@ func run():
 		and not unplaced.insight.quest.has_placement(MIRROR), "fixture: shrine claimed, mirror revealed but not placed")
 	check(not InsightDiscoveryModel.new().create_offer(definition, &"surface", Vector3.ZERO, unplaced, Vector3.ZERO),
 		"a revealed but unplaced mirror is refused")
+	check(not unplaced.insight.quest.record_placement(MIRROR, Vector3.ZERO, 3),
+		"the revealed mirror cannot be placed before its timer is due")
+	unplaced.insight.quest.advance_timing(unplaced.insight.quest.timing_wait(MIRROR), 3)
 	check(unplaced.insight.quest.record_placement(MIRROR, Vector3.ZERO, 3)
 		and InsightDiscoveryModel.new().create_offer(definition, &"surface", Vector3.ZERO, unplaced, Vector3.ZERO),
 		"control: the same state is offered once the mirror is placed")

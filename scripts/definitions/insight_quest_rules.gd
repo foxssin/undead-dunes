@@ -33,6 +33,14 @@ extends Resource
 #                        the exact point is obstructed at reveal time
 # REWARDS (fractions of the FULL requirement of the current level, frozen at
 # genuine completion: ceili(xp_required(level) x fraction), at least 1)
+# TIMING (EncounterTimingPolicy, active Insight seconds; see InsightQuestState
+# TIMING). A missing policy falls back to the shipped default below.
+#   first_trace_timing   from the run start: odds, 120 s earliest, one roll
+#                        per 30 eligible s, 30 % +15 points per failure,
+#                        guaranteed from 240 s
+#   cache_timing         due 45 s after the genuine Lost Tracks completion
+#   shrine_timing        due 60 s after the genuine Memory Cache claim
+#   mirror_timing        due 90 s after the genuine Echo Shrine claim
 # ---------------------------------------------------------------------------
 
 @export_range(4.0, 40.0, 0.5) var segment_distance: float = 12.0
@@ -51,6 +59,10 @@ extends Resource
 @export_range(0.01, 1.0, 0.01) var traces_reward_fraction: float = 0.25
 @export_range(0.01, 1.0, 0.01) var cache_reward_fraction: float = 0.5
 @export_range(0.01, 1.0, 0.01) var shrine_reward_fraction: float = 1.0
+@export var first_trace_timing: EncounterTimingPolicy
+@export var cache_timing: EncounterTimingPolicy
+@export var shrine_timing: EncounterTimingPolicy
+@export var mirror_timing: EncounterTimingPolicy
 
 const HARD_MAX_JITTER_RINGS := 4
 
@@ -82,7 +94,40 @@ func sanitized() -> InsightQuestRules:
 	copy.traces_reward_fraction = _clean(traces_reward_fraction, 0.01, 1.0, 0.25)
 	copy.cache_reward_fraction = _clean(cache_reward_fraction, 0.01, 1.0, 0.5)
 	copy.shrine_reward_fraction = _clean(shrine_reward_fraction, 0.01, 1.0, 1.0)
+	copy.first_trace_timing = first_trace_timing.sanitized() if first_trace_timing != null \
+		else default_timing(&"trace_1")
+	copy.cache_timing = cache_timing.sanitized() if cache_timing != null else default_timing(&"memory_cache")
+	copy.shrine_timing = shrine_timing.sanitized() if shrine_timing != null else default_timing(&"echo_shrine")
+	copy.mirror_timing = mirror_timing.sanitized() if mirror_timing != null else default_timing(&"thirsting_saint")
 	return copy
+
+
+func timing_for(station: StringName) -> EncounterTimingPolicy:
+	# The policy of a time-gated station (null for an ungated one). Read it
+	# from a sanitized() copy; never write it.
+	match station:
+		&"trace_1":
+			return first_trace_timing if first_trace_timing != null else default_timing(station)
+		&"memory_cache":
+			return cache_timing if cache_timing != null else default_timing(station)
+		&"echo_shrine":
+			return shrine_timing if shrine_timing != null else default_timing(station)
+		&"thirsting_saint":
+			return mirror_timing if mirror_timing != null else default_timing(station)
+	return null
+
+
+static func default_timing(station: StringName) -> EncounterTimingPolicy:
+	match station:
+		&"trace_1":
+			return EncounterTimingPolicy.odds(120.0, 30.0, 0.30, 0.15, 240.0)
+		&"memory_cache":
+			return EncounterTimingPolicy.due_time(45.0)
+		&"echo_shrine":
+			return EncounterTimingPolicy.due_time(60.0)
+		&"thirsting_saint":
+			return EncounterTimingPolicy.due_time(90.0)
+	return null
 
 
 func waypoint_distance() -> float:

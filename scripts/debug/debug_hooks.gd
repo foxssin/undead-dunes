@@ -171,7 +171,9 @@ func execute(command: StringName, value: Variant = null) -> String:
 			# Fixture-only: advance the REAL quest to a station through the
 			# production claims (debug_visit -> offer -> claim -> Shard
 			# deposit). Only the physical walk of each frozen segment is skipped
-			# (InsightQuestState.debug_arrive). Value: the target station id,
+			# (InsightQuestState.debug_arrive); a timed station's wait passes
+			# through the controller's real Insight tick (guaranteed/due time,
+			# blockers still hold it). Value: the target station id,
 			# e.g. &"thirsting_saint" (mirror revealed) or &"memory_cache".
 			var target := StringName(value)
 			if not InsightQuestState.is_station(target):
@@ -393,9 +395,13 @@ func _advance_quest(a: Node3D, target: StringName) -> String:
 				return "the next station could not be visited (blocked by a boss/trial?)"
 			discovery.choose(discovery.model.token, InsightDiscoveryModel.ACCEPT)
 			continue
-		# Heading search / placement need a few bounded field frames.
-		discovery.field.advance(0.25)
-		discovery.pay_owed_rewards()
+		# Heading search / placement need a few bounded field frames. A timed
+		# station still waiting jumps its remaining certain wait in ONE real
+		# Insight tick (one roll at most, no burst; a blocker still holds it).
+		var wait := quest.timing_wait(station)
+		discovery.advance(maxf(0.25, wait))
+		if quest.is_timing_held():
+			return "the Insight quest is held: " + String(discovery.field.block_hint)
 	return "quest placement did not finish (bounded fixture loop)"
 
 

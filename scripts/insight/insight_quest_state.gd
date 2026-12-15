@@ -41,7 +41,34 @@ extends RefCounted
 #   corridor adds 0. Rank-ups add nothing. `best` is never reduced (a detour
 #   or a Cistern trip keeps it).
 #   best >= rules.segment_distance -> ARRIVED: the next station may be placed
-#   near the frozen waypoint as soon as its rank gate is met.
+#   near the frozen waypoint as soon as its rank gate is met (and, for the
+#   cache and the shrine, its timer accepted; see TIMING).
+#
+# TIMING (run-local EncounterTimers driven by the rules' immutable
+# EncounterTimingPolicies; the shared resources hold no run state)
+#   The Insight clock counts ACTIVE seconds only: advance_timing() is called
+#   by DiscoveryController on PLAYING frames on the surface. Menus, pause,
+#   area travel and time below ground never advance it.
+#   station          armed at                       policy (shipped)
+#   trace_1          the run start                  odds: 120 s earliest, a
+#                                                   roll per 30 eligible s,
+#                                                   30 % +15 points per
+#                                                   failure, guaranteed 240 s
+#   memory_cache     genuine trace_3 completion     due 45 s later
+#   echo_shrine      genuine Memory Cache claim     due 60 s later
+#   thirsting_saint  genuine Echo Shrine claim      due 90 s later
+#   ELIGIBLE (this model's existing gates): the station is next in the strict
+#   sequence, unplaced, its rank is met and, after trace_1, its walked
+#   segment ARRIVED (the directional travel stays a prerequisite). BLOCKED:
+#   the caller's run-level interaction blocker (a boss event, a trial) is
+#   non-empty. Ineligible or blocked time never rolls and never queues a
+#   missed roll; a late eligibility rolls once, then waits a full interval.
+#   An ACCEPTED (pending) chance survives later blockers, travel and failed
+#   placement attempts and is consumed only by the genuine record_placement.
+#   needs_placement() is false while a timed station is not pending or the
+#   last tick was blocked. RNG: each timer has its own stream, seeded from the
+#   field's area seed and the station; no other stream is read or advanced.
+#   Timers never create, reserve or pay a reward.
 #
 # REWARD LEDGER (exact once per run)
 #   lost_tracks   reserved when trace_3 is completed  (traces fraction)
@@ -55,8 +82,10 @@ extends RefCounted
 #
 # SNAPSHOT: plain data (version 1), sanitized on restore. The transient
 # sample baseline is not persisted: a restore always starts with a
-# discontinuity. Legacy InsightState (version 1) ledgers are adapted by
-# adapt_legacy_ledger(): see that function.
+# discontinuity. The optional "timing" block holds the Insight clock and
+# every armed timer; data without it re-arms each due timer from zero (a
+# full wait, never an instant station). Legacy InsightState (version 1)
+# ledgers are adapted by adapt_legacy_ledger(): see that function.
 # ---------------------------------------------------------------------------
 
 signal milestone_changed
@@ -78,6 +107,9 @@ const REWARD_TRACKS := &"lost_tracks"
 const REWARD_CACHE := &"memory_cache"
 const REWARD_SHRINE := &"echo_shrine"
 const REWARD_IDS: Array[StringName] = [REWARD_TRACKS, REWARD_CACHE, REWARD_SHRINE]
+# Time-gated stations (see TIMING) and the completed station arming each.
+const TIMED_STATIONS: Array[StringName] = [STATION_TRACE_1, STATION_CACHE, STATION_SHRINE, STATION_MIRROR]
+const TIMING_ANCHOR := {STATION_CACHE: STATION_TRACE_3, STATION_SHRINE: STATION_CACHE, STATION_MIRROR: STATION_SHRINE}
 
 enum Segment { NONE, HEADING, WALKING, ARRIVED }
 
@@ -92,6 +124,12 @@ var _rewards: Dictionary = {}
 var _last := Vector2.ZERO
 var _has_last := false
 var _broken := true
+# TIMING: active Insight seconds, station -> EncounterTimer (armed stations
+# only), the seed base of their RNG streams and the last tick's blocker.
+var _clock := 0.0
+var _timers: Dictionary = {}
+var _timing_seed := 0
+var _timing_hold := false
 
 # Diagnostics (tests and the debug inspector; never read by gameplay).
 var discontinuities: int = 0
@@ -100,10 +138,23 @@ var frontier_rejections: int = 0
 var completions: int = 0
 var completion_refusals: int = 0
 var legacy_adapted := false
+var held_ticks: int = 0
+
+
+func _init() -> void:
+	_arm_timer(STATION_TRACE_1)
 
 
 func configure(source: InsightQuestRules) -> void:
 	rules = (source if source != null else InsightQuestRules.new()).sanitized()
+	_refresh_timers()
+
+
+func configure_timing_seed(seed_value: int) -> void:
+	# The run's area seed (DiscoveryController, the same value the field's
+	# placement RNG uses). Applies to timers that have not ticked yet.
+	_timing_seed = seed_value
+	_refresh_timers()
 
 
 # ----------------------------------------------------------------- queries --
@@ -205,7 +256,22 @@ func segment_remaining() -> float:
 
 
 func needs_placement(station: StringName, rank: int) -> bool:
-	# The field asks: should `station` be placed (revealed) now?
+	# The field asks: should `station` be placed (revealed) now? Eligible
+	# (sequence, rank, walked segment) AND its timer accepted (see TIMING).
+	return is_placement_eligible(station, rank) and timing_allows(station)
+
+
+func timing_allows(station: StringName) -> bool:
+	# Ungated stations (trace_2, trace_3) always; a timed one only while its
+	# timer is PENDING and the last tick was not blocked.
+	if not TIMED_STATIONS.has(station):
+		return true
+	var timer: EncounterTimer = _timers.get(station, null)
+	return timer != null and timer.is_pending() and not _timing_hold
+
+
+func is_placement_eligible(station: StringName, rank: int) -> bool:
+	# The existing gates without timing: what the timers call ELIGIBLE.
 	if station == &"" or _placements.has(station) or rank < required_rank(station):
 		return false
 	if station == STATION_MIRROR:
@@ -244,11 +310,112 @@ func is_visible_station(station: StringName, rank: int) -> bool:
 
 func record_placement(station: StringName, point: Vector3, rank: int) -> bool:
 	# Frozen once. Refused unless the station is due now (see needs_placement).
+	# The genuine placement is the ONE consumption of a timed station's
+	# accepted chance.
 	if not point.is_finite() or not needs_placement(station, rank):
+		return false
+	var timer: EncounterTimer = _timers.get(station, null)
+	if timer != null and not timer.consume():
 		return false
 	_placements[station] = point
 	milestone_changed.emit()
 	return true
+
+
+# ------------------------------------------------------------------ timing --
+
+func advance_timing(delta: float, rank: int, block_reason: String = "") -> void:
+	# One ACTIVE Insight frame (DiscoveryController: PLAYING, surface). Every
+	# armed, waiting timer ticks once with this model's eligibility and the
+	# caller's run-level blocker. Never places, completes or pays anything.
+	var step := delta if is_finite(delta) and delta > 0.0 else 0.0
+	_clock += step
+	_timing_hold = not block_reason.is_empty()
+	if _timing_hold:
+		held_ticks += 1
+	for station in TIMED_STATIONS:
+		var timer: EncounterTimer = _timers.get(station, null)
+		if timer != null and timer.is_waiting():
+			timer.tick(step, is_placement_eligible(station, rank), _timing_hold)
+
+
+func timing_clock() -> float:
+	return _clock
+
+
+func is_timing_held() -> bool:
+	return _timing_hold
+
+
+func is_timing_armed(station: StringName) -> bool:
+	return _timers.has(station)
+
+
+func is_timing_pending(station: StringName) -> bool:
+	var timer: EncounterTimer = _timers.get(station, null)
+	return timer != null and timer.is_pending()
+
+
+func timing_wait(station: StringName) -> float:
+	# Active seconds until `station`'s acceptance no longer depends on luck
+	# (its guarantee or due time); 0 when ungated, unarmed, pending or placed.
+	var timer: EncounterTimer = _timers.get(station, null)
+	return timer.seconds_until_certain() if timer != null else 0.0
+
+
+func timer_snapshot(station: StringName) -> Dictionary:
+	# A plain copy for tests and inspectors ({} when not armed).
+	var timer: EncounterTimer = _timers.get(station, null)
+	return timer.snapshot() if timer != null else {}
+
+
+func _timer_seed(station: StringName) -> int:
+	return hash([_timing_seed, "insight_timing", String(station)])
+
+
+func _arm_timer(station: StringName) -> EncounterTimer:
+	# Arms once; an existing timer (and its accepted chance) is never replaced.
+	if _timers.has(station):
+		return _timers[station]
+	var timer := EncounterTimer.new(rules.timing_for(station), _timer_seed(station))
+	_timers[station] = timer
+	return timer
+
+
+func _refresh_timers() -> void:
+	# New rules/seed reach only timers that have not ticked (setup refuses).
+	for station: StringName in _timers:
+		(_timers[station] as EncounterTimer).setup(rules.timing_for(station), _timer_seed(station))
+
+
+func _is_timer_due_to_arm(station: StringName) -> bool:
+	if station == STATION_TRACE_1:
+		return true
+	return TIMING_ANCHOR.has(station) and _completed.has(TIMING_ANCHOR[station])
+
+
+func _rebuild_timers(saved: Dictionary) -> void:
+	# After a restore/adaptation: every station whose prerequisite is done
+	# gets a timer; an existing station consumes it; saved timer data is
+	# restored (an accepted chance whose station was lost is kept PENDING so
+	# it is placed again, never re-rolled); missing data waits from zero.
+	_timers = {}
+	_timing_hold = false
+	for station in TIMED_STATIONS:
+		if not _is_timer_due_to_arm(station):
+			continue
+		var timer := _arm_timer(station)
+		if _placements.has(station) or _completed.has(station):
+			timer.mark_consumed()
+			continue
+		var raw: Variant = saved.get(String(station), null)
+		if raw is Dictionary:
+			var data: Dictionary = (raw as Dictionary).duplicate()
+			var raw_status: Variant = data.get("status", EncounterTimer.Status.WAITING)
+			if (raw_status is int or raw_status is float) and is_finite(float(raw_status)) \
+					and int(raw_status) == EncounterTimer.Status.CONSUMED:
+				data["status"] = EncounterTimer.Status.PENDING
+			timer.restore_snapshot(data)
 
 
 func freeze_heading(heading: Vector2, waypoint: Vector3) -> bool:
@@ -330,6 +497,11 @@ func complete_station(station: StringName, rank: int, full_requirement: int) -> 
 		return {"ok": false}
 	_completed[station] = true
 	completions += 1
+	# TIMING: the genuine completion arms the next timed station's timer
+	# (from zero, at this moment of the Insight clock).
+	for timed: StringName in TIMING_ANCHOR:
+		if TIMING_ANCHOR[timed] == station:
+			_arm_timer(timed)
 	var reward := reward_id_for(station)
 	var xp := 0
 	if reward != &"" and not _rewards.has(reward):
@@ -400,8 +572,11 @@ func to_snapshot() -> Dictionary:
 		segment_data = {"to": String(_segment.get("to", &"")), "from": [from.x, from.y],
 			"heading": [heading.x, heading.y], "waypoint": [waypoint.x, waypoint.y, waypoint.z],
 			"state": int(_segment.get("state", Segment.NONE)), "best": float(_segment.get("best", 0.0))}
+	var timers := {}
+	for station: StringName in _timers:
+		timers[String(station)] = (_timers[station] as EncounterTimer).to_snapshot()
 	return {"version": SNAPSHOT_VERSION, "completed": done, "placements": placed, "segment": segment_data,
-		"rewards": rewards, "legacy": legacy_adapted}
+		"rewards": rewards, "legacy": legacy_adapted, "timing": {"clock": _clock, "timers": timers}}
 
 
 func restore_snapshot(data: Dictionary) -> bool:
@@ -487,12 +662,24 @@ func restore_snapshot(data: Dictionary) -> bool:
 		if origin is Vector3:
 			restored_segment = {"to": expected, "from": Vector2((origin as Vector3).x, (origin as Vector3).z),
 				"heading": Vector2.ZERO, "waypoint": origin, "state": Segment.HEADING, "best": 0.0}
+	var clock := 0.0
+	var saved_timers := {}
+	var raw_timing: Variant = data.get("timing", {})
+	if raw_timing is Dictionary:
+		var raw_clock: Variant = (raw_timing as Dictionary).get("clock", 0.0)
+		if (raw_clock is float or raw_clock is int) and is_finite(float(raw_clock)):
+			clock = clampf(float(raw_clock), 0.0, EncounterTimingPolicy.MAX_SECONDS * 4.0)
+		var raw_timers: Variant = (raw_timing as Dictionary).get("timers", {})
+		if raw_timers is Dictionary:
+			saved_timers = raw_timers
 	_completed = done
 	_placements = placed
 	_rewards = rewards
 	_segment = restored_segment
 	_has_last = false
 	_broken = true
+	_clock = clock
+	_rebuild_timers(saved_timers)
 	legacy_adapted = data.get("legacy", false) == true
 	milestone_changed.emit()
 	return true
@@ -537,6 +724,9 @@ func adapt_legacy_ledger(discovered: Dictionary) -> void:
 	if cache and not shrine:
 		_segment = {"to": STATION_SHRINE, "from": Vector2.ZERO, "heading": Vector2.ZERO,
 			"waypoint": Vector3.ZERO, "state": Segment.HEADING, "best": 0.0, "unanchored": true}
+	# The old ledger had no timing: the next timed station waits its full
+	# time from now (never an instant station, never a skipped one).
+	_rebuild_timers({})
 	milestone_changed.emit()
 
 
@@ -574,6 +764,8 @@ func snapshot() -> Dictionary:
 	data["frontier_rejections"] = frontier_rejections
 	data["completions"] = completions
 	data["completion_refusals"] = completion_refusals
+	data["timing_held"] = _timing_hold
+	data["held_ticks"] = held_ticks
 	return data
 
 

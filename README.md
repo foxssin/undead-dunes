@@ -542,6 +542,21 @@ The real mutation menu opens. Inspect includes its pool state; Reset clears it.
 | 3 | Echo Shrine | Mutation Shards worth 100% of the current level's full requirement; reveals the Mirrored Oasis |
 | 3 | Mirrored Oasis (surface only) | An **optional** boss summon, the Thirsting Saint (see below). Victory: a reward chest with one bonus level + one Cure, once per run |
 
+**Timing.** Insight time counts only active play on the surface (pause, menus,
+area travel and time below ground do not count). The first trace can appear
+from **120 s**: a roll every 30 s of eligible time at 30 %, +15 percentage
+points after each miss, guaranteed from **240 s** once your rank and a safe
+spot allow. The Memory Cache appears at least **45 s** after the Lost Tracks
+are completed, the Echo Shrine **60 s** after the cache is claimed, and the
+Mirrored Oasis **90 s** after the shrine is claimed; the walk in the direction
+the trail points is still required. While a boss fight or an unfinished trial
+blocks interaction, nothing is rolled or placed; a station that was already
+due appears once the block ends. The Saint cannot be summoned while another
+boss fight is underway (Leave keeps the mirror for later). Tuning lives in
+[`data/insight/insight_quest_rules.tres`](data/insight/insight_quest_rules.tres)
+(`EncounterTimingPolicy` sub-resources; see
+[`docs/ARCHITECTURE.md` "Encounter timing"](docs/ARCHITECTURE.md#encounter-timing)).
+
 Approach within **3 m** and press **Interact** (E / A / Cross by default) to examine a cache/shrine. A paused,
 quietened menu shows the exact reward and offers **Accept the memory** or
 **Leave undisturbed**. Leaving consumes nothing; returning later creates a new

@@ -2376,12 +2376,29 @@ snapshots, legacy ledger) and real arenas:
   frozen, deposited once and collected physically once (bonus once);
   surface-only presence, Timed Survival exclusion, Restart reset and the HUD
   lines in EN/DE/PL.
+- Insight timing (fixed seeds only): the shipped policies (first trace 120 s,
+  30 s cadence, 30 % +15 points, guaranteed 240 s; cache/shrine/mirror due
+  45/60/90 s after the genuine previous claim), the shared resource never
+  written, exact roll times 120/150/180/210 s, odds over 2000 fixed seeds,
+  one roll per tick (no missed-slot burst), late rank/eligibility, no roll
+  and no RNG advance while blocked, the guaranteed fallback, an accepted but
+  unplaced chance retried and consumed once, the walked segment still
+  required, snapshots and data without timing (full wait), the global random
+  stream untouched; in real arenas pause and Cistern travel never advance the
+  Insight clock (an accepted trace survives the trip and is placed once on
+  return), a real scheduled boss holds the first trace without any roll until
+  it dies, the real claim chain trace -> cache -> shrine -> mirror at the
+  exact due times with each reward paid once, and the Saint refused under
+  another boss while its offer stays open.
 `tests/support/insight_quest_driver.gd` brings a real quest to a station
-through the production claims (only the segment walks are skipped) and
-reports a refused claim as a failure; it is also used by the updated older
-suites. Every section ends with `done()`; the summary fails unless all 20
-sections completed, so a script error or a missing arena piece can never end
-in a misleading `failures=0`.
+through the production claims (only the segment walks are skipped; a timed
+station's remaining wait passes in one real Insight tick,
+`DiscoveryController.advance`, so blockers still hold it) and reports a
+refused claim as a failure; it is also used by the updated older suites
+(`elapse_wait` is the same tick for suites that walk the quest themselves).
+Every section ends with `done()`; the summary fails unless all 25 sections
+completed, so a script error or a missing arena piece can never end in a
+misleading `failures=0`.
 
 Intentionally changed expectations in older suites (commented "INSIGHT
 REWORK" in each): Dune Sight left the five-skill pool (`five_skill_builds.gd`,
@@ -2399,7 +2416,15 @@ boss chest now pays one qualifying bonus level next to its Cure
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/insight_rework.gd
 ```
 
-Expected summary: `INSIGHT REWORK checks=N failures=0 sections=20/20`.
+Intentionally changed expectations for Insight timing (commented "INSIGHT
+TIMING" in each): the first trace, cache, shrine and mirror are no longer
+instant, so fixtures pass the scheduled wait through the real tick or the
+model's own `advance_timing` before a placement (`insight_rework.gd`,
+`visual/insight_rework_visual.gd`, `saint_independent.gd`,
+`validation/language_validation.gd`, `support/insight_quest_driver.gd`; the
+debug fixture's `insight_quest` / `saint_summon` commands do the same).
+
+Expected summary: `INSIGHT REWORK checks=N failures=0 sections=25/25`.
 
 ### Insight Rework visual
 

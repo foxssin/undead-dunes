@@ -1,6 +1,32 @@
 [gd_resource type="Resource" script_class="InsightQuestRules" format=3]
 
 [ext_resource type="Script" path="res://scripts/definitions/insight_quest_rules.gd" id="1_rules"]
+[ext_resource type="Script" path="res://scripts/definitions/encounter_timing_policy.gd" id="2_timing"]
+
+[sub_resource type="Resource" id="Resource_first_trace"]
+script = ExtResource("2_timing")
+kind = 1
+earliest_seconds = 120.0
+roll_interval_seconds = 30.0
+base_chance = 0.3
+chance_step = 0.15
+max_chance = 1.0
+guarantee_seconds = 240.0
+
+[sub_resource type="Resource" id="Resource_cache"]
+script = ExtResource("2_timing")
+kind = 0
+earliest_seconds = 45.0
+
+[sub_resource type="Resource" id="Resource_shrine"]
+script = ExtResource("2_timing")
+kind = 0
+earliest_seconds = 60.0
+
+[sub_resource type="Resource" id="Resource_mirror"]
+script = ExtResource("2_timing")
+kind = 0
+earliest_seconds = 90.0
 
 [resource]
 script = ExtResource("1_rules")
@@ -20,3 +46,7 @@ station_jitter = PackedFloat32Array(0, 1.5, 3)
 traces_reward_fraction = 0.25
 cache_reward_fraction = 0.5
 shrine_reward_fraction = 1.0
+first_trace_timing = SubResource("Resource_first_trace")
+cache_timing = SubResource("Resource_cache")
+shrine_timing = SubResource("Resource_shrine")
+mirror_timing = SubResource("Resource_mirror")

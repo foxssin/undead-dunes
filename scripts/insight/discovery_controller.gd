@@ -41,6 +41,15 @@ extends RunModal
 #   never a direct XP grant). The quest marks it paid only with the shard
 #   record id, so a refused deposit (closed ledger after a result) stays owed
 #   and is retried on later PLAYING surface frames, never duplicated.
+#
+# INSIGHT TIMING (InsightQuestState TIMING)
+#   advance() is the only clock: on each frame the Arena runs it (PLAYING),
+#   while the current area is the quest area and the run is not over, it
+#   ticks the quest's timers with the run-level interaction blocker (boss
+#   event, trial) BEFORE the field's placement step, so a station accepted
+#   on this frame may be placed on this frame. Pause, menus, travel and
+#   other areas never reach it. The timers' RNG streams are seeded from the
+#   field's area seed (no extra draw from any other stream).
 # ---------------------------------------------------------------------------
 
 signal resolved
@@ -96,6 +105,7 @@ func setup(run_flow: RunFlow, state: RunState, actor: Node3D, area_controller: A
 	field.name = "InsightDiscoveries"
 	add_child(field)
 	field.configure(run_state, player, seed_value)
+	run_state.insight.quest.configure_timing_seed(field.seed_value)
 	field.notice.connect(_on_notice)
 	menu = MENU_SCRIPT.new()
 	menu.name = "InsightDiscoveryMenu"
@@ -121,7 +131,10 @@ func advance(delta: float = 0.0) -> void:
 	# Every PLAYING frame, after the HUD refresh (site hints follow blockers).
 	if not events_enabled:
 		return
-	field.block_hint = _block_reason()
+	var reason := _block_reason()
+	field.block_hint = reason
+	if field.is_quest_area() and not run_state.expired:
+		run_state.insight.quest.advance_timing(delta, run_state.insight.get_rank(), reason)
 	field.advance(delta)
 	pay_owed_rewards()
 

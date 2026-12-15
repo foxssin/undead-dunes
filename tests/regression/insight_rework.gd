@@ -6,7 +6,7 @@ extends SceneTree
 #
 #   queue        RunState per-choice provenance: XP/bonus/chest/legacy
 #                sources, FIFO with levels, external counter edits fail
-#                closed, snapshot v6 round trip, legacy (<= v5) adapter,
+#                closed, snapshot round trip (current, v7, v6), legacy (<= v5) adapter,
 #                spoofed/inconsistent queues fail closed
 #   seam         UpgradeState: Dune Sight never an ordinary rank, never a
 #                build skill, candidate only with a qualifying context; full
@@ -45,6 +45,25 @@ extends SceneTree
 #                rank-gated cache not at the player's feet, 25/50/100 % frozen
 #                physical Shard bundles collected exactly once (bonus once),
 #                Timed Survival exclusion, Restart reset, HUD lines
+#   timing       INSIGHT TIMING (EncounterTimingPolicy + EncounterTimer +
+#                InsightQuestState TIMING), deterministic seeds only:
+#     policy     shipped values (120/30/30 %/+15/240, due 45/60/90), the
+#                shared resource is never written, sanitizing, exact roll
+#                thresholds, odds over fixed seeds, guaranteed fallback, one
+#                roll per tick (no burst), late eligibility, no RNG while
+#                blocked, pending survives, consume once, snapshot, isolated
+#                stream (the global RNG is untouched)
+#     quest      late rank, blocker (no RNG), exact first roll at 120 s,
+#                guarantee at 240 s, accepted-but-unplaced retry, cooldown
+#                boundaries 45/60/90 s after the GENUINE prior claim, the
+#                walked segment still required, snapshot/legacy data
+#     arena      real frames: pause and Cistern travel never advance the
+#                Insight clock; an accepted chance survives the trip and is
+#                placed once on return; a real scheduled boss holds the first
+#                trace without any roll until it dies (then the guarantee);
+#                the real claim chain trace -> cache -> shrine -> mirror at
+#                the exact due times with each reward paid once; the Saint
+#                cannot start under another boss while its offer remains
 #
 # CHANGED CONTRACT (shared progression, docs/ARCHITECTURE.md "Shared progression"): Insight is the
 # PERMANENT shared node bound at run start. The chest-choice Insight card,
@@ -64,7 +83,7 @@ extends SceneTree
 # Run (native console build, project root, after a fresh import):
 #   <godot_console.exe> --headless --path . --audio-driver Dummy \
 #       --script res://tests/regression/insight_rework.gd
-# Prints "INSIGHT REWORK checks=N failures=M sections=K/20"; exits 1 on failure.
+# Prints "INSIGHT REWORK checks=N failures=M sections=K/25"; exits 1 on failure.
 # Persistence: input/locale/audio/progress debug leases; the real profile
 # stamp is compared at the end.
 # ---------------------------------------------------------------------------
@@ -83,6 +102,7 @@ const SharedFixture := preload("res://tests/support/shared_progression_fixture.g
 const FLOW_REVEAL := 11
 const OASIS_RULES := "res://data/run/standard_oasis_reward_rules.tres"
 const FLOW_PLAYING := 0
+const FLOW_PAUSED := 1
 const FLOW_UPGRADE := 2
 const FLOW_OASIS := 5
 const FLOW_MUTATION := 7
@@ -100,10 +120,13 @@ const CISTERN_REWARD := {"levels": 1, "cures": 1, "cure_slot": true, "cure_sourc
 const SAINT_REWARD := {"levels": 1, "cures": 1, "cure_source": &"insight", "level_source": &"saint_chest",
 	"insight_eligible": false}
 const STEP := 1.0 / 60.0
+# Real-time bound for a modal to arm (its delay is wall-clock milliseconds).
+const ARM_WALL_LIMIT_MSEC := 3000
 # Every section must reach its done() call (see FAIL VISIBLY).
 const SECTIONS: Array[String] = ["queue", "seam", "chest_model", "oasis_model", "quest_trail", "quest_rewards",
 	"qualifying_chest", "mixed_queue", "rerolls", "full_build", "scheduled_boss", "cistern_completion",
-	"mixed_sources", "real_trail", "directional_arena", "rank_gates", "surface_only", "timed", "restart", "hud"]
+	"mixed_sources", "real_trail", "directional_arena", "rank_gates", "surface_only", "timed", "restart", "hud",
+	"timing_policy", "timing_quest", "timing_pause_travel", "timing_boss", "timing_chain"]
 
 var checks := 0
 var failures := 0
@@ -218,6 +241,11 @@ func run() -> void:
 	await _test_timed_survival_excluded()
 	await _test_restart_resets()
 	await _test_hud_and_languages()
+	_test_timing_policy()
+	_test_timing_quest()
+	await _test_timing_pause_and_travel()
+	await _test_timing_boss_blocker()
+	await _test_timing_claim_chain()
 	paused = false
 	var incomplete: Array[String] = []
 	for section in SECTIONS:
@@ -396,10 +424,12 @@ func place_pending(arena: Node, steps: int = 16) -> void:
 
 
 func wait_armed(menu: Node) -> bool:
-	# The menu's arming delay and held-input release (real time, paused tree).
-	for attempt in range(40):
-		if bool(menu.call("is_armed")):
-			return true
+	# The menu's arming delay and held-input release (paused tree). The delay
+	# is measured on the wall clock (Time.get_ticks_msec), so the wait is
+	# bounded in real milliseconds: with --fixed-fps a frame's simulated step
+	# can pass in far less real time, and a frame-time budget may expire first.
+	var deadline := Time.get_ticks_msec() + ARM_WALL_LIMIT_MSEC
+	while not bool(menu.call("is_armed")) and Time.get_ticks_msec() < deadline:
 		await create_timer(0.05, true, false, true).timeout
 	return bool(menu.call("is_armed"))
 
@@ -640,15 +670,20 @@ func _test_queue_model() -> void:
 		"lowering the counter drops the OLDEST choice (never relabelled)")
 	state.pending_level_ups = 0
 	check(state.choice_queue().is_empty() and state.peek_choice().is_empty(), "zero pending = empty queue")
-	# Snapshot round trip (CHANGED CONTRACT: version 7, shared progression).
+	# Snapshot round trip (CHANGED CONTRACT: version 8 adds the player vitality;
+	# the queue block is unchanged since version 7).
 	var live := RunState.new()
 	live.add_xp(live.xp_required(1))
 	live.grant_bonus_level(RunState.CHOICE_SOURCE_CISTERN_CHEST, true)
 	var data := live.to_snapshot()
-	check(int(data.version) == 7 and (data.choice_queue as Array).size() == 2, "snapshot v7 carries the run-length queue")
+	check(int(data.version) == 8 and (data.choice_queue as Array).size() == 2, "snapshot v8 carries the run-length queue")
 	var copy := RunState.new()
 	check(copy.restore_snapshot(data) and copy.pending_level_ups == 2 and copy.qualifying_choices() == 0
-		and copy.choice_queue() == live.choice_queue(), "a v7 snapshot restores the exact (unqualified) provenance")
+		and copy.choice_queue() == live.choice_queue(), "a v8 snapshot restores the exact (unqualified) provenance")
+	var v7 := data.duplicate(true)
+	v7.version = 7
+	check(copy.restore_snapshot(v7) and copy.pending_level_ups == 2 and copy.qualifying_choices() == 0
+		and copy.choice_queue() == live.choice_queue(), "a v7 snapshot (before player vitality) keeps the exact queue")
 	var v6 := data.duplicate(true)
 	v6.version = 6
 	v6.choice_queue = [{"source": "xp", "insight": false, "count": 1}, {"source": "cistern_chest", "insight": true, "count": 1}]
@@ -855,6 +890,11 @@ func walk(quest: InsightQuestState, from: Vector2, to: Vector2, step: float = 0.
 func _test_quest_model_trail() -> void:
 	var quest := new_quest()
 	check(is_equal_approx(quest.rules.segment_distance, 12.0), "segment distance starts at 12 m (resource-configurable)")
+	# INSIGHT TIMING (updated expectation): the first trace is scheduled, not
+	# instant; its guaranteed time passes through the model's own tick.
+	check(quest.next_station() == &"trace_1" and quest.is_placement_eligible(&"trace_1", 1)
+		and not quest.needs_placement(&"trace_1", 1), "the first trace is eligible at Insight 1 but waits for its timer")
+	quest.advance_timing(quest.timing_wait(&"trace_1"), 1)
 	check(quest.next_station() == &"trace_1" and not quest.needs_placement(&"trace_1", 0) and quest.needs_placement(&"trace_1", 1),
 		"the first trace waits for Insight 1")
 	check(not quest.needs_placement(&"trace_2", 3) and not quest.needs_placement(&"memory_cache", 3)
@@ -924,6 +964,9 @@ func _test_quest_model_trail() -> void:
 func _test_quest_model_rewards_and_snapshots() -> void:
 	var quest := new_quest()
 	var level_requirement := 37
+	# INSIGHT TIMING (updated fixture): each timed station's wait passes
+	# through the model's own tick before its placement.
+	quest.advance_timing(quest.timing_wait(&"trace_1"), 1)
 	quest.record_placement(&"trace_1", Vector3.ZERO, 1)
 	quest.complete_station(&"trace_1", 1, level_requirement)
 	quest.freeze_heading(Vector2(1, 0), Vector3(17, 0, 0))
@@ -943,6 +986,10 @@ func _test_quest_model_rewards_and_snapshots() -> void:
 	# The cache waits for Insight 2 even after its walk arrived.
 	quest.freeze_heading(Vector2(-1, 0), Vector3(0, 0, 17))
 	quest.debug_arrive()
+	quest.advance_timing(quest.timing_wait(&"memory_cache"), 1)
+	check(not quest.needs_placement(&"memory_cache", 1) and not quest.is_timing_pending(&"memory_cache"),
+		"the walked, timed cache segment waits for Insight 2 (no acceptance while ineligible)")
+	quest.advance_timing(0.0, 2)
 	check(not quest.needs_placement(&"memory_cache", 1) and quest.needs_placement(&"memory_cache", 2),
 		"the walked cache segment waits for Insight 2 (progress kept)")
 	quest.record_placement(&"memory_cache", Vector3(0, 0, 17), 2)
@@ -950,11 +997,14 @@ func _test_quest_model_rewards_and_snapshots() -> void:
 	check(int(cache.xp) == 60 and not quest.mirror_revealed(), "Memory Cache: ceil(50%% of 120) = 60")
 	quest.freeze_heading(Vector2(0, -1), Vector3(0, 0, 0))
 	quest.debug_arrive()
+	quest.advance_timing(quest.timing_wait(&"echo_shrine"), 3)
 	check(not quest.needs_placement(&"echo_shrine", 2) and quest.needs_placement(&"echo_shrine", 3), "the shrine waits for Insight 3")
 	quest.record_placement(&"echo_shrine", Vector3(0, 0, 0), 3)
 	var shrine := quest.complete_station(&"echo_shrine", 3, 101)
 	check(int(shrine.xp) == 101 and quest.mirror_revealed() and quest.next_station() == &""
-		and quest.needs_placement(&"thirsting_saint", 3) and not quest.needs_placement(&"thirsting_saint", 2),
+		and not quest.needs_placement(&"thirsting_saint", 3), "Echo Shrine: 100%% of the requirement; the mirror is timed")
+	quest.advance_timing(quest.timing_wait(&"thirsting_saint"), 3)
+	check(quest.needs_placement(&"thirsting_saint", 3) and not quest.needs_placement(&"thirsting_saint", 2),
 		"Echo Shrine: 100%% of the requirement and the Mirrored Oasis is revealed (Insight 3)")
 	check(InsightQuestState.frozen_xp(1, 0.25) == 1 and InsightQuestState.frozen_xp(5, 0.5) == 3, "rounding: ceil, at least 1")
 	# Snapshot round trip and sanitizing.
@@ -1171,6 +1221,12 @@ func _test_real_trail_walk() -> void:
 		"Insight 1 through the gated fixture path (no live grant source)")
 	for index in range(12):
 		arena.advance_frame(STEP)
+	# INSIGHT TIMING (updated expectation): Insight 1 alone no longer places
+	# the first trace; its guaranteed time passes through the real Insight tick.
+	check(not quest.has_placement(&"trace_1"), "Insight 1 alone does not place the first trace at once")
+	InsightQuestDriver.elapse_wait(arena, &"trace_1")
+	for index in range(12):
+		arena.advance_frame(STEP)
 	var first: Variant = quest.get_placement(&"trace_1")
 	if not require(first is Vector3, "the first trace was placed by the real bounded probes"):
 		paused = false
@@ -1193,8 +1249,9 @@ func _test_real_trail_walk() -> void:
 	check(prompt.visible, "the live world prompt glyph is shown at the trace")
 	await tap_key(KEY_E)
 	check(int(arena.flow_state) == FLOW_DISCOVERY, "E examines the trace")
-	# The modal's arming delay (held-input safety) passes first.
-	await create_timer(0.45, true, false, true).timeout
+	# The modal's arming delay (wall clock) and the held E's release pass first.
+	if not require(await wait_armed(arena.discovery.menu), "the trace card armed before Escape"):
+		return
 	await tap_key(KEY_ESCAPE)
 	await frames(2)
 	check(int(arena.flow_state) == FLOW_PLAYING and not quest.is_completed(&"trace_1"), "Leave consumes nothing")
@@ -1330,6 +1387,9 @@ func _test_rank_gates_and_rewards() -> void:
 	for index in range(12):
 		arena.advance_frame(STEP)
 	quest.debug_arrive()
+	# INSIGHT TIMING (updated fixture): the cache's due time passes first, so
+	# the next check isolates the rank gate.
+	InsightQuestDriver.elapse_wait(arena, &"memory_cache")
 	for index in range(12):
 		arena.advance_frame(STEP)
 	check(not quest.has_placement(&"memory_cache") and arena.discovery.field.get_point(&"memory_cache") == null,
@@ -1428,6 +1488,8 @@ func _test_timed_survival_excluded() -> void:
 		arena.advance_frame(STEP)
 	check(state.insight.quest.placements().is_empty() and arena.discovery.field.sites.is_empty()
 		and arena.discovery.objective() == null, "Timed Survival: no quest station, no objective")
+	check(is_zero_approx(state.insight.quest.timing_clock()) and int(state.insight.quest.timer_snapshot(&"trace_1").rolls) == 0,
+		"Timed Survival: the Insight clock never runs and nothing is rolled")
 	var context: Dictionary = arena.oasis._live_context()
 	# CHANGED CONTRACT (shared progression): Sharpened Sight is removed in every mode,
 	# so the Oasis context no longer carries an Insight permission at all.
@@ -1901,6 +1963,9 @@ func _test_directional_arena() -> void:
 	# rank a shared Insight 3 binds at run start).
 	state.insight.set_rank(3)
 	paused = true
+	# INSIGHT TIMING (updated fixture): the first trace's guaranteed time
+	# passes through the real Insight tick.
+	InsightQuestDriver.elapse_wait(arena, &"trace_1")
 	for index in range(16):
 		arena.advance_frame(STEP)
 	check(quest.has_placement(&"trace_1") and not quest.has_placement(&"trace_2") and not quest.has_placement(&"trace_3")
@@ -2017,3 +2082,576 @@ func _test_directional_arena() -> void:
 	obstacle.queue_free()
 	paused = false
 	done("directional_arena")
+
+
+# ---------------------------------------------------------- insight timing --
+
+# Upper bound of real ticks for a placement/heading search (a failed bounded
+# cycle waits the rules' retry_seconds of active play before the next one).
+const PLACEMENT_TICKS := 200
+
+
+func timing_rules(first: EncounterTimingPolicy) -> InsightQuestRules:
+	# A TEST-ONLY copy of the shipped rules with another first-trace policy
+	# (the shared resource is never edited).
+	var rules: InsightQuestRules = (load("res://data/insight/insight_quest_rules.tres") as InsightQuestRules).sanitized()
+	rules.first_trace_timing = first
+	return rules
+
+
+func timer_value(quest: InsightQuestState, station: StringName, key: String) -> Variant:
+	return quest.timer_snapshot(station).get(key, null)
+
+
+func insight_frames(arena: Node, count: int, until: StringName = &"") -> bool:
+	# Real Insight ticks through the Arena's per-frame seam
+	# (DiscoveryController.advance) without the other run systems (no shard
+	# pickup can open a modal). True once `until` is placed.
+	var quest: InsightQuestState = arena.run_state.insight.quest
+	for index in range(count):
+		if until != &"" and quest.has_placement(until):
+			return true
+		arena.discovery.advance(STEP)
+	return until != &"" and quest.has_placement(until)
+
+
+func freeze_and_arrive(arena: Node) -> bool:
+	# The field freezes the open segment's heading on real ticks; the walk
+	# itself is skipped (covered by the trail sections).
+	var quest: InsightQuestState = arena.run_state.insight.quest
+	for index in range(PLACEMENT_TICKS):
+		if quest.segment_state() == InsightQuestState.Segment.WALKING:
+			return quest.debug_arrive()
+		arena.discovery.advance(STEP)
+	return false
+
+
+func _test_timing_policy() -> void:
+	var shipped: InsightQuestRules = load("res://data/insight/insight_quest_rules.tres")
+	var first: EncounterTimingPolicy = shipped.first_trace_timing
+	if not require(first != null and shipped.cache_timing != null and shipped.shrine_timing != null
+			and shipped.mirror_timing != null, "the shipped rules carry the four timing policies"):
+		return
+	check(first.kind == EncounterTimingPolicy.Kind.ODDS and is_equal_approx(first.earliest_seconds, 120.0)
+		and is_equal_approx(first.roll_interval_seconds, 30.0) and is_equal_approx(first.base_chance, 0.30)
+		and is_equal_approx(first.chance_step, 0.15) and is_equal_approx(first.guarantee_seconds, 240.0),
+		"first trace: odds from 120 s, every 30 s, 30 %% +15 points, guaranteed at 240 s")
+	check(shipped.cache_timing.is_deterministic() and is_equal_approx(shipped.cache_timing.earliest_seconds, 45.0)
+		and shipped.shrine_timing.is_deterministic() and is_equal_approx(shipped.shrine_timing.earliest_seconds, 60.0)
+		and shipped.mirror_timing.is_deterministic() and is_equal_approx(shipped.mirror_timing.earliest_seconds, 90.0),
+		"cache 45 s, shrine 60 s, mirror 90 s: deterministic due times")
+	var chances: Array = []
+	for failures in range(6):
+		chances.append(first.chance_after(failures))
+	check(is_equal_approx(chances[0], 0.30) and is_equal_approx(chances[1], 0.45) and is_equal_approx(chances[2], 0.60)
+		and is_equal_approx(chances[3], 0.75) and is_equal_approx(chances[4], 0.90) and is_equal_approx(chances[5], 1.0),
+		"each failed roll adds 15 percentage points, capped at 100 %% (%s)" % str(chances))
+	var defaults := InsightQuestRules.new().sanitized()
+	check(is_equal_approx(defaults.timing_for(&"trace_1").guarantee_seconds, 240.0)
+		and is_equal_approx(defaults.timing_for(&"thirsting_saint").earliest_seconds, 90.0)
+		and defaults.timing_for(&"trace_2") == null and defaults.timing_for(&"trace_3") == null,
+		"code defaults equal the shipped data; the walked traces have no timer")
+	# Sanitizing.
+	var broken := EncounterTimingPolicy.new()
+	broken.kind = EncounterTimingPolicy.Kind.ODDS
+	broken.earliest_seconds = NAN
+	broken.roll_interval_seconds = -5.0
+	broken.base_chance = 4.0
+	broken.guarantee_seconds = INF
+	var clean := broken.sanitized()
+	check(is_zero_approx(clean.earliest_seconds) and clean.roll_interval_seconds >= 1.0 and clean.base_chance <= 1.0
+		and clean.guarantee_seconds == -1.0 and not clean.has_guarantee(), "malformed policy values fall back to safe ones")
+	check(is_equal_approx(EncounterTimingPolicy.odds(200.0, 30.0, 0.3, 0.1, 100.0).guarantee_seconds, 200.0),
+		"a guarantee earlier than the earliest time is raised to it")
+	# The shared resource is never written: a timer works on its own copy.
+	var shared_before := [first.earliest_seconds, first.base_chance, first.guarantee_seconds, first.roll_interval_seconds]
+	var probe := EncounterTimer.new(first, 5)
+	probe.tick(300.0, true, false)
+	check(probe.policy != first and probe.is_pending()
+		and [first.earliest_seconds, first.base_chance, first.guarantee_seconds, first.roll_interval_seconds] == shared_before,
+		"a timer runs on a sanitized copy; the shared policy holds no run state")
+	# Exact roll times (a policy that never wins keeps the cadence visible).
+	var never := EncounterTimingPolicy.odds(120.0, 30.0, 0.0, 0.0, 240.0)
+	var cadence := EncounterTimer.new(never, 11)
+	var roll_times: Array = []
+	var seen := 0
+	for second in range(260):
+		cadence.tick(1.0, true, false)
+		if cadence.rolls != seen:
+			roll_times.append(cadence.elapsed())
+			seen = cadence.rolls
+	check(roll_times == [120.0, 150.0, 180.0, 210.0], "rolls at exactly 120/150/180/210 s (%s)" % str(roll_times))
+	check(cadence.is_pending() and cadence.guaranteed and cadence.rolls == 4 and cadence.failures() == 4,
+		"the 240 s guarantee accepts without a fifth roll")
+	var edge := EncounterTimer.new(never, 1)
+	edge.tick(119.9, true, false)
+	var before_edge := edge.rolls
+	edge.tick(0.1, true, false)
+	check(before_edge == 0 and edge.rolls == 1, "nothing at 119.9 s, the first roll at 120 s")
+	# Odds over fixed seeds (deterministic): 30 % then 45 %.
+	var first_hits := 0
+	var second_hits := 0
+	var second_trials := 0
+	for seed_value in range(1, 2001):
+		var timer := EncounterTimer.new(first, seed_value)
+		timer.tick(120.0, true, false)
+		if timer.is_pending():
+			first_hits += 1
+			continue
+		timer.tick(30.0, true, false)
+		second_trials += 1
+		if timer.is_pending():
+			second_hits += 1
+	var first_rate := float(first_hits) / 2000.0
+	var second_rate := float(second_hits) / float(maxi(1, second_trials))
+	check(first_rate > 0.26 and first_rate < 0.34, "the first roll wins about 30 %% (%.3f over 2000 seeds)" % first_rate)
+	check(second_rate > 0.40 and second_rate < 0.50, "after one failure about 45 %% (%.3f)" % second_rate)
+	var twin_a := EncounterTimer.new(first, 77)
+	var twin_b := EncounterTimer.new(first, 77)
+	for step in range(20):
+		twin_a.tick(15.0, true, false)
+		twin_b.tick(15.0, true, false)
+	check(twin_a.to_snapshot() == twin_b.to_snapshot(), "the same seed replays the same outcome")
+	# Isolated stream: the global RNG is untouched by any roll.
+	seed(4242)
+	var expected := randi()
+	seed(4242)
+	for seed_value in range(50):
+		var isolated := EncounterTimer.new(first, seed_value)
+		isolated.tick(120.0, true, false)
+		isolated.tick(30.0, true, false)
+	check(randi() == expected, "rolling never reads or advances the global random stream")
+	randomize()
+	# One roll per tick: no missed-slot burst.
+	var long := EncounterTimer.new(EncounterTimingPolicy.odds(120.0, 30.0, 0.0, 0.0, -1.0), 3)
+	long.tick(1000.0, true, false)
+	check(long.rolls == 1 and long.is_waiting(), "one 1000 s frame rolls ONCE (no catch-up of missed slots)")
+	long.tick(29.0, true, false)
+	var mid_rolls := long.rolls
+	long.tick(1.0, true, false)
+	check(mid_rolls == 1 and long.rolls == 2, "the next roll waits a full eligible interval")
+	# Late eligibility.
+	var late := EncounterTimer.new(never, 4)
+	late.tick(230.0, false, false)
+	check(late.rolls == 0 and late.is_waiting(), "ineligible time rolls nothing")
+	late.tick(0.0, true, false)
+	check(late.rolls == 1, "a late eligibility rolls once, never the missed 120/150/180/210 s slots")
+	late.tick(10.0, true, false)
+	check(late.is_pending() and late.guaranteed and late.rolls == 1, "the 240 s guarantee follows without another roll")
+	var later := EncounterTimer.new(never, 4)
+	later.tick(300.0, false, false)
+	later.tick(0.0, true, false)
+	check(later.is_pending() and later.guaranteed and later.rolls == 0, "eligible only after 240 s: guaranteed at once, no roll")
+	# Blocked: no roll and no RNG, not even past the guarantee.
+	var held := EncounterTimer.new(first, 9)
+	var fresh_state := held.rng_state()
+	held.tick(130.0, true, true)
+	held.tick(200.0, true, true)
+	check(held.rolls == 0 and held.rng_state() == fresh_state and held.is_waiting() and held.blocked_ticks == 2,
+		"blocked time: no roll and the stream never advances")
+	held.tick(0.0, true, false)
+	check(held.is_pending() and held.guaranteed and held.rolls == 0 and held.rng_state() == fresh_state,
+		"the blocker cleared after 240 s: guaranteed without a roll")
+	# Deterministic due time, pending survival, consume once.
+	var due := EncounterTimer.new(EncounterTimingPolicy.due_time(45.0), 2)
+	var due_state := due.rng_state()
+	due.tick(44.9, true, false)
+	var waited := due.is_waiting()
+	due.tick(0.1, true, true)
+	var blocked_at_due := due.is_waiting()
+	due.tick(0.0, true, false)
+	check(waited and blocked_at_due and due.is_pending() and due.rolls == 0 and due.rng_state() == due_state,
+		"due time: not at 44.9 s, held by a blocker at 45 s, accepted once unblocked, never random")
+	due.tick(100.0, false, true)
+	check(due.is_pending() and is_zero_approx(due.seconds_until_certain()), "an accepted chance survives ineligibility and blockers")
+	check(due.consume() and not due.consume() and due.is_consumed() and due.consume_refusals == 1,
+		"consume() succeeds exactly once")
+	check(not EncounterTimer.new(never, 1).consume(), "nothing can be consumed before acceptance")
+	# Snapshot.
+	var mid := EncounterTimer.new(never, 21)
+	mid.tick(160.0, true, false)
+	mid.tick(10.0, true, false)
+	var copy := EncounterTimer.new(never, 999)
+	check(copy.restore_snapshot(mid.to_snapshot()) and copy.to_snapshot() == mid.to_snapshot(), "a timer snapshot round-trips")
+	mid.tick(20.0, true, false)
+	copy.tick(20.0, true, false)
+	check(mid.rolls == 2 and mid.to_snapshot() == copy.to_snapshot(), "a restored timer continues identically")
+	check(not copy.setup(first, 1) and not EncounterTimer.new().restore_snapshot({"version": 9}),
+		"a started timer keeps its policy and stream; an unknown version is refused")
+	done("timing_policy")
+
+
+func _test_timing_quest() -> void:
+	# Late rank (a policy that never wins a roll keeps the counts exact).
+	var late := new_quest()
+	late.configure(timing_rules(EncounterTimingPolicy.odds(120.0, 30.0, 0.0, 0.0, 240.0)))
+	late.advance_timing(200.0, 0)
+	check(is_equal_approx(late.timing_clock(), 200.0) and int(timer_value(late, &"trace_1", "rolls")) == 0
+		and not late.needs_placement(&"trace_1", 0), "Insight 0 for 200 s: the clock runs, nothing is rolled")
+	late.advance_timing(STEP, 1)
+	check(int(timer_value(late, &"trace_1", "rolls")) == 1, "the rank arriving late rolls ONCE (no catch-up)")
+	late.advance_timing(STEP, 1)
+	check(int(timer_value(late, &"trace_1", "rolls")) == 1 and not late.needs_placement(&"trace_1", 1),
+		"the next frame does not re-roll")
+	late.advance_timing(40.0, 1)
+	check(late.needs_placement(&"trace_1", 1) and bool(timer_value(late, &"trace_1", "guaranteed"))
+		and int(timer_value(late, &"trace_1", "rolls")) == 1, "the 240 s guarantee then allows the placement")
+	check(late.owed_rewards().is_empty() and late.completed_count() == 0, "an accepted chance is no reward and no completion")
+	# Blocker: no roll, no RNG, no placement.
+	var blocked := new_quest()
+	var fresh_rng := int(timer_value(blocked, &"trace_1", "rng_state"))
+	blocked.advance_timing(130.0, 1, "Finish the boss first")
+	check(int(timer_value(blocked, &"trace_1", "rolls")) == 0 and int(timer_value(blocked, &"trace_1", "rng_state")) == fresh_rng
+		and blocked.is_timing_held() and not blocked.needs_placement(&"trace_1", 1), "a run blocker: no roll, no RNG, no placement")
+	blocked.advance_timing(0.0, 1)
+	check(int(timer_value(blocked, &"trace_1", "rolls")) == 1 and not blocked.is_timing_held(), "the blocker cleared: exactly one roll")
+	# Exact threshold with a sure chance.
+	var sure := new_quest()
+	sure.configure(timing_rules(EncounterTimingPolicy.odds(120.0, 30.0, 1.0, 0.0, 240.0)))
+	sure.advance_timing(119.9, 1)
+	var early := sure.needs_placement(&"trace_1", 1)
+	sure.advance_timing(0.1, 1)
+	check(not early and sure.needs_placement(&"trace_1", 1) and int(timer_value(sure, &"trace_1", "rolls")) == 1,
+		"the first trace is never due before 120 active seconds and is at exactly 120 s")
+	# Guaranteed fallback after four failed rolls.
+	var unlucky := new_quest()
+	unlucky.configure(timing_rules(EncounterTimingPolicy.odds(120.0, 30.0, 0.0, 0.0, 240.0)))
+	for second in range(239):
+		unlucky.advance_timing(1.0, 1)
+	var rolled := int(timer_value(unlucky, &"trace_1", "rolls"))
+	var before_guarantee := unlucky.needs_placement(&"trace_1", 1)
+	unlucky.advance_timing(1.0, 1)
+	check(rolled == 4 and not before_guarantee and unlucky.needs_placement(&"trace_1", 1)
+		and bool(timer_value(unlucky, &"trace_1", "guaranteed")), "four failed rolls, then guaranteed at 240 s")
+	# Accepted but unplaced: retried, never re-rolled, consumed once.
+	var retry := new_quest()
+	retry.advance_timing(retry.timing_wait(&"trace_1"), 1)
+	if not require(retry.is_timing_pending(&"trace_1"), "the guarantee accepted the first trace"):
+		return
+	var accepted_rolls := int(timer_value(retry, &"trace_1", "rolls"))
+	retry.advance_timing(STEP, 1, "Finish the boss first")
+	check(retry.is_timing_pending(&"trace_1") and not retry.needs_placement(&"trace_1", 1)
+		and not retry.record_placement(&"trace_1", Vector3.ZERO, 1), "a blocker holds the accepted chance; placement is refused")
+	retry.advance_timing(STEP, 0)
+	check(retry.is_timing_pending(&"trace_1") and not retry.needs_placement(&"trace_1", 0), "a lost eligibility keeps it too")
+	for attempt in range(30):
+		retry.advance_timing(1.0, 1)
+	check(retry.is_timing_pending(&"trace_1") and int(timer_value(retry, &"trace_1", "rolls")) == accepted_rolls
+		and retry.needs_placement(&"trace_1", 1), "frames without a valid placement never re-roll and never lose it")
+	check(retry.record_placement(&"trace_1", Vector3(4, 0, 0), 1)
+		and int(timer_value(retry, &"trace_1", "status")) == EncounterTimer.Status.CONSUMED
+		and not retry.record_placement(&"trace_1", Vector3(8, 0, 0), 1) and retry.get_placement(&"trace_1") == Vector3(4, 0, 0),
+		"the genuine placement consumes it exactly once")
+	check(retry.owed_rewards().is_empty(), "no reward exists before a genuine claim")
+	# Cooldowns after the GENUINE prior claims; the walk stays a prerequisite.
+	var chain := new_quest()
+	chain.advance_timing(chain.timing_wait(&"trace_1"), 3)
+	chain.record_placement(&"trace_1", Vector3(0, 0, 0), 3)
+	chain.complete_station(&"trace_1", 3, 50)
+	chain.freeze_heading(Vector2(1, 0), Vector3(17, 0, 0))
+	chain.debug_arrive()
+	check(chain.record_placement(&"trace_2", Vector3(17, 0, 0), 3), "trace 2 has no timer (the walk is its gate)")
+	chain.complete_station(&"trace_2", 3, 50)
+	chain.freeze_heading(Vector2(0, 1), Vector3(17, 0, 17))
+	chain.debug_arrive()
+	chain.record_placement(&"trace_3", Vector3(17, 0, 17), 3)
+	chain.advance_timing(100.0, 3)
+	check(not chain.is_timing_armed(&"memory_cache"), "no cache timer before the genuine Lost Tracks completion")
+	chain.complete_station(&"trace_3", 3, 50)
+	check(chain.is_timing_armed(&"memory_cache") and is_equal_approx(chain.timing_wait(&"memory_cache"), 45.0),
+		"the cache timer starts at the completion: 45 s")
+	chain.advance_timing(45.0, 3)
+	check(not chain.is_timing_pending(&"memory_cache") and not chain.needs_placement(&"memory_cache", 3),
+		"45 s passed but the cache segment was not walked: directional travel stays a prerequisite")
+	chain.freeze_heading(Vector2(-1, 0), Vector3(0, 0, 17))
+	chain.debug_arrive()
+	chain.advance_timing(0.0, 3)
+	check(chain.needs_placement(&"memory_cache", 3), "walked and due: the cache may be placed")
+	chain.record_placement(&"memory_cache", Vector3(0, 0, 17), 3)
+	chain.advance_timing(100.0, 3)
+	check(not chain.is_timing_armed(&"echo_shrine"), "placing the cache starts nothing; only the genuine claim does")
+	chain.complete_station(&"memory_cache", 3, 50)
+	check(is_equal_approx(chain.timing_wait(&"echo_shrine"), 60.0), "the shrine timer starts at the cache claim: 60 s")
+	chain.freeze_heading(Vector2(0, -1), Vector3(0, 0, 0))
+	chain.debug_arrive()
+	chain.advance_timing(59.9, 3)
+	var shrine_early := chain.needs_placement(&"echo_shrine", 3)
+	chain.advance_timing(0.1, 3)
+	check(not shrine_early and chain.needs_placement(&"echo_shrine", 3), "the shrine: not at 59.9 s, due at 60 s")
+	chain.record_placement(&"echo_shrine", Vector3(0, 0, 0), 3)
+	chain.complete_station(&"echo_shrine", 3, 50)
+	check(chain.mirror_revealed() and not chain.needs_placement(&"thirsting_saint", 3)
+		and is_equal_approx(chain.timing_wait(&"thirsting_saint"), 90.0), "the mirror timer starts at the shrine claim: 90 s")
+	chain.advance_timing(89.9, 3)
+	var saved := chain.to_snapshot()
+	var clock_saved := chain.timing_clock()
+	var mirror_early := chain.needs_placement(&"thirsting_saint", 3)
+	chain.advance_timing(0.1, 3)
+	check(not mirror_early and chain.needs_placement(&"thirsting_saint", 3), "the mirror: not at 89.9 s, due at 90 s")
+	# Snapshots: the waits survive; data without timing waits the full time.
+	var restored := new_quest()
+	check(restored.restore_snapshot(saved) and absf(restored.timing_wait(&"thirsting_saint") - 0.1) < 0.001
+		and is_equal_approx(restored.timing_clock(), clock_saved) and not restored.needs_placement(&"thirsting_saint", 3),
+		"a snapshot keeps the Insight clock and the remaining wait")
+	var legacy := saved.duplicate(true)
+	legacy.erase("timing")
+	var conservative := new_quest()
+	check(conservative.restore_snapshot(legacy) and is_equal_approx(conservative.timing_wait(&"thirsting_saint"), 90.0)
+		and int(timer_value(conservative, &"trace_1", "status")) == EncounterTimer.Status.CONSUMED,
+		"data without timing waits the full time (never an instant station); placed stations stay consumed")
+	var pending_quest := new_quest()
+	pending_quest.advance_timing(pending_quest.timing_wait(&"trace_1"), 1)
+	var carried := new_quest()
+	check(carried.restore_snapshot(pending_quest.to_snapshot()) and carried.is_timing_pending(&"trace_1")
+		and carried.needs_placement(&"trace_1", 1), "an accepted, unplaced chance survives a snapshot")
+	# Isolated stream at the quest level.
+	seed(777)
+	var expected := randi()
+	seed(777)
+	var isolated := new_quest()
+	for index in range(10):
+		isolated.advance_timing(30.0, 1)
+	check(randi() == expected, "Insight timing never reads or advances the global random stream")
+	randomize()
+	done("timing_quest")
+
+
+func _test_timing_pause_and_travel() -> void:
+	var arena: Node = await new_arena()
+	if not composed(arena):
+		return
+	var state: RunState = arena.run_state
+	var quest: InsightQuestState = state.insight.quest
+	var field: Node = arena.discovery.field
+	state.insight.set_rank(1)
+	paused = true
+	var start := quest.timing_clock()
+	for index in range(6):
+		arena.advance_frame(STEP)
+	check(absf(quest.timing_clock() - start - 6.0 * STEP) < 0.0001, "PLAYING surface frames advance the Insight clock")
+	# Pause: no run frame, no Insight time (also on real frames).
+	paused = false
+	arena.toggle_pause()
+	if not require(int(arena.flow_state) == FLOW_PAUSED, "the run is paused"):
+		return
+	var at_pause := quest.timing_clock()
+	var run_at_pause: float = arena.elapsed_time
+	arena.advance_frame(60.0)
+	await frames(6)
+	check(quest.timing_clock() == at_pause and float(arena.elapsed_time) == run_at_pause, "pause advances no Insight time")
+	arena.toggle_pause()
+	await frames(2)
+	if not require(int(arena.flow_state) == FLOW_PLAYING, "the run resumed"):
+		return
+	# Test fixture: the first trace is ACCEPTED by the model's own tick and the
+	# run leaves before any placement frame.
+	paused = true
+	quest.advance_timing(quest.timing_wait(&"trace_1"), 1)
+	if not require(quest.is_timing_pending(&"trace_1") and not quest.has_placement(&"trace_1"),
+			"fixture: the first trace is accepted but not placed"):
+		paused = false
+		return
+	var accepted_rolls := int(timer_value(quest, &"trace_1", "rolls"))
+	var trial: Node = null
+	for encounter: Node in arena.encounters:
+		if encounter.get("wave_plan") is Array and encounter.get("reward_chest_id") != null:
+			trial = encounter
+	if not require(trial != null, "the Cistern trial encounter exists"):
+		paused = false
+		return
+	# Invalid authoring data aborts the trial (no reward) so the return opens.
+	trial.wave_plan = [[{"id": "no_such_enemy_file", "count": 1}]]
+	paused = false
+	arena.travel.debug_enabled = true
+	if not require(bool(arena.travel.debug_travel_now(true)), "travel to the Cistern"):
+		return
+	await frames(8)
+	if not require(arena.get_area_id() == &"cistern", "the run arrived in the Cistern"):
+		return
+	var below := quest.timing_clock()
+	var run_below: float = arena.elapsed_time
+	paused = true
+	for index in range(30):
+		arena.advance_frame(0.1)
+	check(quest.timing_clock() == below and float(arena.elapsed_time) > run_below + 2.9,
+		"below ground the run clock runs but the Insight clock does not (travel and other areas)")
+	check(quest.is_timing_pending(&"trace_1") and not quest.has_placement(&"trace_1") and field.sites.is_empty()
+		and field.get_point(&"trace_1") == null, "the accepted trace waits: nothing appears below ground")
+	paused = false
+	if not require(bool(arena.travel.debug_travel_now(true)), "travel back to the surface"):
+		return
+	await frames(8)
+	paused = true
+	check(arena.get_area_id() == &"surface" and insight_frames(arena, PLACEMENT_TICKS, &"trace_1"),
+		"back on the surface the accepted trace is placed")
+	check(int(timer_value(quest, &"trace_1", "status")) == EncounterTimer.Status.CONSUMED
+		and int(timer_value(quest, &"trace_1", "rolls")) == accepted_rolls and int(field.notices_sent) == 1,
+		"placed once, never re-rolled, one reveal notice")
+	paused = false
+	done("timing_pause_travel")
+
+
+func _test_timing_boss_blocker() -> void:
+	var arena: Node = await new_arena()
+	if not composed(arena):
+		return
+	var state: RunState = arena.run_state
+	var quest: InsightQuestState = state.insight.quest
+	state.insight.set_rank(1)
+	var fresh_rng := int(timer_value(quest, &"trace_1", "rng_state"))
+	var boss: Node3D = await spawn_scheduled_boss(arena)
+	if not require(boss != null and not String(arena.interaction_block_reason()).is_empty(), "a real scheduled boss fights"):
+		return
+	paused = true
+	var clock := quest.timing_clock()
+	arena.discovery.advance(130.0)
+	check(quest.timing_clock() - clock >= 129.99 and quest.is_timing_held()
+		and int(timer_value(quest, &"trace_1", "rolls")) == 0 and int(timer_value(quest, &"trace_1", "rng_state")) == fresh_rng
+		and not quest.has_placement(&"trace_1"), "under a boss the Insight clock runs but nothing rolls: no RNG, no trace")
+	arena.discovery.advance(115.0)
+	insight_frames(arena, 6)
+	check(quest.timing_clock() >= 245.0 and not quest.is_timing_pending(&"trace_1")
+		and int(timer_value(quest, &"trace_1", "rolls")) == 0 and not quest.has_placement(&"trace_1"),
+		"even past the 240 s guarantee the boss holds the first trace")
+	paused = false
+	kill(boss)
+	await frames(2)
+	await resolve_ordinary(arena)
+	paused = true
+	if not require(String(arena.interaction_block_reason()).is_empty(), "the boss fight ended (no blocker)"):
+		paused = false
+		return
+	check(insight_frames(arena, PLACEMENT_TICKS, &"trace_1") and bool(timer_value(quest, &"trace_1", "guaranteed"))
+		and int(timer_value(quest, &"trace_1", "rolls")) == 0 and int(timer_value(quest, &"trace_1", "rng_state")) == fresh_rng
+		and int(timer_value(quest, &"trace_1", "status")) == EncounterTimer.Status.CONSUMED,
+		"the blocker cleared: the guarantee places the trace once, still without a roll")
+	check(quest.owed_rewards().is_empty() and not quest.is_completed(&"trace_1"), "no reward or completion without the genuine claim")
+	paused = false
+	done("timing_boss")
+
+
+func _test_timing_claim_chain() -> void:
+	var arena: Node = await new_arena()
+	if not composed(arena):
+		return
+	var state: RunState = arena.run_state
+	var quest: InsightQuestState = state.insight.quest
+	var discovery: Node = arena.discovery
+	var field: Node = discovery.field
+	state.insight.set_rank(3)
+	paused = true
+	# First trace: nothing before 120 s; the guarantee through the real tick.
+	# The arena's own setup frames already ticked the armed timer, so the lead
+	# tick is measured from its actual elapsed time: lead + three real frames
+	# end exactly one frame short of the earliest roll.
+	var earliest: float = quest.rules.first_trace_timing.earliest_seconds
+	if not require(quest.is_timing_armed(&"trace_1") and is_equal_approx(earliest, 120.0),
+			"the first-trace timer is armed with its 120 s earliest roll"):
+		paused = false
+		return
+	var at_setup := float(timer_value(quest, &"trace_1", "elapsed"))
+	var last_quiet := earliest - STEP
+	if not require(at_setup >= 0.0 and at_setup + 3.0 * STEP < last_quiet and int(timer_value(quest, &"trace_1", "rolls")) == 0,
+			"setup left room below the earliest roll (%.4f s already active)" % at_setup):
+		paused = false
+		return
+	discovery.advance(last_quiet - 3.0 * STEP - at_setup)
+	insight_frames(arena, 3)
+	var quiet_elapsed := float(timer_value(quest, &"trace_1", "elapsed"))
+	check(absf(quiet_elapsed - last_quiet) < EncounterTimer.EPSILON
+		and quiet_elapsed + EncounterTimer.EPSILON < earliest
+		and not quest.has_placement(&"trace_1") and int(timer_value(quest, &"trace_1", "rolls")) == 0
+		and int(timer_value(quest, &"trace_1", "status")) == EncounterTimer.Status.WAITING,
+		"real ticks: no roll and no trace before 120 active seconds (%.4f s)" % quiet_elapsed)
+	InsightQuestDriver.elapse_wait(arena, &"trace_1")
+	if not require(insight_frames(arena, PLACEMENT_TICKS, &"trace_1"), "the first trace is placed through the real field"):
+		paused = false
+		return
+	check(int(timer_value(quest, &"trace_1", "status")) == EncounterTimer.Status.CONSUMED
+		and bool(timer_value(quest, &"trace_1", "guaranteed")), "one long tick past 240 s: guaranteed (one decision, no burst)")
+	# An open card is a paused choice: no run frame, no Insight time.
+	var trace_point: Vector3 = quest.get_placement(&"trace_1")
+	arena.player.global_position = trace_point + Vector3(0.0, 0.0, 1.4)
+	field.mark_discontinuity()
+	root.gui_release_focus()
+	if not require(bool(discovery.try_interaction(&"trace_1")) and int(arena.flow_state) == FLOW_DISCOVERY,
+			"the trace card opens through the real interaction"):
+		paused = false
+		return
+	var menu_clock := quest.timing_clock()
+	arena.advance_frame(30.0)
+	await frames(2)
+	check(int(arena.flow_state) == FLOW_DISCOVERY and quest.timing_clock() == menu_clock, "an open card advances no Insight time")
+	discovery.choose(discovery.model.token, InsightDiscoveryModel.ACCEPT)
+	await frames(2)
+	paused = true
+	if not require(quest.is_completed(&"trace_1"), "trace 1 claimed for real"):
+		paused = false
+		return
+	var reached: String = InsightQuestDriver.reach(arena, &"trace_3", root)
+	if not require(reached.is_empty() and InsightQuestDriver.claim(arena, &"trace_3", root),
+			"the real quest claimed the Lost Tracks " + reached):
+		paused = false
+		return
+	# Each timed station: due exactly its time after the GENUINE prior claim.
+	var steps := [[&"memory_cache", 45.0, true], [&"echo_shrine", 60.0, true], [&"thirsting_saint", 90.0, false]]
+	for entry: Array in steps:
+		var station: StringName = entry[0]
+		var seconds: float = entry[1]
+		check(quest.is_timing_armed(station) and absf(quest.timing_wait(station) - seconds) < 0.001,
+			"%s: its timer starts at the genuine previous claim (%.0f s)" % [station, seconds])
+		if bool(entry[2]) and not require(freeze_and_arrive(arena), "%s: the segment froze and arrived" % station):
+			paused = false
+			return
+		discovery.advance(maxf(0.0, quest.timing_wait(station) - 0.5))
+		insight_frames(arena, 12)
+		check(not quest.has_placement(station) and not quest.is_timing_pending(station),
+			"%s: 0.3 s before its due time nothing appears" % station)
+		discovery.advance(0.3)
+		if not require(insight_frames(arena, PLACEMENT_TICKS, station), "%s: placed at its due time" % station):
+			paused = false
+			return
+		check(int(timer_value(quest, station, "status")) == EncounterTimer.Status.CONSUMED and int(timer_value(quest, station, "rolls")) == 0,
+			"%s: a deterministic due time, consumed by the placement" % station)
+		if station != &"thirsting_saint" and not require(InsightQuestDriver.claim(arena, station, root),
+				"%s: claimed through the real interaction" % station):
+			paused = false
+			return
+	var paid_once := true
+	for id in InsightQuestState.REWARD_IDS:
+		var reward: Dictionary = quest.get_reward(id)
+		if reward.is_empty() or not bool(reward.get("paid", false)) or int(reward.get("record", 0)) <= 0:
+			paid_once = false
+	check(paid_once and quest.owed_rewards().is_empty() and int(discovery.pay_owed_rewards()) == 0
+		and int(discovery.rewards_paid) == 3, "the three quest rewards were reserved and deposited exactly once")
+	# The Saint cannot start while another boss is active; the offer remains.
+	field.ensure_sites()
+	var mirror: Vector3 = quest.get_placement(&"thirsting_saint")
+	arena.player.global_position = mirror + Vector3(0.0, 0.0, 1.4)
+	field.mark_discontinuity()
+	root.gui_release_focus()
+	if not require(bool(discovery.try_interaction(&"thirsting_saint")) and bool(discovery.model.is_summon()),
+			"the mirror card opens through the real interaction"):
+		paused = false
+		return
+	var token: int = discovery.model.token
+	var ledger := (state.insight.to_snapshot().discoveries as Array).size()
+	arena.bosses.debug_force_event(arena.elapsed_time)
+	arena.bosses.advance(0.0, arena.elapsed_time)
+	if not require(bool(arena.bosses.is_event_active()), "a scheduled boss event is underway"):
+		paused = false
+		return
+	check(not String(arena.optional_boss.summon_block_reason()).is_empty(), "the summon permission names the other boss")
+	discovery.choose(token, InsightDiscoveryModel.ACCEPT)
+	await frames(2)
+	check(not bool(arena.bosses.is_optional_event_active()) and int(arena.flow_state) == FLOW_DISCOVERY
+		and int(discovery.model.token) == token and bool(discovery.model.is_summon())
+		and (state.insight.to_snapshot().discoveries as Array).size() == ledger and state.insight.get_reserved_count() == 0,
+		"the Saint cannot start under another boss; the same offer stays open and nothing is consumed")
+	discovery.choose(token, InsightDiscoveryModel.LEAVE)
+	await frames(2)
+	check(int(arena.flow_state) != FLOW_DISCOVERY and quest.has_placement(&"thirsting_saint")
+		and quest.is_available(&"thirsting_saint", 3) and not state.insight.has_discovered(&"insight.thirsting_saint"),
+		"Leave: the mirror and its voluntary summon remain for later")
+	paused = false
+	done("timing_chain")
