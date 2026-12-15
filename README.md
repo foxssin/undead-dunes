@@ -377,7 +377,7 @@ Bosses must go through BossDirector. Both the debug list and direct spawn comman
 - [`data/bosses/dune_abomination.tres`](data/bosses/dune_abomination.tres) ([`BossDefinition`](scripts/definitions/boss_definition.gd)) holds the movement settings, stage scaling, music and `patterns`.
 - The patterns are [`BossAttackPattern`](scripts/definitions/boss_attack_pattern.gd) entries with kinds CHARGE and SLAM. A new kind needs a branch in [`scripts/enemies/dune_abomination.gd`](scripts/enemies/dune_abomination.gd).
 - The boss references its own `EnemyDefinition`, [`data/enemies/dune_abomination.tres`](data/enemies/dune_abomination.tres), with `is_boss = true`.
-- The schedule is in [`data/run/standard_boss_rules.tres`](data/run/standard_boss_rules.tres) ([`BossEventRules`](scripts/definitions/boss_event_rules.gd)).
+- The schedule is in [`data/run/standard_boss_rules.tres`](data/run/standard_boss_rules.tres) ([`BossEventRules`](scripts/definitions/boss_event_rules.gd)). [`BossSchedule`](scripts/boss/boss_schedule.gd) owns the slots, deadlines, retries, skips and hunter / finale priority; whether a regular event is due is answered by the shared deterministic due gate of the encounter timing primitives (no extra clock, no random draw; see [`docs/ARCHITECTURE.md` "Encounter timing"](docs/ARCHITECTURE.md#encounter-timing)).
 - The BossDirector node in `arena.tscn` has a single `boss_definition`.
 
 ## Combat and Identity

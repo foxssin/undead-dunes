@@ -214,22 +214,26 @@ func tick_clock(clock_value: float, delta: float, eligible: bool, blocked: bool)
 
 func _advance(now: float, credit: float, eligible: bool, blocked: bool) -> bool:
 	# The shared decision of one tick, `now` being the clock the thresholds
-	# are compared with and `credit` this tick's eligible time.
-	if blocked:
+	# are compared with and `credit` this tick's eligible time. The blocker /
+	# eligibility / earliest-time gate is the policy's pure DUE GATE, the same
+	# query owners with their own deadlines use (BossSchedule regular events),
+	# so a DUE_TIME timer accepts on exactly the moments that gate calls DUE.
+	var gate := policy.gate_at(now, policy.earliest_seconds, eligible, blocked)
+	if gate == EncounterTimingPolicy.Gate.BLOCKED:
 		blocked_ticks += 1
 		return false
-	if not eligible or not _reached(now, policy.earliest_seconds):
+	if gate != EncounterTimingPolicy.Gate.DUE:
 		return false
 	if policy.is_deterministic():
 		_status = Status.PENDING
 		return true
-	if policy.has_guarantee() and _reached(now, policy.guarantee_seconds):
+	if policy.has_guarantee() and policy.reached(now, policy.guarantee_seconds):
 		guaranteed = true
 		_status = Status.PENDING
 		return true
 	_eligible += credit
 	if policy.cadence == EncounterTimingPolicy.Cadence.NEXT_ROLL_AT:
-		if not _reached(now, _next_roll_at):
+		if not policy.reached(now, _next_roll_at):
 			return false
 		# Due again one interval after THIS roll, whatever its outcome.
 		_next_roll_at = now + policy.roll_interval_seconds
@@ -266,10 +270,6 @@ func _roll() -> bool:
 		# A fresh full interval, never "interval minus overshoot": no burst.
 		_roll_wait = policy.roll_interval_seconds
 	return false
-
-
-func _reached(now: float, at: float) -> bool:
-	return now + policy.threshold_tolerance >= at
 
 
 func _credit(step: float) -> float:

@@ -567,6 +567,18 @@ Two suites cover the mode (design: [`README.md` "Survive 15 Min"](../README.md#s
 
 The gameplay suite places the pure active clock right before a boundary and then drives real `Arena.advance_frame` / director / timeline steps (the convention of the boss suites); every kill is a real `Enemy.take_attributed_hit` death. It asserts functional contracts only; it is not a balance, pacing or load measurement and prints none.
 
+A load adapter runs the Gravebound Pursuer load measurement in this mode (fixture-advanced boundaries, a scripted bot; not a player run or a balance guarantee):
+
+```
+<godot_console.exe> --headless --path . --audio-driver Dummy --fixed-fps 60 --script res://tests/regression/survival15_load.gd
+```
+
+| Suite | Sections (minimum checks) | Summary |
+|---|---|---|
+| `regression/survival15_load.gd` (extends `gravebound_pursuer_load.gd` in mode 2: a full 240-actor crowd around the attacking finale hunter on every physics step; three bot fights against the genuine 90000 HP Pursuer with 28800 HP planned stage-2 Abomination baselines; prints `STRESS`/`FIGHT` lines) | stress 12, fights 18 | `GRAVEBOUND PURSUER LOAD checks=N failures=0 sections=2/2` |
+
+Stress accounting (header of the suite): the crowd measured right after each step's top-up (POST, the crowd that physics tick simulates, counted exactly as the shipped cap counts it) must be exactly 240 on every step and never above it. Every actor that enters or leaves the Enemies container is recorded as it happens: detached by the director (must equal its thinning / replacement counters), freed after a genuine death, or freed alive (distance cleanup). The count before the top-up (PRE) must equal the previous POST minus the recorded exits plus the game's own entries, the top-up must place exactly the shortfall, and every recorded death must have left the container or still be a dying body. PRE, its minimum and the living / dying split are printed, not bounded: real kills legitimately take more than a few actors per step. The fight expectations use the x100 enemy-health unit (Pursuer 90000, stage-2 Abomination 18000 x 1.6 = 28800).
+
 Intentionally changed expectations elsewhere (commented in the suites): `regression/achievement_icon_slots.gd` (16 shipped achievements, `survival15_victory` appended with `ACH_GRAVE_SURVIVOR`), `regression/progression_profiles.gd` (the appended achievement id).
 
 ## Reward Presentation (chest reveal + permanent unlock notices, RunFlow REVEAL = 11)
@@ -617,7 +629,7 @@ Five suites cover the escalated Dune Abomination (Grave Quake presentation: [`RE
 | `visual/abomination_escalation_visual.gd` (real scenes; PNGs only with a rendering device) | bodies 10, quake 14, hud 24; 13 captures | `ABOMINATION ESCALATION VISUAL captures=13 checks=N failures=0 sections=3/3` (captures=0 headless) |
 | `audio/abomination_escalation_audio.gd` (listening fixture: 2 one-shots, 6 references, 4 mixes + manifest; PCM and routing checks) | - | `ABOMINATION ESCALATION AUDIO files=12 failed=0 checks=N` |
 
-Intended semantic change elsewhere (no assertion edited): `regression/gravebound_pursuer_load.gd` fights "the actual stage-2 (600 s) Dune Abomination" as its comparison baseline; that boss is now the ESCALATED one, so the printed baseline `FIGHT` numbers change. Its only baseline assertion (288 HP) still holds.
+Intended semantic change elsewhere (no assertion edited): `regression/gravebound_pursuer_load.gd` fights "the actual stage-2 (600 s) Dune Abomination" as its comparison baseline; that boss is now the ESCALATED one, so the printed baseline `FIGHT` numbers change. Its only baseline assertion is the boss's health, now 28800 HP in the x100 enemy-health unit (`docs/HEALTH_DAMAGE.md`).
 
 ## Gravebound Pursuer (guaranteed Endless hunter, Necropolis unlock)
 
@@ -637,9 +649,11 @@ Six suites cover the Gravebound Pursuer (design: [`docs/ARCHITECTURE.md`](../doc
 | `regression/gravebound_pursuer_models.gd` (pure; no scene) | boundaries 22, pending 14, clock_jumps 8, loss_retry 16, survival 8, rules 16, shapes 30, ring_gaps 10, entry_policy 14, facts 16, catalog 8 | `GRAVEBOUND PURSUER MODELS checks=N failures=0 sections=11/11` |
 | `regression/gravebound_pursuer_gameplay.gd` (real arenas; schedule, arrival, pending, all attacks, phase 2, displacement, pause/cleanup, lost/retry, damage by all characters and Ultimates, Survival) | schedule 14, arrival 14, pending 14, attacks 34, phase2 10, no_push 8, pause_clean 12, lost_retry 16, damage 22, survival 8 | `GRAVEBOUND PURSUER GAMEPLAY checks=N failures=0 sections=10/10` |
 | `regression/gravebound_pursuer_progression.gd` (real non-fixture arena, memory profile stores; reward/unlock once, provenance, profiles, menu, entry gate) | genuine 26, restart 6, spoof 14, profiles 14, menu 28, entry 10 | `GRAVEBOUND PURSUER PROGRESSION checks=N failures=0 sections=6/6` |
-| `regression/gravebound_pursuer_load.gd` (constant 240 actors + the attacking hunter; three bot-driven fight measurements with Abomination baselines; prints `STRESS`/`FIGHT` lines) | stress 12, fights 18 | `GRAVEBOUND PURSUER LOAD checks=N failures=0 sections=2/2` |
+| `regression/gravebound_pursuer_load.gd` (Endless: a full 240-actor crowd around the attacking hunter on every physics step; three bot-driven fights against the genuine 90000 HP Pursuer with 28800 HP stage-2 Abomination baselines; prints `STRESS`/`FIGHT` lines) | stress 12, fights 18 | `GRAVEBOUND PURSUER LOAD checks=N failures=0 sections=2/2` |
 | `visual/gravebound_pursuer_visual.gd` (real scenes; PNGs only with a rendering device) | fight 14, necropolis 10 (normal Character Select EN/DE/PL + EN 640x480, before and after the unlock, with the confirmed-world summary and WITHOUT Necropolis unlock lines; a refused forged Necropolis Play with its reason); 17 captures | `GRAVEBOUND PURSUER VISUAL captures=17 checks=N failures=0 sections=2/2` |
 | `audio/gravebound_pursuer_audio.gd` (listening fixture: 11 one-shots, 4 references, 3 mixes + manifest) | - | `GRAVEBOUND PURSUER AUDIO files=18 failed=0 checks=N` |
+
+The load suite's stress accounting follows the same rules as `regression/survival15_load.gd` (see its header and the Survival15 section above). The crowd measured right after each step's top-up (POST) must be exactly 240 on every step and never above it. Every exit from or entry into the Enemies container is recorded: detached by the director (must equal its thinning / replacement counters), freed after a genuine death, or freed alive. PRE, the count before the top-up, must equal the previous POST minus the recorded exits plus the game's own entries. The top-up must place exactly the shortfall, and every recorded death must have left the container or still be a dying body. PRE (`live_min` / `pre_min`) is printed, not floored, because real kills plus the event thinning legitimately remove more than a few actors in one step. The fight expectations use the x100 enemy-health unit (Pursuer 90000, stage-2 Abomination 28800).
 
 Intentionally changed expectations elsewhere (commented in the suites): `regression/arena_composition.gd` and `regression/timed_survival_events.gd` (the `HunterBossController` after the optional boss), `regression/achievement_icon_slots.gd` (15 achievements, a fifth locked Necropolis Content row), `regression/progression_wiring.gd` (Content `4 / 5`), `regression/progression_profiles.gd` (the appended achievement and the registered, unready Necropolis).
 
@@ -2484,21 +2498,45 @@ events, clocks, counters, chances and RNG stream states:
 - `caravan`: 40 seeds x 3 patterns: the appearance timer vs `elapsed >=
   appear_at` with thresholds on, just after and just before frame clocks,
   area changes, blockers and failed placements; one consumption, no draw.
+- `boss`: the due gate (blocker first, ineligible waits past its deadline,
+  the 1e-6 tolerance, NaN clocks and infinite deadlines, 5000 sweeps against
+  `elapsed + TIME_EPSILON >= deadline`); 30 seeded runs in which a
+  `DUE_TIME` timer on the boss policy and a shipped Endless `BossSchedule`
+  accept on the same tick (same blockers, no roll, no draw, some inside the
+  tolerance); then `BossSchedule` against `LegacyBossSchedule` (a subclass
+  restoring the pre-migration bodies of `is_regular_due`, `due_midboss`,
+  `update_plan` and `_superseded`) over 9 scenarios x 5 seeds x 3 patterns:
+  Endless (shipped, with the hunter, with a configuration-failed hunter,
+  fast 45 / 30 s slots with a reserved slot), Survive 5 Min (lead 60 and 0)
+  and planned Survival schedules (the shipped 300 / 600 plan with its 900 s
+  finale, a dense plan that supersedes and expires midbosses, a late plan
+  whose pending midboss meets the finale). Frames land on, inside and just
+  outside the tolerance of each deadline; due events are sometimes held;
+  fights of random length (long ones skip slots) end in kills or losses.
+  Every frame compares due kinds, starts and role stages, skips, snapshots,
+  start history, `seconds_until_next`, `next_boss_time` and boundary probes
+  around `next_event_time` and the next pending row; plus the shipped Endless
+  slot rule (a fight to 820 s skips 600 and the reserved 900).
 - `wiring` (real arena, seed 77): the production owners hold their timers on
   their shipped streams, a present caravan is armed at its seeded time,
   writing `appear_at` re-arms, pause never ticks, a real reveal consumes once,
   and 105 s of real frames keep the oasis and discovery mirrors equal to
-  their timers.
+  their timers. A fresh Endless arena (seed 78, tree paused) drives the real
+  `BossDirector.advance` across the first slot: the regular boss starts at
+  exactly the clock the historical rule names (inside the tolerance), as one
+  stage-1 regular event, with exactly one placement draw and the Thirsting
+  Saint's stream, status and counters untouched.
 
 ```
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/encounter_timing_parity.gd
 ```
 
-Expected summary: `ENCOUNTER TIMING PARITY checks=N failures=0 sections=7/7`
+Expected summary: `ENCOUNTER TIMING PARITY checks=N failures=0 sections=8/8`
 (exits 1 on any failure or an incomplete section). The existing caravan,
-oasis and quicksand suites (`abandoned_caravan.gd`, `identity_encounter.gd`,
-`oasis_pool.gd`, `scarab_challenge.gd`, `timed_survival.gd`, ...) run
-unchanged; no expectation was changed.
+oasis, quicksand and boss suites (`abandoned_caravan.gd`,
+`identity_encounter.gd`, `oasis_pool.gd`, `scarab_challenge.gd`,
+`timed_survival.gd`, `survival15_models.gd`, `gravebound_pursuer_models.gd`,
+...) run unchanged; no expectation was changed.
 
 ## Endless recurring Runner ring
 

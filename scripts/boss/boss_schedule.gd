@@ -105,6 +105,30 @@ extends RefCounted
 #   update_plan(elapsed) applies the latest/superseded/finale skips once per
 #   frame and returns the newly skipped plan indices (the director reports
 #   them visibly). Queries (due_kind, is_regular_due ...) stay side-effect free.
+#
+# REGULAR DUE TIMING (the shared deterministic due gate)
+# Whether a REGULAR event may start is answered by the shared encounter
+# timing primitive: regular_timing is an EncounterTimingPolicy (DUE_TIME,
+# CALLER clock = the active time handed to each query, threshold_tolerance =
+# TIME_EPSILON, never a random draw) and every regular due decision is its
+# pure DUE GATE, the same gate every EncounterTimer tick runs:
+#   is_regular_due   gate_at(elapsed, next_event_time, eligible, blocked)
+#                    eligible = no event active, not finished, finite clock;
+#                    blocked  = the hunter is due (HUNTER RESERVATION).
+#                    A planned Survival schedule asks due_midboss instead.
+#   plan rows        due_midboss / update_plan / _superseded compare a row's
+#                    time and retry_at with regular_timing.reached(); the
+#                    row order and the expiry-before-retry order are unchanged.
+# The gate holds no clock and no state, so nothing ticks in parallel with
+# the caller's active time and every query stays pure (any time may be asked
+# in any order, as before). THIS model still owns every deadline it asks
+# with (next_event_time: Endless slots, the Survival finale and its retry;
+# plan row times and retries), the slot arithmetic (slot_at_or_after, no
+# catch-up, min gap, the reserved slot), the tolerance value, the skips and
+# the hunter / finale priority. Not due gates, and therefore unchanged: the
+# latest-start expiry (elapsed > latest + TIME_EPSILON), the hunter's due /
+# retry / relief times and the Survival victory time. The optional Thirsting
+# Saint never reaches this schedule (BossDirector OPTIONAL EVENTS).
 # ---------------------------------------------------------------------------
 
 enum HunterState { DISABLED, WAITING, ACTIVE, DEFEATED, FAILED }
@@ -123,6 +147,8 @@ const TIME_EPSILON := 0.000001
 const SLOT_EPSILON := 0.001
 
 var rules: BossEventRules
+# See REGULAR DUE TIMING: the due shape of every regular event (read-only).
+var regular_timing: EncounterTimingPolicy = regular_timing_policy()
 var survival := false
 var survival_duration: float = 300.0
 
@@ -178,6 +204,20 @@ func _init(source_rules: BossEventRules = null, survival_mode: bool = false, dur
 	next_event_time = first_event_time()
 
 
+static func regular_timing_policy() -> EncounterTimingPolicy:
+	# See REGULAR DUE TIMING. Deterministic (no RNG stream is created, read or
+	# advanced), measured on the caller's active clock, reached within
+	# TIME_EPSILON exactly like the historical "elapsed + TIME_EPSILON >= t".
+	# earliest_seconds stays 0: the deadline of each query is this schedule's
+	# own (next_event_time or a plan row), never a copy kept in the policy.
+	var policy := EncounterTimingPolicy.new()
+	policy.kind = EncounterTimingPolicy.Kind.DUE_TIME
+	policy.clock = EncounterTimingPolicy.Clock.CALLER
+	policy.earliest_seconds = 0.0
+	policy.threshold_tolerance = TIME_EPSILON
+	return policy.sanitized()
+
+
 func disable_scheduled_events() -> void:
 	# See NO SCHEDULED EVENTS. Refused once an event has started (the policy
 	# is applied at configure time, before the first PLAYING frame).
@@ -218,14 +258,16 @@ func is_due(elapsed: float) -> bool:
 
 
 func is_regular_due(elapsed: float) -> bool:
-	# A regular slot is due AND no pending hunter has priority over it.
-	if event_active or finished or not is_finite(elapsed):
-		return false
-	if is_hunter_due(elapsed):
-		return false
+	# A regular slot is due AND no pending hunter has priority over it: the
+	# shared DUE GATE on this schedule's own deadline (REGULAR DUE TIMING).
+	var eligible := not event_active and not finished and is_finite(elapsed)
+	# HUNTER RESERVATION strict priority: a due hunter blocks every regular
+	# start (only asked when a start is otherwise possible, as before).
+	var blocked := eligible and is_hunter_due(elapsed)
 	if plan_mode:
-		return due_midboss(elapsed) >= 0
-	return elapsed + TIME_EPSILON >= next_event_time
+		# SURVIVAL PLAN: the row deadlines are gated inside due_midboss.
+		return eligible and not blocked and due_midboss(elapsed) >= 0
+	return regular_timing.gate_at(elapsed, next_event_time, eligible, blocked) == EncounterTimingPolicy.Gate.DUE
 
 
 func due_kind(elapsed: float) -> int:
@@ -457,11 +499,13 @@ func due_midboss(elapsed: float) -> int:
 		var row := midbosses[index]
 		if int(row.state) != PlanState.PENDING:
 			continue
-		if elapsed + TIME_EPSILON < float(row.time):
+		# REGULAR DUE TIMING: the row's authored time, then (unless it expired)
+		# its retry time, each through the shared threshold rule.
+		if not regular_timing.reached(elapsed, float(row.time)):
 			return -1
 		if _midboss_expired(index, elapsed):
 			continue
-		if elapsed + TIME_EPSILON < float(row.retry_at):
+		if not regular_timing.reached(elapsed, float(row.retry_at)):
 			return -1
 		return index
 	return -1
@@ -481,7 +525,7 @@ func update_plan(elapsed: float) -> Array[int]:
 		if int(row.state) != PlanState.PENDING:
 			continue
 		var reason := &""
-		if finale_due and elapsed + TIME_EPSILON >= float(row.time):
+		if finale_due and regular_timing.reached(elapsed, float(row.time)):
 			reason = SKIP_FINALE
 		elif elapsed > midboss_latest_start + TIME_EPSILON:
 			reason = SKIP_LATEST
@@ -507,7 +551,7 @@ func _superseded(index: int, elapsed: float) -> bool:
 		var row := midbosses[later]
 		if int(row.state) == PlanState.SKIPPED:
 			continue
-		return elapsed + TIME_EPSILON >= float(row.time)
+		return regular_timing.reached(elapsed, float(row.time))
 	return false
 
 

@@ -55,9 +55,29 @@ extends Resource
 #                        draw is spent on a certain outcome.
 #   threshold_tolerance  accumulated frame deltas are not exact; a threshold
 #                        counts as reached when clock + tolerance >= it.
+#
+# DUE GATE (pure queries; no clock, no state, no RNG)
+#   reached(clock, at)   THE threshold rule of every timing:
+#                        clock + threshold_tolerance >= at.
+#   gate_at(clock, at, eligible, blocked)
+#                        the deterministic due decision of one moment:
+#                          BLOCKED  a blocker holds (checked FIRST, whatever
+#                                   the eligibility; a timer counts it)
+#                          WAITING  not eligible, or `at` not reached
+#                          DUE      eligible, unblocked and `at` reached
+#   EncounterTimer runs every tick through gate_at(clock, earliest_seconds,
+#   ...) and compares its guarantee / next-roll thresholds with reached(),
+#   so a DUE_TIME timer is exactly "the first DUE tick". An owner that keeps
+#   its OWN moving deadlines (BossSchedule: Endless slots, the Survival
+#   finale and its retry, Survival plan rows) asks the same gate with its
+#   deadline and the clock it was handed, instead of a second timer that
+#   would duplicate its clock and state. The answer is identical for the
+#   same inputs; the owner still decides eligibility, blockers and what a
+#   DUE answer starts.
 # ---------------------------------------------------------------------------
 
 enum Kind { DUE_TIME, ODDS }
+enum Gate { BLOCKED, WAITING, DUE }
 enum Clock { TIMER, CALLER }
 enum Cadence { ROLL_WAIT, NEXT_ROLL_AT, CARRIED_INTERVAL }
 enum ChanceGrowth { PER_FAILURE, PER_ELIGIBLE_SECOND }
@@ -174,6 +194,24 @@ func certain_at() -> float:
 	if kind == Kind.DUE_TIME:
 		return earliest_seconds
 	return guarantee_seconds if guarantee_seconds >= 0.0 else -1.0
+
+
+func reached(clock_value: float, at: float) -> bool:
+	# See DUE GATE. A NaN clock or an INF deadline is never reached (callers
+	# that must also refuse an infinite clock check is_finite themselves); the
+	# comparison is the one every timer threshold has always used.
+	return clock_value + threshold_tolerance >= at
+
+
+func gate_at(clock_value: float, at: float, eligible: bool, blocked: bool) -> int:
+	# See DUE GATE. Returns a Gate value. The blocker is checked before the
+	# eligibility so a caller that counts blocked moments counts the same ones
+	# whether or not the moment was also ineligible (EncounterTimer.blocked_ticks).
+	if blocked:
+		return Gate.BLOCKED
+	if not eligible or not reached(clock_value, at):
+		return Gate.WAITING
+	return Gate.DUE
 
 
 static func _clean(value: float, low: float, high: float, fallback: float) -> float:
