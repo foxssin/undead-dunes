@@ -1,24 +1,24 @@
 extends RefCounted
 
 # ---------------------------------------------------------------------------
-# MetaEconomyRules: the APPROVED permanent reward rates (Economy & Mastery
-# Migration package, docs/META_ECONOMY.md; Coin sources changed by the Coin
-# Rewards package, docs/COIN_REWARDS.md) and the idempotent settlement of a
+# MetaEconomyRules: the APPROVED permanent reward rates (docs/ARCHITECTURE.md
+# "Meta economy"; the Coin sources are described in
+# docs/ARCHITECTURE.md "Coin rewards") and the idempotent settlement of a
 # run's cumulative facts into ONE profile's economy section. Pure, preloaded,
 # no autoload identifiers; GameProgress is the only production caller.
 #
-# COINS (GLOBAL wallet, summed over every character) - CHANGED CONTRACT
-# (Coin Rewards). Coins are NEVER paid automatically for kills, time or a
-# boss kill any more. They come ONLY from three explicit, verified claims:
+# COINS (GLOBAL wallet, summed over every character) - Coin rewards.
+# Coins are NEVER paid automatically for kills, time or a
+# boss kill. They come ONLY from three explicit, verified claims:
 #   coin pickup   a PHYSICAL ground Coin the player actually collected. An
 #                 eligible regular kill rolls COIN_DROP_PERCENT (5 %) once;
 #                 a hit drops ONE Coin pickup worth COIN_DROP_VALUE (20), so
 #                 the mean stays 1 Coin per eligible kill, but only real
 #                 collection credits it (merged pickups: n x 20)
-#   boss chest    BOSS_CHEST_COINS (100, the former automatic boss bonus)
+#   boss chest    BOSS_CHEST_COINS (100, the boss's Coin reward)
 #                 owed by the reward chest of a verified, currency-eligible
 #                 scheduled boss, paid once when that chest is opened
-#   Cistern chest TRIAL_COINS (100) + TRIAL_POINTS (2), unchanged (below)
+#   Cistern chest TRIAL_COINS (100) + TRIAL_POINTS (2) (below)
 # The claim AMOUNTS are constants here; ProgressRun owns the entitlements and
 # the service credits through credit_coin_claim() / credit_trial_reward().
 #
@@ -87,16 +87,16 @@ const MAX_PICKUP_CLAIM := COIN_DROP_VALUE * MAX_RUN_KILLS
 
 const WATERMARK_KEY := "economy"
 
-# CISTERN CHEST CURRENCY (package 2b, docs/SHARED_PROGRESSION.md): opening the
+# CISTERN CHEST CURRENCY (docs/ARCHITECTURE.md "Shared progression"): opening the
 # chest a VERIFIED Cistern trial clear reserved pays FIXED amounts once per
 # genuine encounter per run: COINS to the global wallet and POINTS whole
 # Skill Points to the run's FROZEN character. The amounts are constants here
 # and never read from a reward dictionary. It is a separate, dedicated claim
 # (credit_trial_reward): it never touches the kill / time / boss watermarks,
-# the P1 rates or the fractional point units, and lifetime telemetry
+# the kill / time / boss rates or the fractional point units, and lifetime telemetry
 # saturation never blocks it (only the spendable ceilings do, and then the
-# whole claim is refused unchanged: all-before or all-after). The Coin
-# Rewards package does NOT pay it again as a generic Coin claim.
+# whole claim is refused unchanged: all-before or all-after). The generic
+# Coin claim path never pays it a second time.
 const TRIAL_CISTERN := &"cistern_trial"
 const TRIAL_COINS := {TRIAL_CISTERN: 100}
 const TRIAL_POINTS := {TRIAL_CISTERN: 2}
@@ -104,7 +104,7 @@ const TRIAL_POINTS := {TRIAL_CISTERN: 2}
 
 static func credit(economy: Economy, character_id: StringName, kills: int, seconds: int, bosses: int) -> Dictionary:
 	# Credits the given NEW contributions once. Returns {"coins", "points"}
-	# actually added. CHANGED CONTRACT (Coin Rewards): kills, seconds and
+	# actually added. Coin rewards: kills, seconds and
 	# bosses credit Skill Point units only; "coins" is always 0 and the inert
 	# coin_seconds remainder is never touched.
 	var result := {"coins": 0, "points": 0}

@@ -22,13 +22,13 @@ extends Node
 #     bleed_spread.gd, advanced once per PLAYING physics step). The killing
 #     DamageSource kind decides; secondary kills (inherited bleed, Heavy
 #     Impact) never start a proc, so nothing chains. Every queued proc copies
-#     the victim's frozen DeathContext (package 4a, death_context_of: id and
+#     the victim's frozen DeathContext (combat lifecycle, death_context_of: id and
 #     death point at the lethal hit; never the node), so a corpse moved or
 #     freed later can never move a spread or a Powder Mark explosion. The
 #     frozen killing kind is authoritative too: a listener rewriting the
 #     legacy Enemy.death_cause after a genuine death changes no proc and no
 #     Arena kill classification. The CALLER grants proc permission explicitly
-#     (on_kill_accepted procs_permitted, default true): the Arena's Step 9
+#     (on_kill_accepted procs_permitted, default true): the Arena's enemy-interactions
 #     enemy-field branch passes false, so such a death is cleanup only
 #     (claim consumed, residual bleed released, Powder Mark removed without
 #     a blast) whatever its frozen killing kind.
@@ -101,8 +101,8 @@ extends Node
 #                    the real centre / aim / reach / arc (Whirlwind = 360) and
 #                    a CONSUMED Harvest charge, in the same call that resolves
 #                    the damage. Unstyled payloads keep the original
-#                    MeleeSlash node (unchanged); so does a Titan swing unless
-#                    the run's Titan Scythe effect presents it (Paket F:
+#                    MeleeSlash node; so does a Titan swing unless
+#                    the run's Titan Scythe effect presents it (Ultimate pixel effects:
 #                    titan_swing_sink, an open cut arc instead of the sector)
 #       bleed        each ACCEPTED primary application of an owned swing
 #                    (Enemy.apply_bleed == true; never a refused one)
@@ -112,14 +112,14 @@ extends Node
 #       polled       Soul Harvest activations, the stored Harvest charge
 #     advanced, cleared and freed exactly like pixel_fx. Blood Path strips stay
 #     owned by BloodTrail (pixel band material, see blood_trail.gd VISUALS).
-#   - ENEMY SPECIALIST PIXEL FX (Paket E1): owned by each Jackal / Vulture /
+#   - ENEMY SPECIALIST PIXEL FX: owned by each Jackal / Vulture /
 #     Scorpion (scripts/presentation/enemy_specialist_pixel_fx.gd); this
 #     controller only clears them with the other attack presentation (group
 #     call in clear_attack_presentation: result, travel, secured finale).
-#   - DUNE ABOMINATION PIXEL FX (Paket E2): owned by the Abomination itself
+#   - DUNE ABOMINATION PIXEL FX: owned by the Abomination itself
 #     (scripts/presentation/abomination_pixel_fx.gd); cleared by the same
 #     group call. Grave Quake views belong to their hazard nodes.
-#   - HOSTILE PROJECTILES (package 3c; hostile, scripts/combat/
+#   - HOSTILE PROJECTILES (Bloated poison spit; hostile, scripts/combat/
 #     hostile_projectiles.gd): the run-owned pool (12 spit nodes) and the
 #     run-wide warning budget (2) of the Bloated poison spit, bound to every
 #     enemy that asks (track_enemy -> bind_hostile_projectiles, before it
@@ -130,9 +130,9 @@ extends Node
 #     player contact reaches THIS controller's one judge (judge_hostile_hit
 #     -> _try_contact_hit): protections, immunity, cures first, exactly like
 #     a bite. Scrap Guardian shields are its interceptor (set by the Arena).
-#   - WALKER FLESH PROJECTILES (package 4d; flesh_hostile, a SECOND,
+#   - WALKER FLESH PROJECTILES (flesh throw; flesh_hostile, a SECOND,
 #     configured HostileProjectiles instance "FleshProjectiles",
-#     docs/ZOMBIE_FLESH_THROW.md): 2 warnings / 6 flights / 4 puffs, 4 start
+#     docs/ARCHITECTURE.md "Walker flesh throw"): 2 warnings / 6 flights / 4 puffs, 4 start
 #     rays per step, pooled warning art. Bound to every tracked enemy
 #     (track_enemy -> bind_flesh_projectiles, before it enters the tree; only
 #     an actor with a FleshThrowAttack module, the Walker, uses it). Separate
@@ -151,9 +151,9 @@ extends Node
 #     hit_accepted (SpitProjectile ONE-SHOT JUDGE OFFER). A listener that
 #     clears the immunity and calls judge_flesh_hit with the same ball again
 #     is refused like any other non-infecting source: one hit per flight.
-#     This judge stays the one path; nothing here was copied.
-#   - ENEMY MELEE (package 4c; enemy_melee, scripts/combat/
-#     enemy_melee_service.gd, docs/ENEMY_MELEE.md): the run-owned slot budget
+#     This judge stays the one path; nothing here is copied.
+#   - ENEMY MELEE (enemy_melee, scripts/combat/
+#     enemy_melee_service.gd, docs/ARCHITECTURE.md "Enemy melee"): the run-owned slot budget
 #     (6), pooled warnings and hit resolver of the Walker / Runner / Tank /
 #     Scarab strikes, bound to every tracked enemy (track_enemy ->
 #     bind_enemy_melee, before it enters the tree; only actors with a
@@ -163,7 +163,7 @@ extends Node
 #     (judge_melee_hit -> _try_contact_hit(source, attack)). Cleared with the
 #     hostile projectiles on travel (cancel_hostile_for_travel) and closed with
 #     them on SECURED / RESULT (close_hostile_attacks).
-#   - ENEMY INTERACTIONS (Step 9; enemy_interactions, scripts/combat/
+#   - ENEMY INTERACTIONS (enemy_interactions, scripts/combat/
 #     enemy_interactions.gd, docs/ARCHITECTURE.md "Enemy interactions"): the
 #     run's ONE active gameplay clock (tick at the START of advance_effects,
 #     bound to every tracked enemy for the 5 s assist), the FREEZING of every
@@ -174,8 +174,8 @@ extends Node
 #     advance_effects, behind the flow gate). Cleared with the hostile pools on
 #     travel (new epoch), closed with them on SECURED / RESULT. The player
 #     contact of every hazard is untouched (the one judge, the piece's own
-#     Step 7 profile).
-#   - WEAPON DEATH PRESENTATION (Step 11; weapon_death_fx, scripts/presentation/
+#     player hit profile).
+#   - WEAPON DEATH PRESENTATION (weapon_death_fx, scripts/presentation/
 #     weapon_death_fx.gd, docs/ARCHITECTURE.md "Weapon-dependent death
 #     presentation"; presentation only, silent): the run's ONE bounded pooled
 #     renderer of the pistol / shotgun / scythe deaths of ordinary base
@@ -208,7 +208,7 @@ extends Node
 #   immunity synchronously. body_entered is only a diagnostic, because Godot
 #   emits it before _physics_process; the poll judges every overlap after the
 #   cure pickups of the same step (see Arena SIMULTANEOUS EVENTS).
-#   EXPLICIT ATTACKS (package 4c): _try_contact_hit(source, attack) with a
+#   EXPLICIT ATTACKS (enemy melee): _try_contact_hit(source, attack) with a
 #   frozen ENEMY AttackContext (an enemy melee strike) asks the source for
 #   nothing else; instead the context must carry an effective profile
 #   (affects_player(); a no-op profile is refused before ANY side effect: no
@@ -224,10 +224,10 @@ extends Node
 #   immunity and calls judge_melee_hit again gets no second hit from the same
 #   combo. Every refusal after the offer opened (protections, debug guard,
 #   immunity, ended run) closes it without marking anything.
-#   (Step 7: the melee strike's frozen profile replaces the old "infects
+#   (Player health: the melee strike's frozen profile decides, not an "infects
 #   true or refused" rule; see PLAYER HIT JUDGE.)
 #
-# PLAYER HIT JUDGE (Step 7, the COMPLETED migration; docs/ARCHITECTURE.md
+# PLAYER HIT JUDGE (player health, every hostile source; docs/ARCHITECTURE.md
 # "Player health and the hostile hit profile")
 #   Every hostile hit carries an EXPLICIT frozen AttackContext profile
 #   (hp_damage in player HP + infects), frozen when its attack began:
@@ -254,7 +254,7 @@ extends Node
 #   commit_player_hit of a charge / strike / boss sweep) BEFORE feedback,
 #   audio, HUD and hit_accepted, so a reentrant listener can never take a
 #   second hit from the same attack. hp_damage > 0 with infects = false is a
-#   REAL damaging hit (it was refused before Step 7). Hazards have no ledger:
+#   REAL damaging hit (never refused for !infects). Hazards have no ledger:
 #   standing in an ACTIVE field may hit again only after the immunity ended
 #   (never once per frame, never a stored late proposal).
 # ---------------------------------------------------------------------------
@@ -281,15 +281,15 @@ const ReaperFx := preload("res://scripts/presentation/reaper_pixel_fx.gd")
 const SpecialistFx := preload("res://scripts/presentation/enemy_specialist_pixel_fx.gd")
 const AbominationFx := preload("res://scripts/presentation/abomination_pixel_fx.gd")
 const SaintFx := preload("res://scripts/presentation/saint_pixel_fx.gd")
-# Step 10 (charge tracking): the fan group and the tracked-charger group.
+# Charge tracking: the fan group and the tracked-charger group.
 const ChargeFanView := preload("res://scripts/presentation/charge_fan_view.gd")
 const ChargeTracking := preload("res://scripts/enemies/ai/charge_tracking.gd")
 const HostileProjectilesScript := preload("res://scripts/combat/hostile_projectiles.gd")
 const EnemyMeleeServiceScript := preload("res://scripts/combat/enemy_melee_service.gd")
 const AttackContext := preload("res://scripts/combat/attack_context.gd")
-# ENEMY INTERACTIONS (Step 9): the run-owned enemy-field service.
+# ENEMY INTERACTIONS: the run-owned enemy-field service.
 const EnemyInteractionsScript := preload("res://scripts/combat/enemy_interactions.gd")
-# Step 11 (WEAPON DEATH PRESENTATION, see the header).
+# WEAPON DEATH PRESENTATION (see the header).
 const WeaponDeathFx := preload("res://scripts/presentation/weapon_death_fx.gd")
 const DeathVisualHint := preload("res://scripts/combat/death_visual_hint.gd")
 # WALKER FLESH PROJECTILES budgets (see the header; bounded again by the pool).
@@ -303,7 +303,7 @@ const MAX_LIVE_BULLETS := 256
 # Pitch of the hit cue for a hit that shortens a running infection; a new
 # infection uses the normal pitch, so the two are easy to tell apart.
 const WORSENED_HIT_PITCH := 0.8
-# Pitch of the plain impact cue of a damage-only hit (Step 7): the existing
+# Pitch of the plain impact cue of a damage-only hit (player health): the existing
 # enemy_hit sound, lowered, so it never sounds like the infection cue.
 const DAMAGE_HIT_PITCH := 0.62
 
@@ -328,7 +328,7 @@ var bullets_spawned: int = 0
 var melee_swings: int = 0
 var death_procs_handled: int = 0
 var soul_kills_reported: int = 0
-# Step 9 Fix01 (on_kill_accepted PROC PERMISSION): claimed deaths whose caller
+# Enemy interactions (on_kill_accepted PROC PERMISSION): claimed deaths whose caller
 # withheld every proc (cleanup only), and how many of them released a
 # residual bleed without spreading it.
 var death_procs_withheld: int = 0
@@ -357,7 +357,7 @@ var bleed_applications_silent: int = 0
 var direct_hits: int = 0
 var qualifying_direct_hits: int = 0
 var direct_hit_sink: Callable = Callable()
-# ULTIMATE PRESENTATION SINKS (Paket F; both set only by the UltimateController
+# ULTIMATE PRESENTATION SINKS (Ultimate pixel effects; both set only by the UltimateController
 # of a run with an equipped Ultimate, both invalid otherwise):
 #   ultimate_shot_sink   func(bullet, origin, direction, payload): every
 #                        ACCEPTED bullet right after it entered the tree
@@ -399,21 +399,21 @@ var enemy_melee: Node = null
 var enemy_melee_judged: int = 0
 var enemy_melee_refused_flag: int = 0
 var migrated_contacts_refused: int = 0
-# PLAYER HIT JUDGE diagnostics (Step 7; tests and the inspector only).
+# PLAYER HIT JUDGE diagnostics (player health; tests and the inspector only).
 var harmless_contacts_refused: int = 0
 var accepted_hits: int = 0
 var infecting_hits: int = 0
 var damage_only_hits: int = 0
 var hp_damage_dealt: float = 0.0
-# Step 8: the HP actually subtracted after armour (diagnostics only).
+# Character base stats: the HP actually subtracted after armour (diagnostics only).
 var hp_damage_applied: float = 0.0
-# ENEMY INTERACTIONS (Step 9; see the header): the clock, request freezing
+# ENEMY INTERACTIONS (see the header): the clock, request freezing
 # and bounded enemy target work of opted-in enemy fields. Its diagnostics
 # are its own snapshot() (snapshot() below keeps its key set).
 var enemy_interactions := EnemyInteractionsScript.new()
 # Death-poison follow-ups refused by the chain budget (no field at all).
 var hazard_requests_suppressed: int = 0
-# Step 11: the run's weapon death renderer (see the header) and the number of
+# Weapon death presentation: the run's weapon death renderer (see the header) and the number of
 # real swings that froze a visual hint (diagnostics).
 var weapon_death_fx: WeaponDeathFx = null
 var melee_visual_hints: int = 0
@@ -457,7 +457,7 @@ func setup(run_flow: RunFlow, state: RunState, actor: Node3D, enemy_root: Node3D
 	reaper_fx.name = "ReaperPixelFx"
 	add_child(reaper_fx)
 	reaper_fx.setup(player)
-	# Step 11: the weapon death renderer (bounded pool, prewarmed here).
+	# Weapon death presentation: the weapon death renderer (bounded pool, prewarmed here).
 	weapon_death_fx = WeaponDeathFx.new()
 	weapon_death_fx.name = "WeaponDeathFx"
 	add_child(weapon_death_fx)
@@ -499,10 +499,10 @@ func track_enemy(enemy: Node3D) -> void:
 		enemy.call(&"bind_flesh_projectiles", flesh_hostile)
 	if enemy_melee != null and enemy.has_method(&"bind_enemy_melee"):
 		enemy.call(&"bind_enemy_melee", enemy_melee)
-	# Step 9: the run's ONE active gameplay clock (assist window).
+	# Enemy interactions: the run's ONE active gameplay clock (assist window).
 	if enemy.has_method(&"bind_interaction_clock"):
 		enemy.call(&"bind_interaction_clock", enemy_interactions)
-	# Step 11: the weapon death renderer's admission (only an ordinary base
+	# Weapon death presentation: the weapon death renderer's admission (only an ordinary base
 	# Walker's selected lethal hit ever calls it; see enemy.gd).
 	if weapon_death_fx != null and enemy.has_method(&"bind_weapon_death"):
 		enemy.call(&"bind_weapon_death", weapon_death_fx.admit)
@@ -510,7 +510,7 @@ func track_enemy(enemy: Node3D) -> void:
 	enemy.hazard_requested.connect(_on_hazard_requested.bind(enemy.get_instance_id()))
 	if enemy.has_signal(&"shaped_hazard_requested"):
 		enemy.connect(&"shaped_hazard_requested", _on_shaped_hazard_requested.bind(enemy.get_instance_id()))
-	# Step 10 Phase 2: only the Dune Abomination script declares it (escalated
+	# Charge tracking, Phase 2: only the Dune Abomination script declares it (escalated
 	# slam orbit columns); every other enemy has no such signal.
 	if enemy.has_signal(&"orbit_hazard_requested"):
 		enemy.connect(&"orbit_hazard_requested", _on_orbit_hazard_requested.bind(enemy.get_instance_id()))
@@ -530,7 +530,7 @@ func spawn_bullet(origin: Vector3, direction: Vector3, payload: AttackPayload, c
 	# Fixed origin for Predatory Hunger's per-target distance (bullet.gd).
 	bullet.attack_origin = origin
 	# The third argument names the shooter in the bullet's frozen AttackContext
-	# (metadata only; package 3c).
+	# (metadata only; projectile foundation).
 	bullet.configure(payload, critical, player.get_instance_id())
 	# Character Skill Expansion hooks: Powder Mark contacts and, for a
 	# SELECTED real pellet only, its one Shrapnel Charge shard.
@@ -551,7 +551,7 @@ func spawn_bullet(origin: Vector3, direction: Vector3, payload: AttackPayload, c
 		pixel_fx.track_projectile(bullet)
 	if scatter_fx != null and bool(bullet.scatter_style):
 		scatter_fx.track_projectile(bullet)
-	# ULTIMATES (Paket F): the run's UltimateController sees every ACCEPTED
+	# ULTIMATES (Ultimate pixel effects): the run's UltimateController sees every ACCEPTED
 	# bullet (Crossfire resolves it at once, see bullet.gd INSTANT RESOLUTION).
 	# The sink is only set by a run with an equipped Ultimate.
 	if ultimate_shot_sink.is_valid():
@@ -590,7 +590,7 @@ func perform_melee(origin: Vector3, direction: Vector3, payload: AttackPayload, 
 			payload.harvest_bonus > 0.0, payload.attack_id)
 	elif titan and titan_swing_sink.is_valid() and bool(titan_swing_sink.call(player.global_position, direction,
 			titan_reach, titan_arc, payload.is_whirlwind)):
-		# Paket F: the running Titan Scythe drew this swing's open cut arc.
+		# Ultimate pixel effects: the running Titan Scythe drew this swing's open cut arc.
 		titan_swings_presented += 1
 	else:
 		legacy_slashes += 1
@@ -603,7 +603,7 @@ func perform_melee(origin: Vector3, direction: Vector3, payload: AttackPayload, 
 	# target counts once). The empowered bonus scales only the direct hit;
 	# bleed is computed from the unboosted amount.
 	var harvest_factor := 1.0 + clampf(payload.harvest_bonus, 0.0, WeaponStats.HARD_MAX_HARVEST_BONUS)
-	# Step 11 (WEAPON DEATH PRESENTATION): ONE frozen visual hint for THIS
+	# WEAPON DEATH PRESENTATION: ONE frozen visual hint for THIS
 	# swing: the trigger's weapon key (stamped from the weapon resource), its
 	# attack id and Whirlwind flag, the swing's aim and the centre the MeleeArc
 	# test measures from. Presentation metadata only; only the NORMAL-shape
@@ -645,8 +645,8 @@ func perform_melee(origin: Vector3, direction: Vector3, payload: AttackPayload, 
 		direct_hits += 1
 		if not DamageSource.is_excluded_target(enemy):
 			qualifying_direct_hits += 1
-		# The SAME legacy MELEE transaction; an enemy that offers the Step 11
-		# adapter also receives the swing's frozen visual hint.
+		# The SAME legacy MELEE transaction; an enemy that offers the weapon death
+		# visual-hint adapter also receives the swing's frozen visual hint.
 		var killed: bool = false
 		if enemy.has_method(&"take_attributed_visual_hit"):
 			killed = enemy.take_attributed_visual_hit(amount * harvest_factor, DamageSource.MELEE, swing_hint)
@@ -691,10 +691,10 @@ func on_kill_accepted(enemy: Node3D, procs_permitted: bool = true) -> void:
 	# Called by the Arena for every ACCEPTED kill (after its dedupe), before
 	# XP. The enemy's own flag makes a duplicated callback a no-op, so a kill
 	# can never advance Soul Harvest twice or enqueue two spreads.
-	# PROC PERMISSION (Step 9 Fix01): `procs_permitted` is the CALLER's explicit
-	# source policy, separate from the frozen killing kind. true (the default,
-	# every pre-Step 9 caller and the unchanged legacy / direct-player branch)
-	# keeps the old behaviour exactly: the frozen killing kind decides Soul
+	# PROC PERMISSION (enemy interactions): `procs_permitted` is the CALLER's explicit
+	# source policy, separate from the frozen killing kind (an inference from the numeric kind would let an enemy-owned MELEE hit fire player procs). true (the default,
+	# every other caller and the legacy / direct-player branch)
+	# keeps the standard behaviour: the frozen killing kind decides Soul
 	# Harvest, the bleed spread and a Powder Mark blast. false (the Arena's
 	# enemy-field branch: causal, assist and none routes of an enemy / environment
 	# sourced death) is CLEANUP ONLY: the once-only death_procs_claimed flag is
@@ -709,7 +709,7 @@ func on_kill_accepted(enemy: Node3D, procs_permitted: bool = true) -> void:
 		return
 	enemy.death_procs_claimed = true
 	death_procs_handled += 1
-	# DEATH CONTEXT (package 4a): every proc below reads the victim's FROZEN
+	# DEATH CONTEXT (combat lifecycle): every proc below reads the victim's FROZEN
 	# facts (id, death point, killing kind), never the node and never the
 	# mutable legacy death_cause of a genuine death (see death_context_of).
 	var context := death_context_of(enemy, int(enemy.death_cause))
@@ -760,7 +760,7 @@ func advance_effects(delta: float) -> void:
 	# then the Character Skill Expansion effects (marks and at most four
 	# explosions, shard queries, trail queries). Each re-checks the flow
 	# between damaging events, so a kill that opens a choice stops the rest.
-	# Step 9: the ONE active gameplay clock advances FIRST (every PLAYING
+	# Enemy interactions: the ONE active gameplay clock advances FIRST (every PLAYING
 	# physics step, before any damage of this step); the enemy-field target
 	# work runs LAST (after the weapon effects), behind its own flow gate.
 	enemy_interactions.tick(delta)
@@ -770,7 +770,7 @@ func advance_effects(delta: float) -> void:
 		scatter_fx.advance(delta)
 	if reaper_fx != null:
 		reaper_fx.advance(delta)
-	# Step 11: the weapon death renderer's ONLY clock (PLAYING steps only).
+	# Weapon death presentation: the weapon death renderer's ONLY clock (PLAYING steps only).
 	if weapon_death_fx != null:
 		weapon_death_fx.advance(delta)
 	var transfers_before := bleed_spread.transfers
@@ -786,7 +786,7 @@ func advance_effects(delta: float) -> void:
 		blood_trail.advance(delta, effects, flow)
 	if flow.is_playing():
 		enemy_interactions.resolve(delta)
-	# Step 10 Phase 2 (ESCALATED SLAM ORBIT): this step's player poll and enemy
+	# Charge tracking, Phase 2 (ESCALATED SLAM ORBIT): this step's player poll and enemy
 	# resolve judged the arc travelled since the previous step; the next step
 	# starts from here (HazardField.end_orbit_step, bounded by the node cap).
 	if hazards != null:
@@ -796,7 +796,7 @@ func advance_effects(delta: float) -> void:
 func cancel_pending_effects() -> void:
 	# Secured finale: every queued or lingering weapon effect ends without
 	# damage (spreads, marks, explosions, shards, trails); every hostile spit
-	# and warning ends too (package 3c).
+	# and warning ends too (Bloated poison spit).
 	close_hostile_attacks()
 	bleed_spread.clear()
 	powder_marks.clear()
@@ -816,20 +816,20 @@ func clear_attack_presentation() -> void:
 		scatter_fx.clear()
 	if reaper_fx != null:
 		reaper_fx.clear()
-	# Step 11: every weapon death burst, body piece, pool and streak ends now.
+	# Weapon death presentation: every weapon death burst, body piece, pool and streak ends now.
 	if weapon_death_fx != null:
 		weapon_death_fx.clear()
-	# Every enemy specialist's warnings and accents (Paket E1) end now too,
-	# and the Dune Abomination's charge lane / dust / relocation chips (Paket
-	# E2). Grave Quake pieces are NOT cleared here: their look follows their
+	# Every enemy specialist's pixel warnings and accents end now too,
+	# and the Dune Abomination's pixel charge lane / dust / relocation chips
+	# too. Grave Quake pieces are NOT cleared here: their look follows their
 	# own HazardField phase (eviction hides them, clear_all frees them). The
 	# Thirsting Saint's lane / reflections / afterimages / relocation accents
-	# (Paket E3) end here too; Weeping Pool views follow their field phase.
+	# (Saint pixel effects) end here too; Weeping Pool views follow their field phase.
 	if is_inside_tree():
 		get_tree().call_group(SpecialistFx.GROUP, &"clear")
 		get_tree().call_group(AbominationFx.GROUP, &"clear")
 		get_tree().call_group(SaintFx.GROUP, &"clear")
-		# Step 10: every tracked charge's turning fan ends too.
+		# Charge tracking: every tracked charge's turning fan ends too.
 		get_tree().call_group(ChargeFanView.GROUP, &"clear")
 	_accepted_volley_id = 0
 
@@ -985,7 +985,7 @@ func on_dash_step(dash_id: int, from: Vector3, to: Vector3) -> void:
 # ------------------------------------------------------------ contact hits --
 
 func poll_contact_hits() -> void:
-	# ENEMY MELEE first (package 4c): every bound strike's CURRENT span is
+	# ENEMY MELEE first: every bound strike's CURRENT span is
 	# judged exactly once (a refused span, protected or immune, is consumed,
 	# never kept for a later poll such as the contact-protection end).
 	resolve_enemy_melee()
@@ -996,7 +996,7 @@ func poll_contact_hits() -> void:
 	# An Ultimate protection is judged INSIDE _try_contact_hit (each touching
 	# source is refused and counted there), so the same existing poll covers
 	# contacts and hazards without a second path.
-	# STEP 7: a touching body is offered to the judge exactly as before, but
+	# PLAYER HEALTH: a touching body is offered to the judge, but
 	# the judge accepts ONLY an enemy whose REAL attack is live right now (a
 	# frozen current_player_attack(): a Jackal CHARGE, a Vulture / Scorpion
 	# STRIKE, a boss CHARGE sweep); an idle, walking, recovering, stunned or
@@ -1024,7 +1024,7 @@ func _on_player_touched(enemy: Node3D) -> void:
 func _try_contact_hit(source: Node3D, attack: AttackContext = null) -> bool:
 	# THE ONE PLAYER JUDGE (see PLAYER HIT JUDGE). Returns true when the hit
 	# was ACCEPTED. `source` is the attacking enemy, a hostile ball or a ground
-	# hazard. `attack` (package 4c): an enemy melee strike's frozen context
+	# hazard. `attack` (enemy melee): an enemy melee strike's frozen context
 	# handed in by the melee service; null = the source answers its OWN live
 	# attack through current_player_attack() (no answer = harmless contact).
 	if not flow.is_playing():
@@ -1089,7 +1089,7 @@ func _try_contact_hit(source: Node3D, attack: AttackContext = null) -> bool:
 	elif source.has_method(&"commit_player_hit"):
 		source.call(&"commit_player_hit", attack)
 	accepted_hits += 1
-	# hp_damage_dealt keeps the RAW frozen attack value (provenance); Step 8:
+	# hp_damage_dealt keeps the RAW frozen attack value (provenance); character armour:
 	# hp_damage_applied is what armour let through (RunState's ONE
 	# mitigation; the attack / pooled spec itself is never rewritten).
 	hp_damage_dealt += maxf(0.0, attack.hp_damage)
@@ -1118,7 +1118,7 @@ func _source_attack(source: Node3D) -> AttackContext:
 	if context == null or not context.frozen or not context.affects_player():
 		harmless_contacts_refused += 1
 		if source.has_method(&"uses_melee_attacks") and bool(source.call(&"uses_melee_attacks")):
-			# The 4c diagnostic: a melee actor's plain body contact is harmless.
+			# The enemy melee diagnostic: a melee actor's plain body contact is harmless.
 			migrated_contacts_refused += 1
 		return null
 	return context
@@ -1246,18 +1246,18 @@ func set_projectile_interceptor(interceptor: RefCounted) -> void:
 func cancel_hostile_for_travel() -> void:
 	if hostile != null:
 		hostile.call(&"clear_for_travel")
-	# Flesh balls, warnings and reservations never cross the fade (4d).
+	# Flesh balls, warnings and reservations never cross the fade (flesh throw).
 	if flesh_hostile != null:
 		flesh_hostile.call(&"clear_for_travel")
-	# Enemy melee strikes and warnings never cross the fade either (4c).
+	# Enemy melee strikes and warnings never cross the fade either.
 	if enemy_melee != null:
 		enemy_melee.call(&"clear_for_travel")
-	# Step 9: a new enemy-field epoch; no root, ledger or piece of the old
+	# Enemy interactions: a new enemy-field epoch; no root, ledger or piece of the old
 	# area can damage or reopen anything afterwards.
 	enemy_interactions.clear()
-	# Step 10: no tracked charge windup / sprint crosses the fade.
+	# Charge tracking: no tracked charge windup / sprint crosses the fade.
 	_cancel_tracked_charges()
-	# Step 11: no weapon death decoration survives the travel ENTRY (the area
+	# Weapon death presentation: no weapon death decoration survives the travel ENTRY (the area
 	# swap clears again through clear_attack_presentation); the renderer
 	# itself refuses every admission while AREA_TRAVEL runs.
 	if weapon_death_fx != null:
@@ -1266,25 +1266,25 @@ func cancel_hostile_for_travel() -> void:
 
 func close_hostile_attacks() -> void:
 	# SECURED finale / RESULT: idempotent; no spit flies or hits afterwards,
-	# no enemy melee strike starts or lands afterwards (4c).
+	# no enemy melee strike starts or lands afterwards.
 	if hostile != null:
 		hostile.call(&"close")
 	if flesh_hostile != null:
 		flesh_hostile.call(&"close")
 	if enemy_melee != null:
 		enemy_melee.call(&"close")
-	# Step 9: no enemy field freezes or damages anything afterwards.
+	# Enemy interactions: no enemy field freezes or damages anything afterwards.
 	enemy_interactions.close()
-	# Step 10: every running tracked charge ends now (no stale contact, ledger
+	# Charge tracking: every running tracked charge ends now (no stale contact, ledger
 	# or warning; the closed service already refuses every enemy impact).
 	_cancel_tracked_charges()
-	# Step 11: no weapon death presentation is shown or admitted afterwards.
+	# Weapon death presentation: no weapon death presentation is shown or admitted afterwards.
 	if weapon_death_fx != null:
 		weapon_death_fx.close()
 
 
 func _cancel_tracked_charges() -> void:
-	# Step 10 (charge tracking): every attacker in ChargeTracking.CHARGER_GROUP
+	# Charge tracking: every attacker in ChargeTracking.CHARGER_GROUP
 	# (bound Jackal / boss charges with a running telegraph, windup or sprint)
 	# ends its attack synchronously. Bounded by the group (live attackers only).
 	if is_inside_tree():
@@ -1297,9 +1297,9 @@ func _on_hazard_requested(definition: HazardDefinition, at_position: Vector3, so
 	if not flow.accepts_same_frame_events():
 		hazard_requests_ignored += 1
 		return
-	# Step 9 (ENEMY INTERACTIONS): the enemy-damage facts are frozen NOW,
+	# ENEMY INTERACTIONS: the enemy-damage facts are frozen NOW,
 	# inside the producer's own emit; a refused poison follow-up creates no
-	# field at all. Without a context the call is exactly the old one.
+	# field at all. Without a context the call is the plain player-only request.
 	var frozen := enemy_interactions.freeze_request(definition, source_id)
 	if bool(frozen.get("suppress", false)):
 		hazard_requests_suppressed += 1
@@ -1317,7 +1317,7 @@ func _on_shaped_hazard_requested(definition: HazardDefinition, hazard_shape: Haz
 	if not flow.accepts_same_frame_events() or hazard_shape == null:
 		hazard_requests_ignored += 1
 		return
-	# Step 9: frozen exactly like a disc request (see above).
+	# Enemy interactions: frozen exactly like a disc request (see above).
 	var frozen := enemy_interactions.freeze_request(definition, source_id)
 	if bool(frozen.get("suppress", false)):
 		hazard_requests_suppressed += 1
@@ -1331,8 +1331,8 @@ func _on_shaped_hazard_requested(definition: HazardDefinition, hazard_shape: Haz
 
 func _on_orbit_hazard_requested(definition: HazardDefinition, at_position: Vector3, orbit: RefCounted,
 		source_id: int) -> void:
-	# Step 10 Phase 2 (ESCALATED SLAM ORBIT): one outer column of an escalated
-	# Dune Abomination slam. The same live-run gate and the same Step 9 freeze
+	# Charge tracking, Phase 2 (ESCALATED SLAM ORBIT): one outer column of an escalated
+	# Dune Abomination slam. The same live-run gate and the same enemy-interactions freeze
 	# as a disc request (the shared per-slam DISCRETE ledger "b:<owner>:
 	# <serial>"); the frozen HazardOrbit rides along to the created node.
 	if not flow.accepts_same_frame_events():
@@ -1357,7 +1357,7 @@ func clear_transient_actors(keep: Node3D) -> Vector2i:
 	var removed_bullets := 0
 	# Pending spreads belong to the old area: cancelled, never delivered.
 	bleed_spread.clear()
-	# So do flying enemy spits and their warnings (package 3c).
+	# So do flying enemy spits and their warnings (Bloated poison spit).
 	cancel_hostile_for_travel()
 	# So do Powder Marks (the kept rescue carrier included), queued blasts,
 	# shards and Blood Path trails: removed without damage, before their

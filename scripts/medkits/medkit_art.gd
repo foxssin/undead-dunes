@@ -2,7 +2,7 @@ extends RefCounted
 
 # ---------------------------------------------------------------------------
 # MedkitArt: the original, procedural pixel art of the physical bandage kit
-# (Step 7 medkits, scripts/medkits/medkit_drop_controller.gd). No external or
+# (player-health medkits, scripts/medkits/medkit_drop_controller.gd). No external or
 # paid asset; built the same way as CoinArt / MutationShardArt (rows of
 # palette keys -> ONE cached, nearest-filtered texture). Preloaded, never a
 # global class.

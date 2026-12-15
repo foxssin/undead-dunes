@@ -1,7 +1,7 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# SKILL TREE PURCHASE VISUAL (package 3a, docs/SKILL_TREES.md "Package 3a"):
+# SKILL TREE PURCHASE VISUAL (docs/ARCHITECTURE.md "Skill trees", purchase dialog):
 # REAL rendered captures of the reworked Skill Tree (graph, detail panel,
 # pages, character accents) and the shared purchase dialog for all three
 # characters, EN / DE / PL, 1280x720 and 640x480, plus the layout checks that
@@ -283,11 +283,11 @@ func _trees_scenario(dimensions: Vector2i, locale: String) -> void:
 		await frames(4)
 		var who := "%s %s" % [tag, character_id]
 		check(String(dialog.character_id) == String(character_id), "%s: the tab shows its tree" % who)
-		# CHANGED CONTRACT (package 3b: Sentinel Revolvers on the Gunslinger
-		# tree; package 3c: Scrap Guardians on the Scattergunner tree): every
+		# CHANGED CONTRACT (passives: Sentinel Revolvers on the Gunslinger
+		# tree; Scrap Guardians on the Scattergunner tree): every
 		# tree now sells one passive, so all three show 6 nodes / 3 connectors
 		# (the passive's own Walking Speed I prerequisite is the third edge).
-		# CHANGED CONTRACT (step 8): + Vitality, Armour (needs Vitality I) and
+		# CHANGED CONTRACT (character base stats): + Vitality, Armour (needs Vitality I) and
 		# Fortune (needs Shard Magnet I): 9 nodes and 3 + 2 = 5 real connectors.
 		check((dialog.node_order as Array).size() == 9, "%s: 9 nodes" % who)
 		check((dialog._edges as Array).size() == 5, "%s: connectors only for real prerequisites" % who)

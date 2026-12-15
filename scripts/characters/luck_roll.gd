@@ -2,7 +2,7 @@ extends RefCounted
 
 # ---------------------------------------------------------------------------
 # LuckRoll: THE random drop roll of the Coin and Medkit channels with the
-# run's character Luck (Step 8, docs/ARCHITECTURE.md "Character base stats").
+# run's character Luck (docs/ARCHITECTURE.md "Character base stats").
 # Pure and preloaded (no class_name, no autoload), so the drop controllers
 # stay loadable standalone in core tests.
 #

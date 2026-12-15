@@ -2,7 +2,7 @@ extends RefCounted
 
 # ---------------------------------------------------------------------------
 # EnemyEffectContext: the FROZEN enemy-damage facts of ONE opted-in hazard
-# piece (Step 9, docs/ARCHITECTURE.md "Enemy interactions"). Preloaded (never
+# piece (docs/ARCHITECTURE.md "Enemy interactions"). Preloaded (never
 # a global class); values only, never a node.
 #
 # WHO CREATES IT

@@ -1,9 +1,9 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# ENEMY AI CORE (package 4b): the shared enemy AI building blocks as pure
-# models and in their REAL composition with the Bloated. Headless.
-# Worker-written WITHOUT an engine; the coordinator imports and executes it.
+# ENEMY AI CORE (docs/ARCHITECTURE.md "Enemy AI core"): the shared enemy AI
+# building blocks as pure models and in their REAL composition with the
+# Bloated. Headless; import the project in the editor first.
 #
 #   band         RangeBand sanitizing (defaults, NaN / INF, inverted, tiny
 #                hysteresis, per-actor copy) and the fit into a spit range
@@ -39,7 +39,7 @@ extends SceneTree
 #
 # Production Node scripts are LOADED at runtime (never preloaded by this
 # SceneTree main script): enemy.gd references autoloads (GameAudio), and a
-# compile before their registration fails (the 4a lesson). The pure models
+# compile before their registration fails. The pure models
 # below have no autoload reference and are preloaded.
 # Summary: "ENEMY AI CORE checks=N failures=M sections=K/6"; exit 1 on any
 # failure.
@@ -62,8 +62,8 @@ const KIND_NONE := 0
 const KIND_PURSUIT := 1
 const KIND_AUTHORED := 2
 const EPS := 0.0001
-# phase / composition minimums were raised by the QA fix pass (F2 one-time
-# fire event; F3 inactive-service motion; F4 near-player rear wall).
+# phase / composition minimums include the one-time fire event, the
+# inactive-service motion and the near-player rear wall.
 const SECTION_MINIMUMS := {"band": 12, "intent": 30, "phase": 50, "context": 20, "composition": 60, "cost": 2}
 
 var checks := 0
@@ -334,9 +334,9 @@ func _test_phase() -> void:
 			fired = true
 			break
 	check(fired and absi(steps_to_fire - 54) <= 1, "the fire event after 0.9 s (%d steps)" % steps_to_fire)
-	# QA fix F2: the fire event is ONE-TIME. (The first 4b draft asserted the
-	# opposite here, "a due windup keeps reporting until finish()"; that was
-	# the bug: a zero or extra step before finish() published a second shot.)
+	# One-time fire event: the fire event is ONE-TIME. (The opposite rule,
+	# "a due windup keeps reporting until finish()", is a bug: a zero or
+	# extra step before finish() would publish a second shot.)
 	check(not clock.advance(0.0) and clock.phase == AttackPhase.WINDUP and clock.is_fire_claimed(),
 		"a zero step never republishes the claimed fire event (still WINDUP until finish)")
 	check(not clock.advance(1.0 / 60.0) and not clock.advance(0.016) and clock.fire_events == 1,
@@ -401,7 +401,7 @@ func _test_phase() -> void:
 
 
 func _test_phase_once() -> void:
-	# QA fix F2: exactly one fire event per windup, safe reentry, reset only
+	# One-time fire event: exactly one fire event per windup, safe reentry, reset only
 	# by a genuinely new windup (try_start or legacy prime_windup(true)).
 	var once := AttackPhase.new()
 	once.configure(0.9, 7.0, 0.5)
@@ -750,7 +750,7 @@ func _test_composition() -> void:
 
 
 func _test_inactive_service_motion(stub_script: GDScript) -> void:
-	# QA fix F3: a BOUND service that is CLOSED, FREED or FROZEN stops every
+	# Inactive-service motion: a BOUND service that is CLOSED, FREED or FROZEN stops every
 	# voluntary AI action of a MOVING Bloated (shipped speed, not pinned):
 	# no motion, no intent decision, no active / fallback clock. Physical
 	# knockback still moves it. Movement and clocks are measured, not only
@@ -830,7 +830,7 @@ func _wall_overlap(point: Vector3, center: Vector3, half_x: float, half_z: float
 
 
 func _test_near_player_rear_wall(stub_script: GDScript) -> void:
-	# QA fix F4: the player at the origin, the Bloated 1.35 m away (+x), a
+	# Near-player rear wall: the player at the origin, the Bloated 1.35 m away (+x), a
 	# FINITE static wall right behind it (centre x = 2.30 m, size 0.4 x 3 x 3,
 	# both ends open). The retreat lies inside enemy.gd's near-player terrain
 	# zone; it must still navigate around the wall with the shared steering

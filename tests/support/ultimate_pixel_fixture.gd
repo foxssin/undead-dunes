@@ -1,7 +1,7 @@
 extends RefCounted
 
 # ---------------------------------------------------------------------------
-# UltimatePixelFixture: the shared, documented STAGING of the Paket F suites
+# UltimatePixelFixture: the shared, documented STAGING of the Ultimate pixel suites
 # (tests/regression/ultimate_pixel.gd, tests/visual/ultimate_pixel_visual.gd,
 # tests/audio/ultimate_pixel_audio.gd). Tests only, never referenced by
 # production code. Autoloads are passed in as nodes (looked up dynamically
@@ -49,7 +49,7 @@ static func unlock(progress: Node, ultimate_id: StringName) -> void:
 	# The REAL rule data on the (leased) profile.
 	if ultimate_id == &"":
 		return
-	# CHANGED CONTRACT (skill trees, package 2a): the boss bridge is retired, so
+	# CHANGED CONTRACT (skill trees): the boss bridge is retired, so
 	# both options use an explicit recorded (retained) grant fixture.
 	var profile: ProfileData = progress.call("get_profile")
 	profile.grant_unlock(Catalog.unlock_id(ultimate_id))
@@ -208,7 +208,7 @@ static func clear_bearing(arena: Node, forward_metres: float, corridor: float, s
 
 
 static func cluster_crowd(impact_x: float) -> Array[Vector3]:
-	# STAGING (G revision 1 Crossfire): 15 offsets ON the catalog's impact
+	# STAGING (Crossfire impact cluster): 15 offsets ON the catalog's impact
 	# cluster lines for an aim along +X whose real impact is (impact_x, 0):
 	# five on the 0-degree line behind the aimed body, three on each 30-degree
 	# line, two on each 60-degree line. All lie between the shotgun's 0 and

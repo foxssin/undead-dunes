@@ -418,7 +418,7 @@ func _test_schedule() -> void:
 		check(boss_speeds(first).is_equal_approx(Vector2(2.8, 5.0)), "stage 1 walks 2.8 / 5.0 m/s as shipped")
 		check(pattern_ids(first) == [&"boss_charge", &"boss_slam"], "stage 1: charge + slam only")
 		check(owned_ids(first).is_empty(), "stage 1 declares no hazard id")
-		# STEP 7 SCALE CONTRACT (reports/Changed-Contracts-DE.md, "Einheit x100"):
+		# x100 ENEMY-HEALTH UNIT (docs/ARCHITECTURE.md, "Enemy health unit x100"):
 		# authored boss health x100 (180 -> 18000, 900 -> 90000); every stage
 		# multiplier (x1.6, x2.8) and every hit count unchanged.
 		check(is_equal_approx(float(first.get("max_health")), 18000.0), "stage 1 health 18000")
@@ -1268,7 +1268,7 @@ func _test_judge() -> void:
 	var cures_used: int = arena.run_state.cures_used
 	var hp_before: float = arena.run_state.hp
 	var judged: bool = under != null and bool(arena.combat.judge_contact(under))
-	# STEP 7 CHANGED CONTRACT (reports/Changed-Contracts-DE.md, "Boss-Hazards"):
+	# CHANGED CONTRACT (explicit hostile hit profiles, boss hazards):
 	# OLD every quake hit was an infection hit (the carried Cure was used
 	# first); NEW the quake band has its explicit profile abomination_grave_quake
 	# = 40 HP, infects false: the hit lands, the Cure is KEPT, no infection.
@@ -1392,7 +1392,7 @@ func _test_damage() -> void:
 
 
 func _crossfire_stage(arena: Node, boss: Node3D, controller: Node, activated: bool) -> Dictionary:
-	# G REVISION 1 Crossfire semantics (crossfire_effect.gd): the AIMED body
+	# Crossfire impact-cluster semantics (crossfire_effect.gd): the AIMED body
 	# takes the trigger's instant pellets (DamageSource.PROJECTILE) and is
 	# EXCLUDED from its own impact cluster; the cluster's cross lines strike
 	# OTHER bodies with ULTIMATE hits.

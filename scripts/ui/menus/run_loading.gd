@@ -3,7 +3,7 @@ extends Control
 # ---------------------------------------------------------------------------
 # RunLoading: the ONE run-entry loading phase (Character Select Play -> here
 # -> Arena). It runs the bounded, presentation-only RenderWarmup
-# (scripts/presentation/render_warmup.gd, docs/PERFORMANCE_WARMUP.md) and then
+# (scripts/presentation/render_warmup.gd, docs/ARCHITECTURE.md "Run entry and render preparation") and then
 # changes to the arena exactly once.
 #
 #   - Already prepared for this renderer configuration (Restart reloads the

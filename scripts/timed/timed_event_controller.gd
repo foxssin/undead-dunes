@@ -82,7 +82,7 @@ extends Node
 #   prompts and reports a completed finish hold (FINISH_HOLD_SECONDS of the
 #   `dash` action, which has no other meaning there: combat is disabled).
 #
-# LIST TIMELINE (Survival15 package; TimedEventSchedule.is_list(), Survive 15
+# LIST TIMELINE (TimedEventSchedule.is_list(), Survive 15
 # Min). The same three event behaviours, now addressed by the CURRENT event of
 # each kind (ring_id / obelisk_id / vulture_id; the legacy ids by default, so
 # Survive 5 Min is unchanged) plus an ANNOUNCE kind (the 14:30 Pursuer

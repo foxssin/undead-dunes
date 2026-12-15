@@ -1,6 +1,6 @@
 extends "res://scripts/combat/projectile_attack_3d.gd"
 
-# PROJECTILE FOUNDATION (package 3c): this script extends the thin
+# PROJECTILE FOUNDATION: this script extends the thin
 # ProjectileAttack3D parent (scripts/combat/projectile_attack_3d.gd), which
 # owns speed / lifetime / direction (same names, same exports, same
 # defaults), the frozen AttackContext and THE one flight step
@@ -43,7 +43,7 @@ extends "res://scripts/combat/projectile_attack_3d.gd"
 # target offers it. A surviving target that accepted knockback is armed with
 # the payload's shared per-trigger ImpactContext (Heavy Impact); the bullet
 # itself never deals impact damage.
-# PROVENANCE (package 4e, docs/COMBAT_TARGETING.md): a configured bullet's
+# PROVENANCE (docs/ARCHITECTURE.md "Combat targeting and provenance"): a configured bullet's
 # frozen AttackContext also carries the trigger's stable weapon key
 # (AttackPayload.weapon_key, stamped by Player), its attack key (primary_shot
 # / follow_up_shot) and the player's default TargetPolicy. A receiver that
@@ -55,7 +55,7 @@ extends "res://scripts/combat/projectile_attack_3d.gd"
 # damage and no metadata change, so removal is never turned into death. Other
 # receivers (fixtures, duck-typed targets) keep the old calls. Knockback asks
 # the same policy for PUSH (permitted on enemies: unchanged).
-# STEP 11 VISUAL HINT (docs/ARCHITECTURE.md "Weapon-dependent death
+# WEAPON DEATH VISUAL HINT (docs/ARCHITECTURE.md "Weapon-dependent death
 # presentation"): the same offer also hands Enemy ONE frozen DeathVisualHint
 # built from THIS flight's own frozen provenance (weapon / attack keys, attack
 # and flight ids) and this bullet's CURRENT physical travel direction at the
@@ -90,7 +90,7 @@ extends "res://scripts/combat/projectile_attack_3d.gd"
 #                    physics step only. A wall stop, scene exit, travel
 #                    clean-up or teardown drops nothing.
 #
-# GUNSLINGER PIXEL STYLE (Paket C1; scripts/presentation/gunslinger_pixel_*)
+# GUNSLINGER PIXEL STYLE (Gunslinger pixel effects; scripts/presentation/gunslinger_pixel_*)
 # pixel_style is decided ONCE in configure() from the frozen payload
 # (GunslingerArt.owns: the Gunslinger pistol's own trigger, never an
 # incendiary Dragon Breath shot). Such a bullet hides its sphere and particle
@@ -102,7 +102,7 @@ extends "res://scripts/combat/projectile_attack_3d.gd"
 # Every other bullet is exactly as before. Nothing here touches hit IDs,
 # budgets, falloff, damage or the order pierce -> ricochet.
 #
-# SCATTERGUNNER PIXEL STYLE (Paket C2; scripts/presentation/scattergunner_pixel_*)
+# SCATTERGUNNER PIXEL STYLE (Scattergunner pixel effects; scripts/presentation/scattergunner_pixel_*)
 # scatter_style is decided ONCE in configure() the same way (ScatterArt.owns:
 # the shotgun's own trigger, never an incendiary Dragon Breath shot). Such a
 # pellet hides its sphere and particle trail (channel resources stay assigned)
@@ -110,7 +110,7 @@ extends "res://scripts/combat/projectile_attack_3d.gd"
 # its damage, pierce-through flagged) is reported once to skill_hooks
 # (on_scatter_contact). pixel_style keeps meaning "Gunslinger-owned" only.
 #
-# INSTANT RESOLUTION (Paket F; Crossfire, scripts/ultimates/effects/
+# INSTANT RESOLUTION (Crossfire Ultimate, scripts/ultimates/effects/
 # crossfire_effect.gd): resolve_instant(reach) lets THIS bullet fly its whole
 # path in the physics step it was fired in. It is the same sweep as
 # _physics_process (same mask, hit ids, exclusions, _strike, Pierce before
@@ -129,7 +129,7 @@ extends "res://scripts/combat/projectile_attack_3d.gd"
 # Capture damage at firing time: upgrading a weapon changes future shots,
 # not bullets that are already travelling through the arena. Only used as a
 # fallback when no payload was supplied (simple editor tests).
-# Step 7 unit (HealthScale): one legacy point = 100; configure() overwrites it.
+# Enemy-health unit (HealthScale x100): one base damage point = 100; configure() overwrites it.
 @export var damage: float = 100.0
 
 # 1 first hit + WeaponStats.HARD_MAX_PIERCE (4) + HARD_MAX_RICOCHET (4).
@@ -221,7 +221,7 @@ var _instant_end := Vector3.ZERO
 var _leg_redirected := false
 var _leg_stopped := false
 var _instant_contacts: int = 0
-# Step 11 VISUAL HINT cache (see the header): the last built hint and the
+# Weapon death VISUAL HINT cache (see the header): the last built hint and the
 # travel direction it was built for.
 var _death_hint: DeathVisualHint = null
 var _death_hint_direction := Vector3.INF
@@ -234,7 +234,7 @@ func configure(snapshot: AttackPayload, is_critical: bool, source_id: int = 0) -
 	# metadata only (never interceptable, never a damage formula).
 	payload = snapshot
 	critical = is_critical
-	# PROVENANCE (package 4e): the context also freezes the trigger's stable
+	# PROVENANCE (combat targeting): the context also freezes the trigger's stable
 	# weapon key (stamped by Player from the weapon resource) and this
 	# volley's attack key; without a snapshot both stay explicitly UNKNOWN.
 	var weapon_key: StringName = snapshot.weapon_key if snapshot != null else &""
@@ -283,7 +283,7 @@ func configure(snapshot: AttackPayload, is_critical: bool, source_id: int = 0) -
 
 
 func hand_over_presentation() -> void:
-	# DRAGON BREATH (G revision 1): the run's UltimatePixelFx draws THIS
+	# DRAGON BREATH (pixel projectile presentation): the run's UltimatePixelFx draws THIS
 	# incendiary pellet as a slim pixel projectile instead, so the round sphere,
 	# its flame shell and the particle trail are hidden (never drawn twice). The
 	# shared channel resources stay assigned; nothing here touches hit ids,
@@ -571,7 +571,7 @@ func _visit_instant(hit: Dictionary) -> int:
 
 
 func carry_to(target: Node3D, carried_direction: Vector3, point: Vector3) -> bool:
-	# CROSSFIRE AIM CARRIER (G revision 1; crossfire_effect.gd): a pellet that
+	# CROSSFIRE AIM CARRIER (guaranteed aim; crossfire_effect.gd): a pellet that
 	# resolved instantly and struck NOTHING hands its one unused hit to the
 	# aimed body (the trigger's spread straddled it). It is THIS pellet's own
 	# _strike (payload damage, its crit roll, knockback, Heavy Impact, Powder
@@ -616,14 +616,14 @@ func _strike(collider: Node) -> void:
 		amount = payload.hit_damage(collider, critical, chain_scale, attack_origin)
 	var result: Variant
 	if context != null and collider.has_method("take_provenanced_hit"):
-		# PROVENANCE (package 4e): the SAME accepted-hit transaction with this
+		# PROVENANCE (combat targeting): the SAME accepted-hit transaction with this
 		# flight's frozen provenance (PROJECTILE kind, the player's default
 		# policy permits DAMAGE on enemies), so a lethal hit freezes the
 		# real source / weapon / attack into the victim's DeathContext.
 		# A body already queued for deletion refuses the offer (false, no
 		# damage): a removal in progress is never turned into a death.
-		# Step 11: plus this strike's frozen visual hint (see VISUAL HINT); a
-		# provenance no hint can be built from keeps the plain 4e offer.
+		# Weapon death presentation: plus this strike's frozen visual hint (see VISUAL HINT); a
+		# provenance no hint can be built from keeps the plain provenanced offer.
 		var hint := _visual_hint()
 		if hint != null:
 			result = collider.take_provenanced_hit(amount, context.get_hit_provenance(), hint)

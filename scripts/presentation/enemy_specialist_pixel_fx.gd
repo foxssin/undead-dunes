@@ -2,7 +2,7 @@ extends Node3D
 
 # ---------------------------------------------------------------------------
 # EnemySpecialistPixelFx: the bounded attack presentation of ONE Infected
-# Jackal, Carrion Vulture or Burrowing Scorpion (Paket E1). Art:
+# Jackal, Carrion Vulture or Burrowing Scorpion (specialist pixel effects). Art:
 # scripts/presentation/enemy_specialist_pixel_art.gd. Presentation only: it
 # never decides contact, damage, timing, budgets or slots, plays no sound and
 # never draws from any RNG (gameplay or global).
@@ -232,7 +232,7 @@ func show_lane(origin: Vector3, direction: Vector3, half_width: float, length: f
 
 
 func move_lane(origin: Vector3, direction: Vector3, half_width: float, length: float, lift: float) -> void:
-	# Step 10 (charge tracking): re-places a SHOWN lane on the REMAINING path
+	# Charge tracking: re-places a SHOWN lane on the REMAINING path
 	# of a tracked charge (the body's current position and heading, the
 	# remaining path budget). Placement and geometry only: the phase, the
 	# progress and every counter are untouched, and a hidden lane stays hidden.

@@ -56,7 +56,7 @@ const ARENA_SCENE := "res://scenes/run/arena.tscn"
 const TITLE_SCENE := "res://scenes/ui/menus/title_screen.tscn"
 const RULES := "res://data/run/standard_oasis_reward_rules.tres"
 const RUN_RULES := "res://data/run/standard_run_rules.tres"
-# Package 4c / Step 7: the explicit infecting source of spawn_walker() (see
+# Enemy melee / explicit hostile profiles: the explicit infecting source of spawn_walker() (see
 # there); loaded at runtime (a Node fixture is never preloaded here).
 const EXPLICIT_SOURCE := "res://tests/fixtures/explicit_attack_source.gd"
 const KEPT_LANTERN := "res://data/blessings/kept_lantern.tres"
@@ -80,7 +80,7 @@ const STEP := 0.05
 const SEED := 5151
 const PAD := 4
 const MASTERY := &"dune_mastery"
-# STEP 7 CHANGED CONTRACT (reports/Changed-Contracts-DE.md, "Oasenkatalog"):
+# CHANGED CONTRACT (Oasis catalogue, docs/ARCHITECTURE.md "Medkits"):
 # the appended instant card mend_wounds (+25 HP, only below full health)
 # joins the pool: 13 option ids, 7 instant options.
 const ALL_IDS: Array[StringName] = [&"drink", &"supplies", &"fresh_insight", &"resonant_water",
@@ -233,7 +233,7 @@ func pool_rules(weights: Dictionary) -> OasisRewardRules:
 	var all := {}
 	for id in ALL_IDS:
 		all[id] = 0.0
-	# Insight Rework: the appended Sharpened Sight option is also 0 unless a
+	# Insight choice sources: the appended Sharpened Sight option is also 0 unless a
 	# test asks for it (a missing id would get its default weight).
 	all[&"sharpened_sight"] = 0.0
 	for id: Variant in weights.keys():
@@ -403,10 +403,10 @@ func steps(arena: Node, total: float, step: float = STEP) -> void:
 
 
 func spawn_walker(arena: Node, point: Vector3) -> Node3D:
-	# CHANGED CONTRACT (package 4c, docs/ENEMY_MELEE.md): this helper only
+	# CHANGED CONTRACT (enemy melee, docs/ARCHITECTURE.md "Enemy melee"): this helper only
 	# provides an INFECTING source for the judge checks of the ward / immunity
 	# / cure order below.
-	# STEP 7 CHANGED CONTRACT (reports/Changed-Contracts-DE.md, "Koerperkontakt"):
+	# CHANGED CONTRACT (body contact never hurts):
 	# OLD the Bloated's plain BODY was the legacy contact infection source; NEW
 	# no enemy body ever harms, so the source is the explicit-attack fixture
 	# (tests/fixtures/explicit_attack_source.gd) carrying the Bloated's REAL
@@ -455,16 +455,16 @@ func _test_rules_and_data() -> void:
 	var unique := {}
 	for id in ids:
 		unique[id] = true
-	# CHANGED CONTRACT (package 2b, docs/SHARED_PROGRESSION.md): Sharpened
+	# CHANGED CONTRACT (shared progression, docs/ARCHITECTURE.md "Shared progression"): Sharpened
 	# Sight (+1 Insight) is REMOVED again (Insight is the permanent shared
 	# node): back to six instant options; no other weight changed.
-	# STEP 7 CHANGED CONTRACT: OLD twelve ids; NEW thirteen (mend_wounds appended).
+	# CHANGED CONTRACT (Mend Wounds): OLD twelve ids; NEW thirteen (mend_wounds appended).
 	check(ids.size() == 13 and unique.size() == 13, "thirteen unique option ids (%s)" % str(ids))
 	for id in ALL_IDS:
 		check(ids.has(id), "the pool holds %s" % id)
 	check(not ids.has(&"sharpened_sight") and OasisRewardRules.REMOVED_OPTIONS.has(&"sharpened_sight"),
 		"the pool no longer holds sharpened_sight (listed as removed)")
-	# STEP 7 CHANGED CONTRACT: OLD six instant options; NEW seven (Mend Wounds
+	# CHANGED CONTRACT (Mend Wounds): OLD six instant options; NEW seven (Mend Wounds
 	# APPENDED last, so every older option keeps its draw position).
 	check(OasisRewardRules.INSTANT_OPTIONS.size() == 7 and rules.blessing_ids().size() == 6
 		and OasisRewardRules.INSTANT_OPTIONS[6] == &"mend_wounds", "seven instant options (Mend Wounds last) and six blessings")
@@ -511,8 +511,8 @@ func _test_rules_and_data() -> void:
 	check(near(clean.weight_of(&"drink"), 0.0) and near(clean.weight_of(&"supplies"), 100.0)
 		and near(clean.weight_of(&"offering"), 100.0) and near(clean.weight_of(&"fresh_insight"), OasisRewardRules.MAX_WEIGHT)
 		and not clean.option_weights.has(&"nonsense"), "weights: negative -> 0, invalid -> default, huge -> bounded, unknown ignored")
-	# CHANGED CONTRACT (package 2b): six instant options (Sharpened Sight
-	# removed) + the one surviving blessing = 7. STEP 7 CHANGED CONTRACT: seven
+	# CHANGED CONTRACT (shared progression): six instant options (Sharpened Sight
+	# removed) + the one surviving blessing = 7. CHANGED CONTRACT (Mend Wounds): seven
 	# instant options (Mend Wounds) + the one surviving blessing = 8.
 	check(clean.blessings.size() == 1 and clean.option_ids().size() == 8,
 		"a duplicate blessing id and a blessing named like an instant option are dropped")
@@ -585,7 +585,7 @@ func _test_draw() -> void:
 	check(fresh > 0 and spring > 0, "rare options do appear (%d / %d)" % [fresh, spring])
 	check(fresh < common_min and spring < common_min,
 		"rare options appear less often than any common instant (%d, %d < %d)" % [fresh, spring, common_min])
-	# STEP 7 CHANGED CONTRACT (Changed-Contracts-DE.md, "Fix08"): mend_wounds
+	# CHANGED CONTRACT (Mend Wounds): mend_wounds
 	# is offered only below full health. The fixture above is a FRESH run at
 	# full HP, so it correctly never draws it. Its positive coverage comes from
 	# the WOUNDED pass below. The id keeps its own "drawn over many seeds"
@@ -679,7 +679,7 @@ func _test_availability() -> void:
 	var state := standard_state()
 	var blessings := BlessingState.new()
 	var context := full_context()
-	# Step 7: the fresh state is at FULL health, so Mend Wounds is filtered out
+	# Mend Wounds: the fresh state is at FULL health, so Mend Wounds is filtered out
 	# too; the count stays 11 (13 options - Offering - Mend Wounds).
 	check(model.available_options(state, blessings, context).size() == 11,
 		"a healthy run with room at full health: every option but Offering and Mend Wounds")
@@ -1031,8 +1031,8 @@ func _test_composition_and_streams() -> void:
 	var oasis: Node = arena.oasis
 	check(oasis.shards == arena.shards and oasis.cures == arena.cures and oasis.resonance == arena.resonance,
 		"the oasis uses the existing shard, Cure and Resonance owners as services")
-	# CHANGED CONTRACT (package 2b): Sharpened Sight removed (twelve options).
-	# STEP 7 CHANGED CONTRACT: Mend Wounds appended (thirteen options).
+	# CHANGED CONTRACT (shared progression): Sharpened Sight removed (twelve options).
+	# CHANGED CONTRACT (Mend Wounds): Mend Wounds appended (thirteen options).
 	check(oasis.rewards.rules.option_ids().size() == 13, "the arena runs the thirteen-option pool")
 	var loot: int = arena.cures.loot_rng.state
 	var gland: int = arena.resonance.model.rng.state
@@ -1392,7 +1392,7 @@ func _test_desert_hunter(character: int) -> void:
 	var base: WeaponStats = player.get_stats()
 	check(await open_oasis(arena), "character %d: oasis" % character)
 	var preview := LocText.render(arena.oasis.rewards.get_option(&"desert_hunter").lines)
-	# STEP 7 CHANGED CONTRACT (Changed-Contracts-DE.md, "Fix08"): the preview
+	# CHANGED CONTRACT (x100 absolute damage values): the preview
 	# shows the REAL x100 per-hit damage with the documented 1..2 decimals of
 	# the upgrade cards (oasis_reward_model.gd preview_msg: LocText.number(v,
 	# 1, 2), e.g. "100.0 -> 125.0"), no longer the fixed "%.2f" ("1.00 -> 1.25").
@@ -1787,7 +1787,7 @@ func _test_shared_slot_and_shelter() -> void:
 	await resolve_modals(arena)
 	var lantern: BlessingDefinition = load(KEPT_LANTERN)
 	check(StringName(arena.oasis.grant_blessing(lantern)) == BlessingState.RESULT_REPLACED, "the Caravan blessing replaces it")
-	# ABANDONED CARAVAN patch (deliberate): Kept Lantern no longer changes the
+	# CHANGED CONTRACT (Abandoned Caravan, deliberate): Kept Lantern no longer changes the
 	# walk speed; it adds +1 s to the accepted-hit immunity instead.
 	check(near(player.get_stats().damage, base) and near(player.get_walk_speed(), walk)
 		and near(arena.oasis.blessings.remaining, 45.0)
@@ -1809,7 +1809,7 @@ func _test_travel_restart_and_hud() -> void:
 	# This check formerly let eight UNPAUSED frames run after the travel and
 	# allowed a 0.2 s blessing loss: those frames were already PLAYING again
 	# after `resolved`, so the tolerance measured headless wall-clock frame
-	# time, not the fade (coordinator diagnostic: 55.000 -> 54.815 s). Now the
+	# time, not the fade (observed: 55.000 -> 54.815 s). Now the
 	# AREA_TRAVEL span is observed at `arrived` (mid-swap) and at `resolved`
 	# (the travel's end, where the fixture holds the tree paused again), the
 	# blessing loss is compared with the active clock, and the resume is

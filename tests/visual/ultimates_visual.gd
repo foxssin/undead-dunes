@@ -229,7 +229,7 @@ func _select_scene(locale: String, size: Vector2i) -> void:
 	check(not info.is_empty() and not info.contains("{"), "%s: the info line is resolved" % name)
 	check(info.begins_with(LocText.tr_format("Locked. {hint}", {"hint": ""}).strip_edges()),
 		"%s: the focused locked option shows its lock state first" % name)
-	# CHANGED CONTRACT (skill trees, package 2a): the hint names the Skill Tree.
+	# CHANGED CONTRACT (skill trees): the hint names the Skill Tree.
 	check(info.contains(LocText.render(LocText.msg("Unlock it in this character's Skill Tree: {cost} Skill Points after {node} rank {rank}.",
 		{"cost": 8, "node": LocText.msg("Walking Speed"), "rank": 1}))),
 		"%s: the hint names the Skill Tree price and prerequisite (%s)" % [name, info.replace("\n", " | ")])
@@ -368,7 +368,7 @@ func _effect_scene(ultimate_id: StringName) -> void:
 	paused = true
 	await frames(2)
 	var camera: Camera3D = arena.camera
-	# CHANGED CONTRACT (Paket F): every Ultimate is drawn by the run's ONE
+	# CHANGED CONTRACT (Ultimate pixel-art pass): every Ultimate is drawn by the run's ONE
 	# UltimatePixelFx (a batched MultiMesh view; Titan adds its attached blade
 	# node) instead of one placeholder mesh node per beam / burn / lane, and a
 	# Titan swing draws an open cut arc instead of a MeleeSlash sector. The

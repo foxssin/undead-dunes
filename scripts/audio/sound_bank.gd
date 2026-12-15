@@ -85,10 +85,10 @@ const SFX := {
 	# Dragon Breath ammunition report (in the shotgun group: it REPLACES the
 	# normal blast for the window). Gameplay sounds: GameAudio cuts them on
 	# pause, Restart and Title. Original synthesized material only.
-	# PAKET F (Ultimate pixel pass): the LAYERS of ultimate_sun_lance,
-	# ultimate_gravity_core, ultimate_crossfire and ultimate_last_harvest were
-	# retuned; every playback field of every Ultimate cue is unchanged and NO
-	# cue id was added (the bank keeps its size). The new per-event sounds use
+	# ULTIMATE PIXEL EFFECTS: the LAYERS of ultimate_sun_lance,
+	# ultimate_gravity_core, ultimate_crossfire and ultimate_last_harvest carry
+	# the pixel-effect voicing; the playback fields of every Ultimate cue are
+	# shared contract and NO dedicated cue id exists (the bank keeps its size). The per-event sounds use
 	# existing ids: Sun Lance's throttled barrage cadence is the pistol's own
 	# report at a brighter pitch (its "gun" group policy), a Titan swing is the
 	# weapon's one swing report at a lower pitch, Crossfire keeps the normal
@@ -104,7 +104,7 @@ const SFX := {
 		],
 	},
 	&"ultimate_sun_lance": {
-		# Paket F retune (layers only): the barrage IGNITES. A sunny pulse
+		# Ultimate pixel voicing (layers only): the barrage IGNITES. A sunny pulse
 		# strike, a searing pulse that swells behind it and a deep triangle
 		# body; the brief bright noise is the muzzle. One cue per activation
 		# (the barrage cadence itself is the pistol's own throttled report).
@@ -118,7 +118,7 @@ const SFX := {
 		],
 	},
 	&"ultimate_gravity_core": {
-		# Paket F retune (layers only): a COMPACT falling suction. The
+		# Ultimate pixel voicing (layers only): a COMPACT falling suction. The
 		# triangle drops from 190 Hz to 44 Hz, a darkening noise is the
 		# inrush and a thin, quiet pulse is the restrained rough overtone.
 		# One cue per activation: never a sound per pulled enemy or tick.
@@ -131,7 +131,7 @@ const SFX := {
 		],
 	},
 	&"ultimate_crossfire": {
-		# Paket F retune (layers only): the double shotgun rack, then two thin
+		# Ultimate pixel voicing (layers only): the double shotgun rack, then two thin
 		# CROSSING zips (one falling, one rising) over the widening metallic
 		# ring: the activation sign of the instant crossing volleys. The
 		# per-trigger sound stays the normal shotgun report alone.
@@ -206,7 +206,7 @@ const SFX := {
 	&"ultimate_last_harvest": {
 		# A sharp spectral cut: ONE per dash that really started (nine per
 		# sequence, 0.375 s apart; the effect raises the pitch per dash).
-		# Paket F retune (layers only): shorter (0.15 s, the dash itself now
+		# Ultimate pixel voicing (layers only): shorter (0.15 s, the dash itself now
 		# lasts 0.125 s) so consecutive cuts never smear, with a thin edge.
 		"volume_db": -9.0, "pitch_jitter": 0.02, "group": &"ultimate_cast", "max_voices": 1,
 		"min_interval": 0.12, "steal": true, "priority": 1, "gameplay": true,
@@ -314,7 +314,7 @@ const SFX := {
 		],
 	},
 	&"sentinel_shot": {
-		# SENTINEL REVOLVERS (package 3b, scripts/passives/): ONE short report
+		# SENTINEL REVOLVERS (Gunslinger passive, scripts/passives/): ONE short report
 		# per shared cadence tick (never per shot, revolver or hit; rank III's
 		# two simultaneous shots share it). A small, dry crack (short noise
 		# snap, a falling thin pulse, a light triangle body) with a faint
@@ -332,7 +332,7 @@ const SFX := {
 		],
 	},
 	&"scrap_block": {
-		# SCRAP GUARDIANS (package 3c, scripts/passives/): ONE metallic clang per
+		# SCRAP GUARDIANS (Scattergunner passive, scripts/passives/): ONE metallic clang per
 		# real block (never per query, shield or recharge). A bright detuned
 		# pulse pair (struck sheet metal), a short noise scrape and a light
 		# falling triangle body. Its own one-voice group with a short floor;
@@ -348,7 +348,7 @@ const SFX := {
 		],
 	},
 	&"bloated_spit_charge": {
-		# BLOATED POISON SPIT (package 3c): ONE wet, rising gurgle when a
+		# BLOATED POISON SPIT (ballistic lob): ONE wet, rising gurgle when a
 		# warning starts (never per frame). Bubbly low-passed noise swelling
 		# under a slow upward triangle. Its own one-voice group (at most two
 		# warnings run at once anyway); an enemy-priority sound that only takes
@@ -361,7 +361,7 @@ const SFX := {
 		],
 	},
 	&"bloated_spit": {
-		# BLOATED POISON SPIT (package 3c): ONE short wet "ptoo" when the spit
+		# BLOATED POISON SPIT (ballistic lob): ONE short wet "ptoo" when the spit
 		# really leaves the belly (a refused launch plays nothing).
 		"volume_db": -13.0, "pitch_jitter": 0.06, "group": &"bloated_spit", "max_voices": 1,
 		"min_interval": 0.2, "steal": false, "priority": 0, "steal_pool": false, "gameplay": true,
@@ -383,7 +383,7 @@ const SFX := {
 		# (Desert Reaper's scythe): a slower, lower sweep than the
 		# old saber whoosh, plus a short metallic ring from the long blade.
 		# Same melee voice group and limits, so Whirlwind still replaces it.
-		# Paket D retune (layers only; playback fields unchanged): a DIRECTED
+		# Reaper pixel voicing (layers only; playback fields fixed): a DIRECTED
 		# sweep (low-pass opening 300 Hz -> 3.6 kHz over 0.2 s, soft 30 ms
 		# onset), a falling triangle body and a SHORT metallic end at the cut:
 		# a narrow pulse ping plus a tiny filtered "tsk" at ~0.13 s; ~0.23 s.
@@ -398,7 +398,7 @@ const SFX := {
 	},
 	&"shotgun_blast": {
 		# ONE blast per accepted trigger (player.gd plays it outside the pellet
-		# loop). Paket C2 retune (layers only; playback fields unchanged): a
+		# loop). Scattergunner pixel voicing (layers only; playback fields fixed): a
 		# WIDE noise attack (a full-band crack plus a broad low-passed blast
 		# that closes from 7 kHz to 1.1 kHz) over a SHORT low body (triangle
 		# 150 -> 52 Hz and a brief pulse punch). The rendered cue is 0.19 s
@@ -417,7 +417,7 @@ const SFX := {
 	&"shotgun_pump": {
 		# Two mechanical clicks ("chk ... chak") 100 ms apart with a faint
 		# slide rasp between them. Player schedules it at 45% of the current
-		# cooldown after each blast (unchanged timing). Paket C2 retune (layers
+		# cooldown after each blast (unchanged timing). Scattergunner pixel voicing (layers
 		# only): a thin bright pull click, a quiet filtered slide, then the
 		# heavier lock with a short metallic knock and a small low thunk.
 		"volume_db": -10.0, "pitch_jitter": 0.03, "group": &"pump", "max_voices": 1,
@@ -532,7 +532,7 @@ const SFX := {
 	&"sand_step": {
 		# Sand Step dash: a falling filtered-noise "fwoosh" of kicked sand
 		# with a soft low thump, clearly unlike the rising saber whoosh.
-		# Paket D retune (layers only): SHORTER and DRIER (~0.19 s instead of
+		# Reaper pixel voicing (layers only): SHORTER and DRIER (~0.19 s instead of
 		# 0.25 s): the falling sand whoosh closes faster, the grit is a short
 		# filtered tick and the thump is brief, so it ends before the Blood
 		# Path pull swells and never smears over the next action.
@@ -546,7 +546,7 @@ const SFX := {
 	},
 	&"sand_step_ready": {
 		# Very quiet two-note blip when the dash cooldown completes (the
-		# actual ready transition only; Player plays it). Paket D: same notes,
+		# actual ready transition only; Player plays it). Reaper pixel voicing: same notes,
 		# soft 4 ms onsets so the tiny blip never clicks.
 		"volume_db": -19.0, "group": &"dash_ready", "max_voices": 1, "min_interval": 0.3,
 		"steal": true, "priority": 1, "gameplay": true,
@@ -559,7 +559,7 @@ const SFX := {
 		# Replaces saber_swing on the radial swing (still ONE sound per
 		# attack): the cutoff sweeps up and back down like a full turn, with
 		# a warbling triangle underneath. Shares the melee voice group.
-		# Paket D retune (layers only): BROADER and LOWER than scythe_swing:
+		# Reaper pixel voicing (layers only): BROADER and LOWER than scythe_swing:
 		# the turn opens from 250 Hz, peaks at 4.2 kHz and closes to 350 Hz,
 		# over a low triangle weight (90 -> 60 Hz) and a dark end ring; ~0.42 s.
 		"volume_db": -8.0, "pitch_jitter": 0.05, "group": &"melee", "max_voices": 2,
@@ -609,7 +609,7 @@ const SFX := {
 	&"double_blast": {
 		# The follow-up volley: a shorter, lighter cousin of shotgun_blast in
 		# the same voice group, so the two never pile up beyond two voices.
-		# Paket C2 retune (layers only): a thinner crack, a brighter and much
+		# Scattergunner pixel voicing (layers only): a thinner crack, a brighter and much
 		# shorter blast noise and a small higher body (190 -> 90 Hz) instead of
 		# the deep pulse: clearly the lighter second salvo, not a second full
 		# report. Played once per REAL follow-up volley (Player).
@@ -1038,7 +1038,7 @@ const SFX := {
 		],
 	},
 	&"boss_emerge": {
-		# The boss rises (Paket E2 layers; playback fields unchanged): a deep
+		# The boss rises (Abomination pixel layers; playback fields fixed): a deep
 		# heave thump, the sand bursting open, COARSE low-clock chips thrown up
 		# and pattering down, a growling roar glide and a short settling hiss.
 		"volume_db": -8.0, "pitch_jitter": 0.03, "group": &"boss_body", "max_voices": 1, "min_interval": 0.5,
@@ -1052,8 +1052,8 @@ const SFX := {
 		],
 	},
 	&"boss_burrow": {
-		# The boss sinks away to relocate (Paket E2 layers; playback fields
-		# unchanged): a SHORT, LOW sand suction - muffled sand swelling in while
+		# The boss sinks away to relocate (Abomination pixel layers; playback fields
+		# fixed): a SHORT, LOW sand suction - muffled sand swelling in while
 		# its low-pass closes further, slow coarse grains, a sinking sub glide
 		# and a muffled settle once the body is gone. Kept darker than the
 		# emergence's thrown-up chips as a whole cue, not only as it closes.
@@ -1097,7 +1097,7 @@ const SFX := {
 		],
 	},
 	&"boss_charge": {
-		# The sprint starts (Paket E2 layers; playback fields unchanged): a
+		# The sprint starts (Abomination pixel layers; playback fields fixed): a
 		# heavy stomp with a dry impact tick, a ROLLING low growl (fast vibrato
 		# on a hollow square) under a rush of sand opening up, and coarse grit.
 		"volume_db": -9.0, "pitch_jitter": 0.04, "group": &"boss_attack", "max_voices": 2, "min_interval": 0.1,
@@ -1154,7 +1154,7 @@ const SFX := {
 	# and cracking earth, unlike the slam's metallic crack and the Pursuer's
 	# funeral bells. Original, generated in code.
 	&"abomination_quake_tell": {
-		# Quake windup (1.4 s; Paket E2 layers, playback fields unchanged): the
+		# Quake windup (1.4 s; Abomination pixel layers, playback fields fixed): the
 		# SAME three accelerating low drum pounds (0.0 / 0.5 / 0.85 s), each
 		# now with a dry earth-crack tick, under a swelling ground rumble and a
 		# sour groan; after the last pound a coarse low-clock crackle rises
@@ -1174,8 +1174,8 @@ const SFX := {
 		],
 	},
 	&"abomination_quake_strike": {
-		# One band bursts (one per ring; Paket E2 layers, playback fields
-		# unchanged): a deep pound, a sharp split, CHUNKY low-clock stone grit
+		# One band bursts (one per ring; Abomination pixel layers, playback fields
+		# fixed): a deep pound, a sharp split, CHUNKY low-clock stone grit
 		# with a second chunk, and a short falling debris tail.
 		"volume_db": -9.0, "pitch_jitter": 0.04, "group": &"boss_pulse", "max_voices": 1, "min_interval": 0.15,
 		"steal": true, "priority": 1, "gameplay": true,
@@ -1214,9 +1214,9 @@ const SFX := {
 	# boss_pulse / boss_hit / boss_death) so the two bosses can never stack
 	# voices, glassy "water and mirror" timbres so the optional boss reads
 	# differently from the brute. All original, generated in code.
-	# Paket E3 (THIRSTING SAINT PIXEL): the eight attack / relocation cues
-	# below were re-LAYERED only (volume, group, voices, interval, steal,
-	# priority, pitch jitter and gameplay flags unchanged); each still plays
+	# SAINT PIXEL EFFECTS (Thirsting Saint): the eight attack / relocation cues
+	# below define their voicing in the LAYERS only (volume, group, voices, interval, steal,
+	# priority, pitch jitter and gameplay flags are fixed playback contract); each plays
 	# once at its existing source transition. Glass = thin 12.5 % pulse pings
 	# with fast decay; water = filtered noise; sand = clocked short grains.
 	&"saint_warning": {
@@ -1374,9 +1374,9 @@ const SFX := {
 	# voices. Timbre: grave dirt (low filtered noise), dragged iron (detuned
 	# pulse scrapes) and a tolling funeral bell (triangle with slow decay).
 	# All original, generated in code; music reuses the existing boss cue.
-	# Paket E4 (GRAVEBOUND PURSUER PIXEL): the ten attack / relocation / phase
-	# cues below were re-LAYERED only (volume, group, voices, interval, steal,
-	# priority, pitch jitter and gameplay flags unchanged); each still plays
+	# PURSUER PIXEL EFFECTS (Gravebound Pursuer): the ten attack / relocation / phase
+	# cues below define their voicing in the LAYERS only (volume, group, voices, interval, steal,
+	# priority, pitch jitter and gameplay flags are fixed playback contract); each plays
 	# once at its existing source transition. Bone = dry, short grainy noise
 	# knocks (low LFSR clocks); blade metal = thin pulse glides; grave sand =
 	# filtered noise. pursuer_death is untouched.
@@ -1721,7 +1721,7 @@ const SFX := {
 		# Blood Path ACTIVATION (once per dash): a dark wet swell that rises and
 		# sinks again under a low heartbeat glide, pitched below the Sand Step
 		# fwoosh so the two read as one gesture.
-		# Paket D retune (layers only): a LOW WET PULL that stays under the Sand
+		# Reaper pixel voicing (layers only): a LOW WET PULL that stays under the Sand
 		# Step whoosh: every noise layer below ~900 Hz (Sand Step opens at
 		# 3.8 kHz), a slow 50 ms onset, the pull body peaking after the dash
 		# cue's bright start and a short wet gurgle glide; ~0.38 s.
@@ -1765,7 +1765,7 @@ const SFX := {
 	},
 	&"shrapnel_scatter": {
 		# A shard GROUP lands (first ACCEPTED drop of one regular trigger;
-		# the router bundles the rest of that trigger). Paket C2 retune (layers
+		# the router bundles the rest of that trigger). Scattergunner pixel voicing (layers
 		# only): a grainy metallic tinkle, short-mode noise plus three tiny
 		# falling pings and a soft sand tick, ~0.1 s, far shorter than the blast.
 		"volume_db": -16.0, "pitch_jitter": 0.05, "group": &"skill_shrapnel", "max_voices": 1,
@@ -1780,7 +1780,7 @@ const SFX := {
 	},
 	&"shrapnel_sting": {
 		# A shard actually STRIKES an enemy (ShrapnelField hit): a quiet, thin
-		# sting. Paket C2 retune (layers only): a narrow metallic pulse glint,
+		# sting. Scattergunner pixel voicing (layers only): a narrow metallic pulse glint,
 		# the thin triangle sting and a short gritty prick; ~0.05 s.
 		"volume_db": -19.0, "pitch_jitter": 0.06, "group": &"skill_shrapnel_hit", "max_voices": 1,
 		"min_interval": 0.1, "steal": false, "steal_pool": false, "priority": 0, "gameplay": true,
@@ -1791,8 +1791,8 @@ const SFX := {
 		],
 	},
 	&"heavy_impact_collision": {
-		# Paket C2 (optional cue, added because a confirmed Heavy Impact body
-		# collision had no material sound of its own): a short low material
+		# Scattergunner pixel effects (optional cue: it exists because a confirmed Heavy Impact body
+		# collision has no other material sound of its own): a short low material
 		# thump at a CONFIRMED collision only (ImpactContext.note_collision ->
 		# CombatController; never at arming, a refused claim or cleanup).
 		# Decorative: priority 0, own group (1 voice, 0.12 s), steal false and
@@ -1810,7 +1810,7 @@ const SFX := {
 		# Bleeding Edge APPLICATION (an accepted new stack or an effective
 		# replacement): a wet tearing rip (closing low-pass sweep), a grainy
 		# torn texture, a falling squelch and a short low thud.
-		# Paket D retune (layers only): a tighter PRIMARY rip (0.16 s) with a
+		# Reaper pixel voicing (layers only): a tighter PRIMARY rip (0.16 s) with a
 		# brighter tear start (3.4 kHz) so it reads as the scythe's own cut,
 		# clearly apart from the dull inherited seep below.
 		"volume_db": -15.0, "pitch_jitter": 0.08, "group": &"bleed_apply", "max_voices": 2,
@@ -1825,7 +1825,7 @@ const SFX := {
 	&"bleed_rend_inherited": {
 		# INHERITED bleed received from a death spread: a softer wet seep,
 		# quieter than bleed_rend and throttled by the same group.
-		# Paket D retune (layers only): a dull low seep (closing from 1.5 kHz)
+		# Reaper pixel voicing (layers only): a dull low seep (closing from 1.5 kHz)
 		# with ONE tiny glassy drip on top, the quiet "transfer" signature;
 		# once per step with a real transfer (CombatController), never per tick.
 		"volume_db": -21.0, "pitch_jitter": 0.08, "group": &"bleed_apply", "max_voices": 2,
@@ -1864,7 +1864,7 @@ const SFX := {
 	&"harvest_charge": {
 		# Harvest Swing STORED a charge: a short dark rising tone with a breath
 		# of air and a small ring at the top.
-		# Paket D retune (layers only): the same dark rise, a tighter air swell
+		# Reaper pixel voicing (layers only): the same dark rise, a tighter air swell
 		# and a small steel glint (narrow pulse) at the top, so the stored
 		# charge sounds like the blade "setting"; ~0.31 s.
 		"volume_db": -17.0, "group": &"skill_harvest_charge", "max_voices": 1,
@@ -1880,7 +1880,7 @@ const SFX := {
 		# The CONSUMED Harvest Swing charge: replaces the base swing sound of
 		# that ONE swing (scythe_swing or whirlwind), hit or miss. A slower,
 		# heavier sweep than scythe_swing with extra low weight and a dark ring.
-		# Paket D retune (layers only): the heavy sweep plus a HEAVIER metallic
+		# Reaper pixel voicing (layers only): the heavy sweep plus a HEAVIER metallic
 		# end than scythe_swing (narrow pulse ring + a low steel triangle at
 		# the cut), still ONE report; ~0.33 s.
 		"volume_db": -8.0, "pitch_jitter": 0.04, "group": &"melee", "max_voices": 2,

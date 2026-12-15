@@ -3,7 +3,7 @@ extends SceneTree
 # ---------------------------------------------------------------------------
 # CHARACTER SKILL AUDIO AUDITION: exports the new Character Skill / Bleeding
 # Edge cues as native 16-bit mono 22,050 Hz WAV files for LISTENING by the
-# coordinator/user. It is a fixture, not an approval: numeric checks here and
+# human reviewer. It is a fixture, not an approval: numeric checks here and
 # in tests/audio/character_skill_audio.gd never replace a subjective listening
 # judgement. Versioned, never exported; it writes only into the git-ignored
 # tests/output/character_skill_audio/ folder (or -- --out=<absolute folder>)

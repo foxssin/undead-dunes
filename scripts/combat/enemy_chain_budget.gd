@@ -1,13 +1,13 @@
 extends RefCounted
 
 # ---------------------------------------------------------------------------
-# EnemyChainBudget: BOUNDED admission accounting of the Step 9 enemy effect
+# EnemyChainBudget: BOUNDED admission accounting of the enemy-interaction effect
 # chains (Bloated poison chains, boss ground attacks as roots). Preloaded
 # (never a global class); integer tokens and counters only: no nodes, no
 # callbacks, no queue, no recursion. The deferred work itself stays in the
 # owner's existing queue (HazardField's own DeferredEffectQueue).
 #
-# WHY NOT ChainLedger (package 4e)
+# WHY NOT ChainLedger (scripts/combat/chain_ledger.gd)
 #   ChainLedger remembers retired roots and SATURATES once its retired set is
 #   full ("refuse every untracked root until clear()"). For a live mechanic
 #   that would mean "after 32 chains no puddle ever hurts an enemy again in
@@ -21,7 +21,7 @@ extends RefCounted
 #     - storage is bounded by max_roots tracked roots, nothing else grows;
 #     - a full table refuses NEW roots only until a tracked root is released
 #       (no permanent saturation).
-#   ChainLedger itself is unchanged and keeps its 4e contract.
+#   ChainLedger itself keeps its own saturating combat-targeting contract.
 #
 # ROOTS AND EFFECTS
 #   open_root(serial)        admits ONE new root effect (generation 0) and

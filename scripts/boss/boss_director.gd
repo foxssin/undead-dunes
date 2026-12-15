@@ -118,7 +118,7 @@ extends Node3D
 # RunState Insight ledger, which is part of RunState snapshots. Restart/Title
 # free this node and the RunState together.
 #
-# THE HUNTER (Gravebound Pursuer package; a THIRD event kind of the SAME
+# THE HUNTER (Gravebound Pursuer; a THIRD event kind of the SAME
 # phase machine, never a second director)
 #   apply_hunter_policy(enabled, map_id)   Arena._ready, after
 #       apply_mode_policy: Endless (RunModePolicy.hunter_event) on the map
@@ -160,7 +160,7 @@ extends Node3D
 #   owned_hazard_ids(), which is evicted on death, loss AND result for every
 #   event kind (only declared ids; an unescalated boss declares none).
 #
-# SURVIVAL PLAN (Survive 15 Min; Survival15 package; still ONE director, ONE
+# SURVIVAL PLAN (Survive 15 Min; still ONE director, ONE
 # phase machine, ONE event at a time)
 #   apply_survival_plan(times, latest, relief, attempts)  Arena._ready, after
 #       apply_mode_policy and BEFORE apply_hunter_policy: the schedule gets
@@ -1350,7 +1350,7 @@ func _build_marker() -> void:
 
 
 func build_arrival_marker_preview() -> Node3D:
-	# RENDER WARM-UP ONLY (docs/PERFORMANCE_WARMUP.md): the ONE shipped arrival
+	# RENDER WARM-UP ONLY (docs/ARCHITECTURE.md "Run entry and render preparation"): the ONE shipped arrival
 	# marker (_build_marker: same meshes and materials) shown mid-countdown on a
 	# director that was NEVER configured (no schedule, player, spawn director,
 	# music or RNG). Refused on a configured director, so a live run's marker,

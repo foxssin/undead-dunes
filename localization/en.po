@@ -1193,8 +1193,8 @@ msgstr "CISTERN TRIAL UNAVAILABLE - Return unlocked"
 msgid "SURVIVE 5 MIN + SLAY THE BOSS"
 msgstr "SURVIVE 5 MIN + SLAY THE BOSS"
 
-#. A Survival run without a scheduled finale boss (no shipped mode since
-#. Timed Survival Patch 2; kept for the slot-less schedule contract).
+#. A Survival run without a scheduled finale boss (no shipped mode uses it:
+#. Timed Survival has an authored finale; kept for the slot-less schedule contract).
 msgid "SURVIVE 5 MIN"
 msgstr "SURVIVE 5 MIN"
 
@@ -1862,7 +1862,7 @@ msgstr "Interact / examine / open"
 msgid "More rewards remain in this chest. Open it again."
 msgstr "More rewards remain in this chest. Open it again."
 
-#. Timed Survival authored events (Patch 2). Event warning banners.
+#. Timed Survival authored events. Event warning banners.
 msgid "RUNNER RING  {seconds}s\nBreak through the circle!"
 msgstr "RUNNER RING  {seconds}s\nBreak through the circle!"
 
@@ -3366,7 +3366,7 @@ msgstr "Skip"
 msgid "Continue to upgrade"
 msgstr "Continue to upgrade"
 
-#. Survival15 package: the appended "Survive 15 Min" mode.
+#. The "Survive 15 Min" run mode (fifteen minutes of timed events, Pursuer finale).
 msgid "Survive 15 Min"
 msgstr "Survive 15 Min"
 
@@ -3462,7 +3462,7 @@ msgstr "Mutation Shards (your XP) are collected from farther away, also while a 
 msgid "+{percent}% Mutation Shard collection radius"
 msgstr "+{percent}% Mutation Shard collection radius"
 
-#. Step 8 character base stats: Skill Tree branch, nodes and effects
+#. Character base stats: Skill Tree branch, nodes and effects
 #. ({percent} is a whole number; Armour adds percentage points).
 msgid "Survival"
 msgstr "Survival"
@@ -3494,7 +3494,7 @@ msgstr "Adds to your character's Luck. Luck raises the chance that a defeated en
 msgid "+{percent}% Luck"
 msgstr "+{percent}% Luck"
 
-#. Step 8 character stat previews (Character Selection cards, Skill Tree).
+#. Character stat previews (Character Selection cards, Skill Tree).
 #. {value} / {base} are locale-formatted numbers; Luck is a RELATIVE bonus.
 msgid "Character stats for your next run"
 msgstr "Character stats for your next run"
@@ -3905,7 +3905,7 @@ msgstr "FRESH INSPIRATION"
 msgid "Fresh inspiration: +1 level"
 msgstr "Fresh inspiration: +1 level"
 
-#. Package 3a: the Warden Blades passive (catalog, level-up card).
+#. The Warden Blades passive (catalog, level-up card).
 msgid "Warden Blades"
 msgstr "Warden Blades"
 
@@ -3943,7 +3943,7 @@ msgstr "At most once every {seconds}; no stored pulses"
 msgid "Same for every character: weapon, crit and bleed bonuses do not apply"
 msgstr "Same for every character: weapon, crit and bleed bonuses do not apply"
 
-#. Skill Tree dialog (package 3a): pages, node states, detail panel.
+#. Skill Tree dialog: pages, node states, detail panel.
 msgid "Passive Loadout"
 msgstr "Passive Loadout"
 
@@ -4128,7 +4128,7 @@ msgstr "Passives: none equipped"
 msgid "Passives: {passives}"
 msgstr "Passives: {passives}"
 
-#. Package 3b: Sentinel Revolvers (passive, upgrade card, Skill Tree detail).
+#. Sentinel Revolvers (passive, upgrade card, Skill Tree detail).
 msgid "Sentinel Revolvers"
 msgstr "Sentinel Revolvers"
 
@@ -4162,7 +4162,7 @@ msgstr "No homing, pierce or ricochet; walls stop the shots"
 msgid "Base form: {revolvers} revolvers on a {radius} m orbit share one shot every {seconds} s at the nearest visible enemy within {range} m, {damage} damage per hit; walls block them. The same for every character; level-ups add up to {ranks} run ranks."
 msgstr "Base form: {revolvers} revolvers on a {radius} m orbit share one shot every {seconds} s at the nearest visible enemy within {range} m, {damage} damage per hit; walls block them. The same for every character; level-ups add up to {ranks} run ranks."
 
-#. Package 3c: Scrap Guardians (passive, upgrade card, Skill Tree detail).
+#. Scrap Guardians (passive, upgrade card, Skill Tree detail).
 msgid "Scrap Guardians"
 msgstr "Scrap Guardians"
 
@@ -4193,15 +4193,15 @@ msgstr "Blocks enemy projectiles only; no damage, no reflection"
 msgid "Base form: {shields} scrap shields on a {radius} m orbit share {charges} block charge; each block removes one enemy projectile, one charge returns every {seconds} s. No damage or reflection. The same for every character; level-ups add up to {ranks} run ranks."
 msgstr "Base form: {shields} scrap shields on a {radius} m orbit share {charges} block charge; each block removes one enemy projectile, one charge returns every {seconds} s. No damage or reflection. The same for every character; level-ups add up to {ranks} run ranks."
 
-#. Step 7: the player's health line on the HUD. {hp}/{max}: whole numbers or one decimal.
+#. Player health: the HUD health line. {hp}/{max}: whole numbers or one decimal.
 msgid "Health: {hp} / {max}"
 msgstr "Health: {hp} / {max}"
 
-#. Step 7: result screen when the player's HEALTH reached zero (never an infection death).
+#. Player health: result screen when the player's HEALTH reached zero (never an infection death).
 msgid "Your health ran out. The dunes claimed you. Try again?"
 msgstr "Your health ran out. The dunes claimed you. Try again?"
 
-#. Step 7: Oasis card that restores health (stable id mend_wounds).
+#. Player health: Oasis card that restores health (stable id mend_wounds).
 msgid "MEND WOUNDS"
 msgstr "MEND WOUNDS"
 
@@ -4215,7 +4215,7 @@ msgstr "Heals wounds only: the infection and your Cures are unchanged"
 msgid "The oasis mended your wounds (+{heal} health)"
 msgstr "The oasis mended your wounds (+{heal} health)"
 
-#. Step 7: only an INFECTING hit while already infected costs countdown seconds.
+#. Player health: only an INFECTING hit while already infected costs countdown seconds.
 msgid "Infecting hits while infected cost {seconds}s more"
 msgstr "Infecting hits while infected cost {seconds}s more"
 

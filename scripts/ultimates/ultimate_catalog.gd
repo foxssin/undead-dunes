@@ -6,9 +6,9 @@ extends RefCounted
 # autoload, so it compiles before any autoload exists.
 #
 # STATUS OF THE NUMBERS
-# Every value in TUNING is a COORDINATOR STARTING VALUE for a testable
-# prototype (Umsetzung-v1). None of them was calibrated against real player
-# runs; balancing, native tests and stress evidence are still required.
+# Every value in TUNING is a PROTOTYPE STARTING VALUE or a user-authorised
+# revision (see CURRENT DESIGN). None of them was calibrated against real player
+# runs; balancing against real play is still open.
 #
 # D (the reference damage)
 # Every damage value is a multiple of D, the character's NORMAL weapon
@@ -19,14 +19,14 @@ extends RefCounted
 # per-pellet value: an Ultimate budget is never multiplied by pellets.
 #
 # SLOTS AND UNLOCKS (exactly two per character, no third option)
-# CHANGED CONTRACT (skill trees, package 2a, docs/SKILL_TREES.md): BOTH
+# Skill trees (docs/ARCHITECTURE.md "Skill trees"): BOTH
 # options are bought in the character's skill tree (SkillTreeCatalog: slot 0
 # for 6 Skill Points after Weapon Damage rank 1, slot 1 for 8 after Walking
-# Speed rank 1). The "unlock" field below is HISTORY only: UNLOCK_BOSS marks
-# the option the retired P1 bridge unlocked with the first regular boss
+# Speed rank 1). The "unlock" field below is LEGACY metadata only: UNLOCK_BOSS marks
+# the option the retired boss-victory bridge unlocked with the first regular boss
 # victory, UNLOCK_RETAINED the option that only a recorded right could hold.
 # Rights from before the trees are kept as retained ownership (UltimateRules);
-# historical grant records "ultimate.<id>" are never written by a purchase.
+# legacy grant records "ultimate.<id>" are never written by a purchase.
 #
 # TEXTS
 # name / description / hint are English SOURCE messages translated at the
@@ -35,47 +35,47 @@ extends RefCounted
 # per-trigger target count or the Last Harvest dash length (the permanent
 # model suite compares those numbers with TUNING).
 #
-# PLAYTEST REWORK 2026-12-07 (user-authorised; supersedes the older
-# Umsetzung-v1 values where they differ, including the former "no new
-# invulnerability" rule of Last Harvest):
-#   Sun Lance     5.0 s at the UNCHANGED damage rate (8 D per target and
-#                 second over all beams): the per-target budget doubles from
-#                 20 D to 40 D; the per-beam tick stays 0.8 D / beams
-#   Gravity Core  unchanged
-#   Crossfire     an advancing LATTICE per accepted regular trigger (see
-#                 crossfire_effect.gd), at most 12 targets x 0.3 D = 3.6 D
-#                 of extra budget per trigger
-#   Dragon Breath 3 primary ignitions per trigger, the immediate spread to 2
-#                 kept, PLUS a once-only death burst to 3 (fresh targets
-#                 first); secondary burns never spread
-#   Titan Scythe  reach AND model scale x2.5 (was x1.8)
-#   Last Harvest  3 dashes of 8 m (was 4 m) in 0.25 s each, Ultimate-owned
-#                 contact immunity for the WHOLE sequence
-#
-# PAKET F / ULTIMATE PIXEL 2026-12-08 (user-authorised mechanic revisions;
-# they SUPERSEDE the playtest values above where they differ; everything
-# else, including Gravity Core, Dragon Breath and Titan Scythe, is unchanged;
-# full contract: docs/ULTIMATE_PIXEL.md)
+# CURRENT DESIGN (user-authorised mechanics after playtests; the pixel
+# presentation contract is in docs/ARCHITECTURE.md "Ultimates")
 #   Sun Lance     a 5 s steerable BARRAGE of real swept shots, independent of
 #                 Split Shot: 12 volleys/s x 5 lances = 60 shots/s in a +-20
-#                 degree fan, 90 m/s, 22 m. COORDINATOR PROTOTYPE DEFAULTS, not
+#                 degree fan, 90 m/s, 22 m. PROTOTYPE DEFAULTS, not
 #                 user-calibrated. Per shot 40 D / (12 x 5 s) = 2/3 D; the
-#                 per-target ledger still caps the activation at 40 D
+#                 per-target ledger caps the activation at 40 D. Every shot
+#                 starts at the ONE muzzle point (never behind the player)
+#   Gravity Core  see TUNING[GRAVITY_CORE]
 #   Crossfire     the window makes every pellet of the weapon resolve at once
 #                 with no weapon range limit (PROJECTILE attribution kept),
 #                 and every accepted regular trigger adds ONE supplemental
-#                 hitscan volley of perpendicular crossing layers (at most
-#                 12 targets x 0.3 D = 3.6 D, each target once per trigger)
-#   Last Harvest  NINE dashes (was 3) of 8 m in 0.125 s each (was 0.25 s;
-#                 64 m/s), still 2 D per target and dash: a target cut by all
-#                 nine dashes takes up to 18 D (was 6 D)
+#                 volley: an IMPACT CLUSTER of six finite crossing lines
+#                 around the real aimed impact (miss: shown 12 m ahead, no
+#                 damage); at most 12 targets x 0.3 D = 3.6 D, each target
+#                 once per trigger. An unobstructed aimed target is always
+#                 hit at once (guaranteed aim, crossfire_effect.gd HOLD)
+#   Dragon Breath 3 primary ignitions per trigger, the immediate spread to 2,
+#                 PLUS a once-only death burst to 3 (fresh targets
+#                 first); secondary burns never spread
+#   Titan Scythe  reach AND model scale x2.5
+#   Last Harvest  NINE dashes of 8 m in 0.125 s each (64 m/s),
+#                 2 D per target and dash: a target cut by all
+#                 nine dashes takes up to 18 D; Ultimate-owned
+#                 contact immunity for the WHOLE sequence
 #
-# G REVISION 1 (2026-12-09, user playtest; supersedes Paket F for Crossfire)
-#   Crossfire     the supplemental volley is an IMPACT CLUSTER of six finite
-#                 crossing lines around the real aimed impact (miss: shown 12 m
-#                 ahead, no damage); the same 12 x 0.3 D per-trigger budget
-#   Sun Lance, Dragon Breath, Titan Scythe: presentation corrections only;
-#                 no number in this table changed for them
+# Presentation (pixel art, batched views) never changes a number in this
+# table: the Sun Lance origin, the Dragon projectiles and body fire and the
+# Titan swept band are drawing rules only.
+#
+# WHERE EACH ULTIMATE LIVES (one bounded model per Ultimate)
+#   Sun Lance     effects/sun_lance_effect.gd
+#   Gravity Core  effects/gravity_core_effect.gd
+#   Crossfire     effects/crossfire_effect.gd
+#   Dragon Breath effects/dragon_breath_effect.gd
+#   Titan Scythe  effects/titan_scythe_effect.gd
+#   Last Harvest  effects/last_harvest_effect.gd
+#   Presentation  scripts/presentation/ultimate_pixel_fx.gd, ultimate_pixel_art.gd
+#   Charge        ultimate_charge.gd (driven by ultimate_controller.gd)
+#   Ownership     ultimate_rules.gd
+#
 # ---------------------------------------------------------------------------
 
 const NONE := &""
@@ -87,11 +87,11 @@ const TITAN_SCYTHE := &"titan_scythe"
 const LAST_HARVEST := &"last_harvest"
 
 const UNLOCK_BOSS := &"boss_victory"
-# The second option has no live unlock rule in P1 (see SLOTS AND UNLOCKS).
+# The second option never had a live unlock rule (see SLOTS AND UNLOCKS).
 const UNLOCK_RETAINED := &"retained_grant"
 const UNLOCK_PREFIX := "ultimate."
 
-# Charge (Umsetzung-v1 System): 90 active combat seconds fill one charge;
+# Charge (prototype system): 90 active combat seconds fill one charge;
 # every accepted regular DIRECT weapon kill adds 0.25 s, at most 30 s of kill
 # contribution per charge cycle. One charge at most, never stacked.
 const CHARGE_SECONDS := 90.0
@@ -142,7 +142,7 @@ const DEFINITIONS := {
 # (metres), multiples of D, degrees.
 const TUNING := {
 	SUN_LANCE: {
-		# BARRAGE (Paket F; coordinator prototype defaults, NOT user-calibrated):
+		# BARRAGE (prototype defaults, NOT user-calibrated):
 		# volleys_per_second x lances_per_volley REAL swept shots per second in
 		# a fan of +-fan_half_angle degrees around the live aim, each flying
 		# lance_speed m/s for at most `range` metres. Independent of Split Shot.
@@ -174,8 +174,8 @@ const TUNING := {
 	},
 	CROSSFIRE: {
 		"duration": 10.0,
-		# G REVISION 1 (user clarification 2026-12-09; supersedes Paket F's
-		# screen-wide perpendicular ladder; see crossfire_effect.gd).
+		# IMPACT CLUSTER + GUARANTEED AIM (user clarification; an impact
+		# cluster, not a screen-wide perpendicular ladder; see crossfire_effect.gd).
 		# PRIMARY: every pellet resolves at once with no weapon range (normal
 		# PROJECTILE damage and procs, never doubled); if the aimed body (the
 		# aim's first obstruction, snapshotted before any pellet damage) took no
@@ -205,7 +205,7 @@ const TUNING := {
 	DRAGON_BREATH: {
 		"duration": 8.0, "ignites_per_trigger": 3, "burn_seconds": 3.0, "burn_tick": 0.5,
 		"burn_tick_d": 0.15, "spread_targets": 2, "spread_radius": 2.5, "inherited_tick_d": 0.075,
-		# DEATH BURST (playtest rework): a PRIMARY burning target (or a lethal
+		# DEATH BURST (user-authorised): a PRIMARY burning target (or a lethal
 		# first ignition) whose death the Arena accepted ignites up to
 		# death_spread_targets others within death_spread_radius once, fresh
 		# (unburned) targets first, with the inherited strength.
@@ -217,20 +217,20 @@ const TUNING := {
 	TITAN_SCYTHE: {
 		"duration": 18.0, "reach_mult": 2.5, "arc_mult": 1.35, "arc_cap": 300.0, "damage_mult": 1.25,
 		"weapon_scale": 2.5,
-		# Paket F (audio only): the pitch of the swing's ONE report while the
+		# Audio only: the pitch of the swing's ONE report while the
 		# modifier is set (a heavier, deeper swing; never a second cue).
 		"swing_pitch": 0.72,
 	},
 	LAST_HARVEST: {
-		# Paket F: NINE dashes of 8 m in 0.125 s each (64 m/s; was 3 x 0.25 s),
-		# the aim gap unchanged. damage_d stays 2 D per target and dash, so a
+		# NINE dashes of 8 m in 0.125 s each (64 m/s, user-authorised),
+		# 0.25 s aim gap. damage_d is 2 D per target and dash, so a
 		# target cut once by every dash takes up to dashes x damage_d = 18 D.
 		"dashes": 9, "gap": 0.25, "dash_distance": 8.0, "dash_seconds": 0.125, "damage_d": 2.0,
 		"max_targets_per_dash": 24, "cut_radius": 0.9,
 	},
 }
 
-# AUDIO (Paket F): NO new cue id. Besides its activation cue
+# AUDIO (Ultimate pixel effects): NO dedicated cue id. Besides its activation cue
 #   Sun Lance     requests the pistol's OWN report (WeaponDefinition.
 #                 attack_sound) once per cadence_cue_every volleys at
 #                 SUN_BARRAGE_PITCH, through that cue's existing "gun" group

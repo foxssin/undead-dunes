@@ -10,13 +10,13 @@ extends "res://scripts/ultimates/effects/ultimate_effect.gd"
 # swing at once (the next swing). The visible scythe model is scaled for the
 # duration (presentation only).
 #
-#   real reach x2.5 (playtest rework; was x1.8) and the visible model scaled
+#   real reach x2.5 (user-authorised) and the visible model scaled
 #   by the SAME x2.5 around the hands, so shaft, slash shape and hit shape
 #   keep the normal scythe's proportions; arc x1.35 capped at 300 degrees (a
-#   Whirlwind stays 360), direct swing damage x1.25. Paket F changed NONE of
-#   these numbers.
+#   Whirlwind stays 360), direct swing damage x1.25. The pixel presentation never
+#   changes these numbers.
 #
-# ATTRIBUTION (CombatController.perform_melee; see the report's proc table)
+# ATTRIBUTION (CombatController.perform_melee; see DamageSource PROC POLICY)
 #   - targets inside the NORMAL swing shape keep the normal swing semantics
 #     exactly: the normal MELEE hit first (Harvest Swing included), then the
 #     AMPLIFIED share (+25 %) as a separate ULTIMATE hit, then knockback and
@@ -24,13 +24,13 @@ extends "res://scripts/ultimates/effects/ultimate_effect.gd"
 #     by the normal share is a regular MELEE kill (the normal swing would have
 #     killed); a kill that needed the amplified share is an ULTIMATE kill and
 #     never counts as a qualifying regular kill (no Soul Harvest, no spread,
-#     no Ultimate charge; it still earns the ordinary kill Coin).
+#     no Ultimate charge; it still rolls for an ordinary Coin pickup).
 #   - targets reachable ONLY through the enlarged reach/arc take the whole
 #     amplified swing as ULTIMATE damage, get knockback but no bleed, and do
 #     not count as Harvest Swing targets.
 # No free invulnerability: nothing here touches contact protection.
 #
-# PRESENTATION AND AUDIO (Paket F; presentation only)
+# PRESENTATION AND AUDIO (Ultimate pixel effects; presentation only)
 #   BLADE  for the window the plain steel blade is replaced by a giant
 #          spectral pixel crescent with a violet eye, attached to the REAL
 #          scythe head (Player.set_ultimate_weapon_overlay): the real shaft
@@ -42,7 +42,7 @@ extends "res://scripts/ultimates/effects/ultimate_effect.gd"
 #          most two short stepped echoes of the blade's own recent positions.
 #          It replaces the legacy filled sector of that swing (never a floor
 #          carpet); the hit test is untouched.
-#          G revision 1: the swept angular band INSIDE that real reach / arc is
+#          SWEPT BAND: the swept angular band INSIDE that real reach / arc is
 #          also covered by four rings of connected stepped SWEEP strokes,
 #          revealed as the blade passes and fading over 0.3 s (one shared
 #          batch; still at most two blade echoes). VISUAL ONLY: reach, arc,

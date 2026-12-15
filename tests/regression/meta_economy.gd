@@ -2,10 +2,10 @@ extends SceneTree
 
 # ---------------------------------------------------------------------------
 # META ECONOMY: the permanent economy and the one-time mastery migration
-# (Economy & Mastery Migration package, docs/META_ECONOMY.md) without
+# (docs/ARCHITECTURE.md "Meta economy") without
 # gameplay scenes. Headless.
 #
-#   CHANGED CONTRACT (Coin Rewards, docs/COIN_REWARDS.md): kills, seconds
+#   CHANGED CONTRACT (Coin rewards, docs/ARCHITECTURE.md "Coin rewards"): kills, seconds
 #                and bosses pay Skill Point units only; every former kill /
 #                time / boss Coin expectation is now 0, the legacy Coin
 #                remainder is inert, and Coins come from verified claims
@@ -219,7 +219,7 @@ func _decode(text: String) -> ProfileData:
 # ------------------------------------------------------------------ rates --
 
 func _test_rates() -> void:
-	# CHANGED CONTRACT (Coin Rewards, docs/COIN_REWARDS.md): kills, qualified
+	# CHANGED CONTRACT (Coin rewards, docs/ARCHITECTURE.md "Coin rewards"): kills, qualified
 	# seconds and bosses pay Skill Point units ONLY; no automatic Coins. Every
 	# point expectation below is unchanged; every Coin expectation is now 0.
 	var a := EconomyRules.preview(120, 180, 0)
@@ -403,8 +403,8 @@ func _test_codec() -> void:
 	profile.add_counter(&"enemies_defeated", 301)
 	var text := ProfileCodec.encode(profile)
 	var parsed: Dictionary = JSON.parse_string(text)
-	# CHANGED CONTRACT (skill trees 2a, then shared progression 2b): the root
-	# schema is 5 since package 3a (passive loadouts); the economy section
+	# CHANGED CONTRACT (skill trees, then shared progression): the root
+	# schema is 5 (passive loadouts); the economy section
 	# itself is unchanged (version 1).
 	check(int(parsed.schema_version) == ProfileCodec.SCHEMA_VERSION and ProfileCodec.SCHEMA_VERSION == 5
 		and parsed.economy is Dictionary and int(parsed.economy.version) == 1,
@@ -444,7 +444,7 @@ func _test_codec() -> void:
 	var future := ProfileCodec.decode(_future_root_text(profile), local)
 	check(int(future.status) == ProfileCodec.Status.FUTURE_SCHEMA and future.profile == null,
 		"a newer root schema (SCHEMA_VERSION + 1) is never interpreted")
-	# CHANGED CONTRACT (QA1): a NEWER economy section version is protected
+	# CHANGED CONTRACT (forward-version protection): a NEWER economy section version is protected
 	# like a newer root schema (FUTURE_SCHEMA, read-only), never "damaged".
 	var future_section := ProfileCodec.decode(_future_economy_text(profile), local)
 	check(int(future_section.status) == ProfileCodec.Status.FUTURE_SCHEMA and future_section.profile == null,
@@ -638,7 +638,7 @@ func _test_store() -> void:
 	var reloaded: ProfileData = store.load_profile().profile
 	check(reloaded.equals(profile) and reloaded.economy.coins == 3000, "loading again re-derives the same result (no double)")
 	profile.revision += 1
-	# CHANGED CONTRACT (package 2b): the current writer is ProfileCodec.SCHEMA_VERSION (4).
+	# CHANGED CONTRACT (shared progression): the current writer is ProfileCodec.SCHEMA_VERSION (4).
 	check(store.save_profile(profile) == OK
 		and int((JSON.parse_string(String(store.files[primary])) as Dictionary).schema_version) == ProfileCodec.SCHEMA_VERSION,
 		"the next save writes the current schema (%d) with the migrated economy" % ProfileCodec.SCHEMA_VERSION)
@@ -755,7 +755,7 @@ func _test_service() -> void:
 	await process_frame
 	await process_frame
 	var primary_text := String(store.files[store.path_of(ProfileStore.Copy.PRIMARY)])
-	# CHANGED CONTRACT (package 2b): the current writer is ProfileCodec.SCHEMA_VERSION (4).
+	# CHANGED CONTRACT (shared progression): the current writer is ProfileCodec.SCHEMA_VERSION (4).
 	check(store.writes > 0 and int((JSON.parse_string(primary_text) as Dictionary).schema_version) == ProfileCodec.SCHEMA_VERSION
 		and primary_text.contains("\"from_schema\": 1"),
 		"the result save writes the current schema (%d) with the migration receipt" % ProfileCodec.SCHEMA_VERSION)

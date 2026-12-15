@@ -1,10 +1,10 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# WARDEN BLADES GAMEPLAY (package 3a, docs/PASSIVES.md): the equipped passive
+# WARDEN BLADES GAMEPLAY (docs/ARCHITECTURE.md "Passives"): the equipped passive
 # in REAL composed arenas (the shipped arena scene, real controllers, real
-# enemies, real physics). Headless. Worker-written; the coordinator imports
-# and executes it.
+# enemies, real physics). Headless; import the project in the editor
+# first.
 #
 #   equip       a genuinely bought + equipped Warden Blades composes ONE
 #               PassiveController effect for every character; no loadout =
@@ -340,7 +340,7 @@ func _test_cuts() -> void:
 			return
 		var confirmed := int(result.confirmed)
 		check(confirmed >= 2, "%s: the blades cut a touching enemy repeatedly (%d)" % [CHARACTER_IDS[index], confirmed])
-		# Step 7 scale contract (Changed-Contracts-DE.md, "Fix08"): every absolute
+		# x100 enemy-health unit (absolute damage values): every absolute
 		# Warden damage in this file is x100: base cut 0.5 -> 50, Walker left
 		# 0.5 -> 50 HP (of 100), rank II cut 1/3 -> 100/3 (exact float quotient,
 		# never a rounded 33.33). Cut counts, the 0.6 s lockout, reaches, the
@@ -366,7 +366,7 @@ func _test_cuts() -> void:
 			first_hit_health = float(walker.get("health"))
 		if int(warden.kills) > 0:
 			break
-	# Step 7 scale contract ("Fix08"): 100 HP - one 50 cut = 50 HP left.
+	# x100 enemy-health unit: 100 HP - one 50 cut = 50 HP left.
 	check(is_equal_approx(first_hit_health, 50.0), "a Walker survives the first cut with 50 HP (float health)")
 	check(int(warden.kills) == 1 and int(arena.kill_count) == kills_before + 1, "the second cut kills: one kill in the run count")
 	check(not is_instance_valid(walker) or (bool(walker.get("is_dead")) and int(walker.get("death_cause")) == DamageSource.PASSIVE),
@@ -428,7 +428,7 @@ func _test_ranks() -> void:
 	var dealt_before := float(warden.damage_dealt)
 	await physics(steps(3.0))
 	var hits := int(warden.hits_confirmed) - before
-	# Step 7 scale contract ("Fix08"): rank II cut 1/3 -> 100/3 (exact quotient).
+	# x100 enemy-health unit: rank II cut 1/3 -> 100/3 (exact quotient).
 	check(hits >= 2 and is_equal_approx((float(warden.damage_dealt) - dealt_before) / float(maxi(1, hits)), 100.0 / 3.0),
 		"rank II: each cut deals exactly 100/3 (%d cuts)" % hits)
 	check(arena.player.upgrades.get_selected_count() == 1, "ranks II/III take no further slot")

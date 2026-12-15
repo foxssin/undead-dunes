@@ -6,8 +6,8 @@ extends RefCounted
 # progression (the GameProgress autoload: profiles, achievements, unlocks) and
 # a storefront backend (for example a future Steam adapter). The shipped game
 # only ever creates the offline NullPlatformProvider; no storefront autoload
-# exists and no SDK is linked. See docs/STEAM_INTEGRATION_PLAN.md for the
-# adapter design and docs/META_PROGRESSION.md for the local side.
+# exists and no SDK is linked. See docs/ARCHITECTURE.md "Platform seam" for the
+# adapter contract and README.md "Meta progression" for the local side.
 #
 # RULES OF THE SEAM
 #   - Gameplay never talks to a provider. GameProgress owns local profiles

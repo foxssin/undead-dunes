@@ -2,7 +2,7 @@ extends RefCounted
 
 # ---------------------------------------------------------------------------
 # ProfilePassiveLoadouts: the typed, bounded PASSIVE LOADOUT section of a
-# ProfileData (profile schema 5, package 3a, docs/PASSIVES.md). Pure,
+# ProfileData (profile schema 5, docs/ARCHITECTURE.md "Passives"). Pure,
 # preloaded by ProfileData (never a global class), no autoload identifiers,
 # no file access.
 #
@@ -25,7 +25,7 @@ extends RefCounted
 #               are PRESERVED unchanged and simply not applied.
 #   migration   {} for a profile that started on schema 5, otherwise
 #               {"from_schema": 1 | 2 | 3 | 4}: the empty section was created
-#               once by the migration (nothing was equipped before 3a).
+#               once by the migration (schemas 1..4 had no equipable passive).
 #
 # BOUNDS: MAX_CHARACTERS characters, MAX_SLOTS entries per character. A
 # character whose entries are all empty is not stored. from_dict() is
@@ -202,7 +202,7 @@ static func from_dict(source: Variant) -> Dictionary:
 
 static func migrated(from_schema: int) -> RefCounted:
 	# The one-time schema 1..4 -> 5 step: an EMPTY loadout with its marker
-	# (nothing could be equipped before package 3a; nothing is invented).
+	# (schemas 1..4 could equip nothing; nothing is invented).
 	var script: GDScript = load("res://scripts/progression/profiles/profile_passive_loadouts.gd")
 	var section = script.new()
 	if MIGRATION_SCHEMAS.has(from_schema):

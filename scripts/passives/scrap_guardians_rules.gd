@@ -2,10 +2,10 @@ extends RefCounted
 
 # ---------------------------------------------------------------------------
 # ScrapGuardiansRules: THE numbers and pure helpers of the Scrap Guardians
-# passive (package 3c, docs/PASSIVES.md). Preloaded, no nodes, no autoloads.
+# passive (docs/ARCHITECTURE.md "Passives"). Preloaded, no nodes, no autoloads.
 # The PassiveController's Scrap effect, the level-up card presentation, the
 # Skill Tree detail text and the tests read everything from here.
-# Coordinator prototype values (package 3c start tuning).
+# Prototype values (start tuning, not user-calibrated).
 #
 # BASE FORM (equipped; run rank 0)
 #   EXACTLY 2 visible scrap shields, evenly spaced on ONE circular orbit

@@ -4,7 +4,7 @@ extends SceneTree
 # ENDLESS RUNNER RING LOAD (headless stress fixture; REAL Endless arenas with
 # real process AND physics frames: enemy AI, terrain steering, contacts,
 # shards; all four persistence leases, real files compared by SHA-256).
-# Worker-written, NOT RUN by the worker: the coordinator executes it.
+#
 #
 #   at_cap        216 ordinary actors chasing the player (spawned through the
 #                 director's own path) + a 24-Runner ring created AT the cap:

@@ -1,23 +1,23 @@
 extends RefCounted
 
 # ---------------------------------------------------------------------------
-# RewardEligibility: the ACCEPTED future reward rules as a PURE decision
-# (package 4e, docs/COMBAT_TARGETING.md "Reward eligibility"). Preloaded
+# RewardEligibility: the accepted reward classification rules as a PURE decision
+# (docs/ARCHITECTURE.md "Combat targeting and provenance", reward eligibility). Preloaded
 # (never a global class); static functions over plain values only.
 #
-# LIVE SCOPE (CHANGED CONTRACT, Coin Rewards; was "not live" in 4e)
-#   Exactly ONE answer is live: the Arena's ONE kill pipeline (arena.gd
+# LIVE SCOPE (Coin rewards and enemy interactions)
+#   One classification answer is live: the Arena's ONE kill pipeline (arena.gd
 #   on_enemy_defeated) reads `coin_drop_eligible` of every accepted death
 #   (frozen killing hit, spawn facts) to decide whether that death may ROLL
-#   for a physical Coin pickup (docs/COIN_REWARDS.md). Every other answer
-#   (XP, kill credit, procs, Ultimate charge) is still NOT live:
+#   for a physical Coin pickup (docs/ARCHITECTURE.md "Coin rewards"). The other class answers
+#   (XP, kill credit, procs, Ultimate charge) are NOT wired:
 #   CombatController.on_kill_accepted, the Ultimate charge and Skill Point
-#   units keep their current rules unchanged. This model never credits
+#   units keep their own rules. This model never credits
 #   anything, never touches an autoload and never reads a node.
-#   Step 9 (CHANGED CONTRACT): pipeline_route() is LIVE too. It sends ONLY
-#   the new enemy / environment-sourced deaths (Step 9 enemy fields) into the
-#   causal / assist / none branches; every death that existed before keeps
-#   ROUTE_LEGACY, i.e. the unchanged pipeline (see ARENA PIPELINE ROUTE).
+#   Enemy interactions: pipeline_route() is LIVE as well. It sends ONLY
+#   enemy / environment-sourced deaths (enemy-owned fields) into the
+#   causal / assist / none branches; every player-sourced or legacy death keeps
+#   ROUTE_LEGACY, i.e. the standard pipeline (see ARENA PIPELINE ROUTE).
 #
 # INPUTS (all explicit)
 #   killing_hit    the victim's frozen killing HitProvenance (DeathContext.
@@ -28,7 +28,7 @@ extends RefCounted
 #                  boss kill (spawn exclusions: debug / summoned / optional)
 #   boss           the victim is a boss
 #   player_assist  an EXPLICIT assist qualification decided by the caller.
-#                  This package invents no wall-clock window and keeps no
+#                  This model invents no wall-clock window and keeps no
 #                  damage-contributor dictionary.
 #
 # KILL CLASSES (exactly one)
@@ -88,33 +88,33 @@ const CLASS_CAUSAL_CHAIN := &"causal_chain"
 const CLASS_ASSIST := &"assist"
 
 # ---------------------------------------------------------------------------
-# ARENA PIPELINE ROUTE (Step 9, CHANGED CONTRACT; docs/ARCHITECTURE.md
+# ARENA PIPELINE ROUTE (enemy interactions; docs/ARCHITECTURE.md
 # "Enemy interactions"). Which branch of the Arena's ONE kill pipeline a
 # genuine death takes, decided ONCE from the frozen killing hit and the
 # frozen assist fact, BEFORE any mutable callback:
-#   ROUTE_LEGACY  the UNCHANGED current pipeline (every rule, order, RNG
-#                 draw and counter exactly as before): no frozen killing hit
+#   ROUTE_LEGACY  the standard player pipeline (every rule, order, RNG
+#                 draw and counter of player kills): no frozen killing hit
 #                 (a hand-emitted historical fixture notice: compatibility
 #                 snapshot), the LEGACY bridge (melee, bleed, skills,
 #                 passives, Ultimates, plain take_hit / hazards / debug:
 #                 their current rules, including legacy NONE), and every
 #                 PLAYER-team source (migrated player attacks, the anonymous
-#                 test bullet included: the player's own path is unchanged)
-#   ROUTE_CAUSAL  a NEW enemy / environment-sourced kill whose explicit
+#                 test bullet included: the player's own path)
+#   ROUTE_CAUSAL  an enemy / environment-sourced kill whose explicit
 #                 reward instigator is the PLAYER with a known id
 #                 (CLASS_CAUSAL_CHAIN): XP, eligible non-Coin drops, causal
 #                 kill credit; no Coin, no economy kill units, no weapon
 #                 proc, no Ultimate charge or forwarding
-#   ROUTE_ASSIST  a NEW enemy / environment-sourced kill without player
+#   ROUTE_ASSIST  an enemy / environment-sourced kill without player
 #                 credit but with the frozen 5 s assist (CLASS_ASSIST): XP,
 #                 eligible non-Coin drops, separate assist credit; NO kill
 #                 credit, no Coin, no economy units, no proc, no charge
-#   ROUTE_NONE    a NEW pure enemy / environment kill (or an unknown /
+#   ROUTE_NONE    a pure enemy / environment kill (or an unknown /
 #                 anonymous instigator, which fails closed): world death
 #                 bookkeeping only, no player reward of any kind
-# Only Step 9 enemy-owned fields produce enemy / environment-sourced killing
-# hits on enemies, so ROUTE_CAUSAL / ASSIST / NONE are reachable only by the
-# NEW deaths; nothing that was rewarded before changes route.
+# Only enemy-owned fields (enemy interactions) produce enemy / environment-sourced killing
+# hits on enemies, so ROUTE_CAUSAL / ASSIST / NONE are reachable only by those
+# deaths; player-sourced kills always keep the standard route.
 # ---------------------------------------------------------------------------
 const ROUTE_LEGACY := &"legacy"
 const ROUTE_CAUSAL := &"causal"

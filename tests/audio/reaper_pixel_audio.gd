@@ -1,11 +1,11 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# REAPER PIXEL AUDIO (Paket D): the retuned Desert Reaper synth cues, their
+# REAPER PIXEL AUDIO (Reaper pixel-art pass): the retuned Desert Reaper synth cues, their
 # real routing in a real arena, the real 16-voice pool and offline exports.
 #
 #   catalog  the nine Reaper cues keep EVERY playback field they had before
-#            Paket D (only layers changed); 2..6 layers, every noise layer
+#            the re-layering (only layers changed); 2..6 layers, every noise layer
 #            low-pass filtered, every t = 0 layer ramps >= 4 ms
 #   pcm      deterministic render, exact frame count, finite, peak exactly
 #            SFX_PEAK without 16-bit clipping, silent first / last sample,
@@ -16,7 +16,7 @@ extends SceneTree
 #            than Sand Step and quieter in its first 40 ms at mix gain, the
 #            inherited rend quieter and shorter than the primary rend, the
 #            consumed Harvest swing longer than the ordinary swing. Internal
-#            noise is NOT judged by an adjacent-sample jump cap (QA lesson).
+#            noise is NOT judged by an adjacent-sample jump cap (noise legitimately jumps).
 #   arena    a real Reaper arena with the real GameAudio counters: ONE report
 #            per swing (Whirlwind / Harvest REPLACE it), ONE harvest_charge per
 #            stored charge, ONE bleed_rend per swing, silent bleed ticks, ONE
@@ -37,8 +37,8 @@ extends SceneTree
 #                infection_warning and jackal_growl, then the ready blip
 #            OFFLINE LIMITS: no pitch jitter, no 16-voice global pool or its
 #            priorities, no SFX bus limiter (a mix above -1 dBFS is scaled and
-#            the gain recorded). Numbers are not a listening approval; nobody
-#            has listened to these files in this package.
+#            the gain recorded). Numbers are not a listening approval; the
+#            exported files still need a human listening review.
 #
 #   <godot_console.exe> --headless --path . --audio-driver Dummy --fixed-fps 60 \
 #       --script res://tests/audio/reaper_pixel_audio.gd [-- --out=<absolute folder>]
@@ -68,7 +68,7 @@ const FRAME := 1.0 / 60.0
 const REAPER := 1
 const ONE_SHOTS: Array[StringName] = [&"scythe_swing", &"whirlwind", &"bleed_rend", &"bleed_rend_inherited", &"sand_step",
 	&"sand_step_ready", &"blood_path_rush", &"harvest_charge", &"harvest_swing"]
-# The playback fields these cues had BEFORE Paket D (only their layers changed).
+# The playback fields these cues had BEFORE the pixel-art re-layering (only their layers changed).
 const KEPT_FIELDS := {
 	&"scythe_swing": {"volume_db": -9.0, "pitch_jitter": 0.06, "group": &"melee", "max_voices": 2, "min_interval": 0.0,
 		"steal": true, "priority": 1, "gameplay": true},

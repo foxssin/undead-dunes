@@ -1,27 +1,27 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# SENTINEL REVOLVERS SEARCH (package 3b, docs/PASSIVES.md "Search fairness";
+# SENTINEL REVOLVERS SEARCH (docs/ARCHITECTURE.md "Passives";
 # Rules SEARCH FAIRNESS): the REAL SentinelRevolversEffect in a small real
 # physics world (the project's physics engine, the root viewport's space),
 # stepped explicitly with 0.05 s (Rules.MAX_STEP) advances. Targets are the
-# QA fixture tests/fixtures/sentinel_target.gd (enemy hit layer, the Enemy
-# damage interface). Worker-written; the coordinator imports and executes it.
+# test fixture tests/fixtures/sentinel_target.gd (enemy hit layer, the Enemy
+# damage interface). Import the project in the editor first.
 #
 #   starvation  hero at 0, a wall at (1.7, 1, 0) box (0.2, 3, 3), 16 hidden
 #               targets right behind it and ONE visible target at (0, 0, 4):
 #               the LOS budget must not be spent on the same hidden bodies
-#               forever (regression of the confirmed QA starvation: 0 shots
-#               in 240 advances before the fix)
+#               forever (guards a confirmed LOS-budget starvation: 0 shots
+#               in 240 advances without search fairness)
 #   supported300 the supported density: 299 hidden bodies behind the wall +
 #               ONE visible target (300): reached within the documented paging
 #               bound, kept being reached for 12 s (no refusal cycle), no
 #               entry dropped; then wall removal recovery and player-move
 #               pruning at that density
-#   innerpage   the confirmed round-3 SAME-PAGE starvation: 16 hidden targets
+#   innerpage   the SAME-PAGE starvation case: 16 hidden targets
 #               behind the wall and the ONE visible target INSIDE the same
 #               first ring query (0, 0, 2.4), so 17 > 8 candidates exhaust the
-#               ray budget in every search (before the fix: 0 shots in 12 s,
+#               ray budget in every search (without a pending queue: 0 shots in 12 s,
 #               the untested target deferred and expiring with its page); and
 #               the same page with the target sorted LAST (0, 0, 2.9). The
 #               deferred target must be TESTED (pending queue), within 3
@@ -283,7 +283,7 @@ func _test_starvation() -> void:
 func _test_supported300() -> void:
 	# The supported density: 299 hidden bodies right behind the wall (one
 	# 32-result page of them per ring-1 query) + ONE visible target in the
-	# open = 300 bodies (the regression of the confirmed QA starvation at 300:
+	# open = 300 bodies (guards the confirmed LOS-budget starvation at 300:
 	# 0 shots in 12 s with the 1.5 s refusal memory cycling forever).
 	var wall := add_wall(Vector3(1.7, 1.0, 0.0), Vector3(0.2, 3.0, 3.0))
 	var hidden: Array[StaticBody3D] = []

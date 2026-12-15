@@ -1,7 +1,7 @@
 extends SceneTree
 # Turns every GDScript warning that is set to "warn" into an error and saves
 # project.godot. ONLY run this on a disposable copy of the project (CI or a
-# coordinator workcopy), never on a working checkout: it rewrites project
+# disposable review copy), never on a working checkout: it rewrites project
 # settings. Follow it with an editor import and tests/tools/scan_scripts.gd.
 #   <godot_console.exe> --headless --path <copy> --script res://tests/tools/setup_strict.gd
 func _initialize():

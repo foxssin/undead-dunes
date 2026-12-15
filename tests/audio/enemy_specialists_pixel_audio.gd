@@ -1,11 +1,11 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# ENEMY SPECIALISTS PIXEL AUDIO (Paket E1): the ten retuned Jackal / Carrion
+# ENEMY SPECIALISTS PIXEL AUDIO (specialist pixel-art pass): the ten retuned Jackal / Carrion
 # Vulture / Burrowing Scorpion synth cues, their real routing through REAL
 # accepted enemy transitions, the real 16-voice pool and offline exports.
 #
-#   catalog  the ten cues keep EVERY playback field they had before Paket E1
+#   catalog  the ten cues keep EVERY playback field they had before the re-layering
 #            (only layers changed); 2..6 layers, every t = 0 layer ramps
 #            >= 4 ms, every noise layer low-pass filtered; the bank still has
 #            133 SFX entries and its global peaks
@@ -66,7 +66,7 @@ const OUTPUT_CEILING := 0.891
 const STEP := 1.0 / 60.0
 const ONE_SHOTS: Array[StringName] = [&"jackal_growl", &"jackal_lunge", &"vulture_warning", &"vulture_dive",
 	&"vulture_impact", &"scorpion_burrow", &"scorpion_warning", &"scorpion_emerge", &"scorpion_rattle", &"scorpion_sting"]
-# The playback fields these cues had BEFORE Paket E1 (only their layers changed).
+# The playback fields these cues had BEFORE the pixel-art re-layering (only their layers changed).
 const KEPT_FIELDS := {
 	&"jackal_growl": {"volume_db": -11.0, "pitch_jitter": 0.04, "group": &"jackal_tell", "max_voices": 2,
 		"min_interval": 0.12, "steal": false, "priority": 1, "gameplay": true},

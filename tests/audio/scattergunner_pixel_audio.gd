@@ -1,10 +1,10 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# SCATTERGUNNER PIXEL audio (Paket C2): numeric checks of the retuned
-# Scattergunner cues, their routing per REAL event and audition WAVs for the
-# coordinator / user. A numeric pass is NOT a listening approval; nobody has
-# listened to anything in this package.
+# SCATTERGUNNER PIXEL audio (Scattergunner pixel-art pass): numeric checks of
+# the retuned Scattergunner cues, their routing per REAL event and audition WAVs
+# for a human reviewer. A numeric pass is NOT a listening approval; this suite
+# never listens to anything itself.
 #
 #   catalog   shotgun_blast / shotgun_pump / double_blast / shrapnel_* keep
 #             their playback fields (group, voices, interval, stealing,
@@ -68,7 +68,7 @@ const FRAME := 1.0 / 60.0
 const SCATTERGUNNER := 2
 const ONE_SHOTS: Array[StringName] = [&"shotgun_blast", &"shotgun_pump", &"double_blast", &"shrapnel_scatter",
 	&"shrapnel_sting", &"heavy_impact_collision"]
-# The playback fields these cues had BEFORE Paket C2 (only their layers changed).
+# The playback fields these cues had BEFORE the pixel-art re-layering (only their layers changed).
 const KEPT_FIELDS := {
 	&"shotgun_blast": {"volume_db": -9.0, "pitch_jitter": 0.04, "group": &"shotgun", "max_voices": 2, "min_interval": 0.0,
 		"steal": true, "priority": 1, "gameplay": true},

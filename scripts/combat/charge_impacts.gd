@@ -2,8 +2,8 @@ extends RefCounted
 
 # ---------------------------------------------------------------------------
 # ChargeImpacts: the SWEPT CONTACT GEOMETRY, the bounded ENEMY BROADPHASE and
-# the once-per-attack TARGET LEDGER of ONE charging attacker (Step 10 "Charge
-# tracking", docs/ARCHITECTURE.md). Preloaded by path (never a global class);
+# the once-per-attack TARGET LEDGER of ONE charging attacker (docs/ARCHITECTURE.md
+# "Charge tracking"). Preloaded by path (never a global class);
 # one lazily created instance per Jackal / charging boss, reused for every
 # attack of that attacker. It selects and records; it never deals damage,
 # never shoves and never judges the player (the owner does, through the ONE
@@ -35,7 +35,7 @@ extends RefCounted
 #           (documented sampling; targets move far less per step than any
 #           contact reach).
 #
-# SAME-STEP COVERAGE (Fix02 F1: truthful, bounded, nothing carried over)
+# SAME-STEP COVERAGE (truthful, bounded, nothing carried over: a deferred judgement could debit a target that already left the path)
 #   Every candidate of a step is judged COMPLETELY in that same physics step
 #   against that step's actual swept segment: exact planar reach, per-target
 #   eligibility (alive, present, not a boss, same level) and ONE current world
@@ -77,9 +77,9 @@ extends RefCounted
 #               frame-rate promise is made.
 #   RETIRED     pending_size() (always 0) and drain_pending() (always empty;
 #               refused and counted when the attack is closed) remain only as
-#               public compatibility shims of the retired cross-step model.
+#               public compatibility shims of the former cross-step model.
 #
-# TARGET LEDGER AND ATTACK EPOCHS (Continuation01 F2)
+# TARGET LEDGER AND ATTACK EPOCHS (stale / reentrant begin() safety)
 #   Attack ids are the owners' AttackContext flight ids: globally unique and
 #   strictly increasing. begin(attack_id) opens a NEW attack only when the id
 #   is LATER than every id this helper has ever begun (the epoch high-water

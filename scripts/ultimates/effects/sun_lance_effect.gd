@@ -2,8 +2,8 @@ extends "res://scripts/ultimates/effects/ultimate_effect.gd"
 
 # ---------------------------------------------------------------------------
 # SUN LANCE (first Gunslinger Ultimate). A 5.0 s steerable BARRAGE of real
-# sun lances (Paket F, user-authorised; replaces the former steady beams).
-# The numbers are COORDINATOR PROTOTYPE DEFAULTS (UltimateCatalog
+# sun lances (user-authorised design; no steady beams).
+# The numbers are PROTOTYPE DEFAULTS (UltimateCatalog
 # TUNING[SUN_LANCE]), not user-calibrated balance.
 #
 #   EMISSION  volleys_per_second (12) volleys of lances_per_volley (5) REAL
@@ -54,11 +54,11 @@ extends "res://scripts/ultimates/effects/ultimate_effect.gd"
 #             position and direction plus its short detached trail; one muzzle
 #             fan per volley; throttled hit sparks (UltimatePixelFx).
 #
-# G REVISION 1 (user playtest: the gold fan stuck out BEHIND the player)
-#   CAUSE     the lance cell's pivot is its head tip, so its 27-texel body
-#             (1.49 m) and the detached trail (up to 2.4 m) were drawn BEHIND
-#             each head, and heads started at the player's centre (the muzzle
-#             flash 0.5 m ahead). Young shots of every volley therefore reached
+# SHOT ORIGIN (user playtest requirement: the gold fan never sticks out BEHIND the player)
+#   WHY       the lance cell's pivot is its head tip, so its 27-texel body
+#             (1.49 m) and the detached trail (up to 2.4 m) draw BEHIND
+#             each head; heads starting at the player's centre (the muzzle
+#             flash is 0.5 m ahead) would let young shots of every volley reach
 #             back through the player in every aim quadrant.
 #   ORIGIN    every lance of a volley starts at the ONE muzzle point M = eye +
 #             live aim x PixelFx.MUZZLE_FORWARD (the muzzle flash's own point),
@@ -179,7 +179,7 @@ func _emit_volley(volley: int, lead: float, ctx: UltimateContext, space: Physics
 	volleys_emitted += 1
 	var aim := ctx.aim()
 	var eye := ctx.feet() + Vector3.UP * EYE_HEIGHT
-	# The ONE muzzle point of this volley (see G REVISION 1 ORIGIN).
+	# The ONE muzzle point of this volley (see SHOT ORIGIN).
 	var origin := eye + aim * PixelFx.MUZZLE_FORWARD
 	var feet := origin - Vector3.UP * EYE_HEIGHT
 	var reach := float(tuning["range"])

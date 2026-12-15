@@ -79,7 +79,7 @@ var consumed := false
 # CureController.carry_rescue_pickup).
 var area_id: StringName = &""
 var present := true
-# RESONANCE PULL (Resonance item pickups patch): true while the run's
+# RESONANCE PULL (Resonance item pull): true while the run's
 # Resonance buff draws this Cure towards the player. Only
 # CureController.advance_resonance_pull() sets it and moves the whole pickup
 # (trigger, ampoule and ground shadow together); it never collects. Cleared

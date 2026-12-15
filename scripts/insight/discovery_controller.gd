@@ -19,7 +19,7 @@ extends RunModal
 # run-level blocker to the Arena-provided callables, so this module names no
 # boss, trial or area.
 #
-# INSIGHT RANK (Insight Rework): no longer follows a weapon/upgrade stat. The
+# INSIGHT RANK (Insight quest): never follows a weapon/upgrade stat. The
 # rank lives in RunState.insight and rises only through InsightState
 # .grant_rank (qualifying chest choice, Oasis card). on_upgrade_applied() is
 # kept as a harmless hook for older callers.
@@ -140,7 +140,7 @@ func on_upgrade_applied(_upgrade_id: StringName) -> void:
 
 
 func sync_rank() -> void:
-	# Kept for older callers: a no-op since the Insight Rework.
+	# Kept for older callers: a no-op (the Insight rank lives in InsightState).
 	pass
 
 

@@ -1,9 +1,9 @@
 extends RefCounted
 
 # ---------------------------------------------------------------------------
-# EnemyEffectRules: the CONFIRMED Step 9 values and the EXPLICIT opt-in table
+# EnemyEffectRules: the CONFIRMED enemy-interaction values and the EXPLICIT opt-in table
 # of enemy-owned ground effects that may damage NORMAL enemy units
-# (docs/ARCHITECTURE.md "Enemy interactions (Step 9)"). Preloaded (never a
+# (docs/ARCHITECTURE.md "Enemy interactions"). Preloaded (never a
 # global class); constants and pure static helpers only: no nodes, no
 # autoloads, no scene queries, no state.
 #
@@ -20,7 +20,7 @@ extends RefCounted
 #   here, no context, no damage. The Bloated spit, the Walker flesh ball and
 #   every melee strike stay player-only.
 #
-# MODES (confirmed by the user, 13 December 2026)
+# MODES (confirmed by the user)
 #   MODE_EXPOSURE    Bloated poison: POISON_DPS enemy HP per ACTIVE exposure
 #                    second, at most POISON_CAP_PER_PUDDLE HP per target per
 #                    INDIVIDUAL puddle (a lifetime ledger: leaving and
@@ -50,10 +50,10 @@ extends RefCounted
 # effects per root (the root included). HazardField's own 16 pending / 12 node
 # and per-kind caps stay unchanged and are ADDITIONAL, independent limits.
 #
-# IMPLEMENTATION BOUNDS (worker start tuning, not user values; see the QA plan)
+# IMPLEMENTATION BOUNDS (implementation start tuning, not user values)
 #   MAX_TRACKED_ROOTS, MAX_TARGETS_PER_LEDGER, MAX_LEDGERS, the per-step target
 #   work budgets, the candidate page size, the per-step exposure member
-#   check budget and (Fix04) the per-resolve observation slots. They only
+#   check budget and the per-resolve observation slots. They only
 #   bound storage / work; a refusal never erases live
 #   dedupe, never suppresses a genuine death and never credits unobserved
 #   time (an unchecked step is simply not credited).
@@ -70,7 +70,7 @@ const MODE_PERSISTENT := 3
 const PRODUCER_DEATH := &"death"
 const PRODUCER_BOSS := &"boss"
 
-# ---- confirmed user values (13 December 2026, "Passt so Bruder!") ----
+# ---- confirmed user values ----
 const POISON_DPS := 25.0
 const POISON_CAP_PER_PUDDLE := 100.0
 const BOSS_HIT_DAMAGE := 100.0
@@ -80,13 +80,13 @@ const MAX_FOLLOW_UP_GENERATIONS := 4
 const MAX_CHAIN_EFFECTS_PER_STEP := 32
 const MAX_EFFECTS_PER_ROOT := 64
 
-# ---- implementation bounds (worker start tuning; documented, not user values) ----
+# ---- implementation bounds (start tuning; documented, not user values) ----
 # Exposure is paid in whole quanta of active exposure time (6.25 HP each at
 # 25 HP/s): readable feedback (at most 4 flashes per second per puddle and
 # target), never a per-frame strobe, never more than the integrated amount.
 const POISON_QUANTUM_SECONDS := 0.25
 # Simultaneous tracked chain roots (bounded storage; excess roots are refused
-# safely: the field is still created exactly as before, it only cannot hurt
+# safely: the field is still created as a player-only hazard, it only cannot hurt
 # enemies). Released roots are never remembered: a released token is refused
 # because tokens are monotonic (see EnemyChainBudget).
 const MAX_TRACKED_ROOTS := 32
@@ -97,8 +97,8 @@ const MAX_TARGETS_PER_LEDGER := 256
 # Simultaneous ledgers (puddles + boss attacks with pending / live pieces).
 const MAX_LEDGERS := 64
 # Target work per ACTIVE physics step, across all fields (fair rotation).
-# Step 9 Fix01 retune (implementation bounds, not user values; was 16 / 64 /
-# 32): one candidate page per field holds 32 bodies and the step checks at
+# Work budgets (implementation bounds, not user values; sized so dense
+# crowds are reconfirmed quickly): one candidate page per field holds 32 bodies and the step checks at
 # most 96 candidates, so a 240-actor crowd in ONE puddle is reconfirmed every
 # 8 steps and 6 such puddles (the puddle kind's max_concurrent) every
 # ~16 steps. Per step cost: at most 96 candidate checks (each at most one
@@ -111,7 +111,7 @@ const MAX_LEDGERS := 64
 const MAX_CANDIDATES_PER_FIELD := 32
 const MAX_CHECKS_PER_STEP := 96
 const MAX_HITS_PER_STEP := 32
-# PER-STEP EXPOSURE MEMBER CHECKS (Step 9 Fix02, implementation bound, not a
+# PER-STEP EXPOSURE MEMBER CHECKS (implementation bound, not a
 # user value). The paged acquisition sweep above reaches a crowded target only
 # once per sweep, so it cannot see a short exit between two visits. Exposure
 # is therefore integrated by a SEPARATE cheap pass that observes every
@@ -119,14 +119,14 @@ const MAX_HITS_PER_STEP := 32
 # puddle in EVERY physics step: instance lookup, the same eligibility reads
 # as a candidate check (alive, damageable, in the tree, not queued, not the
 # owner, not a boss, same level), the field's OWN planar geometry with the
-# real body radius and (Step 9 Fix03) ONE CURRENT world sight ray, cast only
+# real body radius and ONE CURRENT world sight ray, cast only
 # for a member that passed the cheaper reads, through the service's reused
 # ray query object (no shape query, no allocation per member, no sight fact
-# kept across steps or damage calls; see Fix04 below). Observed inside with
+# kept across steps or damage calls; see the observation memo below). Observed inside with
 # clear sight: exactly this step's delta, and
 # only then may owed quanta be paid. Observed outside / ineligible / freed /
 # sight BLOCKED: the membership ends at once and NOTHING is credited or paid
-# for that step; the occluded step is never paid later. Step 9 Fix05: the
+# for that step; the occluded step is never paid later. Known-record pass: the
 # pass observes every KNOWN uncapped record (not only current members), so a
 # known target's return inside with clear sight is credited in that same step
 # (no wait for the next acquisition sweep; only a target's FIRST discovery
@@ -143,14 +143,14 @@ const MAX_HITS_PER_STEP := 32
 # overlapping puddles of uncapped crowds; the 240 actor cap makes it <= 1440
 # member rays). If it were ever exhausted, the unchecked members are simply
 # NOT credited for that step (never inferred, never billed later).
-# Step 9 Fix04: a member check's sight fact is ONE world ray or the result of
+# Observation memo: a member check's sight fact is ONE world ray or the result of
 # an IDENTICAL ray (same space, bit-identical from / to) cast earlier in the
 # SAME observation generation of the same resolve (EnemyInteractions 3c: the
 # generation ends at the resolve's start / end and after every damage call).
 # So 1536 is still the bound on member sight FACTS and on member rays;
 # co-centred overlapping puddles cast fewer rays, never fewer checks.
 const MAX_MEMBER_CHECKS_PER_STEP := 1536
-# PER-RESOLVE OBSERVATION SLOTS (Step 9 Fix04, implementation bound, not a user
+# PER-RESOLVE OBSERVATION SLOTS (implementation bound, not a user
 # value): at most this many distinct target ids keep their field-independent
 # facts (eligibility reads, position, body radius, last ray) for reuse inside
 # ONE resolve (EnemyInteractions 3c). Preallocated once per service (typed
@@ -204,8 +204,8 @@ static func is_opted_in(hazard_id: StringName) -> bool:
 
 static func field_policy() -> RefCounted:
 	# The ONE immutable TargetPolicy of an opted-in enemy field: DAMAGE on the
-	# player (unchanged meaning; the player contact still runs through the one
-	# player judge with the field's own Step 7 profile, never through this
+	# player (informational; the player contact runs through the one
+	# player judge with the field's own player hit profile, never through this
 	# policy) and the EXPLICIT same-team DAMAGE opt-in on enemies. No PUSH, no
 	# STATUS and never self (self_effects 0). Boss immunity is a separate
 	# receiver rule (Enemy.refuses_enemy_effects), not a team mask.
@@ -221,7 +221,7 @@ static func steps_for_seconds(seconds: float, ticks_per_second: int) -> int:
 	return maxi(1, int(round(seconds * float(maxi(ticks_per_second, 1)))))
 
 
-# ---- EXPOSURE RECORD (Step 9 Fix02): one per puddle and target ----
+# ---- EXPOSURE RECORD: one per puddle and target ----
 # A plain Array, so EnemyInteractions.ledger_record can hand out a faithful
 # copy:
 #   [0] exposure      ACTIVE seconds integrated (sum of observed-inside steps)
@@ -233,7 +233,7 @@ static func steps_for_seconds(seconds: float, ticks_per_second: int) -> int:
 #   [3] member        CURRENT membership (an observation fact): while it holds,
 #                     the candidate sweep number in which it (re)started (the
 #                     sweep of a full confirmation, or the piece's current sweep
-#                     counter when the Fix05 known-record pass observed the
+#                     counter when the known-record pass observed the
 #                     known target inside with clear sight again);
 #                     MEMBERSHIP_BROKEN once an outside / blocked / ineligible
 #                     observation ended it. A broken membership never makes the
@@ -245,14 +245,14 @@ static func steps_for_seconds(seconds: float, ticks_per_second: int) -> int:
 # target was OBSERVED inside with current clear sight (the service passes
 # `inside = false` for an occluded step): never the time between two
 # observations, never before the first confirmation, never after the cap.
-# KNOWN vs MEMBER (Step 9 Fix05): the existence of the record is the lifetime
+# KNOWN vs MEMBER: the existence of the record is the lifetime
 # KNOWN fact (it is created only by a full confirmation and lives as long as
 # the puddle's ledger); membership is only the CURRENT observation fact. The
 # service observes every known uncapped record in every ACTIVE step
 # (exposure_awaits_known / exposure_observe_known), so a known target's
 # inside + clear steps are credited immediately, also after a short exit or a
 # wall. exposure_awaits_observation / exposure_observe keep their member-only
-# contract (unchanged helpers; the service's per-step pass no longer uses them).
+# contract (kept helpers; the service's per-step pass does not use them).
 const MEMBERSHIP_BROKEN := -1
 const EXPOSURE_RECORD_SIZE := 5
 
@@ -285,13 +285,13 @@ static func exposure_confirm(record: Array, step_seconds: float, active_step: in
 
 
 static func exposure_awaits_observation(record: Variant, active_step: int) -> bool:
-	# Step 9 Fix04: does the per-step member pass have to observe this record in
+	# Member pre-filter: does the per-step member pass have to observe this record in
 	# `active_step`? Exactly: a MEMBER (exposure_is_member), not capped
 	# (dealt not >= POISON_CAP_PER_PUDDLE) and THIS step not credited yet
 	# (credited != active_step; a confirmation of this step already observed
 	# it). One call for the member pass's hot loop instead of three; the
 	# membership test is exposure_is_member's own, inlined. (Contract kept;
-	# since Fix05 the service's per-step pass uses exposure_awaits_known,
+	# the service's per-step pass uses exposure_awaits_known,
 	# which additionally observes known NON-members.)
 	return record is Array and (record as Array).size() >= EXPOSURE_RECORD_SIZE \
 		and int(record[3]) != MEMBERSHIP_BROKEN and not (float(record[1]) >= POISON_CAP_PER_PUDDLE) \
@@ -304,7 +304,7 @@ static func exposure_observe(record: Array, step_seconds: float, active_step: in
 	# Not inside: the membership ends, nothing is credited. A non-member is
 	# never credited by THIS member-only helper (contract kept). `record` is a
 	# typed Array, so exposure_is_member reduces to its size and membership
-	# test (inlined). Since Fix05 the service's per-step pass uses
+	# test (inlined). The service's per-step pass uses
 	# exposure_observe_known instead, which also credits a KNOWN non-member
 	# observed inside with clear sight in that step.
 	if record.size() < EXPOSURE_RECORD_SIZE or int(record[3]) == MEMBERSHIP_BROKEN:
@@ -316,7 +316,7 @@ static func exposure_observe(record: Array, step_seconds: float, active_step: in
 
 
 static func exposure_awaits_known(record: Variant, active_step: int) -> bool:
-	# Step 9 Fix05 (KNOWN-RECORD PASS): does the per-step pass have to observe
+	# KNOWN-RECORD PASS: does the per-step pass have to observe
 	# this record in `active_step`? Exactly: an exposure record exists (the
 	# target is KNOWN to this puddle: it was fully confirmed once), not capped
 	# (dealt not >= POISON_CAP_PER_PUDDLE) and THIS step not credited yet. Unlike
@@ -336,7 +336,7 @@ static func exposure_awaits_known(record: Variant, active_step: int) -> bool:
 
 static func exposure_observe_known(record: Array, step_seconds: float, active_step: int, inside: bool,
 		sweep: int) -> float:
-	# Step 9 Fix05: ONE per-step CURRENT observation of a KNOWN record (member
+	# Known-record pass: ONE per-step CURRENT observation of a KNOWN record (member
 	# or not). `inside` must be the full current qualification of THIS step
 	# (eligible, inside the field's own geometry, clear current world sight,
 	# field ACTIVE, current epoch). Not inside: the membership ends (a current

@@ -1,7 +1,7 @@
 extends Node
 
 # ---------------------------------------------------------------------------
-# MedkitDropController: the physical bandage kits of ONE run (Step 7,
+# MedkitDropController: the physical bandage kits of ONE run (player health,
 # docs/ARCHITECTURE.md "Medkits"). Created and wired by the Arena (composed
 # right after the CoinDropController), freed with the arena scene, so Restart
 # and Title reset it. It heals HEALTH only: never the infection, never Cures,
@@ -33,7 +33,7 @@ extends Node
 #   1. the model admits ONE roll per kill token (a repeated notice is refused
 #      before any random number is drawn)
 #   2. ONE roll: RunRules.medkit_drop_percent (2) in 100 on this stream,
-#      scaled by the run's character Luck (Step 8, LuckRoll: chance =
+#      scaled by the run's character Luck (base stats, LuckRoll: chance =
 #      min(1, 2 % x (1 + luck)); luck 0 is the exact legacy integer draw).
 #      Full health does NOT skip the roll (kits may lie on the ground for
 #      later)
@@ -102,7 +102,7 @@ var model := Model.new()
 var rng := RandomNumberGenerator.new()
 var seed_value: int = 0
 var drop_percent: int = 2
-# Step 8: the run's frozen character Luck (RunState.get_luck_bonus at setup;
+# Character base stats: the run's frozen character Luck (RunState.get_luck_bonus at setup;
 # 0 = the exact legacy roll). Never changes heal_amount.
 var luck_bonus: float = 0.0
 var heal_amount: float = 25.0
@@ -157,7 +157,7 @@ func setup(run_flow: RunFlow, run_state: RunState, actor: Node3D, view: Camera3D
 	areas = area_controller
 	radius_provider = radius_source
 	if state != null:
-		# The sanitized run rules; Step 8: the run's bound character Luck
+		# The sanitized run rules; base stats: the run's bound character Luck
 		# (the Arena binds RunState.bind_character_stats BEFORE this setup).
 		drop_percent = state.rules.medkit_drop_percent
 		heal_amount = state.rules.medkit_heal_hp

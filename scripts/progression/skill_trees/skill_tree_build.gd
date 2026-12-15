@@ -1,8 +1,8 @@
 extends RefCounted
 
 # ---------------------------------------------------------------------------
-# SkillTreeBuild: the IMMUTABLE permanent-stat snapshot of ONE run (package
-# 2a, docs/SKILL_TREES.md). The Arena captures it once at run start for the
+# SkillTreeBuild: the IMMUTABLE permanent-stat snapshot of ONE run
+# (docs/ARCHITECTURE.md "Skill trees"). The Arena captures it once at run start for the
 # character it actually spawned (GameProgress.capture_run_build) and hands
 # the plain numbers to the Player / UpgradeState / MutationState. A purchase
 # or respec afterwards changes the PROFILE only, never this object or the
@@ -20,7 +20,7 @@ extends RefCounted
 # referenced, so the snapshot can never drift with later profile changes.
 # A Player or test actor that never receives a build stays neutral.
 #
-# SHARED EFFECTS (package 2b, docs/SHARED_PROGRESSION.md): the same snapshot
+# SHARED EFFECTS (docs/ARCHITECTURE.md "Shared progression"): the same snapshot
 # also freezes the GLOBAL shared nodes ONCE, captured from the same profile
 # at the same moment (plain ints, sanitized):
 #   cure_capacity()     carried-Cure capacity target 1..3 (base 1)
@@ -28,17 +28,17 @@ extends RefCounted
 #   insight_rank()      permanent Insight 0..3 (RunState.insight binds it)
 #   rerolls_per_run()   level-up rerolls of this run: 0 (locked) or 3
 #   passive_slots()     passive equipment capacity 1..3
-# The 2a multipliers are unaffected (a neutral shared block keeps them
-# bit-exact) and is_neutral() keeps its 2a meaning (stats only).
+# The core stat multipliers are unaffected (a neutral shared block keeps them
+# bit-exact) and is_neutral() means the core stats only.
 #
-# PASSIVE LOADOUT (package 3a, docs/PASSIVES.md): equipped_passives() is the
+# PASSIVE LOADOUT (docs/ARCHITECTURE.md "Passives"): equipped_passives() is the
 # character's VALID equipped passives at capture time (owned, catalog ids,
 # unique, at most passive_slots(), slot order). The Arena composes the run's
 # PassiveController from exactly this list; an equip change, purchase or
 # respec afterwards never reaches the running build. A build without the
 # argument (tests, neutral) has no passive.
 #
-# CHARACTER BASE STATS (Step 8, docs/ARCHITECTURE.md "Character base
+# CHARACTER BASE STATS (docs/ARCHITECTURE.md "Character base
 # stats"): the optional `stat_block` freezes, as PLAIN sanitized floats,
 #   the spawned character's base profile (CharacterDefinition.
 #   base_stat_profile(): base_max_hp, base_walk_speed, base_armour,
@@ -59,7 +59,7 @@ extends RefCounted
 
 const PassiveCatalog := preload("res://scripts/progression/passives/passive_catalog.gd")
 
-# Step 8 bounds (see CHARACTER BASE STATS).
+# Base-stat bounds (see CHARACTER BASE STATS).
 const NEUTRAL_MAX_HP := 100.0
 const NEUTRAL_WALK_SPEED := 8.0
 const MIN_BASE_MAX_HP := 1.0
@@ -92,7 +92,7 @@ var _insight_rank := 0
 var _rerolls_per_run := 0
 var _passive_slots := BASE_PASSIVE_SLOTS
 var _passives: Array[StringName] = []
-# Step 8 (see CHARACTER BASE STATS): plain frozen numbers only.
+# Base stats (see CHARACTER BASE STATS): plain frozen numbers only.
 var _has_profile := false
 var _base_max_hp := NEUTRAL_MAX_HP
 var _base_walk_speed := NEUTRAL_WALK_SPEED
@@ -107,7 +107,7 @@ func _init(owner_id: StringName = &"", damage_value: float = 1.0, walk_value: fl
 		radius_value: float = 1.0, rank_table: Dictionary = {}, shared: Dictionary = {},
 		passive_list: Array = [], stat_block: Dictionary = {}) -> void:
 	_character_id = owner_id
-	# Step 8: a base profile counts as supplied only with all four base keys.
+	# Base stats: a base profile counts as supplied only with all four base keys.
 	_has_profile = stat_block.has("base_max_hp") and stat_block.has("base_walk_speed") \
 		and stat_block.has("base_armour") and stat_block.has("base_luck")
 	_base_max_hp = _clean_float(stat_block.get("base_max_hp", NEUTRAL_MAX_HP), MIN_BASE_MAX_HP, MAX_BASE_MAX_HP,
@@ -164,7 +164,7 @@ static func _clean_int(value: Variant, minimum: int, maximum: int, fallback: int
 
 
 static func _clean_float(value: Variant, minimum: float, maximum: float, fallback: float) -> float:
-	# Step 8: a finite int/float clamped into minimum..maximum; any other type,
+	# Base stats: a finite int/float clamped into minimum..maximum; any other type,
 	# NaN or INF is the neutral fallback (never a crash, never a huge value).
 	if not (value is float or value is int):
 		return fallback
@@ -256,7 +256,7 @@ func is_shared_neutral() -> bool:
 		and _rerolls_per_run == 0 and _passive_slots == BASE_PASSIVE_SLOTS
 
 
-# ------------------------------------------------- Step 8 character stats --
+# ------------------------------------------------- base character stats --
 # See CHARACTER BASE STATS. Read-only; every value is a frozen plain number.
 
 func has_character_profile() -> bool:

@@ -2,7 +2,7 @@ extends MeshInstance3D
 
 # ---------------------------------------------------------------------------
 # ChargeFanView: the SUBTLE pixel "possible turning" fan of ONE tracked charge
-# (Step 10 "Charge tracking", docs/ARCHITECTURE.md). Presentation only: it
+# (docs/ARCHITECTURE.md "Charge tracking"). Presentation only: it
 # never decides contact, damage, timing, slots or budgets, plays no sound and
 # draws from no RNG.
 #

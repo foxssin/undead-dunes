@@ -1,7 +1,7 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# SURVIVAL 15 - REAL ARENA (Survival15 package): Survive 15 Min in the REAL
+# SURVIVAL 15 - REAL ARENA (Survive 15 Min mode): Survive 15 Min in the REAL
 # (non-fixture) arena through the ONE kill pipeline, plus the unchanged
 # Survive 5 Min and Endless contracts. All four persistence leases come first;
 # every progress lease uses a MemoryProfileStore (the real profile is never
@@ -66,7 +66,7 @@ const UNLOCK := &"starting_map.necropolis"
 const PERSISTED := ["user://input_settings.cfg", "user://locale_settings.cfg", "user://audio_settings.cfg",
 	"user://profiles/local/profile.json"]
 const SELECT_SCENE := "res://scenes/ui/menus/character_select.tscn"
-# Every player-facing source text the package added or changed (EN source).
+# Every player-facing source text the mode added or changed (EN source).
 const NEW_STRINGS := ["Survive 15 Min", "SURVIVE 15 MIN + SLAY THE PURSUER",
 	"Choose a weapon. Survive fifteen minutes of timed events and two Abominations, then slay the Gravebound Pursuer at 15:00.",
 	"MIDBOSS FIGHT - the finale waits for it", "{boss} could not rise. No reward.",
@@ -685,7 +685,7 @@ func _test_compat() -> void:
 		var chest := chest_with_prefix(endless, "boss:")
 		var owed: Dictionary = endless.reward_chests.model.reward_of(int(chest.get("id", 0)))
 		check(int(owed.get("levels", 0)) == 1 and int(owed.get("cures", 0)) == 1, "Endless boss chest unchanged")
-		# CHANGED CONTRACT (package 2b): Insight is the permanent shared node,
+		# CHANGED CONTRACT (shared progression): Insight is the permanent shared node,
 		# so the scheduled Endless boss chest still owes its ordinary bonus
 		# level but declares it explicitly NON-qualifying (no Insight card).
 		var provenance: Array = endless.reward_chests.model.provenance_of(int(chest.get("id", 0)))

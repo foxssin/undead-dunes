@@ -32,7 +32,7 @@ extends RefCounted
 #   cure_sources  {CureEconomyModel source: count}; sums to `cures`; only the
 #                 five known sources (unknown tags count as "normal", as in
 #                 CureEconomyModel.normalize_source), so it stays bounded
-#   cure_slot     RETIRED (package 2b): always false. A legacy request that
+#   cure_slot     RETIRED (shared progression): always false. A legacy request that
 #                 still sets it has the flag DROPPED (counted in
 #                 legacy_slots_dropped); a request whose only benefit was the
 #                 slot is refused. No chest can grant a run Cure slot.
@@ -42,7 +42,7 @@ extends RefCounted
 # benefit is REFUSED (reserve() returns 0, nothing is accepted); nothing is
 # ever clamped after acceptance.
 #
-# TRIAL CLAIM (package 2b, docs/SHARED_PROGRESSION.md): a producer may attach
+# TRIAL CLAIM (docs/ARCHITECTURE.md "Shared progression"): a producer may attach
 # "trial_claim": a KNOWN trial id (TRIAL_CLAIMS; today only the Cistern). It
 # carries NO amount. It is kept beside the reward snapshot (record
 # "trial_claims": [{"trial", "key"}] with the producer's own reservation
@@ -75,7 +75,7 @@ extends RefCounted
 # KEYS: opened records are pruned; their keys stay in a ring of KEY_HISTORY
 # entries for duplicate detection (producers dedupe first; defence in depth).
 #
-# LEVEL PROVENANCE (Insight Rework)
+# LEVEL PROVENANCE (choice sources)
 #   Each owed bonus level carries the provenance its PRODUCER declared at
 #   reservation, explicitly (never inferred from "it is a chest"):
 #     "level_source"      StringName (default DEFAULT_LEVEL_SOURCE)
@@ -89,7 +89,7 @@ extends RefCounted
 #   RunState.grant_bonus_level(source, insight_eligible). RunState accepts the
 #   Insight flag only for its own INSIGHT_CHOICE_SOURCES (fail closed).
 #
-# BOSS COIN CLAIM (Coin Rewards, docs/COIN_REWARDS.md): a scheduled boss
+# BOSS COIN CLAIM (docs/ARCHITECTURE.md "Coin rewards"): a scheduled boss
 # producer (generic / Survive 15 midboss, the Endless hunter, both secured
 # finales) may attach "boss_coins": the int event token of that boss kill,
 # passed ONLY when the run holds a currency-eligible boss entitlement for it.

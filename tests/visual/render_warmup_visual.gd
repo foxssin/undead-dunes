@@ -1,7 +1,7 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# RENDER WARMUP VISUAL (real renderer required; docs/PERFORMANCE_WARMUP.md).
+# RENDER WARMUP VISUAL (real renderer required; docs/ARCHITECTURE.md, "Run entry and render preparation").
 # Drives the PRODUCTION run entry (scenes/ui/menus/run_loading.tscn) in a
 # fresh process and asserts:
 #   prepare     the loading phase shows its feedback, every staged first-boss
@@ -20,7 +20,7 @@ extends SceneTree
 #               leaves the cache unprepared; Play then prepares again.
 #   invalidate  a different host AA setting is not prepared; restoring it is.
 # No PNG, no --fixed-fps, no time scale. Timing numbers are information for
-# the coordinator, never asserted.
+# the reviewer, never asserted.
 #
 #   <godot_console.exe> --path . --audio-driver Dummy \
 #       --script res://tests/visual/render_warmup_visual.gd

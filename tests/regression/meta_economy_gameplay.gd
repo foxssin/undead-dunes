@@ -2,9 +2,9 @@ extends SceneTree
 
 # ---------------------------------------------------------------------------
 # META ECONOMY GAMEPLAY: the permanent economy through REAL composed arenas
-# (Economy & Mastery Migration package, docs/META_ECONOMY.md). Headless.
+# (docs/ARCHITECTURE.md "Meta economy"). Headless.
 #
-#   CHANGED CONTRACT (Coin Rewards, docs/COIN_REWARDS.md): no kill, time or
+#   CHANGED CONTRACT (Coin rewards, docs/ARCHITECTURE.md "Coin rewards"): no kill, time or
 #               boss kill pays Coins automatically any more. Below, every
 #               former "+1 Coin per kill" is "one Coin ROLL per eligible
 #               kill, no automatic Coin" (the 12 point units are unchanged),
@@ -233,7 +233,7 @@ func _test_families() -> void:
 	fresh_lease()
 	var arena: Node = await new_arena(GUNSLINGER)
 	var offset := 0
-	# CHANGED CONTRACT (Coin Rewards, docs/COIN_REWARDS.md): an eligible kill
+	# CHANGED CONTRACT (Coin rewards, docs/ARCHITECTURE.md "Coin rewards"): an eligible kill
 	# pays NO automatic Coin any more; it rolls ONCE for a physical pickup
 	# (left uncollected 6 m away here) and still earns its 12 point units.
 	for kind: int in FAMILIES:
@@ -307,7 +307,7 @@ func _test_boss() -> void:
 		"the boss pays no automatic Coins; its chest owes exactly one 100-Coin claim (%d)" % (coins() - before_coins))
 	check(int(arena.progress_run.economy_kills) == before_kills, "the boss kill earns no extra kill Coin")
 	check(int(gp.get_wallet_view(&"gunslinger").points) == 2, "the boss adds +2 Skill Points to the played character")
-	# CHANGED CONTRACT (skill trees, package 2a): the P1 bridge is retired; the
+	# CHANGED CONTRACT (skill trees): the legacy boss-victory bridge is retired; the
 	# verified boss evidence is still recorded but gifts no Ultimate.
 	check(gp.get_profile().set_has(&"boss_victory_characters", &"gunslinger") and not bool(gp.is_ultimate_unlocked(&"sun_lance")),
 		"the verified boss evidence is recorded but no longer unlocks the first Ultimate")

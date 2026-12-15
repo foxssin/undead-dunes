@@ -5,7 +5,7 @@ extends RefCounted
 # mastery (profile schema 1). Called exclusively by ProfileCodec.decode() on
 # the freshly decoded, PRIVATE ProfileData of a schema-1 file; never during
 # gameplay, never on a live profile. Pure, preloaded, no autoload
-# identifiers, no file access. Details: docs/META_ECONOMY.md.
+# identifiers, no file access. Details: docs/ARCHITECTURE.md "Meta economy".
 #
 # WHAT IT CONVERTS (exactly once per durable copy)
 #   counters "mastery_xp.<character id>" of the three stable characters
@@ -52,10 +52,10 @@ extends RefCounted
 # CURE / INSIGHT: schema 1 persists RECOGNITION EVIDENCE only, never a
 # permanent Cure ownership or an exact permanent Insight rank (both were
 # run-only state). Evidence it does keep and that this migration leaves
-# untouched for a possible P2 recognition step: the verified challenge
+# untouched for later recognition rules: the verified challenge
 # counter "cistern_trials_cleared" (ProgressMetrics), the optional boss
 # counter "optional_boss_victories" and the set "optional_bosses_defeated"
-# (boss ids). P1 converts none of it and grants no permanent Cure or Insight
+# (boss ids). This migration converts none of it and grants no permanent Cure or Insight
 # right.
 #
 # IDEMPOTENCE: the credits and the receipt are written into the SAME

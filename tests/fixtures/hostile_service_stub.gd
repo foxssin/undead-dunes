@@ -1,7 +1,7 @@
 extends Node
 
 # ---------------------------------------------------------------------------
-# Test double of the run's HostileProjectiles for package 4b composition
+# Test double of the run's HostileProjectiles for enemy AI core composition
 # checks (tests/regression/enemy_ai_core.gd). It answers exactly what a
 # Bloated asks of its bound service (closed, is_live, try_begin_warning,
 # end_warning, launch) and records the calls, so a REAL Bloated can be

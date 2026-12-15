@@ -39,7 +39,7 @@ extends "res://scripts/enemies/enemy.gd"
 # pellets are counters.
 #
 # FAIRNESS RULES
-# - PLAYER HIT (Step 7, CHANGED CONTRACT): ONLY the real CHARGE hurts. The
+# - PLAYER HIT (player health): ONLY the real CHARGE hurts. The
 #   ChargeAttack profile (jackal_charge: 25 HP, no infection) is frozen into
 #   ONE AttackContext when the TELEGRAPH starts; current_player_attack()
 #   answers it only while the state is CHARGE and this charge has not landed
@@ -70,7 +70,7 @@ extends "res://scripts/enemies/enemy.gd"
 # capsule from enemy.tscn (sized by jackal.tres: height 1.3 m), so bullets on
 # the Y = 0.9 plane always hit it; the visible body spans about 0.57-1.0 m.
 #
-# PIXEL PRESENTATION (Paket E1; scripts/presentation/enemy_specialist_pixel_fx.gd)
+# PIXEL PRESENTATION (specialist pixel effects; scripts/presentation/enemy_specialist_pixel_fx.gd)
 # The lane is pixel cells of the EXACT snapshot (charge_origin,
 # charge_direction, lane_width, charge_distance; continuous yaw): the full
 # footprint from the first TELEGRAPH frame with a progressive fill, fully lit
@@ -78,9 +78,9 @@ extends "res://scripts/enemies/enemy.gd"
 # sand scratches are spaced along the ACTUAL per-step displacement (walls
 # applied); recovery, stagger and death stop new marks. No extra cue, no burst.
 #
-# CHARGE TRACKING (Step 10, CHANGED CONTRACT; docs/ARCHITECTURE.md "Charge
-# tracking"). Applies to a Jackal BOUND to a run (enemy.gd "Step 10 charge
-# impacts", MIGRATION BOUNDARY) whose ChargeAttack opts in (jackal.tres);
+# CHARGE TRACKING (docs/ARCHITECTURE.md "Charge
+# tracking"). Applies to a Jackal BOUND to a run (enemy.gd "charge impacts
+# (charge tracking)", MIGRATION BOUNDARY) whose ChargeAttack opts in (jackal.tres);
 # everything is frozen when the TELEGRAPH starts. A never-bound Jackal keeps
 # the exact straight sprint and the ContactArea poll described above.
 #   TRACKING   only the FIRST THIRD of the real sprint (nominal distance) may
@@ -159,12 +159,12 @@ var lane: MeshInstance3D
 var pixel_fx: SpecialistPixelFx
 # Position at the previous charge step (ACTUAL displacement for the marks).
 var _trace_from := Vector3.ZERO
-# PLAYER HIT (Step 7, see FAIRNESS RULES): the frozen context of the current
+# PLAYER HIT (player health, see FAIRNESS RULES): the frozen context of the current
 # attack, its once-per-charge ledger and a diagnostic counter.
 var _charge_attack: MeleeAttackContext = null
 var _charge_hit_landed := false
 var charge_hits_accepted: int = 0
-# CHARGE TRACKING (Step 10, see the header). Frozen when the TELEGRAPH starts:
+# CHARGE TRACKING (see the header). Frozen when the TELEGRAPH starts:
 # whether this attack is a bound (tracked / swept) one and its profile.
 var tracking := ChargeTracking.new()
 var impacts: ChargeImpactsModel = null
@@ -398,11 +398,11 @@ func _start_telegraph(to_player: Vector3) -> void:
 	charge_direction = direction.normalized()
 	charge_origin = global_position
 	charge_travelled = 0.0
-	# PLAYER HIT (Step 7): this attack's profile is frozen NOW.
+	# PLAYER HIT (player health): this attack's profile is frozen NOW.
 	_charge_attack = MeleeAttackContext.new(MeleeAttackContext.TEAM_ENEMY, get_instance_id(), telegraphs_started + 1,
 		DamageSource.NONE, attack.infects, false, &"", attack.attack_key, null, attack.hp_damage)
 	_charge_hit_landed = false
-	# CHARGE TRACKING (Step 10): bound or legacy, the profile and the
+	# CHARGE TRACKING: bound or legacy, the profile and the
 	# enemy-owned provenance are frozen NOW for this whole attack.
 	_void_sweep_contact()
 	_charge_bound = is_run_bound()

@@ -407,7 +407,7 @@ func _test_vulture_lifecycle() -> void:
 	# Inside the circle: one accepted bite through the ordinary judge.
 	clear_immunity(arena)
 	player.global_position = Vector3(center.x + 0.6, home.y, center.z)
-	# Step 7: the landing is an accepted 20 HP hit (vulture_dive, no infection).
+	# Explicit hostile profiles: the landing is an accepted 20 HP hit (vulture_dive, no infection).
 	check(poll_hit(arena), "the landing hits inside the marked circle")
 	player.global_position = home
 	check(await step_until(vulture, "RECOVER", 1.0) >= 0.0, "STRIKE -> RECOVER")
@@ -451,7 +451,7 @@ func _test_scorpion_lifecycle() -> void:
 	if scorpion == null:
 		return
 	var burrow: BurrowAttack = scorpion.burrow
-	# STEP 7 CHANGED CONTRACT (reports/Changed-Contracts-DE.md, "Koerperkontakt"):
+	# CHANGED CONTRACT (body contact never hurts):
 	# OLD the walking (SURFACE) body infected like a zombie; NEW every enemy
 	# body is harmless, only the marked STRIKE hits (20 HP, no infection).
 	check(scorpion.can_take_damage() and not scorpion.can_infect(), "on the surface it is hittable and its body is harmless")
@@ -488,7 +488,7 @@ func _test_scorpion_lifecycle() -> void:
 	check(await step_until(scorpion, "STRIKE", 2.0) >= burrow.windup_seconds - 0.02, "WINDUP -> STRIKE")
 	clear_immunity(arena)
 	player.global_position = center + Vector3(0.5, 0, 0)
-	# Step 7: the sting is an accepted 20 HP hit (scorpion_eruption, no infection).
+	# Explicit hostile profiles: the sting is an accepted 20 HP hit (scorpion_eruption, no infection).
 	check(scorpion.is_striking() and poll_hit(arena), "the sting hits inside the marked circle")
 	player.global_position = home + Vector3(-6, 0, 0)
 	check(await step_until(scorpion, "RECOVER", 1.0) >= 0.0, "STRIKE -> RECOVER")
@@ -685,7 +685,7 @@ func _test_kill_pipeline() -> void:
 	var arena: Node = await new_arena(CHARACTER_PISTOL)
 	var vulture: Node = spawn(arena, VULTURE, Vector3(0, 0, -9))
 	var xp_before: int = arena.run_state.xp + arena.run_state.level * 100000
-	# Step 7 scale contract (Changed-Contracts-DE.md, "Einheit x100"): the
+	# x100 enemy-health unit (docs/ARCHITECTURE.md "Enemy health unit x100"): the
 	# overkill stays an overkill (100 on 4 HP -> 10000 on 400 HP), so this
 	# negative control keeps its strength.
 	vulture.take_hit(10000.0)

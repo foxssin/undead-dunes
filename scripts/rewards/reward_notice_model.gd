@@ -25,7 +25,7 @@ extends RefCounted
 #
 # FALLBACK
 # Every notice carries "fallback": the exact compact banner announcements the
-# service made before this package ([id, English name, template] in the old
+# service makes without a rich presenter ([id, English name, template] in the compact
 # order: related achievements first, then the unlock). If no rich presenter
 # accepts the notice (no live Arena, RESULT, overflow, Title/Restart before it
 # was shown) the service announces exactly these, so nothing is lost.
@@ -127,7 +127,7 @@ static func ultimate_notice(ultimate_id: StringName) -> Dictionary:
 	if UltimateCatalog.unlock_rule(ultimate_id) == UltimateCatalog.UNLOCK_BOSS:
 		reason = LocText.msg("First regular boss defeated with {character}.", {"character": LocText.msg(character_name)})
 	else:
-		# The second option has no live unlock rule in P1 (UltimateRules); a
+		# The second option has no live unlock rule (UltimateRules); a
 		# grant of it only ever comes from earlier, retained progress.
 		reason = LocText.msg("Kept from {character}'s earlier progress.", {"character": LocText.msg(character_name)})
 	var no_related: Array[Dictionary] = []

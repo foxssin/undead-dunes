@@ -8,8 +8,8 @@ extends CharacterBody3D
 # A scene placed by hand (or an F6 test) without a definition becomes a Walker.
 #
 # DAMAGE PRECISION
-# Health and damage are floats in the Step 7 unit (scripts/combat/
-# health_scale.gd: x100 of the legacy points). A Heavy Rounds pistol deals
+# Health and damage are floats in the x100 enemy-health unit (scripts/combat/
+# health_scale.gd: x100 of the base points). A Heavy Rounds pistol deals
 # 125, so a base 600-health Tank needs five hits at rank 1 but four at rank 2
 # (150 each) - exactly the legacy 1.25 / 6 / 1.5 hit counts.
 # Fractional damage from bleed and pierce falloff accumulates instead of being
@@ -45,7 +45,7 @@ extends CharacterBody3D
 # death_bleed_residue. The run consumes both exactly once
 # (CombatController.on_kill_accepted, guarded by death_procs_claimed).
 #
-# DEATH CONTEXT (package 4a; scripts/combat/death_context.gd)
+# DEATH CONTEXT (combat lifecycle; scripts/combat/death_context.gd)
 # The lethal hit also freezes ONE DeathContext (get_death_context()): this
 # enemy's instance id, its world position AT the lethal hit, the killing kind
 # (== death_cause) and the definition id. It is created right after
@@ -57,8 +57,8 @@ extends CharacterBody3D
 # Removal paths (distance cleanup, cap replacement, thinning, travel and
 # secured clean-up) never create one: get_death_context() stays null.
 #
-# HIT TRANSACTION AND PROVENANCE (package 4e; docs/COMBAT_TARGETING.md)
-# take_provenanced_hit(damage, provenance) is the NEW receiver adapter for an
+# HIT TRANSACTION AND PROVENANCE (docs/ARCHITECTURE.md "Combat targeting and provenance")
+# take_provenanced_hit(damage, provenance) is the provenanced receiver adapter for an
 # attack that carries a frozen HitProvenance (today: every player bullet /
 # pellet, bullet.gd). It refuses, with NO damage and NO metadata change, a
 # null / invalid / legacy provenance and a provenance whose TargetPolicy does
@@ -88,7 +88,7 @@ extends CharacterBody3D
 # bleed, secondary skills, hazards, debug) keep take_hit /
 # take_attributed_hit unchanged (see HitProvenance LEGACY).
 #
-# ENEMY INTERACTIONS (Step 9; docs/ARCHITECTURE.md "Enemy interactions")
+# ENEMY INTERACTIONS (docs/ARCHITECTURE.md "Enemy interactions")
 # Opted-in enemy ground effects (the Bloated death poison, selected boss
 # ground attacks) reach normal units ONLY through take_provenanced_hit with
 # their frozen ENEMY provenance and explicit same-team DAMAGE policy. A boss
@@ -111,7 +111,7 @@ extends CharacterBody3D
 # source and target, at most 3 per trigger. It disarms on proc, when the
 # knockback has decayed, on death and on leaving the tree. After a successful
 # impact's damage call (only then) the context gets ONE presentation notice
-# with the contact's floor point (ImpactContext.note_collision; Paket C2).
+# with the contact's floor point (ImpactContext.note_collision; Scattergunner pixel effects).
 #
 # UNTARGETABLE PHASES (one shared policy: can_take_damage())
 # While can_take_damage() is false (dead, a burrowed boss, an airborne Carrion
@@ -170,7 +170,7 @@ extends CharacterBody3D
 #                                          false; TERRAIN STEERING)
 #   _pursuit_field_exempt()                never slowed by the obelisk zone
 #                                          (OBELISK ZONE PURSUIT; bosses)
-# and may CALL notify_locomotion_intent_changed() (package 4b) when their own
+# and may CALL notify_locomotion_intent_changed() (enemy AI core) when their own
 # movement intent changes (approach / hold / retreat): it wakes a crowd rest
 # and cancels a terrain detour chosen for the old goal. A RETREAT that must be
 # steered by its OWN direction (not towards the player) answers
@@ -238,8 +238,8 @@ extends CharacterBody3D
 # Contacts are only judged on the floor, without knockback, shove or a pending
 # overlap release, and never next to the player (within body radius +
 # TERRAIN_PLAYER_RADIUS + TERRAIN_NEAR_PLAYER): pursuit there is combat.
-# The ONE exception is the hook _terrain_observes_near_player(kind) (package
-# 4b, default false, so every existing enemy keeps exactly the old rule): a
+# The ONE exception is the hook _terrain_observes_near_player(kind) (enemy
+# AI core, default false, so every other enemy keeps the standard rule): a
 # variant whose locomotion has its OWN goal away from the player (the
 # Bloated's RETREAT, KIND_AUTHORED) may answer true, so a wall behind it can
 # be navigated even close to the player. It relaxes only that distance
@@ -273,7 +273,7 @@ extends CharacterBody3D
 # DeathContext's frozen death point; a future boss attack module can emit the
 # same signal at any time. Distance cleanup and cap replacement never emit it.
 #
-# ENEMY MELEE (package 4c; docs/ENEMY_MELEE.md)
+# ENEMY MELEE (docs/ARCHITECTURE.md "Enemy melee")
 # ONE shared melee path for every actor whose EnemyDefinition carries a
 # MeleeAttack module (shipped: Walker slow grab / bite, Runner fast double
 # claw, Tank heavy wide ARM SLAM, Scarab short pincer bite; each only its own
@@ -288,7 +288,7 @@ extends CharacterBody3D
 #   melee_context  the FROZEN AttackContext of the current combo: TEAM_ENEMY,
 #                  source = this instance id, DamageSource.NONE (no player
 #                  damage kind, no reward proc), infects / hp_damage /
-#                  attack_key = the module's EXPLICIT profile (Step 7),
+#                  attack_key = the module's EXPLICIT player hit profile,
 #                  interceptable = false (Scrap Guardians only block
 #                  projectiles; there is no melee block)
 #   melee_service  the run's EnemyMeleeService (CombatController.track_enemy ->
@@ -343,14 +343,14 @@ extends CharacterBody3D
 # end_melee_judgement(): an accepted hit marks the combo's ledger right after
 # register_hit, BEFORE any cure / HUD / audio / signal callback. At most ONE
 # accepted hit per combo, also against a callback calling the public judge.
-# CONTACT MIGRATION (4c, COMPLETED by Step 7): no enemy body ever harms or
+# CONTACT RULE (enemy melee and player health): no enemy body ever harms or
 # infects by plain contact (current_player_attack() is null for the base body,
 # infects_on_contact() is false; the body stays solid, collision masks
 # unchanged): the contact poll and judge_contact() on it are harmless outside
 # a real attack. The strike carries its module's explicit hp_damage / infects
 # / attack_key, frozen at the windup start. A NEVER-bound actor (editor scene,
 # bare sandbox, plain test) keeps the old chase but NO contact infection any
-# more (CHANGED CONTRACT: the legacy contact fallback was removed); the data
+# more (there is no legacy contact fallback); the data
 # module alone starts nothing. A bound service that is later CLOSED or
 # FREED is no fallback: a running attack is cancelled, nothing new starts,
 # contact stays harmless and there is no voluntary motion (see NOT LIVE).
@@ -364,9 +364,9 @@ extends CharacterBody3D
 # slot and the live gate refuses its strike before the deferred removal.
 # Every other enemy (no module) never enters this path.
 #
-# WALKER FLESH THROW (package 4d; docs/ZOMBIE_FLESH_THROW.md)
+# WALKER FLESH THROW (docs/ARCHITECTURE.md "Walker flesh throw")
 # ONLY an actor whose EnemyDefinition carries a FleshThrowAttack module (the
-# shipped Walker) may, IN ADDITION to its 4c melee, lob a telegraphed meat
+# shipped Walker) may, IN ADDITION to its enemy melee, lob a telegraphed meat
 # chunk when OTHER UNITS keep it from advancing for a sustained time. It is no
 # ranged enemy and no distance AI: the chase, the melee and the crowd rest are
 # unchanged; Runner / Tank / Scarab / Bloated / bosses have no module and never
@@ -456,7 +456,7 @@ extends CharacterBody3D
 #   body, a failed show / follow. A stale caller (an older flight) never
 #   cancels a newer warning (_cancel_flesh_flight).
 #
-# WEAPON DEATH PRESENTATION (Step 11; docs/ARCHITECTURE.md "Weapon-dependent
+# WEAPON DEATH PRESENTATION (docs/ARCHITECTURE.md "Weapon-dependent
 # death presentation")
 # A presentation-only consumer of the frozen death facts; no rule above
 # changes. VISUAL ATTRIBUTION: take_provenanced_hit(damage, provenance,
@@ -550,7 +550,7 @@ signal shaped_hazard_requested(definition: HazardDefinition, hazard_shape: Hazar
 # Stats belong to this instance and are filled from its variant at startup.
 # The player reference is assigned by the arena before adding the enemy.
 var movement_speed: float = 2.0
-# Step 7 unit (HealthScale): a base Walker's 100 before _configure_variant().
+# x100 enemy-health unit (HealthScale): a base Walker's 100 before _configure_variant().
 var max_health: float = 100.0
 var health: float = 100.0
 var player: Node3D
@@ -570,7 +570,7 @@ var knockback_velocity := Vector3.ZERO
 # effect itself.
 const MAX_ULTIMATE_PULL_SPEED := 3.0
 var ultimate_pull_velocity := Vector3.ZERO
-# Step 10 CHARGE SHOVE (see receive_charge_shove): the running shove of a
+# CHARGE SHOVE (charge tracking) (see receive_charge_shove): the running shove of a
 # charge that ran over this body, its remaining seconds and diagnostics.
 const CHARGE_SHOVE_MAX_DISTANCE := 3.0
 const CHARGE_SHOVE_MIN_SECONDS := 0.05
@@ -682,7 +682,7 @@ var melee_windup_cues: int = 0
 var melee_strike_cues: int = 0
 var melee_frozen_steps: int = 0
 var melee_advances: int = 0
-# Step 10 STRIKE LUNGE + TRACKING (opted-in modules only, the Scarab; see
+# Charge-tracking STRIKE LUNGE + TRACKING (opted-in modules only, the Scarab; see
 # _begin_lunge). melee_tracking exists only for a module with a lunge.
 const ChargeTrackingModel := preload("res://scripts/enemies/ai/charge_tracking.gd")
 var melee_tracking: ChargeTrackingModel = null
@@ -777,7 +777,7 @@ var _incoming_provenance: HitProvenance = null
 var _staged_depth: int = 0
 var _hit_depth: int = 0
 var _last_accepted_hit: HitProvenance = null
-# Step 11 (WEAPON DEATH PRESENTATION): the staged / last accepted visual hint,
+# WEAPON DEATH PRESENTATION: the staged / last accepted visual hint,
 # the run renderer's admission sink and two diagnostics of the lethal hit.
 var _incoming_visual: DeathVisualHint = null
 var _last_accepted_visual: DeathVisualHint = null
@@ -796,7 +796,7 @@ var death_bleed_residue: Dictionary = {}
 var death_procs_claimed := false
 # DEATH CONTEXT (see header): null until the lethal hit, then frozen.
 var _death_context: DeathContext = null
-# ENEMY INTERACTIONS (Step 9, see header): the run's ONE active gameplay
+# ENEMY INTERACTIONS (see header): the run's ONE active gameplay
 # clock (EnemyInteractions, bound by CombatController.track_enemy before the
 # enemy enters the tree; null for never-bound sandbox actors, which therefore
 # never qualify an assist), the clock step of the last ACCEPTED positive
@@ -874,7 +874,7 @@ func get_cure_drop_chance() -> float:
 func can_infect() -> bool:
 	# Whether a contact with this enemy may count as a hit right now. The
 	# run's contact judge asks every infection source the same question
-	# (enemies and HazardField hazards alike). Unchanged by package 4c: a
+	# (enemies and HazardField hazards alike). Enemy melee keeps this: a
 	# migrated melee actor is still a live hostile source (protection
 	# diagnostics keep counting it); whether its PLAYER CONTACT may infect is
 	# the separate question infects_on_contact() below.
@@ -882,7 +882,7 @@ func can_infect() -> bool:
 
 
 func infects_on_contact() -> bool:
-	# CHANGED CONTRACT (Step 7, the completed migration): plain CONTACT with
+	# CONTACT CONTRACT (player health, every hostile source): plain CONTACT with
 	# ANY enemy body never harms or infects, bound or never bound, with or
 	# without a melee module. Kept as a legacy query for older callers; the
 	# player judge asks current_player_attack() instead.
@@ -892,7 +892,7 @@ func infects_on_contact() -> bool:
 func current_player_attack() -> MeleeAttackContext:
 	# (MeleeAttackContext is this file's preload of the ONE AttackContext
 	# script; the name is historical, every hostile attack uses it.)
-	# PLAYER HIT JUDGE question (Step 7, CombatController._source_attack): the
+	# PLAYER HIT JUDGE question (player health, CombatController._source_attack): the
 	# frozen AttackContext of THIS body's attack that is LIVE right now and may
 	# still land, else null. The base body has none: idle, walking, crowd
 	# resting, recovering, dead or never-bound bodies are harmless; a melee
@@ -995,7 +995,7 @@ func _build_body_visual(_radius: float, _height: float, _color: Color) -> void:
 
 
 func build_presentation_preview() -> bool:
-	# RENDER WARM-UP ONLY (docs/PERFORMANCE_WARMUP.md; presentation only).
+	# RENDER WARM-UP ONLY (docs/ARCHITECTURE.md "Run entry and render preparation"; presentation only).
 	# Builds this enemy's visual exactly as _ready() would (_configure_variant:
 	# the scene's render capsule and duplicated hit_material, the variant's
 	# _build_body_visual() and the pixel ground shadow) on an instance that
@@ -1077,7 +1077,7 @@ func _physics_process(delta: float) -> void:
 	# A pending body shove (BODY COLLISIONS). The part of the pursuit that
 	# presses back into the pusher is dropped for this step: the pusher's body
 	# would block it anyway, and keeping it would cancel the shove.
-	# Step 10 CHARGE SHOVE: this step's share of a running charge shove joins
+	# CHARGE SHOVE (charge tracking): this step's share of a running charge shove joins
 	# the walking shove (same rules; zero for every body that was never run
 	# over, so their step is unchanged).
 	var shove := _consume_body_shove() + _consume_charge_shove(delta)
@@ -1274,7 +1274,7 @@ func _terrain_kind_now() -> int:
 func _terrain_observes_near_player(_kind: int) -> bool:
 	# Hook (see TERRAIN STEERING): may THIS step's scenery contacts be judged
 	# although the body is next to the player? Default false: near-player
-	# pursuit is combat, never a detour (the exact pre-4b rule for every
+	# pursuit is combat, never a detour (the standard rule for every
 	# enemy). Only a variant with an authored goal AWAY from the player (the
 	# Bloated's retreat) answers true, and only for that locomotion. The
 	# answer never changes to_player, layers, speed or the steering budget.
@@ -1318,8 +1318,8 @@ func reset_terrain_steering() -> void:
 
 
 func notify_locomotion_intent_changed() -> void:
-	# Generic hook for variants that own a movement INTENT (package 4b; the
-	# Bloated's APPROACH / HOLD / RETREAT, docs/ENEMY_AI_CORE.md). Call it from
+	# Generic hook for variants that own a movement INTENT (enemy AI core; the
+	# Bloated's APPROACH / HOLD / RETREAT, docs/ARCHITECTURE.md "Enemy AI core"). Call it from
 	# _behavior_velocity() on the step the intent changes: an active CROWD
 	# MOTION REST ends (wake_crowd_motion: the next motion query runs) and a
 	# TERRAIN STEERING side choice / detour made for the old goal is cancelled
@@ -1424,7 +1424,7 @@ func _setup_melee() -> void:
 	melee = source.call(&"sanitized")
 	melee_phase = MeleePhaseModel.new()
 	melee_combo = MeleeComboModel.new()
-	# Step 10: only a module whose strike really moves the body owns a tracker.
+	# Charge tracking: only a module whose strike really moves the body owns a tracker.
 	if bool(melee.call(&"has_lunge")):
 		melee_tracking = ChargeTrackingModel.new()
 	_sync_melee_models()
@@ -1502,7 +1502,7 @@ func _melee_velocity(delta: float, to_player: Vector3, desired: Vector3, state: 
 		_melee_frame = frame
 		_tick_melee(delta, to_player)
 	if melee_phase.is_committed():
-		# Step 10: an opted-in strike LUNGE is the one voluntary motion of a
+		# Charge tracking: an opted-in strike LUNGE is the one voluntary motion of a
 		# committed attack (this frame's share, computed once by _tick_melee);
 		# every other committed step and every other module stay at zero.
 		return _lunge_velocity if melee_phase.is_striking() else Vector3.ZERO
@@ -1515,7 +1515,7 @@ func _tick_melee(delta: float, to_player: Vector3) -> void:
 	var due := melee_phase.advance(delta)
 	melee_advances += 1
 	var now := melee_phase.phase
-	# Step 10: this frame's lunge share is decided below (zero unless striking).
+	# Charge tracking: this frame's lunge share is decided below (zero unless striking).
 	_lunge_velocity = Vector3.ZERO
 	_lunge_from = Vector3.INF
 	if before == MeleePhaseModel.ACTIVE and now != MeleePhaseModel.ACTIVE:
@@ -1569,7 +1569,7 @@ func _try_begin_melee(to_player: Vector3) -> void:
 			melee_refusals += 1
 		melee_phase.refuse()
 		return
-	# PLAYER HIT PROFILE (Step 7): the module's explicit hp_damage / infects
+	# PLAYER HIT PROFILE (player health): the module's explicit hp_damage / infects
 	# and its stable attack key are frozen into this combo's context NOW.
 	var context := MeleeAttackContext.new(MeleeAttackContext.TEAM_ENEMY, get_instance_id(), melee_starts + 1,
 		DamageSource.NONE, bool(melee.get(&"infects")), false, &"", StringName(melee.get(&"attack_key")), null,
@@ -1608,7 +1608,7 @@ func _begin_melee_strike() -> void:
 	_present_melee_strike()
 
 
-# ------------------------------------------- Step 10 strike lunge + tracking --
+# ----------------------------------- charge-tracking strike lunge + tracking --
 # STRIKE LUNGE (opted-in MeleeAttack modules only: the Scarab, melee_attack.gd
 # STRIKE LUNGE + TRACKING). Inside the ACTIVE strike the body moves
 # lunge_distance along the combo's aim at a constant speed during the first
@@ -1731,7 +1731,7 @@ func _present_melee_strike() -> void:
 func _show_melee_warning(striking: bool = false, mirrored: bool = false) -> bool:
 	if melee_context == null or melee_service == null or not is_instance_valid(melee_service):
 		return false
-	# Step 10: a lunge module shows the staged superset (_lunge_warning_extra:
+	# Charge tracking: a lunge module shows the staged superset (_lunge_warning_extra:
 	# never a falsely small fixed sector while the body can still move / turn).
 	var extra := _lunge_warning_extra()
 	return bool(melee_service.call(&"show_warning", self, melee_context.flight_id, StringName(melee.get(&"profile")),
@@ -1759,7 +1759,7 @@ func _end_melee_combo() -> void:
 	# slot (and every warning part) is released.
 	if melee_combo != null:
 		melee_combo.end()
-	# Step 10: no lunge share or tracked turn survives its combo.
+	# Charge tracking: no lunge share or tracked turn survives its combo.
 	_lunge_velocity = Vector3.ZERO
 	if melee_tracking != null:
 		melee_tracking.end()
@@ -1833,7 +1833,7 @@ func melee_strike_candidate(target_feet: Vector3, target_radius: float, target_i
 	if target_id != melee_combo.target_id:
 		return null
 	if not melee_combo.reaches(global_position, target_feet, target_radius):
-		# Step 10 STRIKE LUNGE SWEEP: a span whose step moved the body is judged
+		# Charge-tracking STRIKE LUNGE SWEEP: a span whose step moved the body is judged
 		# from BOTH ends of that step's actual (wall-clipped) displacement with
 		# the current tracked aim: the step's start (_lunge_from) and its end
 		# (the current position). The lunge moves <= 0.15 m per 30 Hz step,
@@ -2218,7 +2218,7 @@ func _try_begin_flesh(to_target: Vector3) -> void:
 			flesh_refusals += 1
 		flesh_phase.refuse()
 		return
-	# PLAYER HIT PROFILE (Step 7): frozen at the warning start, handed to the
+	# PLAYER HIT PROFILE (player health): frozen at the warning start, handed to the
 	# launch; the flying ball keeps exactly this profile.
 	var context := MeleeAttackContext.new(MeleeAttackContext.TEAM_ENEMY, get_instance_id(), flesh_starts + 1,
 		DamageSource.NONE, bool(flesh.get(&"infects")), bool(flesh.get(&"interceptable")), &"",
@@ -2509,7 +2509,7 @@ func _consume_body_shove() -> Vector3:
 
 
 func receive_charge_shove(direction: Vector3, distance: float, seconds: float) -> float:
-	# Step 10 CHARGE SHOVE: a charging Jackal / boss ran over THIS normal unit
+	# CHARGE SHOVE (charge tracking): a charging Jackal / boss ran over THIS normal unit
 	# (scripts/combat/charge_impacts.gd selects it once per charge). ONE brief
 	# forward shove of up to `distance` metres spread evenly over `seconds` of
 	# this body's own physics steps, attenuated by the EXISTING
@@ -2758,7 +2758,7 @@ func _exit_tree() -> void:
 	# An armed Heavy Impact never survives leaving the arena.
 	_body_release.clear()
 	_impact_context = null
-	# Step 10: a leaving body never carries a charge shove into another area.
+	# Charge tracking: a leaving body never carries a charge shove into another area.
 	_charge_shove_velocity = Vector3.ZERO
 	_charge_shove_left = 0.0
 	if _terrain != null:
@@ -2826,16 +2826,16 @@ func take_hit(damage: float = 100.0, from_bleed: bool = false) -> bool:
 	# Returns true only when THIS hit killed the enemy. Callers use that to
 	# skip knockback/bleed on corpses. Reject invalid damage rather than
 	# healing or producing a false hit. The default (one legacy point in the
-	# Step 7 unit: 100, a base Walker's health) also keeps simple take_hit()
+	# x100 enemy-health unit: 100, a base Walker's health) also keeps simple take_hit()
 	# calls useful in editor tests.
-	# HIT TRANSACTION (package 4e, see header): the staged kind / provenance
+	# HIT TRANSACTION (combat targeting, see header): the staged kind / provenance
 	# belong to THIS depth only; a direct call (nothing staged for it) is
 	# unattributed (NONE, legacy bridge) exactly as before.
 	_hit_depth += 1
 	var staged := _staged_depth == _hit_depth
 	var cause := _incoming_cause if staged else DamageSource.NONE
 	var provenance: HitProvenance = _incoming_provenance if staged else null
-	# Step 11: the visual hint belongs to the SAME staged depth (a direct
+	# Weapon death presentation: the visual hint belongs to the SAME staged depth (a direct
 	# take_hit nested inside a decorated one carries none).
 	var visual: DeathVisualHint = _incoming_visual if staged else null
 	var killed := _resolve_hit(damage, from_bleed, cause, provenance, visual)
@@ -2853,11 +2853,11 @@ func _resolve_hit(damage: float, from_bleed: bool, cause: int, provenance: HitPr
 	# legacy / unattributed hit records the explicit legacy bridge.
 	var accepted_hit: HitProvenance = provenance if provenance != null else (HitProvenance.legacy(cause) as HitProvenance)
 	_last_accepted_hit = accepted_hit
-	# Step 11 VISUAL ATTRIBUTION (see WEAPON DEATH PRESENTATION): EVERY accepted
+	# WEAPON DEATH VISUAL ATTRIBUTION (see WEAPON DEATH PRESENTATION): EVERY accepted
 	# hit replaces it; only a frozen hint of THIS transaction's kind is kept.
 	var accepted_visual: DeathVisualHint = visual if DeathVisualHint.matches(visual, cause) else null
 	_last_accepted_visual = accepted_visual
-	# ASSIST CLOCK (Step 9, see header): ONLY an accepted positive hit of an
+	# ASSIST CLOCK (enemy interactions, see header): ONLY an accepted positive hit of an
 	# HONEST player-owned source stamps the active clock: a migrated player
 	# attack with a known id, or the explicit legacy player family (melee,
 	# bleed, secondary skills, passives, Ultimates). Enemy / environment /
@@ -2890,7 +2890,7 @@ func _resolve_hit(damage: float, from_bleed: bool, cause: int, provenance: HitPr
 			return false
 		_play_hit_feedback(false)
 		if DamageSource.is_quiet_hit(cause):
-			# An equipped passive's cut (DamageSource.PASSIVE, package 3a): the
+			# An equipped passive's cut (DamageSource.PASSIVE): the
 			# flash stays, the passive's owner plays one shared, cooled-down cue.
 			return false
 		# Audible confirmation that a Tank absorbed the hit. Several pellets
@@ -2902,7 +2902,7 @@ func _resolve_hit(damage: float, from_bleed: bool, cause: int, provenance: HitPr
 	# spread, the remaining PRIMARY bleed, BEFORE `defeated` fires.
 	death_cause = cause
 	# DEATH CONTEXT: frozen here, before any hook or signal (see header),
-	# with THIS lethal hit's provenance (package 4e; the local copy, so no
+	# with THIS lethal hit's provenance (combat targeting; the local copy, so no
 	# callback can swap it in between).
 	_death_context = DeathContext.new(get_instance_id(), global_position if is_inside_tree() else position,
 		death_cause, definition.id if definition != null else &"", accepted_hit, _assist_qualified_now(), accepted_visual)
@@ -2931,7 +2931,7 @@ func _resolve_hit(damage: float, from_bleed: bool, cause: int, provenance: HitPr
 	# Monitoring changes must be deferred if physics is flushing queries.
 	# Contact callbacks are also protected by is_dead in the meantime.
 	$ContactArea.set_deferred("monitoring", false)
-	# Step 11 WEAPON DEATH PRESENTATION: chosen and admitted (or not) HERE, from
+	# WEAPON DEATH PRESENTATION: chosen and admitted (or not) HERE, from
 	# the frozen context and the ORIGINAL lethal scope fact, after is_dead, the
 	# collision bits and the context but BEFORE the first reentrant cleanup
 	# below (the melee warning's visibility_changed, the flesh art release,
@@ -2984,7 +2984,7 @@ func take_attributed_hit(damage: float, kind: int) -> bool:
 
 
 func take_attributed_visual_hit(damage: float, kind: int, visual: DeathVisualHint) -> bool:
-	# Step 11: EXACTLY take_attributed_hit (the same legacy transaction, legacy
+	# Weapon death presentation: EXACTLY take_attributed_hit (the same legacy transaction, legacy
 	# bridge, procs and rewards) plus a frozen presentation hint staged for the
 	# same depth (the scythe swing, CombatController.perform_melee). The hint is
 	# presentation metadata only and never names an identity (see
@@ -2993,16 +2993,16 @@ func take_attributed_visual_hit(damage: float, kind: int, visual: DeathVisualHin
 
 
 func take_provenanced_hit(damage: float, provenance: HitProvenance, visual: DeathVisualHint = null) -> bool:
-	# The package 4e receiver adapter (see HIT TRANSACTION AND PROVENANCE).
+	# The provenanced receiver adapter (see HIT TRANSACTION AND PROVENANCE).
 	# Refusals change nothing: no damage, no feedback, no last-hit update.
-	# Step 11: `visual` (optional, a real bullet's frozen hint) is staged with
+	# Weapon death presentation: `visual` (optional, a real bullet's frozen hint) is staged with
 	# the provenance; a refused offer never reaches the staging.
 	if provenance == null or not provenance.is_valid() or provenance.legacy_bridge \
 			or not provenance.permits(CombatTeam.ENEMY, get_instance_id(), CombatTeam.EFFECT_DAMAGE):
 		provenance_offers_refused += 1
 		return false
 	if provenance.source_team != CombatTeam.PLAYER and refuses_enemy_effects():
-		# BOSS IMMUNITY (Step 9): a boss never takes damage from an enemy- or
+		# BOSS IMMUNITY (enemy interactions): a boss never takes damage from an enemy- or
 		# environment-owned effect (another boss's, its own, a poison field),
 		# whatever the effect's policy says. Refused like a policy refusal:
 		# no damage, no feedback, no last-hit update.
@@ -3018,7 +3018,7 @@ func take_provenanced_hit(damage: float, provenance: HitProvenance, visual: Deat
 
 
 func _staged_hit(damage: float, kind: int, provenance: HitProvenance, visual: DeathVisualHint = null) -> bool:
-	# Stage the kind / provenance (and the Step 11 visual hint) for exactly the
+	# Stage the kind / provenance (and the weapon death visual hint) for exactly the
 	# NEXT take_hit depth, run the (possibly overridden) take_hit, then RESTORE
 	# what was staged before, so a nested call never resets an outer
 	# transaction (see header).
@@ -3051,7 +3051,7 @@ func get_death_context() -> DeathContext:
 	return _death_context
 
 
-# ------------------------------------- Step 11 weapon death presentation --
+# --------------------------------------------- weapon death presentation --
 
 func bind_weapon_death(sink: Callable) -> void:
 	# CombatController.track_enemy, before add_child: the run renderer's
@@ -3092,7 +3092,7 @@ func _present_weapon_death() -> void:
 	weapon_death_presented = bool(_weapon_death_sink.call(request))
 
 
-# ----------------------------------------------- Step 10 charge impacts --
+# ------------------------------------- charge impacts (charge tracking) --
 # Shared by the Jackal charge and the boss CHARGE (jackal_enemy.gd,
 # dune_abomination.gd; docs/ARCHITECTURE.md "Charge tracking"). MIGRATION
 # BOUNDARY (like ENEMY MELEE): tracking, the swept contact and the enemy
@@ -3224,7 +3224,7 @@ func charge_impact_snapshot() -> Dictionary:
 		"refusals": charge_enemy_refusals, "stops": charge_impact_stops}
 
 
-# --------------------------------------------- Step 9 enemy interactions --
+# ---------------------------------------------------- enemy interactions --
 
 func bind_interaction_clock(clock: RefCounted) -> void:
 	# The run's EnemyInteractions (the ONE active gameplay clock), bound before
@@ -3537,7 +3537,7 @@ func _play_hit_feedback(lethal: bool, flash_color: Color = Color.WHITE) -> void:
 	if hit_tween != null and hit_tween.is_valid():
 		hit_tween.kill()
 	if lethal and weapon_death_presented:
-		# Step 11: the run's WeaponDeathFx draws THIS death (burst / collapse /
+		# Weapon death presentation: the run's WeaponDeathFx draws THIS death (burst / collapse /
 		# fragments / split), so the capsule and its shadow are hidden instead
 		# of squashed (never drawn twice) and the body is freed after the SAME
 		# LETHAL_FEEDBACK_SECONDS as before. Nothing else changes.

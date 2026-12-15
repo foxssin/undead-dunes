@@ -1,8 +1,8 @@
 extends Node
 
 # ---------------------------------------------------------------------------
-# PassiveController: the run-owned owner of the EQUIPPED passives (package
-# 3a / 3b, docs/PASSIVES.md). Composed by the Arena in _compose_controllers()
+# PassiveController: the run-owned owner of the EQUIPPED passives
+# (docs/ARCHITECTURE.md "Passives"). Composed by the Arena in _compose_controllers()
 # right after the UltimateController, from the passive list FROZEN in the
 # run's SkillTreeBuild (never the live profile); freed with the scene.
 #
@@ -10,10 +10,10 @@ extends Node
 #   warden          one WardenBladesEffect when Warden Blades is equipped
 #   warden_view     its ONE WardenBladesView (fixed sprite pools)
 #   sentinel        one SentinelRevolversEffect when Sentinel Revolvers is
-#                   equipped (package 3b)
+#                   equipped (Gunslinger passive)
 #   sentinel_view   its ONE SentinelRevolversView (fixed sprite pools)
 #   scrap           one ScrapGuardiansEffect when Scrap Guardians is equipped
-#                   (package 3c): the shared block-charge pool and the swept
+#                   (Scattergunner passive): the shared block-charge pool and the swept
 #                   shield geometry; it is also the run's PROJECTILE
 #                   INTERCEPTOR (projectile_interceptor(), handed by the Arena
 #                   to CombatController's hostile projectile pool)
@@ -211,7 +211,7 @@ func _views() -> Array[Node3D]:
 func hud_state() -> Dictionary:
 	# Plain data for a compact HUD/inspector line ({} = no passive equipped).
 	# "passives" lists every equipped passive in loadout order; the top-level
-	# keys repeat the FIRST entry (the package 3a shape of a single passive).
+	# keys repeat the FIRST entry (the single-passive key shape).
 	var entries: Array[Dictionary] = []
 	for passive_id in equipped:
 		if passive_id == WardenRules.ID and warden != null:

@@ -79,7 +79,7 @@ extends RefCounted
 # segment's REAL length and oriented along it (a near-zero activation stub
 # uses the dash step's heading). Every strip has a unique name
 # ("BloodTrail_<order>") and the metadata VISUAL_META = VISUAL_KIND;
-# visual_nodes() lists the strips this model owns. Paket D pixel look
+# visual_nodes() lists the strips this model owns. Reaper pixel look
 # (scripts/presentation/reaper_pixel_art.gd BLOOD PATH BAND): the shared mesh
 # wears the dark-red 0.1 m cell-band material, and each strip's
 # material_override is one of the THREE shared stage materials chosen from

@@ -1,7 +1,7 @@
 extends RefCounted
 
 # ---------------------------------------------------------------------------
-# DeathContext: the FROZEN facts of ONE genuine enemy death (package 4a,
+# DeathContext: the FROZEN facts of ONE genuine enemy death (combat lifecycle,
 # docs/ARCHITECTURE.md "Combat lifecycle and effect primitives"). Preloaded
 # (never a global class); no nodes, no autoloads, no damage formula.
 #
@@ -32,7 +32,7 @@ extends RefCounted
 #   Thin delegations to DamageSource (the ONE proc policy); this object adds
 #   no rule of its own.
 #
-# KILLING HIT PROVENANCE (package 4e, docs/COMBAT_TARGETING.md)
+# KILLING HIT PROVENANCE (docs/ARCHITECTURE.md "Combat targeting and provenance")
 #   An optional TRAILING constructor argument: the frozen HitProvenance of the
 #   hit that killed (Enemy's last ACCEPTED hit, i.e. this lethal one), read
 #   through get_killing_hit(). It is frozen into the context BEFORE any death
@@ -47,9 +47,9 @@ extends RefCounted
 #   this death causes (e.g. a future Bloater poison chain); the killing hit
 #   and this context are never mutated.
 #
-# KILLING HIT PRESENTATION (Step 11, docs/ARCHITECTURE.md "Weapon-dependent
+# KILLING HIT PRESENTATION (docs/ARCHITECTURE.md "Weapon-dependent
 # death presentation")
-#   An optional TRAILING constructor argument after the Step 9 assist fact:
+#   An optional TRAILING constructor argument after the enemy-interactions assist fact:
 #   the frozen DeathVisualHint the lethal ACCEPTED hit carried (weapon /
 #   attack keys, ids, flat direction, swing centre), read through
 #   get_visual_hint(). Enemy keeps a hint only when it matches the accepted
@@ -90,12 +90,12 @@ var frozen: bool = false:
 		else:
 			writes_refused += 1
 var writes_refused: int = 0
-# Package 4e (see KILLING HIT PROVENANCE): frozen with the context.
+# Combat targeting (see KILLING HIT PROVENANCE): frozen with the context.
 var _killing_hit: HitProvenance = null:
 	set(value):
 		if _guard():
 			_killing_hit = value
-# Step 9 (ASSIST, docs/ARCHITECTURE.md "Enemy interactions"): an optional
+# ASSIST (docs/ARCHITECTURE.md "Enemy interactions"): an optional
 # TRAILING constructor fact, frozen with the context: the victim's last
 # ACCEPTED positive player-owned hit was at most 5 ACTIVE PLAYING seconds old
 # at the lethal hit (Enemy._assist_qualified_now). False for fixtures,
@@ -104,7 +104,7 @@ var _player_assist: bool = false:
 	set(value):
 		if _guard():
 			_player_assist = value
-# Step 11 (see KILLING HIT PRESENTATION): frozen with the context.
+# Weapon death presentation (see KILLING HIT PRESENTATION): frozen with the context.
 var _visual_hint: DeathVisualHint = null:
 	set(value):
 		if _guard():
@@ -122,7 +122,7 @@ func _init(victim: int = 0, at: Vector3 = Vector3.ZERO, killing_kind: int = Dama
 	# foreign object is never stored).
 	_killing_hit = killing_hit if killing_hit != null and killing_hit.frozen else null
 	_player_assist = player_assist
-	# Step 11: only a FROZEN hint of the killing kind is kept (the same rule
+	# Weapon death presentation: only a FROZEN hint of the killing kind is kept (the same rule
 	# Enemy applies when the hit is accepted; repeated here for adapters).
 	_visual_hint = visual_hint if DeathVisualHint.matches(visual_hint, killing_kind) else null
 	frozen = true
@@ -161,7 +161,7 @@ func describe() -> Dictionary:
 		"frozen": frozen}
 
 
-# ------------------------------------------------- package 4e accessors --
+# ---------------------------------------- provenance / presentation accessors --
 
 func get_killing_hit() -> HitProvenance:
 	# The frozen provenance of the lethal hit, or null (see the header).
@@ -173,12 +173,12 @@ func has_killing_hit() -> bool:
 
 
 func player_assist_qualified() -> bool:
-	# Step 9: the frozen assist qualification (see _player_assist).
+	# Enemy interactions: the frozen assist qualification (see _player_assist).
 	return _player_assist
 
 
 func get_visual_hint() -> DeathVisualHint:
-	# Step 11: the lethal hit's frozen presentation hint, or null (see KILLING
+	# Weapon death presentation: the lethal hit's frozen presentation hint, or null (see KILLING
 	# HIT PRESENTATION). Immutable; safe to keep after every node is gone.
 	return _visual_hint
 
@@ -188,7 +188,7 @@ func has_visual_hint() -> bool:
 
 
 func describe_visual() -> Dictionary:
-	# Step 11 diagnostics (a NEW dictionary); describe() stays unchanged.
+	# Weapon death diagnostics (a NEW dictionary); describe() keeps its key set.
 	return {"victim_id": victim_id, "cause": cause, "definition_id": definition_id,
 		"visual_hint": _visual_hint.describe() if _visual_hint != null else {}}
 

@@ -1,7 +1,7 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# G REVISION 1 visual proofs (REAL renderer; headless prints UNSUPPORTED and
+# ULTIMATE REFINEMENTS visual proofs (REAL renderer; headless prints UNSUPPORTED and
 # fails). The real arena, Player, enemies and the run's ONE UltimatePixelFx
 # (staging: tests/support/ultimate_pixel_fixture.gd). For 1280x720 AND
 # 640x480, the tree paused for every still:

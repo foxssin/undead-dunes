@@ -1,12 +1,12 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# ABOMINATION PIXEL visual fixture (Paket E2): captures of the REAL arena,
+# ABOMINATION PIXEL visual fixture (abomination pixel-art pass): captures of the REAL arena,
 # camera, render pipeline and a REAL Dune Abomination spawned by the real
 # BossDirector (regular stage 1 / escalated stage 2 events) in its real phases,
 # with its real Grave Quake pieces in the real HazardField. No mock art. The
 # tree is PAUSED for every still; time advances only through production clocks:
-#   step(n)   exactly n PLAYING iterations (the E1 / Reaper CLOCK HANDSHAKE),
+#   step(n)   exactly n PLAYING iterations (the specialist / Reaper pixel CLOCK HANDSHAKE),
 #             audited against the SUBJECT boss's renderer clock (its physics)
 #             and Arena.elapsed_time (process). PRE-SUBJECT warmup (fresh arena
 #             settle, far placement, before the boss exists) is audited

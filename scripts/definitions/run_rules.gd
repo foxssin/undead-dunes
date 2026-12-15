@@ -97,15 +97,15 @@ extends Resource
 @export var xp_linear_step: int = 10
 @export var xp_quadratic: float = 0.5
 
-# VITALITY (Step 7, user-approved): player_max_hp is the NEUTRAL maximum of a
+# VITALITY (player health, user-approved): player_max_hp is the NEUTRAL maximum of a
 # RunState that never receives character stats (fixtures, neutral actors).
-# Step 8: a genuine selected-character run replaces it once with the
+# Character base stats: a genuine selected-character run replaces it once with the
 # character's frozen maximum (RunState.bind_character_stats: base HP x
 # (1 + Vitality)) and binds armour / Luck; no regeneration. Hostile attacks
 # deal their OWN explicit HP damage in these player HP units (never the x100
 # enemy-health unit, see scripts/combat/health_scale.gd).
 # Medkits: one roll of medkit_drop_percent in 100 per eligible ordinary kill
-# (the Coin drop eligibility; own RNG stream; Step 8 Luck scales the chance
+# (the Coin drop eligibility; own RNG stream; character Luck scales the chance
 # relatively), each pickup heals medkit_heal_hp (fixed, never scaled).
 @export_group("Vitality")
 @export var player_max_hp: float = 100.0

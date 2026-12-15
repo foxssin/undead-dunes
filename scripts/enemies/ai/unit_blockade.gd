@@ -2,7 +2,7 @@ extends RefCounted
 
 # ---------------------------------------------------------------------------
 # UnitBlockade: the EVIDENCE that OTHER UNITS keep ONE actor from advancing
-# (package 4d, docs/ZOMBIE_FLESH_THROW.md). Pure model: no node, no
+# (docs/ARCHITECTURE.md "Walker flesh throw"). Pure model: no node, no
 # SceneTree, no physics query, no autoload; preloaded by path. One instance per
 # flesh-throwing actor, created with it and never shared.
 #

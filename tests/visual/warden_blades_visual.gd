@@ -1,7 +1,7 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# WARDEN BLADES VISUAL (package 3a, docs/PASSIVES.md): REAL rendered captures
+# WARDEN BLADES VISUAL (docs/ARCHITECTURE.md "Passives"): REAL rendered captures
 # of the equipped Warden Blades in the shipped arena for all three
 # characters, the base form and run ranks I-III (three blades, the warding
 # pulse ring), a cut spark, a crowd, the return after area travel and the

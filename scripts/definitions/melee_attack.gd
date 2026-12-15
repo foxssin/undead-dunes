@@ -1,8 +1,8 @@
 extends Resource
 
 # ---------------------------------------------------------------------------
-# MeleeAttack: the DATA of one enemy melee profile (package 4c,
-# docs/ENEMY_MELEE.md). A small attack MODULE referenced by
+# MeleeAttack: the DATA of one enemy melee profile
+# (docs/ARCHITECTURE.md "Enemy melee"). A small attack MODULE referenced by
 # EnemyDefinition.melee_attack (walker / runner / tank / scarab .tres) and read
 # ONLY by the shared enemy melee path in scripts/enemies/enemy.gd (ENEMY
 # MELEE). Preloaded by path (never a global class). There is ONE hit
@@ -39,14 +39,14 @@ extends Resource
 #                      start_margin (never below the touching distance of both
 #                      solid capsules + MIN_START_SLACK, so an attack is never
 #                      started where it can not land)
-# PLAYER HIT PROFILE (Step 7; both EXPLICIT, frozen into the combo's
+# PLAYER HIT PROFILE (player health; both EXPLICIT, frozen into the combo's
 # AttackContext at the windup start)
 #   hp_damage          player HP one ACCEPTED strike deals (the Runner's double
 #                      claw: the total of its combo, at most ONE accepted hit).
 #                      Script default 0: an unconfigured module deals nothing.
 #   infects            true: the accepted strike ALSO reaches the infection
-#                      rules (Cures first). false: a pure damage hit (CHANGED
-#                      CONTRACT: it was refused before Step 7). A module with
+#                      rules (Cures first). false: a pure damage hit (a REAL
+#                      hit, never refused for !infects). A module with
 #                      hp_damage 0 and infects false is refused by the judge
 #                      before any side effect.
 #   attack_key         the stable provenance key of the strike (never a
@@ -58,8 +58,8 @@ extends Resource
 #                      &"tank", &"scarab"
 #   windup_sound       ONE cue per started windup (existing SoundBank ids)
 #   strike_sound       ONE cue per opened hit window (never per frame)
-# STRIKE LUNGE + TRACKING (Step 10, explicit opt-in; every field defaults to
-# DISABLED / zero, so the Walker, Runner and Tank are unchanged)
+# STRIKE LUNGE + TRACKING (charge tracking, explicit opt-in; every field defaults to
+# DISABLED / zero, so the Walker, Runner and Tank have no lunge)
 #   lunge_distance     metres the body moves along its (tracked) aim during
 #                      the FIRST lunge_seconds of the ACTIVE strike, at a
 #                      constant speed, split truthfully over partial steps;

@@ -1,7 +1,7 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# SCATTERGUNNER PIXEL regression (Paket C2: attack VFX + cue routing). It
+# SCATTERGUNNER PIXEL regression (Scattergunner pixel-art pass: attack VFX + cue routing). It
 # exercises the PRODUCTION art module (CPU atlas copy), the run's
 # Scattergunner renderer (CombatController.scatter_fx), real arenas, real
 # Player triggers, real pellets in real physics steps, the real Heavy Impact
@@ -46,7 +46,7 @@ extends SceneTree
 #               secured cancellation / result clear, Restart frees
 #   saturation  a combined high-rate build: every shot and contact accepted
 #               while decoration is bounded / throttled
-#   gunslinger  the C1 renderer and report stay the Gunslinger's own
+#   gunslinger  the Gunslinger pixel renderer and report stay the Gunslinger's own
 #
 #   HEADLESS-SAFE (no MultiMesh/GPU readbacks here; quad-corner containment
 #   lives in tests/visual/scattergunner_pixel_visual.gd):

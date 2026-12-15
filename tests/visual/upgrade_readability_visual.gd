@@ -44,7 +44,7 @@ const PAD := 4
 const GUNSLINGER := 0
 const REAPER := 1
 const SCATTERGUNNER := 2
-# Step 7 (reports/Changed-Contracts-DE.md, "Oasenkatalog"): mend_wounds is part
+# Oasis catalogue (player health and damage, docs/ARCHITECTURE.md "Medkits"): mend_wounds is part
 # of the pool now; listed so a test-only pool zeroes it like every other id.
 const OASIS_IDS: Array[StringName] = [&"drink", &"supplies", &"fresh_insight", &"resonant_water",
 	&"cleansing_spring", &"offering", &"swift_sands", &"suns_fury", &"desert_hunter", &"steady_pulse",

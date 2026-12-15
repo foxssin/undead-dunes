@@ -2,13 +2,13 @@ extends RefCounted
 
 # ---------------------------------------------------------------------------
 # SkillTreeMigration: MIGRATION-ONLY snapshot of the Ultimate ownership that
-# was legitimate BEFORE the skill trees (profile schema 1/2 -> 3, package 2a,
-# docs/SKILL_TREES.md). Called exclusively by ProfileCodec.decode() on the
+# was legitimate BEFORE the skill trees (profile schema 1/2 -> 3,
+# docs/ARCHITECTURE.md "Skill trees"). Called exclusively by ProfileCodec.decode() on the
 # freshly decoded, PRIVATE ProfileData of a schema-1 file (AFTER the one-time
 # LegacyMasteryMigration) or a schema-2 file. Never during gameplay. Pure,
 # preloaded, no autoload identifiers, no file access.
 #
-# WHY: schema 3 retires the P1 live bridge (a character's first regular boss
+# WHY: schema 3 retires the legacy live boss-victory bridge (a character's first regular boss
 # victory unlocked its first Ultimate for free). Before that rule disappears,
 # every right a schema-1/2 profile legitimately held is captured as RETAINED
 # ownership (ProfileSkillTrees.retained), permanent, free and never
@@ -19,7 +19,7 @@ extends RefCounted
 #                  no room for the record)
 #   "boss_bridge"  FIRST option only: verified per-character evidence in
 #                  boss_victory_characters or survival_victory_characters
-#                  (the P1 bridge answered "unlocked" for it even when the
+#                  (the legacy bridge answered "unlocked" for it even when the
 #                  bounded generic grant map prevented a record)
 # The second option has no live rule in schema 2, so it is retained only
 # through a record or the receipt. Nothing else (the global boss COUNT, XP,
@@ -30,7 +30,7 @@ extends RefCounted
 # a future catalog entry can never be granted by this migration by accident.
 #
 # What it does NOT touch: the economy section (Coins, points, earned totals,
-# remainders, the P1 receipt) stays byte-equivalent in value; the generic
+# remainders, the economy migration receipt) stays byte-equivalent in value; the generic
 # unlock map, counters, sets and achievements stay unchanged (no record is
 # added or removed, unknown ids are preserved). Paid tree nodes are never
 # created here.

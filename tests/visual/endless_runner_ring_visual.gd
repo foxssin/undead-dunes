@@ -5,8 +5,8 @@ extends SceneTree
 # arenas (fixed seeds, a chance-1.0 copy of the shipped rules, explicit
 # advance_frame steps, all four persistence leases, the real profile stamp
 # compared at the end). Every scene runs its assertions headless too; PNG
-# captures are written only with a rendering device. Worker-written, NOT RUN
-# by the worker.
+# captures are written only with a rendering device.
+#
 #
 # SWEPT SCENES (en/de/pl at 640x480 and 1280x720, plus the long developer
 # pseudo locale en_XA at 640x480 = 7 captures each):
@@ -306,7 +306,7 @@ func to_warning(arena: Node, ring: Node, label: String) -> bool:
 		print("info: %s ring accepted after %d stepped frames (plan failures %d, capacity failures %d)" % [label, waited,
 			int(ring.plan_failures), int(ring.capacity_failures)])
 		return true
-	# Failure diagnostic for the coordinator (only printed on failure).
+	# Failure diagnostic for the reviewer (only printed on failure).
 	print("DIAG %s to_warning frames=%d/%d permission=%s flow=%d spawning=%s snapshot=%s" % [label, waited, bound_frames,
 		String(ring.permission_reason()), int(arena.flow_state), str(bool(arena.director.spawning_enabled)),
 		str(ring.snapshot())])

@@ -2,7 +2,7 @@ extends Node3D
 
 # ---------------------------------------------------------------------------
 # GunslingerPixelFx: the run-owned, bounded presentation of the Gunslinger's
-# attacks (Paket C1). ONE instance per CombatController (its child, so it is
+# attacks (Gunslinger pixel effects). ONE instance per CombatController (its child, so it is
 # never freed by the effect-root clean-up of an area swap); Restart and Title
 # free it with the scene. Art: scripts/presentation/gunslinger_pixel_art.gd.
 # Presentation only: it never decides contact, damage, timing, caps or audio,

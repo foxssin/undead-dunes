@@ -50,7 +50,7 @@ func run() -> void:
 	check(model.get_capacity() == 1, "fresh run starts with one Cure slot")
 	model.collect_cure()
 	check(not model.can_collect_cure(), "1/1 pouch is initially full")
-	# CHANGED CONTRACT (package 2b, docs/SHARED_PROGRESSION.md): the per-run
+	# CHANGED CONTRACT (shared progression, docs/ARCHITECTURE.md "Shared progression"): the per-run
 	# Cistern slot is retired (always refused); a second slot is the shared
 	# Cure Pouch node, bound ONCE at run start (bind_meta_supplies).
 	check(not model.unlock_cistern_cure_slot() and model.get_capacity() == 1 and model.cures == 1,
@@ -77,7 +77,7 @@ func run() -> void:
 	check(pouch.register_hit() == RunState.HIT_CURED and pouch.cures == 0, "second carried Cure is consumed (1 -> 0)")
 	check(RunState.new().get_capacity() == 1 and model.rules.cure_capacity == 1, "new run and shared rules keep base capacity")
 	var definition: EnemyDefinition = load("res://data/enemies/scarab.tres")
-	# Step 7 scale contract (Changed-Contracts-DE.md, "Einheit x100"): 3 -> 300.
+	# x100 enemy-health unit: 3 -> 300.
 	check(definition.max_health == 300 and definition.height > 0.9 and definition.scene != null, "Scarab has real weapon-plane hitbox and authored stats")
 	for path in ["res://data/maps/desert_dunes.tres", "res://data/maps/sunken_cistern.tres"]:
 		var map: MapDefinition = load(path)
@@ -91,7 +91,7 @@ func run() -> void:
 	var shells := UpgradeState.new(shotgun)
 	for rank in range(4):
 		var stats := shells.get_stats()
-		# Step 7 scale contract (Changed-Contracts-DE.md, "Fix08"): the volley
+		# x100 enemy-health unit (absolute damage values): the volley
 		# budget is absolute damage: 500/600/700/800 (was 5/6/7/8), i.e.
 		# 100 x (5 + rank). Pellet counts 5/7/9/11 are unchanged.
 		check(stats.projectile_count == 5 + rank * 2 and is_equal_approx(stats.damage * stats.projectile_count, 100.0 * (5.0 + rank)), "Extra Pellets rank %d shares the growing volley budget" % rank)
@@ -144,7 +144,7 @@ func run() -> void:
 			# Resolve emitted real bullets against the real target, without flaky aim timing.
 			for bullet in character_arena.bullets.get_children():
 				if character == 2:
-					# Step 7 scale contract (Changed-Contracts-DE.md, "Einheit x100"): 8/11 -> 800/11.
+					# x100 enemy-health unit: 8/11 -> 800/11.
 					check(is_equal_approx(bullet.damage, 800.0 / 11.0), "real upgraded shotgun bullet keeps fractional shared damage")
 				bullet._strike(enemy)
 		check(enemy.health < before, "real weapon damages Scarab: %d" % character)
@@ -192,10 +192,10 @@ func run() -> void:
 			character_arena.run_state.immunity_remaining = 0.0
 			var hits: int = character_arena.run_state.hits_taken
 			character_arena.combat.poll_contact_hits()
-			# CHANGED CONTRACT (package 4c, docs/ENEMY_MELEE.md): the director's
+			# CHANGED CONTRACT (enemy melee, docs/ARCHITECTURE.md "Enemy melee"): the director's
 			# Scarab is a MIGRATED melee actor. Its plain contact (the same real
-			# poll) is now harmless; its real pincer bite infects through the
-			# same pipeline. The body is moved 1 m in front of the player and its
+			# poll) is now harmless; its real pincer bite is an accepted hit
+			# (10 HP, no infection) through the same judge pipeline. The body is moved 1 m in front of the player and its
 			# physics enabled; bounded wait of 4 s (one full Scarab cycle).
 			check(character_arena.run_state.hits_taken == hits, "Scarab contact ALONE is harmless (migrated melee actor)")
 			(contact as Node3D).global_position = character_arena.player.global_position + Vector3(1.0, 0.0, 0.0)
@@ -304,7 +304,7 @@ func run() -> void:
 		arena.player.global_position = (chest_points[0] as Vector3) + Vector3(0.0, 0.0, 1.2)
 		root.gui_release_focus()
 		check(arena.reward_chests.try_open(), "the chest opens through the real interaction path")
-	# CHANGED CONTRACT (package 2b): the chest grants NO run Cure slot any more.
+	# CHANGED CONTRACT (shared progression): the chest grants NO run Cure slot any more.
 	check(arena.run_state.get_capacity() == 1 and not arena.run_state.cistern_cure_slot_unlocked,
 		"opening grants no run Cure slot (the shared pouch decides capacity)")
 	check(arena.run_state.level == level_before_chest + 1, "opening grants exactly one bonus level")
@@ -438,7 +438,7 @@ func run() -> void:
 	for frame in range(5):
 		await physics_frame
 	check(director.live_enemy_count() <= 240 and director.max_enemies == 240, "the 240 crowd runs through real physics frames within its tier")
-	# PACKAGE 4c (docs/ENEMY_MELEE.md): the REAL Cistern crowd (Runners and
+	# ENEMY MELEE (docs/ARCHITECTURE.md "Enemy melee"): the REAL Cistern crowd (Runners and
 	# Scarabs created by the trial through SpawnDirector -> track_enemy) is
 	# bound to the run's ONE melee service. Eight of them are placed on a
 	# ring inside their start distance (fixture placement only), the player is

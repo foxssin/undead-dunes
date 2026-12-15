@@ -24,8 +24,8 @@ extends RefCounted
 # Execution only MULTIPLIES damage. It never sets health to zero, so a
 # boss with a large health pool is damaged, not instantly killed.
 #
-# WHY FALLOFF STOPS AT 100 DAMAGE (balance decision; Step 7 unit, see
-# scripts/combat/health_scale.gd: the legacy 1.0 x 100)
+# WHY FALLOFF STOPS AT 100 DAMAGE (balance decision; x100 enemy-health unit, see
+# scripts/combat/health_scale.gd: the base 1.0 x 100)
 # Walkers and Runners, most of every wave, have exactly 100 health, and the
 # rank-zero basic weapons deal at least 100 per projectile. A plain multiplicative falloff
 # (100 x 0.68) would let a "piercing" bullet pass through a row of Walkers
@@ -92,12 +92,12 @@ extends RefCounted
 const ImpactContext := preload("res://scripts/combat/impact_context.gd")
 const ShrapnelContext := preload("res://scripts/combat/shrapnel_context.gd")
 
-# Chained hits never fall below this much damage (see header). Step 7 unit:
-# the legacy 1.0 x HealthScale.UNIT (one base Walker's health).
+# Chained hits never fall below this much damage (see header). x100 health unit:
+# the base 1.0 x HealthScale.UNIT (one base Walker's health).
 const CHAIN_DAMAGE_FLOOR := 100.0
 
 # Base damage of a single hit (already includes Heavy Rounds, Mastery ...);
-# the default is one legacy point in the Step 7 unit.
+# the default is one base point in the x100 enemy-health unit.
 var damage: float = 100.0
 # Extra multiplier for special volleys. 1.0 for every shipped attack; kept
 # so a future "weaker echo" effect needs no new damage path.
@@ -139,7 +139,7 @@ var bleed_spread_targets: int = 0
 var bleed_spread_radius: float = 0.0
 # Predatory Hunger snapshot (see MUTATION POOL); 0 radius = no distance rule.
 var near_radius: float = 0.0
-# Step 7 unit defaults (one legacy point = 100), like `damage`.
+# x100 health-unit defaults (one base point = 100), like `damage`.
 var near_damage: float = 100.0
 var far_damage: float = 100.0
 # Character Skill Expansion (see the header).
@@ -170,7 +170,7 @@ var incendiary := false
 # and report style it was fired with. &"" (from_stats, tests, every other
 # weapon) keeps the original visuals. Never read by damage, budgets or procs.
 var shot_style: StringName = &""
-# PROVENANCE (package 4e, docs/COMBAT_TARGETING.md): the STABLE key of the
+# PROVENANCE (docs/ARCHITECTURE.md "Combat targeting and provenance"): the STABLE key of the
 # weapon resource that pulled this trigger (HitProvenance.weapon_key_for, e.g.
 # &"pistol"), stamped by Player at the trigger and copied with the snapshot
 # (boosted copies and Double Blast follow-ups keep it). Never a display name;

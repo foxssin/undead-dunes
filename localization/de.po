@@ -3267,7 +3267,7 @@ msgstr "Mutationssplitter (deine EP) werden aus größerer Entfernung eingesamme
 msgid "+{percent}% Mutation Shard collection radius"
 msgstr "+{percent} % Sammelradius für Mutationssplitter"
 
-#. Step 8 character base stats: Skill Tree branch, nodes and effects.
+#. Character base stats: Skill Tree branch, nodes and effects.
 msgid "Survival"
 msgstr "Überleben"
 
@@ -3298,7 +3298,7 @@ msgstr "Erhöht das Glück deines Charakters. Glück erhöht die Chance, dass ei
 msgid "+{percent}% Luck"
 msgstr "+{percent} % Glück"
 
-#. Step 8 character stat previews (Character Selection cards, Skill Tree).
+#. Character stat previews (Character Selection cards, Skill Tree).
 msgid "Character stats for your next run"
 msgstr "Charakterwerte für deinen nächsten Lauf"
 

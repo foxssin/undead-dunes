@@ -1,7 +1,7 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# RENDER WARMUP (headless-safe regression; docs/PERFORMANCE_WARMUP.md).
+# RENDER WARMUP (headless-safe regression; docs/ARCHITECTURE.md "Run entry and render preparation").
 # Covers the run-entry loading hook and the lifecycle of
 # scripts/presentation/render_warmup.gd WITHOUT a renderer:
 #   support    headless/dummy is UNSUPPORTED, the cache stays unprepared, the

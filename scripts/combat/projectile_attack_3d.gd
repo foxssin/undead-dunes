@@ -2,7 +2,7 @@ extends Node3D
 
 # ---------------------------------------------------------------------------
 # ProjectileAttack3D: the THIN shared parent of every NODE projectile
-# (package 3c, docs/ARCHITECTURE.md "Projectile foundation"). Preloaded by
+# (docs/ARCHITECTURE.md "Projectile foundation"). Preloaded by
 # path (extends "res://scripts/combat/projectile_attack_3d.gd"), never a
 # global class. Children: bullet.gd (player bullets / pellets, Dragon Breath
 # shells, Crossfire instant pellets) and spit_projectile.gd (the Bloated

@@ -2,7 +2,7 @@ extends RefCounted
 
 # ---------------------------------------------------------------------------
 # MedkitDropModel: the PURE run-owned ledger of the physical bandage kits
-# (Step 7, docs/ARCHITECTURE.md "Medkits"). No node, no RNG, no audio, no
+# (docs/ARCHITECTURE.md "Medkits"). No node, no RNG, no audio, no
 # RunState: the controller (medkit_drop_controller.gd) rolls, heals and
 # draws; this model only decides WHERE a kit lies, WHETHER a drop fits and
 # WHICH kit a player standing somewhere may take. Preloaded by path.

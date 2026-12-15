@@ -1,7 +1,7 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# DEATH EFFECTS GAMEPLAY (package 4a): the two real users of the shared death
+# DEATH EFFECTS GAMEPLAY (combat lifecycle): the two real users of the shared death
 # / deferred-effect primitives inside REAL composed arenas (real SpawnDirector
 # spawns, real physics, the Arena's ONE kill pipeline, the real HazardField and
 # PowderMarks). Headless.
@@ -59,7 +59,7 @@ const FLOW_UPGRADE := 2
 const FLOW_RESULT := 3
 const PHASE_WARNING := 0
 const PHASE_ACTIVE := 1
-# Step 7 scale contract (Changed-Contracts-DE.md "Fix07"): enemy HP is x100 at
+# x100 enemy-health unit (docs/ARCHITECTURE.md "Enemy health unit x100"): enemy HP is x100 at
 # the source (Walker 1 -> 100, Bloated 5 -> 500; Enemy.max_health = authored x
 # health_multiplier). The legacy lethal fixture hit 50.0 is therefore x100, so
 # every "genuine death" here is still a real overkill take_attributed_hit
@@ -728,7 +728,7 @@ func _test_reaper() -> void:
 	var source := spawn(arena, WALKER, Vector3(0.0, 0.0, 4.0), 1.0)
 	var recipient := spawn(arena, WALKER, Vector3(0.0, 0.0, 5.6), 50.0)
 	await physics(2)
-	# Step 7 scale contract (Fix07): absolute damage only is x100 -- the bleed
+	# x100 enemy-health unit: absolute damage only is x100 -- the bleed
 	# TOTAL 2.0 -> 200.0 and the lethal MELEE hit 5.0 -> 500.0 against the
 	# 100 HP Walker (was 1 HP). Duration 2.0 s, 1 stack, 1 spread target and
 	# the 3.0 m radius are not damage and stay unchanged.

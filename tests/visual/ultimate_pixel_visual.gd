@@ -1,12 +1,12 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# ULTIMATE PIXEL visual fixture (Paket F): captures of the REAL arena, camera,
+# ULTIMATE PIXEL visual fixture (Ultimate pixel-art pass): captures of the REAL arena, camera,
 # render pipeline, Player and enemies with each of the six Ultimates really
 # equipped (one per arena, through the real unlock gate) and really activated
 # by the input action. No mock art. The tree is PAUSED for every still; time
 # advances only through production clocks:
-#   step(n)   exactly n PLAYING iterations (the E1..E4 CLOCK HANDSHAKE),
+#   step(n)   exactly n PLAYING iterations (the enemy pixel suites' CLOCK HANDSHAKE),
 #             audited against the Ultimate presentation's own physics clock
 #             (UltimatePixelFx.clock(), advanced once per PLAYING physics step
 #             by the UltimateController) AND Arena.elapsed_time (process). The
@@ -598,7 +598,7 @@ func view_layers(fx: Node) -> Array:
 		if origins.has(origin):
 			id = origins[origin]
 		else:
-			# G revision 1 HEAD MODE: a tail-cropped cell starts inside its rect
+			# Ultimate refinements HEAD MODE: a tail-cropped cell starts inside its rect
 			# and ends on the rect's east edge (same row, same height).
 			for cell_origin: Vector2i in origins:
 				var cell_id: Vector3i = origins[cell_origin]
@@ -877,7 +877,7 @@ func _gravity(size_value: Vector2i, tag: String) -> void:
 func _crossfire(size_value: Vector2i, tag: String) -> void:
 	var arena: Node = await new_arena(Catalog.CROSSFIRE, 6301)
 	var fx: Node = arena.ultimates.pixel_fx
-	# G REVISION 1: an aimed TANK 9 m out and six walkers ON its impact
+	# Crossfire impact cluster: an aimed TANK 9 m out and six walkers ON its impact
 	# cluster's lines (Fixture.cluster_crowd), plus two bystanders.
 	var aimed := Fixture.spawn(arena, TANK, Vector3(9.0, 0.0, 0.0), 500.0)
 	var crowd := Fixture.cluster_crowd(9.0 - float(aimed.call("get_body_radius")))
@@ -951,7 +951,7 @@ func _dragon(size_value: Vector2i, tag: String) -> void:
 	await capture("dragon-burn-%s" % tag, size_value, "burning targets engulfed: core flame plus stepped fire tongues")
 	pair = await hidden_pair(view_nodes(fx))
 	pixel_proof(arena, view_layers(fx), pair, PixelArt.Kind.FLAME, "dragon-burn-%s" % tag, 12)
-	# G revision 1 (user request: burning enemies engulfed over their COMPLETE
+	# Engulfing body fire (user request: burning enemies engulfed over their COMPLETE
 	# model) supersedes the compact-flame legibility limit of 50 %: burning
 	# bodies are now meant to be covered by fire tongues. Still bounded (80 %),
 	# and tests/visual/g_revision1_visual.gd proves each body's middle stays

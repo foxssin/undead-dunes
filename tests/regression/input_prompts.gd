@@ -31,8 +31,8 @@ extends SceneTree
 #                Leave and a claim hide the prompt
 #
 # NOT covered here (needs a native window/keyboard): the REAL Windows
-# dead-key state. The erroneous engine output is reproduced deterministically
-# through the seam instead; see tests/output/input-prompts-claude-report.md.
+# dead-key state. Its erroneous output is fed through the resolver's engine seam
+# instead: the label policy rejects that whole composed/accent class anyway.
 #
 # Run (from the project root, after a fresh import):
 #   <godot_console.exe> --headless --path . --audio-driver Dummy \

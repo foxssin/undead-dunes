@@ -2,7 +2,7 @@ extends RefCounted
 
 # ---------------------------------------------------------------------------
 # FlankHeading: the RUN-OWNED shared context of the CISTERN SCARAB FLANKER
-# role (Step 10 addition, docs/ARCHITECTURE.md "Cistern Scarab flanker"). Pure
+# role (charge tracking, docs/ARCHITECTURE.md "Charge tracking", Cistern Scarab flanker). Pure
 # model: no node type, no physics query, no RNG, no autoload; preloaded by
 # path. ONE instance per CisternChallenge (the run's encounter), updated ONCE
 # per active arena step (CisternChallenge.advance, PLAYING frames in the
@@ -23,8 +23,8 @@ extends RefCounted
 #                 time, then rotates towards the look direction the same way
 #     nothing usable (no intent, no look): unchanged (safe finite fallback).
 #
-# SIDE COORDINATION (user-authorized Spread05 extension; tuning in FlankRole)
-#   Replaces the former blind bind-order alternation with a shared, bounded
+# SIDE COORDINATION (user-authorized extension; tuning in FlankRole)
+#   Instead of a blind bind-order alternation it keeps a shared, bounded
 #   picture of where the role-bound Scarabs REALLY are, so a crowd does not
 #   pile onto one flank.
 #   REGISTRY  register(actor, actor_position, player_position) is called by a

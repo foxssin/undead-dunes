@@ -1,9 +1,9 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# HEALTH DAMAGE CORE: Step 7 (player health, the x100 enemy-health unit and
-# explicit hostile profiles) WITHOUT gameplay scenes. Headless. NOT RUN by the
-# author (no engine access); the coordinator runs it.
+# HEALTH DAMAGE CORE: player health, the x100 enemy-health unit and explicit
+# hostile profiles (docs/ARCHITECTURE.md "Player health and damage") WITHOUT
+# gameplay scenes. Headless.
 #
 #   vitality   RunState.apply_player_hit: 100/100 start, damage-only hits,
 #              infecting hits (HP AND infection, Cures first), worsening only
@@ -32,10 +32,10 @@ extends SceneTree
 #              golden keys unchanged), affects_player, the pool's launch
 #              profile from the module data (never an invented default; only
 #              a genuine bool true infects / is interceptable)
-# Continuation 01 (coordinator QA findings): the player dies at ACTUAL zero
-# HP (a 0.0001 HP remainder is alive and healable); profile_context compiles
-# (explicit bool typing); added positive / negative controls in heal,
-# immunity, scale, profiles, medkit and oasis; minima = full counts.
+# Boundary rules: the player dies at ACTUAL zero HP (a 0.0001 HP remainder is
+# alive and healable); profile_context compiles (explicit bool typing);
+# positive / negative controls in heal, immunity, scale, profiles, medkit and
+# oasis; minima = full counts.
 #   medkit     MedkitDropModel: one roll per token (bounded ring), 8 per area,
 #              8 areas, refusals counted, nearest erase-first, radius /
 #              vertical tolerance, area isolation, close; the controller's own
@@ -75,13 +75,13 @@ const RUN_RULES := "res://data/run/standard_run_rules.tres"
 const OASIS_RULES := "res://data/run/standard_oasis_reward_rules.tres"
 const PERSISTED := ["user://input_settings.cfg", "user://locale_settings.cfg", "user://audio_settings.cfg",
 	"user://profiles/local/profile.json"]
-# Continuation 01: every minimum equals the section's FULL, unconditional
-# check count (raised from 40 / 12 / 10 / 14 / 60 / 40 / 26 / 14 / 14; never
-# lowered), so an aborted section can never pass short. Expected summary:
+# Full-count minima: every minimum equals the section's FULL, unconditional
+# check count (never lowered), so an aborted section can never pass short.
+# Expected summary:
 # "HEALTH DAMAGE CORE checks=250 failures=0 sections=9/9" (249 + teardown).
 const SECTION_MINIMUMS := {"vitality": 44, "heal": 14, "immunity": 11, "snapshot": 19, "scale": 63, "profiles": 42,
 	"medkit": 27, "oasis": 15, "texts": 14}
-# THE PARITY TABLE (reports/Changed-Contracts-DE.md, "Paritaetsbeweis"): every
+# THE PARITY TABLE (docs/ARCHITECTURE.md "Enemy health unit x100"): every
 # legacy enemy health in points (OLD) and its required NEW value (OLD x 100).
 const ENEMY_HEALTH_OLD := {
 	"res://data/enemies/walker.tres": 1, "res://data/enemies/runner.tres": 1, "res://data/enemies/jackal.tres": 2,
@@ -92,7 +92,7 @@ const ENEMY_HEALTH_OLD := {
 }
 const WEAPON_DAMAGE_OLD := {"res://data/weapons/pistol.tres": 1.0, "res://data/weapons/saber.tres": 2.0,
 	"res://data/weapons/shotgun.tres": 5.0}
-# The user-approved hostile profiles (Task section 3 + coordinator detail).
+# The user-approved hostile profiles (per attack key: hp_damage, infects).
 const MELEE_PROFILES := {
 	"res://data/enemies/walker.tres": [&"walker_melee", 15.0, true],
 	"res://data/enemies/runner.tres": [&"runner_double_claw", 12.0, true],
@@ -358,7 +358,7 @@ func _test_heal() -> void:
 	for step in range(200):
 		regen.advance(0.5)
 	check(near(regen.hp, 40.0), "no passive regeneration over 100 s of play")
-	# Continuation 01: non-finite / oversized heals, the full-health tolerance
+	# Boundary controls: non-finite / oversized heals, the full-health tolerance
 	# and a tiny positive remainder (alive at actual > 0 HP) can be healed.
 	var bounded := fresh()
 	bounded.hp = 50.0
@@ -417,7 +417,7 @@ func _test_immunity() -> void:
 	timeline.apply_player_hit(10.0, false)
 	timeline.advance(0.5)
 	check(near(timeline.immunity_remaining, 1.5) and near(timeline.hp, 90.0), "the immunity counts down with play time only")
-	# Continuation 01: the bookkeeping of refused hits and the no-op profile.
+	# Boundary controls: the bookkeeping of refused hits and the no-op profile.
 	var taken := timeline.hits_taken
 	var ignored := timeline.hits_ignored
 	check(timeline.apply_player_hit(25.0, false) == RunState.HIT_IMMUNE and timeline.hits_taken == taken
@@ -560,7 +560,7 @@ func _test_scale() -> void:
 	check(near((MeleeAttack.new().sanitized() as Resource).get("hp_damage"), 0.0)
 		and near(float(((load("res://data/enemies/tank.tres") as EnemyDefinition).melee_attack.call("sanitized") as Resource).get("hp_damage")), 30.0),
 		"the hostile profiles are player HP (Tank 30), never multiplied by the enemy unit")
-	# Continuation 01: the remaining migrated defaults, more golden kill rows
+	# Boundary controls: the remaining migrated defaults, more golden kill rows
 	# and a negative control proving the parity rows detect a wrong scale.
 	check(near(HealthScale.DEATH_EPSILON, death_epsilon), "HealthScale.DEATH_EPSILON and Enemy.DEATH_EPSILON are the same 0.1")
 	var enemy_script := load(ENEMY_SCRIPT) as GDScript
@@ -698,7 +698,7 @@ func _test_profiles() -> void:
 	check(unconfigured != null and not unconfigured.affects_player(), "an unconfigured spit module launches a harmless ball")
 	var foreign: AttackContext = pool_script.call(&"profile_context", holder, Resource.new())
 	check(foreign != null and not foreign.affects_player() and not foreign.infects, "a spec without profile fields invents nothing")
-	# Continuation 01: the strict bool validation of profile_context (custom
+	# Boundary controls: the strict bool validation of profile_context (custom
 	# module fields arrive as Variant). Positive control: the Walker's real
 	# Flesh Throw module freezes its own profile through the same path.
 	var flesh_launch: AttackContext = pool_script.call(&"profile_context", holder, flesh)
@@ -800,7 +800,7 @@ func _test_medkit() -> void:
 		"the percent bound is inclusive (100 always, 0 never)")
 	check(MedkitArt.is_well_formed() and MedkitArt.red_pixels() >= 7 and MedkitArt.opaque_pixels() > 60
 		and MedkitArt.world_size().x > 0.4, "the procedural bandage kit art is well formed (red cross, readable size)")
-	# Continuation 01: shipped numbers, ledger edge cases and the controller's
+	# Boundary controls: shipped numbers, ledger edge cases and the controller's
 	# roll admission (no RNG draw for refused rolls).
 	var shipped_rules := (load(RUN_RULES) as RunRules).sanitized()
 	check(near(shipped_rules.player_max_hp, 100.0) and near(shipped_rules.medkit_heal_hp, 25.0)
@@ -900,7 +900,7 @@ func _test_oasis() -> void:
 	lost.hp = 5.0
 	lost.apply_player_hit(10.0, false)
 	check(not model.is_available(&"mend_wounds", lost, blessings, _context()), "a lost run is never offered a heal")
-	# Continuation 01: a small wound heals only what is missing (min(25, 10)).
+	# Boundary controls: a small wound heals only what is missing (min(25, 10)).
 	var scratched := fresh()
 	scratched.apply_player_hit(10.0, false)
 	var small := OasisRewardModel.new(only, 13)

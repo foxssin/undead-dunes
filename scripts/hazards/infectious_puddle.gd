@@ -14,7 +14,7 @@ extends Node3D
 # node itself never damages anything; it only:
 #   - shows its warning, active and fading looks;
 #   - answers contains_point() (a horizontal circle test), can_infect() (the
-#     live-field gate) and current_player_attack() (Step 7: its frozen
+#     live-field gate) and current_player_attack() (player health: its frozen
 #     hp_damage / infects profile, null while harmless);
 #   - ages when the field calls advance(delta) and reports phase changes.
 #
@@ -44,7 +44,7 @@ const EVENT_DONE := &"done"
 const EVICT_FADE_SECONDS := 0.25
 const BUBBLE_COUNT := 4
 
-# SHAPED HAZARDS (Gravebound Pursuer package): an optional HazardShape
+# SHAPED HAZARDS (Gravebound Pursuer pieces): an optional HazardShape
 # (scripts/hazards/hazard_shape.gd) replaces the circle. contains_point() and
 # the drawn fill/rim then come from that ONE model (marked area == hurt area),
 # and the shape's extra_warning is added to this node's own warning (staggered
@@ -53,7 +53,7 @@ const MAX_SPIKES := 10
 # Share of a QUAKE piece's own warning after which its slabs tremble.
 const QUAKE_TREMOR_FROM := 0.6
 const SharedGeometry := preload("res://scripts/presentation/shared_geometry.gd")
-# Shared planar circle test of contains_point() (package 4a).
+# Shared planar circle test of contains_point() (combat lifecycle primitive).
 const EffectQueries := preload("res://scripts/combat/effect_queries.gd")
 # PIXEL-ART HAZARDS (presentation only): circle hazards whose id has a style in
 # HazardPixelArt.STYLE_BY_ID (boss_slam, boss_pulse, infectious_puddle) get one
@@ -62,22 +62,22 @@ const EffectQueries := preload("res://scripts/combat/effect_queries.gd")
 # eviction and caps are untouched. Every other id keeps the code below as is.
 const PixelArt := preload("res://scripts/hazards/hazard_pixel_art.gd")
 const PixelView := preload("res://scripts/hazards/hazard_pixel_view.gd")
-# GRAVE QUAKE PIXEL VIEW (Paket E2, presentation only, narrowly opt-in): a
+# GRAVE QUAKE PIXEL VIEW (Abomination pixel effects, presentation only, narrowly opt-in): a
 # SHAPED hazard whose id is abomination_quake AND whose shape is an ARC with
 # Style.QUAKE (AbominationQuakeView.applies_to) gets one AbominationQuakeView
 # child instead of the smooth fill/rim/slab meshes below, driven from
 # _update_visual() with this node's own phase clock. The HazardShape model,
 # contains_point(), phases, eviction, caps and cues are untouched; every other
 # shaped hazard (PLAIN, foreign ids; the Pursuer's exact pairs get their own
-# PursuerHazardView, Paket E4 below) keeps _build_shaped_visual().
+# PursuerHazardView, see below) keeps _build_shaped_visual().
 const QuakeView := preload("res://scripts/presentation/abomination_quake_view.gd")
-# WEEPING POOL PIXEL VIEW (Paket E3, presentation only, narrowly opt-in): a
+# WEEPING POOL PIXEL VIEW (Saint pixel effects, presentation only, narrowly opt-in): a
 # CIRCLE hazard (no shape) whose id is saint_pool (SaintPoolView.applies_to)
 # gets one SaintPoolView child instead of the smooth disc/ring/bubbles, driven
 # from _update_visual() with this node's own phase clock. contains_point(),
 # phases, eviction, caps and cues are untouched; every other id is unchanged.
 const SaintPoolView := preload("res://scripts/presentation/saint_pool_view.gd")
-# GRAVEBOUND PURSUER PIXEL VIEW (Paket E4, presentation only, narrowly
+# GRAVEBOUND PURSUER PIXEL VIEW (Pursuer pixel effects, presentation only, narrowly
 # opt-in): ONLY the exact pairs pursuer_cleave + SECTOR + BLADE,
 # pursuer_furrow + LANE + BONES and pursuer_ring + ARC + BONES
 # (PursuerHazardView.applies_to) get one PursuerHazardView child instead of
@@ -86,9 +86,9 @@ const SaintPoolView := preload("res://scripts/presentation/saint_pool_view.gd")
 # phases, eviction, caps and cues are untouched; every other id / kind /
 # style keeps _build_shaped_visual() or its own view.
 const PursuerView := preload("res://scripts/presentation/pursuer_hazard_view.gd")
-# PLAYER HIT PROFILE (Step 7; see current_player_attack).
+# PLAYER HIT PROFILE (player health; see current_player_attack).
 const AttackContextScript := preload("res://scripts/combat/attack_context.gd")
-# ESCALATED SLAM ORBIT (Step 10 Phase 2, docs/ARCHITECTURE.md "Escalated slam
+# ESCALATED SLAM ORBIT (escalation Phase 2, docs/ARCHITECTURE.md "Escalated slam
 # orbit"; opt-in per node, null for every other hazard). The HazardField
 # attaches a frozen HazardOrbit (scripts/hazards/hazard_orbit.gd) right after
 # creating one of the six OUTER boss_pulse columns of an ESCALATED Abomination
@@ -133,7 +133,7 @@ var _saint_pool_view: SaintPoolView = null
 var _pursuer_view: PursuerView = null
 # The frozen PLAYER HIT PROFILE of this field (set in configure()).
 var _attack: AttackContextScript = null
-# ENEMY EFFECT (Step 9, docs/ARCHITECTURE.md "Enemy interactions"): the frozen
+# ENEMY EFFECT (docs/ARCHITECTURE.md "Enemy interactions"): the frozen
 # EnemyEffectContext of an OPTED-IN piece (Bloated death poison, selected boss
 # ground attacks), attached by HazardField right after creation; null for
 # every other hazard. This node NEVER damages enemies itself and never reads
@@ -160,7 +160,7 @@ func configure(source: HazardDefinition, order: int, hazard_shape: HazardShape =
 	# Call before add_child(). Always works on a sanitized copy.
 	definition = (source if source != null else HazardDefinition.new()).sanitized()
 	spawn_order = order
-	# PLAYER HIT PROFILE (Step 7): frozen ONCE, now, from the sanitized copy
+	# PLAYER HIT PROFILE (player health): frozen ONCE, now, from the sanitized copy
 	# (an ENVIRONMENT attack owned by this node; a harmless definition keeps a
 	# no-op profile that the judge refuses).
 	_attack = AttackContextScript.new(AttackContextScript.TEAM_ENVIRONMENT, get_instance_id(), 0, 0,
@@ -201,7 +201,7 @@ func can_infect() -> bool:
 
 
 func current_player_attack() -> AttackContextScript:
-	# PLAYER HIT JUDGE question (Step 7): the frozen profile while the field is
+	# PLAYER HIT JUDGE question (player health): the frozen profile while the field is
 	# ACTIVE and the profile does something, else null (harmless). No ledger:
 	# the global immunity alone spaces repeated hits of a field.
 	if not can_infect() or _attack == null or not _attack.affects_player():

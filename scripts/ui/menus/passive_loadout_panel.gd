@@ -1,8 +1,8 @@
 extends VBoxContainer
 
 # ---------------------------------------------------------------------------
-# PassiveLoadoutPanel: the passive equipment slots of ONE character (package
-# 3a, docs/PASSIVES.md). Used by the Loadout dialog (M / west face button,
+# PassiveLoadoutPanel: the passive equipment slots of ONE character
+# (docs/ARCHITECTURE.md "Passives"). Used by the Loadout dialog (M / west face button,
 # right column) and by the Skill Tree dialog's "Passive Loadout" page (each
 # owns its own instance; both read the same profile). Presentation and
 # input only: every change goes through GameProgress.equip_passive (gates:
@@ -154,7 +154,7 @@ func hint_text() -> String:
 	var owned: Array = view.get("owned", [])
 	if not owned.is_empty():
 		parts.append(LocText.translate("Press a slot to change it. Empty slots are allowed; a passive works on its own and needs no button."))
-	# Every passive not owned yet names where it is bought (package 3b: more
+	# Every passive not owned yet names where it is bought (more
 	# than one passive exists, so an owned one never hides the others).
 	for raw: Variant in view.get("known", []):
 		var known: Dictionary = raw

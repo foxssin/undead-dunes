@@ -1,7 +1,7 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# SAINT PIXEL AUDIO (Paket E3): the eight re-layered Thirsting Saint cues
+# SAINT PIXEL AUDIO (Saint pixel-art pass): the eight re-layered Thirsting Saint cues
 # (saint_warning, saint_emerge, saint_burrow, saint_reflection,
 # saint_lunge_tell, saint_lunge, saint_pools_tell, saint_pool_burst), their
 # real routing through REAL Saint transitions and the real HazardField, the
@@ -35,8 +35,8 @@ extends SceneTree
 #            encounter mixes through an offline copy of GameAudio's group
 #            interval / voice rules (raw peak and any applied gain reported).
 #            OFFLINE LIMITS: no pitch jitter, no global pool, no bus limiter.
-#            Nobody has listened to these files in this package; numbers are
-#            not a listening approval.
+#            The exported files still need a human listening review; numbers
+#            are not a listening approval.
 #
 #   <godot_console.exe> --headless --path . --audio-driver Dummy --max-fps 60 \
 #       --script res://tests/audio/saint_pixel_audio.gd -- --out=<absolute folder OUTSIDE the project>
@@ -68,7 +68,7 @@ const FIRST_MS_PEAK := 0.3
 const OUTPUT_CEILING := 0.891
 const ONE_SHOTS: Array[StringName] = [&"saint_warning", &"saint_emerge", &"saint_burrow", &"saint_reflection",
 	&"saint_lunge_tell", &"saint_lunge", &"saint_pools_tell", &"saint_pool_burst"]
-# The playback fields these cues had BEFORE Paket E3 (only their layers changed).
+# The playback fields these cues had BEFORE the pixel-art re-layering (only their layers changed).
 const KEPT_FIELDS := {
 	&"saint_warning": {"volume_db": -9.0, "group": &"boss_alert", "max_voices": 1, "min_interval": 1.0, "steal": false,
 		"priority": 2, "gameplay": true},
@@ -87,7 +87,7 @@ const KEPT_FIELDS := {
 	&"saint_pool_burst": {"volume_db": -11.0, "pitch_jitter": 0.05, "group": &"boss_pulse", "max_voices": 1, "min_interval": 0.15,
 		"steal": false, "priority": 1, "gameplay": true},
 }
-# saint_hit / saint_death exactly as shipped before Paket E3 (byte-equivalent).
+# saint_hit / saint_death exactly as shipped before the pixel-art re-layering (byte-equivalent).
 const UNTOUCHED := {
 	&"saint_hit": {
 		"volume_db": -14.0, "pitch_jitter": 0.1, "group": &"boss_hit", "max_voices": 1, "min_interval": 0.09,

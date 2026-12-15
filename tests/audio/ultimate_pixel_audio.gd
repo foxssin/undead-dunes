@@ -1,7 +1,7 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# ULTIMATE PIXEL AUDIO (Paket F): the Ultimate cues after the pixel pass, their
+# ULTIMATE PIXEL AUDIO: the Ultimate cues after the pixel-art pass, their
 # REAL routing through real arenas (real activations, triggers, swings and
 # dashes), the real 16-voice pool and offline exports.
 #
@@ -10,7 +10,7 @@ extends SceneTree
 #            ultimate_sun_lance / ultimate_gravity_core / ultimate_crossfire /
 #            ultimate_last_harvest changed (1..8 pulse / triangle / noise
 #            layers); the other six ultimate_* cues are byte-equivalent
-#            dictionaries; no Paket F candidate id exists
+#            dictionaries; no pixel-pass candidate id exists
 #   pcm      every ultimate_* cue: deterministic render, exact frame count,
 #            finite, non-silent, peak <= SFX_PEAK (normalized to exactly
 #            SFX_PEAK BEFORE the synth's 2 ms edge fades, which may lower the
@@ -40,8 +40,8 @@ extends SceneTree
 #            OFFLINE vs REAL: the mixes model fixed pitches (linear resampling)
 #            but no pitch jitter, no global pool, no bus limiter and no music;
 #            the arena / pool sections run the REAL GameAudio (dummy driver:
-#            real admission and timing, no audible capture). Nobody has
-#            listened to these files in this package; numbers are not a
+#            real admission and timing, no audible capture). The exported
+#            files still need a human listening review; numbers are not a
 #            listening approval.
 #
 #   <godot_console.exe> --headless --path . --audio-driver Dummy --max-fps 60 \
@@ -84,7 +84,7 @@ const ONE_SHOTS: Array[StringName] = [&"ultimate_ready", &"ultimate_sun_lance", 
 	&"ultimate_last_harvest"]
 const RETUNED: Array[StringName] = [&"ultimate_sun_lance", &"ultimate_gravity_core", &"ultimate_crossfire", &"ultimate_last_harvest"]
 const REJECTED_IDS: Array[StringName] = [&"ultimate_sun_barrage", &"ultimate_crossfire_volley", &"ultimate_titan_swing"]
-# Every playback field of the ten cues (Paket F changed only four layer lists).
+# Every playback field of the ten cues (the pixel-art pass changed only four layer lists).
 const KEPT_FIELDS := {
 	&"ultimate_ready": {"volume_db": -13.0, "group": &"ultimate_ready", "max_voices": 1, "min_interval": 0.5, "steal": false,
 		"priority": 2, "gameplay": true},
@@ -107,7 +107,7 @@ const KEPT_FIELDS := {
 	&"ultimate_last_harvest": {"volume_db": -9.0, "pitch_jitter": 0.02, "group": &"ultimate_cast", "max_voices": 1,
 		"min_interval": 0.12, "steal": true, "priority": 1, "gameplay": true},
 }
-# The six ultimate_* cues Paket F did NOT touch, layer for layer.
+# The six ultimate_* cues the pixel-art pass did NOT touch, layer for layer.
 const UNTOUCHED_LAYERS := {
 	&"ultimate_ready": [
 		{"wave": "triangle", "note": 79, "len": 0.12, "vol": 0.45, "attack": 0.01, "release": 0.06},
@@ -458,8 +458,8 @@ func _test_arena() -> void:
 	check(played(&"gun_shot") == after_sun and not Fixture.controller_of(sun).is_busy(), "Sun Lance: nothing sounds after the window (no sustain to stop)")
 	# CROSSFIRE: the normal shotgun report per trigger, nothing per layer / hit.
 	var cross: Node = await _arena(Catalog.CROSSFIRE, 5802)
-	# G REVISION 1 staging only (sound unchanged): an aimed TANK and four
-	# walkers ON its impact cluster's lines (the clusters replace the ladder).
+	# Crossfire impact-cluster staging only (sound unchanged): an aimed TANK
+	# and four walkers ON its impact cluster's lines.
 	var cross_aimed := Fixture.spawn(cross, TANK, Vector3(8.0, 0.0, 0.0), 300.0)
 	var cross_crowd := Fixture.cluster_crowd(8.0 - float(cross_aimed.call("get_body_radius")))
 	for index: int in [0, 5, 8, 10]:

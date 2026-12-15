@@ -1,11 +1,11 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# BASE STATS VISUAL (Step 8, docs/ARCHITECTURE.md "Character base stats"):
+# BASE STATS VISUAL (docs/ARCHITECTURE.md "Character base stats"):
 # REAL rendered captures of the character stat previews in the REAL Character
 # Selection and the REAL Skill Tree for all three characters, EN / DE / PL,
 # 640x480 / 1280x720 / 1920x1080, keyboard plus Xbox and PlayStation prompt
-# modes. NOT RUN by the author (no engine access). Run it once per renderer:
+# modes. Run it once per renderer:
 #
 #   <godot.exe> --path . --audio-driver Dummy --rendering-method forward_plus \
 #       --script res://tests/visual/base_stats_visual.gd -- --out=<folder>/forward

@@ -2,8 +2,8 @@ extends RefCounted
 
 # ---------------------------------------------------------------------------
 # SkillTreeStyle: the shared pixel look of the Skill Tree dialog, its
-# purchase dialog and the passive loadout panel (package 3a,
-# docs/SKILL_TREES.md "Look"). Presentation only; preloaded (no global class).
+# purchase dialog and the passive loadout panel
+# (docs/ARCHITECTURE.md "Skill trees", look). Presentation only; preloaded (no global class).
 #
 #   palette   dark charcoal / brown panels, sand text, bronze pixel borders,
 #             ONE restrained accent per character (Reaper teal)

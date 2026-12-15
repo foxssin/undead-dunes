@@ -58,7 +58,7 @@ func show_result(victory: bool, elapsed: float, kills: int, details: Dictionary 
 	# details (optional so older callers keep working):
 	#   "level" character level reached, "cures_used" cures consumed,
 	#   "infected" still infected at the end, "cause" &"health" when the
-	#   player's HP reached zero (Step 7), &"infection" when the countdown ran
+	#   player's HP reached zero (player health), &"infection" when the countdown ran
 	#   out or &"hit" when an infecting hit's penalty emptied it. The legacy
 	#   texts of &"infection" / &"hit" / a missing cause are unchanged.
 	_result = {"victory": victory, "elapsed": elapsed, "kills": kills, "details": details.duplicate()}
@@ -103,7 +103,7 @@ func _render() -> void:
 		else:
 			message.text = LocText.translate("You survived the dunes!")
 	elif cause == &"health":
-		# Step 7: the HEALTH reached zero. Its own sentence: an HP death is
+		# Player health: the HEALTH reached zero. Its own sentence: an HP death is
 		# never reported as an infection death (and vice versa).
 		message.text = LocText.translate("Your health ran out. The dunes claimed you. Try again?")
 	elif cause == &"hit":
@@ -150,7 +150,7 @@ static func economy_lines(value: Variant) -> PackedStringArray:
 	lines.append(LocText.tr_format("{character} Skill Points earned: +{points} (total {total})",
 		{"character": LocText.translate(String(economy.get("character_name", ""))),
 			"points": int(economy.get("points", 0)), "total": int(economy.get("points_total", 0))}))
-	# Package 2b: the opened Cistern chest's share of the amounts above (only
+	# Shared progression: the opened Cistern chest's share of the amounts above (only
 	# when it was actually paid; refused claims show nothing).
 	var trial_coins := int(economy.get("trial_coins", 0))
 	var trial_points := int(economy.get("trial_points", 0))

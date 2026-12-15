@@ -12,7 +12,7 @@ extends SceneTree
 #                                   (charges + the replacement line)
 #   cards-b-<locale>-<size>[-pad]   Offering (cost), Steady Pulse and Resonant
 #                                   Water refreshing a running Resonance
-#   cards-c-<locale>-<size>[-pad]   (Fix08) a WOUNDED run: Mend Wounds, Drink
+#   cards-c-<locale>-<size>[-pad]   (Mend Wounds heal card) a WOUNDED run: Mend Wounds, Drink
 #                                   Deeply and Scavenge Supplies. 100 HP, Cures
 #                                   and immunity cleared, one accepted 40 HP
 #                                   infecting hit -> 60 / 100 HP, infected, no
@@ -34,7 +34,7 @@ extends SceneTree
 # real offer holding all three ids, the model's frozen 25 HP heal, the REAL
 # Mend ChoiceCard (found by its option id) showing the exact heal line and the
 # condition line, and a Drink card that cleanses and shows no heal line.
-# Fix09: SET_C refreshes the real HUD after its model hit and checks that the
+# Background HUD consistency: SET_C refreshes the real HUD after its model hit and checks that the
 # background HUD shows the same localized Health 60 / 100 and the infection.
 #
 #   <godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/oasis_pool_visual.gd [-- --out=<folder>]
@@ -49,14 +49,14 @@ const OUTPUT := "oasis_pool_visual"
 const SIZES := [Vector2i(1280, 720), Vector2i(1920, 1080), Vector2i(640, 480)]
 const LIMIT := Vector2(1280, 720)
 const PAD := 4
-# Step 7 (reports/Changed-Contracts-DE.md, "Oasenkatalog"): mend_wounds is part
+# Oasis catalogue (player health and damage, docs/ARCHITECTURE.md "Medkits"): mend_wounds is part
 # of the pool now; listed so a test-only pool zeroes it like every other id.
 const ALL_IDS: Array[StringName] = [&"drink", &"supplies", &"fresh_insight", &"resonant_water",
 	&"cleansing_spring", &"offering", &"swift_sands", &"suns_fury", &"desert_hunter", &"steady_pulse",
 	&"oasis_ward", &"buried_talisman", &"mend_wounds"]
 const SET_A := {&"supplies": 100.0, &"cleansing_spring": 100.0, &"oasis_ward": 100.0}
 const SET_B := {&"offering": 100.0, &"steady_pulse": 100.0, &"resonant_water": 100.0}
-# Fix08 (reports/Changed-Contracts-DE.md, "Fix08"): the heal card on a wounded run.
+# Mend Wounds: the heal card on a wounded run.
 const SET_C := {&"mend_wounds": 100.0, &"drink": 100.0, &"supplies": 100.0}
 const SET_C_HIT_HP := 40.0
 # The production HUD/card amount formatter (whole numbers without decimals).
@@ -110,7 +110,7 @@ func run() -> void:
 			await _cards("a", SET_A, locale, suffix, "")
 			await _cards("b", SET_B, locale, suffix, "")
 			if locale != "en_XA":
-				# Fix08: the wounded heal card set, en/de/pl at every size.
+				# Mend Wounds: the wounded heal card set, en/de/pl at every size.
 				await _cards("c", SET_C, locale, suffix, "")
 				await _hud(locale, suffix)
 	set_window(Vector2i(1280, 720))
@@ -120,7 +120,7 @@ func run() -> void:
 		for locale in ["en", "de", "pl"]:
 			gl.set_locale_now(locale)
 			await _cards("a", SET_A, locale, "1280x720", "-" + String(family))
-			# Fix08: the wounded heal card set with the pad prompts as well.
+			# Mend Wounds: the wounded heal card set with the pad prompts as well.
 			await _cards("c", SET_C, locale, "1280x720", "-" + String(family))
 	gi.set_prompt_family(&"auto")
 	gi._on_keyboard_mouse_activity()
@@ -163,7 +163,7 @@ func pool_rules(weights: Dictionary) -> OasisRewardRules:
 	rules.supplies_xp_fraction = shipped.supplies_xp_fraction
 	rules.supplies_min_xp = shipped.supplies_min_xp
 	rules.drink_immunity_seconds = shipped.drink_immunity_seconds
-	# Fix08: the shipped Mend Wounds heal (SET_C); no effect on SET_A/SET_B,
+	# Mend Wounds: the shipped heal (SET_C); no effect on SET_A/SET_B,
 	# where its weight is 0.
 	rules.mend_hp = shipped.mend_hp
 	var blessings: Array[BlessingDefinition] = shipped.blessings.duplicate()
@@ -227,13 +227,13 @@ func _cards(set_name: String, weights: Dictionary, locale: String, suffix: Strin
 		arena.oasis.blessings.consume_ward_charge()
 	var label := "cards-%s-%s-%s%s" % [set_name, locale, suffix, pad_suffix]
 	if set_name == "c":
-		# Fix08 WOUNDED fixture: Cures and immunity cleared FIRST, then ONE real
+		# Mend Wounds WOUNDED fixture: Cures and immunity cleared FIRST, then ONE real
 		# accepted 40 HP infecting hit through the model: 100 -> 60 HP, infected
 		# (no Cure stops it). Immunity is restored afterwards, as in new_arena.
 		state.cures = 0
 		state.immunity_remaining = 0.0
 		var outcome: StringName = state.apply_player_hit(SET_C_HIT_HP, true)
-		# Fix09 STAGING: this direct model call bypasses the runtime combat path
+		# Background HUD STAGING: this direct model call bypasses the runtime combat path
 		# (hit_accepted -> arena HUD refresh), so the paused fixture's background
 		# HUD still showed 100 / 100 and no infection. Refresh the REAL HUD once
 		# through the production arena.refresh_hud() (no label edits), with the
@@ -281,7 +281,7 @@ func _cards(set_name: String, weights: Dictionary, locale: String, suffix: Strin
 
 
 func _check_mend_cards(arena: Node, menu: Control, state: RunState, label: String, locale: String) -> void:
-	# Fix08 SET_C: everything below is read from the REAL offer the
+	# Mend Wounds SET_C: everything below is read from the REAL offer the
 	# OasisController drew (OasisRewardModel) and the REAL OasisRewardMenu
 	# ChoiceCards it rendered; no text is mocked. Cards are found by option id.
 	var rewards: OasisRewardModel = arena.oasis.rewards
@@ -344,7 +344,7 @@ func _check_mend_cards(arena: Node, menu: Control, state: RunState, label: Strin
 
 
 func _check_wounded_hud(arena: Node, state: RunState, label: String, locale: String) -> void:
-	# Fix09 SET_C staging: the background HUD in the capture must match the
+	# Background HUD SET_C staging: the background HUD in the capture must match the
 	# same wounded / infected RunState as the Mend card (60 -> 85 of 100). Read
 	# from the REAL RunHud right before the capture; the expected health line is
 	# rendered through the same catalog and amount formatter as the HUD.

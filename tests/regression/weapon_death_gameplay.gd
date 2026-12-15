@@ -1,7 +1,7 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# WEAPON DEATH GAMEPLAY (Step 11, docs/ARCHITECTURE.md "Weapon-dependent death
+# WEAPON DEATH GAMEPLAY (docs/ARCHITECTURE.md "Weapon-dependent death
 # presentation"): the weapon-dependent Walker deaths THROUGH the real game:
 # real composed arenas, real SpawnDirector spawns (reward provenance stamps,
 # track_enemy binding), the real Player trigger / bullet physics / scythe
@@ -34,14 +34,14 @@ extends SceneTree
 #                frozen point; a freed substitute shooter's bullet; a freed
 #                victim; a nested lethal hit on another Walker inside the
 #                callback
-#   boundary     (Fix01 F1) a real Walker in its NATURAL melee windup killed by
+#   boundary     (cancellation boundary) a real Walker in its NATURAL melee windup killed by
 #                a real pistol bullet: inside the death's own cancellation
 #                (the real warning sprite's visibility_changed, before
 #                _on_death and `defeated`) the record is ALREADY admitted; a
 #                clear there removes it for good; an elite flip there neither
 #                removes a normal Walker's effect nor adds one to an elite;
 #                one kill / proc claim each; every listener disconnected
-#   credit       Step 9 unchanged: assist / causal / pure-enemy poison kills of
+#   credit       enemy-interaction routes unchanged: assist / causal / pure-enemy poison kills of
 #                Walkers keep their routes and counters and fall back
 #   scope        every out-of-scope family (Runner, Tank, Bloated, Scarab,
 #                Jackal, Vulture, Scorpion, elite Walker, cure-carrier Walker,
@@ -61,13 +61,13 @@ extends SceneTree
 #
 # Each section prints "SECTION <name> checks=N"; below its minimum it fails as
 # "FAIL: SECTION INCOMPLETE". Every minimum equals the section's full,
-# unconditional check count (Author: NOT RUN; counted from the code; the
+# unconditional check count (counted from the code; the
 # sections sum to 150, plus the one teardown check = 151).
 # Summary: "WEAPON DEATH GAMEPLAY checks=N failures=M sections=K/11"; exit 1
 # on any failure or incomplete section. Four debug persistence leases; the
 # real settings / profile files are compared by SHA-256 at the end.
 # Polling predicates (until / until_dead) capture instance IDs, never a node
-# the real engine may free meanwhile (Fix01 F2: no freed lambda capture).
+# the real engine may free meanwhile (no freed lambda capture).
 # Run: <godot_console.exe> --headless --path . --audio-driver Dummy \
 #        --fixed-fps 60 --script res://tests/regression/weapon_death_gameplay.gd
 # ---------------------------------------------------------------------------
@@ -110,7 +110,7 @@ const LETHAL := 1.0e7
 const STEP := 1.0 / 60.0
 # The melee clock's WINDUP phase (scripts/enemies/ai/attack_phase.gd).
 const P_WINDUP := 1
-# Fix01 F1 cancellation-boundary listener modes (see _test_boundary).
+# Cancellation-boundary listener modes (see _test_boundary).
 const BOUNDARY_OBSERVE := 0
 const BOUNDARY_CLEAR := 1
 const BOUNDARY_PROMOTE := 2
@@ -282,7 +282,7 @@ func alive(enemy: Variant) -> bool:
 
 func alive_id(enemy_id: int) -> bool:
 	# alive() through an instance ID: a polling predicate holds only the id, so
-	# no closure ever owns a node the real engine frees meanwhile (Fix01 F2).
+	# no closure ever owns a node the real engine frees meanwhile (no freed lambda capture).
 	var node: Object = instance_from_id(enemy_id) if enemy_id != 0 else null
 	return node != null and not bool(node.get("is_dead"))
 
@@ -335,7 +335,7 @@ func has_visual_id(enemy_id: int) -> bool:
 
 func until_visual(enemy: Node3D, max_steps: int) -> bool:
 	# Waits for a real (non-lethal) weapon hit to be recorded. Like until_dead,
-	# the predicate holds only the instance ID (Fix01 F2), so even an
+	# the predicate holds only the instance ID (no freed lambda capture), so even an
 	# unexpected kill + real free during the wait cannot error the closure.
 	var enemy_id := enemy.get_instance_id() if enemy != null else 0
 	return await until(func() -> bool: return has_visual_id(enemy_id), max_steps)
@@ -438,7 +438,7 @@ func _test_pistol() -> void:
 	check(shadow == null or not shadow.visible, "its ground shadow is hidden too")
 	check(int(arena.kill_count) == kills_before + 1 and int(arena.combat.death_procs_handled) == procs_before + 1
 		and int(arena.direct_weapon_kills) == direct_before + 1, "exactly one kill, one proc claim, one direct kill")
-	# Fix01 F2: the predicate holds the instance ID, never the node the real
+	# No freed lambda capture: the predicate holds the instance ID, never the node the real
 	# engine is about to free (no freed lambda capture); the free is the real one.
 	var walker_id := walker.get_instance_id()
 	var freed := await until(func() -> bool: return not is_instance_id_valid(walker_id), 12)
@@ -650,7 +650,7 @@ func _test_callbacks() -> void:
 		"one kill and one proc claim despite the replayed notice")
 	check(int(state["refused"]) == 2 and int(state["calls"]) == 2, "both corpse re-hits were refused (one replay)")
 	check(hero.get("weapon") == weapon, "the player's weapon is restored")
-	# A freed substitute shooter (the 4e staging): its REAL bullet still decides.
+	# A freed substitute shooter (as staged in combat_targeting_gameplay.gd): its REAL bullet still decides.
 	var victim := spawn(arena, WALKER, Vector3(4.0, 0.0, -5.0))
 	await physics(2)
 	var shooter := Node3D.new()
@@ -696,7 +696,7 @@ func _test_callbacks() -> void:
 
 
 # -------------------------------------------------------------- boundary --
-# Fix01 F1: the REAL reentrant cleanup boundary of a death. A real Walker in
+# Cancellation boundary: the REAL reentrant cleanup boundary of a death. A real Walker in
 # its NATURAL melee windup (its own bound AI and the run's EnemyMeleeService)
 # is killed by a real pistol bullet. The death's _cancel_melee releases the
 # slot and hides its REAL warning sprite, whose visibility_changed runs a
@@ -1035,7 +1035,7 @@ func _test_removal() -> void:
 	await until_visual(runaway, 30)
 	runaway.set("player", arena.player)
 	runaway.global_position += Vector3(400.0, 0.0, 0.0)
-	# Fix01 F2: resolved through the instance ID each step (the real distance
+	# No freed lambda capture: resolved through the instance ID each step (the real distance
 	# cleanup frees the body; the closure never owns it).
 	var runaway_id := runaway.get_instance_id()
 	var runaway_gone := func() -> bool:

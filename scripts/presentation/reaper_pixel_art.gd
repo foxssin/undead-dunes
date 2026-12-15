@@ -2,7 +2,7 @@ extends RefCounted
 
 # ---------------------------------------------------------------------------
 # ReaperPixelArt: the original, code-generated pixel art of the Desert
-# Reaper's normal attacks and skills (Paket D). No PNG, no package file: small
+# Reaper's normal attacks and skills (Reaper pixel effects). No PNG, no package file: small
 # palettes and hand-specified recipes (CureArt / GunslingerPixelArt /
 # ScattergunnerPixelArt pattern). Presentation only: nothing here is read by
 # contact, damage, timing, caps or audio routing. Names no autoload (tests may
@@ -14,8 +14,8 @@ extends RefCounted
 # still data/weapons/saber.tres). owns() is false for every other weapon and
 # for payloads built without a Player (tests, from_stats): those keep the
 # original MeleeSlash. A Titan Scythe swing is never drawn here either
-# (CombatController keeps its enlarged violet MeleeSlash; its own package
-# comes later). Sand Step dust follows the Player's weapon resource
+# (the run's Titan Scythe effect presents it through UltimatePixelFx, or
+# CombatController's enlarged MeleeSlash without it). Sand Step dust follows the Player's weapon resource
 # (owns_weapon), so another character's dash is never restyled.
 #
 # GROUND SECTOR (the swing; flat, 0.10 m cells like PixelShadows)

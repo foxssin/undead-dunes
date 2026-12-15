@@ -2,7 +2,7 @@ extends RefCounted
 
 # ---------------------------------------------------------------------------
 # ScattergunnerPixelArt: the original, code-generated pixel art of the
-# Scattergunner's attacks (Paket C2). No PNG, no package file: small palettes
+# Scattergunner's attacks (Scattergunner pixel effects). No PNG, no package file: small palettes
 # and hand-specified recipes (CureArt / HazardPixelArt / GunslingerPixelArt
 # pattern), rasterized ONCE per process into ONE shared, nearest-filtered
 # atlas plus one tiny ground texture. Presentation only: nothing here is read

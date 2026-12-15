@@ -4,10 +4,10 @@ extends Resource
 # ---------------------------------------------------------------------------
 # OasisRewardRules: tuning of the OASIS REWARD POOL.
 #
-# THE POOL (eleven independently selectable options since package 2b;
+# THE POOL (twelve independently selectable instant / blessing options;
 # stable option ids)
 # A finished drinking channel opens a paused modal with exactly three
-# DISTINCT, AVAILABLE options drawn from eleven (see OasisRewardModel):
+# DISTINCT, AVAILABLE options drawn from the pool (see OasisRewardModel):
 #   INSTANT (applied at the claim; never touch the blessing slot)
 #     drink             infected: heal (real recovery, immunity max(current,
 #                       drink_immunity_seconds)); healthy: +1 stored Cure if
@@ -17,7 +17,7 @@ extends Resource
 #                       FULL requirement of the current level)), frozen when
 #                       the offer is created
 #     fresh_insight     exactly one bonus level (RunState.grant_bonus_level);
-#                       shown as "Fresh Inspiration" (package 2b): it is an
+#                       shown as "Fresh Inspiration" (shared progression): it is an
 #                       ordinary level, never perception. Stable id unchanged
 #     resonant_water    the existing Resonance effect (7 m radius for shards,
 #                       usable Cures and other glands for
@@ -25,13 +25,13 @@ extends Resource
 #     cleansing_spring  heal an active infection (normal Cure immunity) AND
 #                       one physical Cure on the ground at the oasis
 #     offering          one stored Cure -> one bonus level
-#     mend_wounds       Step 7: +mend_hp (25) HEALTH, capped at the maximum.
+#     mend_wounds       player health: +mend_hp (25) HEALTH, capped at the maximum.
 #                       Offered only while the player is below full health;
 #                       never cures the infection, never touches Cures or
 #                       immunity. APPENDED to the instant options (the pool is
-#                       now twelve instant/blessing options plus the
-#                       retired id), so a full-health draw is unchanged
-#     (sharpened_sight  REMOVED in package 2b: Insight is the permanent
+#                       twelve instant/blessing options plus the
+#                       retired id), so a full-health draw equals the pool without it
+#     (sharpened_sight  REMOVED (shared progression): Insight is the permanent
 #                       shared node now. The id is listed in REMOVED_OPTIONS:
 #                       never in the pool, never drawn, a stale / legacy
 #                       claim for it is refused; a "sharpened_sight" weight
@@ -62,13 +62,13 @@ const OPTION_FRESH_INSIGHT := &"fresh_insight"
 const OPTION_RESONANT_WATER := &"resonant_water"
 const OPTION_CLEANSING_SPRING := &"cleansing_spring"
 const OPTION_OFFERING := &"offering"
-# Step 7 (see THE POOL): the HP heal card.
+# Player health (see THE POOL): the HP heal card.
 const OPTION_MEND_WOUNDS := &"mend_wounds"
-# Retired option id (package 2b): never part of the pool (see THE POOL).
+# Retired option id (shared progression): never part of the pool (see THE POOL).
 const OPTION_SHARPENED_SIGHT := &"sharpened_sight"
 const REMOVED_OPTIONS: Array[StringName] = [OPTION_SHARPENED_SIGHT]
-# Instant options in their stable draw order (Mend Wounds APPENDED, so the
-# order and weights of every older option are unchanged).
+# Instant options in their stable draw order (Mend Wounds APPENDED last, so the
+# order and weights of every other option are stable).
 const INSTANT_OPTIONS: Array[StringName] = [OPTION_DRINK, OPTION_SUPPLIES, OPTION_FRESH_INSIGHT,
 	OPTION_RESONANT_WATER, OPTION_CLEANSING_SPRING, OPTION_OFFERING, OPTION_MEND_WOUNDS]
 const RARE_OPTIONS: Array[StringName] = [OPTION_FRESH_INSIGHT, OPTION_CLEANSING_SPRING]
@@ -81,7 +81,7 @@ const MAX_WEIGHT := 10000.0
 @export_range(1, 1000) var supplies_min_xp: int = 1
 # DRINK DEEPLY: immunity after healing, as max(existing, this).
 @export_range(0.0, 6.0, 0.5) var drink_immunity_seconds: float = 4.0
-# MEND WOUNDS (Step 7): player HP restored by the card (user-approved 25).
+# MEND WOUNDS (player health): player HP restored by the card (user-approved 25).
 @export_range(1.0, 100.0) var mend_hp: float = 25.0
 # Relative draw weights per option id (see WEIGHTS).
 @export var option_weights: Dictionary = {}

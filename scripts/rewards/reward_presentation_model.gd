@@ -10,7 +10,7 @@ extends RefCounted
 # CHEST SUMMARY (chest_view): one card per benefit the payout ACTUALLY
 # produced, read from RewardChestController's `opened` outcome. Nothing is
 # selectable and nothing is invented:
-#   slot      RETIRED (package 2b): no chest grants a run Cure slot any more,
+#   slot      RETIRED (shared progression): no chest grants a run Cure slot,
 #             so no slot card is ever built (a legacy outcome flag is ignored)
 #   levels    "+1 Level" / "+{count} Levels" with the XP the level filled
 #   currency  "+{coins} Coins, +{points} Skill Points" with the amounts the
@@ -63,7 +63,7 @@ const TONE_WARN := &"warn"
 # Producers whose chest is a boss reward (RewardChestController sources).
 const BOSS_SOURCES: Array[StringName] = [&"scheduled_boss", &"hunter_boss", &"optional_boss", &"timed_finale"]
 
-# Stable art ids (RewardArtwork; see docs/REWARD-PRESENTATION-IMPLEMENTATION-REPORT.md).
+# Stable art ids (RewardArtwork, scripts/definitions/reward_artwork.gd; see README.md "Reward chests").
 const ART_CHEST_REWARD := &"chest.reward"
 const ART_CHEST_BOSS := &"chest.boss"
 const ART_CARD_LEVEL := &"card.level"
@@ -72,7 +72,7 @@ const ART_CARD_CURE_STORED := &"card.cure_stored"
 const ART_CARD_CURE_FULL := &"card.cure_full"
 const ART_CARD_CURE_SLOT := &"card.cure_slot"
 const ART_CARD_BLESSING := &"card.blessing"
-# Package 2b: the trial claim's currency card (an empty reserved art slot
+# Shared progression: the trial claim's currency card (an empty reserved art slot
 # until an artist assigns one, like every other card).
 const ART_CARD_CURRENCY := &"card.currency"
 
@@ -116,7 +116,7 @@ static func chest_entry(chest_id: int, epoch: int, payout_index: int) -> Diction
 
 static func chest_cards(outcome: Dictionary) -> Array[Dictionary]:
 	var cards: Array[Dictionary] = []
-	# CHANGED CONTRACT (package 2b): no slot card (see CHEST SUMMARY).
+	# Shared progression: no slot card (see CHEST SUMMARY).
 	var levels := int(outcome.get("levels", 0))
 	if levels > 0:
 		var lines: Array = []

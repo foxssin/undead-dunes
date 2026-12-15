@@ -114,10 +114,10 @@ func run() -> void:
 	gl.begin_debug_lease()
 	ga.debug_persistence_leases += 1
 	gp.begin_debug_lease()
-	# CHANGED CONTRACT (package 2b, docs/SHARED_PROGRESSION.md): rerolls are
+	# CHANGED CONTRACT (shared progression, docs/ARCHITECTURE.md "Shared progression"): rerolls are
 	# the shared node shared.rerolls; a fresh profile is locked. This suite
 	# keeps testing the three-reroll budget through an EXPLICIT owned fixture
-	# (the free retained right an imported pre-2b profile gets). Every budget,
+	# (the free retained right an imported pre-shared-progression profile gets). Every budget,
 	# RNG, stale and input assertion below is unchanged.
 	check(SharedFixture.own_legacy_rerolls(gp), "fixture: the leased profile owns the shared reroll node")
 	gi.reset_settings()
@@ -564,7 +564,7 @@ func _test_model_shipped_catalog() -> void:
 				full_ok = false
 	check(full.is_build_full() and full_ok, "a full build never rerolls into a sixth skill or Dune Sight")
 	check(not full.get_offer_candidates().has(INSIGHT_CARD), "Dune Sight is no unqualified candidate of a full build")
-	# Insight Rework: a QUALIFYING context may add Dune Sight to a full build
+	# Insight choice sources: a QUALIFYING context may add Dune Sight to a full build
 	# (no slot), while it never adds a sixth skill.
 	var qualifying := {"insight": true, "insight_rank": 0, "insight_max": 3, "serial": 1}
 	var with_insight := full.get_offer_candidates(qualifying)

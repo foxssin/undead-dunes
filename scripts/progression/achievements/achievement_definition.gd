@@ -32,7 +32,7 @@ extends Resource
 #                      by validate(), ProgressionRules, ProgressMetrics, the
 #                      profile or the platform mirror. Empty (null) is valid
 #                      for every achievement and keeps the frame EMPTY.
-#                      Assign it in the Inspector; see docs/META_PROGRESSION.md
+#                      Assign it in the Inspector; see README.md "Meta progression"
 #                      ("Achievement icons") for the art brief and mapping.
 # Resources are never modified at runtime.
 # ---------------------------------------------------------------------------

@@ -457,7 +457,7 @@ func shard_collection_radius(base_radius: float) -> float:
 
 
 func set_meta_shard_radius_multiplier(value: float) -> bool:
-	# PERMANENT SKILL TREE (package 2a, docs/SKILL_TREES.md): the run's FROZEN
+	# PERMANENT SKILL TREE (docs/ARCHITECTURE.md "Skill trees"): the run's FROZEN
 	# Mutation Shard collection radius total, set ONCE by the Arena at run
 	# start (1.0 = neutral). Not part of ownership, snapshots or offers.
 	if meta_radius_locked:
@@ -665,7 +665,7 @@ static func effect_lines(definition: MutationDefinition, lines: Array, tones: Ar
 		tones.append(TONE_GOOD if duration > 0.0 else TONE_BAD)
 	var penalty := definition.delta(&"hit_penalty_add")
 	if not is_zero_approx(penalty):
-		# Step 7 wording: only an INFECTING hit while already infected costs
+		# Player-health wording: only an INFECTING hit while already infected costs
 		# countdown seconds; a damage-only hit never does.
 		lines.append(LocText.msg("Infecting hits while infected cost {seconds}s more" if penalty > 0.0
 			else "Infecting hits while infected cost {seconds}s less", {"seconds": LocText.number(absf(penalty), 0, 1)}))
@@ -684,7 +684,7 @@ func _preview_lines(id: StringName, context: Dictionary, lines: Array, tones: Ar
 	var distance_rule := _any_distance(after_ids)
 	var distances: Array = ["near", "far"] if distance_rule else ["any"]
 	var radius_text := LocText.number(maxf(float(combine(after_ids, false)["near_radius"]), 0.0), 0, 1)
-	# TRUTHFUL PREVIEWS (coordinator item 3). Every unlabelled before -> after
+	# TRUTHFUL PREVIEWS (preview honesty rule). Every unlabelled before -> after
 	# row shows the ACTUAL CURRENT values of the two hypothetical sets in that
 	# scenario, composed by the live pipeline the context supplies:
 	#   "current_stats_for"     build WITH an active Desert Hunter (UpgradeState

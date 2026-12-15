@@ -2,7 +2,7 @@ extends Node3D
 
 # ---------------------------------------------------------------------------
 # ScattergunnerPixelFx: the run-owned, bounded presentation of the
-# Scattergunner's attacks (Paket C2). ONE instance per CombatController (its
+# Scattergunner's attacks (Scattergunner pixel effects). ONE instance per CombatController (its
 # child, like GunslingerPixelFx, so the effect-root clean-up of an area swap
 # never frees it); Restart and Title free it with the scene. Art:
 # scripts/presentation/scattergunner_pixel_art.gd. Presentation only: it

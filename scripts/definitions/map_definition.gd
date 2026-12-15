@@ -21,7 +21,7 @@ extends Resource
 # a map selectable. Only maps listed in ProgressionCatalog.starting_maps are
 # starting worlds; today that is the Desert Dunes, the Arena's home map.
 #
-# CONTENT READINESS (Gravebound Pursuer package)
+# CONTENT READINESS (future worlds, docs/ARCHITECTURE.md "Gravebound Pursuer")
 # `content_ready` separates "this world exists and can be PLAYED" from "the
 # player EARNED it" (UnlockDefinition). A registered future world (the
 # Necropolis) keeps content_ready = false: it may be unlocked and listed

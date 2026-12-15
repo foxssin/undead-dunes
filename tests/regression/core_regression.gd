@@ -49,7 +49,7 @@ func run():
 	check(state.mutations.commit(state.mutations.offer_token(), picked), "first offered mutation accepted")
 	state.insight.set_rank(3)
 	state.insight.try_discover(&"coordinator.persist", 3)
-	# CHANGED CONTRACT (package 2b): Insight is the PERMANENT shared node; a
+	# CHANGED CONTRACT (shared progression): Insight is the PERMANENT shared node; a
 	# snapshot's per-run rank is ignored on restore (it can neither raise nor
 	# lower the rank the run bound once at start). The restore fixture binds
 	# permanent rank 2, deliberately different from the snapshot's rank 3.
@@ -149,7 +149,7 @@ func run():
 	arena.debug_hooks.execute(&"insight", 3)
 	arena.debug_hooks.execute(&"insight_probes")
 	check(arena.get_node("InsightProbes").get_child_count() == 5, "original probes")
-	# Insight Rework: the shrine exists only after the real quest reached it.
+	# Insight quest: the shrine exists only after the real quest reached it.
 	check(not String(arena.debug_hooks.execute(&"insight_quest", &"echo_shrine")).begins_with("Refused"),
 		"fixture quest reaches the Echo Shrine through real claims")
 	await frames(2)

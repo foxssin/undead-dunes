@@ -1,14 +1,14 @@
 extends Node3D
 
 # ---------------------------------------------------------------------------
-# ExplicitAttackSource (TEST FIXTURE ONLY, Step 7; never exported, never used
+# ExplicitAttackSource (TEST FIXTURE ONLY, player health and damage; never exported, never used
 # by gameplay code). A minimal hostile source for JUDGE-LEVEL checks (Oasis
 # Ward, immunity order, Cures first, fatal outcomes) that need a stable
 # INFECTING attack independent of geometry and time.
 #
 # WHY IT EXISTS
-# Before Step 7 such checks used a plain enemy body (a Bloated) as a "legacy
-# contact infection source". Step 7 made every enemy body harmless; the only
+# Such checks once used a plain enemy body (a Bloated) as a "legacy contact
+# infection source". Enemy bodies are now harmless on contact; the only
 # sources the player judge accepts answer current_player_attack() with an
 # EXPLICIT frozen AttackContext. This fixture answers exactly that, with a
 # profile COPIED from real shipped data (by default the Bloated's death

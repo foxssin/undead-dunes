@@ -2,8 +2,8 @@ extends "res://scripts/ultimates/effects/ultimate_effect.gd"
 
 # ---------------------------------------------------------------------------
 # CROSSFIRE (first Scattergunner Ultimate). A 10 s weapon modifier with
-# IMMEDIATE hits and an IMPACT CLUSTER of crossing shots. G revision 1
-# (2026-12-09, user clarification; supersedes Paket F's screen-wide
+# IMMEDIATE hits and an IMPACT CLUSTER of crossing shots (user
+# clarification: a cluster at the real impact, not a screen-wide
 # perpendicular ladder from the muzzle). All numbers: UltimateCatalog
 # TUNING[CROSSFIRE].
 #
@@ -15,7 +15,7 @@ extends "res://scripts/ultimates/effects/ultimate_effect.gd"
 #   crit, knockback, Heavy Impact, Powder Mark, Shrapnel and note_direct_hit
 #   as a flying pellet, DamageSource.PROJECTILE, no weapon range (live_reach).
 #   It is the SAME pellet object, so its damage can never land twice.
-#   HOLD (G revision 1 correction: "aiming at an unobstructed damageable
+#   HOLD (guaranteed aim, user requirement: "aiming at an unobstructed damageable
 #   enemy and pulling the trigger must hit it immediately, even in a crowd"):
 #   the pellets of a REGULAR trigger are spawned by Player._fire_trigger_volley
 #   (trigger_volley_open), whose trigger_fired notice is guaranteed to follow

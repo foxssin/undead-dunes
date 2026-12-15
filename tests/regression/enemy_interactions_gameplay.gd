@@ -1,7 +1,7 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# ENEMY INTERACTIONS GAMEPLAY (Step 9, docs/ARCHITECTURE.md "Enemy
+# ENEMY INTERACTIONS GAMEPLAY (docs/ARCHITECTURE.md "Enemy
 # interactions"): the opted-in enemy fields THROUGH the real game: real
 # composed arenas, real SpawnDirector spawns (reward provenance stamps), the
 # real Player trigger and bullet physics, the real Enemy hit / death
@@ -18,18 +18,18 @@ extends SceneTree
 #   exposure  quanta of 6.25 HP, ledger == integrated exposure, leaving /
 #             re-entering never resets, the 100 HP cap per INDIVIDUAL puddle,
 #             a second puddle is its own ledger, pause integrates nothing and
-#             pays no catch-up; Fix01 PERMANENT DENSITY CONTROLS: 64 and 240
+#             pays no catch-up; PERMANENT DENSITY CONTROLS: 64 and 240
 #             real stationary Walkers in ONE real puddle (source freed first,
 #             unchanged live cap) each lose EXACTLY 100 HP over the ACTIVE
 #             time, nothing in WARNING / FADING or outside, bounded work, the
-#             per-step member pass observes the crowd; Fix02 PERMANENT
+#             per-step member pass observes the crowd; PERMANENT
 #             SHORT-EXIT CONTROL: 64 real stationary fillers keep the sweep
 #             full while a real mover leaves the real edge for ONE step after
 #             each of its confirmations; with every step counted
 #             independently, no outside step is credited, exposure never
 #             exceeds the inside time, damage stays within inside time at
 #             25 HP/s + one quantum, and a stationary Walker of the same crowd
-#             integrates all 180 steps (positive 25 HP/s control); Fix03
+#             integrates all 180 steps (positive 25 HP/s control);
 #             PERMANENT MOVING-SIGHT CONTROL: the same full crowd, a REAL thin
 #             WORLD-layer wall inside the real puddle, a real mover crossing
 #             6 cm (fully inside the field) behind the wall's end for two steps
@@ -38,8 +38,8 @@ extends SceneTree
 #             occluded time is never paid later, the member pass itself casts
 #             the current rays; positive: a clear stationary Walker keeps
 #             25 HP/s and, with the wall removed, the same point is damaged
-#             again; Fix04 PERMANENT SHARED-SIGHT CONTROL (the per-resolve
-#             observation memo, EnemyInteractions 3c): through the REAL
+#             again; PERMANENT SHARED-SIGHT CONTROL (the per-resolve
+#             observation memo, EnemyInteractions header 3c): through the REAL
 #             service methods with real Walkers and real walls, an identical
 #             ray is cast once and reused, a DIFFERENT origin never reuses it,
 #             target movement across a resolve boundary is re-read, and a REAL
@@ -54,14 +54,14 @@ extends SceneTree
 #             step credited by both co-centred puddles) and a clear target
 #             credited every step by both (rays really shared); a co-centred
 #             48-Walker density control: exactly 100 HP per puddle (200 HP);
-#             Fix05 PERMANENT LOWER-RATE CONTROLS for KNOWN targets (the
+#             PERMANENT LOWER-RATE CONTROLS for KNOWN targets (the
 #             mover is acquired before every window, so this is never the
 #             initial-discovery lag): in the short-exit control EVERY inside
 #             step is credited in that step, exposure reaches the inside time
 #             and the damage is >= 25 HP/s of it minus one quantum, index 2
 #             changes only with paged confirmations (bounded by the real sweep
 #             count) and the known-record pass itself credited re-entries; the
-#             moving-sight control runs twice (2 and, NEW, 1 occluded step
+#             moving-sight control runs twice (2 and 1 occluded step
 #             after each confirmation, so a renewed clear step falls between
 #             two paged visits): every clear step credited, exposure reaches
 #             the clear time, damage >= 25 HP/s of it minus one quantum, and
@@ -84,7 +84,7 @@ extends SceneTree
 #             kill, no Ultimate report, no Skill Point unit
 #   rewards   pure enemy kill (nothing, neutral RNG), once-only replayed and
 #             reentrant notices, all three characters' DIRECT kills keep the
-#             unchanged pipeline; Fix01 PROC PERMISSION: an enemy-owned MELEE
+#             unchanged pipeline; PROC PERMISSION: an enemy-owned MELEE
 #             kill of a marked, bleeding victim fires no Soul Harvest, spreads
 #             no bleed and detonates no mark (cleanup only, claim consumed
 #             once); the PLAYER MELEE positive control fires all three
@@ -134,7 +134,7 @@ const LETHAL_HIT := 5000.0
 const QUANTUM := 6.25
 const SECTION_MINIMUMS := {"gates": 20, "exposure": 14, "bosses": 24, "chain": 16, "rewards": 20, "assist": 14,
 	"budgets": 14}
-# Fix03 MOVING-SIGHT CONTROL geometry (test staging only, metres relative to
+# MOVING-SIGHT CONTROL geometry (test staging only, metres relative to
 # the real puddle centre along the chosen direction / its tangent). A thin
 # real WORLD-layer wall stands at WALL_DEPTH, spanning +-WALL_HALF_SPAN along
 # the tangent. Seen from the centre, the clear point's sight line passes the
@@ -150,7 +150,7 @@ const SIGHT_POINT_DEPTH := 1.5
 const SIGHT_CLEAR_SIDE := 0.63
 const SIGHT_BLOCKED_SIDE := 0.57
 const SIGHT_STEADY_DEPTH := 0.8
-# Fix04 SHARED-SIGHT CONTROL geometry (test staging only): metres from the
+# SHARED-SIGHT CONTROL geometry (test staging only): metres from the
 # co-centred puddles' centre P along the chosen direction (x) and its tangent
 # (y). A thin real WORLD wall stands at depth SHARED_WALL_DEPTH (+- half span
 # along the tangent); a second thin "gate" wall between P and the open target
@@ -546,7 +546,7 @@ func _test_exposure() -> void:
 	await _density_case(240)
 	await _short_exit_case()
 	await _moving_sight_case(2)
-	# Fix05 RENEWED-SIGHT variant: occluded for ONE step after each
+	# RENEWED-SIGHT variant: occluded for ONE step after each
 	# confirmation, so the known mover's renewed clear step falls BETWEEN two
 	# paged visits (only the known-record pass can credit it).
 	await _moving_sight_case(1)
@@ -555,7 +555,7 @@ func _test_exposure() -> void:
 
 
 func _short_exit_case() -> void:
-	# Fix02 PERMANENT SHORT-EXIT CONTROL (EnemyInteractions EXPOSURE
+	# PERMANENT SHORT-EXIT CONTROL (EnemyInteractions EXPOSURE
 	# ACCOUNTING). 64 REAL stationary Walkers keep the candidate sweep full, so
 	# one target is reached by the acquisition sweep only every few steps. A
 	# REAL mover (its real body radius) stands 4 cm inside the real puddle's
@@ -672,7 +672,7 @@ func _short_exit_case() -> void:
 		and int(snapshot["memberships_broken"]) >= outside_steps,
 		"short exit: the member pass stayed inside its bound; every one-step exit ended the membership (%d >= %d)" % [
 		int(snapshot["memberships_broken"]), outside_steps])
-	# Step 9 Fix05 LOWER-RATE GUARDS (the mover was KNOWN before the window, so
+	# LOWER-RATE GUARDS (the mover was KNOWN before the window, so
 	# none of this is the initial-discovery lag): EVERY inside step of the known
 	# mover is credited in that same step, across its repeated one-step exits,
 	# without waiting for the next paged confirmation, and it is damaged at
@@ -718,16 +718,16 @@ func _sight_heights_clear(space: PhysicsDirectSpaceState3D, ray: PhysicsRayQuery
 
 
 func _moving_sight_case(hidden_after: int) -> void:
-	# Fix03 PERMANENT MOVING-SIGHT CONTROL (EnemyInteractions EXPOSURE
+	# PERMANENT MOVING-SIGHT CONTROL (EnemyInteractions EXPOSURE
 	# ACCOUNTING: current sight qualifies every credited step and every damage
 	# call). 64 REAL stationary Walkers keep the candidate sweep full, so the
 	# mover is reconfirmed by the acquisition sweep only every few steps. A REAL
 	# thin WORLD-layer wall is built inside the REAL puddle. A REAL mover stands
 	# FULLY inside the field with clear sight and crosses 6 cm (3.6 m/s) behind
-	# the wall's end for `hidden_after` physics steps (2: the Fix03 control; 1:
-	# the Fix05 renewed-sight variant) after each of its full confirmations
+	# the wall's end for `hidden_after` physics steps (2: the moving-sight control; 1:
+	# the renewed-sight variant) after each of its full confirmations
 	# (the read-only ledger_record index 2), still fully inside the field.
-	# Fix05 LOWER-RATE GUARD: the mover is KNOWN before the window, so EVERY
+	# LOWER-RATE GUARD: the mover is KNOWN before the window, so EVERY
 	# clear step must be credited in that step (renewed clear sight is never
 	# left waiting for the next paged confirmation) and its damage stays within
 	# 25 HP/s of the clear time +- one quantum.
@@ -923,7 +923,7 @@ func _moving_sight_case(hidden_after: int) -> void:
 		and member_rays <= member_checks and int(snapshot["member_budget_exhausted"]) == 0,
 		"moving sight: the per-step member pass cast CURRENT rays (%d <= %d checks) and refused occluded member steps itself (%d; sweep %d; crossings %d)"
 		% [member_rays, member_checks, member_blocked, sweep_blocked, episodes])
-	# Fix05 LOWER-RATE GUARDS (renewed clear sight of a KNOWN target).
+	# LOWER-RATE GUARDS (renewed clear sight of a KNOWN target).
 	check(credited_clear == visible_steps,
 		"KNOWN renewed sight (%d hidden): every one of the %d clear steps was credited in that step (%d credited)"
 		% [hidden_after, visible_steps, credited_clear])
@@ -955,7 +955,7 @@ func _moving_sight_case(hidden_after: int) -> void:
 	check(active(puddle) and regained > 0.0 and regained <= 60.0 * step * Rules.POISON_DPS + QUANTUM + 0.02,
 		"POSITIVE moving sight: the same point is damaged again once sight is clear, within 25 HP/s + one quantum (%.2f HP)"
 		% regained)
-	# Fix05: the KNOWN mover regains the full rate at once when the wall goes
+	# Lower-rate guard: the KNOWN mover regains the full rate at once when the wall goes
 	# (no wait for a paged reconfirmation), within one quantum.
 	check(regained >= 60.0 * step * Rules.POISON_DPS - QUANTUM - 0.02,
 		"KNOWN renewed sight (%d hidden): after the wall is removed the known target is back at 25 HP/s at once (%.2f HP in 60 steps)"
@@ -1056,7 +1056,7 @@ func _shared_staging_clear(space: PhysicsDirectSpaceState3D, ray: PhysicsRayQuer
 
 
 func _shared_sight_case() -> void:
-	# Fix04 PERMANENT SHARED-SIGHT CONTROL (EnemyInteractions 3c PER-RESOLVE
+	# PERMANENT SHARED-SIGHT CONTROL (EnemyInteractions header 3c PER-RESOLVE
 	# OBSERVATION MEMO). PART 1 drives the REAL service methods
 	# (_observe_in_field, _forget_observations, _hit) between physics steps with
 	# real Walkers, a real Bloated context and real walls: an identical ray is
@@ -1337,7 +1337,7 @@ func _shared_sight_case() -> void:
 
 
 func _shared_density_case(count: int) -> void:
-	# Fix04 PERMANENT CO-CENTRED DENSITY CONTROL (EnemyInteractions 3c): two REAL
+	# PERMANENT CO-CENTRED DENSITY CONTROL (EnemyInteractions header 3c): two REAL
 	# Bloateds die in one frame at the same point (two real puddles with the
 	# bit-identical centre and their own ledgers) over `count` real stationary
 	# Walkers (more than one candidate page, so the per-step member pass of BOTH
@@ -1400,7 +1400,7 @@ func _shared_density_case(count: int) -> void:
 
 
 func _density_case(count: int) -> void:
-	# Fix01 PERMANENT DENSITY CONTROL (EnemyInteractions EXPOSURE ACCOUNTING):
+	# PERMANENT DENSITY CONTROL (EnemyInteractions EXPOSURE ACCOUNTING):
 	# `count` REAL stationary normal Walkers (real director spawns, physics
 	# process off so they cannot drift) stacked in ONE real Bloated death
 	# puddle (real death, real HazardField phases, the real PLAYING resolve).
@@ -1795,7 +1795,7 @@ func _test_rewards() -> void:
 
 
 func _proc_boundary(player_source: bool) -> void:
-	# Fix01 PROC PERMISSION through the REAL kill pipeline (Desert Reaper, so
+	# PROC PERMISSION through the REAL kill pipeline (Desert Reaper, so
 	# Soul Harvest is live). The SAME positive MELEE identity shape under an
 	# explicit same-team DAMAGE policy kills a Powder-marked victim carrying a
 	# spreadable primary bleed; only the source team differs. Enemy-owned: the
@@ -1807,7 +1807,7 @@ func _proc_boundary(player_source: bool) -> void:
 	var victim := spawn(arena, WALKER, Vector3(6.0, 0.0, 0.0), 1.0, DamageSource.PROVENANCE_REGULAR, 1)
 	var donor := spawn(arena, WALKER, Vector3(9.0, 0.0, 0.0), 20.0)
 	await physics(2)
-	# Fix02 LOAD ORDER: a runtime Node boundary, never the CombatController
+	# LOAD ORDER: a runtime Node boundary, never the CombatController
 	# global class (a main-script type annotation would compile it, and its
 	# GameAudio-dependent dependencies, before the autoloads are registered).
 	var combat: Node = arena.combat
@@ -1829,7 +1829,7 @@ func _proc_boundary(player_source: bool) -> void:
 	var handled := int(combat.death_procs_handled)
 	var withheld := int(combat.death_procs_withheld)
 	var released := int(combat.bleed_residue_released)
-	# Fix03: an explicit typed conversion (the dynamic Node boundary yields a
+	# Typed conversion: an explicit typed conversion (the dynamic Node boundary yields a
 	# Variant, whose type `:=` cannot infer).
 	var spreads: int = int(combat.bleed_spread.pending_count())
 	var blasts := int(combat.powder_marks.explosions_queued)

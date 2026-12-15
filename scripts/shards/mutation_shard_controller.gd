@@ -41,7 +41,7 @@ extends Node
 #   skip_sweep()        the explicit finish hold: XP moves to `owed` at once
 #   cancel_for_result() RESULT: closed; nothing is collected or granted again
 #
-# TUNING (documented in MUTATION-SHARDS-REPORT.md)
+# TUNING (player-facing summary: README.md "Mutation Shards")
 #   pickup radius MutationShardModel.PICKUP_RADIUS (1.75 m, horizontal) by
 #                 default; advance() takes the effective radius explicitly
 #                 (7.0 m while a Resonance Gland is active, see

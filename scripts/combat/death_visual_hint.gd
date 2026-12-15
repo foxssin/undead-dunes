@@ -2,7 +2,7 @@ extends RefCounted
 
 # ---------------------------------------------------------------------------
 # DeathVisualHint: the FROZEN, value-only PRESENTATION metadata of ONE player
-# weapon hit (Step 11, docs/ARCHITECTURE.md "Weapon-dependent death
+# weapon hit (docs/ARCHITECTURE.md "Weapon-dependent death
 # presentation"). Preloaded (never a global class); no nodes, no autoloads, no
 # damage formula, no reward fact.
 #

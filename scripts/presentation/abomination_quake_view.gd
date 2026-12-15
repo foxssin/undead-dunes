@@ -2,7 +2,7 @@ extends Node3D
 
 # ---------------------------------------------------------------------------
 # AbominationQuakeView: the pixel presentation of ONE Grave Quake piece
-# (Paket E2). A child of the hazard node (scripts/hazards/infectious_puddle.gd)
+# (Abomination pixel effects). A child of the hazard node (scripts/hazards/infectious_puddle.gd)
 # built once in its _build_visual() and freed with it. Presentation only: it
 # never decides contact, timing, caps, eviction, scheduling or audio (the
 # strike cue stays the hazard's own activation_sound, one arc per ring).

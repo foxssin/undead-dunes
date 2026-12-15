@@ -91,7 +91,7 @@ const BANNER_SCRIPT := preload("res://scripts/ui/progression/achievement_banner.
 # per run (resolve_ultimate is the run-start gate).
 const UltimateCatalog := preload("res://scripts/ultimates/ultimate_catalog.gd")
 const UltimateRules := preload("res://scripts/ultimates/ultimate_rules.gd")
-# PERMANENT ECONOMY (docs/META_ECONOMY.md): global Coins and per-character
+# PERMANENT ECONOMY (docs/ARCHITECTURE.md "Meta economy"): global Coins and per-character
 # Skill Points live in the profile's typed economy section. Every eligible
 # run fact (runtime checkpoint, RESULT, abandonment) is SETTLED here for the
 # run's FROZEN character: only the positive delta over the per-run watermark
@@ -101,9 +101,9 @@ const UltimateRules := preload("res://scripts/ultimates/ultimate_rules.gd")
 # changes ride the ordinary runtime checkpoint cadence (RUNTIME_SAVE_SECONDS)
 # and are flushed on RESULT, abandonment and exit; tainted runs and leases
 # behave exactly as for every other fact.
-# CHANGED CONTRACT (Coin Rewards, docs/COIN_REWARDS.md): settlement credits
+# COIN REWARDS (docs/ARCHITECTURE.md "Coin rewards"): settlement credits
 # Skill Point units only. Coins arrive solely as KIND_COIN_CLAIM facts (a
-# collected ground pickup, an opened boss chest) and the unchanged Cistern
+# collected ground pickup, an opened boss chest) and the separate Cistern
 # trial claim. A Coin claim is accepted only from the CURRENT active run or
 # from the ONE finished run whose secured reward window is open
 # (_reward_run, see ProgressRun SECURED REWARD WINDOW); its source and fixed
@@ -113,14 +113,14 @@ const UltimateRules := preload("res://scripts/ultimates/ultimate_rules.gd")
 # the run's real RESULT / Restart / Title, by begin_run() and at every lease
 # boundary; a closed or replaced window never pays.
 const EconomyRules := preload("res://scripts/economy/meta_economy_rules.gd")
-# STARTING WORLDS AND CONTENT READINESS (Gravebound Pursuer package): the one
+# STARTING WORLDS AND CONTENT READINESS (future worlds): the one
 # run-entry validation (pure; see run_entry_policy.gd). Earning a world
 # (UnlockDefinition) and being able to PLAY it (MapDefinition.content_ready)
 # are separate answers; a new world unlock is announced once by the banner.
 const RunEntryPolicy := preload("res://scripts/progression/unlocks/run_entry_policy.gd")
 # REWARD PRESENTATION: pure builder of rich unlock notices (see header).
 const RewardNotices := preload("res://scripts/rewards/reward_notice_model.gd")
-# SKILL TREES (package 2a, docs/SKILL_TREES.md). Purchases and the free full
+# SKILL TREES (docs/ARCHITECTURE.md "Skill trees"). Purchases and the free full
 # respec of ONE character are explicit player actions BETWEEN runs:
 #   GATE        refused (zero mutation) while the profile is READ_ONLY or a
 #               ProgressRun is ACTIVE (playing, paused, any choice, travel,
@@ -148,19 +148,19 @@ const SkillTreeRules := preload("res://scripts/progression/skill_trees/skill_tre
 const SkillTreeCatalog := preload("res://scripts/progression/skill_trees/skill_tree_catalog.gd")
 const SKILL_TREE_READ_ONLY := &"read_only"
 const SKILL_TREE_RUN_ACTIVE := &"run_active"
-# SHARED PROGRESSION (package 2b, docs/SHARED_PROGRESSION.md): the GLOBAL
-# nodes (Cure pouch, packed Cure, Insight, level-up rerolls, passive slots
-# since package 3a), owned once for all characters and paid with the Skill Points of
+# SHARED PROGRESSION (docs/ARCHITECTURE.md "Shared progression"): the GLOBAL
+# nodes (Cure pouch, packed Cure, Insight, level-up rerolls, passive
+# slots), owned once for all characters and paid with the Skill Points of
 # the character the player is viewing. Same GATE (read-only profile, any
 # ACTIVE run) and the same ACCEPTED-PENDING-SAVE contract as the trees.
 # purchase_shared_node / respec_shared are the only mutators; the shared
 # respec is SEPARATE from the per-character respec (which never touches the
 # shared nodes) and refunds every paid rank to its ORIGINAL payer.
 # capture_run_build() freezes the shared effects together with the spawned
-# character's 2a stats (SkillTreeBuild).
+# character's core tree stats (SkillTreeBuild).
 const SharedRules := preload("res://scripts/progression/shared/shared_progression_rules.gd")
 const SharedCatalog := preload("res://scripts/progression/shared/shared_progression_catalog.gd")
-# PASSIVE LOADOUTS (package 3a, docs/PASSIVES.md): equipable passives are
+# PASSIVE LOADOUTS (docs/ARCHITECTURE.md "Passives"): equipable passives are
 # OWNED through their origin tree node and EQUIPPED per character (one free
 # slot, Shared Passive Slots II / III). equip_passive() is the only loadout
 # mutator: same GATE (read-only profile, any ACTIVE run) and the same
@@ -218,7 +218,7 @@ var notices_released: int = 0
 var skill_tree_mutations: int = 0
 var skill_tree_refusals: int = 0
 var skill_tree_unsaved: int = 0
-# Shared progression diagnostics (package 2b).
+# Shared progression diagnostics.
 var shared_mutations: int = 0
 var shared_refusals: int = 0
 var shared_unsaved: int = 0
@@ -226,7 +226,7 @@ var trial_claims_paid: int = 0
 # Coin Rewards diagnostics: verified Coin claims credited / refused.
 var coin_claims_paid: int = 0
 var coin_claims_refused: int = 0
-# Passive loadout diagnostics (package 3a).
+# Passive loadout diagnostics.
 var passive_mutations: int = 0
 var passive_refusals: int = 0
 var passive_unsaved: int = 0
@@ -611,7 +611,7 @@ func _apply_run_fact(run: ProgressRun, kind: StringName, payload: Dictionary) ->
 					and not run.milestones.has("%s|*" % milestone_id):
 				rejected_facts += 1
 				return false
-			# Survival15 package: the hunter fact only from an allowed mode
+			# Survive 15 Min mode: the hunter fact only from an allowed mode
 			# (Endless or Survive 15 Min; ProgressMetrics HUNTER VICTORY MODES).
 			if milestone_id == ProgressMetrics.MILESTONE_HUNTER and not ProgressMetrics.hunter_mode_allowed(run.mode):
 				rejected_facts += 1
@@ -928,7 +928,7 @@ func get_economy_view() -> Dictionary:
 func get_run_economy(run: ProgressRun) -> Dictionary:
 	# What the service credited for `run` (its receipt; zero when none).
 	# "coins" / "points" include a paid Cistern chest claim; "trial_coins" /
-	# "trial_points" name that part (package 2b). Coin Rewards: "coins" also
+	# "trial_points" name that part (shared progression). Coin rewards: "coins" also
 	# holds the collected pickups ("pickup_coins") and opened boss chests
 	# ("boss_coins"), including claims of the secured reward walk.
 	var receipt: Dictionary = run.economy_receipt if run != null else {}
@@ -945,7 +945,7 @@ func has_reward_window(run: ProgressRun) -> bool:
 func get_ultimate_views(character_id: StringName) -> Array[Dictionary]:
 	# Plain data for CharacterSelect: one entry per option of the character in
 	# slot order. Texts are English source messages (translated by the menu).
-	# CHANGED CONTRACT (skill trees): both options are bought in the
+	# Skill trees: both options are bought in the
 	# character's skill tree; "source" is &"retained", &"purchased" or &"".
 	ensure_loaded()
 	var views: Array[Dictionary] = []
@@ -985,8 +985,8 @@ func get_skill_tree_view(character_id: StringName) -> Dictionary:
 	var branches: Array[Dictionary] = []
 	for branch: Dictionary in SkillTreeCatalog.BRANCHES:
 		branches.append({"id": branch["id"], "name": branch["name"]})
-	# "tree_cost" is the FULL tree (passive and Step 8 base-stat nodes
-	# included): 32 + 6 + 18 = 56 for every character. "stats" (Step 8) is
+	# "tree_cost" is the FULL tree (passive and base-stat nodes
+	# included): 32 + 6 + 18 = 56 for every character. "stats" (base stats) is
 	# the base vs effective character stat preview (get_character_stat_view).
 	return {"character_id": character_id, "points": profile.economy.points(character_id),
 		"spent": SkillTreeRules.spent_points(profile, character_id),
@@ -1041,7 +1041,7 @@ func respec_skill_tree(character_id: StringName) -> Dictionary:
 		result["saved"] = false
 		return result
 	_sanitize_ultimate_selection(character_id)
-	# Package 3a: a removed passive leaves every character's loadout in the
+	# Passives: a removed passive leaves every character's loadout in the
 	# SAME accepted mutation (one save; all-before or all-after on disk).
 	result["loadouts_cleared"] = _sanitize_loadouts()
 	result["saved"] = _commit_skill_tree(character_id)
@@ -1051,9 +1051,9 @@ func respec_skill_tree(character_id: StringName) -> Dictionary:
 func capture_run_build(character_id: StringName) -> RefCounted:
 	# THE run-start snapshot (Arena): an independent, immutable SkillTreeBuild
 	# of the spawned character's effective stat ranks AND the global shared
-	# effects (package 2b). Later purchases or a respec never reach a run
+	# effects (shared progression). Later purchases or a respec never reach a run
 	# that already captured its build.
-	# Step 8 (docs/ARCHITECTURE.md "Character base stats"): the spawned
+	# Base stats (docs/ARCHITECTURE.md "Character base stats"): the spawned
 	# character's base profile is COPIED (plain numbers) into the same
 	# snapshot together with the purchased Vitality / Armour / Fortune ranks.
 	ensure_loaded()
@@ -1061,7 +1061,7 @@ func capture_run_build(character_id: StringName) -> RefCounted:
 
 
 func character_base_profile(character_id: StringName) -> Dictionary:
-	# Step 8: the PLAIN base stats of the catalog character with this stable id
+	# Base stats: the PLAIN base stats of the catalog character with this stable id
 	# ({} for an unknown id: a neutral snapshot). Read-only; never cached.
 	for index in range(CHARACTERS.count()):
 		var definition: CharacterDefinition = CHARACTERS.get_definition(index)
@@ -1071,7 +1071,7 @@ func character_base_profile(character_id: StringName) -> Dictionary:
 
 
 func get_character_stat_view(character_id: StringName) -> Dictionary:
-	# Step 8: plain preview data for the character selection and the Skill
+	# Base stats: plain preview data for the character selection and the Skill
 	# Tree: the base profile and the EFFECTIVE values with this profile's
 	# current permanent purchases (exactly what the next run would freeze).
 	# Built through the same snapshot code path as capture_run_build().
@@ -1154,7 +1154,7 @@ func respec_shared() -> Dictionary:
 		shared_refusals += 1
 		result["saved"] = false
 		return result
-	# Package 3a: fewer passive slots clear the equipment beyond them.
+	# Passives: fewer passive slots clear the equipment beyond them.
 	result["loadouts_cleared"] = _sanitize_loadouts()
 	result["saved"] = _commit_shared()
 	return result
@@ -1225,7 +1225,7 @@ func get_purchase_quote(scope: StringName, payer: StringName, node_id: StringNam
 
 
 func _quote_matches(quote: Dictionary, expected_rank: int, expected_cost: int) -> bool:
-	# No expectation (-1) = the plain 2a/2b call. Otherwise the LIVE target
+	# No expectation (-1) = the plain unquoted call. Otherwise the LIVE target
 	# rank and cost must be exactly what the dialog showed.
 	if expected_rank >= 0 and int(quote.get("target_rank", -1)) != expected_rank:
 		return false

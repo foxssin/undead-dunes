@@ -36,7 +36,7 @@ const CURE_FLASH_COLOR := Color(0.75, 1.0, 0.85)
 var flash_tween: Tween
 
 # ---------------------------------------------------------------------------
-# HEALTH (Step 7; update_health)
+# HEALTH (player health; update_health)
 # health_label     "Health: 75 / 100" directly ABOVE the Cure line, always
 #                  shown during a run (the player's second, separate
 #                  dimension next to the infection countdown below)

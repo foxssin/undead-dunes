@@ -3,7 +3,7 @@ extends RefCounted
 # ---------------------------------------------------------------------------
 # SharedProgressionMigration: MIGRATION-ONLY recognition of the shared rights
 # a profile legitimately had BEFORE the shared nodes (profile schema 1/2/3 ->
-# 4, package 2b, docs/SHARED_PROGRESSION.md). Called exclusively by
+# 4, docs/ARCHITECTURE.md "Shared progression"). Called exclusively by
 # ProfileCodec.decode() on the freshly decoded, PRIVATE ProfileData of a
 # schema-1/2/3 file, AFTER the existing economy (schema 1) and Ultimate
 # (schema 1/2) migrations. Never during gameplay; a schema-4 file is never

@@ -61,8 +61,8 @@ enum SpreadMode { FAN_STEP, FIXED_TOTAL }
 
 @export_group("Damage")
 # Damage per projectile (or per-volley budget when sharing is enabled),
-# or per enemy hit by a melee sweep, in the Step 7 unit (scripts/combat/
-# health_scale.gd: x100 of the legacy points; Pistol 100, Saber 200, Shotgun
+# or per enemy hit by a melee sweep, in the x100 enemy-health unit (scripts/combat/
+# health_scale.gd: x100 of the base points; Pistol 100, Saber 200, Shotgun
 # 500). Damage is a float and enemy health is a float too, so a +25% rank on
 # a 100-damage pistol really is 125 and a base 600-health Tank needs fewer
 # hits once the fractions add up (see enemy.gd take_hit()).

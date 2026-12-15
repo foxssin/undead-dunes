@@ -1,9 +1,9 @@
 extends RefCounted
 
 # ---------------------------------------------------------------------------
-# CombatTeam: the TEAM / ORIGIN and EFFECT KIND vocabularies of package 4e
-# (docs/ARCHITECTURE.md "Combat targeting and provenance", local
-# docs/COMBAT_TARGETING.md). Preloaded (never a global class); static
+# CombatTeam: the TEAM / ORIGIN and EFFECT KIND vocabularies of combat
+# targeting (docs/ARCHITECTURE.md "Combat targeting and provenance").
+# Preloaded (never a global class); static
 # constants and pure helpers only, no state, no nodes, no autoloads.
 #
 # SEPARATE DIMENSIONS (never merged into one enum)

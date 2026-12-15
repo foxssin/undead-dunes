@@ -1,7 +1,7 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# COMBAT TARGETING CORE (package 4e, docs/COMBAT_TARGETING.md): the PURE
+# COMBAT TARGETING CORE (docs/ARCHITECTURE.md "Combat targeting and provenance"): the PURE
 # models and their compatibility contracts. Headless, no arena, no scene, no
 # autoload state: nothing here takes a lease or writes a setting, so nothing
 # needs restoring (the scripts under test reference no autoload).
@@ -695,7 +695,7 @@ func _test_chain() -> void:
 	roots.clear()
 	check(roots.root_count() == 0 and int(roots.diagnostics()["retired"]) == 0 and not roots.is_retirement_saturated()
 		and roots.admit(2, 0, 6, 0) == ChainLedger.ADMITTED, "the EXPLICIT clear() drops roots, retirements and the saturation")
-	# Coordinator repro: retired roots never resurrect after the retirement
+	# Retirement reproduction: retired roots never resurrect after the retirement
 	# storage saturates, however often stale work is offered later.
 	var saturated := ChainLedger.new(2, 32, 32, 2)
 	check(saturated.open(1), "a fresh epoch 1")
@@ -830,7 +830,7 @@ func _test_sources() -> void:
 		check(pure, "%s is a pure RefCounted model (no tree, scene query, autoload, RNG or step)" % path.get_file())
 	var arena_code := _strip_comments(FileAccess.get_file_as_string("res://scripts/run/arena.gd"))
 	var combat_code := _strip_comments(FileAccess.get_file_as_string("res://scripts/combat/combat_controller.gd"))
-	# CHANGED CONTRACT (Coin Rewards, docs/COIN_REWARDS.md): the Arena now
+	# CHANGED CONTRACT (docs/ARCHITECTURE.md "Coin rewards"): the Arena now
 	# reads exactly ONE answer of the policy live, `coin_drop_eligible` (the
 	# Coin roll gate). Every other answer stays unwired, and the combat
 	# controller still never reads the policy.

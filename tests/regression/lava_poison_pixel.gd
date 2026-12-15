@@ -569,7 +569,7 @@ func _probe_caps() -> void:
 func _probe_isolation() -> void:
 	var field := new_field()
 	var saint := spawn_one(field, load(SAINT_POOL_PATH) as HazardDefinition, Vector3.ZERO)
-	# Paket E3 (intentional, topology only): saint_pool now owns its OWN
+	# Saint pixel-art pass (intentional, topology only): saint_pool now owns its OWN
 	# SaintPoolView instead of the smooth Disc/Ring; it still never gets the
 	# lava/poison HazardPixelView this suite covers.
 	check(view_of(saint) == null and saint.get_node_or_null("Disc") == null and saint.get_node_or_null("Ring") == null

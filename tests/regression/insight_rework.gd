@@ -1,8 +1,8 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# INSIGHT REWORK: permanent focused regression (worker-written, NOT RUN by the
-# worker; the coordinator imports and executes it).
+# INSIGHT REWORK: permanent focused regression of the Insight quest and its
+# choice sources (import the project in the editor first).
 #
 #   queue        RunState per-choice provenance: XP/bonus/chest/legacy
 #                sources, FIFO with levels, external counter edits fail
@@ -46,7 +46,7 @@ extends SceneTree
 #                physical Shard bundles collected exactly once (bonus once),
 #                Timed Survival exclusion, Restart reset, HUD lines
 #
-# CHANGED CONTRACT (package 2b, docs/SHARED_PROGRESSION.md): Insight is the
+# CHANGED CONTRACT (shared progression, docs/ARCHITECTURE.md "Shared progression"): Insight is the
 # PERMANENT shared node bound at run start. The chest-choice Insight card,
 # the Oasis Sharpened Sight card and the Cistern run Cure slot are retired.
 # The sections above keep their real flows but now prove the fail-closed
@@ -193,7 +193,7 @@ func run() -> void:
 	gl.begin_debug_lease()
 	ga.debug_persistence_leases += 1
 	gp.begin_debug_lease()
-	# CHANGED CONTRACT (package 2b): rerolls are the shared node; this suite's
+	# CHANGED CONTRACT (shared progression): rerolls are the shared node; this suite's
 	# reroll checks keep the old intention through an explicit owned fixture.
 	check(SharedFixture.own_legacy_rerolls(gp), "fixture: the leased profile owns the shared reroll node")
 	gi.reset_settings()
@@ -609,7 +609,7 @@ func _test_queue_model() -> void:
 	state.grant_bonus_level(&"saint_chest", false)
 	state.grant_bonus_level()
 	state.grant_bonus_level(&"oasis", true)
-	# CHANGED CONTRACT (package 2b, docs/SHARED_PROGRESSION.md): Insight is a
+	# CHANGED CONTRACT (shared progression, docs/ARCHITECTURE.md "Shared progression"): Insight is a
 	# permanent shared node, so NO source qualifies any more (the former
 	# Cistern / boss chest sources included). Provenance labels stay exact.
 	check(state.pending_level_ups == 6 and state.qualifying_choices() == 0 and RunState.INSIGHT_CHOICE_SOURCES.is_empty(),
@@ -640,7 +640,7 @@ func _test_queue_model() -> void:
 		"lowering the counter drops the OLDEST choice (never relabelled)")
 	state.pending_level_ups = 0
 	check(state.choice_queue().is_empty() and state.peek_choice().is_empty(), "zero pending = empty queue")
-	# Snapshot round trip (CHANGED CONTRACT: version 7, package 2b).
+	# Snapshot round trip (CHANGED CONTRACT: version 7, shared progression).
 	var live := RunState.new()
 	live.add_xp(live.xp_required(1))
 	live.grant_bonus_level(RunState.CHOICE_SOURCE_CISTERN_CHEST, true)
@@ -671,7 +671,7 @@ func _test_queue_model() -> void:
 	broken.choice_queue = "nonsense"
 	check(copy.restore_snapshot(broken) and copy.qualifying_choices() == 0, "a malformed queue fails closed")
 	# The legacy Insight block (version 1) adapts the quest. CHANGED CONTRACT
-	# (package 2b): its per-run rank is NOT a right and is ignored; the live
+	# (shared progression): its per-run rank is NOT a right and is ignored; the live
 	# (frozen permanent) rank stays.
 	var old := data.duplicate(true)
 	old.insight = {"version": 1, "rank": 2, "discoveries": ["insight.surface.memory_cache"]}
@@ -758,7 +758,7 @@ func _test_chest_provenance_model() -> void:
 	check(ledger.reserve("bad-flag", &"x", &"surface", Vector3.ZERO, {"levels": 1, "insight_eligible": 1}) == 0
 		and ledger.reserve("bad-source", &"x", &"surface", Vector3.ZERO, {"levels": 1, "level_source": 5}) == 0,
 		"a non-bool Insight flag or a malformed source refuses the whole reservation")
-	# CHANGED CONTRACT (package 2b): a legacy reward spec still asking for the
+	# CHANGED CONTRACT (shared progression): a legacy reward spec still asking for the
 	# run Cure slot is sanitized: the slot is DROPPED (never owed or paid).
 	var snapshot := ledger.reward_of(cistern)
 	check(int(snapshot.levels) == 1 and int(snapshot.cures) == 1 and not bool(snapshot.cure_slot)
@@ -794,7 +794,7 @@ func _test_chest_provenance_model() -> void:
 # ----------------------------------------------------------- oasis option --
 
 func _test_oasis_option_model() -> void:
-	# CHANGED CONTRACT (package 2b, docs/SHARED_PROGRESSION.md): Sharpened
+	# CHANGED CONTRACT (shared progression, docs/ARCHITECTURE.md "Shared progression"): Sharpened
 	# Sight (+1 Insight) is REMOVED from the Oasis pool; Insight is the
 	# permanent shared node. Fresh Insight stays an ordinary bonus level.
 	var rules: OasisRewardRules = load("res://data/run/standard_oasis_reward_rules.tres")
@@ -981,7 +981,7 @@ func _test_qualifying_chest_choice() -> void:
 	var state: RunState = arena.run_state
 	var lu: Node = arena.level_ups
 	var base: Vector3 = arena.player.global_position
-	# CHANGED CONTRACT (package 2b, docs/SHARED_PROGRESSION.md): a chest built
+	# CHANGED CONTRACT (shared progression, docs/ARCHITECTURE.md "Shared progression"): a chest built
 	# from the LEGACY Cistern spec (slot + insight_eligible) pays its level and
 	# Cure only: the slot is dropped, its choice is UNQUALIFIED, the Insight
 	# card is neither offered nor accepted and the rank never rises.
@@ -1056,7 +1056,7 @@ func _test_mixed_queue_and_stale_cards() -> void:
 			lu.current_offer = real
 		lu.choose(first_ordinary(lu.current_offer))
 		await frames(2)
-	# CHANGED CONTRACT (package 2b): the chest head is unqualified too.
+	# CHANGED CONTRACT (shared progression): the chest head is unqualified too.
 	check(contexts == [["xp", false], ["xp", false], ["cistern_chest", false]], "XP heads first, then the chest (%s)" % str(contexts))
 	check(not insight_in_unqualified, "no Insight card in collected-XP level-ups")
 	await resolve_ordinary(arena)
@@ -1095,7 +1095,7 @@ func _test_rerolls_keep_source() -> void:
 	if not require(await open_chest_at(arena, chest) and int(arena.flow_state) == FLOW_UPGRADE, "the qualifying chest opened the menu"):
 		return
 	# Rerolls need the shared reroll node: this suite's lease owns it through
-	# the explicit fixture in run() (CHANGED CONTRACT, package 2b). The chest
+	# the explicit fixture in run() (CHANGED CONTRACT, shared progression). The chest
 	# head is unqualified now, so rerolls must keep it unqualified too.
 	var serial := int(lu.offer_context.get("serial", -1))
 	var same := true
@@ -1137,7 +1137,7 @@ func _test_full_build_and_mastery() -> void:
 	var candidates := upgrades.get_offer_candidates(QUALIFYING)
 	check(candidates.has(MASTERY) and candidates.has(INSIGHT_CARD) and candidates.size() == 2,
 		"seam (pure): MAX LEVEL Mastery and an explicitly qualifying context still coexist")
-	# CHANGED CONTRACT (package 2b): the real chest choice is never qualifying,
+	# CHANGED CONTRACT (shared progression): the real chest choice is never qualifying,
 	# so the real MAX LEVEL offer is Mastery only.
 	var chest := force_chest(arena, arena.player.global_position + Vector3(2.0, 0.0, 0.0), CISTERN_REWARD, "full:cistern")
 	if not require(await open_chest_at(arena, chest) and int(arena.flow_state) == FLOW_UPGRADE, "the chest opened the menu"):
@@ -1165,7 +1165,7 @@ func _test_real_trail_walk() -> void:
 		arena.advance_frame(STEP)
 	check(not quest.has_placement(&"trace_1") and field.sites.is_empty() and arena.discovery.objective() == null,
 		"Insight 0: no station, no objective")
-	# CHANGED CONTRACT (package 2b): no live grant source; the gated fixture
+	# CHANGED CONTRACT (shared progression): no live grant source; the gated fixture
 	# path stands in for a permanent Insight 1.
 	check(not state.insight.grant_rank(InsightState.SOURCE_OASIS) and state.insight.set_rank(1),
 		"Insight 1 through the gated fixture path (no live grant source)")
@@ -1288,7 +1288,7 @@ func _test_rank_gates_and_rewards() -> void:
 	var state: RunState = arena.run_state
 	var quest: InsightQuestState = state.insight.quest
 	var shards: Node = arena.shards
-	# CHANGED CONTRACT (package 2b): no live grant source exists any more; the
+	# CHANGED CONTRACT (shared progression): no live grant source exists any more; the
 	# rank-gate checks raise the rank through the gated fixture path (set_rank)
 	# exactly one step at a time, as the retired Oasis card did.
 	check(not state.insight.grant_rank(InsightState.SOURCE_OASIS), "the retired Oasis grant source is refused")
@@ -1429,7 +1429,7 @@ func _test_timed_survival_excluded() -> void:
 	check(state.insight.quest.placements().is_empty() and arena.discovery.field.sites.is_empty()
 		and arena.discovery.objective() == null, "Timed Survival: no quest station, no objective")
 	var context: Dictionary = arena.oasis._live_context()
-	# CHANGED CONTRACT (package 2b): Sharpened Sight is removed in every mode,
+	# CHANGED CONTRACT (shared progression): Sharpened Sight is removed in every mode,
 	# so the Oasis context no longer carries an Insight permission at all.
 	check(not context.has("insight_allowed") and not arena.oasis.rewards.rules.option_ids().has(&"sharpened_sight"),
 		"Timed Survival: no Sharpened Sight (removed everywhere)")
@@ -1461,7 +1461,7 @@ func _test_hud_and_languages() -> void:
 	var arena: Node = await new_arena()
 	if not composed(arena):
 		return
-	# CHANGED CONTRACT (package 2b): the gated fixture path instead of the
+	# CHANGED CONTRACT (shared progression): the gated fixture path instead of the
 	# retired Oasis grant source.
 	arena.run_state.insight.set_rank(1)
 	paused = true
@@ -1511,7 +1511,7 @@ func _test_real_scheduled_boss_chest() -> void:
 	var owed: Dictionary = chests.model.reward_of(chest)
 	check(int(owed.get("levels", 0)) == 1 and int(owed.get("cures", 0)) == 1 and not bool(owed.get("cure_slot", true)),
 		"the regular Endless boss chest owes exactly 1 bonus level + its existing Cure (%s)" % str(owed))
-	# CHANGED CONTRACT (package 2b, docs/SHARED_PROGRESSION.md) throughout this
+	# CHANGED CONTRACT (shared progression, docs/ARCHITECTURE.md "Shared progression") throughout this
 	# section: the boss chest level is an ORDINARY (unqualified) bonus level;
 	# Insight is the permanent shared node. Every other flow check is kept.
 	check(chests.model.provenance_of(chest) == [{"source": &"boss_chest", "insight": false, "count": 1}],
@@ -1723,7 +1723,7 @@ func _test_full_cistern_completion() -> void:
 	var chest := int(trial.reward_chest_id)
 	check(int(trial.reward_claims) == 1 and chest > 0 and chest_by_key(arena, "encounter:cistern_trial_cleared") == chest,
 		"the verified clear reserved its chest exactly once")
-	# CHANGED CONTRACT (package 2b, docs/SHARED_PROGRESSION.md): the Cistern
+	# CHANGED CONTRACT (shared progression, docs/ARCHITECTURE.md "Shared progression"): the Cistern
 	# chest owes level + Cure + the fixed trial currency claim; NO run Cure
 	# slot and NO Insight-qualifying level (both are permanent shared nodes).
 	var owed: Dictionary = chests.model.reward_of(chest)
@@ -1793,7 +1793,7 @@ func _test_mixed_sources_queue() -> void:
 	var state: RunState = arena.run_state
 	var quest: InsightQuestState = state.insight.quest
 	var chests: Node = arena.reward_chests
-	# 1. Oasis. CHANGED CONTRACT (package 2b): Sharpened Sight is removed; even
+	# 1. Oasis. CHANGED CONTRACT (shared progression): Sharpened Sight is removed; even
 	#    a weight for it in (test) data never draws it and a stale claim is
 	#    refused. The blessing claim queues NO choice; the XP choice already
 	#    waiting stays an ordinary head.
@@ -1897,7 +1897,7 @@ func _test_directional_arena() -> void:
 	var quest: InsightQuestState = state.insight.quest
 	var field: Node = arena.discovery.field
 	# Insight 3 EARLY: all three ranks before the first trace (CHANGED
-	# CONTRACT, package 2b: the gated fixture path stands in for the permanent
+	# CONTRACT, shared progression: the gated fixture path stands in for the permanent
 	# rank a shared Insight 3 binds at run start).
 	state.insight.set_rank(3)
 	paused = true

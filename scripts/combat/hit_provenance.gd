@@ -2,7 +2,7 @@ extends RefCounted
 
 # ---------------------------------------------------------------------------
 # HitProvenance: the FROZEN, value-only provenance of one attack / hit / death
-# cause (package 4e, docs/COMBAT_TARGETING.md). Preloaded (never a global
+# cause (docs/ARCHITECTURE.md "Combat targeting and provenance"). Preloaded (never a global
 # class); no nodes, no autoloads, no damage formula.
 #
 # WHAT IT HOLDS (all plain values; never an attacker or victim node)

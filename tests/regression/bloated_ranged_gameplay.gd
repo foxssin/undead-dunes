@@ -1,13 +1,13 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# BLOATED RANGED GAMEPLAY (package 4b): the distance-holding Bloated in REAL
+# BLOATED RANGED GAMEPLAY (enemy AI core): the distance-holding Bloated in REAL
 # composed arenas (shipped arena scene, real director spawns, real
 # CombatController / HostileProjectiles, real physics, terrain steering, crowd
-# rest and the real player capsule). Headless. Worker-written WITHOUT an
-# engine; the coordinator imports and executes it.
+# rest and the real player capsule). Headless; import the project in the
+# editor first.
 #
-# Unlike the 3c spit suites, the Bloateds here MOVE at their shipped speed
+# Unlike the Bloated spit / projectile foundation suites, the Bloateds here MOVE at their shipped speed
 # (1 m/s) unless a section pins them. screen_check_override = 1 except where
 # a section tests the off-screen rule. The player's weapon is disarmed and
 # the player is immune (no knockback / infection interferes unless a section
@@ -24,7 +24,7 @@ extends SceneTree
 #              no zigzag afterwards; a real knockback and an Ultimate pull
 #              still move a holding body
 #   walls      retreat into a finite wall, a cactus-like cylinder, a sealed
-#              U-pocket and (QA fix) a finite rear wall only 1.35 m from the
+#              U-pocket and a finite rear wall only 1.35 m from the
 #              player: never through the wall (no tunnel), never faster,
 #              escapes around finite obstacles even next to the player, only
 #              a sealed pocket falls back to a bounded HOLD; probe counts stay
@@ -43,7 +43,7 @@ extends SceneTree
 #              still moves it); death is asserted synchronously, after which
 #              only stable evidence (instance id, pool counters) is read, so
 #              a corpse freed by its death squash is never dereferenced
-#   reentry    (QA fix F7) a REAL arena Bloated, its physics disabled and
+#   reentry    (partial warning resurrection) a REAL arena Bloated, its physics disabled and
 #              stepped by hand: a cancel_spit_warning fired synchronously from
 #              the warning art's FIRST child_entered_tree, then (reused art)
 #              from the charge's visibility_changed, leaves charge, hint and
@@ -73,9 +73,9 @@ const KIND_NONE := 0
 const KIND_AUTHORED := 2
 const BLOATED_RADIUS := 0.75
 const SPEED_EPS := 0.002
-# walls / lifecycle minimums were raised by the QA fix pass (F4 near-player
-# rear wall; F5 synchronous death evidence; F3 a moving body after RESULT);
-# reentry was added by QA fix pass 2 (F7 partial warning resurrection).
+# walls / lifecycle minimums include the near-player rear wall, synchronous
+# death evidence and a moving body after RESULT; reentry guards against a
+# partial warning resurrection.
 const SECTION_MINIMUMS := {"approach": 10, "hold": 10, "retreat": 10, "walls": 22, "sight": 8, "crowd": 6, "pocket": 6,
 	"lifecycle": 22, "reentry": 24}
 
@@ -627,7 +627,7 @@ func _test_walls() -> void:
 		node.queue_free()
 	reset_area(arena)
 	await physics(2)
-	# 4. NEAR-PLAYER rear wall (QA fix F4): the Bloated 1.35 m from the REAL
+	# 4. NEAR-PLAYER rear wall: the Bloated 1.35 m from the REAL
 	# player (capsules apart), a finite wall right behind it (centre 2.30 m,
 	# 0.4 m thick, 3 m wide, both ends open). The retreat lies inside
 	# enemy.gd's near-player terrain zone and must still navigate around this
@@ -865,7 +865,7 @@ func _test_lifecycle() -> void:
 	# RESULT closes the service: warning ends at once, nothing new starts.
 	var late_direction := clear_direction(arena, 6.0)
 	var late := spawn_bloated(arena, late_direction * 5.0, true)
-	# QA fix F3: a second, MOVING Bloated (shipped speed) approaching from
+	# Moving body after close: a second, MOVING Bloated (shipped speed) approaching from
 	# 8.5 m when the service closes must stop every voluntary action.
 	var taken: Array[Vector3] = [late_direction]
 	var drifter := spawn_bloated(arena, clear_direction(arena, 9.0, taken) * 8.5)
@@ -939,7 +939,7 @@ func spit_art_children(body: Node) -> int:
 
 
 func check_parts(body: Node, expected: bool, label: String) -> void:
-	# Each warning part on its own (QA fix F7): a partly shown warning must not
+	# Each warning part on its own: a partly shown warning must not
 	# hide behind the legacy all-three helper is_spit_warning_visible().
 	var parts: Array = body.call("spit_warning_parts_visible")
 	check(parts.size() == 3 and bool(parts[0]) == expected, "%s: charge %s" % [label, "shown" if expected else "hidden"])
@@ -948,7 +948,7 @@ func check_parts(body: Node, expected: bool, label: String) -> void:
 
 
 func _test_reentry() -> void:
-	# QA fix F7: a SYNCHRONOUS cancel from inside the warning art's own
+	# Partial warning resurrection: a SYNCHRONOUS cancel from inside the warning art's own
 	# callbacks (child creation, a part being shown) must not let the running
 	# _show_spit_warning resurrect any part, and nothing may fire later.
 	var arena: Node = await new_arena(9797)

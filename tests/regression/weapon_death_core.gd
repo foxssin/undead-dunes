@@ -1,7 +1,7 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# WEAPON DEATH CORE (Step 11, docs/ARCHITECTURE.md "Weapon-dependent death
+# WEAPON DEATH CORE (docs/ARCHITECTURE.md "Weapon-dependent death
 # presentation"): the PURE models of the weapon-dependent Walker deaths and
 # the bounded renderer's bookkeeping, WITHOUT an arena. No autoload state is
 # written; no debug lease is needed. The renderer script is loaded at RUNTIME
@@ -15,7 +15,7 @@ extends SceneTree
 #   context      DeathContext's trailing visual hint: kept only when it matches
 #                the killing kind, frozen, the EXACT golden describe() /
 #                describe_provenance() keys, the separate describe_visual(),
-#                a freed source, the Step 9 assist fact and derive unchanged
+#                a freed source, the enemy-interaction assist fact and derive unchanged
 #   eligibility  the ONE selector: pistol / shotgun (primary + follow-up) /
 #                scythe (swing + Whirlwind) positives; scope, missing context /
 #                killing hit / hint, kind and identity mismatches, enemy /
@@ -47,7 +47,7 @@ extends SceneTree
 #
 # Each section prints "SECTION <name> checks=N"; below its minimum it fails as
 # "FAIL: SECTION INCOMPLETE". Every minimum equals the section's full,
-# unconditional check count (Author: NOT RUN; counted from the code).
+# unconditional check count (counted from the code).
 # Summary: "WEAPON DEATH CORE checks=N failures=M sections=K/8"; exit 1 on any
 # failure or incomplete section.
 # Run: <godot_console.exe> --headless --path . --audio-driver Dummy \
@@ -341,7 +341,7 @@ func _test_eligibility() -> void:
 func _test_request() -> void:
 	var pistol := bullet(&"pistol", &"primary_shot", 41)
 	var context := death(DamageSource.PROJECTILE, pistol.get_hit_provenance(), shot_hint(pistol, Vector3(0.0, 0.0, -3.0)))
-	# (Fix01 F4: named pistol_request, never shadowing the request() helper.)
+	# (Named pistol_request, never shadowing the request() helper.)
 	var pistol_request := Profiles.make_request(context, Profiles.PISTOL)
 	check(sorted_keys(pistol_request) == ["attack_id", "direction", "point", "profile", "seed", "victim_id"],
 		"a request has exactly the documented value keys")

@@ -1,9 +1,9 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# COIN REWARDS CORE: the Coin Rewards package (docs/COIN_REWARDS.md) WITHOUT
-# gameplay scenes. Headless. NOT RUN by the author (no engine access); the
-# coordinator runs it.
+# COIN REWARDS CORE: Coin rewards (docs/ARCHITECTURE.md "Coin rewards") WITHOUT
+# gameplay scenes. Headless.
+#
 #
 #   rules        no automatic kill / time / boss Coins (points unchanged), the
 #                legacy coin_seconds remainder stays inert, the fixed claim

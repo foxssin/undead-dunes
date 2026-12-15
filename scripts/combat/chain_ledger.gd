@@ -2,7 +2,7 @@ extends RefCounted
 
 # ---------------------------------------------------------------------------
 # ChainLedger: BOUNDED admission accounting for causal effect chains
-# (package 4e, docs/COMBAT_TARGETING.md "Bounded chains"). Preloaded (never a
+# (docs/ARCHITECTURE.md "Combat targeting and provenance", bounded chains). Preloaded (never a
 # global class); ids and counters only, no nodes, no callbacks, no queue.
 #
 # WHAT IT IS / IS NOT
@@ -12,10 +12,10 @@ extends RefCounted
 #   when an owner needs deferred work it keeps using its OWN
 #   DeferredEffectQueue (scripts/combat/deferred_effect_queue.gd). There is no
 #   global ledger and no shared queue; each owner keeps its own instance and
-#   budgets, so one effect family can never starve another. 4e ships NO live
-#   chain mechanic: no producer calls this yet and no existing cap changed.
+#   budgets, so one effect family can never starve another. NO live chain
+#   mechanic uses it: no producer calls this (the live enemy-effect chains use EnemyChainBudget).
 #
-# BOUNDS (coordinator prototype START TUNING for the isolated model tests,
+# BOUNDS (prototype START TUNING for the isolated model tests,
 # not user-specified numbers)
 #   max_generation      4    deepest admitted generation (root = 0)
 #   max_per_step        32   admitted events per ACTIVE step (all roots)

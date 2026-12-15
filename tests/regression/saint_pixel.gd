@@ -1,7 +1,7 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# SAINT PIXEL (Paket E3) regression: the Thirsting Saint's REFLECTIONS, MIRROR
+# SAINT PIXEL (Saint pixel-art pass) regression: the Thirsting Saint's REFLECTIONS, MIRROR
 # LUNGE lane / afterimages / skid, WEEPING POOL views and BURROW / EMERGE
 # accents, driven by the REAL arena (scenes/run/arena.tscn), the real optional
 # summon, BossDirector, real physics ticks and the real HazardField.
@@ -21,12 +21,12 @@ extends SceneTree
 #   art        atlas built once (41 cells), alpha 0/1, <= 6 colours, tinted
 #              outline on every painted edge, no TIME / depth_test_disabled;
 #              disc COVER RULE contains the exact disc and exceeds it by <= one
-#              cell diagonal; lane cover (E2 mirrors); mirrored facings; rising
+#              cell diagonal; lane cover (mirrors the Abomination lane rule); mirrored facings; rising
 #              / standing / cracked frames distinct; pointed teardrops
 #   identity   a real summoned Saint opts in (its anchors ARE the reflections,
 #              body / halo unchanged); a Saint with foreign data, a disguised
 #              Abomination, the real Abomination and the Pursuer do not; only
-#              exact saint_pool circles get a pool view; E1 untouched
+#              exact saint_pool circles get a pool view; specialist pixel art untouched
 #   lunge      REFLECTION harmless with the exact spot at the lane end; STRIKE
 #              lane exact from its first tick, full windup, real fill, no
 #              homing; ATTACK lit; afterimages ON the actual polyline; one skid
@@ -271,7 +271,7 @@ func flat(point: Vector3) -> Vector2:
 
 
 func lane_matches(boss: Node3D, fx: Fx) -> bool:
-	# The renderer's lane IS the boss's committed rectangle (E2 rule).
+	# The renderer's lane IS the boss's committed rectangle (Abomination lane rule).
 	var entry := fx.lane_state()
 	var half_width: float = boss.call("get_lane_half_width")
 	var length: float = boss.call("get_lane_length")

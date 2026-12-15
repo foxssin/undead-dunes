@@ -2,10 +2,10 @@ extends RefCounted
 
 # ---------------------------------------------------------------------------
 # SentinelRevolversRules: THE numbers and pure helpers of the Sentinel
-# Revolvers passive (package 3b, docs/PASSIVES.md). Preloaded, no nodes, no
+# Revolvers passive (docs/ARCHITECTURE.md "Passives"). Preloaded, no nodes, no
 # autoloads. The PassiveController's Sentinel effect, the level-up card
 # presentation, the Skill Tree detail text and the tests read everything
-# from here. Coordinator prototype values (package 3b start tuning).
+# from here. Prototype values (start tuning, not user-calibrated).
 #
 # BASE FORM (equipped; run rank 0)
 #   EXACTLY 2 visible revolvers, OPPOSITE each other on ONE shared circular
@@ -25,7 +25,7 @@ extends RefCounted
 #   PROJECTILE: a real, visible shot (no hitscan): 18 m/s, at most 7 m of
 #   flight and 0.6 s of lifetime (the 0.6 s would cover 10.8 m, so the
 #   flight distance is the binding limit at every rank), 50 damage in the
-#   Step 7 100-HP zombie unit (the legacy 0.5 of the 1-HP scale x
+#   x100 enemy-health unit (the base 0.5 of the 1-HP scale x
 #   HealthScale.UNIT), IDENTICAL for all characters. Every physics
 #   step SWEEPS the travelled segment with a ray against walls and enemy
 #   bodies (no tunnelling); the FIRST valid body ends the shot, a wall stops
@@ -125,7 +125,7 @@ const BASE_RANGE := 7.0
 const RANK_ONE_RANGE := 8.5
 const PROJECTILE_SPEED := 18.0
 const PROJECTILE_LIFETIME := 0.6
-# Step 7 unit (HealthScale.UNIT 100): the legacy 0.5 and 0.25.
+# x100 enemy-health unit (HealthScale.UNIT 100): the base 0.5 and 0.25.
 const BASE_DAMAGE := 50.0
 const RANK_THREE_DAMAGE := 25.0
 const MAX_PROJECTILES := 16

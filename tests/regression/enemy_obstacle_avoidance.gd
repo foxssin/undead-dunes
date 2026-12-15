@@ -498,7 +498,7 @@ func _test_architecture() -> void:
 	for path in ["res://scripts/enemies/scarab_enemy.gd", "res://scripts/enemies/thirsting_saint.gd"]:
 		check(not executable_source(path).contains("func _terrain_steering_kind"),
 			"%s inherits its steering rule (no duplicate)" % path.get_file())
-	# Bloated (package 3c spit) is a PHASE-HOOK specialist: its hook only
+	# Bloated (poison spit) is a PHASE-HOOK specialist: its hook only
 	# disables steering during SPIT_WARNING and otherwise defers to super();
 	# it owns no physics step and no steering algorithm of its own. The live
 	# per-phase answers are checked in _test_phase_eligibility.
@@ -1806,7 +1806,7 @@ func _test_real_arena() -> void:
 		"contact: the routed Walker overlaps the infection ContactArea")
 	fresh.run_state.immunity_remaining = 0.0
 	var hits: int = fresh.run_state.hits_taken
-	# CHANGED CONTRACT (package 4c, docs/ENEMY_MELEE.md): the routed Walker is
+	# CHANGED CONTRACT (enemy melee, docs/ARCHITECTURE.md "Enemy melee"): the routed Walker is
 	# a MIGRATED melee actor; its plain contact is harmless and only its real
 	# strike infects. The old "one hit through the real poll" is now: the
 	# contact judge alone accepts nothing, then the routed body's real strike

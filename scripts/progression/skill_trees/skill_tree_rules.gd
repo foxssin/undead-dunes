@@ -2,8 +2,8 @@ extends RefCounted
 
 # ---------------------------------------------------------------------------
 # SkillTreeRules: purchases, the free respec, the run snapshot and plain view
-# data of the character skill trees on ONE ProfileData (package 2a,
-# docs/SKILL_TREES.md). Pure and preloaded; GameProgress is the only
+# data of the character skill trees on ONE ProfileData
+# (docs/ARCHITECTURE.md "Skill trees"). Pure and preloaded; GameProgress is the only
 # production caller (it adds the run / read-only gates and the save).
 #
 # PURCHASE (purchase / check_purchase)
@@ -41,16 +41,16 @@ extends RefCounted
 #   ranks (stored rank clamped to the node maximum) as an immutable
 #   SkillTreeBuild. Ultimate nodes add no stat.
 #
-# PASSIVE NODES (package 3a, docs/PASSIVES.md): a tree may sell an equipable
+# PASSIVE NODES (docs/ARCHITECTURE.md "Passives"): a tree may sell an equipable
 #   passive (SkillTreeCatalog.passive_nodes_for). It is bought like an
 #   Ultimate node (one rank, "owned" when bought again, prerequisite rank 1)
 #   and is part of the respec: the respec refunds its paid cost and removes
 #   the passive's ownership ("passives" in the preview). Every rule here
-#   iterates all_nodes_for(); nodes_for() keeps the 2a shape. build_for()
+#   iterates all_nodes_for(); nodes_for() keeps the core shape. build_for()
 #   also freezes the character's VALID passive loadout
 #   (PassiveLoadoutRules.run_loadout) into the same snapshot.
 #
-# BASE-STAT NODES (Step 8, docs/ARCHITECTURE.md "Character base stats"):
+# BASE-STAT NODES (docs/ARCHITECTURE.md "Character base stats"):
 #   Vitality / Armour / Fortune are ordinary rank-by-rank stat nodes for
 #   purchase, prerequisites (Armour needs Vitality I, Fortune needs Shard
 #   Magnet I), the paid ledger and the full respec (all_nodes_for includes
@@ -170,7 +170,7 @@ static func purchase(profile: ProfileData, character_id: StringName, node_id: St
 static func respec_preview(profile: ProfileData, character_id: StringName) -> Dictionary:
 	# {"ok", "reason", "refund", "nodes": node ids removed, "kept": retained
 	#  Ultimate ids that stay owned, "ultimates": paid Ultimate ids removed,
-	#  "passives": owned passives removed (package 3a)}.
+	#  "passives": owned passives removed}.
 	var result := {"ok": false, "reason": OK_REASON, "refund": 0, "nodes": [], "kept": [], "ultimates": [],
 		"passives": []}
 	if profile == null or not Catalog.has_character(character_id):
@@ -237,10 +237,10 @@ static func spent_points(profile: ProfileData, character_id: StringName) -> int:
 
 
 static func base_stat_bonuses(profile: ProfileData, character_id: StringName) -> Dictionary:
-	# Step 8: the purchased TOTAL bonuses of the three base-stat nodes
+	# Base stats: the purchased TOTAL bonuses of the three base-stat nodes
 	# (fractions; 0.0 when not owned / unknown character). Effective ranks are
 	# clamped to the node maximum, so an abusive stored rank (e.g. 99) counts
-	# as rank 3 exactly like the 2a stat nodes. Keys: vitality, armour_bonus,
+	# as rank 3 exactly like the core stat nodes. Keys: vitality, armour_bonus,
 	# fortune, plus "ranks" (node id -> effective rank, owned nodes only).
 	var result := {"vitality": 0.0, "armour_bonus": 0.0, "fortune": 0.0, "ranks": {}}
 	if profile == null or not Catalog.has_character(character_id):
@@ -263,10 +263,10 @@ static func base_stat_bonuses(profile: ProfileData, character_id: StringName) ->
 
 static func build_for(profile: ProfileData, character_id: StringName, base_profile: Dictionary = {}) -> RefCounted:
 	# The immutable run snapshot of ONE character (neutral stats for an
-	# unknown one). Package 2b: the same snapshot also freezes the GLOBAL
+	# unknown one). Shared progression: the same snapshot also freezes the GLOBAL
 	# shared effects of this profile (SharedProgressionRules.effects), so the
 	# whole permanent entitlement of a run is captured at one moment.
-	# Step 8: `base_profile` is the PLAIN CharacterDefinition.base_stat_profile()
+	# Base stats: `base_profile` is the PLAIN CharacterDefinition.base_stat_profile()
 	# of the spawned character (empty = a neutral test actor: 100 HP, 8 m/s,
 	# no armour, no luck); the purchased Vitality / Armour / Fortune totals
 	# are frozen next to it. Nothing here keeps a profile or Resource reference.
@@ -290,14 +290,14 @@ static func build_for(profile: ProfileData, character_id: StringName, base_profi
 					walk = 1.0 + bonus
 				Catalog.STAT_SHARD_RADIUS:
 					radius = 1.0 + bonus
-	# Step 8: base profile + purchased base-stat bonuses (plain numbers).
+	# Base stats: base profile + purchased base-stat bonuses (plain numbers).
 	var bonuses := base_stat_bonuses(profile, character_id)
 	var stat_block := base_profile.duplicate(true)
 	stat_block["vitality"] = bonuses["vitality"]
 	stat_block["armour_bonus"] = bonuses["armour_bonus"]
 	stat_block["fortune"] = bonuses["fortune"]
 	ranks.merge(bonuses["ranks"] as Dictionary)
-	# Package 3a: the character's VALID passive loadout, frozen with the rest.
+	# Passives: the character's VALID passive loadout, frozen with the rest.
 	return Build.new(character_id, damage, walk, radius, ranks, SharedRules.effects(profile),
 		PassiveRules.run_loadout(profile, character_id), stat_block)
 
@@ -347,6 +347,6 @@ static func node_views(profile: ProfileData, character_id: StringName) -> Array[
 			"requires": required, "requires_rank": entry["requires_rank"],
 			"requires_name": String(required_entry.get("name", "")),
 			"state": state, "reason": reason, "retained": retained, "points": points,
-			# Step 8: always-active base-stat node (Vitality / Armour / Fortune).
+			# Base stats: always-active base-stat node (Vitality / Armour / Fortune).
 			"base_stat": Catalog.is_base_stat(entry)})
 	return views

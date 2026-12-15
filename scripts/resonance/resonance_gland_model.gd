@@ -67,7 +67,7 @@ extends RefCounted
 #   shards START flying, so expiry never interrupts a shard flight or owed
 #   XP, and the gland never grants XP itself.
 #
-# RESONANCE PULL (Resonance item pickups patch)
+# RESONANCE PULL (Resonance item pull of ground glands and Cures)
 #   While the buff is active the SAME BUFF_RADIUS also pulls physical items
 #   of the current area to the player: other ground glands (here, pull())
 #   and usable ground Cures (CureController.advance_resonance_pull, which

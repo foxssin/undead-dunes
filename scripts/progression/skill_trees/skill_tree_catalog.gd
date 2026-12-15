@@ -1,15 +1,15 @@
 extends RefCounted
 
 # ---------------------------------------------------------------------------
-# SkillTreeCatalog: THE data table of the character skill trees (package 2a,
-# docs/SKILL_TREES.md). Pure and preloaded (never a global class); names no
+# SkillTreeCatalog: THE data table of the character skill trees
+# (docs/ARCHITECTURE.md "Skill trees"). Pure and preloaded (never a global class); names no
 # autoload, so it compiles before any autoload exists. Like UltimateCatalog it
 # is a const table: costs, bonuses, prerequisites and player-facing texts are
 # DATA here, read by SkillTreeRules (purchases, respec, run snapshot) and the
 # Skill Tree menu. Nothing reads a UI position as an id.
 #
-# SHAPE (identical for each of the three characters; package 2a implements
-# exactly these FIVE nodes, nothing else is sold or charged):
+# CORE SHAPE (identical for each of the three characters; exactly these
+# FIVE core nodes; passive and base-stat nodes follow below):
 #
 #   branch "weapon"           branch "stride"            branch "harvest"
 #   [Weapon Damage 3 ranks]   [Walking Speed 3 ranks]    [Shard Magnet 3 ranks]
@@ -37,9 +37,9 @@ extends RefCounted
 # table; adding a node later means appending a template here, never reusing a
 # suffix.
 #
-# PASSIVE NODES (package 3a, docs/PASSIVES.md): a character tree may also
+# PASSIVE NODES (docs/ARCHITECTURE.md "Passives"): a character tree may also
 # sell an equipable PASSIVE (PassiveCatalog). They are listed by
-# passive_nodes_for() and NOT by nodes_for(), which keeps the identical 2a
+# passive_nodes_for() and NOT by nodes_for(), which keeps the identical core
 # five-node shape (and tree_cost() 32) of every character. all_nodes_for()
 # is nodes_for() + passive_nodes_for(); purchases, the respec, the spent
 # ledger and the menu use it, and node() finds every kind. Two passive
@@ -51,25 +51,25 @@ extends RefCounted
 #                                         Harvest; neither requires the other)
 #   gunslinger.passive.sentinel_revolvers branch "stride", tier 1, 1 rank,
 #                                         6 Gunslinger SP, requires Walking
-#                                         Speed rank 1 (package 3b; a SIBLING
+#                                         Speed rank 1 (a SIBLING
 #                                         of Gravity Core, whose own path is
-#                                         unchanged)
+#                                         independent)
 #   scattergunner.passive.scrap_guardians branch "stride", tier 1, 1 rank,
 #                                         6 Scattergunner SP, requires
-#                                         Walking Speed rank 1 (package 3c; a
+#                                         Walking Speed rank 1 (a
 #                                         SIBLING of Dragon Breath, whose own
-#                                         path is unchanged)
+#                                         path is independent)
 #
-# Every character's full tree therefore costs 32 + 6 = 38 before Step 8;
-# the 2a shape (nodes_for / tree_cost 32) is unchanged.
+# Core + passive nodes therefore cost 32 + 6 = 38 per character
+# (without base-stat nodes); the core shape keeps nodes_for / tree_cost 32.
 #
-# BASE-STAT NODES (Step 8, docs/ARCHITECTURE.md "Character base stats"):
+# BASE-STAT NODES (docs/ARCHITECTURE.md "Character base stats"):
 # three ALWAYS-ACTIVE permanent stat nodes per character, APPENDED after the
 # passive nodes (base_stat_nodes_for). They are kind "stat" (bought rank by
 # rank like Weapon Damage) with "base_stat": true, never equipable passives or
 # run upgrade families (passive slots and the five-family limit unchanged):
 #
-#   branch "survival" (new)          branch "harvest"
+#   branch "survival"                branch "harvest"
 #   [Vitality 3 ranks]               [Shard Magnet 3 ranks]   (existing)
 #          | rank 1                         | rank 1
 #   [Armour 3 ranks]                 [Fortune 3 ranks]
@@ -80,9 +80,9 @@ extends RefCounted
 #
 # 18 SP more per character: full_tree_cost() = 38 + 18 = 56 for every
 # character (base_stat_tree_cost() 18). nodes_for() / tree_cost() (5 nodes /
-# 32 SP) and passive_nodes_for() keep their exact earlier meaning;
+# 32 SP) and passive_nodes_for() keep their own meaning;
 # all_nodes_for() = nodes_for + passive_nodes_for + base_stat_nodes_for, in
-# that order, so every earlier node keeps its position.
+# that order, so core and passive nodes keep stable positions.
 # ---------------------------------------------------------------------------
 
 const UltimateCatalog := preload("res://scripts/ultimates/ultimate_catalog.gd")
@@ -94,7 +94,7 @@ const KIND_PASSIVE := &"passive"
 const STAT_DAMAGE := &"weapon_damage"
 const STAT_WALK := &"walk_speed"
 const STAT_SHARD_RADIUS := &"shard_radius"
-# Step 8 base-stat node stats (see BASE-STAT NODES).
+# Base-stat node stats (see BASE-STAT NODES).
 const STAT_VITALITY := &"vitality"
 const STAT_ARMOUR := &"armour"
 const STAT_FORTUNE := &"fortune"
@@ -107,7 +107,7 @@ const ULTIMATE_PREFIX := "ultimate."
 # The three stable characters in catalog index order (0, 1, 2).
 const CHARACTER_IDS: Array[StringName] = [&"gunslinger", &"desert_reaper", &"scattergunner"]
 
-# Branch order is the menu's column order; Survival (Step 8) is appended.
+# Branch order is the menu's column order; Survival (base stats) is appended.
 const BRANCHES := [
 	{"id": BRANCH_WEAPON, "name": "Weapon"},
 	{"id": BRANCH_STRIDE, "name": "Stride"},
@@ -115,7 +115,7 @@ const BRANCHES := [
 	{"id": BRANCH_SURVIVAL, "name": "Survival"},
 ]
 
-# Step 8 base-stat node templates (see BASE-STAT NODES). Same shape as
+# Base-stat node templates (see BASE-STAT NODES). Same shape as
 # STAT_TEMPLATES plus an optional same-character prerequisite. "totals" are
 # TOTAL fractions per rank; "costs" INCREMENTAL SP. Armour totals are
 # FRACTIONS of damage (0.02 = 2 percentage points of armour).
@@ -168,10 +168,10 @@ const ULTIMATE_TEMPLATES := [
 const PASSIVE_TEMPLATES := [
 	{"passive": &"warden_blades", "character": &"desert_reaper", "branch": BRANCH_STRIDE, "tier": 1, "cost": 6,
 		"requires": "walk_speed", "requires_rank": 1},
-	# Package 3b (appended): the Gunslinger's Sentinel Revolvers.
+	# Appended: the Gunslinger's Sentinel Revolvers.
 	{"passive": &"sentinel_revolvers", "character": &"gunslinger", "branch": BRANCH_STRIDE, "tier": 1, "cost": 6,
 		"requires": "walk_speed", "requires_rank": 1},
-	# Package 3c (appended): the Scattergunner's Scrap Guardians.
+	# Appended: the Scattergunner's Scrap Guardians.
 	{"passive": &"scrap_guardians", "character": &"scattergunner", "branch": BRANCH_STRIDE, "tier": 1, "cost": 6,
 		"requires": "walk_speed", "requires_rank": 1},
 ]
@@ -258,7 +258,7 @@ static func passive_nodes_for(character_id: StringName) -> Array[Dictionary]:
 
 
 static func base_stat_nodes_for(character_id: StringName) -> Array[Dictionary]:
-	# The three Step 8 base-stat nodes of this character (see BASE-STAT NODES)
+	# The three base-stat nodes of this character (see BASE-STAT NODES)
 	# in template order (Vitality, Armour, Fortune). Fresh dictionaries.
 	var result: Array[Dictionary] = []
 	if not has_character(character_id):

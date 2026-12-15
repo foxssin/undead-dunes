@@ -53,7 +53,7 @@ extends Node3D
 #              two puddles). Exception: the boss slam legitimately requests
 #              several ring discs of one id in one frame, at different
 #              positions, so the position is part of the duplicate test.
-#              The queue is this field's OWN DeferredEffectQueue (package 4a,
+#              The queue is this field's OWN DeferredEffectQueue (combat lifecycle,
 #              scripts/combat/deferred_effect_queue.gd): the same bounded
 #              kernel PowderMarks uses for its explosions, but a separate
 #              instance with this field's cap, dedupe and batch flush, so
@@ -83,7 +83,7 @@ extends Node3D
 #               one featured bubble pop (mark_ambient_pop()). A throttled or
 #               dropped cue shows nothing extra; no timing depends on it.
 #
-# ENEMY EFFECT CONTEXT (Step 9, docs/ARCHITECTURE.md "Enemy interactions")
+# ENEMY EFFECT CONTEXT (docs/ARCHITECTURE.md "Enemy interactions")
 #   request_hazard() takes an OPTIONAL trailing EnemyEffectContext (frozen by
 #   the run's EnemyInteractions when the producer requested the piece). It is
 #   carried as one more value of the queued entry and set on the created node
@@ -96,7 +96,7 @@ extends Node3D
 #   enemy_effect_fields() are read-only views for the EnemyInteractions step
 #   (bookkeeping release and target work); this field never damages enemies.
 #
-# ESCALATED SLAM ORBIT (Step 10 Phase 2, docs/ARCHITECTURE.md "Escalated slam
+# ESCALATED SLAM ORBIT (escalation Phase 2, docs/ARCHITECTURE.md "Escalated slam
 # orbit")
 #   request_hazard() takes a second OPTIONAL trailing value: a frozen
 #   HazardOrbit (scripts/hazards/hazard_orbit.gd), sent ONLY by an escalated
@@ -230,7 +230,7 @@ func _flush_pending() -> void:
 			continue
 		var created := _create_hazard(entry["definition"], entry["position"], entry.get("shape") as HazardShape,
 			int(entry.get("source", 0)))
-		# Step 9 (ENEMY EFFECT CONTEXT): attached right after creation, in the
+		# ENEMY EFFECT CONTEXT: attached right after creation, in the
 		# same call (the _create_hazard signature is unchanged for subclasses).
 		# A node a creation callback already removed simply keeps nothing.
 		var effect_context := entry.get("enemy_effect") as RefCounted
@@ -348,7 +348,7 @@ func advance(delta: float) -> void:
 
 func find_touching(point: Vector3) -> Node3D:
 	# The first ACTIVE hazard containing the point (the player's position)
-	# whose frozen profile can hit (Step 7: a harmless field never hides a
+	# whose frozen profile can hit (player health: a harmless field never hides a
 	# damaging one lying under the same point).
 	for hazard in get_children():
 		if hazard.is_queued_for_deletion() or not hazard.can_infect():
@@ -384,7 +384,7 @@ func pending_count() -> int:
 
 
 func enemy_effect_contexts() -> Array[RefCounted]:
-	# Step 9 (ENEMY EFFECT CONTEXT): the contexts that still have WORK ahead:
+	# ENEMY EFFECT CONTEXT: the contexts that still have WORK ahead:
 	# every PENDING request that carries one and every LIVE (warning / active,
 	# not evicted) node that carries one. Fading, evicted and removed pieces
 	# are not listed: they can never damage again, so their chain and ledger
@@ -406,7 +406,7 @@ func enemy_effect_contexts() -> Array[RefCounted]:
 
 
 func enemy_effect_fields() -> Array[Node3D]:
-	# Step 9: the nodes that may damage enemies NOW: ACTIVE, not evicted, in the
+	# Enemy interactions: the nodes that may damage enemies NOW: ACTIVE, not evicted, in the
 	# tree (InfectiousPuddle.can_infect) and carrying a context; oldest first
 	# (creation order). WARNING and FADING pieces are never listed.
 	var result: Array[Node3D] = []

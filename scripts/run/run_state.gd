@@ -24,9 +24,9 @@ extends RefCounted
 # methods in any order. Area travel retains this same live model; snapshots
 # support inspection/validation and possible future persistence instead.
 #
-# PLAYER VITALITY (Step 7, docs/ARCHITECTURE.md "Player health and the
+# PLAYER VITALITY (docs/ARCHITECTURE.md "Player health and the
 # hostile hit profile")
-# Every character starts a run at rules.player_max_hp (100) HP. HP and the
+# A run starts at rules.player_max_hp (100) HP unless CHARACTER STATS binds the character maximum. HP and the
 # infection are TWO separate dimensions of the ONE accepted hit:
 #   apply_player_hit(hp_damage, infects)   the ONLY runtime entry. One atomic
 #       decision per accepted hit, in this order (nothing is changed when the
@@ -34,9 +34,9 @@ extends RefCounted
 #         1. ended run -> HIT_ENDED; a no-op profile (0 HP, infects false) ->
 #            HIT_NONE; running global immunity -> HIT_IMMUNE (counted)
 #         2. ACCEPTED: hits_taken, the ONE global immunity (get_hit_immunity,
-#            the same ACCEPTED-HIT IMMUNITY ORDER as before) for HP AND
+#            the ACCEPTED-HIT IMMUNITY ORDER below) for HP AND
 #            infection together
-#         3. HP damage (through the Step 8 mitigation hook, identity today).
+#         3. HP damage (through the armour mitigation, see CHARACTER STATS).
 #            HP <= 0 -> HIT_KILLED: the run is lost by HEALTH. A lethal hit
 #            consumes no carried Cure, starts no infection / episode and
 #            applies no hit penalty (HP death is the unambiguous cause, even
@@ -54,7 +54,7 @@ extends RefCounted
 # helper: it is apply_player_hit(0.0, true), i.e. exactly the old infection
 # rule with no HP damage. No runtime contact path calls it (CombatController
 # judges every hit through apply_player_hit with an explicit frozen profile).
-# CHARACTER STATS (Step 8, docs/ARCHITECTURE.md "Character base stats"):
+# CHARACTER STATS (docs/ARCHITECTURE.md "Character base stats"):
 #   bind_character_stats(max_hp, armour, luck) is called ONCE by the Arena
 #   with the values of the run's frozen SkillTreeBuild, before the first
 #   gameplay step (refused after any hit, heal or result, and a second time).
@@ -101,7 +101,7 @@ extends RefCounted
 #     picked up while infected heals instead of being stored)
 #   - once expired, nothing changes any more (terminal, like RESULT)
 #   - 0 <= hp <= max_hp; hp > 0 while not expired; hp == 0 exactly for a
-#     DEFEAT_HEALTH loss (Step 7)
+#     DEFEAT_HEALTH loss (player health)
 #   - level >= 1, 0 <= xp < xp_required(level), pending_level_ups >= 0
 #   - once an infection has started, minimum_infection_seconds <=
 #     infection_duration <= get_max_infection_duration() (infection_seconds
@@ -142,7 +142,7 @@ const HIT_WORSENED := &"worsened"
 const HIT_FATAL := &"fatal"
 
 # Why the run was lost (defeat_reason; empty while alive). HEALTH is the
-# Step 7 HP death; INFECTION the countdown running out; HIT the legacy
+# player-health HP death; INFECTION the countdown running out; HIT the legacy
 # "a further infecting hit's penalty emptied the countdown".
 const DEFEAT_NONE := &""
 const DEFEAT_HEALTH := &"health"
@@ -161,7 +161,7 @@ const FULL_HP_EPSILON := 0.0001
 # profiles are 10..40 HP, the heals 25 HP).
 const MAX_HIT_HP_DAMAGE := 1000.0
 const MAX_HEAL_HP := 1000.0
-# Step 8 CHARACTER STATS bounds (SkillTreeBuild sanitizes the same way).
+# CHARACTER STATS bounds (SkillTreeBuild sanitizes the same way).
 const MAX_ARMOUR := 0.5
 const MAX_LUCK := 4.0
 const MIN_CHARACTER_MAX_HP := 1.0
@@ -175,7 +175,7 @@ const PICKUP_STORED := &"stored"
 const PICKUP_FULL := &"full"
 const PICKUP_ENDED := &"ended"
 
-# Snapshot version 8 (Step 7) adds the player VITALITY: "hp", "max_hp"
+# Snapshot version 8 (player health) adds the player VITALITY: "hp", "max_hp"
 # (informational: the live maximum always comes from the rules and is never
 # raised by a snapshot), "hp_damage_taken", "hp_healed", "hp_heals" and
 # "defeat_reason". MIGRATION: a valid snapshot of versions 1..7 has no HP and
@@ -184,7 +184,7 @@ const PICKUP_ENDED := &"ended"
 # REJECTS the whole restore (nothing changes, like an unsupported nested
 # format); a finite value above the maximum is CLAMPED; a live (not expired)
 # state with 0 HP is contradictory and is rejected too.
-# Version 7 (package 2b) adds "meta_supplies" (the run's frozen
+# Version 7 (shared progression) adds "meta_supplies" (the run's frozen
 # shared Cure policy, informational: see SHARED SUPPLIES) and ignores the
 # retired "cistern_cure_slot_unlocked" flag of versions 5/6.
 # Version 6 added the per-choice provenance queue ("choice_queue",
@@ -198,7 +198,7 @@ const PICKUP_ENDED := &"ended"
 # The nested "insight" block is version 1 (adapted) or 2 (with the quest).
 const SNAPSHOT_VERSION := 8
 
-# SHARED SUPPLIES (package 2b, docs/SHARED_PROGRESSION.md)
+# SHARED SUPPLIES (docs/ARCHITECTURE.md "Shared progression")
 # bind_meta_supplies(capacity, starting) is called ONCE by the Arena at run
 # start with the values its frozen SkillTreeBuild captured (Cure pouch 1..3,
 # packed Cure 0..1). The capacity is bound FIRST; get_capacity() is then
@@ -215,14 +215,14 @@ const SNAPSHOT_VERSION := 8
 # The per-run Cistern slot reward is RETIRED: cistern_cure_slot_unlocked is a
 # read-only compatibility view that is always false.
 
-# CHOICE PROVENANCE (Insight Rework)
+# CHOICE PROVENANCE (choice sources)
 # Every pending level-up choice carries the provenance FROZEN when it was
 # granted, in a FIFO parallel to the level order (get_choice_level):
 #   {"source": StringName, "insight": bool}
 # add_xp() (collected Mutation Shards, oasis Supplies, quest Shard bundles)
 # queues CHOICE_SOURCE_XP; grant_bonus_level() queues its caller's source,
-# by default CHOICE_SOURCE_BONUS. CHANGED CONTRACT (package 2b): Insight is
-# a PERMANENT shared node now, so no level-up choice qualifies for an
+# by default CHOICE_SOURCE_BONUS. Shared progression: Insight is
+# a PERMANENT shared node, so no level-up choice qualifies for an
 # Insight card any more: INSIGHT_CHOICE_SOURCES is EMPTY and "insight" is
 # always false (a legacy insight_eligible flag, a v6 snapshot row or a
 # generic chest flag can never make it true). The source labels below stay
@@ -280,10 +280,10 @@ var mutations := MutationState.new()
 var insight := InsightState.new()
 
 # ----------------------------------------------------------------- vitality
-# See PLAYER VITALITY. max_hp comes from the sanitized rules (identical for
-# every character in Step 7); hp is this run's own state: Restart / Title
+# See PLAYER VITALITY. max_hp comes from the sanitized rules (the neutral
+# maximum of an unbound state); hp is this run's own state: Restart / Title
 # build a new RunState (full HP), travel / pause / choices keep this object.
-# Step 8: bind_character_stats() replaces the rules maximum once per run with
+# Character base stats: bind_character_stats() replaces the rules maximum once per run with
 # the character's frozen maximum (see CHARACTER STATS).
 var max_hp: float = 100.0
 var hp: float = 100.0
@@ -294,7 +294,7 @@ var hp_damage_taken: float = 0.0
 var hp_healed: float = 0.0
 var hp_heals: int = 0
 var damage_hits: int = 0
-# Step 8 CHARACTER STATS (bound once; see the header). armour is a fraction
+# CHARACTER STATS (bound once; see the header). armour is a fraction
 # in [0, MAX_ARMOUR]; luck_bonus a RELATIVE drop-chance bonus >= 0.
 var armour: float = 0.0
 var luck_bonus: float = 0.0
@@ -327,7 +327,7 @@ var rescue_episode: int = 0
 
 # -------------------------------------------------------------------- cures
 var cures: int = 0
-# RETIRED (package 2b): the per-run Cistern slot no longer exists. Kept as a
+# RETIRED (shared progression): the per-run Cistern slot does not exist. Kept as a
 # read-only compatibility view for older callers and snapshots: always
 # false, writes are ignored (see SHARED SUPPLIES).
 var cistern_cure_slot_unlocked: bool:
@@ -421,7 +421,7 @@ func get_capacity() -> int:
 
 
 func unlock_cistern_cure_slot() -> bool:
-	# RETIRED (package 2b): the Cistern no longer grants a run slot. Always
+	# RETIRED (shared progression): the Cistern grants no run slot. Always
 	# refused, nothing changes (fail closed for stale callers).
 	return false
 
@@ -580,7 +580,7 @@ func get_warning_level() -> int:
 
 func register_hit() -> StringName:
 	# LEGACY PURE-MODEL HELPER (see PLAYER VITALITY): an infecting hit with no
-	# HP damage, i.e. exactly the pre-Step-7 infection rule. Kept for fixtures
+	# HP damage, i.e. the infection-only compatibility rule. Kept for fixtures
 	# and model tests only; no runtime contact path calls it.
 	return apply_player_hit(0.0, true)
 
@@ -631,7 +631,7 @@ func apply_player_hit(hp_damage: float, infects: bool) -> StringName:
 
 
 func _mitigate_hp_damage(damage: float) -> float:
-	# Step 8 ARMOUR (see CHARACTER STATS): the accepted hit's HP damage after
+	# ARMOUR (see CHARACTER STATS): the accepted hit's HP damage after
 	# the run's armour, applied exactly once (the only caller is
 	# apply_player_hit, after immunity and before the subtraction). Records
 	# the raw and reduced amounts; never changes the attack itself.
@@ -1008,7 +1008,7 @@ func to_snapshot() -> Dictionary:
 		"hp_damage_taken": hp_damage_taken,
 		"hp_healed": hp_healed,
 		"hp_heals": hp_heals,
-		# Step 8 (additive, informational like "max_hp"): the bound character
+		# Character stats (additive, informational like "max_hp"): the bound character
 		# stats. Restore never re-binds, raises or lowers them from here.
 		"character_stats": get_character_stats(),
 		"hp_damage_prevented": hp_damage_prevented,
@@ -1043,7 +1043,7 @@ func restore_snapshot(data: Dictionary) -> bool:
 	# Restores a snapshot made by to_snapshot(). Returns false (and changes
 	# nothing) for an unsupported version. Out-of-range values are CLAMPED to
 	# the rules of THIS state, so a snapshot can never break the invariants.
-	# Package 2b: the carried Cures are clamped to THIS run's live capacity
+	# Shared progression: the carried Cures are clamped to THIS run's live capacity
 	# (rules + the shared pouch bound at its start). Neither the retired
 	# "cistern_cure_slot_unlocked" flag (versions 5/6) nor the informational
 	# "meta_supplies" block (version 7) can raise the capacity, re-bind the
@@ -1076,7 +1076,7 @@ func restore_snapshot(data: Dictionary) -> bool:
 			restored_reason = raw_reason
 	if snapshot_expired and restored_reason == DEFEAT_NONE:
 		# A lost legacy run (or a v8 run without a valid reason) was an
-		# infection death: the only defeat that existed before Step 7.
+		# infection death: the only defeat a pre-health (version < 8) snapshot can hold.
 		restored_reason = DEFEAT_INFECTION
 	if not snapshot_expired:
 		restored_reason = DEFEAT_NONE

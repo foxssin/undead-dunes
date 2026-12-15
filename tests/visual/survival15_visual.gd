@@ -1,5 +1,5 @@
 extends "res://tests/regression/survival15_gameplay.gd"
-# Coordinator captures of actual mode-selection, HUD, finale and payout UI.
+# Survive 15 Min captures of actual mode-selection, HUD, finale and payout UI.
 # Uses production flow and real accepted fixture kills. Not a balance run.
 var capture_count := 0
 var capture_dir := "res://tests/output/survival15_visual"

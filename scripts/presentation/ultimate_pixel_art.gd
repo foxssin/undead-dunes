@@ -2,7 +2,7 @@ extends RefCounted
 
 # ---------------------------------------------------------------------------
 # UltimatePixelArt: the original, code-generated pixel art of the six
-# Ultimates (Paket F). No PNG, no package file: six small stepped palettes and
+# Ultimates (Ultimate pixel effects). No PNG, no package file: six small stepped palettes and
 # hand-specified recipes (CureArt / GunslingerPixelArt pattern), rasterized
 # ONCE per process into ONE shared, nearest-filtered atlas. Presentation only:
 # nothing here is read by contact, damage, timing, caps or audio. Names no
@@ -52,7 +52,7 @@ extends RefCounted
 const GunArt := preload("res://scripts/presentation/gunslinger_pixel_art.gd")
 
 #
-# G REVISION 1 (appended cells; every earlier cell keeps its image and rect)
+# PLAYTEST REFINEMENT CELLS (appended last; every earlier cell keeps its image and rect)
 #   DRAGON BREATH DRAGON_SHOT 2 frames (a slim white-hot / gold / orange
 #                 incendiary projectile with detached spark specks; flat, pivot
 #                 = the head tip), FAN_SPARK 3 (a short gold spark streak of the
@@ -692,7 +692,7 @@ static func _flame_canvas(variant: int, frame: int) -> GunArt.Canvas:
 
 
 static func _blaze_canvas(variant: int, frame: int) -> GunArt.Canvas:
-	# One tongue of the ENGULFING body fire (Dragon Breath, G revision 1): a
+	# One tongue of the ENGULFING body fire (Dragon Breath, playtest refinement): a
 	# stepped multi-lobed flame, foot on the bottom edge; deep-red tips, orange
 	# body, gold core, a white-hot heart near the base (INHERITED: paler gold
 	# body, gold tips). The tongue bends left / up / right / slightly right and
@@ -1005,7 +1005,7 @@ static func _build_atlas() -> void:
 			var ribbon := _ribbon_canvas(width_index, stage)
 			# Pivot = the west edge's middle: segments are laid end to end.
 			entries.append([key_of(Kind.RIBBON, width_index, stage), ribbon, HARVEST_COLORS, Vector2(0.0, float(ribbon.height) * 0.5)])
-	# G REVISION 1: appended LAST, so every earlier cell keeps its place.
+	# PLAYTEST REFINEMENT CELLS: appended LAST, so every earlier cell keeps its place.
 	for frame in range(2):
 		var shot := _dragon_shot_canvas(frame)
 		entries.append([key_of(Kind.DRAGON_SHOT, 0, frame), shot, DRAGON_COLORS, Vector2(float(shot.width) - 1.0, float(shot.height) * 0.5)])
@@ -1015,7 +1015,7 @@ static func _build_atlas() -> void:
 		for variant in range(2):
 			var sweep := _sweep_canvas(variant, frame)
 			entries.append([key_of(Kind.SWEEP, variant, frame), sweep, TITAN_COLORS, _center_pivot(sweep)])
-	# G REVISION 1 (engulfing body fire): appended after every earlier cell.
+	# PLAYTEST REFINEMENT CELLS (engulfing body fire): appended after every earlier cell.
 	for variant in range(BLAZE_SIZES.size() * 2):
 		for frame in range(4):
 			var blaze := _blaze_canvas(variant, frame)

@@ -1,7 +1,7 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# TIMED SURVIVAL EVENTS (Patch 2): the authored Timed Survival timeline, the
+# TIMED SURVIVAL EVENTS (events and finale): the authored Timed Survival timeline, the
 # real finale and the SECURED reward phase. Headless, real arenas, all four
 # persistence leases; the real input/locale/audio/progress files are compared
 # byte-for-byte (SHA-256) before and after.
@@ -45,7 +45,7 @@ extends SceneTree
 #   outcome      after the secured victory stale accepted-hit callbacks and
 #                (deferred) defeat requests are refused in SECURED, behind a
 #                finale-frame upgrade choice and behind the pause menu (both
-#                coordinator reproductions); finish hold, chest flow and
+#                independent reproductions); finish hold, chest flow and
 #                finish_run(true) still end in one victory; a defeat before
 #                the finale kill and an Endless death still defeat
 #   characters   ignored obelisk still wins with all three characters
@@ -509,18 +509,18 @@ func _test_composition_and_endless() -> void:
 	# (intentional change 11 -> 12 Timed, 10 -> 11 Endless).
 	# Ultimates adds its shared activity/mastery controller in BOTH modes,
 	# including NONE loadouts: 13 Timed, 12 Endless. It adds no timeline.
-	# Gravebound Pursuer package: the HunterBossController is composed in BOTH
+	# Gravebound Pursuer: the HunterBossController is composed in BOTH
 	# modes (inert in Timed: the hunter is never armed there): 14 Timed, 13
 	# Endless (intentional change).
 	# Reward Presentation: the RewardRevealController (REVEAL modal) is
 	# composed in BOTH modes, right before the chests: 15 Timed, 14 Endless
 	# (intentional change).
-	# Passives package 3a: the PassiveController is composed in BOTH modes,
+	# Passives: the PassiveController is composed in BOTH modes,
 	# right after the Ultimates, even with no passive equipped (inert then):
 	# 16 Timed, 15 Endless (intentional change).
 	# Coin Rewards: the CoinDropController is composed in BOTH modes, right
 	# after the Resonance Gland: 17 Timed, 16 Endless (intentional change).
-	# STEP 7 (reports/Changed-Contracts-DE.md, "Komposition"): the
+	# Player health and damage (docs/ARCHITECTURE.md, "Medkits"): the
 	# MedkitDropController is composed in BOTH modes, right after the Coins:
 	# 18 Timed, 17 Endless (intentional change).
 	check(arena.timed_events != null and arena.timed_events.get_parent() == controllers
@@ -548,7 +548,7 @@ func _test_composition_and_endless() -> void:
 	var endless: Node = await new_arena(0, MODE_ENDLESS)
 	# Coin Rewards: the CoinDropController is one more Endless controller
 	# (intentional count change 15 -> 16; still no TimedEvents).
-	# STEP 7: the MedkitDropController too (intentional count change 16 -> 17).
+	# Medkit drops: the MedkitDropController too (intentional count change 16 -> 17).
 	check(endless.timed_events == null and endless.get_node("Controllers").get_child_count() == 17
 		and endless.ultimates.get_parent() == endless.get_node("Controllers"),
 		"Endless composes Ultimates, the hunter, the Coin and the Medkit controller but no timeline (17 controllers: no TimedEvents)")
@@ -568,7 +568,7 @@ func _test_composition_and_endless() -> void:
 
 
 func _passives_composed_inert(arena: Node, controllers: Node) -> bool:
-	# Passives package 3a: one PassiveController under Controllers, right after
+	# Passives: one PassiveController under Controllers, right after
 	# the Ultimates, sharing the single RunFlow; a fresh (leased) profile equips
 	# no passive, so it owns no effect, no view and no visuals.
 	var passives: Node = arena.get("passives")
@@ -632,7 +632,7 @@ func _test_runner_ring() -> void:
 		var runner := runners[index]
 		if absf(flat(runner.global_position, center) - 11.0) > 0.05 or flat(runner.global_position, arena.player.global_position) < 10.5:
 			geometry_ok = false
-		# Step 7 scale contract (Changed-Contracts-DE.md, "Einheit x100"): an
+		# x100 enemy-health unit (docs/ARCHITECTURE.md "Enemy health unit x100"): an
 		# unscaled ring Runner has 100 HP (the legacy 1).
 		if not is_equal_approx(float(runner.max_health), 100.0) or bool(runner.is_elite) or runner.definition.id != &"runner" \
 				or bool(runner.is_event_protected):
@@ -671,7 +671,7 @@ func _test_runner_ring() -> void:
 	if survivor != null:
 		var death: Vector3 = survivor.global_position
 		var dropped: int = arena.shards.model.dropped_total
-		# Step 7 scale contract (Changed-Contracts-DE.md, "Einheit x100"): one
+		# x100 enemy-health unit (docs/ARCHITECTURE.md "Enemy health unit x100"): one
 		# legacy point (1.0) kills the 1-HP Runner; it is 100 against 100 HP.
 		survivor.take_hit(100.0)
 		# Mutation Shards patch: the base XP is dropped as a shard and paid on
@@ -915,7 +915,7 @@ func _test_obelisk_hold_and_cohort() -> void:
 	arena.director.set_event_pressure(false)
 	check(far.is_inside_tree() and _guardians(arena).size() == 3, "crowd thinning skips guardians")
 	# An ordinary kill is never a guardian kill.
-	# Step 7 scale contract (Changed-Contracts-DE.md, "Einheit x100"): every
+	# x100 enemy-health unit (docs/ARCHITECTURE.md "Enemy health unit x100"): every
 	# overkill take_hit(99.0) of this suite is take_hit(9900.0) now, so it still
 	# KILLS a 100-HP Walker (otherwise the kill / no-credit controls would be
 	# vacuous).
@@ -1555,7 +1555,7 @@ func _test_unplaceable_and_restart() -> void:
 
 
 func _test_stale_outcomes_after_victory() -> void:
-	# Coordinator reproduction 1: a stale accepted FATAL hit callback after the
+	# Reproduction 1: a stale accepted FATAL hit callback after the
 	# genuine, secured finale kill.
 	var arena: Node = await new_arena(0)
 	arena.player.set_physics_process(false)
@@ -1572,7 +1572,7 @@ func _test_stale_outcomes_after_victory() -> void:
 		and String(arena.defeat_cause) == "" and counter(ProgressMetrics.SURVIVAL_VICTORIES) == victories,
 		"repro 1: the finish route still shows the victory once (win recorded once)")
 	await to_title()
-	# Coordinator reproduction 2: a deferred stale defeat request.
+	# Reproduction 2: a deferred stale defeat request.
 	arena = await new_arena(0)
 	arena.player.set_physics_process(false)
 	await secure_finale(arena)

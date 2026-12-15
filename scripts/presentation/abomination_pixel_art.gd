@@ -2,7 +2,7 @@ extends RefCounted
 
 # ---------------------------------------------------------------------------
 # AbominationPixelArt: original, code-generated pixel art of the Dune
-# Abomination's CHARGE, BURROW/EMERGE relocation and GRAVE QUAKE (Paket E2).
+# Abomination's CHARGE, BURROW/EMERGE relocation and GRAVE QUAKE (Abomination pixel effects).
 # No PNG, no package file: small palettes and hand-specified recipes (the
 # CureArt / EnemySpecialistPixelArt pattern). Presentation only: nothing here
 # is read by contact, damage, timing, caps, scheduling or audio. Names no
@@ -12,7 +12,7 @@ extends RefCounted
 #   SHAPE_LANE  the committed charge lane: the EXACT rectangle the boss script
 #               reports (start = aim_origin - dir * half_width, length =
 #               get_lane_length(), half width = get_lane_half_width(); the
-#               rectangle the old box lane covered). COVER RULE as in E1: a
+#               rectangle the old box lane covered). COVER RULE as in EnemySpecialistPixelArt: a
 #               cell is drawn when its closed square intersects the rectangle,
 #               so the staircase CONTAINS the footprint (<= 0.05 m per side,
 #               < 0.1 m past the far end) and never shrinks or moves it.
@@ -99,7 +99,7 @@ const K_CORE := 5
 const K_ACCENT := 6
 
 const CLEAR := Color(0.0, 0.0, 0.0, 0.0)
-# Dune sand of the boss (warmer and darker outline than E1's specialists).
+# Dune sand of the boss (warmer and darker outline than EnemySpecialistPixelArt's palette).
 const SAND_COLORS := [CLEAR, Color(0.24, 0.13, 0.06), Color(0.50, 0.34, 0.17), Color(0.74, 0.58, 0.34),
 	Color(0.89, 0.77, 0.52), Color(0.97, 0.90, 0.70), Color(0.36, 0.24, 0.13)]
 # Grave earth: olive-black outline, earth tones, one ash-green glow (the quake).

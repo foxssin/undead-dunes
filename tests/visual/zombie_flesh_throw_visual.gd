@@ -1,9 +1,9 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# ZOMBIE FLESH THROW VISUAL (package 4d): real-renderer captures of the
-# Walker flesh throw in the shipped arena. Worker-written WITHOUT an engine or
-# a renderer: NO capture exists yet and none is claimed; the coordinator runs
+# ZOMBIE FLESH THROW VISUAL (walker flesh throw): real-renderer captures of the
+# Walker flesh throw in the shipped arena. Requires a real renderer; this file
+# claims no capture by itself. Run
 # it on Forward+ AND Compatibility (one --out folder each).
 #
 # For 1280x720 and 640x480 (windowed):

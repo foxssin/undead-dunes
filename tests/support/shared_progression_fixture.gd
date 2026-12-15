@@ -2,11 +2,11 @@ extends RefCounted
 
 # ---------------------------------------------------------------------------
 # SharedProgressionFixture: EXPLICIT shared-progression ownership for test
-# suites (package 2b, docs/SHARED_PROGRESSION.md). Tests only, never
+# suites (docs/ARCHITECTURE.md, "Shared progression"). Tests only, never
 # referenced by production code.
 #
 # CHANGED CONTRACT: level-up rerolls are the shared node shared.rerolls and a
-# fresh profile does not own it. Suites written before package 2b tested the
+# fresh profile does not own it. Suites written before shared progression tested the
 # then-universal three rerolls; they keep that intention through
 # own_legacy_rerolls(), which gives the CURRENTLY LEASED in-memory profile
 # exactly the free retained right an imported pre-schema-4 profile receives
@@ -27,7 +27,7 @@ const LEGACY_REROLLS := "legacy_rerolls"
 
 
 static func own_legacy_rerolls(progress: Node) -> bool:
-	# The leased profile keeps the pre-2b universal rerolls (retained rank 1).
+	# The leased profile keeps the pre-shared-progression universal rerolls (retained rank 1).
 	if progress == null or not bool(progress.call("has_debug_lease")):
 		return false
 	var profile: ProfileData = progress.call("get_profile")

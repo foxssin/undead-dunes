@@ -1,9 +1,9 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# GUNSLINGER PIXEL audio (Paket C1): numeric checks of the Gunslinger report
-# cues, their routing per REAL trigger and audition WAVs for the coordinator /
-# user. A numeric pass is NOT a listening approval; nobody has listened here.
+# GUNSLINGER PIXEL audio (Gunslinger pixel-art pass): numeric checks of the
+# Gunslinger report cues, their routing per REAL trigger and audition WAVs for
+# a human reviewer. A numeric pass is NOT a listening approval.
 #
 #   routing   gun_shot / gun_shot_hot / steady_shot share the gun group, its
 #             3 voices, stealing and level band (hot REPLACES, never layers);

@@ -1,7 +1,7 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# PURSUER PIXEL (Paket E4) regression: the Gravebound Pursuer's GRAVE CLEAVE,
+# PURSUER PIXEL (Pursuer pixel-art pass) regression: the Gravebound Pursuer's GRAVE CLEAVE,
 # DEATH FURROW and BURIAL RING piece views, driven by the REAL arena
 # (scenes/run/arena.tscn, Desert Dunes Endless), the real BossDirector hunter
 # slot, real physics ticks and the real HazardField.

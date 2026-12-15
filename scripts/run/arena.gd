@@ -29,7 +29,7 @@ extends Node3D
 #                           active-combat / qualified-time clock (composed right
 #                           after combat; scripts/ultimates/)
 #   PassiveController       the run's FROZEN equipped passives (Warden Blades,
-#                           package 3a; Sentinel Revolvers, package 3b;
+#                           Sentinel Revolvers, Scrap Guardians;
 #                           scripts/passives/), composed right after the
 #                           Ultimates
 #   CureController          ground cures, drops, rescue cure, heartbeat
@@ -43,13 +43,13 @@ extends Node3D
 #                           collection radius and pulls usable ground Cures
 #                           (through the CureController) and other glands of
 #                           the current area (composed right after shards)
-#   CoinDropController      COIN REWARDS (scripts/coins/, docs/COIN_REWARDS.md):
+#   CoinDropController      COIN REWARDS (scripts/coins/, docs/ARCHITECTURE.md "Coin rewards"):
 #                           physical 20-Coin pickups (own seeded RNG stream,
 #                           one roll per eligible accepted kill, 5 %), bounded
 #                           per-area ledger, proximity pickup with the
 #                           gland's radius; every Coin is claimed through the
 #                           run's ProgressRun (composed right after resonance)
-#   MedkitDropController    MEDKITS (Step 7, scripts/medkits/): physical
+#   MedkitDropController    MEDKITS (player health, scripts/medkits/): physical
 #                           bandage kits healing +25 HP (own seeded RNG
 #                           stream, one 2 % roll per Coin-eligible accepted
 #                           kill, <= 8 per area / 8 areas, nearest-kit pickup
@@ -127,7 +127,7 @@ extends Node3D
 #   (active combat clock, charge, the one running effect) -> passive step
 #   (Warden Blades: one bounded query, budgeted cuts, rank III pulse;
 #   Sentinel Revolvers; Scrap Guardians shield orbit and recharge) -> hostile
-#   projectiles (package 3c: the Bloated spit pool, judged against walls,
+#   projectiles (the Bloated spit pool and the Walker flesh pool, judged against walls,
 #   the Scrap Guardian shields of THIS step and the player)
 # so a cure or a completed drink reached in the same step is applied before a
 # bite is judged, and an accepted hit resets the portal channel before a
@@ -150,7 +150,7 @@ extends Node3D
 # No other script compares mode ids. Endless keeps every event and composes
 # no TimedEventController.
 #
-# SURVIVE 15 MIN (RunModePolicy MODE_SURVIVAL_15; Survival15 package)
+# SURVIVE 15 MIN (RunModePolicy MODE_SURVIVAL_15)
 # The SAME owners, configured by explicit policy flags: is_survival is the
 # policy's timed_victory (timer AND finale), survival_duration becomes 900,
 # the director clock runs at x1, the TimedEventController runs the LIST
@@ -272,13 +272,13 @@ signal debug_navigation_requested(restart: bool)
 # The crosshair texture is 32 by 32 pixels; its center is the hotspot.
 const CROSSHAIR := preload("res://assets/ui/crosshair.svg")
 const DamageSource := preload("res://scripts/combat/damage_source.gd")
-# COIN REWARDS (docs/COIN_REWARDS.md): the 4e eligibility model is LIVE for
+# COIN REWARDS (docs/ARCHITECTURE.md "Coin rewards"): the reward eligibility model is LIVE for
 # the Coin drop decision only; the physical pickups' owner is composed below.
 const RewardEligibility := preload("res://scripts/combat/reward_eligibility.gd")
-# Step 9: the frozen death facts handed to the enemy-effect route.
+# Enemy interactions: the frozen death facts handed to the enemy-effect route.
 const DeathContext := preload("res://scripts/combat/death_context.gd")
 const CoinDropControllerScript := preload("res://scripts/coins/coin_drop_controller.gd")
-# Step 7: the physical bandage kits (health pickups).
+# Player health: the physical bandage kits (health pickups).
 const MedkitDropControllerScript := preload("res://scripts/medkits/medkit_drop_controller.gd")
 const RUN_ENTRY_POLICY := preload("res://scripts/progression/unlocks/run_entry_policy.gd")
 const TITLE_SCENE := "res://scenes/ui/menus/title_screen.tscn"
@@ -306,15 +306,15 @@ const SECURED_SETTLE_SECONDS := 1.5
 const FINALE_CHEST_SOURCE := &"timed_finale"
 # SCHEDULED BOSS CHEST: every genuine regular scheduled ENDLESS boss chest
 # pays ONE ordinary bonus-level upgrade choice next to its existing boss
-# Cure (provenance boss_chest). CHANGED CONTRACT (package 2b): that choice no
-# longer offers an Insight card; Insight is the permanent shared node bound
-# at run start (docs/SHARED_PROGRESSION.md). Every other reward source keeps
+# Cure (provenance boss_chest). Shared progression: that choice never
+# offers an Insight card; Insight is the permanent shared node bound
+# at run start (docs/ARCHITECTURE.md "Shared progression"). Every other reward source keeps
 # its own rewards.
 const SCHEDULED_BOSS_CHEST_LEVELS := 1
 # SURVIVE 15 MIN: the result cause of the technical end when the finale can
 # never begin (no victory, nothing invented).
 const FINALE_UNAVAILABLE_CAUSE := &"finale_unavailable"
-# Step 7: the result cause of a run lost because the player's HEALTH reached
+# Player health: the result cause of a run lost because the player's HEALTH reached
 # zero. &"infection" (the countdown ran out) and &"hit" (a further infecting
 # hit's penalty emptied the countdown) keep their legacy meaning and texts.
 const DEFEAT_HEALTH_CAUSE := &"health"
@@ -399,7 +399,7 @@ var shards: MutationShardController
 var resonance: ResonanceGlandController
 # Physical Coin pickups (see COIN REWARDS and CoinDropController).
 var coins: CoinDropControllerScript
-# Physical medkits (see MEDKITS in _compose_controllers; Step 7).
+# Physical medkits (see MEDKITS in _compose_controllers; player health).
 var medkits: MedkitDropControllerScript
 var level_ups: LevelUpController
 var mutation: MutationController
@@ -418,7 +418,7 @@ var encounter_context: EncounterContext
 var debug_hooks: RefCounted
 # This run's meta-progression record (see META PROGRESSION).
 var progress_run: ProgressRun
-# PERMANENT SKILL TREE BUILD (package 2a, docs/SKILL_TREES.md): the
+# PERMANENT SKILL TREE BUILD (docs/ARCHITECTURE.md "Skill trees"): the
 # independent, immutable snapshot of the SPAWNED character's permanent stats,
 # captured ONCE in _ready (GameProgress.capture_run_build) and handed as plain
 # numbers to the Player (walking, weapon damage via UpgradeState) and the
@@ -427,7 +427,7 @@ var progress_run: ProgressRun
 # a fresh snapshot.
 const SkillTreeBuild := preload("res://scripts/progression/skill_trees/skill_tree_build.gd")
 var meta_build: SkillTreeBuild
-# PASSIVES (package 3a, docs/PASSIVES.md): the run's equipped passives FROZEN
+# PASSIVES (docs/ARCHITECTURE.md "Passives"): the run's equipped passives FROZEN
 # in meta_build (equipped_passives) drive ONE PassiveController, composed
 # right after the Ultimates and stepped right after them in the PLAYING
 # physics step. UpgradeState.bind_passives() adds the improvement card of
@@ -448,7 +448,7 @@ var kill_count: int = 0
 var direct_weapon_kills: int = 0
 # Scheduled-boss kills only (optional bosses are counted by their owner).
 var boss_kills: int = 0
-# ENEMY INTERACTIONS (Step 9, _on_enemy_effect_death): kills of a
+# ENEMY INTERACTIONS (_on_enemy_effect_death): kills of a
 # player-caused poison chain (also inside kill_count), separate assist credit
 # (never inside kill_count), pure enemy kills that earned nothing, and
 # refused replayed notices of those routes.
@@ -458,7 +458,7 @@ var enemy_effect_kills_unrewarded: int = 0
 var enemy_effect_notices_refused: int = 0
 # Endless time-based difficulty level from the director (HUD only).
 var difficulty_level: int = 1
-# Why the run was lost: &"health" (Step 7: HP reached zero), &"infection"
+# Why the run was lost: &"health" (player health: HP reached zero), &"infection"
 # (the countdown ran out) or &"hit" (an infecting hit's penalty emptied the
 # countdown). Empty for victories.
 var defeat_cause: StringName = &""
@@ -562,7 +562,7 @@ func _ready() -> void:
 		meta_build = SkillTreeBuild.new(player.character.id, 1.0, 1.0, 1.0, {}, {}, [],
 			player.character.base_stat_profile())
 	player.apply_meta_build(meta_build)
-	# CHARACTER BASE STATS (Step 8, docs/ARCHITECTURE.md "Character base
+	# CHARACTER BASE STATS (docs/ARCHITECTURE.md "Character base
 	# stats"): the SAME frozen snapshot binds the run's authoritative maximum
 	# HP (base x (1 + Vitality); the run starts full), armour and Luck ONCE,
 	# before the first gameplay step and before the Coin / Medkit controllers
@@ -570,7 +570,7 @@ func _ready() -> void:
 	# base walking speed in apply_meta_build. Restart = new Arena = new capture.
 	run_state.bind_character_stats(meta_build.max_hp(), meta_build.armour(), meta_build.luck())
 	run_state.mutations.set_meta_shard_radius_multiplier(meta_build.shard_radius_multiplier())
-	# SHARED PROGRESSION (package 2b, docs/SHARED_PROGRESSION.md): the SAME
+	# SHARED PROGRESSION (docs/ARCHITECTURE.md "Shared progression"): the SAME
 	# frozen snapshot binds the global effects ONCE, before anything can
 	# collect, trade or present a Cure: pouch capacity first, then exactly one
 	# packed Cure for this new run (not a pickup: no telemetry, recovery,
@@ -675,7 +675,7 @@ func _compose_controllers() -> void:
 	root.add_child(passives)
 	passives.call("setup", flow, player, meta_build.equipped_passives() if meta_build != null else [],
 		GameAudio.play_sfx)
-	# Package 3c: an equipped Scrap Guardians effect intercepts hostile
+	# Scrap Guardians: an equipped Scrap Guardians effect intercepts hostile
 	# projectiles (null otherwise: the pool then never asks for a shield).
 	combat.set_projectile_interceptor(passives.call("projectile_interceptor"))
 
@@ -716,10 +716,10 @@ func _compose_controllers() -> void:
 	coins.name = "Coins"
 	root.add_child(coins)
 	coins.setup(flow, player, camera, areas, loot_seed, progress_run, resonance.collection_radius)
-	# Step 8: the run's bound character Luck scales the ONE Coin roll.
+	# Character base stats: the run's bound character Luck scales the ONE Coin roll.
 	coins.bind_luck(run_state.get_luck_bonus())
 
-	# MEDKITS (Step 7): physical bandage kits that heal HEALTH only (own RNG
+	# MEDKITS (player health): physical bandage kits that heal HEALTH only (own RNG
 	# stream derived from the loot seed, never the XP / Cure / Resonance /
 	# Coin / Oasis streams; the Coin drop's frozen eligibility; the same
 	# Resonance-consistent pickup radius; scripts/medkits/).
@@ -826,7 +826,7 @@ func _compose_controllers() -> void:
 	# completed with the actual outcome (`opened`), see RewardRevealController.
 	reward_chests.begin_presentation = reward_reveal.reserve_chest
 	reward_chests.opened.connect(reward_reveal.on_chest_opened)
-	# Package 2b: the Cistern chest's Coins / Skill Points are claimed through
+	# Shared progression: the Cistern chest's Coins / Skill Points are claimed through
 	# THIS run's ProgressRun only (verified clear + chest identity, once).
 	reward_chests.claim_trial = _claim_trial_reward
 	# Coin Rewards: a boss chest's 100 Coins are claimed through THIS run's
@@ -988,7 +988,7 @@ func _enter_flow(state: int, previous: int) -> void:
 			# the reached charge progress stays (nothing is refunded).
 			ultimates.cancel_for_travel()
 			passives.call("cancel_for_travel")
-			# Flying spits and warnings never cross the fade (package 3c).
+			# Flying spits and warnings never cross the fade (hostile projectiles).
 			combat.cancel_hostile_for_travel()
 			travel.on_travel_entered()
 		RunFlow.State.RESULT:
@@ -1363,7 +1363,7 @@ func advance_frame(delta: float) -> void:
 	# It never changes the flow and never opens a modal.
 	if flow.is_playing():
 		coins.advance(delta)
-	# MEDKITS (Step 7): right after the Coins, with the same step's radius;
+	# MEDKITS (player health): right after the Coins, with the same step's radius;
 	# one kit at most, only while the player is below full health. It never
 	# changes the flow and never opens a modal.
 	if flow.is_playing():
@@ -1403,7 +1403,7 @@ func advance_secured(delta: float) -> void:
 	# COIN REWARDS: the reward walk may still collect ground Coins by hand
 	# (no sweep, no magnet; the gland is frozen, its radius is read as is).
 	coins.advance(delta)
-	# MEDKITS (Step 7): a kit may still be taken by hand in the reward walk; it
+	# MEDKITS (player health): a kit may still be taken by hand in the reward walk; it
 	# only heals (no result / achievement commit, no Coin window touched).
 	medkits.advance(delta)
 	_retire_secured_enemies()
@@ -1620,21 +1620,21 @@ func on_enemy_defeated(enemy: Node3D) -> void:
 	# handling. Removal/replacement never enters this real death pipeline.
 	if not is_instance_valid(enemy) or enemy.definition == null or not enemy.is_dead:
 		return
-	# The AUTHORITATIVE facts of this death (package 4a): a genuine death's
+	# The AUTHORITATIVE facts of this death (combat lifecycle): a genuine death's
 	# frozen DeathContext (killing kind, death point) wins over the mutable
 	# legacy death_cause and the live corpse position, so an earlier
 	# `defeated` listener rewriting either changes no classification and no
 	# drop point. A hand-emitted notice without a context falls back to them.
 	var death := CombatController.death_context_of(enemy, int(enemy.death_cause))
-	# ENEMY INTERACTIONS (Step 9, CHANGED CONTRACT; RewardEligibility ARENA
+	# ENEMY INTERACTIONS (RewardEligibility ARENA
 	# PIPELINE ROUTE): ONE route from the FROZEN killing hit and the FROZEN
 	# assist fact, decided here, before any listener below can touch the node.
-	# Every death that existed before Step 9 (no killing hit = hand-emitted
+	# Every player-side or legacy death (no killing hit = hand-emitted
 	# fixture notice, the legacy bridge incl. legacy NONE, every PLAYER-team
-	# source) stays on the UNCHANGED pipeline below. Only the NEW enemy /
-	# environment-sourced deaths of Step 9 enemy fields take the causal /
+	# source) stays on the standard pipeline below. Only the enemy /
+	# environment-sourced deaths of enemy-owned fields take the causal /
 	# assist / none branch. Bosses refuse every such source at the receiver
-	# (Enemy.refuses_enemy_effects), so a boss death is always the unchanged
+	# (Enemy.refuses_enemy_effects), so a boss death is always the standard
 	# pipeline (boss rewards / completion can never come from enemy fields).
 	var route: StringName = RewardEligibility.pipeline_route(death.get_killing_hit(), death.player_assist_qualified())
 	if route != RewardEligibility.ROUTE_LEGACY and not enemy.is_in_group(&"bosses"):
@@ -1644,8 +1644,8 @@ func on_enemy_defeated(enemy: Node3D) -> void:
 	# frozen BEFORE the death (spawn provenance, the killing damage kind):
 	#   direct   a PROJECTILE/MELEE kill of a non-excluded enemy: Ultimate
 	#            kill charge only
-	#   economy  12 Skill Point units (CHANGED CONTRACT, Coin Rewards: no
-	#            automatic kill Coin any more): a REGULAR-provenance enemy
+	#   economy  12 Skill Point units (Coin rewards: no
+	#            automatic kill Coin): a REGULAR-provenance enemy
 	#            (DamageSource REWARD PROVENANCE) killed by ANY player damage
 	#            family (direct, secondary, bleed, Ultimate), never a boss
 	#            (scheduled bosses earn the boss bonus instead), never an
@@ -1654,18 +1654,18 @@ func on_enemy_defeated(enemy: Node3D) -> void:
 	var summoned: bool = DamageSource.is_excluded_target(enemy) \
 		or (enemy.is_in_group(&"bosses") and optional_boss.is_optional_kill(enemy))
 	var direct: bool = DamageSource.is_direct_weapon(death.cause) and not summoned
-	#   economy boss  the +2 point boss bonus and (Coin Rewards) the boss's
+	#   economy boss  the +2 point boss bonus and (Coin rewards) the boss's
 	#            100-Coin CHEST entitlement: the SAME positive
 	#            eligibility (regular provenance, a player damage family, not
 	#            excluded) for a scheduled boss. An unattributed, debug or
 	#            excluded boss death is still a verified boss victory below
-	#            (statistics, achievements, first-Ultimate evidence) but pays
+	#            (statistics, achievements, boss-victory evidence) but pays
 	#            no currency.
 	var paid_death: bool = not summoned and DamageSource.is_reward_target(enemy) \
 		and DamageSource.is_player_attributed(death.cause)
 	var economy: bool = paid_death and not enemy.is_in_group(&"bosses")
 	var economy_boss: bool = paid_death and enemy.is_in_group(&"bosses")
-	#   coin drop  COIN REWARDS: the accepted 4e RewardEligibility decision of
+	#   coin drop  COIN REWARDS: the accepted RewardEligibility decision of
 	#            this death from its FROZEN killing-hit provenance and the
 	#            spawn facts (regular stamp, exclusions, boss). Only a direct or
 	#            explicit legacy-bridge PLAYER kill of a regular, non-excluded,
@@ -1738,7 +1738,7 @@ func on_enemy_defeated(enemy: Node3D) -> void:
 	# stream (after the run admitted this kill token); a hit leaves ONE
 	# physical 20-Coin pickup at the frozen death point. Nothing is paid here.
 	coins.on_enemy_killed(origin, enemy_token, coin_drop)
-	# MEDKITS (Step 7): the SAME frozen eligibility and kill token, ONE roll on
+	# MEDKITS (player health): the SAME frozen eligibility and kill token, ONE roll on
 	# the medkit stream (2 %); full health never skips the roll.
 	medkits.on_enemy_killed(origin, enemy_token, coin_drop)
 	var boss_coin_token := 0
@@ -1752,14 +1752,14 @@ func on_enemy_defeated(enemy: Node3D) -> void:
 		# any level-up could open the modal. Kill, boss and
 		# achievement facts stay HERE (genuine defeat); only the transferable
 		# Cure moves into the reward chest, opened later by the player.
-		# FINALE CHEST MIGRATION (Patch 2): an Endless boss keeps its chest
-		# (since the Insight Rework: Cure + one qualifying bonus level, see
-		# SCHEDULED BOSS CHEST). The Timed Survival finale (secured_finale) used to
-		# reserve nothing because its kill ended the run at once; now its kill
+		# FINALE CHEST (Timed Survival finale): an Endless boss keeps its chest
+		# (Cure + one qualifying bonus level, see
+		# SCHEDULED BOSS CHEST). The Timed Survival finale (secured_finale) kill
+		# does not end the run at once: it
 		# SECURES the victory first (RunFlow SECURED, before any modal
 		# callback) and the same earned guaranteed Cure goes into ONE finale
-		# chest the player can still open. Kill XP is unchanged (now the boss's
-		# Mutation Shard, swept into the player by the secured finale); no
+		# chest the player can still open. Kill XP is the boss's
+		# Mutation Shard, swept into the player by the secured finale; no
 		# extra level or slot is invented.
 		boss_kills += 1
 		if progress_run != null:
@@ -1810,11 +1810,11 @@ func on_enemy_defeated(enemy: Node3D) -> void:
 		# PLUS one ordinary bonus level, reserved once under this genuine
 		# kill's key (RunModePolicy: Endless 1 level; Survive 5 Min 0,
 		# defensive; Survive 15 Min midbosses 1 level + their earned Cure).
-		# CHANGED CONTRACT (package 2b): the level is never Insight-eligible
-		# any more (Insight is the permanent shared node).
+		# Shared progression: the level is never Insight-eligible
+		# (Insight is the permanent shared node).
 		# COIN REWARDS: the chest also carries this boss's verified Coin claim.
-		# Its existing contents are NOT rebalanced: the bonus level stays tied
-		# to the old condition (an earned Cure or a midboss chest), so a boss
+		# The bonus level stays tied
+		# to its own condition (an earned Cure or a midboss chest), so a boss
 		# whose Cure roll failed reserves a Coins-only chest, never a new level.
 		var boss_levels: int = mode_policy.scheduled_boss_chest_levels
 		var midboss_chest: bool = not mode_policy.midboss_times.is_empty() and boss_levels > 0
@@ -1836,9 +1836,9 @@ func on_enemy_defeated(enemy: Node3D) -> void:
 
 
 func _on_enemy_effect_death(enemy: Node3D, death: DeathContext, route: StringName) -> void:
-	# ENEMY INTERACTIONS (Step 9): the NEW branch of the ONE kill pipeline for a
+	# ENEMY INTERACTIONS: the enemy-effect branch of the ONE kill pipeline for a
 	# death caused by an opted-in enemy field (see on_enemy_defeated). The
-	# accepted 4e RewardEligibility classes decide, never the numeric kind:
+	# accepted RewardEligibility classes decide, never the numeric kind:
 	#   ROUTE_CAUSAL  (player-caused poison chain) XP shard, eligible non-Coin
 	#                 drops (Cure roll, Resonance roll, the rescue carrier's
 	#                 guaranteed Cure), causal KILL credit: ProgressRun.
@@ -1923,7 +1923,7 @@ func _on_hit_accepted(result: StringName, _source: Node3D) -> void:
 	if result == RunState.HIT_INFECTED:
 		cures.on_infection_started()
 	elif result == RunState.HIT_KILLED:
-		# Step 7: the health reached zero (the unambiguous cause, even when the
+		# Player health: the health reached zero (the unambiguous cause, even when the
 		# infection penalty would also have been fatal; see RunState).
 		finish_run(false, DEFEAT_HEALTH_CAUSE)
 	elif result == RunState.HIT_FATAL:
@@ -2214,7 +2214,7 @@ func get_result_details() -> Dictionary:
 		"hits_taken": run_state.hits_taken,
 		"infected": run_state.is_infected(),
 		"cause": defeat_cause,
-		# Step 7: the player's health at the end (informational; the cause
+		# Player health: the player's health at the end (informational; the cause
 		# above alone decides the defeat text).
 		"hp": run_state.hp,
 		"max_hp": run_state.max_hp,
@@ -2247,7 +2247,7 @@ func get_economy_result() -> Dictionary:
 		"points_total": int(wallet.points), "character_name": player.character.display_name \
 			if player != null and player.character != null else "",
 		"eligible": progress_run != null and not progress_run.is_tainted(),
-		# Package 2b: the part of the totals above that the Cistern chest paid.
+		# Shared progression: the part of the totals above that the Cistern chest paid.
 		"trial_coins": int(earned.get("trial_coins", 0)), "trial_points": int(earned.get("trial_points", 0)),
 		# Coin Rewards: the shares of collected pickups and opened boss chests
 		# (the secured reward walk included).
@@ -2320,7 +2320,7 @@ func refresh_hud() -> void:
 	hud.update_condition(run_state.is_infected(), run_state.infection_remaining,
 		run_state.get_infection_duration(), run_state.immunity_remaining,
 		run_state.get_warning_level(), run_state.cures, run_state.get_capacity(), elapsed_time)
-	# Step 7: the player's health, straight from the RunState.
+	# Player health: the player's health, straight from the RunState.
 	if hud.has_method(&"update_health"):
 		hud.update_health(run_state.hp, run_state.max_hp)
 	# Identity block: "Human" or "Mutated N/3" + owned names (Plague Core shows

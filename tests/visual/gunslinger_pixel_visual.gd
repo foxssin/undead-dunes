@@ -1,7 +1,7 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# GUNSLINGER PIXEL visual fixture (Paket C1): captures of the REAL arena,
+# GUNSLINGER PIXEL visual fixture (Gunslinger pixel-art pass): captures of the REAL arena,
 # camera, render pipeline, Player triggers, bullets and target contacts. No
 # mock art: every effect on screen was produced by a production event. The
 # tree is PAUSED for every still; time is advanced only by production clocks:

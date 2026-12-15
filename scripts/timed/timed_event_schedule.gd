@@ -44,7 +44,7 @@ extends Resource
 # event starts per frame. Events at or after the finale time never start.
 # Tests may build their own instance with other times (no new menu mode).
 #
-# LIST TIMELINE (Survival15 package; Survive 15 Min,
+# LIST TIMELINE (Survive 15 Min,
 # data/run/survival15_timed_events.tres): a non-empty `entries` list
 # (TimedEventEntry) replaces the three fixed events. The per-kind fields above
 # stay the DEFAULTS each entry may override (ring_count, Vulture subwaves ...).

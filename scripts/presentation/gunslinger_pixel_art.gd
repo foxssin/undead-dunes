@@ -2,7 +2,7 @@ extends RefCounted
 
 # ---------------------------------------------------------------------------
 # GunslingerPixelArt: the original, code-generated pixel art of the
-# Gunslinger's attacks (Paket C1). No PNG, no package file: small palettes and
+# Gunslinger's attacks (Gunslinger pixel effects). No PNG, no package file: small palettes and
 # hand-specified recipes (CureArt / HazardPixelArt pattern), rasterized ONCE
 # per process into ONE shared, nearest-filtered atlas plus a few tiny ground
 # textures. Presentation only: nothing here is read by contact, damage,

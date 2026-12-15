@@ -1,14 +1,14 @@
 extends Resource
 
 # ---------------------------------------------------------------------------
-# FleshThrowAttack: the DATA of the Walker's telegraphed flesh throw (package
-# 4d, docs/ZOMBIE_FLESH_THROW.md, docs/ARCHITECTURE.md "Walker flesh throw").
+# FleshThrowAttack: the DATA of the Walker's telegraphed flesh throw
+# (docs/ARCHITECTURE.md "Walker flesh throw").
 # An OPTIONAL attack module referenced by EnemyDefinition.flesh_throw. Only
 # data/enemies/walker.tres carries one; every other definition leaves it null
 # and never enters the flesh path. Read ONLY by the shared actor path in
 # scripts/enemies/enemy.gd (WALKER FLESH THROW). Preloaded by path (never a
-# global class). The numbers below are COORDINATOR START TUNING for this slice,
-# not historical user values.
+# global class). The numbers below are PROTOTYPE START TUNING for this attack,
+# not user-calibrated values.
 #
 # WHEN (all must hold, judged in the actor's ONE physics step, ACTIVE time)
 #   unit jam         at least min_blocked_seconds of continuous evidence that
@@ -40,7 +40,7 @@ extends Resource
 #   player's capsule), shot_height the release height above the feet. A start
 #   whose flat flight exceeds max_distance or lifetime is refused and counts as
 #   a cancelled attack. No homing, no splash, no puddle, no enemy effect.
-# PLAYER HIT PROFILE (Step 7) hp_damage and infects are EXPLICIT (script
+# PLAYER HIT PROFILE (player health) hp_damage and infects are EXPLICIT (script
 #   defaults 0 / false; the shipped Walker says 10 HP + infects, attack_key
 #   walker_flesh_throw) and frozen at the warning start. hp_damage > 0 with
 #   infects false is a real damaging hit; 0 HP and false consumes the ball on

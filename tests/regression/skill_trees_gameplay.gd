@@ -1,7 +1,7 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# SKILL TREES GAMEPLAY (package 2a, docs/SKILL_TREES.md): the permanent stats
+# SKILL TREES GAMEPLAY (docs/ARCHITECTURE.md "Skill trees"): the permanent stats
 # through REAL composed arenas, bought through the real GameProgress service
 # between runs. Headless.
 #

@@ -2,10 +2,10 @@ extends Resource
 
 # ---------------------------------------------------------------------------
 # SpitAttack: the data of the Bloated Zombie's telegraphed poison spit
-# (package 3c, docs/ARCHITECTURE.md "Bloated poison spit"). A small attack
+# (docs/ARCHITECTURE.md "Bloated poison spit"). A small attack
 # MODULE referenced by EnemyDefinition.spit_attack (data/enemies/bloated.tres)
 # and read ONLY by scripts/enemies/bloated_enemy.gd. Preloaded by path (never
-# a global class). Coordinator prototype values (package 3c start tuning).
+# a global class). Prototype values (start tuning, not user-calibrated).
 #
 # START (all must hold, checked in the Bloated's PLAYING physics step)
 #   alive, visible, on screen CONTINUOUSLY for min_visible_seconds, at least
@@ -17,7 +17,7 @@ extends Resource
 #   the player's GROUND point captured at the START is marked on the floor
 #   (a bounded landing marker plus a directional hint). The marker never
 #   follows the player; a knocked-back Bloated keeps the same target.
-# SHOT (a real ballistic LOB, user extension of package 3c) one ball leaves
+# SHOT (a real ballistic LOB, user extension) one ball leaves
 #   the belly at shot_height and flies a light arc (ProjectileKernel.solve_lob)
 #   to the FIXED target, its centre landing radius metres above the ground
 #   point: `speed` is the HORIZONTAL speed (6 m/s: the original straight-spit
@@ -32,7 +32,7 @@ extends Resource
 #   sphere sweep, shields, the player's capsule). No homing, no retargeting,
 #   no splash, no puddle; passes through enemies; ground / wall contacts end
 #   it with a short pixel puff and nothing else.
-# PLAYER HIT PROFILE (Step 7) hp_damage, infects, interceptable and the stable
+# PLAYER HIT PROFILE (player health) hp_damage, infects, interceptable and the stable
 #   attack_key are EXPLICIT data (script defaults 0 HP / no infection: an
 #   unconfigured module never invents an attack; the shipped Bloated says
 #   10 HP + infects, interceptable, attack_key bloated_spit). The pool freezes

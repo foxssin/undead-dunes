@@ -43,7 +43,7 @@ extends "res://scripts/enemies/dune_abomination.gd"
 # cures-first). This script never calls RunState and never infects directly.
 #
 # PHASE 2 (health <= phase2_health_fraction of max, i.e. 45000 of 90000 in
-# the Step 7 health unit; the fraction itself is unchanged)
+# the x100 enemy-health unit; the fraction itself is unit-free)
 #   The blade is raised (visual), approach speed becomes 3.8 m/s and the next
 #   attack waits phase2_raise_seconds. A Grave Cleave is then followed by ONE
 #   Death Furrow (combo) whose lane is snapshotted when the cleave's active
@@ -122,7 +122,7 @@ func configure_boss(boss_definition: BossDefinition, stage_value: int) -> void:
 
 func _configure_tuning() -> void:
 	tune = (tuning if tuning != null else PursuerTuning.new()).sanitized()
-	# PLAYER HIT PROFILES (Step 7): each recipe carries its tuning's explicit
+	# PLAYER HIT PROFILES (player health): each recipe carries its tuning's explicit
 	# profile and a stable attack key (never the display name).
 	cleave_hazard = _make_hazard(CLEAVE_HAZARD_ID, tune.cleave_color, tune.cleave_windup_seconds,
 		tune.cleave_active_seconds, &"pursuer_cleave", tune.cleave_hp_damage, tune.cleave_infects,

@@ -48,7 +48,7 @@ const SCENE_PLACEHOLDERS := ["0%", "Selected: Gunslinger / Pistol",
 	"Cures: 0 / 2", "INFECTED: 30.0s", "Sand Step [Space]: READY",
 	"Arrow keys to navigate  |  Enter to select", "UPGRADE",
 	"Level 2 reached!\nChoose one upgrade. The run is paused."]
-# Fix09: the startup signet is deliberately UNTRANSLATED branding. Its scene
+# Untranslated startup signet: the signet is deliberately UNTRANSLATED branding. Its scene
 # root sets Node.AUTO_TRANSLATE_MODE_DISABLED (tests/regression/startup_intro.gd
 # asserts that mode and both texts), so "COIL PROJECT" / "TEAM 10" are never
 # looked up in a catalog and need no msgid. They are NOT scene placeholders:
@@ -386,7 +386,7 @@ func _test_catalog_coverage() -> void:
 		if not _has(word, "input"):
 			missing.append("input name: " + word)
 	# 4. Static scene texts.
-	# Fix09: the REAL startup intro, instantiated outside the tree (no _ready,
+	# Untranslated startup signet: the REAL startup intro, instantiated outside the tree (no _ready,
 	# freed below), decides the narrow untranslated-signet exemption.
 	var signet_packed := load(SIGNET_SCENE) as PackedScene
 	var signet_root: Node = signet_packed.instantiate() if signet_packed != null else null
@@ -425,7 +425,7 @@ func _test_catalog_coverage() -> void:
 
 
 func _is_untranslated_signet(path: String, raw: String, scene_root: Node) -> bool:
-	# Fix09 NARROW exemption from the scene catalog check. True ONLY when:
+	# Untranslated-signet NARROW exemption from the scene catalog check. True ONLY when:
 	#   - the text comes from SIGNET_SCENE and is one of the two SIGNET_TEXTS,
 	#   - the given instance of that scene has a translation-DISABLED root,
 	#   - exactly ONE node in it carries this text, at the authorized label path,
@@ -458,7 +458,7 @@ func _collect_text_nodes(node: Node, text: String, into: Array[Node]) -> void:
 
 
 func _check_signet_predicate(packed: PackedScene, real_root: Node) -> void:
-	# Fix09: positive and negative controls of the narrow signet exemption.
+	# Untranslated startup signet: positive and negative controls of the narrow signet exemption.
 	# Every probe is a fresh instance outside the tree, freed right after.
 	check(real_root != null and real_root.auto_translate_mode == Node.AUTO_TRANSLATE_MODE_DISABLED
 		and _is_untranslated_signet(SIGNET_SCENE, "COIL PROJECT", real_root)
@@ -1016,7 +1016,7 @@ func _test_scythe() -> void:
 	check(weapon.display_name == "Scythe" and weapon.attack_sound == &"scythe_swing", "Scythe name and sound")
 	check(weapon.model_kind == WeaponDefinition.ModelKind.SCYTHE, "scythe model selected by data")
 	var stats: WeaponStats = player.get_stats()
-	# Step 7 scale contract (Changed-Contracts-DE.md "Fix07"): scythe damage is
+	# x100 enemy-health unit contract (docs/ARCHITECTURE.md, "Enemy health unit x100"): scythe damage is
 	# x100 at the source (saber.tres 2.0 -> 200.0); reach, arc and interval unchanged.
 	check(is_equal_approx(stats.melee_reach, 3.0) and is_equal_approx(stats.arc_degrees, 120.0) \
 		and is_equal_approx(stats.interval, 0.65) and is_equal_approx(stats.damage, 200.0), "documented scythe tuning")
@@ -1097,7 +1097,7 @@ func _test_scythe() -> void:
 func _test_interact_and_discovery() -> void:
 	var arena: Node = await _new_arena(0)
 	arena.run_state.insight.set_rank(2)
-	# Insight Rework: the first interactable station is the first Lost Trace
+	# Insight quest: the first interactable station is the first Lost Trace
 	# (placed by the field's bounded per-frame search on PLAYING frames).
 	await frames(10)
 	arena.discovery.field.ensure_sites()

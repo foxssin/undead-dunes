@@ -29,13 +29,13 @@ extends RunEncounter
 # The reward is RESERVED once at the verified clear as one collectible reward
 # chest (RewardChestController, EncounterContext.reward_chests) placed beside
 # the player in this room: a bonus level (the real three-card modal), one
-# Cure and (package 2b, docs/SHARED_PROGRESSION.md) a TRIAL CLAIM for 100
+# Cure and (docs/ARCHITECTURE.md "Shared progression") a TRIAL CLAIM for 100
 # Coins and +2 Skill Points of the run's character. Everything is paid only
 # when the player opens the chest; the currency only through the run's
 # ProgressRun (verified clear + this chest's identity, once per run, never
-# for a tainted / debug run) with the service's fixed amounts. CHANGED
-# CONTRACT: the chest no longer grants a run Cure slot and its level is no
-# longer Insight-eligible (both are permanent shared nodes now). A full
+# for a tainted / debug run) with the service's fixed amounts. The
+# chest grants no run Cure slot and its level is never
+# Insight-eligible (both are permanent shared nodes). A full
 # pouch leaves that Cure as a normal ground pickup (no free slot to make it
 # fit). Re-entering, replays or input spam never pay again.
 # The pressure keeps running around the chest; the return portal names an
@@ -45,7 +45,7 @@ extends RunEncounter
 # the reward reservation. ABORTED (invalid data), an unfinished trial, a
 # result or Restart never commits it.
 #
-# CISTERN SCARAB FLANKER ROLE (Step 10 addition, docs/ARCHITECTURE.md): this
+# CISTERN SCARAB FLANKER ROLE (docs/ARCHITECTURE.md "Charge tracking"): this
 # encounter owns ONE run-owned FlankHeading (scripts/enemies/ai/
 # flank_heading.gd). advance() updates it ONCE per active PLAYING frame in the
 # bound area from the player's deliberate movement intent and look direction.
@@ -53,8 +53,8 @@ extends RunEncounter
 # through the SpawnDirector "setup" hook (_bind_spawn_role ->
 # ScarabEnemy.configure_cistern_role, before add_child); Runners have no such
 # method and are untouched. Spawn counts, tiers, refills, caps, rewards, the
-# queue order and every RNG stream are unchanged.
-# SIDE COORDINATION (user-authorized Spread05 extension, FlankHeading
+# queue order and every RNG stream are independent of the role.
+# SIDE COORDINATION (user-authorized extension, FlankHeading
 # header): right after the heading update, advance() runs the context's ONE
 # bounded population pass (coordinate) per active PLAYING frame in the bound
 # area: it rebuilds the actual flank / rear occupancy and the incoming

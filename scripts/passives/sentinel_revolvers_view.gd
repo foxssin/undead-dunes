@@ -2,7 +2,7 @@ extends Node3D
 
 # ---------------------------------------------------------------------------
 # SentinelRevolversView: the presentation of the Sentinel Revolvers passive
-# (package 3b, docs/PASSIVES.md). Presentation only: it never decides a shot
+# (docs/ARCHITECTURE.md "Passives"). Presentation only: it never decides a shot
 # or a hit. The effect hands it the SAME revolver positions it fires from,
 # the SAME projectile positions it sweeps and the true impact points, so
 # what is seen is what shoots and hits.

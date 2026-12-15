@@ -189,7 +189,7 @@ func run() -> void:
 	gl.begin_debug_lease()
 	ga.debug_persistence_leases += 1
 	gp.begin_debug_lease()
-	# CHANGED CONTRACT (package 2b, docs/SHARED_PROGRESSION.md): rerolls are
+	# CHANGED CONTRACT (shared progression, docs/ARCHITECTURE.md "Shared progression"): rerolls are
 	# the shared node; the reroll-assisted offer search below keeps its
 	# intention through an explicit owned fixture.
 	SharedFixture.own_legacy_rerolls(gp)
@@ -582,7 +582,7 @@ func _test_data() -> void:
 	check(near(WeaponStats.build(reaper.weapon, {&"blood_path": 3}, Catalog.for_character(&"desert_reaper")).blood_path_seconds, 0.0),
 		"Blood Path without bleed has no effect (never a no-effect offer)")
 	# Reference budgets: the noncritical normal trigger after ordinary upgrades.
-	# Step 7 scale contract (Changed-Contracts-DE.md "Fix07"): reference_volley()
+	# x100 enemy-health unit (docs/ARCHITECTURE.md "Enemy health unit x100"): reference_volley()
 	# is absolute damage, x100 at the source (pistol 1 -> 100, shotgun 5 -> 500,
 	# Extra Pellets 3 8 -> 800, scythe 2 -> 200). Tolerances are unchanged.
 	check(near(WeaponStats.build(pistol.weapon, {}, everything).reference_volley(), 100.0)
@@ -818,7 +818,7 @@ func _test_steady_hand() -> void:
 	captured.clear()
 	fire(arena, Vector3.RIGHT)
 	var plain: AttackPayload = captured[0][0]
-	# Step 7 scale contract (Fix07): the plain pistol shot is 100 (was 1.0).
+	# x100 enemy-health unit: the plain pistol shot is 100 (was 1.0).
 	check(near(plain.damage, 100.0) and near(plain.steady_bonus, 0.0) and near(float(player.steady_charge), half),
 		"firing while charging is a normal shot and keeps the charge")
 	arena.toggle_pause()
@@ -1055,7 +1055,7 @@ func _test_powder_explosion() -> void:
 	await physics(2)
 	powder_diag(arena, target, "after-blast")
 	check(marks.explosions_done == 1 and marks.explosions_queued == 1, "exactly one blast for the marked projectile kill")
-	# Step 7 scale contract (Changed-Contracts-DE.md, "Einheit x100"): flat 0.6 -> 60.
+	# x100 enemy-health unit: flat 0.6 -> 60.
 	check(near(health_lost(inside), 60.0, 0.0001), "inside the 1.5 m radius: flat 60 damage (%.3f)" % health_lost(inside))
 	check(near(health_lost(outside), 0.0) and near(health_lost(walled), 0.0), "outside the radius and behind a wall: nothing")
 	check(death_cause_of(chained_id) == DamageSource.POWDER_BLAST,
@@ -1081,7 +1081,7 @@ func _test_powder_explosion() -> void:
 	# A secondary kind never detonates: unattributed (hazard/debug) damage.
 	var hazard_victim := spawn(arena, WALKER, Vector3(-4.0, 0.0, 3.0), 1.0)
 	_mark_with_triggers(arena, hazard_victim, payloads)
-	# Step 7 scale contract (Fix07): 5.0 -> 500.0 so this stays a real KILL of
+	# x100 enemy-health unit: 5.0 -> 500.0 so this stays a real KILL of
 	# the 100 HP Walker (5.0 would leave it alive and pass vacuously).
 	hazard_victim.call("take_hit", 500.0)
 	await physics(2)
@@ -1114,7 +1114,7 @@ func _test_powder_bounds() -> void:
 		"at most 32 marks: the 33rd replaces the oldest without a blast")
 	check(marks.max_marks_seen <= PowderMarks.MAX_MARKS, "never more than 32 marks at once")
 	var kills_before: int = arena.kill_count
-	# Step 7 scale contract (Fix07): lethal 5.0 -> 500.0 against 100 HP Walkers.
+	# x100 enemy-health unit: lethal 5.0 -> 500.0 against 100 HP Walkers.
 	for index in range(1, 33):
 		crowd[index].call("take_attributed_hit", 500.0, DamageSource.PROJECTILE)
 	check(marks.pending_count() == 32, "32 marked projectile kills queue 32 blasts")
@@ -1259,7 +1259,7 @@ func _test_shrapnel() -> void:
 	var context: ShrapnelContext = (captured[0][0] as AttackPayload).shrapnel
 	check(captured.size() == 5 and context != null and context.selected == PackedInt32Array([1, 3]),
 		"a regular trigger selects 2 of its 5 real pellets")
-	# Step 7 scale contract (Changed-Contracts-DE.md, "Fix08"): per_shard is
+	# x100 enemy-health unit (absolute damage values): per_shard is
 	# absolute damage: 30% of the x100 volley 500 over 2 shards = 75 (was 0.75
 	# of 5). The 30% fraction and the 2 tickets are unchanged.
 	check(near(context.per_shard, 75.0, 0.0001) and context.tickets_granted == 2, "500 volley damage x 30% = two shards of 75")
@@ -1273,7 +1273,7 @@ func _test_shrapnel() -> void:
 	var total := 0.0
 	for value in damages:
 		total += value
-	# Step 7 scale contract (Fix07): 30% of the x100 shotgun volley 500 = 150 (was 1.5 of 5).
+	# x100 enemy-health unit: 30% of the x100 shotgun volley 500 = 150 (was 1.5 of 5).
 	check(field.live_count() == 2 and near(total, 150.0, 0.0001), "range end: two shards worth 150 together (budget 30%% of 500)")
 	var hero: Node3D = arena.player
 	var on_floor := true
@@ -1297,7 +1297,7 @@ func _test_shrapnel() -> void:
 	var twin_b := spawn(arena, WALKER, spot - hero.global_position + Vector3(-0.15, 0.0, 0.0), 10.0)
 	await physics(4)
 	var lost := health_lost(twin_a) + health_lost(twin_b)
-	# Step 7 scale contract (Changed-Contracts-DE.md, "Einheit x100"): one shard 0.75 -> 75.
+	# x100 enemy-health unit: one shard 0.75 -> 75.
 	check(near(lost, 75.0, 0.0001) and (near(health_lost(twin_a), 0.0) or near(health_lost(twin_b), 0.0)),
 		"a shard hits exactly ONE enemy once (%.2f / %.2f)" % [health_lost(twin_a), health_lost(twin_b)])
 	check(field.live_count() == 1 and field.hits == 1, "the used shard disappeared")
@@ -1319,7 +1319,7 @@ func _test_shrapnel() -> void:
 	var tank_damage := 0.0
 	for tank in tanks:
 		tank_damage += health_lost(tank)
-	# Step 7 scale contract (Fix07): x100 -> 500 + 150 (was 5.0 + 1.5); Tank x20 = 12000 HP survives.
+	# x100 enemy-health unit: x100 -> 500 + 150 (was 5.0 + 1.5); Tank x20 = 12000 HP survives.
 	check(near(tank_damage, 500.0 + 150.0, 0.001), "five pellets + two shards: 650 damage in total (%.3f)" % tank_damage)
 	# A wall stops every pellet without a shard.
 	arena.combat.clear_transient_actors(null)
@@ -1653,8 +1653,8 @@ func _test_blood_path_curve() -> void:
 	# recorded leg (see below): anything inside the trail footprint (half
 	# width 0.45 + Walker radius 0.45 = 0.9 m) also overlaps the passing
 	# player capsule (0.45 + 0.45 = 0.9 m), so a pre-placed one is shoved
-	# out of the footprint by real body physics (coordinator QA, round 1:
-	# placed at 0.8 m, found at 1.148 m, correctly not hit).
+	# out of the footprint by real body physics (observed: placed at 0.8 m,
+	# found at 1.148 m, correctly not hit).
 	var behind := spawn(arena, WALKER, Vector3(2.0, 0.0, -1.9), 30.0)
 	await physics(2)
 	dash_steps.clear()
@@ -2000,7 +2000,7 @@ func _test_previews() -> void:
 	var steady := _texts(UpgradePresentation.describe(gun, &"steady_hand"))
 	check(steady.size() >= 1 and steady[0] == "Stand still 1s: next shot +50% damage", "Steady Hand: %s" % str(steady))
 	var powder := _texts(UpgradePresentation.describe(gun, &"powder_mark"))
-	# Step 7 scale contract (Changed-Contracts-DE.md, "Fix08"): the blast line
+	# x100 enemy-health unit (absolute damage values): the blast line
 	# shows absolute damage 60% x 100 = "60.0" (was "0.6"); the "60%" fraction,
 	# the 4s mark and the 1.5 m radius are unchanged. One decimal is the
 	# documented LocText.format_number(value, 1, 2) precision (the same call
@@ -2015,7 +2015,7 @@ func _test_previews() -> void:
 	var backpedal := _texts(UpgradePresentation.describe(shotgun, &"backpedal"))
 	check(backpedal.size() >= 1 and backpedal[0] == "Shoot while backing away: +20% walking speed for 0.4s", "Backpedal: %s" % str(backpedal))
 	var shrapnel := _texts(UpgradePresentation.describe(shotgun, &"shrapnel_charge"))
-	# Step 7 scale contract (Changed-Contracts-DE.md, "Fix08"): 75 per shard
+	# x100 enemy-health unit (absolute damage values): 75 per shard
 	# (30% of the x100 volley 500 over 2 shards), shown as "75.0" (was "0.75").
 	check(shrapnel.has("2 ground shards: together up to +30% volley damage") and shrapnel.has("75.0 damage per shard; each hits one enemy once"),
 		"Shrapnel Charge: %s" % str(shrapnel))
@@ -2039,7 +2039,7 @@ func _test_previews() -> void:
 		var localized := _texts(UpgradePresentation.describe(UpgradeState.new(character(SCATTERGUNNER)), &"shrapnel_charge"))
 		check(localized.size() == 3 and not localized.has("2 ground shards: together up to +30% volley damage"),
 			"%s: Shrapnel Charge is translated (%s)" % [locale, str(localized)])
-		# Step 7 scale contract (Changed-Contracts-DE.md, "Fix08"): the shard
+		# x100 enemy-health unit (absolute damage values): the shard
 		# number 75 is rendered "75,0" in de/pl (was "0,75"). The assertion still
 		# requires the decimal comma INSIDE the damage number, not the "2,5s".
 		check(" ".join(localized).contains("75,0"), "%s: decimal comma (%s)" % [locale, str(localized)])

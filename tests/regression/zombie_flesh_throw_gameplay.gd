@@ -1,13 +1,13 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# ZOMBIE FLESH THROW GAMEPLAY (package 4d): the Walker flesh throw in REAL
-# composed arenas (shipped arena scene, real director spawns bound through
-# CombatController.track_enemy, the run's real "FleshProjectiles" pool and
-# its real Bloated sibling, the ONE real infection judge, real physics, the
-# real player capsule, real Scrap Guardian shields). Headless.
-# Worker-written WITHOUT an engine (NO run is claimed); the coordinator
-# imports and executes it.
+# ZOMBIE FLESH THROW GAMEPLAY (docs/ARCHITECTURE.md "Walker flesh throw"): the
+# Walker flesh throw in REAL composed arenas (shipped arena scene, real
+# director spawns bound through CombatController.track_enemy, the run's real
+# "FleshProjectiles" pool and its real Bloated sibling, the ONE real infection
+# judge, real physics, the real player capsule, real Scrap Guardian shields).
+# Headless; import the project in the editor first.
+#
 #
 # FIXTURE STAGING (explicit; everything else is production):
 #   - the player is immune (1e6) and disarmed; spawning is off. An immunity /
@@ -37,7 +37,7 @@ extends SceneTree
 #   judge        cures FIRST in the same Arena step (pouch full -> STORED ->
 #                HIT_CURED), immunity and Ultimate protection consume the ball
 #                once without a later delivery, an explicit infects = false
-#                ball is refused before register_hit / cures, the 4c contact
+#                ball is refused before register_hit / cures, the enemy-melee contact
 #                filter never drops the real ball, ONE judgement per flight (a
 #                real hit_accepted listener clears the immunity and judges the
 #                same ball again: refused, one cure used, no infection), no
@@ -605,8 +605,8 @@ func throw_once(arena: Node, direction: Vector3, infects: bool = true) -> Dictio
 	if walker == null:
 		return {}
 	if not infects:
-		# STEP 7 CHANGED CONTRACT (reports/Changed-Contracts-DE.md,
-		# "infects=false"): infects = false WITH HP damage is a real damaging
+		# CHANGED CONTRACT (damage-only hits,
+		# infects = false): infects = false WITH HP damage is a real damaging
 		# hit now (covered by health_damage_gameplay.gd), so the refused
 		# "harmless" ball of this fixture is the no-op profile: 0 HP, no infection.
 		(walker.get("flesh") as Resource).set("infects", false)
@@ -856,7 +856,7 @@ func _test_judge() -> void:
 			check(state.hits_taken == hits and state.hits_ignored == ignored and state.cures == 1 and not bool(state.infected)
 				and _hit_results.is_empty(), "no register_hit, no cure used, no infection, no feedback")
 	# 4b. ONE judgement per flight: a real hit_accepted listener clears the
-	# immunity and calls judge_flesh_hit with the SAME ball (fix round F1).
+	# immunity and calls judge_flesh_hit with the SAME ball (reentrant judge guard).
 	var again := await throw_once(arena, direction)
 	ball = again.get("ball")
 	if require(ball != null and await wait_contact(pool, ball, 1.6), "one per flight: a real ball meets the capsule"):
@@ -1376,7 +1376,7 @@ func _test_lifecycle() -> void:
 		check(int(pool.call("active_count")) == 0, "travel: the flying ball is dropped")
 		await physics(steps(1.0))
 		check(int(arena.combat.get("flesh_judged")) == judged, "travel: no later contact")
-	# 4b. Travel clear DURING THE FIRE (fix round F2; distinct from the clear
+	# 4b. Travel clear DURING THE FIRE (fire-time clear guard; distinct from the clear
 	# during the warning above): nobody calls the clear from outside; a hide
 	# listener of the charge runs it inside _fire_flesh -> launch -> end_warning.
 	reset_area(arena)

@@ -4,7 +4,7 @@ extends Resource
 # ---------------------------------------------------------------------------
 # AbominationEscalation: the CENTRAL prototype numbers of the Dune
 # Abomination's repeat-appearance escalation
-# (data/bosses/dune_abomination_escalation.tres). Coordinator starting values,
+# (data/bosses/dune_abomination_escalation.tres). Prototype starting values,
 # NOT real-player calibrated balance.
 #
 # WHEN IT APPLIES (all of these, decided ONCE at spawn; see
@@ -23,7 +23,7 @@ extends Resource
 #   catch-up  x speed_multiplier (5.0 -> 5.75 m/s), hard capped at max_speed
 #             (<= BossDefinition.HARD_MAX_SPEED = Enemy.MAX_PURSUIT_SPEED 6)
 #   + ONE pattern: quake_pattern (BossAttackPattern.Kind.QUAKE)
-#   + STEP 10 PHASE 2 (approved addition; script defaults DISABLED, the
+#   + ESCALATION PHASE 2 (approved addition; script defaults DISABLED, the
 #     shipped .tres opts in; no health-based phase is involved):
 #     charge_tracking_*  the escalated Burrowing Charge tracks during the
 #                        first 50 % of its nominal sprint at <= 60 deg/s and
@@ -41,7 +41,7 @@ extends Resource
 # It NEVER changes: charge speed/distance, existing windups, slam / pulse
 # counts, health / XP / recovery scaling (BossDefinition STAGES). The boss's
 # ordinary turn rate is not scaled either. The ONE turn-related exception is
-# the opted-in STEP 10 PHASE 2 profile above: when the shipped .tres enables
+# the opted-in ESCALATION PHASE 2 profile above: when the shipped .tres enables
 # charge_tracking_*, the escalated identity's Burrowing Charge uses that
 # tracking window / turn rate / cumulative turn cap (frozen per attack)
 # instead of the normal 35 % / 45 deg/s / 18 deg profile. With the script
@@ -90,7 +90,7 @@ const GAPS_PER_RING := 2
 const MAX_PIECES := MAX_RINGS * GAPS_PER_RING
 const QUAKE_HAZARD_ID := &"abomination_quake"
 const DEFAULT_RADII := [3.0, 6.0, 9.0]
-# STEP 10 PHASE 2 bounds (see the header).
+# ESCALATION PHASE 2 bounds (see the header).
 const HARD_MAX_TRACKING_RATE := 360.0
 const HARD_MAX_TRACKING_TURN := 90.0
 const HARD_MAX_ORBIT_RATE := 60.0
@@ -128,7 +128,7 @@ const HARD_MAX_ORBIT_GRACE := 1.0
 # was chosen, the quake is chosen (reliably seen; anti-repeat still applies).
 @export var quake_max_skips: int = 2
 @export var quake_strike_sound: StringName = &"abomination_quake_strike"
-# PLAYER HIT PROFILE of every quake band (Step 7). Script defaults are
+# PLAYER HIT PROFILE of every quake band (player health). Script defaults are
 # harmless; the shipped tuning (dune_abomination_escalation.tres) says 40 HP
 # (a heavy slam), no infection (earth and stone), abomination_grave_quake.
 @export_range(0.0, 100.0) var quake_hp_damage: float = 0.0
@@ -188,7 +188,7 @@ func sanitized() -> AbominationEscalation:
 	copy.quake_hp_damage = _clamp(quake_hp_damage, 0.0, 100.0, 0.0)
 	copy.quake_infects = quake_infects
 	copy.quake_attack_key = quake_attack_key
-	# STEP 10 PHASE 2: only a genuine bool true with usable numbers opts in.
+	# ESCALATION PHASE 2: only a genuine bool true with usable numbers opts in.
 	copy.charge_tracking_window_fraction = _clamp(charge_tracking_window_fraction, 0.0, 1.0, 0.0)
 	copy.charge_tracking_turn_rate_degrees = _clamp(charge_tracking_turn_rate_degrees, 0.0, HARD_MAX_TRACKING_RATE, 0.0)
 	copy.charge_tracking_max_turn_degrees = _clamp(charge_tracking_max_turn_degrees, 0.0, HARD_MAX_TRACKING_TURN, 0.0)
@@ -317,7 +317,7 @@ func plan_quake(center: Vector2, aim_bearing: float, clip: Rect2) -> Array[Hazar
 
 
 func slam_orbit_total_degrees() -> float:
-	# STEP 10 PHASE 2: one outer column's whole sweep (30 deg/s x 1.5 s = 45).
+	# ESCALATION PHASE 2: one outer column's whole sweep (30 deg/s x 1.5 s = 45).
 	return slam_orbit_rate_degrees * slam_orbit_active_seconds if slam_orbit_enabled else 0.0
 
 

@@ -1,7 +1,7 @@
 extends RefCounted
 
 # ---------------------------------------------------------------------------
-# WeaponDeathArt: the original, code-generated pixel art of the Step 11
+# WeaponDeathArt: the original, code-generated pixel art of the
 # weapon-dependent Walker deaths (docs/ARCHITECTURE.md "Weapon-dependent death
 # presentation"). No PNG, no download, no package file: small palettes and
 # hand-specified recipes rasterized ONCE per process into ONE shared,

@@ -2,7 +2,7 @@ extends RefCounted
 
 # ---------------------------------------------------------------------------
 # HazardOrbit: the FROZEN orbit of ONE escalated Dune Abomination slam's six
-# OUTER lava columns (Step 10 Phase 2 addition, docs/ARCHITECTURE.md
+# OUTER lava columns (escalation Phase 2, docs/ARCHITECTURE.md
 # "Escalated slam orbit"). Preloaded by path (never a global class). Pure
 # value model plus a bounded registry of the columns it drives: no physics
 # query, no RNG, no autoload, no timer.
@@ -18,8 +18,8 @@ extends RefCounted
 #   rate       radians per ACTIVE second (30 deg/s shipped).
 #   active     the columns' ACTIVE seconds (1.5 s shipped): total sweep =
 #              rate x active (45 deg).
-#   serial     the owner's hazard_attack_serial (Step 9 ledger identity; the
-#              shared 100 HP-per-target ledger is the Step 9 DISCRETE boss
+#   serial     the owner's hazard_attack_serial (enemy-interaction ledger identity; the
+#              shared 100 HP-per-target ledger is the enemy-interaction DISCRETE boss
 #              ledger "b:<owner>:<serial>", untouched here).
 #
 # MOTION IS A PURE FUNCTION OF EACH COLUMN'S OWN ACTIVE CLOCK
@@ -45,7 +45,7 @@ extends RefCounted
 #   may still be pending this frame). The boss stays planted while it is
 #   true, bounded by its own hard hold limit.
 #
-# MISSING-REQUEST RETIREMENT (Fix08)
+# MISSING-REQUEST RETIREMENT
 #   A request the HazardField refused (full 16-entry queue, closed field,
 #   duplicate) or invalidated (clear / close / eviction of its batch) never
 #   creates a column, so without retirement unresolved() would stay true
@@ -82,7 +82,7 @@ var requested: int = 0
 var _columns: Array[WeakRef] = []
 # Diagnostics.
 var registrations_refused: int = 0
-# Fix08 (see MISSING-REQUEST RETIREMENT): requests retired as never created,
+# MISSING-REQUEST RETIREMENT diagnostics: requests retired as never created,
 # and the number of retire_missing() calls that retired at least one.
 var retired_missing: int = 0
 var retirements: int = 0

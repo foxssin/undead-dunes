@@ -1,12 +1,12 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# ABOMINATION PIXEL AUDIO (Paket E2): the five re-layered Dune Abomination cues
+# ABOMINATION PIXEL AUDIO (abomination pixel-art pass): the five re-layered Dune Abomination cues
 # (boss_burrow, boss_charge, boss_emerge, abomination_quake_tell,
 # abomination_quake_strike), their real routing through REAL boss transitions
 # and the real HazardField, the real 16-voice pool and offline exports.
 #
-#   catalog  the five cues keep EVERY playback field they had before Paket E2
+#   catalog  the five cues keep EVERY playback field they had before the re-layering
 #            (only "layers" changed; 3..10 layers); the bank still has 133 SFX
 #            and its global peaks; the callers are the real data / scripts
 #   pcm      deterministic render, exact frame count, finite, peak exactly
@@ -33,8 +33,8 @@ extends SceneTree
 #   export   one_shot_<id>.wav for the five cues at mix gain and two brief mixes
 #            through an offline copy of GameAudio's group interval / voice rules
 #            (raw peak and any applied gain reported). OFFLINE LIMITS: no pitch
-#            jitter, no global pool, no bus limiter. Nobody has listened to these
-#            files in this package; numbers are not a listening approval.
+#            jitter, no global pool, no bus limiter. The exported files still
+#            need a human listening review; numbers are not a listening approval.
 #
 #   <godot_console.exe> --headless --path . --audio-driver Dummy --max-fps 60 \
 #       --script res://tests/audio/abomination_pixel_audio.gd -- --out=<absolute folder OUTSIDE the project>
@@ -69,7 +69,7 @@ const QUAKE_ID := &"abomination_quake"
 const TELL := &"abomination_quake_tell"
 const STRIKE := &"abomination_quake_strike"
 const ONE_SHOTS: Array[StringName] = [&"boss_burrow", &"boss_charge", &"boss_emerge", TELL, STRIKE]
-# The playback fields these cues had BEFORE Paket E2 (only their layers changed).
+# The playback fields these cues had BEFORE the pixel-art re-layering (only their layers changed).
 const KEPT_FIELDS := {
 	&"boss_burrow": {"volume_db": -11.0, "group": &"boss_body", "max_voices": 1, "min_interval": 0.5, "steal": true,
 		"priority": 1, "gameplay": true},
@@ -88,7 +88,7 @@ const S_WINDUP := 2
 const S_RECOVERY := 4
 const S_BURROW := 5
 const S_EMERGE := 0
-# Pool fill (pitch 0.2 = five times longer, FILL_GAP apart): the E1 / Reaper
+# Pool fill (pitch 0.2 = five times longer, FILL_GAP apart): the specialist / Reaper
 # pool fill (enemy voices, decorative layers, weapons; group limits respected).
 const FILL: Array[StringName] = [&"tank_roar", &"scorpion_burrow", &"tank_death", &"powder_blast", &"vulture_dive",
 	&"walker_death", &"ricochet", &"runner_death", &"steady_ready", &"crit_hit", &"jackal_lunge", &"gun_shot", &"gun_shot",

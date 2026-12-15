@@ -2,7 +2,7 @@ extends RefCounted
 
 # ---------------------------------------------------------------------------
 # TargetPolicy: the IMMUTABLE target / effect permission of one attack
-# (package 4e, docs/COMBAT_TARGETING.md). Preloaded (never a global class);
+# (docs/ARCHITECTURE.md "Combat targeting and provenance"). Preloaded (never a global class);
 # plain values only, no nodes, no autoloads, no scene queries.
 #
 # OWNERSHIP

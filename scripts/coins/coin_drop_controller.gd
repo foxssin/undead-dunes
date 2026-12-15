@@ -1,8 +1,8 @@
 extends Node
 
 # ---------------------------------------------------------------------------
-# CoinDropController: the physical Coin pickups of ONE run (Coin Rewards,
-# docs/COIN_REWARDS.md). Created and wired by the Arena (composed right
+# CoinDropController: the physical Coin pickups of ONE run (Coin rewards,
+# docs/ARCHITECTURE.md "Coin rewards"). Created and wired by the Arena (composed right
 # after the ResonanceGlandController), freed with the arena scene, so
 # Restart and Title reset it. It never writes a file and never names an
 # amount to the wallet: the run's ProgressRun owns every entitlement.
@@ -24,7 +24,7 @@ extends Node
 #   basis), the AreaController (area id, floor height, bounds), the run's
 #   ProgressRun (authority) and a radius Callable (the Arena hands the
 #   Resonance Gland's collection_radius: 1.75 m, 7.0 m while resonant; no new
-#   magnet or radius stat; Step 8 Luck only scales the roll chance, DROPS 2).
+#   magnet or radius stat; character Luck only scales the roll chance, DROPS 2).
 #
 # DROPS (on_enemy_killed, from the Arena's ONE kill pipeline)
 #   Only for an ACCEPTED genuine death whose frozen killing-hit provenance and
@@ -34,7 +34,7 @@ extends Node
 #      token (a replayed or re-entrant death notice, a boss, a tainted or
 #      ended run is refused BEFORE any random number is drawn)
 #   2. ONE roll: COIN_DROP_PERCENT (5) in 100 on this controller's stream,
-#      scaled by the run's character Luck (Step 8, bind_luck / LuckRoll:
+#      scaled by the run's character Luck (base stats, bind_luck / LuckRoll:
 #      chance = min(1, 5 % x (1 + luck)); luck 0 is the exact legacy integer
 #      draw; the Coin VALUE stays 20)
 #   3. a hit asks the model where the pickup goes (merge / new / aggregate)
@@ -115,7 +115,7 @@ var rng := RandomNumberGenerator.new()
 var seed_value: int = 0
 var area: StringName = &""
 var bounds := Rect2()
-# Step 8: the run's frozen character Luck (bind_luck, once; 0 = legacy roll).
+# Character base stats: the run's frozen character Luck (bind_luck, once; 0 = legacy roll).
 var luck_bonus: float = 0.0
 var _luck_bound := false
 
@@ -160,7 +160,7 @@ static func roll_hits(generator: RandomNumberGenerator, luck: float = 0.0) -> bo
 
 
 func bind_luck(value: float) -> bool:
-	# Step 8: the Arena binds the run's character Luck ONCE, right after setup
+	# Character base stats: the Arena binds the run's character Luck ONCE, right after setup
 	# and before any kill. A second bind or a bind after a roll is refused.
 	if _luck_bound or rolls > 0 or _closed:
 		return false

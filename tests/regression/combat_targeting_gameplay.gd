@@ -1,7 +1,7 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# COMBAT TARGETING GAMEPLAY (package 4e, docs/COMBAT_TARGETING.md): the frozen
+# COMBAT TARGETING GAMEPLAY (docs/ARCHITECTURE.md "Combat targeting and provenance"): the frozen
 # provenance THROUGH the real game: real composed arenas, real SpawnDirector
 # spawns, the real Player trigger (Player._perform_attack -> shot_requested ->
 # CombatController.spawn_bullet), real bullet flights with real physics, the
@@ -21,7 +21,7 @@ extends SceneTree
 #               original Player) that is FREED during the flight: the death
 #               still names its id (never dereferenced). The original Player
 #               flight surviving the destruction of the Player and Arena is a
-#               separate, complementary coordinator control.
+#               separate, complementary control outside this suite.
 #   rejected    zero / negative / NaN / INF damage, an ENEMY provenance (no
 #               friendly fire), null / legacy / unknown provenances, a dead
 #               target and a phase-protected (buried) Burrowing Scorpion never

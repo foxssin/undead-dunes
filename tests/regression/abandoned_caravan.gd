@@ -4,7 +4,7 @@ extends SceneTree
 # ABANDONED CARAVAN regression (headless; pure models first, then REAL
 # composed arenas under all four persistence leases; the real input, locale,
 # audio and progress files are compared by SHA-256 before and after).
-# Worker-written, NOT RUN by the worker: the coordinator executes it.
+#
 #
 # Covers the expanded identity encounter (internal id forgotten_shelter):
 #   definition     shipped tuning (6/8 Walkers at 0/10 s, 20 s, 3 marks, 10
@@ -193,7 +193,7 @@ func run() -> void:
 	# One profile store for both routes: Two Ways Home needs both identities.
 	var store := MemoryProfileStore.new(ProfileOwner.local_owner())
 	gp.begin_debug_lease({"store": store})
-	# CHANGED CONTRACT (package 2b): rerolls are the shared node; the route
+	# CHANGED CONTRACT (shared progression): rerolls are the shared node; the route
 	# checks of an untouched three-reroll budget keep an explicit owned fixture.
 	check(SharedFixture.own_legacy_rerolls(gp), "fixture: the leased profile owns the shared reroll node")
 	await _test_human_route()
@@ -1128,7 +1128,7 @@ func _test_mutated_route() -> void:
 
 func _test_insight_queue() -> void:
 	gp.begin_debug_lease({"store": MemoryProfileStore.new(ProfileOwner.local_owner())})
-	# CHANGED CONTRACT (package 2b, docs/SHARED_PROGRESSION.md): rerolls are
+	# CHANGED CONTRACT (shared progression, docs/ARCHITECTURE.md "Shared progression"): rerolls are
 	# the shared node (explicit owned fixture keeps this check's intention)
 	# and NO head qualifies for Insight any more, the boss head included.
 	check(SharedFixture.own_legacy_rerolls(gp), "fixture: the leased profile owns the shared reroll node")

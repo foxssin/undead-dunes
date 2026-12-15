@@ -1,9 +1,9 @@
 extends RefCounted
 
 # ---------------------------------------------------------------------------
-# EnemyInteractions: the run-owned Step 9 service that lets OPTED-IN enemy
+# EnemyInteractions: the run-owned enemy-interaction service that lets OPTED-IN enemy
 # ground effects damage NORMAL enemy units (docs/ARCHITECTURE.md "Enemy
-# interactions (Step 9)"). Preloaded (never a global class); created and
+# interactions"). Preloaded (never a global class); created and
 # driven by CombatController. It owns:
 #
 # 1. THE ONE ACTIVE GAMEPLAY CLOCK
@@ -25,8 +25,8 @@ extends RefCounted
 #              one chain root per attack (every piece is a root effect)
 #      death   a GENUINELY dead enemy requesting its own death_hazard: the
 #              killing hit decides
-#                - an earlier Step 9 field killed it (ENEMY / ENVIRONMENT
-#                  source, a Step 9 attack key): a FOLLOW-UP of that root,
+#                - an earlier enemy field killed it (ENEMY / ENVIRONMENT
+#                  source, an enemy-field attack key): a FOLLOW-UP of that root,
 #                  generation + 1, instigator CARRIED from the killing hit;
 #                  refused (generation / root / step budget, released root,
 #                  closed) -> NO descendant field at all (suppress)
@@ -36,7 +36,7 @@ extends RefCounted
 #                  legacy player family converted to the ACTUAL run player id
 #                  (never inferred from an unknown / NONE / anonymous hit);
 #                  otherwise the dead Bloated itself (pure enemy chain). A
-#                  refused root keeps the hazard EXACTLY as before (player
+#                  refused root keeps the plain player-only hazard (player
 #                  contact, visuals); it only gets no enemy context.
 #    Everything is frozen into an EnemyEffectContext (values only). Nothing
 #    later reads the producer node; it may be freed at once.
@@ -83,12 +83,12 @@ extends RefCounted
 #    has an exposure record in that puddle BREAKS its CURRENT membership; the
 #    target stays KNOWN (3b).
 #
-# 3b. EXPOSURE ACCOUNTING (Step 9 Fix02 / Fix03 / Fix05: observed in-shape
-#    time with CURRENT sight per step, for every KNOWN target)
+# 3b. EXPOSURE ACCOUNTING (observed in-shape time with CURRENT sight per
+#    step, for every KNOWN target)
 #    A crowded target is reached by the paged acquisition sweep only once per
 #    sweep, so the sweep cannot see a short exit between two of its visits.
 #    Crediting the time BETWEEN two positive visits would bill unseen outside
-#    time (the rejected Fix01 bracket). Exposure is therefore integrated at
+#    time (rejected: it overcharges short exits). Exposure is therefore integrated at
 #    physics-step resolution, and ONLY for steps in which the target was
 #    actually observed inside:
 #      acquire   a FULL confirmation by the sweep (eligible, inside the
@@ -98,7 +98,7 @@ extends RefCounted
 #                credits THIS step's delta once
 #                (EnemyEffectRules.exposure_confirm): no entry burst, nothing
 #                before the first confirmation
-#      known vs member (Fix05) KNOWN = the record exists (created only by a
+#      known vs member KNOWN = the record exists (created only by a
 #                full confirmation, kept until the puddle's ledger is released
 #                or the epoch is cleared); MEMBER = the CURRENT observation
 #                fact (index 3). A broken membership never forgets the target
@@ -107,7 +107,7 @@ extends RefCounted
 #                ACTIVE current-epoch puddle in this same step with a CURRENT
 #                check: instance lookup, the candidate eligibility reads, the
 #                field's own planar geometry with the real body radius and
-#                then (Step 9 Fix03) ONE current WORLD sight fact from the
+#                then (current sight) ONE current WORLD sight fact from the
 #                piece's reference point to the target's current position
 #                (_observe_in_field, shared with the sweep; no shape query).
 #                Inside with clear sight: this step's delta
@@ -115,7 +115,7 @@ extends RefCounted
 #                step, a step already credited by its confirmation is skipped:
 #                that confirmation established its own current sight in this
 #                same step); a known non-member becomes a member again
-#                (Fix05: the step it returns inside with clear sight is
+#                (known-record pass: the step it returns inside with clear sight is
 #                credited at once, no wait for the next paged confirmation;
 #                index 2 is NOT written, it stays the last full paged
 #                confirmation). Outside / ineligible / sight BLOCKED: the
@@ -125,7 +125,7 @@ extends RefCounted
 #                observation slot or a ray; its record (cap / dedupe) stays
 #      break     an outside / blocked / ineligible sweep observation also ends
 #                the membership (_break_membership); the record stays known
-#    Sight is CURRENT for every credited step and every damage call (Fix03):
+#    Sight is CURRENT for every credited step and every damage call:
 #    every sight fact is established inside the SAME resolve call that uses
 #    it and is dropped before any foreign code runs (3c). No sight fact
 #    survives a physics step, a damage call or the end of the resolve, so a
@@ -136,7 +136,7 @@ extends RefCounted
 #    runs no step and credits nothing (no catch-up); WARNING / FADING pieces
 #    are never listed, so their steps are never credited. clear() drops every
 #    record (new epoch). A sparse field (every target confirmed every step)
-#    credits exactly one delta per step, the unchanged single-target
+#    credits exactly one delta per step, the single-target
 #    behaviour; a dense field credits the same, so 25 HP/s holds at density.
 #    Owed whole quanta are paid as ONE damage call in a step in which the
 #    target is observed inside WITH CURRENT CLEAR SIGHT (sweep or known-record
@@ -170,12 +170,12 @@ extends RefCounted
 #    stays with the paged sweep) are skipped without a check;
 #    MAX_HITS_PER_STEP (32) damage calls per step shared by both passes.
 #    Storage: one 5-value record per puddle and target (<=
-#    MAX_TARGETS_PER_LEDGER; Fix05 adds no storage: the record IS the known
+#    MAX_TARGETS_PER_LEDGER; the known-record pass needs no storage: the record IS the known
 #    fact), one sweep counter per live piece and the
 #    fixed-size observation slots of 3c (nothing in them is valid outside the
 #    resolve that wrote it).
 #
-# 3c. PER-RESOLVE OBSERVATION MEMO (Step 9 Fix04: same-step reuse, no stale
+# 3c. PER-RESOLVE OBSERVATION MEMO (performance: same-step reuse, no stale
 #    fact)
 #    Overlapping pieces observe the same bodies many times in ONE resolve
 #    (six puddles x one crowd: the same target is checked once per piece).
@@ -325,14 +325,14 @@ var member_checks: int = 0
 var member_budget_exhausted: int = 0
 var max_member_checks_in_step: int = 0
 var memberships_broken: int = 0
-# Step 9 Fix03: current-sight rays cast by the member pass (at most one per
+# Current sight: current-sight rays cast by the member pass (at most one per
 # member check, so never more than max_member_checks_in_step in a step) and
 # member steps refused because that ray was blocked (nothing credited / paid).
 var member_sight_rays: int = 0
 var member_sight_blocked: int = 0
-# Step 9 Fix04 (3c): member_sight_rays above counts the member pass's current
-# sight FACTS (one per member check that passed eligibility and geometry, as
-# before); these split every sight fact of both passes into world rays
+# Observation memo (3c): member_sight_rays above counts the member pass's current
+# sight FACTS (one per member check that passed eligibility and geometry);
+# these split every sight fact of both passes into world rays
 # actually cast and identical same-generation rays reused
 # (sight_checks == sight_rays_cast + sight_rays_shared + facts without a
 # physics space, which fail closed without a ray). observations_made /
@@ -346,7 +346,7 @@ var observations_made: int = 0
 var observations_reused: int = 0
 var observation_damage_resets: int = 0
 var observation_overflows: int = 0
-# Step 9 Fix05 (KNOWN-RECORD PASS): per-step checks of KNOWN records that were
+# KNOWN-RECORD PASS: per-step checks of KNOWN records that were
 # not current members (included in member_checks), such known targets observed
 # inside with current clear sight again (membership restored without a paged
 # confirmation), the steps credited by those restorations, and checks of
@@ -528,7 +528,7 @@ func _freeze_death(definition: HazardDefinition, death: DeathContext, source_id:
 
 
 func _is_chain_hit(killing: HitProvenance) -> bool:
-	# A killing hit of a Step 9 field: non-legacy, enemy / environment source,
+	# A killing hit of an enemy-interaction field: non-legacy, enemy / environment source,
 	# one of this service's stable attack keys (only these fields can damage an
 	# enemy with an enemy-owned provenance at all).
 	return killing != null and killing.is_valid() and not killing.legacy_bridge \
@@ -654,7 +654,7 @@ func _resolve_field(field: Node3D, delta: float, epoch: int) -> void:
 	var center := field.global_position
 	var owner_id := context.owner_id
 	var extent := shape.max_extent() if shape != null else definition.radius
-	# Step 10 Phase 2 (ESCALATED SLAM ORBIT): an orbiting column is judged on
+	# Charge tracking, Phase 2 (ESCALATED SLAM ORBIT): an orbiting column is judged on
 	# the disc swept along this step's arc; the query grows by the arc's chord.
 	var orbiting: Node3D = field if shape == null and field.get(&"orbit") != null else null
 	if orbiting != null:
@@ -768,7 +768,7 @@ func _observe(target_id: int) -> int:
 
 func _observe_in_field(target_id: int, owner_id: int, shape: HazardShape, radius: float, center: Vector3,
 		space: PhysicsDirectSpaceState3D, orbiting: Node3D = null) -> int:
-	# `orbiting` (Step 10 Phase 2, optional): an orbiting escalated-slam column.
+	# `orbiting` (charge tracking Phase 2, optional): an orbiting escalated-slam column.
 	# Then `inside` is its disc swept along this step's arc with the real body
 	# radius (InfectiousPuddle.orbit_contains) and the sight ray starts at the
 	# swept arc's point closest to the target (orbit_closest_point).
@@ -849,7 +849,7 @@ func _break_membership(context: EffectContext, target_id: int) -> void:
 	# exposure membership in this puddle (EXPOSURE ACCOUNTING): this step earns
 	# nothing. The target stays KNOWN (its record is kept): the known-record
 	# pass observes it again in every later step and credits a step in which it
-	# is inside with clear sight again (Fix05). Lifetime exposure and dealt HP
+	# is inside with clear sight again (known-record pass). Lifetime exposure and dealt HP
 	# are kept.
 	if context.mode != Rules.MODE_EXPOSURE or not _ledgers.has(context.ledger_key):
 		return
@@ -860,19 +860,19 @@ func _break_membership(context: EffectContext, target_id: int) -> void:
 
 func _integrate_members(fields: Array[Node3D], start: int, delta: float, epoch: int) -> void:
 	# EXPOSURE ACCOUNTING, integrate: ONE CURRENT observation of every KNOWN
-	# uncapped record (Step 9 Fix05: member or not; the record's existence is
+	# uncapped record (known-record pass: member or not; the record's existence is
 	# the known fact, membership only the current one) of every ACTIVE
 	# current-epoch poison puddle in this physics step,
 	# bounded by Rules.MAX_MEMBER_CHECKS_PER_STEP (fields in the same rotating
 	# order as the sweep). A known target qualifies for THIS step only when it is
 	# eligible, inside the field's own geometry AND has clear WORLD sight right
-	# now (Step 9 Fix03: one current sight fact per record that passed the
-	# cheap checks; Fix04: a fact of an IDENTICAL ray of this same observation
+	# now (current sight: one current sight fact per record that passed the
+	# cheap checks; observation memo: a fact of an IDENTICAL ray of this same observation
 	# generation may supply it, never one from an earlier step or from before a
 	# damage call, see 3c). Only such a step is credited and only in such a
 	# step is anything paid. A known target that returns inside with clear
 	# sight after an outside / blocked / ineligible step is credited in THIS
-	# step (Fix05: no wait for the next paged confirmation; index 2 of its
+	# step (no wait for the next paged confirmation; index 2 of its
 	# record is not touched, it stays the last full paged confirmation).
 	var count := fields.size()
 	var checked := 0
@@ -932,7 +932,7 @@ func _integrate_members(fields: Array[Node3D], start: int, delta: float, epoch: 
 				# Eligibility and geometry passed: this record's CURRENT sight fact.
 				member_sight_rays += 1
 			if seen != SEEN_CLEAR:
-				# Outside / ineligible, or CURRENT SIGHT (Fix03) blocked: checked
+				# Outside / ineligible, or CURRENT SIGHT blocked: checked
 				# BEFORE anything is credited or paid. This step earns nothing,
 				# nothing is paid, and a membership ends (the target stays KNOWN
 				# and is observed again next step; the occluded / outside time is
@@ -944,7 +944,7 @@ func _integrate_members(fields: Array[Node3D], start: int, delta: float, epoch: 
 					memberships_broken += 1
 				continue
 			# Inside with CURRENT clear sight: a known non-member is a member
-			# again and THIS step is credited (Fix05), exactly like a member.
+			# again and THIS step is credited, exactly like a member.
 			if not was_member:
 				known_reentries += 1
 			if Rules.exposure_observe_known(record, delta, _active_step, true, sweep) <= 0.0:
@@ -1080,7 +1080,7 @@ func ledger_record(ledger_key: String, target_id: int) -> Variant:
 	# A poison record is the stored EnemyEffectRules EXPOSURE RECORD itself
 	# ([exposure, dealt, confirmed_at, member, credited]): index 2 is the
 	# active-seconds stamp of the last FULL PAGED acquisition confirmation,
-	# exactly as stored (never synthesised; the Fix05 known-record pass never
+	# exactly as stored (never synthesised; the known-record pass never
 	# writes it); index 3 is the CURRENT membership; a boss record is its
 	# active step.
 	if not _ledgers.has(ledger_key):

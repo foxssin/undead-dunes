@@ -1,9 +1,9 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# BASE STATS GAMEPLAY: Step 8 character base stats in REAL composed arenas
-# (docs/ARCHITECTURE.md "Character base stats"). Headless. NOT RUN by the
-# author (no engine access); the coordinator runs it.
+# BASE STATS GAMEPLAY: character base stats in REAL composed arenas
+# (docs/ARCHITECTURE.md "Character base stats"). Headless.
+#
 #
 #   spawn      all three genuine selected-character arenas: the frozen
 #              snapshot, RunState max HP (full), armour, Luck bound once,
@@ -57,7 +57,7 @@ const STEP := 1.0 / 60.0
 const GUNSLINGER := 0
 const REAPER := 1
 const SCATTERGUNNER := 2
-# Catalog index -> [id, max HP, walk m/s, armour, luck] (Task-DE.md table).
+# Catalog index -> [id, max HP, walk m/s, armour, luck] (the binding base-stat table).
 const PROFILES := {
 	0: [&"gunslinger", 100.0, 8.0, 0.0, 0.10],
 	1: [&"desert_reaper", 110.0, 8.5, 0.0, 0.0],

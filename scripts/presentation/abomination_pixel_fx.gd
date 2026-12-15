@@ -2,7 +2,7 @@ extends Node3D
 
 # ---------------------------------------------------------------------------
 # AbominationPixelFx: the bounded CHARGE and BURROW/EMERGE presentation of ONE
-# Dune Abomination (Paket E2). Art: scripts/presentation/abomination_pixel_art
+# Dune Abomination (Abomination pixel effects). Art: scripts/presentation/abomination_pixel_art
 # .gd. Presentation only: it never decides contact, damage, timing, targeting,
 # relocation or slots, plays no sound and never draws from any RNG.
 #
@@ -110,7 +110,7 @@ var clears: int = 0
 var bounds_updates: int = 0
 var lane_shows: int = 0
 var commits: int = 0
-# Step 10: remaining-path re-placements of a tracked charge (move_lane).
+# Charge tracking: remaining-path re-placements of a tracked charge (move_lane).
 var lane_moves: int = 0
 
 
@@ -210,7 +210,7 @@ func show_lane(start: Vector3, direction: Vector3, half_width: float, length: fl
 
 
 func move_lane(start: Vector3, direction: Vector3, half_width: float, length: float, lift: float) -> void:
-	# Step 10 (charge tracking): re-places a SHOWN lane on the REMAINING path
+	# Charge tracking: re-places a SHOWN lane on the REMAINING path
 	# of a tracked charge (start half a width behind the body's current
 	# centre, the current heading, the remaining path + both rounded ends).
 	# Placement and geometry only: phase, fill, furrow frame, lane_shows and

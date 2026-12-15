@@ -22,7 +22,7 @@ extends SceneTree
 #   actors / hazard nodes / live puddles / budget / Jackal charge group.
 # CPU time is NOT measured: GDScript exposes no per-process CPU clock. This is
 # a bounded 30 s scenario, NOT a full-run benchmark and not a frame-rate
-# guarantee; a coordinator must run it natively (and rendered) for evidence.
+# guarantee; performance evidence needs a native (and rendered) run.
 #
 # ASSERTED (functional bounds only): live <= 240 every step, HazardField nodes
 # <= 12, live puddles <= 6, specialist budget <= 2, Jackal group <= 3, every

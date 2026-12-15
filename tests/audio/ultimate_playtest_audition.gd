@@ -1,9 +1,9 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# ULTIMATE PLAYTEST AUDITION: exports the Ultimate cues of the 2026-12-07
-# rework as native 16-bit mono 22,050 Hz WAV files for LISTENING by the
-# coordinator/user. A fixture, not an approval: the numeric checks here
+# ULTIMATE PLAYTEST AUDITION: exports the playtest-tuned Ultimate cues
+# as native 16-bit mono 22,050 Hz WAV files for LISTENING by a human
+# reviewer. A fixture, not an approval: the numeric checks here
 # (finite, non-silent, no clipping) never replace a subjective judgement.
 # Versioned, never exported; it writes only into the git-ignored
 # tests/output/ultimate_playtest_audio/ folder (or -- --out=<absolute

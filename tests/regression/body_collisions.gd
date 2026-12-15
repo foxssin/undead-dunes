@@ -1380,7 +1380,7 @@ func _test_arena_contact_and_rewards() -> void:
 	check(bool(walker.call("is_touching_player")), "a blocked zombie still overlaps the infection ContactArea")
 	arena.run_state.immunity_remaining = 0.0
 	var hits: int = arena.run_state.hits_taken
-	# CHANGED CONTRACT (package 4c, docs/ENEMY_MELEE.md): a director-spawned
+	# CHANGED CONTRACT (enemy melee, docs/ARCHITECTURE.md "Enemy melee"): a director-spawned
 	# Walker is a MIGRATED melee actor. Its plain contact no longer infects;
 	# only its real strike does. The old single assertion ("contact while
 	# blocked infects") is split into: the contact alone is refused by the

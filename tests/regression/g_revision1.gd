@@ -1,7 +1,7 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# G REVISION 1 regression (2026-12-09 user playtest corrections) through the
+# ULTIMATE REFINEMENTS regression (user playtest corrections; the summary line prints the "G REVISION 1" label) through the
 # REAL arena, UltimateController, Player, CombatController, bullets, physics
 # and kill pipeline (staging: tests/support/ultimate_pixel_fixture.gd).
 # HEADLESS-SAFE: effect records and renderer records only; the transformed

@@ -1,12 +1,12 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# SAINT PIXEL visual fixture (Paket E3): captures of the REAL arena, camera,
+# SAINT PIXEL visual fixture (Saint pixel-art pass): captures of the REAL arena, camera,
 # render pipeline and a REAL Thirsting Saint (summoned through the accepted
 # debug entries, spawned by the real BossDirector) in its real phases, with its
 # real Weeping Pools in the real HazardField. No mock art. The tree is PAUSED
 # for every still; time advances only through production clocks:
-#   step(n)   exactly n PLAYING iterations (the E1 / E2 CLOCK HANDSHAKE),
+#   step(n)   exactly n PLAYING iterations (the specialist / Abomination pixel CLOCK HANDSHAKE),
 #             audited against the SUBJECT Saint's renderer clock (its physics)
 #             and Arena.elapsed_time (process). PRE-SUBJECT warmup (fresh arena
 #             settle, the summon before the Saint exists) is audited separately
@@ -25,7 +25,7 @@ extends SceneTree
 #            and show a COOL mirror colour (danger phases) or must NOT (the
 #            harmless natural fade); no changed pixel of the plane's screen
 #            rectangle may map (pixel centre -> ground ray, 1.5 px slack)
-#            beyond the documented cover bound (lane: E2 rule; disc: reach +
+#            beyond the documented cover bound (lane: Abomination lane rule; disc: reach +
 #            one cell diagonal).
 #   escape   with EVERY Saint pool ground hidden, ground samples of the free
 #            half beyond the snapshotted target are unchanged.
@@ -38,7 +38,7 @@ extends SceneTree
 #            match within GPU float tolerance (the atlas is RGBA8: expected
 #            colours are already quantized).
 #   UI COVER samples under REAL painted HUD rectangles count as "ui" and are
-#            never judged (same rules as E2: only what a control really
+#            never judged (same rules as the Abomination pixel suite: only what a control really
 #            paints; transparent containers add nothing).
 #
 # PER WINDOW SIZE (1280x720 and 640x480, WINDOWED, exact PNG size asserted)

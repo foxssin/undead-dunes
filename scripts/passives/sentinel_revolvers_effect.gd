@@ -2,7 +2,7 @@ extends RefCounted
 
 # ---------------------------------------------------------------------------
 # SentinelRevolversEffect: the gameplay of ONE equipped Sentinel Revolvers
-# passive in ONE run (package 3b, docs/PASSIVES.md; numbers in
+# passive in ONE run (docs/ARCHITECTURE.md "Passives"; numbers in
 # SentinelRevolversRules). Owned by the run's PassiveController, which calls
 # advance() only in PLAYING physics steps (pause, every choice, travel,
 # SECURED and RESULT freeze it; each step moves at most Rules.MAX_STEP, so
@@ -51,8 +51,8 @@ const Rules := preload("res://scripts/passives/sentinel_revolvers_rules.gd")
 const DamageSource := preload("res://scripts/combat/damage_source.gd")
 const EffectQueries := preload("res://scripts/combat/effect_queries.gd")
 const BODY := preload("res://scripts/physics/body_contacts.gd")
-# Shared segment / sweep building block of every flying projectile (package
-# 3c); composition only: the shots stay packed arrays.
+# Shared segment / sweep building block of every flying projectile (projectile
+# foundation); composition only: the shots stay packed arrays.
 const Kernel := preload("res://scripts/combat/projectile_kernel.gd")
 const AttackContext := preload("res://scripts/combat/attack_context.gd")
 const NO_KEY := -1
@@ -91,7 +91,7 @@ var _exclude: Array[RID] = []
 # The slot / segment end the kernel visitor of the current sweep reacts for.
 var _sweep_slot: int = -1
 var _sweep_to := Vector3.ZERO
-# PER-FLIGHT METADATA (package 3c projectile foundation): slot -> the FROZEN
+# PER-FLIGHT METADATA (projectile foundation): slot -> the FROZEN
 # AttackContext of the shot flying in that slot (null while the slot is free).
 # Made ONCE per fired shot in _fire (a RefCounted value, no node, nothing per
 # step): team PLAYER, source = the owner actor's instance id at launch,
@@ -320,7 +320,7 @@ func _present(step: float) -> void:
 # ------------------------------------------------------------ projectiles --
 
 func _move_projectiles(space: PhysicsDirectSpaceState3D, step: float) -> void:
-	# PROJECTILE FOUNDATION (package 3c): the segment and the sweep come from
+	# PROJECTILE FOUNDATION: the segment and the sweep come from
 	# the shared ProjectileKernel by composition (no node or material per
 	# shot); the order, budgets and outcomes are unchanged.
 	var live := 0

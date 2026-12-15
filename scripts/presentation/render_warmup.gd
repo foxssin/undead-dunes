@@ -4,7 +4,7 @@ extends Node
 # RenderWarmup: bounded, presentation-only render preparation of the FIRST
 # Dune Abomination event (arrival marker, emergence, CHARGE / SLAM telegraphs,
 # attack, recovery / relocation) BEFORE active gameplay. Details, coverage and
-# limits: docs/PERFORMANCE_WARMUP.md.
+# limits: docs/ARCHITECTURE.md "Run entry and render preparation".
 #
 # WHY
 # Profiling showed process-local first-use stalls (one 1.2 s frame at the

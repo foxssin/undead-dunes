@@ -1,11 +1,11 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# SCRAP GUARDIANS GAMEPLAY (package 3c + the ballistic spit extension): the
+# SCRAP GUARDIANS GAMEPLAY (Scrap Guardians + the ballistic spit extension): the
 # equipped passive in REAL composed arenas against REAL Bloated lobs (real
 # director spawns, CombatController, HostileProjectiles, physics, the
-# player's capsule and the existing infection judge). Headless.
-# Worker-written; the coordinator imports and executes it.
+# player's capsule and the existing infection judge). Headless; import the
+# project in the editor first.
 #
 # Determinism: where a section needs a ball to meet a shield, the shield
 # orbit PHASE is set once, right after the launch, so that shield k sits on
@@ -583,7 +583,7 @@ func _test_order() -> void:
 		bullet.global_position = hero.global_position + Vector3.UP * 0.9
 		await physics(5)
 	await physics(steps(0.4))
-	# Step 7 scale contract (Changed-Contracts-DE.md, "Einheit x100"): 3 legacy
+	# x100 enemy-health unit: 3 legacy
 	# points of bullet damage are 300 (the same three Pistol hits).
 	check(tank != null and float(tank.get("max_health")) - float(tank.get("health")) >= 300.0, "player bullets cross the orbit and hit")
 	check(int(effect.get("intercept_queries")) == queries and int(effect.get("charges")) == 1 and int(effect.get("blocks")) == 1,

@@ -3267,7 +3267,7 @@ msgstr "Odłamki mutacji (twoje PD) zbierasz z większej odległości, także gd
 msgid "+{percent}% Mutation Shard collection radius"
 msgstr "+{percent}% promienia zbierania odłamków mutacji"
 
-#. Step 8 character base stats: Skill Tree branch, nodes and effects.
+#. Character base stats: Skill Tree branch, nodes and effects.
 msgid "Survival"
 msgstr "Przetrwanie"
 
@@ -3298,7 +3298,7 @@ msgstr "Zwiększa szczęście postaci. Szczęście podnosi szansę, że pokonany
 msgid "+{percent}% Luck"
 msgstr "+{percent}% szczęścia"
 
-#. Step 8 character stat previews (Character Selection cards, Skill Tree).
+#. Character stat previews (Character Selection cards, Skill Tree).
 msgid "Character stats for your next run"
 msgstr "Statystyki postaci w następnym biegu"
 

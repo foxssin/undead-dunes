@@ -1,14 +1,14 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# ENEMY INTERACTIONS CORE (Step 9, docs/ARCHITECTURE.md "Enemy interactions"):
+# ENEMY INTERACTIONS CORE (docs/ARCHITECTURE.md "Enemy interactions"):
 # the PURE models and the request-freezing decisions, without an arena. No
 # autoload state is written; no debug lease is needed.
 #
 #   rules     the confirmed values, the explicit opt-in table and its producer
 #             gates (unknown ids, foreign producers), the field policy (enemy
 #             DAMAGE opt-in, never self, no PUSH / STATUS), exposure quanta and
-#             cap boundaries, step conversions; Fix02 EXPOSURE RECORD: the
+#             cap boundaries, step conversions; EXPOSURE RECORD: the
 #             real record helpers the service uses (confirmation credits only
 #             its own step, at most one delta per step, a non-member is never
 #             credited, an outside observation ends the membership and the
@@ -17,7 +17,7 @@ extends SceneTree
 #             with an independent inside-step oracle: stationary 25 HP/s
 #             sparse or paged every 8th step, the paged cap, the one-step
 #             short-exit adversary (never billed) and a real exit / re-entry;
-#             Fix05 KNOWN-RECORD helpers (exposure_awaits_known /
+#             KNOWN-RECORD helpers (exposure_awaits_known /
 #             exposure_observe_known): a known non-member is observed and
 #             credited in the step it is inside again, index 2 is never
 #             written by them, outside / capped / invalid / malformed /
@@ -35,7 +35,7 @@ extends SceneTree
 #             (null, legacy NONE / MELEE, player known / anonymous, enemy with
 #             player / enemy / anonymous instigator, environment, assist) and
 #             the accepted decide() answers of the new routes (no Coin, no
-#             charge, no proc; assist has no kill credit); Fix01: an
+#             charge, no proc; assist has no kill credit); proc permission: an
 #             enemy-owned MELEE identity never routes to the proc pipeline,
 #             a PLAYER MELEE kill does (positive control)
 #   context   EnemyEffectContext and the DeathContext assist fact are frozen;
@@ -217,7 +217,7 @@ func _exposure_timeline(inside: Array[bool], sweep_every: int, exit_after_confir
 
 
 func _known_timeline(inside: Array[bool], sweep_every: int, exit_after_confirm: bool) -> Dictionary:
-	# Step 9 Fix05: the SAME adversarial timeline as _exposure_timeline, but the
+	# KNOWN-RECORD timeline: the SAME adversarial timeline as _exposure_timeline, but the
 	# per-step pass is the service's KNOWN-RECORD pass (exposure_awaits_known /
 	# exposure_observe_known): after the sweep, every known uncapped record not
 	# yet credited this step is observed with its CURRENT inside fact. The
@@ -268,7 +268,7 @@ func _known_timeline(inside: Array[bool], sweep_every: int, exit_after_confirm: 
 
 
 func _test_known_rules(step: float) -> void:
-	# Step 9 Fix05 KNOWN-RECORD PASS: the record's existence is the KNOWN fact,
+	# KNOWN-RECORD PASS: the record's existence is the KNOWN fact,
 	# membership only the CURRENT one. A known target is observed in EVERY step
 	# (also after an outside / blocked step) and credited for every inside step
 	# with current clear sight, without a new paged confirmation; index 2 stays
@@ -363,8 +363,8 @@ func _test_known_rules(step: float) -> void:
 
 
 func _test_exposure_records() -> void:
-	# Fix02 EXPOSURE RECORD: only OBSERVED inside steps are ever credited (the
-	# Fix01 0.75 s bracket, which billed unseen exits, is gone).
+	# EXPOSURE RECORD: only OBSERVED inside steps are ever credited (a 0.75 s
+	# bracket would bill unseen exits and is not used).
 	var step := 1.0 / 60.0
 	var fresh := Rules.new_exposure_record()
 	check(fresh.size() == Rules.EXPOSURE_RECORD_SIZE and fresh.size() >= 4 and float(fresh[0]) == 0.0 and float(fresh[1]) == 0.0
@@ -443,7 +443,7 @@ func _test_exposure_records() -> void:
 
 
 func _test_observation_rules(step: float) -> void:
-	# Step 9 Fix04: the member pass's one-call pre-filter is EXACTLY the former
+	# Member pre-filter: the member pass's one-call pre-filter is EXACTLY the former
 	# three-part test (member, not capped, this step not yet credited), and the
 	# service's per-resolve observation slots are invalidated by a generation
 	# renewal (the physics / damage-callback controls are in the gameplay suite).
@@ -567,7 +567,7 @@ func _test_budget() -> void:
 	check(budget.open_root(6001) > 0, "reopen accepts again")
 	check(not ChainBudget.new(4, 0, 64, 32).is_valid() and not ChainBudget.new(17, 32, 64, 32).is_valid()
 		and ChainBudget.new(4, 0, 64, 32).open_root(1) == 0, "invalid configuration refuses everything")
-	# Fix01 completion: boundaries and refusal order on fresh budgets.
+	# Budget completeness: boundaries and refusal order on fresh budgets.
 	var fresh := ChainBudget.new()
 	var fresh_root := fresh.open_root(10)
 	check(fresh.admit(fresh_root, 4, 10) == ChainBudget.ADMITTED and fresh.admit(fresh_root, 5, 10) == ChainBudget.REFUSED_GENERATION
@@ -652,7 +652,7 @@ func _test_route() -> void:
 		CombatTeam.EFFECT_DAMAGE), "the frozen field provenance: other enemies yes, its own owner never")
 	check(not causal.legacy_bridge and causal.damage_kind == DamageSource.NONE and causal.is_player_instigated()
 		and not causal.is_player_source(), "the poison is enemy-owned damage with explicit player credit")
-	# Fix01 (proc boundary): an enemy-owned positive identity that carries a
+	# Proc permission (proc boundary): an enemy-owned positive identity that carries a
 	# player WEAPON kind under the explicit same-team DAMAGE policy.
 	var enemy_melee := HitProvenance.new(CombatTeam.ENEMY, 777, DamageSource.MELEE, &"unknown", &"independent_control", 901, 902,
 		CombatTeam.ENEMY, 777, 902, 0, Rules.field_policy() as TargetPolicy)
@@ -823,7 +823,7 @@ func _test_freeze() -> void:
 	check(slam_child != null and slam_child.generation == 1 and slam_child.root_token == first.root_token
 		and not slam_child.is_player_caused(), "a slam-killed Bloated: a pure enemy follow-up of the boss root")
 	check(service.descendants_suppressed == 2, "two follow-ups suppressed")
-	# Fix01 completion. Nine contexts were frozen over eight ledgers: the slam
+	# Ledger completeness. Nine contexts were frozen over eight ledgers: the slam
 	# centre and the pulse share ONE attack ledger; every refusal added none.
 	check(service.contexts_frozen == 9 and service.ledger_count() == 8,
 		"nine frozen contexts, eight ledgers (two pieces of one attack share one); refusals store nothing")

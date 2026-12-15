@@ -228,7 +228,7 @@ static func describe_insight(upgrades: UpgradeState, definition: UpgradeDefiniti
 
 
 static func describe_passive(upgrades: UpgradeState, definition: UpgradeDefinition) -> Dictionary:
-	# A PASSIVE CARD (UpgradeState PASSIVE CARDS, package 3a): the next run
+	# A PASSIVE CARD (UpgradeState PASSIVE CARDS): the next run
 	# rank of an equipped passive, from WardenBladesRules (the same numbers
 	# the PassiveController uses). Weapon stats never change.
 	var rank := upgrades.get_rank(definition.id)
@@ -258,8 +258,8 @@ static func describe_passive(upgrades: UpgradeState, definition: UpgradeDefiniti
 
 
 static func passive_rows(passive_id: StringName, rank: int) -> Array:
-	# What the NEXT run rank of the passive changes (Warden Blades, package 3b
-	# Sentinel Revolvers).
+	# What the NEXT run rank of the passive changes (Warden Blades, Sentinel
+	# Revolvers, Scrap Guardians).
 	var rows: Array = []
 	if passive_id == SentinelRules.ID:
 		return sentinel_rows(rank)

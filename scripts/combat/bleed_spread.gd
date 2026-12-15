@@ -49,7 +49,7 @@ extends RefCounted
 #
 # FEEDBACK
 # Every transfer flashes the recipient's OWN private material (dark red).
-# PRESENTATION NOTICE (Paket D): when `transfer_observer` is set (the run's
+# PRESENTATION NOTICE (Reaper pixel effects): when `transfer_observer` is set (the run's
 # CombatController -> ReaperPixelFx) each ACCEPTED transfer (the recipient's
 # receive_inherited_bleed returned true, after it) is reported ONCE as
 # observer(source_position, recipient_position) instead of the streak below:

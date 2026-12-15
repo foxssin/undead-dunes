@@ -1087,7 +1087,7 @@ func _test_finale_sweep_and_auto_finish() -> void:
 	paused = true
 	var late := walker_at(arena, start + Vector3(-28.0, 0.0, 3.0), {"xp_reward": 5})
 	if late != null:
-		# Step 7 scale contract (Changed-Contracts-DE.md, "Einheit x100"): the
+		# x100 enemy-health unit (docs/ARCHITECTURE.md "Enemy health unit x100"): the
 		# overkill still kills a 100-HP Walker (99.0 would leave it alive and
 		# make this "no drop after the finale" control vacuous).
 		late.take_hit(9900.0)

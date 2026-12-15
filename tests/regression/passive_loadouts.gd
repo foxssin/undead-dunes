@@ -1,11 +1,11 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# PASSIVE LOADOUTS (package 3a, docs/PASSIVES.md): ownership through the
+# PASSIVE LOADOUTS (docs/ARCHITECTURE.md "Passives"): ownership through the
 # origin tree node, slot capacity, equipping, the schema-5 profile section,
 # its codec / migration / future-section guard, store recovery, the
-# GameProgress service gates and the frozen run build. Headless, no scenes.
-# Worker-written; the coordinator imports and executes it.
+# GameProgress service gates and the frozen run build. Headless, no scenes;
+# import the project in the editor first.
 #
 #   ownership  Warden Blades is owned exactly while desert_reaper.passive.
 #              warden_blades is owned (6 Reaper SP, Walking Speed rank 1;
@@ -203,10 +203,10 @@ func _as_schema(profile: ProfileData, schema: int) -> String:
 # -------------------------------------------------------------- ownership --
 
 func _test_ownership() -> void:
-	# CHANGED CONTRACT (package 3b): the catalog now holds two passives (Warden
+	# CHANGED CONTRACT (Sentinel Revolvers): the catalog holds more than one passive (Warden
 	# Blades first, Sentinel Revolvers appended); multi-passive coverage lives
 	# in tests/regression/sentinel_revolvers_transactions.gd.
-	# CHANGED CONTRACT (package 3c): Scrap Guardians is appended as the third
+	# CHANGED CONTRACT (Scrap Guardians): Scrap Guardians is appended as the third
 	# passive (coverage: tests/regression/scrap_guardians.gd).
 	check(PassiveCatalog.ids() == [WARDEN, &"sentinel_revolvers", &"scrap_guardians"] and PassiveCatalog.origin_node(WARDEN) == WARDEN_NODE
 		and PassiveCatalog.origin_character(WARDEN) == REAPER, "Warden Blades is sold in the Reaper's tree (first catalog entry)")
@@ -449,7 +449,7 @@ func _test_service() -> void:
 	check(int(view.capacity) == 1 and int(view.max_slots) == 3 and (view.slots as Array).size() == 3
 		and bool((view.slots as Array)[1].locked) and int((view.slots as Array)[1].unlock_cost) == 6
 		and int((view.slots as Array)[2].unlock_cost) == 10, "the view: 1 open slot, slot 2 for 6, slot 3 for 10")
-	# CHANGED CONTRACT (package 3c, additive over 3b): three known passives in
+	# CHANGED CONTRACT (Scrap Guardians, additive over Sentinel Revolvers): three known passives in
 	# stable catalog order - Warden Blades (Desert Reaper), Sentinel Revolvers
 	# (Gunslinger), Scrap Guardians (Scattergunner) - each 6 SP, none owned.
 	var expected_known := [[WARDEN, REAPER], [&"sentinel_revolvers", GUN], [&"scrap_guardians", SCATTER]]
@@ -549,8 +549,8 @@ func _test_build() -> void:
 	check(TreeBuild.neutral(GUN).equipped_passives().is_empty(), "a neutral build has no passive")
 	var neutral_stats := TreeRules.build_for(profile, REAPER) as TreeBuild
 	check(is_equal_approx(neutral_stats.damage_multiplier(), 1.0), "owning Warden Blades adds no weapon stat")
-	# CHANGED CONTRACT (step 8): all_nodes_for() also lists the three base-stat
-	# nodes (6 + 3 = 9); the passive is still outside the 2a five-node shape.
+	# CHANGED CONTRACT (character base stats): all_nodes_for() also lists the three base-stat
+	# nodes (6 + 3 = 9); the passive is still outside the core five-node shape.
 	check(TreeCatalog.nodes_for(REAPER).size() == 5 and TreeCatalog.all_nodes_for(REAPER).size() == 9
 		and TreeCatalog.passive_nodes_for(REAPER).size() == 1,
 		"the passive node is outside the 2a five-node shape (nine nodes with the step-8 base stats)")

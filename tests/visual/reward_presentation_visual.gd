@@ -6,7 +6,7 @@ extends SceneTree
 # headless (captures need a rendering device; headless prints captures=0).
 #
 #   chest     a real reserved chest (level + Cure, 2/2; the legacy second-slot
-#             flag is dropped since package 2b, so no slot card) opened
+#             flag is dropped with shared progression, so no slot card) opened
 #             through the production path: mid-reveal (the light burst) and
 #             the ready state in EN/DE/PL at 1280x720 and 640x480, every art
 #             slot EMPTY (reserved frames only); then an in-memory test
@@ -276,7 +276,7 @@ func _test_chest(arena: Node) -> void:
 	var reveal: Object = arena.reward_reveal
 	var view: Object = reveal.get("view")
 	var chests: Node = arena.reward_chests
-	# CHANGED CONTRACT (package 2b, docs/SHARED_PROGRESSION.md): no chest grants
+	# CHANGED CONTRACT (shared progression, docs/ARCHITECTURE.md "Shared progression"): no chest grants
 	# a run Cure slot any more (a legacy flag is dropped). The 2/2 storage
 	# card is kept through an explicit 2-slot fixture on THIS run's private
 	# sanitized rules copy (as the shared Cure Pouch would give); the summary
@@ -418,7 +418,7 @@ func _test_scroll() -> void:
 	host.add_child(view)
 	var cards: Array[Dictionary] = []
 	var swift: BlessingDefinition = load("res://data/blessings/swift_sands.tres")
-	# CHANGED CONTRACT (package 2b): the retired slot flag built no card any
+	# CHANGED CONTRACT (shared progression): the retired slot flag built no card any
 	# more; this EXPLICIT standalone presentation stress outcome (never a run
 	# grant) carries the supported currency fields instead, so the bundle
 	# again holds 12 cards (level, healed, stored, full, currency, blessing).

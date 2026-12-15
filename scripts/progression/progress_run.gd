@@ -45,19 +45,19 @@ extends RefCounted
 #   as a completion or victory. After taint, new facts are excluded permanently.
 #
 # PERMANENT ECONOMY INPUTS (scripts/economy/meta_economy_rules.gd)
-#   CHANGED CONTRACT (Coin Rewards): these inputs pay Skill Point units only;
+#   Coin rewards: these inputs pay Skill Point units only;
 #   Coins come solely from the COIN ENTITLEMENTS below.
 #   record_kill(..., economy = true) marks an accepted kill as ELIGIBLE for
 #   kill Skill Point units (the Arena decides at the kill from facts frozen
 #   at spawn: regular spawn provenance, any player damage family, not a boss).
 #   record_scheduled_boss(token, economy = true) counts the boss bonus (+2
-#   points; its 100 Coins became a boss-chest entitlement) only
+#   points; its 100 Coins are a separate boss-chest entitlement) only
 #   for an EXPLICITLY eligible boss death (the Arena decides at the kill:
 #   regular spawn provenance, a player damage family, not excluded). An
 #   unattributed (hazard/debug/plain take_hit), excluded or unflagged boss
 #   death is still a verified boss victory (runtime_bosses: statistics,
-#   achievements, first-Ultimate evidence, unchanged) but economy_bosses
-#   stays unchanged: no Coins, no points.
+#   achievements, boss-victory evidence) but economy_bosses
+#   does not grow: no Coins, no points.
 #   record_qualified_seconds(n) publishes the whole qualified active combat
 #   seconds (monotonic, UltimateCombatActivity). Every runtime fact, the
 #   result and the abandonment carry these CUMULATIVE facts; the service
@@ -65,11 +65,11 @@ extends RefCounted
 #   run's FROZEN character, so checkpoints, the RESULT reconciliation, a late
 #   duplicate, Restart and Title never pay twice. The service writes what it
 #   actually credited back into economy_receipt (result screen readout). A
-#   boss victory inside the facts (bosses_defeated > 0) is also the live
-#   evidence of the character's first regular boss victory (first Ultimate,
-#   the P1 bridge rule, committed at once).
+#   boss victory inside the facts (bosses_defeated > 0) is also committed at
+#   once as the character's boss-victory evidence (statistics; no Ultimate
+#   is granted by it since the skill trees).
 #
-# TRIAL CHEST CLAIM (package 2b, docs/SHARED_PROGRESSION.md)
+# TRIAL CHEST CLAIM (docs/ARCHITECTURE.md "Shared progression")
 #   claim_trial_reward(trial, chest_key) is the ONLY path of the Cistern
 #   chest's Coins / Skill Points. Accepted at most ONCE per trial per run and
 #   only while ACTIVE and ELIGIBLE (not tainted), for a known trial whose
@@ -79,7 +79,7 @@ extends RefCounted
 #   (MetaEconomyRules TRIAL_*). A refused or replayed claim is counted and
 #   pays nothing. The result (the actually credited amounts) is returned.
 #
-# COIN ENTITLEMENTS (Coin Rewards, docs/COIN_REWARDS.md). This run is the
+# COIN ENTITLEMENTS (docs/ARCHITECTURE.md "Coin rewards"). This run is the
 #   ONLY authority over its Coins; gameplay never names an amount.
 #   pickups   begin_coin_roll(token) admits exactly ONE drop roll per
 #             accepted kill token (record_kill first; never a boss token,
@@ -230,14 +230,14 @@ func record_milestone(milestone_id: StringName, subject: StringName = &"") -> bo
 
 
 func record_hunter_victory(event_token: int, boss_id: StringName) -> bool:
-	# HUNTER VICTORY (Gravebound Pursuer package): the ONLY way to deliver
+	# HUNTER VICTORY (Gravebound Pursuer hunter): the ONLY way to deliver
 	# ProgressMetrics.MILESTONE_HUNTER. Requires that THIS run already accepted
 	# the same token as a genuine kill (record_kill) AND as a scheduled boss
 	# (record_scheduled_boss), so a debug command, a forged payload, a
 	# never-killed or removed actor or another run's token cannot unlock
 	# anything. Once per run (MILESTONE_ONCE_PER_RUN); a tainted run records the
 	# key but commits nothing. Committed IMMEDIATELY (like every milestone).
-	# Survival15 package: the run's FROZEN mode must be one of
+	# Survive 15 Min mode: the run's FROZEN mode must be one of
 	# ProgressMetrics.HUNTER_VICTORY_MODES (Endless or Survive 15 Min); a
 	# Survive 5 Min run or a mode-less/foreign run is refused, so the new mode
 	# is never disguised as Endless and the old mode can never unlock it.

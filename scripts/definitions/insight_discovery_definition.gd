@@ -6,7 +6,7 @@ extends Resource
 # "claimed" flags on a shared .tres resource.
 #
 # REWARD KINDS (reward_kind)
-#   quest   a station of the connected Insight quest (Insight Rework): its
+#   quest   a station of the connected Insight quest: its
 #           claim completes the station in InsightQuestState, which alone
 #           decides gates and the frozen Shard reward (trace_1..3, the
 #           Memory Cache, the Echo Shrine). The only kind besides summon that

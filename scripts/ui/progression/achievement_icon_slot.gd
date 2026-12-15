@@ -23,7 +23,7 @@ extends PanelContainer
 # change the frame's minimum size: the text column right of the frame keeps
 # the same anchor whether the texture is null, square or non-square.
 # 64 px is an in-game layout choice, NOT a storefront requirement (see
-# docs/META_PROGRESSION.md, "Achievement icons").
+# README.md "Meta progression", achievement icons).
 #
 # FIT AND FILTER
 # STRETCH_KEEP_ASPECT_CENTERED: the whole texture is shown, scaled uniformly

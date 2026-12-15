@@ -234,7 +234,7 @@ func _test_model(character: int, mode: int) -> void:
 	if mode == MODE_SURVIVAL:
 		check(state.check_rank_up(INSIGHT_CARD) == UpgradeState.REASON_MODE_EXCLUDED, "%s: Dune Sight is mode-excluded" % name)
 	else:
-		# Insight Rework: never an ordinary rank, in any build state.
+		# Insight quest: never an ordinary rank, in any build state.
 		check(state.check_rank_up(INSIGHT_CARD) == UpgradeState.REASON_SOURCE_REQUIRED,
 			"%s: Dune Sight needs a qualifying source (never an ordinary rank)" % name)
 	# After five: offers hold only selected-skill ranks (or Mastery).
@@ -441,7 +441,7 @@ func _test_arena_build(character: int, mode: int) -> void:
 	check(never_six and upgrades.get_selected_count() == UpgradeState.MAX_SELECTED_SKILLS, "%s: exactly five skills, never six" % name)
 	check(full_offers_ok, "%s: a full build only offers its own ranks (then Mastery)" % name)
 	check(stale_refused, "%s: stale cards never add a skill or replay a reward" % name)
-	# Insight Rework: XP level-ups are never Insight sources (every mode).
+	# Insight sources: XP level-ups are never Insight sources (every mode).
 	check(not insight_seen and upgrades.get_rank(INSIGHT_CARD) == 0, "%s: no Insight card in XP level-ups" % name)
 	check(upgrades.get_rank(MASTERY) > 0, "%s: the build completed and Mastery was taken" % name)
 	check(max_label_seen, "%s: the level-up card shows MAX LEVEL once the build is maxed" % name)

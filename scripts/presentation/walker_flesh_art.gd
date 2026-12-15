@@ -2,7 +2,7 @@ extends RefCounted
 
 # ---------------------------------------------------------------------------
 # WalkerFleshArt: the procedural pixel art of the Walker's flesh throw
-# (package 4d). Presentation only (never read by the simulation); preloaded
+# (docs/ARCHITECTURE.md "Walker flesh throw"). Presentation only (never read by the simulation); preloaded
 # (never a global class), no autoloads. Every texture is generated ONCE from
 # character maps and cached (static, shared, never modified afterwards): no
 # asset file, no per-enemy or per-shot texture or material. The SAME id set
@@ -175,12 +175,12 @@ static func flat(id: StringName) -> Sprite3D:
 
 
 static func overlay_charge(sprite: Sprite3D) -> void:
-	# WARNING CHARGE OVERLAY (package 4d presentation fix): the held chunk of a
+	# WARNING CHARGE OVERLAY (readability): the held chunk of a
 	# Walker's warning sits at its hand, i.e. usually right behind the very
-	# units that jam it, and the dense capture showed it fully occluded by a
+	# units that jam it, so with normal depth it can be fully occluded by a
 	# parked Tank. ONLY this pooled charge part therefore skips the depth test
 	# and draws in the transparent pass with a raised render priority, so it
-	# stays readable over the crowd. Tradeoff (docs/ZOMBIE_FLESH_THROW.md): it
+	# stays readable over the crowd. Tradeoff (docs/ARCHITECTURE.md "Walker flesh throw"): it
 	# also draws over scenery in front of it; a warning only starts with a
 	# clear world line to the player and an on-screen body, so this is rare and
 	# short (0.65 s). Node parameters only: the cached texture stays shared,

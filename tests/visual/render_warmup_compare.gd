@@ -2,7 +2,7 @@ extends SceneTree
 
 # ---------------------------------------------------------------------------
 # RENDER WARMUP COMPARE: rendered first-use A/B audit harness
-# (docs/PERFORMANCE_WARMUP.md). Run ONE fresh process per mode; the render
+# (docs/ARCHITECTURE.md, "Run entry and render preparation"). Run ONE fresh process per mode; the render
 # cache is process-local, so baseline and candidate must never share a
 # process.
 #

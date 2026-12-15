@@ -2,7 +2,7 @@ extends RefCounted
 
 # ---------------------------------------------------------------------------
 # ChargeTracking: the LIMITED EARLY HEADING CORRECTION of ONE committed
-# charge or lunge (Step 10 "Charge tracking", docs/ARCHITECTURE.md). Pure
+# charge or lunge (docs/ARCHITECTURE.md "Charge tracking"). Pure
 # model: no node, no tree, no autoload, no world query, no RNG; preloaded by
 # path. One instance per attacker (Jackal, Dune Abomination / Thirsting Saint
 # charge, Scarab bite lunge), reused for every attack of that attacker.

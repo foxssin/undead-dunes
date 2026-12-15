@@ -82,7 +82,7 @@ func run() -> void:
 	gl.begin_debug_lease()
 	ga.debug_persistence_leases += 1
 	gp.begin_debug_lease()
-	# CHANGED CONTRACT (package 2b, docs/SHARED_PROGRESSION.md): rerolls are
+	# CHANGED CONTRACT (shared progression, docs/ARCHITECTURE.md "Shared progression"): rerolls are
 	# the shared node; these captures keep the owned-reroll states through an
 	# explicit fixture (the locked state is captured by
 	# tests/visual/shared_progression_visual.gd).

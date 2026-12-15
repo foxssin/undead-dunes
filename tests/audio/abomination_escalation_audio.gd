@@ -3,7 +3,7 @@ extends SceneTree
 # ---------------------------------------------------------------------------
 # ABOMINATION ESCALATION AUDIO AUDITION: renders the two new Grave Quake cues
 # exactly as GameAudio caches them (SoundBank.render_sfx) and exports 16-bit
-# mono 22,050 Hz WAV files for LISTENING by the coordinator/user, next to the
+# mono 22,050 Hz WAV files for LISTENING by a human reviewer, next to the
 # existing boss cues they must stay distinct from. It is a fixture, not an
 # approval: the numeric PCM checks (finite, non-silent, no clipping, the
 # normalized peak, three audible drum pounds in the tell, envelope distance

@@ -1,16 +1,16 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# BASE STATS CORE: Step 8 character base stats WITHOUT gameplay scenes
-# (docs/ARCHITECTURE.md "Character base stats"). Headless. NOT RUN by the
-# author (no engine access); the coordinator runs it.
+# BASE STATS CORE: character base stats WITHOUT gameplay scenes
+# (docs/ARCHITECTURE.md "Character base stats"). Headless.
+#
 #
 #   profiles  the three shipped CharacterDefinition profiles (exact HP, m/s,
 #             armour, luck), stable IDs and menu order unchanged, the plain
 #             base_stat_profile() copy, neutral script defaults
 #   catalog   three base-stat nodes per character: ids, kind, branch, tier,
 #             incremental costs, rank TOTALS, prerequisites, the Survival
-#             branch, 56 SP full tree (38 + 18), unchanged 2a shape / order
+#             branch, 56 SP full tree (38 + 18), unchanged five-node core shape / order
 #   rules     purchase order and refusals (prerequisite, maxed, foreign,
 #             insufficient), other characters' points untouched, full tree
 #             to 56 SP, exact respec refund, old-save codec preservation,
@@ -30,7 +30,7 @@ extends SceneTree
 #             roll_hits wrappers
 #   texts     every new source message is an exact msgid of EN / DE / PL
 #             (real PO parse with canonical double-quoted escaping, five
-#             parser controls; Fix01); the stat text shows base vs effective
+#             parser controls); the stat text shows base vs effective
 #             values with locale decimal commas
 #
 # Each section prints "SECTION <name>" and "SECTION <name> checks=N"; a section
@@ -56,7 +56,7 @@ const RUN_RULES := "res://data/run/standard_run_rules.tres"
 const PERSISTED := ["user://input_settings.cfg", "user://locale_settings.cfg", "user://audio_settings.cfg",
 	"user://profiles/local/profile.json"]
 const CHARACTER_IDS: Array[StringName] = [&"gunslinger", &"desert_reaper", &"scattergunner"]
-# The binding table (Task-DE.md): id -> [index, max HP, walk m/s, armour, luck].
+# The binding base-stat table (docs/ARCHITECTURE.md "Character base stats"): id -> [index, max HP, walk m/s, armour, luck].
 const PROFILES := {
 	&"gunslinger": [0, 100.0, 8.0, 0.0, 0.10],
 	&"desert_reaper": [1, 110.0, 8.5, 0.0, 0.0],
@@ -328,7 +328,7 @@ func _test_rules() -> void:
 	check(profile.economy.points(&"desert_reaper") == reaper_points and TreeRules.stored_rank(profile, gun, _id(gun, "vitality")) == 0,
 		"respec: Vitality cleared, the Reaper untouched")
 	check(not bool(TreeRules.respec(profile, gun).ok), "a second respec pays nothing")
-	# Old-save preservation: a profile with only 3c-era purchases round-trips.
+	# Old-save preservation: a profile without base-stat purchases round-trips.
 	var old := _rich({&"scattergunner": 20})
 	TreeRules.purchase(old, &"scattergunner", _id(&"scattergunner", "walk_speed"))
 	TreeRules.purchase(old, &"scattergunner", _id(&"scattergunner", "passive.scrap_guardians"))
@@ -350,7 +350,7 @@ func _test_rules() -> void:
 	var again := round_trip.profile as ProfileData if int(round_trip.status) == ProfileCodec.Status.OK else null
 	check(again != null and TreeRules.stored_rank(again, &"desert_reaper", _id(&"desert_reaper", "vitality")) == 2
 		and again.skill_trees.paid(&"desert_reaper", _id(&"desert_reaper", "vitality")) == 3, "purchased base stats save and load")
-	# Abuse: a stored rank 99 counts as rank 3 (clamped like the 2a nodes).
+	# Abuse: a stored rank 99 counts as rank 3 (clamped like the core tree nodes).
 	var abused := _rich({})
 	abused.skill_trees.set_node(&"scattergunner", _id(&"scattergunner", "armour"), 99, 0)
 	abused.skill_trees.set_node(&"scattergunner", _id(&"scattergunner", "vitality"), 99, 0)
@@ -754,7 +754,7 @@ func _test_texts() -> void:
 		"Luck +{value}% (base +{base}%)", StatText.explanation()])
 	for template in TreeCatalog.BASE_STAT_TEMPLATES:
 		messages.append(String(template["description"]))
-	# Fix01: exact msgid sets from a real PO parse (canonical gettext double-
+	# PO parsing: exact msgid sets from a real PO parse (canonical gettext double-
 	# quoted strings; String.c_escape() wrongly escapes apostrophes).
 	_test_po_parser_controls()
 	var catalogs := {}
@@ -791,7 +791,7 @@ func _test_texts() -> void:
 		"the tooltip explains Luck as relative")
 
 
-# Fix01: canonical gettext PO string parsing. A msgid is one or more adjacent
+# Canonical gettext PO string parsing. A msgid is one or more adjacent
 # double-quoted C-like literals; ONLY backslash, double quote and control
 # characters are escaped, an apostrophe stays literal (String.c_escape() would
 # write \' and never match). Returns the EXACT set of msgids: msgstr text,

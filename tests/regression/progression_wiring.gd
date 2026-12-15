@@ -254,7 +254,7 @@ func _test_title_progress_screen() -> void:
 	check(screen.content_tab.has_focus(), "right moves to the Content tab")
 	await tap_pad(JOY_BUTTON_A)
 	check(int(screen.tab) == 1 and screen.content_tab.has_focus(), "Confirm shows Content and keeps focus on its tab")
-	# Gravebound Pursuer package (intentional): the registered FUTURE world
+	# Gravebound Pursuer (intentional): the registered FUTURE world
 	# Necropolis is a fifth, locked row (unlocked only by its achievement).
 	check(screen.get_row_ids() == [&"character.gunslinger", &"character.scattergunner", &"character.desert_reaper", &"starting_map.desert_dunes",
 		&"starting_map.necropolis"], "Content lists every unlock rule")
@@ -354,7 +354,7 @@ func _test_survival_victory() -> void:
 	var arena: Node = await new_arena(1, 1)
 	check(arena.is_survival and arena.progress_run.mode == &"survival" and arena.progress_run.character_id == &"desert_reaper",
 		"the Survival run freezes mode and character")
-	# Timed Survival Patch 2 (intentional change of this test): the finale
+	# Timed Survival events and finale (intentional change of this test): the finale
 	# Dune Abomination rises at 5:00 and only its genuine kill wins; the
 	# former "time alone wins, no scheduled boss" expectations are superseded.
 	paused = true

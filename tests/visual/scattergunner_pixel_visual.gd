@@ -1,7 +1,7 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# SCATTERGUNNER PIXEL visual fixture (Paket C2): captures of the REAL arena,
+# SCATTERGUNNER PIXEL visual fixture (Scattergunner pixel-art pass): captures of the REAL arena,
 # camera, render pipeline, Player triggers, pellets, Heavy Impact collisions,
 # shards and Backpedal. No mock art: every effect on screen was produced by a
 # production event. The tree is PAUSED for every still; time advances only

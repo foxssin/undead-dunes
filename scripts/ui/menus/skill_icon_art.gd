@@ -2,7 +2,7 @@ extends RefCounted
 
 # ---------------------------------------------------------------------------
 # SkillIconArt: the small pixel icons of the Skill Tree / purchase dialog /
-# passive loadout (package 3a). Generated HERE from 12 x 12 character maps
+# passive loadout. Generated HERE from 12 x 12 character maps
 # into ImageTextures (cached per id), drawn with nearest filtering at 3x or
 # 4x. No downloaded or external asset; presentation only (never an id).
 #
@@ -16,9 +16,9 @@ const COLORS := {
 	"S": Color(0.95, 0.86, 0.66), "B": Color(0.72, 0.5, 0.26), "D": Color(0.24, 0.16, 0.1),
 	"T": Color(0.38, 0.96, 0.86), "P": Color(0.86, 1.0, 0.96), "R": Color(0.86, 0.38, 0.24),
 	"G": Color(0.62, 0.92, 0.55),
-	# Azure: the Sentinel Revolvers' spectral player colour (package 3b).
+	# Azure: the Sentinel Revolvers' spectral player colour.
 	"A": Color(0.42, 0.74, 1.0),
-	# Metal: the Scrap Guardians' rustic silver plate (package 3c).
+	# Metal: the Scrap Guardians' rustic silver plate.
 	"M": Color(0.76, 0.78, 0.8),
 }
 const MAPS := {
@@ -50,7 +50,7 @@ const MAPS := {
 		"..BBBBBBBB..", ".BMMMPMMMMB.", ".BMPMMMDMMB.", ".BMMMMMMMMB.", ".BBBDBBDBBB.", ".BMMMMDMMMB.",
 		"..BMMMMMMB..", "..BMPMMMMB..", "...BMMMMB...", "....BMMB....", "S....BB....S", ".S........S.",
 	],
-	# Step 8 base-stat nodes (keyed by the node's stat id): a heart (Vitality),
+	# Base-stat nodes (keyed by the node's stat id): a heart (Vitality),
 	# a shield (Armour) and a lucky coin (Fortune).
 	&"vitality": [
 		"............", ".RRR...RRR..", "RPPRR.RRRRR.", "RPRRRRRRRRR.", "RRRRRRRRRRR.", "RRRRRRRRRRR.",

@@ -5,8 +5,8 @@ extends SceneTree
 # critical Desert Dunes combinations (real scenes/run/arena.tscn, real camera,
 # real enemies/hazards/HUD; no mock-ups). All four persistence leases; fixed
 # seeds; in-memory lease profiles. The checks also run headless; PNGs are
-# written only with a rendering device. These captures are INPUT for the
-# coordinator's rendered verification and human readability judgement; the
+# written only with a rendering device. These captures are INPUT for a
+# rendered review and human readability judgement; the
 # suite asserts only that each scene shows what its name says.
 #
 #   pair-tank-scorpion          a Scorpion ambush warning next to a Tank

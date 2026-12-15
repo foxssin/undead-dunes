@@ -34,7 +34,7 @@ extends RefCounted
 # Effects store enemy INSTANCE IDS only (never node references across steps)
 # and bound every ledger, query and visual explicitly.
 #
-# PRESENTATION (Paket F): effects never own a node. They feed the run's ONE
+# PRESENTATION (Ultimate pixel effects): effects never own a node. They feed the run's ONE
 # UltimatePixelFx (ctx.pixel(); scripts/presentation/ultimate_pixel_fx.gd)
 # with their real records; _clear_visuals() empties it. owned_visuals() lists
 # the nodes that currently show something of this effect.

@@ -658,7 +658,7 @@ func _test_notice_beside_fixed_panels() -> void:
 		await set_host_size(size)
 		for locale in ["en", "de", "pl"]:
 			await set_locale(locale)
-			# The coordinator's reproduction: grown panel, boss bar + banner.
+			# Overlap reproduction: grown panel, boss bar + banner.
 			clear_notifications()
 			full_panel()
 			show_relocation_banner()

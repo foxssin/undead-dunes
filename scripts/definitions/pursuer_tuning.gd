@@ -3,8 +3,8 @@ extends Resource
 
 # ---------------------------------------------------------------------------
 # PursuerTuning: the CENTRAL prototype numbers of the Gravebound Pursuer's
-# combat (data/bosses/gravebound_pursuer_tuning.tres). Coordinator starting
-# values from Pursuer-v1-DE.md, NOT real-player calibrated balance.
+# combat (data/bosses/gravebound_pursuer_tuning.tres). Prototype starting
+# values, NOT real-player calibrated balance.
 #
 # WHERE THE OTHER NUMBERS LIVE (one place each, never duplicated)
 #   health 900, radius 1.25 m, height 3.8 m, XP, cure drop   EnemyDefinition
@@ -78,7 +78,7 @@ const MAX_GAPS_PER_RING := 3
 @export var furrow_color: Color = Color(0.86, 0.74, 0.52)
 @export var ring_color: Color = Color(0.62, 0.36, 0.95)
 
-# PLAYER HIT PROFILES of the three attacks (Step 7; per accepted hit of ONE
+# PLAYER HIT PROFILES of the three attacks (player health; per accepted hit of ONE
 # piece, the global immunity spaces the pieces). Script defaults are
 # harmless; the shipped tuning (gravebound_pursuer_tuning.tres) says 30 HP
 # for each (normal boss close / ground attacks: a rusted blade sector, bone

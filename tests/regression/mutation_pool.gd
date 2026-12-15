@@ -365,7 +365,7 @@ func visible_cards(menu: Control) -> Array:
 
 
 func check_modal_layout(menu: Control, label: String) -> void:
-	# The REAL settled modal (coordinator item 2): the full panel rect, header
+	# The REAL settled modal (canvas-centred layout): the full panel rect, header
 	# and footer inside the actual canvas WITH the outer margin, the panel
 	# centred on the canvas (not on a stale container), every card line at its
 	# full wrapped height and a readable physical size.
@@ -573,7 +573,7 @@ func _test_weapon_factors() -> void:
 	var ordinary := AttackPayload.from_stats(gun.get_stats())
 	var hot := ordinary.make_empowered(gun.get_stats())
 	var hot_mult := gun.get_stats().hot_damage_mult
-	# Step 7 scale contract: the Pistol's 1.0 is 100 (near 1.3 -> 130).
+	# x100 enemy-health unit: the Pistol's 1.0 is 100 (near 1.3 -> 130).
 	check(near(hot.near_damage, ordinary.near_damage * hot_mult) and near(hot.far_damage, ordinary.far_damage * hot_mult)
 		and near(ordinary.near_damage, 130.0), "Hot Barrel scales near and far once (x%.1f)" % hot_mult)
 	# Heavy Impact: the distance-neutral budget (Arm scales it, Predatory not).
@@ -895,7 +895,7 @@ func _test_presentation_model() -> void:
 		texts[StringName(option.kind)] = lines
 		check((option.lines as Array).size() == (option.tones as Array).size(), "%s: one tone per line" % option.kind)
 	var arm: Array = texts[&"infected_arm"]
-	# STEP 7 SCALE CONTRACT (reports/Changed-Contracts-DE.md, "Einheit x100"): the
+	# x100 ENEMY-HEALTH UNIT (docs/ARCHITECTURE.md "Enemy health unit x100"): the
 	# Reaper's 2.0 legacy damage is 200 now; every previewed damage is exactly
 	# the old value x100 (2.6 -> 260.0, 3.2 -> 320.0, 1.7 -> 170.0, 2.3 -> 230.0,
 	# 3.1 -> 310.0), same rows, same rounding rule (1..2 decimals).
@@ -913,7 +913,7 @@ func _test_presentation_model() -> void:
 	check(decline.has("Owned mutations: 1/3"), "the decline card names the owned count")
 	gl.set_locale_now("de")
 	var german := LocText.render(options[0].lines[2])
-	# STEP 7 SCALE CONTRACT (Changed-Contracts-DE.md, "Fix09"): the same frozen
+	# x100 ENEMY-HEALTH UNIT (localized previews): the same frozen
 	# near preview as the English "260.0 -> 320.0" above. Old legacy-unit
 	# tokens 2,6 / 3,2 -> new absolute damage 260,0 / 320,0 (x100). The decimal
 	# comma must sit INSIDE the damage number (whole-number token, never a
@@ -952,7 +952,7 @@ func _test_arena_flow() -> void:
 		"three cards plus Remain Human with the offer's own token")
 	check(LocText.render(menu.card_views[3].title) == "Remain Human" and not menu.has_signal("reroll_requested"), "decline card, no reroll")
 	var presents: int = menu.present_count
-	# Coordinator item 2: the settled first show, every locale switch, repeated
+	# Canvas-centred layout: the settled first show, every locale switch, repeated
 	# resizes both ways and all four focus targets keep the whole panel (and
 	# its header/footer) on the real canvas.
 	await frames(2)
@@ -1049,7 +1049,7 @@ func _test_gunslinger_hits() -> void:
 	var arena: Node = await new_arena(GUNSLINGER)
 	own_in_arena(arena, [&"predatory_hunger"])
 	var stats: WeaponStats = arena.player.get_stats()
-	# STEP 7 SCALE CONTRACT (reports/Changed-Contracts-DE.md, "Einheit x100"):
+	# x100 ENEMY-HEALTH UNIT (docs/ARCHITECTURE.md "Enemy health unit x100"):
 	# every absolute damage / health loss below is the legacy value x100
 	# (1.3 -> 130, 0.85 -> 85, 1.0 -> 100, 1.25 -> 125, 2.25 -> 225); the
 	# absolute tolerances are unchanged (relatively 100x stricter).
@@ -1122,7 +1122,7 @@ func _test_scattergunner_hits() -> void:
 		var payload: AttackPayload = entry[0]
 		if not near(payload.near_damage, stats.damage * 1.3) or not near(payload.far_damage, stats.damage * 0.85):
 			shared = false
-	# Step 7 scale contract: the Shotgun budget 5.0 is 500 (x1.3 = 650).
+	# x100 enemy-health unit: the Shotgun budget 5.0 is 500 (x1.3 = 650).
 	check(shared and near(stats.near_damage * float(stats.projectile_count), 500.0 * 1.3),
 		"every pellet carries the shared budget's near/far share once (500 x 1.3 = 650)")
 	arena.combat.clear_transient_actors(null)
@@ -1145,7 +1145,7 @@ func _test_scattergunner_hits() -> void:
 	impact_arena.player.shot_requested.disconnect(capture)
 	var context: RefCounted = (captured[0][0] as AttackPayload).impact
 	await physics(steps(0.8))
-	# Step 7 scale contract: the Heavy Impact budget 1.0 is 100 (x1.3 = 130).
+	# x100 enemy-health unit: the Heavy Impact budget 1.0 is 100 (x1.3 = 130).
 	check(context != null and near(float(context.get("damage")), 130.0) and near(health_lost(slammed), 130.0, 0.001)
 		and int(source.get("impact_procs_dealt")) == 1, "Heavy Impact 100 x 1.3 = 130 exactly once (%.3f)" % health_lost(slammed))
 
@@ -1205,7 +1205,7 @@ func _test_walk_rate_blessing() -> void:
 
 
 # ------------------------------------------------- truthful previews --
-# Coordinator item 3: the unlabelled before -> after rows show the ACTUAL
+# Truthful previews: the unlabelled before -> after rows show the ACTUAL
 # current values (live authoritative value before, the same-pipeline
 # hypothetical build after) with an active Desert Hunter, Swift Sands, a real
 # Soul Harvest burst under its walking cap, a rate blessing at the floor, an
@@ -1268,7 +1268,7 @@ func preview_fingerprint(arena: Node) -> Array:
 func _test_truthful_previews() -> void:
 	gl.set_locale_now("en")
 	# A) Desert Reaper (200 per hit, 0.65 s) under Desert Hunter (+25%).
-	# STEP 7 SCALE CONTRACT (reports/Changed-Contracts-DE.md, "Einheit x100"):
+	# x100 ENEMY-HEALTH UNIT (docs/ARCHITECTURE.md "Enemy health unit x100"):
 	# every damage value below is exactly the legacy value x100 (2.0 -> 200,
 	# 2.5 -> 250, 2.6 -> 260, 3.25 -> 325); rates and walk speeds unchanged.
 	var arena: Node = await new_arena(REAPER)
@@ -1388,7 +1388,7 @@ func _test_truthful_previews() -> void:
 	var near_scenario := LocText.msg("within {meters}m", {"meters": LocText.number(3.0, 0, 1)})
 	var far_scenario := LocText.msg("beyond {meters}m", {"meters": LocText.number(3.0, 0, 1)})
 	var hunt_arm := card_rows(hunt_menu, &"infected_arm")
-	# Step 7 scale contract: the Pistol's near 1.3 / 1.6 are 130 / 160.
+	# x100 enemy-health unit: the Pistol's near 1.3 / 1.6 are 130 / 160.
 	check(near(owned_now.near_damage, 130.0 * 1.25) and near(with_arm.near_damage, 160.0 * 1.25)
 		and hunt_arm.has(row_text(&"damage", near_scenario, owned_now.near_damage, with_arm.near_damage))
 		and hunt_arm.has(row_text(&"damage", far_scenario, owned_now.far_damage, with_arm.far_damage))

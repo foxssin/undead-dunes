@@ -1,7 +1,7 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# CHARGE TRACKING visual fixture (Step 10 + Phase 2 + Cistern flanker,
+# CHARGE TRACKING visual fixture (charge tracking + escalation Phase 2 + Cistern flanker,
 # docs/ARCHITECTURE.md "Charge tracking"): captures of the REAL arena, camera
 # and render pipeline with REAL production actors (director spawns bound to the
 # run) in their real phases. No mock art. Time advances only through the real
@@ -13,13 +13,13 @@ extends SceneTree
 #   scarab   scarab-pre (windup: staged warning reach + 0.7 m, arc + 2 x 9.6
 #            deg), scarab-lunge (early tracked strike), scarab-locked-bite
 #            (reach + the locked half, exact arc), scarab-recovery;
-#            Spread05: scarab-bite-sector (a real Scarab strike inside its open
+#            sector-only Scarab strike: scarab-bite-sector (a real Scarab strike inside its open
 #            hit window: the ground sector is the ONLY visible warning part, no
 #            pincer billboard; hiding ONLY the sector changes its projected
 #            box = really drawn) and walker-strike-accent (POSITIVE control of
 #            the same pipeline and measurement: a Walker strike shows sector
 #            AND accent; hiding ONLY the accent changes its projected box).
-#            Fix08 staging: after the Walker's natural WINDUP committed its
+#            Walker accent sidestep staging: after the Walker's natural WINDUP committed its
 #            aim, the disarmed player sidesteps >= 1.4 m off that axis by REAL
 #            held move input (physics on only for the step, input released and
 #            physics restored on every path), so the player's model no longer
@@ -36,7 +36,7 @@ extends SceneTree
 #            for every outer column, the columns still), orbit-turn (ACTIVE,
 #            remaining footprint from the CURRENT bearing), orbit-active-late,
 #            orbit-fading (footprints gone, columns frozen)
-#   cistern  (Fix03 V2) the REAL Cistern area after real travel; the run's
+#   cistern  (Cistern cohort stills) the REAL Cistern area after real travel; the run's
 #            trial isolated through its documented fixture control (an empty
 #            per-run wave_plan before arrival: the quiet ABORTED exit, no wave,
 #            no pressure, the live shared heading still updated by advance());
@@ -46,8 +46,8 @@ extends SceneTree
 #            _bind_spawn_role (production sides). cistern-front (the whole
 #            cohort ahead, both flank bands empty), cistern-swarm (both bound
 #            groups on their own flanks while the moving player's forward lane
-#            is open, then really traversed), cistern-rear-closing (Spread05
-#            staging fix: the player first keeps its REAL full walk speed until
+#            is open, then really traversed), cistern-rear-closing (separation
+#            runway staging: the player first keeps its REAL full walk speed until
 #            the trailing cohort is genuinely separated BEFORE any bite - all
 #            behind, mean >= 7.5 m, nearest >= 4.5 m, none committed - then a
 #            slower deliberate walk on the same heading: both groups close on
@@ -58,7 +58,7 @@ extends SceneTree
 # paused: frame A; reference R with ONLY the proven node hidden; node restored,
 # frame B re-captured; samples whose A / B pixels differ (unstable) or that lie
 # under painted HUD controls ("ui") are skipped.
-#   fan       (Fix03 V1) DRAWN OUTLINE CELLS: the shown fan's 0.1 m cell grid
+#   fan       DRAWN OUTLINE CELLS: the shown fan's 0.1 m cell grid
 #             is rebuilt from its own CPU cover model (ChargeFanView.cell_covered,
 #             the shader's COVER RULE) and classified like the shader (covered
 #             with a 4-neighbour not covered); FAN_CELLS cells spread along the
@@ -88,13 +88,13 @@ extends SceneTree
 # "CHARGE TRACKING VISUAL captures=N checks=N failures=M sections=K/6".
 # Fixture staging: immune player (physics off, camera follows it; physics ON
 # in the Cistern section, which walks it by simulated input, and for the
-# Fix08 Walker accent sidestep only), spawning off,
+# Walker accent sidestep only), spawning off,
 # bosses' screen gate forced and cooldowns parked, attacks forced through the
 # real _start_telegraph / _start_windup entry points, a drawn test wall. Every
 # simulated move action is released at the end of the Cistern section and
 # again at teardown; pause and the four leases are restored. Persistence files
 # are compared by SHA-256 at the end.
-# Author: NOT RUN (written without an engine; the coordinator runs it).
+# Requires a real rendering device; run it per renderer with its own --out.
 # ---------------------------------------------------------------------------
 
 const ARENA_SCENE := "res://scenes/run/arena.tscn"
@@ -121,32 +121,32 @@ const P_RECOVERY := 4
 const CHANGE_TOLERANCE := 0.03
 const STABLE_TOLERANCE := 0.02
 const MIN_JUDGED := 6
-# Fix03 V1: drawn outline cells judged per fan / footprint proof.
+# Drawn outline cells judged per fan / footprint proof.
 const FAN_CELLS := 16
 const FOOTPRINT_CELLS := 11
 const ChargeFanViewScript := preload("res://scripts/presentation/charge_fan_view.gd")
 const OrbitSweepViewScript := preload("res://scripts/presentation/orbit_sweep_view.gd")
-# Fix03 V2: the Cistern front cohort (4 rows x 6, 1.4 m across, 1.4 m apart).
+# Cistern stills: the front cohort (4 rows x 6, 1.4 m across, 1.4 m apart).
 const COHORT_ROWS: Array[float] = [6.8, 8.2, 9.6, 11.0]
 const COHORT_LATERALS: Array[float] = [3.5, 2.1, 0.7]
 const MOVE_ACTIONS: Array[StringName] = [&"move_left", &"move_right", &"move_forward", &"move_back"]
-# Fix04: local mirrors of scripts/challenges/cistern_challenge.gd
+# Entry-safe phase constants: local mirrors of scripts/challenges/cistern_challenge.gd
 # enum Phase { IDLE, INTRO, WAVE, REST, COMPLETE, ABORTED } (IDLE = 0, ABORTED = 5).
 # Referencing the CisternChallenge global class here would eagerly compile its
 # gameplay dependency graph before autoloads register when this test is the entry.
 const CISTERN_PHASE_IDLE := 0
 const CISTERN_PHASE_ABORTED := 5
-# cistern raised 8 -> 40 (Fix03 V2: three stills and their staging per size),
-# 40 -> 44 (Spread05: the separation runway and the room-margin check per size).
-# scarab raised 16 -> 34 (Spread05: the sector-only Scarab strike and the
-# Walker accent positive control, 9 checks per size), 34 -> 40 (Fix08: the
+# cistern 44 = 8 base + 32 (three stills and their staging per size)
+# + 4 (the separation runway and the room-margin check per size).
+# scarab 40 = 16 base + 18 (the sector-only Scarab strike and the
+# Walker accent positive control, 9 checks per size) + 6 (the
 # Walker sidestep staging, its input / physics restore and the cleared
 # occlusion, 3 checks per size).
 const SECTION_MINIMUMS := {"scarab": 40, "jackal": 24, "bosses": 20, "impacts": 14, "orbit": 22, "cistern": 44}
-# Fix08: the player's lateral distance from the Walker's frozen aim axis after
+# Walker accent sidestep: the player's lateral distance from the Walker's frozen aim axis after
 # its sidestep (> 0.5 m body + 0.35 m accent box half widths, with margin).
 const SIDESTEP_CLEARANCE := 1.4
-# Spread05 separation runway (rear-closing staging): the pre-bite gap the
+# Separation runway (rear-closing staging): the pre-bite gap the
 # trailing cohort must have before the slow walk starts.
 const RUNWAY_MEAN_GAP := 7.5
 const RUNWAY_NEAREST_GAP := 4.5
@@ -227,7 +227,7 @@ func _run_suite() -> void:
 				await (entry[1] as Callable).call()
 				release_input()
 				paused = false
-	# Fix03 V2: no simulated move action may outlive the fixture.
+	# Cistern stills: no simulated move action may outlive the fixture.
 	release_input()
 	paused = false
 	change_scene_to_file(TITLE_SCENE)
@@ -483,7 +483,7 @@ func slot_proof(node: Node3D, inside: Array[Vector3], outside: Array[Vector3]) -
 	return result
 
 
-# ------------------------------------------------- Fix03 V1 drawn cells --
+# --------------------------------------------- drawn outline cells --
 
 func _cell_pixels(image_size: Vector2i, corners: Array, rects: Array[Rect2]) -> Array[Vector2i]:
 	# The physical PNG pixels whose CENTRES lie inside ONE ground cell's
@@ -728,7 +728,7 @@ func fan_samples(fan: Node) -> Array:
 
 
 func prove_fan(fan: Node, label: String) -> void:
-	# Fix03 V1: inside = DRAWN outline cells (fan_cells); outside unchanged.
+	# Drawn cells: inside = DRAWN outline cells (fan_cells); outside unchanged.
 	var cells := fan_cells(fan)
 	var outside: Array[Vector3] = []
 	outside.assign(fan_samples(fan)[1])
@@ -771,7 +771,7 @@ func footprint_samples(column: Node3D, use_current: bool) -> Array:
 
 
 func prove_footprint(column: Node3D, use_current: bool, label: String) -> void:
-	# Fix03 V1: inside = DRAWN outer-edge cells of the column's real band
+	# Drawn cells: inside = DRAWN outer-edge cells of the column's real band
 	# (footprint_cells); outside unchanged.
 	var cells := footprint_cells(column, use_current)
 	var outside: Array[Vector3] = []
@@ -788,7 +788,7 @@ func prove_footprint(column: Node3D, use_current: bool, label: String) -> void:
 		% [label, int(proof["judged_out"]), MIN_JUDGED])
 
 
-# ---------------------------------------------------------------- Fix03 V2 --
+# ------------------------------------------------------- Cistern stills --
 
 func flat(a: Vector3, b: Vector3) -> float:
 	return Vector2(a.x - b.x, a.z - b.z).length()
@@ -846,7 +846,7 @@ func cistern_pose(hero: Vector3, heading: Vector3, cohort: Array[Node3D]) -> Dic
 
 
 func cistern_separation(hero: Vector3, heading: Vector3, cohort: Array[Node3D]) -> Dictionary:
-	# Spread05 separation runway: is the live cohort genuinely trailing OUTSIDE
+	# Separation runway: is the live cohort genuinely trailing OUTSIDE
 	# bite range before the slow walk (see _cistern_staging)?
 	var alive := 0
 	var behind := 0
@@ -1002,7 +1002,7 @@ func part_pixel_change(part: Node3D, box: Rect2i) -> Dictionary:
 
 func player_body_points(hero: Vector3) -> Array[Vector3]:
 	# A generous box around the player's drawn body (0.5 m half width, 2 m
-	# tall) for the Fix08 occlusion check of the Walker accent.
+	# tall) for the sidestep occlusion check of the Walker accent.
 	var points: Array[Vector3] = []
 	for corner_x: float in [-0.5, 0.5]:
 		for corner_z: float in [-0.5, 0.5]:
@@ -1012,7 +1012,7 @@ func player_body_points(hero: Vector3) -> Array[Vector3]:
 
 
 func walker_sidestep(arena: Node, body: Node3D) -> Dictionary:
-	# Fix08 Walker positive-control STAGING (see _scarab_accent). Waits for the
+	# Walker positive-control STAGING (see _scarab_accent). Waits for the
 	# Walker's NATURAL melee WINDUP (its aim is frozen at the windup start; the
 	# Walker has no lunge or tracking), then the disarmed player makes a genuine
 	# lateral sidestep: player physics on, simulated move_right held until the
@@ -1063,7 +1063,7 @@ func walker_sidestep(arena: Node, body: Node3D) -> Dictionary:
 
 
 func _scarab_accent() -> void:
-	# Spread05 (user-authorized): the Scarab's closing-pincers BILLBOARD is gone
+	# Sector-only Scarab strike (user-authorized): the Scarab's closing-pincers BILLBOARD is gone
 	# from every bite while its ground sector stays the mandatory warning. The
 	# Walker strike in the SAME pipeline is the positive control of the SAME
 	# measurement (its accent is still drawn and detected).
@@ -1090,7 +1090,7 @@ func _scarab_accent() -> void:
 			return int(clock.get(&"phase")) == P_ACTIVE and int(combo.call(&"window_at",
 				float(clock.get(&"active_span_start")), float(clock.get(&"active_elapsed")))) >= 0
 		if tag == "walker":
-			# Fix08 STAGING ONLY: the Walker stood straight behind the player, so
+			# Sidestep STAGING ONLY: the Walker stood straight behind the player, so
 			# the player's model depth-occluded most of the 12x12 accent between
 			# them. After the Walker's natural WINDUP committed its aim, the
 			# disarmed player sidesteps by REAL held move input (see
@@ -1127,7 +1127,7 @@ func _scarab_accent() -> void:
 		else:
 			check(reached and accent != null and accent.visible and zone != null and zone.visible,
 				"walker-strike-accent (positive control): the Walker strike shows its sector AND its accent")
-			# Fix08: the sidestep really cleared the occlusion (projected boxes,
+			# Sidestep check: the sidestep really cleared the occlusion (projected boxes,
 			# the same camera / stretch mapping as the pixel proof).
 			var player_box := projected_box(player_body_points(hero_point(arena)))
 			var accent_view: Array[Vector3] = []
@@ -1413,7 +1413,7 @@ func _orbit() -> void:
 # ---------------------------------------------------------------- cistern --
 
 func _cistern() -> void:
-	# Fix03 V2 (see the header). Whatever path the staging returns by, every
+	# Cistern stills (see the header). Whatever path the staging returns by, every
 	# simulated move action is released and the tree runs again.
 	await _cistern_staging()
 	release_input()
@@ -1466,7 +1466,7 @@ func _cistern_staging() -> void:
 	# _cistern), real movement_intent -> the trial's live FlankHeading.
 	var hero_node: CharacterBody3D = arena.player
 	hero_node.set_physics_process(true)
-	# Spread05: 40 m west of the arrival point (was 26 m), 8 m inside the west
+	# Separation runway: 40 m west of the arrival point, 8 m inside the west
 	# wall of the 96 m room, so the separation runway below fits in the room.
 	place_hero(arena, hero_node.global_position + Vector3(-40.0, 0.0, 0.0))
 	await physics(2)
@@ -1569,9 +1569,9 @@ func _cistern_staging() -> void:
 	var advanced := (hero_node.global_position - escape_from).dot(heading)
 	check(advanced >= 3.0, "cistern-swarm: the moving player really escaped forward (%.2f m along its heading in 0.75 s)"
 		% advanced)
-	# Spread05 STAGING FIX (the coordinator's rear-closing finding). Right after
-	# the escape the whole cohort trailed INSIDE its own bite range (mean 3.5 m
-	# in the coordinator's run): windups, strikes and recoveries legitimately
+	# Separation runway STAGING (rear-closing). Right after the escape the
+	# whole cohort can trail INSIDE its own bite range (a mean of 3.5 m was
+	# observed in a rendered run): windups, strikes and recoveries legitimately
 	# stop pursuit there, so the trailing mean was no approach measure at all.
 	# The player therefore keeps its REAL full walk speed on the same heading
 	# (faster than the 5.6 m/s flankers) until the trailing cohort is genuinely

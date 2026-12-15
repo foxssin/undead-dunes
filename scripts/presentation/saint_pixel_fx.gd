@@ -2,7 +2,7 @@ extends Node3D
 
 # ---------------------------------------------------------------------------
 # SaintPixelFx: the bounded MIRROR LUNGE, REFLECTION and BURROW / EMERGE
-# presentation of ONE Thirsting Saint (Paket E3). Art: scripts/presentation/
+# presentation of ONE Thirsting Saint (Saint pixel effects). Art: scripts/presentation/
 # saint_pixel_art.gd. Presentation only: it never decides contact, damage,
 # timing, targeting, relocation or slots, plays no sound and never draws from
 # any RNG. The Weeping Pools belong to their hazard nodes (saint_pool_view.gd).
@@ -134,7 +134,7 @@ var clears: int = 0
 var bounds_updates: int = 0
 var lane_shows: int = 0
 var commits: int = 0
-# Step 10: remaining-path re-placements of a tracked lunge (move_lane).
+# Charge tracking: remaining-path re-placements of a tracked lunge (move_lane).
 var lane_moves: int = 0
 var reflection_shows: int = 0
 # The last few REAL sprint starts (x, z, dir x, dir z), bounded to 4 entries.
@@ -252,7 +252,7 @@ func show_lane(start: Vector3, direction: Vector3, half_width: float, length: fl
 
 
 func move_lane(start: Vector3, direction: Vector3, half_width: float, length: float, lift: float) -> void:
-	# Step 10 (charge tracking): re-places a SHOWN lane on the REMAINING path
+	# Charge tracking: re-places a SHOWN lane on the REMAINING path
 	# of a tracked lunge (start half a width behind the body's current centre,
 	# the current heading, the remaining path + both rounded ends). Placement
 	# and geometry only: phase, fill, glint frame, lane_shows and commits are

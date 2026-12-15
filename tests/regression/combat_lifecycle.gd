@@ -1,7 +1,7 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# COMBAT LIFECYCLE (package 4a): the shared death / deferred-effect / area
+# COMBAT LIFECYCLE: the shared death / deferred-effect / area
 # primitives as models and inside REAL composed arenas (real SpawnDirector
 # spawns, real physics, the Arena's ONE kill pipeline). Headless.
 #
@@ -335,7 +335,7 @@ func _test_context() -> void:
 			and probe.counts_for_soul_harvest() == DamageSource.counts_for_soul_harvest(kind)
 			and probe.is_player_attributed() == DamageSource.is_player_attributed(kind),
 			"kind %d: the context predicates equal DamageSource" % kind)
-	# The policy itself (unchanged by 4a): only own direct damage or own bleed.
+	# The policy itself (unchanged by the context predicates): only own direct damage or own bleed.
 	var detonating: Array = []
 	for kind in range(DamageSource.NONE, DamageSource.PASSIVE + 1):
 		if DamageSource.may_detonate_mark(kind):
@@ -569,7 +569,7 @@ var _mover_offset := Vector3.ZERO
 
 func _rehit(enemy: Node3D) -> void:
 	# A listener that hits the corpse again inside `defeated` (reentry).
-	# Step 7 scale contract (Changed-Contracts-DE.md "Fix07"): the legacy 50.0
+	# x100 enemy-health unit (docs/ARCHITECTURE.md "Enemy health unit x100"): the legacy 50.0
 	# re-hit is x100 like every enemy HP (Enemy.health = authored max_health x
 	# health_multiplier, Walker 100), so it stays a lethal-size re-hit.
 	enemy.call("take_attributed_hit", 5000.0, DamageSource.PROJECTILE)
@@ -594,7 +594,7 @@ func _test_death() -> void:
 	walker.connect(&"defeated", _rehit)
 	# Several hits in one step: the first ones survive, one kills, the rest
 	# reach a corpse; the listener re-hits the corpse from inside `defeated`.
-	# Step 7 scale contract (Fix07): Walker x3 is 300 HP (was 3), each hit 100.0
+	# x100 enemy-health unit: Walker x3 is 300 HP (was 3), each hit 100.0
 	# (was 1.0); the THIRD hit is still the exactly-lethal one.
 	var results: Array = []
 	for index in range(5):
@@ -638,7 +638,7 @@ func _test_death() -> void:
 	second.connect(&"defeated", _move_corpse)
 	second.connect(&"defeated", arena_notice)
 	var records_before: int = arena.shards.model.drops
-	# Step 7 scale contract (Fix07): 50.0 -> 5000.0 against the 100 HP Walker.
+	# x100 enemy-health unit: 50.0 -> 5000.0 against the 100 HP Walker.
 	second.call("take_attributed_hit", 5000.0, DamageSource.PROJECTILE)
 	check(int(arena.shards.model.drops) == records_before + 1, "the second kill dropped one shard")
 	# The newest shard record's drop point ("home", MutationShardModel.drop).
@@ -939,7 +939,7 @@ func _test_sources() -> void:
 		var queued_before := marks.explosions_queued
 		var without_before := marks.marks_consumed_without_blast
 		var soul_before: int = arena.combat.soul_kills_reported
-		# Step 7 scale contract (Fix07): 50.0 -> 5000.0 against the 100 HP Walker.
+		# x100 enemy-health unit: 50.0 -> 5000.0 against the 100 HP Walker.
 		var killed := bool(victim.call("take_attributed_hit", 5000.0, kind))
 		var context: DeathContext = victim.call("get_death_context")
 		check(killed and context != null and context.cause == kind, "kind %d: a real death with a frozen kind" % kind)
@@ -1031,7 +1031,7 @@ func _test_geometry() -> void:
 	check(near(float(inside.get("health")), float(inside.get("max_health"))) and not bool(inside.get("is_dead")),
 		"target selection is side-effect free")
 	# A dead body is never selected.
-	# Step 7 scale contract (Fix07): Walker x10 is 1000 HP (was 10); the legacy
+	# x100 enemy-health unit: Walker x10 is 1000 HP (was 10); the legacy
 	# 1000.0 hit is x100 so the corpse case keeps its overkill margin instead
 	# of an exact-zero kill.
 	inside.call("take_attributed_hit", 100000.0, DamageSource.PROJECTILE)

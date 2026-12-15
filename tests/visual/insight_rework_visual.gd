@@ -1,17 +1,17 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# INSIGHT REWORK VISUAL: permanent rendered fixture over REAL arenas (fixed
-# seeds 4343, all four persistence leases, real profile stamp compared at the
-# end; nothing irreversible is written). Every scene runs its assertions
-# headless too; PNG captures are written only with a rendering device.
-# Worker-written, NOT RUN by the worker.
+# INSIGHT REWORK VISUAL: permanent rendered fixture over REAL arenas for the
+# Insight quest and choice sources (fixed seeds 4343, all four persistence
+# leases, real profile stamp compared at the end; nothing irreversible is
+# written). Every scene runs its assertions headless too; PNG captures are
+# written only with a rendering device.
 #
-# CHANGED CONTRACT (package 2b, docs/SHARED_PROGRESSION.md): Insight is the
+# CHANGED CONTRACT (shared progression, docs/ARCHITECTURE.md "Shared progression"): Insight is the
 # permanent shared node; the chest Insight card and Sharpened Sight are
 # retired. The two first scenes now capture their REPLACEMENT; rank-gated
 # scenes raise the rank through the gated set_rank fixture path. The
-# per-scene check counts in EXPECTED below are from before 2b (the capture
+# per-scene check counts in EXPECTED below predate shared progression (the capture
 # count is unchanged).
 #
 # SWEPT SCENES (en/de/pl at 640x480 and 1280x720, plus the long developer
@@ -414,7 +414,7 @@ func _chest_scene() -> void:
 	var lu: Node = arena.level_ups
 	var base: Vector3 = arena.player.global_position
 	var point := base + Vector3(2.0, 0.0, 0.0)
-	# CHANGED CONTRACT (package 2b, docs/SHARED_PROGRESSION.md): a chest built
+	# CHANGED CONTRACT (shared progression): a chest built
 	# from the LEGACY Cistern spec no longer announces or offers Insight; its
 	# choice is an ordinary level-up (captures: chest-ordinary-*).
 	var chest := force_chest(arena, point, CISTERN_REWARD, "visual:cistern")
@@ -488,7 +488,7 @@ func _oasis_scene() -> void:
 
 func _verify_oasis(label: String, arena: Node) -> void:
 	# Exactly NINE checks.
-	# CHANGED CONTRACT (package 2b): Sharpened Sight is removed (even with a
+	# CHANGED CONTRACT (shared progression): Sharpened Sight is removed (even with a
 	# weight in this test pool); Fresh Insight is shown as FRESH INSPIRATION.
 	var menu: Control = arena.oasis_menu
 	assert_modal(label, menu.get_panel(), menu.choices, 3)
@@ -524,7 +524,7 @@ func _mirror_scenes() -> void:
 	if not composed(arena):
 		return
 	var state: RunState = arena.run_state
-	# CHANGED CONTRACT (package 2b): the gated fixture path stands in for the
+	# CHANGED CONTRACT (shared progression): the gated fixture path stands in for the
 	# permanent shared Insight 3 (no live grant source exists any more).
 	state.insight.set_rank(3)
 	var reached: String = InsightQuestDriver.reach(arena, &"thirsting_saint", root)

@@ -1,14 +1,14 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# SCRAP GUARDIANS (package 3c, docs/PASSIVES.md): the pure rules, the
+# SCRAP GUARDIANS (docs/ARCHITECTURE.md "Passives"): the pure rules, the
 # run-rank card in the level-up pool (alone and with Warden Blades and
 # Sentinel Revolvers), its texts in EN/DE/PL, the Skill Tree node, the
 # effect's charge / recharge / rank state machine on a bare actor, the fixed
 # view pools, the block cue and the icon, and the controller's composition
 # of all three passives. Headless, no arena (real-arena behaviour:
-# scrap_guardians_gameplay.gd). Worker-written; the coordinator imports and
-# executes it.
+# scrap_guardians_gameplay.gd). Import the project in the editor first.
+#
 #
 #   rules         2 shields, 1.3 m orbit, 3.2 s per turn, 0.9 m, 0.32 m drawn
 #                 radius + the projectile radius, 1 charge / 4 s; I 3 s, II a
@@ -320,7 +320,7 @@ func _test_tree() -> void:
 	for item: Dictionary in TreeCatalog.passive_nodes_for(&"scattergunner"):
 		ids.append(item.get("id", &""))
 	check(ids == [NODE_ID], "the Scattergunner's only passive node")
-	# CHANGED CONTRACT (step 8): the full tree also holds the three base-stat
+	# CHANGED CONTRACT (character base stats): the full tree also holds the three base-stat
 	# nodes (18 SP): 38 + 18 = 56. The passive part itself is unchanged.
 	check(TreeCatalog.tree_cost(&"scattergunner") == 32 and TreeCatalog.full_tree_cost(&"scattergunner") == 56
 		and TreeCatalog.full_tree_cost(&"scattergunner") - TreeCatalog.base_stat_tree_cost(&"scattergunner") == 38,

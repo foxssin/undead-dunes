@@ -2,7 +2,7 @@ extends RefCounted
 
 # ---------------------------------------------------------------------------
 # PursuerPixelArt: original, code-generated pixel art of the Gravebound
-# Pursuer's three attacks (Paket E4): GRAVE CLEAVE (SECTOR), DEATH FURROW
+# Pursuer's three attacks (Pursuer pixel effects): GRAVE CLEAVE (SECTOR), DEATH FURROW
 # (LANE pieces) and BURIAL RING (ARC pieces). No PNG, no package file: a small
 # bone / ivory + violet palette and hand-specified recipes (the CureArt /
 # AbominationPixelArt pattern). Presentation only: nothing here is read by

@@ -1,10 +1,10 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# SENTINEL REVOLVERS GAMEPLAY (package 3b, docs/PASSIVES.md): the equipped
+# SENTINEL REVOLVERS GAMEPLAY (docs/ARCHITECTURE.md "Passives"): the equipped
 # passive in REAL composed arenas (the shipped arena scene, real controllers,
-# real enemies, real physics). Headless. Worker-written; the coordinator
-# imports and executes it.
+# real enemies, real physics). Headless; import the project in the editor
+# first.
 #
 #   equip       a genuinely bought + equipped Sentinel composes ONE effect for
 #               every character; no loadout / owned-but-unequipped = nothing;
@@ -400,7 +400,7 @@ func _test_cadence() -> void:
 	check(int(effect.ticks) == int(effect.shots_fired) and int(effect.shots_fired) == shots_log.size(), "exactly ONE shot per tick")
 	check(int(effect.sfx_requests) == int(effect.ticks), "one shot sound per tick (%d / %d)" % [int(effect.sfx_requests), int(effect.ticks)])
 	check(int((ga.sfx_counts as Dictionary).get(Rules.SHOT_SFX, 0)) - ga_before <= int(effect.ticks), "GameAudio started at most one cue per tick")
-	# STEP 7 SCALE CONTRACT (reports/Changed-Contracts-DE.md, "Einheit x100"):
+	# x100 ENEMY-HEALTH UNIT (docs/ARCHITECTURE.md "Enemy health unit x100"):
 	# the legacy 0.5 per shot is 50 (same hit count, same shots per kill).
 	var all_half := true
 	for entry: Dictionary in shots_log:
@@ -514,7 +514,7 @@ func _test_kills() -> void:
 		per_hit.append(health_lost(tank) / maxf(1.0, float(hits)))
 		check(hits >= 2 and int(character_arena.combat.direct_hits) == 0 and int(character_arena.combat.qualifying_direct_hits) == 0,
 			"%s: %d hits, never direct weapon hits / qualified time" % [CHARACTER_IDS[index], hits])
-	# Step 7 scale contract (Changed-Contracts-DE.md, "Fix08"): every absolute
+	# x100 enemy-health unit (absolute damage values): every absolute
 	# Sentinel damage in this file is x100: base shot 0.5 -> 50, rank III shot
 	# 0.25 -> 25, rank III tick 0.5 -> 50, Walker left 0.5 -> 50 HP (of 100), and
 	# the Warden rank II cut 1/3 -> 100/3. Hit, shot and tick counts, intervals,
@@ -533,7 +533,7 @@ func _test_kills() -> void:
 			first_hit_health = float(walker.get("health"))
 		if int(effect.kills) > 0:
 			break
-	# Step 7 scale contract ("Fix08"): Walker 100 HP - one 50 shot = 50 HP left.
+	# x100 enemy-health unit: Walker 100 HP - one 50 shot = 50 HP left.
 	check(is_equal_approx(first_hit_health, 50.0), "a Walker survives the first shot with 50 HP")
 	check(int(effect.kills) == 1 and int(arena.kill_count) == kills_before + 1, "the second shot kills: one kill in the run count")
 	check(not is_instance_valid(walker) or int(walker.get("death_cause")) == DamageSource.PASSIVE_WEAPON, "death attributed to PASSIVE")
@@ -687,7 +687,7 @@ func _test_ranks() -> void:
 	check(ticks >= 4 and shots == ticks * 2, "rank III: two shots per tick (%d shots / %d ticks)" % [shots, ticks])
 	check(int(effect.distinct_target_ticks) - distinct_before == ticks, "both targets are covered every tick (different targets preferred)")
 	var hits := int(effect.hits_confirmed) - hits_mid
-	# Step 7 scale contract ("Fix08"): rank III shot 0.25 -> 25.
+	# x100 enemy-health unit: rank III shot 0.25 -> 25.
 	check(hits >= 2 and is_equal_approx((float(effect.damage_dealt) - dealt_mid) / float(hits), 25.0),
 		"rank III: 25 per hit once the old shots resolved (%d hits, %.3f dealt)" % [hits, float(effect.damage_dealt) - dealt_mid])
 	var tick_damage := {}
@@ -698,7 +698,7 @@ func _test_ranks() -> void:
 			revolvers_used[int(entry.revolver)] = true
 	var per_tick_ok := not tick_damage.is_empty()
 	for value: Variant in tick_damage.values():
-		# Step 7 scale contract ("Fix08"): rank III tick 2 x 25 = 50 (was 0.5).
+		# x100 enemy-health unit: rank III tick 2 x 25 = 50 (was 0.5).
 		per_tick_ok = per_tick_ok and is_equal_approx(float(value), 50.0)
 	check(per_tick_ok and revolvers_used.size() == 2, "50 per tick in total, one shot from each revolver")
 	check(int(effect.sfx_requests) == int(effect.ticks), "still ONE sound per tick")
@@ -713,7 +713,7 @@ func _test_ranks() -> void:
 	await physics(steps(3.0))
 	check(int(solo_effect.shared_target_ticks) >= 1 and int(solo_effect.distinct_target_ticks) == 0,
 		"one target: both revolvers share it (%d shared ticks)" % int(solo_effect.shared_target_ticks))
-	# Step 7 scale contract ("Fix08"): shared rank III hit 0.25 -> 25.
+	# x100 enemy-health unit: shared rank III hit 0.25 -> 25.
 	check(is_equal_approx(health_lost(only), 25.0 * float(int(solo_effect.hits_confirmed))), "every shared hit is 25")
 
 
@@ -743,7 +743,7 @@ func _test_combo() -> void:
 		var warden: RefCounted = controller.warden
 		var sentinel: RefCounted = controller.sentinel
 		check(int(warden.hits_confirmed) >= 2 and int(sentinel.hits_confirmed) >= 2, "%s: both passives deal damage" % who)
-		# Step 7 scale contract ("Fix08"): Warden rank II cut 1/3 -> 100/3 (exact
+		# x100 enemy-health unit: Warden rank II cut 1/3 -> 100/3 (exact
 		# float quotient, never a rounded 33.33), Sentinel shot 0.5 -> 50.
 		check(is_equal_approx(float(warden.damage_dealt) / float(maxi(1, int(warden.hits_confirmed))), 100.0 / 3.0)
 			and is_equal_approx(float(sentinel.damage_dealt) / float(maxi(1, int(sentinel.hits_confirmed))), 50.0),
@@ -752,7 +752,7 @@ func _test_combo() -> void:
 			"%s: total damage = Warden + Sentinel, nothing else" % who)
 		check(int(controller.snapshot().views) == 2 and (controller.owned_visuals() as Array).size() <= 3 + 6 + 1 + 26,
 			"%s: pooled visuals only (both views)" % who)
-	# A Warden-only build composes exactly as in package 3a.
+	# A Warden-only build composes exactly as without Sentinel Revolvers.
 	fresh_profile([], false, func() -> void:
 		gp.purchase_skill_node(&"desert_reaper", &"desert_reaper.walk_speed")
 		gp.purchase_skill_node(&"desert_reaper", &"desert_reaper.passive.warden_blades")

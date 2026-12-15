@@ -2,7 +2,7 @@ extends Resource
 
 # ---------------------------------------------------------------------------
 # RangeBand: the preferred DISTANCE BAND of a ranged enemy's locomotion
-# (package 4b, docs/ENEMY_AI_CORE.md). Referenced by EnemyDefinition.
+# (docs/ARCHITECTURE.md "Enemy AI core"). Referenced by EnemyDefinition.
 # range_band (data/enemies/bloated.tres) and turned into a per-actor
 # RangeIntent (scripts/enemies/ai/range_intent.gd). Preloaded by path (never a
 # global class), exactly like SpitAttack.
@@ -18,7 +18,7 @@ extends Resource
 #                                    band edge again. No zigzag at an edge.
 # The band never replaces an attack's own range gate: the Bloated's spit
 # still checks SpitAttack.min_range .. max_range (3..7 m) by itself. The
-# default band (4.2..5.8 m, 0.3 m; coordinator start tuning for package 4b)
+# default band (4.2..5.8 m, 0.3 m; prototype start tuning)
 # lies inside that range including the hysteresis (3.9..6.1 m).
 #
 # sanitized() returns a finite, bounded COPY; the shared resource is never

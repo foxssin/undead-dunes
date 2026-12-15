@@ -44,8 +44,8 @@ extends Resource
 @export var is_boss: bool = false
 # World units per second while chasing the player.
 @export var movement_speed: float = 2.0
-# Health points before death, in the Step 7 unit (scripts/combat/
-# health_scale.gd: x100 of the legacy points): a base Walker has 100, so any
+# Health points before death, in the x100 enemy-health unit (scripts/combat/
+# health_scale.gd: x100 of the base points): a base Walker has 100, so any
 # base weapon hit (100) kills it; a 300-health Scarab can take 150 + 150 from
 # upgraded hits. Damage is a float. Shipped: Walker / Runner 100, Jackal 200,
 # Scarab 300, Vulture 400, Bloated / Scorpion 500, Tank 600, Saint 15000,
@@ -102,12 +102,12 @@ extends Resource
 # Hazard requested ONCE on a real death (never on distance cleanup or cap
 # replacement), e.g. the Bloated Zombie's infectious puddle.
 @export var death_hazard: HazardDefinition
-# Telegraphed ranged module (package 3c): a SpitAttack
+# Telegraphed ranged module (Bloated poison spit): a SpitAttack
 # (scripts/definitions/spit_attack.gd) read ONLY by scripts/enemies/
 # bloated_enemy.gd. Typed as Resource because the module script is preloaded
 # by path, never a global class. Null = no spit; every other enemy ignores it.
 @export var spit_attack: Resource
-# Preferred distance band of a RANGED enemy's locomotion (package 4b): a
+# Preferred distance band of a RANGED enemy's locomotion (enemy AI core): a
 # RangeBand (scripts/definitions/range_band.gd) copied and sanitized per
 # actor into its RangeIntent (scripts/enemies/ai/range_intent.gd). Read ONLY
 # by scripts/enemies/bloated_enemy.gd, and only in its ranged mode (a spit
@@ -115,25 +115,25 @@ extends Resource
 # defaults. It never changes an attack's own range gate. Typed as Resource
 # for the same reason as spit_attack. Every other enemy ignores it.
 @export var range_band: Resource
-# Enemy MELEE module (package 4c): a MeleeAttack (scripts/definitions/
+# Enemy MELEE module (enemy melee): a MeleeAttack (scripts/definitions/
 # melee_attack.gd) read ONLY by the shared melee path of scripts/enemies/
-# enemy.gd (ENEMY MELEE, docs/ENEMY_MELEE.md). Shipped on walker / runner /
+# enemy.gd (ENEMY MELEE, docs/ARCHITECTURE.md "Enemy melee"). Shipped on walker / runner /
 # tank / scarab. It is used only when the run bound its EnemyMeleeService
 # (CombatController.track_enemy); then the body's plain contact no longer
-# infects and only a real strike reaches the infection judge. Null = no melee:
-# the old contact rule stays (every other enemy, boss and hazard). Typed as
+# infects and only a real strike reaches the player judge. Null = no melee
+# strike (plain body contact never hurts any enemy, boss or hazard body). Typed as
 # Resource for the same reason as spit_attack.
 @export var melee_attack: Resource
-# Walker FLESH THROW module (package 4d): an OPTIONAL FleshThrowAttack
+# Walker FLESH THROW module: an OPTIONAL FleshThrowAttack
 # (scripts/definitions/flesh_throw_attack.gd) read ONLY by the shared actor
 # path of scripts/enemies/enemy.gd (WALKER FLESH THROW,
-# docs/ZOMBIE_FLESH_THROW.md). Shipped on walker.tres only; null for every
+# docs/ARCHITECTURE.md "Walker flesh throw"). Shipped on walker.tres only; null for every
 # other enemy and boss, which therefore never sample blockades or throw. It is
 # used only when the run bound its flesh projectile pool
 # (CombatController.track_enemy); a never-bound actor ignores it. Typed as
 # Resource for the same reason as spit_attack.
 @export var flesh_throw: Resource
-# CISTERN SCARAB FLANKER role tuning (Step 10 addition): a FlankRole
+# CISTERN SCARAB FLANKER role tuning (charge tracking): a FlankRole
 # (scripts/definitions/flank_role.gd) read ONLY by scripts/enemies/
 # scarab_enemy.gd, and only when the Cistern trial binds the role through its
 # explicit spawn context. Shipped on scarab.tres only; null for every other

@@ -1,7 +1,7 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# ENEMY SPECIALISTS PIXEL (Paket E1) regression: Jackal / Carrion Vulture /
+# ENEMY SPECIALISTS PIXEL (specialist pixel-art pass) regression: Jackal / Carrion Vulture /
 # Burrowing Scorpion attack art driven by REAL spawned enemies (real
 # SpawnDirector path, real physics ticks, real fairness gates and budget),
 # HEADLESS-SAFE: only CPU-side state is read (ground uniforms the materials

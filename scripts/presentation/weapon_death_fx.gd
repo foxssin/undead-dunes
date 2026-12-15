@@ -1,7 +1,7 @@
 extends Node3D
 
 # ---------------------------------------------------------------------------
-# WeaponDeathFx: the run-owned, BOUNDED, pooled renderer of the Step 11
+# WeaponDeathFx: the run-owned, BOUNDED, pooled renderer of the
 # weapon-dependent Walker deaths (docs/ARCHITECTURE.md "Weapon-dependent death
 # presentation"). ONE instance per CombatController (its child, like the
 # Gunslinger / Scattergunner / Reaper renderers, so the effect-root clean-up

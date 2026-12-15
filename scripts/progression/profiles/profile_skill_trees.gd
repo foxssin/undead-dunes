@@ -2,7 +2,7 @@ extends RefCounted
 
 # ---------------------------------------------------------------------------
 # ProfileSkillTrees: the typed, bounded SKILL TREE section of a ProfileData
-# (profile schema 3, docs/SKILL_TREES.md). Pure, preloaded by ProfileData
+# (profile schema 3, docs/ARCHITECTURE.md "Skill trees"). Pure, preloaded by ProfileData
 # (never a global class), no autoload identifiers, no file access.
 #
 # FIELDS (JSON object "skill_trees" of the profile file)
@@ -30,7 +30,7 @@ extends RefCounted
 #               respec. Provenances:
 #                 "recorded"     a generic "ultimate.<id>" grant record existed
 #                 "imported"     the schema-1 migration receipt held the right
-#                 "boss_bridge"  the P1 first-option bridge was satisfied by
+#                 "boss_bridge"  the legacy first-option bridge was satisfied by
 #                                verified per-character boss evidence
 #   migration   {} for a profile that started on schema 3, otherwise
 #               {"from_schema": 1 | 2}: the retained snapshot was taken once.

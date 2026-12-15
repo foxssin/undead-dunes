@@ -1,7 +1,7 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# WEAPON DEATH VISUAL (Step 11, docs/ARCHITECTURE.md "Weapon-dependent death
+# WEAPON DEATH VISUAL (docs/ARCHITECTURE.md "Weapon-dependent death
 # presentation"): ACTUAL renderer captures of the weapon-dependent Walker
 # deaths. Real composed arenas, the real camera / render pipeline, real
 # director spawns, REAL Player triggers / bullets / scythe swings killing real
@@ -61,7 +61,7 @@ extends SceneTree
 #               sprite texels are identical with and without the effect
 #               (>= 95 %): the death never conceals the player. The texels
 #               come from the CURRENT SpriteFrames frame, read from its
-#               decompressed atlas (Fix01 F3, _frame_image), >= 20 required.
+#               decompressed atlas (_frame_image), >= 20 required.
 #
 #   REAL RENDERER REQUIRED (headless: the suite FAILS with an explicit
 #   "UNSUPPORTED" line rather than passing).
@@ -71,7 +71,7 @@ extends SceneTree
 # Prints "SECTION", "CAPTURE", "info:" and
 # "WEAPON DEATH VISUAL captures=N checks=N failures=M sections=K/7"; every
 # section minimum is its full count over BOTH window sizes with a renderer
-# (Author: NOT RUN; counted from the code). manifest.json lists every PNG.
+# (counted from the code). manifest.json lists every PNG.
 # All four persistence leases; settings / profile files compared by SHA-256.
 # ---------------------------------------------------------------------------
 
@@ -460,7 +460,7 @@ func _sprite_texture(sprite: SpriteBase3D) -> Texture2D:
 
 
 func _frame_image(texture: Texture2D) -> Image:
-	# Fix01 F3: a faithful, READ-ONLY CPU copy of the frame texture exactly as
+	# Decompressed frame read-back: a faithful, READ-ONLY CPU copy of the frame texture exactly as
 	# a sprite lays it out (texture.get_size(), margin included), always
 	# uncompressed RGBA8. AtlasTexture.get_image() cannot be used on a
 	# compressed atlas: it blits the region out of the still-compressed atlas
@@ -895,7 +895,7 @@ func _overlap(size_value: Vector2i, tag: String) -> void:
 	var same := 0
 	var sprite := arena.player.get("body_sprite") as AnimatedSprite3D
 	if sprite != null and shown != null and hidden != null and camera != null:
-		# The CURRENT animation frame's own pixels (Fix01 F3: decompressed from
+		# The CURRENT animation frame's own pixels (frame read-back: decompressed from
 		# its atlas first, see _frame_image), projected at native coordinates.
 		var texture := _sprite_texture(sprite)
 		var image := _frame_image(texture)

@@ -6,8 +6,8 @@ extends "res://scripts/enemies/enemy.gd"
 # death leaves one temporary infectious puddle.
 #
 # WHAT THIS SCRIPT DOES (and what it deliberately does not)
-# Since package 4b the Bloated is the first user of the shared enemy AI
-# building blocks (scripts/enemies/ai/, docs/ENEMY_AI_CORE.md):
+# The Bloated is the first user of the shared enemy AI
+# building blocks (scripts/enemies/ai/, docs/ARCHITECTURE.md "Enemy AI core"):
 #   EnemyAIContext  ai_context   its target / condition facts (values only)
 #   RangeIntent     range_intent APPROACH / HOLD / RETREAT with hysteresis
 #   AttackPhase     spit_phase   the spit's READY / WINDUP / COOLDOWN clock
@@ -28,7 +28,7 @@ extends "res://scripts/enemies/enemy.gd"
 #     scales only the belly, so the two never fight over the same property;
 #   - breathing is driven by active physics time, so it freezes with pause.
 #
-# RANGED MODE vs LEGACY CHASE (package 4b)
+# RANGED MODE vs LEGACY CHASE (enemy AI core)
 # Ranged mode = a spit module (EnemyDefinition.spit_attack) AND a bound
 # HostileProjectiles service (CombatController.track_enemy). Without either
 # (an editor scene, a hand-placed sandbox body, data without spit) the body
@@ -81,7 +81,7 @@ extends "res://scripts/enemies/enemy.gd"
 #   The REAL player offset (contact, infection, near-player rules) is never
 #   replaced by the steering goal.
 #
-# POISON SPIT (package 3c; data: EnemyDefinition.spit_attack = SpitAttack,
+# POISON SPIT (ballistic lob; data: EnemyDefinition.spit_attack = SpitAttack,
 # scripts/definitions/spit_attack.gd; pool and budgets: the run's
 # HostileProjectiles). Clock: spit_phase (AttackPhase), advanced ONCE per
 # ACTIVE step (only while the service is live, i.e. PLAYING; pause, modals,
@@ -159,7 +159,7 @@ const FACE_TURN_RATE := 5.0
 
 var belly: MeshInstance3D
 var _breath_phase: float = 0.0
-# Package 4b models (see the header). Created with the body, never shared.
+# Enemy AI core models (see the header). Created with the body, never shared.
 var ai_context: EnemyAIContext = EnemyAIContext.new()
 var spit_phase: AttackPhase = AttackPhase.new()
 var range_intent: RangeIntent = RangeIntent.new()
@@ -791,7 +791,7 @@ func spit_snapshot() -> Dictionary:
 
 
 func ai_snapshot() -> Dictionary:
-	# Diagnostics of the package 4b models (tests, inspector; a new dictionary
+	# Diagnostics of the enemy AI core models (tests, inspector; a new dictionary
 	# per call, never built in the physics step).
 	return {"ranged": uses_range_intent(), "intent": range_intent.intent,
 		"intent_name": RangeIntent.intent_name(range_intent.intent), "intent_changes": intent_changes,

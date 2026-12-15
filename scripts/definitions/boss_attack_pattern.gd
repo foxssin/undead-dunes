@@ -23,7 +23,7 @@ extends Resource
 #                     a body is hit or a safety time runs out. The hurt is the
 #                     boss body itself DURING THIS SPRINT ONLY, judged by the
 #                     run's ONE player judge with this pattern's explicit
-#                     profile (Step 7: hp_damage / infects / attack_key below,
+#                     profile (player health: hp_damage / infects / attack_key below,
 #                     frozen at the windup start; at most ONE accepted hit per
 #                     charge). The boss body is harmless in every other state.
 #             SLAM:   the windup requested one centre hazard (slam_hazard) and
@@ -80,7 +80,7 @@ extends Resource
 #   scripts/enemies/dune_abomination.gd; this resource only carries the shared
 #   fields (id, weight, ranges, recovery, cooldown, sounds). The body stays
 #   planted in ATTACK (the non-charge branch).
-# CHARGE TRACKING ADDITION (Step 10, CHANGED CONTRACT for opted-in CHARGE
+# CHARGE TRACKING ADDITION (docs/ARCHITECTURE.md "Charge tracking"; for opted-in CHARGE
 # patterns only; every field defaults to DISABLED / zero, so other patterns
 # and unconfigured charges keep the exact straight, non-homing sprint):
 #   tracking_*    ONLY the first tracking_window_fraction of the REAL sprint
@@ -90,7 +90,7 @@ extends Resource
 #                 Charge 35 % / 45 deg/s / 18 deg, Mirror Lunge 25 % / 90 deg/s /
 #                 22 deg.
 #   enemy_damage / enemy_shove_*  per NORMAL enemy unit swept by the sprint,
-#                 once per charge: enemy HP (enemy-owned provenance; Step 9
+#                 once per charge: enemy HP (enemy-owned provenance; enemy-interaction
 #                 reward routes, never player credit) and ONE forward shove
 #                 attenuated by the target's body_shove_resistance and clipped
 #                 by terrain. Shipped for both named charges: 100 HP and up to
@@ -117,7 +117,7 @@ enum Kind { CHARGE, SLAM, VOLLEY, CLEAVE, FURROW, RING, QUAKE }
 @export_group("Charge")
 @export var charge_speed: float = 11.0
 @export var charge_distance: float = 12.0
-# PLAYER HIT PROFILE of the CHARGE body sweep (Step 7). Harmless by default;
+# PLAYER HIT PROFILE of the CHARGE body sweep (player health). Harmless by default;
 # shipped: abomination_burrowing_charge and saint_mirror_lunge, 40 HP each,
 # neither infecting. Hazard-based kinds (SLAM, VOLLEY, QUAKE, CLEAVE, FURROW,
 # RING) ignore these: their hazards carry their own explicit profile.
@@ -165,7 +165,7 @@ const HARD_MAX_PULSES := 8
 # The early reflection tell is bounded so it can never stall a
 # fight (it ADDS to the full telegraph, it never replaces it).
 const HARD_MAX_REFLECTION := 2.0
-# Step 10 bounds of the enemy impact (enemy HP, metres, seconds).
+# Charge-tracking bounds of the enemy impact (enemy HP, metres, seconds).
 const HARD_MAX_ENEMY_DAMAGE := 10000.0
 const HARD_MAX_ENEMY_SHOVE := 3.0
 const HARD_MIN_ENEMY_SHOVE_SECONDS := 0.05

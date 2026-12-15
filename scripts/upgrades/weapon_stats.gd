@@ -198,8 +198,8 @@ var interval: float = 0.5
 # Exposed to previews/eligibility; Arena copies the purchased stage into
 # RunState.insight. It is intentionally absent from attack payloads.
 var insight_rank: int = 0
-# Step 7 unit (scripts/combat/health_scale.gd): from_weapon() overwrites it
-# with the weapon's damage (Pistol 100); the default is one legacy point.
+# x100 enemy-health unit (scripts/combat/health_scale.gd): from_weapon() overwrites it
+# with the weapon's damage (Pistol 100); the default is one base point.
 var damage: float = 100.0
 var crit_chance: float = 0.0
 var crit_multiplier: float = 2.0
@@ -288,7 +288,7 @@ var harvest_swing_bonus: float = 0.0
 var mutation_damage_factor: float = 1.0
 var mutation_rate_factor: float = 1.0
 var near_radius: float = 0.0
-# Step 7 unit defaults (one legacy point = 100), like `damage`.
+# x100 health-unit defaults (one base point = 100), like `damage`.
 var near_damage: float = 100.0
 var far_damage: float = 100.0
 
@@ -299,7 +299,7 @@ static func build(weapon: WeaponDefinition, ranks: Dictionary, definitions: Arra
 	# UpgradeDefinitions that may contribute (normally the character's pool).
 	# Unknown IDs in ranks are ignored; zero ranks contribute nothing.
 	# meta_damage_multiplier: the run's FROZEN permanent skill tree damage
-	# total (SkillTreeBuild, 1.0 = neutral; docs/SKILL_TREES.md). It joins the
+	# total (SkillTreeBuild, 1.0 = neutral; docs/ARCHITECTURE.md "Skill trees"). It joins the
 	# damage_mult product ONCE, next to the run's upgrades, before the weapon
 	# rules (Split Shot volley division, pellets, caps) and before the
 	# mutation / blessing factors, so every per-hit, bleed, secondary and

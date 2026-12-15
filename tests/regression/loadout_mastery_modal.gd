@@ -101,7 +101,7 @@ func run() -> void:
 			check(dialog.find_children("*", "ProgressBar", true, false).is_empty()
 				and dialog.find_children("*", "CheckButton", true, false).is_empty(),
 				"no fake XP bar and no invented stat-bonus setting")
-			# CHANGED CONTRACT (skill trees, package 2a): the locked hint names the
+			# CHANGED CONTRACT (skill trees): the locked hint names the
 			# real Skill Tree price and prerequisite.
 			check(dialog.option_details[2].text.contains(LocText.render(LocText.msg(
 				"Unlock it in this character's Skill Tree: {cost} Skill Points after {node} rank {rank}.",
@@ -132,7 +132,7 @@ func run() -> void:
 			dialog.option_buttons[0].grab_focus()
 			await frames()
 			await tap_key(KEY_RIGHT)
-			# CHANGED CONTRACT (package 3a): the right column also holds the
+			# CHANGED CONTRACT (passive loadouts): the right column also holds the
 			# passive slots; Right from an option reaches slot 1, and Done is
 			# reached from the last slot (Down), never lost.
 			var slots: Array = dialog.passive_panel.get("slot_buttons")

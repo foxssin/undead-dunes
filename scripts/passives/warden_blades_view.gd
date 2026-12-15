@@ -1,8 +1,8 @@
 extends Node3D
 
 # ---------------------------------------------------------------------------
-# WardenBladesView: the presentation of the Warden Blades passive (package
-# 3a, docs/PASSIVES.md). Presentation only: it never decides a hit. The
+# WardenBladesView: the presentation of the Warden Blades passive
+# (docs/ARCHITECTURE.md "Passives"). Presentation only: it never decides a hit. The
 # effect hands it the SAME blade positions it uses for its hit sweeps, so
 # what is seen is what cuts.
 #

@@ -253,8 +253,8 @@ func _test_profile_compatibility() -> void:
 	# economy section; the Combat and Identity fields themselves stayed
 	# additive, and this schema-1 file (no mastery) migrates with an empty
 	# receipt and no credit.
-	# CHANGED CONTRACT (skill trees, then shared progression package 2b): the
-	# current schema is 5 (passive loadouts, package 3a); the schema-1 file
+	# CHANGED CONTRACT (skill trees, then shared progression): the
+	# current schema is 5 (passive loadouts); the schema-1 file
 	# still takes the economy step (empty receipt) before the tree, shared and
 	# loadout steps.
 	check(ProfileCodec.SCHEMA_VERSION == 5 and reloaded.economy.has_migration() and reloaded.economy.coins == 0,

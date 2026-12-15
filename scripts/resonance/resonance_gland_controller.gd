@@ -29,7 +29,7 @@ extends Node
 #   AreaController (area tags, floor height, bounds), the CureController (a
 #   narrow pull service: advance_resonance_pull / land_resonance_pulls).
 #
-# RESONANCE PULL (Resonance item pickups patch; motion rule and constants in
+# RESONANCE PULL (Resonance item pull; motion rule and constants in
 #   ResonanceGlandModel RESONANCE PULL)
 #   advance() is the ONE driver, PLAYING only. With the buff time left
 #   BEFORE this step's tick (`left`), only min(delta, left) of the step is

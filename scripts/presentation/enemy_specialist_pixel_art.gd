@@ -2,7 +2,7 @@ extends RefCounted
 
 # ---------------------------------------------------------------------------
 # EnemySpecialistPixelArt: original, code-generated pixel art of the Infected
-# Jackal, Carrion Vulture and Burrowing Scorpion attacks (Paket E1). No PNG, no
+# Jackal, Carrion Vulture and Burrowing Scorpion attacks (specialist pixel effects). No PNG, no
 # package file: small palettes and hand-specified recipes (CureArt /
 # ReaperPixelArt pattern). Presentation only: nothing here is read by contact,
 # damage, timing, budgets, caps or audio. Names no autoload.

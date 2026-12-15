@@ -34,7 +34,7 @@ extends RefCounted
 #                 ["warden_blades"]}, "migration": {"from_schema": 4}}
 #   }
 # (The current writer is schema 5; the example keys above are cumulative.)
-# SCHEMA 3 (skill trees, docs/SKILL_TREES.md) adds the typed skill tree
+# SCHEMA 3 (skill trees, docs/ARCHITECTURE.md "Skill trees") adds the typed skill tree
 # section (ProfileSkillTrees). It is validated as STRICTLY as the economy: a
 # missing or malformed section in a schema-3 file makes the file INVALID, a
 # NEWER integral section "version" is FUTURE_SCHEMA (read-only). Both
@@ -80,7 +80,7 @@ extends RefCounted
 #                                     SkillTreeMigration.migrate_to_v3()
 #                                     snapshots every Ultimate right that was
 #                                     legitimate under schema 2 (generic grant,
-#                                     P1 receipt, or first-option boss
+#                                     economy migration receipt, or first-option boss
 #                                     evidence of the retired bridge) as
 #                                     retained ownership. The next save writes
 #                                     schema 3, never migrated again.
@@ -95,12 +95,12 @@ extends RefCounted
 #                                     Thirsting Saint id) as free RETAINED
 #                                     floors. Schemas 1 and 2 run their own
 #                                     steps first and then the same snapshot.
-# SCHEMA 4 (shared progression, docs/SHARED_PROGRESSION.md) adds the typed
+# SCHEMA 4 (shared progression, docs/ARCHITECTURE.md "Shared progression") adds the typed
 # "shared_progression" section (ProfileSharedProgression), validated as
 # strictly as the other two sections: missing or malformed in a schema-4
 # file = INVALID (backup recovery), a NEWER integral section version =
 # FUTURE_SCHEMA (read-only). A schema-4 file is NEVER snapshotted again.
-# SCHEMA 5 (passive loadouts, package 3a, docs/PASSIVES.md) adds the typed
+# SCHEMA 5 (passive loadouts, docs/ARCHITECTURE.md "Passives") adds the typed
 # "passive_loadouts" section (ProfilePassiveLoadouts): each character's
 # equipped passives. Validated as strictly as the other sections (missing or
 # malformed in a schema-5 file = INVALID, a NEWER integral section version =
@@ -259,7 +259,7 @@ static func decode(text: String, expected: ProfileOwner) -> Dictionary:
 		profile.skill_trees = parsed_trees.section
 	else:
 		# Schema 1 (after the economy step) and schema 2: the one-time retained
-		# Ultimate snapshot before the P1 bridge is retired (header).
+		# Ultimate snapshot before the legacy boss-victory bridge is retired (header).
 		TreeMigration.migrate_to_v3(profile, version)
 	if version >= SHARED_SCHEMA_VERSION:
 		profile.shared_progression = parsed_shared.section

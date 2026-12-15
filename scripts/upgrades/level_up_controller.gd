@@ -26,8 +26,8 @@ extends RunModal
 # shown offer, even when a small-pool reroll kept the same ID in it: ID
 # membership alone is never enough on the UI path.
 #
-# REROLL PERMISSION (package 2b, docs/SHARED_PROGRESSION.md; CHANGED
-#   CONTRACT): rerolls are the shared node shared.rerolls. A fresh profile
+# REROLL PERMISSION (docs/ARCHITECTURE.md "Shared progression"):
+#   rerolls are the shared node shared.rerolls. A fresh profile
 #   does NOT own it. The Arena calls bind_reroll_permission(n) ONCE at run
 #   start with the value its frozen SkillTreeBuild captured (3 = owned, also
 #   a free retained right of an older profile; 0 = locked). Until/unless
@@ -66,7 +66,7 @@ extends RunModal
 #     pending level, a rank or a skill slot; choosing afterwards is still the
 #     only rank award.
 #
-# CHOICE PROVENANCE (Insight Rework)
+# CHOICE PROVENANCE (choice sources)
 #   Every offer belongs to the queued choice at the HEAD of RunState's
 #   provenance queue (RunState CHOICE PROVENANCE). present_next() freezes
 #   offer_context = {"source", "insight", "serial", "insight_rank",
@@ -78,8 +78,8 @@ extends RunModal
 #     - the head serial must still be the offer's (a consumed/replaced head
 #       makes the offer stale: refused, and a fresh offer for the real head
 #       is shown);
-#     - CHANGED CONTRACT (package 2b): no head qualifies for the Insight card
-#       any more (Insight is the permanent shared node). choice_context()
+#     - Shared progression: no head qualifies for the Insight card
+#       (Insight is the permanent shared node). choice_context()
 #       always reports insight = false, so offers, rerolls and the
 #       alternative scan never contain it, and a stale / forged Insight
 #       card is refused at acceptance (InsightState.grant_rank refuses
@@ -219,7 +219,7 @@ func present_next() -> void:
 func choice_context() -> Dictionary:
 	# The provenance context of the CURRENT head choice (see CHOICE
 	# PROVENANCE). {} fields fail closed: no head -> no Insight.
-	# CHANGED CONTRACT (package 2b): "insight" is always false.
+	# Shared progression: "insight" is always false.
 	var head := run_state.peek_choice()
 	return {"source": head.get("source", &""), "insight": false,
 		"serial": run_state.choice_serial(), "insight_rank": run_state.insight.get_rank(),

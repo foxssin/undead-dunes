@@ -2,7 +2,7 @@ extends RefCounted
 
 # ---------------------------------------------------------------------------
 # CoinDropModel: the pure, run-owned LEDGER of physical Coin pickups on the
-# ground (Coin Rewards, docs/COIN_REWARDS.md). No nodes, audio, autoloads or
+# ground (docs/ARCHITECTURE.md "Coin rewards"). No nodes, audio, autoloads or
 # random numbers: CoinDropController rolls, asks the run's ProgressRun for an
 # entitlement, turns this ledger into pixel coins and advances it only from
 # Arena frames that may collect (PLAYING and the SECURED reward walk), so

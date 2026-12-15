@@ -1,14 +1,14 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# SENTINEL REVOLVERS (package 3b, docs/PASSIVES.md): the pure rules, the
+# SENTINEL REVOLVERS (docs/ARCHITECTURE.md "Passives"): the pure rules, the
 # run-rank card in the level-up pool (alone and together with Warden Blades),
 # its presentation and texts, the damage attribution, the fixed presentation
 # pools, the controller's once-only composition of one or both passives, the
 # synthesized shot cue and the Skill Tree icon. Headless, no arena (the
 # real-arena behaviour is sentinel_revolvers_gameplay.gd; profiles and
-# transactions are sentinel_revolvers_transactions.gd). Worker-written; the
-# coordinator imports and executes it.
+# transactions are sentinel_revolvers_transactions.gd). Import the project in
+# the editor first.
 #
 #   rules         2 revolvers opposite on a 1.1 m orbit, 3.2 s per revolution,
 #                 0.8 s shared cadence (II 0.65 s), range 7 m (I 8.5 m),
@@ -164,7 +164,7 @@ func _test_rules() -> void:
 	for rank in range(4):
 		check(Rules.flight_distance(rank) / Rules.PROJECTILE_SPEED <= Rules.lifetime(rank) + 0.000001,
 			"rank %d: the flight distance is reachable within the lifetime (consistent TTL)" % rank)
-	# STEP 7 SCALE CONTRACT (reports/Changed-Contracts-DE.md, "Einheit x100"):
+	# x100 ENEMY-HEALTH UNIT (docs/ARCHITECTURE.md "Enemy health unit x100"):
 	# 0.5 / 0.25 per shot are 50 / 25 in the x100 enemy-health unit (the same
 	# two shots per base Walker); every other number is unchanged.
 	check(Rules.damage(0) == 50.0 and Rules.damage(1) == 50.0 and Rules.damage(2) == 50.0 and Rules.damage(3) == 25.0,
@@ -205,7 +205,7 @@ func _test_pool() -> void:
 	check(card != null and card.id == CARD and card.max_rank == 3 and card.passive_id == Rules.ID and card.is_passive_card()
 		and card.rank_values.is_empty(), "one passive card, max rank 3, no weapon stats")
 	check(UpgradeCatalog.validate().is_empty(), "the upgrade catalog validates (%s)" % ", ".join(UpgradeCatalog.validate()))
-	# CHANGED COUNT (package 3c): Scrap Guardians appended a third passive card.
+	# CHANGED COUNT (Scrap Guardians): Scrap Guardians appended a third passive card.
 	check(UpgradeCatalog.passive_card(WardenRules.ID) != null and UpgradeCatalog.passive_cards().size() == 3,
 		"Warden Blades keeps its card; three passive cards in total (package 3c)")
 	for index in range(CHARACTERS.count()):
@@ -288,7 +288,7 @@ func _test_presentation() -> void:
 	check(_row_keys(third).has(&"sentinel_targets"), "rank III: same total, prefers different targets")
 	state.apply(CARD)
 	check(String(UpgradePresentation.describe(state, CARD).rank) == "MAX", "a maxed card says MAX")
-	# Warden Blades rows are unchanged by package 3b.
+	# Warden Blades rows are unchanged by Sentinel Revolvers.
 	var warden := _state(1)
 	warden.bind_passives([WardenRules.ID])
 	check(String(_row(UpgradePresentation.describe(warden, WARDEN_CARD), &"warden_radius").text) == "Wider orbit: 1.4 m -> 1.7 m",
@@ -346,7 +346,7 @@ func _test_attribution() -> void:
 	check(DamageSource.is_quiet_hit(kind), "keeps the flash; no per-target hit sound")
 	check(DamageSource.is_player_attributed(DamageSource.PASSIVE) and not DamageSource.is_player_attributed(13),
 		"no new kind beyond PASSIVE exists")
-	# CHANGED COUNT (package 3c): Scrap Guardians is appended after both.
+	# CHANGED COUNT (Scrap Guardians): Scrap Guardians is appended after both.
 	check(PassiveCatalog.ids() == [WardenRules.ID, Rules.ID, &"scrap_guardians"],
 		"catalog order: Warden Blades, then Sentinel Revolvers, then Scrap Guardians (appended)")
 

@@ -2,7 +2,7 @@ extends SceneTree
 
 # ---------------------------------------------------------------------------
 # VICTORY MUSIC AUDITION: exports the victory results theme "Dawn Over the
-# Dunes" as native 16-bit mono WAV files for LISTENING (coordinator review).
+# Dunes" as native 16-bit mono WAV files for LISTENING (human review).
 # PCM assertions (tests/audio/victory_music.gd) never replace listening.
 # Versioned fixture, never exported; it writes only into the git-ignored
 # tests/output/victory_music/ folder (or -- --out=<folder>) and drops a

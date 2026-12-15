@@ -2,7 +2,7 @@ extends MeshInstance3D
 
 # ---------------------------------------------------------------------------
 # OrbitSweepView: the pixel FOOTPRINT + DIRECTION warning of ONE orbiting
-# escalated-slam lava column (Step 10 Phase 2, docs/ARCHITECTURE.md "Escalated
+# escalated-slam lava column (escalation Phase 2, docs/ARCHITECTURE.md "Escalated
 # slam orbit"). Presentation only: it never decides contact, damage or timing,
 # plays no sound and draws from no RNG.
 #

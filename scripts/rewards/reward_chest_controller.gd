@@ -37,9 +37,9 @@ extends Node
 #                             "boss_coins": int boss kill token (optional;
 #                             see RewardChestModel BOSS COIN CLAIM)}})
 #                  -> chest id or 0
-#   CHANGED CONTRACT (package 2b): a legacy "cure_slot" flag is dropped (no
+#   Shared progression: a legacy "cure_slot" flag is dropped (no
 #   run slot exists) and a legacy "insight_eligible" flag never qualifies a
-#   level (Insight is the permanent shared node, docs/SHARED_PROGRESSION.md).
+#   level (Insight is the permanent shared node, docs/ARCHITECTURE.md "Shared progression").
 #   The reward dictionary is validated and copied at once (per-chest owed
 #   snapshot); a repeated key or an invalid/empty reward is refused. At the
 #   per-area chest bound a reward is merged EXACTLY into the oldest unopened
@@ -93,7 +93,7 @@ extends Node
 #      (a healing Cure's mutation choice, the queued level-up) can open a
 #      modal inside this transaction. It pays nothing. When it refuses (no
 #      presenter, queue bound) the old compact toast below is used instead.
-#   2. RETIRED (package 2b): the run-only second Cure slot no longer exists;
+#   2. RETIRED (shared progression): the run-only second Cure slot does not exist;
 #      nothing grants a slot here (a full pouch keeps its normal overflow)
 #   3. bonus level(s) (RunState.grant_bonus_level; pending upgrade choices)
 #   4. Cure(s) per source tag (CureController.grant_reward_cure: heal /
@@ -105,7 +105,7 @@ extends Node
 #      the outcome ("coins", "points"), the toast and the reveal; a refused
 #      claim (tainted / debug run, replay) shows nothing
 #   4a'. owed BOSS COIN CLAIMS (RewardChestModel BOSS COIN CLAIM; Coin
-#      Rewards) through claim_boss_coins (the Arena's ProgressRun.
+#      rewards) through claim_boss_coins (the Arena's ProgressRun.
 #      claim_boss_coins): the run verifies the boss token and this chest's
 #      reservation key and credits the fixed 100 Coins once per claim (a
 #      merged chest pays every original claim). Only the ACTUALLY credited
@@ -136,7 +136,7 @@ extends Node
 # Survival finale, Arena.advance_secured (RunFlow SECURED: no damage path
 # runs there), so pause, upgrade, mutation, discovery, travel and result
 # screens freeze it. Opening follows the same two states.
-# PRODUCERS (Patch 2): the Timed Survival finale (key "timed_finale:<id>",
+# PRODUCERS (Timed Survival events): the Timed Survival finale (key "timed_finale:<id>",
 # the boss's earned Cure) and the Cursed Obelisk cohort (key
 # "timed_obelisk", 1 bonus level + 1 Cure) use request_chest() unchanged.
 # AREAS: chests belong to the area they were reserved in; other areas' chests
@@ -610,8 +610,8 @@ func get_target_id() -> int:
 
 
 func insight_qualifies(id: int) -> bool:
-	# CHANGED CONTRACT (package 2b): no chest level is Insight-qualifying any
-	# more (RunState INSIGHT_CHOICE_SOURCES is empty), so this stays false and
+	# Shared progression: no chest level is Insight-qualifying
+	# (RunState INSIGHT_CHOICE_SOURCES is empty), so this stays false and
 	# the "+1 Insight" chest label line is retired. Kept for older callers.
 	if run_state == null or not insight_offers_enabled:
 		return false
@@ -634,7 +634,7 @@ static func describe(reward: Dictionary) -> Array:
 		lines.append(LocText.msg("Cure"))
 	elif count > 1:
 		lines.append(LocText.msg("{count} Cures", {"count": count}))
-	# (Package 2b: the retired run Cure slot is never owed, so never listed.)
+	# (Shared progression: the retired run Cure slot is never owed, so never listed.)
 	return lines
 
 

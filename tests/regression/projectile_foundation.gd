@@ -1,13 +1,13 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# PROJECTILE FOUNDATION (package 3c + the user's ballistic spit extension,
+# PROJECTILE FOUNDATION (with the user's ballistic spit extension,
 # docs/ARCHITECTURE.md "Projectile foundation"). Headless, NO arena: pure
 # kernel maths, the real HostileProjectiles pool and SpitProjectile nodes
 # stepped by hand in an isolated corner of the root world (real Jolt bodies,
 # no floor unless a section adds one), real bullets and the Scrap Guardians
-# interceptor on a bare actor. Worker-written; the coordinator imports and
-# executes it.
+# interceptor on a bare actor. Import the project in the editor first.
+#
 #
 #   context   AttackContext: frozen at creation, unique flight ids, only
 #             ENEMY + interceptable may be intercepted, writes of DIFFERENT
@@ -158,7 +158,7 @@ func make_spec(speed: float = 6.0, angle: float = 35.0) -> Resource:
 	return raw.call(&"sanitized")
 
 
-# STEP 7 CHANGED CONTRACT (Changed-Contracts-DE.md, "Fix08"): a bare
+# CHANGED CONTRACT (explicit hostile profiles, harmless defaults): a bare
 # SpitAttack.new() is NEUTRAL (0 HP, no infection; spit_attack.gd header
 # "PLAYER HIT PROFILE"). The old flight test got an implicit infectious launch
 # from it. The positive ENEMY / infects / interceptable flight now uses an
@@ -395,7 +395,7 @@ func _test_flight() -> void:
 	var holder := keep(Holder.new()) as Node3D
 	holder.global_position = base
 	check(bool(pool.call(&"try_begin_warning", holder)) and int(pool.call(&"warning_count")) == 1, "a warning slot is granted")
-	# STEP 7 CHANGED CONTRACT ("Fix08"): explicit authored profile, see
+	# CHANGED CONTRACT (explicit hostile profiles): explicit authored profile, see
 	# make_profiled_spec(). Same 6 m/s / 35 deg kinematics as make_spec().
 	var spec := make_profiled_spec()
 	var spawn_point := base + Vector3(1.02, 0.9, 0)

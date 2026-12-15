@@ -449,7 +449,7 @@ func reset() -> void:
 
 
 func cancel_detour() -> void:
-	# The owner's movement INTENT changed (package 4b: a ranged enemy switching
+	# The owner's movement INTENT changed (enemy AI core: a ranged enemy switching
 	# between approach / hold / retreat), so a side choice or a detour made
 	# for the OLD goal must not keep steering the new one. Ends PENDING /
 	# DETOUR now (counted as a cancel, like KIND_NONE). Unlike reset(), the

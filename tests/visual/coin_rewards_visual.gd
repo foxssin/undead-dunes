@@ -2,9 +2,9 @@ extends SceneTree
 
 # ---------------------------------------------------------------------------
 # COIN REWARDS VISUAL: the physical Coin pickups and the boss chest's Coin
-# label (Coin Rewards, docs/COIN_REWARDS.md) in a REAL arena with a REAL
-# renderer. NOT RUN by the author (no engine access); the coordinator runs it
-# on Forward+ AND Compatibility (one --out folder each).
+# label (docs/ARCHITECTURE.md, "Coin rewards") in a REAL arena with a REAL
+# renderer. Run it on Forward+ AND Compatibility (one --out folder each).
+#
 #
 #   readability  1280x720 and 640x480: the three value tiers (20 / 40 / 100,
 #                made by genuine kills and exact merges) project at least one
@@ -46,7 +46,7 @@ const PERSISTED := ["user://input_settings.cfg", "user://locale_settings.cfg", "
 	"user://profiles/local/profile.json"]
 const SIZES := [Vector2i(1280, 720), Vector2i(640, 480)]
 # Per window size (with a real renderer): readability 15 (13 + 2 mapping
-# calibration checks, Fix04), batches 8, labels 6, collect 4; both sizes.
+# calibration checks of the viewport -> image mapping), batches 8, labels 6, collect 4; both sizes.
 # A headless run is short AND fails as UNSUPPORTED.
 const SECTION_MINIMUMS := {"readability": 30, "batches": 16, "labels": 12, "collect": 8}
 # Tier offsets from the player (never inside the 1.75 m pickup radius).
@@ -206,7 +206,7 @@ func new_arena() -> Node:
 
 func force_hit(arena: Node) -> bool:
 	# Deterministic: position the run's Coin stream at its next hit.
-	# CHANGED CONTRACT (Step 8): the Gunslinger's +10 % relative Luck makes the
+	# CHANGED CONTRACT (character base stats): the Gunslinger's +10 % relative Luck makes the
 	# live roll ONE randf() < 5.5 %; predict with the controller's own
 	# roll_hits(rng, luck) (the legacy integer draw at luck 0).
 	var rng: RandomNumberGenerator = arena.coins.rng

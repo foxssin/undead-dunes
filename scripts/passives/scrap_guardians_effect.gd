@@ -2,7 +2,7 @@ extends RefCounted
 
 # ---------------------------------------------------------------------------
 # ScrapGuardiansEffect: the gameplay of ONE equipped Scrap Guardians passive
-# in ONE run (package 3c, docs/PASSIVES.md; numbers in ScrapGuardiansRules).
+# in ONE run (docs/ARCHITECTURE.md "Passives"; numbers in ScrapGuardiansRules).
 # Owned by the run's PassiveController, which calls advance() only in PLAYING
 # physics steps (pause, every choice, travel, SECURED and RESULT freeze it;
 # each step moves at most Rules.MAX_STEP, so there is no catch-up).

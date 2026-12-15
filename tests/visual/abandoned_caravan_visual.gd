@@ -4,7 +4,7 @@ extends SceneTree
 # ABANDONED CARAVAN VISUAL: permanent rendered fixture over REAL arenas
 # (fixed seeds, all four persistence leases, the real profile stamp compared
 # at the end). Every scene runs its assertions headless too; PNG captures are
-# written only with a rendering device. Worker-written, NOT RUN by the worker.
+# written only with a rendering device.
 #
 # SWEPT SCENES (en/de/pl at 640x480 and 1280x720, plus the long developer
 # pseudo locale en_XA at 640x480 = 7 captures each):

@@ -2,14 +2,14 @@ extends RefCounted
 
 # ---------------------------------------------------------------------------
 # WardenBladesRules: THE numbers and pure helpers of the Warden Blades
-# passive (package 3a, docs/PASSIVES.md). Preloaded, no nodes, no autoloads.
+# passive (docs/ARCHITECTURE.md "Passives"). Preloaded, no nodes, no autoloads.
 # The PassiveController's Warden effect, the level-up card presentation and
 # the tests read everything from here.
 #
 # BASE FORM (equipped; run rank 0)
 #   2 blades, evenly spaced on ONE shared circular orbit around the player,
-#   radius 1.4 m, one revolution per 2.4 s, 50 damage per blade hit (Step 7
-#   unit, scripts/combat/health_scale.gd: the user-approved legacy 0.5
+#   radius 1.4 m, one revolution per 2.4 s, 50 damage per blade hit (x100 health
+#   unit, scripts/combat/health_scale.gd: the user-approved base 0.5
 #   against Pistol 1 damage / Walker 1 HP, now 100 / 100) and a
 #   small knockback impulse (strength 1.5 through Enemy.apply_knockback, so
 #   every knockback resistance / immunity rule of the enemy applies).
@@ -59,7 +59,7 @@ const RANK_TWO_BLADES := 3
 const BASE_RADIUS := 1.4
 const RANK_ONE_RADIUS := 1.7
 const REVOLUTION_SECONDS := 2.4
-# Step 7 unit (HealthScale.UNIT 100): the legacy 0.5 and 1/3.
+# x100 enemy-health unit (HealthScale.UNIT 100): the base 0.5 and 1/3.
 const BASE_DAMAGE := 50.0
 # Rank II: 2/3 of the base damage per hit, the exact float 100/3 (33.333...).
 const RANK_TWO_DAMAGE := 100.0 / 3.0

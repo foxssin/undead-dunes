@@ -437,7 +437,7 @@ func _grant_through_service() -> void:
 
 func _test_profiles() -> void:
 	begin("profiles")
-	# Old profile (written before this package) with unknown future fields.
+	# Old profile (written before the Gravebound Pursuer feature) with unknown future fields.
 	gp.end_debug_lease()
 	store = MemoryProfileStore.new(ProfileOwner.local_owner())
 	store.files[store.path_of(ProfileStore.Copy.PRIMARY)] = _encoded(4, {"runs_completed": 3, "future_metric": 7},
@@ -537,7 +537,7 @@ func _test_menu() -> void:
 	begin("menu")
 	lease(false)
 	session.selected_map_id = &"desert_dunes"
-	# CHANGED CONTRACT (package 3b, user steering): the character selection no
+	# CHANGED CONTRACT (character selection, user steering): the character selection no
 	# longer shows the informational world lines ("World: Desert Dunes" and the
 	# long "Necropolis: Locked. Defeat the Gravebound Pursuer ..." text). The
 	# unlock rules themselves are unchanged and are asserted on the

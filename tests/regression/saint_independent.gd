@@ -198,7 +198,7 @@ func run():
 		low.insight.set_rank(rank)
 		check(not InsightDiscoveryModel.new().create_offer(definition, &"surface", Vector3.ZERO, low, Vector3.ZERO),
 			"low rank refused (rank %d, quest complete)" % rank)
-	# Rank 3 alone is not enough (Insight Rework quest gates).
+	# Rank 3 alone is not enough (Insight quest gates).
 	var untouched := RunState.new()
 	untouched.insight.set_rank(3)
 	check(not InsightDiscoveryModel.new().create_offer(definition, &"surface", Vector3.ZERO, untouched, Vector3.ZERO),

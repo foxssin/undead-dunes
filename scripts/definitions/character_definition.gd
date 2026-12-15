@@ -65,7 +65,7 @@ extends Resource
 @export var hide_weapon_with_sprite: bool = true
 
 # ---------------------------------------------------------------------------
-# BASE STATS (Step 8, docs/ARCHITECTURE.md "Character base stats")
+# BASE STATS (docs/ARCHITECTURE.md "Character base stats")
 # The character's OWN starting profile before any permanent purchase:
 #   base_max_hp      maximum (and starting) health in HP
 #   base_walk_speed  walking speed in m/s (replaces the Player's neutral

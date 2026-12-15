@@ -8,7 +8,7 @@ extends RefCounted
 #
 # INSIGHT RANK: a separate perception rank 0..3, OUTSIDE the five combat
 # skill slots and the three mutation slots. It is NOT an UpgradeState rank.
-# CHANGED CONTRACT (package 2b, docs/SHARED_PROGRESSION.md): Insight is the
+# SHARED PROGRESSION (docs/ARCHITECTURE.md "Shared progression"): Insight is the
 # PERMANENT shared node shared.insight. The Arena binds the rank its frozen
 # SkillTreeBuild captured ONCE at run start (bind_permanent_rank). No
 # gameplay source raises it any more: GRANT_SOURCES is EMPTY, so
@@ -230,9 +230,9 @@ static func is_supported_version(data: Dictionary) -> bool:
 func restore_snapshot(data: Dictionary) -> bool:
 	# Reject unsupported formats before changing anything. Malformed fields
 	# fall back to safe values; no unbounded list is processed or retained.
-	# Version 1 (before the Insight Rework) has no quest block: the quest is
+	# Version 1 (pre-quest snapshot) has no quest block: the quest is
 	# adapted from its ledger (InsightQuestState.adapt_legacy_ledger).
-	# CHANGED CONTRACT (package 2b): the snapshot's "rank" is IGNORED; the
+	# Shared progression: the snapshot's "rank" is IGNORED; the
 	# live (frozen permanent) rank stays exactly as it is.
 	if not is_supported_version(data):
 		return false

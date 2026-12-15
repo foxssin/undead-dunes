@@ -2,7 +2,7 @@ extends RefCounted
 
 # ---------------------------------------------------------------------------
 # MeleeCombo: the TARGET LOCK, HIT WINDOWS, SPAN LEDGER, ACCEPTED-HIT LEDGER
-# and GEOMETRY of ONE actor's melee attack (package 4c, docs/ENEMY_MELEE.md).
+# and GEOMETRY of ONE actor's melee attack (docs/ARCHITECTURE.md "Enemy melee").
 # Pure model: no scene node, no tree, no autoload, no world query, no RNG;
 # preloaded by path. One instance per melee actor (enemy.gd ENEMY MELEE),
 # created with it and never shared. The CLOCK is not here: it is the actor's
@@ -71,7 +71,7 @@ var spans_claimed: int = 0
 var spans_rejected: int = 0
 var accepted_hits: int = 0
 var cues: int = 0
-# Step 10: accepted track_aim() calls (opted-in lunge modules only).
+# Charge tracking: accepted track_aim() calls (opted-in lunge modules only).
 var aim_tracks: int = 0
 
 
@@ -108,7 +108,7 @@ func end() -> void:
 
 
 func track_aim(direction: Vector3) -> bool:
-	# Step 10 (CHANGED CONTRACT for opted-in lunge modules only, the Scarab):
+	# Charge tracking (opted-in lunge modules only, the Scarab):
 	# the owner's ChargeTracking model may turn the aim of the RUNNING combo
 	# during the early part of its strike lunge (bounded rate and budget, then
 	# locked; scripts/enemies/ai/charge_tracking.gd). Every module without a

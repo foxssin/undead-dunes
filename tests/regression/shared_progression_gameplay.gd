@@ -1,10 +1,10 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# SHARED PROGRESSION GAMEPLAY (package 2b, docs/SHARED_PROGRESSION.md): the
+# SHARED PROGRESSION GAMEPLAY (docs/ARCHITECTURE.md "Shared progression"): the
 # frozen shared effects in REAL composed arenas (the shipped arena scene,
-# real controllers, real menus, real interaction paths). Headless.
-# Worker-written; the coordinator imports and executes it.
+# real controllers, real menus, real interaction paths). Headless; import the
+# project in the editor first.
 #
 #   supplies  all three characters x Endless / Survive 5 / Survive 15 with a
 #             pouch of 3 (ranks bought by different payers) and a Packed

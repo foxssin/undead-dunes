@@ -2,7 +2,7 @@ extends RefCounted
 
 # ---------------------------------------------------------------------------
 # CoinArt: the original, procedural pixel art of the physical Coin pickups
-# (Coin Rewards, docs/COIN_REWARDS.md). No external or paid asset; built the
+# (docs/ARCHITECTURE.md "Coin rewards"). No external or paid asset; built the
 # same way as MutationShardArt (rows of palette keys -> one cached,
 # nearest-filtered texture per tier). Preloaded, never a global class.
 #

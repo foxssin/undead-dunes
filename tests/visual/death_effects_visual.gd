@@ -1,7 +1,7 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# DEATH EFFECTS visual fixture (package 4a): captures of the REAL arena,
+# DEATH EFFECTS visual fixture (combat lifecycle): captures of the REAL arena,
 # camera and render pipeline showing the two real users of the shared death /
 # deferred-effect primitives with their EXISTING, unchanged presentation (no
 # new art, no new SFX):
@@ -40,7 +40,7 @@ const TITLE_SCENE := "res://scenes/ui/menus/title_screen.tscn"
 const WALKER := "res://data/enemies/walker.tres"
 const TANK := "res://data/enemies/tank.tres"
 const BLOATED := "res://data/enemies/bloated.tres"
-# Step 7 scale contract (Changed-Contracts-DE.md "Fix07"): the legacy lethal
+# x100 enemy-health unit contract (docs/ARCHITECTURE.md, "Enemy health unit x100"): the legacy lethal
 # fixture hit 50.0 is x100 like enemy HP (Walker 100, Bloated 500 at
 # health_multiplier 1.0), so every "real death" here is still a genuine kill.
 const LETHAL_HIT := 5000.0

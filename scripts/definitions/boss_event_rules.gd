@@ -52,7 +52,7 @@ extends Resource
 @export var boss_live_cap: int = 36
 @export var rescue_reserved_slots: int = 1
 
-# THE HUNTER (Gravebound Pursuer package; see BossSchedule HUNTER RESERVATION)
+# THE HUNTER (Gravebound Pursuer; see BossSchedule HUNTER RESERVATION)
 #   Map-1 ENDLESS only (hunter_map_id, RunModePolicy.hunter_event). At
 #   hunter_due_seconds of ACTIVE play the hunter becomes GUARANTEED due, once
 #   per run; the regular slot at hunter_replaces_slot (the nominal third, 900)

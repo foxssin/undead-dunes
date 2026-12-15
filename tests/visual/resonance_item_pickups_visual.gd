@@ -209,7 +209,7 @@ func _mixed_scene() -> void:
 	var arena: Node = await new_arena()
 	var state: RunState = arena.run_state
 	var feet := feet_of(arena)
-	# CHANGED CONTRACT (package 2b): the run Cistern slot is retired; explicit
+	# CHANGED CONTRACT (shared progression): the run Cistern slot is retired; explicit
 	# fixture on THIS run's private sanitized rules copy (2-slot pouch).
 	state.rules.cure_capacity = 2
 	check(state.get_capacity() == 2, "two free pouch slots")

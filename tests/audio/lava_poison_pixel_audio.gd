@@ -2,7 +2,7 @@ extends SceneTree
 
 # ---------------------------------------------------------------------------
 # LAVA COLUMNS + POISON BUBBLES audio: numeric PCM checks of the reworked
-# synth cues and audition WAVs for the coordinator/user. A numeric pass is NOT
+# synth cues and audition WAVs for a human reviewer. A numeric pass is NOT
 # a listening approval.
 #
 #   routing   the six cues keep their groups, voices, throttles, priorities

@@ -2,7 +2,7 @@ extends Node3D
 
 # ---------------------------------------------------------------------------
 # UltimatePixelFx: the run-owned, bounded pixel presentation of the ONE
-# equipped Ultimate (Paket F). One instance per UltimateController with an
+# equipped Ultimate (Ultimate pixel effects). One instance per UltimateController with an
 # equipped loadout (its child, so the effect-root clean-up of an area swap
 # never frees it; a NONE run creates none); Restart and Title free it with the
 # scene. Art: scripts/presentation/ultimate_pixel_art.gd. Presentation only:
@@ -50,14 +50,14 @@ extends Node3D
 # plus BOUNDS_MARGIN becomes the view's custom_aabb (never a fixed range
 # around the origin, never a huge always-visible box).
 #
-# G REVISION 1 (2026-12-09, user playtest corrections)
+# PLAYTEST REFINEMENTS (user-requested: Sun Lance origin, Dragon shots and body fire, Crossfire cluster, Titan band)
 #   HEAD MODE   live_head(): a flat head-pivot cell (Sun lance / trail, Dragon
 #               projectile) drawn at most `behind` metres BEHIND its pivot; the
 #               quad AND its UV are cropped from the tail side, so a newly
 #               emitted shot never reaches back past its real muzzle origin.
-#               (Cause of the backwards Sun fan: the 27-texel lance body and its
-#               trail hung 1.5 .. 2.4 m behind each head, from heads that started
-#               at the player's centre.)
+#               (Why: uncropped, the 27-texel lance body and its trail would
+#               hang 1.5 .. 2.4 m behind each head and, from heads starting at
+#               the player's centre, read as a backwards Sun fan.)
 #   MUZZLE      MUZZLE_FORWARD is the ONE barrel-tip offset shared by the Sun
 #               muzzle flash and the Sun shot origin.
 #   DRAGON      track_dragon_shot(): every REAL incendiary pellet is drawn here
@@ -72,14 +72,14 @@ extends Node3D
 #               along the camera's right axis (Item.side) and onto the plane
 #               touching the capsule's camera side (body_front at its own lift),
 #               so walls / nearer bodies still occlude it. Presentation only.
-#   BODY FIRE LAYOUT (correction after the real-renderer pixel proof): the
+#   BODY FIRE LAYOUT (screen-space, verified against real renders): the
 #               gameplay camera is orthographic and tilted 55 degrees, so an
 #               upright body shows only 0.574 x its height on screen while a
-#               camera-facing tongue shows its full size. The first layout used
-#               WORLD lifts: its tongues stacked into tall detached candles that
-#               floated above the head, the feet row started 0.43 r above the
-#               silhouette's real bottom and the centred core flame (plus the
-#               wide edge tongues) covered the whole torso. The layout is now
+#               camera-facing tongue shows its full size. WORLD lifts would
+#               stack the tongues into tall detached candles floating
+#               above the head, start the feet row 0.43 r above the
+#               silhouette's real bottom and let the centred core flame (plus the
+#               wide edge tongues) cover the whole torso. The layout is therefore
 #               computed in the body's SCREEN silhouette (body_silhouette, from
 #               the capsule and the LIVE camera's view_upright()): two foot
 #               tongues on its lowest point, two stacked tongues straddling each
@@ -99,7 +99,7 @@ const Art := preload("res://scripts/presentation/ultimate_pixel_art.gd")
 const GROUP := &"ultimate_pixel_fx"
 const VISUAL_META := &"ultimate_effect"
 
-# ENGULFING BODY FIRE (G revision 1, user request "the complete enemy models
+# ENGULFING BODY FIRE (user request: "the complete enemy models
 # enflamed"): a burning body is drawn with its ONE core FLAME plus BLAZE_TONGUES
 # BLAZE tongues = BODY_QUADS live quads, a hard per-enemy cap. Dragon Breath
 # holds at most MAX_BURNING_BODIES live burns (its catalog max_burns), so the
@@ -141,7 +141,7 @@ const MAX_LIVE := MAX_BURNING_BODIES * BODY_QUADS
 const MAX_TRANSIENT := 160
 const MAX_RIBBONS := 4
 const RIBBON_SEGMENTS := 10
-# Dragon Breath projectiles drawn from their live bullets (G revision 1): at
+# Dragon Breath projectiles drawn from their live bullets (see PLAYTEST REFINEMENTS): at
 # most MAX_DRAGON_SHOTS tracked, each one quad plus DRAGON_SHOT_EMBERS specks.
 # LEGAL HEADROOM (measured from the shipped data, not a guess): the shotgun's
 # trigger floor is minimum_interval 0.45 s; a pellet lives at most
@@ -481,7 +481,7 @@ func live_flat(kind: int, variant: int, frame: int, point: Vector3, direction: V
 
 
 func live_head(kind: int, variant: int, frame: int, point: Vector3, direction: Vector3, behind: float) -> bool:
-	# HEAD MODE (see G REVISION 1): the pivot (head tip) on `point`, at most
+	# HEAD MODE (see PLAYTEST REFINEMENTS): the pivot (head tip) on `point`, at most
 	# `behind` metres of the cell drawn behind it (cropped quad and UV).
 	return _add_live(kind, variant, frame, MODE_HEAD, point, direction, maxf(behind, 0.0) if is_finite(behind) else 0.0, 0.0)
 
@@ -609,7 +609,7 @@ func spawn_dragon_shot(origin: Vector3, direction: Vector3) -> void:
 		var puff := origin + aim * 0.9 + side * (0.45 if index == 0 else -0.45)
 		puff.y = origin.y - 0.2
 		_push(_burst(Art.Kind.SMOKE, 0, MODE_UPRIGHT, puff, aim, 0.0, 1.0 / Art.FPS + 0.5 * float(index) / Art.SLOW_FPS, 0.0))
-	# G revision 1: the GOLDEN FAN. Spark streaks along deterministic rays of the
+	# Dragon shot accent: the GOLDEN FAN. Spark streaks along deterministic rays of the
 	# fan, released in three stepped waves so the white-hot flash visibly
 	# progresses outward (decoration; the pellets are the only real shots).
 	for index in range(FAN_SPARKS):
@@ -624,7 +624,7 @@ func spawn_dragon_shot(origin: Vector3, direction: Vector3) -> void:
 
 func track_dragon_shot(bullet: Node3D, origin: Vector3) -> bool:
 	# DRAGON BREATH: one REAL incendiary pellet, drawn at its LIVE position as a
-	# slim glowing projectile (see G REVISION 1). The bullet hands its own
+	# slim glowing projectile (see PLAYTEST REFINEMENTS). The bullet hands its own
 	# sphere / shell / particle trail over, so it is never drawn twice.
 	if bullet == null or not is_instance_valid(bullet) or not origin.is_finite():
 		return false
@@ -751,7 +751,7 @@ func spawn_titan_swing(center: Vector3, direction: Vector3, reach: float, arc_de
 		var delay := floorf(clampf(seconds, 0.05, 0.4) * float(index) / float(count) * Art.FPS) / Art.FPS
 		_push(_burst(Art.Kind.ARC, 0, MODE_FLAT, Vector3(center.x, center.y + ARC_HEIGHT, center.z) + radial * radius,
 			aim.rotated(Vector3.UP, angle - PI * 0.5), 0.0, delay, 0.0))
-	# G revision 1: the SWEPT BAND. Three rings of connected stepped stroke
+	# Titan swing: the SWEPT BAND. Three rings of connected stepped stroke
 	# tiles inside the same real reach and arc (never beyond either), each tile
 	# revealed when the blade passes its angle and fading over 0.3 s, so the
 	# band trails the blade through the whole swing. Rings alternate a tiny

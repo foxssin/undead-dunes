@@ -2,7 +2,7 @@ extends Node
 
 # ---------------------------------------------------------------------------
 # HostileProjectiles: the run-owned pool and budgets of ENEMY projectiles
-# (package 3c: the Bloated poison spit, a real ballistic LOB since the user's
+# (the Bloated poison spit, a real ballistic LOB per the user's
 # extension). Created ONCE by the run's CombatController (child node
 # "HostileProjectiles"), bound to every Bloated through CombatController.
 # track_enemy (bind_hostile_projectiles, before the enemy enters the tree),
@@ -76,7 +76,7 @@ extends Node
 # to the EXISTING judge (CombatController._try_contact_hit through the
 # injected `judge`): protections, immunity, cures first, mutation and result
 # flow exactly like a bite. A shield block never reaches the judge.
-# ONE JUDGEMENT PER FLIGHT (every pool; the default pool since Fix10): the
+# ONE JUDGEMENT PER FLIGHT (every pool, the default poison pool included): the
 # contact opens the ball's ONE-SHOT JUDGE OFFER first, the ball claims it on
 # the judge's first question, and the release after the judge is bound to the
 # flight's generation (see _hit_player_once). A reentrant hit_accepted
@@ -85,10 +85,10 @@ extends Node
 # A spit never deals damage to enemies, never splashes and never leaves a
 # puddle (no hazard request exists on any path here).
 #
-# CONFIGURED PROFILES (package 4d, docs/ZOMBIE_FLESH_THROW.md)
+# CONFIGURED PROFILES (docs/ARCHITECTURE.md "Walker flesh throw")
 # The constants above are the DEFAULT profile: an instance that is never
 # configured (the run's Bloated pool, every existing fixture) keeps exactly
-# the historical budgets (2 warnings / 12 shots / 6 puffs), art, callbacks and
+# the default budgets (2 warnings / 12 shots / 6 puffs), art, callbacks and
 # behaviour; every default-path line below reads capacity_* values that equal
 # those constants. configure_pool() (BEFORE setup, i.e. before any slot
 # exists) turns ONE instance into a different small profile. The run's
@@ -108,15 +108,15 @@ extends Node
 # at its warning start: TEAM_ENEMY, source = the holder, explicit infects /
 # interceptable flags, DamageSource.NONE); a context that is not frozen, not
 # ENEMY or not the holder's is refused. Without one, the launch freezes a
-# context from the spec's EXPLICIT profile (profile_context, Step 7: hp_damage,
+# context from the spec's EXPLICIT profile (profile_context, player hit profile: hp_damage,
 # infects, interceptable, attack_key); there is no invented default attack.
 # POOLED WARNING ART (configured profiles only): capacity_warnings sets of
 # three Sprite3D (charge, hint, landing marker), created ONCE at setup with
 # the profile's cached art, are bound to a warning at its start (holder id +
 # flight id). show_warning / follow_warning place and reveal them; every end
 # (end_warning, prune, travel, close) hides them. Hiding / showing a part
-# emits visibility_changed SYNCHRONOUSLY, so the 4c CANCELLATION TRANSACTION
-# rules apply here too (art profiles only; the default path is untouched):
+# emits visibility_changed SYNCHRONOUSLY, so the enemy melee CANCELLATION TRANSACTION
+# rules apply here too (art profiles only; the default path does not use them):
 #   _hide_depth / _cancel_depth  depth counters (never bools): while > 0 no
 #                  admission (try_begin_warning) and no reveal; a listener can
 #                  not re-occupy a set halfway through its own hide or a sweep
@@ -129,9 +129,9 @@ extends Node
 #                  holder only while it still runs the saved flight
 #   queued bodies  a holder queued for deletion is refused, pruned and never
 #                  launched
-# CONFIGURED TRANSACTIONS (package 4d fix; configured pools only, the default
-# poison path is the historical one EXCEPT the judge bullet, which Fix10
-# applies to every pool):
+# CONFIGURED TRANSACTIONS (configured pools only; the default
+# poison path uses only the judge bullet below, which applies
+# to every pool):
 #   clear / close  _drop_everything moves the epoch FIRST and holds _drop_depth
 #                  while it deactivates the balls and puffs, so a visibility
 #                  listener of a part being dropped can neither be admitted
@@ -147,7 +147,7 @@ extends Node
 #                     REVALIDATION); then the epoch, the flow and the ball's
 #                     generation are checked again; a ball a callback cleared
 #                     stays hidden and is not counted as launched
-#   judge          (EVERY pool since Fix10, the default poison pool too)
+#   judge          (EVERY pool, the default poison pool too)
 #                  _hit_player opens the ball's ONE-SHOT JUDGE OFFER (bound
 #                  to its generation) before the judge; a flight that already
 #                  had its offer is consumed without a second judgement. After
@@ -343,7 +343,7 @@ func setup(run_flow: RunFlow, actor: Node3D, judge_callable: Callable) -> void:
 			# ART PROFILE (spit_projectile.gd): set before the slot enters the tree.
 			spit.set(&"art_profile", profile)
 			# ONE-SHOT JUDGE OFFER (spit_projectile.gd): the offer itself applies
-			# to every slot (Fix10); judge_once only selects the configured-pool
+			# to every slot; judge_once only selects the configured-pool
 			# details (claiming can_infect, generation-bound hide).
 			spit.set(&"judge_once", _configured)
 			add_child(spit)
@@ -874,7 +874,7 @@ func launch(holder: Node, body_point: Vector3, spawn_point: Vector3, ground_poin
 		return false
 	var attack: AttackContext = frozen_attack
 	if attack == null:
-		# PLAYER HIT PROFILE (Step 7): no invented default attack. The ball's
+		# PLAYER HIT PROFILE (player health): no invented default attack. The ball's
 		# profile is frozen NOW from the launching module's EXPLICIT data
 		# (SpitAttack hp_damage / infects / interceptable / attack_key); a spec
 		# without them launches a harmless ball (0 HP, no infection), which the
@@ -1067,18 +1067,18 @@ func player_toi(from: Vector3, to: Vector3, spit_radius: float, f0: float = 0.0,
 
 func _hit_player(spit: Node3D, point: Vector3) -> void:
 	# The physical contact consumes this spit ONCE, whatever the judge says.
-	# Fix10: EVERY pool, the default poison pool included, judges through the
+	# EVERY pool, the default poison pool included, judges through the
 	# flight's ONE-SHOT JUDGE OFFER and the generation-bound release below.
-	# The old default path only set `judging` before the judge, so a
-	# hit_accepted listener that cleared the immunity could make the same ball
-	# hit twice, and a listener that cleared + relaunched this slot lost the
+	# Why: merely setting `judging` before the judge would let a
+	# hit_accepted listener that cleared the immunity make the same ball
+	# hit twice, and a listener that cleared + relaunched this slot would lose the
 	# newer flight to the old contact's release.
 	_hit_player_once(spit, point)
 
 
 func _hit_player_once(spit: Node3D, point: Vector3) -> void:
-	# Every pool (see CONFIGURED TRANSACTIONS, judge; default pool since
-	# Fix10): the SAME judge call, but the flight's ONE offer is opened first
+	# Every pool (see CONFIGURED TRANSACTIONS, judge; the default pool
+	# included): the SAME judge call, but the flight's ONE offer is opened first
 	# and the release after the judge is bound to this flight's generation.
 	# CLAIM / CLEANUP ORDER
 	#   1. remember the flight (generation) that touched the player

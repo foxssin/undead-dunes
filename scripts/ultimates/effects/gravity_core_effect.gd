@@ -15,13 +15,13 @@ extends "res://scripts/ultimates/effects/ultimate_effect.gd"
 #     exactly like a body shove: one motion per enemy and physics step, walls
 #     and collisions resolved by the existing integration (no tunnelling, no
 #     second competing move). It never overshoots the core.
-# Damage: ULTIMATE semantics through the kind ULTIMATE_FIELD (Paket F): the
+# Damage: ULTIMATE semantics through the kind ULTIMATE_FIELD: the
 # same damage, kill and proc rules as ULTIMATE, but the struck enemy shows no
 # white hit flash and requests no hit sound per tick (DamageSource
 # ULTIMATE_FIELD; scoped to this source only), so a pulled cluster stays
 # legible. Nothing here applies knockback, bleed or any proc.
 #
-# VISUALS (Paket F; UltimatePixelFx.show_gravity, presentation only): a small
+# VISUALS (Ultimate pixel effects; UltimatePixelFx.show_gravity, presentation only): a small
 # near-black 20 x 20 pixel core with a stepped violet rim at core_height, an
 # OPEN hairline outline of the true `radius` (bare sand inside, no floor disc)
 # and dust motes on inward spirals. Rules, duration, radius, pull and the boss

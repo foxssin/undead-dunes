@@ -171,7 +171,7 @@ signal dash_step(dash_id: int, from: Vector3, to: Vector3)
 signal ultimate_requested
 signal trigger_fired(origin: Vector3, direction: Vector3, payload: AttackPayload)
 signal ultimate_dash_step(from: Vector3, to: Vector3)
-# PRESENTATION ONLY (Paket C2; CombatController's Scattergunner muzzle): ONE
+# PRESENTATION ONLY (Scattergunner pixel effects; CombatController's Scattergunner muzzle): ONE
 # notice per REAL Double Blast follow-up volley, emitted right after
 # _fire_volley() with that volley's actual origin, direction and payload.
 # Deliberately NOT trigger_fired (which stays primary-only for the Ultimates:
@@ -184,12 +184,12 @@ const ShrapnelContext := preload("res://scripts/combat/shrapnel_context.gd")
 const SkillAudio := preload("res://scripts/audio/character_skill_audio.gd")
 # Gunslinger pixel style ownership and its hot report (pure script).
 const GunslingerArt := preload("res://scripts/presentation/gunslinger_pixel_art.gd")
-# Scattergunner pixel style ownership (pure script; Paket C2).
+# Scattergunner pixel style ownership (pure script).
 const ScatterArt := preload("res://scripts/presentation/scattergunner_pixel_art.gd")
-# Desert Reaper pixel style ownership (pure script; Paket D): stamped into a
+# Desert Reaper pixel style ownership (pure script): stamped into a
 # swing's snapshot from the weapon resource; presentation only.
 const ReaperArt := preload("res://scripts/presentation/reaper_pixel_art.gd")
-# Package 4e provenance (pure script): the stable weapon key of a trigger.
+# Combat-targeting provenance (pure script): the stable weapon key of a trigger.
 const HitProvenance := preload("res://scripts/combat/hit_provenance.gd")
 # Character Skill Expansion timings (see the header; one source of truth in
 # WeaponStats, shared with the card text).
@@ -220,7 +220,7 @@ const DASH_COLOR := Color(1.0, 0.78, 0.42)
 #                           trigger does not fire while it runs
 #   melee modifier          Titan Scythe: copied into each swing's payload
 #                           snapshot (never into WeaponStats or resources)
-#   weapon overlay          Titan Scythe (Paket F, presentation only):
+#   weapon overlay          Titan Scythe (Ultimate pixel effects, presentation only):
 #                           set_ultimate_weapon_overlay() parents ONE
 #                           Ultimate-owned node to the scythe head (the shaft
 #                           tip) and hides the plain steel blade while it is
@@ -315,7 +315,7 @@ const MAX_WALK_MULTIPLIER := 1.5
 @export var movement_speed: float = 8.0
 var blessing_move_multiplier: float = 1.0
 var blessing_attack_rate_multiplier: float = 1.0
-# PERMANENT SKILL TREE BUILD (package 2a, docs/SKILL_TREES.md). The Arena
+# PERMANENT SKILL TREE BUILD (docs/ARCHITECTURE.md "Skill trees"). The Arena
 # hands the run's FROZEN SkillTreeBuild over ONCE (apply_meta_build) before
 # the first physics step. meta_walk_multiplier joins the walking composition
 # exactly once (walk_multiplier_for: part of the base next to the blessing
@@ -327,7 +327,7 @@ const MAX_META_WALK_MULTIPLIER := 1.5
 const SkillTreeBuild := preload("res://scripts/progression/skill_trees/skill_tree_build.gd")
 var meta_walk_multiplier: float = 1.0
 var meta_build_applied := false
-# Step 8: true once apply_meta_build replaced movement_speed with the
+# Character base stats: true once apply_meta_build replaced movement_speed with the
 # selected character's frozen base walking speed (diagnostics / tests).
 var character_walk_speed_applied := false
 
@@ -922,7 +922,7 @@ func _perform_attack(direction: Vector3) -> void:
 	var payload := AttackPayload.from_stats(stats)
 	# One unique id per trigger/swing (see ACTION IDS).
 	payload.attack_id = _next_action_id()
-	# PROVENANCE (package 4e): the stable key of THIS weapon resource, frozen
+	# PROVENANCE (combat targeting): the stable key of THIS weapon resource, frozen
 	# into the snapshot at the trigger (metadata only; never a display name,
 	# never re-read from the player later).
 	payload.weapon_key = HitProvenance.weapon_key_for(weapon)
@@ -957,10 +957,10 @@ func _perform_attack(direction: Vector3) -> void:
 			# next swing exactly.
 			if not ultimate_melee_modifier.is_empty():
 				_apply_titan_modifier(payload)
-				# Paket F (audio only): the swing's ONE report plays deeper while
+				# Titan Scythe audio only: the swing's ONE report plays deeper while
 				# the Titan modifier is set (never a second cue).
 				sound_pitch = clampf(float(ultimate_melee_modifier.get("swing_pitch", 1.0)), 0.5, 1.0)
-			# Reaper pixel style (Paket D): frozen into THIS swing's snapshot
+			# Reaper pixel style: frozen into THIS swing's snapshot
 			# from the weapon resource itself; never read by damage or procs.
 			payload.shot_style = ReaperArt.style_for_weapon(weapon)
 			melee_requested.emit(origin, direction, payload, _roll_critical(payload))
@@ -1150,7 +1150,7 @@ func is_dashing() -> bool:
 
 
 func movement_intent() -> Vector3:
-	# Step 10 (Cistern Scarab flanker, read by FlankHeading): this physics
+	# Charge tracking (Cistern Scarab flanker, read by FlankHeading): this physics
 	# step's DELIBERATE ground movement (m/s): the move input x walk speed, or
 	# the Sand Step direction x dash speed while dashing. Knockback, collision
 	# displacement, travel and teleports are never part of it. Read-only.
@@ -1160,7 +1160,7 @@ func movement_intent() -> Vector3:
 
 
 func look_direction() -> Vector3:
-	# Step 10: the current aim / look direction (zero when unusable). Read-only.
+	# Cistern Scarab flanker: the current aim / look direction (zero when unusable). Read-only.
 	return Vector3(current_aim_direction.x, 0.0, current_aim_direction.z)
 
 
@@ -1674,7 +1674,7 @@ func get_unblessed_stats() -> WeaponStats:
 func apply_meta_build(build: SkillTreeBuild) -> bool:
 	# See PERMANENT SKILL TREE BUILD. Plain numbers are copied; the build
 	# object is not kept, so nothing can change the run's values later.
-	# Step 8 (docs/ARCHITECTURE.md "Character base stats"): a build carrying
+	# Base stats (docs/ARCHITECTURE.md "Character base stats"): a build carrying
 	# the selected character's base profile REPLACES the neutral
 	# movement_speed (8 m/s) with that character's frozen base walking speed
 	# (Gunslinger 8.0, Desert Reaper 8.5, Scattergunner 7.5). It is the ONLY

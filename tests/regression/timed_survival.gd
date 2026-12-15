@@ -15,10 +15,10 @@ extends SceneTree
 #                (debug) entries
 #   Endless      the same producers still run in Endless (portal discovery
 #                rolls, oasis eligibility, encounters, boss slot at 5:00)
-#   victory      the survival clock is unchanged (real deltas); since Patch 2
+#   victory      the survival clock is unchanged (real deltas); with the finale
 #                the timer alone NEVER wins: 5:00 starts the finale boss
 #                (full coverage: tests/regression/timed_survival_events.gd)
-# PATCH 2 (authored Timed events and finale) intentionally superseded three
+# The authored Timed events and finale intentionally replaced three
 # expectations of the former normal-enemies-only policy; each changed check
 # says so in a comment: the scheduled finale slot exists, the HUD objective
 # names the boss, and 5:00 is no longer a time-only win.
@@ -162,7 +162,7 @@ func mode_constants() -> Dictionary:
 func survival_events_absent(arena: Node) -> bool:
 	# Every Endless OPTIONAL event producer and its presentation, read from the
 	# live owners, and no boss event before the 5:00 finale.
-	# Patch 2: the side-panel boss line is now EXPECTED (it counts down to the
+	# Timed Survival finale: the side-panel boss line is now EXPECTED (it counts down to the
 	# Timed finale), so it is no longer part of "absent"; the authored Timed
 	# timeline is covered by tests/regression/timed_survival_events.gd.
 	var ok := true
@@ -195,7 +195,7 @@ func _test_policy_data() -> void:
 		and is_equal_approx(endless.director_pacing_scale, 1.0) and not endless.is_survival(),
 		"Endless keeps every event, every upgrade and the real director clock")
 	var survival := RunModePolicy.for_mode(MODE_SURVIVAL)
-	# Patch 2 (intentional): Timed keeps the Endless optional events OFF but now
+	# Timed Survival finale (intentional): Timed keeps the Endless optional events OFF but now
 	# has its own timeline and ONE scheduled finale boss at the timer.
 	check(survival.scheduled_boss_events and not survival.optional_events and survival.is_survival()
 		and survival.timed_events and is_zero_approx(survival.finale_lead_seconds),
@@ -343,19 +343,19 @@ func _test_real_time_scaling_model() -> void:
 func _test_survival_has_no_events() -> void:
 	var arena: Node = await new_arena(0, MODE_SURVIVAL)
 	var policy: RunModePolicy = arena.mode_policy
-	# Patch 2 (intentional): the finale slot exists (scheduled_boss_events).
+	# Timed Survival finale (intentional): the finale slot exists (scheduled_boss_events).
 	check(policy.is_survival() and not policy.optional_events and policy.scheduled_boss_events and policy.timed_events,
 		"the Survival arena built the Timed Survival policy")
 	check(not bool(arena.areas.is_travel_enabled()) and not bool(arena.oases.accepting)
 		and not bool(arena.oasis.events_enabled) and not bool(arena.discovery.events_enabled),
 		"travel, oasis and Insight owners received the policy")
-	# Patch 2 (intentional): exactly ONE Survival finale slot at 5:00, never
+	# Timed Survival finale (intentional): exactly ONE Survival finale slot at 5:00, never
 	# the Endless slot table; summons stay refused.
 	check(bool(arena.bosses.schedule.scheduled_events) and bool(arena.bosses.schedule.survival)
 		and is_equal_approx(float(arena.bosses.schedule.next_event_time), 300.0)
 		and not bool(arena.bosses.optional_events_enabled), "the boss director holds only the 5:00 finale and refuses summons")
 	check(is_equal_approx(float(arena.director.model.pacing_scale), 2.0), "the director paces at 2x")
-	# Patch 2 (intentional): the objective names the finale boss.
+	# Timed Survival finale (intentional): the objective names the finale boss.
 	check(String(arena.hud.mode_label.text) == LocText.translate("SURVIVE 5 MIN + SLAY THE BOSS"),
 		"the HUD objective names the timer and the finale boss")
 	check(survival_events_absent(arena), "no event producer or marker exists at the start")
@@ -390,7 +390,7 @@ func _test_survival_has_no_events() -> void:
 		"the optional summon is refused with the mode reason")
 	check(not bool(arena.bosses.begin_optional_event(arena.elapsed_time, Vector3.ZERO, &"insight.thirsting_saint",
 		arena.run_state.insight)) and int(arena.bosses.optional_events_started) == 0, "the optional event cannot begin")
-	# Patch 2 (intentional): the former "a forced scheduled boss is refused"
+	# Timed Survival finale (intentional): the former "a forced scheduled boss is refused"
 	# check is superseded; the only scheduled boss is the 5:00 finale (its
 	# start, retry and kill are covered by timed_survival_events.gd).
 	paused = true
@@ -461,7 +461,7 @@ func _test_victory_timing_and_clock() -> void:
 	check(int(arena.flow_state) == FLOW_PLAYING and is_equal_approx(float(arena.elapsed_time), 299.5),
 		"no win before the full survival time")
 	arena.advance_frame(0.6)
-	# Patch 2 (intentional): 5:00 starts the finale instead of winning; the
+	# Timed Survival finale (intentional): 5:00 starts the finale instead of winning; the
 	# clock is not clamped (overtime) and nothing is recorded.
 	check(int(arena.flow_state) == FLOW_PLAYING and is_equal_approx(float(arena.elapsed_time), 300.1)
 		and bool(arena.bosses.is_event_active()), "Timed Survival is NOT won at 5:00 by time alone: the finale starts")

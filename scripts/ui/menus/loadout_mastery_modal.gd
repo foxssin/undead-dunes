@@ -2,18 +2,18 @@ extends Control
 
 # ---------------------------------------------------------------------------
 # Loadout dialog (Character Select, M / controller west face button). The
-# file keeps its historical name; the retired character mastery (levels,
-# XP bar, 15-level reward carousel, stat-bonus switch) was removed by the
-# Economy & Mastery Migration package (docs/META_ECONOMY.md).
+# file keeps its legacy name; the retired character mastery (levels,
+# XP bar, 15-level reward carousel, stat-bonus switch) does not exist any more:
+# its progress was converted once (docs/ARCHITECTURE.md "Meta economy").
 #
 # Presentation only: selection is validated by CharacterSelect/GameProgress.
 # No profile writes, purchases, reward grants or stat modifiers belong to
 # this dialog. The right column shows the real GLOBAL Coin wallet and the
 # shown character's spendable Skill Points as plain whole numbers (no fake
 # progress bar, no level). Nothing is bought here: Skill Points are spent in
-# the separate Skill Tree dialog (docs/SKILL_TREES.md).
+# the separate Skill Tree dialog (docs/ARCHITECTURE.md "Skill trees").
 #
-# PASSIVES (package 3a, docs/PASSIVES.md): the right column also holds the
+# PASSIVES (docs/ARCHITECTURE.md "Passives"): the right column also holds the
 # shown character's PassiveLoadoutPanel (equip / unequip owned passives in
 # the unlocked slots; every change goes through GameProgress.equip_passive).
 # configure_passives() binds it to the shown character; Right from an
@@ -96,7 +96,7 @@ func _ready() -> void:
 	option_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	option_column.add_theme_constant_override("separation", 10)
 	options_scroll.add_child(option_column)
-	# Package 3a: the right column also holds the passive slots, so it scrolls
+	# Passives: the right column also holds the passive slots, so it scrolls
 	# (following focus) instead of growing out of the panel.
 	var right_scroll := ScrollContainer.new()
 	right_scroll.name = "WalletScroll"
@@ -205,7 +205,7 @@ func _render() -> void:
 	coins_label.text = LocText.tr_format("Coins: {coins}", {"coins": int(_wallet.get("coins", 0))})
 	points_label.text = LocText.tr_format("{character} Skill Points: {points}",
 		{"character": _character_name, "points": int(_wallet.get("points", 0))})
-	# CHANGED CONTRACT (skill trees): Skill Points are spent in the Skill Tree
+	# Skill trees: Skill Points are spent in the Skill Tree
 	# dialog (Character Select); Coins stay saved for a later shop.
 	wallet_label.text = LocText.tr_format("Coins are shared by all characters and kept for the shop of a later update. Skill Points belong to {character} and are spent in the Skill Tree.",
 		{"character": _character_name})

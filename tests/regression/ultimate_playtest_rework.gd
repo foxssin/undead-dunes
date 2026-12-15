@@ -1,13 +1,13 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# ULTIMATE PLAYTEST REWORK (2026-12-07): the user-authorised changes through
+# ULTIMATE PLAYTEST REWORK: the user-authorised playtest changes through
 # REAL composed arenas (real Player trigger/attack/dash code, real bullets
 # and their collisions, real physics frames, the Arena's ONE accepted-kill
 # pipeline, the real CombatController contact judge, GameAudio's real voice
 # pool, all four persistence leases). Headless.
 #
-#   (Paket F, user-authorised, revised sun_lance, crossfire and harvest; the
+#   (Ultimate pixel-art pass, user-authorised, revised sun_lance, crossfire and harvest; the
 #   changed expectations carry CHANGED CONTRACT comments in their sections.)
 #   sun_lance        real 5 s uptime sampled every physics step, 60 volleys /
 #                    300 real shots, at least 20 D after 2.5 s, 40 D at 5 s
@@ -61,7 +61,7 @@ const PERSISTED := ["user://input_settings.cfg", "user://locale_settings.cfg", "
 const WALKER := "res://data/enemies/walker.tres"
 const TANK := "res://data/enemies/tank.tres"
 const SAINT_POOL := "res://data/hazards/saint_pool.tres"
-# Step 7: the explicit-attack fixture of the Last Harvest probe (runtime load).
+# Explicit hostile profiles: the explicit-attack fixture of the Last Harvest probe (runtime load).
 const EXPLICIT_SOURCE := "res://tests/fixtures/explicit_attack_source.gd"
 const GUNSLINGER := 0
 const REAPER := 1
@@ -376,7 +376,7 @@ func _test_sun_lance() -> void:
 	var d := reference(arena)
 	await physics(2)
 	check(await activate(arena), "the real action activates Sun Lance")
-	# CHANGED CONTRACT (Paket F, user-authorised): Sun Lance is a barrage of
+	# CHANGED CONTRACT (Ultimate pixel-art pass, user-authorised): Sun Lance is a barrage of
 	# real shots (60 volleys x 5 lances, 2/3 D per shot) instead of 50 beam
 	# ticks. Replaced: "50 ticks" and "exactly 20 D after 25 ticks" (several
 	# lance lines may cross a near target, so the half-time value is a lower
@@ -414,7 +414,7 @@ func _test_sun_lance() -> void:
 
 # ------------------------------------------------------------ crossfire --
 
-# CHANGED CONTRACT (Paket F, user-authorised) for the whole crossfire
+# CHANGED CONTRACT (Ultimate pixel-art pass, user-authorised) for the whole crossfire
 # section: the slow, finite carrier / branch lattice ("the carrier advances,
 # the wall widens, 8 emissions, lattice records in flight") no longer exists.
 # Crossfire now resolves at once and without a weapon range: the pellets
@@ -455,7 +455,7 @@ func _test_crossfire() -> void:
 	var muzzle: Vector3 = (arena.player as Node3D).global_position + Vector3.UP * 0.9
 	var pellets := int((arena.player.get_stats() as WeaponStats).projectile_count)
 	fire(arena, Vector3.RIGHT)
-	# G REVISION 1 (user clarification; supersedes the 2.5 m perpendicular
+	# Crossfire impact-cluster contract (user-specified; no 2.5 m perpendicular
 	# ladder): an empty field is a MISS. The cluster is shown 12 m ahead and
 	# fizzles; each pellet line is drawn to 12 m (its real ray was unlimited).
 	var layers: Array = cross.call("last_layers")
@@ -492,7 +492,7 @@ func _test_crossfire() -> void:
 		"0.25 s later every tracer is gone and no pellet is flying")
 	check(int(cross.get("volleys_resolved")) == 2 and int(cross.get("triggers_seen")) == 2 and int(cross.get("layers_emitted")) == 12,
 		"one cluster per trigger and nothing recursive: 2 triggers, 2 clusters, 12 lines")
-	# A real crowd around the AIMED hit (G revision 1): per-trigger ledger and
+	# A real crowd around the AIMED hit (Crossfire impact cluster): per-trigger ledger and
 	# budget. The aimed TANK stands 12 m out; 15 walkers stand ON the cluster
 	# lines between the pellet rays (Fixture.cluster_crowd), so only the
 	# crossing shots can touch them.
@@ -543,7 +543,7 @@ func _test_crossfire() -> void:
 	check(worst_two <= 0.6 * band_d + 0.001 and int(band_cross.get("cross_hits")) == 24,
 		"a second trigger is a fresh ledger: at most one more hit per target (%.3f)" % worst_two)
 	check(band_controller.owned_visuals().size() <= 1, "still one batched visual")
-	# Walls (G revision 1): a wall across the aim stops the pellets AND the aim:
+	# Walls (guaranteed aim): a wall across the aim stops the pellets AND the aim:
 	# the fizzling cluster sits on the wall, nothing behind it is hit. A wall
 	# beside the aimed body clips only ITS side of the cluster's cross line.
 	var walled: Node = await new_arena(SCATTERGUNNER, &"crossfire")
@@ -685,7 +685,7 @@ func _test_dragon_death() -> void:
 	# A real non-lethal hit leaves the source nearly dead; its next burn tick kills it.
 	var kills_before: int = arena.kill_count
 	var queued_before: int = dragon.get("deaths_queued")
-	# Step 7 scale contract (Changed-Contracts-DE.md, "Einheit x100"): the
+	# x100 enemy-health unit (docs/ARCHITECTURE.md "Enemy health unit x100"): the
 	# legacy 0.2 HP left is 20 HP (the burn tick of 0.15 D still kills it).
 	source.call("take_attributed_hit", float(source.get("health")) - 20.0, DamageSource.ULTIMATE)
 	check(not is_dead(source), "the source survives the softening hit")
@@ -714,7 +714,7 @@ func _test_dragon_death() -> void:
 	var secondary_before: int = dragon.get("secondary_deaths")
 	var deaths_before: int = dragon.get("deaths_queued")
 	var ignitions_before: int = dragon.get("ignitions")
-	# Step 7 scale contract (Changed-Contracts-DE.md, "Fix08"): every forced
+	# x100 enemy-health unit (absolute damage values): every forced
 	# external killing blow in this file is x100, 99999 -> 9999900. A Tank x300
 	# now has 600 x 300 = 180000 HP (was 1800), so 99999 no longer killed it and
 	# the death routes below were never reached. This is the same ~55x overkill.
@@ -736,7 +736,7 @@ func _test_dragon_death() -> void:
 	await physics(2)
 	deaths_before = dragon.get("deaths_queued")
 	var forwarded: int = controller.kills_forwarded
-	# Step 7 scale contract ("Fix08"): x100 killing blow on a 180000 HP Tank.
+	# x100 enemy-health unit: x100 killing blow on a 180000 HP Tank.
 	primary.call("take_attributed_hit", 9999900.0, DamageSource.PROJECTILE)
 	check(is_dead(primary) and int(dragon.get("deaths_queued")) == deaths_before + 1,
 		"an external (weapon) killing blow on a burning primary bursts once")
@@ -805,7 +805,7 @@ func _test_dragon_death() -> void:
 	check(arena.player.ultimate_shot_sound == &"" and not bool(arena.player.ultimate_incendiary),
 		"the normal report and plain pellets return with the window's end")
 	deaths_before = dragon.get("deaths_queued")
-	# Step 7 scale contract ("Fix08"): x100 killing blow on a 180000 HP Tank.
+	# x100 enemy-health unit: x100 killing blow on a 180000 HP Tank.
 	late.call("take_attributed_hit", 9999900.0, DamageSource.PROJECTILE)
 	check(int(dragon.get("deaths_queued")) == deaths_before + 1, "a still-burning primary dying after the window bursts once")
 	var tracked: int = dragon.get("triggers_tracked")
@@ -883,7 +883,7 @@ func _test_dragon_audio() -> void:
 	await physics(2)
 	dragon.call("apply_burn", target, float(dragon.get("primary_tick")), false, controller.context)
 	ga.reset_stats()
-	# Step 7 scale contract (Changed-Contracts-DE.md, "Fix08"): x100 killing
+	# x100 enemy-health unit (absolute damage values): x100 killing
 	# blow, 99999 -> 9999900. A Tank x300 has 180000 HP (was 1800).
 	target.call("take_attributed_hit", 9999900.0, DamageSource.PROJECTILE)
 	await physics(3)
@@ -943,7 +943,7 @@ func _test_harvest() -> void:
 	var combat: Node = arena.combat
 	pin_aim(arena, Vector3.RIGHT)
 	var biter := spawn(arena, WALKER, Vector3(0.0, 0.0, 30.0), 50.0)
-	# STEP 7 CHANGED CONTRACT (reports/Changed-Contracts-DE.md, "Koerperkontakt"):
+	# CHANGED CONTRACT (body contact never hurts):
 	# OLD the plain Walker body was the judged bite; NEW a body is harmless
 	# (refused as harmless BEFORE the protection), so the judged bite is the
 	# explicit-attack fixture with the REAL walker.tres melee profile (15 HP +
@@ -978,7 +978,7 @@ func _test_harvest() -> void:
 	var gap_paused := false
 	var biter_placed := false
 	var guard := 0
-	# CHANGED CONTRACT (Paket F, user-authorised): NINE dashes of 0.125 s
+	# CHANGED CONTRACT (Ultimate pixel-art pass, user-authorised): NINE dashes of 0.125 s
 	# (was three of 0.25 s). The loop bound, the sampled-step minimum and the
 	# dash count follow the new sequence (~3.5 s); the aim alternates in every
 	# gap so the body stays on the proven clear 8 m lane. Every protection,
@@ -1107,7 +1107,7 @@ func _test_cleanup() -> void:
 	check(await activate(cross_arena), "Crossfire at the result")
 	fire(cross_arena, Vector3.RIGHT)
 	await physics(4)
-	# CHANGED CONTRACT (Paket F): nothing is in flight any more; what a result
+	# CHANGED CONTRACT (Ultimate pixel-art pass): nothing is in flight any more; what a result
 	# must remove are the live tracers of the instant volley.
 	var cross_fx: Node = (cross_arena.ultimates as Node).pixel_fx
 	check(int(cross_fx.call("transient_count")) > 0 and int(effect_of(cross_arena).get("volleys_resolved")) == 1,

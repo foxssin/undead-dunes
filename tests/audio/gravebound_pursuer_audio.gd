@@ -3,7 +3,7 @@ extends SceneTree
 # ---------------------------------------------------------------------------
 # GRAVEBOUND PURSUER AUDIO AUDITION: renders every new pursuer_* cue exactly
 # as GameAudio caches it and exports 16-bit mono 22,050 Hz WAV files for
-# LISTENING by the coordinator/user. It is a fixture, not an approval: the
+# LISTENING by a human reviewer. It is a fixture, not an approval: the
 # numeric checks (finite, non-silent, no clipping, normalized peak, shared
 # boss voice groups and limits) never replace a subjective listening judgement.
 # Versioned, never exported; writes only into the git-ignored

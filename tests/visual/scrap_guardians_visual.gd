@@ -1,7 +1,7 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# SCRAP GUARDIANS VISUAL (package 3c + the ballistic spit extension): REAL
+# SCRAP GUARDIANS VISUAL (Scrap Guardians + the ballistic spit extension): REAL
 # rendered captures in the shipped arena of
 #   shields   the equipped Scrap Guardians for all three characters at
 #             1280x720 and 640x480: base form (2 shields), rank II (3), the

@@ -5,12 +5,12 @@ extends RefCounted
 # GameProgress is the only production caller (it decides when to notify and
 # save). Uses only existing profile aggregates and the skill tree section.
 #
-# SKILL TREES (package 2a, profile schema 3, docs/SKILL_TREES.md;
-# CHANGED CONTRACT, supersedes the P1 interim boundary):
+# SKILL TREES (profile schema 3, docs/ARCHITECTURE.md "Skill trees";
+# the former boss-victory bridge is retired):
 #   BOTH options of every character are bought in that character's skill
-#   tree (SkillTreeRules). The P1 live bridge (the first regular boss victory
+#   tree (SkillTreeRules). The legacy live bridge (the first regular boss victory
 #   unlocked the first option for free) is RETIRED: a boss victory still pays
-#   its Coins / Skill Points and still records "boss_victory_characters"
+#   its Skill Points (its chest owes the boss Coins) and still records "boss_victory_characters"
 #   (statistics evidence), but it grants no Ultimate. Every right that was
 #   legitimate before the trees was captured ONCE by the schema-2 -> 3
 #   snapshot (SkillTreeMigration) as RETAINED ownership.
@@ -52,7 +52,7 @@ static func has_boss_victory(profile: ProfileData, character_id: StringName) -> 
 
 
 static func requirement_met(profile: ProfileData, ultimate_id: StringName) -> bool:
-	# CHANGED CONTRACT (skill trees): no live unlock rule exists for any
+	# Skill trees: no live unlock rule exists for any
 	# option; ownership comes only from a retained right or a purchase.
 	if profile == null or not Catalog.has(ultimate_id):
 		return false
@@ -95,7 +95,7 @@ static func source_of(profile: ProfileData, ultimate_id: StringName) -> StringNa
 
 
 static func evaluate(profile: ProfileData) -> Array[StringName]:
-	# CHANGED CONTRACT (skill trees): no fact grants an Ultimate any more, so
+	# Skill trees: no fact grants an Ultimate any more, so
 	# nothing is recorded or announced here. Kept as the service's hook.
 	var granted: Array[StringName] = []
 	if profile == null:

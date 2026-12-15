@@ -4,7 +4,7 @@ extends SceneTree
 # ENDLESS RUNNER RING regression (headless; pure models first, then REAL
 # composed arenas under all four persistence leases; the real input, locale,
 # audio and progress files are compared by SHA-256 before and after).
-# Worker-written, NOT RUN by the worker: the coordinator executes it.
+#
 #
 # Sections (each must reach done(); the summary fails otherwise):
 #   rules            shipped tuning (180/30/15 %/120, 24/32/40 at 0/360/600 s,
@@ -404,7 +404,7 @@ func to_warning(arena: Node, ring: Node, max_frames: int = -1) -> bool:
 		waited += 1
 	if int(ring.phase) == PHASE_WARNING:
 		return true
-	# Failure diagnostic for the coordinator (only printed on failure).
+	# Failure diagnostic for the reviewer (only printed on failure).
 	print("DIAG to_warning frames=%d/%d permission=%s flow=%d area=%s spawning=%s snapshot=%s" % [waited, bound_frames,
 		String(ring.permission_reason()), int(arena.flow_state), String(arena.get_area_id()),
 		str(bool(arena.director.spawning_enabled)), str(ring.snapshot())])

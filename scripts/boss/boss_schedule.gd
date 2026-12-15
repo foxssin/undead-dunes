@@ -34,7 +34,7 @@ extends RefCounted
 #     after the kill the schedule is finished for good.
 #
 # NO SCHEDULED EVENTS (RunModePolicy.scheduled_boss_events = false; no
-# shipped mode since Timed Survival Patch 2, kept as a model contract).
+# shipped mode uses it, kept as a model contract).
 # disable_scheduled_events() marks the schedule finished BEFORE the
 # first frame: is_due() is never true, no slot exists, seconds_until_next()
 # is -1 and a debug force is refused (BossDirector.debug_force_event checks
@@ -49,7 +49,7 @@ extends RefCounted
 # when the timer reaches 5:00; the timer alone never wins, because
 # survival_requirement_met() still needs first_boss_defeated.
 #
-# HUNTER RESERVATION (Gravebound Pursuer package; Endless map 1 only)
+# HUNTER RESERVATION (Gravebound Pursuer; Endless map 1 only)
 # enable_hunter(due, replaced_slot, retry, attempts) turns on ONE guaranteed
 # hunter event per run (BossDirector EventKind.HUNTER). Contract:
 #   - DUE by ACTIVE TIME: is_hunter_due(t) once t >= hunter_due_time (900 s),
@@ -75,7 +75,7 @@ extends RefCounted
 #     FAILED at once. FAILED never counts as a defeat and never rewards; the
 #     reserved slot stays consumed.
 #
-# SURVIVAL PLAN (Survive 15 Min; Survival15 package). A Survival schedule may
+# SURVIVAL PLAN (Survive 15 Min). A Survival schedule may
 # be given an explicit plan BEFORE any event started:
 #   enable_survival_plan(midboss_times, latest_start, relief, attempts)
 #     midbosses   REGULAR events with an explicit ROLE: plan index i has role

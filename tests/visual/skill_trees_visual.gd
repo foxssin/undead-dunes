@@ -1,7 +1,7 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# SKILL TREES VISUAL (package 2a, docs/SKILL_TREES.md): the REAL Character
+# SKILL TREES VISUAL (docs/ARCHITECTURE.md "Skill trees"): the REAL Character
 # Select and its Skill Tree dialog with raw keyboard / controller input, real
 # fresh / migrated / paid / read-only / save-failing profiles, EN/DE/PL at
 # 1280x720 and 640x480. Layout and behaviour checks also run headless; PNG
@@ -10,7 +10,7 @@ extends SceneTree
 #   dialog    opened by the focusable Skill Tree button (real Enter), focus
 #             trapped, background unfocusable, every node / cost / respec
 #             button inside the viewport (scrolled as needed), resolved text,
-#             real TWO-STEP purchases (package 3a: Enter opens the purchase
+#             real TWO-STEP purchases (purchase dialog: Enter opens the purchase
 #             dialog, Right + Enter on the armed button buys), refusals named
 #             INSIDE the purchase dialog,
 #             the free respec preview + confirmation (Escape closes ONLY the
@@ -225,7 +225,7 @@ func focus_node(dialog: Control, node_id: StringName) -> Button:
 
 
 func wait_armed(dialog: Control) -> bool:
-	# The purchase dialog ignores presses until it armed (package 3a).
+	# The purchase dialog ignores presses until it armed (two-step purchase).
 	var modal: Control = dialog.purchase_modal
 	for index in range(60):
 		if bool(modal.call("is_armed")):
@@ -235,7 +235,7 @@ func wait_armed(dialog: Control) -> bool:
 
 
 func buy_focused(dialog: Control) -> void:
-	# CHANGED CONTRACT (package 3a): a purchase is TWO steps with REAL keys.
+	# CHANGED CONTRACT (two-step purchase): a purchase is TWO steps with REAL keys.
 	# Enter opens the purchase dialog (Cancel focused), Right reaches the
 	# purchase button, Enter buys once the dialog armed.
 	await tap_key(KEY_ENTER)
@@ -289,9 +289,9 @@ func _dialog_scenario(dimensions: Vector2i, locale: String) -> void:
 	var focus := root.gui_get_focus_owner()
 	check(focus != null and dialog.is_ancestor_of(focus), "%s: focus starts inside the dialog" % tag)
 	check(inside(dialog.panel), "%s: the dialog panel lies inside the viewport (%s)" % [tag, dialog.panel.get_global_rect()])
-	# CHANGED CONTRACT (package 3b): the Gunslinger tree also sells Sentinel
+	# CHANGED CONTRACT (Sentinel Revolvers): the Gunslinger tree also sells Sentinel
 	# Revolvers, so it shows six nodes (like the Reaper's Warden Blades tree).
-	# CHANGED CONTRACT (step 8): + the three base-stat nodes (nine in total).
+	# CHANGED CONTRACT (character base stats): + the three base-stat nodes (nine in total).
 	check(String(dialog.character_id) == "gunslinger" and (dialog.node_order as Array).size() == 9
 		and (dialog.node_order as Array).has(&"gunslinger.passive.sentinel_revolvers")
 		and (dialog.node_order as Array).has(&"gunslinger.vitality"), "%s: nine Gunslinger nodes" % tag)
@@ -307,7 +307,7 @@ func _dialog_scenario(dimensions: Vector2i, locale: String) -> void:
 	check(await all_nodes_reachable(dialog), "%s: every node and the footer can be scrolled into view" % tag)
 	await capture("tree-fresh-%s" % tag)
 	# Refusal first: the Ultimate before its prerequisite. CHANGED CONTRACT
-	# (package 3a): Enter opens the purchase dialog, which explains the lock
+	# (two-step purchase): Enter opens the purchase dialog, which explains the lock
 	# in place (purchase disabled, Back focused); nothing outside it.
 	await focus_node(dialog, &"gunslinger.ultimate.sun_lance")
 	await tap_key(KEY_ENTER)
@@ -444,7 +444,7 @@ func _controller_scenario() -> void:
 	check(gp.get_profile().skill_trees.rank(&"scattergunner", &"scattergunner.walk_speed") == 1
 		and not bool(dialog.call("is_purchase_open")), "%s: D-pad Right + A on the armed purchase button buys once" % tag)
 	check(root.gui_get_focus_owner() == dialog.call("node_button", &"scattergunner.walk_speed"), "%s: focus returns to the node" % tag)
-	# CHANGED CONTRACT (package 3c): Walking Speed now gates TWO tier-1 stride
+	# CHANGED CONTRACT (Scrap Guardians): Walking Speed now gates TWO tier-1 stride
 	# siblings, Dragon Breath and Scrap Guardians (6 SP). D-pad Down follows a
 	# connection to one of them; both must be reachable by the controller,
 	# the new passive node included, and the Ultimate is still reached.
@@ -483,7 +483,7 @@ func _veteran_scenario(locale: String, dimensions: Vector2i) -> void:
 	check(dialog.visible and String(dialog.character_id) == "desert_reaper", "%s: the Reaper tree is open" % tag)
 	var titan := String(dialog.call("node_text", &"desert_reaper.ultimate.titan_scythe"))
 	var harvest := String(dialog.call("node_text", &"desert_reaper.ultimate.last_harvest"))
-	# CHANGED CONTRACT (package 3a): the node shows the short state word; the
+	# CHANGED CONTRACT (tree node layout): the node shows the short state word; the
 	# detail panel carries the full sentence.
 	check(titan.contains(LocText.translate("Owned (kept)")) and harvest.contains(LocText.translate("Owned (kept)")),
 		"%s: both retained Ultimates show as kept" % tag)
@@ -496,7 +496,7 @@ func _veteran_scenario(locale: String, dimensions: Vector2i) -> void:
 		"You already own this Ultimate from earlier progress. Nothing was changed.")
 		and bool(dialog.purchase_modal.confirm_button.disabled), "%s: a kept Ultimate is never charged" % tag)
 	await tap_key(KEY_ESCAPE)
-	# Package 3a: Warden Blades sits beside Last Harvest (both need Walking
+	# Warden Blades sits beside Last Harvest (both need Walking
 	# Speed only; owning Last Harvest never unlocks it and is never required).
 	var warden := String(dialog.call("node_text", &"desert_reaper.passive.warden_blades"))
 	check(warden.contains(LocText.translate("Warden Blades")) and warden.contains(LocText.tr_format("Locked: {cost} SP", {"cost": 6})),

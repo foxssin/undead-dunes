@@ -7,7 +7,7 @@ const CHARACTERS := preload("res://scripts/characters/character_catalog.gd")
 const CARD_SCENE := preload("res://scenes/ui/menus/character_card.tscn")
 const ARENA_PATH := "res://scenes/run/arena.tscn"
 # RUN ENTRY: Play goes through the one loading phase (bounded render
-# preparation, docs/PERFORMANCE_WARMUP.md), which then opens ARENA_PATH.
+# preparation, docs/ARCHITECTURE.md "Run entry and render preparation"), which then opens ARENA_PATH.
 const LOADING_PATH := "res://scenes/ui/menus/run_loading.tscn"
 const TITLE_PATH := "res://scenes/ui/menus/title_screen.tscn"
 
@@ -81,20 +81,20 @@ var refused_ultimates: int = 0
 var loadout_button: Button
 var loadout_modal: Control
 var _loadout_return_focus: Control
-# STARTING WORLD STATUS (Gravebound Pursuer package; user steering in package
-# 3b): one compact, read-only label under the loadout summary that is HIDDEN
-# in normal selection. The former informational lines ("World: <world>" and
-# every future world's "Locked. <hint>" / "Unlocked - In development") are no
-# longer shown here (the Progress screen's Content rows keep the world unlock
+# STARTING WORLD STATUS (future worlds; user direction): one compact, read-only
+# label under the loadout summary that is HIDDEN
+# in normal selection. Informational world lines ("World: <world>" and
+# every future world's "Locked. <hint>" / "Unlocked - In development") are not
+# shown here (the Progress screen's Content rows keep the world unlock
 # status). The label only appears with ACTIONABLE feedback after a refused
 # Play (why the remembered world cannot start). Nothing here is focusable, so
-# keyboard/controller navigation is unchanged. The unlock rules are
-# unchanged: Play re-checks the selection with GameProgress.check_run_entry
+# keyboard/controller navigation is unaffected. The unlock rules are
+# central: Play re-checks the selection with GameProgress.check_run_entry
 # (refused, never substituted) and the Arena checks it again at run entry.
 const RunEntryPolicy := preload("res://scripts/progression/unlocks/run_entry_policy.gd")
 var world_label: Label
 var world_refusal: StringName = &""
-# SKILL TREES (package 2a, docs/SKILL_TREES.md): a focusable "Skill Tree"
+# SKILL TREES (docs/ARCHITECTURE.md "Skill trees"): a focusable "Skill Tree"
 # button right of Loadout opens the Skill Tree dialog (all three characters,
 # purchases and the free respec through GameProgress). No extra gameplay
 # input or rebinding: the existing menu controls reach the button. While the
@@ -103,21 +103,21 @@ var world_refusal: StringName = &""
 # opener's focus and re-validates the Ultimate selection (a respec that
 # removed a bought, equipped Ultimate leaves No Ultimate selected).
 const SkillTreeModal := preload("res://scripts/ui/menus/skill_tree_modal.gd")
-# PASSIVES (package 3a, docs/PASSIVES.md): the summary under Loadout names
+# PASSIVES (docs/ARCHITECTURE.md "Passives"): the summary under Loadout names
 # the passives a run started now would equip; the Loadout dialog and the
 # Skill Tree's "Passive Loadout" page both edit them (summary refreshed).
 const PassiveCatalog := preload("res://scripts/progression/passives/passive_catalog.gd")
 var skill_tree_button: Button
 var skill_tree_modal: Control
 var _skill_tree_return_focus: Control
-# CHARACTER STATS (Step 8, docs/ARCHITECTURE.md "Character base stats"): one
+# CHARACTER STATS (docs/ARCHITECTURE.md "Character base stats"): one
 # compact stat label per card (gameplay ID -> Label) and the plain stat view
 # it shows (GameProgress.get_character_stat_view: the values a run started
 # now would freeze). The card's tooltip holds the full explanation.
 const StatText := preload("res://scripts/ui/menus/character_stat_text.gd")
 var stats_labels: Dictionary = {}
 var stat_views: Dictionary = {}
-# CONTENT-AWARE CARD HEIGHT (Step 8 Fix01): a CharacterCard is a Button whose
+# CONTENT-AWARE CARD HEIGHT (stat summaries must never clip): a CharacterCard is a Button whose
 # anchored MarginContainer/VBox content (artwork, wrapped name / strength +
 # weakness / stat summary / lock text) does NOT raise the Button's minimum
 # size. After every content or width change the card's minimum HEIGHT becomes
@@ -155,7 +155,7 @@ func _ready() -> void:
 		var style_label := contents.get_node("StyleLabel") as Label
 		style_label.text = definition.style_text
 		style_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		# CHARACTER STATS (Step 8): the card's compact HP / m/s / Armour / Luck
+		# CHARACTER STATS: the card's compact HP / m/s / Armour / Luck
 		# summary (effective with this character's permanent purchases, base in
 		# brackets when different), placed right after the strength/weakness
 		# text. Rendered by _render_stats (locale changes, Skill Tree purchases).
@@ -174,7 +174,7 @@ func _ready() -> void:
 		card.focus_entered.connect(_reveal_card.bind(card))
 		cards.append(card)
 		card_by_id[character] = card
-		# Fix01: content-aware height. The scene's minimum height is the floor;
+		# Card height: content-aware height. The scene's minimum height is the floor;
 		# a content minimum change (wrapping, text, locale) or a card resize
 		# (column switch, window size) queues one coalesced re-fit.
 		_card_floor_heights[card] = card.custom_minimum_size.y
@@ -281,7 +281,7 @@ func _update_columns() -> void:
 	_link_focus()
 	if not cards.is_empty():
 		_reveal_card(_card_for_id(selected_id))
-	# Fix01: the card width (and so the wrapping) may change with the columns.
+	# Card height: the card width (and so the wrapping) may change with the columns.
 	_queue_card_fit()
 
 func _link_focus() -> void:
@@ -420,7 +420,7 @@ func _on_locale_changed(_locale: String) -> void:
 # ------------------------------------------------------- character stats --
 
 func _render_stats() -> void:
-	# Step 8: every card's stat summary from the CURRENT profile (re-read after
+	# Character stats: every card's stat summary from the CURRENT profile (re-read after
 	# a Skill Tree purchase / respec and on a language change). Locked cards
 	# show their stats too (the profile is public information).
 	for character: int in stats_labels:
@@ -430,7 +430,7 @@ func _render_stats() -> void:
 		stat_views[character] = stats
 		label.text = "\n".join(StatText.compact_lines(stats))
 		_card_for_id(character).tooltip_text = StatText.tooltip(stats)
-	# Fix01: initial render, locale change, purchase and respec all land here.
+	# Card height: initial render, locale change, purchase and respec all land here.
 	_queue_card_fit()
 
 func _queue_card_fit() -> void:
@@ -619,7 +619,7 @@ func _close_skill_tree() -> void:
 
 func _on_skill_tree_changed(_character_id: StringName) -> void:
 	# Keep the summary line truthful behind the dialog (selection included);
-	# Step 8: the cards' stat previews follow purchases / respecs at once.
+	# Character stats: the cards' stat previews follow purchases / respecs at once.
 	_rebuild_ultimates()
 	_render_stats()
 
@@ -721,7 +721,7 @@ func _render_ultimates() -> void:
 		+ "\n" + passive_summary(definition.id)
 
 func passive_summary(character_id: StringName) -> String:
-	# Package 3a: what a run started now would equip (never the live run).
+	# Passives: what a run started now would equip (never the live run).
 	var names := PackedStringArray()
 	for passive_id: StringName in GameProgress.get_run_passives(character_id):
 		names.append(LocText.translate(PassiveCatalog.display_name(passive_id)))

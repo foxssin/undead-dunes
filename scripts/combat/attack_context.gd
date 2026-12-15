@@ -1,8 +1,8 @@
 extends RefCounted
 
 # ---------------------------------------------------------------------------
-# AttackContext: the shared, FROZEN metadata of ONE attack flight (package
-# 3c, docs/ARCHITECTURE.md "Projectile foundation"). Preloaded (never a
+# AttackContext: the shared, FROZEN metadata of ONE attack flight
+# (docs/ARCHITECTURE.md "Projectile foundation"). Preloaded (never a
 # global class); no nodes, no autoloads.
 #
 # WHAT IT IS
@@ -27,13 +27,13 @@ extends RefCounted
 #   (and counted in writes_refused); `frozen` itself can never be cleared. A
 #   context is immutable for its whole flight.
 #
-# MELEE (follow-up package, docs/ARCHITECTURE.md): the planned MeleeAttack3D /
+# PLAYER MELEE (planned, docs/ARCHITECTURE.md "Projectile foundation"): a future MeleeAttack3D /
 # MeleeResolver base will describe a swing with the same context (team
-# PLAYER, kind MELEE, attack_id = the swing id). Package 3c changes no melee,
+# PLAYER, kind MELEE, attack_id = the swing id). The projectile foundation sets no melee,
 # contact or ground rule; CombatController.perform_melee + MeleeArc stay the
 # swing resolver and melee_slash.gd stays presentation only.
 #
-# TARGETING AND PROVENANCE (package 4e, docs/COMBAT_TARGETING.md)
+# TARGETING AND PROVENANCE (docs/ARCHITECTURE.md "Combat targeting and provenance")
 #   Optional TRAILING constructor arguments (every existing call keeps its
 #   meaning): a stable weapon key, a stable attack key and an explicit
 #   TargetPolicy. The context then freezes ONE HitProvenance of this flight
@@ -42,12 +42,12 @@ extends RefCounted
 #   policy (get_target_policy()). Without an explicit policy the team's
 #   compatibility default is used (TargetPolicy.default_for_team: PLAYER ->
 #   enemies, ENEMY -> the player; never same team, never self), i.e. exactly
-#   today's rules. The reward instigator of a PLAYER context is the player
+#   the compatibility rules. The reward instigator of a PLAYER context is the player
 #   (source id); an ENEMY context names that enemy, whatever it targets.
 #   describe() keeps its EXACT key set (golden controls); the new facts have
 #   their own accessors and describe_provenance().
 #
-# PLAYER HIT PROFILE (Step 7, docs/ARCHITECTURE.md "Player health and the
+# PLAYER HIT PROFILE (player health, docs/ARCHITECTURE.md "Player health and the
 # hostile hit profile")
 #   A further optional TRAILING constructor argument freezes hp_damage: the
 #   PLAYER HP an accepted hit of this ENEMY / ENVIRONMENT attack deals (player
@@ -57,8 +57,8 @@ extends RefCounted
 #   player judge (RunState.apply_player_hit). A context whose profile does
 #   nothing (0 HP and infects false) is refused there before any side effect:
 #   no producer can invent a default attack. hp_damage > 0 with infects =
-#   false is a REAL damaging hit (CHANGED CONTRACT: it was refused before
-#   Step 7). describe() is unchanged; describe_player_hit() reports the
+#   false is a REAL damaging hit (it is never discarded for !infects since
+#   player health exists). describe() keeps its key set; describe_player_hit() reports the
 #   profile separately. A PLAYER flight keeps hp_damage 0 (it never targets
 #   the player).
 # ---------------------------------------------------------------------------
@@ -70,7 +70,7 @@ const CombatTeam := preload("res://scripts/combat/combat_team.gd")
 const TEAM_NONE := 0
 const TEAM_PLAYER := 1
 const TEAM_ENEMY := 2
-# Package 4e: an environment-owned attack (hazards, the world). No producer
+# Combat targeting: an environment-owned attack (hazards, the world). No producer
 # uses it yet; CombatTeam.from_attack_team maps it explicitly.
 const TEAM_ENVIRONMENT := 3
 # PLAYER HIT PROFILE bound of one hit (equals RunState.MAX_HIT_HP_DAMAGE).
@@ -106,7 +106,7 @@ var interceptable: bool = false:
 	set(value):
 		if _guard():
 			interceptable = value
-# Step 7 (see PLAYER HIT PROFILE): player HP dealt by an accepted hit.
+# Player health (see PLAYER HIT PROFILE): player HP dealt by an accepted hit.
 var hp_damage: float = 0.0:
 	set(value):
 		if _guard():
@@ -119,7 +119,7 @@ var frozen: bool = false:
 		else:
 			writes_refused += 1
 var writes_refused: int = 0
-# Package 4e (see TARGETING AND PROVENANCE): frozen with the context.
+# Combat targeting (see TARGETING AND PROVENANCE): frozen with the context.
 var _provenance: HitProvenance = null:
 	set(value):
 		if _guard():
@@ -196,7 +196,7 @@ func describe() -> Dictionary:
 		"damage_kind": damage_kind, "infects": infects, "interceptable": interceptable, "frozen": frozen}
 
 
-# ------------------------------------------------- package 4e accessors --
+# ---------------------------------------- targeting / provenance accessors --
 
 func combat_team() -> int:
 	# The CombatTeam of this attack's owner (explicit mapping, see CombatTeam).

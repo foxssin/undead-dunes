@@ -1,6 +1,6 @@
 extends RefCounted
 
-# REWARD PROVENANCE (permanent economy, docs/META_ECONOMY.md). Assigned AT
+# REWARD PROVENANCE (permanent economy, docs/ARCHITECTURE.md "Meta economy"). Assigned AT
 # SPAWN, never guessed on death: SpawnDirector.spawn_definition() stamps
 # every enemy with PROVENANCE_META before it enters the tree, from the spawn
 # owner's "provenance" modifier (default PROVENANCE_REGULAR: ordinary
@@ -40,16 +40,16 @@ static func is_excluded_target(enemy: Node) -> bool:
 static func is_player_attributed(kind: int) -> bool:
 	# Every accepted PLAYER damage family: direct, secondary (blast, shard,
 	# trail, impact), bleed, every Ultimate kind and an equipped passive
-	# (PASSIVE, package 3a). NONE (hazards, debug, plain take_hit) and unknown
+	# (PASSIVE). NONE (hazards, debug, plain take_hit) and unknown
 	# kinds are not.
-	# PACKAGE 4e AUDIT: this is a numeric RANGE kept for the LIVE pipeline
+	# COMBAT TARGETING NOTE: this is a numeric RANGE kept for the LIVE pipeline
 	# only (Arena Coins, DeathContext.is_player_attributed). A kind appended
 	# after PASSIVE would fall outside it, but a kind inserted inside it would
 	# silently become player-attributed, so no enemy / environment kind may
-	# ever be added here (none was; nothing was renumbered). New policies
+	# ever be added here (none is; kinds are never renumbered). New policies
 	# decide ownership from explicit facts instead: CombatTeam, the
 	# HitProvenance source / reward instigator and the explicit
-	# HitProvenance.LEGACY_PLAYER_KINDS list (docs/COMBAT_TARGETING.md).
+	# HitProvenance.LEGACY_PLAYER_KINDS list (docs/ARCHITECTURE.md "Combat targeting and provenance").
 	return kind >= PROJECTILE and kind <= PASSIVE
 
 # ---------------------------------------------------------------------------
@@ -77,15 +77,15 @@ static func is_player_attributed(kind: int) -> bool:
 #                    pellet stays PROJECTILE: it is the weapon's own pellet.
 #   ULTIMATE_BURN    a Dragon Breath burn tick (primary or inherited); a
 #                    silent periodic tick like bleed, but NEVER weapon bleed
-#   ULTIMATE_FIELD   a Gravity Core tick (Paket F). Exactly an ULTIMATE hit
+#   ULTIMATE_FIELD   a Gravity Core tick. Exactly an ULTIMATE hit
 #                    for every damage, kill and proc rule (is_ultimate,
 #                    is_secondary); only the struck enemy's LOCAL feedback
 #                    differs: no white hit flash and no hit sound per target
 #                    and tick (enemy.gd take_hit), so a pulled cluster does
 #                    not strobe. Scoped to this one source: every other hit
 #                    keeps its feedback.
-#   PASSIVE          an equipped PASSIVE's own damage (package 3a,
-#                    docs/PASSIVES.md: a Warden Blades cut; package 3b: a
+#   PASSIVE          an equipped PASSIVE's own damage (docs/ARCHITECTURE.md
+#                    "Passives": a Warden Blades cut or a
 #                    Sentinel Revolvers shot, alias PASSIVE_WEAPON). SECONDARY and
 #                    proc-free like an Ultimate kind: no Soul Harvest, bleed
 #                    spread, Powder Mark, Shrapnel, Heavy Impact, crit, pellet
@@ -99,8 +99,8 @@ static func is_player_attributed(kind: int) -> bool:
 #                    (is_quiet_hit): the passive's owner plays ONE restrained
 #                    cue behind a shared cooldown instead.
 #
-# ULTIMATE ATTRIBUTION (scripts/ultimates/, docs/ULTIMATES-IMPLEMENTATION-
-# REPORT.md): both ultimate kinds are SECONDARY. Every proc rule below is a
+# ULTIMATE ATTRIBUTION (scripts/ultimates/, docs/ARCHITECTURE.md
+# "Ultimates"): every ultimate kind is SECONDARY. Every proc rule below is a
 # whitelist of PROJECTILE / MELEE / PRIMARY_BLEED, so an ultimate kill never
 # counts for Soul Harvest, never spreads bleed, never detonates a Powder Mark,
 # never drops Shrapnel, never arms Heavy Impact and never recharges an
@@ -134,7 +134,7 @@ const ULTIMATE := 9
 const ULTIMATE_BURN := 10
 const ULTIMATE_FIELD := 11
 const PASSIVE := 12
-# PASSIVE_WEAPON (package 3b): the SAME kind under its package name. A
+# PASSIVE_WEAPON: the SAME kind under a weapon-passive name. A
 # Sentinel Revolvers shot uses it exactly like a Warden Blades cut (secondary,
 # proc-free, quiet, never a direct weapon hit, kills through the ONE kill
 # pipeline). An alias, not a new kind: every rule above already covers it.

@@ -47,7 +47,7 @@ extends RefCounted
 # _fit() therefore sees the true wrapped heights already on the first
 # visible frame; after that the containers own the widths.
 #
-# PLACEMENT (mutation pool coordinator fix)
+# PLACEMENT (keeps choice panels centred in the viewport)
 # The CenterContainer centres the panel inside its OWN size, and a control
 # that once had to grow to a larger child minimum is not reliably shrunk back
 # in the same settle. A locale re-render of the four long mutation cards (DE,

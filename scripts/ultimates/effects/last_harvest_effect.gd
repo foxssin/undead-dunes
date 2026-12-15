@@ -2,7 +2,7 @@ extends "res://scripts/ultimates/effects/ultimate_effect.gd"
 
 # ---------------------------------------------------------------------------
 # LAST HARVEST (second Desert Reaper Ultimate). ONE activation starts NINE
-# aimed cutting dashes (Paket F, user-authorised; was three).
+# aimed cutting dashes (user-authorised count).
 #
 #   - each dash: at most 8 m over 0.125 s (64 m/s; was 0.25 s / 32 m/s) along
 #     the aim read RIGHT BEFORE that dash (the player may re-aim in the 0.25 s
@@ -44,7 +44,7 @@ extends "res://scripts/ultimates/effects/ultimate_effect.gd"
 # the moment that dash starts: never ahead of a future dash, never for a
 # refused dash, never after a cancellation.
 #
-# VISUALS (Paket F; UltimatePixelFx, presentation only)
+# VISUALS (Ultimate pixel effects; UltimatePixelFx, presentation only)
 #   one continuous tapering shadow ribbon per REAL dash, growing with the
 #   body's actual movement of every dash step and fading in three stepped
 #   stages afterwards (at most four ribbons live); one transient silhouette of

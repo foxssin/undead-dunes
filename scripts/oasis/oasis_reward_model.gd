@@ -18,7 +18,7 @@ extends RefCounted
 # THE POOL (ids and tuning: OasisRewardRules)
 #   instant   drink, supplies, fresh_insight ("Fresh Inspiration": one
 #             ordinary bonus level), resonant_water, cleansing_spring,
-#             offering. CHANGED CONTRACT (package 2b): sharpened_sight
+#             offering. Shared progression: sharpened_sight
 #             (+1 Insight rank) is REMOVED (OasisRewardRules.REMOVED_OPTIONS):
 #             never available, never drawn; a stale claim for it is refused
 #             as unknown and changes nothing
@@ -34,7 +34,7 @@ extends RefCounted
 #   cleansing_spring  context.ground_cure_room and a context.site (a safe
 #                     ground Cure must be producible WITHOUT replacing one)
 #   offering          at least one carried Cure
-#   mend_wounds       Step 7: the player is alive and BELOW full health
+#   mend_wounds       player health: the player is alive and BELOW full health
 #                     (RunState.needs_healing); at full health it is filtered
 #                     out BEFORE drawing, so a full-health draw consumes the
 #                     reward stream exactly as before. The claim re-checks it
@@ -82,9 +82,9 @@ const OPTION_FRESH_INSIGHT := OasisRewardRules.OPTION_FRESH_INSIGHT
 const OPTION_RESONANT_WATER := OasisRewardRules.OPTION_RESONANT_WATER
 const OPTION_CLEANSING_SPRING := OasisRewardRules.OPTION_CLEANSING_SPRING
 const OPTION_OFFERING := OasisRewardRules.OPTION_OFFERING
-# Step 7: the HP heal card (see AVAILABILITY / CLAIMS).
+# Player health: the HP heal card (see AVAILABILITY / CLAIMS).
 const OPTION_MEND_WOUNDS := OasisRewardRules.OPTION_MEND_WOUNDS
-# The REMOVED +1 Insight card (package 2b): kept only as a name so stale
+# The REMOVED +1 Insight card (shared progression): kept only as a name so stale
 # callers and tests can prove it is refused (see THE POOL).
 const OPTION_SHARPENED_SIGHT := OasisRewardRules.OPTION_SHARPENED_SIGHT
 
@@ -146,7 +146,7 @@ var rng_draws: int = 0
 var supplies_xp_total: int = 0
 var levels_granted: int = 0
 var cures_traded: int = 0
-# Step 7: HP restored by claimed Mend Wounds cards (statistic).
+# Player health: HP restored by claimed Mend Wounds cards (statistic).
 var hp_mended: float = 0.0
 var last_reject: StringName = &""
 
@@ -523,7 +523,7 @@ func _build_option(option: StringName, state: RunState, blessing_state: Blessing
 			if state.xp + amount >= state.xp_to_next_level():
 				_line(lines, tones, TONE_GOOD, LocText.msg("Enough for a level-up once collected!"))
 		OPTION_FRESH_INSIGHT:
-			# Package 2b: the visible name says what it is (an ordinary level,
+			# Shared progression: the visible name says what it is (an ordinary level,
 			# not perception); the stable id fresh_insight is unchanged.
 			entry["title"] = LocText.msg("FRESH INSPIRATION")
 			_line(lines, tones, TONE_GOOD, LocText.msg("+1 level now, with a normal upgrade choice"))
@@ -562,7 +562,7 @@ func _build_option(option: StringName, state: RunState, blessing_state: Blessing
 				{"before": state.cures, "after": state.cures - 1, "capacity": state.get_capacity()}))
 			_line(lines, tones, TONE_GOOD, LocText.msg("+1 level now, with a normal upgrade choice"))
 		OPTION_MEND_WOUNDS:
-			# Step 7: the frozen heal amount and the real before -> after health
+			# Player health: the frozen heal amount and the real before -> after health
 			# at the offer (the claim heals from the LIVE health, capped).
 			entry["title"] = LocText.msg("MEND WOUNDS")
 			entry["heal"] = rules.mend_hp
@@ -629,7 +629,7 @@ static func preview_msg(definition: BlessingDefinition, context: Dictionary) -> 
 		return LocText.msg("Attack interval {before}s -> {after}s",
 			{"before": LocText.number(interval, 2, 2), "after": LocText.number(after, 2, 2)})
 	if definition.kind == BlessingDefinition.KIND_WEAPON_DAMAGE and context.has("damage"):
-		# Step 7 unit (x100): the same 1..2 decimals as the upgrade cards
+		# x100 enemy-health unit: the same 1..2 decimals as the upgrade cards
 		# ("100.0 -> 125.0" instead of the old two-decimal "1.00 -> 1.25").
 		var damage := float(context["damage"])
 		return LocText.msg("Damage per hit {before} -> {after}",
@@ -648,7 +648,7 @@ static func detail_msg(definition: BlessingDefinition, state: RunState) -> Dicti
 	# The rule a player must know besides the numbers ({} when none).
 	if definition.kind == BlessingDefinition.KIND_INFECTION_SLOW:
 		var penalty := state.get_extra_hit_penalty() if state != null else 5.0
-		# Step 7 wording: only INFECTING hits cost countdown seconds.
+		# Player-health wording: only INFECTING hits cost countdown seconds.
 		return LocText.msg("Infecting hits while infected still cost {seconds}s; also slows a later infection",
 			{"seconds": _seconds(penalty)})
 	if definition.kind == BlessingDefinition.KIND_WARD:

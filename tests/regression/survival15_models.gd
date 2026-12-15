@@ -1,7 +1,7 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# SURVIVAL 15 - PURE MODELS (Survival15 package): the mode policy, the
+# SURVIVAL 15 - PURE MODELS (Survive 15 Min mode): the mode policy, the
 # BossSchedule SURVIVAL PLAN (midbosses with role stages, the Pursuer finale,
 # latest start, superseded/finale skips, bounded retries, finale relief), the
 # LIST timeline (TimedEventSchedule entries, TimedEventModel deferral / boss

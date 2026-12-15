@@ -11,7 +11,7 @@ extends "res://scripts/enemies/specialist_enemy.gd"
 #
 # STATE MACHINE (one enum, one _set_state() boundary)
 #   SURFACE  walks at movement_speed. Hittable; body contact is HARMLESS
-#            (CHANGED CONTRACT, Step 7: it infected like any zombie before;
+#            (player health contract: plain body contact never infects;
 #            only the marked STRIKE hits, profile scorpion_eruption 20 HP, no
 #            infection). It digs in only when ALL hold: the cooldown elapsed, the
 #            player is between burrow_min_distance and burrow_max_distance,
@@ -44,7 +44,7 @@ extends "res://scripts/enemies/specialist_enemy.gd"
 # Despawn, travel clean-up and cap replacement free it silently and release
 # its budget slot.
 #
-# PIXEL PRESENTATION (Paket E1, opt-in PIXEL MARKER of specialist_enemy.gd):
+# PIXEL PRESENTATION (specialist pixel effects, opt-in PIXEL MARKER of specialist_enemy.gd):
 # the fixed pixel circle, a pixel sand mound on the real (hidden) position, a
 # bounded pebble trail spaced along the ACTUAL tunnel travel, coarse chips at
 # the REAL EMERGE (also when the safety exit surfaces it) and a small sting cut
@@ -117,7 +117,7 @@ func is_striking() -> bool:
 
 
 func is_body_harmful() -> bool:
-	# Step 7: a walking (SURFACE) body never harms; the hook stays for the
+	# Player health: a walking (SURFACE) body never harms; the hook stays for the
 	# specialist snapshot and older callers and always answers false.
 	return false
 
@@ -240,7 +240,7 @@ func _set_state(next: ScorpionState) -> void:
 	match next:
 		ScorpionState.BURROW:
 			attacks_started += 1
-			# STRIKE PROFILE (Step 7): this eruption's frozen 20 HP profile.
+			# STRIKE PROFILE (player health): this eruption's frozen 20 HP profile.
 			arm_strike_attack()
 			burrows_started += 1
 			show_marker(MARKER_COLOR)

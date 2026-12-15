@@ -1,12 +1,12 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# ZOMBIE FLESH THROW CORE (package 4d): the Walker flesh throw's building
-# blocks as pure models, the shipped data, the cached art, the configured
-# projectile pool (budgets, pooled warning art, cancellation transaction),
-# source contracts and REAL physics in a bare sandbox. Headless.
-# Worker-written WITHOUT an engine (NO run is claimed); the coordinator
-# imports and executes it.
+# ZOMBIE FLESH THROW CORE (docs/ARCHITECTURE.md "Walker flesh throw"): the
+# Walker flesh throw's building blocks as pure models, the shipped data, the
+# cached art, the configured projectile pool (budgets, pooled warning art,
+# cancellation transaction), source contracts and REAL physics in a bare
+# sandbox. Headless; import the project in the editor first.
+#
 #
 #   data       FleshThrowAttack: the shipped Walker start tuning, explicit
 #              infects / interceptable, existing SoundBank cues, private copies,
@@ -31,13 +31,13 @@ extends SceneTree
 #              context validation, a real launch + flight + judge with the
 #              BALL as the source (infects true / false), admission blocked
 #              inside a hide callback, nested close, stale sweep, queued and
-#              dead holders; fix round: the charge overlay applies to the
+#              dead holders; reentrancy guards: the charge overlay applies to the
 #              warning charge only, ONE judgement per flight (a nested judge of
 #              the same ball + a reentrant advance refused; a clear + newer
 #              flight in the freed slot survives the stale judge tail), a clear
 #              DURING THE FIRE (inside launch's warning hide) and inside the
 #              ball's own reveal create nothing, positive launch control;
-#              fix02: F2 staging builds each context FIRST (flight_id is
+#              fire-time clear staging builds each context FIRST (flight_id is
 #              generated, not attack_id), a separate genuine stale caller is
 #              refused, and a NEWER flight launched from the release's hide
 #              into the same slot keeps ball / trail / shadow shown
@@ -84,7 +84,7 @@ const P_READY := 0
 const P_WINDUP := 1
 const P_COOLDOWN := 2
 const KIND_NONE := 0
-# Coordinator start tuning (docs/ZOMBIE_FLESH_THROW.md).
+# Implementation start tuning (docs/ARCHITECTURE.md "Walker flesh throw").
 const TUNING := {"min_blocked_seconds": 1.5, "max_progress_ratio": 0.2, "min_intent_speed": 0.5,
 	"rest_gap_seconds": 0.12, "min_range": 2.2, "max_range": 6.5, "max_vertical_gap": 1.0, "min_age_seconds": 2.0,
 	"min_visible_seconds": 0.75, "warning_seconds": 0.65, "cooldown_seconds": 8.0, "retry_seconds": 0.5,
@@ -389,8 +389,8 @@ func _test_blockade() -> void:
 
 
 func _test_blockade_edges() -> void:
-	# Boundaries and precedence the first pass did not pin down (the coordinator's
-	# runtime count of this section was 36, below the hand-counted 45: these are
+	# Boundaries and precedence pinned down explicitly (without them the runtime
+	# count of this section would be 36, below the hand-counted 45: these are
 	# the missing cases, not padding). A fresh model per edge set.
 	var edge := Blockade.new()
 	edge.configure(1.5, 0.2, 0.5, 0.12)
@@ -629,7 +629,7 @@ func _on_release_hide() -> void:
 
 func _test_pool() -> void:
 	var flow := RunFlow.new()
-	# The DEFAULT pool (the run's Bloated pool) keeps its historical profile.
+	# The DEFAULT pool (the run's Bloated pool) keeps its default spit profile.
 	var poison := _new_pool(flow, false)
 	var snap: Dictionary = poison.call("snapshot")
 	check(int(snap["pool_size"]) == 12 and int(snap["puff_pool"]) == 6 and int(snap["capacity_warnings"]) == 2,
@@ -728,7 +728,7 @@ func _test_pool() -> void:
 			break
 	check(_judged.size() == 1 and _judged_infects == [false] and int(pool.call("active_count")) == 0,
 		"a false flag is consumed once and answers can_infect() = false (no infection source)")
-	# F1 REGRESSION: ONE judgement per flight although the judge's own feedback
+	# ONE-JUDGEMENT REGRESSION: ONE judgement per flight although the judge's own feedback
 	# judges the SAME ball again (immunity cleared) and steps the pool again.
 	pool.set("judge", _reentrant_judge)
 	_rj_pool = pool
@@ -780,9 +780,9 @@ func _test_pool() -> void:
 	pool.call("clear_for_travel")
 	pool.set("judge", _judge_spy)
 	_rj_mode = ""
-	# F2 REGRESSION (core): a travel clear DURING THE FIRE. The listener runs in
+	# FIRE-TIME CLEAR REGRESSION (core): a travel clear DURING THE FIRE. The listener runs in
 	# the hide of the warning charge that launch -> end_warning performs.
-	# FIXTURE STAGING (fix02): AttackContext.flight_id is a unique GENERATED id,
+	# FIXTURE STAGING: AttackContext.flight_id is a unique GENERATED id,
 	# not the attack_id argument. A VALID caller therefore builds its frozen
 	# context FIRST and aligns the holder's running flight and its reservation
 	# with context.flight_id; otherwise _stale_flight_caller (correctly) refuses
@@ -862,7 +862,7 @@ func _test_pool() -> void:
 		and int(pool.get("launched")) == launched_mid + 1, "the newer flight's own caller still fires")
 	a.set("running", false)
 	pool.call("clear_for_travel")
-	# F4 REGRESSION (release-hide reuse): pool.release -> deactivate hides the
+	# RELEASE-HIDE REUSE REGRESSION: pool.release -> deactivate hides the
 	# ball; that synchronous HIDE listener reserves and launches a NEWER flight
 	# into the now-free SAME slot through the public API. The old release's
 	# tail must not hide the newer flight's glob / trail / shadow.
@@ -1082,7 +1082,7 @@ func _test_sources() -> void:
 	check(near(float(spit.get("warning_seconds")), 0.9) and near(float(spit.get("cooldown_seconds")), 7.0)
 		and near(float(spit.get("launch_angle_degrees")), 35.0) and near(float(spit.get("speed")), 6.0)
 		and near(float(spit.get("min_range")), 3.0) and near(float(spit.get("max_range")), 7.0), "Bloated spit tuning unchanged")
-	# The REAL RangeBand fields (scripts/definitions/range_band.gd): the 4b
+	# The REAL RangeBand fields (scripts/definitions/range_band.gd): the Bloated
 	# spacing 4.2 .. 5.8 m with 0.3 m hysteresis stays exactly as shipped.
 	var band: Resource = bloated.range_band
 	check(band != null and near(float(band.get("preferred_min")), 4.2, 0.001) and near(float(band.get("preferred_max")), 5.8, 0.001)
@@ -1293,7 +1293,7 @@ func _test_sandbox() -> void:
 	snap = _snap(bare)
 	check(not bool(snap["bound"]) and int(snap["samples"]) == 0 and int(snap["starts"]) == 0 and int(snap["advances"]) == 0,
 		"never bound: no sample, no clock, no throw (data module alone does nothing)")
-	# STEP 7 CHANGED CONTRACT (reports/Changed-Contracts-DE.md, "Koerperkontakt"):
+	# CHANGED CONTRACT (body contact never hurts):
 	# OLD a never-bound actor kept the legacy contact infection; NEW no body harms.
 	check(not bool(bare.call("infects_on_contact")) and bare.call("current_player_attack") == null,
 		"never bound: its plain body contact is harmless (no legacy contact rule)")

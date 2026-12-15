@@ -29,7 +29,7 @@ extends RefCounted
 # MAX_PROCS ints. The object dies with the last payload/bullet/armed enemy
 # referencing it (RefCounted); nothing global keeps dead actors.
 #
-# PRESENTATION (Paket C2; never read by claim(), damage or any rule above)
+# PRESENTATION (Scattergunner pixel effects; never read by claim(), damage or any rule above)
 #   style     the trigger's presentation provenance, frozen by Player when it
 #             creates the context (ScattergunnerPixelArt.STYLE_ID for an owned,
 #             non-incendiary shotgun trigger, else &""). An armed body keeps

@@ -1,7 +1,7 @@
 extends Node3D
 
 # ---------------------------------------------------------------------------
-# SaintPoolView: the pixel presentation of ONE Weeping Pool (Paket E3). A child
+# SaintPoolView: the pixel presentation of ONE Weeping Pool (Saint pixel effects). A child
 # of the hazard node (scripts/hazards/infectious_puddle.gd) built once in its
 # _build_visual() and freed with it. Presentation only: it never decides
 # contact, timing, caps, eviction, scheduling or audio (the burst cue stays the

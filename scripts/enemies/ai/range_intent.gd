@@ -2,7 +2,7 @@ extends RefCounted
 
 # ---------------------------------------------------------------------------
 # RangeIntent: a reusable distance decision APPROACH / HOLD / RETREAT with
-# hysteresis (package 4b, docs/ENEMY_AI_CORE.md). Pure model: no node, no
+# hysteresis (docs/ARCHITECTURE.md "Enemy AI core"). Pure model: no node, no
 # SceneTree, no autoload; preloaded by path. One instance per actor, built
 # from a sanitized RangeBand COPY (scripts/definitions/range_band.gd). First
 # user: the Bloated (scripts/enemies/bloated_enemy.gd).

@@ -1,14 +1,14 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# ULTIMATE PLAYTEST VISUAL: deterministic captures of the 2026-12-07 rework
-# over the REAL arena, nodes, gameplay camera and render pipeline. Every
+# ULTIMATE PLAYTEST VISUAL: deterministic captures of the playtest-tuned
+# Ultimates over the REAL arena, nodes, gameplay camera and render pipeline. Every
 # moment is produced by real triggers/activations and frozen with the paused
 # tree only for the capture (the capture never advances gameplay). All
 # assertions also run headless; PNGs are written only with a rendering
 # device (non-headless run).
 #
-# CHANGED CONTRACTS (Paket F, user-authorised; the pixel acceptance suite is
+# CHANGED CONTRACTS (Ultimate pixel-art pass, user-authorised; the pixel acceptance suite is
 # tests/visual/ultimate_pixel_visual.gd, this suite keeps its quick stills):
 #   crossfire  the travelling carrier / branch lattice no longer exists. The
 #              three stills show ONE trigger's instant tracers at their three
@@ -283,7 +283,7 @@ func _crossfire() -> void:
 		var fx := _fx(arena)
 		var tracers := _transient_points(fx, PixelArt.Kind.TRACER)
 		var frame := -1
-		# The G revision 1 cluster lines are revealed in stepped waves (delay
+		# The Crossfire impact cluster lines are revealed in stepped waves (delay
 		# (index % 3) / 96 s, UltimatePixelFx.spawn_cross_cluster): at "near" no
 		# physics step has run since the trigger, so the later waves still WAIT
 		# (negative age, frame -1) and are correctly not drawn yet. The old
@@ -361,8 +361,8 @@ func _dragon() -> void:
 	arena.player._perform_attack(Vector3.LEFT)
 	await physics(2)
 	paused = true
-	# G REVISION 1: the incendiary pellets are drawn by the Ultimate's pixel
-	# renderer as slim projectiles; the old round sphere / shell is hidden.
+	# Dragon Breath pellets: the incendiary pellets are drawn by the Ultimate's
+	# pixel renderer as slim projectiles; the round sphere / shell is hidden.
 	var shells := 0
 	var old_spheres := 0
 	var drawn_shots: Array = (arena.ultimates as Node).pixel_fx.call("dragon_shot_records")
@@ -394,7 +394,7 @@ func _dragon() -> void:
 		visible_flames, flame_height, int(fx.call("live_count", PixelArt.Kind.FLAME))])
 	check(visible_flames >= 2 and int(fx.call("live_count", PixelArt.Kind.FLAME)) == flames.size(),
 		"dragon-burns: one drawn body flame per living burning target, on screen (%d)" % visible_flames)
-	# G revision 1: the compact core flame is kept; the engulfing BLAZE tongues
+	# Engulfing body fire: the compact core flame is kept; the engulfing BLAZE tongues
 	# around the whole body are proven by tests/visual/g_revision1_visual.gd.
 	check(flame_height >= 0.5 and flame_height <= 1.0, "dragon-burns: the core body flame cell stays compact (%.2f m quad)" % flame_height)
 	check(int(dragon.get("primary_ignitions")) > 0, "real pellet collisions ignited primary targets")

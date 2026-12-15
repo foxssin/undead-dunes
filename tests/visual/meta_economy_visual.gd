@@ -1,8 +1,8 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# META ECONOMY VISUAL: the rendered Coin / Skill Point readouts (Economy &
-# Mastery Migration package) in the REAL scenes, EN / DE / PL at 1280x720 and
+# META ECONOMY VISUAL: the rendered Coin / Skill Point readouts (meta economy
+# and mastery migration) in the REAL scenes, EN / DE / PL at 1280x720 and
 # the small 640x480 window:
 #
 #   select     CharacterSelect summary line and the Loadout dialog's wallet
@@ -195,7 +195,7 @@ func _test_select() -> void:
 			var select: Control = current_scene
 			var name := "select-%s-%dx%d" % [locale, size.x, size.y]
 			var summary := String(select.wallet_label.text)
-			# Historical fixture repair (not a Coin contract change): since package 3a the
+			# Passive loadout row (not a Coin contract change): with passive loadouts the
 			# select summary appends a second row listing equipped passives. This fixture
 			# equips none, so the exact expected text is the wallet/points row, a newline,
 			# and the translated "none equipped" row. Built independently of the product's

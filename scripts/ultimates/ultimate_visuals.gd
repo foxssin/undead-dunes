@@ -1,7 +1,7 @@
 extends RefCounted
 
 # ---------------------------------------------------------------------------
-# UltimateVisuals: RETIRED placeholder meshes (Paket F). The six Ultimates
+# UltimateVisuals: RETIRED placeholder meshes (replaced by the pixel presentation). The six Ultimates
 # are now drawn by the run's ONE UltimatePixelFx
 # (scripts/presentation/ultimate_pixel_fx.gd, art in ultimate_pixel_art.gd):
 # batched atlas quads instead of one mesh node per beam, burn or lane, and no

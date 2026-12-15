@@ -78,7 +78,7 @@ const FLOW_MUTATION := 7
 const SEED := 6262
 const PAD := 4
 const SIZES := [Vector2i(640, 480), Vector2i(1280, 720), Vector2i(1920, 1080)]
-# Step 7 (reports/Changed-Contracts-DE.md, "Oasenkatalog"): mend_wounds is part
+# Oasis catalogue (player health and damage, docs/ARCHITECTURE.md "Medkits"): mend_wounds is part
 # of the pool now; listed so a test-only pool zeroes it like every other id.
 const OASIS_IDS: Array[StringName] = [&"drink", &"supplies", &"fresh_insight", &"resonant_water",
 	&"cleansing_spring", &"offering", &"swift_sands", &"suns_fury", &"desert_hunter", &"steady_pulse",
@@ -300,7 +300,7 @@ func pool_rules(weights: Dictionary) -> OasisRewardRules:
 	var all := {}
 	for id in OASIS_IDS:
 		all[id] = 0.0
-	# Insight Rework: the appended Sharpened Sight option is also 0 unless a
+	# Insight choice sources: the appended Sharpened Sight option is also 0 unless a
 	# test asks for it (a missing id would get its default weight).
 	all[&"sharpened_sight"] = 0.0
 	for id: Variant in weights.keys():
@@ -707,7 +707,7 @@ func _check_insight_card_ranks() -> void:
 			and not texts(plain).is_empty() and String(texts(plain)[0]) == "Only from a boss or Cistern reward chest choice",
 			"%s: unqualified head -> disabled Insight card with its source rule (%s)" % [who, describe_text(plain)])
 		check(run_state.consume_level_up(), "%s: the unqualified head is consumed" % who)
-		# CHANGED CONTRACT (package 2b, docs/SHARED_PROGRESSION.md): Insight is
+		# CHANGED CONTRACT (shared progression, docs/ARCHITECTURE.md "Shared progression"): Insight is
 		# the permanent shared node. A boss chest level that still asks for
 		# Insight eligibility queues an UNQUALIFIED head, the card stays
 		# disabled with its source rule and no chest-choice grant raises the
@@ -806,7 +806,7 @@ func _test_examples() -> void:
 		and String(reach.rank) == "Next rank: 1/5", "Long Reach: +0.3 m reach / 3.0 m -> 3.3 m (%s)" % describe_text(reach))
 	check(not describe_text(reach).contains("reaches further"), "Long Reach: no redundant description paragraph")
 	# Approved concept card 3: SHARPENED EDGE (base and with Infected Arm).
-	# STEP 7 SCALE CONTRACT (reports/Changed-Contracts-DE.md, "Einheit x100"):
+	# x100 ENEMY-HEALTH UNIT (docs/ARCHITECTURE.md "Enemy health unit x100"):
 	# every per-hit number on a card is the legacy value x100 with the SAME
 	# rounding rule (1..2 decimals): 2.0 -> 200.0, 2.24 -> 224.0, 2.6 -> 260.0,
 	# 2.912 -> 291.2, 1.0 -> 100.0, 0.333 -> 33.33, 0.857 -> 85.71, 0.5 -> 50.0,
@@ -900,7 +900,7 @@ func _test_examples() -> void:
 	var double := UpgradePresentation.describe(shotgun, &"double_blast")
 	check(texts(double) == ["+15% chance of a follow-up volley", "The follow-up fires 60% of the pellets"], "Double Blast (%s)" % describe_text(double))
 	# A retention-only rank needs pellets above the chain floor (UpgradeState
-	# rule; Step 7 unit: above 100 damage, the legacy 1).
+	# rule; x100 unit: above 100 damage, the legacy 1).
 	shotgun.apply(&"buckshot")
 	shotgun.apply(&"breach_shot")
 	var breach := UpgradePresentation.describe(shotgun, &"breach_shot")
@@ -1135,7 +1135,7 @@ func _test_mutation_options() -> void:
 		by_id[StringName(option.kind)] = option
 		check((option.tones as Array).size() == (option.lines as Array).size(), "%s: one tone per line" % option.kind)
 	var arm: Dictionary = by_id[&"infected_arm"]
-	# Step 7 scale contract: the Reaper's 2.0 per hit is 200 (x1.3 = 260, x0.85 = 170).
+	# x100 enemy-health unit: the Reaper's 2.0 per hit is 200 (x1.3 = 260, x0.85 = 170).
 	check(rendered_lines(arm) == ["+30% weapon hit damage", "-15% attack rate", "Damage per hit 200.0 -> 260.0",
 		"Attack interval 0.65s -> 0.765s"] and Array(arm.tones) == [GOOD, BAD, NEUTRAL, NEUTRAL],
 		"Infected Arm: green gain, red cost, real before/after (%s)" % str(rendered_lines(arm)))

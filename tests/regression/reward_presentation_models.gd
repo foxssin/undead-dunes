@@ -354,7 +354,7 @@ func _test_chest() -> void:
 	check(_card_text(legacy[0]) == "Cure\nCure stored", "an outcome without counts invents none")
 	var legacy_full := Model.chest_cards({"cures": [&"full"]})
 	check(_card_text(legacy_full[0]) == "Cure\nCure pouch full - the Cure was left on the ground", "legacy full without counts")
-	# CHANGED CONTRACT (package 2b, docs/SHARED_PROGRESSION.md): the Cistern
+	# CHANGED CONTRACT (shared progression, docs/ARCHITECTURE.md "Shared progression"): the Cistern
 	# chest no longer grants a run Cure slot; it pays level, Cure and the
 	# actually credited trial currency. A legacy "slot" outcome flag renders
 	# no slot card.

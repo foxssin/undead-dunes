@@ -36,18 +36,18 @@ extends SceneTree
 #                its own card and XP), chests share immutable resources
 #   bosses       scheduled boss: kill XP/achievement/kill facts at defeat,
 #                Cure moved into one chest, replayed callbacks and deletion
-#                reserve nothing. INSIGHT REWORK expected-delta: the regular
+#                reserve nothing. INSIGHT choice-source expected-delta: the regular
 #                Endless boss chest also owes ONE (boss_chest) bonus level,
 #                paid once on opening into the real menu (CHANGED CONTRACT,
-#                package 2b: never Insight-qualifying)
+#                shared progression: never Insight-qualifying)
 #   Cistern      clear facts immediate, chest placed inside the room while
 #                the 30/60/120/240 pressure keeps running, return caption and
 #                one approach hint, a full 1/1 pouch keeps its normal ground
-#                overflow (CHANGED CONTRACT, package 2b: no run slot), travel
+#                overflow (CHANGED CONTRACT, shared progression: no run slot), travel
 #                keeps/hides chests, leaving without opening pays nothing,
 #                Restart resets every chest
 #   Survival     Timed Survival reserves no chest before its events (the
-#                Patch 2 finale and obelisk chests are covered by
+#                Timed Survival finale and obelisk chests are covered by
 #                tests/regression/timed_survival_events.gd)
 #
 # Run (from the project root, after a fresh import):
@@ -347,7 +347,7 @@ func _test_model() -> void:
 
 
 func _test_overflow_conservation() -> void:
-	# Coordinator reproducer: 24 one-Cure boss completions in one area.
+	# Overflow reproducer: 24 one-Cure boss completions in one area.
 	var ledger := RewardChestModel.new()
 	var accepted := 0
 	for index in range(24):
@@ -403,7 +403,7 @@ func _test_overflow_conservation() -> void:
 		{"levels": 1, "cures": 1, "cure_slot": true, "cure_source": CureEconomyModel.SOURCE_CHALLENGE})
 	bundle.mark_placed(cistern, Vector3.ZERO)
 	var single := bundle.begin_open(cistern)
-	# CHANGED CONTRACT (package 2b, docs/SHARED_PROGRESSION.md): a legacy
+	# CHANGED CONTRACT (shared progression, docs/ARCHITECTURE.md "Shared progression"): a legacy
 	# Cistern spec's run-slot flag is dropped; the slot is never paid.
 	check(not bool(single.cure_slot) and int(single.levels) == 1 and int(single.cures) == 1 and not bool(single.remaining)
 		and int(single.cure_sources[CureEconomyModel.SOURCE_CHALLENGE]) == 1 and int(bundle.legacy_slots_dropped) == 1,
@@ -601,7 +601,7 @@ func _test_label_layout() -> void:
 	var viewport: SubViewport = prompt.get_node("PromptViewport")
 	var camera: Camera3D = arena.camera
 	var screen: Rect2 = root.get_visible_rect()
-	# CHANGED CONTRACT (package 2b): the legacy bundle's run-slot flag is
+	# CHANGED CONTRACT (shared progression): the legacy bundle's run-slot flag is
 	# dropped at reservation, so its label is title + level + Cure = THREE
 	# lines (formerly four with the retired slot line).
 	check(not bool(chests.model.reward_of(bundle).get("cure_slot", true)),
@@ -833,7 +833,7 @@ func _test_placement() -> void:
 		check(chests.is_safe_point(point), "the placed chest passes every hard safety rule")
 	block.queue_free()
 	await physics(2)
-	# Coordinator reproducer: the cosmetic reservations exhaust every
+	# Reservation reproducer: the cosmetic reservations exhaust every
 	# preferred candidate AND a solid box stands exactly on the spot the old
 	# unsafe fallback used. The chest must still end up safe.
 	var crowd: Array = []
@@ -1166,7 +1166,7 @@ func _test_insight_preserved() -> void:
 	var dropped_before: int = arena.shards.model.dropped_total
 	var paid_before: int = int(arena.discovery.rewards_paid)
 	arena.discovery.choose(arena.discovery.model.token, InsightDiscoveryModel.ACCEPT)
-	# Insight Rework: the cache pays a collectible Shard bundle (exactly once)
+	# Insight quest: the cache pays a collectible Shard bundle (exactly once)
 	# instead of direct XP; no reward chest is involved.
 	check(arena.shards.model.dropped_total > dropped_before and int(arena.discovery.rewards_paid) == paid_before + 1
 		and chests.opens == 0, "the Memory Cache pays its Shard bundle; no chest was opened")
@@ -1213,7 +1213,7 @@ func _test_scheduled_boss_migration() -> void:
 	var owed: Dictionary = chests.model.reward_of(boss_chest)
 	check(int(owed.get("levels", 0)) == 1 and int(owed.get("cures", 0)) == 1 and not bool(owed.get("cure_slot", true)),
 		"the boss chest owes exactly 1 bonus level + the existing boss Cure (%s)" % str(owed))
-	# CHANGED CONTRACT (package 2b): that level is an ORDINARY boss_chest
+	# CHANGED CONTRACT (shared progression): that level is an ORDINARY boss_chest
 	# choice (Insight is the permanent shared node).
 	check(chests.model.provenance_of(boss_chest) == [{"source": &"boss_chest", "insight": false, "count": 1}],
 		"its one level is the versioned (unqualified) boss_chest choice")
@@ -1370,7 +1370,7 @@ func _test_cistern_open_and_return() -> void:
 	var level_before: int = arena.run_state.level
 	var ground_before: int = arena.cures.live_pickups().size()
 	check(chests.try_open(), "the chest opens amid the pressure")
-	# CHANGED CONTRACT (package 2b): no run slot any more; a full 1/1 pouch
+	# CHANGED CONTRACT (shared progression): no run slot any more; a full 1/1 pouch
 	# keeps the normal overflow (the chest's Cure waits on the ground).
 	check(arena.run_state.get_capacity() == 1 and arena.run_state.cures == 1
 		and arena.cures.live_pickups().size() == ground_before + 1,

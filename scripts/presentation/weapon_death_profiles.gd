@@ -2,7 +2,7 @@ extends RefCounted
 
 # ---------------------------------------------------------------------------
 # WeaponDeathProfiles: the ONE shared, PURE presentation selector and the
-# private frozen profile table of the Step 11 weapon-dependent Walker deaths
+# private frozen profile table of the weapon-dependent Walker deaths
 # (docs/ARCHITECTURE.md "Weapon-dependent death presentation"). Preloaded,
 # static only: no node, no autoload, no RNG, no clock, no damage, no reward.
 #

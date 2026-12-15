@@ -22,7 +22,7 @@ extends Node
 #     requires that same accepted scheduled-boss token (see ProgressRun).
 #   - player-facing toasts for the hunter's status (presentation only)
 #
-# SURVIVE 15 MIN FINALE (Survival15 package; RunModePolicy.hunter_finale)
+# SURVIVE 15 MIN FINALE (RunModePolicy.hunter_finale)
 #   The SAME recognition and the SAME verified fact, split so the Arena can
 #   secure the victory BEFORE any reward or modal:
 #     accept_finale(enemy)   the director accepts the genuine death of THE
@@ -96,7 +96,7 @@ func on_defeated(enemy: Node3D, origin: Vector3, reward_cures: int, fallen_name:
 	# 1.0) goes into THIS chest; the generic boss chest is never requested.
 	var cures := 1 if reward_cures > 0 else 0
 	if reward_chests != null:
-		# CHANGED CONTRACT (package 2b): an ordinary level, never
+		# Shared progression: an ordinary level, never
 		# Insight-eligible (Insight is the permanent shared node).
 		var reward := {"levels": 1, "cures": cures, "cure_source": CureEconomyModel.SOURCE_BOSS,
 			"level_source": RunState.CHOICE_SOURCE_BOSS_CHEST}

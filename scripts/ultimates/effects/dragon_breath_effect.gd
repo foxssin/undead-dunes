@@ -2,8 +2,8 @@ extends "res://scripts/ultimates/effects/ultimate_effect.gd"
 
 # ---------------------------------------------------------------------------
 # DRAGON BREATH (second Scattergunner Ultimate). An 8 s burning-shell window
-# (playtest rework 2026-12-07: immediate spread KEPT, once-only DEATH BURST
-# added, readable flames, a distinct per-trigger firing report).
+# (user-authorised design: an immediate spread, a once-only DEATH BURST,
+# readable flames, a distinct per-trigger firing report).
 #
 # SHOT STYLE (Player.set_ultimate_shot_style, see player.gd ULTIMATE HOOKS)
 #   For the window every accepted trigger's ONE report is SHOT_SFX (a heavy
@@ -71,7 +71,7 @@ extends "res://scripts/ultimates/effects/ultimate_effect.gd"
 #   Travel, the secured finale, a result and Restart/Title clear every burn,
 #   queue, ledger and visual without damage.
 #
-# VISUALS (Paket F; UltimatePixelFx, bounded, presentation only)
+# VISUALS (Ultimate pixel effects; UltimatePixelFx, bounded, presentation only)
 #   SHOT    per tracked trigger ONE broad white-hot muzzle wedge that turns
 #           into a gold spark fan, darker embers left in the cone and two brief
 #           smoke puffs (never a continuous flamethrower, no cone damage)
@@ -85,7 +85,7 @@ extends "res://scripts/ultimates/effects/ultimate_effect.gd"
 #           radius and detached ember links to every neighbour it ignited (at
 #           most max_bursts live bursts; extra ones are counted and skipped,
 #           the damage is never skipped)
-#   G REVISION 1 (user playtest: "the fireballs look unchanged")
+#   PELLETS (user playtest: the fireballs must read clearly as Dragon shots)
 #   SHOT    the flash above is joined by a fan of gold spark streaks that
 #           steps outward (UltimatePixelFx.spawn_dragon_shot)
 #   PELLETS every REAL incendiary pellet of the window (on_shot_spawned, the
@@ -223,7 +223,7 @@ func on_trigger(origin: Vector3, aim: Vector3, payload: AttackPayload, _ctx: Ult
 
 func on_shot_spawned(bullet: Node3D, origin: Vector3, _direction: Vector3, payload: AttackPayload,
 		_ctx: UltimateContext) -> void:
-	# PRESENTATION ONLY (see G REVISION 1 PELLETS): an accepted incendiary
+	# PRESENTATION ONLY (see VISUALS, PELLETS): an accepted incendiary
 	# pellet is drawn by the Ultimate renderer from its live bullet.
 	if not active or payload == null or not payload.incendiary or bullet == null or not is_instance_valid(bullet):
 		return

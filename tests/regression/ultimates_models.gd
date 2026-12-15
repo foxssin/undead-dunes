@@ -5,18 +5,18 @@ extends SceneTree
 # patch, without gameplay scenes. Headless.
 #
 #   catalog      six options, two per character in slot order, unlock rules,
-#                the prototype numbers of Umsetzung-v1 (central table), copies
+#                the prototype numbers (central table), copies
 #                never alias the shared table, EN/DE/PL texts present
 #   charge       90 active s, +0.25 s per kill up to 30 s per cycle, one
 #                charge max, consume starts a new cycle, invalid input ignored
-#   bridge       CHANGED CONTRACT (Economy & Mastery Migration, P1): the
+#   bridge       CHANGED CONTRACT (meta economy, one-time mastery migration): the
 #                retired character mastery is gone; the second option has
 #                no live rule (a legacy mastery counter unlocks nothing on a
 #                schema-2 profile), the permanent economy rates are covered
 #                in depth by regression/meta_economy.gd
-#   unlocks      CHANGED CONTRACT (skill trees, package 2a): live boss /
-#                Survival evidence is recorded but unlocks NOTHING (the P1
-#                bridge is retired; older profiles are snapshotted by
+#   unlocks      CHANGED CONTRACT (skill trees): live boss /
+#                Survival evidence is recorded but unlocks NOTHING (the legacy
+#                boss-victory bridge is retired; older profiles are snapshotted by
 #                regression/skill_trees.gd), a bought tree node is PURCHASED
 #                ownership, the aggregate boss counter is NO evidence, the
 #                second option through a recorded grant, cross-character
@@ -200,8 +200,8 @@ func _test_catalog() -> void:
 		"unknown characters/ids have no options")
 	check(Catalog.CHARGE_SECONDS == 90.0 and Catalog.KILL_CHARGE_SECONDS == 0.25 and Catalog.KILL_CHARGE_CAP_SECONDS == 30.0,
 		"charge numbers: 90 s, +0.25 s per kill, 30 s cap")
-	# The prototype numbers of Umsetzung-v1 (coordinator starting values).
-	# CHANGED CONTRACT (Paket F, user-authorised): Sun Lance is a barrage of
+	# The prototype numbers (implementation start tuning).
+	# CHANGED CONTRACT (Ultimate pixel-art pass, user-authorised): Sun Lance is a barrage of
 	# real shots (12 volleys/s x 5 lances, +-20 degrees, 90 m/s) instead of
 	# 0.1 s beam ticks. Still valid and kept: 5 s, 40 D per target, 22 m, and
 	# ONE lance line still deals the former 8 D per target and second.
@@ -224,11 +224,11 @@ func _test_catalog() -> void:
 		and core.max_targets == 16 and core.pull_speed == 3.0 and core.elite_pull_factor == 0.25 and core.boss_pull_factor == 0.0,
 		"Gravity Core numbers")
 	var cross := Catalog.tuning(&"crossfire")
-	# CHANGED CONTRACT (Paket F, user-authorised): the travelling carrier /
+	# CHANGED CONTRACT (Ultimate pixel-art pass, user-authorised): the travelling carrier /
 	# branch lattice is replaced by instant hitscan volleys (six perpendicular
 	# layers, no weapon range). Still valid and kept: 10 s, 0.3 D per target,
 	# 12 targets and the 3.6 D budget per trigger.
-	# G REVISION 1 (user clarification): the layers form ONE impact cluster of
+	# Crossfire impact cluster (user-specified): the layers form ONE cluster of
 	# six finite crossing lines around the real aimed impact (12 m miss).
 	check(cross.duration == 10.0 and cross.hit_d == 0.3 and cross.max_hits_per_trigger == 12 and cross.cross_layers == 6
 		and (cross.line_angles as Array).size() == 6 and (cross.line_offsets as Array).size() == 6
@@ -254,7 +254,7 @@ func _test_catalog() -> void:
 	check(titan.duration == 18.0 and titan.reach_mult == 2.5 and titan.weapon_scale == 2.5 and titan.arc_mult == 1.35
 		and titan.arc_cap == 300.0 and titan.damage_mult == 1.25, "Titan Scythe numbers (reach AND model x2.5)")
 	var harvest := Catalog.tuning(&"last_harvest")
-	# CHANGED CONTRACT (Paket F, user-authorised): NINE dashes of 0.125 s
+	# CHANGED CONTRACT (Ultimate pixel-art pass, user-authorised): NINE dashes of 0.125 s
 	# (was three of 0.25 s). Still valid and kept: 8 m, the 0.25 s gap, 2 D
 	# per target and dash, 24 targets per dash.
 	check(harvest.dashes == 9 and harvest.gap == 0.25 and harvest.dash_distance == 8.0 and harvest.dash_seconds == 0.125
@@ -363,9 +363,9 @@ func _test_charge() -> void:
 # ----------------------------------------------------------------- bridge --
 
 func _test_bridge() -> void:
-	# CHANGED CONTRACT (Economy & Mastery Migration, P1): the 15-level mastery
+	# CHANGED CONTRACT (meta economy, one-time mastery migration): the 15-level mastery
 	# (MasteryRules, deleted) no longer exists. The second option has no live
-	# rule; the first keeps its verified-boss bridge rule until the tree package.
+	# rule; the first keeps its verified-boss bridge rule until skill trees replace it.
 	check(not ResourceLoader.exists("res://scripts/ultimates/mastery_rules.gd"),
 		"the retired mastery rules script is gone")
 	for character: StringName in [&"gunslinger", &"scattergunner", &"desert_reaper"]:
@@ -378,7 +378,7 @@ func _test_bridge() -> void:
 		check(Rules.evaluate(veteran).is_empty(), "%s: evaluation grants nothing from legacy XP" % character)
 		veteran.grant_unlock(Catalog.unlock_id(second))
 		check(Rules.is_unlocked(veteran, second), "%s: a recorded grant keeps the second option" % character)
-	# CHANGED CONTRACT (Coin Rewards, docs/COIN_REWARDS.md): the automatic
+	# CHANGED CONTRACT (Coin rewards, docs/ARCHITECTURE.md "Coin rewards"): the automatic
 	# 1 / 10 per minute / 100 Coin rates are retired; Coins come from 5 % x 20
 	# physical pickups and the 100-Coin boss chest. Point rates unchanged.
 	check(EconomyRules.COIN_DROP_PERCENT == 5 and EconomyRules.COIN_DROP_VALUE == 20
@@ -409,7 +409,7 @@ func _test_unlocks() -> void:
 	aggregate.add_to_set(&"completed_run_characters", &"gunslinger")
 	check(Rules.evaluate(aggregate).is_empty() and not Rules.is_unlocked(aggregate, &"sun_lance"),
 		"historical aggregate boss totals and finished runs unlock nothing")
-	# CHANGED CONTRACT (skill trees, package 2a): the P1 boss bridge is retired
+	# CHANGED CONTRACT (skill trees): the legacy boss-victory bridge is retired
 	# on a live schema-3 profile. Boss evidence is recorded (history) but no
 	# longer unlocks or grants anything; the snapshot of OLDER profiles is
 	# covered by regression/skill_trees.gd (migration section).
@@ -635,7 +635,7 @@ func _test_service() -> void:
 		and LocText.is_descriptor(views[0].hint) and int(views[1].slot) == 1, "views list both options with unlock hints")
 	var wallet: Dictionary = gp.get_wallet_view(&"gunslinger")
 	check(int(wallet.coins) == 0 and int(wallet.points) == 0, "a fresh wallet: 0 Coins, 0 Skill Points")
-	# CHANGED CONTRACT (skill trees, package 2a): a live scheduled boss kill
+	# CHANGED CONTRACT (skill trees): a live scheduled boss kill
 	# still records the verified boss victory, but NO Ultimate is gifted any
 	# more; both options are bought in the character's skill tree.
 	var run: ProgressRun = gp.begin_run({"character_id": &"gunslinger", "mode": &"endless", "starting_map_id": &"desert_dunes",

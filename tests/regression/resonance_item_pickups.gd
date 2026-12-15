@@ -79,7 +79,7 @@ const WALKER := "res://data/enemies/walker.tres"
 const OASIS_RULES := "res://data/run/standard_oasis_reward_rules.tres"
 const PERSISTED := ["user://input_settings.cfg", "user://locale_settings.cfg", "user://audio_settings.cfg",
 	"user://profiles/local/profile.json"]
-# Step 7 (reports/Changed-Contracts-DE.md, "Oasenkatalog"): mend_wounds is part
+# Oasis catalogue (player health and damage, docs/ARCHITECTURE.md "Medkits"): mend_wounds is part
 # of the pool now; listed so a test-only pool zeroes it like every other id.
 const OASIS_IDS: Array[StringName] = [&"drink", &"supplies", &"fresh_insight", &"resonant_water",
 	&"cleansing_spring", &"offering", &"swift_sands", &"suns_fury", &"desert_hunter", &"steady_pulse",
@@ -700,7 +700,7 @@ func _test_rescue_and_reward() -> void:
 func _test_eligibility_loss() -> void:
 	var arena: Node = await new_arena()
 	var state: RunState = arena.run_state
-	# CHANGED CONTRACT (package 2b): the run Cistern slot is retired; this
+	# CHANGED CONTRACT (shared progression): the run Cistern slot is retired; this
 	# fixture gives THIS run's private sanitized rules copy a 2-slot pouch
 	# (never the shared resource; the shared pouch node is bound at run start).
 	state.rules.cure_capacity = 2
@@ -735,7 +735,7 @@ func _test_arrival_revalidation() -> void:
 	# fly again and be stored (it is never stuck).
 	var arena: Node = await new_arena()
 	var state: RunState = arena.run_state
-	# CHANGED CONTRACT (package 2b): explicit 2-slot fixture (see above).
+	# CHANGED CONTRACT (shared progression): explicit 2-slot fixture (see above).
 	state.rules.cure_capacity = 2
 	var a := cure_at(arena, Vector3(3.0, 0.0, 0.0))
 	var b := cure_at(arena, Vector3(-3.0, 0.0, 0.0))

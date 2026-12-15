@@ -1,8 +1,8 @@
 extends Resource
 
 # ---------------------------------------------------------------------------
-# FlankRole: the tuning of the CISTERN SCARAB FLANKER role (Step 10 addition
-# "Cistern Scarab flanker", docs/ARCHITECTURE.md). A data module referenced by
+# FlankRole: the tuning of the CISTERN SCARAB FLANKER role (charge tracking,
+# docs/ARCHITECTURE.md "Charge tracking"). A data module referenced by
 # EnemyDefinition.flank_role (shipped ONLY in data/enemies/scarab.tres) and
 # read ONLY by scripts/enemies/scarab_enemy.gd when the Cistern trial binds the
 # role through its explicit spawn context (CisternChallenge -> the
@@ -11,10 +11,10 @@ extends Resource
 # chase. Preloaded by path (never a global class). Read-only; the role works
 # on sanitized() copies.
 #
-# ACCEPTED DESIGN (user approved; the numbers below the speed are the
-# addendum's routine engineering starting values)
-#   approach_speed            5.6 m/s effective authored approach speed (was
-#                             4.8). Run / field slows still multiply it
+# ACCEPTED DESIGN (user approved; the numbers below the speed are
+# routine engineering starting values)
+#   approach_speed            5.6 m/s effective authored approach speed (bare
+#                             Scarabs: 4.8). Run / field slows still multiply it
 #                             (Enemy.pursuit_factor). The bite lunge is NOT
 #                             scaled (MeleeAttack keeps 0.7 m / 0.16 s).
 #   heading_*                 the SHARED run-owned player MOVEMENT heading
@@ -30,9 +30,9 @@ extends Resource
 #                             it closes DIRECTLY into bite range (never parks).
 #   side_hold_seconds         a chosen side is kept at least this many ACTIVE
 #                             seconds (both for the coordinated choice below
-#                             and for the old heading-turn re-decision).
+#                             and for the heading-turn re-decision).
 #   occupancy_* / imbalance_threshold / side_reevaluate_seconds
-#                             SIDE COORDINATION (user-authorized Spread05
+#                             SIDE COORDINATION (user-authorized
 #                             extension, FlankHeading "SIDE COORDINATION"):
 #                             a live role-bound Scarab within
 #                             occupancy_radius (8 m) of the player and at

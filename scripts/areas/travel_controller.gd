@@ -234,7 +234,7 @@ func _run_fade(target_alpha: float, then: Callable) -> void:
 
 
 func perform_swap(target_id: StringName) -> bool:
-	# Step 3. Returns true when the player is now in target_id.
+	# SEQUENCE step 3 (swap, see the header). Returns true when the player is now in target_id.
 	var target := areas.get_definition(target_id)
 	var visual: Node3D = areas.instantiate_visual(target) if target != null else null
 	if visual == null:

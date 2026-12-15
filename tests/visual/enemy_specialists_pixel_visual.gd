@@ -1,7 +1,7 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# ENEMY SPECIALISTS PIXEL visual fixture (Paket E1): captures of the REAL
+# ENEMY SPECIALISTS PIXEL visual fixture (specialist pixel-art pass): captures of the REAL
 # arena, camera, render pipeline and REAL spawned Jackals, Carrion Vultures and
 # Burrowing Scorpions in their real phases. No mock art. The tree is PAUSED
 # for every still; time advances only through production clocks:

@@ -1,7 +1,7 @@
 extends RefCounted
 
 # ---------------------------------------------------------------------------
-# PursuerFixture: the shared, documented STAGING of the Paket E4 suites
+# PursuerFixture: the shared, documented STAGING of the Pursuer pixel suites
 # (tests/regression/pursuer_pixel.gd, tests/audio/pursuer_pixel_audio.gd,
 # tests/visual/pursuer_pixel_visual.gd). Tests only, never referenced by
 # production code.

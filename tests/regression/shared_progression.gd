@@ -1,22 +1,22 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# SHARED PROGRESSION (package 2b, docs/SHARED_PROGRESSION.md): pure catalog,
+# SHARED PROGRESSION (docs/ARCHITECTURE.md "Shared progression"): pure catalog,
 # rules, profile section, codec, one-time migration, store and service
 # contracts plus the frozen run-build / RunState / InsightState / chest
-# ledger seams, without gameplay scenes. Headless. Worker-written; the
-# coordinator imports and executes it.
+# ledger seams, without gameplay scenes. Headless; import the project in the
+# editor first.
 #
 #   catalog    five stable ids, costs 4/8, 6, 3/5/7, 4 (37) and Passive
-#              Slots 6/10 (16; purchasable since package 3a: 53 in total,
+#              Slots 6/10 (16; purchasable with passive loadouts: 53 in total,
 #              nothing planned), totals 1/2/3 Cures, 0/1 packed Cure,
-#              Insight 0..3, 0/3 rerolls, 1/2/3 passive slots; 2a trees
+#              Insight 0..3, 0/3 rerolls, 1/2/3 passive slots; character trees
 #              still 32 each; EN/DE/PL carry every source message
 #   purchase   one owner for all three characters, mixed payers per rank,
 #              exact paid ledger with payer; refusals (unknown / malformed /
 #              foreign / planned / maxed / insufficient / over-max) change
 #              NOTHING (byte-identical encode); Coins, earned totals, units
-#              and the 2a trees unchanged
+#              and the per-character trees unchanged
 #   respec     separate free full shared respec: refunds go to the ORIGINAL
 #              payers from the ledger (not today's price, not the shown
 #              character), retained floors stay and refund 0, unknown ids
@@ -28,8 +28,8 @@ extends SceneTree
 #              first, unknown ids preserved
 #   migration  schema 1 / 2 / 3 -> 4: universal rerolls retained, Cistern
 #              counter -> pouch rank 1 only, the exact Saint id -> Insight 3,
-#              false evidence grants nothing, 2a trees / wallets / receipt /
-#              3b Coins / a full 256-id unlock map preserved, deterministic,
+#              false evidence grants nothing, per-character trees / wallets /
+#              receipt / 3 billion Coins / a full 256-id unlock map preserved, deterministic,
 #              never re-run on schema 4, fresh schema 4 gets nothing
 #   store      schema-3 primary loads migrated without writing, saves 4; a
 #              newer shared section in PRIMARY / TEMP / BACKUP is read-only;
@@ -39,7 +39,7 @@ extends SceneTree
 #              save, views, frozen capture, the Cistern chest claim (verified
 #              clear + identity, once, tainted refused, fixed amounts,
 #              telemetry saturation does not block, watermarks untouched)
-#   build      SkillTreeBuild shared block sanitization and 2a bit-exactness;
+#   build      SkillTreeBuild shared block sanitization and per-character tree bit-exactness;
 #              RunState pouch/packed-Cure binding and snapshot policy;
 #              InsightState permanent binding; chest ledger trial claims
 #
@@ -198,7 +198,7 @@ func _as_schema(profile: ProfileData, schema: int) -> String:
 	# The profile exactly as an OLDER build wrote it (sections it lacked
 	# removed, root schema lowered).
 	var data: Dictionary = JSON.parse_string(ProfileCodec.encode(profile))
-	# Package 3a: no pre-5 build wrote the passive loadout section.
+	# Passive loadouts: no pre-5 build wrote the passive loadout section.
 	data.erase("passive_loadouts")
 	data.erase("shared_progression")
 	if schema < 3:
@@ -273,7 +273,7 @@ func _v1_text(counters: Dictionary, sets: Dictionary = {}, unlocks: Dictionary =
 
 
 func _consistent(profile: ProfileData, character_id: StringName, earned: int) -> bool:
-	# All-before or all-after: spendable + 2a tree ledger + shared ledger of
+	# All-before or all-after: spendable + per-character tree ledger + shared ledger of
 	# this payer == what the character earned.
 	return profile != null and profile.economy.points(character_id) + TreeRules.spent_points(profile, character_id) \
 		+ SharedRules.spent_by(profile, character_id) == earned
@@ -295,7 +295,7 @@ func _test_catalog() -> void:
 		START: [[6], [0, 1], false],
 		INSIGHT: [[3, 5, 7], [0, 1, 2, 3], false],
 		REROLLS: [[4], [0, 3], false],
-		# CHANGED CONTRACT (package 3a): Passive Slots is purchasable now.
+		# CHANGED CONTRACT (passive loadouts): Passive Slots is purchasable now.
 		PASSIVE: [[6, 10], [1, 2, 3], false],
 	}
 	for id: StringName in expected:
@@ -382,7 +382,7 @@ func _test_purchase() -> void:
 		var result := SharedRules.purchase(profile, StringName(refusal[1]), StringName(refusal[0]))
 		check(not bool(result.ok) and StringName(result.reason) == StringName(refusal[2]) and ProfileCodec.encode(profile) == text,
 			"refused with %s, nothing changed: %s" % [refusal[2], refusal[3]])
-	# CHANGED CONTRACT (package 3a): Passive Slots II (6) then III (10);
+	# CHANGED CONTRACT (passive loadouts): Passive Slots II (6) then III (10);
 	# III needs II (the previous rank of the same node); different payers.
 	var slots := _rich({GUN: 6, REAPER: 10})
 	check(SharedRules.passive_slot_capacity(slots) == 1, "one free passive slot before any purchase")
@@ -417,7 +417,7 @@ func _test_purchase() -> void:
 	var bounded_text := ProfileCodec.encode(bounded)
 	check(SharedRules.purchase(bounded, GUN, CAPACITY).reason == SharedRules.REASON_INVALID_STATE
 		and ProfileCodec.encode(bounded) == bounded_text, "a full node map refuses without a debit")
-	# The 2a trees keep working beside the shared section.
+	# The per-character trees keep working beside the shared section.
 	var tree := TreeRules.purchase(profile, GUN, &"gunslinger.weapon_damage")
 	check(bool(tree.ok) and SharedRules.spent_by(profile, GUN) == 13 and profile.shared_progression.paid_ranks(CAPACITY) == 2,
 		"a 2a purchase is unaffected and leaves the shared ledger alone")
@@ -517,7 +517,7 @@ func _test_codec() -> void:
 	profile.shared_progression.retained["shared.future_floor"] = {"rank": 2, "provenance": Shared.RETAINED_CISTERN_CLEAR}
 	var text := ProfileCodec.encode(profile)
 	var parsed: Dictionary = JSON.parse_string(text)
-	# CHANGED CONTRACT (package 3a): the current writer is schema 5 (passive
+	# CHANGED CONTRACT (passive loadouts): the current writer is schema 5 (passive
 	# loadouts); the shared section itself is unchanged.
 	check(int(parsed.schema_version) == ProfileCodec.SCHEMA_VERSION and ProfileCodec.SCHEMA_VERSION == 5
 		and parsed.shared_progression is Dictionary and int(parsed.shared_progression.version) == Shared.VERSION,
@@ -594,7 +594,7 @@ func _test_migration() -> void:
 		var decoded := _decode(_as_schema(candidate, 3))
 		check(decoded != null and SharedRules.insight_rank(decoded) == 0 and SharedRules.cure_capacity(decoded) == 1,
 			"no shared right from %s" % label)
-	# 2a data of a schema-3 profile is retained exactly.
+	# Per-character tree data of a schema-3 profile is retained exactly.
 	var rich := _rich({GUN: 30, SCATTER: 12})
 	TreeRules.purchase(rich, GUN, &"gunslinger.weapon_damage")
 	TreeRules.purchase(rich, GUN, &"gunslinger.ultimate.sun_lance")
@@ -615,7 +615,7 @@ func _test_migration() -> void:
 		"schema 2: wallets exact and the recorded Ultimate retained by the 2a snapshot")
 	check(v2_result != null and SharedRules.insight_rank(v2_result) == 3 and SharedRules.rank_of(v2_result, REROLLS) == 1
 		and v2_result.shared_progression.migration == {"from_schema": 2}, "schema 2: then the shared floors (marker 2)")
-	# Schema 1 directly: the exact legacy economy once, 3b Coins, a full map.
+	# Schema 1 directly: the exact legacy economy once, 3 billion Coins, a full map.
 	var unlocks := {}
 	for index in range(ProfileData.MAX_RECORDS):
 		unlocks["legacy.unknown_%03d" % index] = index + 1
@@ -754,7 +754,7 @@ func _test_service() -> void:
 	check(int((reaper_view.nodes as Array)[0].rank) == 1 and int(reaper_view.points) == 20,
 		"the Reaper tab sees the SAME owned rank and pays with its own points")
 	check(int((reaper_view.wallets as Dictionary)[GUN]) == 16, "wallets of every payer are shown")
-	# CHANGED CONTRACT (package 3a): the public purchase sells Passive Slots;
+	# CHANGED CONTRACT (passive loadouts): the public purchase sells Passive Slots;
 	# a quoted purchase whose quote no longer matches is refused as "stale".
 	var slot_quote: Dictionary = gp.get_purchase_quote(&"shared", REAPER, PASSIVE)
 	check(bool(slot_quote.ok) and int(slot_quote.target_rank) == 1 and int(slot_quote.cost) == 6
@@ -892,7 +892,7 @@ func _test_build() -> void:
 			and int(frozen_effects.get(&"rerolls_per_run", -1)) == expected
 			and reroll_build.is_shared_neutral() == (expected == 0),
 			"shared rerolls_per_run %s (type %d) -> %d (exact 3 only, never clamped)" % [str(raw), typeof(raw), expected])
-	# 2a multipliers stay bit-exact with a full shared block.
+	# Per-character tree multipliers stay bit-exact with a full shared block.
 	var plain := _rich({GUN: 40})
 	TreeRules.purchase(plain, GUN, &"gunslinger.weapon_damage")
 	TreeRules.purchase(plain, GUN, &"gunslinger.walk_speed")
@@ -919,8 +919,8 @@ func _test_build() -> void:
 	state.register_hit()
 	check(state.cures == 0 and state.cures_used == 1, "the packed Cure is consumed normally")
 	var data := state.to_snapshot()
-	# SNAPSHOT CONTRACT (Changed-Contracts-DE.md, "Fix09"): old RunState snapshot
-	# version 7 -> new version 8 (Step 7 adds the player vitality "hp"/"max_hp").
+	# SNAPSHOT CONTRACT (player health): old RunState snapshot
+	# version 7 -> new version 8 (adds the player vitality "hp"/"max_hp").
 	# The frozen Cure policy ("meta_supplies".starting_granted == 1) is carried
 	# unchanged. Exact version, never ">=": a later bump must revisit this test.
 	# register_hit() is the legacy 0-HP infecting hit, so the vitality is full.

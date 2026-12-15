@@ -1,7 +1,7 @@
 extends RefCounted
 
 # ---------------------------------------------------------------------------
-# CharacterStatText: player-facing text of the four character stats (Step 8,
+# CharacterStatText: player-facing text of the four character stats (base stats,
 # docs/ARCHITECTURE.md "Character base stats") for the Character Selection
 # cards and the Skill Tree's stat preview. Pure and static; reads ONLY the
 # plain stat view of GameProgress.get_character_stat_view() (the same

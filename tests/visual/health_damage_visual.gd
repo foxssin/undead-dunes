@@ -1,13 +1,13 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# HEALTH DAMAGE VISUAL: Step 7 player health, HP damage, infection, healing
+# HEALTH DAMAGE VISUAL: player health, HP damage, infection, healing
 # and the physical bandage kit in a REAL composed arena with a REAL renderer
 # (the production HUD, CombatController judge, hazard field, kill pipeline and
-# MedkitDropController). NOT RUN by the author (no engine access); the
-# coordinator runs it on Forward+ AND Compatibility (one --out folder each).
+# MedkitDropController). Run it on Forward+ AND Compatibility
+# (one --out folder each).
 #
-#   mapping   per window size (1280x720, 640x480, 1920x1080; Task-DE section 6):
+#   mapping   per window size (1280x720, 640x480, 1920x1080):
 #             the window settled; the ONE
 #             viewport -> capture-image mapping (viewport_to_image) is
 #             calibrated by known-inside and known-outside camera probes and
@@ -250,7 +250,7 @@ func _on_hit(result: StringName, _source: Node3D) -> void:
 func position_stream(rng: RandomNumberGenerator, percent: int, hit: bool, luck: float = 0.0) -> bool:
 	# Deterministic: move a run stream to its next hit / miss of `percent` in
 	# 100 (a probe copy finds the state; ONE draw per roll as in production).
-	# CHANGED CONTRACT (Step 8): the roll is LuckRoll.roll with the run's
+	# CHANGED CONTRACT (character base stats): the roll is LuckRoll.roll with the run's
 	# bound Luck (the Gunslinger's +10 %: ONE randf); luck 0 = legacy draw.
 	var LuckRoll := load("res://scripts/characters/luck_roll.gd")
 	var probe := RandomNumberGenerator.new()

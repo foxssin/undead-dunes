@@ -2,7 +2,7 @@ extends RefCounted
 
 # ---------------------------------------------------------------------------
 # ProjectileKernel: the ONE shared, pure building block of every FLYING
-# projectile path (package 3c, docs/ARCHITECTURE.md "Projectile foundation").
+# projectile path (docs/ARCHITECTURE.md "Projectile foundation").
 # Preloaded (never a global class), static, no nodes, no autoloads, no state.
 #
 # USERS (inventory of every real flying projectile path)
@@ -364,7 +364,7 @@ static func earlier(a: float, b: float) -> bool:
 
 
 # ------------------------------------------------- physical sprite scale --
-# SHARED GEOMETRY CONTRACT (package 3c): a sprite that DRAWS a physical body
+# SHARED GEOMETRY CONTRACT (projectile foundation): a sprite that DRAWS a physical body
 # (a Scrap Guardian shield, a flying spit glob) is sized from the SAME radius
 # the physics uses. The texture's LARGER dimension (its whole drawn
 # silhouette INCLUDING the one-pixel dark contour; these textures carry no

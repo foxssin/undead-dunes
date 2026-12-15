@@ -1,7 +1,7 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# SENTINEL REVOLVERS VISUAL (package 3b, docs/PASSIVES.md): REAL rendered
+# SENTINEL REVOLVERS VISUAL (docs/ARCHITECTURE.md "Passives"): REAL rendered
 # captures of the equipped Sentinel Revolvers in the shipped arena for all
 # three characters: the base form and run ranks I-III (a shot in flight, the
 # rank III double shot), the combination with Warden Blades (Shared Passive

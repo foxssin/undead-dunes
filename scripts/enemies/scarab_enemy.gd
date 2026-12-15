@@ -21,8 +21,8 @@ extends "res://scripts/enemies/enemy.gd"
 # only an active detour replaces the weave's direction, at the same speed,
 # until the way is clear again. The weave clock never stops.
 #
-# CISTERN FLANKER ROLE (Step 10 addition, docs/ARCHITECTURE.md "Cistern Scarab
-# flanker"). OPT-IN through the explicit Cistern spawn context only: the
+# CISTERN FLANKER ROLE (charge tracking, docs/ARCHITECTURE.md "Charge tracking",
+# Cistern Scarab flanker). OPT-IN through the explicit Cistern spawn context only: the
 # CisternChallenge passes its run-owned FlankHeading through the SpawnDirector
 # "setup" hook (configure_cistern_role, BEFORE add_child) for every Scarab of
 # its waves and its post-clear pressure. Every other Scarab (surface, debug,
@@ -35,7 +35,7 @@ extends "res://scripts/enemies/enemy.gd"
 #             STABLE side outside bite range, then the rear point, then
 #             directly into bite range from the rear sector. The existing
 #             weave is kept subtle (FlankRole.weave_strength) on top.
-#   SIDE      SIDE COORDINATION (Spread05, FlankHeading header): in _ready
+#   SIDE      SIDE COORDINATION (FlankHeading header): in _ready
 #             (placed by the director, so the real bearing is known) the body
 #             registers ONCE with the shared context: already beside / behind
 #             the player within 8 m it keeps the side it stands on; otherwise

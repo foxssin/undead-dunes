@@ -2,7 +2,7 @@ extends Node3D
 
 # ---------------------------------------------------------------------------
 # ReaperPixelFx: the run-owned, bounded presentation of the Desert Reaper's
-# normal attacks and skills (Paket D). ONE instance per CombatController (its
+# normal attacks and skills (Reaper pixel effects). ONE instance per CombatController (its
 # child, like GunslingerPixelFx / ScattergunnerPixelFx, so the effect-root
 # clean-up of an area swap never frees it); Restart and Title free it with the
 # scene. Art: scripts/presentation/reaper_pixel_art.gd. Presentation only: it

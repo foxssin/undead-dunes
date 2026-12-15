@@ -1,7 +1,7 @@
 extends "res://scripts/combat/projectile_attack_3d.gd"
 
 # ---------------------------------------------------------------------------
-# SpitProjectile: ONE pooled Bloated poison spit (package 3c), a real
+# SpitProjectile: ONE pooled Bloated poison spit, a real
 # BALLISTIC LOB (user extension: "like bombs, arriving from above at a
 # slightly raised angle"). A real ProjectileAttack3D child: the parent's
 # step_flight() runs lifetime, motion pieces, reaction and commit; this script
@@ -34,19 +34,19 @@ extends "res://scripts/combat/projectile_attack_3d.gd"
 #                              lifetime guard (lob_time + one MAX_STEP, never
 #                              reached in a normal flight) -> expired
 # No homing: nothing here ever reads the player. current_player_attack()
-# (Step 7; can_infect() before) answers the player judge
+# (the player hit profile query) answers the player judge
 # (CombatController._try_contact_hit) ONLY while the pool is judging this
 # spit's physical player contact, and only ONCE per flight (see ONE-SHOT JUDGE
 # OFFER); a released / idle slot is never a source. No reference to the Bloated that fired it:
 # the frozen AttackContext keeps only its instance id (source_id).
-# ART PROFILE (package 4d): the owning pool sets art_profile BEFORE the slot
-# enters the tree. &"poison" (the default, the Bloated pool) draws exactly the
-# historical BloatedSpitArt glob; &"flesh" (the Walker flesh pool) draws the
+# ART PROFILE (Walker flesh throw): the owning pool sets art_profile BEFORE the slot
+# enters the tree. &"poison" (the default, the Bloated pool) draws the
+# BloatedSpitArt glob; &"flesh" (the Walker flesh pool) draws the
 # WalkerFleshArt meat chunk with the same ids, the same physical-size contract
 # (_fit_to_radius) and the same trail / shadow layout. The profile is
 # presentation only: motion, contacts and the judge never read it.
-# ONE-SHOT JUDGE OFFER (package 4d fix for configured pools; Fix10 extends
-# it to EVERY slot, the default poison slots included): the pool opens AT
+# ONE-SHOT JUDGE OFFER (EVERY slot, configured pools and the default
+# poison slots alike): the pool opens AT
 # MOST ONE offer per flight (open_judge_offer, bound to this flight's
 # generation) before it hands the contact to the judge, and
 # current_player_attack() CLAIMS that offer atomically on its first question
@@ -59,12 +59,12 @@ extends "res://scripts/combat/projectile_attack_3d.gd"
 # the offer just the same: one flight, one judgement. The rule never relies
 # on the global immunity, and a NEW flight (a new generation) gets its own
 # offer: a pooled slot is never disabled for good.
-# judge_once (set by a CONFIGURED pool before the slot enters the tree) now
+# judge_once (set by a CONFIGURED pool before the slot enters the tree)
 # only selects two configured-pool details: the legacy can_infect() also
 # claims the offer there, and deactivate() hides generation-bound. On the
 # default slots can_infect() is a read-only view that never claims.
-# Before Fix10 the default slots answered current_player_attack() whenever
-# `judging` was true, so a hit_accepted listener could take a second hit
+# Why every slot: answering current_player_attack() whenever `judging` is
+# true would let a hit_accepted listener take a second hit
 # (and a second infection penalty) from the same physical flight.
 # REVEAL REVALIDATION (launch): showing the node and each of its parts emits
 # visibility_changed synchronously; a listener may clear / close the pool or
@@ -99,7 +99,7 @@ var judging := false
 # See ONE-SHOT JUDGE OFFER (configured pools; false = a default poison slot).
 var judge_once := false
 # The generation that already received its one offer (0 = none yet) and
-# whether that offer is still unclaimed. Every slot uses both (Fix10).
+# whether that offer is still unclaimed. Every slot uses both.
 var _offered_generation: int = 0
 var _offer_open := false
 # Diagnostics (tests): offers opened / claimed and questions refused.
@@ -246,7 +246,7 @@ func deactivate() -> void:
 	judging = false
 	_offer_open = false
 	if judge_once:
-		# CONFIGURED SLOTS (package 4d fix02, release-hide reuse): hiding the
+		# CONFIGURED SLOTS (release-hide reuse guard): hiding the
 		# node or any part emits visibility_changed synchronously, and a hide
 		# listener may legally reserve + launch a NEWER flight into this very
 		# slot (it is free the moment `active` is false). The rest of this
@@ -255,7 +255,7 @@ func deactivate() -> void:
 		# part boundary (_hide_parts). Bounded: the node and three parts.
 		_hide_parts(generation)
 		return
-	# The default (poison) slots keep their historical unconditional hide.
+	# The default (poison) slots use a plain unconditional hide.
 	visible = false
 	if glob != null:
 		glob.visible = false
@@ -267,7 +267,7 @@ func open_judge_offer() -> bool:
 	# See ONE-SHOT JUDGE OFFER. The pool calls this right before it hands this
 	# flight's player contact to the judge. false = this flight already had
 	# its one offer (or is no live flight): the pool must not judge it again.
-	# GENERATION GATE (every slot since Fix10; before, configured only): the
+	# GENERATION GATE (every slot): the
 	# offer is bound to the flight, not to the slot. A second contact of the
 	# SAME generation (e.g. a judge callback that steps the default pool again
 	# while this ball is still active) is refused here, while the next launch
@@ -285,7 +285,7 @@ func open_judge_offer() -> bool:
 func can_infect() -> bool:
 	if not judge_once:
 		# DEFAULT (poison) slots: the legacy infection-only query is READ-ONLY
-		# (Fix10). It answers true only while this generation's offer is still
+		# (one judgement per flight). It answers true only while this generation's offer is still
 		# open and unclaimed, and it never claims it. So a caller that asks this
 		# legacy question first can never use up the offer that the real judge
 		# (current_player_attack) needs, and a flight whose offer was already
@@ -308,10 +308,10 @@ func can_infect() -> bool:
 
 
 func current_player_attack() -> AttackContext:
-	# PLAYER HIT JUDGE question (Step 7, CombatController._source_attack): the
+	# PLAYER HIT JUDGE question (player health, CombatController._source_attack): the
 	# ball's frozen profile while the pool hands its contact to the judge, else
-	# null. The ONE-SHOT JUDGE OFFER rule for EVERY slot (Fix10: the default
-	# poison slots included; they used to answer whenever `judging` was true),
+	# null. The ONE-SHOT JUDGE OFFER rule for EVERY slot (the default
+	# poison slots included; never merely whenever `judging` is true),
 	# with the profile (affects_player: HP damage and / or infection) as the
 	# answer: a damaging non-infecting ball is a real hit.
 	# ONCE-PER-ATTACK GATE: an offer that is already claimed (or was never

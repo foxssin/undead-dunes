@@ -32,9 +32,9 @@ extends SceneTree
 #   source       the field owns no node/timer/Area3D/scan/RNG; movement_speed
 #                is written exactly by the clamped Enemy configure step and the
 #                ONE authorized clamped Cistern-role startup speed in
-#                Scarab._ready (Fix09), nowhere else; bosses never call
+#                Scarab._ready (Cistern Scarab role), nowhere else; bosses never call
 #                pursuit_speed
-#   scarab role  (Fix09) a real role-bound Scarab under the real field: the
+#   scarab role  a real role-bound Scarab under the real field: the
 #                authored 5.6 m/s over outside / inside / disabled cycles, 5.6
 #                x 0.7 only while the zone is eligible, never written by the
 #                slow; a default unbound Scarab stays 4.8
@@ -79,7 +79,7 @@ const SCORPION := "res://data/enemies/burrowing_scorpion.tres"
 const ABOMINATION := "res://data/enemies/dune_abomination.tres"
 const SAINT := "res://data/enemies/thirsting_saint.tres"
 const FIELD_SOURCE := "res://scripts/timed/obelisk_zone_field.gd"
-# Fix09 narrowed movement_speed write contract (see _test_source_architecture).
+# Narrowed movement_speed write contract (see _test_source_architecture).
 const ENEMY_SOURCE := "res://scripts/enemies/enemy.gd"
 const SCARAB_SOURCE := "res://scripts/enemies/scarab_enemy.gd"
 const FLANK_HEADING_SOURCE := "res://scripts/enemies/ai/flank_heading.gd"
@@ -87,7 +87,7 @@ const CONFIGURE_WRITE := "movement_speed = clampf(definition.movement_speed, 0.0
 const ROLE_STARTUP_WRITE := "movement_speed = clampf(float(flank_role.get(&\"approach_speed\")), 0.0, MAX_PURSUIT_SPEED)"
 # Any assignment / compound assignment (never ==) or a reflective set().
 const SPEED_WRITE_PATTERN := "(?<![A-Za-z0-9_])movement_speed\\s*[-+*/]?=(?!=)|set\\(\\s*&?\"movement_speed\""
-# Old 167 checks + 2 (the one write check split into 3) + 18 (Fix09 Scarab
+# 167 base checks + 2 (the write contract is checked as 3 writes) + 18 (Scarab
 # role runtime): a run that silently skips checks fails.
 const MIN_CHECKS := 187
 const PERSISTED := ["user://input_settings.cfg", "user://locale_settings.cfg", "user://audio_settings.cfg",
@@ -359,7 +359,7 @@ func add_enemy_definition(definition: EnemyDefinition, at: Vector3, zoned: bool 
 	# The SpawnDirector instancing contract (definition, player, modifiers,
 	# budgets and the field BEFORE add_child); protected so distance cleanup
 	# never removes a test actor; off screen so no attack starts by itself.
-	# Fix09: a non-null flank_context is the Cistern spawn context, applied
+	# Cistern Scarab role: a non-null flank_context is the Cistern spawn context, applied
 	# exactly like CisternChallenge's "setup" hook (configure_cistern_role,
 	# BEFORE add_child); every existing caller passes none.
 	var scene: PackedScene = definition.scene
@@ -639,7 +639,7 @@ func _test_source_architecture() -> void:
 	for token: String in ["Area3D", "Timer", "Node.new", "add_child", "get_children", "get_nodes_in_group", "get_tree",
 			"randf", "randi", "RandomNumberGenerator", "movement_speed", "velocity", "signal ", "connect("]:
 		check(not source.contains(token), "the zone field never uses %s (no node, scan, RNG or body write)" % token)
-	# Fix09 NARROWED CONTRACT (supersedes "ONE write in all enemy scripts"):
+	# NARROWED CONTRACT (supersedes "ONE write in all enemy scripts"):
 	# exactly the clamped configure step in Enemy plus exactly the authorized
 	# Cistern-role startup clamp in Scarab._ready; no other write anywhere
 	# under res://scripts/enemies (subfolders included); the slow never writes.
@@ -828,7 +828,7 @@ func _test_sandbox_composition() -> void:
 
 
 func _test_sandbox_scarab_role() -> void:
-	# Fix09: the authorized Cistern-role startup speed (Scarab._ready) under the
+	# Cistern Scarab role: the authorized Cistern-role startup speed (Scarab._ready) under the
 	# REAL field. A role-bound Scarab (the shipped definition's FlankRole, a
 	# real FlankHeading context, configure_cistern_role BEFORE add_child exactly
 	# like the Cistern setup hook, the sandbox field bound) starts at its
@@ -1287,10 +1287,10 @@ func _test_arena_movement_and_menus() -> void:
 	await physics(4)
 	check(mover.global_position.is_equal_approx(frozen), "paused: no movement step at all")
 	mover.set_physics_process(false)
-	# CHANGED CONTRACT (package 4c): this used to expect a forced step behind
+	# CHANGED CONTRACT (enemy melee): this used to expect a forced step behind
 	# the pause menu to run the full 2.0 m/s chase ("unslowed"). The director's
 	# Walkers are now BOUND melee actors, and a bound melee actor takes NO
-	# voluntary step while the run is not PLAYING (docs/ENEMY_MELEE.md, NOT
+	# voluntary step while the run is not PLAYING (docs/ARCHITECTURE.md "Enemy melee", NOT
 	# LIVE). The old assertion is therefore split into the two invariants it
 	# really guarded: the circle grants no slow (factor exactly 1.0), AND the
 	# forced real _physics_process step of the bound Walker moves it at zero
@@ -1311,7 +1311,7 @@ func _test_arena_movement_and_menus() -> void:
 	arena.run_state.grant_bonus_level()
 	arena.check_level_up()
 	check(int(arena.flow_state) == FLOW_UPGRADE and not zone.is_active(), "an upgrade choice grants no slow")
-	# CHANGED CONTRACT (package 4c): same split as behind the pause menu (the
+	# CHANGED CONTRACT (enemy melee): same split as behind the pause menu (the
 	# upgrade choice is not PLAYING either): no slow factor, and the forced step
 	# of the bound melee Walker has zero voluntary speed instead of 2.0 m/s.
 	check(is_equal_approx(zone.pursuit_factor_at(outside[0].global_position), 1.0),

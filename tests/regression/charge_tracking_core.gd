@@ -1,7 +1,7 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# CHARGE TRACKING CORE (Step 10, docs/ARCHITECTURE.md "Charge tracking"): the
+# CHARGE TRACKING CORE (docs/ARCHITECTURE.md "Charge tracking"): the
 # pure models and static rules, without an arena. Headless.
 #
 #   defaults   every new data field is DISABLED / zero by default (ChargeAttack,
@@ -28,25 +28,25 @@ extends SceneTree
 #              the segment helpers
 #   ledger     ChargeImpacts: a repeated begin() of the SAME attack keeps the
 #              ledger, a NEW (later) attack clears it, close() refuses
-#              everything; a retired id never reopens (Continuation01 F2);
-#              declared bounds cover the authored 240 live cap (F1); one
-#              step's rays = admissions = candidate slots (Fix02 SAME-STEP
+#              everything; a retired id never reopens (attack epochs);
+#              declared bounds cover the authored 240 live cap; one
+#              step's rays = admissions = candidate slots (SAME-STEP
 #              COVERAGE); no pending queue, the retired drain pays nothing
 #   gates      the frozen charge provenance: enemy-owned source and
 #              instigator, PUSH on enemies, DAMAGE only when the charge deals
-#              enemy damage, never self, never player credit; Step 9 routes
+#              enemy damage, never self, never player credit; enemy-interaction reward routes
 #              ASSIST / NONE only
 #   fan        ChargeFanView's CPU mirror CONTAINS every endpoint and sample of
 #              randomly steered tracked paths (Jackal / bosses), rejects points
 #              outside the reachable area; the Scarab warning superset
 #              (reach + lunge, arc + 2 x turn) contains every sector the
 #              tracked lunge can bite from (MeleeArc)
-#   retirement ChargeImpacts ATTACK EPOCHS (Continuation01 F2): invalid ids
+#   retirement ChargeImpacts ATTACK EPOCHS: invalid ids
 #              refused; begin/close/begin(same) stays closed; an older id
 #              never replaces a newer running ledger; a second retired epoch
 #              stays closed; later genuine epochs open fresh (positive
 #              controls); drain / sweep of a closed attack refused
-#   escalation Step 10 Phase 2 tuning: shipped escalated tracking 50 % /
+#   escalation escalated Phase 2 tuning: shipped escalated tracking 50 % /
 #              60 deg/s / 30 deg and slam orbit 30 deg/s / 1.5 s (45 deg),
 #              script defaults disabled, sanitizing, the derived largest turn
 #              (30 vs the normal 18), shared charge / pulse data untouched
@@ -55,7 +55,7 @@ extends SceneTree
 #              120 Hz step sums), swept-arc contact positives vs the old
 #              static footprint and a one-step tunnelling negative, closest
 #              point, registry, OrbitSweepView cover superset / outside cell;
-#              Fix08 MISSING-REQUEST RETIREMENT (+13, minimum 14 -> 27): six
+#              MISSING-REQUEST RETIREMENT (13 of the 27 minimum checks): six
 #              refused requests block until retired, retire_missing() retires
 #              exactly them (requested kept, nothing registered), idempotent,
 #              frozen values kept; partial admission retires only the missing
@@ -68,7 +68,7 @@ extends SceneTree
 #              invalid input, the tie-break +1 / -1 alternation, the route
 #              modes and the lateral waypoint outside bite range on the
 #              chosen side
-#   coordination (Spread05, user-authorized) FlankHeading SIDE
+#   coordination (Scarab side coordination, user-authorized) FlankHeading SIDE
 #              COORDINATION as a pure model, fed through the ONE actor
 #              interface it reads (flank_sample) by a plain test double:
 #              starting thresholds / sanitizing; an actual side / rear
@@ -91,7 +91,7 @@ extends SceneTree
 # failure or incomplete section.
 # Run: <godot_console.exe> --headless --path . --audio-driver Dummy \
 #        --script res://tests/regression/charge_tracking_core.gd
-# Author: NOT RUN (written without an engine; the coordinator runs it).
+#
 # ---------------------------------------------------------------------------
 
 const TRACKING_PATH := "res://scripts/enemies/ai/charge_tracking.gd"
@@ -613,8 +613,8 @@ func _test_ledger() -> void:
 	impacts.call(&"close")
 	var refused: Array = impacts.call(&"sweep_enemies", null, null, Vector3.ZERO, Vector3.ONE, 0.5)
 	check(refused.is_empty() and int(impacts.get(&"closed_refusals")) == 1, "a closed attack admits nothing (no stale step)")
-	# CHANGED CONTRACT (Continuation01 F2, documented in Changed-Contracts-DE):
-	# the initial candidate reopened a retired id here; a retired epoch now
+	# CHANGED CONTRACT (attack epochs, stale / reentrant begin() safety):
+	# an earlier design reopened a retired id here; a retired epoch now
 	# stays closed and only a LATER id opens a new attack.
 	impacts.call(&"begin", 11)
 	check(not bool(impacts.get(&"open")) and int(impacts.get(&"stale_begins")) == 1 and int(impacts.call(&"ledger_size")) == 2,
@@ -628,7 +628,7 @@ func _test_ledger() -> void:
 		"a NEW attack id starts a fresh ledger")
 	var empty_space: Array = impacts.call(&"sweep_enemies", null, null, Vector3.ZERO, Vector3.ONE, 0.5)
 	check(empty_space.is_empty(), "no physics space / owner: nothing selected, nothing recorded")
-	# CHANGED BOUNDS (Continuation01 F1, Fix02 F1): the ledger and one step's
+	# CHANGED BOUNDS (240 live cap, same-step coverage): the ledger and one step's
 	# candidate slots cover the authored 240 live cap; SAME-STEP COVERAGE: one
 	# step's ray and admission budgets equal its candidate slots (one ray per
 	# candidate), so every candidate is judged in the step that swept it.
@@ -771,7 +771,7 @@ func _test_fan() -> void:
 # ---------------------------------------------------------- retirement --
 
 func _test_retirement() -> void:
-	# Continuation01 F2: ChargeImpacts ATTACK EPOCHS (positive AND negative).
+	# ChargeImpacts ATTACK EPOCHS (positive AND negative).
 	var model: RefCounted = Impacts.new()
 	check(not bool(model.call(&"begin", 0)) and not bool(model.call(&"begin", -3)) and not bool(model.get(&"open"))
 		and int(model.get(&"invalid_begins")) == 2, "non-positive attack ids are refused (nothing opens)")
@@ -800,7 +800,7 @@ func _test_retirement() -> void:
 		and int(model.call(&"ledger_size")) == 0, "POSITIVE: a later genuine charge still works after retirements")
 	check(int(model.get(&"epoch_high")) == 13 and int(model.get(&"stale_begins")) == 3 and int(model.get(&"attacks_begun")) == 3,
 		"epoch mark 13; three stale begins refused; three genuine attacks begun")
-	# The coordinator's black-box sequence, end to end on a fresh helper.
+	# The independent black-box sequence, end to end on a fresh helper.
 	var control: RefCounted = Impacts.new()
 	control.call(&"begin", 11)
 	control.call(&"close")
@@ -972,7 +972,7 @@ func _test_orbit() -> void:
 	_test_orbit_missing()
 
 
-# Fix08 test double of ONE orbit column: exactly what HazardOrbit reads from a
+# Missing-request retirement test double of ONE orbit column: exactly what HazardOrbit reads from a
 # registered column (`evicted`, is_live(), tree / deletion state). A real
 # Node3D in the tree; no physics, no hazard behaviour.
 class FakeOrbitColumn extends Node3D:
@@ -984,9 +984,9 @@ class FakeOrbitColumn extends Node3D:
 
 
 func _test_orbit_missing() -> void:
-	# Fix08 MISSING-REQUEST RETIREMENT (pure, part of the `orbit` section; the
-	# frozen independent request-recovery control found a boss that could
-	# never attack again after its orbit requests were refused).
+	# MISSING-REQUEST RETIREMENT (pure, part of the `orbit` section; guards
+	# against a boss that could never attack again after its orbit requests
+	# were refused).
 	var at := Vector3(4.0, 0.0, 1.0)
 	var lost: RefCounted = Orbit.call(&"make", at, 5.5, 1.0, 30.0, 1.5, 6, 21, 77)
 	for index in range(6):
@@ -1225,7 +1225,7 @@ func coordination_passes(model: RefCounted, count: int, dt: float = 1.0 / 60.0) 
 
 
 func rear_point(side_value: float, index: int) -> Vector3:
-	# The frozen independent Spread05 layout: beside / behind the player within
+	# The frozen independent side-coordination layout: beside / behind the player within
 	# 8 m on the given side (+1 = -X, -1 = +X with the -Z heading).
 	return Vector3(-side_value * (2.5 + float(index % 2)), 0.0, 3.0 + float(index % 4) * 0.8)
 

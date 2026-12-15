@@ -29,7 +29,7 @@ extends RefCounted
 #   A run may SELECT at most MAX_SELECTED_SKILLS (5) distinct BUILD SKILLS:
 #   every finite card (max_rank > 0, not requires_exhausted_pool), including
 #   Sand Step; NOT the Insight card (Dune Sight is the separate exploration
-#   rank since the Insight Rework, see INSIGHT CARD). The selected skills are the build skills with
+#   rank, see INSIGHT CARD). The selected skills are the build skills with
 #   rank > 0 (get_selected_skills(), in first-selection order). Further ranks
 #   of a selected skill never take another slot. Uncapped DUNE MASTERY is the
 #   separate endless reward: never a build skill, never in the slot counter.
@@ -78,7 +78,7 @@ extends RefCounted
 #   alternative scan and the controller's validation use the same context,
 #   so no path can bypass the provenance rule.
 #
-# INSIGHT CARD (Insight Rework; stable id dune_sight, stat insight_rank)
+# INSIGHT CARD (legacy card; stable id dune_sight, stat insight_rank)
 #   Not a build skill: it never takes one of the five slots, never counts in
 #   get_selected_count(), never blocks or delays "build complete"/Mastery and
 #   is never eligible through check_rank_up()/apply() ("source_required"):
@@ -117,7 +117,7 @@ extends RefCounted
 #   outside the previous offer. Earlier offers may recur later; nothing is
 #   banished.
 #
-# PASSIVE CARDS (package 3a, docs/PASSIVES.md)
+# PASSIVE CARDS (docs/ARCHITECTURE.md "Passives")
 #   A card with UpgradeDefinition.passive_id improves an EQUIPPED passive
 #   (Warden Blades ranks I-III) instead of weapon stats. bind_passives(ids)
 #   is called ONCE by the Arena with the run's frozen loadout and appends
@@ -188,7 +188,7 @@ var excluded_stats := PackedStringArray()
 # from it once. Attack payloads already in flight keep their snapshot.
 const MAX_BLESSING_DAMAGE_MULTIPLIER := 1.5
 var blessing_damage_multiplier: float = 1.0
-# PERMANENT SKILL TREE DAMAGE (package 2a, docs/SKILL_TREES.md): the run's
+# PERMANENT SKILL TREE DAMAGE (docs/ARCHITECTURE.md "Skill trees"): the run's
 # FROZEN total from its SkillTreeBuild, set ONCE at run start by the Arena
 # through Player.apply_meta_build (1.0 = neutral, the default for standalone
 # players and test actors). It is folded into WeaponStats.build's damage_mult
@@ -547,7 +547,7 @@ func _rank_has_effect(id: StringName) -> bool:
 	if is_passive_card(definition):
 		return has_passive(definition.passive_id) and (definition.is_uncapped() or get_rank(id) < definition.max_rank)
 	# The projectile chain preserves the first legacy point of base damage
-	# (AttackPayload.CHAIN_DAMAGE_FLOOR: 100 in the Step 7 unit, see
+	# (AttackPayload.CHAIN_DAMAGE_FLOOR: 100 in the x100 health unit, see
 	# scripts/combat/health_scale.gd). Thus a retention-only rank cannot help a
 	# weapon still dealing <= that floor: both 50% and 70% retention leave the
 	# same protected amount unchanged.

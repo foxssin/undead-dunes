@@ -1,18 +1,18 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# ENEMY MELEE CORE (package 4c): the shared melee building blocks as pure
-# models, the shipped data, the cached art, source contracts and the legacy
-# fallback of a never-bound / closed actor in a bare sandbox. Headless.
-# Worker-written WITHOUT an engine (no run claimed); the coordinator imports
-# and executes it.
+# ENEMY MELEE CORE (docs/ARCHITECTURE.md "Enemy melee"): the shared melee
+# building blocks as pure models, the shipped data, the cached art, source
+# contracts and the legacy fallback of a never-bound / closed actor in a bare
+# sandbox. Headless; import the project in the editor first.
+#
 #
 #   data       MeleeAttack sanitizing (defaults, NaN / INF, windows sorted,
 #              clipped, at most two, empty -> one), start_distance bounds
 #              (never below touching + slack, never above reach + radius), the
 #              four shipped profiles (exact start tuning, explicit infects =
 #              true), every other enemy without a module, private copies
-#   phase      AttackPhase: the 4b READY / WINDUP / COOLDOWN contract unchanged
+#   phase      AttackPhase: the base READY / WINDUP / COOLDOWN contract unchanged
 #              (constants, one fire event, finish / abort / prime) AND the
 #              STRIKE EXTENSION: begin_active only on a claimed windup, the
 #              [0, 0] span, one span per advance, the lazy last span, exact
@@ -48,7 +48,7 @@ extends SceneTree
 #
 # Production Node scripts are LOADED at runtime (never preloaded by this
 # SceneTree main script): enemy.gd references autoloads (GameAudio), so
-# NodeTestFixtures load only after the autoloads registered (4a lesson). The
+# NodeTestFixtures load only after the autoloads registered (else compile fails). The
 # pure models have no autoload reference and are preloaded.
 # Summary: "ENEMY MELEE CORE checks=N failures=M sections=K/7"; exit 1 on any
 # failure.
@@ -182,12 +182,12 @@ func _test_data() -> void:
 	var floor_start := float(huge.call("start_distance", 0.7, 0.45))
 	check(near(floor_start, 0.95) or floor_start >= 0.7 + 0.45, "a start never closer than touching (or the reach limit)")
 	check(floor_start <= 0.5 + 0.45 + EPS, "a start never beyond the real reach + radius")
-	# STEP 7 CHANGED CONTRACT (reports/Changed-Contracts-DE.md, "Angriffsprofile"):
+	# CHANGED CONTRACT (explicit hostile attack profiles):
 	# OLD every shipped profile said infects = true; NEW the user-approved
 	# profiles (row[8] hp_damage, row[9] infects): Walker 15 + infects, Runner
 	# 12 + infects (one accepted hit per double claw), Tank 30 + infects,
 	# Scarab bite 10 WITHOUT infection. Timeline / geometry columns unchanged.
-	# STEP 10 CHANGED CONTRACT (reports/Changed-Contracts-DE.md, Scarab lunge):
+	# CHANGED CONTRACT (charge tracking, Scarab lunge):
 	# OLD Scarab active 0.10 s, NEW 0.16 s (the approved 0.7 m / 0.16 s lunge
 	# lives inside the strike; still ONE window, now 0.06..0.16 s = the final
 	# 0.10 s). Windup 0.35, recovery 0.40, cooldown, reach, arc, window count
@@ -228,7 +228,7 @@ func _test_data() -> void:
 func _test_phase() -> void:
 	check(AttackPhase.READY == 0 and AttackPhase.WINDUP == 1 and AttackPhase.COOLDOWN == 2
 		and AttackPhase.ACTIVE == 3 and AttackPhase.RECOVERY == 4, "phase constants (4b values unchanged)")
-	# 4b contract for an owner that never strikes (the spit).
+	# Base (strike-free) contract for an owner that never strikes (the spit).
 	var spit := AttackPhase.new()
 	spit.configure(0.9, 7.0, 0.5)
 	check(spit.try_start() and not spit.begin_active() and spit.phase == AttackPhase.WINDUP,
@@ -489,7 +489,7 @@ func _code_lines(text: String, statement: String) -> int:
 
 
 func _code_only(text: String) -> String:
-	# Fix09: the EXECUTABLE code of a script for token scans. Every comment
+	# Comment-free token scans: the EXECUTABLE code of a script for token scans. Every comment
 	# (whole-line or trailing, a '#' outside a string literal) and every blank
 	# line is dropped, so documentation that merely MENTIONS a banned call
 	# (melee_attack.gd: "like any move_and_slide") neither fails nor satisfies
@@ -528,7 +528,7 @@ func _test_sources() -> void:
 		"the attack clock advances at most once per physics frame")
 	for path: String in ["res://scripts/enemies/ai/melee_combo.gd", "res://scripts/enemies/ai/attack_phase.gd",
 			"res://scripts/presentation/enemy_melee_art.gd", "res://scripts/definitions/melee_attack.gd"]:
-		# Fix09: executable code only (comments / blank lines stripped); the
+		# Executable code only (comments / blank lines stripped); the
 		# banned tokens are unchanged. The file must really have code, so an
 		# unreadable / empty file never passes as "pure".
 		var text := _code_only(FileAccess.get_file_as_string(path))
@@ -542,13 +542,13 @@ func _test_sources() -> void:
 	var combat := FileAccess.get_file_as_string("res://scripts/combat/combat_controller.gd")
 	check(combat.contains("func judge_melee_hit") and combat.contains("return _try_contact_hit(source, attack)"),
 		"melee candidates reach the ONE existing judge")
-	# STEP 7 CHANGED CONTRACT (reports/Changed-Contracts-DE.md, "Koerperkontakt"
-	# / "Spielerurteil"): the judge no longer asks infects_on_contact(); every
+	# CHANGED CONTRACT (body contact never hurts / the ONE player judge):
+	# the judge no longer asks infects_on_contact(); every
 	# non-melee source must answer current_player_attack() with an explicit
 	# frozen profile, and the ONE model decision is RunState.apply_player_hit.
 	check(combat.contains("current_player_attack") and combat.contains("\"begin_melee_judgement\", attack"),
 		"the judge gates body contacts by the explicit live attack and opens the melee offer through the source's live gate")
-	# QA F2: the ledger is marked inside the judge, right after the model
+	# Atomic acceptance: the ledger is marked inside the judge, right after the model
 	# accepted and BEFORE the feedback / hit_accepted callbacks (the real
 	# callback regression lives in enemy_melee_gameplay.gd, section runner).
 	var judge_text := combat.substr(combat.find("func _try_contact_hit"))
@@ -629,7 +629,7 @@ func _test_fallback() -> void:
 	await physics_frame
 	await physics_frame
 	# 1. Never bound: the exact old chase, no attack.
-	# STEP 7 CHANGED CONTRACT (reports/Changed-Contracts-DE.md, "Koerperkontakt"):
+	# CHANGED CONTRACT (body contact never hurts):
 	# OLD a never-bound actor kept the legacy contact infection; NEW no enemy
 	# body ever harms (no live attack, infects_on_contact() false).
 	var legacy := spawn_bare(Vector3(4.0, 0.0, 0.0), null)
@@ -667,7 +667,7 @@ func _test_fallback() -> void:
 	check(int(bound.call("_melee_service_state")) == 3, "a freed service is CLOSED, never 'none'")
 	check(bool(bound.call("uses_melee_attacks")) and not bool(bound.call("infects_on_contact")),
 		"closed: still no contact infection (no fallback)")
-	# CHANGED (QA F1): a bound actor whose service is FROZEN or CLOSED takes no
+	# CHANGED (non-live motion): a bound actor whose service is FROZEN or CLOSED takes no
 	# voluntary action at all; the old "chase continues" decision is gone.
 	var drift := flat_gap(bound.global_position, frozen_spot)
 	check(drift < 0.02, "frozen, then freed: no voluntary chase (drift %.3f m)" % drift)
@@ -691,14 +691,14 @@ func _test_fallback() -> void:
 	bound.queue_free()
 	await physics_frame
 	# 4. A REAL live service (RunFlow PLAYING) made non-live three ways, with
-	# real Runners / Walkers far, idle-near and committed (QA F1).
+	# real Runners / Walkers far, idle-near and committed.
 	for mode: String in ["closed", "paused", "freed"]:
 		await _nonlive_far(mode)
 		await _nonlive_idle(mode)
 		await _nonlive_committed(mode)
 
 
-# -------------------------------------------- non-live motion (QA F1) --
+# ------------------------------------------------------ non-live motion --
 # Each case: a real EnemyMeleeService set up with a real RunFlow (PLAYING),
 # a real bound actor in the sandbox, a LIVE positive control, then the
 # service made non-live by close() ("closed"), RunFlow PAUSED WITHOUT a tree

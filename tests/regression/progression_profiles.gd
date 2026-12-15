@@ -552,8 +552,8 @@ func _test_shipped_catalog() -> void:
 	var original_ids: Array[StringName] = [&"first_run_completed", &"survival_victory", &"abomination_slain",
 		&"cistern_trial_cleared", &"thirsting_saint_defeated", &"survival_two_characters", &"survival_all_characters",
 		&"enemies_defeated_1000", &"runs_completed_10", &"endless_ten_minutes"]
-	# Gravebound Pursuer package appends "hunter_becomes_hunted" last.
-	# Survival15 package appends "survival15_victory" last (intentional change).
+	# The Gravebound Pursuer feature appends "hunter_becomes_hunted" last.
+	# Survive 15 Min appends "survival15_victory" last (intentional change).
 	var appended_ids: Array[StringName] = [&"carrion_vultures_defeated_25", &"burrowing_scorpions_defeated_25",
 		&"forgotten_shelter_found", &"forgotten_shelter_both_identities", &"hunter_becomes_hunted",
 		&"survival15_victory"]
@@ -574,7 +574,7 @@ func _test_shipped_catalog() -> void:
 		check(rule != null and rule.default_available, "%s has an explicit default-access rule" % character_id)
 		check(UnlockPolicy.is_available(shipped, fresh, UnlockDefinition.TargetKind.CHARACTER, character_id),
 			"%s is available on a fresh profile" % character_id)
-	# Gravebound Pursuer package (intentional): the Necropolis is registered as
+	# The Gravebound Pursuer feature (intentional): the Necropolis is registered as
 	# a LOCKED, NOT content-ready future world; the Desert Dunes stays the only
 	# playable (ready, default) starting world.
 	check(shipped.starting_maps.size() == 2 and shipped.starting_maps[0].id == &"desert_dunes"

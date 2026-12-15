@@ -1,10 +1,10 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# BLOATED RANGED visual fixture (package 4b): captures of the REAL arena,
+# BLOATED RANGED visual fixture (enemy AI core): captures of the REAL arena,
 # camera and render pipeline showing the distance-holding Bloated with its
-# EXISTING art (no new art, no new SFX). Worker-written WITHOUT an engine; the
-# coordinator executes it in both renderers.
+# EXISTING art (no new art, no new SFX). Run it in both renderers
+# (Forward+ and Compatibility).
 #   approach-*   a Bloated walking in from 7.5 m (belly turned to the player)
 #   hold-*       the same body holding at the band's outer edge, facing the
 #                player

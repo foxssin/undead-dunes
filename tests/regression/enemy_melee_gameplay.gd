@@ -1,12 +1,12 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# ENEMY MELEE GAMEPLAY (package 4c): the four migrated melee profiles in REAL
-# composed arenas (shipped arena scene, real director spawns bound through
-# CombatController.track_enemy, the real EnemyMeleeService, the ONE real
-# infection judge, real physics, the real player capsule). Headless.
-# Worker-written WITHOUT an engine (no run claimed); the coordinator imports
-# and executes it.
+# ENEMY MELEE GAMEPLAY (docs/ARCHITECTURE.md "Enemy melee"): the four migrated
+# melee profiles in REAL composed arenas (shipped arena scene, real director
+# spawns bound through CombatController.track_enemy, the real
+# EnemyMeleeService, the ONE real infection judge, real physics, the real
+# player capsule). Headless; import the project in the editor first.
+#
 #
 # The player is immune (1e6) and disarmed unless a section opens a judgement
 # on purpose. Accepted hits use a CARRIED Cure where possible (HIT_CURED: an
@@ -21,7 +21,7 @@ extends SceneTree
 #              recovery / cooldown lengths, zero voluntary velocity and
 #              KIND_NONE steering while committed, slot held only until the
 #              strike ends, warning parts (the strike accent for Walker /
-#              Runner / Tank; Spread05: NO accent for the Scarab, whose ground
+#              Runner / Tank; sector-only Scarab strike: NO accent for the Scarab, whose ground
 #              sector shows on every ACTIVE sample), one windup cue and one strike cue
 #              per window, the strike judged by the real judge (immune ->
 #              refused, nothing accepted), the next attack after the cooldown
@@ -29,11 +29,11 @@ extends SceneTree
 #              emptied on the strike step: STORED then HIT_CURED), protected /
 #              immune spans refused and consumed (never replayed when the
 #              protection ends), plain contact harmless (poll and
-#              judge_contact), an explicit infects = false strike refused before
-#              register_hit / cures / feedback
+#              judge_contact), a 0 HP infects = false NO-OP strike refused before
+#              register_hit / cures / feedback (damage-only profiles stay valid)
 #   runner     two windows, two strike cues, ONE accepted hit per combo even
 #              with the immunity cleared on purpose before the second claw;
-#              ATOMIC acceptance (QA F2): a hit_accepted listener that clears
+#              ATOMIC acceptance: a hit_accepted listener that clears
 #              the immunity and calls the PUBLIC judge with the live context is
 #              refused (one hit, one cure, no infection); a travel clear inside
 #              that callback cancels at once, stops the resolution pass (epoch)
@@ -42,24 +42,24 @@ extends SceneTree
 #              in between (one LOS ray, no hit), knockback during the warning
 #              (the body really moves, the aim stays fixed, the warning follows
 #              the REAL post-move body without an extra cue / clock / show);
-#              QA F7 with real bodies: another height (player on a 1.4 m
+#              candidate geometry with real bodies: another height (player on a 1.4 m
 #              plinth: never a candidate, no new start), zero distance /
 #              overlap (finite fallback aim, hits only from the real strike),
 #              target change (locked strike never a candidate for another
 #              target; positive control lands once)
 #   lifecycle  death during the windup and during the strike, a body QUEUED
-#              FOR DELETION (QA F3: alive control one hit, queued none, slot
+#              FOR DELETION (alive control one hit, queued none, slot
 #              and warning released), travel clear, the secured finale's
 #              combat call, RESULT close, a closed vs a never-bound service,
 #              leaving the tree, pause (no clock, no catch up), Restart;
-#              CANCELLATION TRANSACTION (QA F8, own arena): while a real
+#              CANCELLATION TRANSACTION (own arena): while a real
 #              clear_for_travel (flow PLAYING) hides a holder's sector, that
 #              part's visibility_changed listener runs ANOTHER Runner's real
 #              _try_begin_melee: refused, the clear returns with 0 held and 0
 #              visible parts, then the same start is admitted (positive
 #              control); the same with a NESTED clear and a NESTED close
 #              inside the listener (guard restored, nothing held / visible);
-#              QA F11 (own arena): two Runners frozen in their real ACTIVE
+#              CANCELLATION JUDGEMENT (own arena): two Runners frozen in their real ACTIVE
 #              windows, the first (lower slot) accepted once by the PUBLIC
 #              judge (positive control), then a listener of its sector hidden
 #              by a real clear_for_travel public-judges the SECOND holder
@@ -105,11 +105,11 @@ const P_ACTIVE := 3
 const P_RECOVERY := 4
 const KIND_NONE := 0
 const STRIKE_CUE := &"jackal_lunge"
-# Shipped tuning (docs/ENEMY_MELEE.md; coordinator start tuning).
-# STEP 7 CHANGED CONTRACT (reports/Changed-Contracts-DE.md, "Angriffsprofile"):
+# Shipped tuning (docs/ARCHITECTURE.md "Enemy melee"; implementation start tuning).
+# CHANGED CONTRACT (explicit hostile attack profiles):
 # each profile also names its approved player hit ("hp", "infects"); OLD all
 # four said infects = true, NEW the Scarab bite deals 10 HP without infection.
-# STEP 10 SPREAD05 CHANGED CONTRACT (reports/Changed-Contracts-DE.md, Scarab
+# CHANGED CONTRACT (sector-only Scarab strike, Scarab
 # pincer accent): "accent" names whether the strike draws its billboard accent.
 # OLD every profile showed it; NEW the user removed ONLY the Scarab's
 # closing-pincers billboard (EnemyMeleeService ACCENT PROFILE GATE). Walker /
@@ -121,7 +121,7 @@ const TUNING := {
 		"arc": 70.0, "windows": 2, "cue": &"runner_shriek", "hp": 12.0, "infects": true, "accent": true},
 	TANK: {"profile": &"tank", "windup": 0.85, "active": 0.2, "recovery": 0.9, "cooldown": 0.9, "reach": 1.95,
 		"arc": 135.0, "windows": 1, "cue": &"tank_roar", "hp": 30.0, "infects": true, "accent": true},
-	# STEP 10 CHANGED CONTRACT (reports/Changed-Contracts-DE.md, Scarab lunge):
+	# CHANGED CONTRACT (charge tracking, Scarab lunge):
 	# OLD "active" 0.1, NEW 0.16 (the approved lunge lives inside the strike);
 	# every other value of every profile is unchanged.
 	SCARAB: {"profile": &"scarab", "windup": 0.35, "active": 0.16, "recovery": 0.4, "cooldown": 0.55, "reach": 0.95,
@@ -146,7 +146,7 @@ var _hit_results: Array[StringName] = []
 var _hit_phases: Array[int] = []
 var _reentry_target: Node = null
 var _reentry_calls := 0
-# QA F2 callback fixture (see _on_hit_nested): what the FIRST synchronous
+# Atomic-acceptance callback fixture (see _on_hit_nested): what the FIRST synchronous
 # hit_accepted callback does ("judge": clear the immunity and call the
 # public judge again; "clear": a travel clear), and what it observed.
 var _nested_arena: Node = null
@@ -154,7 +154,7 @@ var _nested_mode := ""
 var _nested_calls := 0
 var _nested_context_live := false
 var _nested_result := false
-# QA F8 cancellation-transaction fixture (see _on_tx_zone_visibility): the
+# Cancellation-transaction fixture (see _on_tx_zone_visibility): the
 # watched warning part, what its FIRST hide does ("admit": another actor's
 # real start; "nested_clear" / "nested_close": that service call first, then
 # the same start), and what it observed.
@@ -165,7 +165,7 @@ var _tx_applicant: Node3D = null
 var _tx_mode := ""
 var _tx_fired := 0
 var _tx_saw_cancelling := false
-# QA F11 cancellation-judgement fixture (see _on_cj_zone_visibility): the
+# Cancellation-judgement fixture (see _on_cj_zone_visibility): the
 # FIRST holder's watched sector; when a real clear_for_travel hides it, the
 # listener clears the immunity and calls the PUBLIC judge on the SECOND
 # holder (whose later slot is not yet released) with its exact live context.
@@ -597,7 +597,7 @@ func _test_profiles() -> void:
 		_hit_results.clear()
 		check(await wait_phase(enemy, P_RECOVERY, 2.0), "%s: second strike completed" % tag)
 		arena.run_state.immunity_remaining = 1.0e6
-		# Step 7 (Changed-Contracts-DE.md, "Angriffsprofile"): an infecting
+		# Explicit hostile attack profiles: an infecting
 		# profile is still stopped by the carried Cure (HIT_CURED, Cure used); the
 		# non-infecting Scarab bite is a damage-only hit that KEEPS the Cure.
 		var infecting := bool(tune["infects"])
@@ -703,7 +703,7 @@ func _test_judge() -> void:
 	reset_area(arena)
 	await physics(2)
 	# 4. A NO-OP profile: judged and refused BEFORE any side effect.
-	# STEP 7 CHANGED CONTRACT (reports/Changed-Contracts-DE.md, "infects=false"):
+	# CHANGED CONTRACT (damage-only hits, infects = false):
 	# OLD infects = false alone was refused; NEW infects = false with HP damage
 	# is a REAL damaging hit (covered by tests/regression/
 	# health_damage_gameplay.gd), so the refused fixture now also has 0 HP:
@@ -766,7 +766,7 @@ func _test_runner() -> void:
 	check(int(state.cures) == 1 and int(state.cures_used) >= 1, "one cure used, the returned one stays")
 	check(await wait_phase(runner, P_WINDUP, 3.0) and not bool(combo_of(runner).get("accepted")),
 		"the next combo starts with a fresh ledger")
-	# QA F2: acceptance is ATOMIC across judge callbacks. A hit_accepted
+	# Atomic acceptance: acceptance is ATOMIC across judge callbacks. A hit_accepted
 	# listener runs INSIDE the judge. "judge": it clears the immunity and
 	# calls the PUBLIC judge_melee_hit with the source's live context;
 	# "clear": it travel-clears (the source is cancelled inside the callback
@@ -898,7 +898,7 @@ func _test_evade() -> void:
 			"knock: the placement follows without an extra cue, clock step or show")
 		var pulled := float(tank.call("receive_ultimate_pull", -side * 2.0))
 		check(pulled > 0.0, "an Ultimate pull during the warning is accepted by the one movement loop (%.2f m/s)" % pulled)
-	# QA F7 ANOTHER HEIGHT (real bodies): during a windup the real player is
+	# ANOTHER HEIGHT (real bodies): during a windup the real player is
 	# put on a 1.4 m plinth next to the attacker (beyond max_vertical_gap). The
 	# strike is never a candidate (never judged, no hit) and no new attack
 	# starts against the raised target.
@@ -928,7 +928,7 @@ func _test_evade() -> void:
 		hero.global_position = ground
 		plinth.queue_free()
 		await physics(2)
-	# QA F7 ZERO DISTANCE / OVERLAP (real bodies): a Walker spawned exactly on
+	# ZERO DISTANCE / OVERLAP (real bodies): a Walker spawned exactly on
 	# the player (the overlap release phases it through the capsule). Its aim
 	# is the deterministic fallback; any accepted hit can only come from its
 	# real strike (ACTIVE), at most one per combo; everything stays finite.
@@ -955,7 +955,7 @@ func _test_evade() -> void:
 			"zero distance: no phantom hit (only the real strike, at most once; %d)" % _hit_results.size())
 		check(hugger.global_position.is_finite() and hero.global_position.is_finite() and flat_velocity(hugger).is_finite(),
 			"zero distance: positions and velocity stay finite")
-	# QA F7 TARGET CHANGE (real bodies): the windup locked the real player;
+	# TARGET CHANGE (real bodies): the windup locked the real player;
 	# the run's resolver target is then switched to a decoy standing on the
 	# same spot. The locked strike is never a candidate for another target.
 	# Positive control: target restored, the next combo lands once.
@@ -1025,7 +1025,7 @@ func _test_lifecycle() -> void:
 		state.immunity_remaining = 1.0e6
 		check(_hit_results.is_empty() and int(arena.combat.get("enemy_melee_judged")) == judged,
 			"death (phase %d): no later strike from instance %d" % [wanted, id])
-	# QA F3: a body QUEUED FOR DELETION never hits before its deferred
+	# Queued deletion: a body QUEUED FOR DELETION never hits before its deferred
 	# removal. A real Runner at 1.2 m; the player stays immune until the
 	# strike is really ACTIVE, then the immunity is removed and the poll runs.
 	# Alive control: exactly one real accepted hit in that window. Same case
@@ -1121,7 +1121,7 @@ func _test_lifecycle() -> void:
 		check(phase_of(leaver) == P_READY and int(leaver.get("melee_cancels")) == 1, "a strike aborted on exit (no cooldown)")
 		leaver.queue_free()
 	# A never-bound actor (bare instance, same data): no attack.
-	# STEP 7 CHANGED CONTRACT (reports/Changed-Contracts-DE.md, "Koerperkontakt"):
+	# CHANGED CONTRACT (body contact never hurts):
 	# OLD it kept the legacy contact infection; NEW its body is harmless too.
 	var bare: CharacterBody3D = (load("res://scenes/enemies/enemy.tscn") as PackedScene).instantiate()
 	bare.set("definition", load(WALKER))
@@ -1203,7 +1203,7 @@ func _tx_rearm(actor: Node3D) -> bool:
 
 
 func _test_cancel_transaction() -> void:
-	# QA F8: a travel clear is an ADMISSION TRANSACTION. Two real Runners next
+	# Cancellation transaction: a travel clear is an ADMISSION TRANSACTION. Two real Runners next
 	# to the immune, disarmed player, physics disabled (stepped only through
 	# their real start path). A really winds up and holds a slot; while the
 	# real clear_for_travel() hides A's sector (flow still PLAYING), that
@@ -1311,7 +1311,7 @@ func _on_cj_zone_visibility() -> void:
 
 
 func _test_cancel_judgement() -> void:
-	# QA F11: the PUBLIC judge must not bypass the cancellation transaction.
+	# Cancellation judgement: the PUBLIC judge must not bypass the cancellation transaction.
 	# resolve() refuses while _cancel_depth > 0, but a hide listener can call
 	# CombatController.judge_melee_hit directly; the actor's shared live gate
 	# (is_melee_strike_live) must refuse while admission_closed(). Two real
@@ -1527,7 +1527,7 @@ func _test_infected() -> void:
 		return
 	var state: RunState = arena.run_state
 	var direction := clear_direction(arena, 3.0)
-	# STEP 7 CHANGED CONTRACT (reports/Changed-Contracts-DE.md, "Fix07"): OLD the
+	# CHANGED CONTRACT (explicit hostile attack profiles): OLD the
 	# infection producer was a Scarab (all four profiles infected). NEW the
 	# approved Scarab bite is 10 HP with infects = false (HIT_DAMAGED, see the
 	# TUNING table and the profiles section), so the infection-positive producer

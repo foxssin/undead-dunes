@@ -16,9 +16,9 @@ extends RefCounted
 #                    No authored Timed timeline, no secured finale.
 #   SURVIVAL         "Timed Survival" (Survive 5 Min): its OWN authored
 #                    timeline (TimedEventSchedule, scripts/timed/) and a real
-#                    finale boss. Patch 2 superseded the former
-#                    "normal-enemies-only, win at the timer" policy.
-#     optional       OFF, exactly as before. No Endless producer starts: the
+#                    finale boss (the victory needs the finale kill, not
+#                    only the timer).
+#     optional       OFF. No Endless producer starts: the
 #     events         quicksand portal is never discovered (no Cistern
 #                    travel/trial/reward), the OasisField never places a site,
 #                    Insight sites are never built and cannot be interacted
@@ -51,7 +51,7 @@ extends RefCounted
 #                    run/achievement clock and the survival timer keep the REAL
 #                    active time. Caps, per-tick limits, the reserve bank and
 #                    pause behaviour are untouched.
-#   SURVIVAL_15      "Survive 15 Min" (APPENDED mode id 2; Survival15 package).
+#   SURVIVAL_15      "Survive 15 Min" (APPENDED mode id 2).
 #                    The same shared owners as Timed Survival, configured by
 #                    explicit flags (never by a blanket is_survival test):
 #     optional       OFF exactly like Survival 5 (no Cistern/quicksand, Oasis,
@@ -142,8 +142,8 @@ var finale_relief_seconds := 0.0
 var midboss_max_attempts := 0
 # Bonus levels in a genuine regular/midboss chest (Endless 1, Survival 5 0).
 var scheduled_boss_chest_levels := 1
-# Historical policy flag (Insight Rework). CHANGED CONTRACT (package 2b): no
-# gameplay reads it any more; the boss chest level is never Insight-eligible
+# Legacy policy flag (boss-chest Insight). Shared progression: no
+# gameplay reads it; the boss chest level is never Insight-eligible
 # (Insight is the permanent shared node). Kept as plain policy data so the
 # mode table and its tests stay comparable.
 var boss_chest_insight := true

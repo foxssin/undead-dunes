@@ -76,16 +76,16 @@ const DEFINITIONS := [
 	preload("res://data/upgrades/harvest_swing.tres"),
 ]
 
-# PASSIVE CARDS (package 3a, docs/PASSIVES.md): improvements of an equipable
+# PASSIVE CARDS (docs/ARCHITECTURE.md "Passives"): improvements of an equipable
 # passive. They are NOT part of any character's base pool (for_character),
 # so runs without the passive keep exactly their old pool, order and seeded
 # offers. UpgradeState.bind_passives() appends the card of each EQUIPPED
 # passive to that run's pool once at run start.
 const PASSIVE_DEFINITIONS := [
 	preload("res://data/upgrades/warden_blades.tres"),
-	# Package 3b (appended).
+	# Appended: the Gunslinger's passive card.
 	preload("res://data/upgrades/sentinel_revolvers.tres"),
-	# Package 3c (appended).
+	# Appended: the Scattergunner's passive card.
 	preload("res://data/upgrades/scrap_guardians.tres"),
 ]
 

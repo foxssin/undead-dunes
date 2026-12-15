@@ -3,7 +3,7 @@ extends RefCounted
 # ---------------------------------------------------------------------------
 # SaintPixelArt: original, code-generated pixel art of the Thirsting Saint's
 # MIRROR LUNGE, WEEPING POOLS, REFLECTIONS and BURROW / EMERGE relocation
-# (Paket E3). No PNG, no package file: small palettes, one hand-specified
+# (Saint pixel effects). No PNG, no package file: small palettes, one hand-specified
 # pilgrim silhouette and short recipes (the CureArt / AbominationPixelArt
 # pattern). Presentation only: nothing here is read by contact, damage, timing,
 # caps, scheduling, RNG or audio. Names no autoload; safe to preload early.
@@ -12,7 +12,7 @@ extends RefCounted
 #   SHAPE_LANE  the committed lunge lane: the EXACT rectangle the boss reports
 #               (start = aim_origin - dir * half_width, length =
 #               get_lane_length(), half width = get_lane_half_width()). The
-#               cover rule and every lane CPU mirror are the shipped E2 ones
+#               cover rule and every lane CPU mirror are AbominationPixelArt's shared lane ones
 #               (AbominationPixelArt.lane_*; called, never changed): a cell is
 #               drawn when its closed square intersects the rectangle.
 #   SHAPE_DISC  a reflection spot / a Weeping Pool: the EXACT danger disc of
@@ -439,7 +439,7 @@ static func new_ground_material(shape_kind: int, priority: int) -> ShaderMateria
 	return material
 
 
-# Lane CPU mirrors: the shipped E2 functions (identical to this shader's lane
+# Lane CPU mirrors: AbominationPixelArt's shared lane functions (identical to this shader's lane
 # functions), called unchanged.
 static func lane_columns(half_width: float) -> int:
 	return AbomArt.lane_columns(half_width)

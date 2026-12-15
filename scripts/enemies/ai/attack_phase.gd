@@ -2,7 +2,7 @@ extends RefCounted
 
 # ---------------------------------------------------------------------------
 # AttackPhase: the local ACTIVE-TIME clock of ONE telegraphed attack of ONE
-# actor (package 4b, docs/ENEMY_AI_CORE.md). Pure model: no node, no
+# actor (docs/ARCHITECTURE.md "Enemy AI core"). Pure model: no node, no
 # SceneTree, no autoload, no timer; preloaded by path. First user: the
 # Bloated's poison spit (scripts/enemies/bloated_enemy.gd), which owns ONE
 # instance and keeps its old public spit_state / spit_warning_left /
@@ -51,9 +51,9 @@ extends RefCounted
 # AttackPhase with its own durations. A recovery or an active-strike phase is
 # added HERE only when a real attack needs it, with its own transition rule.
 #
-# STRIKE EXTENSION (package 4c, docs/ENEMY_MELEE.md): the enemy melee attack
+# STRIKE EXTENSION (docs/ARCHITECTURE.md "Enemy melee"): the enemy melee attack
 # (Walker / Runner / Tank / Scarab, enemy.gd ENEMY MELEE) needs a real hit
-# window and a recovery, so two phases were added with their own rules. The
+# window and a recovery, so two further phases have their own rules. The
 # spit never enters them: READY / WINDUP / COOLDOWN, the fire claim and every
 # legacy configure / advance / finish / abort / prime_* answer are unchanged
 # for an owner that never calls begin_active().
@@ -68,7 +68,7 @@ extends RefCounted
 #             The span that uses up the last ACTIVE time stays ACTIVE until
 #             the NEXT advance, so the final span can still be judged once by
 #             the run's resolver before the phase moves on (see ENEMY MELEE
-#             CLOCK in docs/ENEMY_MELEE.md); that next advance enters RECOVERY
+#             CLOCK in enemy.gd); that next advance enters RECOVERY
 #             and already spends its delta there (no time is lost or gained).
 #   RECOVERY  recovery_seconds after the strike; then COOLDOWN (or READY for a
 #             zero cooldown) inside the same advance.

@@ -19,7 +19,7 @@ extends Resource
 #   - only the strike window (strike_seconds) can hit, through the run's
 #     ONE player judge (immunity, Sand Step protection, cures first), with
 #     the EXPLICIT profile below, frozen when the warning starts; at most ONE
-#     accepted hit per strike. The body itself never harms (Step 7);
+#     accepted hit per strike. The body itself never harms (player health);
 #   - recovery_seconds follow on the ground: hittable and harmless. Recovery
 #     is long enough for the Pistol, Shotgun and Scythe to connect;
 #   - the next attack waits cooldown_seconds after the recovery.
@@ -43,7 +43,7 @@ extends Resource
 @export_range(1, 4) var max_concurrent: int = 1
 # One cue when the strike lands (empty = silent).
 @export var strike_sound: StringName = &""
-# PLAYER HIT PROFILE (Step 7): player HP one accepted strike deals, whether it
+# PLAYER HIT PROFILE (player health): player HP one accepted strike deals, whether it
 # also infects, and its stable provenance key. Script defaults are harmless
 # (0 HP, no infection): an unconfigured module never invents an attack.
 # Shipped: vulture_dive 20 HP / scorpion_eruption 20 HP, neither infecting.

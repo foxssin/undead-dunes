@@ -160,18 +160,18 @@ func _test_composition() -> void:
 	# Unlockable Ultimates patch: the UltimateController, composed right after
 	# combat (intentional change 11 -> 12; it is composed even with NONE
 	# equipped because it also owns the active-combat / mastery clock).
-	# Gravebound Pursuer package: the HunterBossController (the hunter's ONE
+	# Gravebound Pursuer: the HunterBossController (the hunter's ONE
 	# chest and its progression fact; the BossDirector owns the event),
 	# composed right after the optional boss (intentional change 12 -> 13).
 	# Reward Presentation: the RewardRevealController (the REVEAL modal),
 	# composed right before the reward chests, which stay last (intentional
 	# change 13 -> 14).
-	# Passives package 3a: the PassiveController, composed right after the
+	# Passives: the PassiveController, composed right after the
 	# Ultimates even with NO passive equipped (inert then) (intentional change
 	# 14 -> 15).
 	# Coin Rewards: the CoinDropController (physical Coin pickups), composed
 	# right after the Resonance Gland controller (intentional change 15 -> 16).
-	# STEP 7 (reports/Changed-Contracts-DE.md, "Komposition"): the
+	# Player health and damage (docs/ARCHITECTURE.md, "Medkits"): the
 	# MedkitDropController (physical bandage kits), composed right after the
 	# Coins (intentional change 16 -> 17).
 	check(controllers != null and controllers.get_child_count() == 17, "seventeen controllers composed under one Controllers node")
@@ -185,7 +185,7 @@ func _test_composition() -> void:
 		and arena.hunter_boss.victory_committed.get_connections().size() == 1, "the hunter controller follows the optional boss, wired once")
 	# Player.trigger_fired has exactly two listeners, each connected once:
 	# UltimateController (the Ultimates' trigger hook) and CombatController (the
-	# C1 presentation muzzle). Nothing else listens. The Double Blast
+	# Gunslinger pixel presentation muzzle). Nothing else listens. The Double Blast
 	# follow_up_fired notice is presentation-only and must never reach the
 	# Ultimates.
 	var fired: Signal = arena.player.trigger_fired
@@ -198,7 +198,7 @@ func _test_composition() -> void:
 		and listener_count(follow_up, arena.ultimates, &"") == 0 and not has_duplicate_listener(follow_up),
 		"the Ultimate controller follows combat and is wired once (trigger_fired: one Ultimate + one Combat listener; follow_up_fired never feeds the Ultimates)")
 	check(arena.ultimate_loadout == &"" and not arena.ultimates.is_equipped(), "a fresh profile runs with NONE equipped")
-	# Passives package 3a: one PassiveController right after the Ultimates,
+	# Passives: one PassiveController right after the Ultimates,
 	# reading the single RunFlow, inert in a fresh no-passive run.
 	check(is_instance_valid(arena.passives) and arena.passives.get_parent() == controllers
 		and arena.passives.get_index() == arena.ultimates.get_index() + 1 and arena.passives.flow == arena.flow,

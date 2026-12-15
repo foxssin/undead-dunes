@@ -25,14 +25,14 @@ extends Resource
 #                 knockback of at least stagger_knockback staggers it.
 #   4. RECOVER    nearly still for recover_seconds: the punish window.
 #   Then the next charge waits at least cooldown_seconds.
-# PLAYER HIT PROFILE (Step 7, CHANGED CONTRACT): ONLY the real CHARGE can hit
+# PLAYER HIT PROFILE (player health): ONLY the real CHARGE can hit
 # (the body's contact area during the sprint, at most ONE accepted hit per
 # charge, then the global hit immunity); APPROACH / CIRCLE / TELEGRAPH /
 # RECOVER bodies are harmless. hp_damage / infects / attack_key are EXPLICIT
 # (script defaults harmless; the shipped Jackal: jackal_charge, 25 HP, no
 # infection) and frozen when the TELEGRAPH starts.
 #
-# CHARGE TRACKING (Step 10, CHANGED CONTRACT for opted-in data; every field
+# CHARGE TRACKING (docs/ARCHITECTURE.md "Charge tracking"; opted-in data only; every field
 # below defaults to DISABLED / zero, so an unconfigured charge stays the exact
 # straight, non-homing sprint described above):
 #   tracking_enabled / tracking_window_fraction / tracking_turn_rate_degrees /
@@ -47,7 +47,7 @@ extends Resource
 #                 target's existing body_shove_resistance and clipped by
 #                 terrain. Shipped Jackal: up to 0.8 m over 0.2 s.
 #   enemy_damage  enemy HP dealt once per normal unit per charge (enemy-owned
-#                 provenance, Step 9 reward routes). Shipped Jackal: 0.
+#                 provenance, enemy-interaction reward routes). Shipped Jackal: 0.
 # Bosses are never affected; the player is never shoved.
 #
 # HARD BOUNDS (independent of the data, applied by sanitized())
@@ -97,7 +97,7 @@ extends Resource
 @export_range(0.0, 10000.0) var enemy_damage: float = 0.0
 
 const HARD_MAX_CHARGE_SPEED := 14.0
-# Step 10 bounds of the enemy impact (metres, seconds, enemy HP).
+# Charge-tracking bounds of the enemy impact (metres, seconds, enemy HP).
 const HARD_MAX_ENEMY_SHOVE := 3.0
 const HARD_MIN_ENEMY_SHOVE_SECONDS := 0.05
 const HARD_MAX_ENEMY_SHOVE_SECONDS := 1.0

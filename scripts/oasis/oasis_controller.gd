@@ -50,7 +50,7 @@ signal changed
 
 const RESONANCE_SOUND := &"sand_step_ready"
 const RESONANCE_PITCH := 0.8
-# Step 7 MEND WOUNDS feedback: the existing oasis heal cue, raised so it is
+# MEND WOUNDS feedback (player health): the existing oasis heal cue, raised so it is
 # not mistaken for the infection cleanse.
 const MEND_PITCH := 1.25
 const HealthScale := preload("res://scripts/combat/health_scale.gd")
@@ -76,7 +76,7 @@ var resonance_grants: int = 0
 var springs: int = 0
 var offerings: int = 0
 var claims: int = 0
-# Step 7: claimed Mend Wounds cards (diagnostic).
+# Player health: claimed Mend Wounds cards (diagnostic).
 var mends: int = 0
 var rejections: int = 0
 var reentry_refused: int = 0
@@ -169,8 +169,8 @@ func infection_delta(delta: float) -> float:
 func on_hit_accepted(result: StringName) -> bool:
 	# OASIS WARD: called by the Arena's hit pipeline for every hit the combat
 	# controller ACCEPTED, before any other reaction. Only a NON-FATAL outcome
-	# of a NEW hit in PLAYING (damaged, cured, infected or worsened; Step 7
-	# added the damage-only hit, so the ward still covers every accepted
+	# of a NEW hit in PLAYING (damaged, cured, infected or worsened; the
+	# damage-only hit is included, so the ward covers every accepted
 	# non-fatal hit exactly once) consumes a charge and turns its immunity
 	# into max(running, the ward's seconds) (it replaced the normal 2 s a
 	# moment ago; never 2 + 4). A lethal or fatal hit stays final and
@@ -317,7 +317,7 @@ func _feedback(result: Dictionary) -> void:
 		GameAudio.play_sfx(&"ui_confirm")
 		hud.show_toast(LocText.msg("Offering accepted: +1 level"))
 	elif outcome == OasisRewardModel.OUTCOME_MENDED:
-		# Step 7: an HP heal (never an infection heal: no infection_cleared,
+		# Player health: an HP heal (never an infection heal: no infection_cleared,
 		# no Cure cue); the warm heal flash, not the Cure flash.
 		mends += 1
 		GameAudio.play_sfx(&"oasis_heal", MEND_PITCH)

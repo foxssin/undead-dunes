@@ -23,7 +23,7 @@ extends Resource
 #            all apply exactly as they do for zombie bites.
 #   FADING   fade_seconds: harmless, fades out, then the node is freed.
 #
-# PLAYER HIT PROFILE (Step 7)
+# PLAYER HIT PROFILE (player health)
 # hp_damage (player HP per accepted hit), infects and the stable attack_key
 # are EXPLICIT data; the script defaults (0 HP, no infection) make a hazard
 # HARMLESS, so a new hazard never invents a default attack. The hazard node
@@ -33,7 +33,7 @@ extends Resource
 # Shipped: bloated death poison 10 HP + infects; boss_slam 40 / boss_pulse 30 /
 # saint_pool 30 / abomination_quake 40 / pursuer_cleave 30 / pursuer_furrow 30 /
 # pursuer_ring 30, none infecting (the last four are built in code from their
-# tuning resources; see the Step 7 source matrix).
+# tuning resources, AbominationEscalation and PursuerTuning).
 #
 # HARD BOUNDS (sanitized())
 # Radius, lifetime and the field-wide cap are clamped so that no data file

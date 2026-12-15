@@ -1,7 +1,7 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# SKILL TREES (package 2a, docs/SKILL_TREES.md): pure catalog, rules, codec,
+# SKILL TREES (docs/ARCHITECTURE.md "Skill trees"): pure catalog, rules, codec,
 # migration, store and service contracts without gameplay scenes. Headless.
 #
 #   catalog    five implemented nodes per character, stable ids, costs
@@ -24,9 +24,9 @@ extends SceneTree
 #   codec      schema 3 round trip, strict rejection cases, a NEWER tree
 #              section is FUTURE_SCHEMA (owner check first), unknown ids kept
 #   migration  schema 2 -> 3: economy values identical, generic grant /
-#              P1 receipt / first-option boss evidence (also with a FULL
+#              mastery-migration receipt / first-option boss evidence (also with a FULL
 #              256-id unlock map) retained, second option never from boss
-#              evidence, nothing from aggregates; schema 1 directly (P1
+#              evidence, nothing from aggregates; schema 1 directly (migration
 #              credits exact, 3 x 1,000,000,000 XP), deterministic and never
 #              re-run; fresh schema-3 profiles get no boss gift
 #   store      schema-2 primary loads migrated without writing and saves as
@@ -60,8 +60,8 @@ const UltimateRules := preload("res://scripts/ultimates/ultimate_rules.gd")
 const FaultyStore := preload("res://tests/fixtures/faulty_memory_profile_store.gd")
 const PERSISTED := ["user://input_settings.cfg", "user://locale_settings.cfg", "user://audio_settings.cfg",
 	"user://profiles/local/profile.json"]
-# Fix01: catalog raised from 30 to its FULL count 78 (73 incl. one check per
-# source message + 5 PO-parser controls).
+# catalog: its FULL count 78 (73 incl. one check per source message + 5
+# PO-parser controls).
 const SECTION_MINIMUMS := {"catalog": 78, "rules": 40, "respec": 24, "codec": 22, "migration": 34, "store": 18,
 	"service": 30}
 const CHARACTER_IDS: Array[StringName] = [&"gunslinger", &"desert_reaper", &"scattergunner"]
@@ -260,29 +260,29 @@ func _test_catalog() -> void:
 	check(TreeCatalog.node(&"gunslinger.ultimate.sun_lance").ultimate == &"sun_lance"
 		and TreeCatalog.node(&"desert_reaper.ultimate.last_harvest").ultimate == &"last_harvest",
 		"Ultimate nodes sell exactly the existing catalog Ultimates")
-	# CHANGED CONTRACT (package 3a): the Reaper's tree also sells the Warden
+	# CHANGED CONTRACT (Warden Blades): the Reaper's tree also sells the Warden
 	# Blades passive (6 SP, Walking Speed rank 1): 6 nodes / 38 SP in total;
 	# the Gunslinger and Scattergunner keep 5 nodes / 32 SP. nodes_for() and
-	# tree_cost() keep the 2a five-node shape for every character.
+	# tree_cost() keep the core five-node shape for every character.
 	var warden := TreeCatalog.node(&"desert_reaper.passive.warden_blades")
-	# CHANGED CONTRACT (step 8, docs/ARCHITECTURE.md "Character base stats"):
+	# CHANGED CONTRACT (docs/ARCHITECTURE.md "Character base stats"):
 	# every tree also sells the three always-active base-stat nodes Vitality /
 	# Armour / Fortune (1 + 2 + 3 SP each = 18 SP). all_nodes_for() is
 	# therefore 6 + 3 = 9 nodes and full_tree_cost() 38 + 18 = 56 for EVERY
 	# character. The passive-inclusive 38 SP part (passive_nodes_for +
-	# nodes_for) is still checked exactly below via the 2a shape plus the
-	# passive price, and nodes_for() / tree_cost() keep the 2a 5 / 32 shape.
+	# nodes_for) is still checked exactly below via the core shape plus the
+	# passive price, and nodes_for() / tree_cost() keep the core 5 / 32 shape.
 	check(TreeCatalog.all_nodes_for(&"desert_reaper").size() == 9 and TreeCatalog.full_tree_cost(&"desert_reaper") == 56,
 		"the Reaper: 9 nodes, 56 SP (38 + 18 base-stat SP, step 8)")
 	check(TreeCatalog.passive_nodes_for(&"desert_reaper").size() == 1
 		and TreeCatalog.tree_cost(&"desert_reaper") + TreeCatalog.total_cost(warden) == 38,
 		"the Reaper's pre-step-8 part is still 6 nodes / 38 SP")
-	# CHANGED CONTRACT (package 3b): the Gunslinger's tree also sells Sentinel
-	# Revolvers (6 SP, Walking Speed rank 1); step 8 adds 18 SP of base stats.
+	# CHANGED CONTRACT (Sentinel Revolvers): the Gunslinger's tree also sells Sentinel
+	# Revolvers (6 SP, Walking Speed rank 1); base stats add 18 SP.
 	check(TreeCatalog.all_nodes_for(&"gunslinger").size() == 9 and TreeCatalog.full_tree_cost(&"gunslinger") == 56,
 		"the Gunslinger: 9 nodes, 56 SP (package 3b + step 8)")
-	# CHANGED CONTRACT (package 3c): the Scattergunner's tree also sells Scrap
-	# Guardians (6 SP, Walking Speed rank 1); step 8 adds 18 SP of base stats.
+	# CHANGED CONTRACT (Scrap Guardians): the Scattergunner's tree also sells Scrap
+	# Guardians (6 SP, Walking Speed rank 1); base stats add 18 SP.
 	check(TreeCatalog.all_nodes_for(&"scattergunner").size() == 9 and TreeCatalog.full_tree_cost(&"scattergunner") == 56,
 		"the Scattergunner: 9 nodes, 56 SP (package 3c + step 8)")
 	for character_id in CHARACTER_IDS:
@@ -304,7 +304,7 @@ func _test_catalog() -> void:
 		and TreeCatalog.node(&"nobody.weapon_damage").is_empty(), "unimplemented / unknown nodes do not exist (no paid placeholders)")
 	check(TreeCatalog.cost_of_rank(TreeCatalog.node(&"gunslinger.weapon_damage"), 4) == -1
 		and TreeCatalog.cost_of_rank(TreeCatalog.node(&"gunslinger.weapon_damage"), 0) == -1, "ranks outside 1..max have no price")
-	# Fix01: exact msgid sets from a real PO parse (canonical gettext double-
+	# PO parsing: exact msgid sets from a real PO parse (canonical gettext double-
 	# quoted strings; String.c_escape() wrongly escapes apostrophes).
 	_test_po_parser_controls()
 	var catalogs := {}
@@ -318,7 +318,7 @@ func _test_catalog() -> void:
 		check(present, "EN/DE/PL have \"%s\"" % message.left(40))
 
 
-# Fix01: canonical gettext PO string parsing. A msgid is one or more adjacent
+# Canonical gettext PO string parsing. A msgid is one or more adjacent
 # double-quoted C-like literals; ONLY backslash, double quote and control
 # characters are escaped, an apostrophe stays literal (String.c_escape() would
 # write \' and never match). Returns the EXACT set of msgids: msgstr text,
@@ -730,7 +730,7 @@ func _test_codec() -> void:
 	profile.skill_trees.retained["ultimate.titan_scythe"] = Trees.RETAINED_IMPORTED
 	var text := ProfileCodec.encode(profile)
 	var parsed: Dictionary = JSON.parse_string(text)
-	# CHANGED CONTRACT (package 2b, then 3a): the root schema is 5 (shared
+	# CHANGED CONTRACT (shared progression, then passive loadouts): the root schema is 5 (shared
 	# section, then passive loadouts); the skill tree section itself is
 	# unchanged (version 1).
 	check(int(parsed.schema_version) == 5 and parsed.skill_trees is Dictionary and int(parsed.skill_trees.version) == 1,
@@ -862,7 +862,7 @@ func _test_migration() -> void:
 	var crowded_migrated := _decode(_v2_text(crowded))
 	check(crowded_migrated != null and crowded_migrated.unlocks.size() == ProfileData.MAX_RECORDS
 		and crowded_migrated.skill_trees.retained.size() == 3, "a full 256-id map: the three first options retained via the bridge")
-	# Schema 1 DIRECTLY: the P1 credit first, then the tree snapshot.
+	# Schema 1 DIRECTLY: the mastery-migration credit first, then the tree snapshot.
 	var v1 := _v1_text({"mastery_xp.gunslinger": 3000, "mastery_xp.scattergunner": 100, "mastery_xp.future_hero": 5},
 		{"boss_victory_characters": ["desert_reaper"]})
 	var direct := _decode(v1)
@@ -927,7 +927,7 @@ func _test_store() -> void:
 		"a schema-2 primary loads migrated")
 	check(store.writes == 0 and String(store.files[primary]).contains("\"schema_version\": 2"), "loading never writes")
 	profile.revision += 1
-	# CHANGED CONTRACT (package 2b, then 3a): the current writer is schema 5.
+	# CHANGED CONTRACT (shared progression, then passive loadouts): the current writer is schema 5.
 	check(store.save_profile(profile) == OK and String(store.files[primary]).contains("\"schema_version\": 5")
 		and String(store.files.get(backup, "")).contains("\"schema_version\": 2"), "the next save writes schema 5; schema 2 is the backup")
 	check(store.load_profile().profile.equals(profile), "the newest copy wins and equals memory")
@@ -1016,8 +1016,8 @@ func _test_service() -> void:
 	gp.begin_debug_lease({"store": store, "notifications": true})
 	check(gp.skill_tree_block_reason() == &"", "between runs: tree actions allowed")
 	var view: Dictionary = gp.get_skill_tree_view(&"gunslinger")
-	# CHANGED CONTRACT (package 3b): Sentinel Revolvers is a sixth Gunslinger node.
-	# CHANGED CONTRACT (step 8): + Vitality / Armour / Fortune (nine nodes),
+	# CHANGED CONTRACT (Sentinel Revolvers): Sentinel Revolvers is a sixth Gunslinger node.
+	# CHANGED CONTRACT (character base stats): + Vitality / Armour / Fortune (nine nodes),
 	# a fourth branch "Survival" and the truthful full total 56.
 	check(int(view.points) == 30 and (view.nodes as Array).size() == 9 and int(view.tree_cost) == 56
 		and (view.branches as Array).size() == 4,

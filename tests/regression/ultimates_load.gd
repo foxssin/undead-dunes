@@ -16,7 +16,7 @@ extends SceneTree
 #     reached (proving the cap is exercised, not vacuous)
 #   - the effect's actual completion counts (ticks, volleys / shots, triggers,
 #     crossing layers, burns, swings, the nine dashes) match the real durations
-#     (Paket F revised the Sun Lance, Crossfire and Last Harvest contracts)
+#     (the Ultimate pixel-art pass revised the Sun Lance, Crossfire and Last Harvest contracts)
 #   - the controller ends cleanly (no visuals, no lock, no live burn)
 # STAGING (Last Harvest only): the pinned aim is turned around once in each of
 # the effect's eight aim gaps, so its nine full 8 m dashes stay inside the
@@ -360,11 +360,11 @@ func _budget(ultimate_id: StringName) -> Dictionary:
 	# One physics step (1/60 s) holds at most one tick of every ticking effect.
 	var tuning := Catalog.tuning(ultimate_id)
 	if ultimate_id == &"sun_lance":
-		# CHANGED CONTRACT (Paket F): a barrage of real swept shots instead of
+		# CHANGED CONTRACT (Ultimate pixel-art pass): a barrage of real swept shots instead of
 		# beam ticks. One capsule sweep per live shot (at most max_live_shots,
 		# plus the lead sweep of the shots emitted in this step) and one world
 		# ray per emitted lance (at most max_volleys_per_step volleys).
-		# G revision 1: plus ONE muzzle ray (eye -> muzzle point) per volley.
+		# Sun Lance shot origin: plus ONE muzzle ray (eye -> muzzle point) per volley.
 		var emitted := int(tuning.lances_per_volley) * int(tuning.max_volleys_per_step)
 		var volleys := int(tuning.max_volleys_per_step)
 		return {"shapes": int(tuning.max_live_shots) + emitted, "rays": emitted + volleys,
@@ -374,11 +374,11 @@ func _budget(ultimate_id: StringName) -> Dictionary:
 		# Includes the initial cast's clipping ray in the first sampled step.
 		return {"shapes": 1, "rays": 2 + int(tuning.max_targets) + 8, "effect": 3}
 	if ultimate_id == &"crossfire":
-		# CHANGED CONTRACT (Paket F): hitscan volleys instead of lattice
+		# CHANGED CONTRACT (Ultimate pixel-art pass): hitscan volleys instead of lattice
 		# records. Per trigger one spine ray and two side rays per crossing
 		# layer through the shared helper (no shape query: the targets come
 		# from ONE bounded pass over the <= 240 live enemies).
-		# G REVISION 1 (impact cluster): per trigger at most 3 helper rays per
+		# Crossfire impact cluster: per trigger at most 3 helper rays per
 		# cluster line (centre reachability + both ends) and max_occlusion_rays
 		# line-of-sight rays; the effect also counts its own aim-ray sweeps (the
 		# snapshot at the first pellet, plus a re-cast if the trigger's aim differs).
@@ -401,7 +401,7 @@ func _scenario_specifics(ultimate_id: StringName, arena: Node, effect: RefCounte
 	var tuning := Catalog.tuning(ultimate_id)
 	var snapshot: Dictionary = effect.call("snapshot")
 	if ultimate_id == &"sun_lance":
-		# CHANGED CONTRACT (Paket F): 60 volleys of 5 real shots replace the 50
+		# CHANGED CONTRACT (Ultimate pixel-art pass): 60 volleys of 5 real shots replace the 50
 		# beam ticks; the bounded ledger check is unchanged.
 		var volleys := roundi(float(tuning.duration) * float(tuning.volleys_per_second))
 		check(int(effect.get("volleys_emitted")) == volleys and int(effect.get("volleys_dropped")) == 0
@@ -422,7 +422,7 @@ func _scenario_specifics(ultimate_id: StringName, arena: Node, effect: RefCounte
 	elif ultimate_id == &"crossfire":
 		var triggers: int = effect.get("triggers_seen")
 		check(triggers >= 10, "completion: >= 10 regular triggers in 10 s (%d)" % triggers)
-		# CHANGED CONTRACT (Paket F): one instant supplemental volley per
+		# CHANGED CONTRACT (Ultimate pixel-art pass): one instant supplemental volley per
 		# trigger replaces the carrier / branch records. Kept: one per trigger,
 		# at most 12 targets and 3.6 D per trigger.
 		check(int(effect.get("volleys_resolved")) == triggers, "exactly one supplemental volley per trigger (%d)" % int(effect.get("volleys_resolved")))
@@ -476,7 +476,7 @@ func _scenario_specifics(ultimate_id: StringName, arena: Node, effect: RefCounte
 		# Last Harvest. A 1.2 m grid puts up to about two dozen bodies on an
 		# 8 m lane, so the 24-target cap is bounded here (reported, not
 		# asserted as saturated).
-		# CHANGED CONTRACT (Paket F): nine dashes (was three); the tuning value
+		# CHANGED CONTRACT (Ultimate pixel-art pass): nine dashes (was three); the tuning value
 		# itself is asserted, so the count follows the catalog.
 		check(int(effect.get("dashes_started")) == int(tuning.dashes) and int(tuning.dashes) == 9,
 			"completion: nine cutting dashes (%d)" % int(effect.get("dashes_started")))

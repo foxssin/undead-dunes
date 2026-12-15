@@ -45,7 +45,7 @@ extends "res://scripts/enemies/dune_abomination.gd"
 #       so a step back always escapes. Hurt = HazardField discs.
 #
 # HOW IT HURTS (no second damage path)
-# Lunge: inherited from dune_abomination.gd (Step 7): the body hurts ONLY
+# Lunge: inherited from dune_abomination.gd (HOW IT HURTS): the body hurts ONLY
 # during the real CHARGE sprint (current_player_attack answers the windup's
 # frozen saint_mirror_lunge profile, 40 HP, no infection, one accepted hit per
 # lunge); a walking / winding-up / recovering body is harmless. The ONE judge
@@ -66,7 +66,7 @@ extends "res://scripts/enemies/dune_abomination.gd"
 # tree is paused; no Timer nodes; the reflections are children of this node
 # and die with it (Restart/Title free the arena).
 #
-# PIXEL PRESENTATION (Paket E3; scripts/presentation/saint_pixel_fx.gd, the
+# PIXEL PRESENTATION (Saint pixel effects; scripts/presentation/saint_pixel_fx.gd, the
 # pools: scripts/presentation/saint_pool_view.gd)
 # Opt-in ONLY when saint_pixel_identity_ok(): this node's script resource_path
 # IS SAINT_SCRIPT_PATH and its boss / enemy / definition ids are the Saint's.
@@ -88,7 +88,7 @@ extends "res://scripts/enemies/dune_abomination.gd"
 #               ripple at every real EMERGE; the director handoff, cues and
 #               targetability are unchanged (a relocation, never a tunnel).
 #
-# CHARGE TRACKING (Step 10; inherited from dune_abomination.gd "CHARGE
+# CHARGE TRACKING (inherited from dune_abomination.gd "CHARGE
 # TRACKING"): the Mirror Lunge opts in (first 25 % of the real sprint, at most
 # 90 deg/s and 22 deg cumulative, then locked; 100 enemy HP + one 1.2 m shove
 # per normal unit and lunge). The reflection still kneels at the SNAPSHOT lane
@@ -395,7 +395,7 @@ func _show_lane() -> void:
 	var start := aim_origin - aim_direction * half_width
 	start.y = player.global_position.y if is_instance_valid(player) else aim_origin.y
 	saint_fx.show_lane(start, aim_direction, half_width, get_lane_length(), LANE_LIFT)
-	# CHARGE TRACKING (Step 10, dune_abomination.gd): the turning fan under the
+	# CHARGE TRACKING (dune_abomination.gd): the turning fan under the
 	# real lane from the FIRST STRIKE tick (never during the harmless reflection).
 	_show_tracking_fan()
 

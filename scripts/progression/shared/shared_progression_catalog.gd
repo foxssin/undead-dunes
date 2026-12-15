@@ -2,7 +2,7 @@ extends RefCounted
 
 # ---------------------------------------------------------------------------
 # SharedProgressionCatalog: THE data table of the SHARED (global) skill nodes
-# (package 2b, docs/SHARED_PROGRESSION.md). Pure and preloaded (never a
+# (docs/ARCHITECTURE.md "Shared progression"). Pure and preloaded (never a
 # global class); names no autoload. Costs, effect values, prerequisites and
 # player-facing texts are DATA here, read by SharedProgressionRules
 # (purchases, respec, run effects) and the Skill Tree menu's shared page.
@@ -22,7 +22,7 @@ extends RefCounted
 #                                                  slots per character
 #                                                  (base 1 free slot)
 #
-# CHANGED CONTRACT (package 3a, docs/PASSIVES.md): equipable passives exist
+# PASSIVE SLOTS (docs/ARCHITECTURE.md "Passives"): equipable passives exist
 # (Warden Blades), so Passive Slots is purchasable: rank II for 6, rank III
 # for 10 (III needs II, the implicit previous rank). All five nodes cost
 # 12 + 6 + 15 + 4 + 16 = 53 points; nothing is planned any more (the
@@ -185,7 +185,7 @@ static func effect_text(entry: Dictionary, owned_rank: int) -> String:
 
 
 static func purchasable_cost() -> int:
-	# Every currently purchasable rank (planned nodes excluded): 53 since 3a.
+	# Every currently purchasable rank (planned nodes excluded): 53.
 	var total := 0
 	for entry in nodes():
 		if not bool(entry["future"]):
@@ -194,7 +194,7 @@ static func purchasable_cost() -> int:
 
 
 static func planned_cost() -> int:
-	# The planned (not yet purchasable) ranks: 0 since 3a.
+	# The planned (not yet purchasable) ranks: currently 0.
 	var total := 0
 	for entry in nodes():
 		if bool(entry["future"]):

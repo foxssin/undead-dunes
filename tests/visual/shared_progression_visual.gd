@@ -1,12 +1,12 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# SHARED PROGRESSION VISUAL (package 2b, docs/SHARED_PROGRESSION.md): the REAL
+# SHARED PROGRESSION VISUAL (docs/ARCHITECTURE.md "Shared progression"): the REAL
 # Character Select -> Skill Tree dialog's Shared page and the REAL level-up
 # modal's reroll button, with raw keyboard / controller input, EN/DE/PL at
 # 1280x720 and 640x480. Layout and behaviour checks also run headless; PNG
-# captures need a rendering device (`-- --out=<folder>`). Worker-written; the
-# coordinator imports and executes it.
+# captures need a rendering device (`-- --out=<folder>`) and an editor import
+# of the project first.
 #
 #   menu      the Shared page reached from a character tab by raw Up/Right/
 #             Enter (and the controller D-pad / south), mixed ownership (two
@@ -283,7 +283,7 @@ func all_nodes_reachable(dialog: Control) -> bool:
 
 
 func wait_armed(dialog: Control) -> bool:
-	# The purchase dialog ignores presses until it armed (package 3a).
+	# The purchase dialog ignores presses until it armed (two-step purchase).
 	var modal: Control = dialog.purchase_modal
 	for index in range(60):
 		if bool(modal.call("is_armed")):
@@ -293,7 +293,7 @@ func wait_armed(dialog: Control) -> bool:
 
 
 func buy_focused(dialog: Control) -> void:
-	# CHANGED CONTRACT (package 3a): Enter opens the purchase dialog (Cancel
+	# CHANGED CONTRACT (two-step purchase): Enter opens the purchase dialog (Cancel
 	# focused); Right + Enter on the armed purchase button buys.
 	await tap_key(KEY_ENTER)
 	await wait_armed(dialog)
@@ -338,7 +338,7 @@ func _menu_scenario(dimensions: Vector2i, locale: String) -> void:
 		"%s: the heading says the skills are owned once for all" % tag)
 	check(String(dialog.points_label.text).contains(LocText.translate("Gunslinger")) and String(dialog.points_label.text).contains("20"),
 		"%s: the payer (Gunslinger) and its points are shown" % tag)
-	# CHANGED CONTRACT (package 3a): each node shows name, rank and a short
+	# CHANGED CONTRACT (tree node layout): each node shows name, rank and a short
 	# state word; the focused node's detail panel carries effects and payers.
 	var pouch := String(dialog.call("node_text", CAPACITY))
 	check(pouch.contains(LocText.tr_format("Rank {rank}/{max}", {"rank": 2, "max": 2})) and pouch.contains(LocText.translate("Max")),
@@ -367,7 +367,7 @@ func _menu_scenario(dimensions: Vector2i, locale: String) -> void:
 	var holder: Control = root.gui_get_focus_owner()
 	check(holder != null and holder != opener and dialog.is_ancestor_of(holder), "%s: focus is trapped in the dialog" % tag)
 	await capture("shared-%s-%s" % [locale, size_tag(dimensions)])
-	# CHANGED CONTRACT (package 3a): Enter on Passive Slots opens the purchase
+	# CHANGED CONTRACT (passive loadouts): Enter on Passive Slots opens the purchase
 	# dialog naming the PAYER; cancelling changes nothing.
 	var before := ProfileCodec.encode(gp.get_profile())
 	var slots_button: Button = dialog.call("node_button", PASSIVE)

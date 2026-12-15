@@ -5,7 +5,7 @@ extends SceneTree
 # row in the REAL Progress screen (title scene), its optional per-definition
 # texture and everything it must NOT change.
 #
-#   data          the 15 shipped definitions (Gravebound Pursuer package:
+#   data          the 15 shipped definitions (Gravebound Pursuer feature:
 #                 "hunter_becomes_hunted" APPENDED): catalog order, ids, rules and
 #                 platform_api_name unchanged, every icon null, no texture in
 #                 any .tres, the exported Inspector field, validation /
@@ -69,7 +69,7 @@ const SHIPPED_ORDER: Array[StringName] = [&"first_run_completed", &"survival_vic
 	&"enemies_defeated_1000", &"runs_completed_10", &"endless_ten_minutes", &"carrion_vultures_defeated_25",
 	&"burrowing_scorpions_defeated_25", &"forgotten_shelter_found", &"forgotten_shelter_both_identities",
 	&"hunter_becomes_hunted",
-	# Survival15 package (intentional, appended last; empty artwork binding).
+	# Survive 15 Min mode (intentional, appended last; empty artwork binding).
 	&"survival15_victory"]
 const SHIPPED_API := {
 	&"first_run_completed": "ACH_FIRST_STEPS", &"survival_victory": "ACH_DUNE_SURVIVOR",
@@ -476,7 +476,7 @@ func run() -> void:
 
 func _test_data() -> void:
 	begin("data")
-	# Survival15 package: 16 (survival15_victory appended; intentional).
+	# Survive 15 Min mode: 16 (survival15_victory appended; intentional).
 	check(shipped.achievements.size() == SHIPPED_ORDER.size(), "16 shipped achievements")
 	for index in range(mini(shipped.achievements.size(), SHIPPED_ORDER.size())):
 		var definition := shipped.achievements[index]
@@ -891,7 +891,7 @@ func _test_navigation() -> void:
 	begin("content_tab")
 	screen_rows = screen.get("rows")
 	var ids: Array[StringName] = screen.call(&"get_row_ids")
-	# Gravebound Pursuer package (intentional): the registered FUTURE world
+	# Gravebound Pursuer feature (intentional): the registered FUTURE world
 	# Necropolis is appended as a fifth, LOCKED Content row.
 	check(ids == [&"character.gunslinger", &"character.scattergunner", &"character.desert_reaper", &"starting_map.desert_dunes",
 		&"starting_map.necropolis"], "Content lists every unlock rule")

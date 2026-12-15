@@ -2,7 +2,7 @@ extends RefCounted
 
 # ---------------------------------------------------------------------------
 # BloatedSpitArt: the procedural pixel art of the Bloated poison spit
-# (package 3c). Presentation only; preloaded (never a global class), no
+# (docs/ARCHITECTURE.md "Bloated poison spit"). Presentation only; preloaded (never a global class), no
 # autoloads. Every texture is generated ONCE from character maps and cached
 # (static, shared, never modified afterwards): no asset file, no per-enemy or
 # per-shot texture or material.

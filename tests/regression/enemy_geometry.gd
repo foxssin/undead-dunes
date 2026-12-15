@@ -37,7 +37,7 @@ const IDS: Array[String] = ["walker", "runner", "tank", "bloated", "jackal", "sc
 # MeshInstance3D nodes per enemy right after spawning (hidden ones included).
 # Unchanged for every type except the Scarab (11 before: hidden capsule,
 # nine parts, shadow; now hidden capsule, one merged body, shadow) and the
-# Paket E1 pixel warnings: Jackal 17 -> 16 (lane + fill boxes -> one pixel
+# specialist pixel warnings: Jackal 17 -> 16 (lane + fill boxes -> one pixel
 # lane plane), Vulture 26 -> 25 (ring + fill + private lane box -> pixel circle
 # + pixel lane planes), Scorpion 44 -> 34 (ring + fill + mound sphere + eight
 # dust discs -> one pixel circle plane; mound and trail are MultiMesh sprites).
@@ -95,7 +95,7 @@ func visible_instances(enemy: Node) -> int:
 
 func private_parts(id: String, enemy: Node) -> Array:
 	# Geometry that is RESIZED at runtime and therefore must never be shared.
-	# (The Paket E1 pixel lanes/circles are the shared unit plane scaled by
+	# (The specialist pixel lanes/circles are the shared unit plane scaled by
 	# their NODE, so they are no longer private.)
 	if id == "dune_abomination" or id == "thirsting_saint":
 		return [enemy.lane, enemy.lane_fill]

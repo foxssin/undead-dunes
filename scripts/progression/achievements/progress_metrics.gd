@@ -33,11 +33,11 @@ extends RefCounted
 #   forgotten_shelter_identities SET     immediately: the identity of those
 #                                        visits ("human" or "mutated")
 #   hunter_victories            COUNTER  immediately: a verified hunter defeat
-#                                        (Gravebound Pursuer package)
+#                                        (Gravebound Pursuer hunter)
 #   hunter_bosses_defeated      SET      immediately: the hunter boss ids
 #                                        ("gravebound_pursuer")
 #   survival15_victories        COUNTER  run end: a verified Survive 15 Min win
-#                                        (Survival15 package; mode "survival15").
+#                                        (Survive 15 Min; mode "survival15").
 #                                        Never feeds survival_victories (the
 #                                        Survive 5 Min achievements) nor the
 #                                        Endless best time.
@@ -327,8 +327,8 @@ static func apply_runtime(profile: ProfileData, facts: Dictionary, watermark: Di
 	watermark["kills_by_enemy"] = before
 	if as_id(facts.get("mode", &"")) == MODE_ENDLESS:
 		changed = profile.raise_best(ENDLESS_BEST_SECONDS, _bounded_seconds(facts.get("elapsed", 0.0))) or changed
-	# The per-character boss-victory evidence (the first Ultimate's P1 bridge
-	# rule). The permanent economy is settled by GameProgress for the run's
+	# The per-character boss-victory evidence (statistics; also the retained-right
+	# evidence of the legacy first-Ultimate bridge). The permanent economy is settled by GameProgress for the run's
 	# FROZEN character (MetaEconomyRules), never here.
 	changed = UltimateRules.apply_boss_evidence(profile, as_id(facts.get("character_id", &"")), facts) or changed
 	return changed

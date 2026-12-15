@@ -1,7 +1,7 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# REAPER PIXEL regression (Paket D: Desert Reaper attack VFX + cue routing).
+# REAPER PIXEL regression (Reaper pixel-art pass: Desert Reaper attack VFX + cue routing).
 # It exercises the PRODUCTION art module (CPU atlas copy, shader sources,
 # shared materials), the run's Reaper renderer (CombatController.reaper_fx),
 # real arenas, real Player swings / dashes in real physics steps, the real

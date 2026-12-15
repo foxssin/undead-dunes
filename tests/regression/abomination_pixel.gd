@@ -1,7 +1,7 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# ABOMINATION PIXEL (Paket E2) regression: the Dune Abomination's CHARGE lane,
+# ABOMINATION PIXEL (abomination pixel-art pass) regression: the Dune Abomination's CHARGE lane,
 # charge dust, BURROW / EMERGE chips and the GRAVE QUAKE piece views, driven
 # by the REAL arena (scenes/run/arena.tscn), the real BossDirector / schedule
 # (legitimate regular stage 1 and escalated stage 2 events), real physics ticks
@@ -19,7 +19,7 @@ extends SceneTree
 #              Gravebound Pursuer, a director-style Thirsting Saint and an
 #              Abomination script carrying the Saint's data keep the original
 #              box lane; Pursuer BONES, lava / poison and a mis-styled /
-#              mis-named shaped hazard never get a quake view; E1 untouched
+#              mis-named shaped hazard never get a quake view; specialist pixel art untouched
 #   charge     stage 1 and stage 2: exact committed rectangle from the FIRST
 #              WINDUP tick at a continuous bearing, fill == state_time /
 #              windup, no homing, COMMITTED during the real ATTACK, one stomp,
@@ -663,7 +663,7 @@ func _test_identity() -> void:
 	var saint: Node3D = arena.director.spawn_definition(saint_definition.enemy,
 		{"setup": func(node: Node) -> void: node.call("configure_boss", saint_definition, 2)},
 		arena.player.global_position + Vector3(9.0, 0.0, 0.0))
-	# Paket E3 (intentional, topology only): the director-style Saint now owns
+	# Saint pixel-art pass (intentional, topology only): the director-style Saint now owns
 	# its OWN SaintPixelFx lane instead of the box lane; it still never gets the
 	# Abomination renderer this suite covers.
 	check(saint != null and saint.get("pixel_fx") == null and saint.get("saint_fx") != null

@@ -19,7 +19,7 @@ extends Node
 #               the injected qualified-seconds sink; fed by reward-eligible
 #               direct hits and the Player's real-input counter)
 #   effect      one effect instance of the frozen loadout (effects/*.gd)
-#   pixel_fx    the ONE UltimatePixelFx of an EQUIPPED run (Paket F; a child
+#   pixel_fx    the ONE UltimatePixelFx of an EQUIPPED run (pixel presentation; a child
 #               of this node, created in setup(); a NONE run has none and sets
 #               no CombatController sink, so it behaves exactly as before).
 #               advance() steps its clock once per PLAYING physics step
@@ -126,7 +126,7 @@ func setup(run_flow: RunFlow, state: RunState, actor: Node3D, enemy_root: Node3D
 	if Catalog.has(frozen_loadout) and Catalog.character_of(frozen_loadout) == character_id:
 		loadout = frozen_loadout
 		effect = EFFECT_SCRIPTS[frozen_loadout].new()
-		# Paket F: the ONE presentation node of this equipped run.
+		# Ultimate pixel effects: the ONE presentation node of this equipped run.
 		pixel_fx = PixelFx.new()
 		pixel_fx.name = "UltimatePixelFx"
 		add_child(pixel_fx)
@@ -371,7 +371,7 @@ func hud_state() -> Dictionary:
 
 func owned_visuals() -> Array[Node3D]:
 	# The presentation nodes that currently show something of the running
-	# effect (empty when idle; Paket F: batched views, not one node per record).
+	# effect (empty when idle; pixel presentation: batched views, not one node per record).
 	if effect == null:
 		var none: Array[Node3D] = []
 		return none

@@ -41,10 +41,10 @@ extends "res://tests/visual/abomination_pixel_visual.gd"
 #              rim texels, >= 60 % of them shown in the ACTUAL A/B read-backs,
 #              and >= 6 RISE texels shown in total. The old 19-texel (1.045 m)
 #              burst has no rim texel at all and was 0/51 visible: it fails.
-#   OPACITY    (Fix02) after the capture the REAL Gunslinger sprite's
+#   OPACITY    (opaque player) after the capture the REAL Gunslinger sprite's
 #              modulate.a is exactly 1 (see PLAYER PRESENTATION below).
 #   side / behind also run the inherited upright_proof (kind RISE).
-# PLAYER PRESENTATION (Fix02): the fresh-arena player is in its real long
+# PLAYER PRESENTATION (opaque occlusion silhouette): the fresh-arena player is in its real long
 # spawn immunity, whose blink (IMMUNITY_TRANSPARENCY 0.55) is frozen while the
 # tree is paused; a translucent sprite is valid production behaviour but is no
 # opaque silhouette for an occlusion proof. Each case therefore saves the
@@ -53,7 +53,7 @@ extends "res://tests/visual/abomination_pixel_visual.gd"
 # real HUD (the manual director spawn otherwise leaves a stale boss-warning
 # HUD), captures, asserts modulate.a == 1 on the real sprite, runs the same
 # A/B pixel proofs at the same thresholds and restores the prior modulate.
-# FIXTURE MIGRATION (Fix01): the burst is now 63 texels wide; the player ON /
+# FIXTURE MIGRATION (wide emerge burst): the burst is now 63 texels wide; the player ON /
 # 0.6 m in FRONT of the root only covers the central part, which the rising
 # body honestly hides, so on / front keep their TRANSFORM order check and the
 # <= 15 % rule whenever >= 6 unmasked overlap texels exist, but their former
@@ -294,7 +294,7 @@ func grab() -> Image:
 
 
 func _case(arena: Node, boss: Node3D, case_name: String, offset: Vector3, label: String, size_value: Vector2i) -> void:
-	# PLAYER PRESENTATION staging (Fix02): opaque sprite for the occlusion
+	# PLAYER PRESENTATION staging: opaque sprite for the occlusion
 	# proof; only Sprite.modulate is touched and it is restored afterwards.
 	var sprite := arena.player.get("body_sprite") as AnimatedSprite3D
 	var prior_modulate: Color = sprite.modulate if sprite != null else Color.WHITE

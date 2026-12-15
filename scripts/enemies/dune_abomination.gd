@@ -46,7 +46,7 @@ extends "res://scripts/enemies/enemy.gd"
 #             marked warning near the player and calls emerge_at().
 #   DEATH     entered once from _on_death(); a long collapse, then freed.
 #
-# HOW IT HURTS (no second damage path; CHANGED CONTRACT, Step 7)
+# HOW IT HURTS (no second damage path; player health contract)
 # Only REAL attacks hurt, each with an EXPLICIT frozen player profile:
 #   CHARGE  the body during the committed sprint (ATTACK + CHARGE pattern),
 #           the pattern's hp_damage / infects / attack_key frozen at the windup
@@ -57,7 +57,7 @@ extends "res://scripts/enemies/enemy.gd"
 #   SLAM / VOLLEY / QUAKE (and the Pursuer's pieces): HazardField hazards with
 #           their own profiles, judged by the same poll
 # The body is HARMLESS while it emerges, approaches, winds up, slams,
-# recovers or burrows (it infected on contact in four states before Step 7);
+# recovers or burrows (plain body contact never infects in any state);
 # no boss melee was invented. Everything goes through the ONE player judge
 # (CombatController._try_contact_hit -> RunState.apply_player_hit) with the
 # same 2 s immunity, Sand Step protection and cures-first order as any
@@ -105,7 +105,7 @@ extends "res://scripts/enemies/enemy.gd"
 #   CLEANUP      owned_hazard_ids() names the quake id ONLY when escalated:
 #                the director evicts exactly it on death, loss and result.
 #
-# PIXEL PRESENTATION (Paket E2; scripts/presentation/abomination_pixel_fx.gd,
+# PIXEL PRESENTATION (Abomination pixel effects; scripts/presentation/abomination_pixel_fx.gd,
 # the quake pieces: scripts/presentation/abomination_quake_view.gd)
 # Opt-in ONLY when pixel_identity_ok(): this node's script resource_path IS
 # ABOMINATION_SCRIPT_PATH and its boss / enemy / definition ids are the
@@ -126,9 +126,9 @@ extends "res://scripts/enemies/enemy.gd"
 #             are unchanged (boss_burrow / boss_emerge still play here once).
 # Everything is presentation only: no state, timer, RNG draw, slot or cue.
 #
-# CHARGE TRACKING (Step 10, CHANGED CONTRACT; docs/ARCHITECTURE.md "Charge
+# CHARGE TRACKING (docs/ARCHITECTURE.md "Charge
 # tracking"). Applies to a CHARGE pattern that opts in (Burrowing Charge,
-# Mirror Lunge) of a boss BOUND to a run (enemy.gd "Step 10 charge impacts",
+# Mirror Lunge) of a boss BOUND to a run (enemy.gd "charge impacts (charge tracking)",
 # MIGRATION BOUNDARY); frozen on WINDUP entry. Other patterns, other bosses and
 # never-bound bosses keep the exact straight sprint and the ContactArea poll.
 #   TRACKING   only the first tracking_window_fraction of the REAL sprint
@@ -145,7 +145,7 @@ extends "res://scripts/enemies/enemy.gd"
 #              charge (unchanged ledger).
 #   ENEMIES    each normal unit swept by the sprint takes enemy_damage ONCE per
 #              charge through its own provenance gate (enemy-owned source and
-#              instigator: Step 9 ASSIST / NONE routes, never player credit,
+#              instigator: enemy-interaction ASSIST / NONE routes, never player credit,
 #              poison chains rooted in the enemy) and ONE forward shove
 #              (resistance, terrain). Bosses, the charger itself included, are
 #              immune; the player is never shoved.
@@ -159,11 +159,11 @@ extends "res://scripts/enemies/enemy.gd"
 #              for one poll; death, burrow, travel / result
 #              (cancel_tracked_charge) void it and close the ledger.
 #
-# STEP 10 PHASE 2 (approved addition, ESCALATED identity only: the gate of
+# ESCALATION PHASE 2 (approved addition, ESCALATED identity only: the gate of
 # STAGE ESCALATION above - this exact script and ids, a regular Endless event,
 # stage >= 2; first appearances, Timed Survival, the Saint, the Pursuer and
 # optional / hunter events are untouched; no health-based phase exists).
-# Numbers: AbominationEscalation "Step 10 Phase 2" (the shipped .tres).
+# Numbers: AbominationEscalation's escalated charge-tracking / slam-orbit exports (the shipped .tres).
 #   ESCALATED TRACKING  the Burrowing Charge's frozen profile becomes 50 % of
 #              the nominal sprint at <= 60 deg/s, <= 30 deg cumulative (instead
 #              of 35 % / 45 / 18), frozen on WINDUP entry like every profile.
@@ -185,7 +185,7 @@ extends "res://scripts/enemies/enemy.gd"
 #              was evicted or freed), bounded by slam_orbit_hold_limit (pulse
 #              warning - windup + active + cleanup grace); no attack may start
 #              while the last orbit is unresolved, so no charge overlaps it.
-#   MISSING    (Fix08) a request the HazardField refused or dropped never
+#   MISSING    (missing-request retirement) a request the HazardField refused or dropped never
 #              becomes a column. When the hold limit expires (the grace
 #              boundary, slam_orbit_grace_expiries) the orbit retires exactly
 #              those missing requests (HazardOrbit.retire_missing; counted in
@@ -198,7 +198,7 @@ enum BossState { EMERGE, APPROACH, WINDUP, ATTACK, RECOVERY, BURROW, HIDDEN, DEA
 
 # The BossDirector waits for this after a burrow (see HIDDEN).
 signal relocation_requested(boss_node: Node3D)
-# STEP 10 PHASE 2 (SLAM ORBIT): one outer column of an escalated slam with its
+# ESCALATION PHASE 2 (SLAM ORBIT): one outer column of an escalated slam with its
 # frozen HazardOrbit (CombatController._on_orbit_hazard_requested).
 signal orbit_hazard_requested(definition: HazardDefinition, position: Vector3, orbit: RefCounted)
 
@@ -228,7 +228,7 @@ const LANE_LIFT := 0.07
 const ChargeTracking := preload("res://scripts/enemies/ai/charge_tracking.gd")
 const ChargeFanView := preload("res://scripts/presentation/charge_fan_view.gd")
 const AbominationPixelArt := preload("res://scripts/presentation/abomination_pixel_art.gd")
-# STEP 10 PHASE 2 (see the header).
+# ESCALATION PHASE 2 (see the header).
 const HazardOrbitModel := preload("res://scripts/hazards/hazard_orbit.gd")
 
 @export var escalation: AbominationEscalation = ESCALATION_DEFAULT
@@ -276,7 +276,7 @@ var _tangible := true
 # Diagnostics for validation (never read by gameplay).
 var state_history: Array[int] = [BossState.EMERGE]
 var windups_started: int = 0
-# ENEMY INTERACTIONS (Step 9, docs/ARCHITECTURE.md "Enemy interactions"):
+# ENEMY INTERACTIONS (docs/ARCHITECTURE.md "Enemy interactions"):
 # the AUTHORITATIVE identity of ONE committed attack. Incremented exactly once
 # at the top of _start_windup (the Abomination, the Saint and the Pursuer all
 # commit through it), BEFORE any piece is requested, so every hazard piece of
@@ -334,12 +334,12 @@ var _abom_pustule_material: StandardMaterial3D
 var pixel_fx: AbominationPixelFx = null
 # Position at the previous charge step (ACTUAL displacement for the puffs).
 var _trace_from := Vector3.ZERO
-# HOW IT HURTS (Step 7): the frozen context of the current windup, its
+# HOW IT HURTS (player health): the frozen context of the current windup, its
 # once-per-charge ledger and a diagnostic counter.
 var _boss_attack: MeleeAttackContext = null
 var _boss_hit_landed := false
 var boss_hits_accepted: int = 0
-# CHARGE TRACKING (Step 10, see the header). Frozen on WINDUP entry of a
+# CHARGE TRACKING (see the header). Frozen on WINDUP entry of a
 # CHARGE: whether this attack is bound (tracked / swept), its profile and its
 # enemy-owned provenance.
 var tracking := ChargeTracking.new()
@@ -355,7 +355,7 @@ var _sweep_contact_flight: int = 0
 var sweep_contacts: int = 0
 var sweep_contacts_voided: int = 0
 var wall_room_stops: int = 0
-# STEP 10 PHASE 2 (see the header). The orbit of the CURRENT / last slam, the
+# ESCALATION PHASE 2 (see the header). The orbit of the CURRENT / last slam, the
 # run-owned alternation counter, the private orbit pulse recipe and the hold.
 var current_slam_orbit: RefCounted = null
 var orbit_slams_admitted: int = 0
@@ -364,7 +364,7 @@ var _orbit_pulse_recipe: HazardDefinition = null
 var escalated_tracking_attacks: int = 0
 var slam_orbit_hold_steps: int = 0
 var slam_orbit_grace_expiries: int = 0
-# Fix08: orbit requests retired as never created at a hold expiry (diagnostic).
+# Missing-request retirement: orbit requests retired as never created at a hold expiry (diagnostic).
 var slam_orbit_requests_retired: int = 0
 
 
@@ -467,7 +467,7 @@ func _make_quake_hazard(sound: StringName) -> HazardDefinition:
 	hazard.cap_priority = 2
 	hazard.activation_sound = sound
 	hazard.ambient_sound = &""
-	# PLAYER HIT PROFILE (Step 7): the tuning's explicit Grave Quake profile.
+	# PLAYER HIT PROFILE (player health): the tuning's explicit Grave Quake profile.
 	hazard.hp_damage = escalation_tune.quake_hp_damage
 	hazard.infects = escalation_tune.quake_infects
 	hazard.attack_key = escalation_tune.quake_attack_key
@@ -498,7 +498,7 @@ func _ready() -> void:
 # --------------------------------------------------------------- queries --
 
 func can_infect() -> bool:
-	# Legacy query (CHANGED CONTRACT, Step 7): the body can hit ONLY during a
+	# Legacy query (player health contract): the body can hit ONLY during a
 	# real CHARGE sprint (see HOW IT HURTS); walking, winding up, slamming,
 	# recovering, emerging and burrowing bodies are harmless.
 	return current_player_attack() != null
@@ -750,7 +750,7 @@ func can_start_attack(distance: float) -> bool:
 	# hurting on the HazardField's own clock (escalated bosses only).
 	if escalation_active and quake_unresolved():
 		return false
-	# STEP 10 PHASE 2: no attack (no charge) overlaps a live orbiting slam.
+	# ESCALATION PHASE 2: no attack (no charge) overlaps a live orbiting slam.
 	if slam_orbit_unresolved():
 		return false
 	for pattern in boss.patterns:
@@ -814,7 +814,7 @@ func _apply_quake_skip_rule(chosen: BossAttackPattern, candidates: Array[BossAtt
 
 func _start_windup(pattern: BossAttackPattern, to_player: Vector3) -> void:
 	# SNAPSHOT everything the attack will use, then telegraph it.
-	# Step 9: a NEW authoritative attack identity before any piece is requested.
+	# Enemy interactions: a NEW authoritative attack identity before any piece is requested.
 	hazard_attack_serial += 1
 	active_pattern = pattern
 	windup_seconds = pattern.get_windup_seconds()
@@ -826,7 +826,7 @@ func _start_windup(pattern: BossAttackPattern, to_player: Vector3) -> void:
 	facing = aim_direction
 	charge_travelled = 0.0
 	charge_distance_snapshot = -1.0
-	# HOW IT HURTS (Step 7): ONE frozen context per windup. Only a CHARGE
+	# HOW IT HURTS (player health): ONE frozen context per windup. Only a CHARGE
 	# pattern's body sweep uses it; hazard-based patterns carry their own
 	# profiles in their hazards and leave this context harmless.
 	var sweeps := pattern.kind == BossAttackPattern.Kind.CHARGE
@@ -839,14 +839,14 @@ func _start_windup(pattern: BossAttackPattern, to_player: Vector3) -> void:
 		var free_distance := AreaBounds.distance_to_wall(arena_bounds, aim_origin, aim_direction)
 		var body_radius := definition.radius if definition != null else 0.45
 		charge_distance_snapshot = clampf(free_distance - body_radius - 0.1, 0.0, pattern.charge_distance)
-	# CHARGE TRACKING (Step 10): bound or legacy, the profile and the
+	# CHARGE TRACKING: bound or legacy, the profile and the
 	# enemy-owned provenance of THIS attack are frozen NOW.
 	_void_sweep_contact()
 	_charge_bound = sweeps and is_run_bound()
 	_tracking_profile = ChargeTracking.make_profile(pattern.tracking_enabled, pattern.tracking_window_fraction,
 		pattern.tracking_turn_rate_degrees, pattern.tracking_max_turn_degrees) if _charge_bound else ChargeTracking.Profile.new()
 	if _charge_bound and _uses_escalated_tracking(pattern):
-		# STEP 10 PHASE 2: the escalated identity's own profile, frozen NOW.
+		# ESCALATION PHASE 2: the escalated identity's own profile, frozen NOW.
 		_tracking_profile = ChargeTracking.make_profile(true, escalation_tune.charge_tracking_window_fraction,
 			escalation_tune.charge_tracking_turn_rate_degrees, escalation_tune.charge_tracking_max_turn_degrees)
 		escalated_tracking_attacks += 1
@@ -864,7 +864,7 @@ func _start_windup(pattern: BossAttackPattern, to_player: Vector3) -> void:
 		last_pattern_id = pattern.id
 	if pattern.kind == BossAttackPattern.Kind.SLAM:
 		slam_center = aim_origin
-		# STEP 10 PHASE 2: an escalated slam freezes its orbit NOW (before any
+		# ESCALATION PHASE 2: an escalated slam freezes its orbit NOW (before any
 		# request); every other slam keeps the exact static ring.
 		current_slam_orbit = _admit_slam_orbit(pattern)
 		# The hazards' WARNING phase is the telegraph; the HazardField places
@@ -892,13 +892,13 @@ func _start_windup(pattern: BossAttackPattern, to_player: Vector3) -> void:
 
 
 func _uses_escalated_tracking(pattern: BossAttackPattern) -> bool:
-	# STEP 10 PHASE 2: the escalated identity's own Burrowing Charge profile.
+	# ESCALATION PHASE 2: the escalated identity's own Burrowing Charge profile.
 	return escalation_active and escalation_tune != null and escalation_tune.charge_tracking_enabled \
 		and pattern != null and pattern.kind == BossAttackPattern.Kind.CHARGE and escalation_identity_ok()
 
 
 func _admit_slam_orbit(pattern: BossAttackPattern) -> RefCounted:
-	# STEP 10 PHASE 2 (SLAM ORBIT): the frozen orbit of THIS slam, or null for
+	# ESCALATION PHASE 2 (SLAM ORBIT): the frozen orbit of THIS slam, or null for
 	# every non-escalated boss / disabled tuning / slam without outer columns.
 	slam_orbit_hold_limit = 0.0
 	if not escalation_active or escalation_tune == null or not escalation_tune.slam_orbit_enabled:
@@ -925,7 +925,7 @@ func _admit_slam_orbit(pattern: BossAttackPattern) -> RefCounted:
 
 
 func slam_orbit_unresolved() -> bool:
-	# STEP 10 PHASE 2: a column of the current / last slam may still warn or hurt.
+	# ESCALATION PHASE 2: a column of the current / last slam may still warn or hurt.
 	return current_slam_orbit != null and bool(current_slam_orbit.call(&"unresolved"))
 
 
@@ -998,13 +998,13 @@ func _attack_velocity(delta: float) -> Vector3:
 	# SLAM: planted while the discs fire.
 	if state_time >= active_pattern.attack_seconds:
 		if active_pattern.kind == BossAttackPattern.Kind.SLAM and slam_orbit_unresolved():
-			# STEP 10 PHASE 2 (PLANTED): stay until every orbiting column ended
+			# ESCALATION PHASE 2 (PLANTED): stay until every orbiting column ended
 			# its ACTIVE phase, bounded by the hold limit (never a lock).
 			if state_time < slam_orbit_hold_limit:
 				slam_orbit_hold_steps += 1
 				return Vector3.ZERO
 			slam_orbit_grace_expiries += 1
-			# Fix08 (MISSING-REQUEST RETIREMENT): at this existing bounded
+			# MISSING-REQUEST RETIREMENT: at this existing bounded
 			# boundary every request that never became a column (refused by a
 			# full queue, dropped or invalidated) is retired, so a finished slam
 			# cannot block every later attack forever. Registered columns stay
@@ -1277,7 +1277,7 @@ func _enter_emerge() -> void:
 
 
 func preview_presentation_state(next: BossState) -> bool:
-	# RENDER WARM-UP ONLY (docs/PERFORMANCE_WARMUP.md): on a shell prepared by
+	# RENDER WARM-UP ONLY (docs/ARCHITECTURE.md "Run entry and render preparation"): on a shell prepared by
 	# enemy.gd build_presentation_preview() that never entered the tree, show
 	# the EMISSION LAYER of `next` through the shipped _base_glow() path (the
 	# WINDUP/ATTACK telegraph glow, the RECOVERY glow). No entry effect, timer,

@@ -1,9 +1,9 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# ENEMY MELEE VISUAL (package 4c): real-renderer captures of the four enemy
-# melee profiles in the shipped arena. Worker-written WITHOUT an engine or a
-# renderer: NO capture exists yet and none is claimed; the coordinator runs it
+# ENEMY MELEE VISUAL (enemy melee): real-renderer captures of the four enemy
+# melee profiles in the shipped arena. Requires a real renderer; this file
+# claims no capture by itself. Run it
 # on Forward+ AND Compatibility.
 #
 # For 1280x720 and 640x480 (windowed), per profile (Walker, Runner, Tank,
@@ -19,14 +19,14 @@ extends SceneTree
 #   - A/B difference: the same paused frame captured again with ONLY the
 #     subject part hidden (sector or accent); some pixels inside the subject's
 #     projected screen box must change, and the part is restored afterwards
-#   - SCARAB STRIKE EXCEPTION (Fix09; the user removed the above-body pincer
+#   - SCARAB STRIKE EXCEPTION (sector-only Scarab strike; the user removed the above-body pincer
 #     billboard, enemy_melee_service ACCENTLESS_PROFILES): the ACTIVE ground
 #     sector is visible and the pincer accent is hidden; hiding ONLY the
 #     pincer changes ZERO pixels in the box where it would be drawn (the
 #     restore keeps it hidden), and the positive A/B of the ACTIVE ground
 #     sector (>= 6 pixels) proves the strike warning is really drawn.
 #     Walker / Runner / Tank keep the visible accent and its >= 6 pixel proof.
-#   - DENSITY (QA F10): the same A/B proof for EVERY held ground sector of the
+#   - DENSITY (every held sector): the same A/B proof for EVERY held ground sector of the
 #     dense still, one at a time, in the unchanged crowd (a visible=true flag
 #     alone is not accepted as proof that a warning can be seen)
 # Fixture staging (also in manifest.json): immune player, weapon disarmed,
@@ -51,7 +51,7 @@ const P_WINDUP := 1
 const P_ACTIVE := 3
 const P_RECOVERY := 4
 const SIZES := [Vector2i(1280, 720), Vector2i(640, 480)]
-# Fix09 SCARAB PINCER EXCEPTION (user-authorized Spread05, the service's
+# SCARAB PINCER EXCEPTION (user-authorized sector-only Scarab strike, the service's
 # ACCENTLESS_PROFILES gate): these profiles' strikes draw NO billboard accent.
 const ACCENTLESS := ["scarab"]
 # Per window size: 1 window check + 4 profiles x (warning 7, strike 6,
@@ -374,7 +374,7 @@ func ab_proof(label: String, part: Sprite3D, shown: Image, box: Rect2i, expected
 
 
 func absence_proof(label: String, part: Sprite3D, shown: Image, box: Rect2i, expected: Vector2i) -> void:
-	# Fix09 SCARAB PINCER EXCEPTION (user-authorized Spread05): the strike
+	# SCARAB PINCER EXCEPTION (user-authorized sector-only Scarab strike): the strike
 	# accent of an accentless profile is ABSENT. The same paused frame is
 	# captured again with ONLY that pooled accent hidden: ZERO pixels may change
 	# (same 0.06 threshold as every A/B proof) inside the box where the accent
@@ -439,7 +439,7 @@ func _profile(tag_name: String, path: String, size_value: Vector2i, size_tag: St
 				size_value)
 			await ab_proof("%s %s accent" % [tag_name, size_tag], accent, strike, accent_box, size_value)
 	else:
-		# Fix09 SCARAB PINCER EXCEPTION (see the header): the ACTIVE ground
+		# SCARAB PINCER EXCEPTION (see the header): the ACTIVE ground
 		# sector is the visible warning, the pincer accent is absent.
 		var parts := melee.call("slot_parts_visible", slot) as Array
 		check(accent != null and not accent.visible and zone != null and zone.visible
@@ -497,7 +497,7 @@ func _density(size_value: Vector2i, size_tag: String) -> void:
 	# staging is unchanged: the crowd is NOT thinned or moved for them).
 	check(held >= 1, "density %s: at least one bound warning to prove on screen (held %d)" % [size_tag, held])
 	var shown := await capture("density-%s" % size_tag, size_value, {"phase": "density", "held": held})
-	# QA F10: a visible=true flag is no proof that a warning can be SEEN. For
+	# Visibility proof: a visible=true flag is no proof that a warning can be SEEN. For
 	# EVERY held slot of this dense still, the same paused view is captured
 	# again with ONLY that slot's ground sector hidden; pixels inside its
 	# projected box must change (same 0.06 threshold and minimum of 6 as every

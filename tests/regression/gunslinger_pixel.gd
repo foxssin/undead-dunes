@@ -1,7 +1,7 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# GUNSLINGER PIXEL regression (Paket C1: attack VFX + report routing). It
+# GUNSLINGER PIXEL regression (Gunslinger pixel-art pass: attack VFX + report routing). It
 # exercises the PRODUCTION art module, the run's pixel renderer
 # (CombatController.pixel_fx), real arenas, real Player triggers, real
 # bullets in real physics steps and the real Powder Mark / Steady Hand
@@ -31,8 +31,8 @@ extends SceneTree
 #   steady     ring APPEAR once at the real readiness change, at the feet,
 #              RELEASE + steady muzzle only on real consumption, hidden at
 #              once when movement discards it
-#   isolation  Scattergunner pellets are never Gunslinger-styled (since Paket
-#              C2 they belong to the Scattergunner renderer), the shotgun
+#   isolation  Scattergunner pellets are never Gunslinger-styled (they
+#              belong to the Scattergunner renderer), the shotgun
 #              report is untouched, this renderer stays idle for them and
 #              for the Reaper
 #   lifecycle  pause freezes the renderer clock; a dense real volley
@@ -765,7 +765,7 @@ func _test_isolation() -> void:
 	await physics(2)
 	quiet_audio()
 	fire(arena, Vector3.RIGHT)
-	# Paket C2 changed the shotgun's OWN look (its pellets are now drawn by the
+	# The Scattergunner pixel-art pass changed the shotgun's OWN look (its pellets are now drawn by the
 	# separate Scattergunner renderer); what this check guards is unchanged:
 	# a shotgun pellet is never Gunslinger-styled or fed to THIS renderer.
 	var legacy: bool = arena.bullets.get_child_count() > 0

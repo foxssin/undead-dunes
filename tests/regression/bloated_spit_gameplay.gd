@@ -1,11 +1,11 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# BLOATED SPIT GAMEPLAY (package 3c + the user's ballistic extension): the
+# BLOATED SPIT GAMEPLAY (Bloated poison spit + the user's ballistic extension): the
 # real Bloated producer in REAL composed arenas (shipped arena scene, real
 # director spawns, real CombatController / HostileProjectiles, real physics,
-# the real player capsule and the existing infection judge). Headless.
-# Worker-written; the coordinator imports and executes it.
+# the real player capsule and the existing infection judge). Headless; import
+# the project in the editor first.
 #
 # Test priming: a test Bloated stands still (movement_speed 0, the usual
 # fixture), screen_check_override = 1 and, where the section is not about

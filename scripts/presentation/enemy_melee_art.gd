@@ -1,8 +1,8 @@
 extends RefCounted
 
 # ---------------------------------------------------------------------------
-# EnemyMeleeArt: the procedural pixel art of the enemy melee attacks (package
-# 4c, docs/ENEMY_MELEE.md). Presentation only; preloaded (never a global
+# EnemyMeleeArt: the procedural pixel art of the enemy melee attacks
+# (docs/ARCHITECTURE.md "Enemy melee"). Presentation only; preloaded (never a global
 # class), no autoloads, no asset file. Same pipeline and pixel size as the
 # Bloated spit art (bloated_spit_art.gd: character maps, nearest filtering,
 # dark contour, unshaded Sprite3D). Every texture is generated ONCE and cached

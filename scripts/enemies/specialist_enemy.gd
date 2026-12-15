@@ -11,7 +11,7 @@ extends "res://scripts/enemies/enemy.gd"
 #   is_targetable()    can bullets, ricochets, the Scythe, bleed ticks and
 #                      knockback affect this body right now?
 #   is_striking()      is the marked strike circle harmful right now?
-#   is_body_harmful()  RETIRED by Step 7: kept as a hook, but ordinary body
+#   is_body_harmful()  RETIRED (player health): kept as a hook, but ordinary body
 #                      contact never harms any more (see STRIKE PROFILE)
 # From those, can_take_damage() / can_infect() / is_touching_player() are
 # derived ONCE here, so projectile pierce, ricochet target selection, melee,
@@ -37,7 +37,7 @@ extends "res://scripts/enemies/enemy.gd"
 # behavior_seed (assigned by the SpawnDirector) seeds circle times, orbit
 # directions and other cosmetic choices, so seeded runs are reproducible.
 #
-# PIXEL MARKER (explicit OPT-IN, Paket E1)
+# PIXEL MARKER (explicit OPT-IN, specialist pixel effects)
 # _pixel_marker_family() returns -1 here: every specialist keeps the legacy
 # smooth ring/fill marker below. A variant that returns an
 # EnemySpecialistPixelArt FAMILY_* gets an EnemySpecialistPixelFx child
@@ -82,7 +82,7 @@ var _marker_color := Color(1.0, 0.35, 0.1)
 var _anim_clock: float = 0.0
 # PIXEL MARKER (opt-in only; null keeps the legacy marker).
 var pixel_fx: SpecialistPixelFx = null
-# STRIKE PROFILE (Step 7): the frozen context of the current attack and its
+# STRIKE PROFILE (player health): the frozen context of the current attack and its
 # once-per-strike ledger; strike_hits_accepted is a diagnostic.
 var _strike_attack: MeleeAttackContext = null
 var _strike_hit_landed := false
@@ -146,7 +146,7 @@ func can_take_damage() -> bool:
 
 
 func can_infect() -> bool:
-	# Legacy query: is a hit possible right now? Since Step 7 only the marked
+	# Legacy query: is a hit possible right now? Only the marked
 	# STRIKE window can hit (is_body_harmful() no longer harms).
 	return not is_dead and is_striking()
 
@@ -161,7 +161,7 @@ func is_touching_player() -> bool:
 	return false
 
 
-# ------------------------------------------------- player hit (Step 7) --
+# ------------------------------------------- player hit (player health) --
 # STRIKE PROFILE: the concrete specialist calls arm_strike_attack() when its
 # warning STARTS; the module's explicit hp_damage / infects / attack_key are
 # frozen into ONE AttackContext for this attack (a new warning = a new

@@ -28,7 +28,7 @@ func run() -> void:
 	var upgrades := UpgradeState.new(character)
 	var base := upgrades.get_stats()
 	check(is_equal_approx(base.interval, 0.45) and is_equal_approx(base.projectile_range, 18.0), "starting pistol is 0.45s and 18m")
-	# Step 7 scale contract (Changed-Contracts-DE.md "Fix07"): absolute damage is
+	# x100 enemy-health unit (docs/ARCHITECTURE.md "Enemy health unit x100"): absolute damage is
 	# x100 at the source (pistol 1.0 -> 100.0). Only absolute damage values are
 	# scaled in this file; counts, budgets as ratios, chain_scale, crit/execute
 	# multipliers, intervals, ranges and lifetimes are dimensionless/unchanged.

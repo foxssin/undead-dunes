@@ -1,7 +1,7 @@
 extends RefCounted
 
 # ---------------------------------------------------------------------------
-# HealthScale: THE named unit of enemy health and player-dealt damage (Step 7,
+# HealthScale: THE named unit of enemy health and player-dealt damage (health scaling,
 # docs/ARCHITECTURE.md "Enemy health unit x100"). Preloaded by path (never a
 # global class); static and pure.
 #
@@ -13,8 +13,8 @@ extends RefCounted
 # Because health and damage moved together, the number of hits, ticks and the
 # time to kill of every action are unchanged.
 #
-# WHERE THE UNIT LIVES (the complete list of migrated absolute values; the
-# Step 7 report Source-Profile-Matrix-DE.md has the table)
+# WHERE THE UNIT LIVES (the complete list of absolute values expressed in
+# this unit; this list is the authoritative table)
 #   data          EnemyDefinition.max_health of every enemy / elite / boss /
 #                 rescue base (data/enemies/*.tres) and WeaponDefinition.damage
 #                 (data/weapons/*.tres)
@@ -42,7 +42,7 @@ extends RefCounted
 
 # Enemy health / player damage points per legacy point.
 const UNIT := 100.0
-# The pre-Step-7 death boundary (enemy.gd) and its value in the new unit.
+# Enemy death threshold (enemy.gd): legacy-point value and the same threshold in the scaled unit.
 const LEGACY_DEATH_EPSILON := 0.001
 const DEATH_EPSILON := 0.1
 

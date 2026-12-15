@@ -1,6 +1,6 @@
 extends SceneTree
 
-# Coordinator regressions for independently reproduced ownership and overlay edges.
+# Reward presentation regressions for independently reproduced ownership and overlay edges.
 const Queue := preload("res://scripts/rewards/reward_presentation_queue.gd")
 var checks := 0
 var failures := 0

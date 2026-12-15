@@ -1,7 +1,7 @@
 extends RefCounted
 
 # ---------------------------------------------------------------------------
-# SaintFixture: the shared, documented STAGING of the Paket E3 suites
+# SaintFixture: the shared, documented STAGING of the Saint pixel suites
 # (tests/regression/saint_pixel.gd, tests/audio/saint_pixel_audio.gd; the
 # visual suite drives the same entries through its audited step clock).
 # Tests only, never referenced by production code.

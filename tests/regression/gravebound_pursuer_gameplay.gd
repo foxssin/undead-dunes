@@ -31,7 +31,7 @@ extends SceneTree
 #                visibly
 #   damage       all three characters' real weapons, Bleeding Edge bleed and
 #                all six Ultimates damage the real boss (attributed hits;
-#                Crossfire, G revision 1: a REAL cross line of the cluster on
+#                Crossfire impact cluster: a REAL cross line of the cluster on
 #                a live aimed anchor runs through the hunter, outside the
 #                pellet fan); cures-first and Last Harvest protection on its
 #                hazards
@@ -333,7 +333,7 @@ func _test_schedule() -> void:
 	bosses.advance(10.0, arena.elapsed_time)
 	await frames(1)
 	var second: Node3D = bosses.get_boss()
-	# STEP 7 SCALE CONTRACT (reports/Changed-Contracts-DE.md, "Einheit x100"):
+	# x100 ENEMY-HEALTH UNIT (docs/ARCHITECTURE.md, "Enemy health unit x100"):
 	# authored boss health x100 (180 -> 18000, 900 -> 90000).
 	check(second != null and is_equal_approx(float(second.get("max_health")), 18000.0 * 1.6), "stage 2 health 28800 as shipped")
 	if second != null:
@@ -685,7 +685,7 @@ func _test_attacks() -> void:
 	var hp_before: float = arena.run_state.hp
 	arena.player.global_position = victim
 	var judged: bool = under != null and bool(arena.combat.judge_contact(under))
-	# STEP 7 CHANGED CONTRACT (reports/Changed-Contracts-DE.md, "Boss-Hazards"):
+	# CHANGED CONTRACT (explicit hostile hit profiles, boss hazards):
 	# OLD every blade hit was an infection hit (Cure first); NEW the Grave Cleave
 	# piece (hazard id pursuer_cleave) carries attack_key pursuer_grave_cleave
 	# (gravebound_pursuer.gd _configure_tuning) = 30 HP, infects false.
@@ -986,7 +986,7 @@ func _test_damage() -> void:
 		boss.set_physics_process(false)
 		var cross_stage: Dictionary = {}
 		if ultimate_id == Catalog.CROSSFIRE:
-			# G revision 1: Crossfire's ULTIMATE damage is its impact cluster, which
+			# Crossfire impact cluster: Crossfire's ULTIMATE damage is its impact cluster, which
 			# never strikes the AIMED body (that one takes the normal pellet). The
 			# hunter therefore has to stand ON a real cross line of a cluster formed
 			# on ANOTHER live primary target (the anchor), outside the pellet fan.
@@ -1040,7 +1040,7 @@ func _test_damage() -> void:
 			_check_crossfire_on_hunter(arena, cross_stage, cross_before, dealt, ultimate_hits)
 
 
-# Crossfire staging (G revision 1, scripts/ultimates/effects/crossfire_effect.gd):
+# Crossfire staging (impact cluster, scripts/ultimates/effects/crossfire_effect.gd):
 # the anchor is a REAL live Tank the player aims at; its impact cluster's
 # 90-degree cross line (offset 0, half length 6 m) runs through the hunter,
 # CROSS_LATERAL m beside the impact, at 45 degrees from the muzzle: far outside

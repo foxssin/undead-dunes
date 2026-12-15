@@ -2,7 +2,7 @@ extends Node
 
 # ---------------------------------------------------------------------------
 # EnemyMeleeService: the run-owned BUDGET, WARNING POOL and HIT RESOLVER of the
-# enemy melee attacks (package 4c, docs/ENEMY_MELEE.md). Created ONCE by the
+# enemy melee attacks (docs/ARCHITECTURE.md "Enemy melee"). Created ONCE by the
 # run's CombatController (child node "EnemyMelee"), bound to every enemy
 # through CombatController.track_enemy (bind_enemy_melee, BEFORE the enemy
 # enters the tree); only actors with an EnemyDefinition.melee_attack module
@@ -39,7 +39,7 @@ extends Node
 #                            it) cancels the attack: no unseen strike can hit.
 #                            The GROUND SECTOR is that mandatory warning for
 #                            every profile.
-#   ACCENT PROFILE GATE      (user-authorized Spread05 change) the billboard
+#   ACCENT PROFILE GATE      (user-authorized Scarab side-coordination change) the billboard
 #                            strike accent above the attacker is drawn only for
 #                            profiles NOT listed in ACCENTLESS_PROFILES. The
 #                            Scarab (its closing-pincers billboard) is listed:
@@ -116,7 +116,7 @@ extends Node
 # A failed show / follow hides a slot only while it is free or still bound to
 # the SAME holder and flight: a slot re-granted inside a callback belongs to
 # a newer combo whose visuals are never touched by the stale caller.
-# Fix06: show_warning's stale-accent hide is such a callback point BEFORE any
+# Reentrant accent hide: show_warning's stale-accent hide is such a callback point BEFORE any
 # zone mutation; right after it the exact holder / flight / slot, the service
 # state and the pool parts are revalidated (_still_owns_slot), so a callback
 # that re-grants the slot can never have its sector moved, retextured or
@@ -490,7 +490,7 @@ func show_warning(holder: Node3D, flight: int, profile: StringName, reach: float
 		if striking:
 			stale_accents_hidden += 1
 		accent.visible = false
-		# Fix06 F2: that hide ran ANY visibility callback synchronously (it may
+		# Reentrancy guard: that hide ran ANY visibility callback synchronously (it may
 		# have cancelled this holder and even re-granted THIS slot to another
 		# holder that already showed its own warning). Revalidate the exact
 		# holder, flight, slot, service state and pool parts BEFORE the first
@@ -580,7 +580,7 @@ func follow_warning(holder: Node3D, flight: int, aim: Vector3, reach: float, bod
 
 
 func _still_owns_slot(index: int, zone: Variant, accent: Variant, holder: Variant, flight: int) -> bool:
-	# Fix06 F2 revalidation after a reentrant accent hide (see show_warning):
+	# Slot-ownership revalidation after a reentrant accent hide (see show_warning):
 	# the SAME live holder still holds the SAME slot for the SAME flight and
 	# still runs that attack, the service is live and not cancelling, and the
 	# slot's pooled parts are the same valid nodes. Missing parts fail closed.

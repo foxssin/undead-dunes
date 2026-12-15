@@ -1,7 +1,7 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# ENEMY INTERACTIONS VISUAL (Step 9, docs/ARCHITECTURE.md "Enemy
+# ENEMY INTERACTIONS VISUAL (docs/ARCHITECTURE.md "Enemy
 # interactions"): ACTUAL renderer captures of the UNCHANGED existing hazard
 # looks while they now damage normal units. Real composed arenas, the real
 # Player trigger, real enemy spawns, the real HazardField / CombatController
@@ -21,7 +21,7 @@ extends SceneTree
 # screen point lies inside the projected field. With a renderer the captured
 # image must have the exact window size and must not be flat (luminance spread
 # in the field's screen box), so a blank or black frame can never pass.
-# PHYSICAL PIXELS (Fix01): projections are LOGICAL viewport coordinates of the
+# PHYSICAL PIXELS (stretch-aware sampling): projections are LOGICAL viewport coordinates of the
 # canvas_items / expand stretch (1280 x 960 for a 640 x 480 window); every
 # image sample and readability radius is converted to the image's physical
 # pixels first. Per capture, explicit controls prove it: the logical viewport
@@ -272,7 +272,7 @@ func projected_radius(camera: Camera3D, center: Vector3, radius: float) -> float
 	return a.distance_to(b)
 
 
-# PHYSICAL PIXELS (Fix01). Camera3D.unproject_position and get_visible_rect()
+# PHYSICAL PIXELS (stretch-aware sampling). Camera3D.unproject_position and get_visible_rect()
 # answer in the root viewport's LOGICAL 2D space: the content-scaled canvas of
 # the project's canvas_items / expand stretch (base 1280 x 720), e.g. 1280 x 960
 # for a 640 x 480 window. The captured Image (and the window) has PHYSICAL
@@ -338,7 +338,7 @@ func capture(arena: Node, file_name: String, expected: Vector2i, focus: Vector3,
 
 
 func _coordinate_controls(arena: Node, file_name: String, expected: Vector2i, focus: Vector3, radius: float) -> void:
-	# Fix01 explicit controls of PHYSICAL PIXELS and of _spread itself, on
+	# Explicit controls of PHYSICAL PIXELS and of _spread itself, on
 	# synthetic images of the capture's own size (never saved, never replacing
 	# a capture; the real capture is judged by the unchanged > 0.04 check).
 	var visible := root.get_visible_rect()

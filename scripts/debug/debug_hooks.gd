@@ -16,7 +16,7 @@ extends RefCounted
 # ---------------------------------------------------------------------------
 
 const EXPIRY_FLOOR := 0.05
-# Godmode "no fatal expiry": the HP a guarded lethal hit leaves (Step 7).
+# Godmode "no fatal expiry": the HP a guarded lethal hit leaves (player health).
 const HP_FLOOR := 1.0
 const ENEMY_PATH := "res://data/enemies/"
 const INSIGHT_PROBES := "res://scripts/debug/insight_probes.gd"
@@ -69,7 +69,7 @@ func guard_hit(hp_damage: float = 0.0) -> void:
 	# The same protection applies when a further bite subtracts five seconds.
 	# An immune contact must not extend the clock. The model still records
 	# the real accepted hit and grants its ordinary immunity afterward.
-	# Step 7: a hit whose HP damage would be lethal leaves the fixture at
+	# Player health: a hit whose HP damage would be lethal leaves the fixture at
 	# HP_FLOOR instead (the hit, its immunity and its infection still apply).
 	var a := arena()
 	if a == null or not no_fatal_expiry:
@@ -157,7 +157,7 @@ func execute(command: StringName, value: Variant = null) -> String:
 			a.discovery.on_upgrade_applied(StringName(value))
 		&"insight":
 			# Fixture-only rank editing, including lowering/resetting. Since the
-			# Insight Rework the rank is the run's SEPARATE InsightState rank
+			# Insight rank: the rank is the run's SEPARATE InsightState rank
 			# (never an UpgradeState rank): set it there directly. A legacy
 			# dune_sight weapon rank left by an older fixture is removed, so it
 			# can never count as a skill. Never edit .tres data.
@@ -198,7 +198,7 @@ func execute(command: StringName, value: Variant = null) -> String:
 		&"saint_summon":
 			# Visit the mirror (real offer, DISCOVERY flow), then submit Summon
 			# through the discovery owner's claim handler with the CURRENT token.
-			# Insight Rework: the mirror exists only after the quest's Echo
+			# Insight quest: the mirror exists only after the quest's Echo
 			# Shrine; the fixture first advances the REAL quest there (see
 			# &"insight_quest"; only the segment walks are skipped).
 			if not state.insight.quest.has_placement(InsightQuestState.STATION_MIRROR) \

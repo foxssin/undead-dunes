@@ -1,10 +1,10 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# COIN REWARDS GAMEPLAY: the Coin Rewards package (docs/COIN_REWARDS.md)
+# COIN REWARDS GAMEPLAY: Coin rewards (docs/ARCHITECTURE.md "Coin rewards")
 # through REAL composed arenas, director spawns, the ONE kill pipeline, the
 # real reward chests, the real SECURED finales and the real result screen.
-# Headless. NOT RUN by the author (no engine access); the coordinator runs it.
+# Headless.
 #
 #   pipeline   an eligible death rolls ONCE on the Coin stream (positioned by
 #              a probe copy of the run's own RNG state: deterministic test
@@ -271,7 +271,7 @@ func force_roll(arena: Node, hit: bool) -> bool:
 	# Deterministic test randomness: a PROBE copy of the run's own Coin stream
 	# finds the next draw that hits (or misses); the stream is positioned at
 	# exactly that draw. Nothing else reads this stream.
-	# CHANGED CONTRACT (Step 8, docs/ARCHITECTURE.md "Character base stats"):
+	# CHANGED CONTRACT (docs/ARCHITECTURE.md "Character base stats"):
 	# this suite runs the Gunslinger, whose +10 % relative Luck makes the
 	# live roll ONE randf() < 5.5 % (LuckRoll). The probe therefore predicts
 	# with the controller's own roll_hits(rng, luck) and the run's bound Luck

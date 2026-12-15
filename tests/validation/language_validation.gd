@@ -177,7 +177,7 @@ func run() -> void:
 	var state := RunState.new()
 	state.insight.set_rank(3)
 	var model := InsightDiscoveryModel.new()
-	# Insight Rework: the first quest station (placed through the pure quest
+	# Insight quest: the first quest station (placed through the pure quest
 	# model at the origin; the field's world probes are not needed here).
 	check(state.insight.quest.record_placement(&"trace_1", Vector3.ZERO, 3), "first trace placed in the model")
 	var definition: InsightDiscoveryDefinition = load("res://data/insight/lost_trace_1.tres")

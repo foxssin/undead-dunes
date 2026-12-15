@@ -1,7 +1,7 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# ULTIMATE PIXEL (Paket F) regression: the six Ultimates' pixel presentation
+# ULTIMATE PIXEL (Ultimate pixel-art pass) regression: the six Ultimates' pixel presentation
 # and the three user-authorised mechanic revisions (Sun Lance barrage,
 # Crossfire hitscan, nine-dash Last Harvest) through the REAL arena
 # (scenes/run/arena.tscn, Desert Dunes Endless), its real UltimateController,
@@ -87,7 +87,7 @@ const DamageSource := preload("res://scripts/combat/damage_source.gd")
 const TITLE_SCENE := "res://scenes/ui/menus/title_screen.tscn"
 const SAINT_POOL := "res://data/hazards/saint_pool.tres"
 const ABOMINATION := "res://data/enemies/dune_abomination.tres"
-# Step 7: the boss pattern data and the explicit-attack fixture of the Last
+# Explicit hostile profiles: the boss pattern data and the explicit-attack fixture of the Last
 # Harvest protection probe (loaded at runtime; a Node fixture is never preloaded).
 const ABOMINATION_BOSS := "res://data/bosses/dune_abomination.tres"
 const EXPLICIT_SOURCE := "res://tests/fixtures/explicit_attack_source.gd"
@@ -99,7 +99,7 @@ const FLOW_PLAYING := 0
 const FLOW_PAUSED := 1
 const FLOW_UPGRADE := 2
 const FLOW_RESULT := 3
-# G revision 1 appended 11 cells (DRAGON_SHOT 2, FAN_SPARK 3, SWEEP 2 x 3) and
+# The Ultimate refinements add 11 cells (DRAGON_SHOT 2, FAN_SPARK 3, SWEEP 2 x 3) and
 # the engulfing body fire's BLAZE 6 variants x 4 frames = 24.
 const EXPECTED_CELLS := 103
 # Minimum checks per section = the checks a passing run executes there
@@ -473,7 +473,7 @@ func _test_sun() -> void:
 	var outside := Fixture.spawn(arena, TANK, Vector3(12.0, 0.0, 9.0), 500.0)
 	var d := float(controller.reference_damage())
 	await physics(2)
-	# Step 7 scale contract (Changed-Contracts-DE.md, "Fix09"): the reference
+	# x100 enemy-health unit (reference damage D): the reference
 	# damage D is x100, old 1.0 -> new 100.0 (the pistol's whole trigger budget).
 	# Every assertion below stays D-relative (shot_damage = 2/3 D = 66.67 now).
 	check(await Fixture.activate(self, arena) and near(d, 100.0), "the real action activates Sun Lance (D = the pistol's whole trigger budget)")
@@ -619,8 +619,8 @@ func _test_crossfire() -> void:
 	var arena: Node = await arena_with(Catalog.CROSSFIRE, 5201)
 	var controller: Node = arena.ultimates
 	var hero: Node3D = arena.player
-	# G REVISION 1: the crossing shots form an impact cluster around the aimed
-	# hit (supersedes the screen-wide ladder); the sideways corridor is now the
+	# Crossfire impact cluster: the crossing shots form a cluster around the
+	# aimed hit (no screen-wide ladder); the sideways corridor is the
 	# cluster's cross line at the 20 m kill probe.
 	var stage := Fixture.clear_bearing(arena, 46.0, 2.5, 19.5, 6.5)
 	check(not stage.is_empty(), "staging: an aim bearing with a cactus-free 46 m forward and 6.5 m sideways corridor exists")
@@ -635,7 +635,7 @@ func _test_crossfire() -> void:
 	var behind := Fixture.spawn(arena, WALKER, aim * -6.0, 200.0)
 	var d := float(controller.reference_damage())
 	await physics(2)
-	# Step 7 scale contract (Changed-Contracts-DE.md, "Fix09"): the shotgun's
+	# x100 enemy-health unit (reference damage D): the shotgun's
 	# TOTAL trigger budget D is x100, old 5.0 -> new 500.0. All later damage,
 	# kinematic and geometry assertions stay D-relative / unit-free.
 	check(await Fixture.activate(self, arena) and near(d, 500.0), "Crossfire activates (D = the shotgun's TOTAL trigger budget, 500.0)")
@@ -999,7 +999,7 @@ func _test_harvest() -> void:
 	var lane_target := Fixture.spawn(arena, TANK, Vector3(4.0, 0.0, 0.0), 500.0)
 	var weak_id := watch(Fixture.spawn(arena, WALKER, Vector3(6.0, 0.0, 0.0), 0.01, 1))
 	var d := float(controller.reference_damage())
-	# STEP 7 CHANGED CONTRACT (reports/Changed-Contracts-DE.md, "Koerperkontakt"):
+	# CHANGED CONTRACT (body contact never hurts):
 	# OLD the probe judged a plain Walker body and an idle boss body as real
 	# infection sources; NEW every enemy body is harmless (refused as harmless
 	# BEFORE the protection check), so the "enemy" and "boss" roles are the
@@ -1292,8 +1292,8 @@ func _test_preserved() -> void:
 		Fixture.spawn(dragon_arena, TANK, Vector3(-5.0, 0.0, 1.8), 300.0), Fixture.spawn(dragon_arena, TANK, Vector3(-5.0, 0.0, -1.8), 300.0)]
 	await physics(2)
 	dragon.call("apply_burn", primary, float(dragon.get("primary_tick")), false, dragon_controller.context)
-	# Step 7 scale contract (Changed-Contracts-DE.md, "Fix09"; same as
-	# ultimate_playtest_rework Fix08): the forced killing blow is x100,
+	# x100 enemy-health unit (same as in
+	# ultimate_playtest_rework.gd): the forced killing blow is x100,
 	# old 99999 -> new 9999900. A Tank x300 now has 600 x 300 = 180000 HP
 	# (was 1800), so 99999 no longer killed it and the death burst never fired.
 	primary.call("take_attributed_hit", 9999900.0, DamageSource.PROJECTILE)
@@ -1617,7 +1617,7 @@ func _test_budgets() -> void:
 	var fx: Node = controller.pixel_fx
 	var hero: Node3D = arena.player
 	var view := fx.call("view_node") as MultiMeshInstance3D
-	# G revision 1: + 48 tracked Dragon projectiles x (1 + 2 embers); the live
+	# Dragon projectiles: + 48 tracked Dragon projectiles x (1 + 2 embers); the live
 	# layer holds 32 engulfed burning bodies x 9 quads = 288 (was 224):
 	# 288 + 160 + 40 + 144 = 632.
 	check(view.multimesh.instance_count == PixelFx.MAX_INSTANCES and PixelFx.MAX_INSTANCES == 632 and view.multimesh.mesh == PixelArt.upright_quad()

@@ -2,7 +2,7 @@ extends Node3D
 
 # ---------------------------------------------------------------------------
 # QA-ONLY warning holder for a CONFIGURED (flesh profile) HostileProjectiles
-# pool (package 4d tests: zombie_flesh_throw_core.gd). It answers exactly what
+# pool (walker flesh throw tests: zombie_flesh_throw_core.gd). It answers exactly what
 # the pooled warning art asks of a holder (is_dead, is_flesh_warning_running,
 # flesh_flight, cancel_flesh_warning) and counts the cancellations, so the
 # pool's budgets, admission guards, revalidation and cancellation transaction

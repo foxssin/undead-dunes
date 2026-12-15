@@ -1,11 +1,11 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# WARDEN BLADES (package 3a, docs/PASSIVES.md): the pure rules, the run-rank
+# WARDEN BLADES (docs/ARCHITECTURE.md "Passives"): the pure rules, the run-rank
 # card in the level-up pool, its presentation, the damage attribution policy,
 # the fixed presentation pools and the controller's once-only composition.
 # Headless, no arena (the real-arena behaviour is warden_blades_gameplay.gd).
-# Worker-written; the coordinator imports and executes it.
+# Import the project in the editor first.
 #
 #   rules         0.5 damage per hit (user-approved; replaces the earlier 10),
 #                 rank II exactly 1/3 per blade (2/3 of the base, never
@@ -109,7 +109,7 @@ func _state(character_index: int) -> UpgradeState:
 # ------------------------------------------------------------------ rules --
 
 func _test_rules() -> void:
-	# STEP 7 SCALE CONTRACT (reports/Changed-Contracts-DE.md, "Einheit x100"):
+	# x100 ENEMY-HEALTH UNIT (docs/ARCHITECTURE.md "Enemy health unit x100"):
 	# the user-approved 0.5 / 1/3 per blade hit are 50 / 100/3 in the x100
 	# enemy-health unit (a base Walker has 100 HP): the same two hits per
 	# Walker at rank 0, the same three at rank II. Exact floats as before.
@@ -261,7 +261,7 @@ func _test_presentation() -> void:
 	for row: Dictionary in second.rows:
 		second_keys.append(row.key)
 	var damage_row: Dictionary = second.rows[second_keys.find(&"warden_damage")]
-	# Step 7 scale contract: 0.5 -> 1/3 is 50 -> 100/3 (shown "50 -> 33.33").
+	# x100 enemy-health unit: 0.5 -> 1/3 is 50 -> 100/3 (shown "50 -> 33.33").
 	check(is_equal_approx(float(damage_row.before), 50.0) and is_equal_approx(float(damage_row.after), 100.0 / 3.0),
 		"rank II row: 50 -> 100/3 damage per hit")
 	check(String(damage_row.text) == "Damage per blade hit: 50 -> 33.33", "rank II text names 50 -> 33.33 (never 10 / 6.67)")

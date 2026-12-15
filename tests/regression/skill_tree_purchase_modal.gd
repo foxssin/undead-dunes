@@ -1,12 +1,12 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# SKILL TREE PURCHASE MODAL (package 3a, docs/SKILL_TREES.md "Purchase
-# dialog"): the REAL Character Select, its Skill Tree dialog and the ONE
+# SKILL TREE PURCHASE MODAL (docs/ARCHITECTURE.md "Skill trees", purchase
+# dialog): the REAL Character Select, its Skill Tree dialog and the ONE
 # shared purchase dialog with raw keyboard / mouse / controller input on
 # in-memory profiles. Headless (layout + behaviour); captures live in
-# tests/visual/skill_tree_purchase_visual.gd. Worker-written; the
-# coordinator imports and executes it.
+# tests/visual/skill_tree_purchase_visual.gd. Import the project in the
+# editor first.
 #
 #   every      every node of all three trees and the Shared page opens the
 #              SAME dialog with name, target rank, cost, payer and balance;
@@ -598,7 +598,7 @@ func _test_warden() -> void:
 		profile.skill_trees.retained["ultimate.last_harvest"] = "imported"))
 	var select: Control = await open_select(1)
 	var dialog: Control = await open_tree(select)
-	# CHANGED CONTRACT (step 8 Fix01): the Reaper tree gained the three
+	# CHANGED CONTRACT (character base stats): the Reaper tree gained the three
 	# base-stat nodes Vitality / Armour / Fortune, so the graph has exactly 9
 	# nodes (was 6). The six legacy nodes stay listed explicitly.
 	check(String(dialog.character_id) == "desert_reaper" and (dialog.node_order as Array).size() == 9,
@@ -644,9 +644,9 @@ func _test_warden() -> void:
 	check(String(dialog.message_label.text) == LocText.render(LocText.msg("Unlocked {name} for {cost} Skill Points. Every character can equip it on the Passive Loadout page; nothing was equipped automatically.",
 		{"name": LocText.msg("Warden Blades"), "cost": 6})), "the success message points to the Passive Loadout page")
 	check(String(dialog.call("node_text", warden_node)).contains("Owned"), "the node shows Owned")
-	# CHANGED CONTRACT (step 8 Fix01): the approved Step 7 x100 health unit
-	# made WardenBladesRules.BASE_DAMAGE 50 (legacy 0.5); the old "0.5"
-	# expectation was stale before step 8. The detail must show the EXACT
+	# CHANGED CONTRACT (x100 enemy-health unit): the approved x100 health unit
+	# made WardenBladesRules.BASE_DAMAGE 50 (legacy 0.5); a "0.5"
+	# expectation would be stale. The detail must show the EXACT
 	# formatted damage-per-hit clause, not just any "50" (e.g. the armour cap).
 	check(is_equal_approx(WardenRules.BASE_DAMAGE, 50.0) and LocText.format_number(WardenRules.BASE_DAMAGE, 1, 2) == "50.0",
 		"WardenBladesRules.BASE_DAMAGE is exactly 50 (EN format 50.0)")

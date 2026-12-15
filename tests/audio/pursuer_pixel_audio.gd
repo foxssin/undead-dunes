@@ -1,7 +1,7 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# PURSUER PIXEL AUDIO (Paket E4): the ten re-layered Gravebound Pursuer cues
+# PURSUER PIXEL AUDIO (Pursuer pixel-art pass): the ten re-layered Gravebound Pursuer cues
 # (pursuer_warning, pursuer_emerge, pursuer_burrow, pursuer_cleave_tell,
 # pursuer_cleave, pursuer_furrow_tell, pursuer_furrow_erupt,
 # pursuer_ring_tell, pursuer_ring_erupt, pursuer_phase2), their real routing
@@ -43,8 +43,8 @@ extends SceneTree
 #            peak above -1 dBFS fails), event times derived from the effective
 #            runtime timings and bound to the cue starts the arena run measured;
 #            manifest.json beside them. OFFLINE LIMITS: no pitch jitter, no
-#            global pool, no bus limiter. Nobody has listened to these files in
-#            this package; numbers are not a listening approval.
+#            global pool, no bus limiter. The exported files still need a human
+#            listening review; numbers are not a listening approval.
 #
 # STAGING: tests/support/pursuer_fixture.gd (real director hunter slot,
 # debug_next_pattern at legal ranges, screen gate forced, cooldown zeroed,
@@ -87,7 +87,7 @@ const ONE_SHOTS: Array[StringName] = [&"pursuer_warning", &"pursuer_emerge", &"p
 const WATCHED: Array[StringName] = [&"pursuer_warning", &"pursuer_emerge", &"pursuer_burrow", &"pursuer_cleave_tell",
 	&"pursuer_cleave", &"pursuer_furrow_tell", &"pursuer_furrow_erupt", &"pursuer_ring_tell", &"pursuer_ring_erupt",
 	&"pursuer_phase2", &"pursuer_death"]
-# The playback fields of these cues (Paket E4 changed only their layers).
+# The playback fields of these cues (the pixel-art re-layering changed only their layers).
 const KEPT_FIELDS := {
 	&"pursuer_warning": {"volume_db": -9.0, "group": &"boss_alert", "max_voices": 1, "min_interval": 1.0, "steal": false,
 		"priority": 2, "gameplay": true},
@@ -110,7 +110,7 @@ const KEPT_FIELDS := {
 	&"pursuer_phase2": {"volume_db": -8.0, "group": &"boss_alert", "max_voices": 1, "min_interval": 1.0, "steal": true,
 		"priority": 2, "gameplay": true},
 }
-# pursuer_death exactly as shipped before Paket E4 (byte-equivalent).
+# pursuer_death exactly as shipped before the pixel-art re-layering (byte-equivalent).
 const UNTOUCHED := {
 	&"pursuer_death": {
 		"volume_db": -6.0, "group": &"boss_death", "max_voices": 1, "min_interval": 0.5,

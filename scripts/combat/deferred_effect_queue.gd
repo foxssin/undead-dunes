@@ -2,7 +2,7 @@ extends RefCounted
 
 # ---------------------------------------------------------------------------
 # DeferredEffectQueue: the shared, BOUNDED FIFO kernel of deferred combat
-# effects (package 4a, docs/ARCHITECTURE.md "Combat lifecycle and effect
+# effects (docs/ARCHITECTURE.md "Combat lifecycle and effect
 # primitives"). Preloaded (never a global class); plain data only.
 #
 # USERS (each owns its OWN instance: own capacity, own budget, own order)

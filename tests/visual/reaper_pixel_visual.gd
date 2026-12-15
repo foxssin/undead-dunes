@@ -1,7 +1,7 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# REAPER PIXEL visual fixture (Paket D): captures of the REAL arena, camera,
+# REAPER PIXEL visual fixture (Reaper pixel-art pass): captures of the REAL arena, camera,
 # render pipeline, Player swings / dashes, bleed, spread and Blood Path. No
 # mock art: every effect on screen was produced by a production event. The
 # tree is PAUSED for every still; time advances only through production clocks:

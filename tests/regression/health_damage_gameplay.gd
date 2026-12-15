@@ -1,9 +1,9 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# HEALTH DAMAGE GAMEPLAY: Step 7 in a REAL composed arena (the production
-# CombatController judge, RunState, HUD, medkit and oasis owners). Headless.
-# NOT RUN by the author (no engine access); the coordinator runs it.
+# HEALTH DAMAGE GAMEPLAY: player health and damage in a REAL composed arena (the
+# production CombatController judge, RunState, HUD, medkit and oasis owners).
+# Headless.
 #
 #   profiles  every hostile producer reaches the ONE judge with its approved
 #             profile: the real Walker / Runner / Tank / Scarab strikes (a real
@@ -22,7 +22,7 @@ extends SceneTree
 #             a second hit from the same charge / sweep, a hazard hits again
 #             only after the immunity, a NON-infecting damaging flight is still
 #             intercepted by a shield (and hits without one), the lethal HP
-#             priority ends the run with the health cause; Fix10: REAL default
+#             priority ends the run with the health cause; one judge offer per flight: REAL default
 #             pool Bloated flights (infecting AND damage-only) whose
 #             hit_accepted listener clears only the immunity and judges the
 #             SAME ball again get ONE hit / signal / 10 HP debit and no second
@@ -81,14 +81,14 @@ const JACKAL_RECOVER := 4
 const BOSS_APPROACH := 1
 const BOSS_ATTACK := 3
 const BOSS_RECOVERY := 4
-# Continuation 01: every minimum equals the section's FULL check count (the
+# Full-count minima: every minimum equals the section's FULL check count (the
 # Coin suites' convention), so a silently skipped staging (e.g. a contact body
-# that failed to spawn) can never pass short. Counted from the code: profiles
-# 51, contact 25, rules 21, flow 21, medkit 21, oasis 6 (+1 teardown = 146).
-# Fix02: +1 warning-reservation check per real lob (launch_ball): profiles
-# 53 (spit, flesh), rules 23 (shielded, open probe); total 150.
-# Fix10: rules +37 (two default-spit reentry cases x 15, slot-reuse case 7)
-# = 60; total 187. Raised to the complete unconditional count, never lowered.
+# that failed to spawn) can never pass short. Counted from the code:
+# profiles 53 (51 + one warning-reservation check per real lob: spit, flesh),
+# contact 25, rules 60 (21 + 2 warning-reservation probes: shielded, open
+# + 37 default-spit flight checks: two reentry cases x 15, slot-reuse case 7),
+# flow 21, medkit 21, oasis 6 (+1 teardown = 187 in total). The complete
+# unconditional count, never lowered.
 const SECTION_MINIMUMS := {"profiles": 53, "contact": 25, "rules": 60, "flow": 21, "medkit": 21, "oasis": 6}
 
 
@@ -127,7 +127,7 @@ var results: Array[StringName] = []
 var reentry_source: Node3D = null
 var reentry_arena: Node = null
 var reentry_answers: Array[bool] = []
-# Fix10 default-spit probe (see _on_spit_reentry): mode "reenter" / "reuse".
+# Default-spit probe (see _on_spit_reentry): mode "reenter" / "reuse".
 var spit_probe_arena: Node = null
 var spit_probe_mode := ""
 var spit_probe_events := 0
@@ -348,7 +348,7 @@ func melee_hit(arena: Node, path: String) -> Dictionary:
 	arena.combat.clear_transient_actors(null)
 	await physics(2)
 	var direction := clear_direction(arena, 3.0)
-	# Fix03: the staging distance is DERIVED from the authored module, not a
+	# Derived staging: the staging distance is DERIVED from the authored module, not a
 	# universal 1.3 m. With movement_speed 0 the actor never closes in, so it
 	# must stand inside its own start distance (MeleeAttack.start_distance:
 	# reach + player capsule radius - start_margin, enemy.gd _try_begin_melee)
@@ -372,7 +372,7 @@ func melee_hit(arena: Node, path: String) -> Dictionary:
 	arena.run_state.immunity_remaining = 0.0
 	var state: RunState = arena.run_state
 	var before := state.hp
-	# Fix02: hits_taken is the run's CUMULATIVE statistic (reset_vitals never
+	# Cumulative statistic: hits_taken is the run's CUMULATIVE statistic (reset_vitals never
 	# clears it); this scenario measures its own delta.
 	var hits_before := state.hits_taken
 	for step in range(240):
@@ -385,7 +385,7 @@ func melee_hit(arena: Node, path: String) -> Dictionary:
 
 
 func launch_ball(arena: Node, pool: Node, holder: Node3D, spec: Resource, frozen: AttackContext, label: String) -> bool:
-	# ONE real lob through the PRODUCER's own pool lifecycle (Fix02): the
+	# ONE real lob through the PRODUCER's own pool lifecycle: the
 	# holder-bound warning reservation first (the Bloated: default poison pool,
 	# try_begin_warning(self); the Walker: the configured flesh pool,
 	# try_begin_warning(self, frozen flight id)), then launch, which ends that
@@ -657,7 +657,7 @@ func _on_reentry(_result: StringName, _source: Node3D) -> void:
 
 
 func ball_points(hero: Node3D, holder: Node3D, spec: Resource) -> PackedVector3Array:
-	# Fix10: the same body / spawn points launch_ball computes, without a
+	# Spit flight helper: the same body / spawn points launch_ball computes, without a
 	# check (it is also used from inside a hit_accepted listener).
 	var offset := hero.global_position - holder.global_position
 	offset.y = 0.0
@@ -669,7 +669,7 @@ func ball_points(hero: Node3D, holder: Node3D, spec: Resource) -> PackedVector3A
 
 
 func live_ball(pool: Node) -> Node3D:
-	# Fix10: the pool's one active slot (null = none).
+	# Spit flight helper: the pool's one active slot (null = none).
 	var pool_slots: Array = pool.get(&"slots")
 	for slot: Node3D in pool_slots:
 		if bool(slot.get(&"active")):
@@ -678,7 +678,7 @@ func live_ball(pool: Node) -> Node3D:
 
 
 func _on_spit_reentry(_result: StringName, source: Node3D) -> void:
-	# Fix10: a REAL hit_accepted listener for a DEFAULT-pool spit flight.
+	# One judge offer per flight: a REAL hit_accepted listener for a DEFAULT-pool spit flight.
 	# "reenter": clears ONLY the global immunity and asks the pool's own judge
 	#            entry (judge_hostile_hit) about the SAME ball again; the
 	#            flight's one-shot offer must refuse it.
@@ -708,7 +708,7 @@ func _on_spit_reentry(_result: StringName, source: Node3D) -> void:
 
 
 func _spit_reentry_case(arena: Node, infecting: bool) -> void:
-	# Fix10 (15 checks): a REAL Bloated holder, the run's DEFAULT poison pool
+	# Spit reentry (15 checks): a REAL Bloated holder, the run's DEFAULT poison pool
 	# and a real lob that physically reaches the player's capsule through the
 	# arena's own PLAYING step (no fabricated source, no forced hit). The
 	# explicit 10 HP profile with infects = `infecting`.
@@ -785,7 +785,7 @@ func _spit_reentry_case(arena: Node, infecting: bool) -> void:
 
 
 func _spit_reuse_case(arena: Node) -> void:
-	# Fix10 (7 checks): inside the judge's hit_accepted a travel clear frees
+	# Slot reuse (7 checks): inside the judge's hit_accepted a travel clear frees
 	# the slot and a NEWER real flight is launched into it. The older
 	# contact's cleanup (after the judge returns) must not release, hide or
 	# puff the newer generation.
@@ -849,7 +849,7 @@ func _test_rules() -> void:
 	state.cures = 1
 	var poison := stage_hazard(arena, (load(BLOATED) as EnemyDefinition).death_hazard, hero)
 	if require(poison != null, "an ACTIVE death poison"):
-		# Fix02: the slam above already counted one hit (cumulative statistic).
+		# Cumulative statistic: the slam above already counted one hit (cumulative statistic).
 		var poison_hits_before := state.hits_taken
 		var outcome := judge(arena, poison)
 		check(outcome["result"] == RunState.HIT_CURED and near(float(outcome["lost"]), 10.0) and state.cures == 0,
@@ -894,7 +894,7 @@ func _test_rules() -> void:
 			"no second hit from the same boss charge")
 	reentry_source = null
 	reentry_arena = null
-	# Fix10: the DEFAULT poison pool's real flights (infecting and damage-only)
+	# One judge offer per flight: the DEFAULT poison pool's real flights (infecting and damage-only)
 	# under a reentrant hit_accepted listener, then the slot-reuse cleanup.
 	await _spit_reentry_case(arena, true)
 	await _spit_reentry_case(arena, false)
@@ -911,7 +911,7 @@ func _test_rules() -> void:
 		arena.combat.set_projectile_interceptor(shield)
 		var blocked := AttackContext.new(AttackContext.TEAM_ENEMY, thrower.get_instance_id(), 1, 0, false, true, &"",
 			&"shield_probe", null, 10.0)
-		# Fix02: a Walker flesh ball flies in the run's configured FLESH pool.
+		# Configured pool: a Walker flesh ball flies in the run's configured FLESH pool.
 		var pool: Node = arena.combat.flesh_hostile
 		var blocked_before := int(pool.get("blocked"))
 		var shield_hits_before := state.hits_taken
@@ -1035,7 +1035,7 @@ func _test_flow() -> void:
 
 func force_medkit(arena: Node, hit: bool) -> bool:
 	# Deterministic: position the run's MEDKIT stream at its next hit / miss.
-	# CHANGED CONTRACT (Step 8, docs/ARCHITECTURE.md "Character base stats"):
+	# CHANGED CONTRACT (docs/ARCHITECTURE.md "Character base stats"):
 	# make_arena runs the Gunslinger (+10 % relative Luck), so the live roll is
 	# ONE randf() < 2.2 %; the probe predicts with the controller's own
 	# roll_hits(rng, percent, luck) (the legacy integer draw at luck 0).
@@ -1064,7 +1064,7 @@ func _test_medkit() -> void:
 	var coin_probe := RandomNumberGenerator.new()
 	coin_probe.seed = arena.coins.rng.seed
 	coin_probe.state = coin_state
-	# Step 8: the Coin channel's own one-draw roll with the run's Luck.
+	# Relative Luck: the Coin channel's own one-draw roll with the run's Luck.
 	arena.coins.call("roll_hits", coin_probe, float(arena.coins.luck_bonus))
 	var rolls_before: int = medkits.rolls
 	var victim := spawn(arena, WALKER, Vector3(3.0, 0.0, 0.0))

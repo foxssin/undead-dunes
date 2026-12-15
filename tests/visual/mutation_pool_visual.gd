@@ -20,7 +20,7 @@ extends SceneTree
 # placeholder or bracketed button text, the decline card title, every card
 # reachable by focus inside the bounded scroll area, and the frozen offer
 # (token, IDs, present_count) unchanged by locale/resize/focus.
-# Coordinator follow-up: first-show-de-1280x720 (first presentation directly
+# Locale and resize robustness: first-show-de-1280x720 (first presentation directly
 # in German), repeated 1280x720 <-> 640x480 resizes in DE/PL/en_XA with all
 # four focus targets, and every scene's panel keeps the outer margin and is
 # centred on the ACTUAL canvas (ChoiceModalLayout.panel_target_position).
@@ -171,7 +171,7 @@ func assert_scene(menu: Control, label: String, expected_cards: int, decline_tit
 	var canvas := Rect2(Vector2.ZERO, menu.get_viewport_rect().size).grow(1.0)
 	check(canvas.encloses(menu.get_panel().get_global_rect()) and canvas.encloses(layout.header.get_global_rect())
 		and canvas.encloses(layout.footer.get_global_rect()), "%s: panel, header and prompt footer on screen" % label)
-	# Coordinator item 2: the bounded panel keeps the outer margin and is
+	# Canvas-centred layout: the bounded panel keeps the outer margin and is
 	# centred on the ACTUAL canvas (never on a stale, larger container box).
 	var canvas_size: Vector2 = menu.get_viewport_rect().size
 	var panel_rect: Rect2 = menu.get_panel().get_global_rect()

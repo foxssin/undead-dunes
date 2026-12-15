@@ -1,7 +1,7 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# CHARACTER BALANCE: the approved character-balance package, natively.
+# CHARACTER BALANCE: the approved character balance values, natively.
 #
 #   hot barrel    Hot Barrel (stable id long_barrel): 12/10/8 VALID trigger
 #                 periodicity (projectiles, splits, impacts never count;
@@ -297,7 +297,7 @@ func _test_stats_and_previews() -> void:
 	check(preview.contains("Hot Barrel") and preview.contains("every 12 shots") and preview.contains("Hot salvo speed"),
 		"the Hot Barrel preview is truthful (%s)" % preview)
 	# Heavy Impact: knockback kept, reference pellet from the BASE count.
-	# Step 7 scale contract (Changed-Contracts-DE.md, "Fix08"): impact_damage
+	# x100 enemy-health unit (absolute damage values): impact_damage
 	# is ABSOLUTE damage. The reference pellet is 500 / 5 = 100 (legacy 1.0),
 	# so ranks 1/2/3 are 50/75/100 (legacy 0.5/0.75/1.0) and Extra Pellets 3
 	# (budget 800) gives 800 / 5 = 160 (legacy 1.6). The knockback values and
@@ -637,7 +637,7 @@ func _test_pierce_then_ricochet_visuals() -> void:
 		check(hit_log.size() >= 2 and hit_log[0] == ids[0] and hit_log[1] == ids[1], "pierce hits the two tanks in line first (%s)" % str(hit_log))
 		await physics(steps(0.5))
 		check(not redirect_seen_before_pierce_spent, "a ricochet never happens before the pierce budget is spent")
-		# Step 7 scale contract (Changed-Contracts-DE.md, "Einheit x100"): the
+		# x100 enemy-health unit (docs/ARCHITECTURE.md "Enemy health unit x100"): the
 		# Pistol's 1.0 (hot 2.0) is 100 (200).
 		var expected_first := 200.0 if hot else 100.0
 		if critical:
@@ -662,7 +662,7 @@ func _shotgun_arena(rank: int, extra_pellets: int = 0) -> Node:
 
 
 func _test_heavy_impact_single() -> void:
-	# Step 7 scale contract (Changed-Contracts-DE.md, "Einheit x100"): the
+	# x100 enemy-health unit (docs/ARCHITECTURE.md "Enemy health unit x100"): the
 	# impact budgets 0.5 / 1.0 / 1.6 are 50 / 100 / 160.
 	for setup in [[1, 0, 50.0], [3, 0, 100.0], [3, 3, 160.0]]:
 		var arena: Node = await _shotgun_arena(setup[0], setup[1])
@@ -711,7 +711,7 @@ func _test_heavy_impact_budget() -> void:
 			damaged += 1
 			total += health_lost(target)
 	check(armed == 5, "all five directly hit survivors were armed (%d)" % armed)
-	# Step 7 scale contract: three impacts of 100 (the legacy 3 x 1.0).
+	# x100 enemy-health unit: three impacts of 100 (the legacy 3 x 1.0).
 	check(context.procs == 3 and dealt == 3 and damaged == 3 and near(total, 300.0, 0.001),
 		"one trigger deals at most 3 impacts (procs %d, damaged %d, total %.2f)" % [context.procs, damaged, total])
 
@@ -757,7 +757,7 @@ func _test_heavy_impact_contacts() -> void:
 	var right := spawn(arena, WALKER, Vector3(3.0, 0.0, 1.4), 50.0)
 	var shared := spawn(arena, TANK, Vector3(4.4, 0.0, 0.0), 50.0)
 	await physics(3)
-	# Step 7 scale contract: a one-legacy-point impact budget is 100.
+	# x100 enemy-health unit: a one-legacy-point impact budget is 100.
 	var context := ImpactContext.new(100.0)
 	var payload := AttackPayload.from_stats(arena.player.get_stats())
 	payload.impact = context
@@ -860,7 +860,7 @@ func _test_soul_harvest() -> void:
 		arena.on_enemy_defeated(victim)
 	check(int(player.soul_kill_counter) == 7 and not bool(player.is_soul_harvest_active()), "seven kills (with duplicate callbacks) count seven")
 	# Non-scythe kills never count.
-	# Step 7 scale contract (Changed-Contracts-DE.md, "Einheit x100"): the
+	# x100 enemy-health unit (docs/ARCHITECTURE.md "Enemy health unit x100"): the
 	# overkill 5.0 on a 1-HP Walker is 500 on a 100-HP Walker; the bleed of
 	# 8.0 over 2 s on a 3x Walker (3 HP) is 800 on 300 HP (same two ticks).
 	var shot := spawn(arena, WALKER, Vector3(0.0, 0.0, 3.0))
@@ -1074,7 +1074,7 @@ func _test_bleed_spread_secondary() -> void:
 	# Primary-bleed death spreads once.
 	var source := spawn(arena, WALKER, Vector3(0.0, 0.0, 4.0), 1.0)
 	var weak := spawn(arena, WALKER, Vector3(1.0, 0.0, 4.0), 1.0)
-	# Step 7 scale contract (Changed-Contracts-DE.md, "Einheit x100"): every
+	# x100 enemy-health unit (docs/ARCHITECTURE.md "Enemy health unit x100"): every
 	# bleed / overkill amount in this test is the legacy value x100 against
 	# 100-HP Walkers (4.0 -> 400, 5.0 -> 500, 2.0 -> 200): same ticks, same kills.
 	source.apply_bleed(400.0, 2.0, 1, 3, 3.0)
@@ -1195,7 +1195,7 @@ func _test_stress_bleed_wave() -> void:
 	var dying := 0
 	for index in range(actors.size()):
 		if index % 2 == 0:
-			# Step 7 scale contract: 3.0 -> 300 against a 100-HP Walker.
+			# x100 enemy-health unit: 3.0 -> 300 against a 100-HP Walker.
 			actors[index].apply_bleed(300.0, 2.0, 1, 3, 3.0)
 			dying += 1
 	var spread: RefCounted = arena.combat.bleed_spread

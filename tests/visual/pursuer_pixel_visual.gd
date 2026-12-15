@@ -1,13 +1,13 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# PURSUER PIXEL visual fixture (Paket E4): captures of the REAL arena, camera,
+# PURSUER PIXEL visual fixture (Pursuer pixel-art pass): captures of the REAL arena, camera,
 # render pipeline and a REAL Gravebound Pursuer (the real BossDirector hunter
 # slot, tests/support/pursuer_fixture.gd STAGING) in its real attacks, with
 # its real GRAVE CLEAVE / DEATH FURROW / BURIAL RING pieces in the real
 # HazardField. No mock art. The tree is PAUSED for every still; time advances
 # only through production clocks:
-#   step(n)   exactly n PLAYING iterations (the E1 / E2 / E3 CLOCK HANDSHAKE),
+#   step(n)   exactly n PLAYING iterations (the specialist / Abomination / Saint pixel CLOCK HANDSHAKE),
 #             audited against the SUBJECT hunter's physics clock (fight_time,
 #             advanced once per physics tick by the boss itself), Arena.
 #             elapsed_time (process) AND every live Pursuer piece's own
@@ -41,7 +41,7 @@ extends SceneTree
 #            depth = GPU tie, not asserted); >= 70 % of visible texels and of
 #            the wanted kind's texels (>= 6) match within GPU float tolerance.
 #   UI COVER samples under REAL painted HUD rectangles count as "ui" and are
-#            never judged (E2 / E3 rules).
+#            never judged (Abomination / Saint pixel rules).
 #
 # PER WINDOW SIZE (1280x720 and 640x480, WINDOWED, exact PNG size asserted)
 #   cleave-warning, cleave-active (sickle sweep), cleave-fade;

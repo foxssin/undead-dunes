@@ -2,7 +2,7 @@ extends RefCounted
 
 # ---------------------------------------------------------------------------
 # ProfileEconomy: the typed, bounded ECONOMY section of a ProfileData
-# (profile schema 2, docs/META_ECONOMY.md). Pure, preloaded by ProfileData
+# (profile schema 2, docs/ARCHITECTURE.md "Meta economy"). Pure, preloaded by ProfileData
 # (never a global class), no autoload identifiers, no file access.
 #
 # FIELDS (JSON object "economy" of the profile file)
@@ -47,8 +47,8 @@ extends RefCounted
 #                  this receipt alone (UltimateRules.is_unlocked consults
 #                  it). Each "legacy_mastery_xp" entry is bounded by
 #                  MAX_LEGACY_XP (the schema-1 counter bound).
-#                  Imported rights are NOT refundable purchases: a later
-#                  skill-tree package must never turn them into a free respec
+#                  Imported rights are NOT refundable purchases: the
+#                  skill trees must never turn them into a free respec
 #                  refund (they cost no points or Coins), and no live Mastery
 #                  rule exists behind them.
 #
@@ -172,8 +172,8 @@ func credit_coins(amount: int) -> int:
 
 func credit_coin_seconds(seconds: int) -> int:
 	# LEGACY section helper (Coin Rewards): qualified seconds -> whole time
-	# Coins with a carried remainder. NO production caller since the Coin
-	# Rewards package (time never pays Coins); kept only so older fixtures can
+	# Coins with a carried remainder. NO production caller (Coin
+	# rewards: time never pays Coins); kept only so older fixtures can
 	# still build a profile with a legacy remainder. Never call it from a
 	# rule, a run or the service.
 	if seconds <= 0:
@@ -207,7 +207,7 @@ func credit_units(character_id: StringName, amount: int) -> int:
 	return added
 
 
-# SKILL TREE SPENDING (package 2a, docs/SKILL_TREES.md). Only the SPENDABLE
+# SKILL TREE SPENDING (docs/ARCHITECTURE.md "Skill trees"). Only the SPENDABLE
 # balance of ONE character changes: points_earned (lifetime telemetry), the
 # fractional units, every other character and the Coin wallet are never
 # touched, so spending and refunding can never create lifetime income. The

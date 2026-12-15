@@ -2,9 +2,9 @@ extends Control
 
 # ---------------------------------------------------------------------------
 # Skill Tree dialog (Character Select, the focusable "Skill Tree" button next
-# to Loadout; package 2a, docs/SKILL_TREES.md; shared page package 2b,
-# docs/SHARED_PROGRESSION.md; tree look, purchase dialog and passive loadout
-# page package 3a, docs/SKILL_TREES.md "Package 3a" and docs/PASSIVES.md).
+# to Loadout; docs/ARCHITECTURE.md "Skill trees"; shared page:
+# docs/ARCHITECTURE.md "Shared progression"; tree look, purchase dialog and passive loadout
+# page: docs/ARCHITECTURE.md "Skill trees" and "Passives").
 #
 # LOOK (SkillTreeStyle): dark charcoal / brown panel, sand text, bronze pixel
 #   borders and ONE restrained accent of the shown character (Reaper teal).
@@ -21,7 +21,7 @@ extends Control
 #   character  the shown character's tree: SkillTreeCatalog.all_nodes_for()
 #              placed by branch (columns) and tier (rows). Connectors are
 #              drawn ONLY for real prerequisites ("requires"); the Reaper's
-#              Last Harvest and Warden Blades (and, package 3b, the
+#              Last Harvest and Warden Blades (and likewise the
 #              Gunslinger's Gravity Core and Sentinel Revolvers) are siblings
 #              under Walking Speed (neither requires the other). Free full
 #              respec.
@@ -125,7 +125,7 @@ var detail_hint: Label
 var loadout_title: Label
 var loadout_summary: Label
 var loadout_button: Button
-# Step 8 character stat preview (see _build_detail / _render_stats).
+# Character stat preview (see _build_detail / _render_stats).
 var stats_separator: HSeparator
 var stats_title: Label
 var stats_label: Label
@@ -1295,7 +1295,7 @@ func _render_detail() -> void:
 
 
 func _render_stats() -> void:
-	# Step 8: the character page's stat preview (see _build_detail). The view
+	# Character stats: the character page's stat preview (see _build_detail). The view
 	# comes from get_skill_tree_view()["stats"] (the same snapshot path a run
 	# freezes), so it always matches the purchases shown in the graph.
 	if stats_label == null:
@@ -1721,7 +1721,7 @@ func _build_detail() -> void:
 	detail_hint = _label(14, MUTED)
 	detail_hint.name = "DetailHint"
 	column.add_child(detail_hint)
-	# CHARACTER STATS (Step 8): the shown character's HP / Walking Speed /
+	# CHARACTER STATS: the shown character's HP / Walking Speed /
 	# Armour / Luck with the CURRENT permanent purchases (base in brackets
 	# when different). Character page only; refreshed with every render, so a
 	# purchase or respec shows its effect at once.

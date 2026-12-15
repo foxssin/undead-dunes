@@ -16,7 +16,7 @@ extends SceneTree
 #   chest                the special chest after the genuine defeat
 #   character-select-<locale>           NORMAL CharacterSelect (EN/DE/PL, +EN
 #                                       640x480): no world summary, no
-#                                       Necropolis unlock text (3b user steering)
+#                                       Necropolis unlock text (user-specified)
 #   character-select-unlocked-<locale>  the same after the unlock (no
 #                                       "Unlocked - In development" line)
 #   character-select-refused-en         a forged Necropolis Play is refused
@@ -305,7 +305,7 @@ func _open_select(locale: String, size: Vector2i) -> Control:
 
 
 func _select_capture(locale: String, size: Vector2i, name_value: String, absent: Array) -> void:
-	# CHANGED CONTRACT (package 3b, user steering): the NORMAL character
+	# CHANGED CONTRACT (character selection, user steering): the NORMAL character
 	# selection shows no world summary and no Necropolis unlock explanation
 	# (the world status label stays hidden); controller focus is unchanged.
 	var select: Control = await _open_select(locale, size)

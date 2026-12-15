@@ -1,5 +1,5 @@
 extends "res://tests/regression/gravebound_pursuer_load.gd"
-# Coordinator adapter: the existing real-weapon fights and constant240 stress,
+# Survive 15 Min load adapter: the existing real-weapon fights and constant240 stress,
 # in Survival15 rather than Endless. Boundaries are advanced by the fixture;
 # this is NOT a normal fifteen-minute player run or a balance guarantee.
 func make_arena(character: int) -> Node:

@@ -16,14 +16,14 @@ extends SceneTree
 #   sun_lance    activation by the real action, the pistol trigger suppressed,
 #                a barrage of 60 volleys x 5 real shots at 2/3 D each, at most
 #                40 D per target, identical with and without Split Shot, a
-#                wall stops the lances, ends after 5.0 s (Paket F)
+#                wall stops the lances, ends after 5.0 s (Ultimate pixel-art pass)
 #   gravity_core moves 2 m/s, pulls normal enemies, elites 25 %, a boss never,
 #                at most 16 target hits per tick, walls stop the core
 #   crossfire    instant pellet hits beyond the ordinary range and ONE
 #                supplemental volley of six crossing layers per regular
 #                trigger (never per pellet, never the follow-up), 0.3 D per
 #                target and trigger, 12 targets per trigger, the normal salvo
-#                unchanged and never doubled, one batched visual (Paket F)
+#                unchanged and never doubled, one batched visual (Ultimate pixel-art pass)
 #   dragon       at most 3 ignitions per trigger, burn 6 x 0.15 D, one
 #                immediate spread generation of 2 inherited 0.075 D burns,
 #                replace/renew/refuse, 32 live burns (death bursts: the
@@ -32,7 +32,7 @@ extends SceneTree
 #                semantics kept, titan-only targets ULTIMATE, Soul Harvest
 #                only for normal-shape kills, the modifier restores the swing
 #   harvest      nine aimed 8 m cutting dashes (0.125 s each, one cue per
-#                started dash; Paket F), 2 D once per target and dash,
+#                started dash; Ultimate pixel-art pass), 2 D once per target and dash,
 #                Sand Step refused without cooldown during the sequence,
 #                activation refused during Sand Step (charge kept), walls,
 #                Ultimate-owned protection (never Sand Step protection), no
@@ -42,7 +42,7 @@ extends SceneTree
 #   lifecycle    pause freezes, travel ends effects without hits and keeps the
 #                charge progress, the secured finale closes (no same-frame
 #                activation), a result closes, Restart/Title free everything
-#   economy      CHANGED CONTRACT (Economy & Mastery Migration; formerly
+#   economy      CHANGED CONTRACT (meta economy and mastery migration; formerly
 #                "mastery"): excluded-provenance targets never qualify time
 #                even under real held fire, AFK hits stop qualifying 10 s
 #                after the last input, a real lost run keeps its Coins and
@@ -77,10 +77,10 @@ const FLOW_PAUSED := 1
 const FLOW_UPGRADE := 2
 const FLOW_RESULT := 3
 const FLOW_SECURED := 10
-# crossfire: the G revision 1 rewrite left 16 checks under the declared 17
-# (SECTION INCOMPLETE). The minimum is NOT lowered: the window-end proof is now
-# split into a real own-clock expiry check and a cleanup check, and the
-# ordinary shotgun afterwards is proven by its pellets' real flight (18 checks).
+# crossfire: the minimum 17 is NOT lowered below the section's real coverage:
+# the window-end proof is split into a real own-clock expiry check and a
+# cleanup check, and the ordinary shotgun afterwards is proven by its pellets'
+# real flight (18 checks).
 const SECTION_MINIMUMS := {"loadout": 21, "charge": 14, "sun_lance": 18, "gravity_core": 22, "crossfire": 17,
 	"dragon": 23, "titan": 18, "harvest": 21, "attribution": 11, "lifecycle": 32, "economy": 20}
 
@@ -234,7 +234,7 @@ func fresh_profile() -> void:
 
 
 func unlock(ultimate_id: StringName) -> void:
-	# CHANGED CONTRACT (skill trees, package 2a): the boss bridge is retired, so
+	# CHANGED CONTRACT (skill trees): the boss bridge is retired, so
 	# both options use an explicit recorded (retained) grant fixture.
 	var profile: ProfileData = gp.get_profile()
 	profile.grant_unlock(Catalog.unlock_id(ultimate_id))
@@ -451,7 +451,7 @@ func _test_charge() -> void:
 	var victim := spawn(arena, WALKER, Vector3(-4.0, 0.0, 0.0), 1.0, 1)
 	var refused: int = controller.kills_refused
 	var kills: int = arena.kill_count
-	# Step 7 scale contract (Changed-Contracts-DE.md "Fix07"): the three lethal
+	# x100 enemy-health unit (docs/ARCHITECTURE.md "Enemy health unit x100"): the three lethal
 	# fixture hits of this block are x100 (50.0 -> 5000.0) against the 100 HP
 	# Walker (was 1 HP), so each stays a genuine kill.
 	controller.context.strike(victim, 5000.0, DamageSource.ULTIMATE)
@@ -498,13 +498,13 @@ func _test_sun_lance() -> void:
 	pin_aim(arena, Vector3.RIGHT)
 	var tank := spawn(arena, TANK, Vector3(6.0, 0.0, 0.0), 200.0)
 	var d := reference(arena)
-	# Step 7 scale contract (Changed-Contracts-DE.md, "Fix08"): D is ABSOLUTE
+	# x100 enemy-health unit (absolute damage values): D is ABSOLUTE
 	# damage; the x100 base pistol budget is 100 (was 1.0). Every D-relative
 	# factor below (2/3 D, 40 D, 60 shots/s) is unchanged.
 	check(near(d, 100.0), "D of the base pistol is its whole trigger budget (100)")
 	await physics(2)
 	check(await activate(arena), "the real action activates Sun Lance")
-	# CHANGED CONTRACT (Paket F, user-authorised): Sun Lance is a barrage of
+	# CHANGED CONTRACT (Ultimate pixel-art pass, user-authorised): Sun Lance is a barrage of
 	# REAL swept shots (12 volleys/s x 5 lances, 2/3 D each), independent of
 	# Split Shot, drawn by ONE batched view. The former "beams / 50 ticks /
 	# 0.8 D per tick / beams divide the budget" checks are replaced below; the
@@ -713,7 +713,7 @@ func _test_crossfire() -> void:
 	var arena: Node = await new_arena(SCATTERGUNNER, &"crossfire")
 	var controller: Node = arena.ultimates
 	pin_aim(arena, Vector3.RIGHT)
-	# CHANGED CONTRACT (Paket F, user-authorised): the travelling carrier /
+	# CHANGED CONTRACT (Ultimate pixel-art pass, user-authorised): the travelling carrier /
 	# branch lattice (one carrier, 8 emissions, 72 live records, 16 m) is
 	# replaced by INSTANT hits without a weapon range: the pellets resolve at
 	# once (PROJECTILE) and one supplemental hitscan volley of six crossing
@@ -721,7 +721,7 @@ func _test_crossfire() -> void:
 	# volley per regular trigger, 0.3 D per target, 12 targets / 3.6 D per
 	# trigger, no follow-up volley, the unchanged normal salvo, one batched
 	# visual and a clean window end.
-	# G REVISION 1 (user clarification, supersedes the perpendicular ladder):
+	# Crossfire impact-cluster contract (user-specified, no perpendicular ladder):
 	# the crossing lines form ONE impact cluster around the REAL aimed hit.
 	# `ahead` stands 17 m out on the aim (beyond the pellets' ordinary ~9 m);
 	# `near_side` stands ON the cluster's 90-degree line 5.4 m beside the impact,
@@ -734,7 +734,7 @@ func _test_crossfire() -> void:
 	var near_side := spawn(arena, WALKER, Vector3(impact_x, 0.0, -5.4), 200.0)
 	var between := spawn(arena, WALKER, Vector3(12.0, 0.0, 9.0), 200.0)
 	var d := reference(arena)
-	# Step 7 scale contract (Changed-Contracts-DE.md, "Fix08"): the x100 base
+	# x100 enemy-health unit (absolute damage values): the x100 base
 	# shotgun budget is 5 pellets x 100 = 500 (was 5.0). The 0.3 D / 3.6 D
 	# factors and the d / pellets split below are unchanged.
 	check(near(d, 500.0), "D of the base shotgun is its TOTAL trigger budget (500)")
@@ -901,7 +901,7 @@ func _test_dragon_breath() -> void:
 	for enemy in many:
 		dragon.call("apply_burn", enemy, 0.15 * d, false, controller.context)
 	check(int(dragon.call("burn_count")) == 32 and int(dragon.get("burns_overflowed")) > 0, "burns cap at 32")
-	# CHANGED CONTRACT (Paket F): the body flames are batched atlas quads of
+	# CHANGED CONTRACT (Ultimate pixel-art pass): the body flames are batched atlas quads of
 	# ONE view instead of one mesh node per burn; one flame RECORD per live
 	# burn is still asserted.
 	check((dragon.call("flame_records") as Array).size() == 32 and controller.owned_visuals().size() <= 1,
@@ -912,7 +912,7 @@ func _test_dragon_breath() -> void:
 	var direct_before: int = arena.direct_weapon_kills
 	var kills_before: int = arena.kill_count
 	dragon.call("_drop", many[0].get_instance_id())
-	# Step 7 scale contract (Changed-Contracts-DE.md, "Fix08"): the burn tick is
+	# x100 enemy-health unit (absolute damage values): the burn tick is
 	# absolute damage. The weak Walker (x1.0) now has 100 HP, so the lethal tick
 	# is 500 (was 5.0 on 1 HP; the same 5x overkill). With 5.0 the Walker
 	# survived, its burn stayed live in the slot freed by _drop above, and the
@@ -1061,7 +1061,7 @@ func _test_last_harvest() -> void:
 	var refused: int = player.sand_steps_refused_by_lock
 	check(not bool(player.call("request_dash", Vector3.LEFT)) and near(float(player.dash_cooldown_remaining), cooldown)
 		and int(player.sand_steps_refused_by_lock) == refused + 1, "Sand Step is refused without spending its cooldown")
-	# CHANGED CONTRACT (Paket F, user-authorised): NINE dashes of 0.125 s
+	# CHANGED CONTRACT (Ultimate pixel-art pass, user-authorised): NINE dashes of 0.125 s
 	# (64 m/s) instead of three of 0.25 s; the waits below follow the new
 	# timing and one cue per started dash is asserted. Kept: 8 m per dash,
 	# 2 D per target and dash, the gap, the lock, the protection and the
@@ -1135,7 +1135,7 @@ func _test_attribution() -> void:
 	var procs_before: int = arena.combat.death_procs_handled
 	var blasts_before: int = marks.get("explosions_queued")
 	var consumed_before: int = marks.get("marks_consumed_without_blast")
-	# Step 7 scale contract (Fix07): overkills are x100 like enemy HP (Tank x2 =
+	# x100 enemy-health unit: overkills are x100 like enemy HP (Tank x2 =
 	# 1200 HP; 999.0 -> 99900.0, Walker 100 HP; 99.0 -> 9900.0 below), so the
 	# FIRST strike kills and the repeated one really reaches a corpse.
 	controller.context.strike(marked, 99900.0, DamageSource.ULTIMATE)
@@ -1212,7 +1212,7 @@ func _test_lifecycle() -> void:
 	check(not controller.is_busy() and int(controller.travel_cancels) == 1, "travel ended the effect")
 	check(int(controller.context.hits_dealt) == hits, "no hit or catch-up event from the cancellation")
 	check(near(controller.charge.progress_seconds(), progress), "the reached charge progress is kept (no refund, no gift)")
-	# CHANGED CONTRACT (Paket F): the presentation is ONE persistent batched
+	# CHANGED CONTRACT (Ultimate pixel-art pass): the presentation is ONE persistent batched
 	# view owned by the controller (not nodes under the effect root that travel
 	# frees); after the cancellation it must be EMPTY and no longer listed.
 	var fx: Node = controller.pixel_fx

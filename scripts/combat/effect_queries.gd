@@ -18,7 +18,7 @@ extends RefCounted
 # One instance per effect owner (CombatController creates them). Pure helper:
 # no timers, no state besides the reused query objects and counters.
 #
-# AREA TARGET SELECTION (package 4a; area_targets + within_flat_reach)
+# AREA TARGET SELECTION (combat lifecycle primitive; area_targets + within_flat_reach)
 # The shared primitive of a round ground effect that hurts ENEMIES. Target
 # selection only: it returns the accepted enemies and deals no damage, plays
 # nothing and draws nothing (the caller owns damage, kind and presentation).
@@ -113,10 +113,10 @@ func enemies_in_box(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3
 func enemies_along(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, radius: float, height_center: float,
 		max_results: int, exclude: Array[RID] = []) -> Array[Node3D]:
 	# Enemy bodies overlapping a horizontal capsule swept from `from` to `to`
-	# (the player's ACTUAL movement of one physics step, or since Step 10 a
+	# (the player's ACTUAL movement of one physics step, or a charge-tracking
 	# charging enemy's: scripts/combat/charge_impacts.gd) at height_center
-	# above the floor point. `exclude` (optional, Step 10 paging): bodies this
-	# ONE query skips; the default empty list keeps every older caller exact.
+	# above the floor point. `exclude` (optional, charge-impact paging): bodies this
+	# ONE query skips; the default empty list keeps every other caller exact.
 	var flat := Vector3(to.x - from.x, 0.0, to.z - from.z)
 	var length := flat.length()
 	var forward := flat / length if length > 0.0001 else Vector3.FORWARD

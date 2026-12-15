@@ -12,7 +12,7 @@ extends RefCounted
 #                      explicit max_results, reused parameter objects)
 #   reference_damage   D, frozen at activation (UltimateCatalog "D")
 #   sfx                func(id: StringName, pitch: float = 1.0)
-#   fx                 the run's UltimatePixelFx (Paket F presentation; null
+#   fx                 the run's UltimatePixelFx (pixel presentation; null
 #                      in model tests and before setup). Effects only FEED it
 #                      (pixel() returns it when it is still alive); it never
 #                      feeds anything back.

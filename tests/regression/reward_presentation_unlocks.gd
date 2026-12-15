@@ -8,7 +8,7 @@ extends SceneTree
 #
 #   genuine    one kill grants (immediately, before any reveal) "The Hunter
 #              Becomes the Hunted" and the Necropolis; CHANGED CONTRACT (skill
-#              trees, package 2a): the Gunslinger's first regular boss victory
+#              trees): the Gunslinger's first regular boss victory
 #              no longer gifts Sun Lance, so no ULTIMATE UNLOCKED notice
 #              exists; the profile is WRITTEN before any Continue; the reveal
 #              shows WORLD UNLOCKED / NECROPOLIS with IN DEVELOPMENT, "Unlocked for

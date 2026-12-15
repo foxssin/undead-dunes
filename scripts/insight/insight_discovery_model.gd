@@ -9,7 +9,7 @@ extends RefCounted
 # REWARD KINDS (see InsightDiscoveryDefinition) are handled by EXPLICIT
 # branches. create_offer() refuses any kind it does not know, and claim()
 # re-checks the frozen kind BEFORE touching the ledger, so a new/typo kind can
-# never fall through into a grant. Since the Insight Rework only two kinds
+# never fall through into a grant. With the Insight quest only two kinds
 # exist: "quest" and "summon". The legacy direct "xp"/"level" kinds are
 # refused (the Echo Shrine no longer grants a guaranteed bonus level).
 #

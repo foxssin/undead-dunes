@@ -2,7 +2,7 @@ extends RefCounted
 
 # ---------------------------------------------------------------------------
 # ProfileSharedProgression: the typed, bounded SHARED PROGRESSION section of a
-# ProfileData (profile schema 4, package 2b, docs/SHARED_PROGRESSION.md).
+# ProfileData (profile schema 4, docs/ARCHITECTURE.md "Shared progression").
 # Pure, preloaded by ProfileData (never a global class), no autoload
 # identifiers, no file access.
 #

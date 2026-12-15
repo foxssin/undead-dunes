@@ -440,7 +440,7 @@ func _open_and_text(arena: Node) -> String:
 
 func _test_variants() -> void:
 	begin("variants")
-	# Heal + level: the coordinator's mutation race.
+	# Heal + level: the independently reproduced mutation race.
 	var arena: Node = await new_arena()
 	var reveal: Object = arena.reward_reveal
 	arena.run_state.cures = 0
@@ -471,7 +471,7 @@ func _test_variants() -> void:
 	check(ledger(arena).pickups == before.pickups + 1 and ledger(arena).cures == before.cures, "exactly one ground pickup nearby")
 	Fixture.settle(arena)
 	check(int(arena.flow_state) == FLOW_PLAYING, "Continue -> PLAYING")
-	# CHANGED CONTRACT (package 2b, docs/SHARED_PROGRESSION.md): a LEGACY
+	# CHANGED CONTRACT (shared progression, docs/ARCHITECTURE.md "Shared progression"): a LEGACY
 	# slot + level + Cure spec on a full 1/1 pouch: the slot flag is dropped,
 	# so the reveal shows the level and the ACTUAL full-pouch overflow only.
 	arena.reward_chests.advance(1.0)

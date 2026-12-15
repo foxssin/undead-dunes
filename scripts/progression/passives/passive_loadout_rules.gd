@@ -2,8 +2,8 @@ extends RefCounted
 
 # ---------------------------------------------------------------------------
 # PassiveLoadoutRules: ownership, slot capacity, equipping and the run-start
-# loadout of equipable PASSIVES on ONE ProfileData (package 3a,
-# docs/PASSIVES.md). Pure and preloaded; GameProgress is the only production
+# loadout of equipable PASSIVES on ONE ProfileData
+# (docs/ARCHITECTURE.md "Passives"). Pure and preloaded; GameProgress is the only production
 # caller (it adds the read-only / active-run gates and the save).
 #
 # OWNERSHIP: a passive is owned exactly while its ORIGIN tree node is owned

@@ -34,7 +34,7 @@ extends RefCounted
 #   failed     a loss without replacement budget (or a spawn that never finds
 #              a fair point) abandons the cohort: no reward, nothing blocks
 #
-# LIST TIMELINE (Survival15 package; TimedEventSchedule.is_list())
+# LIST TIMELINE (Survive 15 Min; TimedEventSchedule.is_list())
 # The events come from the schedule's entries (unique ids, explicit kinds,
 # repeated kinds allowed). next_start(elapsed, context) additionally obeys:
 #   boss_busy / resume_at  a combat event due while a boss event runs waits

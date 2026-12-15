@@ -2,7 +2,7 @@ extends Node3D
 
 # ---------------------------------------------------------------------------
 # PursuerHazardView: the pixel presentation of ONE Gravebound Pursuer hazard
-# piece (Paket E4). A child of the hazard node (scripts/hazards/
+# piece (Pursuer pixel effects). A child of the hazard node (scripts/hazards/
 # infectious_puddle.gd) built once in its _build_visual() and freed with it.
 # Presentation only: it never decides contact, timing, caps, eviction,
 # scheduling or audio (the eruption cues stay the hazards' own

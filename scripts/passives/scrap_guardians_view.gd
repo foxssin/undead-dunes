@@ -2,7 +2,7 @@ extends Node3D
 
 # ---------------------------------------------------------------------------
 # ScrapGuardiansView: the presentation of the Scrap Guardians passive
-# (package 3c, docs/PASSIVES.md). Presentation only: it never decides a
+# (docs/ARCHITECTURE.md "Passives"). Presentation only: it never decides a
 # block. The effect hands it the SAME shield centres it sweeps and the true
 # block points, so what is seen is what blocks.
 #

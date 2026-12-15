@@ -16,7 +16,7 @@ extends SceneTree
 #   steady      ready cue only on false -> true (never while ready, never in
 #               pause), the consumed trigger plays ONE steady_shot instead of
 #               gun_shot, Hot Barrel alone plays ONE gun_shot_hot instead of
-#               gun_shot (Gunslinger pixel package C1), steady + hot = ONE
+#               gun_shot (Gunslinger pixel-art pass), steady + hot = ONE
 #               base report (gun group starts == 1), payload damage unchanged
 #   powder      first mark only (renewal, duplicate contact and a PAUSED
 #               contact are silent), clustered marks bundle per frame, a blast
@@ -432,8 +432,8 @@ func _test_steady() -> void:
 	# Plain trigger: the ordinary report.
 	fire(arena, Vector3.RIGHT)
 	check(played(&"gun_shot") == gun + 1 and played(&"steady_shot") == strong + 1, "an ordinary trigger plays gun_shot")
-	# Hot Barrel alone: its own hot report REPLACES gun_shot (Gunslinger pixel
-	# package C1; the same gun group), still exactly one report.
+	# Hot Barrel alone: its own hot report REPLACES gun_shot (Gunslinger
+	# pixel-art pass; the same gun group), still exactly one report.
 	check(give(arena, &"long_barrel", 1), "Hot Barrel (Long Barrel) rank 1 applies")
 	var stats: WeaponStats = player.get_stats()
 	check(stats.hot_barrel_every > 0 and not bool(player.steady_ready), "Hot Barrel counts triggers; Steady Hand not ready")
@@ -529,7 +529,7 @@ func _test_powder() -> void:
 	# Kills: enqueue is silent; each RESOLVED blast is an event (4 per step).
 	var kills_before: int = arena.kill_count
 	var done_before := marks.explosions_done
-	# Step 7 scale contract (Changed-Contracts-DE.md "Fix07"): lethal fixture
+	# x100 enemy-health unit (docs/ARCHITECTURE.md "Enemy health unit x100"): lethal fixture
 	# hits are x100 like enemy HP (Walker x10 = 1000 HP; 50.0 -> 5000.0).
 	for enemy in crowd:
 		enemy.call("take_attributed_hit", 5000.0, DamageSource.PROJECTILE)
@@ -547,7 +547,7 @@ func _test_powder() -> void:
 	# The XP-carrying marked Tank: one kill, one drop, one blast.
 	var drops_before: int = arena.shards.model.drops
 	var blasts_before := routed(arena, "events", SkillAudio.POWDER_BLAST)
-	# Step 7 scale contract (Fix07): Tank x50 = 30000 HP (was 300); 500.0 -> 50000.0.
+	# x100 enemy-health unit: Tank x50 = 30000 HP (was 300); 500.0 -> 50000.0.
 	tank.call("take_attributed_hit", 50000.0, DamageSource.PROJECTILE)
 	await physics(3)
 	check(int(arena.kill_count) == kills_before + 6 and int(arena.shards.model.drops) == drops_before + 1,
@@ -566,7 +566,7 @@ func _test_powder() -> void:
 	# cap never replaces one): 32 blasts queue, the 33rd overflows.
 	for enemy in flood:
 		mark(arena, enemy, payloads)
-		# Step 7 scale contract (Fix07): 5.0 -> 500.0 against 100 HP Walkers.
+		# x100 enemy-health unit: 5.0 -> 500.0 against 100 HP Walkers.
 		enemy.call("take_attributed_hit", 500.0, DamageSource.PROJECTILE)
 	check(marks.overflowed == overflow_before + 1 and marks.pending_count() == 32, "the 33rd blast overflows")
 	await physics(12)
@@ -604,7 +604,7 @@ func _test_shrapnel() -> void:
 	check(field.hits == 2 and routed(arena, "events", SkillAudio.SHRAPNEL_STING) == 2, "two real shard hits: two events")
 	check(routed(arena, "requested", SkillAudio.SHRAPNEL_STING) <= 2 and routed(arena, "requested", SkillAudio.SHRAPNEL_STING) >= 1
 		and routed(arena, "started", SkillAudio.SHRAPNEL_STING) >= 1, "the hits produced at least one, at most two sting requests")
-	# Step 7 scale contract (Changed-Contracts-DE.md, "Einheit x100"): 0.75 each -> 75 each.
+	# x100 enemy-health unit: 0.75 each -> 75 each.
 	check(near(health_lost(first) + health_lost(second), 150.0, 0.0001), "shard damage unchanged in hits (75 each)")
 	# A wall stops every pellet: no shard, no event.
 	arena.combat.clear_transient_actors(null)
@@ -631,7 +631,7 @@ func _test_shrapnel() -> void:
 	var tank_damage := 0.0
 	for tank in tanks:
 		tank_damage += health_lost(tank)
-	# Step 7 scale contract (Fix07): 5 pellets 500 + two shards 150 = 650 (was 6.5).
+	# x100 enemy-health unit: 5 pellets 500 + two shards 150 = 650 (was 6.5).
 	check(near(tank_damage, 650.0, 0.001), "five pellets + two shards: 650 damage (%.3f)" % tank_damage)
 	var accounting := routed(arena, "events", SkillAudio.SHRAPNEL_STING) == routed(arena, "gated", SkillAudio.SHRAPNEL_STING) \
 		+ routed(arena, "bundled", SkillAudio.SHRAPNEL_STING) + routed(arena, "requested", SkillAudio.SHRAPNEL_STING)
@@ -707,7 +707,7 @@ func _test_bleed() -> void:
 		"invalid damage or no stack allowance is rejected")
 	var dead := spawn(arena, WALKER, Vector3(4.0, 0.0, -4.0), 1.0)
 	await physics(1)
-	# Step 7 scale contract (Fix07): 50.0 -> 5000.0 against the 100 HP Walker.
+	# x100 enemy-health unit: 50.0 -> 5000.0 against the 100 HP Walker.
 	dead.call("take_attributed_hit", 5000.0, DamageSource.PROJECTILE)
 	check(bool(dead.get("is_dead")) and not bool(dead.call("apply_bleed", 2.0, 2.0, 1)), "a dead target is rejected")
 	check(routed(arena, "events", SkillAudio.BLEED_REND) == 1, "direct model calls never route a cue (CombatController owns it)")
@@ -1076,7 +1076,7 @@ func _test_lifecycle() -> void:
 	for enemy in crowd:
 		mark(arena, enemy, payloads)
 	var done_before := marks.explosions_done
-	# Step 7 scale contract (Fix07): Walker x10 = 1000 HP; 50.0 -> 5000.0.
+	# x100 enemy-health unit: Walker x10 = 1000 HP; 50.0 -> 5000.0.
 	for enemy in crowd:
 		enemy.call("take_attributed_hit", 5000.0, DamageSource.PROJECTILE)
 	arena.toggle_pause()

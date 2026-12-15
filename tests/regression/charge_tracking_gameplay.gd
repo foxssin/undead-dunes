@@ -1,7 +1,7 @@
 extends SceneTree
 
 # ---------------------------------------------------------------------------
-# CHARGE TRACKING GAMEPLAY (Step 10, docs/ARCHITECTURE.md "Charge tracking"):
+# CHARGE TRACKING GAMEPLAY (docs/ARCHITECTURE.md "Charge tracking"):
 # the REAL production attackers through the real game. Real composed arenas,
 # real SpawnDirector spawns (every attacker bound to the run's services), the
 # real Jackal / Scarab / Dune Abomination / Thirsting Saint state machines,
@@ -23,14 +23,14 @@ extends SceneTree
 #              despite an immunity reset and a reentrant judge; a thin real
 #              WORLD wall between the stopped Jackal and the player blocks the
 #              swept contact (sight); the stagger counter voids the contact.
-#              Fix03 G1: the unrelated chord Walker (1.4 m from the player,
+#              Passive bystander: the unrelated chord Walker (1.4 m from the player,
 #              inside its own melee start range) keeps its body, terrain and
 #              shove receiver but ONLY its own attack scheduler is parked
 #              (passive_bystander: AttackPhase.prime_cooldown); the ONE accepted
 #              hit's source is exactly the staged Jackal, the control has none
 #   shove      a Jackal shoves a normal unit ONCE (0.8 m x (1 - resistance),
-#              along the heading, zero damage, no hit record, no reward); Fix03
-#              G3: the overtaken unit re-swept by later actual segments of the
+#              along the heading, zero damage, no hit record, no reward); ONE
+#              shove per charge: the overtaken unit re-swept by later actual segments of the
 #              SAME charge (the test's own geometry) keeps its one shove and its
 #              HP, the retained ledger (closed epoch == the charge's flight)
 #              holds it, a genuinely later charge shoves it once more; an
@@ -41,17 +41,17 @@ extends SceneTree
 #              player (sign per side), locked afterwards, staged warning
 #              (possible / locked / done), the tracked aim accepts a point the
 #              old fixed aim rejects, ONE accepted 10 HP bite only in the final
-#              0.10 s, a late dodge is missed, no enemy damage or shove (Fix03
-#              G2: the physical bystander Walker's own scheduler is parked, so
+#              0.10 s, a late dodge is missed, no enemy damage or shove (passive
+#              bystander: the physical bystander Walker's own scheduler is parked, so
 #              the global melee service ends with zero held slots)
 #   bosses     the real Burrowing Charge and Mirror Lunge: budget-bound turns
 #              (18 / 22 deg) only inside 35 % / 25 % of the sprint, aim_origin
 #              kept, 40 HP player hit once; 100 HP once per normal unit,
 #              shoves by resistance, the boss itself and another boss immune;
-#              Fix03 G3: units re-swept by the SAME sprint take no second hit
+#              once per charge: units re-swept by the SAME sprint take no second hit
 #              or shove, the retained ledger is exactly {Walker, Tank}, a new
 #              charge opens a new epoch
-#   rewards    Step 9 routes for charge kills: a pure enemy kill (NONE: no
+#   rewards    enemy-interaction reward routes for charge kills: a pure enemy kill (NONE: no
 #              XP, kill, Coin or roll), a player-assisted kill (ASSIST: XP and
 #              assist credit, no kill credit), a charge-killed Bloated roots an
 #              ENEMY poison chain (never player credit)
@@ -65,15 +65,15 @@ extends SceneTree
 #              per-step work (<= 256 candidates, never more rays than
 #              candidates, no drain rays), no budget refusal, nothing carried
 #              over; measured values reported
-#   retirement (Continuation01 F2) REAL owners: a finished Jackal charge's
+#   retirement (attack epochs) REAL owners: a finished Jackal charge's
 #              flight id can never reopen its ledger, a later genuine charge
 #              opens fresh and shoves again; an OLDER begin() during a running
 #              boss sprint keeps the newer ledger (still exactly one 100 HP
 #              hit); a stale impact call after a travel cancel does nothing
-#   density240 (Continuation01 F1) the REAL authored 240 live cap: one boss +
+#   density240 the REAL authored 240 live cap: one boss +
 #              239 high-HP Walkers, 219 stacked ON the sprint path (all exactly
 #              100 HP once, POSITIVE) and 20 stacked beside it (0 HP,
-#              NEGATIVE), at 60 and 30 Hz. Fix02 SAME-STEP COVERAGE: ONE step
+#              NEGATIVE), at 60 and 30 Hz. SAME-STEP COVERAGE: ONE step
 #              debits more than the retired 32-target budget; a per-step
 #              oracle proves every Walker a step strictly reached is debited
 #              IN that step and no debit falls outside its own step's segment;
@@ -84,12 +84,12 @@ extends SceneTree
 #              and never loses HP nor enters the ledger (NEGATIVE), the stayer
 #              and the stack lose exactly 100 HP (POSITIVE). The measured
 #              wall time is printed (no FPS claim)
-#   escalated  Step 10 Phase 2: the REAL escalated Abomination (stage 2,
+#   escalated  escalation Phase 2: the REAL escalated Abomination (stage 2,
 #              regular event) turns its Burrowing Charge up to EXACTLY 30 deg
 #              inside 50 % at 30 / 60 / 120 Hz towards either side, never after
 #              the lock, never beyond the range; the normal (stage 1) boss keeps
 #              18 deg; identity gates (stage 1, non-regular, the Saint) refuse
-#   orbit      Step 10 Phase 2: the REAL escalated slam: six outer columns
+#   orbit      escalation Phase 2: the REAL escalated slam: six outer columns
 #              orbit the FIXED centre (none moves in WARNING, 45 deg in the
 #              1.5 s ACTIVE phase, none in FADING), central column fixed, the
 #              warning footprint + direction shown, alternating CW / CCW,
@@ -98,8 +98,8 @@ extends SceneTree
 #              100 HP once per WHOLE slam, reentry refused, a later slam hits
 #              anew) vs the old static footprint negative and a WORLD-wall
 #              negative; eviction / clear end it without locking the boss;
-#              the non-escalated slam stays static (control). Fix08 REAL
-#              REQUEST CAPACITY (+30, minimum 28 -> 58; three fresh arenas):
+#              the non-escalated slam stays static (control). REAL
+#              REQUEST CAPACITY (30 of the 58 minimum checks; three fresh arenas):
 #              0 / 16 / 13 remote fillers occupy the REAL 16-entry queue in the
 #              SAME frame as the real escalated slam (nothing tuned):
 #              uncongested positive (6 registered, real resolution, nothing
@@ -117,7 +117,7 @@ extends SceneTree
 #              wall blocking the flank triggers the direct fallback; the route
 #              is frozen during the committed bite; the shared heading is
 #              updated once per frame for a 200-Scarab crowd (no per-actor work)
-#   coordination (Spread05, user-authorized) SIDE COORDINATION in the REAL
+#   coordination (Scarab side coordination, user-authorized) SIDE COORDINATION in the REAL
 #              Cistern after real travel (trial isolated by its documented
 #              per-run wave_plan control): ONE population pass per active frame
 #              (same frames as the heading); real stationary Scarabs (physics
@@ -128,19 +128,19 @@ extends SceneTree
 #              pause runs no pass; a COMMITTED bite keeps its side under a
 #              fresh imbalance and switches only after it (positive control);
 #              travelling out resets the registry
-#   accent     (Spread05) the Scarab pincer BILLBOARD is gone, everything else
+#   accent     (sector-only Scarab strike) the Scarab pincer BILLBOARD is gone, everything else
 #              of the bite stays: the profile gate; the real Scarab bite shows
 #              its ground sector in the windup and on every ACTIVE sample, never
 #              an accent, keeps its cue / slot / judge (no cancel, no failed
 #              show); a stale pooled accent forced visible on its slot is hidden
 #              by the next striking show while the strike goes on; a visibility
 #              callback that ends the attack during that hide leaves no slot or
-#              part (reentry / ownership guards); Fix06 REPLACEMENT: a callback
+#              part (reentry / ownership guards); SLOT REPLACEMENT: a callback
 #              of that hide that cancels the Scarab AND starts a parked Walker's
 #              real windup in the SAME slot: the stale Scarab show refuses and
 #              releases, the Walker keeps slot, windup and visible sector, whose
 #              position, texture and tone stay exactly those recorded at callback
-#              exit (min 9 -> 18: nine added guards); the Walker reusing the same
+#              exit (nine of the 18 minimum checks); the Walker reusing the same
 #              slot, the Runner and the Tank still show their accents
 #
 # Each section prints "SECTION <name> checks=N"; below its minimum it fails
@@ -150,7 +150,7 @@ extends SceneTree
 # settings / profile files are compared by SHA-256 at the end.
 # Run: <godot_console.exe> --headless --path . --audio-driver Dummy --fixed-fps 60 \
 #        --script res://tests/regression/charge_tracking_gameplay.gd
-# Author: NOT RUN (written without an engine; the coordinator runs it).
+#
 # ---------------------------------------------------------------------------
 
 const HitProvenance := preload("res://scripts/combat/hit_provenance.gd")
@@ -188,11 +188,11 @@ const SECTION_MINIMUMS := {"jackal": 22, "contact": 16, "shove": 12, "scarab": 1
 const RUNNER := "res://data/enemies/runner.tres"
 const FlankHeadingScript := preload("res://scripts/enemies/ai/flank_heading.gd")
 const MELEE_ART_PATH := "res://scripts/presentation/enemy_melee_art.gd"
-# Spread05: a local mirror of scripts/challenges/cistern_challenge.gd
+# Entry-safe phase constant: a local mirror of scripts/challenges/cistern_challenge.gd
 # enum Phase { IDLE, INTRO, WAVE, REST, COMPLETE, ABORTED } (ABORTED = 5).
 # Referencing the CisternChallenge global class from this SceneTree entry
 # script would eagerly compile its gameplay dependency graph before the
-# autoloads register (the Fix04 visual finding); reordering that enum would
+# autoloads register (as seen in the visual entry); reordering that enum would
 # make this mirror stale.
 const CISTERN_PHASE_ABORTED := 5
 
@@ -340,7 +340,7 @@ func spawn(arena: Node, path: String, at: Vector3, health_multiplier: float = 1.
 
 
 func passive_bystander(body: Node3D) -> Node3D:
-	# Fix03 G1 / G2: an UNRELATED bystander Walker staged within its own melee
+	# Passive bystander: an UNRELATED bystander Walker staged within its own melee
 	# start range of the player. ONLY this one body's attack scheduler is parked
 	# through the public AttackPhase.prime_cooldown (60 s cap, longer than any
 	# section); its body, terrain collision, charge-shove receiver, hurtbox and
@@ -562,7 +562,7 @@ func _test_contact() -> void:
 	var reach := 0.45 + 0.05 + 0.45
 	# The old straight lane would miss the target: lateral 1.4 m > 0.95 m reach.
 	check(flat(target, start + snapshot * 7.5) > reach + 0.3, "staging: the target lies OUTSIDE the old straight lane's reach")
-	# EARLY CORRECTION (tracked). Fix03 G1: the chord Walker stands 1.4 m from
+	# EARLY CORRECTION (tracked). Passive bystander: the chord Walker stands 1.4 m from
 	# the player, inside its own melee start range; ONLY its attack scheduler
 	# is parked (passive_bystander), so the one accepted player hit can only
 	# come from the staged Jackal. Its body, terrain and shove receiver stay live.
@@ -676,8 +676,8 @@ func ChargeImpactsScript() -> GDScript:
 
 
 func new_reentry_probe(attacker: Node3D) -> Dictionary:
-	# Fix03 G3: per-attack accounting by the TEST'S OWN geometry (never the
-	# helper's internal rejected_ledger branch, which the F1 RID exclusion
+	# Once per charge: per-attack accounting by the TEST'S OWN geometry (never the
+	# helper's internal rejected_ledger branch, which the RID exclusion
 	# legitimately bypasses). Per target: the attack id it was admitted in,
 	# its HP and shove count right after the admitting step, and how many LATER
 	# steps of that SAME open attack swept it again (actual attacker segment
@@ -775,7 +775,7 @@ func _test_shove() -> void:
 		"ZERO damage and no hit record from a Jackal shove")
 	check(int(arena.kill_count) == kills_before and int(arena.shards.model.dropped_total) == shards_before,
 		"no kill, XP or reward credit from a shove")
-	# Fix03 G3: SAME-attack reentry by the test's own geometry. The overtaken
+	# Once per charge: SAME-attack reentry by the test's own geometry. The overtaken
 	# Walker is swept again by later actual segments of the same charge, yet its
 	# HP and shove count stay exactly what the admitting step left (one shove).
 	check(reentries_of(probe, walker) >= 1 and reentry_unchanged(probe, walker),
@@ -941,7 +941,7 @@ func _test_scarab() -> void:
 	var arena: Node = await new_arena()
 	var hero_at: Vector3 = arena.player.global_position
 	var scarab := spawn(arena, SCARAB, hero_at + Vector3(0.0, 0.0, -1.1))
-	# Fix03 G2: the physical bystander stays (no-damage / no-shove check below)
+	# Passive bystander: the physical bystander stays (no-damage / no-shove check below)
 	# but ONLY its own attack scheduler is parked: 1.3 m from the player it
 	# would otherwise claim a global melee slot of its own.
 	var bystander := passive_bystander(spawn(arena, WALKER, hero_at + Vector3(-1.2, 0.0, -0.6), 3.0))
@@ -1104,7 +1104,7 @@ func _test_bosses() -> void:
 	check(saint == null or health(saint) == saint_hp, "another boss in the path is immune")
 	var impacts: Dictionary = (impact_boss.call("tracking_snapshot") as Dictionary)["impacts"]
 	check(saint == null or int(impacts.get("rejected_boss", 0)) >= 1, "the boss was refused by the charge's own gate")
-	# Fix03 G3: once per charge by the test's own geometry. The units staying
+	# Once per charge by the test's own geometry. The units staying
 	# in the sweep are swept again by later actual segments of the SAME sprint
 	# (at least one re-sweep in total) and neither loses more HP nor gets a
 	# second shove after the step that admitted it.
@@ -1392,7 +1392,7 @@ func _test_density() -> void:
 	check(missed == 0, "every unit the oracle saw swept was hit (%d missed)" % missed)
 	check(outside == 0, "nobody outside the swept geometry was hit (%d)" % outside)
 	check(exact, "every hit unit lost exactly 100 HP (once per charge)")
-	# CHANGED BOUNDS (Fix02 F1, ChargeImpacts SAME-STEP COVERAGE / COST): 8
+	# CHANGED BOUNDS (ChargeImpacts SAME-STEP COVERAGE / COST): 8
 	# pages x 32 candidate slots per step and at most ONE ray per candidate.
 	var step_cap := int(ChargeImpactsScript().get_script_constant_map().get("MAX_CANDIDATES_PER_STEP", 0))
 	check(step_cap == 256 and int(impacts.get("peak_candidates_per_step", 0)) <= step_cap
@@ -1471,7 +1471,7 @@ func _wall_facing(arena: Node, center: Vector3, normal: Vector3, thickness: floa
 # ----------------------------------------------------------- retirement --
 
 func _test_retirement() -> void:
-	# Continuation01 F2 through the REAL owners (Jackal, Dune Abomination).
+	# Attack-epoch retirement through the REAL owners (Jackal, Dune Abomination).
 	var arena: Node = await new_arena()
 	var start := Vector3(0.0, 0.0, -4.0)
 	var snapshot := Vector3(0.0, 0.0, 1.0)
@@ -1558,7 +1558,7 @@ func _test_retirement() -> void:
 # ----------------------------------------------------------- density240 --
 
 func _test_density240() -> void:
-	# Continuation01 F1: the REAL authored 240 live cap (positive AND negative).
+	# Density: the REAL authored 240 live cap (positive AND negative).
 	for hz: int in [60, 30]:
 		var arena: Node = await new_arena()
 		await set_rate(hz)
@@ -1626,7 +1626,7 @@ func _test_density240() -> void:
 		check(int(impacts.get("ledger", 0)) == 219 and int(impacts.get("ledger_full_refusals", 0)) == 0
 			and int(impacts.get("budget_refusals", 0)) == 0 and int(impacts.get("pending", -1)) == 0,
 			"%d Hz: ledger 219, never full, no candidate refused by the step budget, nothing carried over" % hz)
-		# Fix02 F1 SAME-STEP COVERAGE (replaces the retired "deferred and
+		# SAME-STEP COVERAGE (replaces the retired "deferred and
 		# admitted later" expectation): the dense stack is judged AND debited in
 		# the very step that sweeps it, beyond the retired 32-target budget.
 		check(int(oracle_stats["max_new"]) > 32 and int(impacts.get("peak_rays_per_step", 0)) > 32,
@@ -1649,7 +1649,7 @@ func _new_oracle_stats(boss: Node3D) -> Dictionary:
 
 
 func _same_step_oracle(boss: Node3D, bodies: Array[Node3D], start_hp: Dictionary, stats: Dictionary) -> Callable:
-	# Fix02 F1 per-step SAME-STEP oracle for bodies whose own physics is off
+	# Per-step SAME-STEP oracle for bodies whose own physics is off
 	# (they never move by themselves). After each real boss step: every body
 	# newly debited in THAT step must lie within that step's own actual
 	# segment reach ("off" counts violations: no later / off-path payment),
@@ -1690,7 +1690,7 @@ func _same_step_oracle(boss: Node3D, bodies: Array[Node3D], start_hp: Dictionary
 
 
 func _density240_escape() -> void:
-	# Fix02 F1 (the frozen pending-escape finding, made permanent): REAL normal
+	# Pending-escape guard (same-step coverage): REAL normal
 	# Abomination + 239 real Walkers at the authored 240 cap. 237 stacked ON
 	# the path, two more further along the SAME path (the "mover" and the
 	# "stayer", 0.3 m apart). In the step the stack is first debited both are
@@ -1848,7 +1848,7 @@ func near_value(a: float, b: float, tolerance: float = 0.001) -> bool:
 # ---------------------------------------------------------------- orbit --
 
 func _test_orbit() -> void:
-	# The original Step 10 Phase 2 orbit staging, then the Fix08 real
+	# The escalation Phase 2 orbit staging, then the real
 	# request-capacity cases (each in its own fresh arena, so an early return
 	# of one part never skips the other).
 	await _test_orbit_motion()
@@ -1865,7 +1865,7 @@ func boss_attack_total(boss: Node3D) -> int:
 
 
 func _orbit_capacity_case(fill: int) -> void:
-	# Fix08 REAL REQUEST CAPACITY (permanent form of the frozen independent
+	# REAL REQUEST CAPACITY (permanent form of the independent
 	# request-recovery control): `fill` valid remote boss_pulse filler requests
 	# with distinct source ids occupy the REAL 16-entry HazardField queue in
 	# the SAME frame as the real escalated slam (no cap, timing, budget or
@@ -2535,7 +2535,7 @@ func cistern_trial_arena() -> Array:
 
 
 func freeze_hero_forward(arena: Node, trial: Node) -> Vector3:
-	# The frozen independent Spread05 frame: the player body still (physics off,
+	# The frozen independent side-coordination frame: the player body still (physics off,
 	# no move intent), looking and heading along -Z, so for a body behind it +X
 	# is the -1 side and -X the +1 side. Returns the player's position.
 	var hero: Node3D = arena.player
@@ -2870,7 +2870,7 @@ func _test_accent() -> void:
 		and int(guarded_state["held"]) == 0 and int(guarded_state["visible_parts"]) == 0
 		and int(guarded_state["warnings_failed"]) > failed_before and int(guarded.get("melee_hits_accepted")) == 0,
 		"a visibility callback that ends the Scarab's attack during that hide leaves no slot and no visible part (guards intact)")
-	# Fix06 F2 REPLACEMENT: the stale-accent hide's callback cancels the Scarab
+	# SLOT REPLACEMENT: the stale-accent hide's callback cancels the Scarab
 	# AND, through the parked Walker's own real start path, re-grants the SAME
 	# slot to that Walker's genuine windup (its own sector shown). The outer,
 	# now stale Scarab show must refuse and leave the new owner's sector exactly

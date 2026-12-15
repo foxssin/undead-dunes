@@ -19,25 +19,25 @@ extends RefCounted
 # a grant. Nothing here touches files: ProfileCodec turns it into JSON and
 # ProfileStore writes it. Pure model, no autoload identifiers.
 #
-# ECONOMY (profile schema 2; docs/META_ECONOMY.md): `economy` is the typed,
+# ECONOMY (profile schema 2; docs/ARCHITECTURE.md "Meta economy"): `economy` is the typed,
 # bounded section holding the global Coin wallet, each character's Skill
 # Points with their fractional remainder and the one-time schema-1 migration
 # receipt. It is NOT stored in the generic counters.
 #
-# SKILL TREES (profile schema 3; docs/SKILL_TREES.md): `skill_trees` is the
+# SKILL TREES (profile schema 3; docs/ARCHITECTURE.md "Skill trees"): `skill_trees` is the
 # typed, bounded section holding each character's bought tree nodes with
 # their PAID cost ledger, the Ultimate ownership retained from before the
 # trees, and the one-time snapshot marker. Paid tree Ultimates live only
 # there (never in `unlocks`), so a respec can remove them.
 #
-# SHARED PROGRESSION (profile schema 4; docs/SHARED_PROGRESSION.md):
+# SHARED PROGRESSION (profile schema 4; docs/ARCHITECTURE.md "Shared progression"):
 # `shared_progression` is the typed, bounded section of the global nodes
 # (Cure pouch, packed Cure, Insight, level-up rerolls, planned passive
 # slots): per-rank paid ledgers with their payer, the free retained floors
 # recognised from older profiles and the one-time marker. Never stored in
 # the generic counters.
 #
-# PASSIVE LOADOUTS (profile schema 5; docs/PASSIVES.md): `passive_loadouts`
+# PASSIVE LOADOUTS (profile schema 5; docs/ARCHITECTURE.md "Passives"): `passive_loadouts`
 # is the typed, bounded section of each character's EQUIPPED passives (a
 # preference, never ownership: a passive is owned through its origin tree
 # node). Never stored in the generic counters.

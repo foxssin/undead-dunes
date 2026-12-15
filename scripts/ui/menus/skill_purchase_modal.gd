@@ -2,7 +2,7 @@ extends Control
 
 # ---------------------------------------------------------------------------
 # SkillPurchaseModal: THE purchase confirmation of the Skill Tree dialog
-# (package 3a, docs/SKILL_TREES.md "Purchase dialog"). One instance, a child
+# (docs/ARCHITECTURE.md "Skill trees", purchase dialog). One instance, a child
 # of the Skill Tree dialog, shared by EVERY character-tree and shared-skill
 # purchase and rank-up. A node press never buys: it opens this dialog.
 #

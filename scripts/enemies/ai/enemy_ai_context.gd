@@ -2,7 +2,7 @@ extends RefCounted
 
 # ---------------------------------------------------------------------------
 # EnemyAIContext: what ONE actor currently knows about its target and its
-# own attack conditions (package 4b, docs/ENEMY_AI_CORE.md). Pure model: no
+# own attack conditions (docs/ARCHITECTURE.md "Enemy AI core"). Pure model: no
 # node reference, no SceneTree, no autoload; preloaded by path. One instance
 # per actor, created with the actor and never shared (not a global
 # blackboard, not a dictionary).

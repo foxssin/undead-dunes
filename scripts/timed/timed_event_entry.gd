@@ -2,7 +2,7 @@ class_name TimedEventEntry
 extends Resource
 
 # ---------------------------------------------------------------------------
-# TimedEventEntry: ONE authored event of a LIST timeline (Survival15 package).
+# TimedEventEntry: ONE authored event of a LIST timeline (Survive 15 Min).
 # A TimedEventSchedule with a non-empty `entries` list is a list timeline
 # (Survive 15 Min, data/run/survival15_timed_events.tres); an empty list keeps
 # the original three-event Survive 5 Min timeline built from the schedule's

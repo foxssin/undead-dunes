@@ -2,7 +2,7 @@ extends RefCounted
 
 # ---------------------------------------------------------------------------
 # WardenBladesEffect: the gameplay of ONE equipped Warden Blades passive in
-# ONE run (package 3a, docs/PASSIVES.md; numbers in WardenBladesRules).
+# ONE run (docs/ARCHITECTURE.md "Passives"; numbers in WardenBladesRules).
 # Owned by the run's PassiveController, which calls advance() only in
 # PLAYING physics steps (pause, choices, travel, SECURED and RESULT freeze
 # it; there is no catch-up: each step moves at most WardenRules.MAX_STEP).

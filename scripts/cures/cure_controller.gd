@@ -33,7 +33,7 @@ extends Node
 # and owns the rescue cure pickup. A rescue cure still lying on the ground
 # counts as this episode's rescue, so there is never more than one.
 #
-# RESONANCE PULL (Resonance item pickups patch)
+# RESONANCE PULL (Resonance item pull of usable ground Cures)
 # While the run's ONE Resonance buff is active, its owner
 # (ResonanceGlandController.advance, PLAYING frames only) calls
 # advance_resonance_pull() once per step with the ACTIVE share of that step.
