@@ -48,6 +48,21 @@ extends RefCounted
 # Placement uses exactly two randf() draws (angle, distance). Discovery odds
 # use a separate seeded RNG, one draw per interval, so failed discovery rolls
 # never disturb placement randomness. Seed 0 randomizes both streams.
+#
+# DISCOVERY TIMING (the shared EncounterTimer, see docs/ARCHITECTURE.md
+# "Encounter timing"). `discovery_timer` is driven by discovery_policy(rules):
+# ODDS on the CALLER clock `discovery_elapsed` (active seconds in the home
+# area only; Cistern time, pause, modals and the travel fade never tick it),
+# NEXT_ROLL_AT cadence (the first roll at first_discovery_seconds, each next
+# one discovery_roll_seconds after the previous roll), PER_FAILURE chance
+# min(max, base + step x missed rolls) with NO guarantee, one draw on every
+# roll from `discovery_rng` itself (adopt_rng: the shipped seeding, stream
+# and snapshot state) and the shipped 1e-6 threshold tolerance. An accepted
+# discovery stays PENDING: a failed placement (decline_discovery) retries on
+# the next home frame without another roll; place_portal() on the home area
+# consumes it. discovery_attempts and discovery_next_time are published
+# mirrors (HUD remaining time, snapshots, tests). force_discovery_due() is
+# the debug/preview acceptance (EncounterTimer.force_accept).
 # ---------------------------------------------------------------------------
 
 enum PortalState { HIDDEN, FORMING, OPEN }
@@ -70,6 +85,9 @@ const BLOCK_VICTORY := &"victory"
 const BLOCK_NO_PORTAL := &"no_portal"
 
 const SNAPSHOT_VERSION := 1
+# The shipped discovery threshold tolerance (`elapsed + 0.000001 >= next`).
+const DISCOVERY_TOLERANCE := 0.000001
+const MAX_DISCOVERY_ATTEMPTS := 1000000
 
 var rules: QuicksandRules
 var rng := RandomNumberGenerator.new()
@@ -85,10 +103,14 @@ var home_portal_retired := false
 # placed (neither discovered nor fixed, including debug placement/forcing),
 # so no channel or commit can ever start. Set once before the first frame.
 var travel_enabled := true
+# Rolls made so far (mirror; get_discovery_chance() reads it).
 var discovery_attempts := 0
+# The discovery_elapsed value at which the next roll is due (mirror).
 var discovery_next_time := 90.0
 var discovery_rng := RandomNumberGenerator.new()
-var _discovery_won := false
+# The run-local discovery timer (see DISCOVERY TIMING); draws from
+# discovery_rng. PENDING = a discovery was accepted and awaits placement.
+var discovery_timer: EncounterTimer
 var _force_discovery := false
 # True after EVENT_DISCOVERED until place_portal() / decline_discovery().
 var discovery_pending := false
@@ -124,6 +146,31 @@ func _init(source_rules: QuicksandRules = null, home: StringName = &"surface", s
 	else:
 		rng.randomize()
 		discovery_rng.randomize()
+	# The timer's own seed is irrelevant: it adopts discovery_rng before any
+	# tick, so the placement stream `rng` is never touched by discovery.
+	discovery_timer = EncounterTimer.new(discovery_policy(rules), 0)
+	discovery_timer.adopt_rng(discovery_rng)
+
+
+static func discovery_policy(source: QuicksandRules) -> EncounterTimingPolicy:
+	# The shipped discovery rules expressed as a shared timing policy (see
+	# DISCOVERY TIMING). `source` is a sanitized QuicksandRules; every value
+	# is taken over unchanged (its bounds lie inside the policy's bounds).
+	var policy := EncounterTimingPolicy.new()
+	policy.kind = EncounterTimingPolicy.Kind.ODDS
+	policy.clock = EncounterTimingPolicy.Clock.CALLER
+	policy.cadence = EncounterTimingPolicy.Cadence.NEXT_ROLL_AT
+	policy.chance_growth = EncounterTimingPolicy.ChanceGrowth.PER_FAILURE
+	policy.earliest_seconds = source.first_discovery_seconds
+	policy.roll_interval_seconds = source.discovery_roll_seconds
+	policy.base_chance = source.discovery_base_chance
+	policy.chance_step = source.discovery_chance_step
+	policy.max_chance = source.discovery_max_chance
+	# Failed rolls never force a portal: no guarantee.
+	policy.guarantee_seconds = -1.0
+	policy.draw_every_roll = true
+	policy.threshold_tolerance = DISCOVERY_TOLERANCE
+	return policy.sanitized()
 
 
 # ------------------------------------------------------------------ queries --
@@ -209,16 +256,21 @@ func advance(delta: float, area_id: StringName) -> StringName:
 			portal["state"] = PortalState.OPEN
 			event = EVENT_PORTAL_OPEN
 	if travel_enabled and not discovered and not home_portal_retired and not discovery_pending and area_id == home_area:
+		# Only home-area PLAYING frames reach here: the discovery clock and
+		# its timer never move below ground or behind a menu.
 		discovery_elapsed += delta
 		if _force_discovery:
-			_discovery_won = true
+			# Debug/preview: accepted without a roll (no-op when already
+			# accepted); this frame never rolls.
 			_force_discovery = false
-		if not _discovery_won and discovery_elapsed + 0.000001 >= discovery_next_time:
-			var chance := get_discovery_chance()
-			discovery_attempts = mini(discovery_attempts + 1, 1000000)
-			discovery_next_time = discovery_elapsed + rules.discovery_roll_seconds
-			_discovery_won = discovery_rng.randf() < chance
-		if _discovery_won:
+			discovery_timer.force_accept()
+		elif discovery_timer.is_waiting():
+			var rolls_before := discovery_timer.rolls
+			discovery_timer.tick_clock(discovery_elapsed, delta, true, false)
+			if discovery_timer.rolls != rolls_before:
+				discovery_attempts = mini(discovery_attempts + 1, MAX_DISCOVERY_ATTEMPTS)
+				discovery_next_time = discovery_timer.next_roll_at()
+		if discovery_timer.is_pending():
 			discovery_pending = true
 			return EVENT_DISCOVERED
 	return event
@@ -248,11 +300,18 @@ func place_portal(area_id: StringName, position_value: Vector3, target: StringNa
 	if area_id == home_area:
 		discovered = true
 		discovery_pending = false
+		# The genuine placement consumes the accepted discovery; a portal
+		# placed without one (debug, fixtures) still ends the schedule.
+		if discovery_timer.is_pending():
+			discovery_timer.consume()
+		else:
+			discovery_timer.mark_consumed()
 	return true
 
 
 func decline_discovery() -> void:
 	# No valid position this frame: keep the elapsed time, retry next frame.
+	# The accepted discovery stays PENDING: the retry never rolls again.
 	discovery_pending = false
 	declined_discoveries += 1
 
@@ -385,7 +444,10 @@ func to_snapshot() -> Dictionary:
 
 
 func get_discovery_chance() -> float:
-	return minf(rules.discovery_max_chance, rules.discovery_base_chance + rules.discovery_chance_step * discovery_attempts)
+	# min(max, base + step x attempts) through the shared policy, on the
+	# published attempts counter (equal to the timer's missed rolls until a
+	# roll succeeds).
+	return discovery_timer.policy.chance_after(discovery_attempts)
 
 
 func disable_travel() -> void:
@@ -395,7 +457,7 @@ func disable_travel() -> void:
 	travel_enabled = false
 	portals.clear()
 	discovery_pending = false
-	_discovery_won = false
+	discovery_timer.decline()
 	_force_discovery = false
 	channel_progress = 0.0
 	commit_pending = false

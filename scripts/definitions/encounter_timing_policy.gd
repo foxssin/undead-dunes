@@ -24,11 +24,52 @@ extends Resource
 #               min(max_chance, base_chance + chance_step x failures)
 #             guarantee_seconds >= 0: accepted without a roll on the first
 #             eligible, unblocked tick at or after it (-1 = no guarantee).
+#
+# SHAPE OPTIONS (appended; every default is the shape described above, so
+# existing resources and their timers behave bit for bit as before)
+#   clock         TIMER   the timer sums its own tick deltas (tick()).
+#                 CALLER  the owner passes its authoritative clock on every
+#                         tick (EncounterTimer.tick_clock()): a run clock, or
+#                         a clock the owner only advances in some areas.
+#                         Thresholds may then reach MAX_CLOCK_SECONDS.
+#   cadence       when an ODDS timer rolls once earliest_seconds is reached:
+#     ROLL_WAIT         at once, then after every failure a fresh full
+#                       interval of credited time (countdown arithmetic).
+#     NEXT_ROLL_AT      at once, then due again at (clock of that roll +
+#                       interval), compared on the clock itself (absolute
+#                       arithmetic; requires the CALLER clock).
+#     CARRIED_INTERVAL  NOT at once: after each full interval of credited
+#                       time; the overshoot past a roll is carried, at most
+#                       half an interval (so a long frame never banks a
+#                       second roll).
+#   chance_growth PER_FAILURE          the formula above.
+#                 PER_ELIGIBLE_SECOND  min(max_chance, base_chance +
+#                                      chance_per_eligible_second x credited
+#                                      eligible seconds); failures add nothing.
+#   max_step_seconds     > 0: one tick credits at most this much eligible /
+#                        roll time (a hitch cannot raise the chance in one
+#                        jump); the clock itself is never capped. 0 = uncapped.
+#   draw_every_roll      true: every roll draws exactly one random number,
+#                        even at a chance of 0 or 1 (streams whose shipped
+#                        sequence depends on one draw per roll). false: no
+#                        draw is spent on a certain outcome.
+#   threshold_tolerance  accumulated frame deltas are not exact; a threshold
+#                        counts as reached when clock + tolerance >= it.
 # ---------------------------------------------------------------------------
 
 enum Kind { DUE_TIME, ODDS }
+enum Clock { TIMER, CALLER }
+enum Cadence { ROLL_WAIT, NEXT_ROLL_AT, CARRIED_INTERVAL }
+enum ChanceGrowth { PER_FAILURE, PER_ELIGIBLE_SECOND }
 
 const MAX_SECONDS := 7200.0
+# The threshold horizon of CALLER clocks: the same bound the owners' own
+# rules already allow for their first opportunity (OasisRules,
+# QuicksandRules), so no authored value is clamped differently.
+const MAX_CLOCK_SECONDS := 100000.0
+const MAX_STEP_SECONDS := 600.0
+const DEFAULT_TOLERANCE := 0.0001
+const MAX_TOLERANCE := 0.01
 
 @export var kind: Kind = Kind.DUE_TIME
 @export_range(0.0, 7200.0, 0.5) var earliest_seconds: float = 0.0
@@ -37,6 +78,15 @@ const MAX_SECONDS := 7200.0
 @export_range(0.0, 1.0, 0.01) var chance_step: float = 0.15
 @export_range(0.0, 1.0, 0.01) var max_chance: float = 1.0
 @export_range(-1.0, 7200.0, 0.5) var guarantee_seconds: float = -1.0
+
+@export_group("Shape")
+@export var clock: Clock = Clock.TIMER
+@export var cadence: Cadence = Cadence.ROLL_WAIT
+@export var chance_growth: ChanceGrowth = ChanceGrowth.PER_FAILURE
+@export_range(0.0, 1.0, 0.0001) var chance_per_eligible_second: float = 0.0
+@export_range(0.0, 600.0, 0.01) var max_step_seconds: float = 0.0
+@export var draw_every_roll := false
+@export_range(0.0, 0.01, 0.000001) var threshold_tolerance: float = DEFAULT_TOLERANCE
 
 
 static func due_time(seconds: float) -> EncounterTimingPolicy:
@@ -63,13 +113,25 @@ func sanitized() -> EncounterTimingPolicy:
 	# A clean private copy; malformed values fall back to safe ones.
 	var copy := EncounterTimingPolicy.new()
 	copy.kind = kind if kind == Kind.ODDS else Kind.DUE_TIME
-	copy.earliest_seconds = _clean(earliest_seconds, 0.0, MAX_SECONDS, 0.0)
+	copy.clock = clock if clock == Clock.CALLER else Clock.TIMER
+	copy.cadence = cadence if cadence == Cadence.NEXT_ROLL_AT or cadence == Cadence.CARRIED_INTERVAL \
+		else Cadence.ROLL_WAIT
+	copy.chance_growth = chance_growth if chance_growth == ChanceGrowth.PER_ELIGIBLE_SECOND \
+		else ChanceGrowth.PER_FAILURE
+	# Only a CALLER clock may schedule beyond MAX_SECONDS (a TIMER clock is
+	# capped at MAX_SECONDS x 4 and keeps its historical bound).
+	var horizon := MAX_CLOCK_SECONDS if copy.clock == Clock.CALLER else MAX_SECONDS
+	copy.earliest_seconds = _clean(earliest_seconds, 0.0, horizon, 0.0)
 	copy.roll_interval_seconds = _clean(roll_interval_seconds, 1.0, 600.0, 30.0)
 	copy.base_chance = _clean(base_chance, 0.0, 1.0, 0.0)
 	copy.chance_step = _clean(chance_step, 0.0, 1.0, 0.0)
 	copy.max_chance = _clean(max_chance, 0.0, 1.0, 1.0)
-	var guarantee := _clean(guarantee_seconds, -1.0, MAX_SECONDS, -1.0)
+	var guarantee := _clean(guarantee_seconds, -1.0, horizon, -1.0)
 	copy.guarantee_seconds = maxf(guarantee, copy.earliest_seconds) if guarantee >= 0.0 else -1.0
+	copy.chance_per_eligible_second = _clean(chance_per_eligible_second, 0.0, 1.0, 0.0)
+	copy.max_step_seconds = _clean(max_step_seconds, 0.0, MAX_STEP_SECONDS, 0.0)
+	copy.draw_every_roll = draw_every_roll == true
+	copy.threshold_tolerance = _clean(threshold_tolerance, 0.0, MAX_TOLERANCE, DEFAULT_TOLERANCE)
 	return copy
 
 
@@ -81,11 +143,29 @@ func has_guarantee() -> bool:
 	return kind == Kind.ODDS and guarantee_seconds >= 0.0
 
 
+func uses_shape_options() -> bool:
+	# True when any SHAPE OPTION differs from its default. Timers persist the
+	# extra state of such shapes; a default-shaped timer keeps its historical
+	# snapshot exactly.
+	return clock != Clock.TIMER or cadence != Cadence.ROLL_WAIT or chance_growth != ChanceGrowth.PER_FAILURE \
+		or max_step_seconds > 0.0 or draw_every_roll or threshold_tolerance != DEFAULT_TOLERANCE
+
+
 func chance_after(failures: int) -> float:
 	# The chance of the NEXT roll after `failures` failed rolls (ODDS only).
 	if kind != Kind.ODDS:
 		return 1.0
 	return clampf(base_chance + chance_step * float(maxi(0, failures)), 0.0, max_chance)
+
+
+func chance_for(failures: int, eligible_seconds: float) -> float:
+	# The chance of the NEXT roll for this policy's chance_growth: failures
+	# for PER_FAILURE, credited eligible seconds for PER_ELIGIBLE_SECOND.
+	if kind != Kind.ODDS:
+		return 1.0
+	if chance_growth == ChanceGrowth.PER_ELIGIBLE_SECOND:
+		return clampf(base_chance + chance_per_eligible_second * eligible_seconds, 0.0, max_chance)
+	return chance_after(failures)
 
 
 func certain_at() -> float:

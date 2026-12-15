@@ -45,6 +45,23 @@ extends RefCounted
 #
 # RANDOMNESS: exactly one randf() per opportunity roll, nothing else, so a
 # seed reproduces the whole appearance sequence. Seed 0 randomizes.
+#
+# OPPORTUNITY TIMING (the shared EncounterTimer, see docs/ARCHITECTURE.md
+# "Encounter timing"). `opportunity` is a run-local timer driven by
+# timing_policy(rules): ODDS on the CALLER clock (the run's elapsed time the
+# Arena passes in), CARRIED_INTERVAL cadence (the first roll after one full
+# check interval, the overshoot carried up to half an interval),
+# PER_ELIGIBLE_SECOND chance growth, at most MAX_STEP credited per frame, one
+# draw on EVERY roll (draw_every_roll) and no threshold tolerance. The timer
+# draws from `rng` itself (adopt_rng), so seeding, the stream and its state
+# are exactly the shipped ones. The model ticks it only while IDLE and
+# rolls_allowed; ACTIVE lifetime and COOLDOWN stay here and simply do not
+# tick it. appear() consumes the accepted chance and re-arms the timer for
+# the next oasis (eligible time and carried time reset, as before);
+# decline_appear() hands the chance back (EncounterTimer.decline), keeping the
+# eligible time, so the next roll follows one check interval later exactly
+# like the shipped rule. eligible_seconds and check_timer are published
+# mirrors of the timer for the HUD, validation and tests.
 # ---------------------------------------------------------------------------
 
 enum State { IDLE, ACTIVE, COOLDOWN }
@@ -59,9 +76,13 @@ const EVENT_INTERRUPTED := &"interrupted"
 var rules: OasisRules
 var rng := RandomNumberGenerator.new()
 var state: State = State.IDLE
-# Eligible seconds since the last appearance (drives the chance).
+# The run-local opportunity timer (see OPPORTUNITY TIMING); draws from `rng`.
+var opportunity: EncounterTimer
+# Eligible seconds since the last appearance (drives the chance). A mirror of
+# opportunity.eligible_seconds(), refreshed after every tick/appear.
 var eligible_seconds: float = 0.0
-# Seconds since the last roll.
+# Credited seconds since the last roll. A mirror of
+# opportunity.carried_seconds().
 var check_timer: float = 0.0
 var cooldown_remaining: float = 0.0
 var lifetime_remaining: float = 0.0
@@ -94,10 +115,38 @@ func _init(source_rules: OasisRules = null, seed_value: int = 0) -> void:
 		rng.seed = seed_value
 	else:
 		rng.randomize()
+	# The timer's own seed is irrelevant: it adopts `rng` before any tick.
+	opportunity = EncounterTimer.new(timing_policy(rules), 0)
+	opportunity.adopt_rng(rng)
+
+
+static func timing_policy(source: OasisRules) -> EncounterTimingPolicy:
+	# The shipped opportunity rules expressed as a shared timing policy (see
+	# OPPORTUNITY TIMING). `source` is a sanitized OasisRules; every value is
+	# taken over unchanged (its bounds lie inside the policy's bounds).
+	var policy := EncounterTimingPolicy.new()
+	policy.kind = EncounterTimingPolicy.Kind.ODDS
+	policy.clock = EncounterTimingPolicy.Clock.CALLER
+	policy.cadence = EncounterTimingPolicy.Cadence.CARRIED_INTERVAL
+	policy.chance_growth = EncounterTimingPolicy.ChanceGrowth.PER_ELIGIBLE_SECOND
+	policy.earliest_seconds = source.first_check_seconds
+	policy.roll_interval_seconds = source.check_interval_seconds
+	policy.base_chance = source.base_chance
+	policy.chance_step = 0.0
+	policy.chance_per_eligible_second = source.chance_per_eligible_second
+	policy.max_chance = source.max_chance
+	policy.guarantee_seconds = -1.0
+	policy.max_step_seconds = MAX_STEP
+	policy.draw_every_roll = true
+	# `elapsed < first_check_seconds` and `check_timer < interval` were exact
+	# comparisons: no tolerance.
+	policy.threshold_tolerance = 0.0
+	return policy.sanitized()
 
 
 func current_chance() -> float:
-	return clampf(rules.base_chance + rules.chance_per_eligible_second * eligible_seconds, 0.0, rules.max_chance)
+	# clamp(base + per-second rate x eligible seconds, 0, max_chance).
+	return opportunity.next_chance()
 
 
 func is_active() -> bool:
@@ -122,24 +171,21 @@ func advance(delta: float, elapsed: float, rolls_allowed: bool = true) -> String
 		State.IDLE:
 			if not rolls_allowed:
 				return EVENT_NONE
-			if not is_finite(elapsed) or elapsed < rules.first_check_seconds:
+			# The timer compares `elapsed` (the run clock) with
+			# first_check_seconds, credits at most MAX_STEP of eligible time
+			# (a hitch can neither raise the chance in one jump nor bank
+			# several rolls) and rolls once per carried check interval.
+			var rolls_before := opportunity.rolls
+			opportunity.tick_clock(elapsed, delta, true, false)
+			eligible_seconds = opportunity.eligible_seconds()
+			check_timer = opportunity.carried_seconds()
+			if opportunity.rolls == rolls_before:
 				return EVENT_NONE
-			# A hitch (debugger break, slow frame) credits at most MAX_STEP of
-			# eligible time, so it can neither raise the chance in one jump
-			# nor bank several rolls.
-			var step := minf(delta, MAX_STEP)
-			eligible_seconds += step
-			check_timer += step
-			if check_timer < rules.check_interval_seconds:
-				return EVENT_NONE
-			# One roll per interval; the remainder is kept (never a 2nd roll).
-			check_timer = clampf(check_timer - rules.check_interval_seconds, 0.0, rules.check_interval_seconds * 0.5)
-			var chance := current_chance()
 			rolls += 1
-			roll_chances.append(chance)
+			roll_chances.append(opportunity.last_chance)
 			if roll_chances.size() > ROLL_HISTORY_LIMIT:
 				roll_chances.remove_at(0)
-			if rng.randf() < chance:
+			if opportunity.is_pending():
 				appear_pending = true
 				return EVENT_APPEAR
 		State.ACTIVE:
@@ -157,20 +203,28 @@ func advance(delta: float, elapsed: float, rolls_allowed: bool = true) -> String
 
 
 func appear() -> void:
-	# The field placed the oasis. The chance resets with the eligible time.
+	# The field placed the oasis (the genuine placement consumes the accepted
+	# chance; a debug spawn has none). The timer is re-armed for the next
+	# oasis: the chance resets with the eligible time, as before.
 	appear_pending = false
 	state = State.ACTIVE
 	lifetime_remaining = rules.lifetime_seconds
-	eligible_seconds = 0.0
-	check_timer = 0.0
+	if opportunity.is_pending():
+		opportunity.consume()
+	opportunity.rearm()
+	eligible_seconds = opportunity.eligible_seconds()
+	check_timer = opportunity.carried_seconds()
 	channel_progress = 0.0
 	appearances += 1
 
 
 func decline_appear() -> void:
-	# The field could not place it (no player yet): keep the eligible time
-	# so the chance is not reset by an appearance that never happened.
+	# The field could not place it (no player yet): the accepted chance is
+	# handed back, the eligible time is kept so the chance is not reset by an
+	# appearance that never happened, and the next roll follows one check
+	# interval later (the shipped rule; never an immediate re-roll).
 	appear_pending = false
+	opportunity.decline()
 	declined += 1
 
 

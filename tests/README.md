@@ -2446,6 +2446,60 @@ Expected summary (rendering device): `INSIGHT REWORK VISUAL captures=46
 requests=46 checks=347 failures=0 sections=5/5` (headless: `captures=0`, the
 same checks).
 
+## Encounter timing parity
+
+Design: [`docs/ARCHITECTURE.md` "Encounter timing"](../docs/ARCHITECTURE.md#encounter-timing).
+`tests/regression/encounter_timing_parity.gd` (headless; fixed seeds only;
+the real arena section takes the GameInput / GameLocale / GameAudio /
+GameProgress leases with a memory profile store and compares the real
+profile stamp). Reimport first (`--import`) so its `.gd.uid` sidecar is
+registered for `regression/resource_paths.gd`.
+
+The parity sections drive the PRODUCTION model and a verbatim copy of the
+pre-migration arithmetic (`Legacy*` inner classes in the suite) with the
+same calls, frame by frame, over fixed seeds and three frame patterns
+(steady 60 Hz; a hostile mix of jitter, 30 Hz, zero and NaN deltas and
+0.3-2.5 s hitches; coarse 0.1-0.6 s steps), and require bit-identical
+events, clocks, counters, chances and RNG stream states:
+- `policy`: the shipped oasis (60 s, 10 s, 0 + 0.12 %/s, cap 50 %, 0.25 s
+  credit cap), quicksand (90 s, 30 s, 10 % +5 points, cap 40 %, no
+  guarantee, 1e-6 tolerance) and caravan (45 %, 70-200 s, exact due time,
+  no draw) values in their derived policies; default policies, factories
+  and the shipped Insight policies use no shape option; shape sanitizing.
+- `insight`: the default-shaped `tick()` equals the historical tick on the
+  shipped Insight policies and edge policies (returns, status, failures,
+  rolls, RNG state, the snapshot dictionary and its exact key set); rolls at
+  120 / 150 / 180 / 210 s.
+- `hooks`: `adopt_rng` (no reseed, refused after start), `force_accept`,
+  `decline`, `rearm`, a non-finite caller clock, the credit cap, both
+  tolerances, a shaped snapshot round trip that continues identically.
+- `oasis`: four rule sets (shipped, fast, never, always) x 12 seeds x 3
+  patterns with presence changes, skipped Arena frames, declined and
+  accepted placements, uses, expiries and cooldowns; plus the shipped first
+  roll, the 1 s hitch credit and no Cistern accrual or draw.
+- `quicksand`: four rule sets x 12 seeds x 3 patterns with surface / Cistern
+  switches, declined placements (no re-roll), debug forcing, placement,
+  retirement and disabled travel; plus the shipped 90 / 120 / 150 s surface
+  roll times and no guarantee.
+- `caravan`: 40 seeds x 3 patterns: the appearance timer vs `elapsed >=
+  appear_at` with thresholds on, just after and just before frame clocks,
+  area changes, blockers and failed placements; one consumption, no draw.
+- `wiring` (real arena, seed 77): the production owners hold their timers on
+  their shipped streams, a present caravan is armed at its seeded time,
+  writing `appear_at` re-arms, pause never ticks, a real reveal consumes once,
+  and 105 s of real frames keep the oasis and discovery mirrors equal to
+  their timers.
+
+```
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/encounter_timing_parity.gd
+```
+
+Expected summary: `ENCOUNTER TIMING PARITY checks=N failures=0 sections=7/7`
+(exits 1 on any failure or an incomplete section). The existing caravan,
+oasis and quicksand suites (`abandoned_caravan.gd`, `identity_encounter.gd`,
+`oasis_pool.gd`, `scarab_challenge.gd`, `timed_survival.gd`, ...) run
+unchanged; no expectation was changed.
+
 ## Endless recurring Runner ring
 
 `tests/regression/endless_runner_ring.gd` (headless; pure models first, then

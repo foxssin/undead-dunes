@@ -19,6 +19,15 @@ extends RunEncounter
 #             a Survival win is due or a mutation choice is pending, and only
 #             at a SAFE placement (see PLACEMENT); otherwise it simply waits.
 #             The existence roll is never repeated and nothing is consumed.
+#             APPEARANCE TIMING: the seeded time arms a run-local
+#             EncounterTimer (appearance_policy: DUE_TIME on the CALLER clock
+#             context.elapsed(), no tolerance, so "clock >= appear_at" exactly
+#             as before; it never draws a random number). Each PLAYING frame
+#             ticks it with eligible = the bound area and blocked =
+#             reveal_block_reason(); once accepted (PENDING) every frame
+#             retries the bounded placement until a reveal consumes it.
+#             Writing appear_at (fixtures, debug_reveal) re-arms it at the new
+#             time; a negative or non-finite value disarms it.
 #   ABSENT    the seeded roll said this run has no caravan, or the authoring
 #             data is invalid (configuration_error; see CONFIGURATION).
 #   REVEALED  the wreck stands at a fixed point. Interact within
@@ -184,8 +193,15 @@ var rules: IdentityEncounterDefinition
 var phase: Phase = Phase.DORMANT
 var model := IdentityEncounterModel.new()
 var modal: MODAL_SCRIPT
-# Active-play time at which the place appears (-1 when ABSENT).
-var appear_at: float = -1.0
+# The run-local appearance timer (see DORMANT, APPEARANCE TIMING); null while
+# no appearance is scheduled (ABSENT, unbound, or appear_at < 0).
+var _appearance: EncounterTimer = null
+# Active-play time at which the place appears (-1 when ABSENT). Assigning it
+# re-arms the appearance timer at that time.
+var appear_at: float = -1.0:
+	set(value):
+		appear_at = value
+		_arm_appearance(value)
 var appear_roll: float = 1.0
 var site_point := Vector3.ZERO
 var site: Node3D
@@ -299,8 +315,12 @@ func advance(delta: float) -> void:
 	# Arena calls every PLAYING frame (before the spawn director).
 	if _closed or not is_finite(delta) or delta <= 0.0 or not context.flow.is_playing():
 		return
-	if phase == Phase.DORMANT and appear_at >= 0.0 and context.elapsed() >= appear_at:
-		_try_reveal()
+	if phase == Phase.DORMANT and _appearance != null:
+		_tick_appearance(delta)
+		# An accepted appearance retries the bounded placement every frame
+		# (_try_reveal re-checks the area and every blocker) until it reveals.
+		if _appearance.is_pending():
+			_try_reveal()
 	if phase == Phase.ACTIVE:
 		_advance_route(delta)
 	if phase == Phase.CLAIMED and chest_pending:
@@ -383,10 +403,50 @@ func _try_reveal() -> bool:
 	trail_plan.assign(found.trail)
 	trail_anchor = found.anchor
 	phase = Phase.REVEALED
+	# The genuine reveal consumes the accepted appearance (exactly once).
+	if _appearance != null and _appearance.is_pending():
+		_appearance.consume()
 	reveals += 1
 	_build_site()
 	GameAudio.play_sfx(&"shelter_reveal")
 	return true
+
+
+static func appearance_policy(seconds: float) -> EncounterTimingPolicy:
+	# The seeded appearance time as a shared timing policy (see DORMANT,
+	# APPEARANCE TIMING): deterministic, measured on the caller's run clock,
+	# reached exactly at `seconds` (no tolerance), never a random draw.
+	var policy := EncounterTimingPolicy.new()
+	policy.kind = EncounterTimingPolicy.Kind.DUE_TIME
+	policy.clock = EncounterTimingPolicy.Clock.CALLER
+	policy.earliest_seconds = seconds
+	policy.threshold_tolerance = 0.0
+	return policy.sanitized()
+
+
+func appearance_timer() -> EncounterTimer:
+	# Inspection (tests, debug); null while nothing is scheduled.
+	return _appearance
+
+
+func _arm_appearance(seconds: float) -> void:
+	# A fresh timer per scheduled time: re-arming drops an earlier acceptance,
+	# exactly like moving the old comparison's threshold did. Its own RNG is
+	# seeded 0 and never used (DUE_TIME draws nothing), so the existence /
+	# placement stream `rng` keeps its draw order.
+	if not is_finite(seconds) or seconds < 0.0:
+		_appearance = null
+		return
+	_appearance = EncounterTimer.new(appearance_policy(seconds), 0)
+
+
+func _tick_appearance(delta: float) -> void:
+	# One PLAYING frame of the DORMANT phase. Eligible only on the bound area;
+	# blocked while reveal_block_reason() holds (boss, due boss or win,
+	# pending mutation choice). Both are pure queries.
+	var here := is_in_bound_area()
+	var held := here and not reveal_block_reason().is_empty()
+	_appearance.tick_clock(context.elapsed(), delta, here, held)
 
 
 func reveal_block_reason() -> String:
@@ -1457,7 +1517,12 @@ func debug_reveal() -> bool:
 			return false
 		phase = Phase.DORMANT
 	debug_forced = true
+	# Re-armed at the current time and accepted at once (fixture only: the
+	# timer's explicit debug acceptance; no roll, no random draw). A failed
+	# placement stays accepted and is retried on later PLAYING frames.
 	appear_at = context.elapsed()
+	if _appearance != null:
+		_appearance.force_accept()
 	# The same bounded placement, given a few budgets at once (fixture only).
 	for _attempt in range(4):
 		if _try_reveal():

@@ -36,6 +36,10 @@ extends Resource
 #                            It never cures and never resets the infection.
 #   fade_seconds             each half of the black travel fade (0.35 s out,
 #                            0.35 s in). The tree is paused during the fade.
+# The discovery numbers (first_discovery_seconds, discovery_roll_seconds and
+# the discovery chances) are executed by the shared EncounterTimer through
+# AreaTravelModel.discovery_policy() (a policy derived from the sanitized
+# copy; this resource is unchanged and never written).
 # ---------------------------------------------------------------------------
 
 @export_group("Discovery")

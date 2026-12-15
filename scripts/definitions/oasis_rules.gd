@@ -36,6 +36,9 @@ extends Resource
 # around 2.5-3 minutes into a run, and later ones about every three to four
 # minutes (lifetime + cooldown + wait): rare, and never a replacement for
 # cure drops or the rescue carrier.
+# The opportunity numbers are executed by the shared EncounterTimer through
+# OasisModel.timing_policy() (a policy derived from the sanitized copy; this
+# resource is unchanged and never written).
 # ---------------------------------------------------------------------------
 
 @export_group("Opportunities")

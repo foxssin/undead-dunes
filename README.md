@@ -1318,6 +1318,10 @@ There is no forced/pity spawn. Discovery RNG is separate from placement RNG.
 A successful roll retries unsafe placement without another probability roll.
 A retired entrance cannot be recreated, even by the deterministic debug hook;
 a fresh run gets a fresh discovery model. Failed travel does not retire it.
+The schedule runs on the shared encounter timing primitives (as do the
+regular oasis opportunities and the Abandoned Caravan's appearance), with
+the values and behaviour above unchanged; see
+[`docs/ARCHITECTURE.md` "Encounter timing"](docs/ARCHITECTURE.md#encounter-timing).
 
 ### Timed Survival events and finale
 
