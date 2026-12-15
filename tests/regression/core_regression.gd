@@ -130,6 +130,12 @@ func run():
 	check(current_scene.mode_selector.get_item_text(1) == "Survive 5 Min", "Survival label")
 	current_scene._start_game()
 	await frames(3)
+	# Menu flow: Title -> MapSelection (confirm the ready Desert Dunes) ->
+	# CharacterSelect (Play).
+	check(current_scene.scene_file_path.ends_with("map_selection.tscn"), "Title Play opens the world selection")
+	check(current_scene.confirm_highlighted(), "the Desert Dunes are confirmed")
+	await frames(3)
+	check(current_scene.scene_file_path.ends_with("character_select.tscn"), "Confirm opens the character selection")
 	current_scene._play()
 	await frames(5)
 	check(current_scene.debug_hooks == null, "normal no cheats")

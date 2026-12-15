@@ -797,7 +797,12 @@ func _test_character_select() -> void:
 	await frames(4)
 	await tap_key(KEY_ESCAPE)
 	await frames(3)
-	check(current_scene.scene_file_path.ends_with("title_screen.tscn"), "Back/Escape leaves character select")
+	# Menu flow: Back from the character selection returns to the starting-world
+	# selection (Title -> MapSelection -> CharacterSelect).
+	check(current_scene.scene_file_path.ends_with("map_selection.tscn"), "Back/Escape leaves character select for the world selection")
+	await tap_key(KEY_ESCAPE)
+	await frames(3)
+	check(current_scene.scene_file_path.ends_with("title_screen.tscn"), "Back/Escape on the world selection returns to the title")
 	change_scene_to_file(CHARACTER_SELECT_SCENE)
 	await frames(4)
 	var select := current_scene

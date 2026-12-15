@@ -29,13 +29,15 @@ extends SceneTree
 const INTRO_SCENE := "res://scenes/ui/menus/startup_intro.tscn"
 const INTRO_SCRIPT := "res://scripts/ui/menus/startup_intro.gd"
 const TITLE_SCENE := "res://scenes/ui/menus/title_screen.tscn"
-const SELECT_SCENE := "res://scenes/ui/menus/character_select.tscn"
+# The scene the Title's Start opens (menu flow: Title -> MapSelection ->
+# CharacterSelect); Back / Escape there returns to the Title.
+const SELECT_SCENE := "res://scenes/ui/menus/map_selection.tscn"
 const PRESS_FONT := "res://assets/fonts/PressStart2P-Regular.ttf"
 const SILK_FONT := "res://assets/fonts/Silkscreen-Regular.ttf"
 # Every Return-to-Title owner and the constant it loads.
 const RETURN_PATHS := {
 	"res://scripts/run/arena.gd": "TITLE_SCENE",
-	"res://scripts/ui/menus/character_select.gd": "TITLE_PATH",
+	"res://scripts/ui/menus/map_selection.gd": "TITLE_PATH",
 	"res://scripts/ui/menus/game_over.gd": "TITLE_PATH",
 	"res://scripts/debug/debug_arena.gd": "TITLE_SCENE",
 }
@@ -794,11 +796,11 @@ func _keyboard() -> void:
 	# The keyboard stays fully usable; returning to Title never replays.
 	if await confirm_allowed("a fresh Enter"):
 		await tap_key(KEY_ENTER)
-	check(await wait_until(_is_select, 2.0), "a fresh Enter on the Title opens character selection")
+	check(await wait_until(_is_select, 2.0), "a fresh Enter on the Title opens the world selection")
 	var intros := intro_loads
 	await tap_key(KEY_ESCAPE)
-	check(await wait_for_title(2.0), "Escape returns from character selection to the Title")
-	check(intro_loads == intros, "returning from character selection shows no intro")
+	check(await wait_for_title(2.0), "Escape returns from the world selection to the Title")
+	check(intro_loads == intros, "returning from the world selection shows no intro")
 	check(start_focused(), "focus is on Start after the return")
 
 
@@ -824,7 +826,7 @@ func _mouse() -> void:
 	check(start != null, "the Start button exists")
 	if start != null:
 		await click_control(start)
-	check(await wait_until(_is_select, 2.0), "a real click on Start still opens character selection")
+	check(await wait_until(_is_select, 2.0), "a real click on Start opens the world selection")
 	# A direct Title load, as Arena / Game Over / debug Back to Title do.
 	var intros := intro_loads
 	change_scene_to_file(TITLE_SCENE)
@@ -872,11 +874,11 @@ func _joypad() -> void:
 	# The controller stays fully usable; returning never replays the intro.
 	if await confirm_allowed("a fresh A"):
 		await tap_pad(JOY_BUTTON_A)
-	check(await wait_until(_is_select, 2.0), "a fresh A on the Title opens character selection")
+	check(await wait_until(_is_select, 2.0), "a fresh A on the Title opens the world selection")
 	var intros := intro_loads
 	await tap_pad(JOY_BUTTON_B)
-	check(await wait_for_title(2.0), "B returns from character selection to the Title")
-	check(intro_loads == intros, "returning from character selection shows no intro")
+	check(await wait_for_title(2.0), "B returns from the world selection to the Title")
+	check(intro_loads == intros, "returning from the world selection shows no intro")
 	check(start_focused(), "focus is on Start after the controller return")
 
 

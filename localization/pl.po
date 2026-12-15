@@ -4011,3 +4011,37 @@ msgstr "+1s odporności na trafienia\nZarażające trafienia podczas infekcji ko
 
 msgid "New infection timers are 40% longer\nInfecting hits while infected cost 3s more"
 msgstr "Nowe infekcje trwają o 40% dłużej\nZarażające trafienia podczas infekcji kosztują o 3s więcej"
+
+#. Starting-world selection screen (after Play on the Title).
+msgid "CHOOSE YOUR WORLD"
+msgstr "WYBIERZ ŚWIAT"
+
+msgid "Choose the world your run begins in."
+msgstr "Wybierz świat, w którym rozpocznie się rozgrywka."
+
+msgid "Mode: {mode}"
+msgstr "Tryb: {mode}"
+
+msgid "Ready to play"
+msgstr "Gotowe do gry"
+
+msgid "Locked"
+msgstr "Zablokowane"
+
+msgid "Locked - In development"
+msgstr "Zablokowane — w przygotowaniu"
+
+msgid "Confirm to choose your survivor next."
+msgstr "Potwierdź, aby następnie wybrać ocalałego."
+
+msgid "Your previous world cannot be started now. Choose a world."
+msgstr "Twojego poprzedniego świata nie można teraz rozpocząć. Wybierz świat."
+
+msgid "No starting world is available. Go back to the title."
+msgstr "Brak dostępnego świata startowego. Wróć do ekranu tytułowego."
+
+msgid "The world selection could not continue. Please try again."
+msgstr "Nie udało się kontynuować wyboru świata. Spróbuj ponownie."
+
+msgid "No valid world is selected. Go back to choose one."
+msgstr "Nie wybrano prawidłowego świata. Wróć, aby go wybrać."

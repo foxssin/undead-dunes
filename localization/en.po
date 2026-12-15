@@ -4242,3 +4242,43 @@ msgstr "+1s hit immunity\nInfecting hits while infected cost 2s less\n-15% walki
 
 msgid "New infection timers are 40% longer\nInfecting hits while infected cost 3s more"
 msgstr "New infection timers are 40% longer\nInfecting hits while infected cost 3s more"
+
+# ------------------------------------------------- starting-world selection --
+
+#. Starting-world selection screen (after Play on the Title).
+msgid "CHOOSE YOUR WORLD"
+msgstr "CHOOSE YOUR WORLD"
+
+msgid "Choose the world your run begins in."
+msgstr "Choose the world your run begins in."
+
+#. {mode}: the run mode chosen on the Title (Endless, Survive 5 Min, ...).
+msgid "Mode: {mode}"
+msgstr "Mode: {mode}"
+
+#. Short status line of a starting-world card.
+msgid "Ready to play"
+msgstr "Ready to play"
+
+msgid "Locked"
+msgstr "Locked"
+
+msgid "Locked - In development"
+msgstr "Locked - In development"
+
+#. Detail line of a startable world: Confirm opens the character selection.
+msgid "Confirm to choose your survivor next."
+msgstr "Confirm to choose your survivor next."
+
+msgid "Your previous world cannot be started now. Choose a world."
+msgstr "Your previous world cannot be started now. Choose a world."
+
+msgid "No starting world is available. Go back to the title."
+msgstr "No starting world is available. Go back to the title."
+
+msgid "The world selection could not continue. Please try again."
+msgstr "The world selection could not continue. Please try again."
+
+#. Character selection: the session world is not a registered starting world.
+msgid "No valid world is selected. Go back to choose one."
+msgstr "No valid world is selected. Go back to choose one."

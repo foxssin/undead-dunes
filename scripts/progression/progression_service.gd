@@ -398,9 +398,10 @@ func get_content_views() -> Array[Dictionary]:
 
 
 func get_starting_map_views() -> Array[Dictionary]:
-	# Plain data for the pre-run world status (CharacterSelect): one entry
-	# per registered starting world in catalog order. "startable" = available
-	# AND content-ready (the same answer check_run_entry gives).
+	# Plain data for the pre-run world cards (MapSelection) and the confirmed
+	# world summary (CharacterSelect): one entry per registered starting world
+	# in catalog order. "startable" = available AND content-ready (the same
+	# answer check_run_entry gives).
 	ensure_loaded()
 	var views: Array[Dictionary] = []
 	for map in catalog.starting_maps:
@@ -419,8 +420,9 @@ func is_starting_map_ready(map_id: StringName) -> bool:
 
 
 func check_run_entry(selected_map_id: StringName, arena_map_id: StringName = &"", bypass_lock: bool = false) -> Dictionary:
-	# THE run-entry validation of the selected starting world (CharacterSelect
-	# Play and the Arena's run entry gate). See RunEntryPolicy.
+	# THE run-entry validation of the selected starting world (MapSelection
+	# Confirm, CharacterSelect Play and the Arena's run entry gate). Read-only.
+	# See RunEntryPolicy.
 	ensure_loaded()
 	return RunEntryPolicy.check(catalog, profile, selected_map_id, arena_map_id, bypass_lock)
 

@@ -527,8 +527,14 @@ func _enter_tree() -> void:
 	var fallback: Variant = start.get("fallback_map", null)
 	if not bool(start.map_available) and fallback is MapDefinition:
 		map = fallback
-	if map == null or map.id != RunSession.selected_map_id:
+	# The world this arena finally serves must BE the validated selection; the
+	# central policy answers MISMATCH (world_not_served) otherwise.
+	if map == null:
 		_mark_entry_refused(RUN_ENTRY_POLICY.MISMATCH)
+		return
+	var served: Dictionary = GameProgress.check_run_entry(RunSession.selected_map_id, map.id, bypass_allowed)
+	if not bool(served.get("ok", false)):
+		_mark_entry_refused(StringName(served.get("reason", RUN_ENTRY_POLICY.MISMATCH)))
 
 
 func _mark_entry_refused(reason: StringName) -> void:

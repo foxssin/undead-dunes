@@ -22,9 +22,10 @@ extends SceneTree
 #   profiles    old profile with unknown fields (kept), corrupt primary with a
 #               backup (restored), future schema (read-only, never written),
 #               quiet re-derivation of a missing unlock on load
-#   menu        CharacterSelect world status EN/DE/PL (locked hint / Unlocked -
-#               In development), 1280x720 and 640x480, Play refuses a forged
-#               Necropolis selection, Progress Content row, focus unchanged
+#   menu        CharacterSelect EN/DE/PL, 1280x720 and 640x480: the confirmed
+#               world summary ("World: Desert Dunes"), no Necropolis unlock
+#               text, Play refuses a forged Necropolis selection with its
+#               reason, Progress Content row, focus unchanged
 #   entry       the Arena's entry gate refuses a forged/stale/unready world
 #               (no run, no fallback) and the title says so; Desert Dunes runs
 #
@@ -49,7 +50,7 @@ const UNLOCK := &"starting_map.necropolis"
 const PERSISTED := ["user://input_settings.cfg", "user://locale_settings.cfg", "user://audio_settings.cfg",
 	"user://profiles/local/profile.json"]
 const SECTION_MINIMUMS := {
-	"genuine": 26, "restart": 6, "spoof": 14, "profiles": 14, "menu": 22, "entry": 10,
+	"genuine": 26, "restart": 6, "spoof": 14, "profiles": 14, "menu": 28, "entry": 10,
 }
 
 var checks := 0
@@ -537,15 +538,19 @@ func _test_menu() -> void:
 	begin("menu")
 	lease(false)
 	session.selected_map_id = &"desert_dunes"
-	# CHANGED CONTRACT (character selection, user steering): the character selection no
-	# longer shows the informational world lines ("World: Desert Dunes" and the
-	# long "Necropolis: Locked. Defeat the Gravebound Pursuer ..." text). The
-	# unlock rules themselves are unchanged and are asserted on the
-	# GameProgress starting-map views (the data the Progress screen renders);
-	# only the actionable reason of a refused Play is still shown.
-	var removed_lines := {"en": ["World: Desert Dunes", "Necropolis: Locked", "Defeat the Gravebound Pursuer"],
-		"de": ["Welt: Wüstendünen", "Nekropole: Gesperrt", "Besiege den Grabgebundenen Verfolger"],
-		"pl": ["Świat: Pustynne wydmy", "Nekropolia: zablokowane", "Pokonaj Grobowego Prześladowcę"]}
+	# CHANGED CONTRACT (dedicated starting-world selection): the world is chosen
+	# in MapSelection before the character selection, which now shows ONE
+	# read-only summary of the CONFIRMED world ("World: Desert Dunes", the
+	# WorldSummary label left of Back). It still shows no future-world unlock
+	# text (the long "Necropolis: Locked. Defeat the Gravebound Pursuer ..."
+	# line); that explanation lives on the MapSelection card and the Progress
+	# screen. The unlock rules are unchanged and asserted on the GameProgress
+	# starting-map views; the refusal label still shows only an actionable
+	# reason of a refused Play.
+	var removed_lines := {"en": ["Necropolis: Locked", "Defeat the Gravebound Pursuer"],
+		"de": ["Nekropole: Gesperrt", "Besiege den Grabgebundenen Verfolger"],
+		"pl": ["Nekropolia: zablokowane", "Pokonaj Grobowego Prześladowcę"]}
+	var summary_lines := {"en": "World: Desert Dunes", "de": "Welt: Wüstendünen", "pl": "Świat: Pustynne wydmy"}
 	var locked_view := _starting_view(&"necropolis")
 	check(not bool(locked_view.get("available", true)) and not bool(locked_view.get("startable", true))
 		and String(locked_view.get("hint", "")).contains("Gravebound Pursuer"),
@@ -560,7 +565,11 @@ func _test_menu() -> void:
 			for fragment: Variant in removed_lines[locale]:
 				absent = absent and not shown.contains(String(fragment))
 			check(label != null and not label.visible and String(label.text).is_empty() and absent,
-				"%s %dx%d: no world summary / Necropolis unlock text in normal selection" % [locale, size.x, size.y])
+				"%s %dx%d: no refusal / Necropolis unlock text in normal selection" % [locale, size.x, size.y])
+			var summary: Label = select.get("world_summary")
+			check(summary != null and String(summary.text) == String(summary_lines[locale]) and _inside(summary)
+				and summary.focus_mode == Control.FOCUS_NONE,
+				"%s %dx%d: the confirmed world is summarised once, read-only, inside the view" % [locale, size.x, size.y])
 			check(_inside(select.get("play_button")) and _inside(select.get("loadout_button")),
 				"%s %dx%d: Play and Loadout inside the view" % [locale, size.x, size.y])
 	gl.set_locale_now("en")

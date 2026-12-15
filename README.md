@@ -17,7 +17,7 @@ A **Bullet Heaven** (survivor-like) game made as a university team project in Go
 
 ## Contents
 
-[Setup](#setup) · [Controls](#controls) · [Controllers and input](#controllers-and-input) · [Localization](#localization) · [Project layout](#project-layout) · [Edit the Sunken Cistern](#edit-the-sunken-cistern) · [Change actor looks (models and sprites)](#change-actor-looks-models-and-sprites) · [Add or edit a character](#add-or-edit-a-character) · [Weapons and abilities](#weapons-and-abilities) · [Upgrades](#upgrades) · [Enemies](#enemies) · [Combat and Identity](#combat-and-identity) · [Unlockable Ultimates](#unlockable-ultimates) · [Meta progression](#meta-progression) · [Debug arena](#debug-arena) · [Audio](#audio) · [Windows export](#windows-export) · [Git and team practice](#git-and-team-practice) · [Current limitations](#current-limitations)
+[Setup](#setup) · [Controls](#controls) · [Controllers and input](#controllers-and-input) · [Localization](#localization) · [Menu flow and starting worlds](#menu-flow-and-starting-worlds) · [Project layout](#project-layout) · [Edit the Sunken Cistern](#edit-the-sunken-cistern) · [Change actor looks (models and sprites)](#change-actor-looks-models-and-sprites) · [Add or edit a character](#add-or-edit-a-character) · [Weapons and abilities](#weapons-and-abilities) · [Upgrades](#upgrades) · [Enemies](#enemies) · [Combat and Identity](#combat-and-identity) · [Unlockable Ultimates](#unlockable-ultimates) · [Meta progression](#meta-progression) · [Debug arena](#debug-arena) · [Audio](#audio) · [Windows export](#windows-export) · [Git and team practice](#git-and-team-practice) · [Current limitations](#current-limitations)
 
 ## Setup
 
@@ -115,6 +115,21 @@ Preferences live in `user://input_settings.cfg` (versioned; every value is type-
 5. CSV catalogs also work in Godot (one `keys` column plus locale columns, imported as `.translation`), but the shipped baseline is PO.
 
 **Developer pseudo locale.** `godot --path . -- --pseudo-locale` (debug builds only) builds an accented, bracketed and about 35 % longer copy of the English catalog in memory (`en_XA`). It reveals untranslated text, clipped layouts and broken placeholders. It is never listed for players and never saved.
+
+## Menu flow and starting worlds
+
+**Flow.** Title (choose the mode, then **Start Game**) → **Choose your world** → **Choose your survivor** (character, Loadout, Skill Tree) → Play. Back / Escape / B returns one screen: from the character selection to the world selection, from the world selection to the Title. The mode, the character, the Loadout choices and the confirmed world are kept while you go back and forth.
+
+**Choose your world** ([`scenes/ui/menus/map_selection.tscn`](scenes/ui/menus/map_selection.tscn)) lists every registered starting world as a card. Moving the focus (arrows, D-pad, stick, Tab) shows a card's details without choosing it; Confirm (Enter / A / Cross, or a click on the card) chooses the focused world; the **Confirm** button does the same for the highlighted card. Only a world that can start right now can be confirmed:
+
+| World | Card | Can be confirmed |
+|---|---|---|
+| Desert Dunes | Ready to play | yes (the default) |
+| Necropolis | Locked - In development, with its unlock hint; after "The Hunter Becomes the Hunted": Unlocked - In development | no, until its content exists |
+
+The Sunken Cistern is reached by quicksand during a run and is never offered here. Confirming a refused world explains why and changes nothing. If the remembered world cannot be started (for example after the data changed), the screen highlights a playable world and says so; it never chooses it for you. The character selection shows the confirmed world as one read-only line ("World: Desert Dunes"); to change it, go Back.
+
+Design, ownership and the extension contract: [Menu flow and starting-world selection](docs/ARCHITECTURE.md#menu-flow-and-starting-world-selection).
 
 ## Project layout
 
@@ -802,7 +817,7 @@ Achievements are data. A new achievement on an **existing metric** needs no code
 
 ### Add a character or starting-world unlock rule
 
-Unlock rules lock **selectable content** behind achievements. They are enforced at the selection and run-start boundaries: Character Select disables the card, refuses Play and replaces a remembered locked choice; the Arena's start gate replaces a locked character or starting world before the run begins. Only the explicit debug fixture can bypass a lock, and that run then counts for nothing.
+Unlock rules lock **selectable content** behind achievements. They are enforced at the selection and run-start boundaries: Character Select disables a locked character's card, refuses Play and replaces a remembered locked character; the world selection shows a locked starting world with its explanation and refuses to confirm it (a remembered one is never replaced silently); the Arena's start gate replaces a locked character before the run begins and refuses a starting world that cannot start or that it does not serve. Only the explicit debug fixture can bypass a lock (never content readiness), and that run then counts for nothing.
 
 **Lock a character** (the character must already exist; see [Add or edit a character](#add-or-edit-a-character)):
 
@@ -833,7 +848,7 @@ Unlock rules lock **selectable content** behind achievements. They are enforced 
 
 1. Give the new map a stable `id` in its `MapDefinition`, and append it to the **Starting Maps** array of the catalog.
 2. Add an `UnlockDefinition` with `target_kind = 1` and `target_id` = that map id, then register it as above.
-3. A run can start in it only through an arena whose `map` export is that `MapDefinition`. A starting-world selection screen does not exist yet; that is separate future work. The start gate already falls back to the first available starting world when a locked one is requested.
+3. It appears in the world selection automatically, with its lock or in-development state (set `content_ready = false` while its content does not exist; it is then never startable, even when earned). A confirmed world can start only through an arena whose `map` export is that `MapDefinition`; any other arena refuses the run as "not served" and returns to the Title, so wiring the new world to its own arena scene is a separate content step. See [Menu flow and starting worlds](#menu-flow-and-starting-worlds).
 
 **Test example** (test-only future content, never listed by the real menus):
 
@@ -858,7 +873,7 @@ check(profile.has_unlock(&"character.dust_ranger"), "unlocked once by the real r
 
 To exercise real scenes with a lock, hold a lease with a test catalog before creating any scene: `root.get_node("GameProgress").begin_debug_lease({"catalog": catalog})` (see `tests/regression/progression_wiring.gd`).
 
-**Automatic:** the card lock, Play refusal, safe fallback, run-start gate, Progress row and requirement text. **Needs real content:** the character itself (definition, catalog append, art) or the starting world (map, area wiring, a way to choose it).
+**Automatic:** the card lock, Play refusal, safe fallback, the world card and its Confirm refusal, run-start gate, Progress row and requirement text. **Needs real content:** the character itself (definition, catalog append, art) or the starting world (map, area wiring, the arena that serves it).
 
 ### Debug and tests
 
@@ -928,7 +943,7 @@ Command line (after installing templates): `godot --headless --path . --export-r
 ## Current limitations
 
 - The Gunslinger has sprite art; the Desert Reaper and the Scattergunner still use capsule placeholders with code-built weapons (Scythe, box). Portrait frames are empty and the UI is a prototype. Desert textures are already included. Aseprite Wizard is installed but no shipped content currently needs Aseprite source-file imports.
-- Meta progression is local and offline: one profile (`local`), achievements, unlock rules and the Progress screen. There is no in-progress run save or resume, no profile selector or reset button, and no starting-world selection screen (the Desert Dunes is the only starting world). Run statistics need the result screen. See [Meta progression](#meta-progression).
+- Meta progression is local and offline: one profile (`local`), achievements, unlock rules and the Progress screen. There is no in-progress run save or resume and no profile selector or reset button. The Desert Dunes are the only playable starting world; the Necropolis is listed in the world selection but stays in development. Run statistics need the result screen. See [Meta progression](#meta-progression).
 - **Steam:** there is no Steamworks integration, AppID or SDK. Local progression already works without it; `scripts/platform/` contains only a platform-neutral seam with an offline default, and achievement data carries optional API names for later. The adapter contract is described in [Platform seam](docs/ARCHITECTURE.md#platform-seam).
 - **Controllers:** behaviour was validated with simulated input events only. No physical Xbox, PlayStation, Nintendo, Steam Deck or generic controller, no Steam Input configuration and no hotplug on real hardware have been tested. This is not a Steam Deck Verified claim. Automatic prompt detection has the limits described in [Controllers and input](#controllers-and-input). There is no Steam SDK integration; Steam action-origin glyphs are not read.
 - **Localization:** English, German and Polish ship; the two new translations await native proofreading. Other language rows are disabled TODO placeholders. The pseudo locale is a developer tool, not a language. Number formats are not localized. Font coverage for non-Latin scripts depends on the OS fallback or a replacement font.

@@ -305,9 +305,10 @@ func _open_select(locale: String, size: Vector2i) -> Control:
 
 
 func _select_capture(locale: String, size: Vector2i, name_value: String, absent: Array) -> void:
-	# CHANGED CONTRACT (character selection, user steering): the NORMAL character
-	# selection shows no world summary and no Necropolis unlock explanation
-	# (the world status label stays hidden); controller focus is unchanged.
+	# CHANGED CONTRACT (dedicated starting-world selection): the NORMAL character
+	# selection shows ONE read-only summary of the world confirmed in
+	# MapSelection ("World: Desert Dunes") and no Necropolis unlock
+	# explanation (the refusal label stays hidden); controller focus is unchanged.
 	var select: Control = await _open_select(locale, size)
 	var label: Label = select.get("world_label")
 	var shown := _visible_text(select)
@@ -315,7 +316,12 @@ func _select_capture(locale: String, size: Vector2i, name_value: String, absent:
 	for fragment: Variant in absent:
 		clean = clean and not shown.contains(String(fragment))
 	check(label != null and not label.visible and String(label.text).is_empty() and clean,
-		"%s: no world summary / Necropolis unlock line" % name_value)
+		"%s: no refusal / Necropolis unlock line" % name_value)
+	var summary: Label = select.get("world_summary")
+	var expected := LocText.tr_format("World: {world}", {"world": LocText.translate("Desert Dunes")})
+	check(summary != null and summary.is_visible_in_tree() and String(summary.text) == expected
+		and root.get_visible_rect().grow(1.0).encloses(summary.get_global_rect()),
+		"%s: the confirmed world is summarised ('%s')" % [name_value, expected])
 	check(_buttons_ok(select), "%s: Play / Loadout / Skill Tree focusable, inside the view, focus links valid" % name_value)
 	await capture(name_value)
 
@@ -356,9 +362,9 @@ func _necropolis_scenes() -> void:
 	gp.end_debug_lease()
 	gp.begin_debug_lease()
 	session.selected_map_id = &"desert_dunes"
-	var locked := {"en": ["World: Desert Dunes", "Necropolis: Locked", "Defeat the Gravebound Pursuer"],
-		"de": ["Welt: Wüstendünen", "Nekropole: Gesperrt", "Besiege den Grabgebundenen Verfolger"],
-		"pl": ["Świat: Pustynne wydmy", "Nekropolia: zablokowane", "Pokonaj Grobowego Prześladowcę"]}
+	var locked := {"en": ["Necropolis: Locked", "Defeat the Gravebound Pursuer"],
+		"de": ["Nekropole: Gesperrt", "Besiege den Grabgebundenen Verfolger"],
+		"pl": ["Nekropolia: zablokowane", "Pokonaj Grobowego Prześladowcę"]}
 	for locale: String in ["en", "de", "pl"]:
 		await _select_capture(locale, Vector2i(1280, 720), "character-select-%s" % locale, locked[locale])
 	await _select_capture("en", Vector2i(640, 480), "character-select-en-640x480", locked["en"])
@@ -367,9 +373,9 @@ func _necropolis_scenes() -> void:
 	run.record_scheduled_boss(5)
 	run.record_hunter_victory(5, &"gravebound_pursuer")
 	run.abandon()
-	var opened := {"en": ["World: Desert Dunes", "Necropolis: Unlocked - In development"],
-		"de": ["Welt: Wüstendünen", "Nekropole: Freigeschaltet – in Entwicklung"],
-		"pl": ["Świat: Pustynne wydmy", "Nekropolia: odblokowane — w przygotowaniu"]}
+	var opened := {"en": ["Necropolis: Unlocked - In development"],
+		"de": ["Nekropole: Freigeschaltet – in Entwicklung"],
+		"pl": ["Nekropolia: odblokowane — w przygotowaniu"]}
 	for locale: String in ["en", "de", "pl"]:
 		await _select_capture(locale, Vector2i(1280, 720), "character-select-unlocked-%s" % locale, opened[locale])
 	# A forged / unavailable world is still refused by Play, with actionable

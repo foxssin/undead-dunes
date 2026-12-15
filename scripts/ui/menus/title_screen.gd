@@ -1,9 +1,10 @@
 extends Control
 
-# Store the arena scene's resource path in one place.
+# Play opens the dedicated starting-world screen (MapSelection); the menu
+# flow is Title -> MapSelection -> CharacterSelect -> RunLoading -> Arena.
 # res:// refers to the root folder of the Godot project.
 # const prevents this value from being reassigned while the game runs.
-const CHARACTER_SELECT_PATH := "res://scenes/ui/menus/character_select.tscn"
+const MAP_SELECTION_PATH := "res://scenes/ui/menus/map_selection.tscn"
 # Optional developer fixture (excluded from exports; loaded only by path).
 const DEBUG_ARENA_PATH := "res://scenes/debug/debug_arena.tscn"
 
@@ -12,6 +13,16 @@ const INDICATOR_PADDING := 12.0
 # Distance in pixels and half-cycle duration for the inward bounce animation.
 const INDICATOR_BOUNCE_OFFSET := 7.0
 const INDICATOR_BOUNCE_DURATION := 0.38
+
+# ENTRY FOCUS. Every (re)entry of the Title (fresh start, Back from the world
+# selection, the end of a run) focuses Start. Until the containers have sorted,
+# every menu control sits at the Title's origin with its minimum size, so a
+# pointer resting there "hovers" one of them and Godot sends mouse_entered
+# without any mouse movement. Hover therefore moves the focus only after a
+# real pointer motion on the settled layout, and once the layout has settled
+# (ENTRY_SETTLE_FRAMES process frames) Start is focused again unless the
+# player already pressed something or moved the pointer.
+const ENTRY_SETTLE_FRAMES := 2
 
 # Closing is asynchronous so the final UI cue and music fade can finish.
 # This guard prevents repeated clicks from scheduling several quit timers.
@@ -42,6 +53,12 @@ var quitting := false
 # Device-aware hint row replacing the fixed "Arrow keys" text.
 var prompt_bar: PromptBar
 var _indicator_tween: Tween
+
+# ENTRY FOCUS state (see above); diagnostics only outside this script.
+var _entry_frames_left := ENTRY_SETTLE_FRAMES
+var _entry_settled := false
+var _entry_input_seen := false
+var _pointer_moved := false
 
 
 const RUN_ENTRY_POLICY := preload("res://scripts/progression/unlocks/run_entry_policy.gd")
@@ -116,6 +133,8 @@ func _ready() -> void:
 	# This lets the player activate it immediately with ui_accept
 	# and navigate between focusable buttons using the UI actions.
 	start_button.grab_focus()
+	# Re-check Start once the containers have sorted (see ENTRY FOCUS).
+	get_tree().process_frame.connect(_on_entry_frame)
 
 	# Audio: GameAudio is an autoload, so it outlives this scene. Returning
 	# from a run cuts any leftover result stinger, then (re)starts the title
@@ -137,7 +156,52 @@ func _connect_focus_indicators() -> void:
 	indicator_right.hide()
 	for control: Control in [mode_selector, start_button, progress_button, options_button, quit_button]:
 		control.focus_entered.connect(_move_indicators_to.bind(control))
-		control.mouse_entered.connect(control.grab_focus)
+		control.mouse_entered.connect(_on_control_hovered.bind(control))
+
+
+func _exit_tree() -> void:
+	var tree := get_tree()
+	if tree != null and tree.process_frame.is_connected(_on_entry_frame):
+		tree.process_frame.disconnect(_on_entry_frame)
+
+
+func _input(event: InputEvent) -> void:
+	# Observed only, never consumed. A real pointer motion (a synthetic cursor
+	# refresh has no relative movement) enables hover focus; any fresh press
+	# means the player is already choosing, so entry focus is left alone.
+	if event is InputEventMouseMotion:
+		if (event as InputEventMouseMotion).relative != Vector2.ZERO:
+			_pointer_moved = true
+			_entry_input_seen = true
+	elif event.is_pressed() and not event.is_echo():
+		_entry_input_seen = true
+
+
+func _on_control_hovered(control: Control) -> void:
+	# Mouse hover still moves the focus (and the indicators) as before, but
+	# never from a pre-layout rect under a resting pointer (see ENTRY FOCUS).
+	if quitting or not _entry_settled or not _pointer_moved:
+		return
+	if MenuFocus.can_focus(control) and not control.has_focus():
+		control.grab_focus()
+
+
+func _on_entry_frame() -> void:
+	_entry_frames_left -= 1
+	if _entry_frames_left > 0:
+		return
+	get_tree().process_frame.disconnect(_on_entry_frame)
+	_entry_settled = true
+	_restore_entry_focus()
+
+
+func _restore_entry_focus() -> void:
+	# Start keeps (or regains) the focus unless the player already acted or a
+	# modal / the quit sequence owns the screen.
+	if quitting or _entry_input_seen or audio_options.visible or progress_screen.visible:
+		return
+	if MenuFocus.can_focus(start_button) and not start_button.has_focus():
+		start_button.grab_focus()
 
 
 func _move_indicators_to(target: Control) -> void:
@@ -259,6 +323,8 @@ func _start_game() -> void:
 	# scene. A new arena creates its own fresh timer, score and difficulty.
 	# Restart reads the same mode; Back to Title restores it in the dropdown.
 	# Option IDs match RunSession.Mode; explicitly convert the UI's integer.
+	# The starting world is NOT chosen here: MapSelection owns that choice
+	# and commits RunSession.selected_map_id only on an accepted Confirm.
 	RunSession.selected_mode = mode_selector.get_selected_id() as RunSession.Mode
 	# The confirm blip is played by the autoload, so it keeps sounding
 	# after this scene is freed by the transition below.
@@ -268,12 +334,10 @@ func _start_game() -> void:
 	start_button.disabled = true
 	mode_selector.disabled = true
 
-	# Ask the SceneTree to load the arena from its resource path
-	# and replace the current title screen scene with it.
-	# The returned Error value tells us whether the request succeeded;
-	# it does not contain a reference to the newly loaded scene.
-	# Choose a character before constructing the fresh gameplay arena.
-	var error := get_tree().change_scene_to_file(CHARACTER_SELECT_PATH)
+	# Ask the SceneTree to replace the title screen with the starting-world
+	# selection. The returned Error value tells us whether the request
+	# succeeded; it does not contain a reference to the newly loaded scene.
+	var error := get_tree().change_scene_to_file(MAP_SELECTION_PATH)
 
 	# OK means Godot accepted the scene change successfully.
 	# If the request fails, keep the menu usable by enabling Start again.
@@ -281,7 +345,8 @@ func _start_game() -> void:
 	if error != OK:
 		start_button.disabled = false
 		mode_selector.disabled = false
-		push_error("Could not open character selection. Error: %s" % error)
+		start_button.grab_focus()
+		push_error("Could not open the world selection. Error: %s" % error)
 
 
 func _quit_game() -> void:

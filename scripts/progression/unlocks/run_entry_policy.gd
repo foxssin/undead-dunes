@@ -22,7 +22,9 @@ extends RefCounted
 #                 silently substituting one
 # A catalog without starting worlds (isolated model tests) accepts every
 # valid id that matches the arena. The caller enforces the answer at its
-# boundary: CharacterSelect refuses Play, the Arena refuses to compose a run.
+# boundary: MapSelection refuses Confirm (and additionally refuses any id it
+# does not currently offer), CharacterSelect refuses Play, the Arena refuses
+# to compose a run.
 # ---------------------------------------------------------------------------
 
 const ACCEPTED := &"ok"

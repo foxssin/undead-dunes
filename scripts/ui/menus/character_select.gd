@@ -9,7 +9,9 @@ const ARENA_PATH := "res://scenes/run/arena.tscn"
 # RUN ENTRY: Play goes through the one loading phase (bounded render
 # preparation, docs/ARCHITECTURE.md "Run entry and render preparation"), which then opens ARENA_PATH.
 const LOADING_PATH := "res://scenes/ui/menus/run_loading.tscn"
-const TITLE_PATH := "res://scenes/ui/menus/title_screen.tscn"
+# Back returns to the starting-world selection (menu flow: Title ->
+# MapSelection -> CharacterSelect -> RunLoading -> Arena).
+const MAP_SELECTION_PATH := "res://scenes/ui/menus/map_selection.tscn"
 
 # Presentation order is independent of persistent gameplay IDs. Keep 1
 # meaning Reaper and 2 meaning Scattergunner even though the middle/right
@@ -22,7 +24,8 @@ const TITLE_PATH := "res://scenes/ui/menus/title_screen.tscn"
 #     resources. The labels translate them automatically, so a language
 #     change refreshes the cards without rebuilding them.
 #   - Confirm selects the focused card, Start (the pause button) plays,
-#     Back/Escape returns to the title. Focus neighbours are rebuilt whenever
+#     Back/Escape returns to the starting-world selection (MapSelection),
+#     which highlights the confirmed world again. Focus neighbours are rebuilt whenever
 #     the grid switches between three columns and the narrow one-column list.
 #
 # LOCKED CHARACTERS (meta progression; none of the shipped characters is
@@ -81,18 +84,27 @@ var refused_ultimates: int = 0
 var loadout_button: Button
 var loadout_modal: Control
 var _loadout_return_focus: Control
-# STARTING WORLD STATUS (future worlds; user direction): one compact, read-only
-# label under the loadout summary that is HIDDEN
-# in normal selection. Informational world lines ("World: <world>" and
-# every future world's "Locked. <hint>" / "Unlocked - In development") are not
-# shown here (the Progress screen's Content rows keep the world unlock
-# status). The label only appears with ACTIONABLE feedback after a refused
-# Play (why the remembered world cannot start). Nothing here is focusable, so
-# keyboard/controller navigation is unaffected. The unlock rules are
-# central: Play re-checks the selection with GameProgress.check_run_entry
-# (refused, never substituted) and the Arena checks it again at run entry.
+# CONFIRMED STARTING WORLD. The world is chosen and confirmed in the
+# dedicated MapSelection screen before this one; here it is only SUMMARISED,
+# never chosen again:
+#   world_summary  one read-only "World: <world>" label in the action row
+#                  (left of Back, which returns to MapSelection to change it).
+#                  A session world that is not a registered starting world
+#                  (forged, stale, removed or empty) reads "No valid world is
+#                  selected. Go back to choose one." instead; it is NEVER
+#                  replaced by another world.
+#   world_label    the actionable refusal reason (RunEntryPolicy message). It
+#                  is hidden while the confirmed world can start and appears
+#                  when Play is refused, or at once when the session world
+#                  cannot start. Every future world's unlock explanation
+#                  stays in MapSelection and the Progress screen.
+# Neither label is focusable, so keyboard/controller navigation is unchanged.
+# The rules are central: Play re-checks the session world with
+# GameProgress.check_run_entry (refused, never substituted) and the Arena
+# checks it again at run entry against the world it actually serves.
 const RunEntryPolicy := preload("res://scripts/progression/unlocks/run_entry_policy.gd")
 var world_label: Label
+var world_summary: Label
 var world_refusal: StringName = &""
 # SKILL TREES (docs/ARCHITECTURE.md "Skill trees"): a focusable "Skill Tree"
 # button right of Loadout opens the Skill Tree dialog (all three characters,
@@ -503,17 +515,23 @@ func stat_lines(character: int) -> PackedStringArray:
 # --------------------------------------------------------- starting world --
 
 func _build_world_label() -> void:
-	# A remembered selection that cannot start (stale/forged/future world) is
-	# shown replaced by the first startable world BEFORE the run, visibly; the
-	# Play boundary and the Arena still validate whatever the session holds.
-	var startable := false
-	for view: Dictionary in GameProgress.get_starting_map_views():
-		if StringName(view["id"]) == RunSession.selected_map_id and bool(view["startable"]):
-			startable = true
-	if not startable:
-		var fallback: MapDefinition = GameProgress.first_available_starting_map()
-		if fallback != null:
-			RunSession.selected_map_id = fallback.id
+	# The session world is the one confirmed in MapSelection. It is read,
+	# summarised and validated here, but never rewritten: a world that cannot
+	# start (stale / forged / future / removed) stays selected, its refusal
+	# reason is shown at once and Play refuses it; Back leads to MapSelection.
+	world_summary = Label.new()
+	world_summary.name = "WorldSummary"
+	world_summary.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	world_summary.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	world_summary.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	world_summary.focus_mode = Control.FOCUS_NONE
+	world_summary.add_theme_font_size_override("font_size", 18)
+	var actions := back_button.get_parent()
+	actions.add_child(world_summary)
+	actions.move_child(world_summary, back_button.get_index())
+	var entry: Dictionary = GameProgress.check_run_entry(RunSession.selected_map_id)
+	if not bool(entry.get("ok", false)):
+		world_refusal = StringName(entry.get("reason", RunEntryPolicy.UNKNOWN))
 	world_label = Label.new()
 	world_label.name = "WorldStatus"
 	world_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
@@ -528,13 +546,21 @@ func _build_world_label() -> void:
 	_render_world()
 
 func world_status_lines() -> PackedStringArray:
-	# The rendered lines (tests and accessibility helpers). Normal selection
-	# shows NOTHING (no world summary, no future-world unlock explanation);
-	# only the actionable reason of a refused Play is shown.
+	# The rendered refusal lines (tests and accessibility helpers). A world
+	# that can start shows NOTHING here (no future-world unlock explanation);
+	# only the actionable reason why the session world cannot start.
 	var lines := PackedStringArray()
 	if world_refusal != &"":
 		lines.append(LocText.translate(RunEntryPolicy.message_for(world_refusal)))
 	return lines
+
+func world_summary_text() -> String:
+	# "World: <world>" for a registered starting world (startable or not; a
+	# refused one is explained by world_label), otherwise a request to go back.
+	for view: Dictionary in GameProgress.get_starting_map_views():
+		if StringName(view["id"]) == RunSession.selected_map_id:
+			return LocText.tr_format("World: {world}", {"world": LocText.translate(String(view["name"]))})
+	return LocText.translate(LocText.mark("No valid world is selected. Go back to choose one."))
 
 func _render_world() -> void:
 	if world_label == null:
@@ -543,6 +569,9 @@ func _render_world() -> void:
 	world_label.text = "\n".join(lines)
 	# Hidden (and so taking no layout space) unless there is feedback.
 	world_label.visible = not lines.is_empty()
+	if world_summary != null:
+		world_summary.text = world_summary_text()
+		world_summary.add_theme_color_override("font_color", LOCKED_COLOR if world_refusal != &"" else INFO_COLOR)
 
 # ------------------------------------------------------- ultimate loadout --
 
@@ -776,10 +805,12 @@ func _play() -> void:
 	_change_scene(LOADING_PATH)
 
 func _back() -> void:
+	# Back to the starting-world selection. The character, the Ultimate
+	# requests and the confirmed world stay in RunSession.
 	if leaving or loadout_modal.visible or _skill_tree_open():
 		return
 	GameAudio.play_sfx(&"ui_back")
-	_change_scene(TITLE_PATH)
+	_change_scene(MAP_SELECTION_PATH)
 
 func _change_scene(path: String) -> void:
 	# Disable every action during the request to avoid duplicate transitions.

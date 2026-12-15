@@ -300,6 +300,12 @@ func _test_result_commit() -> void:
 	await to_title()
 	current_scene._start_game()
 	await frames(5)
+	# Menu flow: Title -> MapSelection -> CharacterSelect (the ready Desert
+	# Dunes are highlighted and confirmed).
+	var worlds: Node = current_scene
+	check(worlds.scene_file_path.ends_with("map_selection.tscn") and worlds.highlighted_id == &"desert_dunes"
+		and worlds.confirm_highlighted(), "Title Play opens the world selection; the Desert Dunes are confirmed")
+	await frames(5)
 	var select: Node = current_scene
 	check(select.scene_file_path.ends_with("character_select.tscn") and select.lock_labels.is_empty(), "every shipped card is unlocked")
 	var enabled := 0
