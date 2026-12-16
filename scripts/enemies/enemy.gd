@@ -146,13 +146,18 @@ extends CharacterBody3D
 # They are stored HERE, per instance; the shared EnemyDefinition stays
 # read-only. The arena asks get_xp_reward() / get_cure_drop_chance() instead
 # of reading the definition, so the reward policy has one home (SpawnBudget).
-# Pursuit speed is clamped to MAX_PURSUIT_SPEED whatever the data says.
+# Pursuit speed is clamped to the variant's _max_pursuit_speed() whatever the
+# data says: MAX_PURSUIT_SPEED (6 m/s) for every chaser except the Scarab,
+# whose own cap is FlankRole.HARD_MAX_SPEED (7.2 m/s).
 #
 # BEHAVIOR AND BODY HOOKS
 # Variants with different behavior use their own scene whose script EXTENDS
 # this one (EnemyDefinition.scene), and override small hooks instead of
 # copying the physics step:
 #   _behavior_velocity(delta, to_player)  desired horizontal velocity
+#   _move_body(before, requested, impulse, delta)  the step's native motion
+#                                          query (default: one move_and_slide;
+#                                          only the Scarab's MOTION GUARD wraps it)
 #   _after_move(delta)                     bookkeeping after move_and_slide
 #   _build_body_visual(radius, height, color)  extra/alternative geometry
 #   _base_glow()                           persistent emission (telegraphs)
@@ -251,7 +256,7 @@ extends CharacterBody3D
 # OBELISK ZONE PURSUIT (Timed Survival; scripts/timed/obelisk_zone_field.gd)
 # The SpawnDirector binds the run's ONE ObeliskZoneField before add_child
 # (bind_pursuit_field; null in Endless, hand-placed scenes and plain tests).
-# pursuit_speed() = movement_speed (already capped at MAX_PURSUIT_SPEED) x
+# pursuit_speed() = movement_speed (already capped at _max_pursuit_speed()) x
 # pursuit_factor(); the factor is recomputed on every call from the CURRENT
 # player and body positions (two squared horizontal distances): exactly 0.7
 # while the circle is shown, the flow is PLAYING, the player stands inside and
@@ -532,6 +537,8 @@ const ELITE_GLOW := Color(1.0, 0.76, 0.22)
 const ELITE_GLOW_ENERGY := 0.6
 # Reaction-critical bound: no data file can make a chaser faster than this
 # (the player runs at 8 m/s). Charges have their own bound in ChargeAttack.
+# Variants read their cap through _max_pursuit_speed() (only the Scarab
+# overrides it).
 const MAX_PURSUIT_SPEED := 6.0
 # Numeric overflow guard only (see SpawnBudget.MAX_HEALTH_MULTIPLIER).
 const MAX_DIFFICULTY_HEALTH_MULTIPLIER := 1000000.0
@@ -969,8 +976,9 @@ func _configure_variant() -> void:
 	# The values come from the shared, read-only EnemyDefinition resource.
 	if definition == null:
 		definition = DEFAULT_DEFINITION
-	# Pursuit speed is reaction-critical and therefore hard bounded.
-	movement_speed = clampf(definition.movement_speed, 0.0, MAX_PURSUIT_SPEED)
+	# Pursuit speed is reaction-critical and therefore hard bounded (the
+	# variant's own cap, MAX_PURSUIT_SPEED for every chaser but the Scarab).
+	movement_speed = clampf(definition.movement_speed, 0.0, _max_pursuit_speed())
 	# The carrier multiplier is 1.0 for every ordinary enemy; only the rescue
 	# carrier raises it, and it is clamped so it always stays finite. The
 	# difficulty multiplier comes from the director (configure_spawn) and is
@@ -1258,7 +1266,7 @@ func _physics_process(delta: float) -> void:
 	var resolved := _resolve_motion_now(to_player, knock, shove)
 	if resolved:
 		var requested := Vector2(velocity.x, velocity.z).length() * delta
-		move_and_slide()
+		_move_body(before, requested, knock + shove + pull, delta)
 		crowd_motion_queries += 1
 		if _terrain != null or is_on_wall():
 			terrain_owned = _observe_terrain(steer_kind, intended, to_player, knock, shove, before, delta)
@@ -1542,6 +1550,12 @@ func pursuit_speed() -> float:
 	return movement_speed * pursuit_factor()
 
 
+func _max_pursuit_speed() -> float:
+	# Hook: this variant's hard pursuit cap. Every chaser keeps
+	# MAX_PURSUIT_SPEED; only the Scarab raises it (scarab_enemy.gd SPEED).
+	return MAX_PURSUIT_SPEED
+
+
 func pursuit_factor() -> float:
 	# Exactly 1.0 or ObeliskZoneField.SLOW_FACTOR, from current positions.
 	if pursuit_field == null or _pursuit_field_exempt():
@@ -1552,6 +1566,16 @@ func pursuit_factor() -> float:
 func _pursuit_field_exempt() -> bool:
 	# Hook: true for bodies the obelisk zone must never slow (bosses).
 	return false
+
+
+func _move_body(_before: Vector3, _requested: float, _impulse: Vector3, _delta: float) -> void:
+	# Hook: THE native motion query of a resolved step (see BEHAVIOR AND BODY
+	# HOOKS). `_before` is the step's start position, `_requested` the planar
+	# length of the assembled velocity x delta (voluntary + impulses) and
+	# `_impulse` this step's knockback + shoves + pull. Every actor moves with
+	# exactly one move_and_slide(); only the Scarab overrides it
+	# (scarab_enemy.gd MOTION GUARD) and still resolves through this one.
+	move_and_slide()
 
 
 func _after_move(_delta: float) -> void:

@@ -35,9 +35,9 @@ extends SceneTree
 #                Scarab._ready (Cistern Scarab role), nowhere else; bosses never call
 #                pursuit_speed
 #   scarab role  a real role-bound Scarab under the real field: the
-#                authored 5.6 m/s over outside / inside / disabled cycles, 5.6
+#                authored 7.2 m/s over outside / inside / disabled cycles, 7.2
 #                x 0.7 only while the zone is eligible, never written by the
-#                slow; a default unbound Scarab stays 4.8
+#                slow; a default unbound Scarab stays 6.5
 #   arena        composition (one field per Timed run, bound to every spawn,
 #                none in Endless, cap 240), active EXACTLY while the marker
 #                shows, ring/disc/clearance probe = 4.5 m, marker on the ground,
@@ -83,13 +83,17 @@ const FIELD_SOURCE := "res://scripts/timed/obelisk_zone_field.gd"
 const ENEMY_SOURCE := "res://scripts/enemies/enemy.gd"
 const SCARAB_SOURCE := "res://scripts/enemies/scarab_enemy.gd"
 const FLANK_HEADING_SOURCE := "res://scripts/enemies/ai/flank_heading.gd"
-const CONFIGURE_WRITE := "movement_speed = clampf(definition.movement_speed, 0.0, MAX_PURSUIT_SPEED)"
-const ROLE_STARTUP_WRITE := "movement_speed = clampf(float(flank_role.get(&\"approach_speed\")), 0.0, MAX_PURSUIT_SPEED)"
+# Both writes clamp to the variant's _max_pursuit_speed() hook: Enemy returns
+# MAX_PURSUIT_SPEED (the 9 -> 6 m/s Walker cap below), the Scarab its own
+# FlankRole.HARD_MAX_SPEED (7.2 m/s, checked in _test_source_architecture).
+const CONFIGURE_WRITE := "movement_speed = clampf(definition.movement_speed, 0.0, _max_pursuit_speed())"
+const ROLE_STARTUP_WRITE := "movement_speed = clampf(float(flank_role.get(&\"approach_speed\")), 0.0, _max_pursuit_speed())"
 # Any assignment / compound assignment (never ==) or a reflective set().
 const SPEED_WRITE_PATTERN := "(?<![A-Za-z0-9_])movement_speed\\s*[-+*/]?=(?!=)|set\\(\\s*&?\"movement_speed\""
 # 167 base checks + 2 (the write contract is checked as 3 writes) + 18 (Scarab
-# role runtime): a run that silently skips checks fails.
-const MIN_CHECKS := 187
+# role runtime) + 1 (the pursuit cap hook): a run that silently skips checks
+# fails.
+const MIN_CHECKS := 188
 const PERSISTED := ["user://input_settings.cfg", "user://locale_settings.cfg", "user://audio_settings.cfg",
 	"user://profiles/local/profile.json"]
 const MODE_ENDLESS := 0
@@ -664,6 +668,23 @@ func _test_source_architecture() -> void:
 	check(others.is_empty() and total == 2,
 		"no other movement_speed write in any enemy script (%d writes in total, extra files %s); the slow never mutates it"
 		% [total, str(others)])
+	# The cap hook: Enemy answers MAX_PURSUIT_SPEED (6 m/s), ONLY the Scarab
+	# overrides it (FlankRole.HARD_MAX_SPEED, 7.2 m/s); no other enemy script.
+	var cap_overrides: Array = []
+	for path: String in enemy_scripts("res://scripts/enemies"):
+		if code_only(path).contains("func _max_pursuit_speed("):
+			cap_overrides.append(path)
+	# The returned expression right after the signature (comment lines are
+	# already blank in code_only, so \s* spans them).
+	var cap_body := RegEx.create_from_string("func _max_pursuit_speed\\(\\) -> float:\\s*return ([A-Za-z_.]+)\\s")
+	var enemy_cap := cap_body.search(code_only(ENEMY_SOURCE))
+	var scarab_cap := cap_body.search(code_only(SCARAB_SOURCE))
+	check(cap_overrides.size() == 2 and cap_overrides.has(ENEMY_SOURCE) and cap_overrides.has(SCARAB_SOURCE)
+		and enemy_cap != null and enemy_cap.get_string(1) == "MAX_PURSUIT_SPEED"
+		and scarab_cap != null and scarab_cap.get_string(1) == "FlankRoleScript.HARD_MAX_SPEED"
+		and is_equal_approx(float((load("res://scripts/definitions/flank_role.gd") as GDScript).get_script_constant_map()
+			.get("HARD_MAX_SPEED", 0.0)), 7.2),
+		"the pursuit cap hook: Enemy keeps MAX_PURSUIT_SPEED, ONLY the Scarab raises it to 7.2 m/s (%s)" % str(cap_overrides))
 	for path: String in ["res://scripts/enemies/dune_abomination.gd", "res://scripts/enemies/thirsting_saint.gd"]:
 		check(not code_only(path).contains("pursuit_speed("), "%s never reads the slowed pursuit speed" % path.get_file())
 	var director_code := code_only("res://scripts/director/spawn_director.gd")
@@ -823,8 +844,8 @@ func _test_sandbox_composition() -> void:
 		var motion: Vector3 = scarab.get("velocity")
 		if Vector2(motion.x - expected.x, motion.z - expected.z).length() > EPS:
 			shape_ok = false
-	check(shape_ok and is_equal_approx(scarab_speed, 4.8),
-		"Scarab outside: the weave direction is unchanged and its speed is exactly 4.8 x 0.7")
+	check(shape_ok and is_equal_approx(scarab_speed, 6.5),
+		"Scarab outside: the weave direction is unchanged and its speed is exactly 6.5 x 0.7")
 
 
 func _test_sandbox_scarab_role() -> void:
@@ -832,18 +853,20 @@ func _test_sandbox_scarab_role() -> void:
 	# REAL field. A role-bound Scarab (the shipped definition's FlankRole, a
 	# real FlankHeading context, configure_cistern_role BEFORE add_child exactly
 	# like the Cistern setup hook, the sandbox field bound) starts at its
-	# authored 5.6 m/s; over three outside / inside / disabled-field cycles
-	# (single manual steps at 1/60 s) it pursues at 5.6 x 0.7 ONLY while the
-	# zone is really eligible (active, player inside, body outside) and at 5.6
-	# otherwise, and its movement_speed stays 5.6 throughout (the slow never
-	# writes it). A default unbound Scarab beside it stays at 4.8.
+	# authored 7.2 m/s; over three outside / inside / disabled-field cycles
+	# (single manual steps at 1/60 s) it pursues at 7.2 x 0.7 ONLY while the
+	# zone is really eligible (active, player inside, body outside) and at 7.2
+	# otherwise, and its movement_speed stays 7.2 throughout (the slow never
+	# writes it). A default unbound Scarab beside it stays at 6.5. These ten
+	# steps (1/6 s) lie inside the staggered first FLANK BURST wait (>= 1.1 s),
+	# so every measured step is unboosted (asserted through flank_burst_factor).
 	await new_sandbox()
 	var definition := load(SCARAB) as EnemyDefinition
 	var role_source: Resource = definition.flank_role
 	var authored := float(role_source.get(&"approach_speed")) if role_source != null else -1.0
 	var base := float(definition.movement_speed)
-	check(is_equal_approx(authored, 5.6) and is_equal_approx(base, 4.8),
-		"Scarab data: authored Cistern-role approach 5.6 m/s, definition speed 4.8 m/s (got %.3f / %.3f)" % [authored, base])
+	check(is_equal_approx(authored, 7.2) and is_equal_approx(base, 6.5),
+		"Scarab data: authored Cistern-role approach 7.2 m/s, definition speed 6.5 m/s (got %.3f / %.3f)" % [authored, base])
 	var flank_heading_script := load(FLANK_HEADING_SOURCE) as GDScript
 	var context: RefCounted = flank_heading_script.new(role_source.call(&"sanitized") if role_source != null else null)
 	var outside := Vector3(10.0, 0.0, 6.0)
@@ -856,11 +879,11 @@ func _test_sandbox_scarab_role() -> void:
 	await physics_frame
 	check(bool(bound.get_meta(&"fix09_role_bound", false)) and bool(bound.call("is_cistern_flanker"))
 		and bound.get("pursuit_field") == field and is_equal_approx(float(bound.get("movement_speed")), authored),
-		"the Cistern-role Scarab (configure_cistern_role before add_child, real field bound) starts at its authored 5.6 m/s (got %.3f)"
+		"the Cistern-role Scarab (configure_cistern_role before add_child, real field bound) starts at its authored 7.2 m/s (got %.3f)"
 		% float(bound.get("movement_speed")))
 	check(not bool(plain.call("is_cistern_flanker")) and plain.get("pursuit_field") == field
 		and is_equal_approx(float(plain.get("movement_speed")), base),
-		"a default unbound Scarab (same field) keeps 4.8 m/s (got %.3f)" % float(plain.get("movement_speed")))
+		"a default unbound Scarab (same field) keeps 6.5 m/s (got %.3f)" % float(plain.get("movement_speed")))
 	for cycle in range(3):
 		# OUTSIDE the circle, zone eligible: the role speed is slowed.
 		bound.global_position = outside
@@ -870,17 +893,17 @@ func _test_sandbox_scarab_role() -> void:
 		var plain_slowed := manual_speed(plain)
 		check(field.is_active() and field.player_inside() and float(bound.call("pursuit_factor")) == ObeliskZoneField.SLOW_FACTOR
 			and absf(float(bound.call("pursuit_speed")) - authored * SLOW) < EPS and absf(slowed - authored * SLOW) < EPS
-			and is_equal_approx(float(bound.get("movement_speed")), authored),
-			"role Scarab cycle %d OUTSIDE (zone eligible): %.3f m/s = 5.6 x 0.7, movement_speed stays 5.6" % [cycle, slowed])
+			and is_equal_approx(float(bound.get("movement_speed")), authored) and float(bound.get("flank_burst_factor")) == 1.0,
+			"role Scarab cycle %d OUTSIDE (zone eligible): %.3f m/s = 7.2 x 0.7 (no burst), movement_speed stays 7.2" % [cycle, slowed])
 		check(absf(plain_slowed - base * SLOW) < EPS and is_equal_approx(float(plain.get("movement_speed")), base),
-			"unbound Scarab cycle %d OUTSIDE: %.3f m/s = 4.8 x 0.7, movement_speed stays 4.8" % [cycle, plain_slowed])
+			"unbound Scarab cycle %d OUTSIDE: %.3f m/s = 6.5 x 0.7, movement_speed stays 6.5" % [cycle, plain_slowed])
 		# INSIDE the circle: full role speed.
 		bound.global_position = inside
 		await physics_frame
 		var full := manual_speed(bound)
 		check(float(bound.call("pursuit_factor")) == 1.0 and absf(full - authored) < EPS
 			and is_equal_approx(float(bound.get("movement_speed")), authored),
-			"role Scarab cycle %d INSIDE: %.3f m/s = 5.6 (no slow), movement_speed stays 5.6" % [cycle, full])
+			"role Scarab cycle %d INSIDE: %.3f m/s = 7.2 (no slow), movement_speed stays 7.2" % [cycle, full])
 		# Field DISABLED (circle closed), body outside again: full role speed.
 		field.set_active(false)
 		bound.global_position = outside
@@ -888,7 +911,7 @@ func _test_sandbox_scarab_role() -> void:
 		var closed := manual_speed(bound)
 		check(not field.is_active() and float(bound.call("pursuit_factor")) == 1.0 and absf(closed - authored) < EPS
 			and is_equal_approx(float(bound.get("movement_speed")), authored),
-			"role Scarab cycle %d field DISABLED: %.3f m/s = 5.6, movement_speed stays 5.6" % [cycle, closed])
+			"role Scarab cycle %d field DISABLED: %.3f m/s = 7.2, movement_speed stays 7.2" % [cycle, closed])
 		field.set_active(true, Vector3.ZERO)
 	# The player outside the circle: the zone is not eligible either.
 	bound.global_position = outside
@@ -897,11 +920,11 @@ func _test_sandbox_scarab_role() -> void:
 	var away := manual_speed(bound)
 	check(field.is_active() and not field.player_inside() and float(bound.call("pursuit_factor")) == 1.0
 		and absf(away - authored) < EPS and is_equal_approx(float(bound.get("movement_speed")), authored),
-		"role Scarab with the player OUTSIDE the circle: %.3f m/s = 5.6 (zone not eligible)" % away)
+		"role Scarab with the player OUTSIDE the circle: %.3f m/s = 7.2 (zone not eligible)" % away)
 	hero.global_position = Vector3.ZERO
-	check(is_equal_approx(float(definition.movement_speed), 4.8) and is_equal_approx(float(role_source.get(&"approach_speed")), 5.6)
+	check(is_equal_approx(float(definition.movement_speed), 6.5) and is_equal_approx(float(role_source.get(&"approach_speed")), 7.2)
 		and is_equal_approx(float(bound.get("movement_speed")), authored) and is_equal_approx(float(plain.get("movement_speed")), base),
-		"no base mutation: definition 4.8, authored role 5.6, role body 5.6, unbound body 4.8 after every cycle")
+		"no base mutation: definition 6.5, authored role 7.2, role body 7.2, unbound body 6.5 after every cycle")
 	# Teardown: both bodies out of the space, the field active again at the
 	# sandbox centre and the player back on it.
 	remove_enemy(bound)

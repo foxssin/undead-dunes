@@ -1062,9 +1062,13 @@ Ordinary pre-clear Cistern scheduling is suspended by the trial; the map's
 fallback spawn pool and even its rescue carrier use Runners only. Surface
 spawns retain their existing variety with the shipped 240 live cap.
 
-Scarab base stats: 3 HP, 4.8 m/s, 20% knockback resistance, 3 XP, 0.4% cure
-roll under normal economy gates. It weaves laterally while pursuing, is
-always vulnerable and infectious on contact, and uses the common pixel shadow.
+Scarab base stats: 3 HP, 6.5 m/s (7.2 m/s as a Cistern flanker), 20%
+knockback resistance, 3 XP, 0.4% cure roll under normal economy gates. It
+skitters in quick, irregular zigzags while pursuing, its six legs scuttle
+faster the faster it runs, it is always vulnerable and infectious on contact,
+and it uses the common pixel shadow. Cistern flankers add short sprints
+(+15% for about a third of a second, then at least 2.2 s of recovery) only
+while circling to your side or rear, never during a bite.
 
 After clearing the trial, remaining underground refills the Runner/Scarab
 population every 7 active seconds TO 30, 60, 120 and 240 (exactly four tiers),
@@ -1441,8 +1445,9 @@ older profiles migrate once on load: see [Meta economy](docs/ARCHITECTURE.md#met
 [Skill trees](docs/ARCHITECTURE.md#skill-trees), [Shared progression](docs/ARCHITECTURE.md#shared-progression) and [Passives](docs/ARCHITECTURE.md#passives).) Stable locally saved achievement IDs remain
 the boundary for later Steam synchronization; no Steam SDK is introduced here.
 
-Scarabs now move at 4.8 m/s (Runner: 3.5), with a stronger alternating weave
-at 5 radians/s and per-spawn seeded phase. After the Cistern trial, hidden
+Scarabs now move at 6.5 m/s (Cistern flankers 7.2 m/s; Runner: 3.5), with a
+stronger alternating weave at 7 radians/s, a per-spawn irregular skitter
+tempo and a per-spawn seeded phase. After the Cistern trial, hidden
 pressure refills every 7 active seconds to 30/60/120/240 and then 240, with at
 most eight arrivals per frame; live plus queued actors never exceed the reached
 tier. Overworld live cap is the shipped 240 (300 failed native profiling), with

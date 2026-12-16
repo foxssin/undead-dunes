@@ -1402,8 +1402,8 @@ func _test_freeze() -> void:
 	check(not raw.oasis_allowed and raw.map != null and raw.map.id == &"sunken_cistern", "cistern.tres rules and map")
 	var scarab := load("res://data/enemies/scarab.tres") as Resource
 	var flank: Resource = scarab.get("flank_role")
-	check(flank != null and is_equal_approx(float(flank.get("approach_speed")), 5.6), "Scarabs flank at 5.6 m/s")
-	check(is_equal_approx(float(scarab.get("movement_speed")), 4.8), "Scarab base movement 4.8 m/s")
+	check(flank != null and is_equal_approx(float(flank.get("approach_speed")), 7.2), "Scarabs flank at 7.2 m/s")
+	check(is_equal_approx(float(scarab.get("movement_speed")), 6.5), "Scarab base movement 6.5 m/s")
 	var trial := (load("res://scripts/challenges/cistern_challenge.gd") as GDScript).get_script_constant_map()
 	check(int(trial.get("PRESSURE_CAP", -1)) == 240, "the trial pressure cap is 240")
 	check(str(trial.get("PRESSURE_TIERS", [])) == str([30, 60, 120, 240]), "the trial pressure tiers are 30 / 60 / 120 / 240")

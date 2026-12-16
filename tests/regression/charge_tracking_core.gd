@@ -63,7 +63,7 @@ extends SceneTree
 #              unevicted and keep it unresolved until each ended; a late real
 #              column is still tracked; complete six-column control; snapshot
 #   flank      Cistern Scarab flanker models: FlankRole values / sanitizing,
-#              only the Scarab carries it (4.8 bare speed kept), FlankHeading
+#              only the Scarab carries it (6.5 bare speed kept), FlankHeading
 #              smoothing / jitter / retain-then-look / abrupt 180 deg turn /
 #              invalid input, the tie-break +1 / -1 alternation, the route
 #              modes and the lateral waypoint outside bite range on the
@@ -1071,8 +1071,8 @@ func _test_orbit_missing() -> void:
 func _test_flank() -> void:
 	var scarab := load(SCARAB) as EnemyDefinition
 	var role: Resource = (scarab.flank_role as Resource).call(&"sanitized") if scarab.flank_role != null else null
-	check(role != null and near(float(role.get(&"approach_speed")), 5.6) and near(scarab.movement_speed, 4.8),
-		"Scarab: Cistern role speed 5.6 m/s; the definition keeps 4.8 for every unbound (surface / bare) Scarab")
+	check(role != null and near(float(role.get(&"approach_speed")), 7.2) and near(scarab.movement_speed, 6.5),
+		"Scarab: Cistern role speed 7.2 m/s; the definition keeps 6.5 for every unbound (surface / bare) Scarab")
 	if role == null:
 		return
 	check(near(float(role.get(&"rear_distance")), 2.5) and near(float(role.get(&"rear_sector_degrees")), 60.0)
@@ -1092,8 +1092,8 @@ func _test_flank() -> void:
 	wild.set(&"rear_distance", NAN)
 	wild.set(&"heading_smoothing_seconds", -1.0)
 	var safe: Resource = wild.call(&"sanitized")
-	check(near(float(safe.get(&"approach_speed")), 6.0) and near(float(safe.get(&"rear_distance")), 2.5)
-		and near(float(safe.get(&"heading_smoothing_seconds")), 0.05), "sanitizing: speed <= 6 m/s, NaN -> default, smoothing >= 0.05 s")
+	check(near(float(safe.get(&"approach_speed")), 7.2) and near(float(safe.get(&"rear_distance")), 2.5)
+		and near(float(safe.get(&"heading_smoothing_seconds")), 0.05), "sanitizing: speed <= 7.2 m/s, NaN -> default, smoothing >= 0.05 s")
 	var dt := 1.0 / 60.0
 	var model: RefCounted = FlankHeading.new(role)
 	var signed := func(a: Vector3, b: Vector3) -> float:

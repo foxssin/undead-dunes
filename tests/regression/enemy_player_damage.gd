@@ -286,7 +286,8 @@ func _test_preserved() -> void:
 	check(values_match(raw(REAPER, "charge_attack"), {"telegraph_seconds": 0.7, "charge_speed": 11.0, "charge_distance": 4.0,
 		"recover_seconds": 1.0, "cooldown_seconds": 2.0, "stagger_knockback": 3.0, "max_concurrent_attackers": 3,
 		"enemy_shove_distance": 0.0, "enemy_damage": 0.0}), "Demi Reaper lunge timing, stagger and ZERO enemy damage unchanged")
-	var speeds := {WALKER: 2.0, RUNNER: 3.5, TANK: 1.2, SCARAB: 4.8, BLOATED: 1.0, JACKAL: 5.5, VULTURE: 4.6, SCORPION: 2.4,
+	# The Scarab alone was retuned (4.8 -> 6.5 m/s base); every other speed is unchanged.
+	var speeds := {WALKER: 2.0, RUNNER: 3.5, TANK: 1.2, SCARAB: 6.5, BLOATED: 1.0, JACKAL: 5.5, VULTURE: 4.6, SCORPION: 2.4,
 		REAPER: 3.6}
 	var speeds_kept := true
 	for path: String in speeds:

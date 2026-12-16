@@ -128,11 +128,15 @@ func run() -> void:
 		enemy.set_physics_process(false)
 		var before: float = enemy.health
 		check(enemy.can_infect() and enemy.can_take_damage(), "ground Scarab infects and is always vulnerable")
+		# Both weave clocks pinned (the skitter tempo is a per-spawn phase):
+		# 0.1 s at tempo ~1.08 swings right, the next 1.0 s step (tempo ~1.43)
+		# lands on the opposite swing.
 		enemy.weave_time = 0.0
+		enemy.skitter_time = 0.0
 		var first: Vector3 = enemy._behavior_velocity(0.1, Vector3.FORWARD * 5.0)
 		var later: Vector3 = enemy._behavior_velocity(1.0, Vector3.FORWARD * 5.0)
 		check(absf(first.x) > 2.0 and first.x * later.x < 0.0 and definition.movement_speed > 3.5, "Scarab has a strong alternating weave and outruns Runners")
-		check(not is_equal_approx(first.x, later.x) and is_equal_approx(first.length(), 4.8), "weave changes direction at bounded speed")
+		check(not is_equal_approx(first.x, later.x) and is_equal_approx(first.length(), 6.5), "weave changes direction at bounded speed")
 		var kills: Array = []
 		enemy.defeated.connect(func(value: Node) -> void: kills.append(value.get_instance_id()))
 		var xp: float = character_arena.run_state.total_xp

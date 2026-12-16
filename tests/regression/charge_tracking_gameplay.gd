@@ -108,9 +108,9 @@ extends SceneTree
 #              their whole ACTIVE orbit with the boss planted, only the four
 #              missing retired); each: requested stays 6, no early retirement,
 #              no late column, a NATURAL later attack, alive / PLAYING
-#   cistern    Cistern Scarab flanker: the surface / bare Scarab keeps 4.8 and
+#   cistern    Cistern Scarab flanker: the surface / bare Scarab keeps 6.5 and
 #              its weave; the production Cistern binding (the trial's own
-#              setup hook) gives 5.6 and alternating sides; both sides flank
+#              setup hook) gives 7.2 and alternating sides; both sides flank
 #              round towards the rear at 30 / 60 / 120 Hz while a Runner closes
 #              straight (control); the real bite starts from the rear half; an
 #              abrupt 180 deg turn neither teleports nor thrashes sides; a real
@@ -2299,8 +2299,8 @@ func flank_bearing(trial: Node, hero: Vector3, body: Node3D) -> float:
 func _test_cistern() -> void:
 	var arena: Node = await new_arena()
 	var bare: Node3D = arena.director.spawn_definition(load(SCARAB), {"xp_reward": 0}, Vector3(10.0, 0.0, 0.0))
-	check(bare != null and near_value(float(bare.call("pursuit_speed")), 4.8) and not bool(bare.call("is_cistern_flanker")),
-		"the generic / surface Scarab keeps 4.8 m/s and its weave (no role)")
+	check(bare != null and near_value(float(bare.call("pursuit_speed")), 6.5) and not bool(bare.call("is_cistern_flanker")),
+		"the generic / surface Scarab keeps 6.5 m/s and its weave (no role)")
 	var trial: Node = null
 	for encounter in arena.encounters:
 		if encounter.has_method(&"_bind_spawn_role"):
@@ -2312,12 +2312,12 @@ func _test_cistern() -> void:
 	var bound_ok := true
 	for index in range(6):
 		var scarab := bound_scarab(arena, trial, Vector3(-10.0 + float(index), 0.0, 12.0))
-		if scarab == null or not bool(scarab.call("is_cistern_flanker")) or not near_value(float(scarab.call("pursuit_speed")), 5.6):
+		if scarab == null or not bool(scarab.call("is_cistern_flanker")) or not near_value(float(scarab.call("pursuit_speed")), 7.2):
 			bound_ok = false
 			continue
 		sides[float(scarab.get("flank_side"))] = int(sides[float(scarab.get("flank_side"))]) + 1
 	check(bound_ok and int(sides[1.0]) == 3 and int(sides[-1.0]) == 3,
-		"the production Cistern binding: 5.6 m/s, alternating sides (3 left, 3 right)")
+		"the production Cistern binding: 7.2 m/s, alternating sides (3 left, 3 right)")
 	var runner: Node3D = arena.director.spawn_definition(load(RUNNER), {"setup": Callable(trial, "_bind_spawn_role"), "xp_reward": 0},
 		Vector3(0.0, 0.0, 16.0))
 	check(runner != null and not runner.has_method(&"is_cistern_flanker")
@@ -2413,7 +2413,8 @@ func _test_cistern() -> void:
 			continue
 		largest_move = maxf(largest_move, flat(turner.global_position, last_at))
 		last_at = turner.global_position
-	check(largest_move <= 5.6 / 60.0 * 1.6 + 0.02, "abrupt 180 deg player turn: no teleport (largest walking step %.3f m)" % largest_move)
+	# The fastest legal walking step is a FLANK BURST: 7.2 m/s x 1.15.
+	check(largest_move <= 7.2 * 1.15 / 60.0 * 1.6 + 0.02, "abrupt 180 deg player turn: no teleport (largest walking step %.3f m)" % largest_move)
 	check(int(turner.get("flank_side_flips")) - flips_before <= 1, "abrupt 180 deg player turn: at most ONE deliberate side change (no thrash)")
 	var paused_at := turner.global_position
 	var blocked_before := float(turner.get("flank_blocked_time"))

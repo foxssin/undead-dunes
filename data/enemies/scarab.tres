@@ -34,7 +34,7 @@ tracking_max_turn_degrees = 10.0
 
 [sub_resource type="Resource" id="Flank_role"]
 script = ExtResource("4_flank")
-approach_speed = 5.6
+approach_speed = 7.2
 heading_smoothing_seconds = 0.25
 heading_retain_seconds = 1.0
 min_heading_speed = 0.2
@@ -53,13 +53,16 @@ occupancy_radius = 8.0
 occupancy_min_bearing_degrees = 45.0
 imbalance_threshold = 2
 side_reevaluate_seconds = 0.5
+burst_multiplier = 1.15
+burst_seconds = 0.32
+burst_recovery_seconds = 2.2
 
 [resource]
 script = ExtResource("1_enemy")
 appearance = ExtResource("9_appearance")
 id = &"scarab"
 display_name = "Scarab"
-movement_speed = 4.8
+movement_speed = 6.5
 max_health = 300
 knockback_resistance = 0.2
 radius = 0.5

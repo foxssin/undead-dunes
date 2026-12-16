@@ -1510,7 +1510,7 @@ func _cistern_staging() -> void:
 	var minus := 0
 	var roles_ok := cohort.size() == expected
 	for body in cohort:
-		if not bool(body.call("is_cistern_flanker")) or absf(float(body.call("pursuit_speed")) - 5.6) > 0.001:
+		if not bool(body.call("is_cistern_flanker")) or absf(float(body.call("pursuit_speed")) - 7.2) > 0.001:
 			roles_ok = false
 		if float(body.get("flank_side")) > 0.0:
 			plus += 1
@@ -1518,7 +1518,7 @@ func _cistern_staging() -> void:
 			minus += 1
 	check(roles_ok and plus == per_side and minus == per_side
 		and int(trial.get("flank_roles_bound")) - bound_before == expected,
-		"cistern: %d Scarabs bound through the trial's own _bind_spawn_role (5.6 m/s flankers, production sides %d / %d)"
+		"cistern: %d Scarabs bound through the trial's own _bind_spawn_role (7.2 m/s flankers, production sides %d / %d)"
 		% [cohort.size(), plus, minus])
 	var start := cistern_pose(hero, heading, cohort)
 	check(int(start["front"]) == expected and int(start["left"]) == 0 and int(start["right"]) == 0
@@ -1574,22 +1574,25 @@ func _cistern_staging() -> void:
 	# observed in a rendered run): windups, strikes and recoveries legitimately
 	# stop pursuit there, so the trailing mean was no approach measure at all.
 	# The player therefore keeps its REAL full walk speed on the same heading
-	# (faster than the 5.6 m/s flankers) until the trailing cohort is genuinely
+	# (faster than the 7.2 m/s flankers) until the trailing cohort is genuinely
 	# separated BEFORE any bite: every live Scarab behind, trailing mean >=
 	# RUNWAY_MEAN_GAP, nearest >= RUNWAY_NEAREST_GAP (outside the 4.5 m rear
 	# band the next still measures) and none committed to an attack. Bounded
-	# (180 steps); a miss FAILS. Nothing is teleported, no threshold below is
-	# relaxed and no production value is tuned for this fixture.
+	# (300 steps: the flankers now trail an 8 m/s walk by only ~0.8 m/s, so
+	# the runway needs more time than at 5.6 m/s; the east-wall margin check
+	# below still proves the walk stayed inside the room); a miss FAILS.
+	# Nothing is teleported, no threshold below is relaxed and no production
+	# value is tuned for this fixture.
 	var separated := func() -> bool:
 		return bool(cistern_separation(hero_node.global_position, heading_model.get(&"heading"), cohort)["ok"])
-	var opened: bool = await wait_for(separated, 180)
+	var opened: bool = await wait_for(separated, 300)
 	var runway := cistern_separation(hero_node.global_position, heading_model.get(&"heading"), cohort)
 	check(opened and bool(runway["ok"]),
 		"cistern: a real full-speed runway opens a PRE-bite separation (%d of %d behind, mean %.2f m, nearest %.2f m, %d committed)"
 		% [int(runway["behind"]), int(runway["alive"]), float(runway["mean"]), float(runway["nearest"]), int(runway["committed"])])
 	# cistern-rear-closing: a slower deliberate walk on the SAME heading (a
 	# partial move input above the player's own deadzone: 40 % of walk speed,
-	# slower than the 5.6 m/s flankers), so the trailing Scarabs close in.
+	# slower than the 7.2 m/s flankers), so the trailing Scarabs close in.
 	var settings: Object = gi.get("settings")
 	var deadzone := clampf(float(settings.get("move_deadzone")) if settings != null else 0.2, 0.0, 0.95)
 	Input.action_release(&"move_right")
@@ -1604,9 +1607,9 @@ func _cistern_staging() -> void:
 				and absf(FlankHeadingScript.bearing_of(hero, body.global_position, heading)) >= PI * 0.5:
 			trailing.append(body)
 	var gap_before := mean_gap(hero, trailing)
-	check(slow.length() >= 1.0 and slow.length() <= 5.6 - 0.5 and slow.normalized().dot(heading) >= cos(deg_to_rad(5.0))
+	check(slow.length() >= 1.0 and slow.length() <= 7.2 - 0.5 and slow.normalized().dot(heading) >= cos(deg_to_rad(5.0))
 		and trailing.size() >= 6,
-		"cistern: a slower deliberate walk (%.2f m/s < 5.6 m/s) on the same heading; %d Scarabs trail behind (mean %.2f m)"
+		"cistern: a slower deliberate walk (%.2f m/s < 7.2 m/s) on the same heading; %d Scarabs trail behind (mean %.2f m)"
 		% [slow.length(), trailing.size(), gap_before])
 	var closing := func() -> bool:
 		var at: Vector3 = hero_node.global_position
