@@ -58,6 +58,18 @@ func set_ultimate(character_index: int, ultimate_id: StringName) -> void:
 		selected_ultimates[character_index] = ultimate_id
 
 
+func reset_choices() -> void:
+	# DELETE SAVEGAME (GameProgress.erase_local_progress): the menu choices of
+	# a fresh process, so nothing chosen with the deleted progress (an earned
+	# world, character or Ultimate) survives into the fresh session.
+	# debug_cli_consumed stays: it guards a developer route, not a choice.
+	selected_mode = Mode.ENDLESS
+	selected_character = 0
+	selected_ultimates = {}
+	selected_map_id = DEFAULT_MAP_ID
+	last_entry_refusal = &""
+
+
 func format_time(total_seconds: int) -> String:
 	# Share one MM:SS formatter between HUD and result screen. Clamp below
 	# zero so countdowns cannot go negative; keep minutes unbounded so

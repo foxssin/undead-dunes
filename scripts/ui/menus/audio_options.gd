@@ -14,6 +14,9 @@ extends Control
 # Up/Down move through Music, SFX, Language, Controls and Back (wrapping);
 # Left/Right change a focused slider or cycle the language; Confirm opens the
 # Controls submenu; Back/Escape closes the topmost layer only.
+#
+# DELETE SAVEGAME: the TitleScreen calls enable_profile_erase(), which adds
+# the button to the Controls page of ITS instance only (see ControlsMenu).
 # ---------------------------------------------------------------------------
 
 signal closed
@@ -75,6 +78,12 @@ func present() -> void:
 	# of the modal sideways.
 	MenuFocus.link_vertical([music_slider, sfx_slider, language_selector, controls_button, back_button])
 	music_slider.grab_focus()
+
+
+func enable_profile_erase() -> void:
+	# Title only (see ControlsMenu DELETE SAVEGAME). The Pause menu never
+	# calls this, so its Controls page has no Delete Savegame button.
+	controls_menu.call(&"enable_profile_erase")
 
 
 func is_submenu_open() -> bool:

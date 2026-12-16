@@ -1087,6 +1087,8 @@ All of these use `--headless --audio-driver Dummy`:
 | `regression/saint_independent.gd` | `SECTION <name> checks=N` lines, then `INDEPENDENT SAINT checks=N failures=M` |
 | `regression/presentation_independent.gd` | `PRESENTATION INDEPENDENT checks=N failures=M` |
 | `regression/progression_profiles.gd` | `PROGRESSION PROFILES checks=N failures=M` |
+| `regression/profile_erase_store.gd` (Delete Savegame store transaction and service reset; real disk fixtures below `tests/output/` and `MemoryProfileStore`; marker authority and "marker lost" negatives; minimum 400 checks) | `PROFILE ERASE STORE checks=N failures=M` |
+| `regression/delete_savegame_menu.gd` (Delete Savegame button and dialog: Title only, keyboard / controller / mouse, failures, EN/DE/PL, layout; fixture leases only; minimum 110 checks) | `DELETE SAVEGAME MENU checks=N failures=M` |
 | `regression/progression_wiring.gd` | `PROGRESSION WIRING checks=N failures=M` |
 | `regression/achievement_icon_slots.gd` | `SECTION <name>` markers and `SECTION <name> checks=N` totals, then `ACHIEVEMENT ICON SLOTS checks=N failures=M sections=12/12` |
 | `regression/specialist_enemies.gd` | `SPECIALIST ENEMIES checks=N failures=M` |
@@ -1193,6 +1195,7 @@ Run these without `--headless`. Captures go to `res://tests/output/<suite>/` (gi
 ```
 <godot_console.exe> --path . --script res://tests/visual/saint_visual.gd [-- --out=<folder>]
 <godot_console.exe> --path . --script res://tests/visual/presentation_visual.gd [-- --out=<folder>]
+<godot_console.exe> --path . --audio-driver Dummy --script res://tests/visual/delete_savegame_visual.gd [-- --out=<folder>]
 <godot_console.exe> --path . --script res://tests/visual/language_visual.gd [-- --out=<folder>]
 <godot_console.exe> --path . --script res://tests/visual/prompt_glyph_visual.gd [-- --out=<folder>]
 <godot_console.exe> --path . --script res://tests/visual/merge_sprite_check.gd [-- --out=<folder>]

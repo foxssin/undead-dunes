@@ -24,6 +24,11 @@ const KIND_LOCAL := "local"
 const LOCAL_PROFILE_ID := "local"
 const MAX_ID_LENGTH := 48
 const MAX_ACCOUNT_LENGTH := 20
+# Device names Windows reserves in every folder (refused on every platform so
+# a profile folder stays portable). Ids are lowercase, so lowercase suffices.
+const RESERVED_NAMES: Array[String] = ["con", "prn", "aux", "nul",
+	"com0", "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8", "com9",
+	"lpt0", "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9"]
 
 var kind: String = KIND_LOCAL
 var account: String = ""
@@ -59,8 +64,14 @@ static func for_account(owner_kind: String, account_id: String) -> ProfileOwner:
 
 static func is_valid_profile_id(text: String) -> bool:
 	# Lowercase letters first, then letters, digits and underscores. No path
-	# separators, dots or drive letters can ever reach a folder name.
-	return _is_word(text, MAX_ID_LENGTH, true)
+	# separators, dots or drive letters can ever reach a folder name, and no
+	# reserved device name (RESERVED_NAMES) or name Godot considers an invalid
+	# file name can become one.
+	return _is_word(text, MAX_ID_LENGTH, true) and not is_reserved_name(text) and text.is_valid_filename()
+
+
+static func is_reserved_name(text: String) -> bool:
+	return RESERVED_NAMES.has(text.to_lower())
 
 
 static func _is_word(text: String, max_length: int, allow_digits_and_underscore: bool = false) -> bool:

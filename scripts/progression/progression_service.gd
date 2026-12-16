@@ -71,6 +71,21 @@ extends Node
 #   as announced (per-session dedupe, no duplicate legacy banner later).
 # Loading, migration, lease defaults and debug runs stay quiet exactly as
 # before (they never reach _after_change or are tainted).
+#
+# DELETE SAVEGAME (erase_local_progress; the Title's Controls page only)
+# Refused (nothing changes) while a run or a secured reward window exists,
+# while the tree is paused, or when the profile is READ_ONLY. Otherwise the
+# CURRENT store runs ProfileStore.erase_profile() (local owner and folder
+# only; under a lease that is the lease's store, never the real profile).
+# On success (ERASED or ERASED_PENDING) the session is exactly a fresh
+# start: a new ProfileData, not dirty, queued and runtime saves cancelled
+# (store token bumped, so a deferred flush of the old profile is dropped and
+# exit cannot write it back), notices/banners cleared, RunSession menu
+# choices reset (reset_choices), then profile_changed and progress_erased.
+# Settings files (input, audio, language) are never touched. No platform
+# achievement is ever cleared or requested. REFUSED_PROTECTED (a newer or
+# foreign file appeared) switches to READ_ONLY, exactly as loading it would.
+# A pending deletion found while loading is completed right after the load.
 # ---------------------------------------------------------------------------
 
 signal state_changed(state: int)
@@ -184,6 +199,19 @@ const SCOPE_SHARED := &"shared"
 signal skill_tree_changed(character_id: StringName)
 signal shared_progression_changed
 signal passive_loadout_changed(character_id: StringName)
+# DELETE SAVEGAME: emitted after a successful deletion (fresh profile live).
+signal progress_erased
+
+# erase_local_progress() result codes.
+const ERASE_DONE := &"erased"
+const ERASE_DONE_PENDING := &"erased_pending"
+const ERASE_FAILED := &"failed"
+const ERASE_REFUSED_CONTEXT := &"refused_context"
+const ERASE_REFUSED_READ_ONLY := &"refused_read_only"
+const ERASE_REFUSED_PROTECTED := &"refused_protected"
+const ERASE_REFUSED_SCOPE := &"refused_scope"
+var erase_attempts: int = 0
+var erases_completed: int = 0
 
 var state: State = State.UNLOADED
 var load_status: int = -1
@@ -298,10 +326,20 @@ func _load_from_store() -> void:
 	load_status = int(loaded.status)
 	profile = loaded.profile
 	dirty = false
-	if load_status == ProfileStore.LoadStatus.FUTURE_SCHEMA or load_status == ProfileStore.LoadStatus.FOREIGN_OWNER:
+	# ERASE_AMBIGUOUS: staged deletion files without a verified marker. Fresh
+	# view, never saved, purged or revived (files kept for manual recovery).
+	if load_status in [ProfileStore.LoadStatus.FUTURE_SCHEMA, ProfileStore.LoadStatus.FOREIGN_OWNER,
+			ProfileStore.LoadStatus.ERASE_AMBIGUOUS]:
 		_set_state(State.READ_ONLY)
 	else:
 		_set_state(State.READY)
+	# DELETE SAVEGAME: a deletion the player confirmed was interrupted (a
+	# verified marker exists). The profile is already fresh; remove the
+	# leftover files now (a failure is retried by the next save, which
+	# completes it before writing). The store refuses without the marker.
+	if load_status == ProfileStore.LoadStatus.ERASE_PENDING and store.finish_pending_erase() != OK \
+			and _leases.is_empty():
+		push_warning("GameProgress: a pending savegame deletion could not be completed: " + store.last_error)
 	if _leases.is_empty() and load_status not in [ProfileStore.LoadStatus.EMPTY, ProfileStore.LoadStatus.LOADED]:
 		push_warning("GameProgress: profile load %s: %s" % [ProfileStore.LoadStatus.keys()[load_status],
 			"; ".join(PackedStringArray(loaded.notes))])
@@ -498,6 +536,10 @@ func get_status() -> Dictionary:
 	if state == State.READ_ONLY:
 		if load_status == ProfileStore.LoadStatus.FOREIGN_OWNER:
 			return {"message": LocText.mark("This progress file belongs to a different profile. It will not be changed."), "warning": true}
+		if load_status == ProfileStore.LoadStatus.ERASE_AMBIGUOUS:
+			# Reuses an existing localized message: the leftovers cannot be
+			# interpreted, a fresh profile is shown and every file is kept.
+			return {"message": LocText.mark("The progress file could not be read. A new profile was started and the old file was kept."), "warning": true}
 		return {"message": LocText.mark("This progress file is from a newer version of the game. It is shown read-only and will not be changed."), "warning": true}
 	if state == State.SAVE_FAILED:
 		return {"message": LocText.mark("Progress could not be saved. The game will try again later."), "warning": true}
@@ -1416,6 +1458,80 @@ func _flush_for_exit() -> void:
 		flush_now()
 
 
+# ------------------------------------------------------ delete savegame --
+
+func erase_refusal() -> StringName:
+	# &"" when a deletion may be attempted now, otherwise the ERASE_REFUSED_*
+	# code. Checked again by erase_local_progress() at the final confirmation.
+	ensure_loaded()
+	if (_active_run != null and _active_run.is_active()) or _reward_run != null \
+			or (is_inside_tree() and get_tree().paused):
+		return ERASE_REFUSED_CONTEXT
+	if state == State.READ_ONLY:
+		return ERASE_REFUSED_READ_ONLY
+	return &""
+
+
+func erase_local_progress() -> Dictionary:
+	# {"result": ERASE_* code, "ok": bool}. See DELETE SAVEGAME.
+	erase_attempts += 1
+	var refusal := erase_refusal()
+	if refusal != &"":
+		return {"result": refusal, "ok": false}
+	var outcome: Dictionary = store.erase_profile()
+	match int(outcome.status):
+		ProfileStore.EraseStatus.ERASED, ProfileStore.EraseStatus.ERASED_PENDING:
+			var pending := int(outcome.status) == ProfileStore.EraseStatus.ERASED_PENDING
+			if pending and _leases.is_empty():
+				push_warning("GameProgress: savegame deleted; cleanup pending: " + store.last_error)
+			_reset_to_fresh_profile()
+			erases_completed += 1
+			return {"result": ERASE_DONE_PENDING if pending else ERASE_DONE, "ok": true}
+		ProfileStore.EraseStatus.REFUSED_PROTECTED:
+			# A newer or foreign file is here now: treat it as loading would.
+			var probe: Dictionary = store.load_profile()
+			var status := int(probe.status)
+			if status in [ProfileStore.LoadStatus.FUTURE_SCHEMA, ProfileStore.LoadStatus.FOREIGN_OWNER,
+					ProfileStore.LoadStatus.ERASE_AMBIGUOUS]:
+				load_status = status
+			_set_state(State.READ_ONLY)
+			return {"result": ERASE_REFUSED_PROTECTED, "ok": false}
+		ProfileStore.EraseStatus.REFUSED_READ_ONLY:
+			return {"result": ERASE_REFUSED_READ_ONLY, "ok": false}
+		ProfileStore.EraseStatus.REFUSED_SCOPE:
+			if _leases.is_empty():
+				push_warning("GameProgress: savegame deletion refused: " + store.last_error)
+			return {"result": ERASE_REFUSED_SCOPE, "ok": false}
+	if _leases.is_empty():
+		push_warning("GameProgress: savegame deletion failed, nothing was deleted: " + store.last_error)
+	return {"result": ERASE_FAILED, "ok": false}
+
+
+func _reset_to_fresh_profile() -> void:
+	# Exactly the state of a fresh start with no file: every stale reference,
+	# queued or timed save and pending notice of the old profile is dropped.
+	_close_reward_window()
+	_active_run = null
+	_store_token += 1
+	_save_queued = false
+	_runtime_save_remaining = -1.0
+	_runtime_watermark = {}
+	_routed_keys.clear()
+	if banner != null:
+		banner.clear()
+	profile = ProfileData.create(store.owner)
+	dirty = false
+	load_status = ProfileStore.LoadStatus.EMPTY
+	_set_state(State.READY)
+	# Default grants are derived quietly, as on every load.
+	ProgressionRules.evaluate(profile, catalog)
+	var session := get_node_or_null(^"/root/RunSession")
+	if session != null and session.has_method(&"reset_choices"):
+		session.call(&"reset_choices")
+	profile_changed.emit()
+	progress_erased.emit()
+
+
 # ------------------------------------------------------------------- leases --
 
 func begin_debug_lease(options: Dictionary = {}) -> void:
@@ -1498,4 +1614,5 @@ func snapshot() -> Dictionary:
 		"loadouts_sanitized": loadouts_sanitized, "stale_purchases": stale_purchases,
 		"rich_notices_routed": rich_notices_routed, "notices_released": notices_released,
 		"notice_presenter": has_notice_presenter(),
+		"erase_attempts": erase_attempts, "erases_completed": erases_completed,
 		"active_run": _active_run.snapshot() if _active_run != null else {}}

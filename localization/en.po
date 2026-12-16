@@ -258,6 +258,82 @@ msgstr "No input received. Binding unchanged."
 msgid "All controls were reset to their defaults."
 msgstr "All controls were reset to their defaults."
 
+#. Delete Savegame (Title > Options > Controls only). Button and its note.
+msgid "Delete Savegame"
+msgstr "Delete Savegame"
+
+msgid "Deletes all local progress on this computer. Settings are kept."
+msgstr "Deletes all local progress on this computer. Settings are kept."
+
+#. Delete Savegame dialog, first confirmation.
+msgid "DELETE SAVEGAME?"
+msgstr "DELETE SAVEGAME?"
+
+msgid "This permanently deletes the following from this computer:"
+msgstr "This permanently deletes the following from this computer:"
+
+msgid "All local progress and run records"
+msgstr "All local progress and run records"
+
+msgid "Unlocked characters and worlds"
+msgstr "Unlocked characters and worlds"
+
+msgid "All Coins and Skill Points"
+msgstr "All Coins and Skill Points"
+
+msgid "Skill trees, shared skills and passive loadouts"
+msgstr "Skill trees, shared skills and passive loadouts"
+
+msgid "Earned Ultimates"
+msgstr "Earned Ultimates"
+
+msgid "Local achievements and statistics"
+msgstr "Local achievements and statistics"
+
+msgid "Kept: your settings (controls, audio and language). Achievements unlocked on a gaming platform are not affected."
+msgstr "Kept: your settings (controls, audio and language). Achievements unlocked on a gaming platform are not affected."
+
+msgid "Continue to deletion"
+msgstr "Continue to deletion"
+
+#. Delete Savegame dialog, second (final) confirmation.
+msgid "ARE YOU SURE?"
+msgstr "ARE YOU SURE?"
+
+msgid "This cannot be undone. Your progress will be deleted permanently and the game starts fresh."
+msgstr "This cannot be undone. Your progress will be deleted permanently and the game starts fresh."
+
+msgid "Delete permanently"
+msgstr "Delete permanently"
+
+#. Delete Savegame dialog, outcome.
+msgid "SAVEGAME DELETED"
+msgstr "SAVEGAME DELETED"
+
+msgid "SAVEGAME NOT DELETED"
+msgstr "SAVEGAME NOT DELETED"
+
+msgid "Your savegame was deleted. The game now starts fresh."
+msgstr "Your savegame was deleted. The game now starts fresh."
+
+msgid "Your savegame was deleted. Some leftover files will be removed the next time the game starts."
+msgstr "Your savegame was deleted. Some leftover files will be removed the next time the game starts."
+
+msgid "The savegame can only be deleted from the title screen. Nothing was changed."
+msgstr "The savegame can only be deleted from the title screen. Nothing was changed."
+
+msgid "This savegame is read-only and cannot be deleted here. Nothing was changed."
+msgstr "This savegame is read-only and cannot be deleted here. Nothing was changed."
+
+msgid "A savegame from a newer game version or another profile was found. It is protected and was not deleted. Nothing was changed."
+msgstr "A savegame from a newer game version or another profile was found. It is protected and was not deleted. Nothing was changed."
+
+msgid "The savegame location could not be verified, so nothing was deleted."
+msgstr "The savegame location could not be verified, so nothing was deleted."
+
+msgid "The savegame could not be deleted. Nothing was changed."
+msgstr "The savegame could not be deleted. Nothing was changed."
+
 #. {name} is the controller name reported by the system, {family} a prompt style.
 msgid "Active input: controller {name} (prompts: {family})"
 msgstr "Active input: controller {name} (prompts: {family})"

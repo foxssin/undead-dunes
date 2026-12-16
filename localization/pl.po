@@ -227,6 +227,78 @@ msgstr "Nie wykryto wejścia. Przypisanie bez zmian."
 msgid "All controls were reset to their defaults."
 msgstr "Przywrócono domyślne ustawienia sterowania."
 
+msgid "Delete Savegame"
+msgstr "Usuń zapis gry"
+
+msgid "Deletes all local progress on this computer. Settings are kept."
+msgstr "Usuwa cały lokalny postęp na tym komputerze. Ustawienia zostają zachowane."
+
+msgid "DELETE SAVEGAME?"
+msgstr "USUNĄĆ ZAPIS GRY?"
+
+msgid "This permanently deletes the following from this computer:"
+msgstr "Z tego komputera zostaną trwale usunięte:"
+
+msgid "All local progress and run records"
+msgstr "Cały lokalny postęp i rekordy"
+
+msgid "Unlocked characters and worlds"
+msgstr "Odblokowane postacie i światy"
+
+msgid "All Coins and Skill Points"
+msgstr "Wszystkie monety i punkty umiejętności"
+
+msgid "Skill trees, shared skills and passive loadouts"
+msgstr "Drzewka umiejętności, wspólne umiejętności i zestawy pasywne"
+
+msgid "Earned Ultimates"
+msgstr "Zdobyte umiejętności ostateczne"
+
+msgid "Local achievements and statistics"
+msgstr "Lokalne osiągnięcia i statystyki"
+
+msgid "Kept: your settings (controls, audio and language). Achievements unlocked on a gaming platform are not affected."
+msgstr "Zachowane zostaną: twoje ustawienia (sterowanie, dźwięk i język). Osiągnięcia odblokowane na platformie do gier nie zostaną zmienione."
+
+msgid "Continue to deletion"
+msgstr "Przejdź do usuwania"
+
+msgid "ARE YOU SURE?"
+msgstr "CZY NA PEWNO?"
+
+msgid "This cannot be undone. Your progress will be deleted permanently and the game starts fresh."
+msgstr "Tego nie można cofnąć. Twój postęp zostanie trwale usunięty, a gra zacznie się od nowa."
+
+msgid "Delete permanently"
+msgstr "Usuń na zawsze"
+
+msgid "SAVEGAME DELETED"
+msgstr "ZAPIS GRY USUNIĘTY"
+
+msgid "SAVEGAME NOT DELETED"
+msgstr "ZAPIS GRY NIE ZOSTAŁ USUNIĘTY"
+
+msgid "Your savegame was deleted. The game now starts fresh."
+msgstr "Zapis gry został usunięty. Gra zaczyna się teraz od nowa."
+
+msgid "Your savegame was deleted. Some leftover files will be removed the next time the game starts."
+msgstr "Zapis gry został usunięty. Pozostałe pliki zostaną usunięte przy następnym uruchomieniu gry."
+
+msgid "The savegame can only be deleted from the title screen. Nothing was changed."
+msgstr "Zapis gry można usunąć tylko na ekranie tytułowym. Nic nie zostało zmienione."
+
+msgid "This savegame is read-only and cannot be deleted here. Nothing was changed."
+msgstr "Ten zapis gry jest tylko do odczytu i nie można go tu usunąć. Nic nie zostało zmienione."
+
+msgid "A savegame from a newer game version or another profile was found. It is protected and was not deleted. Nothing was changed."
+msgstr "Znaleziono zapis gry z nowszej wersji gry lub innego profilu. Jest chroniony i nie został usunięty. Nic nie zostało zmienione."
+
+msgid "The savegame location could not be verified, so nothing was deleted."
+msgstr "Nie udało się zweryfikować lokalizacji zapisu gry, więc nic nie zostało usunięte."
+
+msgid "The savegame could not be deleted. Nothing was changed."
+msgstr "Nie udało się usunąć zapisu gry. Nic nie zostało zmienione."
+
 msgid "Active input: controller {name} (prompts: {family})"
 msgstr "Aktywne wejście: kontroler {name} (symbole: {family})"
 

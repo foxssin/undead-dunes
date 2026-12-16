@@ -45,17 +45,75 @@ extends RefCounted
 #   FUTURE_SCHEMA  a newer game wrote a file here: read-only (the newest
 #                  older copy, if any, is shown; nothing is ever saved)
 #   FOREIGN_OWNER  a file belongs to another owner: read-only, fresh view
+#   ERASE_PENDING  a confirmed deletion was interrupted: fresh profile; the
+#                  remaining files are never read (see ERASE)
+#   ERASE_AMBIGUOUS staged deletion files exist WITHOUT a verified marker:
+#                  read-only fresh view; nothing is revived, purged or
+#                  overwritten, every byte stays for manual recovery
+#
+# ERASE (erase_profile; "Delete Savegame" on the Title's Controls page)
+# Scope: ONLY the local offline owner (kind "local", id "local", no account)
+# in exactly default_root() (or, in debug builds only, an isolated fixture
+# folder below res://tests/output/). Any other owner or folder, even
+# user://profiles/<other> with a local owner object, is refused. Every folder
+# from user://profiles down and every named file must not be a symbolic link,
+# junction or other reparse point (DirAccess.is_link). Only these EXACT names
+# are touched, never a folder or any other file (settings live elsewhere):
+#   profile.json, profile.json.tmp, profile.backup.json,
+#   profile.unreadable.1-3.json             the artifacts (ARTIFACTS)
+#   erasing.<artifact>                      the staged artifacts
+#   profile.erase.json                      the deletion marker (intent)
+# There is no other or legacy save location: schema-1 data lives in the same
+# files and is migrated in memory by ProfileCodec.
+# Protocol:
+#   1. Preflight: refuse when any artifact or staged file is FUTURE or
+#      FOREIGN, a newer/foreign marker exists, or a file is read-only.
+#      Runs at the moment of the final confirmation, so a protected file that
+#      appeared while the prompt was open is still found.
+#   2. Intent: write the marker and verify it. Failure: nothing changed.
+#   3. Stage: rename each artifact to its staged name (reversible). Each
+#      staged file is classified again; a FUTURE/FOREIGN file swapped in
+#      during the transaction, or a failed rename, ROLLS BACK (renames undone,
+#      marker removed): nothing was deleted.
+#   4. Purge: remove the staged files (and any original left over), then the
+#      marker LAST.
+# AUTHORITY: ONLY a strictly VALID marker authorizes removing anything
+# automatically: exactly the keys format/version/kind/account/profile_id,
+# string fields, format "profile_erase", a numeric version EXACTLY equal to
+# ERASE_VERSION (1.5 is not 1), and this local owner. finish_pending_erase()
+# refuses at entry (removes nothing) without one, then preflights scope,
+# FUTURE/FOREIGN content and read-only files (originals, staged, marker).
+# Recovery:
+#   VALID marker            the deletion was committed: load reports
+#                           ERASE_PENDING with a fresh profile (nothing from
+#                           those files is shown or revived) and
+#                           finish_pending_erase() / the next save completes 4
+#   torn/missing marker,    step 2 never completed: ignored, the progress
+#     no staged file        loads normally, nothing is deleted
+#   torn/missing marker,    AMBIGUOUS (the marker may be lost, or the staged
+#     any staged file       file is foreign debris): load reports
+#                           ERASE_AMBIGUOUS, a fresh READ-ONLY view; no
+#                           automatic purge, save or deletion, no file
+#                           revived; every byte is left for manual recovery
+# If a rollback itself fails, the deletion rolls FORWARD instead (purge), so
+# disk and memory never disagree about whether progress still exists.
 #
 # OVERRIDABLE I/O PRIMITIVES
-# _file_exists, _read_text, _write_text, _rename, _remove and _ensure_root are
-# the only methods that touch the file system. MemoryProfileStore overrides
-# them for leases; test fixtures override them to inject failures.
+# _file_exists, _read_text, _write_text, _rename, _remove, _ensure_root,
+# _is_link and _is_read_only are the only methods that touch the file system.
+# MemoryProfileStore overrides them for leases; test fixtures override them
+# to inject failures.
 # Pure model: no autoload identifiers.
 # ---------------------------------------------------------------------------
 
-enum LoadStatus { EMPTY, LOADED, RECOVERED, UNREADABLE, FUTURE_SCHEMA, FOREIGN_OWNER }
+# New values are only appended, so existing ordinals stay stable.
+enum LoadStatus { EMPTY, LOADED, RECOVERED, UNREADABLE, FUTURE_SCHEMA, FOREIGN_OWNER, ERASE_PENDING, ERASE_AMBIGUOUS }
 enum Copy { PRIMARY, TEMP, BACKUP }
 enum FileState { MISSING, VALID, UNREADABLE, FUTURE, FOREIGN }
+# erase_profile() outcomes. ERASED_PENDING: progress is gone for this game
+# (marker committed) but some file could not be removed yet; it is removed by
+# the next load or save. REFUSED_*: nothing was changed.
+enum EraseStatus { ERASED, ERASED_PENDING, FAILED, REFUSED_SCOPE, REFUSED_PROTECTED, REFUSED_READ_ONLY }
 
 const PROFILES_ROOT := "user://profiles"
 # Test suites may only use isolated fixture folders below tests/output/.
@@ -66,6 +124,10 @@ const BACKUP_FILE := "profile.backup.json"
 const QUARANTINE_FILE := "profile.unreadable.%d.json"
 const MAX_QUARANTINE := 3
 const MAX_BYTES := 262144
+const ERASE_MARKER_FILE := "profile.erase.json"
+const ERASE_STAGED_PREFIX := "erasing."
+const ERASE_FORMAT := "profile_erase"
+const ERASE_VERSION := 1
 
 var owner: ProfileOwner
 var root: String = ""
@@ -77,6 +139,9 @@ var saves: int = 0
 var save_failures: int = 0
 var quarantined: int = 0
 var last_load: Dictionary = {}
+var erases: int = 0
+var erase_failures: int = 0
+var erased_files: int = 0
 
 
 func _init(profile_owner: ProfileOwner = null, root_dir: String = "") -> void:
@@ -158,14 +223,45 @@ func load_profile() -> Dictionary:
 				if best.is_empty() or int(info.revision) > int(best.revision):
 					best = info
 					best_copy = copy
+	# ERASE: a committed (VALID marker) or ambiguous (staged files without a
+	# verified marker) deletion hides every artifact: nothing is revived.
+	# Its marker and staged files are still checked for protected content.
+	var erase_pending := false
+	var erase_ambiguous := false
+	var erase_hidden := false
+	if _erase_identity_ok():
+		var marker := classify_erase_marker()
+		if marker == FileState.FUTURE or marker == FileState.FOREIGN:
+			future = future or marker == FileState.FUTURE
+			foreign = foreign or marker == FileState.FOREIGN
+			erase_hidden = true
+		elif marker == FileState.VALID:
+			erase_pending = true
+			erase_hidden = true
+		elif has_staged_file():
+			erase_ambiguous = true
+			erase_hidden = true
+		if erase_pending:
+			notes.append("a confirmed deletion is pending")
+		elif erase_ambiguous:
+			notes.append("staged deletion files without a verified marker are kept read-only")
+		if erase_hidden:
+			for file_name in erase_artifact_names():
+				var staged_state := int(classify(staged_path(file_name)).state)
+				future = future or staged_state == FileState.FUTURE
+				foreign = foreign or staged_state == FileState.FOREIGN
 	if future:
 		result.status = LoadStatus.FUTURE_SCHEMA
-		if not best.is_empty():
+		if not best.is_empty() and not erase_hidden:
 			result.profile = best.profile
 			result.source = best_copy
 			result.rejected = best.rejected
 	elif foreign:
 		result.status = LoadStatus.FOREIGN_OWNER
+	elif erase_ambiguous:
+		result.status = LoadStatus.ERASE_AMBIGUOUS
+	elif erase_pending:
+		result.status = LoadStatus.ERASE_PENDING
 	elif best.is_empty():
 		result.status = LoadStatus.UNREADABLE if any_file else LoadStatus.EMPTY
 	else:
@@ -219,6 +315,20 @@ func save_profile(profile: ProfileData) -> Error:
 	var error := _ensure_root()
 	if error != OK:
 		return _fail(error, "cannot create the profile folder")
+	# ERASE: a committed deletion is completed BEFORE anything new is written,
+	# so the new copy can never sit next to (or rotate in) deleted progress.
+	# Staged files without a verified marker are ambiguous: never purged and
+	# never overwritten, so the save is refused (the state is read-only).
+	if _erase_identity_ok():
+		var marker := classify_erase_marker()
+		if marker == FileState.FUTURE or marker == FileState.FOREIGN:
+			return _fail(ERR_UNAUTHORIZED, "a newer or foreign deletion marker is protected")
+		if marker == FileState.VALID:
+			error = finish_pending_erase()
+			if error != OK:
+				return _fail(error, "a pending profile deletion could not be completed")
+		elif has_staged_file():
+			return _fail(ERR_UNAUTHORIZED, "staged deletion files without a verified marker are kept for recovery")
 	var primary_path := path_of(Copy.PRIMARY)
 	var temp_path := path_of(Copy.TEMP)
 	var backup_path := path_of(Copy.BACKUP)
@@ -280,6 +390,278 @@ func has_any_file() -> bool:
 		if _file_exists(path_of(copy)):
 			return true
 	return false
+
+
+# -------------------------------------------------------------------- erase --
+
+static func erase_artifact_names() -> PackedStringArray:
+	# The exact file names a deletion removes (staged twins aside).
+	var names := PackedStringArray([PRIMARY_FILE, TEMP_FILE, BACKUP_FILE])
+	for slot in range(1, MAX_QUARANTINE + 1):
+		names.append(QUARANTINE_FILE % slot)
+	return names
+
+
+func erase_marker_path() -> String:
+	return root.path_join(ERASE_MARKER_FILE)
+
+
+func staged_path(file_name: String) -> String:
+	return root.path_join(ERASE_STAGED_PREFIX + file_name)
+
+
+func _erase_identity_ok() -> bool:
+	# No I/O: the local offline owner in exactly its own folder (or, in debug
+	# builds, an isolated fixture folder). Never another owner's folder, never
+	# user://profiles/<other>, even with a local owner object.
+	if not root_valid or owner == null or not owner.is_local():
+		return false
+	if owner.profile_id != ProfileOwner.LOCAL_PROFILE_ID or not owner.account.is_empty():
+		return false
+	if root == default_root(owner):
+		return true
+	return OS.is_debug_build() and root.begins_with(TEST_ROOT + "/")
+
+
+func erase_scope_problem() -> String:
+	# Developer text; empty when this store may erase.
+	if not root_valid:
+		return "unsafe profile folder rejected"
+	if not _erase_identity_ok():
+		return "only the local offline profile in its own folder can be erased"
+	for path in _scope_chain():
+		if _is_link(path):
+			return "the profile path is redirected (link or reparse point)"
+	return ""
+
+
+func _scope_chain() -> PackedStringArray:
+	# Every folder from the storage base down to root, then every exact name
+	# a deletion may touch. The user:// base itself is the platform's data
+	# folder and is not judged here.
+	var base := PROFILES_ROOT if root.begins_with(PROFILES_ROOT + "/") else TEST_ROOT
+	var chain := PackedStringArray([base])
+	var current := base
+	for part in root.trim_prefix(base + "/").split("/"):
+		current = current.path_join(part)
+		chain.append(current)
+	chain.append(erase_marker_path())
+	for file_name in erase_artifact_names():
+		chain.append(root.path_join(file_name))
+		chain.append(staged_path(file_name))
+	return chain
+
+
+func classify_erase_marker() -> FileState:
+	var path := erase_marker_path()
+	if not _file_exists(path):
+		return FileState.MISSING
+	var read := _read_text(path)
+	if not bool(read.get("ok", false)):
+		return FileState.UNREADABLE
+	var json := JSON.new()
+	if json.parse(String(read.get("text", ""))) != OK or not (json.data is Dictionary):
+		return FileState.UNREADABLE
+	# Strict: no conversion may turn a damaged marker into an authority.
+	var data: Dictionary = json.data
+	var format: Variant = data.get("format", null)
+	var version: Variant = data.get("version", null)
+	if not (format is String) or format != ERASE_FORMAT:
+		return FileState.UNREADABLE
+	if not (version is float or version is int):
+		return FileState.UNREADABLE
+	var number := float(version)
+	if is_nan(number) or is_inf(number) or number != floorf(number):
+		# A fractional version (1.5) is never truncated to a valid one.
+		return FileState.UNREADABLE
+	if number > float(ERASE_VERSION):
+		return FileState.FUTURE
+	if number != float(ERASE_VERSION):
+		return FileState.UNREADABLE
+	var expected := ["format", "version", "kind", "account", "profile_id"]
+	if data.size() != expected.size():
+		return FileState.UNREADABLE
+	for key: String in expected:
+		if not data.has(key):
+			return FileState.UNREADABLE
+	for key: String in ["kind", "account", "profile_id"]:
+		if not (data[key] is String):
+			return FileState.UNREADABLE
+	if not owner.matches(String(data["kind"]), String(data["account"])) or String(data["profile_id"]) != owner.profile_id:
+		return FileState.FOREIGN
+	return FileState.VALID
+
+
+func is_erase_pending() -> bool:
+	# A committed deletion: ONLY a strictly VALID marker. Staged files alone
+	# never authorize anything (see is_erase_ambiguous).
+	if not _erase_identity_ok():
+		return false
+	return classify_erase_marker() == FileState.VALID
+
+
+func is_erase_ambiguous() -> bool:
+	# Staged files without a verified marker (torn or missing): kept read-only.
+	if not _erase_identity_ok():
+		return false
+	var marker := classify_erase_marker()
+	return (marker == FileState.MISSING or marker == FileState.UNREADABLE) and has_staged_file()
+
+
+func has_staged_file() -> bool:
+	for file_name in erase_artifact_names():
+		if _file_exists(staged_path(file_name)):
+			return true
+	return false
+
+
+func erase_profile() -> Dictionary:
+	# Deletes this local profile's progress (see ERASE). Returns
+	# {"status": EraseStatus, "reason": developer text, "removed": int}.
+	var removed_before := erased_files
+	var problem := erase_scope_problem()
+	if not problem.is_empty():
+		return _erase_result(EraseStatus.REFUSED_SCOPE, problem, removed_before)
+	# 1. Preflight, evaluated NOW (the final confirmation), never earlier.
+	var marker := classify_erase_marker()
+	if marker == FileState.FUTURE or marker == FileState.FOREIGN:
+		return _erase_result(EraseStatus.REFUSED_PROTECTED, "a newer or foreign deletion marker is protected", removed_before)
+	if marker != FileState.VALID and has_staged_file():
+		# Ambiguous leftovers are kept byte-identical for manual recovery.
+		return _erase_result(EraseStatus.REFUSED_PROTECTED, "staged deletion files without a verified marker are kept", removed_before)
+	var originals := PackedStringArray()
+	var present := PackedStringArray()
+	for file_name in erase_artifact_names():
+		if _file_exists(root.path_join(file_name)):
+			originals.append(file_name)
+			present.append(root.path_join(file_name))
+		if _file_exists(staged_path(file_name)):
+			present.append(staged_path(file_name))
+	for path in present:
+		var state := int(classify(path).state)
+		if state == FileState.FUTURE or state == FileState.FOREIGN:
+			return _erase_result(EraseStatus.REFUSED_PROTECTED, "a newer or foreign profile file is protected", removed_before)
+	if marker != FileState.MISSING:
+		present.append(erase_marker_path())
+	for path in present:
+		if _is_read_only(path):
+			return _erase_result(EraseStatus.REFUSED_READ_ONLY, "a profile file is read-only", removed_before)
+	if is_erase_pending():
+		# An earlier confirmed deletion was interrupted: complete it.
+		var resumed := finish_pending_erase()
+		return _erase_result(EraseStatus.ERASED if resumed == OK else EraseStatus.ERASED_PENDING, last_error, removed_before)
+	if originals.is_empty():
+		# Nothing was ever saved. A torn marker (step 2 never completed) is
+		# only tidied; it never meant anything.
+		if marker == FileState.UNREADABLE:
+			_remove(erase_marker_path())
+		return _erase_result(EraseStatus.ERASED, "", removed_before)
+	# 2. Durable intent.
+	var error := _write_text(erase_marker_path(), _erase_marker_text())
+	if error == OK and classify_erase_marker() != FileState.VALID:
+		error = ERR_FILE_CORRUPT
+	if error != OK:
+		_remove(erase_marker_path())
+		_erase_error(error, "the deletion marker could not be written")
+		return _erase_result(EraseStatus.FAILED, last_error, removed_before)
+	# 3. Stage every artifact (reversible).
+	var staged := PackedStringArray()
+	for file_name in originals:
+		error = _rename(root.path_join(file_name), staged_path(file_name))
+		var swapped := false
+		if error == OK:
+			staged.append(file_name)
+			var state := int(classify(staged_path(file_name)).state)
+			swapped = state == FileState.FUTURE or state == FileState.FOREIGN
+		if error == OK and not swapped:
+			continue
+		var reason := "a newer or foreign file appeared during the deletion" if swapped \
+			else "staging %s failed (%s)" % [file_name, error_string(error)]
+		if _rollback_erase(staged):
+			_erase_error(ERR_UNAUTHORIZED if swapped else error, reason)
+			return _erase_result(EraseStatus.REFUSED_PROTECTED if swapped else EraseStatus.FAILED, last_error, removed_before)
+		# The rollback failed too: the marker stays committed, so roll FORWARD
+		# (a protected file is still never removed; finish refuses it).
+		var forward := finish_pending_erase()
+		return _erase_result(EraseStatus.ERASED if forward == OK else EraseStatus.ERASED_PENDING, last_error, removed_before)
+	# 4. Purge, marker last.
+	error = finish_pending_erase()
+	return _erase_result(EraseStatus.ERASED if error == OK else EraseStatus.ERASED_PENDING, last_error, removed_before)
+
+
+func finish_pending_erase() -> Error:
+	# Step 4 of ERASE, also the recovery of an interrupted deletion. Removes
+	# NOTHING unless every gate passes, in this order: the scope is safe, a
+	# strictly VALID marker of this owner authorizes it (a plain profile, an
+	# orphan staged file, a torn, fractional or foreign marker never does),
+	# no named file is FUTURE or FOREIGN and none (originals, staged, marker)
+	# is read-only. The marker is removed last, so an interruption resumes.
+	var problem := erase_scope_problem()
+	if not problem.is_empty():
+		return _erase_error(ERR_UNAUTHORIZED, problem)
+	var marker := classify_erase_marker()
+	if marker == FileState.FUTURE or marker == FileState.FOREIGN:
+		return _erase_error(ERR_UNAUTHORIZED, "a newer or foreign deletion marker is protected")
+	if marker != FileState.VALID:
+		return _erase_error(ERR_UNAUTHORIZED, "no verified deletion marker authorizes removing profile files")
+	var present := PackedStringArray()
+	for file_name in erase_artifact_names():
+		for path: String in [staged_path(file_name), root.path_join(file_name)]:
+			if not _file_exists(path):
+				continue
+			var state := int(classify(path).state)
+			if state == FileState.FUTURE or state == FileState.FOREIGN:
+				return _erase_error(ERR_UNAUTHORIZED, "a newer or foreign profile file is protected")
+			present.append(path)
+	for path in present + PackedStringArray([erase_marker_path()]):
+		if _is_read_only(path):
+			return _erase_error(ERR_FILE_NO_PERMISSION, "a profile file is read-only")
+	var first_error := OK
+	for path in present:
+		var error := _remove(path)
+		if error == OK:
+			erased_files += 1
+		elif first_error == OK:
+			first_error = error
+	if first_error != OK:
+		return _erase_error(first_error, "a profile file could not be removed")
+	var marker_error := _remove(erase_marker_path())
+	if marker_error != OK:
+		return _erase_error(marker_error, "the deletion marker could not be removed")
+	last_error = ""
+	return OK
+
+
+func _rollback_erase(staged: PackedStringArray) -> bool:
+	# Undo step 3 in reverse order, then withdraw the intent. False when any
+	# part failed (the caller then rolls forward).
+	var ok := true
+	for index in range(staged.size() - 1, -1, -1):
+		var file_name := staged[index]
+		if _rename(staged_path(file_name), root.path_join(file_name)) != OK:
+			ok = false
+	if ok:
+		ok = _remove(erase_marker_path()) == OK
+	return ok
+
+
+func _erase_marker_text() -> String:
+	return JSON.stringify({"format": ERASE_FORMAT, "version": ERASE_VERSION, "kind": owner.kind,
+		"account": owner.account, "profile_id": owner.profile_id}, "", true)
+
+
+func _erase_error(error: Error, reason: String) -> Error:
+	erase_failures += 1
+	last_error = "%s (%s)" % [reason, error_string(error)]
+	return error
+
+
+func _erase_result(status: EraseStatus, reason: String, removed_before: int) -> Dictionary:
+	if status == EraseStatus.ERASED or status == EraseStatus.ERASED_PENDING:
+		erases += 1
+	elif reason != last_error:
+		last_error = reason
+	return {"status": status, "reason": reason, "removed": erased_files - removed_before}
 
 
 func _quarantine(path: String) -> Error:
@@ -348,3 +730,15 @@ func _ensure_root() -> Error:
 	if DirAccess.dir_exists_absolute(absolute):
 		return OK
 	return DirAccess.make_dir_recursive_absolute(absolute)
+
+
+func _is_link(path: String) -> bool:
+	# A symbolic link, junction or other reparse point (Godot reports all of
+	# them through DirAccess.is_link). A missing path is not a link.
+	var absolute := ProjectSettings.globalize_path(path)
+	var parent := DirAccess.open(absolute.get_base_dir())
+	return parent != null and parent.is_link(absolute.get_file())
+
+
+func _is_read_only(path: String) -> bool:
+	return FileAccess.file_exists(path) and FileAccess.get_read_only_attribute(path)

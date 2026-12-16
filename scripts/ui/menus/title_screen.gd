@@ -118,6 +118,12 @@ func _ready() -> void:
 
 	options_button.pressed.connect(_open_options)
 	audio_options.closed.connect(_close_options)
+	# DELETE SAVEGAME exists ONLY on the Title's Options > Controls page: the
+	# shared Options scene never shows it unless its owner enables it (the
+	# Pause menu never does). A deletion resets the session's menu choices,
+	# so the mode dropdown is re-synced from RunSession afterwards.
+	audio_options.call(&"enable_profile_erase")
+	GameProgress.progress_erased.connect(_on_progress_erased)
 	progress_button.pressed.connect(_open_progress)
 	progress_screen.connect(&"closed", _close_progress)
 	# Left/Right cycles the mode without opening the popup.
@@ -165,6 +171,12 @@ func _exit_tree() -> void:
 	var tree := get_tree()
 	if tree != null and tree.process_frame.is_connected(_on_entry_frame):
 		tree.process_frame.disconnect(_on_entry_frame)
+	if GameProgress.progress_erased.is_connected(_on_progress_erased):
+		GameProgress.progress_erased.disconnect(_on_progress_erased)
+
+
+func _on_progress_erased() -> void:
+	mode_selector.select(mode_selector.get_item_index(RunSession.selected_mode))
 
 
 func _input(event: InputEvent) -> void:

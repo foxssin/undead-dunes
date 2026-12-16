@@ -43,9 +43,23 @@ extends Control
 # guarantees there is no focus trap even if no valid input exists. While
 # LISTENING, the navigation prompt bar is replaced by cancel hints whose
 # glyphs show the real cancel buttons of the current prompt family.
+#
+# DELETE SAVEGAME (Title only)
+# enable_profile_erase() (called by the TitleScreen through AudioOptions,
+# never by the Pause menu) adds a distinct red "Delete Savegame" button at the
+# very bottom of the scrolling page, below every binding and above Reset /
+# Back; follow_focus scrolls it into view. Focus order: ... last binding ->
+# Delete Savegame -> Reset -> Back (wrapping). Pressing it opens
+# DeleteSaveModal (two confirmations, Cancel focused, armed delay). While the
+# modal is open this page's own controls cannot take focus and Back/Escape
+# belongs to the modal; on close the focus returns to Delete Savegame. The
+# final confirmation calls GameProgress.erase_local_progress() and the modal
+# shows its real outcome. Input settings are never touched by a deletion.
 # ---------------------------------------------------------------------------
 
 signal closed
+
+const ERASE_MODAL := preload("res://scripts/ui/menus/delete_save_modal.gd")
 
 enum CaptureState { IDLE, LISTENING }
 
@@ -103,6 +117,12 @@ var capture_prompt_bar: PromptBar
 var key_buttons: Dictionary = {}
 var pad_buttons: Dictionary = {}
 var caption_labels: Array[Label] = []
+var panel_root: PanelContainer
+var scroll_content: VBoxContainer
+# DELETE SAVEGAME: all null unless enable_profile_erase() was called.
+var erase_button: Button = null
+var erase_modal: Control = null
+var erase_results: Array[StringName] = []
 
 
 func _ready() -> void:
@@ -150,6 +170,8 @@ func present() -> void:
 func close() -> void:
 	if not visible:
 		return
+	if erase_modal != null and erase_modal.call(&"is_open"):
+		erase_modal.call(&"dismiss")
 	_set_capture_idle()
 	GameInput.save_settings()
 	GameAudio.play_sfx(&"ui_back")
@@ -165,6 +187,9 @@ func is_intensity_row_visible() -> bool:
 
 func _input(event: InputEvent) -> void:
 	if not visible:
+		return
+	if erase_modal != null and erase_modal.call(&"is_open"):
+		# The modal is the top layer: it alone handles Back/Escape.
 		return
 	if capture_state == CaptureState.LISTENING:
 		get_viewport().set_input_as_handled()
@@ -406,6 +431,66 @@ func _on_reset() -> void:
 	status_label.text = LocText.translate("All controls were reset to their defaults.")
 
 
+# --------------------------------------------------------- delete savegame --
+
+func enable_profile_erase() -> void:
+	# See DELETE SAVEGAME. Idempotent; the Pause menu's instance never calls it.
+	if erase_button != null:
+		return
+	scroll_content.add_child(HSeparator.new())
+	var note := Label.new()
+	note.name = "DeleteSavegameNote"
+	note.text = LocText.mark("Deletes all local progress on this computer. Settings are kept.")
+	note.add_theme_font_size_override("font_size", 14)
+	note.add_theme_color_override("font_color", MUTED_COLOR)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	note.custom_minimum_size = Vector2(300, 0)
+	scroll_content.add_child(note)
+	erase_button = Button.new()
+	erase_button.name = "DeleteSavegameButton"
+	erase_button.text = LocText.mark("Delete Savegame")
+	erase_button.custom_minimum_size = Vector2(260, 46)
+	erase_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	ERASE_MODAL.apply_danger_style(erase_button)
+	erase_button.pressed.connect(_open_erase_modal)
+	scroll_content.add_child(erase_button)
+	# Added last: drawn above the page and first to receive input.
+	erase_modal = ERASE_MODAL.new()
+	erase_modal.name = "DeleteSaveModal"
+	add_child(erase_modal)
+	erase_modal.connect(&"erase_confirmed", _on_erase_confirmed)
+	erase_modal.connect(&"closed", _on_erase_modal_closed)
+	GameAudio.connect_ui_sounds(self)
+	if visible:
+		_link_focus()
+
+
+func _open_erase_modal() -> void:
+	if erase_modal == null or not visible or capture_state != CaptureState.IDLE or erase_modal.call(&"is_open"):
+		return
+	GameAudio.play_sfx(&"ui_select")
+	MenuFocus.set_branch_focus(panel_root, false)
+	# A refusal already known (read-only profile, run in progress) is shown
+	# directly; the store's own checks run again at the final confirmation.
+	erase_modal.call(&"present", GameProgress.erase_refusal())
+
+
+func _on_erase_confirmed() -> void:
+	var outcome: Dictionary = GameProgress.erase_local_progress()
+	var code: StringName = outcome.get("result", &"failed")
+	erase_results.append(code)
+	erase_modal.call(&"show_result", code)
+
+
+func _on_erase_modal_closed() -> void:
+	MenuFocus.set_branch_focus(panel_root, true)
+	_apply_intensity_visibility(GameInput.settings.rumble_enabled)
+	if visible:
+		_link_focus()
+		_restore_focus(erase_button)
+
+
 func _cycle_option(event: InputEvent, option: OptionButton) -> void:
 	# Left/Right cycles an OptionButton without opening its popup.
 	if not option.has_focus() or option.item_count == 0:
@@ -443,6 +528,7 @@ func _build() -> void:
 	style.set_corner_radius_all(12)
 	panel.add_theme_stylebox_override("panel", style)
 	center.add_child(panel)
+	panel_root = panel
 	var margin := MarginContainer.new()
 	for side in ["margin_left", "margin_right"]:
 		margin.add_theme_constant_override(side, 22)
@@ -467,12 +553,19 @@ func _build() -> void:
 	scroll.follow_focus = true
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(scroll)
+	# The scrolled page: the settings/bindings grid, then (Title only) the
+	# Delete Savegame section appended by enable_profile_erase().
+	scroll_content = VBoxContainer.new()
+	scroll_content.name = "ScrollContent"
+	scroll_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll_content.add_theme_constant_override("separation", 14)
+	scroll.add_child(scroll_content)
 	var grid := GridContainer.new()
 	grid.columns = 3
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grid.add_theme_constant_override("h_separation", 12)
 	grid.add_theme_constant_override("v_separation", 8)
-	scroll.add_child(grid)
+	scroll_content.add_child(grid)
 
 	family_selector = _option_selector("FamilySelector")
 	for family in InputSettings.FAMILIES:
@@ -632,6 +725,9 @@ func get_focus_chain() -> Array[Control]:
 	var candidates: Array = [family_selector, confirm_selector, rumble_selector, intensity_selector]
 	for action: StringName in InputSettings.KEY_REBINDABLE:
 		candidates.append(key_buttons[action])
+	# DELETE SAVEGAME (Title only): the end of the scrolled page.
+	if erase_button != null:
+		candidates.append(erase_button)
 	candidates.append(reset_button)
 	candidates.append(back_button)
 	for item: Variant in candidates:
@@ -641,7 +737,8 @@ func get_focus_chain() -> Array[Control]:
 
 
 func _link_focus() -> void:
-	# Main column: settings, keyboard binding buttons, Reset, Back. The
+	# Main column: settings, keyboard binding buttons, Delete Savegame (Title
+	# only, see DELETE SAVEGAME), Reset, Back. The
 	# controller column has its own up/down chain; Left/Right moves between
 	# the two columns of the same row. Every chain wraps; nothing can focus
 	# the menu behind this overlay. Called again whenever a row appears or
@@ -651,6 +748,11 @@ func _link_focus() -> void:
 		MenuFocus.link_pair(selector, SIDE_LEFT, selector)
 		MenuFocus.link_pair(selector, SIDE_RIGHT, selector)
 	MenuFocus.link_row([reset_button, back_button])
+	var page_end: Control = reset_button
+	if MenuFocus.can_focus(erase_button):
+		page_end = erase_button
+		MenuFocus.link_pair(erase_button, SIDE_LEFT, erase_button)
+		MenuFocus.link_pair(erase_button, SIDE_RIGHT, erase_button)
 	var last_setting: Control = intensity_selector if MenuFocus.can_focus(intensity_selector) else rumble_selector
 	var pad_column: Array = []
 	for action: StringName in InputSettings.PAD_REBINDABLE:
@@ -665,7 +767,7 @@ func _link_focus() -> void:
 		var above: Control = last_setting
 		if index > 0:
 			above = pad_column[index - 1]
-		var below: Control = reset_button
+		var below: Control = page_end
 		if index < pad_column.size() - 1:
 			below = pad_column[index + 1]
 		MenuFocus.link_pair(pad_button, SIDE_TOP, above)

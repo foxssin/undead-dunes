@@ -227,6 +227,78 @@ msgstr "Keine Eingabe empfangen. Belegung unverändert."
 msgid "All controls were reset to their defaults."
 msgstr "Die Steuerung wurde auf die Standardwerte zurückgesetzt."
 
+msgid "Delete Savegame"
+msgstr "Spielstand löschen"
+
+msgid "Deletes all local progress on this computer. Settings are kept."
+msgstr "Löscht den gesamten lokalen Fortschritt auf diesem Computer. Die Einstellungen bleiben erhalten."
+
+msgid "DELETE SAVEGAME?"
+msgstr "SPIELSTAND LÖSCHEN?"
+
+msgid "This permanently deletes the following from this computer:"
+msgstr "Folgendes wird endgültig von diesem Computer gelöscht:"
+
+msgid "All local progress and run records"
+msgstr "Der gesamte lokale Fortschritt und alle Rekorde"
+
+msgid "Unlocked characters and worlds"
+msgstr "Freigeschaltete Charaktere und Welten"
+
+msgid "All Coins and Skill Points"
+msgstr "Alle Münzen und Fertigkeitspunkte"
+
+msgid "Skill trees, shared skills and passive loadouts"
+msgstr "Fertigkeitsbäume, gemeinsame Fertigkeiten und Passiv-Ausrüstungen"
+
+msgid "Earned Ultimates"
+msgstr "Verdiente Ultimates"
+
+msgid "Local achievements and statistics"
+msgstr "Lokale Erfolge und Statistiken"
+
+msgid "Kept: your settings (controls, audio and language). Achievements unlocked on a gaming platform are not affected."
+msgstr "Erhalten bleiben: deine Einstellungen (Steuerung, Audio und Sprache). Auf einer Spieleplattform freigeschaltete Erfolge sind nicht betroffen."
+
+msgid "Continue to deletion"
+msgstr "Weiter zum Löschen"
+
+msgid "ARE YOU SURE?"
+msgstr "BIST DU SICHER?"
+
+msgid "This cannot be undone. Your progress will be deleted permanently and the game starts fresh."
+msgstr "Das kann nicht rückgängig gemacht werden. Dein Fortschritt wird endgültig gelöscht und das Spiel beginnt von vorn."
+
+msgid "Delete permanently"
+msgstr "Endgültig löschen"
+
+msgid "SAVEGAME DELETED"
+msgstr "SPIELSTAND GELÖSCHT"
+
+msgid "SAVEGAME NOT DELETED"
+msgstr "SPIELSTAND NICHT GELÖSCHT"
+
+msgid "Your savegame was deleted. The game now starts fresh."
+msgstr "Dein Spielstand wurde gelöscht. Das Spiel beginnt jetzt von vorn."
+
+msgid "Your savegame was deleted. Some leftover files will be removed the next time the game starts."
+msgstr "Dein Spielstand wurde gelöscht. Einige übrige Dateien werden beim nächsten Spielstart entfernt."
+
+msgid "The savegame can only be deleted from the title screen. Nothing was changed."
+msgstr "Der Spielstand kann nur im Titelbildschirm gelöscht werden. Es wurde nichts geändert."
+
+msgid "This savegame is read-only and cannot be deleted here. Nothing was changed."
+msgstr "Dieser Spielstand ist schreibgeschützt und kann hier nicht gelöscht werden. Es wurde nichts geändert."
+
+msgid "A savegame from a newer game version or another profile was found. It is protected and was not deleted. Nothing was changed."
+msgstr "Ein Spielstand einer neueren Spielversion oder eines anderen Profils wurde gefunden. Er ist geschützt und wurde nicht gelöscht. Es wurde nichts geändert."
+
+msgid "The savegame location could not be verified, so nothing was deleted."
+msgstr "Der Speicherort des Spielstands konnte nicht überprüft werden, daher wurde nichts gelöscht."
+
+msgid "The savegame could not be deleted. Nothing was changed."
+msgstr "Der Spielstand konnte nicht gelöscht werden. Es wurde nichts geändert."
+
 msgid "Active input: controller {name} (prompts: {family})"
 msgstr "Aktive Eingabe: Controller {name} (Symbole: {family})"
 
