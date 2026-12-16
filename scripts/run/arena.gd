@@ -732,6 +732,11 @@ func _ready() -> void:
 	# frozen for the whole run; an unlock earned during the run never equips.
 	ultimate_loadout = GameProgress.resolve_ultimate(player.character.id,
 		RunSession.get_ultimate(RunSession.selected_character))
+	# Debug fixture only (like the start-gate lock bypass, the run is tainted):
+	# a LOCKED request may still equip, but only an Ultimate of THIS character.
+	if debug_hooks != null and ultimate_loadout == &"":
+		ultimate_loadout = StringName(debug_hooks.call(&"fixture_ultimate", player.character.id,
+			RunSession.get_ultimate(RunSession.selected_character)))
 	_compose_controllers()
 	run_state.mutations.modifiers_changed.connect(_sync_mutation_shard_bonus)
 	oasis.set_events_enabled(mode_policy.optional_events)

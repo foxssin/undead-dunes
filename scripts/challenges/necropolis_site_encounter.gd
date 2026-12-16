@@ -193,6 +193,54 @@ func debug_force_ready() -> bool:
 	return timer != null and timer.force_accept()
 
 
+func debug_reveal(side: int = 0) -> String:
+	# ISOLATED DEBUG FIXTURE ONLY (EncounterContext.debug_enabled; ordinary runs
+	# refuse). Reveals the site NOW on the west (-1) or east (+1) loop, or
+	# either (0). Only TIME gates are skipped: the roll, the shared spacing gap,
+	# the boss relief and the boss look-ahead. Another site's spacing claim,
+	# a boss fight, another encounter's activity and placement still refuse.
+	# Returns "" on success, otherwise a developer reason.
+	if context == null or not context.debug_enabled or timer == null:
+		return "debug fixture only"
+	if _closed or not is_in_bound_area():
+		return "not available here (its own area, a live run)"
+	if phase != Phase.DORMANT:
+		return "already %s; use it or let it expire" % String(Phase.keys()[phase]).to_lower()
+	var holder := context.spacing.holder() if context.spacing != null else &""
+	if holder != &"" and holder != site_id:
+		return "the shared event spacing is held by %s; use it or let it expire first" % holder
+	var now := context.elapsed()
+	var block := appearance_block_reason(now)
+	if block in [&"ended", &"boss", &"activity"]:
+		return "blocked (%s): finish the boss or the running activity first" % block
+	_relief_until = -INF
+	if context.spacing != null:
+		context.spacing.debug_skip_gap()
+	if timer.is_consumed():
+		timer.rearm()
+	timer.force_accept()
+	if not _try_reveal(now, side):
+		return "no open loop point on that side now; step 10 m away or pick the other side"
+	return ""
+
+
+func debug_use() -> String:
+	# ISOLATED DEBUG FIXTURE ONLY: walk the player beside the revealed site and
+	# use it through the real handler (the same use blockers apply).
+	if context == null or not context.debug_enabled:
+		return "debug fixture only"
+	if _closed or phase != Phase.REVEALED or not site_point.is_finite():
+		return "reveal the site first"
+	var reason := use_block_reason()
+	if not reason.is_empty():
+		return reason
+	context.player.global_position = Vector3(site_point.x, context.player.global_position.y, site_point.z + 1.5)
+	if not _interact():
+		return "the site refused the use (see the toast)"
+	interactions += 1
+	return ""
+
+
 # --------------------------------------------------------------- blockers --
 
 func appearance_block_reason(now: float) -> StringName:
@@ -241,8 +289,8 @@ func boss_due_within(now: float, seconds: float) -> bool:
 
 # -------------------------------------------------------------- placement --
 
-func _try_reveal(now: float) -> bool:
-	var found: Variant = find_site_point()
+func _try_reveal(now: float, side: int = 0) -> bool:
+	var found: Variant = find_site_point(side)
 	if not (found is Vector3):
 		placement_failures += 1
 		return false
@@ -261,8 +309,9 @@ func _try_reveal(now: float) -> bool:
 	return true
 
 
-func find_site_point() -> Variant:
-	# See PHASES (REVEALED). null = no valid loop point this frame.
+func find_site_point(side: int = 0) -> Variant:
+	# See PHASES (REVEALED). null = no valid loop point this frame. `side`
+	# (debug reveals only): -1 keeps the west loop, +1 the east loop.
 	if not is_instance_valid(context.player):
 		return null
 	var feet := context.player.global_position
@@ -272,6 +321,8 @@ func find_site_point() -> Variant:
 	var near: Array[Vector3] = []
 	var far: Array[Vector3] = []
 	for point in LOOP_POINTS:
+		if side != 0 and signf(point.x) != signf(float(side)):
+			continue
 		if not AreaBounds.is_placeable(bounds, blocked, point, footprint_margin):
 			continue
 		var distance := _flat(point, feet)

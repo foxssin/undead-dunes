@@ -115,6 +115,9 @@ var next_boss: Callable
 var bounds: Rect2 = Rect2()
 var blocked: Array[Rect2] = []
 var enabled := false
+# Set only by an authorized debug fixture's DebugHooks (see debug_summon).
+var debug_enabled := false
+var _debug_side: int = SIDE_NONE
 var timer: EncounterTimer = null
 var rng := RandomNumberGenerator.new()
 
@@ -481,12 +484,50 @@ func debug_force_ready() -> bool:
 	return timer != null and timer.force_accept()
 
 
+func debug_summon(wanted_side: int) -> String:
+	# ISOLATED DEBUG FIXTURE ONLY (debug_enabled is set by the fixture's
+	# DebugHooks; ordinary runs refuse). Starts the real warning NOW from the
+	# chosen side (SIDE_ABOVE / SIDE_BELOW). Skips only time gates: the roll,
+	# the cooldown, the boss relief and the director's spawning switch. A boss
+	# event, other activity, a boss due within the look-ahead (it would cancel
+	# the march), the escape rule, placement and capacity still refuse.
+	if not debug_enabled or not enabled or timer == null or plan == null:
+		return "the procession horde exists only in Necropolis Endless runs"
+	if state != State.IDLE:
+		return "a horde is already %s" % String(State.keys()[state]).to_lower()
+	if wanted_side != SIDE_ABOVE and wanted_side != SIDE_BELOW:
+		return "choose the side above or below the player"
+	var now := _now()
+	_relief_until = -INF
+	var reason := _block(now)
+	if reason != &"":
+		return "blocked (%s): finish the boss or the running activity first" % reason
+	if not has_escape(_feet(), wanted_side):
+		return "no escape room opposite that side here; walk toward the centre"
+	if formation_points(_feet(), wanted_side).size() < int(plan.get(&"min_walkers")):
+		return "not enough open floor on that side here"
+	if free_ordinary_slots() < int(plan.get(&"min_walkers")):
+		return "the live cap is full; clear enemies or raise the limit"
+	_cooldown_until = -INF
+	_tick_resume_at = -INF
+	if timer.is_consumed():
+		timer.rearm()
+	if timer.is_waiting():
+		timer.force_accept()
+	_debug_side = wanted_side
+	_begin_warning(now)
+	_debug_side = SIDE_NONE
+	return "" if state == State.WARNING else "the horde was deferred (capacity or formation)"
+
+
 # -------------------------------------------------------------- formation --
 
 func choose_formation(center: Vector3, wanted: int) -> Dictionary:
 	# {"side", "points"} of a viable side, or {} (see PLACEMENT).
 	var options: Array[Dictionary] = []
 	for candidate_side: int in [SIDE_ABOVE, SIDE_BELOW]:
+		if _debug_side != SIDE_NONE and candidate_side != _debug_side:
+			continue
 		if not has_escape(center, candidate_side):
 			continue
 		var found := formation_points(center, candidate_side)

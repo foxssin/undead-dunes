@@ -178,6 +178,15 @@ var max_enemies: int = DirectorRules.SHIPPED_MAX_LIVE_ENEMIES:
 	set(value):
 		max_enemies = clampi(value, 1, DirectorRules.HARD_MAX_LIVE_ENEMIES)
 var spawning_enabled := true
+# Debug fixture only (set through its DebugHooks, clamped there to
+# DEBUG_RATE_MIN..DEBUG_RATE_MAX): scales the step the budget earns and ticks
+# on. 1.0 (every ordinary run) leaves the step unchanged; the budget's own
+# max_frame_delta hitch guard still applies to the scaled step.
+const DEBUG_RATE_MIN := 0.25
+const DEBUG_RATE_MAX := 3.0
+var debug_rate_scale: float = 1.0:
+	set(value):
+		debug_rate_scale = clampf(value, DEBUG_RATE_MIN, DEBUG_RATE_MAX) if is_finite(value) else 1.0
 
 # Boss-event pressure (see BOSS EVENTS). Set every PLAYING frame
 # by the BossDirector; the defaults mean "no event".
@@ -314,7 +323,8 @@ func advance(delta: float, elapsed: float) -> int:
 	# Reserved slots count as occupied for ordinary arrivals (zero without a
 	# reservation, so the ordinary draw sequence is unchanged).
 	var reserved := reserved_slot_total()
-	var picks := model.advance(delta, elapsed, _enemies.get_child_count() + reserved, live_by_id, cap, income_scale)
+	var budget_step := delta * debug_rate_scale if debug_rate_scale != 1.0 else delta
+	var picks := model.advance(budget_step, elapsed, _enemies.get_child_count() + reserved, live_by_id, cap, income_scale)
 	var spawned := 0
 	for pick in picks:
 		# The per-event cap is enforced here too (spawn_definition only knows

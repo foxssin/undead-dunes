@@ -903,7 +903,7 @@ Test suites and the debug arena hold `GameProgress.begin_debug_lease()`: a tempo
 - Or from the command line: `godot --path . -- --debug-arena`. This is honored only in debug builds and only once per process. The Title screen forwards to the fixture.
 
 **What resets:**
-- *Reset fixture* applies the Fixture fields and rebuilds a fresh arena.
+- *Reset fixture* applies the Fixture fields and rebuilds a fresh arena. Map, mode, start area, character and that character's Ultimate are validated together first. An impossible combination (the Sunken Cistern on the Necropolis, another character's Ultimate) changes nothing, and the status line names the fix.
 - The default seeds are fixed (101, 202 …), so runs are repeatable. Set a seed to 0 to make it random. The combat crit/proc stream is derived from the upgrade seed.
 - Every reset starts with both **Godmode switches** ("no new damage", "no fatal infection") **OFF** and **normal enemy spawning OFF**.
 
@@ -911,17 +911,21 @@ Test suites and the debug arena hold `GameProgress.begin_debug_lease()`: a tempo
 
 | Tab | Use it for |
 |---|---|
-| Fixture | Character, mode, area, seeds, start clock, slow motion (0.1–1.0×), *Clock +10 s / +60 s* |
-| Combat | Godmode, normal spawning, spawn 1–12 enemies off-screen or at the next floor click (including the two specialists), specialists attack at the next legal moment, boss events (start, relocate, defeat), grant XP or the next level, apply a specific upgrade rank |
-| World | Set cures, drop normal/boss/rescue cures, simulate or clear infection, set the countdown and episode counter, oasis and blessings, defeat the current cistern wave, discover/open/travel quicksand, force a failed area load, Insight sites and the optional Thirsting Saint (visit/summon/attack choice/defeat/lose/reset), the Forgotten Shelter (reveal now, visit) |
-| Inspect | Read-only JSON snapshot of the live models (5 Hz) |
+| Fixture | Map (Desert Dunes or Necropolis, locked or not), mode (Endless, Survive 5 Min, Survive 15 Min), start area, character, that character's Ultimate (locked ones too), seeds, start clock, start level, slow motion (0.1–1.0×), *Clock +10 s / +60 s / +300 s*, *Continue clock* |
+| Combat | Godmode, normal spawning, spawn rate (0.25–3×) and live enemy limit (1–240), spawn 1–12 enemies off-screen or at the next floor click (every ordinary enemy file, including the specialists, the Scarab, the Necromancer and the Demi-mutated Reaper), specialists attack at the next legal moment, safe clear of ordinary enemies, boss events by stage (start, relocate, defeat), grant XP or the next level, apply a specific upgrade rank |
+| Bosses | Start a real boss of the current world: Dune Abomination, Gravebound Pursuer, Thirsting Saint (Desert), Gravekeeper, Forgotten King (Necropolis). Bring the boss to 45 % (phase 2 / enrage) or 10 % with a real hit, relocate, defeat (real kill) or remove (lost, no reward) |
+| Hero | Charge, trigger and reset the equipped Ultimate through the run's real controller, refresh dash and attack cooldowns, raise the level (real choices) |
+| World | Desert content: set cures, drop normal/boss/rescue cures, simulate or clear infection, set the countdown and episode counter, oasis and blessings, defeat the current cistern wave, discover/open/travel quicksand, force a failed area load, Insight sites and the optional Thirsting Saint (visit/summon/attack choice/defeat/lose/reset), the Forgotten Shelter (reveal now, visit), start a Runner ring now, step the clock to the next timed event |
+| Necropolis | Reveal the Cursed Sarcophagus, Soul Altar or Catacombs stairs on the west or east loop and use them; finish the Catacombs trial (real clear and return); summon the procession horde from above or below; reveal a royal tomb (west, east, central), open it, or start a quick Forgotten King fight; step the clock to the next Death March |
+| Inspect | Read-only JSON snapshot of the live models (5 Hz); `live` lists enemies and cap, reservations, summons, spacing, timeline, Ultimate and ability state |
 
 **Things to know:**
 - Commands go through the real game systems. *Grant XP* is a direct debug grant (not a Mutation Shard) and opens the real upgrade modal, and all caps still apply. Spawned enemies that you kill drop real shards. Most commands need active play and are refused while a menu is open.
 - Hovering the panel/top bar blocks firing and dashing. A focused panel control also blocks movement, so typing or keyboard navigation does not move the character. Click the game world to release GUI focus.
-- Clock jumps advance **only the run clocks**, in 0.1 s steps. They are not a full physics simulation, and they stop at boss warnings, menus and results.
-- Leaving the fixture restores the previous mode/character, time scale and audio levels. Audio, language and input settings are never saved while the fixture runs. Input and language changes made inside the fixture are reverted on exit, through the leases of `GameInput` and `GameLocale`. Inspect also shows the input device state and the locale.
-- Fixture runs never count for meta progression: every fixture run is tainted (no statistics, achievements, unlocks or platform requests), and the fixture additionally holds a `GameProgress` lease, so the real profile is untouched. A locked character chosen in the fixture is allowed there (debug bypass) for the same reason.
+- Clock jumps advance **only the run clocks**, in 0.1 s steps (up to 20 s of run time per rendered frame). They are not a full physics simulation. They stop at mandatory events (boss warnings and fights, menus, travel, results); resolve the event, then press *Continue clock*.
+- World shortcuts skip only time gates (rolls, the shared 45 s event spacing gap, boss relief and look-ahead). One Necropolis site owns the event spacing at a time: use it or let it expire before revealing another. Content that the current map or mode does not host is refused with the fix ("choose that map and Reset").
+- Leaving the fixture restores the previous mode, character, starting map, Ultimate choices, time scale and audio levels. Audio, language and input settings are never saved while the fixture runs. Input and language changes made inside the fixture are reverted on exit, through the leases of `GameInput` and `GameLocale`. Inspect also shows the input device state and the locale.
+- Fixture runs never count for meta progression: every fixture run is tainted (no statistics, achievements, unlocks or platform requests), and the fixture additionally holds a `GameProgress` lease, so the real profile is untouched. A locked character, starting map or Ultimate chosen in the fixture is allowed there (debug bypass) for the same reason; the fixture never falls back to another world.
 - Mouse-only blocks (the panel and the top bar) do not block stick aim.
 - Release builds never construct it: the code checks `OS.is_debug_build()` at runtime. The committed Windows preset also excludes `scenes/debug/*` and `scripts/debug/*` (see [Windows export](#windows-export)).
 

@@ -1,5 +1,13 @@
 # Tests
 
+## Debug Arena
+
+| Suite | Command | Declared section minima |
+|---|---|---|
+| `tests/regression/debug_arena_plus.gd` | `--headless --path . --audio-driver Dummy --script res://tests/regression/debug_arena_plus.gd` | `DEBUG ARENA PLUS checks=N failures=M sections=12/12`: guard 6, refusals 11, layout 30, heroes 48, input 6, sites 10, catacombs 6, king 9, bosses 12, clock 6, restore 6, production 8 (+1 teardown SHA-256 check) |
+
+The real fixture scene (`scenes/debug/debug_arena.tscn`) through `apply_selection`, `run_command`, its panel controls (OptionButtons, Reset fixture, Tools) and the real Pause menu. Its own clean lease keeps the Necropolis locked, so the guard proves that the fixture still starts it and never falls back to the Desert. The suite also covers: refusals with the fix; both maps x three modes x three characters x their Ultimates (charge, real activation, busy/not-ready refusals, reset, ability refresh); single-site spacing ownership with west/east reveals; the horde from a chosen side; controller-owned Necromancer spawns; the Catacombs descent, trial skip and real return; a chosen royal tomb, the quick King fight, enrage and kill; the Gravekeeper's enrage and loss; the Desert Pursuer; spawn rate/limit bounds; a clock jump stopped by the boss and continued; the Death March by clock; session restore on exit. Production: a normal earned arena has no hooks, every debug entry point refuses, and a locked Ultimate request stays NONE. Reimport first so `debug_fixture_options.gd.uid` and the suite's `.gd.uid` are registered.
+
 ## Necropolis (second starting world)
 
 Design: [`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md#necropolis). Reimport first (`--import`) so the new `.gd.uid` sidecars (`scripts/areas/necropolis_area.gd`, `tests/support/unready_world_fixture.gd` and the three suites) are registered for `regression/resource_paths.gd`. Same lease / SHA-256 / section / exit-code conventions as the suites below.

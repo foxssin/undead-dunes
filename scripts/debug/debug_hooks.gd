@@ -13,8 +13,21 @@ extends RefCounted
 # changed in a paused modal, but cannot resurrect a finished run. Return text
 # is displayed in the overlay instead of printing errors for rejected inputs.
 # This file, its scene and the fixture are excluded from exports.
+#
+# World content commands check DebugFixtureOptions first, so a boss, site or
+# event the current map/mode does not host is refused with the fix ("choose
+# that map and Reset"). Necropolis sites, the royal tombs, the procession
+# horde and the Desert Runner ring use the encounters' own debug_* entry
+# points: they skip only TIME gates (rolls, the shared 45 s spacing gap, boss
+# relief/look-ahead, cooldowns) and keep the single-site spacing owner, boss
+# and activity blockers, placement, capacity and the real use/fight paths.
+# Ultimate commands drive the run's UltimateController (charge, real
+# activation gate, cancel). fixture_ultimate() lets a fixture equip a locked
+# Ultimate of the spawned character only (the run is tainted anyway).
 # ---------------------------------------------------------------------------
 
+const Options := preload("res://scripts/debug/debug_fixture_options.gd")
+const UltimateCatalog := preload("res://scripts/ultimates/ultimate_catalog.gd")
 const EXPIRY_FLOOR := 0.05
 # Godmode "no fatal expiry": the HP a guarded lethal hit leaves (player health).
 const HP_FLOOR := 1.0
@@ -91,6 +104,17 @@ func reject(reason: String) -> String:
 	return "Refused: " + reason
 
 
+func fixture_ultimate(character_id: StringName, requested: Variant) -> StringName:
+	# Arena run start, fixture only: the session's request when it is an
+	# Ultimate of THIS character (locked or not); everything else is NONE.
+	if arena() == null or not (requested is StringName or requested is String):
+		return UltimateCatalog.NONE
+	var wanted := StringName(requested)
+	if UltimateCatalog.has(wanted) and UltimateCatalog.character_of(wanted) == character_id:
+		return wanted
+	return UltimateCatalog.NONE
+
+
 func execute(command: StringName, value: Variant = null) -> String:
 	var a := arena()
 	if a == null:
@@ -114,7 +138,8 @@ func execute(command: StringName, value: Variant = null) -> String:
 		return reject("requires active play; close the modal or Reset")
 	var state: RunState = a.run_state
 	var player: Node3D = a.player
-	if command in [&"xp", &"boss", &"cures", &"episode", &"remaining", &"blessing", &"insight"]:
+	if command in [&"xp", &"boss", &"cures", &"episode", &"remaining", &"blessing", &"insight", &"boss_health",
+			&"spawn_rate", &"enemy_cap", &"level_to", &"horde", &"king_reveal"]:
 		if not (value is int or value is float) or not is_finite(float(value)):
 			return reject("finite numeric value required")
 	match command:
@@ -332,10 +357,293 @@ func execute(command: StringName, value: Variant = null) -> String:
 			if visited == null or not visited.debug_visit():
 				return reject("reveal the shelter first; it must be unclaimed and unblocked")
 		_:
-			return reject("unknown command")
+			# Newer commands answer "OK: ..." or the refusal reason.
+			var result := _world_command(a, command, value)
+			if not result.begins_with("OK"):
+				return reject(result)
+			if int(a.flow_state) == FLOW_PLAYING:
+				a.refresh_hud()
+			return result
 	if int(a.flow_state) == FLOW_PLAYING:
 		a.refresh_hud()
 	return "OK: " + String(command)
+
+
+func _world_command(a: Node3D, command: StringName, value: Variant) -> String:
+	# Bosses, Necropolis/Desert events, spawn tuning, levels and the Ultimate.
+	# PLAYING is already checked; returns "OK: ..." or the refusal reason.
+	var state: RunState = a.run_state
+	var bosses: Node = a.bosses
+	var map_id: StringName = a.map.id if a.map != null else &""
+	var mode := 1 if bool(a.is_survival) else Options.ENDLESS
+	if a.timed_events != null and is_equal_approx(float(a.survival_duration), 900.0):
+		mode = 2
+	match command:
+		&"boss_select":
+			var boss_id := StringName(value)
+			var problem := Options.boss_problem(boss_id, map_id, mode)
+			if not problem.is_empty():
+				return problem
+			if bool(bosses.is_event_active()) or bool(bosses.is_boss_alive()):
+				return "a boss fight is already running: defeat or remove it first"
+			var role: StringName = Options.boss_entry(boss_id).role
+			if role == &"hunter":
+				var schedule: BossSchedule = bosses.schedule
+				if not schedule.is_hunter_waiting():
+					return "the Pursuer is not owed any more in this run; Reset to retest"
+				schedule.hunter_due_time = minf(schedule.hunter_due_time, a.elapsed_time)
+				schedule.hunter_retry_at = minf(schedule.hunter_retry_at, a.elapsed_time)
+				schedule.finale_relief_until = minf(schedule.finale_relief_until, a.elapsed_time)
+				bosses.advance(0.0, a.elapsed_time)
+				return "OK: the Pursuer's warning began" if bool(bosses.is_hunter_event_active()) \
+					else "the Pursuer waits for the surface and a free arena"
+			var nested := ""
+			if role == &"regular":
+				nested = execute(&"boss", int((bosses.schedule as BossSchedule).stage) + 1)
+			elif boss_id == &"thirsting_saint":
+				if state.insight.get_rank() < InsightState.MAX_RANK:
+					execute(&"insight", InsightState.MAX_RANK)
+				nested = execute(&"saint_summon")
+			else:
+				nested = execute(&"king_fight")
+			return nested.replace("Refused: ", "") if nested.begins_with("Refused") else "OK: %s started" % boss_id
+		&"boss_health":
+			# A real hit down to the fraction; phase 2 / enrage follow on the
+			# boss's own next step (their thresholds are about one half).
+			var boss: Node3D = bosses.get_boss()
+			if not is_instance_valid(boss) or not boss.can_take_damage():
+				return "no vulnerable boss; wait for it to emerge"
+			var target := float(boss.get("max_health")) * clampf(float(value), 0.05, 0.95)
+			var health := float(boss.get("health"))
+			if health <= target:
+				return "the boss is already at or below that health"
+			boss.take_hit(health - target)
+			return "OK: boss health now %d%% (real hit)" % roundi(100.0 * float(boss.call("get_health_fraction")))
+		&"boss_remove":
+			# Lost-actor path for any boss: removed WITHOUT a kill or reward.
+			var lost: Node3D = bosses.get_boss()
+			if not is_instance_valid(lost):
+				return "no live boss"
+			lost.get_parent().remove_child(lost)
+			lost.queue_free()
+			return "OK: boss removed without a kill (the director records it as lost)"
+		&"clear_enemies":
+			if bool(bosses.is_event_active()) or bool(bosses.is_boss_alive()):
+				return "a boss fight runs: Defeat or Remove the boss first (a clear would orphan it)"
+			if a.ultimates.is_busy():
+				return "an Ultimate effect is running; wait or Reset Ultimate"
+			if a.director.reserved_slot_total() > 0 or a.director.is_arrival_held():
+				return "a scripted wave holds reservations (horde, march, ring, trial); let it finish"
+			for encounter in a.encounters:
+				if not encounter.activity_block_reason().is_empty():
+					return "%s is running; finish it first" % encounter.name
+			var removed: Vector2i = a.combat.clear_transient_actors(a.director.get_marked_carrier())
+			return "OK: removed %d enemies and %d bullets without kills" % [removed.x, removed.y]
+		&"spawn_rate":
+			a.director.debug_rate_scale = float(value)
+			return "OK: spawn rate x%.2f (bounds %.2f..%.2f)" % [a.director.debug_rate_scale,
+				SpawnDirector.DEBUG_RATE_MIN, SpawnDirector.DEBUG_RATE_MAX]
+		&"enemy_cap":
+			a.director.max_enemies = clampi(int(value), 1, DirectorRules.SHIPPED_MAX_LIVE_ENEMIES)
+			return "OK: live enemy limit %d (1..%d; an area change restores its own cap)" \
+				% [a.director.max_enemies, DirectorRules.SHIPPED_MAX_LIVE_ENEMIES]
+		&"level_to":
+			var target_level := clampi(int(value), 1, Options.MAX_START_LEVEL)
+			var granted := 0
+			while state.level < target_level and granted < Options.MAX_START_LEVEL:
+				if state.grant_bonus_level() <= 0:
+					break
+				granted += 1
+			if granted == 0:
+				return "already at level %d or above" % target_level
+			a.check_level_up()
+			return "OK: %d real level-up choices queued (pick them in the open menu)" % granted
+		&"horde":
+			var horde: Node = a.horde
+			if horde == null:
+				return _where(a, "The procession horde", Options.NECROPOLIS, true)
+			horde.set("debug_enabled", true)
+			var horde_refusal := String(horde.call("debug_summon", -1 if int(value) < 0 else 1))
+			return horde_refusal if not horde_refusal.is_empty() else "OK: horde warning from %s" \
+				% ("above" if int(value) < 0 else "below")
+		&"site_reveal", &"site_use", &"catacombs_finish":
+			var options: Dictionary = value if value is Dictionary else {"site": value if value != null else &"catacombs"}
+			var site_id := StringName(options.get("site", &""))
+			if Options.site_label(site_id).is_empty():
+				return "unknown Necropolis site"
+			var site := _site(a, site_id)
+			if site == null:
+				return _where(a, Options.site_label(site_id), Options.NECROPOLIS, true)
+			if command == &"catacombs_finish":
+				return "OK: trial clock skipped; the real clear and return follow" if bool(site.call("debug_finish_trial")) \
+					else "only during the ACTIVE trial below (reveal and enter the stairs, wait for the intro)"
+			var site_refusal := String(site.call("debug_reveal", int(options.get("side", 0)))) \
+				if command == &"site_reveal" else String(site.call("debug_use"))
+			return site_refusal if not site_refusal.is_empty() else "OK: %s %s" \
+				% [Options.site_label(site_id), "revealed" if command == &"site_reveal" else "used"]
+		&"king_reveal", &"king_use", &"king_fight":
+			var king := _with_method(a, &"debug_quick_fight")
+			if king == null:
+				return _where(a, "The Forgotten King quest", Options.NECROPOLIS, true)
+			if state.insight.get_rank() < 1:
+				state.insight.set_rank(1)
+			var king_refusal := ""
+			if command == &"king_reveal":
+				king_refusal = String(king.call("debug_reveal", clampi(int(value), -1, 2)))
+			elif command == &"king_use":
+				king_refusal = String(king.call("debug_use"))
+			else:
+				king_refusal = String(king.call("debug_quick_fight"))
+			return king_refusal if not king_refusal.is_empty() else "OK: " + String(command)
+		&"ring_start":
+			# The Desert's authored encounter nodes stay in a.encounters on other
+			# worlds and modes, so the world/mode is checked BEFORE the lookup.
+			# Area permission (e.g. the Cistern) stays the ring's own refusal.
+			if map_id != Options.DESERT or mode != Options.ENDLESS:
+				return _where(a, "The Runner ring", Options.DESERT, true)
+			var ring := _with_method(a, &"debug_start_now")
+			if ring == null:
+				return _where(a, "The Runner ring", Options.DESERT, true)
+			var ring_refusal := String(ring.call("debug_start_now"))
+			return ring_refusal if not ring_refusal.is_empty() else "OK: Runner ring planning"
+		&"ultimate_charge", &"ultimate_trigger", &"ultimate_reset":
+			return _ultimate_command(a.ultimates, command)
+		&"skills_refresh":
+			# Cooldowns of the regular abilities (dash, attack) end now.
+			var player: Node3D = a.player
+			player.set("dash_cooldown_remaining", 0.0)
+			player.set("shot_cooldown", 0.0)
+			return "OK: dash and attack cooldowns reset"
+	return "unknown command"
+
+
+func _ultimate_command(ultimate: UltimateController, command: StringName) -> String:
+	if not ultimate.is_equipped():
+		return "no Ultimate equipped: pick one for this character in Fixture and Reset"
+	if command == &"ultimate_reset":
+		# Ends a running effect (no hits, nothing granted) and empties the charge.
+		if ultimate.is_busy():
+			ultimate.effect.cancel(ultimate.context)
+		ultimate.charge.ready = false
+		ultimate.charge.time_progress = 0.0
+		ultimate.charge.kill_progress = 0.0
+		ultimate.changed.emit()
+		return "OK: Ultimate reset (effect ended, charge empty)"
+	if ultimate.closed:
+		return "the run's Ultimate is closed (secured finale or result)"
+	if command == &"ultimate_charge":
+		if ultimate.is_busy():
+			return "the effect is running; wait or Reset Ultimate"
+		if ultimate.charge.is_ready():
+			return "already charged"
+		ultimate.charge.add_active_time(UltimateCatalog.CHARGE_SECONDS)
+		ultimate.changed.emit()
+		return "OK: %s charged" % UltimateCatalog.display_name(ultimate.loadout)
+	var block := String(ultimate.activation_block_reason())
+	if not ultimate.request_activation():
+		return "activation refused (%s)" % (block if not block.is_empty() else "the effect refused it now")
+	return "OK: %s activated" % UltimateCatalog.display_name(ultimate.loadout)
+
+
+func _where(a: Node3D, what: String, map_id: StringName, endless_only: bool) -> String:
+	# The actionable refusal for content this map/mode does not host.
+	var here: StringName = a.map.id if a.map != null else &""
+	if here != map_id:
+		return "%s exists only on %s: choose that map and Reset" % [what, Options.map_label(map_id)]
+	if endless_only and bool(a.is_survival):
+		return "%s is bound in Endless only: choose Endless and Reset" % what
+	return "%s is not available in this run" % what
+
+
+func _site(a: Node3D, site_id: StringName) -> Node:
+	for encounter in a.encounters:
+		if encounter.get("site_id") == site_id and encounter.has_method(&"debug_reveal"):
+			return encounter
+	return null
+
+
+func _with_method(a: Node3D, method: StringName) -> Node:
+	for encounter in a.encounters:
+		if encounter.has_method(method):
+			return encounter
+	return null
+
+
+func next_timed_event(death_march_only: bool = false) -> Dictionary:
+	# The next PENDING timeline entry ahead of the clock: {"id", "time"} or
+	# {"error"}. The Debug Arena steps the real clock to it.
+	var a := arena()
+	if a == null:
+		return {"error": "fixture no longer exists"}
+	if a.timed_events == null:
+		return {"error": "timed events exist only in Survive 5 Min / Survive 15 Min: choose that mode and Reset"}
+	var model: TimedEventModel = a.timed_events.model
+	for event: Dictionary in model.events:
+		if int(event.phase) != TimedEventModel.Phase.PENDING or float(event.time) < a.elapsed_time:
+			continue
+		if death_march_only and int(event.kind) != TimedEventEntry.Kind.DEATH_MARCH:
+			continue
+		return {"id": event.id, "time": float(event.time)}
+	if death_march_only:
+		return {"error": "no Death March ahead: it exists in the Necropolis Survive timelines only"}
+	return {"error": "no timed event left ahead of the clock"}
+
+
+func live_line() -> String:
+	# One compact diagnostics line for the panel (5 Hz).
+	var a := arena()
+	if a == null:
+		return ""
+	var director: SpawnDirector = a.director
+	var bosses: Node = a.bosses
+	var next_boss := float(bosses.next_boss_time(a.elapsed_time))
+	var spacing: EncounterSpacing = a.encounter_context.spacing if a.encounter_context != null else null
+	return "t %s | enemies %d/%d | reserved %d | rate x%.2f\nboss %s stage %d next %s | spacing %s | Ult %s" % [
+		RunSession.format_time(int(a.elapsed_time)), director.live_enemy_count(), director.get_ordinary_cap(),
+		director.reserved_slot_total(), director.debug_rate_scale,
+		["idle", "warning", "active"][clampi(int(bosses.phase), 0, 2)], int(bosses.current_stage),
+		RunSession.format_time(int(next_boss)) if is_finite(next_boss) else "-",
+		String(spacing.holder()) if spacing != null and spacing.holder() != &"" else "free",
+		_ultimate_line(a.ultimates)]
+
+
+func _ultimate_line(ultimate: UltimateController) -> String:
+	if ultimate == null or not ultimate.is_equipped():
+		return "none"
+	if ultimate.is_busy():
+		return "%s ACTIVE" % UltimateCatalog.display_name(ultimate.loadout)
+	return "%s %d%%%s" % [UltimateCatalog.display_name(ultimate.loadout), roundi(100.0 * ultimate.charge.ratio()),
+		" READY" if ultimate.charge.is_ready() else ""]
+
+
+func _live_snapshot(a: Node3D) -> Dictionary:
+	# Current enemies/cap, reservations, world summons, spacing and timers.
+	var director: SpawnDirector = a.director
+	var player: Node3D = a.player
+	return {
+		"map": a.map.id if a.map != null else &"", "survival": a.is_survival,
+		"enemies": director.live_enemy_count(), "ordinary_cap": director.get_ordinary_cap(),
+		"max_enemies": director.max_enemies, "reserved": director.reserved_slot_total(),
+		"arrival_held": director.is_arrival_held(), "rate_scale": director.debug_rate_scale,
+		"spawning": director.spawning_enabled,
+		"next_boss": bosses_next(a), "boss_stage": a.bosses.current_stage,
+		"hunter": a.bosses.get_hunter_snapshot(),
+		"spacing": a.encounter_context.spacing.snapshot() if a.encounter_context != null else {},
+		"necromancers": a.necromancers.snapshot() if a.necromancers != null else {},
+		"demi_reapers": a.demi_reapers.snapshot() if a.demi_reapers != null else {},
+		"horde": a.horde.snapshot() if a.horde != null else {},
+		"timed": a.timed_events.snapshot() if a.timed_events != null else {},
+		"ultimate": a.ultimates.snapshot(), "ultimate_hud": a.ultimates.hud_state(),
+		"skills": {"dash_cooldown": player.get("dash_cooldown_remaining"), "attack_cooldown": player.get("shot_cooldown"),
+			"steady_ready": player.get("steady_ready"), "harvest_ready": player.get("harvest_ready"),
+			"soul_buff": player.get("soul_buff_remaining"), "backpedal": player.get("backpedal_remaining"),
+			"passives": a.passives.snapshot() if a.passives != null else {}},
+	}
+
+
+func bosses_next(a: Node3D) -> float:
+	var next_at := float(a.bosses.next_boss_time(a.elapsed_time))
+	return next_at if is_finite(next_at) else -1.0
 
 
 func _spawn(a: Node3D, options: Dictionary) -> String:
@@ -359,12 +667,35 @@ func _spawn(a: Node3D, options: Dictionary) -> String:
 	if point is Vector3:
 		if not point.is_finite() or not AreaBounds.contains(a.areas.get_bounds(), point, 1.5):
 			return reject("cursor outside the active area's floor")
+	# A Necromancer / Demi-mutated Reaper of a world that runs its controller
+	# arrives through that controller (raises, room binding, its own caps);
+	# elsewhere only the body exists, which the reply says.
+	var owner := _controller_for(a, definition as EnemyDefinition)
 	for index in range(count):
-		# Debug spawns carry the DEBUG reward provenance from spawn on.
-		var spawned: Node3D = a.director.spawn_definition(definition, {"provenance": &"debug"}, point)
+		var spawned: Node3D = null
+		if owner.is_empty():
+			# Debug spawns carry the DEBUG reward provenance from spawn on.
+			spawned = a.director.spawn_definition(definition, {"provenance": &"debug"}, point)
+		else:
+			spawned = (owner[0] as Node).call(owner[1], a.elapsed_time, point)
 		if spawned != null:
 			made += 1
-	return "Spawned %d / %d (live cap and placement rules apply)" % [made, count]
+	var note := ""
+	if not owner.is_empty():
+		note = "; through the world controller (its caps apply)"
+	elif Options.CONTROLLED_ENEMIES.has((definition as EnemyDefinition).id):
+		note = "; body only: this map has no controller for it (use the Necropolis)"
+	return "Spawned %d / %d (live cap and placement rules apply%s)" % [made, count, note]
+
+
+func _controller_for(a: Node3D, definition: EnemyDefinition) -> Array:
+	# [controller, spawn method] of the run controller that owns `definition`.
+	for entry: Array in [[a.necromancers, &"caster", &"spawn_caster"], [a.demi_reapers, &"reaper", &"spawn_reaper"]]:
+		var controller: Node = entry[0]
+		if controller != null and bool(controller.call(&"is_configured")) and controller.get("plan") != null \
+				and (controller.get("plan") as Resource).get(entry[1]) == definition:
+			return [controller, entry[2]]
+	return []
 
 
 func _advance_quest(a: Node3D, target: StringName) -> String:
@@ -428,6 +759,9 @@ func snapshot() -> Dictionary:
 	var state: RunState = a.run_state
 	var encounters: Dictionary = a.get_encounter_snapshots()
 	return {
+		# Map/mode, live counts, reservations, summons, spacing, timeline,
+		# Ultimate and ability state first (see _live_snapshot).
+		"live": _live_snapshot(a),
 		"area": a.get_area_id(), "flow": a.flow_state,
 		"time": a.elapsed_time, "scale": Engine.time_scale,
 		"level": state.level, "xp": state.xp,

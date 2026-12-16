@@ -261,6 +261,26 @@ func is_eligible_area() -> bool:
 	return map != null and map.id == map_id
 
 
+func debug_start_now() -> String:
+	# ISOLATED DEBUG FIXTURE ONLY (EncounterContext.debug_enabled; ordinary runs
+	# refuse): skip the roll and plan a ring now. Every PERMISSION rule, the
+	# all-or-nothing reservation and the real planning/warning still apply.
+	if context == null or not context.debug_enabled or schedule == null:
+		return "debug fixture only"
+	if _closed or not is_eligible_area():
+		return "only on the Desert surface of a live run"
+	if phase != Phase.IDLE:
+		return "a Runner ring is already running"
+	var reason := permission_reason()
+	if reason == &"spawning_disabled":
+		return "enable Normal enemy spawning first (the ring is part of the ordinary schedule)"
+	if not reason.is_empty():
+		return "blocked (%s)" % reason
+	retry_wait = 0.0
+	_begin_planning()
+	return "" if phase != Phase.IDLE else "no room for a ring now (live cap)"
+
+
 func is_event_running() -> bool:
 	return phase == Phase.WARNING or phase == Phase.SPAWNING or phase == Phase.ACTIVE
 

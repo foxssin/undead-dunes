@@ -252,6 +252,102 @@ func debug_force_ready() -> bool:
 	return quest.force_accept()
 
 
+# DEBUG SHORTCUTS (isolated debug fixture only, EncounterContext.debug_enabled;
+# ordinary runs refuse). They skip only TIME gates: the roll, the quest's
+# minimum spacing, the shared spacing gap, the boss relief and look-ahead.
+# Another site's spacing claim, a boss fight, other activity, a marked elite,
+# placement and the real open / awaken / fight paths still apply. Each returns
+# "" on success, otherwise a developer reason.
+
+func debug_reveal(place: int = RoyalTombQuest.NONE) -> String:
+	# Reveal the next royal site now: a chosen unopened tomb (0 west loop,
+	# 1 east loop, 2 central yard; NONE = the quest's own order) or, after the
+	# third tomb, the King's seal.
+	if context == null or not context.debug_enabled or quest == null:
+		return "debug fixture only"
+	if _closed or not is_in_bound_area():
+		return "not available here (the Necropolis home area of a live run)"
+	if quest.stage != RoyalTombQuest.Stage.SEEKING and quest.stage != RoyalTombQuest.Stage.THRONE:
+		return "the King's fight is running or done; Reset to retest"
+	if quest.revealed != RoyalTombQuest.NONE:
+		return "%s is already revealed; use it or let it fade" % place_name()
+	if insight_rank() < RoyalTombQuest.REQUIRED_RANK:
+		return "needs Insight %d" % RoyalTombQuest.REQUIRED_RANK
+	var holder := context.spacing.holder() if context.spacing != null else &""
+	if holder != &"" and holder != OWNER:
+		return "the shared event spacing is held by %s; use it or let it expire first" % holder
+	var now := context.elapsed()
+	var block := appearance_block_reason(now)
+	if block in [&"ended", &"boss", &"activity", &"elite"]:
+		return "blocked (%s): finish the boss, the running activity or the marked elite first" % block
+	var forced := {}
+	if quest.stage == RoyalTombQuest.Stage.THRONE:
+		var seal: Variant = _valid_point(throne_point, THRONE_SPOTS)
+		if seal is Vector3:
+			forced = {"index": THRONE_INDEX, "point": seal}
+	elif place != RoyalTombQuest.NONE:
+		if place < 0 or place >= RoyalTombQuest.TOMB_COUNT or quest.is_opened(place):
+			return "that tomb is unknown or already open; pick another place"
+		var spots: Array[Vector3] = []
+		for spot: Vector3 in TOMB_SPOTS[place]:
+			spots.append(spot)
+		var point: Variant = _valid_point(tomb_points[place], spots)
+		if point is Vector3:
+			forced = {"index": place, "point": point}
+	else:
+		forced = find_reveal()
+	if forced.is_empty():
+		return "no open spot there now; step 9 m away from that place and retry"
+	_relief_until = -INF
+	if context.spacing != null:
+		context.spacing.debug_skip_gap()
+	if quest.timer == null:
+		quest.tick(now, 0.0, insight_rank(), true)
+	if not quest.is_pending() and not quest.force_accept():
+		return "the quest could not accept a sighting now"
+	if not _try_reveal(now, forced):
+		return "the reveal was refused (spacing or quest state)"
+	return ""
+
+
+func debug_use() -> String:
+	# Walk the player beside the revealed site and use it through the real
+	# handlers: break a tomb's seal, or press twice at the King's seal.
+	if context == null or not context.debug_enabled or quest == null:
+		return "debug fixture only"
+	var point := current_point()
+	if _closed or not point.is_finite():
+		return "reveal a royal tomb or the King's seal first"
+	var reason := use_block_reason()
+	if not reason.is_empty():
+		return reason
+	context.player.global_position = Vector3(point.x, context.player.global_position.y, point.z + 1.5)
+	var now := context.elapsed()
+	if quest.revealed == THRONE_INDEX:
+		if confirm_left <= 0.0:
+			_awaken(now, true)
+		return "" if _awaken(now, true) else "the awakening was refused (see the toast)"
+	return "" if _open_tomb(quest.revealed, now) else "the tomb refused the use"
+
+
+func debug_quick_fight() -> String:
+	# Every remaining tomb, then the seal: the real King fight without the
+	# long quest wait.
+	for _step in range(RoyalTombQuest.TOMB_COUNT + 2):
+		if quest == null or quest.stage == RoyalTombQuest.Stage.FIGHT:
+			break
+		if quest.stage == RoyalTombQuest.Stage.DONE:
+			return "the King was already defeated this run; Reset to retest"
+		if quest.revealed == RoyalTombQuest.NONE:
+			var refused := debug_reveal()
+			if not refused.is_empty():
+				return refused
+		var used := debug_use()
+		if not used.is_empty():
+			return used
+	return "" if quest != null and quest.stage == RoyalTombQuest.Stage.FIGHT else "the quest did not reach the fight"
+
+
 # --------------------------------------------------------------- blockers --
 
 func appearance_block_reason(now: float) -> StringName:
@@ -291,9 +387,10 @@ func use_block_reason() -> String:
 	return ""
 
 
-func _awaken_block_reason(now: float) -> String:
+func _awaken_block_reason(now: float, skip_lookahead: bool = false) -> String:
 	# The awakening needs a boss-free stretch ahead and the director's leave.
-	if boss_due_within(now, boss_lookahead_seconds):
+	# Only the isolated debug fixture skips the look-ahead (a time gate).
+	if not skip_lookahead and boss_due_within(now, boss_lookahead_seconds):
 		return LocText.mark("A boss is coming. The King can wait.")
 	if context.bosses != null and context.bosses.has_method(&"optional_block_reason"):
 		return String(context.bosses.call(&"optional_block_reason", now))
@@ -331,8 +428,9 @@ func _elite_active() -> bool:
 
 # -------------------------------------------------------------- placement --
 
-func _try_reveal(now: float) -> bool:
-	var choice := find_reveal()
+func _try_reveal(now: float, forced: Dictionary = {}) -> bool:
+	# `forced` ({"index", "point"}, debug fixture only) replaces the search.
+	var choice := forced if not forced.is_empty() else find_reveal()
 	if choice.is_empty():
 		placement_failures += 1
 		return false
@@ -514,7 +612,7 @@ func _open_tomb(index: int, now: float) -> bool:
 	return true
 
 
-func _awaken(now: float) -> bool:
+func _awaken(now: float, skip_lookahead: bool = false) -> bool:
 	# Deliberate: the first press only arms the awakening.
 	if confirm_left <= 0.0:
 		confirm_left = confirm_window_seconds
@@ -522,7 +620,7 @@ func _awaken(now: float) -> bool:
 		context.hud.show_toast(LocText.msg("Press again to awaken the Forgotten King."))
 		return true
 	confirm_left = 0.0
-	var reason := _awaken_block_reason(now)
+	var reason := _awaken_block_reason(now, skip_lookahead)
 	if not reason.is_empty():
 		interactions_refused += 1
 		context.hud.show_toast(LocText.msg(reason))

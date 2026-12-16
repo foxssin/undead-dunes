@@ -73,6 +73,16 @@ func release(owner: StringName, now: float) -> bool:
 	return true
 
 
+func debug_skip_gap() -> bool:
+	# Isolated debug fixtures only (callers check EncounterContext.debug_enabled):
+	# the waiting gap after the last release ends now. The single holder is
+	# never taken over: with a holder this changes nothing and returns false.
+	if _holder != &"":
+		return false
+	_free_at = -INF
+	return true
+
+
 func snapshot() -> Dictionary:
 	return {"holder": _holder, "free_at": _free_at, "gap": gap_seconds, "claims": claims, "releases": releases,
 		"refusals": refusals}
