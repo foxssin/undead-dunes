@@ -1,0 +1,321 @@
+[gd_scene format=3]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/amethyst.tres" id="Amethyst"]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/basalt.tres" id="Basalt"]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/copper.tres" id="Copper"]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/gold.tres" id="Gold"]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/moss.tres" id="Moss"]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/obsidian.tres" id="Obsidian"]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/regalia.tres" id="Regalia"]
+
+[sub_resource type="CylinderMesh" id="m1"]
+material = ExtResource("Regalia")
+top_radius = 0.67
+bottom_radius = 1.025
+height = 2.62
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="m2"]
+material = ExtResource("Obsidian")
+top_radius = 0.83
+bottom_radius = 0.86
+height = 0.81
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="m3"]
+material = ExtResource("Basalt")
+top_radius = 0.86
+bottom_radius = 1.405
+height = 2.11
+radial_segments = 8
+rings = 1
+
+[sub_resource type="BoxMesh" id="m4"]
+material = ExtResource("Gold")
+size = Vector3(1.36, 0.52, 0.56)
+
+[sub_resource type="BoxMesh" id="m5"]
+material = ExtResource("Regalia")
+size = Vector3(0.79, 1.49, 0.16)
+
+[sub_resource type="BoxMesh" id="m6"]
+material = ExtResource("Amethyst")
+size = Vector3(0.41, 0.41, 0.24)
+
+[sub_resource type="CylinderMesh" id="m7"]
+material = ExtResource("Obsidian")
+top_radius = 0.62
+bottom_radius = 0.68
+height = 1.35
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="m8"]
+material = ExtResource("Gold")
+top_radius = 0.79
+bottom_radius = 0.78
+height = 0.33
+radial_segments = 8
+rings = 1
+
+[sub_resource type="BoxMesh" id="m9"]
+material = ExtResource("Copper")
+size = Vector3(0.34, 0.65, 0.19)
+
+[sub_resource type="CylinderMesh" id="m10"]
+material = ExtResource("Gold")
+top_radius = 0
+bottom_radius = 0.15
+height = 0.89
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="m11"]
+material = ExtResource("Gold")
+top_radius = 0
+bottom_radius = 0.15
+height = 1.24
+radial_segments = 8
+rings = 1
+
+[sub_resource type="BoxMesh" id="m12"]
+material = ExtResource("Amethyst")
+size = Vector3(0.32, 0.11, 0.15)
+
+[sub_resource type="BoxMesh" id="m13"]
+material = ExtResource("Gold")
+size = Vector3(0.21, 0.56, 0.27)
+
+[sub_resource type="CylinderMesh" id="m14"]
+material = ExtResource("Gold")
+top_radius = 0.27
+bottom_radius = 0.5
+height = 0.85
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="m15"]
+material = ExtResource("Regalia")
+top_radius = 0.35
+bottom_radius = 0.28
+height = 0.72
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="m16"]
+material = ExtResource("Gold")
+top_radius = 0.37
+bottom_radius = 0.38
+height = 0.26
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="m17"]
+material = ExtResource("Moss")
+top_radius = 0.14
+bottom_radius = 0.21
+height = 0.49
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="m18"]
+material = ExtResource("Amethyst")
+top_radius = 0.14
+bottom_radius = 0.165
+height = 0.41
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="m19"]
+material = ExtResource("Amethyst")
+top_radius = 0.035
+bottom_radius = 0.095
+height = 0.28
+radial_segments = 8
+rings = 1
+
+[sub_resource type="BoxMesh" id="m20"]
+material = ExtResource("Obsidian")
+size = Vector3(0.055, 0.11, 0.04)
+
+[sub_resource type="BoxMesh" id="m21"]
+material = ExtResource("Amethyst")
+size = Vector3(0.17, 0.17, 0.13)
+
+[node name="ForgottenKing" type="Node3D"]
+
+[node name="Robe" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.67, 0)
+mesh = SubResource("m1")
+
+[node name="Shadow" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.48, 0)
+mesh = SubResource("m2")
+
+[node name="Cloak" type="MeshInstance3D" parent="."]
+position = Vector3(0, 2.1, -0.38)
+mesh = SubResource("m3")
+
+[node name="Bib" type="MeshInstance3D" parent="."]
+position = Vector3(0, 2.59, 0.67)
+mesh = SubResource("m4")
+
+[node name="Sash" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.63, 0.93)
+mesh = SubResource("m5")
+
+[node name="Heart" type="MeshInstance3D" parent="."]
+position = Vector3(0, 2.56, 1)
+rotation = Vector3(0, 0, 0.785)
+mesh = SubResource("m6")
+
+[node name="Head" type="MeshInstance3D" parent="."]
+position = Vector3(0, 3.36, 0.28)
+mesh = SubResource("m7")
+
+[node name="Diadem" type="MeshInstance3D" parent="."]
+position = Vector3(0, 3.89, 0.28)
+mesh = SubResource("m8")
+
+[node name="Beard" type="MeshInstance3D" parent="."]
+position = Vector3(0, 2.996, 0.98)
+mesh = SubResource("m9")
+
+[node name="Ray0" type="MeshInstance3D" parent="."]
+position = Vector3(0, 4.28, 0.97)
+mesh = SubResource("m10")
+
+[node name="Ray1" type="MeshInstance3D" parent="."]
+position = Vector3(0.53946, 4.28, 0.71021)
+mesh = SubResource("m11")
+
+[node name="Ray2" type="MeshInstance3D" parent="."]
+position = Vector3(0.6727, 4.28, 0.12646)
+mesh = SubResource("m11")
+
+[node name="Ray3" type="MeshInstance3D" parent="."]
+position = Vector3(0.29938, 4.28, -0.34167)
+mesh = SubResource("m11")
+
+[node name="Ray4" type="MeshInstance3D" parent="."]
+position = Vector3(-0.29938, 4.28, -0.34167)
+mesh = SubResource("m11")
+
+[node name="Ray5" type="MeshInstance3D" parent="."]
+position = Vector3(-0.6727, 4.28, 0.12646)
+mesh = SubResource("m11")
+
+[node name="Ray6" type="MeshInstance3D" parent="."]
+position = Vector3(-0.53946, 4.28, 0.71021)
+mesh = SubResource("m11")
+
+[node name="WestEye" type="MeshInstance3D" parent="."]
+position = Vector3(-0.273, 3.43, 0.93)
+rotation = Vector3(0, 0, -0.12)
+mesh = SubResource("m12")
+
+[node name="WestMask" type="MeshInstance3D" parent="."]
+position = Vector3(-0.52, 3.22, 0.84)
+rotation = Vector3(0, 0, 0.25)
+mesh = SubResource("m13")
+
+[node name="WestPauldron" type="MeshInstance3D" parent="."]
+position = Vector3(-1.16, 2.77, 0.16)
+rotation = Vector3(0, 0, -0.45)
+mesh = SubResource("m14")
+
+[node name="WestHand" type="MeshInstance3D" parent="."]
+position = Vector3(-1.58, 2.15, 0.87)
+mesh = SubResource("m15")
+
+[node name="WestBracer" type="MeshInstance3D" parent="."]
+position = Vector3(-1.58, 1.96, 0.87)
+mesh = SubResource("m16")
+
+[node name="WestJudgeHalo" type="MeshInstance3D" parent="."]
+position = Vector3(-1.66, 2.96, 1.02)
+mesh = SubResource("m17")
+
+[node name="WestJudgeFlame" type="MeshInstance3D" parent="."]
+position = Vector3(-1.66, 3.05, 1.02)
+mesh = SubResource("m18")
+
+[node name="WestJudgeTip" type="MeshInstance3D" parent="."]
+position = Vector3(-1.61, 3.34, 1.02)
+rotation = Vector3(0, 0, 0.12)
+mesh = SubResource("m19")
+
+[node name="WestJudgeL" type="MeshInstance3D" parent="."]
+position = Vector3(-1.735, 3.08, 1.175)
+mesh = SubResource("m20")
+
+[node name="WestJudgeR" type="MeshInstance3D" parent="."]
+position = Vector3(-1.585, 3.08, 1.175)
+mesh = SubResource("m20")
+
+[node name="EastEye" type="MeshInstance3D" parent="."]
+position = Vector3(0.273, 3.43, 0.93)
+rotation = Vector3(0, 0, 0.12)
+mesh = SubResource("m12")
+
+[node name="EastMask" type="MeshInstance3D" parent="."]
+position = Vector3(0.52, 3.22, 0.84)
+rotation = Vector3(0, 0, -0.25)
+mesh = SubResource("m13")
+
+[node name="EastPauldron" type="MeshInstance3D" parent="."]
+position = Vector3(1.16, 2.77, 0.16)
+rotation = Vector3(0, 0, 0.45)
+mesh = SubResource("m14")
+
+[node name="EastHand" type="MeshInstance3D" parent="."]
+position = Vector3(1.58, 2.15, 0.87)
+mesh = SubResource("m15")
+
+[node name="EastBracer" type="MeshInstance3D" parent="."]
+position = Vector3(1.58, 1.96, 0.87)
+mesh = SubResource("m16")
+
+[node name="EastJudgeHalo" type="MeshInstance3D" parent="."]
+position = Vector3(1.66, 2.96, 1.02)
+mesh = SubResource("m17")
+
+[node name="EastJudgeFlame" type="MeshInstance3D" parent="."]
+position = Vector3(1.66, 3.05, 1.02)
+mesh = SubResource("m18")
+
+[node name="EastJudgeTip" type="MeshInstance3D" parent="."]
+position = Vector3(1.71, 3.34, 1.02)
+rotation = Vector3(0, 0, 0.12)
+mesh = SubResource("m19")
+
+[node name="EastJudgeL" type="MeshInstance3D" parent="."]
+position = Vector3(1.585, 3.08, 1.175)
+mesh = SubResource("m20")
+
+[node name="EastJudgeR" type="MeshInstance3D" parent="."]
+position = Vector3(1.735, 3.08, 1.175)
+mesh = SubResource("m20")
+
+[node name="Gem0" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.18, 1.05)
+rotation = Vector3(0, 0, 0.785)
+mesh = SubResource("m21")
+
+[node name="Gem1" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.52, 1.05)
+rotation = Vector3(0, 0, 0.785)
+mesh = SubResource("m21")
+
+[node name="Gem2" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.86, 1.05)
+rotation = Vector3(0, 0, 0.785)
+mesh = SubResource("m21")

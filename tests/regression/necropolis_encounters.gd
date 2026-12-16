@@ -96,7 +96,7 @@ const NEW_TEXTS := [
 ]
 const SECTION_MINIMUMS := {
 	"models": 14, "sites": 14, "sarcophagus": 17, "despawn": 5, "reward": 7, "window": 17, "altar": 24, "ward": 5,
-	"march5": 26, "march15": 9, "desert": 8, "strings": 3,
+	"march5": 26, "march15": 9, "desert": 9, "strings": 3,
 }
 
 var checks := 0
@@ -971,14 +971,19 @@ func _test_desert() -> void:
 		"the Desert map adds no world encounter or timeline")
 	var necropolis_map: MapDefinition = load("res://data/maps/necropolis.tres")
 	# The Sarcophagus and the Altar come first, so they keep their spacing
-	# priority over the Catacombs entrance in a frame where several are due.
+	# priority over the Catacombs entrance in a frame where several are due;
+	# the Forgotten King's royal tombs come last (they yield to all three).
 	var world_paths: Array[String] = []
 	for packed: PackedScene in necropolis_map.encounters:
 		world_paths.append(packed.resource_path if packed != null else "")
 	check(world_paths == ["res://scenes/encounters/cursed_sarcophagus_encounter.tscn",
-		"res://scenes/encounters/soul_altar_encounter.tscn", "res://scenes/encounters/catacombs_encounter.tscn"]
+		"res://scenes/encounters/soul_altar_encounter.tscn", "res://scenes/encounters/catacombs_encounter.tscn",
+		"res://scenes/encounters/forgotten_king_encounter.tscn"]
 		and necropolis_map.timed_schedule != null and necropolis_map.timed_schedule_15 != null,
-		"the Necropolis map carries its three sites in order and its timelines")
+		"the Necropolis map carries its three sites and the royal tombs in order, and its timelines")
+	check(desert_map.optional_boss == null and not desert_map.insight_encounters and necropolis_map.insight_encounters
+		and necropolis_map.optional_boss != null and necropolis_map.optional_boss.id == &"forgotten_king",
+		"only the Necropolis names its own optional boss and Insight encounters")
 	await to_title()
 
 

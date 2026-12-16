@@ -1707,6 +1707,143 @@ const SFX := {
 			{"wave": "pulse", "duty": 0.125, "note": 57, "at": 1.2, "len": 1.2, "vol": 0.22, "decay": 1.6, "attack": 0.003, "release": 0.5},
 		],
 	},
+	# ---------------- The Necropolis optional boss: the Forgotten King -------
+	# Same mixing rules and SHARED boss groups as every boss above. Timbre,
+	# distinct from the Gravekeeper's chipped chime and spade: a royal brass
+	# fanfare (stacked square-ish pulses in fourths), a deep court gong
+	# (detuned low triangles with a long decay), heavy stone seals (short low
+	# noise slams with a metallic ring) and a hollow regal choir. All original,
+	# generated in code; the fight music is the existing &"gravekeeper" loop.
+	&"forgotten_king_warning": {
+		# Arrival: a slow, falling brass call in fourths (D5 A4 E4) over a court
+		# gong and a choir swell.
+		"volume_db": -9.0, "group": &"boss_alert", "max_voices": 1, "min_interval": 1.0,
+		"steal": false, "priority": 2, "gameplay": true,
+		"layers": [
+			{"wave": "pulse", "duty": 0.25, "note": 74, "len": 0.55, "vol": 0.2, "decay": 3.0, "attack": 0.02, "release": 0.15},
+			{"wave": "pulse", "duty": 0.5, "note": 69, "len": 0.55, "vol": 0.1, "decay": 3.0, "attack": 0.02, "release": 0.15},
+			{"wave": "pulse", "duty": 0.25, "note": 69, "at": 0.6, "len": 0.55, "vol": 0.2, "decay": 3.0, "attack": 0.02, "release": 0.15},
+			{"wave": "pulse", "duty": 0.25, "note": 64, "at": 1.2, "len": 0.9, "vol": 0.22, "decay": 2.2, "attack": 0.02, "release": 0.3},
+			{"wave": "triangle", "note": 31, "len": 2.2, "vol": 0.4, "decay": 1.2, "attack": 0.005, "release": 0.6},
+			{"wave": "triangle", "f0": 50.5, "len": 2.0, "vol": 0.2, "decay": 1.4, "attack": 0.005, "release": 0.5},
+			{"wave": "pulse", "duty": 0.5, "note": 50, "note_to": 57, "at": 0.4, "len": 1.6, "vol": 0.1, "vib_rate": 5.0, "vib_depth": 0.02, "attack": 0.5, "release": 0.5},
+		],
+	},
+	&"forgotten_king_emerge": {
+		# Rising from the tomb: a stone lid grinding aside, a rising choir and
+		# a bright crown shimmer; ends by 1.4 s.
+		"volume_db": -8.0, "pitch_jitter": 0.03, "group": &"boss_body", "max_voices": 1, "min_interval": 0.5,
+		"steal": true, "priority": 1, "gameplay": true,
+		"layers": [
+			{"wave": "noise", "f0": 22050.0, "lp0": 350.0, "lp1": 1200.0, "len": 0.9, "vol": 0.42, "attack": 0.1, "release": 0.3, "seed": 0x7C01},
+			{"wave": "pulse", "duty": 0.5, "note": 45, "note_to": 57, "at": 0.3, "len": 1.0, "vol": 0.16, "vib_rate": 5.0, "vib_depth": 0.02, "attack": 0.3, "release": 0.3},
+			{"wave": "pulse", "duty": 0.125, "note": 86, "note_to": 93, "at": 0.8, "len": 0.5, "vol": 0.07, "attack": 0.05, "release": 0.2},
+		],
+	},
+	&"forgotten_king_fade": {
+		# Fading into shadow before a relocation: a breathy downward sigh and
+		# a soft gong.
+		"volume_db": -10.0, "group": &"boss_body", "max_voices": 1, "min_interval": 0.5,
+		"steal": true, "priority": 1, "gameplay": true,
+		"layers": [
+			{"wave": "noise", "f0": 9000.0, "lp0": 4000.0, "lp1": 600.0, "len": 0.8, "vol": 0.22, "attack": 0.05, "release": 0.3, "seed": 0x7C11},
+			{"wave": "pulse", "duty": 0.5, "note": 57, "note_to": 45, "len": 0.8, "vol": 0.12, "attack": 0.05, "release": 0.3},
+			{"wave": "triangle", "note": 33, "len": 0.9, "vol": 0.26, "decay": 2.5, "attack": 0.005, "release": 0.3},
+		],
+	},
+	&"forgotten_king_judgement_tell": {
+		# ROYAL JUDGEMENT warning (>= 1.0 s): a gavel-like gong strike, then a
+		# rising brass chord that swells towards the verdict; ends by 1.2 s.
+		"volume_db": -9.0, "group": &"boss_tell", "max_voices": 1, "min_interval": 0.3,
+		"steal": true, "priority": 1, "gameplay": true,
+		"layers": [
+			{"wave": "triangle", "note": 36, "len": 0.5, "vol": 0.42, "decay": 4.0, "attack": 0.002, "release": 0.1},
+			{"wave": "noise", "f0": 22050.0, "lp0": 2500.0, "lp1": 400.0, "len": 0.12, "vol": 0.3, "attack": 0.002, "release": 0.05, "seed": 0x7C21},
+			{"wave": "pulse", "duty": 0.25, "note": 62, "note_to": 69, "at": 0.15, "len": 1.0, "vol": 0.14, "attack": 0.2, "release": 0.05},
+			{"wave": "pulse", "duty": 0.5, "note": 67, "note_to": 74, "at": 0.15, "len": 1.0, "vol": 0.08, "attack": 0.3, "release": 0.05},
+		],
+	},
+	&"forgotten_king_judgement_wave": {
+		# One judgement band strikes (HazardField plays it per band; the pulse
+		# group's single voice turns the staged bands into a rolling verdict):
+		# a bright brass stab over a short low thud; 0.3 s.
+		"volume_db": -11.0, "pitch_jitter": 0.04, "group": &"boss_pulse", "max_voices": 1, "min_interval": 0.12,
+		"steal": true, "priority": 1, "gameplay": true,
+		"layers": [
+			{"wave": "pulse", "duty": 0.25, "note": 74, "len": 0.22, "vol": 0.2, "decay": 9.0, "attack": 0.002},
+			{"wave": "triangle", "f0": 110.0, "f1": 55.0, "len": 0.2, "vol": 0.4, "attack": 0.002, "release": 0.06},
+			{"wave": "noise", "f0": 22050.0, "lp0": 3000.0, "lp1": 500.0, "len": 0.1, "vol": 0.22, "attack": 0.002, "release": 0.04, "seed": 0x7C31},
+		],
+	},
+	&"forgotten_king_seal_tell": {
+		# GOLDEN SEALS warning: heavy stones dragged inwards (two grinding
+		# scrapes) under a hollow choir bending down; ends by 1.4 s.
+		"volume_db": -10.0, "group": &"boss_tell", "max_voices": 1, "min_interval": 0.3,
+		"steal": true, "priority": 1, "gameplay": true,
+		"layers": [
+			{"wave": "noise", "f0": 22050.0, "lp0": 500.0, "lp1": 1400.0, "len": 0.6, "vol": 0.3, "attack": 0.08, "release": 0.1, "seed": 0x7C41},
+			{"wave": "noise", "f0": 22050.0, "lp0": 600.0, "lp1": 1600.0, "at": 0.65, "len": 0.6, "vol": 0.32, "attack": 0.08, "release": 0.1, "seed": 0x7C42},
+			{"wave": "pulse", "duty": 0.5, "note": 57, "note_to": 52, "len": 1.35, "vol": 0.14, "vib_rate": 5.5, "vib_depth": 0.02, "attack": 0.2, "release": 0.15},
+			{"wave": "pulse", "duty": 0.125, "note": 81, "at": 1.15, "len": 0.15, "vol": 0.08, "decay": 15.0, "attack": 0.002},
+		],
+	},
+	&"forgotten_king_seal_slam": {
+		# The seals land (one cue for all lanes): a stone slam, a metallic gold
+		# ring and dust; 0.5 s.
+		"volume_db": -8.0, "pitch_jitter": 0.03, "group": &"boss_attack", "max_voices": 2, "min_interval": 0.1,
+		"steal": true, "priority": 1, "gameplay": true,
+		"layers": [
+			{"wave": "noise", "f0": 22050.0, "lp0": 1800.0, "lp1": 200.0, "len": 0.3, "vol": 0.5, "attack": 0.002, "release": 0.12, "seed": 0x7C51},
+			{"wave": "triangle", "f0": 90.0, "f1": 40.0, "len": 0.3, "vol": 0.5, "attack": 0.002, "release": 0.1},
+			{"wave": "pulse", "duty": 0.125, "f0": 1320.0, "f1": 1180.0, "at": 0.02, "len": 0.45, "vol": 0.12, "decay": 6.0, "attack": 0.002},
+		],
+	},
+	&"forgotten_king_enrage": {
+		# Half health, the King's wrath: two hard gong strikes and a rising,
+		# dissonant brass call; < 1.0 s.
+		"volume_db": -8.0, "group": &"boss_alert", "max_voices": 1, "min_interval": 1.0,
+		"steal": true, "priority": 2, "gameplay": true,
+		"layers": [
+			{"wave": "triangle", "note": 33, "len": 0.5, "vol": 0.45, "decay": 4.0, "attack": 0.002},
+			{"wave": "triangle", "note": 33, "at": 0.3, "len": 0.5, "vol": 0.48, "decay": 4.0, "attack": 0.002},
+			{"wave": "pulse", "duty": 0.25, "note": 64, "note_to": 75, "at": 0.15, "len": 0.75, "vol": 0.18, "attack": 0.05, "release": 0.2},
+			{"wave": "pulse", "duty": 0.25, "note": 70, "note_to": 81, "at": 0.15, "len": 0.75, "vol": 0.1, "attack": 0.05, "release": 0.2},
+		],
+	},
+	&"forgotten_king_death": {
+		# The King falls: the crown clatters, a last brass call falls apart,
+		# the regalia crumble to dust and a final deep gong rings out.
+		"volume_db": -6.0, "group": &"boss_death", "max_voices": 1, "min_interval": 0.5,
+		"steal": true, "priority": 2, "gameplay": true,
+		"layers": [
+			{"wave": "pulse", "duty": 0.125, "f0": 1500.0, "f1": 900.0, "len": 0.25, "vol": 0.2, "decay": 8.0, "attack": 0.001},
+			{"wave": "pulse", "duty": 0.25, "note": 69, "note_to": 57, "at": 0.2, "len": 1.0, "vol": 0.16, "vib_rate": 6.0, "vib_depth": 0.03, "attack": 0.05, "release": 0.4},
+			{"wave": "noise", "f0": 22050.0, "lp0": 2200.0, "lp1": 160.0, "at": 0.3, "len": 1.6, "vol": 0.45, "attack": 0.05, "release": 0.6, "seed": 0x7C61},
+			{"wave": "triangle", "note": 29, "at": 1.0, "len": 1.6, "vol": 0.5, "decay": 1.1, "attack": 0.003, "release": 0.6},
+		],
+	},
+	# Royal tombs of the Forgotten King quest (scripts/challenges/
+	# forgotten_king_encounter.gd): one sighting and one seal break at a time.
+	&"royal_tomb_reveal": {
+		# Insight reveals a tomb: a distant brass call and a soft shimmer.
+		"volume_db": -13.0, "group": &"royal_tomb", "max_voices": 1, "min_interval": 0.4,
+		"steal": false, "priority": 1, "gameplay": true,
+		"layers": [
+			{"wave": "pulse", "duty": 0.25, "note": 69, "len": 0.4, "vol": 0.18, "decay": 4.0, "attack": 0.03, "release": 0.15},
+			{"wave": "pulse", "duty": 0.25, "note": 74, "at": 0.3, "len": 0.6, "vol": 0.18, "decay": 3.0, "attack": 0.03, "release": 0.2},
+			{"wave": "pulse", "duty": 0.125, "note": 88, "at": 0.3, "len": 0.6, "vol": 0.05, "vib_rate": 6.0, "vib_depth": 0.01, "attack": 0.1, "release": 0.3},
+		],
+	},
+	&"royal_tomb_break": {
+		# A royal seal breaks: a stone crack, a gold chime and a low sigh.
+		"volume_db": -10.0, "group": &"royal_tomb", "max_voices": 1, "min_interval": 0.3,
+		"steal": true, "priority": 2, "gameplay": true,
+		"layers": [
+			{"wave": "noise", "f0": 22050.0, "lp0": 3000.0, "lp1": 400.0, "len": 0.18, "vol": 0.4, "attack": 0.002, "release": 0.06, "seed": 0x7C71},
+			{"wave": "pulse", "duty": 0.125, "note": 81, "at": 0.05, "len": 0.5, "vol": 0.16, "decay": 5.0, "attack": 0.002, "release": 0.15},
+			{"wave": "pulse", "duty": 0.5, "note": 50, "note_to": 45, "at": 0.15, "len": 0.6, "vol": 0.1, "attack": 0.05, "release": 0.25},
+		],
+	},
 	&"oasis_appear": {
 		# An oasis appeared: a cool, watery rising E major arpeggio on soft
 		# triangles with a faint glassy overtone and a trickle of filtered

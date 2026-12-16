@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ActorAppearance" format=3]
+
+[ext_resource type="Script" path="res://scripts/presentation/actors/actor_appearance.gd" id="1_appearance"]
+[ext_resource type="PackedScene" path="res://scenes/actors/visuals/necropolis/forgotten_king.tscn" id="2_visual"]
+
+[resource]
+resource_name = "forgotten_king"
+script = ExtResource("1_appearance")
+default_visual = ExtResource("2_visual")
+visual_scene = ExtResource("2_visual")
+yaw_offset_degrees = 180.0
+face_movement = false
+fallback_weapon_height = 2.6
+fallback_effect_height = 2.4
+fallback_overhead_height = 5.0
+shadow_size = Vector2(2.8, 2.2)

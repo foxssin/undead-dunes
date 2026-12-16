@@ -252,6 +252,9 @@ var event_banner: Label
 var event_line: Label
 var event_progress: ProgressBar
 var timed_locator: Control
+# ENCOUNTER SITE ARROW (update_site_locator): created on first use.
+const SITE_LOCATOR_COLOR := Color(1.0, 0.84, 0.36)
+var site_locator: Control
 var secured_panel: PanelContainer
 var secured_title: Label
 var secured_status: Label
@@ -716,7 +719,7 @@ func _build_dash_line() -> void:
 
 
 func update_character(character: String, weapon: String, identity: Variant = "Human", insight_rank: int = 0,
-		insight_objective: Variant = null) -> void:
+		insight_objective: Variant = null, insight_format: String = "") -> void:
 	# The label reflects the live Player, not just the remembered menu ID.
 	# Permanent run identity is independent of the temporary infection line.
 	# The names are SOURCE messages (resource display names), translated
@@ -732,8 +735,12 @@ func update_character(character: String, weapon: String, identity: Variant = "Hu
 	# The Insight rank is the run's SEPARATE exploration rank (Insight
 	# Rework), never one of the five skills; the quest objective is ONE short
 	# line (DiscoveryController.objective), only while it is useful.
+	# insight_format: the rank line's source pattern ({rank}, {max}); empty
+	# keeps the Desert's "Dune Sight" (a world without Desert stations names
+	# plain Insight).
 	if insight_rank > 0:
-		lines.append(LocText.tr_format("Dune Sight: {rank} / {max}", {"rank": insight_rank, "max": InsightState.MAX_RANK}))
+		var pattern := insight_format if not insight_format.is_empty() else "Dune Sight: {rank} / {max}"
+		lines.append(LocText.tr_format(pattern, {"rank": insight_rank, "max": InsightState.MAX_RANK}))
 		if insight_objective != null:
 			var objective := LocText.render(insight_objective)
 			if not objective.is_empty():
@@ -774,6 +781,9 @@ func update_boss(state: Dictionary, survival: bool, elapsed: float, time_limit: 
 			boss_banner.text = LocText.tr_format("{boss} BURROWS TOWARDS YOU  {seconds}s", params)
 		elif bool(state.get("hunter", false)):
 			boss_banner.text = LocText.tr_format("{boss} HUNTS YOU  {seconds}s\nIt rises at the marked sand", params)
+		elif optional and not String(state.get("optional_banner", "")).is_empty():
+			# A world's own optional boss (BossDefinition.arrival_banner).
+			boss_banner.text = LocText.tr_format(String(state.get("optional_banner", "")), params)
 		elif optional:
 			boss_banner.text = LocText.tr_format("{boss} ANSWERS THE MIRROR  {seconds}s\nIt rises at the marked sand", params)
 		else:
@@ -1059,6 +1069,22 @@ func update_timed_event(banner: Variant, lines: Array, ratio: float) -> void:
 		event_progress.value = clampf(ratio, 0.0, 1.0)
 
 
+func update_site_locator(active: bool, screen_position: Vector2, distance: float, label: String) -> void:
+	# ENCOUNTER SITE ARROW: one gold edge arrow ("ROYAL TOMB 23m") for the
+	# revealed site of an optional encounter while it is off-screen. Built on
+	# first use, so runs without such a site never create it. label: source.
+	if site_locator == null:
+		if not active:
+			return
+		site_locator = _make_locator(SITE_LOCATOR_COLOR, label)
+	if active:
+		var text := LocText.tr_format("{label} {distance}m", {"label": LocText.msg(label),
+			"distance": roundi(maxf(0.0, distance))})
+		if site_locator.label_text != text:
+			site_locator.label_text = text
+	site_locator.set_target(active, screen_position)
+
+
 func update_timed_locator(active: bool, screen_position: Vector2, distance: float) -> void:
 	if timed_locator == null:
 		return
@@ -1271,6 +1297,8 @@ func hide_event_widgets() -> void:
 		toast_prompt.visible = false
 	boss_locator.set_target(false, Vector2.ZERO)
 	oasis_locator.set_target(false, Vector2.ZERO)
+	if site_locator != null:
+		site_locator.set_target(false, Vector2.ZERO)
 	# The portal line/arrow and any travel fade.
 	if portal_label != null:
 		portal_label.visible = false

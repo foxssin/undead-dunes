@@ -590,9 +590,11 @@ func _test_enums_data() -> void:
 		"shipped kinds keep 0/1/2")
 	check(BossAttackPattern.Kind.CLEAVE == 3 and BossAttackPattern.Kind.FURROW == 4 and BossAttackPattern.Kind.RING == 5,
 		"Pursuer kinds keep 3/4/5")
-	# The Gravekeeper's SHOVEL / PORTALS / GATES are appended AFTER the quake.
+	# The Gravekeeper's SHOVEL / PORTALS / GATES are appended AFTER the quake,
+	# then the Forgotten King's JUDGEMENT / SEALS after them.
 	check(BossAttackPattern.Kind.QUAKE == 6 and BossAttackPattern.Kind.SHOVEL == 7 and BossAttackPattern.Kind.GATES == 9
-		and BossAttackPattern.Kind.size() == 10, "QUAKE appended as 6; later kinds only appended after it")
+		and BossAttackPattern.Kind.JUDGEMENT == 10 and BossAttackPattern.Kind.SEALS == 11
+		and BossAttackPattern.Kind.size() == 12, "QUAKE appended as 6; later kinds only appended after it")
 	check(HazardShape.Style.PLAIN == 0 and HazardShape.Style.BLADE == 1 and HazardShape.Style.BONES == 2
 		and HazardShape.Style.QUAKE == 3, "Style.QUAKE appended as 3")
 	check(HazardShape.Kind.SECTOR == 0 and HazardShape.Kind.LANE == 1 and HazardShape.Kind.ARC == 2, "shape kinds unchanged")

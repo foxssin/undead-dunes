@@ -8,9 +8,12 @@ extends SceneTree
 # runtime; no autoload-dependent class is named statically.
 #
 #   world       Endless: the run starts on &"necropolis"; the director carries
-#               the world boss cue, the world's Gravekeeper names the same cue, and
-#               optional/hunter bosses never take the world cue; the warning
-#               keeps the world loop, the emergence switches to &"gravekeeper"
+#               the world boss cue, the world's Gravekeeper names the same cue;
+#               the optional boss is the Forgotten King with its OWN cue
+#               &"gravekeeper", which it keeps even under a temporarily
+#               different regular cue (restored at once), and the hunter keeps
+#               its own; the warning keeps the world loop, the emergence
+#               switches to &"gravekeeper"
 #   pause       pausing a fight keeps the boss loop; a kill followed by a pause
 #               keeps the restore pending until the next PLAYING frame, which
 #               brings back the world loop
@@ -38,7 +41,7 @@ const PERSISTED := ["user://input_settings.cfg", "user://locale_settings.cfg", "
 const WORLD := &"necropolis"
 const KEEPER := &"gravekeeper"
 const SECTION_MINIMUMS := {
-	"world": 6, "pause": 5, "restart": 3, "result": 4, "timed": 3, "survival15": 7, "desert": 6,
+	"world": 8, "pause": 5, "restart": 3, "result": 4, "timed": 3, "survival15": 7, "desert": 6,
 }
 
 var checks := 0
@@ -229,9 +232,23 @@ func _test_world() -> void:
 		"the Necropolis run starts on its own world loop")
 	check(bosses.regular_boss_music_cue == KEEPER and bosses.boss.id == &"gravekeeper" and bosses.boss.music_cue == KEEPER,
 		"the director carries the world boss cue, and the world's Gravekeeper definition names the same theme")
-	check(bosses.event_music_cue(bosses.boss) == KEEPER and bosses.event_music_cue(bosses.optional_boss) == &"thirsting_saint"
-		and bosses.event_music_cue(bosses.hunter_boss) == bosses.hunter_boss.music_cue
-		and bosses.hunter_boss.music_cue != KEEPER, "only the regular boss takes the world cue (optional and hunter keep theirs)")
+	check(bosses.optional_boss != null and bosses.optional_boss.id == &"forgotten_king" and bosses.optional_boss.music_cue == KEEPER
+		and bosses.event_music_cue(bosses.optional_boss) == KEEPER,
+		"the Necropolis optional boss is the Forgotten King, whose OWN definition cue is the Gravekeeper theme")
+	# The optional cue must come from its definition, not the world cue: a
+	# temporary different regular cue moves only the regular boss (restored
+	# at once, so the rest of the run is untouched).
+	var world_cue: StringName = bosses.regular_boss_music_cue
+	bosses.set_regular_boss_music_cue(&"boss_battle")
+	var regular_moved: bool = bosses.event_music_cue(bosses.boss) == &"boss_battle"
+	var optional_kept: bool = bosses.event_music_cue(bosses.optional_boss) == bosses.optional_boss.music_cue \
+		and bosses.event_music_cue(bosses.optional_boss) == KEEPER
+	var hunter_kept: bool = bosses.event_music_cue(bosses.hunter_boss) == bosses.hunter_boss.music_cue
+	bosses.set_regular_boss_music_cue(world_cue)
+	check(regular_moved and optional_kept and hunter_kept and bosses.regular_boss_music_cue == KEEPER,
+		"with a different regular cue the optional and hunter bosses still name their own cue (world cue restored)")
+	check(bosses.event_music_cue(bosses.boss) == KEEPER and bosses.event_music_cue(bosses.hunter_boss) == bosses.hunter_boss.music_cue
+		and bosses.hunter_boss.music_cue != KEEPER, "only the regular boss takes the world cue (the hunter keeps its own)")
 	arena.combat.clear_transient_actors(null)
 	arena.player.global_position = Vector3(-15, 0.05, 13.5)
 	var started := start_event(arena, float(bosses.schedule.next_event_time))

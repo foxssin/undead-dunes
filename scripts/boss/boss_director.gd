@@ -117,6 +117,13 @@ extends Node3D
 # which survives area travel; the activation/completion ids live in the
 # RunState Insight ledger, which is part of RunState snapshots. Restart/Title
 # free this node and the RunState together.
+# WORLD OPTIONAL BOSS: a starting world may name its own optional boss
+# (MapDefinition.optional_boss, the Necropolis Forgotten King); the Arena sets
+# optional_definition BEFORE configure(). Its encounter passes its own private
+# ledger, and rearm_optional() returns an ABORTED or LOST event without a
+# claimed reward to DORMANT, so a blocked spawn is retried later instead of
+# ending the quest. Nothing calls it for the Saint, whose summon stays once
+# per run. get_hud_state() carries the definition's arrival_banner.
 #
 # THE HUNTER (Gravebound Pursuer; a THIRD event kind of the SAME
 # phase machine, never a second director)
@@ -635,6 +642,8 @@ func get_hud_state(elapsed: float) -> Dictionary:
 		"phase": phase,
 		"name": get_event_display_name(),
 		"optional": optional,
+		# WORLD OPTIONAL BOSS: its own arrival banner source ("" = the mirror's).
+		"optional_banner": optional_boss.arrival_banner if optional and optional_boss != null else "",
 		# The hunter (THE HUNTER): its own banner/side line; no "STAGE n".
 		"hunter": hunter,
 		"hunter_pending": is_hunter_pending(elapsed) and not finale_substitute,
@@ -1005,6 +1014,21 @@ func commit_optional_reward() -> bool:
 	# This summon's reservation was the one spent (the only holder).
 	_optional_reservation_held = false
 	optional_reward_claims += 1
+	return true
+
+
+func rearm_optional() -> bool:
+	# WORLD OPTIONAL BOSS (see the header): an ABORTED or LOST event whose
+	# reward was never claimed returns to DORMANT, so its owner may begin it
+	# again later. Refused while an event or a live boss exists, after a
+	# victory and after the result. Any transient hold was released already.
+	if not accepting or optional_reward_claims > 0 or phase != Phase.IDLE or is_boss_alive():
+		return false
+	if optional_status != OptionalStatus.ABORTED and optional_status != OptionalStatus.LOST:
+		return false
+	_release_optional_reservation()
+	optional_spawn_retry_seconds = 0.0
+	_set_optional_status(OptionalStatus.DORMANT)
 	return true
 
 

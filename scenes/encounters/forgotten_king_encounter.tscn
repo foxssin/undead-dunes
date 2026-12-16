@@ -1,0 +1,19 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/challenges/forgotten_king_encounter.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/areas/necropolis/royal_seal.tscn" id="2_seal"]
+
+[node name="ForgottenKing" type="Node"]
+script = ExtResource("1_script")
+area_id = &"necropolis"
+tomb_scene = ExtResource("2_seal")
+throne_scene = ExtResource("2_seal")
+tomb_lifetime_seconds = 100.0
+throne_lifetime_seconds = 120.0
+retry_lifetime_seconds = 45.0
+interact_radius = 2.8
+footprint_margin = 2.4
+min_player_distance = 9.0
+boss_lookahead_seconds = 60.0
+boss_relief_seconds = 20.0
+confirm_window_seconds = 4.0

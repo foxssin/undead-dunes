@@ -98,6 +98,9 @@ extends Resource
 # bounded by this cap, so a late run still meets a real fight while the
 # reaction windows never change. 1.0 = never scaled.
 @export var optional_health_scale_cap: float = 1.0
+# English source banner of an OPTIONAL arrival warning ({boss}, {seconds}),
+# translated by the HUD. Empty keeps the Mirrored Oasis banner of the Saint.
+@export var arrival_banner: String = ""
 
 @export_group("Audio")
 # Music that replaces the map's combat loop while the boss is alive.
@@ -145,6 +148,7 @@ func sanitized() -> BossDefinition:
 	copy.recovery_shrink_per_stage = _finite_clamp(recovery_shrink_per_stage, 0.0, 0.5, 0.08)
 	copy.min_recovery_scale = _finite_clamp(min_recovery_scale, 0.3, 1.0, 0.7)
 	copy.optional_health_scale_cap = _finite_clamp(optional_health_scale_cap, 1.0, 10.0, 1.0)
+	copy.arrival_banner = arrival_banner
 	copy.music_cue = music_cue
 	copy.warning_sound = warning_sound
 	copy.emerge_sound = emerge_sound

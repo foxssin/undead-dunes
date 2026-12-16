@@ -179,6 +179,14 @@ extends Node3D
 #                   oasis); the player starts at its arrival point
 #   insight_sites   false: no Insight station, quest line, chest offer,
 #                   Insight card or optional summon
+#   insight_encounters / optional_boss
+#                   the world's own Insight quest and optional boss (the
+#                   Necropolis Forgotten King, Endless only): the director's
+#                   optional event spawns that boss (set BEFORE configure),
+#                   the optional-boss reward uses the world profile (one
+#                   chest, no milestone) and the HUD shows the permanent
+#                   Insight rank with the encounter's objective. Timed modes
+#                   bind no encounter, so the rank line stays hidden there.
 #   spawn/music     its own spawn stages and music cue
 #   encounters      its own authored encounters, added to the Encounters node
 #                   before binding (the Necropolis Cursed Sarcophagus, Soul
@@ -368,6 +376,9 @@ const FINALE_UNAVAILABLE_CAUSE := &"finale_unavailable"
 # SURVIVE 15 MIN on a world without the hunter: the HUD objective of the
 # regular finale (BossDirector REGULAR FINALE) instead of the Pursuer's.
 const REGULAR_FINALE_OBJECTIVE := "SURVIVE 15 MIN + SLAY THE BOSS"
+# The HUD's Insight rank line in a world whose own encounters use Insight
+# (source message; the Desert keeps "Dune Sight").
+const INSIGHT_ENCOUNTER_RANK_FORMAT := "Insight rank: {rank}/{max}"
 # Player health: the result cause of a run lost because the player's HEALTH reached
 # zero. &"infection" (the countdown ran out) and &"hit" (a further infecting
 # hit's penalty emptied the countdown) keep their legacy meaning and texts.
@@ -585,6 +596,9 @@ var home_area: AreaDefinition
 # False when the starting world has no Insight stations (MapDefinition
 # insight_sites): no site, quest line, chest offer, summon or Insight card.
 var world_insight := true
+# True when the starting world's own encounters use the Insight rank
+# (MapDefinition.insight_encounters) in a mode with optional events.
+var world_insight_encounters := false
 # The HUD objective source text (RunModePolicy.hud_objective, or
 # REGULAR_FINALE_OBJECTIVE when the regular boss is the Survive 15 Min finale).
 var hud_objective := ""
@@ -669,6 +683,7 @@ func _ready() -> void:
 	# statistics, ranks and models are local and reset by a scene reload.
 	run_state = RunState.new(run_rules)
 	mode_policy = RunModePolicy.for_mode(RunSession.selected_mode)
+	world_insight_encounters = map != null and map.insight_encounters and mode_policy.optional_events
 	hud_objective = mode_policy.hud_objective
 	# The Arena's survival flag means "a timed victory" (timer AND finale):
 	# Survive 5 Min and Survive 15 Min. Everything mode-specific below reads
@@ -748,13 +763,21 @@ func _ready() -> void:
 	# BEFORE configure() sanitizes it; null keeps the Dune Abomination.
 	if map != null and map.regular_boss != null:
 		bosses.boss_definition = map.regular_boss
+	# WORLD OPTIONAL BOSS: the world's own optional boss (the Necropolis
+	# Forgotten King) replaces the Saint BEFORE configure() sanitizes it.
+	var world_optional := map != null and map.optional_boss != null
+	if world_optional:
+		bosses.optional_definition = map.optional_boss
 	bosses.configure(player, camera, director, hazards, map_cue, is_survival,
 		maxf(0.1, survival_duration), boss_seed)
 	# WORLD BOSS MUSIC: the regular boss of this world may carry its own theme.
 	bosses.set_regular_boss_music_cue(map.regular_boss_music_cue if map != null else &"")
-	# The optional summon is reached only through an Insight station.
-	bosses.apply_mode_policy(mode_policy.scheduled_boss_events, mode_policy.optional_events and world_insight,
-		mode_policy.finale_lead_seconds)
+	# The optional summon is reached only through an Insight station, or
+	# through the world's own optional-boss encounter.
+	bosses.apply_mode_policy(mode_policy.scheduled_boss_events,
+		mode_policy.optional_events and (world_insight or world_optional), mode_policy.finale_lead_seconds)
+	if world_optional:
+		optional_boss.configure_world_boss(map.optional_boss)
 	# SURVIVE 15 MIN: the midboss plan BEFORE the hunter is armed as finale.
 	if not mode_policy.midboss_times.is_empty():
 		bosses.apply_survival_plan(mode_policy.midboss_times, mode_policy.midboss_latest_start,
@@ -2496,8 +2519,10 @@ func get_result_details() -> Dictionary:
 		"bosses_defeated": boss_kills,
 		"survival": is_survival,
 		"oasis_uses": oasis.get_use_count(),
-		# Optional-boss victories, kept OUT of bosses_defeated.
+		# Optional-boss victories, kept OUT of bosses_defeated, and which
+		# optional boss this world has (the result names it).
 		"optional_bosses_defeated": optional_boss.rewards_granted,
+		"optional_boss": String(bosses.optional_boss.id) if bosses.optional_boss != null else "",
 		# The hunter (also one of bosses_defeated: a scheduled event).
 		"hunter_defeated": hunter_boss.victories > 0,
 		# Timed Survival: the finale kill secured the victory (SECURED FINALE).
@@ -2603,10 +2628,28 @@ func refresh_hud() -> void:
 	# Identity block: "Human" or "Mutated N/3" + owned names (Plague Core shows
 	# whether its infected effects are active). Separate from Skills N/5.
 	# Insight: the separate run rank (never a skill) and a SHORT quest line.
-	hud.update_character(player.character.display_name, player.weapon.display_name,
-		run_state.mutations.hud_lines(), run_state.insight.get_rank(), discovery.objective())
+	# A world without Desert stations shows it only while its own Insight
+	# encounters run (WORLD INSIGHT ENCOUNTERS), under the plain Insight name.
+	if world_insight:
+		hud.update_character(player.character.display_name, player.weapon.display_name,
+			run_state.mutations.hud_lines(), run_state.insight.get_rank(), discovery.objective())
+	else:
+		hud.update_character(player.character.display_name, player.weapon.display_name,
+			run_state.mutations.hud_lines(), run_state.insight.get_rank() if world_insight_encounters else 0,
+			_encounter_insight_objective(), INSIGHT_ENCOUNTER_RANK_FORMAT)
 	_update_ability_hud()
 	_update_event_hud()
+
+
+func _encounter_insight_objective() -> Variant:
+	# The first Insight objective of this world's bound encounters, or null.
+	if run_state.expired:
+		return null
+	for encounter in encounters:
+		var objective: Variant = encounter.insight_objective()
+		if objective != null:
+			return objective
+	return null
 
 
 func _update_event_hud() -> void:

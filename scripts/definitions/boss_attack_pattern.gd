@@ -104,7 +104,13 @@ extends Resource
 #   scripts/enemies/gravekeeper.gd; this resource only carries the shared
 #   fields (id, weight, ranges, recovery, cooldown, sounds). The body stays
 #   planted in ATTACK (the non-charge branch).
-enum Kind { CHARGE, SLAM, VOLLEY, CLEAVE, FURROW, RING, QUAKE, SHOVEL, PORTALS, GATES }
+# FORGOTTEN KING ADDITIONS (appended; older values unchanged):
+#   JUDGEMENT (10) the expanding royal judgement ring with one clearly safe
+#   wedge, SEALS (11) converging lanes of golden seals with one escape
+#   corridor. Geometry, warnings, stagger and the wrath below half health are
+#   exported on scripts/enemies/forgotten_king.gd (sanitized there); this
+#   resource only carries the shared fields. The body stays planted in ATTACK.
+enum Kind { CHARGE, SLAM, VOLLEY, CLEAVE, FURROW, RING, QUAKE, SHOVEL, PORTALS, GATES, JUDGEMENT, SEALS }
 
 @export var id: StringName = &"boss_charge"
 @export var display_name: String = "Charge"

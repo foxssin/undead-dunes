@@ -42,6 +42,16 @@ extends Resource
 # stations or Insight quest, so the run never builds, hints or offers them.
 # `loading_message` is the English source line of the run-entry loading
 # screen (empty = the default "Preparing the dunes...").
+#
+# WORLD INSIGHT ENCOUNTERS (docs/ARCHITECTURE.md "The Forgotten King")
+# `insight_encounters` true: the world's own authored encounters read the
+# run's permanent Insight rank (the Necropolis royal tombs of the Forgotten
+# King) in modes with optional events; the HUD then shows the rank with that
+# encounter's objective. It never enables the Desert stations (insight_sites).
+# `optional_boss` names this world's OPTIONAL boss (null keeps the director's
+# default, the Thirsting Saint). The Arena hands it to BossDirector BEFORE
+# configure(), so the one optional event kind spawns it; its reward is the
+# generic optional-boss chest without the Saint's milestone.
 # ---------------------------------------------------------------------------
 
 @export var id: StringName = &""
@@ -51,6 +61,8 @@ extends Resource
 @export_group("Starting world")
 @export var home_area: AreaDefinition
 @export var insight_sites: bool = true
+@export var insight_encounters: bool = false
+@export var optional_boss: BossDefinition
 @export var loading_message: String = ""
 @export_group("")
 # Stages may be listed in any order; the latest start_time <= elapsed wins.
@@ -98,8 +110,8 @@ extends Resource
 # start, before encounters are bound. They follow every encounter rule: bound
 # only in modes with optional events (Endless), and limited to their own
 # area_id. Empty = nothing added (the Desert Dunes). The Necropolis adds the
-# Cursed Sarcophagus, the Soul Altar and the Catacombs entrance
-# (scenes/encounters/).
+# Cursed Sarcophagus, the Soul Altar, the Catacombs entrance and, last, the
+# Forgotten King's royal tombs (scenes/encounters/).
 @export var encounters: Array[PackedScene] = []
 # WORLD TIMELINES: this world's own Timed Survival timelines. Null keeps the
 # arena's shared ones (the Desert Dunes). The Necropolis replaces the Desert

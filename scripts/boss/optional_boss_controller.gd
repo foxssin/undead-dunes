@@ -33,11 +33,21 @@ extends Node
 #   summon, late status change, refused commit or replayed defeat never
 #   emits it. The Arena forwards it to the run's progression record; the
 #   scheduled boss is reported separately through the run result.
+#
+# WORLD OPTIONAL BOSS (MapDefinition.optional_boss, the Necropolis Forgotten
+#   King): configure_world_boss() switches this run's profile before any
+#   fight. The verified defeat still reserves exactly ONE chest (one bonus
+#   level + one Cure, keyed by the completion id), with the level source
+#   "<boss id>_chest". No progression milestone is reported (no optional-boss
+#   or Saint achievement fact), and the LOST / ABORTED toasts belong to the
+#   encounter that began the fight (it retries instead of ending). The Saint
+#   profile is the default and is unchanged.
 # ---------------------------------------------------------------------------
 
 signal reward_committed(boss_id: StringName)
 
 const BOSS_DIRECTOR := preload("res://scripts/boss/boss_director.gd")
+const SAINT_LEVEL_SOURCE := &"saint_chest"
 
 var flow: RunFlow
 # The run's chest service, assigned by the Arena right after composition.
@@ -51,6 +61,10 @@ var hud: Control
 var clock: Callable
 # func() -> String: the run-level summon blocker (source message or "").
 var run_blocker: Callable
+# Reward profile (see WORLD OPTIONAL BOSS); the defaults are the Saint's.
+var level_source: StringName = SAINT_LEVEL_SOURCE
+var reports_milestone := true
+var status_toasts := true
 
 # Diagnostics (never part of boss_kills).
 var kills: int = 0
@@ -71,6 +85,16 @@ func setup(run_flow: RunFlow, state: RunState, boss_director: Node3D, area_contr
 	clock = run_clock
 	run_blocker = blocker
 	bosses.optional_status_changed.connect(_on_status_changed)
+
+
+func configure_world_boss(definition: BossDefinition) -> bool:
+	# See WORLD OPTIONAL BOSS. The Arena, once, before any fight.
+	if definition == null or definition.id == &"" or rewards_granted > 0 or summons_started > 0:
+		return false
+	level_source = StringName(String(definition.id) + "_chest")
+	reports_milestone = false
+	status_toasts = false
+	return true
 
 
 func summon_block_reason() -> String:
@@ -138,16 +162,17 @@ func _grant_reward(origin: Vector3, fallen_name: String) -> void:
 		chest_id = reward_chests.request_chest({"key": String(bosses.get_optional_completion_id()),
 			"source": &"optional_boss", "origin": origin,
 			"reward": {"levels": 1, "cures": 1, "cure_source": CureEconomyModel.SOURCE_INSIGHT,
-				# Insight quest rules: the Saint's level is an ordinary bonus level,
-				# explicitly NOT an Insight source.
-				"level_source": &"saint_chest", "insight_eligible": false}})
+				# Insight quest rules: the optional boss's level is an ordinary
+				# bonus level, explicitly NOT an Insight source.
+				"level_source": level_source, "insight_eligible": false}})
 	if chest_id > 0:
 		hud.show_toast(LocText.msg("{boss} has fallen! A reward chest holds a bonus level + Cure.",
 			{"boss": LocText.msg(fallen_name)}))
 	else:
 		reward_rejections += 1
 		hud.show_toast(LocText.msg("{boss} has fallen.", {"boss": LocText.msg(fallen_name)}))
-	reward_committed.emit(_optional_boss_id())
+	if reports_milestone:
+		reward_committed.emit(_optional_boss_id())
 
 
 func _optional_boss_id() -> StringName:
@@ -159,7 +184,7 @@ func _optional_boss_id() -> StringName:
 
 func _on_status_changed(status: int) -> void:
 	# Presentation only; the reward is never paid here.
-	if flow.state == RunFlow.State.RESULT:
+	if flow.state == RunFlow.State.RESULT or not status_toasts:
 		return
 	if status == BOSS_DIRECTOR.OptionalStatus.LOST:
 		hud.show_toast(LocText.msg("The Saint's reflection fades away. No reward."))
@@ -169,5 +194,6 @@ func _on_status_changed(status: int) -> void:
 
 func snapshot() -> Dictionary:
 	return {"kills": kills, "granted": rewards_granted, "rejected": reward_rejections,
-		"summons": summons_started, "refused": summons_refused,
+		"summons": summons_started, "refused": summons_refused, "level_source": level_source,
+		"milestone": reports_milestone,
 		"reserved_ledger_slots": run_state.insight.get_reserved_count()}

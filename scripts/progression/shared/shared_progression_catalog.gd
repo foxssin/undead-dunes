@@ -84,7 +84,7 @@ const NODES := [
 	{"id": NODE_INSIGHT, "branch": BRANCH_PERCEPTION, "effect_kind": EFFECT_INSIGHT,
 		"costs": [3, 5, 7], "values": [0, 1, 2, 3], "requires": &"", "future": false,
 		"name": "Insight",
-		"description": "Permanent perception for every character. It reveals optional desert content in modes that have it; quest stations still have to be found and completed in each run.",
+		"description": "Permanent perception for every character. It reveals optional desert content in modes that have it, and the royal tombs of the Forgotten King in Necropolis Endless; quest stations still have to be found and completed in each run.",
 		"effects": ["No Insight", "Insight 1: see desert traces", "Insight 2: also see buried memories",
 			"Insight 3: also see veiled encounters"]},
 	{"id": NODE_REROLLS, "branch": BRANCH_TRAINING, "effect_kind": EFFECT_REROLLS,

@@ -3773,8 +3773,8 @@ msgstr "Start every run with 1 Cure"
 msgid "Insight"
 msgstr "Insight"
 
-msgid "Permanent perception for every character. It reveals optional desert content in modes that have it; quest stations still have to be found and completed in each run."
-msgstr "Permanent perception for every character. It reveals optional desert content in modes that have it; quest stations still have to be found and completed in each run."
+msgid "Permanent perception for every character. It reveals optional desert content in modes that have it, and the royal tombs of the Forgotten King in Necropolis Endless; quest stations still have to be found and completed in each run."
+msgstr "Permanent perception for every character. It reveals optional desert content in modes that have it, and the royal tombs of the Forgotten King in Necropolis Endless; quest stations still have to be found and completed in each run."
 
 msgid "No Insight"
 msgstr "No Insight"
@@ -4554,3 +4554,137 @@ msgstr "Catacombs survived! Climbing back up..."
 
 msgid "Catacombs survived! A reward chest appeared beside you."
 msgstr "Catacombs survived! A reward chest appeared beside you."
+
+# ---------------------------------------------------- The Forgotten King --
+
+#. The Necropolis optional boss (enemy name).
+msgid "The Forgotten King"
+msgstr "The Forgotten King"
+
+#. Boss bar / arrival banner name.
+msgid "THE FORGOTTEN KING"
+msgstr "THE FORGOTTEN KING"
+
+#. Arrival warning banner; {boss} is the boss name, {seconds} the countdown.
+msgid "{boss} RISES FROM HIS TOMB  {seconds}s\nHe floats up at the marked stone"
+msgstr "{boss} RISES FROM HIS TOMB  {seconds}s\nHe floats up at the marked stone"
+
+#. The Forgotten King's two attacks.
+msgid "Royal Judgement"
+msgstr "Royal Judgement"
+
+msgid "Golden Seals"
+msgstr "Golden Seals"
+
+#. Boss phase hints under the boss bar.
+msgid "THE KING RISES FROM HIS TOMB"
+msgstr "THE KING RISES FROM HIS TOMB"
+
+msgid "ROYAL JUDGEMENT - stand in the bright wedge"
+msgstr "ROYAL JUDGEMENT - stand in the bright wedge"
+
+msgid "GOLDEN SEALS - leave through the open path"
+msgstr "GOLDEN SEALS - leave through the open path"
+
+msgid "THE KING FALTERS - strike now"
+msgstr "THE KING FALTERS - strike now"
+
+msgid "THE KING FADES INTO SHADOW"
+msgstr "THE KING FADES INTO SHADOW"
+
+#. Shown for a few seconds when the King enrages at half health.
+msgid "THE KING'S WRATH - wider judgement, more seals"
+msgstr "THE KING'S WRATH - wider judgement, more seals"
+
+#. Result screen line after the optional King fell.
+msgid "The Forgotten King awoke and fell"
+msgstr "The Forgotten King awoke and fell"
+
+#. Royal tombs quest: Insight line progress.
+msgid "Royal tombs opened: {count}/{total}"
+msgstr "Royal tombs opened: {count}/{total}"
+
+msgid "All royal tombs opened. Awaken the Forgotten King."
+msgstr "All royal tombs opened. Awaken the Forgotten King."
+
+msgid "Defeat the Forgotten King."
+msgstr "Defeat the Forgotten King."
+
+#. Royal tombs quest: refusals.
+msgid "A marked elite still prowls. Defeat it first."
+msgstr "A marked elite still prowls. Defeat it first."
+
+msgid "A boss is coming. The King can wait."
+msgstr "A boss is coming. The King can wait."
+
+#. Royal tombs quest: sightings and fades.
+msgid "Insight reveals the Forgotten King's seal. Follow its beam."
+msgstr "Insight reveals the Forgotten King's seal. Follow its beam."
+
+msgid "Insight reveals a royal tomb ({number}/{total}). Follow its golden beam."
+msgstr "Insight reveals a royal tomb ({number}/{total}). Follow its golden beam."
+
+msgid "Central yard"
+msgstr "Central yard"
+
+msgid "The King's seal sinks into the dark. It will rise again."
+msgstr "The King's seal sinks into the dark. It will rise again."
+
+msgid "The royal tomb fades. Insight will find it again."
+msgstr "The royal tomb fades. Insight will find it again."
+
+#. Royal tombs quest: opening the tombs and the awakening.
+msgid "All three royal seals are broken. The Forgotten King stirs..."
+msgstr "All three royal seals are broken. The Forgotten King stirs..."
+
+msgid "Royal seal broken ({count}/{total}). Insight will reveal the next tomb."
+msgstr "Royal seal broken ({count}/{total}). Insight will reveal the next tomb."
+
+msgid "Press again to awaken the Forgotten King."
+msgstr "Press again to awaken the Forgotten King."
+
+msgid "The King's seal flickers. Try again in a moment."
+msgstr "The King's seal flickers. Try again in a moment."
+
+msgid "The Forgotten King awakens!"
+msgstr "The Forgotten King awakens!"
+
+msgid "The King did not rise. His seal awaits you again."
+msgstr "The King did not rise. His seal awaits you again."
+
+#. World prompt verbs at a royal tomb and at the King's seal.
+msgid "Break seal"
+msgstr "Break seal"
+
+msgid "Awaken"
+msgstr "Awaken"
+
+#. Site names and details beside a revealed tomb / seal.
+msgid "Royal Tomb"
+msgstr "Royal Tomb"
+
+msgid "The King's Seal"
+msgstr "The King's Seal"
+
+msgid "Press again to awaken him."
+msgstr "Press again to awaken him."
+
+msgid "Awaken the Forgotten King. Defeat him for a reward chest."
+msgstr "Awaken the Forgotten King. Defeat him for a reward chest."
+
+msgid "Break its seal ({count}/{total} opened)."
+msgstr "Break its seal ({count}/{total} opened)."
+
+#. HUD guidance lines; {place} is "West loop", "East loop" or "Central yard".
+msgid "The King's Seal: {place}, {distance}m - awaken him"
+msgstr "The King's Seal: {place}, {distance}m - awaken him"
+
+msgid "Royal tomb {number}/{total}: {place}, {distance}m"
+msgstr "Royal tomb {number}/{total}: {place}, {distance}m"
+
+#. Screen-edge arrow tags (followed by the distance).
+msgid "ROYAL TOMB"
+msgstr "ROYAL TOMB"
+
+msgid "KING'S SEAL"
+msgstr "KING'S SEAL"

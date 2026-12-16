@@ -19,6 +19,8 @@
 [ext_resource type="Resource" path="res://data/run/necropolis_timed_events.tres" id="17_timeline"]
 [ext_resource type="Resource" path="res://data/run/necropolis_survival15_timed_events.tres" id="18_timeline_15"]
 [ext_resource type="PackedScene" path="res://scenes/encounters/catacombs_encounter.tscn" id="19_catacombs"]
+[ext_resource type="Resource" path="res://data/bosses/forgotten_king.tres" id="20_king"]
+[ext_resource type="PackedScene" path="res://scenes/encounters/forgotten_king_encounter.tscn" id="21_king_tombs"]
 
 [sub_resource type="Resource" id="Stage_walkers_only"]
 script = ExtResource("2_stage")
@@ -63,6 +65,8 @@ content_ready = true
 locked_hint = "Defeat the Gravebound Pursuer on the Desert Dunes in Endless or Survive 15 Min."
 home_area = ExtResource("10_home")
 insight_sites = false
+insight_encounters = true
+optional_boss = ExtResource("20_king")
 loading_message = "Preparing the necropolis..."
 spawn_stages = Array[ExtResource("2_stage")]([SubResource("Stage_walkers_only"), SubResource("Stage_runners_join"), SubResource("Stage_jackals_join"), SubResource("Stage_tanks_join"), SubResource("Stage_bloated_join"), SubResource("Stage_late_mix")])
 music_cue = &"necropolis"
@@ -71,6 +75,6 @@ regular_boss = ExtResource("14_keeper")
 necromancer_plan = ExtResource("11_necromancers")
 demi_reaper_plan = ExtResource("12_demi_reapers")
 horde_plan = ExtResource("13_horde")
-encounters = Array[PackedScene]([ExtResource("15_sarcophagus"), ExtResource("16_altar"), ExtResource("19_catacombs")])
+encounters = Array[PackedScene]([ExtResource("15_sarcophagus"), ExtResource("16_altar"), ExtResource("19_catacombs"), ExtResource("21_king_tombs")])
 timed_schedule = ExtResource("17_timeline")
 timed_schedule_15 = ExtResource("18_timeline_15")

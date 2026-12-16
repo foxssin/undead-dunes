@@ -24,7 +24,9 @@ extends Node
 #   9. combines activity_block_reason() of every OTHER encounter for an
 #      encounter that asks EncounterContext.activity_block_reason(self)
 #      before starting its own scripted combat activity (mutual exclusion of
-#      scripted encounters without naming them).
+#      scripted encounters without naming them),
+#  10. in a world with Insight encounters (MapDefinition.insight_encounters)
+#      shows the first non-null insight_objective() under the Insight rank.
 # Teardown is the node's own lifetime: the encounter is freed with the arena.
 #
 # MILESTONES (meta progression)
@@ -122,6 +124,12 @@ func activity_block_reason() -> String:
 # true while this encounter owns ordinary arrivals (debug spawning toggle).
 func owns_spawning() -> bool:
 	return false
+
+
+# A SHORT LocText descriptor for the HUD's Insight line (an Insight quest
+# owned by this encounter), or null (the default: nothing to show).
+func insight_objective() -> Variant:
+	return null
 
 
 func on_run_result() -> void:

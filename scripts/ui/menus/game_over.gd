@@ -136,7 +136,10 @@ func _render() -> void:
 	# The optional Insight boss is listed separately; it never
 	# counts as the required boss in the lines above.
 	if int(details.get("optional_bosses_defeated", 0)) > 0:
-		lines.append(LocText.translate("The Thirsting Saint answered and fell"))
+		if String(details.get("optional_boss", "")) == "forgotten_king":
+			lines.append(LocText.translate("The Forgotten King awoke and fell"))
+		else:
+			lines.append(LocText.translate("The Thirsting Saint answered and fell"))
 	lines.append_array(economy_lines(details.get("economy", {})))
 	summary.text = "\n".join(lines)
 

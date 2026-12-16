@@ -3562,8 +3562,8 @@ msgstr "Zaczynasz każde podejście z 1 lekiem"
 msgid "Insight"
 msgstr "Wgląd"
 
-msgid "Permanent perception for every character. It reveals optional desert content in modes that have it; quest stations still have to be found and completed in each run."
-msgstr "Stała percepcja dla każdej postaci. Odsłania opcjonalne treści pustyni w trybach, które je mają; stacje zadania nadal trzeba odnaleźć i ukończyć w każdym podejściu."
+msgid "Permanent perception for every character. It reveals optional desert content in modes that have it, and the royal tombs of the Forgotten King in Necropolis Endless; quest stations still have to be found and completed in each run."
+msgstr "Stała percepcja dla każdej postaci. Odsłania opcjonalne treści pustyni w trybach, które je mają, a w trybie Bez końca w Nekropolii królewskie grobowce Zapomnianego Króla; stacje zadania nadal trzeba odnaleźć i ukończyć w każdym podejściu."
 
 msgid "No Insight"
 msgstr "Brak wglądu"
@@ -4296,3 +4296,120 @@ msgstr "Katakumby przetrwane! Wspinaczka na górę..."
 
 msgid "Catacombs survived! A reward chest appeared beside you."
 msgstr "Katakumby przetrwane! Obok ciebie pojawiła się skrzynia z nagrodą."
+
+msgid "The Forgotten King"
+msgstr "Zapomniany Król"
+
+msgid "THE FORGOTTEN KING"
+msgstr "ZAPOMNIANY KRÓL"
+
+msgid "{boss} RISES FROM HIS TOMB  {seconds}s\nHe floats up at the marked stone"
+msgstr "{boss} POWSTAJE Z GROBOWCA  {seconds} s\nUnosi się przy oznaczonym kamieniu"
+
+msgid "Royal Judgement"
+msgstr "Królewski wyrok"
+
+msgid "Golden Seals"
+msgstr "Złote pieczęcie"
+
+msgid "THE KING RISES FROM HIS TOMB"
+msgstr "KRÓL POWSTAJE Z GROBOWCA"
+
+msgid "ROYAL JUDGEMENT - stand in the bright wedge"
+msgstr "KRÓLEWSKI WYROK — stań w jasnym klinie"
+
+msgid "GOLDEN SEALS - leave through the open path"
+msgstr "ZŁOTE PIECZĘCIE — uciekaj wolną ścieżką"
+
+msgid "THE KING FALTERS - strike now"
+msgstr "KRÓL SIĘ CHWIEJE — uderz teraz"
+
+msgid "THE KING FADES INTO SHADOW"
+msgstr "KRÓL ZNIKA W CIENIU"
+
+msgid "THE KING'S WRATH - wider judgement, more seals"
+msgstr "GNIEW KRÓLA — szerszy wyrok, więcej pieczęci"
+
+msgid "The Forgotten King awoke and fell"
+msgstr "Zapomniany Król przebudził się i poległ"
+
+msgid "Royal tombs opened: {count}/{total}"
+msgstr "Otwarte królewskie grobowce: {count}/{total}"
+
+msgid "All royal tombs opened. Awaken the Forgotten King."
+msgstr "Wszystkie królewskie grobowce są otwarte. Przebudź Zapomnianego Króla."
+
+msgid "Defeat the Forgotten King."
+msgstr "Pokonaj Zapomnianego Króla."
+
+msgid "A marked elite still prowls. Defeat it first."
+msgstr "Oznaczony elitarny wróg wciąż krąży. Najpierw go pokonaj."
+
+msgid "A boss is coming. The King can wait."
+msgstr "Nadciąga boss. Król może poczekać."
+
+msgid "Insight reveals the Forgotten King's seal. Follow its beam."
+msgstr "Wgląd odsłania pieczęć Zapomnianego Króla. Podążaj za jej promieniem."
+
+msgid "Insight reveals a royal tomb ({number}/{total}). Follow its golden beam."
+msgstr "Wgląd odsłania królewski grobowiec ({number}/{total}). Podążaj za jego złotym promieniem."
+
+msgid "Central yard"
+msgstr "Centralny dziedziniec"
+
+msgid "The King's seal sinks into the dark. It will rise again."
+msgstr "Pieczęć Króla zapada się w mrok. Jeszcze powróci."
+
+msgid "The royal tomb fades. Insight will find it again."
+msgstr "Królewski grobowiec znika. Wgląd znów go odnajdzie."
+
+msgid "All three royal seals are broken. The Forgotten King stirs..."
+msgstr "Wszystkie trzy królewskie pieczęcie są złamane. Zapomniany Król się budzi..."
+
+msgid "Royal seal broken ({count}/{total}). Insight will reveal the next tomb."
+msgstr "Królewska pieczęć złamana ({count}/{total}). Wgląd odsłoni następny grobowiec."
+
+msgid "Press again to awaken the Forgotten King."
+msgstr "Naciśnij ponownie, aby przebudzić Zapomnianego Króla."
+
+msgid "The King's seal flickers. Try again in a moment."
+msgstr "Pieczęć Króla migocze. Spróbuj ponownie za chwilę."
+
+msgid "The Forgotten King awakens!"
+msgstr "Zapomniany Król się przebudza!"
+
+msgid "The King did not rise. His seal awaits you again."
+msgstr "Król nie powstał. Jego pieczęć znów na ciebie czeka."
+
+msgid "Break seal"
+msgstr "Złam pieczęć"
+
+msgid "Awaken"
+msgstr "Przebudź"
+
+msgid "Royal Tomb"
+msgstr "Królewski grobowiec"
+
+msgid "The King's Seal"
+msgstr "Pieczęć Króla"
+
+msgid "Press again to awaken him."
+msgstr "Naciśnij ponownie, aby go przebudzić."
+
+msgid "Awaken the Forgotten King. Defeat him for a reward chest."
+msgstr "Przebudź Zapomnianego Króla. Pokonaj go, aby zdobyć skrzynię z nagrodą."
+
+msgid "Break its seal ({count}/{total} opened)."
+msgstr "Złam jego pieczęć (otwarte: {count}/{total})."
+
+msgid "The King's Seal: {place}, {distance}m - awaken him"
+msgstr "Pieczęć Króla: {place}, {distance} m — przebudź go"
+
+msgid "Royal tomb {number}/{total}: {place}, {distance}m"
+msgstr "Królewski grobowiec {number}/{total}: {place}, {distance} m"
+
+msgid "ROYAL TOMB"
+msgstr "KRÓLEWSKI GROBOWIEC"
+
+msgid "KING'S SEAL"
+msgstr "PIECZĘĆ KRÓLA"

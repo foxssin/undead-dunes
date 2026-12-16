@@ -1,0 +1,56 @@
+[gd_scene format=3]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/amethyst.tres" id="Amethyst"]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/basalt.tres" id="Basalt"]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/gold.tres" id="Gold"]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/regalia.tres" id="Regalia"]
+
+[sub_resource type="BoxMesh" id="m1"]
+material = ExtResource("Basalt")
+size = Vector3(1.63, 0.56, 1.63)
+
+[sub_resource type="BoxMesh" id="m2"]
+material = ExtResource("Regalia")
+size = Vector3(1.42, 1.18, 0.65)
+
+[sub_resource type="BoxMesh" id="m3"]
+material = ExtResource("Gold")
+size = Vector3(1.62, 0.24, 0.83)
+
+[sub_resource type="BoxMesh" id="m4"]
+material = ExtResource("Amethyst")
+size = Vector3(0.52, 0.52, 0.15)
+
+[sub_resource type="BoxMesh" id="m5"]
+material = ExtResource("Gold")
+size = Vector3(0.12, 0.8, 0.11)
+
+[node name="RoyalSeal" type="Node3D"]
+
+[node name="Slab" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.28, 0)
+mesh = SubResource("m1")
+
+[node name="Sigil" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1, 0)
+mesh = SubResource("m2")
+
+[node name="Cap" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.6, 0)
+mesh = SubResource("m3")
+
+[node name="Eye" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.13, 0.37)
+rotation = Vector3(0, 0, 0.785)
+mesh = SubResource("m4")
+
+[node name="Ring0" type="MeshInstance3D" parent="."]
+position = Vector3(-0.53, 1.11, 0.36)
+mesh = SubResource("m5")
+
+[node name="Ring2" type="MeshInstance3D" parent="."]
+position = Vector3(0.53, 1.11, 0.36)
+mesh = SubResource("m5")

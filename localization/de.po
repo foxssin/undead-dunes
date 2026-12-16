@@ -3562,8 +3562,8 @@ msgstr "Jeden Lauf mit 1 Heilmittel beginnen"
 msgid "Insight"
 msgstr "Einsicht"
 
-msgid "Permanent perception for every character. It reveals optional desert content in modes that have it; quest stations still have to be found and completed in each run."
-msgstr "Dauerhafte Wahrnehmung für jede Figur. Sie enthüllt optionale Wüsteninhalte in Modi, die sie haben; Queststationen müssen in jedem Lauf weiterhin gefunden und abgeschlossen werden."
+msgid "Permanent perception for every character. It reveals optional desert content in modes that have it, and the royal tombs of the Forgotten King in Necropolis Endless; quest stations still have to be found and completed in each run."
+msgstr "Dauerhafte Wahrnehmung für jede Figur. Sie enthüllt optionale Wüsteninhalte in Modi, die sie haben, und im Endlos-Modus der Nekropole die Königsgräber des Vergessenen Königs; Queststationen müssen in jedem Lauf weiterhin gefunden und abgeschlossen werden."
 
 msgid "No Insight"
 msgstr "Keine Einsicht"
@@ -4296,3 +4296,120 @@ msgstr "Katakomben überlebt! Zurück nach oben ..."
 
 msgid "Catacombs survived! A reward chest appeared beside you."
 msgstr "Katakomben überlebt! Neben dir ist eine Belohnungstruhe erschienen."
+
+msgid "The Forgotten King"
+msgstr "Der Vergessene König"
+
+msgid "THE FORGOTTEN KING"
+msgstr "DER VERGESSENE KÖNIG"
+
+msgid "{boss} RISES FROM HIS TOMB  {seconds}s\nHe floats up at the marked stone"
+msgstr "{boss} ERHEBT SICH AUS SEINEM GRAB  {seconds} s\nEr schwebt am markierten Stein empor"
+
+msgid "Royal Judgement"
+msgstr "Königliches Urteil"
+
+msgid "Golden Seals"
+msgstr "Goldene Siegel"
+
+msgid "THE KING RISES FROM HIS TOMB"
+msgstr "DER KÖNIG ERHEBT SICH AUS SEINEM GRAB"
+
+msgid "ROYAL JUDGEMENT - stand in the bright wedge"
+msgstr "KÖNIGLICHES URTEIL – stell dich in den hellen Keil"
+
+msgid "GOLDEN SEALS - leave through the open path"
+msgstr "GOLDENE SIEGEL – entkomme über den freien Pfad"
+
+msgid "THE KING FALTERS - strike now"
+msgstr "DER KÖNIG WANKT – schlag jetzt zu"
+
+msgid "THE KING FADES INTO SHADOW"
+msgstr "DER KÖNIG VERBLASST IM SCHATTEN"
+
+msgid "THE KING'S WRATH - wider judgement, more seals"
+msgstr "DER ZORN DES KÖNIGS – weiteres Urteil, mehr Siegel"
+
+msgid "The Forgotten King awoke and fell"
+msgstr "Der Vergessene König erwachte und fiel"
+
+msgid "Royal tombs opened: {count}/{total}"
+msgstr "Königsgräber geöffnet: {count}/{total}"
+
+msgid "All royal tombs opened. Awaken the Forgotten King."
+msgstr "Alle Königsgräber sind geöffnet. Erwecke den Vergessenen König."
+
+msgid "Defeat the Forgotten King."
+msgstr "Besiege den Vergessenen König."
+
+msgid "A marked elite still prowls. Defeat it first."
+msgstr "Ein markierter Elitegegner streift noch umher. Besiege ihn zuerst."
+
+msgid "A boss is coming. The King can wait."
+msgstr "Ein Boss naht. Der König kann warten."
+
+msgid "Insight reveals the Forgotten King's seal. Follow its beam."
+msgstr "Die Einsicht enthüllt das Siegel des Vergessenen Königs. Folge seinem Lichtstrahl."
+
+msgid "Insight reveals a royal tomb ({number}/{total}). Follow its golden beam."
+msgstr "Die Einsicht enthüllt ein Königsgrab ({number}/{total}). Folge seinem goldenen Lichtstrahl."
+
+msgid "Central yard"
+msgstr "Zentraler Hof"
+
+msgid "The King's seal sinks into the dark. It will rise again."
+msgstr "Das Siegel des Königs versinkt im Dunkel. Es wird wieder auftauchen."
+
+msgid "The royal tomb fades. Insight will find it again."
+msgstr "Das Königsgrab verblasst. Die Einsicht wird es wiederfinden."
+
+msgid "All three royal seals are broken. The Forgotten King stirs..."
+msgstr "Alle drei Königssiegel sind gebrochen. Der Vergessene König regt sich ..."
+
+msgid "Royal seal broken ({count}/{total}). Insight will reveal the next tomb."
+msgstr "Königssiegel gebrochen ({count}/{total}). Die Einsicht enthüllt das nächste Grab."
+
+msgid "Press again to awaken the Forgotten King."
+msgstr "Drücke erneut, um den Vergessenen König zu erwecken."
+
+msgid "The King's seal flickers. Try again in a moment."
+msgstr "Das Siegel des Königs flackert. Versuche es gleich noch einmal."
+
+msgid "The Forgotten King awakens!"
+msgstr "Der Vergessene König erwacht!"
+
+msgid "The King did not rise. His seal awaits you again."
+msgstr "Der König hat sich nicht erhoben. Sein Siegel erwartet dich erneut."
+
+msgid "Break seal"
+msgstr "Siegel brechen"
+
+msgid "Awaken"
+msgstr "Erwecken"
+
+msgid "Royal Tomb"
+msgstr "Königsgrab"
+
+msgid "The King's Seal"
+msgstr "Das Siegel des Königs"
+
+msgid "Press again to awaken him."
+msgstr "Drücke erneut, um ihn zu erwecken."
+
+msgid "Awaken the Forgotten King. Defeat him for a reward chest."
+msgstr "Erwecke den Vergessenen König. Besiege ihn für eine Belohnungstruhe."
+
+msgid "Break its seal ({count}/{total} opened)."
+msgstr "Brich sein Siegel ({count}/{total} geöffnet)."
+
+msgid "The King's Seal: {place}, {distance}m - awaken him"
+msgstr "Das Siegel des Königs: {place}, {distance} m – erwecke ihn"
+
+msgid "Royal tomb {number}/{total}: {place}, {distance}m"
+msgstr "Königsgrab {number}/{total}: {place}, {distance} m"
+
+msgid "ROYAL TOMB"
+msgstr "KÖNIGSGRAB"
+
+msgid "KING'S SEAL"
+msgstr "KÖNIGSSIEGEL"

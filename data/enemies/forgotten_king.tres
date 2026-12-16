@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="EnemyDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/definitions/enemy_definition.gd" id="1_enemy"]
+[ext_resource type="Resource" path="res://data/appearances/forgotten_king.tres" id="9_appearance"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/forgotten_king.tscn" id="2_scene"]
+
+[resource]
+script = ExtResource("1_enemy")
+appearance = ExtResource("9_appearance")
+id = &"forgotten_king"
+display_name = "The Forgotten King"
+is_boss = true
+movement_speed = 2.5
+max_health = 16000
+knockback_resistance = 0.9
+radius = 1.1
+height = 4.4
+color = Color(0.42, 0.3, 0.52, 1)
+xp_reward = 0
+cure_drop_chance = 0.0
+spawn_cost = 0.1
+max_alive = 1
+scene = ExtResource("2_scene")
+spawn_sound = &""
+spawn_sound_chance = 0.0
+hit_sound = &"boss_hit"
+death_sound = &"forgotten_king_death"
+body_shove_resistance = 1.0
+body_shove_max_speed = 0.0
+body_mass = 20.0
