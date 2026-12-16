@@ -71,6 +71,12 @@ extends Node3D
 #                           actual outcome of an opened chest and permanent
 #                           unlock notices (bounded queue); grants nothing;
 #                           composed right before the reward chests
+#   NecromancerController   only for a world whose MapDefinition has a
+#                           necromancer_plan (the Necropolis): caster
+#                           arrivals, jade grave warnings and raised Walkers
+#                           (scripts/director/necromancer_controller.gd);
+#                           advanced right before the SpawnDirector, kept
+#                           before the reward chests
 #   RewardChestController   collectible reward chests (reservation, bounded
 #                           placement, explicit interact opening); composed
 #                           LAST so it gets the interact press first
@@ -108,7 +114,8 @@ extends Node3D
 #   infection expiry (the countdown's share split at a Steady Pulse's end) ->
 #   cure lifetimes/economy -> blessing -> rescue ->
 #   scheduled boss (unless an encounter holds it) -> Timed timeline (Survival
-#   only) -> encounters -> spawn director -> hazards -> oasis field -> travel
+#   only) -> encounters -> necromancers (a world with a plan only) -> spawn
+#   director -> hazards -> oasis field -> travel
 #   -> heartbeat -> HUD -> discovery hints -> reward chests -> Resonance
 #   Gland (buff tick, ground expiry, cooldown, pull of glands and usable
 #   Cures with the step's ACTIVE share, landing on expiry, gland pickup;
@@ -302,6 +309,7 @@ const DeathContext := preload("res://scripts/combat/death_context.gd")
 const CoinDropControllerScript := preload("res://scripts/coins/coin_drop_controller.gd")
 # Player health: the physical bandage kits (health pickups).
 const MedkitDropControllerScript := preload("res://scripts/medkits/medkit_drop_controller.gd")
+const NecromancerControllerScript := preload("res://scripts/director/necromancer_controller.gd")
 const RUN_ENTRY_POLICY := preload("res://scripts/progression/unlocks/run_entry_policy.gd")
 const TITLE_SCENE := "res://scenes/ui/menus/title_screen.tscn"
 const DEBUG_HOOKS_SCRIPT := "res://scripts/debug/debug_hooks.gd"
@@ -450,6 +458,8 @@ var reward_chests: RewardChestController
 var reward_reveal: RewardRevealController
 # Timed Survival only (null in Endless).
 var timed_events: TimedEventController
+# The world's Necromancer pressure (null unless its map has a plan).
+var necromancers: NecromancerControllerScript
 var encounters: Array[RunEncounter] = []
 var encounter_context: EncounterContext
 var debug_hooks: RefCounted
@@ -493,6 +503,10 @@ var causal_chain_kills: int = 0
 var assist_kills: int = 0
 var enemy_effect_kills_unrewarded: int = 0
 var enemy_effect_notices_refused: int = 0
+# Genuine deaths of Necromancer-raised Walkers (reward-free branch) and
+# replayed notices of such a death that were refused.
+var raised_minion_deaths: int = 0
+var raised_minion_notices_refused: int = 0
 # Endless time-based difficulty level from the director (HUD only).
 var difficulty_level: int = 1
 # Why the run was lost: &"health" (player health: HP reached zero), &"infection"
@@ -720,6 +734,7 @@ func _ready() -> void:
 	if not bosses.apply_hunter_policy(mode_policy.hunter_event, map_id) and mode_policy.hunter_finale \
 			and bosses.apply_regular_finale(map_id):
 		hud_objective = REGULAR_FINALE_OBJECTIVE
+	_compose_necromancers()
 	_apply_area_context(false)
 	_bind_encounters()
 	refresh_hud()
@@ -945,6 +960,35 @@ func _compose_controllers() -> void:
 		combat.debug_guard = debug_hooks
 		discovery.debug_enabled = true
 		travel.debug_enabled = true
+
+
+func _compose_necromancers() -> void:
+	# Only a world with a NecromancerPlan gets the controller (every mode). It
+	# needs the configured director, so it is composed after it, and placed
+	# before the reward chests, which stay the last controller.
+	if map == null or map.necromancer_plan == null:
+		return
+	necromancers = NecromancerControllerScript.new()
+	necromancers.name = "Necromancers"
+	var root := get_node(^"Controllers")
+	root.add_child(necromancers)
+	root.move_child(necromancers, reward_chests.get_index())
+	necromancers.setup(director, player, enemies, map, get_elapsed_time, _necromancer_pause_reason, spawn_seed)
+
+
+func _necromancer_pause_reason() -> StringName:
+	# Pressure windows in which no caster arrives and no grave is raised (see
+	# NecromancerController PRESSURE WINDOWS). Internal ids, never shown.
+	if _boss_blocks():
+		return &"boss"
+	if is_victory_due():
+		return &"victory"
+	if director.timeline_hold or director.is_arrival_held():
+		return &"arrival_hold"
+	for encounter in encounters:
+		if not encounter.activity_block_reason().is_empty():
+			return &"encounter"
+	return &""
 
 
 func _bind_encounters() -> void:
@@ -1432,6 +1476,10 @@ func advance_frame(delta: float) -> void:
 			encounter.advance(delta)
 			if not flow.is_playing():
 				return
+	# The Necromancers right before ordinary arrivals: grave reservations made
+	# this frame already count for the director's schedule.
+	if necromancers != null:
+		necromancers.advance(delta)
 	director.advance(delta, elapsed_time)
 	hazards.advance(delta)
 	oasis.advance_field(delta, elapsed_time)
@@ -1712,6 +1760,12 @@ func on_enemy_defeated(enemy: Node3D) -> void:
 	# handling. Removal/replacement never enters this real death pipeline.
 	if not is_instance_valid(enemy) or enemy.definition == null or not enemy.is_dead:
 		return
+	# NECROMANCER: a Walker raised by a caster carries an explicit mark set at
+	# spawn (NecromancerController RAISED WALKERS). Its death is world
+	# bookkeeping only, whoever killed it: see _on_raised_minion_death.
+	if NecromancerControllerScript.is_raised_minion(enemy):
+		_on_raised_minion_death(enemy)
+		return
 	# The AUTHORITATIVE facts of this death (combat lifecycle): a genuine death's
 	# frozen DeathContext (killing kind, death point) wins over the mutable
 	# legacy death_cause and the live corpse position, so an earlier
@@ -1927,6 +1981,21 @@ func on_enemy_defeated(enemy: Node3D) -> void:
 	check_level_up()
 
 
+func _on_raised_minion_death(enemy: Node3D) -> void:
+	# A raised Walker's genuine death: no kill count, progress kill fact
+	# (mastery, achievements, economy units), XP shard, Cure / Resonance /
+	# Coin / medkit roll, Ultimate charge, Timed credit or weapon proc. The
+	# once-only proc claim is still consumed as CLEANUP (residual bleed
+	# released without a spread, a Powder Mark removed without a blast), so
+	# nothing of the corpse lingers. Preclaimed: a replayed notice is refused.
+	if bool(enemy.get("enemy_reward_claimed")):
+		raised_minion_notices_refused += 1
+		return
+	enemy.set("enemy_reward_claimed", true)
+	raised_minion_deaths += 1
+	combat.on_kill_accepted(enemy, false)
+
+
 func _on_enemy_effect_death(enemy: Node3D, death: DeathContext, route: StringName) -> void:
 	# ENEMY INTERACTIONS: the enemy-effect branch of the ONE kill pipeline for a
 	# death caused by an opted-in enemy field (see on_enemy_defeated). The
@@ -2099,6 +2168,9 @@ func _freeze_after_secure() -> void:
 		_commit_progress_result(walk_open)
 	if not is_inside_tree() or not victory_secured or flow.state == RunFlow.State.TRANSITION:
 		return
+	if necromancers != null:
+		# No grave of the old fight survives into the reward walk.
+		necromancers.cancel_all()
 	hazards.clear_all()
 	for bullet in bullets.get_children():
 		bullets.remove_child(bullet)
@@ -2537,6 +2609,8 @@ func _apply_area_context(retarget_map: bool) -> void:
 	medkits.set_area_context(areas.get_current_id(), areas.get_bounds())
 	if timed_events != null:
 		timed_events.set_area_context(areas.get_bounds())
+	if necromancers != null:
+		necromancers.set_area_context(areas.get_bounds(), blocked, areas.get_map())
 	cures.set_area_presence(areas.get_current_id())
 
 

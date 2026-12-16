@@ -1084,6 +1084,9 @@ msgstr "QUICKSAND"
 msgid "RETURN"
 msgstr "RETURN"
 
+msgid "PORTAL"
+msgstr "PORTAL"
+
 msgid "RETURN - SEALED"
 msgstr "RETURN - SEALED"
 
@@ -3240,6 +3243,10 @@ msgstr "Necropolis"
 #. Run-entry loading screen of the Necropolis.
 msgid "Preparing the necropolis..."
 msgstr "Preparing the necropolis..."
+
+#. Necropolis-only enemy that raises Walkers from jade graves (data/enemies/necromancer.tres).
+msgid "Necromancer"
+msgstr "Necromancer"
 
 msgid "Unlocked - In development"
 msgstr "Unlocked - In development"

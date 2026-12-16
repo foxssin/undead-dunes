@@ -1004,6 +1004,9 @@ msgstr "TREIBSAND"
 msgid "RETURN"
 msgstr "RÜCKWEG"
 
+msgid "PORTAL"
+msgstr "PORTAL"
+
 msgid "RETURN - SEALED"
 msgstr "RÜCKWEG – VERSIEGELT"
 
@@ -3060,6 +3063,9 @@ msgstr "Nekropole"
 
 msgid "Preparing the necropolis..."
 msgstr "Die Nekropole wird vorbereitet ..."
+
+msgid "Necromancer"
+msgstr "Totenbeschwörer"
 
 msgid "Unlocked - In development"
 msgstr "Freigeschaltet – in Entwicklung"

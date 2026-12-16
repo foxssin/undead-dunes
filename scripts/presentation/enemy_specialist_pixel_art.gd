@@ -44,6 +44,10 @@ extends RefCounted
 #     REMNANT    harmless: sand-coloured scattered cells, no outline, no red
 #   The Vulture approach lane uses a dashed, rim-less style (a flight path,
 #   never a danger zone).
+#   STYLE_GRAVE_CIRCLE (the Necromancer's raise warning, drawn by
+#   scripts/director/necromancer_controller.gd): the same circle cover rule in
+#   a small jade palette with a chunky grave-cross motif. It announces where a
+#   Walker will rise; it is never a damage zone.
 #
 # UPRIGHT ATLAS (camera-facing, 0.055 m per texel like the drops; alpha 0/1,
 # alpha-scissor through GunslingerArt's atlas shader; a one-texel dark tinted
@@ -74,6 +78,7 @@ const STYLE_JACKAL_LANE := 0
 const STYLE_VULTURE_LANE := 1
 const STYLE_VULTURE_CIRCLE := 2
 const STYLE_SCORPION_CIRCLE := 3
+const STYLE_GRAVE_CIRCLE := 4
 
 const SHAPE_LANE := 0
 const SHAPE_CIRCLE := 1
@@ -122,6 +127,10 @@ const VULTURE_GROUND := [Color(0.22, 0.03, 0.08), Color(0.48, 0.05, 0.12), Color
 	Color(1.0, 0.30, 0.28), Color(1.0, 0.80, 0.72), Color(0.50, 0.37, 0.22), Color(0.72, 0.60, 0.42)]
 const SCORPION_GROUND := [Color(0.26, 0.08, 0.02), Color(0.55, 0.20, 0.04), Color(0.95, 0.45, 0.08),
 	Color(1.0, 0.56, 0.12), Color(1.0, 0.86, 0.50), Color(0.50, 0.37, 0.22), Color(0.72, 0.60, 0.42)]
+# Necromancer grave: deep jade outline, jade fill, pale jade rim, bone-white
+# front, grave soil for the remnant (matches the Necropolis jade material).
+const GRAVE_GROUND := [Color(0.04, 0.16, 0.12), Color(0.08, 0.34, 0.24), Color(0.16, 0.58, 0.40),
+	Color(0.38, 0.86, 0.62), Color(0.86, 0.96, 0.84), Color(0.20, 0.17, 0.14), Color(0.34, 0.30, 0.24)]
 # Fixed blend alphas per ground key (shader K_* order 1..8).
 const GROUND_ALPHAS := [0.9, 0.42, 0.58, 0.88, 0.92, 0.5, 0.5, 0.22]
 
@@ -270,6 +279,10 @@ void fragment() {
 				motif = mod(float(c.y) + floor(d), 6.0) < 1.0;
 			} else if (style == 2) {
 				motif = abs(m.x) < CELL || abs(m.y) < CELL;
+			} else if (style == 4) {
+				// Grave cross: a two-cell upright and a crossbar near its head.
+				motif = (abs(m.x) < CELL && abs(m.y) < radius * 0.62)
+					|| (abs(m.y + radius * 0.22) < CELL && abs(m.x) < radius * 0.38);
 			} else {
 				motif = mod(floor(length(m) / 0.3), 2.0) < 0.5 && checker;
 			}
@@ -344,6 +357,8 @@ static func ground_palette(style: int) -> Array:
 			return VULTURE_GROUND
 		STYLE_SCORPION_CIRCLE:
 			return SCORPION_GROUND
+		STYLE_GRAVE_CIRCLE:
+			return GRAVE_GROUND
 	return JACKAL_GROUND
 
 
@@ -359,7 +374,8 @@ static func new_ground_material(style: int) -> ShaderMaterial:
 	material.set_shader_parameter(&"alphas_a", Vector4(GROUND_ALPHAS[0], GROUND_ALPHAS[1], GROUND_ALPHAS[2], GROUND_ALPHAS[3]))
 	material.set_shader_parameter(&"alphas_b", Vector4(GROUND_ALPHAS[4], GROUND_ALPHAS[5], GROUND_ALPHAS[6], GROUND_ALPHAS[7]))
 	material.set_shader_parameter(&"style", style)
-	material.set_shader_parameter(&"shape", SHAPE_CIRCLE if style == STYLE_VULTURE_CIRCLE or style == STYLE_SCORPION_CIRCLE else SHAPE_LANE)
+	material.set_shader_parameter(&"shape", SHAPE_CIRCLE if style == STYLE_VULTURE_CIRCLE or style == STYLE_SCORPION_CIRCLE \
+		or style == STYLE_GRAVE_CIRCLE else SHAPE_LANE)
 	# Every per-instance uniform starts explicit (hidden, empty geometry).
 	material.set_shader_parameter(&"phase", PHASE_HIDDEN)
 	material.set_shader_parameter(&"frame", 0)

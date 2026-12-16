@@ -67,6 +67,10 @@ extends Resource
 @export var music_cue: StringName = &""
 # Optional rescue carrier body. Null preserves the surface Tank.
 @export var rescue_enemy: EnemyDefinition
+# Optional Necromancer pressure of this world: a NecromancerPlan
+# (scripts/definitions/necromancer_plan.gd, preloaded by path, hence typed
+# Resource). Null = no Necromancer; only the Necropolis sets one.
+@export var necromancer_plan: Resource
 
 
 func get_stage(elapsed: float) -> EnemySpawnStage:

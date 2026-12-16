@@ -1004,6 +1004,9 @@ msgstr "RUCHOME PIASKI"
 msgid "RETURN"
 msgstr "POWRÓT"
 
+msgid "PORTAL"
+msgstr "PORTAL"
+
 msgid "RETURN - SEALED"
 msgstr "POWRÓT — ZAPIECZĘTOWANY"
 
@@ -3060,6 +3063,9 @@ msgstr "Nekropolia"
 
 msgid "Preparing the necropolis..."
 msgstr "Przygotowywanie nekropolii..."
+
+msgid "Necromancer"
+msgstr "Nekromanta"
 
 msgid "Unlocked - In development"
 msgstr "Odblokowane — w przygotowaniu"

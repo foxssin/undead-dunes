@@ -6,7 +6,9 @@ extends RefCounted
 # owner's "provenance" modifier (default PROVENANCE_REGULAR: ordinary
 # arrivals, scheduled bosses, encounter waves, the rescue carrier). The
 # optional boss owner passes PROVENANCE_OPTIONAL_BOSS, debug spawns
-# PROVENANCE_DEBUG, a future summoner PROVENANCE_SUMMONED. The same
+# PROVENANCE_DEBUG, the Necromancer's raised Walkers PROVENANCE_SUMMONED
+# (scripts/director/necromancer_controller.gd; their deaths are additionally
+# reward-free through the Arena's raised-Walker branch). The same
 # predicate governs qualified-time hits and kill currency, so farming a
 # non-regular target can neither earn kill Coins nor refresh the qualified
 # window even when it never dies. An enemy WITHOUT the stamp (a hand-made

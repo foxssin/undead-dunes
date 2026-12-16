@@ -425,7 +425,19 @@ The second starting world. Data: `data/maps/necropolis.tres` (spawn stages of ex
 
 **Decor variation.** Each `Decor/<Socket>` holds saved variant nodes (candle, urn, bones, moss; the first is shown in the editor). `AreaController.activate` calls `apply_variation(variation_seed)` once (seed derived from the area seed; an unseeded run draws one lazily); one independent `RandomNumberGenerator` shows one variant per socket and turns it by a quarter turn. Cosmetic only: no collision, no other RNG.
 
-**Tests.** `tests/regression/necropolis_layout.gd`, `tests/regression/necropolis_run.gd`, `tests/regression/necropolis_menu.gd`; see [`tests/README.md`](../tests/README.md).
+**Tests.** `tests/regression/necropolis_layout.gd`, `tests/regression/necropolis_run.gd`, `tests/regression/necropolis_menu.gd`, `tests/regression/necropolis_necromancer.gd`; see [`tests/README.md`](../tests/README.md).
+
+### Necromancer
+
+A Necropolis-only regular caster that raises existing Walkers. Data: `data/enemies/necromancer.tres` (regular `EnemyDefinition`, `max_alive` 2, normal XP / Cure chance, a `RangeBand` of 10..15 m, scene `scenes/enemies/necromancer.tscn`), `data/appearances/necromancer.tres` (`visual_scene` = the authored `scenes/actors/visuals/necropolis/necromancer.tscn`, modelled facing +Z, so `yaw_offset_degrees` 180) and `data/enemies/necromancer_plan.tres` (`scripts/definitions/necromancer_plan.gd`, every timing, cap and grave rule), referenced only by `MapDefinition.necromancer_plan` of the Necropolis.
+
+**Owners.** `scripts/enemies/necromancer_enemy.gd` is only the body: `RangeIntent` distance keeping, a retreat bent towards the nearest wall and held off it (`edge_preferred_distance` / `edge_min_distance`), `KIND_AUTHORED` terrain steering, an off-screen close-in so it stays reachable, a jade casting glow. `scripts/director/necromancer_controller.gd` (composed by the Arena only when the world has a plan, in every mode, advanced right before the `SpawnDirector`) owns arrivals, raise clocks, graves, reservations and counts. Arrivals start at 90 s of real active time (not the Timed pacing clock), respect `spawning_enabled`, the ordinary cap and every reservation, and use `spawn_definition` with regular provenance and the director's health / XP policy, so a caster kill is an ordinary rewarded kill.
+
+**Raising.** Each caster's clock (first at 5 s, then every 12 s) shows up to 2 graves 1.8..3.6 m away (inside the walls, off solid footprints, 3 m from the player, spaced, clear of bodies; controller-owned RNG), reserves their slots (`reserve_slots`, all or nothing) and, after 1.5 s, re-checks each grave and spawns the plain Walker through that reservation; the remainder is always released. Caps: 6 living children per caster, 12 raised Walkers in total including orphans, pending graves counted. A caster's death or removal (any path, through `defeated` / `tree_exiting`) cancels its graves and reservation at once; its Walkers live on. Boss events or a live boss, a due victory, timeline / encounter arrival holds and another encounter's scripted activity pause arrivals and raising and cancel pending graves. Debug spawns of the caster are plain bodies that never raise.
+
+**Raised Walkers.** Marked in the spawn `setup` Callable (before `enemy_spawned` and `add_child`): `PROVENANCE_SUMMONED`, the `summoned_enemies` group, `raised_minions` + `raised_by` meta, `xp_reward` 0. `Arena.on_enemy_defeated` sends a marked death to `_on_raised_minion_death` before any route: no kill count, progress kill fact, shard, Cure / Resonance / Coin / medkit roll, Ultimate report, Timed credit or weapon proc (cleanup only); replays are refused. Generic `PROVENANCE_SUMMONED` enemies without the mark keep their previous behaviour. Their melee and flesh throw are the ordinary Walker's.
+
+**Presentation.** Graves are `EnemySpecialistPixelArt.STYLE_GRAVE_CIRCLE`: the shared 0.1 m cell ground shader with a small jade palette and a grave-cross motif, a countdown fill quantised to six steps, three ACTIVE and three REMNANT frames on release, hidden on cancel. Views are pooled under the controller (never under `Effects`).
 
 ## Versioned documents
 

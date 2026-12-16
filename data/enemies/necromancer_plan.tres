@@ -1,0 +1,32 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" uid="uid://bn4kr7tq2hxwa" path="res://scripts/definitions/necromancer_plan.gd" id="1_plan"]
+[ext_resource type="Resource" path="res://data/enemies/necromancer.tres" id="2_caster"]
+[ext_resource type="Resource" path="res://data/enemies/walker.tres" id="3_minion"]
+
+[resource]
+script = ExtResource("1_plan")
+caster = ExtResource("2_caster")
+minion = ExtResource("3_minion")
+first_arrival_seconds = 90.0
+arrival_interval_seconds = 20.0
+arrival_retry_seconds = 1.0
+max_casters = 2
+first_raise_seconds = 5.0
+raise_interval_seconds = 12.0
+raise_retry_seconds = 2.0
+raise_count = 2
+warning_seconds = 1.5
+max_children_per_caster = 6
+max_minions_total = 12
+grave_radius = 0.7
+grave_min_distance = 1.8
+grave_max_distance = 3.6
+grave_tries = 12
+grave_player_clearance = 3.0
+grave_body_clearance = 1.0
+grave_spacing = 1.5
+grave_wall_margin = 1.5
+grave_obstacle_margin = 1.0
+edge_preferred_distance = 5.0
+edge_min_distance = 2.5
