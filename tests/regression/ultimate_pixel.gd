@@ -1004,7 +1004,7 @@ func _test_harvest() -> void:
 	# infection sources; NEW every enemy body is harmless (refused as harmless
 	# BEFORE the protection check), so the "enemy" and "boss" roles are the
 	# explicit-attack fixture carrying the REAL shipped profiles (walker.tres
-	# melee 15 HP + infects; the Abomination's charge pattern 40 HP) and reach
+	# melee 25 HP + infects; the Abomination's charge pattern 40 HP) and reach
 	# the SAME production judge path as every non-melee attack. The real
 	# bodies stay spawned (unchanged staging); the hazard stays the real field.
 	var source_script := load(EXPLICIT_SOURCE) as GDScript

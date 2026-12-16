@@ -348,8 +348,8 @@ func _test_profiles() -> void:
 	check(near(jackal.charge_speed, 14.0) and near(jackal.charge_distance, 8.0) and near(jackal.telegraph_seconds, 0.7)
 		and near(jackal.recover_seconds, 0.9) and near(jackal.cooldown_seconds, 2.6) and near(jackal.stagger_knockback, 2.5),
 		"Jackal: speed 14 m/s, distance 8, telegraph 0.7, recovery 0.9, cooldown 2.6, stagger 2.5 preserved")
-	check(near(jackal.hp_damage, 25.0) and not jackal.infects and jackal.attack_key == &"jackal_charge",
-		"Jackal: 25 HP, no infection, key jackal_charge")
+	check(near(jackal.hp_damage, 35.0) and not jackal.infects and jackal.attack_key == &"jackal_charge",
+		"Jackal: 35 HP, no infection, key jackal_charge")
 	check(near(jackal.enemy_shove_distance, 0.8) and near(jackal.enemy_shove_seconds, 0.2) and jackal.enemy_damage == 0.0,
 		"Jackal: ONE 0.8 m / 0.2 s enemy shove, ZERO enemy damage")
 	var abomination := _charge_pattern(ABOMINATION_BOSS)
@@ -379,8 +379,8 @@ func _test_profiles() -> void:
 		and bool(scarab.get(&"tracking_enabled")) and near(float(scarab.get(&"tracking_window_fraction")), 0.5)
 		and near(float(scarab.get(&"tracking_turn_rate_degrees")), 120.0) and near(float(scarab.get(&"tracking_max_turn_degrees")), 10.0),
 		"Scarab: 0.7 m over 0.16 s, first half tracked at 120 deg/s, 10 deg")
-	check(near(float(scarab.get(&"hp_damage")), 10.0) and not bool(scarab.get(&"infects")) and near(float(scarab.get(&"reach")), 0.95)
-		and near(float(scarab.get(&"start_margin")), 0.2), "Scarab: 10 HP, no infection; reach and start margin (start distance) unchanged")
+	check(near(float(scarab.get(&"hp_damage")), 15.0) and not bool(scarab.get(&"infects")) and near(float(scarab.get(&"reach")), 0.95)
+		and near(float(scarab.get(&"start_margin")), 0.2), "Scarab: 15 HP, no infection; reach and start margin (start distance) unchanged")
 	var jackal_turn := rad_to_deg(float(Tracking.call(&"max_possible_turn", _profile_of_charge(jackal), 8.0, 14.0)))
 	check(near(jackal_turn, 75.0 * (8.0 / 3.0) / 14.0, 0.01), "Jackal: largest possible correction %.2f deg (rate-bound)" % jackal_turn)
 	var boss_turn := rad_to_deg(float(Tracking.call(&"max_possible_turn", _profile_of_pattern(abomination), 13.0, 11.0)))

@@ -10,7 +10,7 @@
 [sub_resource type="Resource" id="Hazard_puddle"]
 script = ExtResource("2_hazard")
 radius = 2.2
-hp_damage = 10.0
+hp_damage = 15.0
 infects = true
 attack_key = &"bloated_death_poison"
 
@@ -26,7 +26,7 @@ speed = 6.0
 launch_angle_degrees = 35.0
 max_distance = 9.0
 lifetime = 1.5
-hp_damage = 10.0
+hp_damage = 15.0
 infects = true
 interceptable = true
 attack_key = &"bloated_spit"

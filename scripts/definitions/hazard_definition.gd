@@ -30,7 +30,7 @@ extends Resource
 # freezes the profile when it is created (InfectiousPuddle.configure). Only an
 # ACTIVE field can hit, through the ONE player judge and the global immunity:
 # standing in it may hit again after the immunity ended, never once per frame.
-# Shipped: bloated death poison 10 HP + infects; boss_slam 40 / boss_pulse 30 /
+# Shipped: bloated death poison 15 HP + infects; boss_slam 40 / boss_pulse 30 /
 # saint_pool 30 / abomination_quake 40 / pursuer_cleave 30 / pursuer_furrow 30 /
 # pursuer_ring 30, none infecting (the last four are built in code from their
 # tuning resources, AbominationEscalation and PursuerTuning).

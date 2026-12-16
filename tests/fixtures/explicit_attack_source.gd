@@ -12,7 +12,7 @@ extends Node3D
 # sources the player judge accepts answer current_player_attack() with an
 # EXPLICIT frozen AttackContext. This fixture answers exactly that, with a
 # profile COPIED from real shipped data (by default the Bloated's death
-# poison: 10 HP + infects), so the production judge
+# poison: 15 HP + infects), so the production judge
 # (CombatController._try_contact_hit -> RunState.apply_player_hit) runs
 # unchanged. It has no ledger (like an ACTIVE hazard field: the global
 # immunity alone spaces repeated hits) and never expires.
@@ -33,7 +33,7 @@ func configure_from_hazard(definition: HazardDefinition) -> void:
 
 
 func configure_bloated_poison() -> void:
-	# The shipped Bloated death poison (10 HP + infects).
+	# The shipped Bloated death poison (15 HP + infects).
 	configure_from_hazard((load(BLOATED) as EnemyDefinition).death_hazard)
 
 

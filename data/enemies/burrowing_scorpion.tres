@@ -16,7 +16,7 @@ recovery_seconds = 1.8
 cooldown_seconds = 4.0
 max_concurrent = 2
 strike_sound = &"scorpion_sting"
-hp_damage = 20.0
+hp_damage = 30.0
 infects = false
 attack_key = &"scorpion_eruption"
 

@@ -25,7 +25,7 @@ extends "res://scripts/enemies/specialist_enemy.gd"
 #             shadow slides along the lane and shrinks as the bird drops.
 #   STRIKE    lands: the marked circle hits for strike_seconds through the
 #             run's ONE player judge (one accepted hit per dive, immunity,
-#             Sand Step; player hit profile vulture_dive: 20 HP, no infection,
+#             Sand Step; player hit profile vulture_dive: 30 HP, no infection,
 #             frozen at the WARNING start). This is the ONLY harmful phase.
 #   RECOVER   grounded, dazed (gold glow), HITTABLE and HARMLESS for
 #             recovery_seconds (1.9 s by default: about 9 Pistol shots, two
@@ -251,7 +251,7 @@ func _set_state(next: VultureState) -> void:
 				orbit_sign = -orbit_sign
 		VultureState.WARNING:
 			attacks_started += 1
-			# STRIKE PROFILE (player health): this dive's frozen 20 HP profile.
+			# STRIKE PROFILE (player health): this dive's frozen 30 HP profile.
 			arm_strike_attack()
 			show_marker(MARKER_COLOR)
 			_show_lane()

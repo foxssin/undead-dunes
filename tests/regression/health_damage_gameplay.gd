@@ -25,7 +25,7 @@ extends SceneTree
 #             priority ends the run with the health cause; one judge offer per flight: REAL default
 #             pool Bloated flights (infecting AND damage-only) whose
 #             hit_accepted listener clears only the immunity and judges the
-#             SAME ball again get ONE hit / signal / 10 HP debit and no second
+#             SAME ball again get ONE hit / signal / 15 HP debit and no second
 #             infection penalty, a genuinely newer flight in the same slot
 #             still hits, and a listener that clears the pool and relaunches
 #             the slot keeps its newer flight (generation-bound cleanup)
@@ -438,15 +438,15 @@ func stage_boss_charge(arena: Node, offset: Vector3) -> Node3D:
 func _test_profiles() -> void:
 	var arena: Node = await make_arena()
 	# Melee: the four approved profiles through real strikes.
-	for row: Array in [[WALKER, 15.0, true, "Walker grab"], [TANK, 30.0, true, "Tank arm slam"],
-			[SCARAB, 10.0, false, "Scarab bite"]]:
+	for row: Array in [[WALKER, 25.0, true, "Walker grab"], [TANK, 45.0, true, "Tank arm slam"],
+			[SCARAB, 15.0, false, "Scarab bite"]]:
 		var hit: Dictionary = await melee_hit(arena, String(row[0]))
 		if require(not hit.is_empty() and int(hit.get("hits", 0)) == 1, "%s: a real strike landed once" % row[3]):
 			check(near(float(hit["lost"]), float(row[1])), "%s: exactly %.0f HP" % [row[3], float(row[1])])
 			check(bool(hit["infected"]) == bool(row[2]), "%s: infects = %s" % [row[3], str(row[2])])
 			check(StringName(hit["result"]) == (RunState.HIT_INFECTED if bool(row[2]) else RunState.HIT_DAMAGED),
 				"%s: result %s" % [row[3], String(hit["result"])])
-	# Runner: ONE accepted hit (12 HP) per double claw, even with the immunity
+	# Runner: ONE accepted hit (20 HP) per double claw, even with the immunity
 	# cleared after the first window.
 	reset_vitals(arena)
 	arena.combat.clear_transient_actors(null)
@@ -469,7 +469,7 @@ func _test_profiles() -> void:
 		state.immunity_remaining = 1.0e6
 		check(state.hits_taken - runner_hits_before == 1 and int(runner.get("melee_hits_accepted")) == 1,
 			"Runner: ONE accepted hit per double claw")
-		check(near(100.0 - state.hp, 12.0) and state.is_infected(), "Runner: 12 HP in total + infection")
+		check(near(100.0 - state.hp, 20.0) and state.is_infected(), "Runner: 20 HP in total + infection")
 	# Bloated spit: the real pool and lob with the Bloated's frozen profile.
 	reset_vitals(arena)
 	arena.combat.clear_transient_actors(null)
@@ -484,8 +484,8 @@ func _test_profiles() -> void:
 			await physics_frame
 			if arena.run_state.hits_taken > hits_before:
 				break
-		check(arena.run_state.hits_taken == hits_before + 1 and near(100.0 - arena.run_state.hp, 10.0)
-			and arena.run_state.is_infected(), "Bloated spit: 10 HP + infection")
+		check(arena.run_state.hits_taken == hits_before + 1 and near(100.0 - arena.run_state.hp, 15.0)
+			and arena.run_state.is_infected(), "Bloated spit: 15 HP + infection")
 	# Flesh ball: the Walker's real profile frozen into the flight.
 	reset_vitals(arena)
 	arena.combat.clear_transient_actors(null)
@@ -505,9 +505,9 @@ func _test_profiles() -> void:
 			await physics_frame
 			if arena.run_state.hits_taken > hits_before:
 				break
-		check(arena.run_state.hits_taken == hits_before + 1 and near(100.0 - arena.run_state.hp, 10.0)
-			and arena.run_state.is_infected(), "Walker flesh ball: 10 HP + infection")
-	# Jackal CHARGE: 25 HP, no infection (judge + the real poll geometry).
+		check(arena.run_state.hits_taken == hits_before + 1 and near(100.0 - arena.run_state.hp, 15.0)
+			and arena.run_state.is_infected(), "Walker flesh ball: 15 HP + infection")
+	# Jackal CHARGE: 35 HP, no infection (judge + the real poll geometry).
 	reset_vitals(arena)
 	arena.combat.clear_transient_actors(null)
 	await physics(2)
@@ -517,8 +517,8 @@ func _test_profiles() -> void:
 		jackal.call("_start_telegraph", arena.player.global_position - jackal.global_position)
 		jackal.call("_set_state", JACKAL_CHARGE)
 		var outcome := judge(arena, jackal)
-		check(bool(outcome["accepted"]) and near(float(outcome["lost"]), 25.0) and not bool(outcome["infected"])
-			and outcome["result"] == RunState.HIT_DAMAGED, "Jackal charge: 25 HP, no infection")
+		check(bool(outcome["accepted"]) and near(float(outcome["lost"]), 35.0) and not bool(outcome["infected"])
+			and outcome["result"] == RunState.HIT_DAMAGED, "Jackal charge: 35 HP, no infection")
 		check(jackal.call("current_player_attack") == null and int(jackal.get("charge_hits_accepted")) == 1,
 			"the charge's ONE accepted hit closed its ledger")
 	# Vulture dive and Scorpion eruption: real STRIKE windows.
@@ -532,8 +532,8 @@ func _test_profiles() -> void:
 		striker.call("debug_ready_attack")
 		if require(step_until_state(striker, "STRIKE", 900), "%s: reaches its real STRIKE" % row[2]):
 			var hit := judge(arena, striker)
-			check(bool(hit["accepted"]) and near(float(hit["lost"]), 20.0) and not bool(hit["infected"]),
-				"%s: 20 HP, no infection" % row[2])
+			check(bool(hit["accepted"]) and near(float(hit["lost"]), 30.0) and not bool(hit["infected"]),
+				"%s: 30 HP, no infection" % row[2])
 			check(not bool(judge(arena, striker)["accepted"]), "%s: one accepted hit per strike" % row[2])
 	# Abomination CHARGE sweep: 40 HP, no infection; one hit per charge.
 	reset_vitals(arena)
@@ -548,7 +548,7 @@ func _test_profiles() -> void:
 		check(not bool(judge(arena, boss)["accepted"]), "one accepted hit per boss charge")
 	# Hazard fields with their shipped profiles.
 	var hero: Vector3 = arena.player.global_position
-	for row: Array in [[(load(BLOATED) as EnemyDefinition).death_hazard, 10.0, true, "death poison"], [load(SLAM), 40.0, false, "Plague Slam"],
+	for row: Array in [[(load(BLOATED) as EnemyDefinition).death_hazard, 15.0, true, "death poison"], [load(SLAM), 40.0, false, "Plague Slam"],
 			[load(PULSE), 30.0, false, "slam pulse"], [load(POOL), 30.0, false, "Weeping Pool"]]:
 		reset_vitals(arena)
 		arena.hazards.call("clear_all")
@@ -711,7 +711,7 @@ func _spit_reentry_case(arena: Node, infecting: bool) -> void:
 	# Spit reentry (15 checks): a REAL Bloated holder, the run's DEFAULT poison pool
 	# and a real lob that physically reaches the player's capsule through the
 	# arena's own PLAYING step (no fabricated source, no forced hit). The
-	# explicit 10 HP profile with infects = `infecting`.
+	# explicit 15 HP profile with infects = `infecting`.
 	var label := "infecting default spit" if infecting else "damage-only default spit"
 	var state: RunState = arena.run_state
 	reset_vitals(arena)
@@ -733,7 +733,7 @@ func _spit_reentry_case(arena: Node, infecting: bool) -> void:
 	spit_probe_answers.clear()
 	spit_probe_infection_before = -1.0
 	spit_probe_infection_after = -1.0
-	check(launch_ball(arena, pool, holder, spec, null, label), "%s: the default pool launches the real 10 HP flight" % label)
+	check(launch_ball(arena, pool, holder, spec, null, label), "%s: the default pool launches the real 15 HP flight" % label)
 	var ball := live_ball(pool)
 	var generation := int(ball.get("generation")) if ball != null else -1
 	var claimed_before := int(ball.get("offers_claimed")) if ball != null else -1
@@ -751,7 +751,7 @@ func _spit_reentry_case(arena: Node, infecting: bool) -> void:
 		"%s: hit_accepted clears the immunity and judges the SAME ball again: refused" % label)
 	check(state.hits_taken == hits_before + 1 and int(pool.get("judged_accepted")) == accepted_before + 1,
 		"%s: exactly one accepted hit despite the cleared global immunity" % label)
-	check(near(state.hp, 90.0), "%s: exactly one 10 HP debit" % label)
+	check(near(state.hp, 85.0), "%s: exactly one 15 HP debit" % label)
 	if infecting:
 		check(results == [RunState.HIT_INFECTED] and state.is_infected(), "%s: the explicit infects flag starts ONE infection" % label)
 		check(spit_probe_infection_before >= 0.0 and near(spit_probe_infection_after, spit_probe_infection_before)
@@ -779,8 +779,8 @@ func _spit_reentry_case(arena: Node, infecting: bool) -> void:
 		if state.hits_taken > newer_before:
 			break
 	state.immunity_remaining = 1.0e6
-	check(state.hits_taken == newer_before + 1 and near(state.hp, 80.0) and results.size() == 1,
-		"%s: the newer flight still hits exactly once (10 HP)" % label)
+	check(state.hits_taken == newer_before + 1 and near(state.hp, 70.0) and results.size() == 1,
+		"%s: the newer flight still hits exactly once (15 HP)" % label)
 	spit_probe_arena = null
 
 
@@ -823,8 +823,8 @@ func _spit_reuse_case(arena: Node) -> void:
 		and int(pool.call("active_count")) == 1 and int(pool.get("stale_releases_skipped")) == skipped_before + 1,
 		"%s: the older contact's cleanup never released the NEWER generation in the same slot" % label)
 	check(ball != null and ball.visible, "%s: the newer flight stays drawn" % label)
-	check(spit_probe_events == 1 and state.hits_taken == hits_before + 1 and near(state.hp, 90.0),
-		"%s: the older flight's one hit stands (one signal, 10 HP)" % label)
+	check(spit_probe_events == 1 and state.hits_taken == hits_before + 1 and near(state.hp, 85.0),
+		"%s: the older flight's one hit stands (one signal, 15 HP)" % label)
 	pool.call("clear_for_travel")
 	state.immunity_remaining = 1.0e6
 	spit_probe_holder = null
@@ -852,13 +852,13 @@ func _test_rules() -> void:
 		# Cumulative statistic: the slam above already counted one hit (cumulative statistic).
 		var poison_hits_before := state.hits_taken
 		var outcome := judge(arena, poison)
-		check(outcome["result"] == RunState.HIT_CURED and near(float(outcome["lost"]), 10.0) and state.cures == 0,
-			"an infecting hit with a Cure: 10 HP lost, the Cure stops the infection")
+		check(outcome["result"] == RunState.HIT_CURED and near(float(outcome["lost"]), 15.0) and state.cures == 0,
+			"an infecting hit with a Cure: 15 HP lost, the Cure stops the infection")
 		check(not bool(judge(arena, poison)["accepted"]), "inside the 2 s immunity the field cannot hit again")
 		state.advance(2.1)
 		var again := judge(arena, poison)
-		check(bool(again["accepted"]) and again["result"] == RunState.HIT_INFECTED and near(float(again["lost"]), 10.0),
-			"standing in the field: it hits again only after the immunity (now infecting, 10 HP)")
+		check(bool(again["accepted"]) and again["result"] == RunState.HIT_INFECTED and near(float(again["lost"]), 15.0),
+			"standing in the field: it hits again only after the immunity (now infecting, 15 HP)")
 		check(state.hits_taken - poison_hits_before == 2, "never once per frame: exactly two accepted hits")
 	# Reentry: a listener re-judging the same charge / sweep gets nothing.
 	reset_vitals(arena)
@@ -877,7 +877,7 @@ func _test_rules() -> void:
 		arena.combat.hit_accepted.connect(_on_reentry)
 		check(bool(arena.combat.judge_contact(jackal)), "the charge's first hit is accepted")
 		arena.combat.hit_accepted.disconnect(_on_reentry)
-		check(reentry_answers == [false] and state.hits_taken - charge_hits_before == 1 and near(state.hp, 75.0),
+		check(reentry_answers == [false] and state.hits_taken - charge_hits_before == 1 and near(state.hp, 65.0),
 			"a reentrant listener gets NO second hit from the same charge")
 	reset_vitals(arena)
 	arena.combat.clear_transient_actors(null)

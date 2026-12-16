@@ -1217,7 +1217,7 @@ func judge_flesh_hit(source: Node3D) -> bool:
 	# The flesh pool: ONE flesh ball physically touched the player (already
 	# consumed by the pool). The SAME judge with the BALL as the source: its
 	# current_player_attack() claims the flight's one offer and answers its
-	# frozen profile (walker.tres: 10 HP + infects), so a no-op profile is
+	# frozen profile (walker.tres: 15 HP + infects), so a no-op profile is
 	# refused before the debug guard, the model, cures and feedback. No
 	# second hit path, no player proc, no reward.
 	flesh_judged += 1

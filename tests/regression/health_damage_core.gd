@@ -95,10 +95,10 @@ const WEAPON_DAMAGE_OLD := {"res://data/weapons/pistol.tres": 1.0, "res://data/w
 	"res://data/weapons/shotgun.tres": 5.0}
 # The user-approved hostile profiles (per attack key: hp_damage, infects).
 const MELEE_PROFILES := {
-	"res://data/enemies/walker.tres": [&"walker_melee", 15.0, true],
-	"res://data/enemies/runner.tres": [&"runner_double_claw", 12.0, true],
-	"res://data/enemies/tank.tres": [&"tank_arm_slam", 30.0, true],
-	"res://data/enemies/scarab.tres": [&"scarab_bite", 10.0, false],
+	"res://data/enemies/walker.tres": [&"walker_melee", 25.0, true],
+	"res://data/enemies/runner.tres": [&"runner_double_claw", 20.0, true],
+	"res://data/enemies/tank.tres": [&"tank_arm_slam", 45.0, true],
+	"res://data/enemies/scarab.tres": [&"scarab_bite", 15.0, false],
 }
 const HAZARD_PROFILES := {
 	"res://data/hazards/boss_slam.tres": [&"abomination_plague_slam", 40.0, false],
@@ -560,8 +560,8 @@ func _test_scale() -> void:
 	check(near((load("res://data/weapons/pistol.tres") as WeaponDefinition).pierce_damage_keep, 0.6), "pierce keep unchanged")
 	# The NEW player HP unit is separate: hostile profiles are never x100.
 	check(near((MeleeAttack.new().sanitized() as Resource).get("hp_damage"), 0.0)
-		and near(float(((load("res://data/enemies/tank.tres") as EnemyDefinition).melee_attack.call("sanitized") as Resource).get("hp_damage")), 30.0),
-		"the hostile profiles are player HP (Tank 30), never multiplied by the enemy unit")
+		and near(float(((load("res://data/enemies/tank.tres") as EnemyDefinition).melee_attack.call("sanitized") as Resource).get("hp_damage")), 45.0),
+		"the hostile profiles are player HP (Tank 45), never multiplied by the enemy unit")
 	# Boundary controls: the remaining migrated defaults, more golden kill rows
 	# and a negative control proving the parity rows detect a wrong scale.
 	check(near(HealthScale.DEATH_EPSILON, death_epsilon), "HealthScale.DEATH_EPSILON and Enemy.DEATH_EPSILON are the same 0.1")
@@ -611,22 +611,22 @@ func _test_profiles() -> void:
 			float(row[1]), str(row[2])])
 	var walker := load("res://data/enemies/walker.tres") as EnemyDefinition
 	var flesh: Resource = walker.flesh_throw.call("sanitized")
-	check(StringName(flesh.get("attack_key")) == &"walker_flesh_throw" and near(float(flesh.get("hp_damage")), 10.0)
-		and bool(flesh.get("infects")) and bool(flesh.get("interceptable")), "walker_flesh_throw: 10 HP + infects, interceptable")
+	check(StringName(flesh.get("attack_key")) == &"walker_flesh_throw" and near(float(flesh.get("hp_damage")), 15.0)
+		and bool(flesh.get("infects")) and bool(flesh.get("interceptable")), "walker_flesh_throw: 15 HP + infects, interceptable")
 	var bloated := load("res://data/enemies/bloated.tres") as EnemyDefinition
 	var spit: Resource = bloated.spit_attack.call("sanitized")
-	check(StringName(spit.get("attack_key")) == &"bloated_spit" and near(float(spit.get("hp_damage")), 10.0)
-		and bool(spit.get("infects")) and bool(spit.get("interceptable")), "bloated_spit: 10 HP + infects, interceptable")
+	check(StringName(spit.get("attack_key")) == &"bloated_spit" and near(float(spit.get("hp_damage")), 15.0)
+		and bool(spit.get("infects")) and bool(spit.get("interceptable")), "bloated_spit: 15 HP + infects, interceptable")
 	var puddle := bloated.death_hazard.sanitized()
-	check(puddle.attack_key == &"bloated_death_poison" and near(puddle.hp_damage, 10.0) and puddle.infects,
-		"bloated_death_poison: 10 HP + infects")
+	check(puddle.attack_key == &"bloated_death_poison" and near(puddle.hp_damage, 15.0) and puddle.infects,
+		"bloated_death_poison: 15 HP + infects")
 	var jackal := (load("res://data/enemies/jackal.tres") as EnemyDefinition).charge_attack.sanitized()
-	check(jackal.attack_key == &"jackal_charge" and near(jackal.hp_damage, 25.0) and not jackal.infects, "jackal_charge: 25 HP, no infection")
+	check(jackal.attack_key == &"jackal_charge" and near(jackal.hp_damage, 35.0) and not jackal.infects, "jackal_charge: 35 HP, no infection")
 	var dive := (load("res://data/enemies/carrion_vulture.tres") as EnemyDefinition).special_attack.sanitized()
-	check(dive.attack_key == &"vulture_dive" and near(dive.hp_damage, 20.0) and not dive.infects, "vulture_dive: 20 HP, no infection")
+	check(dive.attack_key == &"vulture_dive" and near(dive.hp_damage, 30.0) and not dive.infects, "vulture_dive: 30 HP, no infection")
 	var burrow := (load("res://data/enemies/burrowing_scorpion.tres") as EnemyDefinition).special_attack.sanitized()
-	check(burrow.attack_key == &"scorpion_eruption" and near(burrow.hp_damage, 20.0) and not burrow.infects,
-		"scorpion_eruption: 20 HP, no infection")
+	check(burrow.attack_key == &"scorpion_eruption" and near(burrow.hp_damage, 30.0) and not burrow.infects,
+		"scorpion_eruption: 30 HP, no infection")
 	for path: String in HAZARD_PROFILES:
 		var row: Array = HAZARD_PROFILES[path]
 		var hazard := (load(path) as HazardDefinition).sanitized()
@@ -693,9 +693,9 @@ func _test_profiles() -> void:
 	var holder := Node.new()
 	var spit_spec: Resource = bloated.spit_attack.call("sanitized")
 	var launched: AttackContext = pool_script.call(&"profile_context", holder, spit_spec)
-	check(launched != null and near(launched.hp_damage, 10.0) and launched.infects and launched.may_be_intercepted()
+	check(launched != null and near(launched.hp_damage, 15.0) and launched.infects and launched.may_be_intercepted()
 		and launched.source_id == holder.get_instance_id() and launched.hostile_attack_key() == &"bloated_spit",
-		"a default-path spit launch freezes the Bloated's 10 HP + infects profile")
+		"a default-path spit launch freezes the Bloated's 15 HP + infects profile")
 	var unconfigured: AttackContext = pool_script.call(&"profile_context", holder, SpitAttack.new().sanitized())
 	check(unconfigured != null and not unconfigured.affects_player(), "an unconfigured spit module launches a harmless ball")
 	var foreign: AttackContext = pool_script.call(&"profile_context", holder, Resource.new())
@@ -704,9 +704,9 @@ func _test_profiles() -> void:
 	# module fields arrive as Variant). Positive control: the Walker's real
 	# Flesh Throw module freezes its own profile through the same path.
 	var flesh_launch: AttackContext = pool_script.call(&"profile_context", holder, flesh)
-	check(flesh_launch != null and near(flesh_launch.hp_damage, 10.0) and flesh_launch.infects
+	check(flesh_launch != null and near(flesh_launch.hp_damage, 15.0) and flesh_launch.infects
 		and flesh_launch.may_be_intercepted() and flesh_launch.hostile_attack_key() == &"walker_flesh_throw",
-		"a Flesh Throw launch freezes walker_flesh_throw 10 HP + infects, interceptable")
+		"a Flesh Throw launch freezes walker_flesh_throw 15 HP + infects, interceptable")
 	# A non-infecting damaging module stays a REAL interceptable damage flight.
 	var plain_spit := SpitAttack.new()
 	plain_spit.hp_damage = 20.0

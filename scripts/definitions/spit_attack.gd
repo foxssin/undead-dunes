@@ -35,7 +35,7 @@ extends Resource
 # PLAYER HIT PROFILE (player health) hp_damage, infects, interceptable and the stable
 #   attack_key are EXPLICIT data (script defaults 0 HP / no infection: an
 #   unconfigured module never invents an attack; the shipped Bloated says
-#   10 HP + infects, interceptable, attack_key bloated_spit). The pool freezes
+#   15 HP + infects, interceptable, attack_key bloated_spit). The pool freezes
 #   them into the ball's AttackContext at LAUNCH (HostileProjectiles).
 # COOLDOWN cooldown_seconds after every finished or cancelled attack; a
 #   refused start (budget, line, pool) waits retry_seconds instead.

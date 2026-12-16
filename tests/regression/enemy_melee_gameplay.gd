@@ -108,7 +108,8 @@ const STRIKE_CUE := &"jackal_lunge"
 # Shipped tuning (docs/ARCHITECTURE.md "Enemy melee"; implementation start tuning).
 # CHANGED CONTRACT (explicit hostile attack profiles):
 # each profile also names its approved player hit ("hp", "infects"); OLD all
-# four said infects = true, NEW the Scarab bite deals 10 HP without infection.
+# four said infects = true, NEW the Scarab bite deals 15 HP without infection
+# (player HP rebalanced: Walker 25, Runner 20, Tank 45, Scarab 15).
 # CHANGED CONTRACT (sector-only Scarab strike, Scarab
 # pincer accent): "accent" names whether the strike draws its billboard accent.
 # OLD every profile showed it; NEW the user removed ONLY the Scarab's
@@ -116,16 +117,16 @@ const STRIKE_CUE := &"jackal_lunge"
 # Runner / Tank keep true; the Scarab's ground sector stays mandatory.
 const TUNING := {
 	WALKER: {"profile": &"walker", "windup": 0.55, "active": 0.14, "recovery": 0.6, "cooldown": 0.65, "reach": 1.15,
-		"arc": 75.0, "windows": 1, "cue": &"walker_groan", "hp": 15.0, "infects": true, "accent": true},
+		"arc": 75.0, "windows": 1, "cue": &"walker_groan", "hp": 25.0, "infects": true, "accent": true},
 	RUNNER: {"profile": &"runner", "windup": 0.23, "active": 0.32, "recovery": 0.5, "cooldown": 0.45, "reach": 1.05,
-		"arc": 70.0, "windows": 2, "cue": &"runner_shriek", "hp": 12.0, "infects": true, "accent": true},
+		"arc": 70.0, "windows": 2, "cue": &"runner_shriek", "hp": 20.0, "infects": true, "accent": true},
 	TANK: {"profile": &"tank", "windup": 0.85, "active": 0.2, "recovery": 0.9, "cooldown": 0.9, "reach": 1.95,
-		"arc": 135.0, "windows": 1, "cue": &"tank_roar", "hp": 30.0, "infects": true, "accent": true},
+		"arc": 135.0, "windows": 1, "cue": &"tank_roar", "hp": 45.0, "infects": true, "accent": true},
 	# CHANGED CONTRACT (charge tracking, Scarab lunge):
 	# OLD "active" 0.1, NEW 0.16 (the approved lunge lives inside the strike);
 	# every other value of every profile is unchanged.
 	SCARAB: {"profile": &"scarab", "windup": 0.35, "active": 0.16, "recovery": 0.4, "cooldown": 0.55, "reach": 0.95,
-		"arc": 55.0, "windows": 1, "cue": &"scorpion_click", "hp": 10.0, "infects": false, "accent": false},
+		"arc": 55.0, "windows": 1, "cue": &"scorpion_click", "hp": 15.0, "infects": false, "accent": false},
 }
 const SECTION_MINIMUMS := {"profiles": 80, "judge": 18, "runner": 20, "evade": 28, "lifecycle": 32, "budget": 12,
 	"infected": 4, "load": 12}
@@ -472,6 +473,10 @@ func _test_profiles() -> void:
 		var tune: Dictionary = TUNING[path]
 		var tag := String(tune["profile"])
 		reset_area(arena)
+		# Each profile lands ONE accepted strike in this shared arena; start every
+		# profile at full health so the summed player damage (25 + 20 + 45 + 15)
+		# can never turn a later strike into a health death.
+		arena.run_state.hp = arena.run_state.max_hp
 		await physics(2)
 		var direction := clear_direction(arena, 4.0)
 		var enemy := spawn_melee(arena, path, direction * 3.4)
@@ -1529,9 +1534,9 @@ func _test_infected() -> void:
 	var direction := clear_direction(arena, 3.0)
 	# CHANGED CONTRACT (explicit hostile attack profiles): OLD the
 	# infection producer was a Scarab (all four profiles infected). NEW the
-	# approved Scarab bite is 10 HP with infects = false (HIT_DAMAGED, see the
+	# approved Scarab bite is 15 HP with infects = false (HIT_DAMAGED, see the
 	# TUNING table and the profiles section), so the infection-positive producer
-	# is a real WALKER (15 HP, infects = true) at the suite's standard walker
+	# is a real WALKER (25 HP, infects = true) at the suite's standard walker
 	# strike distance (1.3, as in the lifecycle/cures cases). Every infection,
 	# episode, ledger and judge assertion below is unchanged.
 	var walker := spawn_melee(arena, WALKER, direction * 1.3)

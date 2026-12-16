@@ -24,10 +24,10 @@ extends SceneTree
 #             the red cross; at full health a real step leaves the kit lying
 #   states    REAL hits through the production judge: a non-infecting slam
 #             pulse (30 HP, red damage flash, no infection line), the Bloated
-#             death poison (10 HP + infection, green infection flash, the
+#             death poison (15 HP + infection, green infection flash, the
 #             countdown line), then a REAL medkit pickup (+25 HP, warm heal
 #             flash, the infection and Cures untouched); one still each
-#   hud       the composed HUD at 85 / 100 while infected in EN / DE / PL and
+#   hud       the composed HUD at 80 / 100 while infected in EN / DE / PL and
 #             the pseudo locale: the exact health line, the panel inside the
 #             capture, health above the Cure line, the red bar fill really
 #             drawn up to the ratio (capture pixels), and the low-health bar
@@ -79,7 +79,7 @@ const SECTION_MINIMUMS := {"mapping": 12, "medkit": 39, "states": 57, "hud": 69}
 const EXPECTED_CAPTURES := 24
 # The kit's death point from the player: outside the 1.75 m pickup radius.
 const KIT_OFFSET := Vector3(2.6, 0.0, 1.2)
-const HEALTH_LINES := {"en": "Health: 85 / 100", "de": "Leben: 85 / 100", "pl": "Zdrowie: 85 / 100"}
+const HEALTH_LINES := {"en": "Health: 80 / 100", "de": "Leben: 80 / 100", "pl": "Zdrowie: 80 / 100"}
 
 var checks := 0
 var failures := 0
@@ -566,15 +566,15 @@ func _test_states(arena: Node, size_value: Vector2i, tag: String) -> void:
 	check(String(hud.get_health_text()) == "Health: 70 / 100" and near(hud.health_progress.value, 0.7),
 		"%s: the HUD shows the RunState: 70 / 100, bar 0.70" % tag)
 	await capture("state-damage-%s" % tag, size_value, {"hp": state.hp, "result": String(damaged)})
-	# 2. HP damage AND infection: the Bloated's death poison (10 HP + infects).
+	# 2. HP damage AND infection: the Bloated's death poison (15 HP + infects).
 	var infected := real_hit(arena, (load(BLOATED) as EnemyDefinition).death_hazard)
-	check(infected == RunState.HIT_INFECTED and near(state.hp, 60.0) and state.is_infected(),
-		"%s: a real poison hit costs 10 HP AND starts the infection" % tag)
+	check(infected == RunState.HIT_INFECTED and near(state.hp, 55.0) and state.is_infected(),
+		"%s: a real poison hit costs 15 HP AND starts the infection" % tag)
 	check(hud.infection_label.visible and String(hud.infection_label.text).begins_with("INFECTED")
 		and hud.infection_progress.visible, "%s: the separate infection countdown line and bar are shown" % tag)
 	check(near_rgb(hud.hit_flash.color, hud_color(hud, &"HIT_FLASH_COLOR")), "%s: the GREEN infection flash" % tag)
-	check(String(hud.get_health_text()) == "Health: 60 / 100" and hud.health_label.visible,
-		"%s: the health line stays next to the countdown: 60 / 100" % tag)
+	check(String(hud.get_health_text()) == "Health: 55 / 100" and hud.health_label.visible,
+		"%s: the health line stays next to the countdown: 55 / 100" % tag)
 	await capture("state-infected-%s" % tag, size_value, {"hp": state.hp, "result": String(infected),
 		"infection_remaining": state.infection_remaining})
 	# 3. A REAL medkit pickup (the player stands on the kit; one arena step).
@@ -583,11 +583,11 @@ func _test_states(arena: Node, size_value: Vector2i, tag: String) -> void:
 	var episode := state.infection_episode
 	arena.advance_frame(STEP)
 	arena.refresh_hud()
-	check(near(state.hp, 85.0) and int(medkits.kits_used) == 1 and near(float(medkits.hp_restored), 25.0),
-		"%s: the kit heals exactly +25 HP (60 -> 85)" % tag)
+	check(near(state.hp, 80.0) and int(medkits.kits_used) == 1 and near(float(medkits.hp_restored), 25.0),
+		"%s: the kit heals exactly +25 HP (55 -> 80)" % tag)
 	check(int(medkits.live_count()) == 0 and int(medkits.visible_count()) == 0, "%s: the used kit leaves the batch" % tag)
 	check(near_rgb(hud.hit_flash.color, hud_color(hud, &"HEAL_FLASH_COLOR")), "%s: the WARM heal flash (no Cure flash)" % tag)
-	check(String(hud.get_health_text()) == "Health: 85 / 100", "%s: the HUD shows 85 / 100" % tag)
+	check(String(hud.get_health_text()) == "Health: 80 / 100", "%s: the HUD shows 80 / 100" % tag)
 	check(state.is_infected() and state.infection_episode == episode and state.cures == 0
 		and state.infection_remaining <= remaining_before and state.infection_remaining > remaining_before - 0.1,
 		"%s: the kit cured nothing: the infection, its episode and the Cures are unchanged" % tag)
@@ -623,7 +623,7 @@ func _test_hud(arena: Node, size_value: Vector2i, tag: String) -> void:
 		await frames(3)
 		var text := String(hud.get_health_text())
 		if locale == "en_XA":
-			check(locale_ready and text != "" and text != HEALTH_LINES["en"] and text.contains("85") and text.contains("100"),
+			check(locale_ready and text != "" and text != HEALTH_LINES["en"] and text.contains("80") and text.contains("100"),
 				"%s/%s: the pseudo locale renders its own health line (%s)" % [tag, locale, text])
 		else:
 			check(text == HEALTH_LINES[locale], "%s/%s: the health line is \"%s\" (%s)" % [tag, locale, HEALTH_LINES[locale], text])
@@ -642,18 +642,18 @@ func _test_hud(arena: Node, size_value: Vector2i, tag: String) -> void:
 	gl.set_locale_now("en")
 	arena.refresh_hud()
 	await frames(2)
-	# The bar's red fill is really drawn up to the 0.85 ratio (capture pixels).
+	# The bar's red fill is really drawn up to the 0.80 ratio (capture pixels).
 	var bar := control_image_rect(hud.health_progress, size_value)
-	var fill_point := Vector2(bar.position.x + bar.size.x * 0.85 * 0.5, bar.get_center().y)
+	var fill_point := Vector2(bar.position.x + bar.size.x * 0.80 * 0.5, bar.get_center().y)
 	var empty_point := Vector2(bar.position.x + bar.size.x * 0.93, bar.get_center().y)
 	check(not rendering() or bar_pixel_is_fill(english_image, fill_point),
 		"%s: the health bar fill is drawn red inside the ratio (%s)" % [tag, str(fill_point)])
 	check(not rendering() or (english_image != null and not bar_pixel_is_fill(english_image, empty_point)),
-		"%s: the missing 15 %% of the bar is not filled (%s)" % [tag, str(empty_point)])
+		"%s: the missing 20 %% of the bar is not filled (%s)" % [tag, str(empty_point)])
 	# Low health after an accepted RunState hit (the model's real decision,
-	# 85 - 70 = 15 <= 25 %): the darker bar colour.
+	# 80 - 65 = 15 <= 25 %): the darker bar colour.
 	state.immunity_remaining = 0.0
-	var low := state.apply_player_hit(70.0, false)
+	var low := state.apply_player_hit(65.0, false)
 	arena.refresh_hud()
 	var fill := hud.health_progress.get_theme_stylebox(&"fill") as StyleBoxFlat
 	check(low == RunState.HIT_DAMAGED and near(state.hp, 15.0) and fill != null

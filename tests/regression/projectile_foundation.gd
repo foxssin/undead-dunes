@@ -163,13 +163,13 @@ func make_spec(speed: float = 6.0, angle: float = 35.0) -> Resource:
 # "PLAYER HIT PROFILE"). The old flight test got an implicit infectious launch
 # from it. The positive ENEMY / infects / interceptable flight now uses an
 # EXPLICIT authored profile, the same values as the shipped bloated.tres
-# Spit_attack (10 HP, infects, interceptable, attack_key bloated_spit).
+# Spit_attack (15 HP, infects, interceptable, attack_key bloated_spit).
 # make_spec() and the script defaults stay neutral; kinematics are unchanged.
 func make_profiled_spec(speed: float = 6.0, angle: float = 35.0) -> Resource:
 	var authored: Resource = SpitAttackScript.new()
 	authored.set(&"speed", speed)
 	authored.set(&"launch_angle_degrees", angle)
-	authored.set(&"hp_damage", 10.0)
+	authored.set(&"hp_damage", 15.0)
 	authored.set(&"infects", true)
 	authored.set(&"interceptable", true)
 	authored.set(&"attack_key", &"bloated_spit")
@@ -411,9 +411,9 @@ func _test_flight() -> void:
 		return
 	var attack := spit.context
 	check(attack != null and attack.is_enemy() and attack.infects and attack.may_be_intercepted()
-		and attack.source_id == holder.get_instance_id() and is_equal_approx(attack.hp_damage, 10.0)
+		and attack.source_id == holder.get_instance_id() and is_equal_approx(attack.hp_damage, 15.0)
 		and attack.hostile_attack_key() == &"bloated_spit",
-		"ENEMY, infects, interceptable; only the holder's id (explicit 10 HP bloated_spit profile frozen at launch)")
+		"ENEMY, infects, interceptable; only the holder's id (explicit 15 HP bloated_spit profile frozen at launch)")
 	check(not spit.is_physics_processing() and spit is ParentScript, "a pool-driven ProjectileAttack3D (no own physics step)")
 	check(spit.global_position.is_equal_approx(spawn_point) and absf(spit.lob_time - 4.98 / 6.0) < 0.0001,
 		"it starts at the real spawn point; flight time 4.98 m / 6 m/s")

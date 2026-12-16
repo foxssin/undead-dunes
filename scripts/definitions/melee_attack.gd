@@ -50,9 +50,9 @@ extends Resource
 #                      hp_damage 0 and infects false is refused by the judge
 #                      before any side effect.
 #   attack_key         the stable provenance key of the strike (never a
-#                      display name). Shipped: walker_melee 15 HP + infects,
-#                      runner_double_claw 12 + infects, tank_arm_slam 30 +
-#                      infects, scarab_bite 10 (no infection).
+#                      display name). Shipped: walker_melee 25 HP + infects,
+#                      runner_double_claw 20 + infects, tank_arm_slam 45 +
+#                      infects, scarab_bite 15 (no infection).
 # PRESENTATION
 #   profile            art id (enemy_melee_art.gd): &"walker", &"runner",
 #                      &"tank", &"scarab"

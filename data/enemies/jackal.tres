@@ -9,7 +9,7 @@
 script = ExtResource("2_charge")
 circle_speed = 4.6
 charge_speed = 14.0
-hp_damage = 25.0
+hp_damage = 35.0
 infects = false
 attack_key = &"jackal_charge"
 tracking_enabled = true

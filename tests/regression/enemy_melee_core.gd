@@ -184,19 +184,20 @@ func _test_data() -> void:
 	check(floor_start <= 0.5 + 0.45 + EPS, "a start never beyond the real reach + radius")
 	# CHANGED CONTRACT (explicit hostile attack profiles):
 	# OLD every shipped profile said infects = true; NEW the user-approved
-	# profiles (row[8] hp_damage, row[9] infects): Walker 15 + infects, Runner
-	# 12 + infects (one accepted hit per double claw), Tank 30 + infects,
-	# Scarab bite 10 WITHOUT infection. Timeline / geometry columns unchanged.
+	# profiles (row[8] hp_damage, row[9] infects): Walker 25 + infects, Runner
+	# 20 + infects (one accepted hit per double claw), Tank 45 + infects,
+	# Scarab bite 15 WITHOUT infection (player HP damage rebalanced from
+	# 15 / 12 / 30 / 10). Timeline / geometry columns unchanged.
 	# CHANGED CONTRACT (charge tracking, Scarab lunge):
 	# OLD Scarab active 0.10 s, NEW 0.16 s (the approved 0.7 m / 0.16 s lunge
 	# lives inside the strike; still ONE window, now 0.06..0.16 s = the final
 	# 0.10 s). Windup 0.35, recovery 0.40, cooldown, reach, arc, window count
 	# and the player profile are unchanged; no other row changed.
 	var table := {
-		WALKER: [&"walker", 0.55, 0.14, 0.6, 0.65, 1.15, 75.0, 1, 15.0, true],
-		RUNNER: [&"runner", 0.23, 0.32, 0.5, 0.45, 1.05, 70.0, 2, 12.0, true],
-		TANK: [&"tank", 0.85, 0.2, 0.9, 0.9, 1.95, 135.0, 1, 30.0, true],
-		SCARAB: [&"scarab", 0.35, 0.16, 0.4, 0.55, 0.95, 55.0, 1, 10.0, false],
+		WALKER: [&"walker", 0.55, 0.14, 0.6, 0.65, 1.15, 75.0, 1, 25.0, true],
+		RUNNER: [&"runner", 0.23, 0.32, 0.5, 0.45, 1.05, 70.0, 2, 20.0, true],
+		TANK: [&"tank", 0.85, 0.2, 0.9, 0.9, 1.95, 135.0, 1, 45.0, true],
+		SCARAB: [&"scarab", 0.35, 0.16, 0.4, 0.55, 0.95, 55.0, 1, 15.0, false],
 	}
 	for path: String in table:
 		var row: Array = table[path]

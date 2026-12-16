@@ -12,7 +12,7 @@ extends "res://scripts/enemies/specialist_enemy.gd"
 # STATE MACHINE (one enum, one _set_state() boundary)
 #   SURFACE  walks at movement_speed. Hittable; body contact is HARMLESS
 #            (player health contract: plain body contact never infects;
-#            only the marked STRIKE hits, profile scorpion_eruption 20 HP, no
+#            only the marked STRIKE hits, profile scorpion_eruption 30 HP, no
 #            infection). It digs in only when ALL hold: the cooldown elapsed, the
 #            player is between burrow_min_distance and burrow_max_distance,
 #            it has been ON SCREEN for min_visible_seconds, and the run's
@@ -240,7 +240,7 @@ func _set_state(next: ScorpionState) -> void:
 	match next:
 		ScorpionState.BURROW:
 			attacks_started += 1
-			# STRIKE PROFILE (player health): this eruption's frozen 20 HP profile.
+			# STRIKE PROFILE (player health): this eruption's frozen 30 HP profile.
 			arm_strike_attack()
 			burrows_started += 1
 			show_marker(MARKER_COLOR)

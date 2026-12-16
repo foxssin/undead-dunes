@@ -579,8 +579,8 @@ func _test_contact() -> void:
 	var facts: Dictionary = await run_jackal(arena, jackal, snapshot)
 	await physics(6)
 	state.immunity_remaining = 1.0e6
-	check(bool(facts["charged"]) and state.hits_taken - hits_before == 1 and absf(hp_before - state.hp - 25.0) < 0.001,
-		"early correction: the player on the ACTUAL curve is hit exactly once (25 HP)")
+	check(bool(facts["charged"]) and state.hits_taken - hits_before == 1 and absf(hp_before - state.hp - 35.0) < 0.001,
+		"early correction: the player on the ACTUAL curve is hit exactly once (35 HP)")
 	check(int(jackal.get("charge_hits_accepted")) == 1 and int(jackal.get("sweep_contacts")) >= 1,
 		"the hit came through the swept contact and the one-hit ledger")
 	check(_reentry_answers == [false], "a reentrant listener that clears the immunity gets NO second hit from the same charge")
@@ -962,8 +962,8 @@ func _test_scarab() -> void:
 		"windup warning: reach + 0.7 m and arc + 2 x %.1f deg (the whole possible bite)" % expected_turn)
 	var locked_extra: Vector2 = facts["locked_extra"]
 	check(absf(locked_extra.x - 0.35) < 0.0001 and locked_extra.y == 0.0, "after the lock: reach + the locked half, the exact arc")
-	check(arena.run_state.hits_taken - hits_before == 1 and absf(hp_before - arena.run_state.hp - 10.0) < 0.001
-		and not arena.run_state.is_infected(), "ONE accepted 10 HP bite, no infection")
+	check(arena.run_state.hits_taken - hits_before == 1 and absf(hp_before - arena.run_state.hp - 15.0) < 0.001
+		and not arena.run_state.is_infected(), "ONE accepted 15 HP bite, no infection")
 	check(int(scarab.get("melee_hits_accepted")) == 1, "the combo's accepted-hit ledger counted it once")
 	var windup_aim: Vector3 = facts["aim_windup"]
 	var tracked_aim: Vector3 = facts.get("aim_end", windup_aim)

@@ -946,7 +946,7 @@ func _test_harvest() -> void:
 	# CHANGED CONTRACT (body contact never hurts):
 	# OLD the plain Walker body was the judged bite; NEW a body is harmless
 	# (refused as harmless BEFORE the protection), so the judged bite is the
-	# explicit-attack fixture with the REAL walker.tres melee profile (15 HP +
+	# explicit-attack fixture with the REAL walker.tres melee profile (25 HP +
 	# infects). The real Walker still overlaps the player in the aim gap.
 	var bite: Node3D = (load(EXPLICIT_SOURCE) as GDScript).new()
 	bite.call(&"configure_from_melee", load(WALKER) as EnemyDefinition)

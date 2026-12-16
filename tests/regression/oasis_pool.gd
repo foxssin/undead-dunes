@@ -410,9 +410,9 @@ func spawn_walker(arena: Node, point: Vector3) -> Node3D:
 	# OLD the Bloated's plain BODY was the legacy contact infection source; NEW
 	# no enemy body ever harms, so the source is the explicit-attack fixture
 	# (tests/fixtures/explicit_attack_source.gd) carrying the Bloated's REAL
-	# shipped death-poison profile (10 HP + infects), judged by the unchanged
+	# shipped death-poison profile (15 HP + infects), judged by the unchanged
 	# production judge. Every assertion is unchanged (five accepted hits cost
-	# 50 HP: never a health death).
+	# 75 HP: never a health death).
 	var source: Node3D = (load(EXPLICIT_SOURCE) as GDScript).new()
 	source.name = "ExplicitAttackSource"
 	source.call(&"configure_bloated_poison")

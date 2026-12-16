@@ -46,7 +46,7 @@ extends Resource
 # PLAYER HIT PROFILE (player health): player HP one accepted strike deals, whether it
 # also infects, and its stable provenance key. Script defaults are harmless
 # (0 HP, no infection): an unconfigured module never invents an attack.
-# Shipped: vulture_dive 20 HP / scorpion_eruption 20 HP, neither infecting.
+# Shipped: vulture_dive 30 HP / scorpion_eruption 30 HP, neither infecting.
 @export_range(0.0, 100.0) var hp_damage: float = 0.0
 @export var infects: bool = false
 @export var attack_key: StringName = &""

@@ -36,7 +36,7 @@ extends RefCounted
 #
 # WHAT IS NOT IN THIS UNIT
 # The PLAYER's own health (RunRules.player_max_hp = 100) and the hostile
-# attack profiles (hp_damage 10..40) are a SEPARATE unit, defined directly in
+# attack profiles (hp_damage 15..45) are a SEPARATE unit, defined directly in
 # player HP; they are never multiplied by UNIT.
 # ---------------------------------------------------------------------------
 

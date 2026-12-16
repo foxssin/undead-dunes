@@ -167,7 +167,7 @@ const DEFEAT_HIT := &"hit"
 # or offer Mend Wounds. It never decides life or death.
 const FULL_HP_EPSILON := 0.0001
 # Upper bound of ONE hit's HP damage and ONE heal (data safety; the approved
-# profiles are 10..40 HP, the heals 25 HP).
+# profiles are at most 45 HP per hit, the heals 25 HP).
 const MAX_HIT_HP_DAMAGE := 1000.0
 const MAX_HEAL_HP := 1000.0
 # HP PAYMENT (pay_hp): the HP that must remain after a payment, and the

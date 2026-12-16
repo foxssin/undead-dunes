@@ -509,8 +509,8 @@ func _test_lifecycle() -> void:
 func _test_damage() -> void:
 	fresh_lease({})
 	var arena: Node = await make_arena(SCATTERGUNNER)
-	for row: Array in [[TANK, 27.0, true, "Tank arm slam 30"], [SCARAB, 9.0, false, "Scarab bite 10"],
-			[WALKER, 13.5, true, "Walker grab 15"]]:
+	for row: Array in [[TANK, 40.5, true, "Tank arm slam 45"], [SCARAB, 13.5, false, "Scarab bite 15"],
+			[WALKER, 22.5, true, "Walker grab 25"]]:
 		var hit: Dictionary = await melee_hit(arena, String(row[0]))
 		if require(not hit.is_empty() and int(hit.get("hits", 0)) == 1, "Scattergunner %s: a real strike landed once" % row[3]):
 			check(near(float(hit["lost"]), float(row[1])), "%s: %.1f HP after 10 %% armour" % [row[3], float(row[1])])
@@ -545,21 +545,21 @@ func _test_damage() -> void:
 	else:
 		for skipped in range(6):
 			check(false, "hazard staging failed (dependent check %d)" % skipped)
-	# Fractional remainder: 9.5 HP and a 9 HP reduced bite leaves 0.5, alive.
-	var graze: Dictionary = await melee_hit(arena, SCARAB, 9.5)
-	if require(not graze.is_empty() and int(graze.get("hits", 0)) == 1, "a Scarab bite at 9.5 HP landed"):
+	# Fractional remainder: 14 HP and a 13.5 HP reduced bite leaves 0.5, alive.
+	var graze: Dictionary = await melee_hit(arena, SCARAB, 14.0)
+	if require(not graze.is_empty() and int(graze.get("hits", 0)) == 1, "a Scarab bite at 14 HP landed"):
 		check(near(float(graze["hp"]), 0.5) and arena.run_state.is_alive(), "0.5 HP left: alive (no premature death)")
 	# Exactly lethal after the reduction (ends this run; the Gunslinger's
 	# unarmoured comparison follows in a new arena).
-	var lethal: Dictionary = await melee_hit(arena, SCARAB, 9.0)
-	if require(not lethal.is_empty() and int(lethal.get("hits", 0)) == 1, "a Scarab bite at 9 HP landed"):
+	var lethal: Dictionary = await melee_hit(arena, SCARAB, 13.5)
+	if require(not lethal.is_empty() and int(lethal.get("hits", 0)) == 1, "a Scarab bite at 13.5 HP landed"):
 		check(StringName(lethal["result"]) == RunState.HIT_KILLED and arena.run_state.is_health_defeat()
-			and near(arena.run_state.hp, 0.0), "a reduced 9 HP bite at 9 HP kills at exactly zero")
+			and near(arena.run_state.hp, 0.0), "a reduced 13.5 HP bite at 13.5 HP kills at exactly zero")
 	await leave(arena)
 	var gun: Node = await make_arena(GUNSLINGER)
 	var full: Dictionary = await melee_hit(gun, TANK)
 	if require(not full.is_empty() and int(full.get("hits", 0)) == 1, "Gunslinger Tank strike landed"):
-		check(near(float(full["lost"]), 30.0), "the Gunslinger (no armour) loses the full 30")
+		check(near(float(full["lost"]), 45.0), "the Gunslinger (no armour) loses the full 45")
 		check(bool(full["infected"]), "and is infected")
 		check(near(float(gun.combat.hp_damage_applied), float(gun.combat.hp_damage_dealt)), "raw = applied without armour")
 	await leave(gun)

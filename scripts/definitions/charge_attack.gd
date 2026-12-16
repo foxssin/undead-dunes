@@ -29,7 +29,8 @@ extends Resource
 # (the body's contact area during the sprint, at most ONE accepted hit per
 # charge, then the global hit immunity); APPROACH / CIRCLE / TELEGRAPH /
 # RECOVER bodies are harmless. hp_damage / infects / attack_key are EXPLICIT
-# (script defaults harmless; the shipped Jackal: jackal_charge, 25 HP, no
+# (script defaults harmless; the shipped Jackal: jackal_charge, 35 HP, no
+# infection; the Demi-mutated Reaper: demi_reaper_lunge, 35 HP, no
 # infection) and frozen when the TELEGRAPH starts.
 #
 # CHARGE TRACKING (docs/ARCHITECTURE.md "Charge tracking"; opted-in data only; every field

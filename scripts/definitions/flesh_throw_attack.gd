@@ -41,7 +41,7 @@ extends Resource
 #   whose flat flight exceeds max_distance or lifetime is refused and counts as
 #   a cancelled attack. No homing, no splash, no puddle, no enemy effect.
 # PLAYER HIT PROFILE (player health) hp_damage and infects are EXPLICIT (script
-#   defaults 0 / false; the shipped Walker says 10 HP + infects, attack_key
+#   defaults 0 / false; the shipped Walker says 15 HP + infects, attack_key
 #   walker_flesh_throw) and frozen at the warning start. hp_damage > 0 with
 #   infects false is a real damaging hit; 0 HP and false consumes the ball on
 #   contact but is refused by the judge before any side effect. interceptable

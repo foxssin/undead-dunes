@@ -40,7 +40,7 @@ extends "res://scripts/enemies/enemy.gd"
 #
 # FAIRNESS RULES
 # - PLAYER HIT (player health): ONLY the real CHARGE hurts. The
-#   ChargeAttack profile (jackal_charge: 25 HP, no infection) is frozen into
+#   ChargeAttack profile (jackal_charge: 35 HP, no infection) is frozen into
 #   ONE AttackContext when the TELEGRAPH starts; current_player_attack()
 #   answers it only while the state is CHARGE and this charge has not landed
 #   a hit yet. The geometry is the polled ContactArea of the sprinting body;
