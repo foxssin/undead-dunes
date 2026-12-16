@@ -180,6 +180,11 @@ extends Node3D
 #   insight_sites   false: no Insight station, quest line, chest offer,
 #                   Insight card or optional summon
 #   spawn/music     its own spawn stages and music cue
+#   encounters      its own authored encounters, added to the Encounters node
+#                   before binding (the Necropolis Cursed Sarcophagus and Soul
+#                   Altar; Endless only, like every authored encounter)
+#   timelines       its own Timed Survival timelines (the Necropolis Death
+#                   March instead of the Desert beats); null keeps the arena's
 # Encounters stay bound by their own area_id / map_id (the Abandoned
 # Caravan and the Endless Runner ring are surface-only), and the hunter
 # only arms on BossEventRules.hunter_map_id (the Desert Dunes). Every world
@@ -975,8 +980,15 @@ func _compose_controllers() -> void:
 		timed_events.name = "TimedEvents"
 		root.add_child(timed_events)
 		root.move_child(timed_events, reward_chests.get_index())
-		var schedule_data := timed_schedule_15 if mode_policy.timeline == RunModePolicy.TIMELINE_SURVIVAL_15 \
-			else timed_schedule
+		var long_timeline := mode_policy.timeline == RunModePolicy.TIMELINE_SURVIVAL_15
+		var schedule_data := timed_schedule_15 if long_timeline else timed_schedule
+		# WORLD TIMELINES (MapDefinition): a world with its own timeline (the
+		# Necropolis Death March) replaces the shared Desert beats; null keeps them.
+		var world_schedule: TimedEventSchedule = null
+		if map != null:
+			world_schedule = map.timed_schedule_15 if long_timeline else map.timed_schedule
+		if world_schedule != null:
+			schedule_data = world_schedule
 		timed_events.setup(flow, run_state, player, camera, director, bosses, enemies, hud, reward_chests,
 			schedule_data, maxf(0.1, survival_duration), spawn_seed)
 	_modals = [level_ups, oasis, mutation, discovery, reward_reveal]
@@ -1088,9 +1100,20 @@ func _bind_encounters() -> void:
 	encounter_context.reserved_points = _reserved_points
 	encounter_context.interrupt_channels = _interrupt_channels
 	encounter_context.seed_value = area_seed
+	encounter_context.spacing = EncounterSpacing.new()
 	encounter_context.debug_enabled = debug_hooks != null
 	if encounter_root == null:
 		return
+	# WORLD ENCOUNTERS (MapDefinition.encounters): the starting world's own
+	# authored encounters join the Encounters node first, so the same skip,
+	# binding and area rules below apply to them.
+	if map != null:
+		for packed in map.encounters:
+			var world_node: Node = packed.instantiate() if packed != null else null
+			if world_node is RunEncounter:
+				encounter_root.add_child(world_node)
+			elif world_node != null:
+				world_node.free()
 	# A mode without optional events (Timed Survival) never binds authored
 	# encounters: they are freed before their first frame, exactly like the
 	# debug skip, so no trial, site, marker, prompt or reward can exist.
@@ -2693,7 +2716,7 @@ func _apply_area_context(retarget_map: bool) -> void:
 	coins.set_area_context(areas.get_current_id(), areas.get_bounds())
 	medkits.set_area_context(areas.get_current_id(), areas.get_bounds())
 	if timed_events != null:
-		timed_events.set_area_context(areas.get_bounds())
+		timed_events.set_area_context(areas.get_bounds(), blocked)
 	if necromancers != null:
 		necromancers.set_area_context(areas.get_bounds(), blocked, areas.get_map())
 	if demi_reapers != null:

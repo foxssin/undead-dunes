@@ -1,0 +1,20 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/challenges/cursed_sarcophagus_encounter.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/areas/necropolis/cursed_sarcophagus.tscn" id="2_site"]
+[ext_resource type="Resource" path="res://data/enemies/tank.tres" id="3_guardian"]
+
+[node name="CursedSarcophagus" type="Node"]
+script = ExtResource("1_script")
+area_id = &"necropolis"
+site_id = &"cursed_sarcophagus"
+display_name = "Cursed Sarcophagus"
+site_scene = ExtResource("2_site")
+prompt_verb = "Open"
+site_lifetime_seconds = 120.0
+beam_color = Color(1, 0.25, 0.22, 0.45)
+guardian = ExtResource("3_guardian")
+guardian_health_multiplier = 3.0
+fight_seconds = 75.0
+reward_levels = 1
+reward_cures = 1

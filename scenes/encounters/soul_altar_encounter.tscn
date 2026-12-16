@@ -1,0 +1,19 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/challenges/soul_altar_encounter.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/areas/necropolis/soul_altar.tscn" id="2_site"]
+
+[node name="SoulAltar" type="Node"]
+script = ExtResource("1_script")
+area_id = &"necropolis"
+site_id = &"soul_altar"
+display_name = "Soul Altar"
+site_scene = ExtResource("2_site")
+prompt_verb = "Examine"
+site_lifetime_seconds = 90.0
+footprint_margin = 1.8
+beam_color = Color(1, 0.62, 0.3, 0.45)
+hp_cost = 20.0
+damage_bonus = 0.25
+damage_reduction = 0.25
+pact_seconds = 45.0

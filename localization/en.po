@@ -4383,3 +4383,123 @@ msgstr "You survived the Necropolis and slew the Gravekeeper!"
 
 msgid "You survived the Necropolis and slew the Gravekeeper, still infected!"
 msgstr "You survived the Necropolis and slew the Gravekeeper, still infected!"
+
+#. Necropolis Timed Survival Death March: warning banner naming the side the formation comes from.
+msgid "DEATH MARCH FROM ABOVE  {seconds}s\nStep into the marked lane!"
+msgstr "DEATH MARCH FROM ABOVE  {seconds}s\nStep into the marked lane!"
+
+msgid "DEATH MARCH FROM BELOW  {seconds}s\nStep into the marked lane!"
+msgstr "DEATH MARCH FROM BELOW  {seconds}s\nStep into the marked lane!"
+
+msgid "DEATH MARCH FROM THE LEFT  {seconds}s\nStep into the marked lane!"
+msgstr "DEATH MARCH FROM THE LEFT  {seconds}s\nStep into the marked lane!"
+
+msgid "DEATH MARCH FROM THE RIGHT  {seconds}s\nStep into the marked lane!"
+msgstr "DEATH MARCH FROM THE RIGHT  {seconds}s\nStep into the marked lane!"
+
+#. Death March: objective line while the formation sweeps past.
+msgid "Death March: stay in the marked lane until it passes!"
+msgstr "Death March: stay in the marked lane until it passes!"
+
+msgid "The Death March could not form safely. It was skipped."
+msgstr "The Death March could not form safely. It was skipped."
+
+#. Necropolis optional sites: names, loops and the HUD guidance line.
+msgid "Cursed Sarcophagus"
+msgstr "Cursed Sarcophagus"
+
+msgid "Soul Altar"
+msgstr "Soul Altar"
+
+msgid "West loop"
+msgstr "West loop"
+
+msgid "East loop"
+msgstr "East loop"
+
+#. {site} is the site name, {loop} "West loop" or "East loop".
+msgid "{site}: {loop}, {distance}m"
+msgstr "{site}: {loop}, {distance}m"
+
+#. Cursed Sarcophagus.
+msgid "A Cursed Sarcophagus has surfaced. Follow its beam."
+msgstr "A Cursed Sarcophagus has surfaced. Follow its beam."
+
+msgid "The Cursed Sarcophagus sinks back into the earth."
+msgstr "The Cursed Sarcophagus sinks back into the earth."
+
+msgid "Open it to awaken its guardian. Defeat it for a reward chest."
+msgstr "Open it to awaken its guardian. Defeat it for a reward chest."
+
+msgid "A boss is coming. The sarcophagus can wait."
+msgstr "A boss is coming. The sarcophagus can wait."
+
+msgid "The sarcophagus resists. Try again in a moment."
+msgstr "The sarcophagus resists. Try again in a moment."
+
+msgid "The guardian awakens! Defeat it for a reward chest."
+msgstr "The guardian awakens! Defeat it for a reward chest."
+
+msgid "Sarcophagus Guardian: defeat it within {seconds}s"
+msgstr "Sarcophagus Guardian: defeat it within {seconds}s"
+
+msgid "Defeat the Sarcophagus Guardian first."
+msgstr "Defeat the Sarcophagus Guardian first."
+
+msgid "The guardian is destroyed! A reward chest appeared."
+msgstr "The guardian is destroyed! A reward chest appeared."
+
+msgid "The guardian sank back into its tomb. No reward."
+msgstr "The guardian sank back into its tomb. No reward."
+
+msgid "The guardian vanished. The sarcophagus lies empty."
+msgstr "The guardian vanished. The sarcophagus lies empty."
+
+#. Soul Altar: site, offer card, pacts and HUD line.
+msgid "A Soul Altar has kindled. Follow its beam."
+msgstr "A Soul Altar has kindled. Follow its beam."
+
+msgid "The Soul Altar's flame gutters out."
+msgstr "The Soul Altar's flame gutters out."
+
+msgid "Trade {hp} HP for a {seconds} s pact."
+msgstr "Trade {hp} HP for a {seconds} s pact."
+
+msgid "Trade {hp} HP for a pact of {seconds} seconds. Opening this offer is free."
+msgstr "Trade {hp} HP for a pact of {seconds} seconds. Opening this offer is free."
+
+msgid "Pact of Fury"
+msgstr "Pact of Fury"
+
+msgid "Pact of Warding"
+msgstr "Pact of Warding"
+
+msgid "+{percent}% damage for {seconds} s"
+msgstr "+{percent}% damage for {seconds} s"
+
+msgid "Take {percent}% less damage for {seconds} s"
+msgstr "Take {percent}% less damage for {seconds} s"
+
+msgid "Costs {hp} HP. It never takes your last HP."
+msgstr "Costs {hp} HP. It never takes your last HP."
+
+msgid "Not enough HP: you need more than {hp} HP (you have {current})."
+msgstr "Not enough HP: you need more than {hp} HP (you have {current})."
+
+msgid "Nothing is paid. The altar stays."
+msgstr "Nothing is paid. The altar stays."
+
+msgid "Pact of Fury sealed: +{percent}% damage for {seconds} s."
+msgstr "Pact of Fury sealed: +{percent}% damage for {seconds} s."
+
+msgid "Pact of Warding sealed: {percent}% less damage for {seconds} s."
+msgstr "Pact of Warding sealed: {percent}% less damage for {seconds} s."
+
+msgid "Pact of Fury: +{percent}% damage ({seconds}s)"
+msgstr "Pact of Fury: +{percent}% damage ({seconds}s)"
+
+msgid "Pact of Warding: {percent}% less damage taken ({seconds}s)"
+msgstr "Pact of Warding: {percent}% less damage taken ({seconds}s)"
+
+msgid "The Soul Pact fades."
+msgstr "The Soul Pact fades."

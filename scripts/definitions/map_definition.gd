@@ -93,6 +93,19 @@ extends Resource
 # (scripts/definitions/necropolis_horde_plan.gd, preloaded by path, hence typed
 # Resource). Null = no horde; only the Necropolis sets one.
 @export var horde_plan: Resource
+# WORLD ENCOUNTERS: authored RunEncounter scenes (a root node with a
+# RunEncounter script) this world adds to the arena's Encounters node at run
+# start, before encounters are bound. They follow every encounter rule: bound
+# only in modes with optional events (Endless), and limited to their own
+# area_id. Empty = nothing added (the Desert Dunes). The Necropolis adds the
+# Cursed Sarcophagus and the Soul Altar (scenes/encounters/).
+@export var encounters: Array[PackedScene] = []
+# WORLD TIMELINES: this world's own Timed Survival timelines. Null keeps the
+# arena's shared ones (the Desert Dunes). The Necropolis replaces the Desert
+# beats (Runner ring, Cursed Obelisk, Carrion flock) with its Death March
+# (data/run/necropolis_timed_events.tres, necropolis_survival15_timed_events.tres).
+@export var timed_schedule: TimedEventSchedule
+@export var timed_schedule_15: TimedEventSchedule
 
 
 func get_stage(elapsed: float) -> EnemySpawnStage:

@@ -830,6 +830,14 @@ var xp_reward_override: int = -1
 # director): exempt from distance cleanup, cap replacement and crowd thinning,
 # exactly like the marked rescue carrier. Its kill stays an ordinary kill.
 var is_event_protected := false
+# DEATH MARCH (scripts/timed/death_march_controller.gd): a formation member,
+# set by its producer before add_child, walks march_velocity in a straight
+# line instead of its behaviour's chase. Its melee strike stays live (walking
+# into the ranks is the danger), its Walker flesh throw never starts (the
+# escape lane stays fair) and it never takes a crowd rest (ranks keep pace).
+# Knockback, shoves, pulls, damage and death are unchanged.
+var march_active := false
+var march_velocity := Vector3.ZERO
 # Seed for behavior randomness (Jackal circling time/direction), so seeded
 # validation runs are reproducible. 0 = randomize.
 var behavior_seed: int = 0
@@ -1193,14 +1201,15 @@ func _physics_process(delta: float) -> void:
 	# WALKER FLESH THROW: the flesh pool's state, read ONCE per step with the
 	# same meaning (NONE = never bound: nothing changes for this body).
 	var flesh_state: int = MELEE_SERVICE_NONE
-	if flesh_phase != null:
+	if flesh_phase != null and not march_active:
 		flesh_state = _flesh_service_state()
 	_flesh_nonlive = flesh_state == MELEE_SERVICE_FROZEN or flesh_state == MELEE_SERVICE_CLOSED
 	# The behavior decides where to go; knockback is added on top for every
 	# variant, so Heavy Impact pellets and the scythe push Jackals and Bloated too.
+	# A DEATH MARCH member walks its fixed march velocity instead.
 	var desired := Vector3.ZERO
 	if not _melee_nonlive and not _flesh_nonlive:
-		desired = _behavior_velocity(delta, to_player)
+		desired = march_velocity if march_active else _behavior_velocity(delta, to_player)
 	# ENEMY MELEE: the attack clock (once per frame, LIVE only) and, while an
 	# attack is committed, ZERO voluntary velocity. Impulses are added below.
 	if melee_state != MELEE_SERVICE_NONE:
@@ -1291,8 +1300,9 @@ func _physics_process(delta: float) -> void:
 
 func _allows_crowd_rest() -> bool:
 	# Hook: specialists and bosses return false, so their phase and committed
-	# motions (charges, dives, burrows) always resolve at full rate.
-	return true
+	# motions (charges, dives, burrows) always resolve at full rate. A DEATH
+	# MARCH member keeps pace with its rank.
+	return not march_active
 
 
 func is_crowd_resting() -> bool:

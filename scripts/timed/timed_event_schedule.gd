@@ -61,6 +61,33 @@ extends Resource
 #   boss_hold_for_cohort      a live guardian cohort holds the start of every
 #                             NEW boss event (BossDirector start hold)
 # An empty list keeps every Survive 5 Min behaviour exactly as shipped.
+#
+# DEATH MARCH (DEATH_MARCH entries; the Necropolis timelines
+# data/run/necropolis_timed_events.tres and
+# necropolis_survival15_timed_events.tres). A ranked formation of
+# march_enemy sweeps straight past the player
+# (scripts/timed/death_march_controller.gd):
+#   formation  march_files files march_file_spacing apart across the march
+#              axis, march_ranks ranks march_rank_gap apart along it, starting
+#              up to march_start_distance behind the player's line and
+#              marching march_end_distance beyond it at march_speed m/s. The
+#              direction (from above, below, left or right) is the one whose
+#              whole sweep fits the walls and scenery best; every file's full
+#              path must stay inside the walls and off solid scenery, so no
+#              marcher ever walks into geometry.
+#   lane       two adjacent files stay empty: the visible ESCAPE LANE, offset
+#              march_lane_min_offset..march_lane_max_offset from the player
+#              so stepping into it is a deliberate move, and itself clear.
+#   warning    march_warning_seconds: march_sound tolls, march_standard
+#              banners stand on the arrival line beside the lane and the
+#              lane is drawn on the floor; ordinary arrivals are held.
+#   cap        the formation reserves its slots (all or nothing, shrunk to
+#              what is free, at least march_min_marchers) before it starts;
+#              otherwise it waits ring_reserve_wait_seconds and is skipped
+#              visibly.
+#   end        marchers that reach the end line, a run past the march time
+#              limit, a boss event, the finale or the result retire without
+#              a death (no kill, XP or drop); genuine kills are ordinary.
 # ---------------------------------------------------------------------------
 
 @export_group("Runner ring")
@@ -115,6 +142,22 @@ extends Resource
 @export var ring_reserve_wait_seconds: float = 4.0
 @export var boss_hold_for_cohort: bool = false
 
+@export_group("Death March")
+@export var march_enemy: EnemyDefinition
+@export var march_standard: PackedScene
+@export var march_sound: StringName = &"procession_bell"
+@export var march_warning_seconds: float = 3.0
+@export var march_speed: float = 3.5
+@export var march_files: int = 9
+@export var march_ranks: int = 3
+@export var march_file_spacing: float = 2.2
+@export var march_rank_gap: float = 1.8
+@export var march_start_distance: float = 18.0
+@export var march_end_distance: float = 16.0
+@export var march_lane_min_offset: float = 1.0
+@export var march_lane_max_offset: float = 6.0
+@export var march_min_marchers: int = 6
+
 # Absolute bounds (independent of data).
 const MAX_RING_COUNT := 24
 const MAX_RING_BATCH := 8
@@ -125,6 +168,8 @@ const MAX_SUBWAVES := 6
 const MAX_PER_SUBWAVE := 3
 const MAX_VULTURES_ALIVE := 8
 const MAX_ENTRIES := 16
+const MAX_MARCH_FILES := 13
+const MAX_MARCH_RANKS := 4
 
 
 func is_list() -> bool:
@@ -176,6 +221,21 @@ func sanitized() -> TimedEventSchedule:
 	copy.boss_guard_seconds = _finite_clamp(boss_guard_seconds, 0.0, 120.0, 30.0)
 	copy.ring_reserve_wait_seconds = _finite_clamp(ring_reserve_wait_seconds, 0.5, 30.0, 4.0)
 	copy.boss_hold_for_cohort = boss_hold_for_cohort
+	copy.march_enemy = march_enemy if march_enemy != null and not march_enemy.is_boss_definition() else null
+	copy.march_standard = march_standard
+	copy.march_sound = march_sound
+	copy.march_warning_seconds = _finite_clamp(march_warning_seconds, 1.5, 6.0, 3.0)
+	copy.march_speed = _finite_clamp(march_speed, 1.5, 6.0, 3.5)
+	copy.march_files = clampi(march_files, 4, MAX_MARCH_FILES)
+	copy.march_ranks = clampi(march_ranks, 1, MAX_MARCH_RANKS)
+	copy.march_file_spacing = _finite_clamp(march_file_spacing, 1.4, 4.0, 2.2)
+	copy.march_rank_gap = _finite_clamp(march_rank_gap, 1.2, 4.0, 1.8)
+	copy.march_start_distance = _finite_clamp(march_start_distance, 12.0, 30.0, 18.0)
+	copy.march_end_distance = _finite_clamp(march_end_distance, 8.0, 30.0, 16.0)
+	copy.march_lane_min_offset = _finite_clamp(march_lane_min_offset, 0.0, 8.0, 1.0)
+	copy.march_lane_max_offset = maxf(copy.march_lane_min_offset,
+		_finite_clamp(march_lane_max_offset, 0.0, 10.0, 6.0))
+	copy.march_min_marchers = clampi(march_min_marchers, 1, MAX_MARCH_FILES * MAX_MARCH_RANKS)
 	return copy
 
 

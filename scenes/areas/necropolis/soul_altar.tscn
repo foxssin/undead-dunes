@@ -1,0 +1,124 @@
+[gd_scene format=3]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/basalt.tres" id="Basalt"]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/copper.tres" id="Copper"]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/fire.tres" id="Fire"]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/gold.tres" id="Gold"]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/moss.tres" id="Moss"]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/obsidian.tres" id="Obsidian"]
+
+[sub_resource type="CylinderMesh" id="m1"]
+material = ExtResource("Basalt")
+top_radius = 0.62
+bottom_radius = 1.07
+height = 0.7
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="m2"]
+material = ExtResource("Fire")
+top_radius = 0.76
+bottom_radius = 0.695
+height = 0.16
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="m3"]
+material = ExtResource("Copper")
+top_radius = 1.08
+bottom_radius = 0.655
+height = 0.43
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="m4"]
+material = ExtResource("Gold")
+top_radius = 1.13
+bottom_radius = 1.12
+height = 0.15
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="m5"]
+material = ExtResource("Moss")
+top_radius = 0.93
+bottom_radius = 0.935
+height = 0.11
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="m6"]
+material = ExtResource("Moss")
+top_radius = 0.14
+bottom_radius = 0.21
+height = 0.49
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="m7"]
+material = ExtResource("Fire")
+top_radius = 0.14
+bottom_radius = 0.165
+height = 0.41
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="m8"]
+material = ExtResource("Fire")
+top_radius = 0.035
+bottom_radius = 0.095
+height = 0.28
+radial_segments = 8
+rings = 1
+
+[sub_resource type="BoxMesh" id="m9"]
+material = ExtResource("Obsidian")
+size = Vector3(0.055, 0.11, 0.04)
+
+[node name="SoulAltar" type="Node3D"]
+
+[node name="Pedestal" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.35, 0)
+mesh = SubResource("m1")
+
+[node name="Vein" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.76, 0)
+mesh = SubResource("m2")
+
+[node name="Chalice" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.03, 0)
+mesh = SubResource("m3")
+
+[node name="Rim" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.3, 0)
+mesh = SubResource("m4")
+
+[node name="Mirror" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.4, 0)
+mesh = SubResource("m5")
+
+[node name="FlameHalo" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.79, 0)
+mesh = SubResource("m6")
+
+[node name="FlameFlame" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.88, 0)
+mesh = SubResource("m7")
+
+[node name="FlameTip" type="MeshInstance3D" parent="."]
+position = Vector3(0.05, 2.17, 0)
+rotation = Vector3(0, 0, 0.12)
+mesh = SubResource("m8")
+
+[node name="FlameL" type="MeshInstance3D" parent="."]
+position = Vector3(-0.075, 1.91, 0.155)
+mesh = SubResource("m9")
+
+[node name="FlameR" type="MeshInstance3D" parent="."]
+position = Vector3(0.075, 1.91, 0.155)
+mesh = SubResource("m9")

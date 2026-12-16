@@ -180,6 +180,20 @@ var _resonance_seconds: int = -1
 var resonance_text_writes: int = 0
 
 # ---------------------------------------------------------------------------
+# ENCOUNTER STATUS LINES
+# Side-panel lines owned by optional encounters, keyed by an owner id (the
+# Necropolis site guidance, the Sarcophagus Guardian's timer, the Soul Pact's
+# remaining time). Each owner gets ONE word-wrapped label and a thin bar,
+# created on first use directly below the resonance bar in creation order.
+# update_status_line(owner, message, ratio) stores the LocText descriptor
+# (re-rendered on a language change); a null or empty message hides that
+# owner's line, a ratio < 0 hides its bar. Hidden under a result.
+# ---------------------------------------------------------------------------
+const STATUS_COLOR := Color(0.62, 0.95, 0.85)
+# owner id -> {"label": Label, "bar": ProgressBar, "message": Variant}
+var _status_lines: Dictionary = {}
+
+# ---------------------------------------------------------------------------
 # QUICKSAND / AREA PORTAL AND TRAVEL FADE
 # portal_label     legacy side-panel widget, intentionally always hidden;
 #                  portal state is communicated by the world marker
@@ -369,6 +383,7 @@ func _on_locale_changed(_locale: String) -> void:
 	_rerender_timed()
 	_rerender_resonance()
 	_rerender_health()
+	_rerender_status_lines()
 	_queue_notification_layout()
 
 
@@ -900,6 +915,78 @@ func get_resonance_text() -> String:
 	return resonance_label.text
 
 
+func update_status_line(owner: StringName, message: Variant, ratio: float = -1.0, color: Color = STATUS_COLOR) -> void:
+	# See ENCOUNTER STATUS LINES.
+	if owner == &"" or kills_label == null:
+		return
+	var active := message != null and not (message is String and (message as String).is_empty()) \
+		and not (message is Dictionary and (message as Dictionary).is_empty())
+	var entry: Dictionary = _status_lines.get(owner, {})
+	if entry.is_empty():
+		if not active:
+			return
+		entry = _make_status_line(owner, color)
+	entry["message"] = message if active else null
+	var label: Label = entry.label
+	var bar: ProgressBar = entry.bar
+	label.visible = active
+	bar.visible = active and is_finite(ratio) and ratio >= 0.0
+	if not active:
+		return
+	var text := LocText.render(message)
+	if label.text != text:
+		label.text = text
+	if bar.visible:
+		bar.value = clampf(ratio, 0.0, 1.0)
+
+
+func get_status_text(owner: StringName) -> String:
+	# Rendered status line of `owner`, "" while hidden (validation helper).
+	var entry: Dictionary = _status_lines.get(owner, {})
+	if entry.is_empty() or not (entry.label as Label).visible:
+		return ""
+	return (entry.label as Label).text
+
+
+func is_status_bar_visible(owner: StringName) -> bool:
+	var entry: Dictionary = _status_lines.get(owner, {})
+	return not entry.is_empty() and (entry.bar as ProgressBar).visible
+
+
+func _make_status_line(owner: StringName, color: Color) -> Dictionary:
+	var box := kills_label.get_parent()
+	var label := _make_label(16, color)
+	label.name = "Status_%s" % String(owner)
+	label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	label.custom_minimum_size.x = 220.0
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(label)
+	var anchor: Control = resonance_progress if resonance_progress != null else kills_label
+	box.move_child(label, anchor.get_index() + 1 + _status_lines.size() * 2)
+	var bar := _make_bar(color, 6.0)
+	bar.name = "StatusBar_%s" % String(owner)
+	box.add_child(bar)
+	box.move_child(bar, label.get_index() + 1)
+	var entry := {"label": label, "bar": bar, "message": null}
+	_status_lines[owner] = entry
+	return entry
+
+
+func _rerender_status_lines() -> void:
+	for owner: StringName in _status_lines:
+		var entry: Dictionary = _status_lines[owner]
+		if entry.message != null and (entry.label as Label).visible:
+			(entry.label as Label).text = LocText.render(entry.message)
+
+
+func _hide_status_lines() -> void:
+	for owner: StringName in _status_lines:
+		var entry: Dictionary = _status_lines[owner]
+		entry["message"] = null
+		(entry.label as Label).visible = false
+		(entry.bar as ProgressBar).visible = false
+
+
 func _write_resonance_text() -> void:
 	var text := LocText.tr_format("Resonance Gland: {seconds}s", {"seconds": _resonance_seconds})
 	if resonance_label.text != text:
@@ -1176,6 +1263,7 @@ func hide_event_widgets() -> void:
 		resonance_label.visible = false
 		resonance_progress.visible = false
 		_resonance_seconds = -1
+	_hide_status_lines()
 	if toast_tween != null and toast_tween.is_valid():
 		toast_tween.kill()
 	toast_label.visible = false

@@ -1,0 +1,41 @@
+[gd_resource type="Resource" script_class="TimedEventSchedule" format=3]
+
+[ext_resource type="Script" path="res://scripts/timed/timed_event_schedule.gd" id="1_schedule"]
+[ext_resource type="Script" path="res://scripts/timed/timed_event_entry.gd" id="2_entry"]
+[ext_resource type="Resource" path="res://data/enemies/walker.tres" id="3_walker"]
+[ext_resource type="PackedScene" path="res://scenes/areas/necropolis/procession_standard.tscn" id="4_standard"]
+
+[sub_resource type="Resource" id="Entry_march_1"]
+script = ExtResource("2_entry")
+id = &"death_march_1"
+kind = 4
+time = 90.0
+
+[sub_resource type="Resource" id="Entry_march_2"]
+script = ExtResource("2_entry")
+id = &"death_march_2"
+kind = 4
+time = 225.0
+
+[resource]
+script = ExtResource("1_schedule")
+late_grace_seconds = 10.0
+entries = Array[ExtResource("2_entry")]([SubResource("Entry_march_1"), SubResource("Entry_march_2")])
+after_boss_delay_seconds = 15.0
+boss_guard_seconds = 30.0
+ring_reserve_wait_seconds = 4.0
+boss_hold_for_cohort = false
+march_enemy = ExtResource("3_walker")
+march_standard = ExtResource("4_standard")
+march_sound = &"procession_bell"
+march_warning_seconds = 3.0
+march_speed = 3.5
+march_files = 9
+march_ranks = 3
+march_file_spacing = 2.2
+march_rank_gap = 1.8
+march_start_distance = 18.0
+march_end_distance = 16.0
+march_lane_min_offset = 1.0
+march_lane_max_offset = 6.0
+march_min_marchers = 6

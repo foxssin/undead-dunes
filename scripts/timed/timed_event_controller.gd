@@ -108,6 +108,16 @@ extends Node
 #              holds every NEW boss start (holds_boss_start ->
 #              BossDirector.set_start_hold, owner BOSS_HOLD_OWNER).
 #   notices    list-mode misses are shown once (_show_missed).
+# DEATH MARCH (DEATH_MARCH entries; the Necropolis timelines only). A
+# timeline that lists one builds ONE DeathMarchController
+# (scripts/timed/death_march_controller.gd, `death_march`, its own seeded
+# stream); every other timeline builds none. Start: like the ring, only
+# after a FULL formation plan and reservation (prepare), waiting at most
+# ring_reserve_wait_seconds, else MISSED with a visible notice. WARNING ->
+# ACTIVE when the ranks arrive, DONE when the last marcher is gone. Ordinary
+# arrivals are held throughout. A boss event, the finale, the victory or the
+# result cancel it at once (every marcher retires without a death); it never
+# holds a boss start.
 # ---------------------------------------------------------------------------
 
 signal changed
@@ -150,6 +160,7 @@ const CHEST_SOURCE := &"timed_obelisk"
 const RING_OWNER := &"timed_ring"
 const BOSS_HOLD_OWNER := &"timed_cohort"
 const ANNOUNCE_SOUND := &"boss_warning"
+const DeathMarchScript := preload("res://scripts/timed/death_march_controller.gd")
 
 var flow: RunFlow
 var run_state: RunState
@@ -194,6 +205,10 @@ var ring_id: StringName = TimedEventModel.EVENT_RING
 var obelisk_id: StringName = TimedEventModel.EVENT_OBELISK
 var vulture_id: StringName = TimedEventModel.EVENT_VULTURES
 var announce_id: StringName = &""
+# DEATH MARCH: the controller (null unless the timeline lists a march) and
+# the CURRENT march event.
+var death_march: DeathMarchScript = null
+var march_id: StringName = &""
 var ring_reserved := false
 var ring_reserve_wait: float = 0.0
 var _reserve_wait_id: StringName = &""
@@ -271,10 +286,20 @@ func setup(run_flow: RunFlow, state: RunState, actor: Node3D, view: Camera3D, sp
 	if director != null:
 		director.set_pursuit_field(zone)
 	_build_markers()
+	# DEATH MARCH: only a timeline that lists one (its own stream).
+	for event in model.events:
+		if int(event.kind) == TimedEventEntry.Kind.DEATH_MARCH:
+			death_march = DeathMarchScript.new()
+			death_march.name = "DeathMarch"
+			add_child(death_march)
+			death_march.setup(director, player, model.schedule, func() -> float: return _elapsed, seed_value)
+			break
 
 
-func set_area_context(area_bounds: Rect2) -> void:
+func set_area_context(area_bounds: Rect2, area_blocked: Array = []) -> void:
 	bounds = area_bounds
+	if death_march != null:
+		death_march.set_area_context(area_bounds, area_blocked)
 
 
 func _exit_tree() -> void:
@@ -308,6 +333,7 @@ func advance(delta: float, elapsed: float) -> void:
 	_advance_ring(step)
 	_advance_obelisk(step, elapsed)
 	_advance_vultures(step, elapsed)
+	_advance_march(step)
 	_apply_pressure()
 	_update_markers()
 	_show_missed()
@@ -355,6 +381,23 @@ func _advance_list_start(step: float, elapsed: float) -> void:
 			return
 		ring_reserved = true
 		ring_reservations += 1
+		_reserve_wait_id = &""
+		ring_reserve_wait = 0.0
+	elif model.kind_of(id) == TimedEventEntry.Kind.DEATH_MARCH:
+		if _reserve_wait_id != id:
+			_reserve_wait_id = id
+			ring_reserve_wait = 0.0
+		if death_march == null or not death_march.prepare(id, step):
+			# The same bounded wait as the ring (formation and slots), then a
+			# visible skip; nothing is left reserved.
+			ring_reserve_wait += step
+			if ring_reserve_wait >= model.schedule.ring_reserve_wait_seconds:
+				if death_march != null:
+					death_march.cancel(&"no_room")
+				model.mark_missed(id, TimedEventModel.MISS_NO_ROOM)
+				_reserve_wait_id = &""
+				ring_reserve_wait = 0.0
+			return
 		_reserve_wait_id = &""
 		ring_reserve_wait = 0.0
 	var event_deferred := false
@@ -437,6 +480,10 @@ func _start(id: StringName, elapsed: float) -> void:
 			model.set_phase(id, TimedEventModel.Phase.ACTIVE)
 			GameAudio.play_sfx(ANNOUNCE_SOUND)
 			hud.show_toast(LocText.msg("{boss} is coming for you at {time}.", _announce_params()))
+		TimedEventEntry.Kind.DEATH_MARCH:
+			march_id = id
+			if death_march == null or not death_march.begin(id):
+				model.set_phase(id, TimedEventModel.Phase.DONE)
 	changed.emit()
 
 
@@ -460,6 +507,8 @@ func _show_missed() -> void:
 		skip_notices += 1
 		if kind == TimedEventEntry.Kind.RING and model.reason_of(id) == TimedEventModel.MISS_NO_ROOM:
 			hud.show_toast(LocText.msg("The Runner ring could not form safely. It was skipped."))
+		elif kind == TimedEventEntry.Kind.DEATH_MARCH and model.reason_of(id) == TimedEventModel.MISS_NO_ROOM:
+			hud.show_toast(LocText.msg("The Death March could not form safely. It was skipped."))
 		else:
 			hud.show_toast(LocText.msg("A timed event was skipped to keep the boss fight fair."))
 
@@ -493,6 +542,10 @@ func _on_finale_reached() -> void:
 					obelisk_center = null
 			TimedEventEntry.Kind.ANNOUNCE:
 				model.set_phase(id, TimedEventModel.Phase.DONE)
+			TimedEventEntry.Kind.DEATH_MARCH:
+				model.set_phase(id, TimedEventModel.Phase.DONE)
+	if death_march != null:
+		death_march.cancel(&"finale")
 	ring_hold_left = 0.0
 	ring_emitting = false
 	_release_ring_reservation()
@@ -501,7 +554,7 @@ func _on_finale_reached() -> void:
 
 func _apply_pressure() -> void:
 	var hold := model.phase_of(ring_id) == TimedEventModel.Phase.WARNING or ring_emitting \
-		or ring_hold_left > 0.0
+		or ring_hold_left > 0.0 or (death_march != null and death_march.holds_arrivals())
 	var scale := 1.0
 	if model.phase_of(vulture_id) == TimedEventModel.Phase.ACTIVE:
 		scale = model.schedule.vulture_income_scale
@@ -826,6 +879,27 @@ func _spawn_vulture(elapsed: float) -> void:
 	vulture_max_alive_seen = maxi(vulture_max_alive_seen, live_vultures())
 
 
+func _advance_march(step: float) -> void:
+	# See DEATH MARCH. A boss event (midboss or finale) cancels a running march.
+	if death_march == null or march_id == &"":
+		return
+	var phase := model.phase_of(march_id)
+	if phase != TimedEventModel.Phase.WARNING and phase != TimedEventModel.Phase.ACTIVE:
+		return
+	if bosses != null and bool(bosses.is_event_active()):
+		death_march.cancel(&"boss")
+		model.set_phase(march_id, TimedEventModel.Phase.DONE)
+		changed.emit()
+		return
+	death_march.advance(step)
+	if death_march.is_marching() and phase == TimedEventModel.Phase.WARNING:
+		model.set_phase(march_id, TimedEventModel.Phase.ACTIVE)
+		changed.emit()
+	elif not death_march.is_running():
+		model.set_phase(march_id, TimedEventModel.Phase.DONE)
+		changed.emit()
+
+
 func live_vultures() -> int:
 	var definition := model.schedule.vulture_enemy
 	if definition == null or director == null:
@@ -859,6 +933,8 @@ func _shutdown() -> void:
 		if phase == TimedEventModel.Phase.WARNING or phase == TimedEventModel.Phase.ACTIVE:
 			model.set_phase(id, TimedEventModel.Phase.DONE)
 	_release_ring_reservation()
+	if death_march != null:
+		death_march.cancel(&"closed")
 	ring_emitting = false
 	ring_hold_left = 0.0
 	vulture_pending = 0
@@ -916,6 +992,12 @@ func refresh_hud() -> void:
 			"waves": _vulture_subwaves()}))
 	if announce_id != &"" and model.phase_of(announce_id) == TimedEventModel.Phase.ACTIVE:
 		lines.append(LocText.msg("{boss} arrives at {time}", _announce_params()))
+	if death_march != null and march_id != &"":
+		var march_phase := model.phase_of(march_id)
+		if march_phase == TimedEventModel.Phase.WARNING and death_march.is_running():
+			banner = _march_banner(death_march.side(), death_march.seconds_left())
+		elif march_phase == TimedEventModel.Phase.ACTIVE:
+			lines.append(LocText.msg("Death March: stay in the marked lane until it passes!"))
 	var locator := false
 	var locator_point := Vector2.ZERO
 	var distance := 0.0
@@ -940,6 +1022,19 @@ func refresh_hud() -> void:
 					{"count": model.cohort_size - model.defeated_count()}))
 	hud.update_timed_event(banner, lines, ratio)
 	hud.update_timed_locator(locator, locator_point, distance)
+
+
+static func _march_banner(which: int, seconds: int) -> Dictionary:
+	# The Death March warning names the side it comes from (screen terms).
+	var params := {"seconds": seconds}
+	match which:
+		DeathMarchScript.SIDE_ABOVE:
+			return LocText.msg("DEATH MARCH FROM ABOVE  {seconds}s\nStep into the marked lane!", params)
+		DeathMarchScript.SIDE_BELOW:
+			return LocText.msg("DEATH MARCH FROM BELOW  {seconds}s\nStep into the marked lane!", params)
+		DeathMarchScript.SIDE_LEFT:
+			return LocText.msg("DEATH MARCH FROM THE LEFT  {seconds}s\nStep into the marked lane!", params)
+	return LocText.msg("DEATH MARCH FROM THE RIGHT  {seconds}s\nStep into the marked lane!", params)
 
 
 # ------------------------------------------------------------------ helpers --
@@ -1099,6 +1194,8 @@ func snapshot() -> Dictionary:
 	var data := model.snapshot()
 	data["closed"] = _closed
 	data["finale_reached"] = finale_reached
+	data["march_id"] = march_id
+	data["death_march"] = death_march.snapshot() if death_march != null else {}
 	data["ring_spawned"] = ring_spawned
 	data["ring_skipped"] = ring_skipped
 	data["ring_batches"] = ring_batches

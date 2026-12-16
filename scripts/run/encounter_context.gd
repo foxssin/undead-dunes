@@ -45,6 +45,9 @@ extends RefCounted
 #                        a paused choice opens
 #   seed_value           the run's area seed (0 = random), for seeded,
 #                        reproducible encounter decisions
+#   spacing              EncounterSpacing: the run's ONE event-spacing ledger
+#                        of optional sites (one holder at a time, a gap after
+#                        each); owners treat a refusal as a timing blocker
 #   debug_enabled        true only for an authorized debug fixture
 # Adding a service here is a deliberate API change for every encounter.
 # ---------------------------------------------------------------------------
@@ -69,6 +72,7 @@ var activity_blocker: Callable
 var reserved_points: Callable
 var interrupt_channels: Callable
 var seed_value: int = 0
+var spacing: EncounterSpacing = EncounterSpacing.new()
 var debug_enabled := false
 
 

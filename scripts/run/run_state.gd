@@ -50,6 +50,15 @@ extends RefCounted
 #       after the result or at 0 HP: healing never revives). It never touches
 #       the infection, the Cures or the immunity.
 #   There is NO passive regeneration anywhere.
+#   pay_hp(amount)   a deliberate HP PAYMENT (the Necropolis Soul Altar): no
+#       hit, no immunity, no infection, no damage statistics. STRICTLY
+#       NONLETHAL: refused (nothing changes) unless at least
+#       MIN_HP_AFTER_PAYMENT remains afterwards (can_pay_hp).
+#   set_temporary_damage_reduction(fraction)   a temporary owner's (the Soul
+#       Pact's) extra reduction of accepted hit HP damage, applied once after
+#       the armour: dealt = damage x (1 - armour) x (1 - fraction), fraction
+#       in [0, MAX_TEMPORARY_REDUCTION]. The owner sets an ABSOLUTE value and
+#       resets it to 0 on expiry; nothing ever multiplies onto it.
 # LEGACY register_hit() is kept ONLY as a pure-model / fixture compatibility
 # helper: it is apply_player_hit(0.0, true), i.e. exactly the old infection
 # rule with no HP damage. No runtime contact path calls it (CombatController
@@ -161,6 +170,10 @@ const FULL_HP_EPSILON := 0.0001
 # profiles are 10..40 HP, the heals 25 HP).
 const MAX_HIT_HP_DAMAGE := 1000.0
 const MAX_HEAL_HP := 1000.0
+# HP PAYMENT (pay_hp): the HP that must remain after a payment, and the
+# bound of the temporary damage reduction (set_temporary_damage_reduction).
+const MIN_HP_AFTER_PAYMENT := 1.0
+const MAX_TEMPORARY_REDUCTION := 0.5
 # CHARACTER STATS bounds (SkillTreeBuild sanitizes the same way).
 const MAX_ARMOUR := 0.5
 const MAX_LUCK := 4.0
@@ -304,6 +317,10 @@ var _character_bound := false
 var last_hit_incoming_hp: float = 0.0
 var last_hit_dealt_hp: float = 0.0
 var hp_damage_prevented: float = 0.0
+# HP PAYMENT: the temporary reduction (0 = none) and the HP paid so far
+# (statistics; never a hit or damage).
+var temporary_damage_reduction: float = 0.0
+var hp_paid: float = 0.0
 
 # ---------------------------------------------------------------- infection
 var infected := false
@@ -636,6 +653,8 @@ func _mitigate_hp_damage(damage: float) -> float:
 	# apply_player_hit, after immunity and before the subtraction). Records
 	# the raw and reduced amounts; never changes the attack itself.
 	var dealt := mitigated_hp_damage(damage, armour)
+	if temporary_damage_reduction > 0.0:
+		dealt *= 1.0 - temporary_damage_reduction
 	if damage > 0.0:
 		last_hit_incoming_hp = damage
 		last_hit_dealt_hp = dealt
@@ -825,6 +844,28 @@ func heal_hp(amount: float) -> float:
 	hp_healed += gained
 	hp_heals += 1
 	return gained
+
+
+func can_pay_hp(amount: float) -> bool:
+	# See HP PAYMENT: a finite positive amount that leaves at least
+	# MIN_HP_AFTER_PAYMENT HP in a running, living run.
+	if expired or not is_finite(amount) or amount <= 0.0 or amount > MAX_HIT_HP_DAMAGE:
+		return false
+	return hp - amount >= MIN_HP_AFTER_PAYMENT
+
+
+func pay_hp(amount: float) -> bool:
+	# See HP PAYMENT. All or nothing; never lethal, never a hit.
+	if not can_pay_hp(amount):
+		return false
+	hp -= amount
+	hp_paid += amount
+	return true
+
+
+func set_temporary_damage_reduction(fraction: float) -> void:
+	# See HP PAYMENT: an absolute value (0 restores full damage).
+	temporary_damage_reduction = clampf(fraction, 0.0, MAX_TEMPORARY_REDUCTION) if is_finite(fraction) else 0.0
 
 
 func _expire(reason: StringName = DEFEAT_INFECTION) -> void:

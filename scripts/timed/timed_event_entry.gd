@@ -11,7 +11,9 @@ extends Resource
 # FIELDS
 #   id            stable, unique event id ("runner_ring_1"); repeated kinds
 #                 therefore never share a phase, a reservation or a reward
-#   kind          RING / OBELISK / VULTURES / ANNOUNCE
+#   kind          RING / OBELISK / VULTURES / ANNOUNCE / DEATH_MARCH (the
+#                 Necropolis formation sweep; see TimedEventSchedule
+#                 "Death March"). Values are appended, never renumbered.
 #   time          active seconds at which the event is due
 #   close_seconds OBELISK: an UNRESOLVED circle sinks at this active time
 #                 (< 0 = only the finale closes it). A summoned guardian
@@ -25,7 +27,7 @@ extends Resource
 # Read-only data; TimedEventSchedule.sanitized() copies and clamps it.
 # ---------------------------------------------------------------------------
 
-enum Kind { RING, OBELISK, VULTURES, ANNOUNCE }
+enum Kind { RING, OBELISK, VULTURES, ANNOUNCE, DEATH_MARCH }
 
 @export var id: StringName = &""
 @export var kind: Kind = Kind.RING

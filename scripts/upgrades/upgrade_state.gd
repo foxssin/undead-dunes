@@ -198,6 +198,13 @@ var blessing_damage_multiplier: float = 1.0
 const MAX_META_DAMAGE_MULTIPLIER := 2.0
 var meta_damage_multiplier: float = 1.0
 var meta_damage_locked := false
+# TEMPORARY PACT DAMAGE (the Necropolis Soul Pact): a second run-owned factor
+# with the blessing's exact rules (rebuilt, never compounded or divided out,
+# 1.0 = neutral), applied after it. Its owner sets an absolute value and
+# restores 1.0 on expiry. Live stats and stat previews include it; the
+# unblessed oasis previews do not.
+const MAX_PACT_DAMAGE_MULTIPLIER := 1.5
+var pact_damage_multiplier: float = 1.0
 # See PASSIVE CARDS: the run's frozen equipped passives (bound once).
 var equipped_passives: Array[StringName] = []
 var passives_bound := false
@@ -309,6 +316,8 @@ func build_stats_with_mutations(mutation_ids: Array, infected_state: bool,
 	MutationState.apply_factors(result, weapon, MutationState.combine(mutation_ids, infected_state))
 	if include_blessing and blessing_damage_multiplier > 1.0:
 		result.scale_damage(blessing_damage_multiplier)
+	if include_blessing and pact_damage_multiplier > 1.0:
+		result.scale_damage(pact_damage_multiplier)
 	result.refresh_derived(weapon)
 	return result
 
@@ -337,6 +346,16 @@ func set_meta_damage_multiplier(value: float) -> bool:
 	return true
 
 
+func set_pact_damage_multiplier(value: float) -> bool:
+	# See TEMPORARY PACT DAMAGE. Returns true when the stats were rebuilt.
+	var clean := clampf(value, 1.0, MAX_PACT_DAMAGE_MULTIPLIER) if is_finite(value) else 1.0
+	if is_equal_approx(clean, pact_damage_multiplier):
+		return false
+	pact_damage_multiplier = clean
+	stats = _build_stats(ranks)
+	return true
+
+
 func build_unblessed_stats() -> WeaponStats:
 	# A fresh build WITHOUT the temporary blessing factor (oasis card
 	# previews compare against it, so a running blessing never compounds).
@@ -353,6 +372,9 @@ func _build_stats(source_ranks: Dictionary, include_blessing: bool = true) -> We
 		# A separate multiplier AFTER the additive mutation factor (e.g.
 		# 1.15 x 1.25 = 1.4375), also on Predatory Hunger's near/far damages.
 		result.scale_damage(blessing_damage_multiplier)
+		scaled = true
+	if include_blessing and pact_damage_multiplier > 1.0:
+		result.scale_damage(pact_damage_multiplier)
 		scaled = true
 	if scaled:
 		# Damage-derived values (Heavy Impact reference) follow the mutations

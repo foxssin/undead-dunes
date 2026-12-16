@@ -4131,3 +4131,117 @@ msgstr "Du hast die Nekropole überlebt und den Grabwächter besiegt!"
 
 msgid "You survived the Necropolis and slew the Gravekeeper, still infected!"
 msgstr "Du hast die Nekropole überlebt und den Grabwächter besiegt – noch immer infiziert!"
+
+msgid "DEATH MARCH FROM ABOVE  {seconds}s\nStep into the marked lane!"
+msgstr "TODESMARSCH VON OBEN  {seconds}s\nTritt in die markierte Gasse!"
+
+msgid "DEATH MARCH FROM BELOW  {seconds}s\nStep into the marked lane!"
+msgstr "TODESMARSCH VON UNTEN  {seconds}s\nTritt in die markierte Gasse!"
+
+msgid "DEATH MARCH FROM THE LEFT  {seconds}s\nStep into the marked lane!"
+msgstr "TODESMARSCH VON LINKS  {seconds}s\nTritt in die markierte Gasse!"
+
+msgid "DEATH MARCH FROM THE RIGHT  {seconds}s\nStep into the marked lane!"
+msgstr "TODESMARSCH VON RECHTS  {seconds}s\nTritt in die markierte Gasse!"
+
+msgid "Death March: stay in the marked lane until it passes!"
+msgstr "Todesmarsch: Bleib in der markierten Gasse, bis er vorüber ist!"
+
+msgid "The Death March could not form safely. It was skipped."
+msgstr "Der Todesmarsch konnte sich nicht sicher formieren. Er wurde übersprungen."
+
+msgid "Cursed Sarcophagus"
+msgstr "Verfluchter Sarkophag"
+
+msgid "Soul Altar"
+msgstr "Seelenaltar"
+
+msgid "West loop"
+msgstr "Westschleife"
+
+msgid "East loop"
+msgstr "Ostschleife"
+
+msgid "{site}: {loop}, {distance}m"
+msgstr "{site}: {loop}, {distance} m"
+
+msgid "A Cursed Sarcophagus has surfaced. Follow its beam."
+msgstr "Ein verfluchter Sarkophag ist aufgetaucht. Folge seinem Lichtstrahl."
+
+msgid "The Cursed Sarcophagus sinks back into the earth."
+msgstr "Der verfluchte Sarkophag versinkt wieder in der Erde."
+
+msgid "Open it to awaken its guardian. Defeat it for a reward chest."
+msgstr "Öffne ihn, um seinen Wächter zu wecken. Besiege ihn für eine Belohnungstruhe."
+
+msgid "A boss is coming. The sarcophagus can wait."
+msgstr "Ein Boss naht. Der Sarkophag kann warten."
+
+msgid "The sarcophagus resists. Try again in a moment."
+msgstr "Der Sarkophag widersteht. Versuche es gleich noch einmal."
+
+msgid "The guardian awakens! Defeat it for a reward chest."
+msgstr "Der Wächter erwacht! Besiege ihn für eine Belohnungstruhe."
+
+msgid "Sarcophagus Guardian: defeat it within {seconds}s"
+msgstr "Sarkophagwächter: Besiege ihn in {seconds} s"
+
+msgid "Defeat the Sarcophagus Guardian first."
+msgstr "Besiege zuerst den Sarkophagwächter."
+
+msgid "The guardian is destroyed! A reward chest appeared."
+msgstr "Der Wächter ist vernichtet! Eine Belohnungstruhe ist erschienen."
+
+msgid "The guardian sank back into its tomb. No reward."
+msgstr "Der Wächter ist in sein Grab zurückgesunken. Keine Belohnung."
+
+msgid "The guardian vanished. The sarcophagus lies empty."
+msgstr "Der Wächter ist verschwunden. Der Sarkophag liegt leer."
+
+msgid "A Soul Altar has kindled. Follow its beam."
+msgstr "Ein Seelenaltar ist entflammt. Folge seinem Lichtstrahl."
+
+msgid "The Soul Altar's flame gutters out."
+msgstr "Die Flamme des Seelenaltars erlischt."
+
+msgid "Trade {hp} HP for a {seconds} s pact."
+msgstr "Tausche {hp} LP gegen einen Pakt für {seconds} s."
+
+msgid "Trade {hp} HP for a pact of {seconds} seconds. Opening this offer is free."
+msgstr "Tausche {hp} LP gegen einen Pakt für {seconds} Sekunden. Das Angebot zu öffnen kostet nichts."
+
+msgid "Pact of Fury"
+msgstr "Pakt des Zorns"
+
+msgid "Pact of Warding"
+msgstr "Pakt der Abwehr"
+
+msgid "+{percent}% damage for {seconds} s"
+msgstr "+{percent} % Schaden für {seconds} s"
+
+msgid "Take {percent}% less damage for {seconds} s"
+msgstr "Erleide {percent} % weniger Schaden für {seconds} s"
+
+msgid "Costs {hp} HP. It never takes your last HP."
+msgstr "Kostet {hp} LP. Er nimmt dir nie deine letzten LP."
+
+msgid "Not enough HP: you need more than {hp} HP (you have {current})."
+msgstr "Nicht genug LP: Du brauchst mehr als {hp} LP (du hast {current})."
+
+msgid "Nothing is paid. The altar stays."
+msgstr "Es wird nichts bezahlt. Der Altar bleibt."
+
+msgid "Pact of Fury sealed: +{percent}% damage for {seconds} s."
+msgstr "Pakt des Zorns besiegelt: +{percent} % Schaden für {seconds} s."
+
+msgid "Pact of Warding sealed: {percent}% less damage for {seconds} s."
+msgstr "Pakt der Abwehr besiegelt: {percent} % weniger Schaden für {seconds} s."
+
+msgid "Pact of Fury: +{percent}% damage ({seconds}s)"
+msgstr "Pakt des Zorns: +{percent} % Schaden ({seconds} s)"
+
+msgid "Pact of Warding: {percent}% less damage taken ({seconds}s)"
+msgstr "Pakt der Abwehr: {percent} % weniger erlittener Schaden ({seconds} s)"
+
+msgid "The Soul Pact fades."
+msgstr "Der Seelenpakt verblasst."
