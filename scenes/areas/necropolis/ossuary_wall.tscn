@@ -1,0 +1,87 @@
+[gd_scene format=3]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/basalt.tres" id="Basalt"]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/copper.tres" id="Copper"]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/limestone.tres" id="Limestone"]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/slate.tres" id="Slate"]
+
+[sub_resource type="BoxMesh" id="m1"]
+material = ExtResource("Basalt")
+size = Vector3(4, 0.38, 1.35)
+
+[sub_resource type="BoxMesh" id="m2"]
+material = ExtResource("Slate")
+size = Vector3(3.98, 0.8, 1.13)
+
+[sub_resource type="BoxMesh" id="m3"]
+material = ExtResource("Copper")
+size = Vector3(4, 0.09, 1.18)
+
+[sub_resource type="BoxMesh" id="m4"]
+material = ExtResource("Limestone")
+size = Vector3(4, 0.22, 1.32)
+
+[sub_resource type="BoxMesh" id="m5"]
+material = ExtResource("Basalt")
+size = Vector3(0.6, 0.54, 0.055)
+
+[sub_resource type="BoxMesh" id="m6"]
+material = ExtResource("Limestone")
+size = Vector3(0.23, 0.23, 0.09)
+
+[node name="OssuaryWall" type="Node3D"]
+
+[node name="Foundation" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.19, 0)
+mesh = SubResource("m1")
+
+[node name="Face" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.76, 0)
+mesh = SubResource("m2")
+
+[node name="Frieze" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.18, 0)
+mesh = SubResource("m3")
+
+[node name="Cap" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.33, 0)
+mesh = SubResource("m4")
+
+[node name="Niche0" type="MeshInstance3D" parent="."]
+position = Vector3(-1.5, 0.77, 0.57)
+mesh = SubResource("m5")
+
+[node name="Urn0" type="MeshInstance3D" parent="."]
+position = Vector3(-1.5, 0.76, 0.61)
+rotation = Vector3(0, 0, 0.7854)
+mesh = SubResource("m6")
+
+[node name="Niche1" type="MeshInstance3D" parent="."]
+position = Vector3(-0.5, 0.77, 0.57)
+mesh = SubResource("m5")
+
+[node name="Urn1" type="MeshInstance3D" parent="."]
+position = Vector3(-0.5, 0.76, 0.61)
+rotation = Vector3(0, 0, 0.7854)
+mesh = SubResource("m6")
+
+[node name="Niche2" type="MeshInstance3D" parent="."]
+position = Vector3(0.5, 0.77, 0.57)
+mesh = SubResource("m5")
+
+[node name="Urn2" type="MeshInstance3D" parent="."]
+position = Vector3(0.5, 0.76, 0.61)
+rotation = Vector3(0, 0, 0.7854)
+mesh = SubResource("m6")
+
+[node name="Niche3" type="MeshInstance3D" parent="."]
+position = Vector3(1.5, 0.77, 0.57)
+mesh = SubResource("m5")
+
+[node name="Urn3" type="MeshInstance3D" parent="."]
+position = Vector3(1.5, 0.76, 0.61)
+rotation = Vector3(0, 0, 0.7854)
+mesh = SubResource("m6")

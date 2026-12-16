@@ -77,6 +77,7 @@ static func build_entries(views: Array, answers: Dictionary) -> Array[Dictionary
 		var raw_missing: Variant = view.get("missing", PackedStringArray())
 		if raw_missing is PackedStringArray or raw_missing is Array:
 			missing = PackedStringArray(raw_missing)
+		var state := state_of(available, ready)
 		result.append({
 			"id": map_id,
 			"name": String(view.get("name", "")),
@@ -84,7 +85,7 @@ static func build_entries(views: Array, answers: Dictionary) -> Array[Dictionary
 			"ready": ready,
 			"startable": startable,
 			"reason": reason,
-			"state": state_of(available, ready),
+			"state": state,
 			"missing": missing,
 			"hint": String(view.get("hint", "")),
 		})

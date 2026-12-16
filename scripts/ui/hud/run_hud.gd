@@ -777,19 +777,25 @@ func update_boss(state: Dictionary, survival: bool, elapsed: float, time_limit: 
 	var urgent := false
 	var next_in := float(state.get("next_in", -1.0))
 	var hunter_params := {"boss": LocText.translate(String(state.get("hunter_name", "")))}
-	# SURVIVE 15 MIN: the hunter IS the required finale; a regular event is
-	# a midboss (never "the boss" of the Survival objective).
-	var finale_hunter := bool(state.get("finale_hunter", false))
+	# SURVIVE 15 MIN: a planned finale (the hunter, or the regular boss on a
+	# world without the hunter) is required; a regular event before it is a
+	# midboss (never "the boss" of the Survival objective).
+	var planned_finale := bool(state.get("planned_finale", state.get("finale_hunter", false)))
 	if optional and phase != 0:
 		# The regular schedule simply waits behind an optional fight.
 		line = LocText.translate("OPTIONAL FIGHT - scheduled bosses wait for it")
-	elif finale_hunter and survival and not bool(state.get("secured", false)):
+	elif planned_finale and survival and not bool(state.get("secured", false)):
 		if bool(state.get("midboss", false)):
 			line = LocText.translate("MIDBOSS FIGHT - the finale waits for it")
 			urgent = phase == BOSS_PHASE_WARNING
 		elif bool(state.get("hunter", false)) and phase != 0:
 			line = LocText.translate("OVERTIME: DEFEAT THE BOSS TO WIN") if elapsed >= time_limit \
 				else LocText.translate("HUNTER FIGHT - it will not stop")
+			urgent = true
+		elif phase != 0:
+			# The regular finale boss: the generic Survival finale wording.
+			line = LocText.translate("OVERTIME: DEFEAT THE BOSS TO WIN") if elapsed >= time_limit \
+				else LocText.translate("Defeat the boss AND survive to win")
 			urgent = true
 		elif bool(state.get("hunter_pending", false)):
 			line = LocText.tr_format("{boss} is coming for you", hunter_params)

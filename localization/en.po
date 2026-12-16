@@ -1069,6 +1069,9 @@ msgstr "The Desert Dunes"
 msgid "The Sunken Cistern"
 msgstr "The Sunken Cistern"
 
+msgid "The Necropolis"
+msgstr "The Necropolis"
+
 msgid "Desert Dunes"
 msgstr "Desert Dunes"
 
@@ -3230,9 +3233,13 @@ msgstr "The Hunter Becomes the Hunted"
 msgid "Defeat the Gravebound Pursuer on the Desert Dunes in Endless or Survive 15 Min."
 msgstr "Defeat the Gravebound Pursuer on the Desert Dunes in Endless or Survive 15 Min."
 
-#. A future starting world (registered, not playable yet).
+#. The second starting world (unlocked by "The Hunter Becomes the Hunted").
 msgid "Necropolis"
 msgstr "Necropolis"
+
+#. Run-entry loading screen of the Necropolis.
+msgid "Preparing the necropolis..."
+msgstr "Preparing the necropolis..."
 
 msgid "Unlocked - In development"
 msgstr "Unlocked - In development"
@@ -3379,6 +3386,13 @@ msgstr "SURVIVE 15 MIN + SLAY THE PURSUER"
 msgid "Choose a weapon. Survive fifteen minutes of timed events and two Abominations, then slay the Gravebound Pursuer at 15:00."
 msgstr "Choose a weapon. Survive fifteen minutes of timed events and two Abominations, then slay the Gravebound Pursuer at 15:00."
 
+#. Survive 15 Min on a world without the hunter (the Necropolis): the regular boss is the finale.
+msgid "SURVIVE 15 MIN + SLAY THE BOSS"
+msgstr "SURVIVE 15 MIN + SLAY THE BOSS"
+
+msgid "Choose a weapon. Survive fifteen minutes of timed events and two Abominations, then slay the final Dune Abomination at 15:00."
+msgstr "Choose a weapon. Survive fifteen minutes of timed events and two Abominations, then slay the final Dune Abomination at 15:00."
+
 msgid "MIDBOSS FIGHT - the finale waits for it"
 msgstr "MIDBOSS FIGHT - the finale waits for it"
 
@@ -3418,8 +3432,8 @@ msgstr "The finale could not begin. The run ended without a victory."
 msgid "Grave Survivor"
 msgstr "Grave Survivor"
 
-msgid "Win a Survive 15 Min run: survive 15:00 and slay the Gravebound Pursuer."
-msgstr "Win a Survive 15 Min run: survive 15:00 and slay the Gravebound Pursuer."
+msgid "Win a Survive 15 Min run: survive 15:00 and slay the finale boss."
+msgstr "Win a Survive 15 Min run: survive 15:00 and slay the finale boss."
 
 # ------------------------------------------------------ Skill Trees (2a) --
 

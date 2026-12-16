@@ -68,15 +68,19 @@ extends RefCounted
 #                    start after midboss_latest_start (13:30) is skipped
 #                    visibly without reward. The FINALE is the existing
 #                    Gravebound Pursuer (BossDirector HUNTER kind) due at 900
-#                    (hunter_finale), with the director's bounded retries.
+#                    (hunter_finale), with the director's bounded retries; a
+#                    world without the hunter (the Necropolis) fills that same
+#                    finale slot with the regular boss (BossDirector REGULAR
+#                    FINALE; the Arena swaps hud_objective for its own text).
 #     victory        only the accepted death of THE finale actor spawned for
 #                    this finale (BossSchedule plan finale_settled); never the
 #                    timer, never dead midbosses. secured_finale as Survival 5.
 #     pacing         director clock x1 (real active time), NOT the Survival 5 x2.
 #     progression    progress_mode &"survival15": its own victory metric and
 #                    achievement; never Survival 5 victories or the Endless best
-#                    time. The finale kill is a verified hunter fact (the
-#                    existing Necropolis path; ProgressRun validates the mode).
+#                    time. A Pursuer finale kill is a verified hunter fact
+#                    (the existing Necropolis path; ProgressRun validates the
+#                    mode); a regular finale kill never is.
 # ---------------------------------------------------------------------------
 
 # Mirrors RunSession.Mode (ENDLESS 0, SURVIVAL 1, SURVIVAL_15 2). The autoload

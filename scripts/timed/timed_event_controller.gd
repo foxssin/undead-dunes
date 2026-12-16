@@ -85,14 +85,16 @@ extends Node
 # LIST TIMELINE (TimedEventSchedule.is_list(), Survive 15
 # Min). The same three event behaviours, now addressed by the CURRENT event of
 # each kind (ring_id / obelisk_id / vulture_id; the legacy ids by default, so
-# Survive 5 Min is unchanged) plus an ANNOUNCE kind (the 14:30 Pursuer
-# notice: toast + side line until the finale, no combat). List-only rules:
+# Survive 5 Min is unchanged) plus an ANNOUNCE kind (the 14:30 finale
+# notice naming BossDirector.get_finale_display_name(): the Pursuer, or the
+# regular finale boss; toast + side line until the finale, no combat).
+# List-only rules:
 #   start      TimedEventModel.next_start(elapsed, context): boss_busy (any
 #              boss event), resume_at (boss end + after_boss_delay_seconds),
 #              next_boss (BossDirector.next_boss_time: the guard window) and
 #              kind_busy (an earlier event of that kind still running).
 #   finale     only the REQUIRED finale (BossDirector.is_finale_event_active:
-#              the Pursuer) or the finale time ends the timeline; a midboss
+#              the planned finale) or the finale time ends the timeline; a midboss
 #              never switches it off.
 #   ring       starts only after a FULL SpawnDirector reservation of its
 #              Runners (owner RING_OWNER, all or nothing, never evicting),
@@ -315,7 +317,7 @@ func advance(delta: float, elapsed: float) -> void:
 
 func _finale_event_active() -> bool:
 	# The REQUIRED finale (any event for an unplanned schedule, exactly as
-	# before; only the Pursuer finale for a planned Survive 15 Min schedule).
+	# before; only the planned finale for a Survive 15 Min schedule).
 	if bosses == null:
 		return false
 	if bosses.has_method(&"is_finale_event_active"):
@@ -439,8 +441,11 @@ func _start(id: StringName, elapsed: float) -> void:
 
 
 func _announce_params() -> Dictionary:
+	# The planned finale's boss (the Pursuer, or the regular finale boss).
 	var name_text := "BOSS"
-	if bosses != null and bosses.has_method(&"get_hunter_display_name"):
+	if bosses != null and bosses.has_method(&"get_finale_display_name"):
+		name_text = String(bosses.call(&"get_finale_display_name"))
+	elif bosses != null and bosses.has_method(&"get_hunter_display_name"):
 		name_text = String(bosses.call(&"get_hunter_display_name"))
 	return {"boss": LocText.msg(name_text), "time": RunSession.format_time(roundi(model.finale_time))}
 

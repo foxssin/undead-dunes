@@ -16,10 +16,13 @@ extends SceneTree
 #               the remembered character focused; Back -> MapSelection on the
 #               confirmed world; a mouse click on Confirm; pad Start plays a
 #               real Desert Dunes run; Title focus and mode restored after
-#   necropolis  locked AND earned-but-unready Necropolis: shown with its
+#   necropolis  locked AND earned-but-unready world (an UNREADY fixture copy
+#               of the Necropolis, tests/support/unready_world_fixture.gd,
+#               also used by browse, forged, arena and live): shown with its
 #               explanation, Confirm disabled, every confirm path refused with
 #               world_in_development; earning it while the screen is open
-#               re-renders it live
+#               re-renders it live. The shipped, playable Necropolis is
+#               covered by tests/regression/necropolis_menu.gd
 #   forged      remembered Cistern / unknown / empty / Necropolis ids: a
 #               non-committed fallback highlight with a notice, the forged id
 #               refused with the policy reason, an explicit Confirm commits;
@@ -50,6 +53,7 @@ extends SceneTree
 # ---------------------------------------------------------------------------
 
 const RunEntryPolicy := preload("res://scripts/progression/unlocks/run_entry_policy.gd")
+const UnreadyWorld := preload("res://tests/support/unready_world_fixture.gd")
 const TITLE_SCENE := "res://scenes/ui/menus/title_screen.tscn"
 const MAP_SCENE := "res://scenes/ui/menus/map_selection.tscn"
 const SELECT_SCENE := "res://scenes/ui/menus/character_select.tscn"
@@ -309,6 +313,13 @@ func grant_necropolis() -> void:
 	run.abandon()
 
 
+func unready_catalog() -> ProgressionCatalog:
+	# The shipped catalog whose Necropolis is a genuinely UNREADY copy (same id,
+	# name, hint and unlock rule): guards every in-development path below. The
+	# shipped, playable Necropolis is covered by tests/regression/necropolis_menu.gd.
+	return UnreadyWorld.catalog_with_unready(shipped)
+
+
 func badlands_catalog(default_available: bool) -> ProgressionCatalog:
 	# Test-only second READY world (the shipped arena does not serve it).
 	var catalog := ProgressionCatalog.new()
@@ -400,7 +411,7 @@ func _test_title() -> void:
 
 func _test_browse() -> void:
 	begin("browse")
-	lease()
+	lease({"catalog": unready_catalog()})
 	session.selected_mode = 0
 	session.selected_character = 2
 	session.selected_map_id = &"desert_dunes"
@@ -515,7 +526,7 @@ func notice_hidden(worlds: Node) -> bool:
 
 func _test_necropolis() -> void:
 	begin("necropolis")
-	lease()
+	lease({"catalog": unready_catalog()})
 	session.selected_map_id = &"desert_dunes"
 	var worlds: Node = await open(MAP_SCENE)
 	var card := world_card(worlds, &"necropolis")
@@ -554,7 +565,7 @@ func _test_necropolis() -> void:
 
 func _test_forged() -> void:
 	begin("forged")
-	lease()
+	lease({"catalog": unready_catalog()})
 	var expected := {&"sunken_cistern": RunEntryPolicy.UNKNOWN, &"not_a_world": RunEntryPolicy.UNKNOWN,
 		&"": RunEntryPolicy.NO_SELECTION, &"necropolis": RunEntryPolicy.UNREADY}
 	for forged: StringName in [&"sunken_cistern", &"not_a_world", &"", &"necropolis"]:
@@ -667,7 +678,7 @@ func _test_repeat() -> void:
 
 func _test_arena() -> void:
 	begin("arena")
-	lease()
+	lease({"catalog": unready_catalog()})
 	grant_necropolis()
 	var runs := int(gp.runs_started)
 	await open(TITLE_SCENE)
@@ -725,7 +736,7 @@ func _test_empty() -> void:
 
 func _test_live() -> void:
 	begin("live")
-	lease()
+	lease({"catalog": unready_catalog()})
 	session.selected_map_id = &"desert_dunes"
 	session.selected_mode = 0
 	var worlds: Node = await open(MAP_SCENE)
@@ -735,7 +746,7 @@ func _test_live() -> void:
 	check((worlds.get("cards") as Array).is_empty() and String(worlds.call("notice_text")).begins_with("No starting world"),
 		"a catalog swap to no starting world removes the cards live")
 	check(focus() == worlds.get("back_button"), "focus moves to Back")
-	lease()
+	lease({"catalog": unready_catalog()})
 	await frames(4)
 	check(worlds.call("entry_ids") == [&"desert_dunes", &"necropolis"] and StringName(worlds.get("highlighted_id")) == &"desert_dunes",
 		"swapping back rebuilds the cards with the remembered highlight")

@@ -26,6 +26,7 @@ const Queue := preload("res://scripts/rewards/reward_presentation_queue.gd")
 const Model := preload("res://scripts/rewards/reward_presentation_model.gd")
 const Notices := preload("res://scripts/rewards/reward_notice_model.gd")
 const UltimateCatalog := preload("res://scripts/ultimates/ultimate_catalog.gd")
+const UnreadyWorld := preload("res://tests/support/unready_world_fixture.gd")
 const PERSISTED := ["user://input_settings.cfg", "user://locale_settings.cfg", "user://audio_settings.cfg",
 	"user://profiles/local/profile.json"]
 const SECTION_MINIMUMS := {
@@ -236,11 +237,15 @@ func _test_queue() -> void:
 
 func _test_notices() -> void:
 	begin("notices")
-	var catalog: ProgressionCatalog = load("res://data/progression/progression_catalog.tres")
+	# The in-development notice is built from an UNREADY fixture copy of the
+	# Necropolis (same rule, name and reason); the shipped, ready Necropolis
+	# is checked below with the plain world banner.
+	var shipped: ProgressionCatalog = load("res://data/progression/progression_catalog.tres")
+	var catalog := UnreadyWorld.catalog_with_unready(shipped)
 	var hunter := catalog.get_achievement(&"hunter_becomes_hunted")
 	var rule := catalog.get_unlock(&"starting_map.necropolis")
 	var necropolis := catalog.get_starting_map(&"necropolis")
-	check(hunter != null and rule != null and necropolis != null and not necropolis.content_ready, "shipped hunter/Necropolis data")
+	check(hunter != null and rule != null and necropolis != null and not necropolis.content_ready, "fixture hunter/unready Necropolis data")
 	var before := [hunter.display_name, hunter.description, hunter.icon, rule.required_achievements.duplicate(),
 		necropolis.display_name, necropolis.content_ready]
 	var grants := {"achievements": [&"abomination_slain", &"hunter_becomes_hunted"], "unlocks": [&"starting_map.necropolis"]}
@@ -278,7 +283,12 @@ func _test_notices() -> void:
 	var ready: Dictionary = (Notices.build({"achievements": [], "unlocks": [&"starting_map.necropolis"]}, [], ready_catalog).notices as Array)[0]
 	check(not bool(ready.in_development) and (ready.fallback as Array).size() == 1
 		and (ready.fallback as Array)[0][2] == "New world unlocked: {name}", "a ready world uses the plain world banner")
-	check(not necropolis.content_ready, "the shipped Necropolis stays unready")
+	check(not necropolis.content_ready, "the fixture Necropolis stays unready")
+	var shipped_world: Dictionary = (Notices.build({"achievements": [], "unlocks": [&"starting_map.necropolis"]}, [],
+		shipped).notices as Array)[0]
+	check(shipped.get_starting_map(&"necropolis").content_ready and not bool(shipped_world.in_development)
+		and (shipped_world.fallback as Array)[0][2] == "New world unlocked: {name}",
+		"the shipped, ready Necropolis uses the plain world banner")
 	# Ultimates.
 	var boss_ultimate: Dictionary = (Notices.build({}, [UltimateCatalog.SUN_LANCE], catalog).notices as Array)[0]
 	check(String(boss_ultimate.key) == "unlock:ultimate.sun_lance" and StringName(boss_ultimate.kind) == Queue.KIND_ULTIMATE,
@@ -417,7 +427,8 @@ func _test_chest() -> void:
 
 func _test_unlock() -> void:
 	begin("unlock")
-	var catalog: ProgressionCatalog = load("res://data/progression/progression_catalog.tres")
+	# IN DEVELOPMENT presentation: the UNREADY fixture copy of the Necropolis.
+	var catalog := UnreadyWorld.catalog_with_unready(load("res://data/progression/progression_catalog.tres") as ProgressionCatalog)
 	var world: Dictionary = (Notices.build({"achievements": [&"hunter_becomes_hunted"], "unlocks": [&"starting_map.necropolis"]},
 		[], catalog).notices as Array)[0]
 	var view := Model.unlock_view(world, Model.NEXT_RESUME)

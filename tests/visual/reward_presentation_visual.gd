@@ -46,6 +46,7 @@ extends SceneTree
 const Paths := preload("res://tests/support/test_paths.gd")
 const Fixture := preload("res://tests/support/reward_reveal_fixture.gd")
 const Notices := preload("res://scripts/rewards/reward_notice_model.gd")
+const UnreadyWorld := preload("res://tests/support/unready_world_fixture.gd")
 const Model := preload("res://scripts/rewards/reward_presentation_model.gd")
 const Queue := preload("res://scripts/rewards/reward_presentation_queue.gd")
 const OUTPUT := "reward_presentation_visual"
@@ -206,8 +207,9 @@ func resolve_modals(arena: Node) -> void:
 
 
 func _world_notice() -> Dictionary:
+	# The IN DEVELOPMENT layout uses an UNREADY fixture copy of the Necropolis.
 	var built: Dictionary = Notices.build({"achievements": [&"hunter_becomes_hunted"], "unlocks": [&"starting_map.necropolis"]},
-		[], gp.get_catalog())
+		[], UnreadyWorld.catalog_with_unready(gp.get_catalog()))
 	return (built.notices as Array)[0]
 
 

@@ -327,7 +327,7 @@ func _content_row(view: Dictionary) -> Control:
 	if available and bool(view.default):
 		state = LocText.translate("Available from the start")
 	elif available and not bool(view.get("ready", true)):
-		# Earned, but the world's content does not exist yet (Necropolis).
+		# Earned, but the world's content does not exist yet (content_ready false).
 		state = LocText.translate("Unlocked - In development")
 	elif available:
 		state = LocText.translate("Unlocked")

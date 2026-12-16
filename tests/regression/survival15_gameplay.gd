@@ -75,7 +75,7 @@ const NEW_STRINGS := ["Survive 15 Min", "SURVIVE 15 MIN + SLAY THE PURSUER",
 	"You survived fifteen minutes and slew the Gravebound Pursuer!",
 	"You survived fifteen minutes and slew the Gravebound Pursuer, still infected!", "RUN ENDED",
 	"The finale could not begin. The run ended without a victory.", "Grave Survivor",
-	"Win a Survive 15 Min run: survive 15:00 and slay the Gravebound Pursuer.",
+	"Win a Survive 15 Min run: survive 15:00 and slay the finale boss.",
 	"Defeat the Gravebound Pursuer on the Desert Dunes in Endless or Survive 15 Min."]
 const SECTION_MINIMUMS := {
 	"composition": 20, "midbosses": 19, "finale": 34, "spoof": 16, "timeline": 26, "compat": 20, "characters": 30,
@@ -419,7 +419,8 @@ func _test_finale() -> void:
 	check(profile().get_best(ProgressMetrics.ENDLESS_BEST_SECONDS) == 0, "no Endless best time")
 	check(profile().get_counter(ProgressMetrics.HUNTER_VICTORIES) == 1, "one hunter victory")
 	var map := load("res://data/maps/necropolis.tres") as MapDefinition
-	check(map != null and not map.content_ready, "the Necropolis stays unplayable (content_ready false)")
+	check(map != null and map.content_ready and bool(gp.check_run_entry(&"necropolis").ok),
+		"the unlocked Necropolis is playable in every mode (its Survive 15 Min finale is the regular boss)")
 	# Duplicates.
 	var committed: int = gp.milestones_committed
 	# The tree stays paused, so the dead body has not been freed yet; guard anyway.

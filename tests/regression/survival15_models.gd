@@ -35,7 +35,8 @@ extends SceneTree
 #                 Survive 5 Min / mode-less no; own victory metric only;
 #                 Endless best time and Survive 5 Min victories untouched
 #   catalog       the appended survival15_victory (empty artwork), the
-#                 unchanged Necropolis rule/ids, unready world, unique API names
+#                 unchanged Necropolis rule/ids, the world excludes Survive
+#                 15 Min, unique API names
 #   purity        the pure scripts name no autoload
 #
 # Run (from the project root, after a fresh import):
@@ -640,7 +641,8 @@ func _test_catalog() -> void:
 	check(mine != null and mine.metric == &"survival15_victories" and mine.goal == 1, "its rule: one verified win")
 	check(mine.icon == null, "empty artwork binding (no generated icon)")
 	check(mine.validate().is_empty() and AchievementDefinition.is_valid_api_name(mine.platform_api_name), "valid data")
-	check(mine.description.contains("15:00") and mine.description.contains("Gravebound Pursuer"), "states the exact rule")
+	check(mine.description.contains("15:00") and mine.description.contains("finale boss")
+		and not mine.description.contains("Gravebound Pursuer"), "states the exact rule (any world's finale boss)")
 	var hunter := catalog.get_achievement(&"hunter_becomes_hunted")
 	check(hunter != null and hunter.metric == ProgressMetrics.HUNTER_BOSSES_DEFEATED and hunter.subject == &"gravebound_pursuer",
 		"the hunter achievement rule is unchanged")
@@ -652,7 +654,8 @@ func _test_catalog() -> void:
 		"the Necropolis unlock path is the existing one (same ids)")
 	check(not rule.default_available, "still earned, never default")
 	var map := load(NECROPOLIS_MAP) as MapDefinition
-	check(map != null and not map.content_ready, "the Necropolis stays content_ready = false")
+	check(map != null and map.content_ready and not ("excluded_modes" in map),
+		"the Necropolis is content-ready for every mode (no mode ban)")
 	check(map.locked_hint == hunter.description, "the locked hint matches the rule")
 	var api := {}
 	for definition in catalog.achievements:

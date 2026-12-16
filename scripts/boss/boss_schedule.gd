@@ -90,6 +90,9 @@ extends RefCounted
 #                 midbosses + 900 s never win. A lost finale re-arms after
 #                 hunter_retry_seconds, at most hunter_max_attempts, then
 #                 FAILED (finale_failed: the Arena ends the run without a win).
+#                 The slot is the same on every world; WHICH boss fills it is
+#                 the director's choice (the Pursuer on the Desert, the regular
+#                 boss elsewhere: BossDirector REGULAR FINALE).
 #     priority    a due/pending finale always beats a not-yet-started midboss
 #                 (is_regular_due is false while the finale is pending).
 #     latest      a midboss that has not started by latest_start (810 = 13:30)

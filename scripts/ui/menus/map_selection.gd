@@ -10,13 +10,15 @@ extends Control
 #   The cards are the registered starting worlds of the progression catalog
 #   (ProgressionCatalog.starting_maps) as GameProgress.get_starting_map_views()
 #   reports them, in catalog order. Each card's run-entry answer comes from
-#   GameProgress.check_run_entry(id) (RunEntryPolicy); MapSelectionModel only
-#   turns both into presentation. Today the Desert Dunes are ready and
-#   available; the Necropolis is a registered future world (content_ready =
-#   false, unlocked by "The Hunter Becomes the Hunted") that is SHOWN with its
-#   locked / in-development explanation but can never be confirmed, earned or
-#   not. The Sunken Cistern is an in-run area, not a starting world, so it is
-#   never offered here.
+#   GameProgress.check_run_entry(id) (RunEntryPolicy; the same answer for
+#   every mode chosen on the Title); MapSelectionModel only turns both into
+#   presentation. The Desert Dunes are ready and available; the Necropolis
+#   is ready but locked until "The Hunter Becomes the Hunted" is earned, then
+#   playable in Endless, Survive 5 Min and Survive 15 Min. A world whose
+#   content is not ready would show its
+#   in-development explanation and could never be confirmed. The Sunken
+#   Cistern is an in-run area, not a starting world, so it is never offered
+#   here.
 #
 # HIGHLIGHT vs CONFIRM (state ownership)
 #   The highlighted card is transient state of THIS screen (highlighted_id).
@@ -28,7 +30,8 @@ extends Control
 #   Confirm re-reads the CURRENT progression first and asks the central
 #   GameProgress.check_run_entry(); a refused world shows the policy's own
 #   reason (no_selection, unknown_world, world_in_development, world_locked,
-#   world_not_served, in that order) and nothing changes. A world the screen
+#   world_not_served, in that order) and nothing
+#   changes. A world the screen
 #   does not currently offer (an empty or replaced catalog) is refused as
 #   unknown_world even where the policy itself has no catalog to check.
 #

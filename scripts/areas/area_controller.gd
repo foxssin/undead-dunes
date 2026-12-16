@@ -85,6 +85,9 @@ var last_refusal: String = ""
 var channel_cues: int = 0
 var used_fallback_floor := false
 
+# Seed handed to every area visual's apply_variation() (see configure).
+var variation_seed: int = 0
+
 var _definitions: Dictionary = {}
 var _player: Node3D
 var _fallback_map: MapDefinition
@@ -93,11 +96,20 @@ var _portal_style_key: String = ""
 @onready var area_root: Node3D = $AreaRoot
 
 
-func configure(player: Node3D, fallback_map: MapDefinition, seed_value: int = 0) -> void:
-	# Called once by the Arena's _ready(). seed_value 0 randomizes (arena convention).
+func configure(player: Node3D, fallback_map: MapDefinition, seed_value: int = 0,
+		home_override: AreaDefinition = null) -> void:
+	# Called once by the Arena's _ready(). seed_value 0 randomizes (arena
+	# convention). home_override: the starting world's own home area
+	# (MapDefinition.home_area); null keeps home_area_id (the Desert surface).
 	_player = player
 	_fallback_map = fallback_map
 	_definitions.clear()
+	if home_override != null:
+		# STARTING WORLD HOME (MapDefinition.home_area): the run begins in this
+		# area instead of the exported home; it replaces a same-id entry.
+		var override_copy := home_override.sanitized()
+		home_area_id = override_copy.id
+		_definitions[override_copy.id] = override_copy
 	var sources: Array[AreaDefinition] = area_definitions if not area_definitions.is_empty() else DEFAULT_AREAS
 	for source in sources:
 		if source == null:
@@ -110,9 +122,18 @@ func configure(player: Node3D, fallback_map: MapDefinition, seed_value: int = 0)
 		var home_default := AreaDefinition.new()
 		home_default.id = home_area_id
 		_definitions[home_area_id] = home_default.sanitized()
+	# DECOR VARIATION: one seed per run for the area visuals' cosmetic sockets
+	# (apply_variation). Derived from the area seed (stable per seed); never
+	# drawn from the travel model's RNG, so no gameplay stream moves. An
+	# unseeded run draws it lazily, only for a visual that has sockets.
+	variation_seed = seed_value * 92821 + 17 if seed_value != 0 else 0
 	model = AreaTravelModel.new(rules, home_area_id, seed_value)
 	_build_portal()
 	var home := get_definition(home_area_id)
+	if home != null and home.portal_target == &"" and not home.portal_fixed:
+		# A home area without a portal target (the Necropolis) has no way to
+		# another area: nothing is ever discovered, placed or channelled.
+		model.disable_travel()
 	var visual := instantiate_visual(home)
 	if visual == null:
 		push_warning("AreaController: home area scene could not be loaded; using a fallback floor.")
@@ -142,6 +163,25 @@ func is_bounded() -> bool:
 func get_bounds() -> Rect2:
 	# Empty rect = unbounded (see AreaBounds).
 	return current.bounds if is_bounded() else Rect2()
+
+
+func get_blocked_zones() -> Array[Rect2]:
+	# World X/Z footprints of the current area's SOLID scenery inside its walls
+	# (AreaBounds BLOCKED FOOTPRINTS), as reported by the visual's
+	# blocked_footprints(). Empty for the desert, the cistern and any visual
+	# without that method.
+	var zones: Array[Rect2] = []
+	if current_visual != null and is_instance_valid(current_visual) and current_visual.has_method("blocked_footprints"):
+		for item: Variant in current_visual.call("blocked_footprints"):
+			if item is Rect2:
+				zones.append(item)
+	return zones
+
+
+func is_walkable_point(point: Vector3, margin: float = AreaBounds.DEFAULT_MARGIN) -> bool:
+	# Inside the current bounds (with margin) and clear of every blocked
+	# footprint grown by the same margin.
+	return AreaBounds.is_placeable(get_bounds(), get_blocked_zones(), point, margin)
 
 
 func get_map() -> MapDefinition:
@@ -325,6 +365,10 @@ func activate(definition: AreaDefinition, visual: Node3D) -> void:
 			area_root.remove_child(current_visual)
 		current_visual.queue_free()
 		visuals_freed += 1
+	if visual.has_method("apply_variation"):
+		if variation_seed == 0:
+			variation_seed = int(randi() | 1)
+		visual.call("apply_variation", variation_seed)
 	visual.call("bind_area", definition, _player)
 	area_root.add_child(visual)
 	current_visual = visual
@@ -373,7 +417,7 @@ func find_safe_point_near(anchor: Vector3, radius: float, margin: float = AreaBo
 	# (the carried rescue cure lands here). Unbounded: anchor + radius south.
 	var point := anchor + Vector3(radius, 0.0, 0.0)
 	if is_bounded():
-		point = AreaBounds.best_ring_point(current.bounds, anchor, radius, margin, 0.0)
+		point = AreaBounds.best_ring_point(current.bounds, anchor, radius, margin, 0.0, get_blocked_zones())
 	point.y = current.floor_y if current != null else anchor.y
 	return point
 

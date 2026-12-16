@@ -1,0 +1,89 @@
+[gd_scene format=3]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/basalt.tres" id="Basalt"]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/copper.tres" id="Copper"]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/ember.tres" id="Ember"]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/gold.tres" id="Gold"]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/obsidian.tres" id="Obsidian"]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/slate.tres" id="Slate"]
+
+[sub_resource type="BoxMesh" id="m1"]
+material = ExtResource("Basalt")
+size = Vector3(1.7, 0.24, 1.1)
+
+[sub_resource type="BoxMesh" id="m2"]
+material = ExtResource("Slate")
+size = Vector3(1.46, 0.16, 0.88)
+
+[sub_resource type="BoxMesh" id="m3"]
+material = ExtResource("Slate")
+size = Vector3(1.08, 1.12, 0.52)
+
+[sub_resource type="BoxMesh" id="m4"]
+material = ExtResource("Slate")
+size = Vector3(0.76, 0.26, 0.49)
+
+[sub_resource type="BoxMesh" id="m5"]
+material = ExtResource("Obsidian")
+size = Vector3(0.73, 0.81, 0.04)
+
+[sub_resource type="BoxMesh" id="m6"]
+material = ExtResource("Gold")
+size = Vector3(0.36, 0.36, 0.05)
+
+[sub_resource type="BoxMesh" id="m7"]
+material = ExtResource("Ember")
+size = Vector3(0.19, 0.19, 0.04)
+
+[sub_resource type="BoxMesh" id="m8"]
+material = ExtResource("Copper")
+size = Vector3(0.39, 0.07, 0.05)
+
+[sub_resource type="BoxMesh" id="m9"]
+material = ExtResource("Copper")
+size = Vector3(1.23, 0.09, 0.63)
+
+[node name="SunStele" type="Node3D"]
+
+[node name="Plinth" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.12, 0)
+mesh = SubResource("m1")
+
+[node name="Step" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.3, 0)
+mesh = SubResource("m2")
+
+[node name="Tablet" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.94, 0)
+mesh = SubResource("m3")
+
+[node name="Crown" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.58, 0)
+mesh = SubResource("m4")
+
+[node name="Face" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.02, 0.268)
+mesh = SubResource("m5")
+
+[node name="Sigil" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.13, 0.305)
+rotation = Vector3(0, 0, 0.7854)
+mesh = SubResource("m6")
+
+[node name="Eye" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.13, 0.34)
+rotation = Vector3(0, 0, 0.7854)
+mesh = SubResource("m7")
+
+[node name="Epitaph" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.78, 0.31)
+mesh = SubResource("m8")
+
+[node name="Coping" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.51, 0)
+mesh = SubResource("m9")

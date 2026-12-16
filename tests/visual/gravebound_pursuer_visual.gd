@@ -32,6 +32,7 @@ extends SceneTree
 # ---------------------------------------------------------------------------
 
 const Paths := preload("res://tests/support/test_paths.gd")
+const UnreadyWorld := preload("res://tests/support/unready_world_fixture.gd")
 const DamageSource := preload("res://scripts/combat/damage_source.gd")
 const ARENA_SCENE := "res://scenes/run/arena.tscn"
 const SELECT_SCENE := "res://scenes/ui/menus/character_select.tscn"
@@ -360,7 +361,10 @@ func _visible_text(node: Node) -> String:
 func _necropolis_scenes() -> void:
 	begin("necropolis")
 	gp.end_debug_lease()
-	gp.begin_debug_lease()
+	# The in-development captures use an UNREADY fixture copy of the Necropolis
+	# (same rule, hint and texts); the shipped Necropolis is playable.
+	gp.begin_debug_lease({"catalog": UnreadyWorld.catalog_with_unready(
+		load("res://data/progression/progression_catalog.tres") as ProgressionCatalog)})
 	session.selected_map_id = &"desert_dunes"
 	var locked := {"en": ["Necropolis: Locked", "Defeat the Gravebound Pursuer"],
 		"de": ["Nekropole: Gesperrt", "Besiege den Grabgebundenen Verfolger"],

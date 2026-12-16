@@ -574,14 +574,14 @@ func _test_shipped_catalog() -> void:
 		check(rule != null and rule.default_available, "%s has an explicit default-access rule" % character_id)
 		check(UnlockPolicy.is_available(shipped, fresh, UnlockDefinition.TargetKind.CHARACTER, character_id),
 			"%s is available on a fresh profile" % character_id)
-	# The Gravebound Pursuer feature (intentional): the Necropolis is registered as
-	# a LOCKED, NOT content-ready future world; the Desert Dunes stays the only
-	# playable (ready, default) starting world.
+	# The Gravebound Pursuer feature plus the playable Necropolis (intentional):
+	# the Desert Dunes stays the first, default starting world; the Necropolis is
+	# a LOCKED but content-ready second world.
 	check(shipped.starting_maps.size() == 2 and shipped.starting_maps[0].id == &"desert_dunes"
-		and shipped.starting_maps[0].content_ready, "the Desert Dunes is the first and only ready starting world")
-	check(shipped.starting_maps[1].id == &"necropolis" and not shipped.starting_maps[1].content_ready
+		and shipped.starting_maps[0].content_ready, "the Desert Dunes is the first, ready starting world")
+	check(shipped.starting_maps[1].id == &"necropolis" and shipped.starting_maps[1].content_ready
 		and not UnlockPolicy.is_available(shipped, ProfileData.create(local), UnlockDefinition.TargetKind.STARTING_MAP, &"necropolis"),
-		"the Necropolis is a registered, locked, unready future world")
+		"the Necropolis is a registered, locked, content-ready second world")
 	check(shipped.get_starting_map(&"sunken_cistern") == null \
 		and shipped.find_unlock(UnlockDefinition.TargetKind.STARTING_MAP, &"sunken_cistern") == null,
 		"the Sunken Cistern map is not a starting world and has no lock")

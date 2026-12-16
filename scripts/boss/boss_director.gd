@@ -176,6 +176,22 @@ extends Node3D
 #             hunter_spawn_give_up_seconds of active play the attempt ends as
 #             a LOSS (schedule re-arm or FAILED), never a reward.
 #   finale    is_finale_event_active() / is_finale_failed() / plan snapshot.
+#
+# REGULAR FINALE (Survive 15 Min on a world without the hunter: the Necropolis)
+#   apply_regular_finale(map_id)  Arena._ready, when apply_hunter_policy did
+#       not arm the hunter. Refused on BossEventRules.hunter_map_id (the Desert
+#       finale is always the Pursuer, a broken one stays visibly FAILED) and
+#       for every schedule without a SURVIVAL PLAN. Otherwise the SAME finale
+#       slot is armed (BossSchedule.enable_hunter: due at 900, priority over
+#       midbosses, relief, bounded retries, FAILED) and finale_substitute
+#       marks that this slot spawns the REGULAR boss_definition instead of the
+#       hunter: the stage after the planned midbosses (3), escalated exactly
+#       like the Endless boss of that stage, placed like a regular boss, in
+#       any area. The substitute is NOT the hunter: is_hunter_boss() stays
+#       false (no special chest, no hunter fact), hunter_status never changes
+#       (no hunter toast) and the HUD state never reports the hunter. Its
+#       genuine kill settles the finale (finale_settled), so the Arena's
+#       generic secured-finale path reserves the ONE timed_finale chest.
 # ---------------------------------------------------------------------------
 
 signal boss_spawned(boss: Node3D)
@@ -257,6 +273,8 @@ var hunter_last_emerge_distance: float = 0.0
 # Instance id of the node spawned for the hunter event (kept after the fight
 # so a stale kill signal is still recognised as the hunter, never regular).
 var _hunter_node_id: int = 0
+# See REGULAR FINALE: the planned finale slot spawns the regular boss.
+var finale_substitute := false
 # Hazard ids the CURRENT boss owns (boss.owned_hazard_ids(), captured at spawn).
 var _owned_hazard_ids: Array[StringName] = []
 # Captured before spawn callbacks; retained when current_boss becomes invalid.
@@ -295,6 +313,8 @@ var _hazards: Node
 var _map_music_cue: StringName = &""
 # Empty rect = unbounded (see AREAS).
 var placement_bounds: Rect2 = Rect2()
+# Solid scenery footprints inside placement_bounds (see set_area_context).
+var placement_blocked: Array[Rect2] = []
 var _music_restore_pending := false
 var _boss_left_tree := false
 var _elapsed: float = 0.0
@@ -370,6 +390,28 @@ func apply_hunter_policy(enabled: bool, map_id: StringName) -> bool:
 	return true
 
 
+func apply_regular_finale(map_id: StringName) -> bool:
+	# See REGULAR FINALE. Called once by Arena._ready() after
+	# apply_hunter_policy; true when the substitute finale is armed.
+	if schedule == null or not schedule.plan_mode or map_id == &"" or map_id == schedule.rules.hunter_map_id:
+		return false
+	var rules_copy := schedule.rules
+	if not schedule.enable_hunter(schedule.first_event_time(), -1.0, rules_copy.hunter_retry_seconds,
+			rules_copy.hunter_max_attempts):
+		return false
+	finale_substitute = true
+	return true
+
+
+func is_finale_substitute() -> bool:
+	return finale_substitute
+
+
+func get_finale_display_name() -> String:
+	# The boss of the planned finale (the hunter, or the regular substitute).
+	return boss.display_name if finale_substitute and boss != null else get_hunter_display_name()
+
+
 func apply_survival_plan(midboss_times: PackedFloat64Array, latest_start: float, relief_seconds: float,
 		max_attempts: int) -> bool:
 	# See SURVIVAL PLAN. Called once by Arena._ready() (Survive 15 Min only).
@@ -443,11 +485,19 @@ func is_survival_finale_settled() -> bool:
 	return schedule != null and schedule.finale_settled()
 
 
-func set_area_context(map_music_cue: StringName, bounds: Rect2, area_id: StringName = &"") -> void:
+func set_area_context(map_music_cue: StringName, bounds: Rect2, area_id: StringName = &"",
+		blocked: Array = []) -> void:
 	# See AREAS. Never touches the schedule, stage or RNG. area_id gates where
 	# the hunter may start (THE HUNTER); "" keeps older callers unchanged.
+	# blocked: the bounded area's solid scenery footprints (AreaBounds BLOCKED
+	# FOOTPRINTS): warning and emergence points keep the boss wall margin from
+	# them as from the walls. Empty keeps every older answer.
 	_map_music_cue = map_music_cue
 	placement_bounds = bounds
+	placement_blocked.clear()
+	for item: Variant in blocked:
+		if item is Rect2:
+			placement_blocked.append(item)
 	_area_id = area_id
 	if _boss_valid() and current_boss.has_method("set_arena_bounds"):
 		current_boss.set_arena_bounds(bounds)
@@ -512,7 +562,8 @@ func is_hunter_pending(elapsed: float) -> bool:
 
 func hunter_area_allows() -> bool:
 	# "" (a caller that never reported an area) counts as the home surface.
-	return schedule != null and (_area_id == &"" or _area_id == schedule.rules.hunter_area_id)
+	# The REGULAR FINALE substitute may rise in any area (its world's home).
+	return schedule != null and (finale_substitute or _area_id == &"" or _area_id == schedule.rules.hunter_area_id)
 
 
 func get_hunter_display_name() -> String:
@@ -536,6 +587,7 @@ func get_hunter_snapshot() -> Dictionary:
 		"emerge_distance": hunter_last_emerge_distance,
 		"area": _area_id,
 		"node_id": _hunter_node_id,
+		"finale_substitute": finale_substitute,
 	}
 
 
@@ -549,14 +601,15 @@ func get_event_display_name() -> String:
 func get_hud_state(elapsed: float) -> Dictionary:
 	# Plain data for RunHUD; formatting stays in the HUD.
 	var optional := is_optional_event_active()
-	var hunter := is_hunter_event_active()
+	# REGULAR FINALE: the substitute never reports the hunter.
+	var hunter := is_hunter_event_active() and not finale_substitute
 	var state := {
 		"phase": phase,
 		"name": get_event_display_name(),
 		"optional": optional,
 		# The hunter (THE HUNTER): its own banner/side line; no "STAGE n".
 		"hunter": hunter,
-		"hunter_pending": is_hunter_pending(elapsed),
+		"hunter_pending": is_hunter_pending(elapsed) and not finale_substitute,
 		"hunter_name": get_hunter_display_name(),
 		"hunter_failed": hunter_status == HunterStatus.FAILED,
 		# An optional boss has no schedule stage; the HUD shows no "STAGE n".
@@ -569,9 +622,11 @@ func get_hud_state(elapsed: float) -> Dictionary:
 		"defeated": is_first_boss_defeated(),
 		"health_fraction": 0.0,
 		"phase_text": "",
-		# SURVIVAL PLAN (Survive 15 Min): the hunter IS the required finale,
-		# a regular event is a midboss, and a due finale may wait visibly.
-		"finale_hunter": schedule != null and schedule.hunter_is_finale,
+		# SURVIVAL PLAN (Survive 15 Min): a planned finale exists (the hunter,
+		# or the REGULAR FINALE substitute), a regular event is a midboss, and
+		# a due finale may wait visibly. finale_hunter: that finale IS the hunter.
+		"planned_finale": schedule != null and schedule.hunter_is_finale,
+		"finale_hunter": schedule != null and schedule.hunter_is_finale and not finale_substitute,
 		"midboss": is_midboss_event_active(),
 		"finale_failed": is_finale_failed(),
 		"start_held": is_start_held(),
@@ -657,25 +712,30 @@ func _begin_event(elapsed: float) -> void:
 
 func _begin_hunter_event(elapsed: float) -> void:
 	# THE HUNTER event (see the header). Only reached from the IDLE branch.
-	if hunter_boss == null or schedule.due_kind(elapsed) != BossSchedule.DueKind.HUNTER:
+	if (hunter_boss == null and not finale_substitute) or schedule.due_kind(elapsed) != BossSchedule.DueKind.HUNTER:
 		return
 	var stage := schedule.start_event(elapsed)
 	if stage <= 0 or not schedule.active_is_hunter:
 		return
 	event_kind = EventKind.HUNTER
 	current_stage = stage
+	if finale_substitute:
+		# REGULAR FINALE: the role stage after the planned midbosses, never the
+		# started-event count (retries and skips cannot change the boss).
+		current_stage = schedule.midbosses.size() + 1
 	hunter_spawn_retry_seconds = 0.0
 	warnings_started += 1
-	hunter_events_started += 1
+	if not finale_substitute:
+		hunter_events_started += 1
 	_set_hunter_status(HunterStatus.WARNING)
-	_begin_warning(hunter_boss.arrival_warning_seconds, false)
+	_begin_warning(_def().arrival_warning_seconds, false)
 
 
 func _begin_warning(seconds: float, relocation: bool) -> void:
 	warning_is_relocation = relocation
 	warning_total = seconds
 	warning_remaining = seconds
-	if event_kind == EventKind.HUNTER and not relocation and hunter_boss != null:
+	if event_kind == EventKind.HUNTER and not relocation and hunter_boss != null and not finale_substitute:
 		warning_point = _choose_hunter_point()
 		if is_instance_valid(_player):
 			hunter_last_arrival_distance = Vector2(warning_point.x - _player.global_position.x,
@@ -711,7 +771,9 @@ func _finish_warning(delta: float = 0.0) -> void:
 		return
 	var definition := _def()
 	var optional := event_kind == EventKind.OPTIONAL
-	var hunter := event_kind == EventKind.HUNTER
+	# REGULAR FINALE: the substitute spawns as the regular boss of its stage.
+	var substitute := event_kind == EventKind.HUNTER and finale_substitute
+	var hunter := event_kind == EventKind.HUNTER and not substitute
 	# An optional boss is always stage 1 with 0 kill XP (see OPTIONAL EVENTS).
 	# The hunter is always stage 1 at multiplier 1.0 (THE HUNTER: its data is
 	# its effective health; neither stage nor director scaling applies).
@@ -724,9 +786,10 @@ func _finish_warning(delta: float = 0.0) -> void:
 	# STAGE ESCALATION (Abomination Escalation): only a REGULAR scheduled event
 	# of an Endless run may escalate; the boss adds the stage and identity gate.
 	# SURVIVAL PLAN: a planned midboss counts as a regular scheduled event too
-	# (its role stage decides); Survive 5 Min's unplanned finale never does.
-	var regular_endless := not optional and not hunter and event_kind == EventKind.REGULAR \
-		and schedule != null and (not schedule.survival or schedule.plan_mode)
+	# (its role stage decides), and so does the REGULAR FINALE substitute;
+	# Survive 5 Min's unplanned finale never does.
+	var regular_endless := substitute or (not optional and not hunter and event_kind == EventKind.REGULAR \
+		and schedule != null and (not schedule.survival or schedule.plan_mode))
 	var modifiers := {
 		"health_multiplier": health_multiplier,
 		"elite": false,
@@ -961,8 +1024,10 @@ func _end_hunter_attempt() -> void:
 	# A hunter attempt ended WITHOUT a kill (spawn give-up or lost actor): no
 	# reward, the schedule re-arms it (RETRY) or gives up for the run
 	# (FAILED). Music changed only if the boss had spawned; the caller of a
-	# lost actor restores it.
-	hunter_losses += 1
+	# lost actor restores it. The REGULAR FINALE substitute shares this path
+	# (the same finale slot); only its hunter status stays untouched.
+	if not finale_substitute:
+		hunter_losses += 1
 	if schedule != null:
 		schedule.finish_event(_elapsed, false)
 	_evict_boss_hazards()
@@ -981,7 +1046,8 @@ func _end_hunter_attempt() -> void:
 
 
 func _set_hunter_status(status: HunterStatus) -> void:
-	if hunter_status == status:
+	# REGULAR FINALE: the substitute is not the hunter (no hunter status/toast).
+	if hunter_status == status or finale_substitute:
 		return
 	hunter_status = status
 	hunter_status_changed.emit(status)
@@ -996,7 +1062,8 @@ func _choose_hunter_point() -> Vector3:
 	var feet := _player.global_position if is_instance_valid(_player) else Vector3.ZERO
 	var start := placement_rng.randf() * TAU
 	if AreaBounds.is_bounded(placement_bounds):
-		var inside := AreaBounds.best_ring_point(placement_bounds, feet, hunter_boss.arrival_distance, _boss_wall_margin(), start)
+		var inside := AreaBounds.best_ring_point(placement_bounds, feet, hunter_boss.arrival_distance, _boss_wall_margin(), start,
+			placement_blocked)
 		return Vector3(inside.x, feet.y, inside.z)
 	for distance_scale in [1.0, 1.5]:
 		for index in range(HUNTER_POINT_SAMPLES):
@@ -1045,17 +1112,18 @@ func safe_emerge_point(point: Vector3) -> Vector3:
 		# reduced radii of best_ring_point), then the farthest inside point;
 		# is_fair_emerge_point() rejects anything that is still too close.
 		var margin := _boss_wall_margin()
-		if not AreaBounds.contains(placement_bounds, result, margin):
+		if not AreaBounds.is_placeable(placement_bounds, placement_blocked, result, margin):
 			var start := atan2(offset.z, offset.x)
 			var found: Variant = null
 			for ring_scale in [1.0, 1.25, 1.5, 2.0]:
-				found = AreaBounds.ring_point(placement_bounds, feet, definition.min_emerge_distance * float(ring_scale), margin, start)
+				found = AreaBounds.ring_point(placement_bounds, feet, definition.min_emerge_distance * float(ring_scale), margin, start,
+					placement_blocked)
 				if found is Vector3:
 					break
 			if found is Vector3:
 				result = found
 			else:
-				result = AreaBounds.farthest_inside_point(placement_bounds, feet, margin)
+				result = AreaBounds.farthest_inside_point(placement_bounds, feet, margin, placement_blocked)
 			result.y = feet.y
 	return result
 
@@ -1068,7 +1136,8 @@ func is_fair_emerge_point(point: Vector3) -> bool:
 	var feet := _player.global_position
 	var distance := Vector2(point.x - feet.x, point.z - feet.z).length()
 	return distance >= _def().min_emerge_distance - 0.001 \
-		and AreaBounds.contains(placement_bounds, point, _boss_wall_margin() - 0.001)
+		and AreaBounds.contains(placement_bounds, point, _boss_wall_margin() - 0.001) \
+		and AreaBounds.is_clear(placement_blocked, point, _boss_wall_margin() - 0.001)
 
 
 func _choose_point() -> Vector3:
@@ -1089,7 +1158,8 @@ func _choose_point() -> Vector3:
 			angle = atan2(toward.y, toward.x)
 	var offset := Vector3(cos(angle), 0.0, sin(angle)) * definition.arrival_distance
 	if AreaBounds.is_bounded(placement_bounds):
-		var inside := AreaBounds.best_ring_point(placement_bounds, feet, definition.arrival_distance, _boss_wall_margin(), angle)
+		var inside := AreaBounds.best_ring_point(placement_bounds, feet, definition.arrival_distance, _boss_wall_margin(), angle,
+			placement_blocked)
 		return Vector3(inside.x, feet.y, inside.z)
 	return Vector3(feet.x + offset.x, feet.y, feet.z + offset.z)
 
@@ -1098,7 +1168,7 @@ func _def() -> BossDefinition:
 	# The definition of the CURRENT (or most recently started) event.
 	if event_kind == EventKind.OPTIONAL and optional_boss != null:
 		return optional_boss
-	if event_kind == EventKind.HUNTER and hunter_boss != null:
+	if event_kind == EventKind.HUNTER and hunter_boss != null and not finale_substitute:
 		return hunter_boss
 	return boss
 
@@ -1140,7 +1210,7 @@ func on_boss_defeated(enemy: Node3D, elapsed: float) -> bool:
 	else:
 		schedule.finish_event(elapsed, true)
 		bosses_defeated += 1
-		if hunter:
+		if hunter and not finale_substitute:
 			hunter_defeats += 1
 	current_boss = null
 	phase = Phase.IDLE

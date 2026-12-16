@@ -7,14 +7,16 @@ extends RefCounted
 #
 #   check(catalog, profile, selected_map_id, arena_map_id, bypass_lock)
 #     -> {"ok": bool, "reason": StringName, "map_id": StringName}
+# The run mode is never part of the answer: every starting world hosts
+# Endless, Survive 5 Min and Survive 15 Min.
 #
 # REFUSAL ORDER (the first matching reason wins)
 #   NO_SELECTION  empty or invalid stable id
 #   UNKNOWN       not a registered starting world of the catalog (a forged or
 #                 stale id, including the Sunken Cistern area map)
-#   UNREADY       MapDefinition.content_ready is false: a FUTURE world (the
-#                 Necropolis). Refused whether it is locked OR earned; no
-#                 debug bypass exists for readiness.
+#   UNREADY       MapDefinition.content_ready is false: a world whose content
+#                 does not exist yet. Refused whether it is locked OR earned;
+#                 no debug bypass exists for readiness.
 #   LOCKED        UnlockPolicy says unavailable (a debug fixture may bypass a
 #                 lock, which taints that run exactly as before)
 #   MISMATCH      the arena that would start does not serve this world: it

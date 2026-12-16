@@ -10,7 +10,8 @@ extends Control
 #     arena directly; a later Play from the Title lands here): REUSED, no
 #     staging, straight on to the arena.
 #   - Headless / dummy renderer: UNSUPPORTED, straight on to the arena.
-#   - Otherwise: "Preparing the dunes..." (EN/DE/PL) while the staging runs,
+#   - Otherwise: the starting world's loading line ("Preparing the dunes...",
+#     "Preparing the necropolis...", EN/DE/PL) while the staging runs,
 #     then the arena. Timed out or failed preparation still continues to the
 #     arena (only the cache stays unprepared); the cost is reported, not hidden.
 #   - Back / Escape / controller B while preparing: CANCELLED, staging freed,
@@ -62,7 +63,7 @@ func _build_feedback() -> void:
 	feedback = column
 	status_label = Label.new()
 	status_label.name = "Status"
-	status_label.text = LocText.mark("Preparing the dunes...")
+	status_label.text = loading_message()
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status_label.add_theme_font_size_override("font_size", 26)
 	status_label.add_theme_color_override("font_color", Color(0.95, 0.88, 0.74))
@@ -70,6 +71,17 @@ func _build_feedback() -> void:
 	prompt_bar = PromptBar.new()
 	prompt_bar.set_entries([[GameInput.PROMPT_BACK, LocText.mark("Back")]])
 	column.add_child(prompt_bar)
+
+
+func loading_message() -> String:
+	# The confirmed starting world's own loading line (MapDefinition
+	# loading_message, an English source message translated by the Label);
+	# the Desert default otherwise.
+	var catalog: ProgressionCatalog = GameProgress.get_catalog()
+	var map: MapDefinition = catalog.get_starting_map(RunSession.selected_map_id) if catalog != null else null
+	if map != null and not map.loading_message.is_empty():
+		return map.loading_message
+	return LocText.mark("Preparing the dunes...")
 
 
 func _unhandled_input(event: InputEvent) -> void:

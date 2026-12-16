@@ -19,9 +19,13 @@
 [ext_resource type="Resource" path="res://data/encounters/forgotten_shelter.tres" id="18_shelter"]
 [ext_resource type="Script" path="res://scripts/challenges/runner_ring_encounter.gd" id="19_runner_ring"]
 [ext_resource type="Resource" path="res://data/encounters/runner_ring.tres" id="20_runner_ring_rules"]
+[ext_resource type="Script" uid="uid://dwjvleqii2gij" path="res://scripts/definitions/map_definition.gd" id="21_map_script"]
+[ext_resource type="Resource" uid="uid://dx8jabgsi87v2" path="res://data/maps/desert_dunes.tres" id="22_desert_map"]
+[ext_resource type="Resource" path="res://data/maps/necropolis.tres" id="23_necropolis_map"]
 
 [node name="Arena" type="Node3D" unique_id=1106873797]
 script = ExtResource("4")
+served_worlds = Array[ExtResource("21_map_script")]([ExtResource("22_desert_map"), ExtResource("23_necropolis_map")])
 
 [node name="Player" parent="." unique_id=124430741 instance=ExtResource("1")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 0)

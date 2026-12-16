@@ -119,10 +119,12 @@ extends Node
 #                         RNG state, live counts and history stay. Stages keep
 #                         using the GLOBAL run time (a cistern visit at 4:10
 #                         uses the cistern's 240 s stage at once).
-#   set_area_bounds(rect) empty rect = the endless desert (the original
-#                         marker rule, unchanged draw for draw). A bounded room
-#                         validates every candidate: inside the walls (with
-#                         SPAWN_WALL_MARGIN), off-screen and at least
+#   set_area_bounds(rect, distance, blocked) empty rect = the endless desert
+#                         (the original marker rule, unchanged draw for draw).
+#                         A bounded room validates every candidate: inside
+#                         the walls (with SPAWN_WALL_MARGIN), clear of the
+#                         area's solid scenery footprints (`blocked`, with
+#                         SPAWN_OBSTACLE_MARGIN), off-screen and at least
 #                         min_player_distance (8 m) from the player. At most
 #                         MAX_MARKER_TRIES marker draws, then MAX_INTERIOR_TRIES
 #                         random points on a ring 8-24 m around the player
@@ -155,6 +157,9 @@ const MARKER_HISTORY_LIMIT := 64
 const MAX_MARKER_TRIES := 6
 const MAX_INTERIOR_TRIES := 10
 const SPAWN_WALL_MARGIN := 1.5
+# Distance a bounded arrival keeps from a blocked scenery footprint (the
+# largest ordinary body radius plus air).
+const SPAWN_OBSTACLE_MARGIN := 1.2
 const OFF_SCREEN_GROW_PIXELS := 40.0
 const INTERIOR_RING_WIDTH := 16.0
 
@@ -239,6 +244,8 @@ var pursuit_field: ObeliskZoneField = null
 
 # See AREAS: empty rect = unbounded.
 var area_bounds: Rect2 = Rect2()
+# Solid scenery footprints of the current bounded area (see set_area_bounds).
+var area_blocked: Array[Rect2] = []
 var min_player_distance: float = 8.0
 # Diagnostics: bounded placements that found no valid point (skipped).
 var bounded_spawn_skips: int = 0
@@ -601,9 +608,16 @@ func set_map(map: MapDefinition) -> void:
 	model.next_pick = {}
 
 
-func set_area_bounds(bounds: Rect2, player_distance: float = 8.0) -> void:
+func set_area_bounds(bounds: Rect2, player_distance: float = 8.0, blocked: Array = []) -> void:
+	# blocked: world X/Z footprints of solid scenery inside the walls
+	# (AreaController.get_blocked_zones); bounded candidates inside one (grown
+	# by SPAWN_OBSTACLE_MARGIN) are rejected. Empty keeps the old answers.
 	area_bounds = bounds
 	min_player_distance = maxf(0.0, player_distance) if is_finite(player_distance) else 8.0
+	area_blocked.clear()
+	for item: Variant in blocked:
+		if item is Rect2:
+			area_blocked.append(item)
 
 
 func relocate_carrier() -> bool:
@@ -618,7 +632,7 @@ func relocate_carrier() -> bool:
 	if found is Vector3:
 		point = found
 	else:
-		point = AreaBounds.farthest_inside_point(area_bounds, _player.global_position, SPAWN_WALL_MARGIN) \
+		point = AreaBounds.farthest_inside_point(area_bounds, _player.global_position, SPAWN_WALL_MARGIN, area_blocked) \
 			if AreaBounds.is_bounded(area_bounds) else _player.global_position + Vector3(0.0, 0.0, -20.0)
 	point.y = _player.global_position.y
 	rescue_carrier.global_position = point
@@ -659,8 +673,11 @@ func _find_spawn_position() -> Variant:
 
 
 func is_valid_bounded_spawn(point: Vector3) -> bool:
-	# Inside the walls (with margin), far enough from the player, off-screen.
+	# Inside the walls (with margin), clear of solid scenery, far enough from
+	# the player, off-screen.
 	if not AreaBounds.contains(area_bounds, point, SPAWN_WALL_MARGIN):
+		return false
+	if not AreaBounds.is_clear(area_blocked, point, SPAWN_OBSTACLE_MARGIN):
 		return false
 	if is_instance_valid(_player):
 		var offset := Vector2(point.x - _player.global_position.x, point.z - _player.global_position.z)

@@ -24,10 +24,12 @@ extends SceneTree
 #               quiet re-derivation of a missing unlock on load
 #   menu        CharacterSelect EN/DE/PL, 1280x720 and 640x480: the confirmed
 #               world summary ("World: Desert Dunes"), no Necropolis unlock
-#               text, Play refuses a forged Necropolis selection with its
-#               reason, Progress Content row, focus unchanged
-#   entry       the Arena's entry gate refuses a forged/stale/unready world
-#               (no run, no fallback) and the title says so; Desert Dunes runs
+#               text, Play refuses an unready (fixture) Necropolis selection
+#               with its reason, Progress Content row, focus unchanged; the
+#               shipped earned Necropolis is summarised without refusal
+#   entry       the Arena's entry gate refuses a forged/stale/unready (fixture)
+#               world (no run, no fallback) and the title says so; Desert
+#               Dunes runs
 #
 # Run (from the project root, after a fresh import):
 #   <godot_console.exe> --headless --path . --audio-driver Dummy \
@@ -40,6 +42,7 @@ extends SceneTree
 const DamageSource := preload("res://scripts/combat/damage_source.gd")
 const RunEntryPolicy := preload("res://scripts/progression/unlocks/run_entry_policy.gd")
 const RevealFixture := preload("res://tests/support/reward_reveal_fixture.gd")
+const UnreadyWorld := preload("res://tests/support/unready_world_fixture.gd")
 const ARENA_SCENE := "res://scenes/run/arena.tscn"
 const DEBUG_ARENA_SCENE := "res://scenes/debug/debug_arena.tscn"
 const SELECT_SCENE := "res://scenes/ui/menus/character_select.tscn"
@@ -147,11 +150,21 @@ func _file_stamps() -> Dictionary:
 	return result
 
 
-func lease(notifications: bool = true) -> void:
+func lease(notifications: bool = true, catalog: ProgressionCatalog = null) -> void:
 	# A fresh, isolated memory store (nested inside the suite's outer lease).
+	# `catalog` replaces the shipped catalog (the unready-world fixture).
 	gp.end_debug_lease()
 	store = MemoryProfileStore.new(ProfileOwner.local_owner())
-	gp.begin_debug_lease({"store": store, "notifications": notifications})
+	var options := {"store": store, "notifications": notifications}
+	if catalog != null:
+		options["catalog"] = catalog
+	gp.begin_debug_lease(options)
+
+
+func unready_catalog() -> ProgressionCatalog:
+	# The shipped catalog whose Necropolis is a genuinely UNREADY copy (same
+	# id, name, hint and unlock rule): guards the in-development behaviour.
+	return UnreadyWorld.catalog_with_unready(load("res://data/progression/progression_catalog.tres") as ProgressionCatalog)
 
 
 func relet() -> void:
@@ -314,9 +327,10 @@ func _test_genuine() -> void:
 	for view in views:
 		if StringName(view["id"]) == &"necropolis":
 			necro = view
-	check(bool(necro.get("available", false)) and not bool(necro.get("ready", true)) and not bool(necro.get("startable", true)),
-		"Necropolis: earned (available) but NOT ready/startable")
-	check(not bool(gp.check_run_entry(&"necropolis").ok), "the run entry still refuses it")
+	check(bool(necro.get("available", false)) and bool(necro.get("ready", false)) and bool(necro.get("startable", false)),
+		"Necropolis: earned (available), content-ready and startable")
+	check(bool(gp.check_run_entry(&"necropolis").ok) and bool(gp.check_run_entry(&"necropolis", &"necropolis").ok),
+		"the run entry accepts it and the routed Necropolis arena serves it (every run mode)")
 
 
 # ---------------------------------------------------------------- restart --
@@ -462,7 +476,7 @@ func _test_profiles() -> void:
 	gp.begin_debug_lease({"store": store})
 	check(int(gp.load_status) == ProfileStore.LoadStatus.RECOVERED, "a corrupt primary recovers the backup")
 	check(gp.is_achievement_earned(ACHIEVEMENT) and profile().has_unlock(UNLOCK), "the restored backup keeps both")
-	check(gp.is_starting_map_available(&"necropolis") and not gp.is_starting_map_ready(&"necropolis"), "earned, still unready")
+	check(gp.is_starting_map_available(&"necropolis") and gp.is_starting_map_ready(&"necropolis"), "earned and ready")
 	# Future schema: read-only, never written.
 	gp.end_debug_lease()
 	store = MemoryProfileStore.new(ProfileOwner.local_owner())
@@ -536,7 +550,10 @@ func _visible_text(node: Node) -> String:
 
 func _test_menu() -> void:
 	begin("menu")
-	lease(false)
+	# The in-development presentation is guarded with an UNREADY fixture copy
+	# of the Necropolis (same rule, hint and texts); the shipped, ready
+	# Necropolis is checked at the end of this section.
+	lease(false, unready_catalog())
 	session.selected_map_id = &"desert_dunes"
 	# CHANGED CONTRACT (dedicated starting-world selection): the world is chosen
 	# in MapSelection before the character selection, which now shows ONE
@@ -622,13 +639,24 @@ func _test_menu() -> void:
 	for view: Dictionary in gp.get_achievement_views():
 		achievement_ids.append(view["id"])
 	check(achievement_ids.has(ACHIEVEMENT), "the achievement is listed (icon slot left empty by convention)")
+	# The shipped (ready) Necropolis: once earned, CharacterSelect summarises
+	# it without a refusal in Endless.
+	lease(false)
+	_grant_through_service()
+	session.selected_mode = 0
+	session.selected_map_id = &"necropolis"
+	var ready_select: Control = await _select("en", Vector2i(1280, 720))
+	check(String((ready_select.get("world_summary") as Label).text) == "World: Necropolis"
+		and not (ready_select.get("world_label") as Label).visible, "shipped: the earned Necropolis is summarised, no refusal")
+	session.selected_map_id = &"desert_dunes"
 
 
 # ------------------------------------------------------------------ entry --
 
 func _test_entry() -> void:
 	begin("entry")
-	lease(false)
+	# Unready refusals with the UNREADY fixture copy (see unready_catalog).
+	lease(false, unready_catalog())
 	var runs_before: int = gp.runs_started
 	paused = false
 	change_scene_to_file(TITLE_SCENE)
@@ -655,7 +683,8 @@ func _test_entry() -> void:
 	# The earned-but-unready world is refused too.
 	_grant_through_service()
 	check(gp.is_starting_map_available(&"necropolis") and not bool(gp.check_run_entry(&"necropolis").ok),
-		"earned Necropolis: still refused at run entry")
+		"fixture: an earned but unready world is still refused at run entry")
+	lease(false)
 	session.selected_map_id = &"desert_dunes"
 	var dunes: Node = (load(ARENA_SCENE) as PackedScene).instantiate()
 	change_scene_to_node(dunes)

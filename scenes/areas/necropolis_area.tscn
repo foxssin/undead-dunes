@@ -1,0 +1,1772 @@
+[gd_scene format=3 uid="uid://bq4nkr6p8lsa2"]
+
+[ext_resource type="Script" uid="uid://cn3kr8pv5x2ma" path="res://scripts/areas/necropolis_area.gd" id="1_script"]
+[ext_resource type="Material" path="res://assets/environments/necropolis/funerary_paving.tres" id="2_paving"]
+[ext_resource type="PackedScene" path="res://scenes/areas/necropolis/ossuary_wall.tscn" id="3_wall"]
+[ext_resource type="PackedScene" path="res://scenes/areas/necropolis/burial_island.tscn" id="4_island"]
+[ext_resource type="PackedScene" path="res://scenes/areas/necropolis/sealed_sarcophagus.tscn" id="5_tomb"]
+[ext_resource type="PackedScene" path="res://scenes/areas/necropolis/sun_stele.tscn" id="6_sun"]
+[ext_resource type="PackedScene" path="res://scenes/areas/necropolis/moon_stele.tscn" id="7_moon"]
+[ext_resource type="PackedScene" path="res://scenes/areas/necropolis/votive_beacon.tscn" id="8_beacon"]
+[ext_resource type="Material" path="res://assets/environments/necropolis/limestone.tres" id="9_limestone"]
+[ext_resource type="Material" path="res://assets/environments/necropolis/copper.tres" id="10_copper"]
+[ext_resource type="Material" path="res://assets/environments/necropolis/fire.tres" id="11_fire"]
+[ext_resource type="Material" path="res://assets/environments/necropolis/moss.tres" id="12_moss"]
+
+[sub_resource type="Environment" id="Environment_twilight"]
+background_mode = 1
+background_color = Color(0.045, 0.05, 0.075, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.46, 0.49, 0.62, 1)
+ambient_light_energy = 0.8
+tonemap_mode = 2
+glow_enabled = true
+glow_intensity = 0.6
+glow_bloom = 0.04
+fog_enabled = true
+fog_light_color = Color(0.13, 0.15, 0.22, 1)
+fog_density = 0.004
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_floor"]
+size = Vector2(96, 86)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_surroundings"]
+size = Vector2(260, 260)
+
+[sub_resource type="StandardMaterial3D" id="Material_surroundings"]
+albedo_color = Color(0.055, 0.058, 0.075, 1)
+roughness = 1.0
+
+[sub_resource type="CylinderMesh" id="Mesh_candle"]
+material = ExtResource("9_limestone")
+top_radius = 0.06
+bottom_radius = 0.07
+height = 0.24
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="Mesh_flame"]
+material = ExtResource("11_fire")
+top_radius = 0.0
+bottom_radius = 0.05
+height = 0.12
+radial_segments = 6
+rings = 1
+
+[sub_resource type="CylinderMesh" id="Mesh_urn"]
+material = ExtResource("10_copper")
+top_radius = 0.12
+bottom_radius = 0.16
+height = 0.34
+radial_segments = 8
+rings = 1
+
+[sub_resource type="BoxMesh" id="Mesh_bones"]
+material = ExtResource("9_limestone")
+size = Vector3(0.5, 0.06, 0.18)
+
+[sub_resource type="CylinderMesh" id="Mesh_moss"]
+material = ExtResource("12_moss")
+top_radius = 0.28
+bottom_radius = 0.32
+height = 0.05
+radial_segments = 8
+rings = 1
+
+[sub_resource type="BoxShape3D" id="Shape_floor"]
+size = Vector3(100, 0.4, 90)
+
+[sub_resource type="BoxShape3D" id="Shape_wall_ns"]
+size = Vector3(98.7, 3, 1.35)
+
+[sub_resource type="BoxShape3D" id="Shape_wall_we"]
+size = Vector3(1.35, 3, 86)
+
+[sub_resource type="BoxShape3D" id="Shape_island"]
+size = Vector3(12, 2, 20)
+
+[sub_resource type="BoxShape3D" id="Shape_tomb"]
+size = Vector3(2.2, 2, 3.8)
+
+[sub_resource type="BoxShape3D" id="Shape_stele"]
+size = Vector3(1.7, 2, 1.1)
+
+[sub_resource type="BoxShape3D" id="Shape_beacon"]
+size = Vector3(1.66, 2, 1.66)
+
+[sub_resource type="StandardMaterial3D" id="Material_arrival_marker"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0.25, 1, 0.35, 0.45)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_arrival_marker"]
+material = SubResource("Material_arrival_marker")
+top_radius = 0.6
+bottom_radius = 0.6
+height = 0.04
+
+[node name="NecropolisArea" type="Node3D"]
+script = ExtResource("1_script")
+
+[node name="Lighting" type="Node3D" parent="."]
+
+[node name="NecropolisEnvironment" type="WorldEnvironment" parent="Lighting"]
+environment = SubResource("Environment_twilight")
+
+[node name="TwilightSun" type="DirectionalLight3D" parent="Lighting"]
+rotation = Vector3(-0.6108652, -0.8726646, 0)
+light_color = Color(1, 0.72, 0.5, 1)
+light_energy = 0.85
+shadow_enabled = true
+
+[node name="Lanterns" type="Node3D" parent="Lighting"]
+
+[node name="GateNorthCenter" type="OmniLight3D" parent="Lighting/Lanterns"]
+position = Vector3(0, 3, -41.5)
+light_color = Color(0.3, 0.95, 0.8, 1)
+light_energy = 1.3
+omni_range = 8.0
+
+[node name="GateNorthWest" type="OmniLight3D" parent="Lighting/Lanterns"]
+position = Vector3(-29, 3, -41.5)
+light_color = Color(0.3, 0.95, 0.8, 1)
+light_energy = 1.3
+omni_range = 8.0
+
+[node name="GateNorthEast" type="OmniLight3D" parent="Lighting/Lanterns"]
+position = Vector3(29, 3, -41.5)
+light_color = Color(0.3, 0.95, 0.8, 1)
+light_energy = 1.3
+omni_range = 8.0
+
+[node name="GateSouthCenter" type="OmniLight3D" parent="Lighting/Lanterns"]
+position = Vector3(0, 3, 41.5)
+light_color = Color(0.3, 0.95, 0.8, 1)
+light_energy = 1.3
+omni_range = 8.0
+
+[node name="GateSouthWest" type="OmniLight3D" parent="Lighting/Lanterns"]
+position = Vector3(-29, 3, 41.5)
+light_color = Color(0.3, 0.95, 0.8, 1)
+light_energy = 1.3
+omni_range = 8.0
+
+[node name="GateSouthEast" type="OmniLight3D" parent="Lighting/Lanterns"]
+position = Vector3(29, 3, 41.5)
+light_color = Color(0.3, 0.95, 0.8, 1)
+light_energy = 1.3
+omni_range = 8.0
+
+[node name="GateWestNorth" type="OmniLight3D" parent="Lighting/Lanterns"]
+position = Vector3(-46.5, 3, -20)
+light_color = Color(0.3, 0.95, 0.8, 1)
+light_energy = 1.3
+omni_range = 8.0
+
+[node name="GateWestSouth" type="OmniLight3D" parent="Lighting/Lanterns"]
+position = Vector3(-46.5, 3, 20)
+light_color = Color(0.3, 0.95, 0.8, 1)
+light_energy = 1.3
+omni_range = 8.0
+
+[node name="GateEastNorth" type="OmniLight3D" parent="Lighting/Lanterns"]
+position = Vector3(46.5, 3, -20)
+light_color = Color(0.3, 0.95, 0.8, 1)
+light_energy = 1.3
+omni_range = 8.0
+
+[node name="GateEastSouth" type="OmniLight3D" parent="Lighting/Lanterns"]
+position = Vector3(46.5, 3, 20)
+light_color = Color(0.3, 0.95, 0.8, 1)
+light_energy = 1.3
+omni_range = 8.0
+
+[node name="IslandWestNorth" type="OmniLight3D" parent="Lighting/Lanterns"]
+position = Vector3(-15, 3.2, -5.5)
+light_color = Color(0.3, 0.95, 0.8, 1)
+light_energy = 1.1
+omni_range = 7.0
+
+[node name="IslandWestSouth" type="OmniLight3D" parent="Lighting/Lanterns"]
+position = Vector3(-15, 3.2, 5.5)
+light_color = Color(0.3, 0.95, 0.8, 1)
+light_energy = 1.1
+omni_range = 7.0
+
+[node name="IslandEastNorth" type="OmniLight3D" parent="Lighting/Lanterns"]
+position = Vector3(15, 3.2, -5.5)
+light_color = Color(0.3, 0.95, 0.8, 1)
+light_energy = 1.1
+omni_range = 7.0
+
+[node name="IslandEastSouth" type="OmniLight3D" parent="Lighting/Lanterns"]
+position = Vector3(15, 3.2, 5.5)
+light_color = Color(0.3, 0.95, 0.8, 1)
+light_energy = 1.1
+omni_range = 7.0
+
+[node name="Shrine" type="OmniLight3D" parent="Lighting/Lanterns"]
+position = Vector3(0, 2.6, -33.5)
+light_color = Color(0.3, 0.95, 0.8, 1)
+light_energy = 1.2
+omni_range = 9.0
+
+[node name="Art" type="Node3D" parent="."]
+
+[node name="Floor" type="MeshInstance3D" parent="Art"]
+cast_shadow = 0
+mesh = SubResource("PlaneMesh_floor")
+material_override = ExtResource("2_paving")
+
+[node name="Surroundings" type="MeshInstance3D" parent="Art"]
+position = Vector3(0, -0.05, 0)
+cast_shadow = 0
+mesh = SubResource("PlaneMesh_surroundings")
+material_override = SubResource("Material_surroundings")
+
+[node name="Walls" type="Node3D" parent="Art"]
+
+[node name="North00" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(-46, 0, -43.675)
+
+[node name="North01" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(-42, 0, -43.675)
+
+[node name="North02" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(-38, 0, -43.675)
+
+[node name="North03" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(-34, 0, -43.675)
+
+[node name="North04" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(-30, 0, -43.675)
+
+[node name="North05" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(-26, 0, -43.675)
+
+[node name="North06" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(-22, 0, -43.675)
+
+[node name="North07" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(-18, 0, -43.675)
+
+[node name="North08" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(-14, 0, -43.675)
+
+[node name="North09" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(-10, 0, -43.675)
+
+[node name="North10" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(-6, 0, -43.675)
+
+[node name="North11" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(-2, 0, -43.675)
+
+[node name="North12" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(2, 0, -43.675)
+
+[node name="North13" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(6, 0, -43.675)
+
+[node name="North14" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(10, 0, -43.675)
+
+[node name="North15" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(14, 0, -43.675)
+
+[node name="North16" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(18, 0, -43.675)
+
+[node name="North17" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(22, 0, -43.675)
+
+[node name="North18" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(26, 0, -43.675)
+
+[node name="North19" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(30, 0, -43.675)
+
+[node name="North20" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(34, 0, -43.675)
+
+[node name="North21" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(38, 0, -43.675)
+
+[node name="North22" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(42, 0, -43.675)
+
+[node name="North23" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(46, 0, -43.675)
+
+[node name="South00" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(-46, 0, 43.675)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="South01" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(-42, 0, 43.675)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="South02" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(-38, 0, 43.675)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="South03" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(-34, 0, 43.675)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="South04" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(-30, 0, 43.675)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="South05" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(-26, 0, 43.675)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="South06" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(-22, 0, 43.675)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="South07" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(-18, 0, 43.675)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="South08" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(-14, 0, 43.675)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="South09" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(-10, 0, 43.675)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="South10" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(-6, 0, 43.675)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="South11" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(-2, 0, 43.675)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="South12" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(2, 0, 43.675)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="South13" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(6, 0, 43.675)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="South14" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(10, 0, 43.675)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="South15" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(14, 0, 43.675)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="South16" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(18, 0, 43.675)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="South17" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(22, 0, 43.675)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="South18" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(26, 0, 43.675)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="South19" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(30, 0, 43.675)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="South20" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(34, 0, 43.675)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="South21" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(38, 0, 43.675)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="South22" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(42, 0, 43.675)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="South23" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(46, 0, 43.675)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="West00" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(-48.675, 0, -42)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="West01" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(-48.675, 0, -38)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="West02" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(-48.675, 0, -34)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="West03" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(-48.675, 0, -30)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="West04" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(-48.675, 0, -26)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="West05" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(-48.675, 0, -22)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="West06" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(-48.675, 0, -18)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="West07" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(-48.675, 0, -14)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="West08" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(-48.675, 0, -10)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="West09" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(-48.675, 0, -6)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="West10" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(-48.675, 0, -2)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="West11" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(-48.675, 0, 2)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="West12" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(-48.675, 0, 6)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="West13" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(-48.675, 0, 10)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="West14" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(-48.675, 0, 14)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="West15" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(-48.675, 0, 18)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="West16" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(-48.675, 0, 22)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="West17" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(-48.675, 0, 26)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="West18" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(-48.675, 0, 30)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="West19" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(-48.675, 0, 34)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="West20" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(-48.675, 0, 38)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="West21" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(-48.675, 0, 42)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="East00" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(48.675, 0, -42)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="East01" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(48.675, 0, -38)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="East02" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(48.675, 0, -34)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="East03" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(48.675, 0, -30)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="East04" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(48.675, 0, -26)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="East05" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(48.675, 0, -22)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="East06" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(48.675, 0, -18)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="East07" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(48.675, 0, -14)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="East08" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(48.675, 0, -10)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="East09" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(48.675, 0, -6)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="East10" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(48.675, 0, -2)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="East11" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(48.675, 0, 2)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="East12" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(48.675, 0, 6)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="East13" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(48.675, 0, 10)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="East14" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(48.675, 0, 14)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="East15" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(48.675, 0, 18)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="East16" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(48.675, 0, 22)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="East17" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(48.675, 0, 26)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="East18" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(48.675, 0, 30)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="East19" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(48.675, 0, 34)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="East20" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(48.675, 0, 38)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="East21" parent="Art/Walls" instance=ExtResource("3_wall")]
+position = Vector3(48.675, 0, 42)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Islands" type="Node3D" parent="Art"]
+
+[node name="IslandWest" parent="Art/Islands" instance=ExtResource("4_island")]
+position = Vector3(-15, 0, 0)
+
+[node name="IslandEast" parent="Art/Islands" instance=ExtResource("4_island")]
+position = Vector3(15, 0, 0)
+
+[node name="Props" type="Node3D" parent="Art"]
+
+[node name="IslandWest" type="Node3D" parent="Art/Props"]
+
+[node name="IslandWestTomb1" parent="Art/Props/IslandWest" instance=ExtResource("5_tomb")]
+position = Vector3(-17.6, 0.36, -5.5)
+
+[node name="IslandWestTomb2" parent="Art/Props/IslandWest" instance=ExtResource("5_tomb")]
+position = Vector3(-12.4, 0.36, -5.5)
+
+[node name="IslandWestTomb3" parent="Art/Props/IslandWest" instance=ExtResource("5_tomb")]
+position = Vector3(-17.6, 0.36, 0)
+
+[node name="IslandWestTomb4" parent="Art/Props/IslandWest" instance=ExtResource("5_tomb")]
+position = Vector3(-12.4, 0.36, 0)
+
+[node name="IslandWestTomb5" parent="Art/Props/IslandWest" instance=ExtResource("5_tomb")]
+position = Vector3(-17.6, 0.36, 5.5)
+
+[node name="IslandWestTomb6" parent="Art/Props/IslandWest" instance=ExtResource("5_tomb")]
+position = Vector3(-12.4, 0.36, 5.5)
+
+[node name="IslandWestBeacon1" parent="Art/Props/IslandWest" instance=ExtResource("8_beacon")]
+position = Vector3(-15, 0.36, -5.5)
+
+[node name="IslandWestBeacon2" parent="Art/Props/IslandWest" instance=ExtResource("8_beacon")]
+position = Vector3(-15, 0.36, 5.5)
+
+[node name="IslandWestSunStele" parent="Art/Props/IslandWest" instance=ExtResource("6_sun")]
+position = Vector3(-15, 0.36, -8.7)
+
+[node name="IslandWestMoonStele" parent="Art/Props/IslandWest" instance=ExtResource("7_moon")]
+position = Vector3(-15, 0.36, 8.7)
+
+[node name="IslandEast" type="Node3D" parent="Art/Props"]
+
+[node name="IslandEastTomb1" parent="Art/Props/IslandEast" instance=ExtResource("5_tomb")]
+position = Vector3(12.4, 0.36, -5.5)
+
+[node name="IslandEastTomb2" parent="Art/Props/IslandEast" instance=ExtResource("5_tomb")]
+position = Vector3(17.6, 0.36, -5.5)
+
+[node name="IslandEastTomb3" parent="Art/Props/IslandEast" instance=ExtResource("5_tomb")]
+position = Vector3(12.4, 0.36, 0)
+
+[node name="IslandEastTomb4" parent="Art/Props/IslandEast" instance=ExtResource("5_tomb")]
+position = Vector3(17.6, 0.36, 0)
+
+[node name="IslandEastTomb5" parent="Art/Props/IslandEast" instance=ExtResource("5_tomb")]
+position = Vector3(12.4, 0.36, 5.5)
+
+[node name="IslandEastTomb6" parent="Art/Props/IslandEast" instance=ExtResource("5_tomb")]
+position = Vector3(17.6, 0.36, 5.5)
+
+[node name="IslandEastBeacon1" parent="Art/Props/IslandEast" instance=ExtResource("8_beacon")]
+position = Vector3(15, 0.36, -5.5)
+
+[node name="IslandEastBeacon2" parent="Art/Props/IslandEast" instance=ExtResource("8_beacon")]
+position = Vector3(15, 0.36, 5.5)
+
+[node name="IslandEastSunStele" parent="Art/Props/IslandEast" instance=ExtResource("6_sun")]
+position = Vector3(15, 0.36, -8.7)
+
+[node name="IslandEastMoonStele" parent="Art/Props/IslandEast" instance=ExtResource("7_moon")]
+position = Vector3(15, 0.36, 8.7)
+
+[node name="Graveyard" type="Node3D" parent="Art/Props"]
+
+[node name="GraveA1" parent="Art/Props/Graveyard" instance=ExtResource("5_tomb")]
+position = Vector3(-21, 0, 31)
+
+[node name="GraveA2" parent="Art/Props/Graveyard" instance=ExtResource("5_tomb")]
+position = Vector3(-15, 0, 31)
+
+[node name="GraveA3" parent="Art/Props/Graveyard" instance=ExtResource("5_tomb")]
+position = Vector3(-9, 0, 31)
+
+[node name="GraveA4" parent="Art/Props/Graveyard" instance=ExtResource("5_tomb")]
+position = Vector3(9, 0, 31)
+
+[node name="GraveA5" parent="Art/Props/Graveyard" instance=ExtResource("5_tomb")]
+position = Vector3(15, 0, 31)
+
+[node name="GraveA6" parent="Art/Props/Graveyard" instance=ExtResource("5_tomb")]
+position = Vector3(21, 0, 31)
+
+[node name="GraveB1" parent="Art/Props/Graveyard" instance=ExtResource("5_tomb")]
+position = Vector3(-21, 0, 38.5)
+
+[node name="GraveB2" parent="Art/Props/Graveyard" instance=ExtResource("5_tomb")]
+position = Vector3(-15, 0, 38.5)
+
+[node name="GraveB3" parent="Art/Props/Graveyard" instance=ExtResource("5_tomb")]
+position = Vector3(-9, 0, 38.5)
+
+[node name="GraveB4" parent="Art/Props/Graveyard" instance=ExtResource("5_tomb")]
+position = Vector3(9, 0, 38.5)
+
+[node name="GraveB5" parent="Art/Props/Graveyard" instance=ExtResource("5_tomb")]
+position = Vector3(15, 0, 38.5)
+
+[node name="GraveB6" parent="Art/Props/Graveyard" instance=ExtResource("5_tomb")]
+position = Vector3(21, 0, 38.5)
+
+[node name="HeadstoneA1" parent="Art/Props/Graveyard" instance=ExtResource("7_moon")]
+position = Vector3(-21, 0, 28.55)
+
+[node name="HeadstoneA2" parent="Art/Props/Graveyard" instance=ExtResource("7_moon")]
+position = Vector3(-15, 0, 28.55)
+
+[node name="HeadstoneA3" parent="Art/Props/Graveyard" instance=ExtResource("7_moon")]
+position = Vector3(-9, 0, 28.55)
+
+[node name="HeadstoneA4" parent="Art/Props/Graveyard" instance=ExtResource("7_moon")]
+position = Vector3(9, 0, 28.55)
+
+[node name="HeadstoneA5" parent="Art/Props/Graveyard" instance=ExtResource("7_moon")]
+position = Vector3(15, 0, 28.55)
+
+[node name="HeadstoneA6" parent="Art/Props/Graveyard" instance=ExtResource("7_moon")]
+position = Vector3(21, 0, 28.55)
+
+[node name="HeadstoneB1" parent="Art/Props/Graveyard" instance=ExtResource("7_moon")]
+position = Vector3(-21, 0, 36.05)
+
+[node name="HeadstoneB2" parent="Art/Props/Graveyard" instance=ExtResource("7_moon")]
+position = Vector3(-15, 0, 36.05)
+
+[node name="HeadstoneB3" parent="Art/Props/Graveyard" instance=ExtResource("7_moon")]
+position = Vector3(-9, 0, 36.05)
+
+[node name="HeadstoneB4" parent="Art/Props/Graveyard" instance=ExtResource("7_moon")]
+position = Vector3(9, 0, 36.05)
+
+[node name="HeadstoneB5" parent="Art/Props/Graveyard" instance=ExtResource("7_moon")]
+position = Vector3(15, 0, 36.05)
+
+[node name="HeadstoneB6" parent="Art/Props/Graveyard" instance=ExtResource("7_moon")]
+position = Vector3(21, 0, 36.05)
+
+[node name="Shrine" type="Node3D" parent="Art/Props"]
+
+[node name="ShrineSunStele" parent="Art/Props/Shrine" instance=ExtResource("6_sun")]
+position = Vector3(-6, 0, -33.5)
+
+[node name="ShrineMoonStele" parent="Art/Props/Shrine" instance=ExtResource("7_moon")]
+position = Vector3(6, 0, -33.5)
+
+[node name="Gates" type="Node3D" parent="Art/Props"]
+
+[node name="GateNorthCenterW" parent="Art/Props/Gates" instance=ExtResource("8_beacon")]
+position = Vector3(-5, 0, -42.17)
+
+[node name="GateNorthCenterE" parent="Art/Props/Gates" instance=ExtResource("8_beacon")]
+position = Vector3(5, 0, -42.17)
+
+[node name="GateNorthWestW" parent="Art/Props/Gates" instance=ExtResource("8_beacon")]
+position = Vector3(-34, 0, -42.17)
+
+[node name="GateNorthWestE" parent="Art/Props/Gates" instance=ExtResource("8_beacon")]
+position = Vector3(-24, 0, -42.17)
+
+[node name="GateNorthEastW" parent="Art/Props/Gates" instance=ExtResource("8_beacon")]
+position = Vector3(24, 0, -42.17)
+
+[node name="GateNorthEastE" parent="Art/Props/Gates" instance=ExtResource("8_beacon")]
+position = Vector3(34, 0, -42.17)
+
+[node name="GateSouthCenterW" parent="Art/Props/Gates" instance=ExtResource("8_beacon")]
+position = Vector3(-5, 0, 42.17)
+
+[node name="GateSouthCenterE" parent="Art/Props/Gates" instance=ExtResource("8_beacon")]
+position = Vector3(5, 0, 42.17)
+
+[node name="GateSouthWestW" parent="Art/Props/Gates" instance=ExtResource("8_beacon")]
+position = Vector3(-34, 0, 42.17)
+
+[node name="GateSouthWestE" parent="Art/Props/Gates" instance=ExtResource("8_beacon")]
+position = Vector3(-24, 0, 42.17)
+
+[node name="GateSouthEastW" parent="Art/Props/Gates" instance=ExtResource("8_beacon")]
+position = Vector3(24, 0, 42.17)
+
+[node name="GateSouthEastE" parent="Art/Props/Gates" instance=ExtResource("8_beacon")]
+position = Vector3(34, 0, 42.17)
+
+[node name="GateWestNorthN" parent="Art/Props/Gates" instance=ExtResource("8_beacon")]
+position = Vector3(-47.17, 0, -25)
+
+[node name="GateWestNorthS" parent="Art/Props/Gates" instance=ExtResource("8_beacon")]
+position = Vector3(-47.17, 0, -15)
+
+[node name="GateWestSouthN" parent="Art/Props/Gates" instance=ExtResource("8_beacon")]
+position = Vector3(-47.17, 0, 15)
+
+[node name="GateWestSouthS" parent="Art/Props/Gates" instance=ExtResource("8_beacon")]
+position = Vector3(-47.17, 0, 25)
+
+[node name="GateEastNorthN" parent="Art/Props/Gates" instance=ExtResource("8_beacon")]
+position = Vector3(47.17, 0, -25)
+
+[node name="GateEastNorthS" parent="Art/Props/Gates" instance=ExtResource("8_beacon")]
+position = Vector3(47.17, 0, -15)
+
+[node name="GateEastSouthN" parent="Art/Props/Gates" instance=ExtResource("8_beacon")]
+position = Vector3(47.17, 0, 15)
+
+[node name="GateEastSouthS" parent="Art/Props/Gates" instance=ExtResource("8_beacon")]
+position = Vector3(47.17, 0, 25)
+
+[node name="Decor" type="Node3D" parent="."]
+
+[node name="IslandWest1" type="Node3D" parent="Decor"]
+position = Vector3(-19.4, 0.36, -8.7)
+
+[node name="Candle" type="MeshInstance3D" parent="Decor/IslandWest1"]
+position = Vector3(0, 0.12, 0)
+mesh = SubResource("Mesh_candle")
+
+[node name="Flame" type="MeshInstance3D" parent="Decor/IslandWest1/Candle"]
+position = Vector3(0, 0.18, 0)
+mesh = SubResource("Mesh_flame")
+
+[node name="Urn" type="MeshInstance3D" parent="Decor/IslandWest1"]
+visible = false
+position = Vector3(0, 0.17, 0)
+mesh = SubResource("Mesh_urn")
+
+[node name="Bones" type="MeshInstance3D" parent="Decor/IslandWest1"]
+visible = false
+position = Vector3(0, 0.03, 0)
+rotation = Vector3(0, 0.6, 0)
+mesh = SubResource("Mesh_bones")
+
+[node name="Moss" type="MeshInstance3D" parent="Decor/IslandWest1"]
+visible = false
+position = Vector3(0, 0.025, 0)
+mesh = SubResource("Mesh_moss")
+
+[node name="IslandWest2" type="Node3D" parent="Decor"]
+position = Vector3(-10.6, 0.36, -8.7)
+
+[node name="Candle" type="MeshInstance3D" parent="Decor/IslandWest2"]
+position = Vector3(0, 0.12, 0)
+mesh = SubResource("Mesh_candle")
+
+[node name="Flame" type="MeshInstance3D" parent="Decor/IslandWest2/Candle"]
+position = Vector3(0, 0.18, 0)
+mesh = SubResource("Mesh_flame")
+
+[node name="Urn" type="MeshInstance3D" parent="Decor/IslandWest2"]
+visible = false
+position = Vector3(0, 0.17, 0)
+mesh = SubResource("Mesh_urn")
+
+[node name="Bones" type="MeshInstance3D" parent="Decor/IslandWest2"]
+visible = false
+position = Vector3(0, 0.03, 0)
+rotation = Vector3(0, 0.6, 0)
+mesh = SubResource("Mesh_bones")
+
+[node name="Moss" type="MeshInstance3D" parent="Decor/IslandWest2"]
+visible = false
+position = Vector3(0, 0.025, 0)
+mesh = SubResource("Mesh_moss")
+
+[node name="IslandWest3" type="Node3D" parent="Decor"]
+position = Vector3(-15, 0.36, -2.75)
+
+[node name="Candle" type="MeshInstance3D" parent="Decor/IslandWest3"]
+position = Vector3(0, 0.12, 0)
+mesh = SubResource("Mesh_candle")
+
+[node name="Flame" type="MeshInstance3D" parent="Decor/IslandWest3/Candle"]
+position = Vector3(0, 0.18, 0)
+mesh = SubResource("Mesh_flame")
+
+[node name="Urn" type="MeshInstance3D" parent="Decor/IslandWest3"]
+visible = false
+position = Vector3(0, 0.17, 0)
+mesh = SubResource("Mesh_urn")
+
+[node name="Bones" type="MeshInstance3D" parent="Decor/IslandWest3"]
+visible = false
+position = Vector3(0, 0.03, 0)
+rotation = Vector3(0, 0.6, 0)
+mesh = SubResource("Mesh_bones")
+
+[node name="Moss" type="MeshInstance3D" parent="Decor/IslandWest3"]
+visible = false
+position = Vector3(0, 0.025, 0)
+mesh = SubResource("Mesh_moss")
+
+[node name="IslandWest4" type="Node3D" parent="Decor"]
+position = Vector3(-15, 0.36, 2.75)
+
+[node name="Candle" type="MeshInstance3D" parent="Decor/IslandWest4"]
+position = Vector3(0, 0.12, 0)
+mesh = SubResource("Mesh_candle")
+
+[node name="Flame" type="MeshInstance3D" parent="Decor/IslandWest4/Candle"]
+position = Vector3(0, 0.18, 0)
+mesh = SubResource("Mesh_flame")
+
+[node name="Urn" type="MeshInstance3D" parent="Decor/IslandWest4"]
+visible = false
+position = Vector3(0, 0.17, 0)
+mesh = SubResource("Mesh_urn")
+
+[node name="Bones" type="MeshInstance3D" parent="Decor/IslandWest4"]
+visible = false
+position = Vector3(0, 0.03, 0)
+rotation = Vector3(0, 0.6, 0)
+mesh = SubResource("Mesh_bones")
+
+[node name="Moss" type="MeshInstance3D" parent="Decor/IslandWest4"]
+visible = false
+position = Vector3(0, 0.025, 0)
+mesh = SubResource("Mesh_moss")
+
+[node name="IslandWest5" type="Node3D" parent="Decor"]
+position = Vector3(-19.4, 0.36, 8.7)
+
+[node name="Candle" type="MeshInstance3D" parent="Decor/IslandWest5"]
+position = Vector3(0, 0.12, 0)
+mesh = SubResource("Mesh_candle")
+
+[node name="Flame" type="MeshInstance3D" parent="Decor/IslandWest5/Candle"]
+position = Vector3(0, 0.18, 0)
+mesh = SubResource("Mesh_flame")
+
+[node name="Urn" type="MeshInstance3D" parent="Decor/IslandWest5"]
+visible = false
+position = Vector3(0, 0.17, 0)
+mesh = SubResource("Mesh_urn")
+
+[node name="Bones" type="MeshInstance3D" parent="Decor/IslandWest5"]
+visible = false
+position = Vector3(0, 0.03, 0)
+rotation = Vector3(0, 0.6, 0)
+mesh = SubResource("Mesh_bones")
+
+[node name="Moss" type="MeshInstance3D" parent="Decor/IslandWest5"]
+visible = false
+position = Vector3(0, 0.025, 0)
+mesh = SubResource("Mesh_moss")
+
+[node name="IslandWest6" type="Node3D" parent="Decor"]
+position = Vector3(-10.6, 0.36, 8.7)
+
+[node name="Candle" type="MeshInstance3D" parent="Decor/IslandWest6"]
+position = Vector3(0, 0.12, 0)
+mesh = SubResource("Mesh_candle")
+
+[node name="Flame" type="MeshInstance3D" parent="Decor/IslandWest6/Candle"]
+position = Vector3(0, 0.18, 0)
+mesh = SubResource("Mesh_flame")
+
+[node name="Urn" type="MeshInstance3D" parent="Decor/IslandWest6"]
+visible = false
+position = Vector3(0, 0.17, 0)
+mesh = SubResource("Mesh_urn")
+
+[node name="Bones" type="MeshInstance3D" parent="Decor/IslandWest6"]
+visible = false
+position = Vector3(0, 0.03, 0)
+rotation = Vector3(0, 0.6, 0)
+mesh = SubResource("Mesh_bones")
+
+[node name="Moss" type="MeshInstance3D" parent="Decor/IslandWest6"]
+visible = false
+position = Vector3(0, 0.025, 0)
+mesh = SubResource("Mesh_moss")
+
+[node name="IslandEast1" type="Node3D" parent="Decor"]
+position = Vector3(10.6, 0.36, -8.7)
+
+[node name="Candle" type="MeshInstance3D" parent="Decor/IslandEast1"]
+position = Vector3(0, 0.12, 0)
+mesh = SubResource("Mesh_candle")
+
+[node name="Flame" type="MeshInstance3D" parent="Decor/IslandEast1/Candle"]
+position = Vector3(0, 0.18, 0)
+mesh = SubResource("Mesh_flame")
+
+[node name="Urn" type="MeshInstance3D" parent="Decor/IslandEast1"]
+visible = false
+position = Vector3(0, 0.17, 0)
+mesh = SubResource("Mesh_urn")
+
+[node name="Bones" type="MeshInstance3D" parent="Decor/IslandEast1"]
+visible = false
+position = Vector3(0, 0.03, 0)
+rotation = Vector3(0, 0.6, 0)
+mesh = SubResource("Mesh_bones")
+
+[node name="Moss" type="MeshInstance3D" parent="Decor/IslandEast1"]
+visible = false
+position = Vector3(0, 0.025, 0)
+mesh = SubResource("Mesh_moss")
+
+[node name="IslandEast2" type="Node3D" parent="Decor"]
+position = Vector3(19.4, 0.36, -8.7)
+
+[node name="Candle" type="MeshInstance3D" parent="Decor/IslandEast2"]
+position = Vector3(0, 0.12, 0)
+mesh = SubResource("Mesh_candle")
+
+[node name="Flame" type="MeshInstance3D" parent="Decor/IslandEast2/Candle"]
+position = Vector3(0, 0.18, 0)
+mesh = SubResource("Mesh_flame")
+
+[node name="Urn" type="MeshInstance3D" parent="Decor/IslandEast2"]
+visible = false
+position = Vector3(0, 0.17, 0)
+mesh = SubResource("Mesh_urn")
+
+[node name="Bones" type="MeshInstance3D" parent="Decor/IslandEast2"]
+visible = false
+position = Vector3(0, 0.03, 0)
+rotation = Vector3(0, 0.6, 0)
+mesh = SubResource("Mesh_bones")
+
+[node name="Moss" type="MeshInstance3D" parent="Decor/IslandEast2"]
+visible = false
+position = Vector3(0, 0.025, 0)
+mesh = SubResource("Mesh_moss")
+
+[node name="IslandEast3" type="Node3D" parent="Decor"]
+position = Vector3(15, 0.36, -2.75)
+
+[node name="Candle" type="MeshInstance3D" parent="Decor/IslandEast3"]
+position = Vector3(0, 0.12, 0)
+mesh = SubResource("Mesh_candle")
+
+[node name="Flame" type="MeshInstance3D" parent="Decor/IslandEast3/Candle"]
+position = Vector3(0, 0.18, 0)
+mesh = SubResource("Mesh_flame")
+
+[node name="Urn" type="MeshInstance3D" parent="Decor/IslandEast3"]
+visible = false
+position = Vector3(0, 0.17, 0)
+mesh = SubResource("Mesh_urn")
+
+[node name="Bones" type="MeshInstance3D" parent="Decor/IslandEast3"]
+visible = false
+position = Vector3(0, 0.03, 0)
+rotation = Vector3(0, 0.6, 0)
+mesh = SubResource("Mesh_bones")
+
+[node name="Moss" type="MeshInstance3D" parent="Decor/IslandEast3"]
+visible = false
+position = Vector3(0, 0.025, 0)
+mesh = SubResource("Mesh_moss")
+
+[node name="IslandEast4" type="Node3D" parent="Decor"]
+position = Vector3(15, 0.36, 2.75)
+
+[node name="Candle" type="MeshInstance3D" parent="Decor/IslandEast4"]
+position = Vector3(0, 0.12, 0)
+mesh = SubResource("Mesh_candle")
+
+[node name="Flame" type="MeshInstance3D" parent="Decor/IslandEast4/Candle"]
+position = Vector3(0, 0.18, 0)
+mesh = SubResource("Mesh_flame")
+
+[node name="Urn" type="MeshInstance3D" parent="Decor/IslandEast4"]
+visible = false
+position = Vector3(0, 0.17, 0)
+mesh = SubResource("Mesh_urn")
+
+[node name="Bones" type="MeshInstance3D" parent="Decor/IslandEast4"]
+visible = false
+position = Vector3(0, 0.03, 0)
+rotation = Vector3(0, 0.6, 0)
+mesh = SubResource("Mesh_bones")
+
+[node name="Moss" type="MeshInstance3D" parent="Decor/IslandEast4"]
+visible = false
+position = Vector3(0, 0.025, 0)
+mesh = SubResource("Mesh_moss")
+
+[node name="IslandEast5" type="Node3D" parent="Decor"]
+position = Vector3(10.6, 0.36, 8.7)
+
+[node name="Candle" type="MeshInstance3D" parent="Decor/IslandEast5"]
+position = Vector3(0, 0.12, 0)
+mesh = SubResource("Mesh_candle")
+
+[node name="Flame" type="MeshInstance3D" parent="Decor/IslandEast5/Candle"]
+position = Vector3(0, 0.18, 0)
+mesh = SubResource("Mesh_flame")
+
+[node name="Urn" type="MeshInstance3D" parent="Decor/IslandEast5"]
+visible = false
+position = Vector3(0, 0.17, 0)
+mesh = SubResource("Mesh_urn")
+
+[node name="Bones" type="MeshInstance3D" parent="Decor/IslandEast5"]
+visible = false
+position = Vector3(0, 0.03, 0)
+rotation = Vector3(0, 0.6, 0)
+mesh = SubResource("Mesh_bones")
+
+[node name="Moss" type="MeshInstance3D" parent="Decor/IslandEast5"]
+visible = false
+position = Vector3(0, 0.025, 0)
+mesh = SubResource("Mesh_moss")
+
+[node name="IslandEast6" type="Node3D" parent="Decor"]
+position = Vector3(19.4, 0.36, 8.7)
+
+[node name="Candle" type="MeshInstance3D" parent="Decor/IslandEast6"]
+position = Vector3(0, 0.12, 0)
+mesh = SubResource("Mesh_candle")
+
+[node name="Flame" type="MeshInstance3D" parent="Decor/IslandEast6/Candle"]
+position = Vector3(0, 0.18, 0)
+mesh = SubResource("Mesh_flame")
+
+[node name="Urn" type="MeshInstance3D" parent="Decor/IslandEast6"]
+visible = false
+position = Vector3(0, 0.17, 0)
+mesh = SubResource("Mesh_urn")
+
+[node name="Bones" type="MeshInstance3D" parent="Decor/IslandEast6"]
+visible = false
+position = Vector3(0, 0.03, 0)
+rotation = Vector3(0, 0.6, 0)
+mesh = SubResource("Mesh_bones")
+
+[node name="Moss" type="MeshInstance3D" parent="Decor/IslandEast6"]
+visible = false
+position = Vector3(0, 0.025, 0)
+mesh = SubResource("Mesh_moss")
+
+[node name="GraveA1" type="Node3D" parent="Decor"]
+position = Vector3(-21, 1.13, 32.35)
+
+[node name="Candle" type="MeshInstance3D" parent="Decor/GraveA1"]
+position = Vector3(0, 0.12, 0)
+mesh = SubResource("Mesh_candle")
+
+[node name="Flame" type="MeshInstance3D" parent="Decor/GraveA1/Candle"]
+position = Vector3(0, 0.18, 0)
+mesh = SubResource("Mesh_flame")
+
+[node name="Urn" type="MeshInstance3D" parent="Decor/GraveA1"]
+visible = false
+position = Vector3(0, 0.17, 0)
+mesh = SubResource("Mesh_urn")
+
+[node name="Bones" type="MeshInstance3D" parent="Decor/GraveA1"]
+visible = false
+position = Vector3(0, 0.03, 0)
+rotation = Vector3(0, 0.6, 0)
+mesh = SubResource("Mesh_bones")
+
+[node name="Moss" type="MeshInstance3D" parent="Decor/GraveA1"]
+visible = false
+position = Vector3(0, 0.025, 0)
+mesh = SubResource("Mesh_moss")
+
+[node name="GraveA2" type="Node3D" parent="Decor"]
+position = Vector3(-15, 1.13, 32.35)
+
+[node name="Candle" type="MeshInstance3D" parent="Decor/GraveA2"]
+position = Vector3(0, 0.12, 0)
+mesh = SubResource("Mesh_candle")
+
+[node name="Flame" type="MeshInstance3D" parent="Decor/GraveA2/Candle"]
+position = Vector3(0, 0.18, 0)
+mesh = SubResource("Mesh_flame")
+
+[node name="Urn" type="MeshInstance3D" parent="Decor/GraveA2"]
+visible = false
+position = Vector3(0, 0.17, 0)
+mesh = SubResource("Mesh_urn")
+
+[node name="Bones" type="MeshInstance3D" parent="Decor/GraveA2"]
+visible = false
+position = Vector3(0, 0.03, 0)
+rotation = Vector3(0, 0.6, 0)
+mesh = SubResource("Mesh_bones")
+
+[node name="Moss" type="MeshInstance3D" parent="Decor/GraveA2"]
+visible = false
+position = Vector3(0, 0.025, 0)
+mesh = SubResource("Mesh_moss")
+
+[node name="GraveA3" type="Node3D" parent="Decor"]
+position = Vector3(-9, 1.13, 32.35)
+
+[node name="Candle" type="MeshInstance3D" parent="Decor/GraveA3"]
+position = Vector3(0, 0.12, 0)
+mesh = SubResource("Mesh_candle")
+
+[node name="Flame" type="MeshInstance3D" parent="Decor/GraveA3/Candle"]
+position = Vector3(0, 0.18, 0)
+mesh = SubResource("Mesh_flame")
+
+[node name="Urn" type="MeshInstance3D" parent="Decor/GraveA3"]
+visible = false
+position = Vector3(0, 0.17, 0)
+mesh = SubResource("Mesh_urn")
+
+[node name="Bones" type="MeshInstance3D" parent="Decor/GraveA3"]
+visible = false
+position = Vector3(0, 0.03, 0)
+rotation = Vector3(0, 0.6, 0)
+mesh = SubResource("Mesh_bones")
+
+[node name="Moss" type="MeshInstance3D" parent="Decor/GraveA3"]
+visible = false
+position = Vector3(0, 0.025, 0)
+mesh = SubResource("Mesh_moss")
+
+[node name="GraveA4" type="Node3D" parent="Decor"]
+position = Vector3(9, 1.13, 32.35)
+
+[node name="Candle" type="MeshInstance3D" parent="Decor/GraveA4"]
+position = Vector3(0, 0.12, 0)
+mesh = SubResource("Mesh_candle")
+
+[node name="Flame" type="MeshInstance3D" parent="Decor/GraveA4/Candle"]
+position = Vector3(0, 0.18, 0)
+mesh = SubResource("Mesh_flame")
+
+[node name="Urn" type="MeshInstance3D" parent="Decor/GraveA4"]
+visible = false
+position = Vector3(0, 0.17, 0)
+mesh = SubResource("Mesh_urn")
+
+[node name="Bones" type="MeshInstance3D" parent="Decor/GraveA4"]
+visible = false
+position = Vector3(0, 0.03, 0)
+rotation = Vector3(0, 0.6, 0)
+mesh = SubResource("Mesh_bones")
+
+[node name="Moss" type="MeshInstance3D" parent="Decor/GraveA4"]
+visible = false
+position = Vector3(0, 0.025, 0)
+mesh = SubResource("Mesh_moss")
+
+[node name="GraveA5" type="Node3D" parent="Decor"]
+position = Vector3(15, 1.13, 32.35)
+
+[node name="Candle" type="MeshInstance3D" parent="Decor/GraveA5"]
+position = Vector3(0, 0.12, 0)
+mesh = SubResource("Mesh_candle")
+
+[node name="Flame" type="MeshInstance3D" parent="Decor/GraveA5/Candle"]
+position = Vector3(0, 0.18, 0)
+mesh = SubResource("Mesh_flame")
+
+[node name="Urn" type="MeshInstance3D" parent="Decor/GraveA5"]
+visible = false
+position = Vector3(0, 0.17, 0)
+mesh = SubResource("Mesh_urn")
+
+[node name="Bones" type="MeshInstance3D" parent="Decor/GraveA5"]
+visible = false
+position = Vector3(0, 0.03, 0)
+rotation = Vector3(0, 0.6, 0)
+mesh = SubResource("Mesh_bones")
+
+[node name="Moss" type="MeshInstance3D" parent="Decor/GraveA5"]
+visible = false
+position = Vector3(0, 0.025, 0)
+mesh = SubResource("Mesh_moss")
+
+[node name="GraveA6" type="Node3D" parent="Decor"]
+position = Vector3(21, 1.13, 32.35)
+
+[node name="Candle" type="MeshInstance3D" parent="Decor/GraveA6"]
+position = Vector3(0, 0.12, 0)
+mesh = SubResource("Mesh_candle")
+
+[node name="Flame" type="MeshInstance3D" parent="Decor/GraveA6/Candle"]
+position = Vector3(0, 0.18, 0)
+mesh = SubResource("Mesh_flame")
+
+[node name="Urn" type="MeshInstance3D" parent="Decor/GraveA6"]
+visible = false
+position = Vector3(0, 0.17, 0)
+mesh = SubResource("Mesh_urn")
+
+[node name="Bones" type="MeshInstance3D" parent="Decor/GraveA6"]
+visible = false
+position = Vector3(0, 0.03, 0)
+rotation = Vector3(0, 0.6, 0)
+mesh = SubResource("Mesh_bones")
+
+[node name="Moss" type="MeshInstance3D" parent="Decor/GraveA6"]
+visible = false
+position = Vector3(0, 0.025, 0)
+mesh = SubResource("Mesh_moss")
+
+[node name="GraveB1" type="Node3D" parent="Decor"]
+position = Vector3(-21, 1.13, 39.85)
+
+[node name="Candle" type="MeshInstance3D" parent="Decor/GraveB1"]
+position = Vector3(0, 0.12, 0)
+mesh = SubResource("Mesh_candle")
+
+[node name="Flame" type="MeshInstance3D" parent="Decor/GraveB1/Candle"]
+position = Vector3(0, 0.18, 0)
+mesh = SubResource("Mesh_flame")
+
+[node name="Urn" type="MeshInstance3D" parent="Decor/GraveB1"]
+visible = false
+position = Vector3(0, 0.17, 0)
+mesh = SubResource("Mesh_urn")
+
+[node name="Bones" type="MeshInstance3D" parent="Decor/GraveB1"]
+visible = false
+position = Vector3(0, 0.03, 0)
+rotation = Vector3(0, 0.6, 0)
+mesh = SubResource("Mesh_bones")
+
+[node name="Moss" type="MeshInstance3D" parent="Decor/GraveB1"]
+visible = false
+position = Vector3(0, 0.025, 0)
+mesh = SubResource("Mesh_moss")
+
+[node name="GraveB2" type="Node3D" parent="Decor"]
+position = Vector3(-15, 1.13, 39.85)
+
+[node name="Candle" type="MeshInstance3D" parent="Decor/GraveB2"]
+position = Vector3(0, 0.12, 0)
+mesh = SubResource("Mesh_candle")
+
+[node name="Flame" type="MeshInstance3D" parent="Decor/GraveB2/Candle"]
+position = Vector3(0, 0.18, 0)
+mesh = SubResource("Mesh_flame")
+
+[node name="Urn" type="MeshInstance3D" parent="Decor/GraveB2"]
+visible = false
+position = Vector3(0, 0.17, 0)
+mesh = SubResource("Mesh_urn")
+
+[node name="Bones" type="MeshInstance3D" parent="Decor/GraveB2"]
+visible = false
+position = Vector3(0, 0.03, 0)
+rotation = Vector3(0, 0.6, 0)
+mesh = SubResource("Mesh_bones")
+
+[node name="Moss" type="MeshInstance3D" parent="Decor/GraveB2"]
+visible = false
+position = Vector3(0, 0.025, 0)
+mesh = SubResource("Mesh_moss")
+
+[node name="GraveB3" type="Node3D" parent="Decor"]
+position = Vector3(-9, 1.13, 39.85)
+
+[node name="Candle" type="MeshInstance3D" parent="Decor/GraveB3"]
+position = Vector3(0, 0.12, 0)
+mesh = SubResource("Mesh_candle")
+
+[node name="Flame" type="MeshInstance3D" parent="Decor/GraveB3/Candle"]
+position = Vector3(0, 0.18, 0)
+mesh = SubResource("Mesh_flame")
+
+[node name="Urn" type="MeshInstance3D" parent="Decor/GraveB3"]
+visible = false
+position = Vector3(0, 0.17, 0)
+mesh = SubResource("Mesh_urn")
+
+[node name="Bones" type="MeshInstance3D" parent="Decor/GraveB3"]
+visible = false
+position = Vector3(0, 0.03, 0)
+rotation = Vector3(0, 0.6, 0)
+mesh = SubResource("Mesh_bones")
+
+[node name="Moss" type="MeshInstance3D" parent="Decor/GraveB3"]
+visible = false
+position = Vector3(0, 0.025, 0)
+mesh = SubResource("Mesh_moss")
+
+[node name="GraveB4" type="Node3D" parent="Decor"]
+position = Vector3(9, 1.13, 39.85)
+
+[node name="Candle" type="MeshInstance3D" parent="Decor/GraveB4"]
+position = Vector3(0, 0.12, 0)
+mesh = SubResource("Mesh_candle")
+
+[node name="Flame" type="MeshInstance3D" parent="Decor/GraveB4/Candle"]
+position = Vector3(0, 0.18, 0)
+mesh = SubResource("Mesh_flame")
+
+[node name="Urn" type="MeshInstance3D" parent="Decor/GraveB4"]
+visible = false
+position = Vector3(0, 0.17, 0)
+mesh = SubResource("Mesh_urn")
+
+[node name="Bones" type="MeshInstance3D" parent="Decor/GraveB4"]
+visible = false
+position = Vector3(0, 0.03, 0)
+rotation = Vector3(0, 0.6, 0)
+mesh = SubResource("Mesh_bones")
+
+[node name="Moss" type="MeshInstance3D" parent="Decor/GraveB4"]
+visible = false
+position = Vector3(0, 0.025, 0)
+mesh = SubResource("Mesh_moss")
+
+[node name="GraveB5" type="Node3D" parent="Decor"]
+position = Vector3(15, 1.13, 39.85)
+
+[node name="Candle" type="MeshInstance3D" parent="Decor/GraveB5"]
+position = Vector3(0, 0.12, 0)
+mesh = SubResource("Mesh_candle")
+
+[node name="Flame" type="MeshInstance3D" parent="Decor/GraveB5/Candle"]
+position = Vector3(0, 0.18, 0)
+mesh = SubResource("Mesh_flame")
+
+[node name="Urn" type="MeshInstance3D" parent="Decor/GraveB5"]
+visible = false
+position = Vector3(0, 0.17, 0)
+mesh = SubResource("Mesh_urn")
+
+[node name="Bones" type="MeshInstance3D" parent="Decor/GraveB5"]
+visible = false
+position = Vector3(0, 0.03, 0)
+rotation = Vector3(0, 0.6, 0)
+mesh = SubResource("Mesh_bones")
+
+[node name="Moss" type="MeshInstance3D" parent="Decor/GraveB5"]
+visible = false
+position = Vector3(0, 0.025, 0)
+mesh = SubResource("Mesh_moss")
+
+[node name="GraveB6" type="Node3D" parent="Decor"]
+position = Vector3(21, 1.13, 39.85)
+
+[node name="Candle" type="MeshInstance3D" parent="Decor/GraveB6"]
+position = Vector3(0, 0.12, 0)
+mesh = SubResource("Mesh_candle")
+
+[node name="Flame" type="MeshInstance3D" parent="Decor/GraveB6/Candle"]
+position = Vector3(0, 0.18, 0)
+mesh = SubResource("Mesh_flame")
+
+[node name="Urn" type="MeshInstance3D" parent="Decor/GraveB6"]
+visible = false
+position = Vector3(0, 0.17, 0)
+mesh = SubResource("Mesh_urn")
+
+[node name="Bones" type="MeshInstance3D" parent="Decor/GraveB6"]
+visible = false
+position = Vector3(0, 0.03, 0)
+rotation = Vector3(0, 0.6, 0)
+mesh = SubResource("Mesh_bones")
+
+[node name="Moss" type="MeshInstance3D" parent="Decor/GraveB6"]
+visible = false
+position = Vector3(0, 0.025, 0)
+mesh = SubResource("Mesh_moss")
+
+[node name="Physics" type="Node3D" parent="."]
+
+[node name="Floor" type="StaticBody3D" parent="Physics"]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Floor"]
+position = Vector3(0, -0.2, 0)
+shape = SubResource("Shape_floor")
+
+[node name="Walls" type="Node3D" parent="Physics"]
+
+[node name="NorthWall" type="StaticBody3D" parent="Physics/Walls"]
+position = Vector3(0, 1.5, -43.675)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Walls/NorthWall"]
+shape = SubResource("Shape_wall_ns")
+
+[node name="SouthWall" type="StaticBody3D" parent="Physics/Walls"]
+position = Vector3(0, 1.5, 43.675)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Walls/SouthWall"]
+shape = SubResource("Shape_wall_ns")
+
+[node name="WestWall" type="StaticBody3D" parent="Physics/Walls"]
+position = Vector3(-48.675, 1.5, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Walls/WestWall"]
+shape = SubResource("Shape_wall_we")
+
+[node name="EastWall" type="StaticBody3D" parent="Physics/Walls"]
+position = Vector3(48.675, 1.5, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Walls/EastWall"]
+shape = SubResource("Shape_wall_we")
+
+[node name="Solids" type="Node3D" parent="Physics"]
+
+[node name="IslandWest" type="StaticBody3D" parent="Physics/Solids"]
+position = Vector3(-15, 1, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Solids/IslandWest"]
+shape = SubResource("Shape_island")
+
+[node name="IslandEast" type="StaticBody3D" parent="Physics/Solids"]
+position = Vector3(15, 1, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Solids/IslandEast"]
+shape = SubResource("Shape_island")
+
+[node name="GraveA1" type="StaticBody3D" parent="Physics/Solids"]
+position = Vector3(-21, 1, 31)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Solids/GraveA1"]
+shape = SubResource("Shape_tomb")
+
+[node name="GraveA2" type="StaticBody3D" parent="Physics/Solids"]
+position = Vector3(-15, 1, 31)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Solids/GraveA2"]
+shape = SubResource("Shape_tomb")
+
+[node name="GraveA3" type="StaticBody3D" parent="Physics/Solids"]
+position = Vector3(-9, 1, 31)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Solids/GraveA3"]
+shape = SubResource("Shape_tomb")
+
+[node name="GraveA4" type="StaticBody3D" parent="Physics/Solids"]
+position = Vector3(9, 1, 31)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Solids/GraveA4"]
+shape = SubResource("Shape_tomb")
+
+[node name="GraveA5" type="StaticBody3D" parent="Physics/Solids"]
+position = Vector3(15, 1, 31)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Solids/GraveA5"]
+shape = SubResource("Shape_tomb")
+
+[node name="GraveA6" type="StaticBody3D" parent="Physics/Solids"]
+position = Vector3(21, 1, 31)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Solids/GraveA6"]
+shape = SubResource("Shape_tomb")
+
+[node name="GraveB1" type="StaticBody3D" parent="Physics/Solids"]
+position = Vector3(-21, 1, 38.5)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Solids/GraveB1"]
+shape = SubResource("Shape_tomb")
+
+[node name="GraveB2" type="StaticBody3D" parent="Physics/Solids"]
+position = Vector3(-15, 1, 38.5)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Solids/GraveB2"]
+shape = SubResource("Shape_tomb")
+
+[node name="GraveB3" type="StaticBody3D" parent="Physics/Solids"]
+position = Vector3(-9, 1, 38.5)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Solids/GraveB3"]
+shape = SubResource("Shape_tomb")
+
+[node name="GraveB4" type="StaticBody3D" parent="Physics/Solids"]
+position = Vector3(9, 1, 38.5)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Solids/GraveB4"]
+shape = SubResource("Shape_tomb")
+
+[node name="GraveB5" type="StaticBody3D" parent="Physics/Solids"]
+position = Vector3(15, 1, 38.5)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Solids/GraveB5"]
+shape = SubResource("Shape_tomb")
+
+[node name="GraveB6" type="StaticBody3D" parent="Physics/Solids"]
+position = Vector3(21, 1, 38.5)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Solids/GraveB6"]
+shape = SubResource("Shape_tomb")
+
+[node name="HeadstoneA1" type="StaticBody3D" parent="Physics/Solids"]
+position = Vector3(-21, 1, 28.55)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Solids/HeadstoneA1"]
+shape = SubResource("Shape_stele")
+
+[node name="HeadstoneA2" type="StaticBody3D" parent="Physics/Solids"]
+position = Vector3(-15, 1, 28.55)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Solids/HeadstoneA2"]
+shape = SubResource("Shape_stele")
+
+[node name="HeadstoneA3" type="StaticBody3D" parent="Physics/Solids"]
+position = Vector3(-9, 1, 28.55)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Solids/HeadstoneA3"]
+shape = SubResource("Shape_stele")
+
+[node name="HeadstoneA4" type="StaticBody3D" parent="Physics/Solids"]
+position = Vector3(9, 1, 28.55)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Solids/HeadstoneA4"]
+shape = SubResource("Shape_stele")
+
+[node name="HeadstoneA5" type="StaticBody3D" parent="Physics/Solids"]
+position = Vector3(15, 1, 28.55)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Solids/HeadstoneA5"]
+shape = SubResource("Shape_stele")
+
+[node name="HeadstoneA6" type="StaticBody3D" parent="Physics/Solids"]
+position = Vector3(21, 1, 28.55)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Solids/HeadstoneA6"]
+shape = SubResource("Shape_stele")
+
+[node name="HeadstoneB1" type="StaticBody3D" parent="Physics/Solids"]
+position = Vector3(-21, 1, 36.05)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Solids/HeadstoneB1"]
+shape = SubResource("Shape_stele")
+
+[node name="HeadstoneB2" type="StaticBody3D" parent="Physics/Solids"]
+position = Vector3(-15, 1, 36.05)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Solids/HeadstoneB2"]
+shape = SubResource("Shape_stele")
+
+[node name="HeadstoneB3" type="StaticBody3D" parent="Physics/Solids"]
+position = Vector3(-9, 1, 36.05)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Solids/HeadstoneB3"]
+shape = SubResource("Shape_stele")
+
+[node name="HeadstoneB4" type="StaticBody3D" parent="Physics/Solids"]
+position = Vector3(9, 1, 36.05)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Solids/HeadstoneB4"]
+shape = SubResource("Shape_stele")
+
+[node name="HeadstoneB5" type="StaticBody3D" parent="Physics/Solids"]
+position = Vector3(15, 1, 36.05)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Solids/HeadstoneB5"]
+shape = SubResource("Shape_stele")
+
+[node name="HeadstoneB6" type="StaticBody3D" parent="Physics/Solids"]
+position = Vector3(21, 1, 36.05)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Solids/HeadstoneB6"]
+shape = SubResource("Shape_stele")
+
+[node name="ShrineSunStele" type="StaticBody3D" parent="Physics/Solids"]
+position = Vector3(-6, 1, -33.5)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Solids/ShrineSunStele"]
+shape = SubResource("Shape_stele")
+
+[node name="ShrineMoonStele" type="StaticBody3D" parent="Physics/Solids"]
+position = Vector3(6, 1, -33.5)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Solids/ShrineMoonStele"]
+shape = SubResource("Shape_stele")
+
+[node name="GateNorthCenterW" type="StaticBody3D" parent="Physics/Solids"]
+position = Vector3(-5, 1, -42.17)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Solids/GateNorthCenterW"]
+shape = SubResource("Shape_beacon")
+
+[node name="GateNorthCenterE" type="StaticBody3D" parent="Physics/Solids"]
+position = Vector3(5, 1, -42.17)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Solids/GateNorthCenterE"]
+shape = SubResource("Shape_beacon")
+
+[node name="GateNorthWestW" type="StaticBody3D" parent="Physics/Solids"]
+position = Vector3(-34, 1, -42.17)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Solids/GateNorthWestW"]
+shape = SubResource("Shape_beacon")
+
+[node name="GateNorthWestE" type="StaticBody3D" parent="Physics/Solids"]
+position = Vector3(-24, 1, -42.17)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Solids/GateNorthWestE"]
+shape = SubResource("Shape_beacon")
+
+[node name="GateNorthEastW" type="StaticBody3D" parent="Physics/Solids"]
+position = Vector3(24, 1, -42.17)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Solids/GateNorthEastW"]
+shape = SubResource("Shape_beacon")
+
+[node name="GateNorthEastE" type="StaticBody3D" parent="Physics/Solids"]
+position = Vector3(34, 1, -42.17)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Solids/GateNorthEastE"]
+shape = SubResource("Shape_beacon")
+
+[node name="GateSouthCenterW" type="StaticBody3D" parent="Physics/Solids"]
+position = Vector3(-5, 1, 42.17)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Solids/GateSouthCenterW"]
+shape = SubResource("Shape_beacon")
+
+[node name="GateSouthCenterE" type="StaticBody3D" parent="Physics/Solids"]
+position = Vector3(5, 1, 42.17)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Solids/GateSouthCenterE"]
+shape = SubResource("Shape_beacon")
+
+[node name="GateSouthWestW" type="StaticBody3D" parent="Physics/Solids"]
+position = Vector3(-34, 1, 42.17)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Solids/GateSouthWestW"]
+shape = SubResource("Shape_beacon")
+
+[node name="GateSouthWestE" type="StaticBody3D" parent="Physics/Solids"]
+position = Vector3(-24, 1, 42.17)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Solids/GateSouthWestE"]
+shape = SubResource("Shape_beacon")
+
+[node name="GateSouthEastW" type="StaticBody3D" parent="Physics/Solids"]
+position = Vector3(24, 1, 42.17)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Solids/GateSouthEastW"]
+shape = SubResource("Shape_beacon")
+
+[node name="GateSouthEastE" type="StaticBody3D" parent="Physics/Solids"]
+position = Vector3(34, 1, 42.17)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Solids/GateSouthEastE"]
+shape = SubResource("Shape_beacon")
+
+[node name="GateWestNorthN" type="StaticBody3D" parent="Physics/Solids"]
+position = Vector3(-47.17, 1, -25)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Solids/GateWestNorthN"]
+shape = SubResource("Shape_beacon")
+
+[node name="GateWestNorthS" type="StaticBody3D" parent="Physics/Solids"]
+position = Vector3(-47.17, 1, -15)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Solids/GateWestNorthS"]
+shape = SubResource("Shape_beacon")
+
+[node name="GateWestSouthN" type="StaticBody3D" parent="Physics/Solids"]
+position = Vector3(-47.17, 1, 15)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Solids/GateWestSouthN"]
+shape = SubResource("Shape_beacon")
+
+[node name="GateWestSouthS" type="StaticBody3D" parent="Physics/Solids"]
+position = Vector3(-47.17, 1, 25)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Solids/GateWestSouthS"]
+shape = SubResource("Shape_beacon")
+
+[node name="GateEastNorthN" type="StaticBody3D" parent="Physics/Solids"]
+position = Vector3(47.17, 1, -25)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Solids/GateEastNorthN"]
+shape = SubResource("Shape_beacon")
+
+[node name="GateEastNorthS" type="StaticBody3D" parent="Physics/Solids"]
+position = Vector3(47.17, 1, -15)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Solids/GateEastNorthS"]
+shape = SubResource("Shape_beacon")
+
+[node name="GateEastSouthN" type="StaticBody3D" parent="Physics/Solids"]
+position = Vector3(47.17, 1, 15)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Solids/GateEastSouthN"]
+shape = SubResource("Shape_beacon")
+
+[node name="GateEastSouthS" type="StaticBody3D" parent="Physics/Solids"]
+position = Vector3(47.17, 1, 25)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Physics/Solids/GateEastSouthS"]
+shape = SubResource("Shape_beacon")
+
+[node name="Markers" type="Node3D" parent="."]
+
+[node name="ArrivalMarker" type="Marker3D" parent="Markers"]
+position = Vector3(0, 0, 20)
+
+[node name="Disc" type="MeshInstance3D" parent="Markers/ArrivalMarker"]
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_arrival_marker")

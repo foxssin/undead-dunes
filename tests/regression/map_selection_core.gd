@@ -5,21 +5,25 @@ extends SceneTree
 # menu scenes (docs/ARCHITECTURE.md "Menu flow and starting-world selection").
 #
 #   catalog       the shipped ProgressionCatalog.starting_maps: Desert Dunes
-#                 ready + available by default, Necropolis registered with
-#                 content_ready = false behind "The Hunter Becomes the Hunted",
-#                 the Sunken Cistern NOT a starting world, catalog valid
+#                 ready + available by default, the Necropolis content-ready
+#                 behind "The Hunter Becomes the Hunted" (every run mode, no
+#                 mode ban, its own home area), the Sunken Cistern NOT a
+#                 starting world, catalog valid
 #   policy        RunEntryPolicy refusal ORDER and reasons: no_selection,
 #                 unknown_world (incl. the Cistern), world_in_development
-#                 (locked OR earned, never debug-bypassable), world_locked
-#                 (bypass only for a lock), world_not_served; the isolated
-#                 empty-catalog behaviour; message_for mapping
+#                 (an UNREADY fixture copy of the Necropolis: locked OR
+#                 earned, never debug-bypassable), world_locked (bypass only
+#                 for a lock), world_not_served; no mode refusal exists; the
+#                 isolated empty-catalog behaviour; message_for mapping
 #   model         MapSelectionModel: entries from views + central answers
 #                 (dedupe, invalid ids, startable only when BOTH agree),
-#                 card states, initial highlight and remembered notices,
-#                 status / detail texts (no duplicate lines)
+#                 card states (no mode state), initial highlight and
+#                 remembered notices, status / detail texts (no duplicates)
 #   service       GameProgress under a memory lease: view keys, the service
-#                 answer equals the policy answer, an earned-but-unready
-#                 Necropolis, read-only queries write and start nothing
+#                 answer equals the policy answer, the earned shipped
+#                 Necropolis (startable, also with Survive 15 Min chosen),
+#                 an earned-but-unready fixture world, read-only
+#                 queries write and start nothing
 #   localization  every new source message in en / de / pl with a filled,
 #                 placeholder-preserving msgstr; DE / PL actually translated
 #
@@ -34,6 +38,7 @@ extends SceneTree
 
 const Model := preload("res://scripts/ui/menus/map_selection_model.gd")
 const RunEntryPolicy := preload("res://scripts/progression/unlocks/run_entry_policy.gd")
+const UnreadyWorld := preload("res://tests/support/unready_world_fixture.gd")
 const CATALOG_PATH := "res://data/progression/progression_catalog.tres"
 const PERSISTED := ["user://input_settings.cfg", "user://locale_settings.cfg", "user://audio_settings.cfg",
 	"user://profiles/local/profile.json"]
@@ -42,7 +47,9 @@ const NEW_MESSAGES := ["CHOOSE YOUR WORLD", "Choose the world your run begins in
 	"Your previous world cannot be started now. Choose a world.",
 	"No starting world is available. Go back to the title.",
 	"The world selection could not continue. Please try again.",
-	"No valid world is selected. Go back to choose one."]
+	"No valid world is selected. Go back to choose one.",
+	"Preparing the necropolis...", "The Necropolis", "SURVIVE 15 MIN + SLAY THE BOSS",
+	"Choose a weapon. Survive fifteen minutes of timed events and two Abominations, then slay the final Dune Abomination at 15:00."]
 const REUSED_MESSAGES := ["World: {world}", "Unlocked - In development", "Locked. {hint}", "Locked. Requires: {requirements}",
 	"This world is still in development and cannot be started yet.", "This world is still locked.",
 	"This world cannot be started.", "Desert Dunes", "Necropolis", "Choose", "Select", "Back", "Confirm"]
@@ -163,7 +170,11 @@ func _test_catalog() -> void:
 	var dunes_rule := shipped.find_unlock(UnlockDefinition.TargetKind.STARTING_MAP, &"desert_dunes")
 	check(dunes_rule == null or dunes_rule.default_available, "the Desert Dunes are available by default")
 	var necropolis := shipped.get_starting_map(&"necropolis")
-	check(necropolis != null and not necropolis.content_ready, "the Necropolis is registered but NOT content-ready")
+	check(necropolis != null and necropolis.content_ready and necropolis.home_area != null
+		and necropolis.home_area.id == &"necropolis" and not necropolis.insight_sites,
+		"the Necropolis is registered, content-ready, with its own home area and no Insight sites")
+	check(necropolis != null and not ("excluded_modes" in necropolis) and not necropolis.has_method(&"supports_mode"),
+		"the Necropolis carries no mode ban: it hosts Endless, Survive 5 Min and Survive 15 Min")
 	var rule := shipped.find_unlock(UnlockDefinition.TargetKind.STARTING_MAP, &"necropolis")
 	check(rule != null and not rule.default_available and rule.required_achievements.size() == 1
 		and rule.required_achievements[0] == &"hunter_becomes_hunted",
@@ -181,6 +192,11 @@ func _reason(catalog: ProgressionCatalog, profile: ProfileData, map_id: StringNa
 	return StringName(RunEntryPolicy.check(catalog, profile, map_id, arena, bypass).get("reason", &""))
 
 
+func _constants_of(path: String) -> Dictionary:
+	var script: GDScript = load(path)
+	return script.get_script_constant_map() if script != null else {}
+
+
 func _test_policy() -> void:
 	begin("policy")
 	var fresh := _fresh_profile()
@@ -193,10 +209,24 @@ func _test_policy() -> void:
 	check(_reason(shipped, fresh, &"not_a_world") == RunEntryPolicy.UNKNOWN, "a forged id is an unknown world")
 	check(_reason(shipped, fresh, &"sunken_cistern", &"sunken_cistern") == RunEntryPolicy.UNKNOWN,
 		"unknown wins over a matching arena")
-	check(_reason(shipped, fresh, &"necropolis") == RunEntryPolicy.UNREADY, "locked Necropolis: in development (before locked)")
-	check(_reason(shipped, earned, &"necropolis") == RunEntryPolicy.UNREADY, "earned Necropolis: still in development")
-	check(_reason(shipped, fresh, &"necropolis", &"", true) == RunEntryPolicy.UNREADY, "readiness is never debug-bypassable")
-	check(_reason(shipped, earned, &"necropolis", &"desert_dunes") == RunEntryPolicy.UNREADY, "in development wins over not served")
+	# Readiness with a genuinely UNREADY fixture copy (same id, rule and hint).
+	var unready := UnreadyWorld.catalog_with_unready(shipped)
+	check(_reason(unready, fresh, &"necropolis") == RunEntryPolicy.UNREADY, "fixture: locked unready world: in development (before locked)")
+	check(_reason(unready, earned, &"necropolis") == RunEntryPolicy.UNREADY, "fixture: earned unready world: still in development")
+	check(_reason(unready, fresh, &"necropolis", &"", true) == RunEntryPolicy.UNREADY, "readiness is never debug-bypassable")
+	check(_reason(unready, earned, &"necropolis", &"desert_dunes") == RunEntryPolicy.UNREADY, "in development wins over not served")
+	check(_reason(unready, earned, &"necropolis", &"necropolis") == RunEntryPolicy.UNREADY, "in development wins over a served arena")
+	# The shipped, ready Necropolis: the answer never depends on the run mode.
+	check(_reason(shipped, fresh, &"necropolis") == RunEntryPolicy.LOCKED, "shipped Necropolis, fresh profile: world_locked")
+	check(_reason(shipped, earned, &"necropolis") == RunEntryPolicy.ACCEPTED, "shipped Necropolis, earned: accepted")
+	check(_reason(shipped, earned, &"necropolis", &"necropolis") == RunEntryPolicy.ACCEPTED,
+		"earned: served by the routed Necropolis arena (every mode)")
+	check(not _constants_of("res://scripts/progression/unlocks/run_entry_policy.gd").has("MODE_UNAVAILABLE"),
+		"the policy has no mode refusal reason")
+	check(_reason(shipped, fresh, &"necropolis", &"necropolis") == RunEntryPolicy.LOCKED, "locked wins over a served arena")
+	check(_reason(shipped, fresh, &"necropolis", &"", true) == RunEntryPolicy.ACCEPTED, "a debug bypass lifts the lock")
+	check(_reason(shipped, earned, &"necropolis", &"desert_dunes") == RunEntryPolicy.MISMATCH,
+		"an arena pinned to the Desert refuses the Necropolis (world_not_served)")
 	check(bool(RunEntryPolicy.check(shipped, fresh, &"desert_dunes").ok), "the Desert Dunes are accepted")
 	check(_reason(shipped, fresh, &"desert_dunes", &"desert_dunes") == RunEntryPolicy.ACCEPTED, "served by the Desert arena")
 	check(_reason(shipped, fresh, &"desert_dunes", &"necropolis") == RunEntryPolicy.MISMATCH, "another arena: world_not_served")
@@ -212,6 +242,7 @@ func _test_policy() -> void:
 		and RunEntryPolicy.message_for(RunEntryPolicy.UNKNOWN) == RunEntryPolicy.message_for(RunEntryPolicy.MISMATCH)
 		and RunEntryPolicy.message_for(RunEntryPolicy.NO_SELECTION) == "This world cannot be started."
 		and RunEntryPolicy.message_for(RunEntryPolicy.ACCEPTED).is_empty(), "message_for keeps its sentences")
+	check(RunEntryPolicy.message_for(&"world_mode_unavailable").is_empty(), "no mode refusal sentence exists")
 
 
 # ------------------------------------------------------------------ model --
@@ -277,6 +308,12 @@ func _test_model() -> void:
 	check(Model.status_source(Model.STATE_READY) == "Ready to play" and Model.status_source(Model.STATE_LOCKED) == "Locked"
 		and Model.status_source(Model.STATE_IN_DEVELOPMENT) == "Unlocked - In development"
 		and Model.status_source(Model.STATE_LOCKED_IN_DEVELOPMENT) == "Locked - In development", "card status sources")
+	# An earned, ready world is simply Ready: the cards know no mode state.
+	var earned_ready := Model.build_entries([_view(&"necropolis", true, true)], {&"necropolis": _ok(&"necropolis")})
+	check(bool(earned_ready[0].startable) and earned_ready[0].state == Model.STATE_READY,
+		"an earned ready world: startable, Ready to play")
+	check(not _constants_of("res://scripts/ui/menus/map_selection_model.gd").has("STATE_MODE_UNAVAILABLE"),
+		"no mode-unavailable card state exists")
 	check(Model.notice_source(Model.NOTICE_NONE).is_empty() and not Model.notice_source(Model.NOTICE_EMPTY).is_empty()
 		and not Model.notice_source(Model.NOTICE_REMEMBERED_UNAVAILABLE).is_empty(), "notice sources")
 	var ready_lines := Model.detail_lines(entries[0])
@@ -351,8 +388,15 @@ func _test_service() -> void:
 		earned_answers[StringName(view["id"])] = gp.check_run_entry(StringName(view["id"]))
 	var earned := Model.build_entries(earned_views, earned_answers)
 	var necropolis := earned[Model.index_of(earned, &"necropolis")]
-	check(bool(necropolis.available) and not bool(necropolis.startable) and necropolis.reason == RunEntryPolicy.UNREADY
-		and necropolis.state == Model.STATE_IN_DEVELOPMENT, "earned Necropolis: unlocked, in development, never startable")
+	check(bool(necropolis.available) and bool(necropolis.startable) and necropolis.reason == RunEntryPolicy.ACCEPTED
+		and necropolis.state == Model.STATE_READY, "earned shipped Necropolis: unlocked, ready, startable")
+	var session: Node = root.get_node("RunSession")
+	var saved_mode := int(session.selected_mode)
+	session.selected_mode = 2
+	var s15_answer: Dictionary = gp.check_run_entry(&"necropolis")
+	session.selected_mode = saved_mode
+	check(bool(s15_answer.get("ok", false)) and s15_answer == earned_answers[&"necropolis"],
+		"Survive 15 Min chosen on the title: the earned Necropolis gets the same accepted answer")
 	# Read-only queries: nothing written, no run started.
 	var runs_after_grant := int(gp.runs_started)
 	var saves_after_grant := int(gp.save_requests)
@@ -366,6 +410,23 @@ func _test_service() -> void:
 	check(int(gp.runs_started) == runs_after_grant and runs_after_grant == runs_before + 1, "queries start no run")
 	check(int(gp.save_requests) == saves_after_grant and saves_after_grant >= saves_before, "queries request no save")
 	check(store.writes == writes, "queries write nothing")
+	gp.end_debug_lease()
+	# An earned but UNREADY world (fixture copy of the Necropolis).
+	gp.begin_debug_lease({"store": MemoryProfileStore.new(ProfileOwner.local_owner()),
+		"catalog": UnreadyWorld.catalog_with_unready(shipped)})
+	var fixture_run: ProgressRun = gp.begin_run({"character_id": &"gunslinger", "mode": &"endless", "starting_map_id": &"desert_dunes"})
+	fixture_run.record_kill(&"gravebound_pursuer", 78)
+	fixture_run.record_scheduled_boss(78)
+	fixture_run.record_hunter_victory(78, &"gravebound_pursuer")
+	fixture_run.abandon()
+	var fixture_views: Array[Dictionary] = gp.get_starting_map_views()
+	var fixture_answers := {}
+	for view in fixture_views:
+		fixture_answers[StringName(view["id"])] = gp.check_run_entry(StringName(view["id"]))
+	var fixture_entries := Model.build_entries(fixture_views, fixture_answers)
+	var unready_entry := fixture_entries[Model.index_of(fixture_entries, &"necropolis")]
+	check(bool(unready_entry.available) and not bool(unready_entry.startable) and unready_entry.reason == RunEntryPolicy.UNREADY
+		and unready_entry.state == Model.STATE_IN_DEVELOPMENT, "fixture: earned unready world: unlocked, in development, never startable")
 	gp.end_debug_lease()
 
 

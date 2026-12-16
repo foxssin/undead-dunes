@@ -989,6 +989,9 @@ msgstr "Pustynne wydmy"
 msgid "The Sunken Cistern"
 msgstr "Zatopiona cysterna"
 
+msgid "The Necropolis"
+msgstr "Nekropolia"
+
 msgid "Desert Dunes"
 msgstr "Pustynne wydmy"
 
@@ -3055,6 +3058,9 @@ msgstr "Pokonaj Grobowego Prześladowcę na Pustynnych wydmach w trybie Bez koń
 msgid "Necropolis"
 msgstr "Nekropolia"
 
+msgid "Preparing the necropolis..."
+msgstr "Przygotowywanie nekropolii..."
+
 msgid "Unlocked - In development"
 msgstr "Odblokowane — w przygotowaniu"
 
@@ -3190,6 +3196,12 @@ msgstr "PRZETRWAJ 15 MIN + ZABIJ PRZEŚLADOWCĘ"
 msgid "Choose a weapon. Survive fifteen minutes of timed events and two Abominations, then slay the Gravebound Pursuer at 15:00."
 msgstr "Wybierz broń. Przetrwaj piętnaście minut wydarzeń i dwa Plugastwa, a potem o 15:00 zabij Grobowego Prześladowcę."
 
+msgid "SURVIVE 15 MIN + SLAY THE BOSS"
+msgstr "PRZETRWAJ 15 MIN + POKONAJ BOSSA"
+
+msgid "Choose a weapon. Survive fifteen minutes of timed events and two Abominations, then slay the final Dune Abomination at 15:00."
+msgstr "Wybierz broń. Przetrwaj piętnaście minut wydarzeń i dwa Plugastwa, a potem o 15:00 pokonaj ostatnie Plugastwo wydm."
+
 msgid "MIDBOSS FIGHT - the finale waits for it"
 msgstr "WALKA Z PODBOSSEM — finał czeka"
 
@@ -3226,8 +3238,8 @@ msgstr "Finał nie mógł się rozpocząć. Podejście zakończyło się bez zwy
 msgid "Grave Survivor"
 msgstr "Ocalały z grobu"
 
-msgid "Win a Survive 15 Min run: survive 15:00 and slay the Gravebound Pursuer."
-msgstr "Wygraj podejście w trybie Przetrwaj 15 minut: przetrwaj 15:00 i zabij Grobowego Prześladowcę."
+msgid "Win a Survive 15 Min run: survive 15:00 and slay the finale boss."
+msgstr "Wygraj podejście w trybie Przetrwaj 15 minut: przetrwaj 15:00 i pokonaj bossa finałowego."
 
 # ------------------------------------------------------ Skill Trees (2a) --
 

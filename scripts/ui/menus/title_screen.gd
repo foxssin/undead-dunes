@@ -102,7 +102,8 @@ func _ready() -> void:
 	mode_selector.add_item(LocText.mark("Survive 5 Min"), RunSession.Mode.SURVIVAL)
 	# Survive 15 Min (APPENDED mode id 2; RunModePolicy SURVIVAL_15): its own
 	# list timeline, two midboss Abominations and the Gravebound Pursuer
-	# finale at 15:00; only the genuine finale kill wins.
+	# finale at 15:00 (the regular boss on a world without the hunter); only
+	# the genuine finale kill wins.
 	mode_selector.add_item(LocText.mark("Survive 15 Min"), RunSession.Mode.SURVIVAL_15)
 	# Keep the mode labels short and leave their hover tooltips empty.
 	# The Survival rules still belong to the arena; this is presentation only.

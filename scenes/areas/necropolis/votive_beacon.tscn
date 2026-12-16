@@ -1,0 +1,109 @@
+[gd_scene format=3]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/basalt.tres" id="Basalt"]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/copper.tres" id="Copper"]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/fire.tres" id="Fire"]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/gold.tres" id="Gold"]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/slate.tres" id="Slate"]
+
+[sub_resource type="CylinderMesh" id="m1"]
+material = ExtResource("Basalt")
+top_radius = 0.7
+bottom_radius = 0.83
+height = 0.28
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="m2"]
+material = ExtResource("Copper")
+top_radius = 0.61
+bottom_radius = 0.65
+height = 0.16
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="m3"]
+material = ExtResource("Slate")
+top_radius = 0.37
+bottom_radius = 0.55
+height = 1.1
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="m4"]
+material = ExtResource("Gold")
+top_radius = 0.5
+bottom_radius = 0.425
+height = 0.11
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="m5"]
+material = ExtResource("Basalt")
+top_radius = 0.77
+bottom_radius = 0.53
+height = 0.35
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="m6"]
+material = ExtResource("Copper")
+top_radius = 0.79
+bottom_radius = 0.79
+height = 0.12
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="m7"]
+material = ExtResource("Fire")
+top_radius = 0.31
+bottom_radius = 0.56
+height = 0.24
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="m8"]
+material = ExtResource("Fire")
+top_radius = 0.02
+bottom_radius = 0.315
+height = 0.36
+radial_segments = 8
+rings = 1
+
+[node name="VotiveBeacon" type="Node3D"]
+
+[node name="Tier0" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.14, 0)
+mesh = SubResource("m1")
+
+[node name="Tier1" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.36, 0)
+mesh = SubResource("m2")
+
+[node name="Tier2" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.95, 0)
+mesh = SubResource("m3")
+
+[node name="Tier3" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.53, 0)
+mesh = SubResource("m4")
+
+[node name="Tier4" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.76, 0)
+mesh = SubResource("m5")
+
+[node name="Tier5" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.98, 0)
+mesh = SubResource("m6")
+
+[node name="Tier6" type="MeshInstance3D" parent="."]
+position = Vector3(0, 2.12, 0)
+mesh = SubResource("m7")
+
+[node name="Tier7" type="MeshInstance3D" parent="."]
+position = Vector3(0, 2.41, 0)
+mesh = SubResource("m8")

@@ -17,8 +17,9 @@ extends SceneTree
 #              the unrelated "Abomination Slain" stays a compact banner;
 #              nothing is equipped; a language switch re-renders without
 #              replaying; the hunter chest is its own BOSS REWARD summary;
-#              duplicates, RESULT and a relaunch are quiet; the Necropolis
-#              stays unstartable
+#              duplicates, RESULT and a relaunch are quiet; the world stays
+#              unstartable. This section leases an UNREADY fixture copy of
+#              the Necropolis (tests/support/unready_world_fixture.gd).
 #   restart    a second genuine hunter kill with the earned profile is quiet
 #   quiet      notifications off (default lease), a debug-fixture (tainted)
 #              run and loading an earned profile present nothing
@@ -39,6 +40,7 @@ extends SceneTree
 const DamageSource := preload("res://scripts/combat/damage_source.gd")
 const Fixture := preload("res://tests/support/reward_reveal_fixture.gd")
 const Notices := preload("res://scripts/rewards/reward_notice_model.gd")
+const UnreadyWorld := preload("res://tests/support/unready_world_fixture.gd")
 const ARENA_SCENE := "res://scenes/run/arena.tscn"
 const DEBUG_ARENA_SCENE := "res://scenes/debug/debug_arena.tscn"
 const TITLE_SCENE := "res://scenes/ui/menus/title_screen.tscn"
@@ -150,10 +152,14 @@ func _file_stamps() -> Dictionary:
 	return result
 
 
-func lease(notifications: bool) -> void:
+func lease(notifications: bool, catalog: ProgressionCatalog = null) -> void:
+	# `catalog` replaces the shipped catalog (the unready-world fixture).
 	gp.end_debug_lease()
 	store = MemoryProfileStore.new(ProfileOwner.local_owner())
-	gp.begin_debug_lease({"store": store, "notifications": notifications})
+	var options := {"store": store, "notifications": notifications}
+	if catalog != null:
+		options["catalog"] = catalog
+	gp.begin_debug_lease(options)
 
 
 func relet(notifications: bool = true) -> void:
@@ -242,7 +248,9 @@ func resolve_modals(arena: Node) -> void:
 
 func _test_genuine() -> void:
 	begin("genuine")
-	lease(true)
+	# The IN DEVELOPMENT reveal is guarded with an UNREADY fixture copy of the
+	# Necropolis (same rule, name and reason); the shipped one is ready.
+	lease(true, UnreadyWorld.catalog_with_unready(load("res://data/progression/progression_catalog.tres") as ProgressionCatalog))
 	var arena: Node = await make_arena()
 	var reveal: Object = arena.reward_reveal
 	var loadout_before: StringName = session.get_ultimate(0)

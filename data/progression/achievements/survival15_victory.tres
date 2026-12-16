@@ -6,7 +6,7 @@
 script = ExtResource("1_achievement")
 id = &"survival15_victory"
 display_name = "Grave Survivor"
-description = "Win a Survive 15 Min run: survive 15:00 and slay the Gravebound Pursuer."
+description = "Win a Survive 15 Min run: survive 15:00 and slay the finale boss."
 metric = &"survival15_victories"
 goal = 1
 platform_api_name = "ACH_GRAVE_SURVIVOR"

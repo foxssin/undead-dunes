@@ -150,6 +150,23 @@ extends Node3D
 # No other script compares mode ids. Endless keeps every event and composes
 # no TimedEventController.
 #
+# STARTING WORLDS (docs/ARCHITECTURE.md "Necropolis")
+# arena.tscn lists the Desert Dunes and the Necropolis in served_worlds. At
+# run entry (_enter_tree) an arena whose `map` was never assigned takes the
+# VALIDATED session world from that list (STARTING WORLD ROUTING); an
+# assigned `map` pins the arena and a different selection is refused
+# (world_not_served). The world's MapDefinition then decides, as plain data:
+#   home_area       the AreaController's home (the Necropolis area: bounded,
+#                   no portal target, so no quicksand/Cistern travel; no
+#                   oasis); the player starts at its arrival point
+#   insight_sites   false: no Insight station, quest line, chest offer,
+#                   Insight card or optional summon
+#   spawn/music     its own spawn stages and music cue
+# Encounters stay bound by their own area_id / map_id (the Abandoned
+# Caravan and the Endless Runner ring are surface-only), and the hunter
+# only arms on BossEventRules.hunter_map_id (the Desert Dunes). Every world
+# hosts Endless, Survive 5 Min and Survive 15 Min.
+#
 # SURVIVE 15 MIN (RunModePolicy MODE_SURVIVAL_15)
 # The SAME owners, configured by explicit policy flags: is_survival is the
 # policy's timed_victory (timer AND finale), survival_duration becomes 900,
@@ -160,9 +177,14 @@ extends Node3D
 # timeline's live guardian cohort is handed to BossDirector.set_start_hold.
 # Midboss kills reserve their chest (1 level + earned Cure, no Insight); the
 # finale kill runs _on_finale_hunter_defeated (secure -> ONE finale chest ->
-# the verified hunter fact, i.e. the existing Necropolis path). A finale that
-# can never begin ends the run visibly WITHOUT a victory
-# (FINALE_UNAVAILABLE_CAUSE). The progress mode is &"survival15".
+# the verified hunter fact, i.e. the existing Necropolis path). On a world
+# without the hunter (the Necropolis) apply_regular_finale fills the SAME
+# finale slot with the regular boss (BossDirector REGULAR FINALE): its kill
+# is an ordinary scheduled-boss kill through the generic secured-finale path
+# (secure -> ONE timed_finale chest), never a hunter chest, fact or text, and
+# the HUD objective is REGULAR_FINALE_OBJECTIVE. A finale that can never
+# begin ends the run visibly WITHOUT a victory (FINALE_UNAVAILABLE_CAUSE).
+# The progress mode is &"survival15".
 #
 # SURVIVAL VICTORY
 # Victory needs BOTH elapsed_time >= survival_duration AND the scheduled
@@ -314,6 +336,9 @@ const SCHEDULED_BOSS_CHEST_LEVELS := 1
 # SURVIVE 15 MIN: the result cause of the technical end when the finale can
 # never begin (no victory, nothing invented).
 const FINALE_UNAVAILABLE_CAUSE := &"finale_unavailable"
+# SURVIVE 15 MIN on a world without the hunter: the HUD objective of the
+# regular finale (BossDirector REGULAR FINALE) instead of the Pursuer's.
+const REGULAR_FINALE_OBJECTIVE := "SURVIVE 15 MIN + SLAY THE BOSS"
 # Player health: the result cause of a run lost because the player's HEALTH reached
 # zero. &"infection" (the countdown ran out) and &"hit" (a further infecting
 # hit's penalty emptied the countdown) keep their legacy meaning and texts.
@@ -322,9 +347,21 @@ const DEFEAT_HEALTH_CAUSE := &"health"
 # Survival requires at least this many active gameplay seconds AND the finale
 # boss defeated. The menu advertises five minutes, so keep 300 for builds.
 @export var survival_duration: float = 300.0
-# The home area's fallback map (spawn stages, music). Other areas use their
-# AreaDefinition.map, registered with the AreaController.
-@export var map: MapDefinition = preload("res://data/maps/desert_dunes.tres")
+# The starting world's map (spawn stages, music; the fallback map of every
+# area without its own AreaDefinition.map). STARTING WORLD ROUTING: an arena
+# whose `map` was never assigned (arena.tscn stores no value) serves the
+# validated session world when it is listed in `served_worlds`; ASSIGNING
+# `map` (an inherited arena scene storing its own value, or a caller before
+# the arena enters the tree) pins this arena to that world, and run entry
+# refuses any other selection as world_not_served. See _enter_tree.
+@export var map: MapDefinition = preload("res://data/maps/desert_dunes.tres"):
+	set(value):
+		map = value
+		if not _routing_map:
+			map_pinned = true
+# The starting worlds this arena scene can host (arena.tscn: Desert Dunes and
+# Necropolis). Each world brings its own home area (MapDefinition.home_area).
+@export var served_worlds: Array[MapDefinition] = []
 # Infection, cure and XP tuning; a sanitized copy goes into this run's
 # RunState. The shared file is never modified.
 @export var run_rules: RunRules = preload("res://data/run/standard_run_rules.tres")
@@ -498,6 +535,19 @@ var entry_refused := false
 var entry_refusal: StringName = &""
 # The guaranteed hunter's run-level reward/fact owner (Endless map 1).
 var hunter_boss: HunterBossController
+# STARTING WORLD ROUTING (see `map`): true once `map` was assigned from
+# outside the routing step; _routing_map marks the routing step's own write.
+var map_pinned := false
+var _routing_map := false
+# The starting world's own home area (sanitized MapDefinition.home_area, or
+# null for the arena's default home, the Desert surface).
+var home_area: AreaDefinition
+# False when the starting world has no Insight stations (MapDefinition
+# insight_sites): no site, quest line, chest offer, summon or Insight card.
+var world_insight := true
+# The HUD objective source text (RunModePolicy.hud_objective, or
+# REGULAR_FINALE_OBJECTIVE when the regular boss is the Survive 15 Min finale).
+var hud_objective := ""
 
 
 func _enter_tree() -> void:
@@ -505,21 +555,31 @@ func _enter_tree() -> void:
 	if _start_gate_done:
 		return
 	_start_gate_done = true
-	# RUN ENTRY GATE (Necropolis / content readiness): the session's selected
+	# RUN ENTRY GATE (content readiness, lock): the session's selected
 	# starting world must be a registered, AVAILABLE and CONTENT-READY world
 	# that THIS arena actually serves. A forged or stale selection (an unready
-	# Necropolis, earned or not) is REFUSED: nothing of the run is composed and
+	# world, earned or not) is REFUSED: nothing of the run is composed and
 	# the arena returns to the title. It is never silently replaced by Desert
 	# Dunes or launched as an empty map. Only a debug fixture may bypass a lock
 	# (never readiness), which taints that run as before. The arena's own
 	# `map` export keeps its shipped lock fallback (resolve_run_start: the
 	# first available READY world); the world it finally serves must then BE
 	# the validated selection, otherwise the entry is refused (MISMATCH).
+	# Every starting world hosts every run mode.
 	var bypass_allowed := debug_fixture and OS.is_debug_build()
 	var entry: Dictionary = GameProgress.check_run_entry(RunSession.selected_map_id, &"", bypass_allowed)
 	if not bool(entry.get("ok", false)):
 		_mark_entry_refused(StringName(entry.get("reason", &"refused")))
 		return
+	# STARTING WORLD ROUTING: an unpinned arena serves the validated selection
+	# when it lists it in served_worlds. A pinned arena (or a selection it does
+	# not list) keeps its own `map`, so the served check below refuses it.
+	if not map_pinned:
+		var routed := served_world(RunSession.selected_map_id)
+		if routed != null:
+			_routing_map = true
+			map = routed
+			_routing_map = false
 	var start: Dictionary = GameProgress.resolve_run_start(RunSession.selected_character,
 		map.id if map != null else &"", bypass_allowed)
 	RunSession.selected_character = int(start.character_index)
@@ -537,6 +597,14 @@ func _enter_tree() -> void:
 		_mark_entry_refused(StringName(served.get("reason", RUN_ENTRY_POLICY.MISMATCH)))
 
 
+func served_world(map_id: StringName) -> MapDefinition:
+	# The listed starting world with this id, or null (see served_worlds).
+	for world in served_worlds:
+		if world != null and world.id == map_id:
+			return world
+	return null
+
+
 func _mark_entry_refused(reason: StringName) -> void:
 	entry_refused = true
 	entry_refusal = reason
@@ -549,11 +617,19 @@ func _ready() -> void:
 		return
 	if debug_fixture and OS.is_debug_build():
 		debug_hooks = load(DEBUG_HOOKS_SCRIPT).new(self)
+	# STARTING WORLD HOME: a world with its own home area (the Necropolis)
+	# begins at that area's arrival point, BEFORE any controller reads the
+	# player position. The Desert keeps the scene's start (0, 0.05, 0).
+	home_area = map.home_area.sanitized() if map != null and map.home_area != null else null
+	world_insight = map == null or map.insight_sites
+	if home_area != null and home_area.has_arrival_point:
+		player.global_position = home_area.arrival_point + Vector3.UP * AreaController.ARRIVAL_HEIGHT
 	flow = RunFlow.new(_on_flow_entered)
 	# Player._ready() already applied the persistent character choice. Run
 	# statistics, ranks and models are local and reset by a scene reload.
 	run_state = RunState.new(run_rules)
 	mode_policy = RunModePolicy.for_mode(RunSession.selected_mode)
+	hud_objective = mode_policy.hud_objective
 	# The Arena's survival flag means "a timed victory" (timer AND finale):
 	# Survive 5 Min and Survive 15 Min. Everything mode-specific below reads
 	# explicit policy flags (see RUN MODE POLICY / SURVIVE 15 MIN).
@@ -587,8 +663,12 @@ func _ready() -> void:
 	run_state.insight.bind_permanent_rank(meta_build.insight_rank())
 	_begin_progress_run()
 	player.upgrades.allow_disabled_upgrades = debug_hooks != null
-	# Mode-excluded cards (Timed Survival: Insight) BEFORE any offer exists.
-	player.upgrades.set_excluded_stats(mode_policy.excluded_upgrade_stats)
+	# Mode-excluded cards (Timed Survival: Insight) BEFORE any offer exists. A
+	# world without Insight stations excludes the Insight card as well.
+	var excluded_stats := PackedStringArray(mode_policy.excluded_upgrade_stats)
+	if not world_insight and not excluded_stats.has(RunModePolicy.INSIGHT_STAT):
+		excluded_stats.append(RunModePolicy.INSIGHT_STAT)
+	player.upgrades.set_excluded_stats(excluded_stats)
 	player.upgrades.bind_mutations(run_state.mutations)
 	# PASSIVES: only the frozen, valid loadout gets its card into the pool.
 	player.upgrades.bind_passives(meta_build.equipped_passives())
@@ -600,8 +680,8 @@ func _ready() -> void:
 	_compose_controllers()
 	run_state.mutations.modifiers_changed.connect(_sync_mutation_shard_bonus)
 	oasis.set_events_enabled(mode_policy.optional_events)
-	discovery.events_enabled = mode_policy.optional_events
-	reward_chests.insight_offers_enabled = mode_policy.optional_events
+	discovery.events_enabled = mode_policy.optional_events and world_insight
+	reward_chests.insight_offers_enabled = mode_policy.optional_events and world_insight
 	pause_menu.toggle_requested.connect(toggle_pause)
 	pause_menu.restart_requested.connect(leave_paused_run.bind(true))
 	pause_menu.title_requested.connect(leave_paused_run.bind(false))
@@ -610,8 +690,9 @@ func _ready() -> void:
 	spawn_points.update_positions(camera, player.global_position.y)
 
 	# The home area is loaded synchronously, so its floor exists before the
-	# first physics step. It uses this arena's `map` export as fallback.
-	areas.configure(player, map, area_seed)
+	# first physics step. It uses this arena's `map` export as fallback; a
+	# starting world with its own home area (the Necropolis) begins there.
+	areas.configure(player, map, area_seed, home_area)
 	areas.set_travel_enabled(mode_policy.optional_events)
 	# The director announces every enemy before it enters the tree.
 	director.enemy_spawned.connect(_on_enemy_spawned)
@@ -624,7 +705,8 @@ func _ready() -> void:
 	var map_cue: StringName = areas.get_music_cue()
 	bosses.configure(player, camera, director, hazards, map_cue, is_survival,
 		maxf(0.1, survival_duration), boss_seed)
-	bosses.apply_mode_policy(mode_policy.scheduled_boss_events, mode_policy.optional_events,
+	# The optional summon is reached only through an Insight station.
+	bosses.apply_mode_policy(mode_policy.scheduled_boss_events, mode_policy.optional_events and world_insight,
 		mode_policy.finale_lead_seconds)
 	# SURVIVE 15 MIN: the midboss plan BEFORE the hunter is armed as finale.
 	if not mode_policy.midboss_times.is_empty():
@@ -632,8 +714,12 @@ func _ready() -> void:
 			mode_policy.finale_relief_seconds, mode_policy.midboss_max_attempts)
 		bosses.plan_midboss_skipped.connect(_on_midboss_skipped)
 	# The guaranteed hunter (Endless, the map named by BossEventRules; the
-	# Survive 15 Min finale on the same map).
-	bosses.apply_hunter_policy(mode_policy.hunter_event, map.id if map != null else &"")
+	# Survive 15 Min finale on the same map). Every other world's Survive 15
+	# Min finale is the regular boss in the SAME finale slot (REGULAR FINALE).
+	var map_id: StringName = map.id if map != null else &""
+	if not bosses.apply_hunter_policy(mode_policy.hunter_event, map_id) and mode_policy.hunter_finale \
+			and bosses.apply_regular_finale(map_id):
+		hud_objective = REGULAR_FINALE_OBJECTIVE
 	_apply_area_context(false)
 	_bind_encounters()
 	refresh_hud()
@@ -2235,8 +2321,9 @@ func get_result_details() -> Dictionary:
 		"hunter_defeated": hunter_boss.victories > 0,
 		# Timed Survival: the finale kill secured the victory (SECURED FINALE).
 		"victory_secured": victory_secured,
-		# Survive 15 Min: the finale was the Gravebound Pursuer.
-		"finale_hunter": mode_policy.hunter_finale,
+		# Survive 15 Min: the finale was the Gravebound Pursuer (never the
+		# regular finale boss of a world without the hunter).
+		"finale_hunter": mode_policy.hunter_finale and not bool(bosses.is_finale_substitute()),
 		# PERMANENT ECONOMY: what GameProgress actually credited for this run
 		# (its receipt; zero for a tainted run) and the resulting totals.
 		"economy": get_economy_result(),
@@ -2318,7 +2405,7 @@ func refresh_hud() -> void:
 	# The HUD owns label paths and formatting; the run and its controllers
 	# hand over plain data.
 	hud.update_run(is_survival, elapsed_time, kill_count, difficulty_level, maxf(0.1, survival_duration),
-		mode_policy.scheduled_boss_events, mode_policy.hud_objective)
+		mode_policy.scheduled_boss_events, hud_objective)
 	hud.update_level(run_state.level, run_state.xp, run_state.xp_to_next_level())
 	var build: Dictionary = player.upgrades.get_build_status()
 	hud.update_build(int(build.selected), int(build.max), bool(build.complete))
@@ -2436,8 +2523,11 @@ func _apply_area_context(retarget_map: bool) -> void:
 	# schedule, the oasis field its model.
 	if retarget_map:
 		director.set_map(areas.get_map())
-	director.set_area_bounds(areas.get_bounds(), TravelController.AREA_SPAWN_MIN_PLAYER_DISTANCE)
-	bosses.set_area_context(areas.get_music_cue(), areas.get_bounds(), areas.get_current_id())
+	# Solid scenery inside a bounded area's walls (the Necropolis islands,
+	# graves, steles, gate beacons): arrivals and boss points avoid it.
+	var blocked := areas.get_blocked_zones()
+	director.set_area_bounds(areas.get_bounds(), TravelController.AREA_SPAWN_MIN_PLAYER_DISTANCE, blocked)
+	bosses.set_area_context(areas.get_music_cue(), areas.get_bounds(), areas.get_current_id(), blocked)
 	oasis.set_area_presence(areas.is_oasis_allowed())
 	discovery.set_area_context(areas.get_current_id(), areas.get_bounds())
 	reward_chests.set_area_context(areas.get_current_id(), areas.get_bounds())

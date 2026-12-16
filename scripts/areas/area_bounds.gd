@@ -17,6 +17,15 @@ extends RefCounted
 # "pull it inside", "find a point on a ring around X that is inside"). One
 # implementation keeps them consistent and testable without nodes.
 #
+# BLOCKED FOOTPRINTS
+# A bounded area may also contain SOLID scenery inside its walls (the
+# Necropolis burial islands, graves, steles and gate beacons). Their world X/Z
+# footprints are plain Rect2 values in the same convention (`blocked`,
+# reported by the area visual, see AreaController.get_blocked_zones). The
+# ring searches below accept that optional list and skip points inside a
+# footprint grown by the same margin; an empty list (every older area and the
+# endless desert) keeps every answer exactly as before.
+#
 # BOUNDED LOOPS
 # Every search below has a fixed number of samples (no "retry until valid"
 # loop), so a degenerate rect or an extreme viewport can never hang a frame.
@@ -61,32 +70,58 @@ static func clamp_point(rect: Rect2, point: Vector3, margin: float = 0.0) -> Vec
 	return Vector3(x, point.y if is_finite(point.y) else 0.0, z)
 
 
-static func ring_point(rect: Rect2, center: Vector3, radius: float, margin: float, start_angle: float) -> Variant:
+static func is_clear(blocked: Array, point: Vector3, margin: float = 0.0) -> bool:
+	# False when the X/Z point lies inside any blocked footprint grown by
+	# `margin` (inclusive). An empty list blocks nothing.
+	if not point.is_finite():
+		return false
+	var safe_margin := maxf(0.0, margin)
+	for item: Variant in blocked:
+		if not (item is Rect2):
+			continue
+		var zone := (item as Rect2).abs().grow(safe_margin)
+		if point.x >= zone.position.x and point.x <= zone.end.x \
+				and point.z >= zone.position.y and point.z <= zone.end.y:
+			return false
+	return true
+
+
+static func is_placeable(rect: Rect2, blocked: Array, point: Vector3, margin: float = 0.0) -> bool:
+	# Inside the (shrunk) rect AND clear of every blocked footprint.
+	return contains(rect, point, margin) and is_clear(blocked, point, margin)
+
+
+static func ring_point(rect: Rect2, center: Vector3, radius: float, margin: float, start_angle: float,
+		blocked: Array = []) -> Variant:
 	# The first of RING_SAMPLES evenly spaced points on a circle of `radius`
 	# around `center` (starting at start_angle, radians) that lies inside the
-	# shrunk rect. Returns a Vector3 at center's height, or null if none.
+	# shrunk rect and outside every blocked footprint (grown by margin).
+	# Returns a Vector3 at center's height, or null if none.
 	# Deterministic and bounded: exactly RING_SAMPLES checks.
 	for index in range(RING_SAMPLES):
 		var angle := start_angle + TAU * float(index) / float(RING_SAMPLES)
 		var candidate := Vector3(center.x + cos(angle) * radius, center.y, center.z + sin(angle) * radius)
-		if contains(rect, candidate, margin):
+		if contains(rect, candidate, margin) and is_clear(blocked, candidate, margin):
 			return candidate
 	return null
 
 
-static func best_ring_point(rect: Rect2, center: Vector3, radius: float, margin: float, start_angle: float) -> Vector3:
+static func best_ring_point(rect: Rect2, center: Vector3, radius: float, margin: float, start_angle: float,
+		blocked: Array = []) -> Vector3:
 	# Like ring_point() but never fails: it tries the full radius, then 75%
 	# and 50% of it, and finally falls back to the inside point FARTHEST from
 	# `center` among the four shrunk corners and the centre (always inside).
 	# Used for boss warnings/emergence and the arrival safety fallback.
 	for scale in [1.0, 0.75, 0.5]:
-		var found: Variant = ring_point(rect, center, radius * float(scale), margin, start_angle)
+		var found: Variant = ring_point(rect, center, radius * float(scale), margin, start_angle, blocked)
 		if found is Vector3:
 			return found
-	return farthest_inside_point(rect, center, margin)
+	return farthest_inside_point(rect, center, margin, blocked)
 
 
-static func farthest_inside_point(rect: Rect2, from: Vector3, margin: float) -> Vector3:
+static func farthest_inside_point(rect: Rect2, from: Vector3, margin: float, blocked: Array = []) -> Vector3:
+	# The farthest of the four shrunk corners and the centre. Candidates clear
+	# of every blocked footprint win; if none is clear, the plain farthest one.
 	if not is_bounded(rect):
 		return from
 	var inner := inner_rect(rect, margin)
@@ -96,12 +131,15 @@ static func farthest_inside_point(rect: Rect2, from: Vector3, margin: float) -> 
 	]
 	var best := Vector3(inner.get_center().x, from.y, inner.get_center().y)
 	var best_distance := -1.0
+	var best_clear := false
 	for corner in candidates:
 		var point := Vector3((corner as Vector2).x, from.y, (corner as Vector2).y)
 		var distance := Vector2(point.x - from.x, point.z - from.z).length_squared()
-		if distance > best_distance:
+		var clear := is_clear(blocked, point, margin)
+		if (clear and not best_clear) or (clear == best_clear and distance > best_distance):
 			best_distance = distance
 			best = point
+			best_clear = clear
 	return best
 
 

@@ -16,25 +16,43 @@ extends Resource
 #
 # STABLE ID (meta progression)
 # `id` names this spawn-rule/music resource for unlock rules and run facts
-# (&"desert_dunes", &"sunken_cistern"). It is NOT an AreaDefinition.id
-# (&"surface", &"cistern" name the areas of a live run) and it does not make
-# a map selectable. Only maps listed in ProgressionCatalog.starting_maps are
-# starting worlds; today that is the Desert Dunes, the Arena's home map.
+# (&"desert_dunes", &"necropolis", &"sunken_cistern"). It is NOT an
+# AreaDefinition.id (&"surface", &"cistern", &"necropolis" name the areas of
+# a live run) and it does not make a map selectable. Only maps listed in
+# ProgressionCatalog.starting_maps are starting worlds: the Desert Dunes and
+# the Necropolis.
 #
-# CONTENT READINESS (future worlds, docs/ARCHITECTURE.md "Gravebound Pursuer")
+# CONTENT READINESS (docs/ARCHITECTURE.md "Gravebound Pursuer")
 # `content_ready` separates "this world exists and can be PLAYED" from "the
-# player EARNED it" (UnlockDefinition). A registered future world (the
-# Necropolis) keeps content_ready = false: it may be unlocked and listed
+# player EARNED it" (UnlockDefinition). A registered world whose content does
+# not exist yet keeps content_ready = false: it may be unlocked and listed
 # ("Unlocked - In development"), but RunEntryPolicy refuses to start it and
-# no fallback ever silently replaces it. Every shipped playable map keeps the
-# default true. `locked_hint` is the English source sentence shown while it
-# is still locked (selection status, translated at display).
+# no fallback ever silently replaces it. Every shipped starting world is
+# content-ready today. `locked_hint` is the English source sentence shown
+# while it is still locked (selection status, translated at display).
+#
+# STARTING WORLD ROUTING (docs/ARCHITECTURE.md "Necropolis")
+# `home_area` is the AreaDefinition a run of this world BEGINS in. Null keeps
+# the Arena's own home area (the Desert surface with its quicksand portal).
+# The home area must not reference this map back (Godot resources cannot load
+# cycles): an area with an empty `map` uses the run's starting map.
+# Every starting world hosts every run mode; a world without the hunter gets
+# the regular boss as its Survive 15 Min finale (BossDirector REGULAR
+# FINALE). `insight_sites` false: the world has no Insight
+# stations or Insight quest, so the run never builds, hints or offers them.
+# `loading_message` is the English source line of the run-entry loading
+# screen (empty = the default "Preparing the dunes...").
 # ---------------------------------------------------------------------------
 
 @export var id: StringName = &""
 @export var display_name: String = "Map"
 @export var content_ready: bool = true
 @export var locked_hint: String = ""
+@export_group("Starting world")
+@export var home_area: AreaDefinition
+@export var insight_sites: bool = true
+@export var loading_message: String = ""
+@export_group("")
 # Stages may be listed in any order; the latest start_time <= elapsed wins.
 # The stages are read by the points-budget SpawnDirector
 # (scripts/director/spawn_budget.gd): a stage UNLOCKS variants and gives

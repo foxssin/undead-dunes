@@ -12,10 +12,9 @@ extends Resource
 #   unlocks         UnlockDefinition resources (default availability of the
 #                   shipped content plus any future locks)
 #   starting_maps   MapDefinition resources of the STARTING WORLDS a run can
-#                   begin in: the Desert Dunes (the Arena's home map, ready)
-#                   and the Necropolis (a registered FUTURE world:
-#                   content_ready = false, unlocked by "The Hunter Becomes the
-#                   Hunted", never startable until its content exists). The
+#                   begin in: the Desert Dunes (available by default) and the
+#                   Necropolis (content-ready, unlocked by "The Hunter Becomes
+#                   the Hunted"; Endless and Survive 5 Min only). The
 #                   Sunken Cistern map belongs to an area reached during a run
 #                   and is deliberately NOT listed. The first available AND
 #                   ready entry is the fallback when a starting world is locked.

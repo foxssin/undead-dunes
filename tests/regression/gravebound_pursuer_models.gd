@@ -23,7 +23,8 @@ extends SceneTree
 #   shapes        HazardShape SECTOR/LANE/ARC containment, margins, wall
 #                 clipping (points AND mesh vertices), bounded meshes
 #   ring_gaps     the burial-ring gap math: >= 3 m chord at the inner edge
-#   entry_policy  RunEntryPolicy: ready/locked/unready/forged/mismatch
+#   entry_policy  RunEntryPolicy: ready/locked/unready (an unready fixture
+#                 copy of the Necropolis)/forged/mismatch
 #   facts         ProgressRun: the hunter milestone only through
 #                 record_hunter_victory with an accepted boss token, once
 #   catalog       the shipped catalog validates; readiness validation
@@ -36,6 +37,7 @@ extends SceneTree
 # ---------------------------------------------------------------------------
 
 const RunEntryPolicy := preload("res://scripts/progression/unlocks/run_entry_policy.gd")
+const UnreadyWorld := preload("res://tests/support/unready_world_fixture.gd")
 const CATALOG_PATH := "res://data/progression/progression_catalog.tres"
 const TUNING_PATH := "res://data/bosses/gravebound_pursuer_tuning.tres"
 const SECTION_MINIMUMS := {
@@ -454,7 +456,7 @@ func _test_entry_policy() -> void:
 	check(bool(RunEntryPolicy.check(catalog, fresh, &"desert_dunes").ok), "the Desert Dunes starts")
 	check(bool(RunEntryPolicy.check(catalog, fresh, &"desert_dunes", &"desert_dunes").ok), "and matches its arena")
 	var locked := RunEntryPolicy.check(catalog, fresh, &"necropolis")
-	check(not bool(locked.ok) and locked.reason == RunEntryPolicy.UNREADY, "a locked Necropolis is refused (unready first)")
+	check(not bool(locked.ok) and locked.reason == RunEntryPolicy.LOCKED, "a locked (ready) Necropolis is refused as locked")
 	var earned := ProfileData.create(local)
 	ProgressMetrics.apply_milestone(earned, ProgressMetrics.MILESTONE_HUNTER, &"gravebound_pursuer")
 	var grants := ProgressionRules.evaluate(earned, catalog)
@@ -462,10 +464,18 @@ func _test_entry_policy() -> void:
 		"the hunter milestone earns the achievement and the Necropolis unlock together")
 	check(UnlockPolicy.is_available(catalog, earned, UnlockDefinition.TargetKind.STARTING_MAP, &"necropolis"),
 		"earned: the Necropolis is AVAILABLE")
-	var unready := RunEntryPolicy.check(catalog, earned, &"necropolis")
-	check(not bool(unready.ok) and unready.reason == RunEntryPolicy.UNREADY, "earned but in development: still refused")
-	check(not bool(RunEntryPolicy.check(catalog, earned, &"necropolis", &"necropolis", true).ok), "no debug bypass for readiness")
-	check(not RunEntryPolicy.is_ready(catalog, &"necropolis") and RunEntryPolicy.is_ready(catalog, &"desert_dunes"), "readiness")
+	check(bool(RunEntryPolicy.check(catalog, earned, &"necropolis").ok), "earned: the ready Necropolis starts")
+	check(RunEntryPolicy.is_ready(catalog, &"necropolis") and RunEntryPolicy.is_ready(catalog, &"desert_dunes"), "readiness")
+	# Readiness refusals with a genuinely UNREADY fixture world (same rule).
+	var unready_catalog := UnreadyWorld.catalog_with_unready(catalog)
+	var locked_unready := RunEntryPolicy.check(unready_catalog, fresh, &"necropolis")
+	check(not bool(locked_unready.ok) and locked_unready.reason == RunEntryPolicy.UNREADY,
+		"fixture: a locked unready world is refused (unready first)")
+	var unready := RunEntryPolicy.check(unready_catalog, earned, &"necropolis")
+	check(not bool(unready.ok) and unready.reason == RunEntryPolicy.UNREADY, "fixture: earned but in development: still refused")
+	check(not bool(RunEntryPolicy.check(unready_catalog, earned, &"necropolis", &"necropolis", true).ok),
+		"fixture: no debug bypass for readiness")
+	check(not RunEntryPolicy.is_ready(unready_catalog, &"necropolis"), "fixture: unready")
 	check(RunEntryPolicy.check(catalog, fresh, &"sunken_cistern").reason == RunEntryPolicy.UNKNOWN, "an area map is no world")
 	check(RunEntryPolicy.check(catalog, fresh, &"").reason == RunEntryPolicy.NO_SELECTION, "empty selection refused")
 	check(RunEntryPolicy.check(catalog, fresh, &"Bad Id!").reason == RunEntryPolicy.NO_SELECTION, "forged id refused")
@@ -559,12 +569,14 @@ func _test_catalog() -> void:
 	var broken := ProgressionCatalog.new()
 	broken.achievements = catalog.achievements.duplicate()
 	broken.unlocks = [catalog.find_unlock(UnlockDefinition.TargetKind.STARTING_MAP, &"desert_dunes")]
-	var future := (load("res://data/maps/necropolis.tres") as MapDefinition)
+	var shipped_necropolis := load("res://data/maps/necropolis.tres") as MapDefinition
+	var future := UnreadyWorld.unready_copy(shipped_necropolis)
 	broken.starting_maps = [future]
 	var found := false
 	for problem in broken.validate():
 		if problem.contains("content is not ready") or problem.contains("READY starting map"):
 			found = true
-	check(found, "a catalog whose default world is unready is invalid")
-	check(not future.content_ready and future.spawn_stages.is_empty(), "the Necropolis has no gameplay content")
+	check(found, "a catalog whose default world is unready (fixture) is invalid")
+	check(shipped_necropolis.content_ready and not shipped_necropolis.spawn_stages.is_empty()
+		and shipped_necropolis.home_area != null, "the shipped Necropolis has gameplay content and its own home area")
 	check(catalog.get_starting_map(&"desert_dunes").content_ready, "the Desert Dunes stays ready")

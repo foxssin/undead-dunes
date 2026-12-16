@@ -103,6 +103,8 @@ var _loadout_return_focus: Control
 # GameProgress.check_run_entry (refused, never substituted) and the Arena
 # checks it again at run entry against the world it actually serves.
 const RunEntryPolicy := preload("res://scripts/progression/unlocks/run_entry_policy.gd")
+# The world whose Survive 15 Min finale is the hunter (BossEventRules).
+const BOSS_RULES := preload("res://data/run/standard_boss_rules.tres")
 var world_label: Label
 var world_summary: Label
 var world_refusal: StringName = &""
@@ -201,6 +203,10 @@ func _ready() -> void:
 		instructions.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		if RunSession.selected_mode == RunSession.Mode.SURVIVAL:
 			instructions.text = LocText.mark("Choose a weapon. Survive the timed events, then slay the Dune Abomination that rises at 5:00.")
+		elif RunSession.selected_mode == RunSession.Mode.SURVIVAL_15 and RunSession.selected_map_id != BOSS_RULES.hunter_map_id:
+			# A world without the hunter: its regular boss is the finale
+			# (BossDirector REGULAR FINALE).
+			instructions.text = LocText.mark("Choose a weapon. Survive fifteen minutes of timed events and two Abominations, then slay the final Dune Abomination at 15:00.")
 		elif RunSession.selected_mode == RunSession.Mode.SURVIVAL_15:
 			instructions.text = LocText.mark("Choose a weapon. Survive fifteen minutes of timed events and two Abominations, then slay the Gravebound Pursuer at 15:00.")
 		else:
