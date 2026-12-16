@@ -369,8 +369,11 @@ func _test_interrupted_writes() -> void:
 
 func _result(mode: StringName, character: StringName, victory: bool, requirement: bool, seconds: float = 120.0,
 		kills: int = 50, bosses: int = 0) -> Dictionary:
+	# A scheduled boss of these Desert facts is a genuine Dune Abomination kill
+	# (ProgressMetrics.DUNE_BOSSES_DEFEATED feeds Abomination Slayer).
+	var by_enemy := {"dune_abomination": bosses} if bosses > 0 else {}
 	return {"character_id": character, "mode": mode, "victory": victory, "survival_requirement_met": requirement,
-		"elapsed": seconds, "kills": kills, "bosses_defeated": bosses}
+		"elapsed": seconds, "kills": kills, "bosses_defeated": bosses, "kills_by_enemy": by_enemy}
 
 
 func _test_metrics() -> void:
@@ -707,6 +710,9 @@ func _test_service() -> void:
 	check(gp.get_active_run() == active_record and active_record.is_active(), "begin_run creates the active record")
 	check(active_record.record_milestone(ProgressMetrics.MILESTONE_CISTERN_TRIAL), "a milestone commits immediately")
 	check(gp.is_achievement_earned(&"cistern_trial_cleared"), "the milestone achievement is earned before the active_record ends")
+	# Abomination Slayer needs a genuine identity: the result's boss total alone
+	# never names the Dune Abomination, so one real tokened kill is recorded.
+	check(active_record.record_kill(&"dune_abomination", 424242), "a genuine Dune Abomination kill is recorded")
 	check(active_record.finish({"victory": true, "survival_requirement_met": true, "elapsed": 300.0, "kills": 120, "bosses_defeated": 1}),
 		"the result commits once")
 	check(int(store.writes) == 0 and gp.dirty, "nothing is written inside the same frame")

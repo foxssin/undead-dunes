@@ -51,6 +51,11 @@ const RIM_WIDTH := 0.14
 # definition copy after HazardDefinition.sanitized() (whose 0.5 s floor suits
 # puddles). Bounded here so no caller can make an instant or a lasting band.
 # Every older producer leaves it at -1, so their pieces are unchanged.
+# SIGHT CHECK (Gravekeeper shovel fan; opt-in, default false = no ray): the
+# piece only hurts a player that ONE world ray from the anchor can reach
+# (InfectiousPuddle.contact_sight_clear), so a fan never strikes through a
+# wall or solid prop inside its drawn area. The drawn area stays a superset of
+# the hurt area (never an unmarked hit); contains_xz() is unchanged.
 const HARD_MIN_ACTIVE_OVERRIDE := 0.2
 const HARD_MAX_ACTIVE_OVERRIDE := 1.5
 
@@ -72,6 +77,8 @@ var clip := Rect2()
 var extra_warning: float = 0.0
 # See ACTIVE OVERRIDE; <= 0 (or NaN) = use the definition's active_seconds.
 var active_override: float = -1.0
+# See SIGHT CHECK.
+var sight_check := false
 
 
 static func sector(apex: Vector2, facing_angle: float, reach: float, arc_degrees: float) -> HazardShape:
@@ -125,6 +132,7 @@ func sanitized() -> HazardShape:
 	copy.active_override = -1.0
 	if is_finite(active_override) and active_override > 0.0:
 		copy.active_override = clampf(active_override, HARD_MIN_ACTIVE_OVERRIDE, HARD_MAX_ACTIVE_OVERRIDE)
+	copy.sight_check = sight_check == true
 	return copy
 
 
@@ -301,7 +309,7 @@ func snapshot() -> Dictionary:
 	return {"kind": Kind.keys()[kind], "style": Style.keys()[style], "anchor": anchor, "facing": facing,
 		"radius": radius, "half_angle_degrees": rad_to_deg(half_angle), "length": length, "half_width": half_width,
 		"inner_radius": inner_radius, "outer_radius": outer_radius, "start_angle": start_angle, "sweep": sweep,
-		"clip": clip, "extra_warning": extra_warning, "active_override": active_override}
+		"clip": clip, "extra_warning": extra_warning, "active_override": active_override, "sight_check": sight_check}
 
 
 # --------------------------------------------------------------- internals --

@@ -1555,6 +1555,158 @@ const SFX := {
 			{"wave": "triangle", "note": 38, "at": 1.1, "len": 1.4, "vol": 0.5, "decay": 1.2, "release": 0.6},
 		],
 	},
+	# ---------------- The Necropolis regular boss: the Gravekeeper ----------
+	# Same mixing rules and SHARED boss groups as every boss above (one cue per
+	# event, bounded voices). Timbre, distinct from the Pursuer's dragged iron
+	# and the Abomination's roars: a chipped gold chime (bright pulse bell with
+	# a detuned partner), the dry iron SPADE (short scraped noise and a ringing
+	# blade), grave earth (low filtered noise) and whispering turquoise souls
+	# (high vibrato noise and thin rising glides). All original, generated in
+	# code; the music is the existing &"gravekeeper" boss loop.
+	&"gravekeeper_warning": {
+		# Arrival: three chipped gold chimes falling (E5 C5 A4) over a low earth
+		# rumble, a spade scraping the ground and a soul whisper swelling.
+		"volume_db": -9.0, "group": &"boss_alert", "max_voices": 1, "min_interval": 1.0,
+		"steal": false, "priority": 2, "gameplay": true,
+		"layers": [
+			{"wave": "pulse", "duty": 0.125, "note": 76, "len": 0.6, "vol": 0.22, "decay": 4.0, "attack": 0.003, "release": 0.2},
+			# A slightly sharp partner (E5 + ~20 cents): the chip in the gold.
+			{"wave": "pulse", "duty": 0.25, "f0": 667.0, "len": 0.5, "vol": 0.08, "decay": 5.0, "attack": 0.003},
+			{"wave": "pulse", "duty": 0.125, "note": 72, "at": 0.55, "len": 0.6, "vol": 0.22, "decay": 4.0, "attack": 0.003, "release": 0.2},
+			{"wave": "pulse", "duty": 0.125, "note": 69, "at": 1.1, "len": 0.9, "vol": 0.24, "decay": 3.0, "attack": 0.003, "release": 0.3},
+			{"wave": "triangle", "note": 33, "len": 2.0, "vol": 0.35, "attack": 0.3, "release": 0.6},
+			{"wave": "noise", "f0": 22050.0, "lp0": 2600.0, "lp1": 500.0, "at": 0.3, "len": 0.5, "vol": 0.22, "attack": 0.02, "release": 0.2, "seed": 0x6B01},
+			{"wave": "noise", "f0": 9000.0, "at": 0.8, "len": 1.2, "vol": 0.1, "vib_rate": 7.0, "vib_depth": 0.35, "attack": 0.5, "release": 0.5, "seed": 0x6B02},
+		],
+	},
+	&"gravekeeper_emerge": {
+		# Climbing out of the grave: an earth heave, the spade biting the edge
+		# twice and a breathy soul rising; ends by 1.3 s.
+		"volume_db": -8.0, "pitch_jitter": 0.03, "group": &"boss_body", "max_voices": 1, "min_interval": 0.5,
+		"steal": true, "priority": 1, "gameplay": true,
+		"layers": [
+			{"wave": "noise", "f0": 22050.0, "lp0": 300.0, "lp1": 1500.0, "len": 1.1, "vol": 0.48, "attack": 0.15, "release": 0.35, "seed": 0x6B11},
+			{"wave": "pulse", "duty": 0.5, "f0": 60.0, "f1": 95.0, "len": 1.0, "vol": 0.26, "attack": 0.2, "release": 0.3},
+			{"wave": "noise", "f0": 5200.0, "at": 0.45, "len": 0.07, "vol": 0.26, "decay": 40.0, "attack": 0.002, "seed": 0x6B12},
+			{"wave": "noise", "f0": 4800.0, "at": 0.7, "len": 0.07, "vol": 0.24, "decay": 40.0, "attack": 0.002, "seed": 0x6B13},
+			{"wave": "triangle", "f0": 420.0, "f1": 880.0, "at": 0.5, "len": 0.8, "vol": 0.12, "vib_rate": 6.0, "vib_depth": 0.03, "attack": 0.3, "release": 0.3},
+		],
+	},
+	&"gravekeeper_burrow": {
+		# Digging a new grave: three quick spade scoops and earth closing over.
+		"volume_db": -10.0, "group": &"boss_body", "max_voices": 1, "min_interval": 0.5,
+		"steal": true, "priority": 1, "gameplay": true,
+		"layers": [
+			{"wave": "noise", "f0": 22050.0, "lp0": 2200.0, "lp1": 600.0, "len": 0.14, "vol": 0.36, "attack": 0.004, "release": 0.05, "seed": 0x6B21},
+			{"wave": "noise", "f0": 22050.0, "lp0": 2000.0, "lp1": 500.0, "at": 0.22, "len": 0.14, "vol": 0.34, "attack": 0.004, "release": 0.05, "seed": 0x6B22},
+			{"wave": "noise", "f0": 22050.0, "lp0": 1800.0, "lp1": 400.0, "at": 0.44, "len": 0.14, "vol": 0.32, "attack": 0.004, "release": 0.05, "seed": 0x6B23},
+			{"wave": "noise", "f0": 22050.0, "lp0": 900.0, "lp1": 150.0, "at": 0.4, "len": 0.45, "vol": 0.4, "attack": 0.05, "release": 0.2, "seed": 0x6B24},
+			{"wave": "triangle", "f0": 130.0, "f1": 55.0, "len": 0.8, "vol": 0.26, "attack": 0.03, "release": 0.2},
+		],
+	},
+	&"gravekeeper_shovel_tell": {
+		# SHOVEL windup (>= 1.0 s): the spade dragged back across stone - a
+		# rising scrape, a creaking wooden haft (slow pulse wobble) and a gold
+		# chime that climbs with the lift; ends by 0.95 s, before the sweep.
+		"volume_db": -9.0, "pitch_jitter": 0.02, "group": &"boss_tell", "max_voices": 1, "min_interval": 0.3,
+		"steal": true, "priority": 1, "gameplay": true,
+		"layers": [
+			{"wave": "noise", "f0": 22050.0, "lp0": 900.0, "lp1": 4200.0, "len": 0.9, "vol": 0.3, "attack": 0.25, "release": 0.05, "seed": 0x6B31},
+			{"wave": "pulse", "duty": 0.25, "f0": 95.0, "f1": 140.0, "len": 0.9, "vol": 0.14, "vib_rate": 5.0, "vib_depth": 0.08, "attack": 0.1, "release": 0.05},
+			{"wave": "pulse", "duty": 0.125, "note": 69, "note_to": 81, "at": 0.15, "len": 0.75, "vol": 0.12, "attack": 0.05, "release": 0.05},
+			{"wave": "triangle", "note": 40, "len": 0.9, "vol": 0.24, "attack": 0.1, "release": 0.08},
+		],
+	},
+	&"gravekeeper_shovel_swing": {
+		# The fan turns harmful: a wide heavy whoosh, the flat of the spade
+		# ringing (bright falling pulse) and grave earth thrown; 0.36 s.
+		"volume_db": -8.0, "pitch_jitter": 0.04, "group": &"boss_attack", "max_voices": 2, "min_interval": 0.1,
+		"steal": true, "priority": 1, "gameplay": true,
+		"layers": [
+			{"wave": "noise", "f0": 22050.0, "lp0": 1200.0, "lp1": 5200.0, "len": 0.16, "vol": 0.45, "attack": 0.01, "release": 0.04, "seed": 0x6B41},
+			{"wave": "noise", "f0": 22050.0, "lp0": 5200.0, "lp1": 600.0, "at": 0.12, "len": 0.22, "vol": 0.4, "attack": 0.005, "release": 0.1, "seed": 0x6B42},
+			{"wave": "pulse", "duty": 0.125, "f0": 1400.0, "f1": 700.0, "at": 0.1, "len": 0.22, "vol": 0.16, "decay": 10.0, "attack": 0.002},
+			{"wave": "triangle", "f0": 140.0, "f1": 60.0, "at": 0.12, "len": 0.22, "vol": 0.45, "attack": 0.002, "release": 0.07},
+		],
+	},
+	&"gravekeeper_portal_tell": {
+		# PORTALS warning: the lantern is raised - a hollow choir of two pulse
+		# voices bending UP a fifth, whispering souls and a slow heartbeat
+		# under the ground; ends by 1.2 s.
+		"volume_db": -10.0, "group": &"boss_tell", "max_voices": 1, "min_interval": 0.3,
+		"steal": true, "priority": 1, "gameplay": true,
+		"layers": [
+			{"wave": "pulse", "duty": 0.5, "note": 57, "note_to": 64, "len": 1.15, "vol": 0.16, "vib_rate": 5.5, "vib_depth": 0.02, "attack": 0.2, "release": 0.15},
+			{"wave": "pulse", "duty": 0.25, "note": 64, "note_to": 71, "len": 1.15, "vol": 0.1, "vib_rate": 6.0, "vib_depth": 0.02, "attack": 0.3, "release": 0.15},
+			{"wave": "noise", "f0": 11000.0, "len": 1.15, "vol": 0.12, "vib_rate": 9.0, "vib_depth": 0.45, "attack": 0.4, "release": 0.2, "seed": 0x6B51},
+			{"wave": "triangle", "f0": 70.0, "f1": 50.0, "at": 0.1, "len": 0.12, "vol": 0.4, "attack": 0.003, "release": 0.05},
+			{"wave": "triangle", "f0": 70.0, "f1": 50.0, "at": 0.55, "len": 0.12, "vol": 0.4, "attack": 0.003, "release": 0.05},
+		],
+	},
+	&"gravekeeper_soul_burst": {
+		# One portal erupts (HazardField plays it once per portal; the pulse
+		# group's single voice and 0.12 s throttle keep the staged run clean):
+		# a cracked-earth pop, a rising soul glide and a breathy sigh; 0.28 s.
+		"volume_db": -11.0, "pitch_jitter": 0.07, "group": &"boss_pulse", "max_voices": 1, "min_interval": 0.12,
+		"steal": true, "priority": 1, "gameplay": true,
+		"layers": [
+			{"wave": "noise", "f0": 22050.0, "lp0": 1800.0, "lp1": 300.0, "len": 0.1, "vol": 0.36, "attack": 0.002, "release": 0.04, "seed": 0x6B61},
+			{"wave": "triangle", "f0": 500.0, "f1": 1300.0, "len": 0.24, "vol": 0.26, "attack": 0.005, "release": 0.08},
+			{"wave": "noise", "f0": 12000.0, "at": 0.04, "len": 0.22, "vol": 0.14, "vib_rate": 14.0, "vib_depth": 0.4, "attack": 0.02, "release": 0.08, "seed": 0x6B62},
+		],
+	},
+	&"gravekeeper_gate_tell": {
+		# GATES warning: stone grinding up out of the earth in three steps under
+		# a low soul drone, each step with a small gold tick; ends by 1.3 s.
+		"volume_db": -10.0, "group": &"boss_tell", "max_voices": 1, "min_interval": 0.3,
+		"steal": true, "priority": 1, "gameplay": true,
+		"layers": [
+			{"wave": "noise", "f0": 22050.0, "lp0": 400.0, "lp1": 900.0, "len": 0.3, "vol": 0.3, "attack": 0.05, "release": 0.08, "seed": 0x6B71},
+			{"wave": "noise", "f0": 22050.0, "lp0": 450.0, "lp1": 1000.0, "at": 0.42, "len": 0.3, "vol": 0.3, "attack": 0.05, "release": 0.08, "seed": 0x6B72},
+			{"wave": "noise", "f0": 22050.0, "lp0": 500.0, "lp1": 1200.0, "at": 0.84, "len": 0.3, "vol": 0.32, "attack": 0.05, "release": 0.08, "seed": 0x6B73},
+			{"wave": "pulse", "duty": 0.125, "note": 79, "at": 0.3, "len": 0.08, "vol": 0.08, "decay": 25.0, "attack": 0.002},
+			{"wave": "pulse", "duty": 0.125, "note": 81, "at": 0.72, "len": 0.08, "vol": 0.08, "decay": 25.0, "attack": 0.002},
+			{"wave": "pulse", "duty": 0.125, "note": 84, "at": 1.14, "len": 0.08, "vol": 0.09, "decay": 25.0, "attack": 0.002},
+			{"wave": "pulse", "duty": 0.5, "note": 38, "len": 1.25, "vol": 0.16, "vib_rate": 4.0, "vib_depth": 0.02, "attack": 0.2, "release": 0.15},
+		],
+	},
+	&"gravekeeper_gate_rise": {
+		# The gates flare (one cue for the whole wall): a bright soul flare and a
+		# humming turquoise sustain that fades; 0.6 s.
+		"volume_db": -10.0, "pitch_jitter": 0.03, "group": &"boss_pulse", "max_voices": 1, "min_interval": 0.15,
+		"steal": true, "priority": 1, "gameplay": true,
+		"layers": [
+			{"wave": "noise", "f0": 22050.0, "lp0": 4000.0, "lp1": 800.0, "len": 0.2, "vol": 0.3, "attack": 0.004, "release": 0.08, "seed": 0x6B81},
+			{"wave": "pulse", "duty": 0.25, "note": 62, "len": 0.6, "vol": 0.16, "vib_rate": 7.0, "vib_depth": 0.02, "attack": 0.02, "release": 0.3},
+			{"wave": "pulse", "duty": 0.125, "note": 69, "len": 0.6, "vol": 0.1, "vib_rate": 7.5, "vib_depth": 0.02, "attack": 0.02, "release": 0.3},
+		],
+	},
+	&"gravekeeper_enrage": {
+		# Half health: the souls in the lantern scream - a gold chime struck
+		# hard twice, a falling choir and a burst of whispering souls; < 1.0 s.
+		"volume_db": -8.0, "group": &"boss_alert", "max_voices": 1, "min_interval": 1.0,
+		"steal": true, "priority": 2, "gameplay": true,
+		"layers": [
+			{"wave": "pulse", "duty": 0.125, "note": 81, "len": 0.4, "vol": 0.22, "decay": 6.0, "attack": 0.002},
+			{"wave": "pulse", "duty": 0.125, "note": 81, "at": 0.3, "len": 0.4, "vol": 0.24, "decay": 6.0, "attack": 0.002},
+			{"wave": "pulse", "duty": 0.5, "note": 64, "note_to": 52, "at": 0.1, "len": 0.8, "vol": 0.18, "vib_rate": 7.0, "vib_depth": 0.04, "attack": 0.05, "release": 0.25},
+			{"wave": "noise", "f0": 12000.0, "len": 0.95, "vol": 0.16, "vib_rate": 12.0, "vib_depth": 0.5, "attack": 0.1, "release": 0.3, "seed": 0x6B91},
+		],
+	},
+	&"gravekeeper_death": {
+		# The Gravekeeper falls into its own grave: the spade clatters, the
+		# freed souls rise (a long glide up), the gold mask cracks and the earth
+		# closes with a final low chime.
+		"volume_db": -6.0, "group": &"boss_death", "max_voices": 1, "min_interval": 0.5,
+		"steal": true, "priority": 2, "gameplay": true,
+		"layers": [
+			{"wave": "pulse", "duty": 0.125, "f0": 1200.0, "f1": 500.0, "len": 0.3, "vol": 0.22, "decay": 7.0, "attack": 0.001},
+			{"wave": "noise", "f0": 6000.0, "at": 0.25, "len": 0.08, "vol": 0.3, "decay": 35.0, "attack": 0.002, "seed": 0x6BA1},
+			{"wave": "triangle", "f0": 300.0, "f1": 1400.0, "at": 0.3, "len": 1.3, "vol": 0.18, "vib_rate": 5.0, "vib_depth": 0.03, "attack": 0.2, "release": 0.5},
+			{"wave": "noise", "f0": 22050.0, "lp0": 2400.0, "lp1": 150.0, "at": 0.2, "len": 1.7, "vol": 0.48, "attack": 0.05, "release": 0.6, "seed": 0x6BA2},
+			{"wave": "pulse", "duty": 0.125, "note": 57, "at": 1.2, "len": 1.2, "vol": 0.22, "decay": 1.6, "attack": 0.003, "release": 0.5},
+		],
+	},
 	&"oasis_appear": {
 		# An oasis appeared: a cool, watery rising E major arpeggio on soft
 		# triangles with a faint glassy overtone and a trickle of filtered

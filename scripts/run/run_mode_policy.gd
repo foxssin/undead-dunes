@@ -29,7 +29,8 @@ extends RefCounted
 #                    owned by TimedEventController (scripts/timed/).
 #     finale         ON (scheduled_boss_events): the BossSchedule holds its
 #                    single Survival event with finale_lead_seconds = 0, so the
-#                    Dune Abomination's warning starts at survival_duration
+#                    regular boss's warning (Dune Abomination; the Necropolis
+#                    Gravekeeper) starts at survival_duration
 #                    (300 s). The Endless slot table is NOT used (the schedule
 #                    is in Survival mode: one event, retry if lost).
 #     victory        the genuine finale kill, never the timer alone
@@ -64,7 +65,9 @@ extends RefCounted
 #                    Vulture waves, the 14:30 Pursuer announcement.
 #     bosses         survival_seconds = 900. midboss_times 300 / 600: the Dune
 #                    Abomination (role stage 1) and the ESCALATED Abomination
-#                    (role stage 2, Grave Quake). A midboss that could only
+#                    (role stage 2, Grave Quake); in the Necropolis the
+#                    Gravekeeper and its own modest stage-2 escalation
+#                    (MapDefinition.regular_boss). A midboss that could only
 #                    start after midboss_latest_start (13:30) is skipped
 #                    visibly without reward. The FINALE is the existing
 #                    Gravebound Pursuer (BossDirector HUNTER kind) due at 900

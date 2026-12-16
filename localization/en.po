@@ -1259,8 +1259,8 @@ msgstr "{boss} BURROWS TOWARDS YOU  {seconds}s"
 msgid "{boss} ANSWERS THE MIRROR  {seconds}s\nIt rises at the marked sand"
 msgstr "{boss} ANSWERS THE MIRROR  {seconds}s\nIt rises at the marked sand"
 
-msgid "{boss} AWAKENS  {seconds}s\nIt rises at the marked sand"
-msgstr "{boss} AWAKENS  {seconds}s\nIt rises at the marked sand"
+msgid "{boss} AWAKENS  {seconds}s\nIt rises at the marked ground"
+msgstr "{boss} AWAKENS  {seconds}s\nIt rises at the marked ground"
 
 msgid "OPTIONAL FIGHT - scheduled bosses wait for it"
 msgstr "OPTIONAL FIGHT - scheduled bosses wait for it"
@@ -4323,3 +4323,63 @@ msgstr "The world selection could not continue. Please try again."
 #. Character selection: the session world is not a registered starting world.
 msgid "No valid world is selected. Go back to choose one."
 msgstr "No valid world is selected. Go back to choose one."
+
+# ------------------------------------------------------- The Gravekeeper --
+
+#. The Necropolis regular boss (enemy name).
+msgid "The Gravekeeper"
+msgstr "The Gravekeeper"
+
+#. Boss bar / arrival banner name.
+msgid "THE GRAVEKEEPER"
+msgstr "THE GRAVEKEEPER"
+
+#. The Gravekeeper's three attacks.
+msgid "Shovel Sweep"
+msgstr "Shovel Sweep"
+
+msgid "Grave Portals"
+msgstr "Grave Portals"
+
+msgid "Ghost Gates"
+msgstr "Ghost Gates"
+
+#. Boss phase hints under the boss bar.
+msgid "CLIMBING OUT OF THE GRAVE"
+msgstr "CLIMBING OUT OF THE GRAVE"
+
+msgid "SHOVEL SWEEP - leave the marked fan"
+msgstr "SHOVEL SWEEP - leave the marked fan"
+
+msgid "GRAVE PORTALS - step off the marked graves"
+msgstr "GRAVE PORTALS - step off the marked graves"
+
+msgid "GHOST GATES - pass through the open gap"
+msgstr "GHOST GATES - pass through the open gap"
+
+msgid "THE SHOVEL IS STUCK - strike now"
+msgstr "THE SHOVEL IS STUCK - strike now"
+
+msgid "THE LANTERN DIMS - strike now"
+msgstr "THE LANTERN DIMS - strike now"
+
+msgid "DIGGING A NEW GRAVE"
+msgstr "DIGGING A NEW GRAVE"
+
+#. Shown for a few seconds when the Gravekeeper enrages at half health.
+msgid "THE SOULS RAGE - more graves and gates"
+msgstr "THE SOULS RAGE - more graves and gates"
+
+#. Character selection goal of a Necropolis run.
+msgid "Choose a weapon. Survive the timed events, then slay the Gravekeeper that rises at 5:00."
+msgstr "Choose a weapon. Survive the timed events, then slay the Gravekeeper that rises at 5:00."
+
+msgid "Choose a weapon. Survive fifteen minutes of timed events and two Gravekeepers, then slay the final Gravekeeper at 15:00."
+msgstr "Choose a weapon. Survive fifteen minutes of timed events and two Gravekeepers, then slay the final Gravekeeper at 15:00."
+
+#. Result screen of a won Necropolis run.
+msgid "You survived the Necropolis and slew the Gravekeeper!"
+msgstr "You survived the Necropolis and slew the Gravekeeper!"
+
+msgid "You survived the Necropolis and slew the Gravekeeper, still infected!"
+msgstr "You survived the Necropolis and slew the Gravekeeper, still infected!"

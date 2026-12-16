@@ -483,7 +483,7 @@ func update_run(survival: bool, elapsed: float, kills: int, difficulty: int, tim
 	# The arena owns the run state and sends a snapshot here. The HUD only
 	# formats it: hiding this scene cannot stop time or change the score.
 	# survival_boss: the run has a scheduled finale (RunModePolicy). Timed
-	# Survival has one (the Dune Abomination at 5:00), so its objective names
+	# Survival has one (the world's regular boss at 5:00), so its objective names
 	# both the timer and the boss; false is kept for a slot-less schedule.
 	_last_elapsed = elapsed
 	if controls_hint != null:
@@ -762,7 +762,9 @@ func update_boss(state: Dictionary, survival: bool, elapsed: float, time_limit: 
 		elif optional:
 			boss_banner.text = LocText.tr_format("{boss} ANSWERS THE MIRROR  {seconds}s\nIt rises at the marked sand", params)
 		else:
-			boss_banner.text = LocText.tr_format("{boss} AWAKENS  {seconds}s\nIt rises at the marked sand", params)
+			# Regular bosses rise on every map (Desert sand, Necropolis tombs),
+			# so this line names neutral ground rather than sand.
+			boss_banner.text = LocText.tr_format("{boss} AWAKENS  {seconds}s\nIt rises at the marked ground", params)
 		var blink := fmod(remaining * 4.0, 1.0) < 0.5
 		boss_banner.add_theme_color_override("font_color", BOSS_COLOR if blink else TOAST_COLOR)
 		boss_banner.visible = true

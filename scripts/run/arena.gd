@@ -735,6 +735,11 @@ func _ready() -> void:
 	# The boss director hands the music back to the CURRENT area's cue after
 	# a boss dies.
 	var map_cue: StringName = areas.get_music_cue()
+	# WORLD REGULAR BOSS: the starting world's own regular boss (MapDefinition.
+	# regular_boss, the Necropolis Gravekeeper) replaces the director's default
+	# BEFORE configure() sanitizes it; null keeps the Dune Abomination.
+	if map != null and map.regular_boss != null:
+		bosses.boss_definition = map.regular_boss
 	bosses.configure(player, camera, director, hazards, map_cue, is_survival,
 		maxf(0.1, survival_duration), boss_seed)
 	# WORLD BOSS MUSIC: the regular boss of this world may carry its own theme.
@@ -2473,6 +2478,9 @@ func get_result_details() -> Dictionary:
 		# Survive 15 Min: the finale was the Gravebound Pursuer (never the
 		# regular finale boss of a world without the hunter).
 		"finale_hunter": mode_policy.hunter_finale and not bool(bosses.is_finale_substitute()),
+		# The id of this world's regular boss (the Desert's Dune Abomination or
+		# the Necropolis Gravekeeper): the result names the boss that was slain.
+		"regular_boss": bosses.boss.id if bosses.boss != null else &"",
 		# PERMANENT ECONOMY: what GameProgress actually credited for this run
 		# (its receipt; zero for a tainted run) and the resulting totals.
 		"economy": get_economy_result(),

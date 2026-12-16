@@ -1,0 +1,58 @@
+[gd_scene format=3]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/fire.tres" id="Fire"]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/moss.tres" id="Moss"]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/obsidian.tres" id="Obsidian"]
+
+[sub_resource type="CylinderMesh" id="m1"]
+material = ExtResource("Moss")
+top_radius = 0.14
+bottom_radius = 0.21
+height = 0.49
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="m2"]
+material = ExtResource("Fire")
+top_radius = 0.14
+bottom_radius = 0.165
+height = 0.41
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="m3"]
+material = ExtResource("Fire")
+top_radius = 0.035
+bottom_radius = 0.095
+height = 0.28
+radial_segments = 8
+rings = 1
+
+[sub_resource type="BoxMesh" id="m4"]
+material = ExtResource("Obsidian")
+size = Vector3(0.055, 0.11, 0.04)
+
+[node name="LostSoul" type="Node3D"]
+
+[node name="WispHalo" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.23, 0)
+mesh = SubResource("m1")
+
+[node name="WispFlame" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.32, 0)
+mesh = SubResource("m2")
+
+[node name="WispTip" type="MeshInstance3D" parent="."]
+position = Vector3(0.05, 0.61, 0)
+rotation = Vector3(0, 0, 0.12)
+mesh = SubResource("m3")
+
+[node name="WispL" type="MeshInstance3D" parent="."]
+position = Vector3(-0.075, 0.35, 0.155)
+mesh = SubResource("m4")
+
+[node name="WispR" type="MeshInstance3D" parent="."]
+position = Vector3(0.075, 0.35, 0.155)
+mesh = SubResource("m4")

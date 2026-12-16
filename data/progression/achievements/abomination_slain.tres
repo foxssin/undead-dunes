@@ -7,6 +7,6 @@ script = ExtResource("1_achievement")
 id = &"abomination_slain"
 display_name = "Abomination Slayer"
 description = "Slay the Dune Abomination in any mode. The kill counts when that run reaches its result screen."
-metric = &"scheduled_bosses_defeated"
+metric = &"dune_bosses_defeated"
 goal = 1
 platform_api_name = "ACH_ABOMINATION_SLAYER"

@@ -200,6 +200,22 @@ extends Node3D
 #       cue instead of BossDefinition.music_cue; optional and hunter bosses
 #       never do. Empty (the Desert Dunes) keeps every earlier request. The
 #       area cue restore after the fight and shutdown() are unchanged.
+#
+# WORLD REGULAR BOSS
+#   The Arena assigns boss_definition from the starting world's
+#   MapDefinition.regular_boss BEFORE configure() (the Necropolis: the
+#   Gravekeeper, scripts/enemies/gravekeeper.gd; null keeps the Dune
+#   Abomination). Nothing else changes: the same REGULAR slot, Survival finale,
+#   planned midbosses and REGULAR FINALE substitute spawn it with the same
+#   timing, priority, retries, kill, chest, victory and stage contracts; it is
+#   never the hunter and never optional. Two generic, opt-in boss hooks serve
+#   it (a boss without them is untouched):
+#     set_blocked_zones(rects)      at spawn and on every set_area_context():
+#                                   the area's solid footprints, so its own
+#                                   attack pieces stay on open floor.
+#     clear_attack_presentation()   shutdown(): the boss hides its own attack
+#                                   effects together with the eviction of its
+#                                   declared hazard ids (owned_hazard_ids()).
 # ---------------------------------------------------------------------------
 
 signal boss_spawned(boss: Node3D)
@@ -511,6 +527,8 @@ func set_area_context(map_music_cue: StringName, bounds: Rect2, area_id: StringN
 	_area_id = area_id
 	if _boss_valid() and current_boss.has_method("set_arena_bounds"):
 		current_boss.set_arena_bounds(bounds)
+	if _boss_valid() and current_boss.has_method(&"set_blocked_zones"):
+		current_boss.call(&"set_blocked_zones", placement_blocked)
 
 
 func get_map_music_cue() -> StringName:
@@ -821,6 +839,9 @@ func _finish_warning(delta: float = 0.0) -> void:
 	_boss_left_tree = false
 	if enemy.has_method("set_arena_bounds"):
 		enemy.set_arena_bounds(placement_bounds)
+	# WORLD REGULAR BOSS: the solid footprints of a bounded area (opt-in hook).
+	if enemy.has_method(&"set_blocked_zones"):
+		enemy.call(&"set_blocked_zones", placement_blocked)
 	if enemy.has_signal("relocation_requested"):
 		enemy.relocation_requested.connect(_on_relocation_requested)
 	enemy.tree_exiting.connect(_on_boss_tree_exiting.bind(enemy), CONNECT_ONE_SHOT)
@@ -1314,6 +1335,10 @@ func shutdown() -> void:
 		# the run too (only its declared ids; empty for every other boss, so
 		# the shipped slam/pulse behaviour at a result is unchanged).
 		_evict_owned_ids()
+	# WORLD REGULAR BOSS: a boss with its own attack effects (the Gravekeeper's
+	# gates and souls) hides them with its evicted pieces (opt-in hook).
+	if _boss_valid() and current_boss.has_method(&"clear_attack_presentation"):
+		current_boss.call(&"clear_attack_presentation")
 	if _marker != null:
 		_marker.visible = false
 	if _spawn_director != null:

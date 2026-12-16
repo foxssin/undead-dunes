@@ -291,9 +291,12 @@ func end_orbit_step() -> void:
 
 func contact_sight_clear(point: Vector3) -> bool:
 	# PLAYER contact of an orbiting column: ONE world ray from the swept arc's
-	# closest point to the player (scenery blocks). Every other hazard keeps the
-	# old rule (no ray, always true).
+	# closest point to the player (scenery blocks). A shaped piece that opted in
+	# (HazardShape SIGHT CHECK, the Gravekeeper's shovel fan) casts ONE ray from
+	# its anchor instead. Every other hazard keeps the old rule (no ray, true).
 	if orbit == null:
+		if shape != null and shape.sight_check:
+			return _shape_sight_clear(point)
 		return true
 	var world := get_world_3d()
 	var space: PhysicsDirectSpaceState3D = world.direct_space_state if world != null else null
@@ -304,6 +307,24 @@ func contact_sight_clear(point: Vector3) -> bool:
 	var lift := Vector3.UP * OrbitEffectQueries.AREA_SIGHT_HEIGHT
 	orbit_contact_rays += 1
 	var clear := _orbit_queries.line_clear(space, orbit_closest_point(point) + lift, point + lift)
+	if not clear:
+		orbit_contact_blocked += 1
+	return clear
+
+
+func _shape_sight_clear(point: Vector3) -> bool:
+	# SIGHT CHECK: scenery between the piece's anchor (the swinging boss) and
+	# the player blocks the hit. Counted in the orbit ray diagnostics as well.
+	var world := get_world_3d()
+	var space: PhysicsDirectSpaceState3D = world.direct_space_state if world != null else null
+	if space == null:
+		return false
+	if _orbit_queries == null:
+		_orbit_queries = OrbitEffectQueries.new()
+	var lift := Vector3.UP * OrbitEffectQueries.AREA_SIGHT_HEIGHT
+	var from := Vector3(shape.anchor.x, global_position.y, shape.anchor.y)
+	orbit_contact_rays += 1
+	var clear := _orbit_queries.line_clear(space, from + lift, Vector3(point.x, global_position.y, point.z) + lift)
 	if not clear:
 		orbit_contact_blocked += 1
 	return clear

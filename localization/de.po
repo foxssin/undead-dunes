@@ -1172,8 +1172,8 @@ msgstr "{boss} GRÄBT SICH ZU DIR  {seconds}s"
 msgid "{boss} ANSWERS THE MIRROR  {seconds}s\nIt rises at the marked sand"
 msgstr "{boss} FOLGT DEM SPIEGELRUF  {seconds}s\nErscheint am markierten Sand"
 
-msgid "{boss} AWAKENS  {seconds}s\nIt rises at the marked sand"
-msgstr "{boss} ERWACHT  {seconds}s\nErscheint am markierten Sand"
+msgid "{boss} AWAKENS  {seconds}s\nIt rises at the marked ground"
+msgstr "{boss} ERWACHT  {seconds}s\nErscheint am markierten Boden"
 
 msgid "OPTIONAL FIGHT - scheduled bosses wait for it"
 msgstr "OPTIONALER KAMPF – geplante Bosse warten darauf"
@@ -4078,3 +4078,56 @@ msgstr "Die Weltauswahl konnte nicht fortgesetzt werden. Bitte versuche es erneu
 
 msgid "No valid world is selected. Go back to choose one."
 msgstr "Keine gültige Welt ausgewählt. Geh zurück, um eine zu wählen."
+
+# ------------------------------------------------------- The Gravekeeper --
+
+msgid "The Gravekeeper"
+msgstr "Der Grabwächter"
+
+msgid "THE GRAVEKEEPER"
+msgstr "DER GRABWÄCHTER"
+
+msgid "Shovel Sweep"
+msgstr "Schaufelhieb"
+
+msgid "Grave Portals"
+msgstr "Grabportale"
+
+msgid "Ghost Gates"
+msgstr "Geistertore"
+
+msgid "CLIMBING OUT OF THE GRAVE"
+msgstr "KLETTERT AUS DEM GRAB"
+
+msgid "SHOVEL SWEEP - leave the marked fan"
+msgstr "SCHAUFELHIEB – raus aus dem markierten Fächer"
+
+msgid "GRAVE PORTALS - step off the marked graves"
+msgstr "GRABPORTALE – runter von den markierten Gräbern"
+
+msgid "GHOST GATES - pass through the open gap"
+msgstr "GEISTERTORE – geh durch die offene Lücke"
+
+msgid "THE SHOVEL IS STUCK - strike now"
+msgstr "DIE SCHAUFEL STECKT FEST – jetzt zuschlagen"
+
+msgid "THE LANTERN DIMS - strike now"
+msgstr "DIE LATERNE ERLISCHT – jetzt zuschlagen"
+
+msgid "DIGGING A NEW GRAVE"
+msgstr "GRÄBT EIN NEUES GRAB"
+
+msgid "THE SOULS RAGE - more graves and gates"
+msgstr "DIE SEELEN TOBEN – mehr Gräber und Tore"
+
+msgid "Choose a weapon. Survive the timed events, then slay the Gravekeeper that rises at 5:00."
+msgstr "Wähle eine Waffe. Überstehe die zeitgesteuerten Ereignisse und besiege dann den Grabwächter, der um 5:00 erscheint."
+
+msgid "Choose a weapon. Survive fifteen minutes of timed events and two Gravekeepers, then slay the final Gravekeeper at 15:00."
+msgstr "Wähle eine Waffe. Überlebe fünfzehn Minuten voller Ereignisse und zwei Grabwächter und besiege dann um 15:00 den letzten Grabwächter."
+
+msgid "You survived the Necropolis and slew the Gravekeeper!"
+msgstr "Du hast die Nekropole überlebt und den Grabwächter besiegt!"
+
+msgid "You survived the Necropolis and slew the Gravekeeper, still infected!"
+msgstr "Du hast die Nekropole überlebt und den Grabwächter besiegt – noch immer infiziert!"

@@ -70,6 +70,15 @@ extends Resource
 # Empty keeps the boss definition's own cue (&"boss_battle"). Optional and
 # hunter bosses always keep their own cues. The Necropolis uses &"gravekeeper".
 @export var regular_boss_music_cue: StringName = &""
+# This world's REGULAR boss (scheduled Endless bosses, the Survive 5 Min
+# finale, both Survive 15 Min midbosses and the REGULAR FINALE substitute).
+# The Arena hands it to BossDirector.boss_definition BEFORE configure(), so
+# the director's ONE regular slot spawns it with the unchanged timing,
+# priority, retry, kill, chest, victory and stage contracts. Null keeps the
+# director's default, the Dune Abomination (the Desert Dunes). The Necropolis
+# uses the Gravekeeper (data/bosses/gravekeeper.tres). Optional and hunter
+# bosses are never chosen here.
+@export var regular_boss: BossDefinition
 # Optional rescue carrier body. Null preserves the surface Tank.
 @export var rescue_enemy: EnemyDefinition
 # Optional Necromancer pressure of this world: a NecromancerPlan

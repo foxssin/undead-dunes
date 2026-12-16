@@ -1172,7 +1172,7 @@ msgstr "{boss} DRĄŻY W TWOJĄ STRONĘ  {seconds}s"
 msgid "{boss} ANSWERS THE MIRROR  {seconds}s\nIt rises at the marked sand"
 msgstr "{boss} ODPOWIADA NA LUSTRO  {seconds}s\nPojawi się w oznaczonym miejscu"
 
-msgid "{boss} AWAKENS  {seconds}s\nIt rises at the marked sand"
+msgid "{boss} AWAKENS  {seconds}s\nIt rises at the marked ground"
 msgstr "{boss} BUDZI SIĘ  {seconds}s\nPojawi się w oznaczonym miejscu"
 
 msgid "OPTIONAL FIGHT - scheduled bosses wait for it"
@@ -4078,3 +4078,56 @@ msgstr "Nie udało się kontynuować wyboru świata. Spróbuj ponownie."
 
 msgid "No valid world is selected. Go back to choose one."
 msgstr "Nie wybrano prawidłowego świata. Wróć, aby go wybrać."
+
+# ------------------------------------------------------- The Gravekeeper --
+
+msgid "The Gravekeeper"
+msgstr "Grabarz"
+
+msgid "THE GRAVEKEEPER"
+msgstr "GRABARZ"
+
+msgid "Shovel Sweep"
+msgstr "Zamach łopatą"
+
+msgid "Grave Portals"
+msgstr "Grobowe portale"
+
+msgid "Ghost Gates"
+msgstr "Widmowe bramy"
+
+msgid "CLIMBING OUT OF THE GRAVE"
+msgstr "WYCHODZI Z GROBU"
+
+msgid "SHOVEL SWEEP - leave the marked fan"
+msgstr "ZAMACH ŁOPATĄ — wyjdź z oznaczonego wachlarza"
+
+msgid "GRAVE PORTALS - step off the marked graves"
+msgstr "GROBOWE PORTALE — zejdź z oznaczonych grobów"
+
+msgid "GHOST GATES - pass through the open gap"
+msgstr "WIDMOWE BRAMY — przejdź przez otwartą lukę"
+
+msgid "THE SHOVEL IS STUCK - strike now"
+msgstr "ŁOPATA UTKNĘŁA — atakuj teraz"
+
+msgid "THE LANTERN DIMS - strike now"
+msgstr "LATARNIA PRZYGASA — atakuj teraz"
+
+msgid "DIGGING A NEW GRAVE"
+msgstr "KOPIE NOWY GRÓB"
+
+msgid "THE SOULS RAGE - more graves and gates"
+msgstr "DUSZE SZALEJĄ — więcej grobów i bram"
+
+msgid "Choose a weapon. Survive the timed events, then slay the Gravekeeper that rises at 5:00."
+msgstr "Wybierz broń. Przetrwaj wydarzenia czasowe, a potem pokonaj Grabarza, który pojawia się o 5:00."
+
+msgid "Choose a weapon. Survive fifteen minutes of timed events and two Gravekeepers, then slay the final Gravekeeper at 15:00."
+msgstr "Wybierz broń. Przetrwaj piętnaście minut wydarzeń i dwóch Grabarzy, a potem o 15:00 pokonaj ostatniego Grabarza."
+
+msgid "You survived the Necropolis and slew the Gravekeeper!"
+msgstr "Udało ci się przetrwać w Nekropolii i pokonać Grabarza!"
+
+msgid "You survived the Necropolis and slew the Gravekeeper, still infected!"
+msgstr "Udało ci się przetrwać w Nekropolii i pokonać Grabarza — mimo trwającej infekcji!"

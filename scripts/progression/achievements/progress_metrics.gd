@@ -36,6 +36,14 @@ extends RefCounted
 #                                        (Gravebound Pursuer hunter)
 #   hunter_bosses_defeated      SET      immediately: the hunter boss ids
 #                                        ("gravebound_pursuer")
+#   dune_bosses_defeated        COUNTER  runtime: genuine kills of the Desert
+#                                        Dunes' own bosses (the Dune Abomination
+#                                        and the Gravebound Pursuer). Feeds
+#                                        "Abomination Slayer" so another world's
+#                                        regular boss (the Necropolis
+#                                        Gravekeeper) never earns it, while every
+#                                        scheduled boss still feeds
+#                                        scheduled_bosses_defeated.
 #   survival15_victories        COUNTER  run end: a verified Survive 15 Min win
 #                                        (Survive 15 Min; mode "survival15").
 #                                        Never feeds survival_victories (the
@@ -93,6 +101,7 @@ const FORGOTTEN_SHELTER_IDENTITIES := &"forgotten_shelter_identities"
 const HUNTER_VICTORIES := &"hunter_victories"
 const HUNTER_BOSSES_DEFEATED := &"hunter_bosses_defeated"
 const SURVIVAL15_VICTORIES := &"survival15_victories"
+const DUNE_BOSSES_DEFEATED := &"dune_bosses_defeated"
 
 const KINDS := {
 	RUNS_COMPLETED: Kind.COUNTER,
@@ -112,13 +121,18 @@ const KINDS := {
 	HUNTER_VICTORIES: Kind.COUNTER,
 	HUNTER_BOSSES_DEFEATED: Kind.SET,
 	SURVIVAL15_VICTORIES: Kind.COUNTER,
+	DUNE_BOSSES_DEFEATED: Kind.COUNTER,
 }
 
 # Stable EnemyDefinition.id -> COUNTER metric fed at run end (see PER-ENEMY
 # KILL METRICS). Every value must be a COUNTER listed in KINDS.
+# Several ids may feed one counter (the two Desert bosses share
+# DUNE_BOSSES_DEFEATED); each id keeps its own watermark.
 const ENEMY_KILL_METRICS := {
 	&"carrion_vulture": CARRION_VULTURES_DEFEATED,
 	&"burrowing_scorpion": BURROWING_SCORPIONS_DEFEATED,
+	&"dune_abomination": DUNE_BOSSES_DEFEATED,
+	&"gravebound_pursuer": DUNE_BOSSES_DEFEATED,
 }
 
 # Milestone id -> a subject id is required.

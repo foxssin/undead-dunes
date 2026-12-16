@@ -8,7 +8,7 @@ extends SceneTree
 # runtime; no autoload-dependent class is named statically.
 #
 #   world       Endless: the run starts on &"necropolis"; the director carries
-#               the world boss cue, the regular boss data is unchanged, and
+#               the world boss cue, the world's Gravekeeper names the same cue, and
 #               optional/hunter bosses never take the world cue; the warning
 #               keeps the world loop, the emergence switches to &"gravekeeper"
 #   pause       pausing a fight keeps the boss loop; a kill followed by a pause
@@ -227,8 +227,8 @@ func _test_world() -> void:
 	var bosses: Node = arena.bosses
 	check(not bool(arena.entry_refused) and arena.map.id == WORLD and cue() == WORLD,
 		"the Necropolis run starts on its own world loop")
-	check(bosses.regular_boss_music_cue == KEEPER and bosses.boss.music_cue == &"boss_battle",
-		"the director carries the world boss cue; the regular boss data is unchanged")
+	check(bosses.regular_boss_music_cue == KEEPER and bosses.boss.id == &"gravekeeper" and bosses.boss.music_cue == KEEPER,
+		"the director carries the world boss cue, and the world's Gravekeeper definition names the same theme")
 	check(bosses.event_music_cue(bosses.boss) == KEEPER and bosses.event_music_cue(bosses.optional_boss) == &"thirsting_saint"
 		and bosses.event_music_cue(bosses.hunter_boss) == bosses.hunter_boss.music_cue
 		and bosses.hunter_boss.music_cue != KEEPER, "only the regular boss takes the world cue (optional and hunter keep theirs)")
@@ -238,7 +238,7 @@ func _test_world() -> void:
 	check(started and bosses.get_boss() == null and cue() == WORLD and bosses.music_history.is_empty(),
 		"the arrival warning keeps the world loop")
 	var boss := emerge_boss(arena)
-	check(boss != null and boss.definition.id == &"dune_abomination", "the interim Dune Abomination rises")
+	check(boss != null and boss.definition.id == &"gravekeeper", "the Gravekeeper rises")
 	check(cue() == KEEPER and last_cue(arena) == KEEPER and bosses.music_history.size() == 1,
 		"its emergence switches to the Gravekeeper theme once")
 	await _test_pause(arena, boss)
@@ -315,7 +315,7 @@ func _test_timed() -> void:
 	var arena: Node = await new_arena(WORLD, 1)
 	check(bool(arena.is_survival) and cue() == WORLD, "Survive 5 Min starts on the world loop")
 	var boss := due_boss(arena, 300.0)
-	check(boss != null and boss.definition.id == &"dune_abomination" and cue() == KEEPER,
+	check(boss != null and boss.definition.id == &"gravekeeper" and cue() == KEEPER,
 		"the 5:00 finale fights to the Gravekeeper theme")
 	kill(boss)
 	check(bool(arena.victory_secured) and int(arena.flow.state) == state("SECURED") and cue() == WORLD

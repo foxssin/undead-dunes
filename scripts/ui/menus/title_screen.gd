@@ -96,14 +96,15 @@ func _ready() -> void:
 	mode_selector.clear()
 	mode_selector.add_item(LocText.mark("Endless"), RunSession.Mode.ENDLESS)
 	# Timed Survival (RunModePolicy): its own authored timeline (Runner ring,
-	# optional Cursed Obelisk, Vulture wave) and the Dune Abomination finale at
-	# 5:00; only the genuine finale kill wins (never the timer alone). No
-	# Endless optional events; director pacing clock at 2x.
+	# optional Cursed Obelisk, Vulture wave) and the world's regular boss as the
+	# finale at 5:00 (the Dune Abomination, the Necropolis Gravekeeper); only
+	# the genuine finale kill wins (never the timer alone). No Endless optional
+	# events; director pacing clock at 2x.
 	mode_selector.add_item(LocText.mark("Survive 5 Min"), RunSession.Mode.SURVIVAL)
 	# Survive 15 Min (APPENDED mode id 2; RunModePolicy SURVIVAL_15): its own
-	# list timeline, two midboss Abominations and the Gravebound Pursuer
-	# finale at 15:00 (the regular boss on a world without the hunter); only
-	# the genuine finale kill wins.
+	# list timeline, two midbosses of the world's regular boss and the
+	# Gravebound Pursuer finale at 15:00 (the regular boss on a world without
+	# the hunter: the Gravekeeper); only the genuine finale kill wins.
 	mode_selector.add_item(LocText.mark("Survive 15 Min"), RunSession.Mode.SURVIVAL_15)
 	# Keep the mode labels short and leave their hover tooltips empty.
 	# The Survival rules still belong to the arena; this is presentation only.

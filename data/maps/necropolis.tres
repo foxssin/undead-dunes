@@ -13,6 +13,7 @@
 [ext_resource type="Resource" path="res://data/enemies/necromancer_plan.tres" id="11_necromancers"]
 [ext_resource type="Resource" path="res://data/enemies/demi_reaper_plan.tres" id="12_demi_reapers"]
 [ext_resource type="Resource" path="res://data/enemies/necropolis_horde_plan.tres" id="13_horde"]
+[ext_resource type="Resource" path="res://data/bosses/gravekeeper.tres" id="14_keeper"]
 
 [sub_resource type="Resource" id="Stage_walkers_only"]
 script = ExtResource("2_stage")
@@ -61,6 +62,7 @@ loading_message = "Preparing the necropolis..."
 spawn_stages = Array[ExtResource("2_stage")]([SubResource("Stage_walkers_only"), SubResource("Stage_runners_join"), SubResource("Stage_jackals_join"), SubResource("Stage_tanks_join"), SubResource("Stage_bloated_join"), SubResource("Stage_late_mix")])
 music_cue = &"necropolis"
 regular_boss_music_cue = &"gravekeeper"
+regular_boss = ExtResource("14_keeper")
 necromancer_plan = ExtResource("11_necromancers")
 demi_reaper_plan = ExtResource("12_demi_reapers")
 horde_plan = ExtResource("13_horde")

@@ -94,7 +94,13 @@ func _render() -> void:
 	elif victory:
 		var slew := int(details.get("bosses_defeated", 0)) > 0
 		var infected := bool(details.get("infected", false))
-		if slew and infected:
+		# The Necropolis regular boss is the Gravekeeper (its own sentences).
+		var keeper := StringName(details.get("regular_boss", &"")) == &"gravekeeper"
+		if slew and keeper and infected:
+			message.text = LocText.translate("You survived the Necropolis and slew the Gravekeeper, still infected!")
+		elif slew and keeper:
+			message.text = LocText.translate("You survived the Necropolis and slew the Gravekeeper!")
+		elif slew and infected:
 			message.text = LocText.translate("You survived the dunes and slew the Dune Abomination, still infected!")
 		elif slew:
 			message.text = LocText.translate("You survived the dunes and slew the Dune Abomination!")

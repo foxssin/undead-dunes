@@ -33,7 +33,7 @@ const SELECT_SCENE := "res://scenes/ui/menus/character_select.tscn"
 const ARENA_SCENE := "res://scenes/run/arena.tscn"
 const RUN_LOADING_SCRIPT := "res://scripts/ui/menus/run_loading.gd"
 const HINT := "Defeat the Gravebound Pursuer on the Desert Dunes in Endless or Survive 15 Min."
-const REGULAR_FINALE_GOAL := "Choose a weapon. Survive fifteen minutes of timed events and two Abominations, then slay the final Dune Abomination at 15:00."
+const REGULAR_FINALE_GOAL := "Choose a weapon. Survive fifteen minutes of timed events and two Gravekeepers, then slay the final Gravekeeper at 15:00."
 const PURSUER_FINALE_GOAL := "Choose a weapon. Survive fifteen minutes of timed events and two Abominations, then slay the Gravebound Pursuer at 15:00."
 const PERSISTED := ["user://input_settings.cfg", "user://locale_settings.cfg", "user://audio_settings.cfg",
 	"user://profiles/local/profile.json"]

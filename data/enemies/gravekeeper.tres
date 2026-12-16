@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="EnemyDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/definitions/enemy_definition.gd" id="1_enemy"]
+[ext_resource type="Resource" path="res://data/appearances/gravekeeper.tres" id="9_appearance"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/gravekeeper.tscn" id="2_scene"]
+
+[resource]
+script = ExtResource("1_enemy")
+appearance = ExtResource("9_appearance")
+id = &"gravekeeper"
+display_name = "The Gravekeeper"
+is_boss = true
+movement_speed = 2.4
+max_health = 20000
+knockback_resistance = 0.9
+radius = 1.25
+height = 3.7
+color = Color(0.2, 0.24, 0.26, 1)
+xp_reward = 40
+cure_drop_chance = 1.0
+spawn_cost = 0.1
+max_alive = 1
+scene = ExtResource("2_scene")
+spawn_sound = &""
+spawn_sound_chance = 0.0
+hit_sound = &"boss_hit"
+death_sound = &"gravekeeper_death"
+body_shove_resistance = 1.0
+body_shove_max_speed = 0.0
+body_mass = 22.0

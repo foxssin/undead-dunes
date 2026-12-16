@@ -1,0 +1,65 @@
+[gd_resource type="Resource" script_class="BossDefinition" format=3]
+
+[ext_resource type="Script" uid="uid://1w0ikfhh1lkf" path="res://scripts/definitions/boss_definition.gd" id="1_boss"]
+[ext_resource type="Script" uid="uid://kc7f85uj3d7n" path="res://scripts/definitions/boss_attack_pattern.gd" id="2_pattern"]
+[ext_resource type="Resource" path="res://data/enemies/gravekeeper.tres" id="3_enemy"]
+
+[sub_resource type="Resource" id="Pattern_shovel"]
+script = ExtResource("2_pattern")
+id = &"gravekeeper_shovel"
+display_name = "Shovel Sweep"
+kind = 7
+weight = 1.3
+min_range = 0.0
+max_range = 5.0
+telegraph_seconds = 1.1
+recovery_seconds = 1.3
+cooldown_seconds = 1.8
+telegraph_sound = &"gravekeeper_shovel_tell"
+attack_sound = &"gravekeeper_shovel_swing"
+
+[sub_resource type="Resource" id="Pattern_portals"]
+script = ExtResource("2_pattern")
+id = &"gravekeeper_portals"
+display_name = "Grave Portals"
+kind = 8
+weight = 1.0
+min_range = 2.0
+max_range = 18.0
+telegraph_seconds = 1.3
+recovery_seconds = 1.1
+cooldown_seconds = 2.6
+telegraph_sound = &"gravekeeper_portal_tell"
+
+[sub_resource type="Resource" id="Pattern_gates"]
+script = ExtResource("2_pattern")
+id = &"gravekeeper_gates"
+display_name = "Ghost Gates"
+kind = 9
+weight = 0.8
+min_range = 4.0
+max_range = 16.0
+telegraph_seconds = 1.4
+recovery_seconds = 1.1
+cooldown_seconds = 3.2
+telegraph_sound = &"gravekeeper_gate_tell"
+
+[resource]
+script = ExtResource("1_boss")
+id = &"gravekeeper"
+display_name = "THE GRAVEKEEPER"
+enemy = ExtResource("3_enemy")
+patterns = Array[ExtResource("2_pattern")]([SubResource("Pattern_shovel"), SubResource("Pattern_portals"), SubResource("Pattern_gates")])
+approach_speed = 2.4
+catch_up_speed = 4.8
+turn_rate_degrees = 95.0
+emerge_seconds = 1.6
+burrow_seconds = 0.9
+first_attack_delay = 1.6
+arrival_warning_seconds = 3.0
+arrival_distance = 12.0
+min_emerge_distance = 9.0
+music_cue = &"gravekeeper"
+warning_sound = &"gravekeeper_warning"
+emerge_sound = &"gravekeeper_emerge"
+burrow_sound = &"gravekeeper_burrow"

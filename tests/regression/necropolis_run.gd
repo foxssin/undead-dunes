@@ -23,15 +23,16 @@ extends SceneTree
 #   spawns      bounded arrivals stay inside the walls and off every solid
 #               footprint, also beside an island; a safe rescue point
 #   combat      a Walker killed through its own damage path counts once
-#   boss        a regular Endless boss warns and emerges inside the walls and
-#               off the islands; its genuine kill counts and reserves a chest
-#   timed       Survive 5 Min: the timeline exists, the Dune Abomination
-#               finale rises at 5:00 inside the room and its kill secures the
-#               victory
-#   survival15  Survive 15 Min: the list timeline, midboss I at 300 s and the
-#               escalated midboss II at 600 s (one chest each), no win before
-#               15:00, the REGULAR finale (escalated stage-3 Abomination,
-#               never the hunter) rises at 900 s inside the room; only its
+#   boss        a regular Endless boss (the Gravekeeper, never the Dune
+#               Abomination) warns and emerges inside the walls and off the
+#               islands; its genuine kill counts and reserves a chest
+#   timed       Survive 5 Min: the timeline exists, the Gravekeeper finale
+#               (unescalated) rises at 5:00 inside the room and its kill
+#               secures the victory; the result names the Gravekeeper
+#   survival15  Survive 15 Min: the list timeline, the Gravekeeper midboss I at
+#               300 s and its escalated midboss II at 600 s (one chest each),
+#               no win before 15:00, the REGULAR finale (escalated stage-3
+#               Gravekeeper, never the hunter) rises at 900 s inside the room; only its
 #               genuine kill secures the victory with ONE timed_finale chest;
 #               no hunter chest, fact, toast, HUD or result text; the
 #               survival15 victory is committed, never a hunter victory
@@ -62,8 +63,8 @@ const PERSISTED := ["user://input_settings.cfg", "user://locale_settings.cfg", "
 const FLOW_PLAYING := 0
 const ROOM := Rect2(-48, -43, 96, 86)
 const SECTION_MINIMUMS := {
-	"entry": 9, "world": 14, "physics": 4, "spawns": 4, "combat": 2, "boss": 5, "timed": 5, "survival15": 18,
-	"retry": 6, "restart": 6, "desert": 11,
+	"entry": 9, "world": 15, "physics": 4, "spawns": 4, "combat": 2, "boss": 6, "timed": 6, "survival15": 18,
+	"retry": 6, "restart": 6, "desert": 12,
 }
 
 var checks := 0
@@ -341,6 +342,9 @@ func _test_world() -> void:
 		and not ids.has(&"burrowing_scorpion"), "the Necropolis spawn mix of existing enemies (no sand burrowers)")
 	check(ga.get_current_music_cue() == &"necropolis" and arena.bosses.regular_boss_music_cue == &"gravekeeper",
 		"the Necropolis world cue plays and the regular boss carries the Gravekeeper cue")
+	check(arena.bosses.boss.id == &"gravekeeper" and arena.bosses.boss.enemy.id == &"gravekeeper"
+		and String(arena.bosses.get_event_display_name()) == "THE GRAVEKEEPER",
+		"the director's regular boss is the world's Gravekeeper (selected before configure)")
 	check((arena.director.area_blocked as Array).size() == 48 and (arena.bosses.placement_blocked as Array).size() == 48,
 		"spawns and boss points know the 48 solid footprints")
 	arena.advance_frame(0.1)
@@ -421,6 +425,8 @@ func _test_boss(arena: Node) -> void:
 	steps(arena, 4.0)
 	var boss: Node3D = arena.bosses.get_boss()
 	check(boss != null and placeable(arena, boss.global_position, 1.0), "the boss emerges on open floor")
+	check(boss != null and boss.definition.id == &"gravekeeper" and not bool(boss.call(&"pixel_identity_ok"))
+		and not bool(arena.bosses.is_hunter_boss(boss)), "it is the Gravekeeper: no Abomination identity, never the hunter")
 	var kills := int(arena.boss_kills)
 	if boss != null:
 		kill(boss)
@@ -447,10 +453,13 @@ func _test_timed() -> void:
 	check(placeable(arena, arena.bosses.warning_point, 1.0), "the finale warning lies inside the walls and off the islands")
 	steps(arena, 3.5)
 	var boss: Node3D = arena.bosses.get_boss()
-	check(boss != null and boss.definition.id == &"dune_abomination", "the Dune Abomination finale rises")
+	check(boss != null and boss.definition.id == &"gravekeeper" and not bool(boss.call(&"is_escalated")),
+		"the unescalated Gravekeeper finale rises")
 	if boss != null:
 		kill(boss)
 	check(bool(arena.victory_secured), "its genuine kill secures the victory (winnable finale)")
+	check(StringName(arena.get_result_details().get("regular_boss", &"")) == &"gravekeeper",
+		"the result details name the Gravekeeper as the world's regular boss")
 	paused = false
 	await to_title()
 
@@ -476,16 +485,18 @@ func _test_survival15() -> void:
 		"the objective and the 14:30 announcement name the regular boss, never the Pursuer")
 	var first := due_boss(arena, 300.0)
 	check(first != null and int(first.get("stage")) == 1 and bool(bosses.is_midboss_event_active())
-		and not bool(bosses.is_finale_event_active()) and placeable(arena, first.global_position, 1.0),
-		"300 s: midboss I rises inside the walls, off the islands")
+		and not bool(bosses.is_finale_event_active()) and placeable(arena, first.global_position, 1.0)
+		and first.definition.id == &"gravekeeper",
+		"300 s: the Gravekeeper midboss I rises inside the walls, off the islands")
 	kill(first)
 	check(int(arena.boss_kills) == 1 and count_prefix(arena, "boss:") == 1 and not bool(arena.victory_secured),
 		"its kill reserves ONE midboss chest; the run continues")
 	paused = false
 	await frames(1)
 	var second := due_boss(arena, 600.0)
-	check(second != null and int(second.get("stage")) == 2 and bool(second.call(&"is_escalated")),
-		"600 s: midboss II, the escalated Abomination")
+	check(second != null and int(second.get("stage")) == 2 and bool(second.call(&"is_escalated"))
+		and second.definition.id == &"gravekeeper" and not bool(second.get("escalation_active")),
+		"600 s: midboss II, the escalated Gravekeeper (never the Abomination's escalation)")
 	kill(second)
 	check(int(arena.boss_kills) == 2 and count_prefix(arena, "boss:") == 2
 		and bosses.schedule.midboss_state(1) == BossSchedule.PlanState.DEFEATED, "its own chest; both midbosses defeated")
@@ -496,7 +507,7 @@ func _test_survival15() -> void:
 	paused = false
 	await frames(1)
 	var finale := due_boss(arena, 900.0)
-	check(finale != null and finale.definition.id == &"dune_abomination" and int(finale.get("stage")) == 3
+	check(finale != null and finale.definition.id == &"gravekeeper" and int(finale.get("stage")) == 3
 		and bool(finale.call(&"is_escalated")) and not bool(bosses.is_hunter_boss(finale)), "900 s: the regular finale boss rises (escalated stage 3), never the hunter")
 	if finale == null:
 		paused = false
@@ -638,4 +649,6 @@ func _test_desert() -> void:
 	check(String(desert15.hud.mode_label.text) == "SURVIVE 15 MIN + SLAY THE PURSUER"
 		and String(desert15.bosses.get_finale_display_name()) == String(desert15.bosses.get_hunter_display_name()),
 		"with its Pursuer objective and announcement")
+	check(desert15.bosses.boss.id == &"dune_abomination" and desert15.bosses.boss.enemy.id == &"dune_abomination",
+		"the Desert's regular boss stays the Dune Abomination")
 	await to_title()

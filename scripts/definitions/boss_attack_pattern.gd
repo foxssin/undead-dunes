@@ -96,7 +96,15 @@ extends Resource
 #                 by terrain. Shipped for both named charges: 100 HP and up to
 #                 1.2 m over 0.25 s. Bosses (the charger itself included) are
 #                 immune; the player is never shoved.
-enum Kind { CHARGE, SLAM, VOLLEY, CLEAVE, FURROW, RING, QUAKE }
+# GRAVEKEEPER ADDITIONS (appended; older values unchanged):
+#   SHOVEL (7) the locked shovel fan, PORTALS (8) staged grave portals under
+#   recent player positions, GATES (9) a short timed wall of ghost gates with
+#   a guaranteed gap. Geometry, warnings, stagger, enrage and stage escalation
+#   are read from GravekeeperTuning (data/bosses/gravekeeper_tuning.tres) by
+#   scripts/enemies/gravekeeper.gd; this resource only carries the shared
+#   fields (id, weight, ranges, recovery, cooldown, sounds). The body stays
+#   planted in ATTACK (the non-charge branch).
+enum Kind { CHARGE, SLAM, VOLLEY, CLEAVE, FURROW, RING, QUAKE, SHOVEL, PORTALS, GATES }
 
 @export var id: StringName = &"boss_charge"
 @export var display_name: String = "Charge"

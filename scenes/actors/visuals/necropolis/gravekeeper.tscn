@@ -1,0 +1,507 @@
+[gd_scene format=3]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/basalt.tres" id="Basalt"]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/copper.tres" id="Copper"]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/fire.tres" id="Fire"]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/gold.tres" id="Gold"]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/moss.tres" id="Moss"]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/obsidian.tres" id="Obsidian"]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/shroud.tres" id="Shroud"]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/silver.tres" id="Silver"]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/slate.tres" id="Slate"]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/sunmetal.tres" id="Sunmetal"]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/veil.tres" id="Veil"]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/verdigris.tres" id="Verdigris"]
+
+[sub_resource type="CylinderMesh" id="m1"]
+material = ExtResource("Veil")
+top_radius = 0.81
+bottom_radius = 1.19
+height = 2.38
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="m2"]
+material = ExtResource("Copper")
+top_radius = 1.18
+bottom_radius = 1.21
+height = 0.19
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="m3"]
+material = ExtResource("Basalt")
+top_radius = 0.83
+bottom_radius = 1.075
+height = 1.74
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="m4"]
+material = ExtResource("Veil")
+top_radius = 0.48
+bottom_radius = 0.83
+height = 0.47
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="m5"]
+material = ExtResource("Gold")
+top_radius = 1
+bottom_radius = 1.05
+height = 0.22
+radial_segments = 8
+rings = 1
+
+[sub_resource type="BoxMesh" id="m6"]
+material = ExtResource("Verdigris")
+size = Vector3(0.77, 1.65, 0.18)
+
+[sub_resource type="BoxMesh" id="m7"]
+material = ExtResource("Gold")
+size = Vector3(0.78, 0.095, 0.08)
+
+[sub_resource type="BoxMesh" id="m8"]
+material = ExtResource("Obsidian")
+size = Vector3(1.46, 1.16, 0.46)
+
+[sub_resource type="BoxMesh" id="m9"]
+material = ExtResource("Fire")
+size = Vector3(0.29, 0.29, 0.1)
+
+[sub_resource type="CylinderMesh" id="m10"]
+material = ExtResource("Obsidian")
+top_radius = 0.6
+bottom_radius = 0.84
+height = 1.34
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="m11"]
+material = ExtResource("Veil")
+top_radius = 0.45
+bottom_radius = 0.645
+height = 0.37
+radial_segments = 8
+rings = 1
+
+[sub_resource type="BoxMesh" id="m12"]
+material = ExtResource("Basalt")
+size = Vector3(0.65, 0.44, 1.16)
+
+[sub_resource type="BoxMesh" id="m13"]
+material = ExtResource("Veil")
+size = Vector3(0.62, 1.05, 0.82)
+
+[sub_resource type="BoxMesh" id="m14"]
+material = ExtResource("Copper")
+size = Vector3(0.94, 0.52, 1.03)
+
+[sub_resource type="BoxMesh" id="m15"]
+material = ExtResource("Gold")
+size = Vector3(0.93, 0.12, 1.07)
+
+[sub_resource type="BoxMesh" id="m16"]
+material = ExtResource("Sunmetal")
+size = Vector3(0.59, 0.22, 0.22)
+
+[sub_resource type="BoxMesh" id="m17"]
+material = ExtResource("Fire")
+size = Vector3(0.31, 0.095, 0.11)
+
+[sub_resource type="BoxMesh" id="m18"]
+material = ExtResource("Gold")
+size = Vector3(0.23, 0.45, 0.16)
+
+[sub_resource type="BoxMesh" id="m19"]
+material = ExtResource("Copper")
+size = Vector3(0.12, 0.57, 0.25)
+
+[sub_resource type="BoxMesh" id="m20"]
+material = ExtResource("Shroud")
+size = Vector3(0.19, 1.5, 0.21)
+
+[sub_resource type="BoxMesh" id="m21"]
+material = ExtResource("Gold")
+size = Vector3(0.245, 0.44, 0.22)
+
+[sub_resource type="BoxMesh" id="m22"]
+material = ExtResource("Sunmetal")
+size = Vector3(0.125, 0.36, 0.19)
+
+[sub_resource type="BoxMesh" id="m23"]
+material = ExtResource("Sunmetal")
+size = Vector3(0.57, 0.245, 0.22)
+
+[sub_resource type="BoxMesh" id="m24"]
+material = ExtResource("Obsidian")
+size = Vector3(0.066, 0.32, 0.05)
+
+[sub_resource type="BoxMesh" id="m25"]
+material = ExtResource("Gold")
+size = Vector3(0.18, 0.23, 0.09)
+
+[sub_resource type="BoxMesh" id="m26"]
+material = ExtResource("Obsidian")
+size = Vector3(0.062, 0.28, 0.065)
+
+[sub_resource type="BoxMesh" id="m27"]
+material = ExtResource("Fire")
+size = Vector3(0.2, 0.2, 0.145)
+
+[sub_resource type="BoxMesh" id="m28"]
+material = ExtResource("Verdigris")
+size = Vector3(0.61, 0.52, 1.04)
+
+[sub_resource type="CylinderMesh" id="m29"]
+material = ExtResource("Sunmetal")
+top_radius = 0.43
+bottom_radius = 0.185
+height = 0.31
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="m30"]
+material = ExtResource("Moss")
+top_radius = 0.14
+bottom_radius = 0.21
+height = 0.49
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="m31"]
+material = ExtResource("Fire")
+top_radius = 0.14
+bottom_radius = 0.165
+height = 0.41
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="m32"]
+material = ExtResource("Fire")
+top_radius = 0.035
+bottom_radius = 0.095
+height = 0.28
+radial_segments = 8
+rings = 1
+
+[sub_resource type="BoxMesh" id="m33"]
+material = ExtResource("Obsidian")
+size = Vector3(0.055, 0.11, 0.04)
+
+[sub_resource type="BoxMesh" id="m34"]
+material = ExtResource("Fire")
+size = Vector3(0.105, 0.15, 0.105)
+
+[sub_resource type="BoxMesh" id="m35"]
+material = ExtResource("Copper")
+size = Vector3(0.18, 3.65, 0.18)
+
+[sub_resource type="BoxMesh" id="m36"]
+material = ExtResource("Sunmetal")
+size = Vector3(0.69, 0.19, 0.28)
+
+[sub_resource type="BoxMesh" id="m37"]
+material = ExtResource("Gold")
+size = Vector3(0.53, 0.45, 0.54)
+
+[sub_resource type="BoxMesh" id="m38"]
+material = ExtResource("Basalt")
+size = Vector3(0.41, 0.62, 0.68)
+
+[sub_resource type="BoxMesh" id="m39"]
+material = ExtResource("Sunmetal")
+size = Vector3(0.53, 0.36, 0.31)
+
+[sub_resource type="BoxMesh" id="m40"]
+material = ExtResource("Silver")
+size = Vector3(1.08, 1.14, 0.28)
+
+[sub_resource type="BoxMesh" id="m41"]
+material = ExtResource("Slate")
+size = Vector3(0.91, 0.93, 0.13)
+
+[sub_resource type="BoxMesh" id="m42"]
+material = ExtResource("Silver")
+size = Vector3(0.7, 0.38, 0.28)
+
+[sub_resource type="BoxMesh" id="m43"]
+material = ExtResource("Fire")
+size = Vector3(0.22, 0.22, 0.05)
+
+[node name="Gravekeeper" type="Node3D"]
+
+[node name="Cloak" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.35, -0.3)
+mesh = SubResource("m1")
+
+[node name="Hem" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.23, -0.3)
+mesh = SubResource("m2")
+
+[node name="Back" type="MeshInstance3D" parent="."]
+position = Vector3(-0.09, 2.58, -0.38)
+mesh = SubResource("m3")
+
+[node name="Neck" type="MeshInstance3D" parent="."]
+position = Vector3(0, 3.38, -0.13)
+mesh = SubResource("m4")
+
+[node name="Girdle" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.51, -0.22)
+mesh = SubResource("m5")
+
+[node name="Drape" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.15, 0.85)
+mesh = SubResource("m6")
+
+[node name="Edge" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.44, 0.958)
+mesh = SubResource("m7")
+
+[node name="Bib" type="MeshInstance3D" parent="."]
+position = Vector3(0, 2.08, 0.72)
+mesh = SubResource("m8")
+
+[node name="Heart" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.56, 1.03)
+rotation = Vector3(0, 0, 0.7854)
+mesh = SubResource("m9")
+
+[node name="Cowl" type="MeshInstance3D" parent="."]
+position = Vector3(0, 2.96, 0.55)
+mesh = SubResource("m10")
+
+[node name="Hood" type="MeshInstance3D" parent="."]
+position = Vector3(0, 3.53, 0.5)
+mesh = SubResource("m11")
+
+[node name="LeftFoot" type="MeshInstance3D" parent="."]
+position = Vector3(-0.58, 0.22, 0.52)
+mesh = SubResource("m12")
+
+[node name="LeftArm" type="MeshInstance3D" parent="."]
+position = Vector3(-1.12, 2.07, 0.2)
+rotation = Vector3(0, 0, -0.22)
+mesh = SubResource("m13")
+
+[node name="LeftPauldron" type="MeshInstance3D" parent="."]
+position = Vector3(-1.07, 2.63, 0.02)
+rotation = Vector3(0, 0, -0.29)
+mesh = SubResource("m14")
+
+[node name="LeftScute" type="MeshInstance3D" parent="."]
+position = Vector3(-1.16, 2.46, 0.06)
+rotation = Vector3(0, 0, -0.29)
+mesh = SubResource("m15")
+
+[node name="LeftBrow" type="MeshInstance3D" parent="."]
+position = Vector3(-0.325, 3.23, 1.34)
+rotation = Vector3(0, 0, -0.15)
+mesh = SubResource("m16")
+
+[node name="LeftEye" type="MeshInstance3D" parent="."]
+position = Vector3(-0.31, 3.025, 1.39)
+rotation = Vector3(0, 0, -0.15)
+mesh = SubResource("m17")
+
+[node name="LeftCheek" type="MeshInstance3D" parent="."]
+position = Vector3(-0.465, 2.79, 1.34)
+rotation = Vector3(0, 0, 0.2)
+mesh = SubResource("m18")
+
+[node name="LeftTemple" type="MeshInstance3D" parent="."]
+position = Vector3(-0.64, 3.07, 1.2)
+mesh = SubResource("m19")
+
+[node name="LeftCloth" type="MeshInstance3D" parent="."]
+position = Vector3(-0.51, 1.22, 0.81)
+rotation = Vector3(0, 0, -0.19)
+mesh = SubResource("m20")
+
+[node name="RightFoot" type="MeshInstance3D" parent="."]
+position = Vector3(0.58, 0.22, 0.52)
+mesh = SubResource("m12")
+
+[node name="RightArm" type="MeshInstance3D" parent="."]
+position = Vector3(1.12, 2.07, 0.2)
+rotation = Vector3(0, 0, 0.22)
+mesh = SubResource("m13")
+
+[node name="RightPauldron" type="MeshInstance3D" parent="."]
+position = Vector3(1.07, 2.63, 0.02)
+rotation = Vector3(0, 0, 0.29)
+mesh = SubResource("m14")
+
+[node name="RightScute" type="MeshInstance3D" parent="."]
+position = Vector3(1.16, 2.46, 0.06)
+rotation = Vector3(0, 0, 0.29)
+mesh = SubResource("m15")
+
+[node name="RightBrow" type="MeshInstance3D" parent="."]
+position = Vector3(0.325, 3.23, 1.34)
+rotation = Vector3(0, 0, 0.15)
+mesh = SubResource("m16")
+
+[node name="RightEye" type="MeshInstance3D" parent="."]
+position = Vector3(0.31, 3.025, 1.39)
+rotation = Vector3(0, 0, 0.15)
+mesh = SubResource("m17")
+
+[node name="RightCheek" type="MeshInstance3D" parent="."]
+position = Vector3(0.465, 2.79, 1.34)
+rotation = Vector3(0, 0, -0.2)
+mesh = SubResource("m18")
+
+[node name="RightTemple" type="MeshInstance3D" parent="."]
+position = Vector3(0.64, 3.07, 1.2)
+mesh = SubResource("m19")
+
+[node name="RightCloth" type="MeshInstance3D" parent="."]
+position = Vector3(0.51, 1.22, 0.81)
+rotation = Vector3(0, 0, 0.19)
+mesh = SubResource("m20")
+
+[node name="Mask" type="MeshInstance3D" parent="."]
+position = Vector3(-0.17, 2.795, 1.35)
+mesh = SubResource("m21")
+
+[node name="Nose" type="MeshInstance3D" parent="."]
+position = Vector3(0.02, 2.99, 1.47)
+rotation = Vector3(0, 0, -0.12)
+mesh = SubResource("m22")
+
+[node name="Jaw" type="MeshInstance3D" parent="."]
+position = Vector3(-0.04, 2.515, 1.29)
+mesh = SubResource("m23")
+
+[node name="Fracture" type="MeshInstance3D" parent="."]
+position = Vector3(0.145, 2.57, 1.419)
+rotation = Vector3(0, 0, -0.36)
+mesh = SubResource("m24")
+
+[node name="Chip" type="MeshInstance3D" parent="."]
+position = Vector3(0.272, 2.676, 1.373)
+rotation = Vector3(0, 0, 0.13)
+mesh = SubResource("m25")
+
+[node name="BrowChip" type="MeshInstance3D" parent="."]
+position = Vector3(0.19, 3.235, 1.469)
+rotation = Vector3(0, 0, 0.37)
+mesh = SubResource("m26")
+
+[node name="Seal" type="MeshInstance3D" parent="."]
+position = Vector3(0, 3.46, 1.22)
+rotation = Vector3(0, 0, 0.7854)
+mesh = SubResource("m27")
+
+[node name="LeftForearm" type="MeshInstance3D" parent="."]
+position = Vector3(-1.42, 1.99, 0.86)
+rotation = Vector3(0, 0, -0.26)
+mesh = SubResource("m28")
+
+[node name="Bowl" type="MeshInstance3D" parent="."]
+position = Vector3(-1.61, 2.24, 1.18)
+mesh = SubResource("m29")
+
+[node name="CapturedSoulHalo" type="MeshInstance3D" parent="."]
+position = Vector3(-1.61, 2.68, 1.18)
+mesh = SubResource("m30")
+
+[node name="CapturedSoulFlame" type="MeshInstance3D" parent="."]
+position = Vector3(-1.61, 2.77, 1.18)
+mesh = SubResource("m31")
+
+[node name="CapturedSoulTip" type="MeshInstance3D" parent="."]
+position = Vector3(-1.56, 3.06, 1.18)
+rotation = Vector3(0, 0, 0.12)
+mesh = SubResource("m32")
+
+[node name="CapturedSoulL" type="MeshInstance3D" parent="."]
+position = Vector3(-1.685, 2.8, 1.335)
+mesh = SubResource("m33")
+
+[node name="CapturedSoulR" type="MeshInstance3D" parent="."]
+position = Vector3(-1.535, 2.8, 1.335)
+mesh = SubResource("m33")
+
+[node name="WispHalo" type="MeshInstance3D" parent="."]
+position = Vector3(-1.29, 3.57, -0.19)
+mesh = SubResource("m30")
+
+[node name="WispFlame" type="MeshInstance3D" parent="."]
+position = Vector3(-1.29, 3.66, -0.19)
+mesh = SubResource("m31")
+
+[node name="WispTip" type="MeshInstance3D" parent="."]
+position = Vector3(-1.24, 3.95, -0.19)
+rotation = Vector3(0, 0, 0.12)
+mesh = SubResource("m32")
+
+[node name="WispL" type="MeshInstance3D" parent="."]
+position = Vector3(-1.365, 3.69, -0.035)
+mesh = SubResource("m33")
+
+[node name="WispR" type="MeshInstance3D" parent="."]
+position = Vector3(-1.215, 3.69, -0.035)
+mesh = SubResource("m33")
+
+[node name="Wick" type="MeshInstance3D" parent="."]
+position = Vector3(-1.71, 3.32, 1.06)
+mesh = SubResource("m34")
+
+[node name="SpadeShaft" type="MeshInstance3D" parent="."]
+position = Vector3(1.64, 2.3, 0.98)
+rotation = Vector3(0, 0, -0.21)
+mesh = SubResource("m35")
+
+[node name="SpadeGrip" type="MeshInstance3D" parent="."]
+position = Vector3(2.03, 4.12, 0.98)
+rotation = Vector3(0, 0, -0.21)
+mesh = SubResource("m36")
+
+[node name="Gauntlet" type="MeshInstance3D" parent="."]
+position = Vector3(1.6, 2.12, 0.96)
+rotation = Vector3(0, 0, -0.22)
+mesh = SubResource("m37")
+
+[node name="Cuff" type="MeshInstance3D" parent="."]
+position = Vector3(1.37, 2.04, 0.8)
+rotation = Vector3(0, 0, -0.18)
+mesh = SubResource("m38")
+
+[node name="BladeCollar" type="MeshInstance3D" parent="."]
+position = Vector3(1.43, 1.38, 1.09)
+rotation = Vector3(0, 0, -0.21)
+mesh = SubResource("m39")
+
+[node name="Blade" type="MeshInstance3D" parent="."]
+position = Vector3(1.32, 0.82, 1.23)
+rotation = Vector3(0, 0, -0.21)
+mesh = SubResource("m40")
+
+[node name="BladeFace" type="MeshInstance3D" parent="."]
+position = Vector3(1.34, 0.92, 1.4)
+rotation = Vector3(0, 0, -0.21)
+mesh = SubResource("m41")
+
+[node name="BladeEdge" type="MeshInstance3D" parent="."]
+position = Vector3(1.172, 0.276, 1.23)
+rotation = Vector3(0, 0, -0.21)
+mesh = SubResource("m42")
+
+[node name="BladeRune" type="MeshInstance3D" parent="."]
+position = Vector3(1.35, 0.94, 1.49)
+rotation = Vector3(0, 0, 0.7854)
+mesh = SubResource("m43")
