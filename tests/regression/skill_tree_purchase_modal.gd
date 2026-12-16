@@ -26,7 +26,9 @@ extends SceneTree
 #   warden     the Reaper buys Warden Blades through the dialog (6 SP after
 #              Walking Speed 1; Last Harvest never required), nothing is
 #              equipped automatically, the Passive Loadout page and the
-#              Loadout dialog equip it, the Character Select summary follows;
+#              Loadout dialog equip / unequip it through the passive
+#              selection dialog (slot press opens it, only its armed Equip /
+#              Unequip changes the slot), the Character Select summary follows;
 #              Passive Slots II / III through the Shared page
 #   respec     the separate respec confirmations still work
 #
@@ -207,6 +209,14 @@ func wait_armed(dialog: Control) -> bool:
 	var purchase: Control = dialog.purchase_modal
 	for index in range(60):
 		if bool(purchase.call("is_armed")):
+			return true
+		await create_timer(0.05, true, false, true).timeout
+	return false
+
+
+func wait_picker_armed(picker: Control) -> bool:
+	for index in range(60):
+		if bool(picker.call("is_armed")):
 			return true
 		await create_timer(0.05, true, false, true).timeout
 	return false
@@ -661,8 +671,23 @@ func _test_warden() -> void:
 	check(bool(dialog.call("is_loadout_page")) and dialog.passive_panel.is_visible_in_tree(), "the Passive Loadout page is shown")
 	var slots: Array = dialog.passive_panel.get("slot_buttons")
 	check(root.gui_get_focus_owner() == slots[0], "focus starts on slot 1")
+	# CHANGED CONTRACT (passive selection dialog): a slot press no longer
+	# cycles the slot; it opens the selection dialog and only its armed,
+	# explicit Equip changes the slot (checked here step by step).
 	await tap_key(KEY_ENTER)
-	check(gp.get_run_passives(&"gunslinger") == [&"warden_blades"], "Enter on slot 1 equips Warden Blades for the Gunslinger")
+	var picker: Control = dialog.passive_panel.get("select_modal")
+	check(picker != null and picker.visible and gp.get_run_passives(&"gunslinger").is_empty(),
+		"Enter on slot 1 opens the passive selection dialog; nothing is equipped by the press")
+	check(StringName(picker.get("selected")) == &"warden_blades"
+		and root.gui_get_focus_owner() == picker.call("card_button", &"warden_blades"),
+		"the owned Warden Blades is preselected and focused")
+	check(await wait_picker_armed(picker), "the selection dialog arms")
+	await tap_key(KEY_ENTER)
+	check(root.gui_get_focus_owner() == picker.get("equip_button") and gp.get_run_passives(&"gunslinger").is_empty(),
+		"Confirm on the card only selects it and moves focus to Equip")
+	await tap_key(KEY_ENTER)
+	check(gp.get_run_passives(&"gunslinger") == [&"warden_blades"], "Equip equips Warden Blades for the Gunslinger")
+	check(not picker.visible and root.gui_get_focus_owner() == slots[0], "the dialog closes and slot 1 has focus again")
 	# The tree tab only changes the SHOWN tree; Character Select keeps the
 	# selected Reaper (and its own, still empty, passive summary).
 	check(int(session.selected_character) == 1 and gp.get_run_passives(&"desert_reaper").is_empty()
@@ -673,6 +698,7 @@ func _test_warden() -> void:
 	check(gp.get_run_passives(&"gunslinger") == [&"warden_blades"]
 		and String(dialog.passive_panel.result_label.text) == "Slot 2 is locked. Unlock it with Passive Slots on the Shared page (6 SP).",
 		"slot 2 is locked and explains its unlock (Passive Slots, 6 SP)")
+	check(not picker.visible, "a locked slot opens no selection dialog")
 	# Passive Slots II through the Shared page (Gunslinger pays 6), then III (10).
 	dialog.call("show_page", &"shared")
 	await frames(3)
@@ -683,9 +709,25 @@ func _test_warden() -> void:
 	check(points(&"gunslinger") == 0 and int(gp.get_passive_loadout_view(&"gunslinger").capacity) == 3, "Passive Slots III for 10")
 	dialog.call("show_page", &"loadout")
 	await frames(3)
-	dialog.passive_panel.call("cycle_slot", 1)
-	check(not bool(dialog.passive_panel.last_result.ok) or gp.get_run_passives(&"gunslinger").size() == 1,
-		"the same passive is never equipped twice")
+	# CHANGED CONTRACT (passive selection dialog): the duplicate refusal is
+	# now visible BEFORE any request (Equip disabled with the reason) and a
+	# forced Equip is still refused without a change.
+	check(bool(dialog.passive_panel.call("open_selection", 1)) and picker.visible, "slot 2 opens the selection dialog")
+	check(StringName(picker.get("selected")) == &"warden_blades" and (picker.get("equip_button") as Button).disabled
+		and String((picker.get("status_label") as Label).text).contains("slot 1"),
+		"Warden Blades (already in slot 1) cannot be equipped twice; the status names slot 1")
+	# equip_requests counts the dialog's lifetime: exactly the one accepted
+	# Equip of slot 1 above; the forced duplicate must not add a request.
+	var requests_before := int(picker.get("equip_requests"))
+	var accepted_before := int(dialog.passive_panel.get("equips_accepted"))
+	picker.call("equip_now")
+	check(requests_before == 1 and gp.get_run_passives(&"gunslinger") == [&"warden_blades"]
+		and int(picker.get("equip_requests")) == requests_before
+		and int(dialog.passive_panel.get("equips_accepted")) == accepted_before and picker.visible,
+		"the same passive is never equipped twice (no new request; only the earlier slot 1 Equip counted)")
+	await tap_key(KEY_ESCAPE)
+	check(dialog.visible and not picker.visible and root.gui_get_focus_owner() == slots[1],
+		"Escape cancels only the selection dialog; the tree stays and slot 2 has focus again")
 	await tap_key(KEY_ESCAPE)
 	check(not dialog.visible, "Escape closes the tree")
 	check(int(session.selected_character) == 1 and String(select.wallet_label.text).contains(LocText.translate("Passives: none equipped")),
@@ -702,9 +744,19 @@ func _test_warden() -> void:
 	var loadout_slots: Array = select.loadout_modal.passive_panel.get("slot_buttons")
 	(loadout_slots[0] as Button).grab_focus()
 	await frames(2)
+	# CHANGED CONTRACT (passive selection dialog): the slot press opens the
+	# dialog; its Unequip button (a real mouse click once armed) empties it.
 	await tap_key(KEY_ENTER)
+	var loadout_picker: Control = select.loadout_modal.passive_panel.get("select_modal")
+	check(loadout_picker.visible and gp.get_run_passives(&"gunslinger") == [&"warden_blades"],
+		"pressing the slot in the Loadout dialog opens the selection dialog without a change")
+	check(await wait_picker_armed(loadout_picker), "the Loadout selection dialog arms")
+	await click(loadout_picker.get("unequip_button"))
+	await frames(2)
 	check(gp.get_run_passives(&"gunslinger").is_empty() and String(select.wallet_label.text).contains(LocText.translate("Passives: none equipped")),
-		"pressing the slot in the Loadout dialog unequips it; the summary follows")
+		"Unequip in the Loadout dialog empties the slot; the summary follows")
+	check(not loadout_picker.visible and select.loadout_modal.visible and root.gui_get_focus_owner() == loadout_slots[0],
+		"the selection dialog closes; the Loadout dialog stays with slot 1 focused")
 	await tap_key(KEY_ESCAPE)
 	check(not select.loadout_modal.visible and current_scene == select, "Escape closes the Loadout dialog")
 

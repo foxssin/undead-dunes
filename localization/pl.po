@@ -3934,6 +3934,84 @@ msgstr "Ta zdolność pasywna jest już założona w innym miejscu. Nic nie zost
 msgid "This slot is locked. Nothing was changed."
 msgstr "To miejsce jest zablokowane. Nic nie zostało zmienione."
 
+msgid "Press a slot to choose its passive in a list; only Equip or Unequip changes it. Empty slots are allowed; a passive works on its own and needs no button."
+msgstr "Naciśnij miejsce, aby wybrać jego zdolność pasywną z listy; zmienia je tylko Załóż lub Zdejmij. Puste miejsca są dozwolone; zdolność pasywna działa sama i nie wymaga przycisku."
+
+msgid "Offensive"
+msgstr "Ofensywne"
+
+msgid "Defensive"
+msgstr "Defensywne"
+
+msgid "Utility"
+msgstr "Użytkowe"
+
+msgid "All"
+msgstr "Wszystkie"
+
+msgid "{filter} ({count})"
+msgstr "{filter} ({count})"
+
+msgid "Choose a passive for slot {slot}"
+msgstr "Wybierz zdolność pasywną dla miejsca {slot}"
+
+msgid "{character}: slot {slot} is empty"
+msgstr "{character}: miejsce {slot} jest puste"
+
+msgid "{character}: slot {slot} holds {passive}"
+msgstr "{character}: w miejscu {slot} jest {passive}"
+
+msgid "No passives in this category yet. More passives will follow in later updates."
+msgstr "Brak zdolności pasywnych w tej kategorii. Kolejne pojawią się w późniejszych aktualizacjach."
+
+msgid "Choose another category to see available passives."
+msgstr "Wybierz inną kategorię, aby zobaczyć dostępne zdolności pasywne."
+
+msgid "Equipped in this slot"
+msgstr "Założona w tym miejscu"
+
+msgid "Equipped in slot {slot}"
+msgstr "Założona w miejscu {slot}"
+
+msgid "Locked: {cost} SP in the {character} tree"
+msgstr "Zablokowana: {cost} PU w drzewku postaci {character}"
+
+msgid "No passive selected"
+msgstr "Nie wybrano zdolności pasywnej"
+
+msgid "Category: {category}"
+msgstr "Kategoria: {category}"
+
+msgid "Level-up ranks in a run (up to {max})"
+msgstr "Rangi z awansów w rozgrywce (do {max})"
+
+msgid "Owned through the {character} tree. Every character can equip it; a respec of that tree removes it again."
+msgstr "Posiadana dzięki drzewku postaci {character}. Każda postać może ją założyć; reset tego drzewka znów ją usuwa."
+
+msgid "Equip {passive} in slot {slot}"
+msgstr "Załóż: {passive} w miejscu {slot}"
+
+msgid "Equip"
+msgstr "Załóż"
+
+msgid "Unequip {passive}"
+msgstr "Zdejmij: {passive}"
+
+msgid "Unequip"
+msgstr "Zdejmij"
+
+msgid "Choose a passive from the list first."
+msgstr "Najpierw wybierz zdolność pasywną z listy."
+
+msgid "Locked: buy it in its origin tree first. Nothing was changed."
+msgstr "Zablokowana: najpierw kup ją w jej drzewku pochodzenia. Nic nie zostało zmienione."
+
+msgid "Already equipped in this slot."
+msgstr "Już założona w tym miejscu."
+
+msgid "Already equipped in slot {slot}. A passive can be equipped only once per character."
+msgstr "Już założona w miejscu {slot}. Każdą zdolność pasywną można założyć tylko raz na postać."
+
 msgid "Passives: none equipped"
 msgstr "Zdolności pasywne: brak"
 

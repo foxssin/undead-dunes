@@ -3934,6 +3934,84 @@ msgstr "Diese Passive ist bereits in einem anderen Platz ausgerüstet. Nichts wu
 msgid "This slot is locked. Nothing was changed."
 msgstr "Dieser Platz ist gesperrt. Nichts wurde geändert."
 
+msgid "Press a slot to choose its passive in a list; only Equip or Unequip changes it. Empty slots are allowed; a passive works on its own and needs no button."
+msgstr "Drücke einen Platz, um seine Passive aus einer Liste zu wählen; nur Ausrüsten oder Ablegen ändert ihn. Leere Plätze sind erlaubt; eine Passive wirkt von selbst und braucht keine Taste."
+
+msgid "Offensive"
+msgstr "Offensiv"
+
+msgid "Defensive"
+msgstr "Defensiv"
+
+msgid "Utility"
+msgstr "Nützlich"
+
+msgid "All"
+msgstr "Alle"
+
+msgid "{filter} ({count})"
+msgstr "{filter} ({count})"
+
+msgid "Choose a passive for slot {slot}"
+msgstr "Passive für Platz {slot} wählen"
+
+msgid "{character}: slot {slot} is empty"
+msgstr "{character}: Platz {slot} ist leer"
+
+msgid "{character}: slot {slot} holds {passive}"
+msgstr "{character}: Platz {slot} enthält {passive}"
+
+msgid "No passives in this category yet. More passives will follow in later updates."
+msgstr "In dieser Kategorie gibt es noch keine Passive. Weitere Passive folgen in späteren Updates."
+
+msgid "Choose another category to see available passives."
+msgstr "Wähle eine andere Kategorie, um verfügbare Passive zu sehen."
+
+msgid "Equipped in this slot"
+msgstr "In diesem Platz ausgerüstet"
+
+msgid "Equipped in slot {slot}"
+msgstr "In Platz {slot} ausgerüstet"
+
+msgid "Locked: {cost} SP in the {character} tree"
+msgstr "Gesperrt: {cost} FP im Baum von {character}"
+
+msgid "No passive selected"
+msgstr "Keine Passive gewählt"
+
+msgid "Category: {category}"
+msgstr "Kategorie: {category}"
+
+msgid "Level-up ranks in a run (up to {max})"
+msgstr "Ränge durch Stufenaufstiege im Lauf (bis zu {max})"
+
+msgid "Owned through the {character} tree. Every character can equip it; a respec of that tree removes it again."
+msgstr "Im Besitz über den Baum von {character}. Jede Figur kann sie ausrüsten; ein Zurücksetzen dieses Baums entfernt sie wieder."
+
+msgid "Equip {passive} in slot {slot}"
+msgstr "{passive} in Platz {slot} ausrüsten"
+
+msgid "Equip"
+msgstr "Ausrüsten"
+
+msgid "Unequip {passive}"
+msgstr "{passive} ablegen"
+
+msgid "Unequip"
+msgstr "Ablegen"
+
+msgid "Choose a passive from the list first."
+msgstr "Wähle zuerst eine Passive aus der Liste."
+
+msgid "Locked: buy it in its origin tree first. Nothing was changed."
+msgstr "Gesperrt: Kaufe sie zuerst in ihrem Ursprungsbaum. Nichts wurde geändert."
+
+msgid "Already equipped in this slot."
+msgstr "Bereits in diesem Platz ausgerüstet."
+
+msgid "Already equipped in slot {slot}. A passive can be equipped only once per character."
+msgstr "Bereits in Platz {slot} ausgerüstet. Jede Passive kann pro Figur nur einmal ausgerüstet werden."
+
 msgid "Passives: none equipped"
 msgstr "Passive: keine ausgerüstet"
 

@@ -267,6 +267,15 @@ func _input(event: InputEvent) -> void:
 			# Start cannot bypass the dialog; the Loadout shortcut waits.
 			get_viewport().set_input_as_handled()
 		return
+	if loadout_modal.visible and bool(loadout_modal.call("is_passive_selecting")):
+		# The passive selection dialog is the top layer: Back cancels only it
+		# (it normally consumes Back itself first); M / Start never bypass it.
+		if event.is_action_pressed(&"ui_cancel"):
+			get_viewport().set_input_as_handled()
+			loadout_modal.call("cancel_passive_selection")
+		elif event.is_action_pressed(GameInput.PAUSE_ACTION) or shortcut:
+			get_viewport().set_input_as_handled()
+		return
 	if loadout_modal.visible:
 		if event.is_action_pressed(&"ui_cancel") or shortcut:
 			get_viewport().set_input_as_handled()

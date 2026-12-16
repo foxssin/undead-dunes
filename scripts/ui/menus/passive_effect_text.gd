@@ -1,0 +1,95 @@
+extends RefCounted
+
+# ---------------------------------------------------------------------------
+# PassiveEffectText: the player-facing EFFECT texts of an equipable passive
+# (docs/ARCHITECTURE.md "Passives", selection dialog). Presentation only;
+# preloaded (no global class); computes no balance number of its own.
+#
+#   base_text(id)       the base form with its exact numbers, read from the
+#                       passive's *_rules.gd constants (the same text the
+#                       Skill Tree detail shows; SkillTreeModal delegates here)
+#   upgrade_ranks(id)   every run rank a level-up can add (1..MAX_RANK), each
+#                       with the rows UpgradePresentation.passive_rows builds
+#                       from the rules' rank_effect() (the same rows the
+#                       level-up card shows). Rows repeated by EVERY rank
+#                       (rules / parity notes) are returned once as
+#                       "general" so the dialog never prints them three times.
+# Decimals use LocText.format_number (decimal comma in German / Polish).
+# ---------------------------------------------------------------------------
+
+const WardenRules := preload("res://scripts/passives/warden_blades_rules.gd")
+const SentinelRules := preload("res://scripts/passives/sentinel_revolvers_rules.gd")
+const ScrapRules := preload("res://scripts/passives/scrap_guardians_rules.gd")
+
+
+static func base_text(passive_id: StringName) -> String:
+	match passive_id:
+		WardenRules.ID:
+			return warden_base_text()
+		SentinelRules.ID:
+			return sentinel_base_text()
+		ScrapRules.ID:
+			return scrap_base_text()
+	return ""
+
+
+static func max_rank(passive_id: StringName) -> int:
+	match passive_id:
+		WardenRules.ID:
+			return WardenRules.MAX_RANK
+		SentinelRules.ID:
+			return SentinelRules.MAX_RANK
+		ScrapRules.ID:
+			return ScrapRules.MAX_RANK
+	return 0
+
+
+static func upgrade_ranks(passive_id: StringName) -> Dictionary:
+	# {"max_rank", "ranks": [{"rank", "rows"}], "general": rows}. A row is an
+	# UpgradePresentation row ({key, tone, text, before, after, primary}).
+	var top := max_rank(passive_id)
+	var per_rank: Array = []
+	var seen := {}
+	for rank in range(top):
+		var rows: Array = UpgradePresentation.passive_rows(passive_id, rank)
+		per_rank.append(rows)
+		for row: Dictionary in rows:
+			var key := StringName(row.get("key", &""))
+			seen[key] = int(seen.get(key, 0)) + 1
+	var general: Array = []
+	var ranks: Array = []
+	for index in range(per_rank.size()):
+		var own: Array = []
+		for row: Dictionary in per_rank[index]:
+			var shared := top > 1 and int(seen.get(StringName(row.get("key", &"")), 0)) >= top
+			if not shared:
+				own.append(row)
+			elif index == 0:
+				general.append(row)
+		ranks.append({"rank": index + 1, "rows": own})
+	return {"max_rank": top, "ranks": ranks, "general": general}
+
+
+static func scrap_base_text() -> String:
+	# The base form's exact numbers (ScrapGuardiansRules), localized decimals.
+	return LocText.tr_format("Base form: {shields} scrap shields on a {radius} m orbit share {charges} block charge; each block removes one enemy projectile, one charge returns every {seconds} s. No damage or reflection. The same for every character; level-ups add up to {ranks} run ranks.",
+		{"shields": ScrapRules.BASE_SHIELDS, "radius": LocText.format_number(ScrapRules.ORBIT_RADIUS, 1, 1),
+			"charges": ScrapRules.BASE_CAPACITY, "seconds": LocText.format_number(ScrapRules.BASE_RECHARGE, 0, 1),
+			"ranks": ScrapRules.MAX_RANK})
+
+
+static func sentinel_base_text() -> String:
+	# The base form's exact numbers (SentinelRevolversRules), localized decimals.
+	return LocText.tr_format("Base form: {revolvers} revolvers on a {radius} m orbit share one shot every {seconds} s at the nearest visible enemy within {range} m, {damage} damage per hit; walls block them. The same for every character; level-ups add up to {ranks} run ranks.",
+		{"revolvers": SentinelRules.REVOLVERS, "radius": LocText.format_number(SentinelRules.ORBIT_RADIUS, 1, 1),
+			"seconds": LocText.format_number(SentinelRules.BASE_INTERVAL, 1, 2),
+			"range": LocText.format_number(SentinelRules.BASE_RANGE, 0, 1),
+			"damage": LocText.format_number(SentinelRules.BASE_DAMAGE, 1, 2), "ranks": SentinelRules.MAX_RANK})
+
+
+static func warden_base_text() -> String:
+	# The base form's exact numbers (WardenBladesRules), localized decimals.
+	return LocText.tr_format("Base form: {blades} blades on a {radius} m orbit, {damage} damage per hit, each enemy at most once every {seconds} s. The same for every character; level-ups add up to {ranks} run ranks.",
+		{"blades": WardenRules.BASE_BLADES, "radius": LocText.format_number(WardenRules.BASE_RADIUS, 1, 1),
+			"damage": LocText.format_number(WardenRules.BASE_DAMAGE, 1, 2),
+			"seconds": LocText.format_number(WardenRules.HIT_COOLDOWN, 1, 1), "ranks": WardenRules.MAX_RANK})

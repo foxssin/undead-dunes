@@ -29,7 +29,10 @@ extends Control
 #              character (the PAYER, named on the page and in the dialog);
 #              its own separate Shared Respec.
 #   loadout    the PassiveLoadoutPanel of the shown character (slots, owned
-#              passives, where to buy them). Nothing is ever auto-equipped.
+#              passives, where to buy them). An unlocked slot opens the
+#              passive selection dialog (PassiveSelectModal); only its
+#              explicit Equip / Unequip changes the slot. Nothing is ever
+#              auto-equipped.
 #
 # PURCHASES: a node press (Confirm, click, controller south) NEVER buys. It
 #   opens the ONE SkillPurchaseModal (every character node, every shared node,
@@ -50,8 +53,9 @@ extends Control
 # NAVIGATION: arrows / D-pad move spatially between tabs, pages, graph nodes
 # (Left/Right inside a row, Up/Down to the nearest node of the next row), the
 # detail panel's loadout button and the footer; Confirm opens the focused
-# node's purchase dialog; Back closes the TOP layer only (purchase dialog,
-# then a respec confirmation, then the dialog) and restores focus. Stable node
+# node's purchase dialog; Back closes the TOP layer only (passive selection
+# dialog, purchase dialog, then a respec confirmation, then the dialog) and
+# restores focus. Stable node
 # ids everywhere, never positions.
 # ---------------------------------------------------------------------------
 
@@ -73,6 +77,7 @@ const Style := preload("res://scripts/ui/menus/skill_tree_style.gd")
 const PurchaseModal := preload("res://scripts/ui/menus/skill_purchase_modal.gd")
 const PassivePanel := preload("res://scripts/ui/menus/passive_loadout_panel.gd")
 const StatText := preload("res://scripts/ui/menus/character_stat_text.gd")
+const EffectText := preload("res://scripts/ui/menus/passive_effect_text.gd")
 # GameProgress gate reasons (mirrors SKILL_TREE_READ_ONLY / _RUN_ACTIVE).
 const BLOCK_READ_ONLY := &"read_only"
 const BLOCK_RUN_ACTIVE := &"run_active"
@@ -341,8 +346,16 @@ func is_purchase_open() -> bool:
 	return purchase_modal != null and purchase_modal.visible
 
 
+func is_passive_select_open() -> bool:
+	return passive_panel != null and bool(passive_panel.call("is_selecting"))
+
+
 func handle_cancel() -> void:
-	# Back closes the TOP layer only.
+	# Back closes the TOP layer only (the passive selection dialog of the
+	# Passive Loadout page counts as a layer: it cancels and restores the slot).
+	if is_passive_select_open():
+		passive_panel.call("cancel_selection")
+		return
 	if is_purchase_open():
 		close_purchase()
 		GameAudio.play_sfx(&"ui_back")
@@ -360,7 +373,7 @@ func show_character(shown_character: StringName) -> void:
 
 func show_page(target: StringName) -> void:
 	# The same boundary as pressing a page button (tests, accessibility).
-	if not page_ids.has(target) or is_confirming() or is_purchase_open():
+	if not page_ids.has(target) or is_confirming() or is_purchase_open() or is_passive_select_open():
 		return
 	if target == page:
 		return
@@ -1390,28 +1403,17 @@ func _detail_effect_text(node_view: Dictionary, kind: StringName) -> String:
 
 
 static func scrap_numbers_text() -> String:
-	# The base form's exact numbers (ScrapGuardiansRules), localized decimals.
-	return LocText.tr_format("Base form: {shields} scrap shields on a {radius} m orbit share {charges} block charge; each block removes one enemy projectile, one charge returns every {seconds} s. No damage or reflection. The same for every character; level-ups add up to {ranks} run ranks.",
-		{"shields": ScrapRules.BASE_SHIELDS, "radius": LocText.format_number(ScrapRules.ORBIT_RADIUS, 1, 1),
-			"charges": ScrapRules.BASE_CAPACITY, "seconds": LocText.format_number(ScrapRules.BASE_RECHARGE, 0, 1),
-			"ranks": ScrapRules.MAX_RANK})
+	# The base form's exact numbers; ONE text shared with the passive
+	# selection dialog (PassiveEffectText).
+	return EffectText.scrap_base_text()
 
 
 static func sentinel_numbers_text() -> String:
-	# The base form's exact numbers (SentinelRevolversRules), localized decimals.
-	return LocText.tr_format("Base form: {revolvers} revolvers on a {radius} m orbit share one shot every {seconds} s at the nearest visible enemy within {range} m, {damage} damage per hit; walls block them. The same for every character; level-ups add up to {ranks} run ranks.",
-		{"revolvers": SentinelRules.REVOLVERS, "radius": LocText.format_number(SentinelRules.ORBIT_RADIUS, 1, 1),
-			"seconds": LocText.format_number(SentinelRules.BASE_INTERVAL, 1, 2),
-			"range": LocText.format_number(SentinelRules.BASE_RANGE, 0, 1),
-			"damage": LocText.format_number(SentinelRules.BASE_DAMAGE, 1, 2), "ranks": SentinelRules.MAX_RANK})
+	return EffectText.sentinel_base_text()
 
 
 static func warden_numbers_text() -> String:
-	# The base form's exact numbers (WardenBladesRules), localized decimals.
-	return LocText.tr_format("Base form: {blades} blades on a {radius} m orbit, {damage} damage per hit, each enemy at most once every {seconds} s. The same for every character; level-ups add up to {ranks} run ranks.",
-		{"blades": WardenRules.BASE_BLADES, "radius": LocText.format_number(WardenRules.BASE_RADIUS, 1, 1),
-			"damage": LocText.format_number(WardenRules.BASE_DAMAGE, 1, 2),
-			"seconds": LocText.format_number(WardenRules.HIT_COOLDOWN, 1, 1), "ranks": WardenRules.MAX_RANK})
+	return EffectText.warden_base_text()
 
 
 func _render_loadout_summary() -> void:

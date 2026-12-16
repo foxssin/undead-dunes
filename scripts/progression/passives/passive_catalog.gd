@@ -20,8 +20,13 @@ extends RefCounted
 #                        (6 Scattergunner SP, requires
 #                        Walking Speed 1; a sibling of Dragon Breath)
 #
-# Catalog order is the stable display / loadout-cycle order; entries are
-# only ever APPENDED.
+# Catalog order is the stable display order (loadout panel, passive
+# selection dialog); entries are only ever APPENDED.
+#
+# CATEGORY (presentation only, never read by gameplay): the filter group of
+# the passive selection dialog. Every passive names exactly one of
+# CATEGORIES; a category may be empty (Utility has no passive yet) and the
+# dialog says so instead of hiding the filter.
 #
 # A passive needs NO new gameplay input: it works on its own while equipped.
 # Ids are stable profile keys (ProfilePassiveLoadouts) and upgrade card ids
@@ -34,20 +39,31 @@ const SENTINEL_REVOLVERS := &"sentinel_revolvers"
 const SCRAP_GUARDIANS := &"scrap_guardians"
 const NONE := &""
 
+const CATEGORY_OFFENSIVE := &"offensive"
+const CATEGORY_DEFENSIVE := &"defensive"
+const CATEGORY_UTILITY := &"utility"
+# Filter order of the selection dialog (after "All").
+const CATEGORIES: Array[StringName] = [CATEGORY_OFFENSIVE, CATEGORY_DEFENSIVE, CATEGORY_UTILITY]
+const CATEGORY_NAMES := {
+	CATEGORY_OFFENSIVE: "Offensive",
+	CATEGORY_DEFENSIVE: "Defensive",
+	CATEGORY_UTILITY: "Utility",
+}
+
 const PASSIVES := [
 	{"id": WARDEN_BLADES, "origin_character": &"desert_reaper", "origin_suffix": "passive.warden_blades",
 		"upgrade_id": &"warden_blades", "name": "Warden Blades",
 		"description": "Two spectral blades circle you on a wide outer ring and cut enemies they touch. Works for every character once equipped; level-ups can improve it.",
-		"icon": &"warden_blades"},
+		"icon": &"warden_blades", "category": CATEGORY_OFFENSIVE},
 	{"id": SENTINEL_REVOLVERS, "origin_character": &"gunslinger", "origin_suffix": "passive.sentinel_revolvers",
 		"upgrade_id": &"sentinel_revolvers", "name": "Sentinel Revolvers",
 		"description": "Two spectral revolvers float at your shoulders, aim on their own and take turns shooting the nearest visible enemy. Works for every character once equipped; level-ups can improve it.",
-		"icon": &"sentinel_revolvers"},
-	# Appended (catalog order = loadout cycle order).
+		"icon": &"sentinel_revolvers", "category": CATEGORY_OFFENSIVE},
+	# Appended (catalog order = display order).
 	{"id": SCRAP_GUARDIANS, "origin_character": &"scattergunner", "origin_suffix": "passive.scrap_guardians",
 		"upgrade_id": &"scrap_guardians", "name": "Scrap Guardians",
 		"description": "Two scrap shields circle close around you and block an enemy projectile when charged; they recharge over time and deal no damage. Works for every character once equipped; level-ups can improve it.",
-		"icon": &"scrap_guardians"},
+		"icon": &"scrap_guardians", "category": CATEGORY_DEFENSIVE},
 ]
 
 
@@ -109,9 +125,30 @@ static func icon_id(passive_id: StringName) -> StringName:
 	return StringName(entry(passive_id).get("icon", &""))
 
 
+static func category(passive_id: StringName) -> StringName:
+	# The filter category (see CATEGORY); &"" for an unknown passive.
+	return StringName(entry(passive_id).get("category", &""))
+
+
+static func category_name(category_id: StringName) -> String:
+	# English source message of a category (translated at display).
+	return String(CATEGORY_NAMES.get(category_id, ""))
+
+
+static func in_category(category_id: StringName) -> Array[StringName]:
+	# Catalog-ordered passives of one category; &"" = every passive.
+	var result: Array[StringName] = []
+	for passive_id in ids():
+		if category_id == NONE or category(passive_id) == category_id:
+			result.append(passive_id)
+	return result
+
+
 static func source_messages() -> PackedStringArray:
 	var messages := PackedStringArray()
 	for template: Dictionary in PASSIVES:
 		messages.append(String(template["name"]))
 		messages.append(String(template["description"]))
+	for category_id in CATEGORIES:
+		messages.append(category_name(category_id))
 	return messages

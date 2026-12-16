@@ -4165,6 +4165,85 @@ msgstr "This passive is already equipped in another slot. Nothing was changed."
 msgid "This slot is locked. Nothing was changed."
 msgstr "This slot is locked. Nothing was changed."
 
+#. Passive selection dialog (one passive slot; Loadout dialog and Passive Loadout page).
+msgid "Press a slot to choose its passive in a list; only Equip or Unequip changes it. Empty slots are allowed; a passive works on its own and needs no button."
+msgstr "Press a slot to choose its passive in a list; only Equip or Unequip changes it. Empty slots are allowed; a passive works on its own and needs no button."
+
+msgid "Offensive"
+msgstr "Offensive"
+
+msgid "Defensive"
+msgstr "Defensive"
+
+msgid "Utility"
+msgstr "Utility"
+
+msgid "All"
+msgstr "All"
+
+msgid "{filter} ({count})"
+msgstr "{filter} ({count})"
+
+msgid "Choose a passive for slot {slot}"
+msgstr "Choose a passive for slot {slot}"
+
+msgid "{character}: slot {slot} is empty"
+msgstr "{character}: slot {slot} is empty"
+
+msgid "{character}: slot {slot} holds {passive}"
+msgstr "{character}: slot {slot} holds {passive}"
+
+msgid "No passives in this category yet. More passives will follow in later updates."
+msgstr "No passives in this category yet. More passives will follow in later updates."
+
+msgid "Choose another category to see available passives."
+msgstr "Choose another category to see available passives."
+
+msgid "Equipped in this slot"
+msgstr "Equipped in this slot"
+
+msgid "Equipped in slot {slot}"
+msgstr "Equipped in slot {slot}"
+
+msgid "Locked: {cost} SP in the {character} tree"
+msgstr "Locked: {cost} SP in the {character} tree"
+
+msgid "No passive selected"
+msgstr "No passive selected"
+
+msgid "Category: {category}"
+msgstr "Category: {category}"
+
+msgid "Level-up ranks in a run (up to {max})"
+msgstr "Level-up ranks in a run (up to {max})"
+
+msgid "Owned through the {character} tree. Every character can equip it; a respec of that tree removes it again."
+msgstr "Owned through the {character} tree. Every character can equip it; a respec of that tree removes it again."
+
+msgid "Equip {passive} in slot {slot}"
+msgstr "Equip {passive} in slot {slot}"
+
+msgid "Equip"
+msgstr "Equip"
+
+msgid "Unequip {passive}"
+msgstr "Unequip {passive}"
+
+msgid "Unequip"
+msgstr "Unequip"
+
+msgid "Choose a passive from the list first."
+msgstr "Choose a passive from the list first."
+
+msgid "Locked: buy it in its origin tree first. Nothing was changed."
+msgstr "Locked: buy it in its origin tree first. Nothing was changed."
+
+msgid "Already equipped in this slot."
+msgstr "Already equipped in this slot."
+
+msgid "Already equipped in slot {slot}. A passive can be equipped only once per character."
+msgstr "Already equipped in slot {slot}. A passive can be equipped only once per character."
+
 #. Character Select summary under Loadout.
 msgid "Passives: none equipped"
 msgstr "Passives: none equipped"

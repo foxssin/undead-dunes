@@ -18,6 +18,9 @@ extends Control
 # the unlocked slots; every change goes through GameProgress.equip_passive).
 # configure_passives() binds it to the shown character; Right from an
 # Ultimate option reaches the first slot, the last slot leads down to Done.
+# An unlocked slot opens the passive selection dialog on top of this one;
+# while it is open, Back cancels only that dialog (is_passive_selecting /
+# cancel_passive_selection, routed by Character Select).
 # ---------------------------------------------------------------------------
 
 signal option_selected(id: StringName)
@@ -217,6 +220,15 @@ func configure_passives(character_id: StringName) -> void:
 		passive_panel.call("configure", character_id, true)
 		if visible:
 			_link_focus()
+
+
+func is_passive_selecting() -> bool:
+	return passive_panel != null and bool(passive_panel.call("is_selecting"))
+
+
+func cancel_passive_selection() -> void:
+	if passive_panel != null:
+		passive_panel.call("cancel_selection")
 
 
 func focus_selection() -> void:

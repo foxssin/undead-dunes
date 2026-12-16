@@ -855,6 +855,27 @@ Intentionally changed expectations of Warden Blades (each place carries a `CHANG
 | `visual/skill_trees_visual.gd`, `visual/shared_progression_visual.gd` | purchases are TWO steps (Enter opens the purchase dialog, Right + Enter on the armed button buys); refusals are read from the purchase dialog's status instead of the tree's message line; nodes show a short state word ("Owned (kept)", "Max", "Available: N SP") and the detail panel carries the long texts; the planned Passive Slots preview became a purchasable node |
 | `regression/loadout_mastery_modal.gd` | Right from an Ultimate option now reaches passive slot 1; Down from the last slot reaches Done |
 
+## Passive selection dialog
+
+Contract: [`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md#passives) "Passives", selection dialog (`scripts/ui/menus/passive_select_modal.gd`, effect texts `scripts/ui/menus/passive_effect_text.gd`). These scripts ship WITH `.gd.uid` sidecars; reimport first (`--import`). Same lease / SHA-256 / section-minimum / exit-code conventions as the Skill Tree suites. The dialog and the effect texts name autoloads, so the SceneTree scripts load them at runtime (or reach them through the running Character Select), never preload them.
+
+```
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/passive_selection_modal.gd
+<godot.exe> --path . --audio-driver Dummy --rendering-method forward_plus --script res://tests/visual/passive_selection_visual.gd -- --out=<folder>/forward
+<godot.exe> --path . --audio-driver Dummy --rendering-method gl_compatibility --script res://tests/visual/passive_selection_visual.gd -- --out=<folder>/compat
+```
+
+| Suite | Sections (minimum checks) | Summary |
+|---|---|---|
+| `regression/passive_selection_modal.gd` (real Character Select + Loadout dialog, raw keyboard / mouse / controller) | model 30 (card states locked / owned / equipped here / elsewhere, initial selection, Equip / Unequip availability: duplicate, unchanged, not owned, locked slot, read-only, active run; categories; base form = Skill Tree text; three run ranks from the level-up rows, notes once; EN/DE/PL catalog entries), open 30 (a locked slot opens nothing; slot passive preselected and focused; every card with name, pixel icon, state, price; exact rank values; filters with counts, empty Utility note), change 28 (held / repeated Confirm never equips; one armed Equip by keyboard and controller; no duplicate; Unequip; active-run refusal keeps the dialog with the reason; respec under the open dialog), cancel 22 (Escape / controller B / Back button restore the slot focus without a change; Start / M / outside clicks never bleed; Tab and arrows stay inside; closing the host cancels it; the Skill Tree's Back closes only the dialog), locale 12 (DE / PL texts, decimal comma) | `PASSIVE SELECTION MODAL checks=N failures=0 sections=5/5` |
+| `visual/passive_selection_visual.gd` (both renderers) | states 120 (EN/DE/PL x 1280x720 / 640x480: equipped, locked, duplicate, owned, empty Utility filter), interaction 24 (keyboard change, Escape cancel with restored focus, the Skill Tree page's own dialog), layout 36 (box / cards / filters / buttons inside, detail scrolls to its end, no clipped label, >= 10 physical px text) | `PASSIVE SELECTION VISUAL captures=N checks=N failures=0 sections=3/3` (captures=0 headless) |
+
+Intentionally changed expectations (each place carries a `CHANGED CONTRACT` comment; no minimum was lowered and no check removed):
+
+| Suite | Change |
+|---|---|
+| `regression/skill_tree_purchase_modal.gd` | warden: a slot press no longer cycles the slot. Enter on slot 1 opens the selection dialog (nothing equipped), Warden Blades is preselected and focused, Confirm on the card moves focus to Equip and the armed Equip equips it; the dialog closes and slot 1 has focus again. A locked slot opens no dialog. The duplicate check (formerly `cycle_slot`) now asserts Equip is disabled with the slot named, and a forced Equip sends no request. Escape first cancels only the dialog (focus back on slot 2). In the Loadout dialog the slot press opens the dialog and a real mouse click on Unequip empties the slot (the section only gained checks; its minimum of 22 is unchanged) |
+
 ## Sentinel Revolvers
 
 Contracts: [`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md#passives) and [`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md#skill-trees). These scripts ship WITH `.gd.uid` sidecars; reimport first (`--import`) anyway. Same lease / SHA-256 / section-minimum / exit-code conventions as the Warden Blades suites. The shot cue is synthesized by `SoundBank` at startup (`sentinel_shot`): no WAV asset and no generator script exist.

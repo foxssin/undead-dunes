@@ -9,14 +9,22 @@ extends VBoxContainer
 # read-only profile, active run; accepted-pending-save).
 #
 #   Slot 1 / 2 / 3  one focusable button per slot (always all three, so the
-#                   layout never jumps). A press CYCLES the slot: empty ->
-#                   each OWNED passive this character has not equipped in
-#                   another slot -> empty. A locked slot names its unlock
-#                   (Shared Passive Slots rank and cost) and changes nothing.
+#                   layout never jumps). A press on an UNLOCKED slot opens
+#                   the passive selection dialog (PassiveSelectModal) for
+#                   that slot; a press never changes the slot by itself. A
+#                   locked slot names its unlock (Shared Passive Slots rank
+#                   and cost), opens nothing and changes nothing.
 #   Hint            what passives are, that more follow later, and where an
 #                   unowned passive is bought (its tree, cost, prerequisite).
 #   Result          the last change: saved, accepted-not-saved-yet, or the
 #                   refusal reason; nothing is ever equipped automatically.
+# SELECTION DIALOG: only its explicit Equip (the selected passive) or Unequip
+#   (empty slot) reaches GameProgress.equip_passive, here. Accepted: the
+#   dialog closes, focus returns to the slot, the result line reports it.
+#   Refused: the dialog stays open and shows the reason on the live state.
+#   Back / Escape / controller Back cancel without any change and restore
+#   the slot's focus. Hiding the panel (its host closes) or showing another
+#   character cancels it too, so it never reappears stale.
 # Uses no new gameplay input (menu confirm / pointer only).
 # ---------------------------------------------------------------------------
 
@@ -26,6 +34,7 @@ const CHARACTERS := preload("res://scripts/characters/character_catalog.gd")
 const IconArt := preload("res://scripts/ui/menus/skill_icon_art.gd")
 const Style := preload("res://scripts/ui/menus/skill_tree_style.gd")
 const PassiveCatalog := preload("res://scripts/progression/passives/passive_catalog.gd")
+const SelectModal := preload("res://scripts/ui/menus/passive_select_modal.gd")
 const GOLD := Color(0.9, 0.74, 0.46)
 const INK := Color(0.95, 0.88, 0.74)
 const GOOD := Color(0.62, 0.92, 0.55)
@@ -44,11 +53,15 @@ var slot_labels: Array[Label] = []
 var hint_label: Label
 var result_label: Label
 var last_result: Dictionary = {}
+var select_modal: SelectModal
+var _select_slot: int = -1
 var _message: Variant = ""
 var _tone := INK
 # Diagnostics (tests).
 var equips_accepted: int = 0
 var equips_refused: int = 0
+var selections_opened: int = 0
+var selections_cancelled: int = 0
 
 
 func _ready() -> void:
@@ -96,6 +109,11 @@ func _ready() -> void:
 	result_label.name = "PassiveResult"
 	add_child(result_label)
 	MenuFocus.link_vertical(slot_buttons, false, false)
+	# Top-level child: drawn above the host, ignored by this container's layout.
+	select_modal = SelectModal.new()
+	add_child(select_modal)
+	select_modal.equip_requested.connect(_on_select_equip)
+	select_modal.cancelled.connect(cancel_selection)
 	if not GameLocale.locale_changed.is_connected(_on_locale_changed):
 		GameLocale.locale_changed.connect(_on_locale_changed)
 
@@ -105,7 +123,18 @@ func _exit_tree() -> void:
 		GameLocale.locale_changed.disconnect(_on_locale_changed)
 
 
+func _notification(what: int) -> void:
+	# The host closed (or this page was left) under an open dialog: cancel
+	# it silently so it can never come back stale.
+	if what == NOTIFICATION_VISIBILITY_CHANGED and not is_visible_in_tree() and is_selecting():
+		selections_cancelled += 1
+		_close_selection(false)
+
+
 func configure(shown_character: StringName, keep_message: bool = false) -> void:
+	if shown_character != character_id and is_selecting():
+		selections_cancelled += 1
+		_close_selection(false)
 	if shown_character != character_id or not keep_message:
 		_message = ""
 	character_id = shown_character
@@ -151,9 +180,7 @@ func render() -> void:
 
 func hint_text() -> String:
 	var parts := PackedStringArray()
-	var owned: Array = view.get("owned", [])
-	if not owned.is_empty():
-		parts.append(LocText.translate("Press a slot to change it. Empty slots are allowed; a passive works on its own and needs no button."))
+	parts.append(LocText.translate("Press a slot to choose its passive in a list; only Equip or Unequip changes it. Empty slots are allowed; a passive works on its own and needs no button."))
 	# Every passive not owned yet names where it is bought (more
 	# than one passive exists, so an owned one never hides the others).
 	for raw: Variant in view.get("known", []):
@@ -174,13 +201,34 @@ func hint_text() -> String:
 	return "\n".join(parts)
 
 
-func cycle_slot(index: int) -> Dictionary:
-	# The same boundary as pressing the slot (tests, accessibility).
+func open_selection(index: int) -> bool:
+	# The same boundary as pressing the slot (tests, accessibility): opens
+	# the selection dialog for an unlocked slot; never changes the slot.
 	_on_slot_pressed(index)
-	return last_result
+	return is_selecting() and _select_slot == index
+
+
+func is_selecting() -> bool:
+	return select_modal != null and select_modal.visible and _select_slot >= 0
+
+
+func selecting_slot() -> int:
+	return _select_slot if is_selecting() else -1
+
+
+func cancel_selection() -> void:
+	# Back / Escape / controller Back: nothing changes, the slot gets focus.
+	if not is_selecting():
+		return
+	selections_cancelled += 1
+	_close_selection(true)
+	GameAudio.play_sfx(&"ui_back")
 
 
 func _on_slot_pressed(index: int) -> void:
+	if is_selecting():
+		return
+	render()
 	var slots: Array = view.get("slots", [])
 	if index < 0 or index >= slots.size():
 		return
@@ -193,55 +241,58 @@ func _on_slot_pressed(index: int) -> void:
 		GameAudio.play_sfx(&"ui_back")
 		render()
 		return
-	var next := _next_choice(index)
-	var current := StringName(data.get("passive", &""))
-	if next == current:
-		_message = LocText.msg("No passive to equip yet. More passives will follow in later updates.")
+	var blocked := StringName(view.get("block_reason", &""))
+	if blocked != &"":
+		_message = refusal_message(blocked)
 		_tone = WARN
 		equips_refused += 1
 		GameAudio.play_sfx(&"ui_back")
 		render()
 		return
-	var result: Dictionary = GameProgress.equip_passive(character_id, index, next)
+	_select_slot = index
+	selections_opened += 1
+	select_modal.open_for(character_id, index, Style.accent(character_id))
+	GameAudio.play_sfx(&"ui_select")
+
+
+func _on_select_equip(index: int, passive_id: StringName) -> void:
+	# The dialog's explicit Equip (passive) / Unequip (&"") of ITS slot.
+	if not is_selecting() or index != _select_slot:
+		return
+	var result: Dictionary = GameProgress.equip_passive(character_id, index, passive_id)
 	last_result = result
-	if bool(result.get("ok", false)):
-		equips_accepted += 1
-		if next == PassiveCatalog.NONE:
-			_message = LocText.msg("Slot {slot} is empty now. Changes apply to your next run.", {"slot": index + 1})
-		else:
-			_message = LocText.msg("{passive} equipped in slot {slot}. Changes apply to your next run.",
-				{"passive": LocText.msg(PassiveCatalog.display_name(next)), "slot": index + 1})
-		_tone = GOOD
-		if not bool(result.get("saved", false)):
-			_message = LocText.msg("{message} It could not be saved yet; it is kept for this session and the game will try again.",
-				{"message": _message})
-			_tone = WARN
-		GameAudio.play_sfx(&"ui_select")
-		loadout_changed.emit(character_id)
-	else:
+	if not bool(result.get("ok", false)):
 		equips_refused += 1
-		_message = refusal_message(StringName(result.get("reason", &"")))
-		_tone = WARN
+		var refusal: Variant = refusal_message(StringName(result.get("reason", &"")))
 		GameAudio.play_sfx(&"ui_back")
+		render()
+		# The dialog stays open on the live state and names the reason.
+		select_modal.refresh(refusal)
+		return
+	equips_accepted += 1
+	if passive_id == PassiveCatalog.NONE:
+		_message = LocText.msg("Slot {slot} is empty now. Changes apply to your next run.", {"slot": index + 1})
+	else:
+		_message = LocText.msg("{passive} equipped in slot {slot}. Changes apply to your next run.",
+			{"passive": LocText.msg(PassiveCatalog.display_name(passive_id)), "slot": index + 1})
+	_tone = GOOD
+	if not bool(result.get("saved", false)):
+		_message = LocText.msg("{message} It could not be saved yet; it is kept for this session and the game will try again.",
+			{"message": _message})
+		_tone = WARN
+	GameAudio.play_sfx(&"ui_select")
 	render()
+	_close_selection(true)
+	loadout_changed.emit(character_id)
 
 
-func _next_choice(index: int) -> StringName:
-	# Cycle: current -> the next owned passive not in another slot -> empty.
-	var slots: Array = view.get("slots", [])
-	var current := StringName((slots[index] as Dictionary).get("passive", &""))
-	var elsewhere := {}
-	for other: Variant in slots:
-		var entry: Dictionary = other
-		if int(entry.get("index", -1)) != index and StringName(entry.get("passive", &"")) != PassiveCatalog.NONE:
-			elsewhere[StringName(entry.get("passive", &""))] = true
-	var choices: Array[StringName] = [PassiveCatalog.NONE]
-	for raw: Variant in view.get("owned", []):
-		var owned_id := StringName((raw as Dictionary).get("id", &""))
-		if not elsewhere.has(owned_id):
-			choices.append(owned_id)
-	var current_at := choices.find(current)
-	return choices[(current_at + 1) % choices.size()] if current_at >= 0 else choices[0]
+func _close_selection(restore_focus: bool) -> void:
+	var index := _select_slot
+	_select_slot = -1
+	if select_modal != null:
+		select_modal.close()
+	if restore_focus and index >= 0 and index < slot_buttons.size() and MenuFocus.can_focus(slot_buttons[index]):
+		slot_buttons[index].grab_focus()
 
 
 static func refusal_message(reason: StringName) -> Variant:
