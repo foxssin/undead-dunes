@@ -43,8 +43,10 @@ extends RefCounted
 # ever clamped after acceptance.
 #
 # TRIAL CLAIM (docs/ARCHITECTURE.md "Shared progression"): a producer may attach
-# "trial_claim": a KNOWN trial id (TRIAL_CLAIMS; today only the Cistern). It
-# carries NO amount. It is kept beside the reward snapshot (record
+# "trial_claim": a KNOWN trial id (TRIAL_CLAIMS: the Cistern and the
+# Catacombs). It carries NO amount. Like a boss Coin claim, a trial claim is a
+# benefit of its own: a chest that owes only the claim (the Catacombs) is
+# valid. It is kept beside the reward snapshot (record
 # "trial_claims": [{"trial", "key"}] with the producer's own reservation
 # key, so a merge into another chest keeps the authoritative identity) and
 # handed out by the FIRST payout of that chest, removed from the record in
@@ -130,7 +132,8 @@ const PAYOUT_CURES := 1
 const DEFAULT_LEVEL_SOURCE := &"chest"
 # See TRIAL CLAIM.
 const TRIAL_CISTERN := &"cistern_trial"
-const TRIAL_CLAIMS: Array[StringName] = [TRIAL_CISTERN]
+const TRIAL_CATACOMBS := &"catacombs_trial"
+const TRIAL_CLAIMS: Array[StringName] = [TRIAL_CISTERN, TRIAL_CATACOMBS]
 
 var _records: Array[Dictionary] = []
 # Legacy cure_slot flags dropped at reservation (see REWARD SNAPSHOT).
@@ -251,12 +254,13 @@ func reserve(key: String, source: StringName, area: StringName, origin: Vector3,
 	# merge target at the per-area bound), or 0 when refused.
 	var reward := sanitize_reward(raw_reward)
 	var coin_token: Variant = sanitize_boss_coins(raw_reward)
-	if reward.is_empty() and coin_token is int and is_benefitless(raw_reward):
-		# BOSS COIN CLAIM: the owed Coins alone make the chest worth opening.
+	var trial: Variant = sanitize_trial(raw_reward)
+	if reward.is_empty() and (coin_token is int or trial is StringName) and is_benefitless(raw_reward):
+		# BOSS COIN CLAIM / TRIAL CLAIM: the owed claim alone makes the chest
+		# worth opening.
 		reward = {"levels": 0, "cures": 0, "cure_slot": false, "cure_sources": {}}
 	var provenance: Variant = sanitize_provenance(raw_reward, int(reward.get("levels", 0)))
 	var blessing: Variant = sanitize_blessing(raw_reward)
-	var trial: Variant = sanitize_trial(raw_reward)
 	if key.is_empty() or area == &"" or reward.is_empty() or provenance == null or not origin.is_finite() \
 			or has_key(key) or (blessing is bool) or (trial is bool) or (coin_token is bool):
 		refused_count += 1

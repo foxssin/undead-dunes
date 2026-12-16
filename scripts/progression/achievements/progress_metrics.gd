@@ -21,6 +21,8 @@ extends RefCounted
 #                                        seconds)
 #   cistern_trials_cleared      COUNTER  immediately: a verified cistern trial
 #                                        completion (milestone)
+#   catacombs_trials_cleared    COUNTER  immediately: a verified Catacombs
+#                                        survival and return (milestone)
 #   optional_boss_victories     COUNTER  immediately: a verified optional boss
 #                                        reward commit (milestone)
 #   optional_bosses_defeated    SET      immediately: the boss ids of those
@@ -102,6 +104,7 @@ const HUNTER_VICTORIES := &"hunter_victories"
 const HUNTER_BOSSES_DEFEATED := &"hunter_bosses_defeated"
 const SURVIVAL15_VICTORIES := &"survival15_victories"
 const DUNE_BOSSES_DEFEATED := &"dune_bosses_defeated"
+const CATACOMBS_TRIALS_CLEARED := &"catacombs_trials_cleared"
 
 const KINDS := {
 	RUNS_COMPLETED: Kind.COUNTER,
@@ -122,6 +125,7 @@ const KINDS := {
 	HUNTER_BOSSES_DEFEATED: Kind.SET,
 	SURVIVAL15_VICTORIES: Kind.COUNTER,
 	DUNE_BOSSES_DEFEATED: Kind.COUNTER,
+	CATACOMBS_TRIALS_CLEARED: Kind.COUNTER,
 }
 
 # Stable EnemyDefinition.id -> COUNTER metric fed at run end (see PER-ENEMY
@@ -140,8 +144,10 @@ const MILESTONE_CISTERN_TRIAL := &"cistern_trial_cleared"
 const MILESTONE_OPTIONAL_BOSS := &"optional_boss_defeated"
 const MILESTONE_FORGOTTEN_SHELTER := &"forgotten_shelter_completed"
 const MILESTONE_HUNTER := &"hunter_boss_defeated"
+const MILESTONE_CATACOMBS_TRIAL := &"catacombs_trial_cleared"
 const MILESTONES := {
 	MILESTONE_CISTERN_TRIAL: false,
+	MILESTONE_CATACOMBS_TRIAL: false,
 	MILESTONE_OPTIONAL_BOSS: true,
 	MILESTONE_FORGOTTEN_SHELTER: true,
 	MILESTONE_HUNTER: true,
@@ -265,6 +271,8 @@ static func apply_milestone(profile: ProfileData, milestone_id: StringName, subj
 	match milestone_id:
 		MILESTONE_CISTERN_TRIAL:
 			return profile.add_counter(CISTERN_TRIALS_CLEARED, 1)
+		MILESTONE_CATACOMBS_TRIAL:
+			return profile.add_counter(CATACOMBS_TRIALS_CLEARED, 1)
 		MILESTONE_OPTIONAL_BOSS:
 			var counted := profile.add_counter(OPTIONAL_BOSS_VICTORIES, 1)
 			var listed := profile.add_to_set(OPTIONAL_BOSSES_DEFEATED, subject)

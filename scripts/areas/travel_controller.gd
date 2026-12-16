@@ -38,6 +38,18 @@ extends Node
 #      then emit `entered` (encounters react, e.g. a trial seals the return)
 #   4. fade in, then emit `resolved`
 #
+# SCRIPTED TRAVEL (begin_scripted_travel, EncounterContext.request_travel)
+# An encounter may start the SAME sequence without a portal or channel (the
+# Necropolis Catacombs entrance and its way back). It is refused, changing
+# nothing, unless the run is PLAYING, AREA_TRAVEL may be entered, no commit is
+# pending, the destination is a known area other than the current one and was
+# never closed by a failed load, and the run-level blocker (boss, due
+# victory, every encounter's travel_block_reason) is clear. The portal reuse
+# cooldown does not apply: the owning encounter gates its own use. An
+# optional arrival point replaces compute_arrival() for that one swap (a safe
+# point the encounter computed in the destination, e.g. beside the entrance
+# the player used); it is dropped by a rollback or a result.
+#
 # SIGNALS
 #   arrived(arrival)  point of no return passed; the player is in the new area
 #   entered(area_id)  after the arrival toast; encounter hooks run here
@@ -75,12 +87,15 @@ var debug_enabled := false
 # (or cancelled) travel.
 var _generation: int = 0
 var _target: StringName = &""
+# SCRIPTED TRAVEL: the arrival of the pending swap (null = compute_arrival).
+var _arrival_override: Variant = null
 var _tween: Tween
 
 # Diagnostics (validation and the debug inspector; never read by gameplay).
 var travels_completed: int = 0
 var travel_failures: int = 0
 var travel_rejections: int = 0
+var scripted_travels: int = 0
 var enemies_cleared: int = 0
 var bullets_cleared: int = 0
 var stale_steps: int = 0
@@ -156,6 +171,27 @@ func begin_travel() -> bool:
 		return false
 	_generation += 1
 	_target = target_id
+	_arrival_override = null
+	flow.request(RunFlow.State.AREA_TRAVEL)
+	return true
+
+
+func begin_scripted_travel(target_id: StringName, arrival: Variant = null) -> bool:
+	# See SCRIPTED TRAVEL. true = the AREA_TRAVEL sequence has started.
+	var model: AreaTravelModel = null
+	if areas != null:
+		model = areas.model
+	var valid_arrival := arrival == null or (arrival is Vector3 and (arrival as Vector3).is_finite())
+	if model == null or not valid_arrival or target_id == &"" or target_id == areas.get_current_id() \
+			or areas.get_definition(target_id) == null or model.failed_destinations.has(target_id) \
+			or not flow.is_playing() or not flow.can_enter(RunFlow.State.AREA_TRAVEL) \
+			or block_reason() != AreaTravelModel.BLOCK_NONE or not model.begin_scripted_commit():
+		travel_rejections += 1
+		return false
+	_generation += 1
+	_target = target_id
+	_arrival_override = arrival
+	scripted_travels += 1
 	flow.request(RunFlow.State.AREA_TRAVEL)
 	return true
 
@@ -175,6 +211,7 @@ func cancel_for_result() -> void:
 	# the fade dies, the commit is dropped and every queued step finds the
 	# wrong flow and does nothing.
 	cancel_fade()
+	_arrival_override = null
 	if areas != null and areas.model != null:
 		areas.model.cancel_commit()
 
@@ -239,6 +276,8 @@ func perform_swap(target_id: StringName) -> bool:
 	# SEQUENCE step 3 (swap, see the header). Returns true when the player is now in target_id.
 	var target := areas.get_definition(target_id)
 	var visual: Node3D = areas.instantiate_visual(target) if target != null else null
+	var override: Variant = _arrival_override
+	_arrival_override = null
 	if visual == null:
 		# ROLLBACK: nothing was touched yet. Same area, visual, music, models
 		# and player position; the portal goes dormant (cooldown) and a
@@ -252,6 +291,10 @@ func perform_swap(target_id: StringName) -> bool:
 	enemies_cleared += cleared.x
 	bullets_cleared += cleared.y
 	var arrival := areas.compute_arrival(target)
+	if override is Vector3:
+		# SCRIPTED TRAVEL: the encounter's safe point, on the destination floor.
+		arrival = override as Vector3
+		arrival.y = target.floor_y + AreaController.ARRIVAL_HEIGHT
 	# The player moves BEFORE the new visual enters the tree, so ground that
 	# follows the player (the desert tiles) lays itself out around it.
 	player.global_position = arrival
@@ -335,6 +378,7 @@ func snapshot() -> Dictionary:
 	data["travels_completed"] = travels_completed
 	data["travel_failures"] = travel_failures
 	data["travel_rejections"] = travel_rejections
+	data["scripted_travels"] = scripted_travels
 	data["enemies_cleared"] = enemies_cleared
 	data["bullets_cleared"] = bullets_cleared
 	data["stale_steps"] = stale_steps

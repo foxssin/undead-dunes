@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="AreaDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/definitions/area_definition.gd" id="1_area"]
+
+[resource]
+script = ExtResource("1_area")
+id = &"catacombs"
+display_name = "The Catacombs"
+visual_scene_path = "res://scenes/areas/catacombs_area.tscn"
+music_cue = &""
+bounded = true
+bounds = Rect2(-40, 2370, 80, 60)
+floor_y = 0.0
+oasis_allowed = false
+portal_fixed = false
+portal_point = Vector3(0, 0, 2400)
+portal_target = &""
+portal_style = &"stairs"
+portal_label = "RETURN"
+has_arrival_point = true
+arrival_point = Vector3(0, 0, 2419)

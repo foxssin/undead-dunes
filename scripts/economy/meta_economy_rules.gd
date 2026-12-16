@@ -97,9 +97,12 @@ const WATERMARK_KEY := "economy"
 # saturation never blocks it (only the spendable ceilings do, and then the
 # whole claim is refused unchanged: all-before or all-after). The generic
 # Coin claim path never pays it a second time.
+# The Necropolis Catacombs trial (a verified 60 s survival and return) pays
+# the same fixed amounts through the same dedicated claim.
 const TRIAL_CISTERN := &"cistern_trial"
-const TRIAL_COINS := {TRIAL_CISTERN: 100}
-const TRIAL_POINTS := {TRIAL_CISTERN: 2}
+const TRIAL_CATACOMBS := &"catacombs_trial"
+const TRIAL_COINS := {TRIAL_CISTERN: 100, TRIAL_CATACOMBS: 100}
+const TRIAL_POINTS := {TRIAL_CISTERN: 2, TRIAL_CATACOMBS: 2}
 
 
 static func credit(economy: Economy, character_id: StringName, kills: int, seconds: int, bosses: int) -> Dictionary:

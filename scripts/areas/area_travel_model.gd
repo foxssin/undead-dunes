@@ -379,6 +379,20 @@ func begin_forced_commit(area_id: StringName, external_reason: StringName = BLOC
 	return true
 
 
+func begin_scripted_commit() -> bool:
+	# SCRIPTED TRAVEL (TravelController.begin_scripted_travel): an encounter's
+	# deliberate travel without any portal or channel. It only marks the ONE
+	# pending commit, so no portal channel can commit meanwhile; completion,
+	# failure and cancellation are the ordinary calls below. The caller has
+	# already checked every blocker. Refused while another commit is pending.
+	if commit_pending:
+		return false
+	commit_pending = true
+	commits += 1
+	channel_progress = 0.0
+	return true
+
+
 func cancel_commit() -> void:
 	# The arena could not start the travel (revalidation failed): the portal
 	# stays, the channel starts from zero, no cooldown.

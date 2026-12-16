@@ -1,0 +1,55 @@
+[gd_scene format=3]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/copper.tres" id="Copper"]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/ember.tres" id="Ember"]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/obsidian.tres" id="Obsidian"]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/slate.tres" id="Slate"]
+
+[sub_resource type="BoxMesh" id="m1"]
+material = ExtResource("Slate")
+size = Vector3(1.54, 0.4, 1.54)
+
+[sub_resource type="CylinderMesh" id="m2"]
+material = ExtResource("Obsidian")
+top_radius = 0.38
+bottom_radius = 0.535
+height = 1.12
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="m3"]
+material = ExtResource("Copper")
+top_radius = 0.84
+bottom_radius = 0.72
+height = 0.28
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="m4"]
+material = ExtResource("Ember")
+top_radius = 0.1
+bottom_radius = 0.33
+height = 0.58
+radial_segments = 8
+rings = 1
+
+[node name="CryptBrazier" type="Node3D"]
+
+[node name="Foot" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.2, 0)
+mesh = SubResource("m1")
+
+[node name="Column" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.8, 0)
+mesh = SubResource("m2")
+
+[node name="Ring" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.35, 0)
+mesh = SubResource("m3")
+
+[node name="Flame" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.75, 0)
+mesh = SubResource("m4")

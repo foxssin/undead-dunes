@@ -17,7 +17,8 @@ extends SceneTree
 #               encounter in its area (Caravan, Runner ring, Cistern trial),
 #               no hunter or finale slot in Endless, only its own sites (the
 #               Cursed Sarcophagus and Soul Altar), the Necropolis spawn mix
-#               (no sand burrowers) and
+#               (no sand burrowers), the Catacombs registered as a reachable
+#               area of this run only (no portal) and
 #               the necropolis world cue with the gravekeeper boss cue
 #   physics     the player body: floor under the start, an island and a wall
 #               stop its motion, the central lane lets it through
@@ -64,7 +65,7 @@ const PERSISTED := ["user://input_settings.cfg", "user://locale_settings.cfg", "
 const FLOW_PLAYING := 0
 const ROOM := Rect2(-48, -43, 96, 86)
 # The Necropolis world's own encounters (MapDefinition.encounters).
-const NECROPOLIS_SITES := ["CursedSarcophagus", "SoulAltar"]
+const NECROPOLIS_SITES := ["CursedSarcophagus", "SoulAltar", "Catacombs"]
 const SECTION_MINIMUMS := {
 	"entry": 9, "world": 16, "physics": 4, "spawns": 4, "combat": 2, "boss": 6, "timed": 6, "survival15": 18,
 	"retry": 6, "restart": 6, "desert": 13,
@@ -326,6 +327,10 @@ func _test_world() -> void:
 	var feet: Vector3 = arena.player.global_position
 	check(Vector2(feet.x, feet.z).is_equal_approx(Vector2(0, 20)), "the player starts in the graveyard at (0, 20): %s" % feet)
 	check(not arena.areas.is_travel_enabled() and arena.areas.get_portal_point() == null, "no quicksand portal, no Cistern travel")
+	var catacombs_area: AreaDefinition = arena.areas.get_definition(&"catacombs")
+	check(catacombs_area != null and catacombs_area.bounded and not catacombs_area.portal_fixed
+		and catacombs_area.portal_target == &"" and not arena.areas.model.has_portal(&"catacombs"),
+		"the Catacombs are a registered area of this run, reached only by scripted travel (no portal)")
 	check(not arena.areas.is_oasis_allowed(), "no oasis")
 	check(not bool(arena.discovery.events_enabled) and not bool(arena.reward_chests.insight_offers_enabled)
 		and not bool(arena.bosses.optional_events_enabled), "no Insight sites, chest Insight offers or optional summon")
@@ -338,7 +343,7 @@ func _test_world() -> void:
 		else:
 			surface_bound = surface_bound or bool(encounter.is_in_bound_area())
 	check(not surface_bound, "no Caravan, Runner ring or Cistern trial belongs to this area")
-	check(own_sites == NECROPOLIS_SITES.size(), "the world's own Cursed Sarcophagus and Soul Altar are bound here")
+	check(own_sites == NECROPOLIS_SITES.size(), "the world's own Cursed Sarcophagus, Soul Altar and Catacombs entrance are bound here")
 	check(int(arena.bosses.hunter_status) == 0 and not bool(arena.bosses.is_finale_substitute())
 		and not bool(arena.bosses.schedule.is_hunter_enabled()), "Endless: neither the hunter nor a finale slot outside the Desert Dunes")
 	var director_map: MapDefinition = arena.director.model.map
@@ -645,6 +650,7 @@ func _test_desert() -> void:
 	check(int(arena.bosses.hunter_status) != 0, "the hunter is armed on the Desert Dunes")
 	check(arena.areas.get_blocked_zones().is_empty() and (arena.director.area_blocked as Array).is_empty(),
 		"no blocked footprints: unchanged desert placement")
+	check(arena.areas.get_definition(&"catacombs") == null, "the Desert run never registers the Catacombs")
 	check(ga.get_current_music_cue() == &"desert_combat", "the desert music")
 	var surface_bound := false
 	var foreign_sites := 0

@@ -18,6 +18,7 @@
 [ext_resource type="PackedScene" path="res://scenes/encounters/soul_altar_encounter.tscn" id="16_altar"]
 [ext_resource type="Resource" path="res://data/run/necropolis_timed_events.tres" id="17_timeline"]
 [ext_resource type="Resource" path="res://data/run/necropolis_survival15_timed_events.tres" id="18_timeline_15"]
+[ext_resource type="PackedScene" path="res://scenes/encounters/catacombs_encounter.tscn" id="19_catacombs"]
 
 [sub_resource type="Resource" id="Stage_walkers_only"]
 script = ExtResource("2_stage")
@@ -70,6 +71,6 @@ regular_boss = ExtResource("14_keeper")
 necromancer_plan = ExtResource("11_necromancers")
 demi_reaper_plan = ExtResource("12_demi_reapers")
 horde_plan = ExtResource("13_horde")
-encounters = Array[PackedScene]([ExtResource("15_sarcophagus"), ExtResource("16_altar")])
+encounters = Array[PackedScene]([ExtResource("15_sarcophagus"), ExtResource("16_altar"), ExtResource("19_catacombs")])
 timed_schedule = ExtResource("17_timeline")
 timed_schedule_15 = ExtResource("18_timeline_15")

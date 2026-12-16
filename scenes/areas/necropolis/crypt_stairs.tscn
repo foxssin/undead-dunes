@@ -1,0 +1,99 @@
+[gd_scene format=3]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/basalt.tres" id="Basalt"]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/copper.tres" id="Copper"]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/ember.tres" id="Ember"]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/limestone.tres" id="Limestone"]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/obsidian.tres" id="Obsidian"]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/slate.tres" id="Slate"]
+
+[sub_resource type="BoxMesh" id="m1"]
+material = ExtResource("Copper")
+size = Vector3(4, 0.1, 4)
+
+[sub_resource type="BoxMesh" id="m2"]
+material = ExtResource("Obsidian")
+size = Vector3(3.79, 0.11, 3.79)
+
+[sub_resource type="BoxMesh" id="m3"]
+material = ExtResource("Slate")
+size = Vector3(2.92, 0.1, 0.54)
+
+[sub_resource type="BoxMesh" id="m4"]
+material = ExtResource("Basalt")
+size = Vector3(2.92, 0.1, 0.54)
+
+[sub_resource type="BoxMesh" id="m5"]
+material = ExtResource("Limestone")
+size = Vector3(0.36, 0.67, 4)
+
+[sub_resource type="BoxMesh" id="m6"]
+material = ExtResource("Basalt")
+size = Vector3(0.67, 1.89, 0.81)
+
+[sub_resource type="CylinderMesh" id="m7"]
+material = ExtResource("Ember")
+top_radius = 0.13
+bottom_radius = 0.25
+height = 0.46
+radial_segments = 8
+rings = 1
+
+[node name="CryptStairs" type="Node3D"]
+
+[node name="Lip" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.053, 0)
+mesh = SubResource("m1")
+
+[node name="Void" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.12, 0)
+mesh = SubResource("m2")
+
+[node name="Step0" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.33, 1.53)
+mesh = SubResource("m3")
+
+[node name="Step1" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.3, 0.89)
+mesh = SubResource("m3")
+
+[node name="Step2" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.27, 0.25)
+mesh = SubResource("m3")
+
+[node name="Step3" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.24, -0.39)
+mesh = SubResource("m4")
+
+[node name="Step4" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.21, -1.03)
+mesh = SubResource("m4")
+
+[node name="Runner0" type="MeshInstance3D" parent="."]
+position = Vector3(-1.73, 0.34, 0)
+mesh = SubResource("m5")
+
+[node name="Post0" type="MeshInstance3D" parent="."]
+position = Vector3(-1.73, 0.94, -1.69)
+mesh = SubResource("m6")
+
+[node name="Light0" type="MeshInstance3D" parent="."]
+position = Vector3(-1.73, 2, -1.69)
+mesh = SubResource("m7")
+
+[node name="Runner2" type="MeshInstance3D" parent="."]
+position = Vector3(1.73, 0.34, 0)
+mesh = SubResource("m5")
+
+[node name="Post2" type="MeshInstance3D" parent="."]
+position = Vector3(1.73, 0.94, -1.69)
+mesh = SubResource("m6")
+
+[node name="Light2" type="MeshInstance3D" parent="."]
+position = Vector3(1.73, 2, -1.69)
+mesh = SubResource("m7")

@@ -389,9 +389,16 @@ func art_props() -> Array[Node3D]:
 	return result
 
 
+func footprint_table() -> Dictionary:
+	# Prop scene -> authored X/Z footprint. A room built from the same kit
+	# (the Catacombs) extends the table with its own solid props.
+	return PROP_FOOTPRINTS
+
+
 func _collect_props(node: Node, into: Array[Node3D]) -> void:
+	var table := footprint_table()
 	for child in node.get_children():
-		if child is Node3D and PROP_FOOTPRINTS.has(child.scene_file_path):
+		if child is Node3D and table.has(child.scene_file_path):
 			into.append(child as Node3D)
 			continue
 		_collect_props(child, into)
@@ -409,9 +416,10 @@ func _art_prop(name_value: String) -> Node3D:
 
 func prop_footprint(prop: Node3D) -> Rect2:
 	# The prop's X/Z footprint in room coordinates (quarter turns swap X/Z).
-	if prop == null or not PROP_FOOTPRINTS.has(prop.scene_file_path):
+	var table := footprint_table()
+	if prop == null or not table.has(prop.scene_file_path):
 		return Rect2()
-	var size: Vector2 = PROP_FOOTPRINTS[prop.scene_file_path]
+	var size: Vector2 = table[prop.scene_file_path]
 	var placed := _transform_in_room(prop)
 	var x_axis := placed.basis.x
 	if absf(x_axis.z) > absf(x_axis.x):

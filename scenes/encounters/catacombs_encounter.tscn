@@ -1,0 +1,25 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://b6qkc4tpm8ra2" path="res://scripts/challenges/catacombs_encounter.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/areas/necropolis/crypt_stairs.tscn" id="2_site"]
+[ext_resource type="Resource" path="res://data/areas/catacombs.tres" id="3_destination"]
+[ext_resource type="Resource" path="res://data/enemies/walker.tres" id="4_walker"]
+[ext_resource type="Resource" path="res://data/enemies/runner.tres" id="5_runner"]
+[ext_resource type="Resource" path="res://data/enemies/demi_reaper.tres" id="6_reaper"]
+[ext_resource type="Resource" path="res://data/enemies/catacombs_necromancer_plan.tres" id="7_necromancers"]
+
+[node name="Catacombs" type="Node"]
+script = ExtResource("1_script")
+area_id = &"necropolis"
+site_id = &"catacombs"
+display_name = "Crypt Stairs"
+site_scene = ExtResource("2_site")
+prompt_verb = "Descend"
+site_lifetime_seconds = 100.0
+footprint_margin = 2.4
+beam_color = Color(1, 0.5, 0.2, 0.45)
+destination = ExtResource("3_destination")
+walker = ExtResource("4_walker")
+runner = ExtResource("5_runner")
+reaper = ExtResource("6_reaper")
+necromancer_plan = ExtResource("7_necromancers")

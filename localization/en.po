@@ -4503,3 +4503,54 @@ msgstr "Pact of Warding: {percent}% less damage taken ({seconds}s)"
 
 msgid "The Soul Pact fades."
 msgstr "The Soul Pact fades."
+
+msgid "The Catacombs"
+msgstr "The Catacombs"
+
+msgid "Crypt Stairs"
+msgstr "Crypt Stairs"
+
+msgid "Descend"
+msgstr "Descend"
+
+msgid "Crypt stairs have opened. Follow the beam to the Catacombs."
+msgstr "Crypt stairs have opened. Follow the beam to the Catacombs."
+
+msgid "The crypt stairs sink back into the earth."
+msgstr "The crypt stairs sink back into the earth."
+
+msgid "Survive {seconds}s below. No way back until it ends."
+msgstr "Survive {seconds}s below. No way back until it ends."
+
+msgid "A boss is near. The crypt stays shut for now."
+msgstr "A boss is near. The crypt stays shut for now."
+
+msgid "The crypt will not open right now."
+msgstr "The crypt will not open right now."
+
+msgid "The crypt stairs collapsed. The Catacombs are lost."
+msgstr "The crypt stairs collapsed. The Catacombs are lost."
+
+msgid "Survive the Catacombs first."
+msgstr "Survive the Catacombs first."
+
+msgid "Survive {seconds} seconds in the Catacombs!"
+msgstr "Survive {seconds} seconds in the Catacombs!"
+
+msgid "The Catacombs: survive {seconds}s. The dead wake in {count}s."
+msgstr "The Catacombs: survive {seconds}s. The dead wake in {count}s."
+
+msgid "Survive the Catacombs: {seconds}s - wave {wave}/{waves}"
+msgstr "Survive the Catacombs: {seconds}s - wave {wave}/{waves}"
+
+msgid "Catacombs wave {wave}/{waves}: the dead grow restless."
+msgstr "Catacombs wave {wave}/{waves}: the dead grow restless."
+
+msgid "A Necromancer stirs in the dark!"
+msgstr "A Necromancer stirs in the dark!"
+
+msgid "Catacombs survived! Climbing back up..."
+msgstr "Catacombs survived! Climbing back up..."
+
+msgid "Catacombs survived! A reward chest appeared beside you."
+msgstr "Catacombs survived! A reward chest appeared beside you."

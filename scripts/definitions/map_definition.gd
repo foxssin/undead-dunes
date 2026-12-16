@@ -98,7 +98,8 @@ extends Resource
 # start, before encounters are bound. They follow every encounter rule: bound
 # only in modes with optional events (Endless), and limited to their own
 # area_id. Empty = nothing added (the Desert Dunes). The Necropolis adds the
-# Cursed Sarcophagus and the Soul Altar (scenes/encounters/).
+# Cursed Sarcophagus, the Soul Altar and the Catacombs entrance
+# (scenes/encounters/).
 @export var encounters: Array[PackedScene] = []
 # WORLD TIMELINES: this world's own Timed Survival timelines. Null keeps the
 # arena's shared ones (the Desert Dunes). The Necropolis replaces the Desert

@@ -148,6 +148,20 @@ func get_definition(id: StringName) -> AreaDefinition:
 	return _definitions.get(id, null)
 
 
+func register_area(source: AreaDefinition) -> bool:
+	# An encounter-owned destination (the Necropolis Catacombs) joins THIS
+	# run's areas after configure(): a sanitized copy, never replacing a known
+	# id (the home area included) and never touching the shared resource. It
+	# grants no portal: the area is reached only through scripted travel.
+	if source == null or model == null:
+		return false
+	var definition := source.sanitized()
+	if _definitions.has(definition.id):
+		return false
+	_definitions[definition.id] = definition
+	return true
+
+
 func get_current_id() -> StringName:
 	return current.id if current != null else home_area_id
 

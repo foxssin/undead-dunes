@@ -181,8 +181,11 @@ extends Node3D
 #                   Insight card or optional summon
 #   spawn/music     its own spawn stages and music cue
 #   encounters      its own authored encounters, added to the Encounters node
-#                   before binding (the Necropolis Cursed Sarcophagus and Soul
-#                   Altar; Endless only, like every authored encounter)
+#                   before binding (the Necropolis Cursed Sarcophagus, Soul
+#                   Altar and Catacombs entrance; Endless only, like every
+#                   authored encounter). The Catacombs register their own
+#                   bounded area and reach it through scripted travel
+#                   (EncounterContext.request_travel), never a portal
 #   timelines       its own Timed Survival timelines (the Necropolis Death
 #                   March instead of the Desert beats); null keeps the arena's
 # Encounters stay bound by their own area_id / map_id (the Abandoned
@@ -1099,6 +1102,7 @@ func _bind_encounters() -> void:
 	encounter_context.activity_blocker = _encounter_activity_block_reason
 	encounter_context.reserved_points = _reserved_points
 	encounter_context.interrupt_channels = _interrupt_channels
+	encounter_context.request_travel = travel.begin_scripted_travel
 	encounter_context.seed_value = area_seed
 	encounter_context.spacing = EncounterSpacing.new()
 	encounter_context.debug_enabled = debug_hooks != null

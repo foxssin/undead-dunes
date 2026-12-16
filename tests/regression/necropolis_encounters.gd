@@ -950,7 +950,7 @@ func _test_desert() -> void:
 	lease(true)
 	var desert: Node = await new_arena(&"desert_dunes", 0)
 	check(site_of(desert, "CursedSarcophagus") == null and site_of(desert, "SoulAltar") == null
-		and desert.encounters.size() == 3, "no Necropolis site in the Desert Dunes")
+		and site_of(desert, "Catacombs") == null and desert.encounters.size() == 3, "no Necropolis site in the Desert Dunes")
 	var five: Node = await new_arena(&"desert_dunes", 1)
 	var timed: Node = five.timed_events
 	check(timed.get("death_march") == null and timed.get_node_or_null("DeathMarch") == null, "no Death March owner")
@@ -970,8 +970,15 @@ func _test_desert() -> void:
 	check(desert_map.encounters.is_empty() and desert_map.timed_schedule == null and desert_map.timed_schedule_15 == null,
 		"the Desert map adds no world encounter or timeline")
 	var necropolis_map: MapDefinition = load("res://data/maps/necropolis.tres")
-	check(necropolis_map.encounters.size() == 2 and necropolis_map.timed_schedule != null and necropolis_map.timed_schedule_15 != null,
-		"the Necropolis map carries its sites and timelines")
+	# The Sarcophagus and the Altar come first, so they keep their spacing
+	# priority over the Catacombs entrance in a frame where several are due.
+	var world_paths: Array[String] = []
+	for packed: PackedScene in necropolis_map.encounters:
+		world_paths.append(packed.resource_path if packed != null else "")
+	check(world_paths == ["res://scenes/encounters/cursed_sarcophagus_encounter.tscn",
+		"res://scenes/encounters/soul_altar_encounter.tscn", "res://scenes/encounters/catacombs_encounter.tscn"]
+		and necropolis_map.timed_schedule != null and necropolis_map.timed_schedule_15 != null,
+		"the Necropolis map carries its three sites in order and its timelines")
 	await to_title()
 
 

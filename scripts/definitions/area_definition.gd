@@ -52,7 +52,9 @@ extends Resource
 # EXTENSION POINT
 # A third area is a new .tres + a visual scene + (optionally) a MapDefinition,
 # added to AreaController.area_definitions. No arena or gameplay code needs to
-# be copied. (The prototype deliberately ships only two areas.)
+# be copied. An encounter-owned destination without a portal (the Necropolis
+# Catacombs, data/areas/catacombs.tres) is registered for its own run with
+# AreaController.register_area and reached through scripted travel.
 # ---------------------------------------------------------------------------
 
 @export var id: StringName = &"area"

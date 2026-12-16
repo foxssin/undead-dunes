@@ -45,6 +45,11 @@ extends RefCounted
 #                        a paused choice opens
 #   seed_value           the run's area seed (0 = random), for seeded,
 #                        reproducible encounter decisions
+#   request_travel       func(target: StringName, arrival: Variant) -> bool:
+#                        TravelController.begin_scripted_travel, the run's
+#                        real area-travel sequence without a portal (arrival:
+#                        a safe point in the destination, or null for the
+#                        area's own arrival); false = refused, nothing changed
 #   spacing              EncounterSpacing: the run's ONE event-spacing ledger
 #                        of optional sites (one holder at a time, a gap after
 #                        each); owners treat a refusal as a timing blocker
@@ -71,6 +76,7 @@ var interaction_blocker: Callable
 var activity_blocker: Callable
 var reserved_points: Callable
 var interrupt_channels: Callable
+var request_travel: Callable
 var seed_value: int = 0
 var spacing: EncounterSpacing = EncounterSpacing.new()
 var debug_enabled := false
@@ -91,6 +97,11 @@ func interaction_block_reason() -> String:
 func activity_block_reason(asker: Object) -> String:
 	# A scripted activity of ANOTHER encounter is running ("" = none).
 	return String(activity_blocker.call(asker)) if activity_blocker.is_valid() else ""
+
+
+func travel_to(target: StringName, arrival: Variant = null) -> bool:
+	# See request_travel. A context without the service refuses.
+	return bool(request_travel.call(target, arrival)) if request_travel.is_valid() else false
 
 
 func get_reserved_points() -> Array:

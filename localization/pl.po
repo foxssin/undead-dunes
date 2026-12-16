@@ -4245,3 +4245,54 @@ msgstr "Pakt ochrony: o {percent}% mniej otrzymanych obrażeń ({seconds} s)"
 
 msgid "The Soul Pact fades."
 msgstr "Pakt dusz wygasa."
+
+msgid "The Catacombs"
+msgstr "Katakumby"
+
+msgid "Crypt Stairs"
+msgstr "Schody krypty"
+
+msgid "Descend"
+msgstr "Zejdź"
+
+msgid "Crypt stairs have opened. Follow the beam to the Catacombs."
+msgstr "Otworzyły się schody krypty. Podążaj za promieniem do katakumb."
+
+msgid "The crypt stairs sink back into the earth."
+msgstr "Schody krypty zapadają się z powrotem pod ziemię."
+
+msgid "Survive {seconds}s below. No way back until it ends."
+msgstr "Przetrwaj {seconds} s na dole. Nie ma odwrotu, dopóki to się nie skończy."
+
+msgid "A boss is near. The crypt stays shut for now."
+msgstr "Zbliża się boss. Krypta na razie pozostaje zamknięta."
+
+msgid "The crypt will not open right now."
+msgstr "Krypta nie chce się teraz otworzyć."
+
+msgid "The crypt stairs collapsed. The Catacombs are lost."
+msgstr "Schody krypty się zawaliły. Katakumby są stracone."
+
+msgid "Survive the Catacombs first."
+msgstr "Najpierw przetrwaj katakumby."
+
+msgid "Survive {seconds} seconds in the Catacombs!"
+msgstr "Przetrwaj {seconds} sekund w katakumbach!"
+
+msgid "The Catacombs: survive {seconds}s. The dead wake in {count}s."
+msgstr "Katakumby: przetrwaj {seconds} s. Umarli budzą się za {count} s."
+
+msgid "Survive the Catacombs: {seconds}s - wave {wave}/{waves}"
+msgstr "Przetrwaj katakumby: {seconds} s – fala {wave}/{waves}"
+
+msgid "Catacombs wave {wave}/{waves}: the dead grow restless."
+msgstr "Fala w katakumbach {wave}/{waves}: umarli robią się niespokojni."
+
+msgid "A Necromancer stirs in the dark!"
+msgstr "Nekromanta budzi się w ciemności!"
+
+msgid "Catacombs survived! Climbing back up..."
+msgstr "Katakumby przetrwane! Wspinaczka na górę..."
+
+msgid "Catacombs survived! A reward chest appeared beside you."
+msgstr "Katakumby przetrwane! Obok ciebie pojawiła się skrzynia z nagrodą."

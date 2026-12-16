@@ -138,7 +138,9 @@ const BOSS_CHEST_KEY_PREFIXES: Array[String] = ["boss:", "hunter:", "timed_final
 # See TRIAL CHEST CLAIM: trial id -> [milestone key that proves the verified
 # clear, the chest key the clear reserved].
 const TRIAL_CISTERN := &"cistern_trial"
-const TRIAL_CHEST_KEYS := {TRIAL_CISTERN: ["cistern_trial_cleared|", "encounter:cistern_trial_cleared"]}
+const TRIAL_CATACOMBS := &"catacombs_trial"
+const TRIAL_CHEST_KEYS := {TRIAL_CISTERN: ["cistern_trial_cleared|", "encounter:cistern_trial_cleared"],
+	TRIAL_CATACOMBS: ["catacombs_trial_cleared|", "encounter:catacombs_trial_cleared"]}
 const MAX_MILESTONES := 16
 const MAX_TAINT_REASONS := 8
 # Distinct enemy ids tallied per run (ids beyond this are ignored).
