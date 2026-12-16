@@ -51,9 +51,11 @@ extends Node3D
 #                           run's ProgressRun (composed right after resonance)
 #   MedkitDropController    MEDKITS (player health, scripts/medkits/): physical
 #                           bandage kits healing +25 HP (own seeded RNG
-#                           stream, one 2 % roll per Coin-eligible accepted
-#                           kill, <= 8 per area / 8 areas, nearest-kit pickup
-#                           only below full health; composed right after coins)
+#                           stream, one 0.5 % Luck-relative roll per
+#                           Coin-eligible accepted kill, <= 4 per area / 8
+#                           areas, 30 s active-play lifetime with a slow blink
+#                           in the last 5 s, nearest-kit pickup only below
+#                           full health; composed right after coins)
 #   LevelUpController      UPGRADE modal, frozen upgrade offer, upgrade rng
 #   MutationController      MUTATION modal (RunState.mutations owns identity)
 #   OasisController         OASIS modal, the frozen 3-of-12 reward pool offer
@@ -2022,7 +2024,7 @@ func on_enemy_defeated(enemy: Node3D) -> void:
 	# physical 20-Coin pickup at the frozen death point. Nothing is paid here.
 	coins.on_enemy_killed(origin, enemy_token, coin_drop)
 	# MEDKITS (player health): the SAME frozen eligibility and kill token, ONE roll on
-	# the medkit stream (2 %); full health never skips the roll.
+	# the medkit stream (0.5 %, Luck-relative); full health never skips the roll.
 	medkits.on_enemy_killed(origin, enemy_token, coin_drop)
 	var boss_coin_token := 0
 	if optional_kill:

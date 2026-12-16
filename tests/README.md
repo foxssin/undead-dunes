@@ -164,7 +164,7 @@ Design: [`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md#character-base-stats). 
 
 | Suite | Sections (minimum checks = full count) | Expected summary |
 |---|---|---|
-| `regression/base_stats_core.gd` | profiles 32, catalog 45, rules 38, snapshot 42, runstate 38, luck 29, texts 17 (+1 teardown) | `BASE STATS CORE checks=242 failures=0 sections=7/7` |
+| `regression/base_stats_core.gd` | profiles 32, catalog 45, rules 38, snapshot 42, runstate 38, luck 34, texts 17 (+1 teardown) | `BASE STATS CORE checks=247 failures=0 sections=7/7` |
 | `regression/base_stats_gameplay.gd` | spawn 39, lifecycle 21, damage 27, economy 25 (+1 teardown) | `BASE STATS GAMEPLAY checks=113 failures=0 sections=4/4` |
 | `visual/base_stats_visual.gd` (per renderer) | selection 153, tree 171 (3 sizes x EN/DE/PL; per scenario 3 selection captures keyboard / Xbox / PlayStation + 3 tree captures) (+1 teardown) | `BASE STATS VISUAL captures=54 checks=325 failures=0 sections=2/2` (Forward+ and Compatibility) |
 
@@ -174,7 +174,7 @@ Design: [`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md#character-base-stats). 
 
 Cross-suite expectations that depend on the base stats (marked with a contract comment in each suite):
 - **Tree size 56 SP / 9 nodes / 4 branches:** `skill_trees` (catalog, service view; 287 checks), `skill_tree_purchase_modal` (Reaper graph 9 nodes; Warden Blades "50.0 damage per hit" in the x100 unit; 238 checks), `passive_loadouts`, `scrap_guardians`, `sentinel_revolvers_transactions`, `visual/skill_trees_visual`, `visual/skill_tree_purchase_visual` (9 nodes, 5 connectors). The core shape (`nodes_for` 5 / `tree_cost` 32) and the passive part (38 SP) stay asserted exactly.
-- **Gunslinger Luck in real-arena stream fixtures:** `coin_rewards_gameplay.force_roll`, `health_damage_gameplay.force_medkit` and its Coin probe, `visual/coin_rewards_visual.force_hit`, `visual/health_damage_visual.position_stream` predict with the channel's own `roll_hits(rng, â€¦, luck)` (one `randf` at the Gunslinger's +10 %, the integer draw at luck 0). The positioned outcome (hit / miss) and every count stay deterministic.
+- **Gunslinger Luck in real-arena stream fixtures:** `coin_rewards_gameplay.force_roll`, `health_damage_gameplay.force_medkit` and its Coin probe, `visual/coin_rewards_visual.force_hit`, `visual/health_damage_visual.position_stream` predict with the channel's own `roll_hits(rng, â€¦, luck)` (one `randf` at the Gunslinger's +10 %, the integer draw at luck 0 for the Coin's whole 5 %; the medkit's fractional 0.5 % is always one `randf`). The positioned outcome (hit / miss) and every count stay deterministic.
 
 ## Health and Damage (player HP, the x100 enemy-health unit, explicit hostile profiles, medkits, Mend Wounds)
 
@@ -189,9 +189,12 @@ Design: [`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md#player-health-and-damag
 
 | Suite | Sections (minimum checks = full count) | Expected summary |
 |---|---|---|
-| `regression/health_damage_core.gd` | vitality 44, heal 14, immunity 11, snapshot 19, scale 63, profiles 42, medkit 27, oasis 15, texts 14 | `HEALTH DAMAGE CORE checks=250 failures=0 sections=9/9` |
+| `regression/health_damage_core.gd` | vitality 44, heal 14, immunity 11, snapshot 19, scale 63, profiles 42, medkit 29, oasis 15, texts 14 | `HEALTH DAMAGE CORE checks=252 failures=0 sections=9/9` |
 | `regression/health_damage_gameplay.gd` | profiles 53, contact 25, rules 60, flow 21, medkit 21, oasis 6 (+1 teardown) | `HEALTH DAMAGE GAMEPLAY checks=187 failures=0 sections=6/6` (canonical `--fixed-fps 60`) |
 | `visual/health_damage_visual.gd` (per renderer) | mapping 12, medkit 39, states 57, hud 69 (3 window sizes: 1280x720, 640x480, 1920x1080; per size 4/13/19/23) (+1 teardown) | `HEALTH DAMAGE VISUAL captures=24 checks=178 failures=0 sections=4/4` (Forward+ and Compatibility) |
+| `regression/medkit_balance.gd` (headless; `--fixed-fps 60`) | rate 18, lifetime 36, controller 23, arena 6 (+1 teardown) | `MEDKIT BALANCE checks=84 failures=0 sections=4/4` |
+
+**Medkit balance.** `medkit_balance.gd` pins the 0.5 % float drop rate (0.55 % at the Gunslinger's Luck, 0.7 % at the current 40 % maximum; one `randf()`, never truncated; whole-number overrides 0 / 2 / 100 keep the legacy integer draw; the Coin roll unchanged), the 4-kit area cap with slots released on expiry, the exact 29.75 / 30 s lifetime boundaries in every area, and the slow blink (0.5 s drawn / 0.5 s hidden in the last 5 s) on the real controller's kit and shadow MultiMeshes. It also checks the freeze in PAUSED / UPGRADE / AREA_TRAVEL / RESULT and in a paused real Arena. Changed expectations elsewhere: `health_damage_core` (shipped 0.5 %, four kits per area, two fractional-roll checks: medkit minimum 27 -> 29), `health_damage_gameplay` (0.5 %, 4-kit cap, longer bounded `force_medkit` search), `base_stats_core` (0.5 / 0.55 / 0.7 % chances, `roll_fraction` wrappers, the 40 % maximum: luck minimum 29 -> 34), `base_stats_gameplay` (Luck-only medkit window [0.00501, 0.0055), 4-kit cap), `visual/health_damage_visual.position_stream` (float percent through `LuckRoll.roll_fraction`, longer bounded search).
 
 The visual suite maps every projected point and HUD rect through ONE viewport â†’ capture-image mapping (`root.get_visible_rect()` â†’ capture size). On Windows, a 640x480 window may report a 1280x960 visible rect; the mapping is calibrated with known-inside and known-outside camera probes. Every capture (8 per size, 24 per renderer) must be exactly its window size; a 1920x1080 window that cannot settle fails its window and capture-size checks rather than skipping them. A headless run prints UNSUPPORTED and fails.
 

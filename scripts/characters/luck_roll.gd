@@ -7,8 +7,9 @@ extends RefCounted
 # stay loadable standalone in core tests.
 #
 # LUCK is a RELATIVE bonus: chance = min(1, base_percent / 100 x (1 + luck)).
-#   Coins   5 % base  -> Gunslinger luck 0.10: 5.5 %
-#   Medkits 2 % base  -> luck 0.40 (0.10 base + Fortune III 0.30): 2.8 %
+#   Coins   5 % base    -> Gunslinger luck 0.10: 5.5 %
+#   Medkits 0.5 % base  -> luck 0.40 (0.10 base + Fortune III 0.30, the
+#                          current character maximum): 0.7 %
 # Luck never changes values (20 Coins, 25 HP), eligibility, caps, chests,
 # Cures, Resonance, Mutation Shards, points, guaranteed rewards or SP.
 #
@@ -21,6 +22,12 @@ extends RefCounted
 #                           5.5 %, so the positive-luck path uses the stream's
 #                           uniform float instead; it still consumes the
 #                           channel's one roll per admitted kill.
+# FRACTIONAL BASE RATES (roll_fraction, the Medkit channel): a float base
+#   percent. A WHOLE number (0, 2, 100 ...) with luck 0 takes the legacy
+#   integer draw above, bit-exact (test overrides keep their old streams); a
+#   fractional base such as 0.5 % is never truncated: it takes the SAME one
+#   generator.randf() < chance draw, with or without luck. The Coin channel
+#   keeps calling roll() with its integer percent, unchanged.
 # The callers keep every gate BEFORE the roll (eligibility, once-only kill
 # token admission, closed/result, reentry): a refused kill draws nothing.
 # ---------------------------------------------------------------------------
@@ -48,3 +55,17 @@ static func roll(generator: RandomNumberGenerator, base_percent: int, luck: floa
 	if bonus <= 0.0:
 		return generator.randi_range(1, 100) <= base_percent
 	return generator.randf() < chance(float(base_percent), bonus)
+
+
+static func is_whole_percent(base_percent: float) -> bool:
+	# A finite whole number in 0..100 (the legacy integer draw can express it).
+	return is_finite(base_percent) and base_percent >= 0.0 and base_percent <= 100.0 \
+		and base_percent == floorf(base_percent)
+
+
+static func roll_fraction(generator: RandomNumberGenerator, base_percent: float, luck: float) -> bool:
+	# THE roll for a float base percent (see FRACTIONAL BASE RATES). Exactly
+	# one draw from `generator`; a whole percent delegates to roll().
+	if is_whole_percent(base_percent):
+		return roll(generator, int(base_percent), luck)
+	return generator.randf() < chance(base_percent, luck)

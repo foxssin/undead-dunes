@@ -32,15 +32,26 @@ extends Node
 #   removal or replayed death).
 #   1. the model admits ONE roll per kill token (a repeated notice is refused
 #      before any random number is drawn)
-#   2. ONE roll: RunRules.medkit_drop_percent (2) in 100 on this stream,
-#      scaled by the run's character Luck (base stats, LuckRoll: chance =
-#      min(1, 2 % x (1 + luck)); luck 0 is the exact legacy integer draw).
-#      Full health does NOT skip the roll (kits may lie on the ground for
-#      later)
+#   2. ONE roll: RunRules.medkit_drop_percent (0.5 %, a float, never
+#      truncated) on this stream, scaled by the run's character Luck (base
+#      stats, LuckRoll.roll_fraction: chance = min(1, 0.5 % x (1 + luck));
+#      0.7 % at the current 40 % maximum). The fractional rate is ONE
+#      randf(); a whole-number override (0, 100) with luck 0 keeps the exact
+#      legacy integer draw. Full health does NOT skip the roll (kits may lie
+#      on the ground for later)
 #   3. a hit places ONE kit at the FROZEN death point on the current area's
-#      floor, clamped inside the area bounds; a full area (8 kits) or a ninth
+#      floor, clamped inside the area bounds; a full area (4 kits) or a ninth
 #      area refuses it (counted, nothing else happens). No boss kit, no
 #      chest kit, nothing guaranteed.
+#
+# EXPIRY (advance; MedkitDropModel EXPIRY)
+#   Each accepted step first advances the model's ACTIVE play clock by the
+#   step's delta and erases every kit, in EVERY area, whose age reached 30 s
+#   (its area slot is free again, its instance is dropped from the next
+#   draw). Pause, menus, choices, travel and RESULT never advance it. In the
+#   last 5 s a kit blinks slowly (hard on/off, 0.5 s each, kit and its
+#   shadow together) through the model's is_blink_visible; it stays
+#   collectable until it expires.
 #
 # COLLECTION (advance; the Arena calls it ONLY in PLAYING and SECURED)
 #   While the player is alive and BELOW full health: the nearest kit of the
@@ -55,7 +66,8 @@ extends Node
 # LIFECYCLE
 #   set_area_context()  start and every completed travel: only the current
 #                       area's kits are drawn and collectable; others wait in
-#                       their area (never carried, swept or paid from afar).
+#                       their area (never carried, swept or paid from afar)
+#                       but keep ageing with the run's active play time.
 #   cancel_for_result() RESULT: closed; nothing drops or is collected again.
 # ---------------------------------------------------------------------------
 
@@ -101,7 +113,7 @@ var flash_sink: Callable = Callable()
 var model := Model.new()
 var rng := RandomNumberGenerator.new()
 var seed_value: int = 0
-var drop_percent: int = 2
+var drop_percent: float = 0.5
 # Character base stats: the run's frozen character Luck (RunState.get_luck_bonus at setup;
 # 0 = the exact legacy roll). Never changes heal_amount.
 var luck_bonus: float = 0.0
@@ -127,6 +139,8 @@ var capped_drops: int = 0
 var duplicate_rolls_refused: int = 0
 var kits_used: int = 0
 var hp_restored: float = 0.0
+var kits_expired: int = 0
+var blink_hidden_last: int = 0
 var full_health_skips: int = 0
 var reentry_refused: int = 0
 var sound_requests: int = 0
@@ -142,10 +156,11 @@ static func derive_seed(loot_seed: int) -> int:
 	return mixed if mixed != 0 else 1
 
 
-static func roll_hits(generator: RandomNumberGenerator, percent: int, luck: float = 0.0) -> bool:
-	# THE medkit roll: exactly one random number, `percent` in 100 scaled by
-	# the relative Luck (LuckRoll; luck 0 = the legacy integer draw).
-	return LuckRoll.roll(generator, percent, luck)
+static func roll_hits(generator: RandomNumberGenerator, percent: float, luck: float = 0.0) -> bool:
+	# THE medkit roll: exactly one random number, `percent` (fractional, never
+	# truncated) scaled by the relative Luck (LuckRoll.roll_fraction; a whole
+	# percent with luck 0 = the legacy integer draw).
+	return LuckRoll.roll_fraction(generator, percent, luck)
 
 
 func setup(run_flow: RunFlow, run_state: RunState, actor: Node3D, view: Camera3D, area_controller: Node,
@@ -192,7 +207,7 @@ func on_enemy_killed(origin: Vector3, event_token: int, eligible: bool) -> Strin
 	var point := Vector3(origin.x, _ground_y(), origin.z)
 	point = AreaBounds.clamp_point(bounds, point, EDGE_MARGIN)
 	if model.add_drop(area, point, heal_amount) <= 0:
-		# A cap (8 per area / 8 areas): diagnostic only, no overflow record.
+		# A cap (4 per area / 8 areas): diagnostic only, no overflow record.
 		capped_drops += 1
 		return RESULT_CAPPED
 	drops_made += 1
@@ -216,6 +231,13 @@ func advance(delta: float) -> void:
 		return
 	_advancing = true
 	_clock += minf(delta, 0.25)
+	# EXPIRY first (active play only), so a kit that reached 30 s this step can
+	# never be taken by it. The lifetime uses the step's full delta (like the
+	# Cure pickups); only the cosmetic bob clock above is capped.
+	var gone := model.advance_time(delta)
+	if gone > 0:
+		kits_expired += gone
+		changed.emit()
 	if state.needs_healing():
 		var record := model.take_near(player.global_position, area, current_radius())
 		if not record.is_empty():
@@ -292,7 +314,7 @@ func snapshot() -> Dictionary:
 	data["seed"] = seed_value
 	data["percent"] = drop_percent
 	data["luck"] = luck_bonus
-	data["chance"] = LuckRoll.chance(float(drop_percent), luck_bonus)
+	data["chance"] = LuckRoll.chance(drop_percent, luck_bonus)
 	data["heal"] = heal_amount
 	data["rolls"] = rolls
 	data["misses"] = misses
@@ -303,6 +325,8 @@ func snapshot() -> Dictionary:
 	data["ineligible_kills"] = ineligible_kills
 	data["kits_used"] = kits_used
 	data["hp_restored"] = hp_restored
+	data["kits_expired"] = kits_expired
+	data["blink_hidden"] = blink_hidden_last
 	data["full_health_skips"] = full_health_skips
 	data["reentry_refused"] = reentry_refused
 	data["drawn"] = drawn_last
@@ -378,7 +402,9 @@ func _deferred_refresh() -> void:
 func _refresh_visuals() -> void:
 	# Bounded: at most MAX_RECORDS_PER_AREA instances, current area only,
 	# within RENDER_RADIUS of the player. The bob phase is this controller's
-	# model clock, so it freezes with the run.
+	# model clock, so it freezes with the run. A kit in the hidden half of its
+	# expiry blink (model.is_blink_visible) is skipped, kit and shadow alike;
+	# an expired kit has no record any more, so it can never linger.
 	if _root == null or not is_instance_valid(player) or not player.is_inside_tree():
 		return
 	var feet := player.global_position
@@ -388,6 +414,7 @@ func _refresh_visuals() -> void:
 	if is_instance_valid(camera) and camera.is_inside_tree():
 		facing = camera.global_transform.basis.orthonormalized()
 	var drawn := 0
+	var hidden := 0
 	var limit := Model.MAX_RECORDS_PER_AREA
 	var radius_sq := RENDER_RADIUS * RENDER_RADIUS
 	for id: int in model.area_ids(area):
@@ -395,6 +422,9 @@ func _refresh_visuals() -> void:
 			break
 		var record: Dictionary = model.get_record(id)
 		if record.is_empty():
+			continue
+		if not Model.is_blink_visible(model.age_of(id)):
+			hidden += 1
 			continue
 		var point: Vector3 = record.pos
 		if Vector2(point.x - feet.x, point.z - feet.z).length_squared() > radius_sq:
@@ -409,6 +439,7 @@ func _refresh_visuals() -> void:
 	_shadow.multimesh.visible_instance_count = drawn
 	drawn_last = drawn
 	shadows_last = drawn
+	blink_hidden_last = hidden
 
 
 # ---------------------------------------------------------------- helpers --

@@ -104,13 +104,16 @@ extends Resource
 # (1 + Vitality)) and binds armour / Luck; no regeneration. Hostile attacks
 # deal their OWN explicit HP damage in these player HP units (never the x100
 # enemy-health unit, see scripts/combat/health_scale.gd).
-# Medkits: one roll of medkit_drop_percent in 100 per eligible ordinary kill
-# (the Coin drop eligibility; own RNG stream; character Luck scales the chance
-# relatively), each pickup heals medkit_heal_hp (fixed, never scaled).
+# Medkits: one roll of medkit_drop_percent (a FRACTIONAL percent, 0.5 %
+# shipped; never truncated, see LuckRoll.roll_fraction) per eligible ordinary
+# kill (the Coin drop eligibility; own RNG stream; character Luck scales the
+# chance relatively: 0.7 % at the current 40 % maximum), each pickup heals
+# medkit_heal_hp (fixed, never scaled). Whole-number overrides (0, 100) keep
+# the legacy integer draw.
 @export_group("Vitality")
 @export var player_max_hp: float = 100.0
 @export var medkit_heal_hp: float = 25.0
-@export_range(0, 100) var medkit_drop_percent: int = 2
+@export_range(0.0, 100.0, 0.01) var medkit_drop_percent: float = 0.5
 
 
 func sanitized() -> RunRules:
@@ -143,7 +146,7 @@ func sanitized() -> RunRules:
 	# VITALITY: a broken value falls back to the approved numbers.
 	copy.player_max_hp = _finite_clamp(player_max_hp, 1.0, 10000.0, 100.0)
 	copy.medkit_heal_hp = _finite_clamp(medkit_heal_hp, 1.0, copy.player_max_hp, 25.0)
-	copy.medkit_drop_percent = clampi(medkit_drop_percent, 0, 100)
+	copy.medkit_drop_percent = _finite_clamp(medkit_drop_percent, 0.0, 100.0, 0.5)
 	return copy
 
 

@@ -421,8 +421,8 @@ func _test_spawn() -> void:
 		check(near(float(arena.coins.luck_bonus), float(row[4])) and near(float(arena.medkits.luck_bonus), float(row[4])),
 			"%s: both drop channels hold the run's Luck" % who)
 		check(near(float(arena.coins.snapshot().chance), 0.05 * (1.0 + float(row[4])), 0.000001)
-			and near(float(arena.medkits.snapshot().chance), 0.02 * (1.0 + float(row[4])), 0.000001),
-			"%s: Coin / Medkit chances 5 / 2 %% x (1 + luck)" % who)
+			and near(float(arena.medkits.snapshot().chance), 0.005 * (1.0 + float(row[4])), 0.000001),
+			"%s: Coin / Medkit chances 5 / 0.5 %% x (1 + luck)" % who)
 		check(not state.bind_character_stats(1.0, 0.5, 4.0) and near(state.max_hp, float(row[1])),
 			"%s: a second bind is refused in the live run" % who)
 		# Real input-driven walking.
@@ -577,7 +577,7 @@ func _test_economy() -> void:
 	check(near(float(coins.luck_bonus), 0.1) and near(float(medkits.luck_bonus), 0.1), "Gunslinger: both channels at luck 0.10")
 	# 1. A draw that hits ONLY because of Luck on each channel.
 	check(position_randf(coin_rng, 0.0501, 0.055), "the Coin stream is positioned at a draw in [0.0501, 0.055)")
-	check(position_randf(kit_rng, 0.0201, 0.022), "the Medkit stream is positioned at a draw in [0.0201, 0.022)")
+	check(position_randf(kit_rng, 0.00501, 0.0055), "the Medkit stream is positioned at a draw in [0.00501, 0.0055)")
 	var coin_expected := after_one_randf(coin_rng)
 	var kit_expected := after_one_randf(kit_rng)
 	var coin_rolls := int(coins.rolls)
@@ -594,7 +594,7 @@ func _test_economy() -> void:
 			"Coin: ONE roll, a drop that only Luck made (5.5 % threshold)")
 		check(coin_rng.state == coin_expected, "Coin: exactly one randf consumed")
 		check(int(medkits.rolls) == kit_rolls + 1 and int(medkits.drops_made) == kit_drops + 1,
-			"Medkit: ONE roll, a drop that only Luck made (2.2 % threshold)")
+			"Medkit: ONE roll, a drop that only Luck made (0.55 % threshold)")
 		check(kit_rng.state == kit_expected, "Medkit: exactly one randf consumed")
 		var heals := []
 		for id: int in medkits.model.area_ids(medkits.area):
@@ -611,7 +611,7 @@ func _test_economy() -> void:
 		for skipped in range(8):
 			check(false, "victim staging failed (dependent check %d)" % skipped)
 	# 2. A miss: the draw lies above both Luck thresholds.
-	check(position_randf(coin_rng, 0.06, 1.0) and position_randf(kit_rng, 0.03, 1.0), "both streams positioned at a miss")
+	check(position_randf(coin_rng, 0.06, 1.0) and position_randf(kit_rng, 0.006, 1.0), "both streams positioned at a miss")
 	var misses_coin := int(coins.misses)
 	var misses_kit := int(medkits.misses)
 	var loser := spawn(arena, WALKER, clear_direction(arena, 3.0) * 2.5)
@@ -633,17 +633,17 @@ func _test_economy() -> void:
 	medkits.advance(STEP)
 	check(near(state.hp, 100.0) and near(float(medkits.hp_restored), 10.0), "a 25 HP kit at 90 / 100 heals 10 (capped)")
 	# 5. A full area caps a roll that Luck won (no overflow record).
-	while int(medkits.model.area_count(medkits.area)) < 8:
+	while int(medkits.model.area_count(medkits.area)) < 4:
 		if int(medkits.model.add_drop(medkits.area, arena.player.global_position + Vector3(4.0, 0.0, 4.0), 25.0)) <= 0:
 			break
-	check(int(medkits.model.area_count(medkits.area)) == 8, "the area holds 8 kits")
-	check(position_randf(kit_rng, 0.0201, 0.022), "the Medkit stream is positioned at a Luck-only hit again")
+	check(int(medkits.model.area_count(medkits.area)) == 4, "the area holds 4 kits")
+	check(position_randf(kit_rng, 0.00501, 0.0055), "the Medkit stream is positioned at a Luck-only hit again")
 	var capped := int(medkits.capped_drops)
 	var capped_victim := spawn(arena, WALKER, clear_direction(arena, 3.0) * 2.5)
 	check(capped_victim != null and kill(capped_victim), "a third eligible kill")
 	await physics(2)
-	check(int(medkits.capped_drops) == capped + 1 and int(medkits.model.area_count(medkits.area)) == 8,
-		"the won roll is capped: still 8 kits, nothing invented")
+	check(int(medkits.capped_drops) == capped + 1 and int(medkits.model.area_count(medkits.area)) == 4,
+		"the won roll is capped: still 4 kits, nothing invented")
 	await leave(arena)
 	# 6. Luck 0 (Desert Reaper): the exact legacy integer draw in the real run.
 	var reaper: Node = await make_arena(REAPER)

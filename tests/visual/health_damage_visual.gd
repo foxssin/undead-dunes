@@ -247,18 +247,22 @@ func _on_hit(result: StringName, _source: Node3D) -> void:
 	results.append(result)
 
 
-func position_stream(rng: RandomNumberGenerator, percent: int, hit: bool, luck: float = 0.0) -> bool:
+func position_stream(rng: RandomNumberGenerator, percent: float, hit: bool, luck: float = 0.0) -> bool:
 	# Deterministic: move a run stream to its next hit / miss of `percent` in
 	# 100 (a probe copy finds the state; ONE draw per roll as in production).
 	# CHANGED CONTRACT (character base stats): the roll is LuckRoll.roll with the run's
 	# bound Luck (the Gunslinger's +10 %: ONE randf); luck 0 = legacy draw.
+	# CHANGED CONTRACT (medkit balance): the medkit's fractional 0.5 % goes
+	# through LuckRoll.roll_fraction (one randf, never truncated); a whole
+	# percent such as the Coin's 5 delegates to the unchanged LuckRoll.roll.
+	# A 0.55 % hit is rare, so the bounded search is longer.
 	var LuckRoll := load("res://scripts/characters/luck_roll.gd")
 	var probe := RandomNumberGenerator.new()
 	probe.seed = rng.seed
 	probe.state = rng.state
-	for attempt in range(4000):
+	for attempt in range(40000):
 		var at: int = probe.state
-		if bool(LuckRoll.roll(probe, percent, luck)) == hit:
+		if bool(LuckRoll.roll_fraction(probe, percent, luck)) == hit:
 			rng.state = at
 			return true
 	return false
@@ -456,7 +460,7 @@ func _test_medkit(arena: Node, size_value: Vector2i, tag: String) -> void:
 	# ONLY the medkit root, so a Coin could not fake it anyway).
 	var coin_miss := position_stream(arena.coins.rng, 5, false, float(arena.coins.luck_bonus))
 	print("info: %s coin stream positioned at a miss: %s" % [tag, str(coin_miss)])
-	var positioned := position_stream(medkits.rng, int(medkits.drop_percent), true, float(medkits.luck_bonus))
+	var positioned := position_stream(medkits.rng, float(medkits.drop_percent), true, float(medkits.luck_bonus))
 	var rolls_before := int(medkits.rolls)
 	var victim: Node3D = arena.director.spawn_definition(load(WALKER), {"xp_reward": 0},
 		arena.player.global_position + KIT_OFFSET)

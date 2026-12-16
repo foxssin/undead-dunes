@@ -36,10 +36,11 @@ extends SceneTree
 # alive and healable); profile_context compiles (explicit bool typing);
 # positive / negative controls in heal, immunity, scale, profiles, medkit and
 # oasis; minima = full counts.
-#   medkit     MedkitDropModel: one roll per token (bounded ring), 8 per area,
+#   medkit     MedkitDropModel: one roll per token (bounded ring), 4 per area,
 #              8 areas, refusals counted, nearest erase-first, radius /
 #              vertical tolerance, area isolation, close; the controller's own
-#              salted stream, exactly ONE draw per roll, the 2 % rule
+#              salted stream, exactly ONE draw per roll, the fractional 0.5 %
+#              rule (never truncated)
 #   oasis      Mend Wounds: not offered at full health (a full-health draw is
 #              IDENTICAL with and without the option: same cards, same RNG
 #              state), offered when wounded, heals min(25, missing), a stale
@@ -78,9 +79,9 @@ const PERSISTED := ["user://input_settings.cfg", "user://locale_settings.cfg", "
 # Full-count minima: every minimum equals the section's FULL, unconditional
 # check count (never lowered), so an aborted section can never pass short.
 # Expected summary:
-# "HEALTH DAMAGE CORE checks=250 failures=0 sections=9/9" (249 + teardown).
+# "HEALTH DAMAGE CORE checks=252 failures=0 sections=9/9" (251 + teardown).
 const SECTION_MINIMUMS := {"vitality": 44, "heal": 14, "immunity": 11, "snapshot": 19, "scale": 63, "profiles": 42,
-	"medkit": 27, "oasis": 15, "texts": 14}
+	"medkit": 29, "oasis": 15, "texts": 14}
 # THE PARITY TABLE (docs/ARCHITECTURE.md "Enemy health unit x100"): every
 # legacy enemy health in points (OLD) and its required NEW value (OLD x 100).
 const ENEMY_HEALTH_OLD := {
@@ -219,7 +220,8 @@ func _test_vitality() -> void:
 		"every run starts at 100 / 100 HP (no armour, no regeneration)")
 	check(near((load(RUN_RULES) as RunRules).sanitized().player_max_hp, 100.0)
 		and near((load(RUN_RULES) as RunRules).sanitized().medkit_heal_hp, 25.0)
-		and (load(RUN_RULES) as RunRules).sanitized().medkit_drop_percent == 2, "the shipped vitality rules: 100 HP, 25 HP kits, 2 %")
+		and is_equal_approx((load(RUN_RULES) as RunRules).sanitized().medkit_drop_percent, 0.5),
+		"the shipped vitality rules: 100 HP, 25 HP kits, 0.5 %")
 	for path: String in ["res://data/characters/gunslinger.tres", "res://data/characters/scattergunner.tres",
 			"res://data/characters/desert_reaper.tres"]:
 		check(ResourceLoader.exists(path) and near(fresh().max_hp, 100.0), "%s: the same 100 max HP (Step 8 differentiates)" % path.get_file())
@@ -747,9 +749,10 @@ func _test_medkit() -> void:
 	var ids: Array[int] = []
 	for index in range(MedkitModel.MAX_RECORDS_PER_AREA):
 		ids.append(ledger.add_drop(home, Vector3(float(index) * 3.0, 0.0, 0.0), 25.0))
-	check(ids.size() == 8 and not ids.has(0) and ledger.area_count(home) == 8, "eight kits fit one area")
-	check(ledger.add_drop(home, Vector3(50.0, 0.0, 0.0), 25.0) == 0 and ledger.cap_refused == 1 and ledger.live_count() == 8,
-		"a ninth kit is refused and counted (no record, no overflow)")
+	check(MedkitModel.MAX_RECORDS_PER_AREA == 4 and ids.size() == 4 and not ids.has(0) and ledger.area_count(home) == 4,
+		"four kits fit one area")
+	check(ledger.add_drop(home, Vector3(50.0, 0.0, 0.0), 25.0) == 0 and ledger.cap_refused == 1 and ledger.live_count() == 4,
+		"a fifth kit is refused and counted (no record, no overflow)")
 	for area_index in range(1, MedkitModel.MAX_AREAS):
 		ledger.add_drop(StringName("area_%d" % area_index), Vector3.ZERO, 25.0)
 	check(ledger.area_total() == 8 and ledger.add_drop(&"ninth_area", Vector3.ZERO, 25.0) == 0 and ledger.area_cap_refused == 1,
@@ -793,7 +796,26 @@ func _test_medkit() -> void:
 	for roll in range(40):
 		var expected := mirror.randi_range(1, 100) <= 2
 		replicated = replicated and bool(controller_script.call(&"roll_hits", generator, 2)) == expected
-	check(replicated and generator.state == mirror.state, "exactly ONE draw per roll, 2 in 100, replicated deterministically")
+	check(replicated and generator.state == mirror.state,
+		"a whole-number override: exactly ONE legacy draw per roll, 2 in 100, replicated deterministically")
+	# The shipped fractional rate: ONE randf() < 0.005 per roll, never
+	# truncated to 0 (or rounded to 1) in 100.
+	var fractional := true
+	for roll in range(40):
+		var expected := mirror.randf() < 0.005
+		fractional = fractional and bool(controller_script.call(&"roll_hits", generator, 0.5)) == expected
+	check(fractional and generator.state == mirror.state, "0.5 %: exactly ONE randf() draw per roll, replicated deterministically")
+	var lowest := RandomNumberGenerator.new()
+	lowest.seed = 5
+	var lowest_mirror := RandomNumberGenerator.new()
+	lowest_mirror.seed = 5
+	var sub_percent_hits := 0
+	for roll in range(4000):
+		if bool(controller_script.call(&"roll_hits", lowest, 0.5)):
+			sub_percent_hits += 1
+		lowest_mirror.randf()
+	check(sub_percent_hits > 0 and sub_percent_hits < 60 and lowest.state == lowest_mirror.state,
+		"0.5 %% is neither truncated to 0 nor rounded up (%d hits in 4000)" % sub_percent_hits)
 	var always := RandomNumberGenerator.new()
 	always.seed = 5
 	check(bool(controller_script.call(&"roll_hits", always, 100)) and not bool(controller_script.call(&"roll_hits", always, 0)),
@@ -804,7 +826,7 @@ func _test_medkit() -> void:
 	# roll admission (no RNG draw for refused rolls).
 	var shipped_rules := (load(RUN_RULES) as RunRules).sanitized()
 	check(near(shipped_rules.player_max_hp, 100.0) and near(shipped_rules.medkit_heal_hp, 25.0)
-		and shipped_rules.medkit_drop_percent == 2, "shipped rules: 100 max HP, +25 HP kits, 2 % roll")
+		and is_equal_approx(shipped_rules.medkit_drop_percent, 0.5), "shipped rules: 100 max HP, +25 HP kits, 0.5 % roll")
 	check(not model.admit_roll(2000 + MedkitModel.TOKEN_MEMORY + 9) and model.duplicate_tokens == 2,
 		"the newest remembered token is still refused (the ring only forgets the oldest)")
 	var edge := MedkitModel.new()

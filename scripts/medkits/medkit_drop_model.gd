@@ -7,13 +7,23 @@ extends RefCounted
 # draws; this model only decides WHERE a kit lies, WHETHER a drop fits and
 # WHICH kit a player standing somewhere may take. Preloaded by path.
 #
-# BOUNDS (technical start limits, user-approved)
-#   MAX_RECORDS_PER_AREA (8) ground kits per area and at most MAX_AREAS (8)
+# BOUNDS (user-approved balance)
+#   MAX_RECORDS_PER_AREA (4) ground kits per area and at most MAX_AREAS (8)
 #   areas with kits. A drop beyond either cap creates NO record (no overflow
 #   list, no auto-payout, no replacement of an older kit); the refusal is
-#   only counted (cap_refused / area_cap_refused). Kits never expire: no
-#   wall-clock or play-time timer; they lie until they are taken or the run
-#   (or, through the arena scene, its areas) ends.
+#   only counted (cap_refused / area_cap_refused). An expired or taken kit
+#   frees its area slot at once.
+# EXPIRY (advance_time; ACTIVE play time only)
+#   play_time is the model's own clock; the controller advances it only in
+#   its PLAYING / SECURED steps, so pause, menus, choices, reveals, travel and
+#   its fades freeze it (no wall clock). Every kit stores the play_time it
+#   was dropped at ("born"); it expires once its age reaches LIFETIME_SECONDS
+#   (30 s, exact boundary: age >= 30 is gone). The clock is run-wide, so a
+#   kit left in another area keeps ageing while the player is elsewhere and
+#   is gone on return. During the last BLINK_SECONDS (age >= 25) the kit
+#   blinks slowly in hard pixel steps (no fade): visible for the first half
+#   of every BLINK_PERIOD second, hidden for the second half (is_blink_visible).
+#   A blinking kit stays collectable until it expires.
 # ROLL ADMISSION (admit_roll)
 #   One roll per accepted kill TOKEN (the victim's instance id, a value): a
 #   replayed / re-entrant death notice with the same token is refused before
@@ -35,11 +45,18 @@ const MAX_PICKUP_RADIUS := MutationShardModel.MAX_PICKUP_RADIUS
 # Vertical tolerance between the feet and a ground kit (one floor step, the
 # same tolerance as the Coin pickups).
 const MAX_PICKUP_HEIGHT := 1.25
-const MAX_RECORDS_PER_AREA := 8
+const MAX_RECORDS_PER_AREA := 4
 const MAX_AREAS := 8
 const TOKEN_MEMORY := 64
+const LIFETIME_SECONDS := 30.0
+const BLINK_SECONDS := 5.0
+# One slow blink cycle per second: visible 0.5 s, hidden 0.5 s.
+const BLINK_PERIOD := 1.0
 
 var closed := false
+# Active play seconds (see EXPIRY).
+var play_time: float = 0.0
+var expired: int = 0
 # Statistics (validation and the debug inspector; never read by gameplay).
 var drops_added: int = 0
 var cap_refused: int = 0
@@ -48,7 +65,7 @@ var invalid_refused: int = 0
 var duplicate_tokens: int = 0
 var taken: int = 0
 
-# id -> {"id": int, "area": StringName, "pos": Vector3, "heal": float}
+# id -> {"id": int, "area": StringName, "pos": Vector3, "heal": float, "born": float}
 var _records := {}
 # area -> Array of ids in creation order.
 var _order := {}
@@ -61,6 +78,54 @@ static func sanitized_radius(radius: float) -> float:
 	if not is_finite(radius) or radius <= 0.0:
 		return PICKUP_RADIUS
 	return minf(radius, MAX_PICKUP_RADIUS)
+
+
+static func is_expired_age(age: float) -> bool:
+	return age >= LIFETIME_SECONDS
+
+
+static func is_blinking_age(age: float) -> bool:
+	# The last BLINK_SECONDS before expiry (see EXPIRY).
+	return age >= LIFETIME_SECONDS - BLINK_SECONDS and age < LIFETIME_SECONDS
+
+
+static func is_blink_visible(age: float) -> bool:
+	# Whether a live kit of this age is drawn this frame (hard on/off steps).
+	if is_expired_age(age):
+		return false
+	if not is_blinking_age(age):
+		return true
+	return fmod(age - (LIFETIME_SECONDS - BLINK_SECONDS), BLINK_PERIOD) < BLINK_PERIOD * 0.5
+
+
+func advance_time(delta: float) -> int:
+	# See EXPIRY. Adds active play seconds and erases every kit (in EVERY
+	# area) whose age reached LIFETIME_SECONDS. Returns how many expired.
+	if closed or not is_finite(delta) or delta < 0.0:
+		return 0
+	play_time += delta
+	return expire_due()
+
+
+func expire_due() -> int:
+	# Erases every kit at or past its lifetime (bounded: MAX_AREAS x
+	# MAX_RECORDS_PER_AREA records at most).
+	var due: Array[int] = []
+	for id: int in _records.keys():
+		if is_expired_age(age_of(id)):
+			due.append(id)
+	for id: int in due:
+		_erase(id)
+	expired += due.size()
+	return due.size()
+
+
+func age_of(id: int) -> float:
+	# Active play seconds since the kit was dropped (-1 = no such kit).
+	var record: Dictionary = _records.get(id, {})
+	if record.is_empty():
+		return -1.0
+	return play_time - float(record.get("born", play_time))
 
 
 func admit_roll(token: int) -> bool:
@@ -92,7 +157,7 @@ func add_drop(area: StringName, point: Vector3, heal: float) -> int:
 		return 0
 	var id := _next_id
 	_next_id += 1
-	_records[id] = {"id": id, "area": area, "pos": point, "heal": heal}
+	_records[id] = {"id": id, "area": area, "pos": point, "heal": heal, "born": play_time}
 	if not _order.has(area):
 		_order[area] = []
 	(_order[area] as Array).append(id)
@@ -109,7 +174,7 @@ func take_near(feet: Vector3, area: StringName, radius: float = PICKUP_RADIUS) -
 	var best_distance := INF
 	for id: int in area_ids(area):
 		var record: Dictionary = _records.get(id, {})
-		if record.is_empty():
+		if record.is_empty() or is_expired_age(age_of(id)):
 			continue
 		var point: Vector3 = record.pos
 		if absf(point.y - feet.y) > MAX_PICKUP_HEIGHT:
@@ -158,7 +223,8 @@ func snapshot() -> Dictionary:
 		by_area[area] = area_count(area)
 	return {"live": live_count(), "areas": by_area, "drops": drops_added, "taken": taken,
 		"cap_refused": cap_refused, "area_cap_refused": area_cap_refused, "invalid_refused": invalid_refused,
-		"duplicate_tokens": duplicate_tokens, "token_memory": _tokens.size(), "closed": closed}
+		"duplicate_tokens": duplicate_tokens, "token_memory": _tokens.size(), "closed": closed,
+		"play_time": play_time, "expired": expired}
 
 
 func _erase(id: int) -> void:

@@ -32,7 +32,7 @@ extends SceneTree
 #   flow      pause / travel keep the health, the HUD shows the RunState
 #             values, Restart starts at 100, RESULT names the health death,
 #             SECURED ignores hostile hits and still lets a kit heal by hand
-#   medkit    one 2 % roll per eligible kill on the medkit stream (the Coin
+#   medkit    one 0.5 % roll per eligible kill on the medkit stream (the Coin
 #             stream draws its own one), a kit at the frozen death point, kept
 #             at full health, taken (+25, capped) when wounded, one per step,
 #             ineligible deaths never roll, RESULT closes the ledger
@@ -1037,15 +1037,16 @@ func force_medkit(arena: Node, hit: bool) -> bool:
 	# Deterministic: position the run's MEDKIT stream at its next hit / miss.
 	# CHANGED CONTRACT (docs/ARCHITECTURE.md "Character base stats"):
 	# make_arena runs the Gunslinger (+10 % relative Luck), so the live roll is
-	# ONE randf() < 2.2 %; the probe predicts with the controller's own
-	# roll_hits(rng, percent, luck) (the legacy integer draw at luck 0).
+	# ONE randf() < 0.55 % (0.5 % base, fractional, never truncated); the
+	# probe predicts with the controller's own roll_hits(rng, percent, luck).
+	# A hit is rarer now, so the bounded search is longer.
 	var rng: RandomNumberGenerator = arena.medkits.rng
 	var probe := RandomNumberGenerator.new()
 	probe.seed = rng.seed
 	probe.state = rng.state
-	for attempt in range(2000):
+	for attempt in range(40000):
 		var at: int = probe.state
-		if bool(arena.medkits.call("roll_hits", probe, int(arena.medkits.drop_percent), float(arena.medkits.luck_bonus))) == hit:
+		if bool(arena.medkits.call("roll_hits", probe, float(arena.medkits.drop_percent), float(arena.medkits.luck_bonus))) == hit:
 			rng.state = at
 			return true
 	return false
@@ -1055,8 +1056,9 @@ func _test_medkit() -> void:
 	var arena: Node = await make_arena()
 	var state: RunState = arena.run_state
 	var medkits: Node = arena.medkits
-	check(medkits != null and medkits.get_parent() == arena.get_node("Controllers") and int(medkits.drop_percent) == 2
-		and near(float(medkits.heal_amount), 25.0), "the run composes ONE medkit owner (2 %, 25 HP)")
+	check(medkits != null and medkits.get_parent() == arena.get_node("Controllers")
+		and is_equal_approx(float(medkits.drop_percent), 0.5) and near(float(medkits.heal_amount), 25.0),
+		"the run composes ONE medkit owner (0.5 %, 25 HP)")
 	check(int(medkits.seed_value) != int(arena.coins.seed_value), "its stream is not the Coin stream")
 	reset_vitals(arena)
 	check(force_medkit(arena, true), "the medkit stream is positioned at a hit")
@@ -1117,7 +1119,7 @@ func _test_medkit() -> void:
 	# The area cap through real rolls.
 	for index in range(9):
 		medkits.model.add_drop(medkits.area, feet + Vector3(10.0 + float(index), 0.0, 0.0), 25.0)
-	check(medkits.model.area_count(medkits.area) == 8 and int(medkits.model.cap_refused) >= 1, "8 kits per area; the rest refused")
+	check(medkits.model.area_count(medkits.area) == 4 and int(medkits.model.cap_refused) >= 1, "4 kits per area; the rest refused")
 	reset_vitals(arena)
 	check(force_medkit(arena, true), "positioned at another hit")
 	var capped := spawn(arena, WALKER, Vector3(-3.0, 0.0, 0.0))
@@ -1130,7 +1132,7 @@ func _test_medkit() -> void:
 	arena.toggle_pause()
 	var paused_hp := state.hp
 	await frames(10)
-	check(near(state.hp, paused_hp) and medkits.model.area_count(medkits.area) == 8, "pause: nothing collected, nothing expires")
+	check(near(state.hp, paused_hp) and medkits.model.area_count(medkits.area) == 4, "pause: nothing collected, nothing expires")
 	arena.toggle_pause()
 	arena.finish_run(false, &"test")
 	await frames(2)

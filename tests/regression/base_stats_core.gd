@@ -27,7 +27,9 @@ extends SceneTree
 #             draw, positive luck = ONE randf on the same stream (seeded
 #             duplicate generator decides the expected answer), threshold
 #             boundaries, cap at 1, invalid luck neutral, both channels'
-#             roll_hits wrappers
+#             roll_hits wrappers, the Medkit's fractional 0.5 % (one randf,
+#             never truncated; 0.7 % at the 40 % maximum) next to whole-number
+#             overrides that keep the legacy draw
 #   texts     every new source message is an exact msgid of EN / DE / PL
 #             (real PO parse with canonical double-quoted escaping, five
 #             parser controls); the stat text shows base vs effective
@@ -64,7 +66,7 @@ const PROFILES := {
 }
 # Every minimum is the section's FULL unconditional check count (counted from
 # the code below; never lowered).
-const SECTION_MINIMUMS := {"profiles": 32, "catalog": 45, "rules": 38, "snapshot": 42, "runstate": 38, "luck": 29,
+const SECTION_MINIMUMS := {"profiles": 32, "catalog": 45, "rules": 38, "snapshot": 42, "runstate": 38, "luck": 34,
 	"texts": 17}
 
 var checks := 0
@@ -608,9 +610,15 @@ func _same_rng(seed_value: int) -> Array:
 
 
 func _test_luck() -> void:
-	check(near(LuckRoll.chance(5.0, 0.0), 0.05) and near(LuckRoll.chance(2.0, 0.0), 0.02), "base chances 5 % / 2 %")
-	check(near(LuckRoll.chance(5.0, 0.10), 0.055) and near(LuckRoll.chance(2.0, 0.10), 0.022), "Gunslinger luck: 5.5 % / 2.2 %")
-	check(near(LuckRoll.chance(5.0, 0.40), 0.07) and near(LuckRoll.chance(2.0, 0.40), 0.028), "luck 0.40: 7 % / 2.8 %")
+	check(near(LuckRoll.chance(5.0, 0.0), 0.05) and near(LuckRoll.chance(0.5, 0.0), 0.005), "base chances 5 % / 0.5 %")
+	check(near(LuckRoll.chance(5.0, 0.10), 0.055) and near(LuckRoll.chance(0.5, 0.10), 0.0055), "Gunslinger luck: 5.5 % / 0.55 %")
+	check(near(LuckRoll.chance(5.0, 0.40), 0.07) and near(LuckRoll.chance(0.5, 0.40), 0.007),
+		"luck 0.40 (current maximum): 7 % / 0.7 %")
+	# A whole-number base keeps its old relative scaling (legacy overrides).
+	check(near(LuckRoll.chance(2.0, 0.0), 0.02) and near(LuckRoll.chance(2.0, 0.40), 0.028), "a whole 2 % override: 2 % / 2.8 %")
+	check(LuckRoll.is_whole_percent(0.0) and LuckRoll.is_whole_percent(100.0) and LuckRoll.is_whole_percent(2.0)
+		and not LuckRoll.is_whole_percent(0.5) and not LuckRoll.is_whole_percent(NAN) and not LuckRoll.is_whole_percent(-1.0)
+		and not LuckRoll.is_whole_percent(101.0), "only finite whole 0..100 percents take the legacy integer draw")
 	check(near(LuckRoll.chance(60.0, 1.0), 1.0) and near(LuckRoll.chance(100.0, 0.5), 1.0), "the chance caps at 1")
 	check(near(LuckRoll.chance(0.0, 1.0), 0.0) and near(LuckRoll.chance(NAN, 1.0), 0.0), "no base chance stays 0")
 	check(near(LuckRoll.sanitized_luck(NAN), 0.0) and near(LuckRoll.sanitized_luck(-1.0), 0.0)
@@ -711,14 +719,38 @@ func _test_luck() -> void:
 	for index in range(300):
 		med_legacy_same = med_legacy_same and bool(medkit_script.call("roll_hits", med_legacy[0], 2)) \
 			== ((med_legacy[1] as RandomNumberGenerator).randi_range(1, 100) <= 2)
-	check(med_legacy_same, "the Medkit roll without luck is the legacy draw")
+	check(med_legacy_same, "a whole-number Medkit override without luck is the legacy draw")
+	# The shipped fractional base: ONE randf() against 0.5 % x (1 + luck), never
+	# the integer draw (which would truncate 0.5 to 0).
+	var med_fraction := _same_rng(919)
+	var med_fraction_same := true
+	var med_fraction_states := true
+	for index in range(300):
+		var want := (med_fraction[1] as RandomNumberGenerator).randf() < 0.007
+		med_fraction_same = med_fraction_same and bool(medkit_script.call("roll_hits", med_fraction[0], 0.5, 0.4)) == want
+		med_fraction_states = med_fraction_states \
+			and (med_fraction[0] as RandomNumberGenerator).state == (med_fraction[1] as RandomNumberGenerator).state
+	check(med_fraction_same and med_fraction_states, "MedkitDropController.roll_hits(rng, 0.5, 0.4) = ONE randf() < 0.7 %")
+	var med_plain := _same_rng(929)
+	var med_plain_same := true
+	for index in range(300):
+		med_plain_same = med_plain_same and bool(medkit_script.call("roll_hits", med_plain[0], 0.5)) \
+			== ((med_plain[1] as RandomNumberGenerator).randf() < 0.005)
+	check(med_plain_same and (med_plain[0] as RandomNumberGenerator).state == (med_plain[1] as RandomNumberGenerator).state,
+		"the 0.5 % Medkit roll without luck is ONE randf() < 0.005")
 	# Controller bindings (no tree needed): medkit reads the RunState, coin binds once.
 	var medkits: Node = medkit_script.new()
 	var bound := fresh()
 	bound.bind_character_stats(100.0, 0.0, 0.3)
 	medkits.call("setup", null, bound, null, null, null, 0)
-	check(near(float(medkits.get("luck_bonus")), 0.3) and near(float(medkits.call("snapshot").chance), 0.026),
-		"the medkit controller takes the bound luck (2 % -> 2.6 %)")
+	check(near(float(medkits.get("luck_bonus")), 0.3) and near(float(medkits.call("snapshot").chance), 0.0065)
+		and near(float(medkits.get("drop_percent")), 0.5), "the medkit controller takes the bound luck (0.5 % -> 0.65 %)")
+	var max_luck_kits: Node = medkit_script.new()
+	var max_luck_state := fresh()
+	max_luck_state.bind_character_stats(100.0, 0.0, 0.4)
+	max_luck_kits.call("setup", null, max_luck_state, null, null, null, 0)
+	check(near(float(max_luck_kits.call("snapshot").chance), 0.007), "the current 40 % maximum Luck: 0.7 %")
+	max_luck_kits.free()
 	check(near(float(medkits.call("snapshot").heal), 25.0), "luck never changes the 25 HP heal")
 	medkits.free()
 	var unbound_kits: Node = medkit_script.new()

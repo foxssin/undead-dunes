@@ -24,4 +24,4 @@ xp_linear_step = 10
 xp_quadratic = 0.5
 player_max_hp = 100.0
 medkit_heal_hp = 25.0
-medkit_drop_percent = 2
+medkit_drop_percent = 0.5
