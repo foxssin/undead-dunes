@@ -12,6 +12,7 @@
 [ext_resource type="Resource" path="res://data/areas/necropolis.tres" id="10_home"]
 [ext_resource type="Resource" path="res://data/enemies/necromancer_plan.tres" id="11_necromancers"]
 [ext_resource type="Resource" path="res://data/enemies/demi_reaper_plan.tres" id="12_demi_reapers"]
+[ext_resource type="Resource" path="res://data/enemies/necropolis_horde_plan.tres" id="13_horde"]
 
 [sub_resource type="Resource" id="Stage_walkers_only"]
 script = ExtResource("2_stage")
@@ -61,3 +62,4 @@ spawn_stages = Array[ExtResource("2_stage")]([SubResource("Stage_walkers_only"),
 music_cue = &"cistern_depths"
 necromancer_plan = ExtResource("11_necromancers")
 demi_reaper_plan = ExtResource("12_demi_reapers")
+horde_plan = ExtResource("13_horde")

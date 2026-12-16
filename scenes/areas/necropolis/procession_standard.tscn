@@ -1,0 +1,97 @@
+[gd_scene format=3]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/basalt.tres" id="Basalt"]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/carmine.tres" id="Carmine"]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/copper.tres" id="Copper"]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/ember.tres" id="Ember"]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/gold.tres" id="Gold"]
+
+[ext_resource type="Material" path="res://assets/environments/necropolis/obsidian.tres" id="Obsidian"]
+
+[sub_resource type="BoxMesh" id="m1"]
+material = ExtResource("Copper")
+size = Vector3(0.105, 2.62, 0.105)
+
+[sub_resource type="BoxMesh" id="m2"]
+material = ExtResource("Gold")
+size = Vector3(1.55, 0.09, 0.11)
+
+[sub_resource type="BoxMesh" id="m3"]
+material = ExtResource("Carmine")
+size = Vector3(1.25, 1.36, 0.06)
+
+[sub_resource type="BoxMesh" id="m4"]
+material = ExtResource("Gold")
+size = Vector3(0.27, 0.27, 0.15)
+
+[sub_resource type="BoxMesh" id="m5"]
+material = ExtResource("Basalt")
+size = Vector3(0.65, 0.65, 0.06)
+
+[sub_resource type="BoxMesh" id="m6"]
+material = ExtResource("Ember")
+size = Vector3(0.46, 0.34, 0.07)
+
+[sub_resource type="BoxMesh" id="m7"]
+material = ExtResource("Ember")
+size = Vector3(0.25, 0.15, 0.07)
+
+[sub_resource type="BoxMesh" id="m8"]
+material = ExtResource("Obsidian")
+size = Vector3(0.09, 0.1, 0.045)
+
+[sub_resource type="BoxMesh" id="m9"]
+material = ExtResource("Gold")
+size = Vector3(0.07, 1.71, 0.055)
+
+[node name="ProcessionStandard" type="Node3D"]
+
+[node name="Pole" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.31, 0)
+mesh = SubResource("m1")
+
+[node name="Crossbar" type="MeshInstance3D" parent="."]
+position = Vector3(0, 2.45, 0)
+mesh = SubResource("m2")
+
+[node name="Banner" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.74, 0.07)
+mesh = SubResource("m3")
+
+[node name="Crest" type="MeshInstance3D" parent="."]
+position = Vector3(0, 2.68, 0)
+rotation = Vector3(0, 0, 0.7854)
+mesh = SubResource("m4")
+
+[node name="Seal" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.81, 0.12)
+rotation = Vector3(0, 0, 0.7854)
+mesh = SubResource("m5")
+
+[node name="Skull" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.86, 0.18)
+mesh = SubResource("m6")
+
+[node name="Jaw" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.63, 0.18)
+mesh = SubResource("m7")
+
+[node name="Eye-1" type="MeshInstance3D" parent="."]
+position = Vector3(-0.102, 1.85, 0.222)
+mesh = SubResource("m8")
+
+[node name="Tassel-1" type="MeshInstance3D" parent="."]
+position = Vector3(-0.56, 1.57, 0.108)
+mesh = SubResource("m9")
+
+[node name="Eye1" type="MeshInstance3D" parent="."]
+position = Vector3(0.102, 1.85, 0.222)
+mesh = SubResource("m8")
+
+[node name="Tassel1" type="MeshInstance3D" parent="."]
+position = Vector3(0.56, 1.57, 0.108)
+mesh = SubResource("m9")

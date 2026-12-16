@@ -505,6 +505,15 @@ func is_arrival_held(owner_id: StringName = &"") -> bool:
 	return _arrival_holds.has(owner_id) if owner_id != &"" else not _arrival_holds.is_empty()
 
 
+func is_arrival_held_by_other(owner_id: StringName) -> bool:
+	# True while any owner OTHER than owner_id holds arrivals (an owner asking
+	# whether a foreign scripted batch runs, its own hold excluded).
+	for key: StringName in _arrival_holds:
+		if key != owner_id:
+			return true
+	return false
+
+
 func free_slots() -> int:
 	# Slots of the HARD live cap that are neither alive nor reserved.
 	if _enemies == null:

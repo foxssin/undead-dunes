@@ -75,6 +75,10 @@ extends Resource
 # (scripts/definitions/demi_reaper_plan.gd, preloaded by path, hence typed
 # Resource). Null = no Reaper; only the Necropolis sets one.
 @export var demi_reaper_plan: Resource
+# Optional Endless procession horde of this world: a NecropolisHordePlan
+# (scripts/definitions/necropolis_horde_plan.gd, preloaded by path, hence typed
+# Resource). Null = no horde; only the Necropolis sets one.
+@export var horde_plan: Resource
 
 
 func get_stage(elapsed: float) -> EnemySpawnStage:

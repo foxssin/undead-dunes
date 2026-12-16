@@ -1,0 +1,50 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/definitions/necropolis_horde_plan.gd" id="1_plan"]
+[ext_resource type="Script" path="res://scripts/definitions/encounter_timing_policy.gd" id="2_timing"]
+[ext_resource type="Resource" path="res://data/enemies/walker.tres" id="3_walker"]
+[ext_resource type="PackedScene" path="res://scenes/areas/necropolis/procession_standard.tscn" id="4_standard"]
+
+[sub_resource type="Resource" id="Resource_horde_timing"]
+script = ExtResource("2_timing")
+kind = 1
+earliest_seconds = 600.0
+roll_interval_seconds = 30.0
+base_chance = 0.1
+chance_step = 0.05
+max_chance = 0.4
+guarantee_seconds = -1.0
+clock = 1
+cadence = 0
+chance_growth = 0
+max_step_seconds = 1.0
+
+[resource]
+script = ExtResource("1_plan")
+walker = ExtResource("3_walker")
+timing = SubResource("Resource_horde_timing")
+cooldown_seconds = 120.0
+cancel_cooldown_seconds = 30.0
+boss_lookahead_seconds = 20.0
+boss_relief_seconds = 20.0
+max_walkers = 100
+min_walkers = 30
+muster_seconds = 5.0
+retry_seconds = 8.0
+max_attempts = 3
+warning_seconds = 3.0
+rush_hold_seconds = 4.0
+spawns_per_frame = 12
+inner_radius = 18.0
+rows = 6
+row_gap = 2.0
+spacing = 1.7
+arc_degrees = 150.0
+wall_margin = 1.5
+obstacle_margin = 1.2
+spawn_clearance = 9.0
+escape_depth = 10.0
+standard = ExtResource("4_standard")
+standard_distance = 6.5
+standard_spread = 4.5
+warning_sound = &"procession_bell"

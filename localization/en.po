@@ -3252,6 +3252,22 @@ msgstr "Necromancer"
 msgid "Demi-mutated Reaper"
 msgstr "Demi-mutated Reaper"
 
+#. Necropolis Endless procession horde: warning banner when it marches from the top of the screen.
+msgid "PROCESSION FROM ABOVE  {seconds}s\nBreak away downward!"
+msgstr "PROCESSION FROM ABOVE  {seconds}s\nBreak away downward!"
+
+#. Necropolis Endless procession horde: warning banner when it marches from the bottom of the screen.
+msgid "PROCESSION FROM BELOW  {seconds}s\nBreak away upward!"
+msgstr "PROCESSION FROM BELOW  {seconds}s\nBreak away upward!"
+
+#. Necropolis Endless procession horde: objective line while the Walkers arrive.
+msgid "The procession marches: keep moving!"
+msgstr "The procession marches: keep moving!"
+
+#. Encounter card/label while the Necropolis procession horde runs.
+msgid "A procession is marching. Survive it first."
+msgstr "A procession is marching. Survive it first."
+
 msgid "Unlocked - In development"
 msgstr "Unlocked - In development"
 

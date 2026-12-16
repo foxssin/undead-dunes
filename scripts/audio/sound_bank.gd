@@ -2648,12 +2648,36 @@ const VICTORY_WASH_BARS := [0, 4, 8]
 const VICTORY_STRUM_STAGGER_FRAMES := 265
 
 
+# FILE-BACKED EFFECTS: an original synthesized sample stored as a WAV played through the SAME
+# voice pool and playback fields as every synthesized entry (group, limits,
+# priority, gameplay cut). "path" names the imported asset; GameAudio loads it
+# once in _ready() instead of rendering layers. Kept apart from SFX so every
+# synth-only helper (render_sfx, has_sfx and the recipe audits) is unchanged.
+# A sample that is not imported yet is skipped with a warning (play_sfx then
+# reports an unknown id, exactly like a missing synth entry).
+const FILE_SFX := {
+	# The Necropolis procession warning (scripts/director/
+	# necropolis_horde_controller.gd): one toll per warning, never per Walker.
+	&"procession_bell": {
+		"path": "res://assets/audio/sfx/procession_bell.wav",
+		"volume_db": -8.0, "group": &"procession_alert", "max_voices": 1, "min_interval": 1.0,
+		"steal": false, "priority": 2, "gameplay": true,
+	},
+}
+
+
 static func has_sfx(id: StringName) -> bool:
 	return SFX.has(id)
 
 
+static func has_file_sfx(id: StringName) -> bool:
+	return FILE_SFX.has(id)
+
+
 static func get_sfx_spec(id: StringName) -> Dictionary:
-	return SFX.get(id, {})
+	if SFX.has(id):
+		return SFX[id]
+	return FILE_SFX.get(id, {})
 
 
 static func render_sfx(id: StringName) -> PackedFloat32Array:

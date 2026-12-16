@@ -242,6 +242,17 @@ func _ready() -> void:
 	for id in SoundBank.SFX.keys():
 		var pcm := Synth.to_pcm16(SoundBank.render_sfx(id))
 		_sfx_streams[id] = Synth.make_stream(pcm, false)
+	# File-backed effects (SoundBank.FILE_SFX): the imported sample is cached
+	# under its id and then follows exactly the same pool rules.
+	for id: StringName in SoundBank.FILE_SFX.keys():
+		var path := String(SoundBank.FILE_SFX[id].get("path", ""))
+		var stream: AudioStreamWAV = null
+		if ResourceLoader.exists(path):
+			stream = ResourceLoader.load(path) as AudioStreamWAV
+		if stream != null:
+			_sfx_streams[id] = stream
+		else:
+			_warn_once(id, "GameAudio: file sound effect %s could not load %s." % [id, path])
 
 	# Start the music renders in the background, one cue at a time (title
 	# first); _process() queues the next cue when one finishes.

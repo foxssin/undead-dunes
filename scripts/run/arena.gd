@@ -82,6 +82,12 @@ extends Node3D
 #                           Reaper arrivals (scripts/director/
 #                           demi_reaper_controller.gd); advanced after the
 #                           Necromancers, kept before the reward chests
+#   NecropolisHordeController  only in Endless for a world whose
+#                           MapDefinition has a horde_plan (the Necropolis):
+#                           the rare procession horde of ordinary Walkers
+#                           (scripts/director/necropolis_horde_controller.gd);
+#                           advanced BEFORE the Necromancers, kept before the
+#                           reward chests
 #   RewardChestController   collectible reward chests (reservation, bounded
 #                           placement, explicit interact opening); composed
 #                           LAST so it gets the interact press first
@@ -119,8 +125,8 @@ extends Node3D
 #   infection expiry (the countdown's share split at a Steady Pulse's end) ->
 #   cure lifetimes/economy -> blessing -> rescue ->
 #   scheduled boss (unless an encounter holds it) -> Timed timeline (Survival
-#   only) -> encounters -> necromancers, demi reapers (a world with a plan
-#   only) -> spawn director -> hazards -> oasis field -> travel
+#   only) -> encounters -> procession horde, necromancers, demi reapers (a
+#   world with a plan only) -> spawn director -> hazards -> oasis field -> travel
 #   -> heartbeat -> HUD -> discovery hints -> reward chests -> Resonance
 #   Gland (buff tick, ground expiry, cooldown, pull of glands and usable
 #   Cures with the step's ACTIVE share, landing on expiry, gland pickup;
@@ -316,6 +322,7 @@ const CoinDropControllerScript := preload("res://scripts/coins/coin_drop_control
 const MedkitDropControllerScript := preload("res://scripts/medkits/medkit_drop_controller.gd")
 const NecromancerControllerScript := preload("res://scripts/director/necromancer_controller.gd")
 const DemiReaperControllerScript := preload("res://scripts/director/demi_reaper_controller.gd")
+const NecropolisHordeControllerScript := preload("res://scripts/director/necropolis_horde_controller.gd")
 const RUN_ENTRY_POLICY := preload("res://scripts/progression/unlocks/run_entry_policy.gd")
 const TITLE_SCENE := "res://scenes/ui/menus/title_screen.tscn"
 const DEBUG_HOOKS_SCRIPT := "res://scripts/debug/debug_hooks.gd"
@@ -468,6 +475,9 @@ var timed_events: TimedEventController
 var necromancers: NecromancerControllerScript
 # The world's Demi-mutated Reaper arrivals (null unless its map has a plan).
 var demi_reapers: DemiReaperControllerScript
+# The world's Endless procession horde (null unless its map has a plan and
+# the run is Endless).
+var horde: NecropolisHordeControllerScript
 var encounters: Array[RunEncounter] = []
 var encounter_context: EncounterContext
 var debug_hooks: RefCounted
@@ -744,6 +754,7 @@ func _ready() -> void:
 		hud_objective = REGULAR_FINALE_OBJECTIVE
 	_compose_necromancers()
 	_compose_demi_reapers()
+	_compose_horde()
 	_apply_area_context(false)
 	_bind_encounters()
 	refresh_hud()
@@ -998,6 +1009,37 @@ func _compose_demi_reapers() -> void:
 	root.add_child(demi_reapers)
 	root.move_child(demi_reapers, reward_chests.get_index())
 	demi_reapers.setup(director, map, get_elapsed_time, _necromancer_pause_reason)
+
+
+func _compose_horde() -> void:
+	# Only a world with a NecropolisHordePlan, and only in Endless: the Timed
+	# modes, the Desert Dunes and the Cistern never get a procession horde.
+	# Composed after the director, placed before the reward chests.
+	if map == null or map.horde_plan == null or mode_policy.mode != RunModePolicy.MODE_ENDLESS:
+		return
+	horde = NecropolisHordeControllerScript.new()
+	horde.name = "NecropolisHorde"
+	var root := get_node(^"Controllers")
+	root.add_child(horde)
+	root.move_child(horde, reward_chests.get_index())
+	horde.setup(director, player, hud, map, get_elapsed_time, _horde_block_reason,
+		Callable(bosses, &"next_boss_time"), spawn_seed)
+
+
+func _horde_block_reason() -> StringName:
+	# The windows in which no horde rolls or runs (see NecropolisHordeController
+	# WHEN). Like _necromancer_pause_reason, except that the horde's OWN
+	# arrival hold never blocks itself. Internal ids, never shown.
+	if _boss_blocks():
+		return &"boss"
+	if is_victory_due():
+		return &"victory"
+	if director.timeline_hold or director.is_arrival_held_by_other(NecropolisHordeControllerScript.OWNER):
+		return &"arrival_hold"
+	for encounter in encounters:
+		if not encounter.activity_block_reason().is_empty():
+			return &"encounter"
+	return &""
 
 
 func _necromancer_pause_reason() -> StringName:
@@ -1500,6 +1542,10 @@ func advance_frame(delta: float) -> void:
 			encounter.advance(delta)
 			if not flow.is_playing():
 				return
+	# The procession horde first: its hold and reservation of this frame
+	# already pause the Necromancers, the Reapers and ordinary arrivals.
+	if horde != null:
+		horde.advance(delta)
 	# The Necromancers right before ordinary arrivals: grave reservations made
 	# this frame already count for the director's schedule.
 	if necromancers != null:
@@ -1684,7 +1730,10 @@ func interaction_block_reason() -> String:
 func _encounter_activity_block_reason(asker: Object) -> String:
 	# EncounterContext.activity_block_reason: the first scripted activity of
 	# ANOTHER encounter (RunEncounter.activity_block_reason), named only
-	# through the generic hook. The asker never blocks itself.
+	# through the generic hook. The asker never blocks itself. A running
+	# procession horde (muster, warning or rush) blocks every encounter.
+	if horde != null and horde.is_active():
+		return LocText.mark("A procession is marching. Survive it first.")
 	for encounter in encounters:
 		if encounter == asker:
 			continue
@@ -2639,6 +2688,8 @@ func _apply_area_context(retarget_map: bool) -> void:
 		necromancers.set_area_context(areas.get_bounds(), blocked, areas.get_map())
 	if demi_reapers != null:
 		demi_reapers.set_area_context(areas.get_bounds(), areas.get_map())
+	if horde != null:
+		horde.set_area_context(areas.get_bounds(), blocked, areas.get_map())
 	cures.set_area_presence(areas.get_current_id())
 
 
