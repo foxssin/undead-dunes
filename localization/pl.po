@@ -3067,6 +3067,9 @@ msgstr "Przygotowywanie nekropolii..."
 msgid "Necromancer"
 msgstr "Nekromanta"
 
+msgid "Demi-mutated Reaper"
+msgstr "Półzmutowany Żniwiarz"
+
 msgid "Unlocked - In development"
 msgstr "Odblokowane — w przygotowaniu"
 

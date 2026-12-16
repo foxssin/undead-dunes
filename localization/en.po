@@ -3248,6 +3248,10 @@ msgstr "Preparing the necropolis..."
 msgid "Necromancer"
 msgstr "Necromancer"
 
+#. Necropolis-only enemy that telegraphs a short straight lunge (data/enemies/demi_reaper.tres). Not the playable Desert Reaper.
+msgid "Demi-mutated Reaper"
+msgstr "Demi-mutated Reaper"
+
 msgid "Unlocked - In development"
 msgstr "Unlocked - In development"
 

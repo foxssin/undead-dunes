@@ -3067,6 +3067,9 @@ msgstr "Die Nekropole wird vorbereitet ..."
 msgid "Necromancer"
 msgstr "Totenbeschwörer"
 
+msgid "Demi-mutated Reaper"
+msgstr "Halbmutierter Schnitter"
+
 msgid "Unlocked - In development"
 msgstr "Freigeschaltet – in Entwicklung"
 

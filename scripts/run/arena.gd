@@ -77,6 +77,11 @@ extends Node3D
 #                           (scripts/director/necromancer_controller.gd);
 #                           advanced right before the SpawnDirector, kept
 #                           before the reward chests
+#   DemiReaperController    only for a world whose MapDefinition has a
+#                           demi_reaper_plan (the Necropolis): Demi-mutated
+#                           Reaper arrivals (scripts/director/
+#                           demi_reaper_controller.gd); advanced after the
+#                           Necromancers, kept before the reward chests
 #   RewardChestController   collectible reward chests (reservation, bounded
 #                           placement, explicit interact opening); composed
 #                           LAST so it gets the interact press first
@@ -114,8 +119,8 @@ extends Node3D
 #   infection expiry (the countdown's share split at a Steady Pulse's end) ->
 #   cure lifetimes/economy -> blessing -> rescue ->
 #   scheduled boss (unless an encounter holds it) -> Timed timeline (Survival
-#   only) -> encounters -> necromancers (a world with a plan only) -> spawn
-#   director -> hazards -> oasis field -> travel
+#   only) -> encounters -> necromancers, demi reapers (a world with a plan
+#   only) -> spawn director -> hazards -> oasis field -> travel
 #   -> heartbeat -> HUD -> discovery hints -> reward chests -> Resonance
 #   Gland (buff tick, ground expiry, cooldown, pull of glands and usable
 #   Cures with the step's ACTIVE share, landing on expiry, gland pickup;
@@ -310,6 +315,7 @@ const CoinDropControllerScript := preload("res://scripts/coins/coin_drop_control
 # Player health: the physical bandage kits (health pickups).
 const MedkitDropControllerScript := preload("res://scripts/medkits/medkit_drop_controller.gd")
 const NecromancerControllerScript := preload("res://scripts/director/necromancer_controller.gd")
+const DemiReaperControllerScript := preload("res://scripts/director/demi_reaper_controller.gd")
 const RUN_ENTRY_POLICY := preload("res://scripts/progression/unlocks/run_entry_policy.gd")
 const TITLE_SCENE := "res://scenes/ui/menus/title_screen.tscn"
 const DEBUG_HOOKS_SCRIPT := "res://scripts/debug/debug_hooks.gd"
@@ -460,6 +466,8 @@ var reward_reveal: RewardRevealController
 var timed_events: TimedEventController
 # The world's Necromancer pressure (null unless its map has a plan).
 var necromancers: NecromancerControllerScript
+# The world's Demi-mutated Reaper arrivals (null unless its map has a plan).
+var demi_reapers: DemiReaperControllerScript
 var encounters: Array[RunEncounter] = []
 var encounter_context: EncounterContext
 var debug_hooks: RefCounted
@@ -735,6 +743,7 @@ func _ready() -> void:
 			and bosses.apply_regular_finale(map_id):
 		hud_objective = REGULAR_FINALE_OBJECTIVE
 	_compose_necromancers()
+	_compose_demi_reapers()
 	_apply_area_context(false)
 	_bind_encounters()
 	refresh_hud()
@@ -974,6 +983,21 @@ func _compose_necromancers() -> void:
 	root.add_child(necromancers)
 	root.move_child(necromancers, reward_chests.get_index())
 	necromancers.setup(director, player, enemies, map, get_elapsed_time, _necromancer_pause_reason, spawn_seed)
+
+
+func _compose_demi_reapers() -> void:
+	# Only a world with a DemiReaperPlan gets the controller (every mode),
+	# composed after the director and placed before the reward chests. Its
+	# arrivals share the Necromancers' pressure windows (boss, due victory,
+	# arrival holds, encounter activity).
+	if map == null or map.demi_reaper_plan == null:
+		return
+	demi_reapers = DemiReaperControllerScript.new()
+	demi_reapers.name = "DemiReapers"
+	var root := get_node(^"Controllers")
+	root.add_child(demi_reapers)
+	root.move_child(demi_reapers, reward_chests.get_index())
+	demi_reapers.setup(director, map, get_elapsed_time, _necromancer_pause_reason)
 
 
 func _necromancer_pause_reason() -> StringName:
@@ -1480,6 +1504,8 @@ func advance_frame(delta: float) -> void:
 	# this frame already count for the director's schedule.
 	if necromancers != null:
 		necromancers.advance(delta)
+	if demi_reapers != null:
+		demi_reapers.advance(delta)
 	director.advance(delta, elapsed_time)
 	hazards.advance(delta)
 	oasis.advance_field(delta, elapsed_time)
@@ -2611,6 +2637,8 @@ func _apply_area_context(retarget_map: bool) -> void:
 		timed_events.set_area_context(areas.get_bounds())
 	if necromancers != null:
 		necromancers.set_area_context(areas.get_bounds(), blocked, areas.get_map())
+	if demi_reapers != null:
+		demi_reapers.set_area_context(areas.get_bounds(), areas.get_map())
 	cures.set_area_presence(areas.get_current_id())
 
 

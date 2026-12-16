@@ -425,7 +425,7 @@ The second starting world. Data: `data/maps/necropolis.tres` (spawn stages of ex
 
 **Decor variation.** Each `Decor/<Socket>` holds saved variant nodes (candle, urn, bones, moss; the first is shown in the editor). `AreaController.activate` calls `apply_variation(variation_seed)` once (seed derived from the area seed; an unseeded run draws one lazily); one independent `RandomNumberGenerator` shows one variant per socket and turns it by a quarter turn. Cosmetic only: no collision, no other RNG.
 
-**Tests.** `tests/regression/necropolis_layout.gd`, `tests/regression/necropolis_run.gd`, `tests/regression/necropolis_menu.gd`, `tests/regression/necropolis_necromancer.gd`; see [`tests/README.md`](../tests/README.md).
+**Tests.** `tests/regression/necropolis_layout.gd`, `tests/regression/necropolis_run.gd`, `tests/regression/necropolis_menu.gd`, `tests/regression/necropolis_necromancer.gd`, `tests/regression/necropolis_demi_reaper.gd`, `tests/regression/necropolis_demi_reaper_lunge.gd`; see [`tests/README.md`](../tests/README.md).
 
 ### Necromancer
 
@@ -438,6 +438,16 @@ A Necropolis-only regular caster that raises existing Walkers. Data: `data/enemi
 **Raised Walkers.** Marked in the spawn `setup` Callable (before `enemy_spawned` and `add_child`): `PROVENANCE_SUMMONED`, the `summoned_enemies` group, `raised_minions` + `raised_by` meta, `xp_reward` 0. `Arena.on_enemy_defeated` sends a marked death to `_on_raised_minion_death` before any route: no kill count, progress kill fact, shard, Cure / Resonance / Coin / medkit roll, Ultimate report, Timed credit or weapon proc (cleanup only); replays are refused. Generic `PROVENANCE_SUMMONED` enemies without the mark keep their previous behaviour. Their melee and flesh throw are the ordinary Walker's.
 
 **Presentation.** Graves are `EnemySpecialistPixelArt.STYLE_GRAVE_CIRCLE`: the shared 0.1 m cell ground shader with a small jade palette and a grave-cross motif, a countdown fill quantised to six steps, three ACTIVE and three REMNANT frames on release, hidden on cancel. Views are pooled under the controller (never under `Effects`).
+
+### Demi-mutated Reaper
+
+A Necropolis-only regular melee enemy with one readable attack; unrelated to the playable Desert Reaper. Data: `data/enemies/demi_reaper.tres` (regular `EnemyDefinition`, `max_alive` 3, normal XP / Cure chance, scene `scenes/enemies/demi_reaper.tscn`, a `ChargeAttack` holding every lunge number), `data/appearances/demi_reaper.tres` (`visual_scene` = the authored `scenes/actors/visuals/necropolis/demi_reaper.tscn`, modelled facing +Z, so `yaw_offset_degrees` 180) and `data/enemies/demi_reaper_plan.tres` (`scripts/definitions/demi_reaper_plan.gd`: first arrival, interval, retry, cap, wall margin), referenced only by `MapDefinition.demi_reaper_plan` of the Necropolis. No spawn stage lists it, so the seeded ordinary mix is unchanged.
+
+**Owners.** `scripts/director/demi_reaper_controller.gd` (composed by the Arena only when the world has a plan, in every mode, advanced after the Necromancers and before the `SpawnDirector`) owns arrivals and the living count: from 180 s of real active time (not the Timed pacing clock), one per 15 s, at most 3 alive, through `spawn_definition` with regular provenance and the director's health / XP policy, so a kill is an ordinary rewarded kill. It respects `spawning_enabled`, the ordinary cap and every reservation, and shares the Necromancers' pressure windows (boss event or live boss, due victory, timeline / encounter arrival holds, encounter activity). Bodies are forgotten on `defeated` / `tree_exiting`; the controller is freed with the Arena. `scripts/enemies/demi_reaper_enemy.gd` extends the shared committed-charge state machine of `jackal_enemy.gd` unchanged (attack slot `charge_attackers`, on-screen gate, frozen `MeleeAttackContext`, one-hit ledger, run-bound swept contact with its world sight ray, stagger, `cancel_tracked_charge`, the pixel lane) and only changes the Reaper parts.
+
+**The attack.** STALK: no orbit; it creeps straight in to 3.5 m and stands. PLANT: 0.7 s standing still while the existing pixel lane (Jackal ground style, 0.1 m cells, stepped fill, no TIME) shows the exact snapshotted direction and length. LUNGE: 4 m straight at 11 m/s; tracking and infection are forced off on the Reaper's private sanitized copy, so the heading never follows the player after the lock; one accepted hit of 22 HP. RECOVER: 1 s standing still, also after a miss, a wall stop or a stagger. A knockback of at least 3 (after resistance) during the plant or lunge staggers it.
+
+**World safety.** Right before a telegraph the lunge is clipped once: to the room handed in by `bind_room` (`AreaBounds.distance_to_wall` minus body radius and the plan's wall margin) and by one sphere cast of the body radius on the WORLD layer. The lane shows the clipped length; a clipped reach under 1 m starts no telegraph. During the lunge `move_and_slide` and the inherited wall stop still apply, and the swept player contact keeps its world sight ray.
 
 ## Versioned documents
 

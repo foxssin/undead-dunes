@@ -71,6 +71,10 @@ extends Resource
 # (scripts/definitions/necromancer_plan.gd, preloaded by path, hence typed
 # Resource). Null = no Necromancer; only the Necropolis sets one.
 @export var necromancer_plan: Resource
+# Optional Demi-mutated Reaper arrivals of this world: a DemiReaperPlan
+# (scripts/definitions/demi_reaper_plan.gd, preloaded by path, hence typed
+# Resource). Null = no Reaper; only the Necropolis sets one.
+@export var demi_reaper_plan: Resource
 
 
 func get_stage(elapsed: float) -> EnemySpawnStage:

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" uid="uid://c4r7dm1q2vwxe" path="res://scripts/definitions/demi_reaper_plan.gd" id="1_plan"]
+[ext_resource type="Resource" path="res://data/enemies/demi_reaper.tres" id="2_reaper"]
+
+[resource]
+script = ExtResource("1_plan")
+reaper = ExtResource("2_reaper")
+first_arrival_seconds = 180.0
+arrival_interval_seconds = 15.0
+arrival_retry_seconds = 1.0
+max_alive = 3
+wall_margin = 0.4

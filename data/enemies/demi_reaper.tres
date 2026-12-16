@@ -1,0 +1,60 @@
+[gd_resource type="Resource" script_class="EnemyDefinition" format=3]
+
+[ext_resource type="Script" uid="uid://ykuml68ro5x7" path="res://scripts/definitions/enemy_definition.gd" id="1_enemy"]
+[ext_resource type="Resource" path="res://data/appearances/demi_reaper.tres" id="2_appearance"]
+[ext_resource type="Script" uid="uid://7e3ck5sg32i6" path="res://scripts/definitions/charge_attack.gd" id="3_charge"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/demi_reaper.tscn" id="4_scene"]
+
+[sub_resource type="Resource" id="Lunge_demi_reaper"]
+script = ExtResource("3_charge")
+circle_radius = 3.5
+circle_speed = 2.0
+circle_time_min = 0.3
+circle_time_max = 0.6
+trigger_distance = 5.0
+min_visible_seconds = 0.35
+screen_margin = 40.0
+telegraph_seconds = 0.7
+charge_speed = 11.0
+charge_distance = 4.0
+lane_width = 1.2
+recover_seconds = 1.0
+cooldown_seconds = 2.0
+stagger_knockback = 3.0
+max_concurrent_attackers = 3
+hp_damage = 22.0
+infects = false
+attack_key = &"demi_reaper_lunge"
+tracking_enabled = false
+tracking_window_fraction = 0.0
+tracking_turn_rate_degrees = 0.0
+tracking_max_turn_degrees = 0.0
+enemy_shove_distance = 0.0
+enemy_damage = 0.0
+
+[resource]
+script = ExtResource("1_enemy")
+appearance = ExtResource("2_appearance")
+id = &"demi_reaper"
+display_name = "Demi-mutated Reaper"
+movement_speed = 3.6
+max_health = 320
+knockback_resistance = 0.3
+radius = 0.55
+height = 2.1
+color = Color(0.55, 0.1, 0.12, 1)
+xp_reward = 5
+cure_drop_chance = 0.004
+spawn_cost = 5.0
+max_alive = 3
+scene = ExtResource("4_scene")
+charge_attack = SubResource("Lunge_demi_reaper")
+spawn_sound = &"walker_groan"
+spawn_sound_chance = 0.6
+hit_sound = &"enemy_hit"
+death_sound = &"walker_death"
+telegraph_sound = &"tank_roar"
+attack_sound = &"jackal_lunge"
+body_shove_resistance = 0.85
+body_shove_max_speed = 1.0
+body_mass = 1.8

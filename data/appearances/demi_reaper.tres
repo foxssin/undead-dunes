@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ActorAppearance" format=3]
+
+[ext_resource type="Script" path="res://scripts/presentation/actors/actor_appearance.gd" id="1_appearance"]
+[ext_resource type="PackedScene" path="res://scenes/actors/visuals/necropolis/demi_reaper.tscn" id="2_visual"]
+
+[resource]
+resource_name = "demi_reaper"
+script = ExtResource("1_appearance")
+default_visual = ExtResource("2_visual")
+visual_scene = ExtResource("2_visual")
+yaw_offset_degrees = 180.0
+face_movement = false
+fallback_weapon_height = 1.1
+fallback_effect_height = 1.2
+fallback_overhead_height = 2.6
+shadow_size = Vector2(1.5, 1.1)
