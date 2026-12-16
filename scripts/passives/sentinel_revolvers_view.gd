@@ -2,18 +2,24 @@ extends Node3D
 
 # ---------------------------------------------------------------------------
 # SentinelRevolversView: the presentation of the Sentinel Revolvers passive
-# (docs/ARCHITECTURE.md "Passives"). Presentation only: it never decides a shot
-# or a hit. The effect hands it the SAME revolver positions it fires from,
-# the SAME projectile positions it sweeps and the true impact points, so
-# what is seen is what shoots and hits.
+# (docs/ARCHITECTURE.md "Passives", "Passive formation"). Presentation only:
+# it never decides a shot or a hit. The effect hands it the SAME revolver
+# pivots it fires from, their on-screen aim angles and recoil, the camera
+# basis, the SAME projectile positions it sweeps and the true impact points,
+# so what is seen is what shoots and hits.
 #
 # FIXED BUDGETS (created once in _ready, reused, never grown):
-#   MAX_REVOLVERS (2)     flat pixel revolvers lying on the orbit plane,
-#                         pointing along their current aim (brass body, azure
-#                         spectral rim, a one-pixel dark contour)
+#   MAX_REVOLVERS (2)     camera-facing pixel revolvers (Rules.PIXEL per texel,
+#                         the hero's pixel size) rotated in the screen plane to
+#                         their aim; the barrel runs along the texture's centre
+#                         row, so the drawn tip is pivot + Rules.BARREL_REACH
+#                         along the aim (minus the recoil); pointing left they
+#                         are flipped so the grip stays down (brass body, azure
+#                         spectral muzzle, a one-pixel dark contour)
 #   MAX_PROJECTILES (16)  flat azure tracers with a pale core, one per live
 #                         shot slot of the effect (slot index = sprite index)
-#   MAX_MUZZLES (2)       one short muzzle flash per revolver
+#   MAX_MUZZLES (2)       one short muzzle flash per revolver, centred on the
+#                         true shot origin (the barrel tip)
 #   MAX_IMPACTS (6)       short impact sparks, round-robin
 # Player colour: brass + azure (Warden Blades are teal, enemy threats are
 # green / red), readable on bright sand thanks to the dark contour.
@@ -22,6 +28,8 @@ extends Node3D
 # hides everything (travel, result).
 # ---------------------------------------------------------------------------
 
+const Rules := preload("res://scripts/passives/sentinel_revolvers_rules.gd")
+const Formation := preload("res://scripts/passives/passive_formation.gd")
 const MAX_REVOLVERS := 2
 const MAX_PROJECTILES := 16
 const MAX_MUZZLES := 2
@@ -43,6 +51,8 @@ var muzzle_ages: PackedFloat32Array = PackedFloat32Array()
 var impacts: Array[Sprite3D] = []
 var impact_ages: PackedFloat32Array = PackedFloat32Array()
 var _next_impact: int = 0
+# The camera basis the revolvers face (handed over by the effect each step).
+var view_basis: Basis = Formation.default_view_basis()
 # Diagnostics.
 var shown_revolvers: int = 0
 var shown_projectiles: int = 0
@@ -56,6 +66,7 @@ func _ready() -> void:
 	var gun := ImageTexture.create_from_image(revolver_image())
 	for index in range(MAX_REVOLVERS):
 		var sprite := _flat_sprite(gun)
+		sprite.pixel_size = Rules.PIXEL
 		sprite.name = "Revolver%d" % index
 		sprite.visible = false
 		add_child(sprite)
@@ -71,6 +82,7 @@ func _ready() -> void:
 	muzzle_ages.resize(MAX_MUZZLES)
 	for index in range(MAX_MUZZLES):
 		var sprite := _billboard(flash)
+		sprite.pixel_size = Rules.PIXEL
 		sprite.name = "Muzzle%d" % index
 		add_child(sprite)
 		muzzles.append(sprite)
@@ -86,20 +98,42 @@ func _ready() -> void:
 
 
 static func flat_basis(yaw: float) -> Basis:
+	# Tracers lie flat on the ground plane along their flight direction.
 	# The image's +X axis points along (cos yaw, 0, sin yaw), lying flat.
 	return Basis(Vector3.UP, -yaw) * Basis(Vector3.RIGHT, -PI * 0.5)
 
 
-func show_revolvers(positions: Array[Vector3], yaws: PackedFloat32Array) -> void:
+func set_view_basis(basis: Basis) -> void:
+	view_basis = basis.orthonormalized()
+
+
+func show_revolvers(positions: Array[Vector3], angles: PackedFloat32Array,
+		recoils: PackedFloat32Array = PackedFloat32Array()) -> void:
+	# positions: the pivots; angles: on-screen aim angles (0 = right, PI =
+	# left); recoils: how far each gun sits back along its barrel.
 	shown_revolvers = mini(positions.size(), MAX_REVOLVERS)
 	for index in range(revolvers.size()):
 		var sprite := revolvers[index]
 		if index >= shown_revolvers:
 			sprite.visible = false
 			continue
-		var yaw := float(yaws[index]) if index < yaws.size() else 0.0
-		sprite.transform = Transform3D(flat_basis(yaw), positions[index])
+		var angle := float(angles[index]) if index < angles.size() else Rules.rest_angle(index)
+		var kick := float(recoils[index]) if index < recoils.size() else 0.0
+		var basis := Formation.screen_basis(view_basis, angle)
+		# Pointing left the art is flipped so the grip stays below the barrel
+		# (the barrel is the centre row: the tip does not move).
+		sprite.flip_v = cos(angle) < 0.0
+		sprite.transform = Transform3D(basis, positions[index] - basis.x * kick)
 		sprite.visible = true
+
+
+func barrel_tip(index: int) -> Vector3:
+	# The drawn barrel tip of a revolver sprite (tests: equals the shot
+	# origin on screen at the firing step).
+	if index < 0 or index >= revolvers.size():
+		return Vector3.ZERO
+	var sprite := revolvers[index]
+	return sprite.global_position + sprite.global_basis.x.normalized() * Rules.BARREL_REACH
 
 
 func show_projectile(slot: int, at: Vector3, yaw: float) -> void:
@@ -226,20 +260,19 @@ func _billboard(texture: Texture2D) -> Sprite3D:
 
 
 static func revolver_image() -> Image:
-	# 16 x 10: a revolver pointing right (+X): brass barrel with an azure
-	# spectral muzzle, a cylinder bump, a dark grip; one-pixel dark contour in
-	# the transparent padding around it.
+	# 13 x 7: a compact revolver pointing right (+X): a three-row brass barrel
+	# CENTRED on the middle row (row 3, the sprite's pivot line) with a pale
+	# bore and an azure spectral muzzle column whose outer edge lies
+	# Rules.BARREL_PIXELS (5.5) texels right of the centre, a cylinder bump,
+	# a dark grip below; one-pixel dark contour in the transparent padding.
 	var rows: Array[String] = [
-		"................",
-		"................",
-		"..GGGGGGGGGGGGA.",
-		"..GBBBBBBBBBBPA.",
-		"..GGGPGGG.......",
-		"..RRBGBG........",
-		"..RR..B.........",
-		"..RR............",
-		"................",
-		"................",
+		".............",
+		"..GGG........",
+		".GGGGGGGGGGA.",
+		".GBBGPPPPPPA.",
+		".RRGGGGGGGGA.",
+		".RR.B........",
+		".............",
 	]
 	return _from_rows(rows)
 

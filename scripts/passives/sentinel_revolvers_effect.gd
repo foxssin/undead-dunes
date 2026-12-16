@@ -9,9 +9,12 @@ extends RefCounted
 # there is no catch-up).
 #
 # ONE STEP
-#   1. the orbit phase advances; both revolvers sit opposite each other on
-#      the 1.1 m orbit at muzzle height (these are the fire points AND the
-#      drawn positions). The revolver bodies never touch enemies (no contact
+#   1. both revolver PIVOTS are placed left and right of the player at
+#      shoulder height with their hover (Rules FORMATION; the camera basis
+#      decides "left / right" and the on-screen barrel); these are the fire
+#      pivots AND the drawn centres. Each revolver's drawn angle holds its
+#      last shot's on-screen angle for Rules.AIM_HOLD, then turns back to
+#      its rest pose. The revolver bodies never touch enemies (no contact
 #      damage, no query for them).
 #   2. every live projectile of the fixed pool (Rules.MAX_PROJECTILES slots)
 #      moves along its FIXED direction by speed x step (capped by its
@@ -37,7 +40,10 @@ extends RefCounted
 #      saturated page as the hidden bodies is reached too.
 #      Ranks 0-II fire ONE shot from the scheduled revolver (the
 #      other one if its muzzle or line is blocked), alternating; rank III
-#      fires one shot per revolver, preferring different targets. No target:
+#      fires one shot per revolver, preferring different targets. A shot
+#      leaves the revolver's BARREL TIP (Rules.muzzle_point: on the pivot ->
+#      aim line, where the drawn barrel ends) after a clear eye -> pivot
+#      muzzle ray and a clear pivot -> aim target ray. No target:
 #      no shot, the tick stays due (never stored) and the search retries
 #      after Rules.SEARCH_RETRY. A fired tick plays at most ONE sound.
 # A hit is Enemy.take_attributed_hit(damage, DamageSource.PASSIVE): the
@@ -48,6 +54,7 @@ extends RefCounted
 # ---------------------------------------------------------------------------
 
 const Rules := preload("res://scripts/passives/sentinel_revolvers_rules.gd")
+const Formation := preload("res://scripts/passives/passive_formation.gd")
 const DamageSource := preload("res://scripts/combat/damage_source.gd")
 const EffectQueries := preload("res://scripts/combat/effect_queries.gd")
 const BODY := preload("res://scripts/physics/body_contacts.gd")
@@ -68,7 +75,6 @@ var sfx: Callable = Callable()
 var view: Node3D = null
 var closed := false
 var clock: float = 0.0
-var phase: float = 0.0
 var rank: int = 0
 # Seconds until the next cadence tick (<= 0: due). Never below zero while
 # waiting, so nothing is stored.
@@ -83,9 +89,16 @@ var _travelled := PackedFloat32Array()
 var _age := PackedFloat32Array()
 var _limit := PackedFloat32Array()
 var _amount := PackedFloat32Array()
+# The revolver PIVOTS of this step (drawn centres and fire pivots).
 var _revolvers: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
-var _aim_yaw := PackedFloat32Array([0.0, 0.0])
+# Drawn on-screen angle per revolver, the aim hold left, the seconds since
+# its last shot (recoil; -1 = none yet).
+var _aim_angle := PackedFloat32Array([PI, 0.0])
 var _aim_left := PackedFloat32Array([0.0, 0.0])
+var _recoil_age := PackedFloat32Array([-1.0, -1.0])
+# The camera basis of this step (screen axes) and the flat "screen right".
+var _basis: Basis = Formation.default_view_basis()
+var _side := Vector3.RIGHT
 var _ray := PhysicsRayQueryParameters3D.new()
 var _exclude: Array[RID] = []
 # The slot / segment end the kernel visitor of the current sweep reacts for.
@@ -252,14 +265,25 @@ func live_context_count() -> int:
 
 
 func revolver_positions() -> Array[Vector3]:
+	# The two pivots of the latest step (drawn centres, fire pivots).
 	return _revolvers.duplicate()
 
 
-func revolver_yaws() -> PackedFloat32Array:
-	var yaws := PackedFloat32Array()
+func revolver_angles() -> PackedFloat32Array:
+	# The drawn on-screen angle of each revolver (0 = right, PI = left).
+	return _aim_angle.duplicate()
+
+
+func revolver_recoils() -> PackedFloat32Array:
+	# How far each drawn revolver currently sits back along its barrel.
+	var result := PackedFloat32Array()
 	for index in range(Rules.REVOLVERS):
-		yaws.append(_aim_yaw[index] if _aim_left[index] > 0.0 else Rules.revolver_angle(phase, index))
-	return yaws
+		result.append(Rules.recoil_offset(_recoil_age[index]))
+	return result
+
+
+func view_basis() -> Basis:
+	return _basis
 
 
 func fire_log() -> Array[Dictionary]:
@@ -275,12 +299,20 @@ func advance(delta: float, run_rank: int, space: PhysicsDirectSpaceState3D) -> v
 	steps += 1
 	clock += step
 	rank = Rules.clamp_rank(run_rank)
-	phase = wrapf(phase + Rules.angular_speed() * step, 0.0, TAU)
 	var center := player.global_position
-	var lift := Vector3.UP * Rules.MUZZLE_HEIGHT
+	# FORMATION: fixed side pivots, re-placed from the player every step (an
+	# idle player or a teleport simply moves them; nothing is smoothed).
+	_basis = Formation.view_basis(player)
+	_side = Formation.side_axis(_basis)
 	for index in range(Rules.REVOLVERS):
-		_revolvers[index] = center + lift + Rules.revolver_offset(phase, index)
+		_revolvers[index] = Rules.revolver_anchor(center, index, clock, _side)
 		_aim_left[index] = maxf(_aim_left[index] - step, 0.0)
+		if _recoil_age[index] >= 0.0:
+			_recoil_age[index] += step
+			if _recoil_age[index] >= Rules.RECOIL_SECONDS:
+				_recoil_age[index] = -1.0
+		if _aim_left[index] <= 0.0:
+			_aim_angle[index] = Rules.turn_toward(_aim_angle[index], Rules.rest_angle(index), Rules.TURN_SPEED * step)
 	if space != null and is_live():
 		_move_projectiles(space, step)
 	var before := cooldown
@@ -309,7 +341,8 @@ func _present(step: float) -> void:
 	# nothing is shown again afterwards.
 	if closed or view == null or not is_instance_valid(view):
 		return
-	view.call("show_revolvers", _revolvers, revolver_yaws())
+	view.call("set_view_basis", _basis)
+	view.call("show_revolvers", _revolvers, revolver_angles(), revolver_recoils())
 	for slot in range(Rules.MAX_PROJECTILES):
 		if _active[slot] != 0:
 			var direction := _direction[slot]
@@ -595,7 +628,7 @@ func _gather(space: PhysicsDirectSpaceState3D, center: Vector3, radius: float, c
 
 
 func _muzzle_clear(space: PhysicsDirectSpaceState3D, eye: Vector3, revolver: int) -> bool:
-	# A revolver orbiting behind (or inside) a wall never fires.
+	# A revolver behind (or inside) a wall never fires.
 	if _muzzle_state[revolver] < 0:
 		var clear := queries.line_clear(space, eye, _revolvers[revolver])
 		_muzzle_state[revolver] = 1 if clear else 0
@@ -730,8 +763,10 @@ func _can_shoot(space: PhysicsDirectSpaceState3D, revolver: int, candidate: Dict
 	var enemy: Node3D = candidate["enemy"]
 	if enemy == null or not is_instance_valid(enemy) or enemy.get("is_dead") == true:
 		return false
-	var muzzle := _revolvers[revolver]
+	var pivot := _revolvers[revolver]
 	var aim := enemy.global_position + Vector3.UP * Rules.AIM_HEIGHT
+	# The shot would leave the barrel tip on the pivot -> aim line.
+	var muzzle := Rules.muzzle_point(pivot, aim, _basis)
 	if not Rules.reaches(muzzle, aim, float(candidate["body"]), rank):
 		out_of_reach += 1
 		return false
@@ -757,7 +792,8 @@ func _can_shoot(space: PhysicsDirectSpaceState3D, revolver: int, candidate: Dict
 	_rays_left -= 1
 	if pending:
 		deferrals_tested += 1
-	var clear := queries.line_clear(space, muzzle, aim)
+	# From the PIVOT: the ray covers the barrel (pivot -> tip) and the flight.
+	var clear := queries.line_clear(space, pivot, aim)
 	if clear:
 		if _refusals.erase(key):
 			refusals_lifted += 1
@@ -823,10 +859,11 @@ func _defer_page(candidates: Array[Dictionary]) -> void:
 		if enemy == null or not is_instance_valid(enemy) or not enemy.is_inside_tree():
 			continue
 		# Beyond the flight reach of both muzzles it was not ray-starved: it
-		# stays an ordinary candidate (the orbit brings a muzzle closer).
+		# stays an ordinary candidate (the player may move a muzzle closer).
 		var aim := enemy.global_position + Vector3.UP * Rules.AIM_HEIGHT
 		var body := float(candidate["body"])
-		if not Rules.reaches(_revolvers[0], aim, body, rank) and not Rules.reaches(_revolvers[1], aim, body, rank):
+		if not Rules.reaches(Rules.muzzle_point(_revolvers[0], aim, _basis), aim, body, rank) \
+				and not Rules.reaches(Rules.muzzle_point(_revolvers[1], aim, _basis), aim, body, rank):
 			continue
 		var rid: RID = candidate.get("rid", RID())
 		_refuse(enemy, key, rid, DEFERRED, Rules.REFUSAL_MEMORY)
@@ -891,9 +928,12 @@ func _fire(revolver: int, pick: Dictionary) -> bool:
 	var enemy: Node3D = pick["enemy"]
 	if enemy == null or not is_instance_valid(enemy):
 		return false
-	var muzzle := _revolvers[revolver]
+	var pivot := _revolvers[revolver]
 	var aim := enemy.global_position + Vector3.UP * Rules.AIM_HEIGHT
-	var direction := (aim - muzzle).normalized()
+	# The shot leaves the drawn barrel tip, along the pivot -> aim line (the
+	# line the target ray of this search found clear).
+	var muzzle := Rules.muzzle_point(pivot, aim, _basis)
+	var direction := (aim - pivot).normalized()
 	if direction.length_squared() < 0.5:
 		direction = Vector3.RIGHT
 	var amount := Rules.damage(rank)
@@ -910,8 +950,11 @@ func _fire(revolver: int, pick: Dictionary) -> bool:
 	_release(slot)
 	_contexts[slot] = AttackContext.new(AttackContext.TEAM_PLAYER, owner_id, ticks + 1, DamageSource.PASSIVE, false, false)
 	contexts_issued += 1
-	_aim_yaw[revolver] = atan2(direction.z, direction.x)
+	# The revolver turns to its ACTUAL shot direction on screen right now (so
+	# the drawn barrel ends at the muzzle) and starts its recoil kick.
+	_aim_angle[revolver] = Formation.screen_angle(direction, _basis, Rules.rest_angle(revolver))
 	_aim_left[revolver] = Rules.AIM_HOLD
+	_recoil_age[revolver] = 0.0
 	shots_fired += 1
 	shots_by_revolver[revolver] += 1
 	var target := int(pick["key"])
@@ -921,11 +964,12 @@ func _fire(revolver: int, pick: Dictionary) -> bool:
 		_recent.remove_at(0)
 	max_active = maxi(max_active, active_count())
 	_fire_log.append({"clock": clock, "tick": ticks + 1, "revolver": revolver, "target": int(pick["key"]),
-		"distance": float(pick["distance"]), "damage": amount, "muzzle": muzzle, "direction": direction, "rank": rank})
+		"distance": float(pick["distance"]), "damage": amount, "muzzle": muzzle, "pivot": pivot, "direction": direction,
+		"angle": _aim_angle[revolver], "rank": rank})
 	if _fire_log.size() > Rules.FIRE_LOG:
 		_fire_log.remove_at(0)
 	if view != null and is_instance_valid(view):
-		view.call("muzzle", revolver, muzzle + Vector3(direction.x, 0.0, direction.z) * 0.3)
+		view.call("muzzle", revolver, muzzle)
 	return true
 
 
@@ -947,12 +991,15 @@ func _clear_projectiles() -> void:
 
 func reset_transient() -> void:
 	# Area travel: every live shot, flash and aim hold is dropped (nothing
-	# crosses the fade, no hit after the swap); the run rank, the orbit phase
-	# and the cadence stay (a due tick stays due, never doubled).
+	# crosses the fade, no hit after the swap); the run rank and the cadence
+	# stay (a due tick stays due, never doubled). The revolvers return to
+	# their rest pose without recoil.
 	transient_resets += 1
 	_clear_projectiles()
 	for index in range(Rules.REVOLVERS):
 		_aim_left[index] = 0.0
+		_recoil_age[index] = -1.0
+		_aim_angle[index] = Rules.rest_angle(index)
 	cooldown = maxf(cooldown, 0.0)
 	retry = 0.0
 	# A new area: no refusal of the old one carries over.
@@ -972,7 +1019,7 @@ func close() -> void:
 func snapshot() -> Dictionary:
 	return {"rank": rank, "revolvers": Rules.revolver_count(rank), "range": Rules.shot_range(rank),
 		"interval": Rules.interval(rank), "shots_per_tick": Rules.shots_per_tick(rank), "damage": Rules.damage(rank),
-		"clock": clock, "phase": phase, "cooldown": cooldown, "retry": retry, "next_revolver": next_revolver,
+		"clock": clock, "angles": _aim_angle.duplicate(), "cooldown": cooldown, "retry": retry, "next_revolver": next_revolver,
 		"closed": closed, "active": active_count(), "steps": steps, "ticks": ticks, "dry_ticks": dry_ticks,
 		"searches": searches, "shots_fired": shots_fired, "shots_by_revolver": shots_by_revolver.duplicate(),
 		"shared_target_ticks": shared_target_ticks, "distinct_target_ticks": distinct_target_ticks,

@@ -325,9 +325,11 @@ func _shields_scenario(character_index: int, dimensions: Vector2i) -> void:
 	check(int(view.call("visible_shields")) == 2 and shields_match(arena), "%s: two drawn shields ARE the hit centres" % who)
 	var radii := true
 	for spot: Vector3 in effect.call("shield_positions"):
-		radii = radii and absf(flat(spot, hero.global_position) - Rules.ORBIT_RADIUS) < 0.01 and absf(spot.y - hero.global_position.y - 0.9) < 0.01
+		# CHANGED CONTRACT (passive formation): the inner ring is 2.2 m at 1.4 m.
+		radii = radii and absf(flat(spot, hero.global_position) - Rules.ORBIT_RADIUS) < 0.01 \
+			and absf(spot.y - hero.global_position.y - Rules.HIT_HEIGHT) < 0.01 and Rules.HIT_HEIGHT == 1.4
 		radii = radii and on_screen(spot)
-	check(radii, "%s: on the 1.3 m orbit at 0.9 m, inside the view" % who)
+	check(radii, "%s: on the 2.2 m orbit at 1.4 m, inside the view" % who)
 	check(bool(view.get("armed_look")), "%s: bright while charged" % who)
 	await capture("shields-base-%s" % who.replace(" ", "-"))
 	effect.call("claim_block", 99001 + character_index, 0, (effect.call("shield_positions") as Array)[0])
@@ -486,9 +488,11 @@ func _combo_scenario() -> void:
 	await physics(8)
 	check(int((controller.scrap_view as Node).call("visible_shields")) == 3 and shields_match(arena), "three shields beside blades and revolvers")
 	var hero: Node3D = arena.player
+	# CHANGED CONTRACT (passive formation): the revolvers float 1.3 m beside
+	# the player, the shields ring them at 2.2 m (clearly farther out).
 	var apart := true
 	for spot: Vector3 in (controller.scrap as RefCounted).call("shield_positions"):
-		apart = apart and absf(flat(spot, hero.global_position) - SentinelRules.ORBIT_RADIUS) > 0.15
-	check(apart, "the shield orbit (1.3 m) reads apart from the revolver orbit (1.1 m)")
+		apart = apart and flat(spot, hero.global_position) - SentinelRules.SIDE_OFFSET > 0.8
+	check(apart, "the shield ring (2.2 m) reads apart from the revolvers (1.3 m beside the player)")
 	check(controller.owned_visuals().size() <= 3 + 6 + 1 + 26 + 7, "pooled visuals of all three views only")
 	await capture("combo-warden-sentinel-scrap")

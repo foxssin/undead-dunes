@@ -7,9 +7,10 @@ extends SceneTree
 # rank III double shot), the combination with Warden Blades (Shared Passive
 # Slots II), a wall scene, the return after area travel and the arena after
 # Restart. The geometry checks also run headless: what is seen is what
-# shoots (two revolver sprites on the true 1.1 m orbit, opposite each other,
-# each pointing along its last shot; tracer sprites exactly at the live shot
-# positions), pooled visuals only. Run it once per renderer:
+# shoots (two revolver sprites floating 1.3 m left / right of the player at
+# shoulder height, drawn at the fire pivots, each pointing along its last
+# shot on screen; tracer sprites exactly at the live shot positions), pooled
+# visuals only. Run it once per renderer:
 #
 #   <godot.exe> --path . --audio-driver Dummy --rendering-method forward_plus \
 #       --script res://tests/visual/sentinel_revolvers_visual.gd -- --out=<folder>/forward
@@ -24,6 +25,7 @@ const Rules := preload("res://scripts/passives/sentinel_revolvers_rules.gd")
 const WardenRules := preload("res://scripts/passives/warden_blades_rules.gd")
 const SentinelView := preload("res://scripts/passives/sentinel_revolvers_view.gd")
 const WardenView := preload("res://scripts/passives/warden_blades_view.gd")
+const Formation := preload("res://scripts/passives/passive_formation.gd")
 const ARENA_SCENE := "res://scenes/run/arena.tscn"
 const TITLE_SCENE := "res://scenes/ui/menus/title_screen.tscn"
 const PERSISTED := ["user://input_settings.cfg", "user://locale_settings.cfg", "user://audio_settings.cfg",
@@ -221,24 +223,29 @@ func clear_direction(arena: Node, distance: float, skip: Array[Vector3] = []) ->
 
 
 func revolver_geometry(arena: Node) -> Dictionary:
-	# The visible revolver sprites against the rules: radius, opposition,
-	# and the identity with the effect's fire points.
+	# CHANGED CONTRACT (passive formation): the visible revolver sprites
+	# against the rules: 1.3 m left / right of the player along the camera's
+	# screen axis at shoulder height ("radii"), on opposite sides ("opposite"),
+	# and drawn at the effect's fire pivots (less the recoil, which is at most
+	# Rules.RECOIL_DISTANCE along the barrel) ("same").
 	var view: Node = arena.passives.sentinel_view
 	var effect: RefCounted = arena.passives.sentinel
 	var center: Vector3 = (arena.player as Node3D).global_position
+	var side: Vector3 = Formation.side_axis(effect.call("view_basis"))
 	var shown: Array[Vector3] = []
 	for sprite: Sprite3D in view.revolvers:
 		if sprite.visible:
 			shown.append(sprite.global_position)
 	var radii := not shown.is_empty()
 	for point in shown:
-		radii = radii and absf(Vector2(point.x - center.x, point.z - center.z).length() - Rules.ORBIT_RADIUS) <= 0.1
-	var opposite := shown.size() == 2 and Vector2(shown[0].x - center.x, shown[0].z - center.z).normalized().dot(
-		Vector2(shown[1].x - center.x, shown[1].z - center.z).normalized()) < -0.98
+		var lateral := absf((point - center).dot(side))
+		radii = radii and absf(lateral - Rules.SIDE_OFFSET) <= Rules.RECOIL_DISTANCE + 0.01 \
+			and absf(point.y - center.y - Rules.MUZZLE_HEIGHT) <= Rules.HOVER_AMPLITUDE + Rules.RECOIL_DISTANCE + 0.01
+	var opposite := shown.size() == 2 and (shown[0] - center).dot(side) < 0.0 and (shown[1] - center).dot(side) > 0.0
 	var fire_points: Array = effect.call("revolver_positions")
 	var same := shown.size() == fire_points.size()
 	for index in range(mini(shown.size(), fire_points.size())):
-		same = same and shown[index].is_equal_approx(fire_points[index])
+		same = same and shown[index].distance_to(fire_points[index]) <= Rules.RECOIL_DISTANCE + 0.0001
 	return {"shown": shown.size(), "radii": radii, "opposite": opposite, "same": same}
 
 
@@ -261,11 +268,14 @@ func aim_readable(arena: Node) -> bool:
 	var shots: Array = effect.call("fire_log")
 	if shots.is_empty():
 		return false
+	# CHANGED CONTRACT (passive formation): the camera-facing revolver points
+	# along its shot's ON-SCREEN direction.
 	var last: Dictionary = shots[shots.size() - 1]
 	var sprite: Sprite3D = view.revolvers[int(last.revolver)]
-	var axis := sprite.global_basis.x
-	var aim: Vector3 = last.direction
-	return Vector2(axis.x, axis.z).normalized().dot(Vector2(aim.x, aim.z).normalized()) > 0.99
+	var basis: Basis = effect.call("view_basis")
+	var axis := Formation.screen_offset(sprite.global_basis.x, basis).normalized()
+	var aim := Formation.screen_offset(last.direction, basis).normalized()
+	return axis.dot(aim) > 0.99
 
 
 func wait_new_shot(arena: Node, seconds: float) -> bool:
@@ -301,8 +311,8 @@ func _ranks_scenario(character_index: int, dimensions: Vector2i) -> void:
 		await physics(3)
 		var geometry := revolver_geometry(arena)
 		check(int(geometry.shown) == 2, "%s: exactly two visible revolvers" % who)
-		check(bool(geometry.radii), "%s: both sit on the 1.1 m orbit" % who)
-		check(bool(geometry.opposite), "%s: they are opposite each other" % who)
+		check(bool(geometry.radii), "%s: both float 1.3 m beside the player at shoulder height" % who)
+		check(bool(geometry.opposite), "%s: one on the screen-left, one on the screen-right" % who)
 		check(bool(geometry.same), "%s: the sprites are the fire points" % who)
 		check(tracers_match(arena), "%s: every live shot has its tracer at the true position" % who)
 		check(aim_readable(arena), "%s: the firing revolver points along its shot" % who)
@@ -332,16 +342,16 @@ func _combo_scenario() -> void:
 	await physics(3)
 	check(int((controller.warden_view as Node).shown_blades) == 3, "rank II Warden: three blades")
 	var geometry := revolver_geometry(arena)
-	check(int(geometry.shown) == 2 and bool(geometry.radii) and bool(geometry.opposite), "two revolvers on their own 1.1 m orbit")
+	check(int(geometry.shown) == 2 and bool(geometry.radii) and bool(geometry.opposite), "two revolvers at their own side pivots")
 	check(tracers_match(arena), "the tracers match the live shots")
 	check(controller.owned_visuals().size() <= POOL + 3 + 6 + 1, "pooled visuals of both views only")
-	# The two orbits stay readable: the revolvers never sit on the blade circle.
+	# The formation stays readable: the revolvers sit well inside the blade ring.
 	var center: Vector3 = (arena.player as Node3D).global_position
 	var apart := true
 	for sprite: Sprite3D in (controller.sentinel_view as Node).revolvers:
-		apart = apart and absf(Vector2(sprite.global_position.x - center.x, sprite.global_position.z - center.z).length()
-			- WardenRules.RANK_ONE_RADIUS) > 0.4
-	check(apart, "the revolver orbit (1.1 m) is clearly inside the blade orbit (1.7 m)")
+		apart = apart and WardenRules.RANK_ONE_RADIUS - Vector2(sprite.global_position.x - center.x,
+			sprite.global_position.z - center.z).length() > 1.5
+	check(apart, "the revolvers (1.3 m beside the player) are clearly inside the blade ring (3.4 m)")
 	await capture("combo-warden-sentinel-scattergunner")
 	await physics(60)
 	check(int((controller.warden as RefCounted).hits_confirmed) > 0 and int((controller.sentinel as RefCounted).hits_confirmed) > 0,

@@ -9,7 +9,11 @@ extends Node3D
 # FIXED BUDGETS (created once, reused, never grown):
 #   MAX_BLADES (3)    flat pixel blades lying on the orbit plane, pointing
 #                     along the orbit (teal spectral edge, pale core, a
-#                     one-pixel dark contour for contrast on bright sand)
+#                     one-pixel dark contour for contrast on bright sand),
+#                     each with a subtle, short STEPPED TRAIL of two faint
+#                     teal dashes behind it, baked into the same sprite
+#                     (TRAIL_PIXELS texels; the sprite offset keeps the BLADE
+#                     centred on the hit position, the trail is never a hit)
 #   MAX_FLASHES (6)   short cut sparks, round-robin
 #   1 pulse ring      the rank III warding pulse (radius = the true pulse
 #                     radius), fades in PULSE_SECONDS
@@ -23,6 +27,10 @@ const MAX_FLASHES := 6
 const FLASH_SECONDS := 0.16
 const PULSE_SECONDS := 0.4
 const PIXEL := 0.05
+# Texels of trail baked in front of (behind, in motion terms) the 16 x 8 blade.
+const TRAIL_PIXELS := 8
+const TRAIL_NEAR_ALPHA := 0.5
+const TRAIL_FAR_ALPHA := 0.26
 const RING_TEXTURE_RADIUS := 30.5
 const TEAL := Color(0.38, 0.96, 0.86)
 const PALE := Color(0.86, 1.0, 0.96)
@@ -47,9 +55,12 @@ var pulses_shown: int = 0
 func _ready() -> void:
 	name = "WardenBladesView"
 	top_level = true
-	var blade_texture := _blade_texture()
+	var blade_texture: Texture2D = _blade_texture()
 	for index in range(MAX_BLADES):
 		var sprite := _flat_sprite(blade_texture)
+		# The texture is trail + blade: shift it so the BLADE's centre is the
+		# sprite origin (= the position the hit sweep uses).
+		sprite.offset = Vector2(-float(TRAIL_PIXELS) * 0.5, 0.0)
 		sprite.name = "Blade%d" % index
 		sprite.visible = false
 		add_child(sprite)
@@ -174,7 +185,24 @@ func _flat_sprite(texture: Texture2D) -> Sprite3D:
 
 
 static func _blade_texture() -> ImageTexture:
-	return ImageTexture.create_from_image(blade_image())
+	return ImageTexture.create_from_image(trailed_blade_image())
+
+
+static func trailed_blade_image() -> Image:
+	# (TRAIL_PIXELS + 16) x 8: the unchanged blade art on the right, and on
+	# the left (behind the blade, which moves toward +X) a short stepped
+	# trail: a near dash (3 texels, TRAIL_NEAR_ALPHA) and a far dash (2
+	# texels, TRAIL_FAR_ALPHA) on the blade's two core rows, one texel apart.
+	var blade := blade_image()
+	var image := Image.create(TRAIL_PIXELS + blade.get_width(), blade.get_height(), false, Image.FORMAT_RGBA8)
+	image.fill(Color(0, 0, 0, 0))
+	image.blit_rect(blade, Rect2i(Vector2i.ZERO, blade.get_size()), Vector2i(TRAIL_PIXELS, 0))
+	for y: int in [3, 4]:
+		for x in range(4, 7):
+			image.set_pixel(x, y, Color(TEAL.r, TEAL.g, TEAL.b, TRAIL_NEAR_ALPHA))
+		for x in range(1, 3):
+			image.set_pixel(x, y, Color(TEAL.r, TEAL.g, TEAL.b, TRAIL_FAR_ALPHA))
+	return image
 
 
 static func blade_image() -> Image:

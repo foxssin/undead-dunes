@@ -8,22 +8,26 @@ extends RefCounted
 #
 # BASE FORM (equipped; run rank 0)
 #   2 blades, evenly spaced on ONE shared circular orbit around the player,
-#   radius 1.4 m, one revolution per 2.4 s, 50 damage per blade hit (x100 health
+#   radius 3.1 m, one revolution per 2.4 s, 50 damage per blade hit (x100 health
 #   unit, scripts/combat/health_scale.gd: the user-approved base 0.5
 #   against Pistol 1 damage / Walker 1 HP, now 100 / 100) and a
 #   small knockback impulse (strength 1.5 through Enemy.apply_knockback, so
 #   every knockback resistance / immunity rule of the enemy applies).
 #   Damage is IDENTICAL for all characters: no weapon damage, crit, bleed,
 #   pellet, ricochet, Ultimate or skill-tree stat ever scales it.
+# FORMATION (PassiveFormation): the wider OUTER ring, at least 0.9 m outside
+#   the Scrap Guardians' 2.2 m inner ring (so on screen no blade or its
+#   short stepped trail ever touches a shield, the revolvers or the hero).
+#   The rank I step keeps its former +0.3 m.
 # SHARED HIT LOCKOUT: one enemy can be cut at most once every 0.6 s by ALL
 #   blades together (one ledger, not one per blade).
 # RUN RANKS (level-up card "warden_blades", max 3; each includes the last)
-#   I    orbit radius 1.7 m
+#   I    orbit radius 3.4 m
 #   II   3 blades, each hit deals 2/3 of the base damage (100/3, kept as an
 #        exact float: never silently rounded); the SAME 0.6 s lockout
 #   III  after 12 CONFIRMED blade hits (accepted, nonzero damage) a pure
 #        knockback PULSE (strength 4.0, no damage) pushes at most 8 enemies
-#        inside the visible 1.7 m orbit (walls and resistances respected);
+#        inside the visible 3.4 m orbit (walls and resistances respected);
 #        at least 4 s between pulses. During that cooldown the charge is
 #        CAPPED at 12 (never a stored salvo); the emitted pulse resets it.
 # BUDGETS (dense crowds): one shared spatial query per physics step with at
@@ -56,8 +60,8 @@ const MAX_RANK := 3
 
 const BASE_BLADES := 2
 const RANK_TWO_BLADES := 3
-const BASE_RADIUS := 1.4
-const RANK_ONE_RADIUS := 1.7
+const BASE_RADIUS := 3.1
+const RANK_ONE_RADIUS := 3.4
 const REVOLUTION_SECONDS := 2.4
 # x100 enemy-health unit (HealthScale.UNIT 100): the base 0.5 and 1/3.
 const BASE_DAMAGE := 50.0
@@ -71,8 +75,11 @@ const PULSE_TARGETS := 8
 const PULSE_KNOCKBACK := 4.0
 # Blade size for hit tests (flat radius around the blade's swept segment).
 const BLADE_RADIUS := 0.32
-# Height of the blade plane above the player's feet (visual and hit test).
-const BLADE_HEIGHT := 0.75
+# Height of the blade plane above the player's feet (the drawn blades and
+# their cut sparks; the cut test itself is flat). FORMATION: the same height
+# as the Scrap Guardians' ring, so both rings share one screen centre and the
+# 0.9 m between them stays clear at the front and the back alike.
+const BLADE_HEIGHT := 1.4
 const HIT_BUDGET := 16
 const CANDIDATE_BUDGET := 64
 # Candidate paging (see CANDIDATE PAGING): pages per cycle and the bound of

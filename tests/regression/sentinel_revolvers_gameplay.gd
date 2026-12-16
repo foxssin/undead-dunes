@@ -47,6 +47,7 @@ extends SceneTree
 # ---------------------------------------------------------------------------
 
 const Rules := preload("res://scripts/passives/sentinel_revolvers_rules.gd")
+const Formation := preload("res://scripts/passives/passive_formation.gd")
 const WardenRules := preload("res://scripts/passives/warden_blades_rules.gd")
 const DamageSource := preload("res://scripts/combat/damage_source.gd")
 const Blocker := preload("res://tests/fixtures/sentinel_blocker.gd")
@@ -447,7 +448,19 @@ func _test_projectile() -> void:
 	var first: Dictionary = records[0] if not records.is_empty() else {}
 	var start_dir: Vector3 = first.get("direction", Vector3.ZERO)
 	var muzzle: Vector3 = first.get("position", Vector3.ZERO)
-	check(flat(muzzle, arena.player.global_position) <= Rules.ORBIT_RADIUS + 0.05, "it starts at a revolver on the orbit")
+	# CHANGED CONTRACT (passive formation): the shot starts at the firing
+	# revolver's barrel tip, which is exactly the logged muzzle on the line
+	# from that revolver's shoulder pivot to the aim.
+	var fired: Dictionary = (effect.call("fire_log") as Array)[0] if not (effect.call("fire_log") as Array).is_empty() else {}
+	var pivot: Vector3 = fired.get("pivot", Vector3.INF)
+	# The pivot: exactly SIDE_OFFSET along the screen axis, BACK_OFFSET behind.
+	var side_axis := Formation.side_axis(effect.call("view_basis"))
+	check(muzzle.is_equal_approx(fired.get("muzzle", Vector3.INF)) and pivot.is_finite()
+		and absf(absf((pivot - arena.player.global_position).dot(side_axis)) - Rules.SIDE_OFFSET) < 0.001
+		and absf((pivot - arena.player.global_position).dot(Rules.back_axis(side_axis)) - Rules.BACK_OFFSET) < 0.001
+		and (muzzle - pivot).normalized().is_equal_approx(start_dir)
+		and muzzle.distance_to(pivot) <= Rules.BARREL_REACH / Rules.MIN_BARREL_PROJECTION + 0.001,
+		"it starts at the barrel tip of a revolver floating 1.3 m beside the player")
 	var max_travel := 0.0
 	var max_age := 0.0
 	var per_step := -1.0
@@ -562,19 +575,25 @@ func _test_walls() -> void:
 	await physics(steps(3.0))
 	check(int(effect.shots_fired) == 0 and is_equal_approx(health_lost(hidden), 0.0), "no shot at a target behind a wall")
 	check(int(effect.los_blocked) >= 1, "the line check refused it (%d)" % int(effect.los_blocked))
-	# b) A revolver orbiting behind a wall never fires.
+	# b) A revolver behind a wall never fires.
+	# CHANGED CONTRACT (passive formation): the revolvers no longer orbit
+	# behind a wall; the wall now stands between the player and the fixed
+	# LEFT revolver, the target lies on the open right side.
 	var side: Node = await new_arena(GUNSLINGER)
 	var side_hero: Node3D = side.player
 	var side_effect := sentinel_of(side)
-	var open_dir := clear_direction(side, 5.0)
-	add_wall(side, side_hero.global_position - open_dir * 0.75 + Vector3.UP * 0.9, Vector3(4.0, 1.8, 0.12), open_dir)
+	var left := Vector3.LEFT
+	var left_side: Array[Vector3] = [left, left.rotated(Vector3.UP, PI / 4.0), left.rotated(Vector3.UP, -PI / 4.0),
+		Vector3.FORWARD, Vector3.BACK]
+	var open_dir := clear_direction(side, 5.0, left_side)
+	add_wall(side, side_hero.global_position + left * 0.75 + Vector3.UP * 0.9, Vector3(4.0, 1.8, 0.12), left)
 	await physics(2)
 	spawn(side, TANK, open_dir * 4.0, 1000.0)
 	await physics(steps(7.0))
 	var behind := 0
 	for entry: Dictionary in side_effect.call("fire_log"):
 		var offset: Vector3 = (entry.muzzle as Vector3) - side_hero.global_position
-		if Vector3(offset.x, 0.0, offset.z).dot(-open_dir) > 0.75:
+		if Vector3(offset.x, 0.0, offset.z).dot(left) > 0.75:
 			behind += 1
 	check(int(side_effect.shots_fired) >= 4, "the open-side revolver keeps firing (%d)" % int(side_effect.shots_fired))
 	check(behind == 0, "no shot from a muzzle behind the wall (%d)" % behind)

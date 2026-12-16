@@ -10,8 +10,9 @@ extends SceneTree
 # transactions are sentinel_revolvers_transactions.gd). Import the project in
 # the editor first.
 #
-#   rules         2 revolvers opposite on a 1.1 m orbit, 3.2 s per revolution,
-#                 0.8 s shared cadence (II 0.65 s), range 7 m (I 8.5 m),
+#   rules         2 revolvers floating 1.3 m left / right at 1.5 m (hover,
+#                 rest pose, bounded turn, muzzle on the pivot -> aim line at
+#                 the drawn barrel length, recoil), 0.8 s shared cadence (II 0.65 s), range 7 m (I 8.5 m),
 #                 18 m/s, 0.6 s lifetime, flight distance = range, 0.5 damage
 #                 (III two shots of 0.25: the same 0.5 per tick), exactly two
 #                 revolvers at every rank, budgets, nearest-first order
@@ -26,7 +27,9 @@ extends SceneTree
 #   pools         view pools 2 revolvers / 16 shots / 2 muzzles / 6 impacts
 #                 never grow; the controller composes ONE Sentinel (and ONE
 #                 Warden when both are equipped), refuses a second setup,
-#                 closes on a result; the orbit / MAX_STEP clamp on a bare actor
+#                 closes on a result; camera-facing revolvers (barrel tip,
+#                 flip, recoil); the side pivots / teleport / MAX_STEP clamp
+#                 on a bare actor
 #   assets        the sentinel_shot SFX exists (own one-voice group, never
 #                 steals the pool) and renders; the icon is generated locally
 #
@@ -40,6 +43,7 @@ const Rules := preload("res://scripts/passives/sentinel_revolvers_rules.gd")
 const WardenRules := preload("res://scripts/passives/warden_blades_rules.gd")
 const SentinelView := preload("res://scripts/passives/sentinel_revolvers_view.gd")
 const SentinelEffect := preload("res://scripts/passives/sentinel_revolvers_effect.gd")
+const Formation := preload("res://scripts/passives/passive_formation.gd")
 const PassiveController := preload("res://scripts/passives/passive_controller.gd")
 const PassiveCatalog := preload("res://scripts/progression/passives/passive_catalog.gd")
 const DamageSource := preload("res://scripts/combat/damage_source.gd")
@@ -140,20 +144,44 @@ func _row(view: Dictionary, key: StringName) -> Dictionary:
 
 func _test_rules() -> void:
 	check(Rules.ID == PassiveCatalog.SENTINEL_REVOLVERS and Rules.CARD_ID == CARD and Rules.MAX_RANK == 3, "stable ids, max rank 3")
-	check(Rules.REVOLVERS == 2 and Rules.ORBIT_RADIUS == 1.1 and Rules.REVOLUTION_SECONDS == 3.2,
-		"two revolvers on a 1.1 m orbit, 3.2 s per revolution")
+	# CHANGED CONTRACT (passive formation): the revolvers no longer orbit; they
+	# float at fixed shoulder pivots left / right of the player (the old orbit
+	# checks became the equally exact pivot / muzzle / recoil checks below).
+	check(Rules.REVOLVERS == 2 and Rules.SIDE_OFFSET == 1.3 and Rules.MUZZLE_HEIGHT == 1.5 and Rules.ORBIT_RADIUS == Rules.SIDE_OFFSET,
+		"two revolvers 1.3 m left / right at 1.5 m shoulder height (the detail text's {radius} is that side distance)")
 	for rank in range(-1, 5):
 		check(Rules.revolver_count(rank) == 2, "exactly two revolvers at rank %d" % rank)
-	check(is_equal_approx(Rules.angular_speed(), TAU / 3.2), "angular speed = one revolution per 3.2 s")
-	var a := Rules.revolver_offset(0.7, 0)
-	var b := Rules.revolver_offset(0.7, 1)
-	check(is_equal_approx(Vector2(a.x, a.z).length(), 1.1) and is_equal_approx(Vector2(b.x, b.z).length(), 1.1)
-		and a.y == 0.0 and b.y == 0.0, "both revolvers sit exactly on the 1.1 m orbit")
-	check(a.is_equal_approx(-b), "the two revolvers are exactly opposite each other")
-	check(is_equal_approx(wrapf(Rules.revolver_angle(5.0, 1) - Rules.revolver_angle(5.0, 0), 0.0, TAU), PI),
-		"angles differ by exactly pi")
-	check(Rules.revolver_angle(TAU * 4.0 + 0.3, 1) >= 0.0 and Rules.revolver_angle(TAU * 4.0 + 0.3, 1) < TAU,
-		"angles wrap into one revolution")
+	var side := Vector3.RIGHT
+	var a := Rules.revolver_anchor(Vector3(2.0, 0.0, -3.0), 0, 0.7, side) - Vector3(2.0, 0.0, -3.0)
+	var b := Rules.revolver_anchor(Vector3(2.0, 0.0, -3.0), 1, 0.7, side) - Vector3(2.0, 0.0, -3.0)
+	# CHANGED CONTRACT (passive formation spacing): both pivots also sit
+	# BACK_OFFSET behind the player (world -Z for screen-right +X), which lifts
+	# them on screen above the held weapon; the side distance is unchanged.
+	check(is_equal_approx(a.x, -1.3) and is_equal_approx(b.x, 1.3) and is_equal_approx(a.z, -Rules.BACK_OFFSET)
+		and is_equal_approx(b.z, -Rules.BACK_OFFSET) and Rules.BACK_OFFSET >= 0.22 and Rules.BACK_OFFSET <= 0.3
+		and Rules.back_axis(side).is_equal_approx(Vector3.FORWARD),
+		"revolver 0 is exactly 1.3 m screen-left, revolver 1 exactly 1.3 m screen-right, both %.2f m behind the player" % Rules.BACK_OFFSET)
+	check(absf(a.y - Rules.MUZZLE_HEIGHT) <= Rules.HOVER_AMPLITUDE + 0.0001 and absf(b.y - Rules.MUZZLE_HEIGHT) <= Rules.HOVER_AMPLITUDE + 0.0001
+		and not is_equal_approx(a.y, b.y), "both hover within +-3 cm of shoulder height, out of step with each other")
+	var still := Rules.revolver_anchor(Vector3.ZERO, 1, 0.7 + Rules.HOVER_SECONDS * 3.0, side)
+	check(still.is_equal_approx(Rules.revolver_anchor(Vector3.ZERO, 1, 0.7, side)) and Rules.HOVER_AMPLITUDE > 0.0
+		and Rules.HOVER_AMPLITUDE <= 0.05, "the hover is a subtle periodic bob (no drift, no orbit)")
+	check(Rules.rest_angle(0) == PI and Rules.rest_angle(1) == 0.0, "idle: the left revolver points left, the right one right")
+	check(is_equal_approx(Rules.turn_toward(0.1, PI, 0.2), 0.3) and is_equal_approx(Rules.turn_toward(PI - 0.05, -PI + 0.05, 1.0), -PI + 0.05),
+		"turning is bounded and takes the short way round (across +-PI)")
+	var basis := Formation.default_view_basis()
+	var pivot := Vector3(1.3, 1.5, 0.0)
+	var aim := Vector3(6.0, 0.9, 2.0)
+	var tip := Rules.muzzle_point(pivot, aim, basis)
+	check(is_equal_approx((tip - pivot).normalized().dot((aim - pivot).normalized()), 1.0),
+		"the muzzle lies on the pivot -> aim line (the target ray covers the barrel)")
+	check(is_equal_approx(Formation.screen_offset(tip - pivot, basis).length(), Rules.BARREL_REACH),
+		"on screen the muzzle is exactly the drawn barrel length (%.4f m) from the pivot" % Rules.BARREL_REACH)
+	check(Rules.muzzle_point(pivot, pivot + Vector3(0.05, 0.0, 0.0), basis).is_equal_approx(pivot + Vector3(0.05, 0.0, 0.0)),
+		"the muzzle never passes the aim point")
+	check(Rules.recoil_offset(0.0) == 0.0 and Rules.recoil_offset(Rules.RECOIL_SECONDS * 0.5) > 0.03
+		and Rules.recoil_offset(Rules.RECOIL_SECONDS * 0.5) <= Rules.RECOIL_DISTANCE and Rules.recoil_offset(Rules.RECOIL_SECONDS) == 0.0,
+		"recoil: none at the firing step (drawn tip = shot origin), a small kick, then back")
 	check(Rules.BASE_INTERVAL == 0.8 and Rules.interval(0) == 0.8 and Rules.interval(1) == 0.8
 		and Rules.interval(2) == 0.65 and Rules.interval(3) == 0.65, "cadence 0.8 / 0.8 / 0.65 / 0.65 s (II, cumulative)")
 	check(Rules.shot_range(0) == 7.0 and Rules.shot_range(1) == 8.5 and Rules.shot_range(2) == 8.5 and Rules.shot_range(3) == 8.5,
@@ -291,20 +319,26 @@ func _test_presentation() -> void:
 	# Warden Blades rows are unchanged by Sentinel Revolvers.
 	var warden := _state(1)
 	warden.bind_passives([WardenRules.ID])
-	check(String(_row(UpgradePresentation.describe(warden, WARDEN_CARD), &"warden_radius").text) == "Wider orbit: 1.4 m -> 1.7 m",
-		"Warden Blades rank I row unchanged")
+	# CHANGED CONTRACT (passive formation): the Warden's outer ring is 3.1 m,
+	# 3.4 m from rank I (Sentinel Revolvers still never changes its rows).
+	check(String(_row(UpgradePresentation.describe(warden, WARDEN_CARD), &"warden_radius").text) == "Wider orbit: 3.1 m -> 3.4 m",
+		"Warden Blades rank I row unchanged by the Sentinel")
 	var modal_script := load(SKILL_TREE_MODAL_PATH) as GDScript
 	check(modal_script != null, "the Skill Tree modal script loads at runtime")
 	var detail := String(modal_script.call("sentinel_numbers_text")) if modal_script != null else ""
-	check(detail.contains("1.1") and detail.contains("0.8") and detail.contains("7") and detail.contains("50.0 damage") and detail.contains("3"),
-		"the Skill Tree detail names 1.1 m, 0.8 s, 7 m, 50.0 damage (Step 7 unit) and 3 ranks: %s" % detail)
+	# CHANGED CONTRACT (passive formation): the detail now names the 1.3 m side
+	# distance of the floating revolvers instead of a 1.1 m orbit.
+	check(detail.contains("1.3 m to your left and right") and detail.contains("0.8") and detail.contains("7")
+		and detail.contains("50.0 damage") and detail.contains("3") and not detail.contains("orbit"),
+		"the Skill Tree detail names 1.3 m left / right (no orbit), 0.8 s, 7 m, 50.0 damage and 3 ranks: %s" % detail)
 	root.get_node("GameLocale").call("set_locale_now", "de")
 	var german := String(modal_script.call("sentinel_numbers_text")) if modal_script != null else ""
-	check(german.contains("1,1") and german.contains("0,8") and not german.contains("{"), "German detail uses decimal commas: %s" % german)
+	check(german.contains("1,3") and german.contains("0,8") and german.contains("links und rechts") and not german.contains("{"),
+		"German detail uses decimal commas: %s" % german)
 	check(String(UpgradePresentation.describe(state, CARD).title) == "WÄCHTERREVOLVER", "German card title")
 	root.get_node("GameLocale").call("set_locale_now", "pl")
 	var polish := String(modal_script.call("sentinel_numbers_text")) if modal_script != null else ""
-	check(polish.contains("1,1") and polish.contains("0,8") and polish.contains("50,0") and not polish.contains("{"),
+	check(polish.contains("1,3") and polish.contains("0,8") and polish.contains("50,0") and not polish.contains("{"),
 		"Polish detail uses decimal commas: %s" % polish)
 	check(String(PassiveCatalog.display_name(Rules.ID)) == "Sentinel Revolvers"
 		and LocText.translate(PassiveCatalog.display_name(Rules.ID)) == "Rewolwery Wartownika", "Polish passive name")
@@ -366,9 +400,23 @@ func _test_pools() -> void:
 		view.call("show_projectile", index, Vector3.ZERO, 0.0)
 	check(view.get_child_count() == children and int(view.impacts_shown) == 40, "40 impacts reuse the 6 sparks")
 	check(int(view.call("visible_projectiles")) == 16, "never more than 16 visible shots (slots past 15 ignored)")
-	var pair: Array[Vector3] = [Vector3(1.1, 0.9, 0.0), Vector3(-1.1, 0.9, 0.0), Vector3(0.0, 0.9, 1.1)]
-	view.call("show_revolvers", pair, PackedFloat32Array([0.0, PI, 1.0]))
+	var pair: Array[Vector3] = [Vector3(-1.3, 1.5, 0.0), Vector3(1.3, 1.5, 0.0), Vector3(0.0, 1.5, 1.1)]
+	view.call("show_revolvers", pair, PackedFloat32Array([PI, 0.0, 1.0]))
 	check(int(view.shown_revolvers) == 2, "never more than two revolvers are shown")
+	# CHANGED CONTRACT (passive formation): the revolvers face the camera and
+	# turn in the screen plane; the drawn barrel tip is pivot + BARREL_REACH
+	# along the on-screen aim, the grip stays down when pointing left.
+	var basis := Formation.default_view_basis()
+	var screen_dir := Vector2(cos(0.7), sin(0.7))
+	view.call("show_revolvers", pair, PackedFloat32Array([PI - 0.2, 0.7]), PackedFloat32Array([0.0, 0.0]))
+	var tip: Vector3 = view.call("barrel_tip", 1)
+	check(Formation.screen_offset(tip - pair[1], basis).is_equal_approx(screen_dir * Rules.BARREL_REACH)
+		and absf((tip - pair[1]).dot(basis.z)) < 0.0001, "the barrel tip lies in the camera plane along the 0.7 rad screen aim")
+	check(view.revolvers[0].flip_v and not view.revolvers[1].flip_v and view.revolvers[0].global_basis.z.is_equal_approx(basis.z),
+		"pointing left the art is flipped (grip down); every revolver faces the camera")
+	view.call("show_revolvers", pair, PackedFloat32Array([PI, 0.0]), PackedFloat32Array([0.04, 0.0]))
+	check(is_equal_approx(view.revolvers[0].global_position.x, -1.3 + 0.04) and view.revolvers[1].global_position.is_equal_approx(pair[1]),
+		"recoil moves only the firing gun back along its barrel")
 	view.call("muzzle", 0, Vector3.ZERO)
 	view.call("muzzle", 1, Vector3.ONE)
 	view.call("advance", 1.0)
@@ -376,15 +424,24 @@ func _test_pools() -> void:
 		"muzzles and impacts fade; revolvers stay")
 	view.call("clear")
 	check((view.call("visible_nodes") as Array).is_empty() and view.get_child_count() == children, "clear() hides everything")
-	# The revolver points along its aim: +X of the flat sprite follows the yaw.
+	# A tracer lies flat along its flight: +X of the flat sprite follows the yaw.
 	var yaw := 0.9
 	var axis: Vector3 = SentinelView.flat_basis(yaw).x
 	check(Vector2(axis.x, axis.z).normalized().is_equal_approx(Vector2(cos(yaw), sin(yaw))) and absf(axis.y) < 0.0001,
-		"the flat sprite's +X points along the aim yaw")
+		"the flat tracer's +X points along the flight yaw")
 	var gun: Image = SentinelView.revolver_image()
 	var tracer: Image = SentinelView.projectile_image()
-	check(gun.get_width() == 16 and gun.get_height() == 10 and tracer.get_width() == 10 and tracer.get_height() == 5,
-		"revolver 16 x 10, tracer 10 x 5 pixel art")
+	# CHANGED CONTRACT (passive formation): a compact 13 x 7 revolver at the
+	# hero's pixel size whose barrel is centred on the middle row and ends
+	# exactly BARREL_PIXELS right of the centre.
+	check(gun.get_width() == 13 and gun.get_height() == 7 and tracer.get_width() == 10 and tracer.get_height() == 5,
+		"revolver 13 x 7, tracer 10 x 5 pixel art")
+	var muzzle_column := int(float(gun.get_width()) * 0.5 + Rules.BARREL_PIXELS) - 1
+	# The image is RGBA8, so palette colours are compared after the same 8-bit
+	# quantization tolerance _count_colour uses; the symmetry pair is exact.
+	check(_same_colour(gun.get_pixel(muzzle_column, 3), SentinelView.AZURE) and _same_colour(gun.get_pixel(muzzle_column + 1, 3), SentinelView.CONTOUR)
+		and gun.get_pixel(muzzle_column, 2).to_rgba32() == gun.get_pixel(muzzle_column, 4).to_rgba32() and is_equal_approx(view.revolvers[0].pixel_size, Rules.PIXEL),
+		"the azure muzzle column ends at the barrel tip on the centre row, symmetric above / below; hero pixel size")
 	check(_count_colour(gun, SentinelView.CONTOUR) >= 12 and _count_colour(gun, SentinelView.BRASS) >= 10
 		and _count_colour(gun, SentinelView.AZURE) >= 2, "the revolver: dark contour, brass body, azure muzzle")
 	check(_count_colour(tracer, SentinelView.AZURE) >= 4 and _count_colour(tracer, SentinelView.PALE) >= 5
@@ -415,15 +472,25 @@ func _test_pools() -> void:
 		"hud state lists both in loadout order (first entry keeps the 3a shape)")
 	check((both.call("snapshot") as Dictionary).has("sentinel") and not ((both.call("snapshot") as Dictionary).sentinel as Dictionary).is_empty(),
 		"the snapshot exposes the Sentinel diagnostics")
-	# The orbit on a bare actor (no flow, no space: no shot can happen).
+	# The formation on a bare actor (no flow, no space: no shot can happen).
 	var effect: RefCounted = controller.sentinel
 	for index in range(10):
 		effect.call("advance", 1.0, 0, null)
 	check(is_equal_approx(float(effect.clock), 10.0 * Rules.MAX_STEP), "each advance moves at most 1/20 s (no catch-up)")
-	check(is_equal_approx(float(effect.phase), wrapf(Rules.angular_speed() * 10.0 * Rules.MAX_STEP, 0.0, TAU)), "the phase follows 3.2 s per turn")
+	# CHANGED CONTRACT (passive formation): fixed side pivots with hover
+	# instead of an orbit phase; idle revolvers rest pointing outward.
 	var spots: Array = effect.call("revolver_positions")
-	check(spots.size() == 2 and is_equal_approx(Vector2((spots[0] as Vector3).x, (spots[0] as Vector3).z).length(), 1.1)
-		and is_equal_approx((spots[0] as Vector3).y, Rules.MUZZLE_HEIGHT), "revolvers at 1.1 m, muzzle height")
+	var clock := float(effect.clock)
+	check(spots.size() == 2 and (spots[0] as Vector3).is_equal_approx(Rules.revolver_anchor(actor.global_position, 0, clock, Vector3.RIGHT))
+		and (spots[1] as Vector3).is_equal_approx(Rules.revolver_anchor(actor.global_position, 1, clock, Vector3.RIGHT)),
+		"revolvers 1.3 m left / right at shoulder height with their hover")
+	check((effect.call("revolver_angles") as PackedFloat32Array) == PackedFloat32Array([PI, 0.0]), "idle: both point outward")
+	actor.global_position = Vector3(40.0, 0.0, -25.0)
+	effect.call("advance", Rules.MAX_STEP, 0, null)
+	var moved: Array = effect.call("revolver_positions")
+	check(absf((moved[0] as Vector3).x - 38.7) < 0.0001 and absf((moved[1] as Vector3).x - 41.3) < 0.0001
+		and absf((moved[0] as Vector3).z + 25.0 + Rules.BACK_OFFSET) < 0.0001
+		and absf((moved[1] as Vector3).z + 25.0 + Rules.BACK_OFFSET) < 0.0001, "a teleport moves both pivots with the player in the same step")
 	check(int(effect.shots_fired) == 0 and int(effect.call("active_count")) == 0, "without flow / space: no shot")
 	check(int((controller.sentinel_view as Node).shown_revolvers) == 2, "the view shows the two revolvers")
 	controller.call("cancel_for_result")
@@ -447,10 +514,14 @@ func _count_colour(image: Image, colour: Color) -> int:
 	var count := 0
 	for y in range(image.get_height()):
 		for x in range(image.get_width()):
-			var pixel := image.get_pixel(x, y)
-			if pixel.a > 0.0 and absf(pixel.r - colour.r) < 0.01 and absf(pixel.g - colour.g) < 0.01 and absf(pixel.b - colour.b) < 0.01:
+			if _same_colour(image.get_pixel(x, y), colour):
 				count += 1
 	return count
+
+
+func _same_colour(pixel: Color, colour: Color) -> bool:
+	# An opaque texel matching a palette colour within RGBA8 quantization.
+	return pixel.a > 0.0 and absf(pixel.r - colour.r) < 0.01 and absf(pixel.g - colour.g) < 0.01 and absf(pixel.b - colour.b) < 0.01
 
 
 # ----------------------------------------------------------------- assets --

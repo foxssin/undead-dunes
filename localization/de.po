@@ -3730,8 +3730,8 @@ msgstr "Frische Inspiration: +1 Stufe"
 msgid "Warden Blades"
 msgstr "Wächterklingen"
 
-msgid "Two spectral blades circle you and cut enemies they touch. Works for every character once equipped; level-ups can improve it."
-msgstr "Zwei Geisterklingen kreisen um dich und schneiden Gegner, die sie berühren. Wirkt für jede Figur, sobald ausgerüstet; Stufenaufstiege können sie verbessern."
+msgid "Two spectral blades circle you on a wide outer ring and cut enemies they touch. Works for every character once equipped; level-ups can improve it."
+msgstr "Zwei Geisterklingen kreisen auf einem weiten äußeren Ring um dich und schneiden Gegner, die sie berühren. Wirkt für jede Figur, sobald ausgerüstet; Stufenaufstiege können sie verbessern."
 
 msgid "More passive equipment slots for every character. The first slot is free; a passive is equipped in the Loadout and never twice by the same character."
 msgstr "Mehr Passivplätze für jede Figur. Der erste Platz ist kostenlos; eine Passive wird in der Ausrüstung angelegt und nie zweimal von derselben Figur."
@@ -3943,8 +3943,8 @@ msgstr "Passive: {passives}"
 msgid "Sentinel Revolvers"
 msgstr "Wächterrevolver"
 
-msgid "Two spectral revolvers orbit you and take turns shooting the nearest visible enemy. Works for every character once equipped; level-ups can improve it."
-msgstr "Zwei Geisterrevolver kreisen um dich und schießen abwechselnd auf den nächsten sichtbaren Gegner. Wirkt für jede Figur, sobald ausgerüstet; Stufenaufstiege können sie verbessern."
+msgid "Two spectral revolvers float at your shoulders, aim on their own and take turns shooting the nearest visible enemy. Works for every character once equipped; level-ups can improve it."
+msgstr "Zwei Geisterrevolver schweben an deinen Schultern, zielen selbstständig und schießen abwechselnd auf den nächsten sichtbaren Gegner. Wirkt für jede Figur, sobald ausgerüstet; Stufenaufstiege können sie verbessern."
 
 msgid "SENTINEL REVOLVERS"
 msgstr "WÄCHTERREVOLVER"
@@ -3971,13 +3971,13 @@ msgid "No homing, pierce or ricochet; walls stop the shots"
 msgstr "Keine Zielsuche, kein Durchschlag, kein Abpraller; Wände stoppen die Schüsse"
 
 msgid "Base form: {revolvers} revolvers on a {radius} m orbit share one shot every {seconds} s at the nearest visible enemy within {range} m, {damage} damage per hit; walls block them. The same for every character; level-ups add up to {ranks} run ranks."
-msgstr "Grundform: {revolvers} Revolver auf einer Kreisbahn von {radius} m teilen sich einen Schuss alle {seconds} s auf den nächsten sichtbaren Gegner innerhalb von {range} m, {damage} Schaden pro Treffer; Wände blockieren sie. Für jede Figur gleich; Stufenaufstiege geben bis zu {ranks} Laufränge."
+msgstr "Grundform: {revolvers} Revolver schweben {radius} m links und rechts von dir und teilen sich einen Schuss alle {seconds} s auf den nächsten sichtbaren Gegner innerhalb von {range} m, {damage} Schaden pro Treffer; Wände blockieren sie. Für jede Figur gleich; Stufenaufstiege geben bis zu {ranks} Laufränge."
 
 msgid "Scrap Guardians"
 msgstr "Schrottwächter"
 
-msgid "Two scrap shields circle you and block an enemy projectile when charged; they recharge over time and deal no damage. Works for every character once equipped; level-ups can improve it."
-msgstr "Zwei Schrottschilde kreisen um dich und blocken geladen ein gegnerisches Geschoss; sie laden mit der Zeit nach und verursachen keinen Schaden. Wirkt für jede Figur, sobald ausgerüstet; Stufenaufstiege können sie verbessern."
+msgid "Two scrap shields circle close around you and block an enemy projectile when charged; they recharge over time and deal no damage. Works for every character once equipped; level-ups can improve it."
+msgstr "Zwei Schrottschilde kreisen dicht um dich und blocken geladen ein gegnerisches Geschoss; sie laden mit der Zeit nach und verursachen keinen Schaden. Wirkt für jede Figur, sobald ausgerüstet; Stufenaufstiege können sie verbessern."
 
 msgid "SCRAP GUARDIANS"
 msgstr "SCHROTTWÄCHTER"

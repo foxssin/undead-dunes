@@ -71,6 +71,16 @@ const FLOW_RESULT := 3
 const STATE_WARNING := 1
 const CARD := &"scrap_guardians"
 const SPIT_RADIUS := 0.22
+# The Bloated's flat distance for the descending block proof and the wall
+# throw. With the shipped lob (6 m/s, 35 deg, 0.9 m release ~1 m in front of
+# the body) a 4.5 m throw peaks INSIDE the 2.2 m orbit and meets the shield
+# still rising; from 6.5 m the apex lies ~3.1 m out, so the ball reaches the
+# shield coming down. 6.5 m stays inside the spit's 3..7 m range, 9 m flat and
+# 1.5 s lifetime (checked against the real lob in the sections).
+const BLOCK_DISTANCE := 6.5
+# The test wall's centre distance from the hero: between the launch point and
+# the shield's contact sphere (orbit + contact radius), so it is met FIRST.
+const WALL_DISTANCE := 3.2
 const DENSITY_AVERAGE_LIMIT_USEC := 4000
 const DENSITY_PEAK_LIMIT_USEC := 25000
 const SECTION_MINIMUMS := {"equip": 12, "block": 16, "order": 10, "ranks": 8, "triple": 12, "lifecycle": 14, "density": 12}
@@ -360,6 +370,29 @@ func outcomes(hostile: Node) -> Array:
 	return names
 
 
+func orbit_crossing(arena: Node, spit: SpitScript) -> float:
+	# The lob time at which the ball first reaches the orbit radius; -1 = never.
+	var hero: Node3D = arena.player
+	if spit == null:
+		return -1.0
+	var t := spit.age
+	while t <= spit.lob_time:
+		if flat(spit.point_at(t), hero.global_position) <= Rules.ORBIT_RADIUS:
+			return t
+		t += 0.002
+	return -1.0
+
+
+func spit_envelope_ok(arena: Node, spit: SpitScript, distance: float) -> bool:
+	# The throw distance lies inside the shipped spit range and the real lob
+	# inside its lifetime, and the ball DESCENDS where it crosses the orbit.
+	var attack: Resource = (load(BLOATED) as Resource).get("spit_attack")
+	var crossing := orbit_crossing(arena, spit)
+	return attack != null and distance >= float(attack.get("min_range")) and distance <= float(attack.get("max_range")) \
+		and spit.lob_time <= float(attack.get("lifetime")) and crossing >= 0.0 \
+		and spit.point_at(crossing + 0.01).y < spit.point_at(crossing).y
+
+
 func align_shield(arena: Node, spit: SpitScript, index: int) -> bool:
 	# See the header: the orbit phase so that shield `index` sits on the
 	# ball's line when the ball reaches the orbit radius.
@@ -367,13 +400,7 @@ func align_shield(arena: Node, spit: SpitScript, index: int) -> bool:
 	var hero: Node3D = arena.player
 	if effect == null or spit == null:
 		return false
-	var crossing := -1.0
-	var t := spit.age
-	while t <= spit.lob_time:
-		if flat(spit.point_at(t), hero.global_position) <= Rules.ORBIT_RADIUS:
-			crossing = t
-			break
-		t += 0.002
+	var crossing := orbit_crossing(arena, spit)
 	if crossing < 0.0:
 		return false
 	var at := spit.point_at(crossing)
@@ -469,10 +496,12 @@ func _test_block() -> void:
 	arena.run_state.immunity_remaining = 0.0
 	arena.run_state.cures = 1
 	var cue_before := int((ga.sfx_counts as Dictionary).get(Rules.BLOCK_SFX, 0))
-	var direction := clear_direction(arena, 6.0)
-	var spit := await throw_at_player(arena, direction, 4.5, 0)
+	var direction := clear_direction(arena, BLOCK_DISTANCE)
+	var spit := await throw_at_player(arena, direction, BLOCK_DISTANCE, 0)
 	if not require(spit != null, "a real lob is thrown"):
 		return
+	check(spit_envelope_ok(arena, spit, BLOCK_DISTANCE),
+		"the %.1f m lob is inside the spit range / lifetime and descends at the orbit" % BLOCK_DISTANCE)
 	var flight := spit.context.flight_id
 	var vy_at_block := 0.0
 	for index in range(steps(1.5)):
@@ -528,14 +557,21 @@ func _test_order() -> void:
 	var hostile := hostile_of(arena)
 	var hero: Node3D = arena.player
 	await physics(4)
-	var direction := clear_direction(arena, 6.0, true)
-	# A wall in front of the shield: no charge spent.
-	var bloated := spawn(arena, BLOATED, direction * 4.5)
+	var direction := clear_direction(arena, BLOCK_DISTANCE, true)
+	# A wall in front of the shield: no charge spent. The wall stands
+	# between the launch point and the shield's contact sphere, so the ball
+	# meets the wall first (the shield is aligned on the same line).
+	check(WALL_DISTANCE - 0.1 > Rules.ORBIT_RADIUS + Rules.contact_radius(SPIT_RADIUS)
+		and WALL_DISTANCE + 0.1 + SPIT_RADIUS < BLOCK_DISTANCE - 1.0,
+		"the test wall lies outside the shield contact sphere and clear of the launch point")
+	var bloated := spawn(arena, BLOATED, direction * BLOCK_DISTANCE)
 	prime(bloated)
 	await wait_state(bloated, STATE_WARNING, 0.5)
-	var wall := add_wall(arena, hero.global_position + direction * 2.1 + Vector3.UP * 1.5, Vector3(3.0, 3.0, 0.2), direction)
+	var wall := add_wall(arena, hero.global_position + direction * WALL_DISTANCE + Vector3.UP * 1.5, Vector3(3.0, 3.0, 0.2), direction)
 	await wait_shots(bloated, 1, 1.2)
 	var walled := live_spits(hostile)
+	check(walled.size() == 1 and spit_envelope_ok(arena, walled[0], BLOCK_DISTANCE),
+		"a real ball is in flight towards the wall")
 	if not walled.is_empty():
 		align_shield(arena, walled[0], 0)
 	await wait_spits_done(hostile, 1.5)

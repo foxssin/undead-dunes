@@ -7,7 +7,7 @@ extends SceneTree
 # pulse ring), a cut spark, a crowd, the return after area travel and the
 # empty arena after Restart. The geometry checks also run headless: what is
 # seen is what cuts (blade sprites on the true orbit radius, evenly spaced,
-# pulse ring at the true 1.7 m radius), pooled visuals only. Run it once per
+# pulse ring at the true rank I radius), pooled visuals only. Run it once per
 # renderer (Forward+ and Compatibility):
 #
 #   <godot.exe> --path . --audio-driver Dummy --rendering-method forward_plus \
@@ -240,7 +240,7 @@ func _ranks_scenario(character_index: int, dimensions: Vector2i) -> void:
 	check(pulsed, "%s: the rank III warding pulse appears" % character_id)
 	if pulsed:
 		var view: Node = arena.passives.warden_view
-		check(is_equal_approx(float(view.ring_radius), Rules.RANK_ONE_RADIUS), "%s: the ring uses the true 1.7 m pulse radius" % character_id)
+		check(is_equal_approx(float(view.ring_radius), Rules.RANK_ONE_RADIUS), "%s: the ring uses the true %.1f m pulse radius" % [character_id, Rules.RANK_ONE_RADIUS])
 		await capture("pulse-%s-%dx%d" % [character_id, dimensions.x, dimensions.y])
 	check(int(warden.hits_confirmed) > 0 and int((arena.passives.warden_view as Node).flashes_shown) > 0,
 		"%s: cuts happened and showed their pooled sparks" % character_id)

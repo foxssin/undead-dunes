@@ -9,7 +9,7 @@ extends SceneTree
 #
 #   rules         0.5 damage per hit (user-approved; replaces the earlier 10),
 #                 rank II exactly 1/3 per blade (2/3 of the base, never
-#                 rounded), 2 -> 3 blades, 1.4 -> 1.7 m, 2.4 s per revolution,
+#                 rounded), 2 -> 3 blades, 3.1 -> 3.4 m, 2.4 s per revolution,
 #                 shared 0.6 s lockout, pulse 12 hits / 4 s / 8 targets /
 #                 knockback 4, budgets 16 hits / 64 candidates / 1/20 s step,
 #                 even spacing, fair target order, candidate paging (5 pages
@@ -24,7 +24,9 @@ extends SceneTree
 #   attribution   DamageSource.PASSIVE is player damage, secondary, proc-free,
 #                 quiet; never a direct weapon hit, never an Ultimate kind
 #   pools         the view owns 3 blades, 6 sparks, 1 ring (never grows); the
-#                 blade art keeps its 16 x 8 footprint with a dark contour;
+#                 blade art keeps its 16 x 8 footprint with a dark contour and
+#                 the sprite adds a faint stepped trail behind it (offset keeps
+#                 the blade centred);
 #                 the controller composes ONE effect, a second setup is refused
 #
 # Summary: "WARDEN BLADES checks=N failures=M sections=K/5"; exit 1 on any
@@ -123,8 +125,10 @@ func _test_rules() -> void:
 		"damage per rank 50 / 50 / 100/3 / 100/3")
 	check(Rules.blade_count(0) == 2 and Rules.blade_count(1) == 2 and Rules.blade_count(2) == 3 and Rules.blade_count(3) == 3,
 		"blades 2 / 2 / 3 / 3")
-	check(Rules.radius(0) == 1.4 and Rules.radius(1) == 1.7 and Rules.radius(2) == 1.7 and Rules.radius(3) == 1.7,
-		"orbit 1.4 m, then 1.7 m from rank I")
+	# CHANGED CONTRACT (passive formation): the wider outer ring, 0.9 m
+	# outside the 2.2 m shield ring; rank I keeps its +0.3 m step.
+	check(Rules.radius(0) == 3.1 and Rules.radius(1) == 3.4 and Rules.radius(2) == 3.4 and Rules.radius(3) == 3.4,
+		"orbit 3.1 m, then 3.4 m from rank I")
 	check(not Rules.has_pulse(0) and not Rules.has_pulse(2) and Rules.has_pulse(3), "the pulse exists at rank III only")
 	check(Rules.clamp_rank(-4) == 0 and Rules.clamp_rank(9) == 3 and Rules.MAX_RANK == 3, "ranks clamp to 0..3")
 	check(Rules.damage(99) == Rules.damage(3) and Rules.blade_count(-1) == 2, "out-of-range ranks never invent values")
@@ -144,9 +148,9 @@ func _test_rules() -> void:
 			var gap := wrapf(angles[(index + 1) % count] - angles[index], 0.0, TAU)
 			even = even and is_equal_approx(gap, TAU / float(count))
 		check(even, "%d blades are evenly spaced on one shared orbit" % count)
-		var offset := Rules.blade_offset(1.1, 1, count, 1.7)
-		check(is_equal_approx(Vector2(offset.x, offset.z).length(), 1.7) and offset.y == 0.0,
-			"%d blades: each sits exactly on the 1.7 m orbit" % count)
+		var offset := Rules.blade_offset(1.1, 1, count, 3.4)
+		check(is_equal_approx(Vector2(offset.x, offset.z).length(), 3.4) and offset.y == 0.0,
+			"%d blades: each sits exactly on the 3.4 m orbit" % count)
 	check(Rules.blade_angle(TAU * 3.0 + 0.5, 0, 2) >= 0.0 and Rules.blade_angle(TAU * 3.0 + 0.5, 0, 2) < TAU,
 		"blade angles wrap into one revolution")
 	# Fair target order.
@@ -169,7 +173,7 @@ func _test_rules() -> void:
 		ordered = ordered and not Rules.fair_before(crowd[index + 1], crowd[index])
 	check(ordered, "sorting a crowd with fair_before is a consistent total order")
 	var effect := Rules.rank_effect(2)
-	check(int(effect.blades) == 3 and float(effect.radius) == 1.7 and float(effect.damage) == 100.0 / 3.0
+	check(int(effect.blades) == 3 and float(effect.radius) == 3.4 and float(effect.damage) == 100.0 / 3.0
 		and float(effect.cooldown) == 0.6 and not bool(effect.pulse), "rank_effect(2) states the exact numbers")
 	check(bool(Rules.rank_effect(3).pulse) and int(Rules.rank_effect(3).pulse_targets) == 8, "rank_effect(3) has the pulse")
 	check(Rules.BLADE_RADIUS > 0.0 and Rules.BLADE_RADIUS < Rules.BASE_RADIUS, "the blade's hit size is smaller than the orbit")
@@ -252,9 +256,9 @@ func _test_presentation() -> void:
 	check(keys.has(&"warden_radius") and keys.has(&"warden_parity") and not keys.has(&"warden_damage"),
 		"rank I: the wider orbit and the parity line")
 	var radius_row: Dictionary = first.rows[keys.find(&"warden_radius")]
-	check(is_equal_approx(float(radius_row.before), 1.4) and is_equal_approx(float(radius_row.after), 1.7),
-		"rank I row: 1.4 -> 1.7 m")
-	check(String(radius_row.text) == "Wider orbit: 1.4 m -> 1.7 m", "rank I text (EN)")
+	check(is_equal_approx(float(radius_row.before), 3.1) and is_equal_approx(float(radius_row.after), 3.4),
+		"rank I row: 3.1 -> 3.4 m")
+	check(String(radius_row.text) == "Wider orbit: 3.1 m -> 3.4 m", "rank I text (EN)")
 	state.apply(CARD)
 	var second := UpgradePresentation.describe(state, CARD)
 	var second_keys: Array = []
@@ -348,6 +352,26 @@ func _test_pools() -> void:
 				core += 1
 	check(art.get_width() == 16 and art.get_height() == 8 and contour >= 12 and core >= 20,
 		"the blade keeps its 16 x 8 footprint with a dark contour (%d px) and its pale core (%d px)" % [contour, core])
+	# The drawn sprite adds a short stepped trail BEHIND the unchanged blade;
+	# the sprite offset keeps the blade itself centred on the hit position.
+	var trailed: Image = WardenView.trailed_blade_image()
+	var same_blade := trailed.get_width() == 16 + WardenView.TRAIL_PIXELS and trailed.get_height() == 8
+	for y in range(art.get_height()):
+		for x in range(art.get_width()):
+			same_blade = same_blade and trailed.get_pixel(x + WardenView.TRAIL_PIXELS, y).is_equal_approx(art.get_pixel(x, y))
+	var trail_alphas: Array[float] = []
+	for x in range(WardenView.TRAIL_PIXELS):
+		trail_alphas.append(trailed.get_pixel(x, 3).a)
+	check(same_blade and trail_alphas[0] == 0.0 and trail_alphas[3] == 0.0 and trail_alphas[7] == 0.0
+		and trail_alphas[1] > 0.0 and trail_alphas[5] > trail_alphas[1] and trail_alphas[5] < 0.6,
+		"a faint two-step trail (gaps between the steps, brighter near the blade) behind the unchanged blade art")
+	var blade_view: Node3D = WardenView.new()
+	root.add_child(blade_view)
+	await process_frame
+	check(is_equal_approx((blade_view.blades[0] as Sprite3D).offset.x, -float(WardenView.TRAIL_PIXELS) * 0.5)
+		and (blade_view.blades[0] as Sprite3D).texture.get_width() == 16 + WardenView.TRAIL_PIXELS,
+		"the blade sprite's offset centres the blade (not the trail) on its position")
+	blade_view.queue_free()
 	view.queue_free()
 	var controller: Node = PassiveController.new()
 	root.add_child(controller)

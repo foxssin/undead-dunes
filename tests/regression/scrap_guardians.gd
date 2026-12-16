@@ -10,7 +10,7 @@ extends SceneTree
 # scrap_guardians_gameplay.gd). Import the project in the editor first.
 #
 #
-#   rules         2 shields, 1.3 m orbit, 3.2 s per turn, 0.9 m, 0.32 m drawn
+#   rules         2 shields, 2.2 m orbit at 1.4 m (lobs cross it in reach), 3.2 s per turn, 0.9 m, 0.32 m drawn
 #                 radius + the projectile radius, 1 charge / 4 s; I 3 s, II a
 #                 third shield, III two charges; bounded budgets
 #   pool          the card is in no base pool; bind adds it when equipped;
@@ -162,8 +162,24 @@ func _advance_seconds(effect: ScrapEffect, seconds: float, rank: int) -> void:
 
 func _test_rules() -> void:
 	check(Rules.ID == PassiveCatalog.SCRAP_GUARDIANS and Rules.CARD_ID == CARD and Rules.MAX_RANK == 3, "stable ids, max rank 3")
-	check(Rules.BASE_SHIELDS == 2 and Rules.ORBIT_RADIUS == 1.3 and Rules.REVOLUTION_SECONDS == 3.2 and Rules.HIT_HEIGHT == 0.9,
-		"two shields on a 1.3 m orbit, 3.2 s per turn, 0.9 m high")
+	# CHANGED CONTRACT (passive formation): the compact inner ring is 2.2 m
+	# (clear of the hero sprite and of both floating revolvers on screen) at
+	# 1.4 m, where descending lobs cross a ring of that radius.
+	check(Rules.BASE_SHIELDS == 2 and Rules.ORBIT_RADIUS == 2.2 and Rules.REVOLUTION_SECONDS == 3.2 and Rules.HIT_HEIGHT == 1.4,
+		"two shields on a 2.2 m orbit, 3.2 s per turn, 1.4 m high")
+	# The block function of the wider ring: the shipped lobs (Bloated spit
+	# from 0.9 m at 6 m/s / 35 deg, flesh throw from 1.1 m at 7 m/s / 25 deg)
+	# cross 2.2 m before their target within the shield's contact reach.
+	var lobs_met := true
+	for lob: Array in [[0.9, 6.0, 35.0, 0.22], [1.1, 7.0, 25.0, 0.18]]:
+		for distance: float in [3.0, 5.0, 7.0, 9.0]:
+			var flight := distance / float(lob[1])
+			var rise := float(lob[1]) * tan(deg_to_rad(float(lob[2])))
+			var gravity := 2.0 * (float(lob[0]) + rise * flight - float(lob[3])) / (flight * flight)
+			var at := flight - Rules.ORBIT_RADIUS / float(lob[1])
+			var height := float(lob[0]) + rise * at - 0.5 * gravity * at * at
+			lobs_met = lobs_met and absf(height - Rules.HIT_HEIGHT) < Rules.contact_radius(float(lob[3])) - 0.1
+	check(lobs_met, "every shipped lob from 3 to 9 m crosses the ring within the shield's reach (0.1 m to spare)")
 	check(Rules.SHIELD_RADIUS == 0.32 and is_equal_approx(Rules.contact_radius(0.22), 0.54) and Rules.contact_radius(-1.0) == 0.32,
 		"drawn 0.32 m + the real projectile radius")
 	check(Rules.BASE_CAPACITY == 1 and Rules.BASE_RECHARGE == 4.0, "one shared charge, 4 s")
@@ -180,18 +196,18 @@ func _test_rules() -> void:
 			var offset := Rules.shield_offset(0.4, index, count)
 			# Vector3 components are 32-bit floats: compare the height with a
 			# vector-geometry tolerance, not against the 64-bit literal.
-			spaced = spaced and is_equal_approx(Vector2(offset.x, offset.z).length(), 1.3) and absf(offset.y - 0.9) < 0.0001
+			spaced = spaced and is_equal_approx(Vector2(offset.x, offset.z).length(), 2.2) and absf(offset.y - 1.4) < 0.0001
 			var next := Rules.shield_offset(0.4, (index + 1) % count, count)
 			var gap := wrapf(atan2(next.z, next.x) - atan2(offset.z, offset.x), 0.0, TAU)
 			spaced = spaced and is_equal_approx(gap, TAU / float(count))
-		check(spaced, "%d shields evenly spaced on the orbit at 0.9 m" % count)
+		check(spaced, "%d shields evenly spaced on the orbit at 1.4 m" % count)
 	check(Rules.MAX_SHIELDS == 3 and is_equal_approx(Rules.MAX_STEP, 0.05) and Rules.CLAIM_MEMORY >= 12 and Rules.CUE_FLOOR > 0.0,
 		"fixed budgets: 3 shields, 1/20 s steps, claim memory, cue floor")
 	var effect := Rules.rank_effect(3)
-	check(int(effect.shields) == 3 and int(effect.capacity) == 2 and float(effect.recharge) == 3.0 and float(effect.radius) == 1.3,
+	check(int(effect.shields) == 3 and int(effect.capacity) == 2 and float(effect.recharge) == 3.0 and float(effect.radius) == 2.2,
 		"rank_effect(3) states the cumulative numbers")
 	check(Rules.BLOCK_SFX == &"scrap_block", "one block cue id")
-	check(Rules.rank_effect(0).shield_radius == 0.32 and Rules.rank_effect(0).height == 0.9, "rank_effect names the hit geometry")
+	check(Rules.rank_effect(0).shield_radius == 0.32 and Rules.rank_effect(0).height == 1.4, "rank_effect names the hit geometry")
 	check(PassiveCatalog.ids() == [WardenRules.ID, SentinelRules.ID, Rules.ID], "catalog: Scrap Guardians appended third")
 
 
@@ -274,16 +290,17 @@ func _test_presentation() -> void:
 	check(String(UpgradePresentation.describe(state, CARD).rank) == "MAX", "a maxed card says MAX")
 	var modal_script := load(SKILL_TREE_MODAL_PATH) as GDScript
 	var detail := String(modal_script.call("scrap_numbers_text")) if modal_script != null else ""
-	check(detail.contains("2 scrap shields") and detail.contains("1.3") and detail.contains("4") and detail.contains("3 run ranks"),
+	# The orbit radius is Rules.ORBIT_RADIUS (2.2 m): "2.2" / "2,2".
+	check(detail.contains("2 scrap shields") and detail.contains("2.2") and detail.contains("4") and detail.contains("3 run ranks"),
 		"the Skill Tree detail: %s" % detail)
 	var locale := root.get_node("GameLocale")
 	locale.call("set_locale_now", "de")
 	var german := String(modal_script.call("scrap_numbers_text")) if modal_script != null else ""
-	check(german.contains("1,3") and german.contains("Schrottschilde") and not german.contains("{"), "German detail: %s" % german)
+	check(german.contains("2,2") and german.contains("Schrottschilde") and not german.contains("{"), "German detail: %s" % german)
 	check(String(UpgradePresentation.describe(state, CARD).title) == "SCHROTTWÄCHTER", "German card title")
 	locale.call("set_locale_now", "pl")
 	var polish := String(modal_script.call("scrap_numbers_text")) if modal_script != null else ""
-	check(polish.contains("1,3") and not polish.contains("{"), "Polish detail: %s" % polish)
+	check(polish.contains("2,2") and not polish.contains("{"), "Polish detail: %s" % polish)
 	check(LocText.translate(PassiveCatalog.display_name(Rules.ID)) == "Złomowi Strażnicy", "Polish passive name")
 	locale.call("set_locale_now", "en")
 	var catalogs := {}
@@ -349,8 +366,8 @@ func _test_effect() -> void:
 	check(is_equal_approx(effect.clock, Rules.MAX_STEP) and is_equal_approx(effect.phase, Rules.angular_speed() * Rules.MAX_STEP),
 		"one advance moves at most 1/20 s (no catch-up)")
 	var spots := effect.shield_positions()
-	check(spots.size() == 2 and is_equal_approx(flat_distance(spots[0], actor.global_position), 1.3)
-		and is_equal_approx(spots[0].y - actor.global_position.y, 0.9), "two shields at 1.3 m, 0.9 m high")
+	check(spots.size() == 2 and is_equal_approx(flat_distance(spots[0], actor.global_position), 2.2)
+		and is_equal_approx(spots[0].y - actor.global_position.y, 1.4), "two shields at 2.2 m, 1.4 m high")
 	check(effect.is_armed() and effect.previous_positions() == spots, "armed; no sweep across the first placement")
 	check(effect.claim_block(1, 0, spots[0]) and effect.charges == 0 and is_equal_approx(effect.recharge_left, 4.0),
 		"a block spends the charge; 4 s countdown")

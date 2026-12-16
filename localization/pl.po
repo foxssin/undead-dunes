@@ -3730,8 +3730,8 @@ msgstr "Świeża inspiracja: +1 poziom"
 msgid "Warden Blades"
 msgstr "Ostrza Strażnika"
 
-msgid "Two spectral blades circle you and cut enemies they touch. Works for every character once equipped; level-ups can improve it."
-msgstr "Dwa widmowe ostrza krążą wokół ciebie i tną wrogów, których dotkną. Działa dla każdej postaci po wyposażeniu; awanse mogą je ulepszyć."
+msgid "Two spectral blades circle you on a wide outer ring and cut enemies they touch. Works for every character once equipped; level-ups can improve it."
+msgstr "Dwa widmowe ostrza krążą wokół ciebie po szerokim zewnętrznym pierścieniu i tną wrogów, których dotkną. Działa dla każdej postaci po wyposażeniu; awanse mogą je ulepszyć."
 
 msgid "More passive equipment slots for every character. The first slot is free; a passive is equipped in the Loadout and never twice by the same character."
 msgstr "Więcej miejsc pasywnych dla każdej postaci. Pierwsze miejsce jest darmowe; zdolność pasywną zakłada się w oknie Wyposażenie i nigdy dwa razy u tej samej postaci."
@@ -3943,8 +3943,8 @@ msgstr "Zdolności pasywne: {passives}"
 msgid "Sentinel Revolvers"
 msgstr "Rewolwery Wartownika"
 
-msgid "Two spectral revolvers orbit you and take turns shooting the nearest visible enemy. Works for every character once equipped; level-ups can improve it."
-msgstr "Dwa widmowe rewolwery krążą wokół ciebie i na zmianę strzelają do najbliższego widocznego wroga. Działa dla każdej postaci po założeniu; awanse mogą ją ulepszyć."
+msgid "Two spectral revolvers float at your shoulders, aim on their own and take turns shooting the nearest visible enemy. Works for every character once equipped; level-ups can improve it."
+msgstr "Dwa widmowe rewolwery unoszą się przy twoich ramionach, celują samodzielnie i na zmianę strzelają do najbliższego widocznego wroga. Działa dla każdej postaci po założeniu; awanse mogą ją ulepszyć."
 
 msgid "SENTINEL REVOLVERS"
 msgstr "REWOLWERY WARTOWNIKA"
@@ -3971,13 +3971,13 @@ msgid "No homing, pierce or ricochet; walls stop the shots"
 msgstr "Bez naprowadzania, przebicia i rykoszetów; ściany zatrzymują strzały"
 
 msgid "Base form: {revolvers} revolvers on a {radius} m orbit share one shot every {seconds} s at the nearest visible enemy within {range} m, {damage} damage per hit; walls block them. The same for every character; level-ups add up to {ranks} run ranks."
-msgstr "Forma podstawowa: {revolvers} rewolwery na orbicie {radius} m dzielą jeden strzał co {seconds} s w najbliższego widocznego wroga w zasięgu {range} m, {damage} obrażeń na trafienie; ściany je blokują. Tak samo dla każdej postaci; awanse dają do {ranks} rang w rozgrywce."
+msgstr "Forma podstawowa: {revolvers} rewolwery unoszą się {radius} m po twojej lewej i prawej stronie i dzielą jeden strzał co {seconds} s w najbliższego widocznego wroga w zasięgu {range} m, {damage} obrażeń na trafienie; ściany je blokują. Tak samo dla każdej postaci; awanse dają do {ranks} rang w rozgrywce."
 
 msgid "Scrap Guardians"
 msgstr "Złomowi Strażnicy"
 
-msgid "Two scrap shields circle you and block an enemy projectile when charged; they recharge over time and deal no damage. Works for every character once equipped; level-ups can improve it."
-msgstr "Dwie złomowe tarcze krążą wokół ciebie i, gdy są naładowane, blokują wrogi pocisk; ładują się z czasem i nie zadają obrażeń. Działa dla każdej postaci po wyposażeniu; awanse mogą je ulepszyć."
+msgid "Two scrap shields circle close around you and block an enemy projectile when charged; they recharge over time and deal no damage. Works for every character once equipped; level-ups can improve it."
+msgstr "Dwie złomowe tarcze krążą tuż wokół ciebie i, gdy są naładowane, blokują wrogi pocisk; ładują się z czasem i nie zadają obrażeń. Działa dla każdej postaci po wyposażeniu; awanse mogą je ulepszyć."
 
 msgid "SCRAP GUARDIANS"
 msgstr "ZŁOMOWI STRAŻNICY"

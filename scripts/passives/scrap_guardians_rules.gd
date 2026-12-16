@@ -9,8 +9,16 @@ extends RefCounted
 #
 # BASE FORM (equipped; run rank 0)
 #   EXACTLY 2 visible scrap shields, evenly spaced on ONE circular orbit
-#   around the player: radius 1.3 m, one revolution per 3.2 s, hit height
-#   0.9 m. They deal NO damage, knockback or reward of any kind.
+#   around the player: radius 2.2 m, one revolution per 3.2 s, hit height
+#   1.4 m. They deal NO damage, knockback or reward of any kind.
+#   FORMATION (PassiveFormation): the compact INNER ring. 2.2 m is the
+#   smallest radius whose shields stay clear on screen of the whole hero
+#   sprite frame (front / back) and of both Sentinel Revolvers (sides); the
+#   Warden Blades' outer ring stays at least 0.9 m outside it at the same
+#   height. The 1.4 m hit height keeps the block function of the wider ring:
+#   a descending lob (Bloated spit from 0.9 m, flesh throw from 1.1 m, 3 to
+#   9 m away) crosses 2.2 m from its target at about 1.3 to 1.7 m, within
+#   SHIELD_RADIUS + its own radius of the shield centre.
 #   ONE shared pool of block charges: capacity 1, one charge regained per 4 s
 #   of ACTIVE play while below capacity. Each real block spends exactly one
 #   charge and removes exactly that ENEMY, interceptable projectile (an
@@ -43,9 +51,9 @@ const MAX_RANK := 3
 const BASE_SHIELDS := 2
 const RANK_TWO_SHIELDS := 3
 const MAX_SHIELDS := 3
-const ORBIT_RADIUS := 1.3
+const ORBIT_RADIUS := 2.2
 const REVOLUTION_SECONDS := 3.2
-const HIT_HEIGHT := 0.9
+const HIT_HEIGHT := 1.4
 const SHIELD_RADIUS := 0.32
 const BASE_RECHARGE := 4.0
 const RANK_ONE_RECHARGE := 3.0

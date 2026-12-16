@@ -8,10 +8,12 @@ extends RefCounted
 # from here. Prototype values (start tuning, not user-calibrated).
 #
 # BASE FORM (equipped; run rank 0)
-#   EXACTLY 2 visible revolvers, OPPOSITE each other on ONE shared circular
-#   orbit around the player: radius 1.1 m, one revolution per 3.2 s. The
-#   orbit and the revolver bodies deal NO contact damage. Each revolver
-#   points where it last aimed, so its shot direction is readable at it.
+#   EXACTLY 2 visible revolvers floating PERMANENTLY left and right of the
+#   player at shoulder height (they do NOT orbit; see FORMATION). The
+#   revolver bodies deal NO contact damage. Each revolver turns to its own
+#   shot direction at the moment it fires (the shot leaves the drawn barrel
+#   tip), kicks back slightly, holds that aim for AIM_HOLD and then turns
+#   back to its outward rest pose.
 #   ONE shared cadence of 0.8 s: every cadence tick fires EXACTLY ONE shot,
 #   alternating between the two revolvers. Without a valid target there is
 #   no shot and nothing is stored (no salvo after a quiet moment, no
@@ -19,9 +21,29 @@ extends RefCounted
 #   TARGET: the nearest VISIBLE, damageable enemy whose centre lies within
 #   7 m (flat) of the player, on the player's level, with a clear WORLD line
 #   from the firing muzzle; the muzzle itself must have a clear line from
-#   the player (a revolver orbiting behind a wall never fires). The real
-#   distance from the muzzle to the target's body is limited by the
-#   projectile's flight distance as well.
+#   the player (a revolver behind a wall never fires). The real distance
+#   from the muzzle to the target's body is limited by the projectile's
+#   flight distance as well.
+# FORMATION (docs/ARCHITECTURE.md "Passive formation", PassiveFormation)
+#   PIVOT     player + side_axis x (-SIDE_OFFSET | +SIDE_OFFSET) + back_axis
+#             x BACK_OFFSET (0.28 m away from the camera: ~9 reference px
+#             higher on screen, above the hero's held weapon) + up x
+#             (MUZZLE_HEIGHT + hover); revolver 0 is screen-left, 1 screen-
+#             right; hover is a +-HOVER_AMPLITUDE bob per HOVER_SECONDS, the
+#             two a quarter period apart. The pivots follow the player every
+#             step (idle and teleports included: nothing is smoothed).
+#   ART       a camera-facing pixel revolver (PIXEL per texel, the hero's
+#             pixel size) rotated in the screen plane to the shot's on-screen
+#             angle; its barrel runs along the texture's centre row.
+#   MUZZLE    the barrel tip: on the WORLD line pivot -> aim, at the distance
+#             whose screen projection is exactly BARREL_REACH (muzzle_point),
+#             so the drawn tip and the real shot origin coincide on screen.
+#             The target ray starts at the PIVOT (it covers the barrel too)
+#             and the eye -> pivot muzzle ray is unchanged: no shot through
+#             a wall.
+#   RECOIL    the drawn gun moves back along its barrel by
+#             recoil_offset(age) (0 at the firing step, at most
+#             RECOIL_DISTANCE, over RECOIL_SECONDS); presentation only.
 #   PROJECTILE: a real, visible shot (no hitscan): 18 m/s, at most 7 m of
 #   flight and 0.6 s of lifetime (the 0.6 s would cover 10.8 m, so the
 #   flight distance is the binding limit at every rank), 50 damage in the
@@ -59,9 +81,9 @@ extends RefCounted
 #     only for one muzzle). Any clear line lifts the refusal at once. The
 #     refusal is dropped early when the body moved more than REFUSAL_SLIDE
 #     (0.5 m) or the player more than REFUSAL_PLAYER_SLIDE (1 m) since, or when
-#     the body is freed / dead / left the tree. Both revolvers share one orbit
-#     (1.6 s per half turn), so the muzzle that re-tests after the memory
-#     stands near the other muzzle's old position.
+#     the body is freed / dead / left the tree. The two revolvers stand
+#     2 x SIDE_OFFSET apart, so a line blocked for one muzzle is still tested
+#     by the other one within the same search.
 #   - a body that a FULL query returned but that is no target (not usable,
 #     invisible, beyond the range) is remembered the same way for
 #     REJECT_MEMORY (0.5 s), so saturated unusable bodies cannot hide a
@@ -112,13 +134,38 @@ extends RefCounted
 #   unchanged: the nearest visible target is chosen.
 # ---------------------------------------------------------------------------
 
+const Formation := preload("res://scripts/passives/passive_formation.gd")
+
 const ID := &"sentinel_revolvers"
 const CARD_ID := &"sentinel_revolvers"
 const MAX_RANK := 3
 
 const REVOLVERS := 2
-const ORBIT_RADIUS := 1.1
-const REVOLUTION_SECONDS := 3.2
+# FORMATION: the screen-horizontal distance of each pivot from the player.
+const SIDE_OFFSET := 1.3
+# FORMATION: each pivot also sits this far BEHIND the player (along the flat
+# camera-forward axis, back_axis). Under the -55 deg camera that lifts the
+# drawn revolver ~0.23 m (~9 reference px) on screen, so at rest it floats
+# clearly ABOVE the hero's held weapon instead of level with it, while the
+# screen-horizontal distance stays exactly SIDE_OFFSET.
+const BACK_OFFSET := 0.28
+# The Skill Tree detail text formats this name as {radius}; the revolvers no
+# longer orbit, so it is the side distance of each revolver.
+const ORBIT_RADIUS := SIDE_OFFSET
+const HOVER_AMPLITUDE := 0.03
+const HOVER_SECONDS := 1.6
+# Revolver art: texel size (= the hero sprite's), the barrel tip's distance
+# from the sprite centre in texels and on screen.
+const PIXEL := 0.035
+const BARREL_PIXELS := 5.5
+const BARREL_REACH := BARREL_PIXELS * PIXEL
+# A shot direction foreshortened below this screen fraction keeps a bounded
+# world barrel (degenerate: aiming almost along the camera's view axis).
+const MIN_BARREL_PROJECTION := 0.5
+const RECOIL_DISTANCE := 0.05
+const RECOIL_SECONDS := 0.12
+# Turn rate (rad/s) back to the rest pose once the aim hold is over.
+const TURN_SPEED := 10.0
 const BASE_INTERVAL := 0.8
 const RANK_TWO_INTERVAL := 0.65
 const BASE_RANGE := 7.0
@@ -129,9 +176,10 @@ const PROJECTILE_LIFETIME := 0.6
 const BASE_DAMAGE := 50.0
 const RANK_THREE_DAMAGE := 25.0
 const MAX_PROJECTILES := 16
-# Height of the revolver plane / muzzle above the player's feet and of the
-# aim point above the target's feet (the enemy capsule centre is 0.9 m).
-const MUZZLE_HEIGHT := 0.9
+# Height of the revolver pivots (shoulder height) above the player's feet
+# and of the aim point above the target's feet (the enemy capsule centre is
+# 0.9 m).
+const MUZZLE_HEIGHT := 1.5
 const AIM_HEIGHT := 0.9
 const EYE_HEIGHT := 0.9
 const MAX_VERTICAL_GAP := 1.5
@@ -166,7 +214,8 @@ const MAX_QUERY_EXCLUDE := MAX_REFUSALS + CANDIDATE_BUDGET * (SEARCH_RINGS - 1)
 const MAX_SWEEPS := 3
 const MAX_STEP := 0.05
 # How long a revolver keeps pointing along its last shot before it turns
-# back outward (presentation only; the aim of a shot is fixed at firing).
+# back to its outward rest pose (presentation only; the aim of a shot is
+# fixed at firing).
 const AIM_HOLD := 0.6
 # One restrained report per cadence tick (never per shot / revolver / hit).
 const SHOT_SFX := &"sentinel_shot"
@@ -214,18 +263,67 @@ static func lifetime(_rank: int = 0) -> float:
 	return PROJECTILE_LIFETIME
 
 
-static func angular_speed() -> float:
-	return TAU / REVOLUTION_SECONDS
+static func revolver_side(index: int) -> float:
+	# Revolver 0 floats on the screen-left, revolver 1 on the screen-right.
+	return -1.0 if index == 0 else 1.0
 
 
-static func revolver_angle(phase: float, index: int) -> float:
-	# Opposite each other on the one shared orbit.
-	return wrapf(phase + PI * float(index), 0.0, TAU)
+static func rest_angle(index: int) -> float:
+	# The idle pose points outward (on-screen angle: left PI, right 0).
+	return PI if index == 0 else 0.0
 
 
-static func revolver_offset(phase: float, index: int) -> Vector3:
-	var angle := revolver_angle(phase, index)
-	return Vector3(cos(angle) * ORBIT_RADIUS, 0.0, sin(angle) * ORBIT_RADIUS)
+static func hover(clock: float, index: int) -> float:
+	# The subtle vertical bob (world metres), a quarter period apart.
+	return HOVER_AMPLITUDE * sin(TAU * clock / HOVER_SECONDS + PI * 0.5 * float(index))
+
+
+static func back_axis(side: Vector3) -> Vector3:
+	# The flat direction AWAY from the camera for a flat screen-right `side`
+	# axis (Formation.side_axis): UP x side (world -Z for the shipped camera).
+	return Vector3.UP.cross(side)
+
+
+static func revolver_anchor(center: Vector3, index: int, clock: float, side: Vector3) -> Vector3:
+	# The pivot (drawn centre AND fire pivot) of one revolver; see FORMATION.
+	return center + side * (revolver_side(index) * SIDE_OFFSET) + back_axis(side) * BACK_OFFSET \
+		+ Vector3.UP * (MUZZLE_HEIGHT + hover(clock, index))
+
+
+static func barrel_length(direction: Vector3, basis: Basis) -> float:
+	# The world distance along `direction` (unit) whose screen projection is
+	# BARREL_REACH under the camera basis.
+	var projected := Formation.screen_offset(direction, basis).length()
+	return BARREL_REACH / maxf(projected, MIN_BARREL_PROJECTION)
+
+
+static func muzzle_point(pivot: Vector3, aim: Vector3, basis: Basis) -> Vector3:
+	# The barrel tip for a shot from `pivot` at `aim`: on the pivot -> aim
+	# line (never past the aim), drawn exactly at the sprite's barrel tip.
+	var line := aim - pivot
+	var distance := line.length()
+	if distance < 0.000001:
+		return pivot
+	var direction := line / distance
+	return pivot + direction * minf(barrel_length(direction, basis), distance)
+
+
+static func recoil_offset(age: float) -> float:
+	# How far the drawn gun sits back along its barrel `age` s after a shot:
+	# 0 at the firing step (the drawn tip IS the shot origin), a short sine
+	# kick of at most RECOIL_DISTANCE, 0 again after RECOIL_SECONDS.
+	if age <= 0.0 or age >= RECOIL_SECONDS:
+		return 0.0
+	return RECOIL_DISTANCE * sin(PI * age / RECOIL_SECONDS)
+
+
+static func turn_toward(current: float, target: float, max_step: float) -> float:
+	# The shortest on-screen turn from `current` toward `target`, bounded.
+	# Within reach it lands EXACTLY on the target (a resting angle never drifts).
+	var delta := wrapf(target - current, -PI, PI)
+	if absf(delta) <= max_step:
+		return target
+	return wrapf(current + signf(delta) * max_step, -PI, PI)
 
 
 static func search_radii(rank: int) -> PackedFloat32Array:
@@ -257,7 +355,8 @@ static func reaches(muzzle: Vector3, aim: Vector3, body_radius: float, rank: int
 static func rank_effect(rank: int) -> Dictionary:
 	# Plain numbers of one run rank (presentation, tests).
 	var clamped := clamp_rank(rank)
-	return {"rank": clamped, "revolvers": revolver_count(clamped), "radius": ORBIT_RADIUS, "range": shot_range(clamped),
+	return {"rank": clamped, "revolvers": revolver_count(clamped), "side": SIDE_OFFSET, "back": BACK_OFFSET, "height": MUZZLE_HEIGHT,
+		"range": shot_range(clamped),
 		"interval": interval(clamped), "shots": shots_per_tick(clamped), "damage": damage(clamped),
 		"damage_per_tick": damage_per_tick(clamped), "speed": PROJECTILE_SPEED, "lifetime": lifetime(clamped),
 		"flight": flight_distance(clamped)}

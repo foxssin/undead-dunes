@@ -37,16 +37,16 @@ const NONE := &""
 const PASSIVES := [
 	{"id": WARDEN_BLADES, "origin_character": &"desert_reaper", "origin_suffix": "passive.warden_blades",
 		"upgrade_id": &"warden_blades", "name": "Warden Blades",
-		"description": "Two spectral blades circle you and cut enemies they touch. Works for every character once equipped; level-ups can improve it.",
+		"description": "Two spectral blades circle you on a wide outer ring and cut enemies they touch. Works for every character once equipped; level-ups can improve it.",
 		"icon": &"warden_blades"},
 	{"id": SENTINEL_REVOLVERS, "origin_character": &"gunslinger", "origin_suffix": "passive.sentinel_revolvers",
 		"upgrade_id": &"sentinel_revolvers", "name": "Sentinel Revolvers",
-		"description": "Two spectral revolvers orbit you and take turns shooting the nearest visible enemy. Works for every character once equipped; level-ups can improve it.",
+		"description": "Two spectral revolvers float at your shoulders, aim on their own and take turns shooting the nearest visible enemy. Works for every character once equipped; level-ups can improve it.",
 		"icon": &"sentinel_revolvers"},
 	# Appended (catalog order = loadout cycle order).
 	{"id": SCRAP_GUARDIANS, "origin_character": &"scattergunner", "origin_suffix": "passive.scrap_guardians",
 		"upgrade_id": &"scrap_guardians", "name": "Scrap Guardians",
-		"description": "Two scrap shields circle you and block an enemy projectile when charged; they recharge over time and deal no damage. Works for every character once equipped; level-ups can improve it.",
+		"description": "Two scrap shields circle close around you and block an enemy projectile when charged; they recharge over time and deal no damage. Works for every character once equipped; level-ups can improve it.",
 		"icon": &"scrap_guardians"},
 ]
 

@@ -13,8 +13,9 @@ extends RefCounted
 #   2. the orbit phase advances; every shield's PREVIOUS centre is kept and
 #      its CURRENT centre is the player position + the orbit offset at hit
 #      height. These are the drawn positions AND the swept hit geometry. The
-#      first step after travel / a shield-count change sets previous =
-#      current (no sweep across a teleport);
+#      first step after travel / a shield-count change / a player jump
+#      beyond PassiveFormation.TELEPORT_DISTANCE sets previous = current (no
+#      sweep across a teleport);
 #   3. the shared charge pool recharges with ACTIVE time only, one charge
 #      per interval, one after the other;
 #   4. the view gets the same centres (bright while a charge is ready,
@@ -50,6 +51,7 @@ extends RefCounted
 
 const Rules := preload("res://scripts/passives/scrap_guardians_rules.gd")
 const Kernel := preload("res://scripts/combat/projectile_kernel.gd")
+const Formation := preload("res://scripts/passives/passive_formation.gd")
 const NO_INTERCEPT := Vector2(-1.0, -1.0)
 
 var flow: RunFlow
@@ -68,6 +70,9 @@ var _previous: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
 var _current: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
 var _fresh := true
 var _geometry_ready := false
+# The player position of the latest step (teleport guard).
+var _last_center := Vector3.INF
+var teleports: int = 0
 var _claimed: Array[int] = []
 var _last_cue: float = -INF
 var _block_log: Array[Dictionary] = []
@@ -113,6 +118,11 @@ func advance(delta: float, run_rank: int) -> void:
 	_apply_rank(run_rank)
 	phase = wrapf(phase + Rules.angular_speed() * step, 0.0, TAU)
 	var center := player.global_position
+	if Formation.teleported(_last_center, center):
+		# A jump is no motion: nothing is swept across it.
+		teleports += 1
+		_fresh = true
+	_last_center = center
 	for index in range(Rules.MAX_SHIELDS):
 		_previous[index] = _current[index]
 		_current[index] = center + Rules.shield_offset(phase, index, shield_total)
@@ -263,6 +273,7 @@ func reset_transient() -> void:
 	# (nothing is refilled).
 	transient_resets += 1
 	_fresh = true
+	_last_center = Vector3.INF
 	_geometry_ready = false
 	if view != null and is_instance_valid(view):
 		view.call("clear")
@@ -286,4 +297,4 @@ func snapshot() -> Dictionary:
 		"duplicate_claims": duplicate_claims, "invalid_claims": invalid_claims, "recharges": recharges,
 		"intercept_queries": intercept_queries, "intercept_candidates": intercept_candidates,
 		"rank_changes": rank_changes, "cue_requests": cue_requests, "transient_resets": transient_resets,
-		"closes": closes, "max_charges": max_charges, "block_log": _block_log.size()}
+		"closes": closes, "max_charges": max_charges, "block_log": _block_log.size(), "teleports": teleports}

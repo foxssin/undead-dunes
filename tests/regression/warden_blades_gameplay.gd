@@ -17,7 +17,7 @@ extends SceneTree
 #               same damage for all three characters (a maxed Weapon Damage
 #               tree changes nothing), small knockback through the enemy
 #   walls       a wall between the player and the enemy blocks every cut
-#   ranks       rank I reaches 1.7 m, rank II has three blades at exactly 100/3,
+#   ranks       rank I reaches 3.4 m, rank II has three blades at exactly 100/3,
 #               rank III pulses after 12 confirmed hits, at most 8 targets,
 #               at least 4 s apart, charge capped at 12, no damage
 #   lifecycle   pause and a level-up choice freeze the blades without
@@ -406,9 +406,12 @@ func _test_ranks() -> void:
 		return
 	var warden := warden_of(arena)
 	# Contact reach = orbit + blade half width (0.32) + the enemy's body radius.
-	# For the Tank: base 1.4 + 0.32 + r, rank I 1.7 + 0.32 + r. Its centre sits
-	# between both reaches, so only rank I can cut it (geometry unchanged).
-	var far := spawn(arena, TANK, Vector3(2.55, 0.0, 0.0), 1000.0)
+	# For the Tank: base 3.1 + 0.32 + r, rank I 3.4 + 0.32 + r. Its centre sits
+	# between both reaches, so only rank I can cut it.
+	# CHANGED CONTRACT (passive formation): the outer ring moved out by 1.7 m
+	# (1.4 / 1.7 -> 3.1 / 3.4), so the fixture Tank moved out by the same 1.7 m
+	# (2.55 -> 4.25); the margins to both reaches are unchanged.
+	var far := spawn(arena, TANK, Vector3(4.25, 0.0, 0.0), 1000.0)
 	var far_radius := float(far.call("get_body_radius"))
 	var far_distance := Vector2(far.global_position.x - arena.player.global_position.x,
 		far.global_position.z - arena.player.global_position.z).length()
@@ -416,10 +419,10 @@ func _test_ranks() -> void:
 		and far_distance < Rules.RANK_ONE_RADIUS + Rules.BLADE_RADIUS + far_radius,
 		"the fixture Tank (r %.2f) at %.2f m lies between the base and the rank I reach" % [far_radius, far_distance])
 	await physics(steps(2.6))
-	check(is_equal_approx(health_lost(far), 0.0), "base form: the Tank beyond the 1.4 m orbit's reach is never cut")
+	check(is_equal_approx(health_lost(far), 0.0), "base form: the Tank beyond the 3.1 m orbit's reach is never cut")
 	check(rank_up(arena, 1) and int(arena.passives.passive_rank(Rules.ID)) == 1, "rank I chosen (one build slot)")
 	await physics(steps(2.6))
-	check(health_lost(far) > 0.0, "rank I: the 1.7 m orbit reaches it")
+	check(health_lost(far) > 0.0, "rank I: the 3.4 m orbit reaches it")
 	check(rank_up(arena, 1), "rank II chosen")
 	await physics(4)
 	check(int((arena.passives.warden_view as Node).shown_blades) == 3, "rank II: three visible blades")

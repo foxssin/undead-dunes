@@ -3953,8 +3953,8 @@ msgstr "Fresh inspiration: +1 level"
 msgid "Warden Blades"
 msgstr "Warden Blades"
 
-msgid "Two spectral blades circle you and cut enemies they touch. Works for every character once equipped; level-ups can improve it."
-msgstr "Two spectral blades circle you and cut enemies they touch. Works for every character once equipped; level-ups can improve it."
+msgid "Two spectral blades circle you on a wide outer ring and cut enemies they touch. Works for every character once equipped; level-ups can improve it."
+msgstr "Two spectral blades circle you on a wide outer ring and cut enemies they touch. Works for every character once equipped; level-ups can improve it."
 
 msgid "More passive equipment slots for every character. The first slot is free; a passive is equipped in the Loadout and never twice by the same character."
 msgstr "More passive equipment slots for every character. The first slot is free; a passive is equipped in the Loadout and never twice by the same character."
@@ -4176,8 +4176,8 @@ msgstr "Passives: {passives}"
 msgid "Sentinel Revolvers"
 msgstr "Sentinel Revolvers"
 
-msgid "Two spectral revolvers orbit you and take turns shooting the nearest visible enemy. Works for every character once equipped; level-ups can improve it."
-msgstr "Two spectral revolvers orbit you and take turns shooting the nearest visible enemy. Works for every character once equipped; level-ups can improve it."
+msgid "Two spectral revolvers float at your shoulders, aim on their own and take turns shooting the nearest visible enemy. Works for every character once equipped; level-ups can improve it."
+msgstr "Two spectral revolvers float at your shoulders, aim on their own and take turns shooting the nearest visible enemy. Works for every character once equipped; level-ups can improve it."
 
 msgid "SENTINEL REVOLVERS"
 msgstr "SENTINEL REVOLVERS"
@@ -4204,14 +4204,14 @@ msgid "No homing, pierce or ricochet; walls stop the shots"
 msgstr "No homing, pierce or ricochet; walls stop the shots"
 
 msgid "Base form: {revolvers} revolvers on a {radius} m orbit share one shot every {seconds} s at the nearest visible enemy within {range} m, {damage} damage per hit; walls block them. The same for every character; level-ups add up to {ranks} run ranks."
-msgstr "Base form: {revolvers} revolvers on a {radius} m orbit share one shot every {seconds} s at the nearest visible enemy within {range} m, {damage} damage per hit; walls block them. The same for every character; level-ups add up to {ranks} run ranks."
+msgstr "Base form: {revolvers} revolvers float {radius} m to your left and right and share one shot every {seconds} s at the nearest visible enemy within {range} m, {damage} damage per hit; walls block them. The same for every character; level-ups add up to {ranks} run ranks."
 
 #. Scrap Guardians (passive, upgrade card, Skill Tree detail).
 msgid "Scrap Guardians"
 msgstr "Scrap Guardians"
 
-msgid "Two scrap shields circle you and block an enemy projectile when charged; they recharge over time and deal no damage. Works for every character once equipped; level-ups can improve it."
-msgstr "Two scrap shields circle you and block an enemy projectile when charged; they recharge over time and deal no damage. Works for every character once equipped; level-ups can improve it."
+msgid "Two scrap shields circle close around you and block an enemy projectile when charged; they recharge over time and deal no damage. Works for every character once equipped; level-ups can improve it."
+msgstr "Two scrap shields circle close around you and block an enemy projectile when charged; they recharge over time and deal no damage. Works for every character once equipped; level-ups can improve it."
 
 msgid "SCRAP GUARDIANS"
 msgstr "SCRAP GUARDIANS"

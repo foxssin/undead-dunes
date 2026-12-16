@@ -10,7 +10,9 @@ extends RefCounted
 # ONE STEP
 #   1. the orbit phase advances; each blade's VISIBLE position this step is
 #      the end of its swept segment from last step's position (player motion
-#      included), so a fast blade or player never tunnels through a body
+#      included), so a fast blade or player never tunnels through a body;
+#      a player jump beyond PassiveFormation.TELEPORT_DISTANCE restarts the
+#      sweep at the new place (nothing is cut along the jump)
 #   2. the shared hit ledger drops expired / invalid entries
 #   3. ONE bounded cylinder query around the player (WardenRules
 #      CANDIDATE_BUDGET results) collects candidates for ALL blades; when the
@@ -20,7 +22,9 @@ extends RefCounted
 #      the same broadphase subset forever
 #   4. a candidate touches a blade when its flat distance to that blade's
 #      swept segment is within BLADE_RADIUS + its body radius; candidates in
-#      the shared 0.6 s lockout are skipped
+#      the shared 0.6 s lockout are skipped; the cut spark is drawn ON the
+#      touching blade's swept segment (the point nearest the body), so the
+#      shown hit is where the drawn blade is
 #   5. contacts are ordered fairly (WardenRules.fair_before) and at most
 #      HIT_BUDGET are cut; each needs a clear WORLD line from the player (no
 #      cut through walls); the lockout is recorded for every cut attempt
@@ -29,7 +33,7 @@ extends RefCounted
 #      nonzero cut on a survivor offers the small knockback (never replacing a
 #      stronger running knockback) and, at rank III, charges the pulse
 #   7. rank III: with 12 charges and the 4 s cooldown over, ONE pulse pushes
-#      at most 8 enemies inside the 1.7 m orbit (nearest first, a clear world
+#      at most 8 enemies inside the rank I orbit (nearest first, a clear world
 #      line each); charge 0 afterwards. No damage, no self-proc.
 # Damage never reads weapon stats, crits, bleed or Ultimates (parity).
 # Kills go through the Arena's ONE kill pipeline (enemy `defeated`).
@@ -39,6 +43,7 @@ extends RefCounted
 const Rules := preload("res://scripts/passives/warden_blades_rules.gd")
 const DamageSource := preload("res://scripts/combat/damage_source.gd")
 const EffectQueries := preload("res://scripts/combat/effect_queries.gd")
+const Formation := preload("res://scripts/passives/passive_formation.gd")
 const NEVER := -1.0e9
 
 var flow: RunFlow
@@ -86,6 +91,9 @@ var page_cycles: int = 0
 var page_cycles_capped: int = 0
 var max_excluded: int = 0
 var pages_pruned: int = 0
+var teleports: int = 0
+# The latest cut sparks: {"spot", "blade"} (tests: the spark lies on a blade).
+var _cut_log: Array[Dictionary] = []
 
 
 func setup(run_flow: RunFlow, actor: Node3D, sfx_sink: Callable, presentation: Node3D) -> void:
@@ -111,6 +119,10 @@ func blade_positions() -> Array[Vector3]:
 	return _previous.duplicate()
 
 
+func cut_log() -> Array[Dictionary]:
+	return _cut_log.duplicate(true)
+
+
 func advance(delta: float, run_rank: int, space: PhysicsDirectSpaceState3D) -> void:
 	var step := clampf(delta, 0.0, Rules.MAX_STEP)
 	if step <= 0.0 or player == null or not is_instance_valid(player) or not player.is_inside_tree():
@@ -126,6 +138,10 @@ func advance(delta: float, run_rank: int, space: PhysicsDirectSpaceState3D) -> v
 	# its own orbit at the old phase, never with a jump across the circle).
 	var starts: Array[Vector3] = []
 	var layout_changed := new_rank != rank or _previous.size() != count
+	if Formation.teleported(_previous_center, center):
+		# A jump is no motion: nothing between the two places is cut.
+		teleports += 1
+		layout_changed = true
 	for index in range(count):
 		if not layout_changed and index < _previous.size():
 			starts.append(_previous[index])
@@ -193,12 +209,15 @@ func _cut(space: PhysicsDirectSpaceState3D, center: Vector3, starts: Array[Vecto
 			continue
 		var body := float(enemy.call("get_body_radius")) if enemy.has_method("get_body_radius") else 0.4
 		var best := INF
+		var blade := -1
 		for index in range(ends.size()):
 			var distance := EffectQueries.flat_distance_to_segment(enemy.global_position, starts[index], ends[index])
-			if distance <= Rules.BLADE_RADIUS + body:
-				best = minf(best, distance)
+			if distance <= Rules.BLADE_RADIUS + body and distance < best:
+				best = distance
+				blade = index
 		if best < INF:
-			contacts.append({"enemy": enemy, "key": key, "last": last, "distance": best})
+			contacts.append({"enemy": enemy, "key": key, "last": last, "distance": best, "blade": blade,
+				"spot": _segment_point(enemy.global_position, starts[blade], ends[blade])})
 	contacts.sort_custom(Rules.fair_before)
 	var amount := Rules.damage(rank)
 	var eye := center + Vector3.UP * Rules.EYE_HEIGHT
@@ -218,7 +237,9 @@ func _cut(space: PhysicsDirectSpaceState3D, center: Vector3, starts: Array[Vecto
 		var key := int(contact["key"])
 		_ledger[key] = clock
 		var before := float(enemy.get("health")) if "health" in enemy else NAN
-		var spot := enemy.global_position + Vector3.UP * Rules.BLADE_HEIGHT
+		# The spark sits on the touching blade (its swept segment), not on the
+		# body: what is shown cutting is the drawn blade.
+		var spot: Vector3 = contact["spot"]
 		var killed := bool(enemy.call("take_attributed_hit", amount, DamageSource.PASSIVE))
 		var after := float(enemy.get("health")) if is_instance_valid(enemy) and "health" in enemy else NAN
 		var accepted := killed or (is_finite(before) and is_finite(after) and after < before)
@@ -233,6 +254,9 @@ func _cut(space: PhysicsDirectSpaceState3D, center: Vector3, starts: Array[Vecto
 				charge = mini(charge + 1, Rules.PULSE_HITS)
 			if view != null and is_instance_valid(view):
 				view.call("flash", spot)
+			_cut_log.append({"spot": spot, "blade": int(contact["blade"]), "end": ends[int(contact["blade"])]})
+			if _cut_log.size() > Rules.HIT_BUDGET:
+				_cut_log.remove_at(0)
 			if not killed and is_instance_valid(enemy):
 				_knock(enemy, center, Rules.KNOCKBACK)
 		if not is_live():
@@ -240,6 +264,17 @@ func _cut(space: PhysicsDirectSpaceState3D, center: Vector3, starts: Array[Vecto
 	max_hits_in_step = maxi(max_hits_in_step, hits)
 	max_ledger = maxi(max_ledger, _ledger.size())
 	return hits
+
+
+static func _segment_point(point: Vector3, from: Vector3, to: Vector3) -> Vector3:
+	# The point of the swept blade segment nearest `point` (flat), at the
+	# blade's own height.
+	var flat := Vector2(to.x - from.x, to.z - from.z)
+	var length_squared := flat.length_squared()
+	if length_squared < 1.0e-10:
+		return to
+	var t := clampf(Vector2(point.x - from.x, point.z - from.z).dot(flat) / length_squared, 0.0, 1.0)
+	return from.lerp(to, t)
 
 
 func _advance_pages(candidates: Array[Node3D]) -> void:
@@ -366,4 +401,4 @@ func snapshot() -> Dictionary:
 		"transient_resets": transient_resets, "shape_queries": queries.shape_queries, "ray_queries": queries.ray_queries,
 		"full_queries": full_queries, "paged_queries": paged_queries, "page_cycles": page_cycles,
 		"page_cycles_capped": page_cycles_capped, "excluded": _page_rids.size(), "max_excluded": max_excluded,
-		"pages_pruned": pages_pruned}
+		"pages_pruned": pages_pruned, "teleports": teleports}
