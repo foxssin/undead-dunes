@@ -192,6 +192,14 @@ extends Node3D
 #       (no hunter toast) and the HUD state never reports the hunter. Its
 #       genuine kill settles the finale (finale_settled), so the Arena's
 #       generic secured-finale path reserves the ONE timed_finale chest.
+#
+# WORLD BOSS MUSIC
+#   set_regular_boss_music_cue(cue)  Arena._ready, after configure(): the
+#       starting world's MapDefinition.regular_boss_music_cue. Every spawn of
+#       the REGULAR boss (scheduled, midboss, finale substitute) requests that
+#       cue instead of BossDefinition.music_cue; optional and hunter bosses
+#       never do. Empty (the Desert Dunes) keeps every earlier request. The
+#       area cue restore after the fight and shutdown() are unchanged.
 # ---------------------------------------------------------------------------
 
 signal boss_spawned(boss: Node3D)
@@ -311,6 +319,8 @@ var _camera: Camera3D
 var _spawn_director: Node
 var _hazards: Node
 var _map_music_cue: StringName = &""
+# WORLD BOSS MUSIC (see set_regular_boss_music_cue); empty = definition cue.
+var regular_boss_music_cue: StringName = &""
 # Empty rect = unbounded (see AREAS).
 var placement_bounds: Rect2 = Rect2()
 # Solid scenery footprints inside placement_bounds (see set_area_context).
@@ -830,8 +840,23 @@ func _finish_warning(delta: float = 0.0) -> void:
 		hunter_last_emerge_distance = Vector2(point.x - _player.global_position.x,
 			point.z - _player.global_position.z).length() if is_instance_valid(_player) else 0.0
 		_set_hunter_status(HunterStatus.ACTIVE)
-	_request_music(definition.music_cue)
+	_request_music(event_music_cue(definition))
 	boss_spawned.emit(enemy)
+
+
+func set_regular_boss_music_cue(cue: StringName) -> void:
+	# WORLD BOSS MUSIC: the starting world's MapDefinition.regular_boss_music_cue,
+	# set once by the Arena after configure(). Empty keeps the definition's cue.
+	regular_boss_music_cue = cue
+
+
+func event_music_cue(definition: BossDefinition) -> StringName:
+	# The cue a spawned boss requests. Only the regular boss (scheduled events,
+	# planned midbosses, the REGULAR FINALE substitute) takes the world cue; the
+	# optional and hunter bosses always keep their own.
+	if definition == boss and regular_boss_music_cue != &"":
+		return regular_boss_music_cue
+	return definition.music_cue if definition != null else &""
 
 
 func _configure_spawned_boss(spawned_boss: Node3D, definition: BossDefinition, stage: int, regular_endless: bool) -> void:

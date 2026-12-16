@@ -8,6 +8,8 @@ Design: [`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md#necropolis). Reimport f
 |---|---|---|
 | `tests/regression/necropolis_layout.gd` | `--headless --path . --audio-driver Dummy --script res://tests/regression/necropolis_layout.gd` | `NECROPOLIS LAYOUT checks=N failures=M sections=11/11`: contract 6, floor 5, walls 7, props 12, loops 9, physics 7, lighting 5, refusals 6, variation 8, controller 8, bounds 7 |
 | `tests/regression/necropolis_run.gd` | `--headless --path . --audio-driver Dummy --script res://tests/regression/necropolis_run.gd` | `NECROPOLIS RUN checks=N failures=M sections=11/11`: entry 9, world 14, physics 4, spawns 4, combat 2, boss 5, timed 5, survival15 18, retry 6, restart 6, desert 11 (+1 teardown SHA-256 check) |
+| `tests/regression/necropolis_music_pcm.gd` | `--headless --path . --audio-driver Dummy --script res://tests/regression/necropolis_music_pcm.gd` | `NECROPOLIS MUSIC PCM checks=N failures=M sections=6/6`: catalog 5, lengths 7, score 8, pcm 12, seam 6, stream 4 (no gameplay scene; renders `necropolis` and `gravekeeper` on the main thread, folds the unrolled mix to prove the seamless loop) |
+| `tests/regression/necropolis_music.gd` | `--headless --path . --audio-driver Dummy --script res://tests/regression/necropolis_music.gd` | `NECROPOLIS MUSIC checks=N failures=M sections=7/7`: world 6, pause 5, restart 3, result 4, timed 3, survival15 7, desert 6 (+1 teardown SHA-256 check); real arenas: world loop, Gravekeeper on every regular boss emergence, restore on the next PLAYING frame, no restore behind a result, Desert/Cistern unchanged |
 | `tests/regression/necropolis_menu.gd` | `--headless --path . --audio-driver Dummy --script res://tests/regression/necropolis_menu.gd` | `NECROPOLIS MENU checks=N failures=M sections=4/4`: locked 6, unlocked 5, play 6, mode 8 (+1 teardown SHA-256 check) |
 | `tests/regression/necropolis_necromancer.gd` | `--headless --path . --audio-driver Dummy --script res://tests/regression/necropolis_necromancer.gd` | `NECROPOLIS NECROMANCER checks=N failures=M sections=7/7`: data 20, gating 10, raise 24, caps 12, cancel 14, rewards 19, reset 10 (+1 teardown SHA-256 check) |
 | `tests/regression/necropolis_demi_reaper.gd` | `--headless --path . --audio-driver Dummy --script res://tests/regression/necropolis_demi_reaper.gd` | `NECROPOLIS DEMI REAPER checks=N failures=M sections=5/5`: data 20, gating 17, pressure 6, rewards 8, reset 7 (+1 teardown SHA-256 check) |
@@ -2705,7 +2707,7 @@ RESULT (`Arena._show_result`), on the Music bus; it no longer fires the
 `tests/audio/victory_music.gd` (headless, no gameplay scene; audio and profile
 files compared by SHA-256) checks the PCM natively in seven sections, each
 with a minimum check count (`SECTION INCOMPLETE` fails visibly): `catalog`
-(appended last, older prefetch order unchanged), `lengths` (exact frames,
+(appended after the older cues, only the Necropolis cues follow, older prefetch order unchanged), `lengths` (exact frames,
 whole bars, 5-8 s intro / 24-32 s loop, older cues unchanged), `pcm`
 (finite, peak exactly 0.5, no 16-bit clipping, no DC, no dropout, the loop
 quieter than the fanfare, one shared gain), `seam` (only the shared

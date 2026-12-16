@@ -563,8 +563,8 @@ func _test_controller() -> void:
 	var oasis: bool = controller.call("is_oasis_allowed")
 	var served: MapDefinition = controller.call("get_map")
 	var cue: StringName = controller.call("get_music_cue")
-	check(not oasis and served != null and served.id == &"necropolis" and cue == &"cistern_depths",
-		"no oasis; the Necropolis map and its reused music cue")
+	check(not oasis and served != null and served.id == &"necropolis" and cue == &"necropolis",
+		"no oasis; the Necropolis map and its own world music cue")
 	var zones: Array = controller.call("get_blocked_zones")
 	check(zones.size() == 48, "blocked zones = the 48 solid footprints")
 	var safe: Vector3 = controller.call("find_safe_point_near", Vector3(-15, 0, 0), 3.0)

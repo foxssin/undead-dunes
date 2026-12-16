@@ -737,6 +737,8 @@ func _ready() -> void:
 	var map_cue: StringName = areas.get_music_cue()
 	bosses.configure(player, camera, director, hazards, map_cue, is_survival,
 		maxf(0.1, survival_duration), boss_seed)
+	# WORLD BOSS MUSIC: the regular boss of this world may carry its own theme.
+	bosses.set_regular_boss_music_cue(map.regular_boss_music_cue if map != null else &"")
 	# The optional summon is reached only through an Insight station.
 	bosses.apply_mode_policy(mode_policy.scheduled_boss_events, mode_policy.optional_events and world_insight,
 		mode_policy.finale_lead_seconds)

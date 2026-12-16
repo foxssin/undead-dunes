@@ -373,6 +373,8 @@ func private_audio(script: GDScript, node_name: String) -> Node:
 	for cue: StringName in OLDER_CUES:
 		skip[cue] = true
 	skip[VICTORY_CUE] = true
+	skip[&"necropolis"] = true
+	skip[&"gravekeeper"] = true
 	instance.set("_music_failed", skip)
 	root.add_child(instance)
 	# Its _ready() re-applied the SAVED bus levels; restore the live ones.
@@ -404,7 +406,10 @@ func _test_constants() -> void:
 	check(ga.has_method("get_music_generation") and ga.has_method("stop_music_if_current"), "GameAudio exposes the ownership token API")
 	var bank_constants: Dictionary = (load(SOUND_BANK_SCRIPT) as Script).get_script_constant_map()
 	var cues: Array = bank_constants.get("MUSIC_CUES", [])
-	check(not cues.is_empty() and cues[cues.size() - 1] == VICTORY_CUE, "the cue is appended last to MUSIC_CUES")
+	# Only the later Necropolis cues may follow the victory cue.
+	check(cues.size() == OLDER_CUES.size() + 3 and cues[OLDER_CUES.size()] == VICTORY_CUE
+		and cues.slice(OLDER_CUES.size() + 1) == [&"necropolis", &"gravekeeper"],
+		"the cue follows the older cues in MUSIC_CUES, only the Necropolis cues after it")
 	var music_index := AudioServer.get_bus_index(&"Music")
 	check(music_index >= 0 and String(AudioServer.get_bus_send(music_index)) == "Master", "the Music bus exists and sends to Master")
 	check(music_player() != null and music_player().bus == &"Music", "the single music player is on the Music bus")

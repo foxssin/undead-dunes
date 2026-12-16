@@ -17,7 +17,7 @@ extends SceneTree
 #               encounter in its area (Caravan, Runner ring, Cistern trial),
 #               no hunter or finale slot in Endless, the Necropolis spawn mix
 #               (no sand burrowers) and
-#               the reused cistern_depths cue
+#               the necropolis world cue with the gravekeeper boss cue
 #   physics     the player body: floor under the start, an island and a wall
 #               stop its motion, the central lane lets it through
 #   spawns      bounded arrivals stay inside the walls and off every solid
@@ -339,7 +339,8 @@ func _test_world() -> void:
 			ids[enemy.id] = true
 	check(director_map.id == &"necropolis" and ids.has(&"walker") and ids.has(&"runner") and ids.has(&"tank")
 		and not ids.has(&"burrowing_scorpion"), "the Necropolis spawn mix of existing enemies (no sand burrowers)")
-	check(ga.get_current_music_cue() == &"cistern_depths", "the reused cistern_depths music cue")
+	check(ga.get_current_music_cue() == &"necropolis" and arena.bosses.regular_boss_music_cue == &"gravekeeper",
+		"the Necropolis world cue plays and the regular boss carries the Gravekeeper cue")
 	check((arena.director.area_blocked as Array).size() == 48 and (arena.bosses.placement_blocked as Array).size() == 48,
 		"spawns and boss points know the 48 solid footprints")
 	arena.advance_frame(0.1)

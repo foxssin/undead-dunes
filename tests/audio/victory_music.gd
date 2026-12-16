@@ -7,7 +7,8 @@ extends SceneTree
 # only autoload used (GameAudio) is fetched from /root at runtime, and the
 # production audio scripts are loaded at runtime (never named statically).
 #
-#   catalog   appended LAST to MUSIC_CUES, older prefetch order unchanged
+#   catalog   appended after the older cues (only the later Necropolis cues
+#             follow), older prefetch order unchanged
 #   lengths   exact intro/loop/total sample frames (whole bars on the
 #             3300-sample step grid), durations inside the 5-8 s / 24-32 s
 #             targets, older cues' frame counts and loop begins unchanged
@@ -43,12 +44,14 @@ const LOOP_FRAMES := 12 * 16 * 3300
 const TOTAL_FRAMES := 15 * 16 * 3300
 const PEAK := 0.5
 const OLDER_CUES := [&"title", &"desert_combat", &"boss_battle", &"game_over", &"cistern_depths", &"thirsting_saint"]
+const LATER_CUES := [&"necropolis", &"gravekeeper"]
 const OLDER_FRAMES := {
 	&"title": 352800, &"desert_combat": 1270080, &"boss_battle": 846720,
 	&"game_over": 470400, &"cistern_depths": 752640, &"thirsting_saint": 645120,
 }
 const PERSISTED := ["user://audio_settings.cfg", "user://profiles/local/profile.json"]
-# Bounded wait for GameAudio's background prefetch (the victory cue is LAST).
+# Bounded wait for GameAudio's background prefetch (the victory cue renders
+# after every older cue).
 const READY_WALL_MSEC := 240000
 # Section -> minimum checks (see the header).
 const SECTION_MINIMUMS := {
@@ -87,7 +90,10 @@ func run() -> void:
 
 	begin("catalog")
 	var cues: Array = constants.get("MUSIC_CUES", [])
-	check(cues.size() == OLDER_CUES.size() + 1 and cues[cues.size() - 1] == CUE, "the victory cue is appended LAST")
+	# The Necropolis cues were appended after it later; the victory cue keeps
+	# its slot directly after the older cues, and exactly those follow it.
+	check(cues.size() == OLDER_CUES.size() + 1 + LATER_CUES.size() and cues[OLDER_CUES.size()] == CUE
+		and cues.slice(OLDER_CUES.size() + 1) == LATER_CUES, "the victory cue follows the older cues, only later cues after it")
 	var prefix_ok := true
 	for index in range(OLDER_CUES.size()):
 		if index >= cues.size() or cues[index] != OLDER_CUES[index]:

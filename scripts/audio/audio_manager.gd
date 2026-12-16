@@ -58,10 +58,13 @@ extends Node
 # SoundBank.MUSIC_CUES so no older cue's prefetch position moves). It is
 # requested by the same BossDirector at the optional boss's spawn and the
 # area cue is restored after its death; there is no second audio owner.
+# The Necropolis world loop (&"necropolis", 64.0 s, ~2.8 MB) and its regular
+# boss loop (&"gravekeeper", 39.2 s, ~1.7 MB) are appended after the victory
+# theme and use this same path; the BossDirector picks the world boss cue.
 #
 # VICTORY RESULTS MUSIC
-# The victory theme (&"victory_results", "Dawn Over the Dunes", appended LAST
-# to SoundBank.MUSIC_CUES, ~1.58 MB) is one stream: a 7.18 s intro played
+# The victory theme (&"victory_results", "Dawn Over the Dunes", appended after
+# the older cues of SoundBank.MUSIC_CUES, ~1.58 MB) is one stream: a 7.18 s intro played
 # once, then a 28.73 s loop (Synth.make_stream with loop_begin = intro end).
 # The Arena requests it ONCE per run with play_music() at its accepted
 # victory RESULT, remembers get_music_generation() as its token, and on

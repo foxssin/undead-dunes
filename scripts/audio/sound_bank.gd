@@ -2393,8 +2393,26 @@ const BOSS_SECTIONS := [
 # The victory results theme (&"victory_results", see VICTORY RESULTS THEME
 # below) is APPENDED after it for the same reason: no older cue moves, and a
 # genuine victory result arrives at the earliest after the 5:00 finale.
+# The Necropolis world loop and the Gravekeeper boss loop (NECROPOLIS THEMES
+# below) are APPENDED after the victory theme, so no older cue moves either.
 const MUSIC_CUES := [&"title", COMBAT_CUE, BOSS_CUE, GAME_OVER_CUE, &"cistern_depths", &"thirsting_saint",
-	&"victory_results"]
+	&"victory_results", &"necropolis", &"gravekeeper"]
+
+# ---------------------------------------------------------------------------
+# NECROPOLIS THEMES (original scores in scripts/audio/necropolis_scores.gd)
+# &"necropolis" is the world loop (24 bars, 3675-sample steps, 64.0 s,
+# ~2.8 MB cached); &"gravekeeper" is the world's regular boss loop (the same
+# 24-bar form at 2250-sample steps, 39.18 s, ~1.7 MB). Both are whole-step
+# loops rendered with wrap-around through mix_layers(), so the seam is an
+# ordinary sample step. The boss loop sits a little hotter than the walk.
+# The Necropolis map selects them through MapDefinition.music_cue and
+# MapDefinition.regular_boss_music_cue; no other world references them.
+# ---------------------------------------------------------------------------
+const NecropolisScores := preload("res://scripts/audio/necropolis_scores.gd")
+const NECROPOLIS_CUE := &"necropolis"
+const GRAVEKEEPER_CUE := &"gravekeeper"
+const NECROPOLIS_PEAK := 0.48
+const GRAVEKEEPER_PEAK := 0.54
 
 # ---------------------------------------------------------------------------
 # CISTERN THEME "Cistern Depths" (original composition)
@@ -2720,6 +2738,10 @@ static func render_music(cue: StringName) -> PackedFloat32Array:
 		return Synth.normalize(saint, SAINT_PEAK)
 	if cue == VICTORY_CUE:
 		return render_victory()
+	if cue == NECROPOLIS_CUE or cue == GRAVEKEEPER_CUE:
+		var keeper := cue == GRAVEKEEPER_CUE
+		var scored := mix_layers(NecropolisScores.layers(keeper), get_music_loop_frames(cue), true)
+		return Synth.normalize(scored, GRAVEKEEPER_PEAK if keeper else NECROPOLIS_PEAK)
 	return PackedFloat32Array()
 
 
@@ -2758,6 +2780,8 @@ static func get_music_loop_frames(cue: StringName) -> int:
 		return SAINT_BARS * 16 * SAINT_STEP_FRAMES
 	if cue == VICTORY_CUE:
 		return VICTORY_LOOP_FRAMES
+	if cue == NECROPOLIS_CUE or cue == GRAVEKEEPER_CUE:
+		return NecropolisScores.loop_frames(cue == GRAVEKEEPER_CUE)
 	return 0
 
 

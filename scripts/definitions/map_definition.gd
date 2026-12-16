@@ -65,6 +65,11 @@ extends Resource
 # apart from sound effects (the title theme fades out when a run begins).
 # Desert Dunes uses &"desert_combat", the looping arena theme.
 @export var music_cue: StringName = &""
+# Music cue of this world's REGULAR boss events (scheduled bosses, Survive 15
+# Min midbosses and the REGULAR FINALE substitute), in every area of the run.
+# Empty keeps the boss definition's own cue (&"boss_battle"). Optional and
+# hunter bosses always keep their own cues. The Necropolis uses &"gravekeeper".
+@export var regular_boss_music_cue: StringName = &""
 # Optional rescue carrier body. Null preserves the surface Tank.
 @export var rescue_enemy: EnemyDefinition
 # Optional Necromancer pressure of this world: a NecromancerPlan
