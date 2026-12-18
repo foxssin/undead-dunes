@@ -229,6 +229,7 @@ var spawn_failures: int = 0
 var marker_history: Array[int] = []
 
 # Remember the last marker to avoid consecutive spawns at the same point.
+const PRESSURE := preload("res://data/run/pursuit_profile.tres")
 var last_spawn_index: int = -1
 # Marker choice, edge jitter and per-enemy behavior seeds. Separate from the
 # model's RNG so marker draws never shift the enemy sequence.
@@ -331,6 +332,7 @@ func advance(delta: float, elapsed: float) -> int:
 		# max_enemies), so a boss event can never be crowded by ordinary adds.
 		var enemy: Node3D = null
 		if _enemies.get_child_count() + reserved_slot_total() < cap:
+			pick["ordinary_arrival"] = true
 			enemy = spawn_definition(pick.get("definition", null), pick)
 		if enemy == null:
 			# No marker / no room after all: return the points to the bank.
@@ -462,7 +464,7 @@ func spawn_definition(definition: EnemyDefinition, modifiers: Dictionary = {}, a
 		position = at_position
 	else:
 		# A bounded area may find no valid point (null = skip).
-		var found: Variant = _find_spawn_position()
+		var found: Variant = _find_spawn_position(bool(modifiers.get("ordinary_arrival", false)))
 		if not (found is Vector3):
 			return null
 		position = found
@@ -664,16 +666,16 @@ func relocate_carrier() -> bool:
 	return true
 
 
-func _find_spawn_position() -> Variant:
+func _find_spawn_position(ordinary: bool = false) -> Variant:
 	# One placement decision (Vector3, or null = skip this spawn).
-	# Unbounded (the desert): exactly the original marker rule, one marker
-	# draw, so seeded desert sequences are unchanged. Bounded: see AREAS.
+	# Moving ordinary arrivals can prefer the leading screen edge. Bounded
+	# placement still checks every candidate against the original constraints.
 	if _spawn_points == null or _spawn_points.get_child_count() == 0 or not is_instance_valid(_player):
 		return null
 	if not AreaBounds.is_bounded(area_bounds):
-		return _next_marker_position()
+		return _next_marker_position(ordinary)
 	for _attempt in range(MAX_MARKER_TRIES):
-		var candidate := _next_marker_position()
+		var candidate := _next_marker_position(ordinary and _attempt == 0)
 		if is_valid_bounded_spawn(candidate):
 			return candidate
 	# Fallback: random points on a ring just beyond the minimum distance
@@ -716,8 +718,19 @@ func _is_point_off_screen(point: Vector3) -> bool:
 
 # --------------------------------------------------------------- markers --
 
-func _next_marker_position() -> Vector3:
+func _next_marker_position(ordinary: bool = false) -> Vector3:
 	var index := _choose_spawn_index()
+	# Only compare a second lane on actual ordinary arrivals. Never change
+	# positional events or rescues. No new frame scans or marker allocations.
+	if ordinary and _player is CharacterBody3D and _spawn_points.get_child_count() > 2:
+		var travel := (_player as CharacterBody3D).velocity
+		travel.y = 0.0
+		if travel.length_squared() > PRESSURE.moving_speed * PRESSURE.moving_speed and marker_rng.randf() < PRESSURE.ahead_chance:
+			var other := _choose_spawn_index()
+			var first := _spawn_points.get_child(index) as Node3D
+			var second := _spawn_points.get_child(other) as Node3D
+			if first != null and second != null and (second.global_position - first.global_position).dot(travel) > 0.0:
+				index = other
 	last_spawn_index = index
 	marker_history.append(index)
 	if marker_history.size() > MARKER_HISTORY_LIMIT:

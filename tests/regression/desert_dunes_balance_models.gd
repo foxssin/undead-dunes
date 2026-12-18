@@ -502,8 +502,8 @@ func _test_limits() -> void:
 		"no single shipped boss attack alone fills the node cap (a puddle can never evict a boss marker)")
 	check(DirectorRules.SHIPPED_MAX_LIVE_ENEMIES == 240 and director_rules().sanitized().max_live_enemies == 240, "the shared 240 actor ceiling")
 	var bosses := load("res://data/run/standard_boss_rules.tres") as BossEventRules
-	check(is_equal_approx(bosses.boss_income_scale, 0.45) and bosses.boss_live_cap == 36,
-		"relief during a boss event: income x0.45, ordinary live cap 36")
+	check(is_equal_approx(bosses.boss_income_scale, 0.35) and bosses.boss_live_cap == 36,
+		"relief during a boss event: income x0.35, ordinary live cap 36")
 	print("RELIEF boss_income=%.2f boss_live_cap=%d (timeline: vulture wave income x0.5; runner ring holds arrivals during its warning)"
 		% [bosses.boss_income_scale, bosses.boss_live_cap])
 

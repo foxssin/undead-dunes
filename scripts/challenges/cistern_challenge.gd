@@ -183,6 +183,7 @@ func _exit_tree() -> void:
 		_banner.queue_free()
 	# SIDE COORDINATION: no registration outlives the encounter.
 	flank_heading.reset()
+	_runner_index = 0
 
 
 func on_area_entered(_area: StringName) -> void:
@@ -190,6 +191,7 @@ func on_area_entered(_area: StringName) -> void:
 		# SIDE COORDINATION: the travel swap cleared every Cistern actor; the
 		# shared registry starts empty for the next visit.
 		flank_heading.reset()
+		_runner_index = 0
 		_release_pressure()
 		if phase == Phase.COMPLETE and context.current_area() == context.areas.model.home_area:
 			context.areas.model.retire_home_portal()
@@ -300,7 +302,15 @@ func _coordinate_flank_sides(delta: float) -> void:
 	flank_heading.coordinate(delta, hero.global_position)
 
 
+var _runner_index := 0
+
 func _bind_spawn_role(enemy: Node) -> void:
+	if enemy != null and enemy.has_method(&"bind_cistern_runner") and enemy.definition != null and enemy.definition.id == &"runner":
+		var role := _runner_index % 5
+		_runner_index += 1
+		if role == 1 or role == 3:
+			enemy.bind_cistern_runner(flank_heading, role - 2)
+		return
 	# The explicit Cistern spawn context (SpawnDirector "setup", before
 	# add_child). Only a Scarab with the FlankRole module accepts it.
 	if enemy != null and enemy.has_method(&"configure_cistern_role") \
@@ -522,6 +532,7 @@ func on_run_result() -> void:
 		_banner.hide()
 	# SIDE COORDINATION: a finished run keeps no registration.
 	flank_heading.reset()
+	_runner_index = 0
 
 
 func hide_objective() -> void:

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/definitions/pursuit_profile.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+ahead_chance = 0.4
+moving_speed = 2.5
+lead_seconds = 0.38
+max_lead = 3.0
+chase_speed = 6.0
+intercept_ahead = 6.5
+lane_width = 3.2
+runner_speed = 5.7
+free_radius = 3.0

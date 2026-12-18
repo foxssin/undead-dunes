@@ -710,7 +710,17 @@ func _approach_velocity(delta: float, to_player: Vector3, distance: float) -> Ve
 	if far_time >= boss.relocate_seconds:
 		_set_state(BossState.BURROW)
 		return Vector3.ZERO
-	_turn_towards(to_player, delta)
+	# Lead only in free pursuit. Every pattern keeps the actual target and
+	# its own committed warning, sweep and recovery.
+	var lead := Vector3.ZERO
+	var pressure := 0.0
+	if player is CharacterBody3D:
+		var travel := (player as CharacterBody3D).velocity
+		travel.y = 0.0
+		if travel.length_squared() > PURSUIT_PROFILE.moving_speed * PURSUIT_PROFILE.moving_speed:
+			pressure = PURSUIT_PROFILE.chase_weight(distance, boss.catch_up_distance)
+			lead = (travel * PURSUIT_PROFILE.lead_seconds).limit_length(PURSUIT_PROFILE.max_lead) * pressure
+	_turn_towards(to_player + lead, delta)
 	if can_start_attack(distance):
 		var pattern := choose_pattern(distance)
 		if pattern != null:
@@ -719,6 +729,7 @@ func _approach_velocity(delta: float, to_player: Vector3, distance: float) -> Ve
 	if distance < 0.5:
 		return Vector3.ZERO
 	var speed := boss.catch_up_speed if distance > boss.catch_up_distance else boss.approach_speed
+	speed = lerpf(speed, clampf(PURSUIT_PROFILE.chase_speed, speed, BossDefinition.HARD_MAX_SPEED), pressure)
 	# Walk along the heading; slower while still turning towards the target,
 	# so circling the boss is a real (bounded) advantage.
 	var alignment := clampf(facing.dot(to_player / distance), 0.0, 1.0)

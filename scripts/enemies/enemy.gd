@@ -847,6 +847,9 @@ var march_active := false
 var march_velocity := Vector3.ZERO
 # Seed for behavior randomness (Jackal circling time/direction), so seeded
 # validation runs are reproducible. 0 = randomize.
+const PURSUIT_PROFILE := preload("res://data/run/pursuit_profile.tres")
+var _runner_heading: RefCounted
+var _runner_lane := 0
 var behavior_seed: int = 0
 
 # A private material prevents one enemy's flash recoloring the whole crowd.
@@ -914,6 +917,8 @@ func configure_spawn(health_multiplier_value: float, elite: bool, xp_reward: int
 	is_elite = elite
 	xp_reward_override = xp_reward
 	behavior_seed = seed_value
+	_runner_heading = null
+	_runner_lane = 0
 
 
 func get_xp_reward() -> int:
@@ -1618,10 +1623,25 @@ func get_hit_radius_bonus() -> float:
 	return 0.0
 
 
+func bind_cistern_runner(heading: RefCounted, lane: int) -> void:
+	if definition != null and definition.id == &"runner":
+		_runner_heading = heading
+		_runner_lane = clampi(lane, -1, 1)
+
+
 func _behavior_velocity(_delta: float, to_player: Vector3) -> Vector3:
 	# Hook: desired horizontal velocity. The shared chaser walks straight at
 	# the player (a zero vector normalizes to zero, so standing on top of the
 	# player is safe). Ordinary chase: OBELISK ZONE PURSUIT applies.
+	# Two of every five Cistern Runners intercept. Only the free chase
+	# changes. Close reach, committed lunges and collision steering stay native.
+	if _runner_heading != null and _runner_heading.still_time < 0.2 and _runner_heading.moving_updates > 0:
+		var distance := to_player.length()
+		var weight := smoothstep(PURSUIT_PROFILE.free_radius, PURSUIT_PROFILE.free_radius + 5.0, distance)
+		var heading: Vector3 = _runner_heading.heading
+		var point := PURSUIT_PROFILE.intercept(to_player, heading, _runner_lane, weight)
+		var speed := lerpf(movement_speed, minf(MAX_PURSUIT_SPEED, PURSUIT_PROFILE.runner_speed), weight)
+		return point.normalized() * speed * pursuit_factor()
 	return to_player.normalized() * pursuit_speed()
 
 

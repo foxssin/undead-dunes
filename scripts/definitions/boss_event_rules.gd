@@ -48,7 +48,7 @@ extends Resource
 @export var survival_retry_seconds: float = 5.0
 
 @export_group("Pressure during an event")
-@export var boss_income_scale: float = 0.45
+@export var boss_income_scale: float = 0.35
 @export var boss_live_cap: int = 36
 @export var rescue_reserved_slots: int = 1
 
@@ -84,7 +84,7 @@ func sanitized() -> BossEventRules:
 	copy.min_gap_seconds = _finite_clamp(min_gap_seconds, 0.0, copy.interval_seconds, 60.0)
 	copy.survival_lead_seconds = _finite_clamp(survival_lead_seconds, 0.0, 3600.0, 60.0)
 	copy.survival_retry_seconds = _finite_clamp(survival_retry_seconds, 1.0, 120.0, 5.0)
-	copy.boss_income_scale = _finite_clamp(boss_income_scale, 0.0, 1.0, 0.45)
+	copy.boss_income_scale = _finite_clamp(boss_income_scale, 0.0, 1.0, 0.35)
 	# The event cap only ever LOWERS the ordinary cap (SpawnDirector
 	# get_ordinary_cap uses min(max_enemies - reserved, cap)); bound it by the
 	# shipped cap so no data file names a value above it.
