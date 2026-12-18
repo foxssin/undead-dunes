@@ -22,7 +22,7 @@ static func half_height() -> float:
 func _ready() -> void:
 	billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	pixel_size = PIXEL_SIZE
-	texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var viewport := SubViewport.new()
 	viewport.name = "PromptViewport"

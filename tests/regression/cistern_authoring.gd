@@ -13,7 +13,7 @@ extends SceneTree
 #   texture    the stored floor texture is the 32 x 32 stone tile texel for
 #              texel (independent regeneration), no mipmaps, not
 #              VRAM-compressed; the floor material keeps UV (24, 18, 1),
-#              nearest-with-mipmaps filtering and roughness 0.9
+#              nearest filtering and roughness 0.9
 #   fidelity   default physical and cosmetic layout: floor collider
 #              104 x 0.4 x 80, walls 2 m thick / 4 m collision, inner faces
 #              +-48 / +-36, visible heights 4 / 0.6 / 2.4, columns (12 m
@@ -484,7 +484,7 @@ func _test_texture() -> void:
 	var material := load(FLOOR_MATERIAL) as StandardMaterial3D
 	check(material != null and material.albedo_texture == texture, "the floor material references the stored texture")
 	check(material.uv1_scale == Vector3(24.0, 18.0, 1.0), "the floor UV scale is (24, 18, 1): one tile per 4 m")
-	check(material.texture_filter == BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS, "nearest-with-mipmaps filtering")
+	check(material.texture_filter == BaseMaterial3D.TEXTURE_FILTER_NEAREST, "nearest filtering")
 	check(is_equal_approx(material.roughness, 0.9), "floor roughness 0.9")
 	check(material.albedo_color == Color(1, 1, 1, 1), "the floor albedo is untinted white")
 	check(material.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED, "the floor is opaque")
@@ -1221,7 +1221,7 @@ func _test_artist() -> void:
 	check(copy_floor != null and copy_floor.albedo_texture != null and copy_floor.albedo_texture.resource_path == FLOOR_TEXTURE,
 		"the floor keeps the stored texture")
 	check(copy_floor != null and copy_floor.uv1_scale == Vector3(24.0, 18.0, 1.0)
-		and copy_floor.texture_filter == BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS, "the authored UV and filter survive")
+		and copy_floor.texture_filter == BaseMaterial3D.TEXTURE_FILTER_NEAREST, "the authored UV and filter survive")
 	var copy_west := copy.get_node("Art/Columns/ColumnWest1") as Node3D
 	check(copy_west.scene_file_path == STUMP_SCENE and near(copy_west.position, Vector3(-40, 0, -26)), "the swapped prefab survives at its foot")
 	var copy_east := copy.get_node("Art/Columns/ColumnEast1") as Node3D

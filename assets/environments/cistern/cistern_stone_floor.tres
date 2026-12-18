@@ -7,4 +7,4 @@ resource_name = "CisternStoneFloor"
 albedo_texture = ExtResource("1_stone")
 roughness = 0.9
 uv1_scale = Vector3(24, 18, 1)
-texture_filter = 2
+texture_filter = 0

@@ -2,11 +2,8 @@ class_name ResonanceGlandArt
 extends RefCounted
 
 # ---------------------------------------------------------------------------
-# ResonanceGlandArt: the original, procedural pixel art of the Resonance
-# Gland world drop (no PNG, no external or paid asset). Same pattern as
-# MutationShardArt and CureArt: palette + hand-drawn silhouette -> ONE
-# nearest-filtered ImageTexture, built once per process and cached; every
-# returned texture, material and mesh is shared and immutable.
+# Authored PNGs are the display source. The original palette keys describe
+# silhouette and coverage for gameplay-independent validation only.
 #
 # THE GLAND (14 x 12 art pixels)
 #   an infected, lumpy organ: warm flesh-coral tissue with darker folds and
@@ -57,8 +54,6 @@ const HALO_SCALE := 1.6
 const HALO_CELLS := 12
 const HALO_PRIORITY := -4
 
-static var _texture: Texture2D
-static var _halo_texture: Texture2D
 static var _mesh: QuadMesh
 static var _halo_mesh: PlaneMesh
 
@@ -72,9 +67,7 @@ static func world_size() -> Vector2:
 
 
 static func texture() -> Texture2D:
-	if _texture == null:
-		_texture = _build()
-	return _texture
+	return preload("res://assets/sprites/drops/gland.png")
 
 
 static func quad_mesh() -> QuadMesh:
@@ -117,19 +110,7 @@ static func halo_mesh() -> PlaneMesh:
 
 
 static func halo_texture() -> Texture2D:
-	# Two discrete alpha bands (like PixelShadows), white; tinted by material.
-	if _halo_texture != null:
-		return _halo_texture
-	var image := Image.create(HALO_CELLS, HALO_CELLS, false, Image.FORMAT_RGBA8)
-	for y in range(HALO_CELLS):
-		for x in range(HALO_CELLS):
-			var nx := (float(x) + 0.5) / float(HALO_CELLS) * 2.0 - 1.0
-			var ny := (float(y) + 0.5) / float(HALO_CELLS) * 2.0 - 1.0
-			var distance := nx * nx + ny * ny
-			var alpha := 0.6 if distance <= 0.35 else (0.3 if distance <= 1.0 else 0.0)
-			image.set_pixel(x, y, Color(1.0, 1.0, 1.0, alpha))
-	_halo_texture = ImageTexture.create_from_image(image)
-	return _halo_texture
+	return preload("res://assets/sprites/drops/halo.png")
 
 
 static func opaque_pixels() -> int:
@@ -148,16 +129,3 @@ static func core_pixels() -> int:
 			if CORE_KEYS.has(row[index]):
 				count += 1
 	return count
-
-
-static func _build() -> Texture2D:
-	var size := pixel_dimensions()
-	var image := Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)
-	image.fill(Color(0.0, 0.0, 0.0, 0.0))
-	for y in range(SHAPE.size()):
-		var row: String = SHAPE[y]
-		for x in range(mini(size.x, row.length())):
-			var key := row[x]
-			if PALETTE.has(key):
-				image.set_pixel(x, y, PALETTE[key])
-	return ImageTexture.create_from_image(image)

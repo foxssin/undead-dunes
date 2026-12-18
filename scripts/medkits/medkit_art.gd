@@ -1,11 +1,8 @@
 extends RefCounted
 
 # ---------------------------------------------------------------------------
-# MedkitArt: the original, procedural pixel art of the physical bandage kit
-# (player-health medkits, scripts/medkits/medkit_drop_controller.gd). No external or
-# paid asset; built the same way as CoinArt / MutationShardArt (rows of
-# palette keys -> ONE cached, nearest-filtered texture). Preloaded, never a
-# global class.
+# Authored PNGs are the display source. The original palette keys describe
+# silhouette and coverage for gameplay-independent validation only.
 #
 # LOOK: a small off-white field case with a carrying strap and a red cross,
 # grey-beige shading and a dark outline. It reads by SHAPE and COLOUR apart
@@ -39,7 +36,6 @@ const SHAPE := [
 	"ooooooooooo",
 ]
 
-static var _texture: Texture2D = null
 
 
 static func pixel_dimensions() -> Vector2i:
@@ -51,9 +47,7 @@ static func world_size() -> Vector2:
 
 
 static func texture() -> Texture2D:
-	if _texture == null:
-		_texture = _build(SHAPE)
-	return _texture
+	return preload("res://assets/sprites/drops/medkit.png")
 
 
 static func opaque_pixels() -> int:
@@ -86,16 +80,3 @@ static func is_well_formed() -> bool:
 			if row[index] != "." and not PALETTE.has(row[index]):
 				return false
 	return true
-
-
-static func _build(rows: Array) -> Texture2D:
-	var width := String(rows[0]).length()
-	var image := Image.create(width, rows.size(), false, Image.FORMAT_RGBA8)
-	image.fill(Color(0.0, 0.0, 0.0, 0.0))
-	for y in range(rows.size()):
-		var row: String = rows[y]
-		for x in range(mini(width, row.length())):
-			var key := row[x]
-			if PALETTE.has(key):
-				image.set_pixel(x, y, PALETTE[key])
-	return ImageTexture.create_from_image(image)

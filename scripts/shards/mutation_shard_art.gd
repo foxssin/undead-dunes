@@ -2,17 +2,8 @@ class_name MutationShardArt
 extends RefCounted
 
 # ---------------------------------------------------------------------------
-# MutationShardArt: the original, procedural pixel art of the Mutation Shards
-# (no external or paid asset). Four hand-drawn silhouettes, one per value
-# tier, so value reads from SHAPE and SIZE, never from colour alone:
-#   0 sliver   (< 4 XP)    a single thin crystal splinter
-#   1 shard    (4-14 XP)   a crystal with a broken side splinter
-#   2 cluster  (15-59 XP)  three infected crystals on one root
-#   3 mass     (>= 60 XP)  a fleshy mass with three crystal spikes (boss
-#                          rewards, merged crowds)
-# Palette: a dark outline, infected violet-magenta tissue/crystal with pale
-# highlights and one or two sickly yellow-green vein pixels. Deliberately
-# not the green of the Cure pickups.
+# Authored PNGs are the display source. The original palette keys describe
+# silhouette and coverage for gameplay-independent validation only.
 #
 # The images are built ONCE per process and cached (like PixelShadows'
 # textures), nearest-filtered by the materials that use them. Callers must
@@ -87,7 +78,6 @@ const SHAPES := [
 	],
 ]
 
-static var _textures: Array[Texture2D] = []
 
 
 static func tier_count() -> int:
@@ -103,11 +93,15 @@ static func world_size(tier: int) -> Vector2:
 	return Vector2(pixel_dimensions(tier)) * PIXEL_SIZE
 
 
+const DROPS: Array[Texture2D] = [
+	preload("res://assets/sprites/drops/shard_0.png"),
+	preload("res://assets/sprites/drops/shard_1.png"),
+	preload("res://assets/sprites/drops/shard_2.png"),
+	preload("res://assets/sprites/drops/shard_3.png")
+]
+
 static func texture_for(tier: int) -> Texture2D:
-	if _textures.is_empty():
-		for index in range(SHAPES.size()):
-			_textures.append(_build(SHAPES[index]))
-	return _textures[clampi(tier, 0, _textures.size() - 1)]
+	return DROPS[clampi(tier, 0, DROPS.size() - 1)]
 
 
 static func opaque_pixels(tier: int) -> int:
@@ -118,16 +112,3 @@ static func opaque_pixels(tier: int) -> int:
 			if PALETTE.has(row[index]):
 				count += 1
 	return count
-
-
-static func _build(rows: Array) -> Texture2D:
-	var width := String(rows[0]).length()
-	var image := Image.create(width, rows.size(), false, Image.FORMAT_RGBA8)
-	image.fill(Color(0.0, 0.0, 0.0, 0.0))
-	for y in range(rows.size()):
-		var row: String = rows[y]
-		for x in range(mini(width, row.length())):
-			var key := row[x]
-			if PALETTE.has(key):
-				image.set_pixel(x, y, PALETTE[key])
-	return ImageTexture.create_from_image(image)

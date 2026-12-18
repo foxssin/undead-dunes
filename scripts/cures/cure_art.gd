@@ -2,11 +2,8 @@ class_name CureArt
 extends RefCounted
 
 # ---------------------------------------------------------------------------
-# CureArt: the original, procedural pixel art of a ground Cure (no PNG, no
-# external or paid asset). Follows the MutationShardArt pattern: a palette
-# plus a hand-drawn silhouette, turned into ONE nearest-filtered ImageTexture
-# per variant, built once per process and cached. Callers must treat every
-# returned texture, material and mesh as immutable.
+# Authored PNGs are the display source. The original palette keys describe
+# silhouette and coverage for gameplay-independent validation only.
 #
 # THE ANTISERUM AMPOULE (12 x 16 art pixels)
 #   a dark outline, a sand-coloured stopper, a narrow glass neck with a bright
@@ -72,7 +69,6 @@ const SHAPE := [
 	"...oooooo...",
 ]
 
-static var _textures: Dictionary = {}
 static var _meshes: Dictionary = {}
 
 
@@ -93,10 +89,7 @@ static func color_for(key: String, variant: int) -> Color:
 
 
 static func texture_for(variant: int = Variant.NORMAL) -> Texture2D:
-	variant = Variant.RESCUE if variant == Variant.RESCUE else Variant.NORMAL
-	if not _textures.has(variant):
-		_textures[variant] = _build(variant)
-	return _textures[variant] as Texture2D
+	return preload("res://assets/sprites/drops/rescue.png") if variant == Variant.RESCUE else preload("res://assets/sprites/drops/cure.png")
 
 
 static func quad_mesh(variant: int = Variant.NORMAL) -> QuadMesh:
@@ -138,16 +131,3 @@ static func count_key(key: String) -> int:
 			if row[index] == key:
 				count += 1
 	return count
-
-
-static func _build(variant: int) -> Texture2D:
-	var size := pixel_dimensions()
-	var image := Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)
-	image.fill(Color(0.0, 0.0, 0.0, 0.0))
-	for y in range(SHAPE.size()):
-		var row: String = SHAPE[y]
-		for x in range(mini(size.x, row.length())):
-			var key := row[x]
-			if PALETTE.has(key):
-				image.set_pixel(x, y, color_for(key, variant))
-	return ImageTexture.create_from_image(image)

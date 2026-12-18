@@ -1,10 +1,8 @@
 extends RefCounted
 
 # ---------------------------------------------------------------------------
-# CoinArt: the original, procedural pixel art of the physical Coin pickups
-# (docs/ARCHITECTURE.md "Coin rewards"). No external or paid asset; built the
-# same way as MutationShardArt (rows of palette keys -> one cached,
-# nearest-filtered texture per tier). Preloaded, never a global class.
+# Authored PNGs are the display source. The original palette keys describe
+# silhouette and coverage for gameplay-independent validation only.
 #
 # TIERS (value reads from SHAPE and SIZE, never from colour alone)
 #   0 coin    (20 Coins)       one round gold coin with a stamped centre
@@ -68,7 +66,6 @@ const SHAPES := [
 	],
 ]
 
-static var _textures: Array[Texture2D] = []
 
 
 static func tier_count() -> int:
@@ -92,11 +89,14 @@ static func world_size(tier: int) -> Vector2:
 	return Vector2(pixel_dimensions(tier)) * PIXEL_SIZE
 
 
+const DROPS: Array[Texture2D] = [
+	preload("res://assets/sprites/drops/coin_0.png"),
+	preload("res://assets/sprites/drops/coin_1.png"),
+	preload("res://assets/sprites/drops/coin_2.png")
+]
+
 static func texture_for(tier: int) -> Texture2D:
-	if _textures.is_empty():
-		for index in range(SHAPES.size()):
-			_textures.append(_build(SHAPES[index]))
-	return _textures[clampi(tier, 0, _textures.size() - 1)]
+	return DROPS[clampi(tier, 0, DROPS.size() - 1)]
 
 
 static func opaque_pixels(tier: int) -> int:
@@ -120,16 +120,3 @@ static func is_well_formed() -> bool:
 				if row[index] != "." and not PALETTE.has(row[index]):
 					return false
 	return true
-
-
-static func _build(rows: Array) -> Texture2D:
-	var width := String(rows[0]).length()
-	var image := Image.create(width, rows.size(), false, Image.FORMAT_RGBA8)
-	image.fill(Color(0.0, 0.0, 0.0, 0.0))
-	for y in range(rows.size()):
-		var row: String = rows[y]
-		for x in range(mini(width, row.length())):
-			var key := row[x]
-			if PALETTE.has(key):
-				image.set_pixel(x, y, PALETTE[key])
-	return ImageTexture.create_from_image(image)
