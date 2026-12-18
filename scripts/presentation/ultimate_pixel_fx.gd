@@ -32,7 +32,8 @@ extends Node3D
 #                     most MAX_ECHOES echo quads sampled from the blade's own
 #                     transform history (12 fps steps). Last Harvest: at most
 #                     MAX_AFTERIMAGES silhouettes sharing the player's actual
-#                     body meshes (or its sprite frame) in three stepped tones
+#                     body meshes (or its sprite frame) and the current frame
+#                     of its drawn weapon look, in three stepped tones
 #
 # CLOCK
 # advance(delta) is the ONLY clock: UltimateController.advance calls it once
@@ -92,6 +93,17 @@ extends Node3D
 #   TITAN       spawn_titan_swing() also fills the REAL swept angular band with
 #               connected stepped SWEEP strokes (three rings of tiles) revealed
 #               as the blade sweeps; presentation only, the hit test is untouched.
+#
+# SKIN ACCENT (docs/ARCHITECTURE.md "Weapon looks and skin accents")
+# set_accent(color) is called by UltimateEffect.begin with the player's
+# cosmetic tint for this Ultimate (WeaponLook.accent_for). WHITE clears every
+# override, so the shipped palette is drawn exactly as before. Any other colour
+# multiplies the RGB of THIS renderer's art only: the atlas view gets a
+# PER-INSTANCE ShaderMaterial (same atlas, same cells, same alpha scissor) and
+# the Titan crescent / echoes a per-instance copy of the crescent material.
+# The shared atlas, quad, shader material and crescent material are never
+# written; positions, sizes, alpha and therefore every real boundary and
+# telegraph shape stay exactly the same.
 # ---------------------------------------------------------------------------
 
 const Art := preload("res://scripts/presentation/ultimate_pixel_art.gd")
@@ -167,7 +179,7 @@ const BUDGETS := {Art.Kind.SUN_MUZZLE: 3, Art.Kind.SPARK: 28, Art.Kind.TRACER: 7
 	Art.Kind.SWEEP: 96}
 # The ONE barrel-tip offset (metres ahead of the eye point along the aim) of the
 # Sun muzzle flash AND the Sun shot origin.
-const MUZZLE_FORWARD := 0.5
+const MUZZLE_FORWARD := 0.9
 # Dragon muzzle fan: spark streaks per trigger and their spread (degrees).
 const FAN_SPARKS := 9
 const FAN_HALF_ANGLE := 30.0
@@ -227,6 +239,27 @@ const MODE_HEAD := 4
 # the presentation never feeds back into gameplay).
 static var suppress_drawing := false
 
+# SKIN ACCENT: the atlas shader of ultimate_pixel_art.gd plus one RGB
+# multiplier (no TIME; built once, shared code, per-instance materials).
+const ACCENT_SHADER_CODE := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled;
+uniform sampler2D atlas : source_color, filter_nearest, repeat_disable;
+uniform vec4 accent : source_color = vec4(1.0);
+
+void vertex() {
+	UV = INSTANCE_CUSTOM.xy + UV * INSTANCE_CUSTOM.zw;
+}
+
+void fragment() {
+	vec4 texel = texture(atlas, UV);
+	ALBEDO = texel.rgb * accent.rgb;
+	ALPHA = texel.a;
+	ALPHA_SCISSOR_THRESHOLD = 0.5;
+}
+"""
+static var _accent_shader: Shader = null
+
 
 class Item:
 	var entry: Array = []
@@ -270,6 +303,8 @@ class Afterimage:
 	var root: Node3D = null
 	var parts: Array[MeshInstance3D] = []
 	var sprite: Sprite3D = null
+	# The player's drawn weapon look frame (Player.weapon_look_view), if any.
+	var weapon: Sprite3D = null
 	var age: float = -1.0
 	var order: int = 0
 
@@ -320,9 +355,16 @@ var drawn_dragon_shots: int = 0
 var drawn_dragon_embers: int = 0
 var clusters_spawned: int = 0
 var sweep_tiles: int = 0
+# SKIN ACCENT state (see the header); accent_sets counts set_accent calls.
+var accent := Color.WHITE
+var accent_sets: int = 0
+var _accent_view: ShaderMaterial = null
+var _accent_crescent: StandardMaterial3D = null
 
 
 func setup(player: Node3D, loadout_id: StringName) -> void:
+	# Read the hand and animated barrel after the actor pose has settled.
+	process_priority = 10
 	# Call once after add_child (UltimateController.setup). The atlas, shader
 	# and quad are built here, at run start (prewarmed, shared).
 	_player_id = player.get_instance_id() if player != null else 0
@@ -346,6 +388,43 @@ func setup(player: Node3D, loadout_id: StringName) -> void:
 	_view.custom_aabb = AABB(-Vector3.ONE * BOUNDS_MARGIN, Vector3.ONE * BOUNDS_MARGIN * 2.0)
 	_view.set_meta(VISUAL_META, loadout_id)
 	add_child(_view)
+
+
+# ------------------------------------------------------------ skin accent --
+
+func set_accent(color: Color) -> void:
+	# See SKIN ACCENT. A non-finite colour counts as WHITE.
+	var clean := Color.WHITE
+	if is_finite(color.r) and is_finite(color.g) and is_finite(color.b):
+		clean = Color(clampf(color.r, 0.0, 1.0), clampf(color.g, 0.0, 1.0), clampf(color.b, 0.0, 1.0), 1.0)
+	accent = clean
+	accent_sets += 1
+	if clean.is_equal_approx(Color.WHITE):
+		_accent_view = null
+		_accent_crescent = null
+	else:
+		if _accent_shader == null:
+			_accent_shader = Shader.new()
+			_accent_shader.code = ACCENT_SHADER_CODE
+		if _accent_view == null:
+			_accent_view = ShaderMaterial.new()
+			_accent_view.shader = _accent_shader
+			_accent_view.set_shader_parameter(&"atlas", Art.atlas_texture())
+		_accent_view.set_shader_parameter(&"accent", clean)
+		if _accent_crescent == null:
+			_accent_crescent = Art.crescent_material().duplicate() as StandardMaterial3D
+		_accent_crescent.albedo_color = clean
+	_apply_accent()
+
+
+func _apply_accent() -> void:
+	if _view != null:
+		_view.material_override = _accent_view
+	var blade := blade_node()
+	if blade != null:
+		blade.material_override = _accent_crescent
+	for echo in _echoes:
+		echo.material_override = _accent_crescent
 
 
 # ------------------------------------------------------------- live layer --
@@ -595,7 +674,7 @@ func spawn_dragon_shot(origin: Vector3, direction: Vector3) -> void:
 	# into a gold spark fan, darker embers left in the cone, two smoke puffs.
 	var aim := _flat(direction)
 	var side := Vector3(-aim.z, 0.0, aim.x)
-	var flash := _burst(Art.Kind.DRAGON_FLASH, 0, MODE_FLAT, origin + aim * 0.5, aim, 0.0, 0.0, 0.0)
+	var flash := _burst(Art.Kind.DRAGON_FLASH, 0, MODE_FLAT, origin, aim, 0.0, 0.0, 0.0)
 	_follow(flash)
 	_push(flash)
 	_serial += 1
@@ -903,6 +982,18 @@ func spawn_afterimage(player: Node3D) -> void:
 			part.mesh = sources[index].mesh
 			part.global_transform = sources[index].global_transform
 			part.visible = true
+	# A weapon look replaces the code-built weapon meshes: copy its CURRENT
+	# frame and pose so the silhouette still holds the weapon actually drawn.
+	slot.weapon.visible = false
+	var drawn := player.get("weapon_look_view") as AnimatedSprite3D
+	if drawn != null and drawn.is_visible_in_tree() and drawn.sprite_frames != null \
+			and drawn.sprite_frames.has_animation(drawn.animation):
+		slot.weapon.texture = drawn.sprite_frames.get_frame_texture(drawn.animation, drawn.frame)
+		slot.weapon.pixel_size = drawn.pixel_size
+		slot.weapon.offset = drawn.offset
+		slot.weapon.flip_v = drawn.flip_v
+		slot.weapon.global_transform = drawn.global_transform
+		slot.weapon.visible = true
 	_tint_afterimage(slot)
 
 
@@ -927,6 +1018,14 @@ func _make_afterimage() -> Afterimage:
 	slot.sprite.top_level = true
 	slot.sprite.visible = false
 	slot.root.add_child(slot.sprite)
+	slot.weapon = Sprite3D.new()
+	slot.weapon.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	slot.weapon.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	slot.weapon.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	slot.weapon.shaded = false
+	slot.weapon.top_level = true
+	slot.weapon.visible = false
+	slot.root.add_child(slot.weapon)
 	return slot
 
 
@@ -938,10 +1037,12 @@ func _tint_afterimage(slot: Afterimage) -> void:
 		for part in slot.parts:
 			part.visible = false
 		slot.sprite.visible = false
+		slot.weapon.visible = false
 		return
 	for part in slot.parts:
 		part.material_override = Art.silhouette_material(step)
 	slot.sprite.modulate = Art.SILHOUETTE_STEPS[step]
+	slot.weapon.modulate = Art.SILHOUETTE_STEPS[step]
 
 
 # ------------------------------------------------------------ titan blade --
@@ -975,6 +1076,7 @@ func attach_blade(player: Node3D, weapon_scale: float) -> bool:
 			echo.set_meta(VISUAL_META, loadout)
 			add_child(echo)
 			_echoes.append(echo)
+	_apply_accent()
 	return true
 
 
@@ -1104,6 +1206,8 @@ func _sync() -> void:
 			var shooter := instance_from_id(burst.follow_id) as Node3D
 			if shooter != null and shooter.is_inside_tree():
 				point = shooter.global_position + burst.offset
+				if burst.kind in [Art.Kind.SUN_MUZZLE, Art.Kind.DRAGON_FLASH] and shooter.has_method(&"visual_muzzle"):
+					point = shooter.call(&"visual_muzzle", burst.direction, point)
 		_write(multimesh, index, Art.cell(burst.kind, burst.variant, frame), burst.mode, point, burst.direction, burst.length,
 			burst.nudge + burst.rise * tilt, facing, world_to_view)
 		index += 1

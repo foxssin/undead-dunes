@@ -73,6 +73,8 @@ enum SpreadMode { FAN_STEP, FIXED_TOTAL }
 @export_range(0.0, 0.5) var max_crit_chance: float = 0.3
 
 @export_group("Projectiles")
+# Horizontal offset at the firing plane. A skin cannot extend the weapon.
+@export_range(0.0, 3.0, 0.01) var muzzle_forward := 0.0
 # Ignored by MELEE_ARC weapons.
 @export var projectiles: int = 1
 # Hard upper bound for base count + Split Shot / Extra Pellets ranks.

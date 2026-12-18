@@ -113,7 +113,14 @@ func run() -> void:
 	var initial_health: float = tank.health
 	for bullet: Node in arena.bullets.get_children():
 		bullet.set_physics_process(false)
-		check(is_equal_approx(float(bullet.damage), 250.0 / 7.0) and is_equal_approx(float(bullet.lifetime), 0.5625), "real bullet receives fractional damage and short flight lifetime")
+		# The muzzle advances the start. Every split angle must still end on
+		# the same 18 m circle around the shooter, including the outer shots.
+		var eye: Vector3 = player.global_position + Vector3.UP * 0.9
+		var endpoint: Vector3 = bullet.global_position + bullet.direction * bullet.speed * bullet.lifetime
+		check(is_equal_approx(float(bullet.damage), 250.0 / 7.0) and is_equal_approx(float(bullet.speed), 32.0)
+			and is_equal_approx(eye.distance_to(bullet.global_position), 0.9)
+			and is_equal_approx(eye.distance_to(endpoint), 18.0) and float(bullet.lifetime) < 0.5625,
+			"real bullet starts at the muzzle, keeps fractional damage and covers the remaining range")
 		bullet._strike(tank)
 	check(is_equal_approx(float(tank.health), initial_health - 250.0), "seven actual bullet impacts deal one upgraded volley budget")
 	var snapshot := emitted[0]

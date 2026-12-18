@@ -991,8 +991,11 @@ func _titan(size_value: Vector2i, tag: String) -> void:
 	var head := (hero.get("weapon_mesh") as Node3D).get_node_or_null(^"Scythe/Head") as Node3D
 	var shaft := (hero.get("weapon_mesh") as Node3D).get_node_or_null(^"Scythe") as Node3D
 	var plain := head.get_node_or_null(^"Blade") as Node3D if head != null else null
+	# Weapon looks: the shaft is drawn by the scythe look (Scythe stays a
+	# visible node; its code-built meshes are hidden under the look).
+	var drawn := hero.get("weapon_look_view") as Node3D
 	check(blade != null and head != null and blade.get_parent() == head and blade.is_visible_in_tree() and shaft != null
-		and shaft.is_visible_in_tree() and plain != null and not plain.visible,
+		and shaft.is_visible_in_tree() and plain != null and not plain.visible and drawn != null and drawn.is_visible_in_tree(),
 		"%s titan-held: the spectral crescent is attached to the REAL scythe head; the real shaft stays, the plain blade is hidden" % tag)
 	if blade == null:
 		return

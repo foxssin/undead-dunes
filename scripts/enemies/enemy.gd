@@ -2834,6 +2834,10 @@ func arm_impact(context: ImpactContext) -> bool:
 		return false
 	if not context.can_arm(get_instance_id()):
 		return false
+	# Several pellets of a close salvo may strike this survivor during
+	# one step. The pending impact belongs to the trigger only once.
+	if _impact_context == context:
+		return true
 	_impact_context = context
 	impact_arms += 1
 	return true

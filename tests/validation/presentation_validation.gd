@@ -1003,9 +1003,37 @@ func _test_controller_gameplay() -> void:
 	await physics(4)
 	check(arena.bullets.get_child_count() > 0, "a new trigger pull fires again")
 	pad_axis(PAD, JOY_AXIS_TRIGGER_RIGHT, 0.0)
-	# Gunslinger presentation (Jean-Luc's sprite) is preserved.
+	# Gunslinger default presentation: the capsule body with a separate animated
+	# pistol (uses_scene_sprite off); Jean-Luc's sprite node and frames are kept.
 	var sprite := player.get_node("AnimatedSprite3D") as AnimatedSprite3D
-	check(sprite.visible and not player.weapon_mesh.visible and not player.body_mesh.visible, "Gunslinger keeps sprite art")
+	var box := player.weapon_mesh.get_node_or_null("Box") as Node3D
+	check(not sprite.visible and player.body_sprite == null and player.body_mesh.visible and player.visual_binding == null
+		and not player.character.uses_scene_sprite and box != null and not box.is_visible_in_tree()
+		and player.weapon_mesh.visible and player.weapon_look_view != null and player.weapon_look_view.is_visible_in_tree(),
+		"Gunslinger default: capsule body, scene sprite hidden, code-built box hidden, animated pistol look shown")
+	check(sprite.sprite_frames != null and sprite.sprite_frames.has_animation(&"walk_right"),
+		"Gunslinger: Jean-Luc's original sprite frames are retained on the scene sprite")
+	# LEGACY ART: Jean-Luc's sprite through an explicit, scoped opt-in
+	# (uses_scene_sprite set before the Player's _ready, restored right after).
+	var legacy_stage := Node3D.new()
+	root.add_child(legacy_stage)
+	var gun_definition: CharacterDefinition = player.character
+	var saved_scene_sprite := gun_definition.uses_scene_sprite
+	gun_definition.uses_scene_sprite = true
+	var legacy: Node = (load("res://scenes/player/player.tscn") as PackedScene).instantiate()
+	legacy_stage.add_child(legacy)
+	gun_definition.uses_scene_sprite = saved_scene_sprite
+	legacy.set_physics_process(false)
+	var legacy_sprite := legacy.get_node("AnimatedSprite3D") as AnimatedSprite3D
+	var legacy_box := legacy.weapon_mesh.get_node_or_null("Box") as Node3D
+	check(legacy_sprite.visible and legacy.body_sprite == legacy_sprite and legacy_box != null
+		and not legacy_box.is_visible_in_tree() and legacy.weapon_look_view != null
+		and legacy.weapon_look_view.is_visible_in_tree() and not legacy.body_mesh.visible
+		and not gun_definition.uses_scene_sprite,
+		"Gunslinger opt-in keeps sprite art (code-built box hidden, animated pistol look shown); the opt-in is restored")
+	# No frame ran in between: the extra Player never took a physics/process step.
+	root.remove_child(legacy_stage)
+	legacy_stage.queue_free()
 	mouse_motion(120.0)
 	await physics(2)
 	if gi.call("is_stick_aim"):
@@ -1139,8 +1167,24 @@ func _test_scythe() -> void:
 	# x100 at the source (saber.tres 2.0 -> 200.0); reach, arc and interval unchanged.
 	check(is_equal_approx(stats.melee_reach, 3.0) and is_equal_approx(stats.arc_degrees, 120.0) \
 		and is_equal_approx(stats.interval, 0.65) and is_equal_approx(stats.damage, 200.0), "documented scythe tuning")
-	check(player.weapon_mesh.visible and player.weapon_mesh.get_node_or_null("Scythe/Head/Blade") != null, "scythe visible (not hidden by the inactive sprite)")
-	check(not (player.get_node("AnimatedSprite3D") as AnimatedSprite3D).visible and player.body_mesh.visible, "Reaper keeps its own body")
+	check(player.weapon_mesh.visible and player.weapon_mesh.get_node_or_null("Scythe/Head/Blade") != null
+		and player.weapon_look_view != null and player.weapon_look_view.is_visible_in_tree()
+		and not player.character.hide_weapon_with_sprite,
+		"scythe visible (never hidden with sprite art; the animated scythe look is shown)")
+	var reaper_binding: Object = player.visual_binding
+	check(not (player.get_node("AnimatedSprite3D") as AnimatedSprite3D).visible and not player.body_mesh.visible
+		and player.body_sprite == null and player.character.uses_custom_visual() and reaper_binding != null
+		and bool(reaper_binding.call(&"is_bound")) and reaper_binding.get("model") != null
+		and is_instance_valid(reaper_binding.get("model")),
+		"Reaper shows its own rig visual (capsule and scene sprite hidden)")
+	# The scythe follows the rigged hand (presentation only; the swing and hit
+	# tests below keep their actor-space origins).
+	var hand_anchor: Node3D = reaper_binding.call(&"anchor_node", &"weapon") if reaper_binding != null else null
+	var hand_grip: Variant = hand_anchor.call(&"weapon_grip_world") \
+		if hand_anchor != null and hand_anchor.has_method(&"weapon_grip_world") else null
+	check(hand_grip is Vector3 and (player.weapon_mesh as Node3D).global_position.distance_to(hand_grip) < 0.08
+		and is_equal_approx(player.weapon_pivot.position.y, 0.95),
+		"Reaper scythe sits on the rigged hand's grip; the swing pivot stays at 0.95 m")
 	var center: Vector3 = player.global_position
 	var aim := Vector3.RIGHT
 	var tank: EnemyDefinition = load("res://data/enemies/tank.tres")

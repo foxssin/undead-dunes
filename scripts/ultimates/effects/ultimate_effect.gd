@@ -37,7 +37,8 @@ extends RefCounted
 # PRESENTATION (Ultimate pixel effects): effects never own a node. They feed the run's ONE
 # UltimatePixelFx (ctx.pixel(); scripts/presentation/ultimate_pixel_fx.gd)
 # with their real records; _clear_visuals() empties it. owned_visuals() lists
-# the nodes that currently show something of this effect.
+# the nodes that currently show something of this effect. begin() also hands
+# the player's cosmetic skin accent to it (UltimatePixelFx.set_accent).
 # ---------------------------------------------------------------------------
 
 const Catalog := preload("res://scripts/ultimates/ultimate_catalog.gd")
@@ -79,6 +80,15 @@ func begin(ctx: UltimateContext) -> void:
 	reference_damage = maxf(0.0, ctx.reference_damage)
 	remaining = Catalog.duration(id)
 	_fx = ctx.pixel()
+	# SKIN ACCENT (cosmetic only): the player's weapon look may tint THIS
+	# Ultimate's art (Player.ultimate_accent; WHITE = the shipped palette).
+	# Every one of the six effects reaches this line through super.begin.
+	var fx := pixel()
+	if fx != null:
+		var accent := Color.WHITE
+		if ctx.player != null and is_instance_valid(ctx.player) and ctx.player.has_method(&"ultimate_accent"):
+			accent = WeaponLook.clean_accent(ctx.player.call(&"ultimate_accent", id))
+		fx.set_accent(accent)
 
 
 func advance(_delta: float, _ctx: UltimateContext) -> void:

@@ -1331,8 +1331,15 @@ func _test_preserved() -> void:
 	var plain_blade := head.get_node_or_null(^"Blade") as Node3D if head != null else null
 	var titan_fx: Node = titan_controller.pixel_fx
 	var blade := titan_fx.call("blade_node") as MeshInstance3D
+	# Weapon looks: the shipped scythe look is the drawn scythe; it is scaled
+	# once through the swing node and the crescent is VISIBLE on the head.
+	var scythe_look := reaper.get("weapon_look_view") as Node3D
+	if scythe_look != null:
+		scythe_look.call("sync_pose")
 	check(titan_ok and near(float((reaper.get("weapon_mesh") as Node3D).scale.x), 2.5) and blade != null and blade.get_parent() == head
-		and plain_blade != null and not plain_blade.visible and near(blade.global_basis.x.length(), 1.0, 0.001),
+		and plain_blade != null and not plain_blade.visible and near(blade.global_basis.x.length(), 1.0, 0.001)
+		and blade.is_visible_in_tree() and scythe_look != null and scythe_look.is_visible_in_tree()
+		and near(scythe_look.global_basis.x.length(), 2.5, 0.001),
 		"the model is scaled x2.5 and the spectral crescent is attached to the REAL scythe head at 0.055 m per texel; the plain blade is hidden")
 	var inner_before := Fixture.health_lost(inner)
 	reaper.set("harvest_ready", false)
@@ -1357,10 +1364,16 @@ func _test_preserved() -> void:
 	var titan: RefCounted = titan_controller.effect
 	titan.set("remaining", 0.02)
 	await physics(3)
+	# Updated expectation (weapon looks): the ordinary scythe is the drawn
+	# look again at scale 1; the code-built steel blade returns to ITS state
+	# under the look (hidden: one blade, never two).
+	if scythe_look != null:
+		scythe_look.call("sync_pose")
 	check(not titan_controller.is_busy() and near(float((reaper.get("weapon_mesh") as Node3D).scale.x), 1.0)
-		and plain_blade.visible and titan_fx.call("blade_node") == null and not bool(reaper.call("has_ultimate_weapon_overlay"))
+		and not plain_blade.visible and scythe_look != null and scythe_look.is_visible_in_tree() and near(scythe_look.global_basis.x.length(), 1.0, 0.001)
+		and titan_fx.call("blade_node") == null and not bool(reaper.call("has_ultimate_weapon_overlay"))
 		and (reaper.get("ultimate_melee_modifier") as Dictionary).is_empty(),
-		"the end restores the ordinary scythe: scale 1, the steel blade back, the overlay removed, the modifier cleared")
+		"the end restores the ordinary scythe look: scale 1, no second blade, the overlay removed, the modifier cleared")
 
 
 # -------------------------------------------------------------- lifecycle --
@@ -1453,8 +1466,10 @@ func _test_lifecycle() -> void:
 		"Restart freed the old controller, its renderer and the attached blade")
 	var fresh_fx: Node = fresh.ultimates.pixel_fx
 	var fresh_head := (fresh.player.get("weapon_mesh") as Node3D).get_node_or_null(^"Scythe/Head/Blade") as Node3D
+	var fresh_look := fresh.player.get("weapon_look_view") as Node3D
 	check(fresh.ultimate_loadout == Catalog.TITAN_SCYTHE and fresh_fx != null and not bool(fresh_fx.call("has_content"))
-		and fresh_head != null and fresh_head.visible and near(float(fresh.player.weapon_mesh.scale.x), 1.0)
+		and fresh_head != null and not fresh_head.visible and fresh_look != null and fresh_look.is_visible_in_tree()
+		and near(float(fresh.player.weapon_mesh.scale.x), 1.0)
 		and not (fresh.ultimates as Node).charge.is_ready(),
 		"the restarted run keeps the choice with an empty renderer, the ordinary scythe and an empty charge")
 	fresh.toggle_pause()

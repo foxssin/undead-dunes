@@ -231,6 +231,12 @@ func on_shot_spawned(bullet: Node3D, origin: Vector3, _direction: Vector3, paylo
 	if not active or bullet == null or not is_instance_valid(bullet) or not bullet.has_method(&"resolve_instant") \
 			or not ctx.is_live():
 		return
+	# Crossfire is an instant fan. Keep the angular sweep and the miss
+	# distance centred on the shooter even when ordinary bullets launch
+	# farther along the barrel. No visible projectile takes this path.
+	if payload != null and payload.shooter_eye.is_finite():
+		origin = payload.shooter_eye
+		bullet.global_position = origin
 	var regular := payload != null and not payload.is_follow_up
 	if regular and payload.get_instance_id() != _trigger_payload:
 		# A NEW regular trigger. A held salvo that never received its notice
@@ -395,6 +401,8 @@ func on_trigger(origin: Vector3, aim: Vector3, payload: AttackPayload, ctx: Ulti
 	if payload.is_follow_up:
 		follow_ups_ignored += 1
 		return
+	if payload.shooter_eye.is_finite():
+		origin = payload.shooter_eye
 	var pellets: Array[Dictionary] = []
 	var aimed: Dictionary = {}
 	if _trigger_payload == payload.get_instance_id():

@@ -869,7 +869,10 @@ func _heavy(size_value: Vector2i, tag: String) -> void:
 			stats.double_blast_chance = chance
 			staged_tick = tick
 		elif float(hero.get("shot_cooldown")) <= 0.0:
-			arena.player._perform_attack(Vector3(cos(aim), 0.0, sin(aim)))
+			# Let the opening salvo expire on clear ground. Close volleys from
+			# the barrel now drop their shards inside the pack's trigger radii.
+			var heading := Vector3(-1.0, 0.0, -0.4).normalized() if tick == 0 else Vector3(cos(aim), 0.0, sin(aim))
+			arena.player._perform_attack(heading)
 			aim = wrapf(aim + 0.15, -0.45, 0.45)
 		await step(1)
 		tick += 1

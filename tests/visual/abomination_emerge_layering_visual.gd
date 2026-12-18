@@ -53,6 +53,14 @@ extends "res://tests/visual/abomination_pixel_visual.gd"
 # real HUD (the manual director spawn otherwise leaves a stale boss-warning
 # HUD), captures, asserts modulate.a == 1 on the real sprite, runs the same
 # A/B pixel proofs at the same thresholds and restores the prior modulate.
+# LEGACY SPRITE FIXTURE (explicit, test process only): the shipped Gunslinger
+# defaults to the coloured capsule with a separate animated weapon
+# (uses_scene_sprite off). This proof needs the legacy AnimatedSprite3D
+# billboard, so after the renderer guard the catalog's in-memory Gunslinger
+# definition (the one Player._ready reads) opts in BEFORE any arena is built
+# and is restored at teardown; nothing is saved. Each staging check also
+# asserts that the shipped value was off and that the player uses the opted-in
+# definition.
 # FIXTURE MIGRATION (wide emerge burst): the burst is now 63 texels wide; the player ON /
 # 0.6 m in FRONT of the root only covers the central part, which the rising
 # body honestly hides, so on / front keep their TRANSFORM order check and the
@@ -85,8 +93,12 @@ const SHOWN_MIN := 0.6
 const CASES := ["on", "front", "behind", "side", "rim", "rim-front"]
 const FRONT_CASES := ["on", "front", "rim", "rim-front"]
 const OVERLAP_CASES := ["rim", "rim-front"]
+const LegacySpriteCatalog := preload("res://scripts/characters/character_catalog.gd")
 
 var layer_results: Array = []
+# LEGACY SPRITE FIXTURE (see the header).
+var legacy_sprite_definition: CharacterDefinition = null
+var legacy_sprite_prior := true
 
 
 func _run_suite() -> void:
@@ -120,6 +132,11 @@ func _run_suite() -> void:
 		RenderingServer.get_video_adapter_name(), DisplayServer.get_name(), out_folder])
 	if not rendering():
 		print("ABOMINATION EMERGE LAYERING VISUAL UNSUPPORTED MODE headless (real renderer required)")
+	# LEGACY SPRITE FIXTURE: explicit opt-in before any arena (Player._ready).
+	legacy_sprite_definition = LegacySpriteCatalog.get_definition(0) as CharacterDefinition
+	legacy_sprite_prior = legacy_sprite_definition.uses_scene_sprite if legacy_sprite_definition != null else true
+	if legacy_sprite_definition != null:
+		legacy_sprite_definition.uses_scene_sprite = true
 	for size_value: Vector2i in [Vector2i(1280, 720), Vector2i(640, 480)]:
 		await _emerge_size(size_value, "%dx%d" % [size_value.x, size_value.y])
 	print("info: clock audit %s" % str(clock_audit))
@@ -129,6 +146,8 @@ func _run_suite() -> void:
 	paused = false
 	change_scene_to_file(TITLE_SCENE)
 	await frames(6)
+	if legacy_sprite_definition != null:
+		legacy_sprite_definition.uses_scene_sprite = legacy_sprite_prior
 	session.selected_character = saved_character
 	session.selected_mode = saved_mode
 	session.selected_map_id = &"desert_dunes"
@@ -171,7 +190,8 @@ func _write_layer_manifest() -> void:
 		print("info: could not write ", path)
 		return
 	handle.store_string(JSON.stringify({"generator": "tests/visual/abomination_emerge_layering_visual.gd",
-		"notes": ["Player presentation: per case the immune Gunslinger's sprite modulate is saved, set to opaque WHITE (immunity itself untouched), the real HUD refreshed, modulate.a == 1 asserted after the capture, and the prior modulate restored.",
+		"notes": ["Legacy sprite fixture: the shipped Gunslinger defaults to the capsule; this run opts the in-memory definition into the legacy AnimatedSprite3D (uses_scene_sprite) before any arena and restores it at teardown (test process only, nothing saved).",
+			"Player presentation: per case the immune Gunslinger's sprite modulate is saved, set to opaque WHITE (immunity itself untouched), the real HUD refreshed, modulate.a == 1 asserted after the capture, and the prior modulate restored.",
 			"Tree paused for every still; the immune Gunslinger is placed on / in front of / behind / beside / on the right rim (1.45 m) / rim + 0.3 m front of the real emergence point (the camera follows it); spawning off; screen gate forced on.",
 			"RISE burst (63 texels) at natural ground depth (FRONT_MARGIN); the rising body honestly hides the central part, the rim debris 1.21-1.65 m beside the root must be visible (VISIBLE is mask-independent).",
 			"rim / rim-front are the causal player-over-debris overlap proofs; on / front keep TRANSFORM order and report body-masked overlap only."],
@@ -190,8 +210,9 @@ func _emerge_size(size_value: Vector2i, tag: String) -> void:
 	var hero: Node3D = arena.player
 	var low := body_y(boss)
 	check(boss != null and fx_of(boss) != null and state_of(boss) == S_EMERGE and fx_of(boss).live_count(Fx.Effect.RISE) == 1
-		and low < -0.05 and int(hero.get("character_id")) == 0 and hero.get("body_sprite") != null,
-		"%s initial: the real arrival EMERGE (body_root %.2f below ground) with one RISE record; the player is the Gunslinger sprite" % [tag, low])
+		and low < -0.05 and int(hero.get("character_id")) == 0 and hero.get("body_sprite") != null
+		and legacy_sprite_definition != null and hero.get("character") == legacy_sprite_definition and not legacy_sprite_prior,
+		"%s initial: the real arrival EMERGE (body_root %.2f below ground) with one RISE record; the player is the Gunslinger sprite (explicit legacy opt-in over the shipped capsule default)" % [tag, low])
 	if boss == null or fx_of(boss) == null:
 		return
 	await _cases(arena, boss, "initial", size_value, tag)

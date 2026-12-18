@@ -91,6 +91,7 @@ var _locomotion: StringName = &"idle"
 var _status_active := false
 var _hit_left: float = 0.0
 var _action_left: float = 0.0
+var _action_duration := 0.0
 var _dead := false
 var _playing: StringName = &""
 var _still := false
@@ -345,8 +346,13 @@ func pulse_action(state: StringName, seconds: float) -> void:
 		return
 	_action_left = clampf(seconds, 0.0, 5.0) if is_finite(seconds) else 0.0
 	_action = state
+	_action_duration = _action_left
 	_playing = &""
 	_refresh()
+
+
+func action_weight() -> float:
+	return clampf(_action_left / _action_duration, 0.0, 1.0) if _action_duration > 0.0 else 0.0
 
 
 func current_action() -> StringName:
@@ -381,17 +387,18 @@ func is_dead() -> bool:
 	return _dead
 
 
-func update_locomotion(velocity: Vector3, delta: float, face: bool) -> void:
+func update_locomotion(velocity: Vector3, delta: float, face: bool, facing: Vector3 = Vector3.ZERO) -> void:
 	# Once per physics step: idle / move / status choice, sprite direction and
 	# (3D visuals, when the actor has no facing of its own) the movement yaw.
 	if _dead or not is_bound():
 		return
 	var flat := Vector2(velocity.x, velocity.z)
 	var moving := flat.length() > MOVING_SPEED
-	if moving:
-		set_direction(Vector3(velocity.x, 0.0, velocity.z))
+	var look := facing if facing.length_squared() > 0.001 else (Vector3(velocity.x, 0.0, velocity.z) if moving else Vector3.ZERO)
+	if look.length_squared() > 0.001:
+		set_direction(look)
 		if face and face_movement and not is_sprite_visual():
-			root.rotation.y = atan2(-velocity.x, -velocity.z)
+			root.rotation.y = atan2(-look.x, -look.z)
 	if _hit_left > 0.0 and is_finite(delta):
 		_hit_left = maxf(_hit_left - maxf(delta, 0.0), 0.0)
 	if _action_left > 0.0 and is_finite(delta):

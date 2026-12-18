@@ -1,8 +1,11 @@
 extends SceneTree
 
 # Character presentation integration check: the real Player scene for all
-# catalog IDs (sprite art only where supplied, fallback body/weapon
-# otherwise, status tints). Versioned test suite; never part of an export.
+# catalog IDs with the default visuals (Gunslinger capsule, Desert Reaper /
+# Scattergunner rig visual_scene, animated weapon looks, status tints), plus
+# Jean-Luc's original directional sprite through a scoped uses_scene_sprite
+# opt-in (restored right after _ready). Versioned test suite; never part of
+# an export.
 #
 # Run from the project root (headless for checks only; with a rendering
 # device it also saves a comparison image):
@@ -52,43 +55,81 @@ func _run() -> void:
 		var id: StringName = player.character.id
 		var sprite := player.get_node("AnimatedSprite3D") as AnimatedSprite3D
 		var gun: bool = id == &"gunslinger"
-		check(sprite.visible == gun, "%s uses only its own artwork" % id)
-		check(player.body_mesh.visible == not gun, "%s keeps fallback body when no sprite supplied" % id)
-		check(player.weapon_mesh.visible == not gun, "%s weapon is not silently hidden" % id)
+		# New defaults: no character shows the scene sprite. The Gunslinger
+		# keeps its fallback capsule; Desert Reaper / Scattergunner bind a rig
+		# visual_scene that replaces the capsule.
+		check(not sprite.visible and player.body_sprite == null, "%s hides the scene sprite by default" % id)
+		if gun:
+			check(player.body_mesh.visible and player.visual_binding == null and not player.character.uses_scene_sprite,
+				"%s keeps fallback body (uses_scene_sprite off, no rig)" % id)
+		else:
+			check(not player.body_mesh.visible and player.visual_binding != null and player.visual_binding.model != null
+				and is_instance_valid(player.visual_binding.model) and player.character.appearance.visual_scene != null
+				and not player.character.hide_weapon_with_sprite,
+				"%s: the rig visual_scene replaces the fallback body" % id)
+		# Weapon looks: every character shows its animated weapon sprite (the
+		# code-built meshes stay hidden next to it).
+		check(player.weapon_mesh.visible and player.weapon_look_view != null and player.weapon_look_view.visible,
+			"%s weapon is not silently hidden (animated weapon look)" % id)
 		var label := Label3D.new()
 		label.text = String(id)
 		label.position = Vector3(float(index - 1) * 3.6, 2.65, 0)
 		label.font_size = 30
 		stage.add_child(label)
 		if gun:
-			# The editor may retain an unused default animation alongside the
-			# four named directions; validate the real cycles below, not that stub.
-			check(sprite.sprite_frames.get_animation_names().size() >= 4, "directional animation collection")
-			for animation in [&"walk_up", &"walk_down", &"walk_left", &"walk_right"]:
-				check(sprite.sprite_frames.has_animation(animation), "animation exists: %s" % animation)
-				check(sprite.sprite_frames.get_frame_count(animation) == 4, "correct four-frame cycle: %s" % animation)
-				for frame in range(4):
-					var texture := sprite.sprite_frames.get_frame_texture(animation, frame) as AtlasTexture
-					check(texture != null and texture.atlas != null, "valid atlas frame")
-					if texture != null and texture.atlas != null:
-						check(Rect2(Vector2.ZERO, texture.atlas.get_size()).encloses(texture.region), "frame inside imported sheet")
-			player.velocity = Vector3.RIGHT
-			player._update_sprite_animation(Vector3.RIGHT, Vector3.ZERO)
-			check(sprite.animation == &"walk_right" and sprite.is_playing(), "movement drives facing and walk")
-			player.velocity = Vector3.ZERO
-			player._update_sprite_animation(Vector3.ZERO, Vector3.ZERO)
-			check(not sprite.is_playing() and sprite.frame == 0, "idle rests on first frame")
+			# Jean-Luc's frames stay on the (hidden) scene sprite.
+			check(sprite.sprite_frames != null and sprite.sprite_frames.has_animation(&"walk_right"),
+				"gunslinger: the original sprite frames are retained")
 		player.set_status_visuals(true, 2, false, 0.125)
 		check(player.status_infected, "%s infection feedback accepts status" % id)
-		if gun:
-			check(sprite.modulate.g > sprite.modulate.r, "sprite infection tint")
-		else:
-			check(player.body_material.emission_enabled, "fallback infection emission")
+		check(player.body_material.emission_enabled, "%s fallback infection emission" % id)
 		player.set_status_visuals(false, 0, false, 0)
-		if gun:
-			check(sprite.modulate == Color.WHITE, "sprite clean tint restored")
-		else:
-			check(not player.body_material.emission_enabled, "fallback clean tint restored")
+		check(not player.body_material.emission_enabled, "%s fallback clean tint restored" % id)
+	# LEGACY ART: Jean-Luc's original sprite through an explicit, scoped opt-in
+	# (uses_scene_sprite set before the Player's _ready, restored right after).
+	var gun_definition: CharacterDefinition = catalog.get_definition(0)
+	check(gun_definition.id == &"gunslinger" and not gun_definition.uses_scene_sprite, "gunslinger default: scene sprite off")
+	var saved_scene_sprite := gun_definition.uses_scene_sprite
+	gun_definition.uses_scene_sprite = true
+	session.selected_character = 0
+	var legacy = scene.instantiate()
+	stage.add_child(legacy)
+	gun_definition.uses_scene_sprite = saved_scene_sprite
+	check(not gun_definition.uses_scene_sprite, "gunslinger opt-in restored after _ready")
+	legacy.set_physics_process(false)
+	legacy.position = Vector3(2.0 * 3.6, 0, 0)
+	var legacy_label := Label3D.new()
+	legacy_label.text = "gunslinger (legacy sprite)"
+	legacy_label.position = Vector3(2.0 * 3.6, 2.65, 0)
+	legacy_label.font_size = 30
+	stage.add_child(legacy_label)
+	var legacy_sprite := legacy.get_node("AnimatedSprite3D") as AnimatedSprite3D
+	check(legacy_sprite.visible and legacy.body_sprite == legacy_sprite, "gunslinger opt-in uses only its own artwork")
+	check(not legacy.body_mesh.visible, "gunslinger opt-in hides the fallback body")
+	check(legacy.weapon_mesh.visible and legacy.weapon_look_view != null and legacy.weapon_look_view.visible,
+		"gunslinger opt-in weapon is not silently hidden (animated weapon look)")
+	# The editor may retain an unused default animation alongside the
+	# four named directions; validate the real cycles below, not that stub.
+	check(legacy_sprite.sprite_frames.get_animation_names().size() >= 4, "directional animation collection")
+	for animation in [&"walk_up", &"walk_down", &"walk_left", &"walk_right"]:
+		check(legacy_sprite.sprite_frames.has_animation(animation), "animation exists: %s" % animation)
+		check(legacy_sprite.sprite_frames.get_frame_count(animation) == 4, "correct four-frame cycle: %s" % animation)
+		for frame in range(4):
+			var texture := legacy_sprite.sprite_frames.get_frame_texture(animation, frame) as AtlasTexture
+			check(texture != null and texture.atlas != null, "valid atlas frame")
+			if texture != null and texture.atlas != null:
+				check(Rect2(Vector2.ZERO, texture.atlas.get_size()).encloses(texture.region), "frame inside imported sheet")
+	legacy.velocity = Vector3.RIGHT
+	legacy._update_sprite_animation(Vector3.RIGHT, Vector3.ZERO)
+	check(legacy_sprite.animation == &"walk_right" and legacy_sprite.is_playing(), "movement drives facing and walk")
+	legacy.velocity = Vector3.ZERO
+	legacy._update_sprite_animation(Vector3.ZERO, Vector3.ZERO)
+	check(not legacy_sprite.is_playing() and legacy_sprite.frame == 0, "idle rests on first frame")
+	legacy.set_status_visuals(true, 2, false, 0.125)
+	check(legacy.status_infected, "gunslinger opt-in infection feedback accepts status")
+	check(legacy_sprite.modulate.g > legacy_sprite.modulate.r, "sprite infection tint")
+	legacy.set_status_visuals(false, 0, false, 0)
+	check(legacy_sprite.modulate == Color.WHITE, "sprite clean tint restored")
 	for frame in range(6):
 		await process_frame
 	if DisplayServer.get_name() != "headless":

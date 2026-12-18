@@ -133,6 +133,18 @@ extends CharacterBody3D
 # scythe swing rotates the model across the payload's REAL arc, centred on
 # the aim, in WeaponDefinition.swing_seconds; the ground sector drawn by the
 # arena shows the exact reach and arc of the one hit test.
+# WEAPON LOOKS (docs/ARCHITECTURE.md "Weapon looks and skin accents"): the
+# drawn weapon is chosen per Player instance, in this order:
+#   1. appearance.weapon_scene   explicit replacement scene (unchanged)
+#   2. weapon_look_override      per-instance WeaponLook (QA / tests)
+#   3. appearance.weapon_look    the shipped animated weapon sprite
+#   4. the code-built model      fallback when 1-3 are missing or invalid
+# A replacement hides only the code-built MESHES (Box; Scythe/Shaft,
+# Scythe/Head/Collar, Scythe/Head/Blade). WeaponModel, Scythe and Scythe/Head
+# stay as nodes, so the swing origin, the Titan overlay parent and every
+# fallback path keep working. hide_weapon_with_sprite hides the whole weapon
+# only while NO replacement is shown; appearance.hide_weapon always hides it.
+# Presentation only: no origin, hit test, timer, stat, RNG or sound reads it.
 #
 # BODY COLLISIONS (rules and layers: scripts/physics/body_contacts.gd)
 # The player is blocked by grounded enemy bodies (layer value 16) and walls, and
@@ -224,8 +236,13 @@ const DASH_COLOR := Color(1.0, 0.78, 0.42)
 #                           set_ultimate_weapon_overlay() parents ONE
 #                           Ultimate-owned node to the scythe head (the shaft
 #                           tip) and hides the plain steel blade while it is
-#                           attached; null removes it and shows the blade
-#                           again. Shaft, hands, aim and swing are untouched.
+#                           attached; null removes it and restores the blade
+#                           (hidden again under a weapon look / scene, see
+#                           WEAPON LOOKS). Shaft, hands, aim and swing are
+#                           untouched; Scythe/Head stays a visible node, and
+#                           a look with head_texels moves it onto the drawn
+#                           blade root, so the overlay is always seen and is
+#                           scaled once by set_ultimate_weapon_scale.
 #   ULTIMATE DASH + MUTEX   Last Harvest: begin_ultimate_dash() moves the body
 #                           in THIS physics step with move_and_slide (walls
 #                           stop it), phasing through enemy BODIES. It only
@@ -362,6 +379,11 @@ var _trait_health: Object = null
 var character_id: int = 0
 var character: CharacterDefinition
 var weapon: WeaponDefinition
+# Only the player has this small WORLD sweep. It never pushes the actor.
+@onready var _clearance := get_node_or_null(^"BarrelClearance") as ShapeCast3D
+const ShotKernel := preload("res://scripts/combat/projectile_kernel.gd")
+var _barrel_ray: PhysicsRayQueryParameters3D
+var _barrel_gap := 1.0
 var upgrades: UpgradeState
 # All gameplay randomness of this player (critical hits, Double Blast).
 # Validation seeds it (combat_rng.seed = ...) for reproducible checks.
@@ -376,7 +398,13 @@ var body_material: StandardMaterial3D
 # permanently once the run has a result. It blocks new attacks and freezes
 # the delayed follow-up cue below, so no sound or shot can belong to a run
 # that has already ended. Scene reload creates a new Player set to true.
-var combat_enabled := true
+# WEAPON LOOKS: every disarm (pause, modal, travel, secured finale, result)
+# returns the weapon art to its resting frame at once (presentation only).
+var combat_enabled := true:
+	set(value):
+		combat_enabled = value
+		if not value:
+			_rest_weapon_look()
 # Set only by the debug fixture overlay. GUI event consumption alone cannot
 # stop Input.is_action_pressed polling, so pointer and typing gates are explicit.
 var debug_pointer_blocked := false
@@ -400,6 +428,8 @@ var double_blast_count: int = 0
 
 # WHIRLWIND: counts ordinary swings; the Nth swing is radial and resets it.
 var swing_counter: int = 0
+var _cut_facing := Vector3.ZERO
+var _cut_left := 0.0
 var whirlwind_count: int = 0
 
 # HOT BARREL (see header): valid trigger pulls since the last hot salvo.
@@ -516,6 +546,20 @@ var appearance: ActorAppearance = null
 var visual_binding: ActorVisualBindingScript = null
 var appearance_problems := PackedStringArray()
 var weapon_appearance: Node3D = null
+# WEAPON LOOKS (see PRESENTATION). weapon_look_override: set it before the
+# Player enters the tree, or call set_weapon_look_override() later; it is
+# never written back to a shared resource. weapon_look: the resolved look of
+# THIS instance (also the source of ultimate_accent()); weapon_look_view: the
+# shown sprite (null = code-built model or a weapon scene).
+const WeaponLookViewScript := preload("res://scripts/presentation/actors/weapon_look_view.gd")
+const ScytheTrailScript := preload("res://scripts/presentation/scythe_trail.gd")
+var blade_trail: ScytheTrailScript
+var weapon_look_override: WeaponLook = null
+var weapon_look: WeaponLook = null
+var weapon_look_view: WeaponLookViewScript = null
+var _builtin_weapon_parts: Array[Node3D] = []
+var _builtin_weapon_hidden := false
+var _scythe_head_rest := Transform3D.IDENTITY
 
 # Controller aim state (see CONTROLLER AIM AND INPUT). The stick
 # direction belongs to this Player, so every new run starts without one.
@@ -579,6 +623,11 @@ func _ready() -> void:
 	# ACTOR PRESENTATION: a custom visual scene replaces capsule and sprite.
 	_bind_custom_visual(supplied_sprite, shadow)
 	_build_weapon_model()
+	if weapon.model_kind == WeaponDefinition.ModelKind.SCYTHE:
+		blade_trail = ScytheTrailScript.new()
+		blade_trail.name = "ScytheTrail"
+		add_child(blade_trail)
+		blade_trail.setup(weapon_mesh)
 	_build_aim_indicator()
 	# Solid enemy bodies block the player from the first frame.
 	_refresh_body_collision()
@@ -599,7 +648,11 @@ func _build_weapon_model() -> void:
 	weapon_mesh.name = "WeaponModel"
 	weapon_pivot.add_child(weapon_mesh)
 	if weapon.model_kind == WeaponDefinition.ModelKind.SCYTHE:
-		weapon_mesh.add_child(_build_scythe())
+		var scythe := _build_scythe()
+		weapon_mesh.add_child(scythe)
+		for path: NodePath in [^"Shaft", ^"Head/Collar", ^"Head/Blade"]:
+			_builtin_weapon_parts.append(scythe.get_node(path) as Node3D)
+		_scythe_head_rest = (scythe.get_node(^"Head") as Node3D).transform
 	else:
 		var block := MeshInstance3D.new()
 		block.name = "Box"
@@ -614,15 +667,118 @@ func _build_weapon_model() -> void:
 		block.mesh = shape
 		block.position.z = -shape.size.z * 0.5 - 0.3
 		weapon_mesh.add_child(block)
-	# Hide the weapon only when sprite art that already draws it is active,
-	# so it does not clip through the 2.5D character art.
-	if body_sprite != null and character.hide_weapon_with_sprite:
-		weapon_mesh.visible = false
-	# ACTOR PRESENTATION: sprite visual scenes follow the same rule; the
-	# appearance may hide the code-built weapon or replace its look.
-	if visual_binding != null and visual_binding.is_sprite_visual() and character.hide_weapon_with_sprite:
-		weapon_mesh.visible = false
+		_builtin_weapon_parts.append(block)
 	_apply_weapon_appearance()
+	_compose_weapon_presentation()
+
+
+func _compose_weapon_presentation() -> void:
+	# The visibility rules of WEAPON LOOKS (see PRESENTATION); idempotent, so
+	# set_weapon_look_override() can call it again at runtime.
+	_detach_weapon_look()
+	weapon_look = weapon_look_override if weapon_look_override != null \
+		else (appearance.weapon_look if appearance != null else null)
+	if weapon_appearance == null and weapon_look != null:
+		_attach_weapon_look()
+	var replaced := weapon_appearance != null or weapon_look_view != null
+	_set_builtin_weapon_visible(not replaced)
+	# The legacy rule: sprite art that already draws a weapon hides the
+	# code-built one so it does not clip through the 2.5D art. A replacement
+	# stays visible (it is meant to be seen with a body sprite).
+	var sprite_body := body_sprite != null or (visual_binding != null and visual_binding.is_sprite_visual())
+	var hidden := sprite_body and character.hide_weapon_with_sprite and not replaced
+	weapon_mesh.visible = not (hidden or (appearance != null and appearance.hide_weapon))
+
+
+func _attach_weapon_look() -> void:
+	var problems := weapon_look.problems()
+	if not problems.is_empty():
+		appearance_problems.append_array(problems)
+		push_warning("Player: the %s weapon look was rejected (%s); the code-built weapon is kept."
+			% [character.id, "; ".join(problems)])
+		return
+	var view := WeaponLookViewScript.new()
+	view.setup(weapon_look, weapon_mesh, weapon_pivot, body_sprite)
+	if visual_binding != null:
+		view.bind_rig(visual_binding)
+		view.grip_anchor = visual_binding.anchor_node(&"weapon")
+	weapon_mesh.add_child(view)
+	weapon_look_view = view
+	_place_scythe_head(weapon_look.head_reach())
+
+
+func _detach_weapon_look() -> void:
+	if weapon_look_view != null and is_instance_valid(weapon_look_view):
+		weapon_mesh.position = Vector3.ZERO
+		weapon_mesh.remove_child(weapon_look_view)
+		weapon_look_view.queue_free()
+	weapon_look_view = null
+	_place_scythe_head(0.0)
+
+
+func _place_scythe_head(reach: float) -> void:
+	# The code-built head (the Titan overlay parent) sits on the shown art's
+	# blade root while a look with head_texels is shown; 0 = its rest place.
+	var scythe := weapon_mesh.get_node_or_null(^"Scythe") as Node3D
+	var head := scythe.get_node_or_null(^"Head") as Node3D if scythe != null else null
+	if head == null:
+		return
+	head.transform = _scythe_head_rest
+	if reach > 0.0:
+		var target := Vector3(weapon_look.anchor.x, weapon_look.anchor.y, weapon_look.anchor.z - reach)
+		head.position = scythe.transform.affine_inverse() * target
+
+
+func _set_builtin_weapon_visible(shown: bool) -> void:
+	# Only the code-built MESHES; their structural parents stay visible. The
+	# plain blade stays hidden while a Titan overlay replaces it.
+	_builtin_weapon_hidden = not shown
+	for part in _builtin_weapon_parts:
+		if is_instance_valid(part):
+			part.visible = shown
+	if has_ultimate_weapon_overlay():
+		var blade := weapon_mesh.get_node_or_null(^"Scythe/Head/Blade") as Node3D
+		if blade != null:
+			blade.visible = false
+
+
+func set_weapon_look_override(look: WeaponLook) -> void:
+	# Per-instance look (QA tinted placeholders, tests); null returns to the
+	# appearance's look. Shared resources are never written.
+	weapon_look_override = look
+	if weapon_mesh != null:
+		_compose_weapon_presentation()
+
+
+func ultimate_accent(ultimate_id: StringName) -> Color:
+	# The cosmetic tint of `ultimate_id`'s player-owned art (WHITE = shipped
+	# palette). Read by UltimateEffect.begin; presentation only.
+	return weapon_look.accent_for(ultimate_id) if weapon_look != null else Color.WHITE
+
+
+func _present_weapon_attack() -> void:
+	if is_instance_valid(weapon_look_view):
+		weapon_look_view.play_attack()
+
+
+# The FX draw pass may follow the current frame of an animated barrel.
+# Do not redirect projectile spawns, LOS checks or delayed volleys here.
+func visual_muzzle(direction: Vector3, fallback: Vector3) -> Vector3:
+	if is_instance_valid(weapon_look_view) and weapon_look_view.is_visible_in_tree():
+		return weapon_look_view.muzzle_point(direction, fallback)
+	return fallback
+
+
+func _rest_weapon_look() -> void:
+	if blade_trail != null:
+		blade_trail.clear()
+		if weapon_tween != null and weapon_tween.is_valid():
+			weapon_tween.kill()
+		weapon_mesh.rotation = Vector3.ZERO
+		if is_instance_valid(weapon_look_view):
+			weapon_look_view.reset_guard()
+	if is_instance_valid(weapon_look_view) and not weapon_look_view.is_resting():
+		weapon_look_view.rest()
 
 
 func _bind_custom_visual(supplied_sprite: AnimatedSprite3D, shadow: Sprite3D) -> void:
@@ -649,35 +805,26 @@ func _bind_custom_visual(supplied_sprite: AnimatedSprite3D, shadow: Sprite3D) ->
 
 
 func _apply_weapon_appearance() -> void:
-	# Optional weapon look (ActorAppearance weapon group). It is a child of the
-	# weapon swing node, so it turns with the real aim and swing; the code-built
-	# parts are hidden. Never an origin: shots and swings read actor space.
-	if appearance == null:
+	# Optional weapon scene (ActorAppearance weapon group; it wins over a
+	# weapon look). It is a child of the weapon swing node, so it turns with
+	# the real aim and swing; _compose_weapon_presentation hides the code-built
+	# meshes. Never an origin: shots and swings read actor space.
+	if appearance == null or appearance.weapon_scene == null:
 		return
-	if appearance.weapon_scene != null:
-		var instance: Node = null
-		if appearance.weapon_scene.can_instantiate():
-			instance = appearance.weapon_scene.instantiate()
-		var report := ActorVisualAuditScript.audit_instance(instance)
-		if instance is Node3D and (report["errors"] as PackedStringArray).is_empty():
-			# Bounded walk over the existing direct weapon parts only (taken
-			# before the appearance instance is added, so it is never hidden).
-			var part_count := weapon_mesh.get_child_count()
-			for part_index in range(part_count):
-				var part := weapon_mesh.get_child(part_index)
-				if part is Node3D:
-					(part as Node3D).visible = false
-			weapon_appearance = instance as Node3D
-			weapon_appearance.name = "WeaponAppearance"
-			weapon_mesh.add_child(weapon_appearance)
-		else:
-			appearance_problems.append_array(report["errors"] as PackedStringArray)
-			push_warning("Player: the %s weapon appearance was rejected (%s); the code-built weapon is kept."
-				% [character.id, "; ".join(report["errors"] as PackedStringArray)])
-			if instance != null:
-				instance.free()
-	if appearance.hide_weapon:
-		weapon_mesh.visible = false
+	var instance: Node = null
+	if appearance.weapon_scene.can_instantiate():
+		instance = appearance.weapon_scene.instantiate()
+	var report := ActorVisualAuditScript.audit_instance(instance)
+	if instance is Node3D and (report["errors"] as PackedStringArray).is_empty():
+		weapon_appearance = instance as Node3D
+		weapon_appearance.name = "WeaponAppearance"
+		weapon_mesh.add_child(weapon_appearance)
+	else:
+		appearance_problems.append_array(report["errors"] as PackedStringArray)
+		push_warning("Player: the %s weapon appearance was rejected (%s); the code-built weapon is kept."
+			% [character.id, "; ".join(report["errors"] as PackedStringArray)])
+		if instance != null:
+			instance.free()
 
 
 func _update_custom_visual(delta: float, move_dir: Vector3, aim_dir: Vector3) -> void:
@@ -687,12 +834,19 @@ func _update_custom_visual(delta: float, move_dir: Vector3, aim_dir: Vector3) ->
 		return
 	var firing := combat_enabled and not _pointer_blocked() and not debug_typing \
 		and GameInput.gameplay_pressed(&"shoot") and aim_dir != Vector3.ZERO
-	var facing_vec := aim_dir if firing else move_dir
+	var rigged := visual_binding.model.has_method(&"set_rig_motion")
+	var facing_vec := aim_dir if (firing or rigged) and not aim_dir.is_zero_approx() else move_dir
 	if facing_vec.length_squared() > 0.001:
 		visual_binding.set_direction(facing_vec)
 		if appearance.face_movement and not visual_binding.is_sprite_visual():
 			visual_binding.root.rotation.y = atan2(-facing_vec.x, -facing_vec.z)
-	visual_binding.update_locomotion(velocity, delta, false)
+	visual_binding.update_locomotion(velocity, delta, false, facing_vec)
+	if rigged:
+		var state := visual_binding.requested_state()
+		var travel := Vector3.ZERO if state in [&"idle", &"death"] else move_dir
+		visual_binding.model.call(&"set_rig_motion", travel, aim_dir)
+		if aim_dir.length_squared() > 0.001:
+			visual_binding.set_direction(aim_dir)
 
 
 func _present_custom_attack() -> void:
@@ -713,7 +867,7 @@ func get_visual_anchor_position(anchor: StringName) -> Vector3:
 	return global_position + Vector3.UP * height
 
 
-func _build_scythe() -> MeshInstance3D:
+func _build_scythe() -> Node3D:
 	# A clearly identifiable, original code-built scythe (no art assets):
 	#   shaft   a long dark-wood cylinder along local -Z (the aim direction),
 	#           held near its end so most of it extends forward
@@ -721,12 +875,17 @@ func _build_scythe() -> MeshInstance3D:
 	#   blade   a flat curved steel crescent at the far end, perpendicular to
 	#           the shaft and sweeping back towards the holder, readable from
 	#           the tilted top-down camera
-	# The returned node is the shaft; the parts are its children, so the swing
-	# rotates the whole scythe around the pivot (the player's hands).
+	# The returned node "Scythe" carries the shaft's transform; the shaft
+	# mesh is its child "Shaft" and "Head" holds collar and blade, so a weapon
+	# look can hide the meshes while Scythe/Head stays a visible parent (the
+	# Titan overlay). The swing rotates the whole scythe around the pivot.
 	var length := maxf(0.6, weapon.model_size.z)
 	var radius := clampf(weapon.model_size.x * 0.5, 0.015, 0.08)
-	var shaft := MeshInstance3D.new()
+	var shaft := Node3D.new()
 	shaft.name = "Scythe"
+	var shaft_mesh := MeshInstance3D.new()
+	shaft_mesh.name = "Shaft"
+	shaft.add_child(shaft_mesh)
 	var tube := CylinderMesh.new()
 	tube.top_radius = radius
 	tube.bottom_radius = radius * 1.15
@@ -735,7 +894,7 @@ func _build_scythe() -> MeshInstance3D:
 	wood.albedo_color = weapon.model_color
 	wood.roughness = 0.8
 	tube.material = wood
-	shaft.mesh = tube
+	shaft_mesh.mesh = tube
 	# CylinderMesh is vertical: lay it along -Z; the grip end sits 0.25 m
 	# behind the pivot, the head end at -(length - 0.25).
 	shaft.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
@@ -922,11 +1081,17 @@ func _physics_process(delta: float) -> void:
 		ultimate_dash_step.emit(step_start, global_position)
 		if ultimate_dash_left <= 0.0001 or ultimate_dash_time <= 0.0:
 			_end_ultimate_dash()
-	_update_sprite_animation(move_direction, direction)
-	_update_custom_visual(delta, move_direction, direction)
+	# Keep the torso and blade on the resolved arc while feet and live input
+	# remain independent. A new accepted strike can immediately take over.
+	_cut_left = maxf(0.0, _cut_left - delta)
+	var shown_aim := _cut_facing if _cut_left > 0.0 else direction
+	_update_sprite_animation(move_direction, shown_aim)
+	_update_custom_visual(delta, move_direction, shown_aim)
 
-	if direction != Vector3.ZERO:
-		weapon_pivot.look_at(weapon_pivot.global_position + direction, Vector3.UP)
+	if shown_aim != Vector3.ZERO:
+		weapon_pivot.look_at(weapon_pivot.global_position + shown_aim, Vector3.UP)
+	if combat_enabled and weapon.muzzle_forward > 0.0:
+		_update_clearance(-weapon_pivot.global_basis.z, delta)
 	if not combat_enabled:
 		return
 	_update_soul_harvest(delta)
@@ -1040,6 +1205,32 @@ func _update_follow_up(delta: float) -> void:
 		GameAudio.play_sfx(weapon.follow_up_sound)
 
 
+func _update_clearance(aim: Vector3, delta: float) -> void:
+	if _clearance == null or not is_instance_valid(weapon_look_view):
+		return
+	# Reuse one small world-only probe. NPCs must never make the pose jitter.
+	_clearance.target_position = _clearance.global_basis.inverse() * aim * weapon.muzzle_forward
+	_clearance.force_shapecast_update()
+	var safe := _clearance.get_closest_collision_safe_fraction() if _clearance.is_colliding() else 1.0
+	# Tuck immediately on approach, ease out on retreat. No stale physics on a shot.
+	_barrel_gap = minf(safe, move_toward(_barrel_gap, 1.0, delta * weapon_look_view.look.raise_speed))
+	weapon_look_view.wall_fold = 1.0 - _barrel_gap
+
+
+func projectile_muzzle(eye: Vector3, aim: Vector3) -> Vector3:
+	# A fresh ray for each volley, including delayed shots with their own heading.
+	# The first close target or wall must remain in front of every pellet.
+	if weapon.muzzle_forward <= 0.0 or not is_inside_tree() or aim.is_zero_approx():
+		return eye
+	if _barrel_ray == null:
+		_barrel_ray = ShotKernel.make_ray(1 | 4) # WORLD and ENEMY_HIT, as on Bullet.
+	_barrel_ray.from = eye
+	_barrel_ray.to = eye + aim.normalized() * weapon.muzzle_forward
+	if not get_world_3d().direct_space_state.intersect_ray(_barrel_ray).is_empty():
+		return eye
+	return _barrel_ray.to
+
+
 func _update_pending_volley(delta: float) -> void:
 	# Release the Double Blast follow-up once its short delay has passed.
 	# It leaves from the player's CURRENT position (the player may have moved
@@ -1053,7 +1244,8 @@ func _update_pending_volley(delta: float) -> void:
 	pending_volley = null
 	pending_volley_remaining = -1.0
 	double_blast_count += 1
-	var volley_origin := global_position + Vector3.UP * 0.9
+	volley.shooter_eye = global_position + Vector3.UP * 0.9
+	var volley_origin := projectile_muzzle(volley.shooter_eye, pending_volley_direction)
 	_fire_volley(volley_origin, pending_volley_direction, volley)
 	# Presentation-only notice of THIS real volley (see follow_up_fired).
 	follow_up_fired.emit(volley_origin, pending_volley_direction, volley)
@@ -1070,6 +1262,9 @@ func _perform_attack(direction: Vector3) -> void:
 	# ACTOR PRESENTATION: the custom visual's attack animation (presentation
 	# only; the origin above stays the actor-space shot height).
 	_present_custom_attack()
+	# WEAPON LOOKS: one attack animation per real trigger / swing (never per
+	# pellet, never for a Double Blast follow-up); a retrigger restarts it.
+	_present_weapon_attack()
 	var payload := AttackPayload.from_stats(stats)
 	# One unique id per trigger/swing (see ACTION IDS).
 	payload.attack_id = _next_action_id()
@@ -1122,6 +1317,9 @@ func _perform_attack(direction: Vector3) -> void:
 			# from the weapon resource itself; never read by damage or procs.
 			payload.shot_style = ReaperArt.style_for_weapon(weapon)
 			melee_requested.emit(origin, direction, payload, _roll_critical(payload))
+			_cut_facing = direction
+			if not direction.is_zero_approx():
+				weapon_pivot.look_at(weapon_pivot.global_position + direction, Vector3.UP)
 			_animate_swing(payload)
 		_:
 			projectile_triggers += 1
@@ -1215,6 +1413,8 @@ func _fire_trigger_volley(origin: Vector3, direction: Vector3, salvo: AttackPayl
 	# spawned, so a listener (Crossfire's guaranteed aim carrier) may hold them
 	# for the notice that is GUARANTEED to follow in this call. Nothing about
 	# count, spread, RNG, rumble, sound or timing changes.
+	salvo.shooter_eye = origin
+	origin = projectile_muzzle(origin, direction)
 	trigger_volley_open = true
 	_fire_volley(origin, direction, salvo)
 	trigger_volley_open = false
@@ -1260,30 +1460,42 @@ func _apply_titan_modifier(payload: AttackPayload) -> void:
 	payload.titan_damage_mult = clampf(float(ultimate_melee_modifier.get("damage_mult", 1.0)), 1.0, 3.0)
 
 
+func _start_blade_trail(payload: AttackPayload, duration: float) -> void:
+	if blade_trail == null or weapon_appearance != null or not weapon_mesh.is_visible_in_tree():
+		return
+	if weapon_look_view != null:
+		weapon_look_view.sync_pose()
+	blade_trail.strike(duration, payload.titan_reach > payload.reach, ultimate_accent(&"titan_scythe"), payload.is_whirlwind)
+
+
 func _animate_swing(payload: AttackPayload) -> void:
-	# The weapon sweeps across the payload's REAL arc, centred on the aim:
-	# from +arc/2 to -arc/2 around the pivot (the hands), so the blade's path
-	# and the arena's ground sector cover the same angles as the single hit
-	# test. The Whirlwind swing spins the weapon once around (360 degrees).
-	# Visual only: damage was already resolved by the arena for this swing.
+	# The arena has already resolved this attack. Only the artwork changes.
 	if weapon_tween != null and weapon_tween.is_valid():
 		weapon_tween.kill()
 	weapon_tween = create_tween()
 	var duration := clampf(weapon.swing_seconds, 0.05, 0.4)
-	if payload.is_whirlwind:
-		weapon_mesh.rotation.y = 0.0
-		weapon_tween.tween_property(weapon_mesh, "rotation:y", TAU, duration + 0.08)
-		weapon_tween.tween_callback(func() -> void: weapon_mesh.rotation.y = 0.0)
-		return
-	# weapon_mesh is the swing origin AT the pivot (see _build_weapon_model),
-	# so rotating it sweeps the whole model around the hands.
-	# A Titan Scythe swing sweeps its REAL (enlarged) arc.
+	var art := weapon_look_view
+	var chain := art != null and art.look.shoulder_carry and not payload.is_whirlwind
+	var reverse := chain and art.next_backhand
 	var swing_arc := payload.titan_arc if payload.titan_arc > 0.0 else payload.arc_degrees
-	var half_arc := deg_to_rad(clampf(swing_arc, 10.0, 300.0) * 0.5)
-	weapon_mesh.rotation.y = half_arc
-	weapon_tween.tween_property(weapon_mesh, "rotation:y", -half_arc, duration) \
-		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	weapon_tween.tween_property(weapon_mesh, "rotation:y", 0.0, duration * 0.4)
+	var half_arc := deg_to_rad(clampf(swing_arc, 10.0, 300.0) * (0.5 if not reverse else -0.5))
+	var opening := 0.0 if payload.is_whirlwind else half_arc
+	var end := -TAU if payload.is_whirlwind else -half_arc
+	var cut := duration + (0.08 if payload.is_whirlwind else 0.0)
+	_cut_left = cut if art != null and not _cut_facing.is_zero_approx() else 0.0
+	if art != null:
+		art.take_guard(chain and not reverse, reverse)
+	# Roll the edge around the haft between successive cuts. This also rotates
+	# the attached Titan crescent and trail. A full spin ends the sequence.
+	weapon_mesh.rotation = Vector3(0, opening, PI if reverse else 0.0)
+	_start_blade_trail(payload, cut)
+	weapon_tween.tween_property(weapon_mesh, "rotation:y", end, cut).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	if payload.is_whirlwind:
+		weapon_tween.tween_callback(func() -> void: weapon_mesh.rotation = Vector3.ZERO)
+	elif chain:
+		weapon_tween.tween_property(weapon_mesh, "rotation:z", 0.0 if reverse else PI, duration * 0.72).set_trans(Tween.TRANS_SINE)
+	else:
+		weapon_tween.tween_property(weapon_mesh, "rotation:y", 0.0, duration * 0.4)
 
 
 func _projectile_angle(index: int, count: int, spread: float) -> float:
@@ -1440,6 +1652,8 @@ func cancel_transient_actions() -> void:
 	# also cancels the whole sequence and releases the lock).
 	cancel_ultimate_dash()
 	velocity = Vector3.ZERO
+	# Presentation: no attack animation continues into the new area.
+	_rest_weapon_look()
 
 
 func _end_dash() -> void:
@@ -1515,7 +1729,11 @@ func set_ultimate_melee_modifier(modifier: Dictionary) -> void:
 func set_ultimate_weapon_scale(scale_factor: float) -> void:
 	# Presentation only (the giant Titan Scythe); 1.0 restores the model.
 	if weapon_mesh != null:
+		var old_scale := weapon_mesh.scale.x
 		weapon_mesh.scale = Vector3.ONE * clampf(scale_factor, 0.5, 3.0) if is_finite(scale_factor) else Vector3.ONE
+
+		if not is_equal_approx(old_scale, weapon_mesh.scale.x) and is_instance_valid(weapon_look_view):
+			weapon_look_view.reset_guard()
 
 
 func set_ultimate_weapon_overlay(overlay: Node3D) -> bool:
@@ -1531,8 +1749,10 @@ func set_ultimate_weapon_overlay(overlay: Node3D) -> bool:
 	var head := weapon_mesh.get_node_or_null(^"Scythe/Head") as Node3D if weapon_mesh != null else null
 	var blade := head.get_node_or_null(^"Blade") as Node3D if head != null else null
 	if overlay == null or head == null:
+		# Restore the blade's OWN state: hidden again while a weapon look /
+		# scene replaces the code-built meshes (never a second blade).
 		if blade != null:
-			blade.visible = true
+			blade.visible = not _builtin_weapon_hidden
 		if overlay != null and is_instance_valid(overlay):
 			overlay.queue_free()
 		return false

@@ -54,7 +54,9 @@ extends Resource
 #                          when set it replaces the scene's frames for this
 #                          character only (needs walk_up/down/left/right)
 #   hide_weapon_with_sprite  hide the code-built weapon while sprite art is
-#                          active (the art already draws the weapon)
+#                          active (the art already draws the weapon); an
+#                          appearance weapon scene or weapon look is a
+#                          replacement and stays visible with the sprite
 # Characters without art (Desert Reaper, Scattergunner) keep their coloured
 # body AND their visible weapon model. Text fields above are neutral message
 # keys translated at display (see README "Localization").
@@ -67,7 +69,9 @@ extends Resource
 #   sprite_frames   new frames for the player scene's own AnimatedSprite3D
 #                   (the same directional walk_* path as sprite_frames here;
 #                   the appearance wins when both are set)
-#   weapon_scene    an optional weapon look on the weapon swing node
+#   weapon_scene    an optional weapon model on the weapon swing node
+#   weapon_look     the animated weapon sprite (WeaponLook; the shipped
+#                   pistol / scythe / shotgun art) and its cosmetic accent
 # Empty fields keep the behaviour above exactly. Shots, pellets and swings
 # keep their actor-space origins whatever is drawn.
 # ---------------------------------------------------------------------------

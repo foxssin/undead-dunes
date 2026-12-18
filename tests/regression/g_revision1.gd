@@ -8,7 +8,7 @@ extends SceneTree
 # texels / rendered pixels are proven by tests/visual/g_revision1_visual.gd.
 #
 #   sun        all 8 aims: every lance of a volley starts at the ONE muzzle
-#              point (eye + aim x 0.5 m) and every drawn lance / trail item
+#              point (eye + aim x 0.9 m) and every drawn lance / trail item
 #              ends no further back than that origin (young shots included);
 #              a moving shooter; 60 shots / s; a muzzle inside a wall fires
 #              nothing through it; a 1 s stall stays bounded; cancel clears
@@ -232,7 +232,7 @@ func _test_sun() -> void:
 		all_forward = all_forward and int(bounds["items"]) >= int(bounds["shots"]) and int(bounds["behind"]) == 0 \
 			and int(bounds["orphan"]) == 0
 		print("info: sun aim %s %s" % [str(aim.snapped(Vector3.ONE * 0.01)), str(bounds)])
-	check(all_origin, "all 8 aims: every lance of the newest volley starts at the ONE muzzle point eye + aim x 0.5 m")
+	check(all_origin, "all 8 aims: every lance of the newest volley starts at the ONE muzzle point eye + aim x 0.9 m")
 	check(all_forward, "all 8 aims: every drawn lance / trail lies on its shot's travelled segment, never behind its muzzle origin")
 	check(young_seen >= 8, "young shots (shorter than one lance) were present and judged (%d)" % young_seen)
 	# Muzzle flash and shots share the origin.
@@ -272,7 +272,7 @@ func _test_sun() -> void:
 	var walled: Node = await arena_with(Catalog.SUN_LANCE, 9102)
 	var wall_hero: Node3D = walled.player
 	Fixture.pin_aim(gi, walled, Vector3.RIGHT)
-	# The muzzle point (0.5 m ahead) lies INSIDE this wall (0.45 .. 0.65 m).
+	# The path to the muzzle (0.9 m ahead) crosses this wall (0.45 .. 0.65 m).
 	Fixture.add_wall(walled, wall_hero.global_position + Vector3(0.55, 1.0, 0.0), Vector3(0.2, 3.0, 6.0))
 	var hidden := Fixture.spawn(walled, Fixture.TANK, Vector3(4.0, 0.0, 0.0), 50.0)
 	await physics(3)
@@ -829,8 +829,8 @@ func _dragon_body_fire() -> void:
 	var animated := 0
 	var last_frames := _blaze_frames(fx)
 	var ticks_seen: Array[int] = []
-	# Waits of 7 / 10 / 10 flame steps (10 fps): never a multiple of the 4 frames.
-	for wait: int in [42, 60, 60]:
+	# Sample 6 / 10 / 10 flame steps. Allow a one-step clock boundary in either direction without sampling the same frame.
+	for wait: int in [36, 60, 60]:
 		await physics(wait)
 		var now: Array = dragon.call("blaze_records")
 		var walker_ticks := -1

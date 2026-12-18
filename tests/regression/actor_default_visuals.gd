@@ -9,7 +9,9 @@ extends SceneTree
 #
 #   stored    all 14 ActorAppearance profiles reference
 #             res://scenes/actors/visuals/defaults/<id>_visual.tscn (a
-#             standalone file, not the custom slot); each scene is visual-only
+#             standalone file, not the custom slot); the custom slot is empty
+#             except for the Desert Reaper, whose visual_scene is its rig
+#             (CUSTOM_RIGS); each original is visual-only
 #             (ActorVisualAudit clean, Node3D root, no script) with the
 #             expected mesh count and named parts; the 11 enemy originals are
 #             byte-identical to the extracted baseline hierarchy (SHA-256)
@@ -19,15 +21,24 @@ extends SceneTree
 #             same paths and the same meshes (class, size), materials
 #             (albedo, shading, transparency), visibility and transforms; the
 #             player originals equal the player scene's stored capsule /
-#             directional sprite and the character colours
+#             directional sprite and the character colours. The Gunslinger's
+#             directional sprite is its LEGACY look: the shipped definition
+#             defaults to the capsule (uses_scene_sprite off) and the sprite
+#             is validated through an explicit opt-in (an in-memory duplicate
+#             with uses_scene_sprite on; the shared resource is never written)
 #   preview   ActorAppearancePreview for every shipped definition instances
 #             the saved original itself (scene_file_path, mesh count) with a
-#             translucent collision proxy only; a profile without an original
-#             keeps the solid fallback proxy; children stay unowned
+#             translucent collision proxy only; a shipped custom body (the
+#             Desert Reaper rig) previews through the binding, and its saved
+#             original through an explicit fixture (the profile duplicated
+#             without its custom slot); a profile without an original keeps
+#             the solid fallback proxy; children stay unowned
 #   swap      the original is never a custom body (no binding); every saved
 #             original binds cleanly as a custom visual_scene (the duplicate
 #             workflow) without writing its shared materials; a custom
-#             visual_scene always wins over the original
+#             visual_scene always wins over the original; the shipped Desert
+#             Reaper rig (Sprite3D showing a SubViewport Skeleton2D, plus
+#             WeaponAnchor) binds cleanly and wins over its stored original
 #
 # Each section prints "SECTION <name> checks=N"; below its minimum it fails as
 # "FAIL: SECTION INCOMPLETE". Every minimum equals the section's full,
@@ -84,8 +95,12 @@ const SOURCE_SHA256 := {
 	"thirsting_saint": "b593502087baa88b2002d0b010bd12d38f6988ce4b89467811ce3ff19267b9d9",
 	"walker": "600bc599800078213c58409be4aacbd4c9d042c2676cd2ad2c371c6833a18b4d",
 }
+const REAPER_RIG := "res://scenes/actors/visuals/desert_reaper_rig.tscn"
+# Shipped profiles whose custom visual_scene slot is filled (id -> scene path).
+# Their default_visual (the stored original) is unchanged.
+const CUSTOM_RIGS := {"desert_reaper": REAPER_RIG, "scattergunner": "res://scenes/actors/visuals/scattergunner_rig.tscn"}
 const TOLERANCE := 0.002
-const SECTION_MINIMUMS := {"stored": 53, "parity": 36, "preview": 30, "swap": 17}
+const SECTION_MINIMUMS := {"stored": 53, "parity": 37, "preview": 31, "swap": 18}
 
 var checks := 0
 var failures := 0
@@ -315,10 +330,20 @@ func _test_stored() -> void:
 	for id: String in all_ids():
 		var look := appearance_of(id)
 		var packed: PackedScene = look.default_visual if look != null else null
+		# The custom slot: empty (built-in body) or the shipped rig (CUSTOM_RIGS);
+		# never the original itself.
+		var slot_ok := false
+		if look != null:
+			if CUSTOM_RIGS.has(id):
+				slot_ok = look.visual_scene != null and look.visual_scene.resource_path == String(CUSTOM_RIGS[id]) \
+					and look.uses_custom_body()
+			else:
+				slot_ok = look.visual_scene == null and not look.uses_custom_body()
 		check(packed != null and packed.resource_path == original_path(id) and not packed.resource_path.contains("::")
-			and ResourceLoader.exists(original_path(id)) and look.visual_scene == null and look.sprite_frames == null
-			and not look.uses_custom_body() and look.has_default_visual(),
-			"%s: the profile exposes its saved original %s (not a custom input)" % [id, original_path(id)])
+			and ResourceLoader.exists(original_path(id)) and slot_ok and look.sprite_frames == null
+			and look.has_default_visual(),
+			"%s: the profile exposes its saved original %s (not a custom input; custom slot %s)"
+			% [id, original_path(id), String(CUSTOM_RIGS.get(id, "empty"))])
 		var instance: Node = packed.instantiate() if packed != null and packed.can_instantiate() else null
 		var report := Audit.audit_instance(instance)
 		check(instance is Node3D and instance.get_script() == null and (report["errors"] as PackedStringArray).is_empty(),
@@ -387,6 +412,11 @@ func _test_parity() -> void:
 			"%s: the original is the player scene's capsule in the character colour" % id)
 		original.free()
 	var gunslinger := definition_of("gunslinger") as CharacterDefinition
+	# LEGACY SPRITE (explicit local opt-in): the stored original is the legacy
+	# directional sprite; the shipped definition no longer selects it, so the
+	# opt-in is an in-memory duplicate (the shared resource is never written).
+	var legacy := gunslinger.duplicate() as CharacterDefinition
+	legacy.uses_scene_sprite = true
 	var gun_original: Node = gunslinger.appearance.default_visual.instantiate()
 	var sprite := gun_original.get_node("AnimatedSprite3D") as AnimatedSprite3D
 	var hidden_capsule := gun_original.get_node("MeshInstance3D") as MeshInstance3D
@@ -395,8 +425,12 @@ func _test_parity() -> void:
 		and sprite.texture_filter == stored_sprite.texture_filter and transform_near(sprite.transform, stored_sprite.transform)
 		and frames_signature(sprite.sprite_frames) == frames_signature(stored_sprite.sprite_frames)
 		and hidden_mesh != null and near(hidden_mesh.radius, stored_mesh.radius) and not hidden_capsule.visible
-		and gunslinger.uses_sprite_art(),
-		"gunslinger: the original is the player scene's directional sprite with the extracted SpriteFrames")
+		and legacy.uses_sprite_art() and legacy.effective_sprite_frames() == null,
+		"gunslinger: the original is the player scene's directional sprite with the extracted SpriteFrames (legacy look, selected by an explicit opt-in)")
+	check(not gunslinger.uses_scene_sprite and not gunslinger.uses_sprite_art() and gunslinger.effective_sprite_frames() == null
+		and not gunslinger.uses_custom_visual() and stored_capsule.mesh is CapsuleMesh
+		and frames_signature(stored_sprite.sprite_frames) == frames_signature(load(FRAMES) as SpriteFrames),
+		"gunslinger: the shipped default is the player scene's coloured capsule (uses_scene_sprite off); the legacy frames stay in the player scene for opt-in")
 	gun_original.free()
 	player.free()
 
@@ -408,7 +442,24 @@ func _test_preview() -> void:
 	var preview: Node3D = preview_script.new()
 	for id: String in all_ids():
 		var look := appearance_of(id)
-		preview.set(&"appearance", null)
+		var original_look: ActorAppearance = null
+		if CUSTOM_RIGS.has(id):
+			# The shipped custom body previews through the binding (the custom
+			# visual_scene wins over the original).
+			preview.set(&"appearance", null)
+			preview.set(&"definition", definition_of(id))
+			var rig_shown := bool(preview.call(&"build_preview"))
+			var rig_binding: Object = preview.get(&"binding")
+			var rig_model: Node = rig_binding.get(&"model") as Node if rig_binding != null else null
+			check(rig_shown and rig_model != null and rig_model.scene_file_path == String(CUSTOM_RIGS[id])
+				and preview.get(&"default_instance") == null and (preview.get(&"problems") as PackedStringArray).is_empty(),
+				"%s: the preview shows the shipped custom rig %s through the binding" % [id, String(CUSTOM_RIGS[id])])
+			# Explicit fixture: the same profile without its custom slot previews
+			# the saved original (in-memory duplicate; the shipped profile is unchanged).
+			original_look = look.duplicate() as ActorAppearance
+			original_look.visual_scene = null
+			original_look.sprite_frames = null
+		preview.set(&"appearance", original_look)
 		preview.set(&"definition", definition_of(id))
 		var custom := bool(preview.call(&"build_preview"))
 		var shown := preview.get(&"default_instance") as Node3D
@@ -471,6 +522,25 @@ func _test_swap() -> void:
 		and custom.model.scene_file_path == MODEL_TEMPLATE and custom.animation_player != null,
 		"a custom visual_scene always wins over the original (separate custom animation path)")
 	custom.release()
+	# The shipped Desert Reaper rig: its custom visual_scene wins over its
+	# unchanged stored original (Sprite3D showing a SubViewport Skeleton2D).
+	var reaper_look := appearance_of("desert_reaper")
+	var rig := Binding.new()
+	var rig_ok := rig.bind(actor, reaper_look) and rig.problems.is_empty() and rig.model != null \
+		and rig.model.scene_file_path == REAPER_RIG and reaper_look.default_visual != null \
+		and reaper_look.default_visual.resource_path == original_path("desert_reaper") \
+		and rig.anchor_node(&"weapon") != null \
+		and rig.model.find_children("*", "CollisionObject3D", true, false).is_empty()
+	var viewport_sprite := false
+	var skeleton := false
+	if rig_ok:
+		for node in rig.model.find_children("*", "Sprite3D", true, false):
+			viewport_sprite = viewport_sprite or (node as Sprite3D).texture is ViewportTexture
+		for node in rig.model.find_children("*", "SubViewport", true, false):
+			skeleton = skeleton or not node.find_children("*", "Skeleton2D", true, false).is_empty()
+	check(rig_ok and viewport_sprite and skeleton,
+		"desert_reaper: the shipped rig binds cleanly (Sprite3D showing a SubViewport Skeleton2D, WeaponAnchor) and wins over the stored original")
+	rig.release()
 	var jackal := ActorAppearance.new()
 	jackal.visual_scene = appearance_of("jackal").default_visual
 	var status := Binding.new()

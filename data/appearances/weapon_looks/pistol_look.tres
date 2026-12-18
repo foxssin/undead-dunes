@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="WeaponLook" format=3]
+
+[ext_resource type="Script" path="res://scripts/presentation/actors/weapon_look.gd" id="1_look"]
+[ext_resource type="SpriteFrames" path="res://assets/sprites/weapons/pistol_frames.tres" id="2_frames"]
+
+[resource]
+resource_name = "pistol_look"
+script = ExtResource("1_look")
+sprite_frames = ExtResource("2_frames")
+idle_animation = &"idle"
+attack_animation = &"attack"
+grip = Vector2(20, 31)
+muzzle = Vector2(40, 26)
+attack_muzzles = PackedVector2Array(39, 24, 38, 22, 38, 23, 39, 24, 39, 25, 40, 26, 40, 26)
+pixel_size = 0.025
+anchor = Vector3(0, 0, 0)
+camera_nudge = 1.28
+fallback_grip = 0.40
+head_texels = 0.0
+hand_cover_sheet = "res://assets/sprites/gunslinger_sheet.png"
+hand_cover_sheet_size = Vector2i(256, 256)
+hand_cover_cells = {
+Vector2i(0, 128): Vector2(38, 27),
+Vector2i(64, 128): Vector2(36, 31),
+Vector2i(128, 128): Vector2(36, 31),
+Vector2i(192, 128): Vector2(36, 31),
+Vector2i(0, 192): Vector2(25, 26),
+Vector2i(64, 192): Vector2(27, 31),
+Vector2i(128, 192): Vector2(27, 31),
+Vector2i(192, 192): Vector2(27, 31)
+}
+ultimate_accent = Color(1, 1, 1, 1)
+ultimate_accents = {}

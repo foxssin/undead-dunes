@@ -4,6 +4,15 @@ extends SceneTree
 # live world glyphs and ground-water transparency ordering.
 const Paths := preload("res://tests/support/test_paths.gd")
 const InsightQuestDriver := preload("res://tests/support/insight_quest_driver.gd")
+# LEGACY SPRITE FIXTURE (explicit, test process only): the shipped Gunslinger
+# defaults to the coloured capsule with a separate animated weapon
+# (uses_scene_sprite off). This presentation check stages the legacy
+# directional sprite over the cistern water, so the catalog's in-memory
+# Gunslinger definition (the one Player._ready reads) opts in BEFORE the arena
+# enters the tree and is restored at teardown. Nothing is saved.
+const Catalog := preload("res://scripts/characters/character_catalog.gd")
+var legacy_definition: CharacterDefinition = null
+var legacy_prior := true
 var checks := 0
 var failures := 0
 
@@ -37,6 +46,12 @@ func run() -> void:
 	audio.debug_persistence_leases += 1
 	progress.begin_debug_lease()
 	locale.set_locale_now("en")
+	legacy_definition = Catalog.get_definition(0) as CharacterDefinition
+	legacy_prior = legacy_definition.uses_scene_sprite if legacy_definition != null else true
+	check(legacy_definition != null and legacy_definition.id == &"gunslinger" and not legacy_prior,
+		"the shipped Gunslinger default is the capsule (uses_scene_sprite off); the sprite below is an explicit test opt-in")
+	if legacy_definition != null:
+		legacy_definition.uses_scene_sprite = true
 	var arena: Node = load("res://scenes/run/arena.tscn").instantiate()
 	arena.set("debug_fixture", true)
 	arena.set("area_seed", 31)
@@ -114,13 +129,16 @@ func run() -> void:
 	arena.run_state.immunity_remaining = 0.0
 	arena.player.set_status_visuals(false, 0, false, 0.0)
 	await frames(12)
-	check(arena.player.body_sprite != null, "Gunslinger uses the real sprite")
+	check(arena.player.body_sprite != null and arena.player.character == legacy_definition,
+		"Gunslinger uses the real sprite (explicit legacy opt-in)")
 	await capture("gunslinger-cistern-water.png")
 	field.set_area_context(&"surface", Rect2())
 	field.ensure_sites()
 	check(field.sites.has(&"memory_cache") and field.get_point(&"memory_cache") == original_point, "return rebuilds the same unclaimed surface cache")
 	change_scene_to_file("res://scenes/ui/menus/title_screen.tscn")
 	await frames(10)
+	if legacy_definition != null:
+		legacy_definition.uses_scene_sprite = legacy_prior
 	progress.end_debug_lease()
 	locale.end_debug_lease()
 	input.end_debug_lease()

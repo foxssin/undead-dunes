@@ -35,8 +35,10 @@ extends Resource
 #   anchors     weapon / effect / overhead visual anchors (node paths inside
 #               the visual scene) with actor-space fallback heights
 #   shadow      the pixel ground shadow on/off and its size
-#   weapon      an optional weapon appearance scene for player characters
-#   death       how a weapon-dependent Walker death is drawn for this look
+#   weapon      an optional weapon appearance scene for player characters, or
+#               a data-driven WeaponLook (animated weapon sprite plus an
+#               optional cosmetic Ultimate accent); the scene wins over the look
+#   death      how a weapon-dependent Walker death is drawn for this look
 #
 # WHAT IT NEVER OWNS
 # The gameplay root, collision shapes, radius, height, hit detection, attack
@@ -146,8 +148,13 @@ const STATES: Array[StringName] = [&"idle", &"move", &"windup", &"attack", &"rec
 # swing node, so it turns with the real aim and swing; projectile, pellet and
 # swing origins stay the actor-space values of the player.
 @export var weapon_scene: PackedScene
-# Hide the code-built weapon model (also when no weapon_scene is set).
+# Hide the code-built weapon model (also when no weapon_scene is set). It
+# hides a weapon_scene / weapon_look as well.
 @export var hide_weapon: bool = false
+# Player characters: the animated standard weapon sprite (WeaponLook). Used
+# when weapon_scene is empty; missing or invalid data keeps the code-built
+# weapon. Its ultimate accent is purely cosmetic (white = shipped palette).
+@export var weapon_look: WeaponLook
 
 @export_group("Death")
 @export var death_art: DeathArt = DeathArt.AUTO
@@ -219,4 +226,4 @@ func describe() -> Dictionary:
 		"default_visual": default_visual.resource_path if default_visual != null else "",
 		"sprite_frames": sprite_frames != null, "procedural_pose": procedural_pose, "death_art": int(death_art),
 		"authored_death_art": authored_death_art != null, "weapon_scene": weapon_scene != null,
-		"hide_weapon": hide_weapon}
+		"hide_weapon": hide_weapon, "weapon_look": weapon_look.resource_path if weapon_look != null else ""}

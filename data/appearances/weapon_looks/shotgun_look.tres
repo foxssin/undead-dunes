@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="WeaponLook" format=3]
+
+[ext_resource type="Script" path="res://scripts/presentation/actors/weapon_look.gd" id="1_look"]
+[ext_resource type="SpriteFrames" path="res://assets/sprites/weapons/shotgun_frames.tres" id="2_frames"]
+
+[resource]
+resource_name = "shotgun_look"
+script = ExtResource("1_look")
+sprite_frames = ExtResource("2_frames")
+idle_animation = &"idle"
+attack_animation = &"attack"
+grip = Vector2(24, 27)
+muzzle = Vector2(58, 24)
+attack_muzzles = PackedVector2Array(56, 24, 54, 23, 55, 23, 56, 24, 57, 24, 58, 24, 58, 24)
+pixel_size = 0.025
+anchor = Vector3(0, 0, 0)
+camera_nudge = 0.36
+rear_depth = -0.10
+head_texels = 0.0
+ultimate_accent = Color(1, 1, 1, 1)
+ultimate_accents = {}

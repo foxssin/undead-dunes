@@ -1,0 +1,267 @@
+extends AnimatedSprite3D
+
+# ---------------------------------------------------------------------------
+# WeaponLookView: shows one WeaponLook for one Player (docs/ARCHITECTURE.md
+# "Weapon looks and skin accents"). Created by Player._attach_weapon_look() as
+# a child of the weapon swing node (WeaponPivot/WeaponModel) and freed with it.
+# Presentation only: nothing reads this node back for gameplay.
+#
+# POSE (sync_pose, every frame and right before drawing)
+#   The sprite is top_level, so its pose is COMPOSED once from the swing node:
+#   swing.global_transform * (art plane, anchor). Aim (WeaponPivot.look_at),
+#   the swing / Whirlwind rotation and the Titan scale therefore apply exactly
+#   once, never twice. The art lies flat in the swing node's horizontal plane
+#   with its +X along the aim, so on screen it points where the shot goes, and
+#   it never turns edge-on to the tilted camera. When the aim points to the
+#   left of the screen the art is mirrored with flip_v plus a matching offset
+#   (never a negative scale, which some renderers cull), so the grip stays in
+#   the hands and the weapon is never upside down. A small deadband keeps the
+#   choice while aiming straight up / down the screen. The origin is then
+#   moved camera_nudge metres along the view axis (screen position unchanged
+#   for the orthographic gameplay camera) to stay in front of the body.
+#   HAND COVER: on a body sheet cell listed by the look (WeaponLook.hand_texel)
+#   the grip is placed on that cell's drawn hand instead.
+#
+# ANIMATION
+#   play_attack()  one call per REAL trigger / swing (Player._perform_attack),
+#                  restarting from frame 0 (a retrigger never continues a half
+#                  played attack)
+#   rest()         the idle resting frame (attack end, combat disabled, travel)
+#   The node inherits the Player's pause mode, so a paused tree freezes the
+#   frames; nothing here uses a timer or a tween.
+# ---------------------------------------------------------------------------
+
+# Weapon-space plane of the art: texture +X along the aim (-Z), texture +Y to
+# the left of the aim (-X), the face pointing up.
+const ART_BASIS := Basis(Vector3(0.0, 0.0, -1.0), Vector3(-1.0, 0.0, 0.0), Vector3(0.0, 1.0, 0.0))
+# |screen-side| of the aim below which the current mirror choice is kept.
+const FLIP_DEADBAND := 0.08
+# Camera axes used without a camera (a straight top-down view).
+const TOP_DOWN := Basis(Vector3(1.0, 0.0, 0.0), Vector3(0.0, 0.0, -1.0), Vector3(0.0, 1.0, 0.0))
+
+var look: WeaponLook = null
+var swing_node: Node3D = null
+var aim_node: Node3D = null
+var body: AnimatedSprite3D = null
+const RigAnchor := preload("res://scripts/presentation/actors/weapon_rig_anchor.gd")
+var grip_anchor: Node3D
+var flipped := false
+# Diagnostics (tests; gameplay never reads them).
+var attacks_started: int = 0
+var rests: int = 0
+var syncs: int = 0
+var covered := false
+
+
+func setup(weapon_look: WeaponLook, swing: Node3D, aim: Node3D, body_sprite: AnimatedSprite3D) -> void:
+	# Call once before add_child. `swing` = WeaponModel, `aim` = WeaponPivot.
+	look = weapon_look
+	swing_node = swing
+	aim_node = aim
+	body = body_sprite
+	name = "WeaponLookSprite"
+	top_level = true
+	sprite_frames = look.sprite_frames
+	pixel_size = look.pixel_size
+	centered = true
+	billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	shaded = false
+	double_sided = true
+	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	animation = look.idle_animation
+	frame = 0
+	offset = look.sprite_offset(false)
+	animation_finished.connect(_on_animation_finished)
+
+
+func _enter_tree() -> void:
+	if not RenderingServer.frame_pre_draw.is_connected(sync_pose):
+		RenderingServer.frame_pre_draw.connect(sync_pose)
+
+
+func _exit_tree() -> void:
+	if RenderingServer.frame_pre_draw.is_connected(sync_pose):
+		RenderingServer.frame_pre_draw.disconnect(sync_pose)
+
+
+func _ready() -> void:
+	sync_pose()
+
+
+# Shoulder carry is a visual blend. The real attack axis is the swing basis.
+# The binding owns animation priority and state. No input polling here.
+const Binding := preload("res://scripts/presentation/actors/actor_visual_binding.gd")
+var binding: Binding
+var hand_solver := Callable()
+
+func bind_rig(value: Binding) -> void:
+	binding = value
+	if is_instance_valid(value.model) and value.model.has_method(&"hold_weapon"):
+		hand_solver = Callable(value.model, &"hold_weapon")
+
+func muzzle_point(direction: Vector3, fallback: Vector3) -> Vector3:
+	# A lingering flash must not jump to a different aim on a quick turn.
+	if look.muzzle == Vector2.ZERO or (-aim_node.global_basis.z).normalized().dot(direction.normalized()) < 0.999:
+		return fallback
+	var texel := look.muzzle
+	if animation == look.attack_animation and frame < look.attack_muzzles.size():
+		texel = look.attack_muzzles[frame]
+	var relative := (texel - look.grip) * pixel_size
+	return global_transform * Vector3(relative.x, relative.y if flip_v else -relative.y, 0)
+
+var next_backhand := false
+var backhand := false
+var carry := 0.0
+var wall_fold := 0.0
+var _guard_age := 0.0
+var _breath := 0.0
+
+func take_guard(next: bool, reverse: bool) -> void:
+	next_backhand = next
+	backhand = reverse
+	_guard_age = 0.0
+
+func reset_guard() -> void:
+	take_guard(false, false)
+	carry = 0.0
+
+func _advance_carry(delta: float) -> void:
+	if not look.shoulder_carry or binding == null:
+		return
+	_breath = fmod(_breath + delta * 2.8, TAU)
+	_guard_age += delta
+	var titan := swing_node.scale.x > 1.01
+	if titan:
+		carry = 0.0
+	if _guard_age >= look.chain_seconds:
+		next_backhand = false
+		backhand = false
+	var resting := _guard_age >= look.chain_seconds and not titan and binding.current_action() == &""
+	carry = move_toward(carry, 1.0 if resting else 0.0, delta / maxf(0.01, look.stow_seconds if resting else look.draw_seconds))
+	if resting and carry >= 1.0:
+		swing_node.rotation = Vector3.ZERO
+
+func _shoulder_pose(axes: Basis) -> Transform3D:
+	var angle := deg_to_rad(look.carry_degrees + 1.4 * sin(_breath))
+	var shaft := axes.x * cos(angle) + axes.y * sin(angle)
+	var across := axes.y * cos(angle) - axes.x * sin(angle)
+	var feet := binding.root.global_position
+	var point := feet + axes.x * look.carry_offset.x + axes.y * (look.carry_offset.y + 0.012 * sin(_breath))
+	return Transform3D(Basis(shaft, across, axes.z), point - axes.z * 0.12)
+
+func _process(delta: float) -> void:
+	_advance_carry(delta)
+	sync_pose()
+
+
+func play_attack() -> void:
+	if look == null or sprite_frames == null or not sprite_frames.has_animation(look.attack_animation):
+		return
+	play(look.attack_animation)
+	set_frame_and_progress(0, 0.0)
+	attacks_started += 1
+
+
+func rest() -> void:
+	if look == null or is_resting():
+		return
+	stop()
+	animation = look.idle_animation
+	frame = 0
+	rests += 1
+
+
+func is_resting() -> bool:
+	return look != null and animation == look.idle_animation and frame == 0 and not is_playing()
+
+
+func _on_animation_finished() -> void:
+	if look != null and animation == look.attack_animation:
+		rest()
+
+
+static func screen_flip(aim: Vector3, screen_right: Vector3, previous: bool) -> bool:
+	# true = mirror the art (the aim points to the LEFT of the screen).
+	var flat_aim := Vector3(aim.x, 0.0, aim.z)
+	var flat_right := Vector3(screen_right.x, 0.0, screen_right.z)
+	if flat_aim.length_squared() < 0.000001 or flat_right.length_squared() < 0.000001:
+		return previous
+	var side := flat_aim.normalized().dot(flat_right.normalized())
+	if side < -FLIP_DEADBAND:
+		return true
+	if side > FLIP_DEADBAND:
+		return false
+	return previous
+
+
+func camera_axes() -> Basis:
+	var camera: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
+	return camera.global_basis.orthonormalized() if camera != null else TOP_DOWN
+
+
+func sync_pose() -> void:
+	if look == null or not is_inside_tree() or swing_node == null or not is_instance_valid(swing_node) \
+			or not swing_node.is_inside_tree():
+		return
+	syncs += 1
+	var axes := camera_axes()
+	var aim := -(aim_node.global_basis.z if aim_node != null and is_instance_valid(aim_node) else swing_node.global_basis.z)
+	# The scythe must keep its leading edge throughout a swing, including a full turn.
+	var mirror := look.head_texels <= 0.0 and screen_flip(aim, axes.x, flipped)
+	if mirror != flipped or flip_v != mirror:
+		flipped = mirror
+		flip_v = mirror
+		offset = look.sprite_offset(mirror)
+	# Only the visual swing origin follows the hand. WeaponPivot and attack
+	# origins remain independent of poses, art offsets and character scale.
+	var hold_basis := swing_node.global_basis
+	if wall_fold > 0.0 and look.muzzle != Vector2.ZERO:
+		# Fold the actual art around the grip. Keep the shot axis independent.
+		hold_basis = hold_basis * Basis(Vector3.RIGHT, deg_to_rad(look.tuck_degrees * sqrt(wall_fold)))
+	if hand_solver.is_valid():
+		hand_solver.call(-hold_basis.z.normalized(), axes, carry, backhand,
+			binding.requested_state(), binding.action_weight(), wall_fold)
+	var grip: Variant = RigAnchor.resolve_grip(grip_anchor)
+	if grip is Vector3 and (grip as Vector3).is_finite():
+		swing_node.global_position = grip
+	else:
+		var forward := look.fallback_grip if body == null and binding == null else 0.0
+		swing_node.position = Vector3.FORWARD * forward * (1.0 - wall_fold)
+	var pose := Transform3D(hold_basis, swing_node.global_position) * Transform3D(ART_BASIS, look.anchor)
+	var hand: Variant = _hand_point(axes)
+	covered = hand is Vector3
+	if covered:
+		pose.origin = hand
+	# When facing away the stock passes behind the shoulder and backpack.
+	var depth := look.camera_nudge
+	if binding != null and look.rear_depth != 0.0:
+		depth = lerpf(depth, look.rear_depth, smoothstep(0.32, 0.72, aim.normalized().dot(axes.y)))
+	# The physical Titan crescent is mounted on the head in the swing plane.
+	# Keep the enlarged steel edge one texel behind the spectral inlay.
+	if look.head_texels > 0.0 and swing_node.scale.x > 1.01:
+		depth = -pixel_size
+	pose.origin += axes.z * depth
+	if carry > 0.0 and binding != null and is_instance_valid(binding.root) and swing_node.scale.x < 1.01:
+		pose = pose.interpolate_with(_shoulder_pose(axes), smoothstep(0.0, 1.0, carry))
+	global_transform = pose
+
+
+func _hand_point(axes: Basis) -> Variant:
+	# HAND COVER: the world point of the drawn hand of the body's CURRENT frame
+	# (see WeaponLook.hand_texel), or null.
+	if body == null or not is_instance_valid(body) or not body.is_visible_in_tree() or body.sprite_frames == null:
+		return null
+	if not body.sprite_frames.has_animation(body.animation):
+		return null
+	var texture := body.sprite_frames.get_frame_texture(body.animation, body.frame)
+	var texel: Variant = look.hand_texel(texture)
+	if not texel is Vector2:
+		return null
+	var size := texture.get_size()
+	var corner := body.offset - (size * 0.5 if body.centered else Vector2.ZERO)
+	var column: float = (size.x - (texel as Vector2).x) if body.flip_h else (texel as Vector2).x
+	var row: float = (texel as Vector2).y if body.flip_v else size.y - (texel as Vector2).y
+	var plane := axes if body.billboard != BaseMaterial3D.BILLBOARD_DISABLED else body.global_basis.orthonormalized()
+	return body.global_position + (plane.x * (corner.x + column) + plane.y * (corner.y + row)) * body.pixel_size

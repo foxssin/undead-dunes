@@ -6,6 +6,7 @@
 script = ExtResource("1_weapon")
 display_name = "character.pistol"
 attack_style = 0
+muzzle_forward = 0.9
 base_interval = 0.45
 minimum_interval = 0.25
 damage = 100.0

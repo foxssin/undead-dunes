@@ -576,7 +576,7 @@ func _test_arena() -> void:
 	check(played(&"gun_shot") == 1, "ONE gun_shot report for the fan (%d)" % played(&"gun_shot"))
 	var origin := player.global_position + Vector3.UP * 0.9
 	var muzzle_point: Vector3 = newest(fx, Art.Kind.MUZZLE).get("point", Vector3.INF)
-	check(muzzle_point.distance_to(origin + Vector3.RIGHT * Fx.MUZZLE_FORWARD) < 0.01, "the muzzle sits on the real firing ray")
+	check(muzzle_point.distance_to(origin + Vector3.RIGHT * player.get("weapon").muzzle_forward) < 0.01, "the muzzle sits on the real firing ray")
 	var legacy_hidden := true
 	for bullet: Node in arena.bullets.get_children():
 		legacy_hidden = legacy_hidden and bool(bullet.get("pixel_style")) and not (bullet.get_node("MeshInstance3D") as Node3D).visible \

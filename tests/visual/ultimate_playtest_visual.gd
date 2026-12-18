@@ -407,7 +407,7 @@ func _dragon() -> void:
 		_spawn(arena, TANK, Vector3(-5.0, 0.0, -1.8))]
 	await physics(2)
 	dragon.call("apply_burn", primary, float(dragon.get("primary_tick")), false, (arena.ultimates as Node).context)
-	primary.call("take_attributed_hit", 99999.0, DamageSource.PROJECTILE)
+	primary.call("take_attributed_hit", float(primary.get("health")) + 1.0, DamageSource.PROJECTILE)
 	await physics(2)
 	paused = true
 	var burst_fx := _fx(arena)

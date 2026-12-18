@@ -2,11 +2,18 @@
 
 [ext_resource type="Script" path="res://scripts/presentation/actors/actor_appearance.gd" id="1_appearance"]
 [ext_resource type="PackedScene" path="res://scenes/actors/visuals/defaults/scattergunner_visual.tscn" id="2_default"]
+[ext_resource type="Resource" path="res://data/appearances/weapon_looks/shotgun_look.tres" id="3_weapon_look"]
+
+[ext_resource type="PackedScene" path="res://scenes/actors/visuals/scattergunner_rig.tscn" id="4_rig"]
 
 [resource]
 resource_name = "scattergunner"
 script = ExtResource("1_appearance")
 default_visual = ExtResource("2_default")
+visual_scene = ExtResource("4_rig")
+face_movement = false
+procedural_pose = false
+weapon_look = ExtResource("3_weapon_look")
 fallback_weapon_height = 0.95
 fallback_effect_height = 0.9
 fallback_overhead_height = 2.4

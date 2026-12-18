@@ -8,9 +8,13 @@ extends SceneTree
 #
 #   catalog    all 3 CharacterDefinitions and all 11 EnemyDefinitions reference
 #              their stored data/appearances/<id>.tres; every shipped
-#              appearance keeps the built-in body; EnemyDefinition.scene (the
-#              gameplay variant scene) is untouched and distinct; the player's
-#              legacy sprite fields keep their meaning
+#              appearance keeps the built-in body except the Desert Reaper's,
+#              whose custom rig (REAPER_RIG) replaces it with the scythe kept
+#              visible; EnemyDefinition.scene (the gameplay variant scene) is
+#              untouched and distinct; the Gunslinger defaults to its capsule
+#              and the player's legacy sprite fields keep their meaning through
+#              an explicit opt-in (an in-memory duplicate; nothing shared is
+#              written)
 #   audit      ActorVisualAudit: clean scenes pass; every physics / gameplay /
 #              camera / audio / timer node, a group and a foreign script is
 #              REJECTED with a readable reason; a non-Node3D root is rejected;
@@ -52,13 +56,15 @@ const SPRITE_TEMPLATE := "res://scenes/actors/visuals/templates/sprite3d_visual.
 const ANIMATED_TEMPLATE := "res://scenes/actors/visuals/templates/animated_sprite3d_visual.tscn"
 const CAPSULE_EXAMPLE := "res://scenes/actors/visuals/examples/walker_capsule_visual.tscn"
 const FRAMES := "res://assets/sprites/gunslinger_frames.tres"
+const REAPER_RIG := "res://scenes/actors/visuals/desert_reaper_rig.tscn"
+const REAPER_ORIGINAL := "res://scenes/actors/visuals/defaults/desert_reaper_visual.tscn"
 const CHARACTERS := ["gunslinger", "desert_reaper", "scattergunner"]
 const ENEMIES := ["walker", "runner", "tank", "bloated", "jackal", "scarab", "carrion_vulture", "burrowing_scorpion",
 	"dune_abomination", "gravebound_pursuer", "thirsting_saint"]
 # Enemies whose gameplay variant scene is their own (EnemyDefinition.scene).
 const VARIANT_SCENES := ["bloated", "jackal", "scarab", "carrion_vulture", "burrowing_scorpion", "dune_abomination",
 	"gravebound_pursuer", "thirsting_saint"]
-const SECTION_MINIMUMS := {"catalog": 42, "audit": 19, "binding": 31, "rejection": 6, "preview": 9, "death_art": 32}
+const SECTION_MINIMUMS := {"catalog": 43, "audit": 19, "binding": 31, "rejection": 6, "preview": 9, "death_art": 32}
 
 var checks := 0
 var failures := 0
@@ -187,8 +193,19 @@ func _test_catalog() -> void:
 		var look := definition.appearance if definition != null else null
 		check(look != null and look.resource_path == "res://data/appearances/%s.tres" % id,
 			"%s references its stored appearance" % id)
-		check(look != null and not look.uses_custom_body() and not definition.uses_custom_visual(),
-			"%s keeps its compatible built-in look" % id)
+		if id == "scattergunner":
+			check(look != null and look.visual_scene != null and look.visual_scene.resource_path == "res://scenes/actors/visuals/scattergunner_rig.tscn"
+				and look.sprite_frames == null and look.uses_custom_body() and definition.uses_custom_visual()
+				and look.default_visual != null and look.default_visual.resource_path == "res://scenes/actors/visuals/defaults/scattergunner_visual.tscn"
+				and not definition.hide_weapon_with_sprite and not look.hide_weapon, "Scattergunner keeps the shotgun with the custom rig")
+		elif id == "desert_reaper":
+			check(look != null and look.visual_scene != null and look.visual_scene.resource_path == REAPER_RIG
+				and look.sprite_frames == null and look.uses_custom_body() and definition.uses_custom_visual()
+				and look.default_visual != null and look.default_visual.resource_path == REAPER_ORIGINAL,
+				"%s replaces the built-in look with its custom rig (stored original unchanged)" % id)
+		else:
+			check(look != null and not look.uses_custom_body() and not definition.uses_custom_visual(),
+				"%s keeps its compatible built-in look" % id)
 	for id: String in ENEMIES:
 		var definition := load("res://data/enemies/%s.tres" % id) as EnemyDefinition
 		var look := definition.appearance if definition != null else null
@@ -202,10 +219,19 @@ func _test_catalog() -> void:
 			"%s keeps its gameplay variant scene slot unchanged and separate" % id)
 	var gunslinger := load("res://data/characters/gunslinger.tres") as CharacterDefinition
 	var reaper := load("res://data/characters/desert_reaper.tres") as CharacterDefinition
-	check(gunslinger.uses_scene_sprite and gunslinger.uses_sprite_art() and gunslinger.effective_sprite_frames() == null,
-		"the Gunslinger keeps the player scene's directional sprite")
-	check(not reaper.uses_sprite_art() and reaper.effective_sprite_frames() == null and not reaper.uses_custom_visual(),
-		"the Desert Reaper keeps the coloured 3D default with its visible scythe")
+	check(not gunslinger.uses_scene_sprite and not gunslinger.uses_sprite_art() and gunslinger.effective_sprite_frames() == null
+		and not gunslinger.uses_custom_visual(),
+		"the Gunslinger defaults to its coloured capsule (no scene sprite, no custom visual)")
+	# LEGACY SPRITE (explicit local opt-in): an in-memory duplicate; the shared
+	# definition and the shipped default are never written.
+	var legacy := gunslinger.duplicate() as CharacterDefinition
+	legacy.uses_scene_sprite = true
+	check(legacy.uses_sprite_art() and legacy.effective_sprite_frames() == null and not legacy.uses_custom_visual()
+		and not gunslinger.uses_scene_sprite,
+		"an explicit legacy opt-in still selects the player scene's directional sprite (its own frames); the shipped default stays off")
+	check(not reaper.uses_sprite_art() and reaper.effective_sprite_frames() == null and reaper.uses_custom_visual()
+		and not reaper.hide_weapon_with_sprite and not reaper.appearance.hide_weapon,
+		"the Desert Reaper shows its custom rig and keeps its visible scythe (hide_weapon_with_sprite off)")
 	var sprite_look := ActorAppearance.new()
 	sprite_look.sprite_frames = load(FRAMES) as SpriteFrames
 	check(sprite_look.uses_custom_body() and sprite_look.animation_for(&"move") == &"move"

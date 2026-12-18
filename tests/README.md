@@ -85,6 +85,16 @@ Design: [`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md#actor-presentation). Re
 
 Custom looks are applied by temporarily assigning an `ActorAppearance` to the cached shipped definition and restored per section (teardown asserts the originals). Effect on other suites: none with the shipped data (every default appearance keeps the built-in body; the one-argument weapon death admission, node names, materials and shared geometry are unchanged).
 
+## Weapon looks (animated standard weapons, skin accent hook)
+
+Design: [`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md#weapon-looks-and-skin-accents). Reimport first (`--import`) so the global class `WeaponLook` and the new `.gd.uid` sidecars are registered. Same lease / SHA-256 / section / exit-code conventions as the actor presentation suites; every minimum is the section's full count.
+
+| Suite | Command | Declared section minima |
+|---|---|---|
+| `tests/regression/weapon_looks.gd` | `--headless --path . --audio-driver Dummy --fixed-fps 60 --script res://tests/regression/weapon_looks.gd` | `WEAPON LOOKS ... sections=11/11`: data 14, instances 2, weapons 10, aim 9, animation 7, scythe 4, titan 5, cover 12, overrides 6, accents 19, lifetime 3 (+1 teardown). The `cover` section prints `info:` lines (metal-grey pixel boxes near each Gunslinger hand texel) for visual calibration; it loads `gunslinger_sheet.png` read-only with `Image.load_from_file` (an engine WARNING about export is expected, not an ERROR) |
+
+Updated expectations in other suites (weapon looks are now the shipped default): `actor_presentation_gameplay.gd` defaults / swap, `ultimate_pixel.gd` preserved / lifecycle (Titan), `validation/presentation_validation.gd`, `visual/merge_sprite_check.gd`, `visual/ultimate_pixel_visual.gd`. Check counts of those sections are unchanged.
+
 ## Weapon death presentation (pistol burst + collapse, shotgun burst + fragments, scythe slash + split for ordinary base Walkers)
 
 Design: [`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md#weapon-dependent-death-presentation). Reimport first (`--import`) so every `.gd.uid` sidecar (`death_visual_hint.gd`, `weapon_death_art.gd`, `weapon_death_profiles.gd`, `weapon_death_fx.gd` and the three suites) is registered for `regression/resource_paths.gd`. Same lease / SHA-256 / section / exit-code conventions as the enemy-interaction and charge-tracking suites; Node production scripts are reached at runtime only (the core suite loads `weapon_death_fx.gd` with `load()`).

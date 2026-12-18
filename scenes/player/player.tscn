@@ -3,6 +3,9 @@
 [ext_resource type="Script" uid="uid://wyt3pgvoeixt" path="res://scripts/player/player.gd" id="1"]
 [ext_resource type="Texture2D" uid="uid://xxfypnk7k8i0" path="res://assets/sprites/gunslinger_sheet.png" id="2_g2els"]
 
+[sub_resource type="SphereShape3D" id="BarrelClearance"]
+radius = 0.085
+
 [sub_resource type="CapsuleShape3D" id="CapsuleShape"]
 radius = 0.45
 height = 1.8
@@ -228,6 +231,14 @@ billboard = 1
 texture_filter = 0
 sprite_frames = SubResource("SpriteFrames_u53tx")
 animation = &"walk_left"
+
+[node name="BarrelClearance" type="ShapeCast3D" parent="."]
+position = Vector3(0, 0.9, 0)
+enabled = false
+shape = SubResource("BarrelClearance")
+collision_mask = 1
+max_results = 1
+target_position = Vector3(0, 0, -1)
 
 [node name="Shadow" type="Sprite3D" parent="." unique_id=803842531]
 transform = Transform3D(1.495, 0, 0, 0, -6.534852e-08, 1.495, 0, -1.495, -6.534852e-08, 0, 0, 0.35)

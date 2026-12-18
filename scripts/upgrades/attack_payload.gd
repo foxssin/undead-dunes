@@ -144,6 +144,8 @@ var near_damage: float = 100.0
 var far_damage: float = 100.0
 # Character Skill Expansion (see the header).
 var attack_id: int = 0
+# Stamped independently at each real volley, including Double Blast.
+var shooter_eye := Vector3.INF
 var reference_damage: float = 0.0
 var powder_mark_fraction: float = 0.0
 var powder_mark_radius: float = 0.0

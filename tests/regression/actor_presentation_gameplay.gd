@@ -5,19 +5,27 @@ extends SceneTree
 # real arenas, the real director spawn path (CombatController.track_enemy binds
 # the death renderer), real bullets and swings. Custom looks are applied by
 # TEMPORARILY assigning an ActorAppearance to the cached shipped definition and
-# restored afterwards (teardown asserts every original is back); the shipped
-# files on disk are never written.
+# restored afterwards (teardown asserts every original is back); legacy
+# fixtures TEMPORARILY set a definition property (uses_scene_sprite) before the
+# Player's _ready and restore it the same way; the shipped files on disk are
+# never written.
 #
-#   defaults   all 11 enemies and all 3 characters keep their built-in look:
-#              no binding, the named built-in body roots, the Gunslinger's
-#              directional sprite with hidden weapon, the coloured Reaper /
-#              Scattergunner capsules with visible weapons
+#   defaults   all 11 enemies keep their built-in look: no binding, the named
+#              built-in body roots. Characters: the Gunslinger shows its
+#              coloured capsule (scene sprite off, hidden code-built box);
+#              Desert Reaper / Scattergunner bind their rig visual_scene
+#              (capsule and scene sprite hidden, the weapon on the rigged hand,
+#              hide_weapon_with_sprite off); all three show their animated
+#              weapon look (tests/regression/weapon_looks.gd covers it fully).
+#              Legacy: a scoped uses_scene_sprite opt-in still shows the
+#              Gunslinger's directional sprite with a hidden code-built box
 #   swap       a stored model visual on every non-boss enemy, both bosses, the
 #              Pursuer and a player; SpriteFrames-only looks (enemy and player
 #              scene sprite); a weapon appearance; capsule / contact shapes and
 #              the variant's own body root follow the swap correctly
 #   rejection  imported physics is rejected with a reason; the built-in body,
-#              collision bits and the player's sprite stay
+#              collision bits and the player's built-in capsule stay (and the
+#              sprite under a scoped legacy opt-in)
 #   fallbacks  missing animations and anchors: stepping, anchor fallbacks
 #   status     hit flash, elite glow, bleed pulse and pause on the per-instance
 #              overlay; the shared model material never changes
@@ -70,8 +78,10 @@ const REAPER := 1
 const SCATTERGUNNER := 2
 const B_APPROACH := 1
 const LETHAL := 1.0e7
-const SECTION_MINIMUMS := {"defaults": 22, "swap": 32, "rejection": 5, "fallbacks": 5, "status": 7, "parity": 7,
+const SECTION_MINIMUMS := {"defaults": 26, "swap": 32, "rejection": 6, "fallbacks": 5, "status": 7, "parity": 7,
 	"poses": 14, "death": 11, "bounded": 4, "warmup": 6}
+# Distance (m) allowed between the weapon swing node and the rigged hand's grip.
+const HAND_TOLERANCE := 0.08
 
 var checks := 0
 var failures := 0
@@ -85,6 +95,8 @@ var section_counts := {}
 var sections_complete := 0
 # Resource -> its original appearance (restored by restore_all()).
 var _originals := {}
+# Resource -> {property: original value} (use_property / restore_all()).
+var _property_originals := {}
 
 
 func check(value: bool, label: String) -> void:
@@ -143,6 +155,10 @@ func run() -> void:
 	var shipped := {}
 	for id: String in REGULAR + ["dune_abomination", "gravebound_pursuer", "thirsting_saint"]:
 		shipped[id] = (load("res://data/enemies/%s.tres" % id) as EnemyDefinition).appearance
+	var shipped_characters := {}
+	for index in range(3):
+		var character := Catalog.get_definition(index)
+		shipped_characters[index] = [character.appearance, character.uses_scene_sprite, character.hide_weapon_with_sprite]
 	for entry: Array in [["defaults", _test_defaults], ["swap", _test_swap], ["rejection", _test_rejection],
 			["fallbacks", _test_fallbacks], ["status", _test_status], ["parity", _test_parity], ["poses", _test_poses],
 			["death", _test_death], ["bounded", _test_bounded], ["warmup", _test_warmup]]:
@@ -167,7 +183,13 @@ func run() -> void:
 		restored = restored and (load("res://data/enemies/%s.tres" % id) as EnemyDefinition).appearance == shipped[id]
 	for index in range(3):
 		var character := Catalog.get_definition(index)
-		restored = restored and character.appearance != null and not character.appearance.uses_custom_body()
+		restored = restored and character.appearance != null and [character.appearance, character.uses_scene_sprite,
+			character.hide_weapon_with_sprite] == shipped_characters[index]
+	# The shipped defaults themselves: no custom body for the Gunslinger, a rig
+	# visual_scene for Desert Reaper and Scattergunner.
+	restored = restored and not Catalog.get_definition(GUNSLINGER).appearance.uses_custom_body() \
+		and not Catalog.get_definition(GUNSLINGER).uses_scene_sprite \
+		and Catalog.get_definition(REAPER).uses_custom_visual() and Catalog.get_definition(SCATTERGUNNER).uses_custom_visual()
 	check(restored and _file_stamps() == stamps,
 		"every shipped appearance is restored and the real settings / progress files are byte-identical")
 	await create_timer(0.3, true, false, true).timeout
@@ -196,10 +218,37 @@ func use_look(target: Resource, look: ActorAppearance) -> void:
 	target.set(&"appearance", look)
 
 
+func use_property(target: Resource, property: StringName, value: Variant) -> void:
+	# Temporary value of a cached definition property, set BEFORE the Player's
+	# _ready reads it (restore_all puts the original back).
+	if not _property_originals.has(target):
+		_property_originals[target] = {}
+	var saved: Dictionary = _property_originals[target]
+	if not saved.has(property):
+		saved[property] = target.get(property)
+	target.set(property, value)
+
+
 func restore_all() -> void:
 	for target: Resource in _originals:
 		target.set(&"appearance", _originals[target])
 	_originals.clear()
+	for target: Resource in _property_originals:
+		var saved: Dictionary = _property_originals[target]
+		for property: StringName in saved:
+			target.set(property, saved[property])
+	_property_originals.clear()
+
+
+func weapon_on_hand(hero: Node) -> bool:
+	# The weapon swing node sits on the rigged hand's valid grip (the weapon
+	# anchor's weapon_grip_world()).
+	var binding: Object = hero.get("visual_binding")
+	var anchor := binding.call(&"anchor_node", &"weapon") as Node3D if binding != null else null
+	if anchor == null or not anchor.has_method(&"weapon_grip_world"):
+		return false
+	var grip: Variant = anchor.call(&"weapon_grip_world")
+	return grip is Vector3 and (hero.get("weapon_mesh") as Node3D).global_position.distance_to(grip) <= HAND_TOLERANCE
 
 
 func model_look() -> ActorAppearance:
@@ -387,15 +436,50 @@ func _test_defaults() -> void:
 		var player_arena: Node = await new_arena(character)
 		var hero: Node3D = player_arena.player
 		var definition := Catalog.get_definition(character)
+		# WEAPON LOOKS (updated expectation): every character now shows its
+		# shipped animated weapon look; the code-built meshes stay hidden.
+		var look_view := hero.get("weapon_look_view") as AnimatedSprite3D
+		var look_shown := look_view != null and look_view.is_visible_in_tree() \
+			and look_view.sprite_frames == definition.appearance.weapon_look.sprite_frames
+		var body := hero.get("body_mesh") as MeshInstance3D
+		var material := hero.get("body_material") as StandardMaterial3D
+		var scene_sprite := hero.get_node("AnimatedSprite3D") as AnimatedSprite3D
+		var weapon_node := hero.get("weapon_mesh") as Node3D
 		if character == GUNSLINGER:
-			var sprite := hero.get("body_sprite") as AnimatedSprite3D
-			check(hero.get("visual_binding") == null and sprite != null and sprite.visible
-				and not (hero.get("weapon_mesh") as Node3D).visible, "Gunslinger: directional scene sprite, weapon drawn by the art")
+			var box := weapon_node.get_node_or_null(^"Box") as Node3D
+			check(hero.get("visual_binding") == null and hero.get("body_sprite") == null and not scene_sprite.visible
+				and body.visible and material.albedo_color == definition.body_color and box != null
+				and not box.is_visible_in_tree() and weapon_node.visible and look_shown,
+				"Gunslinger: coloured capsule default (scene sprite off); the code-built box stays hidden and the animated pistol look is shown")
+			check(not definition.uses_scene_sprite and not definition.uses_sprite_art() and scene_sprite.sprite_frames != null
+				and scene_sprite.sprite_frames.has_animation(&"walk_right"),
+				"Gunslinger: uses_scene_sprite is off by default; Jean-Luc's frames stay on the scene sprite")
 		else:
-			var body := hero.get("body_mesh") as MeshInstance3D
-			var material := hero.get("body_material") as StandardMaterial3D
-			check(hero.get("visual_binding") == null and body.visible and material.albedo_color == definition.body_color
-				and (hero.get("weapon_mesh") as Node3D).visible, "%s: coloured 3D default with a visible weapon" % definition.id)
+			var binding: Object = hero.get("visual_binding")
+			var model := binding.get("model") as Node3D if binding != null else null
+			var holder := binding.get("root") as Node3D if binding != null else null
+			check(binding != null and bool(binding.call(&"is_bound")) and model != null and is_instance_valid(model)
+				and holder != null and holder.is_visible_in_tree() and not has_descendant_of(holder, "CollisionObject3D")
+				and not body.visible and not scene_sprite.visible and hero.get("body_sprite") == null
+				and weapon_node.visible and look_shown and not definition.hide_weapon_with_sprite,
+				"%s: the rig visual_scene replaces capsule and scene sprite; the animated weapon look stays visible" % definition.id)
+			await frames(2)
+			check(weapon_on_hand(hero) and is_equal_approx((hero.get("weapon_pivot") as Node3D).position.y, 0.95)
+				and is_equal_approx(material.albedo_color.r, definition.body_color.r),
+				"%s: the weapon follows the rigged hand; the swing pivot stays at the actor-space 0.95 m" % definition.id)
+	# LEGACY ART: Jean-Luc's directional sprite, by a scoped opt-in set before
+	# the Player's _ready (restored right after).
+	use_property(Catalog.get_definition(GUNSLINGER), &"uses_scene_sprite", true)
+	var legacy_arena: Node = await new_arena(GUNSLINGER)
+	var legacy: Node3D = legacy_arena.player
+	var legacy_sprite := legacy.get("body_sprite") as AnimatedSprite3D
+	var legacy_box := (legacy.get("weapon_mesh") as Node3D).get_node_or_null(^"Box") as Node3D
+	var legacy_view := legacy.get("weapon_look_view") as AnimatedSprite3D
+	check(legacy.get("visual_binding") == null and legacy_sprite != null and legacy_sprite.visible
+		and not (legacy.get("body_mesh") as Node3D).visible and legacy_box != null and not legacy_box.is_visible_in_tree()
+		and legacy_view != null and legacy_view.is_visible_in_tree(),
+		"Gunslinger opt-in: directional scene sprite; the code-built box stays hidden and the animated pistol look is shown")
+	restore_all()
 
 
 # ----------------------------------------------------------------- swap --
@@ -470,8 +554,16 @@ func _test_swap() -> void:
 	var reaper_hero: Node3D = reaper_arena.player
 	var weapon := reaper_hero.get("weapon_appearance") as Node3D
 	var scythe := (reaper_hero.get("weapon_mesh") as Node3D).get_node_or_null("Scythe") as Node3D
-	check(weapon != null and weapon.get_parent() == reaper_hero.get("weapon_mesh") and scythe != null and not scythe.visible,
-		"a weapon appearance replaces the code-built scythe on the swing node")
+	# Updated expectation: the code-built MESHES are hidden while Scythe/Head
+	# stays a visible node (the Titan overlay parent and fallback path).
+	var hidden_meshes := scythe != null
+	for path: String in ["Shaft", "Head/Collar", "Head/Blade"]:
+		var part := scythe.get_node_or_null(path) as Node3D if scythe != null else null
+		hidden_meshes = hidden_meshes and part != null and not part.is_visible_in_tree()
+	var head := scythe.get_node_or_null("Head") as Node3D if scythe != null else null
+	check(weapon != null and weapon.get_parent() == reaper_hero.get("weapon_mesh") and weapon.is_visible_in_tree()
+		and hidden_meshes and head != null and head.is_visible_in_tree() and reaper_hero.get("weapon_look_view") == null,
+		"a weapon appearance replaces the code-built scythe meshes on the swing node (head path kept visible, no look)")
 
 
 # ------------------------------------------------------------ rejection --
@@ -495,8 +587,19 @@ func _test_rejection() -> void:
 	var player_arena: Node = await new_arena(GUNSLINGER)
 	var hero: Node3D = player_arena.player
 	var hero_problems: PackedStringArray = hero.get("appearance_problems") as PackedStringArray
-	check(hero.get("visual_binding") == null and (hero.get("body_sprite") as AnimatedSprite3D).visible
-		and joined(hero_problems).contains("StaticBody3D"), "the player keeps its sprite and reports why")
+	check(hero.get("visual_binding") == null and (hero.get("body_mesh") as Node3D).visible and hero.get("body_sprite") == null
+		and not (hero.get_node("AnimatedSprite3D") as AnimatedSprite3D).visible and hero.find_children("*", "StaticBody3D", true, false).is_empty()
+		and joined(hero_problems).contains("StaticBody3D"), "the player keeps its default capsule and reports why")
+	# LEGACY ART: the same rejection with the scoped sprite opt-in (set before
+	# the Player's _ready; restored by restore_all / end_section).
+	use_property(Catalog.get_definition(GUNSLINGER), &"uses_scene_sprite", true)
+	var legacy_arena: Node = await new_arena(GUNSLINGER)
+	var legacy: Node3D = legacy_arena.player
+	var legacy_sprite := legacy.get("body_sprite") as AnimatedSprite3D
+	check(legacy.get("visual_binding") == null and legacy_sprite != null and legacy_sprite.visible
+		and joined(legacy.get("appearance_problems") as PackedStringArray).contains("StaticBody3D"),
+		"opt-in: the player keeps its sprite and reports why")
+	restore_all()
 
 
 # ------------------------------------------------------------ fallbacks --

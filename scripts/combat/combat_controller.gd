@@ -532,6 +532,15 @@ func spawn_bullet(origin: Vector3, direction: Vector3, payload: AttackPayload, c
 	# The third argument names the shooter in the bullet's frozen AttackContext
 	# (metadata only; projectile foundation).
 	bullet.configure(payload, critical, player.get_instance_id())
+	# Distance modifiers and max reach are still actor-centred. Subtract the
+	# distance already covered to the muzzle, also for off-axis pellets.
+	if payload != null and payload.shooter_eye.is_finite():
+		bullet.attack_origin = payload.shooter_eye
+		var forward := origin - payload.shooter_eye
+		var radius: float = bullet.speed * bullet.lifetime
+		if not forward.is_zero_approx() and radius > forward.length() and bullet.speed > 0.0:
+			var along := direction.dot(forward)
+			bullet.lifetime = (sqrt(radius * radius - forward.length_squared() + along * along) - along) / bullet.speed
 	# Character Skill Expansion hooks: Powder Mark contacts and, for a
 	# SELECTED real pellet only, its one Shrapnel Charge shard.
 	bullet.skill_hooks = self

@@ -136,6 +136,8 @@ var _box_empty := true
 
 
 func setup(player: Node3D) -> void:
+	# Read the hand and animated barrel after the actor pose has settled.
+	process_priority = 10
 	# Call once after add_child (CombatController.setup). The atlas, shader
 	# and ring materials are built here, at run start (prewarmed, shared).
 	_player_id = player.get_instance_id() if player != null else 0
@@ -205,7 +207,7 @@ func spawn_muzzle(origin: Vector3, direction: Vector3, payload: AttackPayload) -
 	burst.kind = Art.Kind.MUZZLE
 	burst.variant = Art.muzzle_variant(payload)
 	burst.direction = _flat(direction)
-	burst.point = origin + burst.direction * MUZZLE_FORWARD
+	burst.point = origin # The real volley already starts at the safe muzzle.
 	var shooter := instance_from_id(_player_id) as Node3D
 	if shooter != null and shooter.is_inside_tree():
 		burst.follow_id = _player_id
@@ -397,6 +399,8 @@ func _sync() -> void:
 				var shooter: Node3D = instance_from_id(burst.follow_id) as Node3D if burst.follow_id != 0 else null
 				if shooter != null and shooter.is_inside_tree():
 					point = shooter.global_position + burst.offset
+					if shooter.has_method(&"visual_muzzle"):
+						point = shooter.call(&"visual_muzzle", burst.direction, point)
 				nudge = MUZZLE_NUDGE
 			Art.Kind.HIT:
 				nudge = HIT_NUDGE

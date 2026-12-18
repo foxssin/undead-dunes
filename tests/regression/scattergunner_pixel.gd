@@ -674,7 +674,7 @@ func _test_volley() -> void:
 	check(played(&"shotgun_blast") == 1 and played(&"double_blast") == 0, "ONE shotgun_blast report")
 	var origin: Vector3 = captured[0][2]
 	var muzzle: Dictionary = fx.bursts()[0] if not fx.bursts().is_empty() else {}
-	check(not muzzle.is_empty() and (muzzle["point"] as Vector3).distance_to(origin + Vector3.RIGHT * Fx.MUZZLE_FORWARD) < 0.01,
+	check(not muzzle.is_empty() and (muzzle["point"] as Vector3).distance_to(origin) < 0.01,
 		"the muzzle sits on the real firing ray")
 	# Double Blast (fixture staging: a live chance of 1.0).
 	await physics(steps(0.6))
@@ -706,7 +706,7 @@ func _test_volley() -> void:
 		if int(entry["kind"]) == Art.Kind.MUZZLE and (newest.is_empty() or int(entry["order"]) > int(newest["order"])):
 			newest = entry
 	check(not follow_entry.is_empty() and int(newest.get("variant", -1)) == Art.MUZZLE_FOLLOW
-		and (newest["point"] as Vector3).distance_to((follow_entry[2] as Vector3) + Vector3.RIGHT * Fx.MUZZLE_FORWARD) < 0.01,
+		and (newest["point"] as Vector3).distance_to((follow_entry[2] as Vector3)) < 0.01,
 		"the follow-up muzzle stands at the ACTUAL second-volley origin and direction")
 	check(follow_pellets == ceili(float(primary_count) * stats.double_blast_pellet_fraction),
 		"the follow-up keeps its real pellet count (%d of %d)" % [follow_pellets, primary_count])
