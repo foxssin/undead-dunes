@@ -562,13 +562,17 @@ func hud_lines_found(arena: Node, lines: Array) -> int:
 # ---------------------------------------------------------------- catalog --
 
 func _test_catalog() -> void:
-	check(FORTUNE == Contract.FORTUNE_TRAITS and PassiveCatalog.ids().slice(15) == FORTUNE
+	# CHANGED CONTRACT (survival traits): three more entries follow the fortune
+	# traits, which stay entries 16-18 (traits 10-12) in this exact order.
+	check(FORTUNE == Contract.FORTUNE_TRAITS and PassiveCatalog.ids().slice(15, 18) == FORTUNE
 		and Contract.has_prefix(PassiveCatalog.ids(), Contract.PASSIVES_BEFORE_FORTUNE_TRAITS)
-		and PassiveCatalog.ids() == Contract.CATALOG_PASSIVES and PassiveCatalog.ids().size() == 18
-		and PassiveCatalog.trait_ids() == Contract.TRAIT_PASSIVES and PassiveCatalog.trait_ids().slice(9) == FORTUNE
+		and Contract.has_prefix(PassiveCatalog.ids(), Contract.PASSIVES_BEFORE_SURVIVAL_TRAITS)
+		and Contract.PASSIVES_BEFORE_SURVIVAL_TRAITS.slice(15) == FORTUNE
+		and PassiveCatalog.ids() == Contract.CATALOG_PASSIVES and PassiveCatalog.ids().size() == 21
+		and PassiveCatalog.trait_ids() == Contract.TRAIT_PASSIVES and PassiveCatalog.trait_ids().slice(9, 12) == FORTUNE
 		and Contract.has_prefix(PassiveCatalog.trait_ids(), Contract.TRAITS_BEFORE_FORTUNE_TRAITS)
 		and PassiveCatalog.automatic_ids() == Contract.AUTOMATIC_PASSIVES,
-		"Gambler, Purified Blood, Overdrive appended after the fifteen earlier entries (18 entries, 12 traits)")
+		"Gambler, Purified Blood, Overdrive after the fifteen earlier entries (entries 16-18 of 21, traits 10-12 of 15)")
 	var cards: Array[StringName] = []
 	for definition: Variant in UpgradeCatalog.passive_cards():
 		cards.append(StringName((definition as Object).get("passive_id")))
@@ -648,17 +652,22 @@ func _test_catalog() -> void:
 			for index in range(3):
 				present = present and catalog.contains("msgstr \"%s\"" % String(translated[index]))
 		check(present, "%s.po carries every new fortune message (names translated in DE / PL)" % language)
+	# CHANGED CONTRACT (survival traits): Heavyweight follows Purified Blood in
+	# Defensive (the fortune result an exact prefix); Utility is unchanged.
 	check(PassiveCatalog.in_category(&"defensive") == Contract.DEFENSIVE
-		and PassiveCatalog.in_category(&"defensive") == [&"scrap_guardians", &"iron_skin", &"vampirism", SECOND_WIND, PURIFIED]
+		and Contract.has_prefix(PassiveCatalog.in_category(&"defensive"), [&"scrap_guardians", &"iron_skin", &"vampirism", SECOND_WIND, PURIFIED])
+		and Contract.DEFENSIVE_BEFORE_SURVIVAL_TRAITS == [&"scrap_guardians", &"iron_skin", &"vampirism", SECOND_WIND, PURIFIED]
+		and PassiveCatalog.in_category(&"defensive")[4] == PURIFIED
 		and PassiveCatalog.in_category(&"utility") == [&"momentum", SOUL, GAMBLER, OVERDRIVE]
 		and PassiveCatalog.in_category(&"utility") == Contract.UTILITY
 		and PassiveCatalog.in_category(&"offensive") == Contract.OFFENSIVE,
-		"filters: Defensive ends with Purified Blood; Utility Momentum, Soul Collector, Gambler, Overdrive; Offensive unchanged")
+		"filters: Defensive has Purified Blood fifth; Utility Momentum, Soul Collector, Gambler, Overdrive; Offensive per contract")
 	var counted := {}
 	for target: StringName in [&"", &"offensive", &"defensive", &"utility"]:
 		counted[target] = PassiveCatalog.in_category(target).size()
-	check(counted == Contract.FILTER_COUNTS and counted == {&"": 18, &"offensive": 9, &"defensive": 5, &"utility": 4},
-		"filter members 18 / 9 / 5 / 4")
+	check(counted == Contract.FILTER_COUNTS and counted == {&"": 21, &"offensive": 11, &"defensive": 6, &"utility": 4}
+		and Contract.FILTER_COUNTS_BEFORE_SURVIVAL_TRAITS == {&"": 18, &"offensive": 9, &"defensive": 5, &"utility": 4},
+		"filter members 21 / 11 / 6 / 4 (18 / 9 / 5 / 4 before the survival traits)")
 	var sources: PackedStringArray = Effect.call("source_messages")
 	check(sources.has(LUCK_MESSAGE) and sources.has(INFECTION_MESSAGE) and sources.has(ULTIMATE_MESSAGE)
 		and PassiveCatalog.source_messages().has("Gambler") and PassiveCatalog.source_messages().has("Purified Blood")

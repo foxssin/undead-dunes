@@ -27,10 +27,12 @@ extends SceneTree
 #   interaction  change (armed Equip replaces slot 1, the dialog closes, the
 #                loadout result line), cancel (Escape restores the slot's
 #                focus, nothing changed), the Skill Tree page's own dialog
-#   layout       the box, every card (eighteen), the filters and the buttons
+#   layout       the box, every card (twenty-one), the filters and the buttons
 #                lie inside the window; controller D-pad Down reaches
-#                Momentum, Predator, Soul Collector and then the last card
-#                (Overdrive) inside the scrolled list; the detail scrolls
+#                Momentum, Predator, Soul Collector, Overdrive and then the
+#                last card (Heavyweight) inside the scrolled list (the
+#                survival traits have their own full-catalog walk in
+#                tests/visual/trait_survival_visual.gd); the detail scrolls
 #                to its last line; no label is
 #                clipped; every visible text renders at >= MIN_PHYSICAL_FONT
 #                physical pixels (compact text growth at 640x480)
@@ -68,6 +70,9 @@ const SOUL_COLLECTOR := &"soul_collector"
 const GAMBLER := &"gambler"
 const PURIFIED_BLOOD := &"purified_blood"
 const OVERDRIVE := &"overdrive"
+const EXECUTIONER := &"executioner"
+const LONE_SURVIVOR := &"lone_survivor"
+const HEAVYWEIGHT := &"heavyweight"
 # Glass Cannon's origin: the existing achievement Dune Survivor.
 const GLASS_ACHIEVEMENT := &"survival_victory"
 const MIN_PHYSICAL_FONT := 10.0
@@ -619,9 +624,12 @@ func _layout_scenario(dimensions: Vector2i, locale: String) -> void:
 	# and Soul Collector too.
 	# CHANGED CONTRACT (fortune traits): eighteen cards; Gambler, Purified
 	# Blood and Overdrive too.
+	# CHANGED CONTRACT (survival traits): twenty-one cards; Executioner, Lone
+	# Survivor and Heavyweight too.
 	var all_cards: Array[StringName] = [WARDEN, SENTINEL, SCRAP, TOTEM, PHANTOM, CARRION, GLASS, LAST_STAND, MOMENTUM,
-		BERSERKER, IRON_SKIN, PREDATOR, VAMPIRISM, SECOND_WIND, SOUL_COLLECTOR, GAMBLER, PURIFIED_BLOOD, OVERDRIVE]
-	check((picker.call("visible_cards") as Array) == all_cards, "%s: All lists the eighteen cards in catalog order" % tag)
+		BERSERKER, IRON_SKIN, PREDATOR, VAMPIRISM, SECOND_WIND, SOUL_COLLECTOR, GAMBLER, PURIFIED_BLOOD, OVERDRIVE,
+		EXECUTIONER, LONE_SURVIVOR, HEAVYWEIGHT]
+	check((picker.call("visible_cards") as Array) == all_cards, "%s: All lists the twenty-one cards in catalog order" % tag)
 	for passive_id: StringName in all_cards:
 		var card: Button = picker.call("card_button", passive_id)
 		scroll.ensure_control_visible(card)
@@ -629,9 +637,11 @@ func _layout_scenario(dimensions: Vector2i, locale: String) -> void:
 		cards_inside = cards_inside and inside(card) and scroll.get_global_rect().grow(1).encloses(card.get_global_rect())
 	check(cards_inside, "%s: every card reachable inside the list" % tag)
 	# Controller: D-pad Down from the first card walks the list (focus and
-	# preview) past Momentum (after 8 steps), Predator (after 11) and Soul
-	# Collector (after 14, both former last cards) to the new last card
-	# Overdrive (after 17), which the list scrolls fully into view.
+	# preview) past Momentum (after 8 steps), Predator (after 11), Soul
+	# Collector (after 14) and Overdrive (after 17, all former last cards) to
+	# the new last card Heavyweight (after 20), which the list scrolls fully
+	# into view.
+	# CHANGED CONTRACT (survival traits): Overdrive is no longer the last card.
 	gi._on_pad_activity(7)
 	(picker.call("card_button", WARDEN) as Control).grab_focus()
 	await frames(2)
@@ -662,7 +672,14 @@ func _layout_scenario(dimensions: Vector2i, locale: String) -> void:
 	await frames(4)
 	check(root.gui_get_focus_owner() == overdrive_card and StringName(picker.get("selected")) == OVERDRIVE
 		and scroll.get_global_rect().grow(1).encloses(overdrive_card.get_global_rect()),
-		"%s: D-pad Down x17 reaches Overdrive (the last card), selected and fully inside the list" % tag)
+		"%s: D-pad Down x17 reaches Overdrive, selected and fully inside the list" % tag)
+	var heavyweight_card: Control = picker.call("card_button", HEAVYWEIGHT)
+	for step in range(3):
+		await tap_pad(JOY_BUTTON_DPAD_DOWN)
+	await frames(4)
+	check(root.gui_get_focus_owner() == heavyweight_card and StringName(picker.get("selected")) == HEAVYWEIGHT
+		and scroll.get_global_rect().grow(1).encloses(heavyweight_card.get_global_rect()),
+		"%s: D-pad Down x20 reaches Heavyweight (the last card), selected and fully inside the list" % tag)
 	gi._on_keyboard_mouse_activity()
 	# The detail scrolls to its last line.
 	var detail: ScrollContainer = picker.get("detail_scroll")

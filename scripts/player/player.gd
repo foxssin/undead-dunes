@@ -347,6 +347,12 @@ var character_walk_speed_applied := false
 # Recovery traits: the runtime holds Vampirism's kill counter (fed by the
 # Arena's kill pipeline); Second Wind and Soul Collector live in the RunState
 # (bind_recovery_traits); the HUD lines read both.
+# Survival traits: _stamp_trait_payload reads every PLAYER-SIDE value once
+# per trigger, incl. Lone Survivor's isolation (ONE bounded scan of the
+# current `enemies` group, none without the trait), and freezes Executioner's
+# wounded rules with the player-side sum; the TARGET-SIDE part (Predator's
+# elite / boss rule, Executioner's health threshold) is decided at contact by
+# AttackPayload.direct_hit_damage. Heavyweight is plain max_hp / walk_speed.
 const PassiveTraitRuntime := preload("res://scripts/progression/passives/passive_trait_runtime.gd")
 var trait_runtime: PassiveTraitRuntime = null
 var _trait_health: Object = null
@@ -1075,12 +1081,9 @@ func _perform_attack(direction: Vector3) -> void:
 	# active Last Stand; added, clamped once) frozen into THIS trigger. Only its
 	# direct PROJECTILE / MELEE hits read it (never bleed, Heavy Impact, the
 	# reference volley of skills and Ultimates, or a Titan ULTIMATE share).
-	payload.trait_damage_mult = get_trait_weapon_damage_factor()
-	# Predator: the elite-and-boss factor (the same sum plus its bonus, one
-	# clamp) frozen next to it; the hit picks it only when its ACTUAL target
-	# is an elite or a boss. Left at 0.0 (= unused) without an elite bonus.
-	if trait_runtime != null and trait_runtime.has_elite_bonus():
-		payload.trait_elite_damage_mult = get_trait_elite_weapon_damage_factor()
+	# Lone Survivor's isolation is part of that sum: ONE scan of the current
+	# enemies per trigger (none without the trait), shared by every factor below.
+	_stamp_trait_payload(payload)
 	var sound := weapon.attack_sound
 	# The ONE base report's pitch (see CHARACTER SKILL AUDIO).
 	var sound_pitch := 1.0
@@ -1921,11 +1924,12 @@ func get_trait_walk_factor() -> float:
 
 
 func get_trait_weapon_damage_factor() -> float:
-	# The live direct weapon-damage factor of the equipped traits (1.0 without).
+	# The live direct weapon-damage factor of the equipped traits (1.0 without),
+	# incl. Lone Survivor's isolation from the CURRENT enemies (one scan).
 	if trait_runtime == null or trait_runtime.is_empty():
 		return 1.0
 	var health := _trait_health_values()
-	return trait_runtime.weapon_damage_factor(health[0], health[1])
+	return trait_runtime.weapon_damage_factor(health[0], health[1], get_trait_isolation_distance())
 
 
 func get_trait_elite_weapon_damage_factor() -> float:
@@ -1934,7 +1938,64 @@ func get_trait_elite_weapon_damage_factor() -> float:
 	if trait_runtime == null or trait_runtime.is_empty():
 		return 1.0
 	var health := _trait_health_values()
-	return trait_runtime.elite_weapon_damage_factor(health[0], health[1])
+	return trait_runtime.elite_weapon_damage_factor(health[0], health[1], get_trait_isolation_distance())
+
+
+func get_trait_isolation_distance() -> float:
+	# LONE SURVIVOR: the horizontal distance of the nearest living enemy on this
+	# player's level, from the CURRENT enemy group and positions (INF = none
+	# within the radius); 0.0 without an isolation trait (nothing scanned).
+	if trait_runtime == null or not trait_runtime.has_isolation() or not is_inside_tree():
+		return 0.0
+	return trait_runtime.nearest_enemy_distance(global_position, get_tree().get_nodes_in_group(&"enemies"))
+
+
+func trait_debug_snapshot() -> Dictionary:
+	# Debug overlay / tests (read-only): the runtime snapshot at the bound
+	# health plus the current isolation; {} without a build. Changes no
+	# gameplay state (only the scan diagnostics count this query).
+	if trait_runtime == null:
+		return {}
+	var health := _trait_health_values()
+	var isolation := get_trait_isolation_distance()
+	var result := trait_runtime.snapshot(health[0], health[1])
+	result["isolation_distance"] = isolation
+	result["isolated"] = trait_runtime.has_isolation() and isolation > trait_runtime.isolation_radius()
+	result["live_weapon_damage_factor"] = trait_runtime.weapon_damage_factor(health[0], health[1], isolation)
+	return result
+
+
+func is_trait_isolated() -> bool:
+	# Lone Survivor's live state (false without the trait): HUD / tests.
+	if trait_runtime == null or not trait_runtime.has_isolation():
+		return false
+	return get_trait_isolation_distance() > trait_runtime.isolation_radius()
+
+
+func _stamp_trait_payload(payload: AttackPayload) -> void:
+	# CARDLESS TRAITS at the trigger (see the header): every PLAYER-SIDE value
+	# is read ONCE here (health, momentum, Lone Survivor's isolation) and frozen;
+	# every TARGET-SIDE value (Predator's elite / boss rule, Executioner's
+	# health threshold) is resolved later at contact by the actual target.
+	# Without traits nothing is scanned and the payload keeps its neutral
+	# defaults (1.0 / 0.0 / empty).
+	if trait_runtime == null or trait_runtime.is_empty():
+		payload.trait_damage_mult = 1.0
+		return
+	var health := _trait_health_values()
+	var isolation := get_trait_isolation_distance()
+	payload.trait_damage_mult = trait_runtime.weapon_damage_factor(health[0], health[1], isolation)
+	# Predator: the elite-and-boss factor (the same sum plus its bonus, one
+	# clamp) frozen next to it; the hit picks it only when its ACTUAL target
+	# is an elite or a boss. Left at 0.0 (= unused) without an elite bonus.
+	if trait_runtime.has_elite_bonus():
+		payload.trait_elite_damage_mult = trait_runtime.elite_weapon_damage_factor(health[0], health[1], isolation)
+	# Executioner: its [percent, value] rules plus the sums they are added to
+	# at contact (one clamp). Left empty without the trait.
+	if trait_runtime.has_wounded_rules():
+		payload.trait_wounded_rules = trait_runtime.wounded_rules()
+		payload.trait_damage_sum = trait_runtime.weapon_damage_sum(health[0], health[1], isolation)
+		payload.trait_elite_bonus = trait_runtime.elite_bonus()
 
 
 func get_trait_attack_rate_factor() -> float:
@@ -1960,16 +2021,25 @@ func trait_hud_lines() -> Array:
 	# with its kill counter; Second Wind "(ready)" / "(used)" from the bound
 	# RunState's charges; Soul Collector with its run-level XP bonus; Gambler
 	# with its Luck bonus, Purified Blood with its countdown slow-down and
-	# Overdrive with its Ultimate charge gain.
+	# Overdrive with its Ultimate charge gain; Lone Survivor "(active)" /
+	# "(inactive)" from the current enemies and Executioner with its bonus and
+	# threshold (Heavyweight: the name).
 	var lines: Array = []
 	if trait_runtime == null:
 		return lines
 	var health := _trait_health_values()
-	for entry: Dictionary in trait_runtime.hud_entries(health[0], health[1], _trait_rescues_left()):
+	var entries := trait_runtime.hud_entries(health[0], health[1], _trait_rescues_left(), get_trait_isolation_distance())
+	for entry: Dictionary in entries:
 		var shown := LocText.msg(String(entry["name"]))
 		match StringName(entry["kind"]):
-			&"low_health":
+			&"low_health", &"isolation":
+				# Last Stand; PassiveTraitRuntime.HUD_ISOLATION (Lone Survivor)
 				lines.append(LocText.msg("{name} (active)" if bool(entry["active"]) else "{name} (inactive)", {"name": shown}))
+			&"wounded_target":
+				# PassiveTraitRuntime.HUD_WOUNDED_TARGET (Executioner)
+				lines.append(LocText.msg("{name}: +{percent}% vs enemies below {threshold}% health", {"name": shown,
+					"percent": LocText.format_number(float(entry["bonus"]) * 100.0, 0, 0),
+					"threshold": int(entry.get("threshold", 0))}))
 			&"momentum":
 				lines.append(LocText.msg("{name}: +{percent}% walking speed", {"name": shown,
 					"percent": LocText.format_number(float(entry["bonus"]) * 100.0, 0, 0)}))

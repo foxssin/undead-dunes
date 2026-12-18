@@ -26,11 +26,29 @@ extends RefCounted
 #   attack_rate_factor(...)    attack_rate channel incl. missing health
 #                              (Berserker), read when an attack starts its
 #                              cooldown (Player.get_attack_interval)
+#   weapon_damage_sum(...)     the live PLAYER-SIDE weapon_damage sum (Glass
+#                              Cannon, an active Last Stand, an active Lone
+#                              Survivor) frozen at the trigger
+#                              (AttackPayload.trait_damage_sum) so a target-side
+#                              Executioner bonus is ADDED into it at contact
+#   wounded_rules()            Executioner's [percent, value] pairs, frozen at
+#                              the trigger (AttackPayload.trait_wounded_rules)
 # Unconditional and conditional values of one channel are ADDED first, then
 # clamped once (PassiveTraitSet.live_factor): Glass Cannon +30 % and an
 # active Last Stand +40 % give x1.70; with Predator against a boss x1.95.
 # Health-based values are recomputed from the caller's live hp / max_hp on
 # every query (nothing cached), so healing reverses them at once.
+#
+# LONE SURVIVOR (isolation): the weapon-damage queries take the horizontal
+# distance of the nearest living enemy on the player's level
+# (`isolation_distance`; INF = none, the default 0.0 = unknown and never
+# isolated). The Player computes it ONCE per trigger with
+# nearest_enemy_distance() from the CURRENT tree (actual positions; dead,
+# dying, freed, queued or detached enemies never count) and freezes the
+# result into that trigger's payload; nothing is cached between triggers.
+# The scan visits each node of the live enemy group at most once (the shipped
+# director caps it at 240) and stops at the first enemy inside the smallest
+# radius. Without an isolation condition nothing is scanned at all.
 #
 # MOMENTUM CLOCK (seconds in a PackedFloat64Array slot): observe_motion() is
 # called once per PLAYING walking physics step with the step's delta and
@@ -89,6 +107,15 @@ const HUD_RUN_XP := &"run_xp"
 const HUD_LUCK := &"luck"
 const HUD_INFECTION_SLOW := &"infection_slow"
 const HUD_ULTIMATE_CHARGE := &"ultimate_charge"
+# hud_entries() kinds of the survival traits: Lone Survivor (the isolation
+# condition's own kind, active while isolated now) and Executioner (always
+# armed: "bonus" is its value, "threshold" its whole percent). Heavyweight is
+# unconditional (kind &"").
+const HUD_ISOLATION := &"isolation"
+const HUD_WOUNDED_TARGET := &"wounded_target"
+# The "same level" rule of the isolation scan (the passives' and effects'
+# MAX_VERTICAL_GAP): an enemy farther above or below never counts.
+const ISOLATION_VERTICAL_GAP := 1.5
 
 var _set: TraitSet = null
 var _timing := PackedFloat64Array([0.0])
@@ -105,11 +132,20 @@ var resets: int = 0
 var credited_kills: int = 0
 var kill_heals_due: int = 0
 var kill_heal_due_hp: float = 0.0
+# LONE SURVIVOR: the isolation radii (0.0 without) and diagnostics (tests):
+# scans run, enemy nodes visited in total and in the latest scan.
+var _isolation_stop := 0.0
+var _isolation_reach := 0.0
+var isolation_scans: int = 0
+var isolation_visited: int = 0
+var last_isolation_visited: int = 0
 
 
 func _init(source_set: TraitSet = null) -> void:
 	_set = source_set if source_set != null else TraitSet.new()
 	_ramp = _set.ramp_seconds()
+	_isolation_stop = _set.isolation_radius()
+	_isolation_reach = _set.isolation_scan_radius()
 	_kill_rules = _set.kill_heal_rules()
 	_kill_counts.resize(_kill_rules.size())
 	_kill_counts.fill(0)
@@ -177,8 +213,89 @@ func walk_factor(hp: float, max_hp: float) -> float:
 	return _set.live_factor(TraitSet.CHANNEL_WALK_SPEED, hp, max_hp, _timing[SLOT_MOVING])
 
 
-func weapon_damage_factor(hp: float, max_hp: float) -> float:
-	return _set.live_factor(TraitSet.CHANNEL_WEAPON_DAMAGE, hp, max_hp, _timing[SLOT_MOVING])
+func weapon_damage_factor(hp: float, max_hp: float, isolation_distance: float = 0.0) -> float:
+	return _set.live_factor(TraitSet.CHANNEL_WEAPON_DAMAGE, hp, max_hp, _timing[SLOT_MOVING], isolation_distance)
+
+
+func weapon_damage_sum(hp: float, max_hp: float, isolation_distance: float = 0.0) -> float:
+	# The live PLAYER-SIDE weapon_damage sum (before the one clamp).
+	return _set.live_sum(TraitSet.CHANNEL_WEAPON_DAMAGE, hp, max_hp, _timing[SLOT_MOVING], isolation_distance)
+
+
+func elite_bonus() -> float:
+	# Predator's unconditional elite-and-boss part (0.0 without).
+	return _set.sum(TraitSet.CHANNEL_ELITE_WEAPON_DAMAGE)
+
+
+func has_isolation() -> bool:
+	return _isolation_stop > 0.0
+
+
+func isolation_radius() -> float:
+	# The smallest isolation radius (Lone Survivor 3.0; 0.0 without).
+	return _isolation_stop
+
+
+func has_wounded_rules() -> bool:
+	return _set.has_condition(TraitSet.CONDITION_WOUNDED_TARGET)
+
+
+func wounded_rules() -> PackedFloat64Array:
+	return _set.wounded_rules()
+
+
+func nearest_enemy_distance(origin: Vector3, candidates: Array) -> float:
+	# LONE SURVIVOR's scan (see the header): the horizontal distance of the
+	# nearest LIVING enemy on the player's level (|dy| <= ISOLATION_VERTICAL_GAP)
+	# among `candidates` (the live enemy group), INF when there is none within
+	# the largest radius, 0.0 without an isolation condition (nothing scanned).
+	# Stops at the first enemy at or inside the smallest radius (that alone
+	# decides every isolation condition). Reads only current positions.
+	if _isolation_stop <= 0.0:
+		return 0.0
+	isolation_scans += 1
+	var visited := 0
+	var best := INF
+	var stop_squared := _isolation_stop * _isolation_stop
+	var reach_squared := _isolation_reach * _isolation_reach
+	for value: Variant in candidates:
+		visited += 1
+		if not is_living_enemy(value):
+			continue
+		var enemy := value as Node3D
+		var at := enemy.global_position
+		if absf(at.y - origin.y) > ISOLATION_VERTICAL_GAP:
+			continue
+		var dx := at.x - origin.x
+		var dz := at.z - origin.z
+		var squared := dx * dx + dz * dz
+		if squared > reach_squared:
+			continue
+		if squared < best * best:
+			best = sqrt(squared)
+		if squared <= stop_squared:
+			break
+	isolation_visited += visited
+	last_isolation_visited = visited
+	return best
+
+
+static func is_living_enemy(value: Variant) -> bool:
+	# A live enemy of the CURRENT area: a valid Node3D inside the tree, not
+	# queued for deletion, not dead (is_dead) and with health above 0 when it
+	# reports one. Duck-typed, never throws.
+	if not is_instance_valid(value) or not (value is Node3D):
+		return false
+	var enemy := value as Node3D
+	if not enemy.is_inside_tree() or enemy.is_queued_for_deletion():
+		return false
+	if "is_dead" in enemy and bool(enemy.get("is_dead")):
+		return false
+	if "health" in enemy:
+		var health: Variant = enemy.get("health")
+		if (health is float or health is int) and float(health) <= 0.0:
+			return false
+	return true
 
 
 func static_weapon_damage_factor() -> float:
@@ -196,14 +313,14 @@ func has_elite_bonus() -> bool:
 	return _set.sum(TraitSet.CHANNEL_ELITE_WEAPON_DAMAGE) != 0.0
 
 
-func elite_weapon_damage_factor(hp: float, max_hp: float) -> float:
+func elite_weapon_damage_factor(hp: float, max_hp: float, isolation_distance: float = 0.0) -> float:
 	# The direct weapon-damage factor against an elite or a boss: the live
 	# weapon_damage sum plus the elite bonus, clamped ONCE (see above).
 	# Exactly weapon_damage_factor() without an elite bonus.
 	var bonus := _set.sum(TraitSet.CHANNEL_ELITE_WEAPON_DAMAGE)
 	if bonus == 0.0:
-		return weapon_damage_factor(hp, max_hp)
-	var total := _set.live_sum(TraitSet.CHANNEL_WEAPON_DAMAGE, hp, max_hp, _timing[SLOT_MOVING]) + bonus
+		return weapon_damage_factor(hp, max_hp, isolation_distance)
+	var total := _set.live_sum(TraitSet.CHANNEL_WEAPON_DAMAGE, hp, max_hp, _timing[SLOT_MOVING], isolation_distance) + bonus
 	if total == 0.0:
 		return 1.0
 	return clampf(1.0 + total, TraitSet.MIN_FACTOR, TraitSet.MAX_FACTOR)
@@ -250,16 +367,20 @@ func kill_count(passive_id: StringName) -> int:
 	return -1
 
 
-func hud_entries(hp: float, max_hp: float, rescues_left: int = -1) -> Array[Dictionary]:
+func hud_entries(hp: float, max_hp: float, rescues_left: int = -1, isolation_distance: float = 0.0) -> Array[Dictionary]:
 	# Plain feedback data per equipped trait, loadout order:
 	#   {"id", "name" (English source), "kind": &"" (unconditional) /
-	#    low_health / momentum / missing_health / elite (an unconditional
-	#    elite-and-boss bonus) / kill_heal / lethal_rescue / run_xp / luck /
-	#    infection_slow / ultimate_charge, "active": bool, "bonus": current
-	#    contribution (elite, run_xp, luck, ultimate_charge: its value;
-	#    infection_slow: the slow-down share, 0.30 for a 0.70 rate)};
+	#    low_health / momentum / missing_health / isolation / wounded_target /
+	#    elite (an unconditional elite-and-boss bonus) / kill_heal /
+	#    lethal_rescue / run_xp / luck / infection_slow / ultimate_charge,
+	#    "active": bool, "bonus": current contribution (elite, run_xp, luck,
+	#    ultimate_charge, wounded_target: its value; infection_slow: the
+	#    slow-down share, 0.30 for a 0.70 rate)};
 	#    kill_heal adds "count" and "kills"; lethal_rescue is active
-	#    while `rescues_left` (the bound RunState's charges) is above 0.
+	#    while `rescues_left` (the bound RunState's charges) is above 0;
+	#    isolation is active while `isolation_distance` (see the header) is
+	#    beyond its radius; wounded_target adds "threshold" (whole percent)
+	#    and is always active (armed for every direct hit).
 	var result: Array[Dictionary] = []
 	for passive_id in _set.ids():
 		var condition := _set.condition_of(passive_id)
@@ -267,8 +388,11 @@ func hud_entries(hp: float, max_hp: float, rescues_left: int = -1) -> Array[Dict
 		var kind := StringName(condition.get("kind", &""))
 		var bonus := 0.0
 		var extra := {}
-		if not condition.is_empty():
-			bonus = TraitSet.condition_bonus(condition, hp, max_hp, _timing[SLOT_MOVING])
+		if kind == TraitSet.CONDITION_WOUNDED_TARGET:
+			bonus = float(condition["value"])
+			extra = {"threshold": int(condition["below_percent"])}
+		elif not condition.is_empty():
+			bonus = TraitSet.condition_bonus(condition, hp, max_hp, _timing[SLOT_MOVING], isolation_distance)
 		elif StringName(effect.get("kind", &"")) == TraitSet.EFFECT_KILL_HEAL:
 			kind = HUD_KILL_HEAL
 			bonus = float(effect["heal"])
@@ -316,4 +440,6 @@ func snapshot(hp: float = 1.0, max_hp: float = 1.0) -> Dictionary:
 		"elite_weapon_damage_factor": elite_weapon_damage_factor(hp, max_hp),
 		"attack_rate_factor": attack_rate_factor(hp, max_hp), "armour_points": armour_points(),
 		"observed_steps": observed_steps, "moving_steps": moving_steps, "resets": resets,
-		"kill_counts": _kill_counts.duplicate(), "credited_kills": credited_kills, "kill_heals_due": kill_heals_due}
+		"kill_counts": _kill_counts.duplicate(), "credited_kills": credited_kills, "kill_heals_due": kill_heals_due,
+		"isolation_radius": _isolation_stop, "isolation_scans": isolation_scans,
+		"isolation_visited": isolation_visited, "wounded_rules": wounded_rules()}

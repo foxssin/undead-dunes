@@ -196,6 +196,26 @@ var trait_damage_mult: float = 1.0
 # only by direct_hit_damage(), so bleed, Heavy Impact, the reference volley,
 # Titan ULTIMATE shares and passives never see it.
 var trait_elite_damage_mult: float = 0.0
+# CARDLESS TRAITS (Executioner): the TARGET-SIDE wounded_target rules as flat
+# [whole percent, value] pairs (PassiveTraitSet.wounded_rules), frozen at the
+# trigger by Player; empty (the default, every payload without Executioner)
+# = none, and direct_hit_damage() then keeps the factor choice above
+# bit-exact. At CONTACT, when the ACTUAL target's health BEFORE the hit is
+# strictly below a pair's percent (exact cross multiplication), the pair's
+# value is ADDED to the frozen player-side sum (trait_damage_sum, incl. Glass
+# Cannon, an active Last Stand or Lone Survivor) and, for an elite or a boss
+# with Predator, to trait_elite_bonus: ONE clamp, never multiplied on top of
+# another factor and never counted twice for an elite boss. Only damage:
+# never an instant kill. Copied with the snapshot; read only by
+# direct_hit_damage().
+var trait_wounded_rules := PackedFloat64Array()
+# The live PLAYER-SIDE weapon_damage sum frozen at the trigger (the sum
+# behind trait_damage_mult before its clamp) and Predator's elite bonus; read
+# only together with trait_wounded_rules.
+var trait_damage_sum: float = 0.0
+var trait_elite_bonus: float = 0.0
+
+const _TraitSet := preload("res://scripts/progression/passives/passive_trait_set.gd")
 
 
 static func from_stats(stats: WeaponStats) -> AttackPayload:
@@ -241,7 +261,8 @@ const _COPIED := ["damage", "damage_scale", "crit_multiplier", "execute_threshol
 	"ricochet_range", "ricochet_damage_keep", "reach", "arc_degrees", "is_whirlwind", "bleed_stacks",
 	"bleed_fraction", "bleed_duration", "bleed_spread_targets", "bleed_spread_radius", "impact",
 	"near_radius", "near_damage", "far_damage", "attack_id", "reference_damage", "powder_mark_fraction",
-	"powder_mark_radius", "incendiary", "shot_style", "weapon_key", "trait_damage_mult", "trait_elite_damage_mult"]
+	"powder_mark_radius", "incendiary", "shot_style", "weapon_key", "trait_damage_mult", "trait_elite_damage_mult",
+	"trait_wounded_rules", "trait_damage_sum", "trait_elite_bonus"]
 
 
 func _copy() -> AttackPayload:
@@ -343,14 +364,42 @@ func direct_hit_damage(amount: float, target: Object = null) -> float:
 	# The DIRECT weapon hit of `amount` (a hit_damage() result) on `target`
 	# with ONE trait factor applied once: trait_elite_damage_mult when it is
 	# set and the actual target is an elite or a boss (Predator), else
-	# trait_damage_mult. Bit-exact `amount` when neutral or invalid; a call
-	# without a target (default) never takes the elite factor.
+	# trait_damage_mult. With Executioner rules and a target strictly below a
+	# threshold BEFORE this hit, the one factor is instead
+	# 1 + trait_damage_sum (+ trait_elite_bonus for an elite / boss) + the
+	# wounded bonus, clamped once. Bit-exact `amount` when neutral or invalid;
+	# a call without a target (default) never takes a target-side factor.
 	var scale := trait_damage_mult
-	if trait_elite_damage_mult > 0.0 and is_finite(trait_elite_damage_mult) and is_elite_or_boss(target):
+	var elite := trait_elite_damage_mult > 0.0 and is_finite(trait_elite_damage_mult) and is_elite_or_boss(target)
+	if elite:
 		scale = trait_elite_damage_mult
+	if not trait_wounded_rules.is_empty():
+		var wounded := wounded_bonus_for(target)
+		if wounded != 0.0:
+			var total := trait_damage_sum + wounded + (trait_elite_bonus if elite else 0.0)
+			if total == 0.0 or not is_finite(total):
+				scale = 1.0
+			else:
+				scale = clampf(1.0 + total, _TraitSet.MIN_FACTOR, _TraitSet.MAX_FACTOR)
 	if scale == 1.0 or not is_finite(scale) or scale <= 0.0:
 		return amount
 	return amount * scale
+
+
+func wounded_bonus_for(target: Object) -> float:
+	# Executioner's TARGET-SIDE bonus for `target` NOW (its current health and
+	# maximum, read before the hit is applied): the summed values of the frozen
+	# rules it is strictly below; 0.0 without rules or for a null, freed or
+	# health-less target. Duck-typed (enemy `health` / `max_health`).
+	if trait_wounded_rules.is_empty() or target == null or not is_instance_valid(target):
+		return 0.0
+	if not ("health" in target) or not ("max_health" in target):
+		return 0.0
+	var health: Variant = target.get("health")
+	var top: Variant = target.get("max_health")
+	if not (health is float or health is int) or not (top is float or top is int):
+		return 0.0
+	return _TraitSet.wounded_bonus(trait_wounded_rules, float(health), float(top))
 
 
 static func is_elite_or_boss(target: Object) -> bool:

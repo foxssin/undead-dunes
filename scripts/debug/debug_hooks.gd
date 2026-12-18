@@ -638,6 +638,9 @@ func _live_snapshot(a: Node3D) -> Dictionary:
 			"steady_ready": player.get("steady_ready"), "harvest_ready": player.get("harvest_ready"),
 			"soul_buff": player.get("soul_buff_remaining"), "backpedal": player.get("backpedal_remaining"),
 			"passives": a.passives.snapshot() if a.passives != null else {}},
+		# Cardless traits (read-only): the equipped ids, live factors and Lone
+		# Survivor's current isolation ({} without a build).
+		"traits": player.call("trait_debug_snapshot") if player.has_method("trait_debug_snapshot") else {},
 	}
 
 

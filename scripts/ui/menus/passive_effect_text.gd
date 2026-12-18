@@ -24,7 +24,8 @@ extends RefCounted
 #                       limits (ultimate_params, from UltimateCatalog)
 #   trait_text(mods, condition)  the same plus ONE line for the trait's
 #                       sanitized condition (exact value, threshold / ramp /
-#                       missing-health step and its largest total) and,
+#                       missing-health step and its largest total /
+#                       isolation radius / target health threshold) and,
 #                       when any weapon-damage value (incl. the elite-and-
 #                       boss channel) is involved, the
 #                       direct-hit scope note (never secondary, passive or
@@ -65,6 +66,10 @@ const MOMENTUM_MESSAGE := "Up to {value}% walking speed, built up evenly over {s
 const DIRECT_HIT_NOTE := "Weapon damage means the direct hits of your normal weapon only: never bleed, explosions, shards, passives or Ultimates."
 # missing_health on attack_rate ({value} = "+3", {step} = "10", {max} = "+27").
 const MISSING_HEALTH_MESSAGE := "{value}% attack rate of your normal weapon per full {step}% of missing health, up to {max}%"
+# isolation ({value} = "+20", {radius} = "3") and wounded_target ({value} =
+# "+35", {threshold} = "30").
+const ISOLATION_MESSAGE := "{value}% weapon damage while no living enemy on your level is within {radius} m of you (checked as each attack starts)"
+const WOUNDED_TARGET_MESSAGE := "{value}% weapon damage against an enemy below {threshold}% of its maximum health before the hit, bosses included; never an instant kill"
 const WardenRules := preload("res://scripts/passives/warden_blades_rules.gd")
 const SentinelRules := preload("res://scripts/passives/sentinel_revolvers_rules.gd")
 const ScrapRules := preload("res://scripts/passives/scrap_guardians_rules.gd")
@@ -129,6 +134,11 @@ static func condition_row(condition: Variant) -> String:
 		return LocText.tr_format(MISSING_HEALTH_MESSAGE, {"value": signed,
 			"step": LocText.format_number(step * 100.0, 0, 1),
 			"max": ("+" if top > 0.0 else "-") + LocText.format_number(absf(top) * 100.0, 0, 1)})
+	if StringName(clean["kind"]) == TraitSet.CONDITION_ISOLATION:
+		return LocText.tr_format(ISOLATION_MESSAGE, {"value": signed,
+			"radius": LocText.format_number(float(clean["radius"]), 0, 2)})
+	if StringName(clean["kind"]) == TraitSet.CONDITION_WOUNDED_TARGET:
+		return LocText.tr_format(WOUNDED_TARGET_MESSAGE, {"value": signed, "threshold": int(clean["below_percent"])})
 	return LocText.tr_format(MOMENTUM_MESSAGE, {"value": signed,
 		"seconds": LocText.format_number(float(clean["ramp_seconds"]), 0, 2)})
 
@@ -155,7 +165,8 @@ static func effect_source_messages() -> PackedStringArray:
 
 static func condition_source_messages() -> PackedStringArray:
 	# The English condition messages (localization/*.po hold EN / DE / PL).
-	return PackedStringArray([LOW_HEALTH_MESSAGE, MOMENTUM_MESSAGE, DIRECT_HIT_NOTE, MISSING_HEALTH_MESSAGE])
+	return PackedStringArray([LOW_HEALTH_MESSAGE, MOMENTUM_MESSAGE, DIRECT_HIT_NOTE, MISSING_HEALTH_MESSAGE,
+		ISOLATION_MESSAGE, WOUNDED_TARGET_MESSAGE])
 
 
 static func trait_rows(modifiers: Variant) -> PackedStringArray:

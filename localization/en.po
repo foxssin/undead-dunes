@@ -5163,3 +5163,33 @@ msgstr "{name}: infection {percent}% slower"
 
 msgid "{name}: +{percent}% Ultimate charge"
 msgstr "{name}: +{percent}% Ultimate charge"
+
+#. Survival traits: Executioner (a cardless trait; never the automatic
+#. Phantom Executioner), Lone Survivor and Heavyweight.
+msgid "Executioner"
+msgstr "Executioner"
+
+msgid "The direct hits of your normal weapon strike harder against badly wounded enemies, bosses included. It only adds damage and never kills outright. Works for every character once equipped."
+msgstr "The direct hits of your normal weapon strike harder against badly wounded enemies, bosses included. It only adds damage and never kills outright. Works for every character once equipped."
+
+msgid "Lone Survivor"
+msgstr "Lone Survivor"
+
+msgid "The direct hits of your normal weapon strike harder while no living enemy is close to you. An enemy stepping near ends the bonus for your next attack. Works for every character once equipped."
+msgstr "The direct hits of your normal weapon strike harder while no living enemy is close to you. An enemy stepping near ends the bonus for your next attack. Works for every character once equipped."
+
+msgid "Heavyweight"
+msgstr "Heavyweight"
+
+msgid "A heavier frame gives you much more maximum health for the whole run, but you walk more slowly. Dashes are unchanged. Works for every character once equipped."
+msgstr "A heavier frame gives you much more maximum health for the whole run, but you walk more slowly. Dashes are unchanged. Works for every character once equipped."
+
+msgid "{value}% weapon damage while no living enemy on your level is within {radius} m of you (checked as each attack starts)"
+msgstr "{value}% weapon damage while no living enemy on your level is within {radius} m of you (checked as each attack starts)"
+
+msgid "{value}% weapon damage against an enemy below {threshold}% of its maximum health before the hit, bosses included; never an instant kill"
+msgstr "{value}% weapon damage against an enemy below {threshold}% of its maximum health before the hit, bosses included; never an instant kill"
+
+#. HUD line of Executioner; {threshold} is a whole percent.
+msgid "{name}: +{percent}% vs enemies below {threshold}% health"
+msgstr "{name}: +{percent}% vs enemies below {threshold}% health"

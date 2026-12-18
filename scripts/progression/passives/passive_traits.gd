@@ -16,8 +16,10 @@ extends RefCounted
 #     passives that HAVE a card);
 #   - it works at full strength from the start of a run;
 #   - its numeric bonuses compose per channel (PassiveTraitSet), its one
-#     optional condition (low health, momentum, missing health) adds into
-#     the same channel, and its one optional effect (kill_heal,
+#     optional condition (low health, momentum, missing health, isolation,
+#     wounded target) adds into
+#     the same channel (isolation at the trigger, wounded_target at the
+#     contact of each direct hit), and its one optional effect (kill_heal,
 #     lethal_rescue) is a run event rule (PassiveTraitSet EFFECTS).
 # Live consumers: SkillTreeBuild.run_max_hp() / run_armour(), the Player's
 # PassiveTraitRuntime (walking speed, basic attack rate, direct weapon damage
@@ -109,8 +111,9 @@ static func validate(table: Array) -> PackedStringArray:
 		if entry_kind == Catalog.KIND_TRAIT:
 			problems.append_array(_modifier_problems(label, data.get("modifiers", {})))
 			if data.has("condition") and TraitSet.sanitize_condition(data["condition"]).is_empty():
-				problems.append("%s: malformed condition (kind, a non-point channel, a non-zero value and its below_health in (0, 1), ramp_seconds in (0, %s] or step in (0, 1))." % [
-					label, str(TraitSet.MAX_RAMP_SECONDS)])
+				problems.append("%s: malformed condition (kind, a non-point channel, a non-zero value and its below_health in (0, 1), ramp_seconds in (0, %s], step in (0, 1), radius in (0, %s] or whole below_percent in [%d, %d]; isolation and wounded_target on weapon_damage only)." % [
+					label, str(TraitSet.MAX_RAMP_SECONDS), str(TraitSet.MAX_ISOLATION_RADIUS), TraitSet.MIN_WOUNDED_PERCENT,
+					TraitSet.MAX_WOUNDED_PERCENT])
 			if data.has("effect") and TraitSet.sanitize_effect(data["effect"]).is_empty():
 				problems.append("%s: malformed effect (kill_heal: whole kills in [1, %d] and heal in (0, %s]; lethal_rescue: health in (0, 1] and whole charges in [1, %d])." % [
 					label, TraitSet.MAX_KILLS_PER_HEAL, str(TraitSet.MAX_EFFECT_HEAL), TraitSet.MAX_RESCUE_CHARGES])

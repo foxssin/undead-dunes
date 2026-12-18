@@ -263,16 +263,22 @@ func _test_kinds() -> void:
 	# (exact prefix); still six automatic passives.
 	# CHANGED CONTRACT (fortune traits): three more appended after the nine
 	# (exact prefix); still six automatic passives.
+	# CHANGED CONTRACT (survival traits): three more appended after the twelve
+	# (exact prefix); still six automatic passives.
 	check(PassiveCatalog.automatic_ids() == Contract.AUTOMATIC_PASSIVES and PassiveCatalog.trait_ids() == Contract.TRAIT_PASSIVES
 		and PassiveCatalog.trait_ids() == [&"glass_cannon", &"last_stand", &"momentum", &"berserker", &"iron_skin", &"predator",
-			&"vampirism", &"second_wind", &"soul_collector", &"gambler", &"purified_blood", &"overdrive"]
+			&"vampirism", &"second_wind", &"soul_collector", &"gambler", &"purified_blood", &"overdrive", &"executioner",
+			&"lone_survivor", &"heavyweight"]
+		and Contract.has_prefix(PassiveCatalog.trait_ids(), [&"glass_cannon", &"last_stand", &"momentum", &"berserker",
+			&"iron_skin", &"predator", &"vampirism", &"second_wind", &"soul_collector", &"gambler", &"purified_blood",
+			&"overdrive"])
 		and Contract.has_prefix(PassiveCatalog.trait_ids(), [&"glass_cannon", &"last_stand", &"momentum", &"berserker",
 			&"iron_skin", &"predator", &"vampirism", &"second_wind", &"soul_collector"])
 		and Contract.has_prefix(PassiveCatalog.trait_ids(), [&"glass_cannon", &"last_stand", &"momentum", &"berserker",
 			&"iron_skin", &"predator"])
 		and Contract.has_prefix(PassiveCatalog.trait_ids(), [&"glass_cannon", &"last_stand", &"momentum"])
 		and PassiveCatalog.automatic_ids().size() == 6,
-		"live: the six automatic passives, then twelve shipped traits (risk, combat, recovery, fortune groups in order)")
+		"live: the six automatic passives, then fifteen shipped traits (risk, combat, recovery, fortune, survival groups in order)")
 	# CHANGED CONTRACT (recovery traits): Soul Collector appended to Utility
 	# after Momentum (Momentum stays first).
 	# CHANGED CONTRACT (fortune traits): Gambler and Overdrive appended after

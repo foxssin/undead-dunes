@@ -13,7 +13,8 @@ extends RefCounted
 # vulture; its spectral rim is the green G). The cardless traits reuse the
 # palette (Glass Cannon, Last Stand, Momentum, Berserker, Iron Skin,
 # Predator, Vampirism, Second Wind, Soul Collector, Gambler, Purified Blood,
-# Overdrive), each with its own distinct map. Unknown ids fall back to
+# Overdrive, Executioner, Lone Survivor, Heavyweight), each with its own
+# distinct map. Unknown ids fall back to
 # "node". A shared node that SELLS a passive shows that passive's icon.
 # ---------------------------------------------------------------------------
 
@@ -154,6 +155,25 @@ const MAPS := {
 	&"overdrive": [
 		"...VVVVVV...", "..V......V..", ".V....YY..V.", "V....YY....V", "V...YY.....V", "V..YYYYYY..V",
 		"V.....YY...V", "V....YY....V", ".V..YY....V.", "..V.Y....V..", "...VVVVVV...", ".EEEEEEEEPP.",
+	],
+	# Executioner: a heavy metal headsman's axe with a pale edge on a long
+	# bronze haft, above a dark health bar with only a rust stub left (the
+	# badly wounded target). No indigo hood or scythe: never the Phantom.
+	&"executioner": [
+		".MMMM.......", "MPMMMM......", "MPMMMMB.....", "MMMMMBB.....", ".MMM..BB....", ".......BB...",
+		"........BB..", ".........BB.", "..........B.", "............", "DDDDDDDDDDDD", "DRRR.......D",
+	],
+	# Lone Survivor: one teal figure with a pale chest alone inside a wide
+	# sand ring (the empty 3 m around it), two rust enemies far outside.
+	&"lone_survivor": [
+		"....SSSS....", "..S......S..", ".S........S.", ".S...TT...S.", "S...TPPT...S", "S....TT....S",
+		"S...T..T...S", ".S........S.", ".S........S.", "..S......S..", "....SSSS....", "R..........R",
+	],
+	# Heavyweight: a dark-handled metal kettlebell with a pale sheen and a rust
+	# heart (more health) resting heavily on a bronze floor with sand dust.
+	&"heavyweight": [
+		"...DDDDDD...", "..DD....DD..", "..D......D..", ".MMMMMMMMMM.", "MMPMMMMMMMMM", "MPMRRMRRMMMM",
+		"MMMRRRRRMMMM", "MMMMRRRMMMMM", ".MMMMRMMMMM.", "..MMMMMMMM..", "BBBBBBBBBBBB", "..SSSSSSSS..",
 	],
 	# Base-stat nodes (keyed by the node's stat id): a heart (Vitality),
 	# a shield (Armour) and a lucky coin (Fortune).

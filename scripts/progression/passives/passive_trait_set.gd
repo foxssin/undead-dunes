@@ -85,9 +85,30 @@ extends RefCounted
 #       low_health, so healing lowers it on the very next query. A missing
 #       share within STEP_EPSILON of a whole step counts as complete, so a
 #       fractional maximum never loses a step to float noise.
-#   live_sum() / live_factor() ADD every active condition to the channel's
-#   unconditional sum before the one clamp (+30 % and +40 % = x1.70, never
-#   x1.82), so the composition rule above holds for conditions too.
+#   {"kind": isolation, "channel": weapon_damage, "value", "radius": r}
+#       PLAYER-SIDE (Lone Survivor): adds `value` while no living enemy on the
+#       player's level stands within r metres (horizontal, INCLUSIVE: an enemy
+#       at exactly r cancels it). The caller passes the horizontal distance of
+#       the nearest such enemy (`isolation_distance`; INF = none at all, the
+#       default 0.0 = unknown, never active); the Player scans the CURRENT
+#       enemies once per trigger (PassiveTraitRuntime.nearest_enemy_distance)
+#       and the result is frozen into that trigger's payload like low_health.
+#       r in (0, MAX_ISOLATION_RADIUS]; weapon_damage only.
+#   {"kind": wounded_target, "channel": weapon_damage, "value", "below_percent": p}
+#       TARGET-SIDE (Executioner): adds `value` for ONE direct hit whose ACTUAL
+#       target at contact, BEFORE the hit, has health STRICTLY below p % of its
+#       maximum (bosses included). The comparison is the exact integer cross
+#       multiplication health x 100 < max x p (is_target_below_percent), so
+#       30 of 100 is never "below 30 %" through float noise. p is a whole
+#       number in [1, 99]; weapon_damage only. It is NEVER part of live_sum():
+#       the trigger freezes its rules (wounded_rules()) and the hit adds them
+#       (AttackPayload.direct_hit_damage). Only a damage bonus: never an
+#       instant kill.
+#   live_sum() / live_factor() ADD every active PLAYER-SIDE condition to the
+#   channel's unconditional sum before the one clamp (+30 % and +40 % = x1.70,
+#   never x1.82), so the composition rule above holds for conditions too; a
+#   target-side condition is added into the same sum at contact, before the
+#   same single clamp.
 #
 # EFFECTS (one optional "effect" dictionary per trait; sanitized like a
 #   condition, a malformed one is dropped and PassiveTraits.validate() reports
@@ -117,7 +138,12 @@ extends RefCounted
 # rescue_charges(); once at run start, by the Arena); SkillTreeBuild.run_luck()
 # (luck_points()), RunState.bind_infection_countdown_rate
 # (infection_countdown_rate()) and UltimateController.bind_charge_gain
-# (ultimate_charge_factor()), each once at run start by the Arena.
+# (ultimate_charge_factor()), each once at run start by the Arena. The
+# survival traits: Heavyweight is plain max_hp / walk_speed modifiers (the
+# consumers above); Lone Survivor's isolation is evaluated by the Player at
+# each trigger (PassiveTraitRuntime.nearest_enemy_distance) and Executioner's
+# wounded_rules() are frozen into each direct attack's payload and resolved at
+# contact (AttackPayload.direct_hit_damage).
 # ---------------------------------------------------------------------------
 
 const Catalog := preload("res://scripts/progression/passives/passive_catalog.gd")
@@ -147,8 +173,17 @@ const MAX_FACTOR := 3.0
 const CONDITION_LOW_HEALTH := &"low_health"
 const CONDITION_MOMENTUM := &"momentum"
 const CONDITION_MISSING_HEALTH := &"missing_health"
-const CONDITIONS: Array[StringName] = [CONDITION_LOW_HEALTH, CONDITION_MOMENTUM, CONDITION_MISSING_HEALTH]
+const CONDITION_ISOLATION := &"isolation"
+const CONDITION_WOUNDED_TARGET := &"wounded_target"
+const CONDITIONS: Array[StringName] = [CONDITION_LOW_HEALTH, CONDITION_MOMENTUM, CONDITION_MISSING_HEALTH,
+	CONDITION_ISOLATION, CONDITION_WOUNDED_TARGET]
+# Conditions that only exist for the direct weapon-damage channel.
+const WEAPON_ONLY_CONDITIONS: Array[StringName] = [CONDITION_ISOLATION, CONDITION_WOUNDED_TARGET]
 const MAX_RAMP_SECONDS := 30.0
+# Data bounds of the isolation radius (metres) and the wounded-target percent.
+const MAX_ISOLATION_RADIUS := 10.0
+const MIN_WOUNDED_PERCENT := 1
+const MAX_WOUNDED_PERCENT := 99
 # A momentum clock within this of its ramp counts as complete, so float noise
 # of summed physics steps never leaves the bonus a hair below its value.
 const RAMP_EPSILON := 0.000000001
@@ -272,11 +307,23 @@ static func sanitize_condition(value: Variant) -> Dictionary:
 	var channel := _id_of(_field(source, "channel"))
 	if not CONDITIONS.has(kind) or not CHANNELS.has(channel) or POINT_CHANNELS.has(channel):
 		return {}
+	if WEAPON_ONLY_CONDITIONS.has(kind) and channel != CHANNEL_WEAPON_DAMAGE:
+		return {}
 	var amount: Variant = _field(source, "value")
 	if not _is_finite_number(amount) or float(amount) == 0.0:
 		return {}
 	var result := {"kind": kind, "channel": channel, "value": clampf(float(amount), MIN_MODIFIER, MAX_MODIFIER)}
-	if kind == CONDITION_LOW_HEALTH:
+	if kind == CONDITION_ISOLATION:
+		var radius: Variant = _field(source, "radius")
+		if not _is_finite_number(radius) or float(radius) <= 0.0 or float(radius) > MAX_ISOLATION_RADIUS:
+			return {}
+		result["radius"] = float(radius)
+	elif kind == CONDITION_WOUNDED_TARGET:
+		var percent := _whole(_field(source, "below_percent"))
+		if percent < MIN_WOUNDED_PERCENT or percent > MAX_WOUNDED_PERCENT:
+			return {}
+		result["below_percent"] = percent
+	elif kind == CONDITION_LOW_HEALTH:
 		var below: Variant = _field(source, "below_health")
 		if not _is_finite_number(below) or float(below) <= 0.0 or float(below) >= 1.0:
 			return {}
@@ -327,10 +374,37 @@ static func missing_steps(hp: float, max_hp: float, step: float) -> int:
 	return clampi(floori(share / step + STEP_EPSILON), 0, top)
 
 
-static func condition_bonus(condition: Dictionary, hp: float, max_hp: float, moving_seconds: float) -> float:
-	# The current contribution of ONE sanitized condition (0.0 = inactive).
+static func is_isolated(isolation_distance: float, radius: float) -> bool:
+	# Lone Survivor's rule: the nearest living enemy is STRICTLY farther than
+	# `radius` (an enemy at exactly the radius cancels it; INF = none at all).
+	# NaN or a non-positive radius is never isolated.
+	return radius > 0.0 and not is_nan(isolation_distance) and isolation_distance > radius
+
+
+static func is_target_below_percent(health: float, max_health: float, percent: int) -> bool:
+	# Executioner's rule at contact: health STRICTLY below `percent` % of the
+	# maximum by exact cross multiplication (health x 100 < max x percent), so
+	# 30 of 100 and 24.75 of 82.5 are never below 30 %. A dead (health <= 0),
+	# invalid or non-finite target, or a percent outside [1, 99], never is.
+	if percent < MIN_WOUNDED_PERCENT or percent > MAX_WOUNDED_PERCENT:
+		return false
+	if not is_finite(health) or not is_finite(max_health) or health <= 0.0 or max_health <= 0.0:
+		return false
+	return health * 100.0 < max_health * float(percent)
+
+
+static func condition_bonus(condition: Dictionary, hp: float, max_hp: float, moving_seconds: float,
+		isolation_distance: float = 0.0) -> float:
+	# The current PLAYER-SIDE contribution of ONE sanitized condition (0.0 =
+	# inactive). `isolation_distance`: see CONDITIONS, isolation (0.0 = unknown,
+	# never isolated). A wounded_target condition is target-side and always
+	# 0.0 here (see wounded_rules()).
 	var amount := float(condition.get("value", 0.0))
 	match StringName(condition.get("kind", &"")):
+		CONDITION_ISOLATION:
+			return amount if is_isolated(isolation_distance, float(condition.get("radius", 0.0))) else 0.0
+		CONDITION_WOUNDED_TARGET:
+			return 0.0
 		CONDITION_LOW_HEALTH:
 			return amount if is_below_health(hp, max_hp, float(condition.get("below_health", 0.0))) else 0.0
 		CONDITION_MOMENTUM:
@@ -473,22 +547,73 @@ func low_health_active(hp: float, max_hp: float) -> bool:
 	return false
 
 
-func live_sum(channel: StringName, hp: float, max_hp: float, moving_seconds: float) -> float:
-	# The unconditional sum plus every currently active condition of the
-	# channel, ADDED (see CONDITIONS); 0.0 for an unknown channel.
+func live_sum(channel: StringName, hp: float, max_hp: float, moving_seconds: float,
+		isolation_distance: float = 0.0) -> float:
+	# The unconditional sum plus every currently active PLAYER-SIDE condition
+	# of the channel, ADDED (see CONDITIONS); 0.0 for an unknown channel.
 	var total := sum(channel)
 	for condition in _conditions:
 		if StringName(condition["channel"]) == channel:
-			total += condition_bonus(condition, hp, max_hp, moving_seconds)
+			total += condition_bonus(condition, hp, max_hp, moving_seconds, isolation_distance)
 	return total
 
 
-func live_factor(channel: StringName, hp: float, max_hp: float, moving_seconds: float) -> float:
+func live_factor(channel: StringName, hp: float, max_hp: float, moving_seconds: float,
+		isolation_distance: float = 0.0) -> float:
 	# 1 + live_sum, clamped ONCE; exactly 1.0 when nothing applies.
-	var total := live_sum(channel, hp, max_hp, moving_seconds)
+	var total := live_sum(channel, hp, max_hp, moving_seconds, isolation_distance)
 	if total == 0.0:
 		return 1.0
 	return clampf(1.0 + total, MIN_FACTOR, MAX_FACTOR)
+
+
+func isolation_radius() -> float:
+	# The SMALLEST isolation radius (0.0 without an isolation condition): an
+	# enemy at or inside it cancels every isolation condition, so the Player's
+	# scan may stop there (PassiveTraitRuntime.nearest_enemy_distance).
+	var smallest := 0.0
+	for condition in _conditions:
+		if StringName(condition["kind"]) == CONDITION_ISOLATION:
+			var radius := float(condition["radius"])
+			smallest = radius if smallest == 0.0 else minf(smallest, radius)
+	return smallest
+
+
+func isolation_scan_radius() -> float:
+	# The LARGEST isolation radius (0.0 without one): enemies beyond it never
+	# change any isolation condition.
+	var largest := 0.0
+	for condition in _conditions:
+		if StringName(condition["kind"]) == CONDITION_ISOLATION:
+			largest = maxf(largest, float(condition["radius"]))
+	return largest
+
+
+func wounded_rules() -> PackedFloat64Array:
+	# The TARGET-SIDE wounded_target conditions as flat [percent, value] pairs
+	# in loadout order (empty without one). A trigger freezes this copy into its
+	# payload (AttackPayload.trait_wounded_rules); at contact the values of
+	# every pair the target is strictly below are ADDED into the channel sum.
+	var result := PackedFloat64Array()
+	for condition in _conditions:
+		if StringName(condition["kind"]) == CONDITION_WOUNDED_TARGET:
+			result.append(float(condition["below_percent"]))
+			result.append(float(condition["value"]))
+	return result
+
+
+static func wounded_bonus(rules: PackedFloat64Array, health: float, max_health: float) -> float:
+	# The summed value of every [percent, value] pair (wounded_rules()) whose
+	# threshold the target is strictly below (is_target_below_percent); 0.0
+	# for none, a malformed list or an invalid target.
+	var total := 0.0
+	for index in range(0, rules.size() - 1, 2):
+		var percent := rules[index]
+		if percent != floorf(percent) or not is_finite(rules[index + 1]):
+			continue
+		if is_target_below_percent(health, max_health, int(percent)):
+			total += rules[index + 1]
+	return total
 
 
 # -- run XP and effects (see run_xp, EFFECTS) ---------------------------------

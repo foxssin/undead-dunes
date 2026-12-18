@@ -87,6 +87,18 @@ extends RefCounted
 #                        ("Seasoned Survivors"): +25 % Ultimate charge
 #                        gain from eligible active time and direct
 #                        kills (90 s charge, 30 s kill cap unchanged)
+#   executioner          achievement                                 none (trait)
+#                        burrowing_scorpions_defeated_25 ("Dug Out"):
+#                        +35 % direct weapon damage against a target
+#                        (bosses included) strictly below 30 % of its
+#                        maximum health before the hit; never a kill
+#   lone_survivor        achievement hunter_becomes_hunted           none (trait)
+#                        ("The Hunter Becomes the Hunted"): +20 % direct
+#                        weapon damage while no living enemy on the
+#                        player's level is within 3 m (inclusive)
+#   heavyweight          achievement survival_all_characters         none (trait)
+#                        ("Full Roster"): +30 % maximum health, -12 %
+#                        walking speed
 #   Every trait is permanent and retroactive like every achievement origin
 #   (an achievement earned before it existed owns it at once).
 #
@@ -110,7 +122,8 @@ extends RefCounted
 #                   unconditional bonuses per channel, its optional
 #                   "condition" dictionary ONE conditional bonus
 #                   (PassiveTraitSet CONDITIONS: low_health, momentum,
-#                   missing_health) and its optional "effect" dictionary ONE
+#                   missing_health, isolation, wounded_target) and its
+#                   optional "effect" dictionary ONE
 #                   run event rule (PassiveTraitSet EFFECTS: kill_heal,
 #                   lethal_rescue).
 #   An "upgrade_id" key with an empty or non-id value is MALFORMED (kind &"");
@@ -144,6 +157,9 @@ const SOUL_COLLECTOR := &"soul_collector"
 const GAMBLER := &"gambler"
 const PURIFIED_BLOOD := &"purified_blood"
 const OVERDRIVE := &"overdrive"
+const EXECUTIONER := &"executioner"
+const LONE_SURVIVOR := &"lone_survivor"
+const HEAVYWEIGHT := &"heavyweight"
 const NONE := &""
 
 # Origin kinds (see ORIGIN DESCRIPTORS). Stable data values: never rename.
@@ -285,6 +301,27 @@ const PASSIVES := [
 		"description": "Your Ultimate charges faster from active combat and from the direct kills of your normal weapon. A full charge and the limit on charge from kills stay the same. Works for every character once equipped.",
 		"icon": &"overdrive", "category": CATEGORY_UTILITY,
 		"modifiers": {&"ultimate_charge": 0.25}},
+	# Appended: three survival traits, each granted by an existing achievement.
+	# isolation (player-side, at the trigger) and wounded_target (target-side,
+	# at contact) are PassiveTraitSet CONDITIONS on weapon_damage only.
+	{"id": EXECUTIONER,
+		"origin": {"kind": ORIGIN_ACHIEVEMENT, "achievement": &"burrowing_scorpions_defeated_25"},
+		"name": "Executioner",
+		"description": "The direct hits of your normal weapon strike harder against badly wounded enemies, bosses included. It only adds damage and never kills outright. Works for every character once equipped.",
+		"icon": &"executioner", "category": CATEGORY_OFFENSIVE,
+		"condition": {"kind": &"wounded_target", "channel": &"weapon_damage", "value": 0.35, "below_percent": 30}},
+	{"id": LONE_SURVIVOR,
+		"origin": {"kind": ORIGIN_ACHIEVEMENT, "achievement": &"hunter_becomes_hunted"},
+		"name": "Lone Survivor",
+		"description": "The direct hits of your normal weapon strike harder while no living enemy is close to you. An enemy stepping near ends the bonus for your next attack. Works for every character once equipped.",
+		"icon": &"lone_survivor", "category": CATEGORY_OFFENSIVE,
+		"condition": {"kind": &"isolation", "channel": &"weapon_damage", "value": 0.20, "radius": 3.0}},
+	{"id": HEAVYWEIGHT,
+		"origin": {"kind": ORIGIN_ACHIEVEMENT, "achievement": &"survival_all_characters"},
+		"name": "Heavyweight",
+		"description": "A heavier frame gives you much more maximum health for the whole run, but you walk more slowly. Dashes are unchanged. Works for every character once equipped.",
+		"icon": &"heavyweight", "category": CATEGORY_DEFENSIVE,
+		"modifiers": {&"max_hp": 0.30, &"walk_speed": -0.12}},
 ]
 
 

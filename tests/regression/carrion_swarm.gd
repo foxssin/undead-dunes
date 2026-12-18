@@ -589,12 +589,16 @@ func _test_catalog() -> void:
 	# CHANGED CONTRACT (fortune traits): eighteen catalog entries against the
 	# same six cards; the twelve entries after Carrion Swarm are cardless
 	# traits, the first nine of them unchanged.
+	# CHANGED CONTRACT (survival traits): twenty-one catalog entries against the
+	# same six cards; the fifteen entries after Carrion Swarm are cardless
+	# traits, the first twelve of them unchanged.
 	check(UpgradeCatalog.passive_cards().back() == card and PassiveCatalog.ids().size() == Contract.CATALOG_COUNT
-		and Contract.CATALOG_COUNT == 18 and Contract.AUTOMATIC_COUNT == 6 and UpgradeCatalog.passive_cards().size() == 6
+		and Contract.CATALOG_COUNT == 21 and Contract.AUTOMATIC_COUNT == 6 and UpgradeCatalog.passive_cards().size() == 6
 		and PassiveCatalog.ids().slice(Contract.AUTOMATIC_COUNT) == Contract.TRAIT_PASSIVES
-		and Contract.TRAIT_PASSIVES.size() == 12
-		and Contract.has_prefix(Contract.TRAIT_PASSIVES, Contract.TRAITS_BEFORE_FORTUNE_TRAITS),
-		"six cards (Carrion Swarm last) against eighteen catalog entries; the twelve after it are cardless traits")
+		and Contract.TRAIT_PASSIVES.size() == 15
+		and Contract.has_prefix(Contract.TRAIT_PASSIVES, Contract.TRAITS_BEFORE_FORTUNE_TRAITS)
+		and Contract.has_prefix(Contract.TRAIT_PASSIVES, Contract.TRAITS_BEFORE_SURVIVAL_TRAITS),
+		"six cards (Carrion Swarm last) against twenty-one catalog entries; the fifteen after it are cardless traits")
 	var automatic_grants: Array[StringName] = []
 	for passive_id: StringName in Contract.ACHIEVEMENT_ORIGIN_PASSIVES:
 		if PassiveCatalog.is_automatic(passive_id):

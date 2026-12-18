@@ -476,14 +476,16 @@ func _test_catalog() -> void:
 	# traits, which stay entries 10-12 (traits 4-6) in this exact order.
 	# CHANGED CONTRACT (fortune traits): three more after the recovery traits
 	# (18 entries, 12 traits); the combat traits keep entries 10-12.
+	# CHANGED CONTRACT (survival traits): three more after the fortune traits
+	# (21 entries, 15 traits); the combat traits keep entries 10-12.
 	check(traits == Contract.COMBAT_TRAITS and PassiveCatalog.ids().slice(9, 12) == traits
 		and Contract.has_prefix(PassiveCatalog.ids(), Contract.PASSIVES_BEFORE_COMBAT_TRAITS)
 		and Contract.has_prefix(PassiveCatalog.ids(), Contract.PASSIVES_BEFORE_RECOVERY_TRAITS)
 		and Contract.PASSIVES_BEFORE_RECOVERY_TRAITS.slice(9) == traits
-		and PassiveCatalog.ids() == Contract.CATALOG_PASSIVES and PassiveCatalog.ids().size() == 18
+		and PassiveCatalog.ids() == Contract.CATALOG_PASSIVES and PassiveCatalog.ids().size() == 21
 		and PassiveCatalog.trait_ids() == Contract.TRAIT_PASSIVES and PassiveCatalog.trait_ids().slice(3, 6) == traits
 		and PassiveCatalog.automatic_ids() == Contract.AUTOMATIC_PASSIVES,
-		"Berserker, Iron Skin, Predator after the nine earlier entries (entries 10-12 of 18, traits 4-6 of 12)")
+		"Berserker, Iron Skin, Predator after the nine earlier entries (entries 10-12 of 21, traits 4-6 of 15)")
 	var cards: Array[StringName] = []
 	for definition: Variant in UpgradeCatalog.passive_cards():
 		cards.append(StringName((definition as Object).get("passive_id")))
@@ -568,14 +570,18 @@ func _test_catalog() -> void:
 	# Filters: Offensive 9, Defensive 2, Utility 1 (unchanged: Momentum).
 	# CHANGED CONTRACT (recovery traits): Defensive and Utility grew after
 	# these entries (exact prefixes); Offensive is unchanged.
+	# CHANGED CONTRACT (survival traits): Offensive grew after Predator
+	# (Executioner, Lone Survivor; the nine earlier entries an exact prefix).
 	check(PassiveCatalog.in_category(&"offensive") == Contract.OFFENSIVE
-		and PassiveCatalog.in_category(&"offensive").slice(7) == [BERSERKER, PREDATOR]
+		and PassiveCatalog.in_category(&"offensive").slice(7, 9) == [BERSERKER, PREDATOR]
+		and Contract.has_prefix(PassiveCatalog.in_category(&"offensive"), Contract.OFFENSIVE_BEFORE_SURVIVAL_TRAITS)
+		and Contract.OFFENSIVE_BEFORE_SURVIVAL_TRAITS.size() == 9 and Contract.OFFENSIVE_BEFORE_SURVIVAL_TRAITS.slice(7) == [BERSERKER, PREDATOR]
 		and Contract.has_prefix(PassiveCatalog.in_category(&"defensive"), [&"scrap_guardians", IRON_SKIN])
 		and Contract.DEFENSIVE_BEFORE_RECOVERY_TRAITS == [&"scrap_guardians", IRON_SKIN]
 		and Contract.has_prefix(PassiveCatalog.in_category(&"utility"), [MOMENTUM])
 		and Contract.FILTER_COUNTS_BEFORE_RECOVERY_TRAITS == {&"": 12, &"offensive": 9, &"defensive": 2, &"utility": 1}
-		and PassiveCatalog.in_category(&"").size() == 18,
-		"filters: Offensive 9 (Berserker, Predator appended), Defensive starts Scrap, Iron Skin; Utility starts Momentum")
+		and PassiveCatalog.in_category(&"").size() == 21,
+		"filters: Offensive 9 before the survival traits (Berserker, Predator appended), Defensive starts Scrap, Iron Skin; Utility starts Momentum")
 	check((Effect.call("source_messages") as PackedStringArray).has(String(NEW_MESSAGES[3]))
 		and (Effect.call("source_messages") as PackedStringArray).has(String(NEW_MESSAGES[4]))
 		and (Effect.call("source_messages") as PackedStringArray).has(String(NEW_MESSAGES[5]))

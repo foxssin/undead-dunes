@@ -546,8 +546,15 @@ func _test_catalog() -> void:
 		check(present, "%s.po carries every new trait message (names translated in DE / PL)" % language)
 	# CHANGED CONTRACT (combat traits): Berserker's missing-health message is
 	# appended after the three risk messages (exact prefix).
-	check(Effect.call("condition_source_messages") == PackedStringArray([NEW_MESSAGES[3], NEW_MESSAGES[4], SCOPE_EN,
-		"{value}% attack rate of your normal weapon per full {step}% of missing health, up to {max}%"]),
+	# CHANGED CONTRACT (survival traits): the isolation and wounded-target
+	# messages are appended after these four (exact prefix, exact full list).
+	var condition_sources: PackedStringArray = Effect.call("condition_source_messages")
+	check(condition_sources.slice(0, 4) == PackedStringArray([NEW_MESSAGES[3], NEW_MESSAGES[4], SCOPE_EN,
+			"{value}% attack rate of your normal weapon per full {step}% of missing health, up to {max}%"])
+		and condition_sources == PackedStringArray([NEW_MESSAGES[3], NEW_MESSAGES[4], SCOPE_EN,
+			"{value}% attack rate of your normal weapon per full {step}% of missing health, up to {max}%",
+			"{value}% weapon damage while no living enemy on your level is within {radius} m of you (checked as each attack starts)",
+			"{value}% weapon damage against an enemy below {threshold}% of its maximum health before the hit, bosses included; never an instant kill"]),
 		"the condition source messages")
 
 
