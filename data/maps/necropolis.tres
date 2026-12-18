@@ -6,9 +6,7 @@
 [ext_resource type="Resource" path="res://data/enemies/walker.tres" id="4_walker"]
 [ext_resource type="Resource" path="res://data/enemies/runner.tres" id="5_runner"]
 [ext_resource type="Resource" path="res://data/enemies/tank.tres" id="6_tank"]
-[ext_resource type="Resource" uid="uid://dwg7ks8l8axux" path="res://data/enemies/jackal.tres" id="7_jackal"]
 [ext_resource type="Resource" uid="uid://dmigrfn22mjrq" path="res://data/enemies/bloated.tres" id="8_bloated"]
-[ext_resource type="Resource" uid="uid://bu6fj2rabx7b4" path="res://data/enemies/carrion_vulture.tres" id="9_vulture"]
 [ext_resource type="Resource" path="res://data/areas/necropolis.tres" id="10_home"]
 [ext_resource type="Resource" path="res://data/enemies/necromancer_plan.tres" id="11_necromancers"]
 [ext_resource type="Resource" path="res://data/enemies/demi_reaper_plan.tres" id="12_demi_reapers"]
@@ -33,29 +31,29 @@ start_time = 60.0
 enemies = Array[ExtResource("3_enemy_script")]([ExtResource("5_runner"), ExtResource("4_walker")])
 weights = PackedFloat32Array(0.3, 0.7)
 
-[sub_resource type="Resource" id="Stage_jackals_join"]
+[sub_resource type="Resource" id="Stage_running_dead"]
 script = ExtResource("2_stage")
 start_time = 90.0
-enemies = Array[ExtResource("3_enemy_script")]([ExtResource("7_jackal"), ExtResource("5_runner"), ExtResource("4_walker")])
-weights = PackedFloat32Array(0.15, 0.27, 0.58)
+enemies = Array[ExtResource("3_enemy_script")]([ExtResource("5_runner"), ExtResource("4_walker")])
+weights = PackedFloat32Array(0.32, 0.68)
 
 [sub_resource type="Resource" id="Stage_tanks_join"]
 script = ExtResource("2_stage")
 start_time = 120.0
-enemies = Array[ExtResource("3_enemy_script")]([ExtResource("6_tank"), ExtResource("7_jackal"), ExtResource("5_runner"), ExtResource("4_walker")])
-weights = PackedFloat32Array(0.14, 0.15, 0.25, 0.46)
+enemies = Array[ExtResource("3_enemy_script")]([ExtResource("6_tank"), ExtResource("5_runner"), ExtResource("4_walker")])
+weights = PackedFloat32Array(0.165, 0.295, 0.54)
 
 [sub_resource type="Resource" id="Stage_bloated_join"]
 script = ExtResource("2_stage")
 start_time = 165.0
-enemies = Array[ExtResource("3_enemy_script")]([ExtResource("9_vulture"), ExtResource("8_bloated"), ExtResource("6_tank"), ExtResource("7_jackal"), ExtResource("5_runner"), ExtResource("4_walker")])
-weights = PackedFloat32Array(0.05, 0.11, 0.12, 0.14, 0.23, 0.35)
+enemies = Array[ExtResource("3_enemy_script")]([ExtResource("8_bloated"), ExtResource("6_tank"), ExtResource("5_runner"), ExtResource("4_walker")])
+weights = PackedFloat32Array(0.136, 0.148, 0.284, 0.432)
 
 [sub_resource type="Resource" id="Stage_late_mix"]
 script = ExtResource("2_stage")
 start_time = 240.0
-enemies = Array[ExtResource("3_enemy_script")]([ExtResource("9_vulture"), ExtResource("8_bloated"), ExtResource("6_tank"), ExtResource("7_jackal"), ExtResource("5_runner"), ExtResource("4_walker")])
-weights = PackedFloat32Array(0.06, 0.15, 0.14, 0.17, 0.21, 0.27)
+enemies = Array[ExtResource("3_enemy_script")]([ExtResource("8_bloated"), ExtResource("6_tank"), ExtResource("5_runner"), ExtResource("4_walker")])
+weights = PackedFloat32Array(0.195, 0.182, 0.273, 0.35)
 
 [resource]
 script = ExtResource("1_map")
@@ -68,7 +66,7 @@ insight_sites = false
 insight_encounters = true
 optional_boss = ExtResource("20_king")
 loading_message = "pursuer.preparing_necropolis"
-spawn_stages = Array[ExtResource("2_stage")]([SubResource("Stage_walkers_only"), SubResource("Stage_runners_join"), SubResource("Stage_jackals_join"), SubResource("Stage_tanks_join"), SubResource("Stage_bloated_join"), SubResource("Stage_late_mix")])
+spawn_stages = Array[ExtResource("2_stage")]([SubResource("Stage_walkers_only"), SubResource("Stage_runners_join"), SubResource("Stage_running_dead"), SubResource("Stage_tanks_join"), SubResource("Stage_bloated_join"), SubResource("Stage_late_mix")])
 music_cue = &"necropolis"
 regular_boss_music_cue = &"gravekeeper"
 regular_boss = ExtResource("14_keeper")

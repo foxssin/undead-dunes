@@ -364,11 +364,12 @@ func _test_world() -> void:
 		for enemy in stage.enemies:
 			ids[enemy.id] = true
 	check(director_map.id == &"necropolis" and ids.has(&"walker") and ids.has(&"runner") and ids.has(&"tank")
-		and not ids.has(&"burrowing_scorpion"), "the Necropolis spawn mix of existing enemies (no sand burrowers)")
+		and not ids.has(&"burrowing_scorpion") and not ids.has(&"jackal") and not ids.has(&"carrion_vulture"), "Necropolis excludes desert fauna")
 	check(ga.get_current_music_cue() == &"necropolis" and arena.bosses.regular_boss_music_cue == &"gravekeeper",
 		"the Necropolis world cue plays and the regular boss carries the Gravekeeper cue")
 	check(arena.bosses.boss.id == &"gravekeeper" and arena.bosses.boss.enemy.id == &"gravekeeper"
-		and String(arena.bosses.get_event_display_name()) == "THE GRAVEKEEPER",
+		and String(arena.bosses.get_event_display_name()) == "gravekeeper.gravekeeper_caps"
+		and LocText.is_key("gravekeeper.gravekeeper_caps") and LocText.source("gravekeeper.gravekeeper_caps") == "THE GRAVEKEEPER",
 		"the director's regular boss is the world's Gravekeeper (selected before configure)")
 	check((arena.director.area_blocked as Array).size() == 48 and (arena.bosses.placement_blocked as Array).size() == 48,
 		"spawns and boss points know the 48 solid footprints")
