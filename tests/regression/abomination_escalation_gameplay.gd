@@ -69,8 +69,8 @@ const PURSUER_BOSS := "res://data/bosses/gravebound_pursuer.tres"
 const QUAKE_ID := &"abomination_quake"
 const TELL := &"abomination_quake_tell"
 const STRIKE := &"abomination_quake_strike"
-const QUAKE_HINT := "GRAVE QUAKE - walk out through the gaps"
-const ENRAGED_HINT := "ENRAGED - faster, and it shakes the ground"
+const QUAKE_HINT := "pursuer.grave_quake_walk_out_through"
+const ENRAGED_HINT := "pursuer.enraged_faster_and_it_shakes"
 const PERSISTED := ["user://input_settings.cfg", "user://locale_settings.cfg", "user://audio_settings.cfg",
 	"user://profiles/local/profile.json"]
 const MOVE_ACTIONS: Array[StringName] = [&"move_left", &"move_right", &"move_forward", &"move_back"]
@@ -460,7 +460,7 @@ func _test_schedule() -> void:
 		await wait_state(second, S_APPROACH, 400)
 		paused = true
 		check(String(second.call("get_phase_text")) == ENRAGED_HINT and String(bosses.get_hud_state(arena.elapsed_time)
-			.get("phase_text", "")) == ENRAGED_HINT, "HUD hint names the escalation while it walks")
+			.get("phase_text", "")) == ENRAGED_HINT and LocText.source(ENRAGED_HINT) == "ENRAGED - faster, and it shakes the ground", "HUD hint names the escalation while it walks")
 		check(int(bosses.get_hud_state(arena.elapsed_time).get("stage", 0)) == 2, "HUD shows STAGE 2")
 	kill(second)
 	check(int(arena.boss_kills) == 2 and is_equal_approx(schedule.next_event_time, 1200.0), "next regular slot 1200 (900 reserved)")
@@ -738,7 +738,7 @@ func _test_quake() -> void:
 	check(is_equal_approx(float(boss.get("windup_seconds")), 1.4) and is_equal_approx(float(boss.get("last_windup_seconds")), 1.4),
 		"the windup IS the 1.4 s first-band warning")
 	check(String(boss.call("get_phase_text")) == QUAKE_HINT and String(arena.bosses.get_hud_state(arena.elapsed_time)
-		.get("phase_text", "")) == QUAKE_HINT, "the HUD names the Grave Quake")
+		.get("phase_text", "")) == QUAKE_HINT and LocText.source(QUAKE_HINT) == "GRAVE QUAKE - walk out through the gaps", "the HUD names the Grave Quake")
 	var glow: Dictionary = boss.call("_base_glow")
 	check(Color(glow.get("color", Color.BLACK)).is_equal_approx(tune.quake_glow), "the tell glows ash-green, not the orange slam glow")
 	var shapes: Array = boss.call("get_quake_shapes")

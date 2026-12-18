@@ -54,7 +54,7 @@ const FLOW_PAUSED := 1
 const FLOW_UPGRADE := 2
 const FLOW_RESULT := 3
 const INSIGHT_CARD := &"dune_sight"
-const MODE_REASON := "Not available in this mode."
+const MODE_REASON := "hud.not_available_in_this_mode"
 
 var checks := 0
 var failures := 0
@@ -384,7 +384,7 @@ func _test_survival_has_no_events() -> void:
 	arena.discovery.debug_enabled = true
 	check(not bool(arena.discovery.debug_visit(&"memory_cache")) and not bool(arena.discovery.try_interaction()),
 		"Insight sites cannot be visited or examined")
-	check(String(arena.interaction_block_reason()) == MODE_REASON, "the interaction blocker names the mode")
+	check(String(arena.interaction_block_reason()) == MODE_REASON and LocText.source(MODE_REASON) == "Not available in this mode.", "the interaction blocker names the mode")
 	check(String(arena.optional_boss.summon_block_reason()) == MODE_REASON
 		and String(arena.bosses.optional_block_reason(arena.elapsed_time)) == MODE_REASON,
 		"the optional summon is refused with the mode reason")
