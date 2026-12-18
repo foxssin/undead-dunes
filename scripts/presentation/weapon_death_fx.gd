@@ -66,10 +66,23 @@ extends Node3D
 # changes a running effect. Nothing is created per death; a renderer without
 # authored art keeps exactly one view node. Default Walkers keep the one-
 # argument admit(request) and ART_BUILT_IN.
+#
+# ZOMBIE VARIANT ROWS (opt-in; scripts/presentation/actors/zombie_variant.gd):
+# a sheet registered from EXACTLY the shared zombie atlas
+# (ZombieVariant.DEATH_ATLAS_PATH) is row-capable: its regions name ROW ZERO
+# and each variant owns one ZombieVariant.ROW_HEIGHT row below. admit() reads
+# the request's optional int `variant_row` (0..7) ONLY for an ART_AUTHORED
+# record on such a sheet and freezes it into the record; anything else
+# (missing key, invalid value, another sheet, another art mode) keeps row 0,
+# i.e. the unchanged behaviour. _sheet_cell offsets the row-zero region by
+# row * ROW_HEIGHT and skips the piece when the row is outside the sheet or
+# the region leaves the row-zero band. One sheet, one MultiMesh, no image is
+# ever created; every bound above is unchanged.
 # ---------------------------------------------------------------------------
 
 const Profiles := preload("res://scripts/presentation/weapon_death_profiles.gd")
 const Art := preload("res://scripts/presentation/weapon_death_art.gd")
+const ZombieVariant := preload("res://scripts/presentation/actors/zombie_variant.gd")
 
 const BOUNDS_MARGIN := 0.5
 # Registered authored death-art sheets per renderer (see DEATH ART).
@@ -93,6 +106,8 @@ class Record:
 	var pieces: int = 0
 	var art: int = 0
 	var sheet: int = 0
+	# Frozen zombie variant row (see ZOMBIE VARIANT ROWS); 0 = row zero.
+	var row: int = 0
 
 
 # One registered authored death-art sheet (frozen copies; see DEATH ART).
@@ -104,6 +119,8 @@ class Sheet:
 	var regions: Dictionary = {}
 	var view: MultiMeshInstance3D = null
 	var drawn: int = 0
+	# Whole variant rows of a row-capable sheet (0 = not the zombie atlas).
+	var rows: int = 0
 
 
 var flow: RunFlow = null
@@ -144,6 +161,8 @@ var admitted_by_art := {Profiles.ART_BUILT_IN: 0, Profiles.ART_BLOOD_ONLY: 0, Pr
 var art_downgrades: int = 0
 var sheets_refused: int = 0
 var sheet_drawn_pieces: int = 0
+var variant_rows_admitted: int = 0
+var variant_rows_refused: int = 0
 
 var _sheets: Array[Sheet] = []
 # ActorDeathArt instance id -> registered key (one registration per resource).
@@ -211,6 +230,7 @@ func admit(request: Dictionary, art: int = Profiles.ART_BUILT_IN, sheet_key: int
 			# An unknown sheet never falls back to the built-in body pieces.
 			art = Profiles.ART_BLOOD_ONLY
 			art_downgrades += 1
+	var row := _admitted_row(request, art, sheet)
 	var profile := int(clean["profile"])
 	var need := Profiles.piece_count(profile)
 	# Saturated: evict the OLDEST decoration until the new one fits.
@@ -242,6 +262,7 @@ func admit(request: Dictionary, art: int = Profiles.ART_BUILT_IN, sheet_key: int
 	slot.pieces = need
 	slot.art = art
 	slot.sheet = sheet
+	slot.row = row
 	_live += 1
 	_reserved += need
 	admitted += 1
@@ -249,7 +270,24 @@ func admit(request: Dictionary, art: int = Profiles.ART_BUILT_IN, sheet_key: int
 	admitted_by_art[art] = int(admitted_by_art.get(art, 0)) + 1
 	peak_records = maxi(peak_records, _live)
 	peak_reserved = maxi(peak_reserved, _reserved)
+	if row > 0:
+		variant_rows_admitted += 1
 	return true
+
+
+func _admitted_row(request: Dictionary, art: int, sheet: int) -> int:
+	# The frozen variant row (see ZOMBIE VARIANT ROWS); 0 unless the request
+	# names a valid row for an authored record on a row-capable sheet.
+	if not request.has("variant_row"):
+		return 0
+	if art != Profiles.ART_AUTHORED or sheet < 1 or sheet > _sheets.size():
+		variant_rows_refused += 1
+		return 0
+	var row := ZombieVariant.sanitize_row(request["variant_row"])
+	if row < 0 or row >= _sheets[sheet - 1].rows:
+		variant_rows_refused += 1
+		return 0
+	return row
 
 
 func _oldest() -> Record:
@@ -291,6 +329,8 @@ func register_death_art(art: Resource) -> int:
 	sheet.size = Vector2(maxf(1.0, float(texture.get_width())), maxf(1.0, float(texture.get_height())))
 	sheet.pixel = float(art.get(&"pixel_size"))
 	sheet.regions = art.call(&"frozen_regions") as Dictionary
+	# ZOMBIE VARIANT ROWS: only the registered zombie atlas is row-capable.
+	sheet.rows = ZombieVariant.row_count(sheet.size.y) if ZombieVariant.is_variant_texture(texture) else 0
 	var material := ShaderMaterial.new()
 	material.shader = Art.upright_material().shader
 	material.set_shader_parameter(&"atlas", texture)
@@ -333,9 +373,10 @@ static func _region_list(kind: int) -> String:
 	return ""
 
 
-func _sheet_cell(sheet: Sheet, kind: int, variant: int, frame: int) -> Array:
+func _sheet_cell(sheet: Sheet, kind: int, variant: int, frame: int, row: int = 0) -> Array:
 	# [Rect2i region, Vector2 pivot, Rect2 uv] of an authored piece, or []
-	# when the sheet has no region for it (the piece is skipped).
+	# when the sheet has no region for it (the piece is skipped). `row` > 0:
+	# the record's frozen zombie variant row (see ZOMBIE VARIANT ROWS).
 	var list: Variant = sheet.regions.get(_region_list(kind))
 	if not (list is Array) or (list as Array).is_empty():
 		return []
@@ -349,6 +390,15 @@ func _sheet_cell(sheet: Sheet, kind: int, variant: int, frame: int) -> Array:
 	if not (region is Rect2i) or (region as Rect2i).size.x <= 0 or (region as Rect2i).size.y <= 0:
 		return []
 	var rect := region as Rect2i
+	if row != 0:
+		# Validated and bounded: a row-capable sheet, a row it really has, a
+		# row-zero region, and the offset cell still inside the sheet.
+		if not ZombieVariant.is_index(row) or row >= sheet.rows or rect.position.y < 0 \
+				or rect.end.y > ZombieVariant.ROW_HEIGHT:
+			return []
+		rect = Rect2i(rect.position + Vector2i(0, ZombieVariant.row_offset(row)), rect.size)
+		if float(rect.end.y) > sheet.size.y or float(rect.end.x) > sheet.size.x or rect.position.x < 0:
+			return []
 	var uv := Rect2(Vector2(rect.position) / sheet.size, Vector2(rect.size) / sheet.size)
 	var pivot := Vector2(float(rect.size.x) * 0.5, float(rect.size.y) * 0.5)
 	if Art.is_body(kind):
@@ -446,7 +496,7 @@ func _sync() -> void:
 				var target: Sheet = _sheets[record.sheet - 1] if record.sheet >= 1 and record.sheet <= _sheets.size() else null
 				if target == null or target.drawn >= Profiles.MAX_PIECES:
 					continue
-				var authored := _sheet_cell(target, _piece.kind, _piece.variant, _piece.frame)
+				var authored := _sheet_cell(target, _piece.kind, _piece.variant, _piece.frame, record.row)
 				if authored.size() < 3:
 					continue
 				target.drawn = _write(target.view.multimesh, target.drawn, authored, anchor, _piece.flat, _piece.axis, right,
@@ -556,7 +606,7 @@ func records() -> Array[Dictionary]:
 			result.append({"profile": record.profile, "age": record.age, "point": record.point,
 				"direction": record.direction, "seed": record.seed_value, "victim_id": record.victim_id,
 				"attack_id": record.attack_id, "order": record.order, "pieces": record.pieces, "art": record.art,
-				"sheet": record.sheet})
+				"sheet": record.sheet, "row": record.row})
 	result.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["order"]) < int(b["order"]))
 	return result
 
@@ -570,4 +620,5 @@ func snapshot() -> Dictionary:
 		"peak_reserved": peak_reserved, "peak_drawn": peak_drawn, "drawn": drawn_pieces, "syncs": syncs,
 		"sync_usec": sync_usec, "advances": advances, "advance_usec": advance_usec, "clock": _clock,
 		"admitted_by_art": admitted_by_art.duplicate(), "art_downgrades": art_downgrades, "sheets": _sheets.size(),
-		"sheets_refused": sheets_refused, "sheet_drawn": sheet_drawn_pieces}
+		"sheets_refused": sheets_refused, "sheet_drawn": sheet_drawn_pieces,
+		"variant_rows_admitted": variant_rows_admitted, "variant_rows_refused": variant_rows_refused}

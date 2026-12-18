@@ -631,7 +631,9 @@ func _shield(size_value: Vector2i, tag: String) -> void:
 		var best := INF
 		for spot: Vector3 in effect.call("shield_positions"):
 			best = minf(best, spot.distance_to(ball.global_position))
-		if best <= ScrapRules.contact_radius(BALL_RADIUS) + 0.6:
+		# The wider ring is closer to the tank line. Capture after the
+		# projectile clears that line of sight but before actual contact.
+		if best <= ScrapRules.contact_radius(BALL_RADIUS) + 0.17:
 			near = true
 			break
 		await physics_frame

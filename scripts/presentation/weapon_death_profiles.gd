@@ -29,6 +29,13 @@ extends RefCounted
 #                  the same key) and the hint names the scythe's stable key
 #                  &"saber" (the scythe resource keeps that file name) with a
 #                  scythe swing / Whirlwind attack key, frozen at the swing
+#   trial Runner   OPT-IN ONLY (decide / select `trial_runner`, default
+#                  false): the ordinary base Runner (runner.tres) of the
+#                  zombie variant trial (scripts/presentation/actors/
+#                  zombie_variant.gd) whose AUTHORED death sheet is
+#                  registered. Enemy passes true only for such a body; every
+#                  source / provenance / hint check below applies unchanged.
+#                  Without it a Runner stays out of scope exactly as before.
 #   fallback NONE  everything else: unknown / legacy NONE, bleed, burn,
 #                  passive, Ultimate, Powder blast, shrapnel, trail, impact,
 #                  enemy / environment / death-poison kills, a missing or
@@ -100,6 +107,9 @@ const PROFILE_NAMES := {NONE: &"fallback", PISTOL: &"pistol", SHOTGUN: &"shotgun
 const WALKER_ID := &"walker"
 const WALKER_DEFINITION_PATH := "res://data/enemies/walker.tres"
 const BASE_ENEMY_SCRIPT_PATH := "res://scripts/enemies/enemy.gd"
+# The opt-in trial Runner (see SELECTION, trial Runner).
+const RUNNER_ID := &"runner"
+const RUNNER_DEFINITION_PATH := "res://data/enemies/runner.tres"
 # Stable weapon keys (HitProvenance.weapon_key_for: the resource file names).
 const PISTOL_KEY := &"pistol"
 const SHOTGUN_KEY := &"shotgun"
@@ -218,11 +228,15 @@ class Piece:
 
 # --------------------------------------------------------------- selector --
 
-static func decide(context: DeathContext, walker_body: bool) -> Array:
+static func decide(context: DeathContext, walker_body: bool, trial_runner: bool = false) -> Array:
 	# [profile, reason] for ONE genuine death (see SELECTION). Pure.
+	# `trial_runner` (opt-in) only ever admits the Runner definition id; the
+	# Walker rule and every later check are unchanged.
 	if context == null or not context.is_valid():
 		return [NONE, REASON_NO_CONTEXT]
-	if not walker_body or context.definition_id != WALKER_ID:
+	var walker_scope := walker_body and context.definition_id == WALKER_ID
+	var runner_scope := trial_runner and context.definition_id == RUNNER_ID
+	if not walker_scope and not runner_scope:
 		return [NONE, REASON_OUT_OF_SCOPE]
 	var hit := context.get_killing_hit()
 	if hit == null or not hit.is_valid():
@@ -256,8 +270,8 @@ static func decide(context: DeathContext, walker_body: bool) -> Array:
 	return [NONE, REASON_INDIRECT]
 
 
-static func select(context: DeathContext, walker_body: bool) -> int:
-	return int(decide(context, walker_body)[0])
+static func select(context: DeathContext, walker_body: bool, trial_runner: bool = false) -> int:
+	return int(decide(context, walker_body, trial_runner)[0])
 
 
 static func is_profile(profile: int) -> bool:

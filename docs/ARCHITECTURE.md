@@ -1075,3 +1075,9 @@ Use 40 texels per metre in the image plane. The reference orthographic camera sp
 ActorVisualBinding selects the state and owns the attack clock. The arms solve for the projected direction. The rigged hand drives the visual swing. The blade alternates leading edges across a chain. A rest or Whirlwind resets it. Angular contact and reach stay with the resolved arena sector.
 
 The player uses one WORLD-only BarrelClearance shape for a held gun. Near a wall both arms tuck. The independent WORLD and ENEMY_HIT ray checks the full path at each volley including Double Blast. An obstruction keeps the original actor-space launch to avoid skipping a close contact. A clear path uses WeaponDefinition.muzzle_forward. Range and distance modifiers remain actor-centred. Crossfire is an instant shooter-centred fan. Gun flashes can follow frame-specific muzzle texels through recoil. No camera, skin or animation data alters collision.
+
+### Walker and Runner trial
+
+Open scenes/debug/zombie_trial.tscn and run F6 for a trial session. Ordinary game startup bypasses the experiment. The two exported appearance profiles supply all references once. Four variants per class share a 20 by 8 atlas with 96 by 88 cells. Columns 0 to 3 idle, 4 to 11 move, 12 to 19 attack. The death sheet uses the corresponding row and the named body and fragment regions. Variants consume no game RNG. Elite, carrier, boss and custom bodies keep their own presentation. A single Sprite3D plays the exported frames instead of a viewport per enemy.
+
+The editor showcase contains the source rigs. Edit parts, bones and pivots there. Re-export matching motion and death sheets together. EnemySpawnPool is an isolated lifecycle experiment. The live SpawnDirector does not depend on it. Run the enemy_spawn_pool suite with --pool-zombies to benchmark both paths with variant visuals.

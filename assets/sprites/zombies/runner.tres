@@ -1,0 +1,10 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/presentation/actors/zombie_parts.gd" id="1_parts"]
+[ext_resource type="Texture2D" path="res://assets/sprites/zombies/runner.png" id="2_tex"]
+
+[resource]
+script = ExtResource("1_parts")
+sheet = ExtResource("2_tex")
+boxes = Array[Rect2i]([Rect2i(16, 10, 270, 238), Rect2i(345, 9, 177, 240), Rect2i(625, 36, 100, 188), Rect2i(877, 22, 96, 223), Rect2i(1103, 21, 125, 214), Rect2i(1354, 25, 126, 213), Rect2i(16, 273, 265, 229), Rect2i(335, 267, 208, 232), Rect2i(612, 290, 115, 193), Rect2i(873, 283, 101, 219), Rect2i(1086, 278, 144, 212), Rect2i(1359, 285, 134, 207), Rect2i(48, 516, 207, 239), Rect2i(320, 520, 214, 238), Rect2i(607, 539, 125, 204), Rect2i(875, 538, 102, 220), Rect2i(1087, 535, 140, 217), Rect2i(1354, 540, 140, 211), Rect2i(30, 776, 240, 233), Rect2i(321, 772, 218, 242), Rect2i(608, 796, 124, 196), Rect2i(875, 792, 98, 218), Rect2i(1097, 792, 134, 213), Rect2i(1353, 798, 140, 208)])
+joints = Array[Vector2]([Vector2(107.96, 66.53), Vector2(90.61, 81.46), Vector2(60.0, 34.23), Vector2(28.19, 40.54), Vector2(55.69, 53.67), Vector2(46.65, 65.14), Vector2(149.54, 33.21), Vector2(103.49, 115.33), Vector2(74.39, 40.46), Vector2(29.85, 36.83), Vector2(61.46, 61.49), Vector2(43.91, 67.48), Vector2(111.38, 99.88), Vector2(107.04, 120.64), Vector2(75.66, 48.7), Vector2(24.17, 44.32), Vector2(60.43, 58.35), Vector2(49.12, 67.57), Vector2(104.74, 129.8), Vector2(112.08, 100.88), Vector2(76.21, 36.4), Vector2(20.83, 43.56), Vector2(64.48, 48.5), Vector2(45.77, 69.48)])

@@ -1,0 +1,27 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/presentation/actors/zombie_playback.gd" id="1_play"]
+[ext_resource type="Texture2D" path="res://assets/sprites/zombies/motion.png" id="2_motion"]
+
+[node name="ZombieVariant" type="Node3D"]
+script = ExtResource("1_play")
+
+[node name="Body" type="Sprite3D" parent="."]
+billboard = 1
+alpha_cut = 1
+texture_filter = 0
+pixel_size = 0.025
+offset = Vector2(0, 42)
+cast_shadow = 0
+texture = ExtResource("2_motion")
+hframes = 28
+vframes = 8
+
+[node name="WeaponAnchor" type="Marker3D" parent="."]
+position = Vector3(0, 1.1, 0)
+
+[node name="EffectAnchor" type="Marker3D" parent="."]
+position = Vector3(0, 0.85, 0)
+
+[node name="OverheadAnchor" type="Marker3D" parent="."]
+position = Vector3(0, 2.4, 0)

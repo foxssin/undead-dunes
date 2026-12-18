@@ -1595,7 +1595,10 @@ func _test_shield() -> void:
 	var walker := spawn_walker(arena, direction * WALKER_DISTANCE)
 	if require(walker != null and await wait_fphase(walker, P_WINDUP, 6.0), "wall case: a windup"):
 		# Added AFTER the start's line check (the start was legal).
-		add_box(arena, hero.global_position + direction * 2.1 + Vector3.UP * 1.5, Vector3(3.0, 3.0, 0.2), direction)
+		# The shield now orbits at 2.2 m. Include its contact envelope so
+		# the ball must cross the obstacle before it can touch the shield.
+		var before_ring := ScrapRules.ORBIT_RADIUS + ScrapRules.contact_radius(BALL_RADIUS) + 0.25
+		add_box(arena, hero.global_position + direction * before_ring + Vector3.UP * 1.5, Vector3(3.0, 3.0, 0.2), direction)
 		check(await wait_member(walker, "flesh_launches", 1, 1.0), "wall case: launched")
 		var walled := ball_from(pool, walker.get_instance_id())
 		if walled != null:

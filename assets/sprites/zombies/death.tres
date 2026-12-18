@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ActorDeathArt" format=3]
+
+[ext_resource type="Script" path="res://scripts/presentation/actors/actor_death_art.gd" id="1_death"]
+[ext_resource type="Texture2D" path="res://assets/sprites/zombies/death.png" id="2_atlas"]
+
+[resource]
+script = ExtResource("1_death")
+atlas = ExtResource("2_atlas")
+pixel_size = 0.025
+body_regions = Array[Rect2i]([Rect2i(0, 0, 96, 88), Rect2i(96, 0, 96, 88), Rect2i(192, 0, 96, 88), Rect2i(288, 0, 96, 88)])
+stump_regions = Array[Rect2i]([Rect2i(384, 0, 96, 88), Rect2i(480, 0, 96, 88), Rect2i(576, 0, 96, 88), Rect2i(672, 0, 96, 88)])
+top_half_regions = Array[Rect2i]([Rect2i(768, 0, 96, 88), Rect2i(864, 0, 96, 88), Rect2i(960, 0, 96, 88), Rect2i(1056, 0, 96, 88)])
+bottom_half_regions = Array[Rect2i]([Rect2i(1152, 0, 96, 88), Rect2i(1248, 0, 96, 88), Rect2i(1344, 0, 96, 88)])
+fragment_regions = Array[Rect2i]([Rect2i(1440, 0, 96, 88), Rect2i(1536, 0, 96, 88), Rect2i(1632, 0, 96, 88), Rect2i(1728, 0, 96, 88), Rect2i(1824, 0, 96, 88)])

@@ -918,8 +918,29 @@ func _overlap(size_value: Vector2i, tag: String) -> void:
 					opaque += 1
 					if close_color(pixel_at(shown, camera, world), pixel_at(hidden, camera, world), DIFF_EPSILON):
 						same += 1
-	check(not rendering() or (sprite != null and opaque >= 20 and float(same) >= 0.95 * float(opaque)),
-		"%s: the player's opaque sprite texels are unchanged by the effect (%d/%d): never concealed" % [tag, same, opaque])
+	elif shown != null and hidden != null and camera != null:
+		# The Gunslinger now uses the capsule. Derive its actual visible
+		# silhouette by hiding only that mesh in the effect-free frame.
+		var body := arena.player.get("body_mesh") as MeshInstance3D
+		var view := view_of(arena)
+		if body != null and body.is_visible_in_tree():
+			view.visible = false
+			body.visible = false
+			await frames(3)
+			await RenderingServer.frame_post_draw
+			var background := root.get_texture().get_image()
+			body.visible = true
+			view.visible = true
+			var center := Vector2i(logical_to_image() * camera.unproject_position(arena.player.global_position + Vector3.UP))
+			for y in range(maxi(center.y - 72, 0), mini(center.y + 72, hidden.get_height())):
+				for x in range(maxi(center.x - 48, 0), mini(center.x + 48, hidden.get_width())):
+					if close_color(hidden.get_pixel(x,y), background.get_pixel(x,y), DIFF_EPSILON):
+						continue
+					opaque += 1
+					if close_color(shown.get_pixel(x,y), hidden.get_pixel(x,y), DIFF_EPSILON):
+						same += 1
+	check(not rendering() or (opaque >= 20 and float(same) >= 0.95 * float(opaque)),
+		"%s: the player's visible body pixels are unchanged by the effect (%d/%d): never concealed" % [tag, same, opaque])
 
 
 func _overflow(size_value: Vector2i, tag: String) -> void:

@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="ActorAppearance" format=3]
+
+[ext_resource type="Script" path="res://scripts/presentation/actors/actor_appearance.gd" id="1_appearance"]
+[ext_resource type="PackedScene" path="res://scenes/actors/visuals/defaults/walker_visual.tscn" id="2_default"]
+
+[ext_resource type="PackedScene" path="res://scenes/actors/visuals/zombie_variant.tscn" id="3_rig"]
+[ext_resource type="Resource" path="res://assets/sprites/zombies/death.tres" id="4_death"]
+
+[resource]
+resource_name = "walker"
+script = ExtResource("1_appearance")
+default_visual = ExtResource("2_default")
+fallback_weapon_height = 1.15
+fallback_effect_height = 0.9
+fallback_overhead_height = 2.4
+face_movement = false
+procedural_pose = false
+visual_scene = ExtResource("3_rig")
+death_art = 4
+authored_death_art = ExtResource("4_death")
