@@ -8,11 +8,11 @@
 script = ExtResource("1_character")
 appearance = ExtResource("9_appearance")
 id = &"desert_reaper"
-display_name = "Desert Reaper"
-card_title = "Desert Reaper\nScythe"
+display_name = "character.desert_reaper"
+card_title = "character.desert_reaper_scythe"
 menu_order = 2
 body_color = Color(0.12, 0.6, 0.42, 1)
-style_text = "Strength: Wide scythe sweeps and a Sand Step dash from the start\nWeakness: Close combat only"
+style_text = "character.strength_wide_scythe_sweeps_and"
 weapon = ExtResource("2_weapon")
 base_max_hp = 110.0
 base_walk_speed = 8.5

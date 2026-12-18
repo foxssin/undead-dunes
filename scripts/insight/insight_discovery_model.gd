@@ -113,43 +113,43 @@ func options(state: RunState, area: StringName, player_point: Vector3, permissio
 		return []
 	var enabled := can_claim(state, area, player_point)
 	if is_summon():
-		var summon_lines: Array = [LocText.msg("An optional boss fight. A marked warning shows where it rises."),
-			LocText.msg("Victory: a reward chest with +1 level (normal upgrade choice) and a Cure.")]
+		var summon_lines: Array = [LocText.msg("insight.optional_boss_fight_marked_warning"),
+			LocText.msg("combat.victory_reward_chest_with_1")]
 		if not enabled:
-			summon_lines = [LocText.msg("Unavailable: already answered, out of reach, or the discovery ledger is full.")]
+			summon_lines = [LocText.msg("insight.unavailable_already_answered_out_of")]
 		elif not permission.is_empty():
 			enabled = false
-			summon_lines = [LocText.msg("Unavailable right now."), LocText.msg(permission)]
+			summon_lines = [LocText.msg("insight.unavailable_right_now"), LocText.msg(permission)]
 		return [
-			{"kind": ACCEPT, "title": LocText.msg("Summon the Thirsting Saint"), "lines": summon_lines, "enabled": enabled},
-			{"kind": LEAVE, "title": LocText.msg("Leave the water still"),
-				"lines": [LocText.msg("Nothing happens. You may return later.")], "enabled": true},
+			{"kind": ACCEPT, "title": LocText.msg("insight.summon_thirsting_saint"), "lines": summon_lines, "enabled": enabled},
+			{"kind": LEAVE, "title": LocText.msg("insight.leave_water_still"),
+				"lines": [LocText.msg("insight.nothing_happens_you_may_return")], "enabled": true},
 		]
 	var station := StringName(pending.get("definition", &""))
-	var title := LocText.msg("Investigate the tracks")
+	var title := LocText.msg("insight.investigate_tracks")
 	var lines: Array = []
 	if station == InsightQuestState.STATION_TRACE_1 or station == InsightQuestState.STATION_TRACE_2:
-		lines.append(LocText.msg("Then follow the direction they point to find the next trace."))
+		lines.append(LocText.msg("insight.then_follow_direction_they_point"))
 	elif station == InsightQuestState.STATION_TRACE_3:
-		lines.append(LocText.msg("Lost Tracks complete: Mutation Shards worth {xp} XP appear here (once per run)",
+		lines.append(LocText.msg("insight.lost_tracks_complete_mutation_shards",
 			{"xp": LocText.number(int(pending.xp), 0, 0)}))
-		lines.append(LocText.msg("The last prints point onward to a Memory Cache (Insight 2)."))
+		lines.append(LocText.msg("insight.last_prints_point_onward_to"))
 	elif station == InsightQuestState.STATION_CACHE:
-		title = LocText.msg("Open the memory cache")
-		lines.append(LocText.msg("Mutation Shards worth {xp} XP appear here (once per run)",
+		title = LocText.msg("insight.open_memory_cache")
+		lines.append(LocText.msg("insight.mutation_shards_worth_xp_xp",
 			{"xp": LocText.number(int(pending.xp), 0, 0)}))
-		lines.append(LocText.msg("Its memory points onward to an Echo Shrine (Insight 3)."))
+		lines.append(LocText.msg("insight.its_memory_points_onward_to"))
 	elif station == InsightQuestState.STATION_SHRINE:
-		title = LocText.msg("Listen to the echo")
-		lines.append(LocText.msg("Mutation Shards worth {xp} XP appear here (once per run)",
+		title = LocText.msg("insight.listen_to_echo")
+		lines.append(LocText.msg("insight.mutation_shards_worth_xp_xp",
 			{"xp": LocText.number(int(pending.xp), 0, 0)}))
-		lines.append(LocText.msg("Reveals the Mirrored Oasis nearby (optional boss)."))
+		lines.append(LocText.msg("insight.reveals_mirrored_oasis_nearby_optional"))
 	if not enabled:
-		lines = [LocText.msg("Unavailable: claimed, unreachable, or discovery ledger full.")]
+		lines = [LocText.msg("insight.unavailable_claimed_unreachable_or")]
 	return [
 		{"kind": ACCEPT, "title": title, "lines": lines, "enabled": enabled},
-		{"kind": LEAVE, "title": LocText.msg("Leave undisturbed"),
-			"lines": [LocText.msg("No reward. You may examine it again later.")], "enabled": true},
+		{"kind": LEAVE, "title": LocText.msg("insight.leave_undisturbed"),
+			"lines": [LocText.msg("insight.no_reward_you_may_examine")], "enabled": true},
 	]
 
 

@@ -59,7 +59,7 @@ The engine move changes no scene, UID, gameplay code, data, test or golden file;
 | `scripts/ui/` | shared UI helpers: prompt glyph and bar, prompt line, `prompt_flow.gd` (a wrapping message with live input glyphs; the HUD's input toasts), menu focus |
 | `scripts/ui/progression/` | `progress_screen.gd`, `achievement_icon_slot.gd` (the square, non-focusable artwork frame left of each Achievements row; shows the definition's earned or unearned art exactly as authored (`achieved_icon` / `unachieved_icon`), else its optional one-icon fallback `icon` (dimmed while unearned), else an empty frame; Content rows have none), `achievement_banner.gd` (non-interactive notice owned by `GameProgress`; it reports its occupied area so the run HUD's centre notifications stay clear of it) |
 | `scripts/input/` | `GameInput` autoload, input settings, prompt catalog, keyboard key-label resolver (`KeyLabelResolver`: stable special-key names, dead-key composition rejection, test seam) |
-| `scripts/localization/` | `GameLocale` autoload, `LocText` |
+| `scripts/localization/` | `GameLocale` autoload, `LocText`, its private `source_catalog.gd` (English text of keys, in-memory legacy aliases); see [Localization](#10-localization-neutral-message-keys) |
 | `scripts/audio/` | `GameAudio` autoload, synthesizer, sound bank, `character_skill_audio.gd` (the pure, run-owned router from successful Character Skill / Bleeding Edge events to SFX requests; names no autoload) |
 | `scripts/progression/` | `GameProgress` autoload (`progression_service.gd`), `ProgressRun`, `ProgressionRules`, `ProgressionCatalog`; `profiles/` (owner, data, codec, stores, the economy and skill tree sections, the migrations), `achievements/` (definition, metrics), `unlocks/` (definition, policy), `skill_trees/` (the tree catalog, purchase / respec rules and the immutable run snapshot `SkillTreeBuild`; see [Skill trees](#skill-trees)), `shared/` (the shared-node catalog and purchase / shared respec / run-effect rules; the `shared_progression` profile section and its one-time migration live in `profiles/`; see [Shared progression](#shared-progression)), `passives/` (passive catalog and loadout rules; see [Passives](#passives)) |
 | `scripts/platform/` | storefront seam: `PlatformProvider` contract and the offline `NullPlatformProvider`; `steam/` is an empty folder reserved for the future adapter |
@@ -315,7 +315,7 @@ Removal paths (distance cleanup, cap replacement, crowd thinning, travel clean-u
 ## 7. Debug and tests
 
 - **Debug fixture:** `scenes/debug/debug_arena.tscn` builds a real arena with `debug_fixture = true`. In a debug engine the Arena allocates `DebugHooks`, which drive the game only through public controller APIs. `debug_skip_encounters` leaves authored encounters out. Release builds never construct hooks, and the export preset excludes `scenes/debug/*` and `scripts/debug/*`.
-- **Tests:** `tests/` (regression, validation, audio, visual, tools, fixtures, support). Fake providers, failure-injecting profile stores and probe encounters live only in `tests/fixtures/`. Every harness that creates gameplay scenes holds a `GameProgress` debug lease first, so no test writes a real profile. Entry points and expected output are in [`tests/README.md`](../tests/README.md).
+- **Tests:** `tests/` (regression, validation, audio, visual, tools, fixtures, support). Fake providers, failure-injecting profile stores and probe encounters live only in `tests/fixtures/`. Every harness that creates gameplay scenes holds a `GameProgress` debug lease first, so no test writes a real profile. `tests/validation/text_catalog.gd` guards the text catalogs and literal UI text (see [Localization](#10-localization-neutral-message-keys)). Entry points and expected output are in [`tests/README.md`](../tests/README.md).
 - **Debug fixture and progression:** fixture runs are tainted and the fixture also holds a `GameProgress` lease for its lifetime.
 
 ## 8. Deviations from a strict per-feature grouping
@@ -340,6 +340,18 @@ The resource-path regression scans the current `data/`, `scenes/`, `scripts/`
 and `tests/` trees. It checks resource loading, script compilation, unique UID
 sidecars and current UID resolution without requiring a historical file list.
 Completed folder transitions remain available in Git history.
+
+## 10. Localization (neutral message keys)
+
+**Ownership.** `GameLocale` (autoload, `scripts/localization/locale_service.gd`) owns only the player's language choice and its settings file; Godot's `TranslationServer` translates. `LocText` (`scripts/localization/loc_text.gd`, static) is the one helper for translating, formatting placeholders and numbers, and rendering frozen descriptors. Its private `source_catalog.gd` reads English text from `en.po` and installs the legacy aliases. Neither holds player-visible wording or a translation table.
+
+**Keys.** Every player-visible text is named by a stable, language-neutral key (`<area>.<name>`, for example `title.start_game`). Scenes, data resources and code store keys; translation happens at the display boundary (automatic Control translation, `LocText.translate` / `tr_format` / `render`). `localization/en.po` gives the English text of each key and is the fallback catalog. `de.po` and `pl.po` hold the same keys and contexts. `msgctxt` separates short ambiguous texts: `"input"` (every `input.*` key), `"rumble"`, `"compact skill node"` and `"language name"`. Changing English wording edits only an `en.po` `msgstr`; a key is never renamed for wording.
+
+**Placeholders.** Player-facing messages use named placeholders (`{level}`, `{input:dash}`) filled in one pass by `LocText.format`. Debug Arena messages (`debug.*`) keep printf placeholders (`%s`, `%d`, `%.2f`, `%%`) filled in order by `DebugFixtureOptions.text()`. Frozen offers store descriptors (`LocText.msg`, `LocText.number`), so a live language switch re-renders them without a reroll.
+
+**Legacy English aliases.** Engine key names (`Space`, `Escape`) arrive as English text in the `"input"` context. Descriptors frozen before the key migration and `Node.tr()` calls in older test suites also arrive as English. `source_catalog.gd` therefore adds, in memory only, each key's English text as an extra message with the same context and translation to every loaded catalog. It never overwrites a message and never writes to disk. `Translation.get_message_list()` therefore mixes keys and aliases; enumerate keys by parsing the PO files or with `LocText.is_key()`. New code never relies on an alias.
+
+**Guard.** `tests/validation/text_catalog.gd` parses the PO files itself and checks syntax, neutral keys, context and key parity, non-empty messages, named and printf placeholder parity, minimum key coverage, Debug Arena terminology against the main catalogs, literal English or unknown keys in UI calls, scene texts and data text fields, and the live title screen and Options menu in English, German and Polish. The README section *Localization* lists the steps to add a key or a language.
 
 ## Run entry and render preparation
 
@@ -372,7 +384,7 @@ Character Select Play opens `scenes/ui/menus/run_loading.tscn` (`RunLoading`), w
 
 **Live updates and teardown.** `GameProgress.profile_changed` (a grant, a lease or a catalog swap) is coalesced into one deferred re-read; `GameLocale.locale_changed` re-renders at once. Both keep the highlight by id and the focus where it was (cards are rebuilt only when the set of ids changes). Every connection to an autoload, the viewport and the SceneTree is released in `_exit_tree`.
 
-**Presentation.** Same background, card frame, fonts and button sizes as CharacterSelect; up to three columns on wide windows and one scrolling column when the physical window is narrower than 1000 px; card height follows the wrapped content (never below the scene's floor). The prompt bar shows Choose / Select / Back with the active device and prompt family. All texts are English source messages with German and Polish translations. `MapSelection.artwork` optionally assigns a texture per map id to the card frame (empty by default).
+**Presentation.** Same background, card frame, fonts and button sizes as CharacterSelect; up to three columns on wide windows and one scrolling column when the physical window is narrower than 1000 px; card height follows the wrapped content (never below the scene's floor). The prompt bar shows Choose / Select / Back with the active device and prompt family. All texts are message keys with English, German and Polish catalog entries. `MapSelection.artwork` optionally assigns a texture per map id to the card frame (empty by default).
 
 **Extension contract (a new starting world).**
 1. Give its `MapDefinition` a stable `id`, `display_name` (a catalog message), `content_ready` and, if locked, `locked_hint`; append it to `starting_maps`.

@@ -102,6 +102,11 @@ func check(value: bool, label: String) -> void:
 		print("FAIL: [", section, "] ", label)
 
 
+func _keyed(value: String, key: String, english: String) -> bool:
+	# Exactly the stable message key, with its independent English en.po text.
+	return value == key and LocText.is_key(key) and LocText.source(key) == english
+
+
 func begin(name_value: String) -> void:
 	section = name_value
 	section_counts[name_value] = int(section_counts.get(name_value, 0))
@@ -324,7 +329,7 @@ func open_floor(arena: Node, point: Vector3, margin: float) -> bool:
 func _test_data() -> void:
 	begin("data")
 	var keeper := load(BOSS_PATH) as BossDefinition
-	check(keeper != null and keeper.id == &"gravekeeper" and keeper.display_name == "THE GRAVEKEEPER"
+	check(keeper != null and keeper.id == &"gravekeeper" and _keyed(keeper.display_name, "gravekeeper.gravekeeper_caps", "THE GRAVEKEEPER")
 		and keeper.music_cue == &"gravekeeper", "the Gravekeeper BossDefinition (id, name, its own boss theme)")
 	var kinds: Array[int] = []
 	for pattern in keeper.patterns:
@@ -449,8 +454,9 @@ func _check_visual(arena: Node, boss: Node3D) -> void:
 	check(not bool(boss.call("pixel_identity_ok")) and boss.get("pixel_fx") == null
 		and (boss.get("arm_pivots") as Array).is_empty() and not bool(boss.call("escalation_identity_ok")),
 		"no Abomination body, pixel effects or escalation identity")
-	check(not bool(arena.bosses.is_hunter_boss(boss)) and String(arena.bosses.get_event_display_name()) == "THE GRAVEKEEPER"
-		and String(arena.bosses.get_hud_state(arena.elapsed_time).get("name", "")) == "THE GRAVEKEEPER",
+	check(not bool(arena.bosses.is_hunter_boss(boss))
+		and _keyed(String(arena.bosses.get_event_display_name()), "gravekeeper.gravekeeper_caps", "THE GRAVEKEEPER")
+		and _keyed(String(arena.bosses.get_hud_state(arena.elapsed_time).get("name", "")), "gravekeeper.gravekeeper_caps", "THE GRAVEKEEPER"),
 		"the HUD names THE GRAVEKEEPER; it is never the hunter")
 	check((boss.call("owned_hazard_ids") as Array) == [SHOVEL_ID, PORTAL_ID, GATE_ID] and int(boss.get("state")) == S_APPROACH,
 		"it declares its three hazard ids and walks (APPROACH)")
@@ -496,7 +502,8 @@ func _test_shovel(arena: Node, boss: Node3D) -> void:
 		and int(boss.get("resolution_waits")) > waits_before, "it stays planted while its own sector is unresolved")
 	arena.hazards.advance(1.0)
 	step(boss, 0.3)
-	check(int(boss.get("state")) == S_RECOVERY and String(boss.call("get_phase_text")) == "THE SHOVEL IS STUCK - strike now"
+	check(int(boss.get("state")) == S_RECOVERY
+		and _keyed(String(boss.call("get_phase_text")), "gravekeeper.shovel_is_stuck_strike_now", "THE SHOVEL IS STUCK - strike now")
 		and shovel != null and shovel.rotation.x < -0.5, "a clear RECOVERY: the shovel is stuck in the ground")
 
 
@@ -595,7 +602,8 @@ func _test_portals(arena: Node, boss: Node3D) -> void:
 	check(souls.size() >= 1 and rising, "turquoise souls burst UP from the marked graves")
 	arena.hazards.advance(2.0)
 	step(boss, 1.0)
-	check(int(boss.get("state")) == S_RECOVERY and String(boss.call("get_phase_text")) == "THE LANTERN DIMS - strike now",
+	check(int(boss.get("state")) == S_RECOVERY
+		and _keyed(String(boss.call("get_phase_text")), "gravekeeper.lantern_dims_strike_now", "THE LANTERN DIMS - strike now"),
 		"the attack resolves into a clear RECOVERY")
 	step(boss, 0.6)
 	check((boss.call("attack_fx_nodes") as Array).is_empty(), "the souls are gone after the eruptions")
@@ -698,7 +706,8 @@ func _test_enrage(arena: Node, boss: Node3D) -> void:
 	check(bool(boss.call("is_enraged")) and int(boss.get("enrage_switches")) == 1, "enraged once at half health")
 	check(is_equal_approx(float(boss.get("boss").approach_speed), minf(speed_before * 1.15, 6.0)),
 		"a brisker advance (x1.15)")
-	check(float(boss.get("cooldown_remaining")) >= 1.0 and String(boss.call("get_phase_text")) == "THE SOULS RAGE - more graves and gates",
+	check(float(boss.get("cooldown_remaining")) >= 1.0
+		and _keyed(String(boss.call("get_phase_text")), "gravekeeper.souls_rage_more_graves_and", "THE SOULS RAGE - more graves and gates"),
 		"a harmless roar before the next attack, announced under the bar")
 	check(int(boss.call("orbit_soul_count")) == 3, "raging lost souls circle the body")
 	boss.set("cooldown_remaining", 0.0)
@@ -742,7 +751,8 @@ func _test_relocation(arena: Node, boss: Node3D) -> void:
 			break
 	check(int(boss.get("state")) == S_HIDDEN and int(arena.bosses.phase) == 1 and bool(arena.bosses.warning_is_relocation),
 		"kited: it digs a new grave and the director marks the re-emergence")
-	check((boss.call("attack_fx_nodes") as Array).is_empty() and String(boss.call("get_phase_text")) == "DIGGING A NEW GRAVE",
+	check((boss.call("attack_fx_nodes") as Array).is_empty()
+		and _keyed(String(boss.call("get_phase_text")), "gravekeeper.digging_new_grave", "DIGGING A NEW GRAVE"),
 		"nothing of an attack stays visible underground")
 	arena.bosses.advance(10.0, arena.elapsed_time)
 	var feet: Vector3 = arena.player.global_position
@@ -837,7 +847,8 @@ func _test_modes() -> void:
 		and bool(keeper.call("is_escalated")) and bool(bosses.is_finale_event_active()),
 		"Survive 15 Min: the 15:00 finale is the escalated stage-3 Gravekeeper")
 	check(keeper != null and not bool(bosses.is_hunter_boss(keeper)) and int(bosses.hunter_status) == 0
-		and String(bosses.get_finale_display_name()) == "THE GRAVEKEEPER", "never the hunter; announced by name")
+		and _keyed(String(bosses.get_finale_display_name()), "gravekeeper.gravekeeper_caps", "THE GRAVEKEEPER"),
+		"never the hunter; announced by name")
 	check(keeper != null and float(keeper.get("boss").approach_speed) > 2.4, "its stage escalation is a modest speed-up")
 	if keeper != null:
 		kill(keeper)

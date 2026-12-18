@@ -5,8 +5,9 @@
 [resource]
 script = ExtResource("1_blessing")
 id = &"hunters_scent"
-display_name = "Hunter's Scent"
+display_name = "combat.hunters_scent"
+title_name = "combat.hunters_scent_caps"
 kind = 2
 bonus = 0.2
 duration_seconds = 45.0
-flavor = "The trail pulls you forward."
+flavor = "combat.trail_pulls_you_forward"

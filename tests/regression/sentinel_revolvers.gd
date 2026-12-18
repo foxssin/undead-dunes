@@ -344,30 +344,124 @@ func _test_presentation() -> void:
 	var polish := String(modal_script.call("sentinel_numbers_text")) if modal_script != null else ""
 	check(polish.contains("1,3") and polish.contains("0,8") and polish.contains("50,0") and not polish.contains("{"),
 		"Polish detail uses decimal commas: %s" % polish)
-	check(String(PassiveCatalog.display_name(Rules.ID)) == "Sentinel Revolvers"
+	# The catalog stores the exact name key; English via en.po, Polish through
+	# the real translation lookup.
+	check(String(PassiveCatalog.display_name(Rules.ID)) == "shared.sentinel_revolvers"
+		and _en(PassiveCatalog.display_name(Rules.ID)) == "Sentinel Revolvers"
 		and LocText.translate(PassiveCatalog.display_name(Rules.ID)) == "Rewolwery Wartownika", "Polish passive name")
 	root.get_node("GameLocale").call("set_locale_now", "en")
-	var catalogs := {}
-	for language in ["en", "de", "pl"]:
-		catalogs[language] = FileAccess.get_file_as_string("res://localization/%s.po" % language)
-	var sources := PackedStringArray([PassiveCatalog.display_name(Rules.ID), PassiveCatalog.description(Rules.ID),
-		card_text("display"), card_text("description"), "Range: {before} m -> {after} m",
+	# The catalog and the card store neutral keys: each is an en.po key that
+	# DE / PL carry in the same context with the English placeholders. Each
+	# English message is the en.po msgstr of such a key (labels show the
+	# English).
+	var catalogs := _po_catalogs()
+	var source_keys := PackedStringArray([PassiveCatalog.display_name(Rules.ID), PassiveCatalog.description(Rules.ID),
+		card_text("display"), card_text("description")])
+	for key in source_keys:
+		var present := true
+		for language: String in catalogs:
+			present = present and _po_key(catalogs, language, key)
+		check(present, "EN/DE/PL have \"%s\"" % LocText.source(key).left(40))
+	# CHANGED CONTRACT (passive formation): the base-form line names the side
+	# distance of the floating revolvers (no orbit), matching the detail above.
+	var sources := PackedStringArray(["Range: {before} m -> {after} m",
 		"Shared cadence: one tick every {before} -> {after}", "Shots per tick: {before} -> {after}, one from each revolver",
 		"Damage per shot: {before} -> {after}", "Same total damage per tick; prefers two different targets",
 		"No homing, pierce or ricochet; walls stop the shots",
 		"Same for every character: weapon, crit and bleed bonuses do not apply",
-		"Base form: {revolvers} revolvers on a {radius} m orbit share one shot every {seconds} s at the nearest visible enemy within {range} m, {damage} damage per hit; walls block them. The same for every character; level-ups add up to {ranks} run ranks.",
+		"Base form: {revolvers} revolvers float {radius} m to your left and right and share one shot every {seconds} s at the nearest visible enemy within {range} m, {damage} damage per hit; walls block them. The same for every character; level-ups add up to {ranks} run ranks.",
 		"Passives: {passives}"])
 	for message in sources:
 		var present := true
 		for language: String in catalogs:
-			present = present and String(catalogs[language]).contains("msgid \"%s\"" % message.c_escape())
+			present = present and _po_has(catalogs, language, message)
 		check(present, "EN/DE/PL have \"%s\"" % message.left(40))
 
 
 func card_text(field: String) -> String:
 	var card := UpgradeCatalog.passive_card(Rules.ID)
 	return card.display_name if field == "display" else card.description
+
+
+# ---------------------------------------------------- message key helpers --
+# Stored text is a stable neutral KEY; localization/en.po msgstr is the
+# authoritative English. Every check keeps its own independent English literal.
+
+func _en(text: Variant, context: String = "") -> String:
+	# English source of a genuine key; "" for anything else, so a legacy
+	# English literal (an in-memory alias) never passes as a stored key.
+	var key := String(text)
+	return LocText.source(key, context) if LocText.is_key(key, context) else ""
+
+
+func _po_entries(language: String) -> Dictionary:
+	# One shipped PO file as written on disk: "context\u0004key" -> msgstr
+	# (header skipped). Parsed from the file, so the in-memory legacy English
+	# aliases never count as catalog entries.
+	var result := {}
+	var entry := {}
+	var field := ""
+	var lines := FileAccess.get_file_as_string("res://localization/%s.po" % language).split("\n")
+	lines.append("")
+	for raw_line: String in lines:
+		var line := raw_line.strip_edges()
+		if line.begins_with("#"):
+			continue
+		if line.is_empty() or ((line.begins_with("msgctxt ") or line.begins_with("msgid ")) and entry.has("msgstr")):
+			if entry.has("msgstr") and not String(entry.get("msgid", "")).is_empty():
+				result[String(entry.get("msgctxt", "")) + "\u0004" + String(entry["msgid"])] = String(entry["msgstr"])
+			entry = {}
+			field = ""
+			if line.is_empty():
+				continue
+		for field_name: String in ["msgctxt", "msgid", "msgstr"]:
+			if line.begins_with(field_name + " "):
+				field = field_name
+				entry[field] = ""
+				line = line.substr(field_name.length() + 1).strip_edges()
+				break
+		if not field.is_empty() and line.length() >= 2 and line.begins_with("\"") and line.ends_with("\""):
+			entry[field] = String(entry[field]) + line.substr(1, line.length() - 2).c_unescape()
+	return result
+
+
+func _po_catalogs() -> Dictionary:
+	# en / de / pl entries as written on disk.
+	var catalogs := {}
+	for language: String in ["en", "de", "pl"]:
+		catalogs[language] = _po_entries(language)
+	return catalogs
+
+
+func _po_has(catalogs: Dictionary, language: String, english: String, context: String = "", translated: bool = false) -> bool:
+	# true when en.po holds at least one neutral key (in `context`) whose msgstr
+	# is exactly `english`, and `language` carries EVERY such key in the same
+	# context with a non-empty msgstr keeping the English placeholders
+	# (`translated`: DE / PL must also differ from the English text).
+	var english_catalog: Dictionary = catalogs.get("en", {})
+	var catalog: Dictionary = catalogs.get(language, {})
+	var found := false
+	for slot: String in english_catalog:
+		var key := slot.get_slice("\u0004", 1)
+		if slot.get_slice("\u0004", 0) != context or String(english_catalog[slot]) != english or key == english \
+				or not LocText.is_key(key, context):
+			continue
+		found = true
+		var text := String(catalog.get(slot, ""))
+		if text.is_empty() or LocText.placeholders(text) != LocText.placeholders(english) \
+				or (translated and language != "en" and text == english):
+			return false
+	return found
+
+
+func _po_key(catalogs: Dictionary, language: String, key: String, context: String = "") -> bool:
+	# true when `key` is a genuine neutral key of en.po (in `context`) and
+	# `language` carries it with a non-empty msgstr keeping its placeholders.
+	var slot := context + "\u0004" + key
+	var english := String((catalogs.get("en", {}) as Dictionary).get(slot, ""))
+	var text := String((catalogs.get(language, {}) as Dictionary).get(slot, ""))
+	return LocText.is_key(key, context) and not english.is_empty() and english != key and not text.is_empty() \
+		and LocText.placeholders(text) == LocText.placeholders(english)
 
 
 # ------------------------------------------------------------ attribution --

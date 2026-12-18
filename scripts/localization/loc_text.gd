@@ -5,16 +5,22 @@ extends RefCounted
 # LocText: the ONE formatting/translation helper for player-facing text.
 # Stateless and static; it never caches translated strings.
 #
-# SOURCE MESSAGES (gettext style)
-# The English text IS the message id ("Start Game"). Godot's TranslationServer
-# looks it up in the loaded catalogs (localization/*.po) and falls back to the
-# id itself, so English always works even when no catalog loads. Scenes keep
-# readable English text and Godot's automatic Control translation handles
-# static labels. The maintained English catalog is localization/en.po.
+# MESSAGE KEYS (gettext catalogs with neutral msgids)
+# Code, scenes and data refer to player-visible text by a stable, language-
+# independent KEY ("title.start_game"). Godot's TranslationServer looks it up in the
+# loaded catalogs (localization/*.po, msgid = key, msgctxt unchanged). The
+# authoritative English text is the msgstr of localization/en.po, which is
+# also the fallback catalog, so English always works. Scenes store keys and
+# Godot's automatic Control translation shows the text. source(key) returns
+# the English text of a key; is_key() tells keys from other text.
+# Legacy English-source lookups (engine key names in the "input" context,
+# descriptors frozen before the migration, Node.tr() in tests) keep working
+# through in-memory aliases (install_source_aliases(), source_catalog.gd);
+# no catalog on disk repeats a translation.
 #
 # PLACEHOLDERS
 # Values are inserted with NAMED placeholders, never by gluing fragments:
-#     LocText.tr_format("Level {level} reached!", {"level": 4})
+#     LocText.tr_format("upgrade_menu.level_level_reached", {"level": 4})
 # A translator may move "{level}" anywhere in the sentence. Rules:
 #   {name}          replaced by params["name"] (String/number/descriptor)
 #   {input:action}  replaced by the live button prompt of a semantic input
@@ -30,12 +36,12 @@ extends RefCounted
 # Models that FREEZE an offer (oasis gifts, Insight cards, mutations) must not
 # store translated strings, otherwise a language change would show stale
 # text or force a reroll. They store a descriptor instead:
-#     LocText.msg("+{xp} XP (once in this area)", {"xp": 12})
+#     LocText.msg("insight.plus_xp_xp_once_in", {"xp": 12})
 # and the menu calls LocText.render(descriptor) every time it draws. A param
 # may itself be a descriptor (a translated blessing name inside a sentence).
 #
 # MARKERS
-# LocText.mark("SLAM INCOMING - leave the marked circles") returns its
+# LocText.mark("world.slam_incoming_leave_marked_circles") returns its
 # argument unchanged. It documents that a literal is a source message that
 # will be translated LATER (at display) and lets the catalog coverage scan in
 # tests/validation/ find it. Use tr()/tr_format() when translating immediately.
@@ -47,7 +53,7 @@ extends RefCounted
 # NUMBERS (locale-aware, formatted at the display boundary)
 # format_number(2.5, 1, 2) gives "2.5" in English and "2,5" in German or
 # Polish. number() stores the same request as a frozen PARAMETER, e.g.
-#     LocText.msg("Damage per hit {before} -> {after}", {"before": LocText.number(2.0, 1, 2), "after": LocText.number(2.5, 1, 2)})
+#     LocText.msg("oasis.damage_per_hit_before_after", {"before": LocText.number(2.0, 1, 2), "after": LocText.number(2.5, 1, 2)})
 # (a real catalog message used by MutationState: the coverage scan also
 # reads literal calls in comments, so documentation examples must exist)
 # so a frozen offer re-renders with the decimal comma after a language
@@ -73,6 +79,8 @@ const GROUP_SPACE_LANGUAGES: PackedStringArray = ["pl", "fr", "ru", "uk", "cs", 
 const NO_BREAK_SPACE := " "
 const GROUPING_MIN := 10000
 const MAX_DECIMALS := 6
+# Private helper: English source text of keys and legacy aliases.
+const _SourceCatalog := preload("res://scripts/localization/source_catalog.gd")
 
 
 static func mark(source: String) -> String:
@@ -94,6 +102,7 @@ static func translate(source: String, context: String = "") -> String:
 	# Static-safe translation (RefCounted/static code has no Node.tr()).
 	if source.is_empty():
 		return ""
+	_SourceCatalog.ensure_aliases()
 	return String(TranslationServer.translate(StringName(source), StringName(context)))
 
 
@@ -189,6 +198,10 @@ static func render_param(value: Variant) -> String:
 		var spec: Dictionary = value
 		return format_number(float(spec.get(KEY_NUMBER, 0.0)), int(spec.get("min", 0)), int(spec.get("max", 2)))
 	if is_descriptor(value) or value is Array or value is PackedStringArray:
+		return render(value)
+	if (value is String or value is StringName) and is_key(String(value)):
+		# A message key passed as a plain parameter is shown as its text, never
+		# raw (translated text is never itself a key: no double translation).
 		return render(value)
 	if value is float:
 		# Callers normally pre-format floats; avoid long binary tails anyway.
@@ -322,3 +335,20 @@ static func input_prompt(action: StringName) -> String:
 		if service != null and service.has_method(&"prompt_text"):
 			return String(service.call(&"prompt_text", action))
 	return "[" + String(action) + "]"
+
+
+static func source(key: String, context: String = "") -> String:
+	# English text of a neutral message key (localization/en.po msgstr).
+	# Returns the argument unchanged when it is not a key.
+	return _SourceCatalog.source(key, context)
+
+
+static func is_key(text: String, context: String = "") -> bool:
+	# True when text is a neutral message key of the English catalog.
+	return _SourceCatalog.is_key(text, context)
+
+
+static func install_source_aliases() -> int:
+	# Registers the in-memory legacy English-source aliases on every loaded
+	# catalog (idempotent, see source_catalog.gd). Returns how many were added.
+	return _SourceCatalog.install_aliases()

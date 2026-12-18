@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1_upgrade")
 id = &"piercing_rounds"
-display_name = "PIERCING ROUNDS"
-description = "Bullets pass through enemies, losing some damage. Every pierce is used before any Ricochet."
+display_name = "upgrade.piercing_rounds"
+description = "upgrade.bullets_pass_through_enemies_losing"
 category = 0
 character_tags = PackedStringArray("gunslinger")
 max_rank = 3

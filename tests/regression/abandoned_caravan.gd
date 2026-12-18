@@ -501,7 +501,9 @@ func _test_definition() -> void:
 	var rules := definition.sanitized()
 	check(rules.id == &"forgotten_shelter" and rules.milestone_id == ProgressMetrics.MILESTONE_FORGOTTEN_SHELTER,
 		"stable internal id and milestone kept")
-	check(rules.display_name == "The Abandoned Caravan", "visible name: The Abandoned Caravan")
+	# The visible name is a stable message key; en.po holds the English text.
+	check(rules.display_name == "caravan.abandoned_caravan" and LocText.is_key(rules.display_name)
+		and LocText.source(rules.display_name) == "The Abandoned Caravan", "visible name: The Abandoned Caravan")
 	check(near(rules.appear_chance, 0.45) and near(rules.appear_min_seconds, 70.0) and near(rules.appear_max_seconds, 200.0)
 		and near(rules.place_min_distance, 11.0) and near(rules.place_max_distance, 15.0) and near(rules.keep_clear_radius, 7.0)
 		and near(rules.interact_radius, 3.0), "45 % / 70..200 s / 11..15 m / 7 m / 3 m preserved")

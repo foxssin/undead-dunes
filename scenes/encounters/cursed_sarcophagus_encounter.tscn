@@ -8,9 +8,9 @@
 script = ExtResource("1_script")
 area_id = &"necropolis"
 site_id = &"cursed_sarcophagus"
-display_name = "Cursed Sarcophagus"
+display_name = "gravekeeper.cursed_sarcophagus"
 site_scene = ExtResource("2_site")
-prompt_verb = "Open"
+prompt_verb = "combat.open"
 site_lifetime_seconds = 120.0
 beam_color = Color(1, 0.25, 0.22, 0.45)
 guardian = ExtResource("3_guardian")

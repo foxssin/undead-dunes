@@ -632,21 +632,21 @@ func get_status() -> Dictionary:
 	ensure_loaded()
 	if state == State.READ_ONLY:
 		if load_status == ProfileStore.LoadStatus.FOREIGN_OWNER:
-			return {"message": LocText.mark("This progress file belongs to a different profile. It will not be changed."), "warning": true}
+			return {"message": LocText.mark("progress.this_progress_file_belongs_to"), "warning": true}
 		if load_status == ProfileStore.LoadStatus.ERASE_AMBIGUOUS:
 			# Reuses an existing localized message: the leftovers cannot be
 			# interpreted, a fresh profile is shown and every file is kept.
-			return {"message": LocText.mark("The progress file could not be read. A new profile was started and the old file was kept."), "warning": true}
-		return {"message": LocText.mark("This progress file is from a newer version of the game. It is shown read-only and will not be changed."), "warning": true}
+			return {"message": LocText.mark("progress.progress_file_could_not_be"), "warning": true}
+		return {"message": LocText.mark("progress.this_progress_file_is_from"), "warning": true}
 	if state == State.SAVE_FAILED:
-		return {"message": LocText.mark("Progress could not be saved. The game will try again later."), "warning": true}
+		return {"message": LocText.mark("progress.progress_could_not_be_saved"), "warning": true}
 	if load_status == ProfileStore.LoadStatus.RECOVERED:
-		return {"message": LocText.mark("Progress was restored from a backup copy."), "warning": false}
+		return {"message": LocText.mark("progress.progress_was_restored_from_backup"), "warning": false}
 	if load_status == ProfileStore.LoadStatus.UNREADABLE:
-		return {"message": LocText.mark("The progress file could not be read. A new profile was started and the old file was kept."), "warning": true}
+		return {"message": LocText.mark("progress.progress_file_could_not_be"), "warning": true}
 	if not _leases.is_empty():
-		return {"message": LocText.mark("Developer session: progress is not saved to your profile."), "warning": false}
-	return {"message": LocText.mark("Progress is saved on this computer."), "warning": false}
+		return {"message": LocText.mark("progress.developer_session_progress_is_not"), "warning": false}
+	return {"message": LocText.mark("progress.progress_is_saved_on_this"), "warning": false}
 
 
 func get_catalog() -> ProgressionCatalog:
@@ -991,8 +991,9 @@ func _on_ultimate_granted(ultimate_id: StringName) -> void:
 func _announce_notices(notices: Array) -> void:
 	# A NEW world / character / Ultimate grant (RewardNoticeModel): the rich
 	# reveal of the live Arena that produced it, else its exact legacy banner
-	# fallback ("New world unlocked: {name} (in development)", "Ultimate
-	# unlocked: {name}", ...). Eligibility is the unchanged notification flag.
+	# fallback ("pursuer.new_world_unlocked_name_in",
+	# "skill.ultimate_unlocked_name", ...). Eligibility is the unchanged
+	# notification flag.
 	if not notifications_enabled or banner == null:
 		return
 	for raw: Variant in notices:
@@ -1146,7 +1147,7 @@ func get_ultimate_views(character_id: StringName) -> Array[Dictionary]:
 		views.append({"id": ultimate_id, "name": UltimateCatalog.display_name(ultimate_id),
 			"description": UltimateCatalog.description(ultimate_id), "unlocked": unlocked,
 			"slot": UltimateCatalog.slot_of(ultimate_id), "source": UltimateRules.source_of(profile, ultimate_id),
-			"hint": LocText.msg("Unlock it in this character's Skill Tree: {cost} Skill Points after {node} rank {rank}.",
+			"hint": LocText.msg("skill.unlock_it_in_this_characters",
 				{"cost": cost, "node": LocText.msg(String(required.get("name", ""))),
 					"rank": int(tree_node.get("requires_rank", 1))})})
 	return views

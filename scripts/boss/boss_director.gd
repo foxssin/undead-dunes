@@ -602,7 +602,7 @@ func hunter_area_allows() -> bool:
 
 
 func get_hunter_display_name() -> String:
-	return hunter_boss.display_name if hunter_boss != null else "BOSS"
+	return hunter_boss.display_name if hunter_boss != null else "world.boss"
 
 
 func get_hunter_snapshot() -> Dictionary:
@@ -630,7 +630,7 @@ func get_event_display_name() -> String:
 	# The name of the CURRENT event's boss (capture BEFORE on_boss_defeated
 	# resets the event kind).
 	var definition := _def()
-	return definition.display_name if definition != null else "BOSS"
+	return definition.display_name if definition != null else "world.boss"
 
 
 func get_hud_state(elapsed: float) -> Dictionary:
@@ -939,17 +939,17 @@ func optional_block_reason(elapsed: float) -> String:
 	# Each reason is a COMPLETE source sentence, translated where
 	# it is displayed; it is never glued into another sentence.
 	if not accepting or schedule == null:
-		return LocText.mark("The run is over.")
+		return LocText.mark("insight.run_is_over")
 	if not optional_events_enabled:
-		return LocText.mark("Not available in this mode.")
+		return LocText.mark("hud.not_available_in_this_mode")
 	if not is_optional_definition_valid():
-		return LocText.mark("The reflection is broken.")
+		return LocText.mark("insight.reflection_is_broken")
 	if optional_status != OptionalStatus.DORMANT:
-		return LocText.mark("The Saint already answered this run.")
+		return LocText.mark("insight.saint_already_answered_this_run")
 	if phase != Phase.IDLE or is_boss_alive() or _live_boss_count() > 0:
-		return LocText.mark("Another boss fight is underway.")
+		return LocText.mark("insight.another_boss_fight_is_underway")
 	if schedule.is_due(elapsed):
-		return LocText.mark("A scheduled boss is arriving first.")
+		return LocText.mark("insight.scheduled_boss_is_arriving_first")
 	return ""
 
 

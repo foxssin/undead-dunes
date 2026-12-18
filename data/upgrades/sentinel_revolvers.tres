@@ -3,8 +3,8 @@
 [resource]
 script = ExtResource("1")
 id = &"sentinel_revolvers"
-display_name = "SENTINEL REVOLVERS"
-description = "Improve your equipped Sentinel Revolvers: longer range, a faster shared cadence, then one shot from each revolver."
+display_name = "shared.sentinel_revolvers_caps"
+description = "shared.improve_your_equipped_sentinel_revolvers"
 category = 0
 character_tags = PackedStringArray("*")
 max_rank = 3

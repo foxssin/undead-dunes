@@ -219,15 +219,15 @@ func travel_block_reason() -> StringName:
 
 
 func sealed_portal_caption() -> String:
-	return LocText.mark("RETURN - SEALED")
+	return LocText.mark("world.return_sealed")
 
 
 func interaction_block_reason() -> String:
-	return LocText.mark("Finish the cistern trial first") if blocks_return() else ""
+	return LocText.mark("insight.finish_cistern_trial_first") if blocks_return() else ""
 
 
 func summon_block_reason() -> String:
-	return LocText.mark("Finish the cistern trial first.") if blocks_return() else ""
+	return LocText.mark("insight.finish_cistern_trial_first_2") if blocks_return() else ""
 
 
 func owns_spawning() -> bool:
@@ -409,7 +409,7 @@ func _complete() -> void:
 				"cure_source": CureEconomyModel.SOURCE_CHALLENGE,
 				"level_source": RunState.CHOICE_SOURCE_CISTERN_CHEST,
 				"trial_claim": RewardChestModel.TRIAL_CISTERN}})
-	context.hud.show_toast(LocText.msg("Cistern cleared! A reward chest appeared beside you."))
+	context.hud.show_toast(LocText.msg("shared.cistern_cleared_reward_chest_appeared"))
 
 
 func _refresh_banner() -> void:
@@ -418,18 +418,18 @@ func _refresh_banner() -> void:
 		and (phase not in [Phase.COMPLETE, Phase.ABORTED] or _complete_seconds > 0.0)
 	match phase:
 		Phase.INTRO:
-			_banner.text = LocText.tr_format("CISTERN TRIAL - {waves} waves - Return sealed\nBegins in {seconds}s",
+			_banner.text = LocText.tr_format("cistern.cistern_trial_waves_waves_return",
 				{"waves": wave_plan.size(), "seconds": ceili(remaining)})
 		Phase.REST:
-			_banner.text = LocText.tr_format("CISTERN TRIAL - Wave {wave}/{waves} cleared\nNext wave in {seconds}s",
+			_banner.text = LocText.tr_format("cistern.cistern_trial_wave_wave_waves",
 				{"wave": wave, "waves": wave_plan.size(), "seconds": ceili(remaining)})
 		Phase.WAVE:
-			_banner.text = LocText.tr_format("CISTERN TRIAL - Wave {wave}/{waves} - {count} remaining",
+			_banner.text = LocText.tr_format("cistern.cistern_trial_wave_wave_waves_count",
 				{"wave": wave, "waves": wave_plan.size(), "count": _pending.size() + _live.size()})
 		Phase.COMPLETE:
-			_banner.text = LocText.translate("CISTERN CLEARED - Return unlocked")
+			_banner.text = LocText.translate("cistern.cistern_cleared_return_unlocked")
 		Phase.ABORTED:
-			_banner.text = LocText.translate("CISTERN TRIAL UNAVAILABLE - Return unlocked")
+			_banner.text = LocText.translate("cistern.cistern_trial_unavailable_return_unlocked")
 
 
 func snapshot() -> Dictionary:
@@ -513,7 +513,7 @@ func _abort(reason: String) -> void:
 	context.refresh_portal.call()
 	# configuration_error above stays English: it is developer data shown only
 	# in the debug inspector. The player-facing toast is translated.
-	context.hud.show_toast(LocText.msg("Cistern trial unavailable. Return unlocked."))
+	context.hud.show_toast(LocText.msg("cistern.cistern_trial_unavailable_return"))
 	_refresh_banner()
 
 

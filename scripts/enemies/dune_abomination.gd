@@ -611,24 +611,24 @@ func get_phase_text() -> String:
 	# the HUD translates them when it draws each frame.
 	match state:
 		BossState.EMERGE:
-			return LocText.mark("EMERGING")
+			return LocText.mark("world.emerging")
 		BossState.WINDUP:
 			if active_pattern != null and active_pattern.kind == BossAttackPattern.Kind.CHARGE:
-				return LocText.mark("CHARGE INCOMING - leave the lane")
+				return LocText.mark("world.charge_incoming_leave_lane")
 			if active_pattern != null and active_pattern.kind == BossAttackPattern.Kind.QUAKE:
-				return LocText.mark("GRAVE QUAKE - walk out through the gaps")
-			return LocText.mark("SLAM INCOMING - leave the marked circles")
+				return LocText.mark("pursuer.grave_quake_walk_out_through")
+			return LocText.mark("world.slam_incoming_leave_marked_circles")
 		BossState.ATTACK:
 			if active_pattern != null and active_pattern.kind == BossAttackPattern.Kind.QUAKE:
-				return LocText.mark("GRAVE QUAKE - walk out through the gaps")
-			return LocText.mark("ATTACKING")
+				return LocText.mark("pursuer.grave_quake_walk_out_through")
+			return LocText.mark("world.attacking")
 		BossState.RECOVERY:
-			return LocText.mark("STAGGERED - strike now")
+			return LocText.mark("world.staggered_strike_now")
 		BossState.BURROW, BossState.HIDDEN:
-			return LocText.mark("BURROWING")
+			return LocText.mark("world.burrowing")
 		BossState.APPROACH:
 			if escalation_active:
-				return LocText.mark("ENRAGED - faster, and it shakes the ground")
+				return LocText.mark("pursuer.enraged_faster_and_it_shakes")
 	return ""
 
 

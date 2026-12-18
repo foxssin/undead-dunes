@@ -240,7 +240,8 @@ func _test_data() -> void:
 	check(is_equal_approx(human.duration_seconds, 45.0) and is_equal_approx(mutated.duration_seconds, 45.0)
 		and human.sanitized().immunity_seconds <= BlessingDefinition.HARD_MAX_IMMUNITY_ADD
 		and mutated.bonus <= 0.25, "both are bounded temporary blessings of 45 s")
-	check(definition.display_name == "The Abandoned Caravan" and definition.id == &"forgotten_shelter",
+	check(definition.display_name == "caravan.abandoned_caravan" and LocText.is_key(definition.display_name)
+		and LocText.source(definition.display_name) == "The Abandoned Caravan" and definition.id == &"forgotten_shelter",
 		"visible name Abandoned Caravan, stable internal id kept")
 	var rules: OasisRewardRules = load("res://data/run/standard_oasis_reward_rules.tres")
 	# Oasis pool patch: the oasis pool grew to six blessings; the contract
@@ -251,13 +252,22 @@ func _test_data() -> void:
 			"the Shelter blessings are not oasis pool options (%s)" % blessing.id)
 	check(definition.hint_rank == 1 and definition.appear_chance > 0.0 and definition.appear_chance < 1.0,
 		"no Insight is required; Insight 1 only adds a hint; the place is not guaranteed")
+	# Every player text is a neutral key translated in every catalog; the
+	# blessings' uppercase card titles are their own title_name keys whose
+	# English text is the uppercase English name.
+	for blessing: BlessingDefinition in [human, mutated]:
+		check(LocText.is_key(blessing.title_name)
+			and LocText.source(blessing.title_name) == LocText.source(blessing.display_name).to_upper(),
+			"%s: the card title key is the uppercase name (%s)" % [blessing.id, blessing.title_name])
 	for locale in ["en", "de", "pl"]:
 		var translation: Translation = TranslationServer.get_translation_object(locale)
 		for text in definition.player_texts():
-			check(translation != null and not String(translation.get_message(text)).is_empty(), "%s has: %s" % [locale, text])
+			check(translation != null and LocText.is_key(text) and not String(translation.get_message(text)).is_empty(),
+				"%s has: %s" % [locale, text])
 		for blessing: BlessingDefinition in [human, mutated]:
-			for text in [blessing.display_name, blessing.display_name.to_upper(), blessing.flavor]:
-				check(translation != null and not String(translation.get_message(text)).is_empty(), "%s has: %s" % [locale, text])
+			for text in [blessing.display_name, blessing.title_name, blessing.flavor]:
+				check(translation != null and LocText.is_key(text) and not String(translation.get_message(text)).is_empty(),
+					"%s has: %s" % [locale, text])
 
 
 func _test_seeded_roll() -> void:
@@ -454,9 +464,11 @@ func _test_pending_choice_is_human() -> void:
 	# defers opening (and starting) the card, because the route's identity is
 	# frozen at the start; the refusal names the reason and consumes nothing.
 	check(not shelter.try_interaction() and not shelter.model.has_offer() and int(shelter.interactions_refused) == 1
-		and String(arena.hud.get_toast_text()).contains(LocText.translate("Choose your mutation first.")),
+		and String(arena.hud.get_toast_text()).contains("Choose your mutation first."),
 		"a pending mutation choice defers the card with its reason")
-	check(shelter.block_reason() == "Choose your mutation first." and not shelter.model.started,
+	# The reason is a stable key (its English text is what the toast showed).
+	check(shelter.block_reason() == "caravan.choose_your_mutation_first"
+		and LocText.source(shelter.block_reason()) == "Choose your mutation first." and not shelter.model.started,
 		"nothing is consumed while the identity is undecided")
 	# Decline (Remain Human) through the real offer token: the actual
 	# identity, Human, then decides the card.
@@ -554,7 +566,8 @@ func _test_blockers() -> void:
 	arena.bosses.schedule.first_boss_defeated = true
 	arena.bosses.schedule.finished = true
 	arena.elapsed_time = 300.0
-	check(not shelter.try_interaction() and shelter.block_reason() == "Victory is at hand.", "a due Survival win refuses the card")
+	check(not shelter.try_interaction() and shelter.block_reason() == "insight.victory_is_at_hand"
+		and LocText.source(shelter.block_reason()) == "Victory is at hand.", "a due Survival win refuses the card")
 	# Travel cannot interrupt the open card.
 	arena = await new_arena()
 	shelter = reveal(arena)

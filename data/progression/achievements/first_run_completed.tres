@@ -7,8 +7,8 @@
 [resource]
 script = ExtResource("1_achievement")
 id = &"first_run_completed"
-display_name = "First Steps"
-description = "Reach the result screen of any run, win or lose. Leaving through Restart or the title screen does not count."
+display_name = "progress.first_steps"
+description = "progress.reach_result_screen_of_any"
 metric = &"runs_completed"
 goal = 1
 platform_api_name = "ACH_FIRST_STEPS"

@@ -121,13 +121,13 @@ static func chest_cards(outcome: Dictionary) -> Array[Dictionary]:
 	if levels > 0:
 		var lines: Array = []
 		if levels == 1:
-			lines.append(LocText.msg("Bonus level gained"))
+			lines.append(LocText.msg("combat.bonus_level_gained"))
 		else:
-			lines.append(LocText.msg("{count} bonus levels gained", {"count": levels}))
+			lines.append(LocText.msg("combat.count_bonus_levels_gained", {"count": levels}))
 		var xp := int(outcome.get("xp", 0))
 		if xp > 0:
-			lines.append(LocText.msg("+{xp} XP", {"xp": xp}))
-		var title: Variant = LocText.msg("+1 Level") if levels == 1 else LocText.msg("+{count} Levels", {"count": levels})
+			lines.append(LocText.msg("pursuer.plus_xp_xp", {"xp": xp}))
+		var title: Variant = LocText.msg("pursuer.plus_1_level") if levels == 1 else LocText.msg("pursuer.plus_count_levels", {"count": levels})
 		cards.append(_card(ART_CARD_LEVEL, title, lines, TONE_GOOD))
 	var details: Array = outcome.get("cure_details", [])
 	if details.is_empty():
@@ -143,13 +143,13 @@ static func chest_cards(outcome: Dictionary) -> Array[Dictionary]:
 	var coins := int(outcome.get("coins", 0))
 	var points := int(outcome.get("points", 0))
 	if coins > 0 or points > 0:
-		cards.append(_card(ART_CARD_CURRENCY, LocText.msg("Cistern Spoils"),
-			[LocText.msg("+{coins} Coins, +{points} Skill Points", {"coins": coins, "points": points})], TONE_GOOD))
+		cards.append(_card(ART_CARD_CURRENCY, LocText.msg("shared.cistern_spoils"),
+			[LocText.msg("shared.plus_coins_coins_points_skill", {"coins": coins, "points": points})], TONE_GOOD))
 	# Coin Rewards: the boss Coins the run ACTUALLY credited for this chest.
 	var boss_coins := int(outcome.get("boss_coins", 0))
 	if boss_coins > 0:
-		cards.append(_card(ART_CARD_CURRENCY, LocText.msg("Boss Spoils"),
-			[LocText.msg("+{coins} Coins", {"coins": boss_coins})], TONE_GOOD))
+		cards.append(_card(ART_CARD_CURRENCY, LocText.msg("shared.boss_spoils"),
+			[LocText.msg("shared.plus_coins_coins", {"coins": boss_coins})], TONE_GOOD))
 	var blessing: Variant = outcome.get("blessing_definition", null)
 	if blessing is BlessingDefinition:
 		cards.append(_blessing_card(blessing as BlessingDefinition, StringName(outcome.get("blessing_result", &"")),
@@ -162,10 +162,10 @@ static func chest_view(entry: Dictionary, next_step: StringName) -> Dictionary:
 	var boss := BOSS_SOURCES.has(StringName(outcome.get("source", entry.get("source", &""))))
 	var hint: Variant = ""
 	if bool(outcome.get("remaining", false)):
-		hint = LocText.msg("More rewards remain in this chest. Open it again.")
+		hint = LocText.msg("combat.more_rewards_remain_in_this")
 	var no_related: Array[Dictionary] = []
-	return {"kind": Queue.KIND_CHEST, "eyebrow": LocText.mark("BOSS REWARD") if boss else LocText.mark("REWARD CHEST"),
-		"title": LocText.mark("RELIC UNCOVERED"), "badge": "", "subtitle": "", "notes": [],
+	return {"kind": Queue.KIND_CHEST, "eyebrow": LocText.mark("pursuer.boss_reward") if boss else LocText.mark("pursuer.reward_chest"),
+		"title": LocText.mark("pursuer.relic_uncovered"), "badge": "", "subtitle": "", "notes": [],
 		"cards": chest_cards(outcome), "related": no_related, "hint": hint, "continue": continue_label(next_step),
 		"hero_art_key": ART_CHEST_BOSS if boss else ART_CHEST_REWARD, "hero_definition_art": null,
 		"buildup": CHEST_BUILDUP_SECONDS}
@@ -177,18 +177,18 @@ static func _cure_card(detail: Dictionary) -> Dictionary:
 	var capacity := int(detail.get("capacity", -1))
 	match result:
 		PICKUP_HEALED:
-			return _card(ART_CARD_CURE_HEALED, LocText.msg("Cure"), [LocText.msg("The Cure cleansed your infection")], TONE_GOOD)
+			return _card(ART_CARD_CURE_HEALED, LocText.msg("combat.cure"), [LocText.msg("combat.cure_cleansed_your_infection")], TONE_GOOD)
 		PICKUP_STORED:
 			if cures < 0 or capacity < 0:
-				return _card(ART_CARD_CURE_STORED, LocText.msg("Cure"), [LocText.msg("Cure stored")], TONE_GOOD)
-			return _card(ART_CARD_CURE_STORED, LocText.msg("Cure"),
-				[LocText.msg("Cure stored ({cures}/{capacity})", {"cures": cures, "capacity": capacity})], TONE_GOOD)
+				return _card(ART_CARD_CURE_STORED, LocText.msg("combat.cure"), [LocText.msg("pursuer.cure_stored")], TONE_GOOD)
+			return _card(ART_CARD_CURE_STORED, LocText.msg("combat.cure"),
+				[LocText.msg("combat.cure_stored_cures_capacity", {"cures": cures, "capacity": capacity})], TONE_GOOD)
 		PICKUP_FULL:
 			if cures < 0 or capacity < 0:
-				return _card(ART_CARD_CURE_FULL, LocText.msg("Cure"),
-					[LocText.msg("Cure pouch full - the Cure was left on the ground")], TONE_WARN)
-			return _card(ART_CARD_CURE_FULL, LocText.msg("Cure"),
-				[LocText.msg("Cure pouch full ({cures}/{capacity}) - the Cure was left on the ground",
+				return _card(ART_CARD_CURE_FULL, LocText.msg("combat.cure"),
+					[LocText.msg("pursuer.cure_pouch_full_cure_was")], TONE_WARN)
+			return _card(ART_CARD_CURE_FULL, LocText.msg("combat.cure"),
+				[LocText.msg("combat.cure_pouch_full_cures_capacity",
 					{"cures": cures, "capacity": capacity})], TONE_WARN)
 	return {}
 
@@ -198,16 +198,16 @@ static func _blessing_card(blessing: BlessingDefinition, result: StringName, rep
 	var tone := TONE_GOOD
 	match result:
 		BLESSING_GRANTED:
-			lines.append(LocText.msg("Blessing gained"))
+			lines.append(LocText.msg("pursuer.blessing_gained"))
 		BLESSING_REFRESHED:
-			lines.append(LocText.msg("Blessing refreshed (no stacking)"))
+			lines.append(LocText.msg("pursuer.blessing_refreshed_no_stacking"))
 		BLESSING_REPLACED:
 			if replaced_name.is_empty():
-				lines.append(LocText.msg("Blessing gained"))
+				lines.append(LocText.msg("pursuer.blessing_gained"))
 			else:
-				lines.append(LocText.msg("Replaced {blessing}", {"blessing": LocText.msg(replaced_name)}))
+				lines.append(LocText.msg("pursuer.replaced_blessing", {"blessing": LocText.msg(replaced_name)}))
 		_:
-			lines.append(LocText.msg("This blessing could not be granted."))
+			lines.append(LocText.msg("pursuer.this_blessing_could_not_be"))
 			tone = TONE_WARN
 	var card := _card(ART_CARD_BLESSING, LocText.msg(blessing.display_name), lines, tone)
 	card["definition_art"] = blessing.artwork
@@ -222,21 +222,21 @@ static func _card(art_key: StringName, title: Variant, lines: Array, tone: Strin
 
 static func unlock_view(entry: Dictionary, next_step: StringName) -> Dictionary:
 	var kind := StringName(entry.get("kind", &""))
-	var eyebrow := LocText.mark("WORLD UNLOCKED")
+	var eyebrow := LocText.mark("pursuer.world_unlocked")
 	var notes: Array = []
 	var badge := ""
 	if kind == Queue.KIND_ULTIMATE:
-		eyebrow = LocText.mark("ULTIMATE UNLOCKED")
-		notes.append(LocText.msg("Ultimate for {character}", {"character": LocText.msg(String(entry.get("character_name", "")))}))
-		notes.append(LocText.msg("Equip it in Character Select before a run."))
+		eyebrow = LocText.mark("pursuer.ultimate_unlocked")
+		notes.append(LocText.msg("pursuer.ultimate_for_character", {"character": LocText.msg(String(entry.get("character_name", "")))}))
+		notes.append(LocText.msg("pursuer.equip_it_in_character_select"))
 	elif kind == Queue.KIND_CHARACTER:
-		eyebrow = LocText.mark("CHARACTER UNLOCKED")
-		notes.append(LocText.msg("Now available in Character Select."))
+		eyebrow = LocText.mark("pursuer.character_unlocked")
+		notes.append(LocText.msg("pursuer.now_available_in_character_select"))
 	elif bool(entry.get("in_development", false)):
-		badge = LocText.mark("IN DEVELOPMENT")
-		notes.append(LocText.msg("Unlocked for a future update."))
+		badge = LocText.mark("pursuer.in_development")
+		notes.append(LocText.msg("pursuer.unlocked_for_future_update"))
 	else:
-		notes.append(LocText.msg("Now available as a starting world."))
+		notes.append(LocText.msg("pursuer.now_available_as_starting_world"))
 	var related: Array[Dictionary] = []
 	for raw: Variant in entry.get("related", []):
 		if raw is Dictionary:
@@ -258,12 +258,12 @@ static func view_for(entry: Dictionary, next_step: StringName) -> Dictionary:
 
 static func continue_label(next_step: StringName) -> String:
 	if next_step == NEXT_UPGRADE:
-		return LocText.mark("Continue to upgrade")
-	return LocText.mark("Continue")
+		return LocText.mark("pursuer.continue_to_upgrade")
+	return LocText.mark("prompt.continue")
 
 
 static func related_line(item: Dictionary) -> Dictionary:
-	return LocText.msg("Achievement earned: {name}", {"name": LocText.msg(String(item.get("name", "")))})
+	return LocText.msg("progress.achievement_earned_name", {"name": LocText.msg(String(item.get("name", "")))})
 
 
 # ------------------------------------------------------------------ timing --

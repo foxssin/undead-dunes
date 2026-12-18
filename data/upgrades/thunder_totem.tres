@@ -3,8 +3,8 @@
 [resource]
 script = ExtResource("1")
 id = &"thunder_totem"
-display_name = "THUNDER TOTEM"
-description = "Improve your equipped Thunder Totem: one more chain target, a totem more often, then two totems at once."
+display_name = "shared.thunder_totem_caps"
+description = "shared.improve_your_equipped_thunder_totem"
 category = 0
 character_tags = PackedStringArray("*")
 max_rank = 3

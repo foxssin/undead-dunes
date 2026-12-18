@@ -113,7 +113,7 @@ extends Resource
 enum Kind { CHARGE, SLAM, VOLLEY, CLEAVE, FURROW, RING, QUAKE, SHOVEL, PORTALS, GATES, JUDGEMENT, SEALS }
 
 @export var id: StringName = &"boss_charge"
-@export var display_name: String = "Charge"
+@export var display_name: String = "world.charge"
 @export var kind: Kind = Kind.CHARGE
 # Relative weight when several patterns are possible at the current range.
 @export var weight: float = 1.0

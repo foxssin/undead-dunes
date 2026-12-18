@@ -12,7 +12,7 @@ extends Sprite3D
 const VIEWPORT_SIZE := Vector2i(512, 80)
 const PIXEL_SIZE := 0.014
 
-var verb: String = LocText.mark("Examine")
+var verb: String = LocText.mark("combat.examine")
 
 
 static func half_height() -> float:

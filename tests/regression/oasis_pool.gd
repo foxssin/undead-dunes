@@ -113,6 +113,11 @@ func near(a: float, b: float, epsilon: float = 0.0001) -> bool:
 	return absf(a - b) <= epsilon
 
 
+func _keyed(value: String, key: String, english: String) -> bool:
+	# Exactly the stable message key, with its independent English en.po text.
+	return value == key and LocText.is_key(key) and LocText.source(key) == english
+
+
 func frames(count: int = 3) -> void:
 	for index in range(count):
 		await process_frame
@@ -474,23 +479,31 @@ func _test_rules_and_data() -> void:
 	check(near(rules.weight_of(&"sharpened_sight"), 0.0), "sharpened_sight has no weight (not in the pool)")
 	check(near(rules.supplies_xp_fraction, 0.5) and rules.supplies_min_xp == 1, "Supplies: max(1, floor(0.50 x requirement))")
 	check(near(rules.drink_immunity_seconds, 4.0), "Drink Deeply heals with max(immunity, 4 s)")
+	# [kind, bonus, duration, name key, English name, card title key, English title]
 	var expect := {
-		&"swift_sands": [BlessingDefinition.KIND_MOVE_SPEED, 0.20, 45.0, "Flowing Sands"],
-		&"suns_fury": [BlessingDefinition.KIND_ATTACK_RATE, 0.20, 45.0, "Sun's Fury"],
-		&"desert_hunter": [BlessingDefinition.KIND_WEAPON_DAMAGE, 0.25, 45.0, "Desert Hunter"],
-		&"steady_pulse": [BlessingDefinition.KIND_INFECTION_SLOW, 0.40, 60.0, "Steady Pulse"],
-		&"buried_talisman": [BlessingDefinition.KIND_SHARD_XP, 0.25, 60.0, "Buried Talisman"],
+		&"swift_sands": [BlessingDefinition.KIND_MOVE_SPEED, 0.20, 45.0, "oasis.flowing_sands", "Flowing Sands",
+			"oasis.flowing_sands_caps", "FLOWING SANDS"],
+		&"suns_fury": [BlessingDefinition.KIND_ATTACK_RATE, 0.20, 45.0, "oasis.suns_fury", "Sun's Fury",
+			"oasis.suns_fury_caps", "SUN'S FURY"],
+		&"desert_hunter": [BlessingDefinition.KIND_WEAPON_DAMAGE, 0.25, 45.0, "oasis.desert_hunter", "Desert Hunter",
+			"oasis.desert_hunter_caps", "DESERT HUNTER"],
+		&"steady_pulse": [BlessingDefinition.KIND_INFECTION_SLOW, 0.40, 60.0, "oasis.steady_pulse", "Steady Pulse",
+			"oasis.steady_pulse_caps", "STEADY PULSE"],
+		&"buried_talisman": [BlessingDefinition.KIND_SHARD_XP, 0.25, 60.0, "oasis.buried_talisman", "Buried Talisman",
+			"oasis.buried_talisman_caps", "BURIED TALISMAN"],
 	}
 	for id: StringName in expect:
 		var definition := rules.get_blessing(id)
 		var row: Array = expect[id]
 		check(definition != null and definition.kind == int(row[0]) and near(definition.bonus, float(row[1]))
-			and near(definition.duration_seconds, float(row[2])) and definition.display_name == String(row[3])
+			and near(definition.duration_seconds, float(row[2])) and _keyed(definition.display_name, row[3], row[4])
+			and _keyed(definition.title_name, row[5], row[6])
 			and not definition.is_charge_based(), "%s has the approved values" % id)
 	check(near(rules.get_blessing(&"steady_pulse").get_countdown_scale(), 0.6), "Steady Pulse: countdown x0.60")
 	var ward := rules.get_blessing(&"oasis_ward")
 	check(ward != null and ward.is_charge_based() and ward.charges == 3 and near(ward.immunity_seconds, 4.0)
-		and ward.display_name == "Oasis Ward", "Oasis Ward: three charges of 4 s, no timer")
+		and _keyed(ward.display_name, "oasis.oasis_ward", "Oasis Ward") and _keyed(ward.title_name, "oasis.oasis_ward_caps", "OASIS WARD"),
+		"Oasis Ward: three charges of 4 s, no timer")
 	var defaults := OasisRewardRules.default_blessings()
 	var same := defaults.size() == rules.blessings.size()
 	for index in range(mini(defaults.size(), rules.blessings.size())):

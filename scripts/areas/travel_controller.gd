@@ -134,9 +134,9 @@ func advance(delta: float) -> void:
 	# _process, PLAYING only: discovery, forming, cooldown, portal visuals.
 	var event: StringName = areas.advance(delta)
 	if event == AreaTravelModel.EVENT_DISCOVERED:
-		hud.show_toast(LocText.msg("Quicksand is forming nearby... wait for it to settle"))
+		hud.show_toast(LocText.msg("toast.quicksand_is_forming_nearby_wait"))
 	elif event == AreaTravelModel.EVENT_PORTAL_OPEN:
-		hud.show_toast(LocText.msg("The quicksand is open: stand in it to sink below"))
+		hud.show_toast(LocText.msg("toast.quicksand_is_open_stand_in"))
 	refresh_portal_visual()
 
 
@@ -284,7 +284,7 @@ func perform_swap(target_id: StringName) -> bool:
 		# non-home destination is closed for the run.
 		areas.fail_travel(target_id)
 		travel_failures += 1
-		hud.show_toast(LocText.msg("The way is blocked - the sand collapsed"))
+		hud.show_toast(LocText.msg("toast.way_is_blocked_sand_collapsed"))
 		return false
 	# Point of no return.
 	var cleared := combat.clear_transient_actors(director.get_marked_carrier())
@@ -330,7 +330,7 @@ func refresh_hud() -> void:
 func update_locator() -> void:
 	var portal_point: Variant = areas.get_portal_point() if camera.is_inside_tree() else null
 	if portal_point is Vector3:
-		var portal_label := areas.current.portal_label if areas.current != null else "PORTAL"
+		var portal_label := areas.current.portal_label if areas.current != null else "world.portal"
 		hud.update_portal_locator(true, camera.unproject_position((portal_point as Vector3) + Vector3.UP),
 			areas.get_distance_to_portal(), portal_label)
 	else:

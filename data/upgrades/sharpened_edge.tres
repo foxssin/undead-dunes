@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1_upgrade")
 id = &"sharpened_edge"
-display_name = "SHARPENED EDGE"
-description = "Each slash hits harder."
+display_name = "upgrade.sharpened_edge"
+description = "upgrade.each_slash_hits_harder"
 category = 0
 character_tags = PackedStringArray("desert_reaper")
 max_rank = 5

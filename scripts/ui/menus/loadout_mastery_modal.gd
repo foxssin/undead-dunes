@@ -80,7 +80,7 @@ func _ready() -> void:
 	close_button.custom_minimum_size = Vector2(44, 44)
 	close_button.pressed.connect(func() -> void: closed.emit())
 	header.add_child(close_button)
-	body.add_child(_label(19, INK, LocText.mark("Loadout")))
+	body.add_child(_label(19, INK, LocText.mark("skill.loadout")))
 	var columns := HBoxContainer.new()
 	columns.add_theme_constant_override("separation", 24)
 	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -89,7 +89,7 @@ func _ready() -> void:
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left.size_flags_stretch_ratio = 1.2
 	columns.add_child(left)
-	left.add_child(_label(20, GOLD, LocText.mark("ULTIMATE")))
+	left.add_child(_label(20, GOLD, LocText.mark("skill.ultimate_caps")))
 	var options_scroll := ScrollContainer.new()
 	options_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	options_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -113,7 +113,7 @@ func _ready() -> void:
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.add_theme_constant_override("separation", 8)
 	right_scroll.add_child(right)
-	right.add_child(_label(20, GOLD, LocText.mark("PROGRESS")))
+	right.add_child(_label(20, GOLD, LocText.mark("progress.progress_caps")))
 	coins_label = _label(20, INK)
 	coins_label.name = "Coins"
 	right.add_child(coins_label)
@@ -130,16 +130,16 @@ func _ready() -> void:
 	passive_panel.loadout_changed.connect(func(character_id: StringName) -> void: passives_changed.emit(character_id))
 	var footer := HBoxContainer.new()
 	body.add_child(footer)
-	var note := _label(15, INK, LocText.mark("Changes apply to your next run."))
+	var note := _label(15, INK, LocText.mark("skill.changes_apply_to_your_next"))
 	note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer.add_child(note)
-	done_button = _button(LocText.mark("Done"))
+	done_button = _button(LocText.mark("skill.done"))
 	done_button.custom_minimum_size.x = 170
 	done_button.pressed.connect(func() -> void: closed.emit())
 	footer.add_child(done_button)
 	prompts = PromptBar.new()
-	prompts.set_entries([[GameInput.PROMPT_NAVIGATE, LocText.mark("Navigate")],
-		[GameInput.PROMPT_CONFIRM, LocText.mark("Select")], [GameInput.PROMPT_BACK, LocText.mark("Close")]])
+	prompts.set_entries([[GameInput.PROMPT_NAVIGATE, LocText.mark("prompt.navigate")],
+		[GameInput.PROMPT_CONFIRM, LocText.mark("prompt.select")], [GameInput.PROMPT_BACK, LocText.mark("skill.close")]])
 	body.add_child(prompts)
 	resized.connect(_layout)
 	_layout()
@@ -205,12 +205,12 @@ func _render() -> void:
 		option_buttons[index].add_theme_stylebox_override("normal", _style(chosen, Color(0.14, 0.09, 0.05)))
 		var icon := option_buttons[index].get_node("Content/Icon") as PanelContainer
 		icon.call("set_icon", null, chosen)
-	coins_label.text = LocText.tr_format("Coins: {coins}", {"coins": int(_wallet.get("coins", 0))})
-	points_label.text = LocText.tr_format("{character} Skill Points: {points}",
+	coins_label.text = LocText.tr_format("skill.coins_coins", {"coins": int(_wallet.get("coins", 0))})
+	points_label.text = LocText.tr_format("skill.character_skill_points_points",
 		{"character": _character_name, "points": int(_wallet.get("points", 0))})
 	# Skill trees: Skill Points are spent in the Skill Tree
 	# dialog (Character Select); Coins stay saved for a later shop.
-	wallet_label.text = LocText.tr_format("Coins are shared by all characters and kept for the shop of a later update. Skill Points belong to {character} and are spent in the Skill Tree.",
+	wallet_label.text = LocText.tr_format("skill.coins_are_shared_by_all",
 		{"character": _character_name})
 
 

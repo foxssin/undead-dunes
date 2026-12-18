@@ -36,7 +36,7 @@ extends Resource
 
 @export var id: StringName = &"dune_abomination"
 # Shown in the top HUD bar and the arrival warning.
-@export var display_name: String = "THE DUNE ABOMINATION"
+@export var display_name: String = "world.dune_abomination"
 @export var enemy: EnemyDefinition
 @export var patterns: Array[BossAttackPattern] = []
 
@@ -121,7 +121,7 @@ func sanitized() -> BossDefinition:
 	# A clamped COPY; patterns are sanitized copies as well.
 	var copy := BossDefinition.new()
 	copy.id = id if id != &"" else &"boss"
-	copy.display_name = display_name if display_name != "" else "BOSS"
+	copy.display_name = display_name if display_name != "" else "world.boss"
 	copy.enemy = enemy
 	for pattern in patterns:
 		if pattern != null and copy.patterns.size() < MAX_PATTERNS:

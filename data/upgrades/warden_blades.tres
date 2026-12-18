@@ -3,8 +3,8 @@
 [resource]
 script = ExtResource("1")
 id = &"warden_blades"
-display_name = "WARDEN BLADES"
-description = "Improve your equipped Warden Blades: a wider orbit, a third blade, then a warding pulse."
+display_name = "shared.warden_blades_caps"
+description = "shared.improve_your_equipped_warden_blades"
 category = 0
 character_tags = PackedStringArray("*")
 max_rank = 3

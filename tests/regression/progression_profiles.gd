@@ -759,7 +759,11 @@ func _test_service() -> void:
 		"a failed save keeps progress in memory (SAVE_FAILED)")
 	check(gp.is_achievement_earned(&"endless_ten_minutes"), "achievements earned during a failed save are kept")
 	var status: Dictionary = gp.get_status()
-	check(String(status.message).begins_with("Progress could not be saved") and bool(status.warning),
+	# The status carries a stable message key; its English text (en.po) is
+	# checked independently.
+	var save_failed_key := String(status.message)
+	check(save_failed_key == "progress.progress_could_not_be_saved" and LocText.is_key(save_failed_key)
+		and LocText.source(save_failed_key).begins_with("Progress could not be saved") and bool(status.warning),
 		"the status line explains the failure without a path")
 	store.fail_writes = false
 	check(gp.flush_now() and int(gp.state) == 1 and not gp.dirty, "the retry saves and returns to READY")
@@ -788,7 +792,9 @@ func _test_service() -> void:
 	broken_store.files[broken_store.path_of(ProfileStore.Copy.PRIMARY)] = "{not json"
 	gp.begin_debug_lease({"store": broken_store})
 	check(int(gp.state) == 1 and gp.get_profile().is_empty_progress() and broken_store.writes == 0 \
-		and String(gp.get_status().message).begins_with("The progress file could not be read"),
+		and String(gp.get_status().message) == "progress.progress_file_could_not_be"
+		and LocText.is_key("progress.progress_file_could_not_be")
+		and LocText.source("progress.progress_file_could_not_be").begins_with("The progress file could not be read"),
 		"an unreadable profile starts fresh and nothing is written")
 	gp.end_debug_lease()
 	check(int(gp.state) == outer_state and gp.profile == outer_profile, "leases leave no fake progress behind")

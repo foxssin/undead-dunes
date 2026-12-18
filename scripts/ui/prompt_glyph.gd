@@ -14,7 +14,8 @@ extends Control
 #   stick     ring with "L"/"R" (and a direction notch when relevant)
 #   dpad      plus sign with the used arm filled
 #   key/mouse key cap with its label ("W", "Space", "LMB")
-#   system    small pill with text ("+", "Start", "View"), or a vector icon
+#   system    small pill with text ("+", "PS", the translated "input.view"),
+#             or a vector icon
 #             of the real button when the prompt carries a system symbol:
 #               xbox_menu            round button, three horizontal lines
 #               playstation_options  slim capsule tilted like the DualSense
@@ -130,12 +131,9 @@ func _on_locale_changed(_locale: String) -> void:
 
 
 func get_label_text() -> String:
-	# Text shown on the glyph (tests and accessibility helpers read this).
-	var label := String(prompt.get("label", ""))
-	var shape := String(prompt.get("shape", ""))
-	if shape in ["key", "mouse", "unbound"]:
-		return LocText.translate(label, LocText.INPUT_CONTEXT)
-	return label
+	# Text shown on the glyph (tests and accessibility helpers read this),
+	# rendered in the current language on every call (see PromptCatalog).
+	return PromptCatalog.label_text(prompt)
 
 
 func get_symbol() -> String:

@@ -7,8 +7,8 @@
 [resource]
 script = ExtResource("1_achievement")
 id = &"burrowing_scorpions_defeated_25"
-display_name = "Dug Out"
-description = "Defeat 25 Burrowing Scorpions in total. Each kill counts immediately, even if you leave the run early."
+display_name = "combat.dug_out"
+description = "combat.defeat_25_burrowing_scorpions_in"
 metric = &"burrowing_scorpions_defeated"
 goal = 25
 platform_api_name = "ACH_DUG_OUT"

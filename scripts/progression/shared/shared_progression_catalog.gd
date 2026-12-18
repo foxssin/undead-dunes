@@ -80,46 +80,47 @@ const BRANCH_PERCEPTION := &"perception"
 const BRANCH_TRAINING := &"training"
 const BRANCH_EQUIPMENT := &"equipment"
 const BRANCHES := [
-	{"id": BRANCH_SUPPLIES, "name": "Supplies"},
-	{"id": BRANCH_PERCEPTION, "name": "Perception"},
-	{"id": BRANCH_TRAINING, "name": "Training"},
-	{"id": BRANCH_EQUIPMENT, "name": "Equipment"},
+	{"id": BRANCH_SUPPLIES, "name": "shared.supplies"},
+	{"id": BRANCH_PERCEPTION, "name": "shared.perception"},
+	{"id": BRANCH_TRAINING, "name": "shared.training"},
+	{"id": BRANCH_EQUIPMENT, "name": "shared.equipment"},
 ]
 
 const NODES := [
 	{"id": NODE_CURE_CAPACITY, "branch": BRANCH_SUPPLIES, "effect_kind": EFFECT_CURE_CAPACITY,
 		"costs": [4, 8], "values": [1, 2, 3], "requires": &"", "future": false,
-		"name": "Cure Pouch",
-		"description": "Every character can carry more Cures. Buying a rank never fills the pouch: Cures are still found in the desert.",
-		"effects": ["Carry up to 1 Cure", "Carry up to 2 Cures", "Carry up to 3 Cures"]},
+		"name": "shared.cure_pouch",
+		"description": "shared.every_character_can_carry_more",
+		"effects": ["shared.carry_up_to_1_cure", "shared.carry_up_to_2_cures", "shared.carry_up_to_3_cures"]},
 	{"id": NODE_STARTING_CURE, "branch": BRANCH_SUPPLIES, "effect_kind": EFFECT_STARTING_CURES,
 		"costs": [6], "values": [0, 1], "requires": &"", "future": false,
-		"name": "Packed Cure",
-		"description": "Every new run of every character starts with exactly one carried Cure. It is packed, not found: it earns nothing and is not refilled during the run.",
-		"effects": ["Start a run without a Cure", "Start every run with 1 Cure"]},
+		"name": "shared.packed_cure",
+		"description": "shared.every_new_run_of_every",
+		"effects": ["shared.start_run_without_cure", "shared.start_every_run_with_1"]},
 	{"id": NODE_INSIGHT, "branch": BRANCH_PERCEPTION, "effect_kind": EFFECT_INSIGHT,
 		"costs": [3, 5, 7], "values": [0, 1, 2, 3], "requires": &"", "future": false,
-		"name": "Insight",
-		"description": "Permanent perception for every character. It reveals optional desert content in modes that have it, and the royal tombs of the Forgotten King in Necropolis Endless; quest stations still have to be found and completed in each run.",
-		"effects": ["No Insight", "Insight 1: see desert traces", "Insight 2: also see buried memories",
-			"Insight 3: also see veiled encounters"]},
+		"name": "shared.insight",
+		"description": "shared.permanent_perception_for_every_character",
+		"effects": ["shared.no_insight", "shared.insight_1_see_desert_traces", "shared.insight_2_also_see_buried",
+			"shared.insight_3_also_see_veiled"]},
 	{"id": NODE_REROLLS, "branch": BRANCH_TRAINING, "effect_kind": EFFECT_REROLLS,
 		"costs": [4], "values": [0, REROLLS_PER_RUN], "requires": &"", "future": false,
-		"name": "Level-up Rerolls",
-		"description": "Every run gets three rerolls, shared by all level-up choices of that run. Mutation, oasis and discovery choices cannot be rerolled.",
-		"effects": ["No level-up rerolls", "3 level-up rerolls per run"]},
+		"name": "shared.level_up_rerolls",
+		"description": "shared.every_run_gets_three_rerolls",
+		"effects": ["shared.no_level_up_rerolls", "shared.3_level_up_rerolls_per"]},
 	{"id": NODE_PASSIVE_SLOTS, "branch": BRANCH_EQUIPMENT, "effect_kind": EFFECT_PASSIVE_SLOTS,
 		"costs": [6, 10], "values": [1, 2, 3], "requires": &"", "future": false,
-		"name": "Passive Slots",
-		"description": "More passive equipment slots for every character. The first slot is free; a passive is equipped in the Loadout and never twice by the same character.",
-		"effects": ["1 passive equipment slot", "2 passive equipment slots", "3 passive equipment slots"]},
+		"name": "shared.passive_slots",
+		"description": "shared.more_passive_equipment_slots_for",
+		"effects": ["shared.1_passive_equipment_slot", "shared.2_passive_equipment_slots",
+			"shared.3_passive_equipment_slots"]},
 	# Appended: the first shared PASSIVE NODE (Equipment branch, under Passive
 	# Slots; no prerequisite).
 	{"id": NODE_THUNDER_TOTEM, "branch": BRANCH_EQUIPMENT, "effect_kind": EFFECT_PASSIVE, "passive": &"thunder_totem",
 		"costs": [8], "values": [0, 1], "requires": &"", "future": false,
-		"name": "Thunder Totem",
-		"description": "Unlocks the Thunder Totem passive for every character. Equip it in the Loadout; buying it alone changes nothing in a run.",
-		"effects": ["Thunder Totem not owned", "Thunder Totem owned: every character can equip it"]},
+		"name": "shared.thunder_totem",
+		"description": "shared.unlocks_thunder_totem_passive_for",
+		"effects": ["shared.thunder_totem_not_owned", "shared.thunder_totem_owned_every_character"]},
 ]
 
 
@@ -212,7 +213,7 @@ static func value_at(entry: Dictionary, owned_rank: int) -> int:
 
 
 static func effect_text(entry: Dictionary, owned_rank: int) -> String:
-	# The English source line describing the effect at `owned_rank`.
+	# The message key of the line describing the effect at `owned_rank`.
 	var effects: PackedStringArray = entry.get("effects", PackedStringArray())
 	if effects.is_empty():
 		return ""

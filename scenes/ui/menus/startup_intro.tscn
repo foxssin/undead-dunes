@@ -81,7 +81,7 @@ layout_mode = 2
 theme_override_colors/font_color = Color(0.95, 0.91, 0.82, 1)
 theme_override_fonts/font = ExtResource("2_press")
 theme_override_font_sizes/font_size = 30
-text = "COIL PROJECT"
+text = "title.coil_project"
 horizontal_alignment = 1
 
 [node name="TeamName" type="Label" parent="Center/Signet"]
@@ -89,7 +89,7 @@ layout_mode = 2
 theme_override_colors/font_color = Color(0.85, 0.66, 0.36, 1)
 theme_override_fonts/font = SubResource("FontVariation_team")
 theme_override_font_sizes/font_size = 20
-text = "TEAM 10"
+text = "title.team_10"
 horizontal_alignment = 1
 
 [node name="Underline" type="ColorRect" parent="Center/Signet"]

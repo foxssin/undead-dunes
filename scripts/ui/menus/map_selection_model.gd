@@ -144,20 +144,20 @@ static func status_source(state: StringName) -> String:
 	# English source message of a card's short status line.
 	match state:
 		STATE_READY:
-			return LocText.mark("Ready to play")
+			return LocText.mark("world_select.ready_to_play")
 		STATE_LOCKED:
-			return LocText.mark("Locked")
+			return LocText.mark("world_select.locked")
 		STATE_IN_DEVELOPMENT:
-			return LocText.mark("Unlocked - In development")
-	return LocText.mark("Locked - In development")
+			return LocText.mark("pursuer.unlocked_in_development")
+	return LocText.mark("world_select.locked_in_development")
 
 
 static func notice_source(notice: StringName) -> String:
 	match notice:
 		NOTICE_REMEMBERED_UNAVAILABLE:
-			return LocText.mark("Your previous world cannot be started now. Choose a world.")
+			return LocText.mark("world_select.your_previous_world_cannot_be")
 		NOTICE_EMPTY:
-			return LocText.mark("No starting world is available. Go back to the title.")
+			return LocText.mark("world_select.no_starting_world_is_available")
 	return ""
 
 
@@ -169,18 +169,18 @@ static func detail_lines(entry: Dictionary) -> PackedStringArray:
 	if entry.is_empty():
 		return lines
 	if bool(entry.get("startable", false)):
-		lines.append(LocText.translate("Confirm to choose your survivor next."))
+		lines.append(LocText.translate("world_select.confirm_to_choose_your_survivor"))
 		return lines
 	if not bool(entry.get("available", false)):
 		var hint := String(entry.get("hint", ""))
 		var missing: PackedStringArray = entry.get("missing", PackedStringArray())
 		if not hint.is_empty():
-			lines.append(LocText.tr_format("Locked. {hint}", {"hint": LocText.translate(hint)}))
+			lines.append(LocText.tr_format("skill.locked_hint", {"hint": LocText.translate(hint)}))
 		elif not missing.is_empty():
 			var names := PackedStringArray()
 			for source in missing:
 				names.append(LocText.translate(source))
-			lines.append(LocText.tr_format("Locked. Requires: {requirements}", {"requirements": ", ".join(names)}))
+			lines.append(LocText.tr_format("progress.locked_requires_requirements", {"requirements": ", ".join(names)}))
 	var refusal := RunEntryPolicy.message_for(StringName(entry.get("reason", &"")))
 	if not refusal.is_empty():
 		var translated := LocText.translate(refusal)

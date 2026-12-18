@@ -36,7 +36,7 @@ extends Resource
 # ---------------------------------------------------------------------------
 
 @export var id: StringName = &"walker"
-@export var display_name: String = "Walker"
+@export var display_name: String = "world.walker"
 # Bosses need BossDirector's setup and encounter ownership. Mark them by
 # role, never by a filename convention: renaming an asset must not turn it
 # into an ordinary debug or trial-wave spawn. Defaults keep existing chasers

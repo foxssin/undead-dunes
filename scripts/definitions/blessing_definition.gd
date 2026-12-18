@@ -64,6 +64,10 @@ const KIND_COUNT := 7
 # Stable ID (snapshots, tests, "same blessing refreshes" rule).
 @export var id: StringName = &""
 @export var display_name: String = ""
+# Message key of the upper-case card title ("oasis.flowing_sands_caps").
+# Letter case belongs to the translator, so code never calls to_upper() on
+# a translated name. Empty falls back to display_name.
+@export var title_name: String = ""
 @export_enum("Move speed", "Attack rate", "Weapon damage", "Infection countdown slow", "Ward", "Shard XP",
 	"Hit immunity")
 var kind: int = KIND_MOVE_SPEED
@@ -101,7 +105,9 @@ func sanitized() -> BlessingDefinition:
 	var copy := BlessingDefinition.new()
 	copy.kind = clampi(kind, 0, KIND_COUNT - 1)
 	copy.id = id if id != &"" else StringName("blessing_%d" % copy.kind)
-	copy.display_name = display_name if display_name != "" else String(copy.id).capitalize()
+	# A missing name shows a neutral generic key, never text derived from the id.
+	copy.display_name = display_name if display_name != "" else "oasis.blessing"
+	copy.title_name = title_name if title_name != "" else copy.display_name
 	copy.bonus = clampf(bonus, 0.0, HARD_MAX_BONUS) if is_finite(bonus) else 0.1
 	copy.duration_seconds = clampf(duration_seconds, HARD_MIN_DURATION, HARD_MAX_DURATION) \
 		if is_finite(duration_seconds) else 30.0
@@ -162,22 +168,22 @@ func describe_effect_msg() -> Dictionary:
 	var seconds := roundi(duration_seconds)
 	match kind:
 		KIND_ATTACK_RATE:
-			return LocText.msg("+{percent}% attack rate for {seconds}s", {"percent": percent, "seconds": seconds})
+			return LocText.msg("oasis.plus_percent_percent_attack_rate", {"percent": percent, "seconds": seconds})
 		KIND_WEAPON_DAMAGE:
-			return LocText.msg("+{percent}% weapon hit damage for {seconds}s", {"percent": percent, "seconds": seconds})
+			return LocText.msg("oasis.plus_percent_percent_weapon_hit", {"percent": percent, "seconds": seconds})
 		KIND_INFECTION_SLOW:
-			return LocText.msg("Infection countdown runs at {percent}% speed for {seconds}s",
+			return LocText.msg("oasis.infection_countdown_runs_at_percent",
 				{"percent": roundi(get_countdown_scale() * 100.0), "seconds": seconds})
 		KIND_WARD:
-			return LocText.msg("Your next {charges} accepted hits give {seconds}s hit immunity each",
+			return LocText.msg("oasis.your_next_charges_accepted_hits",
 				{"charges": charges, "seconds": _seconds_text(immunity_seconds)})
 		KIND_SHARD_XP:
-			return LocText.msg("+{percent}% XP from collected Mutation Shards for {seconds}s",
+			return LocText.msg("oasis.plus_percent_percent_xp_from",
 				{"percent": percent, "seconds": seconds})
 		KIND_HIT_IMMUNITY:
-			return LocText.msg("+{immunity}s hit immunity after each accepted hit for {seconds}s",
+			return LocText.msg("caravan.plus_immunity_s_hit_immunity",
 				{"immunity": LocText.number(immunity_seconds, 0, 1), "seconds": seconds})
-	return LocText.msg("+{percent}% walk speed for {seconds}s", {"percent": percent, "seconds": seconds})
+	return LocText.msg("oasis.plus_percent_percent_walk_speed", {"percent": percent, "seconds": seconds})
 
 
 func describe_short() -> String:
@@ -185,20 +191,20 @@ func describe_short() -> String:
 	var percent := get_percent()
 	match kind:
 		KIND_ATTACK_RATE:
-			return LocText.tr_format("+{percent}% attack rate", {"percent": percent})
+			return LocText.tr_format("oasis.plus_percent_percent_attack_rate_2", {"percent": percent})
 		KIND_WEAPON_DAMAGE:
-			return LocText.tr_format("+{percent}% weapon hit damage", {"percent": percent})
+			return LocText.tr_format("oasis.plus_percent_percent_weapon_hit_damage", {"percent": percent})
 		KIND_INFECTION_SLOW:
-			return LocText.tr_format("infection countdown at {percent}% speed",
+			return LocText.tr_format("oasis.infection_countdown_at_percent_percent",
 				{"percent": roundi(get_countdown_scale() * 100.0)})
 		KIND_WARD:
-			return LocText.tr_format("{seconds}s hit immunity per hit", {"seconds": _seconds_text(immunity_seconds)})
+			return LocText.tr_format("oasis.seconds_s_hit_immunity_per", {"seconds": _seconds_text(immunity_seconds)})
 		KIND_SHARD_XP:
-			return LocText.tr_format("+{percent}% shard XP", {"percent": percent})
+			return LocText.tr_format("oasis.plus_percent_percent_shard_xp", {"percent": percent})
 		KIND_HIT_IMMUNITY:
-			return LocText.tr_format("+{seconds}s hit immunity per accepted hit",
+			return LocText.tr_format("caravan.plus_seconds_s_hit_immunity",
 				{"seconds": LocText.number(immunity_seconds, 0, 1)})
-	return LocText.tr_format("+{percent}% walk speed", {"percent": percent})
+	return LocText.tr_format("oasis.plus_percent_percent_walk_speed_2", {"percent": percent})
 
 
 static func _seconds_text(value: float) -> String:

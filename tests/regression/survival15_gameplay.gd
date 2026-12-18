@@ -67,16 +67,27 @@ const PERSISTED := ["user://input_settings.cfg", "user://locale_settings.cfg", "
 	"user://profiles/local/profile.json"]
 const SELECT_SCENE := "res://scenes/ui/menus/character_select.tscn"
 # Every player-facing source text the mode added or changed (EN source).
-const NEW_STRINGS := ["Survive 15 Min", "SURVIVE 15 MIN + SLAY THE PURSUER",
-	"Choose a weapon. Survive fifteen minutes of timed events and two Abominations, then slay the Gravebound Pursuer at 15:00.",
-	"MIDBOSS FIGHT - the finale waits for it", "{boss} could not rise. No reward.",
-	"{boss} sank back into the sand. No reward.", "{boss} is coming for you at {time}.", "{boss} arrives at {time}",
-	"The Runner ring could not form safely. It was skipped.", "A timed event was skipped to keep the boss fight fair.",
-	"You survived fifteen minutes and slew the Gravebound Pursuer!",
-	"You survived fifteen minutes and slew the Gravebound Pursuer, still infected!", "RUN ENDED",
-	"The finale could not begin. The run ended without a victory.", "Grave Survivor",
-	"Win a Survive 15 Min run: survive 15:00 and slay the finale boss.",
-	"Defeat the Gravebound Pursuer on the Desert Dunes in Endless or Survive 15 Min."]
+# Stable message key -> independent English text (the en.po msgstr).
+const NEW_STRINGS := {
+	"pursuer.survive_15_min": "Survive 15 Min",
+	"pursuer.survive_15_min_slay_pursuer": "SURVIVE 15 MIN + SLAY THE PURSUER",
+	"pursuer.choose_weapon_survive_fifteen_minutes":
+		"Choose a weapon. Survive fifteen minutes of timed events and two Abominations, then slay the Gravebound Pursuer at 15:00.",
+	"pursuer.midboss_fight_finale_waits_for": "MIDBOSS FIGHT - the finale waits for it",
+	"pursuer.boss_could_not_rise_no": "{boss} could not rise. No reward.",
+	"pursuer.boss_sank_back_into_sand": "{boss} sank back into the sand. No reward.",
+	"pursuer.boss_is_coming_for_you_at": "{boss} is coming for you at {time}.",
+	"pursuer.boss_arrives_at_time": "{boss} arrives at {time}",
+	"pursuer.runner_ring_could_not_form": "The Runner ring could not form safely. It was skipped.",
+	"pursuer.timed_event_was_skipped_to": "A timed event was skipped to keep the boss fight fair.",
+	"pursuer.you_survived_fifteen_minutes_and": "You survived fifteen minutes and slew the Gravebound Pursuer!",
+	"pursuer.you_survived_fifteen_minutes_and_slew": "You survived fifteen minutes and slew the Gravebound Pursuer, still infected!",
+	"pursuer.run_ended": "RUN ENDED",
+	"pursuer.finale_could_not_begin_run": "The finale could not begin. The run ended without a victory.",
+	"pursuer.grave_survivor": "Grave Survivor",
+	"pursuer.win_survive_15_min_run": "Win a Survive 15 Min run: survive 15:00 and slay the finale boss.",
+	"pursuer.defeat_gravebound_pursuer_on_desert": "Defeat the Gravebound Pursuer on the Desert Dunes in Endless or Survive 15 Min.",
+}
 const SECTION_MINIMUMS := {
 	"composition": 20, "midbosses": 19, "finale": 34, "spoof": 16, "timeline": 26, "compat": 20, "characters": 30,
 	"presentation": 50,
@@ -317,7 +328,8 @@ func _test_composition() -> void:
 	check(bool(state.get("finale_hunter", false)) and not bool(state.get("midboss", true)), "HUD state flags")
 	check(arena.director.max_enemies == 240, "the shared 240 cap")
 	check(int(arena.flow.state) == RunFlow.State.PLAYING and int(arena.results_shown) == 0, "playing")
-	check(String(arena.interaction_block_reason()) == "Not available in this mode.", "optional interactions refused")
+	check(String(arena.interaction_block_reason()) == "hud.not_available_in_this_mode"
+		and LocText.source(String(arena.interaction_block_reason())) == "Not available in this mode.", "optional interactions refused")
 	paused = false
 
 
@@ -764,13 +776,18 @@ func _inside(control: Control) -> bool:
 func _test_presentation() -> void:
 	begin("presentation")
 	lease(false)
-	# 1. Every new/changed source text: a real DE and PL translation that keeps
-	#    exactly its placeholders (never an English fallback).
+	# 1. Every new/changed message key: the exact English text in en.po and a
+	#    real DE and PL translation that keeps exactly the placeholders of that
+	#    English text (never the English fallback, never the raw key).
+	for msgid: String in NEW_STRINGS:
+		check(LocText.is_key(msgid) and LocText.source(msgid) == String(NEW_STRINGS[msgid]),
+			"en: '%s' is a key with its English text" % msgid)
 	for locale: String in ["de", "pl"]:
 		gl.set_locale_now(locale)
 		for msgid: String in NEW_STRINGS:
+			var english := String(NEW_STRINGS[msgid])
 			var text := _translated(msgid)
-			check(not text.is_empty() and text != msgid and _placeholders(text) == _placeholders(msgid),
+			check(not text.is_empty() and text != msgid and text != english and _placeholders(text) == _placeholders(english),
 				"%s: '%s' is translated and keeps its placeholders" % [locale, msgid])
 	gl.set_locale_now("en")
 	# 2. Title: the appended mode, preselected from the session, focusable.
@@ -784,14 +801,18 @@ func _test_presentation() -> void:
 	if selector != null:
 		check(selector.get_item_id(0) == MODE_ENDLESS and selector.get_item_id(1) == MODE_SURVIVAL
 			and selector.get_item_id(2) == MODE_SURVIVAL_15, "ids 0/1 unchanged, Survive 15 Min appended as 2")
-		check(selector.get_item_text(2) == "Survive 15 Min" and selector.get_selected_id() == MODE_SURVIVAL_15,
-			"its label, preselected from the session choice")
+		# The item stores its stable key (auto-translated by the selector).
+		check(selector.get_item_text(2) == "pursuer.survive_15_min"
+			and LocText.source(selector.get_item_text(2)) == String(NEW_STRINGS["pursuer.survive_15_min"])
+			and selector.get_selected_id() == MODE_SURVIVAL_15, "its label, preselected from the session choice")
 		check(selector.focus_mode != Control.FOCUS_NONE and not selector.disabled, "reachable by controller/keyboard focus")
 	# 3. Character select states the mode's goal (auto-translated source text).
 	change_scene_to_file(SELECT_SCENE)
 	await frames(6)
 	var instructions := current_scene.get_node_or_null("MarginContainer/VBoxContainer/Instructions") as Label
-	check(instructions != null and instructions.text == String(NEW_STRINGS[2]), "character select states the Survive 15 Min goal")
+	var goal_key := "pursuer.choose_weapon_survive_fifteen_minutes"
+	check(instructions != null and instructions.text == goal_key and instructions.can_auto_translate()
+		and instructions.tr(instructions.text) == String(NEW_STRINGS[goal_key]), "character select states the Survive 15 Min goal")
 	# 4. Per DE/PL at 640x480: the HUD objective, then a real technical end
 	#    (the finale's configuration fails -> visible end WITHOUT a victory).
 	for locale: String in ["de", "pl"]:

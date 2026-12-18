@@ -164,19 +164,19 @@ func get_phase_text() -> String:
 	# English SOURCE messages, translated by the HUD when drawn.
 	match state:
 		BossState.EMERGE:
-			return LocText.mark("RISING FROM THE MIRROR")
+			return LocText.mark("world.rising_from_mirror")
 		BossState.WINDUP:
 			if tell == Tell.REFLECTION:
-				return LocText.mark("REFLECTION - see where it will strike")
+				return LocText.mark("world.reflection_see_where_it_will")
 			if active_pattern != null and active_pattern.kind == BossAttackPattern.Kind.CHARGE:
-				return LocText.mark("LUNGE INCOMING - leave the lane")
-			return LocText.mark("POOLS FORMING - step back out of the circles")
+				return LocText.mark("world.lunge_incoming_leave_lane")
+			return LocText.mark("world.pools_forming_step_back_out")
 		BossState.ATTACK:
-			return LocText.mark("STRIKING")
+			return LocText.mark("world.striking")
 		BossState.RECOVERY:
-			return LocText.mark("PARCHED - strike now")
+			return LocText.mark("world.parched_strike_now")
 		BossState.BURROW, BossState.HIDDEN:
-			return LocText.mark("SINKING INTO THE SAND")
+			return LocText.mark("world.sinking_into_sand")
 	return ""
 
 

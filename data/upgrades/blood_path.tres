@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1_upgrade")
 id = &"blood_path"
-display_name = "BLOOD PATH"
-description = "Sand Step past a bleeding enemy to lengthen its bleed and leave a damaging trail for the rest of the dash."
+display_name = "skill.blood_path"
+description = "skill.sand_step_past_bleeding_enemy"
 category = 0
 character_tags = PackedStringArray("desert_reaper")
 max_rank = 3

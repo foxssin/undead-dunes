@@ -25,7 +25,7 @@ extends RefCounted
 #
 # FALLBACK
 # Every notice carries "fallback": the exact compact banner announcements the
-# service makes without a rich presenter ([id, English name, template] in the compact
+# service makes without a rich presenter ([id, name key, template key] in the compact
 # order: related achievements first, then the unlock). If no rich presenter
 # accepts the notice (no live Arena, RESULT, overflow, Title/Restart before it
 # was shown) the service announces exactly these, so nothing is lost.
@@ -39,18 +39,19 @@ const UltimateCatalog := preload("res://scripts/ultimates/ultimate_catalog.gd")
 const CharacterCatalog := preload("res://scripts/characters/character_catalog.gd")
 
 const KEY_PREFIX := "unlock:"
-const ACHIEVEMENT_TEMPLATE := "Achievement earned: {name}"
-const WORLD_TEMPLATE := "New world unlocked: {name}"
-const WORLD_DEVELOPMENT_TEMPLATE := "New world unlocked: {name} (in development)"
-const ULTIMATE_TEMPLATE := "Ultimate unlocked: {name}"
-const CHARACTER_TEMPLATE := "New character unlocked: {name}"
+# Message keys of the compact banner sentences around {name}.
+const ACHIEVEMENT_TEMPLATE := "progress.achievement_earned_name"
+const WORLD_TEMPLATE := "pursuer.new_world_unlocked_name"
+const WORLD_DEVELOPMENT_TEMPLATE := "pursuer.new_world_unlocked_name_in"
+const ULTIMATE_TEMPLATE := "skill.ultimate_unlocked_name"
+const CHARACTER_TEMPLATE := "pursuer.new_character_unlocked_name"
 const MAX_RELATED := 3
 
-# Optional authored reason lines by grant id (presentation data; English
-# source messages translated at display). Without an entry the reason is
-# derived from the rule: "Requirement met: <required achievement rule>".
+# Optional authored reason lines by grant id (presentation data; message
+# keys translated at display). Without an entry the reason is derived from
+# the rule ("pursuer.requirement_met_requirement" + the achievement rule).
 const REASON_OVERRIDES := {
-	"starting_map.necropolis": "The Gravebound Pursuer has fallen.",
+	"starting_map.necropolis": "pursuer.gravebound_pursuer_has_fallen",
 }
 
 
@@ -125,11 +126,11 @@ static func ultimate_notice(ultimate_id: StringName) -> Dictionary:
 	var character_name := character.display_name if character != null else String(character_id)
 	var reason := {}
 	if UltimateCatalog.unlock_rule(ultimate_id) == UltimateCatalog.UNLOCK_BOSS:
-		reason = LocText.msg("First regular boss defeated with {character}.", {"character": LocText.msg(character_name)})
+		reason = LocText.msg("pursuer.first_regular_boss_defeated_with", {"character": LocText.msg(character_name)})
 	else:
 		# The second option has no live unlock rule (UltimateRules); a
 		# grant of it only ever comes from earlier, retained progress.
-		reason = LocText.msg("Kept from {character}'s earlier progress.", {"character": LocText.msg(character_name)})
+		reason = LocText.msg("pursuer.kept_from_character_s_earlier", {"character": LocText.msg(character_name)})
 	var no_related: Array[Dictionary] = []
 	return {"key": notice_key(grant_id), "scope": Queue.SCOPE_PERMANENT, "kind": Queue.KIND_ULTIMATE,
 		"grant_id": grant_id, "target_id": ultimate_id, "name": UltimateCatalog.display_name(ultimate_id),
@@ -149,7 +150,7 @@ static func reason_for(rule: UnlockDefinition, catalog: ProgressionCatalog) -> V
 		for required: StringName in rule.required_achievements:
 			var definition := catalog.get_achievement(required)
 			if definition != null and not definition.description.is_empty():
-				return LocText.msg("Requirement met: {requirement}", {"requirement": LocText.msg(definition.description)})
+				return LocText.msg("pursuer.requirement_met_requirement", {"requirement": LocText.msg(definition.description)})
 	return ""
 
 

@@ -46,7 +46,7 @@ const PSEUDO_LOCALE := "en_XA"
 const PSEUDO_ARG := "--pseudo-locale"
 # Context of the catalog entry whose msgstr is the language's own name.
 const LANGUAGE_NAME_CONTEXT := "language name"
-const LANGUAGE_NAME_MSGID := "English"
+const LANGUAGE_NAME_MSGID := "language.native_name"
 # Pseudo transformation: fake accents and about 35 % extra length, so layout
 # problems from longer languages show up while the text stays readable.
 const PSEUDO_EXPANSION := 0.35
@@ -70,6 +70,8 @@ var _lease_snapshot: Dictionary = {}
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# In-memory legacy English-source aliases (LocText.install_source_aliases).
+	LocText.install_source_aliases()
 	_load_settings()
 	# Developer convenience only: `godot --path . -- --pseudo-locale`.
 	if OS.is_debug_build() and OS.get_cmdline_user_args().has(PSEUDO_ARG):
@@ -122,9 +124,9 @@ func get_language_choices() -> Array[Dictionary]:
 		seen.append(code)
 		var available := supported.has(code)
 		var label := get_locale_display_name(code) if available else LocText.tr_format(
-			"{language} — TODO", {"language": LocText.translate(String(row.get("name", code)))})
+			"language.language_todo", {"language": LocText.translate(String(row.get("name", code)))})
 		result.append({"locale": code, "label": label, "enabled": available,
-			"tooltip": "" if available else tr("Translation planned; not available yet.")})
+			"tooltip": "" if available else tr("language.translation_planned_not_available_yet")})
 	# Registered translations not yet listed in the planning registry still
 	# work. No script change is required to add another real language.
 	for code in supported:
@@ -151,12 +153,13 @@ func resolve_choice(value: String) -> String:
 
 func get_locale_display_name(locale: String) -> String:
 	# A language's own name, supplied by its catalog as the translation of
-	# msgctxt "language name" / msgid "English". Falls back to Godot's English
-	# locale name, so a catalog without that entry still gets a usable label.
+	# msgctxt "language name" / msgid "language.native_name". Falls back to
+	# Godot's English locale name, so a catalog without that entry still gets
+	# a usable label.
 	if locale == AUTO:
-		return tr("Automatic (system language)")
+		return tr("language.automatic_system_language")
 	if locale == PSEUDO_LOCALE:
-		return "Pseudo (en_XA, developer)"
+		return LocText.tr_format("language.pseudo_locale_developer", {"locale": PSEUDO_LOCALE})
 	var translation := TranslationServer.get_translation_object(locale)
 	if translation != null and TranslationServer.compare_locales(translation.locale, locale) >= 10:
 		var native := String(translation.get_message(LANGUAGE_NAME_MSGID, LANGUAGE_NAME_CONTEXT))
@@ -189,6 +192,7 @@ func set_locale_now(locale: String) -> bool:
 
 func refresh() -> void:
 	# Re-announce the current locale (e.g. after a test registered a catalog).
+	LocText.install_source_aliases()
 	locale_changed.emit(current_locale)
 
 

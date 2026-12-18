@@ -201,6 +201,13 @@ func _as_schema(profile: ProfileData, schema: int) -> String:
 	return JSON.stringify(data, "\t", true) + "\n"
 
 
+func _en(text: Variant, context: String = "") -> String:
+	# English source (en.po msgstr) of a stored neutral key; "" for anything
+	# else, so a legacy English literal (an in-memory alias) never passes.
+	var key := String(text)
+	return LocText.source(key, context) if LocText.is_key(key, context) else ""
+
+
 # -------------------------------------------------------------- ownership --
 
 func _test_ownership() -> void:
@@ -511,7 +518,8 @@ func _test_service() -> void:
 		"an unowned passive is refused")
 	var quote: Dictionary = gp.get_purchase_quote(&"character", REAPER, WARDEN_NODE)
 	check(not bool(quote.ok) and StringName(quote.reason) == TreeRules.REASON_PREREQUISITE
-		and String(quote.requires_name) == "Walking Speed", "the quote explains the prerequisite")
+		and String(quote.requires_name) == "skill_tree.walking_speed" and _en(quote.requires_name) == "Walking Speed",
+		"the quote explains the prerequisite")
 	check(bool(gp.purchase_skill_node(REAPER, REAPER_WALK, 1, 1).ok), "Walking Speed 1 through the quoted purchase")
 	quote = gp.get_purchase_quote(&"character", REAPER, WARDEN_NODE)
 	check(bool(quote.ok) and int(quote.cost) == 6 and int(quote.target_rank) == 1 and int(quote.points_before) == 19

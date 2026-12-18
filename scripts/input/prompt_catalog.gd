@@ -11,9 +11,13 @@ extends RefCounted
 #   "family"  InputSettings.FAMILY_* (pads), &"keyboard" otherwise
 #   "shape"   "face" | "shoulder" | "trigger" | "stick" | "dpad" | "system"
 #             | "key" | "mouse" | "unbound"
-#   "label"   short text printed on the glyph ("A", "RT", "L2", "Space");
-#             empty when the glyph draws a symbol instead
-#   "name"    spoken/written name for sentences ("A", "Cross", "Left Mouse")
+#   "label"   short text printed on the glyph ("A", "RT", "L2", "Space",
+#             "input.view"); empty when the glyph draws a symbol instead.
+#             Read it through label_text(), never raw.
+#   "name"    spoken/written name for sentences ("A", "input.cross",
+#             "input.left_mouse"). Read it through translate_name().
+#   "params"  OPTIONAL placeholder values of a numbered fallback label/name
+#             ("input.button_number" + {"number": 12}); absent otherwise
 #   "symbol"  semantic vector symbol drawn by PromptGlyph instead of text,
 #             or "":
 #               face buttons   "cross" | "circle" | "square" | "triangle"
@@ -23,10 +27,14 @@ extends RefCounted
 #                              (DualSense Options: slim slanted capsule with
 #                              three horizontal lines)
 #   "position" "south" | "east" | "west" | "north" for face buttons, else ""
-#   "description" longer accessible name for tooltips ("Menu button"), or ""
-#             when "name" already describes the input
-# Brand letters printed on hardware (A, LB, L2, ZR) are NOT translated; words
-# (Cross, Left Mouse, Space, Bottom face) are translated with msgctxt "input".
+#   "description" longer accessible name for tooltips ("input.menu_button"),
+#             or "" when "name" already describes the input
+# Brand letters printed on hardware (A, LB, L2, ZR, PS) are NOT translated and
+# have no catalog entry. Every WORD (Cross, View, Home, Left Mouse, Bottom
+# button) is a message key with msgctxt "input". Engine key names on keyboard
+# glyphs ("Space") are translated through their legacy "input" aliases.
+# Translation only changes the printed text: device, family, shape, symbol
+# and position (the button identity and its icon) never depend on it.
 #
 # SYSTEM BUTTON ICONS
 # Only buttons whose hardware shows an ICON rather than printed text get a
@@ -61,57 +69,62 @@ const FACE_POSITIONS := {
 	JOY_BUTTON_A: "south", JOY_BUTTON_B: "east", JOY_BUTTON_X: "west", JOY_BUTTON_Y: "north",
 }
 
-# Per family: JoyButton -> [glyph label, sentence name, shape]. Sentence names
-# that are words are looked up with msgctxt "input" (see translate_name()).
+# Per family: JoyButton -> [glyph label, sentence name, shape]. Hardware
+# letters stay literal; words are message keys with msgctxt "input" (see
+# label_text() and translate_name()).
 const PAD_BUTTONS := {
 	&"xbox": {
 		JOY_BUTTON_A: ["A", "A", "face"], JOY_BUTTON_B: ["B", "B", "face"],
 		JOY_BUTTON_X: ["X", "X", "face"], JOY_BUTTON_Y: ["Y", "Y", "face"],
-		JOY_BUTTON_BACK: ["View", "View", "system"], JOY_BUTTON_GUIDE: ["Xbox", "Xbox", "system"],
+		JOY_BUTTON_BACK: ["input.view", "input.view", "system"],
+		JOY_BUTTON_GUIDE: ["input.xbox", "input.xbox", "system"],
 		# Drawn as the Menu icon (see SYSTEM_SYMBOLS).
-		JOY_BUTTON_START: ["", "Menu", "system"],
+		JOY_BUTTON_START: ["", "input.menu", "system"],
 		JOY_BUTTON_LEFT_STICK: ["LS", "LS", "stick"], JOY_BUTTON_RIGHT_STICK: ["RS", "RS", "stick"],
 		JOY_BUTTON_LEFT_SHOULDER: ["LB", "LB", "shoulder"], JOY_BUTTON_RIGHT_SHOULDER: ["RB", "RB", "shoulder"],
-		JOY_BUTTON_MISC1: ["Share", "Share", "system"],
+		JOY_BUTTON_MISC1: ["input.share", "input.share", "system"],
 	},
 	&"playstation": {
-		JOY_BUTTON_A: ["", "Cross", "face"], JOY_BUTTON_B: ["", "Circle", "face"],
-		JOY_BUTTON_X: ["", "Square", "face"], JOY_BUTTON_Y: ["", "Triangle", "face"],
-		JOY_BUTTON_BACK: ["Share", "Share", "system"], JOY_BUTTON_GUIDE: ["PS", "PS", "system"],
+		JOY_BUTTON_A: ["", "input.cross", "face"], JOY_BUTTON_B: ["", "input.circle", "face"],
+		JOY_BUTTON_X: ["", "input.square", "face"], JOY_BUTTON_Y: ["", "input.triangle", "face"],
+		JOY_BUTTON_BACK: ["input.share", "input.share", "system"], JOY_BUTTON_GUIDE: ["PS", "PS", "system"],
 		# Drawn as the Options icon (see SYSTEM_SYMBOLS).
-		JOY_BUTTON_START: ["", "Options", "system"],
+		JOY_BUTTON_START: ["", "input.options", "system"],
 		JOY_BUTTON_LEFT_STICK: ["L3", "L3", "stick"], JOY_BUTTON_RIGHT_STICK: ["R3", "R3", "stick"],
 		JOY_BUTTON_LEFT_SHOULDER: ["L1", "L1", "shoulder"], JOY_BUTTON_RIGHT_SHOULDER: ["R1", "R1", "shoulder"],
-		JOY_BUTTON_MISC1: ["Mic", "Mic", "system"], JOY_BUTTON_TOUCHPAD: ["Pad", "Touchpad", "system"],
+		JOY_BUTTON_MISC1: ["input.mic", "input.mic", "system"],
+		JOY_BUTTON_TOUCHPAD: ["input.touchpad_short", "input.touchpad", "system"],
 	},
 	&"nintendo": {
 		# Nintendo prints B at the bottom (south) and A on the right (east).
 		JOY_BUTTON_A: ["B", "B", "face"], JOY_BUTTON_B: ["A", "A", "face"],
 		JOY_BUTTON_X: ["Y", "Y", "face"], JOY_BUTTON_Y: ["X", "X", "face"],
-		JOY_BUTTON_BACK: ["-", "Minus", "system"], JOY_BUTTON_GUIDE: ["Home", "Home", "system"],
-		JOY_BUTTON_START: ["+", "Plus", "system"],
+		JOY_BUTTON_BACK: ["-", "input.minus", "system"], JOY_BUTTON_GUIDE: ["input.home", "input.home", "system"],
+		JOY_BUTTON_START: ["+", "input.plus", "system"],
 		JOY_BUTTON_LEFT_STICK: ["LS", "LS", "stick"], JOY_BUTTON_RIGHT_STICK: ["RS", "RS", "stick"],
 		JOY_BUTTON_LEFT_SHOULDER: ["L", "L", "shoulder"], JOY_BUTTON_RIGHT_SHOULDER: ["R", "R", "shoulder"],
-		JOY_BUTTON_MISC1: ["Capture", "Capture", "system"],
+		JOY_BUTTON_MISC1: ["input.capture", "input.capture", "system"],
 	},
 	&"steam": {
 		JOY_BUTTON_A: ["A", "A", "face"], JOY_BUTTON_B: ["B", "B", "face"],
 		JOY_BUTTON_X: ["X", "X", "face"], JOY_BUTTON_Y: ["Y", "Y", "face"],
-		JOY_BUTTON_BACK: ["View", "View", "system"], JOY_BUTTON_GUIDE: ["Steam", "Steam", "system"],
-		JOY_BUTTON_START: ["Menu", "Menu", "system"],
+		JOY_BUTTON_BACK: ["input.view", "input.view", "system"],
+		JOY_BUTTON_GUIDE: ["input.steam", "input.steam", "system"],
+		JOY_BUTTON_START: ["input.menu", "input.menu", "system"],
 		JOY_BUTTON_LEFT_STICK: ["L3", "L3", "stick"], JOY_BUTTON_RIGHT_STICK: ["R3", "R3", "stick"],
 		JOY_BUTTON_LEFT_SHOULDER: ["L1", "L1", "shoulder"], JOY_BUTTON_RIGHT_SHOULDER: ["R1", "R1", "shoulder"],
 		JOY_BUTTON_PADDLE1: ["R4", "R4", "shoulder"], JOY_BUTTON_PADDLE2: ["L4", "L4", "shoulder"],
 		JOY_BUTTON_PADDLE3: ["R5", "R5", "shoulder"], JOY_BUTTON_PADDLE4: ["L5", "L5", "shoulder"],
-		JOY_BUTTON_MISC1: ["...", "Quick Access", "system"],
+		JOY_BUTTON_MISC1: ["...", "input.quick_access", "system"],
 	},
 	&"generic": {
-		JOY_BUTTON_A: ["", "Bottom button", "face"], JOY_BUTTON_B: ["", "Right button", "face"],
-		JOY_BUTTON_X: ["", "Left button", "face"], JOY_BUTTON_Y: ["", "Top button", "face"],
-		JOY_BUTTON_BACK: ["Select", "Select", "system"], JOY_BUTTON_GUIDE: ["Home", "Home", "system"],
-		JOY_BUTTON_START: ["Start", "Start", "system"],
-		JOY_BUTTON_LEFT_STICK: ["L3", "Left stick press", "stick"], JOY_BUTTON_RIGHT_STICK: ["R3", "Right stick press", "stick"],
-		JOY_BUTTON_LEFT_SHOULDER: ["L1", "Left bumper", "shoulder"], JOY_BUTTON_RIGHT_SHOULDER: ["R1", "Right bumper", "shoulder"],
+		JOY_BUTTON_A: ["", "input.bottom_button", "face"], JOY_BUTTON_B: ["", "input.right_button", "face"],
+		JOY_BUTTON_X: ["", "input.left_button", "face"], JOY_BUTTON_Y: ["", "input.top_button", "face"],
+		JOY_BUTTON_BACK: ["input.select", "input.select", "system"],
+		JOY_BUTTON_GUIDE: ["input.home", "input.home", "system"],
+		JOY_BUTTON_START: ["input.start", "input.start", "system"],
+		JOY_BUTTON_LEFT_STICK: ["L3", "input.left_stick_press", "stick"], JOY_BUTTON_RIGHT_STICK: ["R3", "input.right_stick_press", "stick"],
+		JOY_BUTTON_LEFT_SHOULDER: ["L1", "input.left_bumper", "shoulder"], JOY_BUTTON_RIGHT_SHOULDER: ["R1", "input.right_bumper", "shoulder"],
 	},
 }
 
@@ -128,17 +141,17 @@ const SYSTEM_SYMBOLS := {
 }
 # Symbol -> descriptive accessible name (source message, msgctxt "input").
 const SYSTEM_DESCRIPTIONS := {
-	"xbox_menu": "Menu button",
-	"playstation_options": "Options button",
+	"xbox_menu": "input.menu_button",
+	"playstation_options": "input.options_button",
 }
 const DPAD := {
-	JOY_BUTTON_DPAD_UP: "D-pad Up", JOY_BUTTON_DPAD_DOWN: "D-pad Down",
-	JOY_BUTTON_DPAD_LEFT: "D-pad Left", JOY_BUTTON_DPAD_RIGHT: "D-pad Right",
+	JOY_BUTTON_DPAD_UP: "input.d_pad_up", JOY_BUTTON_DPAD_DOWN: "input.d_pad_down",
+	JOY_BUTTON_DPAD_LEFT: "input.d_pad_left", JOY_BUTTON_DPAD_RIGHT: "input.d_pad_right",
 }
 const MOUSE_NAMES := {
-	MOUSE_BUTTON_LEFT: ["LMB", "Left Mouse"], MOUSE_BUTTON_RIGHT: ["RMB", "Right Mouse"],
-	MOUSE_BUTTON_MIDDLE: ["MMB", "Middle Mouse"], MOUSE_BUTTON_XBUTTON1: ["M4", "Mouse Button 4"],
-	MOUSE_BUTTON_XBUTTON2: ["M5", "Mouse Button 5"],
+	MOUSE_BUTTON_LEFT: ["LMB", "input.left_mouse"], MOUSE_BUTTON_RIGHT: ["RMB", "input.right_mouse"],
+	MOUSE_BUTTON_MIDDLE: ["MMB", "input.middle_mouse"], MOUSE_BUTTON_XBUTTON1: ["M4", "input.mouse_button_4"],
+	MOUSE_BUTTON_XBUTTON2: ["M5", "input.mouse_button_5"],
 }
 
 
@@ -182,9 +195,10 @@ static func pad_button_prompt(family: StringName, button: int) -> Dictionary:
 			String(FACE_POSITIONS.get(button, "")))
 		prompt["description"] = String(SYSTEM_DESCRIPTIONS.get(symbol, ""))
 		return prompt
-	# Paddles/misc buttons without a family name.
-	var fallback := "Button %d" % button
-	return _prompt("pad", family, "system", "B%d" % button, fallback, "", "")
+	# Paddles/misc buttons without a family name: "B12" on the glyph, the
+	# numbered name ("Button 12") rendered from its key in every language.
+	return _numbered(_prompt("pad", family, "system", "B%d" % button, "input.button_number", "", ""),
+		{"number": button})
 
 
 static func pad_axis_prompt(family: StringName, axis: int, axis_sign: int) -> Dictionary:
@@ -195,28 +209,37 @@ static func pad_axis_prompt(family: StringName, axis: int, axis_sign: int) -> Di
 		JOY_AXIS_TRIGGER_RIGHT:
 			return _prompt("pad", family, "trigger", String(triggers[1]), String(triggers[1]), "", "")
 		JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y:
-			return _prompt("pad", family, "stick", "L", "Left Stick", "", _axis_direction(axis, axis_sign))
+			return _prompt("pad", family, "stick", "L", "input.left_stick", "", _axis_direction(axis, axis_sign))
 		JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y:
-			return _prompt("pad", family, "stick", "R", "Right Stick", "", _axis_direction(axis, axis_sign))
-	return _prompt("pad", family, "system", "Axis %d" % axis, "Axis %d" % axis, "", "")
+			return _prompt("pad", family, "stick", "R", "input.right_stick", "", _axis_direction(axis, axis_sign))
+	return _numbered(_prompt("pad", family, "system", "input.axis_number", "input.axis_number", "", ""),
+		{"number": axis})
 
 
 static func stick_prompt(family: StringName, right: bool) -> Dictionary:
-	return _prompt("pad", family, "stick", "R" if right else "L", "Right Stick" if right else "Left Stick", "", "")
+	return _prompt("pad", family, "stick", "R" if right else "L", "input.right_stick" if right else "input.left_stick", "", "")
 
 
 static func dpad_prompt(family: StringName) -> Dictionary:
-	return _prompt("pad", family, "dpad", "", "D-pad", "", "")
+	return _prompt("pad", family, "dpad", "", "input.d_pad", "", "")
 
 
 static func key_prompt(physical: int) -> Dictionary:
 	var label := key_label(physical)
+	if label.is_empty():
+		# No engine name at all: a numbered key name rendered in every language.
+		return _numbered(_prompt("keyboard", &"keyboard", "key", "input.key_code", "input.key_code", "", ""),
+			{"code": physical})
 	return _prompt("keyboard", &"keyboard", "key", label, label, "", "")
 
 
 static func mouse_prompt(button: int) -> Dictionary:
-	var entry: Array = MOUSE_NAMES.get(button, ["M%d" % button, "Mouse Button %d" % button])
-	return _prompt("mouse", &"keyboard", "mouse", String(entry[0]), String(entry[1]), "", "")
+	if MOUSE_NAMES.has(button):
+		var entry: Array = MOUSE_NAMES[button]
+		return _prompt("mouse", &"keyboard", "mouse", String(entry[0]), String(entry[1]), "", "")
+	# Unnamed extra buttons: "M7" on the glyph, a numbered name in sentences.
+	return _numbered(_prompt("mouse", &"keyboard", "mouse", "M%d" % button, "input.mouse_button_number", "", ""),
+		{"number": button})
 
 
 static func composite_prompt(label: String, spoken: String, device: String, shape: String,
@@ -226,7 +249,7 @@ static func composite_prompt(label: String, spoken: String, device: String, shap
 
 
 static func unbound_prompt() -> Dictionary:
-	return _prompt("keyboard", &"keyboard", "unbound", "?", "Unbound", "", "")
+	return _prompt("keyboard", &"keyboard", "unbound", "?", "input.unbound", "", "")
 
 
 static func logical_key_prompt(keycode: int) -> Dictionary:
@@ -234,7 +257,9 @@ static func logical_key_prompt(keycode: int) -> Dictionary:
 	# layout-remapped (it already is the layout's key).
 	var text := OS.get_keycode_string(keycode as Key)
 	if text.is_empty():
-		text = "Key %d" % keycode
+		# No engine name: a numbered key name rendered in every language.
+		return _numbered(_prompt("keyboard", &"keyboard", "key", "input.key_code", "input.key_code", "", ""),
+			{"code": keycode})
 	return _prompt("keyboard", &"keyboard", "key", text, text, "", "")
 
 
@@ -250,13 +275,28 @@ static func key_label(physical: int) -> String:
 
 static func translate_name(prompt: Dictionary) -> String:
 	# Sentence name in the current language (msgctxt "input"). Brand letters
-	# simply have no catalog entry and therefore stay unchanged.
-	return LocText.translate(String(prompt.get("name", "")), LocText.INPUT_CONTEXT)
+	# simply have no catalog entry and therefore stay unchanged. Rendered on
+	# every call: nothing is cached across a language change.
+	return _render_input_text(String(prompt.get("name", "")), prompt.get("params", {}))
+
+
+static func label_text(prompt: Dictionary) -> String:
+	# Text printed ON the glyph in the current language (PromptGlyph, bracket
+	# text, the composite WASD label). Word labels are "input" message keys,
+	# keyboard/mouse labels are engine key names with legacy "input" aliases,
+	# hardware letters ("A", "RT", "L2", "PS") stay exactly as printed.
+	var label := String(prompt.get("label", ""))
+	var params: Dictionary = prompt.get("params", {})
+	var shape := String(prompt.get("shape", ""))
+	if params.is_empty() and not (shape in ["key", "mouse", "unbound"]) \
+			and not LocText.is_key(label, LocText.INPUT_CONTEXT):
+		return label
+	return _render_input_text(label, params)
 
 
 static func accessible_name(prompt: Dictionary) -> String:
 	# Tooltip / accessibility text: the descriptive name when the prompt has
-	# one ("Menu button"), otherwise the sentence name ("Cross", "RT").
+	# one ("input.menu_button"), otherwise the sentence name ("Cross", "RT").
 	var description := String(prompt.get("description", ""))
 	if not description.is_empty():
 		return LocText.translate(description, LocText.INPUT_CONTEXT)
@@ -266,15 +306,28 @@ static func accessible_name(prompt: Dictionary) -> String:
 static func bracket_text(prompt: Dictionary) -> String:
 	# "[A]", "[Cross]", "[LMB]" for plain-text sentences such as toasts.
 	# Symbol-only glyphs (PlayStation faces, generic faces, D-pad arrows) use
-	# their translated NAME; keyboard/mouse words ("Space") are translated too.
+	# their translated NAME; printed words ("Space", "View") are translated too.
 	# Hardware letters such as "A", "RT" or "L2" stay exactly as printed.
 	var label := String(prompt.get("label", ""))
-	var shape := String(prompt.get("shape", ""))
 	if label.is_empty() or not String(prompt.get("symbol", "")).is_empty():
 		label = translate_name(prompt)
-	elif shape in ["key", "mouse", "unbound"]:
-		label = LocText.translate(label, LocText.INPUT_CONTEXT)
+	else:
+		label = label_text(prompt)
 	return "[" + label + "]"
+
+
+static func _render_input_text(text: String, params: Dictionary) -> String:
+	# Plain translation keeps engine key names with braces verbatim; only a
+	# numbered fallback (with params) fills placeholders.
+	if params.is_empty():
+		return LocText.translate(text, LocText.INPUT_CONTEXT)
+	return LocText.tr_format(text, params, LocText.INPUT_CONTEXT)
+
+
+static func _numbered(prompt: Dictionary, params: Dictionary) -> Dictionary:
+	# Attaches the placeholder values of a numbered fallback label/name.
+	prompt["params"] = params
+	return prompt
 
 
 static func _prompt(device: String, family: StringName, shape: String, label: String,

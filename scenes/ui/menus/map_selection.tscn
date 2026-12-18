@@ -71,14 +71,14 @@ theme_override_constants/separation = 12
 layout_mode = 2
 theme_override_font_sizes/font_size = 34
 theme_override_colors/font_color = Color(1, 0.83, 0.49, 1)
-text = "CHOOSE YOUR WORLD"
+text = "world_select.choose_your_world"
 horizontal_alignment = 1
 autowrap_mode = 3
 
 [node name="Instructions" type="Label" parent="MarginContainer/VBoxContainer"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
-text = "Choose the world your run begins in."
+text = "world_select.choose_world_your_run_begins"
 horizontal_alignment = 1
 autowrap_mode = 3
 
@@ -164,10 +164,10 @@ alignment = 1
 custom_minimum_size = Vector2(140, 48)
 layout_mode = 2
 theme_override_font_sizes/font_size = 22
-text = "Back"
+text = "prompt.back"
 
 [node name="ConfirmButton" type="Button" parent="MarginContainer/VBoxContainer/Actions"]
 custom_minimum_size = Vector2(140, 48)
 layout_mode = 2
 theme_override_font_sizes/font_size = 22
-text = "Confirm"
+text = "prompt.confirm"

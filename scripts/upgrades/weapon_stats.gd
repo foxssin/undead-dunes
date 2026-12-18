@@ -145,45 +145,45 @@ const HARVEST_MIN_TARGETS := 3          # distinct direct targets of one swing
 # "m" world units, "pct" percent, "x" multiplier, "ups" units per second,
 # "swing" every N swings. A value of 0 in OFF_WHEN_ZERO prints "off".
 const DISPLAY := [
-	["insight_rank", "Insight stage", "i"],
-	["interval", "Attack interval", "s"],
-	["damage", "Damage per hit", "f2"],
-	["projectile_count", "Projectiles", "i"],
-	["spread_degrees", "Spread", "deg"],
-	["projectile_speed", "Bullet speed", "ups"],
-	["projectile_range", "Range", "m"],
-	["crit_chance", "Critical chance", "pct"],
-	["pierce", "Extra targets pierced", "i"],
-	["pierce_damage_keep", "Damage kept per pierce", "pct"],
-	["ricochet", "Ricochets", "i"],
-	["execute_threshold", "Execute below health", "pct"],
-	["execute_damage_mult", "Execute damage", "x"],
-	["knockback", "Knockback", "f1"],
-	["double_blast_chance", "Double Blast chance", "pct"],
-	["melee_reach", "Reach", "m"],
-	["arc_degrees", "Arc", "deg"],
-	["bleed_stacks", "Bleed stacks", "i"],
-	["bleed_fraction", "Bleed per stack", "pct_hit"],
-	["whirlwind_every", "Whirlwind", "swing"],
-	["bleed_spread_targets", "Bleed spread targets", "i"],
-	["dash_distance", "Dash distance", "m"],
-	["dash_cooldown", "Dash cooldown", "s"],
-	["hot_barrel_every", "Hot Barrel", "shot"],
-	["hot_damage_mult", "Hot salvo damage", "x"],
-	["hot_projectile_speed", "Hot salvo speed", "ups"],
-	["impact_damage", "Impact damage", "f2"],
-	["soul_harvest_every", "Soul Harvest", "kill"],
-	["soul_speed_mult", "Harvest walk speed", "x"],
-	["soul_seconds", "Harvest duration", "s"],
-	["steady_hand_bonus", "Steady Hand bonus", "pct"],
-	["powder_mark_fraction", "Powder Mark blast", "pct"],
-	["powder_mark_radius", "Powder Mark radius", "m"],
-	["backpedal_speed_bonus", "Backpedal walk speed", "pct"],
-	["shrapnel_count", "Shrapnel per shot", "i"],
-	["shrapnel_fraction", "Shrapnel damage", "pct"],
-	["blood_path_seconds", "Blood Path bleed extension", "s"],
-	["blood_path_fraction", "Blood Path trail damage", "pct"],
-	["harvest_swing_bonus", "Harvest Swing bonus", "pct"],
+	["insight_rank", "upgrade_menu.insight_stage", "i"],
+	["interval", "upgrade_menu.attack_interval", "s"],
+	["damage", "upgrade_menu.damage_per_hit", "f2"],
+	["projectile_count", "upgrade_menu.projectiles", "i"],
+	["spread_degrees", "upgrade_menu.spread", "deg"],
+	["projectile_speed", "upgrade_menu.bullet_speed", "ups"],
+	["projectile_range", "upgrade_menu.range", "m"],
+	["crit_chance", "upgrade_menu.critical_chance", "pct"],
+	["pierce", "upgrade_menu.extra_targets_pierced", "i"],
+	["pierce_damage_keep", "upgrade_menu.damage_kept_per_pierce", "pct"],
+	["ricochet", "upgrade_menu.ricochets", "i"],
+	["execute_threshold", "upgrade_menu.execute_below_health", "pct"],
+	["execute_damage_mult", "upgrade_menu.execute_damage", "x"],
+	["knockback", "upgrade_menu.knockback", "f1"],
+	["double_blast_chance", "upgrade_menu.double_blast_chance", "pct"],
+	["melee_reach", "upgrade_menu.reach", "m"],
+	["arc_degrees", "upgrade_menu.arc", "deg"],
+	["bleed_stacks", "upgrade_menu.bleed_stacks", "i"],
+	["bleed_fraction", "upgrade_menu.bleed_per_stack", "pct_hit"],
+	["whirlwind_every", "upgrade_menu.whirlwind", "swing"],
+	["bleed_spread_targets", "upgrade_menu.bleed_spread_targets", "i"],
+	["dash_distance", "upgrade_menu.dash_distance", "m"],
+	["dash_cooldown", "upgrade_menu.dash_cooldown", "s"],
+	["hot_barrel_every", "upgrade_menu.hot_barrel", "shot"],
+	["hot_damage_mult", "upgrade_menu.hot_salvo_damage", "x"],
+	["hot_projectile_speed", "upgrade_menu.hot_salvo_speed", "ups"],
+	["impact_damage", "upgrade_menu.impact_damage", "f2"],
+	["soul_harvest_every", "upgrade_menu.soul_harvest", "kill"],
+	["soul_speed_mult", "upgrade_menu.harvest_walk_speed", "x"],
+	["soul_seconds", "upgrade_menu.harvest_duration", "s"],
+	["steady_hand_bonus", "skill.steady_hand_bonus", "pct"],
+	["powder_mark_fraction", "skill.powder_mark_blast", "pct"],
+	["powder_mark_radius", "skill.powder_mark_radius", "m"],
+	["backpedal_speed_bonus", "skill.backpedal_walk_speed", "pct"],
+	["shrapnel_count", "skill.shrapnel_per_shot", "i"],
+	["shrapnel_fraction", "skill.shrapnel_damage", "pct"],
+	["blood_path_seconds", "skill.blood_path_bleed_extension", "s"],
+	["blood_path_fraction", "skill.blood_path_trail_damage", "pct"],
+	["harvest_swing_bonus", "skill.harvest_swing_bonus", "pct"],
 ]
 const OFF_WHEN_ZERO := ["crit_chance", "pierce", "ricochet", "execute_threshold", "knockback",
 	"double_blast_chance", "bleed_stacks", "bleed_fraction", "whirlwind_every", "dash_distance", "dash_cooldown",
@@ -563,7 +563,7 @@ func describe_changes(after: WeaponStats) -> PackedStringArray:
 		var after_value := after.get_field_value(field)
 		if is_equal_approx(before_value, after_value):
 			continue
-		lines.append(LocText.tr_format("{stat}: {before} -> {after}", {
+		lines.append(LocText.tr_format("upgrade_menu.stat_before_after", {
 			"stat": LocText.msg(String(entry[1])),
 			"before": format_value(field, String(entry[2]), before_value),
 			"after": format_value(field, String(entry[2]), after_value)}))
@@ -582,10 +582,10 @@ static func format_value(field: String, kind: String, value: float) -> String:
 	# Unit patterns are source messages so languages can reorder or respace
 	# them ("{value} m", "{value}%"); the number itself is preformatted.
 	if is_zero_approx(value) and OFF_WHEN_ZERO.has(field):
-		return LocText.translate("off")
+		return LocText.translate("upgrade_menu.off")
 	match kind:
 		"s":
-			return LocText.tr_format("{value}s", {"value": "%.2f" % value})
+			return LocText.tr_format("upgrade_menu.value_s", {"value": "%.2f" % value})
 		"f1":
 			return "%.1f" % value
 		"f2":
@@ -593,21 +593,21 @@ static func format_value(field: String, kind: String, value: float) -> String:
 		"i":
 			return "%d" % roundi(value)
 		"deg":
-			return LocText.tr_format("{value} deg", {"value": roundi(value)})
+			return LocText.tr_format("upgrade_menu.value_deg", {"value": roundi(value)})
 		"m":
-			return LocText.tr_format("{value} m", {"value": "%.1f" % value})
+			return LocText.tr_format("upgrade_menu.value_m", {"value": "%.1f" % value})
 		"ups":
-			return LocText.tr_format("{value}/s", {"value": "%.0f" % value})
+			return LocText.tr_format("upgrade_menu.value_s_2", {"value": "%.0f" % value})
 		"pct":
-			return LocText.tr_format("{value}%", {"value": roundi(value * 100.0)})
+			return LocText.tr_format("options.value_percent", {"value": roundi(value * 100.0)})
 		"pct_hit":
-			return LocText.tr_format("{value}% of hit", {"value": roundi(value * 100.0)})
+			return LocText.tr_format("upgrade_menu.value_percent_of_hit", {"value": roundi(value * 100.0)})
 		"x":
-			return LocText.tr_format("x{value}", {"value": "%.2f" % value})
+			return LocText.tr_format("upgrade_menu.x_value", {"value": "%.2f" % value})
 		"swing":
-			return LocText.tr_format("every {count} swings", {"count": roundi(value)})
+			return LocText.tr_format("upgrade_menu.every_count_swings", {"count": roundi(value)})
 		"shot":
-			return LocText.tr_format("every {count} shots", {"count": roundi(value)})
+			return LocText.tr_format("upgrade_menu.every_count_shots", {"count": roundi(value)})
 		"kill":
-			return LocText.tr_format("every {count} kills", {"count": roundi(value)})
+			return LocText.tr_format("upgrade_menu.every_count_kills", {"count": roundi(value)})
 	return "%.2f" % value

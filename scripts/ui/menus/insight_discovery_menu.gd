@@ -20,8 +20,10 @@ func _build() -> void:
 
 func present_discovery(model: InsightDiscoveryModel, state: RunState,
 		area: StringName, point: Vector3, permission: String = "") -> void:
-	heading_source = String(model.pending.get("title", "ECHO"))
-	info_source = [model.pending.get("text", ""), LocText.mark("The run is paused.")]
+	# The pending discovery always carries its definition's name key; a
+	# missing one shows no heading rather than untranslated text.
+	heading_source = String(model.pending.get("title", ""))
+	info_source = [model.pending.get("text", ""), LocText.mark("insight.run_is_paused")]
 	present(model.options(state, area, point, permission), model.token)
 
 
@@ -32,9 +34,9 @@ func _render_static() -> void:
 
 
 func _prompt_entries() -> Array:
-	return [[GameInput.PROMPT_NAVIGATE, LocText.mark("Choose")],
-		[GameInput.PROMPT_CONFIRM, LocText.mark("Confirm")],
-		[GameInput.PROMPT_BACK, LocText.mark("Leave")]]
+	return [[GameInput.PROMPT_NAVIGATE, LocText.mark("prompt.choose")],
+		[GameInput.PROMPT_CONFIRM, LocText.mark("prompt.confirm")],
+		[GameInput.PROMPT_BACK, LocText.mark("prompt.leave")]]
 
 
 func _input(event: InputEvent) -> void:

@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1_upgrade")
 id = &"split_shot"
-display_name = "SPLIT SHOT"
-description = "Adds a symmetric pair of bullets. Damage is shared across the volley."
+display_name = "upgrade.split_shot"
+description = "upgrade.adds_symmetric_pair_of_bullets"
 category = 0
 character_tags = PackedStringArray("gunslinger")
 max_rank = 3

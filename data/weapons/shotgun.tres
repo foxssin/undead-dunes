@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1_weapon")
-display_name = "Shotgun"
+display_name = "character.shotgun"
 attack_style = 0
 base_interval = 0.85
 minimum_interval = 0.45

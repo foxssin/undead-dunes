@@ -5,9 +5,10 @@
 [resource]
 script = ExtResource("1_blessing")
 id = &"kept_lantern"
-display_name = "Kept Lantern"
+display_name = "combat.kept_lantern"
+title_name = "combat.kept_lantern_caps"
 kind = 6
 bonus = 0.0
 duration_seconds = 45.0
 immunity_seconds = 1.0
-flavor = "Someone kept a light burning for whoever came next."
+flavor = "combat.someone_kept_light_burning_for"

@@ -7,8 +7,8 @@
 [resource]
 script = ExtResource("1_achievement")
 id = &"abomination_slain"
-display_name = "Abomination Slayer"
-description = "Slay a Desert Dunes boss, the Dune Abomination or the Gravebound Pursuer, in any mode. The kill counts immediately."
+display_name = "progress.abomination_slayer"
+description = "progress.slay_desert_dunes_boss_dune"
 metric = &"dune_bosses_defeated"
 goal = 1
 platform_api_name = "ACH_ABOMINATION_SLAYER"

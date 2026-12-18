@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1_upgrade")
 id = &"fast_pump"
-display_name = "FAST PUMP"
-description = "Shorter pump cycle; the pump sound stays in time."
+display_name = "upgrade.fast_pump"
+description = "upgrade.shorter_pump_cycle_pump_sound"
 category = 0
 character_tags = PackedStringArray("scattergunner")
 max_rank = 5

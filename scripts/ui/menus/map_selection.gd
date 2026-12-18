@@ -148,8 +148,8 @@ func _ready() -> void:
 	back_button.pressed.connect(_on_back_pressed)
 	prompt_bar = PromptBar.new()
 	prompt_bar.name = "PromptBar"
-	prompt_bar.set_entries([[GameInput.PROMPT_NAVIGATE, LocText.mark("Choose")],
-		[GameInput.PROMPT_CONFIRM, LocText.mark("Select")], [GameInput.PROMPT_BACK, LocText.mark("Back")]])
+	prompt_bar.set_entries([[GameInput.PROMPT_NAVIGATE, LocText.mark("prompt.choose")],
+		[GameInput.PROMPT_CONFIRM, LocText.mark("prompt.select")], [GameInput.PROMPT_BACK, LocText.mark("prompt.back")]])
 	actions.add_sibling(prompt_bar)
 	get_viewport().size_changed.connect(_update_columns)
 	GameLocale.locale_changed.connect(_on_locale_changed)
@@ -377,14 +377,14 @@ func _render_all() -> void:
 func mode_source() -> String:
 	# English source name of the run mode the Title applied.
 	if RunSession.selected_mode == RunSession.Mode.SURVIVAL:
-		return LocText.mark("Survive 5 Min")
+		return LocText.mark("title.survive_5_min")
 	if RunSession.selected_mode == RunSession.Mode.SURVIVAL_15:
-		return LocText.mark("Survive 15 Min")
-	return LocText.mark("Endless")
+		return LocText.mark("pursuer.survive_15_min")
+	return LocText.mark("title.endless")
 
 
 func _render_mode() -> void:
-	mode_label.text = LocText.tr_format("Mode: {mode}", {"mode": LocText.translate(mode_source())})
+	mode_label.text = LocText.tr_format("world_select.mode_mode", {"mode": LocText.translate(mode_source())})
 
 
 func detail_lines() -> PackedStringArray:
@@ -413,7 +413,7 @@ func notice_text() -> String:
 		NOTICE_REFUSED:
 			return LocText.translate(RunEntryPolicy.message_for(_notice_reason))
 		NOTICE_SCENE_FAILED:
-			return LocText.translate(LocText.mark("The world selection could not continue. Please try again."))
+			return LocText.translate(LocText.mark("world_select.world_selection_could_not_continue"))
 	var source := Model.notice_source(_notice_kind)
 	return LocText.translate(source) if not source.is_empty() else ""
 

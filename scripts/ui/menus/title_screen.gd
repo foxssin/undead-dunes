@@ -94,18 +94,18 @@ func _ready() -> void:
 	# Item texts are English SOURCE messages; Godot translates
 	# them at display, so get_item_text() keeps returning the stable source.
 	mode_selector.clear()
-	mode_selector.add_item(LocText.mark("Endless"), RunSession.Mode.ENDLESS)
+	mode_selector.add_item(LocText.mark("title.endless"), RunSession.Mode.ENDLESS)
 	# Timed Survival (RunModePolicy): its own authored timeline (Runner ring,
 	# optional Cursed Obelisk, Vulture wave) and the world's regular boss as the
 	# finale at 5:00 (the Dune Abomination, the Necropolis Gravekeeper); only
 	# the genuine finale kill wins (never the timer alone). No Endless optional
 	# events; director pacing clock at 2x.
-	mode_selector.add_item(LocText.mark("Survive 5 Min"), RunSession.Mode.SURVIVAL)
+	mode_selector.add_item(LocText.mark("title.survive_5_min"), RunSession.Mode.SURVIVAL)
 	# Survive 15 Min (APPENDED mode id 2; RunModePolicy SURVIVAL_15): its own
 	# list timeline, two midbosses of the world's regular boss and the
 	# Gravebound Pursuer finale at 15:00 (the regular boss on a world without
 	# the hunter: the Gravekeeper); only the genuine finale kill wins.
-	mode_selector.add_item(LocText.mark("Survive 15 Min"), RunSession.Mode.SURVIVAL_15)
+	mode_selector.add_item(LocText.mark("pursuer.survive_15_min"), RunSession.Mode.SURVIVAL_15)
 	# Keep the mode labels short and leave their hover tooltips empty.
 	# The Survival rules still belong to the arena; this is presentation only.
 	mode_selector.select(mode_selector.get_item_index(RunSession.selected_mode))
@@ -131,8 +131,8 @@ func _ready() -> void:
 	_connect_focus_indicators()
 	_link_focus()
 	prompt_bar = PromptBar.new()
-	prompt_bar.set_entries([[GameInput.PROMPT_NAVIGATE, LocText.mark("Navigate")],
-		[GameInput.PROMPT_CONFIRM, LocText.mark("Select")]])
+	prompt_bar.set_entries([[GameInput.PROMPT_NAVIGATE, LocText.mark("prompt.navigate")],
+		[GameInput.PROMPT_CONFIRM, LocText.mark("prompt.select")]])
 	navigation_hint.add_sibling(prompt_bar)
 	navigation_hint.hide()
 	_show_entry_refusal()

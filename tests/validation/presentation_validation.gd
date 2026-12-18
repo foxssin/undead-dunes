@@ -48,14 +48,20 @@ const SCENE_PLACEHOLDERS := ["0%", "Selected: Gunslinger / Pistol",
 	"Cures: 0 / 2", "INFECTED: 30.0s", "Sand Step [Space]: READY",
 	"Arrow keys to navigate  |  Enter to select", "UPGRADE",
 	"Level 2 reached!\nChoose one upgrade. The run is paused."]
-# Untranslated startup signet: the signet is deliberately UNTRANSLATED branding. Its scene
-# root sets Node.AUTO_TRANSLATE_MODE_DISABLED (tests/regression/startup_intro.gd
-# asserts that mode and both texts), so "COIL PROJECT" / "TEAM 10" are never
-# looked up in a catalog and need no msgid. They are NOT scene placeholders:
-# only these two literals, only in this scene, and only while the real scene
-# keeps the signet translation-disabled are exempt (see _is_untranslated_signet).
+# Untranslated startup signet: the signet is fixed English branding that never follows the
+# locale. Its scene stores genuine message keys (no literal, no coverage
+# exemption: both raw TSCN tokens pass the normal catalog check), keeps
+# Node.AUTO_TRANSLATE_MODE_DISABLED, and its root resolves each key to the
+# en.po msgstr at NOTIFICATION_SCENE_INSTANTIATED (tests/regression/startup_intro.gd
+# asserts that mode and both instantiated texts). The English below is pinned
+# here independently of the catalog; _is_fixed_signet verifies the narrow
+# contract on a real instance.
 const SIGNET_SCENE := "res://scenes/ui/menus/startup_intro.tscn"
-const SIGNET_TEXTS := {"COIL PROJECT": "Center/Signet/ProjectName", "TEAM 10": "Center/Signet/TeamName"}
+# Raw TSCN key -> [authorized label path, independently pinned English msgstr].
+const SIGNET_KEYS := {
+	"title.coil_project": ["Center/Signet/ProjectName", "COIL PROJECT"],
+	"title.team_10": ["Center/Signet/TeamName", "TEAM 10"],
+}
 # Player-facing messages removed with the simplified Controls menu. They must
 # not linger in any catalog (or in code) once unreferenced.
 const OBSOLETE_MESSAGES := ["Movement deadzone", "Aim deadzone", "Aim smoothing", "Instant", "Off",
@@ -71,6 +77,7 @@ var gp: Node
 var session: Node
 var catalog: Dictionary = {}
 var catalog_entries: Array = []
+var neutral_id_pattern := RegEx.create_from_string("^[a-z0-9_]+(\\.[a-z0-9_]+)+$")
 var original_accumulated_input := true
 
 
@@ -240,12 +247,18 @@ func _finish() -> void:
 func _load_catalog() -> void:
 	catalog.clear()
 	catalog_entries.clear()
-	var file := FileAccess.open("res://localization/en.po", FileAccess.READ)
-	check(file != null, "en.po readable")
-	if file == null:
-		return
+	check(FileAccess.file_exists("res://localization/en.po"), "en.po readable")
+	catalog_entries.append_array(_read_po("res://localization/en.po"))
+
+
+func _read_po(path: String) -> Array:
 	# Minimal PO reader: an entry is complete once its msgstr was read; the
-	# next msgctxt/msgid starts a new one. Continuation lines append.
+	# next msgctxt/msgid starts a new one. Continuation lines append. Returns
+	# {"ctx", "id", "str"} entries; the header (empty msgid) is skipped.
+	var entries: Array = []
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		return entries
 	var entry := {}
 	var field := ""
 	var lines := file.get_as_text().split("\n")
@@ -255,7 +268,7 @@ func _load_catalog() -> void:
 			continue
 		if line.begins_with("msgctxt ") or line.begins_with("msgid "):
 			if entry.has("str"):
-				_store_entry(String(entry.get("ctx", "")), String(entry.get("id", "")), String(entry["str"]))
+				_store_entry(entries, String(entry.get("ctx", "")), String(entry.get("id", "")), String(entry["str"]))
 				entry = {}
 			field = "ctx" if line.begins_with("msgctxt ") else "id"
 			entry[field] = _po_string(line.substr(line.find(" ") + 1))
@@ -265,7 +278,8 @@ func _load_catalog() -> void:
 		elif line.begins_with("\"") and not field.is_empty():
 			entry[field] = String(entry.get(field, "")) + _po_string(line)
 	if entry.has("str"):
-		_store_entry(String(entry.get("ctx", "")), String(entry.get("id", "")), String(entry["str"]))
+		_store_entry(entries, String(entry.get("ctx", "")), String(entry.get("id", "")), String(entry["str"]))
+	return entries
 
 
 func _po_string(token: String) -> String:
@@ -275,10 +289,15 @@ func _po_string(token: String) -> String:
 	return text.c_unescape()
 
 
-func _store_entry(context: String, msgid: String, msgstr: String) -> void:
+func _store_entry(entries: Array, context: String, msgid: String, msgstr: String) -> void:
 	if msgid.is_empty():
 		return
-	catalog_entries.append({"ctx": context, "id": msgid, "str": msgstr})
+	entries.append({"ctx": context, "id": msgid, "str": msgstr})
+
+
+func _is_neutral_id(msgid: String) -> bool:
+	# Stable language-neutral key: lowercase dotted segments ("title.endless").
+	return neutral_id_pattern.search(msgid) != null
 
 
 func _has(source: String, context: String = "") -> bool:
@@ -289,6 +308,7 @@ func _test_catalog_integrity() -> void:
 	var duplicates := 0
 	var placeholder_mismatch := 0
 	var empty := 0
+	var not_neutral := PackedStringArray()
 	for entry in catalog_entries:
 		var key: String = String(entry.ctx) + SEP + String(entry.id)
 		if catalog.has(key):
@@ -297,13 +317,51 @@ func _test_catalog_integrity() -> void:
 		catalog[key] = entry.str
 		if String(entry["str"]).is_empty():
 			empty += 1
-		if LocText.placeholders(String(entry.id)) != LocText.placeholders(String(entry["str"])):
+		if not _is_neutral_id(String(entry.id)):
+			not_neutral.append(String(entry.id))
+		# A neutral key carries no placeholders; the English msgstr is the
+		# authoritative placeholder set every translation must keep.
+		if not LocText.placeholders(String(entry.id)).is_empty():
 			placeholder_mismatch += 1
-			print("  placeholder mismatch: ", entry.id)
+			print("  placeholder in msgid: ", entry.id)
 	check(catalog_entries.size() > 300, "English catalog has the full source set (%d entries)" % catalog_entries.size())
 	check(duplicates == 0, "no duplicate msgid/msgctxt pairs")
 	check(empty == 0, "every English msgstr is filled")
-	check(placeholder_mismatch == 0, "every msgstr keeps exactly the msgid placeholders")
+	check(not_neutral.is_empty(), "every en.po msgid is a stable language-neutral key %s" % str(not_neutral))
+	# Every locale: the same msgctxt/msgid set as en.po, every msgstr filled,
+	# exactly the placeholders of the English msgstr.
+	for locale in ["de", "pl"]:
+		var path := "res://localization/%s.po" % locale
+		var entries := _read_po(path)
+		var seen := {}
+		var locale_duplicates := 0
+		var extra := PackedStringArray()
+		for entry in entries:
+			var key: String = String(entry.ctx) + SEP + String(entry.id)
+			if seen.has(key):
+				locale_duplicates += 1
+			seen[key] = String(entry["str"])
+			if not catalog.has(key):
+				extra.append(String(entry.id))
+		var absent := PackedStringArray()
+		var untranslated := PackedStringArray()
+		for entry in catalog_entries:
+			var key: String = String(entry.ctx) + SEP + String(entry.id)
+			if not seen.has(key):
+				absent.append(String(entry.id))
+				continue
+			var target := String(seen[key])
+			if target.is_empty():
+				untranslated.append(String(entry.id))
+			elif LocText.placeholders(target) != LocText.placeholders(String(entry["str"])):
+				placeholder_mismatch += 1
+				print("  placeholder mismatch (%s): %s" % [locale, entry.id])
+		check(entries.size() == catalog_entries.size() and locale_duplicates == 0,
+			"%s.po has exactly the en.po entries (%d / %d)" % [locale, entries.size(), catalog_entries.size()])
+		check(absent.is_empty() and extra.is_empty(),
+			"%s.po matches every en.po key and context (missing %s, extra %s)" % [locale, str(absent), str(extra)])
+		check(untranslated.is_empty(), "every %s msgstr is filled %s" % [locale, str(untranslated)])
+	check(placeholder_mismatch == 0, "every msgstr keeps exactly the placeholders of the English msgstr")
 	var loaded: Resource = load("res://localization/en.po")
 	check(loaded is Translation and (loaded as Translation).locale.begins_with("en"), "en.po loads directly as an English Translation")
 	var registered: PackedStringArray = ProjectSettings.get_setting("internationalization/locale/translations", PackedStringArray())
@@ -325,7 +383,8 @@ func _test_catalog_coverage() -> void:
 			scanned += 1
 			if literal.is_empty():
 				continue
-			if OBSOLETE_MESSAGES.has(literal):
+			# Obsolete wording either as a literal or behind a key's English text.
+			if OBSOLETE_MESSAGES.has(literal) or OBSOLETE_MESSAGES.has(String(catalog.get(SEP + literal, ""))):
 				obsolete_in_code.append("%s: %s" % [path.get_file(), literal])
 			if not _has(literal):
 				missing.append("%s: %s" % [path.get_file(), literal])
@@ -344,9 +403,13 @@ func _test_catalog_coverage() -> void:
 			if not value.is_empty() and not _has(value):
 				missing.append("%s.%s: %s" % [path.get_file(), property, value])
 		if resource is BlessingDefinition:
-			var upper := (resource as BlessingDefinition).display_name.to_upper()
-			if not _has(upper):
-				missing.append("blessing title: " + upper)
+			# The uppercase card title is its own key (title_name); its English
+			# text is the uppercase English name.
+			var blessing := resource as BlessingDefinition
+			var expected_title := String(catalog.get(SEP + blessing.display_name, "")).to_upper()
+			if blessing.title_name.is_empty() or not _has(blessing.title_name) or expected_title.is_empty() \
+					or String(catalog.get(SEP + blessing.title_name, "")) != expected_title:
+				missing.append("blessing title: %s (%s)" % [blessing.title_name, expected_title])
 		if "patterns" in resource:
 			for pattern in resource.get("patterns"):
 				if pattern != null and not _has(String(pattern.display_name)):
@@ -382,17 +445,22 @@ func _test_catalog_coverage() -> void:
 	for value in PromptCatalog.MOUSE_NAMES.values():
 		if not _has(String(value[1]), "input"):
 			missing.append("input name: " + String(value[1]))
-	for word in ["Left Stick", "Right Stick", "D-pad", "Mouse", "Arrows", "Unbound", "Cross"]:
-		if not _has(word, "input"):
-			missing.append("input name: " + word)
+	# Fixed input words: stable "input" keys with their independent English text.
+	var input_words := {"input.left_stick": "Left Stick", "input.right_stick": "Right Stick", "input.d_pad": "D-pad",
+		"input.mouse": "Mouse", "input.arrows": "Arrows", "input.unbound": "Unbound", "input.cross": "Cross"}
+	for word: String in input_words:
+		if not _has(word, "input") or String(catalog.get("input" + SEP + word, "")) != String(input_words[word]):
+			missing.append("input name: %s (%s)" % [word, input_words[word]])
 	# 4. Static scene texts.
-	# Untranslated startup signet: the REAL startup intro, instantiated outside the tree (no _ready,
-	# freed below), decides the narrow untranslated-signet exemption.
+	# Untranslated startup signet: the REAL startup intro, instantiated outside the tree (its root
+	# already resolved the keys at NOTIFICATION_SCENE_INSTANTIATED; no _ready;
+	# freed below), verifies the fixed-English signet contract.
 	var signet_packed := load(SIGNET_SCENE) as PackedScene
 	var signet_root: Node = signet_packed.instantiate() if signet_packed != null else null
-	check(signet_root != null, "the startup intro instantiates for the signet exemption")
+	check(signet_root != null, "the startup intro instantiates for the signet check")
 	_check_signet_predicate(signet_packed, signet_root)
-	var signet_exempt := PackedStringArray()
+	var signet_raw := PackedStringArray()
+	var signet_verified := PackedStringArray()
 	var scene_regex := RegEx.create_from_string('(?m)^text = "((?:[^"\\\\]|\\\\.)*)"')
 	for path in _files("res://scenes", ".tscn"):
 		if path.begins_with("res://scenes/debug/"):
@@ -401,14 +469,21 @@ func _test_catalog_coverage() -> void:
 			var raw := found.get_string(1).replace("\r", "")
 			if SCENE_PLACEHOLDERS.has(raw) or not RegEx.create_from_string("[A-Za-z]").search(raw):
 				continue
-			if _is_untranslated_signet(path, raw, signet_root):
-				signet_exempt.append(raw)
-				continue
+			# No exemption: signet tokens also pass the catalog check below.
+			if path == SIGNET_SCENE:
+				signet_raw.append(raw)
+				if _is_fixed_signet(path, raw, signet_root):
+					signet_verified.append(raw)
 			if not _has(raw.c_unescape()):
 				missing.append("%s: %s" % [path.get_file(), raw])
-	signet_exempt.sort()
-	check(signet_exempt == PackedStringArray(["COIL PROJECT", "TEAM 10"]),
-		"exactly the two translation-disabled signet literals are exempt, once each %s" % str(signet_exempt))
+	signet_raw.sort()
+	signet_verified.sort()
+	var signet_expected := PackedStringArray(SIGNET_KEYS.keys())
+	signet_expected.sort()
+	check(signet_raw == signet_expected,
+		"the signet scene stores exactly the two signet keys as raw text %s" % str(signet_raw))
+	check(signet_verified == signet_expected,
+		"both raw signet keys show their pinned English once each on the instantiated signet %s" % str(signet_verified))
 	if signet_root != null:
 		signet_root.free()
 	for item in missing:
@@ -421,26 +496,36 @@ func _test_catalog_coverage() -> void:
 		for message: String in OBSOLETE_MESSAGES:
 			if text.contains("msgid \"%s\"" % message.c_escape()):
 				lingering.append("%s: %s" % [path.get_file(), message])
+	# With neutral keys the English wording lives in the en.po msgstr only.
+	for entry in catalog_entries:
+		if OBSOLETE_MESSAGES.has(String(entry["str"])):
+			lingering.append("en.po: %s = %s" % [entry.id, entry["str"]])
 	check(lingering.is_empty(), "obsolete deadzone/smoothing/percentage messages removed from catalogs %s" % str(lingering))
 
 
-func _is_untranslated_signet(path: String, raw: String, scene_root: Node) -> bool:
-	# Untranslated-signet NARROW exemption from the scene catalog check. True ONLY when:
-	#   - the text comes from SIGNET_SCENE and is one of the two SIGNET_TEXTS,
-	#   - the given instance of that scene has a translation-DISABLED root,
-	#   - exactly ONE node in it carries this text, at the authorized label path,
+func _is_fixed_signet(path: String, raw: String, scene_root: Node) -> bool:
+	# Untranslated startup signet: NARROW fixed-English signet contract. True ONLY when:
+	#   - the raw TSCN token comes from SIGNET_SCENE and is one of the two SIGNET_KEYS,
+	#   - it is a genuine neutral key whose en.po msgstr equals the pinned English,
+	#   - the given INSTANTIATED scene has a translation-DISABLED root,
+	#   - exactly ONE node in it shows that English, at the authorized label path,
+	#     and no node still shows the unresolved key,
 	#   - that label and every ancestor below the root INHERIT (none re-enables).
-	# Everything else (other scenes, other texts, translatable branding) is
-	# checked against the catalog as before.
-	if path != SIGNET_SCENE or not SIGNET_TEXTS.has(raw) or scene_root == null:
+	# It grants no coverage exemption: the raw keys are catalog-checked anyway.
+	if path != SIGNET_SCENE or not SIGNET_KEYS.has(raw) or scene_root == null:
+		return false
+	var english := String(SIGNET_KEYS[raw][1])
+	if not _is_neutral_id(raw) or not _has(raw) or String(catalog.get(SEP + raw, "")) != english:
 		return false
 	if scene_root.auto_translate_mode != Node.AUTO_TRANSLATE_MODE_DISABLED:
 		return false
-	var text := raw.c_unescape()
 	var carriers: Array[Node] = []
-	_collect_text_nodes(scene_root, text, carriers)
-	var label := scene_root.get_node_or_null(NodePath(String(SIGNET_TEXTS[raw]))) as Label
-	if label == null or label.text != text or carriers.size() != 1 or carriers[0] != label:
+	_collect_text_nodes(scene_root, english, carriers)
+	var key_carriers: Array[Node] = []
+	_collect_text_nodes(scene_root, raw, key_carriers)
+	var label := scene_root.get_node_or_null(NodePath(String(SIGNET_KEYS[raw][0]))) as Label
+	if label == null or label.text != english or carriers.size() != 1 or carriers[0] != label \
+			or not key_carriers.is_empty():
 		return false
 	var node: Node = label
 	while node != scene_root:
@@ -458,32 +543,48 @@ func _collect_text_nodes(node: Node, text: String, into: Array[Node]) -> void:
 
 
 func _check_signet_predicate(packed: PackedScene, real_root: Node) -> void:
-	# Untranslated startup signet: positive and negative controls of the narrow signet exemption.
-	# Every probe is a fresh instance outside the tree, freed right after.
+	# Untranslated startup signet: positive and negative controls of the fixed-English signet
+	# contract. Every probe is a fresh instance outside the tree, freed right after.
+	for key: String in SIGNET_KEYS:
+		check(_is_neutral_id(key) and _has(key) and String(catalog.get(SEP + key, "")) == String(SIGNET_KEYS[key][1]),
+			"signet: %s is a genuine key with the pinned English msgstr" % key)
 	check(real_root != null and real_root.auto_translate_mode == Node.AUTO_TRANSLATE_MODE_DISABLED
-		and _is_untranslated_signet(SIGNET_SCENE, "COIL PROJECT", real_root)
-		and _is_untranslated_signet(SIGNET_SCENE, "TEAM 10", real_root),
-		"signet exemption: the real translation-disabled signet texts are accepted")
-	check(not _is_untranslated_signet("res://scenes/ui/menus/title_screen.tscn", "COIL PROJECT", real_root)
-		and not _is_untranslated_signet("res://scenes/ui/menus/startup_intro_copy.tscn", "TEAM 10", real_root),
-		"signet exemption: the same words in another scene are refused")
-	check(not _is_untranslated_signet(SIGNET_SCENE, "PLAY", real_root)
-		and not _is_untranslated_signet(SIGNET_SCENE, "Coil Project", real_root)
-		and not _is_untranslated_signet(SIGNET_SCENE, "TEAM 1", real_root)
-		and not _is_untranslated_signet(SIGNET_SCENE, "", real_root),
-		"signet exemption: unrelated or altered texts in the signet scene are refused")
-	check(not _is_untranslated_signet(SIGNET_SCENE, "COIL PROJECT", null),
-		"signet exemption: no verified scene instance, no exemption")
+		and _is_fixed_signet(SIGNET_SCENE, "title.coil_project", real_root)
+		and _is_fixed_signet(SIGNET_SCENE, "title.team_10", real_root),
+		"signet: the instantiated translation-disabled signet shows both pinned English lines")
+	check(not _is_fixed_signet("res://scenes/ui/menus/title_screen.tscn", "title.coil_project", real_root)
+		and not _is_fixed_signet("res://scenes/ui/menus/startup_intro_copy.tscn", "title.team_10", real_root),
+		"signet: the same keys in another scene are refused")
+	check(not _is_fixed_signet(SIGNET_SCENE, "PLAY", real_root)
+		and not _is_fixed_signet(SIGNET_SCENE, "COIL PROJECT", real_root)
+		and not _is_fixed_signet(SIGNET_SCENE, "TEAM 10", real_root)
+		and not _is_fixed_signet(SIGNET_SCENE, "title.coil_project_team_10", real_root)
+		and not _is_fixed_signet(SIGNET_SCENE, "title.team_1", real_root)
+		and not _is_fixed_signet(SIGNET_SCENE, "", real_root),
+		"signet: literals, unrelated or altered tokens in the signet scene are refused")
+	check(not _is_fixed_signet(SIGNET_SCENE, "title.coil_project", null),
+		"signet: no verified scene instance, no acceptance")
+	# Catalog drift: an English msgstr other than the pinned text is refused.
+	var drift_key := SEP + "title.team_10"
+	var had_drift_key := catalog.has(drift_key)
+	var saved_drift: Variant = catalog.get(drift_key)
+	catalog[drift_key] = "TEAM 11"
+	check(not _is_fixed_signet(SIGNET_SCENE, "title.team_10", real_root),
+		"signet: a catalog msgstr that differs from the pinned English is refused")
+	if had_drift_key:
+		catalog[drift_key] = saved_drift
+	else:
+		catalog.erase(drift_key)
 	if packed == null:
-		check(false, "signet exemption: the startup intro scene loads for the negative probes")
+		check(false, "signet: the startup intro scene loads for the negative probes")
 		return
 	# Translation-enabled branding: the root re-enabled (ALWAYS / INHERIT).
 	for mode in [Node.AUTO_TRANSLATE_MODE_ALWAYS, Node.AUTO_TRANSLATE_MODE_INHERIT]:
 		var enabled := packed.instantiate()
 		enabled.auto_translate_mode = mode
-		check(not _is_untranslated_signet(SIGNET_SCENE, "COIL PROJECT", enabled)
-			and not _is_untranslated_signet(SIGNET_SCENE, "TEAM 10", enabled),
-			"signet exemption: a translation-enabled root (mode %d) is refused" % mode)
+		check(not _is_fixed_signet(SIGNET_SCENE, "title.coil_project", enabled)
+			and not _is_fixed_signet(SIGNET_SCENE, "title.team_10", enabled),
+			"signet: a translation-enabled root (mode %d) is refused" % mode)
 		enabled.free()
 	# A re-enabled ancestor or label below the disabled root is refused too.
 	for relative in ["Center", "Center/Signet", "Center/Signet/ProjectName"]:
@@ -491,17 +592,25 @@ func _check_signet_predicate(packed: PackedScene, real_root: Node) -> void:
 		var node := reenabled.get_node_or_null(NodePath(relative))
 		if node != null:
 			node.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_ALWAYS
-		check(node != null and not _is_untranslated_signet(SIGNET_SCENE, "COIL PROJECT", reenabled),
-			"signet exemption: %s re-enabling translation is refused" % relative)
+		check(node != null and not _is_fixed_signet(SIGNET_SCENE, "title.coil_project", reenabled),
+			"signet: %s re-enabling translation is refused" % relative)
 		reenabled.free()
 	# The same words on a second, translatable node of the scene are refused.
 	var duplicated := packed.instantiate()
 	var extra := Label.new()
 	extra.text = "TEAM 10"
 	duplicated.add_child(extra)
-	check(not _is_untranslated_signet(SIGNET_SCENE, "TEAM 10", duplicated),
-		"signet exemption: a second node carrying the signet text is refused")
+	check(not _is_fixed_signet(SIGNET_SCENE, "title.team_10", duplicated),
+		"signet: a second node carrying the signet text is refused")
 	duplicated.free()
+	# An unresolved key still shown on the label (instantiation hook missing) is refused.
+	var unresolved := packed.instantiate()
+	var team_label := unresolved.get_node_or_null(NodePath(String(SIGNET_KEYS["title.team_10"][0]))) as Label
+	if team_label != null:
+		team_label.text = "title.team_10"
+	check(team_label != null and not _is_fixed_signet(SIGNET_SCENE, "title.team_10", unresolved),
+		"signet: a label still showing its raw key is refused")
+	unresolved.free()
 
 
 func _files(root_path: String, suffix: String) -> PackedStringArray:
@@ -754,7 +863,11 @@ func _test_title_and_options() -> void:
 	change_scene_to_file(TITLE_SCENE)
 	await frames(4)
 	var title := current_scene
-	check(String(title.mode_selector.get_item_text(0)) == "Endless", "mode labels stay stable source text")
+	# The item stores the stable key (never a translated string); en.po gives
+	# its English text.
+	var mode_key := String(title.mode_selector.get_item_text(0))
+	check(mode_key == "title.endless" and LocText.is_key(mode_key) and String(catalog.get(SEP + mode_key, "")) == "Endless",
+		"mode labels stay stable source text")
 	check(title.mode_selector.get_node(title.mode_selector.focus_neighbor_bottom) == title.start_button, "mode -> start")
 	check(title.quit_button.get_node(title.quit_button.focus_neighbor_bottom) == title.mode_selector, "quit wraps to mode")
 	title._open_options()
@@ -1018,7 +1131,8 @@ func _test_scythe() -> void:
 	var player: Node = arena.player
 	var weapon: WeaponDefinition = player.weapon
 	check(String(player.character.id) == "desert_reaper" and weapon.resource_path.ends_with("saber.tres"), "stable ID and resource path kept")
-	check(weapon.display_name == "Scythe" and weapon.attack_sound == &"scythe_swing", "Scythe name and sound")
+	check(weapon.display_name == "character.scythe" and String(catalog.get(SEP + weapon.display_name, "")) == "Scythe"
+		and weapon.attack_sound == &"scythe_swing", "Scythe name and sound")
 	check(weapon.model_kind == WeaponDefinition.ModelKind.SCYTHE, "scythe model selected by data")
 	var stats: WeaponStats = player.get_stats()
 	# x100 enemy-health unit contract (docs/ARCHITECTURE.md, "Enemy health unit x100"): scythe damage is
@@ -1096,7 +1210,8 @@ func _test_scythe() -> void:
 	for index in range(3):
 		var definition: CharacterDefinition = load("res://scripts/characters/character_catalog.gd").get_definition(index)
 		styles[String(definition.weapon.display_name)] = [definition.weapon.attack_style, definition.weapon.base_interval]
-	check(styles.size() == 3 and styles.has("Scythe"), "three distinct weapons")
+	check(styles.size() == 3 and styles.has("character.scythe") and LocText.source("character.scythe") == "Scythe",
+		"three distinct weapons")
 
 
 func _test_interact_and_discovery() -> void:
@@ -1105,10 +1220,15 @@ func _test_interact_and_discovery() -> void:
 	# Insight quest: the first interactable station is the first Lost Trace
 	# (placed by the field's bounded per-frame search on PLAYING frames).
 	await frames(10)
+	# Drive the regular 120-240 s window to a real placement on shipped timing.
+	for step in range(15000):
+		if arena.run_state.insight.quest.has_placement(&"trace_1"):
+			break
+		arena.discovery.advance(1.0 / 60.0)
 	arena.discovery.field.ensure_sites()
 	var point: Variant = arena.discovery.field.get_point(&"trace_1")
 	if not (point is Vector3):
-		print("SKIP: first trace not placed in this headless arena; interact flow not exercised")
+		check(false,"Lost Trace placement is required for this independent test")
 		return
 	arena.player.global_position = (point as Vector3) + Vector3(0, 0, 1.2)
 	await physics(2)

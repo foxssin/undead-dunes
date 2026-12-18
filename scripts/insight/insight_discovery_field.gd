@@ -487,9 +487,9 @@ func _on_placed(station: StringName) -> void:
 	GameAudio.play_sfx(&"insight_reveal")
 	var definition := get_definition(station)
 	if definition == null or definition.visual_kind == "traces":
-		notice.emit(LocText.msg("Dune Sight reveals the Lost Tracks. Approach to examine them."))
+		notice.emit(LocText.msg("insight.dune_sight_reveals_lost_tracks"))
 		return
-	notice.emit(LocText.msg("Dune Sight reveals a {site}. Approach to examine it.",
+	notice.emit(LocText.msg("combat.dune_sight_reveals_site_approach",
 		{"site": LocText.msg(definition.display_name)}))
 
 
@@ -607,7 +607,7 @@ func _update_arrival_notice(rank: int) -> void:
 		return
 	_arrived_notice = key
 	notices_sent += 1
-	notice.emit(LocText.msg("The trail goes on, but your sight fails here. Insight {rank} is needed.", {"rank": needed}))
+	notice.emit(LocText.msg("insight.trail_goes_on_but_your", {"rank": needed}))
 
 
 func objective() -> Variant:
@@ -620,33 +620,33 @@ func objective() -> Variant:
 	if not is_quest_area():
 		if quest_state.next_station() != &"" or (quest_state.mirror_revealed() \
 				and not state.insight.has_discovered(&"insight.thirsting_saint")):
-			return LocText.msg("Insight quest: continues on the surface")
+			return LocText.msg("insight.insight_quest_continues_on_surface")
 		return null
 	var next := quest_state.next_station()
 	var traces := quest_state.traces_completed()
 	if next == &"":
 		if quest_state.mirror_revealed() and not state.insight.has_discovered(&"insight.thirsting_saint"):
-			return LocText.msg("Mirrored Oasis revealed (optional)")
+			return LocText.msg("insight.mirrored_oasis_revealed_optional")
 		return null
 	var segment := quest_state.segment()
 	var segment_state := int(segment.get("state", InsightQuestState.Segment.NONE))
 	if StringName(segment.get("to", &"")) == next and segment_state == InsightQuestState.Segment.HEADING:
-		return LocText.msg("Lost Tracks {count}/3: reading the tracks...", {"count": traces})
+		return LocText.msg("insight.lost_tracks_count_3_reading", {"count": traces})
 	if StringName(segment.get("to", &"")) == next and segment_state == InsightQuestState.Segment.WALKING:
 		var metres := ceili(quest_state.segment_remaining())
 		if next == InsightQuestState.STATION_CACHE:
-			return LocText.msg("Follow the last tracks: {metres} m", {"metres": metres})
+			return LocText.msg("insight.follow_last_tracks_metres_m", {"metres": metres})
 		if next == InsightQuestState.STATION_SHRINE:
-			return LocText.msg("Follow the memory to the shrine: {metres} m", {"metres": metres})
-		return LocText.msg("Lost Tracks {count}/3: follow the tracks, {metres} m", {"count": traces, "metres": metres})
+			return LocText.msg("insight.follow_memory_to_shrine_metres", {"metres": metres})
+		return LocText.msg("insight.lost_tracks_count_3_follow", {"count": traces, "metres": metres})
 	if rank < InsightQuestState.required_rank(next):
-		return LocText.msg("Insight {rank} needed to see where the trail leads", {"rank": InsightQuestState.required_rank(next)})
+		return LocText.msg("insight.insight_rank_needed_to_see", {"rank": InsightQuestState.required_rank(next)})
 	var point: Variant = quest_state.get_placement(next)
 	if point is Vector3:
 		var definition := get_definition(next)
-		return LocText.msg("Examine the {site}: {metres} m", {"site": LocText.msg(definition.display_name),
+		return LocText.msg("insight.examine_site_metres_m", {"site": LocText.msg(definition.display_name),
 			"metres": ceili(_flat(point, player.global_position))})
-	return LocText.msg("Lost Tracks {count}/3: searching the sand...", {"count": traces})
+	return LocText.msg("insight.lost_tracks_count_3_searching", {"count": traces})
 
 
 # ----------------------------------------------------------------- visuals --

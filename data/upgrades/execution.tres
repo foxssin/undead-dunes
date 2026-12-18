@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1_upgrade")
 id = &"execution"
-display_name = "EXECUTION"
-description = "Bonus damage to wounded enemies. Never an instant kill."
+display_name = "upgrade.execution"
+description = "upgrade.bonus_damage_to_wounded_enemies"
 category = 0
 character_tags = PackedStringArray("gunslinger")
 max_rank = 3

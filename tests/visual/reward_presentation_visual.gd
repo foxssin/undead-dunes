@@ -441,11 +441,14 @@ func _test_scroll() -> void:
 			currency_cards += 1
 			var title: Variant = card.get("title")
 			var lines: Array = card.get("lines", [])
-			check(LocText.is_descriptor(title) and String((title as Dictionary)[LocText.KEY_MSG]) == "Cistern Spoils",
+			# Descriptors carry stable keys; their English text comes from en.po.
+			check(LocText.is_descriptor(title) and String((title as Dictionary)[LocText.KEY_MSG]) == "shared.cistern_spoils"
+				and LocText.source("shared.cistern_spoils") == "Cistern Spoils",
 				"the currency card title is the production source descriptor")
 			var line: Variant = lines[0] if lines.size() == 1 else null
 			check(LocText.is_descriptor(line)
-				and String((line as Dictionary)[LocText.KEY_MSG]) == "+{coins} Coins, +{points} Skill Points"
+				and String((line as Dictionary)[LocText.KEY_MSG]) == "shared.plus_coins_coins_points_skill"
+				and LocText.source("shared.plus_coins_coins_points_skill") == "+{coins} Coins, +{points} Skill Points"
 				and int(((line as Dictionary)[LocText.KEY_PARAMS] as Dictionary).get("coins", -1)) == 100
 				and int(((line as Dictionary)[LocText.KEY_PARAMS] as Dictionary).get("points", -1)) == 2,
 				"the currency card line carries the outcome's coins 100 / points 2")

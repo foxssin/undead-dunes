@@ -49,8 +49,8 @@ func _ready() -> void:
 	sfx_slider.drag_ended.connect(_preview_sfx)
 	sfx_slider.gui_input.connect(_sfx_key_input)
 	prompt_bar = PromptBar.new()
-	prompt_bar.set_entries([[GameInput.PROMPT_NAVIGATE, LocText.mark("Navigate")],
-		[GameInput.PROMPT_CONFIRM, LocText.mark("Select")], [GameInput.PROMPT_BACK, LocText.mark("Back")]])
+	prompt_bar.set_entries([[GameInput.PROMPT_NAVIGATE, LocText.mark("prompt.navigate")],
+		[GameInput.PROMPT_CONFIRM, LocText.mark("prompt.select")], [GameInput.PROMPT_BACK, LocText.mark("prompt.back")]])
 	back_button.get_parent().add_child(prompt_bar)
 	controls_menu = CONTROLS_MENU.new()
 	controls_menu.name = "ControlsMenu"
@@ -108,8 +108,8 @@ func _change_sfx(value: float) -> void:
 
 
 func _update_labels() -> void:
-	music_value.text = LocText.tr_format("{value}%", {"value": roundi(music_slider.value)})
-	sfx_value.text = LocText.tr_format("{value}%", {"value": roundi(sfx_slider.value)})
+	music_value.text = LocText.tr_format("options.value_percent", {"value": roundi(music_slider.value)})
+	sfx_value.text = LocText.tr_format("options.value_percent", {"value": roundi(sfx_slider.value)})
 
 
 func _preview_sfx(changed: bool) -> void:

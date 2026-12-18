@@ -42,17 +42,37 @@ const UnreadyWorld := preload("res://tests/support/unready_world_fixture.gd")
 const CATALOG_PATH := "res://data/progression/progression_catalog.tres"
 const PERSISTED := ["user://input_settings.cfg", "user://locale_settings.cfg", "user://audio_settings.cfg",
 	"user://profiles/local/profile.json"]
-const NEW_MESSAGES := ["CHOOSE YOUR WORLD", "Choose the world your run begins in.", "Mode: {mode}", "Ready to play",
-	"Locked", "Locked - In development", "Confirm to choose your survivor next.",
-	"Your previous world cannot be started now. Choose a world.",
-	"No starting world is available. Go back to the title.",
-	"The world selection could not continue. Please try again.",
-	"No valid world is selected. Go back to choose one.",
-	"Preparing the necropolis...", "The Necropolis", "SURVIVE 15 MIN + SLAY THE BOSS",
-	"Choose a weapon. Survive fifteen minutes of timed events and two Abominations, then slay the final Dune Abomination at 15:00."]
-const REUSED_MESSAGES := ["World: {world}", "Unlocked - In development", "Locked. {hint}", "Locked. Requires: {requirements}",
-	"This world is still in development and cannot be started yet.", "This world is still locked.",
-	"This world cannot be started.", "Desert Dunes", "Necropolis", "Choose", "Select", "Back", "Confirm"]
+# Stable message key -> independent English text (the en.po msgstr).
+const NEW_MESSAGES := {
+	"world_select.choose_your_world": "CHOOSE YOUR WORLD",
+	"world_select.choose_world_your_run_begins": "Choose the world your run begins in.",
+	"world_select.mode_mode": "Mode: {mode}",
+	"world_select.ready_to_play": "Ready to play",
+	"world_select.locked": "Locked",
+	"world_select.locked_in_development": "Locked - In development",
+	"world_select.confirm_to_choose_your_survivor": "Confirm to choose your survivor next.",
+	"world_select.your_previous_world_cannot_be": "Your previous world cannot be started now. Choose a world.",
+	"world_select.no_starting_world_is_available": "No starting world is available. Go back to the title.",
+	"world_select.world_selection_could_not_continue": "The world selection could not continue. Please try again.",
+	"world_select.no_valid_world_is_selected": "No valid world is selected. Go back to choose one.",
+	"pursuer.preparing_necropolis": "Preparing the necropolis...",
+	"world.necropolis": "The Necropolis",
+	"pursuer.survive_15_min_slay_boss": "SURVIVE 15 MIN + SLAY THE BOSS",
+	"pursuer.choose_weapon_survive_fifteen_minutes_of":
+		"Choose a weapon. Survive fifteen minutes of timed events and two Abominations, then slay the final Dune Abomination at 15:00.",
+}
+const REUSED_MESSAGES := {
+	"pursuer.world_world": "World: {world}",
+	"pursuer.unlocked_in_development": "Unlocked - In development",
+	"skill.locked_hint": "Locked. {hint}",
+	"progress.locked_requires_requirements": "Locked. Requires: {requirements}",
+	"pursuer.this_world_is_still_in": "This world is still in development and cannot be started yet.",
+	"pursuer.this_world_is_still_locked": "This world is still locked.",
+	"pursuer.this_world_cannot_be_started": "This world cannot be started.",
+	"world.desert_dunes_2": "Desert Dunes",
+	"pursuer.necropolis": "Necropolis",
+	"prompt.choose": "Choose", "prompt.select": "Select", "prompt.back": "Back", "prompt.confirm": "Confirm",
+}
 # Each minimum is the section's full unconditional count.
 const SECTION_MINIMUMS := {"catalog": 10, "policy": 20, "model": 38, "service": 12, "localization": 5}
 
@@ -70,6 +90,12 @@ func check(value: bool, label: String) -> void:
 	if not value:
 		failures += 1
 		print("FAIL: [", section, "] ", label)
+
+
+func _keyed(value: String, key: String) -> bool:
+	# Exactly the stable message key, with the English text of the tables above.
+	var english := String(NEW_MESSAGES.get(key, REUSED_MESSAGES.get(key, "")))
+	return value == key and not english.is_empty() and LocText.is_key(key) and LocText.source(key) == english
 
 
 func begin(name_value: String) -> void:
@@ -166,7 +192,7 @@ func _test_catalog() -> void:
 		ids.append(map.id)
 	check(ids == [&"desert_dunes", &"necropolis"], "starting worlds in catalog order: %s" % [ids])
 	var dunes := shipped.get_starting_map(&"desert_dunes")
-	check(dunes != null and dunes.content_ready and dunes.display_name == "Desert Dunes", "the Desert Dunes are content-ready")
+	check(dunes != null and dunes.content_ready and _keyed(dunes.display_name, "world.desert_dunes_2"), "the Desert Dunes are content-ready")
 	var dunes_rule := shipped.find_unlock(UnlockDefinition.TargetKind.STARTING_MAP, &"desert_dunes")
 	check(dunes_rule == null or dunes_rule.default_available, "the Desert Dunes are available by default")
 	var necropolis := shipped.get_starting_map(&"necropolis")
@@ -179,7 +205,9 @@ func _test_catalog() -> void:
 	check(rule != null and not rule.default_available and rule.required_achievements.size() == 1
 		and rule.required_achievements[0] == &"hunter_becomes_hunted",
 		"the Necropolis unlock is the existing 'The Hunter Becomes the Hunted' rule")
-	check(necropolis != null and necropolis.locked_hint.contains("Gravebound Pursuer"), "its locked hint names the Gravebound Pursuer")
+	check(necropolis != null and necropolis.locked_hint == "pursuer.defeat_gravebound_pursuer_on_desert"
+		and LocText.is_key(necropolis.locked_hint) and LocText.source(necropolis.locked_hint).contains("Gravebound Pursuer"),
+		"its locked hint names the Gravebound Pursuer")
 	check(shipped.get_starting_map(&"sunken_cistern") == null, "the Sunken Cistern is not a starting world")
 	check(shipped.find_unlock(UnlockDefinition.TargetKind.STARTING_MAP, &"sunken_cistern") == null, "and has no starting-world rule")
 	check(shipped.validate([&"gunslinger", &"scattergunner", &"desert_reaper"]).is_empty(), "the shipped catalog validates")
@@ -237,10 +265,14 @@ func _test_policy() -> void:
 	check(_reason(badlands, fresh, &"test_badlands", &"desert_dunes") == RunEntryPolicy.LOCKED, "locked wins over not served")
 	check(_reason(ProgressionCatalog.new(), fresh, &"desert_dunes") == RunEntryPolicy.ACCEPTED,
 		"isolated: a catalog without starting worlds accepts a valid id (the screen refuses what it does not offer)")
-	check(RunEntryPolicy.message_for(RunEntryPolicy.UNREADY).contains("in development")
-		and RunEntryPolicy.message_for(RunEntryPolicy.LOCKED).contains("locked")
+	# message_for returns stable keys; their English sentences come from en.po.
+	check(_keyed(RunEntryPolicy.message_for(RunEntryPolicy.UNREADY), "pursuer.this_world_is_still_in")
+		and LocText.source(RunEntryPolicy.message_for(RunEntryPolicy.UNREADY)).contains("in development")
+		and _keyed(RunEntryPolicy.message_for(RunEntryPolicy.LOCKED), "pursuer.this_world_is_still_locked")
+		and LocText.source(RunEntryPolicy.message_for(RunEntryPolicy.LOCKED)).contains("locked")
 		and RunEntryPolicy.message_for(RunEntryPolicy.UNKNOWN) == RunEntryPolicy.message_for(RunEntryPolicy.MISMATCH)
-		and RunEntryPolicy.message_for(RunEntryPolicy.NO_SELECTION) == "This world cannot be started."
+		and _keyed(RunEntryPolicy.message_for(RunEntryPolicy.UNKNOWN), "pursuer.this_world_cannot_be_started")
+		and _keyed(RunEntryPolicy.message_for(RunEntryPolicy.NO_SELECTION), "pursuer.this_world_cannot_be_started")
 		and RunEntryPolicy.message_for(RunEntryPolicy.ACCEPTED).is_empty(), "message_for keeps its sentences")
 	check(RunEntryPolicy.message_for(&"world_mode_unavailable").is_empty(), "no mode refusal sentence exists")
 
@@ -305,9 +337,11 @@ func _test_model() -> void:
 	check(Model.initial_index(empty, &"desert_dunes") == -1 and Model.remembered_notice(empty, &"desert_dunes") == Model.NOTICE_EMPTY,
 		"empty catalog: no highlight, empty notice")
 	# Texts.
-	check(Model.status_source(Model.STATE_READY) == "Ready to play" and Model.status_source(Model.STATE_LOCKED) == "Locked"
-		and Model.status_source(Model.STATE_IN_DEVELOPMENT) == "Unlocked - In development"
-		and Model.status_source(Model.STATE_LOCKED_IN_DEVELOPMENT) == "Locked - In development", "card status sources")
+	# Status sources are stable keys (rendered by the card); English via en.po.
+	check(_keyed(Model.status_source(Model.STATE_READY), "world_select.ready_to_play")
+		and _keyed(Model.status_source(Model.STATE_LOCKED), "world_select.locked")
+		and _keyed(Model.status_source(Model.STATE_IN_DEVELOPMENT), "pursuer.unlocked_in_development")
+		and _keyed(Model.status_source(Model.STATE_LOCKED_IN_DEVELOPMENT), "world_select.locked_in_development"), "card status sources")
 	# An earned, ready world is simply Ready: the cards know no mode state.
 	var earned_ready := Model.build_entries([_view(&"necropolis", true, true)], {&"necropolis": _ok(&"necropolis")})
 	check(bool(earned_ready[0].startable) and earned_ready[0].state == Model.STATE_READY,
@@ -319,11 +353,13 @@ func _test_model() -> void:
 	var ready_lines := Model.detail_lines(entries[0])
 	check(ready_lines == PackedStringArray(["Confirm to choose your survivor next."]), "startable detail: what Confirm does")
 	var locked_lines := Model.detail_lines(entries[1])
+	# Detail lines are rendered (English here): the policy key's English text.
+	var in_development := String(REUSED_MESSAGES["pursuer.this_world_is_still_in"])
 	check(locked_lines.size() == 2 and locked_lines[0] == "Locked. Defeat the boss."
-		and locked_lines[1] == RunEntryPolicy.message_for(RunEntryPolicy.UNREADY), "locked future world: hint, then the policy reason")
+		and locked_lines[1] == in_development, "locked future world: hint, then the policy reason")
 	var earned_entries := Model.build_entries([_view(&"necropolis", true, false, "Defeat the boss.")],
 		{&"necropolis": _no(&"necropolis", RunEntryPolicy.UNREADY)})
-	check(Model.detail_lines(earned_entries[0]) == PackedStringArray([RunEntryPolicy.message_for(RunEntryPolicy.UNREADY)]),
+	check(Model.detail_lines(earned_entries[0]) == PackedStringArray([in_development]),
 		"earned future world: only the in-development reason")
 	var requirement := Model.build_entries([_view(&"crypt", false, true, "", ["Dune Survivor"])], {&"crypt": _no(&"crypt", RunEntryPolicy.LOCKED)})
 	check(Model.detail_lines(requirement[0]) == PackedStringArray(["Locked. Requires: Dune Survivor", "This world is still locked."]),
@@ -482,20 +518,27 @@ func _test_localization() -> void:
 	var catalogs := {}
 	for language: String in ["en", "de", "pl"]:
 		catalogs[language] = _po_entries("res://localization/%s.po" % language)
+	# Every message is looked up by its stable key in each PO file. en.po must
+	# hold exactly the independent English text; every translation keeps the
+	# placeholders of that English text.
+	var all_messages := NEW_MESSAGES.merged(REUSED_MESSAGES)
+	check(all_messages.size() == NEW_MESSAGES.size() + REUSED_MESSAGES.size(), "the new and reused key tables are disjoint")
 	for language: String in ["en", "de", "pl"]:
 		var entries: Dictionary = catalogs[language]
 		var missing := PackedStringArray()
-		for message: String in NEW_MESSAGES + REUSED_MESSAGES:
-			var translated := String(entries.get(message, ""))
-			if not entries.has(message) or translated.is_empty() \
-					or LocText.placeholders(translated) != LocText.placeholders(message):
-				missing.append(message.left(40))
+		for key: String in all_messages:
+			var english := String(all_messages[key])
+			var translated := String(entries.get(key, ""))
+			if not entries.has(key) or translated.is_empty() \
+					or LocText.placeholders(translated) != LocText.placeholders(english) \
+					or (language == "en" and translated != english):
+				missing.append(key)
 		check(missing.is_empty(), "%s.po has every starting-world message, filled, placeholders kept (missing: %s)"
 			% [language, ", ".join(missing)])
 	for language: String in ["de", "pl"]:
 		var entries: Dictionary = catalogs[language]
 		var same := PackedStringArray()
-		for message: String in NEW_MESSAGES:
-			if String(entries.get(message, message)) == message:
-				same.append(message.left(40))
+		for key: String in NEW_MESSAGES:
+			if String(entries.get(key, NEW_MESSAGES[key])) == String(NEW_MESSAGES[key]):
+				same.append(key)
 		check(same.is_empty(), "%s translates every new message (untranslated: %s)" % [language, ", ".join(same)])

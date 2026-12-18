@@ -197,7 +197,7 @@ func travel_block_reason() -> StringName:
 
 
 func activity_block_reason() -> String:
-	return LocText.mark("Survive the Catacombs first.") if is_committed() else ""
+	return LocText.mark("gravekeeper.survive_catacombs_first") if is_committed() else ""
 
 
 func interaction_block_reason() -> String:
@@ -214,7 +214,7 @@ func owns_spawning() -> bool:
 
 func _extra_block_reason() -> String:
 	if boss_due_within(context.elapsed(), INTRO_SECONDS + TRIAL_SECONDS + BOSS_ENTRY_MARGIN):
-		return LocText.mark("A boss is near. The crypt stays shut for now.")
+		return LocText.mark("gravekeeper.boss_is_near_crypt_stays")
 	return ""
 
 
@@ -229,7 +229,7 @@ func _interact() -> bool:
 	return_point = _safe_return_point()
 	if not context.travel_to(destination_id(), null):
 		entries_refused += 1
-		context.hud.show_toast(LocText.msg("The crypt will not open right now."))
+		context.hud.show_toast(LocText.msg("gravekeeper.crypt_will_not_open_right"))
 		return false
 	entries += 1
 	phase = Phase.BUSY
@@ -260,7 +260,7 @@ func _collapse(now: float) -> void:
 	trial = Trial.ABORTED
 	_mark_spent(now)
 	context.hud.update_status_line(site_id, null)
-	context.hud.show_toast(LocText.msg("The crypt stairs collapsed. The Catacombs are lost."))
+	context.hud.show_toast(LocText.msg("gravekeeper.crypt_stairs_collapsed_catacombs_are"))
 
 
 func on_area_entered(area: StringName) -> void:
@@ -285,7 +285,7 @@ func _begin_trial() -> void:
 		_spawning_held = true
 	context.director.spawning_enabled = false
 	necromancers.call(&"set_area_context", context.areas.get_bounds(), context.areas.get_blocked_zones(), _necro_world)
-	context.hud.show_toast(LocText.msg("Survive {seconds} seconds in the Catacombs!", {"seconds": roundi(TRIAL_SECONDS)}))
+	context.hud.show_toast(LocText.msg("gravekeeper.survive_seconds_seconds_in_catacombs", {"seconds": roundi(TRIAL_SECONDS)}))
 	_refresh_status()
 
 
@@ -322,7 +322,7 @@ func _entry_failed(now: float) -> void:
 		return
 	trial = Trial.NONE
 	phase = Phase.REVEALED
-	context.hud.show_toast(LocText.msg("The crypt will not open right now."))
+	context.hud.show_toast(LocText.msg("gravekeeper.crypt_will_not_open_right"))
 
 
 func _advance_trial(delta: float, now: float) -> void:
@@ -360,9 +360,9 @@ func _enter_stage(index: int) -> void:
 	var had_casters := stage >= 0 and int(STAGES[stage].casters) > 0
 	stage = index
 	if int(STAGES[stage].casters) > 0 and not had_casters:
-		context.hud.show_toast(LocText.msg("A Necromancer stirs in the dark!"))
+		context.hud.show_toast(LocText.msg("gravekeeper.necromancer_stirs_in_dark"))
 	else:
-		context.hud.show_toast(LocText.msg("Catacombs wave {wave}/{waves}: the dead grow restless.",
+		context.hud.show_toast(LocText.msg("gravekeeper.catacombs_wave_wave_waves_dead",
 			{"wave": stage + 1, "waves": STAGES.size()}))
 
 
@@ -460,7 +460,7 @@ func _clear(_now: float) -> void:
 	clears += 1
 	_stop_necromancers()
 	context.hud.update_status_line(site_id, null)
-	context.hud.show_toast(LocText.msg("Catacombs survived! Climbing back up..."))
+	context.hud.show_toast(LocText.msg("gravekeeper.catacombs_survived_climbing_back_up"))
 	_request_return()
 
 
@@ -482,7 +482,7 @@ func _finish_return() -> void:
 	_reserve_reward()
 	_mark_spent(context.elapsed())
 	context.hud.update_status_line(site_id, null)
-	context.hud.show_toast(LocText.msg("Catacombs survived! A reward chest appeared beside you."))
+	context.hud.show_toast(LocText.msg("gravekeeper.catacombs_survived_reward_chest_appeared"))
 
 
 func _reserve_reward() -> void:
@@ -511,10 +511,10 @@ func _restore_spawning() -> void:
 
 func _refresh_status() -> void:
 	if trial == Trial.INTRO:
-		context.hud.update_status_line(site_id, LocText.msg("The Catacombs: survive {seconds}s. The dead wake in {count}s.",
+		context.hud.update_status_line(site_id, LocText.msg("gravekeeper.catacombs_survive_seconds_s_dead",
 			{"seconds": roundi(TRIAL_SECONDS), "count": ceili(intro_left)}), 1.0, STATUS_COLOR)
 	elif trial == Trial.ACTIVE:
-		context.hud.update_status_line(site_id, LocText.msg("Survive the Catacombs: {seconds}s - wave {wave}/{waves}",
+		context.hud.update_status_line(site_id, LocText.msg("gravekeeper.survive_catacombs_seconds_s_wave",
 			{"seconds": ceili(survive_left), "wave": stage + 1, "waves": STAGES.size()}),
 			clampf(survive_left / TRIAL_SECONDS, 0.0, 1.0), STATUS_COLOR)
 
@@ -541,15 +541,15 @@ func debug_finish_trial() -> bool:
 # ----------------------------------------------------------- presentation --
 
 func _hint_detail() -> Variant:
-	return LocText.msg("Survive {seconds}s below. No way back until it ends.", {"seconds": roundi(TRIAL_SECONDS)})
+	return LocText.msg("gravekeeper.survive_seconds_s_below_no", {"seconds": roundi(TRIAL_SECONDS)})
 
 
 func _reveal_message() -> String:
-	return LocText.mark("Crypt stairs have opened. Follow the beam to the Catacombs.")
+	return LocText.mark("gravekeeper.crypt_stairs_have_opened_follow")
 
 
 func _expire_message() -> String:
-	return LocText.mark("The crypt stairs sink back into the earth.")
+	return LocText.mark("gravekeeper.crypt_stairs_sink_back_into")
 
 
 func snapshot() -> Dictionary:

@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_area")
 id = &"catacombs"
-display_name = "The Catacombs"
+display_name = "gravekeeper.catacombs"
 visual_scene_path = "res://scenes/areas/catacombs_area.tscn"
 music_cue = &""
 bounded = true
@@ -16,6 +16,6 @@ portal_fixed = false
 portal_point = Vector3(0, 0, 2400)
 portal_target = &""
 portal_style = &"stairs"
-portal_label = "RETURN"
+portal_label = "world.return"
 has_arrival_point = true
 arrival_point = Vector3(0, 0, 2419)

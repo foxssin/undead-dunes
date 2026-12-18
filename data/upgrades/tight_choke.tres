@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1_upgrade")
 id = &"tight_choke"
-display_name = "TIGHT CHOKE"
-description = "Narrower spread puts more pellets on one target."
+display_name = "upgrade.tight_choke"
+description = "upgrade.narrower_spread_puts_more_pellets"
 category = 1
 character_tags = PackedStringArray("scattergunner")
 max_rank = 5

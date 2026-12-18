@@ -269,7 +269,7 @@ theme_override_constants/shadow_offset_y = 4
 theme_override_constants/outline_size = 15
 theme_override_fonts/font = ExtResource("3_645wu")
 theme_override_font_sizes/font_size = 56
-text = "UNDEAD DUNES"
+text = "title.undead_dunes"
 horizontal_alignment = 1
 
 [node name="Subtitle" type="Label" parent="MarginContainer/VBoxContainer" unique_id=2083631964]
@@ -278,7 +278,7 @@ theme_override_colors/font_color = Color(0.88, 0.81, 0.69, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_fonts/font = ExtResource("3_djnsw")
 theme_override_font_sizes/font_size = 15
-text = "The sands are restless. So are the dead."
+text = "title.sands_are_restless_so_are"
 horizontal_alignment = 1
 
 [node name="Spacer" type="Control" parent="MarginContainer/VBoxContainer" unique_id=1679781256]
@@ -302,7 +302,7 @@ theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 6
 theme_override_fonts/font = ExtResource("3_djnsw")
 theme_override_font_sizes/font_size = 18
-text = "Mode"
+text = "title.mode"
 
 [node name="ModeSelector" type="OptionButton" parent="MarginContainer/VBoxContainer/MenuButtons/ModeRow" unique_id=1786314623]
 custom_minimum_size = Vector2(0, 42)
@@ -324,7 +324,7 @@ theme_override_styles/pressed = SubResource("StyleBoxTexture_jkdk7")
 theme_override_styles/hover = SubResource("StyleBoxTexture_ehm8k")
 theme_override_styles/disabled = SubResource("StyleBoxTexture_eiywx")
 theme_override_styles/focus = SubResource("StyleBoxTexture_gexb6")
-text = "Start Game"
+text = "title.start_game"
 
 [node name="ProgressButton" type="Button" parent="MarginContainer/VBoxContainer/MenuButtons" unique_id=1665112642]
 custom_minimum_size = Vector2(0, 48)
@@ -338,7 +338,7 @@ theme_override_styles/pressed = SubResource("StyleBoxTexture_7gdrc")
 theme_override_styles/hover = SubResource("StyleBoxTexture_1wvbj")
 theme_override_styles/disabled = SubResource("StyleBoxTexture_4gqvp")
 theme_override_styles/focus = SubResource("StyleBoxTexture_djnsw")
-text = "Progress"
+text = "progress.progress"
 
 [node name="OptionsButton" type="Button" parent="MarginContainer/VBoxContainer/MenuButtons" unique_id=1408586495]
 custom_minimum_size = Vector2(0, 48)
@@ -352,7 +352,7 @@ theme_override_styles/pressed = SubResource("StyleBoxTexture_of764")
 theme_override_styles/hover = SubResource("StyleBoxTexture_3gxsk")
 theme_override_styles/disabled = SubResource("StyleBoxTexture_n4ogg")
 theme_override_styles/focus = SubResource("StyleBoxTexture_rxhva")
-text = "Options"
+text = "title.options"
 
 [node name="QuitButton" type="Button" parent="MarginContainer/VBoxContainer/MenuButtons" unique_id=1306970663]
 custom_minimum_size = Vector2(0, 48)
@@ -366,7 +366,7 @@ theme_override_styles/pressed = SubResource("StyleBoxTexture_rcjbn")
 theme_override_styles/hover = SubResource("StyleBoxTexture_2fb6d")
 theme_override_styles/disabled = SubResource("StyleBoxTexture_nfjwj")
 theme_override_styles/focus = SubResource("StyleBoxTexture_de8t5")
-text = "Quit"
+text = "title.quit"
 
 [node name="NavigationHint" type="Label" parent="MarginContainer/VBoxContainer" unique_id=555605984]
 layout_mode = 2
@@ -375,7 +375,6 @@ theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 6
 theme_override_fonts/font = ExtResource("3_djnsw")
 theme_override_font_sizes/font_size = 14
-text = "Arrow keys to navigate  |  Enter to select"
 horizontal_alignment = 1
 
 [node name="AudioOptions" parent="." unique_id=1374802424 instance=ExtResource("options_modal")]

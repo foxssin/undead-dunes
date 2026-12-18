@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1_upgrade")
 id = &"deadeye"
-display_name = "DEADEYE"
-description = "Chance for a critical hit (double damage)."
+display_name = "upgrade.deadeye"
+description = "upgrade.chance_for_critical_hit_double"
 category = 0
 character_tags = PackedStringArray("gunslinger")
 max_rank = 5

@@ -228,6 +228,87 @@ func _state(character_index: int) -> UpgradeState:
 	return UpgradeState.new(CHARACTERS.get_definition(character_index))
 
 
+# ---------------------------------------------------- message key helpers --
+# Stored text is a stable neutral KEY; localization/en.po msgstr is the
+# authoritative English. Every check keeps its own independent English literal.
+
+func _en(text: Variant, context: String = "") -> String:
+	# English source of a genuine key; "" for anything else, so a legacy
+	# English literal (an in-memory alias) never passes as a stored key.
+	var key := String(text)
+	return LocText.source(key, context) if LocText.is_key(key, context) else ""
+
+
+func _po_entries(language: String) -> Dictionary:
+	# One shipped PO file as written on disk: "context\u0004key" -> msgstr
+	# (header skipped). Parsed from the file, so the in-memory legacy English
+	# aliases never count as catalog entries.
+	var result := {}
+	var entry := {}
+	var field := ""
+	var lines := FileAccess.get_file_as_string("res://localization/%s.po" % language).split("\n")
+	lines.append("")
+	for raw_line: String in lines:
+		var line := raw_line.strip_edges()
+		if line.begins_with("#"):
+			continue
+		if line.is_empty() or ((line.begins_with("msgctxt ") or line.begins_with("msgid ")) and entry.has("msgstr")):
+			if entry.has("msgstr") and not String(entry.get("msgid", "")).is_empty():
+				result[String(entry.get("msgctxt", "")) + "\u0004" + String(entry["msgid"])] = String(entry["msgstr"])
+			entry = {}
+			field = ""
+			if line.is_empty():
+				continue
+		for field_name: String in ["msgctxt", "msgid", "msgstr"]:
+			if line.begins_with(field_name + " "):
+				field = field_name
+				entry[field] = ""
+				line = line.substr(field_name.length() + 1).strip_edges()
+				break
+		if not field.is_empty() and line.length() >= 2 and line.begins_with("\"") and line.ends_with("\""):
+			entry[field] = String(entry[field]) + line.substr(1, line.length() - 2).c_unescape()
+	return result
+
+
+func _po_catalogs() -> Dictionary:
+	# en / de / pl entries as written on disk.
+	var catalogs := {}
+	for language: String in ["en", "de", "pl"]:
+		catalogs[language] = _po_entries(language)
+	return catalogs
+
+
+func _po_has(catalogs: Dictionary, language: String, english: String, context: String = "", translated: bool = false) -> bool:
+	# true when en.po holds at least one neutral key (in `context`) whose msgstr
+	# is exactly `english`, and `language` carries EVERY such key in the same
+	# context with a non-empty msgstr keeping the English placeholders
+	# (`translated`: DE / PL must also differ from the English text).
+	var english_catalog: Dictionary = catalogs.get("en", {})
+	var catalog: Dictionary = catalogs.get(language, {})
+	var found := false
+	for slot: String in english_catalog:
+		var key := slot.get_slice("\u0004", 1)
+		if slot.get_slice("\u0004", 0) != context or String(english_catalog[slot]) != english or key == english \
+				or not LocText.is_key(key, context):
+			continue
+		found = true
+		var text := String(catalog.get(slot, ""))
+		if text.is_empty() or LocText.placeholders(text) != LocText.placeholders(english) \
+				or (translated and language != "en" and text == english):
+			return false
+	return found
+
+
+func _po_key(catalogs: Dictionary, language: String, key: String, context: String = "") -> bool:
+	# true when `key` is a genuine neutral key of en.po (in `context`) and
+	# `language` carries it with a non-empty msgstr keeping its placeholders.
+	var slot := context + "\u0004" + key
+	var english := String((catalogs.get("en", {}) as Dictionary).get(slot, ""))
+	var text := String((catalogs.get(language, {}) as Dictionary).get(slot, ""))
+	return LocText.is_key(key, context) and not english.is_empty() and english != key and not text.is_empty() \
+		and LocText.placeholders(text) == LocText.placeholders(english)
+
+
 func _sfx(id: StringName, pitch: float = 1.0) -> void:
 	sfx_log.append(id)
 	pitch_log.append(pitch)
@@ -528,9 +609,12 @@ func _test_catalog() -> void:
 		and PassiveCatalog.passive_of_node(NODE) == PHANTOM and PassiveCatalog.origin_character(PHANTOM) == REAPER,
 		"origin node maps both ways; the Desert Reaper")
 	check(PassiveCatalog.category(PHANTOM) == PassiveCatalog.CATEGORY_OFFENSIVE and PassiveCatalog.icon_id(PHANTOM) == PHANTOM
-		and PassiveCatalog.upgrade_id(PHANTOM) == PHANTOM and PassiveCatalog.display_name(PHANTOM) == "Phantom Executioner",
+		and PassiveCatalog.upgrade_id(PHANTOM) == PHANTOM and PassiveCatalog.display_name(PHANTOM) == "shared.phantom_executioner"
+		and _en(PassiveCatalog.display_name(PHANTOM)) == "Phantom Executioner",
 		"Offensive, own icon, own card, name")
-	check(PassiveCatalog.description(PHANTOM).contains("phantom") and PassiveCatalog.description(PHANTOM).contains("every character"),
+	# The catalog stores neutral keys; the English (en.po) is checked.
+	var description_en := _en(PassiveCatalog.description(PHANTOM))
+	check(description_en.contains("phantom") and description_en.contains("every character"),
 		"the description says what it does and who can use it")
 	var node := TreeCatalog.node(NODE)
 	check(not node.is_empty() and StringName(node.kind) == TreeCatalog.KIND_PASSIVE and int(node.max_rank) == 1
@@ -560,7 +644,8 @@ func _test_catalog() -> void:
 			and TreeCatalog.tree_cost(character_id) == 32 and TreeCatalog.nodes_for(character_id).size() == 5,
 			"%s: full tree %d SP, core shape 5 / 32" % [character_id, int(Contract.FULL_TREE_COSTS[character_id])])
 	var described := Origins.describe(null, PassiveCatalog.origin(PHANTOM))
-	check(int(described.cost) == 8 and String(described.requires_name) == "Weapon Damage" and int(described.requires_rank) == 1
+	check(int(described.cost) == 8 and String(described.requires_name) == "skill_tree.weapon_damage"
+		and _en(described.requires_name) == "Weapon Damage" and int(described.requires_rank) == 1
 		and StringName(described.lost_on) == Origins.LOST_ON_CHARACTER_RESPEC and not bool(described.owned),
 		"8 SP, needs Weapon Damage 1, the Reaper respec removes it")
 	var card := UpgradeCatalog.passive_card(PHANTOM)
@@ -599,22 +684,30 @@ func _test_catalog() -> void:
 	check(StringName(cue.get("group", &"")) == PHANTOM and StringName(cue.get("group", &"")) != StringName(totem_cue.get("group", &""))
 		and (cue.get("layers", []) as Array).size() >= 3 and cue.get("layers", []) != totem_cue.get("layers", []),
 		"its own group and synthesized layers (distinct from the Totem crackle)")
-	var catalogs := {}
-	for language: String in ["en", "de", "pl"]:
-		catalogs[language] = FileAccess.get_file_as_string("res://localization/%s.po" % language)
-	var messages := PackedStringArray([PassiveCatalog.display_name(PHANTOM), PassiveCatalog.description(PHANTOM), card.display_name,
-		card.description, "Damage per scythe hit: {before} -> {after}",
+	# The catalog and the card store neutral keys: each is an en.po key that
+	# DE / PL carry in the same context with the English placeholders. Each
+	# English message is the en.po msgstr of such a key.
+	var catalogs := _po_catalogs()
+	var keys := PackedStringArray([PassiveCatalog.display_name(PHANTOM), PassiveCatalog.description(PHANTOM), card.display_name,
+		card.description])
+	var messages := PackedStringArray(["Damage per scythe hit: {before} -> {after}",
 		"Scythe hits per strike: {before} -> {after}, the second {seconds} later",
 		"Only while the same enemy is still alive, visible and in reach",
 		"Executes regular enemies below {percent}% health on contact",
 		"Bosses are never executed: below {percent}% they take +{damage} damage per hit instead",
 		"Wounded visible enemies on your level only; walls stop the phantom"])
 	var present := true
+	for key in keys:
+		for language: String in catalogs:
+			present = present and _po_key(catalogs, language, key)
 	for message in messages:
 		for language: String in catalogs:
-			present = present and String(catalogs[language]).contains("msgid \"%s\"" % message.c_escape())
+			present = present and _po_has(catalogs, language, message)
 	check(present, "EN/DE/PL carry every Phantom Executioner message")
-	check(String(catalogs["de"]).contains("msgstr \"Phantomhenker\"") and String(catalogs["pl"]).contains("msgstr \"Widmowy Kat\""),
+	# The catalog's name key carries the exact DE / PL names.
+	var name_slot := "\u0004" + PassiveCatalog.display_name(PHANTOM)
+	check(String((catalogs["de"] as Dictionary).get(name_slot, "")) == "Phantomhenker"
+		and String((catalogs["pl"] as Dictionary).get(name_slot, "")) == "Widmowy Kat",
 		"DE / PL translate the name")
 
 
@@ -701,7 +794,8 @@ func _test_progression() -> void:
 		gp.get_profile().economy.credit_units(character_id, 12 * POINT_UNITS)
 	var locked: Dictionary = gp.get_purchase_quote(&"character", REAPER, NODE)
 	check(not bool(locked.ok) and StringName(locked.reason) == TreeRules.REASON_PREREQUISITE
-		and String(locked.requires_name) == "Weapon Damage", "the live quote is locked behind Weapon Damage I")
+		and String(locked.requires_name) == "skill_tree.weapon_damage" and _en(locked.requires_name) == "Weapon Damage",
+		"the live quote is locked behind Weapon Damage I")
 	check(bool(gp.purchase_skill_node(REAPER, WEAPON).ok), "Weapon Damage I through the service")
 	var quote: Dictionary = gp.get_purchase_quote(&"character", REAPER, NODE)
 	check(bool(quote.ok) and int(quote.cost) == 8 and StringName(quote.passive) == PHANTOM and int(quote.target_rank) == 1,

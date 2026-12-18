@@ -218,6 +218,87 @@ func _state(character_index: int) -> UpgradeState:
 	return UpgradeState.new(CHARACTERS.get_definition(character_index))
 
 
+# ---------------------------------------------------- message key helpers --
+# Stored text is a stable neutral KEY; localization/en.po msgstr is the
+# authoritative English. Every check keeps its own independent English literal.
+
+func _en(text: Variant, context: String = "") -> String:
+	# English source of a genuine key; "" for anything else, so a legacy
+	# English literal (an in-memory alias) never passes as a stored key.
+	var key := String(text)
+	return LocText.source(key, context) if LocText.is_key(key, context) else ""
+
+
+func _po_entries(language: String) -> Dictionary:
+	# One shipped PO file as written on disk: "context\u0004key" -> msgstr
+	# (header skipped). Parsed from the file, so the in-memory legacy English
+	# aliases never count as catalog entries.
+	var result := {}
+	var entry := {}
+	var field := ""
+	var lines := FileAccess.get_file_as_string("res://localization/%s.po" % language).split("\n")
+	lines.append("")
+	for raw_line: String in lines:
+		var line := raw_line.strip_edges()
+		if line.begins_with("#"):
+			continue
+		if line.is_empty() or ((line.begins_with("msgctxt ") or line.begins_with("msgid ")) and entry.has("msgstr")):
+			if entry.has("msgstr") and not String(entry.get("msgid", "")).is_empty():
+				result[String(entry.get("msgctxt", "")) + "\u0004" + String(entry["msgid"])] = String(entry["msgstr"])
+			entry = {}
+			field = ""
+			if line.is_empty():
+				continue
+		for field_name: String in ["msgctxt", "msgid", "msgstr"]:
+			if line.begins_with(field_name + " "):
+				field = field_name
+				entry[field] = ""
+				line = line.substr(field_name.length() + 1).strip_edges()
+				break
+		if not field.is_empty() and line.length() >= 2 and line.begins_with("\"") and line.ends_with("\""):
+			entry[field] = String(entry[field]) + line.substr(1, line.length() - 2).c_unescape()
+	return result
+
+
+func _po_catalogs() -> Dictionary:
+	# en / de / pl entries as written on disk.
+	var catalogs := {}
+	for language: String in ["en", "de", "pl"]:
+		catalogs[language] = _po_entries(language)
+	return catalogs
+
+
+func _po_has(catalogs: Dictionary, language: String, english: String, context: String = "", translated: bool = false) -> bool:
+	# true when en.po holds at least one neutral key (in `context`) whose msgstr
+	# is exactly `english`, and `language` carries EVERY such key in the same
+	# context with a non-empty msgstr keeping the English placeholders
+	# (`translated`: DE / PL must also differ from the English text).
+	var english_catalog: Dictionary = catalogs.get("en", {})
+	var catalog: Dictionary = catalogs.get(language, {})
+	var found := false
+	for slot: String in english_catalog:
+		var key := slot.get_slice("\u0004", 1)
+		if slot.get_slice("\u0004", 0) != context or String(english_catalog[slot]) != english or key == english \
+				or not LocText.is_key(key, context):
+			continue
+		found = true
+		var text := String(catalog.get(slot, ""))
+		if text.is_empty() or LocText.placeholders(text) != LocText.placeholders(english) \
+				or (translated and language != "en" and text == english):
+			return false
+	return found
+
+
+func _po_key(catalogs: Dictionary, language: String, key: String, context: String = "") -> bool:
+	# true when `key` is a genuine neutral key of en.po (in `context`) and
+	# `language` carries it with a non-empty msgstr keeping its placeholders.
+	var slot := context + "\u0004" + key
+	var english := String((catalogs.get("en", {}) as Dictionary).get(slot, ""))
+	var text := String((catalogs.get(language, {}) as Dictionary).get(slot, ""))
+	return LocText.is_key(key, context) and not english.is_empty() and english != key and not text.is_empty() \
+		and LocText.placeholders(text) == LocText.placeholders(english)
+
+
 func _sfx(id: StringName, _pitch: float = 1.0) -> void:
 	sfx_log.append(id)
 
@@ -395,9 +476,12 @@ func _test_catalog() -> void:
 		and PassiveCatalog.passive_of_node(NODE) == TOTEM and PassiveCatalog.origin_character(TOTEM) == &"",
 		"origin node maps both ways; no character")
 	check(PassiveCatalog.category(TOTEM) == PassiveCatalog.CATEGORY_OFFENSIVE and PassiveCatalog.icon_id(TOTEM) == TOTEM
-		and PassiveCatalog.upgrade_id(TOTEM) == TOTEM and PassiveCatalog.display_name(TOTEM) == "Thunder Totem",
+		and PassiveCatalog.upgrade_id(TOTEM) == TOTEM and PassiveCatalog.display_name(TOTEM) == "shared.thunder_totem"
+		and _en(PassiveCatalog.display_name(TOTEM)) == "Thunder Totem",
 		"Offensive, own icon, own card, name")
-	check(PassiveCatalog.description(TOTEM).contains("chain lightning") and PassiveCatalog.description(TOTEM).contains("every character"),
+	# The catalog stores neutral keys; the English (en.po) is checked.
+	var description_en := _en(PassiveCatalog.description(TOTEM))
+	check(description_en.contains("chain lightning") and description_en.contains("every character"),
 		"the description says what it does and who can use it")
 	var node := SharedCatalog.node(NODE)
 	check(not node.is_empty() and int(node.max_rank) == 1 and SharedCatalog.cost_of_rank(node, 1) == 8
@@ -407,7 +491,8 @@ func _test_catalog() -> void:
 	check(SharedCatalog.is_passive_node(node) and StringName(node.passive) == TOTEM and SharedCatalog.passive_of(NODE) == TOTEM,
 		"a PASSIVE node selling thunder_totem")
 	check(SharedCatalog.value_at(node, 0) == 0 and SharedCatalog.value_at(node, 1) == 1
-		and SharedCatalog.effect_text(node, 1) == "Thunder Totem owned: every character can equip it", "owned / not owned texts")
+		and SharedCatalog.effect_text(node, 1) == "shared.thunder_totem_owned_every_character"
+		and _en(SharedCatalog.effect_text(node, 1)) == "Thunder Totem owned: every character can equip it", "owned / not owned texts")
 	check(SharedCatalog.node_ids().find(NODE) == SharedCatalog.node_ids().find(SLOTS) + 1, "appended right after Passive Slots")
 	check(SharedCatalog.purchasable_cost() == Contract.SHARED_PURCHASABLE_COST, "61 purchasable shared points in total")
 	for id in SharedCatalog.node_ids():
@@ -440,20 +525,25 @@ func _test_catalog() -> void:
 	check(int(cue.get("max_voices", 0)) == 1 and not bool(cue.get("steal", true)) and not bool(cue.get("steal_pool", true))
 		and bool(cue.get("gameplay", false)),
 		"own one-voice group, never steals a voice, a run sound")
-	var catalogs := {}
-	for language: String in ["en", "de", "pl"]:
-		catalogs[language] = FileAccess.get_file_as_string("res://localization/%s.po" % language)
-	var messages := PackedStringArray([PassiveCatalog.display_name(TOTEM), PassiveCatalog.description(TOTEM), card.display_name,
-		card.description, String(node.name), String(node.description), "Chain targets: {before} -> {after}",
+	# The catalog, card and shared node store neutral keys: each is an en.po
+	# key that DE / PL carry in the same context with the English placeholders.
+	# Each English message is the en.po msgstr of such a key.
+	var catalogs := _po_catalogs()
+	var keys := PackedStringArray([PassiveCatalog.display_name(TOTEM), PassiveCatalog.description(TOTEM), card.display_name,
+		card.description, String(node.name), String(node.description)])
+	for line: String in (node.effects as PackedStringArray):
+		keys.append(line)
+	var messages := PackedStringArray(["Chain targets: {before} -> {after}",
 		"A new totem every {before} -> {after}", "Totems at once: {before} -> {after}, at different spots",
 		"Visible enemies on your level only; walls stop the lightning", "Shared passive",
 		"{passive} is no longer owned and is unequipped for every character."])
-	for line: String in (node.effects as PackedStringArray):
-		messages.append(line)
 	var present := true
+	for key in keys:
+		for language: String in catalogs:
+			present = present and _po_key(catalogs, language, key)
 	for message in messages:
 		for language: String in catalogs:
-			present = present and String(catalogs[language]).contains("msgid \"%s\"" % message.c_escape())
+			present = present and _po_has(catalogs, language, message)
 	check(present, "EN/DE/PL carry every Thunder Totem message")
 
 

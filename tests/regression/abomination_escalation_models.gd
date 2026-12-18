@@ -600,7 +600,10 @@ func _test_enums_data() -> void:
 	check(HazardShape.Kind.SECTOR == 0 and HazardShape.Kind.LANE == 1 and HazardShape.Kind.ARC == 2, "shape kinds unchanged")
 	var source := shipped()
 	var pattern := source.quake_pattern
-	check(pattern != null and int(pattern.kind) == 6 and pattern.display_name == "Grave Quake", "data: kind 6, \"Grave Quake\"")
+	# The pattern name is a stable message key with its English en.po text.
+	check(pattern != null and int(pattern.kind) == 6 and pattern.display_name == "pursuer.grave_quake"
+		and LocText.is_key(pattern.display_name) and LocText.source(pattern.display_name) == "Grave Quake",
+		"data: kind 6, \"Grave Quake\"")
 	check(pattern != null and near(pattern.min_range, 2.0) and near(pattern.max_range, 10.0) and pattern.weight > 0.0,
 		"data: 2-10 m, positive weight")
 	var abomination := load(ABOMINATION_BOSS_PATH) as BossDefinition

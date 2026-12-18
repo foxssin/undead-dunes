@@ -10,7 +10,7 @@ extends CanvasLayer
 #   - deduplicated: each achievement id is announced at most once per
 #     session; at most MAX_QUEUE notices wait, the rest are dropped (the
 #     Progress screen always lists every earned achievement)
-#   - stores the English source name and re-renders it on a language change,
+#   - stores the name's message key and re-renders it on a language change,
 #     so switching language never replays or re-awards anything
 #   - reports the screen area it occupies (get_occupied_rect, area_changed),
 #     so the run HUD can keep its centre notifications clear of it
@@ -21,7 +21,8 @@ extends CanvasLayer
 # Emitted when the notice appears, disappears or changes size.
 signal area_changed
 
-const DEFAULT_TEMPLATE := "Achievement earned: {name}"
+# Message key of the default sentence around {name}.
+const DEFAULT_TEMPLATE := "progress.achievement_earned_name"
 const SHOW_SECONDS := 3.5
 const FADE_SECONDS := 0.4
 const MAX_QUEUE := 8
@@ -94,8 +95,8 @@ func _exit_tree() -> void:
 
 
 func announce(achievement_id: StringName, source_name: String, template: String = DEFAULT_TEMPLATE) -> bool:
-	# template: the translatable sentence around {name}; an Ultimate unlock
-	# ("ultimate.<id>") uses "Ultimate unlocked: {name}". Same queue, same
+	# template: the message key of the sentence around {name}; an Ultimate
+	# unlock ("ultimate.<id>") uses "skill.ultimate_unlocked_name". Same queue, same
 	# per-session dedupe, same re-render on a language change.
 	if announced.has(achievement_id):
 		return false

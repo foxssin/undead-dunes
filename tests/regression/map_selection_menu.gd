@@ -65,6 +65,7 @@ const PERSISTED := ["user://input_settings.cfg", "user://locale_settings.cfg", "
 const PAD := 7
 const HINT := "Defeat the Gravebound Pursuer on the Desert Dunes in Endless or Survive 15 Min."
 const IN_DEVELOPMENT := "This world is still in development and cannot be started yet."
+const CANNOT_START := "This world cannot be started."
 # Each minimum is the section's full unconditional count.
 const SECTION_MINIMUMS := {
 	"title": 12, "browse": 18, "confirm": 18, "necropolis": 14, "forged": 41, "repeat": 19, "arena": 6,
@@ -596,8 +597,12 @@ func _test_forged() -> void:
 		var expected_summary := "No valid world is selected. Go back to choose one." if forged == &"sunken_cistern" else "World: Necropolis"
 		check(summary.text == expected_summary, "%s: the summary reads '%s'" % [tag, summary.text])
 		var refusal: Label = select.get("world_label")
-		check(refusal.visible and refusal.text == RunEntryPolicy.message_for(StringName(expected[forged])) and inside(refusal),
-			"%s: the reason is shown at once" % tag)
+		# The policy returns a stable key; the status Label (translation
+		# disabled) shows the rendered English sentence.
+		var reason_key := RunEntryPolicy.message_for(StringName(expected[forged]))
+		var reason_text := IN_DEVELOPMENT if forged == &"necropolis" else CANNOT_START
+		check(refusal.visible and LocText.is_key(reason_key) and LocText.source(reason_key) == reason_text
+			and refusal.text == reason_text and inside(refusal), "%s: the reason is shown at once" % tag)
 		var refused := int(select.get("refused_plays"))
 		select.call("_play")
 		await frames(3)
@@ -702,7 +707,10 @@ func _test_arena() -> void:
 		"an earned Necropolis selection: world_in_development")
 	await frames(4)
 	var notice: Label = current_scene.get("entry_notice")
-	check(on(TITLE_SCENE) and notice != null and notice.text == IN_DEVELOPMENT, "the Title says it is in development")
+	# The Title notice stores the policy key and auto-translates it.
+	check(on(TITLE_SCENE) and notice != null and notice.text == "pursuer.this_world_is_still_in"
+		and LocText.source(notice.text) == IN_DEVELOPMENT and notice.can_auto_translate() and notice.tr(notice.text) == IN_DEVELOPMENT,
+		"the Title says it is in development")
 	if is_instance_valid(unready):
 		unready.queue_free()
 	await frames(2)

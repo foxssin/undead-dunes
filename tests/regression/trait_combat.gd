@@ -270,6 +270,96 @@ func near(a: float, b: float, tolerance: float = 1e-9) -> bool:
 	return absf(a - b) <= tolerance
 
 
+# ---------------------------------------------------- message key helpers --
+# Stored text is a stable neutral KEY; localization/en.po msgstr is the
+# authoritative English. Every check keeps its own independent English literal.
+
+func _en(text: Variant, context: String = "") -> String:
+	# English source of a genuine key; "" for anything else, so a legacy
+	# English literal (an in-memory alias) never passes as a stored key.
+	var key := String(text)
+	return LocText.source(key, context) if LocText.is_key(key, context) else ""
+
+
+func _en_list(texts: Variant) -> PackedStringArray:
+	# The English source of every stored key, in order ("" marks a non-key).
+	var result := PackedStringArray()
+	if texts is Array or texts is PackedStringArray:
+		for text: Variant in texts:
+			result.append(_en(text))
+	return result
+
+
+func _po_entries(language: String) -> Dictionary:
+	# One shipped PO file as written on disk: "context\u0004key" -> msgstr
+	# (header skipped). Parsed from the file, so the in-memory legacy English
+	# aliases never count as catalog entries.
+	var result := {}
+	var entry := {}
+	var field := ""
+	var lines := FileAccess.get_file_as_string("res://localization/%s.po" % language).split("\n")
+	lines.append("")
+	for raw_line: String in lines:
+		var line := raw_line.strip_edges()
+		if line.begins_with("#"):
+			continue
+		if line.is_empty() or ((line.begins_with("msgctxt ") or line.begins_with("msgid ")) and entry.has("msgstr")):
+			if entry.has("msgstr") and not String(entry.get("msgid", "")).is_empty():
+				result[String(entry.get("msgctxt", "")) + "\u0004" + String(entry["msgid"])] = String(entry["msgstr"])
+			entry = {}
+			field = ""
+			if line.is_empty():
+				continue
+		for field_name: String in ["msgctxt", "msgid", "msgstr"]:
+			if line.begins_with(field_name + " "):
+				field = field_name
+				entry[field] = ""
+				line = line.substr(field_name.length() + 1).strip_edges()
+				break
+		if not field.is_empty() and line.length() >= 2 and line.begins_with("\"") and line.ends_with("\""):
+			entry[field] = String(entry[field]) + line.substr(1, line.length() - 2).c_unescape()
+	return result
+
+
+func _po_catalogs() -> Dictionary:
+	# en / de / pl entries as written on disk.
+	var catalogs := {}
+	for language: String in ["en", "de", "pl"]:
+		catalogs[language] = _po_entries(language)
+	return catalogs
+
+
+func _po_has(catalogs: Dictionary, language: String, english: String, context: String = "", translated: bool = false) -> bool:
+	# true when en.po holds at least one neutral key (in `context`) whose msgstr
+	# is exactly `english`, and `language` carries EVERY such key in the same
+	# context with a non-empty msgstr keeping the English placeholders
+	# (`translated`: DE / PL must also differ from the English text).
+	var english_catalog: Dictionary = catalogs.get("en", {})
+	var catalog: Dictionary = catalogs.get(language, {})
+	var found := false
+	for slot: String in english_catalog:
+		var key := slot.get_slice("\u0004", 1)
+		if slot.get_slice("\u0004", 0) != context or String(english_catalog[slot]) != english or key == english \
+				or not LocText.is_key(key, context):
+			continue
+		found = true
+		var text := String(catalog.get(slot, ""))
+		if text.is_empty() or LocText.placeholders(text) != LocText.placeholders(english) \
+				or (translated and language != "en" and text == english):
+			return false
+	return found
+
+
+func _po_key(catalogs: Dictionary, language: String, key: String, context: String = "") -> bool:
+	# true when `key` is a genuine neutral key of en.po (in `context`) and
+	# `language` carries it with a non-empty msgstr keeping its placeholders.
+	var slot := context + "\u0004" + key
+	var english := String((catalogs.get("en", {}) as Dictionary).get(slot, ""))
+	var text := String((catalogs.get(language, {}) as Dictionary).get(slot, ""))
+	return LocText.is_key(key, context) and not english.is_empty() and english != key and not text.is_empty() \
+		and LocText.placeholders(text) == LocText.placeholders(english)
+
+
 func frames(count: int = 3) -> void:
 	for index in range(count):
 		await process_frame
@@ -493,6 +583,8 @@ func _test_catalog() -> void:
 	var achievements := {BERSERKER: SAND_SWEEPER, IRON_SKIN: INTO_THE_DEPTHS, PREDATOR: ABOMINATION_SLAYER}
 	var categories := {BERSERKER: &"offensive", IRON_SKIN: &"defensive", PREDATOR: &"offensive"}
 	var names := {BERSERKER: "Berserker", IRON_SKIN: "Iron Skin", PREDATOR: "Predator"}
+	# The catalog stores neutral keys: the exact stable name keys, English via en.po.
+	var name_keys := {BERSERKER: "king.berserker", IRON_SKIN: "king.iron_skin", PREDATOR: "king.predator"}
 	for trait_id in traits:
 		check(PassiveCatalog.is_trait(trait_id) and PassiveCatalog.kind(trait_id) == &"trait"
 			and PassiveCatalog.upgrade_id(trait_id) == &"" and UpgradeCatalog.passive_card(trait_id) == null
@@ -502,8 +594,9 @@ func _test_catalog() -> void:
 			and achievements[trait_id] == Contract.TRAIT_ACHIEVEMENTS[trait_id],
 			"%s: achievement origin %s, no node, no character" % [trait_id, achievements[trait_id]])
 		check(PassiveCatalog.category(trait_id) == categories[trait_id] and categories[trait_id] == Contract.TRAIT_CATEGORIES[trait_id]
-			and PassiveCatalog.icon_id(trait_id) == trait_id and PassiveCatalog.display_name(trait_id) == names[trait_id]
-			and PassiveCatalog.description(trait_id).contains("every character"),
+			and PassiveCatalog.icon_id(trait_id) == trait_id and PassiveCatalog.display_name(trait_id) == name_keys[trait_id]
+			and _en(PassiveCatalog.display_name(trait_id)) == names[trait_id]
+			and _en(PassiveCatalog.description(trait_id)).contains("every character"),
 			"%s: %s, own icon, name, description" % [trait_id, categories[trait_id]])
 	var berserker := TraitSet.sanitize_condition(PassiveCatalog.entry(BERSERKER).get("condition", {}))
 	check(StringName(berserker.get("kind", &"")) == &"missing_health" and StringName(berserker.get("channel", &"")) == RATE
@@ -555,17 +648,23 @@ func _test_catalog() -> void:
 		and String(Effect.call("base_text", IRON_SKIN)).contains(String(ROWS_PL[2]))
 		and String(Effect.call("base_text", PREDATOR)).contains(String(ROWS_PL[3])), "PL: exact translated rows")
 	gl.set_locale_now("en")
-	for language in ["en", "de", "pl"]:
-		var catalog := FileAccess.get_file_as_string("res://localization/%s.po" % language)
+	# Catalog entries: each English message is the en.po msgstr of a neutral
+	# key that DE / PL carry in the same context with the same placeholders;
+	# the catalog's description keys too; the name keys carry the exact
+	# DE / PL names.
+	var catalogs := _po_catalogs()
+	var name_key_list := ["king.berserker", "king.iron_skin", "king.predator"]
+	for language: String in ["en", "de", "pl"]:
 		var present := true
 		for message: String in NEW_MESSAGES:
-			present = present and catalog.contains("msgid \"%s\"" % message.c_escape())
+			present = present and _po_has(catalogs, language, message)
 		for trait_id in traits:
-			present = present and catalog.contains("msgid \"%s\"" % PassiveCatalog.description(trait_id).c_escape())
+			present = present and _po_key(catalogs, language, PassiveCatalog.description(trait_id))
 		if TRANSLATED_NAMES.has(language):
 			var translated: Array = TRANSLATED_NAMES[language]
+			var language_catalog: Dictionary = catalogs.get(language, {})
 			for index in range(3):
-				present = present and catalog.contains("msgstr \"%s\"" % String(translated[index]))
+				present = present and String(language_catalog.get("\u0004" + String(name_key_list[index]), "")) == String(translated[index])
 		check(present, "%s.po carries every new trait message (names translated in DE / PL)" % language)
 	# Filters: Offensive 9, Defensive 2, Utility 1 (unchanged: Momentum).
 	# CHANGED CONTRACT (recovery traits): Defensive and Utility grew after
@@ -582,10 +681,11 @@ func _test_catalog() -> void:
 		and Contract.FILTER_COUNTS_BEFORE_RECOVERY_TRAITS == {&"": 12, &"offensive": 9, &"defensive": 2, &"utility": 1}
 		and PassiveCatalog.in_category(&"").size() == 21,
 		"filters: Offensive 9 before the survival traits (Berserker, Predator appended), Defensive starts Scrap, Iron Skin; Utility starts Momentum")
-	check((Effect.call("source_messages") as PackedStringArray).has(String(NEW_MESSAGES[3]))
-		and (Effect.call("source_messages") as PackedStringArray).has(String(NEW_MESSAGES[4]))
-		and (Effect.call("source_messages") as PackedStringArray).has(String(NEW_MESSAGES[5]))
-		and (Effect.call("condition_source_messages") as PackedStringArray).has(String(NEW_MESSAGES[6])),
+	# Source messages are neutral keys; their English (en.po) is compared.
+	var channel_english := _en_list(Effect.call("source_messages"))
+	check(channel_english.has(String(NEW_MESSAGES[3])) and channel_english.has(String(NEW_MESSAGES[4]))
+		and channel_english.has(String(NEW_MESSAGES[5]))
+		and _en_list(Effect.call("condition_source_messages")).has(String(NEW_MESSAGES[6])),
 		"the new channel and condition messages are source messages")
 
 

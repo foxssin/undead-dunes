@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1_upgrade")
 id = &"long_shells"
-display_name = "LONG SHELLS"
-description = "Pellets fly further before fading."
+display_name = "upgrade.long_shells"
+description = "upgrade.pellets_fly_further_before_fading"
 category = 1
 character_tags = PackedStringArray("scattergunner")
 max_rank = 5

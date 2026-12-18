@@ -87,6 +87,11 @@ func check(value: bool, label: String) -> void:
 		print("FAIL: ", label)
 
 
+func _keyed(value: String, key: String, english: String) -> bool:
+	# Exactly the stable message key, with its independent English en.po text.
+	return value == key and LocText.is_key(key) and LocText.source(key) == english
+
+
 func frames(count: int = 3) -> void:
 	for index in range(count):
 		await process_frame
@@ -252,9 +257,13 @@ func _test_stable_ids_and_data() -> void:
 	var hot: UpgradeDefinition = Catalog.get_definition(&"long_barrel")
 	var impact: UpgradeDefinition = Catalog.get_definition(&"stopping_power")
 	var harvest: UpgradeDefinition = Catalog.get_definition(&"heavy_slash")
-	check(hot != null and hot.display_name == "HOT BARREL" and hot.max_rank == 3, "long_barrel is HOT BARREL with 3 ranks")
-	check(impact != null and impact.display_name == "HEAVY IMPACT" and impact.max_rank == 3, "stopping_power is HEAVY IMPACT with 3 ranks")
-	check(harvest != null and harvest.display_name == "SOUL HARVEST" and harvest.max_rank == 3, "heavy_slash is SOUL HARVEST with 3 ranks")
+	# Names are stable message keys; the English text comes from en.po.
+	check(hot != null and _keyed(hot.display_name, "upgrade.hot_barrel", "HOT BARREL") and hot.max_rank == 3,
+		"long_barrel is HOT BARREL with 3 ranks")
+	check(impact != null and _keyed(impact.display_name, "upgrade.heavy_impact", "HEAVY IMPACT") and impact.max_rank == 3,
+		"stopping_power is HEAVY IMPACT with 3 ranks")
+	check(harvest != null and _keyed(harvest.display_name, "upgrade.soul_harvest", "SOUL HARVEST") and harvest.max_rank == 3,
+		"heavy_slash is SOUL HARVEST with 3 ranks")
 	check(not hot.has_stat("speed_mult") and not hot.has_stat("range_mult"), "Hot Barrel has no permanent speed/range increase")
 	check(not harvest.has_stat("knockback_mult") and not harvest.has_stat("knockback_add"), "Soul Harvest removed Heavy Slash's knockback multiplier")
 	check(Catalog.validate().is_empty(), "the upgrade catalog validates (%s)" % str(Catalog.validate()))
@@ -264,8 +273,11 @@ func _test_stable_ids_and_data() -> void:
 	var pellets: UpgradeDefinition = Catalog.get_definition(&"extra_pellets")
 	check(is_equal_approx(pellets.get_value("damage_mult", 3), 1.6), "Extra Pellets keeps its 5/6/7/8 salvo budget")
 	# Descriptions are explicit about the pierce-first policy.
-	check(String(Catalog.get_definition(&"piercing_rounds").description).contains("before any Ricochet")
-		and String(Catalog.get_definition(&"ricochet").description).contains("Pierce is spent"),
+	# (descriptions are message keys: the English en.po text is checked)
+	var pierce_key := String(Catalog.get_definition(&"piercing_rounds").description)
+	var ricochet_key := String(Catalog.get_definition(&"ricochet").description)
+	check(LocText.is_key(pierce_key) and LocText.source(pierce_key).contains("before any Ricochet")
+		and LocText.is_key(ricochet_key) and LocText.source(ricochet_key).contains("Pierce is spent"),
 		"Pierce and Ricochet descriptions state the pierce-first order")
 	for locale in ["de", "pl"]:
 		var translation: Translation = TranslationServer.get_translation_object(locale)

@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1_upgrade")
 id = &"shrapnel_charge"
-display_name = "SHRAPNEL CHARGE"
-description = "Some pellets leave a ground shard at their first hit or range end. Each shard hurts one enemy once."
+display_name = "skill.shrapnel_charge"
+description = "skill.some_pellets_leave_ground_shard"
 category = 0
 character_tags = PackedStringArray("scattergunner")
 max_rank = 3

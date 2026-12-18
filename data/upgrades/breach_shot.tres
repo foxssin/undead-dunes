@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1_upgrade")
 id = &"breach_shot"
-display_name = "BREACH SHOT"
-description = "Pellets punch through, losing damage each time."
+display_name = "upgrade.breach_shot"
+description = "upgrade.pellets_punch_through_losing_damage"
 category = 0
 character_tags = PackedStringArray("scattergunner")
 max_rank = 3

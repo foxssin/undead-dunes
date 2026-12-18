@@ -5,8 +5,9 @@
 [resource]
 script = ExtResource("1_blessing")
 id = &"buried_talisman"
-display_name = "Buried Talisman"
+display_name = "oasis.buried_talisman"
+title_name = "oasis.buried_talisman_caps"
 kind = 5
 bonus = 0.25
 duration_seconds = 60.0
-flavor = "An old charm hums whenever you gather shards."
+flavor = "oasis.old_charm_hums_whenever_you"

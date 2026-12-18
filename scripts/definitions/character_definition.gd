@@ -26,11 +26,11 @@ extends Resource
 
 # Stable identifier for logs/tests and the card node name.
 @export var id: StringName = &"survivor"
-# Short name used in the HUD and the "Selected: ..." line.
-@export var display_name: String = "Survivor"
-# Two-line card heading: character name, then weapon, e.g.
-# "Gunslinger\nPistol" (no difficulty label). When empty, the card shows
-# display_name and the weapon's display_name instead.
+# Message key of the short name used in the HUD and the "Selected: ..." line.
+@export var display_name: String = "character.survivor"
+# Message key of the two-line card heading: character name, then weapon, e.g.
+# "character.gunslinger_pistol" (no difficulty label). When empty, the card
+# shows display_name and the weapon's display_name instead.
 @export_multiline var card_title: String = ""
 # Lower values appear first on the selection screen. Ties keep catalog order.
 @export var menu_order: int = 0
@@ -56,8 +56,8 @@ extends Resource
 #   hide_weapon_with_sprite  hide the code-built weapon while sprite art is
 #                          active (the art already draws the weapon)
 # Characters without art (Desert Reaper, Scattergunner) keep their coloured
-# body AND their visible weapon model. Text fields above are English SOURCE
-# messages translated at display (see README "Localization").
+# body AND their visible weapon model. Text fields above are neutral message
+# keys translated at display (see README "Localization").
 #
 # appearance (ActorAppearance, docs/ARCHITECTURE.md "Actor presentation") is
 # the replaceable look on top of these compatible fields:
@@ -126,6 +126,11 @@ func uses_custom_visual() -> bool:
 
 
 func get_card_title() -> String:
+	# card_title is a message key (Labels translate it automatically). Without
+	# one, two separately translated LINES are returned in the CURRENT
+	# language (keys are never glued into one untranslatable string).
 	if card_title != "":
 		return card_title
-	return "%s\n%s" % [display_name, weapon.display_name if weapon != null else ""]
+	if weapon == null:
+		return display_name
+	return LocText.translate(display_name) + "\n" + LocText.translate(weapon.display_name)

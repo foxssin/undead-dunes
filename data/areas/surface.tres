@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_area")
 id = &"surface"
-display_name = "The Desert Dunes"
+display_name = "world.desert_dunes"
 visual_scene_path = "res://scenes/areas/surface_area.tscn"
 music_cue = &""
 bounded = false
@@ -16,6 +16,6 @@ portal_fixed = false
 portal_point = Vector3(0, 0, 0)
 portal_target = &"cistern"
 portal_style = &"quicksand"
-portal_label = "QUICKSAND"
+portal_label = "world.quicksand"
 has_arrival_point = false
 arrival_point = Vector3(0, 0, 0)

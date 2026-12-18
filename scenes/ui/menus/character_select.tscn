@@ -55,13 +55,13 @@ theme_override_constants/separation = 12
 layout_mode = 2
 theme_override_font_sizes/font_size = 34
 theme_override_colors/font_color = Color(1, 0.83, 0.49, 1)
-text = "CHOOSE YOUR SURVIVOR"
+text = "character.choose_your_survivor"
 horizontal_alignment = 1
 
 [node name="Instructions" type="Label" parent="MarginContainer/VBoxContainer"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
-text = "Choose a weapon. Shape your run."
+text = "character.choose_weapon_shape_your_run"
 horizontal_alignment = 1
 
 [node name="ScrollContainer" type="ScrollContainer" parent="MarginContainer/VBoxContainer"]
@@ -84,7 +84,6 @@ columns = 3
 [node name="SelectedLabel" type="Label" parent="MarginContainer/VBoxContainer"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
-text = "Selected: Gunslinger / Pistol"
 horizontal_alignment = 1
 
 [node name="Actions" type="HBoxContainer" parent="MarginContainer/VBoxContainer"]
@@ -96,16 +95,15 @@ alignment = 1
 custom_minimum_size = Vector2(140, 48)
 layout_mode = 2
 theme_override_font_sizes/font_size = 22
-text = "Back"
+text = "prompt.back"
 
 [node name="PlayButton" type="Button" parent="MarginContainer/VBoxContainer/Actions"]
 custom_minimum_size = Vector2(140, 48)
 layout_mode = 2
 theme_override_font_sizes/font_size = 22
-text = "Play"
+text = "prompt.play"
 
 [node name="Hint" type="Label" parent="MarginContainer/VBoxContainer"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 14
-text = "Arrows + Enter to select  |  Tab to navigate  |  Mouse + click to attack"
 horizontal_alignment = 1

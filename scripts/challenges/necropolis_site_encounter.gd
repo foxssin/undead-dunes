@@ -68,7 +68,7 @@ const REVEAL_SOUND := &"insight_reveal"
 @export var site_scene: PackedScene
 # Null = the subclass's default_timing().
 @export var timing: EncounterTimingPolicy
-@export var prompt_verb: String = "Examine"
+@export var prompt_verb: String = "combat.examine"
 @export var site_lifetime_seconds: float = 120.0
 @export var interact_radius: float = 2.8
 @export var footprint_margin: float = 2.4
@@ -266,7 +266,7 @@ func appearance_block_reason(now: float) -> StringName:
 func use_block_reason() -> String:
 	# The live permission of a use ("" = allowed); source messages.
 	if context.run_state.expired:
-		return LocText.mark("The run is over.")
+		return LocText.mark("insight.run_is_over")
 	var reason := context.interaction_block_reason()
 	if not reason.is_empty():
 		return reason
@@ -351,7 +351,7 @@ static func _flat(a: Vector3, b: Vector3) -> float:
 
 func loop_name() -> String:
 	# Source message naming the loop the site stands on.
-	return LocText.mark("West loop") if site_point.x < 0.0 else LocText.mark("East loop")
+	return LocText.mark("gravekeeper.west_loop") if site_point.x < 0.0 else LocText.mark("gravekeeper.east_loop")
 
 
 func _expire_site(now: float) -> void:
@@ -512,7 +512,7 @@ func _update_guidance() -> void:
 		if phase != Phase.BUSY:
 			context.hud.update_status_line(site_id, null)
 		return
-	context.hud.update_status_line(site_id, LocText.msg("{site}: {loop}, {distance}m",
+	context.hud.update_status_line(site_id, LocText.msg("gravekeeper.site_loop_distance_m",
 		{"site": LocText.msg(display_name), "loop": LocText.msg(loop_name()),
 			"distance": roundi(_flat(context.player.global_position, site_point))}),
 		clampf(site_left / maxf(site_lifetime_seconds, 0.001), 0.0, 1.0))

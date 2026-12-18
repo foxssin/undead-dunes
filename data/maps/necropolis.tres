@@ -60,14 +60,14 @@ weights = PackedFloat32Array(0.06, 0.15, 0.14, 0.17, 0.21, 0.27)
 [resource]
 script = ExtResource("1_map")
 id = &"necropolis"
-display_name = "Necropolis"
+display_name = "pursuer.necropolis"
 content_ready = true
-locked_hint = "Defeat the Gravebound Pursuer on the Desert Dunes in Endless or Survive 15 Min."
+locked_hint = "pursuer.defeat_gravebound_pursuer_on_desert"
 home_area = ExtResource("10_home")
 insight_sites = false
 insight_encounters = true
 optional_boss = ExtResource("20_king")
-loading_message = "Preparing the necropolis..."
+loading_message = "pursuer.preparing_necropolis"
 spawn_stages = Array[ExtResource("2_stage")]([SubResource("Stage_walkers_only"), SubResource("Stage_runners_join"), SubResource("Stage_jackals_join"), SubResource("Stage_tanks_join"), SubResource("Stage_bloated_join"), SubResource("Stage_late_mix")])
 music_cue = &"necropolis"
 regular_boss_music_cue = &"gravekeeper"

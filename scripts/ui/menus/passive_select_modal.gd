@@ -188,7 +188,7 @@ func _ready() -> void:
 	row.name = "Buttons"
 	row.add_theme_constant_override("separation", 12)
 	column.add_child(row)
-	back_button = _action_button("BackButton", LocText.mark("Back"))
+	back_button = _action_button("BackButton", LocText.mark("prompt.back"))
 	back_button.pressed.connect(_on_back)
 	row.add_child(back_button)
 	unequip_button = _action_button("UnequipButton", "")
@@ -198,8 +198,8 @@ func _ready() -> void:
 	equip_button.pressed.connect(_on_equip)
 	row.add_child(equip_button)
 	prompts = PromptBar.new()
-	prompts.set_entries([[GameInput.PROMPT_NAVIGATE, LocText.mark("Navigate")],
-		[GameInput.PROMPT_CONFIRM, LocText.mark("Select")], [GameInput.PROMPT_BACK, LocText.mark("Back")]])
+	prompts.set_entries([[GameInput.PROMPT_NAVIGATE, LocText.mark("prompt.navigate")],
+		[GameInput.PROMPT_CONFIRM, LocText.mark("prompt.select")], [GameInput.PROMPT_BACK, LocText.mark("prompt.back")]])
 	column.add_child(prompts)
 	resized.connect(_layout)
 	box.minimum_size_changed.connect(_layout.call_deferred)
@@ -464,12 +464,12 @@ func render() -> void:
 	var current := slot_passive(view, slot_index)
 	var character_name := _character_name(character_id)
 	head_icon.texture = IconArt.texture(PassiveCatalog.icon_id(current) if current != PassiveCatalog.NONE else &"passive_slots")
-	title_label.text = LocText.tr_format("Choose a passive for slot {slot}", {"slot": slot_index + 1})
+	title_label.text = LocText.tr_format("shared.choose_passive_for_slot_slot", {"slot": slot_index + 1})
 	if current == PassiveCatalog.NONE:
-		subtitle_label.text = LocText.tr_format("{character}: slot {slot} is empty", {"character": character_name,
+		subtitle_label.text = LocText.tr_format("shared.character_slot_slot_is_empty", {"character": character_name,
 			"slot": slot_index + 1})
 	else:
-		subtitle_label.text = LocText.tr_format("{character}: slot {slot} holds {passive}", {"character": character_name,
+		subtitle_label.text = LocText.tr_format("shared.character_slot_slot_holds_passive", {"character": character_name,
 			"slot": slot_index + 1, "passive": LocText.translate(PassiveCatalog.display_name(current))})
 	_render_filters()
 	_render_cards()
@@ -483,9 +483,9 @@ func _render_filters() -> void:
 	for index in range(filter_buttons.size()):
 		var target := filter_ids[index]
 		var button := filter_buttons[index]
-		var label := LocText.translate("All") if target == FILTER_ALL \
+		var label := LocText.translate("shared.all") if target == FILTER_ALL \
 			else LocText.translate(PassiveCatalog.category_name(target))
-		button.text = LocText.tr_format("{filter} ({count})", {"filter": label,
+		button.text = LocText.tr_format("shared.filter_count", {"filter": label,
 			"count": PassiveCatalog.in_category(target).size()})
 		var active := target == filter
 		button.add_theme_stylebox_override("normal", Style.box(accent if active else BRONZE,
@@ -518,28 +518,28 @@ func _render_cards() -> void:
 		button.add_theme_stylebox_override("focus", Style.box(accent, Color(0, 0, 0, 0), 3))
 		button.tooltip_text = "%s\n%s" % [name_label.text, state_label.text]
 	empty_label.visible = shown.is_empty()
-	empty_label.text = LocText.translate("No passives in this category yet. More passives will follow in later updates.")
+	empty_label.text = LocText.translate("shared.no_passives_in_this_category")
 
 
 static func card_name(passive_id: StringName) -> String:
 	# The translated card name; a cardless trait is marked as one.
 	var shown := LocText.translate(PassiveCatalog.display_name(passive_id))
-	return LocText.tr_format("{passive} (trait)", {"passive": shown}) if PassiveCatalog.is_trait(passive_id) else shown
+	return LocText.tr_format("shared.passive_trait", {"passive": shown}) if PassiveCatalog.is_trait(passive_id) else shown
 
 
 static func category_message(passive_id: StringName) -> String:
 	# The English detail category line; a trait also names its kind.
-	return "Category: {category} (trait)" if PassiveCatalog.is_trait(passive_id) else "Category: {category}"
+	return "shared.category_category_trait" if PassiveCatalog.is_trait(passive_id) else "shared.category_category"
 
 
 func state_text(loadout: Dictionary, index: int, passive_id: StringName) -> String:
 	match card_state(loadout, index, passive_id):
 		STATE_EQUIPPED_HERE:
-			return LocText.translate("Equipped in this slot")
+			return LocText.translate("shared.equipped_in_this_slot")
 		STATE_EQUIPPED_OTHER:
-			return LocText.tr_format("Equipped in slot {slot}", {"slot": equipped_slot(loadout, passive_id) + 1})
+			return LocText.tr_format("shared.equipped_in_slot_slot", {"slot": equipped_slot(loadout, passive_id) + 1})
 		STATE_OWNED:
-			return LocText.translate("Owned")
+			return LocText.translate("skill_tree.owned")
 	return OriginText.card_locked_text(known_entry(loadout, passive_id))
 
 
@@ -553,10 +553,10 @@ func _render_detail() -> void:
 	detail_icon.texture = IconArt.texture(PassiveCatalog.icon_id(selected) if has_selection else &"passive_slots")
 	if not has_selection:
 		detail_icon.modulate = LOCKED_TINT
-		detail_name.text = LocText.translate("No passive selected")
+		detail_name.text = LocText.translate("shared.no_passive_selected")
 		# The list already explains the empty category; the detail adds the
 		# next step instead of repeating that note.
-		detail_description.text = LocText.translate("Choose another category to see available passives.")
+		detail_description.text = LocText.translate("shared.choose_another_category_to_see")
 		return
 	var state := card_state(view, slot_index, selected)
 	detail_icon.modulate = LOCKED_TINT if state == STATE_LOCKED else Color.WHITE
@@ -566,17 +566,17 @@ func _render_detail() -> void:
 	detail_state.text = state_text(view, slot_index, selected)
 	detail_state.add_theme_color_override("font_color", _state_color(state))
 	detail_description.text = LocText.translate(PassiveCatalog.description(selected))
-	effect_caption.text = LocText.translate("Effect")
+	effect_caption.text = LocText.translate("shared.effect")
 	detail_base.text = EffectText.base_text(selected)
 	# A trait has no card: max_rank 0, so neither caption nor rank rows.
 	var upgrades: Dictionary = {"max_rank": 0, "ranks": [], "general": []}
 	if not PassiveCatalog.is_trait(selected):
 		upgrades = EffectText.upgrade_ranks(selected)
-	ranks_caption.text = LocText.tr_format("Level-up ranks in a run (up to {max})", {"max": int(upgrades.get("max_rank", 0))})
+	ranks_caption.text = LocText.tr_format("shared.level_up_ranks_in_run", {"max": int(upgrades.get("max_rank", 0))})
 	ranks_caption.visible = int(upgrades.get("max_rank", 0)) > 0
 	var font_scale := Style.COMPACT_SCALE if compact else 1.0
 	for entry: Dictionary in upgrades.get("ranks", []):
-		var rank_label := Style.label(15, GOLD, LocText.tr_format("Rank {rank}/{max}",
+		var rank_label := Style.label(15, GOLD, LocText.tr_format("skill_tree.rank_rank_max",
 			{"rank": int(entry.get("rank", 0)), "max": int(upgrades.get("max_rank", 0))}))
 		rank_label.name = "Rank%d" % int(entry.get("rank", 0))
 		ranks_box.add_child(rank_label)
@@ -615,15 +615,15 @@ func _render_actions() -> void:
 	equip_button.disabled = not bool(state.get("can_equip", false))
 	unequip_button.disabled = not bool(state.get("can_unequip", false))
 	if selected != PassiveCatalog.NONE and PassiveCatalog.has(selected):
-		equip_button.text = LocText.tr_format("Equip {passive} in slot {slot}", {"slot": slot_index + 1,
+		equip_button.text = LocText.tr_format("shared.equip_passive_in_slot_slot", {"slot": slot_index + 1,
 			"passive": LocText.translate(PassiveCatalog.display_name(selected))})
 	else:
-		equip_button.text = LocText.translate("Equip")
+		equip_button.text = LocText.translate("shared.equip")
 	if current != PassiveCatalog.NONE:
-		unequip_button.text = LocText.tr_format("Unequip {passive}", {"passive": LocText.translate(PassiveCatalog.display_name(current))})
+		unequip_button.text = LocText.tr_format("shared.unequip_passive", {"passive": LocText.translate(PassiveCatalog.display_name(current))})
 	else:
-		unequip_button.text = LocText.translate("Unequip")
-	back_button.text = LocText.translate("Back")
+		unequip_button.text = LocText.translate("shared.unequip")
+	back_button.text = LocText.translate("prompt.back")
 	var text := ""
 	if not (_note is String and String(_note).is_empty()):
 		text = LocText.render(_note)
@@ -653,21 +653,21 @@ static func reason_text(reason: StringName, other_slot: int) -> String:
 		&"":
 			return ""
 		&"no_selection":
-			return LocText.translate("Choose a passive from the list first.")
+			return LocText.translate("shared.choose_passive_from_list_first")
 		&"not_owned":
-			return LocText.translate("Locked: buy it in its origin tree first. Nothing was changed.")
+			return LocText.translate("shared.locked_buy_it_in_its")
 		&"unchanged":
-			return LocText.translate("Already equipped in this slot.")
+			return LocText.translate("shared.already_equipped_in_this_slot")
 		&"already_equipped":
-			return LocText.tr_format("Already equipped in slot {slot}. A passive can be equipped only once per character.",
+			return LocText.tr_format("shared.already_equipped_in_slot_slot",
 				{"slot": other_slot + 1})
 		&"slot_locked":
-			return LocText.translate("This slot is locked. Nothing was changed.")
+			return LocText.translate("shared.this_slot_is_locked_nothing")
 		&"read_only":
-			return LocText.translate("This progress file is read-only. Nothing can be bought or reset.")
+			return LocText.translate("skill_tree.this_progress_file_is_read")
 		&"run_active":
-			return LocText.translate("Skill trees can only be changed between runs.")
-	return LocText.translate("This choice is not available. Nothing was changed.")
+			return LocText.translate("skill_tree.skill_trees_can_only_be")
+	return LocText.translate("skill_tree.this_choice_is_not_available")
 
 
 # ----------------------------------------------------------------- actions --

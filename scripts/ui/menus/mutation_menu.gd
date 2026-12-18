@@ -24,8 +24,8 @@ const MAX_CARDS := MutationState.OFFER_SIZE + 1
 
 
 func _build() -> void:
-	heading_source = LocText.mark("ADAPT OR REMAIN HUMAN")
-	info_source = LocText.mark("Mutations last until the run ends. Cures do not remove them.")
+	heading_source = LocText.mark("mutation.adapt_or_remain_human")
+	info_source = LocText.mark("mutation.mutations_last_until_run_ends")
 	_build_readable(MAX_CARDS, INFO_COLOR)
 
 

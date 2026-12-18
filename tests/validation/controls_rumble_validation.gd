@@ -68,6 +68,12 @@ func seconds(value: float) -> void:
 	await create_timer(value, true, false, true).timeout
 
 
+func _input_key(value: Variant, key: String, english: String) -> bool:
+	# Exactly the stable "input"-context key with its independent English text.
+	return String(value) == key and LocText.is_key(key, LocText.INPUT_CONTEXT) \
+		and LocText.source(key, LocText.INPUT_CONTEXT) == english
+
+
 func tap_pad(button: JoyButton, device: int = PAD) -> void:
 	var event := InputEventJoypadButton.new()
 	event.device = device
@@ -329,25 +335,33 @@ func _test_service() -> void:
 # ============================================================== prompts ==
 
 func _test_prompt_descriptors() -> void:
+	# Descriptor words are stable message keys in the "input" context; the
+	# English wording (en.po msgstr) is checked independently, the bracket and
+	# tooltip texts through the real display path (English is active here).
 	var cases := {
-		&"xbox": ["xbox_menu", "Menu", "Menu button"],
-		&"playstation": ["playstation_options", "Options", "Options button"],
+		&"xbox": ["xbox_menu", "input.menu", "Menu", "input.menu_button", "Menu button"],
+		&"playstation": ["playstation_options", "input.options", "Options", "input.options_button", "Options button"],
 	}
 	for family: StringName in cases:
 		var prompt := PromptCatalog.pad_button_prompt(family, JOY_BUTTON_START)
 		var expected: Array = cases[family]
 		check(String(prompt.shape) == "system" and String(prompt.symbol) == String(expected[0]) \
-			and String(prompt.label).is_empty() and String(prompt.name) == String(expected[1]) \
-			and String(prompt.description) == String(expected[2]), "%s pause button is the %s icon" % [family, expected[0]])
-		check(PromptCatalog.bracket_text(prompt) == "[%s]" % expected[1], "%s pause button reads [%s] in sentences" % [family, expected[1]])
-		check(PromptCatalog.accessible_name(prompt) == String(expected[2]), "%s pause button tooltip" % family)
+			and String(prompt.label).is_empty() and _input_key(prompt.name, expected[1], expected[2]) \
+			and _input_key(prompt.description, expected[3], expected[4]), "%s pause button is the %s icon" % [family, expected[0]])
+		check(PromptCatalog.bracket_text(prompt) == "[%s]" % expected[2], "%s pause button reads [%s] in sentences" % [family, expected[2]])
+		check(PromptCatalog.accessible_name(prompt) == String(expected[4]), "%s pause button tooltip" % family)
 	# Neighbouring system buttons are never confused with the pause icon.
-	for entry in [[&"xbox", JOY_BUTTON_BACK, "View"], [&"xbox", JOY_BUTTON_GUIDE, "Xbox"], [&"xbox", JOY_BUTTON_MISC1, "Share"],
-			[&"playstation", JOY_BUTTON_BACK, "Share"], [&"playstation", JOY_BUTTON_GUIDE, "PS"],
-			[&"nintendo", JOY_BUTTON_START, "+"], [&"steam", JOY_BUTTON_START, "Menu"], [&"generic", JOY_BUTTON_START, "Start"]]:
+	# [family, button, stored label, printed English label]; hardware marks
+	# ("PS", "+") are literal, words are "input" keys.
+	for entry in [[&"xbox", JOY_BUTTON_BACK, "input.view", "View"], [&"xbox", JOY_BUTTON_GUIDE, "input.xbox", "Xbox"],
+			[&"xbox", JOY_BUTTON_MISC1, "input.share", "Share"], [&"playstation", JOY_BUTTON_BACK, "input.share", "Share"],
+			[&"playstation", JOY_BUTTON_GUIDE, "PS", "PS"], [&"nintendo", JOY_BUTTON_START, "+", "+"],
+			[&"steam", JOY_BUTTON_START, "input.menu", "Menu"], [&"generic", JOY_BUTTON_START, "input.start", "Start"]]:
 		var other := PromptCatalog.pad_button_prompt(entry[0], entry[1])
-		check(String(other.symbol).is_empty() and String(other.label) == String(entry[2]),
-			"%s button %d keeps its text label %s" % [entry[0], entry[1], entry[2]])
+		var stored_ok := _input_key(other.label, entry[2], entry[3]) if entry[2] != entry[3] \
+			else (String(other.label) == String(entry[2]) and not LocText.is_key(String(other.label), LocText.INPUT_CONTEXT))
+		check(String(other.symbol).is_empty() and stored_ok and PromptCatalog.label_text(other) == String(entry[3]),
+			"%s button %d keeps its text label %s" % [entry[0], entry[1], entry[3]])
 	var faces := PromptCatalog.pad_button_prompt(&"playstation", JOY_BUTTON_A)
 	check(String(faces.symbol) == "cross" and String(faces.description).is_empty(), "PlayStation face symbols unchanged")
 	check(String(PromptCatalog.pad_button_prompt(&"generic", JOY_BUTTON_A).position) == "south", "generic face positions unchanged")
@@ -452,7 +466,12 @@ func _test_controls_menu() -> void:
 	check(not numbers_shown and numeric.search(rumble.tooltip_text + intensity.tooltip_text) == null,
 		"no percentages or numeric strengths in rumble labels/tooltips")
 	check(rumble.selected == 0 and intensity.selected == HIGH and controls.is_intensity_row_visible(), "defaults shown: Enabled + High")
-	check(controls.intensity_row.size() == 3 and controls.intensity_row[0].text == "Rumble intensity", "intensity row sits below Rumble")
+	# The caption stores its stable key and is auto-translated (English here).
+	var intensity_caption: Label = controls.intensity_row[0] if controls.intensity_row.size() > 0 else null
+	check(controls.intensity_row.size() == 3 and intensity_caption != null
+		and intensity_caption.text == "controls.rumble_intensity" and LocText.source(intensity_caption.text) == "Rumble intensity"
+		and intensity_caption.can_auto_translate() and intensity_caption.tr(intensity_caption.text) == "Rumble intensity",
+		"intensity row sits below Rumble")
 	check(controls.get_focus_chain().find(intensity) == controls.get_focus_chain().find(rumble) + 1, "intensity follows Rumble in the chain")
 	check(_neighbor(first_pad, SIDE_TOP) == intensity, "controller column climbs to the intensity row")
 	var save_requests: int = gi.save_requests

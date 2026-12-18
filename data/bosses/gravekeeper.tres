@@ -7,7 +7,7 @@
 [sub_resource type="Resource" id="Pattern_shovel"]
 script = ExtResource("2_pattern")
 id = &"gravekeeper_shovel"
-display_name = "Shovel Sweep"
+display_name = "gravekeeper.shovel_sweep"
 kind = 7
 weight = 1.3
 min_range = 0.0
@@ -21,7 +21,7 @@ attack_sound = &"gravekeeper_shovel_swing"
 [sub_resource type="Resource" id="Pattern_portals"]
 script = ExtResource("2_pattern")
 id = &"gravekeeper_portals"
-display_name = "Grave Portals"
+display_name = "gravekeeper.grave_portals"
 kind = 8
 weight = 1.0
 min_range = 2.0
@@ -34,7 +34,7 @@ telegraph_sound = &"gravekeeper_portal_tell"
 [sub_resource type="Resource" id="Pattern_gates"]
 script = ExtResource("2_pattern")
 id = &"gravekeeper_gates"
-display_name = "Ghost Gates"
+display_name = "gravekeeper.ghost_gates"
 kind = 9
 weight = 0.8
 min_range = 4.0
@@ -47,7 +47,7 @@ telegraph_sound = &"gravekeeper_gate_tell"
 [resource]
 script = ExtResource("1_boss")
 id = &"gravekeeper"
-display_name = "THE GRAVEKEEPER"
+display_name = "gravekeeper.gravekeeper_caps"
 enemy = ExtResource("3_enemy")
 patterns = Array[ExtResource("2_pattern")]([SubResource("Pattern_shovel"), SubResource("Pattern_portals"), SubResource("Pattern_gates")])
 approach_speed = 2.4

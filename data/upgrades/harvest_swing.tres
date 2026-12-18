@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1_upgrade")
 id = &"harvest_swing"
-display_name = "HARVEST SWING"
-description = "Hit three enemies with one swing to empower your next swing. One stored charge at a time."
+display_name = "skill.harvest_swing"
+description = "skill.hit_three_enemies_with_one"
 category = 0
 character_tags = PackedStringArray("desert_reaper")
 max_rank = 3

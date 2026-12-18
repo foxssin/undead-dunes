@@ -8,7 +8,7 @@
 script = ExtResource("1_enemy")
 appearance = ExtResource("9_appearance")
 id = &"thirsting_saint"
-display_name = "The Thirsting Saint"
+display_name = "world.thirsting_saint_2"
 is_boss = true
 movement_speed = 2.6
 max_health = 15000

@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1_upgrade")
 id = &"powder_mark"
-display_name = "POWDER MARK"
-description = "Three hits from different shots mark an enemy. A marked enemy explodes when your weapon kills it."
+display_name = "skill.powder_mark"
+description = "skill.three_hits_from_different_shots"
 category = 0
 character_tags = PackedStringArray("gunslinger")
 max_rank = 3

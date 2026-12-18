@@ -208,7 +208,8 @@ func _build() -> void:
 	_label.outline_modulate = Color(0.08, 0.05, 0.0)
 	_label.no_depth_test = true
 	_label.position.y = 2.6
-	_label.text = "QUICKSAND" if style == &"quicksand" else "RETURN"
+	# Message keys: Label3D translates them (and again on a language change).
+	_label.text = "world.quicksand" if style == &"quicksand" else "world.return"
 	add_child(_label)
 
 

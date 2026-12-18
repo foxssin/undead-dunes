@@ -50,7 +50,7 @@ enum SpreadMode { FAN_STEP, FIXED_TOTAL }
 # The Desert Reaper's file keeps its historical path data/weapons/saber.tres
 # so existing references stay valid; its content is the Scythe, which
 # replaced the earlier saber placeholder.
-@export var display_name: String = "Weapon"
+@export var display_name: String = "skill_tree.weapon"
 @export var attack_style: AttackStyle = AttackStyle.PROJECTILE
 
 @export_group("Cadence")

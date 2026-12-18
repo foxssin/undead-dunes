@@ -450,11 +450,11 @@ func get_action_prompt(action: StringName, force_pad: int = -1) -> Dictionary:
 		PROMPT_AIM:
 			if pad:
 				return PromptCatalog.stick_prompt(family, true)
-			return PromptCatalog.composite_prompt("Mouse", "Mouse", "mouse", "mouse")
+			return PromptCatalog.composite_prompt("input.mouse", "input.mouse", "mouse", "mouse")
 		PROMPT_NAVIGATE:
 			if pad:
 				return PromptCatalog.dpad_prompt(family)
-			return PromptCatalog.composite_prompt("Arrows", "Arrow keys", "keyboard", "key")
+			return PromptCatalog.composite_prompt("input.arrows", "input.arrow_keys", "keyboard", "key")
 		PROMPT_CONFIRM:
 			return get_action_prompt(&"ui_accept", 1 if pad else 0)
 		PROMPT_LOADOUT:
@@ -509,10 +509,13 @@ func _event_prompt(event: InputEvent, family: StringName) -> Dictionary:
 func _keyboard_move_prompt() -> Dictionary:
 	# "WASD" from the four CURRENT keyboard movement bindings (forward, left,
 	# back, right), so a rebinding or an AZERTY layout shows real keys.
+	# Each key's printed text in the current language (engine names such as
+	# "Up" and numbered fallbacks are translated; letters stay as printed).
+	# Built per request, so a language switch re-renders it.
 	var labels := PackedStringArray()
 	for action: StringName in [&"move_forward", &"move_left", &"move_back", &"move_right"]:
 		var prompt := get_binding_prompt(InputSettings.SLOT_KEY, action)
-		labels.append(String(prompt.get("label", "?")))
+		labels.append(PromptCatalog.label_text(prompt))
 	var compact := true
 	for label in labels:
 		if label.length() != 1:

@@ -92,8 +92,8 @@ var refresh_count: int = 0
 var _armed_after_msec: int = 0
 var _waiting_for_release := false
 # What is shown, kept for re-rendering in another language.
-var heading_source: Variant = LocText.mark("THE OASIS OFFERS A GIFT")
-var info_source: Variant = LocText.mark("Choose ONE gift. The oasis dries up afterwards.")
+var heading_source: Variant = LocText.mark("oasis.oasis_offers_gift")
+var info_source: Variant = LocText.mark("oasis.choose_one_gift_oasis_dries")
 var shown_options: Array = []
 var prompt_bar: PromptBar
 
@@ -143,8 +143,8 @@ func _exit_tree() -> void:
 
 func _prompt_entries() -> Array:
 	# Overridden by menus that also allow Back (Insight discoveries).
-	return [[GameInput.PROMPT_NAVIGATE, LocText.mark("Choose")],
-		[GameInput.PROMPT_CONFIRM, LocText.mark("Confirm")]]
+	return [[GameInput.PROMPT_NAVIGATE, LocText.mark("prompt.choose")],
+		[GameInput.PROMPT_CONFIRM, LocText.mark("prompt.confirm")]]
 
 
 func _fit_viewport() -> void:
@@ -213,7 +213,7 @@ func _render_static() -> void:
 		if layout != null:
 			info_label.visible = not info_label.text.is_empty()
 	if layout != null:
-		layout.paused_badge.text = LocText.translate("PAUSED")
+		layout.paused_badge.text = LocText.translate("pause.paused")
 
 
 func _render_options() -> Button:

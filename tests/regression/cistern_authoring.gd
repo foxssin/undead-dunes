@@ -614,7 +614,11 @@ func _test_fidelity() -> void:
 		and near_color(rift_material.emission, Color(1, 0.82, 0.45)) and is_equal_approx(rift_material.emission_energy_multiplier, 1.6),
 		"rift colour; energy 1.6 is the glow centre")
 	var sign_label := stairs.get_node("ReturnSign") as Label3D
-	check(sign_label.text == "RETURN TO THE DUNES" and sign_label.font_size == 72 and sign_label.outline_size == 14
+	# The sign stores its stable key (auto-translated by the Label3D); the
+	# English wording comes from en.po.
+	check(sign_label.text == "world.return_to_dunes" and LocText.source(sign_label.text) == "RETURN TO THE DUNES"
+		and sign_label.auto_translate_mode != Node.AUTO_TRANSLATE_MODE_DISABLED
+		and sign_label.font_size == 72 and sign_label.outline_size == 14
 		and is_equal_approx(sign_label.pixel_size, 0.012) and sign_label.no_depth_test
 		and sign_label.billboard == BaseMaterial3D.BILLBOARD_ENABLED and near(sign_label.position, Vector3(0, 5.6, -6)), "return sign")
 	check(near_color((load(STAIRS_MATERIAL) as StandardMaterial3D).albedo_color, Color(0.55, 0.5, 0.38)), "stair colour")
@@ -1397,7 +1401,8 @@ func _test_freeze() -> void:
 	check(raw.id == &"cistern" and raw.visual_scene_path == CISTERN_SCENE, "cistern.tres id and scene path")
 	check(raw.bounded and raw.bounds == WORLD_BOUNDS and is_equal_approx(raw.floor_y, 0.0), "cistern.tres bounds and floor")
 	check(raw.portal_fixed and near(raw.portal_point, WORLD_PORTAL) and raw.portal_target == &"surface", "cistern.tres fixed return portal")
-	check(raw.portal_style == &"stairs" and raw.portal_label == "RETURN", "cistern.tres portal style and label")
+	check(raw.portal_style == &"stairs" and raw.portal_label == "world.return" and LocText.is_key(raw.portal_label)
+		and LocText.source(raw.portal_label) == "RETURN", "cistern.tres portal style and label")
 	check(raw.has_arrival_point and near(raw.arrival_point, WORLD_ARRIVAL), "cistern.tres arrival")
 	check(not raw.oasis_allowed and raw.map != null and raw.map.id == &"sunken_cistern", "cistern.tres rules and map")
 	var scarab := load("res://data/enemies/scarab.tres") as Resource

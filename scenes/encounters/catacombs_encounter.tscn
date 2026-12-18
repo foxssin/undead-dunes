@@ -12,9 +12,9 @@
 script = ExtResource("1_script")
 area_id = &"necropolis"
 site_id = &"catacombs"
-display_name = "Crypt Stairs"
+display_name = "gravekeeper.crypt_stairs"
 site_scene = ExtResource("2_site")
-prompt_verb = "Descend"
+prompt_verb = "gravekeeper.descend"
 site_lifetime_seconds = 100.0
 footprint_margin = 2.4
 beam_color = Color(1, 0.5, 0.2, 0.45)

@@ -178,6 +178,66 @@ func _same_ids(actual: Array, expected: Array) -> bool:
 	return true
 
 
+# ---------------------------------------------------- message key helpers --
+# Stored text is a stable neutral KEY; localization/en.po msgstr is the
+# authoritative English. Every check keeps its own independent English literal.
+
+func _en(text: Variant, context: String = "") -> String:
+	# English source of a genuine key; "" for anything else, so a legacy
+	# English literal (an in-memory alias) never passes as a stored key.
+	var key := String(text)
+	return LocText.source(key, context) if LocText.is_key(key, context) else ""
+
+
+func _po_entries(language: String) -> Dictionary:
+	# One shipped PO file as written on disk: "context\u0004key" -> msgstr
+	# (header skipped). Parsed from the file, so the in-memory legacy English
+	# aliases never count as catalog entries.
+	var result := {}
+	var entry := {}
+	var field := ""
+	var lines := FileAccess.get_file_as_string("res://localization/%s.po" % language).split("\n")
+	lines.append("")
+	for raw_line: String in lines:
+		var line := raw_line.strip_edges()
+		if line.begins_with("#"):
+			continue
+		if line.is_empty() or ((line.begins_with("msgctxt ") or line.begins_with("msgid ")) and entry.has("msgstr")):
+			if entry.has("msgstr") and not String(entry.get("msgid", "")).is_empty():
+				result[String(entry.get("msgctxt", "")) + "\u0004" + String(entry["msgid"])] = String(entry["msgstr"])
+			entry = {}
+			field = ""
+			if line.is_empty():
+				continue
+		for field_name: String in ["msgctxt", "msgid", "msgstr"]:
+			if line.begins_with(field_name + " "):
+				field = field_name
+				entry[field] = ""
+				line = line.substr(field_name.length() + 1).strip_edges()
+				break
+		if not field.is_empty() and line.length() >= 2 and line.begins_with("\"") and line.ends_with("\""):
+			entry[field] = String(entry[field]) + line.substr(1, line.length() - 2).c_unescape()
+	return result
+
+
+func _po_catalogs() -> Dictionary:
+	# en / de / pl entries as written on disk.
+	var catalogs := {}
+	for language: String in ["en", "de", "pl"]:
+		catalogs[language] = _po_entries(language)
+	return catalogs
+
+
+func _po_key(catalogs: Dictionary, language: String, key: String, context: String = "") -> bool:
+	# true when `key` is a genuine neutral key of en.po (in `context`) and
+	# `language` carries it with a non-empty msgstr keeping its placeholders.
+	var slot := context + "\u0004" + key
+	var english := String((catalogs.get("en", {}) as Dictionary).get(slot, ""))
+	var text := String((catalogs.get(language, {}) as Dictionary).get(slot, ""))
+	return LocText.is_key(key, context) and not english.is_empty() and english != key and not text.is_empty() \
+		and LocText.placeholders(text) == LocText.placeholders(english)
+
+
 # ---------------------------------------------------------------- catalog --
 
 func _test_catalog() -> void:
@@ -262,22 +322,22 @@ func _test_catalog() -> void:
 	check(is_equal_approx(Catalog.duration(&"last_harvest"), 9.0 * 0.125 + 8.0 * 0.25), "Last Harvest sequence length 3.125 s")
 	check(is_equal_approx(float(harvest.dashes) * float(harvest.damage_d), 18.0),
 		"the changed per-target maximum is explicit: nine dashes x 2 D = 18 D (never divided back down)")
-	# The numbers named in player-facing texts agree with TUNING.
-	check(Catalog.description(&"sun_lance").contains("5 seconds") and Catalog.description(&"crossfire").contains("10 seconds")
-		and Catalog.description(&"dragon_breath").contains("three") and Catalog.description(&"last_harvest").contains("8-metre")
-		and Catalog.description(&"last_harvest").begins_with("Nine"),
+	# The numbers named in player-facing texts agree with TUNING (the catalog
+	# stores description keys; their en.po English is checked).
+	check(_en(Catalog.description(&"sun_lance")).contains("5 seconds") and _en(Catalog.description(&"crossfire")).contains("10 seconds")
+		and _en(Catalog.description(&"dragon_breath")).contains("three") and _en(Catalog.description(&"last_harvest")).contains("8-metre")
+		and _en(Catalog.description(&"last_harvest")).begins_with("Nine"),
 		"descriptions name the actual duration / counts / dash length")
 	# A copy never aliases the shared table.
 	sun["duration"] = 99.0
 	check(Catalog.tuning(&"sun_lance").duration == 5.0, "tuning() returns a copy")
-	# Texts: every name/description is a real source message in EN/DE/PL.
-	var catalogs := {}
-	for language in ["en", "de", "pl"]:
-		catalogs[language] = FileAccess.get_file_as_string("res://localization/%s.po" % language)
+	# Texts: every name/description is a neutral en.po key that EN/DE/PL carry
+	# in the same context with the English placeholders (labels show English).
+	var catalogs := _po_catalogs()
 	for message in Catalog.source_messages():
 		for language: String in catalogs:
-			check(String(catalogs[language]).contains("msgid \"%s\"" % message.c_escape()),
-				"%s.po has \"%s\"" % [language, message.left(32)])
+			check(_po_key(catalogs, language, message),
+				"%s.po has \"%s\"" % [language, LocText.source(message).left(32)])
 	check(Catalog.sfx(&"sun_lance") == &"ultimate_sun_lance" and load("res://scripts/audio/sound_bank.gd").has_sfx(&"ultimate_ready"),
 		"SFX ids exist in the existing SoundBank")
 	var bank: Variant = load("res://scripts/audio/sound_bank.gd")
@@ -797,7 +857,9 @@ func _test_input() -> void:
 	check(String(gi.get_binding_prompt(&"pad", &"ultimate").get("label", "")) == "RS", "Xbox prompt RS")
 	gi.set_prompt_family(&"auto")
 	var controls: Dictionary = load("res://scripts/ui/menus/controls_menu.gd").get_script_constant_map()
-	check(String((controls["ACTION_NAMES"] as Dictionary).get(&"ultimate", "")) == "Ultimate", "Controls menu row name")
+	# The row stores the exact neutral key; its en.po English is the row name.
+	var ultimate_row := String((controls["ACTION_NAMES"] as Dictionary).get(&"ultimate", ""))
+	check(ultimate_row == "skill.ultimate" and _en(ultimate_row) == "Ultimate", "Controls menu row name")
 	# Parsing: "none" only for the optional action.
 	check(InputSettings.is_unbound({"type": "none"}) and not InputSettings.is_valid_binding(&"key", {"type": "none"}),
 		"the unbound descriptor is never a valid binding")

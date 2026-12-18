@@ -162,22 +162,30 @@ static func _clean_weight(raw: Variant, option: StringName) -> float:
 
 static func default_blessings() -> Array[BlessingDefinition]:
 	# Built-in fallback that matches the shipped data/blessings files.
+	# Names are message keys: [display name, upper-case card title].
 	var pool: Array[BlessingDefinition] = [
-		_make(&"swift_sands", "Flowing Sands", BlessingDefinition.KIND_MOVE_SPEED, 0.20, 45.0),
-		_make(&"suns_fury", "Sun's Fury", BlessingDefinition.KIND_ATTACK_RATE, 0.20, 45.0),
-		_make(&"desert_hunter", "Desert Hunter", BlessingDefinition.KIND_WEAPON_DAMAGE, 0.25, 45.0),
-		_make(&"steady_pulse", "Steady Pulse", BlessingDefinition.KIND_INFECTION_SLOW, 0.40, 60.0),
-		_make(&"oasis_ward", "Oasis Ward", BlessingDefinition.KIND_WARD, 0.0, 30.0, 3, 4.0),
-		_make(&"buried_talisman", "Buried Talisman", BlessingDefinition.KIND_SHARD_XP, 0.25, 60.0),
+		_make(&"swift_sands", ["oasis.flowing_sands", "oasis.flowing_sands_caps"],
+			BlessingDefinition.KIND_MOVE_SPEED, 0.20, 45.0),
+		_make(&"suns_fury", ["oasis.suns_fury", "oasis.suns_fury_caps"],
+			BlessingDefinition.KIND_ATTACK_RATE, 0.20, 45.0),
+		_make(&"desert_hunter", ["oasis.desert_hunter", "oasis.desert_hunter_caps"],
+			BlessingDefinition.KIND_WEAPON_DAMAGE, 0.25, 45.0),
+		_make(&"steady_pulse", ["oasis.steady_pulse", "oasis.steady_pulse_caps"],
+			BlessingDefinition.KIND_INFECTION_SLOW, 0.40, 60.0),
+		_make(&"oasis_ward", ["oasis.oasis_ward", "oasis.oasis_ward_caps"],
+			BlessingDefinition.KIND_WARD, 0.0, 30.0, 3, 4.0),
+		_make(&"buried_talisman", ["oasis.buried_talisman", "oasis.buried_talisman_caps"],
+			BlessingDefinition.KIND_SHARD_XP, 0.25, 60.0),
 	]
 	return pool
 
 
-static func _make(id: StringName, name: String, kind: int, bonus: float, seconds: float, charges: int = 0,
+static func _make(id: StringName, names: Array, kind: int, bonus: float, seconds: float, charges: int = 0,
 		immunity: float = 0.0) -> BlessingDefinition:
 	var definition := BlessingDefinition.new()
 	definition.id = id
-	definition.display_name = name
+	definition.display_name = String(names[0])
+	definition.title_name = String(names[1])
 	definition.kind = kind
 	definition.bonus = bonus
 	definition.duration_seconds = seconds

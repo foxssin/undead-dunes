@@ -131,8 +131,8 @@ func _ready() -> void:
 	reroll_button.disabled = true
 	MenuFocus.sync_disabled([reroll_button])
 	_bind_callbacks(offer_version)
-	layout.set_prompts([[GameInput.PROMPT_NAVIGATE, LocText.mark("Choose")]],
-		[[GameInput.PROMPT_CONFIRM, LocText.mark("Confirm")]])
+	layout.set_prompts([[GameInput.PROMPT_NAVIGATE, LocText.mark("prompt.choose")]],
+		[[GameInput.PROMPT_CONFIRM, LocText.mark("prompt.confirm")]])
 	prompt_bar = layout.prompt_bar
 	if artwork == null:
 		artwork = ChoiceArtwork.load_default()
@@ -274,27 +274,27 @@ func _render() -> Button:
 		return null
 	render_count += 1
 	var upgrades: UpgradeState = _player.upgrades
-	layout.heading.text = LocText.translate("LEVEL UP")
-	layout.context_label.text = LocText.tr_format("Level {level} / choose 1 upgrade", {"level": _reached_level})
-	layout.paused_badge.text = LocText.translate("PAUSED")
+	layout.heading.text = LocText.translate("card.level_up")
+	layout.context_label.text = LocText.tr_format("card.level_level_choose_1_upgrade", {"level": _reached_level})
+	layout.paused_badge.text = LocText.translate("pause.paused")
 	# FIVE-SKILL BUILD status (UpgradeState): the slot count, or the exact
 	# MAX LEVEL status (the offer then holds the endless Dune Mastery reward).
 	var build := upgrades.get_build_status()
 	var maximum := int(build.get("max", UpgradeState.MAX_SELECTED_SKILLS))
 	if bool(build.get("complete", false)):
-		layout.status_label.text = LocText.translate("MAX LEVEL")
+		layout.status_label.text = LocText.translate("upgrade_menu.max_level")
 	else:
-		layout.status_label.text = LocText.tr_format("Skills: {count} / {max}",
+		layout.status_label.text = LocText.tr_format("upgrade_menu.skills_count_max",
 			{"count": int(build.get("selected", 0)), "max": maximum})
 	var lines := PackedStringArray()
 	if _choices_waiting > 0:
-		lines.append(LocText.tr_format("Level-up choices still waiting: {count}", {"count": _choices_waiting}))
+		lines.append(LocText.tr_format("upgrade_menu.level_up_choices_still_waiting", {"count": _choices_waiting}))
 	if offer_ids.size() < choices.size():
-		lines.append(LocText.tr_format("Upgrades left to offer: {count}", {"count": offer_ids.size()}))
+		lines.append(LocText.tr_format("upgrade_menu.upgrades_left_to_offer_count", {"count": offer_ids.size()}))
 	if bool(build.get("full", false)) and not bool(build.get("complete", false)):
-		lines.append(LocText.tr_format("Build full: only ranks of your {max} skills can appear.", {"max": maximum}))
+		lines.append(LocText.tr_format("upgrade_menu.build_full_only_ranks_of", {"max": maximum}))
 	if int(build.get("selected", 0)) > 0:
-		lines.append(LocText.tr_format("Your skills: {skills}", {"skills": upgrades.describe_selected_skills()}))
+		lines.append(LocText.tr_format("upgrade_menu.your_skills_skills", {"skills": upgrades.describe_selected_skills()}))
 	# (Shared progression: the reward-chest "+1 Insight" hint is retired with the chest
 	# Insight source; Insight is a permanent shared node now.)
 	var reroll_reason := _render_reroll()
@@ -344,21 +344,21 @@ func _render_reroll() -> String:
 	# (never a count) and says where to unlock it; locked / exhausted / no
 	# alternative are three different lines.
 	if bool(reroll_status.get("locked", false)):
-		reroll_button.text = LocText.translate("Reroll (locked)")
+		reroll_button.text = LocText.translate("shared.reroll_locked")
 		reroll_button.disabled = true
-		reroll_button.tooltip_text = LocText.translate("Unlock level-up rerolls in the Shared Skill Tree.")
-		return LocText.translate("Rerolls are locked: unlock them in the Shared Skill Tree.")
-	reroll_button.text = LocText.tr_format("Reroll ({count})", {"count": remaining})
+		reroll_button.tooltip_text = LocText.translate("shared.unlock_level_up_rerolls_in")
+		return LocText.translate("shared.rerolls_are_locked_unlock_them")
+	reroll_button.text = LocText.tr_format("upgrade_menu.reroll_count", {"count": remaining})
 	reroll_button.disabled = not enabled
-	reroll_button.tooltip_text = LocText.tr_format("Replace these cards with a new draw. Free rerolls left this run: {count} / {max}",
+	reroll_button.tooltip_text = LocText.tr_format("upgrade_menu.replace_these_cards_with_new",
 		{"count": remaining, "max": maximum})
 	if enabled or selection_submitted:
 		return ""
 	match reason:
 		&"exhausted":
-			return LocText.translate("No free rerolls left this run.")
+			return LocText.translate("upgrade_menu.no_free_rerolls_left_this")
 		&"no_alternative":
-			return LocText.translate("Reroll unavailable: no other upgrade can be offered.")
+			return LocText.translate("upgrade_menu.reroll_unavailable_no_other_upgrade")
 	return ""
 
 

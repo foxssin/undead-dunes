@@ -126,13 +126,14 @@ func _ready() -> void:
 	grid.add_theme_constant_override("h_separation", 14)
 	grid.add_theme_constant_override("v_separation", 6)
 	column.add_child(grid)
-	effect_caption = _caption(grid, "Effect")
+	# Caption keys; _render() writes their current-language text.
+	effect_caption = _caption(grid, "shared.effect")
 	effect_label = _value(grid, "EffectValue")
-	cost_caption = _caption(grid, "Cost")
+	cost_caption = _caption(grid, "shared.cost")
 	cost_label = _value(grid, "CostValue")
-	payer_caption = _caption(grid, "Paid by")
+	payer_caption = _caption(grid, "shared.paid_by")
 	payer_label = _value(grid, "PayerValue")
-	balance_caption = _caption(grid, "Balance")
+	balance_caption = _caption(grid, "shared.balance")
 	balance_label = _value(grid, "BalanceValue")
 	status_label = _label(16, WARN)
 	status_label.name = "Status"
@@ -143,7 +144,7 @@ func _ready() -> void:
 	row.name = "Buttons"
 	row.add_theme_constant_override("separation", 12)
 	column.add_child(row)
-	cancel_button = _button(LocText.mark("Cancel"))
+	cancel_button = _button(LocText.mark("prompt.cancel"))
 	cancel_button.name = "CancelPurchase"
 	cancel_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cancel_button.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
@@ -156,8 +157,8 @@ func _ready() -> void:
 	confirm_button.pressed.connect(_on_confirm)
 	row.add_child(confirm_button)
 	prompts = PromptBar.new()
-	prompts.set_entries([[GameInput.PROMPT_NAVIGATE, LocText.mark("Navigate")],
-		[GameInput.PROMPT_CONFIRM, LocText.mark("Select")], [GameInput.PROMPT_BACK, LocText.mark("Cancel")]])
+	prompts.set_entries([[GameInput.PROMPT_NAVIGATE, LocText.mark("prompt.navigate")],
+		[GameInput.PROMPT_CONFIRM, LocText.mark("prompt.select")], [GameInput.PROMPT_BACK, LocText.mark("prompt.cancel")]])
 	column.add_child(prompts)
 	MenuFocus.link_row([cancel_button, confirm_button])
 	for button: Button in [cancel_button, confirm_button]:
@@ -224,44 +225,44 @@ func render(live_quote: Dictionary, payer_name: String, shared_page: bool, note:
 	icon.texture = IconArt.texture(_icon_id())
 	title_label.text = LocText.translate(String(quote.get("name", "")))
 	if kind == &"ultimate":
-		title_label.text = LocText.tr_format("Ultimate: {name}", {"name": title_label.text})
+		title_label.text = LocText.tr_format("skill_tree.ultimate_name", {"name": title_label.text})
 	if maxed and maximum <= 1:
-		target_label.text = LocText.translate("Already owned")
+		target_label.text = LocText.translate("shared.already_owned")
 	elif maxed:
-		target_label.text = LocText.translate("Highest rank reached")
+		target_label.text = LocText.translate("skill_tree.highest_rank_reached")
 	elif maximum <= 1:
-		target_label.text = LocText.translate("One-time unlock")
+		target_label.text = LocText.translate("shared.one_time_unlock")
 	else:
-		target_label.text = LocText.tr_format("Rank {from} -> {rank} of {max}", {"from": current, "rank": target, "max": maximum})
-	effect_caption.text = LocText.translate("Effect")
+		target_label.text = LocText.tr_format("shared.rank_from_rank_of_max", {"from": current, "rank": target, "max": maximum})
+	effect_caption.text = LocText.translate("shared.effect")
 	effect_label.text = effect_text(quote)
-	cost_caption.text = LocText.translate("Cost")
-	cost_label.text = LocText.tr_format("{cost} Skill Points", {"cost": cost}) if not maxed else "-"
-	payer_caption.text = LocText.translate("Paid by")
-	payer_label.text = LocText.tr_format("{character} (shared skill for all characters)", {"character": payer_name}) \
+	cost_caption.text = LocText.translate("shared.cost")
+	cost_label.text = LocText.tr_format("shared.cost_skill_points", {"cost": cost}) if not maxed else "-"
+	payer_caption.text = LocText.translate("shared.paid_by")
+	payer_label.text = LocText.tr_format("shared.character_shared_skill_for_all", {"character": payer_name}) \
 		if shared_page else payer_name
-	balance_caption.text = LocText.translate("Balance")
+	balance_caption.text = LocText.translate("shared.balance")
 	var short := int(quote.get("shortfall", 0))
 	if maxed:
-		balance_label.text = LocText.tr_format("{points} Skill Points", {"points": before})
+		balance_label.text = LocText.tr_format("shared.points_skill_points", {"points": before})
 	elif short > 0:
-		balance_label.text = LocText.tr_format("{before} Skill Points, {missing} missing", {"before": before, "missing": short})
+		balance_label.text = LocText.tr_format("shared.before_skill_points_missing_missing", {"before": before, "missing": short})
 	else:
-		balance_label.text = LocText.tr_format("{before} -> {after} Skill Points", {"before": before,
+		balance_label.text = LocText.tr_format("shared.before_after_skill_points", {"before": before,
 			"after": int(quote.get("points_after", before - cost))})
 	var buyable := bool(quote.get("ok", false)) and not maxed
 	status_label.text = note if not note.is_empty() else (status_text(quote) if not buyable else "")
 	status_label.add_theme_color_override("font_color", WARN)
 	balance_label.add_theme_color_override("font_color", WARN if short > 0 and not maxed else INK)
 	if maximum <= 1:
-		confirm_button.text = LocText.tr_format("Unlock for {cost} SP", {"cost": cost})
+		confirm_button.text = LocText.tr_format("shared.unlock_for_cost_sp", {"cost": cost})
 	else:
-		confirm_button.text = LocText.tr_format("Unlock rank {rank} for {cost} SP", {"rank": target, "cost": cost})
+		confirm_button.text = LocText.tr_format("shared.unlock_rank_rank_for_cost", {"rank": target, "cost": cost})
 	if maxed:
-		confirm_button.text = LocText.translate("Already owned") if maximum <= 1 \
-			else LocText.translate("Highest rank reached")
+		confirm_button.text = LocText.translate("shared.already_owned") if maximum <= 1 \
+			else LocText.translate("skill_tree.highest_rank_reached")
 	confirm_button.disabled = not buyable
-	cancel_button.text = LocText.translate("Cancel") if buyable else LocText.translate("Back")
+	cancel_button.text = LocText.translate("prompt.cancel") if buyable else LocText.translate("prompt.back")
 	MenuFocus.sync_disabled([confirm_button])
 	if visible and confirm_button.disabled and is_inside_tree():
 		# A refusal re-render never leaves focus on the disabled button.
@@ -276,7 +277,7 @@ static func effect_text(live_quote: Dictionary) -> String:
 	var maximum := int(live_quote.get("max_rank", 0))
 	if kind == &"shared":
 		var next := String(live_quote.get("effect_next", ""))
-		var text := LocText.tr_format("Now: {effect}", {"effect": LocText.translate(String(live_quote.get("effect_now", "")))}) \
+		var text := LocText.tr_format("skill_tree.now_effect", {"effect": LocText.translate(String(live_quote.get("effect_now", "")))}) \
 			if next.is_empty() else LocText.translate(next)
 		var sold := StringName(live_quote.get("passive", &""))
 		if sold != &"":
@@ -298,28 +299,28 @@ static func status_text(live_quote: Dictionary) -> String:
 		&"":
 			return ""
 		&"insufficient_points":
-			return LocText.tr_format("Not enough Skill Points: you have {points}, this costs {cost}. {missing} missing.",
+			return LocText.tr_format("shared.not_enough_skill_points_you",
 				{"points": int(live_quote.get("points_before", 0)), "cost": int(live_quote.get("cost", 0)),
 					"missing": int(live_quote.get("shortfall", 0))})
 		&"prerequisite":
-			return LocText.tr_format("Locked: requires {node} rank {rank}.",
+			return LocText.tr_format("skill_tree.locked_requires_node_rank_rank",
 				{"node": LocText.translate(String(live_quote.get("requires_name", ""))),
 					"rank": int(live_quote.get("requires_rank", 1))})
 		&"maxed":
-			return LocText.translate("Highest rank reached. Nothing was changed.")
+			return LocText.translate("skill_tree.highest_rank_reached_nothing_was")
 		&"owned":
-			return LocText.translate("You already own this. Nothing was changed.")
+			return LocText.translate("shared.you_already_own_this_nothing")
 		&"retained":
-			return LocText.translate("You already own this Ultimate from earlier progress. Nothing was changed.")
+			return LocText.translate("skill_tree.you_already_own_this_ultimate_from")
 		&"read_only":
-			return LocText.translate("This progress file is read-only. Nothing can be bought or reset.")
+			return LocText.translate("skill_tree.this_progress_file_is_read")
 		&"run_active":
-			return LocText.translate("Skill trees can only be changed between runs.")
+			return LocText.translate("skill_tree.skill_trees_can_only_be")
 		&"future_content":
-			return LocText.translate("Not available yet: passive equipment comes in a later update. Nothing was changed.")
+			return LocText.translate("shared.not_available_yet_passive_equipment")
 		&"stale":
-			return LocText.translate("The offer changed. Check the new price and confirm again.")
-	return LocText.translate("This choice is not available. Nothing was changed.")
+			return LocText.translate("shared.offer_changed_check_new_price")
+	return LocText.translate("skill_tree.this_choice_is_not_available")
 
 
 func close() -> void:
@@ -379,7 +380,9 @@ func _layout() -> void:
 
 
 func _caption(parent: Control, source: String) -> Label:
-	var label := _label(15, MUTED, source)
+	# Auto-translation is off: show the key's text at once (never a raw key);
+	# _render() rewrites it in the current language.
+	var label := _label(15, MUTED, LocText.translate(source))
 	label.custom_minimum_size.x = 110
 	label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED

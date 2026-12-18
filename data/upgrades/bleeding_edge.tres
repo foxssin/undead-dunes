@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1_upgrade")
 id = &"bleeding_edge"
-display_name = "BLEEDING EDGE"
-description = "Survivors bleed over 2 seconds. Stacks are capped. A bleeding kill splits its remaining bleed among nearby enemies."
+display_name = "upgrade.bleeding_edge"
+description = "upgrade.survivors_bleed_over_2_seconds"
 category = 0
 character_tags = PackedStringArray("desert_reaper")
 max_rank = 3

@@ -43,8 +43,8 @@ func _ready() -> void:
 	progress_button.pressed.connect(_open_progress)
 	progress_screen.connect(&"closed", _on_progress_closed)
 	prompt_bar = PromptBar.new()
-	prompt_bar.set_entries([[GameInput.PAUSE_ACTION, LocText.mark("Continue")],
-		[GameInput.PROMPT_CONFIRM, LocText.mark("Select")]])
+	prompt_bar.set_entries([[GameInput.PAUSE_ACTION, LocText.mark("prompt.continue")],
+		[GameInput.PROMPT_CONFIRM, LocText.mark("prompt.select")]])
 	hint_label.add_sibling(prompt_bar)
 	hint_label.hide()
 	GameInput.device_mode_changed.connect(_on_device_mode_changed)
@@ -157,10 +157,10 @@ func _render_notice() -> void:
 	# Shown while a controller is missing, and after a disconnect pause until
 	# the player continues (it then confirms the controller is back).
 	if GameInput.is_controller_lost():
-		notice_label.text = LocText.translate("Controller disconnected. The run is paused. Reconnect it, or continue with keyboard and mouse.")
+		notice_label.text = LocText.translate("pause.controller_disconnected_run_is_paused")
 		notice_label.show()
 	elif controller_pause:
-		notice_label.text = LocText.tr_format("Input is back. Press {input:menu_confirm} on Continue when you are ready.", {})
+		notice_label.text = LocText.tr_format("pause.input_is_back_press_menu", {})
 		notice_label.show()
 	else:
 		notice_label.hide()

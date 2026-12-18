@@ -58,24 +58,24 @@ static func lines(stats: Dictionary) -> PackedStringArray:
 	var luck_base: float = v["luck_base"]
 	var result := PackedStringArray()
 	if _differs(hp, hp_base):
-		result.append(LocText.tr_format("Health: {value} HP (base {base} HP)", {"value": _num(hp, 1), "base": _num(hp_base, 1)}))
+		result.append(LocText.tr_format("skill_tree.health_value_hp_base_base", {"value": _num(hp, 1), "base": _num(hp_base, 1)}))
 	else:
-		result.append(LocText.tr_format("Health: {value} HP", {"value": _num(hp, 1)}))
+		result.append(LocText.tr_format("skill_tree.health_value_hp", {"value": _num(hp, 1)}))
 	if _differs(walk, walk_base):
-		result.append(LocText.tr_format("Walking Speed: {value} m/s (base {base} m/s)",
+		result.append(LocText.tr_format("skill_tree.walking_speed_value_m_s_base",
 			{"value": _num(walk, 2), "base": _num(walk_base, 2)}))
 	else:
-		result.append(LocText.tr_format("Walking Speed: {value} m/s", {"value": _num(walk, 2)}))
+		result.append(LocText.tr_format("skill_tree.walking_speed_value_m_s", {"value": _num(walk, 2)}))
 	if _differs(armour, armour_base):
-		result.append(LocText.tr_format("Armour: {value}% less damage from enemy hits (base {base}%)",
+		result.append(LocText.tr_format("skill_tree.armour_value_percent_less_damage_from",
 			{"value": _num(armour, 1), "base": _num(armour_base, 1)}))
 	else:
-		result.append(LocText.tr_format("Armour: {value}% less damage from enemy hits", {"value": _num(armour, 1)}))
+		result.append(LocText.tr_format("skill_tree.armour_value_percent_less_damage", {"value": _num(armour, 1)}))
 	if _differs(luck, luck_base):
-		result.append(LocText.tr_format("Luck: +{value}% Coin and Medkit drop chance (relative, base +{base}%)",
+		result.append(LocText.tr_format("skill_tree.luck_value_percent_coin_and_medkit",
 			{"value": _num(luck, 1), "base": _num(luck_base, 1)}))
 	else:
-		result.append(LocText.tr_format("Luck: +{value}% Coin and Medkit drop chance (relative)", {"value": _num(luck, 1)}))
+		result.append(LocText.tr_format("skill_tree.luck_value_percent_coin_and", {"value": _num(luck, 1)}))
 	return result
 
 
@@ -90,23 +90,23 @@ static func compact_lines(stats: Dictionary) -> PackedStringArray:
 	var armour_base: float = v["armour_base"]
 	var luck: float = v["luck"]
 	var luck_base: float = v["luck_base"]
-	var hp_text := LocText.tr_format("{value} HP (base {base})", {"value": _num(hp, 1), "base": _num(hp_base, 1)}) \
-		if _differs(hp, hp_base) else LocText.tr_format("{value} HP", {"value": _num(hp, 1)})
-	var walk_text := LocText.tr_format("{value} m/s (base {base})", {"value": _num(walk, 2), "base": _num(walk_base, 2)}) \
-		if _differs(walk, walk_base) else LocText.tr_format("{value} m/s", {"value": _num(walk, 2)})
-	var armour_text := LocText.tr_format("Armour {value}% (base {base}%)", {"value": _num(armour, 1), "base": _num(armour_base, 1)}) \
-		if _differs(armour, armour_base) else LocText.tr_format("Armour {value}%", {"value": _num(armour, 1)})
-	var luck_text := LocText.tr_format("Luck +{value}% (base +{base}%)", {"value": _num(luck, 1), "base": _num(luck_base, 1)}) \
-		if _differs(luck, luck_base) else LocText.tr_format("Luck +{value}%", {"value": _num(luck, 1)})
+	var hp_text := LocText.tr_format("skill_tree.value_hp_base_base", {"value": _num(hp, 1), "base": _num(hp_base, 1)}) \
+		if _differs(hp, hp_base) else LocText.tr_format("skill_tree.value_hp", {"value": _num(hp, 1)})
+	var walk_text := LocText.tr_format("skill_tree.value_m_s_base_base", {"value": _num(walk, 2), "base": _num(walk_base, 2)}) \
+		if _differs(walk, walk_base) else LocText.tr_format("skill_tree.value_m_s", {"value": _num(walk, 2)})
+	var armour_text := LocText.tr_format("skill_tree.armour_value_percent_base_base", {"value": _num(armour, 1), "base": _num(armour_base, 1)}) \
+		if _differs(armour, armour_base) else LocText.tr_format("skill_tree.armour_value_percent", {"value": _num(armour, 1)})
+	var luck_text := LocText.tr_format("skill_tree.luck_value_percent_base_base", {"value": _num(luck, 1), "base": _num(luck_base, 1)}) \
+		if _differs(luck, luck_base) else LocText.tr_format("skill_tree.luck_value_percent", {"value": _num(luck, 1)})
 	return PackedStringArray([hp_text + " · " + walk_text, armour_text + " · " + luck_text])
 
 
 static func heading() -> String:
-	return LocText.translate("Character stats for your next run")
+	return LocText.translate("skill_tree.character_stats_for_your_next")
 
 
 static func explanation() -> String:
-	return LocText.translate("Base values of this character plus its permanent Skill Tree bonuses. Armour reduces the health damage of enemy hits (at most 50%). Luck raises the normal Coin and Medkit drop chance relatively, it never guarantees a reward.")
+	return LocText.translate("skill_tree.base_values_of_this_character")
 
 
 static func tooltip(stats: Dictionary) -> String:

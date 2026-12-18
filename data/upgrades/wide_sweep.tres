@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1_upgrade")
 id = &"wide_sweep"
-display_name = "WIDE SWEEP"
-description = "Wider frontal arc."
+display_name = "upgrade.wide_sweep"
+description = "upgrade.wider_frontal_arc"
 category = 1
 character_tags = PackedStringArray("desert_reaper")
 max_rank = 3

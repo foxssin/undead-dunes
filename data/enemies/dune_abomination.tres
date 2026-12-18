@@ -8,7 +8,7 @@
 script = ExtResource("1_enemy")
 appearance = ExtResource("9_appearance")
 id = &"dune_abomination"
-display_name = "The Dune Abomination"
+display_name = "world.dune_abomination_2"
 is_boss = true
 movement_speed = 2.8
 max_health = 18000

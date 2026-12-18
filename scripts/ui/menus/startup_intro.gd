@@ -21,6 +21,14 @@ extends Control
 # No sound and no music: the Title starts its theme in its own _ready().
 # The developer --debug-arena route is forwarded to the Title immediately;
 # the Title alone checks and consumes RunSession.debug_cli_consumed.
+#
+# BRANDING: the scene stores the message keys title.coil_project and
+# title.team_10 (the wording stays external, in localization/en.po), but the
+# whole signet keeps auto translation DISABLED, so it reads the same in every
+# language including pseudo. At NOTIFICATION_SCENE_INSTANTIATED (all children
+# exist; not yet in the tree, before _ready) the root replaces each stored key
+# with its fixed English catalog text via LocText.source(). Nothing translates
+# it later.
 
 signal finished(reason: StringName)
 
@@ -42,6 +50,8 @@ const REASON_DEBUG_ROUTE := &"debug_route"
 
 const MODIFIER_KEYS: Array[Key] = [KEY_SHIFT, KEY_CTRL, KEY_ALT, KEY_META]
 const SKIP_MOUSE_BUTTONS: Array[MouseButton] = [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]
+# Signet labels whose stored message key is resolved once at instantiation.
+const SIGNET_LABELS: Array[NodePath] = [^"Center/Signet/ProjectName", ^"Center/Signet/TeamName"]
 
 enum Phase { PLAYING, SKIPPING, LEAVING }
 
@@ -105,10 +115,22 @@ func _input(event: InputEvent) -> void:
 
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_SCENE_INSTANTIATED:
+		_resolve_signet_keys()
+		return
 	# A release can be lost while the window is unfocused; stop waiting.
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		if phase == Phase.SKIPPING:
 			_skip_released = true
+
+
+func _resolve_signet_keys() -> void:
+	# Stored key -> fixed English catalog text (en.po msgstr). The labels keep
+	# auto translation disabled, so the drawn text never changes with the locale.
+	for path in SIGNET_LABELS:
+		var label := get_node_or_null(path) as Label
+		if label != null and LocText.is_key(label.text):
+			label.text = LocText.source(label.text)
 
 
 static func playing_alpha(time: float) -> float:

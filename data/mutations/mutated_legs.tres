@@ -3,7 +3,7 @@
 [resource]
 script = ExtResource("1")
 id = &"mutated_legs"
-display_name = "Mutated Legs"
-description = "+25% walking speed\nNew infection timers are 20% shorter"
+display_name = "mutation.mutated_legs"
+description = "mutation.plus_25_percent_walking_speed"
 move_delta = 0.25
 infection_duration_delta = -0.2

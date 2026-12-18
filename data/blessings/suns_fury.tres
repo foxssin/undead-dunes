@@ -5,8 +5,9 @@
 [resource]
 script = ExtResource("1_blessing")
 id = &"suns_fury"
-display_name = "Sun's Fury"
+display_name = "oasis.suns_fury"
+title_name = "oasis.suns_fury_caps"
 kind = 1
 bonus = 0.2
 duration_seconds = 45.0
-flavor = "The noon heat quickens your hands."
+flavor = "oasis.noon_heat_quickens_your_hands"

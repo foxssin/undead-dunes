@@ -347,7 +347,7 @@ func activity_block_reason() -> String:
 	# A merely revealed, unaccepted wreck blocks nothing.
 	if _closed or phase != Phase.ACTIVE or route == null:
 		return ""
-	return LocText.mark("Finish the caravan route first.")
+	return LocText.mark("combat.finish_caravan_route_first")
 
 
 func on_run_result() -> void:
@@ -452,17 +452,17 @@ func _tick_appearance(delta: float) -> void:
 func reveal_block_reason() -> String:
 	# Appearance waits (never forced) while an event owns the space.
 	if context.run_state.expired:
-		return LocText.mark("The run is over.")
+		return LocText.mark("insight.run_is_over")
 	if _boss_holds():
-		return LocText.mark("Finish the boss first")
+		return LocText.mark("insight.finish_boss_first")
 	# A due Survival win outranks everything else that is "due".
 	if bool(context.bosses.survival_requirement_met(context.elapsed())):
-		return LocText.mark("Victory is at hand.")
+		return LocText.mark("insight.victory_is_at_hand")
 	var schedule: BossSchedule = context.bosses.schedule
 	if schedule != null and schedule.is_due(context.elapsed()):
-		return LocText.mark("A scheduled boss is arriving first.")
+		return LocText.mark("insight.scheduled_boss_is_arriving_first")
 	if context.run_state.mutations.has_pending_choice():
-		return LocText.mark("Choose your mutation first.")
+		return LocText.mark("caravan.choose_your_mutation_first")
 	return ""
 
 
@@ -470,7 +470,7 @@ func block_reason() -> String:
 	# The live interaction/confirmation permission ("" = allowed). Rechecked
 	# when the card opens AND at confirmation (the route START).
 	if context.run_state.expired:
-		return LocText.mark("The run is over.")
+		return LocText.mark("insight.run_is_over")
 	var reason := context.interaction_block_reason()
 	if not reason.is_empty():
 		return reason
@@ -714,7 +714,7 @@ func get_offer_view() -> Dictionary:
 	if not rules.task_for(identity).is_empty():
 		info.append(LocText.msg(rules.task_for(identity), {"seconds": roundi(rules.defend_seconds),
 			"count": rules.trail_points}))
-	info.append(LocText.msg("The run is paused."))
+	info.append(LocText.msg("insight.run_is_paused"))
 	return {"heading": rules.display_name, "info": info, "options": _options(identity), "token": model.token,
 		"identity": identity}
 
@@ -723,10 +723,10 @@ func _options(identity: StringName) -> Array:
 	var blessing := rules.blessing_for(identity)
 	var permission := block_reason()
 	var enabled := model.can_claim(rules, context.run_state, context.current_area(), context.player.global_position)
-	var lines: Array = [LocText.msg("Starting grants nothing yet. On success, a reward chest appears:")]
+	var lines: Array = [LocText.msg("caravan.starting_grants_nothing_yet_on")]
 	lines.append_array(RewardChestController.describe({"levels": rules.chest_levels, "cures": rules.chest_cures}))
 	if blessing != null:
-		lines.append(LocText.msg("Opening it also grants {blessing}: {effect}",
+		lines.append(LocText.msg("caravan.opening_it_also_grants_blessing",
 			{"blessing": LocText.msg(blessing.display_name), "effect": blessing.describe_effect_msg()}))
 		var preview := OasisRewardModel.preview_msg(blessing, _preview_context())
 		if not preview.is_empty():
@@ -740,13 +740,13 @@ func _options(identity: StringName) -> Array:
 			# or charge-based blessing), applied only when the chest is opened.
 			var replacement := current.replacement_msg(blessing)
 			if not replacement.is_empty():
-				lines.append(LocText.msg("When you open the chest: {change}", {"change": replacement}))
-		lines.append(LocText.msg("Once per run."))
+				lines.append(LocText.msg("caravan.when_you_open_chest_change", {"change": replacement}))
+		lines.append(LocText.msg("combat.once_per_run"))
 	if not enabled:
-		lines = [LocText.msg("Unavailable: already taken or out of reach.")]
+		lines = [LocText.msg("combat.unavailable_already_taken_or_out")]
 	elif not permission.is_empty():
 		enabled = false
-		lines = [LocText.msg("Unavailable right now."), LocText.msg(permission)]
+		lines = [LocText.msg("insight.unavailable_right_now"), LocText.msg(permission)]
 	return [
 		{"kind": IdentityEncounterModel.ACCEPT, "title": LocText.msg(rules.accept_for(identity)), "lines": lines,
 			"enabled": enabled},
@@ -816,11 +816,11 @@ func _start_route(identity: StringName) -> void:
 			rules.defend_enemy_id)
 		if _wreck != null and _wreck.has_method(&"set_lantern_lit"):
 			_wreck.call(&"set_lantern_lit", true)
-		context.hud.show_toast(LocText.msg("The lantern is lit. Stay inside its circle!"))
+		context.hud.show_toast(LocText.msg("caravan.lantern_is_lit_stay_inside"))
 	else:
 		route = IdentityRouteModel.trail(trail_plan, rules.ambush_count, rules.ambush_enemy_id)
 		_build_marks()
-		context.hud.show_toast(LocText.msg("You pick up the blood trail. Find the first mark."))
+		context.hud.show_toast(LocText.msg("caravan.you_pick_up_blood_trail"))
 	_build_telegraphs()
 	GameAudio.play_sfx(&"ui_confirm")
 	_update_site()
@@ -848,7 +848,7 @@ func _advance_route(delta: float) -> void:
 		_validate_current_mark()
 	for wave in route.due_waves():
 		if route.start_wave(wave, rules.telegraph_seconds) > 0 and route.kind == IdentityRouteModel.KIND_TRAIL:
-			context.hud.show_toast(LocText.msg("Ambush! Defeat every attacker."))
+			context.hud.show_toast(LocText.msg("caravan.ambush_defeat_every_attacker"))
 			GameAudio.play_sfx(&"boss_warning")
 	_place_pending()
 	_admit(delta)
@@ -1004,18 +1004,18 @@ func _try_investigate() -> bool:
 	investigations += 1
 	GameAudio.play_sfx(&"shelter_reveal")
 	if route.current_waypoint() >= 0:
-		context.hud.show_toast(LocText.msg("Fresh blood. The trail leads on."))
+		context.hud.show_toast(LocText.msg("caravan.fresh_blood_trail_leads_on"))
 	else:
-		context.hud.show_toast(LocText.msg("The trail ends here. Something stirs in the sand..."))
+		context.hud.show_toast(LocText.msg("caravan.trail_ends_here_something_stirs"))
 	_refresh_marks()
 	return true
 
 
 func _route_block_reason() -> String:
 	if context.run_state.expired:
-		return LocText.mark("The run is over.")
+		return LocText.mark("insight.run_is_over")
 	if _boss_holds():
-		return LocText.mark("Finish the boss first")
+		return LocText.mark("insight.finish_boss_first")
 	return context.interaction_block_reason()
 
 
@@ -1059,9 +1059,9 @@ func _complete_route() -> void:
 	_hide_telegraphs()
 	GameAudio.play_sfx(&"shelter_claim")
 	if route.kind == IdentityRouteModel.KIND_DEFEND:
-		context.hud.show_toast(LocText.msg("The last light held. A reward chest waits by the wagon."))
+		context.hud.show_toast(LocText.msg("caravan.last_light_held_reward_chest"))
 	else:
-		context.hud.show_toast(LocText.msg("The trail is avenged. A reward chest waits at the last mark."))
+		context.hud.show_toast(LocText.msg("caravan.trail_is_avenged_reward_chest"))
 	if rules.milestone_id != &"":
 		milestones_sent += 1
 		commit_milestone(rules.milestone_id, reward_identity)
@@ -1114,25 +1114,25 @@ func _show_objective(boss_paused: bool) -> void:
 		ratio = route.credit_ratio()
 		var seconds := {"seconds": floori(route.credited + 0.0001), "total": roundi(route.total_seconds)}
 		if boss_paused:
-			line = LocText.msg("The lantern circle waits until the boss is gone.")
+			line = LocText.msg("caravan.lantern_circle_waits_until_boss")
 		elif route.remaining_seconds() <= 0.0:
-			line = LocText.msg("The lantern holds. Defeat the last attackers: {count}",
+			line = LocText.msg("caravan.lantern_holds_defeat_last_attackers",
 				{"count": route.remaining_enemies()})
 		elif is_player_in_circle():
-			line = LocText.msg("Hold the lantern circle: {seconds} / {total} s", seconds)
+			line = LocText.msg("caravan.hold_lantern_circle_seconds_total", seconds)
 		else:
 			seconds["distance"] = roundi(_flat(feet, circle_center))
-			line = LocText.msg("Return to the lantern circle ({distance}m): {seconds} / {total} s", seconds)
+			line = LocText.msg("caravan.return_to_lantern_circle_distance", seconds)
 	else:
 		var count := route.waypoints.size()
 		ratio = float(route.investigated) / float(maxi(1, count))
 		var index := route.current_waypoint()
 		if boss_paused:
-			line = LocText.msg("The trail waits until the boss is gone.")
+			line = LocText.msg("caravan.trail_waits_until_boss_is")
 		elif index < 0:
-			line = LocText.msg("Ambush! Attackers left: {count}", {"count": route.remaining_enemies()})
+			line = LocText.msg("caravan.ambush_attackers_left_count", {"count": route.remaining_enemies()})
 		else:
-			line = LocText.msg("Blood trail: mark {index} / {count} ({distance}m)", {"index": index + 1,
+			line = LocText.msg("caravan.blood_trail_mark_index_count", {"index": index + 1,
 				"count": count, "distance": roundi(_flat(feet, route.waypoints[index]))})
 	context.hud.update_timed_event(null, [line], ratio)
 	_objective_shown = true
@@ -1230,7 +1230,7 @@ func _build_site() -> void:
 	_hint_label.modulate = Color(1.0, 0.9, 0.7)
 	_hint_label.visible = false
 	site.add_child(_hint_label)
-	# The verb is WorldPrompt's default source message "Examine".
+	# The verb is WorldPrompt's default message key ("combat.examine").
 	_prompt = WorldPrompt.new()
 	_prompt.name = "InteractionPrompt"
 	_prompt.position.y = PROMPT_HEIGHT
@@ -1348,7 +1348,7 @@ func _build_marks() -> void:
 	add_child(_mark_label)
 	_mark_prompt = WorldPrompt.new()
 	_mark_prompt.name = "MarkPrompt"
-	_mark_prompt.verb = LocText.mark("Investigate")
+	_mark_prompt.verb = LocText.mark("caravan.investigate")
 	_mark_prompt.top_level = true
 	_mark_prompt.visible = false
 	add_child(_mark_prompt)
@@ -1389,7 +1389,7 @@ func _refresh_marks() -> void:
 		_mark_label.global_position = point + Vector3(0.0, MARK_PROMPT_HEIGHT, 0.0)
 		_mark_prompt.global_position = point + Vector3(0.0, MARK_PROMPT_HEIGHT, 0.0)
 		_mark_label.visible = distance <= HINT_RANGE and context.flow.is_playing()
-		var text := LocText.tr_format("Blood mark {index} / {count}", {"index": current + 1,
+		var text := LocText.tr_format("caravan.blood_mark_index_count", {"index": current + 1,
 			"count": route.waypoints.size()})
 		var actionable := distance <= rules.trail_interact_radius
 		if actionable:

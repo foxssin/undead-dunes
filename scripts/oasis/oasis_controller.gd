@@ -155,7 +155,7 @@ func advance_blessing(delta: float) -> void:
 		return
 	if blessings.advance(delta) == BlessingState.EVENT_EXPIRED:
 		_apply_blessing_modifiers()
-		hud.show_toast(LocText.msg("The desert blessing fades"))
+		hud.show_toast(LocText.msg("toast.desert_blessing_fades"))
 		changed.emit()
 
 
@@ -190,7 +190,7 @@ func on_hit_accepted(result: StringName) -> bool:
 	ward_protections += 1
 	if blessings.consume_ward_charge() == BlessingState.EVENT_WARD_SPENT:
 		_apply_blessing_modifiers()
-		hud.show_toast(LocText.msg("The Oasis Ward is spent"))
+		hud.show_toast(LocText.msg("oasis.oasis_ward_is_spent"))
 	changed.emit()
 	return true
 
@@ -279,27 +279,27 @@ func _feedback(result: Dictionary) -> void:
 		heals += 1
 		GameAudio.play_sfx(&"oasis_heal")
 		hud.flash(&"cure")
-		hud.show_toast(LocText.msg("The oasis cleansed the infection!"))
+		hud.show_toast(LocText.msg("toast.oasis_cleansed_infection"))
 		infection_cleared.emit()
 	elif outcome == OasisRewardModel.OUTCOME_STORED:
 		cures_stored += 1
 		GameAudio.play_sfx(&"oasis_heal")
-		hud.show_toast(LocText.msg("The oasis filled a cure flask (+1 cure)"))
+		hud.show_toast(LocText.msg("toast.oasis_filled_cure_flask_1"))
 	elif outcome == OasisRewardModel.OUTCOME_SUPPLIES:
 		supplies += 1
 		# ui_confirm (UI group), not upgrade_choose: an upgrade modal may
 		# follow and its jingle shares the upgrade group's throttle.
 		GameAudio.play_sfx(&"ui_confirm")
-		hud.show_toast(LocText.msg("Mutation Shards worth {xp} XP wait at the oasis",
+		hud.show_toast(LocText.msg("oasis.mutation_shards_worth_xp_xp_wait",
 			{"xp": int(result.get("xp", 0))}))
 	elif outcome == OasisRewardModel.OUTCOME_LEVEL:
 		levels += 1
 		GameAudio.play_sfx(&"ui_confirm")
-		hud.show_toast(LocText.msg("Fresh inspiration: +1 level"))
+		hud.show_toast(LocText.msg("shared.fresh_inspiration_1_level"))
 	elif outcome == OasisRewardModel.OUTCOME_RESONANCE:
 		resonance_grants += 1
 		GameAudio.play_sfx(RESONANCE_SOUND, RESONANCE_PITCH)
-		hud.show_toast(LocText.msg("Resonance: Shards, usable Cures and Glands fly to you for {seconds}s",
+		hud.show_toast(LocText.msg("oasis.resonance_shards_usable_cures_and",
 			{"seconds": roundi(OasisRewardModel.RESONANCE_SECONDS)}))
 	elif outcome == OasisRewardModel.OUTCOME_SPRING:
 		springs += 1
@@ -307,22 +307,22 @@ func _feedback(result: Dictionary) -> void:
 		if StringName(result.get("pickup", &"")) == OasisRewardModel.OUTCOME_HEALED:
 			heals += 1
 			hud.flash(&"cure")
-			hud.show_toast(LocText.msg("The spring cleansed the infection. A Cure waits at the oasis."))
+			hud.show_toast(LocText.msg("oasis.spring_cleansed_infection_cure_waits"))
 			infection_cleared.emit()
 		else:
-			hud.show_toast(LocText.msg("A Cure waits at the oasis."))
+			hud.show_toast(LocText.msg("oasis.cure_waits_at_oasis"))
 	elif outcome == OasisRewardModel.OUTCOME_OFFERING:
 		offerings += 1
 		levels += 1
 		GameAudio.play_sfx(&"ui_confirm")
-		hud.show_toast(LocText.msg("Offering accepted: +1 level"))
+		hud.show_toast(LocText.msg("oasis.offering_accepted_1_level"))
 	elif outcome == OasisRewardModel.OUTCOME_MENDED:
 		# Player health: an HP heal (never an infection heal: no infection_cleared,
 		# no Cure cue); the warm heal flash, not the Cure flash.
 		mends += 1
 		GameAudio.play_sfx(&"oasis_heal", MEND_PITCH)
 		hud.flash(&"heal")
-		hud.show_toast(LocText.msg("The oasis mended your wounds (+{heal} health)",
+		hud.show_toast(LocText.msg("shared.oasis_mended_your_wounds_heal",
 			{"heal": HealthScale.display_amount(float(result.get("healed", 0.0)))}))
 	elif outcome == OasisRewardModel.OUTCOME_BLESSING:
 		blessings_claimed += 1
@@ -330,7 +330,7 @@ func _feedback(result: Dictionary) -> void:
 		GameAudio.play_sfx(&"blessing_gain")
 		var blessing: BlessingDefinition = result.get("blessing", null)
 		if blessing != null:
-			hud.show_toast(LocText.msg("{blessing}: {effect}", {"blessing": LocText.msg(blessing.display_name),
+			hud.show_toast(LocText.msg("toast.blessing_effect", {"blessing": LocText.msg(blessing.display_name),
 				"effect": blessing.describe_effect_msg()}))
 
 

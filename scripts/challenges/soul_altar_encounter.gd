@@ -106,24 +106,24 @@ func get_offer_view() -> Dictionary:
 	# The frozen card as LocText descriptors (rendered in the current language).
 	if not offer_open:
 		return {}
-	var info: Array = [LocText.msg("Trade {hp} HP for a pact of {seconds} seconds. Opening this offer is free.",
-		{"hp": roundi(hp_cost), "seconds": roundi(pact_seconds)}), LocText.msg("The run is paused.")]
-	return {"heading": LocText.mark("Soul Altar"), "info": info, "options": _options(), "token": offer_token}
+	var info: Array = [LocText.msg("gravekeeper.trade_hp_hp_for_pact",
+		{"hp": roundi(hp_cost), "seconds": roundi(pact_seconds)}), LocText.msg("insight.run_is_paused")]
+	return {"heading": LocText.mark("gravekeeper.soul_altar"), "info": info, "options": _options(), "token": offer_token}
 
 
 func _options() -> Array:
 	var params := {"hp": roundi(hp_cost), "seconds": roundi(pact_seconds)}
 	var permission := use_block_reason()
 	var paying := can_pay()
-	var fury: Array = [LocText.msg("+{percent}% damage for {seconds} s",
+	var fury: Array = [LocText.msg("gravekeeper.plus_percent_percent_damage_for",
 		{"percent": roundi(damage_bonus * 100.0), "seconds": roundi(pact_seconds)})]
-	var ward: Array = [LocText.msg("Take {percent}% less damage for {seconds} s",
+	var ward: Array = [LocText.msg("gravekeeper.take_percent_percent_less_damage",
 		{"percent": roundi(damage_reduction * 100.0), "seconds": roundi(pact_seconds)})]
-	var cost := LocText.msg("Costs {hp} HP. It never takes your last HP.", params)
-	var once := LocText.msg("Once per run.")
+	var cost := LocText.msg("gravekeeper.costs_hp_hp_it_never", params)
+	var once := LocText.msg("combat.once_per_run")
 	var enabled := paying and permission.is_empty() and phase == Phase.REVEALED
 	if not paying:
-		var shortage := LocText.msg("Not enough HP: you need more than {hp} HP (you have {current}).",
+		var shortage := LocText.msg("gravekeeper.not_enough_hp_you_need",
 			{"hp": roundi(hp_cost), "current": floori(context.run_state.hp)})
 		fury.append(shortage)
 		ward.append(shortage)
@@ -134,10 +134,10 @@ func _options() -> Array:
 		fury.append_array([cost, once])
 		ward.append_array([cost, once])
 	return [
-		{"kind": KIND_FURY, "title": LocText.msg("Pact of Fury"), "lines": fury, "enabled": enabled},
-		{"kind": KIND_WARD, "title": LocText.msg("Pact of Warding"), "lines": ward, "enabled": enabled},
-		{"kind": KIND_LEAVE, "title": LocText.msg("Leave"),
-			"lines": [LocText.msg("Nothing is paid. The altar stays.")], "enabled": true},
+		{"kind": KIND_FURY, "title": LocText.msg("gravekeeper.pact_of_fury"), "lines": fury, "enabled": enabled},
+		{"kind": KIND_WARD, "title": LocText.msg("gravekeeper.pact_of_warding"), "lines": ward, "enabled": enabled},
+		{"kind": KIND_LEAVE, "title": LocText.msg("prompt.leave"),
+			"lines": [LocText.msg("gravekeeper.nothing_is_paid_altar_stays")], "enabled": true},
 	]
 
 
@@ -174,10 +174,10 @@ func choose(token: int, kind: StringName) -> void:
 	GameAudio.play_sfx(PAY_SOUND)
 	GameAudio.play_sfx(PACT_SOUND)
 	if kind == KIND_FURY:
-		context.hud.show_toast(LocText.msg("Pact of Fury sealed: +{percent}% damage for {seconds} s.",
+		context.hud.show_toast(LocText.msg("gravekeeper.pact_of_fury_sealed_percent",
 			{"percent": roundi(damage_bonus * 100.0), "seconds": roundi(pact_seconds)}))
 	else:
-		context.hud.show_toast(LocText.msg("Pact of Warding sealed: {percent}% less damage for {seconds} s.",
+		context.hud.show_toast(LocText.msg("gravekeeper.pact_of_warding_sealed_percent",
 			{"percent": roundi(damage_reduction * 100.0), "seconds": roundi(pact_seconds)}))
 	modal.finish_choice()
 
@@ -219,7 +219,7 @@ func _advance_owned(delta: float, _now: float) -> void:
 	if pact_left <= 0.0:
 		pacts_expired += 1
 		_end_pact()
-		context.hud.show_toast(LocText.msg("The Soul Pact fades."))
+		context.hud.show_toast(LocText.msg("gravekeeper.soul_pact_fades"))
 		return
 	_update_pact_line()
 
@@ -228,10 +228,10 @@ func _update_pact_line() -> void:
 	var seconds := ceili(maxf(0.0, pact_left))
 	var line: Dictionary
 	if pact_kind == KIND_FURY:
-		line = LocText.msg("Pact of Fury: +{percent}% damage ({seconds}s)",
+		line = LocText.msg("gravekeeper.pact_of_fury_percent_percent",
 			{"percent": roundi(damage_bonus * 100.0), "seconds": seconds})
 	else:
-		line = LocText.msg("Pact of Warding: {percent}% less damage taken ({seconds}s)",
+		line = LocText.msg("gravekeeper.pact_of_warding_percent_percent",
 			{"percent": roundi(damage_reduction * 100.0), "seconds": seconds})
 	context.hud.update_status_line(PACT_OWNER, line, clampf(pact_left / maxf(pact_seconds, 0.001), 0.0, 1.0),
 		PACT_COLOR)
@@ -267,15 +267,15 @@ func _on_teardown() -> void:
 # ---------------------------------------------------------- presentation --
 
 func _hint_detail() -> Variant:
-	return LocText.msg("Trade {hp} HP for a {seconds} s pact.", {"hp": roundi(hp_cost), "seconds": roundi(pact_seconds)})
+	return LocText.msg("gravekeeper.trade_hp_hp_for_seconds", {"hp": roundi(hp_cost), "seconds": roundi(pact_seconds)})
 
 
 func _reveal_message() -> String:
-	return LocText.mark("A Soul Altar has kindled. Follow its beam.")
+	return LocText.mark("gravekeeper.soul_altar_has_kindled_follow")
 
 
 func _expire_message() -> String:
-	return LocText.mark("The Soul Altar's flame gutters out.")
+	return LocText.mark("gravekeeper.soul_altars_flame_gutters_out")
 
 
 func snapshot() -> Dictionary:

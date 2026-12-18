@@ -207,12 +207,83 @@ func _achievement_origin() -> Dictionary:
 
 
 func _achievement_name(achievement_id: StringName) -> String:
-	# The real catalog's English display name (runtime load, untyped).
+	# The real catalog's display name message key (runtime load, untyped).
 	var catalog: Resource = load(ACHIEVEMENT_CATALOG)
 	if catalog == null:
 		return ""
 	var definition: Variant = catalog.call("get_achievement", achievement_id)
 	return String((definition as Resource).get("display_name")) if definition is Resource else ""
+
+
+# ---------------------------------------------------- message key helpers --
+# Stored text is a stable neutral KEY; localization/en.po msgstr is the
+# authoritative English. Every check keeps its own independent English literal.
+
+func _en(text: Variant, context: String = "") -> String:
+	# English source of a genuine key; "" for anything else, so a legacy
+	# English literal (an in-memory alias) never passes as a stored key.
+	var key := String(text)
+	return LocText.source(key, context) if LocText.is_key(key, context) else ""
+
+
+func _po_entries(language: String) -> Dictionary:
+	# One shipped PO file as written on disk: "context\u0004key" -> msgstr
+	# (header skipped). Parsed from the file, so the in-memory legacy English
+	# aliases never count as catalog entries.
+	var result := {}
+	var entry := {}
+	var field := ""
+	var lines := FileAccess.get_file_as_string("res://localization/%s.po" % language).split("\n")
+	lines.append("")
+	for raw_line: String in lines:
+		var line := raw_line.strip_edges()
+		if line.begins_with("#"):
+			continue
+		if line.is_empty() or ((line.begins_with("msgctxt ") or line.begins_with("msgid ")) and entry.has("msgstr")):
+			if entry.has("msgstr") and not String(entry.get("msgid", "")).is_empty():
+				result[String(entry.get("msgctxt", "")) + "\u0004" + String(entry["msgid"])] = String(entry["msgstr"])
+			entry = {}
+			field = ""
+			if line.is_empty():
+				continue
+		for field_name: String in ["msgctxt", "msgid", "msgstr"]:
+			if line.begins_with(field_name + " "):
+				field = field_name
+				entry[field] = ""
+				line = line.substr(field_name.length() + 1).strip_edges()
+				break
+		if not field.is_empty() and line.length() >= 2 and line.begins_with("\"") and line.ends_with("\""):
+			entry[field] = String(entry[field]) + line.substr(1, line.length() - 2).c_unescape()
+	return result
+
+
+func _po_catalogs() -> Dictionary:
+	# en / de / pl entries as written on disk.
+	var catalogs := {}
+	for language: String in ["en", "de", "pl"]:
+		catalogs[language] = _po_entries(language)
+	return catalogs
+
+
+func _po_has(catalogs: Dictionary, language: String, english: String, context: String = "", translated: bool = false) -> bool:
+	# true when en.po holds at least one neutral key (in `context`) whose msgstr
+	# is exactly `english`, and `language` carries EVERY such key in the same
+	# context with a non-empty msgstr keeping the English placeholders
+	# (`translated`: DE / PL must also differ from the English text).
+	var english_catalog: Dictionary = catalogs.get("en", {})
+	var catalog: Dictionary = catalogs.get(language, {})
+	var found := false
+	for slot: String in english_catalog:
+		var key := slot.get_slice("\u0004", 1)
+		if slot.get_slice("\u0004", 0) != context or String(english_catalog[slot]) != english or key == english \
+				or not LocText.is_key(key, context):
+			continue
+		found = true
+		var text := String(catalog.get(slot, ""))
+		if text.is_empty() or LocText.placeholders(text) != LocText.placeholders(english) \
+				or (translated and language != "en" and text == english):
+			return false
+	return found
 
 
 # ---------------------------------------------------------------- catalog --
@@ -285,7 +356,8 @@ func _test_catalog() -> void:
 		and PassiveCatalog.kind(&"thorn_aura") == &"" and PassiveCatalog.kind(&"") == &"",
 		"Carrion Swarm is the automatic achievement grant, the fifteen traits are cardless grants; unknown ids have no kind")
 	check(PassiveCatalog.ORIGIN_KINDS == [&"character_node", &"shared_node", &"achievement"], "three origin kinds")
-	var expected := {WARDEN: [REAPER, WARDEN_NODE], SENTINEL: [GUN, SENTINEL_NODE], SCRAP: [SCATTER, SCRAP_NODE]}
+	var expected := {WARDEN: [REAPER, WARDEN_NODE, "Warden Blades"], SENTINEL: [GUN, SENTINEL_NODE, "Sentinel Revolvers"],
+		SCRAP: [SCATTER, SCRAP_NODE, "Scrap Guardians"]}
 	var non_character := 0
 	for passive_id: StringName in PassiveCatalog.ids():
 		if not expected.has(passive_id):
@@ -298,10 +370,13 @@ func _test_catalog() -> void:
 			and PassiveCatalog.origin_character(passive_id) == pair[0] and PassiveCatalog.origin_node(passive_id) == pair[1]
 			and PassiveCatalog.origin_achievement(passive_id) == &"" and PassiveCatalog.passive_of_node(pair[1]) == passive_id,
 			"%s: exact complete character tree origin %s" % [passive_id, pair[1]])
+		# Names are stored as neutral keys: the exact tree keys, English via en.po.
 		var described := Origins.describe(null, origin)
-		check(int(described.cost) == 6 and String(described.requires_name) == "Walking Speed" and int(described.requires_rank) == 1
+		check(int(described.cost) == 6 and String(described.requires_name) == "skill_tree.walking_speed"
+			and _en(described.requires_name) == "Walking Speed" and int(described.requires_rank) == 1
 			and StringName(described.lost_on) == Origins.LOST_ON_CHARACTER_RESPEC and not bool(described.owned)
-			and String(described.origin_name) == PassiveCatalog.display_name(passive_id),
+			and String(described.origin_name) == PassiveCatalog.display_name(passive_id)
+			and _en(described.origin_name) == String(pair[2]),
 			"%s: 6 SP, needs Walking Speed 1, a tree respec removes it" % passive_id)
 		# CHANGED CONTRACT (Phantom Executioner): the Reaper's tree lists TWO
 		# passive nodes; each earlier passive is still its tree's FIRST passive
@@ -343,7 +418,8 @@ func _test_catalog() -> void:
 	var totem_described := Origins.describe(null, totem_origin)
 	check(int(totem_described.cost) == Contract.TOTEM_COST and String(totem_described.requires_name) == ""
 		and int(totem_described.requires_rank) == 0 and StringName(totem_described.lost_on) == Origins.LOST_ON_SHARED_RESPEC
-		and not bool(totem_described.owned) and String(totem_described.origin_name) == "Thunder Totem",
+		and not bool(totem_described.owned) and String(totem_described.origin_name) == "shared.thunder_totem"
+		and _en(totem_described.origin_name) == "Thunder Totem",
 		"Thunder Totem: 8 SP, no prerequisite, the shared respec removes it")
 	# Phantom Executioner: the Reaper's SECOND character-tree origin.
 	var phantom_origin := PassiveCatalog.origin(Contract.PHANTOM)
@@ -353,9 +429,10 @@ func _test_catalog() -> void:
 		and PassiveCatalog.origin_achievement(Contract.PHANTOM) == &"" and PassiveCatalog.passive_of_node(Contract.PHANTOM_NODE) == Contract.PHANTOM,
 		"Phantom Executioner: exact complete character tree origin %s" % Contract.PHANTOM_NODE)
 	var phantom_described := Origins.describe(null, phantom_origin)
-	check(int(phantom_described.cost) == Contract.PHANTOM_COST and String(phantom_described.requires_name) == "Weapon Damage"
+	check(int(phantom_described.cost) == Contract.PHANTOM_COST and String(phantom_described.requires_name) == "skill_tree.weapon_damage"
+		and _en(phantom_described.requires_name) == "Weapon Damage"
 		and int(phantom_described.requires_rank) == 1 and StringName(phantom_described.lost_on) == Origins.LOST_ON_CHARACTER_RESPEC
-		and not bool(phantom_described.owned) and String(phantom_described.origin_name) == "Phantom Executioner",
+		and not bool(phantom_described.owned) and _en(phantom_described.origin_name) == "Phantom Executioner",
 		"Phantom Executioner: 8 SP, needs Weapon Damage 1, the Reaper respec removes it")
 	# CHANGED CONTRACT (Carrion Swarm): exactly ONE shipped passive uses an
 	# achievement origin, with its exact data.
@@ -387,7 +464,7 @@ func _test_catalog() -> void:
 		check(trait_origin == PassiveCatalog.achievement_origin(trait_achievement) and Origins.is_complete(trait_origin)
 			and PassiveCatalog.origin_node(trait_id) == &"" and PassiveCatalog.origin_character(trait_id) == &""
 			and int(trait_described.cost) == 0 and StringName(trait_described.lost_on) == Origins.LOST_ON_NOTHING
-			and String(trait_described.origin_name) == String(Contract.TRAIT_ACHIEVEMENT_NAMES[trait_id]),
+			and _en(trait_described.origin_name) == String(Contract.TRAIT_ACHIEVEMENT_NAMES[trait_id]),
 			"%s: exact achievement origin %s (%s), no price, nothing removes it" % [trait_id, trait_achievement,
 				Contract.TRAIT_ACHIEVEMENT_NAMES[trait_id]])
 	var carrion_origin := PassiveCatalog.origin(Contract.CARRION)
@@ -396,7 +473,7 @@ func _test_catalog() -> void:
 		and PassiveCatalog.origin_character(Contract.CARRION) == &"" and PassiveCatalog.passive_of_node(&"") == PassiveCatalog.NONE,
 		"Carrion Swarm: exact complete achievement origin %s (no node, no character)" % GROUNDED)
 	var carrion_described := Origins.describe(null, carrion_origin, _achievement_name(GROUNDED))
-	check(int(carrion_described.cost) == 0 and String(carrion_described.origin_name) == "Grounded"
+	check(int(carrion_described.cost) == 0 and _en(carrion_described.origin_name) == "Grounded"
 		and StringName(carrion_described.lost_on) == Origins.LOST_ON_NOTHING and not bool(carrion_described.owned),
 		"Carrion Swarm: no price, named Grounded, nothing removes it")
 	for character_id: StringName in [GUN, REAPER, SCATTER]:
@@ -460,7 +537,8 @@ func _test_shared() -> void:
 	check(Origins.kind_of(origin) == PassiveCatalog.ORIGIN_SHARED_NODE and Origins.is_complete(origin), "an existing shared node is complete")
 	check(not Origins.owns(profile, origin) and not Origins.owns_shared_node(profile, origin), "not owned before the purchase")
 	var quote := Origins.describe(profile, origin)
-	check(StringName(quote.origin_kind) == &"shared_node" and int(quote.cost) == 4 and String(quote.origin_name) == "Cure Pouch"
+	check(StringName(quote.origin_kind) == &"shared_node" and int(quote.cost) == 4 and String(quote.origin_name) == "shared.cure_pouch"
+		and _en(quote.origin_name) == "Cure Pouch"
 		and StringName(quote.origin_node) == CURE and StringName(quote.origin_character) == &""
 		and StringName(quote.lost_on) == Origins.LOST_ON_SHARED_RESPEC and not bool(quote.owned),
 		"describe: 4 SP for Cure Pouch, lost on the shared respec")
@@ -499,13 +577,14 @@ func _test_achievement() -> void:
 	var origin := _achievement_origin()
 	var profile := _rich({REAPER: 20, GUN: 10})
 	check(Origins.kind_of(origin) == PassiveCatalog.ORIGIN_ACHIEVEMENT, "the Grounded descriptor is complete")
-	check(_achievement_name(GROUNDED) == "Grounded", "the real catalog names the achievement Grounded")
+	check(_achievement_name(GROUNDED) == "combat.grounded" and _en(_achievement_name(GROUNDED)) == "Grounded",
+		"the real catalog names the achievement Grounded")
 	check(not Origins.owns(profile, origin) and not profile.has_achievement(GROUNDED), "not owned before it is earned")
 	check(profile.grant_achievement(GROUNDED) and Origins.owns(profile, origin) and Origins.owns_achievement(profile, origin),
 		"earning the achievement owns it at once")
 	var described := Origins.describe(profile, origin, _achievement_name(GROUNDED))
 	check(StringName(described.origin_kind) == &"achievement" and StringName(described.origin_achievement) == GROUNDED
-		and String(described.origin_name) == "Grounded" and int(described.cost) == 0
+		and _en(described.origin_name) == "Grounded" and int(described.cost) == 0
 		and StringName(described.lost_on) == Origins.LOST_ON_NOTHING and bool(described.owned),
 		"describe: earned Grounded, no price, permanent")
 	check(String(Origins.describe(profile, origin).origin_name) == String(GROUNDED), "without a catalog name the id is shown")
@@ -624,7 +703,8 @@ func _test_service() -> void:
 	check(StringName(carrion_known.get("id", &"")) == Contract.CARRION
 		and StringName(carrion_known.get("origin_kind", &"")) == &"achievement"
 		and StringName(carrion_known.get("origin_achievement", &"")) == GROUNDED
-		and String(carrion_known.get("origin_name", "")) == "Grounded" and int(carrion_known.get("cost", -1)) == 0
+		and String(carrion_known.get("origin_name", "")) == "combat.grounded" and _en(carrion_known.get("origin_name", "")) == "Grounded"
+		and int(carrion_known.get("cost", -1)) == 0
 		and StringName(carrion_known.get("origin_node", &"x")) == &"" and StringName(carrion_known.get("lost_on", &"x")) == &""
 		and bool(carrion_known.get("owned", false)),
 		"Carrion Swarm: the view carries its exact achievement origin, owned through the old save")
@@ -634,13 +714,15 @@ func _test_service() -> void:
 		and StringName(phantom_known.get("origin_character", &"")) == REAPER
 		and StringName(phantom_known.get("origin_node", &"")) == Contract.PHANTOM_NODE
 		and int(phantom_known.get("cost", -1)) == Contract.PHANTOM_COST
-		and String(phantom_known.get("requires_name", "")) == "Weapon Damage" and int(phantom_known.get("requires_rank", -1)) == 1
+		and String(phantom_known.get("requires_name", "")) == "skill_tree.weapon_damage"
+		and _en(phantom_known.get("requires_name", "")) == "Weapon Damage" and int(phantom_known.get("requires_rank", -1)) == 1
 		and StringName(phantom_known.get("lost_on", &"")) == &"character_respec" and not bool(phantom_known.get("owned", true)),
 		"Phantom Executioner: the view carries its exact Reaper tree origin data")
 	var totem_known: Dictionary = known[3] if known.size() > 3 else {}
 	check(StringName(totem_known.get("id", &"")) == TOTEM and StringName(totem_known.get("origin_kind", &"")) == &"shared_node"
 		and StringName(totem_known.get("origin_node", &"")) == TOTEM_NODE and StringName(totem_known.get("origin_character", &"x")) == &""
-		and int(totem_known.get("cost", -1)) == 8 and String(totem_known.get("origin_name", "")) == "Thunder Totem"
+		and int(totem_known.get("cost", -1)) == 8 and String(totem_known.get("origin_name", "")) == "shared.thunder_totem"
+		and _en(totem_known.get("origin_name", "")) == "Thunder Totem"
 		and StringName(totem_known.get("lost_on", &"")) == &"shared_respec" and not bool(totem_known.get("owned", true)),
 		"Thunder Totem: the view carries its exact shared origin data")
 	for index in range(mini(known.size(), expected.size())):
@@ -648,7 +730,8 @@ func _test_service() -> void:
 		check(StringName(entry.get("id", &"")) == expected[index][0] and StringName(entry.get("origin_kind", &"")) == &"character_node"
 			and StringName(entry.get("origin_character", &"")) == expected[index][1]
 			and StringName(entry.get("origin_node", &"")) == expected[index][2] and int(entry.get("cost", -1)) == 6
-			and String(entry.get("requires_name", "")) == "Walking Speed" and int(entry.get("requires_rank", -1)) == 1
+			and String(entry.get("requires_name", "")) == "skill_tree.walking_speed"
+			and _en(entry.get("requires_name", "")) == "Walking Speed" and int(entry.get("requires_rank", -1)) == 1
 			and StringName(entry.get("origin_achievement", &"x")) == &""
 			and StringName(entry.get("lost_on", &"")) == &"character_respec" and not bool(entry.get("owned", true)),
 			"%s: the view carries its exact origin data" % expected[index][0])
@@ -758,9 +841,11 @@ func _test_text() -> void:
 	check(String(text_script.call("locked_detail_text", shared_known, "X")).contains("Sakwa na leki")
 		and not String(text_script.call("locked_detail_text", shared_known, "X")).contains("{"), "PL shared detail resolved")
 	gl.call("set_locale_now", "en")
-	for language in ["en", "de", "pl"]:
-		var catalog := FileAccess.get_file_as_string("res://localization/%s.po" % language)
+	# Catalog entries: each English message is the en.po msgstr of a neutral
+	# key that DE / PL carry in the same context with the same placeholders.
+	var catalogs := _po_catalogs()
+	for language: String in ["en", "de", "pl"]:
 		var present := true
 		for message: String in NEW_MESSAGES:
-			present = present and catalog.contains("msgid \"%s\"" % message.c_escape())
+			present = present and _po_has(catalogs, language, message)
 		check(present, "%s.po carries every origin message" % language)

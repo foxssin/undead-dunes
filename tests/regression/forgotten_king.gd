@@ -145,6 +145,11 @@ func check(value: bool, label: String) -> void:
 		print("FAIL: [", section, "] ", label)
 
 
+func _keyed(value: String, key: String, english: String) -> bool:
+	# Exactly the stable message key, with its independent English en.po text.
+	return value == key and LocText.is_key(key) and LocText.source(key) == english
+
+
 func begin(name_value: String) -> void:
 	section = name_value
 	section_counts[name_value] = int(section_counts.get(name_value, 0))
@@ -784,7 +789,11 @@ func _test_awaken(arena: Node, king: Node) -> Node3D:
 		"fixture: the confirm window was reset by the refusal (arming again)")
 	check(bool(king.call("try_interaction")) and quest.stage == RoyalTombQuest.Stage.FIGHT and bool(bosses.is_optional_event_active()),
 		"the second press begins the optional event")
-	check(String(bosses.get_hud_state(arena.elapsed_time).get("optional_banner", "")).contains("RISES FROM HIS TOMB"),
+	# The banner is the King's own key; the HUD formats it (English here).
+	var banner_key := String(bosses.get_hud_state(arena.elapsed_time).get("optional_banner", ""))
+	check(banner_key == "king.boss_rises_from_his_tomb" and LocText.is_key(banner_key)
+		and LocText.source(banner_key).contains("RISES FROM HIS TOMB")
+		and LocText.tr_format(banner_key, {"boss": "THE FORGOTTEN KING", "seconds": 3}).contains("RISES FROM HIS TOMB"),
 		"the arrival banner is the King's own")
 	arena.advance_frame(0.05)
 	check(quest.stage == RoyalTombQuest.Stage.FIGHT and quest_props_hidden(king),
@@ -814,7 +823,7 @@ func _test_awaken(arena: Node, king: Node) -> Node3D:
 	check(ga.get_current_music_cue() == &"necropolis", "the area music returns after the lost fight")
 	check(awaken(arena, king), "the third awakening begins")
 	var boss: Node3D = raise_king(arena)
-	check(boss != null and boss != first and String(bosses.get_event_display_name()) == "THE FORGOTTEN KING"
+	check(boss != null and boss != first and _keyed(String(bosses.get_event_display_name()), "king.forgotten_king_caps", "THE FORGOTTEN KING")
 		and not bool(bosses.is_hunter_boss(boss)), "the King rises again (never the hunter)")
 	check(quest_props_hidden(king), "the retried fight hides the seal and the cracked tombs again")
 	return boss
@@ -875,7 +884,8 @@ func _test_fight(arena: Node, boss: Node3D) -> void:
 	check(int(boss.get("state")) == S_ATTACK and bool(boss.call("own_pieces_unresolved")), "planted while its bands still run")
 	arena.hazards.advance(1.5)
 	step(boss, 1.2)
-	check(int(boss.get("state")) == S_RECOVERY and String(boss.call("get_phase_text")) == "THE KING FALTERS - strike now",
+	check(int(boss.get("state")) == S_RECOVERY
+		and _keyed(String(boss.call("get_phase_text")), "king.king_falters_strike_now", "THE KING FALTERS - strike now"),
 		"a clear RECOVERY window follows")
 	step(boss, 1.0)
 	check((boss.call("attack_fx_nodes") as Array).is_empty() and not bool(arena.hazards.has_unresolved_kind(JUDGEMENT_ID)),
@@ -909,7 +919,8 @@ func _test_fight(arena: Node, boss: Node3D) -> void:
 	step(boss, 0.1)
 	data = boss.call("king_snapshot")
 	check(bool(data.enraged) and float(data.approach_speed) > speed_before
-		and String(boss.call("get_phase_text")).contains("WRATH"), "below half health: the wrath")
+		and _keyed(String(boss.call("get_phase_text")), "king.kings_wrath_wider_judgement_more", "THE KING'S WRATH - wider judgement, more seals"),
+		"below half health: the wrath")
 	reset_boss(arena, boss)
 	arena.player.global_position = near
 	windup(arena, boss, JUDGEMENT)

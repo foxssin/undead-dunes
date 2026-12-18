@@ -200,7 +200,7 @@ static func for_mode(selected_mode: int) -> RunModePolicy:
 		policy.boss_chest_insight = false
 		policy.timeline = TIMELINE_SURVIVAL_15
 		policy.progress_mode = PROGRESS_SURVIVAL_15
-		policy.hud_objective = "SURVIVE 15 MIN + SLAY THE PURSUER"
+		policy.hud_objective = "pursuer.survive_15_min_slay_pursuer"
 	return policy
 
 

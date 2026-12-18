@@ -297,14 +297,14 @@ func _ready() -> void:
 	respec_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	respec_button.pressed.connect(open_respec_confirmation)
 	footer.add_child(respec_button)
-	done_button = _button(LocText.mark("Done"))
+	done_button = _button(LocText.mark("skill.done"))
 	done_button.name = "DoneButton"
 	done_button.custom_minimum_size.x = 170
 	done_button.pressed.connect(_request_close)
 	footer.add_child(done_button)
 	prompts = PromptBar.new()
-	prompts.set_entries([[GameInput.PROMPT_NAVIGATE, LocText.mark("Navigate")],
-		[GameInput.PROMPT_CONFIRM, LocText.mark("Select")], [GameInput.PROMPT_BACK, LocText.mark("Close")]])
+	prompts.set_entries([[GameInput.PROMPT_NAVIGATE, LocText.mark("prompt.navigate")],
+		[GameInput.PROMPT_CONFIRM, LocText.mark("prompt.select")], [GameInput.PROMPT_BACK, LocText.mark("skill.close")]])
 	body.add_child(prompts)
 	_build_confirmation()
 	purchase_modal = PurchaseModal.new()
@@ -466,7 +466,7 @@ func confirm_respec() -> Dictionary:
 	close_respec_confirmation()
 	if bool(result.get("ok", false)):
 		respecs_accepted += 1
-		message = LocText.msg("Skill tree reset: {refund} Skill Points returned.", {"refund": int(result.refund)})
+		message = LocText.msg("skill_tree.skill_tree_reset_refund_skill", {"refund": int(result.refund)})
 		message = _with_cleared_loadouts(message, result)
 		message_tone = GOOD
 		if not bool(result.get("saved", false)):
@@ -502,28 +502,28 @@ func open_respec_confirmation() -> void:
 		_render()
 		return
 	var lines := PackedStringArray()
-	lines.append(LocText.tr_format("Reset the whole skill tree of {character} for free? You get back exactly {refund} Skill Points.",
+	lines.append(LocText.tr_format("skill_tree.reset_whole_skill_tree_of",
 		{"character": _character_name(character_id), "refund": int(preview.refund)}))
 	var paid_names := PackedStringArray()
 	for ultimate_id: Variant in preview.get("ultimates", []):
 		paid_names.append(LocText.translate(UltimateCatalog.display_name(StringName(ultimate_id))))
 	if not paid_names.is_empty():
-		lines.append(LocText.tr_format("Bought Ultimates are removed: {names}. If one is equipped, your selection becomes No Ultimate.",
+		lines.append(LocText.tr_format("skill_tree.bought_ultimates_are_removed_names",
 			{"names": ", ".join(paid_names)}))
 	var passive_names := PackedStringArray()
 	for passive_id: Variant in preview.get("passives", []):
 		passive_names.append(LocText.translate(PassiveCatalog.display_name(StringName(passive_id))))
 	if not passive_names.is_empty():
-		lines.append(LocText.tr_format("Bought passives are removed: {names}. Every character's passive loadout loses them before the next run.",
+		lines.append(LocText.tr_format("shared.bought_passives_are_removed_names",
 			{"names": ", ".join(passive_names)}))
 	var kept_names := PackedStringArray()
 	for ultimate_id: Variant in preview.get("kept", []):
 		kept_names.append(LocText.translate(UltimateCatalog.display_name(StringName(ultimate_id))))
 	if not kept_names.is_empty():
-		lines.append(LocText.tr_format("Kept from earlier progress and not refunded: {names}.", {"names": ", ".join(kept_names)}))
-	lines.append(LocText.translate("Shared skills are not affected."))
-	lines.append(LocText.translate("Coins are not affected."))
-	_show_confirmation(PAGE_CHARACTER, LocText.translate("Free Respec"), lines, LocText.translate("Reset tree"))
+		lines.append(LocText.tr_format("skill_tree.kept_from_earlier_progress_and", {"names": ", ".join(kept_names)}))
+	lines.append(LocText.translate("shared.shared_skills_are_not_affected"))
+	lines.append(LocText.translate("skill_tree.coins_are_not_affected"))
+	_show_confirmation(PAGE_CHARACTER, LocText.translate("skill_tree.free_respec"), lines, LocText.translate("skill_tree.reset_tree"))
 
 
 func close_respec_confirmation() -> void:
@@ -575,31 +575,31 @@ func _open_shared_respec_confirmation() -> void:
 		_render()
 		return
 	var lines := PackedStringArray()
-	lines.append(LocText.tr_format("Reset all shared skills for free? Every paid rank goes back to the character who paid it ({total} Skill Points in total):",
+	lines.append(LocText.tr_format("shared.reset_all_shared_skills_for",
 		{"total": int(preview.get("total", 0))}))
 	var refunds: Dictionary = preview.get("refunds", {})
 	for id in tab_ids:
 		var amount := int(refunds.get(String(id), 0))
 		if amount > 0:
-			lines.append(LocText.tr_format("{character}: +{points} Skill Points",
+			lines.append(LocText.tr_format("shared.character_points_skill_points",
 				{"character": _character_name(id), "points": amount}))
 	var kept := PackedStringArray()
 	for raw: Variant in preview.get("kept", []):
 		var entry: Dictionary = raw
 		var node_entry := SharedCatalog.node(StringName(entry.get("id", &"")))
-		kept.append(LocText.tr_format("{name} rank {rank}", {"name": LocText.translate(String(node_entry.get("name", ""))),
+		kept.append(LocText.tr_format("shared.name_rank_rank", {"name": LocText.translate(String(node_entry.get("name", ""))),
 			"rank": int(entry.get("rank", 0))}))
 	if not kept.is_empty():
-		lines.append(LocText.tr_format("Kept from earlier progress and not refunded: {names}.", {"names": ", ".join(kept)}))
+		lines.append(LocText.tr_format("skill_tree.kept_from_earlier_progress_and", {"names": ", ".join(kept)}))
 	if (preview.get("nodes", []) as Array).has(SharedCatalog.NODE_PASSIVE_SLOTS):
-		lines.append(LocText.translate("Passive slots that are removed are emptied for every character before the next run."))
+		lines.append(LocText.translate("shared.passive_slots_that_are_removed"))
 	for raw_id: Variant in preview.get("nodes", []):
 		var sold := SharedCatalog.passive_of(StringName(raw_id))
 		if sold != &"":
-			lines.append(LocText.tr_format("{passive} is no longer owned and is unequipped for every character.",
+			lines.append(LocText.tr_format("shared.passive_is_no_longer_owned",
 				{"passive": LocText.translate(PassiveCatalog.display_name(sold))}))
-	lines.append(LocText.translate("Character skill trees, Ultimates and Coins are not affected."))
-	_show_confirmation(PAGE_SHARED, LocText.translate("Shared Respec"), lines, LocText.translate("Reset shared skills"))
+	lines.append(LocText.translate("shared.character_skill_trees_ultimates_and"))
+	_show_confirmation(PAGE_SHARED, LocText.translate("shared.shared_respec"), lines, LocText.translate("shared.reset_shared_skills"))
 
 
 func _confirm_shared_respec() -> Dictionary:
@@ -608,7 +608,7 @@ func _confirm_shared_respec() -> Dictionary:
 	close_respec_confirmation()
 	if bool(result.get("ok", false)):
 		shared_respecs_accepted += 1
-		message = LocText.msg("Shared skills reset: {refund} Skill Points returned to the characters who paid them.",
+		message = LocText.msg("shared.shared_skills_reset_refund_skill",
 			{"refund": int(result.get("total", 0))})
 		message = _with_cleared_loadouts(message, result)
 		message_tone = GOOD
@@ -666,7 +666,7 @@ func _on_purchase_requested(shown: Dictionary) -> void:
 	var note := ""
 	if reason == &"stale":
 		stale_refusals += 1
-		note = LocText.translate("The offer changed. Check the new price and confirm again.")
+		note = LocText.translate("shared.offer_changed_check_new_price")
 	# Refusals stay INSIDE the purchase dialog, with the fresh live quote.
 	var fresh: Dictionary = GameProgress.get_purchase_quote(_purchase_scope, _purchase_payer, _purchase_node)
 	purchase_modal.call("render", fresh, _character_name(_purchase_payer), _purchase_scope == SCOPE_SHARED, note)
@@ -679,7 +679,7 @@ func _on_purchase_accepted(scope: StringName, node_id: StringName, result: Dicti
 	if scope == SCOPE_SHARED:
 		shared_purchases_accepted += 1
 		var entry := SharedCatalog.node(node_id)
-		message = LocText.msg("Bought {name} rank {rank} for {cost} Skill Points of {character}. It works for every character from your next run.",
+		message = LocText.msg("shared.bought_name_rank_rank_for",
 			{"name": LocText.msg(String(entry.get("name", ""))), "rank": int(result.get("rank", 0)),
 				"cost": int(result.get("cost", 0)), "character": LocText.msg(_source_character_name(character_id))})
 	else:
@@ -688,12 +688,12 @@ func _on_purchase_accepted(scope: StringName, node_id: StringName, result: Dicti
 		var params := {"name": LocText.msg(String(entry.get("name", ""))), "rank": int(result.get("rank", 0)),
 			"cost": int(result.get("cost", 0))}
 		if StringName(result.get("ultimate", &"")) != &"":
-			message = LocText.msg("Unlocked {name} for {cost} Skill Points. Equip it in the Loadout.", params)
+			message = LocText.msg("skill_tree.unlocked_name_for_cost_skill", params)
 		elif StringName(result.get("passive", &"")) != &"":
-			message = LocText.msg("Unlocked {name} for {cost} Skill Points. Every character can equip it on the Passive Loadout page; nothing was equipped automatically.",
+			message = LocText.msg("shared.unlocked_name_for_cost_skill",
 				params)
 		else:
-			message = LocText.msg("Bought {name} rank {rank} for {cost} Skill Points.", params)
+			message = LocText.msg("skill_tree.bought_name_rank_rank_for", params)
 	message_tone = GOOD
 	if not saved:
 		purchases_unsaved += 1
@@ -1052,9 +1052,9 @@ func _render() -> void:
 	_sync_tabs()
 	_sync_page_buttons()
 	var character_name := _character_name(character_id)
-	(page_buttons[0] as Button).text = LocText.tr_format("{character} Tree", {"character": character_name})
-	(page_buttons[1] as Button).text = LocText.translate("Shared Skills (all characters)")
-	(page_buttons[2] as Button).text = LocText.translate("Passive Loadout")
+	(page_buttons[0] as Button).text = LocText.tr_format("shared.character_tree", {"character": character_name})
+	(page_buttons[1] as Button).text = LocText.translate("shared.shared_skills_all_characters")
+	(page_buttons[2] as Button).text = LocText.translate("shared.passive_loadout")
 	for item: Array in _branch_labels:
 		var title := item[0] as Label
 		title.text = LocText.translate(String(title.get_meta(&"branch_title", "")))
@@ -1081,45 +1081,45 @@ func _render() -> void:
 
 func _render_character(character_name: String) -> void:
 	view = GameProgress.get_skill_tree_view(character_id)
-	heading.text = LocText.tr_format("Skill Tree: {character}", {"character": character_name})
-	points_label.text = LocText.tr_format("{character} Skill Points: {points}",
+	heading.text = LocText.tr_format("skill_tree.skill_tree_character", {"character": character_name})
+	points_label.text = LocText.tr_format("skill.character_skill_points_points",
 		{"character": character_name, "points": int(view.get("points", 0))}) + "   " \
-		+ LocText.tr_format("Spent in this tree: {spent} of {total}", {"spent": int(view.get("spent", 0)),
+		+ LocText.tr_format("skill_tree.spent_in_this_tree_spent", {"spent": int(view.get("spent", 0)),
 			"total": int(view.get("tree_cost", 0))})
 	_render_common()
 	for node_view: Dictionary in view.get("nodes", []):
 		_render_node(node_view)
 	var preview: Dictionary = view.get("respec", {})
 	var blocked := StringName(view.get("block_reason", &""))
-	respec_button.text = LocText.tr_format("Free Respec: get back {refund} Skill Points", {"refund": int(preview.get("refund", 0))}) \
-		if bool(preview.get("ok", false)) else LocText.translate("Free Respec: nothing to reset")
+	respec_button.text = LocText.tr_format("skill_tree.free_respec_get_back_refund", {"refund": int(preview.get("refund", 0))}) \
+		if bool(preview.get("ok", false)) else LocText.translate("skill_tree.free_respec_nothing_to_reset")
 	respec_button.disabled = blocked != &"" or not bool(preview.get("ok", false))
 	MenuFocus.sync_disabled([respec_button])
 
 
 func _render_shared(character_name: String) -> void:
 	view = GameProgress.get_shared_view(character_id)
-	heading.text = LocText.translate("Shared Skills: owned once for all characters")
-	points_label.text = LocText.tr_format("{character} pays: {points} Skill Points",
+	heading.text = LocText.translate("shared.shared_skills_owned_once_for")
+	points_label.text = LocText.tr_format("shared.character_pays_points_skill_points",
 		{"character": character_name, "points": int(view.get("points", 0))}) + "   " \
-		+ LocText.tr_format("Spent on shared skills: {spent} of {total}", {"spent": int(view.get("spent", 0)),
+		+ LocText.tr_format("shared.spent_on_shared_skills_spent", {"spent": int(view.get("spent", 0)),
 			"total": int(view.get("purchasable_cost", 0))})
 	_render_common()
 	for node_view: Dictionary in view.get("nodes", []):
 		_render_shared_node(node_view)
 	var preview: Dictionary = view.get("respec", {})
 	var blocked := StringName(view.get("block_reason", &""))
-	respec_button.text = LocText.tr_format("Shared Respec: return {refund} Skill Points to their payers",
+	respec_button.text = LocText.tr_format("shared.shared_respec_return_refund_skill",
 		{"refund": int(preview.get("total", 0))}) if bool(preview.get("ok", false)) \
-		else LocText.translate("Shared Respec: nothing to reset")
+		else LocText.translate("shared.shared_respec_nothing_to_reset")
 	respec_button.disabled = blocked != &"" or not bool(preview.get("ok", false))
 	MenuFocus.sync_disabled([respec_button])
 
 
 func _render_loadout_page(character_name: String) -> void:
 	view = GameProgress.get_skill_tree_view(character_id)
-	heading.text = LocText.tr_format("Passive Loadout: {character}", {"character": character_name})
-	points_label.text = LocText.tr_format("{character} Skill Points: {points}",
+	heading.text = LocText.tr_format("shared.passive_loadout_character", {"character": character_name})
+	points_label.text = LocText.tr_format("skill.character_skill_points_points",
 		{"character": character_name, "points": int(view.get("points", 0))})
 	_render_common()
 	passive_panel.call("configure", character_id, true)
@@ -1162,30 +1162,30 @@ static func node_state_text(node_view: Dictionary, shared: bool) -> String:
 	var state := StringName(node_view.get("state", &""))
 	var cost := int(node_view.get("next_cost", 0))
 	if shared and state == SharedRules.STATE_PLANNED:
-		return LocText.translate("Planned")
+		return LocText.translate("shared.planned")
 	if not shared and state == Rules.STATE_OWNED:
-		return LocText.translate("Owned")
+		return LocText.translate("skill_tree.owned")
 	if not shared and state == Rules.STATE_RETAINED:
-		return LocText.translate("Owned (kept)")
+		return LocText.translate("shared.owned_kept")
 	if state == Rules.STATE_MAXED or state == SharedRules.STATE_MAXED:
-		return LocText.translate("Max")
+		return LocText.translate("shared.max")
 	if state == Rules.STATE_LOCKED or state == SharedRules.STATE_LOCKED:
-		return LocText.tr_format("Locked: {cost} SP", {"cost": cost})
+		return LocText.tr_format("shared.locked_cost_sp", {"cost": cost})
 	if state == Rules.STATE_UNAFFORDABLE or state == SharedRules.STATE_UNAFFORDABLE:
-		return LocText.tr_format("Need {cost} SP", {"cost": cost})
-	return LocText.tr_format("Available: {cost} SP", {"cost": cost})
+		return LocText.tr_format("shared.need_cost_sp", {"cost": cost})
+	return LocText.tr_format("shared.available_cost_sp", {"cost": cost})
 
 
 static func node_kind_text(kind: StringName) -> String:
 	if kind == TreeCatalog.KIND_ULTIMATE:
-		return LocText.translate("Ultimate")
+		return LocText.translate("skill.ultimate")
 	if kind == TreeCatalog.KIND_PASSIVE:
-		return LocText.translate("Passive")
+		return LocText.translate("shared.passive")
 	if kind == &"shared":
-		return LocText.translate("Shared skill")
+		return LocText.translate("shared.shared_skill")
 	if kind == KIND_SHARED_PASSIVE:
-		return LocText.translate("Shared passive")
-	return LocText.translate("Permanent bonus")
+		return LocText.translate("shared.shared_passive")
+	return LocText.translate("shared.permanent_bonus")
 
 
 func _render_node(node_view: Dictionary) -> void:
@@ -1196,7 +1196,7 @@ func _render_node(node_view: Dictionary) -> void:
 	if state == Rules.STATE_RETAINED:
 		owned_rank = 1
 	var maximum := int(node_view["max_rank"])
-	var rank_line := LocText.tr_format("Rank {rank}/{max}", {"rank": int(node_view["rank"]), "max": maximum}) \
+	var rank_line := LocText.tr_format("skill_tree.rank_rank_max", {"rank": int(node_view["rank"]), "max": maximum}) \
 		if maximum > 1 else node_kind_text(kind)
 	var done := state in [Rules.STATE_OWNED, Rules.STATE_RETAINED, Rules.STATE_MAXED]
 	_paint_node(id, String(node_view["name"]), rank_line, node_state_text(node_view, false), owned_rank, maximum, state,
@@ -1209,12 +1209,12 @@ func _render_shared_node(node_view: Dictionary) -> void:
 	var state := StringName(node_view["state"])
 	var maximum := int(node_view["max_rank"])
 	var sells_passive := StringName(node_view.get("passive", &"")) != &""
-	var rank_line := LocText.tr_format("Rank {rank}/{max}", {"rank": int(node_view["rank"]), "max": maximum}) \
+	var rank_line := LocText.tr_format("skill_tree.rank_rank_max", {"rank": int(node_view["rank"]), "max": maximum}) \
 		if maximum > 1 else node_kind_text(KIND_SHARED_PASSIVE if sells_passive else &"shared")
 	var state_line := node_state_text(node_view, true)
 	if sells_passive and state == SharedRules.STATE_MAXED:
 		# A shared PASSIVE NODE is owned once bought (never a "Max" bonus).
-		state_line = LocText.translate("Owned")
+		state_line = LocText.translate("skill_tree.owned")
 	_paint_node(id, String(node_view["name"]), rank_line, state_line, int(node_view["rank"]),
 		maximum, state, state == SharedRules.STATE_MAXED,
 		state == SharedRules.STATE_LOCKED or state == SharedRules.STATE_PLANNED, state == SharedRules.STATE_UNAFFORDABLE)
@@ -1224,24 +1224,32 @@ func _render_shared_node(node_view: Dictionary) -> void:
 static func compact_node_name(source_name: String) -> String:
 	# COMPACT graph nodes are narrow (larger text, full-width graph): a name
 	# whose translation is one very long word (DE "Laufgeschwindigkeit") would
-	# be split mid-word. Such names use a short source of their own in the
+	# be split mid-word. Such names use a short key of their own in the
 	# compact node title only; the detail panel, the purchase dialog and every
-	# message keep the full name.
+	# message keep the full name. Matched on the neutral name KEY, never on
+	# English or translated text.
 	match source_name:
-		"Walking Speed":
-			return LocText.mark("Walk Speed")
+		"skill_tree.walking_speed":
+			return LocText.mark("skill_tree.walk_speed")
 	return source_name
 
 
-# Node names that have a COMPACT_NODE_CONTEXT catalog entry: the same English
-# source, translated per language for the narrow compact node title only. A
-# language whose full name is one long compound (DE "Waffenschaden",
-# "Phantomhenker") gives a short, valid word there ("Schaden", "Henker");
-# English and Polish repeat the full name. Six-column trees (a character
-# with a second passive node, e.g. the Reaper, later the Scattergunner) add
-# their long names here plus one catalog entry per language.
+# Full node-name key -> its COMPACT_NODE_CONTEXT key, translated per language
+# for the narrow compact node title only. A language whose full name is one
+# long compound (DE "Waffenschaden", "Phantomhenker") gives a short, valid
+# word there ("Schaden", "Henker"); English and Polish repeat the full name.
+# Six-column trees (a character with a second passive node, e.g. the Reaper,
+# later the Scattergunner) add their name keys here plus one catalog entry
+# per language.
 const COMPACT_NODE_CONTEXT := "compact skill node"
-const COMPACT_CONTEXT_NAMES: Array[String] = ["Weapon Damage", "Shard Magnet", "Warden Blades", "Phantom Executioner"]
+const COMPACT_CONTEXT_KEYS := {
+	"skill_tree.weapon_damage": "skill_tree.compact_weapon_damage",
+	"skill_tree.shard_magnet": "skill_tree.compact_shard_magnet",
+	"shared.warden_blades": "skill_tree.compact_warden_blades",
+	"shared.phantom_executioner": "skill_tree.compact_phantom_executioner",
+}
+const COMPACT_CONTEXT_NAMES: Array[String] = ["skill_tree.weapon_damage", "skill_tree.shard_magnet",
+	"shared.warden_blades", "shared.phantom_executioner"]
 
 
 static func compact_node_title(source_name: String) -> String:
@@ -1250,8 +1258,8 @@ static func compact_node_title(source_name: String) -> String:
 	var short_source := compact_node_name(source_name)
 	if short_source != source_name:
 		return LocText.translate(short_source)
-	if COMPACT_CONTEXT_NAMES.has(source_name):
-		return LocText.translate(source_name, COMPACT_NODE_CONTEXT)
+	if COMPACT_CONTEXT_KEYS.has(source_name):
+		return LocText.translate(String(COMPACT_CONTEXT_KEYS[source_name]), COMPACT_NODE_CONTEXT)
 	return LocText.translate(source_name)
 
 
@@ -1308,12 +1316,12 @@ func _render_detail() -> void:
 		label.visible = false
 	if node_view.is_empty():
 		detail_icon.texture = IconArt.texture(&"node")
-		detail_name.text = LocText.translate("Shared Skills (all characters)") if page == PAGE_SHARED \
-			else LocText.tr_format("{character} Tree", {"character": _character_name(character_id)})
+		detail_name.text = LocText.translate("shared.shared_skills_all_characters") if page == PAGE_SHARED \
+			else LocText.tr_format("shared.character_tree", {"character": _character_name(character_id)})
 		if page == PAGE_SHARED:
-			detail_label.text = LocText.translate("Shared skills work for every character. The character selected above pays with its own Skill Points. Changes apply from your next run.")
+			detail_label.text = LocText.translate("shared.shared_skills_work_for_every")
 		else:
-			detail_label.text = LocText.translate("Skill Points belong to this character and are only spent in its tree. Bonuses apply from your next run.")
+			detail_label.text = LocText.translate("skill_tree.skill_points_belong_to_this")
 		return
 	var shared := page == PAGE_SHARED
 	var kind := &"shared" if shared else StringName(node_view.get("kind", &""))
@@ -1328,29 +1336,29 @@ func _render_detail() -> void:
 	_show(detail_kind, node_kind_text(KIND_SHARED_PASSIVE if shared_passive else kind))
 	_show(detail_state, _detail_state_text(node_view, shared), _state_color(state, shared))
 	if maximum > 1:
-		_show(detail_rank, LocText.tr_format("Rank {rank}/{max}", {"rank": rank, "max": maximum}))
+		_show(detail_rank, LocText.tr_format("skill_tree.rank_rank_max", {"rank": rank, "max": maximum}))
 	var effect := _detail_effect_text(node_view, kind)
 	if shared_passive:
 		# The passive's exact base form (the selection dialog's text).
 		effect += "\n" + EffectText.base_text(StringName(node_view.get("passive", &"")))
 	_show(detail_effect, effect)
 	if shared_passive:
-		_show(detail_requires, LocText.translate("No requirement"))
+		_show(detail_requires, LocText.translate("shared.no_requirement"))
 	if not shared:
 		var required := StringName(node_view.get("requires", &""))
 		if required != &"":
 			var needed := int(node_view.get("requires_rank", 1))
 			var met := Rules.stored_rank(GameProgress.get_profile(), character_id, required) >= needed
 			var params := {"node": LocText.translate(String(node_view.get("requires_name", ""))), "rank": needed}
-			_show(detail_requires, LocText.tr_format("Requires {node} rank {rank} (met)", params) if met \
-				else LocText.tr_format("Requires {node} rank {rank} (missing)", params), GOOD if met else WARN)
+			_show(detail_requires, LocText.tr_format("shared.requires_node_rank_rank_met", params) if met \
+				else LocText.tr_format("shared.requires_node_rank_rank_missing", params), GOOD if met else WARN)
 		else:
-			_show(detail_requires, LocText.translate("No requirement"))
+			_show(detail_requires, LocText.translate("shared.no_requirement"))
 	var finished := state in [Rules.STATE_OWNED, Rules.STATE_RETAINED, Rules.STATE_MAXED, SharedRules.STATE_MAXED]
 	if not finished:
-		_show(detail_cost, LocText.tr_format("Price: {cost} Skill Points, paid by {character} (has {points})",
+		_show(detail_cost, LocText.tr_format("shared.price_cost_skill_points_paid",
 			{"cost": cost, "character": _character_name(character_id), "points": points}), WARN if points < cost else INK)
-		_show(detail_hint, LocText.translate("Confirm opens the purchase dialog. Nothing is bought before you confirm there."))
+		_show(detail_hint, LocText.translate("shared.confirm_opens_purchase_dialog_nothing"))
 	detail_label.text = shared_detail_text(node_view) if shared else ""
 	if not shared and kind == TreeCatalog.KIND_STAT:
 		detail_label.text = LocText.translate(String(node_view.get("description", "")))
@@ -1402,33 +1410,33 @@ func _detail_state_text(node_view: Dictionary, shared: bool) -> String:
 	var kind := StringName(node_view.get("kind", &""))
 	var points := int(node_view.get("points", 0))
 	if state == Rules.STATE_RETAINED:
-		return LocText.translate("Owned: kept from earlier progress") + "\n" \
-			+ LocText.translate("It is yours for free and stays after a respec.")
+		return LocText.translate("skill_tree.owned_kept_from_earlier_progress") + "\n" \
+			+ LocText.translate("skill_tree.it_is_yours_for_free")
 	if state == Rules.STATE_OWNED:
 		if kind == TreeCatalog.KIND_PASSIVE:
-			return LocText.translate("Owned") + "\n" + LocText.translate("Every character can equip it on the Passive Loadout page.")
-		return LocText.translate("Owned") + "\n" + LocText.translate("Equip it in the Loadout.")
+			return LocText.translate("skill_tree.owned") + "\n" + LocText.translate("shared.every_character_can_equip_it")
+		return LocText.translate("skill_tree.owned") + "\n" + LocText.translate("skill_tree.equip_it_in_loadout")
 	if shared and state == SharedRules.STATE_MAXED and StringName(node_view.get("passive", &"")) != &"":
-		return LocText.translate("Owned") + "\n" + LocText.translate("Every character can equip it on the Passive Loadout page.")
+		return LocText.translate("skill_tree.owned") + "\n" + LocText.translate("shared.every_character_can_equip_it")
 	if state == Rules.STATE_MAXED or (shared and state == SharedRules.STATE_MAXED):
-		return LocText.translate("Highest rank reached")
+		return LocText.translate("skill_tree.highest_rank_reached")
 	if state == Rules.STATE_LOCKED and not shared:
-		return LocText.tr_format("Locked: requires {node} rank {rank}.",
+		return LocText.tr_format("skill_tree.locked_requires_node_rank_rank",
 			{"node": LocText.translate(String(node_view.get("requires_name", ""))), "rank": int(node_view.get("requires_rank", 1))})
 	if state == Rules.STATE_UNAFFORDABLE:
-		return LocText.tr_format("Not enough Skill Points: you have {points}.", {"points": points})
+		return LocText.tr_format("skill_tree.not_enough_skill_points_you", {"points": points})
 	if shared and state == SharedRules.STATE_PLANNED:
-		return LocText.translate("Planned: not available yet")
-	return LocText.translate("Available: confirm to unlock.")
+		return LocText.translate("shared.planned_not_available_yet")
+	return LocText.translate("skill_tree.available_confirm_to_unlock")
 
 
 func _detail_effect_text(node_view: Dictionary, kind: StringName) -> String:
 	if kind == &"shared":
-		var lines := PackedStringArray([LocText.tr_format("Now: {effect}",
+		var lines := PackedStringArray([LocText.tr_format("skill_tree.now_effect",
 			{"effect": LocText.translate(String(node_view.get("current_effect", "")))})])
 		var next := String(node_view.get("next_effect", ""))
 		if not next.is_empty():
-			lines.append(LocText.tr_format("Next: {effect} for {cost} Skill Points of {character}",
+			lines.append(LocText.tr_format("shared.next_effect_for_cost_skill_points",
 				{"effect": LocText.translate(next), "cost": int(node_view.get("next_cost", 0)),
 					"character": _character_name(character_id)}))
 		return "\n".join(lines)
@@ -1436,12 +1444,12 @@ func _detail_effect_text(node_view: Dictionary, kind: StringName) -> String:
 		var effect := String(node_view.get("effect", ""))
 		var lines := PackedStringArray()
 		if int(node_view.get("rank", 0)) > 0:
-			lines.append(LocText.tr_format("Now: {effect}", {"effect": LocText.tr_format(effect,
+			lines.append(LocText.tr_format("skill_tree.now_effect", {"effect": LocText.tr_format(effect,
 				{"percent": int(node_view.get("total_percent", 0))})}))
 		else:
-			lines.append(LocText.translate("Now: no bonus"))
+			lines.append(LocText.translate("skill_tree.now_no_bonus"))
 		if StringName(node_view.get("state", &"")) != Rules.STATE_MAXED:
-			lines.append(LocText.tr_format("Next: {effect} for {cost} Skill Points", {"effect": LocText.tr_format(effect,
+			lines.append(LocText.tr_format("skill_tree.next_effect_for_cost_skill", {"effect": LocText.tr_format(effect,
 				{"percent": int(node_view.get("next_percent", 0))}), "cost": int(node_view.get("next_cost", 0))}))
 		return "\n".join(lines)
 	var text := LocText.translate(String(node_view.get("description", "")))
@@ -1484,12 +1492,12 @@ func _render_loadout_summary() -> void:
 			continue
 		var passive_id := StringName(slot.get("passive", &""))
 		names.append(LocText.translate(PassiveCatalog.display_name(passive_id)) if passive_id != PassiveCatalog.NONE \
-			else LocText.translate("empty"))
-	loadout_title.text = LocText.translate("Passive Loadout")
-	loadout_summary.text = LocText.tr_format("{character}: {count} of {max} slots unlocked. Equipped: {names}.",
+			else LocText.translate("shared.empty"))
+	loadout_title.text = LocText.translate("shared.passive_loadout")
+	loadout_summary.text = LocText.tr_format("shared.character_count_of_max_slots",
 		{"character": _character_name(character_id), "count": int(loadout.get("capacity", 1)),
 			"max": int(loadout.get("max_slots", 3)), "names": ", ".join(names)})
-	loadout_button.text = LocText.translate("Equip passives")
+	loadout_button.text = LocText.translate("shared.equip_passives")
 
 
 func shared_detail_text(node_view: Dictionary) -> String:
@@ -1501,13 +1509,13 @@ func shared_detail_text(node_view: Dictionary) -> String:
 	var payers := PackedStringArray()
 	for raw: Variant in node_view.get("ledger", []):
 		var line: Dictionary = raw
-		payers.append(LocText.tr_format("{character} {points}", {"character": _character_name(StringName(line.get("payer", ""))),
+		payers.append(LocText.tr_format("shared.character_points", {"character": _character_name(StringName(line.get("payer", ""))),
 			"points": int(line.get("paid", 0))}))
 	if not payers.is_empty():
-		parts.append(LocText.tr_format("Paid by: {payers}.", {"payers": ", ".join(payers)}))
+		parts.append(LocText.tr_format("shared.paid_by_payers", {"payers": ", ".join(payers)}))
 	var kept := int(node_view.get("retained_rank", 0))
 	if kept > 0:
-		parts.append(LocText.tr_format("Rank {rank} is kept for free from your earlier progress and is never refunded.",
+		parts.append(LocText.tr_format("shared.rank_rank_is_kept_for",
 			{"rank": kept}))
 	return " ".join(parts)
 
@@ -1515,48 +1523,48 @@ func shared_detail_text(node_view: Dictionary) -> String:
 func _status_text() -> String:
 	var blocked := StringName(view.get("block_reason", &""))
 	if blocked == BLOCK_READ_ONLY:
-		return LocText.translate("This progress file is read-only. Nothing can be bought or reset.")
+		return LocText.translate("skill_tree.this_progress_file_is_read")
 	if blocked == BLOCK_RUN_ACTIVE:
-		return LocText.translate("Skill trees can only be changed between runs.")
+		return LocText.translate("skill_tree.skill_trees_can_only_be")
 	if bool(view.get("save_failed", false)):
-		return LocText.translate("Progress could not be saved yet. Your changes are kept for this session and the game will try again.")
+		return LocText.translate("skill_tree.progress_could_not_be_saved")
 	return ""
 
 
 func _reason_message(reason: StringName, entry: Dictionary) -> Variant:
 	if reason == BLOCK_READ_ONLY:
-		return LocText.msg("This progress file is read-only. Nothing can be bought or reset.")
+		return LocText.msg("skill_tree.this_progress_file_is_read")
 	if reason == BLOCK_RUN_ACTIVE:
-		return LocText.msg("Skill trees can only be changed between runs.")
+		return LocText.msg("skill_tree.skill_trees_can_only_be")
 	if reason == Rules.REASON_PREREQUISITE:
 		var required := TreeCatalog.node(StringName(entry.get("requires", &"")))
-		return LocText.msg("Locked: requires {node} rank {rank}. Nothing was changed.",
+		return LocText.msg("skill_tree.locked_requires_node_rank_rank_nothing",
 			{"node": LocText.msg(String(required.get("name", ""))), "rank": int(entry.get("requires_rank", 1))})
 	if reason == Rules.REASON_NOTHING_TO_RESET:
-		return LocText.msg("Nothing to reset in this tree.")
+		return LocText.msg("skill_tree.nothing_to_reset_in_this")
 	if reason == Rules.REASON_REFUND_OVERFLOW:
-		return LocText.msg("The refund does not fit your Skill Point balance. Nothing was changed.")
-	return LocText.msg("This choice is not available. Nothing was changed.")
+		return LocText.msg("skill_tree.refund_does_not_fit_your")
+	return LocText.msg("skill_tree.this_choice_is_not_available")
 
 
 func _shared_reason_message(reason: StringName, _entry: Dictionary) -> Variant:
 	if reason == BLOCK_READ_ONLY or reason == BLOCK_RUN_ACTIVE:
 		return _reason_message(reason, {})
 	if reason == SharedRules.REASON_NOTHING_TO_RESET:
-		return LocText.msg("No shared skill was bought, so there is nothing to reset.")
+		return LocText.msg("shared.no_shared_skill_was_bought")
 	if reason == SharedRules.REASON_REFUND_OVERFLOW:
-		return LocText.msg("A refund does not fit a character's Skill Point balance. Nothing was changed.")
-	return LocText.msg("This choice is not available. Nothing was changed.")
+		return LocText.msg("shared.refund_does_not_fit_characters")
+	return LocText.msg("skill_tree.this_choice_is_not_available")
 
 
 func _with_cleared_loadouts(accepted: Variant, result: Dictionary) -> Variant:
 	if (result.get("loadouts_cleared", {}) as Dictionary).is_empty():
 		return accepted
-	return LocText.msg("{message} Passives that are no longer available were unequipped.", {"message": accepted})
+	return LocText.msg("shared.message_passives_that_are_no", {"message": accepted})
 
 
 func _unsaved(accepted: Variant) -> Variant:
-	return LocText.msg("{message} It could not be saved yet; it is kept for this session and the game will try again.",
+	return LocText.msg("skill_tree.message_it_could_not_be",
 		{"message": accepted})
 
 
@@ -1816,7 +1824,7 @@ func _build_loadout_page() -> void:
 	loadout_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	loadout_box.add_theme_constant_override("separation", 10)
 	main_box.add_child(loadout_box)
-	var intro := _label(15, INK, LocText.mark("Passives work on their own and need no button. Equip them per character; every run freezes the loadout at its start."))
+	var intro := _label(15, INK, LocText.mark("shared.passives_work_on_their_own"))
 	intro.name = "LoadoutIntro"
 	intro.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_ALWAYS
 	loadout_box.add_child(intro)
@@ -1877,7 +1885,7 @@ func _build_confirmation() -> void:
 	confirm_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	confirm_button.pressed.connect(confirm_respec)
 	row.add_child(confirm_button)
-	cancel_button = _button(LocText.mark("Cancel"))
+	cancel_button = _button(LocText.mark("prompt.cancel"))
 	cancel_button.name = "CancelRespec"
 	cancel_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cancel_button.pressed.connect(handle_cancel)

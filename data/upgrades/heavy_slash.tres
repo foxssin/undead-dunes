@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1_upgrade")
 id = &"heavy_slash"
-display_name = "SOUL HARVEST"
-description = "Scythe kills charge a short burst of walking speed."
+display_name = "upgrade.soul_harvest"
+description = "upgrade.scythe_kills_charge_short_burst"
 category = 1
 character_tags = PackedStringArray("desert_reaper")
 max_rank = 3

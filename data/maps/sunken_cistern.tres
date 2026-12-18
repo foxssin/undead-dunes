@@ -13,7 +13,7 @@ weights = PackedFloat32Array(1)
 [resource]
 script = ExtResource("1_map")
 id = &"sunken_cistern"
-display_name = "Sunken Cistern"
+display_name = "world.sunken_cistern_2"
 spawn_stages = Array[ExtResource("2_stage")]([SubResource("Stage_fast_zombies")])
 music_cue = &"cistern_depths"
 rescue_enemy = ExtResource("5_runner")

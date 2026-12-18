@@ -36,8 +36,8 @@ func _ready() -> void:
 	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	message.custom_minimum_size.x = 420.0
 	prompt_bar = PromptBar.new()
-	prompt_bar.set_entries([[GameInput.PROMPT_NAVIGATE, LocText.mark("Navigate")],
-		[GameInput.PROMPT_CONFIRM, LocText.mark("Select")]])
+	prompt_bar.set_entries([[GameInput.PROMPT_NAVIGATE, LocText.mark("prompt.navigate")],
+		[GameInput.PROMPT_CONFIRM, LocText.mark("prompt.select")]])
 	title_button.add_sibling(prompt_bar)
 	GameLocale.locale_changed.connect(_on_locale_changed)
 	# Hover and arrow-key focus blips. GameAudio processes Always, like this
@@ -77,69 +77,69 @@ func _render() -> void:
 		return
 	var victory := bool(_result.get("victory", false))
 	var details: Dictionary = _result.get("details", {})
-	heading.text = LocText.translate("VICTORY") if victory else LocText.translate("GAME OVER")
+	heading.text = LocText.translate("result.victory") if victory else LocText.translate("result.game_over")
 	var cause := StringName(details.get("cause", &""))
 	# Whole sentences per case: translators never receive a
 	# fragment such as " and slew the Dune Abomination" to glue elsewhere.
 	if victory and bool(details.get("finale_hunter", false)):
 		# Survive 15 Min: the Gravebound Pursuer was the finale.
 		if bool(details.get("infected", false)):
-			message.text = LocText.translate("You survived fifteen minutes and slew the Gravebound Pursuer, still infected!")
+			message.text = LocText.translate("pursuer.you_survived_fifteen_minutes_and_slew")
 		else:
-			message.text = LocText.translate("You survived fifteen minutes and slew the Gravebound Pursuer!")
+			message.text = LocText.translate("pursuer.you_survived_fifteen_minutes_and")
 	elif not victory and cause == &"finale_unavailable":
 		# Survive 15 Min technical end: the finale could never begin.
-		heading.text = LocText.translate("RUN ENDED")
-		message.text = LocText.translate("The finale could not begin. The run ended without a victory.")
+		heading.text = LocText.translate("pursuer.run_ended")
+		message.text = LocText.translate("pursuer.finale_could_not_begin_run")
 	elif victory:
 		var slew := int(details.get("bosses_defeated", 0)) > 0
 		var infected := bool(details.get("infected", false))
 		# The Necropolis regular boss is the Gravekeeper (its own sentences).
 		var keeper := StringName(details.get("regular_boss", &"")) == &"gravekeeper"
 		if slew and keeper and infected:
-			message.text = LocText.translate("You survived the Necropolis and slew the Gravekeeper, still infected!")
+			message.text = LocText.translate("gravekeeper.you_survived_necropolis_and_slew_gravekeeper")
 		elif slew and keeper:
-			message.text = LocText.translate("You survived the Necropolis and slew the Gravekeeper!")
+			message.text = LocText.translate("gravekeeper.you_survived_necropolis_and_slew")
 		elif slew and infected:
-			message.text = LocText.translate("You survived the dunes and slew the Dune Abomination, still infected!")
+			message.text = LocText.translate("result.you_survived_dunes_and_slew_dune")
 		elif slew:
-			message.text = LocText.translate("You survived the dunes and slew the Dune Abomination!")
+			message.text = LocText.translate("result.you_survived_dunes_and_slew")
 		elif infected:
-			message.text = LocText.translate("You survived the dunes, still infected!")
+			message.text = LocText.translate("result.you_survived_dunes_still_infected")
 		else:
-			message.text = LocText.translate("You survived the dunes!")
+			message.text = LocText.translate("result.you_survived_dunes")
 	elif cause == &"health":
 		# Player health: the HEALTH reached zero. Its own sentence: an HP death is
 		# never reported as an infection death (and vice versa).
-		message.text = LocText.translate("Your health ran out. The dunes claimed you. Try again?")
+		message.text = LocText.translate("shared.your_health_ran_out_dunes")
 	elif cause == &"hit":
-		message.text = LocText.translate("One bite too many. The infection took you. Try again?")
+		message.text = LocText.translate("result.one_bite_too_many_infection")
 	elif details.has("cause"):
-		message.text = LocText.translate("The infection took you. Try again?")
+		message.text = LocText.translate("result.infection_took_you_try_again")
 	else:
-		message.text = LocText.translate("The undead caught you. Try again?")
+		message.text = LocText.translate("result.undead_caught_you_try_again")
 
 	# Use the same formatter as the HUD. Only complete elapsed seconds
 	# are displayed; the arena clamps a Survival victory to exactly 300
 	# when the boss fell earlier (a boss killed in overtime wins at the
 	# moment of the kill, so the time can be above 05:00).
 	var lines := PackedStringArray()
-	lines.append(LocText.tr_format("Time survived: {time}",
+	lines.append(LocText.tr_format("result.time_survived_time",
 		{"time": RunSession.format_time(floori(float(_result.get("elapsed", 0.0))))}))
-	lines.append(LocText.tr_format("Zombies defeated: {count}", {"count": int(_result.get("kills", 0))}))
+	lines.append(LocText.tr_format("result.zombies_defeated_count", {"count": int(_result.get("kills", 0))}))
 	if details.has("level"):
-		lines.append(LocText.tr_format("Level reached: {level}", {"level": int(details.get("level", 1))}))
-		lines.append(LocText.tr_format("Cures used: {count}", {"count": int(details.get("cures_used", 0))}))
+		lines.append(LocText.tr_format("result.level_reached_level", {"level": int(details.get("level", 1))}))
+		lines.append(LocText.tr_format("result.cures_used_count", {"count": int(details.get("cures_used", 0))}))
 	# Bosses slain (only shown once one was fought down).
 	if int(details.get("bosses_defeated", 0)) > 0:
-		lines.append(LocText.tr_format("Bosses slain: {count}", {"count": int(details.get("bosses_defeated", 0))}))
+		lines.append(LocText.tr_format("result.bosses_slain_count", {"count": int(details.get("bosses_defeated", 0))}))
 	# The optional Insight boss is listed separately; it never
 	# counts as the required boss in the lines above.
 	if int(details.get("optional_bosses_defeated", 0)) > 0:
 		if String(details.get("optional_boss", "")) == "forgotten_king":
-			lines.append(LocText.translate("The Forgotten King awoke and fell"))
+			lines.append(LocText.translate("king.forgotten_king_awoke_and_fell"))
 		else:
-			lines.append(LocText.translate("The Thirsting Saint answered and fell"))
+			lines.append(LocText.translate("result.thirsting_saint_answered_and_fell"))
 	lines.append_array(economy_lines(details.get("economy", {})))
 	summary.text = "\n".join(lines)
 
@@ -152,11 +152,11 @@ static func economy_lines(value: Variant) -> PackedStringArray:
 		return lines
 	var economy: Dictionary = value
 	if not bool(economy.get("eligible", true)):
-		lines.append(LocText.translate("Practice run: no Coins or Skill Points are earned."))
+		lines.append(LocText.translate("skill.practice_run_no_coins_or"))
 		return lines
-	lines.append(LocText.tr_format("Coins earned: +{coins} (total {total})",
+	lines.append(LocText.tr_format("skill.coins_earned_coins_total_total",
 		{"coins": int(economy.get("coins", 0)), "total": int(economy.get("coins_total", 0))}))
-	lines.append(LocText.tr_format("{character} Skill Points earned: +{points} (total {total})",
+	lines.append(LocText.tr_format("skill.character_skill_points_earned_points",
 		{"character": LocText.translate(String(economy.get("character_name", ""))),
 			"points": int(economy.get("points", 0)), "total": int(economy.get("points_total", 0))}))
 	# Shared progression: the opened Cistern chest's share of the amounts above (only
@@ -164,13 +164,13 @@ static func economy_lines(value: Variant) -> PackedStringArray:
 	var trial_coins := int(economy.get("trial_coins", 0))
 	var trial_points := int(economy.get("trial_points", 0))
 	if trial_coins > 0 or trial_points > 0:
-		lines.append(LocText.tr_format("Including the Cistern chest: +{coins} Coins, +{points} Skill Points",
+		lines.append(LocText.tr_format("shared.including_cistern_chest_coins_coins",
 			{"coins": trial_coins, "points": trial_points}))
 	# Coin Rewards: the opened boss chests' share (the former automatic boss
 	# Coins), only when actually paid; collected ground Coins are the rest.
 	var boss_coins := int(economy.get("boss_coins", 0))
 	if boss_coins > 0:
-		lines.append(LocText.tr_format("Including boss chests: +{coins} Coins", {"coins": boss_coins}))
+		lines.append(LocText.tr_format("shared.including_boss_chests_coins_coins", {"coins": boss_coins}))
 	return lines
 
 

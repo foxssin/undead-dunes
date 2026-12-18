@@ -6,7 +6,7 @@
 [resource]
 script = ExtResource("1_area")
 id = &"cistern"
-display_name = "The Sunken Cistern"
+display_name = "world.sunken_cistern"
 visual_scene_path = "res://scenes/areas/cistern_area.tscn"
 map = ExtResource("2_map")
 music_cue = &""
@@ -18,6 +18,6 @@ portal_fixed = true
 portal_point = Vector3(0, 0, -2426)
 portal_target = &"surface"
 portal_style = &"stairs"
-portal_label = "RETURN"
+portal_label = "world.return"
 has_arrival_point = true
 arrival_point = Vector3(0, 0, -2394)

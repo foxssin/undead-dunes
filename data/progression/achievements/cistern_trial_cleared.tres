@@ -7,8 +7,8 @@
 [resource]
 script = ExtResource("1_achievement")
 id = &"cistern_trial_cleared"
-display_name = "Into the Depths"
-description = "Clear all waves of the cistern trial in the Sunken Cistern."
+display_name = "progress.into_depths"
+description = "progress.clear_all_waves_of_cistern"
 metric = &"cistern_trials_cleared"
 goal = 1
 platform_api_name = "ACH_INTO_THE_DEPTHS"

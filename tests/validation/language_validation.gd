@@ -64,6 +64,10 @@ func run() -> void:
 		var translation: Translation = TranslationServer.get_translation_object(locale)
 		check(translation != null and translation.locale == locale, "real catalog registered: " + locale)
 		check(translation.get_message_list().size() == english.get_message_list().size(), "complete catalog size: " + locale)
+		# Every English entry (neutral keys and the in-memory English aliases)
+		# must be translated. Placeholders are compared against the English
+		# TEXT (en.po msgstr), never against the neutral key, which has none.
+		var keyed := 0
 		for encoded in english.get_message_list():
 			var message := String(encoded)
 			var context := ""
@@ -71,13 +75,21 @@ func run() -> void:
 			if separator >= 0:
 				context = message.substr(0, separator)
 				message = message.substr(separator + 1)
+			var english_text := String(english.get_message(message, context))
+			check(not english_text.is_empty(), "en has message: " + message)
+			if LocText.is_key(message, context):
+				keyed += 1
 			var target := String(translation.get_message(message, context))
 			check(not target.is_empty(), locale + " has message: " + message)
-			check(LocText.placeholders(target) == LocText.placeholders(message), locale + " preserves placeholders: " + message)
+			check(LocText.placeholders(target) == LocText.placeholders(english_text), locale + " preserves placeholders: " + message)
+		check(keyed >= 1500, locale + " catalog walk covers the neutral message keys (" + str(keyed) + ")")
 		check(gl.set_choice(locale), "available locale can be selected")
 		var expected := "Optionen" if locale == "de" else "Opcje"
-		check(LocText.translate("Options") == expected, "Godot uses the real translated message")
-		check(LocText.tr_format("Level {level} reached!", {"level": 7}).contains("7"), "values survive formatting")
+		check(LocText.is_key("title.options") and LocText.source("title.options") == "Options", "Options key has its English source")
+		check(LocText.translate("title.options") == expected, "Godot uses the real translated message")
+		var level_line := LocText.tr_format("upgrade_menu.level_level_reached", {"level": 7})
+		check(LocText.source("upgrade_menu.level_level_reached") == "Level {level} reached!", "level line has its English source")
+		check(level_line.contains("7") and not level_line.contains("{level}") and level_line != "upgrade_menu.level_level_reached", "values survive formatting")
 		var name := "Deutsch" if locale == "de" else "Polski"
 		check(gl.get_locale_display_name(locale) == name, "native language name")
 		var saved_choice: String = gl.choice

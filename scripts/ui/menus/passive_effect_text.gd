@@ -38,38 +38,38 @@ extends RefCounted
 
 const PassiveCatalog := preload("res://scripts/progression/passives/passive_catalog.gd")
 const TraitSet := preload("res://scripts/progression/passives/passive_trait_set.gd")
-const TRAIT_NOTE := "Trait: active at full strength from the start of every run. It has no level-up card or run ranks and never takes one of the five build skill slots."
-# One English source message per PassiveTraitSet channel ({value} = "+10").
+const TRAIT_NOTE := "shared.trait_active_at_full_strength"
+# One message key per PassiveTraitSet channel ({value} = "+10").
 # Armour is a point channel: "+15 percentage points" (never a relative +15 %).
 const TRAIT_CHANNEL_MESSAGES := {
-	TraitSet.CHANNEL_MAX_HP: "{value}% maximum health",
-	TraitSet.CHANNEL_WALK_SPEED: "{value}% walking speed",
-	TraitSet.CHANNEL_WEAPON_DAMAGE: "{value}% weapon damage",
-	TraitSet.CHANNEL_ARMOUR: "{value} percentage points armour (total armour still at most 50%)",
-	TraitSet.CHANNEL_ATTACK_RATE: "{value}% attack rate",
-	TraitSet.CHANNEL_ELITE_WEAPON_DAMAGE: "{value}% weapon damage against elites and bosses only",
-	TraitSet.CHANNEL_RUN_XP: "{value}% experience for your run level only (no Skill Points, Coins or mutation effects)",
+	TraitSet.CHANNEL_MAX_HP: "shared.value_percent_maximum_health",
+	TraitSet.CHANNEL_WALK_SPEED: "shared.value_percent_walking_speed",
+	TraitSet.CHANNEL_WEAPON_DAMAGE: "shared.value_percent_weapon_damage",
+	TraitSet.CHANNEL_ARMOUR: "king.value_percentage_points_armour_total",
+	TraitSet.CHANNEL_ATTACK_RATE: "king.value_percent_attack_rate",
+	TraitSet.CHANNEL_ELITE_WEAPON_DAMAGE: "king.value_percent_weapon_damage_against",
+	TraitSet.CHANNEL_RUN_XP: "king.value_percent_experience_for_your",
 	# Luck is a point channel added to the RELATIVE Luck bonus like Fortune.
-	TraitSet.CHANNEL_LUCK: "{value}% Luck (relative Coin and Medkit drop chance, added like Fortune; rewards and guaranteed drops unchanged)",
-	TraitSet.CHANNEL_INFECTION_RATE: "{value}% infection countdown speed (extra infecting hits, immunity, Cures and other timers unchanged)",
+	TraitSet.CHANNEL_LUCK: "king.value_percent_luck_relative_coin",
+	TraitSet.CHANNEL_INFECTION_RATE: "king.value_percent_infection_countdown_speed",
 	# Extra keys (ultimate_params): the exact seconds per kill and the limits.
-	TraitSet.CHANNEL_ULTIMATE_CHARGE: "{value}% Ultimate charge from active combat time and direct weapon kills ({kill} s instead of {base} s per kill); a full charge is still {charge} s, at most {cap} s of it from kills",
+	TraitSet.CHANNEL_ULTIMATE_CHARGE: "king.value_percent_ultimate_charge_from",
 }
 const UltimateCatalog := preload("res://scripts/ultimates/ultimate_catalog.gd")
-# One English source message per effect kind (see effect_row).
-const KILL_HEAL_MESSAGE := "Every {kills} kills by you or your own passives restore {heal} health (never above the maximum; nothing is stored at full health)"
-const RESCUE_MESSAGE := "Once per run, a hit that would empty your health leaves you at exactly {percent}% of your maximum health instead. Travel never restores it; the normal hit immunity applies and the infection is unchanged."
-const RESCUE_CHARGES_MESSAGE := "{charges} times per run, a hit that would empty your health leaves you at exactly {percent}% of your maximum health instead. Travel never restores it; the normal hit immunity applies and the infection is unchanged."
-# One English source message per condition kind ({value} = "+40").
-const LOW_HEALTH_MESSAGE := "{value}% weapon damage while your health is below {threshold}% of its maximum"
-const MOMENTUM_MESSAGE := "Up to {value}% walking speed, built up evenly over {seconds} s of continuous walking"
-const DIRECT_HIT_NOTE := "Weapon damage means the direct hits of your normal weapon only: never bleed, explosions, shards, passives or Ultimates."
+# One message key per effect kind (see effect_row).
+const KILL_HEAL_MESSAGE := "king.every_kills_kills_by_you"
+const RESCUE_MESSAGE := "king.once_per_run_hit_that_would"
+const RESCUE_CHARGES_MESSAGE := "king.charges_times_per_run_hit"
+# One message key per condition kind ({value} = "+40").
+const LOW_HEALTH_MESSAGE := "king.value_percent_weapon_damage_while"
+const MOMENTUM_MESSAGE := "king.up_to_value_percent_walking"
+const DIRECT_HIT_NOTE := "king.weapon_damage_means_direct_hits"
 # missing_health on attack_rate ({value} = "+3", {step} = "10", {max} = "+27").
-const MISSING_HEALTH_MESSAGE := "{value}% attack rate of your normal weapon per full {step}% of missing health, up to {max}%"
+const MISSING_HEALTH_MESSAGE := "king.value_percent_attack_rate_of"
 # isolation ({value} = "+20", {radius} = "3") and wounded_target ({value} =
 # "+35", {threshold} = "30").
-const ISOLATION_MESSAGE := "{value}% weapon damage while no living enemy on your level is within {radius} m of you (checked as each attack starts)"
-const WOUNDED_TARGET_MESSAGE := "{value}% weapon damage against an enemy below {threshold}% of its maximum health before the hit, bosses included; never an instant kill"
+const ISOLATION_MESSAGE := "king.value_percent_weapon_damage_while_no"
+const WOUNDED_TARGET_MESSAGE := "king.value_percent_weapon_damage_against_enemy"
 const WardenRules := preload("res://scripts/passives/warden_blades_rules.gd")
 const SentinelRules := preload("res://scripts/passives/sentinel_revolvers_rules.gd")
 const ScrapRules := preload("res://scripts/passives/scrap_guardians_rules.gd")
@@ -223,7 +223,7 @@ static func max_rank(passive_id: StringName) -> int:
 
 static func swarm_base_text() -> String:
 	# The base form's exact numbers (CarrionSwarmRules), localized decimals.
-	return LocText.tr_format("Base form: every {interval} s {birds} vultures dive through the largest visible group of enemies within {range} m, each raking {targets} enemy for {damage} damage; walls stop them. The same for every character; level-ups add up to {ranks} run ranks.",
+	return LocText.tr_format("king.base_form_every_interval_s",
 		{"interval": LocText.format_number(SwarmRules.INTERVAL, 0, 1), "birds": SwarmRules.BASE_BIRDS,
 			"range": LocText.format_number(SwarmRules.RANGE, 0, 1), "targets": SwarmRules.BASE_TARGETS,
 			"damage": LocText.format_number(SwarmRules.DAMAGE, 0, 2), "ranks": SwarmRules.MAX_RANK})
@@ -231,7 +231,7 @@ static func swarm_base_text() -> String:
 
 static func phantom_base_text() -> String:
 	# The base form's exact numbers (PhantomExecutionerRules), localized decimals.
-	return LocText.tr_format("Base form: every {interval} s a phantom strikes the most wounded visible enemy within {range} m (lowest health share first, then the nearest) for {damage} damage; enemies at full health are ignored and walls block it. The same for every character; level-ups add up to {ranks} run ranks.",
+	return LocText.tr_format("shared.base_form_every_interval_s",
 		{"interval": LocText.format_number(PhantomRules.INTERVAL, 0, 1),
 			"range": LocText.format_number(PhantomRules.RANGE, 0, 1),
 			"damage": LocText.format_number(PhantomRules.BASE_DAMAGE, 0, 2), "ranks": PhantomRules.MAX_RANK})
@@ -239,7 +239,7 @@ static func phantom_base_text() -> String:
 
 static func totem_base_text() -> String:
 	# The base form's exact numbers (ThunderTotemRules), localized decimals.
-	return LocText.tr_format("Base form: a totem every {interval} s near you for {lifetime} s; it pulses every {period} s, and each chain strikes up to {targets} visible enemies ({range} m reach, {jump} m jumps, no enemy twice), {damage} damage each; walls block it. The same for every character; level-ups add up to {ranks} run ranks.",
+	return LocText.tr_format("shared.base_form_totem_every_interval",
 		{"interval": LocText.format_number(TotemRules.SPAWN_INTERVAL, 0, 1),
 			"lifetime": LocText.format_number(TotemRules.LIFETIME, 0, 1),
 			"period": LocText.format_number(TotemRules.PULSE_PERIOD, 0, 1), "targets": TotemRules.BASE_TARGETS,
@@ -276,7 +276,7 @@ static func upgrade_ranks(passive_id: StringName) -> Dictionary:
 
 static func scrap_base_text() -> String:
 	# The base form's exact numbers (ScrapGuardiansRules), localized decimals.
-	return LocText.tr_format("Base form: {shields} scrap shields on a {radius} m orbit share {charges} block charge; each block removes one enemy projectile, one charge returns every {seconds} s. No damage or reflection. The same for every character; level-ups add up to {ranks} run ranks.",
+	return LocText.tr_format("shared.base_form_shields_scrap_shields",
 		{"shields": ScrapRules.BASE_SHIELDS, "radius": LocText.format_number(ScrapRules.ORBIT_RADIUS, 1, 1),
 			"charges": ScrapRules.BASE_CAPACITY, "seconds": LocText.format_number(ScrapRules.BASE_RECHARGE, 0, 1),
 			"ranks": ScrapRules.MAX_RANK})
@@ -284,7 +284,7 @@ static func scrap_base_text() -> String:
 
 static func sentinel_base_text() -> String:
 	# The base form's exact numbers (SentinelRevolversRules), localized decimals.
-	return LocText.tr_format("Base form: {revolvers} revolvers on a {radius} m orbit share one shot every {seconds} s at the nearest visible enemy within {range} m, {damage} damage per hit; walls block them. The same for every character; level-ups add up to {ranks} run ranks.",
+	return LocText.tr_format("shared.base_form_revolvers_revolvers_on",
 		{"revolvers": SentinelRules.REVOLVERS, "radius": LocText.format_number(SentinelRules.ORBIT_RADIUS, 1, 1),
 			"seconds": LocText.format_number(SentinelRules.BASE_INTERVAL, 1, 2),
 			"range": LocText.format_number(SentinelRules.BASE_RANGE, 0, 1),
@@ -293,7 +293,7 @@ static func sentinel_base_text() -> String:
 
 static func warden_base_text() -> String:
 	# The base form's exact numbers (WardenBladesRules), localized decimals.
-	return LocText.tr_format("Base form: {blades} blades on a {radius} m orbit, {damage} damage per hit, each enemy at most once every {seconds} s. The same for every character; level-ups add up to {ranks} run ranks.",
+	return LocText.tr_format("shared.base_form_blades_blades_on",
 		{"blades": WardenRules.BASE_BLADES, "radius": LocText.format_number(WardenRules.BASE_RADIUS, 1, 1),
 			"damage": LocText.format_number(WardenRules.BASE_DAMAGE, 1, 2),
 			"seconds": LocText.format_number(WardenRules.HIT_COOLDOWN, 1, 1), "ranks": WardenRules.MAX_RANK})

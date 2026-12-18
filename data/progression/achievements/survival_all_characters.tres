@@ -7,8 +7,8 @@
 [resource]
 script = ExtResource("1_achievement")
 id = &"survival_all_characters"
-display_name = "Full Roster"
-description = "Win Survive 5 Min runs with 3 different characters."
+display_name = "progress.full_roster"
+description = "progress.win_survive_5_min_runs_with"
 metric = &"survival_victory_characters"
 goal = 3
 prerequisites = Array[StringName]([&"survival_two_characters"])

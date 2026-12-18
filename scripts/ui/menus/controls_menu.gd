@@ -73,21 +73,21 @@ const MUTED_COLOR := Color(0.72, 0.65, 0.55)
 
 # Display names of rebindable actions (source messages).
 const ACTION_NAMES := {
-	&"move_forward": "Move up", &"move_back": "Move down", &"move_left": "Move left",
-	&"move_right": "Move right", &"shoot": "Attack", &"dash": "Sand Step (dash)",
-	&"interact": "Interact / examine / open", &"ultimate": "Ultimate",
+	&"move_forward": "controls.move_up", &"move_back": "controls.move_down", &"move_left": "controls.move_left",
+	&"move_right": "controls.move_right", &"shoot": "prompt.attack", &"dash": "controls.sand_step_dash",
+	&"interact": "combat.interact_examine_open", &"ultimate": "skill.ultimate",
 }
 const FAMILY_NAMES := {
-	&"auto": "Automatic", &"xbox": "Xbox", &"playstation": "PlayStation",
-	&"nintendo": "Nintendo", &"steam": "Steam", &"generic": "Generic",
+	&"auto": "controls.automatic", &"xbox": "controls.xbox", &"playstation": "controls.playstation",
+	&"nintendo": "controls.nintendo", &"steam": "controls.steam", &"generic": "controls.generic",
 }
 # Rumble item names: source messages in the "rumble" context, in item order.
 const RUMBLE_CONTEXT := "rumble"
 const RUMBLE_ENABLED_ITEM := 0
 const RUMBLE_DISABLED_ITEM := 1
-const RUMBLE_STATE_NAMES: Array[String] = ["Enabled", "Disabled"]
+const RUMBLE_STATE_NAMES: Array[String] = ["controls.rumble_enabled", "controls.rumble_disabled"]
 # Indexed by InputSettings.RumbleLevel.
-const RUMBLE_LEVEL_NAMES: Array[String] = ["Low", "Medium", "High", "Maximum"]
+const RUMBLE_LEVEL_NAMES: Array[String] = ["controls.rumble_low", "controls.rumble_medium", "controls.rumble_high", "controls.rumble_maximum"]
 
 var capture_state: CaptureState = CaptureState.IDLE
 var capture_action: StringName = &""
@@ -203,7 +203,7 @@ func _input(event: InputEvent) -> void:
 func _process(_delta: float) -> void:
 	if capture_state == CaptureState.LISTENING \
 			and Time.get_ticks_msec() - _capture_started_msec > CAPTURE_TIMEOUT_MSEC:
-		_cancel_capture(LocText.mark("No input received. Binding unchanged."))
+		_cancel_capture(LocText.mark("controls.no_input_received_binding_unchanged"))
 
 
 func _begin_capture(action: StringName, slot: StringName, button: Button) -> void:
@@ -222,9 +222,9 @@ func _begin_capture(action: StringName, slot: StringName, button: Button) -> voi
 func _show_capture_prompt() -> void:
 	var action_name := LocText.translate(String(ACTION_NAMES.get(capture_action, String(capture_action))))
 	if capture_slot == InputSettings.SLOT_KEY:
-		status_label.text = LocText.tr_format("Press a key or mouse button for {action}. Escape cancels.", {"action": action_name})
+		status_label.text = LocText.tr_format("controls.press_key_or_mouse_button", {"action": action_name})
 	else:
-		status_label.text = LocText.tr_format("Press a controller button or trigger for {action}. {cancel} or Escape cancels.",
+		status_label.text = LocText.tr_format("controls.press_controller_button_or_trigger",
 			{"action": action_name, "cancel": _pad_cancel_text()})
 
 
@@ -240,17 +240,17 @@ func _handle_capture(event: InputEvent) -> void:
 	if event is InputEventKey:
 		var key := event as InputEventKey
 		if key.pressed and not key.echo and key.physical_keycode == KEY_ESCAPE:
-			_cancel_capture(LocText.mark("Binding unchanged."))
+			_cancel_capture(LocText.mark("controls.binding_unchanged"))
 			return
 	if event is InputEventJoypadButton:
 		var pad_button := event as InputEventJoypadButton
 		if pad_button.pressed and pad_button.button_index == JOY_BUTTON_START:
-			_cancel_capture(LocText.mark("Binding unchanged."))
+			_cancel_capture(LocText.mark("controls.binding_unchanged"))
 			return
 	var descriptor: Dictionary = GameInput.capture_descriptor(capture_slot, event)
 	if descriptor.is_empty():
 		if event.is_pressed() and not event.is_echo() and not (event is InputEventMouseMotion):
-			status_label.text = LocText.tr_format("That input is reserved or belongs to the other column. {hint}",
+			status_label.text = LocText.tr_format("controls.that_input_is_reserved_or",
 				{"hint": _capture_hint()})
 		return
 	if GameInput.set_binding(capture_slot, capture_action, descriptor):
@@ -260,18 +260,18 @@ func _handle_capture(event: InputEvent) -> void:
 		var bound_action := capture_action
 		var bound_slot := capture_slot
 		_set_capture_idle()
-		status_label.text = LocText.tr_format("{action} is now bound to {input}.", {
+		status_label.text = LocText.tr_format("controls.action_is_now_bound_to", {
 			"action": LocText.msg(String(ACTION_NAMES.get(bound_action, String(bound_action)))),
 			"input": PromptCatalog.bracket_text(GameInput.get_binding_prompt(bound_slot, bound_action))})
 		_restore_focus.call_deferred(focus_target)
 	else:
-		status_label.text = LocText.tr_format("That input cannot be bound. {hint}", {"hint": _capture_hint()})
+		status_label.text = LocText.tr_format("controls.that_input_cannot_be_bound", {"hint": _capture_hint()})
 
 
 func _capture_hint() -> String:
 	if capture_slot == InputSettings.SLOT_KEY:
-		return LocText.translate("Escape cancels.")
-	return LocText.tr_format("{cancel} or Escape cancels.", {"cancel": _pad_cancel_text()})
+		return LocText.translate("controls.escape_cancels")
+	return LocText.tr_format("controls.cancel_or_escape_cancels", {"cancel": _pad_cancel_text()})
 
 
 func _cancel_capture(reason: String) -> void:
@@ -289,7 +289,7 @@ func _set_capture_idle() -> void:
 	capture_state = CaptureState.IDLE
 	_capture_button = null
 	if status_label != null:
-		status_label.text = LocText.translate("Select a binding to change it.")
+		status_label.text = LocText.translate("controls.select_binding_to_change_it")
 	_update_prompt_bars()
 
 
@@ -301,8 +301,8 @@ func _update_prompt_bars() -> void:
 	if listening:
 		var entries: Array = []
 		if capture_slot == InputSettings.SLOT_PAD:
-			entries.append([GameInput.PAUSE_ACTION, LocText.mark("Cancel"), 1])
-		entries.append([GameInput.PAUSE_ACTION, LocText.mark("Cancel"), 0])
+			entries.append([GameInput.PAUSE_ACTION, LocText.mark("prompt.cancel"), 1])
+		entries.append([GameInput.PAUSE_ACTION, LocText.mark("prompt.cancel"), 0])
 		capture_prompt_bar.set_entries(entries)
 	prompt_bar.visible = not listening
 	capture_prompt_bar.visible = listening
@@ -349,16 +349,16 @@ func _refresh_device_label() -> void:
 	if device_label == null:
 		return
 	var family_id: StringName = GameInput.get_prompt_family()
-	var family := LocText.translate(String(FAMILY_NAMES.get(family_id, "Generic")))
+	var family := LocText.translate(String(FAMILY_NAMES.get(family_id, "controls.generic")))
 	if GameInput.is_controller_mode():
 		var device: int = GameInput.active_device
 		var pad_name := Input.get_joy_name(device)
-		device_label.text = LocText.tr_format("Active input: controller {name} (prompts: {family})",
+		device_label.text = LocText.tr_format("controls.active_input_controller_name_prompts",
 			{"name": pad_name if not pad_name.is_empty() else "#%d" % device, "family": family})
 	elif GameInput.is_controller_lost():
-		device_label.text = LocText.translate("Controller disconnected. Reconnect it, or keep using keyboard and mouse.")
+		device_label.text = LocText.translate("controls.controller_disconnected_reconnect_it_or")
 	else:
-		device_label.text = LocText.translate("Active input: keyboard and mouse")
+		device_label.text = LocText.translate("controls.active_input_keyboard_and_mouse")
 
 
 func _on_prompts_changed() -> void:
@@ -379,8 +379,8 @@ func _refresh_texts() -> void:
 		return
 	for index in range(InputSettings.FAMILIES.size()):
 		family_selector.set_item_text(index, LocText.translate(String(FAMILY_NAMES[InputSettings.FAMILIES[index]])))
-	confirm_selector.set_item_text(0, LocText.translate("Bottom face button"))
-	confirm_selector.set_item_text(1, LocText.translate("Right face button"))
+	confirm_selector.set_item_text(0, LocText.translate("controls.bottom_face_button"))
+	confirm_selector.set_item_text(1, LocText.translate("controls.right_face_button"))
 	for index in range(RUMBLE_STATE_NAMES.size()):
 		rumble_selector.set_item_text(index, LocText.translate(RUMBLE_STATE_NAMES[index], RUMBLE_CONTEXT))
 	for index in range(RUMBLE_LEVEL_NAMES.size()):
@@ -389,7 +389,7 @@ func _refresh_texts() -> void:
 	if capture_state == CaptureState.LISTENING:
 		_show_capture_prompt()
 	else:
-		status_label.text = LocText.translate("Select a binding to change it.")
+		status_label.text = LocText.translate("controls.select_binding_to_change_it")
 
 
 func _on_family_selected(index: int) -> void:
@@ -428,7 +428,7 @@ func _preview_rumble() -> void:
 func _on_reset() -> void:
 	GameInput.reset_settings()
 	GameAudio.play_sfx(&"ui_confirm")
-	status_label.text = LocText.translate("All controls were reset to their defaults.")
+	status_label.text = LocText.translate("controls.all_controls_were_reset_to")
 
 
 # --------------------------------------------------------- delete savegame --
@@ -440,7 +440,7 @@ func enable_profile_erase() -> void:
 	scroll_content.add_child(HSeparator.new())
 	var note := Label.new()
 	note.name = "DeleteSavegameNote"
-	note.text = LocText.mark("Deletes all local progress on this computer. Settings are kept.")
+	note.text = LocText.mark("controls.deletes_all_local_progress_on")
 	note.add_theme_font_size_override("font_size", 14)
 	note.add_theme_color_override("font_color", MUTED_COLOR)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -449,7 +449,7 @@ func enable_profile_erase() -> void:
 	scroll_content.add_child(note)
 	erase_button = Button.new()
 	erase_button.name = "DeleteSavegameButton"
-	erase_button.text = LocText.mark("Delete Savegame")
+	erase_button.text = LocText.mark("controls.delete_savegame")
 	erase_button.custom_minimum_size = Vector2(260, 46)
 	erase_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	ERASE_MODAL.apply_danger_style(erase_button)
@@ -540,7 +540,7 @@ func _build() -> void:
 	margin.add_child(column)
 
 	# Captions are source messages (LocText.mark) translated by the Labels.
-	heading = _caption(LocText.mark("CONTROLS"), 30, HEADING_COLOR)
+	heading = _caption(LocText.mark("controls.controls"), 30, HEADING_COLOR)
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(heading)
 	device_label = _dynamic_label(15, MUTED_COLOR)
@@ -571,29 +571,29 @@ func _build() -> void:
 	for family in InputSettings.FAMILIES:
 		family_selector.add_item(String(FAMILY_NAMES[family]))
 	family_selector.item_selected.connect(_on_family_selected)
-	_add_setting_row(grid, LocText.mark("Button prompts"), family_selector)
+	_add_setting_row(grid, LocText.mark("controls.button_prompts"), family_selector)
 
 	confirm_selector = _option_selector("ConfirmSelector")
-	confirm_selector.add_item(LocText.mark("Bottom face button"))
-	confirm_selector.add_item(LocText.mark("Right face button"))
+	confirm_selector.add_item(LocText.mark("controls.bottom_face_button"))
+	confirm_selector.add_item(LocText.mark("controls.right_face_button"))
 	confirm_selector.item_selected.connect(_on_confirm_selected)
-	_add_setting_row(grid, LocText.mark("Menu confirm button"), confirm_selector)
+	_add_setting_row(grid, LocText.mark("controls.menu_confirm_button"), confirm_selector)
 
 	rumble_selector = _option_selector("RumbleSelector")
 	for item_name in RUMBLE_STATE_NAMES:
 		rumble_selector.add_item(item_name)
 	rumble_selector.item_selected.connect(_on_rumble_selected)
-	_add_setting_row(grid, LocText.mark("Rumble"), rumble_selector)
+	_add_setting_row(grid, LocText.mark("controls.rumble"), rumble_selector)
 
 	intensity_selector = _option_selector("RumbleIntensitySelector")
 	for item_name in RUMBLE_LEVEL_NAMES:
 		intensity_selector.add_item(item_name)
 	intensity_selector.item_selected.connect(_on_intensity_selected)
-	intensity_row = _add_setting_row(grid, LocText.mark("Rumble intensity"), intensity_selector)
+	intensity_row = _add_setting_row(grid, LocText.mark("controls.rumble_intensity"), intensity_selector)
 
-	grid.add_child(_caption(LocText.mark("Action"), 15, HEADING_COLOR))
-	grid.add_child(_caption(LocText.mark("Keyboard / mouse"), 15, HEADING_COLOR))
-	grid.add_child(_caption(LocText.mark("Controller"), 15, HEADING_COLOR))
+	grid.add_child(_caption(LocText.mark("controls.action"), 15, HEADING_COLOR))
+	grid.add_child(_caption(LocText.mark("controls.keyboard_mouse"), 15, HEADING_COLOR))
+	grid.add_child(_caption(LocText.mark("controls.controller"), 15, HEADING_COLOR))
 	for action: StringName in InputSettings.KEY_REBINDABLE:
 		grid.add_child(_caption(String(ACTION_NAMES[action]), 16, TEXT_COLOR))
 		var key_button := _binding_button(action, InputSettings.SLOT_KEY)
@@ -606,10 +606,10 @@ func _build() -> void:
 		else:
 			# Movement on the controller is the left stick (and D-pad): fixed.
 			grid.add_child(_fixed_cell(GameInput.PROMPT_MOVE, 1))
-	grid.add_child(_caption(LocText.mark("Aim"), 16, TEXT_COLOR))
+	grid.add_child(_caption(LocText.mark("prompt.aim"), 16, TEXT_COLOR))
 	grid.add_child(_fixed_cell(GameInput.PROMPT_AIM, 0))
 	grid.add_child(_fixed_cell(GameInput.PROMPT_AIM, 1))
-	grid.add_child(_caption(LocText.mark("Pause / back"), 16, TEXT_COLOR))
+	grid.add_child(_caption(LocText.mark("controls.pause_back"), 16, TEXT_COLOR))
 	grid.add_child(_fixed_cell(GameInput.PAUSE_ACTION, 0))
 	grid.add_child(_fixed_cell(GameInput.PAUSE_ACTION, 1))
 
@@ -624,19 +624,19 @@ func _build() -> void:
 	actions.add_theme_constant_override("separation", 16)
 	column.add_child(actions)
 	reset_button = Button.new()
-	reset_button.text = LocText.mark("Reset to defaults")
+	reset_button.text = LocText.mark("controls.reset_to_defaults")
 	reset_button.custom_minimum_size = Vector2(220, 46)
 	reset_button.pressed.connect(_on_reset)
 	actions.add_child(reset_button)
 	back_button = Button.new()
-	back_button.text = LocText.mark("Back")
+	back_button.text = LocText.mark("prompt.back")
 	back_button.custom_minimum_size = Vector2(160, 46)
 	back_button.pressed.connect(close)
 	actions.add_child(back_button)
 
 	prompt_bar = PromptBar.new()
-	prompt_bar.set_entries([[GameInput.PROMPT_NAVIGATE, LocText.mark("Navigate")],
-		[GameInput.PROMPT_CONFIRM, LocText.mark("Select")], [GameInput.PROMPT_BACK, LocText.mark("Back")]])
+	prompt_bar.set_entries([[GameInput.PROMPT_NAVIGATE, LocText.mark("prompt.navigate")],
+		[GameInput.PROMPT_CONFIRM, LocText.mark("prompt.select")], [GameInput.PROMPT_BACK, LocText.mark("prompt.back")]])
 	column.add_child(prompt_bar)
 	capture_prompt_bar = PromptBar.new()
 	capture_prompt_bar.name = "CapturePromptBar"

@@ -7,8 +7,8 @@
 [resource]
 script = ExtResource("1_achievement")
 id = &"carrion_vultures_defeated_25"
-display_name = "Grounded"
-description = "Defeat 25 Carrion Vultures in total. Each kill counts immediately, even if you leave the run early."
+display_name = "combat.grounded"
+description = "combat.defeat_25_carrion_vultures_in"
 metric = &"carrion_vultures_defeated"
 goal = 25
 platform_api_name = "ACH_GROUNDED"

@@ -256,7 +256,7 @@ func get_hud_state(external_reason: StringName) -> Dictionary:
 	var target := get_current_target()
 	return {
 		"visible": has_portal,
-		"label": current.portal_label if current != null else "PORTAL",
+		"label": current.portal_label if current != null else "world.portal",
 		"style": current.portal_style if current != null else &"quicksand",
 		"target_name": get_display_name(target) if target != &"" else "",
 		"state": model.get_portal_state(id) if model != null else 0,
@@ -311,13 +311,13 @@ func interrupt_channel() -> void:
 func update_portal_visual(external_reason: StringName, sealed_caption: String = "") -> void:
 	# Phase of the ONE portal node for the current area (every PLAYING frame).
 	# `sealed_caption` is supplied by the run when an encounter seals this
-	# portal (for example the cistern trial's "RETURN - SEALED"); this node
+	# portal (for example the cistern trial's "world.return_sealed"); this node
 	# never knows which area or encounter that is.
 	if not is_instance_valid(portal) or model == null:
 		return
 	var id := get_current_id()
-	# Captions are English source messages; the portal's Label3D
-	# translates them automatically (and again on a language change).
+	# Captions are message keys; the portal's Label3D translates them
+	# automatically (and again on a language change).
 	portal.set_caption(sealed_caption if not sealed_caption.is_empty() else current.portal_label)
 	if not model.has_portal(id):
 		portal.set_phase(PORTAL_SCRIPT.Phase.HIDDEN)

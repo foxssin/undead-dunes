@@ -127,6 +127,13 @@ func _render(value: Variant) -> String:
 	return LocText.render(value)
 
 
+func _keyed(value: Variant, key: String, english: String) -> bool:
+	# A stored text field is EXACTLY the stable message key (not an English
+	# alias) and en.po gives it the independently expected English text.
+	return (value is String or value is StringName) and String(value) == key and LocText.is_key(key) \
+		and LocText.source(key) == english
+
+
 func _card_text(card: Dictionary) -> String:
 	var parts := PackedStringArray([_render(card.get("title", ""))])
 	for line: Variant in card.get("lines", []):
@@ -256,7 +263,7 @@ func _test_notices() -> void:
 	check(String(world.key) == "unlock:starting_map.necropolis" and StringName(world.kind) == Queue.KIND_WORLD
 		and StringName(world.scope) == Queue.SCOPE_PERMANENT, "stable key, world kind, permanent scope")
 	check(Queue.is_valid_entry(world), "the notice is a valid queue entry")
-	check(String(world.name) == "Necropolis" and bool(world.in_development), "the unready Necropolis is IN DEVELOPMENT")
+	check(_keyed(world.name, "pursuer.necropolis", "Necropolis") and bool(world.in_development), "the unready Necropolis is IN DEVELOPMENT")
 	check(StringName(world.art_key) == &"unlock.world.necropolis" and world.definition_art == null, "hero art slot id, no art")
 	check(_render(world.reason) == "The Gravebound Pursuer has fallen.", "the authored reason line")
 	var related: Array = world.related
@@ -267,9 +274,16 @@ func _test_notices() -> void:
 	check((built.bundled as Array) == [&"hunter_becomes_hunted"], "bundled lists the hunter achievement only")
 	var fallback: Array = world.fallback
 	check(fallback.size() == 2, "the fallback holds two banner announcements")
-	check(fallback[0] == [&"hunter_becomes_hunted", "The Hunter Becomes the Hunted", "Achievement earned: {name}"],
+	# Banner entries: [id, name key, template key]; the keys carry the exact
+	# legacy English wording in en.po.
+	var first: Array = fallback[0]
+	check(first.size() == 3 and first[0] == &"hunter_becomes_hunted"
+		and _keyed(first[1], "pursuer.hunter_becomes_hunted", "The Hunter Becomes the Hunted")
+		and _keyed(first[2], "progress.achievement_earned_name", "Achievement earned: {name}"),
 		"fallback 1: the legacy achievement banner")
-	check(fallback[1] == [&"starting_map.necropolis", "Necropolis", "New world unlocked: {name} (in development)"],
+	var second: Array = fallback[1]
+	check(second.size() == 3 and second[0] == &"starting_map.necropolis" and _keyed(second[1], "pursuer.necropolis", "Necropolis")
+		and _keyed(second[2], "pursuer.new_world_unlocked_name_in", "New world unlocked: {name} (in development)"),
 		"fallback 2: the legacy world banner (in development)")
 	check([hunter.display_name, hunter.description, hunter.icon, rule.required_achievements.duplicate(),
 		necropolis.display_name, necropolis.content_ready] == before, "the shared catalog data is untouched")
@@ -283,21 +297,26 @@ func _test_notices() -> void:
 	ready_catalog.achievements = [hunter.duplicate()]
 	var ready: Dictionary = (Notices.build({"achievements": [], "unlocks": [&"starting_map.necropolis"]}, [], ready_catalog).notices as Array)[0]
 	check(not bool(ready.in_development) and (ready.fallback as Array).size() == 1
-		and (ready.fallback as Array)[0][2] == "New world unlocked: {name}", "a ready world uses the plain world banner")
+		and _keyed((ready.fallback as Array)[0][2], "pursuer.new_world_unlocked_name", "New world unlocked: {name}"),
+		"a ready world uses the plain world banner")
 	check(not necropolis.content_ready, "the fixture Necropolis stays unready")
 	var shipped_world: Dictionary = (Notices.build({"achievements": [], "unlocks": [&"starting_map.necropolis"]}, [],
 		shipped).notices as Array)[0]
 	check(shipped.get_starting_map(&"necropolis").content_ready and not bool(shipped_world.in_development)
-		and (shipped_world.fallback as Array)[0][2] == "New world unlocked: {name}",
+		and _keyed((shipped_world.fallback as Array)[0][2], "pursuer.new_world_unlocked_name", "New world unlocked: {name}"),
 		"the shipped, ready Necropolis uses the plain world banner")
 	# Ultimates.
 	var boss_ultimate: Dictionary = (Notices.build({}, [UltimateCatalog.SUN_LANCE], catalog).notices as Array)[0]
 	check(String(boss_ultimate.key) == "unlock:ultimate.sun_lance" and StringName(boss_ultimate.kind) == Queue.KIND_ULTIMATE,
 		"an Ultimate notice keyed by its grant id")
-	check(String(boss_ultimate.name) == "Sun Lance" and StringName(boss_ultimate.character_id) == &"gunslinger",
+	check(_keyed(boss_ultimate.name, "skill.sun_lance", "Sun Lance") and StringName(boss_ultimate.character_id) == &"gunslinger",
 		"name and character")
 	check(_render(boss_ultimate.reason) == "First regular boss defeated with Gunslinger.", "the boss-victory reason")
-	check(boss_ultimate.fallback == [[&"ultimate.sun_lance", "Sun Lance", "Ultimate unlocked: {name}"]],
+	var ultimate_fallback: Array = boss_ultimate.fallback
+	check(ultimate_fallback.size() == 1 and (ultimate_fallback[0] as Array).size() == 3
+		and (ultimate_fallback[0] as Array)[0] == &"ultimate.sun_lance"
+		and _keyed((ultimate_fallback[0] as Array)[1], "skill.sun_lance", "Sun Lance")
+		and _keyed((ultimate_fallback[0] as Array)[2], "skill.ultimate_unlocked_name", "Ultimate unlocked: {name}"),
 		"the exact legacy Ultimate banner as fallback")
 	# CHANGED CONTRACT (Economy & Mastery Migration): the second option has no
 	# live mastery rule; a grant of it only comes from retained progress.
@@ -322,12 +341,15 @@ func _test_notices() -> void:
 	var character_built := Notices.build({"achievements": [&"hunter_becomes_hunted"], "unlocks": [&"character.desert_reaper"]}, [],
 		character_catalog)
 	var character: Dictionary = (character_built.notices as Array)[0]
-	check(StringName(character.kind) == Queue.KIND_CHARACTER and String(character.name) == "Desert Reaper",
+	check(StringName(character.kind) == Queue.KIND_CHARACTER and _keyed(character.name, "character.desert_reaper", "Desert Reaper"),
 		"a supported future character unlock")
 	check(StringName(character.art_key) == &"unlock.character.desert_reaper", "its hero slot id")
 	var reaper: CharacterDefinition = load("res://data/characters/desert_reaper.tres")
 	check(character.definition_art == reaper.portrait, "the character's existing portrait field is reused (null today)")
-	check((character.fallback as Array).size() == 2 and (character.fallback as Array)[1][2] == "New character unlocked: {name}",
+	check((character.fallback as Array).size() == 2
+		and _keyed((character.fallback as Array)[0][2], "progress.achievement_earned_name", "Achievement earned: {name}")
+		and _keyed((character.fallback as Array)[1][1], "character.desert_reaper", "Desert Reaper")
+		and _keyed((character.fallback as Array)[1][2], "pursuer.new_character_unlocked_name", "New character unlocked: {name}"),
 		"related achievement + character banner fallback")
 	check(_render(character.reason) == "Requirement met: " + LocText.translate(hunter.description), "a derived reason line")
 	check((character_built.bundled as Array) == [&"hunter_becomes_hunted"], "the requirement is bundled")
@@ -433,7 +455,9 @@ func _test_unlock() -> void:
 	var world: Dictionary = (Notices.build({"achievements": [&"hunter_becomes_hunted"], "unlocks": [&"starting_map.necropolis"]},
 		[], catalog).notices as Array)[0]
 	var view := Model.unlock_view(world, Model.NEXT_RESUME)
-	check(_render(view.eyebrow) == "WORLD UNLOCKED" and String(view.title) == "Necropolis", "WORLD UNLOCKED / Necropolis")
+	# The title is the world's stored name key; the view renders it at display.
+	check(_render(view.eyebrow) == "WORLD UNLOCKED" and _keyed(view.title, "pursuer.necropolis", "Necropolis")
+		and _render(view.title) == "Necropolis", "WORLD UNLOCKED / Necropolis")
 	check(_render(view.badge) == "IN DEVELOPMENT", "the IN DEVELOPMENT badge")
 	check(_render(view.notes) == "Unlocked for a future update.", "the future-update line")
 	check(_render(view.subtitle) == "The Gravebound Pursuer has fallen.", "the reason")
@@ -451,13 +475,14 @@ func _test_unlock() -> void:
 	check(_render(view.continue) == "Continue", "one Continue")
 	var ultimate: Dictionary = (Notices.build({}, [UltimateCatalog.CROSSFIRE], catalog).notices as Array)[0]
 	var ultimate_view := Model.unlock_view(ultimate, Model.NEXT_UPGRADE)
-	check(_render(ultimate_view.eyebrow) == "ULTIMATE UNLOCKED" and String(ultimate_view.title) == "Crossfire", "ULTIMATE UNLOCKED / Crossfire")
+	check(_render(ultimate_view.eyebrow) == "ULTIMATE UNLOCKED" and _keyed(ultimate_view.title, "skill.crossfire", "Crossfire")
+		and _render(ultimate_view.title) == "Crossfire", "ULTIMATE UNLOCKED / Crossfire")
 	check(_render(ultimate_view.notes) == "Ultimate for Scattergunner\nEquip it in Character Select before a run.",
 		"for whom, and that nothing was equipped")
 	check(_render(ultimate_view.badge).is_empty() and (ultimate_view.related as Array).is_empty(), "no badge, no related strip")
 	check(_render(ultimate_view.continue) == "Continue to upgrade", "Continue to upgrade when a level-up follows")
 	check(StringName(ultimate_view.hero_art_key) == &"unlock.ultimate.crossfire", "its hero slot id")
-	var future := {"kind": Queue.KIND_CHARACTER, "name": "Desert Reaper", "reason": "", "related": []}
+	var future := {"kind": Queue.KIND_CHARACTER, "name": "character.desert_reaper", "reason": "", "related": []}
 	var character_view := Model.unlock_view(future, Model.NEXT_RESUME)
 	check(_render(character_view.eyebrow) == "CHARACTER UNLOCKED" and _render(character_view.notes) == "Now available in Character Select.",
 		"CHARACTER UNLOCKED")
@@ -591,6 +616,14 @@ func _test_strings() -> void:
 		if not messages.has(literal):
 			messages.append(literal)
 	check(messages.size() >= 40, "the new scripts declare their source messages (%d)" % messages.size())
+	# Every declared message is a neutral key (never English source text).
+	var not_keys := PackedStringArray()
+	for message in messages:
+		if not LocText.is_key(message):
+			not_keys.append(message)
+	check(not_keys.is_empty(), "every declared message is a neutral catalog key %s" % str(not_keys))
+	# Placeholders are compared against the authoritative English text
+	# (en.po msgstr), never against the placeholder-free key.
 	for locale in ["en", "de", "pl"]:
 		var translation: Translation = TranslationServer.get_translation_object(locale)
 		check(translation != null, "catalog loaded: " + locale)
@@ -602,19 +635,21 @@ func _test_strings() -> void:
 			var target := String(translation.get_message(message))
 			if target.is_empty():
 				missing.append(message)
-			elif LocText.placeholders(target) != LocText.placeholders(message):
+			elif LocText.placeholders(target) != LocText.placeholders(LocText.source(message)):
 				mismatched.append(message)
 		check(missing.is_empty(), "%s has every new message %s" % [locale, str(missing)])
 		check(mismatched.is_empty(), "%s keeps every placeholder %s" % [locale, str(mismatched)])
 	for message in messages:
-		if message in ["Continue", "Cure", "+{xp} XP"]:
+		var english := LocText.source(message)
+		if english in ["Continue", "Cure", "+{xp} XP"]:
 			continue
 		var german := String(TranslationServer.get_translation_object("de").get_message(message))
-		check(german != message or message.contains("{") or message == "Ultimate", "German differs from English: " + message)
+		check(german != english or english.contains("{") or english == "Ultimate", "German differs from English: " + message)
 	gl.set_locale_now("de")
 	check(_render(Model.chest_view({"kind": Queue.KIND_CHEST, "outcome": {"source": &"hunter_boss", "levels": 1}}, Model.NEXT_UPGRADE).title)
 		== "RELIQUIE ENTDECKT", "German title renders at display time")
 	gl.set_locale_now("pl")
-	check(_render(LocText.msg("Cure stored ({cures}/{capacity})", {"cures": 2, "capacity": 2})) == "Lek schowany (2/2)",
+	check(LocText.source("combat.cure_stored_cures_capacity") == "Cure stored ({cures}/{capacity})"
+		and _render(LocText.msg("combat.cure_stored_cures_capacity", {"cures": 2, "capacity": 2})) == "Lek schowany (2/2)",
 		"Polish counts render")
 	gl.set_locale_now("en")

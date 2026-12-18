@@ -5,8 +5,9 @@
 [resource]
 script = ExtResource("1_blessing")
 id = &"steady_pulse"
-display_name = "Steady Pulse"
+display_name = "oasis.steady_pulse"
+title_name = "oasis.steady_pulse_caps"
 kind = 3
 bonus = 0.4
 duration_seconds = 60.0
-flavor = "Cool water slows the fever in your veins."
+flavor = "oasis.cool_water_slows_fever_in"

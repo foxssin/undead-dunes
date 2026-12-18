@@ -8,7 +8,7 @@
 script = ExtResource("1_enemy")
 appearance = ExtResource("9_appearance")
 id = &"gravekeeper"
-display_name = "The Gravekeeper"
+display_name = "gravekeeper.gravekeeper"
 is_boss = true
 movement_speed = 2.4
 max_health = 20000

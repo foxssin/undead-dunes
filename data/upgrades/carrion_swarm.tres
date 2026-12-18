@@ -3,8 +3,8 @@
 [resource]
 script = ExtResource("1")
 id = &"carrion_swarm"
-display_name = "CARRION SWARM"
-description = "Improve your equipped Carrion Swarm: more vultures per wave, then birds that rake several enemies, then a second full wave."
+display_name = "king.carrion_swarm_caps"
+description = "king.improve_your_equipped_carrion_swarm"
 category = 0
 character_tags = PackedStringArray("*")
 max_rank = 3

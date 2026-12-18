@@ -40,9 +40,9 @@ func _render_static() -> void:
 
 
 func _prompt_entries() -> Array:
-	return [[GameInput.PROMPT_NAVIGATE, LocText.mark("Choose")],
-		[GameInput.PROMPT_CONFIRM, LocText.mark("Confirm")],
-		[GameInput.PROMPT_BACK, LocText.mark("Leave")]]
+	return [[GameInput.PROMPT_NAVIGATE, LocText.mark("prompt.choose")],
+		[GameInput.PROMPT_CONFIRM, LocText.mark("prompt.confirm")],
+		[GameInput.PROMPT_BACK, LocText.mark("prompt.leave")]]
 
 
 func _input(event: InputEvent) -> void:

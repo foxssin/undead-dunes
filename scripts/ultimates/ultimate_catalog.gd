@@ -108,33 +108,33 @@ const BY_CHARACTER := {
 const DEFINITIONS := {
 	SUN_LANCE: {
 		"character": &"gunslinger", "unlock": UNLOCK_BOSS, "sfx": &"ultimate_sun_lance",
-		"name": "Sun Lance",
-		"description": "For 5 seconds your pistol pours out a steerable barrage of sun lances in a wide fan. Split Shot does not change it; walls stop the lances.",
+		"name": "skill.sun_lance",
+		"description": "skill.for_5_seconds_your_pistol",
 	},
 	GRAVITY_CORE: {
 		"character": &"gunslinger", "unlock": UNLOCK_RETAINED, "sfx": &"ultimate_gravity_core",
-		"name": "Gravity Core",
-		"description": "Launch one slow, heavy core that drags nearby undead in and grinds them down for 7 seconds. Bosses do not budge.",
+		"name": "skill.gravity_core",
+		"description": "skill.launch_one_slow_heavy_core",
 	},
 	CROSSFIRE: {
 		"character": &"scattergunner", "unlock": UNLOCK_BOSS, "sfx": &"ultimate_crossfire",
-		"name": "Crossfire",
-		"description": "For 10 seconds your shots strike instantly at any distance. Where an aimed shot hits, crossing shots burst through the crowd around it; a miss fizzles out. Walls stop them.",
+		"name": "skill.crossfire",
+		"description": "skill.for_10_seconds_your_shots",
 	},
 	DRAGON_BREATH: {
 		"character": &"scattergunner", "unlock": UNLOCK_RETAINED, "sfx": &"ultimate_dragon_breath",
-		"name": "Dragon Breath",
-		"description": "For 8 seconds your shells burn: each shot sets up to three struck enemies on fire and the flames leap to two neighbours. A burning enemy that dies bursts, igniting up to three more.",
+		"name": "skill.dragon_breath",
+		"description": "skill.for_8_seconds_your_shells",
 	},
 	TITAN_SCYTHE: {
 		"character": &"desert_reaper", "unlock": UNLOCK_BOSS, "sfx": &"ultimate_titan_scythe",
-		"name": "Titan Scythe",
-		"description": "For 18 seconds your scythe grows to giant size: longer reach, a wider arc and heavier swings.",
+		"name": "skill.titan_scythe",
+		"description": "skill.for_18_seconds_your_scythe",
 	},
 	LAST_HARVEST: {
 		"character": &"desert_reaper", "unlock": UNLOCK_RETAINED, "sfx": &"ultimate_last_harvest",
-		"name": "Last Harvest",
-		"description": "Nine aimed 8-metre cutting dashes in a row, each carving a spectral lane through the horde. Nothing can hurt you until the last dash ends. Aim between the dashes.",
+		"name": "skill.last_harvest",
+		"description": "skill.nine_aimed_8_metre_cutting",
 	},
 }
 

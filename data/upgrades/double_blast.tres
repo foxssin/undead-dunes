@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1_upgrade")
 id = &"double_blast"
-display_name = "DOUBLE BLAST"
-description = "Chance to fire one weaker follow-up volley."
+display_name = "upgrade.double_blast"
+description = "upgrade.chance_to_fire_one_weaker"
 category = 0
 character_tags = PackedStringArray("scattergunner")
 max_rank = 3

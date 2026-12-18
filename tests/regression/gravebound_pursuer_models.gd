@@ -558,7 +558,10 @@ func _test_catalog() -> void:
 	var problems := catalog.validate([&"gunslinger", &"scattergunner", &"desert_reaper"])
 	check(problems.is_empty(), "the shipped catalog validates %s" % str(problems))
 	var achievement := catalog.get_achievement(&"hunter_becomes_hunted")
-	check(achievement != null and achievement.display_name == "The Hunter Becomes the Hunted", "stable id and name")
+	# The name is a stable message key; en.po holds the English text.
+	check(achievement != null and achievement.display_name == "pursuer.hunter_becomes_hunted"
+		and LocText.is_key(achievement.display_name)
+		and LocText.source(achievement.display_name) == "The Hunter Becomes the Hunted", "stable id and name")
 	check(achievement != null and achievement.platform_api_name == "ACH_HUNTER_BECOMES_HUNTED" and achievement.icon == null
 		and achievement.has_icon_pair()
 		and achievement.achieved_icon.resource_path == "res://assets/ui/achievements/ACH_HUNTER_BECOMES_HUNTED_ACHIEVED.png"

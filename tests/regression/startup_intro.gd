@@ -623,6 +623,10 @@ func _config() -> void:
 	check(intro.auto_translate_mode == Node.AUTO_TRANSLATE_MODE_DISABLED, "the signet is never translated")
 	var project := intro.get_node_or_null("Center/Signet/ProjectName") as Label
 	var team := intro.get_node_or_null("Center/Signet/TeamName") as Label
+	# Translation is disabled on the whole signet, so the instantiated Label text
+	# is exactly what is drawn. The scene stores message keys; the root resolves
+	# them at NOTIFICATION_SCENE_INSTANTIATED, so it must read the fixed English
+	# signet, never a message key.
 	check(project != null and project.text == "COIL PROJECT", "project line reads COIL PROJECT")
 	check(team != null and team.text == "TEAM 10", "team line reads TEAM 10")
 	var project_font: Font = null
@@ -655,9 +659,15 @@ func _config() -> void:
 	check(title.get_node_or_null("MarginContainer/VBoxContainer/Eyebrow") == null, "the project/team heading is removed")
 	check(_count_text(title, "COIL") == 0 and _count_text(title, "TEAM 10") == 0, "no Title text names the project/team")
 	var game_title := title.get_node_or_null("MarginContainer/VBoxContainer/GameTitle") as Label
-	check(game_title != null and game_title.text == "UNDEAD DUNES", "the game title is unchanged")
+	# Title texts are stable keys, auto-translated by the Title's Labels; the
+	# English wording comes from en.po.
+	check(game_title != null and game_title.text == "title.undead_dunes" and LocText.is_key(game_title.text)
+		and LocText.source(game_title.text) == "UNDEAD DUNES" and game_title.auto_translate_mode != Node.AUTO_TRANSLATE_MODE_DISABLED,
+		"the game title is unchanged")
 	var subtitle := title.get_node_or_null("MarginContainer/VBoxContainer/Subtitle") as Label
-	check(subtitle != null and subtitle.text == "The sands are restless. So are the dead.", "the subtitle is unchanged")
+	check(subtitle != null and subtitle.text == "title.sands_are_restless_so_are" and LocText.is_key(subtitle.text)
+		and LocText.source(subtitle.text) == "The sands are restless. So are the dead."
+		and subtitle.auto_translate_mode != Node.AUTO_TRANSLATE_MODE_DISABLED, "the subtitle is unchanged")
 	var present := 0
 	for path: String in TITLE_CONTROLS:
 		if title.get_node_or_null(path) != null:
@@ -682,10 +692,15 @@ func _count_focusable(node: Node) -> int:
 
 
 func _count_text(node: Node, needle: String) -> int:
+	# Matches the stored text (a message key or a literal) AND its English
+	# catalog text, so a key such as "title.team_10" cannot hide "TEAM 10".
 	var count := 0
-	if node is Label and (node as Label).text.to_upper().contains(needle):
-		count += 1
-	elif node is Button and (node as Button).text.to_upper().contains(needle):
+	var stored := ""
+	if node is Label:
+		stored = (node as Label).text
+	elif node is Button:
+		stored = (node as Button).text
+	if stored.to_upper().contains(needle) or LocText.source(stored).to_upper().contains(needle):
 		count += 1
 	for child in node.get_children():
 		count += _count_text(child, needle)

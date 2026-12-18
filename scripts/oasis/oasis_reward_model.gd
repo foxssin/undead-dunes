@@ -433,7 +433,7 @@ func _disable(option: Dictionary) -> void:
 	option["enabled"] = false
 	var lines: Array = option.get("lines", [])
 	var tones: Array = option.get("tones", [])
-	lines.append(LocText.msg("No longer available. Choose another gift."))
+	lines.append(LocText.msg("oasis.no_longer_available_choose_another"))
 	tones.append(TONE_UNAVAILABLE)
 	option["lines"] = lines
 	option["tones"] = tones
@@ -500,84 +500,85 @@ func _build_option(option: StringName, state: RunState, blessing_state: Blessing
 	var tones: Array = []
 	match option:
 		OPTION_DRINK:
-			entry["title"] = LocText.msg("DRINK DEEPLY")
+			entry["title"] = LocText.msg("oasis.drink_deeply")
 			if state.is_infected():
 				entry["mode"] = MODE_HEAL
 				entry["immunity"] = rules.drink_immunity_seconds
-				_line(lines, tones, TONE_GOOD, LocText.msg("Cleanse the infection now"))
-				_line(lines, tones, TONE_GOOD, LocText.msg("Then {seconds}s of hit immunity",
+				_line(lines, tones, TONE_GOOD, LocText.msg("oasis.cleanse_infection_now"))
+				_line(lines, tones, TONE_GOOD, LocText.msg("oasis.then_seconds_s_of_hit",
 					{"seconds": _seconds(rules.drink_immunity_seconds)}))
 			else:
 				entry["mode"] = MODE_STORE
-				_line(lines, tones, TONE_GOOD, LocText.msg("+1 cure flask (pouch {before} -> {after} of {capacity})",
+				_line(lines, tones, TONE_GOOD, LocText.msg("oasis.plus_1_cure_flask_pouch",
 					{"before": state.cures, "after": state.cures + 1, "capacity": state.get_capacity()}))
 		OPTION_SUPPLIES:
 			var amount := supplies_xp_for(state, rules)
-			entry["title"] = LocText.msg("SCAVENGE SUPPLIES")
+			entry["title"] = LocText.msg("oasis.scavenge_supplies")
 			entry["xp"] = amount
 			entry["site"] = context.get("site", Vector3.ZERO)
-			_line(lines, tones, TONE_GOOD, LocText.msg("Mutation Shards worth {xp} XP appear at the oasis",
+			_line(lines, tones, TONE_GOOD, LocText.msg("oasis.mutation_shards_worth_xp_xp",
 				{"xp": LocText.number(amount, 0, 0)}))
-			_line(lines, tones, TONE_CONDITION, LocText.msg("Walk over them to collect ({percent}% of level {level}'s requirement)",
+			_line(lines, tones, TONE_CONDITION, LocText.msg("oasis.walk_over_them_to_collect",
 				{"percent": roundi(rules.supplies_xp_fraction * 100.0), "level": state.level}))
 			if state.xp + amount >= state.xp_to_next_level():
-				_line(lines, tones, TONE_GOOD, LocText.msg("Enough for a level-up once collected!"))
+				_line(lines, tones, TONE_GOOD, LocText.msg("oasis.enough_for_level_up_once"))
 		OPTION_FRESH_INSIGHT:
 			# Shared progression: the visible name says what it is (an ordinary level,
 			# not perception); the stable id fresh_insight is unchanged.
-			entry["title"] = LocText.msg("FRESH INSPIRATION")
-			_line(lines, tones, TONE_GOOD, LocText.msg("+1 level now, with a normal upgrade choice"))
+			entry["title"] = LocText.msg("shared.fresh_inspiration")
+			_line(lines, tones, TONE_GOOD, LocText.msg("oasis.plus_1_level_now_with"))
 		OPTION_RESONANT_WATER:
-			entry["title"] = LocText.msg("RESONANT WATER")
+			entry["title"] = LocText.msg("oasis.resonant_water")
 			entry["seconds"] = RESONANCE_SECONDS
-			_line(lines, tones, TONE_GOOD, LocText.msg("Mutation Shards, usable Cures and Resonance Glands fly to you from {radius}m away for {seconds}s",
+			_line(lines, tones, TONE_GOOD, LocText.msg("oasis.mutation_shards_usable_cures_and",
 				{"radius": _seconds(RESONANCE_RADIUS), "seconds": roundi(RESONANCE_SECONDS)}))
 			var running := float(context.get("resonance_remaining", 0.0))
 			if is_finite(running) and running > 0.0:
-				_line(lines, tones, TONE_CONDITION, LocText.msg("Refreshes your Resonance ({remaining}s left) to {seconds}s (no stacking)",
+				_line(lines, tones, TONE_CONDITION, LocText.msg("oasis.refreshes_your_resonance_remaining_s",
 					{"remaining": ceili(running), "seconds": roundi(RESONANCE_SECONDS)}))
 			# Resonance has its own timer outside the ONE blessing slot.
 			if blessing_state != null and blessing_state.is_active():
-				_line(lines, tones, TONE_NEUTRAL, LocText.msg("Separate from blessings: your {blessing} stays active",
+				_line(lines, tones, TONE_NEUTRAL, LocText.msg("card.separate_from_blessings_your_blessing",
 					{"blessing": LocText.msg(blessing_state.active.display_name)}))
 		OPTION_CLEANSING_SPRING:
-			entry["title"] = LocText.msg("CLEANSING SPRING")
+			entry["title"] = LocText.msg("oasis.cleansing_spring")
 			entry["site"] = context.get("site", Vector3.ZERO)
 			if state.is_infected():
 				entry["mode"] = MODE_HEAL
-				_line(lines, tones, TONE_GOOD, LocText.msg("Cleanse the infection now"))
-				_line(lines, tones, TONE_GOOD, LocText.msg("+{seconds}s hit immunity, like a cure",
+				_line(lines, tones, TONE_GOOD, LocText.msg("oasis.cleanse_infection_now"))
+				_line(lines, tones, TONE_GOOD, LocText.msg("oasis.plus_seconds_s_hit_immunity",
 					{"seconds": _seconds(state.rules.hit_immunity_seconds)}))
 			else:
 				entry["mode"] = MODE_DROP
 			_line(lines, tones, TONE_GOOD if not state.is_infected() else TONE_CONDITION,
-				LocText.msg("A Cure appears at the oasis: walk over it to collect it"))
+				LocText.msg("oasis.cure_appears_at_oasis_walk"))
 			if not state.is_infected() and state.cures >= state.get_capacity():
-				_line(lines, tones, TONE_CONDITION, LocText.msg("Your pouch is full ({cures}/{capacity}): the Cure waits on the ground",
+				_line(lines, tones, TONE_CONDITION, LocText.msg("oasis.your_pouch_is_full_cures",
 					{"cures": state.cures, "capacity": state.get_capacity()}))
 		OPTION_OFFERING:
-			entry["title"] = LocText.msg("OFFERING")
+			entry["title"] = LocText.msg("oasis.offering")
 			entry["cost"] = 1
-			_line(lines, tones, TONE_BAD, LocText.msg("Give up 1 stored Cure (pouch {before} -> {after} of {capacity})",
+			_line(lines, tones, TONE_BAD, LocText.msg("oasis.give_up_1_stored_cure",
 				{"before": state.cures, "after": state.cures - 1, "capacity": state.get_capacity()}))
-			_line(lines, tones, TONE_GOOD, LocText.msg("+1 level now, with a normal upgrade choice"))
+			_line(lines, tones, TONE_GOOD, LocText.msg("oasis.plus_1_level_now_with"))
 		OPTION_MEND_WOUNDS:
 			# Player health: the frozen heal amount and the real before -> after health
 			# at the offer (the claim heals from the LIVE health, capped).
-			entry["title"] = LocText.msg("MEND WOUNDS")
+			entry["title"] = LocText.msg("shared.mend_wounds")
 			entry["heal"] = rules.mend_hp
 			var after := minf(state.max_hp, state.hp + rules.mend_hp)
-			_line(lines, tones, TONE_GOOD, LocText.msg("+{heal} health now ({before} -> {after} of {max})",
+			_line(lines, tones, TONE_GOOD, LocText.msg("shared.plus_heal_health_now_before",
 				{"heal": HealthScale.display_amount(rules.mend_hp), "before": HealthScale.display_amount(state.hp),
 				"after": HealthScale.display_amount(after), "max": HealthScale.display_amount(state.max_hp)}))
-			_line(lines, tones, TONE_CONDITION, LocText.msg("Heals wounds only: the infection and your Cures are unchanged"))
+			_line(lines, tones, TONE_CONDITION, LocText.msg("shared.heals_wounds_only_infection_and"))
 		_:
 			var definition := rules.get_blessing(option)
 			entry["blessing"] = definition
 			# Letter case belongs to the translator: the upper-case title is its
-			# own catalog entry per blessing name.
-			entry["title"] = LocText.msg("DESERT BLESSING: {blessing}",
-				{"blessing": LocText.msg(definition.display_name.to_upper())})
+			# own catalog key per blessing (BlessingDefinition.title_name).
+			var title_key := definition.title_name if definition.title_name != "" else definition.display_name
+			entry["title"] = LocText.msg("oasis.desert_blessing_blessing",
+				{"blessing": LocText.msg(title_key)})
 			_line(lines, tones, TONE_GOOD, definition.describe_effect_msg())
 			var preview := preview_msg(definition, context)
 			if not preview.is_empty():
@@ -617,29 +618,29 @@ static func preview_msg(definition: BlessingDefinition, context: Dictionary) -> 
 	# comma at display time.
 	if definition.kind == BlessingDefinition.KIND_MOVE_SPEED and context.has("walk_speed"):
 		var speed := float(context["walk_speed"])
-		return LocText.msg("Walk speed {before} -> {after} (Sand Step unchanged)",
+		return LocText.msg("oasis.walk_speed_before_after_sand",
 			{"before": LocText.number(speed, 1, 1), "after": LocText.number(speed * definition.get_multiplier(), 1, 1)})
 	if definition.kind == BlessingDefinition.KIND_ATTACK_RATE and context.has("interval"):
 		var interval := float(context["interval"])
 		var floor_value := float(context.get("interval_floor", 0.0))
 		var after := BlessingState.blessed_interval(interval, definition.get_multiplier(), floor_value)
 		if is_equal_approx(after, interval):
-			return LocText.msg("Attack interval {interval}s (already at the weapon's limit)",
+			return LocText.msg("oasis.attack_interval_interval_s_already",
 				{"interval": LocText.number(interval, 2, 2)})
-		return LocText.msg("Attack interval {before}s -> {after}s",
+		return LocText.msg("oasis.attack_interval_before_s_after",
 			{"before": LocText.number(interval, 2, 2), "after": LocText.number(after, 2, 2)})
 	if definition.kind == BlessingDefinition.KIND_WEAPON_DAMAGE and context.has("damage"):
 		# x100 enemy-health unit: the same 1..2 decimals as the upgrade cards
 		# ("100.0 -> 125.0" instead of the old two-decimal "1.00 -> 1.25").
 		var damage := float(context["damage"])
-		return LocText.msg("Damage per hit {before} -> {after}",
+		return LocText.msg("oasis.damage_per_hit_before_after",
 			{"before": LocText.number(damage, 1, 2), "after": LocText.number(damage * definition.get_multiplier(), 1, 2)})
 	if definition.kind == BlessingDefinition.KIND_HIT_IMMUNITY and context.has("hit_immunity"):
 		# "before" is the UNBLESSED composed value (base + mutation offsets);
 		# the addition is applied once on top, exactly like RunState.
 		var immunity := float(context["hit_immunity"])
 		var added := definition.sanitized().immunity_seconds
-		return LocText.msg("Hit immunity after an accepted hit {before}s -> {after}s",
+		return LocText.msg("caravan.hit_immunity_after_accepted_hit",
 			{"before": LocText.number(immunity, 0, 1), "after": LocText.number(immunity + added, 0, 1)})
 	return {}
 
@@ -649,15 +650,15 @@ static func detail_msg(definition: BlessingDefinition, state: RunState) -> Dicti
 	if definition.kind == BlessingDefinition.KIND_INFECTION_SLOW:
 		var penalty := state.get_extra_hit_penalty() if state != null else 5.0
 		# Player-health wording: only INFECTING hits cost countdown seconds.
-		return LocText.msg("Infecting hits while infected still cost {seconds}s; also slows a later infection",
+		return LocText.msg("shared.infecting_hits_while_infected_still",
 			{"seconds": _seconds(penalty)})
 	if definition.kind == BlessingDefinition.KIND_WARD:
 		# The ward lengthens the immunity only; every hit's HP damage stays.
-		return LocText.msg("Health damage, infection and hit penalties still apply. No time limit.")
+		return LocText.msg("shared.health_damage_infection_and_hit")
 	if definition.kind == BlessingDefinition.KIND_SHARD_XP:
-		return LocText.msg("Only shards collected while it lasts; not chests or levels")
+		return LocText.msg("oasis.only_shards_collected_while_it")
 	if definition.kind == BlessingDefinition.KIND_HIT_IMMUNITY:
-		return LocText.msg("Only after hits that land; health damage, infection and hit penalties still apply")
+		return LocText.msg("shared.only_after_hits_that_land")
 	return {}
 
 

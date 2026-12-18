@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1_upgrade")
 id = &"stopping_power"
-display_name = "HEAVY IMPACT"
-description = "Pellets shove survivors back. A shoved enemy hurts the first enemy it slams into (at most 3 per blast)."
+display_name = "upgrade.heavy_impact"
+description = "upgrade.pellets_shove_survivors_back_shoved"
 category = 1
 character_tags = PackedStringArray("scattergunner")
 max_rank = 3

@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1_upgrade")
 id = &"dune_mastery"
-display_name = "DUNE MASTERY"
-description = "Your skill build is maxed. Modest extra damage."
+display_name = "upgrade.dune_mastery"
+description = "upgrade.your_skill_build_is_maxed"
 category = 2
 character_tags = PackedStringArray("*")
 max_rank = 0

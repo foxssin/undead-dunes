@@ -73,6 +73,6 @@ billboard = 1
 no_depth_test = true
 modulate = Color(1, 0.82, 0.45, 1)
 outline_modulate = Color(0.08, 0.05, 0, 1)
-text = "RETURN TO THE DUNES"
+text = "world.return_to_dunes"
 font_size = 72
 outline_size = 14

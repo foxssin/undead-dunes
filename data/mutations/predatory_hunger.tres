@@ -3,8 +3,8 @@
 [resource]
 script = ExtResource("1")
 id = &"predatory_hunger"
-display_name = "Predatory Hunger"
-description = "+30% weapon damage against targets within 3m\n-15% weapon damage against targets beyond 3m"
+display_name = "mutation.predatory_hunger"
+description = "mutation.plus_30_percent_weapon_damage_against"
 near_damage_delta = 0.3
 far_damage_delta = -0.15
 near_radius = 3.0

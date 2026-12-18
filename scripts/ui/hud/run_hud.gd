@@ -33,6 +33,10 @@ const URGENT_COLOR := Color(1.0, 0.42, 0.3)
 const IMMUNE_COLOR := Color(0.8, 0.9, 1.0)
 const HIT_FLASH_COLOR := Color(0.35, 0.85, 0.2)
 const CURE_FLASH_COLOR := Color(0.75, 1.0, 0.85)
+# Neutral portal keys (AreaDefinition.portal_label) that select the locator's
+# distance rule; never compared against translated or English text.
+const PORTAL_LABEL_QUICKSAND := "world.quicksand"
+const PORTAL_LABEL_RETURN := "world.return"
 var flash_tween: Tween
 
 # ---------------------------------------------------------------------------
@@ -416,13 +420,13 @@ func _build_controls_hint() -> void:
 
 
 func _hint_entries(with_dash: bool, with_ultimate: bool = false) -> Array:
-	var entries := [[GameInput.PROMPT_MOVE, LocText.mark("Move")], [GameInput.PROMPT_AIM, LocText.mark("Aim")],
-		[&"shoot", LocText.mark("Attack")]]
+	var entries := [[GameInput.PROMPT_MOVE, LocText.mark("prompt.move")], [GameInput.PROMPT_AIM, LocText.mark("prompt.aim")],
+		[&"shoot", LocText.mark("prompt.attack")]]
 	if with_dash:
-		entries.append([&"dash", LocText.mark("Sand Step (dash)")])
+		entries.append([&"dash", LocText.mark("controls.sand_step_dash")])
 	if with_ultimate:
-		entries.append([&"ultimate", LocText.mark("Ultimate")])
-	entries.append([GameInput.PAUSE_ACTION, LocText.mark("Pause")])
+		entries.append([&"ultimate", LocText.mark("skill.ultimate")])
+	entries.append([GameInput.PAUSE_ACTION, LocText.mark("prompt.pause")])
 	return entries
 
 
@@ -455,17 +459,17 @@ func update_ultimate(state: Dictionary) -> void:
 	var name_message := LocText.msg(String(state.get("name", "")))
 	var color := ULTIMATE_CHARGING_COLOR
 	if bool(state.get("active", false)):
-		ultimate_line.set_message(LocText.mark("{ultimate}: ACTIVE {seconds}s"), {"ultimate": name_message,
-			"seconds": "%.1f" % maxf(0.0, float(state.get("remaining", 0.0)))})
+		ultimate_line.set_message(LocText.mark("skill.ultimate_active_seconds_s"), {"ultimate": name_message,
+			"seconds": LocText.number(maxf(0.0, float(state.get("remaining", 0.0))), 1, 1)})
 		ultimate_progress.value = 1.0
 		color = ULTIMATE_ACTIVE_COLOR
 	elif bool(state.get("ready", false)):
-		ultimate_line.set_message(LocText.mark("{ultimate} {input:ultimate}: READY"), {"ultimate": name_message})
+		ultimate_line.set_message(LocText.mark("skill.ultimate_ultimate_ready"), {"ultimate": name_message})
 		ultimate_progress.value = 1.0
 		color = ULTIMATE_READY_COLOR
 	else:
 		var ratio := clampf(float(state.get("ratio", 0.0)), 0.0, 1.0)
-		ultimate_line.set_message(LocText.mark("{ultimate}: {percent}%"), {"ultimate": name_message,
+		ultimate_line.set_message(LocText.mark("skill.ultimate_percent_percent"), {"ultimate": name_message,
 			"percent": floori(ratio * 100.0)})
 		ultimate_progress.value = ratio
 	ultimate_line.set_text_color(color)
@@ -506,42 +510,42 @@ func update_run(survival: bool, elapsed: float, kills: int, difficulty: int, tim
 	_last_elapsed = elapsed
 	if controls_hint != null:
 		controls_hint.visible = not _hints_disabled and elapsed < _hint_until
-	# objective: a mode's own source message (RunModePolicy.hud_objective,
+	# objective: a mode's own message key (RunModePolicy.hud_objective,
 	# Survive 15 Min); "" keeps the shipped Endless / Survive 5 Min texts.
 	if not objective.is_empty():
 		mode_label.text = LocText.translate(objective)
 	elif not survival:
-		mode_label.text = LocText.translate("ENDLESS")
+		mode_label.text = LocText.translate("hud.endless")
 	elif survival_boss:
-		mode_label.text = LocText.translate("SURVIVE 5 MIN + SLAY THE BOSS")
+		mode_label.text = LocText.translate("hud.survive_5_min_slay_boss")
 	else:
-		mode_label.text = LocText.translate("SURVIVE 5 MIN")
+		mode_label.text = LocText.translate("hud.survive_5_min")
 	if survival and elapsed > time_limit:
 		# OVERTIME: the time is up but the boss still lives (the arena only
 		# lets the clock pass the limit in that case).
-		time_label.text = LocText.tr_format("OVERTIME +{time}", {"time": RunSession.format_time(floori(elapsed - time_limit))})
+		time_label.text = LocText.tr_format("hud.overtime_time", {"time": RunSession.format_time(floori(elapsed - time_limit))})
 	elif survival:
 		# Round REMAINING time upward: 299.9 left shows 05:00; 0.1 left
 		# shows 00:01. Do not confuse remaining time with elapsed time.
 		# Victory uses the exact elapsed time in the Arena, not rounded text.
 		var remaining := ceili(maxf(0.0, time_limit - elapsed))
-		time_label.text = LocText.tr_format("Remaining: {time}", {"time": RunSession.format_time(remaining)})
+		time_label.text = LocText.tr_format("hud.remaining_time", {"time": RunSession.format_time(remaining)})
 	else:
 		# Show a full elapsed second only after that second has passed.
-		time_label.text = LocText.tr_format("Time: {time}", {"time": RunSession.format_time(floori(elapsed))})
+		time_label.text = LocText.tr_format("hud.time_time", {"time": RunSession.format_time(floori(elapsed))})
 	# Values come from actual defeated signals and the current difficulty.
 	# Enemies removed because they are far away do not count as kills.
-	kills_label.text = LocText.tr_format("Zombies defeated: {count}", {"count": kills})
-	difficulty_label.text = LocText.tr_format("Difficulty: {level}", {"level": difficulty})
+	kills_label.text = LocText.tr_format("result.zombies_defeated_count", {"count": kills})
+	difficulty_label.text = LocText.tr_format("hud.difficulty_level", {"level": difficulty})
 
 
 func update_level(level: int, xp: int, xp_required: int) -> void:
 	# Endless character level. xp counts towards the NEXT level
 	# only, so the bar always shows the progress of the current level. There
 	# is no final level and therefore no "all claimed" state any more.
-	level_label.text = LocText.tr_format("Level {level}", {"level": level})
+	level_label.text = LocText.tr_format("hud.level_level", {"level": level})
 	var required := maxi(1, xp_required)
-	xp_label.text = LocText.tr_format("XP: {xp} / {required}", {"xp": xp, "required": required})
+	xp_label.text = LocText.tr_format("hud.xp_xp_required", {"xp": xp, "required": required})
 	xp_progress.max_value = required
 	xp_progress.value = clampi(xp, 0, required)
 
@@ -556,8 +560,8 @@ func update_build(selected: int, max_skills: int, complete: bool) -> void:
 	build_label.visible = selected > 0
 	if selected <= 0:
 		return
-	var text := LocText.translate("MAX LEVEL") if complete \
-		else LocText.tr_format("Skills: {count} / {max}", {"count": selected, "max": max_skills})
+	var text := LocText.translate("upgrade_menu.max_level") if complete \
+		else LocText.tr_format("upgrade_menu.skills_count_max", {"count": selected, "max": max_skills})
 	if build_label.text != text:
 		build_label.text = text
 	build_label.add_theme_color_override("font_color", BUILD_MAX_COLOR if complete else BUILD_COLOR)
@@ -572,22 +576,22 @@ func update_condition(infected: bool, remaining: float, total: float, immune_rem
 	# the first infection of a run, then 27, 24 ... down to 5 s). It is shown
 	# as "INFECTED: 21.3s / 27s", so the player sees both the time left and
 	# how harsh this infection is, and the bar always starts full.
-	cure_label.text = LocText.tr_format("Cures: {cures} / {capacity}", {"cures": cures, "capacity": capacity})
+	cure_label.text = LocText.tr_format("hud.cures_cures_capacity", {"cures": cures, "capacity": capacity})
 	var immune := immune_remaining > 0.0
 	if infected:
-		var params := {"remaining": "%.1f" % maxf(0.0, remaining), "total": roundi(total),
-			"immune": "%.1f" % immune_remaining}
+		var params := {"remaining": LocText.number(maxf(0.0, remaining), 1, 1), "total": roundi(total),
+			"immune": LocText.number(immune_remaining, 1, 1)}
 		if immune:
-			infection_label.text = LocText.tr_format("INFECTED: {remaining}s / {total}s  (immune {immune}s)", params)
+			infection_label.text = LocText.tr_format("hud.infected_remaining_s_total_s_immune", params)
 		else:
-			infection_label.text = LocText.tr_format("INFECTED: {remaining}s / {total}s", params)
+			infection_label.text = LocText.tr_format("hud.infected_remaining_s_total_s", params)
 		# Calm sickly green, then a red/green blink when time is short.
 		var blink := warning > 0 and fmod(clock * (2.0 * float(warning)), 1.0) < 0.5
 		infection_label.add_theme_color_override("font_color", URGENT_COLOR if blink else INFECTED_COLOR)
 		infection_progress.value = clampf(remaining / maxf(total, 0.001), 0.0, 1.0)
 	elif immune:
 		# Healthy but briefly immune: after a hit stopped by a carried cure.
-		infection_label.text = LocText.tr_format("Immune: {seconds}s", {"seconds": "%.1f" % immune_remaining})
+		infection_label.text = LocText.tr_format("hud.immune_seconds_s", {"seconds": LocText.number(immune_remaining, 1, 1)})
 		infection_label.add_theme_color_override("font_color", IMMUNE_COLOR)
 	infection_label.visible = infected or immune
 	infection_progress.visible = infected
@@ -616,7 +620,7 @@ func get_health_text() -> String:
 
 
 func _write_health_text() -> void:
-	var text := LocText.tr_format("Health: {hp} / {max}",
+	var text := LocText.tr_format("shared.health_hp_max",
 		{"hp": HealthScale.display_amount(maxf(0.0, _health_hp)), "max": HealthScale.display_amount(_health_max)})
 	if health_label.text != text:
 		health_label.text = text
@@ -718,28 +722,28 @@ func _build_dash_line() -> void:
 	box.move_child(dash_line, ability_label.get_index())
 
 
-func update_character(character: String, weapon: String, identity: Variant = "Human", insight_rank: int = 0,
+func update_character(character: String, weapon: String, identity: Variant = "mutation.human", insight_rank: int = 0,
 		insight_objective: Variant = null, insight_format: String = "") -> void:
 	# The label reflects the live Player, not just the remembered menu ID.
 	# Permanent run identity is independent of the temporary infection line.
 	# The names are SOURCE messages (resource display names), translated
 	# here; the layout pattern itself is translatable. `identity` is a source
 	# message or (mutation pool) an Array of lines / descriptors from
-	# MutationState.hud_lines(): "Mutated 2/3" plus one short line per owned
-	# mutation, rendered with LocText.render (one line each, no paragraphs).
+	# MutationState.hud_lines(): the "Mutated 2/3" line plus one short line per
+	# owned mutation, rendered with LocText.render (one line each, no paragraphs).
 	var lines := PackedStringArray()
-	lines.append(LocText.tr_format("{character} / {weapon}", {"character": LocText.msg(character),
+	lines.append(LocText.tr_format("hud.character_weapon", {"character": LocText.msg(character),
 		"weapon": LocText.msg(weapon)}))
 	lines.append(LocText.render(identity))
 	# Hidden at zero: the dormant foundation adds no normal-run HUD clutter.
 	# The Insight rank is the run's SEPARATE exploration rank (Insight
 	# Rework), never one of the five skills; the quest objective is ONE short
 	# line (DiscoveryController.objective), only while it is useful.
-	# insight_format: the rank line's source pattern ({rank}, {max}); empty
-	# keeps the Desert's "Dune Sight" (a world without Desert stations names
-	# plain Insight).
+	# insight_format: the rank line's message key ({rank}, {max}); empty
+	# keeps the Desert's "hud.dune_sight_rank_max" (a world without Desert
+	# stations names plain Insight).
 	if insight_rank > 0:
-		var pattern := insight_format if not insight_format.is_empty() else "Dune Sight: {rank} / {max}"
+		var pattern := insight_format if not insight_format.is_empty() else "hud.dune_sight_rank_max"
 		lines.append(LocText.tr_format(pattern, {"rank": insight_rank, "max": InsightState.MAX_RANK}))
 		if insight_objective != null:
 			var objective := LocText.render(insight_objective)
@@ -758,7 +762,7 @@ func update_boss(state: Dictionary, survival: bool, elapsed: float, time_limit: 
 	var phase := int(state.get("phase", 0))
 	# The boss name (a resource display name) and the phase hint
 	# are source messages translated here; all lines use named placeholders.
-	var boss_name := LocText.translate(String(state.get("name", "BOSS")))
+	var boss_name := LocText.translate(String(state.get("name", "world.boss")))
 	var stage := int(state.get("stage", 0))
 	# An OPTIONAL (summoned) event uses its own banner and side
 	# line, so Survival players never read it as the required finale.
@@ -767,7 +771,7 @@ func update_boss(state: Dictionary, survival: bool, elapsed: float, time_limit: 
 	var bar_visible := phase == BOSS_PHASE_ACTIVE or (phase == BOSS_PHASE_WARNING and bool(state.get("relocation", false)))
 	boss_panel.visible = bar_visible
 	if bar_visible:
-		boss_name_label.text = boss_name if stage <= 1 else LocText.tr_format("{boss}  -  STAGE {stage}",
+		boss_name_label.text = boss_name if stage <= 1 else LocText.tr_format("hud.boss_stage_stage",
 			{"boss": boss_name, "stage": stage})
 		boss_health_bar.value = clampf(float(state.get("health_fraction", 0.0)), 0.0, 1.0)
 		var hint := LocText.translate(String(state.get("phase_text", "")))
@@ -776,20 +780,20 @@ func update_boss(state: Dictionary, survival: bool, elapsed: float, time_limit: 
 	# Arrival banner with countdown, blinking faster as it runs out.
 	if phase == BOSS_PHASE_WARNING:
 		var remaining := maxf(0.0, float(state.get("warning_remaining", 0.0)))
-		var params := {"boss": boss_name, "seconds": "%.1f" % remaining}
+		var params := {"boss": boss_name, "seconds": LocText.number(remaining, 1, 1)}
 		if bool(state.get("relocation", false)):
-			boss_banner.text = LocText.tr_format("{boss} BURROWS TOWARDS YOU  {seconds}s", params)
+			boss_banner.text = LocText.tr_format("hud.boss_burrows_towards_you_seconds", params)
 		elif bool(state.get("hunter", false)):
-			boss_banner.text = LocText.tr_format("{boss} HUNTS YOU  {seconds}s\nIt rises at the marked sand", params)
+			boss_banner.text = LocText.tr_format("pursuer.boss_hunts_you_seconds_s", params)
 		elif optional and not String(state.get("optional_banner", "")).is_empty():
 			# A world's own optional boss (BossDefinition.arrival_banner).
 			boss_banner.text = LocText.tr_format(String(state.get("optional_banner", "")), params)
 		elif optional:
-			boss_banner.text = LocText.tr_format("{boss} ANSWERS THE MIRROR  {seconds}s\nIt rises at the marked sand", params)
+			boss_banner.text = LocText.tr_format("hud.boss_answers_mirror_seconds_s", params)
 		else:
 			# Regular bosses rise on every map (Desert sand, Necropolis tombs),
 			# so this line names neutral ground rather than sand.
-			boss_banner.text = LocText.tr_format("{boss} AWAKENS  {seconds}s\nIt rises at the marked ground", params)
+			boss_banner.text = LocText.tr_format("hud.boss_awakens_seconds_s_it", params)
 		var blink := fmod(remaining * 4.0, 1.0) < 0.5
 		boss_banner.add_theme_color_override("font_color", BOSS_COLOR if blink else TOAST_COLOR)
 		boss_banner.visible = true
@@ -810,54 +814,54 @@ func update_boss(state: Dictionary, survival: bool, elapsed: float, time_limit: 
 	var planned_finale := bool(state.get("planned_finale", state.get("finale_hunter", false)))
 	if optional and phase != 0:
 		# The regular schedule simply waits behind an optional fight.
-		line = LocText.translate("OPTIONAL FIGHT - scheduled bosses wait for it")
+		line = LocText.translate("hud.optional_fight_scheduled_bosses_wait")
 	elif planned_finale and survival and not bool(state.get("secured", false)):
 		if bool(state.get("midboss", false)):
-			line = LocText.translate("MIDBOSS FIGHT - the finale waits for it")
+			line = LocText.translate("pursuer.midboss_fight_finale_waits_for")
 			urgent = phase == BOSS_PHASE_WARNING
 		elif bool(state.get("hunter", false)) and phase != 0:
-			line = LocText.translate("OVERTIME: DEFEAT THE BOSS TO WIN") if elapsed >= time_limit \
-				else LocText.translate("HUNTER FIGHT - it will not stop")
+			line = LocText.translate("hud.overtime_defeat_boss_to_win") if elapsed >= time_limit \
+				else LocText.translate("pursuer.hunter_fight_it_will_not")
 			urgent = true
 		elif phase != 0:
 			# The regular finale boss: the generic Survival finale wording.
-			line = LocText.translate("OVERTIME: DEFEAT THE BOSS TO WIN") if elapsed >= time_limit \
-				else LocText.translate("Defeat the boss AND survive to win")
+			line = LocText.translate("hud.overtime_defeat_boss_to_win") if elapsed >= time_limit \
+				else LocText.translate("hud.defeat_boss_and_survive_to")
 			urgent = true
 		elif bool(state.get("hunter_pending", false)):
-			line = LocText.tr_format("{boss} is coming for you", hunter_params)
+			line = LocText.tr_format("pursuer.boss_is_coming_for_you", hunter_params)
 			urgent = true
 		elif next_in >= 0.0:
-			line = LocText.tr_format("Boss arrives in {time}", {"time": RunSession.format_time(ceili(next_in))})
+			line = LocText.tr_format("hud.boss_arrives_in_time", {"time": RunSession.format_time(ceili(next_in))})
 	elif bool(state.get("hunter", false)) and phase != 0:
-		line = LocText.translate("HUNTER FIGHT - it will not stop")
+		line = LocText.translate("pursuer.hunter_fight_it_will_not")
 		urgent = phase == BOSS_PHASE_WARNING
 	elif bool(state.get("hunter_pending", false)) and not survival and phase == 0:
 		# Owed but waiting (another fight, the Cistern, a retry delay).
-		line = LocText.tr_format("{boss} is coming for you", hunter_params)
+		line = LocText.tr_format("pursuer.boss_is_coming_for_you", hunter_params)
 		urgent = true
 	elif survival:
 		if bool(state.get("secured", false)):
 			# The finale fell: the victory is secured (RunFlow SECURED).
-			line = LocText.translate("VICTORY SECURED")
+			line = LocText.translate("combat.victory_secured")
 		elif phase != 0 and elapsed >= time_limit:
-			line = LocText.translate("OVERTIME: DEFEAT THE BOSS TO WIN")
+			line = LocText.translate("hud.overtime_defeat_boss_to_win")
 			urgent = true
 		elif phase != 0:
-			line = LocText.translate("Defeat the boss AND survive to win")
+			line = LocText.translate("hud.defeat_boss_and_survive_to")
 		elif bool(state.get("defeated", false)):
-			line = LocText.translate("Boss slain - hold out until the end!")
+			line = LocText.translate("hud.boss_slain_hold_out_until")
 		elif next_in >= 0.0:
-			line = LocText.tr_format("Boss arrives in {time}", {"time": RunSession.format_time(ceili(next_in))})
+			line = LocText.tr_format("hud.boss_arrives_in_time", {"time": RunSession.format_time(ceili(next_in))})
 	else:
 		if phase == BOSS_PHASE_ACTIVE:
-			line = LocText.translate("BOSS FIGHT") if stage <= 1 \
-				else LocText.tr_format("BOSS FIGHT - stage {stage}", {"stage": stage})
+			line = LocText.translate("hud.boss_fight") if stage <= 1 \
+				else LocText.tr_format("hud.boss_fight_stage_stage", {"stage": stage})
 		elif phase == BOSS_PHASE_WARNING:
-			line = LocText.translate("A boss is coming!")
+			line = LocText.translate("hud.boss_is_coming")
 			urgent = true
 		elif next_in >= 0.0:
-			line = LocText.tr_format("Next boss in {time}", {"time": RunSession.format_time(ceili(next_in))})
+			line = LocText.tr_format("hud.next_boss_in_time", {"time": RunSession.format_time(ceili(next_in))})
 	boss_line.text = line
 	boss_line.visible = line != ""
 	boss_line.add_theme_color_override("font_color", URGENT_COLOR if urgent else SCHEDULE_COLOR)
@@ -875,13 +879,13 @@ func update_oasis(active: bool, distance: float, ratio: float, inside: bool, can
 	# drinking); the "pouch full" line stays for callers of the older
 	# cure-only oasis.
 	if inside and can_benefit:
-		oasis_label.text = LocText.tr_format("Drinking from the oasis... {percent}%",
+		oasis_label.text = LocText.tr_format("hud.drinking_from_oasis_percent_percent",
 			{"percent": roundi(clampf(ratio, 0.0, 1.0) * 100.0)})
 		oasis_progress.value = clampf(ratio, 0.0, 1.0)
 	elif inside:
-		oasis_label.text = LocText.tr_format("Oasis: cure pouch full ({cures}/{capacity})", {"cures": cures, "capacity": capacity})
+		oasis_label.text = LocText.tr_format("hud.oasis_cure_pouch_full_cures", {"cures": cures, "capacity": capacity})
 	else:
-		oasis_label.text = LocText.tr_format("OASIS {distance}m - stand in its ring for a gift (dries in {seconds}s)",
+		oasis_label.text = LocText.tr_format("hud.oasis_distance_m_stand_in",
 			{"distance": roundi(maxf(0.0, distance)), "seconds": ceili(maxf(0.0, lifetime_left))})
 
 
@@ -998,7 +1002,7 @@ func _hide_status_lines() -> void:
 
 
 func _write_resonance_text() -> void:
-	var text := LocText.tr_format("Resonance Gland: {seconds}s", {"seconds": _resonance_seconds})
+	var text := LocText.tr_format("combat.resonance_gland_seconds_s", {"seconds": _resonance_seconds})
 	if resonance_label.text != text:
 		resonance_label.text = text
 		resonance_text_writes += 1
@@ -1028,14 +1032,14 @@ func update_portal_locator(active: bool, screen_position: Vector2, distance: flo
 	# 50 metres, including exactly 50. RETURN is limited to 25 metres.
 	# On-screen targets still hide through set_target().
 	active = active and is_finite(distance) and distance >= 0.0
-	if label == "QUICKSAND":
+	if label == PORTAL_LABEL_QUICKSAND:
 		active = active and distance <= 50.0
-	elif label == "RETURN":
+	elif label == PORTAL_LABEL_RETURN:
 		active = active and distance <= 25.0
 	if active:
-		# `label` stays the stable English source ("QUICKSAND"/"RETURN") for
-		# the distance rules above; only the displayed tag is translated.
-		var text := LocText.tr_format("{label} {distance}m", {"label": LocText.msg(label),
+		# `label` is the area's neutral portal key (AreaDefinition.portal_label),
+		# compared above as a stable token; only the displayed tag is translated.
+		var text := LocText.tr_format("hud.label_distance_m", {"label": LocText.msg(label),
 			"distance": roundi(maxf(0.0, distance))})
 		if portal_locator.label_text != text:
 			portal_locator.label_text = text
@@ -1048,7 +1052,7 @@ func update_reward_chests(count: int) -> void:
 		return
 	reward_label.visible = count > 0
 	if count > 0:
-		var text := LocText.tr_format("Unopened reward chests here: {count}", {"count": count})
+		var text := LocText.tr_format("combat.unopened_reward_chests_here_count", {"count": count})
 		if reward_label.text != text:
 			reward_label.text = text
 
@@ -1072,13 +1076,14 @@ func update_timed_event(banner: Variant, lines: Array, ratio: float) -> void:
 func update_site_locator(active: bool, screen_position: Vector2, distance: float, label: String) -> void:
 	# ENCOUNTER SITE ARROW: one gold edge arrow ("ROYAL TOMB 23m") for the
 	# revealed site of an optional encounter while it is off-screen. Built on
-	# first use, so runs without such a site never create it. label: source.
+	# first use, so runs without such a site never create it. label: message
+	# key ("king.royal_tomb_caps"), translated on every update.
 	if site_locator == null:
 		if not active:
 			return
 		site_locator = _make_locator(SITE_LOCATOR_COLOR, label)
 	if active:
-		var text := LocText.tr_format("{label} {distance}m", {"label": LocText.msg(label),
+		var text := LocText.tr_format("hud.label_distance_m", {"label": LocText.msg(label),
 			"distance": roundi(maxf(0.0, distance))})
 		if site_locator.label_text != text:
 			site_locator.label_text = text
@@ -1089,7 +1094,7 @@ func update_timed_locator(active: bool, screen_position: Vector2, distance: floa
 	if timed_locator == null:
 		return
 	if active:
-		var text := LocText.tr_format("{label} {distance}m", {"label": LocText.msg("OBELISK"),
+		var text := LocText.tr_format("hud.label_distance_m", {"label": LocText.msg("combat.obelisk"),
 			"distance": roundi(maxf(0.0, distance))})
 		if timed_locator.label_text != text:
 			timed_locator.label_text = text
@@ -1107,20 +1112,20 @@ func update_secured(state: Dictionary) -> void:
 	var chest := int(state.get("chest", 0))
 	var status: Variant = null
 	if chest == SECURED_CHEST_PENDING:
-		status = LocText.msg("Finding a safe spot for the reward chest...")
+		status = LocText.msg("combat.finding_safe_spot_for_reward")
 	elif chest == SECURED_CHEST_OPENED:
-		status = LocText.msg("Reward claimed. The run is ending...")
+		status = LocText.msg("combat.reward_claimed_run_is_ending")
 	if not _same_message(status, _secured_status_message):
 		_secured_status_message = status
 		secured_status.text = LocText.render(status)
 	secured_status.visible = typeof(status) != TYPE_NIL
 	secured_chest_line.visible = chest == SECURED_CHEST_READY
 	if secured_chest_line.visible:
-		secured_chest_line.set_message(LocText.mark("Open the reward chest: {input:interact}"))
+		secured_chest_line.set_message(LocText.mark("combat.open_reward_chest_interact"))
 	if chest == SECURED_CHEST_READY or chest == SECURED_CHEST_PENDING:
-		secured_finish_line.set_message(LocText.mark("Hold {input:dash} to finish without the chest"))
+		secured_finish_line.set_message(LocText.mark("combat.hold_dash_to_finish_without"))
 	else:
-		secured_finish_line.set_message(LocText.mark("Hold {input:dash} to finish the run"))
+		secured_finish_line.set_message(LocText.mark("combat.hold_dash_to_finish_run"))
 	var hold := clampf(float(state.get("hold", 0.0)), 0.0, 1.0)
 	secured_progress.value = hold
 
@@ -1157,7 +1162,7 @@ func _rerender_timed() -> void:
 	if secured_status != null and typeof(_secured_status_message) != TYPE_NIL:
 		secured_status.text = LocText.render(_secured_status_message)
 	if secured_title != null:
-		secured_title.text = LocText.translate("VICTORY SECURED")
+		secured_title.text = LocText.translate("combat.victory_secured")
 
 
 func set_travel_fade(alpha: float) -> void:
@@ -1178,7 +1183,7 @@ func update_boss_locator(active: bool, screen_position: Vector2) -> void:
 
 func update_oasis_locator(active: bool, screen_position: Vector2, distance: float) -> void:
 	if active:
-		var text := LocText.tr_format("OASIS {distance}m", {"distance": roundi(maxf(0.0, distance))})
+		var text := LocText.tr_format("hud.oasis_distance_m", {"distance": roundi(maxf(0.0, distance))})
 		if oasis_locator.label_text != text:
 			oasis_locator.label_text = text
 	oasis_locator.set_target(active, screen_position)
@@ -1392,8 +1397,8 @@ func _build_event_widgets() -> void:
 	toast_prompt.visible = false
 	add_child(toast_prompt)
 	# Extra edge arrows (same script as the cure arrow).
-	boss_locator = _make_locator(BOSS_COLOR, LocText.mark("BOSS"))
-	oasis_locator = _make_locator(OASIS_COLOR, LocText.mark("OASIS"))
+	boss_locator = _make_locator(BOSS_COLOR, LocText.mark("world.boss"))
+	oasis_locator = _make_locator(OASIS_COLOR, LocText.mark("hud.oasis"))
 
 
 func _build_blessing_widgets() -> void:
@@ -1437,7 +1442,7 @@ func _build_portal_widgets() -> void:
 	portal_progress = _make_bar(PORTAL_COLOR, 8.0)
 	box.add_child(portal_progress)
 	box.move_child(portal_progress, portal_label.get_index() + 1)
-	portal_locator = _make_locator(PORTAL_COLOR, LocText.mark("QUICKSAND"))
+	portal_locator = _make_locator(PORTAL_COLOR, LocText.mark(PORTAL_LABEL_QUICKSAND))
 	# The fade overlay sits above every HUD widget (added last).
 	travel_fade = ColorRect.new()
 	travel_fade.name = "TravelFade"
@@ -1484,7 +1489,7 @@ func _build_timed_widgets() -> void:
 	event_banner = _make_centered_label(30, BANNER_TOP)
 	event_banner.name = "TimedEventBanner"
 	add_child(event_banner)
-	timed_locator = _make_locator(OBELISK_COLOR, LocText.mark("OBELISK"))
+	timed_locator = _make_locator(OBELISK_COLOR, LocText.mark("combat.obelisk"))
 	# Bottom-centre SECURED panel (above the controls hint row), its bottom
 	# edge SECURED_BOTTOM above the screen edge; placed by NOTIFICATION LAYOUT.
 	secured_panel = PanelContainer.new()
@@ -1510,7 +1515,7 @@ func _build_timed_widgets() -> void:
 	secured_title.name = "SecuredTitle"
 	secured_title.visible = true
 	secured_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	secured_title.text = LocText.translate("VICTORY SECURED")
+	secured_title.text = LocText.translate("combat.victory_secured")
 	column.add_child(secured_title)
 	secured_status = _make_label(16, TOAST_COLOR)
 	secured_status.name = "SecuredStatus"

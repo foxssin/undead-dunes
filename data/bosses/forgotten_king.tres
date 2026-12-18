@@ -7,7 +7,7 @@
 [sub_resource type="Resource" id="Pattern_judgement"]
 script = ExtResource("2_pattern")
 id = &"forgotten_king_judgement"
-display_name = "Royal Judgement"
+display_name = "king.royal_judgement"
 kind = 10
 weight = 1.0
 min_range = 0.0
@@ -20,7 +20,7 @@ telegraph_sound = &"forgotten_king_judgement_tell"
 [sub_resource type="Resource" id="Pattern_seals"]
 script = ExtResource("2_pattern")
 id = &"forgotten_king_seals"
-display_name = "Golden Seals"
+display_name = "king.golden_seals"
 kind = 11
 weight = 1.0
 min_range = 3.0
@@ -33,7 +33,7 @@ telegraph_sound = &"forgotten_king_seal_tell"
 [resource]
 script = ExtResource("1_boss")
 id = &"forgotten_king"
-display_name = "THE FORGOTTEN KING"
+display_name = "king.forgotten_king_caps"
 enemy = ExtResource("3_enemy")
 patterns = Array[ExtResource("2_pattern")]([SubResource("Pattern_judgement"), SubResource("Pattern_seals")])
 approach_speed = 2.5
@@ -47,7 +47,7 @@ relocate_warning_seconds = 1.8
 arrival_distance = 12.0
 min_emerge_distance = 9.0
 optional_health_scale_cap = 2.0
-arrival_banner = "{boss} RISES FROM HIS TOMB  {seconds}s\nHe floats up at the marked stone"
+arrival_banner = "king.boss_rises_from_his_tomb"
 music_cue = &"gravekeeper"
 warning_sound = &"forgotten_king_warning"
 emerge_sound = &"forgotten_king_emerge"

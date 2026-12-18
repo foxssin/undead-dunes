@@ -126,10 +126,10 @@ const CHARACTER_IDS: Array[StringName] = [&"gunslinger", &"desert_reaper", &"sca
 
 # Branch order is the menu's column order; Survival (base stats) is appended.
 const BRANCHES := [
-	{"id": BRANCH_WEAPON, "name": "Weapon"},
-	{"id": BRANCH_STRIDE, "name": "Stride"},
-	{"id": BRANCH_HARVEST, "name": "Harvest"},
-	{"id": BRANCH_SURVIVAL, "name": "Survival"},
+	{"id": BRANCH_WEAPON, "name": "skill_tree.weapon"},
+	{"id": BRANCH_STRIDE, "name": "skill_tree.stride"},
+	{"id": BRANCH_HARVEST, "name": "skill_tree.harvest"},
+	{"id": BRANCH_SURVIVAL, "name": "skill_tree.survival"},
 ]
 
 # Base-stat node templates (see BASE-STAT NODES). Same shape as
@@ -139,19 +139,19 @@ const BRANCHES := [
 const BASE_STAT_TEMPLATES := [
 	{"suffix": "vitality", "stat": STAT_VITALITY, "branch": BRANCH_SURVIVAL, "tier": 0,
 		"costs": [1, 2, 3], "totals": [0.05, 0.10, 0.15], "requires": "", "requires_rank": 0,
-		"name": "Vitality",
-		"description": "Your maximum health grows by a share of your character's base health. Every run starts at full health. Medkits and Mend Wounds still heal the same amount.",
-		"effect": "+{percent}% maximum health"},
+		"name": "skill_tree.vitality",
+		"description": "skill_tree.your_maximum_health_grows_by",
+		"effect": "skill_tree.plus_percent_percent_maximum_health"},
 	{"suffix": "armour", "stat": STAT_ARMOUR, "branch": BRANCH_SURVIVAL, "tier": 1,
 		"costs": [1, 2, 3], "totals": [0.02, 0.04, 0.06], "requires": "vitality", "requires_rank": 1,
-		"name": "Armour",
-		"description": "Adds to your character's armour. Armour reduces the health damage of every enemy hit (at most 50 %). Infection, its timer and Cures are unchanged.",
-		"effect": "+{percent} percentage points armour"},
+		"name": "skill_tree.armour",
+		"description": "skill_tree.adds_to_your_characters_armour",
+		"effect": "skill_tree.plus_percent_percentage_points_armour"},
 	{"suffix": "fortune", "stat": STAT_FORTUNE, "branch": BRANCH_HARVEST, "tier": 1,
 		"costs": [1, 2, 3], "totals": [0.10, 0.20, 0.30], "requires": "shard_radius", "requires_rank": 1,
-		"name": "Fortune",
-		"description": "Adds to your character's Luck. Luck raises the chance that a defeated enemy drops Coins or a Medkit, relative to the normal chance. Coin and Medkit amounts, chests and guaranteed rewards are unchanged.",
-		"effect": "+{percent}% Luck"},
+		"name": "skill_tree.fortune",
+		"description": "skill_tree.adds_to_your_characters_luck",
+		"effect": "skill_tree.plus_percent_percent_luck"},
 ]
 
 # Stat node templates. "totals" are the TOTAL bonus at each rank (fractions),
@@ -159,19 +159,19 @@ const BASE_STAT_TEMPLATES := [
 const STAT_TEMPLATES := [
 	{"suffix": "weapon_damage", "stat": STAT_DAMAGE, "branch": BRANCH_WEAPON, "tier": 0,
 		"costs": [1, 2, 3], "totals": [0.02, 0.04, 0.06],
-		"name": "Weapon Damage",
-		"description": "Your weapon deals more damage. Bleed, Ultimates and other effects based on your weapon damage grow with it.",
-		"effect": "+{percent}% weapon damage"},
+		"name": "skill_tree.weapon_damage",
+		"description": "skill_tree.your_weapon_deals_more_damage",
+		"effect": "skill_tree.plus_percent_percent_weapon_damage"},
 	{"suffix": "walk_speed", "stat": STAT_WALK, "branch": BRANCH_STRIDE, "tier": 0,
 		"costs": [1, 2, 3], "totals": [0.01, 0.02, 0.03],
-		"name": "Walking Speed",
-		"description": "You walk faster. Sand Step and Ultimate dashes keep their own distance and speed.",
-		"effect": "+{percent}% walking speed"},
+		"name": "skill_tree.walking_speed",
+		"description": "skill_tree.you_walk_faster_sand_step",
+		"effect": "card.plus_percent_percent_walking_speed"},
 	{"suffix": "shard_radius", "stat": STAT_SHARD_RADIUS, "branch": BRANCH_HARVEST, "tier": 0,
 		"costs": [1, 2, 3], "totals": [0.05, 0.10, 0.15],
-		"name": "Shard Magnet",
-		"description": "Mutation Shards (your XP) are collected from farther away, also while a Resonance Gland is active (at most 8 m). Cures, chests and other pickups are unchanged.",
-		"effect": "+{percent}% Mutation Shard collection radius"},
+		"name": "skill_tree.shard_magnet",
+		"description": "skill_tree.mutation_shards_your_xp_are",
+		"effect": "skill_tree.plus_percent_percent_mutation_shard"},
 ]
 
 # Ultimate node templates: one per UltimateCatalog slot of the character.

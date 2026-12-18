@@ -329,15 +329,19 @@ func _test_catalog() -> void:
 	# PO parsing: exact msgid sets from a real PO parse (canonical gettext double-
 	# quoted strings; String.c_escape() wrongly escapes apostrophes).
 	_test_po_parser_controls()
+	# Every source message is a neutral key: an exact msgid of each catalog,
+	# defined in en.po and carried by DE / PL in the same context with the
+	# English placeholders (labels show the English).
 	var catalogs := {}
 	for language in ["en", "de", "pl"]:
 		catalogs[language] = _po_msgids(FileAccess.get_file_as_string("res://localization/%s.po" % language))
+	var entries := _po_catalogs()
 	for message in TreeCatalog.source_messages():
 		var present := true
 		for language: String in catalogs:
 			var ids: Dictionary = catalogs[language]
-			present = present and ids.has(message)
-		check(present, "EN/DE/PL have \"%s\"" % message.left(40))
+			present = present and ids.has(message) and _po_key(entries, language, message)
+		check(present, "EN/DE/PL have \"%s\"" % LocText.source(message).left(40))
 
 
 # Canonical gettext PO string parsing. A msgid is one or more adjacent
@@ -448,6 +452,66 @@ func _test_po_parser_controls() -> void:
 	check(ids.has("Wrapped message") and not ids.has("Wrapped "), "PO control: a wrapped msgid joins its continuation lines")
 	check(not ids.has("Unterminated") and not ids.has("Dangling escape\\") and not ids.has("Dangling escape")
 		and ids.size() == 4, "PO control: malformed literals never yield a msgid (exactly 4 valid ids: header + 3)")
+
+
+# ---------------------------------------------------- message key helpers --
+# Stored text is a stable neutral KEY; localization/en.po msgstr is the
+# authoritative English. Every check keeps its own independent English literal.
+
+func _en(text: Variant, context: String = "") -> String:
+	# English source of a genuine key; "" for anything else, so a legacy
+	# English literal (an in-memory alias) never passes as a stored key.
+	var key := String(text)
+	return LocText.source(key, context) if LocText.is_key(key, context) else ""
+
+
+func _po_entries(language: String) -> Dictionary:
+	# One shipped PO file as written on disk: "context\u0004key" -> msgstr
+	# (header skipped). Parsed from the file, so the in-memory legacy English
+	# aliases never count as catalog entries.
+	var result := {}
+	var entry := {}
+	var field := ""
+	var lines := FileAccess.get_file_as_string("res://localization/%s.po" % language).split("\n")
+	lines.append("")
+	for raw_line: String in lines:
+		var line := raw_line.strip_edges()
+		if line.begins_with("#"):
+			continue
+		if line.is_empty() or ((line.begins_with("msgctxt ") or line.begins_with("msgid ")) and entry.has("msgstr")):
+			if entry.has("msgstr") and not String(entry.get("msgid", "")).is_empty():
+				result[String(entry.get("msgctxt", "")) + "\u0004" + String(entry["msgid"])] = String(entry["msgstr"])
+			entry = {}
+			field = ""
+			if line.is_empty():
+				continue
+		for field_name: String in ["msgctxt", "msgid", "msgstr"]:
+			if line.begins_with(field_name + " "):
+				field = field_name
+				entry[field] = ""
+				line = line.substr(field_name.length() + 1).strip_edges()
+				break
+		if not field.is_empty() and line.length() >= 2 and line.begins_with("\"") and line.ends_with("\""):
+			entry[field] = String(entry[field]) + line.substr(1, line.length() - 2).c_unescape()
+	return result
+
+
+func _po_catalogs() -> Dictionary:
+	# en / de / pl entries as written on disk.
+	var catalogs := {}
+	for language: String in ["en", "de", "pl"]:
+		catalogs[language] = _po_entries(language)
+	return catalogs
+
+
+func _po_key(catalogs: Dictionary, language: String, key: String, context: String = "") -> bool:
+	# true when `key` is a genuine neutral key of en.po (in `context`) and
+	# `language` carries it with a non-empty msgstr keeping its placeholders.
+	var slot := context + "\u0004" + key
+	var english := String((catalogs.get("en", {}) as Dictionary).get(slot, ""))
+	var text := String((catalogs.get(language, {}) as Dictionary).get(slot, ""))
+	return LocText.is_key(key, context) and not english.is_empty() and english != key and not text.is_empty() \
+		and LocText.placeholders(text) == LocText.placeholders(english)
 
 
 # ------------------------------------------------------------------ rules --
@@ -581,13 +645,23 @@ func _test_rules() -> void:
 		and states.get(walk) == TreeRules.STATE_UNAFFORDABLE, "views: owned / locked / unaffordable")
 
 
+func _is_pickup_radius_line(line: Variant) -> bool:
+	# A descriptor whose message KEY's English (en.po) is the Crystal Veins
+	# pickup radius line; a legacy English msg (an alias) never matches.
+	if not LocText.is_descriptor(line):
+		return false
+	var descriptor: Dictionary = line
+	return _en(descriptor[LocText.KEY_MSG], String(descriptor.get(LocText.KEY_CONTEXT, ""))) \
+		== "+{meters}m Shard pickup radius (an active Resonance stays {resonance}m in total)"
+
+
 func _crystal_veins_line(state: MutationState) -> Dictionary:
 	# The Crystal Veins effect line of the REAL options() card (empty if absent).
 	for option: Dictionary in state.options():
 		if StringName(option.kind) != &"crystal_veins":
 			continue
 		for line: Variant in option.lines:
-			if LocText.is_descriptor(line) and String((line as Dictionary)[LocText.KEY_MSG]).begins_with("+{meters}m Shard pickup radius"):
+			if _is_pickup_radius_line(line):
 				return line
 	return {}
 
@@ -625,8 +699,7 @@ func _test_crystal_veins_offer_text() -> void:
 	MutationState.effect_lines(MutationState.get_definition(&"crystal_veins"), lines, tones)
 	var plain: Dictionary = {}
 	for static_line: Variant in lines:
-		if LocText.is_descriptor(static_line) \
-				and String((static_line as Dictionary)[LocText.KEY_MSG]).begins_with("+{meters}m Shard pickup radius"):
+		if _is_pickup_radius_line(static_line):
 			plain = static_line
 	check(not plain.is_empty() and is_equal_approx(float(plain[LocText.KEY_PARAMS]["meters"][LocText.KEY_NUMBER]), 2.0)
 		and is_equal_approx(float(plain[LocText.KEY_PARAMS]["resonance"][LocText.KEY_NUMBER]), ResonanceGlandModel.BUFF_RADIUS),

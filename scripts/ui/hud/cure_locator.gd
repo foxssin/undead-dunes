@@ -30,7 +30,7 @@ const COLOR_OUTLINE := Color(0.05, 0.1, 0.03, 0.9)
 
 # Arrow colour and tag text (defaults = the cure arrow; see REUSE).
 var arrow_color: Color = COLOR_RESCUE
-var label_text: String = LocText.mark("+ CURE")
+var label_text: String = LocText.mark("hud.plus_cure")
 
 
 func _notification(what: int) -> void:

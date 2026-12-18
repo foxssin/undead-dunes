@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1_upgrade")
 id = &"buckshot"
-display_name = "BUCKSHOT"
-description = "Each pellet hits harder."
+display_name = "upgrade.buckshot"
+description = "upgrade.each_pellet_hits_harder"
 category = 0
 character_tags = PackedStringArray("scattergunner")
 max_rank = 5

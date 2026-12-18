@@ -59,7 +59,18 @@ var _inspect_at := 0
 var _cursor_block_until := 0
 var _consume_trigger := false
 var _last_flow := -1
-var fixture := {"character": 0, "mode": 0, "area": 0, "map": Options.DESERT, "ultimates": {}, "level": 1,
+# Localization (debug.* keys). The overlay translates explicitly and turns
+# Godot's automatic Control translation off for its canvas, so `.text` holds
+# the shown text. A language change re-applies every registered label, tab,
+# list entry and the arena's own status line in place: no rebuild, no Reset,
+# no change of a selection or of the running fixture.
+var _texts: Array = [] # [Control, key, args]
+var _tabs: TabContainer
+var _tab_keys: Array[String] = []
+var _static_choices: Dictionary = {} # field key -> Options table
+var _status_key := ""
+var _status_args: Array = []
+var fixture :={"character": 0, "mode": 0, "area": 0, "map": Options.DESERT, "ultimates": {}, "level": 1,
 	"upgrade": 101, "loot": 202, "spawn": 303, "boss": 404, "oasis": 505, "area_seed": 606, "start": 0.0}
 
 
@@ -86,6 +97,64 @@ func _ready() -> void:
 	_leased = true
 	_build_ui()
 	reset_fixture.call_deferred()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and is_instance_valid(status):
+		_relocalize()
+
+
+func _relocalize() -> void:
+	# Live language switch: re-apply texts in place (selections, metadata,
+	# fields, the inspector and the running fixture stay untouched).
+	for entry: Array in _texts:
+		var control: Variant = entry[0]
+		if is_instance_valid(control):
+			(control as Control).set("text", Options.text(String(entry[1]), entry[2]))
+	if is_instance_valid(_tabs):
+		for index in range(mini(_tabs.get_tab_count(), _tab_keys.size())):
+			_tabs.set_tab_title(index, Options.text(_tab_keys[index]))
+	for key: String in _static_choices:
+		var option: OptionButton = fields[key]
+		for index in range(option.item_count):
+			for entry: Dictionary in _static_choices[key]:
+				if entry.id == option.get_item_metadata(index):
+					option.set_item_text(index, String(Options.display(entry.label)))
+	_relabel_characters()
+	var ultimate: OptionButton = fields.ultimate
+	for index in range(ultimate.item_count):
+		ultimate.set_item_text(index, Options.ultimate_label(StringName(ultimate.get_item_metadata(index))))
+	_relabel_placeholder(fields.enemy, "debug.ui.no_enemies" if (fields.enemy as OptionButton).disabled else "debug.ui.loading_enemies")
+	var upgrade: OptionButton = fields.upgrade_id
+	if is_instance_valid(arena) and arena.get("player") != null:
+		var selected := upgrade.selected
+		_refresh_upgrades()
+		if selected >= 0 and selected < upgrade.item_count:
+			upgrade.select(selected)
+	else:
+		_relabel_placeholder(upgrade, "debug.ui.ready_after_reset")
+	if not _status_key.is_empty():
+		status.text = Options.text(_status_key, _status_args)
+	if is_instance_valid(arena) and arena.get("debug_hooks") != null and panel.visible:
+		live.text = arena.get("debug_hooks").call("live_line")
+
+
+func _relabel_placeholder(option: OptionButton, key: String) -> void:
+	# The single "" entry of a list that has no real items yet.
+	for index in range(option.item_count):
+		if String(option.get_item_metadata(index)).is_empty():
+			option.set_item_text(index, Options.text(key))
+
+
+func _character_label(id: int) -> String:
+	var title: Variant = CharacterCatalog.get_definition(id).get_card_title()
+	return String(Options.display(title)).replace("\n", " / ")
+
+
+func _relabel_characters() -> void:
+	var option: OptionButton = fields.character
+	for index in range(option.item_count):
+		option.set_item_text(index, _character_label(int(option.get_item_metadata(index))))
 
 
 func _exit_tree() -> void:
@@ -120,7 +189,7 @@ func reset_fixture() -> void:
 	# locks only) BEFORE the old arena goes, so a refusal keeps it playable.
 	var entry: Dictionary = GameProgress.check_run_entry(StringName(fixture.map), &"", true)
 	if not bool(entry.get("ok", false)):
-		status.text = "Refused: %s cannot start (%s). Choose another map." % [Options.map_label(fixture.map), entry.get("reason", "")]
+		_say("debug.status.map_cannot_start", [Options.map_label_id(fixture.map), entry.get("reason", "")])
 		settled = true
 		return
 	generation += 1
@@ -156,7 +225,7 @@ func reset_fixture() -> void:
 	arena.connect("debug_navigation_requested", _navigate)
 	add_child(arena)
 	if bool(arena.get("entry_refused")):
-		status.text = "Refused: the arena refused %s (%s)." % [Options.map_label(fixture.map), arena.get("entry_refusal")]
+		_say("debug.status.arena_refused", [Options.map_label_id(fixture.map), arena.get("entry_refusal")])
 		settled = true
 		return
 	# Player normally randomizes combat independently in _ready(). For a
@@ -180,8 +249,7 @@ func reset_fixture() -> void:
 			await get_tree().process_frame
 	if token != generation or not is_inside_tree():
 		return
-	status.text = "Fresh seeded fixture (%s, %s). Normal spawning and Godmode are OFF." \
-		% [Options.map_label(fixture.map), Options.mode_label(int(fixture.mode))]
+	_say("debug.status.fresh_fixture", [Options.map_label_id(fixture.map), Options.mode_label_id(int(fixture.mode))])
 	if float(fixture.start) > 0.0:
 		await jump_clock(float(fixture.start))
 		if token != generation or not is_inside_tree():
@@ -200,7 +268,7 @@ func apply_selection(selection: Dictionary) -> String:
 	merged.merge(selection, true)
 	var problem := Options.validate(merged)
 	if not problem.is_empty():
-		status.text = "Refused: " + problem
+		_say("debug.reply.refused", [problem])
 		return problem
 	fixture.map = StringName(merged.map)
 	fixture.mode = int(merged.mode)
@@ -232,6 +300,18 @@ func _select_value(key: String, value: Variant) -> void:
 			return
 
 
+func _say(key: String, args: Array = []) -> void:
+	# The arena's own status lines: remembered as key + raw args so a live
+	# language change re-renders them (keys/descriptors in args included).
+	_status_key = key
+	_status_args = args
+	status.text = Options.text(key, args)
+
+
+static func _flag(value: bool) -> String:
+	return Options.text("debug.common.true" if value else "debug.common.false")
+
+
 func run_command(command: StringName, value: Variant = null) -> String:
 	# The same path as a panel button; returns the status reply.
 	_command(command, value)
@@ -260,11 +340,13 @@ func _cancel_arena_fade() -> void:
 
 func _command(command: StringName, value: Variant = null) -> void:
 	if jumping or not is_instance_valid(arena):
-		status.text = "Busy: wait for the clock jump, or Reset."
+		_say("debug.status.busy")
 		return
 	var hooks: RefCounted = arena.get("debug_hooks")
 	if hooks == null:
 		return
+	# Hook replies arrive already translated; they are not re-rendered.
+	_status_key = ""
 	status.text = hooks.call("execute", command, value)
 	_refresh_upgrades()
 
@@ -279,23 +361,24 @@ func jump_clock(seconds: float) -> void:
 	# modal (level-up, reward, site offer), travel or the result. The unused
 	# rest stays in clock_left for Continue clock.
 	if jumping or not is_instance_valid(arena) or int(arena.get("flow_state")) != 0 or not is_finite(seconds):
-		status.text = "Clock jump requires active play (close the modal) and a finite duration."
+		_say("debug.status.clock_requires_play")
 		return
 	var remaining := clampf(seconds, 0.0, Options.MAX_START_CLOCK)
-	if not _clock_stop_reason().is_empty():
+	var held: Variant = _clock_stop_reason()
+	if held != null:
 		clock_left = remaining
-		status.text = "Clock held: %s is running. Defeat or Remove it (Bosses), then Continue clock." % _clock_stop_reason()
+		_say("debug.status.clock_held", [held])
 		return
 	jumping = true
 	var token := generation
 	var completed := 0.0
-	var stopped := ""
+	var stopped: Variant = null
 	get_tree().paused = true
 	while remaining > 0.00001:
 		var frame_start := Time.get_ticks_usec()
 		for step in range(MAX_STEPS_PER_FRAME):
 			stopped = _clock_stop_reason()
-			if not stopped.is_empty():
+			if stopped != null:
 				break
 			var delta := minf(CLOCK_STEP, remaining)
 			arena.advance_frame(delta)
@@ -303,38 +386,38 @@ func jump_clock(seconds: float) -> void:
 			completed += delta
 			if remaining <= 0.00001 or Time.get_ticks_usec() - frame_start > FRAME_BUDGET_USEC:
 				break
-		if not stopped.is_empty():
+		if stopped != null:
 			break
-		status.text = "Clock only: advanced %.1fs; physics is frozen." % completed
+		_say("debug.status.clock_only", [completed])
 		await get_tree().process_frame
 		if not is_inside_tree() or token != generation:
 			return
 	jumping = false
-	clock_left = maxf(0.0, remaining) if not stopped.is_empty() else 0.0
+	clock_left = maxf(0.0, remaining) if stopped != null else 0.0
 	# Deferred modal opening may still be queued. Its flow flag is already
 	# changed, so do not unpause the frame preceding that opening.
 	get_tree().paused = int(arena.get("flow_state")) != 0
-	if stopped.is_empty():
-		status.text = "Clock jump finished: +%.1fs (no physics simulation)." % completed
+	if stopped == null:
+		_say("debug.status.clock_finished", [completed])
 	else:
-		status.text = "Clock stopped after +%.1fs at %s (a mandatory event). Resolve it, then Continue clock (%.0fs left)." \
-			% [completed, stopped, clock_left]
+		_say("debug.status.clock_stopped", [completed, stopped, clock_left])
 
 
 func continue_clock() -> void:
 	if clock_left <= 0.0:
-		status.text = "Nothing to continue: no clock jump was stopped."
+		_say("debug.status.nothing_to_continue")
 		return
 	jump_clock(clock_left)
 
 
-func _clock_stop_reason() -> String:
+func _clock_stop_reason() -> Variant:
+	# null while the clock may run; otherwise a re-renderable descriptor.
 	var flow := int(arena.get("flow_state"))
 	if flow != 0:
-		return "a modal, travel or the result (flow %d)" % flow
+		return LocText.msg("debug.status.stop_modal", {"flow": flow})
 	if int(arena.get("bosses").get("phase")) != 0:
-		return "a boss warning or fight"
-	return ""
+		return LocText.msg("debug.status.stop_boss")
+	return null
 
 
 func jump_to_timed_event(death_march_only: bool) -> void:
@@ -342,7 +425,7 @@ func jump_to_timed_event(death_march_only: bool) -> void:
 		return
 	var target: Dictionary = arena.get("debug_hooks").call("next_timed_event", death_march_only)
 	if target.has("error"):
-		status.text = "Refused: " + String(target.error)
+		_say("debug.reply.refused", [String(target.error)])
 		return
 	# Step just past the entry's time: the real timeline starts it.
 	jump_clock(float(target.time) - float(arena.get("elapsed_time")) + 0.15)
@@ -362,8 +445,8 @@ func _process(_delta: float) -> void:
 			# Clear the product modal once on entry. Tools can still be
 			# reopened while paused to inspect, Reset or toggle protection.
 			panel.hide()
-	banner.text = "DEBUG RUN | %s %s | No damage: %s | No expiry: %s" % [Options.map_label(fixture.map),
-		Options.mode_label(int(fixture.mode)), str(hooks.get("no_new_damage")).to_upper(), str(hooks.get("no_fatal_expiry")).to_upper()]
+	banner.text = Options.text("debug.banner", [Options.map_label_id(fixture.map),
+		Options.mode_label_id(int(fixture.mode)), _flag(bool(hooks.get("no_new_damage"))), _flag(bool(hooks.get("no_fatal_expiry")))])
 	if Time.get_ticks_msec() >= _inspect_at:
 		_inspect_at = Time.get_ticks_msec() + 200
 		if panel.visible:
@@ -427,6 +510,9 @@ func _input(event: InputEvent) -> void:
 func _build_ui() -> void:
 	var canvas := CanvasLayer.new()
 	canvas.layer = 100
+	# Texts below are translated explicitly (see _relocalize); automatic
+	# translation would translate shown text a second time.
+	canvas.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	add_child(canvas)
 	var top := HBoxContainer.new()
 	top.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
@@ -442,7 +528,7 @@ func _build_ui() -> void:
 	banner.clip_text = true
 	top.add_child(banner)
 	var toggle := Button.new()
-	toggle.text = "Tools"
+	_bind_text(toggle, "debug.ui.tools")
 	toggle.focus_mode = Control.FOCUS_NONE
 	toggle.pressed.connect(_toggle_panel)
 	top.add_child(toggle)
@@ -465,9 +551,9 @@ func _build_ui() -> void:
 	var nav := HBoxContainer.new()
 	nav.name = "Nav"
 	column.add_child(nav)
-	_button(nav, "Reset fixture", _apply_fixture)
-	_button(nav, "Title", exit_fixture)
-	_button(nav, "Pause", _command.bind(&"pause", null))
+	_button(nav, "debug.ui.reset_fixture", _apply_fixture)
+	_button(nav, "debug.ui.title", exit_fixture)
+	_button(nav, "debug.ui.pause", _command.bind(&"pause", null))
 	status = Label.new()
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status.add_theme_font_size_override("font_size", 13)
@@ -480,14 +566,15 @@ func _build_ui() -> void:
 	var tabs := TabContainer.new()
 	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(tabs)
-	_build_fixture_tab(_tab(tabs, "Fixture"))
-	_build_combat_tab(_tab(tabs, "Combat"))
-	_build_boss_tab(_tab(tabs, "Bosses"))
-	_build_hero_tab(_tab(tabs, "Hero"))
-	_build_world_tab(_tab(tabs, "World"))
-	_build_necropolis_tab(_tab(tabs, "Necropolis"))
-	var details := _tab(tabs, "Inspect")
-	_label(details, "Live model snapshots (5 Hz): \"live\" first (enemies/cap, reservations, summons, spacing, timeline, Ultimate, abilities). No values here are editable.")
+	_tabs = tabs
+	_build_fixture_tab(_tab(tabs, "debug.tab.fixture"))
+	_build_combat_tab(_tab(tabs, "debug.tab.combat"))
+	_build_boss_tab(_tab(tabs, "debug.tab.bosses"))
+	_build_hero_tab(_tab(tabs, "debug.tab.hero"))
+	_build_world_tab(_tab(tabs, "debug.tab.world"))
+	_build_necropolis_tab(_tab(tabs, "debug.tab.necropolis"))
+	var details := _tab(tabs, "debug.tab.inspect")
+	_label(details, "debug.ui.inspect_help")
 	inspector = TextEdit.new()
 	inspector.editable = false
 	inspector.custom_minimum_size = Vector2(0, 850)
@@ -496,42 +583,28 @@ func _build_ui() -> void:
 
 
 func _build_fixture_tab(setup: VBoxContainer) -> void:
-	_label(setup, "Pick fields, then Reset fixture. A combination this map or mode cannot host is refused, and the status line says which map, mode or area to choose. Locked worlds and Ultimates work here (the run is tainted, nothing is saved). Seeds 0 = random. Every Reset starts with Godmode/spawning OFF.")
-	var map_labels: Array[String] = []
-	var map_ids: Array = []
-	for entry in Options.MAPS:
-		map_labels.append(String(entry.label))
-		map_ids.append(entry.id)
-	_choice(setup, "map", map_labels, map_ids)
+	_label(setup, "debug.ui.fixture_help")
+	var map_ids := _static_choice(setup, "map", Options.MAPS)
 	fields.map.select(maxi(0, map_ids.find(fixture.map)))
-	var mode_labels: Array[String] = []
-	var mode_ids: Array = []
-	for entry in Options.MODES:
-		mode_labels.append(String(entry.label))
-		mode_ids.append(entry.id)
-	_choice(setup, "mode", mode_labels, mode_ids)
-	var area_labels: Array[String] = []
-	var area_ids: Array = []
-	for entry in Options.AREAS:
-		area_labels.append(String(entry.label))
-		area_ids.append(entry.id)
-	_choice(setup, "area", area_labels, area_ids)
+	_static_choice(setup, "mode", Options.MODES)
+	_static_choice(setup, "area", Options.AREAS)
 	# Use the same data and stable IDs as CharacterSelect. A fourth character
 	# only needs its definition/catalog entry, not another hard-coded UI list.
 	var character_labels: Array[String] = []
 	var character_ids := CharacterCatalog.get_menu_order()
 	for id in character_ids:
-		character_labels.append(CharacterCatalog.get_definition(id).get_card_title().replace("\n", " / "))
+		character_labels.append(_character_label(id))
 	_choice(setup, "character", character_labels, character_ids)
 	fields.character.select(maxi(0, character_ids.find(int(fixture.character))))
 	fields.character.item_selected.connect(_on_character_selected)
-	_choice(setup, "ultimate", ["No Ultimate"], [&""])
+	_choice(setup, "ultimate", [Options.ultimate_label(&"")], [&""])
 	_refresh_ultimate_choices()
 	for key in ["upgrade", "loot", "spawn", "boss", "oasis", "area_seed"]:
-		_number(setup, key, key + " seed", 0, 2147483647, fixture[key])
-	_number(setup, "start", "Start clock (s; stops at mandatory events)", 0, Options.MAX_START_CLOCK, 0)
-	_number(setup, "level", "Start level (real level-up choices)", 1, Options.MAX_START_LEVEL, 1)
-	_label(setup, "Time controls: slow motion changes simulation speed. Clock jumps freeze physics and advance only live clocks (up to 20 s per frame). They STOP at mandatory events: a boss warning/fight, a level-up or other modal, travel or the result. Resolve it, then Continue clock.")
+		# The seed's field id is a technical name; only the wording translates.
+		_number(setup, key, "debug.ui.seed", 0, 2147483647, fixture[key], 1.0, [key])
+	_number(setup, "start", "debug.ui.start_clock", 0, Options.MAX_START_CLOCK, 0)
+	_number(setup, "level", "debug.ui.start_level", 1, Options.MAX_START_LEVEL, 1)
+	_label(setup, "debug.ui.time_help")
 	var speed := HSlider.new()
 	speed.min_value = 0.1
 	speed.max_value = 1.0
@@ -539,157 +612,174 @@ func _build_fixture_tab(setup: VBoxContainer) -> void:
 	speed.value = 1.0
 	speed.value_changed.connect(_set_speed)
 	setup.add_child(speed)
-	_button(setup, "Clock +10 s", jump_clock.bind(10.0))
-	_button(setup, "Clock +60 s", jump_clock.bind(60.0))
-	_button(setup, "Clock +300 s", jump_clock.bind(300.0))
-	_button(setup, "Continue clock (after a stop)", continue_clock)
+	for seconds in [10, 60, 300]:
+		_button(setup, "debug.ui.clock_plus", jump_clock.bind(float(seconds)), [seconds])
+	_button(setup, "debug.ui.continue_clock", continue_clock)
 
 
 func _build_combat_tab(combat: VBoxContainer) -> void:
-	_check(combat, "no_damage", "Godmode: no new damage", &"no_damage")
-	_check(combat, "no_expiry", "Godmode: no fatal infection", &"no_expiry")
-	_check(combat, "spawns", "Normal enemy spawning", &"spawns")
-	_number(combat, "spawn_rate", "Spawn rate x (0.25-3)", 0.25, 3.0, 1.0, 0.25)
-	_button(combat, "Set spawn rate", _number_command.bind(&"spawn_rate", "spawn_rate"))
-	_number(combat, "enemy_cap", "Live enemy limit (1-240)", 1, 240, 240)
-	_button(combat, "Set enemy limit", _number_command.bind(&"enemy_cap", "enemy_cap"))
-	_number(combat, "count", "Enemy count (1-12)", 1, 12, 1)
+	_check(combat, "no_damage", "debug.ui.godmode_no_damage", &"no_damage")
+	_check(combat, "no_expiry", "debug.ui.godmode_no_expiry", &"no_expiry")
+	_check(combat, "spawns", "debug.ui.normal_spawning", &"spawns")
+	_number(combat, "spawn_rate", "debug.ui.spawn_rate", 0.25, 3.0, 1.0, 0.25)
+	_button(combat, "debug.ui.set_spawn_rate", _number_command.bind(&"spawn_rate", "spawn_rate"))
+	_number(combat, "enemy_cap", "debug.ui.enemy_cap", 1, 240, 240)
+	_button(combat, "debug.ui.set_enemy_cap", _number_command.bind(&"enemy_cap", "enemy_cap"))
+	_number(combat, "count", "debug.ui.enemy_count", 1, 12, 1)
 	# Populate only after the actual arena exists, so menu and command can
 	# consult the SAME configured BossDefinition, including legacy assets.
-	_choice(combat, "enemy", ["Loading enemy definitions..."], [""])
-	_button(combat, "Spawn off-screen", _spawn_offscreen)
-	_button(combat, "Spawn at next floor click", _arm_spawn)
-	_label(combat, "Necromancer / Demi-mutated Reaper arrive through the Necropolis controllers (raises, room, caps); on the Desert only their body exists. Specialists (carrion_vulture.tres, burrowing_scorpion.tres): Inspect > specialists.")
-	_button(combat, "Specialists: attack at next legal moment", _command.bind(&"specialist_attack", null))
-	_button(combat, "Clear ordinary enemies (no kills; refused during boss/scripted waves)", _command.bind(&"clear_enemies", null))
-	_number(combat, "stage", "Boss stage", 1, 100, 1)
-	_button(combat, "Start boss event", _number_command.bind(&"boss", "stage"))
-	_button(combat, "Relocate boss", _command.bind(&"relocate_boss", null))
-	_button(combat, "Defeat boss", _command.bind(&"defeat_boss", null))
-	_number(combat, "xp", "Grant XP", 1, 100000, 20)
-	_button(combat, "Grant XP (normal offers)", _number_command.bind(&"xp", "xp"))
-	_button(combat, "Gain next level", _command.bind(&"level", null))
-	_choice(combat, "upgrade_id", ["Ready after reset"], [""])
-	_button(combat, "Apply selected upgrade rank", _upgrade)
+	_choice(combat, "enemy", [Options.text("debug.ui.loading_enemies")], [""])
+	_button(combat, "debug.ui.spawn_offscreen", _spawn_offscreen)
+	_button(combat, "debug.ui.spawn_at_click", _arm_spawn)
+	_label(combat, "debug.ui.controlled_enemies_help")
+	_button(combat, "debug.ui.specialist_attack", _command.bind(&"specialist_attack", null))
+	_button(combat, "debug.ui.clear_enemies_guarded", _command.bind(&"clear_enemies", null))
+	_number(combat, "stage", "debug.ui.boss_stage", 1, 100, 1)
+	_button(combat, "debug.ui.start_boss_event", _number_command.bind(&"boss", "stage"))
+	_button(combat, "debug.ui.relocate_boss", _command.bind(&"relocate_boss", null))
+	_button(combat, "debug.ui.defeat_boss", _command.bind(&"defeat_boss", null))
+	_number(combat, "xp", "debug.ui.grant_xp", 1, 100000, 20)
+	_button(combat, "debug.ui.grant_xp_button", _number_command.bind(&"xp", "xp"))
+	_button(combat, "debug.ui.gain_level", _command.bind(&"level", null))
+	_choice(combat, "upgrade_id", [Options.text("debug.ui.ready_after_reset")], [""])
+	_button(combat, "debug.ui.apply_upgrade", _upgrade)
 
 
 func _build_boss_tab(box: VBoxContainer) -> void:
-	_label(box, "Real bosses of their own world (and modes). Another map's boss is refused; the status line names the map and mode to choose before Reset.")
-	var labels: Array[String] = []
-	var ids: Array = []
-	for entry in Options.BOSSES:
-		labels.append(String(entry.label))
-		ids.append(entry.id)
-	_choice(box, "boss_id", labels, ids)
-	_button(box, "Start selected boss", _boss_select)
-	_button(box, "Boss to 45% (phase 2 / enrage on its next step)", _command.bind(&"boss_health", 0.45))
-	_button(box, "Boss to 10%", _command.bind(&"boss_health", 0.1))
-	_button(box, "Relocate boss", _command.bind(&"relocate_boss", null))
-	_button(box, "Defeat boss (real kill, real reward)", _command.bind(&"defeat_boss", null))
-	_button(box, "Remove boss (lost, no reward)", _command.bind(&"boss_remove", null))
-	_button(box, "Clear ordinary enemies", _command.bind(&"clear_enemies", null))
+	_label(box, "debug.ui.boss_help")
+	_static_choice(box, "boss_id", Options.BOSSES)
+	_button(box, "debug.ui.start_selected_boss", _boss_select)
+	_button(box, "debug.ui.boss_to_45", _command.bind(&"boss_health", 0.45))
+	_button(box, "debug.ui.boss_to_10", _command.bind(&"boss_health", 0.1))
+	_button(box, "debug.ui.relocate_boss", _command.bind(&"relocate_boss", null))
+	_button(box, "debug.ui.defeat_boss_real", _command.bind(&"defeat_boss", null))
+	_button(box, "debug.ui.remove_boss", _command.bind(&"boss_remove", null))
+	_button(box, "debug.ui.clear_enemies", _command.bind(&"clear_enemies", null))
 
 
 func _build_hero_tab(box: VBoxContainer) -> void:
-	_label(box, "Equip the Ultimate per character in Fixture, then Reset. These buttons use the run's real Ultimate controller; the live line shows its charge.")
-	_button(box, "Charge Ultimate (fill to ready)", _command.bind(&"ultimate_charge", null))
-	_button(box, "Trigger Ultimate (real activation gate)", _command.bind(&"ultimate_trigger", null))
-	_button(box, "Reset Ultimate (end effect, empty charge)", _command.bind(&"ultimate_reset", null))
-	_button(box, "Refresh abilities (dash and attack cooldowns)", _command.bind(&"skills_refresh", null))
-	_number(box, "level_to", "Raise to level (real choices)", 1, Options.MAX_START_LEVEL, 5)
-	_button(box, "Raise level", _number_command.bind(&"level_to", "level_to"))
-	_label(box, "Upgrades and ranks: Combat > Apply selected upgrade rank. Inspect > live > skills lists ability state.")
+	_label(box, "debug.ui.hero_help")
+	_button(box, "debug.ui.ultimate_charge", _command.bind(&"ultimate_charge", null))
+	_button(box, "debug.ui.ultimate_trigger", _command.bind(&"ultimate_trigger", null))
+	_button(box, "debug.ui.ultimate_reset", _command.bind(&"ultimate_reset", null))
+	_button(box, "debug.ui.skills_refresh", _command.bind(&"skills_refresh", null))
+	_number(box, "level_to", "debug.ui.raise_to_level", 1, Options.MAX_START_LEVEL, 5)
+	_button(box, "debug.ui.raise_level", _number_command.bind(&"level_to", "level_to"))
+	_label(box, "debug.ui.upgrades_help")
 
 
 func _build_world_tab(world: VBoxContainer) -> void:
-	_label(world, "Desert Dunes content. Dune Sight reveals real discoveries. Probes remain visual-only developer samples.")
-	_number(world, "insight", "Insight stage (0-3)", 0, 3, 0)
-	_button(world, "Set Insight stage", _number_command.bind(&"insight", "insight"))
-	_button(world, "Show / relocate Insight visibility probes", _command.bind(&"insight_probes", null))
-	_button(world, "Visit memory cache (Insight 2)", _command.bind(&"insight_visit", &"memory_cache"))
-	_button(world, "Visit echo shrine (Insight 3)", _command.bind(&"insight_visit", &"echo_shrine"))
+	_label(world, "debug.ui.world_help")
+	_number(world, "insight", "debug.ui.insight_stage", 0, 3, 0)
+	_button(world, "debug.ui.set_insight_stage", _number_command.bind(&"insight", "insight"))
+	_button(world, "debug.ui.insight_probes", _command.bind(&"insight_probes", null))
+	_button(world, "debug.ui.visit_memory_cache", _command.bind(&"insight_visit", &"memory_cache"))
+	_button(world, "debug.ui.visit_echo_shrine", _command.bind(&"insight_visit", &"echo_shrine"))
 	# The optional Thirsting Saint, through production paths only
 	# (real site, real Summon/Leave modal, real BossDirector event and kill).
-	_label(world, "Thirsting Saint (optional Insight boss, surface, Insight 3):")
-	_button(world, "Visit mirrored oasis (opens the real Summon/Leave)", _command.bind(&"insight_visit", &"thirsting_saint"))
-	_button(world, "Summon Saint (visit + real Summon click)", _command.bind(&"saint_summon", null))
-	_button(world, "Saint: next legal attack = Mirror Lunge", _command.bind(&"saint_attack", &"saint_lunge"))
-	_button(world, "Saint: next legal attack = Weeping Pools", _command.bind(&"saint_attack", &"saint_pools"))
-	_button(world, "Defeat current boss (real kill, real reward)", _command.bind(&"defeat_boss", null))
-	_button(world, "Lose Saint without a kill (no-reward test)", _command.bind(&"saint_despawn", null))
-	_button(world, "Reset encounter (fresh seeded fixture run)", _apply_fixture)
+	_label(world, "debug.ui.saint_heading")
+	_button(world, "debug.ui.visit_mirrored_oasis", _command.bind(&"insight_visit", &"thirsting_saint"))
+	_button(world, "debug.ui.summon_saint", _command.bind(&"saint_summon", null))
+	_button(world, "debug.ui.saint_lunge", _command.bind(&"saint_attack", &"saint_lunge"))
+	_button(world, "debug.ui.saint_pools", _command.bind(&"saint_attack", &"saint_pools"))
+	_button(world, "debug.ui.defeat_current_boss", _command.bind(&"defeat_boss", null))
+	_button(world, "debug.ui.saint_despawn", _command.bind(&"saint_despawn", null))
+	_button(world, "debug.ui.reset_encounter", _apply_fixture)
 	# The Abandoned Caravan (internal id forgotten_shelter; surface, no Insight
 	# needed), production paths only: the route itself is played for real.
-	_label(world, "Abandoned Caravan (surface, once per run; identity decides the route):")
-	_button(world, "Reveal caravan now (real placement and blockers)", _command.bind(&"shelter_reveal", null))
-	_button(world, "Visit caravan (opens the real card)", _command.bind(&"shelter_visit", null))
-	_label(world, "Runner ring (Desert Endless; needs Normal enemy spawning ON):")
-	_button(world, "Start Runner ring now (skips the roll only)", _command.bind(&"ring_start", null))
-	_label(world, "Timed Survival (Survive 5/15 Min): steps the real clock to the next pending timeline entry.")
-	_button(world, "Clock to next timed event", jump_to_timed_event.bind(false))
-	_number(world, "cures", "Carried cures", 0, 1, 0)
-	_button(world, "Set carried cures", _number_command.bind(&"cures", "cures"))
+	_label(world, "debug.ui.caravan_heading")
+	_button(world, "debug.ui.caravan_reveal", _command.bind(&"shelter_reveal", null))
+	_button(world, "debug.ui.caravan_visit", _command.bind(&"shelter_visit", null))
+	_label(world, "debug.ui.ring_heading")
+	_button(world, "debug.ui.ring_start", _command.bind(&"ring_start", null))
+	_label(world, "debug.ui.timed_heading")
+	_button(world, "debug.ui.next_timed_event", jump_to_timed_event.bind(false))
+	_number(world, "cures", "debug.ui.carried_cures", 0, 1, 0)
+	_button(world, "debug.ui.set_carried_cures", _number_command.bind(&"cures", "cures"))
 	for source in [&"normal", &"boss", &"rescue"]:
-		_button(world, "Drop " + String(source) + " cure", _command.bind(&"drop", source))
-	_button(world, "Simulate infection hit", _command.bind(&"infect", null))
-	_button(world, "Clear infection (real cure)", _command.bind(&"heal", null))
-	_button(world, "Clear current hit immunity", _command.bind(&"immunity", null))
-	_number(world, "episode", "Completed infection episodes", 0, 10000, 0)
-	_button(world, "Set episode counter", _number_command.bind(&"episode", "episode"))
-	_number(world, "remaining", "Infection seconds remaining", 0.05, 30, 5, 0.05)
-	_button(world, "Set infection countdown", _number_command.bind(&"remaining", "remaining"))
-	_button(world, "Spawn oasis", _command.bind(&"oasis", null))
-	_button(world, "Visit oasis / open real rewards", _command.bind(&"oasis_reward", null))
+		_button(world, "debug.ui.drop_cure_" + String(source), _command.bind(&"drop", source))
+	_button(world, "debug.ui.infect", _command.bind(&"infect", null))
+	_button(world, "debug.ui.heal", _command.bind(&"heal", null))
+	_button(world, "debug.ui.clear_immunity", _command.bind(&"immunity", null))
+	_number(world, "episode", "debug.ui.episodes", 0, 10000, 0)
+	_button(world, "debug.ui.set_episodes", _number_command.bind(&"episode", "episode"))
+	_number(world, "remaining", "debug.ui.infection_remaining", 0.05, 30, 5, 0.05)
+	_button(world, "debug.ui.set_infection_remaining", _number_command.bind(&"remaining", "remaining"))
+	_button(world, "debug.ui.spawn_oasis", _command.bind(&"oasis", null))
+	_button(world, "debug.ui.visit_oasis", _command.bind(&"oasis_reward", null))
 	# The oasis pool's six blessings (shared slot rules; see debug_hooks).
-	var blessing_buttons := ["Flowing Sands blessing", "Sun's Fury blessing", "Desert Hunter blessing",
-		"Steady Pulse blessing", "Oasis Ward blessing", "Buried Talisman blessing"]
+	var blessing_buttons := ["debug.ui.blessing_flowing_sands", "debug.ui.blessing_suns_fury",
+		"debug.ui.blessing_desert_hunter", "debug.ui.blessing_steady_pulse", "debug.ui.blessing_oasis_ward",
+		"debug.ui.blessing_buried_talisman"]
 	for index in range(blessing_buttons.size()):
 		_button(world, blessing_buttons[index], _command.bind(&"blessing", index))
-	_button(world, "Defeat current challenge wave", _command.bind(&"challenge_wave", null))
-	for entry in [["Discover quicksand", &"discover"], ["Open portal", &"open"], ["Travel now (skip cooldown)", &"travel"], ["Fail next area load", &"fail_load"]]:
+	_button(world, "debug.ui.challenge_wave", _command.bind(&"challenge_wave", null))
+	for entry in [["debug.ui.discover_quicksand", &"discover"], ["debug.ui.open_portal", &"open"],
+			["debug.ui.travel_now", &"travel"], ["debug.ui.fail_load", &"fail_load"]]:
 		_button(world, entry[0], _command.bind(entry[1], null))
 
 
 func _build_necropolis_tab(box: VBoxContainer) -> void:
-	_label(box, "Necropolis (sites, tombs and horde: Endless only). Shortcuts skip time gates only (rolls, the 45 s spacing gap, boss relief/look-ahead). ONE site owns the spacing at a time: use it or let it expire before revealing another.")
+	_label(box, "debug.ui.necropolis_help")
 	for entry in Options.SITES:
 		var site_id: StringName = entry.id
-		_button(box, "%s: reveal on the west loop" % entry.label, _command.bind(&"site_reveal", {"site": site_id, "side": -1}))
-		_button(box, "%s: reveal on the east loop" % entry.label, _command.bind(&"site_reveal", {"site": site_id, "side": 1}))
-		_button(box, "%s: use it (walks there)" % entry.label, _command.bind(&"site_use", site_id))
-	_button(box, "Catacombs: finish the trial (real clear and return)", _command.bind(&"catacombs_finish", null))
-	_label(box, "Procession horde (starts its real warning now):")
-	_button(box, "Horde from above", _command.bind(&"horde", -1))
-	_button(box, "Horde from below", _command.bind(&"horde", 1))
-	_label(box, "Forgotten King quest (Insight raised to 1 if needed):")
-	_button(box, "Reveal royal tomb: west loop", _command.bind(&"king_reveal", 0))
-	_button(box, "Reveal royal tomb: east loop", _command.bind(&"king_reveal", 1))
-	_button(box, "Reveal royal tomb: central yard", _command.bind(&"king_reveal", 2))
-	_button(box, "Reveal next royal site (tomb or King's seal)", _command.bind(&"king_reveal", -1))
-	_button(box, "Use revealed tomb / awaken at the seal", _command.bind(&"king_use", null))
-	_button(box, "Quick King fight (all tombs, seal, awaken)", _command.bind(&"king_fight", null))
-	_label(box, "Death March (Necropolis Survive 5/15 Min timelines):")
-	_button(box, "Clock to next Death March", jump_to_timed_event.bind(true))
+		_button(box, "debug.ui.site_reveal_west", _command.bind(&"site_reveal", {"site": site_id, "side": -1}), [entry.label])
+		_button(box, "debug.ui.site_reveal_east", _command.bind(&"site_reveal", {"site": site_id, "side": 1}), [entry.label])
+		_button(box, "debug.ui.site_use", _command.bind(&"site_use", site_id), [entry.label])
+	_button(box, "debug.ui.catacombs_finish", _command.bind(&"catacombs_finish", null))
+	_label(box, "debug.ui.horde_heading")
+	_button(box, "debug.ui.horde_above", _command.bind(&"horde", -1))
+	_button(box, "debug.ui.horde_below", _command.bind(&"horde", 1))
+	_label(box, "debug.ui.king_heading")
+	_button(box, "debug.ui.king_tomb_west", _command.bind(&"king_reveal", 0))
+	_button(box, "debug.ui.king_tomb_east", _command.bind(&"king_reveal", 1))
+	_button(box, "debug.ui.king_tomb_central", _command.bind(&"king_reveal", 2))
+	_button(box, "debug.ui.king_next_site", _command.bind(&"king_reveal", -1))
+	_button(box, "debug.ui.king_use", _command.bind(&"king_use", null))
+	_button(box, "debug.ui.king_fight", _command.bind(&"king_fight", null))
+	_label(box, "debug.ui.death_march_heading")
+	_button(box, "debug.ui.next_death_march", jump_to_timed_event.bind(true))
 
 
-func _tab(tabs: TabContainer, title: String) -> VBoxContainer:
+func _bind_text(control: Control, key: String, args: Array = []) -> void:
+	# Shows a debug.* text now and re-applies it on a language change.
+	control.set("text", Options.text(key, args))
+	_texts.append([control, key, args])
+
+
+func _tab(tabs: TabContainer, key: String) -> VBoxContainer:
+	# The node name stays a stable technical id; the tab shows the text.
 	var scroll := ScrollContainer.new()
-	scroll.name = title
+	scroll.name = key.get_extension().capitalize()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	tabs.add_child(scroll)
+	tabs.set_tab_title(tabs.get_tab_count() - 1, Options.text(key))
+	_tab_keys.append(key)
 	var box := VBoxContainer.new()
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(box)
 	return box
 
 
-func _button(box: Container, title: String, action: Callable) -> void:
+func _static_choice(box: Container, key: String, table: Array[Dictionary]) -> Array:
+	# A list built from an Options table: label keys shown, ids as metadata.
+	var labels: Array[String] = []
+	var ids: Array = []
+	for entry in table:
+		labels.append(String(Options.display(entry.label)))
+		ids.append(entry.id)
+	_choice(box, key, labels, ids)
+	_static_choices[key] = table
+	return ids
+
+
+func _button(box: Container, key: String, action: Callable, args: Array = []) -> void:
 	# Column buttons wrap long labels to the panel width. In a row (the nav
 	# HBox) a wrapping button reports no natural width and the row squeezes it
 	# into a thin, tall strip, so row buttons keep one line, share the row
 	# evenly from their natural minimum and stay at a fixed readable height.
 	var button := Button.new()
-	button.text = title
+	_bind_text(button, key, args)
 	button.focus_mode = Control.FOCUS_NONE
 	if box is HBoxContainer:
 		button.autowrap_mode = TextServer.AUTOWRAP_OFF
@@ -702,16 +792,17 @@ func _button(box: Container, title: String, action: Callable) -> void:
 	box.add_child(button)
 
 
-func _label(box: Container, text: String) -> void:
+func _label(box: Container, key: String, args: Array = []) -> void:
 	var label := Label.new()
-	label.text = text
+	_bind_text(label, key, args)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.add_theme_font_size_override("font_size", 13)
 	box.add_child(label)
 
 
-func _number(box: Container, key: String, title: String, minimum: float, maximum: float, initial: float, step: float = 1.0) -> void:
-	_label(box, title)
+func _number(box: Container, key: String, title: String, minimum: float, maximum: float, initial: float, step: float = 1.0,
+		title_args: Array = []) -> void:
+	_label(box, title, title_args)
 	var spin := SpinBox.new()
 	spin.min_value = minimum
 	spin.max_value = maximum
@@ -733,7 +824,7 @@ func _choice(box: Container, key: String, labels: Array, values: Array) -> void:
 
 func _check(box: Container, key: String, title: String, command: StringName) -> void:
 	var check := CheckButton.new()
-	check.text = title
+	_bind_text(check, title)
 	check.focus_mode = Control.FOCUS_NONE
 	check.toggled.connect(_toggle_command.bind(command))
 	fields[key] = check
@@ -799,12 +890,12 @@ func _spawn_offscreen() -> void:
 
 func _arm_spawn() -> void:
 	if String(_selected("enemy")).is_empty():
-		status.text = "No ordinary enemy definition is available."
+		_say("debug.status.no_enemy_definition")
 		return
 	arm_cursor = true
 	panel.hide()
 	get_viewport().gui_release_focus()
-	status.text = "Click the floor to place enemies. Tools reopens the panel."
+	_say("debug.status.click_floor")
 
 
 func _refresh_enemies() -> void:
@@ -833,7 +924,7 @@ func _refresh_enemies() -> void:
 			option.select(option.item_count - 1)
 	option.disabled = option.item_count == 0
 	if option.disabled:
-		option.add_item("No ordinary enemies available")
+		option.add_item(Options.text("debug.ui.no_enemies"))
 		option.set_item_metadata(0, "")
 
 
@@ -848,5 +939,7 @@ func _refresh_upgrades() -> void:
 	option.clear()
 	var upgrades: RefCounted = arena.get("player").get("upgrades")
 	for definition in upgrades.get("pool"):
-		option.add_item("%s [%s]" % [definition.display_name, upgrades.call("check_rank_up", definition.id)])
+		# display_name is a neutral key: resolved here, at display time.
+		option.add_item("%s [%s]" % [Options.display(definition.display_name),
+			Options.display(upgrades.call("check_rank_up", definition.id))])
 		option.set_item_metadata(option.item_count - 1, definition.id)

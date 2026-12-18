@@ -295,21 +295,21 @@ func get_phase_text() -> String:
 	var kind := int(active_pattern.kind) if active_pattern != null else -1
 	match state:
 		BossState.EMERGE:
-			return LocText.mark("THE KING RISES FROM HIS TOMB")
+			return LocText.mark("king.king_rises_from_his_tomb")
 		BossState.WINDUP, BossState.ATTACK:
 			match kind:
 				BossAttackPattern.Kind.JUDGEMENT:
-					return LocText.mark("ROYAL JUDGEMENT - stand in the bright wedge")
+					return LocText.mark("king.royal_judgement_stand_in_bright")
 				BossAttackPattern.Kind.SEALS:
-					return LocText.mark("GOLDEN SEALS - leave through the open path")
-			return LocText.mark("ATTACKING")
+					return LocText.mark("king.golden_seals_leave_through_open")
+			return LocText.mark("world.attacking")
 		BossState.RECOVERY:
-			return LocText.mark("THE KING FALTERS - strike now")
+			return LocText.mark("king.king_falters_strike_now")
 		BossState.BURROW, BossState.HIDDEN:
-			return LocText.mark("THE KING FADES INTO SHADOW")
+			return LocText.mark("king.king_fades_into_shadow")
 		BossState.APPROACH:
 			if enraged and fight_time - enraged_at < ENRAGE_HINT_SECONDS:
-				return LocText.mark("THE KING'S WRATH - wider judgement, more seals")
+				return LocText.mark("king.kings_wrath_wider_judgement_more")
 	return ""
 
 

@@ -3,11 +3,11 @@
 [resource]
 script = ExtResource("1")
 id = &"trace_3"
-display_name = "Lost Tracks"
+display_name = "insight.lost_tracks"
 required_rank = 1
 allowed_areas = PackedStringArray("surface")
 visual_kind = "traces"
 reward_kind = "quest"
 global_claim = true
-human_text = "Here the caravan stopped. Drag marks, a broken wheel, and one set of prints walking on alone toward something they remembered."
-mutated_text = "They left their dead in the sand. One of them kept walking, and the trail of that hunger points you onward."
+human_text = "insight.here_caravan_stopped_drag_marks"
+mutated_text = "insight.they_left_their_dead_in"

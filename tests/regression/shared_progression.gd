@@ -289,6 +289,66 @@ func _wallet_facts(profile: ProfileData) -> Array:
 	return facts
 
 
+# ---------------------------------------------------- message key helpers --
+# Stored text is a stable neutral KEY; localization/en.po msgstr is the
+# authoritative English. Every check keeps its own independent English literal.
+
+func _en(text: Variant, context: String = "") -> String:
+	# English source of a genuine key; "" for anything else, so a legacy
+	# English literal (an in-memory alias) never passes as a stored key.
+	var key := String(text)
+	return LocText.source(key, context) if LocText.is_key(key, context) else ""
+
+
+func _po_entries(language: String) -> Dictionary:
+	# One shipped PO file as written on disk: "context\u0004key" -> msgstr
+	# (header skipped). Parsed from the file, so the in-memory legacy English
+	# aliases never count as catalog entries.
+	var result := {}
+	var entry := {}
+	var field := ""
+	var lines := FileAccess.get_file_as_string("res://localization/%s.po" % language).split("\n")
+	lines.append("")
+	for raw_line: String in lines:
+		var line := raw_line.strip_edges()
+		if line.begins_with("#"):
+			continue
+		if line.is_empty() or ((line.begins_with("msgctxt ") or line.begins_with("msgid ")) and entry.has("msgstr")):
+			if entry.has("msgstr") and not String(entry.get("msgid", "")).is_empty():
+				result[String(entry.get("msgctxt", "")) + "\u0004" + String(entry["msgid"])] = String(entry["msgstr"])
+			entry = {}
+			field = ""
+			if line.is_empty():
+				continue
+		for field_name: String in ["msgctxt", "msgid", "msgstr"]:
+			if line.begins_with(field_name + " "):
+				field = field_name
+				entry[field] = ""
+				line = line.substr(field_name.length() + 1).strip_edges()
+				break
+		if not field.is_empty() and line.length() >= 2 and line.begins_with("\"") and line.ends_with("\""):
+			entry[field] = String(entry[field]) + line.substr(1, line.length() - 2).c_unescape()
+	return result
+
+
+func _po_catalogs() -> Dictionary:
+	# en / de / pl entries as written on disk.
+	var catalogs := {}
+	for language: String in ["en", "de", "pl"]:
+		catalogs[language] = _po_entries(language)
+	return catalogs
+
+
+func _po_key(catalogs: Dictionary, language: String, key: String, context: String = "") -> bool:
+	# true when `key` is a genuine neutral key of en.po (in `context`) and
+	# `language` carries it with a non-empty msgstr keeping its placeholders.
+	var slot := context + "\u0004" + key
+	var english := String((catalogs.get("en", {}) as Dictionary).get(slot, ""))
+	var text := String((catalogs.get(language, {}) as Dictionary).get(slot, ""))
+	return LocText.is_key(key, context) and not english.is_empty() and english != key and not text.is_empty() \
+		and LocText.placeholders(text) == LocText.placeholders(english)
+
+
 # ---------------------------------------------------------------- catalog --
 
 func _test_catalog() -> void:
@@ -334,21 +394,23 @@ func _test_catalog() -> void:
 		and SharedCatalog.planned_cost() == 0, "53 + the 8 Thunder Totem points are purchasable (61); nothing is planned")
 	for character_id: StringName in [GUN, REAPER, SCATTER]:
 		check(TreeCatalog.tree_cost(character_id) == 32, "%s: the 2a tree still costs 32" % character_id)
-	check(SharedCatalog.effect_text(SharedCatalog.node(INSIGHT), 3) == "Insight 3: also see veiled encounters"
-		and SharedCatalog.effect_text(SharedCatalog.node(INSIGHT), 9) == "Insight 3: also see veiled encounters",
+	# effect_text() returns the line's neutral key; its English comes from en.po.
+	check(SharedCatalog.effect_text(SharedCatalog.node(INSIGHT), 3) == "shared.insight_3_also_see_veiled"
+		and _en(SharedCatalog.effect_text(SharedCatalog.node(INSIGHT), 3)) == "Insight 3: also see veiled encounters"
+		and SharedCatalog.effect_text(SharedCatalog.node(INSIGHT), 9) == "shared.insight_3_also_see_veiled",
 		"effect text clamps to the maximum rank")
 	check(SharedCatalog.value_at(SharedCatalog.node(CAPACITY), 0) == 1 and SharedCatalog.value_at(SharedCatalog.node(CAPACITY), 2) == 3,
 		"base pouch 1, rank 2 carries 3")
 	check(SharedCatalog.node(&"gunslinger.weapon_damage").is_empty() and SharedCatalog.node(&"").is_empty(),
 		"a character node or an empty id is not a shared node")
-	var catalogs := {}
-	for language: String in ["en", "de", "pl"]:
-		catalogs[language] = FileAccess.get_file_as_string("res://localization/%s.po" % language)
+	# Every source message is a neutral key of en.po that DE / PL carry in the
+	# same context with the English placeholders (labels show the English).
+	var catalogs := _po_catalogs()
 	for message in SharedCatalog.source_messages():
 		var present := true
 		for language: String in catalogs:
-			present = present and String(catalogs[language]).contains("msgid \"%s\"" % message.c_escape())
-		check(present, "EN/DE/PL have \"%s\"" % message.left(40))
+			present = present and _po_key(catalogs, language, message)
+		check(present, "EN/DE/PL have \"%s\"" % LocText.source(message).left(40))
 
 
 # --------------------------------------------------------------- purchase --

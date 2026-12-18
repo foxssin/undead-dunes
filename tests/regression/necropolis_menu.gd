@@ -213,7 +213,10 @@ func _test_play() -> void:
 	check((select.get("world_summary") as Label).text == "World: Necropolis" and not (select.get("world_label") as Label).visible,
 		"the summary names it; no refusal")
 	var loading: Node = load(RUN_LOADING_SCRIPT).new()
-	check(String(loading.call("loading_message")) == "Preparing the necropolis...", "the loading line names the Necropolis")
+	# The loading line is the map's stable key (translated by the loading Label).
+	var loading_key := String(loading.call("loading_message"))
+	check(loading_key == "pursuer.preparing_necropolis" and LocText.is_key(loading_key)
+		and LocText.source(loading_key) == "Preparing the necropolis...", "the loading line names the Necropolis")
 	loading.free()
 	select.call("_play")
 	await frames(14)
@@ -229,9 +232,19 @@ func _test_play() -> void:
 
 # ------------------------------------------------------------------- mode --
 
-func instructions_of(select: Node) -> String:
+func instructions_key(select: Node) -> String:
+	# The goal sentence is stored as a stable message key.
 	var label := select.get_node_or_null("MarginContainer/VBoxContainer/Instructions") as Label
 	return label.text if label != null else ""
+
+
+func instructions_of(select: Node) -> String:
+	# What the player reads: the key through the Label's own auto translation
+	# (the suite runs these steps in English).
+	var label := select.get_node_or_null("MarginContainer/VBoxContainer/Instructions") as Label
+	if label == null or not label.can_auto_translate():
+		return ""
+	return label.tr(label.text)
 
 
 func _test_mode() -> void:
@@ -251,7 +264,9 @@ func _test_mode() -> void:
 	var select: Node = current_scene
 	check(on(SELECT_SCENE) and session.selected_map_id == &"necropolis" and int(session.selected_mode) == 2
 		and not (select.get("world_label") as Label).visible, "CharacterSelect with the confirmed Necropolis, no refusal")
-	check(instructions_of(select) == REGULAR_FINALE_GOAL, "the goal names the regular finale, never the Pursuer")
+	check(instructions_key(select) == "gravekeeper.choose_weapon_survive_fifteen_minutes"
+		and LocText.source(instructions_key(select)) == REGULAR_FINALE_GOAL
+		and instructions_of(select) == REGULAR_FINALE_GOAL, "the goal names the regular finale, never the Pursuer")
 	select.call("_play")
 	await frames(14)
 	var arena: Node = current_scene
@@ -266,6 +281,8 @@ func _test_mode() -> void:
 	await frames(8)
 	session.selected_map_id = &"desert_dunes"
 	var desert_select: Node = await open(SELECT_SCENE)
-	check(instructions_of(desert_select) == PURSUER_FINALE_GOAL, "the Desert's Survive 15 Min goal still names the Pursuer")
+	check(instructions_key(desert_select) == "pursuer.choose_weapon_survive_fifteen_minutes"
+		and LocText.source(instructions_key(desert_select)) == PURSUER_FINALE_GOAL
+		and instructions_of(desert_select) == PURSUER_FINALE_GOAL, "the Desert's Survive 15 Min goal still names the Pursuer")
 	session.selected_map_id = &"desert_dunes"
 	session.selected_mode = 0

@@ -3,8 +3,8 @@
 [resource]
 script = ExtResource("1")
 id = &"dune_sight"
-display_name = "DUNE SIGHT"
-description = "+1 Insight (separate from skills): follow the Lost Tracks, open the Memory Cache, wake the Echo Shrine."
+display_name = "upgrade.dune_sight"
+description = "insight.plus_1_insight_separate_from"
 category = 1
 character_tags = PackedStringArray("*")
 max_rank = 3

@@ -54,14 +54,14 @@ const TEXT_COLOR := Color(1.0, 0.94, 0.82)
 const MUTED_COLOR := Color(0.75, 0.68, 0.58)
 const GOOD_COLOR := Color(0.62, 0.92, 0.55)
 
-# Source messages of the WARN list, in display order.
+# Message keys of the WARN list, in display order.
 const DELETED_ITEMS: Array[String] = [
-	"All local progress and run records",
-	"Unlocked characters and worlds",
-	"All Coins and Skill Points",
-	"Skill trees, shared skills and passive loadouts",
-	"Earned Ultimates",
-	"Local achievements and statistics",
+	"controls.all_local_progress_and_run",
+	"controls.unlocked_characters_and_worlds",
+	"controls.all_coins_and_skill_points",
+	"controls.skill_trees_shared_skills_and",
+	"controls.earned_ultimates",
+	"controls.local_achievements_and_statistics",
 ]
 
 var step: Step = Step.CLOSED
@@ -235,20 +235,20 @@ func _render() -> void:
 	for item in DELETED_ITEMS:
 		deleted_lines.append("- " + LocText.translate(item))
 	list_label.text = "\n".join(deleted_lines)
-	kept_label.text = LocText.translate("Kept: your settings (controls, audio and language). Achievements unlocked on a gaming platform are not affected.")
+	kept_label.text = LocText.translate("controls.kept_your_settings_controls_audio")
 	result_label.text = ""
 	match step:
 		Step.WARN:
-			title_label.text = LocText.translate("DELETE SAVEGAME?")
-			body_label.text = LocText.translate("This permanently deletes the following from this computer:")
-			confirm_button.text = LocText.translate("Continue to deletion")
+			title_label.text = LocText.translate("controls.delete_savegame_caps")
+			body_label.text = LocText.translate("controls.this_permanently_deletes_following_from")
+			confirm_button.text = LocText.translate("controls.continue_to_deletion")
 		Step.FINAL:
-			title_label.text = LocText.translate("ARE YOU SURE?")
-			body_label.text = LocText.translate("This cannot be undone. Your progress will be deleted permanently and the game starts fresh.")
-			confirm_button.text = LocText.translate("Delete permanently")
+			title_label.text = LocText.translate("controls.are_you_sure")
+			body_label.text = LocText.translate("controls.this_cannot_be_undone_your")
+			confirm_button.text = LocText.translate("controls.delete_permanently")
 		Step.RESULT:
 			var success := is_success(result_code)
-			title_label.text = LocText.translate("SAVEGAME DELETED" if success else "SAVEGAME NOT DELETED")
+			title_label.text = LocText.translate("controls.savegame_deleted" if success else "controls.savegame_not_deleted")
 			body_label.text = ""
 			result_label.text = LocText.translate(message_for(result_code))
 			result_label.add_theme_color_override("font_color", GOOD_COLOR if success else HEADING_COLOR)
@@ -259,11 +259,11 @@ func _render() -> void:
 	result_label.visible = step == Step.RESULT
 	confirm_button.visible = confirming
 	confirm_button.disabled = not _armed
-	cancel_button.text = LocText.translate("Cancel" if confirming else "Close")
+	cancel_button.text = LocText.translate("prompt.cancel" if confirming else "skill.close")
 	_link_focus()
-	prompt_bar.set_entries([[GameInput.PROMPT_NAVIGATE, LocText.mark("Navigate")],
-		[GameInput.PROMPT_CONFIRM, LocText.mark("Select")],
-		[GameInput.PROMPT_BACK, LocText.mark("Cancel") if confirming else LocText.mark("Close")]])
+	prompt_bar.set_entries([[GameInput.PROMPT_NAVIGATE, LocText.mark("prompt.navigate")],
+		[GameInput.PROMPT_CONFIRM, LocText.mark("prompt.select")],
+		[GameInput.PROMPT_BACK, LocText.mark("prompt.cancel") if confirming else LocText.mark("skill.close")]])
 
 
 func _link_focus() -> void:
@@ -285,18 +285,18 @@ static func message_for(code: StringName) -> String:
 	# Source message for a GameProgress ERASE_* code (never a file path).
 	match code:
 		&"erased":
-			return LocText.mark("Your savegame was deleted. The game now starts fresh.")
+			return LocText.mark("controls.your_savegame_was_deleted_game")
 		&"erased_pending":
-			return LocText.mark("Your savegame was deleted. Some leftover files will be removed the next time the game starts.")
+			return LocText.mark("controls.your_savegame_was_deleted_some")
 		&"refused_context":
-			return LocText.mark("The savegame can only be deleted from the title screen. Nothing was changed.")
+			return LocText.mark("controls.savegame_can_only_be_deleted")
 		&"refused_read_only":
-			return LocText.mark("This savegame is read-only and cannot be deleted here. Nothing was changed.")
+			return LocText.mark("controls.this_savegame_is_read_only")
 		&"refused_protected":
-			return LocText.mark("A savegame from a newer game version or another profile was found. It is protected and was not deleted. Nothing was changed.")
+			return LocText.mark("controls.savegame_from_newer_game_version")
 		&"refused_scope":
-			return LocText.mark("The savegame location could not be verified, so nothing was deleted.")
-	return LocText.mark("The savegame could not be deleted. Nothing was changed.")
+			return LocText.mark("controls.savegame_location_could_not_be")
+	return LocText.mark("controls.savegame_could_not_be_deleted")
 
 
 # ------------------------------------------------------------------ build --

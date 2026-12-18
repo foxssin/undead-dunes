@@ -400,7 +400,11 @@ func _test_loadout() -> void:
 	check(reaper.ultimate_loadout == &"" and not (reaper.ultimates as Node).is_equipped(),
 		"NONE is a valid explicit choice")
 	check((reaper.ultimates as Node).hud_state().is_empty(), "NONE reports no HUD state")
-	check(String(Catalog.display_name(&"sun_lance")) == "Sun Lance", "catalog name used by the HUD")
+	# The catalog stores the exact neutral name key; its en.po English is the
+	# name (a legacy English literal is never accepted as the key).
+	var sun_name := String(Catalog.display_name(&"sun_lance"))
+	check(sun_name == "skill.sun_lance" and LocText.is_key(sun_name) and LocText.source(sun_name) == "Sun Lance",
+		"catalog name used by the HUD")
 
 
 func _arena_without_request(character_index: int) -> Node:

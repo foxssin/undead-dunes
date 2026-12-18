@@ -7,8 +7,8 @@
 [resource]
 script = ExtResource("1_achievement")
 id = &"endless_ten_minutes"
-display_name = "Long Night"
-description = "Survive 10:00 in a single Endless run. It is earned the moment the run timer reaches 10:00."
+display_name = "progress.long_night"
+description = "progress.survive_10_00_in_single"
 metric = &"endless_best_seconds"
 goal = 600
 platform_api_name = "ACH_LONG_NIGHT"

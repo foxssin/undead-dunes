@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1_upgrade")
 id = &"swift_cuts"
-display_name = "SWIFT CUTS"
-description = "Shorter pause between swings."
+display_name = "upgrade.swift_cuts"
+description = "upgrade.shorter_pause_between_swings"
 category = 0
 character_tags = PackedStringArray("desert_reaper")
 max_rank = 5

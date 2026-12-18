@@ -301,7 +301,7 @@ func choose(token: int, kind: StringName) -> void:
 			# Defensive (unreachable: every check runs in the same call before
 			# the ledger write). Close the modal instead of showing a dead offer.
 			if summon:
-				hud.show_toast(LocText.msg("The reflection shattered."))
+				hud.show_toast(LocText.msg("toast.reflection_shattered"))
 			_resolve()
 			return
 		# Redraw the same frozen token/reward; Leave always remains available.
@@ -321,16 +321,16 @@ func choose(token: int, kind: StringName) -> void:
 
 func _toast_completion(station: StringName, xp: int) -> void:
 	if station == InsightQuestState.STATION_TRACE_3:
-		hud.show_toast(LocText.msg("Lost Tracks complete: Shards worth {xp} XP lie at the tracks",
+		hud.show_toast(LocText.msg("insight.lost_tracks_complete_shards_worth",
 			{"xp": LocText.number(xp, 0, 0)}))
 	elif station == InsightQuestState.STATION_CACHE:
-		hud.show_toast(LocText.msg("Memory recovered: Shards worth {xp} XP lie at the cache",
+		hud.show_toast(LocText.msg("insight.memory_recovered_shards_worth_xp",
 			{"xp": LocText.number(xp, 0, 0)}))
 	elif station == InsightQuestState.STATION_SHRINE:
-		hud.show_toast(LocText.msg("The echo answers: Shards worth {xp} XP. The Mirrored Oasis is revealed.",
+		hud.show_toast(LocText.msg("insight.echo_answers_shards_worth_xp",
 			{"xp": LocText.number(xp, 0, 0)}))
 	else:
-		hud.show_toast(LocText.msg("The tracks lead on. Follow the direction they point."))
+		hud.show_toast(LocText.msg("insight.tracks_lead_on_follow_direction"))
 
 
 func _resolve() -> void:

@@ -126,8 +126,12 @@ func run():
 	check(not model.create_offer(shrine, &"cistern", Vector3.ZERO, state, Vector3.ZERO), "Echo Shrine no cross-area farming")
 	check(change_scene_to_file("res://scenes/ui/menus/title_screen.tscn") == OK, "title")
 	await frames(3)
-	check(current_scene.mode_selector.get_item_text(0) == "Endless", "Endless label")
-	check(current_scene.mode_selector.get_item_text(1) == "Survive 5 Min", "Survival label")
+	# The selector stores stable msgids (auto-translated by the OptionButton);
+	# the English text comes from localization/en.po.
+	var endless_key: String = current_scene.mode_selector.get_item_text(0)
+	var survival_key: String = current_scene.mode_selector.get_item_text(1)
+	check(endless_key == "title.endless" and LocText.is_key(endless_key) and LocText.source(endless_key) == "Endless", "Endless label")
+	check(survival_key == "title.survive_5_min" and LocText.is_key(survival_key) and LocText.source(survival_key) == "Survive 5 Min", "Survival label")
 	current_scene._start_game()
 	await frames(3)
 	# Menu flow: Title -> MapSelection (confirm the ready Desert Dunes) ->

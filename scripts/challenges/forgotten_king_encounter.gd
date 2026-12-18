@@ -80,10 +80,10 @@ const TOMB_SPOTS := [
 		Vector3(22.0, 0.0, -20.0)],
 	[Vector3(0.0, 0.0, -2.0), Vector3(0.0, 0.0, 6.0), Vector3(0.0, 0.0, -10.0), Vector3(-5.0, 0.0, -20.0)],
 ]
-const TOMB_PLACES := ["West loop", "East loop", "Central yard"]
+const TOMB_PLACES := ["gravekeeper.west_loop", "gravekeeper.east_loop", "king.central_yard"]
 const THRONE_SPOTS: Array[Vector3] = [Vector3(0.0, 0.0, -20.0), Vector3(0.0, 0.0, -12.0), Vector3(0.0, 0.0, -4.0),
 	Vector3(0.0, 0.0, 6.0)]
-const THRONE_PLACE := "Central yard"
+const THRONE_PLACE := "king.central_yard"
 const RESERVED_CLEARANCE := 6.0
 const HINT_RANGE := 10.0
 const PROMPT_HEIGHT := 2.6
@@ -98,8 +98,9 @@ const BREAK_SOUND := &"royal_tomb_break"
 const TOMB_BEAM := Color(1.0, 0.82, 0.36, 0.5)
 const THRONE_BEAM := Color(0.8, 0.55, 1.0, 0.55)
 const STATUS_COLOR := Color(1.0, 0.84, 0.36)
-const TOMB_LOCATOR := "ROYAL TOMB"
-const THRONE_LOCATOR := "KING'S SEAL"
+# Message keys of the HUD site-locator tags (translated by the HUD).
+const TOMB_LOCATOR := "king.royal_tomb_caps"
+const THRONE_LOCATOR := "king.kings_seal_caps"
 const THRONE_INDEX := 3
 # Lid parts of the supplied seal that crack aside once a tomb is opened.
 const BROKEN_PARTS: Array[String] = ["Cap", "Eye"]
@@ -232,12 +233,12 @@ func insight_objective() -> Variant:
 	if _closed or quest == null or insight_rank() < RoyalTombQuest.REQUIRED_RANK:
 		return null
 	if quest.stage == RoyalTombQuest.Stage.SEEKING:
-		return LocText.msg("Royal tombs opened: {count}/{total}",
+		return LocText.msg("king.royal_tombs_opened_count_total",
 			{"count": quest.opened_count(), "total": RoyalTombQuest.TOMB_COUNT})
 	if quest.stage == RoyalTombQuest.Stage.THRONE:
-		return LocText.msg("All royal tombs opened. Awaken the Forgotten King.")
+		return LocText.msg("king.all_royal_tombs_opened_awaken")
 	if quest.stage == RoyalTombQuest.Stage.FIGHT:
-		return LocText.msg("Defeat the Forgotten King.")
+		return LocText.msg("king.defeat_forgotten_king")
 	return null
 
 
@@ -375,7 +376,7 @@ func appearance_block_reason(now: float) -> StringName:
 func use_block_reason() -> String:
 	# The live permission of a use ("" = allowed); source messages.
 	if context.run_state.expired:
-		return LocText.mark("The run is over.")
+		return LocText.mark("insight.run_is_over")
 	var reason := context.interaction_block_reason()
 	if not reason.is_empty():
 		return reason
@@ -383,7 +384,7 @@ func use_block_reason() -> String:
 	if not activity.is_empty():
 		return activity
 	if _elite_active():
-		return LocText.mark("A marked elite still prowls. Defeat it first.")
+		return LocText.mark("king.marked_elite_still_prowls_defeat")
 	return ""
 
 
@@ -391,10 +392,10 @@ func _awaken_block_reason(now: float, skip_lookahead: bool = false) -> String:
 	# The awakening needs a boss-free stretch ahead and the director's leave.
 	# Only the isolated debug fixture skips the look-ahead (a time gate).
 	if not skip_lookahead and boss_due_within(now, boss_lookahead_seconds):
-		return LocText.mark("A boss is coming. The King can wait.")
+		return LocText.mark("king.boss_is_coming_king_can")
 	if context.bosses != null and context.bosses.has_method(&"optional_block_reason"):
 		return String(context.bosses.call(&"optional_block_reason", now))
-	return LocText.mark("Not available in this mode.")
+	return LocText.mark("hud.not_available_in_this_mode")
 
 
 func _boss_holds() -> bool:
@@ -453,9 +454,9 @@ func _try_reveal(now: float, forced: Dictionary = {}) -> bool:
 	(site.root as Node3D).global_position = point
 	GameAudio.play_sfx(REVEAL_SOUND)
 	if index == THRONE_INDEX:
-		context.hud.show_toast(LocText.msg("Insight reveals the Forgotten King's seal. Follow its beam."))
+		context.hud.show_toast(LocText.msg("king.insight_reveals_forgotten_kings_seal"))
 	else:
-		context.hud.show_toast(LocText.msg("Insight reveals a royal tomb ({number}/{total}). Follow its golden beam.",
+		context.hud.show_toast(LocText.msg("king.insight_reveals_royal_tomb_number",
 			{"number": quest.opened_count() + 1, "total": RoyalTombQuest.TOMB_COUNT}))
 	_update_sites()
 	return true
@@ -548,9 +549,9 @@ func _fade(now: float) -> void:
 		context.spacing.release(OWNER, now)
 	_update_sites()
 	if was_throne:
-		context.hud.show_toast(LocText.msg("The King's seal sinks into the dark. It will rise again."))
+		context.hud.show_toast(LocText.msg("king.kings_seal_sinks_into_dark"))
 	else:
-		context.hud.show_toast(LocText.msg("The royal tomb fades. Insight will find it again."))
+		context.hud.show_toast(LocText.msg("king.royal_tomb_fades_insight_will"))
 
 
 # ------------------------------------------------------------ interaction --
@@ -604,9 +605,9 @@ func _open_tomb(index: int, now: float) -> bool:
 		context.spacing.release(OWNER, now)
 	GameAudio.play_sfx(BREAK_SOUND)
 	if quest.stage == RoyalTombQuest.Stage.THRONE:
-		context.hud.show_toast(LocText.msg("All three royal seals are broken. The Forgotten King stirs..."))
+		context.hud.show_toast(LocText.msg("king.all_three_royal_seals_are"))
 	else:
-		context.hud.show_toast(LocText.msg("Royal seal broken ({count}/{total}). Insight will reveal the next tomb.",
+		context.hud.show_toast(LocText.msg("king.royal_seal_broken_count_total",
 			{"count": quest.opened_count(), "total": RoyalTombQuest.TOMB_COUNT}))
 	_update_sites()
 	return true
@@ -617,7 +618,7 @@ func _awaken(now: float, skip_lookahead: bool = false) -> bool:
 	if confirm_left <= 0.0:
 		confirm_left = confirm_window_seconds
 		awaken_prompts += 1
-		context.hud.show_toast(LocText.msg("Press again to awaken the Forgotten King."))
+		context.hud.show_toast(LocText.msg("king.press_again_to_awaken_forgotten"))
 		return true
 	confirm_left = 0.0
 	var reason := _awaken_block_reason(now, skip_lookahead)
@@ -629,18 +630,18 @@ func _awaken(now: float, skip_lookahead: bool = false) -> bool:
 		ledger.try_discover(ACTIVATION_ID, 0)
 	if ledger.get_reserved_count() <= 0 and not ledger.reserve_slot():
 		begin_refusals += 1
-		context.hud.show_toast(LocText.msg("The King's seal flickers. Try again in a moment."))
+		context.hud.show_toast(LocText.msg("king.kings_seal_flickers_try_again"))
 		return false
 	if not bool(context.bosses.call(&"begin_optional_event", now, throne_point, ACTIVATION_ID, ledger)):
 		ledger.release_slot()
 		begin_refusals += 1
-		context.hud.show_toast(LocText.msg("The King's seal flickers. Try again in a moment."))
+		context.hud.show_toast(LocText.msg("king.kings_seal_flickers_try_again"))
 		return false
 	quest.record_awakening()
 	_fight_started = true
 	interactions += 1
 	awakenings += 1
-	context.hud.show_toast(LocText.msg("The Forgotten King awakens!"))
+	context.hud.show_toast(LocText.msg("king.forgotten_king_awakens"))
 	_update_sites()
 	return true
 
@@ -678,7 +679,7 @@ func _process_retry(now: float) -> void:
 	confirm_left = 0.0
 	if context.spacing != null:
 		context.spacing.claim(OWNER, now)
-	context.hud.show_toast(LocText.msg("The King did not rise. His seal awaits you again."))
+	context.hud.show_toast(LocText.msg("king.king_did_not_rise_his"))
 	_update_sites()
 
 
@@ -739,7 +740,7 @@ func _site(index: int) -> Dictionary:
 	root.add_child(hint)
 	var prompt := WorldPrompt.new()
 	prompt.name = "InteractionPrompt"
-	prompt.verb = LocText.mark("Awaken") if throne else LocText.mark("Break seal")
+	prompt.verb = LocText.mark("king.awaken") if throne else LocText.mark("king.break_seal")
 	prompt.position.y = height
 	prompt.visible = false
 	root.add_child(prompt)
@@ -803,13 +804,13 @@ func _update_label(site: Dictionary, active: bool, throne: bool) -> void:
 	var point := current_point()
 	var distance := _flat(context.player.global_position, point)
 	hint.visible = distance <= HINT_RANGE and context.flow.is_playing()
-	var title := LocText.translate("The King's Seal" if throne else "Royal Tomb")
+	var title := LocText.translate("king.kings_seal" if throne else "king.royal_tomb")
 	var detail := ""
 	if throne:
-		detail = LocText.translate("Press again to awaken him.") if confirm_left > 0.0 \
-			else LocText.translate("Awaken the Forgotten King. Defeat him for a reward chest.")
+		detail = LocText.translate("king.press_again_to_awaken_him") if confirm_left > 0.0 \
+			else LocText.translate("king.awaken_forgotten_king_defeat_him")
 	else:
-		detail = LocText.tr_format("Break its seal ({count}/{total} opened).",
+		detail = LocText.tr_format("king.break_its_seal_count_total",
 			{"count": quest.opened_count(), "total": RoyalTombQuest.TOMB_COUNT})
 	var actionable := false
 	if distance <= interact_radius:
@@ -859,10 +860,10 @@ func _update_guidance() -> void:
 	var lifetime := throne_lifetime_seconds if throne else tomb_lifetime_seconds
 	var message: Dictionary
 	if throne:
-		message = LocText.msg("The King's Seal: {place}, {distance}m - awaken him",
+		message = LocText.msg("king.kings_seal_place_distance_m",
 			{"place": LocText.msg(place_name()), "distance": distance})
 	else:
-		message = LocText.msg("Royal tomb {number}/{total}: {place}, {distance}m",
+		message = LocText.msg("king.royal_tomb_number_total_place",
 			{"number": quest.opened_count() + 1, "total": RoyalTombQuest.TOMB_COUNT,
 				"place": LocText.msg(place_name()), "distance": distance})
 	context.hud.update_status_line(OWNER, message, clampf(site_left / maxf(lifetime, 0.001), 0.0, 1.0), STATUS_COLOR)

@@ -707,13 +707,13 @@ func _update_hud() -> void:
 		var stepped := floorf(progress * float(BAR_STEPS)) / float(BAR_STEPS)
 		var banner: Dictionary
 		if side == SIDE_ABOVE:
-			banner = LocText.msg("PROCESSION FROM ABOVE  {seconds}s\nBreak away downward!", {"seconds": seconds})
+			banner = LocText.msg("pursuer.procession_from_above_seconds_s", {"seconds": seconds})
 		else:
-			banner = LocText.msg("PROCESSION FROM BELOW  {seconds}s\nBreak away upward!", {"seconds": seconds})
+			banner = LocText.msg("pursuer.procession_from_below_seconds_s", {"seconds": seconds})
 		hud.update_timed_event(banner, [], stepped)
 		_hud_shown = true
 	elif state == State.RUSH:
-		hud.update_timed_event(null, [LocText.msg("The procession marches: keep moving!")], -1.0)
+		hud.update_timed_event(null, [LocText.msg("pursuer.procession_marches_keep_moving")], -1.0)
 		_hud_shown = true
 
 

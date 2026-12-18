@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1_upgrade")
 id = &"whirlwind"
-display_name = "WHIRLWIND"
-description = "Every Nth swing hits all around you."
+display_name = "upgrade.whirlwind"
+description = "upgrade.every_nth_swing_hits_all"
 category = 0
 character_tags = PackedStringArray("desert_reaper")
 max_rank = 3

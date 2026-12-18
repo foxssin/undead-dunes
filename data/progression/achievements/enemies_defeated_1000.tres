@@ -7,8 +7,8 @@
 [resource]
 script = ExtResource("1_achievement")
 id = &"enemies_defeated_1000"
-display_name = "Sand Sweeper"
-description = "Defeat 1000 zombies in total. Each kill counts immediately, even if you leave the run early."
+display_name = "progress.sand_sweeper"
+description = "progress.defeat_1000_zombies_in_total"
 metric = &"enemies_defeated"
 goal = 1000
 platform_api_name = "ACH_SAND_SWEEPER"

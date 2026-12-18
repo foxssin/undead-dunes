@@ -97,8 +97,8 @@ func _ready() -> void:
 	_earned_row_style.bg_color = Color(0.25, 0.18, 0.07, 0.98)
 	_earned_row_style.border_width_left = 6
 	prompt_bar = PromptBar.new()
-	prompt_bar.set_entries([[GameInput.PROMPT_NAVIGATE, LocText.mark("Navigate")],
-		[GameInput.PROMPT_CONFIRM, LocText.mark("Select")], [GameInput.PROMPT_BACK, LocText.mark("Back")]])
+	prompt_bar.set_entries([[GameInput.PROMPT_NAVIGATE, LocText.mark("prompt.navigate")],
+		[GameInput.PROMPT_CONFIRM, LocText.mark("prompt.select")], [GameInput.PROMPT_BACK, LocText.mark("prompt.back")]])
 	back_button.add_sibling(prompt_bar)
 	GameLocale.locale_changed.connect(_on_locale_changed)
 	GameProgress.profile_changed.connect(_on_profile_changed)
@@ -190,7 +190,7 @@ func _render(reset_scroll: bool) -> void:
 			if bool(view.earned):
 				earned += 1
 			rows.append(_achievement_row(view))
-		summary_label.text = LocText.tr_format("Achievements earned: {earned} / {total}",
+		summary_label.text = LocText.tr_format("progress.achievements_earned_earned_total",
 			{"earned": earned, "total": views.size()})
 	else:
 		var views: Array[Dictionary] = GameProgress.get_content_views()
@@ -199,12 +199,12 @@ func _render(reset_scroll: bool) -> void:
 			if bool(view.available):
 				available += 1
 			rows.append(_content_row(view))
-		summary_label.text = LocText.tr_format("Available content: {available} / {total}",
+		summary_label.text = LocText.tr_format("progress.available_content_available_total",
 			{"available": available, "total": views.size()})
 	for row in rows:
 		rows_box.add_child(row)
 	if rows.is_empty():
-		_empty_label = _make_label(LocText.translate("Nothing to show yet."), 16, DETAIL_COLOR)
+		_empty_label = _make_label(LocText.translate("progress.nothing_to_show_yet"), 16, DETAIL_COLOR)
 		rows_box.add_child(_empty_label)
 	_link_focus()
 	# The rebuilt rows are not sorted yet; follow_focus would measure them at
@@ -252,9 +252,9 @@ func _render_wallet() -> void:
 		wallet_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		summary_label.add_sibling(wallet_label)
 	var view: Dictionary = GameProgress.get_economy_view()
-	var parts := PackedStringArray([LocText.tr_format("Coins: {coins}", {"coins": int(view.get("coins", 0))})])
+	var parts := PackedStringArray([LocText.tr_format("skill.coins_coins", {"coins": int(view.get("coins", 0))})])
 	for entry: Dictionary in view.get("characters", []):
-		parts.append(LocText.tr_format("{character} Skill Points: {points}",
+		parts.append(LocText.tr_format("skill.character_skill_points_points",
 			{"character": LocText.translate(String(entry.get("name", ""))), "points": int(entry.get("points", 0))}))
 	wallet_label.text = " · ".join(parts)
 
@@ -292,7 +292,7 @@ func _achievement_row(view: Dictionary) -> Control:
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	layout.add_child(box)
 	box.add_child(_make_label(LocText.translate(String(view.name)), 19, EARNED_COLOR if earned else OPEN_COLOR))
-	var state := "✓ " + LocText.translate("Earned") if earned else LocText.tr_format("Progress: {value} / {goal}",
+	var state := "✓ " + LocText.translate("progress.earned") if earned else LocText.tr_format("progress.progress_value_goal",
 		{"value": int(view.value), "goal": int(view.goal)})
 	box.add_child(_make_label(state, 15, EARNED_COLOR if earned else DETAIL_COLOR))
 	var progress := ProgressBar.new()
@@ -309,7 +309,7 @@ func _achievement_row(view: Dictionary) -> Control:
 	box.add_child(progress)
 	var missing: PackedStringArray = view.missing
 	if not missing.is_empty():
-		box.add_child(_make_label(LocText.tr_format("Requires: {requirements}",
+		box.add_child(_make_label(LocText.tr_format("progress.requires_requirements",
 			{"requirements": _join_names(missing)}), 15, LOCKED_COLOR))
 	box.add_child(_make_label(LocText.translate(String(view.description)), 15, DETAIL_COLOR))
 	_prime_wrap_widths(box, _text_column_width(icon_slot.outer_size()))
@@ -321,20 +321,20 @@ func _content_row(view: Dictionary) -> Control:
 	var row := _make_row(StringName(view.id))
 	var box := row.get_child(0) as VBoxContainer
 	var name_params := {"name": LocText.msg(String(view.name))}
-	var title := LocText.tr_format("Character: {name}", name_params)
+	var title := LocText.tr_format("progress.character_name", name_params)
 	if int(view.kind) == UnlockDefinition.TargetKind.STARTING_MAP:
-		title = LocText.tr_format("Starting world: {name}", name_params)
+		title = LocText.tr_format("progress.starting_world_name", name_params)
 	box.add_child(_make_label(title, 19, OPEN_COLOR if available else LOCKED_COLOR))
 	var state := ""
 	if available and bool(view.default):
-		state = LocText.translate("Available from the start")
+		state = LocText.translate("progress.available_from_start")
 	elif available and not bool(view.get("ready", true)):
 		# Earned, but the world's content does not exist yet (content_ready false).
-		state = LocText.translate("Unlocked - In development")
+		state = LocText.translate("pursuer.unlocked_in_development")
 	elif available:
-		state = LocText.translate("Unlocked")
+		state = LocText.translate("progress.unlocked")
 	else:
-		state = LocText.tr_format("Locked. Requires: {requirements}",
+		state = LocText.tr_format("progress.locked_requires_requirements",
 			{"requirements": _join_names(view.missing)})
 	box.add_child(_make_label(state, 15, DETAIL_COLOR if available else LOCKED_COLOR))
 	return row

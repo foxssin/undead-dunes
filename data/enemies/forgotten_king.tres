@@ -8,7 +8,7 @@
 script = ExtResource("1_enemy")
 appearance = ExtResource("9_appearance")
 id = &"forgotten_king"
-display_name = "The Forgotten King"
+display_name = "king.forgotten_king"
 is_boss = true
 movement_speed = 2.5
 max_health = 16000

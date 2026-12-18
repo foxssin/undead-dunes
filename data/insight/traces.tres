@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = &"traces"
-display_name = "Fading Tracks"
+display_name = "insight.fading_tracks"
 allowed_areas = PackedStringArray("surface")
-human_text = "Footprints with no living owner. Sharper sight may reveal what remains."
-mutated_text = "The tracks turn toward you. Something recognises the change in your blood."
+human_text = "insight.footprints_with_no_living_owner"
+mutated_text = "insight.tracks_turn_toward_you_something"

@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1_weapon")
-display_name = "Scythe"
+display_name = "character.scythe"
 attack_style = 1
 base_interval = 0.65
 minimum_interval = 0.35

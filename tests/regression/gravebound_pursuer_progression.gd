@@ -569,8 +569,11 @@ func _test_menu() -> void:
 		"pl": ["Nekropolia: zablokowane", "Pokonaj Grobowego Prześladowcę"]}
 	var summary_lines := {"en": "World: Desert Dunes", "de": "Welt: Wüstendünen", "pl": "Świat: Pustynne wydmy"}
 	var locked_view := _starting_view(&"necropolis")
+	# The hint is a stable message key; its English text comes from en.po.
+	var locked_hint := String(locked_view.get("hint", ""))
 	check(not bool(locked_view.get("available", true)) and not bool(locked_view.get("startable", true))
-		and String(locked_view.get("hint", "")).contains("Gravebound Pursuer"),
+		and locked_hint == "pursuer.defeat_gravebound_pursuer_on_desert" and LocText.is_key(locked_hint)
+		and LocText.source(locked_hint).contains("Gravebound Pursuer"),
 		"the Necropolis stays locked behind the Gravebound Pursuer (unlock rule and hint unchanged)")
 	check(bool(_starting_view(&"desert_dunes").get("startable", false)), "the Desert Dunes stay the startable world")
 	for size: Vector2i in [Vector2i(1280, 720), Vector2i(640, 480)]:
@@ -675,7 +678,12 @@ func _test_entry() -> void:
 			"'%s': the title explains the refusal; no fallback world was launched" % forged)
 		if forged == &"necropolis":
 			var notice: Label = current_scene.get("entry_notice")
-			check(notice != null and String(notice.text).contains("in development"), "the Necropolis refusal says 'in development'")
+			# The notice stores the stable key; the auto-translated Label shows
+			# the English sentence (the suite runs these entries in English).
+			check(notice != null and String(notice.text) == "pursuer.this_world_is_still_in"
+				and LocText.source(String(notice.text)).contains("in development")
+				and notice.can_auto_translate() and notice.tr(notice.text).contains("in development"),
+				"the Necropolis refusal says 'in development'")
 		if is_instance_valid(arena):
 			arena.queue_free()
 		await frames(2)

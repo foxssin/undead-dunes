@@ -377,10 +377,10 @@ const SCHEDULED_BOSS_CHEST_LEVELS := 1
 const FINALE_UNAVAILABLE_CAUSE := &"finale_unavailable"
 # SURVIVE 15 MIN on a world without the hunter: the HUD objective of the
 # regular finale (BossDirector REGULAR FINALE) instead of the Pursuer's.
-const REGULAR_FINALE_OBJECTIVE := "SURVIVE 15 MIN + SLAY THE BOSS"
+const REGULAR_FINALE_OBJECTIVE := "pursuer.survive_15_min_slay_boss"
 # The HUD's Insight rank line in a world whose own encounters use Insight
-# (source message; the Desert keeps "Dune Sight").
-const INSIGHT_ENCOUNTER_RANK_FORMAT := "Insight rank: {rank}/{max}"
+# (message key; the Desert keeps "hud.dune_sight_rank_max").
+const INSIGHT_ENCOUNTER_RANK_FORMAT := "insight.insight_rank_rank_max"
 # Player health: the result cause of a run lost because the player's HEALTH reached
 # zero. &"infection" (the countdown ran out) and &"hit" (a further infecting
 # hit's penalty emptied the countdown) keep their legacy meaning and texts.
@@ -1826,9 +1826,9 @@ func sealed_portal_caption() -> String:
 func interaction_block_reason() -> String:
 	# Source messages (translated where shown: site hint and toast).
 	if not mode_policy.optional_events:
-		return LocText.mark("Not available in this mode.")
+		return LocText.mark("hud.not_available_in_this_mode")
 	if _boss_blocks():
-		return LocText.mark("Finish the boss first")
+		return LocText.mark("insight.finish_boss_first")
 	for encounter in encounters:
 		var reason := encounter.interaction_block_reason()
 		if not reason.is_empty():
@@ -1842,7 +1842,7 @@ func _encounter_activity_block_reason(asker: Object) -> String:
 	# through the generic hook. The asker never blocks itself. A running
 	# procession horde (muster, warning or rush) blocks every encounter.
 	if horde != null and horde.is_active():
-		return LocText.mark("A procession is marching. Survive it first.")
+		return LocText.mark("pursuer.procession_is_marching_survive_it")
 	for encounter in encounters:
 		if encounter == asker:
 			continue
@@ -1910,9 +1910,9 @@ func _summon_block_reason() -> String:
 	# The run-level part of an optional summon permission after "run over"
 	# (see OptionalBossController); the director adds its event rules.
 	if not mode_policy.optional_events:
-		return LocText.mark("Not available in this mode.")
+		return LocText.mark("hud.not_available_in_this_mode")
 	if is_victory_due():
-		return LocText.mark("Victory is at hand.")
+		return LocText.mark("insight.victory_is_at_hand")
 	for encounter in encounters:
 		var reason := encounter.summon_block_reason()
 		if not reason.is_empty():
@@ -2136,10 +2136,10 @@ func on_enemy_defeated(enemy: Node3D) -> void:
 							boss_coin_token)})
 				finale_chest_id = chest_id
 			if chest_id > 0:
-				hud.show_toast(LocText.msg("{boss} has fallen! Victory secured. A reward chest appeared.",
+				hud.show_toast(LocText.msg("combat.boss_has_fallen_victory_secured",
 					{"boss": LocText.msg(fallen_name)}))
 			else:
-				hud.show_toast(LocText.msg("{boss} has fallen! Victory secured.", {"boss": LocText.msg(fallen_name)}))
+				hud.show_toast(LocText.msg("combat.boss_has_fallen_victory_secured_2", {"boss": LocText.msg(fallen_name)}))
 			refresh_hud()
 			check_level_up()
 			return
@@ -2163,9 +2163,9 @@ func on_enemy_defeated(enemy: Node3D) -> void:
 					"levels": boss_levels if legacy_chest else 0,
 					"level_source": RunState.CHOICE_SOURCE_BOSS_CHEST}, boss_coin_token)})
 		if chest_id > 0:
-			hud.show_toast(LocText.msg("{boss} has fallen! A reward chest appeared.", {"boss": LocText.msg(fallen_name)}))
+			hud.show_toast(LocText.msg("combat.boss_has_fallen_reward_chest", {"boss": LocText.msg(fallen_name)}))
 		else:
-			hud.show_toast(LocText.msg("{boss} has fallen!", {"boss": LocText.msg(fallen_name)}))
+			hud.show_toast(LocText.msg("toast.boss_has_fallen", {"boss": LocText.msg(fallen_name)}))
 		if _check_survival_victory():
 			return
 	refresh_hud()
@@ -2312,7 +2312,7 @@ func _on_trait_credited_kill() -> void:
 func _announce_second_wind() -> void:
 	# Visible and audible feedback of a lethal rescue (once per rescue).
 	second_wind_feedbacks += 1
-	hud.show_toast(LocText.msg("Second Wind! You survived with {percent}% health.",
+	hud.show_toast(LocText.msg("king.second_wind_you_survived_with",
 		{"percent": LocText.format_number(run_state.rescue_health_fraction * 100.0, 0, 0)}))
 	hud.flash(&"heal")
 	GameAudio.play_sfx(TRAIT_HEAL_SOUND, SECOND_WIND_PITCH)
@@ -2569,12 +2569,12 @@ func _on_finale_hunter_defeated(enemy: Node3D, origin: Vector3, reward_cures: in
 					boss_coin_token)})
 		finale_chest_id = chest_id
 	if chest_id > 0:
-		hud.show_toast(LocText.msg("{boss} has fallen! Victory secured. A reward chest appeared.",
+		hud.show_toast(LocText.msg("combat.boss_has_fallen_victory_secured",
 			{"boss": LocText.msg(fallen_name)}))
 	elif victory_secured:
-		hud.show_toast(LocText.msg("{boss} has fallen! Victory secured.", {"boss": LocText.msg(fallen_name)}))
+		hud.show_toast(LocText.msg("combat.boss_has_fallen_victory_secured_2", {"boss": LocText.msg(fallen_name)}))
 	else:
-		hud.show_toast(LocText.msg("{boss} has fallen!", {"boss": LocText.msg(fallen_name)}))
+		hud.show_toast(LocText.msg("toast.boss_has_fallen", {"boss": LocText.msg(fallen_name)}))
 	hunter_boss.commit_finale_fact()
 
 
@@ -2583,11 +2583,11 @@ func _on_midboss_skipped(_index: int, reason: StringName) -> void:
 	# of attempts) is announced; it pays nothing.
 	if flow == null or flow.state == RunFlow.State.RESULT or victory_secured:
 		return
-	var boss_name := LocText.msg(String(bosses.boss.display_name) if bosses.boss != null else "BOSS")
+	var boss_name := LocText.msg(String(bosses.boss.display_name) if bosses.boss != null else "world.boss")
 	if reason == &"attempts":
-		hud.show_toast(LocText.msg("{boss} could not rise. No reward.", {"boss": boss_name}))
+		hud.show_toast(LocText.msg("pursuer.boss_could_not_rise_no", {"boss": boss_name}))
 	else:
-		hud.show_toast(LocText.msg("{boss} sank back into the sand. No reward.", {"boss": boss_name}))
+		hud.show_toast(LocText.msg("pursuer.boss_sank_back_into_sand", {"boss": boss_name}))
 
 
 func _refuse_entry() -> void:
@@ -2791,45 +2791,45 @@ func _update_ability_hud() -> void:
 		var total: float = maxf(player.get_dash_cooldown_total(), 0.001)
 		var remaining: float = player.dash_cooldown_remaining
 		if remaining <= 0.0:
-			dash_message = LocText.msg("Sand Step {input:dash}: READY")
+			dash_message = LocText.msg("toast.sand_step_dash_ready")
 		else:
-			dash_message = LocText.msg("Sand Step: {seconds}s", {"seconds": "%.1f" % remaining})
+			dash_message = LocText.msg("toast.sand_step_seconds_s", {"seconds": LocText.number(remaining, 1, 1)})
 		dash_ratio = clampf(1.0 - remaining / total, 0.0, 1.0)
 	var swings: int = player.get_whirlwind_swings_left()
 	if swings == 0:
-		lines.append(LocText.translate("Whirlwind: next swing"))
+		lines.append(LocText.translate("toast.whirlwind_next_swing"))
 	elif swings > 0:
-		lines.append(LocText.tr_format("Whirlwind in {count} swings", {"count": swings + 1}))
+		lines.append(LocText.tr_format("toast.whirlwind_in_count_swings", {"count": swings + 1}))
 	var stats: WeaponStats = player.get_stats()
 	if stats.hot_barrel_every > 0:
 		if player.get_hot_barrel_shots_left() == 0:
-			lines.append(LocText.translate("Hot Barrel: READY"))
+			lines.append(LocText.translate("toast.hot_barrel_ready"))
 		else:
-			lines.append(LocText.tr_format("Hot Barrel: {count} / {max}",
+			lines.append(LocText.tr_format("toast.hot_barrel_count_max",
 				{"count": player.hot_barrel_counter, "max": stats.hot_barrel_every}))
 	if stats.soul_harvest_every > 0:
 		if player.is_soul_harvest_active():
-			lines.append(LocText.tr_format("Soul Harvest: +{percent}% walk ({seconds}s)", {
+			lines.append(LocText.tr_format("toast.soul_harvest_percent_percent_walk", {
 				"percent": roundi((float(player.soul_buff_multiplier) - 1.0) * 100.0),
-				"seconds": "%.1f" % float(player.soul_buff_remaining)}))
+				"seconds": LocText.number(float(player.soul_buff_remaining), 1, 1)}))
 		else:
-			lines.append(LocText.tr_format("Soul Harvest: {count} / {max}",
+			lines.append(LocText.tr_format("toast.soul_harvest_count_max",
 				{"count": player.soul_kill_counter, "max": stats.soul_harvest_every}))
 	# Character Skill Expansion status lines (only for owned skills).
 	if stats.steady_hand_bonus > 0.0:
 		if player.is_steady_hand_ready():
-			lines.append(LocText.tr_format("Steady Hand: READY (+{percent}%)",
+			lines.append(LocText.tr_format("skill.steady_hand_ready_percent_percent",
 				{"percent": roundi(stats.steady_hand_bonus * 100.0)}))
 		else:
-			lines.append(LocText.tr_format("Steady Hand: {percent}%",
+			lines.append(LocText.tr_format("skill.steady_hand_percent_percent",
 				{"percent": roundi(player.get_steady_hand_progress() * 100.0)}))
 	if stats.powder_mark_fraction > 0.0 and combat.powder_marks.mark_count() > 0:
-		lines.append(LocText.tr_format("Powder Marks: {count}", {"count": combat.powder_marks.mark_count()}))
+		lines.append(LocText.tr_format("skill.powder_marks_count", {"count": combat.powder_marks.mark_count()}))
 	if player.is_backpedal_active():
-		lines.append(LocText.tr_format("Backpedal: +{percent}% walk",
+		lines.append(LocText.tr_format("skill.backpedal_percent_percent_walk",
 			{"percent": roundi(float(player.backpedal_bonus) * 100.0)}))
 	if stats.harvest_swing_bonus > 0.0 and player.is_harvest_swing_ready():
-		lines.append(LocText.tr_format("Harvest Swing: READY (+{percent}%)",
+		lines.append(LocText.tr_format("skill.harvest_swing_ready_percent_percent",
 			{"percent": roundi(stats.harvest_swing_bonus * 100.0)}))
 	hud.update_abilities("\n".join(lines), dash_ratio, dash_message)
 	hud.set_dash_prompt(dash_shown)

@@ -3,8 +3,8 @@
 [resource]
 script = ExtResource("1")
 id = &"scrap_guardians"
-display_name = "SCRAP GUARDIANS"
-description = "Improve your equipped Scrap Guardians: a faster recharge, a third shield, then a second stored charge."
+display_name = "shared.scrap_guardians_caps"
+description = "shared.improve_your_equipped_scrap_guardians"
 category = 0
 character_tags = PackedStringArray("*")
 max_rank = 3

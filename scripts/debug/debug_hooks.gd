@@ -46,6 +46,9 @@ var suppressed_contacts := 0
 var guarded_expiries := 0
 var commands := 0
 var rejections := 0
+# Outcome bookkeeping (independent of the translated reply text).
+var _last_reason := ""
+var _world_ok := false
 
 
 func _init(owner_arena: Node3D) -> void:
@@ -100,8 +103,29 @@ func guard_hit(hp_damage: float = 0.0) -> void:
 
 
 func reject(reason: String) -> String:
+	# Command outcome is tracked by counters/flags, never by reply wording:
+	# replies are translated debug.reply.* texts shown in the overlay.
 	rejections += 1
-	return "Refused: " + reason
+	_last_reason = reason
+	return Options.text("debug.reply.refused", [reason])
+
+
+func refuse(key: String, args: Array = []) -> String:
+	return reject(Options.text(key, args))
+
+
+func _ok(key: String, args: Array = []) -> String:
+	# A successful _world_command reply (see execute()).
+	_world_ok = true
+	return Options.text(key, args)
+
+
+static func _reason(value: Variant) -> String:
+	# A refusal returned by a production debug_* entry point ("" = accepted).
+	# Keys/descriptors are shown as text; technical ids stay verbatim.
+	if value == null:
+		return ""
+	return String(Options.display(value))
 
 
 func fixture_ultimate(character_id: StringName, requested: Variant) -> StringName:
@@ -118,34 +142,34 @@ func fixture_ultimate(character_id: StringName, requested: Variant) -> StringNam
 func execute(command: StringName, value: Variant = null) -> String:
 	var a := arena()
 	if a == null:
-		return reject("fixture no longer exists")
+		return refuse("debug.reply.fixture_gone")
 	commands += 1
 	var flow: int = a.flow_state
 	if command == &"no_damage" or command == &"no_expiry":
 		if flow in [FLOW_RESULT, FLOW_TRANSITION, FLOW_AREA_TRAVEL]:
-			return reject("reset the finished/travelling fixture first")
+			return refuse("debug.reply.reset_finished_first")
 		if command == &"no_damage":
 			no_new_damage = bool(value)
 		else:
 			no_fatal_expiry = bool(value)
-		return "Godmode updated (debug fixture only)"
+		return Options.text("debug.reply.godmode_updated")
 	if command == &"pause":
 		if flow not in [FLOW_PLAYING, FLOW_PAUSED]:
-			return reject("close the current modal first")
+			return refuse("debug.reply.close_modal_first")
 		a.toggle_pause()
-		return "Pause toggled"
+		return Options.text("debug.reply.pause_toggled")
 	if flow != FLOW_PLAYING:
-		return reject("requires active play; close the modal or Reset")
+		return refuse("debug.reply.requires_play")
 	var state: RunState = a.run_state
 	var player: Node3D = a.player
 	if command in [&"xp", &"boss", &"cures", &"episode", &"remaining", &"blessing", &"insight", &"boss_health",
 			&"spawn_rate", &"enemy_cap", &"level_to", &"horde", &"king_reveal"]:
 		if not (value is int or value is float) or not is_finite(float(value)):
-			return reject("finite numeric value required")
+			return refuse("debug.reply.numeric_required")
 	match command:
 		&"spawn":
 			if not value is Dictionary:
-				return reject("spawn options required")
+				return refuse("debug.reply.spawn_options_required")
 			return _spawn(a, value)
 		&"boss":
 			var bosses: Node = a.bosses
@@ -153,22 +177,22 @@ func execute(command: StringName, value: Variant = null) -> String:
 			# Optional events deliberately leave BossSchedule untouched. Consult
 			# the shared event owner BEFORE changing the requested regular stage.
 			if bool(bosses.is_event_active()) or schedule.event_active or schedule.finished:
-				return reject("boss event active or Survival finale already completed")
+				return refuse("debug.reply.boss_event_busy")
 			var stage := clampi(int(value), 1, 100)
 			if stage <= schedule.stage:
-				return reject("choose a stage above the last started stage")
+				return refuse("debug.reply.stage_above_last")
 			schedule.stage = stage - 1
 			bosses.debug_force_event(a.elapsed_time)
 			bosses.advance(0.0, a.elapsed_time)
 		&"defeat_boss":
 			var boss: Node3D = a.bosses.current_boss
 			if not is_instance_valid(boss) or not boss.can_take_damage():
-				return reject("no vulnerable boss; wait for emergence")
+				return refuse("debug.reply.no_vulnerable_boss_wait")
 			boss.take_hit(float(boss.health) + 1.0)
 		&"relocate_boss":
 			var boss: Node3D = a.bosses.current_boss
 			if not is_instance_valid(boss) or not boss.can_take_damage():
-				return reject("no active vulnerable boss")
+				return refuse("debug.reply.no_active_vulnerable_boss")
 			boss.call("_set_state", 5) # Real BURROW -> HIDDEN -> relocation warning.
 		&"xp", &"level":
 			if command == &"level":
@@ -178,7 +202,7 @@ func execute(command: StringName, value: Variant = null) -> String:
 			a.check_level_up()
 		&"upgrade":
 			if not player.apply_upgrade(StringName(value)):
-				return reject("upgrade capped, prerequisite missing, or wrong character")
+				return refuse("debug.reply.upgrade_refused")
 			a.discovery.on_upgrade_applied(StringName(value))
 		&"insight":
 			# Fixture-only rank editing, including lowering/resetting. Since the
@@ -202,7 +226,7 @@ func execute(command: StringName, value: Variant = null) -> String:
 			# e.g. &"thirsting_saint" (mirror revealed) or &"memory_cache".
 			var target := StringName(value)
 			if not InsightQuestState.is_station(target):
-				return reject("unknown Insight quest station")
+				return refuse("debug.reply.unknown_quest_station")
 			var reached := _advance_quest(a, target)
 			if not reached.is_empty():
 				return reject(reached)
@@ -217,7 +241,7 @@ func execute(command: StringName, value: Variant = null) -> String:
 			(probes as Node3D).global_position = player.global_position + Vector3(0, 0, -6)
 		&"insight_visit":
 			if not a.discovery.debug_visit(StringName(value)):
-				return reject("unlock its Insight stage and finish the active boss/trial first")
+				return refuse("debug.reply.insight_visit_refused")
 		# The optional Thirsting Saint. Every command below goes through
 		# production paths: the real site/offer/claim, the real BossDirector
 		# event, the real kill/lost-actor pipelines. None of them fakes a
@@ -235,28 +259,28 @@ func execute(command: StringName, value: Variant = null) -> String:
 					return reject(refused)
 				a.discovery.field.ensure_sites()
 			if not a.discovery.debug_visit(&"thirsting_saint"):
-				return reject("needs Insight 3 on the surface, an unclaimed mirror, and no boss/trial")
+				return refuse("debug.reply.saint_visit_refused")
 			var model: InsightDiscoveryModel = a.discovery.model
 			a.discovery.choose(model.token, InsightDiscoveryModel.ACCEPT)
 			if not bool(a.bosses.is_optional_event_active()):
 				# The real modal stays open (Leave works) and shows the reason.
-				return reject("summon refused: " + String(a.optional_boss.summon_block_reason()))
+				return refuse("debug.reply.summon_refused", [_reason(a.optional_boss.summon_block_reason())])
 		&"saint_attack":
 			# Prefer one pattern at the NEXT legal attack (all gates still apply).
 			var saint: Node3D = a.bosses.get_boss()
 			if not bool(a.bosses.is_optional_event_active()) or not is_instance_valid(saint) \
 					or not ("debug_next_pattern" in saint):
-				return reject("no active Thirsting Saint")
+				return refuse("debug.reply.no_active_saint")
 			var pattern_id := StringName(value)
 			if pattern_id not in [&"saint_lunge", &"saint_pools"]:
-				return reject("unknown Saint pattern")
+				return refuse("debug.reply.unknown_saint_pattern")
 			saint.set("debug_next_pattern", pattern_id)
 		&"saint_despawn":
 			# Lost-actor test: remove the live Saint WITHOUT a death. The
 			# director notices on the next PLAYING frame (LOST, no reward).
 			var lost: Node3D = a.bosses.get_boss()
 			if not bool(a.bosses.is_optional_event_active()) or not is_instance_valid(lost):
-				return reject("no live Thirsting Saint")
+				return refuse("debug.reply.no_live_saint")
 			lost.get_parent().remove_child(lost)
 			lost.queue_free()
 		&"cures":
@@ -264,14 +288,14 @@ func execute(command: StringName, value: Variant = null) -> String:
 		&"drop":
 			var source := StringName(value)
 			if source not in [&"normal", &"boss", &"rescue"]:
-				return reject("unknown cure source")
+				return refuse("debug.reply.unknown_cure_source")
 			var cures: CureController = a.cures
 			if source == &"rescue" and (not state.is_infected() or cures.has_rescue_pickup() or cures.has_marked_carrier()):
-				return reject("rescue requires infection and no existing rescue assignment")
+				return refuse("debug.reply.rescue_refused")
 			# A rescue pickup created here becomes the run's rescue pickup.
 			var pickup := cures.spawn_cure(player.global_position + Vector3(3, 0, 0), source == &"rescue", source == &"boss", source)
 			if pickup == null:
-				return reject("global pickup cap reached")
+				return refuse("debug.reply.pickup_cap")
 		&"infect":
 			# Explicit simulation bypasses No new damage, not the live infection
 			# rules. Immunity/cures still behave exactly as for a real bite.
@@ -282,12 +306,12 @@ func execute(command: StringName, value: Variant = null) -> String:
 			a.cures.update_rescue()
 		&"heal":
 			if not state.is_infected():
-				return reject("player is healthy")
+				return refuse("debug.reply.player_healthy")
 			state.collect_cure()
 			a.notify_infection_cleared()
 		&"episode":
 			if state.is_infected():
-				return reject("clear infection before changing its episode counter")
+				return refuse("debug.reply.episode_while_infected")
 			state.infection_episode = clampi(int(value), 0, 10000)
 			# Lowering the fixture counter must not make the next real episode
 			# look already rescued. Existing ground rescue pickups still count
@@ -295,17 +319,17 @@ func execute(command: StringName, value: Variant = null) -> String:
 			state.rescue_episode = mini(state.rescue_episode, state.infection_episode)
 		&"remaining":
 			if not state.is_infected() or not is_finite(float(value)):
-				return reject("finite time and active infection required")
+				return refuse("debug.reply.remaining_refused")
 			state.infection_remaining = clampf(float(value), EXPIRY_FLOOR, state.infection_duration)
 		&"immunity":
 			state.immunity_remaining = 0.0
 		&"oasis":
 			if not a.oases.debug_spawn_now():
-				return reject("oasis already present or unavailable in this area")
+				return refuse("debug.reply.oasis_refused")
 		&"oasis_reward":
 			var site: Node3D = a.oases.site
 			if not is_instance_valid(site):
-				return reject("spawn an oasis first")
+				return refuse("debug.reply.oasis_first")
 			player.global_position = site.global_position + Vector3.UP * 0.05
 			a.oasis.advance_channel(2.0)
 		&"blessing":
@@ -321,13 +345,13 @@ func execute(command: StringName, value: Variant = null) -> String:
 			a.travel.debug_open_now()
 		&"travel":
 			if not a.travel.debug_travel_now(true):
-				return reject("portal blocked (boss, victory or unavailable destination)")
+				return refuse("debug.reply.portal_blocked")
 		&"fail_load":
 			a.areas.debug_fail_next_load = true
 		&"spawns":
 			for encounter in a.encounters:
 				if encounter.owns_spawning():
-					return reject("ordinary spawning is owned by an active encounter (%s)" % encounter.name)
+					return refuse("debug.reply.spawning_owned", [String(encounter.name)])
 			a.director.spawning_enabled = bool(value)
 		&"challenge_wave":
 			var defeated_wave := false
@@ -336,7 +360,7 @@ func execute(command: StringName, value: Variant = null) -> String:
 					defeated_wave = true
 					break
 			if not defeated_wave:
-				return reject("wait for an active challenge wave")
+				return refuse("debug.reply.no_challenge_wave")
 		# Combat and Identity specialists: skip only cooldowns/circling. The
 		# on-screen, range and attack-budget gates of every enemy still apply.
 		&"specialist_attack":
@@ -346,27 +370,32 @@ func execute(command: StringName, value: Variant = null) -> String:
 					enemy.call("debug_ready_attack")
 					readied += 1
 			if readied == 0:
-				return reject("spawn a Carrion Vulture or Burrowing Scorpion first")
+				return refuse("debug.reply.no_specialist")
 		# The Forgotten Shelter: real placement, blockers, card and claim.
 		&"shelter_reveal":
 			var shelter := _identity_encounter(a)
 			if shelter == null or not shelter.debug_reveal():
-				return reject("needs the surface, no boss event and an unclaimed shelter")
+				return refuse("debug.reply.shelter_reveal_refused")
 		&"shelter_visit":
 			var visited := _identity_encounter(a)
 			if visited == null or not visited.debug_visit():
-				return reject("reveal the shelter first; it must be unclaimed and unblocked")
+				return refuse("debug.reply.shelter_visit_refused")
 		_:
-			# Newer commands answer "OK: ..." or the refusal reason.
+			# Newer commands answer an "OK: ..." reply (built by _ok(), which
+			# sets _world_ok) or the refusal reason. The flag, not the
+			# translated wording, decides; nested execute() calls reset it.
+			_world_ok = false
 			var result := _world_command(a, command, value)
-			if not result.begins_with("OK"):
+			var succeeded := _world_ok
+			_world_ok = false
+			if not succeeded:
 				return reject(result)
 			if int(a.flow_state) == FLOW_PLAYING:
 				a.refresh_hud()
 			return result
 	if int(a.flow_state) == FLOW_PLAYING:
 		a.refresh_hud()
-	return "OK: " + String(command)
+	return Options.text("debug.reply.ok_command", [String(command)])
 
 
 func _world_command(a: Node3D, command: StringName, value: Variant) -> String:
@@ -385,68 +414,75 @@ func _world_command(a: Node3D, command: StringName, value: Variant) -> String:
 			if not problem.is_empty():
 				return problem
 			if bool(bosses.is_event_active()) or bool(bosses.is_boss_alive()):
-				return "a boss fight is already running: defeat or remove it first"
+				return Options.text("debug.reply.boss_fight_running")
 			var role: StringName = Options.boss_entry(boss_id).role
 			if role == &"hunter":
 				var schedule: BossSchedule = bosses.schedule
 				if not schedule.is_hunter_waiting():
-					return "the Pursuer is not owed any more in this run; Reset to retest"
+					return Options.text("debug.reply.pursuer_not_owed")
 				schedule.hunter_due_time = minf(schedule.hunter_due_time, a.elapsed_time)
 				schedule.hunter_retry_at = minf(schedule.hunter_retry_at, a.elapsed_time)
 				schedule.finale_relief_until = minf(schedule.finale_relief_until, a.elapsed_time)
 				bosses.advance(0.0, a.elapsed_time)
-				return "OK: the Pursuer's warning began" if bool(bosses.is_hunter_event_active()) \
-					else "the Pursuer waits for the surface and a free arena"
-			var nested := ""
+				if bool(bosses.is_hunter_event_active()):
+					return _ok("debug.reply.pursuer_warning_began")
+				return Options.text("debug.reply.pursuer_waits")
+			# A nested refusal is detected by the rejection counter (the
+			# nested reply is translated); its bare reason is passed on.
+			var rejected_before := rejections
 			if role == &"regular":
-				nested = execute(&"boss", int((bosses.schedule as BossSchedule).stage) + 1)
+				execute(&"boss", int((bosses.schedule as BossSchedule).stage) + 1)
 			elif boss_id == &"thirsting_saint":
 				if state.insight.get_rank() < InsightState.MAX_RANK:
 					execute(&"insight", InsightState.MAX_RANK)
-				nested = execute(&"saint_summon")
+				rejected_before = rejections
+				execute(&"saint_summon")
 			else:
-				nested = execute(&"king_fight")
-			return nested.replace("Refused: ", "") if nested.begins_with("Refused") else "OK: %s started" % boss_id
+				execute(&"king_fight")
+			_world_ok = false
+			if rejections != rejected_before:
+				return _last_reason
+			return _ok("debug.reply.boss_started", [String(boss_id)])
 		&"boss_health":
 			# A real hit down to the fraction; phase 2 / enrage follow on the
 			# boss's own next step (their thresholds are about one half).
 			var boss: Node3D = bosses.get_boss()
 			if not is_instance_valid(boss) or not boss.can_take_damage():
-				return "no vulnerable boss; wait for it to emerge"
+				return Options.text("debug.reply.no_vulnerable_boss_emerge")
 			var target := float(boss.get("max_health")) * clampf(float(value), 0.05, 0.95)
 			var health := float(boss.get("health"))
 			if health <= target:
-				return "the boss is already at or below that health"
+				return Options.text("debug.reply.boss_health_already")
 			boss.take_hit(health - target)
-			return "OK: boss health now %d%% (real hit)" % roundi(100.0 * float(boss.call("get_health_fraction")))
+			return _ok("debug.reply.boss_health_now", [roundi(100.0 * float(boss.call("get_health_fraction")))])
 		&"boss_remove":
 			# Lost-actor path for any boss: removed WITHOUT a kill or reward.
 			var lost: Node3D = bosses.get_boss()
 			if not is_instance_valid(lost):
-				return "no live boss"
+				return Options.text("debug.reply.no_live_boss")
 			lost.get_parent().remove_child(lost)
 			lost.queue_free()
-			return "OK: boss removed without a kill (the director records it as lost)"
+			return _ok("debug.reply.boss_removed")
 		&"clear_enemies":
 			if bool(bosses.is_event_active()) or bool(bosses.is_boss_alive()):
-				return "a boss fight runs: Defeat or Remove the boss first (a clear would orphan it)"
+				return Options.text("debug.reply.clear_boss_running")
 			if a.ultimates.is_busy():
-				return "an Ultimate effect is running; wait or Reset Ultimate"
+				return Options.text("debug.reply.clear_ultimate_running")
 			if a.director.reserved_slot_total() > 0 or a.director.is_arrival_held():
-				return "a scripted wave holds reservations (horde, march, ring, trial); let it finish"
+				return Options.text("debug.reply.clear_scripted_wave")
 			for encounter in a.encounters:
 				if not encounter.activity_block_reason().is_empty():
-					return "%s is running; finish it first" % encounter.name
+					return Options.text("debug.reply.encounter_running", [String(encounter.name)])
 			var removed: Vector2i = a.combat.clear_transient_actors(a.director.get_marked_carrier())
-			return "OK: removed %d enemies and %d bullets without kills" % [removed.x, removed.y]
+			return _ok("debug.reply.cleared", [removed.x, removed.y])
 		&"spawn_rate":
 			a.director.debug_rate_scale = float(value)
-			return "OK: spawn rate x%.2f (bounds %.2f..%.2f)" % [a.director.debug_rate_scale,
-				SpawnDirector.DEBUG_RATE_MIN, SpawnDirector.DEBUG_RATE_MAX]
+			return _ok("debug.reply.spawn_rate", [a.director.debug_rate_scale,
+				SpawnDirector.DEBUG_RATE_MIN, SpawnDirector.DEBUG_RATE_MAX])
 		&"enemy_cap":
 			a.director.max_enemies = clampi(int(value), 1, DirectorRules.SHIPPED_MAX_LIVE_ENEMIES)
-			return "OK: live enemy limit %d (1..%d; an area change restores its own cap)" \
-				% [a.director.max_enemies, DirectorRules.SHIPPED_MAX_LIVE_ENEMIES]
+			return _ok("debug.reply.enemy_cap",
+				[a.director.max_enemies, DirectorRules.SHIPPED_MAX_LIVE_ENEMIES])
 		&"level_to":
 			var target_level := clampi(int(value), 1, Options.MAX_START_LEVEL)
 			var granted := 0
@@ -455,57 +491,65 @@ func _world_command(a: Node3D, command: StringName, value: Variant) -> String:
 					break
 				granted += 1
 			if granted == 0:
-				return "already at level %d or above" % target_level
+				return Options.text("debug.reply.level_already", [target_level])
 			a.check_level_up()
-			return "OK: %d real level-up choices queued (pick them in the open menu)" % granted
+			return _ok("debug.reply.levels_queued", [granted])
 		&"horde":
 			var horde: Node = a.horde
 			if horde == null:
-				return _where(a, "The procession horde", Options.NECROPOLIS, true)
+				return _where(a, "debug.what.procession_horde", Options.NECROPOLIS, true)
 			horde.set("debug_enabled", true)
-			var horde_refusal := String(horde.call("debug_summon", -1 if int(value) < 0 else 1))
-			return horde_refusal if not horde_refusal.is_empty() else "OK: horde warning from %s" \
-				% ("above" if int(value) < 0 else "below")
+			var horde_refusal := _reason(horde.call("debug_summon", -1 if int(value) < 0 else 1))
+			if not horde_refusal.is_empty():
+				return horde_refusal
+			return _ok("debug.reply.horde_from_above" if int(value) < 0 else "debug.reply.horde_from_below")
 		&"site_reveal", &"site_use", &"catacombs_finish":
 			var options: Dictionary = value if value is Dictionary else {"site": value if value != null else &"catacombs"}
 			var site_id := StringName(options.get("site", &""))
 			if Options.site_label(site_id).is_empty():
-				return "unknown Necropolis site"
+				return Options.text("debug.reply.unknown_site")
 			var site := _site(a, site_id)
 			if site == null:
 				return _where(a, Options.site_label(site_id), Options.NECROPOLIS, true)
 			if command == &"catacombs_finish":
-				return "OK: trial clock skipped; the real clear and return follow" if bool(site.call("debug_finish_trial")) \
-					else "only during the ACTIVE trial below (reveal and enter the stairs, wait for the intro)"
-			var site_refusal := String(site.call("debug_reveal", int(options.get("side", 0)))) \
-				if command == &"site_reveal" else String(site.call("debug_use"))
-			return site_refusal if not site_refusal.is_empty() else "OK: %s %s" \
-				% [Options.site_label(site_id), "revealed" if command == &"site_reveal" else "used"]
+				if bool(site.call("debug_finish_trial")):
+					return _ok("debug.reply.trial_skipped")
+				return Options.text("debug.reply.trial_not_active")
+			var site_refusal := _reason(site.call("debug_reveal", int(options.get("side", 0)))) \
+				if command == &"site_reveal" else _reason(site.call("debug_use"))
+			if not site_refusal.is_empty():
+				return site_refusal
+			return _ok("debug.reply.site_revealed" if command == &"site_reveal" else "debug.reply.site_used",
+				[Options.site_label(site_id)])
 		&"king_reveal", &"king_use", &"king_fight":
 			var king := _with_method(a, &"debug_quick_fight")
 			if king == null:
-				return _where(a, "The Forgotten King quest", Options.NECROPOLIS, true)
+				return _where(a, "debug.what.king_quest", Options.NECROPOLIS, true)
 			if state.insight.get_rank() < 1:
 				state.insight.set_rank(1)
 			var king_refusal := ""
 			if command == &"king_reveal":
-				king_refusal = String(king.call("debug_reveal", clampi(int(value), -1, 2)))
+				king_refusal = _reason(king.call("debug_reveal", clampi(int(value), -1, 2)))
 			elif command == &"king_use":
-				king_refusal = String(king.call("debug_use"))
+				king_refusal = _reason(king.call("debug_use"))
 			else:
-				king_refusal = String(king.call("debug_quick_fight"))
-			return king_refusal if not king_refusal.is_empty() else "OK: " + String(command)
+				king_refusal = _reason(king.call("debug_quick_fight"))
+			if not king_refusal.is_empty():
+				return king_refusal
+			return _ok("debug.reply.ok_command", [String(command)])
 		&"ring_start":
 			# The Desert's authored encounter nodes stay in a.encounters on other
 			# worlds and modes, so the world/mode is checked BEFORE the lookup.
 			# Area permission (e.g. the Cistern) stays the ring's own refusal.
 			if map_id != Options.DESERT or mode != Options.ENDLESS:
-				return _where(a, "The Runner ring", Options.DESERT, true)
+				return _where(a, "debug.what.runner_ring", Options.DESERT, true)
 			var ring := _with_method(a, &"debug_start_now")
 			if ring == null:
-				return _where(a, "The Runner ring", Options.DESERT, true)
-			var ring_refusal := String(ring.call("debug_start_now"))
-			return ring_refusal if not ring_refusal.is_empty() else "OK: Runner ring planning"
+				return _where(a, "debug.what.runner_ring", Options.DESERT, true)
+			var ring_refusal := _reason(ring.call("debug_start_now"))
+			if not ring_refusal.is_empty():
+				return ring_refusal
+			return _ok("debug.reply.ring_planning")
 		&"ultimate_charge", &"ultimate_trigger", &"ultimate_reset":
 			return _ultimate_command(a.ultimates, command)
 		&"skills_refresh":
@@ -513,13 +557,13 @@ func _world_command(a: Node3D, command: StringName, value: Variant) -> String:
 			var player: Node3D = a.player
 			player.set("dash_cooldown_remaining", 0.0)
 			player.set("shot_cooldown", 0.0)
-			return "OK: dash and attack cooldowns reset"
-	return "unknown command"
+			return _ok("debug.reply.skills_refreshed")
+	return Options.text("debug.reply.unknown_command")
 
 
 func _ultimate_command(ultimate: UltimateController, command: StringName) -> String:
 	if not ultimate.is_equipped():
-		return "no Ultimate equipped: pick one for this character in Fixture and Reset"
+		return Options.text("debug.reply.no_ultimate")
 	if command == &"ultimate_reset":
 		# Ends a running effect (no hits, nothing granted) and empties the charge.
 		if ultimate.is_busy():
@@ -528,31 +572,34 @@ func _ultimate_command(ultimate: UltimateController, command: StringName) -> Str
 		ultimate.charge.time_progress = 0.0
 		ultimate.charge.kill_progress = 0.0
 		ultimate.changed.emit()
-		return "OK: Ultimate reset (effect ended, charge empty)"
+		return _ok("debug.reply.ultimate_reset")
 	if ultimate.closed:
-		return "the run's Ultimate is closed (secured finale or result)"
+		return Options.text("debug.reply.ultimate_closed")
 	if command == &"ultimate_charge":
 		if ultimate.is_busy():
-			return "the effect is running; wait or Reset Ultimate"
+			return Options.text("debug.reply.ultimate_effect_running")
 		if ultimate.charge.is_ready():
-			return "already charged"
+			return Options.text("debug.reply.ultimate_already_charged")
 		ultimate.charge.add_active_time(UltimateCatalog.CHARGE_SECONDS)
 		ultimate.changed.emit()
-		return "OK: %s charged" % UltimateCatalog.display_name(ultimate.loadout)
-	var block := String(ultimate.activation_block_reason())
+		return _ok("debug.reply.ultimate_charged", [UltimateCatalog.display_name(ultimate.loadout)])
+	var block := _reason(ultimate.activation_block_reason())
 	if not ultimate.request_activation():
-		return "activation refused (%s)" % (block if not block.is_empty() else "the effect refused it now")
-	return "OK: %s activated" % UltimateCatalog.display_name(ultimate.loadout)
+		return Options.text("debug.reply.activation_refused",
+			[block if not block.is_empty() else Options.text("debug.reply.effect_refused_now")])
+	return _ok("debug.reply.ultimate_activated", [UltimateCatalog.display_name(ultimate.loadout)])
 
 
 func _where(a: Node3D, what: String, map_id: StringName, endless_only: bool) -> String:
-	# The actionable refusal for content this map/mode does not host.
+	# The actionable refusal for content this map/mode does not host. `what`
+	# is a debug.what.* key or an already shown name.
 	var here: StringName = a.map.id if a.map != null else &""
 	if here != map_id:
-		return "%s exists only on %s: choose that map and Reset" % [what, Options.map_label(map_id)]
+		return Options.text("debug.reply.where_other_map", [what, Options.map_label_id(map_id)])
 	if endless_only and bool(a.is_survival):
-		return "%s is bound in Endless only: choose Endless and Reset" % what
-	return "%s is not available in this run" % what
+		var endless: Variant = Options.mode_label_id(Options.ENDLESS)
+		return Options.text("debug.reply.where_endless_only", [what, endless, endless])
+	return Options.text("debug.reply.where_unavailable", [what])
 
 
 func _site(a: Node3D, site_id: StringName) -> Node:
@@ -574,9 +621,9 @@ func next_timed_event(death_march_only: bool = false) -> Dictionary:
 	# {"error"}. The Debug Arena steps the real clock to it.
 	var a := arena()
 	if a == null:
-		return {"error": "fixture no longer exists"}
+		return {"error": Options.text("debug.reply.fixture_gone")}
 	if a.timed_events == null:
-		return {"error": "timed events exist only in Survive 5 Min / Survive 15 Min: choose that mode and Reset"}
+		return {"error": Options.text("debug.reply.timed_only_survive", [Options.mode_label_id(1), Options.mode_label_id(2)])}
 	var model: TimedEventModel = a.timed_events.model
 	for event: Dictionary in model.events:
 		if int(event.phase) != TimedEventModel.Phase.PENDING or float(event.time) < a.elapsed_time:
@@ -585,8 +632,8 @@ func next_timed_event(death_march_only: bool = false) -> Dictionary:
 			continue
 		return {"id": event.id, "time": float(event.time)}
 	if death_march_only:
-		return {"error": "no Death March ahead: it exists in the Necropolis Survive timelines only"}
-	return {"error": "no timed event left ahead of the clock"}
+		return {"error": Options.text("debug.reply.no_death_march")}
+	return {"error": Options.text("debug.reply.no_timed_event")}
 
 
 func live_line() -> String:
@@ -598,22 +645,24 @@ func live_line() -> String:
 	var bosses: Node = a.bosses
 	var next_boss := float(bosses.next_boss_time(a.elapsed_time))
 	var spacing: EncounterSpacing = a.encounter_context.spacing if a.encounter_context != null else null
-	return "t %s | enemies %d/%d | reserved %d | rate x%.2f\nboss %s stage %d next %s | spacing %s | Ult %s" % [
+	# Rendered in the current language on every refresh (live switches apply).
+	var phase_keys := ["debug.live.phase_idle", "debug.live.phase_warning", "debug.live.phase_active"]
+	return Options.text("debug.live.line", [
 		RunSession.format_time(int(a.elapsed_time)), director.live_enemy_count(), director.get_ordinary_cap(),
 		director.reserved_slot_total(), director.debug_rate_scale,
-		["idle", "warning", "active"][clampi(int(bosses.phase), 0, 2)], int(bosses.current_stage),
+		phase_keys[clampi(int(bosses.phase), 0, 2)], int(bosses.current_stage),
 		RunSession.format_time(int(next_boss)) if is_finite(next_boss) else "-",
-		String(spacing.holder()) if spacing != null and spacing.holder() != &"" else "free",
-		_ultimate_line(a.ultimates)]
+		String(spacing.holder()) if spacing != null and spacing.holder() != &"" else "debug.live.spacing_free",
+		_ultimate_line(a.ultimates)])
 
 
 func _ultimate_line(ultimate: UltimateController) -> String:
 	if ultimate == null or not ultimate.is_equipped():
-		return "none"
+		return Options.text("debug.live.ultimate_none")
 	if ultimate.is_busy():
-		return "%s ACTIVE" % UltimateCatalog.display_name(ultimate.loadout)
-	return "%s %d%%%s" % [UltimateCatalog.display_name(ultimate.loadout), roundi(100.0 * ultimate.charge.ratio()),
-		" READY" if ultimate.charge.is_ready() else ""]
+		return Options.text("debug.live.ultimate_active", [UltimateCatalog.display_name(ultimate.loadout)])
+	return Options.text("debug.live.ultimate_ready" if ultimate.charge.is_ready() else "debug.live.ultimate_charge",
+		[UltimateCatalog.display_name(ultimate.loadout), roundi(100.0 * ultimate.charge.ratio())])
 
 
 func _live_snapshot(a: Node3D) -> Dictionary:
@@ -653,23 +702,23 @@ func _spawn(a: Node3D, options: Dictionary) -> String:
 	# Only catalog filenames are accepted; arbitrary paths cannot be loaded.
 	var file := String(options.get("file", ""))
 	if not file.ends_with(".tres") or file.contains("/") or file.contains("\\"):
-		return reject("choose an ordinary enemy resource")
+		return refuse("debug.reply.choose_enemy_resource")
 	if not ResourceLoader.exists(ENEMY_PATH + file):
-		return reject("enemy resource does not exist")
+		return refuse("debug.reply.enemy_missing")
 	var definition: Resource = load(ENEMY_PATH + file)
 	if not definition is EnemyDefinition:
-		return reject("resource is not an enemy")
+		return refuse("debug.reply.not_an_enemy")
 	# Recheck at the command boundary: hiding a menu item is not validation.
 	# Renamed/new bosses and the active legacy boss all require BossDirector.
 	var boss: BossDefinition = a.bosses.boss_definition
 	if (definition as EnemyDefinition).is_boss_definition(boss.enemy if boss != null else null):
-		return reject("boss enemies must use the boss-event controls")
+		return refuse("debug.reply.boss_enemy_refused")
 	var count := clampi(int(options.get("count", 1)), 1, 12)
 	var made := 0
 	var point: Variant = options.get("point", null)
 	if point is Vector3:
 		if not point.is_finite() or not AreaBounds.contains(a.areas.get_bounds(), point, 1.5):
-			return reject("cursor outside the active area's floor")
+			return refuse("debug.reply.cursor_outside")
 	# A Necromancer / Demi-mutated Reaper of a world that runs its controller
 	# arrives through that controller (raises, room binding, its own caps);
 	# elsewhere only the body exists, which the reply says.
@@ -683,12 +732,13 @@ func _spawn(a: Node3D, options: Dictionary) -> String:
 			spawned = (owner[0] as Node).call(owner[1], a.elapsed_time, point)
 		if spawned != null:
 			made += 1
-	var note := ""
+	# One whole sentence per case (no glued fragments).
+	var key := "debug.reply.spawned"
 	if not owner.is_empty():
-		note = "; through the world controller (its caps apply)"
+		key = "debug.reply.spawned_controller"
 	elif Options.CONTROLLED_ENEMIES.has((definition as EnemyDefinition).id):
-		note = "; body only: this map has no controller for it (use the Necropolis)"
-	return "Spawned %d / %d (live cap and placement rules apply%s)" % [made, count, note]
+		key = "debug.reply.spawned_body_only"
+	return Options.text(key, [made, count])
 
 
 func _controller_for(a: Node3D, definition: EnemyDefinition) -> Array:
@@ -710,7 +760,7 @@ func _advance_quest(a: Node3D, target: StringName) -> String:
 	discovery.debug_enabled = true
 	for _step in range(96):
 		if a.flow_state != FLOW_PLAYING:
-			return "a modal opened while advancing the quest; resolve it first"
+			return Options.text("debug.reply.quest_modal_opened")
 		var next := quest.next_station()
 		if target == InsightQuestState.STATION_MIRROR and next == &"" \
 				and quest.has_placement(InsightQuestState.STATION_MIRROR):
@@ -720,13 +770,13 @@ func _advance_quest(a: Node3D, target: StringName) -> String:
 			return ""
 		var needed := InsightQuestState.required_rank(next if next != &"" else InsightQuestState.STATION_MIRROR)
 		if state.insight.get_rank() < needed:
-			return "Insight %d needed for the next station" % needed
+			return Options.text("debug.reply.quest_insight_needed", [needed])
 		if quest.segment_state() == InsightQuestState.Segment.WALKING:
 			quest.debug_arrive()
 		var station := next if next != &"" else InsightQuestState.STATION_MIRROR
 		if station != InsightQuestState.STATION_MIRROR and quest.is_available(station, state.insight.get_rank()):
 			if not discovery.debug_visit(station):
-				return "the next station could not be visited (blocked by a boss/trial?)"
+				return Options.text("debug.reply.quest_station_blocked")
 			discovery.choose(discovery.model.token, InsightDiscoveryModel.ACCEPT)
 			continue
 		# Heading search / placement need a few bounded field frames. A timed
@@ -735,8 +785,8 @@ func _advance_quest(a: Node3D, target: StringName) -> String:
 		var wait := quest.timing_wait(station)
 		discovery.advance(maxf(0.25, wait))
 		if quest.is_timing_held():
-			return "the Insight quest is held: " + String(discovery.field.block_hint)
-	return "quest placement did not finish (bounded fixture loop)"
+			return Options.text("debug.reply.quest_held", [_reason(discovery.field.block_hint)])
+	return Options.text("debug.reply.quest_unfinished")
 
 
 func _identity_encounter(a: Node3D) -> IdentityEncounter:

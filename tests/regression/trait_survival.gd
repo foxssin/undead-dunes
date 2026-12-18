@@ -305,10 +305,100 @@ func near(a: float, b: float, tolerance: float = 1e-9) -> bool:
 	return absf(a - b) <= tolerance
 
 
-func tl(source: String, context: String = "") -> String:
-	# The running locale's translation through the TranslationServer (the
-	# same lookup the game's text helper uses).
-	return String(TranslationServer.translate(StringName(source), StringName(context)))
+func tl(key: String, context: String = "") -> String:
+	# The running locale's translation of a neutral message KEY (the same
+	# LocText lookup the game's display path uses).
+	return LocText.translate(key, context)
+
+
+# ---------------------------------------------------- message key helpers --
+# Stored text is a stable neutral KEY; localization/en.po msgstr is the
+# authoritative English. Every check keeps its own independent English literal.
+
+func _en(text: Variant, context: String = "") -> String:
+	# English source of a genuine key; "" for anything else, so a legacy
+	# English literal (an in-memory alias) never passes as a stored key.
+	var key := String(text)
+	return LocText.source(key, context) if LocText.is_key(key, context) else ""
+
+
+func _en_list(texts: Variant) -> PackedStringArray:
+	# The English source of every stored key, in order ("" marks a non-key).
+	var result := PackedStringArray()
+	if texts is Array or texts is PackedStringArray:
+		for text: Variant in texts:
+			result.append(_en(text))
+	return result
+
+
+func _po_entries(language: String) -> Dictionary:
+	# One shipped PO file as written on disk: "context\u0004key" -> msgstr
+	# (header skipped). Parsed from the file, so the in-memory legacy English
+	# aliases never count as catalog entries.
+	var result := {}
+	var entry := {}
+	var field := ""
+	var lines := FileAccess.get_file_as_string("res://localization/%s.po" % language).split("\n")
+	lines.append("")
+	for raw_line: String in lines:
+		var line := raw_line.strip_edges()
+		if line.begins_with("#"):
+			continue
+		if line.is_empty() or ((line.begins_with("msgctxt ") or line.begins_with("msgid ")) and entry.has("msgstr")):
+			if entry.has("msgstr") and not String(entry.get("msgid", "")).is_empty():
+				result[String(entry.get("msgctxt", "")) + "\u0004" + String(entry["msgid"])] = String(entry["msgstr"])
+			entry = {}
+			field = ""
+			if line.is_empty():
+				continue
+		for field_name: String in ["msgctxt", "msgid", "msgstr"]:
+			if line.begins_with(field_name + " "):
+				field = field_name
+				entry[field] = ""
+				line = line.substr(field_name.length() + 1).strip_edges()
+				break
+		if not field.is_empty() and line.length() >= 2 and line.begins_with("\"") and line.ends_with("\""):
+			entry[field] = String(entry[field]) + line.substr(1, line.length() - 2).c_unescape()
+	return result
+
+
+func _po_catalogs() -> Dictionary:
+	# en / de / pl entries as written on disk.
+	var catalogs := {}
+	for language: String in ["en", "de", "pl"]:
+		catalogs[language] = _po_entries(language)
+	return catalogs
+
+
+func _po_has(catalogs: Dictionary, language: String, english: String, context: String = "", translated: bool = false) -> bool:
+	# true when en.po holds at least one neutral key (in `context`) whose msgstr
+	# is exactly `english`, and `language` carries EVERY such key in the same
+	# context with a non-empty msgstr keeping the English placeholders
+	# (`translated`: DE / PL must also differ from the English text).
+	var english_catalog: Dictionary = catalogs.get("en", {})
+	var catalog: Dictionary = catalogs.get(language, {})
+	var found := false
+	for slot: String in english_catalog:
+		var key := slot.get_slice("\u0004", 1)
+		if slot.get_slice("\u0004", 0) != context or String(english_catalog[slot]) != english or key == english \
+				or not LocText.is_key(key, context):
+			continue
+		found = true
+		var text := String(catalog.get(slot, ""))
+		if text.is_empty() or LocText.placeholders(text) != LocText.placeholders(english) \
+				or (translated and language != "en" and text == english):
+			return false
+	return found
+
+
+func _po_key(catalogs: Dictionary, language: String, key: String, context: String = "") -> bool:
+	# true when `key` is a genuine neutral key of en.po (in `context`) and
+	# `language` carries it with a non-empty msgstr keeping its placeholders.
+	var slot := context + "\u0004" + key
+	var english := String((catalogs.get("en", {}) as Dictionary).get(slot, ""))
+	var text := String((catalogs.get(language, {}) as Dictionary).get(slot, ""))
+	return LocText.is_key(key, context) and not english.is_empty() and english != key and not text.is_empty() \
+		and LocText.placeholders(text) == LocText.placeholders(english)
 
 
 func frames(count: int = 3) -> void:
@@ -637,6 +727,8 @@ func _test_catalog() -> void:
 	var achievements := {EXEC: DUG_OUT, LONE: HUNTED, HEAVY: FULL_ROSTER}
 	var categories := {EXEC: &"offensive", LONE: &"offensive", HEAVY: &"defensive"}
 	var names := {EXEC: "Executioner", LONE: "Lone Survivor", HEAVY: "Heavyweight"}
+	# The catalog stores neutral keys: the exact stable name keys, English via en.po.
+	var name_keys := {EXEC: "king.executioner", LONE: "king.lone_survivor", HEAVY: "king.heavyweight"}
 	for trait_id in SURVIVAL:
 		check(PassiveCatalog.is_trait(trait_id) and PassiveCatalog.kind(trait_id) == &"trait"
 			and PassiveCatalog.upgrade_id(trait_id) == &"" and UpgradeCatalog.passive_card(trait_id) == null
@@ -646,8 +738,9 @@ func _test_catalog() -> void:
 			and achievements[trait_id] == Contract.TRAIT_ACHIEVEMENTS[trait_id],
 			"%s: achievement origin %s, no node, no character" % [trait_id, achievements[trait_id]])
 		check(PassiveCatalog.category(trait_id) == categories[trait_id] and categories[trait_id] == Contract.TRAIT_CATEGORIES[trait_id]
-			and PassiveCatalog.icon_id(trait_id) == trait_id and PassiveCatalog.display_name(trait_id) == names[trait_id]
-			and names[trait_id] == Contract.TRAIT_NAMES[trait_id] and PassiveCatalog.description(trait_id).contains("every character"),
+			and PassiveCatalog.icon_id(trait_id) == trait_id and PassiveCatalog.display_name(trait_id) == name_keys[trait_id]
+			and _en(PassiveCatalog.display_name(trait_id)) == names[trait_id]
+			and names[trait_id] == Contract.TRAIT_NAMES[trait_id] and _en(PassiveCatalog.description(trait_id)).contains("every character"),
 			"%s: %s, own icon, name, description" % [trait_id, categories[trait_id]])
 		var pooled := false
 		for character_id in CHARACTER_IDS:
@@ -716,10 +809,12 @@ func _test_catalog() -> void:
 		and String(Modal.call("card_name", HEAVY)) == "Heavyweight (trait)" and int(Effect.call("max_rank", EXEC)) == 0
 		and int(Effect.call("max_rank", LONE)) == 0 and int(Effect.call("max_rank", HEAVY)) == 0,
 		"the dialog marks the traits; no run ranks")
-	check((Effect.call("condition_source_messages") as PackedStringArray).has(ISOLATION_MESSAGE)
-		and (Effect.call("condition_source_messages") as PackedStringArray).has(WOUNDED_MESSAGE)
-		and PassiveCatalog.source_messages().has("Executioner") and PassiveCatalog.source_messages().has("Lone Survivor")
-		and PassiveCatalog.source_messages().has("Heavyweight"), "the two condition messages and the names are source messages")
+	# Source messages are neutral keys; their English (en.po) is compared.
+	var condition_english := _en_list(Effect.call("condition_source_messages"))
+	var catalog_english := _en_list(PassiveCatalog.source_messages())
+	check(condition_english.has(ISOLATION_MESSAGE) and condition_english.has(WOUNDED_MESSAGE)
+		and catalog_english.has("Executioner") and catalog_english.has("Lone Survivor")
+		and catalog_english.has("Heavyweight"), "the two condition messages and the names are source messages")
 	# DE / PL rows and names; Executioner is never the Phantom's name.
 	for locale: String in ["de", "pl"]:
 		gl.set_locale_now(locale)
@@ -728,26 +823,37 @@ func _test_catalog() -> void:
 			and String(Effect.call("base_text", LONE)).contains(String(rows[1]))
 			and String(Effect.call("base_text", HEAVY)).contains(String(rows[2]) + "\n" + String(rows[3])),
 			"%s: exact translated rows" % locale)
+		# The catalog's stored name keys, translated in the running locale.
 		var translated: Array = TRANSLATED_NAMES[locale]
-		check(tl("Executioner") == String(translated[0]) and tl("Lone Survivor") == String(translated[1])
-			and tl("Heavyweight") == String(translated[2]) and tl("Phantom Executioner") == String(PHANTOM_NAMES[locale])
-			and tl("Executioner") != tl("Phantom Executioner") and tl("Executioner") != tl("Phantom Executioner", "compact skill node"),
+		var exec_shown := tl(PassiveCatalog.display_name(EXEC))
+		var phantom_shown := tl(PassiveCatalog.display_name(PHANTOM))
+		check(exec_shown == String(translated[0]) and tl(PassiveCatalog.display_name(LONE)) == String(translated[1])
+			and tl(PassiveCatalog.display_name(HEAVY)) == String(translated[2]) and phantom_shown == String(PHANTOM_NAMES[locale])
+			and exec_shown != phantom_shown
+			and exec_shown != tl("skill_tree.compact_phantom_executioner", "compact skill node"),
 			"%s: translated names; Executioner differs from the Phantom Executioner (full and compact)" % locale)
 	gl.set_locale_now("de")
-	check(tl("Phantom Executioner", "compact skill node") == PHANTOM_COMPACT_DE and tl("Executioner") != PHANTOM_COMPACT_DE,
+	check(tl("skill_tree.compact_phantom_executioner", "compact skill node") == PHANTOM_COMPACT_DE
+		and tl(PassiveCatalog.display_name(EXEC)) != PHANTOM_COMPACT_DE,
 		"DE: the compact Phantom node label Henker is never the trait's name")
 	gl.set_locale_now("en")
-	for language in ["en", "de", "pl"]:
-		var catalog := FileAccess.get_file_as_string("res://localization/%s.po" % language)
+	# Catalog entries: each English message is the en.po msgstr of a neutral
+	# key that DE / PL carry in the same context with the same placeholders;
+	# the catalog's description keys too; the name keys carry the exact
+	# DE / PL names.
+	var catalogs := _po_catalogs()
+	var name_key_list := ["king.executioner", "king.lone_survivor", "king.heavyweight"]
+	for language: String in ["en", "de", "pl"]:
 		var present := true
 		for message: String in NEW_MESSAGES:
-			present = present and catalog.contains("msgid \"%s\"" % message.c_escape())
+			present = present and _po_has(catalogs, language, message)
 		for trait_id in SURVIVAL:
-			present = present and catalog.contains("msgid \"%s\"" % PassiveCatalog.description(trait_id).c_escape())
+			present = present and _po_key(catalogs, language, PassiveCatalog.description(trait_id))
 		if TRANSLATED_NAMES.has(language):
 			var translated: Array = TRANSLATED_NAMES[language]
+			var language_catalog: Dictionary = catalogs.get(language, {})
 			for index in range(3):
-				present = present and catalog.contains("msgstr \"%s\"" % String(translated[index]))
+				present = present and String(language_catalog.get("\u0004" + String(name_key_list[index]), "")) == String(translated[index])
 		check(present, "%s.po carries every new survival message (names translated in DE / PL)" % language)
 
 

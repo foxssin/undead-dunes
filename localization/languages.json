@@ -3,79 +3,79 @@
   "languages": [
     {
       "locale": "en",
-      "name": "English"
+      "name": "language.english"
     },
     {
       "locale": "de",
-      "name": "German"
+      "name": "language.german"
     },
     {
       "locale": "pl",
-      "name": "Polish"
+      "name": "language.polish"
     },
     {
       "locale": "fr",
-      "name": "French"
+      "name": "language.french"
     },
     {
       "locale": "es",
-      "name": "Spanish (Spain)"
+      "name": "language.spanish_spain"
     },
     {
       "locale": "es_419",
-      "name": "Spanish (Latin America)"
+      "name": "language.spanish_latin_america"
     },
     {
       "locale": "it",
-      "name": "Italian"
+      "name": "language.italian"
     },
     {
       "locale": "pt_BR",
-      "name": "Portuguese (Brazil)"
+      "name": "language.portuguese_brazil"
     },
     {
       "locale": "pt_PT",
-      "name": "Portuguese (Portugal)"
+      "name": "language.portuguese_portugal"
     },
     {
       "locale": "ru",
-      "name": "Russian"
+      "name": "language.russian"
     },
     {
       "locale": "uk",
-      "name": "Ukrainian"
+      "name": "language.ukrainian"
     },
     {
       "locale": "cs",
-      "name": "Czech"
+      "name": "language.czech"
     },
     {
       "locale": "nl",
-      "name": "Dutch"
+      "name": "language.dutch"
     },
     {
       "locale": "tr",
-      "name": "Turkish"
+      "name": "language.turkish"
     },
     {
       "locale": "zh_CN",
-      "name": "Chinese (Simplified)"
+      "name": "language.chinese_simplified"
     },
     {
       "locale": "zh_TW",
-      "name": "Chinese (Traditional)"
+      "name": "language.chinese_traditional"
     },
     {
       "locale": "ja",
-      "name": "Japanese"
+      "name": "language.japanese"
     },
     {
       "locale": "ko",
-      "name": "Korean"
+      "name": "language.korean"
     },
     {
       "locale": "ar",
-      "name": "Arabic"
+      "name": "language.arabic"
     }
   ]
 }

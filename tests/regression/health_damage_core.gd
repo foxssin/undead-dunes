@@ -82,6 +82,8 @@ const PERSISTED := ["user://input_settings.cfg", "user://locale_settings.cfg", "
 # "HEALTH DAMAGE CORE checks=252 failures=0 sections=9/9" (251 + teardown).
 const SECTION_MINIMUMS := {"vitality": 44, "heal": 14, "immunity": 11, "snapshot": 19, "scale": 63, "profiles": 42,
 	"medkit": 29, "oasis": 15, "texts": 14}
+# The HUD health line's neutral message key (run_hud.gd renders it).
+const HEALTH_LINE_KEY := "shared.health_hp_max"
 # THE PARITY TABLE (docs/ARCHITECTURE.md "Enemy health unit x100"): every
 # legacy enemy health in points (OLD) and its required NEW value (OLD x 100).
 const ENEMY_HEALTH_OLD := {
@@ -128,6 +130,70 @@ func check(value: bool, label: String) -> void:
 
 func near(a: float, b: float, tolerance: float = 0.0001) -> bool:
 	return absf(a - b) <= tolerance
+
+
+# ---------------------------------------------------- message key helpers --
+# Stored text is a stable neutral KEY; localization/en.po msgstr is the
+# authoritative English. Every check keeps its own independent English literal.
+
+func _po_entries(language: String) -> Dictionary:
+	# One shipped PO file as written on disk: "context\u0004key" -> msgstr
+	# (header skipped). Parsed from the file, so the in-memory legacy English
+	# aliases never count as catalog entries.
+	var result := {}
+	var entry := {}
+	var field := ""
+	var lines := FileAccess.get_file_as_string("res://localization/%s.po" % language).split("\n")
+	lines.append("")
+	for raw_line: String in lines:
+		var line := raw_line.strip_edges()
+		if line.begins_with("#"):
+			continue
+		if line.is_empty() or ((line.begins_with("msgctxt ") or line.begins_with("msgid ")) and entry.has("msgstr")):
+			if entry.has("msgstr") and not String(entry.get("msgid", "")).is_empty():
+				result[String(entry.get("msgctxt", "")) + "\u0004" + String(entry["msgid"])] = String(entry["msgstr"])
+			entry = {}
+			field = ""
+			if line.is_empty():
+				continue
+		for field_name: String in ["msgctxt", "msgid", "msgstr"]:
+			if line.begins_with(field_name + " "):
+				field = field_name
+				entry[field] = ""
+				line = line.substr(field_name.length() + 1).strip_edges()
+				break
+		if not field.is_empty() and line.length() >= 2 and line.begins_with("\"") and line.ends_with("\""):
+			entry[field] = String(entry[field]) + line.substr(1, line.length() - 2).c_unescape()
+	return result
+
+
+func _po_catalogs() -> Dictionary:
+	# en / de / pl entries as written on disk.
+	var catalogs := {}
+	for language: String in ["en", "de", "pl"]:
+		catalogs[language] = _po_entries(language)
+	return catalogs
+
+
+func _po_has(catalogs: Dictionary, language: String, english: String, context: String = "", translated: bool = false) -> bool:
+	# true when en.po holds at least one neutral key (in `context`) whose msgstr
+	# is exactly `english`, and `language` carries EVERY such key in the same
+	# context with a non-empty msgstr keeping the English placeholders
+	# (`translated`: DE / PL must also differ from the English text).
+	var english_catalog: Dictionary = catalogs.get("en", {})
+	var catalog: Dictionary = catalogs.get(language, {})
+	var found := false
+	for slot: String in english_catalog:
+		var key := slot.get_slice("\u0004", 1)
+		if slot.get_slice("\u0004", 0) != context or String(english_catalog[slot]) != english or key == english \
+				or not LocText.is_key(key, context):
+			continue
+		found = true
+		var text := String(catalog.get(slot, ""))
+		if text.is_empty() or LocText.placeholders(text) != LocText.placeholders(english) \
+				or (translated and language != "en" and text == english):
+			return false
+	return found
 
 
 func begin_section(section_name: String) -> void:
@@ -938,10 +1004,10 @@ func _test_oasis() -> void:
 # ------------------------------------------------------------------ texts --
 
 func _test_texts() -> void:
-	var catalogs := {}
-	for language in ["en", "de", "pl"]:
-		catalogs[language] = FileAccess.get_file_as_string("res://localization/%s.po" % language)
-	for message in ["Health: {hp} / {max}", "Your health ran out. The dunes claimed you. Try again?", "MEND WOUNDS",
+	# Each English message is the en.po msgstr of a neutral key that DE / PL
+	# carry in the same context with the same placeholders.
+	var catalogs := _po_catalogs()
+	for message: String in ["Health: {hp} / {max}", "Your health ran out. The dunes claimed you. Try again?", "MEND WOUNDS",
 			"+{heal} health now ({before} -> {after} of {max})", "Heals wounds only: the infection and your Cures are unchanged",
 			"The oasis mended your wounds (+{heal} health)", "Infecting hits while infected cost {seconds}s more",
 			"Infecting hits while infected cost {seconds}s less", "Infecting hits while infected cost {after}s instead of {before}s",
@@ -950,10 +1016,13 @@ func _test_texts() -> void:
 			"Only after hits that land; health damage, infection and hit penalties still apply"]:
 		var present := true
 		for language: String in catalogs:
-			present = present and String(catalogs[language]).contains("msgid \"%s\"" % message.c_escape())
+			present = present and _po_has(catalogs, language, message)
 		check(present, "EN/DE/PL have \"%s\"" % message.left(40))
+	# The HUD line's neutral key (its en.po English checked), rendered in DE / PL.
+	var hud_key_english := LocText.is_key(HEALTH_LINE_KEY) and LocText.source(HEALTH_LINE_KEY) == "Health: {hp} / {max}"
 	gl.set_locale_now("de")
-	check(LocText.tr_format("Health: {hp} / {max}", {"hp": "75", "max": "100"}) == "Leben: 75 / 100", "German HUD line")
+	check(hud_key_english and LocText.tr_format(HEALTH_LINE_KEY, {"hp": "75", "max": "100"}) == "Leben: 75 / 100",
+		"German HUD line")
 	gl.set_locale_now("pl")
-	check(LocText.tr_format("Health: {hp} / {max}", {"hp": "75", "max": "100"}) == "Zdrowie: 75 / 100", "Polish HUD line")
+	check(LocText.tr_format(HEALTH_LINE_KEY, {"hp": "75", "max": "100"}) == "Zdrowie: 75 / 100", "Polish HUD line")
 	gl.set_locale_now("en")

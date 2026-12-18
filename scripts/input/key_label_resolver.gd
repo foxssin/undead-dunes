@@ -37,7 +37,8 @@ extends RefCounted
 #      The last trustworthy label of that key on the same keyboard layout is
 #      used instead (remembered per layout, bounded), else the layout code.
 #   4. A missing/unprintable label falls back to the layout code, then to
-#      the physical (US QWERTY) name, so a glyph is never empty.
+#      the physical (US QWERTY) name; a key without any engine name gets the
+#      translated numbered name from PromptCatalog, so a glyph is never empty.
 # Not done on purpose: no stripping of all diacritics, no WASD hardcoding,
 # no remapping of every circumflex.
 #
@@ -78,12 +79,14 @@ static var last_rejected: Dictionary = {}
 
 
 static func label_for(physical: int) -> String:
-	# The glyph text for one physical key (see POLICY).
+	# The glyph text for one physical key (see POLICY). Empty when even the
+	# engine has no name: PromptCatalog.key_prompt() then shows the numbered
+	# "input.key_code" message in the current language (no English here).
 	var code := resolve_physical(physical)
 	var text := OS.get_keycode_string(code as Key)
 	if text.is_empty() and code != physical:
 		text = OS.get_keycode_string(physical as Key)
-	return text if not text.is_empty() else "Key %d" % physical
+	return text
 
 
 static func resolve_physical(physical: int) -> int:

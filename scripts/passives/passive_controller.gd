@@ -360,7 +360,7 @@ static func hud_line(entries: Array[Dictionary]) -> String:
 		if StringName(entry.get("kind", &"")) == PassiveCatalog.KIND_TRAIT:
 			rank_value = 0
 		parts.append(LocText.translate(String(entry.get("name", ""))) + RANK_NUMERALS[rank_value])
-	return LocText.tr_format("Passives: {passives}", {"passives": ", ".join(parts)})
+	return LocText.tr_format("shared.passives_passives", {"passives": ", ".join(parts)})
 
 
 func snapshot() -> Dictionary:

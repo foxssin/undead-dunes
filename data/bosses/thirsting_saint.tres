@@ -8,7 +8,7 @@
 [sub_resource type="Resource" id="Pattern_lunge"]
 script = ExtResource("2_pattern")
 id = &"saint_lunge"
-display_name = "Mirror Lunge"
+display_name = "world.mirror_lunge"
 min_range = 5.0
 telegraph_seconds = 0.9
 recovery_seconds = 1.3
@@ -32,7 +32,7 @@ attack_sound = &"saint_lunge"
 [sub_resource type="Resource" id="Pattern_pools"]
 script = ExtResource("2_pattern")
 id = &"saint_pools"
-display_name = "Weeping Pools"
+display_name = "world.weeping_pools"
 kind = 2
 min_range = 0.0
 max_range = 16.0
@@ -49,7 +49,7 @@ telegraph_sound = &"saint_pools_tell"
 [resource]
 script = ExtResource("1_boss")
 id = &"thirsting_saint"
-display_name = "THE THIRSTING SAINT"
+display_name = "world.thirsting_saint"
 enemy = ExtResource("3_enemy")
 patterns = Array[ExtResource("2_pattern")]([SubResource("Pattern_lunge"), SubResource("Pattern_pools")])
 approach_speed = 2.6

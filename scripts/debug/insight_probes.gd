@@ -4,7 +4,33 @@ extends Node3D
 # DebugHooks loads this file dynamically inside its existing fixture gate.
 # Each sample contains only a mesh and label: no physics, loot or AI. Reset
 # frees them with the fixture; relocating/reusing them cannot grant rewards.
+# Labels are translated here (debug.probe.* keys) and redrawn on a language
+# change; the requirement data itself stays technical.
+const Options := preload("res://scripts/debug/debug_fixture_options.gd")
+const IDENTITY_KEYS := {"any": "debug.probe.identity.any", "human": "debug.probe.identity.human",
+	"mutated": "debug.probe.identity.mutated"}
+var _labels: Array = []
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED:
+		_relabel()
+
+
+func _relabel() -> void:
+	for entry: Array in _labels:
+		var label: Variant = entry[0]
+		if is_instance_valid(label):
+			(label as Label3D).text = _label_text(int(entry[1]), String(entry[2]))
+
+
+static func _label_text(rank: int, identity: String) -> String:
+	var shown := LocText.translate(String(IDENTITY_KEYS[identity])) if IDENTITY_KEYS.has(identity) else identity
+	return Options.text("debug.probe.label", [rank, shown])
+
+
 func configure(insight: InsightState, mutations: MutationState) -> void:
+	_labels.clear()
 	for child in get_children():
 		remove_child(child)
 		child.queue_free()
@@ -31,7 +57,9 @@ func configure(insight: InsightState, mutations: MutationState) -> void:
 		mesh.material_override = material
 		gate.add_child(mesh)
 		var label := Label3D.new()
-		label.text = "Insight %d\n%s" % [int(entry[0]), String(entry[1])]
+		label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		label.text = _label_text(int(entry[0]), String(entry[1]))
+		_labels.append([label, int(entry[0]), String(entry[1])])
 		label.font_size = 32
 		label.pixel_size = 0.008
 		label.position.y = 1.4

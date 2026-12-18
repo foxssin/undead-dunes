@@ -7,8 +7,8 @@
 [resource]
 script = ExtResource("1_achievement")
 id = &"hunter_becomes_hunted"
-display_name = "The Hunter Becomes the Hunted"
-description = "Defeat the Gravebound Pursuer on the Desert Dunes in Endless or Survive 15 Min."
+display_name = "pursuer.hunter_becomes_hunted"
+description = "pursuer.defeat_gravebound_pursuer_on_desert"
 metric = &"hunter_bosses_defeated"
 subject = &"gravebound_pursuer"
 goal = 1

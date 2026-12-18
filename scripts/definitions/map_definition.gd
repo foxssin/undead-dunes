@@ -28,7 +28,7 @@ extends Resource
 # not exist yet keeps content_ready = false: it may be unlocked and listed
 # ("Unlocked - In development"), but RunEntryPolicy refuses to start it and
 # no fallback ever silently replaces it. Every shipped starting world is
-# content-ready today. `locked_hint` is the English source sentence shown
+# content-ready today. `locked_hint` is the message key of the sentence shown
 # while it is still locked (selection status, translated at display).
 #
 # STARTING WORLD ROUTING (docs/ARCHITECTURE.md "Necropolis")
@@ -40,8 +40,8 @@ extends Resource
 # the regular boss as its Survive 15 Min finale (BossDirector REGULAR
 # FINALE). `insight_sites` false: the world has no Insight
 # stations or Insight quest, so the run never builds, hints or offers them.
-# `loading_message` is the English source line of the run-entry loading
-# screen (empty = the default "Preparing the dunes...").
+# `loading_message` is the message key of the run-entry loading screen line
+# (empty = the default "prompt.preparing_dunes").
 #
 # WORLD INSIGHT ENCOUNTERS (docs/ARCHITECTURE.md "The Forgotten King")
 # `insight_encounters` true: the world's own authored encounters read the
@@ -55,7 +55,7 @@ extends Resource
 # ---------------------------------------------------------------------------
 
 @export var id: StringName = &""
-@export var display_name: String = "Map"
+@export var display_name: String = "world.map"
 @export var content_ready: bool = true
 @export var locked_hint: String = ""
 @export_group("Starting world")

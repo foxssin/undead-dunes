@@ -110,7 +110,7 @@ func opening_window() -> float:
 
 func _extra_block_reason() -> String:
 	if phase == Phase.REVEALED and boss_due_within(context.elapsed(), opening_window()):
-		return LocText.mark("A boss is coming. The sarcophagus can wait.")
+		return LocText.mark("gravekeeper.boss_is_coming_sarcophagus_can")
 	return ""
 
 
@@ -119,7 +119,7 @@ func _interact() -> bool:
 	var enemy := _spawn_guardian(now)
 	if enemy == null:
 		spawn_failures += 1
-		context.hud.show_toast(LocText.msg("The sarcophagus resists. Try again in a moment."))
+		context.hud.show_toast(LocText.msg("gravekeeper.sarcophagus_resists_try_again_in"))
 		return false
 	fight = Fight.FIGHTING
 	phase = Phase.BUSY
@@ -131,7 +131,7 @@ func _interact() -> bool:
 	enemy.tree_exiting.connect(_on_guardian_exiting.bind(guardian_id), CONNECT_ONE_SHOT)
 	_set_lid_open(true)
 	GameAudio.play_sfx(OPEN_SOUND)
-	context.hud.show_toast(LocText.msg("The guardian awakens! Defeat it for a reward chest."))
+	context.hud.show_toast(LocText.msg("gravekeeper.guardian_awakens_defeat_it_for"))
 	return true
 
 
@@ -208,9 +208,9 @@ func _advance_busy(delta: float, now: float) -> void:
 		fight_left -= delta
 	if fight_left <= 0.0:
 		timeouts += 1
-		_fail(now, LocText.mark("The guardian sank back into its tomb. No reward."))
+		_fail(now, LocText.mark("gravekeeper.guardian_sank_back_into_its"))
 		return
-	context.hud.update_status_line(site_id, LocText.msg("Sarcophagus Guardian: defeat it within {seconds}s",
+	context.hud.update_status_line(site_id, LocText.msg("gravekeeper.sarcophagus_guardian_defeat_it_within",
 		{"seconds": ceili(fight_left)}), clampf(fight_left / maxf(fight_seconds, 0.001), 0.0, 1.0), GUARDIAN_COLOR)
 
 
@@ -224,7 +224,7 @@ func activity_block_reason() -> String:
 	# horde and the other sites wait for it.
 	if _closed or fight != Fight.FIGHTING:
 		return ""
-	return LocText.mark("Defeat the Sarcophagus Guardian first.")
+	return LocText.mark("gravekeeper.defeat_sarcophagus_guardian_first")
 
 
 func _on_guardian_defeated(enemy: Node3D) -> void:
@@ -241,7 +241,7 @@ func _on_guardian_defeated(enemy: Node3D) -> void:
 	_reserve_chest()
 	_mark_spent(context.elapsed())
 	context.hud.update_status_line(site_id, null)
-	context.hud.show_toast(LocText.msg("The guardian is destroyed! A reward chest appeared."))
+	context.hud.show_toast(LocText.msg("gravekeeper.guardian_is_destroyed_reward_chest"))
 
 
 func _on_guardian_exiting(id: int) -> void:
@@ -251,7 +251,7 @@ func _on_guardian_exiting(id: int) -> void:
 		return
 	guardian_losses += 1
 	guardian_node = null
-	_fail(context.elapsed(), LocText.mark("The guardian vanished. The sarcophagus lies empty."))
+	_fail(context.elapsed(), LocText.mark("gravekeeper.guardian_vanished_sarcophagus_lies_empty"))
 
 
 func _fail(now: float, message: String) -> void:
@@ -323,15 +323,15 @@ func _set_lid_open(opened: bool) -> void:
 
 
 func _hint_detail() -> Variant:
-	return LocText.msg("Open it to awaken its guardian. Defeat it for a reward chest.")
+	return LocText.msg("gravekeeper.open_it_to_awaken_its")
 
 
 func _reveal_message() -> String:
-	return LocText.mark("A Cursed Sarcophagus has surfaced. Follow its beam.")
+	return LocText.mark("gravekeeper.cursed_sarcophagus_has_surfaced_follow")
 
 
 func _expire_message() -> String:
-	return LocText.mark("The Cursed Sarcophagus sinks back into the earth.")
+	return LocText.mark("gravekeeper.cursed_sarcophagus_sinks_back_into")
 
 
 func snapshot() -> Dictionary:

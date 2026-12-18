@@ -278,25 +278,25 @@ func get_phase_text() -> String:
 	var kind := int(active_pattern.kind) if active_pattern != null else -1
 	match state:
 		BossState.EMERGE:
-			return LocText.mark("CLIMBING OUT OF THE GRAVE")
+			return LocText.mark("gravekeeper.climbing_out_of_grave")
 		BossState.WINDUP, BossState.ATTACK:
 			match kind:
 				BossAttackPattern.Kind.SHOVEL:
-					return LocText.mark("SHOVEL SWEEP - leave the marked fan")
+					return LocText.mark("gravekeeper.shovel_sweep_leave_marked_fan")
 				BossAttackPattern.Kind.PORTALS:
-					return LocText.mark("GRAVE PORTALS - step off the marked graves")
+					return LocText.mark("gravekeeper.grave_portals_step_off_marked")
 				BossAttackPattern.Kind.GATES:
-					return LocText.mark("GHOST GATES - pass through the open gap")
-			return LocText.mark("ATTACKING")
+					return LocText.mark("gravekeeper.ghost_gates_pass_through_open")
+			return LocText.mark("world.attacking")
 		BossState.RECOVERY:
 			if kind == BossAttackPattern.Kind.SHOVEL:
-				return LocText.mark("THE SHOVEL IS STUCK - strike now")
-			return LocText.mark("THE LANTERN DIMS - strike now")
+				return LocText.mark("gravekeeper.shovel_is_stuck_strike_now")
+			return LocText.mark("gravekeeper.lantern_dims_strike_now")
 		BossState.BURROW, BossState.HIDDEN:
-			return LocText.mark("DIGGING A NEW GRAVE")
+			return LocText.mark("gravekeeper.digging_new_grave")
 		BossState.APPROACH:
 			if enraged and fight_time - enraged_at < ENRAGE_HINT_SECONDS:
-				return LocText.mark("THE SOULS RAGE - more graves and gates")
+				return LocText.mark("gravekeeper.souls_rage_more_graves_and")
 	return ""
 
 

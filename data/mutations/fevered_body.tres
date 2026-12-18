@@ -3,7 +3,7 @@
 [resource]
 script = ExtResource("1")
 id = &"fevered_body"
-display_name = "Fevered Body"
-description = "+25% attack rate\n-15% weapon damage"
+display_name = "mutation.fevered_body"
+description = "mutation.plus_25_percent_attack_rate"
 damage_delta = -0.15
 attack_rate_delta = 0.25

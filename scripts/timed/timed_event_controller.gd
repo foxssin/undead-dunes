@@ -479,7 +479,7 @@ func _start(id: StringName, elapsed: float) -> void:
 			announce_id = id
 			model.set_phase(id, TimedEventModel.Phase.ACTIVE)
 			GameAudio.play_sfx(ANNOUNCE_SOUND)
-			hud.show_toast(LocText.msg("{boss} is coming for you at {time}.", _announce_params()))
+			hud.show_toast(LocText.msg("pursuer.boss_is_coming_for_you_at", _announce_params()))
 		TimedEventEntry.Kind.DEATH_MARCH:
 			march_id = id
 			if death_march == null or not death_march.begin(id):
@@ -489,7 +489,7 @@ func _start(id: StringName, elapsed: float) -> void:
 
 func _announce_params() -> Dictionary:
 	# The planned finale's boss (the Pursuer, or the regular finale boss).
-	var name_text := "BOSS"
+	var name_text := "world.boss"
 	if bosses != null and bosses.has_method(&"get_finale_display_name"):
 		name_text = String(bosses.call(&"get_finale_display_name"))
 	elif bosses != null and bosses.has_method(&"get_hunter_display_name"):
@@ -506,11 +506,11 @@ func _show_missed() -> void:
 			continue
 		skip_notices += 1
 		if kind == TimedEventEntry.Kind.RING and model.reason_of(id) == TimedEventModel.MISS_NO_ROOM:
-			hud.show_toast(LocText.msg("The Runner ring could not form safely. It was skipped."))
+			hud.show_toast(LocText.msg("pursuer.runner_ring_could_not_form"))
 		elif kind == TimedEventEntry.Kind.DEATH_MARCH and model.reason_of(id) == TimedEventModel.MISS_NO_ROOM:
-			hud.show_toast(LocText.msg("The Death March could not form safely. It was skipped."))
+			hud.show_toast(LocText.msg("gravekeeper.death_march_could_not_form"))
 		else:
-			hud.show_toast(LocText.msg("A timed event was skipped to keep the boss fight fair."))
+			hud.show_toast(LocText.msg("pursuer.timed_event_was_skipped_to"))
 
 
 func _release_ring_reservation() -> void:
@@ -538,7 +538,7 @@ func _on_finale_reached() -> void:
 				if model.cohort_state == TimedEventModel.Cohort.NONE:
 					model.set_phase(id, TimedEventModel.Phase.DONE)
 					if obelisk_center is Vector3:
-						hud.show_toast(LocText.msg("The Cursed Obelisk sinks into the sand."))
+						hud.show_toast(LocText.msg("combat.cursed_obelisk_sinks_into_sand"))
 					obelisk_center = null
 			TimedEventEntry.Kind.ANNOUNCE:
 				model.set_phase(id, TimedEventModel.Phase.DONE)
@@ -670,7 +670,7 @@ func _advance_obelisk(step: float, elapsed: float) -> void:
 		if boss_busy or (close >= 0.0 and elapsed + TimedEventModel.TIME_EPSILON >= close):
 			model.set_phase(obelisk_id, TimedEventModel.Phase.DONE)
 			if obelisk_center is Vector3:
-				hud.show_toast(LocText.msg("The Cursed Obelisk sinks into the sand."))
+				hud.show_toast(LocText.msg("combat.cursed_obelisk_sinks_into_sand"))
 			obelisk_center = null
 			obelisk_inside = false
 			changed.emit()
@@ -681,7 +681,7 @@ func _advance_obelisk(step: float, elapsed: float) -> void:
 			obelisk_center = found
 			model.set_phase(obelisk_id, TimedEventModel.Phase.ACTIVE)
 			GameAudio.play_sfx(OBELISK_SOUND)
-			hud.show_toast(LocText.msg("A Cursed Obelisk rises. Hold its circle for {seconds} s to summon its guardians.",
+			hud.show_toast(LocText.msg("combat.cursed_obelisk_rises_hold_its",
 				{"seconds": roundi(model.schedule.obelisk_hold_seconds)}))
 			changed.emit()
 		return
@@ -709,13 +709,13 @@ func _advance_hold(step: float) -> void:
 			guardian_wait = 0.0
 			guardian_angle = rng.randf() * TAU
 			GameAudio.play_sfx(SUMMON_SOUND)
-			hud.show_toast(LocText.msg("Guardians summoned! Defeat all {count} for a reward chest.",
+			hud.show_toast(LocText.msg("combat.guardians_summoned_defeat_all_count",
 				{"count": model.cohort_size}))
 		else:
 			model.set_phase(obelisk_id, TimedEventModel.Phase.DONE)
 		changed.emit()
 	elif was_charging and not obelisk_inside:
-		hud.show_toast(LocText.msg("You left the circle. The obelisk's charge was reset."))
+		hud.show_toast(LocText.msg("combat.you_left_circle_obelisks_charge"))
 
 
 func _search_obelisk_point() -> Variant:
@@ -765,7 +765,7 @@ func _summon_guardian(step: float, elapsed: float) -> void:
 		guardian_wait += step
 		if guardian_wait >= model.schedule.obelisk_spawn_give_up_seconds:
 			model.fail_cohort()
-			hud.show_toast(LocText.msg("The guardians vanished into the storm."))
+			hud.show_toast(LocText.msg("combat.guardians_vanished_into_storm"))
 			changed.emit()
 		return
 	guardian_wait = 0.0
@@ -812,9 +812,9 @@ func on_kill_accepted(enemy: Node3D) -> void:
 			"reward": {"levels": 1, "cures": 1, "cure_source": CureEconomyModel.SOURCE_CHALLENGE}})
 		if obelisk_chest_id > 0:
 			obelisk_chest_ids.append(obelisk_chest_id)
-			hud.show_toast(LocText.msg("The guardians fell! A reward chest appeared."))
+			hud.show_toast(LocText.msg("combat.guardians_fell_reward_chest_appeared"))
 	elif model.cohort_state == TimedEventModel.Cohort.FIGHTING or model.cohort_state == TimedEventModel.Cohort.SUMMONING:
-		hud.show_toast(LocText.msg("Guardian defeated. {count} left.",
+		hud.show_toast(LocText.msg("combat.guardian_defeated_count_left",
 			{"count": model.cohort_size - model.defeated_count()}))
 	changed.emit()
 
@@ -826,7 +826,7 @@ func _on_guardian_exiting(id: int) -> void:
 	if _closed or not is_inside_tree() or not model.is_member(id):
 		return
 	if not model.record_loss(id):
-		hud.show_toast(LocText.msg("The guardians vanished into the storm."))
+		hud.show_toast(LocText.msg("combat.guardians_vanished_into_storm"))
 	changed.emit()
 
 
@@ -982,22 +982,22 @@ func refresh_hud() -> void:
 	var lines: Array = []
 	var ratio := -1.0
 	if model.phase_of(ring_id) == TimedEventModel.Phase.WARNING:
-		banner = LocText.msg("RUNNER RING  {seconds}s\nBreak through the circle!", {"seconds": "%.1f" % ring_warning_left})
+		banner = LocText.msg("combat.runner_ring_seconds_s_break", {"seconds": LocText.number(ring_warning_left, 1, 1)})
 	elif model.phase_of(ring_id) == TimedEventModel.Phase.ACTIVE:
-		lines.append(LocText.msg("Runner ring: break through and keep moving!"))
+		lines.append(LocText.msg("combat.runner_ring_break_through_and"))
 	if model.phase_of(vulture_id) == TimedEventModel.Phase.WARNING:
-		banner = LocText.msg("CARRION FLOCK  {seconds}s\nWatch the marked circles!", {"seconds": "%.1f" % vulture_warning_left})
+		banner = LocText.msg("combat.carrion_flock_seconds_s_watch", {"seconds": LocText.number(vulture_warning_left, 1, 1)})
 	elif model.phase_of(vulture_id) == TimedEventModel.Phase.ACTIVE:
-		lines.append(LocText.msg("Carrion flock: wave {wave} / {waves}", {"wave": vulture_subwave,
+		lines.append(LocText.msg("combat.carrion_flock_wave_wave_waves", {"wave": vulture_subwave,
 			"waves": _vulture_subwaves()}))
 	if announce_id != &"" and model.phase_of(announce_id) == TimedEventModel.Phase.ACTIVE:
-		lines.append(LocText.msg("{boss} arrives at {time}", _announce_params()))
+		lines.append(LocText.msg("pursuer.boss_arrives_at_time", _announce_params()))
 	if death_march != null and march_id != &"":
 		var march_phase := model.phase_of(march_id)
 		if march_phase == TimedEventModel.Phase.WARNING and death_march.is_running():
 			banner = _march_banner(death_march.side(), death_march.seconds_left())
 		elif march_phase == TimedEventModel.Phase.ACTIVE:
-			lines.append(LocText.msg("Death March: stay in the marked lane until it passes!"))
+			lines.append(LocText.msg("gravekeeper.death_march_stay_in_marked"))
 	var locator := false
 	var locator_point := Vector2.ZERO
 	var distance := 0.0
@@ -1008,17 +1008,17 @@ func refresh_hud() -> void:
 					distance = _flat(player.global_position, obelisk_center)
 					var total := roundi(model.schedule.obelisk_hold_seconds)
 					if obelisk_inside:
-						lines.append(LocText.msg("Cursed Obelisk: hold the circle {seconds} / {total} s",
-							{"seconds": "%.1f" % model.hold_charge, "total": total}))
+						lines.append(LocText.msg("combat.cursed_obelisk_hold_circle_seconds",
+							{"seconds": LocText.number(model.hold_charge, 1, 1), "total": total}))
 					else:
-						lines.append(LocText.msg("Cursed Obelisk {distance}m: stand in its circle for {total} s (optional)",
+						lines.append(LocText.msg("combat.cursed_obelisk_distance_m_stand",
 							{"distance": roundi(distance), "total": total}))
 					ratio = model.hold_ratio()
 					if camera != null and camera.is_inside_tree():
 						locator = true
 						locator_point = camera.unproject_position((obelisk_center as Vector3) + Vector3.UP)
 			TimedEventModel.Cohort.SUMMONING, TimedEventModel.Cohort.FIGHTING:
-				lines.append(LocText.msg("Obelisk guardians left: {count}",
+				lines.append(LocText.msg("combat.obelisk_guardians_left_count",
 					{"count": model.cohort_size - model.defeated_count()}))
 	hud.update_timed_event(banner, lines, ratio)
 	hud.update_timed_locator(locator, locator_point, distance)
@@ -1029,12 +1029,12 @@ static func _march_banner(which: int, seconds: int) -> Dictionary:
 	var params := {"seconds": seconds}
 	match which:
 		DeathMarchScript.SIDE_ABOVE:
-			return LocText.msg("DEATH MARCH FROM ABOVE  {seconds}s\nStep into the marked lane!", params)
+			return LocText.msg("gravekeeper.death_march_from_above_seconds", params)
 		DeathMarchScript.SIDE_BELOW:
-			return LocText.msg("DEATH MARCH FROM BELOW  {seconds}s\nStep into the marked lane!", params)
+			return LocText.msg("gravekeeper.death_march_from_below_seconds", params)
 		DeathMarchScript.SIDE_LEFT:
-			return LocText.msg("DEATH MARCH FROM THE LEFT  {seconds}s\nStep into the marked lane!", params)
-	return LocText.msg("DEATH MARCH FROM THE RIGHT  {seconds}s\nStep into the marked lane!", params)
+			return LocText.msg("gravekeeper.death_march_from_left_seconds", params)
+	return LocText.msg("gravekeeper.death_march_from_right_seconds", params)
 
 
 # ------------------------------------------------------------------ helpers --

@@ -52,6 +52,10 @@ const SCRAP := &"scrap_guardians"
 const TOTEM := &"thunder_totem"
 const Contract := preload("res://tests/fixtures/passive_contract.gd")
 const SECTION_MINIMUMS := {"model": 30, "open": 30, "change": 28, "cancel": 22, "locale": 12}
+# Independent English card names of the six automatic passives (the catalog
+# stores neutral name keys; en.po carries this English).
+const AUTOMATIC_NAMES_EN := {WARDEN: "Warden Blades", SENTINEL: "Sentinel Revolvers", SCRAP: "Scrap Guardians",
+	TOTEM: "Thunder Totem", &"phantom_executioner": "Phantom Executioner", &"carrion_swarm": "Carrion Swarm"}
 
 var checks := 0
 var failures := 0
@@ -320,6 +324,77 @@ func loadout_text() -> String:
 	return ProfileCodec.encode(gp.get_profile())
 
 
+# ---------------------------------------------------- message key helpers --
+# Stored text is a stable neutral KEY; localization/en.po msgstr is the
+# authoritative English. Every check keeps its own independent English literal.
+
+func _en(text: Variant, context: String = "") -> String:
+	# English source of a genuine key; "" for anything else, so a legacy
+	# English literal (an in-memory alias) never passes as a stored key.
+	var key := String(text)
+	return LocText.source(key, context) if LocText.is_key(key, context) else ""
+
+
+func _po_entries(language: String) -> Dictionary:
+	# One shipped PO file as written on disk: "context\u0004key" -> msgstr
+	# (header skipped). Parsed from the file, so the in-memory legacy English
+	# aliases never count as catalog entries.
+	var result := {}
+	var entry := {}
+	var field := ""
+	var lines := FileAccess.get_file_as_string("res://localization/%s.po" % language).split("\n")
+	lines.append("")
+	for raw_line: String in lines:
+		var line := raw_line.strip_edges()
+		if line.begins_with("#"):
+			continue
+		if line.is_empty() or ((line.begins_with("msgctxt ") or line.begins_with("msgid ")) and entry.has("msgstr")):
+			if entry.has("msgstr") and not String(entry.get("msgid", "")).is_empty():
+				result[String(entry.get("msgctxt", "")) + "\u0004" + String(entry["msgid"])] = String(entry["msgstr"])
+			entry = {}
+			field = ""
+			if line.is_empty():
+				continue
+		for field_name: String in ["msgctxt", "msgid", "msgstr"]:
+			if line.begins_with(field_name + " "):
+				field = field_name
+				entry[field] = ""
+				line = line.substr(field_name.length() + 1).strip_edges()
+				break
+		if not field.is_empty() and line.length() >= 2 and line.begins_with("\"") and line.ends_with("\""):
+			entry[field] = String(entry[field]) + line.substr(1, line.length() - 2).c_unescape()
+	return result
+
+
+func _po_catalogs() -> Dictionary:
+	# en / de / pl entries as written on disk.
+	var catalogs := {}
+	for language: String in ["en", "de", "pl"]:
+		catalogs[language] = _po_entries(language)
+	return catalogs
+
+
+func _po_has(catalogs: Dictionary, language: String, english: String, context: String = "", translated: bool = false) -> bool:
+	# true when en.po holds at least one neutral key (in `context`) whose msgstr
+	# is exactly `english`, and `language` carries EVERY such key in the same
+	# context with a non-empty msgstr keeping the English placeholders
+	# (`translated`: DE / PL must also differ from the English text).
+	var english_catalog: Dictionary = catalogs.get("en", {})
+	var catalog: Dictionary = catalogs.get(language, {})
+	var found := false
+	for slot: String in english_catalog:
+		var key := slot.get_slice("\u0004", 1)
+		if slot.get_slice("\u0004", 0) != context or String(english_catalog[slot]) != english or key == english \
+				or not LocText.is_key(key, context):
+			continue
+		found = true
+		var text := String(catalog.get(slot, ""))
+		if text.is_empty() or LocText.placeholders(text) != LocText.placeholders(english) \
+				or (translated and language != "en" and text == english):
+			return false
+	return found
+
+
 # ------------------------------------------------------------------ model --
 
 func _test_model() -> void:
@@ -390,17 +465,22 @@ func _test_model() -> void:
 	check(counted == Contract.FILTER_COUNTS and counted == {&"": 21, &"offensive": 11, &"defensive": 6, &"utility": 4}
 		and Contract.FILTER_COUNTS_BEFORE_SURVIVAL_TRAITS == {&"": 18, &"offensive": 9, &"defensive": 5, &"utility": 4},
 		"filter members 21 / 11 / 6 / 4 (18 / 9 / 5 / 4 before the survival traits)")
-	check(PassiveCatalog.source_messages().has("Offensive") and PassiveCatalog.source_messages().has("Utility"),
+	# Source messages are neutral keys: the exact category keys, English via en.po.
+	var sources := PassiveCatalog.source_messages()
+	check(sources.has("shared.offensive") and _en("shared.offensive") == "Offensive"
+		and sources.has("shared.utility") and _en("shared.utility") == "Utility",
 		"category names are catalog source messages")
-	for language in ["en", "de", "pl"]:
-		var catalog := FileAccess.get_file_as_string("res://localization/%s.po" % language)
+	# Each English message is the en.po msgstr of a neutral key that DE / PL
+	# carry in the same context with the same placeholders.
+	var catalogs := _po_catalogs()
+	for language: String in ["en", "de", "pl"]:
 		var present := true
 		for message in ["Offensive", "Defensive", "Utility", "All", "Choose a passive for slot {slot}", "Equip {passive} in slot {slot}",
 				"Unequip {passive}", "Equipped in this slot", "Equipped in slot {slot}", "Locked: {cost} SP in the {character} tree",
 				"No passives in this category yet. More passives will follow in later updates.",
 				"Choose another category to see available passives.",
 				"Already equipped in slot {slot}. A passive can be equipped only once per character."]:
-			present = present and catalog.contains("msgid \"%s\"" % message.c_escape())
+			present = present and _po_has(catalogs, language, String(message))
 		check(present, "%s.po carries the selection dialog messages" % language)
 	# A synthetic loadout: capacity 2 of 3, Warden in slot 1, Sentinel owned,
 	# Scrap locked.
@@ -541,10 +621,12 @@ func _test_open() -> void:
 		states[passive_id] = String((card.find_child("State", true, false) as Label).text)
 		# CHANGED CONTRACT (risk traits): a cardless trait's card is marked
 		# "(trait)" (independent names from the contract fixture).
-		var shown_name := PassiveCatalog.display_name(passive_id)
+		# The catalog stores name keys; the card shows the rendered English
+		# (independent literals for the six automatic passives).
+		var shown_name := String(AUTOMATIC_NAMES_EN.get(passive_id, ""))
 		if Contract.TRAIT_PASSIVES.has(passive_id):
 			shown_name = "%s (trait)" % String(Contract.TRAIT_NAMES[passive_id])
-		check(String((card.find_child("Name", true, false) as Label).text) == shown_name
+		check(not shown_name.is_empty() and String((card.find_child("Name", true, false) as Label).text) == shown_name
 			and (card.find_child("Icon", true, false) as TextureRect).texture != null, "%s card: name and pixel icon" % passive_id)
 	check(String(states[SENTINEL]) == "Equipped in this slot", "Sentinel: Equipped in this slot")
 	check(String(states[WARDEN]) == "Owned", "Warden: Owned")
@@ -736,8 +818,10 @@ func _test_open() -> void:
 			and (picker.call("visible_cards") as Array) == [Contract.MOMENTUM, Contract.SOUL_COLLECTOR, Contract.GAMBLER,
 				Contract.OVERDRIVE],
 			"Utility: exactly the contract's Utility cards (Momentum, Soul Collector, Gambler, Overdrive), no empty-category note")
-		check(StringName(picker.get("selected")) == first_utility
-			and String(picker.call("detail_text")).contains(PassiveCatalog.display_name(first_utility))
+		# The detail shows the rendered English name (independent contract name).
+		var first_name := String(Contract.TRAIT_NAMES.get(first_utility, ""))
+		check(StringName(picker.get("selected")) == first_utility and not first_name.is_empty()
+			and String(picker.call("detail_text")).contains(first_name)
 			and not String(picker.call("detail_text")).contains("Choose another category to see available passives."),
 			"Utility: the first card is selected and detailed")
 		check(card_in_list(picker, first_utility) and loadout_text() == before,

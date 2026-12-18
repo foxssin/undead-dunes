@@ -105,11 +105,11 @@ func on_defeated(enemy: Node3D, origin: Vector3, reward_cures: int, fallen_name:
 		chest_id = reward_chests.request_chest({"key": CHEST_KEY_PREFIX + str(_victory_token),
 			"source": CHEST_SOURCE, "origin": origin, "reward": reward})
 	if chest_id > 0:
-		_toast(LocText.msg("{boss} has fallen! The hunter becomes the hunted. A special chest appeared.",
+		_toast(LocText.msg("pursuer.boss_has_fallen_hunter_becomes",
 			{"boss": LocText.msg(fallen_name)}))
 	else:
 		reward_rejections += 1
-		_toast(LocText.msg("{boss} has fallen!", {"boss": LocText.msg(fallen_name)}))
+		_toast(LocText.msg("toast.boss_has_fallen", {"boss": LocText.msg(fallen_name)}))
 	victory_committed.emit(hunter_boss_id(), _victory_token)
 	return true
 
@@ -147,11 +147,11 @@ func _on_status_changed(status: int) -> void:
 		return
 	var params := {"boss": LocText.msg(String(bosses.get_hunter_display_name()))}
 	if status == BOSS_DIRECTOR.HunterStatus.WARNING:
-		_toast(LocText.msg("{boss} has found your trail.", params))
+		_toast(LocText.msg("pursuer.boss_has_found_your_trail", params))
 	elif status == BOSS_DIRECTOR.HunterStatus.RETRY:
-		_toast(LocText.msg("{boss} lost your trail. It will hunt you again.", params))
+		_toast(LocText.msg("pursuer.boss_lost_your_trail_it", params))
 	elif status == BOSS_DIRECTOR.HunterStatus.FAILED:
-		_toast(LocText.msg("{boss} cannot rise this run. No reward.", params))
+		_toast(LocText.msg("pursuer.boss_cannot_rise_this_run", params))
 
 
 func _toast(message: Variant) -> void:

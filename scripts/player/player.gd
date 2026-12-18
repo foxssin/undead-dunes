@@ -2034,44 +2034,44 @@ func trait_hud_lines() -> Array:
 		match StringName(entry["kind"]):
 			&"low_health", &"isolation":
 				# Last Stand; PassiveTraitRuntime.HUD_ISOLATION (Lone Survivor)
-				lines.append(LocText.msg("{name} (active)" if bool(entry["active"]) else "{name} (inactive)", {"name": shown}))
+				lines.append(LocText.msg("mutation.name_active" if bool(entry["active"]) else "mutation.name_inactive", {"name": shown}))
 			&"wounded_target":
 				# PassiveTraitRuntime.HUD_WOUNDED_TARGET (Executioner)
-				lines.append(LocText.msg("{name}: +{percent}% vs enemies below {threshold}% health", {"name": shown,
+				lines.append(LocText.msg("king.name_percent_percent_vs_enemies", {"name": shown,
 					"percent": LocText.format_number(float(entry["bonus"]) * 100.0, 0, 0),
 					"threshold": int(entry.get("threshold", 0))}))
 			&"momentum":
-				lines.append(LocText.msg("{name}: +{percent}% walking speed", {"name": shown,
+				lines.append(LocText.msg("king.name_percent_percent_walking_speed", {"name": shown,
 					"percent": LocText.format_number(float(entry["bonus"]) * 100.0, 0, 0)}))
 			&"missing_health":
-				lines.append(LocText.msg("{name}: +{percent}% attack rate", {"name": shown,
+				lines.append(LocText.msg("king.name_percent_percent_attack_rate", {"name": shown,
 					"percent": LocText.format_number(float(entry["bonus"]) * 100.0, 0, 0)}))
 			&"elite":
 				# PassiveTraitRuntime.HUD_ELITE
-				lines.append(LocText.msg("{name}: +{percent}% vs elites and bosses", {"name": shown,
+				lines.append(LocText.msg("king.name_percent_percent_vs_elites", {"name": shown,
 					"percent": LocText.format_number(float(entry["bonus"]) * 100.0, 0, 0)}))
 			&"kill_heal":
 				# PassiveTraitRuntime.HUD_KILL_HEAL
-				lines.append(LocText.msg("{name}: {count}/{kills} kills", {"name": shown,
+				lines.append(LocText.msg("king.name_count_kills_kills", {"name": shown,
 					"count": int(entry.get("count", 0)), "kills": int(entry.get("kills", 0))}))
 			&"lethal_rescue":
 				# PassiveTraitRuntime.HUD_RESCUE
-				lines.append(LocText.msg("{name} (ready)" if bool(entry["active"]) else "{name} (used)", {"name": shown}))
+				lines.append(LocText.msg("king.name_ready" if bool(entry["active"]) else "king.name_used", {"name": shown}))
 			&"run_xp":
 				# PassiveTraitRuntime.HUD_RUN_XP
-				lines.append(LocText.msg("{name}: +{percent}% XP", {"name": shown,
+				lines.append(LocText.msg("king.name_percent_percent_xp", {"name": shown,
 					"percent": LocText.format_number(float(entry["bonus"]) * 100.0, 0, 0)}))
 			&"luck":
 				# PassiveTraitRuntime.HUD_LUCK
-				lines.append(LocText.msg("{name}: +{percent}% Luck", {"name": shown,
+				lines.append(LocText.msg("king.name_percent_percent_luck", {"name": shown,
 					"percent": LocText.format_number(float(entry["bonus"]) * 100.0, 0, 0)}))
 			&"infection_slow":
 				# PassiveTraitRuntime.HUD_INFECTION_SLOW
-				lines.append(LocText.msg("{name}: infection {percent}% slower", {"name": shown,
+				lines.append(LocText.msg("king.name_infection_percent_percent_slower", {"name": shown,
 					"percent": LocText.format_number(float(entry["bonus"]) * 100.0, 0, 0)}))
 			&"ultimate_charge":
 				# PassiveTraitRuntime.HUD_ULTIMATE_CHARGE
-				lines.append(LocText.msg("{name}: +{percent}% Ultimate charge", {"name": shown,
+				lines.append(LocText.msg("king.name_percent_percent_ultimate_charge", {"name": shown,
 					"percent": LocText.format_number(float(entry["bonus"]) * 100.0, 0, 0)}))
 			_:
 				lines.append(shown)

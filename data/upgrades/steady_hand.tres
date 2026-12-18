@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1_upgrade")
 id = &"steady_hand"
-display_name = "STEADY HAND"
-description = "Stand still for 1 second: your next shot deals extra damage. Moving or dashing cancels the charge."
+display_name = "skill.steady_hand"
+description = "skill.stand_still_for_1_second"
 category = 0
 character_tags = PackedStringArray("gunslinger")
 max_rank = 3

@@ -69,19 +69,19 @@ func _build_feedback() -> void:
 	status_label.add_theme_color_override("font_color", Color(0.95, 0.88, 0.74))
 	column.add_child(status_label)
 	prompt_bar = PromptBar.new()
-	prompt_bar.set_entries([[GameInput.PROMPT_BACK, LocText.mark("Back")]])
+	prompt_bar.set_entries([[GameInput.PROMPT_BACK, LocText.mark("prompt.back")]])
 	column.add_child(prompt_bar)
 
 
 func loading_message() -> String:
 	# The confirmed starting world's own loading line (MapDefinition
-	# loading_message, an English source message translated by the Label);
-	# the Desert default otherwise.
+	# loading_message, a message key translated by the Label); the Desert
+	# default otherwise.
 	var catalog: ProgressionCatalog = GameProgress.get_catalog()
 	var map: MapDefinition = catalog.get_starting_map(RunSession.selected_map_id) if catalog != null else null
 	if map != null and not map.loading_message.is_empty():
 		return map.loading_message
-	return LocText.mark("Preparing the dunes...")
+	return LocText.mark("prompt.preparing_dunes")
 
 
 func _unhandled_input(event: InputEvent) -> void:

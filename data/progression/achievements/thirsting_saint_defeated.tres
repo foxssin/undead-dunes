@@ -7,8 +7,8 @@
 [resource]
 script = ExtResource("1_achievement")
 id = &"thirsting_saint_defeated"
-display_name = "Mirror Breaker"
-description = "Summon the Thirsting Saint at the Mirrored Oasis and defeat it."
+display_name = "progress.mirror_breaker"
+description = "progress.summon_thirsting_saint_at_mirrored"
 metric = &"optional_bosses_defeated"
 subject = &"thirsting_saint"
 goal = 1

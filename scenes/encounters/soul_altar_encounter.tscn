@@ -7,9 +7,9 @@
 script = ExtResource("1_script")
 area_id = &"necropolis"
 site_id = &"soul_altar"
-display_name = "Soul Altar"
+display_name = "gravekeeper.soul_altar"
 site_scene = ExtResource("2_site")
-prompt_verb = "Examine"
+prompt_verb = "combat.examine"
 site_lifetime_seconds = 90.0
 footprint_margin = 1.8
 beam_color = Color(1, 0.62, 0.3, 0.45)

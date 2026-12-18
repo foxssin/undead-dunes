@@ -20,9 +20,9 @@ const MAP_SELECTION_PATH := "res://scenes/ui/menus/map_selection.tscn"
 # (menu_order, card_title).
 #
 # CONTROLLER AND LANGUAGE
-#   - Card texts are English SOURCE messages from the CharacterDefinition
-#     resources. The labels translate them automatically, so a language
-#     change refreshes the cards without rebuilding them.
+#   - Card texts are message keys from the CharacterDefinition resources.
+#     The labels translate them automatically, so a language change
+#     refreshes the cards without rebuilding them.
 #   - Confirm selects the focused card, Start (the pause button) plays,
 #     Back/Escape returns to the starting-world selection (MapSelection),
 #     which highlights the confirmed world again. Focus neighbours are rebuilt whenever
@@ -206,17 +206,17 @@ func _ready() -> void:
 		# the Gravekeeper (MapDefinition.regular_boss). Whole sentences per case.
 		var keeper_world: bool = RunSession.selected_map_id != &"" and RunSession.selected_map_id != BOSS_RULES.hunter_map_id
 		if RunSession.selected_mode == RunSession.Mode.SURVIVAL and keeper_world:
-			instructions.text = LocText.mark("Choose a weapon. Survive the timed events, then slay the Gravekeeper that rises at 5:00.")
+			instructions.text = LocText.mark("gravekeeper.choose_weapon_survive_timed_events")
 		elif RunSession.selected_mode == RunSession.Mode.SURVIVAL:
-			instructions.text = LocText.mark("Choose a weapon. Survive the timed events, then slay the Dune Abomination that rises at 5:00.")
+			instructions.text = LocText.mark("character.choose_weapon_survive_timed_events")
 		elif RunSession.selected_mode == RunSession.Mode.SURVIVAL_15 and keeper_world:
 			# A world without the hunter: its regular boss is the finale
 			# (BossDirector REGULAR FINALE).
-			instructions.text = LocText.mark("Choose a weapon. Survive fifteen minutes of timed events and two Gravekeepers, then slay the final Gravekeeper at 15:00.")
+			instructions.text = LocText.mark("gravekeeper.choose_weapon_survive_fifteen_minutes")
 		elif RunSession.selected_mode == RunSession.Mode.SURVIVAL_15:
-			instructions.text = LocText.mark("Choose a weapon. Survive fifteen minutes of timed events and two Abominations, then slay the Gravebound Pursuer at 15:00.")
+			instructions.text = LocText.mark("pursuer.choose_weapon_survive_fifteen_minutes")
 		else:
-			instructions.text = LocText.mark("Choose a weapon. Shape your run. A boss rises every five minutes.")
+			instructions.text = LocText.mark("character.choose_weapon_shape_your_run_boss")
 	selected_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	_build_ultimate_panel()
 	_build_world_label()
@@ -231,10 +231,10 @@ func _ready() -> void:
 	back_button.pressed.connect(_back)
 	get_viewport().size_changed.connect(_update_columns)
 	prompt_bar = PromptBar.new()
-	prompt_bar.set_entries([[GameInput.PROMPT_NAVIGATE, LocText.mark("Choose")],
-		[GameInput.PROMPT_CONFIRM, LocText.mark("Select")],
-		[GameInput.PROMPT_LOADOUT, LocText.mark("Loadout")], [GameInput.PAUSE_ACTION, LocText.mark("Play")],
-		[GameInput.PROMPT_BACK, LocText.mark("Back")]])
+	prompt_bar.set_entries([[GameInput.PROMPT_NAVIGATE, LocText.mark("prompt.choose")],
+		[GameInput.PROMPT_CONFIRM, LocText.mark("prompt.select")],
+		[GameInput.PROMPT_LOADOUT, LocText.mark("skill.loadout")], [GameInput.PAUSE_ACTION, LocText.mark("prompt.play")],
+		[GameInput.PROMPT_BACK, LocText.mark("prompt.back")]])
 	hint_label.add_sibling(prompt_bar)
 	hint_label.hide()
 	GameLocale.locale_changed.connect(_on_locale_changed)
@@ -401,7 +401,7 @@ func _render_lock(character: int) -> void:
 	var names := PackedStringArray()
 	for source: String in GameProgress.get_missing_requirement_names(UnlockDefinition.TargetKind.CHARACTER, definition.id):
 		names.append(LocText.translate(source))
-	label.text = LocText.tr_format("Locked. Requires: {requirements}", {"requirements": ", ".join(names)})
+	label.text = LocText.tr_format("progress.locked_requires_requirements", {"requirements": ", ".join(names)})
 	_queue_card_fit()
 
 func _reveal_card(card: Control) -> void:
@@ -437,7 +437,7 @@ func _render_selected_label() -> void:
 	# Names are translated individually and inserted into one translatable
 	# sentence pattern (never glued fragments).
 	var definition := CHARACTERS.get_definition(selected_id)
-	selected_label.text = LocText.tr_format("Selected: {character} / {weapon}", {
+	selected_label.text = LocText.tr_format("character.selected_character_weapon", {
 		"character": LocText.msg(definition.display_name),
 		"weapon": LocText.msg(definition.weapon.display_name if definition.weapon != null else ""),
 	})
@@ -580,8 +580,8 @@ func world_summary_text() -> String:
 	# refused one is explained by world_label), otherwise a request to go back.
 	for view: Dictionary in GameProgress.get_starting_map_views():
 		if StringName(view["id"]) == RunSession.selected_map_id:
-			return LocText.tr_format("World: {world}", {"world": LocText.translate(String(view["name"]))})
-	return LocText.translate(LocText.mark("No valid world is selected. Go back to choose one."))
+			return LocText.tr_format("pursuer.world_world", {"world": LocText.translate(String(view["name"]))})
+	return LocText.translate(LocText.mark("world_select.no_valid_world_is_selected"))
 
 func _render_world() -> void:
 	if world_label == null:
@@ -609,14 +609,14 @@ func _build_ultimate_panel() -> void:
 	actions.add_theme_constant_override("separation", 12)
 	column.add_child(actions)
 	loadout_button = Button.new()
-	loadout_button.text = LocText.mark("Loadout")
+	loadout_button.text = LocText.mark("skill.loadout")
 	loadout_button.custom_minimum_size.y = 40
 	loadout_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	loadout_button.pressed.connect(_open_loadout)
 	actions.add_child(loadout_button)
 	skill_tree_button = Button.new()
 	skill_tree_button.name = "SkillTreeButton"
-	skill_tree_button.text = LocText.mark("Skill Tree")
+	skill_tree_button.text = LocText.mark("skill_tree.skill_tree")
 	skill_tree_button.custom_minimum_size.y = 40
 	skill_tree_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	skill_tree_button.pressed.connect(_open_skill_tree)
@@ -751,13 +751,13 @@ func _render_ultimates() -> void:
 	for id in ultimate_ids:
 		var title := _ultimate_name(id)
 		if is_ultimate_locked(id):
-			title = LocText.tr_format("{name} (locked)", {"name": title})
-		var detail := LocText.translate("Play this run without an Ultimate.")
+			title = LocText.tr_format("skill.name_locked", {"name": title})
+		var detail := LocText.translate("skill.play_this_run_without_ultimate")
 		if id != ULTIMATE_NONE:
 			detail = LocText.translate(UltimateCatalog.description(id))
 			if is_ultimate_locked(id):
 				var view: Dictionary = ultimate_views.get(id, {})
-				detail = LocText.tr_format("Locked. {hint}", {"hint": LocText.render(view.get("hint", ""))})
+				detail = LocText.tr_format("skill.locked_hint", {"hint": LocText.render(view.get("hint", ""))})
 		var tooltip := detail
 		if id != ULTIMATE_NONE and is_ultimate_locked(id):
 			tooltip += "\n" + LocText.translate(UltimateCatalog.description(id))
@@ -766,7 +766,7 @@ func _render_ultimates() -> void:
 	loadout_modal.call("configure", LocText.translate(definition.display_name), data, wallet, selected_ultimate)
 	loadout_modal.call("configure_passives", definition.id)
 	ultimate_buttons.assign(loadout_modal.option_buttons)
-	wallet_label.text = LocText.tr_format("{ultimate} · Coins: {coins} · Skill Points: {points}",
+	wallet_label.text = LocText.tr_format("skill.ultimate_coins_coins_skill_points",
 		{"ultimate": _ultimate_name(selected_ultimate), "coins": int(wallet.coins), "points": int(wallet.points)}) \
 		+ "\n" + passive_summary(definition.id)
 
@@ -776,23 +776,23 @@ func passive_summary(character_id: StringName) -> String:
 	for passive_id: StringName in GameProgress.get_run_passives(character_id):
 		names.append(LocText.translate(PassiveCatalog.display_name(passive_id)))
 	if names.is_empty():
-		return LocText.translate("Passives: none equipped")
-	return LocText.tr_format("Passives: {passives}", {"passives": ", ".join(names)})
+		return LocText.translate("shared.passives_none_equipped")
+	return LocText.tr_format("shared.passives_passives", {"passives": ", ".join(names)})
 
 func _ultimate_name(ultimate_id: StringName) -> String:
 	if ultimate_id == ULTIMATE_NONE:
-		return LocText.translate("No Ultimate")
+		return LocText.translate("skill.no_ultimate")
 	return LocText.translate(UltimateCatalog.display_name(ultimate_id))
 
 func _ultimate_info_text(ultimate_id: StringName) -> String:
 	if ultimate_id == ULTIMATE_NONE:
-		return LocText.translate("Play this run without an Ultimate.")
+		return LocText.translate("skill.play_this_run_without_ultimate")
 	var view: Dictionary = ultimate_views.get(ultimate_id, {})
 	var description := LocText.translate(UltimateCatalog.description(ultimate_id))
 	if is_ultimate_locked(ultimate_id):
-		return LocText.tr_format("Locked. {hint}", {"hint": LocText.render(view.get("hint", ""))}) + "\n" + description
-	var status := LocText.translate("Equipped") if ultimate_id == selected_ultimate \
-		else LocText.translate("Unlocked: select to equip")
+		return LocText.tr_format("skill.locked_hint", {"hint": LocText.render(view.get("hint", ""))}) + "\n" + description
+	var status := LocText.translate("skill.equipped") if ultimate_id == selected_ultimate \
+		else LocText.translate("skill.unlocked_select_to_equip")
 	return status + "\n" + description
 
 func _card_for_id(character: int) -> Button:

@@ -789,8 +789,8 @@ func describe_selected_skills() -> String:
 	var parts := PackedStringArray()
 	for id in get_selected_skills():
 		var definition := get_definition(id)
-		var badge := LocText.translate("[MAX]") if is_skill_exhausted(id) else describe_rank(id)
-		parts.append(LocText.tr_format("{name}  {rank}", {"name": LocText.msg(definition.display_name), "rank": badge}))
+		var badge := LocText.translate("upgrade_menu.max") if is_skill_exhausted(id) else describe_rank(id)
+		parts.append(LocText.tr_format("upgrade_menu.name_rank", {"name": LocText.msg(definition.display_name), "rank": badge}))
 	return ", ".join(parts)
 
 
@@ -801,5 +801,5 @@ func describe_rank(id: StringName) -> String:
 	if definition == null:
 		return ""
 	if definition.is_uncapped():
-		return LocText.tr_format("[rank {rank}]", {"rank": get_rank(id)})
-	return LocText.tr_format("[{rank}/{max}]", {"rank": get_rank(id), "max": definition.max_rank})
+		return LocText.tr_format("upgrade_menu.rank_rank", {"rank": get_rank(id)})
+	return LocText.tr_format("upgrade_menu.rank_max", {"rank": get_rank(id), "max": definition.max_rank})

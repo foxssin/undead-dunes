@@ -7,8 +7,8 @@
 [resource]
 script = ExtResource("1_achievement")
 id = &"survival_two_characters"
-display_name = "Seasoned Survivors"
-description = "Win Survive 5 Min runs with 2 different characters."
+display_name = "progress.seasoned_survivors"
+description = "progress.win_survive_5_min_runs"
 metric = &"survival_victory_characters"
 goal = 2
 platform_api_name = "ACH_SEASONED_SURVIVORS"

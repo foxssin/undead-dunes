@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1_upgrade")
 id = &"extra_pellets"
-display_name = "EXTRA PELLETS"
-description = "More pellets inside the same spread. Total volley damage +20% per rank, shared across all pellets."
+display_name = "upgrade.extra_pellets"
+description = "upgrade.more_pellets_inside_same_spread"
 category = 0
 character_tags = PackedStringArray("scattergunner")
 max_rank = 3

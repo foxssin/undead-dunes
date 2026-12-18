@@ -219,9 +219,9 @@ func describe_active() -> String:
 	if not is_active():
 		return ""
 	if active.is_charge_based():
-		return LocText.tr_format("{blessing}: {effect} (charges left: {charges})",
+		return LocText.tr_format("oasis.blessing_effect_charges_left_charges",
 			{"blessing": LocText.msg(active.display_name), "effect": active.describe_short(), "charges": charges})
-	return LocText.tr_format("{blessing}: {effect} ({seconds}s)", {"blessing": LocText.msg(active.display_name),
+	return LocText.tr_format("oasis.blessing_effect_seconds_s", {"blessing": LocText.msg(active.display_name),
 		"effect": active.describe_short(), "seconds": ceili(remaining)})
 
 
@@ -233,13 +233,13 @@ func replacement_msg(incoming: BlessingDefinition) -> Dictionary:
 	var clean := incoming.sanitized()
 	if active.id == clean.id:
 		if clean.is_charge_based():
-			return LocText.msg("Refreshes your blessing to {charges} charges (no stacking)", {"charges": clean.charges})
-		return LocText.msg("Refreshes your blessing to {seconds}s (no stacking)",
+			return LocText.msg("oasis.refreshes_your_blessing_to_charges", {"charges": clean.charges})
+		return LocText.msg("oasis.refreshes_your_blessing_to_seconds",
 			{"seconds": roundi(clean.duration_seconds)})
 	if active.is_charge_based():
-		return LocText.msg("Replaces {blessing} (charges left: {charges})",
+		return LocText.msg("oasis.replaces_blessing_charges_left_charges",
 			{"blessing": LocText.msg(active.display_name), "charges": charges})
-	return LocText.msg("Replaces {blessing} ({seconds}s left)",
+	return LocText.msg("oasis.replaces_blessing_seconds_s_left",
 		{"blessing": LocText.msg(active.display_name), "seconds": ceili(remaining)})
 
 

@@ -5,12 +5,12 @@
 [resource]
 script = ExtResource("1")
 id = &"memory_cache"
-display_name = "Memory Cache"
+display_name = "insight.memory_cache"
 required_rank = 2
 allowed_areas = PackedStringArray("surface")
 visual_kind = "cache"
 reward_kind = "quest"
 global_claim = true
 xp_fraction = 0.5
-human_text = "A sealed crate wrapped in a waterless shroud. Inside, a traveller's last memory: a shrine where the dunes still echo. It points you onward."
-mutated_text = "The seal cracks at your touch. The memory recoils, then shows you a shrine further on, where the echo still waits."
+human_text = "insight.sealed_crate_wrapped_in_waterless"
+mutated_text = "insight.seal_cracks_at_your_touch"

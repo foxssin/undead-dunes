@@ -8,7 +8,7 @@
 script = ExtResource("1_enemy")
 appearance = ExtResource("9_appearance")
 id = &"gravebound_pursuer"
-display_name = "The Gravebound Pursuer"
+display_name = "pursuer.gravebound_pursuer"
 is_boss = true
 movement_speed = 3.2
 max_health = 90000

@@ -147,7 +147,7 @@ func render() -> void:
 		return
 	view = GameProgress.get_passive_loadout_view(character_id)
 	var name_text := _character_name(character_id)
-	title_label.text = LocText.tr_format("Passive slots of {character}", {"character": name_text})
+	title_label.text = LocText.tr_format("shared.passive_slots_of_character", {"character": name_text})
 	var blocked := StringName(view.get("block_reason", &""))
 	var slots: Array = view.get("slots", [])
 	for index in range(slot_buttons.size()):
@@ -156,16 +156,16 @@ func render() -> void:
 		var locked := bool(data.get("locked", true))
 		var label := slot_labels[index]
 		if locked:
-			label.text = LocText.tr_format("Slot {slot}: locked - unlock it with Passive Slots on the Shared page ({cost} SP)",
+			label.text = LocText.tr_format("shared.slot_slot_locked_unlock_it",
 				{"slot": index + 1, "cost": int(data.get("unlock_cost", 0))})
 			slot_icons[index].texture = IconArt.texture(&"lock")
 			label.add_theme_color_override("font_color", MUTED)
 		elif passive_id == PassiveCatalog.NONE:
-			label.text = LocText.tr_format("Slot {slot}: empty", {"slot": index + 1})
+			label.text = LocText.tr_format("shared.slot_slot_empty", {"slot": index + 1})
 			slot_icons[index].texture = IconArt.texture(&"passive_slots")
 			label.add_theme_color_override("font_color", INK)
 		else:
-			label.text = LocText.tr_format("Slot {slot}: {passive}", {"slot": index + 1,
+			label.text = LocText.tr_format("shared.slot_slot_passive", {"slot": index + 1,
 				"passive": LocText.translate(PassiveCatalog.display_name(passive_id))})
 			slot_icons[index].texture = IconArt.texture(PassiveCatalog.icon_id(passive_id))
 			label.add_theme_color_override("font_color", TEAL)
@@ -181,7 +181,7 @@ func render() -> void:
 
 func hint_text() -> String:
 	var parts := PackedStringArray()
-	parts.append(LocText.translate("Press a slot to choose its passive in a list; only Equip or Unequip changes it. Empty slots are allowed; a passive works on its own and needs no button."))
+	parts.append(LocText.translate("shared.press_slot_to_choose_its"))
 	# Every passive not owned yet names where it is bought or earned (more
 	# than one passive exists, so an owned one never hides the others).
 	for raw: Variant in view.get("known", []):
@@ -189,12 +189,12 @@ func hint_text() -> String:
 		if bool(known.get("owned", false)):
 			continue
 		parts.append(OriginText.locked_detail_text(known, LocText.translate(String(known.get("name", "")))))
-	parts.append(LocText.translate("More passives will follow in later updates."))
+	parts.append(LocText.translate("shared.more_passives_will_follow_in"))
 	var blocked := StringName(view.get("block_reason", &""))
 	if blocked == &"read_only":
-		parts.append(LocText.translate("This progress file is read-only. Nothing can be bought or reset."))
+		parts.append(LocText.translate("skill_tree.this_progress_file_is_read"))
 	elif blocked == &"run_active":
-		parts.append(LocText.translate("Skill trees can only be changed between runs."))
+		parts.append(LocText.translate("skill_tree.skill_trees_can_only_be"))
 	return "\n".join(parts)
 
 
@@ -231,7 +231,7 @@ func _on_slot_pressed(index: int) -> void:
 		return
 	var data: Dictionary = slots[index]
 	if bool(data.get("locked", true)):
-		_message = LocText.msg("Slot {slot} is locked. Unlock it with Passive Slots on the Shared page ({cost} SP).",
+		_message = LocText.msg("shared.slot_slot_is_locked_unlock",
 			{"slot": index + 1, "cost": int(data.get("unlock_cost", 0))})
 		_tone = WARN
 		equips_refused += 1
@@ -268,13 +268,13 @@ func _on_select_equip(index: int, passive_id: StringName) -> void:
 		return
 	equips_accepted += 1
 	if passive_id == PassiveCatalog.NONE:
-		_message = LocText.msg("Slot {slot} is empty now. Changes apply to your next run.", {"slot": index + 1})
+		_message = LocText.msg("shared.slot_slot_is_empty_now", {"slot": index + 1})
 	else:
-		_message = LocText.msg("{passive} equipped in slot {slot}. Changes apply to your next run.",
+		_message = LocText.msg("shared.passive_equipped_in_slot_slot",
 			{"passive": LocText.msg(PassiveCatalog.display_name(passive_id)), "slot": index + 1})
 	_tone = GOOD
 	if not bool(result.get("saved", false)):
-		_message = LocText.msg("{message} It could not be saved yet; it is kept for this session and the game will try again.",
+		_message = LocText.msg("skill_tree.message_it_could_not_be",
 			{"message": _message})
 		_tone = WARN
 	GameAudio.play_sfx(&"ui_select")
@@ -295,16 +295,16 @@ func _close_selection(restore_focus: bool) -> void:
 static func refusal_message(reason: StringName) -> Variant:
 	match reason:
 		&"read_only":
-			return LocText.msg("This progress file is read-only. Nothing can be bought or reset.")
+			return LocText.msg("skill_tree.this_progress_file_is_read")
 		&"run_active":
-			return LocText.msg("Skill trees can only be changed between runs.")
+			return LocText.msg("skill_tree.skill_trees_can_only_be")
 		&"not_owned":
-			return LocText.msg("You do not own this passive yet. Nothing was changed.")
+			return LocText.msg("shared.you_do_not_own_this")
 		&"already_equipped":
-			return LocText.msg("This passive is already equipped in another slot. Nothing was changed.")
+			return LocText.msg("shared.this_passive_is_already_equipped")
 		&"slot_locked":
-			return LocText.msg("This slot is locked. Nothing was changed.")
-	return LocText.msg("This choice is not available. Nothing was changed.")
+			return LocText.msg("shared.this_slot_is_locked_nothing")
+	return LocText.msg("skill_tree.this_choice_is_not_available")
 
 
 func _on_locale_changed(_locale: String) -> void:

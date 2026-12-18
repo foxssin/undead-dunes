@@ -45,14 +45,14 @@ static func card_locked_text(known: Dictionary) -> String:
 	var origin_kind := kind(known)
 	var cost := int(known.get("cost", 0))
 	if origin_kind == PassiveCatalog.ORIGIN_CHARACTER_NODE:
-		return LocText.tr_format("Locked: {cost} SP in the {character} tree", {"cost": cost,
+		return LocText.tr_format("shared.locked_cost_sp_in_character", {"cost": cost,
 			"character": source_name(known)})
 	if origin_kind == PassiveCatalog.ORIGIN_SHARED_NODE:
-		return LocText.tr_format("Locked: {cost} SP for the shared skill {skill}", {"cost": cost,
+		return LocText.tr_format("shared.locked_cost_sp_for_shared", {"cost": cost,
 			"skill": source_name(known)})
 	if origin_kind == PassiveCatalog.ORIGIN_ACHIEVEMENT:
-		return LocText.tr_format("Locked: earn the achievement {achievement}", {"achievement": source_name(known)})
-	return LocText.translate("Locked")
+		return LocText.tr_format("shared.locked_earn_achievement_achievement", {"achievement": source_name(known)})
+	return LocText.translate("world_select.locked")
 
 
 static func locked_detail_text(known: Dictionary, passive_text: String) -> String:
@@ -60,29 +60,29 @@ static func locked_detail_text(known: Dictionary, passive_text: String) -> Strin
 	# `passive_text` is the already translated passive name.
 	var origin_kind := kind(known)
 	if origin_kind == PassiveCatalog.ORIGIN_CHARACTER_NODE:
-		return LocText.tr_format("{passive}: buy it in the {character} tree for {cost} SP (needs {node} rank {rank}). Once bought, every character can equip it.",
+		return LocText.tr_format("shared.passive_buy_it_in_character",
 			{"passive": passive_text, "character": source_name(known), "cost": int(known.get("cost", 0)),
 				"node": LocText.translate(String(known.get("requires_name", ""))),
 				"rank": int(known.get("requires_rank", 1))})
 	if origin_kind == PassiveCatalog.ORIGIN_SHARED_NODE:
-		return LocText.tr_format("{passive}: buy the shared skill {skill} for {cost} SP, paid by the character you are viewing. Once bought, every character can equip it.",
+		return LocText.tr_format("shared.passive_buy_shared_skill_skill",
 			{"passive": passive_text, "skill": source_name(known), "cost": int(known.get("cost", 0))})
 	if origin_kind == PassiveCatalog.ORIGIN_ACHIEVEMENT:
-		return LocText.tr_format("{passive}: earn the achievement {achievement} to unlock it for good. Once earned, every character can equip it.",
+		return LocText.tr_format("shared.passive_earn_achievement_achievement_to",
 			{"passive": passive_text, "achievement": source_name(known)})
-	return LocText.translate("Locked")
+	return LocText.translate("world_select.locked")
 
 
 static func owned_detail_text(known: Dictionary) -> String:
 	# Through what an owned passive is owned and what removes it again.
 	var origin_kind := kind(known)
 	if origin_kind == PassiveCatalog.ORIGIN_SHARED_NODE:
-		return LocText.tr_format("Owned through the shared skill {skill}. Every character can equip it; resetting the shared skills removes it again.",
+		return LocText.tr_format("shared.owned_through_shared_skill_skill",
 			{"skill": source_name(known)})
 	if origin_kind == PassiveCatalog.ORIGIN_ACHIEVEMENT:
-		return LocText.tr_format("Owned through the achievement {achievement}. Every character can equip it; no respec removes it.",
+		return LocText.tr_format("shared.owned_through_achievement_achievement",
 			{"achievement": source_name(known)})
-	return LocText.tr_format("Owned through the {character} tree. Every character can equip it; a respec of that tree removes it again.",
+	return LocText.tr_format("shared.owned_through_character_tree_every",
 		{"character": source_name(known)})
 
 
@@ -90,10 +90,10 @@ static func not_owned_reason(known: Dictionary) -> String:
 	# The status line when Equip is refused because the passive is locked.
 	var origin_kind := kind(known)
 	if origin_kind == PassiveCatalog.ORIGIN_SHARED_NODE:
-		return LocText.translate("Locked: buy its shared skill first. Nothing was changed.")
+		return LocText.translate("shared.locked_buy_its_shared_skill")
 	if origin_kind == PassiveCatalog.ORIGIN_ACHIEVEMENT:
-		return LocText.translate("Locked: earn its achievement first. Nothing was changed.")
-	return LocText.translate("Locked: buy it in its origin tree first. Nothing was changed.")
+		return LocText.translate("shared.locked_earn_its_achievement_first")
+	return LocText.translate("shared.locked_buy_it_in_its")
 
 
 static func character_name(character_id: StringName) -> String:

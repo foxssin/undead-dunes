@@ -240,7 +240,7 @@ func activity_block_reason() -> String:
 	# See MUTUAL EXCLUSION.
 	if _closed or not is_event_running():
 		return ""
-	return LocText.mark("A Runner ring is closing in. Survive it first.")
+	return LocText.mark("combat.runner_ring_is_closing_in")
 
 
 func on_run_result() -> void:
@@ -605,11 +605,11 @@ func _update_hud() -> void:
 	# caravan's route line can never be shown at the same time, see MUTUAL
 	# EXCLUSION). Banner during the warning, one short line after release.
 	if phase == Phase.WARNING:
-		context.hud.update_timed_event(LocText.msg("RUNNER RING  {seconds}s\nRun for the gap!",
-			{"seconds": "%.1f" % warning_left}), [], -1.0)
+		context.hud.update_timed_event(LocText.msg("combat.runner_ring_seconds_s_run",
+			{"seconds": LocText.number(warning_left, 1, 1)}), [], -1.0)
 		_hud_shown = true
 	elif (phase == Phase.SPAWNING or phase == Phase.ACTIVE) and objective_left > 0.0:
-		context.hud.update_timed_event(null, [LocText.msg("Runner ring: break through and keep moving!")], -1.0)
+		context.hud.update_timed_event(null, [LocText.msg("combat.runner_ring_break_through_and")], -1.0)
 		_hud_shown = true
 	else:
 		_hide_hud()

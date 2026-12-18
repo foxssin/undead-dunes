@@ -1001,17 +1001,30 @@ func _test_artwork_binding() -> void:
 func _test_character_titles() -> void:
 	var difficulty := RegEx.create_from_string("\\((Easy|Medium|Hard|Leicht|Mittel|Schwer|Łatwy|Średni|Trudny)\\)")
 	var ids := PackedStringArray()
+	# id -> [card title key, English name, English weapon] (en.po msgstr).
+	var headings := {"gunslinger": ["character.gunslinger_pistol", "Gunslinger", "Pistol"],
+		"desert_reaper": ["character.desert_reaper_scythe", "Desert Reaper", "Scythe"],
+		"scattergunner": ["character.scattergunner_shotgun", "Scattergunner", "Shotgun"]}
 	for index in range(CHARACTERS.count()):
 		var definition: CharacterDefinition = CHARACTERS.get_definition(index)
 		ids.append(String(definition.id))
 		var title := definition.get_card_title()
-		check(title == "%s\n%s" % [definition.display_name, definition.weapon.display_name],
+		# The heading is a stable key whose English text is exactly the
+		# character name and weapon name (both also keys) on two lines.
+		var heading: Array = headings.get(String(definition.id), ["", "", ""])
+		check(title == String(heading[0]) and LocText.is_key(title)
+			and LocText.source(title) == "%s\n%s" % [heading[1], heading[2]]
+			and LocText.source(definition.display_name) == String(heading[1])
+			and LocText.source(definition.weapon.display_name) == String(heading[2]),
 			"%s: the two-line heading is name + weapon only" % definition.id)
 		for locale in ["en", "de", "pl"]:
 			gl.set_locale_now(locale)
 			var rendered := LocText.translate(title)
+			# English shows the exact English heading; German/Polish differ from it.
+			var english_heading := "%s\n%s" % [heading[1], heading[2]]
 			check(difficulty.search(rendered) == null and rendered.split("\n").size() == 2
-				and (locale == "en" or rendered != title), "%s %s: translated two-line title without a difficulty label (%s)"
+				and (rendered == english_heading if locale == "en" else rendered != english_heading),
+				"%s %s: translated two-line title without a difficulty label (%s)"
 				% [definition.id, locale, rendered.replace("\n", " / ")])
 	gl.set_locale_now("en")
 	check(ids == PackedStringArray(["gunslinger", "desert_reaper", "scattergunner"]), "catalog ids/indices unchanged")

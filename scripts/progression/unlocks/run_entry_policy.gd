@@ -67,11 +67,11 @@ static func message_for(reason: StringName) -> String:
 	# English source sentences (translated where shown).
 	match reason:
 		UNREADY:
-			return LocText.mark("This world is still in development and cannot be started yet.")
+			return LocText.mark("pursuer.this_world_is_still_in")
 		LOCKED:
-			return LocText.mark("This world is still locked.")
+			return LocText.mark("pursuer.this_world_is_still_locked")
 		UNKNOWN, NO_SELECTION, MISMATCH:
-			return LocText.mark("This world cannot be started.")
+			return LocText.mark("pursuer.this_world_cannot_be_started")
 	return ""
 
 

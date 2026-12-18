@@ -100,7 +100,7 @@ func configure_world_boss(definition: BossDefinition) -> bool:
 func summon_block_reason() -> String:
 	# Complete source sentences, shown on their own card line.
 	if run_state.expired:
-		return LocText.mark("The run is over.")
+		return LocText.mark("insight.run_is_over")
 	var reason: String = run_blocker.call() if run_blocker.is_valid() else ""
 	if not reason.is_empty():
 		return reason
@@ -114,10 +114,10 @@ func begin(point: Vector3, activation_id: StringName) -> bool:
 	# ever refuses.
 	if bosses.begin_optional_event(float(clock.call()), point, activation_id, run_state.insight):
 		summons_started += 1
-		hud.show_toast(LocText.msg("Something rises to answer the mirror..."))
+		hud.show_toast(LocText.msg("toast.something_rises_to_answer_mirror"))
 		return true
 	run_state.insight.release_slot()
-	hud.show_toast(LocText.msg("The reflection shattered."))
+	hud.show_toast(LocText.msg("toast.reflection_shattered"))
 	return false
 
 
@@ -151,7 +151,7 @@ func on_defeated(enemy: Node3D, origin: Vector3, fallen_name: String) -> void:
 func _grant_reward(origin: Vector3, fallen_name: String) -> void:
 	if not bosses.commit_optional_reward():
 		reward_rejections += 1
-		hud.show_toast(LocText.msg("{boss} has fallen.", {"boss": LocText.msg(fallen_name)}))
+		hud.show_toast(LocText.msg("toast.boss_has_fallen_2", {"boss": LocText.msg(fallen_name)}))
 		return
 	rewards_granted += 1
 	# The completion id (activation + ".victory") is unique per run and was
@@ -166,11 +166,11 @@ func _grant_reward(origin: Vector3, fallen_name: String) -> void:
 				# bonus level, explicitly NOT an Insight source.
 				"level_source": level_source, "insight_eligible": false}})
 	if chest_id > 0:
-		hud.show_toast(LocText.msg("{boss} has fallen! A reward chest holds a bonus level + Cure.",
+		hud.show_toast(LocText.msg("combat.boss_has_fallen_reward_chest_holds",
 			{"boss": LocText.msg(fallen_name)}))
 	else:
 		reward_rejections += 1
-		hud.show_toast(LocText.msg("{boss} has fallen.", {"boss": LocText.msg(fallen_name)}))
+		hud.show_toast(LocText.msg("toast.boss_has_fallen_2", {"boss": LocText.msg(fallen_name)}))
 	if reports_milestone:
 		reward_committed.emit(_optional_boss_id())
 
@@ -187,9 +187,9 @@ func _on_status_changed(status: int) -> void:
 	if flow.state == RunFlow.State.RESULT or not status_toasts:
 		return
 	if status == BOSS_DIRECTOR.OptionalStatus.LOST:
-		hud.show_toast(LocText.msg("The Saint's reflection fades away. No reward."))
+		hud.show_toast(LocText.msg("toast.saints_reflection_fades_away_no"))
 	elif status == BOSS_DIRECTOR.OptionalStatus.ABORTED:
-		hud.show_toast(LocText.msg("The mirror cracked - the Saint cannot answer this run."))
+		hud.show_toast(LocText.msg("toast.mirror_cracked_saint_cannot_answer"))
 
 
 func snapshot() -> Dictionary:

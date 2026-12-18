@@ -5,8 +5,9 @@
 [resource]
 script = ExtResource("1_blessing")
 id = &"desert_hunter"
-display_name = "Desert Hunter"
+display_name = "oasis.desert_hunter"
+title_name = "oasis.desert_hunter_caps"
 kind = 2
 bonus = 0.25
 duration_seconds = 45.0
-flavor = "The desert lends its bite to your weapon."
+flavor = "oasis.desert_lends_its_bite_to"

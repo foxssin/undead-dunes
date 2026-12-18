@@ -3,12 +3,12 @@
 [resource]
 script = ExtResource("1")
 id = &"echo_shrine"
-display_name = "Echo Shrine"
+display_name = "insight.echo_shrine"
 required_rank = 3
 allowed_areas = PackedStringArray("surface")
 visual_kind = "shrine"
 reward_kind = "quest"
 global_claim = true
 xp_fraction = 1.0
-human_text = "The caravan's last prayer still rings in the stone. Accept its memory, and the still water it longed for will appear nearby."
-mutated_text = "The echo calls you kin. It offers the caravan's last memory and points to a mirror of water that should not exist."
+human_text = "insight.caravans_last_prayer_still_rings"
+mutated_text = "insight.echo_calls_you_kin_it"

@@ -8,11 +8,11 @@
 script = ExtResource("1_character")
 appearance = ExtResource("9_appearance")
 id = &"scattergunner"
-display_name = "Scattergunner"
-card_title = "Scattergunner\nShotgun"
+display_name = "character.scattergunner"
+card_title = "character.scattergunner_shotgun"
 menu_order = 1
 body_color = Color(0.7, 0.34, 0.14, 1)
-style_text = "Strength: Close-range burst damage\nWeakness: Slow, short-range shots"
+style_text = "character.strength_close_range_burst_damage"
 weapon = ExtResource("2_weapon")
 base_max_hp = 120.0
 base_walk_speed = 7.5

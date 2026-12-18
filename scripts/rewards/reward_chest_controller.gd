@@ -285,7 +285,7 @@ func setup(run_flow: RunFlow, state: RunState, actor: Node3D, area_controller: A
 		_materials.append(material)
 	_prompt = WorldPrompt.new()
 	_prompt.name = "OpenPrompt"
-	_prompt.verb = LocText.mark("Open")
+	_prompt.verb = LocText.mark("combat.open")
 	_prompt.visible = false
 	_root.add_child(_prompt)
 	_ray = PhysicsRayQueryParameters3D.new()
@@ -425,7 +425,7 @@ func _open(id: int) -> bool:
 	if begin_presentation.is_valid():
 		presenting = bool(begin_presentation.call(id))
 	var point: Vector3 = record.point
-	var lines: Array = [LocText.msg("Reward chest opened!")]
+	var lines: Array = [LocText.msg("combat.reward_chest_opened")]
 	var outcome := {"id": id, "slot": false, "levels": 0, "xp": 0, "cures": [], "sources": [],
 		"remaining": bool(payout.get("remaining", false)), "source": StringName(record.get("source", &"")),
 		"cure_details": [], "presented": presenting, "coins": 0, "points": 0, "boss_coins": 0}
@@ -444,9 +444,9 @@ func _open(id: int) -> bool:
 			outcome.xp = int(outcome.xp) + earned
 	outcome.levels = levels
 	if levels == 1:
-		lines.append(LocText.msg("Bonus level gained"))
+		lines.append(LocText.msg("combat.bonus_level_gained"))
 	elif levels > 1:
-		lines.append(LocText.msg("{count} bonus levels gained", {"count": levels}))
+		lines.append(LocText.msg("combat.count_bonus_levels_gained", {"count": levels}))
 	# 4. Cure(s) (<= PAYOUT_CURES) through the existing policy, each with the
 	#    source tag it was earned under; the ACTUAL result is reported.
 	var results: Array = []
@@ -461,13 +461,13 @@ func _open(id: int) -> bool:
 			# The REAL pouch state right after this Cure (reveal cards).
 			details.append({"result": result, "cures": run_state.cures, "capacity": run_state.get_capacity()})
 			if result == RunState.PICKUP_HEALED:
-				lines.append(LocText.msg("The Cure cleansed your infection"))
+				lines.append(LocText.msg("combat.cure_cleansed_your_infection"))
 			elif result == RunState.PICKUP_STORED:
-				lines.append(LocText.msg("Cure stored ({cures}/{capacity})",
+				lines.append(LocText.msg("combat.cure_stored_cures_capacity",
 					{"cures": run_state.cures, "capacity": run_state.get_capacity()}))
 			elif result == RunState.PICKUP_FULL:
 				# Healthy and full: say so explicitly (never imply it was stored).
-				lines.append(LocText.msg("Cure pouch full ({cures}/{capacity}) - the Cure was left on the ground",
+				lines.append(LocText.msg("combat.cure_pouch_full_cures_capacity",
 					{"cures": run_state.cures, "capacity": run_state.get_capacity()}))
 	outcome.cures = results
 	outcome.sources = paid_sources
@@ -490,7 +490,7 @@ func _open(id: int) -> bool:
 		else:
 			trial_claims_refused += 1
 	if int(outcome.coins) > 0 or int(outcome.points) > 0:
-		lines.append(LocText.msg("+{coins} Coins, +{points} Skill Points",
+		lines.append(LocText.msg("shared.plus_coins_coins_points_skill",
 			{"coins": int(outcome.coins), "points": int(outcome.points)}))
 	# 4a'. Owed boss Coin claims (already removed from the ledger by
 	#      begin_open): the run verifies token + key; only credited Coins show.
@@ -509,7 +509,7 @@ func _open(id: int) -> bool:
 		else:
 			boss_coin_claims_refused += 1
 	if int(outcome.boss_coins) > 0:
-		lines.append(LocText.msg("+{coins} Coins", {"coins": int(outcome.boss_coins)}))
+		lines.append(LocText.msg("shared.plus_coins_coins", {"coins": int(outcome.boss_coins)}))
 	# 4b. An owed blessing (already removed from the ledger by begin_open)
 	#     through the run's one blessing owner (see OPENING ORDER).
 	outcome["blessing"] = &""
@@ -537,10 +537,10 @@ func _open(id: int) -> bool:
 			# The reveal's own cues confirm it while presenting (no layering).
 			if not presenting:
 				GameAudio.play_sfx(&"blessing_gain")
-			lines.append(LocText.msg("{blessing}: {effect}", {"blessing": LocText.msg(blessing.display_name),
+			lines.append(LocText.msg("toast.blessing_effect", {"blessing": LocText.msg(blessing.display_name),
 				"effect": blessing.describe_effect_msg()}))
 	if bool(outcome.remaining):
-		lines.append(LocText.msg("More rewards remain in this chest. Open it again."))
+		lines.append(LocText.msg("combat.more_rewards_remain_in_this"))
 	# 5. Presentation (frozen with the run like every other visual).
 	_opening[id] = OPEN_SECONDS
 	if _target_id == id:
@@ -587,7 +587,7 @@ func portal_caption() -> String:
 	# unopened chest in a non-home area (see RETURN HINT); "" otherwise.
 	if _closed or areas == null or areas.model == null or area == areas.model.home_area:
 		return ""
-	return LocText.mark("RETURN - REWARD CHEST UNOPENED") if unopened_in_current_area() > 0 else ""
+	return LocText.mark("combat.return_reward_chest_unopened") if unopened_in_current_area() > 0 else ""
 
 
 func get_chest_point(id: int) -> Variant:
@@ -626,14 +626,14 @@ static func describe(reward: Dictionary) -> Array:
 	var lines: Array = []
 	var levels := int(reward.get("levels", 0))
 	if levels == 1:
-		lines.append(LocText.msg("Bonus level"))
+		lines.append(LocText.msg("combat.bonus_level"))
 	elif levels > 1:
-		lines.append(LocText.msg("{count} bonus levels", {"count": levels}))
+		lines.append(LocText.msg("combat.count_bonus_levels", {"count": levels}))
 	var count := int(reward.get("cures", 0))
 	if count == 1:
-		lines.append(LocText.msg("Cure"))
+		lines.append(LocText.msg("combat.cure"))
 	elif count > 1:
-		lines.append(LocText.msg("{count} Cures", {"count": count}))
+		lines.append(LocText.msg("combat.count_cures", {"count": count}))
 	# (Shared progression: the retired run Cure slot is never owed, so never listed.)
 	return lines
 
@@ -644,7 +644,7 @@ static func describe_coin_claims(claims: int) -> Array:
 	# credits is reported separately (outcome "boss_coins").
 	if claims <= 0:
 		return []
-	return [LocText.msg("{coins} Coins", {"coins": claims * EconomyRules.BOSS_CHEST_COINS})]
+	return [LocText.msg("shared.coins_coins", {"coins": claims * EconomyRules.BOSS_CHEST_COINS})]
 
 
 static func describe_blessing(blessing: BlessingDefinition, slot: BlessingState) -> Array:
@@ -654,7 +654,7 @@ static func describe_blessing(blessing: BlessingDefinition, slot: BlessingState)
 	var lines: Array = []
 	if blessing == null:
 		return lines
-	lines.append(LocText.msg("{blessing}: {effect}", {"blessing": LocText.msg(blessing.display_name),
+	lines.append(LocText.msg("toast.blessing_effect", {"blessing": LocText.msg(blessing.display_name),
 		"effect": blessing.describe_effect_msg()}))
 	if slot != null and slot.is_active():
 		var replacement := slot.replacement_msg(blessing)
@@ -942,7 +942,7 @@ func _refresh_presentation() -> void:
 		var distance := _flat_distance(node.global_position, player.global_position)
 		label.visible = distance <= HINT_RANGE
 		if label.visible:
-			var text := LocText.translate("Reward Chest")
+			var text := LocText.translate("combat.reward_chest")
 			var content_lines := describe(model.reward_of(id))
 			content_lines.append_array(describe_coin_claims(model.coin_claims_of(id).size()))
 			content_lines.append_array(describe_blessing(model.blessing_of(id), blessing_view))
@@ -966,7 +966,7 @@ func _update_portal_hint() -> void:
 	if distance <= PORTAL_HINT_RANGE and _portal_hint_armed:
 		_portal_hint_armed = false
 		portal_hints += 1
-		hud.show_toast(LocText.msg("An unopened reward chest remains here. Open it before you return."))
+		hud.show_toast(LocText.msg("combat.unopened_reward_chest_remains_here"))
 	elif distance > PORTAL_HINT_RESET:
 		_portal_hint_armed = true
 

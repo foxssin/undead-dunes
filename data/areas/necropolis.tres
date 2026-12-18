@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_area")
 id = &"necropolis"
-display_name = "The Necropolis"
+display_name = "world.necropolis"
 visual_scene_path = "res://scenes/areas/necropolis_area.tscn"
 music_cue = &""
 bounded = true
@@ -16,6 +16,6 @@ portal_fixed = false
 portal_point = Vector3(0, 0, 0)
 portal_target = &""
 portal_style = &"quicksand"
-portal_label = "PORTAL"
+portal_label = "world.portal"
 has_arrival_point = true
 arrival_point = Vector3(0, 0, 20)

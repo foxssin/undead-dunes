@@ -21,7 +21,8 @@ extends Resource
 # FIELDS
 #   id                 stable StringName used by the travel model and pickups
 #                      (&"surface", &"cistern"); never shown to the player
-#   display_name       arrival toast / HUD text ("The Sunken Cistern")
+#   display_name       message key of the arrival toast / HUD text
+#                      ("world.sunken_cistern")
 #   visual_scene_path  .tscn whose root uses scripts/areas/area_visual.gd (or a
 #                      script extending it). It owns ground, light, environment
 #                      and decoration and is loaded when the area is entered.
@@ -44,7 +45,9 @@ extends Resource
 #                      surface quicksand, see QuicksandRules).
 #   portal_target      area id the portal of this area leads to
 #   portal_style       &"quicksand" (sinking swirl) or &"stairs" (exit rift)
-#   portal_label       HUD / locator name ("QUICKSAND", "RETURN")
+#   portal_label       message key of the HUD / locator name
+#                      ("world.quicksand", "world.return"); the key is also
+#                      the neutral token of the HUD locator distance rule
 #   arrival_point      where the player lands when ENTERING this area through
 #                      a fixed layout (used when has_arrival_point is true);
 #                      otherwise the arrival is computed next to the portal
@@ -58,7 +61,7 @@ extends Resource
 # ---------------------------------------------------------------------------
 
 @export var id: StringName = &"area"
-@export var display_name: String = "Area"
+@export var display_name: String = "world.area"
 @export_file("*.tscn") var visual_scene_path: String = ""
 @export var map: MapDefinition
 @export var music_cue: StringName = &""
@@ -76,7 +79,7 @@ extends Resource
 @export var portal_point: Vector3 = Vector3.ZERO
 @export var portal_target: StringName = &""
 @export var portal_style: StringName = &"quicksand"
-@export var portal_label: String = "PORTAL"
+@export var portal_label: String = "world.portal"
 
 @export_group("Arrival")
 @export var has_arrival_point: bool = false

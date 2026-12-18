@@ -3,7 +3,7 @@
 [resource]
 script = ExtResource("1")
 id = &"unstable_metabolism"
-display_name = "Unstable Metabolism"
-description = "New infection timers are 40% longer\nInfecting hits while infected cost 3s more"
+display_name = "mutation.unstable_metabolism"
+description = "shared.new_infection_timers_are_40"
 infection_duration_delta = 0.4
 hit_penalty_add = 3.0

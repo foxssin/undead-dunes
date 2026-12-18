@@ -339,7 +339,10 @@ func _test_keyboard_flow() -> void:
 	if button == null or modal == null:
 		gp.end_debug_lease()
 		return
-	check(button.text == "Delete Savegame", "title: button caption")
+	# The caption is a stable key shown through the Button's auto translation
+	# (the title runs in English here).
+	check(button.text == "controls.delete_savegame" and LocText.source(button.text) == "Delete Savegame"
+		and button.can_auto_translate() and button.tr(button.text) == "Delete Savegame", "title: button caption")
 	var normal := button.get_theme_stylebox("normal") as StyleBoxFlat
 	check(normal != null and normal.bg_color.r > 0.5 and normal.bg_color.g < 0.2 and normal.bg_color.b < 0.2,
 		"title: the button is distinctly red")
@@ -637,36 +640,55 @@ func _test_locales() -> void:
 	# copy it into a fresh, mutable list before appending.
 	var deleted_items: Array = Array(modal_script.get_script_constant_map().get("DELETED_ITEMS", [])).duplicate()
 	var sources: Array = []
+	# Every entry is a stable message key (never English text): the deleted
+	# items and outcome messages come from the modal script, the fixed dialog
+	# texts are listed with their independent English wording (en.po msgstr).
 	sources.append_array(deleted_items)
 	check(deleted_items.size() == 6, "every deleted-item line is listed (%d)" % deleted_items.size())
 	for code: StringName in [&"erased", &"erased_pending", &"refused_context", &"refused_read_only", &"refused_protected",
 			&"refused_scope", &"failed"]:
 		sources.append(String(modal_script.call(&"message_for", code)))
-	sources.append_array(["Delete Savegame", "Deletes all local progress on this computer. Settings are kept.",
-		"DELETE SAVEGAME?", "This permanently deletes the following from this computer:",
-		"Kept: your settings (controls, audio and language). Achievements unlocked on a gaming platform are not affected.",
-		"Continue to deletion", "ARE YOU SURE?", "Delete permanently", "SAVEGAME DELETED", "SAVEGAME NOT DELETED",
-		"This cannot be undone. Your progress will be deleted permanently and the game starts fresh.",
-		"Cancel", "Close", "Navigate", "Select"])
+	var fixed_texts := {
+		"controls.delete_savegame": "Delete Savegame",
+		"controls.deletes_all_local_progress_on": "Deletes all local progress on this computer. Settings are kept.",
+		"controls.delete_savegame_caps": "DELETE SAVEGAME?",
+		"controls.this_permanently_deletes_following_from": "This permanently deletes the following from this computer:",
+		"controls.kept_your_settings_controls_audio":
+			"Kept: your settings (controls, audio and language). Achievements unlocked on a gaming platform are not affected.",
+		"controls.continue_to_deletion": "Continue to deletion",
+		"controls.are_you_sure": "ARE YOU SURE?",
+		"controls.delete_permanently": "Delete permanently",
+		"controls.savegame_deleted": "SAVEGAME DELETED",
+		"controls.savegame_not_deleted": "SAVEGAME NOT DELETED",
+		"controls.this_cannot_be_undone_your":
+			"This cannot be undone. Your progress will be deleted permanently and the game starts fresh.",
+		"prompt.cancel": "Cancel", "skill.close": "Close", "prompt.navigate": "Navigate", "prompt.select": "Select"}
+	var wrong_source := PackedStringArray()
+	for key: String in fixed_texts:
+		sources.append(key)
+		if LocText.source(key) != String(fixed_texts[key]):
+			wrong_source.append(key)
+	check(wrong_source.is_empty(), "every fixed dialog key has its exact English text %s" % wrong_source)
 	check(sources.size() >= 28, "every dialog message is listed (%d)" % sources.size())
 	var unique := {}
 	for source: String in sources:
 		unique[source] = true
 	check(unique.size() == sources.size(), "every listed dialog message is distinct (%d)" % unique.size())
+	var english := TranslationServer.get_translation_object("en")
+	var english_missing := PackedStringArray()
+	for source: String in sources:
+		var english_text := String(english.get_message(source)) if english != null else ""
+		if not LocText.is_key(source) or english_text.is_empty() or english_text == source:
+			english_missing.append(source)
+	check(english != null and english_missing.is_empty(), "en lists every Delete Savegame message %s" % english_missing)
 	for language in ["de", "pl"]:
 		var catalog := TranslationServer.get_translation_object(language)
 		var missing := PackedStringArray()
 		for source: String in sources:
 			var translated := String(catalog.get_message(source)) if catalog != null else ""
-			if translated.is_empty() or translated == source:
+			if translated.is_empty() or translated == source or translated == LocText.source(source):
 				missing.append(source)
 		check(catalog != null and missing.is_empty(), "%s translates every Delete Savegame message %s" % [language, missing])
-	var english := TranslationServer.get_translation_object("en")
-	var english_missing := PackedStringArray()
-	for source: String in sources:
-		if english == null or String(english.get_message(source)) != source:
-			english_missing.append(source)
-	check(english_missing.is_empty(), "en lists every Delete Savegame message %s" % english_missing)
 	gp.end_debug_lease()
 
 

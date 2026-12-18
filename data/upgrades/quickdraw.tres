@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1_upgrade")
 id = &"quickdraw"
-display_name = "QUICKDRAW"
-description = "Shorter pause between shots."
+display_name = "upgrade.quickdraw"
+description = "upgrade.shorter_pause_between_shots"
 category = 0
 character_tags = PackedStringArray("gunslinger")
 max_rank = 5

@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1_upgrade")
 id = &"backpedal"
-display_name = "BACKPEDAL"
-description = "Firing while backing away gives a short burst of walking speed. Walking forward ends it."
+display_name = "skill.backpedal"
+description = "skill.firing_while_backing_away_gives"
 category = 1
 character_tags = PackedStringArray("scattergunner")
 max_rank = 3

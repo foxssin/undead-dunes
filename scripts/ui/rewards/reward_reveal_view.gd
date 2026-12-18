@@ -555,7 +555,7 @@ func _render_cards() -> void:
 func _render_footer() -> void:
 	if continue_button == null:
 		return
-	var verb := LocText.mark("Skip") if revealing else String(view.get("continue", LocText.mark("Continue")))
+	var verb := LocText.mark("pursuer.skip") if revealing else String(view.get("continue", LocText.mark("prompt.continue")))
 	continue_button.text = LocText.translate(verb)
 	prompt_bar.set_entries([[GameInput.PROMPT_CONFIRM, verb]])
 

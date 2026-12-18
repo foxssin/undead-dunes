@@ -518,11 +518,11 @@ func has_condition() -> bool:
 # ------------------------------------------------------------- presentation --
 
 func heading() -> String:
-	return LocText.mark("ADAPT OR REMAIN HUMAN") if owned.is_empty() else LocText.mark("ADAPT FURTHER?")
+	return LocText.mark("mutation.adapt_or_remain_human") if owned.is_empty() else LocText.mark("mutation.adapt_further")
 
 
 func info() -> Dictionary:
-	return LocText.msg("You survived infection {episode}. Mutation offer {index} of {total}.\nMutations last until the run ends (max {max}). Cures do not remove them.",
+	return LocText.msg("mutation.you_survived_infection_episode_mutation",
 		{"episode": int(pending.get("episode", 0)), "index": offer_milestone() + 1,
 		"total": MILESTONE_EPISODES.size(), "max": MAX_OWNED})
 
@@ -558,13 +558,13 @@ func options(context: Dictionary = {}) -> Array:
 		effect_lines(definition, lines, tones, meta_scaled_radius(ResonanceGlandModel.BUFF_RADIUS),
 			effective_radius_increment(definition.delta(&"shard_radius_add")))
 		if definition.has_condition():
-			lines.append(LocText.msg("Now: infected - infected effects active") if infected
-				else LocText.msg("Now: healthy - infected effects inactive"))
+			lines.append(LocText.msg("mutation.now_infected_infected_effects_active") if infected
+				else LocText.msg("mutation.now_healthy_infected_effects_inactive"))
 			tones.append(TONE_CONDITION)
 		if not context.is_empty():
 			_preview_lines(id, context, lines, tones)
 		if not enabled:
-			lines.append(LocText.msg("Unavailable: no real benefit at the current cap"))
+			lines.append(LocText.msg("mutation.unavailable_no_real_benefit_at"))
 			tones.append(TONE_UNAVAILABLE)
 		result.append({"kind": id, "title": LocText.msg(definition.display_name),
 			"lines": lines, "tones": tones, "enabled": enabled})
@@ -575,14 +575,14 @@ func options(context: Dictionary = {}) -> Array:
 func decline_option() -> Dictionary:
 	var count := {"count": owned.size(), "max": MAX_OWNED}
 	if owned.is_empty():
-		return {"kind": DECLINE, "title": LocText.msg("Remain Human"),
-			"lines": [LocText.msg("Keep your humanity for now. No bonus or penalty."),
-				LocText.msg("Later infections may still offer a mutation.")],
+		return {"kind": DECLINE, "title": LocText.msg("mutation.remain_human"),
+			"lines": [LocText.msg("mutation.keep_your_humanity_for_now"),
+				LocText.msg("mutation.later_infections_may_still_offer")],
 			"tones": [TONE_NEUTRAL, TONE_CONDITION], "enabled": true}
-	return {"kind": DECLINE, "title": LocText.msg("No further mutation"),
-		"lines": [LocText.msg("Keep your current mutations. No new bonus or penalty."),
-			LocText.msg("Owned mutations: {count}/{max}", count),
-			LocText.msg("Later infections may still offer a mutation.")],
+	return {"kind": DECLINE, "title": LocText.msg("mutation.no_further_mutation"),
+		"lines": [LocText.msg("mutation.keep_your_current_mutations_no"),
+			LocText.msg("mutation.owned_mutations_count_max", count),
+			LocText.msg("mutation.later_infections_may_still_offer")],
 		"tones": [TONE_NEUTRAL, TONE_NEUTRAL, TONE_CONDITION], "enabled": true}
 
 
@@ -608,67 +608,67 @@ static func effect_lines(definition: MutationDefinition, lines: Array, tones: Ar
 	# the plain definition delta, as static callers always did.
 	var damage := definition.delta(&"damage_delta")
 	if not is_zero_approx(damage):
-		lines.append(LocText.msg("+{percent}% weapon hit damage" if damage > 0.0 else "-{percent}% weapon hit damage",
+		lines.append(LocText.msg("oasis.plus_percent_percent_weapon_hit_damage" if damage > 0.0 else "card.percent_percent_weapon_hit_damage",
 			{"percent": _percent(damage)}))
 		tones.append(TONE_GOOD if damage > 0.0 else TONE_BAD)
 	var rate := definition.delta(&"attack_rate_delta")
 	if not is_zero_approx(rate):
-		lines.append(LocText.msg("+{percent}% attack rate" if rate > 0.0 else "-{percent}% attack rate",
+		lines.append(LocText.msg("oasis.plus_percent_percent_attack_rate_2" if rate > 0.0 else "card.percent_percent_attack_rate",
 			{"percent": _percent(rate)}))
 		tones.append(TONE_GOOD if rate > 0.0 else TONE_BAD)
 	if definition.has_distance_rule():
 		var meters := LocText.number(definition.delta(&"near_radius"), 0, 1)
 		var near := definition.delta(&"near_damage_delta")
-		lines.append(LocText.msg("+{percent}% weapon hit damage against targets within {meters}m" if near >= 0.0
-			else "-{percent}% weapon hit damage against targets within {meters}m", {"percent": _percent(near), "meters": meters}))
+		lines.append(LocText.msg("mutation.plus_percent_percent_weapon_hit" if near >= 0.0
+			else "mutation.percent_percent_weapon_hit_damage", {"percent": _percent(near), "meters": meters}))
 		tones.append(TONE_GOOD if near >= 0.0 else TONE_BAD)
 		var far := definition.delta(&"far_damage_delta")
-		lines.append(LocText.msg("-{percent}% weapon hit damage against targets beyond {meters}m" if far < 0.0
-			else "+{percent}% weapon hit damage against targets beyond {meters}m", {"percent": _percent(far), "meters": meters}))
+		lines.append(LocText.msg("mutation.percent_percent_weapon_hit_damage_against" if far < 0.0
+			else "mutation.plus_percent_percent_weapon_hit_damage", {"percent": _percent(far), "meters": meters}))
 		tones.append(TONE_BAD if far < 0.0 else TONE_GOOD)
 	var infected_damage := definition.delta(&"infected_damage_delta")
 	if not is_zero_approx(infected_damage):
-		lines.append(LocText.msg("While infected: +{percent}% weapon hit damage", {"percent": _percent(infected_damage)}))
+		lines.append(LocText.msg("mutation.while_infected_percent_percent_weapon", {"percent": _percent(infected_damage)}))
 		tones.append(TONE_GOOD if infected_damage > 0.0 else TONE_BAD)
 	var infected_move := definition.delta(&"infected_move_delta")
 	if not is_zero_approx(infected_move):
-		lines.append(LocText.msg("While infected: +{percent}% walking speed", {"percent": _percent(infected_move)}))
+		lines.append(LocText.msg("mutation.while_infected_percent_percent_walking", {"percent": _percent(infected_move)}))
 		tones.append(TONE_GOOD if infected_move > 0.0 else TONE_BAD)
 	var healthy_rate := definition.delta(&"healthy_attack_rate_delta")
 	if not is_zero_approx(healthy_rate):
-		lines.append(LocText.msg("While healthy: -{percent}% attack rate", {"percent": _percent(healthy_rate)}))
+		lines.append(LocText.msg("mutation.while_healthy_percent_percent_attack", {"percent": _percent(healthy_rate)}))
 		tones.append(TONE_BAD if healthy_rate < 0.0 else TONE_GOOD)
 	var move := definition.delta(&"move_delta")
 	if not is_zero_approx(move):
-		lines.append(LocText.msg("+{percent}% walking speed" if move > 0.0 else "-{percent}% walking speed",
+		lines.append(LocText.msg("card.plus_percent_percent_walking_speed" if move > 0.0 else "card.percent_percent_walking_speed",
 			{"percent": _percent(move)}))
 		tones.append(TONE_GOOD if move > 0.0 else TONE_BAD)
 	var radius := definition.delta(&"shard_radius_add")
 	if radius > 0.0:
 		var shown := radius_increment if radius_increment >= 0.0 else radius
-		lines.append(LocText.msg("+{meters}m Shard pickup radius (an active Resonance stays {resonance}m in total)",
+		lines.append(LocText.msg("mutation.plus_meters_m_shard_pickup",
 			{"meters": LocText.number(shown, 0, 2), "resonance": LocText.number(resonance_radius, 0, 1)}))
 		tones.append(TONE_GOOD)
 	var xp_percent := int(definition.delta(&"shard_xp_percent"))
 	if xp_percent > 0:
-		lines.append(LocText.msg("+{percent}% XP from collected Shards", {"percent": xp_percent}))
+		lines.append(LocText.msg("mutation.plus_percent_percent_xp_from", {"percent": xp_percent}))
 		tones.append(TONE_GOOD)
 	var immunity := definition.delta(&"hit_immunity_add")
 	if not is_zero_approx(immunity):
-		lines.append(LocText.msg("+{seconds}s hit immunity after an accepted hit", {"seconds": LocText.number(immunity, 0, 1)}))
+		lines.append(LocText.msg("mutation.plus_seconds_s_hit_immunity", {"seconds": LocText.number(immunity, 0, 1)}))
 		tones.append(TONE_GOOD if immunity > 0.0 else TONE_BAD)
 	var duration := definition.delta(&"infection_duration_delta")
 	if not is_zero_approx(duration):
 		# Shorter timers leave less time to find a Cure: a downside.
-		lines.append(LocText.msg("New infection timers are {percent}% longer" if duration > 0.0
-			else "New infection timers are {percent}% shorter", {"percent": _percent(duration)}))
+		lines.append(LocText.msg("card.new_infection_timers_are_percent_percent" if duration > 0.0
+			else "mutation.new_infection_timers_are_percent", {"percent": _percent(duration)}))
 		tones.append(TONE_GOOD if duration > 0.0 else TONE_BAD)
 	var penalty := definition.delta(&"hit_penalty_add")
 	if not is_zero_approx(penalty):
 		# Player-health wording: only an INFECTING hit while already infected costs
 		# countdown seconds; a damage-only hit never does.
-		lines.append(LocText.msg("Infecting hits while infected cost {seconds}s more" if penalty > 0.0
-			else "Infecting hits while infected cost {seconds}s less", {"seconds": LocText.number(absf(penalty), 0, 1)}))
+		lines.append(LocText.msg("shared.infecting_hits_while_infected_cost" if penalty > 0.0
+			else "shared.infecting_hits_while_infected_cost_seconds", {"seconds": LocText.number(absf(penalty), 0, 1)}))
 		tones.append(TONE_BAD if penalty > 0.0 else TONE_GOOD)
 
 
@@ -743,7 +743,7 @@ func _preview_lines(id: StringName, context: Dictionary, lines: Array, tones: Ar
 		var b := maxf(minimum, base * float(before_all["duration"]))
 		var a := maxf(minimum, base * float(after_all["duration"]))
 		if not is_equal_approx(a, b):
-			lines.append(LocText.msg("Next new infection timer {before}s -> {after}s",
+			lines.append(LocText.msg("mutation.next_new_infection_timer_before",
 				{"before": LocText.number(b, 0, 1), "after": LocText.number(a, 0, 1)}))
 			tones.append(TONE_NEUTRAL)
 	if context.has("base_hit_penalty"):
@@ -751,7 +751,7 @@ func _preview_lines(id: StringName, context: Dictionary, lines: Array, tones: Ar
 		var b := maxf(0.0, base + float(before_all["hit_penalty_add"]))
 		var a := maxf(0.0, base + float(after_all["hit_penalty_add"]))
 		if not is_equal_approx(a, b):
-			lines.append(LocText.msg("Infecting hits while infected cost {after}s instead of {before}s",
+			lines.append(LocText.msg("shared.infecting_hits_while_infected_cost_after",
 				{"before": LocText.number(b, 0, 1), "after": LocText.number(a, 0, 1)}))
 			tones.append(TONE_NEUTRAL)
 	if context.has("base_immunity"):
@@ -759,7 +759,7 @@ func _preview_lines(id: StringName, context: Dictionary, lines: Array, tones: Ar
 		var b := base + float(before_all["hit_immunity_add"])
 		var a := base + float(after_all["hit_immunity_add"])
 		if not is_equal_approx(a, b):
-			lines.append(LocText.msg("Hit immunity {before}s -> {after}s",
+			lines.append(LocText.msg("mutation.hit_immunity_before_s_after",
 				{"before": LocText.number(b, 0, 2), "after": LocText.number(a, 0, 2)}))
 			tones.append(TONE_NEUTRAL)
 	# The run's actual normal collection radius (permanent skill tree bonus and
@@ -767,12 +767,12 @@ func _preview_lines(id: StringName, context: Dictionary, lines: Array, tones: Ar
 	var radius_before := meta_scaled_radius(MutationShardModel.PICKUP_RADIUS + float(before_all["shard_radius_add"]))
 	var radius_after := meta_scaled_radius(MutationShardModel.PICKUP_RADIUS + float(after_all["shard_radius_add"]))
 	if not is_equal_approx(radius_before, radius_after):
-		lines.append(LocText.msg("Shard pickup radius {before}m -> {after}m",
+		lines.append(LocText.msg("mutation.shard_pickup_radius_before_m",
 			{"before": LocText.number(radius_before, 0, 2), "after": LocText.number(radius_after, 0, 2)}))
 		tones.append(TONE_NEUTRAL)
 	if int(after_all["shard_xp_percent"]) != int(before_all["shard_xp_percent"]):
 		var other := int(context.get("shard_bonus_other", 0))
-		lines.append(LocText.msg("Collected Shard XP bonus +{before}% -> +{after}%",
+		lines.append(LocText.msg("mutation.collected_shard_xp_bonus_before",
 			{"before": other + int(before_all["shard_xp_percent"]), "after": other + int(after_all["shard_xp_percent"])}))
 		tones.append(TONE_NEUTRAL)
 
@@ -790,7 +790,7 @@ static func _append_preview(lines: Array, tones: Array, kind: StringName, scenar
 	lines.append(_preview_row(kind, scenario, current_before, current_after))
 	tones.append(TONE_NEUTRAL)
 	if not is_equal_approx(current_before, permanent_before) or not is_equal_approx(current_after, permanent_after):
-		lines.append(LocText.msg("After the temporary bonuses end: {line}",
+		lines.append(LocText.msg("mutation.after_temporary_bonuses_end_line",
 			{"line": _preview_row(kind, scenario, permanent_before, permanent_after)}))
 		tones.append(TONE_CONDITION)
 
@@ -799,19 +799,19 @@ static func _preview_row(kind: StringName, scenario: Variant, before: float, aft
 	if kind == &"interval":
 		var times := {"before": LocText.number(before, 2, 3), "after": LocText.number(after, 2, 3)}
 		if scenario == null:
-			return LocText.msg("Attack interval {before}s -> {after}s", times)
+			return LocText.msg("oasis.attack_interval_before_s_after", times)
 		times["scenario"] = scenario
-		return LocText.msg("Attack interval ({scenario}) {before}s -> {after}s", times)
+		return LocText.msg("mutation.attack_interval_scenario_before_s", times)
 	var values := {"before": LocText.number(before, 1, 2), "after": LocText.number(after, 1, 2)}
 	if kind == &"walk":
 		if scenario == null:
-			return LocText.msg("Walk speed {before} -> {after} (Sand Step unchanged)", values)
+			return LocText.msg("oasis.walk_speed_before_after_sand", values)
 		values["scenario"] = scenario
-		return LocText.msg("Walk speed ({scenario}) {before} -> {after}", values)
+		return LocText.msg("mutation.walk_speed_scenario_before_after", values)
 	if scenario == null:
-		return LocText.msg("Damage per hit {before} -> {after}", values)
+		return LocText.msg("oasis.damage_per_hit_before_after", values)
 	values["scenario"] = scenario
-	return LocText.msg("Damage per hit ({scenario}) {before} -> {after}", values)
+	return LocText.msg("mutation.damage_per_hit_scenario_before", values)
 
 
 static func _interval_now(interval_now: Callable, stats: WeaponStats) -> float:
@@ -834,18 +834,18 @@ static func _damage_of(stats: WeaponStats, distance: String) -> float:
 static func _scenario(conditional: bool, condition: bool, distance: String, radius_text: Dictionary) -> Variant:
 	var distance_word: Variant = null
 	if distance == "near":
-		distance_word = LocText.msg("within {meters}m", {"meters": radius_text})
+		distance_word = LocText.msg("mutation.within_meters_m", {"meters": radius_text})
 	elif distance == "far":
-		distance_word = LocText.msg("beyond {meters}m", {"meters": radius_text})
+		distance_word = LocText.msg("mutation.beyond_meters_m", {"meters": radius_text})
 	if conditional and distance_word != null:
-		return LocText.msg("{condition}, {distance}", {"condition": _condition_word(condition), "distance": distance_word})
+		return LocText.msg("mutation.condition_distance", {"condition": _condition_word(condition), "distance": distance_word})
 	if conditional:
 		return _condition_word(condition)
 	return distance_word
 
 
 static func _condition_word(condition: bool) -> Dictionary:
-	return LocText.msg("while infected") if condition else LocText.msg("while healthy")
+	return LocText.msg("mutation.while_infected") if condition else LocText.msg("mutation.while_healthy")
 
 
 static func _any_condition(ids: Array) -> bool:
@@ -874,14 +874,14 @@ func hud_lines() -> Array:
 	# Compact identity block: "Human", or "Mutated 2/3" plus one name per
 	# owned mutation; Plague Core shows whether its infected effects are on.
 	if owned.is_empty():
-		return [LocText.mark("Human")]
-	var result: Array = [LocText.msg("Mutated {count}/{max}", {"count": owned.size(), "max": MAX_OWNED})]
+		return [LocText.mark("mutation.human")]
+	var result: Array = [LocText.msg("mutation.mutated_count_max", {"count": owned.size(), "max": MAX_OWNED})]
 	for id in owned:
 		var definition := get_definition(id)
 		if definition == null:
 			continue
 		if definition.has_condition():
-			result.append(LocText.msg("{name} (active)" if infected else "{name} (inactive)",
+			result.append(LocText.msg("mutation.name_active" if infected else "mutation.name_inactive",
 				{"name": LocText.msg(definition.display_name)}))
 		else:
 			result.append(LocText.msg(definition.display_name))

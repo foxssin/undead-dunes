@@ -3,8 +3,8 @@
 [resource]
 script = ExtResource("1")
 id = &"scar_armour"
-display_name = "Scar Armour"
-description = "+1s hit immunity\nInfecting hits while infected cost 2s less\n-15% walking speed"
+display_name = "mutation.scar_armour"
+description = "shared.plus_1s_hit_immunity_infecting"
 move_delta = -0.15
 hit_penalty_add = -2.0
 hit_immunity_add = 1.0

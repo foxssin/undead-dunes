@@ -7,8 +7,8 @@
 [resource]
 script = ExtResource("1_achievement")
 id = &"runs_completed_10"
-display_name = "Restless Dead"
-description = "Reach the result screen of 10 runs, win or lose."
+display_name = "progress.restless_dead"
+description = "progress.reach_result_screen_of_10"
 metric = &"runs_completed"
 goal = 10
 platform_api_name = "ACH_RESTLESS_DEAD"

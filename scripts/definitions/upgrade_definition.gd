@@ -56,8 +56,8 @@ enum Category { OFFENSE, UTILITY, MASTERY }
 
 # Stable gameplay identifier, e.g. &"quickdraw". Unique across the catalog.
 @export var id: StringName = &""
-# Upper-case card heading, matching the old menu style ("QUICKDRAW").
-@export var display_name: String = "UPGRADE"
+# Message key of the upper-case card heading ("upgrade.quickdraw" style).
+@export var display_name: String = "upgrade.upgrade_caps"
 # One short line under the heading. The numeric preview is generated.
 @export var description: String = ""
 @export var category: Category = Category.OFFENSE

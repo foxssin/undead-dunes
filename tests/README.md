@@ -1125,7 +1125,7 @@ These are versioned test suites for Undead Dunes (Godot **4.7.2**, standard GDSc
 | Folder | Contents |
 |---|---|
 | `regression/` | Headless gameplay and architecture regressions: core rules, the optional boss, presentation, **arena composition**, **platform seam**, **resource paths and script UIDs**, **meta progression** (profiles/store/rules and scene wiring) |
-| `validation/` | Headless validation of presentation, controls and rumble, and languages |
+| `validation/` | Headless validation of presentation, controls and rumble, languages, and the text catalogs (`text_catalog.gd`) |
 | `audio/` | Headless PCM checks of synthesized music and SFX recipes |
 | `visual/` | Screenshot captures. They need a rendering device (not `--headless`), except where noted |
 | `tools/` | Developer tools: parse scan, strict-warning setup, input-map dump |
@@ -1181,6 +1181,7 @@ All of these use `--headless --audio-driver Dummy`:
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/validation/presentation_validation.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/validation/controls_rumble_validation.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/validation/language_validation.gd
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/validation/text_catalog.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/audio/audio_recipes.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/audio/scythe_saint_audio.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/audio/victory_music.gd
@@ -1229,6 +1230,7 @@ All of these use `--headless --audio-driver Dummy`:
 | `validation/presentation_validation.gd` | `PRESENTATION VALIDATION passed=N failed=M` |
 | `validation/controls_rumble_validation.gd` | `CONTROLS RUMBLE VALIDATION passed=N failed=M` |
 | `validation/language_validation.gd` | `LANGUAGE VALIDATION checks=N failures=M` |
+| `validation/text_catalog.gd` (neutral-key catalog and literal UI text guard; see [Text catalog guard](#text-catalog-guard)) | `SECTION <name> checks=N` lines (catalog, controls, resolve, scan, live, isolation), then `TEXT CATALOG checks=N failures=M` |
 | `audio/audio_recipes.gd`, `audio/scythe_saint_audio.gd` | `AUDIO PCM checked=N failed=M` |
 | `audio/victory_music.gd` | `SECTION <name> checks=N` lines, then `VICTORY MUSIC PCM checks=N failures=M` |
 | `regression/victory_music.gd` | `SECTION <name> checks=N` lines, then `VICTORY MUSIC checks=N failures=M` |
@@ -1373,6 +1375,19 @@ The audio suite `audio/audio_recipes.gd` also renders every `vulture_*`, `scorpi
 `achievement_icon_slots_visual.gd` renders the real Progress screen with a TEST catalog (the shipped definitions duplicated, so shared resources are untouched, plus a long earned and a long locked entry) and a seeded profile (earned and unearned rows) in four art states, `real` (the shipped reviewed pairs: achieved art on earned rows, unachieved art on locked rows), `empty`, `mixed` (every other entry) and `populated` (square, 3:1, 1:3, 8x8, 256x256 and 50x30 in-memory one-icon checker textures; the copies' pairs removed), in English, German, Polish and the pseudo locale at 640x480 (1280x960 logical), 1280x720 and 1920x1080: `<state>-top-<locale>-<W>x<H>.png` (48) plus `mixed-long-<locale>-<W>x<H>.png` scrolled to the long locked entry (12), 60 captures in `tests/output/achievement_icon_slots/`. Every capture checks the actual rectangles (panel inside the logical visible rect, list clear of Back and the prompt footer, square 64 px frame left of one shared text anchor, every wrapped line visible inside its column, the texture of the row's state or none, keep-aspect fit; pair rows: exact art, never dimmed or tinted). With a rendering device it also samples the capture: an empty frame's centre is the frame fill, a one-icon textured centre is not, a pair's pixels match the texture's own texels (undimmed), the letterbox of a non-square texture is the frame fill (no stretching) and the 8x8 texture's texel boundary is crisp (nearest filtering). Headless it runs the same rectangle checks with `captures=0`. Each capture prints `CAPTURE <name> rows=N textured=N empty=N earned=N unearned=N pairs=N`; the summary is `ACHIEVEMENT ICON SLOTS VISUAL captures=60 checks=N failures=0 sections=6/6` (minimums: setup 4, real 300, empty 300, mixed 500, populated 300, teardown 6).
 
 Add `--rendering-method gl_compatibility` to check the Compatibility renderer as well as the default Forward+ (D3D12) path.
+
+## Text catalog guard
+
+`validation/text_catalog.gd` is the permanent regression guard for the neutral-key catalogs (`localization/en.po`, `de.po`, `pl.po`) and for literal English in player-visible UI. It reads the PO files with its own strict parser and never enumerates keys through `Translation.get_message_list()`, which also lists `LocText`'s in-memory legacy English aliases. Its oracles come from the parsed files or fixed test inputs; it holds no translation table.
+
+- **`catalog`:** PO syntax and headers; every msgid is a neutral dotted key, never its English text; `input.*` keys use exactly `msgctxt "input"` and `debug.*` keys no context; the same keys and contexts in all three catalogs; no empty message; the same named placeholders and the same printf tokens in the same order (`%s`, `%d`, `%.2f`, `%%`), with no stray `%`; every printf template formats in every locale; no translation is a raw key; minimum coverage (1904 keys, 73 with a context, and per-area floors such as 276 `debug.*` and 62 `input.*`); Debug Arena terms (modes, worlds, Necropolis sites, "No Ultimate") use the main-catalog wording in every language; every language registry name is a key.
+- **`controls`:** positive and negative controls for the PO reader, the catalog comparison, the prose detector and the script and resource scanners.
+- **`resolve`:** `LocText.source()` and `LocText.is_key()` for every key; English text is never a key.
+- **`scan`:** every `.gd` under `res://scripts` (Debug Arena included): literals passed to `LocText` / `tr()`, Debug Arena text and reply helpers, UI properties and item calls (`text`, `tooltip_text`, `add_item`, `set_tab_title`, ...) and dictionary text fields must be real keys (with their context) or contain no English prose; `input.*` and `debug.*` literals must exist; documentation examples of translation calls in comments must name real keys. Every `.tscn` / `.tres` under `res://scenes` and `res://data`: shown text fields (`text`, `tooltip_text`, `display_name`, `description`, `card_title`, `style_text`, `flavor`, ...) hold keys, and no other string property holds English prose. Logs, technical ids, StringName/NodePath literals, node names, symbols and diagnostics are not judged.
+- **`live`:** for English, then German, then Polish after a live `GameLocale` switch: every native key of the registered catalog and `LocText.translate()` equal the PO text; named placeholders, the decimal comma and grouping; input prompt names (`Space`, `Escape`, a numbered pad button, unbound); character, weapon, Ultimate, achievement and starting-world texts; Debug Arena labels and `%`-formatted validation, boss, site, Ultimate-charge, spawn-rate and dynamically named cure texts; the real title screen and Options menu as shown on screen (catalog text for every key, no raw key, no unresolved placeholder, no English source text on a German or Polish screen, re-rendered prompt verbs). On-screen detector controls run in German.
+- **`isolation`:** the `GameInput`, `GameLocale`, `GameAudio` and `GameProgress` leases are held for the whole run, the language choice and applied locale are restored, no preference save happens and the real input, locale and audio settings files are unchanged (SHA-256). The suite writes no file.
+
+Limits: the prose detector treats a capitalised word or two words as English. It does not catch a single lower-case word, text concatenated after the first literal or assembled over several lines, or English that is also a valid translation (for example `Options`, the PlayStation button name). The Debug Arena scene itself is not opened: its texts are checked through `DebugFixtureOptions` and the script scan. When a language is added, add it to `LOCALES` and to the number-format oracle in the suite.
 
 ## Isolation rules
 

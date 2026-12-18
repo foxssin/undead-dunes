@@ -3,11 +3,11 @@
 [resource]
 script = ExtResource("1")
 id = &"thirsting_saint"
-display_name = "Mirrored Oasis"
+display_name = "insight.mirrored_oasis"
 required_rank = 3
 allowed_areas = PackedStringArray("surface")
 visual_kind = "mirror"
 reward_kind = "summon"
 global_claim = true
-human_text = "Still water that reflects a sky you cannot see. Something kneels in the reflection, waiting to be called. Answering is optional."
-mutated_text = "The reflection shows you as you were. The kneeling shape beneath it thirsts for what you became. Answering is optional."
+human_text = "insight.still_water_that_reflects_sky"
+mutated_text = "insight.reflection_shows_you_as_you"

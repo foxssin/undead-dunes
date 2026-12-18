@@ -181,26 +181,26 @@ func get_phase_text() -> String:
 	# Short HUD hint under the boss bar: marked English SOURCE messages.
 	match state:
 		BossState.EMERGE:
-			return LocText.mark("RISING FROM THE GRAVE")
+			return LocText.mark("pursuer.rising_from_grave")
 		BossState.WINDUP:
 			if active_pattern != null:
 				match int(active_pattern.kind):
 					BossAttackPattern.Kind.CLEAVE:
-						return LocText.mark("GRAVE CLEAVE - get out of the marked sector")
+						return LocText.mark("pursuer.grave_cleave_get_out_of")
 					BossAttackPattern.Kind.FURROW:
-						return LocText.mark("DEATH FURROW - leave the lane")
+						return LocText.mark("pursuer.death_furrow_leave_lane")
 					BossAttackPattern.Kind.RING:
-						return LocText.mark("BURIAL RING - walk through a gap")
-			return LocText.mark("ATTACKING")
+						return LocText.mark("pursuer.burial_ring_walk_through_gap")
+			return LocText.mark("world.attacking")
 		BossState.ATTACK:
-			return LocText.mark("ATTACKING")
+			return LocText.mark("world.attacking")
 		BossState.RECOVERY:
-			return LocText.mark("STUCK IN THE SAND - strike now")
+			return LocText.mark("pursuer.stuck_in_sand_strike_now")
 		BossState.BURROW, BossState.HIDDEN:
-			return LocText.mark("SINKING INTO ITS GRAVE")
+			return LocText.mark("pursuer.sinking_into_its_grave")
 		BossState.APPROACH:
 			if phase2 and fight_time - phase2_entered_at < tune.phase2_raise_seconds:
-				return LocText.mark("THE BLADE IS RAISED")
+				return LocText.mark("pursuer.blade_is_raised")
 	return ""
 
 

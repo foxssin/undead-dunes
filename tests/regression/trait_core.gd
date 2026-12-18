@@ -224,6 +224,86 @@ func _new_state(index: int) -> RefCounted:
 	return script.new(CHARACTERS.get_definition(index))
 
 
+# ---------------------------------------------------- message key helpers --
+# Stored text is a stable neutral KEY; localization/en.po msgstr is the
+# authoritative English. Every check keeps its own independent English literal.
+
+func _en(text: Variant, context: String = "") -> String:
+	# English source of a genuine key; "" for anything else, so a legacy
+	# English literal (an in-memory alias) never passes as a stored key.
+	var key := String(text)
+	return LocText.source(key, context) if LocText.is_key(key, context) else ""
+
+
+func _en_list(texts: Variant) -> PackedStringArray:
+	# The English source of every stored key, in order ("" marks a non-key).
+	var result := PackedStringArray()
+	if texts is Array or texts is PackedStringArray:
+		for text: Variant in texts:
+			result.append(_en(text))
+	return result
+
+
+func _po_entries(language: String) -> Dictionary:
+	# One shipped PO file as written on disk: "context\u0004key" -> msgstr
+	# (header skipped). Parsed from the file, so the in-memory legacy English
+	# aliases never count as catalog entries.
+	var result := {}
+	var entry := {}
+	var field := ""
+	var lines := FileAccess.get_file_as_string("res://localization/%s.po" % language).split("\n")
+	lines.append("")
+	for raw_line: String in lines:
+		var line := raw_line.strip_edges()
+		if line.begins_with("#"):
+			continue
+		if line.is_empty() or ((line.begins_with("msgctxt ") or line.begins_with("msgid ")) and entry.has("msgstr")):
+			if entry.has("msgstr") and not String(entry.get("msgid", "")).is_empty():
+				result[String(entry.get("msgctxt", "")) + "\u0004" + String(entry["msgid"])] = String(entry["msgstr"])
+			entry = {}
+			field = ""
+			if line.is_empty():
+				continue
+		for field_name: String in ["msgctxt", "msgid", "msgstr"]:
+			if line.begins_with(field_name + " "):
+				field = field_name
+				entry[field] = ""
+				line = line.substr(field_name.length() + 1).strip_edges()
+				break
+		if not field.is_empty() and line.length() >= 2 and line.begins_with("\"") and line.ends_with("\""):
+			entry[field] = String(entry[field]) + line.substr(1, line.length() - 2).c_unescape()
+	return result
+
+
+func _po_catalogs() -> Dictionary:
+	# en / de / pl entries as written on disk.
+	var catalogs := {}
+	for language: String in ["en", "de", "pl"]:
+		catalogs[language] = _po_entries(language)
+	return catalogs
+
+
+func _po_has(catalogs: Dictionary, language: String, english: String, context: String = "", translated: bool = false) -> bool:
+	# true when en.po holds at least one neutral key (in `context`) whose msgstr
+	# is exactly `english`, and `language` carries EVERY such key in the same
+	# context with a non-empty msgstr keeping the English placeholders
+	# (`translated`: DE / PL must also differ from the English text).
+	var english_catalog: Dictionary = catalogs.get("en", {})
+	var catalog: Dictionary = catalogs.get(language, {})
+	var found := false
+	for slot: String in english_catalog:
+		var key := slot.get_slice("\u0004", 1)
+		if slot.get_slice("\u0004", 0) != context or String(english_catalog[slot]) != english or key == english \
+				or not LocText.is_key(key, context):
+			continue
+		found = true
+		var text := String(catalog.get(slot, ""))
+		if text.is_empty() or LocText.placeholders(text) != LocText.placeholders(english) \
+				or (translated and language != "en" and text == english):
+			return false
+	return found
+
+
 # ------------------------------------------------------------------ kinds --
 
 func _test_kinds() -> void:
@@ -593,12 +673,14 @@ func _test_presentation() -> void:
 		"{value}% weapon damage against elites and bosses only"])
 	# CHANGED CONTRACT (fortune traits): the Luck, countdown and Ultimate
 	# charge messages appended after the eight earlier messages (exact prefix).
+	# The source messages are neutral keys; their English (en.po) is compared.
 	var trait_sources: PackedStringArray = Effect.call("source_messages")
-	check(trait_sources.size() == 11 and trait_sources.slice(0, 7) == earlier_messages
-		and trait_sources[7] == "{value}% experience for your run level only (no Skill Points, Coins or mutation effects)"
-		and trait_sources[8] == "{value}% Luck (relative Coin and Medkit drop chance, added like Fortune; rewards and guaranteed drops unchanged)"
-		and trait_sources[9] == "{value}% infection countdown speed (extra infecting hits, immunity, Cures and other timers unchanged)"
-		and trait_sources[10] == "{value}% Ultimate charge from active combat time and direct weapon kills ({kill} s instead of {base} s per kill); a full charge is still {charge} s, at most {cap} s of it from kills",
+	var trait_english := _en_list(trait_sources)
+	check(trait_sources.size() == 11 and trait_english.size() == 11 and trait_english.slice(0, 7) == earlier_messages
+		and trait_english[7] == "{value}% experience for your run level only (no Skill Points, Coins or mutation effects)"
+		and trait_english[8] == "{value}% Luck (relative Coin and Medkit drop chance, added like Fortune; rewards and guaranteed drops unchanged)"
+		and trait_english[9] == "{value}% infection countdown speed (extra infecting hits, immunity, Cures and other timers unchanged)"
+		and trait_english[10] == "{value}% Ultimate charge from active combat time and direct weapon kills ({kill} s instead of {base} s per kill); a full charge is still {charge} s, at most {cap} s of it from kills",
 		"the trait source messages")
 	locale.call("set_locale_now", "de")
 	check(Effect.call("trait_rows", {WALK: 0.125, DAMAGE: -0.05}) == PackedStringArray(["+12,5 % Laufgeschwindigkeit", "-5 % Waffenschaden"])
@@ -607,18 +689,23 @@ func _test_presentation() -> void:
 	check(Effect.call("trait_rows", {HP: 0.10, DAMAGE: 0.20}) == PackedStringArray(["+10% maksymalnego zdrowia", "+20% obrażeń broni"])
 		and String(Effect.call("trait_text", {})) == NOTE_PL, "PL: translated rows and note")
 	locale.call("set_locale_now", "en")
-	for language in ["en", "de", "pl"]:
-		var catalog := FileAccess.get_file_as_string("res://localization/%s.po" % language)
+	# Catalog entries: each English message is the en.po msgstr of a neutral
+	# key that DE / PL carry in the same context with the same placeholders.
+	var catalogs := _po_catalogs()
+	for language: String in ["en", "de", "pl"]:
 		var present := true
 		for message: String in TRAIT_MESSAGES:
-			present = present and catalog.contains("msgid \"%s\"" % message.c_escape())
+			present = present and _po_has(catalogs, language, message)
 		check(present, "%s.po carries every trait message" % language)
 	check(String(Modal.call("card_name", WARDEN)) == "Warden Blades" and String(Modal.call("card_name", VIGOR)) == "",
 		"an automatic card name is unmarked; a non-catalog id has no name")
-	check(String(Modal.call("category_message", WARDEN)) == "Category: {category}"
-		and String(Modal.call("category_message", VIGOR)) == "Category: {category}",
+	# category_message() returns the line's key (rendered by the dialog).
+	check(String(Modal.call("category_message", WARDEN)) == "shared.category_category"
+		and _en(Modal.call("category_message", WARDEN)) == "Category: {category}"
+		and String(Modal.call("category_message", VIGOR)) == "shared.category_category",
 		"the automatic category line is unchanged; only a live trait is marked")
-	check(String(Modal.call("category_message", &"momentum")) == "Category: {category} (trait)"
+	check(String(Modal.call("category_message", &"momentum")) == "shared.category_category_trait"
+		and _en(Modal.call("category_message", &"momentum")) == "Category: {category} (trait)"
 		and String(Modal.call("card_name", &"glass_cannon")) == "Glass Cannon (trait)",
 		"a shipped trait is marked on its card and category line")
 

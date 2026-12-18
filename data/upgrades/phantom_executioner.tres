@@ -3,8 +3,8 @@
 [resource]
 script = ExtResource("1")
 id = &"phantom_executioner"
-display_name = "PHANTOM EXECUTIONER"
-description = "Improve your equipped Phantom Executioner: a heavier cut, then a second scythe hit, then executions of badly wounded regular enemies."
+display_name = "shared.phantom_executioner_caps"
+description = "shared.improve_your_equipped_phantom"
 category = 0
 character_tags = PackedStringArray("*")
 max_rank = 3

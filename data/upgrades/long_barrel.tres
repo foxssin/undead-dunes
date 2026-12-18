@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1_upgrade")
 id = &"long_barrel"
-display_name = "HOT BARREL"
-description = "Every few trigger pulls fire one hot salvo: double total damage and bullet speed, same range."
+display_name = "upgrade.hot_barrel"
+description = "upgrade.every_few_trigger_pulls_fire"
 category = 0
 character_tags = PackedStringArray("gunslinger")
 max_rank = 3

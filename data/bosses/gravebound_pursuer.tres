@@ -7,7 +7,7 @@
 [sub_resource type="Resource" id="Pattern_cleave"]
 script = ExtResource("2_pattern")
 id = &"pursuer_cleave"
-display_name = "Grave Cleave"
+display_name = "pursuer.grave_cleave"
 kind = 3
 weight = 1.3
 min_range = 0.0
@@ -20,7 +20,7 @@ telegraph_sound = &"pursuer_cleave_tell"
 [sub_resource type="Resource" id="Pattern_furrow"]
 script = ExtResource("2_pattern")
 id = &"pursuer_furrow"
-display_name = "Death Furrow"
+display_name = "pursuer.death_furrow"
 kind = 4
 telegraph_seconds = 1.3
 telegraph_sound = &"pursuer_furrow_tell"
@@ -28,7 +28,7 @@ telegraph_sound = &"pursuer_furrow_tell"
 [sub_resource type="Resource" id="Pattern_ring"]
 script = ExtResource("2_pattern")
 id = &"pursuer_ring"
-display_name = "Burial Ring"
+display_name = "pursuer.burial_ring"
 kind = 5
 weight = 0.8
 min_range = 2.5
@@ -41,7 +41,7 @@ telegraph_sound = &"pursuer_ring_tell"
 [resource]
 script = ExtResource("1_boss")
 id = &"gravebound_pursuer"
-display_name = "THE GRAVEBOUND PURSUER"
+display_name = "pursuer.gravebound_pursuer_caps"
 enemy = ExtResource("3_enemy")
 patterns = Array[ExtResource("2_pattern")]([SubResource("Pattern_cleave"), SubResource("Pattern_furrow"), SubResource("Pattern_ring")])
 approach_speed = 3.2
