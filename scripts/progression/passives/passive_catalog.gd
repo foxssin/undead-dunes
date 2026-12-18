@@ -58,6 +58,21 @@ extends RefCounted
 # CATEGORIES; a category may be empty (Utility has no passive yet) and the
 # dialog says so instead of hiding the filter.
 #
+# KIND (data-driven, never a separate list): every entry is exactly one of
+#   KIND_AUTOMATIC  the entry names an "upgrade_id": an automatic passive with
+#                   its own level-up card and run ranks (every entry above)
+#   KIND_TRAIT      the entry has NO "upgrade_id" key: a pure trait. It has no
+#                   card, no run ranks and no offers, never takes one of the
+#                   five build skill slots and works at full strength from the
+#                   start of a run. Its optional "modifiers" dictionary holds
+#                   relative numeric bonuses per channel (PassiveTraits).
+#   An "upgrade_id" key with an empty or non-id value is MALFORMED (kind &"");
+#   PassiveTraits.validate() reports it. Both kinds share the same origins,
+#   ownership, slots, loadout rules and display order.
+# The *_of(table, ...) helpers run the same rules on any table of entries so
+# tests can exercise them on synthetic fixtures; the live helpers pass
+# PASSIVES.
+#
 # A passive needs NO new gameplay input: it works on its own while equipped.
 # Ids are stable profile keys (ProfilePassiveLoadouts) and upgrade card ids
 # (UpgradeDefinition.passive_id): never rename or reuse them. Texts are
@@ -77,6 +92,11 @@ const ORIGIN_CHARACTER_NODE := &"character_node"
 const ORIGIN_SHARED_NODE := &"shared_node"
 const ORIGIN_ACHIEVEMENT := &"achievement"
 const ORIGIN_KINDS: Array[StringName] = [ORIGIN_CHARACTER_NODE, ORIGIN_SHARED_NODE, ORIGIN_ACHIEVEMENT]
+
+# Entry kinds (see KIND). Stable data values: never rename.
+const KIND_AUTOMATIC := &"automatic"
+const KIND_TRAIT := &"trait"
+const KINDS: Array[StringName] = [KIND_AUTOMATIC, KIND_TRAIT]
 
 const CATEGORY_OFFENSIVE := &"offensive"
 const CATEGORY_DEFENSIVE := &"defensive"
@@ -128,10 +148,7 @@ const PASSIVES := [
 
 
 static func ids() -> Array[StringName]:
-	var result: Array[StringName] = []
-	for template: Dictionary in PASSIVES:
-		result.append(StringName(template["id"]))
-	return result
+	return ids_of(PASSIVES)
 
 
 static func has(passive_id: StringName) -> bool:
@@ -140,12 +157,82 @@ static func has(passive_id: StringName) -> bool:
 
 static func entry(passive_id: StringName) -> Dictionary:
 	# A fresh copy of one passive's data ({} when unknown).
+	return entry_of(PASSIVES, passive_id)
+
+
+static func kind(passive_id: StringName) -> StringName:
+	# KIND_AUTOMATIC / KIND_TRAIT; &"" for an unknown or malformed passive.
+	return kind_of_entry(entry(passive_id))
+
+
+static func is_trait(passive_id: StringName) -> bool:
+	return kind(passive_id) == KIND_TRAIT
+
+
+static func is_automatic(passive_id: StringName) -> bool:
+	return kind(passive_id) == KIND_AUTOMATIC
+
+
+static func automatic_ids() -> Array[StringName]:
+	# Catalog-ordered passives with their own level-up card.
+	return ids_of(PASSIVES, KIND_AUTOMATIC)
+
+
+static func trait_ids() -> Array[StringName]:
+	# Catalog-ordered cardless traits.
+	return ids_of(PASSIVES, KIND_TRAIT)
+
+
+# -- table helpers (the same rules on any table; see KIND) -------------------
+
+static func ids_of(table: Array, kind_filter: StringName = NONE) -> Array[StringName]:
+	# Catalog-ordered ids of `table`; a kind filter keeps only that kind.
+	var result: Array[StringName] = []
+	for value: Variant in table:
+		if not value is Dictionary:
+			continue
+		var template: Dictionary = value
+		var passive_id := _id(template.get("id", NONE))
+		if passive_id == NONE:
+			continue
+		if kind_filter == NONE or kind_of_entry(template) == kind_filter:
+			result.append(passive_id)
+	return result
+
+
+static func entry_of(table: Array, passive_id: StringName) -> Dictionary:
+	# A fresh copy of one entry of `table` ({} when unknown or NONE).
 	if passive_id == NONE:
 		return {}
-	for template: Dictionary in PASSIVES:
-		if StringName(template["id"]) == passive_id:
-			return template.duplicate(true)
+	for value: Variant in table:
+		if value is Dictionary and _id((value as Dictionary).get("id", NONE)) == passive_id:
+			return (value as Dictionary).duplicate(true)
 	return {}
+
+
+static func kind_of_entry(template: Dictionary) -> StringName:
+	# See KIND: no "upgrade_id" key = trait, a non-empty id = automatic,
+	# anything else (empty entry, empty or non-id upgrade_id) = &"".
+	if template.is_empty() or _id(template.get("id", NONE)) == NONE:
+		return NONE
+	if not template.has("upgrade_id"):
+		return KIND_TRAIT
+	return KIND_AUTOMATIC if _id(template["upgrade_id"]) != NONE else NONE
+
+
+static func in_category_of(table: Array, category_id: StringName) -> Array[StringName]:
+	# Catalog-ordered ids of `table` in one category; &"" = every entry.
+	var result: Array[StringName] = []
+	for value: Variant in table:
+		if not value is Dictionary:
+			continue
+		var template: Dictionary = value
+		var passive_id := _id(template.get("id", NONE))
+		if passive_id == NONE:
+			continue
+		if category_id == NONE or _id(template.get("category", NONE)) == category_id:
+			result.append(passive_id)
+	return result
 
 
 static func origin(passive_id: StringName) -> Dictionary:
@@ -221,7 +308,8 @@ static func description(passive_id: StringName) -> String:
 
 
 static func upgrade_id(passive_id: StringName) -> StringName:
-	return StringName(entry(passive_id).get("upgrade_id", &""))
+	# The level-up card id; &"" for a trait (no card) or an unknown passive.
+	return _id(entry(passive_id).get("upgrade_id", &""))
 
 
 static func icon_id(passive_id: StringName) -> StringName:
@@ -241,11 +329,7 @@ static func category_name(category_id: StringName) -> String:
 
 static func in_category(category_id: StringName) -> Array[StringName]:
 	# Catalog-ordered passives of one category; &"" = every passive.
-	var result: Array[StringName] = []
-	for passive_id in ids():
-		if category_id == NONE or category(passive_id) == category_id:
-			result.append(passive_id)
-	return result
+	return in_category_of(PASSIVES, category_id)
 
 
 static func source_messages() -> PackedStringArray:

@@ -130,6 +130,8 @@ extends RefCounted
 #   a maxed card counts as exhausted, so Dune Mastery follows the normal
 #   rules. Each passive rank has a defined effect, so the no-effect rule
 #   never blocks it (no weapon stat changes). A second bind is refused.
+#   A cardless TRAIT (PassiveCatalog KIND_TRAIT) has no card, so binding it
+#   adds nothing: no pool entry, no offer, no build slot, unchanged seeds.
 #
 # VALIDATION AT THE GAMEPLAY BOUNDARY
 # apply() re-checks eligibility itself, so a UI bug, a stale button or a

@@ -229,9 +229,18 @@ func _test_catalog() -> void:
 	# entries are an exact prefix.
 	check(Contract.has_prefix(PassiveCatalog.ids(), Contract.PASSIVES_BEFORE_CARRION)
 		and PassiveCatalog.ids()[5] == Contract.CARRION, "the five earlier passives keep their order; Carrion Swarm sixth")
-	check(PassiveCatalog.ids() == Contract.PASSIVES and PassiveCatalog.ids().size() == Contract.PASSIVE_COUNT
-		and Contract.PASSIVE_COUNT == 6,
-		"exactly the six shipped passives, stable order (Thunder Totem, Phantom Executioner, then Carrion Swarm appended)")
+	check(PassiveCatalog.ids() == Contract.CATALOG_PASSIVES and PassiveCatalog.ids().size() == Contract.CATALOG_COUNT
+		and Contract.CATALOG_COUNT == 6,
+		"exactly the six shipped catalog entries, stable order (Thunder Totem, Phantom Executioner, then Carrion Swarm appended)")
+	# The six AUTOMATIC passives (each with its own card) are an independent
+	# expectation: a cardless trait grows the catalog, never this list.
+	check(PassiveCatalog.automatic_ids() == Contract.AUTOMATIC_PASSIVES and Contract.AUTOMATIC_COUNT == 6
+		and PassiveCatalog.trait_ids() == Contract.TRAIT_PASSIVES and Contract.TRAIT_COUNT == 0,
+		"six automatic passives, no shipped trait yet")
+	# Origins are independent of the kind: the achievement grant is automatic.
+	check(Contract.ACHIEVEMENT_ORIGIN_PASSIVES == [Contract.CARRION] and PassiveCatalog.is_automatic(Contract.CARRION)
+		and PassiveCatalog.kind(&"thorn_aura") == &"" and PassiveCatalog.kind(&"") == &"",
+		"the achievement grant is an automatic entry; unknown ids have no kind")
 	check(PassiveCatalog.ORIGIN_KINDS == [&"character_node", &"shared_node", &"achievement"], "three origin kinds")
 	var expected := {WARDEN: [REAPER, WARDEN_NODE], SENTINEL: [GUN, SENTINEL_NODE], SCRAP: [SCATTER, SCRAP_NODE]}
 	var non_character := 0
@@ -514,7 +523,7 @@ func _test_service() -> void:
 	# the Reaper's second tree node (checked exactly below).
 	# CHANGED CONTRACT (Carrion Swarm): six known passives; the sixth is the
 	# achievement origin, owned through the loaded old save's Grounded.
-	check(known.size() == Contract.PASSIVE_COUNT and Contract.PASSIVE_COUNT == 6, "six known passives")
+	check(known.size() == Contract.CATALOG_COUNT and Contract.CATALOG_COUNT == 6, "six known passives")
 	var carrion_known: Dictionary = known[5] if known.size() > 5 else {}
 	check(StringName(carrion_known.get("id", &"")) == Contract.CARRION
 		and StringName(carrion_known.get("origin_kind", &"")) == &"achievement"

@@ -14,9 +14,23 @@ extends RefCounted
 #                       level-up card shows). Rows repeated by EVERY rank
 #                       (rules / parity notes) are returned once as
 #                       "general" so the dialog never prints them three times.
+#                       A trait has no card: max_rank 0, no rank rows.
+#   trait_text(mods)    a cardless TRAIT (PassiveCatalog KIND_TRAIT): the
+#                       full-strength note, then one signed percentage line
+#                       per sanitized modifier channel (PassiveTraitSet order);
+#                       base_text() of a catalog trait delegates here
 # Decimals use LocText.format_number (decimal comma in German / Polish).
 # ---------------------------------------------------------------------------
 
+const PassiveCatalog := preload("res://scripts/progression/passives/passive_catalog.gd")
+const TraitSet := preload("res://scripts/progression/passives/passive_trait_set.gd")
+const TRAIT_NOTE := "Trait: active at full strength from the start of every run. It has no level-up card or run ranks and never takes one of the five build skill slots."
+# One English source message per PassiveTraitSet channel ({value} = "+10").
+const TRAIT_CHANNEL_MESSAGES := {
+	TraitSet.CHANNEL_MAX_HP: "{value}% maximum health",
+	TraitSet.CHANNEL_WALK_SPEED: "{value}% walking speed",
+	TraitSet.CHANNEL_WEAPON_DAMAGE: "{value}% weapon damage",
+}
 const WardenRules := preload("res://scripts/passives/warden_blades_rules.gd")
 const SentinelRules := preload("res://scripts/passives/sentinel_revolvers_rules.gd")
 const ScrapRules := preload("res://scripts/passives/scrap_guardians_rules.gd")
@@ -39,7 +53,37 @@ static func base_text(passive_id: StringName) -> String:
 			return totem_base_text()
 		PhantomRules.ID:
 			return phantom_base_text()
+	if PassiveCatalog.is_trait(passive_id):
+		return trait_text(PassiveCatalog.entry(passive_id).get("modifiers", {}))
 	return ""
+
+
+static func trait_text(modifiers: Variant) -> String:
+	# See trait_text(mods) above; the same text for every character.
+	var lines := PackedStringArray([LocText.translate(TRAIT_NOTE)])
+	lines.append_array(trait_rows(modifiers))
+	return "\n".join(lines)
+
+
+static func trait_rows(modifiers: Variant) -> PackedStringArray:
+	# "+10% maximum health" per sanitized channel, in PassiveTraitSet order.
+	var rows := PackedStringArray()
+	var clean := TraitSet.sanitize_modifiers(modifiers)
+	for channel in TraitSet.CHANNELS:
+		if not clean.has(channel) or float(clean[channel]) == 0.0:
+			continue
+		var value := float(clean[channel])
+		var signed := ("+" if value > 0.0 else "-") + LocText.format_number(absf(value) * 100.0, 0, 1)
+		rows.append(LocText.tr_format(String(TRAIT_CHANNEL_MESSAGES[channel]), {"value": signed}))
+	return rows
+
+
+static func source_messages() -> PackedStringArray:
+	# The English trait messages (localization/*.po hold EN / DE / PL).
+	var messages := PackedStringArray([TRAIT_NOTE])
+	for channel in TraitSet.CHANNELS:
+		messages.append(String(TRAIT_CHANNEL_MESSAGES[channel]))
+	return messages
 
 
 static func max_rank(passive_id: StringName) -> int:

@@ -540,9 +540,13 @@ func _test_rules() -> void:
 # ---------------------------------------------------------------- catalog --
 
 func _test_catalog() -> void:
-	check(PassiveCatalog.has(CARRION) and PassiveCatalog.ids() == Contract.PASSIVES and PassiveCatalog.ids()[5] == CARRION
+	check(PassiveCatalog.has(CARRION) and PassiveCatalog.ids() == Contract.CATALOG_PASSIVES and PassiveCatalog.ids()[5] == CARRION
 		and Contract.has_prefix(PassiveCatalog.ids(), Contract.PASSIVES_BEFORE_CARRION),
 		"the sixth catalog passive, appended after an exact prefix")
+	check(PassiveCatalog.is_automatic(CARRION) and not PassiveCatalog.is_trait(CARRION)
+		and PassiveCatalog.automatic_ids() == Contract.AUTOMATIC_PASSIVES and PassiveCatalog.automatic_ids()[5] == CARRION
+		and Contract.ACHIEVEMENT_ORIGIN_PASSIVES.has(CARRION),
+		"an achievement grant that is also the sixth AUTOMATIC passive (its own card)")
 	check(PassiveCatalog.category(CARRION) == PassiveCatalog.CATEGORY_OFFENSIVE and PassiveCatalog.icon_id(CARRION) == CARRION
 		and PassiveCatalog.upgrade_id(CARRION) == CARRION and PassiveCatalog.display_name(CARRION) == "Carrion Swarm",
 		"Offensive, own icon, own card, name")
@@ -573,8 +577,8 @@ func _test_catalog() -> void:
 	check(card != null and card.id == CARRION and card.max_rank == 3 and card.passive_id == CARRION and card.is_passive_card()
 		and card.rank_values.is_empty() and card.character_tags == PackedStringArray(["*"]), "one passive card, max rank 3, any character")
 	check(UpgradeCatalog.get_definition(CARRION) == card and UpgradeCatalog.validate().is_empty()
-		and UpgradeCatalog.passive_cards().size() == Contract.PASSIVE_COUNT and UpgradeCatalog.passive_cards()[5] == card,
-		"the catalog validates; the card is appended sixth")
+		and UpgradeCatalog.passive_cards().size() == Contract.AUTOMATIC_COUNT and UpgradeCatalog.passive_cards()[5] == card,
+		"the catalog validates; the card is appended sixth (one card per AUTOMATIC passive)")
 	for index in range(CHARACTERS.count()):
 		var ids: Array[StringName] = []
 		for upgrade in UpgradeCatalog.for_character(CHARACTERS.get_definition(index).id):
@@ -644,7 +648,7 @@ func _test_progression() -> void:
 	check(PassiveRules.run_loadout(gp.get_profile(), GUN).is_empty(), "earning it equips nothing")
 	var known: Array = gp.get_passive_loadout_view(GUN).known
 	var entry: Dictionary = known[5] if known.size() > 5 else {}
-	check(known.size() == Contract.PASSIVE_COUNT and StringName(entry.get("id", &"")) == CARRION and bool(entry.get("owned", false)),
+	check(known.size() == Contract.CATALOG_COUNT and StringName(entry.get("id", &"")) == CARRION and bool(entry.get("owned", false)),
 		"the loadout view lists it owned (sixth)")
 	for character_id: StringName in [GUN, REAPER, SCATTER]:
 		check(bool(gp.equip_passive(character_id, 0, CARRION).ok) and gp.get_run_passives(character_id) == [CARRION],

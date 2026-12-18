@@ -4309,6 +4309,26 @@ msgstr "No passive selected"
 msgid "Category: {category}"
 msgstr "Category: {category}"
 
+#. Passive selection dialog: a cardless trait (no level-up card, no ranks).
+msgid "Category: {category} (trait)"
+msgstr "Category: {category} (trait)"
+
+msgid "{passive} (trait)"
+msgstr "{passive} (trait)"
+
+msgid "Trait: active at full strength from the start of every run. It has no level-up card or run ranks and never takes one of the five build skill slots."
+msgstr "Trait: active at full strength from the start of every run. It has no level-up card or run ranks and never takes one of the five build skill slots."
+
+#. Trait effect rows; {value} is a signed percentage such as +10.
+msgid "{value}% maximum health"
+msgstr "{value}% maximum health"
+
+msgid "{value}% walking speed"
+msgstr "{value}% walking speed"
+
+msgid "{value}% weapon damage"
+msgstr "{value}% weapon damage"
+
 msgid "Level-up ranks in a run (up to {max})"
 msgstr "Level-up ranks in a run (up to {max})"
 

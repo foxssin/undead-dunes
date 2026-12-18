@@ -4070,6 +4070,24 @@ msgstr "Keine Passive gewählt"
 msgid "Category: {category}"
 msgstr "Kategorie: {category}"
 
+msgid "Category: {category} (trait)"
+msgstr "Kategorie: {category} (Eigenschaft)"
+
+msgid "{passive} (trait)"
+msgstr "{passive} (Eigenschaft)"
+
+msgid "Trait: active at full strength from the start of every run. It has no level-up card or run ranks and never takes one of the five build skill slots."
+msgstr "Eigenschaft: wirkt ab dem Start jedes Laufs mit voller Stärke. Sie hat keine Stufenaufstiegskarte und keine Ränge im Lauf und belegt nie einen der fünf Fähigkeitsplätze des Builds."
+
+msgid "{value}% maximum health"
+msgstr "{value} % maximales Leben"
+
+msgid "{value}% walking speed"
+msgstr "{value} % Laufgeschwindigkeit"
+
+msgid "{value}% weapon damage"
+msgstr "{value} % Waffenschaden"
+
 msgid "Level-up ranks in a run (up to {max})"
 msgstr "Ränge durch Stufenaufstiege im Lauf (bis zu {max})"
 

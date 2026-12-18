@@ -211,7 +211,7 @@ func _test_rules() -> void:
 	check(Rules.rank_effect(0).shield_radius == 0.32 and Rules.rank_effect(0).height == 1.4, "rank_effect names the hit geometry")
 	# CHANGED CONTRACT (Thunder Totem appended fourth): Scrap Guardians stays third.
 	check(Contract.has_prefix(PassiveCatalog.ids(), [WardenRules.ID, SentinelRules.ID, Rules.ID]) and PassiveCatalog.ids()[2] == Rules.ID
-		and PassiveCatalog.ids() == Contract.PASSIVES, "catalog: Scrap Guardians appended third")
+		and PassiveCatalog.ids() == Contract.CATALOG_PASSIVES, "catalog: Scrap Guardians appended third")
 
 
 # ------------------------------------------------------------------- pool --
@@ -222,7 +222,7 @@ func _test_pool() -> void:
 		and card.rank_values.is_empty(), "one passive card, max rank 3, no weapon stats")
 	# CHANGED CONTRACT (Thunder Totem): one passive card per shipped passive (four);
 	# the Scrap card stays the third.
-	check(UpgradeCatalog.validate().is_empty() and UpgradeCatalog.passive_cards().size() == Contract.PASSIVE_COUNT
+	check(UpgradeCatalog.validate().is_empty() and UpgradeCatalog.passive_cards().size() == Contract.AUTOMATIC_COUNT
 		and (UpgradeCatalog.passive_cards()[2] as UpgradeDefinition).passive_id == Rules.ID,
 		"the catalog validates; one passive card per passive, Scrap Guardians third")
 	for index in range(CHARACTERS.count()):

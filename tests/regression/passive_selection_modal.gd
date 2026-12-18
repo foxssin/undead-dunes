@@ -337,8 +337,9 @@ func _test_model() -> void:
 		"Phantom Executioner is offensive (fourth in that filter, the earlier order unchanged)")
 	check(PassiveCatalog.category(Contract.CARRION) == &"offensive" and PassiveCatalog.in_category(&"offensive").back() == Contract.CARRION,
 		"Carrion Swarm is offensive (appended last to that filter)")
-	check(PassiveCatalog.in_category(&"") == PassiveCatalog.ids() and PassiveCatalog.in_category(&"utility").is_empty(),
-		"All lists every passive; Utility is empty (handled by the dialog)")
+	check(PassiveCatalog.in_category(&"") == Contract.CATALOG_PASSIVES and PassiveCatalog.in_category(&"utility") == Contract.UTILITY
+		and Contract.UTILITY.is_empty(),
+		"All lists every catalog entry; Utility is empty (handled by the dialog)")
 	check(PassiveCatalog.source_messages().has("Offensive") and PassiveCatalog.source_messages().has("Utility"),
 		"category names are catalog source messages")
 	for language in ["en", "de", "pl"]:
@@ -591,7 +592,7 @@ func _test_open() -> void:
 	check(loadout_text() == before, "selecting cards changes nothing")
 	# Filters (mouse).
 	# CHANGED CONTRACT (Thunder Totem): All 4, Offensive 3 (Defensive / Utility unchanged).
-	var expected := {&"": Contract.filter_label("All", Contract.PASSIVE_COUNT),
+	var expected := {&"": Contract.filter_label("All", Contract.CATALOG_COUNT),
 		&"offensive": Contract.filter_label("Offensive", Contract.OFFENSIVE.size()),
 		&"defensive": Contract.filter_label("Defensive", Contract.DEFENSIVE.size()),
 		&"utility": Contract.filter_label("Utility", Contract.UTILITY.size())}
@@ -606,16 +607,31 @@ func _test_open() -> void:
 		check(String((picker.call("filter_button", target) as Button).text) == String(expected[target]),
 			"filter label %s" % expected[target])
 	await click(picker.call("filter_button", &"utility"))
-	check((picker.call("visible_cards") as Array).is_empty() and (picker.get("empty_label") as Label).is_visible_in_tree()
-		and StringName(picker.get("selected")) == &"" and button_of(picker, "equip_button").disabled,
-		"Utility: no cards, an explanatory note, Equip off")
-	var empty_note := String((picker.get("empty_label") as Label).text)
-	var empty_detail := String(picker.call("detail_text"))
-	check(empty_detail.contains("Choose another category to see available passives.") and not empty_detail.contains(empty_note),
-		"empty filter: the detail points to another category instead of repeating the list note")
-	check(status_of(picker).is_empty() and not button_of(picker, "unequip_button").disabled,
-		"empty filter: no impossible status instruction; Unequip stays available for the occupied slot")
-	check(resolved(picker) and focus_inside(picker), "empty filter: texts resolved, focus stays inside")
+	# Runtime copy: indexing the compile-time-empty const directly fails to parse.
+	var utility_ids: Array[StringName] = Contract.UTILITY.duplicate()
+	if utility_ids.is_empty():
+		check((picker.call("visible_cards") as Array).is_empty() and (picker.get("empty_label") as Label).is_visible_in_tree()
+			and StringName(picker.get("selected")) == &"" and button_of(picker, "equip_button").disabled,
+			"Utility: no cards, an explanatory note, Equip off")
+		var empty_note := String((picker.get("empty_label") as Label).text)
+		var empty_detail := String(picker.call("detail_text"))
+		check(empty_detail.contains("Choose another category to see available passives.") and not empty_detail.contains(empty_note),
+			"empty filter: the detail points to another category instead of repeating the list note")
+		check(status_of(picker).is_empty() and not button_of(picker, "unequip_button").disabled,
+			"empty filter: no impossible status instruction; Unequip stays available for the occupied slot")
+		check(resolved(picker) and focus_inside(picker), "empty filter: texts resolved, focus stays inside")
+	else:
+		# The first Utility entry: the same number of checks, now on its cards.
+		var first_utility: StringName = utility_ids[0]
+		check((picker.call("visible_cards") as Array) == utility_ids and not (picker.get("empty_label") as Label).is_visible_in_tree(),
+			"Utility: exactly the contract's Utility cards, no empty-category note")
+		check(StringName(picker.get("selected")) == first_utility
+			and String(picker.call("detail_text")).contains(PassiveCatalog.display_name(first_utility))
+			and not String(picker.call("detail_text")).contains("Choose another category to see available passives."),
+			"Utility: the first card is selected and detailed")
+		check(card_in_list(picker, first_utility) and loadout_text() == before,
+			"Utility: its card is listed; choosing the filter changed nothing")
+		check(resolved(picker) and focus_inside(picker), "Utility: texts resolved, focus stays inside")
 	await click(picker.call("filter_button", &"defensive"))
 	check((picker.call("visible_cards") as Array) == [SCRAP] and StringName(picker.get("selected")) == SCRAP,
 		"Defensive: only Scrap Guardians")
@@ -625,8 +641,8 @@ func _test_open() -> void:
 		and (picker.call("visible_cards") as Array) == Contract.OFFENSIVE,
 		"Offensive: Warden Blades, Sentinel Revolvers, Thunder Totem, Phantom Executioner and Carrion Swarm")
 	await click(picker.call("filter_button", &""))
-	check((picker.call("visible_cards") as Array).size() == Contract.PASSIVE_COUNT
-		and (picker.call("visible_cards") as Array) == Contract.PASSIVES and loadout_text() == before,
+	check((picker.call("visible_cards") as Array).size() == Contract.CATALOG_COUNT
+		and (picker.call("visible_cards") as Array) == Contract.CATALOG_PASSIVES and loadout_text() == before,
 		"All again (six cards in catalog order); filters changed nothing")
 	check(inside(picker.get("box")) and inside(button_of(picker, "equip_button")) and inside(button_of(picker, "back_button")),
 		"the dialog and its buttons lie inside the window")

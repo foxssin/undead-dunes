@@ -213,7 +213,7 @@ func _test_ownership() -> void:
 	# coverage: tests/regression/thunder_totem.gd). The three earlier entries
 	# keep their exact order.
 	check(Contract.has_prefix(PassiveCatalog.ids(), [WARDEN, &"sentinel_revolvers", &"scrap_guardians"])
-		and PassiveCatalog.ids() == Contract.PASSIVES and PassiveCatalog.ids()[0] == WARDEN
+		and PassiveCatalog.ids() == Contract.CATALOG_PASSIVES and PassiveCatalog.ids()[0] == WARDEN
 		and PassiveCatalog.origin_node(WARDEN) == WARDEN_NODE and PassiveCatalog.origin_character(WARDEN) == REAPER,
 		"Warden Blades is sold in the Reaper's tree (first catalog entry)")
 	check(PassiveCatalog.passive_of_node(WARDEN_NODE) == WARDEN and PassiveCatalog.passive_of_node(LAST_HARVEST) == &"",
@@ -462,7 +462,7 @@ func _test_service() -> void:
 	# CHANGED CONTRACT (Thunder Totem): a fourth known passive is appended
 	# (shared origin, 8 SP); the three earlier entries are checked unchanged.
 	var known_list: Array = view.known
-	var known_ok := (view.owned as Array).is_empty() and known_list.size() == Contract.PASSIVE_COUNT
+	var known_ok := (view.owned as Array).is_empty() and known_list.size() == Contract.CATALOG_COUNT
 	if known_ok:
 		for index in expected_known.size():
 			var entry: Dictionary = known_list[index]

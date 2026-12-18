@@ -32,6 +32,10 @@ extends Node
 #                   vultures diving through a nearby visible group every few
 #                   seconds; no idle or orbiting follower
 #   swarm_view      its ONE CarrionSwarmView (fixed sprite pools)
+#   A cardless TRAIT (PassiveCatalog KIND_TRAIT) composes no effect or view
+#   here: it stays in `equipped` (has_passive, loadout order) and shows in
+#   hud_state() with its kind and modifiers but no rank; its numbers live
+#   in the run's frozen PassiveTraitSet (SkillTreeBuild.traits()).
 #   Any three may be equipped together (Shared Passive Slots III):
 #   independent effects, independent run ranks (their own level-up cards),
 #   independent query / ray / projectile / audio budgets. A Warden-only or
@@ -65,6 +69,7 @@ extends Node
 signal changed
 
 const PassiveCatalog := preload("res://scripts/progression/passives/passive_catalog.gd")
+const PassiveTraits := preload("res://scripts/progression/passives/passive_traits.gd")
 const WardenRules := preload("res://scripts/passives/warden_blades_rules.gd")
 const WardenEffect := preload("res://scripts/passives/warden_blades_effect.gd")
 const WardenView := preload("res://scripts/passives/warden_blades_view.gd")
@@ -332,6 +337,9 @@ func hud_state() -> Dictionary:
 				"rank": swarm_rank, "damage": SwarmRules.DAMAGE, "birds": SwarmRules.birds_per_wave(swarm_rank),
 				"targets": SwarmRules.targets_per_bird(swarm_rank), "waves": SwarmRules.waves_per_volley(swarm_rank),
 				"next_wave": swarm.cooldown, "live_birds": swarm.live_count(), "closed": closed})
+		elif PassiveCatalog.is_trait(passive_id):
+			# A cardless trait: name, kind and modifiers, never a rank.
+			entries.append(PassiveTraits.hud_entry(PassiveCatalog.PASSIVES, passive_id, closed))
 	if entries.is_empty():
 		return {}
 	var result: Dictionary = entries[0].duplicate()
@@ -342,10 +350,12 @@ func hud_state() -> Dictionary:
 
 static func hud_line(entries: Array[Dictionary]) -> String:
 	# "Warden Blades I · Sentinel Revolvers" in the current language (rank 0 =
-	# the base form shows no numeral).
+	# the base form shows no numeral; a trait never shows one).
 	var parts := PackedStringArray()
 	for entry in entries:
 		var rank_value := clampi(int(entry.get("rank", 0)), 0, RANK_NUMERALS.size() - 1)
+		if StringName(entry.get("kind", &"")) == PassiveCatalog.KIND_TRAIT:
+			rank_value = 0
 		parts.append(LocText.translate(String(entry.get("name", ""))) + RANK_NUMERALS[rank_value])
 	return LocText.tr_format("Passives: {passives}", {"passives": ", ".join(parts)})
 

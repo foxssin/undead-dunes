@@ -18,10 +18,21 @@ const SCRAP := &"scrap_guardians"
 const TOTEM := &"thunder_totem"
 const PHANTOM := &"phantom_executioner"
 const CARRION := &"carrion_swarm"
-# Catalog (= display) order of every shipped automatic passive.
-# CHANGED CONTRACT (Carrion Swarm): appended sixth.
-const PASSIVES: Array[StringName] = [WARDEN, SENTINEL, SCRAP, TOTEM, PHANTOM, CARRION]
-const PASSIVE_COUNT := 6
+# TWO INDEPENDENT EXPECTATIONS (never derive one from the other):
+#   CATALOG_*    every shipped catalog entry in catalog (= display) order,
+#                automatic passives and cardless traits alike; it grows when
+#                a trait ships (loadout views, the "All" filter, ids())
+#   AUTOMATIC_*  the shipped AUTOMATIC passives, each with exactly one
+#                level-up card (UpgradeCatalog.passive_cards(), same order);
+#                a trait never changes it
+#   TRAIT_*      the shipped cardless traits (none yet)
+# CHANGED CONTRACT (Carrion Swarm): appended sixth to both lists.
+const CATALOG_PASSIVES: Array[StringName] = [WARDEN, SENTINEL, SCRAP, TOTEM, PHANTOM, CARRION]
+const CATALOG_COUNT := 6
+const AUTOMATIC_PASSIVES: Array[StringName] = [WARDEN, SENTINEL, SCRAP, TOTEM, PHANTOM, CARRION]
+const AUTOMATIC_COUNT := 6
+const TRAIT_PASSIVES: Array[StringName] = []
+const TRAIT_COUNT := 0
 # The catalog before Phantom Executioner (still an exact prefix).
 const PASSIVES_BEFORE_PHANTOM: Array[StringName] = [WARDEN, SENTINEL, SCRAP, TOTEM]
 # The catalog before Carrion Swarm (still an exact prefix).
@@ -33,7 +44,8 @@ const OFFENSIVE_BEFORE_CARRION: Array[StringName] = [WARDEN, SENTINEL, TOTEM, PH
 const DEFENSIVE: Array[StringName] = [SCRAP]
 const UTILITY: Array[StringName] = []
 # Passives sold by a character tree node and by a shared node; passives
-# granted by an earned achievement.
+# granted by an earned achievement. Origins are independent of the KIND: an
+# achievement grant is listed here whether it is automatic or a trait.
 const CHARACTER_ORIGIN_PASSIVES: Array[StringName] = [WARDEN, SENTINEL, SCRAP, PHANTOM]
 const SHARED_ORIGIN_PASSIVES: Array[StringName] = [TOTEM]
 const ACHIEVEMENT_ORIGIN_PASSIVES: Array[StringName] = [CARRION]

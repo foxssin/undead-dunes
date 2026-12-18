@@ -518,7 +518,7 @@ func _test_skull_art() -> void:
 # ---------------------------------------------------------------- catalog --
 
 func _test_catalog() -> void:
-	check(PassiveCatalog.has(PHANTOM) and PassiveCatalog.ids()[4] == PHANTOM and PassiveCatalog.ids() == Contract.PASSIVES
+	check(PassiveCatalog.has(PHANTOM) and PassiveCatalog.ids()[4] == PHANTOM and PassiveCatalog.ids() == Contract.CATALOG_PASSIVES
 		and Contract.has_prefix(PassiveCatalog.ids(), Contract.PASSIVES_BEFORE_CARRION),
 		"Phantom Executioner is the fifth catalog passive (an exact prefix before Carrion Swarm)")
 	check(Contract.has_prefix(PassiveCatalog.ids(), Contract.PASSIVES_BEFORE_PHANTOM), "the four earlier passives keep their order")
@@ -569,7 +569,7 @@ func _test_catalog() -> void:
 	# CHANGED CONTRACT (Carrion Swarm): the Phantom card keeps its fifth
 	# position; the Carrion Swarm card is appended after it.
 	check(UpgradeCatalog.get_definition(PHANTOM) == card and UpgradeCatalog.validate().is_empty()
-		and UpgradeCatalog.passive_cards().size() == Contract.PASSIVE_COUNT and UpgradeCatalog.passive_cards()[4] == card
+		and UpgradeCatalog.passive_cards().size() == Contract.AUTOMATIC_COUNT and UpgradeCatalog.passive_cards()[4] == card
 		and (UpgradeCatalog.passive_cards().back() as UpgradeDefinition).passive_id == Contract.CARRION,
 		"the catalog validates; the card stays fifth (Carrion Swarm appended after it)")
 	for index in range(CHARACTERS.count()):

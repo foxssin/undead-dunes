@@ -36,7 +36,10 @@ extends RefCounted
 # unique, at most passive_slots(), slot order). The Arena composes the run's
 # PassiveController from exactly this list; an equip change, purchase or
 # respec afterwards never reaches the running build. A build without the
-# argument (tests, neutral) has no passive.
+# argument (tests, neutral) has no passive. Automatic passives and cardless
+# traits share the slots (PassiveTraits.freeze_loadout); traits() is the
+# immutable PassiveTraitSet of exactly this list, built once here (empty and
+# neutral without a trait; every call returns the same object).
 #
 # CHARACTER BASE STATS (docs/ARCHITECTURE.md "Character base
 # stats"): the optional `stat_block` freezes, as PLAIN sanitized floats,
@@ -58,6 +61,8 @@ extends RefCounted
 # ---------------------------------------------------------------------------
 
 const PassiveCatalog := preload("res://scripts/progression/passives/passive_catalog.gd")
+const PassiveTraits := preload("res://scripts/progression/passives/passive_traits.gd")
+const PassiveTraitSet := preload("res://scripts/progression/passives/passive_trait_set.gd")
 
 # Base-stat bounds (see CHARACTER BASE STATS).
 const NEUTRAL_MAX_HP := 100.0
@@ -92,6 +97,8 @@ var _insight_rank := 0
 var _rerolls_per_run := 0
 var _passive_slots := BASE_PASSIVE_SLOTS
 var _passives: Array[StringName] = []
+# PassiveTraitSet of _passives (immutable; empty and neutral without traits).
+var _traits: PassiveTraitSet = null
 # Base stats (see CHARACTER BASE STATS): plain frozen numbers only.
 var _has_profile := false
 var _base_max_hp := NEUTRAL_MAX_HP
@@ -133,13 +140,11 @@ func _init(owner_id: StringName = &"", damage_value: float = 1.0, walk_value: fl
 	_rerolls_per_run = _clean_rerolls(shared.get(&"rerolls_per_run", 0))
 	_passive_slots = _clean_int(shared.get(&"passive_slots", BASE_PASSIVE_SLOTS), BASE_PASSIVE_SLOTS,
 		MAX_PASSIVE_SLOTS, BASE_PASSIVE_SLOTS)
-	# Known catalog passives only, each once, never more than the slots.
-	for value: Variant in passive_list:
-		if not (value is StringName or value is String):
-			continue
-		var passive_id := StringName(value)
-		if PassiveCatalog.has(passive_id) and not _passives.has(passive_id) and _passives.size() < _passive_slots:
-			_passives.append(passive_id)
+	# Known catalog passives only (automatic and trait alike), each once,
+	# never more than the slots: the one shared rule (PassiveTraits).
+	_passives = PassiveTraits.freeze_loadout(PassiveCatalog.PASSIVES, passive_list, _passive_slots)
+	# The run's trait set, frozen from exactly that list (see PASSIVE LOADOUT).
+	_traits = PassiveTraits.build_set(PassiveCatalog.PASSIVES, _passives)
 
 
 static func neutral(owner_id: StringName = &"") -> RefCounted:
@@ -239,6 +244,12 @@ func passive_slots() -> int:
 func equipped_passives() -> Array[StringName]:
 	# A COPY of the frozen, valid passive loadout (slot order).
 	return _passives.duplicate()
+
+
+func traits() -> PassiveTraitSet:
+	# The run's immutable PassiveTraitSet (see PASSIVE LOADOUT); the SAME
+	# object on every call, so a consumer can never build a second copy.
+	return _traits
 
 
 func has_passive(passive_id: StringName) -> bool:

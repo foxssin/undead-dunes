@@ -29,7 +29,10 @@ extends Control
 #            form's exact numbers and every level-up run rank with its real
 #            values (PassiveEffectText), then where it is owned, bought or
 #            earned (PassiveOriginText: character tree, shared skill or
-#            achievement; price, prerequisite, what removes it)
+#            achievement; price, prerequisite, what removes it). A cardless
+#            TRAIT (PassiveCatalog KIND_TRAIT) is marked "(trait)" on its card
+#            and category line and shows its full-strength effect text, but
+#            never a ranks caption or a rank row
 #   status   why Equip is not possible for the selection (locked, already in
 #            this slot, already in another slot, read-only, between runs)
 #   buttons  [Back] [Unequip] [Equip]
@@ -501,7 +504,7 @@ func _render_cards() -> void:
 		var name_label: Label = card_names[passive_id]
 		var state_label: Label = card_states[passive_id]
 		var icon: TextureRect = card_icons[passive_id]
-		name_label.text = LocText.translate(PassiveCatalog.display_name(passive_id))
+		name_label.text = card_name(passive_id)
 		state_label.text = state_text(view, slot_index, passive_id)
 		name_label.add_theme_color_override("font_color", MUTED if state == STATE_LOCKED else INK)
 		state_label.add_theme_color_override("font_color", _state_color(state))
@@ -516,6 +519,17 @@ func _render_cards() -> void:
 		button.tooltip_text = "%s\n%s" % [name_label.text, state_label.text]
 	empty_label.visible = shown.is_empty()
 	empty_label.text = LocText.translate("No passives in this category yet. More passives will follow in later updates.")
+
+
+static func card_name(passive_id: StringName) -> String:
+	# The translated card name; a cardless trait is marked as one.
+	var shown := LocText.translate(PassiveCatalog.display_name(passive_id))
+	return LocText.tr_format("{passive} (trait)", {"passive": shown}) if PassiveCatalog.is_trait(passive_id) else shown
+
+
+static func category_message(passive_id: StringName) -> String:
+	# The English detail category line; a trait also names its kind.
+	return "Category: {category} (trait)" if PassiveCatalog.is_trait(passive_id) else "Category: {category}"
 
 
 func state_text(loadout: Dictionary, index: int, passive_id: StringName) -> String:
@@ -547,14 +561,17 @@ func _render_detail() -> void:
 	var state := card_state(view, slot_index, selected)
 	detail_icon.modulate = LOCKED_TINT if state == STATE_LOCKED else Color.WHITE
 	detail_name.text = LocText.translate(PassiveCatalog.display_name(selected))
-	detail_category.text = LocText.tr_format("Category: {category}",
+	detail_category.text = LocText.tr_format(category_message(selected),
 		{"category": LocText.translate(PassiveCatalog.category_name(PassiveCatalog.category(selected)))})
 	detail_state.text = state_text(view, slot_index, selected)
 	detail_state.add_theme_color_override("font_color", _state_color(state))
 	detail_description.text = LocText.translate(PassiveCatalog.description(selected))
 	effect_caption.text = LocText.translate("Effect")
 	detail_base.text = EffectText.base_text(selected)
-	var upgrades := EffectText.upgrade_ranks(selected)
+	# A trait has no card: max_rank 0, so neither caption nor rank rows.
+	var upgrades: Dictionary = {"max_rank": 0, "ranks": [], "general": []}
+	if not PassiveCatalog.is_trait(selected):
+		upgrades = EffectText.upgrade_ranks(selected)
 	ranks_caption.text = LocText.tr_format("Level-up ranks in a run (up to {max})", {"max": int(upgrades.get("max_rank", 0))})
 	ranks_caption.visible = int(upgrades.get("max_rank", 0)) > 0
 	var font_scale := Style.COMPACT_SCALE if compact else 1.0

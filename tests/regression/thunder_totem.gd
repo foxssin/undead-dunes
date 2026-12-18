@@ -387,7 +387,7 @@ func _test_rules() -> void:
 # ---------------------------------------------------------------- catalog --
 
 func _test_catalog() -> void:
-	check(PassiveCatalog.has(TOTEM) and PassiveCatalog.ids()[3] == TOTEM and PassiveCatalog.ids() == Contract.PASSIVES,
+	check(PassiveCatalog.has(TOTEM) and PassiveCatalog.ids()[3] == TOTEM and PassiveCatalog.ids() == Contract.CATALOG_PASSIVES,
 		"Thunder Totem is the fourth catalog passive")
 	check(PassiveCatalog.origin(TOTEM) == {"kind": &"shared_node", "node": NODE} and Origins.is_complete(PassiveCatalog.origin(TOTEM)),
 		"a complete shared-node origin")

@@ -4070,6 +4070,24 @@ msgstr "Nie wybrano zdolności pasywnej"
 msgid "Category: {category}"
 msgstr "Kategoria: {category}"
 
+msgid "Category: {category} (trait)"
+msgstr "Kategoria: {category} (cecha)"
+
+msgid "{passive} (trait)"
+msgstr "{passive} (cecha)"
+
+msgid "Trait: active at full strength from the start of every run. It has no level-up card or run ranks and never takes one of the five build skill slots."
+msgstr "Cecha: działa z pełną siłą od początku każdej rozgrywki. Nie ma karty awansu ani rang w rozgrywce i nigdy nie zajmuje żadnego z pięciu miejsc umiejętności zestawu."
+
+msgid "{value}% maximum health"
+msgstr "{value}% maksymalnego zdrowia"
+
+msgid "{value}% walking speed"
+msgstr "{value}% prędkości ruchu"
+
+msgid "{value}% weapon damage"
+msgstr "{value}% obrażeń broni"
+
 msgid "Level-up ranks in a run (up to {max})"
 msgstr "Rangi z awansów w rozgrywce (do {max})"
 

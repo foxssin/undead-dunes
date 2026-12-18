@@ -237,7 +237,7 @@ func _test_pool() -> void:
 	# CHANGED COUNT (Scrap Guardians): Scrap Guardians appended a third passive card.
 	# CHANGED COUNT (Thunder Totem): a fourth passive card is appended; the first
 	# three keep their order.
-	check(UpgradeCatalog.passive_card(WardenRules.ID) != null and UpgradeCatalog.passive_cards().size() == Contract.PASSIVE_COUNT
+	check(UpgradeCatalog.passive_card(WardenRules.ID) != null and UpgradeCatalog.passive_cards().size() == Contract.AUTOMATIC_COUNT
 		and (UpgradeCatalog.passive_cards()[1] as UpgradeDefinition).passive_id == Rules.ID,
 		"Warden Blades keeps its card; one passive card per shipped passive, Sentinel second")
 	for index in range(CHARACTERS.count()):
@@ -387,7 +387,7 @@ func _test_attribution() -> void:
 	# CHANGED COUNT (Scrap Guardians): Scrap Guardians is appended after both.
 	# CHANGED COUNT (Thunder Totem): appended fourth; the first three are unchanged.
 	check(Contract.has_prefix(PassiveCatalog.ids(), [WardenRules.ID, Rules.ID, &"scrap_guardians"])
-		and PassiveCatalog.ids() == Contract.PASSIVES,
+		and PassiveCatalog.ids() == Contract.CATALOG_PASSIVES,
 		"catalog order: Warden Blades, then Sentinel Revolvers, then Scrap Guardians, then Thunder Totem (appended)")
 
 
