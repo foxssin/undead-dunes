@@ -101,7 +101,8 @@ const FLOW_UPGRADE := 2
 const FLOW_RESULT := 3
 # The Ultimate refinements add 11 cells (DRAGON_SHOT 2, FAN_SPARK 3, SWEEP 2 x 3) and
 # the engulfing body fire's BLAZE 6 variants x 4 frames = 24.
-const EXPECTED_CELLS := 103
+# Three additional star frames on a direct Crossfire hit.
+const EXPECTED_CELLS := 106
 # Minimum checks per section = the checks a passing run executes there
 # (counted from the source; no padding).
 const SECTION_MINIMUMS := {"art": 9, "sun": 15, "crossfire": 24, "harvest": 15, "preserved": 16, "lifecycle": 13, "ab": 5,

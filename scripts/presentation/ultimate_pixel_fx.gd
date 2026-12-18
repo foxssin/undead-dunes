@@ -761,7 +761,9 @@ func spawn_cross_cluster(impact: Vector3, lines: Array[Dictionary], fizzle: bool
 		if span.length() < 0.05 or not from.is_finite() or not to.is_finite():
 			continue
 		_push(_burst(Art.Kind.TRACER, 0, MODE_STRETCH, (from + to) * 0.5, span, span.length(), float(index % 3) / 96.0, 0.0))
-	_push(_burst(Art.Kind.SPARK, Art.SPARK_CROSS, MODE_UPRIGHT, impact, Vector3.RIGHT, 0.0, 0.0, SPARK_NUDGE))
+	# The large star belongs exclusively to a confirmed impact.
+	var spark := Art.SPARK_CROSS if fizzle else Art.SPARK_IMPACT
+	_push(_burst(Art.Kind.SPARK, spark, MODE_UPRIGHT, impact, Vector3.RIGHT, 0.0, 0.0, SPARK_NUDGE))
 	if fizzle:
 		return
 	var glints := 0
