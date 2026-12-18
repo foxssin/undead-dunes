@@ -20,6 +20,7 @@ extends RefCounted
 const WardenRules := preload("res://scripts/passives/warden_blades_rules.gd")
 const SentinelRules := preload("res://scripts/passives/sentinel_revolvers_rules.gd")
 const ScrapRules := preload("res://scripts/passives/scrap_guardians_rules.gd")
+const TotemRules := preload("res://scripts/passives/thunder_totem_rules.gd")
 
 
 static func base_text(passive_id: StringName) -> String:
@@ -30,6 +31,8 @@ static func base_text(passive_id: StringName) -> String:
 			return sentinel_base_text()
 		ScrapRules.ID:
 			return scrap_base_text()
+		TotemRules.ID:
+			return totem_base_text()
 	return ""
 
 
@@ -41,7 +44,20 @@ static func max_rank(passive_id: StringName) -> int:
 			return SentinelRules.MAX_RANK
 		ScrapRules.ID:
 			return ScrapRules.MAX_RANK
+		TotemRules.ID:
+			return TotemRules.MAX_RANK
 	return 0
+
+
+static func totem_base_text() -> String:
+	# The base form's exact numbers (ThunderTotemRules), localized decimals.
+	return LocText.tr_format("Base form: a totem every {interval} s near you for {lifetime} s; it pulses every {period} s, and each chain strikes up to {targets} visible enemies ({range} m reach, {jump} m jumps, no enemy twice), {damage} damage each; walls block it. The same for every character; level-ups add up to {ranks} run ranks.",
+		{"interval": LocText.format_number(TotemRules.SPAWN_INTERVAL, 0, 1),
+			"lifetime": LocText.format_number(TotemRules.LIFETIME, 0, 1),
+			"period": LocText.format_number(TotemRules.PULSE_PERIOD, 0, 1), "targets": TotemRules.BASE_TARGETS,
+			"range": LocText.format_number(TotemRules.INITIAL_RANGE, 0, 1),
+			"jump": LocText.format_number(TotemRules.JUMP_RANGE, 0, 1),
+			"damage": LocText.format_number(TotemRules.DAMAGE, 0, 2), "ranks": TotemRules.MAX_RANK})
 
 
 static func upgrade_ranks(passive_id: StringName) -> Dictionary:

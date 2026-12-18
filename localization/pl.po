@@ -4177,6 +4177,48 @@ msgstr "Blokuje tylko wrogie pociski; bez obrażeń, bez odbicia"
 msgid "Base form: {shields} scrap shields on a {radius} m orbit share {charges} block charge; each block removes one enemy projectile, one charge returns every {seconds} s. No damage or reflection. The same for every character; level-ups add up to {ranks} run ranks."
 msgstr "Forma podstawowa: {shields} złomowe tarcze na orbicie {radius} m dzielą {charges} ładunek blokady; każda blokada usuwa jeden wrogi pocisk, jeden ładunek wraca co {seconds} s. Bez obrażeń i odbicia. Tak samo dla każdej postaci; awanse dają do {ranks} rang w rozgrywce."
 
+msgid "Thunder Totem"
+msgstr "Totem Gromu"
+
+msgid "Every few seconds a thunder totem rises on open ground near you and strikes nearby visible enemies with chain lightning for a short time. Works for every character once equipped; level-ups can improve it."
+msgstr "Co kilka sekund na wolnym terenie obok ciebie wyrasta totem gromu i przez chwilę razi pobliskich widocznych wrogów łańcuchem błyskawic. Działa dla każdej postaci po założeniu; awanse mogą go ulepszyć."
+
+msgid "THUNDER TOTEM"
+msgstr "TOTEM GROMU"
+
+msgid "Improve your equipped Thunder Totem: one more chain target, a totem more often, then two totems at once."
+msgstr "Ulepsz założony Totem Gromu: jeden cel łańcucha więcej, totem częściej, a potem dwa totemy naraz."
+
+msgid "Unlocks the Thunder Totem passive for every character. Equip it in the Loadout; buying it alone changes nothing in a run."
+msgstr "Odblokowuje zdolność pasywną Totem Gromu dla każdej postaci. Wyposaż ją w oknie Wyposażenie; sam zakup niczego nie zmienia w rozgrywce."
+
+msgid "Thunder Totem not owned"
+msgstr "Totem Gromu nieposiadany"
+
+msgid "Thunder Totem owned: every character can equip it"
+msgstr "Totem Gromu posiadany: każda postać może go założyć"
+
+msgid "Chain targets: {before} -> {after}"
+msgstr "Cele łańcucha: {before} -> {after}"
+
+msgid "A new totem every {before} -> {after}"
+msgstr "Nowy totem co {before} -> {after}"
+
+msgid "Totems at once: {before} -> {after}, at different spots"
+msgstr "Totemy naraz: {before} -> {after}, w różnych miejscach"
+
+msgid "Visible enemies on your level only; walls stop the lightning"
+msgstr "Tylko widoczni wrogowie na twoim poziomie; ściany zatrzymują błyskawicę"
+
+msgid "Base form: a totem every {interval} s near you for {lifetime} s; it pulses every {period} s, and each chain strikes up to {targets} visible enemies ({range} m reach, {jump} m jumps, no enemy twice), {damage} damage each; walls block it. The same for every character; level-ups add up to {ranks} run ranks."
+msgstr "Forma podstawowa: co {interval} s totem obok ciebie na {lifetime} s; wyładowuje się co {period} s, a każdy łańcuch razi do {targets} widocznych wrogów (zasięg {range} m, skoki {jump} m, żaden wróg dwa razy), po {damage} obrażeń; ściany go blokują. Tak samo dla każdej postaci; awanse dają do {ranks} rang w rozgrywce."
+
+msgid "Shared passive"
+msgstr "Wspólna pasywna"
+
+msgid "{passive} is no longer owned and is unequipped for every character."
+msgstr "{passive} nie jest już posiadany i zostaje zdjęty u każdej postaci."
+
 msgid "Health: {hp} / {max}"
 msgstr "Zdrowie: {hp} / {max}"
 

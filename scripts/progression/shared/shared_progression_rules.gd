@@ -41,6 +41,10 @@ extends RefCounted
 #   rerolls per run 0 or 3, passive slot capacity 1..3 (passives: the
 #   passive loadout of every character; a shared respec that lowers it
 #   clears the equipment beyond the new capacity before the next run).
+#   PASSIVE NODES (Catalog.is_passive_node, e.g. shared.thunder_totem) are
+#   NOT run effects: they only own their passive (PassiveOrigins); the shared
+#   respec refunds them like every node and the loadouts lose the passive in
+#   the same accepted mutation (GameProgress sanitizes every character).
 # ---------------------------------------------------------------------------
 
 const Catalog := preload("res://scripts/progression/shared/shared_progression_catalog.gd")
@@ -236,6 +240,10 @@ static func effects(profile: ProfileData) -> Dictionary:
 	if profile == null:
 		return result
 	for entry in Catalog.nodes():
+		# A PASSIVE NODE only OWNS its passive (PassiveOrigins); it is never a
+		# run effect of its own (nothing happens until a character equips it).
+		if Catalog.is_passive_node(entry):
+			continue
 		result[StringName(entry["effect_kind"])] = Catalog.value_at(entry, effective_rank(profile, entry))
 	return result
 
@@ -293,5 +301,5 @@ static func node_views(profile: ProfileData, payer: StringName) -> Array[Diction
 			"current_effect": Catalog.effect_text(entry, owned),
 			"next_effect": Catalog.effect_text(entry, owned + 1) if owned < maximum else "",
 			"next_cost": next_cost, "state": state, "reason": reason, "future": future, "points": points,
-			"payer": payer})
+			"payer": payer, "passive": entry["passive"]})
 	return views

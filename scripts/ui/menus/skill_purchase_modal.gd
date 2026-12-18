@@ -44,6 +44,7 @@ signal purchase_requested(quote: Dictionary)
 signal cancelled
 
 const IconArt := preload("res://scripts/ui/menus/skill_icon_art.gd")
+const PassiveEffectText := preload("res://scripts/ui/menus/passive_effect_text.gd")
 const Style := preload("res://scripts/ui/menus/skill_tree_style.gd")
 const ARM_SECONDS := 0.25
 const GOLD := Color(0.9, 0.74, 0.46)
@@ -275,9 +276,13 @@ static func effect_text(live_quote: Dictionary) -> String:
 	var maximum := int(live_quote.get("max_rank", 0))
 	if kind == &"shared":
 		var next := String(live_quote.get("effect_next", ""))
-		if next.is_empty():
-			return LocText.tr_format("Now: {effect}", {"effect": LocText.translate(String(live_quote.get("effect_now", "")))})
-		return LocText.translate(next)
+		var text := LocText.tr_format("Now: {effect}", {"effect": LocText.translate(String(live_quote.get("effect_now", "")))}) \
+			if next.is_empty() else LocText.translate(next)
+		var sold := StringName(live_quote.get("passive", &""))
+		if sold != &"":
+			# A shared PASSIVE NODE: what the passive does once equipped.
+			text += "\n" + PassiveEffectText.base_text(sold)
+		return text
 	if kind == &"stat":
 		var effect := String(live_quote.get("effect_now", ""))
 		if current >= maximum:

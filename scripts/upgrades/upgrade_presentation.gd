@@ -70,6 +70,7 @@ const BloodTrailScript := preload("res://scripts/combat/blood_trail.gd")
 const WardenRules := preload("res://scripts/passives/warden_blades_rules.gd")
 const SentinelRules := preload("res://scripts/passives/sentinel_revolvers_rules.gd")
 const ScrapRules := preload("res://scripts/passives/scrap_guardians_rules.gd")
+const TotemRules := preload("res://scripts/passives/thunder_totem_rules.gd")
 
 const GOOD := ChoiceCard.TONE_GOOD
 const BAD := ChoiceCard.TONE_BAD
@@ -259,12 +260,14 @@ static func describe_passive(upgrades: UpgradeState, definition: UpgradeDefiniti
 
 static func passive_rows(passive_id: StringName, rank: int) -> Array:
 	# What the NEXT run rank of the passive changes (Warden Blades, Sentinel
-	# Revolvers, Scrap Guardians).
+	# Revolvers, Scrap Guardians, Thunder Totem).
 	var rows: Array = []
 	if passive_id == SentinelRules.ID:
 		return sentinel_rows(rank)
 	if passive_id == ScrapRules.ID:
 		return scrap_rows(rank)
+	if passive_id == TotemRules.ID:
+		return totem_rows(rank)
 	if passive_id != WardenRules.ID:
 		return rows
 	var before := WardenRules.rank_effect(rank)
@@ -339,6 +342,28 @@ static func scrap_rows(rank: int) -> Array:
 			rows.append(_row(&"scrap_no_refill", CONDITION, LocText.translate("The new charge must recharge first")))
 	rows.append(_row(&"scrap_rules", CONDITION, LocText.translate("Blocks enemy projectiles only; no damage, no reflection")))
 	rows.append(_row(&"scrap_parity", NEUTRAL, LocText.translate("Same for every character: weapon, crit and bleed bonuses do not apply")))
+	return rows
+
+
+static func totem_rows(rank: int) -> Array:
+	# The NEXT Thunder Totem run rank, from ThunderTotemRules (the same
+	# numbers the PassiveController uses). Cumulative ranks.
+	var rows: Array = []
+	var before := TotemRules.rank_effect(rank)
+	var after := TotemRules.rank_effect(rank + 1)
+	match rank + 1:
+		1:
+			rows.append(_row(&"totem_targets", GOOD, LocText.tr_format("Chain targets: {before} -> {after}",
+				{"before": int(before["targets"]), "after": int(after["targets"])}), before["targets"], after["targets"], true))
+		2:
+			rows.append(_row(&"totem_interval", GOOD, LocText.tr_format("A new totem every {before} -> {after}",
+				{"before": seconds_text(float(before["interval"])), "after": seconds_text(float(after["interval"]))}),
+				before["interval"], after["interval"], true))
+		3:
+			rows.append(_row(&"totem_count", GOOD, LocText.tr_format("Totems at once: {before} -> {after}, at different spots",
+				{"before": int(before["totems"]), "after": int(after["totems"])}), before["totems"], after["totems"], true))
+	rows.append(_row(&"totem_rules", CONDITION, LocText.translate("Visible enemies on your level only; walls stop the lightning")))
+	rows.append(_row(&"totem_parity", NEUTRAL, LocText.translate("Same for every character: weapon, crit and bleed bonuses do not apply")))
 	return rows
 
 

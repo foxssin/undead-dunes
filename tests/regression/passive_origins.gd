@@ -6,9 +6,11 @@ extends SceneTree
 # resolvers, on REAL profile structures. Headless, no scenes; import the
 # project in the editor first.
 #
-#   catalog      the three shipped passives keep their exact character tree
-#                origins (node ids, characters, 6 SP, Walking Speed 1); no
-#                shared / achievement passive ships; trees list only their own
+#   catalog      the three character passives keep their exact character tree
+#                origins (node ids, characters, 6 SP, Walking Speed 1); the
+#                appended Thunder Totem is the one shared-node passive
+#                (shared.thunder_totem, 8 SP, no prerequisite); no
+#                achievement passive ships; trees list only their own
 #   character    the catalog route through PassiveLoadoutRules: buy, equip,
 #                no duplicates, the tree respec removes it (reversible)
 #   shared       a TEST-ONLY descriptor on an existing shared node: paid by
@@ -61,6 +63,11 @@ const SCRAP_NODE := &"scattergunner.passive.scrap_guardians"
 const REAPER_WALK := &"desert_reaper.walk_speed"
 const SCATTER_WALK := &"scattergunner.walk_speed"
 const CURE := &"shared.cure_capacity"
+const TOTEM := &"thunder_totem"
+const TOTEM_NODE := &"shared.thunder_totem"
+# Synthetic shared node id that no catalog registers (negative cases only).
+const UNREGISTERED_NODE := &"shared.unregistered_test_probe"
+const Contract := preload("res://tests/fixtures/passive_contract.gd")
 const GROUNDED := &"carrion_vultures_defeated_25"
 const POINT_UNITS := 1800
 const NEW_MESSAGES := [
@@ -210,11 +217,19 @@ func _achievement_name(achievement_id: StringName) -> String:
 # ---------------------------------------------------------------- catalog --
 
 func _test_catalog() -> void:
-	check(PassiveCatalog.ids() == [WARDEN, SENTINEL, SCRAP], "exactly the three shipped passives, stable order")
+	# CHANGED CONTRACT (Thunder Totem): the three character-tree passives keep
+	# their exact order; the first shared-node passive is appended fourth.
+	check(Contract.has_prefix(PassiveCatalog.ids(), [WARDEN, SENTINEL, SCRAP]), "the three earlier passives keep their order")
+	check(PassiveCatalog.ids() == Contract.PASSIVES and PassiveCatalog.ids().size() == Contract.PASSIVE_COUNT,
+		"exactly the four shipped passives, stable order (Thunder Totem appended)")
 	check(PassiveCatalog.ORIGIN_KINDS == [&"character_node", &"shared_node", &"achievement"], "three origin kinds")
 	var expected := {WARDEN: [REAPER, WARDEN_NODE], SENTINEL: [GUN, SENTINEL_NODE], SCRAP: [SCATTER, SCRAP_NODE]}
 	var non_character := 0
 	for passive_id: StringName in PassiveCatalog.ids():
+		if not expected.has(passive_id):
+			if PassiveCatalog.origin_kind(passive_id) != PassiveCatalog.ORIGIN_CHARACTER_NODE:
+				non_character += 1
+			continue
 		var pair: Array = expected[passive_id]
 		var origin := PassiveCatalog.origin(passive_id)
 		check(origin == PassiveCatalog.character_origin(pair[0], pair[1]) and Origins.kind_of(origin) == PassiveCatalog.ORIGIN_CHARACTER_NODE
@@ -230,7 +245,30 @@ func _test_catalog() -> void:
 			"%s: listed in its own tree only" % passive_id)
 		if PassiveCatalog.origin_kind(passive_id) != PassiveCatalog.ORIGIN_CHARACTER_NODE:
 			non_character += 1
-	check(non_character == 0, "no shipped passive uses a shared or achievement origin (no new content)")
+	# CHANGED CONTRACT (Thunder Totem): exactly one shipped passive uses a
+	# shared origin; still none uses an achievement origin.
+	check(non_character == Contract.SHARED_ORIGIN_PASSIVES.size() and non_character == 1,
+		"exactly one shipped passive uses a non-character origin")
+	var totem_origin := PassiveCatalog.origin(TOTEM)
+	check(totem_origin == PassiveCatalog.shared_origin(TOTEM_NODE) and Origins.kind_of(totem_origin) == PassiveCatalog.ORIGIN_SHARED_NODE
+		and PassiveCatalog.origin_node(TOTEM) == TOTEM_NODE and PassiveCatalog.origin_character(TOTEM) == &""
+		and PassiveCatalog.origin_achievement(TOTEM) == &"" and PassiveCatalog.passive_of_node(TOTEM_NODE) == TOTEM,
+		"Thunder Totem: exact complete shared origin shared.thunder_totem")
+	var totem_described := Origins.describe(null, totem_origin)
+	check(int(totem_described.cost) == Contract.TOTEM_COST and String(totem_described.requires_name) == ""
+		and int(totem_described.requires_rank) == 0 and StringName(totem_described.lost_on) == Origins.LOST_ON_SHARED_RESPEC
+		and not bool(totem_described.owned) and String(totem_described.origin_name) == "Thunder Totem",
+		"Thunder Totem: 8 SP, no prerequisite, the shared respec removes it")
+	var achievement_origins := 0
+	for passive_id in PassiveCatalog.ids():
+		if PassiveCatalog.origin_kind(passive_id) == PassiveCatalog.ORIGIN_ACHIEVEMENT:
+			achievement_origins += 1
+	check(achievement_origins == 0, "no shipped passive uses an achievement origin")
+	for character_id: StringName in [GUN, REAPER, SCATTER]:
+		var listed := false
+		for node: Dictionary in TreeCatalog.passive_nodes_for(character_id):
+			listed = listed or StringName(node.get("passive", &"")) == TOTEM
+		check(not listed, "%s: its tree never lists the shared Thunder Totem" % character_id)
 	var copy := PassiveCatalog.origin(WARDEN)
 	copy["node"] = &"desert_reaper.walk_speed"
 	check(PassiveCatalog.origin_node(WARDEN) == WARDEN_NODE, "origin() is a copy: callers never change the table")
@@ -362,6 +400,10 @@ func _test_negative() -> void:
 	_own_warden(profile)
 	profile.grant_achievement(GROUNDED)
 	check(bool(SharedRules.purchase(profile, REAPER, CURE).ok), "every real origin is satisfied on this profile")
+	# A truly unregistered shared id (a later game's node). shared.thunder_totem
+	# is a REAL registered node now and must never serve as the unknown case.
+	check(not SharedCatalog.has_node(UNREGISTERED_NODE) and UNREGISTERED_NODE != TOTEM_NODE
+		and SharedCatalog.has_node(TOTEM_NODE), "the synthetic shared id is unregistered (the totem node is registered)")
 	var cases := [
 		[{}, "an empty descriptor"],
 		[{"kind": &"trophy", "achievement": GROUNDED}, "an unknown kind"],
@@ -370,7 +412,7 @@ func _test_negative() -> void:
 		[{"kind": &"achievement", "achievement": "Grounded"}, "an invalid achievement key"],
 		[{"kind": &"achievement", "achievement": 25}, "a numeric achievement id"],
 		[{"kind": &"shared_node"}, "a shared origin without a node"],
-		[{"kind": &"shared_node", "node": &"shared.thunder_totem"}, "a later game's shared node"],
+		[{"kind": &"shared_node", "node": UNREGISTERED_NODE}, "a later game's (unregistered) shared node"],
 		[{"kind": &"character_node", "node": WARDEN_NODE}, "a character origin without a character"],
 		[{"kind": &"character_node", "character": GUN, "node": WARDEN_NODE}, "a foreign character node"],
 		[{"kind": &"character_node", "character": &"nobody", "node": &"nobody.passive.x"}, "an unknown character"],
@@ -381,8 +423,8 @@ func _test_negative() -> void:
 		var origin: Dictionary = entry[0]
 		check(not Origins.is_complete(origin) and not Origins.owns(profile, origin), "never owned: %s" % entry[1])
 	# A later game's shared node stored in the profile is preserved, never applied.
-	profile.shared_progression.nodes["shared.thunder_totem"] = [{"payer": "gunslinger", "paid": 6}]
-	check(not Origins.owns(profile, PassiveCatalog.shared_origin(&"shared.thunder_totem")),
+	profile.shared_progression.nodes[String(UNREGISTERED_NODE)] = [{"payer": "gunslinger", "paid": 6}]
+	check(not Origins.owns(profile, PassiveCatalog.shared_origin(UNREGISTERED_NODE)),
 		"a stored ledger of an unknown shared node grants nothing")
 	check(not Origins.owns(null, PassiveCatalog.origin(WARDEN)) and not Origins.owns(null, _achievement_origin()),
 		"a missing profile owns nothing")
@@ -410,7 +452,15 @@ func _test_service() -> void:
 	var view: Dictionary = gp.get_passive_loadout_view(GUN)
 	var known: Array = view.known
 	var expected := [[WARDEN, REAPER, WARDEN_NODE], [SENTINEL, GUN, SENTINEL_NODE], [SCRAP, SCATTER, SCRAP_NODE]]
-	check(known.size() == 3, "three known passives")
+	# CHANGED CONTRACT (Thunder Totem): four known passives; the first three
+	# keep their exact character origins, the fourth is the shared node.
+	check(known.size() == Contract.PASSIVE_COUNT, "four known passives")
+	var totem_known: Dictionary = known[3] if known.size() > 3 else {}
+	check(StringName(totem_known.get("id", &"")) == TOTEM and StringName(totem_known.get("origin_kind", &"")) == &"shared_node"
+		and StringName(totem_known.get("origin_node", &"")) == TOTEM_NODE and StringName(totem_known.get("origin_character", &"x")) == &""
+		and int(totem_known.get("cost", -1)) == 8 and String(totem_known.get("origin_name", "")) == "Thunder Totem"
+		and StringName(totem_known.get("lost_on", &"")) == &"shared_respec" and not bool(totem_known.get("owned", true)),
+		"Thunder Totem: the view carries its exact shared origin data")
 	for index in range(mini(known.size(), expected.size())):
 		var entry: Dictionary = known[index]
 		check(StringName(entry.get("id", &"")) == expected[index][0] and StringName(entry.get("origin_kind", &"")) == &"character_node"

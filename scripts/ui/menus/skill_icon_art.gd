@@ -7,10 +7,13 @@ extends RefCounted
 # 4x. No downloaded or external asset; presentation only (never an id).
 #
 # Palette: sand S, bronze B, dark D, teal (Reaper / spectral) T, pale P,
-# rust R, green G, azure A (Sentinel Revolvers), metal M (Scrap Guardians).
-# Unknown ids fall back to "node".
+# rust R, green G, azure A (Sentinel Revolvers), metal M (Scrap Guardians),
+# yellow Y and violet V (Thunder Totem's lightning). Unknown ids fall back to
+# "node". A shared node that SELLS a passive shows that passive's icon.
 # ---------------------------------------------------------------------------
 
+const SharedCatalog := preload("res://scripts/progression/shared/shared_progression_catalog.gd")
+const PassiveCatalog := preload("res://scripts/progression/passives/passive_catalog.gd")
 const SIZE := 12
 const COLORS := {
 	"S": Color(0.95, 0.86, 0.66), "B": Color(0.72, 0.5, 0.26), "D": Color(0.24, 0.16, 0.1),
@@ -20,6 +23,8 @@ const COLORS := {
 	"A": Color(0.42, 0.74, 1.0),
 	# Metal: the Scrap Guardians' rustic silver plate.
 	"M": Color(0.76, 0.78, 0.8),
+	# Yellow / violet: the Thunder Totem's lightning and runes.
+	"Y": Color(1.0, 0.9, 0.3), "V": Color(0.58, 0.44, 1.0),
 }
 const MAPS := {
 	&"weapon_damage": [
@@ -49,6 +54,12 @@ const MAPS := {
 	&"scrap_guardians": [
 		"..BBBBBBBB..", ".BMMMPMMMMB.", ".BMPMMMDMMB.", ".BMMMMMMMMB.", ".BBBDBBDBBB.", ".BMMMMDMMMB.",
 		"..BMMMMMMB..", "..BMPMMMMB..", "...BMMMMB...", "....BMMB....", "S....BB....S", ".S........S.",
+	],
+	# A small bronze totem post with violet rune eyes and a copper rod, a
+	# yellow zig-zag bolt leaping from its tip to the right.
+	&"thunder_totem": [
+		"...R.....YY.", "...R....YY..", "..BRB..YY...", ".BBBBB..YY..", ".BVSVB...YY.", ".BSSSB..YY..",
+		"..BBB..Y....", "..DVD.......", "..DDD.......", ".BBBBB......", "BBBBBBB.....", "SSSSSSSS....",
 	],
 	# Base-stat nodes (keyed by the node's stat id): a heart (Vitality),
 	# a shield (Armour) and a lucky coin (Fortune).
@@ -125,6 +136,10 @@ static func for_tree_node(kind: StringName, stat: StringName, passive: StringNam
 
 
 static func for_shared_node(node_id: StringName) -> StringName:
+	# A shared PASSIVE NODE shows its passive's own icon.
+	var passive := SharedCatalog.passive_of(node_id)
+	if passive != &"" and MAPS.has(PassiveCatalog.icon_id(passive)):
+		return PassiveCatalog.icon_id(passive)
 	var text := String(node_id)
 	var suffix := StringName(text.substr(text.find(".") + 1)) if text.contains(".") else node_id
 	match suffix:

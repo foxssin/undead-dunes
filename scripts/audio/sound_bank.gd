@@ -347,6 +347,24 @@ const SFX := {
 			{"wave": "triangle", "f0": 420.0, "f1": 260.0, "len": 0.09, "vol": 0.35, "attack": 0.002, "release": 0.04},
 		],
 	},
+	&"thunder_crackle": {
+		# THUNDER TOTEM (shared passive, scripts/passives/): ONE short electric
+		# crackle per pulse step that struck (never per hit, link or totem; rank
+		# III's two totems share it). A bright, gritty noise snap with a fast
+		# high-pass sizzle tail, a buzzing square-ish pulse that falls and a
+		# faint low thump of the discharge: dry and short, clearly unlike the
+		# Sentinel's report or the Scrap clang. Its own one-voice group with a
+		# 0.2 s floor; steal_pool false: it only takes a FREE voice and never
+		# evicts a weapon, UI or warning voice. Original synthesized material.
+		"volume_db": -17.0, "pitch_jitter": 0.06, "group": &"thunder_totem", "max_voices": 1,
+		"min_interval": 0.2, "steal": false, "priority": 1, "steal_pool": false, "gameplay": true,
+		"layers": [
+			{"wave": "noise", "f0": 22050.0, "len": 0.03, "vol": 0.5, "decay": 90.0, "attack": 0.001, "seed": 0x7A11},
+			{"wave": "noise", "short": true, "f0": 9000.0, "lp0": 12000.0, "lp1": 5000.0, "at": 0.01, "len": 0.14, "vol": 0.22, "attack": 0.003, "decay": 22.0, "release": 0.04, "seed": 0x7B22},
+			{"wave": "pulse", "duty": 0.5, "f0": 2400.0, "f1": 900.0, "len": 0.07, "vol": 0.22, "decay": 30.0, "attack": 0.001, "vib_rate": 60.0, "vib_depth": 0.08},
+			{"wave": "triangle", "f0": 140.0, "f1": 70.0, "at": 0.005, "len": 0.08, "vol": 0.3, "attack": 0.002, "release": 0.04},
+		],
+	},
 	&"bloated_spit_charge": {
 		# BLOATED POISON SPIT (ballistic lob): ONE wet, rising gurgle when a
 		# warning starts (never per frame). Bubbly low-passed noise swelling

@@ -1239,6 +1239,8 @@ func get_purchase_quote(scope: StringName, payer: StringName, node_id: StringNam
 		quote.cost = maxi(0, SharedCatalog.cost_of_rank(entry, current + 1)) if current < maximum else 0
 		quote.effect_now = SharedCatalog.effect_text(entry, current)
 		quote.effect_next = SharedCatalog.effect_text(entry, current + 1) if current < maximum else ""
+		# A shared PASSIVE NODE names the passive it sells (purchase dialog).
+		quote.passive = SharedCatalog.passive_of(node_id)
 		quote.reason = SharedRules.check_purchase(profile, payer, node_id)
 	else:
 		var entry := SkillTreeCatalog.node(node_id)

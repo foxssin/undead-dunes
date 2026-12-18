@@ -7,9 +7,10 @@ extends SceneTree
 # ledger seams, without gameplay scenes. Headless; import the project in the
 # editor first.
 #
-#   catalog    five stable ids, costs 4/8, 6, 3/5/7, 4 (37) and Passive
-#              Slots 6/10 (16; purchasable with passive loadouts: 53 in total,
-#              nothing planned), totals 1/2/3 Cures, 0/1 packed Cure,
+#   catalog    five stable run-effect ids, costs 4/8, 6, 3/5/7, 4 (37) and
+#              Passive Slots 6/10 (16; 53 for the five), plus the appended
+#              Thunder Totem passive node (8; 61 purchasable in total,
+#              nothing planned, no run effect), totals 1/2/3 Cures, 0/1 packed Cure,
 #              Insight 0..3, 0/3 rerolls, 1/2/3 passive slots; character trees
 #              still 32 each; EN/DE/PL carry every source message
 #   purchase   one owner for all three characters, mixed payers per rank,
@@ -65,6 +66,7 @@ const TreeBuild := preload("res://scripts/progression/skill_trees/skill_tree_bui
 const Economy := preload("res://scripts/progression/profiles/profile_economy.gd")
 const EconomyRules := preload("res://scripts/economy/meta_economy_rules.gd")
 const FaultyStore := preload("res://tests/fixtures/faulty_memory_profile_store.gd")
+const Contract := preload("res://tests/fixtures/passive_contract.gd")
 const PERSISTED := ["user://input_settings.cfg", "user://locale_settings.cfg", "user://audio_settings.cfg",
 	"user://profiles/local/profile.json"]
 const SECTION_MINIMUMS := {"catalog": 50, "purchase": 30, "respec": 20, "codec": 24, "migration": 22, "store": 20,
@@ -77,6 +79,7 @@ const START := &"shared.starting_cure"
 const INSIGHT := &"shared.insight"
 const REROLLS := &"shared.rerolls"
 const PASSIVE := &"shared.passive_slots"
+const TOTEM := &"shared.thunder_totem"
 const READ_ONLY := &"read_only"
 const RUN_ACTIVE := &"run_active"
 
@@ -289,7 +292,12 @@ func _wallet_facts(profile: ProfileData) -> Array:
 # ---------------------------------------------------------------- catalog --
 
 func _test_catalog() -> void:
-	check(SharedCatalog.node_ids() == [CAPACITY, START, INSIGHT, REROLLS, PASSIVE], "five stable shared node ids in order")
+	# CHANGED CONTRACT (Thunder Totem): the five earlier ids keep their exact
+	# order; the shared passive node is appended sixth.
+	check(Contract.has_prefix(SharedCatalog.node_ids(), [CAPACITY, START, INSIGHT, REROLLS, PASSIVE]),
+		"the five earlier stable shared node ids keep their order")
+	check(SharedCatalog.node_ids() == Contract.SHARED_NODES and SharedCatalog.node_ids().size() == Contract.SHARED_NODE_COUNT
+		and SharedCatalog.node_ids()[5] == TOTEM, "six stable shared node ids in order (Thunder Totem appended)")
 	var expected := {
 		CAPACITY: [[4, 8], [1, 2, 3], false],
 		START: [[6], [0, 1], false],
@@ -297,6 +305,7 @@ func _test_catalog() -> void:
 		REROLLS: [[4], [0, 3], false],
 		# CHANGED CONTRACT (passive loadouts): Passive Slots is purchasable now.
 		PASSIVE: [[6, 10], [1, 2, 3], false],
+		TOTEM: [[8], [0, 1], false],
 	}
 	for id: StringName in expected:
 		var entry := SharedCatalog.node(id)
@@ -309,8 +318,20 @@ func _test_catalog() -> void:
 		and SharedCatalog.total_cost(SharedCatalog.node(INSIGHT)) == 15 and SharedCatalog.total_cost(SharedCatalog.node(REROLLS)) == 4,
 		"useful node totals 12 + 6 + 15 + 4")
 	check(SharedCatalog.total_cost(SharedCatalog.node(PASSIVE)) == 16, "Passive Slots II + III cost 6 + 10")
-	check(SharedCatalog.purchasable_cost() == 53 and SharedCatalog.planned_cost() == 0,
-		"package 3a: 37 + the 16 Passive Slot points are purchasable (53); nothing is planned any more")
+	var run_nodes := 0
+	for id: StringName in [CAPACITY, START, INSIGHT, REROLLS, PASSIVE]:
+		run_nodes += SharedCatalog.total_cost(SharedCatalog.node(id))
+		check(not SharedCatalog.is_passive_node(SharedCatalog.node(id)) and SharedCatalog.passive_of(id) == &"",
+			"%s stays a run-effect node (sells no passive)" % id)
+	check(run_nodes == Contract.SHARED_RUN_NODES_COST and run_nodes == 53,
+		"the five run-effect nodes still cost 37 + the 16 Passive Slot points (53)")
+	check(SharedCatalog.total_cost(SharedCatalog.node(TOTEM)) == Contract.TOTEM_COST
+		and SharedCatalog.is_passive_node(SharedCatalog.node(TOTEM)) and SharedCatalog.passive_of(TOTEM) == &"thunder_totem"
+		and StringName(SharedCatalog.node(TOTEM).requires) == &"" and StringName(SharedCatalog.node(TOTEM).branch) == &"equipment",
+		"Thunder Totem: one 8 SP rank, a passive node in Equipment, no prerequisite")
+	# CHANGED CONTRACT (Thunder Totem): 53 + 8 = 61 purchasable; still nothing planned.
+	check(SharedCatalog.purchasable_cost() == Contract.SHARED_PURCHASABLE_COST and SharedCatalog.purchasable_cost() == 61
+		and SharedCatalog.planned_cost() == 0, "53 + the 8 Thunder Totem points are purchasable (61); nothing is planned")
 	for character_id: StringName in [GUN, REAPER, SCATTER]:
 		check(TreeCatalog.tree_cost(character_id) == 32, "%s: the 2a tree still costs 32" % character_id)
 	check(SharedCatalog.effect_text(SharedCatalog.node(INSIGHT), 3) == "Insight 3: also see veiled encounters"
@@ -742,8 +763,16 @@ func _test_service() -> void:
 	_credit(GUN, 20)
 	_credit(REAPER, 20)
 	var view: Dictionary = gp.get_shared_view(GUN)
-	check(int(view.points) == 20 and (view.nodes as Array).size() == 5 and StringName(view.block_reason) == &""
-		and int(view.purchasable_cost) == 53, "the shared view: payer points, five nodes, 53 purchasable (3a), open gate")
+	# CHANGED CONTRACT (Thunder Totem): six nodes, 61 purchasable.
+	check(int(view.points) == 20 and (view.nodes as Array).size() == Contract.SHARED_NODE_COUNT
+		and StringName(view.block_reason) == &"" and int(view.purchasable_cost) == Contract.SHARED_PURCHASABLE_COST,
+		"the shared view: payer points, six nodes, 61 purchasable, open gate")
+	var totem_view: Dictionary = (view.nodes as Array)[5]
+	check(StringName(totem_view.id) == TOTEM and StringName(totem_view.passive) == &"thunder_totem"
+		and StringName(totem_view.state) == SharedRules.STATE_AVAILABLE and int(totem_view.next_cost) == 8,
+		"the sixth view is the Thunder Totem passive node (available for 8)")
+	check(not (view.effects as Dictionary).has(&"passive") and (view.effects as Dictionary).size() == 5,
+		"the view's run effects carry no passive-node key (five run effects)")
 	var slots_view: Dictionary = (view.nodes as Array)[4]
 	check(StringName(slots_view.id) == PASSIVE and StringName(slots_view.state) == SharedRules.STATE_AVAILABLE
 		and not bool(slots_view.future) and int(slots_view.next_cost) == 6,

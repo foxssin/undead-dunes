@@ -4177,6 +4177,48 @@ msgstr "Blockt nur gegnerische Geschosse; kein Schaden, keine Reflexion"
 msgid "Base form: {shields} scrap shields on a {radius} m orbit share {charges} block charge; each block removes one enemy projectile, one charge returns every {seconds} s. No damage or reflection. The same for every character; level-ups add up to {ranks} run ranks."
 msgstr "Grundform: {shields} Schrottschilde auf einer Kreisbahn von {radius} m teilen sich {charges} Blockladung; jeder Block entfernt ein gegnerisches Geschoss, eine Ladung kehrt alle {seconds} s zurück. Kein Schaden, keine Reflexion. Für jede Figur gleich; Stufenaufstiege geben bis zu {ranks} Laufränge."
 
+msgid "Thunder Totem"
+msgstr "Donnertotem"
+
+msgid "Every few seconds a thunder totem rises on open ground near you and strikes nearby visible enemies with chain lightning for a short time. Works for every character once equipped; level-ups can improve it."
+msgstr "Alle paar Sekunden erhebt sich ein Donnertotem auf freiem Boden in deiner Nähe und trifft kurz sichtbare Gegner in der Nähe mit Kettenblitzen. Wirkt für jede Figur, sobald ausgerüstet; Stufenaufstiege können es verbessern."
+
+msgid "THUNDER TOTEM"
+msgstr "DONNERTOTEM"
+
+msgid "Improve your equipped Thunder Totem: one more chain target, a totem more often, then two totems at once."
+msgstr "Verbessere dein ausgerüstetes Donnertotem: ein Kettenziel mehr, häufiger ein Totem, dann zwei Totems gleichzeitig."
+
+msgid "Unlocks the Thunder Totem passive for every character. Equip it in the Loadout; buying it alone changes nothing in a run."
+msgstr "Schaltet die Passive Donnertotem für jede Figur frei. Rüste sie in der Ausrüstung aus; der Kauf allein ändert in einem Lauf nichts."
+
+msgid "Thunder Totem not owned"
+msgstr "Donnertotem nicht im Besitz"
+
+msgid "Thunder Totem owned: every character can equip it"
+msgstr "Donnertotem im Besitz: jede Figur kann es ausrüsten"
+
+msgid "Chain targets: {before} -> {after}"
+msgstr "Kettenziele: {before} -> {after}"
+
+msgid "A new totem every {before} -> {after}"
+msgstr "Ein neues Totem alle {before} -> {after}"
+
+msgid "Totems at once: {before} -> {after}, at different spots"
+msgstr "Totems gleichzeitig: {before} -> {after}, an verschiedenen Stellen"
+
+msgid "Visible enemies on your level only; walls stop the lightning"
+msgstr "Nur sichtbare Gegner auf deiner Ebene; Wände halten den Blitz auf"
+
+msgid "Base form: a totem every {interval} s near you for {lifetime} s; it pulses every {period} s, and each chain strikes up to {targets} visible enemies ({range} m reach, {jump} m jumps, no enemy twice), {damage} damage each; walls block it. The same for every character; level-ups add up to {ranks} run ranks."
+msgstr "Grundform: alle {interval} s ein Totem in deiner Nähe für {lifetime} s; es entlädt sich alle {period} s, und jede Kette trifft bis zu {targets} sichtbare Gegner ({range} m Reichweite, {jump} m Sprünge, kein Gegner doppelt), je {damage} Schaden; Wände blockieren sie. Für jede Figur gleich; Stufenaufstiege geben bis zu {ranks} Laufränge."
+
+msgid "Shared passive"
+msgstr "Gemeinsame Passive"
+
+msgid "{passive} is no longer owned and is unequipped for every character."
+msgstr "{passive} ist nicht mehr im Besitz und wird bei jeder Figur abgelegt."
+
 msgid "Health: {hp} / {max}"
 msgstr "Leben: {hp} / {max}"
 

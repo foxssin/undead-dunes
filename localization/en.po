@@ -4416,6 +4416,51 @@ msgstr "Blocks enemy projectiles only; no damage, no reflection"
 msgid "Base form: {shields} scrap shields on a {radius} m orbit share {charges} block charge; each block removes one enemy projectile, one charge returns every {seconds} s. No damage or reflection. The same for every character; level-ups add up to {ranks} run ranks."
 msgstr "Base form: {shields} scrap shields on a {radius} m orbit share {charges} block charge; each block removes one enemy projectile, one charge returns every {seconds} s. No damage or reflection. The same for every character; level-ups add up to {ranks} run ranks."
 
+#. Thunder Totem (shared passive: shared node, upgrade card, Skill Tree detail).
+msgid "Thunder Totem"
+msgstr "Thunder Totem"
+
+msgid "Every few seconds a thunder totem rises on open ground near you and strikes nearby visible enemies with chain lightning for a short time. Works for every character once equipped; level-ups can improve it."
+msgstr "Every few seconds a thunder totem rises on open ground near you and strikes nearby visible enemies with chain lightning for a short time. Works for every character once equipped; level-ups can improve it."
+
+msgid "THUNDER TOTEM"
+msgstr "THUNDER TOTEM"
+
+msgid "Improve your equipped Thunder Totem: one more chain target, a totem more often, then two totems at once."
+msgstr "Improve your equipped Thunder Totem: one more chain target, a totem more often, then two totems at once."
+
+msgid "Unlocks the Thunder Totem passive for every character. Equip it in the Loadout; buying it alone changes nothing in a run."
+msgstr "Unlocks the Thunder Totem passive for every character. Equip it in the Loadout; buying it alone changes nothing in a run."
+
+msgid "Thunder Totem not owned"
+msgstr "Thunder Totem not owned"
+
+msgid "Thunder Totem owned: every character can equip it"
+msgstr "Thunder Totem owned: every character can equip it"
+
+msgid "Chain targets: {before} -> {after}"
+msgstr "Chain targets: {before} -> {after}"
+
+msgid "A new totem every {before} -> {after}"
+msgstr "A new totem every {before} -> {after}"
+
+msgid "Totems at once: {before} -> {after}, at different spots"
+msgstr "Totems at once: {before} -> {after}, at different spots"
+
+msgid "Visible enemies on your level only; walls stop the lightning"
+msgstr "Visible enemies on your level only; walls stop the lightning"
+
+msgid "Base form: a totem every {interval} s near you for {lifetime} s; it pulses every {period} s, and each chain strikes up to {targets} visible enemies ({range} m reach, {jump} m jumps, no enemy twice), {damage} damage each; walls block it. The same for every character; level-ups add up to {ranks} run ranks."
+msgstr "Base form: a totem every {interval} s near you for {lifetime} s; it pulses every {period} s, and each chain strikes up to {targets} visible enemies ({range} m reach, {jump} m jumps, no enemy twice), {damage} damage each; walls block it. The same for every character; level-ups add up to {ranks} run ranks."
+
+#. Skill Tree: the kind word of a shared node that sells a passive.
+msgid "Shared passive"
+msgstr "Shared passive"
+
+#. Shared respec confirmation: {passive} is a passive sold by a shared node.
+msgid "{passive} is no longer owned and is unequipped for every character."
+msgstr "{passive} is no longer owned and is unequipped for every character."
+
 #. Player health: the HUD health line. {hp}/{max}: whole numbers or one decimal.
 msgid "Health: {hp} / {max}"
 msgstr "Health: {hp} / {max}"

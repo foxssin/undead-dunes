@@ -87,6 +87,8 @@ const PASSIVE_DEFINITIONS := [
 	preload("res://data/upgrades/sentinel_revolvers.tres"),
 	# Appended: the Scattergunner's passive card.
 	preload("res://data/upgrades/scrap_guardians.tres"),
+	# Appended: the shared Thunder Totem's passive card.
+	preload("res://data/upgrades/thunder_totem.tres"),
 ]
 
 

@@ -18,7 +18,11 @@ extends Node
 #                   INTERCEPTOR (projectile_interceptor(), handed by the Arena
 #                   to CombatController's hostile projectile pool)
 #   scrap_view      its ONE ScrapGuardiansView (fixed sprite pools)
-#   All three may be equipped together (Shared Passive Slots III):
+#   totem           one ThunderTotemEffect when Thunder Totem is equipped
+#                   (bought on the SHARED page): stationary totems planted
+#                   near the player (pooled, at most two), chain lightning
+#   totem_view      its ONE ThunderTotemView (fixed sprite pools)
+#   Any three may be equipped together (Shared Passive Slots III):
 #   independent effects, independent run ranks (their own level-up cards),
 #   independent query / ray / projectile / audio budgets. A Warden-only or
 #   Warden + Sentinel build composes exactly what it composed before.
@@ -36,11 +40,12 @@ extends Node
 #                        Ultimate step): pause, every choice, travel, SECURED
 #                        and RESULT freeze every passive; no catch-up
 #   cancel_for_travel()  AREA_TRAVEL entry: everything hidden; blade ledger,
-#                        pulse charge, live revolver shots and flashes are
-#                        dropped; they reappear at the player on the first
-#                        PLAYING step of the new area (same ranks)
+#                        pulse charge, live revolver shots and flashes and
+#                        every live totem / arc are dropped; they reappear at
+#                        the player on the first PLAYING step of the new area
+#                        (same ranks; totems with their next wave)
 #   cancel_for_result()  SECURED finale, RESULT (death included): closes for
-#                        good, every shot removed, everything hidden
+#                        good, every shot and totem removed, everything hidden
 #   _exit_tree()         Restart/Title/teardown: closed; the views are freed
 #                        with this node
 # ---------------------------------------------------------------------------
@@ -57,6 +62,9 @@ const SentinelView := preload("res://scripts/passives/sentinel_revolvers_view.gd
 const ScrapRules := preload("res://scripts/passives/scrap_guardians_rules.gd")
 const ScrapEffect := preload("res://scripts/passives/scrap_guardians_effect.gd")
 const ScrapView := preload("res://scripts/passives/scrap_guardians_view.gd")
+const TotemRules := preload("res://scripts/passives/thunder_totem_rules.gd")
+const TotemEffect := preload("res://scripts/passives/thunder_totem_effect.gd")
+const TotemView := preload("res://scripts/passives/thunder_totem_view.gd")
 const RANK_NUMERALS: Array[String] = ["", " I", " II", " III"]
 
 var flow: RunFlow
@@ -68,6 +76,8 @@ var sentinel: SentinelEffect = null
 var sentinel_view: Node3D = null
 var scrap: ScrapEffect = null
 var scrap_view: Node3D = null
+var totem: TotemEffect = null
+var totem_view: Node3D = null
 var closed := false
 var _setup_done := false
 # Diagnostics.
@@ -103,6 +113,11 @@ func setup(run_flow: RunFlow, actor: Node3D, frozen_passives: Array, sfx_sink: C
 		add_child(scrap_view)
 		scrap = ScrapEffect.new()
 		scrap.setup(run_flow, actor, sfx_sink, scrap_view)
+	if equipped.has(TotemRules.ID):
+		totem_view = TotemView.new()
+		add_child(totem_view)
+		totem = TotemEffect.new()
+		totem.setup(run_flow, actor, sfx_sink, totem_view)
 	return true
 
 
@@ -142,6 +157,9 @@ func advance(delta: float) -> void:
 	# by the hostile projectile pool right after (Arena PHYSICS ORDER).
 	if scrap != null and not closed and flow.is_playing() and not flow.secured:
 		scrap.advance(delta, passive_rank(ScrapRules.ID))
+	# The totems' chains may end the run themselves; the effect stops at once.
+	if totem != null and not closed and flow.is_playing() and not flow.secured:
+		totem.advance(delta, passive_rank(TotemRules.ID), space)
 
 
 func _space() -> PhysicsDirectSpaceState3D:
@@ -151,7 +169,7 @@ func _space() -> PhysicsDirectSpaceState3D:
 
 
 func cancel_for_travel() -> void:
-	if warden == null and sentinel == null and scrap == null:
+	if warden == null and sentinel == null and scrap == null and totem == null:
 		return
 	travel_cancels += 1
 	if warden != null:
@@ -161,6 +179,9 @@ func cancel_for_travel() -> void:
 	if scrap != null:
 		# Sparks and drawn shields are hidden; charges, countdown and rank stay.
 		scrap.reset_transient()
+	if totem != null:
+		# Every totem, arc and spark is dropped; rank and spawn countdown stay.
+		totem.reset_transient()
 	changed.emit()
 
 
@@ -174,6 +195,8 @@ func cancel_for_result() -> void:
 		sentinel.close()
 	if scrap != null:
 		scrap.close()
+	if totem != null:
+		totem.close()
 	for view: Node3D in _views():
 		view.call("clear")
 	changed.emit()
@@ -185,6 +208,8 @@ func _exit_tree() -> void:
 		sentinel.close()
 	if scrap != null:
 		scrap.close()
+	if totem != null:
+		totem.close()
 
 
 func owned_visuals() -> Array[Node3D]:
@@ -205,6 +230,8 @@ func _views() -> Array[Node3D]:
 		result.append(sentinel_view)
 	if scrap_view != null and is_instance_valid(scrap_view):
 		result.append(scrap_view)
+	if totem_view != null and is_instance_valid(totem_view):
+		result.append(totem_view)
 	return result
 
 
@@ -229,6 +256,12 @@ func hud_state() -> Dictionary:
 			entries.append({"id": ScrapRules.ID, "name": PassiveCatalog.display_name(ScrapRules.ID), "rank": scrap_rank,
 				"shields": ScrapRules.shield_count(scrap_rank), "charges": scrap.charges,
 				"capacity": ScrapRules.capacity(scrap_rank), "recharge_left": scrap.recharge_left, "closed": closed})
+		elif passive_id == TotemRules.ID and totem != null:
+			var totem_rank := passive_rank(TotemRules.ID)
+			entries.append({"id": TotemRules.ID, "name": PassiveCatalog.display_name(TotemRules.ID), "rank": totem_rank,
+				"targets": TotemRules.chain_targets(totem_rank), "interval": TotemRules.spawn_interval(totem_rank),
+				"totems": TotemRules.totems_per_wave(totem_rank), "live_totems": totem.live_count(),
+				"next_wave": totem.cooldown, "closed": closed})
 	if entries.is_empty():
 		return {}
 	var result: Dictionary = entries[0].duplicate()
@@ -253,4 +286,5 @@ func snapshot() -> Dictionary:
 		"warden": warden.snapshot() if warden != null else {},
 		"sentinel": sentinel.snapshot() if sentinel != null else {},
 		"scrap": scrap.snapshot() if scrap != null else {},
+		"totem": totem.snapshot() if totem != null else {},
 		"views": get_child_count()}

@@ -43,6 +43,7 @@ const REAPER := &"desert_reaper"
 const WARDEN := &"warden_blades"
 const SENTINEL := &"sentinel_revolvers"
 const SCRAP := &"scrap_guardians"
+const TOTEM := &"thunder_totem"
 const MIN_PHYSICAL_FONT := 10.0
 const SECTION_MINIMUMS := {"states": 120, "interaction": 24, "layout": 36}
 
@@ -328,6 +329,8 @@ func _states_scenario(dimensions: Vector2i, locale: String) -> void:
 	check(state_of(picker, WARDEN) == LocText.tr_format("Equipped in slot {slot}", {"slot": 2}), "%s: Warden in slot 2" % tag)
 	check(state_of(picker, SCRAP) == LocText.tr_format("Locked: {cost} SP in the {character} tree",
 		{"cost": 6, "character": LocText.translate("Scattergunner")}), "%s: Scrap Locked with its price and tree" % tag)
+	check(state_of(picker, TOTEM) == LocText.tr_format("Locked: {cost} SP for the shared skill {skill}",
+		{"cost": 8, "skill": LocText.translate("Thunder Totem")}), "%s: Thunder Totem Locked with its shared skill price" % tag)
 	check((picker.get("equip_button") as Button).disabled and not (picker.get("unequip_button") as Button).disabled,
 		"%s: own passive: Equip off, Unequip on" % tag)
 	check(resolved(picker), "%s: equipped state resolved" % tag)
@@ -453,7 +456,9 @@ func _layout_scenario(dimensions: Vector2i, locale: String) -> void:
 	check(all_inside, "%s: filters and buttons inside" % tag)
 	var scroll: ScrollContainer = picker.get("list_scroll")
 	var cards_inside := true
-	for passive_id: StringName in [WARDEN, SENTINEL, SCRAP]:
+	# CHANGED CONTRACT (Thunder Totem): the longer list (four cards) still
+	# scrolls every card fully into view, at 640x480 too.
+	for passive_id: StringName in [WARDEN, SENTINEL, SCRAP, TOTEM]:
 		var card: Button = picker.call("card_button", passive_id)
 		scroll.ensure_control_visible(card)
 		await frames(2)

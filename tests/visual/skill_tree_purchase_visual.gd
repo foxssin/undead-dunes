@@ -311,8 +311,10 @@ func _trees_scenario(dimensions: Vector2i, locale: String) -> void:
 		await capture("tree-%s-%s" % [character_id, tag])
 		dialog.call("show_page", &"shared")
 		await frames(4)
-		check(bool(dialog.call("is_shared_page")) and (dialog.node_order as Array).size() == 5 and (dialog._edges as Array).is_empty(),
-			"%s: the Shared page (5 nodes, no invented connectors)" % who)
+		# CHANGED CONTRACT (Thunder Totem): six shared nodes (the passive node appended).
+		check(bool(dialog.call("is_shared_page")) and (dialog.node_order as Array).size() == 6
+			and (dialog.node_order as Array)[5] == &"shared.thunder_totem" and (dialog._edges as Array).is_empty(),
+			"%s: the Shared page (6 nodes incl. Thunder Totem, no invented connectors)" % who)
 		check(String(dialog.points_label.text).contains(LocText.translate(_name_of(character_id))), "%s: the payer is named" % who)
 		check(resolved(dialog) and await reachable(dialog), "%s: shared page resolved and reachable" % who)
 		await capture("shared-%s-%s" % [character_id, tag])

@@ -86,6 +86,8 @@ const PAGE_SHARED := &"shared"
 const PAGE_LOADOUT := &"loadout"
 const SCOPE_CHARACTER := &"character"
 const SCOPE_SHARED := &"shared"
+# The kind word of a shared node that SELLS a passive (Thunder Totem).
+const KIND_SHARED_PASSIVE := &"shared_passive"
 const GOLD := Style.GOLD
 const INK := Style.SAND
 const GOOD := Style.GOOD
@@ -588,6 +590,11 @@ func _open_shared_respec_confirmation() -> void:
 		lines.append(LocText.tr_format("Kept from earlier progress and not refunded: {names}.", {"names": ", ".join(kept)}))
 	if (preview.get("nodes", []) as Array).has(SharedCatalog.NODE_PASSIVE_SLOTS):
 		lines.append(LocText.translate("Passive slots that are removed are emptied for every character before the next run."))
+	for raw_id: Variant in preview.get("nodes", []):
+		var sold := SharedCatalog.passive_of(StringName(raw_id))
+		if sold != &"":
+			lines.append(LocText.tr_format("{passive} is no longer owned and is unequipped for every character.",
+				{"passive": LocText.translate(PassiveCatalog.display_name(sold))}))
 	lines.append(LocText.translate("Character skill trees, Ultimates and Coins are not affected."))
 	_show_confirmation(PAGE_SHARED, LocText.translate("Shared Respec"), lines, LocText.translate("Reset shared skills"))
 
@@ -1169,6 +1176,8 @@ static func node_kind_text(kind: StringName) -> String:
 		return LocText.translate("Passive")
 	if kind == &"shared":
 		return LocText.translate("Shared skill")
+	if kind == KIND_SHARED_PASSIVE:
+		return LocText.translate("Shared passive")
 	return LocText.translate("Permanent bonus")
 
 
@@ -1192,9 +1201,14 @@ func _render_shared_node(node_view: Dictionary) -> void:
 	var id := StringName(node_view["id"])
 	var state := StringName(node_view["state"])
 	var maximum := int(node_view["max_rank"])
+	var sells_passive := StringName(node_view.get("passive", &"")) != &""
 	var rank_line := LocText.tr_format("Rank {rank}/{max}", {"rank": int(node_view["rank"]), "max": maximum}) \
-		if maximum > 1 else node_kind_text(&"shared")
-	_paint_node(id, String(node_view["name"]), rank_line, node_state_text(node_view, true), int(node_view["rank"]),
+		if maximum > 1 else node_kind_text(KIND_SHARED_PASSIVE if sells_passive else &"shared")
+	var state_line := node_state_text(node_view, true)
+	if sells_passive and state == SharedRules.STATE_MAXED:
+		# A shared PASSIVE NODE is owned once bought (never a "Max" bonus).
+		state_line = LocText.translate("Owned")
+	_paint_node(id, String(node_view["name"]), rank_line, state_line, int(node_view["rank"]),
 		maximum, state, state == SharedRules.STATE_MAXED,
 		state == SharedRules.STATE_LOCKED or state == SharedRules.STATE_PLANNED, state == SharedRules.STATE_UNAFFORDABLE)
 	(node_buttons[id] as Button).tooltip_text = LocText.translate(String(node_view["description"]))
@@ -1274,6 +1288,7 @@ func _render_detail() -> void:
 		return
 	var shared := page == PAGE_SHARED
 	var kind := &"shared" if shared else StringName(node_view.get("kind", &""))
+	var shared_passive := shared and StringName(node_view.get("passive", &"")) != &""
 	var state := StringName(node_view.get("state", &""))
 	var maximum := int(node_view.get("max_rank", 1))
 	var rank := int(node_view.get("rank", 0))
@@ -1281,11 +1296,17 @@ func _render_detail() -> void:
 	var points := int(node_view.get("points", 0))
 	detail_icon.texture = IconArt.texture(_icon_for(TreeCatalog.node(id) if not shared else SharedCatalog.node(id)))
 	detail_name.text = LocText.translate(String(node_view.get("name", "")))
-	_show(detail_kind, node_kind_text(kind))
+	_show(detail_kind, node_kind_text(KIND_SHARED_PASSIVE if shared_passive else kind))
 	_show(detail_state, _detail_state_text(node_view, shared), _state_color(state, shared))
 	if maximum > 1:
 		_show(detail_rank, LocText.tr_format("Rank {rank}/{max}", {"rank": rank, "max": maximum}))
-	_show(detail_effect, _detail_effect_text(node_view, kind))
+	var effect := _detail_effect_text(node_view, kind)
+	if shared_passive:
+		# The passive's exact base form (the selection dialog's text).
+		effect += "\n" + EffectText.base_text(StringName(node_view.get("passive", &"")))
+	_show(detail_effect, effect)
+	if shared_passive:
+		_show(detail_requires, LocText.translate("No requirement"))
 	if not shared:
 		var required := StringName(node_view.get("requires", &""))
 		if required != &"":
@@ -1358,6 +1379,8 @@ func _detail_state_text(node_view: Dictionary, shared: bool) -> String:
 		if kind == TreeCatalog.KIND_PASSIVE:
 			return LocText.translate("Owned") + "\n" + LocText.translate("Every character can equip it on the Passive Loadout page.")
 		return LocText.translate("Owned") + "\n" + LocText.translate("Equip it in the Loadout.")
+	if shared and state == SharedRules.STATE_MAXED and StringName(node_view.get("passive", &"")) != &"":
+		return LocText.translate("Owned") + "\n" + LocText.translate("Every character can equip it on the Passive Loadout page.")
 	if state == Rules.STATE_MAXED or (shared and state == SharedRules.STATE_MAXED):
 		return LocText.translate("Highest rank reached")
 	if state == Rules.STATE_LOCKED and not shared:

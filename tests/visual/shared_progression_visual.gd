@@ -51,6 +51,7 @@ const CAPACITY := &"shared.cure_capacity"
 const INSIGHT := &"shared.insight"
 const REROLLS := &"shared.rerolls"
 const PASSIVE := &"shared.passive_slots"
+const Contract := preload("res://tests/fixtures/passive_contract.gd")
 const LOCKED_LABEL := {"en": "Reroll (locked)", "de": "Neu würfeln (gesperrt)", "pl": "Losuj ponownie (zablokowane)"}
 const FLOW_UPGRADE := 2
 
@@ -332,8 +333,11 @@ func _menu_scenario(dimensions: Vector2i, locale: String) -> void:
 	if not require(dialog != null and dialog.visible, "%s: the Skill Tree dialog opened" % tag):
 		return
 	check(await to_shared_page(dialog), "%s: raw Up / Right / Enter reach the Shared page from a character tab" % tag)
-	check(dialog.node_order.size() == 5 and dialog.node_order[0] == CAPACITY and dialog.node_order[4] == PASSIVE,
-		"%s: all five shared nodes are shown" % tag)
+	# CHANGED CONTRACT (Thunder Totem): the shared passive node is appended sixth;
+	# the five earlier nodes keep their order.
+	check(dialog.node_order.size() == Contract.SHARED_NODE_COUNT and dialog.node_order[0] == CAPACITY
+		and dialog.node_order[4] == PASSIVE and dialog.node_order[5] == Contract.TOTEM_NODE,
+		"%s: all six shared nodes are shown (Thunder Totem last)" % tag)
 	check(String(dialog.heading.text) == LocText.translate("Shared Skills: owned once for all characters"),
 		"%s: the heading says the skills are owned once for all" % tag)
 	check(String(dialog.points_label.text).contains(LocText.translate("Gunslinger")) and String(dialog.points_label.text).contains("20"),

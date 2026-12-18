@@ -39,6 +39,7 @@ const TreeBuild := preload("res://scripts/progression/skill_trees/skill_tree_bui
 const SharedRules := preload("res://scripts/progression/shared/shared_progression_rules.gd")
 const SharedCatalog := preload("res://scripts/progression/shared/shared_progression_catalog.gd")
 const FaultyStore := preload("res://tests/fixtures/faulty_memory_profile_store.gd")
+const Contract := preload("res://tests/fixtures/passive_contract.gd")
 const PERSISTED := ["user://input_settings.cfg", "user://locale_settings.cfg", "user://audio_settings.cfg",
 	"user://profiles/local/profile.json"]
 const SECTION_MINIMUMS := {"ownership": 12, "equip": 22, "respec": 16, "codec": 26, "store": 8, "service": 20, "build": 10}
@@ -208,8 +209,13 @@ func _test_ownership() -> void:
 	# in tests/regression/sentinel_revolvers_transactions.gd.
 	# CHANGED CONTRACT (Scrap Guardians): Scrap Guardians is appended as the third
 	# passive (coverage: tests/regression/scrap_guardians.gd).
-	check(PassiveCatalog.ids() == [WARDEN, &"sentinel_revolvers", &"scrap_guardians"] and PassiveCatalog.origin_node(WARDEN) == WARDEN_NODE
-		and PassiveCatalog.origin_character(WARDEN) == REAPER, "Warden Blades is sold in the Reaper's tree (first catalog entry)")
+	# CHANGED CONTRACT (Thunder Totem): appended fourth (a shared-node origin;
+	# coverage: tests/regression/thunder_totem.gd). The three earlier entries
+	# keep their exact order.
+	check(Contract.has_prefix(PassiveCatalog.ids(), [WARDEN, &"sentinel_revolvers", &"scrap_guardians"])
+		and PassiveCatalog.ids() == Contract.PASSIVES and PassiveCatalog.ids()[0] == WARDEN
+		and PassiveCatalog.origin_node(WARDEN) == WARDEN_NODE and PassiveCatalog.origin_character(WARDEN) == REAPER,
+		"Warden Blades is sold in the Reaper's tree (first catalog entry)")
 	check(PassiveCatalog.passive_of_node(WARDEN_NODE) == WARDEN and PassiveCatalog.passive_of_node(LAST_HARVEST) == &"",
 		"the origin node maps back to the passive; an Ultimate node does not")
 	var profile := _rich({REAPER: 20})
@@ -453,15 +459,21 @@ func _test_service() -> void:
 	# stable catalog order - Warden Blades (Desert Reaper), Sentinel Revolvers
 	# (Gunslinger), Scrap Guardians (Scattergunner) - each 6 SP, none owned.
 	var expected_known := [[WARDEN, REAPER], [&"sentinel_revolvers", GUN], [&"scrap_guardians", SCATTER]]
+	# CHANGED CONTRACT (Thunder Totem): a fourth known passive is appended
+	# (shared origin, 8 SP); the three earlier entries are checked unchanged.
 	var known_list: Array = view.known
-	var known_ok := (view.owned as Array).is_empty() and known_list.size() == expected_known.size()
+	var known_ok := (view.owned as Array).is_empty() and known_list.size() == Contract.PASSIVE_COUNT
 	if known_ok:
 		for index in expected_known.size():
 			var entry: Dictionary = known_list[index]
 			known_ok = known_ok and StringName(entry.get("id", &"")) == expected_known[index][0] \
 				and StringName(entry.get("origin_character", &"")) == expected_known[index][1] \
 				and int(entry.get("cost", -1)) == 6 and not bool(entry.get("owned", true))
-	check(known_ok, "nothing owned; the three known passives (catalog order) name their tree and 6 SP price")
+	check(known_ok, "nothing owned; the three tree passives (catalog order) name their tree and 6 SP price")
+	var totem_entry: Dictionary = known_list[3] if known_list.size() > 3 else {}
+	check(StringName(totem_entry.get("id", &"")) == Contract.TOTEM and StringName(totem_entry.get("origin_kind", &"")) == &"shared_node"
+		and int(totem_entry.get("cost", -1)) == Contract.TOTEM_COST and not bool(totem_entry.get("owned", true)),
+		"the fourth known passive is Thunder Totem: shared origin, 8 SP, not owned")
 	check(gp.get_run_passives(REAPER).is_empty() and gp.get_run_passives(GUN).is_empty()
 		and gp.get_run_passives(SCATTER).is_empty(), "no known passive is auto-equipped for any character")
 	var refused: Dictionary = gp.equip_passive(GUN, 0, WARDEN)

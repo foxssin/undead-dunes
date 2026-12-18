@@ -47,6 +47,8 @@ const REAPER := &"desert_reaper"
 const WARDEN := &"warden_blades"
 const SENTINEL := &"sentinel_revolvers"
 const SCRAP := &"scrap_guardians"
+const TOTEM := &"thunder_totem"
+const Contract := preload("res://tests/fixtures/passive_contract.gd")
 const SECTION_MINIMUMS := {"model": 30, "open": 30, "change": 28, "cancel": 22, "locale": 12}
 
 var checks := 0
@@ -326,6 +328,8 @@ func _test_model() -> void:
 	check(PassiveCatalog.CATEGORIES == [&"offensive", &"defensive", &"utility"], "three filter categories in order")
 	check(PassiveCatalog.category(WARDEN) == &"offensive" and PassiveCatalog.category(SENTINEL) == &"offensive"
 		and PassiveCatalog.category(SCRAP) == &"defensive", "Warden / Sentinel offensive, Scrap defensive")
+	check(PassiveCatalog.category(TOTEM) == &"offensive" and PassiveCatalog.in_category(&"offensive") == Contract.OFFENSIVE
+		and PassiveCatalog.in_category(&"defensive") == Contract.DEFENSIVE, "Thunder Totem is offensive (appended to that filter)")
 	check(PassiveCatalog.in_category(&"") == PassiveCatalog.ids() and PassiveCatalog.in_category(&"utility").is_empty(),
 		"All lists every passive; Utility is empty (handled by the dialog)")
 	check(PassiveCatalog.source_messages().has("Offensive") and PassiveCatalog.source_messages().has("Utility"),
@@ -416,7 +420,7 @@ func _test_model() -> void:
 		and String(Effect.call("base_text", WARDEN)) == String(tree_script.call("warden_numbers_text"))
 		and String(Effect.call("base_text", SCRAP)) == String(tree_script.call("scrap_numbers_text")),
 		"base forms are the Skill Tree's exact texts")
-	for passive_id: StringName in [WARDEN, SENTINEL, SCRAP]:
+	for passive_id: StringName in [WARDEN, SENTINEL, SCRAP, TOTEM]:
 		var ranks: Dictionary = Effect.call("upgrade_ranks", passive_id)
 		var entries: Array = ranks.get("ranks", [])
 		var matches := entries.size() == 3 and int(ranks.max_rank) == 3
@@ -482,6 +486,8 @@ func _test_open() -> void:
 	check(String(states[SENTINEL]) == "Equipped in this slot", "Sentinel: Equipped in this slot")
 	check(String(states[WARDEN]) == "Owned", "Warden: Owned")
 	check(String(states[SCRAP]) == "Locked: 6 SP in the Scattergunner tree", "Scrap: Locked with its price and origin tree")
+	check(String(states[TOTEM]) == "Locked: 8 SP for the shared skill Thunder Totem",
+		"Thunder Totem: Locked with its price and the shared skill that sells it")
 	check(button_of(picker, "equip_button").disabled and status_of(picker) == "Already equipped in this slot.",
 		"Equip is off for the slot's own passive")
 	check(not button_of(picker, "unequip_button").disabled and button_of(picker, "unequip_button").text == "Unequip Sentinel Revolvers",
@@ -494,19 +500,33 @@ func _test_open() -> void:
 	check(detail.contains("Range: 7.0 m -> 8.5 m") and detail.contains("Shared cadence: one tick every 0.8s -> 0.65s")
 		and detail.contains("Shots per tick: 1 -> 2"), "the rank rows carry the real values")
 	check(detail.contains("Owned through the Gunslinger tree."), "the detail names the origin tree ownership")
-	# Arrow keys, one step at a time (catalog order Warden, Sentinel, Scrap;
-	# the dialog opens on Sentinel). Every card step moves focus AND the
-	# preview; leaving the list for the footer keeps the preview.
+	# Arrow keys, one step at a time (catalog order Warden, Sentinel, Scrap,
+	# Thunder Totem; the dialog opens on Sentinel). Every card step moves focus
+	# AND the preview; leaving the list for the footer keeps the preview.
 	await tap_key(KEY_DOWN)
 	check(StringName(picker.get("selected")) == SCRAP and root.gui_get_focus_owner() == picker.call("card_button", SCRAP),
 		"Down: Scrap Guardians focused and selected")
 	check(card_in_list(picker, SCRAP), "the focused card lies inside the visible list")
+	# CHANGED CONTRACT (Thunder Totem): Scrap is no longer the last card; the
+	# appended Thunder Totem card comes first, then the footer.
 	await tap_key(KEY_DOWN)
-	check(root.gui_get_focus_owner() == button_of(picker, "unequip_button") and StringName(picker.get("selected")) == SCRAP,
-		"Down from the last card: the footer's first enabled button (Unequip); Scrap stays selected")
+	check(StringName(picker.get("selected")) == TOTEM and root.gui_get_focus_owner() == picker.call("card_button", TOTEM)
+		and card_in_list(picker, TOTEM), "Down: Thunder Totem focused, selected and scrolled into the visible list")
+	await tap_key(KEY_DOWN)
+	check(root.gui_get_focus_owner() == button_of(picker, "unequip_button") and StringName(picker.get("selected")) == TOTEM,
+		"Down from the last card: the footer's first enabled button (Unequip); Thunder Totem stays selected")
 	await tap_key(KEY_UP)
-	check(root.gui_get_focus_owner() == picker.call("card_button", SCRAP) and StringName(picker.get("selected")) == SCRAP,
+	check(root.gui_get_focus_owner() == picker.call("card_button", TOTEM) and StringName(picker.get("selected")) == TOTEM,
 		"Up from the footer: back on the selected card")
+	var totem_detail := String(picker.call("detail_text"))
+	check(totem_detail.contains("Thunder Totem: buy the shared skill Thunder Totem for 8 SP, paid by the character you are viewing.")
+		and totem_detail.contains("Chain targets: 2 -> 3") and totem_detail.contains("Rank 3/3"),
+		"the locked Thunder Totem names its shared skill, price and run ranks")
+	check(button_of(picker, "equip_button").disabled and status_of(picker) == "Locked: buy its shared skill first. Nothing was changed.",
+		"Equip is off for the locked shared passive, with its own reason")
+	await tap_key(KEY_UP)
+	check(StringName(picker.get("selected")) == SCRAP and root.gui_get_focus_owner() == picker.call("card_button", SCRAP),
+		"Up: Scrap Guardians focused and selected again")
 	await tap_key(KEY_UP)
 	check(StringName(picker.get("selected")) == SENTINEL and root.gui_get_focus_owner() == picker.call("card_button", SENTINEL),
 		"Up: Sentinel Revolvers focused and selected again")
@@ -524,7 +544,14 @@ func _test_open() -> void:
 		"Equip is off for a locked passive, with the reason")
 	check(loadout_text() == before, "selecting cards changes nothing")
 	# Filters (mouse).
-	var expected := {&"": "All (3)", &"offensive": "Offensive (2)", &"defensive": "Defensive (1)", &"utility": "Utility (0)"}
+	# CHANGED CONTRACT (Thunder Totem): All 4, Offensive 3 (Defensive / Utility unchanged).
+	var expected := {&"": Contract.filter_label("All", Contract.PASSIVE_COUNT),
+		&"offensive": Contract.filter_label("Offensive", Contract.OFFENSIVE.size()),
+		&"defensive": Contract.filter_label("Defensive", Contract.DEFENSIVE.size()),
+		&"utility": Contract.filter_label("Utility", Contract.UTILITY.size())}
+	check(String(expected[&""]) == "All (4)" and String(expected[&"offensive"]) == "Offensive (3)"
+		and String(expected[&"defensive"]) == "Defensive (1)" and String(expected[&"utility"]) == "Utility (0)",
+		"the expected filter labels are All (4), Offensive (3), Defensive (1), Utility (0)")
 	for target: StringName in [&"", &"offensive", &"defensive", &"utility"]:
 		check(String((picker.call("filter_button", target) as Button).text) == String(expected[target]),
 			"filter label %s" % expected[target])
@@ -543,9 +570,11 @@ func _test_open() -> void:
 	check((picker.call("visible_cards") as Array) == [SCRAP] and StringName(picker.get("selected")) == SCRAP,
 		"Defensive: only Scrap Guardians")
 	await click(picker.call("filter_button", &"offensive"))
-	check((picker.call("visible_cards") as Array) == [WARDEN, SENTINEL], "Offensive: Warden Blades and Sentinel Revolvers")
+	check((picker.call("visible_cards") as Array) == [WARDEN, SENTINEL, TOTEM] and (picker.call("visible_cards") as Array) == Contract.OFFENSIVE,
+		"Offensive: Warden Blades, Sentinel Revolvers and Thunder Totem")
 	await click(picker.call("filter_button", &""))
-	check((picker.call("visible_cards") as Array).size() == 3 and loadout_text() == before, "All again; filters changed nothing")
+	check((picker.call("visible_cards") as Array).size() == Contract.PASSIVE_COUNT and loadout_text() == before,
+		"All again (four cards); filters changed nothing")
 	check(inside(picker.get("box")) and inside(button_of(picker, "equip_button")) and inside(button_of(picker, "back_button")),
 		"the dialog and its buttons lie inside the window")
 	check(resolved(picker), "every text resolved")
@@ -745,10 +774,12 @@ func _test_cancel() -> void:
 
 func _test_locale() -> void:
 	var expected := {
-		"de": {"title": "Passive für Platz 1 wählen", "all": "Alle (3)", "utility": "Nützlich (0)", "decimal": "0,8",
-			"empty_hint": "Wähle eine andere Kategorie, um verfügbare Passive zu sehen."},
-		"pl": {"title": "Wybierz zdolność pasywną dla miejsca 1", "all": "Wszystkie (3)", "utility": "Użytkowe (0)",
-			"decimal": "0,8", "empty_hint": "Wybierz inną kategorię, aby zobaczyć dostępne zdolności pasywne."},
+		# CHANGED CONTRACT (Thunder Totem): All counts four passives.
+		"de": {"title": "Passive für Platz 1 wählen", "all": "Alle (4)", "utility": "Nützlich (0)", "decimal": "0,8",
+			"empty_hint": "Wähle eine andere Kategorie, um verfügbare Passive zu sehen.", "totem": "Donnertotem"},
+		"pl": {"title": "Wybierz zdolność pasywną dla miejsca 1", "all": "Wszystkie (4)", "utility": "Użytkowe (0)",
+			"decimal": "0,8", "empty_hint": "Wybierz inną kategorię, aby zobaczyć dostępne zdolności pasywne.",
+			"totem": "Totem Gromu"},
 	}
 	for locale: String in ["de", "pl"]:
 		owned_profile(true)
@@ -762,6 +793,9 @@ func _test_locale() -> void:
 			"%s: filters translated with counts" % locale)
 		check(String(picker.call("detail_text")).contains(String(data.decimal)), "%s: decimal comma in the base numbers" % locale)
 		check(resolved(picker), "%s: every text resolved" % locale)
+		var totem_card: Button = picker.call("card_button", TOTEM)
+		check(totem_card != null and String((totem_card.find_child("Name", true, false) as Label).text) == String(data.totem),
+			"%s: the Thunder Totem card name is translated" % locale)
 		await click(picker.call("filter_button", &"utility"))
 		check(resolved(picker) and (picker.get("empty_label") as Label).is_visible_in_tree()
 			and not String((picker.get("empty_label") as Label).text).begins_with("No passives"),

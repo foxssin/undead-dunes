@@ -53,6 +53,7 @@ const PassiveCatalog := preload("res://scripts/progression/passives/passive_cata
 const TreeCatalog := preload("res://scripts/progression/skill_trees/skill_tree_catalog.gd")
 const UpgradeCatalog := preload("res://scripts/upgrades/upgrade_catalog.gd")
 const IconArt := preload("res://scripts/ui/menus/skill_icon_art.gd")
+const Contract := preload("res://tests/fixtures/passive_contract.gd")
 const SoundBank := preload("res://scripts/audio/sound_bank.gd")
 const CHARACTERS := preload("res://scripts/characters/character_catalog.gd")
 # Loaded at runtime: the modal script names the GameLocale autoload.
@@ -208,7 +209,9 @@ func _test_rules() -> void:
 		"rank_effect(3) states the cumulative numbers")
 	check(Rules.BLOCK_SFX == &"scrap_block", "one block cue id")
 	check(Rules.rank_effect(0).shield_radius == 0.32 and Rules.rank_effect(0).height == 1.4, "rank_effect names the hit geometry")
-	check(PassiveCatalog.ids() == [WardenRules.ID, SentinelRules.ID, Rules.ID], "catalog: Scrap Guardians appended third")
+	# CHANGED CONTRACT (Thunder Totem appended fourth): Scrap Guardians stays third.
+	check(Contract.has_prefix(PassiveCatalog.ids(), [WardenRules.ID, SentinelRules.ID, Rules.ID]) and PassiveCatalog.ids()[2] == Rules.ID
+		and PassiveCatalog.ids() == Contract.PASSIVES, "catalog: Scrap Guardians appended third")
 
 
 # ------------------------------------------------------------------- pool --
@@ -217,7 +220,11 @@ func _test_pool() -> void:
 	var card := UpgradeCatalog.passive_card(Rules.ID)
 	check(card != null and card.id == CARD and card.max_rank == 3 and card.passive_id == Rules.ID and card.is_passive_card()
 		and card.rank_values.is_empty(), "one passive card, max rank 3, no weapon stats")
-	check(UpgradeCatalog.validate().is_empty() and UpgradeCatalog.passive_cards().size() == 3, "the catalog validates; three passive cards")
+	# CHANGED CONTRACT (Thunder Totem): one passive card per shipped passive (four);
+	# the Scrap card stays the third.
+	check(UpgradeCatalog.validate().is_empty() and UpgradeCatalog.passive_cards().size() == Contract.PASSIVE_COUNT
+		and (UpgradeCatalog.passive_cards()[2] as UpgradeDefinition).passive_id == Rules.ID,
+		"the catalog validates; one passive card per passive, Scrap Guardians third")
 	for index in range(CHARACTERS.count()):
 		var definition := CHARACTERS.get_definition(index)
 		var ids: Array[StringName] = []

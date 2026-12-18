@@ -35,6 +35,10 @@ extends RefCounted
 #                        scattergunner.passive.scrap_guardians
 #                        (6 Scattergunner SP, requires
 #                        Walking Speed 1; a sibling of Dragon Breath)
+#   thunder_totem        shared node                                 thunder_totem
+#                        shared.thunder_totem
+#                        (8 SP of the character being viewed, no
+#                        prerequisite; the shared respec removes it)
 #
 # Catalog order is the stable display order (loadout panel, passive
 # selection dialog); entries are only ever APPENDED.
@@ -53,6 +57,7 @@ extends RefCounted
 const WARDEN_BLADES := &"warden_blades"
 const SENTINEL_REVOLVERS := &"sentinel_revolvers"
 const SCRAP_GUARDIANS := &"scrap_guardians"
+const THUNDER_TOTEM := &"thunder_totem"
 const NONE := &""
 
 # Origin kinds (see ORIGIN DESCRIPTORS). Stable data values: never rename.
@@ -89,6 +94,12 @@ const PASSIVES := [
 		"upgrade_id": &"scrap_guardians", "name": "Scrap Guardians",
 		"description": "Two scrap shields circle close around you and block an enemy projectile when charged; they recharge over time and deal no damage. Works for every character once equipped; level-ups can improve it.",
 		"icon": &"scrap_guardians", "category": CATEGORY_DEFENSIVE},
+	# Appended: the first passive sold by a SHARED skill node.
+	{"id": THUNDER_TOTEM,
+		"origin": {"kind": ORIGIN_SHARED_NODE, "node": &"shared.thunder_totem"},
+		"upgrade_id": &"thunder_totem", "name": "Thunder Totem",
+		"description": "Every few seconds a thunder totem rises on open ground near you and strikes nearby visible enemies with chain lightning for a short time. Works for every character once equipped; level-ups can improve it.",
+		"icon": &"thunder_totem", "category": CATEGORY_OFFENSIVE},
 ]
 
 

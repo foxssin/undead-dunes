@@ -53,6 +53,7 @@ const UpgradeCatalog := preload("res://scripts/upgrades/upgrade_catalog.gd")
 # AT RUNTIME (after the autoloads exist) where it is used.
 const SKILL_TREE_MODAL_PATH := "res://scripts/ui/menus/skill_tree_modal.gd"
 const IconArt := preload("res://scripts/ui/menus/skill_icon_art.gd")
+const Contract := preload("res://tests/fixtures/passive_contract.gd")
 const SoundBank := preload("res://scripts/audio/sound_bank.gd")
 const CHARACTERS := preload("res://scripts/characters/character_catalog.gd")
 const SECTION_MINIMUMS := {"rules": 36, "pool": 24, "presentation": 20, "attribution": 9, "pools": 22, "assets": 8}
@@ -234,8 +235,11 @@ func _test_pool() -> void:
 		and card.rank_values.is_empty(), "one passive card, max rank 3, no weapon stats")
 	check(UpgradeCatalog.validate().is_empty(), "the upgrade catalog validates (%s)" % ", ".join(UpgradeCatalog.validate()))
 	# CHANGED COUNT (Scrap Guardians): Scrap Guardians appended a third passive card.
-	check(UpgradeCatalog.passive_card(WardenRules.ID) != null and UpgradeCatalog.passive_cards().size() == 3,
-		"Warden Blades keeps its card; three passive cards in total (package 3c)")
+	# CHANGED COUNT (Thunder Totem): a fourth passive card is appended; the first
+	# three keep their order.
+	check(UpgradeCatalog.passive_card(WardenRules.ID) != null and UpgradeCatalog.passive_cards().size() == Contract.PASSIVE_COUNT
+		and (UpgradeCatalog.passive_cards()[1] as UpgradeDefinition).passive_id == Rules.ID,
+		"Warden Blades keeps its card; one passive card per shipped passive, Sentinel second")
 	for index in range(CHARACTERS.count()):
 		var definition := CHARACTERS.get_definition(index)
 		var ids: Array[StringName] = []
@@ -381,8 +385,10 @@ func _test_attribution() -> void:
 	check(DamageSource.is_player_attributed(DamageSource.PASSIVE) and not DamageSource.is_player_attributed(13),
 		"no new kind beyond PASSIVE exists")
 	# CHANGED COUNT (Scrap Guardians): Scrap Guardians is appended after both.
-	check(PassiveCatalog.ids() == [WardenRules.ID, Rules.ID, &"scrap_guardians"],
-		"catalog order: Warden Blades, then Sentinel Revolvers, then Scrap Guardians (appended)")
+	# CHANGED COUNT (Thunder Totem): appended fourth; the first three are unchanged.
+	check(Contract.has_prefix(PassiveCatalog.ids(), [WardenRules.ID, Rules.ID, &"scrap_guardians"])
+		and PassiveCatalog.ids() == Contract.PASSIVES,
+		"catalog order: Warden Blades, then Sentinel Revolvers, then Scrap Guardians, then Thunder Totem (appended)")
 
 
 # ------------------------------------------------------------------ pools --

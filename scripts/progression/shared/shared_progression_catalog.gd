@@ -21,15 +21,27 @@ extends RefCounted
 #   shared.passive_slots  2      6 / 10            2 / 3 passive equipment
 #                                                  slots per character
 #                                                  (base 1 free slot)
+#   shared.thunder_totem  1      8                 owns the Thunder Totem
+#                                                  PASSIVE (equipable by
+#                                                  every character)
 #
 # PASSIVE SLOTS (docs/ARCHITECTURE.md "Passives"): equipable passives exist
 # (Warden Blades), so Passive Slots is purchasable: rank II for 6, rank III
-# for 10 (III needs II, the implicit previous rank). All five nodes cost
-# 12 + 6 + 15 + 4 + 16 = 53 points; nothing is planned any more (the
+# for 10 (III needs II, the implicit previous rank). All six nodes cost
+# 12 + 6 + 15 + 4 + 16 + 8 = 61 points; nothing is planned any more (the
 # "future" flag and planned_cost() stay for later content). Multi-rank nodes are
 # bought rank by rank: the previous rank of the same node is the
 # prerequisite. "requires" names an optional OTHER node (none today:
 # starting_cure is independent of cure_capacity; the base pouch holds it).
+#
+# PASSIVE NODES (EFFECT_PASSIVE, "passive" = a PassiveCatalog id): a shared
+# node may SELL an equipable passive (PassiveCatalog origin "shared_node").
+# Rank 1 makes the passive OWNED for every character (PassiveOrigins); it is
+# never a run bonus by itself: SharedProgressionRules.effects() skips these
+# nodes, so buying one changes nothing in a run until a character EQUIPS the
+# passive in its loadout. The shared respec removes the ownership again and
+# clears the passive from every character's loadout (PassiveLoadoutRules
+# sanitize). One rank only; "values" 0 / 1 = not owned / owned.
 #
 # NODE IDS are stable profile keys (ProfileSharedProgression) and must never
 # be renamed or reused. TEXTS are English SOURCE messages translated at
@@ -42,12 +54,16 @@ const NODE_STARTING_CURE := &"shared.starting_cure"
 const NODE_INSIGHT := &"shared.insight"
 const NODE_REROLLS := &"shared.rerolls"
 const NODE_PASSIVE_SLOTS := &"shared.passive_slots"
+const NODE_THUNDER_TOTEM := &"shared.thunder_totem"
 
 const EFFECT_CURE_CAPACITY := &"cure_capacity"
 const EFFECT_STARTING_CURES := &"starting_cures"
 const EFFECT_INSIGHT := &"insight_rank"
 const EFFECT_REROLLS := &"rerolls_per_run"
 const EFFECT_PASSIVE_SLOTS := &"passive_slots"
+# A PASSIVE NODE: ownership of the passive named by the node's "passive"
+# field; never a run effect (see PASSIVE NODES).
+const EFFECT_PASSIVE := &"passive"
 
 const BASE_CURE_CAPACITY := 1
 const MAX_CURE_CAPACITY := 3
@@ -97,6 +113,13 @@ const NODES := [
 		"name": "Passive Slots",
 		"description": "More passive equipment slots for every character. The first slot is free; a passive is equipped in the Loadout and never twice by the same character.",
 		"effects": ["1 passive equipment slot", "2 passive equipment slots", "3 passive equipment slots"]},
+	# Appended: the first shared PASSIVE NODE (Equipment branch, under Passive
+	# Slots; no prerequisite).
+	{"id": NODE_THUNDER_TOTEM, "branch": BRANCH_EQUIPMENT, "effect_kind": EFFECT_PASSIVE, "passive": &"thunder_totem",
+		"costs": [8], "values": [0, 1], "requires": &"", "future": false,
+		"name": "Thunder Totem",
+		"description": "Unlocks the Thunder Totem passive for every character. Equip it in the Loadout; buying it alone changes nothing in a run.",
+		"effects": ["Thunder Totem not owned", "Thunder Totem owned: every character can equip it"]},
 ]
 
 
@@ -150,7 +173,19 @@ static func _entry(template: Dictionary) -> Dictionary:
 	return {"id": StringName(template["id"]), "branch": StringName(template["branch"]),
 		"effect_kind": StringName(template["effect_kind"]), "max_rank": costs.size(), "costs": costs,
 		"values": values, "requires": StringName(template["requires"]), "future": bool(template["future"]),
-		"name": String(template["name"]), "description": String(template["description"]), "effects": effects}
+		"name": String(template["name"]), "description": String(template["description"]), "effects": effects,
+		"passive": StringName(template.get("passive", &""))}
+
+
+static func is_passive_node(entry: Dictionary) -> bool:
+	# A PASSIVE NODE (see PASSIVE NODES): ownership only, never a run effect.
+	return StringName(entry.get("effect_kind", &"")) == EFFECT_PASSIVE
+
+
+static func passive_of(node_id: StringName) -> StringName:
+	# The PassiveCatalog id a shared node sells (&"" for every other node).
+	var entry := node(node_id)
+	return StringName(entry.get("passive", &"")) if is_passive_node(entry) else &""
 
 
 static func cost_of_rank(entry: Dictionary, target_rank: int) -> int:
@@ -185,7 +220,7 @@ static func effect_text(entry: Dictionary, owned_rank: int) -> String:
 
 
 static func purchasable_cost() -> int:
-	# Every currently purchasable rank (planned nodes excluded): 53.
+	# Every currently purchasable rank (planned nodes excluded): 61.
 	var total := 0
 	for entry in nodes():
 		if not bool(entry["future"]):
