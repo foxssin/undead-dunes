@@ -13,7 +13,8 @@ extends Node
 #               -> GameProgress.resolve_ultimate). NONE is valid and default:
 #               then no charge, no effect, no HUD line, no behaviour change
 #   charge      UltimateCharge (90 active s, +0.25 s per accepted regular
-#               direct weapon kill up to 30 s per cycle, one charge max)
+#               direct weapon kill up to 30 s per cycle, one charge max;
+#               Overdrive's gain x1.25 is bound once by bind_charge_gain)
 #   activity    UltimateCombatActivity (active combat time, qualified
 #               combat seconds published to the run's ProgressRun through
 #               the injected qualified-seconds sink; fed by reward-eligible
@@ -146,6 +147,17 @@ func setup(run_flow: RunFlow, state: RunState, actor: Node3D, enemy_root: Node3D
 			# PRESENTATION SINKS); never set for a run without an Ultimate.
 			combat.ultimate_shot_sink = _on_shot_spawned
 			combat.titan_swing_sink = _on_titan_swing
+
+
+func bind_charge_gain(factor: float) -> bool:
+	# OVERDRIVE (UltimateCharge CHARGE GAIN): the Arena binds the frozen trait
+	# set's ultimate_charge_factor() ONCE right after setup(), before the first
+	# step. Only the charge's gain changes; what counts as active time or as a
+	# chargeable kill, the busy rule and the caps stay exactly as above. A run
+	# without an Ultimate never charges, so the factor changes nothing there.
+	if closed:
+		return false
+	return charge.bind_gain(factor)
 
 
 func is_equipped() -> bool:

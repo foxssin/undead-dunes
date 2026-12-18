@@ -725,8 +725,10 @@ func _ready() -> void:
 	# a trait. The bound armour is run_armour() (Iron Skin's points added once
 	# under the same 50 % cap); equal to armour() without a trait. The Player
 	# reads this RunState's live hp / max_hp for its trait conditions (Last
-	# Stand, Berserker), never the profile.
-	run_state.bind_character_stats(meta_build.run_max_hp(), meta_build.run_armour(), meta_build.luck())
+	# Stand, Berserker), never the profile. The bound Luck is run_luck()
+	# (Gambler's relative Luck points added once like Fortune, clamped); equal
+	# to luck() without such a trait.
+	run_state.bind_character_stats(meta_build.run_max_hp(), meta_build.run_armour(), meta_build.run_luck())
 	player.bind_trait_health(run_state)
 	# RECOVERY TRAITS: the SAME frozen trait set binds Soul Collector's run XP
 	# bonus and Second Wind's one rescue ONCE (both 0 without those traits, so
@@ -734,6 +736,10 @@ func _ready() -> void:
 	var frozen_traits: RefCounted = meta_build.traits()
 	run_state.bind_recovery_traits(float(frozen_traits.call("run_xp_bonus")),
 		float(frozen_traits.call("rescue_health")), int(frozen_traits.call("rescue_charges")))
+	# PURIFIED BLOOD: the same frozen set binds the infected countdown's speed
+	# ONCE (1.0 without the trait: unchanged). Travel keeps it; Restart is a
+	# new RunState.
+	run_state.bind_infection_countdown_rate(float(frozen_traits.call("infection_countdown_rate")))
 	run_state.mutations.set_meta_shard_radius_multiplier(meta_build.shard_radius_multiplier())
 	# SHARED PROGRESSION (docs/ARCHITECTURE.md "Shared progression"): the SAME
 	# frozen snapshot binds the global effects ONCE, before anything can
@@ -864,6 +870,10 @@ func _compose_controllers() -> void:
 	root.add_child(ultimates)
 	ultimates.setup(flow, run_state, player, enemies, effects, combat, ultimate_loadout, GameAudio.play_sfx,
 		_on_qualified_seconds)
+	# OVERDRIVE: the run's frozen trait set binds the charge gain ONCE, before
+	# the first step (1.0 without the trait: unchanged).
+	if meta_build != null:
+		ultimates.bind_charge_gain(float(meta_build.traits().call("ultimate_charge_factor")))
 	ultimates.changed.connect(refresh_hud)
 
 	# PASSIVES (scripts/passives/passive_controller.gd): the frozen loadout of

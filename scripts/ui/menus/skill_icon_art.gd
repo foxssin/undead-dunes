@@ -12,8 +12,8 @@ extends RefCounted
 # Executioner's cloak), carrion plum C and ember E (Carrion Swarm's undead
 # vulture; its spectral rim is the green G). The cardless traits reuse the
 # palette (Glass Cannon, Last Stand, Momentum, Berserker, Iron Skin,
-# Predator, Vampirism, Second Wind, Soul Collector), each with its own
-# distinct map. Unknown ids fall back to
+# Predator, Vampirism, Second Wind, Soul Collector, Gambler, Purified Blood,
+# Overdrive), each with its own distinct map. Unknown ids fall back to
 # "node". A shared node that SELLS a passive shows that passive's icon.
 # ---------------------------------------------------------------------------
 
@@ -136,6 +136,24 @@ const MAPS := {
 	&"soul_collector": [
 		"..V.....V...", ".VPV...VPV..", "..V.....V...", "....BBBB....", "...BDDDDB...", "..BTTVVTTB..",
 		"..BTVPPVTB..", "..BTVPPVTB..", "..BTTVVTTB..", "..BTTTTTTB..", "...BBBBBB...", "..SSSSSSSS..",
+	],
+	# Gambler: a pale die with dark pips next to a yellow lucky coin, above a
+	# small rust heart with a dark crack (the lower maximum health).
+	&"gambler": [
+		"............", ".PPPPPP.....", ".PDPPDP.....", ".PPPPPP.YYY.", ".PDPPDP.YSSY", ".PPPPPP.YBSY",
+		"........YYY.", "............", ".RR.RR......", "RRRDRRR.....", ".RRDRR......", "..RRR.......",
+	],
+	# Purified Blood: a rust blood drop with a pale cleansing cross, two green
+	# sparks and a calm teal ripple below (the slower countdown).
+	&"purified_blood": [
+		".....RR.....", ".....RR.....", "....RRRR....", "...RRRRRR...", "..RRRRRRRR..", "..RRRPPRRR..",
+		"..RPPPPPPR..", "..RRRPPRRR..", "...RRPPRR...", "....RRRR....", ".G........G.", "..TTTTTTTT..",
+	],
+	# Overdrive: a violet charge ring around a yellow lightning bolt, over an
+	# ember gauge bar with a pale overcharged tip.
+	&"overdrive": [
+		"...VVVVVV...", "..V......V..", ".V....YY..V.", "V....YY....V", "V...YY.....V", "V..YYYYYY..V",
+		"V.....YY...V", "V....YY....V", ".V..YY....V.", "..V.Y....V..", "...VVVVVV...", ".EEEEEEEEPP.",
 	],
 	# Base-stat nodes (keyed by the node's stat id): a heart (Vitality),
 	# a shield (Armour) and a lucky coin (Fortune).

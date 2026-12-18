@@ -18,13 +18,27 @@ extends RefCounted
 #     only after the effect ended.
 # Travel keeps the reached progress (a running effect ends without refund);
 # nothing here ever grants a fresh free charge.
+#
+# CHARGE GAIN (Overdrive, docs/ARCHITECTURE.md "Passives"): bind_gain() sets
+# ONE run-scoped factor once, before any progress (the Arena, from the frozen
+# PassiveTraitSet's ultimate_charge_factor()). It scales each eligible
+# active-time step (delta x gain) and each COUNTED kill (KILL_CHARGE_SECONDS x
+# gain: 0.25 s -> 0.3125 s at 1.25). CHARGE_SECONDS (90 s), the kill cap
+# (KILL_CHARGE_CAP_SECONDS, 30 s), the one-charge limit and every caller-side
+# eligibility / busy rule are unchanged. 1.0 (the default) skips the
+# multiplication, so a run without the trait is bit-exact.
 # ---------------------------------------------------------------------------
 
 const Catalog := preload("res://scripts/ultimates/ultimate_catalog.gd")
+# CHARGE GAIN bounds (PassiveTraitSet.MAX_FACTOR; never below 1).
+const MAX_GAIN := 3.0
 
 var time_progress: float = 0.0
 var kill_progress: float = 0.0
 var ready := false
+# CHARGE GAIN (see above): bound once; 1.0 = the normal gain.
+var gain: float = 1.0
+var _gain_bound := false
 # Diagnostics (tests and the snapshot; gameplay never reads them).
 var kills_counted: int = 0
 var kills_over_cap: int = 0
@@ -44,11 +58,34 @@ func is_ready() -> bool:
 	return ready
 
 
+func bind_gain(factor: float) -> bool:
+	# See CHARGE GAIN. ONCE and only while untouched (no progress, never
+	# ready, nothing completed or consumed); false and nothing changes
+	# otherwise. Invalid = neutral 1.0; valid values clamp into [1, MAX_GAIN].
+	if _gain_bound or ready or time_progress > 0.0 or kill_progress > 0.0 or charges_completed > 0 \
+			or charges_consumed > 0:
+		return false
+	_gain_bound = true
+	if is_finite(factor):
+		gain = clampf(factor, 1.0, MAX_GAIN)
+	return true
+
+
+func is_gain_bound() -> bool:
+	return _gain_bound
+
+
+func kill_seconds() -> float:
+	# The charge seconds ONE counted kill adds (0.25 s; 0.3125 s at gain 1.25).
+	return Catalog.KILL_CHARGE_SECONDS if gain == 1.0 else Catalog.KILL_CHARGE_SECONDS * gain
+
+
 func add_active_time(delta: float) -> bool:
 	# Returns true when THIS call completed the charge.
 	if ready or not is_finite(delta) or delta <= 0.0:
 		return false
-	time_progress = minf(Catalog.CHARGE_SECONDS, time_progress + delta)
+	var gained := delta if gain == 1.0 else delta * gain
+	time_progress = minf(Catalog.CHARGE_SECONDS, time_progress + gained)
 	return _check_ready()
 
 
@@ -59,7 +96,7 @@ func add_kill() -> bool:
 	if kill_progress >= Catalog.KILL_CHARGE_CAP_SECONDS - 0.000001:
 		kills_over_cap += 1
 		return false
-	kill_progress = minf(Catalog.KILL_CHARGE_CAP_SECONDS, kill_progress + Catalog.KILL_CHARGE_SECONDS)
+	kill_progress = minf(Catalog.KILL_CHARGE_CAP_SECONDS, kill_progress + kill_seconds())
 	kills_counted += 1
 	_check_ready()
 	return true
@@ -84,6 +121,6 @@ func _check_ready() -> bool:
 
 
 func snapshot() -> Dictionary:
-	return {"time": time_progress, "kills": kill_progress, "ready": ready, "ratio": ratio(),
+	return {"time": time_progress, "kills": kill_progress, "ready": ready, "ratio": ratio(), "gain": gain,
 		"kills_counted": kills_counted, "kills_over_cap": kills_over_cap,
 		"charges_completed": charges_completed, "charges_consumed": charges_consumed}

@@ -52,7 +52,8 @@ extends RefCounted
 #                 movement_speed once; walk_multiplier() and every other
 #                 factor still multiply it exactly once (no double base)
 #   armour()      clamp(base_armour + armour_bonus, 0, MAX_ARMOUR = 0.50)
-#   luck()        clamp(base_luck + fortune, 0, MAX_LUCK) (RELATIVE bonus)
+#   luck()        clamp(base_luck + fortune, 0, MAX_LUCK) (RELATIVE bonus);
+#                 run_luck() adds the frozen traits' Luck points (Gambler)
 # Missing keys use the neutral test-actor values (100 HP, 8 m/s, 0, 0);
 # a non-finite or out-of-range value fails neutral / is clamped.
 # has_character_profile() is true only when a base profile was supplied (a
@@ -348,6 +349,17 @@ func luck() -> float:
 	return clampf(_base_luck + _fortune, 0.0, MAX_LUCK)
 
 
+func run_luck() -> float:
+	# The run's Luck: base + Fortune plus the frozen traits' relative Luck
+	# POINTS (Gambler +0.50, the same additive convention as Fortune), clamped
+	# ONCE to [0, MAX_LUCK]; exactly luck() without such a trait. The Arena
+	# binds THIS value (RunState.bind_character_stats).
+	var points := _traits.luck_points()
+	if points == 0.0:
+		return luck()
+	return clampf(_base_luck + _fortune + points, 0.0, MAX_LUCK)
+
+
 func is_base_stat_neutral() -> bool:
 	# No purchased Vitality / Armour / Fortune (the base profile may differ).
 	return _vitality == 0.0 and _armour_bonus == 0.0 and _fortune == 0.0
@@ -363,12 +375,13 @@ func character_stats() -> Dictionary:
 	# "max_hp" is the maximum a run starts with: run_max_hp(), i.e. with the
 	# equipped traits (Glass Cannon) of this snapshot; "max_hp_tree" the
 	# value before them (equal without a trait). "armour" likewise is
-	# run_armour() (Iron Skin, capped), "armour_tree" armour().
+	# run_armour() (Iron Skin, capped), "armour_tree" armour(); "luck" is
+	# run_luck() (Gambler's points added once, clamped), "luck_tree" luck().
 	return {"has_profile": _has_profile, "base_max_hp": _base_max_hp, "base_walk_speed": _base_walk_speed,
 		"base_armour": _base_armour, "base_luck": _base_luck, "vitality": _vitality,
 		"armour_bonus": _armour_bonus, "fortune": _fortune, "max_hp": run_max_hp(), "max_hp_tree": max_hp(),
 		"walk_speed": walk_speed(), "walk_effective": run_walk_effective(), "walk_tree": _base_walk_speed * _walk,
-		"armour": run_armour(), "armour_tree": armour(), "luck": luck()}
+		"armour": run_armour(), "armour_tree": armour(), "luck": run_luck(), "luck_tree": luck()}
 
 
 func snapshot() -> Dictionary:

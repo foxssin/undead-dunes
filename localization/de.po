@@ -4837,3 +4837,39 @@ msgstr "{name}: +{percent} % EP"
 
 msgid "Second Wind! You survived with {percent}% health."
 msgstr "Zweiter Atem! Du hast mit {percent} % Gesundheit überlebt."
+
+msgid "Gambler"
+msgstr "Glücksspieler"
+
+msgid "A risky trait: Coins and Medkits drop more often for the whole run, but your maximum health is lower. Rewards, values and guaranteed drops are unchanged. Works for every character once equipped."
+msgstr "Eine riskante Eigenschaft: Münzen und Verbandskästen fallen den ganzen Lauf über häufiger, doch deine maximale Gesundheit ist niedriger. Belohnungen, Werte und garantierte Funde bleiben unverändert. Wirkt für jede Figur, sobald ausgerüstet."
+
+msgid "Purified Blood"
+msgstr "Gereinigtes Blut"
+
+msgid "Your blood resists the infection: an infection counts down more slowly. Extra infecting hits, immunity and Cures work as before. Works for every character once equipped."
+msgstr "Dein Blut wehrt sich gegen die Infektion: Eine Infektion läuft langsamer ab. Weitere infizierende Treffer, Immunität und Heilmittel wirken wie bisher. Wirkt für jede Figur, sobald ausgerüstet."
+
+msgid "Overdrive"
+msgstr "Overdrive"
+
+msgid "Your Ultimate charges faster from active combat and from the direct kills of your normal weapon. A full charge and the limit on charge from kills stay the same. Works for every character once equipped."
+msgstr "Deine Ultimate lädt sich im aktiven Kampf und durch direkte Tötungen deiner normalen Waffe schneller auf. Eine volle Ladung und die Grenze der Ladung aus Tötungen bleiben gleich. Wirkt für jede Figur, sobald ausgerüstet."
+
+msgid "{value}% Luck (relative Coin and Medkit drop chance, added like Fortune; rewards and guaranteed drops unchanged)"
+msgstr "{value} % Glück (relative Chance auf Münzen und Verbandskästen, addiert wie Fortuna; Belohnungen und garantierte Funde unverändert)"
+
+msgid "{value}% infection countdown speed (extra infecting hits, immunity, Cures and other timers unchanged)"
+msgstr "{value} % Ablaufgeschwindigkeit des Infektionstimers (weitere infizierende Treffer, Immunität, Heilmittel und andere Timer unverändert)"
+
+msgid "{value}% Ultimate charge from active combat time and direct weapon kills ({kill} s instead of {base} s per kill); a full charge is still {charge} s, at most {cap} s of it from kills"
+msgstr "{value} % Ultimate-Ladung aus aktiver Kampfzeit und direkten Waffentötungen ({kill} s statt {base} s pro Tötung); eine volle Ladung bleibt {charge} s, davon höchstens {cap} s aus Tötungen"
+
+msgid "{name}: +{percent}% Luck"
+msgstr "{name}: +{percent} % Glück"
+
+msgid "{name}: infection {percent}% slower"
+msgstr "{name}: Infektion {percent} % langsamer"
+
+msgid "{name}: +{percent}% Ultimate charge"
+msgstr "{name}: +{percent} % Ultimate-Ladung"

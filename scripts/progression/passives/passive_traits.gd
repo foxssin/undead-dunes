@@ -22,9 +22,10 @@ extends RefCounted
 # Live consumers: SkillTreeBuild.run_max_hp() / run_armour(), the Player's
 # PassiveTraitRuntime (walking speed, basic attack rate, direct weapon damage
 # incl. the elite-and-boss part, the kill_heal counter) and
-# RunState.bind_recovery_traits (run-level XP, the lethal rescue). Later
-# hooks (infection, Ultimate) would extend the entry data and
-# PassiveTraitSet; none exists.
+# RunState.bind_recovery_traits (run-level XP, the lethal rescue),
+# SkillTreeBuild.run_luck() (relative Luck points),
+# RunState.bind_infection_countdown_rate (the infected countdown's speed) and
+# UltimateController.bind_charge_gain (the Ultimate charge gain).
 #
 #   freeze_loadout(table, requested, capacity)  the run's frozen loadout:
 #       known well-formed ids only, each once, slot order, at most
@@ -156,4 +157,10 @@ static func _modifier_problems(label: String, value: Variant) -> PackedStringArr
 				str(TraitSet.MIN_MODIFIER), str(TraitSet.MAX_MODIFIER)])
 		elif channel == TraitSet.CHANNEL_RUN_XP and number < 0.0:
 			problems.append("%s: modifier run_xp must be positive (it never lowers XP)." % label)
+		elif channel == TraitSet.CHANNEL_LUCK and number < 0.0:
+			problems.append("%s: modifier luck must be positive (it never lowers Luck)." % label)
+		elif channel == TraitSet.CHANNEL_INFECTION_RATE and number > 0.0:
+			problems.append("%s: modifier infection_rate must be negative (it never speeds the countdown up)." % label)
+		elif channel == TraitSet.CHANNEL_ULTIMATE_CHARGE and number < 0.0:
+			problems.append("%s: modifier ultimate_charge must be positive (it never slows the charge)." % label)
 	return problems

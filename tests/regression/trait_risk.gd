@@ -661,7 +661,9 @@ func _test_rules() -> void:
 		{"kind": &"momentum", "channel": WALK, "value": 0.15, "ramp_seconds": 0.0},
 		{"kind": &"momentum", "channel": WALK, "value": 0.15, "ramp_seconds": 31.0},
 		{"kind": &"frenzy", "channel": WALK, "value": 0.15, "ramp_seconds": 3.0},
-		{"kind": &"momentum", "channel": &"luck", "value": 0.15, "ramp_seconds": 3.0},
+		# CHANGED CONTRACT (fortune traits): the unknown channel is `mana`
+		# (`luck` ships now as a point channel).
+		{"kind": &"momentum", "channel": &"mana", "value": 0.15, "ramp_seconds": 3.0},
 		{"kind": &"momentum", "channel": WALK, "value": 0.0, "ramp_seconds": 3.0},
 		{"kind": &"momentum", "channel": WALK, "value": NAN, "ramp_seconds": 3.0},
 		[0.15]]

@@ -18,7 +18,10 @@ extends RefCounted
 #   trait_text(mods)    a cardless TRAIT (PassiveCatalog KIND_TRAIT): the
 #                       full-strength note, then one signed percentage line
 #                       per sanitized modifier channel (PassiveTraitSet order);
-#                       base_text() of a catalog trait delegates here
+#                       base_text() of a catalog trait delegates here. The
+#                       ultimate_charge row also names the exact seconds per
+#                       counted kill and the unchanged charge / kill-share
+#                       limits (ultimate_params, from UltimateCatalog)
 #   trait_text(mods, condition)  the same plus ONE line for the trait's
 #                       sanitized condition (exact value, threshold / ramp /
 #                       missing-health step and its largest total) and,
@@ -45,7 +48,13 @@ const TRAIT_CHANNEL_MESSAGES := {
 	TraitSet.CHANNEL_ATTACK_RATE: "{value}% attack rate",
 	TraitSet.CHANNEL_ELITE_WEAPON_DAMAGE: "{value}% weapon damage against elites and bosses only",
 	TraitSet.CHANNEL_RUN_XP: "{value}% experience for your run level only (no Skill Points, Coins or mutation effects)",
+	# Luck is a point channel added to the RELATIVE Luck bonus like Fortune.
+	TraitSet.CHANNEL_LUCK: "{value}% Luck (relative Coin and Medkit drop chance, added like Fortune; rewards and guaranteed drops unchanged)",
+	TraitSet.CHANNEL_INFECTION_RATE: "{value}% infection countdown speed (extra infecting hits, immunity, Cures and other timers unchanged)",
+	# Extra keys (ultimate_params): the exact seconds per kill and the limits.
+	TraitSet.CHANNEL_ULTIMATE_CHARGE: "{value}% Ultimate charge from active combat time and direct weapon kills ({kill} s instead of {base} s per kill); a full charge is still {charge} s, at most {cap} s of it from kills",
 }
+const UltimateCatalog := preload("res://scripts/ultimates/ultimate_catalog.gd")
 # One English source message per effect kind (see effect_row).
 const KILL_HEAL_MESSAGE := "Every {kills} kills by you or your own passives restore {heal} health (never above the maximum; nothing is stored at full health)"
 const RESCUE_MESSAGE := "Once per run, a hit that would empty your health leaves you at exactly {percent}% of your maximum health instead. Travel never restores it; the normal hit immunity applies and the infection is unchanged."
@@ -158,8 +167,22 @@ static func trait_rows(modifiers: Variant) -> PackedStringArray:
 			continue
 		var value := float(clean[channel])
 		var signed := ("+" if value > 0.0 else "-") + LocText.format_number(absf(value) * 100.0, 0, 1)
-		rows.append(LocText.tr_format(String(TRAIT_CHANNEL_MESSAGES[channel]), {"value": signed}))
+		var params := {"value": signed}
+		if channel == TraitSet.CHANNEL_ULTIMATE_CHARGE:
+			params.merge(ultimate_params(value))
+		rows.append(LocText.tr_format(String(TRAIT_CHANNEL_MESSAGES[channel]), params))
 	return rows
+
+
+static func ultimate_params(value: float) -> Dictionary:
+	# The exact numbers of an ultimate_charge row, from UltimateCatalog: the
+	# seconds one counted kill adds with the bonus (0.25 x 1.25 = 0.3125) and
+	# without it, the full charge (90) and the kill share cap (30).
+	var gain := clampf(1.0 + value, 1.0, TraitSet.MAX_FACTOR)
+	return {"kill": LocText.format_number(UltimateCatalog.KILL_CHARGE_SECONDS * gain, 0, 4),
+		"base": LocText.format_number(UltimateCatalog.KILL_CHARGE_SECONDS, 0, 4),
+		"charge": LocText.format_number(UltimateCatalog.CHARGE_SECONDS, 0, 1),
+		"cap": LocText.format_number(UltimateCatalog.KILL_CHARGE_CAP_SECONDS, 0, 1)}
 
 
 static func source_messages() -> PackedStringArray:

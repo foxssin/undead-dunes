@@ -490,8 +490,10 @@ func _test_service() -> void:
 	# follow them (known 10-12, the same achievement-origin checks).
 	# CHANGED CONTRACT (recovery traits): Vampirism, Second Wind and Soul
 	# Collector follow them (known 13-15, the same achievement-origin checks).
-	var traits_ok := known_list.size() == Contract.CATALOG_COUNT and known_list.size() == 15 \
-		and Contract.TRAIT_PASSIVES.size() == 9
+	# CHANGED CONTRACT (fortune traits): Gambler, Purified Blood and Overdrive
+	# follow them (known 16-18, the same achievement-origin checks).
+	var traits_ok := known_list.size() == Contract.CATALOG_COUNT and known_list.size() == 18 \
+		and Contract.TRAIT_PASSIVES.size() == 12
 	for offset in range(Contract.TRAIT_PASSIVES.size()):
 		var trait_id: StringName = Contract.TRAIT_PASSIVES[offset]
 		var trait_entry: Dictionary = known_list[6 + offset] if known_list.size() > 6 + offset else {}
@@ -499,7 +501,7 @@ func _test_service() -> void:
 			and StringName(trait_entry.get("origin_kind", &"")) == &"achievement" \
 			and StringName(trait_entry.get("origin_achievement", &"")) == StringName(Contract.TRAIT_ACHIEVEMENTS[trait_id]) \
 			and int(trait_entry.get("cost", -1)) == 0 and not bool(trait_entry.get("owned", true))
-	check(traits_ok, "known passives 7-15: the six earlier traits, then Vampirism, Second Wind, Soul Collector (achievement origins, no price, not owned)")
+	check(traits_ok, "known passives 7-18: the nine earlier traits, then Gambler, Purified Blood, Overdrive (achievement origins, no price, not owned)")
 	check(gp.get_run_passives(REAPER).is_empty() and gp.get_run_passives(GUN).is_empty()
 		and gp.get_run_passives(SCATTER).is_empty(), "no known passive is auto-equipped for any character")
 	var refused: Dictionary = gp.equip_passive(GUN, 0, WARDEN)

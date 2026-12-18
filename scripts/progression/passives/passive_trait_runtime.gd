@@ -82,6 +82,13 @@ const HUD_ELITE := &"elite"
 const HUD_KILL_HEAL := &"kill_heal"
 const HUD_RESCUE := &"lethal_rescue"
 const HUD_RUN_XP := &"run_xp"
+# hud_entries() kinds of the fortune traits: relative Luck points (Gambler),
+# the infected countdown's slow-down (Purified Blood, "bonus" = 0.30 for a
+# 0.70 rate) and the Ultimate charge gain (Overdrive). Their values live in
+# SkillTreeBuild / RunState / UltimateCharge (bound once); never counted here.
+const HUD_LUCK := &"luck"
+const HUD_INFECTION_SLOW := &"infection_slow"
+const HUD_ULTIMATE_CHARGE := &"ultimate_charge"
 
 var _set: TraitSet = null
 var _timing := PackedFloat64Array([0.0])
@@ -247,9 +254,11 @@ func hud_entries(hp: float, max_hp: float, rescues_left: int = -1) -> Array[Dict
 	# Plain feedback data per equipped trait, loadout order:
 	#   {"id", "name" (English source), "kind": &"" (unconditional) /
 	#    low_health / momentum / missing_health / elite (an unconditional
-	#    elite-and-boss bonus) / kill_heal / lethal_rescue / run_xp,
-	#    "active": bool, "bonus": current contribution (elite, run_xp: its
-	#    value)}; kill_heal adds "count" and "kills"; lethal_rescue is active
+	#    elite-and-boss bonus) / kill_heal / lethal_rescue / run_xp / luck /
+	#    infection_slow / ultimate_charge, "active": bool, "bonus": current
+	#    contribution (elite, run_xp, luck, ultimate_charge: its value;
+	#    infection_slow: the slow-down share, 0.30 for a 0.70 rate)};
+	#    kill_heal adds "count" and "kills"; lethal_rescue is active
 	#    while `rescues_left` (the bound RunState's charges) is above 0.
 	var result: Array[Dictionary] = []
 	for passive_id in _set.ids():
@@ -271,12 +280,24 @@ func hud_entries(hp: float, max_hp: float, rescues_left: int = -1) -> Array[Dict
 			var mods := _set.modifiers(passive_id)
 			var elite := float(mods.get(TraitSet.CHANNEL_ELITE_WEAPON_DAMAGE, 0.0))
 			var xp := float(mods.get(TraitSet.CHANNEL_RUN_XP, 0.0))
+			var luck := float(mods.get(TraitSet.CHANNEL_LUCK, 0.0))
+			var infection := float(mods.get(TraitSet.CHANNEL_INFECTION_RATE, 0.0))
+			var ultimate := float(mods.get(TraitSet.CHANNEL_ULTIMATE_CHARGE, 0.0))
 			if elite != 0.0:
 				kind = HUD_ELITE
 				bonus = elite
 			elif xp != 0.0:
 				kind = HUD_RUN_XP
 				bonus = xp
+			elif luck > 0.0:
+				kind = HUD_LUCK
+				bonus = luck
+			elif infection < 0.0:
+				kind = HUD_INFECTION_SLOW
+				bonus = -infection
+			elif ultimate > 0.0:
+				kind = HUD_ULTIMATE_CHARGE
+				bonus = ultimate
 		var active := kind == &"" or bonus != 0.0
 		if kind == HUD_RESCUE:
 			active = rescues_left > 0

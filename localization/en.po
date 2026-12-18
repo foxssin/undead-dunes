@@ -5127,3 +5127,39 @@ msgstr "{name}: +{percent}% XP"
 
 msgid "Second Wind! You survived with {percent}% health."
 msgstr "Second Wind! You survived with {percent}% health."
+
+msgid "Gambler"
+msgstr "Gambler"
+
+msgid "A risky trait: Coins and Medkits drop more often for the whole run, but your maximum health is lower. Rewards, values and guaranteed drops are unchanged. Works for every character once equipped."
+msgstr "A risky trait: Coins and Medkits drop more often for the whole run, but your maximum health is lower. Rewards, values and guaranteed drops are unchanged. Works for every character once equipped."
+
+msgid "Purified Blood"
+msgstr "Purified Blood"
+
+msgid "Your blood resists the infection: an infection counts down more slowly. Extra infecting hits, immunity and Cures work as before. Works for every character once equipped."
+msgstr "Your blood resists the infection: an infection counts down more slowly. Extra infecting hits, immunity and Cures work as before. Works for every character once equipped."
+
+msgid "Overdrive"
+msgstr "Overdrive"
+
+msgid "Your Ultimate charges faster from active combat and from the direct kills of your normal weapon. A full charge and the limit on charge from kills stay the same. Works for every character once equipped."
+msgstr "Your Ultimate charges faster from active combat and from the direct kills of your normal weapon. A full charge and the limit on charge from kills stay the same. Works for every character once equipped."
+
+msgid "{value}% Luck (relative Coin and Medkit drop chance, added like Fortune; rewards and guaranteed drops unchanged)"
+msgstr "{value}% Luck (relative Coin and Medkit drop chance, added like Fortune; rewards and guaranteed drops unchanged)"
+
+msgid "{value}% infection countdown speed (extra infecting hits, immunity, Cures and other timers unchanged)"
+msgstr "{value}% infection countdown speed (extra infecting hits, immunity, Cures and other timers unchanged)"
+
+msgid "{value}% Ultimate charge from active combat time and direct weapon kills ({kill} s instead of {base} s per kill); a full charge is still {charge} s, at most {cap} s of it from kills"
+msgstr "{value}% Ultimate charge from active combat time and direct weapon kills ({kill} s instead of {base} s per kill); a full charge is still {charge} s, at most {cap} s of it from kills"
+
+msgid "{name}: +{percent}% Luck"
+msgstr "{name}: +{percent}% Luck"
+
+msgid "{name}: infection {percent}% slower"
+msgstr "{name}: infection {percent}% slower"
+
+msgid "{name}: +{percent}% Ultimate charge"
+msgstr "{name}: +{percent}% Ultimate charge"

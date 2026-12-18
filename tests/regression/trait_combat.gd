@@ -474,14 +474,16 @@ func _test_catalog() -> void:
 	var traits: Array[StringName] = [BERSERKER, IRON_SKIN, PREDATOR]
 	# CHANGED CONTRACT (recovery traits): three more entries follow the combat
 	# traits, which stay entries 10-12 (traits 4-6) in this exact order.
+	# CHANGED CONTRACT (fortune traits): three more after the recovery traits
+	# (18 entries, 12 traits); the combat traits keep entries 10-12.
 	check(traits == Contract.COMBAT_TRAITS and PassiveCatalog.ids().slice(9, 12) == traits
 		and Contract.has_prefix(PassiveCatalog.ids(), Contract.PASSIVES_BEFORE_COMBAT_TRAITS)
 		and Contract.has_prefix(PassiveCatalog.ids(), Contract.PASSIVES_BEFORE_RECOVERY_TRAITS)
 		and Contract.PASSIVES_BEFORE_RECOVERY_TRAITS.slice(9) == traits
-		and PassiveCatalog.ids() == Contract.CATALOG_PASSIVES and PassiveCatalog.ids().size() == 15
+		and PassiveCatalog.ids() == Contract.CATALOG_PASSIVES and PassiveCatalog.ids().size() == 18
 		and PassiveCatalog.trait_ids() == Contract.TRAIT_PASSIVES and PassiveCatalog.trait_ids().slice(3, 6) == traits
 		and PassiveCatalog.automatic_ids() == Contract.AUTOMATIC_PASSIVES,
-		"Berserker, Iron Skin, Predator after the nine earlier entries (entries 10-12 of 15, traits 4-6 of 9)")
+		"Berserker, Iron Skin, Predator after the nine earlier entries (entries 10-12 of 18, traits 4-6 of 12)")
 	var cards: Array[StringName] = []
 	for definition: Variant in UpgradeCatalog.passive_cards():
 		cards.append(StringName((definition as Object).get("passive_id")))
@@ -572,7 +574,7 @@ func _test_catalog() -> void:
 		and Contract.DEFENSIVE_BEFORE_RECOVERY_TRAITS == [&"scrap_guardians", IRON_SKIN]
 		and Contract.has_prefix(PassiveCatalog.in_category(&"utility"), [MOMENTUM])
 		and Contract.FILTER_COUNTS_BEFORE_RECOVERY_TRAITS == {&"": 12, &"offensive": 9, &"defensive": 2, &"utility": 1}
-		and PassiveCatalog.in_category(&"").size() == 15,
+		and PassiveCatalog.in_category(&"").size() == 18,
 		"filters: Offensive 9 (Berserker, Predator appended), Defensive starts Scrap, Iron Skin; Utility starts Momentum")
 	check((Effect.call("source_messages") as PackedStringArray).has(String(NEW_MESSAGES[3]))
 		and (Effect.call("source_messages") as PackedStringArray).has(String(NEW_MESSAGES[4]))
@@ -638,13 +640,17 @@ func _test_rules() -> void:
 	var iron_points: Dictionary = iron_snapshot.get("points", {})
 	# CHANGED CONTRACT (recovery traits): the appended run-level XP channel is
 	# a sixth factor, exactly 1.0 for Iron Skin.
-	check(iron_snapshot.get("traits") == [IRON_SKIN] and iron_factors.size() == 6 and not iron_factors.has(ARMOUR)
+	# CHANGED CONTRACT (fortune traits): infection_rate and ultimate_charge
+	# are appended as relative factors (exactly 1.0 for Iron Skin: eight
+	# factors) and luck as a second POINT channel (exactly 0.0 here).
+	check(iron_snapshot.get("traits") == [IRON_SKIN] and iron_factors.size() == 8 and not iron_factors.has(ARMOUR)
 		and near(float(iron_factors.get(WALK, 0.0)), IRON_WALK_FACTOR) and float(iron_factors.get(HP, 0.0)) == 1.0
 		and float(iron_factors.get(DAMAGE, 0.0)) == 1.0 and float(iron_factors.get(RATE, 0.0)) == 1.0
 		and float(iron_factors.get(ELITE, 0.0)) == 1.0 and float(iron_factors.get(&"run_xp", 0.0)) == 1.0
-		and iron_points.size() == 1
-		and near(float(iron_points.get(ARMOUR, 0.0)), 0.15) and TraitSet.POINT_CHANNELS == [ARMOUR],
-		"Iron Skin snapshot: x0.92 walking among six factors (run XP 1.0), +0.15 armour under points")
+		and float(iron_factors.get(&"infection_rate", 0.0)) == 1.0 and float(iron_factors.get(&"ultimate_charge", 0.0)) == 1.0
+		and not iron_factors.has(&"luck") and iron_points.size() == 2 and float(iron_points.get(&"luck", -1.0)) == 0.0
+		and near(float(iron_points.get(ARMOUR, 0.0)), 0.15) and TraitSet.POINT_CHANNELS == [ARMOUR, &"luck"],
+		"Iron Skin snapshot: x0.92 walking among eight factors (the rest 1.0), +0.15 armour and 0 Luck under points")
 	var cap_cases := [[0.0, 0.15], [0.30, 0.45], [0.35, 0.50], [0.40, 0.50], [0.50, 0.50]]
 	var cap_ok := true
 	for case: Array in cap_cases:
@@ -728,7 +734,9 @@ func _test_rules() -> void:
 		{"kind": &"missing_health", "channel": RATE, "value": 0.03, "step": 1.0},
 		{"kind": &"missing_health", "channel": RATE, "value": 0.0, "step": 0.1},
 		{"kind": &"missing_health", "channel": ARMOUR, "value": 0.03, "step": 0.1},
-		{"kind": &"missing_health", "channel": &"luck", "value": 0.03, "step": 0.1}]
+		# CHANGED CONTRACT (fortune traits): the unknown channel is `mana`
+		# (`luck` ships now as a point channel).
+		{"kind": &"missing_health", "channel": &"mana", "value": 0.03, "step": 0.1}]
 	var dropped := true
 	var reported := true
 	for condition: Variant in bad_conditions:

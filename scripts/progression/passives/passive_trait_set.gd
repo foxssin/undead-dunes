@@ -27,10 +27,31 @@ extends RefCounted
 #                        mutation effects. Only a POSITIVE sum is used
 #                        (run_xp_bonus(), at most MAX_FACTOR - 1);
 #                        validate() reports a negative one.
+#   infection_rate       the speed of the INFECTED COUNTDOWN only (Purified
+#                        Blood -0.30 = x0.70): bound once into RunState
+#                        (bind_infection_countdown_rate) and applied in
+#                        RunState.advance to the countdown seconds of a step
+#                        AFTER the blessing split; never immunity, extra-hit
+#                        penalties, Cures, the run clock or any other timer.
+#                        Only a NEGATIVE sum is used
+#                        (infection_countdown_rate(), at least MIN_FACTOR);
+#                        validate() reports a positive one.
+#   ultimate_charge      the Ultimate charge GAIN (Overdrive +0.25 = x1.25):
+#                        bound once into UltimateCharge (bind_gain) and
+#                        applied to each eligible active-time step and each
+#                        counted direct kill (0.25 s -> 0.3125 s); the 90 s
+#                        charge, the 30 s kill cap and every busy /
+#                        eligibility rule are unchanged. Only a POSITIVE sum
+#                        is used (ultimate_charge_factor(), at most
+#                        MAX_FACTOR); validate() reports a negative one.
 # POINT CHANNELS (POINT_CHANNELS; ADDITIVE fractions, 0.15 = +15 percentage
 #   points): armour is ADDED to the run's frozen armour fraction before its
-#   existing cap (SkillTreeBuild.run_armour(), RunState.MAX_ARMOUR 0.50). A
-#   point channel is never a factor: factor() is 1.0, apply() adds the sum.
+#   existing cap (SkillTreeBuild.run_armour(), RunState.MAX_ARMOUR 0.50).
+#   luck is ADDED to the run's RELATIVE Luck bonus exactly like the Fortune
+#   nodes (Gambler +0.50: base 0.10 + Fortune 0.30 + 0.50 = 0.90) before the
+#   existing MAX_LUCK clamp (SkillTreeBuild.run_luck(); only a positive sum,
+#   luck_points()). A point channel is never a factor: factor() is 1.0,
+#   apply() adds the sum.
 # COMPOSITION: within one channel the values of every trait are ADDED (two
 #   +10 % traits = +20 %, never 1.1 x 1.1), in loadout order. The channel
 #   factor is 1 + sum, clamped into [MIN_FACTOR, MAX_FACTOR], and multiplies
@@ -93,7 +114,10 @@ extends RefCounted
 # walking step, attack_rate at each attack's cooldown, weapon_damage and
 # elite_weapon_damage frozen into each direct attack's payload, the kill_heal
 # counter); RunState.bind_recovery_traits (run_xp_bonus(), rescue_health(),
-# rescue_charges(); once at run start, by the Arena).
+# rescue_charges(); once at run start, by the Arena); SkillTreeBuild.run_luck()
+# (luck_points()), RunState.bind_infection_countdown_rate
+# (infection_countdown_rate()) and UltimateController.bind_charge_gain
+# (ultimate_charge_factor()), each once at run start by the Arena.
 # ---------------------------------------------------------------------------
 
 const Catalog := preload("res://scripts/progression/passives/passive_catalog.gd")
@@ -105,11 +129,16 @@ const CHANNEL_ARMOUR := &"armour"
 const CHANNEL_ATTACK_RATE := &"attack_rate"
 const CHANNEL_ELITE_WEAPON_DAMAGE := &"elite_weapon_damage"
 const CHANNEL_RUN_XP := &"run_xp"
+const CHANNEL_LUCK := &"luck"
+const CHANNEL_INFECTION_RATE := &"infection_rate"
+const CHANNEL_ULTIMATE_CHARGE := &"ultimate_charge"
 # Stable data values and storage order of the channel sums: append only.
 const CHANNELS: Array[StringName] = [CHANNEL_MAX_HP, CHANNEL_WALK_SPEED, CHANNEL_WEAPON_DAMAGE, CHANNEL_ARMOUR,
-	CHANNEL_ATTACK_RATE, CHANNEL_ELITE_WEAPON_DAMAGE, CHANNEL_RUN_XP]
-# Additive percentage-point channels (see POINT CHANNELS).
-const POINT_CHANNELS: Array[StringName] = [CHANNEL_ARMOUR]
+	CHANNEL_ATTACK_RATE, CHANNEL_ELITE_WEAPON_DAMAGE, CHANNEL_RUN_XP, CHANNEL_LUCK, CHANNEL_INFECTION_RATE,
+	CHANNEL_ULTIMATE_CHARGE]
+# Additive channels (see POINT CHANNELS): armour percentage points and
+# relative Luck points.
+const POINT_CHANNELS: Array[StringName] = [CHANNEL_ARMOUR, CHANNEL_LUCK]
 const MIN_MODIFIER := -0.5
 const MAX_MODIFIER := 1.0
 const MIN_FACTOR := 0.25
@@ -470,6 +499,28 @@ func run_xp_bonus() -> float:
 	# MAX_FACTOR - 1), taken directly so 0.20 stays exactly 0.20; 0.0 without
 	# one and for a negative sum (the channel never lowers XP).
 	return clampf(sum(CHANNEL_RUN_XP), 0.0, MAX_FACTOR - 1.0)
+
+
+# -- luck, infection countdown and Ultimate charge (see NUMERIC CHANNELS) -----
+
+func luck_points() -> float:
+	# The relative Luck points SkillTreeBuild.run_luck() adds (Gambler 0.50);
+	# 0.0 without one and for a negative sum (the channel never lowers Luck).
+	return maxf(0.0, sum(CHANNEL_LUCK))
+
+
+func infection_countdown_rate() -> float:
+	# The infected countdown's speed the RunState binds (Purified Blood 0.70):
+	# factor() of the channel, never above 1.0 (it never speeds the countdown
+	# up) and never below MIN_FACTOR; exactly 1.0 without one.
+	return minf(1.0, factor(CHANNEL_INFECTION_RATE))
+
+
+func ultimate_charge_factor() -> float:
+	# The Ultimate charge gain the UltimateCharge binds (Overdrive 1.25):
+	# factor() of the channel, never below 1.0 (it never slows the charge) and
+	# never above MAX_FACTOR; exactly 1.0 without one.
+	return maxf(1.0, factor(CHANNEL_ULTIMATE_CHARGE))
 
 
 func effects() -> Array[Dictionary]:

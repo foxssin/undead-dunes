@@ -27,6 +27,9 @@ const PREDATOR := &"predator"
 const VAMPIRISM := &"vampirism"
 const SECOND_WIND := &"second_wind"
 const SOUL_COLLECTOR := &"soul_collector"
+const GAMBLER := &"gambler"
+const PURIFIED_BLOOD := &"purified_blood"
+const OVERDRIVE := &"overdrive"
 # TWO INDEPENDENT EXPECTATIONS (never derive one from the other):
 #   CATALOG_*    every shipped catalog entry in catalog (= display) order,
 #                automatic passives and cardless traits alike; it grows when
@@ -45,19 +48,30 @@ const SOUL_COLLECTOR := &"soul_collector"
 # CHANGED CONTRACT (recovery traits): Vampirism, Second Wind and Soul
 # Collector are appended to the CATALOG only (15 entries, 9 traits); the six
 # automatic passives and their cards are still unchanged.
+# CHANGED CONTRACT (fortune traits): Gambler, Purified Blood and Overdrive
+# are appended to the CATALOG only (18 entries, 12 traits); the six automatic
+# passives and their cards are still unchanged.
 const CATALOG_PASSIVES: Array[StringName] = [WARDEN, SENTINEL, SCRAP, TOTEM, PHANTOM, CARRION, GLASS, LAST_STAND,
-	MOMENTUM, BERSERKER, IRON_SKIN, PREDATOR, VAMPIRISM, SECOND_WIND, SOUL_COLLECTOR]
-const CATALOG_COUNT := 15
+	MOMENTUM, BERSERKER, IRON_SKIN, PREDATOR, VAMPIRISM, SECOND_WIND, SOUL_COLLECTOR, GAMBLER, PURIFIED_BLOOD,
+	OVERDRIVE]
+const CATALOG_COUNT := 18
 const AUTOMATIC_PASSIVES: Array[StringName] = [WARDEN, SENTINEL, SCRAP, TOTEM, PHANTOM, CARRION]
 const AUTOMATIC_COUNT := 6
 const TRAIT_PASSIVES: Array[StringName] = [GLASS, LAST_STAND, MOMENTUM, BERSERKER, IRON_SKIN, PREDATOR, VAMPIRISM,
-	SECOND_WIND, SOUL_COLLECTOR]
-const TRAIT_COUNT := 9
-# The risk group (the first three traits), the combat group and the recovery
-# group (each appended after the previous one).
+	SECOND_WIND, SOUL_COLLECTOR, GAMBLER, PURIFIED_BLOOD, OVERDRIVE]
+const TRAIT_COUNT := 12
+# The risk group (the first three traits), the combat group, the recovery
+# group and the fortune group (each appended after the previous one).
 const RISK_TRAITS: Array[StringName] = [GLASS, LAST_STAND, MOMENTUM]
 const COMBAT_TRAITS: Array[StringName] = [BERSERKER, IRON_SKIN, PREDATOR]
 const RECOVERY_TRAITS: Array[StringName] = [VAMPIRISM, SECOND_WIND, SOUL_COLLECTOR]
+const FORTUNE_TRAITS: Array[StringName] = [GAMBLER, PURIFIED_BLOOD, OVERDRIVE]
+# The catalog before the fortune traits (still an exact prefix: fifteen
+# entries) and the nine traits before them.
+const PASSIVES_BEFORE_FORTUNE_TRAITS: Array[StringName] = [WARDEN, SENTINEL, SCRAP, TOTEM, PHANTOM, CARRION, GLASS,
+	LAST_STAND, MOMENTUM, BERSERKER, IRON_SKIN, PREDATOR, VAMPIRISM, SECOND_WIND, SOUL_COLLECTOR]
+const TRAITS_BEFORE_FORTUNE_TRAITS: Array[StringName] = [GLASS, LAST_STAND, MOMENTUM, BERSERKER, IRON_SKIN, PREDATOR,
+	VAMPIRISM, SECOND_WIND, SOUL_COLLECTOR]
 # The catalog before the combat traits (still an exact prefix: nine entries).
 const PASSIVES_BEFORE_COMBAT_TRAITS: Array[StringName] = [WARDEN, SENTINEL, SCRAP, TOTEM, PHANTOM, CARRION, GLASS,
 	LAST_STAND, MOMENTUM]
@@ -82,29 +96,38 @@ const PASSIVES_BEFORE_TRAITS: Array[StringName] = [WARDEN, SENTINEL, SCRAP, TOTE
 # CHANGED CONTRACT (recovery traits): All 15, Offensive 9 (unchanged),
 # Defensive 4 (Vampirism and Second Wind appended), Utility 2 (Soul Collector
 # appended after Momentum).
+# CHANGED CONTRACT (fortune traits): All 18, Offensive 9 (unchanged),
+# Defensive 5 (Purified Blood appended), Utility 4 (Gambler and Overdrive
+# appended after Soul Collector).
 const OFFENSIVE: Array[StringName] = [WARDEN, SENTINEL, TOTEM, PHANTOM, CARRION, GLASS, LAST_STAND, BERSERKER,
 	PREDATOR]
 const OFFENSIVE_BEFORE_CARRION: Array[StringName] = [WARDEN, SENTINEL, TOTEM, PHANTOM]
 const OFFENSIVE_BEFORE_TRAITS: Array[StringName] = [WARDEN, SENTINEL, TOTEM, PHANTOM, CARRION]
 const OFFENSIVE_BEFORE_COMBAT_TRAITS: Array[StringName] = [WARDEN, SENTINEL, TOTEM, PHANTOM, CARRION, GLASS, LAST_STAND]
-const DEFENSIVE: Array[StringName] = [SCRAP, IRON_SKIN, VAMPIRISM, SECOND_WIND]
+const DEFENSIVE: Array[StringName] = [SCRAP, IRON_SKIN, VAMPIRISM, SECOND_WIND, PURIFIED_BLOOD]
 const DEFENSIVE_BEFORE_COMBAT_TRAITS: Array[StringName] = [SCRAP]
 const DEFENSIVE_BEFORE_RECOVERY_TRAITS: Array[StringName] = [SCRAP, IRON_SKIN]
-const UTILITY: Array[StringName] = [MOMENTUM, SOUL_COLLECTOR]
+const DEFENSIVE_BEFORE_FORTUNE_TRAITS: Array[StringName] = [SCRAP, IRON_SKIN, VAMPIRISM, SECOND_WIND]
+const UTILITY: Array[StringName] = [MOMENTUM, SOUL_COLLECTOR, GAMBLER, OVERDRIVE]
 const UTILITY_BEFORE_RECOVERY_TRAITS: Array[StringName] = [MOMENTUM]
-const FILTER_COUNTS := {&"": 15, &"offensive": 9, &"defensive": 4, &"utility": 2}
+const UTILITY_BEFORE_FORTUNE_TRAITS: Array[StringName] = [MOMENTUM, SOUL_COLLECTOR]
+const FILTER_COUNTS := {&"": 18, &"offensive": 9, &"defensive": 5, &"utility": 4}
 # The filter counts before the recovery traits (an earlier contract kept for
 # the suites that assert the step: only Defensive and Utility grew).
 const FILTER_COUNTS_BEFORE_RECOVERY_TRAITS := {&"": 12, &"offensive": 9, &"defensive": 2, &"utility": 1}
+# The filter counts before the fortune traits (the recovery step's result;
+# again only Defensive and Utility grew).
+const FILTER_COUNTS_BEFORE_FORTUNE_TRAITS := {&"": 15, &"offensive": 9, &"defensive": 4, &"utility": 2}
 # Passives sold by a character tree node and by a shared node; passives
 # granted by an earned achievement. Origins are independent of the KIND: an
 # achievement grant is listed here whether it is automatic or a trait.
 const CHARACTER_ORIGIN_PASSIVES: Array[StringName] = [WARDEN, SENTINEL, SCRAP, PHANTOM]
 const SHARED_ORIGIN_PASSIVES: Array[StringName] = [TOTEM]
 const ACHIEVEMENT_ORIGIN_PASSIVES: Array[StringName] = [CARRION, GLASS, LAST_STAND, MOMENTUM, BERSERKER, IRON_SKIN,
-	PREDATOR, VAMPIRISM, SECOND_WIND, SOUL_COLLECTOR]
+	PREDATOR, VAMPIRISM, SECOND_WIND, SOUL_COLLECTOR, GAMBLER, PURIFIED_BLOOD, OVERDRIVE]
 # The AUTOMATIC achievement grants only (each with its own card): the
-# recovery traits are achievement grants too, but never automatic entries.
+# recovery and fortune traits are achievement grants too, but never
+# automatic entries.
 const ACHIEVEMENT_AUTOMATIC_PASSIVES: Array[StringName] = [CARRION]
 # Carrion Swarm's origin: the existing achievement "Grounded".
 const CARRION_ACHIEVEMENT := &"carrion_vultures_defeated_25"
@@ -112,16 +135,19 @@ const CARRION_ACHIEVEMENT := &"carrion_vultures_defeated_25"
 const TRAIT_ACHIEVEMENTS := {GLASS: &"survival_victory", LAST_STAND: &"endless_ten_minutes",
 	MOMENTUM: &"first_run_completed", BERSERKER: &"enemies_defeated_1000", IRON_SKIN: &"cistern_trial_cleared",
 	PREDATOR: &"abomination_slain", VAMPIRISM: &"thirsting_saint_defeated", SECOND_WIND: &"survival15_victory",
-	SOUL_COLLECTOR: &"forgotten_shelter_found"}
+	SOUL_COLLECTOR: &"forgotten_shelter_found", GAMBLER: &"runs_completed_10",
+	PURIFIED_BLOOD: &"forgotten_shelter_both_identities", OVERDRIVE: &"survival_two_characters"}
 const TRAIT_ACHIEVEMENT_NAMES := {GLASS: "Dune Survivor", LAST_STAND: "Long Night", MOMENTUM: "First Steps",
 	BERSERKER: "Sand Sweeper", IRON_SKIN: "Into the Depths", PREDATOR: "Abomination Slayer",
-	VAMPIRISM: "Mirror Breaker", SECOND_WIND: "Grave Survivor", SOUL_COLLECTOR: "Someone Was Here"}
+	VAMPIRISM: "Mirror Breaker", SECOND_WIND: "Grave Survivor", SOUL_COLLECTOR: "Someone Was Here",
+	GAMBLER: "Restless Dead", PURIFIED_BLOOD: "Two Ways Home", OVERDRIVE: "Seasoned Survivors"}
 const TRAIT_CATEGORIES := {GLASS: &"offensive", LAST_STAND: &"offensive", MOMENTUM: &"utility",
 	BERSERKER: &"offensive", IRON_SKIN: &"defensive", PREDATOR: &"offensive", VAMPIRISM: &"defensive",
-	SECOND_WIND: &"defensive", SOUL_COLLECTOR: &"utility"}
+	SECOND_WIND: &"defensive", SOUL_COLLECTOR: &"utility", GAMBLER: &"utility", PURIFIED_BLOOD: &"defensive",
+	OVERDRIVE: &"utility"}
 const TRAIT_NAMES := {GLASS: "Glass Cannon", LAST_STAND: "Last Stand", MOMENTUM: "Momentum", BERSERKER: "Berserker",
 	IRON_SKIN: "Iron Skin", PREDATOR: "Predator", VAMPIRISM: "Vampirism", SECOND_WIND: "Second Wind",
-	SOUL_COLLECTOR: "Soul Collector"}
+	SOUL_COLLECTOR: "Soul Collector", GAMBLER: "Gambler", PURIFIED_BLOOD: "Purified Blood", OVERDRIVE: "Overdrive"}
 # Exact trait values (independent literals, never read from the catalog).
 const GLASS_DAMAGE := 0.30
 const GLASS_MAX_HP := -0.25
@@ -149,6 +175,20 @@ const SECOND_WIND_HEALTH := 0.30
 const SECOND_WIND_CHARGES := 1
 # Soul Collector: +20 % run-level XP only.
 const SOUL_COLLECTOR_XP := 0.20
+# Gambler: +0.50 relative Luck (added like Fortune), -15 % maximum health.
+const GAMBLER_LUCK := 0.50
+const GAMBLER_MAX_HP := -0.15
+# Purified Blood: the infected countdown runs at 0.70 speed.
+const PURIFIED_BLOOD_RATE := 0.70
+# Overdrive: x1.25 Ultimate charge gain; 0.3125 s per counted direct kill.
+# The 90 s charge and the 30 s kill share are unchanged.
+const OVERDRIVE_GAIN := 1.25
+const OVERDRIVE_KILL_SECONDS := 0.3125
+const ULTIMATE_CHARGE_SECONDS := 90.0
+const ULTIMATE_KILL_SECONDS := 0.25
+const ULTIMATE_KILL_CAP_SECONDS := 30.0
+# The Luck clamp (SkillTreeBuild / RunState / LuckRoll MAX_LUCK).
+const LUCK_CAP := 4.0
 const TOTEM_NODE := &"shared.thunder_totem"
 const TOTEM_COST := 8
 

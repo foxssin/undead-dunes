@@ -261,20 +261,27 @@ func _test_kinds() -> void:
 	# the first three keep their order (exact prefix).
 	# CHANGED CONTRACT (recovery traits): three more appended after the six
 	# (exact prefix); still six automatic passives.
+	# CHANGED CONTRACT (fortune traits): three more appended after the nine
+	# (exact prefix); still six automatic passives.
 	check(PassiveCatalog.automatic_ids() == Contract.AUTOMATIC_PASSIVES and PassiveCatalog.trait_ids() == Contract.TRAIT_PASSIVES
 		and PassiveCatalog.trait_ids() == [&"glass_cannon", &"last_stand", &"momentum", &"berserker", &"iron_skin", &"predator",
-			&"vampirism", &"second_wind", &"soul_collector"]
+			&"vampirism", &"second_wind", &"soul_collector", &"gambler", &"purified_blood", &"overdrive"]
+		and Contract.has_prefix(PassiveCatalog.trait_ids(), [&"glass_cannon", &"last_stand", &"momentum", &"berserker",
+			&"iron_skin", &"predator", &"vampirism", &"second_wind", &"soul_collector"])
 		and Contract.has_prefix(PassiveCatalog.trait_ids(), [&"glass_cannon", &"last_stand", &"momentum", &"berserker",
 			&"iron_skin", &"predator"])
 		and Contract.has_prefix(PassiveCatalog.trait_ids(), [&"glass_cannon", &"last_stand", &"momentum"])
 		and PassiveCatalog.automatic_ids().size() == 6,
-		"live: the six automatic passives, then nine shipped traits (risk, combat, recovery groups in order)")
+		"live: the six automatic passives, then twelve shipped traits (risk, combat, recovery, fortune groups in order)")
 	# CHANGED CONTRACT (recovery traits): Soul Collector appended to Utility
 	# after Momentum (Momentum stays first).
+	# CHANGED CONTRACT (fortune traits): Gambler and Overdrive appended after
+	# Soul Collector (exact prefix).
 	check(PassiveCatalog.ids() == Contract.CATALOG_PASSIVES and PassiveCatalog.in_category(&"utility") == Contract.UTILITY
-		and PassiveCatalog.in_category(&"utility") == [&"momentum", &"soul_collector"]
+		and PassiveCatalog.in_category(&"utility") == [&"momentum", &"soul_collector", &"gambler", &"overdrive"]
+		and Contract.has_prefix(PassiveCatalog.in_category(&"utility"), [&"momentum", &"soul_collector"])
 		and Contract.has_prefix(PassiveCatalog.in_category(&"utility"), [&"momentum"]),
-		"live: catalog order; Utility holds exactly Momentum, then Soul Collector")
+		"live: catalog order; Utility holds exactly Momentum, Soul Collector, Gambler, Overdrive")
 	var live_cardless := true
 	for passive_id: StringName in Contract.TRAIT_PASSIVES:
 		live_cardless = live_cardless and PassiveCatalog.upgrade_id(passive_id) == &"" \
@@ -308,7 +315,9 @@ func _test_kinds() -> void:
 	automatic_mods["modifiers"] = {HP: 0.1}
 	check(_single_problem([automatic_mods], "automatic passive has no trait modifiers"), "an automatic entry with modifiers is reported")
 	var origin := PassiveCatalog.achievement_origin(GROUNDED)
-	check(_single_problem([_trait_entry(VIGOR, "V", &"utility", origin, {&"luck": 0.1})], "unknown modifier channel"),
+	# CHANGED CONTRACT (fortune traits): `luck` is a shipped channel now, so the
+	# unknown-channel example uses a channel that still does not exist.
+	check(_single_problem([_trait_entry(VIGOR, "V", &"utility", origin, {&"mana": 0.1})], "unknown modifier channel"),
 		"an unknown channel is reported")
 	check(_single_problem([_trait_entry(VIGOR, "V", &"utility", origin, {HP: NAN})], "not a finite number"),
 		"a non-finite value is reported")
@@ -405,7 +414,10 @@ func _test_composition() -> void:
 	var again := mixed.apply(HP, 200.0)
 	check(first == again and near(mixed.factor(HP), MIXED_HP_FACTOR), "asking again never compounds (no counters)")
 	check(not near(mixed.apply(HP, mixed.apply(HP, 200.0)), 260.0), "control: applying the result again WOULD change it")
-	check(near(mixed.factor(&"luck"), 1.0) and mixed.factor(&"luck") == 1.0 and mixed.sum(&"luck") == 0.0, "an unknown channel is neutral")
+	# CHANGED CONTRACT (fortune traits): the unknown-channel example is `mana`
+	# (`luck` ships now).
+	check(near(mixed.factor(&"mana"), 1.0) and mixed.factor(&"mana") == 1.0 and mixed.sum(&"mana") == 0.0
+		and mixed.apply(&"mana", 7.25) == 7.25, "an unknown channel is neutral")
 	# Mixed with automatic entries: they never contribute.
 	var with_auto := PassiveTraits.build_set(table, [WARDEN, VIGOR, CARRION])
 	check(with_auto.ids() == [VIGOR] and near(with_auto.factor(HP), 1.10) and near(with_auto.factor(WALK), 1.05)
@@ -428,7 +440,8 @@ func _test_composition() -> void:
 	# Sanitizing and clamps.
 	check(TraitSet.sanitize_modifiers({HP: 5.0, WALK: -3.0, DAMAGE: 0.2}) == {HP: 1.0, WALK: -0.5, DAMAGE: 0.2},
 		"values clamp into [-0.5, 1.0]")
-	check(TraitSet.sanitize_modifiers({HP: NAN, WALK: INF, DAMAGE: "0.2", &"luck": 0.3}).is_empty()
+	# CHANGED CONTRACT (fortune traits): the unknown channel is `mana` (`luck` ships).
+	check(TraitSet.sanitize_modifiers({HP: NAN, WALK: INF, DAMAGE: "0.2", &"mana": 0.3}).is_empty()
 		and TraitSet.sanitize_modifiers({HP: true}).is_empty() and TraitSet.sanitize_modifiers([0.1]).is_empty(),
 		"non-finite, non-number, unknown-channel and non-dictionary data are dropped")
 	check(TraitSet.sanitize_modifiers({"walk_speed": 0.2}) == {WALK: 0.2}, "a String channel key is accepted")
@@ -469,14 +482,21 @@ func _test_composition() -> void:
 	# CHANGED CONTRACT (recovery traits): the run-level XP channel is appended
 	# seventh; the six earlier channels are an exact prefix and it is a
 	# relative factor (1.0 in the neutral snapshot), never points.
-	check(TraitSet.CHANNELS == [HP, WALK, DAMAGE, ARMOUR, RATE, ELITE, &"run_xp"]
+	# CHANGED CONTRACT (fortune traits): luck (an additive POINT channel like
+	# armour), infection_rate and ultimate_charge (relative factors) are
+	# appended eighth to tenth; the seven earlier channels are an exact prefix.
+	check(TraitSet.CHANNELS == [HP, WALK, DAMAGE, ARMOUR, RATE, ELITE, &"run_xp", &"luck", &"infection_rate", &"ultimate_charge"]
+		and Contract.has_prefix(TraitSet.CHANNELS, [HP, WALK, DAMAGE, ARMOUR, RATE, ELITE, &"run_xp"])
 		and Contract.has_prefix(TraitSet.CHANNELS, [HP, WALK, DAMAGE, ARMOUR, RATE, ELITE])
 		and Contract.has_prefix(TraitSet.CHANNELS, [HP, WALK, DAMAGE])
-		and TraitSet.POINT_CHANNELS == [ARMOUR], "seven numeric channels in a stable order (the first six unchanged); armour is points")
-	check(empty.snapshot() == {"traits": [], "factors": {HP: 1.0, WALK: 1.0, DAMAGE: 1.0, RATE: 1.0, ELITE: 1.0, &"run_xp": 1.0},
-		"points": {ARMOUR: 0.0}} and empty.run_xp_bonus() == 0.0 and empty.effects().is_empty()
-		and empty.rescue_charges() == 0 and empty.rescue_health() == 0.0 and empty.kill_heal_rules().is_empty(),
-		"neutral snapshot; no XP bonus, effect, rescue or kill heal")
+		and TraitSet.POINT_CHANNELS == [ARMOUR, &"luck"],
+		"ten numeric channels in a stable order (the first seven unchanged); armour and luck are points")
+	check(empty.snapshot() == {"traits": [], "factors": {HP: 1.0, WALK: 1.0, DAMAGE: 1.0, RATE: 1.0, ELITE: 1.0, &"run_xp": 1.0,
+			&"infection_rate": 1.0, &"ultimate_charge": 1.0},
+		"points": {ARMOUR: 0.0, &"luck": 0.0}} and empty.run_xp_bonus() == 0.0 and empty.effects().is_empty()
+		and empty.rescue_charges() == 0 and empty.rescue_health() == 0.0 and empty.kill_heal_rules().is_empty()
+		and empty.luck_points() == 0.0 and empty.infection_countdown_rate() == 1.0 and empty.ultimate_charge_factor() == 1.0,
+		"neutral snapshot; no XP bonus, effect, rescue, kill heal, Luck points, countdown or charge change")
 	check(PassiveTraits.run_set([WARDEN, &"sentinel_revolvers"]).is_neutral() and PassiveTraits.run_set([VIGOR]).is_empty(),
 		"the live run set of automatic passives (or fixture ids) is neutral")
 
@@ -552,7 +572,8 @@ func _test_presentation() -> void:
 	check(String(Effect.call("base_text", VIGOR)).is_empty(), "no text for an id outside the live catalog")
 	check(Effect.call("trait_rows", {HP: 0.10, WALK: 0.05}) == PackedStringArray(["+10% maximum health", "+5% walking speed"]),
 		"EN rows in channel order")
-	check(Effect.call("trait_rows", {DAMAGE: -0.05, WALK: 0.125, &"luck": 0.3, HP: NAN})
+	# CHANGED CONTRACT (fortune traits): the junk channel is `mana` (`luck` ships).
+	check(Effect.call("trait_rows", {DAMAGE: -0.05, WALK: 0.125, &"mana": 0.3, HP: NAN})
 		== PackedStringArray(["+12.5% walking speed", "-5% weapon damage"]), "EN: signed, one decimal, junk dropped")
 	check(String(Effect.call("trait_text", {HP: 0.10, WALK: 0.05})) == NOTE_EN + "\n+10% maximum health\n+5% walking speed",
 		"EN: the full-strength note, then the rows")
@@ -564,9 +585,14 @@ func _test_presentation() -> void:
 	var earlier_messages := PackedStringArray([NOTE_EN, "{value}% maximum health", "{value}% walking speed",
 		"{value}% weapon damage", "{value} percentage points armour (total armour still at most 50%)", "{value}% attack rate",
 		"{value}% weapon damage against elites and bosses only"])
+	# CHANGED CONTRACT (fortune traits): the Luck, countdown and Ultimate
+	# charge messages appended after the eight earlier messages (exact prefix).
 	var trait_sources: PackedStringArray = Effect.call("source_messages")
-	check(trait_sources.size() == 8 and trait_sources.slice(0, 7) == earlier_messages
-		and trait_sources[7] == "{value}% experience for your run level only (no Skill Points, Coins or mutation effects)",
+	check(trait_sources.size() == 11 and trait_sources.slice(0, 7) == earlier_messages
+		and trait_sources[7] == "{value}% experience for your run level only (no Skill Points, Coins or mutation effects)"
+		and trait_sources[8] == "{value}% Luck (relative Coin and Medkit drop chance, added like Fortune; rewards and guaranteed drops unchanged)"
+		and trait_sources[9] == "{value}% infection countdown speed (extra infecting hits, immunity, Cures and other timers unchanged)"
+		and trait_sources[10] == "{value}% Ultimate charge from active combat time and direct weapon kills ({kill} s instead of {base} s per kill); a full charge is still {charge} s, at most {cap} s of it from kills",
 		"the trait source messages")
 	locale.call("set_locale_now", "de")
 	check(Effect.call("trait_rows", {WALK: 0.125, DAMAGE: -0.05}) == PackedStringArray(["+12,5 % Laufgeschwindigkeit", "-5 % Waffenschaden"])

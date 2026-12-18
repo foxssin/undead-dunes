@@ -20,15 +20,17 @@ extends SceneTree
 #                through Dune Survivor and equipped in slot 3 (marked trait,
 #                exact rows, compact text), Last Stand locked by its
 #                achievement, the three recovery traits (locked, exact rows,
-#                legible), and the Utility filter (Momentum, then Soul
-#                Collector, both locked)
+#                legible), the three fortune traits (locked, exact rows incl.
+#                Overdrive's per-kill seconds, legible), and the Utility
+#                filter (Momentum, Soul Collector, Gambler, Overdrive, all
+#                locked)
 #   interaction  change (armed Equip replaces slot 1, the dialog closes, the
 #                loadout result line), cancel (Escape restores the slot's
 #                focus, nothing changed), the Skill Tree page's own dialog
-#   layout       the box, every card (fifteen), the filters and the buttons
+#   layout       the box, every card (eighteen), the filters and the buttons
 #                lie inside the window; controller D-pad Down reaches
-#                Momentum, then Predator and then the last card (Soul
-#                Collector) inside the scrolled list; the detail scrolls
+#                Momentum, Predator, Soul Collector and then the last card
+#                (Overdrive) inside the scrolled list; the detail scrolls
 #                to its last line; no label is
 #                clipped; every visible text renders at >= MIN_PHYSICAL_FONT
 #                physical pixels (compact text growth at 640x480)
@@ -63,6 +65,9 @@ const PREDATOR := &"predator"
 const VAMPIRISM := &"vampirism"
 const SECOND_WIND := &"second_wind"
 const SOUL_COLLECTOR := &"soul_collector"
+const GAMBLER := &"gambler"
+const PURIFIED_BLOOD := &"purified_blood"
+const OVERDRIVE := &"overdrive"
 # Glass Cannon's origin: the existing achievement Dune Survivor.
 const GLASS_ACHIEVEMENT := &"survival_victory"
 const MIN_PHYSICAL_FONT := 10.0
@@ -456,6 +461,32 @@ func _states_scenario(dimensions: Vector2i, locale: String) -> void:
 		and resolved(picker) and unclipped(picker),
 		"%s: Soul Collector locked by Someone Was Here, its exact +20%% run-level XP row" % tag)
 	await capture("trait-recovery-%s" % tag)
+	# The three fortune traits (locked: their achievements are not earned):
+	# exact rows, compact and legible, Overdrive's long charge row included.
+	await focus_card(picker, GAMBLER)
+	var gambler_detail := String(picker.call("detail_text"))
+	check(state_of(picker, GAMBLER) == LocText.tr_format("Locked: earn the achievement {achievement}",
+		{"achievement": LocText.translate("Restless Dead")})
+		and gambler_detail.contains(LocText.tr_format("{value}% maximum health", {"value": "-15"}))
+		and gambler_detail.contains(LocText.tr_format(
+			"{value}% Luck (relative Coin and Medkit drop chance, added like Fortune; rewards and guaranteed drops unchanged)",
+			{"value": "+50"})) and resolved(picker),
+		"%s: Gambler locked by Restless Dead, its exact -15%% health and +50%% Luck rows" % tag)
+	await focus_card(picker, PURIFIED_BLOOD)
+	check(state_of(picker, PURIFIED_BLOOD) == LocText.tr_format("Locked: earn the achievement {achievement}",
+		{"achievement": LocText.translate("Two Ways Home")}) and String(picker.call("detail_text")).contains(LocText.tr_format(
+		"{value}% infection countdown speed (extra infecting hits, immunity, Cures and other timers unchanged)",
+		{"value": "-30"})) and resolved(picker),
+		"%s: Purified Blood locked by Two Ways Home, its exact -30%% countdown row" % tag)
+	await focus_card(picker, OVERDRIVE)
+	check(state_of(picker, OVERDRIVE) == LocText.tr_format("Locked: earn the achievement {achievement}",
+		{"achievement": LocText.translate("Seasoned Survivors")}) and String(picker.call("detail_text")).contains(LocText.tr_format(
+		"{value}% Ultimate charge from active combat time and direct weapon kills ({kill} s instead of {base} s per kill); a full charge is still {charge} s, at most {cap} s of it from kills",
+		{"value": "+25", "kill": LocText.format_number(0.3125, 0, 4), "base": LocText.format_number(0.25, 0, 4),
+			"charge": "90", "cap": "30"}))
+		and unclipped(picker) and smallest_physical_font(picker) >= MIN_PHYSICAL_FONT,
+		"%s: Overdrive locked by Seasoned Survivors, its exact +25%% / 0.3125 s row, legible and unclipped" % tag)
+	await capture("trait-fortune-%s" % tag)
 	# Owned and free: empty slot 2 through the real dialog (Unequip, mouse),
 	# then reopen it: Warden Blades is owned, unused and ready to equip.
 	await tap_key(KEY_ESCAPE)
@@ -475,9 +506,11 @@ func _states_scenario(dimensions: Vector2i, locale: String) -> void:
 	# first real card is Momentum (locked: First Steps not earned).
 	# CHANGED CONTRACT (recovery traits): Soul Collector follows Momentum;
 	# Momentum stays first and selected.
+	# CHANGED CONTRACT (fortune traits): Gambler and Overdrive follow Soul
+	# Collector; Momentum stays first and selected.
 	await click(picker.call("filter_button", &"utility"))
 	await frames(4)
-	check((picker.call("visible_cards") as Array) == [MOMENTUM, SOUL_COLLECTOR]
+	check((picker.call("visible_cards") as Array) == [MOMENTUM, SOUL_COLLECTOR, GAMBLER, OVERDRIVE]
 		and not (picker.get("empty_label") as Label).is_visible_in_tree()
 		and StringName(picker.get("selected")) == MOMENTUM
 		and state_of(picker, MOMENTUM) == LocText.tr_format("Locked: earn the achievement {achievement}",
@@ -584,9 +617,11 @@ func _layout_scenario(dimensions: Vector2i, locale: String) -> void:
 	# Predator too.
 	# CHANGED CONTRACT (recovery traits): fifteen cards; Vampirism, Second Wind
 	# and Soul Collector too.
+	# CHANGED CONTRACT (fortune traits): eighteen cards; Gambler, Purified
+	# Blood and Overdrive too.
 	var all_cards: Array[StringName] = [WARDEN, SENTINEL, SCRAP, TOTEM, PHANTOM, CARRION, GLASS, LAST_STAND, MOMENTUM,
-		BERSERKER, IRON_SKIN, PREDATOR, VAMPIRISM, SECOND_WIND, SOUL_COLLECTOR]
-	check((picker.call("visible_cards") as Array) == all_cards, "%s: All lists the fifteen cards in catalog order" % tag)
+		BERSERKER, IRON_SKIN, PREDATOR, VAMPIRISM, SECOND_WIND, SOUL_COLLECTOR, GAMBLER, PURIFIED_BLOOD, OVERDRIVE]
+	check((picker.call("visible_cards") as Array) == all_cards, "%s: All lists the eighteen cards in catalog order" % tag)
 	for passive_id: StringName in all_cards:
 		var card: Button = picker.call("card_button", passive_id)
 		scroll.ensure_control_visible(card)
@@ -594,9 +629,9 @@ func _layout_scenario(dimensions: Vector2i, locale: String) -> void:
 		cards_inside = cards_inside and inside(card) and scroll.get_global_rect().grow(1).encloses(card.get_global_rect())
 	check(cards_inside, "%s: every card reachable inside the list" % tag)
 	# Controller: D-pad Down from the first card walks the list (focus and
-	# preview) past Momentum (after 8 steps) and Predator (after 11, the former
-	# last card) to the new last card Soul Collector (after 14), which the list
-	# scrolls fully into view.
+	# preview) past Momentum (after 8 steps), Predator (after 11) and Soul
+	# Collector (after 14, both former last cards) to the new last card
+	# Overdrive (after 17), which the list scrolls fully into view.
 	gi._on_pad_activity(7)
 	(picker.call("card_button", WARDEN) as Control).grab_focus()
 	await frames(2)
@@ -620,7 +655,14 @@ func _layout_scenario(dimensions: Vector2i, locale: String) -> void:
 	await frames(4)
 	check(root.gui_get_focus_owner() == soul_card and StringName(picker.get("selected")) == SOUL_COLLECTOR
 		and scroll.get_global_rect().grow(1).encloses(soul_card.get_global_rect()),
-		"%s: D-pad Down x14 reaches Soul Collector (the last card), selected and fully inside the list" % tag)
+		"%s: D-pad Down x14 reaches Soul Collector, selected and fully inside the list" % tag)
+	var overdrive_card: Control = picker.call("card_button", OVERDRIVE)
+	for step in range(3):
+		await tap_pad(JOY_BUTTON_DPAD_DOWN)
+	await frames(4)
+	check(root.gui_get_focus_owner() == overdrive_card and StringName(picker.get("selected")) == OVERDRIVE
+		and scroll.get_global_rect().grow(1).encloses(overdrive_card.get_global_rect()),
+		"%s: D-pad Down x17 reaches Overdrive (the last card), selected and fully inside the list" % tag)
 	gi._on_keyboard_mouse_activity()
 	# The detail scrolls to its last line.
 	var detail: ScrollContainer = picker.get("detail_scroll")

@@ -111,6 +111,17 @@ extends RefCounted
 #   untouched: a bonus level is still exactly ONE level.
 #   SECOND WIND (rescue_health, e.g. 0.30, rescue_charges 1): see step 3 of
 #   apply_player_hit below.
+# INFECTION COUNTDOWN RATE (Purified Blood, docs/ARCHITECTURE.md "Passives"):
+#   bind_infection_countdown_rate(rate) is called ONCE by the Arena right
+#   after bind_recovery_traits with the frozen PassiveTraitSet's
+#   infection_countdown_rate() (0.70; 1.0 without the trait). advance()
+#   multiplies ONLY the infected countdown's seconds of a step by it, AFTER
+#   the optional blessing split (Steady Pulse x Purified Blood compose
+#   multiplicatively, the split point unchanged). Immunity, the extra-hit
+#   penalty, episode durations, Cures, healing, XP and every other clock are
+#   untouched, and the HUD keeps reading infection_remaining /
+#   get_infection_duration(), so its seconds and bar stay consistent. An
+#   unbound state uses exactly 1.0 and skips the multiplication (bit-exact).
 #
 # RESULT CODES
 # Infection and pickup methods return StringName outcome codes for sound/HUD
@@ -213,6 +224,8 @@ const MAX_CHARACTER_MAX_HP := 20000.0
 const MAX_TRAIT_XP_BONUS := 2.0
 const XP_BONUS_SCALE := 10000
 const MAX_RESCUE_CHARGES := 3
+# INFECTION COUNTDOWN RATE bounds (PassiveTraitSet.MIN_FACTOR; never above 1).
+const MIN_INFECTION_COUNTDOWN_RATE := 0.25
 
 const TICK_NONE := &""
 const TICK_EXPIRED := &"expired"
@@ -358,6 +371,9 @@ var rescues_used: int = 0
 var rescue_hp_restored: float = 0.0
 # true while the LAST accepted hit was rescued (reset by the next accepted hit).
 var last_hit_rescued := false
+# INFECTION COUNTDOWN RATE (see above): bound once; 1.0 = the normal speed.
+var _infection_rate_bound := false
+var infection_countdown_rate: float = 1.0
 # Raw vs reduced HP of the LAST accepted damaging hit, and the total HP armour
 # prevented (statistics / feedback; never read by gameplay rules).
 var last_hit_incoming_hp: float = 0.0
@@ -546,6 +562,23 @@ func bind_recovery_traits(xp_bonus: float, rescue_health: float, charges: int) -
 
 func is_recovery_bound() -> bool:
 	return _recovery_bound
+
+
+func bind_infection_countdown_rate(rate: float) -> bool:
+	# See INFECTION COUNTDOWN RATE. ONCE per RunState and only before any
+	# infection, accepted hit or expiry; returns false and changes nothing
+	# otherwise. An invalid rate is neutral (1.0); a valid one is clamped into
+	# [MIN_INFECTION_COUNTDOWN_RATE, 1.0] (it never speeds the countdown up).
+	if _infection_rate_bound or expired or infected or infection_episode > 0 or hits_taken > 0:
+		return false
+	_infection_rate_bound = true
+	if is_finite(rate):
+		infection_countdown_rate = clampf(rate, MIN_INFECTION_COUNTDOWN_RATE, 1.0)
+	return true
+
+
+func is_infection_rate_bound() -> bool:
+	return _infection_rate_bound
 
 
 func trait_xp_bonus() -> float:
@@ -805,12 +838,15 @@ func advance(delta: float, infection_delta: float = -1.0) -> StringName:
 	# countdown uses it; immunity always loses the full `delta`. A missing,
 	# invalid or out-of-range value (not finite, negative or above `delta`)
 	# falls back to `delta`: a slow-down can never refill time or speed the
-	# countdown up.
+	# countdown up. The bound INFECTION COUNTDOWN RATE (Purified Blood) then
+	# scales only those countdown seconds; 1.0 leaves them bit-exact.
 	if expired or not is_finite(delta) or delta <= 0.0:
 		return TICK_NONE
 	var countdown := delta
 	if is_finite(infection_delta) and infection_delta >= 0.0 and infection_delta <= delta:
 		countdown = infection_delta
+	if infection_countdown_rate != 1.0:
+		countdown *= infection_countdown_rate
 	immunity_remaining = maxf(0.0, immunity_remaining - delta)
 	if infected:
 		infection_remaining = maxf(0.0, infection_remaining - countdown)

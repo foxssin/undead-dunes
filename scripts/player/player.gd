@@ -1958,7 +1958,9 @@ func trait_hud_lines() -> Array:
 	# Momentum with its current walking bonus; Berserker with its current
 	# attack-rate bonus; Predator with its elite-and-boss bonus; Vampirism
 	# with its kill counter; Second Wind "(ready)" / "(used)" from the bound
-	# RunState's charges; Soul Collector with its run-level XP bonus.
+	# RunState's charges; Soul Collector with its run-level XP bonus; Gambler
+	# with its Luck bonus, Purified Blood with its countdown slow-down and
+	# Overdrive with its Ultimate charge gain.
 	var lines: Array = []
 	if trait_runtime == null:
 		return lines
@@ -1988,6 +1990,18 @@ func trait_hud_lines() -> Array:
 			&"run_xp":
 				# PassiveTraitRuntime.HUD_RUN_XP
 				lines.append(LocText.msg("{name}: +{percent}% XP", {"name": shown,
+					"percent": LocText.format_number(float(entry["bonus"]) * 100.0, 0, 0)}))
+			&"luck":
+				# PassiveTraitRuntime.HUD_LUCK
+				lines.append(LocText.msg("{name}: +{percent}% Luck", {"name": shown,
+					"percent": LocText.format_number(float(entry["bonus"]) * 100.0, 0, 0)}))
+			&"infection_slow":
+				# PassiveTraitRuntime.HUD_INFECTION_SLOW
+				lines.append(LocText.msg("{name}: infection {percent}% slower", {"name": shown,
+					"percent": LocText.format_number(float(entry["bonus"]) * 100.0, 0, 0)}))
+			&"ultimate_charge":
+				# PassiveTraitRuntime.HUD_ULTIMATE_CHARGE
+				lines.append(LocText.msg("{name}: +{percent}% Ultimate charge", {"name": shown,
 					"percent": LocText.format_number(float(entry["bonus"]) * 100.0, 0, 0)}))
 			_:
 				lines.append(shown)

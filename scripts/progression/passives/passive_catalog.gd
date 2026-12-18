@@ -76,6 +76,17 @@ extends RefCounted
 #                        of the maximum instead
 #   soul_collector       achievement forgotten_shelter_found         none (trait)
 #                        ("Someone Was Here"): +20 % run-level XP only
+#   gambler              achievement runs_completed_10               none (trait)
+#                        ("Restless Dead"): +0.50 relative Luck (added
+#                        like Fortune), -15 % maximum health
+#   purified_blood       achievement                                 none (trait)
+#                        forgotten_shelter_both_identities ("Two Ways
+#                        Home"): the infected countdown runs at 0.70
+#                        speed (immunity, penalties, Cures unchanged)
+#   overdrive            achievement survival_two_characters         none (trait)
+#                        ("Seasoned Survivors"): +25 % Ultimate charge
+#                        gain from eligible active time and direct
+#                        kills (90 s charge, 30 s kill cap unchanged)
 #   Every trait is permanent and retroactive like every achievement origin
 #   (an achievement earned before it existed owns it at once).
 #
@@ -85,8 +96,8 @@ extends RefCounted
 # CATEGORY (presentation only, never read by gameplay): the filter group of
 # the passive selection dialog. Every passive names exactly one of
 # CATEGORIES; a category may be empty (none is today; Momentum was the first
-# Utility entry, Soul Collector the second) and the dialog says so instead of
-# hiding the filter.
+# Utility entry, Soul Collector the second, Gambler and Overdrive the third
+# and fourth) and the dialog says so instead of hiding the filter.
 #
 # KIND (data-driven, never a separate list): every entry is exactly one of
 #   KIND_AUTOMATIC  the entry names an "upgrade_id": an automatic passive with
@@ -130,6 +141,9 @@ const PREDATOR := &"predator"
 const VAMPIRISM := &"vampirism"
 const SECOND_WIND := &"second_wind"
 const SOUL_COLLECTOR := &"soul_collector"
+const GAMBLER := &"gambler"
+const PURIFIED_BLOOD := &"purified_blood"
+const OVERDRIVE := &"overdrive"
 const NONE := &""
 
 # Origin kinds (see ORIGIN DESCRIPTORS). Stable data values: never rename.
@@ -249,6 +263,28 @@ const PASSIVES := [
 		"description": "You gain more experience for your run level, so level-ups come sooner. It never adds Skill Points, Coins or mutation effects. Works for every character once equipped.",
 		"icon": &"soul_collector", "category": CATEGORY_UTILITY,
 		"modifiers": {&"run_xp": 0.20}},
+	# Appended: three fortune traits, each granted by an existing achievement.
+	# luck is an additive POINT channel (the same relative-Luck convention as
+	# the Fortune nodes); infection_rate and ultimate_charge are relative
+	# rates (PassiveTraitSet NUMERIC CHANNELS).
+	{"id": GAMBLER,
+		"origin": {"kind": ORIGIN_ACHIEVEMENT, "achievement": &"runs_completed_10"},
+		"name": "Gambler",
+		"description": "A risky trait: Coins and Medkits drop more often for the whole run, but your maximum health is lower. Rewards, values and guaranteed drops are unchanged. Works for every character once equipped.",
+		"icon": &"gambler", "category": CATEGORY_UTILITY,
+		"modifiers": {&"max_hp": -0.15, &"luck": 0.50}},
+	{"id": PURIFIED_BLOOD,
+		"origin": {"kind": ORIGIN_ACHIEVEMENT, "achievement": &"forgotten_shelter_both_identities"},
+		"name": "Purified Blood",
+		"description": "Your blood resists the infection: an infection counts down more slowly. Extra infecting hits, immunity and Cures work as before. Works for every character once equipped.",
+		"icon": &"purified_blood", "category": CATEGORY_DEFENSIVE,
+		"modifiers": {&"infection_rate": -0.30}},
+	{"id": OVERDRIVE,
+		"origin": {"kind": ORIGIN_ACHIEVEMENT, "achievement": &"survival_two_characters"},
+		"name": "Overdrive",
+		"description": "Your Ultimate charges faster from active combat and from the direct kills of your normal weapon. A full charge and the limit on charge from kills stay the same. Works for every character once equipped.",
+		"icon": &"overdrive", "category": CATEGORY_UTILITY,
+		"modifiers": {&"ultimate_charge": 0.25}},
 ]
 
 

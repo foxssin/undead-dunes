@@ -464,12 +464,16 @@ func _trait_entry(id: StringName, extra: Dictionary) -> Dictionary:
 # ---------------------------------------------------------------- catalog --
 
 func _test_catalog() -> void:
-	check(RECOVERY == Contract.RECOVERY_TRAITS and PassiveCatalog.ids().slice(12) == RECOVERY
+	# CHANGED CONTRACT (fortune traits): three more entries follow the recovery
+	# traits, which stay entries 13-15 (traits 7-9) in this exact order.
+	check(RECOVERY == Contract.RECOVERY_TRAITS and PassiveCatalog.ids().slice(12, 15) == RECOVERY
 		and Contract.has_prefix(PassiveCatalog.ids(), Contract.PASSIVES_BEFORE_RECOVERY_TRAITS)
-		and PassiveCatalog.ids() == Contract.CATALOG_PASSIVES and PassiveCatalog.ids().size() == 15
-		and PassiveCatalog.trait_ids() == Contract.TRAIT_PASSIVES and PassiveCatalog.trait_ids().slice(6) == RECOVERY
+		and Contract.PASSIVES_BEFORE_FORTUNE_TRAITS.slice(12) == RECOVERY
+		and Contract.has_prefix(PassiveCatalog.ids(), Contract.PASSIVES_BEFORE_FORTUNE_TRAITS)
+		and PassiveCatalog.ids() == Contract.CATALOG_PASSIVES and PassiveCatalog.ids().size() == 18
+		and PassiveCatalog.trait_ids() == Contract.TRAIT_PASSIVES and PassiveCatalog.trait_ids().slice(6, 9) == RECOVERY
 		and PassiveCatalog.automatic_ids() == Contract.AUTOMATIC_PASSIVES,
-		"Vampirism, Second Wind, Soul Collector appended after the twelve earlier entries (15 entries, 9 traits)")
+		"Vampirism, Second Wind, Soul Collector after the twelve earlier entries (entries 13-15 of 18, traits 7-9 of 12)")
 	var cards: Array[StringName] = []
 	for definition: Variant in UpgradeCatalog.passive_cards():
 		cards.append(StringName((definition as Object).get("passive_id")))
@@ -546,16 +550,23 @@ func _test_catalog() -> void:
 			for index in range(3):
 				present = present and catalog.contains("msgstr \"%s\"" % String(translated[index]))
 		check(present, "%s.po carries every new recovery message (names translated in DE / PL)" % language)
-	check(PassiveCatalog.in_category(&"defensive") == Contract.DEFENSIVE
-		and PassiveCatalog.in_category(&"defensive") == [&"scrap_guardians", &"iron_skin", VAMPIRISM, SECOND_WIND]
-		and PassiveCatalog.in_category(&"utility") == [&"momentum", SOUL] and PassiveCatalog.in_category(&"utility") == Contract.UTILITY
+	# CHANGED CONTRACT (fortune traits): Defensive and Utility grew after these
+	# entries (exact prefixes: the recovery step's result is unchanged);
+	# Offensive is unchanged.
+	check(Contract.has_prefix(PassiveCatalog.in_category(&"defensive"), [&"scrap_guardians", &"iron_skin", VAMPIRISM, SECOND_WIND])
+		and Contract.DEFENSIVE_BEFORE_FORTUNE_TRAITS == [&"scrap_guardians", &"iron_skin", VAMPIRISM, SECOND_WIND]
+		and Contract.has_prefix(PassiveCatalog.in_category(&"utility"), [&"momentum", SOUL])
+		and Contract.UTILITY_BEFORE_FORTUNE_TRAITS == [&"momentum", SOUL]
+		and PassiveCatalog.in_category(&"defensive") == Contract.DEFENSIVE
+		and PassiveCatalog.in_category(&"utility") == Contract.UTILITY
 		and PassiveCatalog.in_category(&"offensive") == Contract.OFFENSIVE,
-		"filters: Defensive Scrap, Iron Skin, Vampirism, Second Wind; Utility Momentum, Soul Collector; Offensive unchanged")
+		"filters: Defensive starts Scrap, Iron Skin, Vampirism, Second Wind; Utility starts Momentum, Soul Collector; Offensive unchanged")
 	var counted := {}
 	for target: StringName in [&"", &"offensive", &"defensive", &"utility"]:
 		counted[target] = PassiveCatalog.in_category(target).size()
-	check(counted == Contract.FILTER_COUNTS and counted == {&"": 15, &"offensive": 9, &"defensive": 4, &"utility": 2},
-		"filter members 15 / 9 / 4 / 2")
+	check(counted == Contract.FILTER_COUNTS and Contract.FILTER_COUNTS_BEFORE_FORTUNE_TRAITS == {&"": 15, &"offensive": 9,
+			&"defensive": 4, &"utility": 2} and counted == {&"": 18, &"offensive": 9, &"defensive": 5, &"utility": 4},
+		"filter members 18 / 9 / 5 / 4 (15 / 9 / 4 / 2 before the fortune traits)")
 	check((Effect.call("source_messages") as PackedStringArray).has(String(NEW_MESSAGES[3]))
 		and Effect.call("effect_source_messages") == PackedStringArray([NEW_MESSAGES[4], NEW_MESSAGES[5], NEW_MESSAGES[6]])
 		and (PassiveCatalog.source_messages()).has("Soul Collector"),
