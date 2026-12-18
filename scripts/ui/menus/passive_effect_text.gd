@@ -21,6 +21,7 @@ const WardenRules := preload("res://scripts/passives/warden_blades_rules.gd")
 const SentinelRules := preload("res://scripts/passives/sentinel_revolvers_rules.gd")
 const ScrapRules := preload("res://scripts/passives/scrap_guardians_rules.gd")
 const TotemRules := preload("res://scripts/passives/thunder_totem_rules.gd")
+const PhantomRules := preload("res://scripts/passives/phantom_executioner_rules.gd")
 
 
 static func base_text(passive_id: StringName) -> String:
@@ -33,6 +34,8 @@ static func base_text(passive_id: StringName) -> String:
 			return scrap_base_text()
 		TotemRules.ID:
 			return totem_base_text()
+		PhantomRules.ID:
+			return phantom_base_text()
 	return ""
 
 
@@ -46,7 +49,17 @@ static func max_rank(passive_id: StringName) -> int:
 			return ScrapRules.MAX_RANK
 		TotemRules.ID:
 			return TotemRules.MAX_RANK
+		PhantomRules.ID:
+			return PhantomRules.MAX_RANK
 	return 0
+
+
+static func phantom_base_text() -> String:
+	# The base form's exact numbers (PhantomExecutionerRules), localized decimals.
+	return LocText.tr_format("Base form: every {interval} s a phantom strikes the most wounded visible enemy within {range} m (lowest health share first, then the nearest) for {damage} damage; enemies at full health are ignored and walls block it. The same for every character; level-ups add up to {ranks} run ranks.",
+		{"interval": LocText.format_number(PhantomRules.INTERVAL, 0, 1),
+			"range": LocText.format_number(PhantomRules.RANGE, 0, 1),
+			"damage": LocText.format_number(PhantomRules.BASE_DAMAGE, 0, 2), "ranks": PhantomRules.MAX_RANK})
 
 
 static func totem_base_text() -> String:

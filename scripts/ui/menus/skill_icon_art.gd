@@ -8,7 +8,8 @@ extends RefCounted
 #
 # Palette: sand S, bronze B, dark D, teal (Reaper / spectral) T, pale P,
 # rust R, green G, azure A (Sentinel Revolvers), metal M (Scrap Guardians),
-# yellow Y and violet V (Thunder Totem's lightning). Unknown ids fall back to
+# yellow Y and violet V (Thunder Totem's lightning), indigo I (Phantom
+# Executioner's cloak). Unknown ids fall back to
 # "node". A shared node that SELLS a passive shows that passive's icon.
 # ---------------------------------------------------------------------------
 
@@ -25,6 +26,8 @@ const COLORS := {
 	"M": Color(0.76, 0.78, 0.8),
 	# Yellow / violet: the Thunder Totem's lightning and runes.
 	"Y": Color(1.0, 0.9, 0.3), "V": Color(0.58, 0.44, 1.0),
+	# Indigo: the Phantom Executioner's cloak.
+	"I": Color(0.24, 0.2, 0.46),
 }
 const MAPS := {
 	&"weapon_damage": [
@@ -60,6 +63,12 @@ const MAPS := {
 	&"thunder_totem": [
 		"...R.....YY.", "...R....YY..", "..BRB..YY...", ".BBBBB..YY..", ".BVSVB...YY.", ".BSSSB..YY..",
 		"..BBB..Y....", "..DVD.......", "..DDD.......", ".BBBBB......", "BBBBBBB.....", "SSSSSSSS....",
+	],
+	# A hooded indigo phantom with a teal rim and pale eyes holding a bronze
+	# scythe whose pale blade arcs over its hood.
+	&"phantom_executioner": [
+		"...PPPPPP...", "..P.....PB..", ".P.TTTT..B..", "..TIIIIT.B..", "..TIDDIT.B..", "..TPDDPT.B..",
+		"..TIDDITB...", ".TIIIIIBT...", ".TIIIIBIT...", ".TIIIBIIT...", "..TITBIT....", "..T.TBT.T...",
 	],
 	# Base-stat nodes (keyed by the node's stat id): a heart (Vitality),
 	# a shield (Armour) and a lucky coin (Fortune).

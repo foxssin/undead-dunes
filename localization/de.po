@@ -3363,6 +3363,22 @@ msgstr "Laufgeschwindigkeit"
 msgid "Walk Speed"
 msgstr "Lauftempo"
 
+msgctxt "compact skill node"
+msgid "Weapon Damage"
+msgstr "Schaden"
+
+msgctxt "compact skill node"
+msgid "Shard Magnet"
+msgstr "Magnet"
+
+msgctxt "compact skill node"
+msgid "Warden Blades"
+msgstr "Klingen"
+
+msgctxt "compact skill node"
+msgid "Phantom Executioner"
+msgstr "Henker"
+
 msgid "You walk faster. Sand Step and Ultimate dashes keep their own distance and speed."
 msgstr "Du läufst schneller. Sandschritt und Ultimate-Sprints behalten ihre eigene Distanz und Geschwindigkeit."
 
@@ -4212,6 +4228,39 @@ msgstr "Nur sichtbare Gegner auf deiner Ebene; Wände halten den Blitz auf"
 
 msgid "Base form: a totem every {interval} s near you for {lifetime} s; it pulses every {period} s, and each chain strikes up to {targets} visible enemies ({range} m reach, {jump} m jumps, no enemy twice), {damage} damage each; walls block it. The same for every character; level-ups add up to {ranks} run ranks."
 msgstr "Grundform: alle {interval} s ein Totem in deiner Nähe für {lifetime} s; es entlädt sich alle {period} s, und jede Kette trifft bis zu {targets} sichtbare Gegner ({range} m Reichweite, {jump} m Sprünge, kein Gegner doppelt), je {damage} Schaden; Wände blockieren sie. Für jede Figur gleich; Stufenaufstiege geben bis zu {ranks} Laufränge."
+
+msgid "Phantom Executioner"
+msgstr "Phantomhenker"
+
+msgid "Every few seconds a hooded phantom appears behind the most wounded visible enemy near you and cuts it with a luminous scythe. Works for every character once equipped; level-ups can improve it."
+msgstr "Alle paar Sekunden erscheint ein verhülltes Phantom hinter dem am stärksten verwundeten sichtbaren Gegner in deiner Nähe und schlägt ihn mit einer leuchtenden Sense. Wirkt für jede Figur, sobald ausgerüstet; Stufenaufstiege können es verbessern."
+
+msgid "PHANTOM EXECUTIONER"
+msgstr "PHANTOMHENKER"
+
+msgid "Improve your equipped Phantom Executioner: a heavier cut, then a second scythe hit, then executions of badly wounded regular enemies."
+msgstr "Verbessere deinen ausgerüsteten Phantomhenker: ein härterer Schnitt, dann ein zweiter Sensenhieb, dann Hinrichtungen schwer verwundeter normaler Gegner."
+
+msgid "Base form: every {interval} s a phantom strikes the most wounded visible enemy within {range} m (lowest health share first, then the nearest) for {damage} damage; enemies at full health are ignored and walls block it. The same for every character; level-ups add up to {ranks} run ranks."
+msgstr "Grundform: alle {interval} s trifft ein Phantom den am stärksten verwundeten sichtbaren Gegner im Umkreis von {range} m (niedrigster Lebensanteil zuerst, dann der nächste) mit {damage} Schaden; Gegner mit vollem Leben werden ignoriert, Wände blockieren es. Für jede Figur gleich; Stufenaufstiege geben bis zu {ranks} Laufränge."
+
+msgid "Damage per scythe hit: {before} -> {after}"
+msgstr "Schaden pro Sensenhieb: {before} -> {after}"
+
+msgid "Scythe hits per strike: {before} -> {after}, the second {seconds} later"
+msgstr "Sensenhiebe pro Angriff: {before} -> {after}, der zweite {seconds} später"
+
+msgid "Only while the same enemy is still alive, visible and in reach"
+msgstr "Nur solange derselbe Gegner noch lebt, sichtbar und in Reichweite ist"
+
+msgid "Executes regular enemies below {percent}% health on contact"
+msgstr "Richtet normale Gegner unter {percent}% Leben beim Treffer hin"
+
+msgid "Bosses are never executed: below {percent}% they take +{damage} damage per hit instead"
+msgstr "Bosse werden nie hingerichtet: unter {percent}% erleiden sie stattdessen +{damage} Schaden pro Hieb"
+
+msgid "Wounded visible enemies on your level only; walls stop the phantom"
+msgstr "Nur verwundete sichtbare Gegner auf deiner Ebene; Wände halten das Phantom auf"
 
 msgid "Shared passive"
 msgstr "Gemeinsame Passive"

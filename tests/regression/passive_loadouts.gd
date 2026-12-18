@@ -474,6 +474,15 @@ func _test_service() -> void:
 	check(StringName(totem_entry.get("id", &"")) == Contract.TOTEM and StringName(totem_entry.get("origin_kind", &"")) == &"shared_node"
 		and int(totem_entry.get("cost", -1)) == Contract.TOTEM_COST and not bool(totem_entry.get("owned", true)),
 		"the fourth known passive is Thunder Totem: shared origin, 8 SP, not owned")
+	# CHANGED CONTRACT (Phantom Executioner): a fifth known passive is appended
+	# (the Reaper's second tree passive, 8 SP); the four earlier entries above
+	# are checked unchanged.
+	var phantom_entry: Dictionary = known_list[4] if known_list.size() > 4 else {}
+	check(StringName(phantom_entry.get("id", &"")) == Contract.PHANTOM
+		and StringName(phantom_entry.get("origin_kind", &"")) == &"character_node"
+		and StringName(phantom_entry.get("origin_character", &"")) == REAPER
+		and int(phantom_entry.get("cost", -1)) == Contract.PHANTOM_COST and not bool(phantom_entry.get("owned", true)),
+		"the fifth known passive is Phantom Executioner: Reaper tree origin, 8 SP, not owned")
 	check(gp.get_run_passives(REAPER).is_empty() and gp.get_run_passives(GUN).is_empty()
 		and gp.get_run_passives(SCATTER).is_empty(), "no known passive is auto-equipped for any character")
 	var refused: Dictionary = gp.equip_passive(GUN, 0, WARDEN)
@@ -563,9 +572,16 @@ func _test_build() -> void:
 	check(is_equal_approx(neutral_stats.damage_multiplier(), 1.0), "owning Warden Blades adds no weapon stat")
 	# CHANGED CONTRACT (character base stats): all_nodes_for() also lists the three base-stat
 	# nodes (6 + 3 = 9); the passive is still outside the core five-node shape.
-	check(TreeCatalog.nodes_for(REAPER).size() == 5 and TreeCatalog.all_nodes_for(REAPER).size() == 9
-		and TreeCatalog.passive_nodes_for(REAPER).size() == 1,
-		"the passive node is outside the 2a five-node shape (nine nodes with the step-8 base stats)")
+	# CHANGED CONTRACT (Phantom Executioner): the Reaper sells TWO passives
+	# (Warden Blades first, then Phantom Executioner after the base stats), so
+	# its tree lists 10 nodes; both stay outside the core five-node shape.
+	var reaper_passives: Array[StringName] = []
+	for entry in TreeCatalog.passive_nodes_for(REAPER):
+		reaper_passives.append(StringName(entry.id))
+	check(TreeCatalog.nodes_for(REAPER).size() == 5 and TreeCatalog.all_nodes_for(REAPER).size() == Contract.ALL_NODE_COUNTS[REAPER]
+		and TreeCatalog.passive_nodes_for(REAPER).size() == 2 and reaper_passives == Contract.passive_node_ids(REAPER)
+		and reaper_passives[0] == WARDEN_NODE and StringName(TreeCatalog.all_nodes_for(REAPER)[5].id) == WARDEN_NODE,
+		"both passive nodes are outside the core five-node shape; Warden Blades keeps index 5 (ten nodes in all)")
 	# Passive Slots II: the build freezes the larger capacity and a slot-2 item.
 	check(bool(SharedRules.purchase(profile, GUN, SLOTS).ok) and bool(PassiveRules.equip(profile, GUN, 1, WARDEN).ok),
 		"Passive Slots II bought; the Gunslinger equips slot 2 with slot 1 empty")

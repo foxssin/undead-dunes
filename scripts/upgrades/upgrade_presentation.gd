@@ -71,6 +71,7 @@ const WardenRules := preload("res://scripts/passives/warden_blades_rules.gd")
 const SentinelRules := preload("res://scripts/passives/sentinel_revolvers_rules.gd")
 const ScrapRules := preload("res://scripts/passives/scrap_guardians_rules.gd")
 const TotemRules := preload("res://scripts/passives/thunder_totem_rules.gd")
+const PhantomRules := preload("res://scripts/passives/phantom_executioner_rules.gd")
 
 const GOOD := ChoiceCard.TONE_GOOD
 const BAD := ChoiceCard.TONE_BAD
@@ -260,7 +261,7 @@ static func describe_passive(upgrades: UpgradeState, definition: UpgradeDefiniti
 
 static func passive_rows(passive_id: StringName, rank: int) -> Array:
 	# What the NEXT run rank of the passive changes (Warden Blades, Sentinel
-	# Revolvers, Scrap Guardians, Thunder Totem).
+	# Revolvers, Scrap Guardians, Thunder Totem, Phantom Executioner).
 	var rows: Array = []
 	if passive_id == SentinelRules.ID:
 		return sentinel_rows(rank)
@@ -268,6 +269,8 @@ static func passive_rows(passive_id: StringName, rank: int) -> Array:
 		return scrap_rows(rank)
 	if passive_id == TotemRules.ID:
 		return totem_rows(rank)
+	if passive_id == PhantomRules.ID:
+		return phantom_rows(rank)
 	if passive_id != WardenRules.ID:
 		return rows
 	var before := WardenRules.rank_effect(rank)
@@ -364,6 +367,33 @@ static func totem_rows(rank: int) -> Array:
 				{"before": int(before["totems"]), "after": int(after["totems"])}), before["totems"], after["totems"], true))
 	rows.append(_row(&"totem_rules", CONDITION, LocText.translate("Visible enemies on your level only; walls stop the lightning")))
 	rows.append(_row(&"totem_parity", NEUTRAL, LocText.translate("Same for every character: weapon, crit and bleed bonuses do not apply")))
+	return rows
+
+
+static func phantom_rows(rank: int) -> Array:
+	# The NEXT Phantom Executioner run rank, from PhantomExecutionerRules (the
+	# same numbers the PassiveController uses). Cumulative ranks.
+	var rows: Array = []
+	var before := PhantomRules.rank_effect(rank)
+	var after := PhantomRules.rank_effect(rank + 1)
+	match rank + 1:
+		1:
+			var damages := pair_text(float(before["damage"]), float(after["damage"]), 0, 2)
+			rows.append(_row(&"phantom_damage", GOOD, LocText.tr_format("Damage per scythe hit: {before} -> {after}",
+				{"before": damages[0], "after": damages[1]}), before["damage"], after["damage"], true))
+		2:
+			rows.append(_row(&"phantom_hits", GOOD, LocText.tr_format("Scythe hits per strike: {before} -> {after}, the second {seconds} later",
+				{"before": int(before["hits"]), "after": int(after["hits"]), "seconds": seconds_text(PhantomRules.SECOND_HIT_DELAY, 2)}),
+				before["hits"], after["hits"], true))
+			rows.append(_row(&"phantom_same_target", CONDITION, LocText.translate("Only while the same enemy is still alive, visible and in reach")))
+		3:
+			rows.append(_row(&"phantom_execute", GOOD, LocText.tr_format("Executes regular enemies below {percent}% health on contact",
+				{"percent": roundi(PhantomRules.EXECUTE_THRESHOLD * 100.0)}), 0, 1, true))
+			rows.append(_row(&"phantom_boss", CONDITION, LocText.tr_format("Bosses are never executed: below {percent}% they take +{damage} damage per hit instead",
+				{"percent": roundi(PhantomRules.EXECUTE_THRESHOLD * 100.0),
+					"damage": LocText.format_number(PhantomRules.BOSS_BONUS_DAMAGE, 0, 2)})))
+	rows.append(_row(&"phantom_rules", CONDITION, LocText.translate("Wounded visible enemies on your level only; walls stop the phantom")))
+	rows.append(_row(&"phantom_parity", NEUTRAL, LocText.translate("Same for every character: weapon, crit and bleed bonuses do not apply")))
 	return rows
 
 

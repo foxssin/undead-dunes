@@ -220,8 +220,12 @@ func _test_catalog() -> void:
 	# CHANGED CONTRACT (Thunder Totem): the three character-tree passives keep
 	# their exact order; the first shared-node passive is appended fourth.
 	check(Contract.has_prefix(PassiveCatalog.ids(), [WARDEN, SENTINEL, SCRAP]), "the three earlier passives keep their order")
+	# CHANGED CONTRACT (Phantom Executioner): appended fifth; the four earlier
+	# entries are an exact prefix.
+	check(Contract.has_prefix(PassiveCatalog.ids(), Contract.PASSIVES_BEFORE_PHANTOM)
+		and PassiveCatalog.ids()[4] == Contract.PHANTOM, "the four earlier passives keep their order; Phantom Executioner fifth")
 	check(PassiveCatalog.ids() == Contract.PASSIVES and PassiveCatalog.ids().size() == Contract.PASSIVE_COUNT,
-		"exactly the four shipped passives, stable order (Thunder Totem appended)")
+		"exactly the five shipped passives, stable order (Thunder Totem, then Phantom Executioner appended)")
 	check(PassiveCatalog.ORIGIN_KINDS == [&"character_node", &"shared_node", &"achievement"], "three origin kinds")
 	var expected := {WARDEN: [REAPER, WARDEN_NODE], SENTINEL: [GUN, SENTINEL_NODE], SCRAP: [SCATTER, SCRAP_NODE]}
 	var non_character := 0
@@ -241,8 +245,14 @@ func _test_catalog() -> void:
 			and StringName(described.lost_on) == Origins.LOST_ON_CHARACTER_RESPEC and not bool(described.owned)
 			and String(described.origin_name) == PassiveCatalog.display_name(passive_id),
 			"%s: 6 SP, needs Walking Speed 1, a tree respec removes it" % passive_id)
-		check(TreeCatalog.passive_nodes_for(pair[0]).size() == 1 and StringName(TreeCatalog.passive_nodes_for(pair[0])[0].id) == pair[1],
-			"%s: listed in its own tree only" % passive_id)
+		# CHANGED CONTRACT (Phantom Executioner): the Reaper's tree lists TWO
+		# passive nodes; each earlier passive is still its tree's FIRST passive
+		# node and the exact per-tree list is checked.
+		var tree_ids: Array[StringName] = []
+		for node: Dictionary in TreeCatalog.passive_nodes_for(pair[0]):
+			tree_ids.append(StringName(node.id))
+		check(tree_ids == Contract.passive_node_ids(pair[0]) and tree_ids[0] == pair[1],
+			"%s: listed in its own tree only (first passive node there)" % passive_id)
 		if PassiveCatalog.origin_kind(passive_id) != PassiveCatalog.ORIGIN_CHARACTER_NODE:
 			non_character += 1
 	# CHANGED CONTRACT (Thunder Totem): exactly one shipped passive uses a
@@ -259,6 +269,18 @@ func _test_catalog() -> void:
 		and int(totem_described.requires_rank) == 0 and StringName(totem_described.lost_on) == Origins.LOST_ON_SHARED_RESPEC
 		and not bool(totem_described.owned) and String(totem_described.origin_name) == "Thunder Totem",
 		"Thunder Totem: 8 SP, no prerequisite, the shared respec removes it")
+	# Phantom Executioner: the Reaper's SECOND character-tree origin.
+	var phantom_origin := PassiveCatalog.origin(Contract.PHANTOM)
+	check(phantom_origin == PassiveCatalog.character_origin(REAPER, Contract.PHANTOM_NODE)
+		and Origins.kind_of(phantom_origin) == PassiveCatalog.ORIGIN_CHARACTER_NODE
+		and PassiveCatalog.origin_character(Contract.PHANTOM) == REAPER and PassiveCatalog.origin_node(Contract.PHANTOM) == Contract.PHANTOM_NODE
+		and PassiveCatalog.origin_achievement(Contract.PHANTOM) == &"" and PassiveCatalog.passive_of_node(Contract.PHANTOM_NODE) == Contract.PHANTOM,
+		"Phantom Executioner: exact complete character tree origin %s" % Contract.PHANTOM_NODE)
+	var phantom_described := Origins.describe(null, phantom_origin)
+	check(int(phantom_described.cost) == Contract.PHANTOM_COST and String(phantom_described.requires_name) == "Weapon Damage"
+		and int(phantom_described.requires_rank) == 1 and StringName(phantom_described.lost_on) == Origins.LOST_ON_CHARACTER_RESPEC
+		and not bool(phantom_described.owned) and String(phantom_described.origin_name) == "Phantom Executioner",
+		"Phantom Executioner: 8 SP, needs Weapon Damage 1, the Reaper respec removes it")
 	var achievement_origins := 0
 	for passive_id in PassiveCatalog.ids():
 		if PassiveCatalog.origin_kind(passive_id) == PassiveCatalog.ORIGIN_ACHIEVEMENT:
@@ -454,7 +476,18 @@ func _test_service() -> void:
 	var expected := [[WARDEN, REAPER, WARDEN_NODE], [SENTINEL, GUN, SENTINEL_NODE], [SCRAP, SCATTER, SCRAP_NODE]]
 	# CHANGED CONTRACT (Thunder Totem): four known passives; the first three
 	# keep their exact character origins, the fourth is the shared node.
-	check(known.size() == Contract.PASSIVE_COUNT, "four known passives")
+	# CHANGED CONTRACT (Phantom Executioner): five known passives; the fifth is
+	# the Reaper's second tree node (checked exactly below).
+	check(known.size() == Contract.PASSIVE_COUNT, "five known passives")
+	var phantom_known: Dictionary = known[4] if known.size() > 4 else {}
+	check(StringName(phantom_known.get("id", &"")) == Contract.PHANTOM
+		and StringName(phantom_known.get("origin_kind", &"")) == &"character_node"
+		and StringName(phantom_known.get("origin_character", &"")) == REAPER
+		and StringName(phantom_known.get("origin_node", &"")) == Contract.PHANTOM_NODE
+		and int(phantom_known.get("cost", -1)) == Contract.PHANTOM_COST
+		and String(phantom_known.get("requires_name", "")) == "Weapon Damage" and int(phantom_known.get("requires_rank", -1)) == 1
+		and StringName(phantom_known.get("lost_on", &"")) == &"character_respec" and not bool(phantom_known.get("owned", true)),
+		"Phantom Executioner: the view carries its exact Reaper tree origin data")
 	var totem_known: Dictionary = known[3] if known.size() > 3 else {}
 	check(StringName(totem_known.get("id", &"")) == TOTEM and StringName(totem_known.get("origin_kind", &"")) == &"shared_node"
 		and StringName(totem_known.get("origin_node", &"")) == TOTEM_NODE and StringName(totem_known.get("origin_character", &"x")) == &""

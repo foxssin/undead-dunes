@@ -37,6 +37,7 @@ const PERSISTED := ["user://input_settings.cfg", "user://locale_settings.cfg", "
 const SIZES: Array[Vector2i] = [Vector2i(1280, 720), Vector2i(640, 480)]
 const LOCALES := ["en", "de", "pl"]
 const CHARACTER_IDS: Array[StringName] = [&"gunslinger", &"desert_reaper", &"scattergunner"]
+const Contract := preload("res://tests/fixtures/passive_contract.gd")
 const MIN_PHYSICAL_FONT := 10.0
 const SECTION_MINIMUMS := {"trees": 120, "dialog": 90, "layout": 30}
 
@@ -289,8 +290,20 @@ func _trees_scenario(dimensions: Vector2i, locale: String) -> void:
 		# (the passive's own Walking Speed I prerequisite is the third edge).
 		# CHANGED CONTRACT (character base stats): + Vitality, Armour (needs Vitality I) and
 		# Fortune (needs Shard Magnet I): 9 nodes and 3 + 2 = 5 real connectors.
-		check((dialog.node_order as Array).size() == 9, "%s: 9 nodes" % who)
-		check((dialog._edges as Array).size() == 5, "%s: connectors only for real prerequisites" % who)
+		# CHANGED CONTRACT (Phantom Executioner): the Reaper tree has a tenth node
+		# (its second passive, needs Weapon Damage I: a sixth real connector);
+		# the other two keep exactly 9 nodes / 5 connectors.
+		var node_count := int(Contract.ALL_NODE_COUNTS[character_id])
+		var edge_count := 6 if character_id == &"desert_reaper" else 5
+		check((dialog.node_order as Array).size() == node_count, "%s: %d nodes" % [who, node_count])
+		check((dialog._edges as Array).size() == edge_count, "%s: connectors only for real prerequisites" % who)
+		if character_id == &"desert_reaper":
+			var phantom_edge := false
+			for edge: Array in dialog._edges:
+				phantom_edge = phantom_edge or (String(edge[0]) == "desert_reaper.weapon_damage"
+					and String(edge[1]) == String(Contract.PHANTOM_NODE))
+			check(phantom_edge and (dialog.node_order as Array).back() == Contract.PHANTOM_NODE,
+				"%s: the Phantom Executioner node is drawn last, gated only by Weapon Damage I" % who)
 		if character_id == &"scattergunner":
 			var order_ids: Array[String] = []
 			for item: Variant in dialog.node_order:

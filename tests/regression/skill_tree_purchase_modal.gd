@@ -611,21 +611,29 @@ func _test_warden() -> void:
 	# CHANGED CONTRACT (character base stats): the Reaper tree gained the three
 	# base-stat nodes Vitality / Armour / Fortune, so the graph has exactly 9
 	# nodes (was 6). The six legacy nodes stay listed explicitly.
-	check(String(dialog.character_id) == "desert_reaper" and (dialog.node_order as Array).size() == 9,
-		"the Reaper tree has exactly nine nodes (six legacy + three base-stat nodes, step 8)")
+	# CHANGED CONTRACT (Phantom Executioner): the Reaper tree also sells a second
+	# passive, so the graph has exactly 10 nodes; the nine earlier nodes stay
+	# listed explicitly and keep their order, Phantom Executioner comes last.
+	check(String(dialog.character_id) == "desert_reaper" and (dialog.node_order as Array).size() == 10,
+		"the Reaper tree has exactly ten nodes (six legacy + three base-stat nodes + Phantom Executioner)")
 	var shown_ids := {}
 	for shown_id: StringName in dialog.node_order:
 		shown_ids[String(shown_id)] = true
 	var expected_ids := PackedStringArray(["desert_reaper.weapon_damage", "desert_reaper.walk_speed",
 		"desert_reaper.shard_radius", "desert_reaper.ultimate.titan_scythe", "desert_reaper.ultimate.last_harvest",
-		"desert_reaper.passive.warden_blades", "desert_reaper.vitality", "desert_reaper.armour", "desert_reaper.fortune"])
+		"desert_reaper.passive.warden_blades", "desert_reaper.vitality", "desert_reaper.armour", "desert_reaper.fortune",
+		"desert_reaper.passive.phantom_executioner"])
 	var missing_ids := PackedStringArray()
 	for expected_id in expected_ids:
 		if not shown_ids.has(expected_id):
 			missing_ids.append(expected_id)
 	check(missing_ids.is_empty() and shown_ids.size() == expected_ids.size(),
-		"the Reaper graph shows the legacy stats / both Ultimates / Warden Blades plus Vitality / Armour / Fortune (missing: %s)"
+		"the Reaper graph shows the legacy stats / both Ultimates / both passives plus Vitality / Armour / Fortune (missing: %s)"
 		% ", ".join(missing_ids))
+	var ordered := PackedStringArray()
+	for shown_id: StringName in dialog.node_order:
+		ordered.append(String(shown_id))
+	check(ordered == expected_ids, "the Reaper graph keeps every earlier node in place; Phantom Executioner is appended")
 	var warden_node := &"desert_reaper.passive.warden_blades"
 	await focus_node(dialog, warden_node)
 	await tap_key(KEY_ENTER)

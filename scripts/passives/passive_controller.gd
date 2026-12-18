@@ -22,6 +22,11 @@ extends Node
 #                   (bought on the SHARED page): stationary totems planted
 #                   near the player (pooled, at most two), chain lightning
 #   totem_view      its ONE ThunderTotemView (fixed sprite pools)
+#   phantom         one PhantomExecutionerEffect when Phantom Executioner is
+#                   equipped (the Reaper's second tree passive): a strike
+#                   every few seconds on the most wounded visible enemy; no
+#                   idle follower
+#   phantom_view    its ONE PhantomExecutionerView (fixed sprite pools)
 #   Any three may be equipped together (Shared Passive Slots III):
 #   independent effects, independent run ranks (their own level-up cards),
 #   independent query / ray / projectile / audio budgets. A Warden-only or
@@ -40,8 +45,9 @@ extends Node
 #                        Ultimate step): pause, every choice, travel, SECURED
 #                        and RESULT freeze every passive; no catch-up
 #   cancel_for_travel()  AREA_TRAVEL entry: everything hidden; blade ledger,
-#                        pulse charge, live revolver shots and flashes and
-#                        every live totem / arc are dropped; they reappear at
+#                        pulse charge, live revolver shots and flashes,
+#                        every live totem / arc and a pending phantom
+#                        follow-up with its drawn phantom are dropped; they reappear at
 #                        the player on the first PLAYING step of the new area
 #                        (same ranks; totems with their next wave)
 #   cancel_for_result()  SECURED finale, RESULT (death included): closes for
@@ -65,6 +71,9 @@ const ScrapView := preload("res://scripts/passives/scrap_guardians_view.gd")
 const TotemRules := preload("res://scripts/passives/thunder_totem_rules.gd")
 const TotemEffect := preload("res://scripts/passives/thunder_totem_effect.gd")
 const TotemView := preload("res://scripts/passives/thunder_totem_view.gd")
+const PhantomRules := preload("res://scripts/passives/phantom_executioner_rules.gd")
+const PhantomEffect := preload("res://scripts/passives/phantom_executioner_effect.gd")
+const PhantomView := preload("res://scripts/passives/phantom_executioner_view.gd")
 const RANK_NUMERALS: Array[String] = ["", " I", " II", " III"]
 
 var flow: RunFlow
@@ -78,6 +87,8 @@ var scrap: ScrapEffect = null
 var scrap_view: Node3D = null
 var totem: TotemEffect = null
 var totem_view: Node3D = null
+var phantom: PhantomEffect = null
+var phantom_view: Node3D = null
 var closed := false
 var _setup_done := false
 # Diagnostics.
@@ -118,6 +129,11 @@ func setup(run_flow: RunFlow, actor: Node3D, frozen_passives: Array, sfx_sink: C
 		add_child(totem_view)
 		totem = TotemEffect.new()
 		totem.setup(run_flow, actor, sfx_sink, totem_view)
+	if equipped.has(PhantomRules.ID):
+		phantom_view = PhantomView.new()
+		add_child(phantom_view)
+		phantom = PhantomEffect.new()
+		phantom.setup(run_flow, actor, sfx_sink, phantom_view)
 	return true
 
 
@@ -160,6 +176,9 @@ func advance(delta: float) -> void:
 	# The totems' chains may end the run themselves; the effect stops at once.
 	if totem != null and not closed and flow.is_playing() and not flow.secured:
 		totem.advance(delta, passive_rank(TotemRules.ID), space)
+	# The phantom's cut may end the run itself; the effect stops at once.
+	if phantom != null and not closed and flow.is_playing() and not flow.secured:
+		phantom.advance(delta, passive_rank(PhantomRules.ID), space)
 
 
 func _space() -> PhysicsDirectSpaceState3D:
@@ -169,7 +188,7 @@ func _space() -> PhysicsDirectSpaceState3D:
 
 
 func cancel_for_travel() -> void:
-	if warden == null and sentinel == null and scrap == null and totem == null:
+	if warden == null and sentinel == null and scrap == null and totem == null and phantom == null:
 		return
 	travel_cancels += 1
 	if warden != null:
@@ -182,6 +201,10 @@ func cancel_for_travel() -> void:
 	if totem != null:
 		# Every totem, arc and spark is dropped; rank and spawn countdown stay.
 		totem.reset_transient()
+	if phantom != null:
+		# The pending follow-up and the drawn phantom are dropped; rank and
+		# strike countdown stay.
+		phantom.reset_transient()
 	changed.emit()
 
 
@@ -197,6 +220,8 @@ func cancel_for_result() -> void:
 		scrap.close()
 	if totem != null:
 		totem.close()
+	if phantom != null:
+		phantom.close()
 	for view: Node3D in _views():
 		view.call("clear")
 	changed.emit()
@@ -210,6 +235,8 @@ func _exit_tree() -> void:
 		scrap.close()
 	if totem != null:
 		totem.close()
+	if phantom != null:
+		phantom.close()
 
 
 func owned_visuals() -> Array[Node3D]:
@@ -232,6 +259,8 @@ func _views() -> Array[Node3D]:
 		result.append(scrap_view)
 	if totem_view != null and is_instance_valid(totem_view):
 		result.append(totem_view)
+	if phantom_view != null and is_instance_valid(phantom_view):
+		result.append(phantom_view)
 	return result
 
 
@@ -262,6 +291,12 @@ func hud_state() -> Dictionary:
 				"targets": TotemRules.chain_targets(totem_rank), "interval": TotemRules.spawn_interval(totem_rank),
 				"totems": TotemRules.totems_per_wave(totem_rank), "live_totems": totem.live_count(),
 				"next_wave": totem.cooldown, "closed": closed})
+		elif passive_id == PhantomRules.ID and phantom != null:
+			var phantom_rank := passive_rank(PhantomRules.ID)
+			entries.append({"id": PhantomRules.ID, "name": PassiveCatalog.display_name(PhantomRules.ID),
+				"rank": phantom_rank, "damage": PhantomRules.hit_damage(phantom_rank),
+				"hits": PhantomRules.hits_per_strike(phantom_rank), "execute": PhantomRules.executes(phantom_rank),
+				"next_strike": phantom.cooldown, "pending": phantom.pending_count(), "closed": closed})
 	if entries.is_empty():
 		return {}
 	var result: Dictionary = entries[0].duplicate()
@@ -287,4 +322,5 @@ func snapshot() -> Dictionary:
 		"sentinel": sentinel.snapshot() if sentinel != null else {},
 		"scrap": scrap.snapshot() if scrap != null else {},
 		"totem": totem.snapshot() if totem != null else {},
+		"phantom": phantom.snapshot() if phantom != null else {},
 		"views": get_child_count()}

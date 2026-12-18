@@ -39,6 +39,7 @@ const PERSISTED := ["user://input_settings.cfg", "user://locale_settings.cfg", "
 const SIZES: Array[Vector2i] = [Vector2i(640, 480), Vector2i(1280, 720), Vector2i(1920, 1080)]
 const LOCALES := ["en", "de", "pl"]
 const CHARACTER_IDS: Array[StringName] = [&"gunslinger", &"desert_reaper", &"scattergunner"]
+const Contract := preload("res://tests/fixtures/passive_contract.gd")
 # 9 scenarios (3 sizes x 3 locales): selection 17 checks, tree 19 checks each.
 const SECTION_MINIMUMS := {"selection": 153, "tree": 171}
 
@@ -345,9 +346,13 @@ func _tree_scenario(dimensions: Vector2i, locale: String) -> void:
 		tab.emit_signal("pressed")
 		await frames(4)
 		var order: Array = dialog.node_order
-		check(String(dialog.character_id) == String(character_id) and order.size() == 9
+		# CHANGED CONTRACT (Phantom Executioner): the Reaper tree lists a tenth
+		# node (its second passive); the other two keep exactly nine.
+		var node_count := int(Contract.ALL_NODE_COUNTS[character_id])
+		check(String(dialog.character_id) == String(character_id) and order.size() == node_count
 			and order.has(StringName(String(character_id) + ".vitality")) and order.has(StringName(String(character_id) + ".armour"))
-			and order.has(StringName(String(character_id) + ".fortune")), "%s: 9 nodes incl. Vitality / Armour / Fortune" % who)
+			and order.has(StringName(String(character_id) + ".fortune")),
+			"%s: %d nodes incl. Vitality / Armour / Fortune" % [who, node_count])
 		var stats_label: Label = dialog.stats_label
 		var lines: PackedStringArray = dialog.call("stat_preview_lines")
 		check(stats_label != null and stats_label.is_visible_in_tree() and lines.size() == 4 and resolved(dialog.detail_box),

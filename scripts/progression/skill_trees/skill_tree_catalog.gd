@@ -63,6 +63,22 @@ extends RefCounted
 # Core + passive nodes therefore cost 32 + 6 = 38 per character
 # (without base-stat nodes); the core shape keeps nodes_for / tree_cost 32.
 #
+# LATER PASSIVE NODES: a tree may sell SEVERAL distinct passives. A passive
+# template appended after the base-stat nodes existed carries
+# "after_base_stats": true; passive_nodes_for() still lists it (template
+# order), but all_nodes_for() places it AFTER the base-stat nodes, so every
+# earlier node keeps its exact position. One exists:
+#
+#   desert_reaper.passive.phantom_executioner
+#                                         branch "weapon", tier 1, 1 rank,
+#                                         8 Reaper SP, requires Weapon
+#                                         Damage rank 1 (a SIBLING of Titan
+#                                         Scythe; neither requires the other;
+#                                         9 SP from an empty tree)
+#
+# The Desert Reaper therefore has TWO passive nodes, 10 nodes in all and
+# full_tree_cost() 56 + 8 = 64; the other two characters keep 9 / 56.
+#
 # BASE-STAT NODES (docs/ARCHITECTURE.md "Character base stats"):
 # three ALWAYS-ACTIVE permanent stat nodes per character, APPENDED after the
 # passive nodes (base_stat_nodes_for). They are kind "stat" (bought rank by
@@ -79,10 +95,11 @@ extends RefCounted
 #   fortune   +10 / +20 / +30 % relative Luck       costs 1 / 2 / 3
 #
 # 18 SP more per character: full_tree_cost() = 38 + 18 = 56 for every
-# character (base_stat_tree_cost() 18). nodes_for() / tree_cost() (5 nodes /
+# character without a later passive node (base_stat_tree_cost() 18; the
+# Reaper adds 8, see LATER PASSIVE NODES). nodes_for() / tree_cost() (5 nodes /
 # 32 SP) and passive_nodes_for() keep their own meaning;
-# all_nodes_for() = nodes_for + passive_nodes_for + base_stat_nodes_for, in
-# that order, so core and passive nodes keep stable positions.
+# all_nodes_for() = nodes_for + earlier passive nodes + base_stat_nodes_for +
+# later passive nodes, in that order, so every node keeps a stable position.
 # ---------------------------------------------------------------------------
 
 const UltimateCatalog := preload("res://scripts/ultimates/ultimate_catalog.gd")
@@ -174,6 +191,9 @@ const PASSIVE_TEMPLATES := [
 	# Appended: the Scattergunner's Scrap Guardians.
 	{"passive": &"scrap_guardians", "character": &"scattergunner", "branch": BRANCH_STRIDE, "tier": 1, "cost": 6,
 		"requires": "walk_speed", "requires_rank": 1},
+	# Appended: the Desert Reaper's SECOND passive (see LATER PASSIVE NODES).
+	{"passive": &"phantom_executioner", "character": &"desert_reaper", "branch": BRANCH_WEAPON, "tier": 1, "cost": 8,
+		"requires": "weapon_damage", "requires_rank": 1, "after_base_stats": true},
 ]
 
 
@@ -255,7 +275,7 @@ static func passive_nodes_for(character_id: StringName) -> Array[Dictionary]:
 			"requires": node_id(character_id, String(template["requires"])),
 			"requires_rank": int(template["requires_rank"]), "ultimate": &"", "passive": passive_id,
 			"name": PassiveCatalog.display_name(passive_id), "description": PassiveCatalog.description(passive_id),
-			"effect": ""})
+			"effect": "", "after_base_stats": bool(template.get("after_base_stats", false))})
 	return result
 
 
@@ -296,11 +316,18 @@ static func base_stat_tree_cost(character_id: StringName) -> int:
 
 
 static func all_nodes_for(character_id: StringName) -> Array[Dictionary]:
-	# nodes_for(), then passive_nodes_for(), then base_stat_nodes_for()
-	# (purchases, respec, ledger, menu). Earlier nodes keep their positions.
+	# nodes_for(), then the earlier passive nodes, then base_stat_nodes_for(),
+	# then the LATER passive nodes (purchases, respec, ledger, menu). Earlier
+	# nodes keep their positions (see LATER PASSIVE NODES).
 	var result := nodes_for(character_id)
-	result.append_array(passive_nodes_for(character_id))
+	var later: Array[Dictionary] = []
+	for entry in passive_nodes_for(character_id):
+		if bool(entry.get("after_base_stats", false)):
+			later.append(entry)
+		else:
+			result.append(entry)
 	result.append_array(base_stat_nodes_for(character_id))
+	result.append_array(later)
 	return result
 
 

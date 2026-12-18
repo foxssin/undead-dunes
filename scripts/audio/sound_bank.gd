@@ -365,6 +365,26 @@ const SFX := {
 			{"wave": "triangle", "f0": 140.0, "f1": 70.0, "at": 0.005, "len": 0.08, "vol": 0.3, "attack": 0.002, "release": 0.04},
 		],
 	},
+	&"phantom_slash": {
+		# PHANTOM EXECUTIONER (Reaper passive, scripts/passives/): ONE spectral
+		# scythe slash per resolved hit, requested in the SAME step as the
+		# phantom's contact frame (the follow-up and an execution use their own
+		# pitch, never a second voice). An airy band-limited noise WHOOSH whose
+		# filter sweeps down (the blade through the air), a thin high sine-like
+		# triangle ring that slides up (the luminous edge) and a soft, hollow
+		# low pulse breath (the phantom): breathy and ghostly, clearly unlike
+		# the Sentinel's report, the Scrap clang or the Totem crackle. Its own
+		# one-voice group with a 0.2 s floor (the 0.25 s follow-up still
+		# sounds); steal_pool false: it only takes a FREE voice and never
+		# evicts a weapon, UI or warning voice. Original synthesized material.
+		"volume_db": -16.0, "pitch_jitter": 0.04, "group": &"phantom_executioner", "max_voices": 1,
+		"min_interval": 0.2, "steal": false, "priority": 1, "steal_pool": false, "gameplay": true,
+		"layers": [
+			{"wave": "noise", "f0": 22050.0, "lp0": 9000.0, "lp1": 1400.0, "len": 0.16, "vol": 0.42, "attack": 0.02, "release": 0.07, "seed": 0x9A55},
+			{"wave": "triangle", "f0": 1400.0, "f1": 2600.0, "at": 0.03, "len": 0.12, "vol": 0.16, "vib_rate": 9.0, "vib_depth": 0.02, "attack": 0.01, "release": 0.06},
+			{"wave": "pulse", "duty": 0.125, "f0": 220.0, "f1": 150.0, "at": 0.01, "len": 0.14, "vol": 0.1, "attack": 0.03, "release": 0.07},
+		],
+	},
 	&"bloated_spit_charge": {
 		# BLOATED POISON SPIT (ballistic lob): ONE wet, rising gurgle when a
 		# warning starts (never per frame). Bubbly low-passed noise swelling

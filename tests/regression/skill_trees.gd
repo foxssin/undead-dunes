@@ -272,11 +272,26 @@ func _test_catalog() -> void:
 	# character. The passive-inclusive 38 SP part (passive_nodes_for +
 	# nodes_for) is still checked exactly below via the core shape plus the
 	# passive price, and nodes_for() / tree_cost() keep the core 5 / 32 shape.
-	check(TreeCatalog.all_nodes_for(&"desert_reaper").size() == 9 and TreeCatalog.full_tree_cost(&"desert_reaper") == 56,
-		"the Reaper: 9 nodes, 56 SP (38 + 18 base-stat SP, step 8)")
-	check(TreeCatalog.passive_nodes_for(&"desert_reaper").size() == 1
+	# CHANGED CONTRACT (Phantom Executioner): the Reaper's tree also sells a
+	# SECOND passive, Phantom Executioner (8 SP, Weapon Damage rank 1),
+	# appended after the base stats: 10 nodes / 64 SP. Every earlier part is
+	# still checked exactly: the pre-step-8 part (core + Warden Blades) is
+	# 6 nodes / 38 SP and the passive-inclusive part without base stats 46.
+	var phantom := TreeCatalog.node(&"desert_reaper.passive.phantom_executioner")
+	check(TreeCatalog.all_nodes_for(&"desert_reaper").size() == 10 and TreeCatalog.full_tree_cost(&"desert_reaper") == 64
+		and TreeCatalog.full_tree_cost(&"desert_reaper") - TreeCatalog.total_cost(phantom) == 56,
+		"the Reaper: 10 nodes, 64 SP (the former 56 SP + 8 SP Phantom Executioner)")
+	check(TreeCatalog.passive_nodes_for(&"desert_reaper").size() == 2
+		and StringName(TreeCatalog.passive_nodes_for(&"desert_reaper")[0].id) == &"desert_reaper.passive.warden_blades"
+		and StringName(TreeCatalog.passive_nodes_for(&"desert_reaper")[1].id) == &"desert_reaper.passive.phantom_executioner"
 		and TreeCatalog.tree_cost(&"desert_reaper") + TreeCatalog.total_cost(warden) == 38,
-		"the Reaper's pre-step-8 part is still 6 nodes / 38 SP")
+		"the Reaper's core + Warden Blades part is still 6 nodes / 38 SP; two passive nodes in template order")
+	check(not phantom.is_empty() and StringName(phantom.kind) == TreeCatalog.KIND_PASSIVE and TreeCatalog.total_cost(phantom) == 8
+		and StringName(phantom.requires) == &"desert_reaper.weapon_damage" and int(phantom.requires_rank) == 1
+		and StringName(phantom.branch) == TreeCatalog.BRANCH_WEAPON and int(phantom.tier) == 1
+		and StringName(phantom.passive) == &"phantom_executioner"
+		and TreeCatalog.cost_of_rank(TreeCatalog.node(&"desert_reaper.weapon_damage"), 1) + TreeCatalog.total_cost(phantom) == 9,
+		"Phantom Executioner: 8 SP, needs Weapon Damage rank 1 (9 SP from an empty tree), Weapon tier 1")
 	# CHANGED CONTRACT (Sentinel Revolvers): the Gunslinger's tree also sells Sentinel
 	# Revolvers (6 SP, Walking Speed rank 1); base stats add 18 SP.
 	check(TreeCatalog.all_nodes_for(&"gunslinger").size() == 9 and TreeCatalog.full_tree_cost(&"gunslinger") == 56,
@@ -286,9 +301,16 @@ func _test_catalog() -> void:
 	check(TreeCatalog.all_nodes_for(&"scattergunner").size() == 9 and TreeCatalog.full_tree_cost(&"scattergunner") == 56,
 		"the Scattergunner: 9 nodes, 56 SP (package 3c + step 8)")
 	for character_id in CHARACTER_IDS:
+		# CHANGED CONTRACT (Phantom Executioner): the later Reaper passive is
+		# outside the old 38 SP tree as well; removing it too leaves exactly 38.
+		var later_cost := 0
+		for entry in TreeCatalog.passive_nodes_for(character_id):
+			if bool(entry.get("after_base_stats", false)):
+				later_cost += TreeCatalog.total_cost(entry)
 		check(TreeCatalog.base_stat_nodes_for(character_id).size() == 3
-			and TreeCatalog.full_tree_cost(character_id) - TreeCatalog.base_stat_tree_cost(character_id) == 38,
-			"%s: removing the three step-8 base-stat nodes leaves exactly the old 38 SP tree" % character_id)
+			and TreeCatalog.full_tree_cost(character_id) - TreeCatalog.base_stat_tree_cost(character_id) - later_cost == 38
+			and later_cost == (8 if character_id == &"desert_reaper" else 0),
+			"%s: removing the three step-8 base-stat nodes (and a later passive) leaves exactly the old 38 SP tree" % character_id)
 	var sentinel := TreeCatalog.node(&"gunslinger.passive.sentinel_revolvers")
 	check(not sentinel.is_empty() and StringName(sentinel.kind) == TreeCatalog.KIND_PASSIVE and TreeCatalog.total_cost(sentinel) == 6
 		and StringName(sentinel.requires) == &"gunslinger.walk_speed" and int(sentinel.requires_rank) == 1
@@ -1023,8 +1045,20 @@ func _test_service() -> void:
 		and (view.branches as Array).size() == 4,
 		"the view: points, nine nodes (Sentinel Revolvers + three base stats), four branches, total 56")
 	var reaper_view: Dictionary = gp.get_skill_tree_view(&"desert_reaper")
-	check((reaper_view.nodes as Array).size() == 9 and int(reaper_view.tree_cost) == 56,
-		"package 3a + step 8: the Reaper view has nine nodes (Warden Blades and base stats included), total 56")
+	# CHANGED CONTRACT (Phantom Executioner): the Reaper view also lists the
+	# second passive node LAST (ten nodes, total 64); the earlier nine keep
+	# their exact order.
+	var reaper_nodes: Array = reaper_view.nodes
+	var reaper_order: Array[StringName] = []
+	for item: Variant in reaper_nodes:
+		reaper_order.append(StringName((item as Dictionary).get("id", &"")))
+	var expected_order: Array[StringName] = []
+	for entry in TreeCatalog.all_nodes_for(&"desert_reaper"):
+		expected_order.append(StringName(entry.id))
+	check(reaper_nodes.size() == 10 and int(reaper_view.tree_cost) == 64 and reaper_order == expected_order
+		and reaper_order[5] == &"desert_reaper.passive.warden_blades"
+		and reaper_order[9] == &"desert_reaper.passive.phantom_executioner",
+		"the Reaper view has ten nodes (both passives and base stats included), Phantom Executioner last, total 64")
 	var writes := store.writes
 	var bought: Dictionary = gp.purchase_skill_node(&"gunslinger", &"gunslinger.weapon_damage")
 	check(bool(bought.ok) and bool(bought.saved) and store.writes > writes, "an accepted purchase is saved at once")

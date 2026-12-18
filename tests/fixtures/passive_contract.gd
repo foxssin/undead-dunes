@@ -16,18 +16,40 @@ const WARDEN := &"warden_blades"
 const SENTINEL := &"sentinel_revolvers"
 const SCRAP := &"scrap_guardians"
 const TOTEM := &"thunder_totem"
+const PHANTOM := &"phantom_executioner"
 # Catalog (= display) order of every shipped automatic passive.
-const PASSIVES: Array[StringName] = [WARDEN, SENTINEL, SCRAP, TOTEM]
-const PASSIVE_COUNT := 4
+const PASSIVES: Array[StringName] = [WARDEN, SENTINEL, SCRAP, TOTEM, PHANTOM]
+const PASSIVE_COUNT := 5
+# The catalog before Phantom Executioner (still an exact prefix).
+const PASSIVES_BEFORE_PHANTOM: Array[StringName] = [WARDEN, SENTINEL, SCRAP, TOTEM]
 # Filter counts of the selection dialog (All / Offensive / Defensive / Utility).
-const OFFENSIVE: Array[StringName] = [WARDEN, SENTINEL, TOTEM]
+const OFFENSIVE: Array[StringName] = [WARDEN, SENTINEL, TOTEM, PHANTOM]
 const DEFENSIVE: Array[StringName] = [SCRAP]
 const UTILITY: Array[StringName] = []
 # Passives sold by a character tree node and by a shared node.
-const CHARACTER_ORIGIN_PASSIVES: Array[StringName] = [WARDEN, SENTINEL, SCRAP]
+const CHARACTER_ORIGIN_PASSIVES: Array[StringName] = [WARDEN, SENTINEL, SCRAP, PHANTOM]
 const SHARED_ORIGIN_PASSIVES: Array[StringName] = [TOTEM]
 const TOTEM_NODE := &"shared.thunder_totem"
 const TOTEM_COST := 8
+
+# Character tree passive nodes. The Desert Reaper sells TWO passives (Warden
+# Blades, then Phantom Executioner); every other character exactly one.
+const WARDEN_NODE := &"desert_reaper.passive.warden_blades"
+const PHANTOM_NODE := &"desert_reaper.passive.phantom_executioner"
+const PHANTOM_COST := 8
+# Cheapest path from an empty Reaper tree: Weapon Damage I (1) + the node (8).
+const PHANTOM_PATH_COST := 9
+const PHANTOM_REQUIRES := &"desert_reaper.weapon_damage"
+const PASSIVE_NODES := {
+	&"desert_reaper": [WARDEN_NODE, PHANTOM_NODE],
+	&"gunslinger": [&"gunslinger.passive.sentinel_revolvers"],
+	&"scattergunner": [&"scattergunner.passive.scrap_guardians"],
+}
+# all_nodes_for() sizes and full_tree_cost() (core 32 + passives + base 18).
+const ALL_NODE_COUNTS := {&"desert_reaper": 10, &"gunslinger": 9, &"scattergunner": 9}
+const FULL_TREE_COSTS := {&"desert_reaper": 64, &"gunslinger": 56, &"scattergunner": 56}
+# Core + passive part (without the 18 SP of the base-stat nodes).
+const CORE_AND_PASSIVE_COSTS := {&"desert_reaper": 46, &"gunslinger": 38, &"scattergunner": 38}
 
 # Shared skill nodes in catalog order and their purchasable total.
 const SHARED_NODES: Array[StringName] = [&"shared.cure_capacity", &"shared.starting_cure", &"shared.insight",
@@ -51,6 +73,14 @@ static func has_prefix(list: Array, prefix: Array) -> bool:
 		if list[index] != prefix[index]:
 			return false
 	return true
+
+
+static func passive_node_ids(character_id: StringName) -> Array[StringName]:
+	# The exact passive node ids of one character tree, in template order.
+	var result: Array[StringName] = []
+	for value: Variant in PASSIVE_NODES.get(character_id, []):
+		result.append(StringName(value))
+	return result
 
 
 static func filter_label(name: String, count: int) -> String:

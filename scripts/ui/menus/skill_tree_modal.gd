@@ -97,6 +97,9 @@ const NARROW_WINDOW := Style.COMPACT_WINDOW
 const NODE_WIDTH := 152.0
 const NODE_MIN_HEIGHT := 132.0
 const COLUMN_GAP := 26.0
+# The narrowest a node column may shrink to when a tree has more columns than
+# fit at 96 px (see _relayout_graph).
+const MIN_FIT_WIDTH := 72.0
 const ROW_GAP := 56.0
 const DETAIL_WIDTH := 380.0
 const LINK_WIDTH := 4.0
@@ -974,7 +977,11 @@ func _relayout_graph() -> void:
 	var factor := Style.COMPACT_SCALE if compact else 1.0
 	var gap := COLUMN_GAP * factor
 	var available := maxf(graph.size.x, 240.0)
-	var width := clampf((available - gap * (_columns - 1.0)) / _columns, 96.0, NODE_WIDTH * factor)
+	# Columns are at least 96 px wide; a tree with more columns than fit (the
+	# Reaper's two passive nodes add a sixth) shrinks them to the available
+	# width instead of clipping (never below MIN_FIT_WIDTH).
+	var fit := (available - gap * (_columns - 1.0)) / _columns
+	var width := clampf(fit, clampf(fit, MIN_FIT_WIDTH, 96.0), NODE_WIDTH * factor)
 	var total_width := width * _columns + gap * (_columns - 1.0)
 	var left := floorf(maxf(0.0, (available - total_width) * 0.5))
 	var header := 0.0
@@ -1226,6 +1233,28 @@ static func compact_node_name(source_name: String) -> String:
 	return source_name
 
 
+# Node names that have a COMPACT_NODE_CONTEXT catalog entry: the same English
+# source, translated per language for the narrow compact node title only. A
+# language whose full name is one long compound (DE "Waffenschaden",
+# "Phantomhenker") gives a short, valid word there ("Schaden", "Henker");
+# English and Polish repeat the full name. Six-column trees (a character
+# with a second passive node, e.g. the Reaper, later the Scattergunner) add
+# their long names here plus one catalog entry per language.
+const COMPACT_NODE_CONTEXT := "compact skill node"
+const COMPACT_CONTEXT_NAMES: Array[String] = ["Weapon Damage", "Shard Magnet", "Warden Blades", "Phantom Executioner"]
+
+
+static func compact_node_title(source_name: String) -> String:
+	# The translated title of a node in the COMPACT graph (never used by the
+	# detail panel, the purchase dialog or any message).
+	var short_source := compact_node_name(source_name)
+	if short_source != source_name:
+		return LocText.translate(short_source)
+	if COMPACT_CONTEXT_NAMES.has(source_name):
+		return LocText.translate(source_name, COMPACT_NODE_CONTEXT)
+	return LocText.translate(source_name)
+
+
 func _paint_node(id: StringName, source_name: String, rank_line: String, state_line: String, filled: int,
 		maximum: int, _state: StringName, done: bool, locked: bool, short: bool) -> void:
 	var labels: Array = node_labels.get(id, [])
@@ -1233,7 +1262,7 @@ func _paint_node(id: StringName, source_name: String, rank_line: String, state_l
 	if labels.size() < 3 or button == null:
 		return
 	var accent := Style.accent(character_id)
-	(labels[0] as Label).text = LocText.translate(compact_node_name(source_name) if compact else source_name)
+	(labels[0] as Label).text = compact_node_title(source_name) if compact else LocText.translate(source_name)
 	(labels[1] as Label).text = rank_line
 	(labels[2] as Label).text = state_line
 	var state_color := INK
@@ -1422,6 +1451,12 @@ func _detail_effect_text(node_view: Dictionary, kind: StringName) -> String:
 		text += "\n" + sentinel_numbers_text()
 	elif kind == TreeCatalog.KIND_PASSIVE and StringName(node_view.get("passive", &"")) == ScrapRules.ID:
 		text += "\n" + scrap_numbers_text()
+	elif kind == TreeCatalog.KIND_PASSIVE and StringName(node_view.get("passive", &"")) != &"":
+		# Every later tree passive (Phantom Executioner): the same exact numbers
+		# the selection dialog shows (PassiveEffectText).
+		var numbers := EffectText.base_text(StringName(node_view.get("passive", &"")))
+		if not numbers.is_empty():
+			text += "\n" + numbers
 	return text
 
 

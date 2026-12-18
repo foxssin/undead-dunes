@@ -47,6 +47,7 @@ extends SceneTree
 
 const CHARACTERS := preload("res://scripts/characters/character_catalog.gd")
 const TreeCatalog := preload("res://scripts/progression/skill_trees/skill_tree_catalog.gd")
+const Contract := preload("res://tests/fixtures/passive_contract.gd")
 const TreeRules := preload("res://scripts/progression/skill_trees/skill_tree_rules.gd")
 const TreeBuild := preload("res://scripts/progression/skill_trees/skill_tree_build.gd")
 const Economy := preload("res://scripts/progression/profiles/profile_economy.gd")
@@ -255,16 +256,32 @@ func _test_catalog() -> void:
 			and int(armour.requires_rank) == 1, "%s: Armour needs Vitality I" % character_id)
 		check(StringName(fortune.branch) == TreeCatalog.BRANCH_HARVEST and StringName(fortune.requires) == _id(character_id, "shard_radius")
 			and int(fortune.requires_rank) == 1, "%s: Fortune (Harvest) needs Shard Magnet I" % character_id)
-		check(TreeCatalog.full_tree_cost(character_id) == 56 and TreeCatalog.base_stat_tree_cost(character_id) == 18,
-			"%s: full tree 56 SP (base stats 18)" % character_id)
+		# CHANGED CONTRACT (Phantom Executioner): the Reaper's tree sells a second
+		# passive (8 SP), so its full tree is 64 SP; the other two keep 56. The
+		# base-stat part stays 18 SP for everyone.
+		check(TreeCatalog.full_tree_cost(character_id) == int(Contract.FULL_TREE_COSTS[character_id])
+			and TreeCatalog.base_stat_tree_cost(character_id) == 18
+			and TreeCatalog.full_tree_cost(character_id) - TreeCatalog.base_stat_tree_cost(character_id)
+				== int(Contract.CORE_AND_PASSIVE_COSTS[character_id]),
+			"%s: full tree %d SP (base stats 18)" % [character_id, int(Contract.FULL_TREE_COSTS[character_id])])
+		var passive_ids: Array[StringName] = []
+		for entry in TreeCatalog.passive_nodes_for(character_id):
+			passive_ids.append(StringName(entry.id))
 		check(TreeCatalog.nodes_for(character_id).size() == 5 and TreeCatalog.tree_cost(character_id) == 32
-			and TreeCatalog.passive_nodes_for(character_id).size() == 1, "%s: the 2a shape and passive part unchanged" % character_id)
+			and passive_ids == Contract.passive_node_ids(character_id), "%s: the core five-node shape and the exact passive nodes" % character_id)
 		var all := TreeCatalog.all_nodes_for(character_id)
 		var order: Array[StringName] = []
 		for entry in all:
 			order.append(StringName(entry.id))
-		check(all.size() == 9 and order.slice(6) == [_id(character_id, "vitality"), _id(character_id, "armour"),
-			_id(character_id, "fortune")], "%s: base stats APPENDED after the six older nodes" % character_id)
+		# The base stats still follow the six older nodes at indices 6..8; a later
+		# passive node (Reaper only) is appended after them (index 9).
+		var later: Array[StringName] = []
+		for id in Contract.passive_node_ids(character_id).slice(1):
+			later.append(id)
+		check(all.size() == int(Contract.ALL_NODE_COUNTS[character_id]) and order.slice(6, 9) == [_id(character_id, "vitality"),
+			_id(character_id, "armour"), _id(character_id, "fortune")] and order.slice(9) == later
+			and order[5] == Contract.passive_node_ids(character_id)[0],
+			"%s: base stats APPENDED after the six older nodes, later passives after them" % character_id)
 		check(TreeCatalog.character_of_node(_id(character_id, "fortune")) == character_id
 			and TreeCatalog.cost_of_rank(armour, 4) == -1 and TreeCatalog.cost_of_rank(armour, 0) == -1,
 			"%s: owner lookup and no price outside 1..3" % character_id)

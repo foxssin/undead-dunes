@@ -39,6 +39,11 @@ extends RefCounted
 #                        shared.thunder_totem
 #                        (8 SP of the character being viewed, no
 #                        prerequisite; the shared respec removes it)
+#   phantom_executioner  character node                              phantom_executioner
+#                        desert_reaper.passive.phantom_executioner
+#                        (8 Reaper SP, requires Weapon Damage 1; the
+#                        Reaper's SECOND passive node, a sibling of
+#                        the first Ultimate)
 #
 # Catalog order is the stable display order (loadout panel, passive
 # selection dialog); entries are only ever APPENDED.
@@ -58,6 +63,7 @@ const WARDEN_BLADES := &"warden_blades"
 const SENTINEL_REVOLVERS := &"sentinel_revolvers"
 const SCRAP_GUARDIANS := &"scrap_guardians"
 const THUNDER_TOTEM := &"thunder_totem"
+const PHANTOM_EXECUTIONER := &"phantom_executioner"
 const NONE := &""
 
 # Origin kinds (see ORIGIN DESCRIPTORS). Stable data values: never rename.
@@ -100,6 +106,12 @@ const PASSIVES := [
 		"upgrade_id": &"thunder_totem", "name": "Thunder Totem",
 		"description": "Every few seconds a thunder totem rises on open ground near you and strikes nearby visible enemies with chain lightning for a short time. Works for every character once equipped; level-ups can improve it.",
 		"icon": &"thunder_totem", "category": CATEGORY_OFFENSIVE},
+	# Appended: the Desert Reaper's second tree passive.
+	{"id": PHANTOM_EXECUTIONER,
+		"origin": {"kind": ORIGIN_CHARACTER_NODE, "character": &"desert_reaper", "node": &"desert_reaper.passive.phantom_executioner"},
+		"upgrade_id": &"phantom_executioner", "name": "Phantom Executioner",
+		"description": "Every few seconds a hooded phantom appears behind the most wounded visible enemy near you and cuts it with a luminous scythe. Works for every character once equipped; level-ups can improve it.",
+		"icon": &"phantom_executioner", "category": CATEGORY_OFFENSIVE},
 ]
 
 
