@@ -26,6 +26,9 @@ extends RefCounted
 #                       boss channel) is involved, the
 #                       direct-hit scope note (never secondary, passive or
 #                       Ultimate damage)
+#   trait_text(mods, condition, effect)  the same plus ONE line for the
+#                       trait's sanitized effect (effect_row: Vampirism's kill
+#                       count and heal, Second Wind's exact health share)
 # Decimals use LocText.format_number (decimal comma in German / Polish).
 # ---------------------------------------------------------------------------
 
@@ -41,7 +44,12 @@ const TRAIT_CHANNEL_MESSAGES := {
 	TraitSet.CHANNEL_ARMOUR: "{value} percentage points armour (total armour still at most 50%)",
 	TraitSet.CHANNEL_ATTACK_RATE: "{value}% attack rate",
 	TraitSet.CHANNEL_ELITE_WEAPON_DAMAGE: "{value}% weapon damage against elites and bosses only",
+	TraitSet.CHANNEL_RUN_XP: "{value}% experience for your run level only (no Skill Points, Coins or mutation effects)",
 }
+# One English source message per effect kind (see effect_row).
+const KILL_HEAL_MESSAGE := "Every {kills} kills by you or your own passives restore {heal} health (never above the maximum; nothing is stored at full health)"
+const RESCUE_MESSAGE := "Once per run, a hit that would empty your health leaves you at exactly {percent}% of your maximum health instead. Travel never restores it; the normal hit immunity applies and the infection is unchanged."
+const RESCUE_CHARGES_MESSAGE := "{charges} times per run, a hit that would empty your health leaves you at exactly {percent}% of your maximum health instead. Travel never restores it; the normal hit immunity applies and the infection is unchanged."
 # One English source message per condition kind ({value} = "+40").
 const LOW_HEALTH_MESSAGE := "{value}% weapon damage while your health is below {threshold}% of its maximum"
 const MOMENTUM_MESSAGE := "Up to {value}% walking speed, built up evenly over {seconds} s of continuous walking"
@@ -72,11 +80,11 @@ static func base_text(passive_id: StringName) -> String:
 			return phantom_base_text()
 	if PassiveCatalog.is_trait(passive_id):
 		var data := PassiveCatalog.entry(passive_id)
-		return trait_text(data.get("modifiers", {}), data.get("condition", {}))
+		return trait_text(data.get("modifiers", {}), data.get("condition", {}), data.get("effect", {}))
 	return ""
 
 
-static func trait_text(modifiers: Variant, condition: Variant = {}) -> String:
+static func trait_text(modifiers: Variant, condition: Variant = {}, effect: Variant = {}) -> String:
 	# See trait_text(mods) above; the same text for every character.
 	var lines := PackedStringArray([LocText.translate(TRAIT_NOTE)])
 	lines.append_array(trait_rows(modifiers))
@@ -84,6 +92,9 @@ static func trait_text(modifiers: Variant, condition: Variant = {}) -> String:
 	var row := condition_row(clean_condition)
 	if not row.is_empty():
 		lines.append(row)
+	var event_row := effect_row(effect)
+	if not event_row.is_empty():
+		lines.append(event_row)
 	var clean_modifiers := TraitSet.sanitize_modifiers(modifiers)
 	if clean_modifiers.has(TraitSet.CHANNEL_WEAPON_DAMAGE) or clean_modifiers.has(TraitSet.CHANNEL_ELITE_WEAPON_DAMAGE) \
 			or StringName(clean_condition.get("channel", &"")) == TraitSet.CHANNEL_WEAPON_DAMAGE:
@@ -111,6 +122,26 @@ static func condition_row(condition: Variant) -> String:
 			"max": ("+" if top > 0.0 else "-") + LocText.format_number(absf(top) * 100.0, 0, 1)})
 	return LocText.tr_format(MOMENTUM_MESSAGE, {"value": signed,
 		"seconds": LocText.format_number(float(clean["ramp_seconds"]), 0, 2)})
+
+
+static func effect_row(effect: Variant) -> String:
+	# The one line of a sanitized effect ("" when malformed / none): its exact
+	# numbers (kills and heal; the health share and, above one, the charges).
+	var clean := TraitSet.sanitize_effect(effect)
+	if clean.is_empty():
+		return ""
+	if StringName(clean["kind"]) == TraitSet.EFFECT_KILL_HEAL:
+		return LocText.tr_format(KILL_HEAL_MESSAGE, {"kills": int(clean["kills"]),
+			"heal": LocText.format_number(float(clean["heal"]), 0, 1)})
+	var percent := LocText.format_number(float(clean["health"]) * 100.0, 0, 1)
+	if int(clean["charges"]) == 1:
+		return LocText.tr_format(RESCUE_MESSAGE, {"percent": percent})
+	return LocText.tr_format(RESCUE_CHARGES_MESSAGE, {"percent": percent, "charges": int(clean["charges"])})
+
+
+static func effect_source_messages() -> PackedStringArray:
+	# The English effect messages (localization/*.po hold EN / DE / PL).
+	return PackedStringArray([KILL_HEAL_MESSAGE, RESCUE_MESSAGE, RESCUE_CHARGES_MESSAGE])
 
 
 static func condition_source_messages() -> PackedStringArray:

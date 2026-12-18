@@ -472,12 +472,16 @@ func plain_hit(payload: RefCounted) -> float:
 
 func _test_catalog() -> void:
 	var traits: Array[StringName] = [BERSERKER, IRON_SKIN, PREDATOR]
-	check(traits == Contract.COMBAT_TRAITS and PassiveCatalog.ids().slice(9) == traits
+	# CHANGED CONTRACT (recovery traits): three more entries follow the combat
+	# traits, which stay entries 10-12 (traits 4-6) in this exact order.
+	check(traits == Contract.COMBAT_TRAITS and PassiveCatalog.ids().slice(9, 12) == traits
 		and Contract.has_prefix(PassiveCatalog.ids(), Contract.PASSIVES_BEFORE_COMBAT_TRAITS)
-		and PassiveCatalog.ids() == Contract.CATALOG_PASSIVES and PassiveCatalog.ids().size() == 12
-		and PassiveCatalog.trait_ids() == Contract.TRAIT_PASSIVES and PassiveCatalog.trait_ids().slice(3) == traits
+		and Contract.has_prefix(PassiveCatalog.ids(), Contract.PASSIVES_BEFORE_RECOVERY_TRAITS)
+		and Contract.PASSIVES_BEFORE_RECOVERY_TRAITS.slice(9) == traits
+		and PassiveCatalog.ids() == Contract.CATALOG_PASSIVES and PassiveCatalog.ids().size() == 15
+		and PassiveCatalog.trait_ids() == Contract.TRAIT_PASSIVES and PassiveCatalog.trait_ids().slice(3, 6) == traits
 		and PassiveCatalog.automatic_ids() == Contract.AUTOMATIC_PASSIVES,
-		"Berserker, Iron Skin, Predator appended after the nine earlier entries (12 catalog entries, 6 traits)")
+		"Berserker, Iron Skin, Predator after the nine earlier entries (entries 10-12 of 15, traits 4-6 of 9)")
 	var cards: Array[StringName] = []
 	for definition: Variant in UpgradeCatalog.passive_cards():
 		cards.append(StringName((definition as Object).get("passive_id")))
@@ -560,11 +564,16 @@ func _test_catalog() -> void:
 				present = present and catalog.contains("msgstr \"%s\"" % String(translated[index]))
 		check(present, "%s.po carries every new trait message (names translated in DE / PL)" % language)
 	# Filters: Offensive 9, Defensive 2, Utility 1 (unchanged: Momentum).
+	# CHANGED CONTRACT (recovery traits): Defensive and Utility grew after
+	# these entries (exact prefixes); Offensive is unchanged.
 	check(PassiveCatalog.in_category(&"offensive") == Contract.OFFENSIVE
 		and PassiveCatalog.in_category(&"offensive").slice(7) == [BERSERKER, PREDATOR]
-		and PassiveCatalog.in_category(&"defensive") == [&"scrap_guardians", IRON_SKIN]
-		and PassiveCatalog.in_category(&"utility") == [MOMENTUM] and PassiveCatalog.in_category(&"").size() == 12,
-		"filters: Offensive 9 (Berserker, Predator appended), Defensive 2 (Iron Skin), Utility 1 (Momentum)")
+		and Contract.has_prefix(PassiveCatalog.in_category(&"defensive"), [&"scrap_guardians", IRON_SKIN])
+		and Contract.DEFENSIVE_BEFORE_RECOVERY_TRAITS == [&"scrap_guardians", IRON_SKIN]
+		and Contract.has_prefix(PassiveCatalog.in_category(&"utility"), [MOMENTUM])
+		and Contract.FILTER_COUNTS_BEFORE_RECOVERY_TRAITS == {&"": 12, &"offensive": 9, &"defensive": 2, &"utility": 1}
+		and PassiveCatalog.in_category(&"").size() == 15,
+		"filters: Offensive 9 (Berserker, Predator appended), Defensive starts Scrap, Iron Skin; Utility starts Momentum")
 	check((Effect.call("source_messages") as PackedStringArray).has(String(NEW_MESSAGES[3]))
 		and (Effect.call("source_messages") as PackedStringArray).has(String(NEW_MESSAGES[4]))
 		and (Effect.call("source_messages") as PackedStringArray).has(String(NEW_MESSAGES[5]))
@@ -627,12 +636,15 @@ func _test_rules() -> void:
 	var iron_snapshot := iron.snapshot()
 	var iron_factors: Dictionary = iron_snapshot.get("factors", {})
 	var iron_points: Dictionary = iron_snapshot.get("points", {})
-	check(iron_snapshot.get("traits") == [IRON_SKIN] and iron_factors.size() == 5 and not iron_factors.has(ARMOUR)
+	# CHANGED CONTRACT (recovery traits): the appended run-level XP channel is
+	# a sixth factor, exactly 1.0 for Iron Skin.
+	check(iron_snapshot.get("traits") == [IRON_SKIN] and iron_factors.size() == 6 and not iron_factors.has(ARMOUR)
 		and near(float(iron_factors.get(WALK, 0.0)), IRON_WALK_FACTOR) and float(iron_factors.get(HP, 0.0)) == 1.0
 		and float(iron_factors.get(DAMAGE, 0.0)) == 1.0 and float(iron_factors.get(RATE, 0.0)) == 1.0
-		and float(iron_factors.get(ELITE, 0.0)) == 1.0 and iron_points.size() == 1
+		and float(iron_factors.get(ELITE, 0.0)) == 1.0 and float(iron_factors.get(&"run_xp", 0.0)) == 1.0
+		and iron_points.size() == 1
 		and near(float(iron_points.get(ARMOUR, 0.0)), 0.15) and TraitSet.POINT_CHANNELS == [ARMOUR],
-		"Iron Skin snapshot: x0.92 walking among five factors, +0.15 armour under points")
+		"Iron Skin snapshot: x0.92 walking among six factors (run XP 1.0), +0.15 armour under points")
 	var cap_cases := [[0.0, 0.15], [0.30, 0.45], [0.35, 0.50], [0.40, 0.50], [0.50, 0.50]]
 	var cap_ok := true
 	for case: Array in cap_cases:

@@ -67,6 +67,15 @@ extends RefCounted
 #   predator             achievement abomination_slain               none (trait)
 #                        ("Abomination Slayer"): +25 % direct weapon
 #                        damage against elites and bosses only
+#   vampirism            achievement thirsting_saint_defeated        none (trait)
+#                        ("Mirror Breaker"): every 20 player-credited
+#                        kills restore 3 health (capped, never banked)
+#   second_wind          achievement survival15_victory              none (trait)
+#                        ("Grave Survivor"): once per run, a hit that
+#                        would empty the health leaves exactly 30 %
+#                        of the maximum instead
+#   soul_collector       achievement forgotten_shelter_found         none (trait)
+#                        ("Someone Was Here"): +20 % run-level XP only
 #   Every trait is permanent and retroactive like every achievement origin
 #   (an achievement earned before it existed owns it at once).
 #
@@ -75,8 +84,9 @@ extends RefCounted
 #
 # CATEGORY (presentation only, never read by gameplay): the filter group of
 # the passive selection dialog. Every passive names exactly one of
-# CATEGORIES; a category may be empty (none is today; Momentum is the first
-# Utility entry) and the dialog says so instead of hiding the filter.
+# CATEGORIES; a category may be empty (none is today; Momentum was the first
+# Utility entry, Soul Collector the second) and the dialog says so instead of
+# hiding the filter.
 #
 # KIND (data-driven, never a separate list): every entry is exactly one of
 #   KIND_AUTOMATIC  the entry names an "upgrade_id": an automatic passive with
@@ -89,7 +99,9 @@ extends RefCounted
 #                   unconditional bonuses per channel, its optional
 #                   "condition" dictionary ONE conditional bonus
 #                   (PassiveTraitSet CONDITIONS: low_health, momentum,
-#                   missing_health).
+#                   missing_health) and its optional "effect" dictionary ONE
+#                   run event rule (PassiveTraitSet EFFECTS: kill_heal,
+#                   lethal_rescue).
 #   An "upgrade_id" key with an empty or non-id value is MALFORMED (kind &"");
 #   PassiveTraits.validate() reports it. Both kinds share the same origins,
 #   ownership, slots, loadout rules and display order.
@@ -115,6 +127,9 @@ const MOMENTUM := &"momentum"
 const BERSERKER := &"berserker"
 const IRON_SKIN := &"iron_skin"
 const PREDATOR := &"predator"
+const VAMPIRISM := &"vampirism"
+const SECOND_WIND := &"second_wind"
+const SOUL_COLLECTOR := &"soul_collector"
 const NONE := &""
 
 # Origin kinds (see ORIGIN DESCRIPTORS). Stable data values: never rename.
@@ -214,6 +229,26 @@ const PASSIVES := [
 		"description": "The direct hits of your normal weapon strike harder against elites and bosses. Ordinary enemies take normal damage. Works for every character once equipped.",
 		"icon": &"predator", "category": CATEGORY_OFFENSIVE,
 		"modifiers": {&"elite_weapon_damage": 0.25}},
+	# Appended: three recovery traits, each granted by an existing achievement.
+	# Effect keys are the PassiveTraitSet EFFECTS data values.
+	{"id": VAMPIRISM,
+		"origin": {"kind": ORIGIN_ACHIEVEMENT, "achievement": &"thirsting_saint_defeated"},
+		"name": "Vampirism",
+		"description": "Every few kills by you or your own passives restore a little health. Assists and kills by the environment never count, and nothing is stored while your health is full. Works for every character once equipped.",
+		"icon": &"vampirism", "category": CATEGORY_DEFENSIVE,
+		"effect": {"kind": &"kill_heal", "kills": 20, "heal": 3.0}},
+	{"id": SECOND_WIND,
+		"origin": {"kind": ORIGIN_ACHIEVEMENT, "achievement": &"survival15_victory"},
+		"name": "Second Wind",
+		"description": "Once per run, a hit that would take your last health leaves you standing instead. It never cures or stops an infection, and travel never restores it. Works for every character once equipped.",
+		"icon": &"second_wind", "category": CATEGORY_DEFENSIVE,
+		"effect": {"kind": &"lethal_rescue", "health": 0.30, "charges": 1}},
+	{"id": SOUL_COLLECTOR,
+		"origin": {"kind": ORIGIN_ACHIEVEMENT, "achievement": &"forgotten_shelter_found"},
+		"name": "Soul Collector",
+		"description": "You gain more experience for your run level, so level-ups come sooner. It never adds Skill Points, Coins or mutation effects. Works for every character once equipped.",
+		"icon": &"soul_collector", "category": CATEGORY_UTILITY,
+		"modifiers": {&"run_xp": 0.20}},
 ]
 
 

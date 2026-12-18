@@ -41,6 +41,18 @@ extends RefCounted
 #            consumes no carried Cure, starts no infection / episode and
 #            applies no hit penalty (HP death is the unambiguous cause, even
 #            when the infection penalty would also have been fatal)
+#            LETHAL RESCUE (Second Wind, bound by bind_recovery_traits):
+#            while a rescue charge is left, HP <= 0 instead spends ONE
+#            charge and sets hp to EXACTLY rescue_health x max_hp
+#            (last_hit_rescued, rescues_used). The hit is then an ordinary
+#            NON-lethal hit and continues with steps 4 / 5: its normal
+#            immunity (already set in step 2, never extended), and for an
+#            infecting hit the normal infection rules (a carried Cure is
+#            used, a new infection starts, a running one loses its penalty;
+#            nothing is cured or reset). If that penalty empties the
+#            countdown the run is lost by the infection (HIT_FATAL,
+#            DEFEAT_HIT): the rescue never masks an infection loss. The
+#            countdown's natural expiry (advance) is never touched.
 #         4. infects false -> HIT_DAMAGED (the infection, its timer, episode
 #            and the carried Cures are untouched)
 #         5. infects true -> exactly the legacy infection rules below
@@ -82,6 +94,23 @@ extends RefCounted
 #   stays positive (armour <= 0.50), death only at actual zero.
 #   LUCK: get_luck_bonus() is read by the Coin and Medkit drop controllers
 #   (LuckRoll); RunState itself rolls nothing.
+# RECOVERY TRAITS (docs/ARCHITECTURE.md "Passives", Traits):
+#   bind_recovery_traits(xp_bonus, rescue_health, rescue_charges) is called
+#   ONCE by the Arena right after bind_character_stats, with the values of the
+#   run's frozen PassiveTraitSet (run_xp_bonus(), rescue_health(),
+#   rescue_charges()); a state that is never bound has neither effect, so a
+#   run without these traits is bit-exact. Restart is a new RunState; travel
+#   keeps this one and never refills a used charge; no profile is read.
+#   SOUL COLLECTOR (xp_bonus, e.g. 0.20): every add_xp() grant gains
+#   floor((grant x bonus + carry)), computed in exact integer basis points;
+#   the fractional rest is CARRIED to the next grant (_xp_bonus_carry), so
+#   many small grants lose nothing (five 1-XP grants at +20 % give 6 XP).
+#   Only run-level XP: trait_bonus_xp counts the share separately and
+#   granted_xp_total() excludes it (the Mutation Shard drain settles its
+#   ledger against that, never against the bonus). grant_bonus_level() is
+#   untouched: a bonus level is still exactly ONE level.
+#   SECOND WIND (rescue_health, e.g. 0.30, rescue_charges 1): see step 3 of
+#   apply_player_hit below.
 #
 # RESULT CODES
 # Infection and pickup methods return StringName outcome codes for sound/HUD
@@ -179,6 +208,11 @@ const MAX_ARMOUR := 0.5
 const MAX_LUCK := 4.0
 const MIN_CHARACTER_MAX_HP := 1.0
 const MAX_CHARACTER_MAX_HP := 20000.0
+# RECOVERY TRAITS bounds: the run XP bonus (PassiveTraitSet.MAX_FACTOR - 1),
+# its exact integer scale (basis points) and the rescue charges.
+const MAX_TRAIT_XP_BONUS := 2.0
+const XP_BONUS_SCALE := 10000
+const MAX_RESCUE_CHARGES := 3
 
 const TICK_NONE := &""
 const TICK_EXPIRED := &"expired"
@@ -312,6 +346,18 @@ var damage_hits: int = 0
 var armour: float = 0.0
 var luck_bonus: float = 0.0
 var _character_bound := false
+# RECOVERY TRAITS (see above): bound once; the XP bonus in basis points and
+# its carried remainder (< XP_BONUS_SCALE), the total trait share, the rescue.
+var _recovery_bound := false
+var _xp_bonus_bp: int = 0
+var _xp_bonus_carry: int = 0
+var trait_bonus_xp: int = 0
+var rescue_health_fraction: float = 0.0
+var rescue_charges: int = 0
+var rescues_used: int = 0
+var rescue_hp_restored: float = 0.0
+# true while the LAST accepted hit was rescued (reset by the next accepted hit).
+var last_hit_rescued := false
 # Raw vs reduced HP of the LAST accepted damaging hit, and the total HP armour
 # prevented (statistics / feedback; never read by gameplay rules).
 var last_hit_incoming_hp: float = 0.0
@@ -482,6 +528,67 @@ func is_character_bound() -> bool:
 	return _character_bound
 
 
+func bind_recovery_traits(xp_bonus: float, rescue_health: float, charges: int) -> bool:
+	# See RECOVERY TRAITS. ONCE per RunState and only while the run is still
+	# untouched (no accepted hit, no XP, not expired); returns false and
+	# changes nothing otherwise. Invalid values fail neutral (no bonus, no
+	# rescue); a rescue needs BOTH a health fraction in (0, 1] and a charge.
+	if _recovery_bound or expired or hits_taken > 0 or total_xp > 0:
+		return false
+	_recovery_bound = true
+	var bonus := clampf(xp_bonus, 0.0, MAX_TRAIT_XP_BONUS) if is_finite(xp_bonus) else 0.0
+	_xp_bonus_bp = roundi(bonus * float(XP_BONUS_SCALE))
+	if is_finite(rescue_health) and rescue_health > 0.0 and charges > 0:
+		rescue_health_fraction = minf(rescue_health, 1.0)
+		rescue_charges = mini(charges, MAX_RESCUE_CHARGES)
+	return true
+
+
+func is_recovery_bound() -> bool:
+	return _recovery_bound
+
+
+func trait_xp_bonus() -> float:
+	# The bound run XP bonus as a fraction (0.20 = +20 %; 0.0 when unbound).
+	return float(_xp_bonus_bp) / float(XP_BONUS_SCALE)
+
+
+func trait_xp_carry() -> int:
+	# The carried remainder in 1 / XP_BONUS_SCALE XP (diagnostics / tests).
+	return _xp_bonus_carry
+
+
+func granted_xp_total() -> int:
+	# total_xp WITHOUT the Soul Collector share: what grants themselves added.
+	return total_xp - trait_bonus_xp
+
+
+func _trait_xp_share(base: int) -> int:
+	# SOUL COLLECTOR: the whole XP of base x bonus plus the carried rest; the
+	# new rest is carried again (exact, no float rounding).
+	if _xp_bonus_bp <= 0 or base <= 0:
+		return 0
+	var scaled := base * _xp_bonus_bp + _xp_bonus_carry
+	@warning_ignore("integer_division")
+	var share := scaled / XP_BONUS_SCALE
+	_xp_bonus_carry = scaled % XP_BONUS_SCALE
+	trait_bonus_xp += share
+	return share
+
+
+func _try_lethal_rescue() -> bool:
+	# SECOND WIND (see LETHAL RESCUE): spends one charge and leaves EXACTLY
+	# rescue_health_fraction x max_hp. false (nothing changes) without one.
+	if rescue_charges <= 0 or rescue_health_fraction <= 0.0:
+		return false
+	rescue_charges -= 1
+	rescues_used += 1
+	hp = clampf(max_hp * rescue_health_fraction, 0.0, max_hp)
+	rescue_hp_restored += hp
+	last_hit_rescued = true
+	return true
+
+
 func get_armour() -> float:
 	return armour
 
@@ -626,6 +733,7 @@ func apply_player_hit(hp_damage: float, infects: bool) -> StringName:
 		hits_ignored += 1
 		return HIT_IMMUNE
 	hits_taken += 1
+	last_hit_rescued = false
 	# Every accepted hit grants the same global immunity, whatever happened
 	# (plus Scar Armour's offset once; see ACCEPTED-HIT IMMUNITY ORDER). It
 	# covers HP AND infection: there is no second timer.
@@ -636,9 +744,10 @@ func apply_player_hit(hp_damage: float, infects: bool) -> StringName:
 		hp = maxf(0.0, hp - dealt)
 		hp_damage_taken += before - hp
 		damage_hits += 1
-		if hp <= 0.0:
+		if hp <= 0.0 and not _try_lethal_rescue():
 			# HP DEATH (actual zero, see PLAYER HP DEATH BOUNDARY) first: no
-			# Cure, no new infection / episode, no penalty.
+			# Cure, no new infection / episode, no penalty. A LETHAL RESCUE
+			# (above) instead continues as an ordinary non-lethal hit.
 			hp = 0.0
 			_expire(DEFEAT_HEALTH)
 			return HIT_KILLED
@@ -902,9 +1011,12 @@ func add_xp(amount: int) -> int:
 	# grants may cross several levels at once: each one is counted exactly
 	# once in pending_level_ups, in order, so no choice is lost or doubled.
 	# Kills are only rewarded while the run can still use them.
+	# SOUL COLLECTOR (RECOVERY TRAITS): the clamped grant gains its exact
+	# trait share once, here (0 when unbound, so the grant is unchanged).
 	if expired or amount <= 0:
 		return 0
 	amount = mini(amount, MAX_XP_PER_GRANT)
+	amount += _trait_xp_share(amount)
 	xp += amount
 	total_xp += amount
 	var gained := 0

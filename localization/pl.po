@@ -4792,3 +4792,48 @@ msgstr "{name}: +{percent}% szybkości ataku"
 
 msgid "{name}: +{percent}% vs elites and bosses"
 msgstr "{name}: +{percent}% przeciw elitom i bossom"
+
+msgid "Vampirism"
+msgstr "Wampiryzm"
+
+msgid "Every few kills by you or your own passives restore a little health. Assists and kills by the environment never count, and nothing is stored while your health is full. Works for every character once equipped."
+msgstr "Co kilka zabójstw dokonanych przez ciebie lub twoje własne zdolności pasywne przywraca trochę zdrowia. Asysty i zabójstwa przez otoczenie nigdy się nie liczą, a przy pełnym zdrowiu nic się nie odkłada. Działa dla każdej postaci po wyposażeniu."
+
+msgid "Second Wind"
+msgstr "Drugi oddech"
+
+msgid "Once per run, a hit that would take your last health leaves you standing instead. It never cures or stops an infection, and travel never restores it. Works for every character once equipped."
+msgstr "Raz na rozgrywkę cios, który odebrałby ci resztę zdrowia, zostawia cię na nogach. Nigdy nie leczy ani nie zatrzymuje infekcji, a podróż nigdy go nie odnawia. Działa dla każdej postaci po wyposażeniu."
+
+msgid "Soul Collector"
+msgstr "Kolekcjoner dusz"
+
+msgid "You gain more experience for your run level, so level-ups come sooner. It never adds Skill Points, Coins or mutation effects. Works for every character once equipped."
+msgstr "Zdobywasz więcej doświadczenia na poziom w rozgrywce, więc awanse przychodzą szybciej. Nigdy nie dodaje punktów umiejętności, monet ani efektów mutacji. Działa dla każdej postaci po wyposażeniu."
+
+msgid "{value}% experience for your run level only (no Skill Points, Coins or mutation effects)"
+msgstr "{value}% doświadczenia tylko na poziom w rozgrywce (bez punktów umiejętności, monet i efektów mutacji)"
+
+msgid "Every {kills} kills by you or your own passives restore {heal} health (never above the maximum; nothing is stored at full health)"
+msgstr "Co {kills} zabójstw dokonanych przez ciebie lub twoje własne zdolności pasywne przywraca {heal} zdrowia (nigdy ponad maksimum; przy pełnym zdrowiu nic się nie odkłada)"
+
+msgid "Once per run, a hit that would empty your health leaves you at exactly {percent}% of your maximum health instead. Travel never restores it; the normal hit immunity applies and the infection is unchanged."
+msgstr "Raz na rozgrywkę cios, który wyczerpałby twoje zdrowie, zostawia cię z dokładnie {percent}% maksymalnego zdrowia. Podróż nigdy go nie odnawia; obowiązuje zwykła odporność po trafieniu, a infekcja pozostaje bez zmian."
+
+msgid "{charges} times per run, a hit that would empty your health leaves you at exactly {percent}% of your maximum health instead. Travel never restores it; the normal hit immunity applies and the infection is unchanged."
+msgstr "{charges} razy na rozgrywkę cios, który wyczerpałby twoje zdrowie, zostawia cię z dokładnie {percent}% maksymalnego zdrowia. Podróż nigdy go nie odnawia; obowiązuje zwykła odporność po trafieniu, a infekcja pozostaje bez zmian."
+
+msgid "{name}: {count}/{kills} kills"
+msgstr "{name}: {count}/{kills} zabójstw"
+
+msgid "{name} (ready)"
+msgstr "{name} (gotowy)"
+
+msgid "{name} (used)"
+msgstr "{name} (zużyty)"
+
+msgid "{name}: +{percent}% XP"
+msgstr "{name}: +{percent}% PD"
+
+msgid "Second Wind! You survived with {percent}% health."
+msgstr "Drugi oddech! Zostało ci {percent}% zdrowia."

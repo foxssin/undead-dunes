@@ -42,6 +42,24 @@ extends RefCounted
 # the Player freezes it (no call at all) while combat is disabled (pause,
 # choices, travel fade, SECURED, RESULT) and reset_motion() on area travel.
 # Without a momentum trait the clock never moves and nothing is counted.
+#
+# KILL COUNTERS (PassiveTraitSet kill_heal effects, Vampirism): one counter
+# per kill_heal rule in a PackedInt32Array. note_credited_kill() is called by
+# the Arena's ONE kill pipeline exactly once per ACCEPTED kill whose frozen
+# killing damage is the player's own (DamageSource.is_player_attributed:
+# weapon, secondary, bleed, Ultimate, equipped passive), never for assists,
+# causal enemy-field chains, environment / hazard / debug deaths or raised
+# minions. Every counter adds one; a counter that reaches its rule's "kills"
+# returns to 0 and its heal is due. The heals due for ONE kill are summed and
+# returned; the caller applies them through RunState.heal_hp (capped at the
+# maximum, 0 at full health: a heal due at full health is spent, never
+# banked). No RNG, no profile read. The counters live as long as this
+# runtime: pause, choices and travel keep them, Restart builds a new one.
+# Without a kill_heal rule nothing is counted and 0.0 is returned.
+#
+# The lethal rescue (Second Wind) and the run XP bonus (Soul Collector) are
+# NOT counted here: RunState owns them (bind_recovery_traits), because the
+# one atomic hit decision and the only XP API live there.
 # ---------------------------------------------------------------------------
 
 const Catalog := preload("res://scripts/progression/passives/passive_catalog.gd")
@@ -59,19 +77,35 @@ const MIN_WALK_SPEED := 0.05
 const SLOT_MOVING := 0
 # hud_entries() kind of a trait with an unconditional elite-and-boss bonus.
 const HUD_ELITE := &"elite"
+# hud_entries() kinds of the recovery traits: a kill_heal effect (its
+# counter), a lethal_rescue effect (ready / used) and a run_xp bonus.
+const HUD_KILL_HEAL := &"kill_heal"
+const HUD_RESCUE := &"lethal_rescue"
+const HUD_RUN_XP := &"run_xp"
 
 var _set: TraitSet = null
 var _timing := PackedFloat64Array([0.0])
 var _ramp := 0.0
+# KILL COUNTERS: the kill_heal rules (loadout order) and one counter each.
+var _kill_rules: Array[Dictionary] = []
+var _kill_counts := PackedInt32Array()
 # Diagnostics (tests): observed steps, real walking steps, clock resets.
 var observed_steps: int = 0
 var moving_steps: int = 0
 var resets: int = 0
+# Diagnostics (tests): kills counted, kill heals that came due (incl. spent
+# at full health) and their summed nominal heal.
+var credited_kills: int = 0
+var kill_heals_due: int = 0
+var kill_heal_due_hp: float = 0.0
 
 
 func _init(source_set: TraitSet = null) -> void:
 	_set = source_set if source_set != null else TraitSet.new()
 	_ramp = _set.ramp_seconds()
+	_kill_rules = _set.kill_heal_rules()
+	_kill_counts.resize(_kill_rules.size())
+	_kill_counts.fill(0)
 
 
 func trait_set() -> TraitSet:
@@ -178,26 +212,80 @@ func armour_points() -> float:
 	return _set.sum(TraitSet.CHANNEL_ARMOUR)
 
 
-func hud_entries(hp: float, max_hp: float) -> Array[Dictionary]:
+func has_kill_heal() -> bool:
+	return not _kill_rules.is_empty()
+
+
+func note_credited_kill() -> float:
+	# ONE accepted player-credited kill (see KILL COUNTERS). Returns the heal
+	# due for THIS kill (the sum of every rule whose counter completed now;
+	# 0.0 when none did or without a kill_heal rule).
+	if _kill_rules.is_empty():
+		return 0.0
+	credited_kills += 1
+	var due := 0.0
+	for index in range(_kill_rules.size()):
+		var needed := int(_kill_rules[index]["kills"])
+		_kill_counts[index] += 1
+		if _kill_counts[index] >= needed:
+			_kill_counts[index] = 0
+			kill_heals_due += 1
+			due += float(_kill_rules[index]["heal"])
+	kill_heal_due_hp += due
+	return due
+
+
+func kill_count(passive_id: StringName) -> int:
+	# The current counter of one trait's kill_heal rule (-1 without one).
+	for index in range(_kill_rules.size()):
+		if StringName(_kill_rules[index]["id"]) == passive_id:
+			return _kill_counts[index]
+	return -1
+
+
+func hud_entries(hp: float, max_hp: float, rescues_left: int = -1) -> Array[Dictionary]:
 	# Plain feedback data per equipped trait, loadout order:
 	#   {"id", "name" (English source), "kind": &"" (unconditional) /
 	#    low_health / momentum / missing_health / elite (an unconditional
-	#    elite-and-boss bonus), "active": bool, "bonus": current contribution
-	#    (elite: its value)}
+	#    elite-and-boss bonus) / kill_heal / lethal_rescue / run_xp,
+	#    "active": bool, "bonus": current contribution (elite, run_xp: its
+	#    value)}; kill_heal adds "count" and "kills"; lethal_rescue is active
+	#    while `rescues_left` (the bound RunState's charges) is above 0.
 	var result: Array[Dictionary] = []
 	for passive_id in _set.ids():
 		var condition := _set.condition_of(passive_id)
+		var effect := _set.effect_of(passive_id)
 		var kind := StringName(condition.get("kind", &""))
 		var bonus := 0.0
+		var extra := {}
 		if not condition.is_empty():
 			bonus = TraitSet.condition_bonus(condition, hp, max_hp, _timing[SLOT_MOVING])
+		elif StringName(effect.get("kind", &"")) == TraitSet.EFFECT_KILL_HEAL:
+			kind = HUD_KILL_HEAL
+			bonus = float(effect["heal"])
+			extra = {"count": maxi(0, kill_count(passive_id)), "kills": int(effect["kills"])}
+		elif StringName(effect.get("kind", &"")) == TraitSet.EFFECT_LETHAL_RESCUE:
+			kind = HUD_RESCUE
+			bonus = float(effect["health"])
 		else:
-			var elite := float(_set.modifiers(passive_id).get(TraitSet.CHANNEL_ELITE_WEAPON_DAMAGE, 0.0))
+			var mods := _set.modifiers(passive_id)
+			var elite := float(mods.get(TraitSet.CHANNEL_ELITE_WEAPON_DAMAGE, 0.0))
+			var xp := float(mods.get(TraitSet.CHANNEL_RUN_XP, 0.0))
 			if elite != 0.0:
 				kind = HUD_ELITE
 				bonus = elite
-		result.append({"id": passive_id, "name": Catalog.display_name(passive_id), "kind": kind,
-			"active": kind == &"" or bonus != 0.0, "bonus": bonus})
+			elif xp != 0.0:
+				kind = HUD_RUN_XP
+				bonus = xp
+		var active := kind == &"" or bonus != 0.0
+		if kind == HUD_RESCUE:
+			active = rescues_left > 0
+		elif kind == HUD_KILL_HEAL:
+			active = true
+		var entry := {"id": passive_id, "name": Catalog.display_name(passive_id), "kind": kind,
+			"active": active, "bonus": bonus}
+		entry.merge(extra)
+		result.append(entry)
 	return result
 
 
@@ -206,4 +294,5 @@ func snapshot(hp: float = 1.0, max_hp: float = 1.0) -> Dictionary:
 		"walk_factor": walk_factor(hp, max_hp), "weapon_damage_factor": weapon_damage_factor(hp, max_hp),
 		"elite_weapon_damage_factor": elite_weapon_damage_factor(hp, max_hp),
 		"attack_rate_factor": attack_rate_factor(hp, max_hp), "armour_points": armour_points(),
-		"observed_steps": observed_steps, "moving_steps": moving_steps, "resets": resets}
+		"observed_steps": observed_steps, "moving_steps": moving_steps, "resets": resets,
+		"kill_counts": _kill_counts.duplicate(), "credited_kills": credited_kills, "kill_heals_due": kill_heals_due}

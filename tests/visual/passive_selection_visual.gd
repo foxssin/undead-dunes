@@ -19,15 +19,16 @@ extends SceneTree
 #                refusal on slot 3; the cardless traits: Glass Cannon owned
 #                through Dune Survivor and equipped in slot 3 (marked trait,
 #                exact rows, compact text), Last Stand locked by its
-#                achievement, and the first non-empty Utility filter
-#                (Momentum, locked)
+#                achievement, the three recovery traits (locked, exact rows,
+#                legible), and the Utility filter (Momentum, then Soul
+#                Collector, both locked)
 #   interaction  change (armed Equip replaces slot 1, the dialog closes, the
 #                loadout result line), cancel (Escape restores the slot's
 #                focus, nothing changed), the Skill Tree page's own dialog
-#   layout       the box, every card (twelve), the filters and the buttons
+#   layout       the box, every card (fifteen), the filters and the buttons
 #                lie inside the window; controller D-pad Down reaches
-#                Momentum and then the last card (Predator) inside the
-#                scrolled list; the detail scrolls
+#                Momentum, then Predator and then the last card (Soul
+#                Collector) inside the scrolled list; the detail scrolls
 #                to its last line; no label is
 #                clipped; every visible text renders at >= MIN_PHYSICAL_FONT
 #                physical pixels (compact text growth at 640x480)
@@ -59,6 +60,9 @@ const MOMENTUM := &"momentum"
 const BERSERKER := &"berserker"
 const IRON_SKIN := &"iron_skin"
 const PREDATOR := &"predator"
+const VAMPIRISM := &"vampirism"
+const SECOND_WIND := &"second_wind"
+const SOUL_COLLECTOR := &"soul_collector"
 # Glass Cannon's origin: the existing achievement Dune Survivor.
 const GLASS_ACHIEVEMENT := &"survival_victory"
 const MIN_PHYSICAL_FONT := 10.0
@@ -431,6 +435,27 @@ func _states_scenario(dimensions: Vector2i, locale: String) -> void:
 		and unclipped(picker) and smallest_physical_font(picker) >= MIN_PHYSICAL_FONT,
 		"%s: Predator locked by Abomination Slayer, its exact +25%% row, legible and unclipped" % tag)
 	await capture("trait-combat-%s" % tag)
+	# The three recovery traits (locked: their achievements are not earned):
+	# exact rows, compact and legible, the long rescue row included.
+	await focus_card(picker, VAMPIRISM)
+	check(state_of(picker, VAMPIRISM) == LocText.tr_format("Locked: earn the achievement {achievement}",
+		{"achievement": LocText.translate("Mirror Breaker")}) and String(picker.call("detail_text")).contains(LocText.tr_format(
+		"Every {kills} kills by you or your own passives restore {heal} health (never above the maximum; nothing is stored at full health)",
+		{"kills": 20, "heal": "3"})) and resolved(picker),
+		"%s: Vampirism locked by Mirror Breaker, its exact 20 kills / 3 health row" % tag)
+	await focus_card(picker, SECOND_WIND)
+	check(state_of(picker, SECOND_WIND) == LocText.tr_format("Locked: earn the achievement {achievement}",
+		{"achievement": LocText.translate("Grave Survivor")}) and String(picker.call("detail_text")).contains(LocText.tr_format(
+		"Once per run, a hit that would empty your health leaves you at exactly {percent}% of your maximum health instead. Travel never restores it; the normal hit immunity applies and the infection is unchanged.",
+		{"percent": "30"})) and unclipped(picker) and smallest_physical_font(picker) >= MIN_PHYSICAL_FONT,
+		"%s: Second Wind locked by Grave Survivor, its exact 30%% rescue row, legible and unclipped" % tag)
+	await focus_card(picker, SOUL_COLLECTOR)
+	check(state_of(picker, SOUL_COLLECTOR) == LocText.tr_format("Locked: earn the achievement {achievement}",
+		{"achievement": LocText.translate("Someone Was Here")}) and String(picker.call("detail_text")).contains(LocText.tr_format(
+		"{value}% experience for your run level only (no Skill Points, Coins or mutation effects)", {"value": "+20"}))
+		and resolved(picker) and unclipped(picker),
+		"%s: Soul Collector locked by Someone Was Here, its exact +20%% run-level XP row" % tag)
+	await capture("trait-recovery-%s" % tag)
 	# Owned and free: empty slot 2 through the real dialog (Unequip, mouse),
 	# then reopen it: Warden Blades is owned, unused and ready to equip.
 	await tap_key(KEY_ESCAPE)
@@ -448,9 +473,12 @@ func _states_scenario(dimensions: Vector2i, locale: String) -> void:
 	await capture("owned-%s" % tag)
 	# CHANGED CONTRACT (risk traits): the Utility filter is no longer empty; its
 	# first real card is Momentum (locked: First Steps not earned).
+	# CHANGED CONTRACT (recovery traits): Soul Collector follows Momentum;
+	# Momentum stays first and selected.
 	await click(picker.call("filter_button", &"utility"))
 	await frames(4)
-	check((picker.call("visible_cards") as Array) == [MOMENTUM] and not (picker.get("empty_label") as Label).is_visible_in_tree()
+	check((picker.call("visible_cards") as Array) == [MOMENTUM, SOUL_COLLECTOR]
+		and not (picker.get("empty_label") as Label).is_visible_in_tree()
 		and StringName(picker.get("selected")) == MOMENTUM
 		and state_of(picker, MOMENTUM) == LocText.tr_format("Locked: earn the achievement {achievement}",
 			{"achievement": LocText.translate("First Steps")}),
@@ -554,9 +582,11 @@ func _layout_scenario(dimensions: Vector2i, locale: String) -> void:
 	# CHANGED CONTRACT (risk traits): nine cards; the three traits too.
 	# CHANGED CONTRACT (combat traits): twelve cards; Berserker, Iron Skin and
 	# Predator too.
+	# CHANGED CONTRACT (recovery traits): fifteen cards; Vampirism, Second Wind
+	# and Soul Collector too.
 	var all_cards: Array[StringName] = [WARDEN, SENTINEL, SCRAP, TOTEM, PHANTOM, CARRION, GLASS, LAST_STAND, MOMENTUM,
-		BERSERKER, IRON_SKIN, PREDATOR]
-	check((picker.call("visible_cards") as Array) == all_cards, "%s: All lists the twelve cards in catalog order" % tag)
+		BERSERKER, IRON_SKIN, PREDATOR, VAMPIRISM, SECOND_WIND, SOUL_COLLECTOR]
+	check((picker.call("visible_cards") as Array) == all_cards, "%s: All lists the fifteen cards in catalog order" % tag)
 	for passive_id: StringName in all_cards:
 		var card: Button = picker.call("card_button", passive_id)
 		scroll.ensure_control_visible(card)
@@ -564,8 +594,9 @@ func _layout_scenario(dimensions: Vector2i, locale: String) -> void:
 		cards_inside = cards_inside and inside(card) and scroll.get_global_rect().grow(1).encloses(card.get_global_rect())
 	check(cards_inside, "%s: every card reachable inside the list" % tag)
 	# Controller: D-pad Down from the first card walks the list (focus and
-	# preview) past Momentum (the former last card, after 8 steps) to the new
-	# last card Predator (after 11), which the list scrolls fully into view.
+	# preview) past Momentum (after 8 steps) and Predator (after 11, the former
+	# last card) to the new last card Soul Collector (after 14), which the list
+	# scrolls fully into view.
 	gi._on_pad_activity(7)
 	(picker.call("card_button", WARDEN) as Control).grab_focus()
 	await frames(2)
@@ -582,7 +613,14 @@ func _layout_scenario(dimensions: Vector2i, locale: String) -> void:
 	await frames(4)
 	check(root.gui_get_focus_owner() == predator_card and StringName(picker.get("selected")) == PREDATOR
 		and scroll.get_global_rect().grow(1).encloses(predator_card.get_global_rect()),
-		"%s: D-pad Down x11 reaches Predator (the last card), selected and fully inside the list" % tag)
+		"%s: D-pad Down x11 reaches Predator, selected and fully inside the list" % tag)
+	var soul_card: Control = picker.call("card_button", SOUL_COLLECTOR)
+	for step in range(3):
+		await tap_pad(JOY_BUTTON_DPAD_DOWN)
+	await frames(4)
+	check(root.gui_get_focus_owner() == soul_card and StringName(picker.get("selected")) == SOUL_COLLECTOR
+		and scroll.get_global_rect().grow(1).encloses(soul_card.get_global_rect()),
+		"%s: D-pad Down x14 reaches Soul Collector (the last card), selected and fully inside the list" % tag)
 	gi._on_keyboard_mouse_activity()
 	# The detail scrolls to its last line.
 	var detail: ScrollContainer = picker.get("detail_scroll")

@@ -344,6 +344,9 @@ var character_walk_speed_applied := false
 # factor and of get_base_walk_speed(). Health comes from the run's RunState
 # (bind_trait_health, read at the moment of use; never cached, never the
 # profile). The momentum clock advances only in PLAYING walking steps.
+# Recovery traits: the runtime holds Vampirism's kill counter (fed by the
+# Arena's kill pipeline); Second Wind and Soul Collector live in the RunState
+# (bind_recovery_traits); the HUD lines read both.
 const PassiveTraitRuntime := preload("res://scripts/progression/passives/passive_trait_runtime.gd")
 var trait_runtime: PassiveTraitRuntime = null
 var _trait_health: Object = null
@@ -1953,12 +1956,14 @@ func trait_hud_lines() -> Array:
 	# One LocText line per equipped trait for the HUD identity block (empty
 	# without traits): the name; Last Stand "(active)" / "(inactive)";
 	# Momentum with its current walking bonus; Berserker with its current
-	# attack-rate bonus; Predator with its elite-and-boss bonus.
+	# attack-rate bonus; Predator with its elite-and-boss bonus; Vampirism
+	# with its kill counter; Second Wind "(ready)" / "(used)" from the bound
+	# RunState's charges; Soul Collector with its run-level XP bonus.
 	var lines: Array = []
 	if trait_runtime == null:
 		return lines
 	var health := _trait_health_values()
-	for entry: Dictionary in trait_runtime.hud_entries(health[0], health[1]):
+	for entry: Dictionary in trait_runtime.hud_entries(health[0], health[1], _trait_rescues_left()):
 		var shown := LocText.msg(String(entry["name"]))
 		match StringName(entry["kind"]):
 			&"low_health":
@@ -1973,9 +1978,28 @@ func trait_hud_lines() -> Array:
 				# PassiveTraitRuntime.HUD_ELITE
 				lines.append(LocText.msg("{name}: +{percent}% vs elites and bosses", {"name": shown,
 					"percent": LocText.format_number(float(entry["bonus"]) * 100.0, 0, 0)}))
+			&"kill_heal":
+				# PassiveTraitRuntime.HUD_KILL_HEAL
+				lines.append(LocText.msg("{name}: {count}/{kills} kills", {"name": shown,
+					"count": int(entry.get("count", 0)), "kills": int(entry.get("kills", 0))}))
+			&"lethal_rescue":
+				# PassiveTraitRuntime.HUD_RESCUE
+				lines.append(LocText.msg("{name} (ready)" if bool(entry["active"]) else "{name} (used)", {"name": shown}))
+			&"run_xp":
+				# PassiveTraitRuntime.HUD_RUN_XP
+				lines.append(LocText.msg("{name}: +{percent}% XP", {"name": shown,
+					"percent": LocText.format_number(float(entry["bonus"]) * 100.0, 0, 0)}))
 			_:
 				lines.append(shown)
 	return lines
+
+
+func _trait_rescues_left() -> int:
+	# The bound RunState's remaining lethal rescues (Second Wind); 0 without.
+	if _trait_health == null or not is_instance_valid(_trait_health):
+		return 0
+	var left: Variant = _trait_health.get("rescue_charges")
+	return int(left) if left is int else 0
 
 
 func get_base_walk_speed() -> float:

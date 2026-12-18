@@ -259,13 +259,22 @@ func _test_kinds() -> void:
 	# automatic passives are unchanged and every trait is still cardless.
 	# CHANGED CONTRACT (combat traits): three more shipped traits appended;
 	# the first three keep their order (exact prefix).
+	# CHANGED CONTRACT (recovery traits): three more appended after the six
+	# (exact prefix); still six automatic passives.
 	check(PassiveCatalog.automatic_ids() == Contract.AUTOMATIC_PASSIVES and PassiveCatalog.trait_ids() == Contract.TRAIT_PASSIVES
-		and PassiveCatalog.trait_ids() == [&"glass_cannon", &"last_stand", &"momentum", &"berserker", &"iron_skin", &"predator"]
-		and Contract.has_prefix(PassiveCatalog.trait_ids(), [&"glass_cannon", &"last_stand", &"momentum"]),
-		"live: the six automatic passives, then six shipped traits (the risk group first)")
+		and PassiveCatalog.trait_ids() == [&"glass_cannon", &"last_stand", &"momentum", &"berserker", &"iron_skin", &"predator",
+			&"vampirism", &"second_wind", &"soul_collector"]
+		and Contract.has_prefix(PassiveCatalog.trait_ids(), [&"glass_cannon", &"last_stand", &"momentum", &"berserker",
+			&"iron_skin", &"predator"])
+		and Contract.has_prefix(PassiveCatalog.trait_ids(), [&"glass_cannon", &"last_stand", &"momentum"])
+		and PassiveCatalog.automatic_ids().size() == 6,
+		"live: the six automatic passives, then nine shipped traits (risk, combat, recovery groups in order)")
+	# CHANGED CONTRACT (recovery traits): Soul Collector appended to Utility
+	# after Momentum (Momentum stays first).
 	check(PassiveCatalog.ids() == Contract.CATALOG_PASSIVES and PassiveCatalog.in_category(&"utility") == Contract.UTILITY
-		and PassiveCatalog.in_category(&"utility") == [&"momentum"],
-		"live: catalog order; Utility holds exactly Momentum")
+		and PassiveCatalog.in_category(&"utility") == [&"momentum", &"soul_collector"]
+		and Contract.has_prefix(PassiveCatalog.in_category(&"utility"), [&"momentum"]),
+		"live: catalog order; Utility holds exactly Momentum, then Soul Collector")
 	var live_cardless := true
 	for passive_id: StringName in Contract.TRAIT_PASSIVES:
 		live_cardless = live_cardless and PassiveCatalog.upgrade_id(passive_id) == &"" \
@@ -457,10 +466,17 @@ func _test_composition() -> void:
 	# CHANGED CONTRACT (combat traits): three channels appended after the
 	# first three (exact prefix); armour is an additive POINT channel, so the
 	# neutral snapshot lists it under "points" with 0.0, never as a factor.
-	check(TraitSet.CHANNELS == [HP, WALK, DAMAGE, ARMOUR, RATE, ELITE] and Contract.has_prefix(TraitSet.CHANNELS, [HP, WALK, DAMAGE])
-		and TraitSet.POINT_CHANNELS == [ARMOUR], "six numeric channels in a stable order (the first three unchanged); armour is points")
-	check(empty.snapshot() == {"traits": [], "factors": {HP: 1.0, WALK: 1.0, DAMAGE: 1.0, RATE: 1.0, ELITE: 1.0},
-		"points": {ARMOUR: 0.0}}, "neutral snapshot")
+	# CHANGED CONTRACT (recovery traits): the run-level XP channel is appended
+	# seventh; the six earlier channels are an exact prefix and it is a
+	# relative factor (1.0 in the neutral snapshot), never points.
+	check(TraitSet.CHANNELS == [HP, WALK, DAMAGE, ARMOUR, RATE, ELITE, &"run_xp"]
+		and Contract.has_prefix(TraitSet.CHANNELS, [HP, WALK, DAMAGE, ARMOUR, RATE, ELITE])
+		and Contract.has_prefix(TraitSet.CHANNELS, [HP, WALK, DAMAGE])
+		and TraitSet.POINT_CHANNELS == [ARMOUR], "seven numeric channels in a stable order (the first six unchanged); armour is points")
+	check(empty.snapshot() == {"traits": [], "factors": {HP: 1.0, WALK: 1.0, DAMAGE: 1.0, RATE: 1.0, ELITE: 1.0, &"run_xp": 1.0},
+		"points": {ARMOUR: 0.0}} and empty.run_xp_bonus() == 0.0 and empty.effects().is_empty()
+		and empty.rescue_charges() == 0 and empty.rescue_health() == 0.0 and empty.kill_heal_rules().is_empty(),
+		"neutral snapshot; no XP bonus, effect, rescue or kill heal")
 	check(PassiveTraits.run_set([WARDEN, &"sentinel_revolvers"]).is_neutral() and PassiveTraits.run_set([VIGOR]).is_empty(),
 		"the live run set of automatic passives (or fixture ids) is neutral")
 
@@ -543,9 +559,15 @@ func _test_presentation() -> void:
 	check(String(Effect.call("trait_text", {})) == NOTE_EN, "a trait without numbers shows only the note")
 	# CHANGED CONTRACT (combat traits): one message per appended channel,
 	# after the first four (exact prefix).
-	check(Effect.call("source_messages") == PackedStringArray([NOTE_EN, "{value}% maximum health", "{value}% walking speed",
+	# CHANGED CONTRACT (recovery traits): the run-level XP message appended
+	# after the seven earlier messages (exact prefix).
+	var earlier_messages := PackedStringArray([NOTE_EN, "{value}% maximum health", "{value}% walking speed",
 		"{value}% weapon damage", "{value} percentage points armour (total armour still at most 50%)", "{value}% attack rate",
-		"{value}% weapon damage against elites and bosses only"]), "the trait source messages")
+		"{value}% weapon damage against elites and bosses only"])
+	var trait_sources: PackedStringArray = Effect.call("source_messages")
+	check(trait_sources.size() == 8 and trait_sources.slice(0, 7) == earlier_messages
+		and trait_sources[7] == "{value}% experience for your run level only (no Skill Points, Coins or mutation effects)",
+		"the trait source messages")
 	locale.call("set_locale_now", "de")
 	check(Effect.call("trait_rows", {WALK: 0.125, DAMAGE: -0.05}) == PackedStringArray(["+12,5 % Laufgeschwindigkeit", "-5 % Waffenschaden"])
 		and String(Effect.call("trait_text", {})) == NOTE_DE, "DE: decimal comma, translated rows and note")

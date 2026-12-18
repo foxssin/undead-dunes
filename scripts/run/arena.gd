@@ -385,6 +385,12 @@ const INSIGHT_ENCOUNTER_RANK_FORMAT := "Insight rank: {rank}/{max}"
 # zero. &"infection" (the countdown ran out) and &"hit" (a further infecting
 # hit's penalty emptied the countdown) keep their legacy meaning and texts.
 const DEFEAT_HEALTH_CAUSE := &"health"
+# RECOVERY TRAITS feedback: the existing shard pickup cue (no new audio asset,
+# never the infection Cure cue), lowered like the medkit's for a Vampirism
+# heal and lower still for a Second Wind rescue.
+const TRAIT_HEAL_SOUND := &"shard_pickup"
+const TRAIT_HEAL_PITCH := 0.72
+const SECOND_WIND_PITCH := 0.5
 
 # Survival requires at least this many active gameplay seconds AND the finale
 # boss defeated. The menu advertises five minutes, so keep 300 for builds.
@@ -546,6 +552,13 @@ var enemy_effect_notices_refused: int = 0
 # replayed notices of such a death that were refused.
 var raised_minion_deaths: int = 0
 var raised_minion_notices_refused: int = 0
+# RECOVERY TRAITS (diagnostics; gameplay never reads them): accepted kills fed
+# to the Vampirism counter, kill heals that restored health and their HP, and
+# Second Wind rescues announced on the HUD.
+var trait_credited_kills: int = 0
+var trait_kill_heals: int = 0
+var trait_kill_heal_hp: float = 0.0
+var second_wind_feedbacks: int = 0
 # Endless time-based difficulty level from the director (HUD only).
 var difficulty_level: int = 1
 # Why the run was lost: &"health" (player health: HP reached zero), &"infection"
@@ -715,6 +728,12 @@ func _ready() -> void:
 	# Stand, Berserker), never the profile.
 	run_state.bind_character_stats(meta_build.run_max_hp(), meta_build.run_armour(), meta_build.luck())
 	player.bind_trait_health(run_state)
+	# RECOVERY TRAITS: the SAME frozen trait set binds Soul Collector's run XP
+	# bonus and Second Wind's one rescue ONCE (both 0 without those traits, so
+	# such a run is unchanged). Travel keeps this RunState and never rebinds.
+	var frozen_traits: RefCounted = meta_build.traits()
+	run_state.bind_recovery_traits(float(frozen_traits.call("run_xp_bonus")),
+		float(frozen_traits.call("rescue_health")), int(frozen_traits.call("rescue_charges")))
 	run_state.mutations.set_meta_shard_radius_multiplier(meta_build.shard_radius_multiplier())
 	# SHARED PROGRESSION (docs/ARCHITECTURE.md "Shared progression"): the SAME
 	# frozen snapshot binds the global effects ONCE, before anything can
@@ -1977,6 +1996,13 @@ func on_enemy_defeated(enemy: Node3D) -> void:
 	kill_count += 1
 	if direct:
 		direct_weapon_kills += 1
+	# VAMPIRISM: this ACCEPTED kill counts once when its frozen killing damage
+	# is the player's own (weapon, secondary, bleed, Ultimate, an equipped
+	# passive). Hazard / debug / unattributed deaths (NONE) never count;
+	# assists, causal enemy-field chains and raised minions never reach this
+	# branch. No RNG; nothing at all without a kill_heal trait.
+	if DamageSource.is_player_attributed(death.cause):
+		_on_trait_credited_kill()
 	# Weapon death procs (Soul Harvest, Bleeding Edge spread) for THIS
 	# accepted kill, once; the controller decides from the killing kind.
 	combat.on_kill_accepted(enemy)
@@ -2237,7 +2263,43 @@ func _on_hit_accepted(result: StringName, _source: Node3D) -> void:
 		finish_run(false, DEFEAT_HEALTH_CAUSE)
 	elif result == RunState.HIT_FATAL:
 		finish_run(false, &"hit")
+	# SECOND WIND: THIS hit was lethal and the one rescue left exactly its
+	# share of the maximum health. Announced only while the run goes on (an
+	# infecting hit whose penalty emptied the countdown is an infection loss).
+	if run_state.last_hit_rescued and result != RunState.HIT_FATAL and not run_state.expired:
+		_announce_second_wind()
 	refresh_hud()
+
+
+func _on_trait_credited_kill() -> void:
+	# VAMPIRISM (see the kill pipeline): one count on the Player's run-scoped
+	# trait runtime; a completed count heals through RunState.heal_hp (capped,
+	# 0 at full health: the heal is spent, never banked). Feedback only when
+	# health was really restored: the warm heal flash and the medkit cue.
+	var runtime: RefCounted = player.get("trait_runtime")
+	if runtime == null or not bool(runtime.call("has_kill_heal")):
+		return
+	trait_credited_kills += 1
+	var due := float(runtime.call("note_credited_kill"))
+	if due <= 0.0:
+		return
+	var gained := run_state.heal_hp(due)
+	if gained <= 0.0:
+		return
+	trait_kill_heals += 1
+	trait_kill_heal_hp += gained
+	hud.flash(&"heal")
+	GameAudio.play_sfx(TRAIT_HEAL_SOUND, TRAIT_HEAL_PITCH)
+
+
+func _announce_second_wind() -> void:
+	# Visible and audible feedback of a lethal rescue (once per rescue).
+	second_wind_feedbacks += 1
+	hud.show_toast(LocText.msg("Second Wind! You survived with {percent}% health.",
+		{"percent": LocText.format_number(run_state.rescue_health_fraction * 100.0, 0, 0)}))
+	hud.flash(&"heal")
+	GameAudio.play_sfx(TRAIT_HEAL_SOUND, SECOND_WIND_PITCH)
+	GameInput.rumble(0.35, 0.5, 0.25)
 
 
 # ------------------------------------------------------------- results --

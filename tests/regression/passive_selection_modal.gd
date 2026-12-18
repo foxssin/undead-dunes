@@ -16,8 +16,8 @@ extends SceneTree
 #   open     a locked slot opens nothing; an unlocked slot opens the dialog
 #            with the slot's passive preselected and focused; every catalog
 #            passive with its real state, price and requirement; filters
-#            All / Offensive / Defensive / Utility (12 / 9 / 2 / 1; Utility
-#            holds the first trait, Momentum); the six locked traits
+#            All / Offensive / Defensive / Utility (15 / 9 / 4 / 2; Utility
+#            holds Momentum, then Soul Collector); the nine locked traits
 #            reached by keyboard (achievement, exact effect, no ranks)
 #   change   held / repeated Confirm never equips; one armed Equip changes
 #            exactly one slot and closes; slot 2 / 3; no duplicate; Unequip;
@@ -348,24 +348,31 @@ func _test_model() -> void:
 	# CHANGED CONTRACT (risk traits): All 9 / Offensive 7 / Defensive 1 /
 	# Utility 1. Glass Cannon and Last Stand are appended to Offensive after
 	# Carrion Swarm; Momentum is the first Utility entry.
+	# CHANGED CONTRACT (recovery traits): Soul Collector is appended to Utility
+	# after Momentum (Momentum stays first: exact prefix).
 	check(PassiveCatalog.in_category(&"") == Contract.CATALOG_PASSIVES and PassiveCatalog.in_category(&"utility") == Contract.UTILITY
-		and Contract.UTILITY == [Contract.MOMENTUM],
-		"All lists every catalog entry; Utility holds exactly Momentum")
+		and Contract.UTILITY == [Contract.MOMENTUM, Contract.SOUL_COLLECTOR]
+		and Contract.UTILITY_BEFORE_RECOVERY_TRAITS == [Contract.MOMENTUM]
+		and Contract.has_prefix(PassiveCatalog.in_category(&"utility"), Contract.UTILITY_BEFORE_RECOVERY_TRAITS),
+		"All lists every catalog entry; Utility holds exactly Momentum, then Soul Collector")
 	# CHANGED CONTRACT (combat traits): Berserker and Predator appended to
 	# Offensive (the seven earlier entries an exact prefix), Iron Skin to
 	# Defensive after Scrap Guardians; Utility unchanged.
+	# CHANGED CONTRACT (recovery traits): Vampirism and Second Wind appended to
+	# Defensive after Iron Skin (exact prefix); Offensive unchanged.
 	check(PassiveCatalog.in_category(&"offensive") == [WARDEN, SENTINEL, TOTEM, Contract.PHANTOM, Contract.CARRION, Contract.GLASS,
 			Contract.LAST_STAND, Contract.BERSERKER, Contract.PREDATOR]
 		and Contract.has_prefix(PassiveCatalog.in_category(&"offensive"), Contract.OFFENSIVE_BEFORE_TRAITS)
 		and Contract.has_prefix(PassiveCatalog.in_category(&"offensive"), Contract.OFFENSIVE_BEFORE_COMBAT_TRAITS)
-		and PassiveCatalog.in_category(&"defensive") == [SCRAP, Contract.IRON_SKIN]
-		and Contract.has_prefix(PassiveCatalog.in_category(&"defensive"), Contract.DEFENSIVE_BEFORE_COMBAT_TRAITS),
-		"Offensive: the seven earlier entries unchanged, then Berserker and Predator; Defensive: Scrap Guardians, then Iron Skin")
+		and PassiveCatalog.in_category(&"defensive") == [SCRAP, Contract.IRON_SKIN, Contract.VAMPIRISM, Contract.SECOND_WIND]
+		and Contract.has_prefix(PassiveCatalog.in_category(&"defensive"), Contract.DEFENSIVE_BEFORE_COMBAT_TRAITS)
+		and Contract.has_prefix(PassiveCatalog.in_category(&"defensive"), Contract.DEFENSIVE_BEFORE_RECOVERY_TRAITS),
+		"Offensive: the seven earlier entries unchanged, then Berserker and Predator; Defensive: Scrap Guardians, Iron Skin, Vampirism, Second Wind")
 	var counted := {}
 	for target: StringName in [&"", &"offensive", &"defensive", &"utility"]:
 		counted[target] = PassiveCatalog.in_category(target).size()
-	check(counted == Contract.FILTER_COUNTS and counted == {&"": 12, &"offensive": 9, &"defensive": 2, &"utility": 1},
-		"filter members 12 / 9 / 2 / 1")
+	check(counted == Contract.FILTER_COUNTS and counted == {&"": 15, &"offensive": 9, &"defensive": 4, &"utility": 2},
+		"filter members 15 / 9 / 4 / 2")
 	check(PassiveCatalog.source_messages().has("Offensive") and PassiveCatalog.source_messages().has("Utility"),
 		"category names are catalog source messages")
 	for language in ["en", "de", "pl"]:
@@ -583,8 +590,12 @@ func _test_open() -> void:
 	# either; Berserker, Iron Skin and Predator follow it (the same per-trait
 	# checks). The footer / return checks now run from Predator, the new last
 	# card, and walk back up through every trait to Carrion Swarm.
-	check(Contract.TRAIT_PASSIVES.size() == 6 and Contract.TRAIT_PASSIVES.back() == Contract.PREDATOR,
-		"six traits follow Carrion Swarm; Predator is the last card")
+	# CHANGED CONTRACT (recovery traits): Predator is no longer the last card;
+	# Vampirism, Second Wind and Soul Collector follow it (the same per-trait
+	# checks); the footer / return checks now run from Soul Collector.
+	check(Contract.TRAIT_PASSIVES.size() == 9 and Contract.TRAIT_PASSIVES.back() == Contract.SOUL_COLLECTOR
+		and Contract.TRAIT_PASSIVES[5] == Contract.PREDATOR,
+		"nine traits follow Carrion Swarm (Predator sixth); Soul Collector is the last card")
 	for trait_id: StringName in Contract.TRAIT_PASSIVES:
 		await tap_key(KEY_DOWN)
 		var achievement_name := String(Contract.TRAIT_ACHIEVEMENT_NAMES[trait_id])
@@ -598,13 +609,14 @@ func _test_open() -> void:
 			and button_of(picker, "equip_button").disabled and status_of(picker) == "Locked: earn its achievement first. Nothing was changed.",
 			"%s: the locked trait names its achievement and exact effect, no run ranks; Equip off with the reason" % trait_id)
 	await tap_key(KEY_DOWN)
-	check(root.gui_get_focus_owner() == button_of(picker, "unequip_button") and StringName(picker.get("selected")) == Contract.PREDATOR,
-		"Down from the last card: the footer's first enabled button (Unequip); Predator stays selected")
+	check(root.gui_get_focus_owner() == button_of(picker, "unequip_button") and StringName(picker.get("selected")) == Contract.SOUL_COLLECTOR,
+		"Down from the last card: the footer's first enabled button (Unequip); Soul Collector stays selected")
 	await tap_key(KEY_UP)
-	check(root.gui_get_focus_owner() == picker.call("card_button", Contract.PREDATOR)
-		and StringName(picker.get("selected")) == Contract.PREDATOR and card_in_list(picker, Contract.PREDATOR),
+	check(root.gui_get_focus_owner() == picker.call("card_button", Contract.SOUL_COLLECTOR)
+		and StringName(picker.get("selected")) == Contract.SOUL_COLLECTOR and card_in_list(picker, Contract.SOUL_COLLECTOR),
 		"Up from the footer: back on the selected card")
-	for trait_id: StringName in [Contract.IRON_SKIN, Contract.BERSERKER, Contract.MOMENTUM, Contract.LAST_STAND, Contract.GLASS]:
+	for trait_id: StringName in [Contract.SECOND_WIND, Contract.VAMPIRISM, Contract.PREDATOR, Contract.IRON_SKIN,
+			Contract.BERSERKER, Contract.MOMENTUM, Contract.LAST_STAND, Contract.GLASS]:
 		await tap_key(KEY_UP)
 		check(StringName(picker.get("selected")) == trait_id and root.gui_get_focus_owner() == picker.call("card_button", trait_id)
 			and card_in_list(picker, trait_id), "Up: %s focused, selected and visible again" % trait_id)
@@ -665,9 +677,11 @@ func _test_open() -> void:
 	# (the first non-empty Utility filter).
 	# CHANGED CONTRACT (combat traits): All 12, Offensive 9, Defensive 2,
 	# Utility 1 (unchanged: Momentum).
-	check(String(expected[&""]) == "All (12)" and String(expected[&"offensive"]) == "Offensive (9)"
-		and String(expected[&"defensive"]) == "Defensive (2)" and String(expected[&"utility"]) == "Utility (1)",
-		"the expected filter labels are All (12), Offensive (9), Defensive (2), Utility (1)")
+	# CHANGED CONTRACT (recovery traits): All 15, Offensive 9, Defensive 4,
+	# Utility 2 (Momentum, then Soul Collector).
+	check(String(expected[&""]) == "All (15)" and String(expected[&"offensive"]) == "Offensive (9)"
+		and String(expected[&"defensive"]) == "Defensive (4)" and String(expected[&"utility"]) == "Utility (2)",
+		"the expected filter labels are All (15), Offensive (9), Defensive (4), Utility (2)")
 	for target: StringName in [&"", &"offensive", &"defensive", &"utility"]:
 		check(String((picker.call("filter_button", target) as Button).text) == String(expected[target]),
 			"filter label %s" % expected[target])
@@ -688,8 +702,9 @@ func _test_open() -> void:
 	else:
 		# The first Utility entry: the same number of checks, now on its cards.
 		var first_utility: StringName = utility_ids[0]
-		check((picker.call("visible_cards") as Array) == utility_ids and not (picker.get("empty_label") as Label).is_visible_in_tree(),
-			"Utility: exactly the contract's Utility cards, no empty-category note")
+		check((picker.call("visible_cards") as Array) == utility_ids and not (picker.get("empty_label") as Label).is_visible_in_tree()
+			and (picker.call("visible_cards") as Array) == [Contract.MOMENTUM, Contract.SOUL_COLLECTOR],
+			"Utility: exactly the contract's Utility cards (Momentum, Soul Collector), no empty-category note")
 		check(StringName(picker.get("selected")) == first_utility
 			and String(picker.call("detail_text")).contains(PassiveCatalog.display_name(first_utility))
 			and not String(picker.call("detail_text")).contains("Choose another category to see available passives."),
@@ -700,9 +715,10 @@ func _test_open() -> void:
 	await click(picker.call("filter_button", &"defensive"))
 	# CHANGED CONTRACT (combat traits): Iron Skin is appended after Scrap
 	# Guardians; Scrap Guardians stays first and selected.
-	check((picker.call("visible_cards") as Array) == [SCRAP, Contract.IRON_SKIN]
+	# CHANGED CONTRACT (recovery traits): Vampirism and Second Wind follow.
+	check((picker.call("visible_cards") as Array) == [SCRAP, Contract.IRON_SKIN, Contract.VAMPIRISM, Contract.SECOND_WIND]
 		and (picker.call("visible_cards") as Array) == Contract.DEFENSIVE and StringName(picker.get("selected")) == SCRAP,
-		"Defensive: Scrap Guardians, then Iron Skin")
+		"Defensive: Scrap Guardians, Iron Skin, Vampirism, Second Wind")
 	await click(picker.call("filter_button", &"offensive"))
 	# CHANGED CONTRACT (Carrion Swarm): appended to the Offensive list.
 	# CHANGED CONTRACT (risk traits): Glass Cannon and Last Stand appended after it.
@@ -715,7 +731,7 @@ func _test_open() -> void:
 	await click(picker.call("filter_button", &""))
 	check((picker.call("visible_cards") as Array).size() == Contract.CATALOG_COUNT
 		and (picker.call("visible_cards") as Array) == Contract.CATALOG_PASSIVES and loadout_text() == before,
-		"All again (twelve cards in catalog order); filters changed nothing")
+		"All again (fifteen cards in catalog order); filters changed nothing")
 	check(inside(picker.get("box")) and inside(button_of(picker, "equip_button")) and inside(button_of(picker, "back_button")),
 		"the dialog and its buttons lie inside the window")
 	check(resolved(picker), "every text resolved")
@@ -926,18 +942,23 @@ func _test_locale() -> void:
 		# effect row and the translated locked-achievement status.
 		# CHANGED CONTRACT (combat traits): All counts twelve cards; the three
 		# combat trait cards carry their translated trait names.
-		"de": {"title": "Passive für Platz 1 wählen", "all": "Alle (12)", "utility": "Nützlich (1)", "decimal": "0,8",
+		# CHANGED CONTRACT (recovery traits): All counts fifteen cards and
+		# Utility two (Momentum first, then Soul Collector); the three recovery
+		# trait cards carry their translated trait names.
+		"de": {"title": "Passive für Platz 1 wählen", "all": "Alle (15)", "utility": "Nützlich (2)", "decimal": "0,8",
 			"momentum_card": "Schwung (Eigenschaft)", "momentum_state": "Gesperrt: Erreiche den Erfolg Erste Schritte",
 			"momentum_row": "Bis zu +15 % Laufgeschwindigkeit, gleichmäßig aufgebaut über 3 s ununterbrochenes Laufen",
 			"momentum_status": "Gesperrt: Erreiche zuerst ihren Erfolg. Nichts wurde geändert.", "totem": "Donnertotem",
 			"phantom": "Phantomhenker", "carrion": "Aasschwarm",
-			"combat_cards": ["Berserker (Eigenschaft)", "Eisenhaut (Eigenschaft)", "Raubtier (Eigenschaft)"]},
-		"pl": {"title": "Wybierz zdolność pasywną dla miejsca 1", "all": "Wszystkie (12)", "utility": "Użytkowe (1)",
+			"combat_cards": ["Berserker (Eigenschaft)", "Eisenhaut (Eigenschaft)", "Raubtier (Eigenschaft)"],
+			"recovery_cards": ["Vampirismus (Eigenschaft)", "Zweiter Atem (Eigenschaft)", "Seelensammler (Eigenschaft)"]},
+		"pl": {"title": "Wybierz zdolność pasywną dla miejsca 1", "all": "Wszystkie (15)", "utility": "Użytkowe (2)",
 			"decimal": "0,8", "momentum_card": "Rozpęd (cecha)", "momentum_state": "Zablokowana: zdobądź osiągnięcie Pierwsze kroki",
 			"momentum_row": "Do +15% prędkości ruchu, narastające równomiernie przez 3 s nieprzerwanego chodu",
 			"momentum_status": "Zablokowana: najpierw zdobądź jej osiągnięcie. Nic nie zostało zmienione.",
 			"totem": "Totem Gromu", "phantom": "Widmowy Kat", "carrion": "Rój Padlinożerców",
-			"combat_cards": ["Berserk (cecha)", "Żelazna skóra (cecha)", "Drapieżnik (cecha)"]},
+			"combat_cards": ["Berserk (cecha)", "Żelazna skóra (cecha)", "Drapieżnik (cecha)"],
+			"recovery_cards": ["Wampiryzm (cecha)", "Drugi oddech (cecha)", "Kolekcjoner dusz (cecha)"]},
 	}
 	for locale: String in ["de", "pl"]:
 		owned_profile(true)
@@ -965,10 +986,15 @@ func _test_locale() -> void:
 			var combat_card: Button = picker.call("card_button", trait_id)
 			combat_names.append(String((combat_card.find_child("Name", true, false) as Label).text) if combat_card != null else "")
 		check(combat_names == (data.combat_cards as Array), "%s: the three combat trait card names are translated" % locale)
+		var recovery_names: Array = []
+		for trait_id: StringName in Contract.RECOVERY_TRAITS:
+			var recovery_card: Button = picker.call("card_button", trait_id)
+			recovery_names.append(String((recovery_card.find_child("Name", true, false) as Label).text) if recovery_card != null else "")
+		check(recovery_names == (data.recovery_cards as Array), "%s: the three recovery trait card names are translated" % locale)
 		await click(picker.call("filter_button", &"utility"))
 		var momentum_card: Button = picker.call("card_button", Contract.MOMENTUM)
 		check(resolved(picker) and not (picker.get("empty_label") as Label).is_visible_in_tree()
-			and (picker.call("visible_cards") as Array) == [Contract.MOMENTUM]
+			and (picker.call("visible_cards") as Array) == [Contract.MOMENTUM, Contract.SOUL_COLLECTOR]
 			and String((momentum_card.find_child("Name", true, false) as Label).text) == String(data.momentum_card)
 			and String((momentum_card.find_child("State", true, false) as Label).text) == String(data.momentum_state),
 			"%s: Utility shows Momentum, its translated trait name and locked achievement state" % locale)

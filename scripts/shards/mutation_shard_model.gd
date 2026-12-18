@@ -350,7 +350,11 @@ func drain(state: RunState, max_grants: int) -> Dictionary:
 	# BONUS XP: base `owed` first, then `bonus_owed`, from the SAME budget
 	# (a chunk may hold the end of the base and the start of the bonus).
 	# "granted" counts base and bonus together; "bonus" is its bonus share.
-	var result := {"granted": 0, "levels": 0, "bonus": 0}
+	# SOUL COLLECTOR (a cardless trait, never a shard bonus source): RunState
+	# adds its own share inside add_xp. The ledger is settled against
+	# granted_xp_total(), which EXCLUDES that share, so owed / bonus_owed and
+	# their invariants are unchanged; "trait_share" reports it separately.
+	var result := {"granted": 0, "levels": 0, "bonus": 0, "trait_share": 0}
 	if state == null or owed + bonus_owed <= 0:
 		return result
 	for index in range(maxi(0, max_grants)):
@@ -358,9 +362,11 @@ func drain(state: RunState, max_grants: int) -> Dictionary:
 			break
 		var chunk := mini(owed + bonus_owed, RunState.MAX_XP_PER_GRANT)
 		var base_part := mini(owed, chunk)
-		var before := state.total_xp
+		var before := state.granted_xp_total()
+		var trait_before := state.trait_bonus_xp
 		var levels := state.add_xp(chunk)
-		var added := state.total_xp - before
+		var added := state.granted_xp_total() - before
+		result["trait_share"] = int(result["trait_share"]) + (state.trait_bonus_xp - trait_before)
 		if added <= 0:
 			break
 		var base_paid := mini(added, base_part)

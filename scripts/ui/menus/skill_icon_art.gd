@@ -12,7 +12,8 @@ extends RefCounted
 # Executioner's cloak), carrion plum C and ember E (Carrion Swarm's undead
 # vulture; its spectral rim is the green G). The cardless traits reuse the
 # palette (Glass Cannon, Last Stand, Momentum, Berserker, Iron Skin,
-# Predator), each with its own distinct map. Unknown ids fall back to
+# Predator, Vampirism, Second Wind, Soul Collector), each with its own
+# distinct map. Unknown ids fall back to
 # "node". A shared node that SELLS a passive shows that passive's icon.
 # ---------------------------------------------------------------------------
 
@@ -117,6 +118,24 @@ const MAPS := {
 	&"predator": [
 		"R...R...R...", ".R...R...R..", "..R...R...R.", "...R...R...R", "............", "...YYYYYY...",
 		".YYYYDDYYYY.", "YYYYYDDYYYYY", ".YYYYDDYYYY.", "...YYYYYY...", "............", "............",
+	],
+	# Vampirism: a dark upper jaw with a rust gum and two long pale fangs,
+	# rust blood drops falling below them.
+	&"vampirism": [
+		"............", ".DDDDDDDDDD.", ".DRRRRRRRRD.", ".DPPRRRRPPD.", "..PPDDDDPP..", "..PP....PP..",
+		"...P....P...", "...R....R...", "............", "...R....R...", "..RRR..RRR..", "...R....R...",
+	],
+	# Second Wind: a rust heart with a pale shine, a teal gust curling around
+	# it and a pale breath streak below.
+	&"second_wind": [
+		"............", "....TTTTTT..", "..........T.", ".RR.RR...TT.", "RPRRRRR.TTTT", "RRRRRRR....T",
+		".RRRRR....T.", "..RRR.......", "...R...PPPP.", "...........P", "..PPPPPPPPP.", "............",
+	],
+	# Soul Collector: violet soul wisps drifting into a bronze lantern jar that
+	# glows teal and pale with the souls already gathered.
+	&"soul_collector": [
+		"..V.....V...", ".VPV...VPV..", "..V.....V...", "....BBBB....", "...BDDDDB...", "..BTTVVTTB..",
+		"..BTVPPVTB..", "..BTVPPVTB..", "..BTTVVTTB..", "..BTTTTTTB..", "...BBBBBB...", "..SSSSSSSS..",
 	],
 	# Base-stat nodes (keyed by the node's stat id): a heart (Vitality),
 	# a shield (Armour) and a lucky coin (Fortune).

@@ -24,6 +24,9 @@ const MOMENTUM := &"momentum"
 const BERSERKER := &"berserker"
 const IRON_SKIN := &"iron_skin"
 const PREDATOR := &"predator"
+const VAMPIRISM := &"vampirism"
+const SECOND_WIND := &"second_wind"
+const SOUL_COLLECTOR := &"soul_collector"
 # TWO INDEPENDENT EXPECTATIONS (never derive one from the other):
 #   CATALOG_*    every shipped catalog entry in catalog (= display) order,
 #                automatic passives and cardless traits alike; it grows when
@@ -39,19 +42,30 @@ const PREDATOR := &"predator"
 # CHANGED CONTRACT (combat traits): Berserker, Iron Skin and Predator are
 # appended to the CATALOG only (12 entries); the six automatic passives and
 # their cards are still unchanged.
+# CHANGED CONTRACT (recovery traits): Vampirism, Second Wind and Soul
+# Collector are appended to the CATALOG only (15 entries, 9 traits); the six
+# automatic passives and their cards are still unchanged.
 const CATALOG_PASSIVES: Array[StringName] = [WARDEN, SENTINEL, SCRAP, TOTEM, PHANTOM, CARRION, GLASS, LAST_STAND,
-	MOMENTUM, BERSERKER, IRON_SKIN, PREDATOR]
-const CATALOG_COUNT := 12
+	MOMENTUM, BERSERKER, IRON_SKIN, PREDATOR, VAMPIRISM, SECOND_WIND, SOUL_COLLECTOR]
+const CATALOG_COUNT := 15
 const AUTOMATIC_PASSIVES: Array[StringName] = [WARDEN, SENTINEL, SCRAP, TOTEM, PHANTOM, CARRION]
 const AUTOMATIC_COUNT := 6
-const TRAIT_PASSIVES: Array[StringName] = [GLASS, LAST_STAND, MOMENTUM, BERSERKER, IRON_SKIN, PREDATOR]
-const TRAIT_COUNT := 6
-# The risk group (the first three traits) and the combat group (appended).
+const TRAIT_PASSIVES: Array[StringName] = [GLASS, LAST_STAND, MOMENTUM, BERSERKER, IRON_SKIN, PREDATOR, VAMPIRISM,
+	SECOND_WIND, SOUL_COLLECTOR]
+const TRAIT_COUNT := 9
+# The risk group (the first three traits), the combat group and the recovery
+# group (each appended after the previous one).
 const RISK_TRAITS: Array[StringName] = [GLASS, LAST_STAND, MOMENTUM]
 const COMBAT_TRAITS: Array[StringName] = [BERSERKER, IRON_SKIN, PREDATOR]
+const RECOVERY_TRAITS: Array[StringName] = [VAMPIRISM, SECOND_WIND, SOUL_COLLECTOR]
 # The catalog before the combat traits (still an exact prefix: nine entries).
 const PASSIVES_BEFORE_COMBAT_TRAITS: Array[StringName] = [WARDEN, SENTINEL, SCRAP, TOTEM, PHANTOM, CARRION, GLASS,
 	LAST_STAND, MOMENTUM]
+# The catalog before the recovery traits (still an exact prefix: twelve
+# entries) and the six traits before them.
+const PASSIVES_BEFORE_RECOVERY_TRAITS: Array[StringName] = [WARDEN, SENTINEL, SCRAP, TOTEM, PHANTOM, CARRION, GLASS,
+	LAST_STAND, MOMENTUM, BERSERKER, IRON_SKIN, PREDATOR]
+const TRAITS_BEFORE_RECOVERY_TRAITS: Array[StringName] = [GLASS, LAST_STAND, MOMENTUM, BERSERKER, IRON_SKIN, PREDATOR]
 # The catalog before Phantom Executioner (still an exact prefix).
 const PASSIVES_BEFORE_PHANTOM: Array[StringName] = [WARDEN, SENTINEL, SCRAP, TOTEM]
 # The catalog before Carrion Swarm (still an exact prefix).
@@ -65,36 +79,49 @@ const PASSIVES_BEFORE_TRAITS: Array[StringName] = [WARDEN, SENTINEL, SCRAP, TOTE
 # Stand appended), Defensive 1, Utility 1 (Momentum, its first entry).
 # CHANGED CONTRACT (combat traits): All 12, Offensive 9 (Berserker and
 # Predator appended), Defensive 2 (Iron Skin appended), Utility 1.
+# CHANGED CONTRACT (recovery traits): All 15, Offensive 9 (unchanged),
+# Defensive 4 (Vampirism and Second Wind appended), Utility 2 (Soul Collector
+# appended after Momentum).
 const OFFENSIVE: Array[StringName] = [WARDEN, SENTINEL, TOTEM, PHANTOM, CARRION, GLASS, LAST_STAND, BERSERKER,
 	PREDATOR]
 const OFFENSIVE_BEFORE_CARRION: Array[StringName] = [WARDEN, SENTINEL, TOTEM, PHANTOM]
 const OFFENSIVE_BEFORE_TRAITS: Array[StringName] = [WARDEN, SENTINEL, TOTEM, PHANTOM, CARRION]
 const OFFENSIVE_BEFORE_COMBAT_TRAITS: Array[StringName] = [WARDEN, SENTINEL, TOTEM, PHANTOM, CARRION, GLASS, LAST_STAND]
-const DEFENSIVE: Array[StringName] = [SCRAP, IRON_SKIN]
+const DEFENSIVE: Array[StringName] = [SCRAP, IRON_SKIN, VAMPIRISM, SECOND_WIND]
 const DEFENSIVE_BEFORE_COMBAT_TRAITS: Array[StringName] = [SCRAP]
-const UTILITY: Array[StringName] = [MOMENTUM]
-const FILTER_COUNTS := {&"": 12, &"offensive": 9, &"defensive": 2, &"utility": 1}
+const DEFENSIVE_BEFORE_RECOVERY_TRAITS: Array[StringName] = [SCRAP, IRON_SKIN]
+const UTILITY: Array[StringName] = [MOMENTUM, SOUL_COLLECTOR]
+const UTILITY_BEFORE_RECOVERY_TRAITS: Array[StringName] = [MOMENTUM]
+const FILTER_COUNTS := {&"": 15, &"offensive": 9, &"defensive": 4, &"utility": 2}
+# The filter counts before the recovery traits (an earlier contract kept for
+# the suites that assert the step: only Defensive and Utility grew).
+const FILTER_COUNTS_BEFORE_RECOVERY_TRAITS := {&"": 12, &"offensive": 9, &"defensive": 2, &"utility": 1}
 # Passives sold by a character tree node and by a shared node; passives
 # granted by an earned achievement. Origins are independent of the KIND: an
 # achievement grant is listed here whether it is automatic or a trait.
 const CHARACTER_ORIGIN_PASSIVES: Array[StringName] = [WARDEN, SENTINEL, SCRAP, PHANTOM]
 const SHARED_ORIGIN_PASSIVES: Array[StringName] = [TOTEM]
 const ACHIEVEMENT_ORIGIN_PASSIVES: Array[StringName] = [CARRION, GLASS, LAST_STAND, MOMENTUM, BERSERKER, IRON_SKIN,
-	PREDATOR]
-# The AUTOMATIC achievement grants only (each with its own card).
+	PREDATOR, VAMPIRISM, SECOND_WIND, SOUL_COLLECTOR]
+# The AUTOMATIC achievement grants only (each with its own card): the
+# recovery traits are achievement grants too, but never automatic entries.
 const ACHIEVEMENT_AUTOMATIC_PASSIVES: Array[StringName] = [CARRION]
 # Carrion Swarm's origin: the existing achievement "Grounded".
 const CARRION_ACHIEVEMENT := &"carrion_vultures_defeated_25"
 # The traits' origins: existing achievements (English display names).
 const TRAIT_ACHIEVEMENTS := {GLASS: &"survival_victory", LAST_STAND: &"endless_ten_minutes",
 	MOMENTUM: &"first_run_completed", BERSERKER: &"enemies_defeated_1000", IRON_SKIN: &"cistern_trial_cleared",
-	PREDATOR: &"abomination_slain"}
+	PREDATOR: &"abomination_slain", VAMPIRISM: &"thirsting_saint_defeated", SECOND_WIND: &"survival15_victory",
+	SOUL_COLLECTOR: &"forgotten_shelter_found"}
 const TRAIT_ACHIEVEMENT_NAMES := {GLASS: "Dune Survivor", LAST_STAND: "Long Night", MOMENTUM: "First Steps",
-	BERSERKER: "Sand Sweeper", IRON_SKIN: "Into the Depths", PREDATOR: "Abomination Slayer"}
+	BERSERKER: "Sand Sweeper", IRON_SKIN: "Into the Depths", PREDATOR: "Abomination Slayer",
+	VAMPIRISM: "Mirror Breaker", SECOND_WIND: "Grave Survivor", SOUL_COLLECTOR: "Someone Was Here"}
 const TRAIT_CATEGORIES := {GLASS: &"offensive", LAST_STAND: &"offensive", MOMENTUM: &"utility",
-	BERSERKER: &"offensive", IRON_SKIN: &"defensive", PREDATOR: &"offensive"}
+	BERSERKER: &"offensive", IRON_SKIN: &"defensive", PREDATOR: &"offensive", VAMPIRISM: &"defensive",
+	SECOND_WIND: &"defensive", SOUL_COLLECTOR: &"utility"}
 const TRAIT_NAMES := {GLASS: "Glass Cannon", LAST_STAND: "Last Stand", MOMENTUM: "Momentum", BERSERKER: "Berserker",
-	IRON_SKIN: "Iron Skin", PREDATOR: "Predator"}
+	IRON_SKIN: "Iron Skin", PREDATOR: "Predator", VAMPIRISM: "Vampirism", SECOND_WIND: "Second Wind",
+	SOUL_COLLECTOR: "Soul Collector"}
 # Exact trait values (independent literals, never read from the catalog).
 const GLASS_DAMAGE := 0.30
 const GLASS_MAX_HP := -0.25
@@ -114,6 +141,14 @@ const IRON_SKIN_WALK := -0.08
 const ARMOUR_CAP := 0.50
 # Predator: +25 % direct weapon damage against elites and bosses only.
 const PREDATOR_DAMAGE := 0.25
+# Vampirism: every 20 player-credited kills restore 3 health (capped).
+const VAMPIRISM_KILLS := 20
+const VAMPIRISM_HEAL := 3.0
+# Second Wind: one rescue per run at exactly 30 % of the maximum health.
+const SECOND_WIND_HEALTH := 0.30
+const SECOND_WIND_CHARGES := 1
+# Soul Collector: +20 % run-level XP only.
+const SOUL_COLLECTOR_XP := 0.20
 const TOTEM_NODE := &"shared.thunder_totem"
 const TOTEM_COST := 8
 

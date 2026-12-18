@@ -19,6 +19,14 @@ extends RefCounted
 #                        added into weapon_damage before its one clamp, for a
 #                        hit whose actual target is an elite or a boss
 #                        (PassiveTraitRuntime.elite_weapon_damage_factor)
+#   run_xp               the XP of the run's character LEVEL only (Soul
+#                        Collector): bound once into RunState
+#                        (bind_recovery_traits) and applied inside
+#                        RunState.add_xp with an exact integer remainder;
+#                        never Skill Points, Coins, shard bonus percent or
+#                        mutation effects. Only a POSITIVE sum is used
+#                        (run_xp_bonus(), at most MAX_FACTOR - 1);
+#                        validate() reports a negative one.
 # POINT CHANNELS (POINT_CHANNELS; ADDITIVE fractions, 0.15 = +15 percentage
 #   points): armour is ADDED to the run's frozen armour fraction before its
 #   existing cap (SkillTreeBuild.run_armour(), RunState.MAX_ARMOUR 0.50). A
@@ -60,13 +68,32 @@ extends RefCounted
 #   unconditional sum before the one clamp (+30 % and +40 % = x1.70, never
 #   x1.82), so the composition rule above holds for conditions too.
 #
+# EFFECTS (one optional "effect" dictionary per trait; sanitized like a
+#   condition, a malformed one is dropped and PassiveTraits.validate() reports
+#   it). An effect is a run EVENT rule, never a channel value:
+#   {"kind": kill_heal, "kills": n, "heal": hp}
+#       every n-th accepted player-credited kill restores `hp` health
+#       (Vampirism; the counter lives in PassiveTraitRuntime, the heal goes
+#       through RunState.heal_hp, so it is capped and never revives)
+#   {"kind": lethal_rescue, "health": f, "charges": c}
+#       c times per run, an accepted hit that would empty the health leaves
+#       exactly f x max_hp instead (Second Wind; bound once into RunState,
+#       which owns the one atomic hit decision)
+#   COMPOSITION (independent of loadout order): every kill_heal rule counts on
+#   its own and the heals of one kill are summed into ONE heal; lethal_rescue
+#   effects give the LARGEST health fraction and the SUM of charges (at most
+#   MAX_RESCUE_CHARGES). Effects add nothing to the channel sums, so
+#   is_neutral() / factor() / apply() are unchanged by them.
+#
 # Fields are private and only readable; every getter returns a copy, so a
 # later profile change, equip, purchase or edit of the source arrays never
 # reaches a built set. Live consumers (docs/ARCHITECTURE.md "Passives",
 # Traits): SkillTreeBuild.run_max_hp() / run_armour() (max_hp, armour; once
 # at run start) and the Player's PassiveTraitRuntime (walk_speed every
 # walking step, attack_rate at each attack's cooldown, weapon_damage and
-# elite_weapon_damage frozen into each direct attack's payload).
+# elite_weapon_damage frozen into each direct attack's payload, the kill_heal
+# counter); RunState.bind_recovery_traits (run_xp_bonus(), rescue_health(),
+# rescue_charges(); once at run start, by the Arena).
 # ---------------------------------------------------------------------------
 
 const Catalog := preload("res://scripts/progression/passives/passive_catalog.gd")
@@ -77,9 +104,10 @@ const CHANNEL_WEAPON_DAMAGE := &"weapon_damage"
 const CHANNEL_ARMOUR := &"armour"
 const CHANNEL_ATTACK_RATE := &"attack_rate"
 const CHANNEL_ELITE_WEAPON_DAMAGE := &"elite_weapon_damage"
+const CHANNEL_RUN_XP := &"run_xp"
 # Stable data values and storage order of the channel sums: append only.
 const CHANNELS: Array[StringName] = [CHANNEL_MAX_HP, CHANNEL_WALK_SPEED, CHANNEL_WEAPON_DAMAGE, CHANNEL_ARMOUR,
-	CHANNEL_ATTACK_RATE, CHANNEL_ELITE_WEAPON_DAMAGE]
+	CHANNEL_ATTACK_RATE, CHANNEL_ELITE_WEAPON_DAMAGE, CHANNEL_RUN_XP]
 # Additive percentage-point channels (see POINT CHANNELS).
 const POINT_CHANNELS: Array[StringName] = [CHANNEL_ARMOUR]
 const MIN_MODIFIER := -0.5
@@ -98,6 +126,14 @@ const RAMP_EPSILON := 0.000000001
 # A missing-health share within this (in steps) of a whole step counts as
 # that complete step (see CONDITIONS, missing_health).
 const STEP_EPSILON := 0.000000001
+# Effect kinds (see EFFECTS). Stable data values: append only.
+const EFFECT_KILL_HEAL := &"kill_heal"
+const EFFECT_LETHAL_RESCUE := &"lethal_rescue"
+const EFFECTS: Array[StringName] = [EFFECT_KILL_HEAL, EFFECT_LETHAL_RESCUE]
+# Data bounds of an effect (sanitize_effect).
+const MAX_KILLS_PER_HEAL := 1000
+const MAX_EFFECT_HEAL := 100.0
+const MAX_RESCUE_CHARGES := 3
 
 var _ids: Array[StringName] = []
 # Trait id -> sanitized {channel: float}.
@@ -106,6 +142,8 @@ var _modifiers: Dictionary = {}
 var _sums := PackedFloat64Array()
 # Sanitized conditions in loadout order, each with its trait id ("id").
 var _conditions: Array[Dictionary] = []
+# Sanitized effects in loadout order, each with its trait id ("id").
+var _effects: Array[Dictionary] = []
 
 
 func _init(table: Array = [], frozen_ids: Array = []) -> void:
@@ -129,6 +167,45 @@ func _init(table: Array = [], frozen_ids: Array = []) -> void:
 		if not condition.is_empty():
 			condition["id"] = passive_id
 			_conditions.append(condition)
+		var effect := sanitize_effect(data.get("effect", {}))
+		if not effect.is_empty():
+			effect["id"] = passive_id
+			_effects.append(effect)
+
+
+static func sanitize_effect(value: Variant) -> Dictionary:
+	# See EFFECTS: {"kind", "kills", "heal"} (kill_heal) or {"kind", "health",
+	# "charges"} (lethal_rescue); {} when anything is missing, unknown,
+	# non-finite or out of range. Counts must be whole numbers (an int, or a
+	# float without a fraction). String and StringName keys are both accepted.
+	if not value is Dictionary:
+		return {}
+	var source: Dictionary = value
+	var kind := _id_of(_field(source, "kind"))
+	if kind == EFFECT_KILL_HEAL:
+		var kills := _whole(_field(source, "kills"))
+		var heal: Variant = _field(source, "heal")
+		if kills < 1 or kills > MAX_KILLS_PER_HEAL or not _is_finite_number(heal) \
+				or float(heal) <= 0.0 or float(heal) > MAX_EFFECT_HEAL:
+			return {}
+		return {"kind": kind, "kills": kills, "heal": float(heal)}
+	if kind == EFFECT_LETHAL_RESCUE:
+		var health: Variant = _field(source, "health")
+		var charges := _whole(_field(source, "charges"))
+		if not _is_finite_number(health) or float(health) <= 0.0 or float(health) > 1.0 \
+				or charges < 1 or charges > MAX_RESCUE_CHARGES:
+			return {}
+		return {"kind": kind, "health": float(health), "charges": charges}
+	return {}
+
+
+static func _whole(value: Variant) -> int:
+	# A whole count (int, or an integral finite float), else -1.
+	if value is int:
+		return int(value)
+	if value is float and is_finite(float(value)) and float(value) == floorf(float(value)) and absf(float(value)) < 1.0e9:
+		return int(value)
+	return -1
 
 
 static func sanitize_modifiers(value: Variant) -> Dictionary:
@@ -383,3 +460,56 @@ func live_factor(channel: StringName, hp: float, max_hp: float, moving_seconds: 
 	if total == 0.0:
 		return 1.0
 	return clampf(1.0 + total, MIN_FACTOR, MAX_FACTOR)
+
+
+# -- run XP and effects (see run_xp, EFFECTS) ---------------------------------
+
+func run_xp_bonus() -> float:
+	# The relative run-level XP bonus the RunState binds (Soul Collector 0.20):
+	# the channel sum under the same upper clamp as factor() (at most
+	# MAX_FACTOR - 1), taken directly so 0.20 stays exactly 0.20; 0.0 without
+	# one and for a negative sum (the channel never lowers XP).
+	return clampf(sum(CHANNEL_RUN_XP), 0.0, MAX_FACTOR - 1.0)
+
+
+func effects() -> Array[Dictionary]:
+	# Every sanitized effect in loadout order (copies, each with its "id").
+	var result: Array[Dictionary] = []
+	for effect in _effects:
+		result.append(effect.duplicate())
+	return result
+
+
+func effect_of(passive_id: StringName) -> Dictionary:
+	# One trait's sanitized effect (a copy; {} when it has none).
+	for effect in _effects:
+		if StringName(effect["id"]) == passive_id:
+			return effect.duplicate()
+	return {}
+
+
+func kill_heal_rules() -> Array[Dictionary]:
+	# The kill_heal effects in loadout order: [{"id", "kills", "heal"}] copies.
+	var result: Array[Dictionary] = []
+	for effect in _effects:
+		if StringName(effect["kind"]) == EFFECT_KILL_HEAL:
+			result.append(effect.duplicate())
+	return result
+
+
+func rescue_health() -> float:
+	# The LARGEST lethal_rescue health fraction (0.0 without one).
+	var best := 0.0
+	for effect in _effects:
+		if StringName(effect["kind"]) == EFFECT_LETHAL_RESCUE:
+			best = maxf(best, float(effect["health"]))
+	return best
+
+
+func rescue_charges() -> int:
+	# The SUM of lethal_rescue charges, at most MAX_RESCUE_CHARGES (0 without).
+	var total := 0
+	for effect in _effects:
+		if StringName(effect["kind"]) == EFFECT_LETHAL_RESCUE:
+			total += int(effect["charges"])
+	return mini(total, MAX_RESCUE_CHARGES)

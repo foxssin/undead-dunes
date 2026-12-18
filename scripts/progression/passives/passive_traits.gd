@@ -17,12 +17,14 @@ extends RefCounted
 #   - it works at full strength from the start of a run;
 #   - its numeric bonuses compose per channel (PassiveTraitSet), its one
 #     optional condition (low health, momentum, missing health) adds into
-#     the same channel.
-# Live consumers: SkillTreeBuild.run_max_hp() / run_armour() and the
-# Player's PassiveTraitRuntime (walking speed, basic attack rate, direct
-# weapon damage incl. the elite-and-boss part). Later hooks (kill, XP,
-# infection, Ultimate) would extend the entry data and PassiveTraitSet;
-# none exists.
+#     the same channel, and its one optional effect (kill_heal,
+#     lethal_rescue) is a run event rule (PassiveTraitSet EFFECTS).
+# Live consumers: SkillTreeBuild.run_max_hp() / run_armour(), the Player's
+# PassiveTraitRuntime (walking speed, basic attack rate, direct weapon damage
+# incl. the elite-and-boss part, the kill_heal counter) and
+# RunState.bind_recovery_traits (run-level XP, the lethal rescue). Later
+# hooks (infection, Ultimate) would extend the entry data and
+# PassiveTraitSet; none exists.
 #
 #   freeze_loadout(table, requested, capacity)  the run's frozen loadout:
 #       known well-formed ids only, each once, slot order, at most
@@ -101,11 +103,16 @@ static func validate(table: Array) -> PackedStringArray:
 			problems.append("%s: an automatic passive has no trait modifiers." % label)
 		if entry_kind == Catalog.KIND_AUTOMATIC and data.has("condition"):
 			problems.append("%s: an automatic passive has no trait condition." % label)
+		if entry_kind == Catalog.KIND_AUTOMATIC and data.has("effect"):
+			problems.append("%s: an automatic passive has no trait effect." % label)
 		if entry_kind == Catalog.KIND_TRAIT:
 			problems.append_array(_modifier_problems(label, data.get("modifiers", {})))
 			if data.has("condition") and TraitSet.sanitize_condition(data["condition"]).is_empty():
 				problems.append("%s: malformed condition (kind, a non-point channel, a non-zero value and its below_health in (0, 1), ramp_seconds in (0, %s] or step in (0, 1))." % [
 					label, str(TraitSet.MAX_RAMP_SECONDS)])
+			if data.has("effect") and TraitSet.sanitize_effect(data["effect"]).is_empty():
+				problems.append("%s: malformed effect (kill_heal: whole kills in [1, %d] and heal in (0, %s]; lethal_rescue: health in (0, 1] and whole charges in [1, %d])." % [
+					label, TraitSet.MAX_KILLS_PER_HEAL, str(TraitSet.MAX_EFFECT_HEAL), TraitSet.MAX_RESCUE_CHARGES])
 		if not Catalog.CATEGORIES.has(_id_of(data.get("category", Catalog.NONE))):
 			problems.append("%s: unknown category." % label)
 		var origin_kind := Catalog.NONE
@@ -147,4 +154,6 @@ static func _modifier_problems(label: String, value: Variant) -> PackedStringArr
 		if number == 0.0 or number < TraitSet.MIN_MODIFIER or number > TraitSet.MAX_MODIFIER:
 			problems.append("%s: modifier %s must be non-zero within [%s, %s]." % [label, String(channel),
 				str(TraitSet.MIN_MODIFIER), str(TraitSet.MAX_MODIFIER)])
+		elif channel == TraitSet.CHANNEL_RUN_XP and number < 0.0:
+			problems.append("%s: modifier run_xp must be positive (it never lowers XP)." % label)
 	return problems

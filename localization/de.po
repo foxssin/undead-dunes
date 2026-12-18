@@ -4792,3 +4792,48 @@ msgstr "{name}: +{percent} % Angriffstempo"
 
 msgid "{name}: +{percent}% vs elites and bosses"
 msgstr "{name}: +{percent} % gegen Elitegegner und Bosse"
+
+msgid "Vampirism"
+msgstr "Vampirismus"
+
+msgid "Every few kills by you or your own passives restore a little health. Assists and kills by the environment never count, and nothing is stored while your health is full. Works for every character once equipped."
+msgstr "Alle paar Tötungen durch dich oder deine eigenen Passiven stellen etwas Gesundheit wieder her. Assists und Tötungen durch die Umgebung zählen nie, und bei voller Gesundheit wird nichts angespart. Wirkt für jede Figur, sobald ausgerüstet."
+
+msgid "Second Wind"
+msgstr "Zweiter Atem"
+
+msgid "Once per run, a hit that would take your last health leaves you standing instead. It never cures or stops an infection, and travel never restores it. Works for every character once equipped."
+msgstr "Einmal pro Lauf lässt dich ein Treffer, der dir die letzte Gesundheit nehmen würde, stattdessen stehen. Er heilt oder stoppt nie eine Infektion, und Reisen stellt ihn nie wieder her. Wirkt für jede Figur, sobald ausgerüstet."
+
+msgid "Soul Collector"
+msgstr "Seelensammler"
+
+msgid "You gain more experience for your run level, so level-ups come sooner. It never adds Skill Points, Coins or mutation effects. Works for every character once equipped."
+msgstr "Du erhältst mehr Erfahrung für deine Laufstufe, sodass Stufenaufstiege früher kommen. Er bringt nie Fertigkeitspunkte, Münzen oder Mutationseffekte. Wirkt für jede Figur, sobald ausgerüstet."
+
+msgid "{value}% experience for your run level only (no Skill Points, Coins or mutation effects)"
+msgstr "{value} % Erfahrung nur für deine Laufstufe (keine Fertigkeitspunkte, Münzen oder Mutationseffekte)"
+
+msgid "Every {kills} kills by you or your own passives restore {heal} health (never above the maximum; nothing is stored at full health)"
+msgstr "Alle {kills} Tötungen durch dich oder deine eigenen Passiven stellen {heal} Gesundheit wieder her (nie über das Maximum; bei voller Gesundheit wird nichts angespart)"
+
+msgid "Once per run, a hit that would empty your health leaves you at exactly {percent}% of your maximum health instead. Travel never restores it; the normal hit immunity applies and the infection is unchanged."
+msgstr "Einmal pro Lauf lässt dich ein Treffer, der deine Gesundheit leeren würde, stattdessen mit genau {percent} % deiner maximalen Gesundheit zurück. Reisen stellt ihn nie wieder her; die normale Trefferimmunität gilt und die Infektion bleibt unverändert."
+
+msgid "{charges} times per run, a hit that would empty your health leaves you at exactly {percent}% of your maximum health instead. Travel never restores it; the normal hit immunity applies and the infection is unchanged."
+msgstr "{charges}-mal pro Lauf lässt dich ein Treffer, der deine Gesundheit leeren würde, stattdessen mit genau {percent} % deiner maximalen Gesundheit zurück. Reisen stellt ihn nie wieder her; die normale Trefferimmunität gilt und die Infektion bleibt unverändert."
+
+msgid "{name}: {count}/{kills} kills"
+msgstr "{name}: {count}/{kills} Tötungen"
+
+msgid "{name} (ready)"
+msgstr "{name} (bereit)"
+
+msgid "{name} (used)"
+msgstr "{name} (verbraucht)"
+
+msgid "{name}: +{percent}% XP"
+msgstr "{name}: +{percent} % EP"
+
+msgid "Second Wind! You survived with {percent}% health."
+msgstr "Zweiter Atem! Du hast mit {percent} % Gesundheit überlebt."
