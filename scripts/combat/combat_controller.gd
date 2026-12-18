@@ -647,11 +647,14 @@ func perform_melee(origin: Vector3, direction: Vector3, payload: AttackPayload, 
 			qualifying_direct_hits += 1
 		# The SAME legacy MELEE transaction; an enemy that offers the weapon death
 		# visual-hint adapter also receives the swing's frozen visual hint.
+		# CARDLESS TRAITS: the payload's trait factor scales THIS direct MELEE
+		# hit only (the Titan ULTIMATE shares and the bleed below use `amount`).
+		var direct_amount := payload.direct_hit_damage(amount * harvest_factor)
 		var killed: bool = false
 		if enemy.has_method(&"take_attributed_visual_hit"):
-			killed = enemy.take_attributed_visual_hit(amount * harvest_factor, DamageSource.MELEE, swing_hint)
+			killed = enemy.take_attributed_visual_hit(direct_amount, DamageSource.MELEE, swing_hint)
 		else:
-			killed = enemy.take_attributed_hit(amount * harvest_factor, DamageSource.MELEE)
+			killed = enemy.take_attributed_hit(direct_amount, DamageSource.MELEE)
 		if not killed and titan_mult > 1.0:
 			# The amplified share; a kill by it is an ULTIMATE kill.
 			titan_bonus_hits += 1

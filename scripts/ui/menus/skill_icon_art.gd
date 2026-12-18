@@ -10,7 +10,8 @@ extends RefCounted
 # rust R, green G, azure A (Sentinel Revolvers), metal M (Scrap Guardians),
 # yellow Y and violet V (Thunder Totem's lightning), indigo I (Phantom
 # Executioner's cloak), carrion plum C and ember E (Carrion Swarm's undead
-# vulture; its spectral rim is the green G). Unknown ids fall back to
+# vulture; its spectral rim is the green G). The cardless traits reuse the
+# palette (Glass Cannon, Last Stand, Momentum). Unknown ids fall back to
 # "node". A shared node that SELLS a passive shows that passive's icon.
 # ---------------------------------------------------------------------------
 
@@ -79,6 +80,24 @@ const MAPS := {
 	&"carrion_swarm": [
 		"G..........G", "CG........GC", "CCG.PPPP.GCC", ".CCGPEEPGCC.", ".CCCPPPPCCC.", "..CCCPPCCC..",
 		"...CCDDCC...", "....CCCC....", "....GCCG....", ".....GG.....", "..G.....P...", ".GG....PG...",
+	],
+	# Cardless traits. Glass Cannon: a pale glass barrel with a teal sheen and
+	# dark cracks on two bronze wheels, a rust / yellow spark at the muzzle.
+	&"glass_cannon": [
+		"..........R.", "........RYR.", "..PPPPPPPPR.", ".PTTTTTTTTP.", "PTTDTTTTTTP.", "PTTTDDTTTTP.",
+		".PTTTTDTTP..", "..PPPPPPP...", "..BBB..BBB..", "..BDB..BDB..", "..BBB..BBB..", "SSSSSSSSSSSS",
+	],
+	# Last Stand: a cracked red heart pierced from below by a pale upright
+	# blade with a bronze guard and a yellow pommel gem.
+	&"last_stand": [
+		".....P......", "....PSP.....", ".RR.PSP.RR..", "RRRRPSPRRRR.", "RRRRPSPDRRR.", "RRRRPSPRDRR.",
+		".RRRPSPDRR..", "..RRPSPRR...", "...BBBBB....", ".....B......", "....BYB.....", ".....B......",
+	],
+	# Momentum: two teal chevrons pointing ahead with pale tips and a short
+	# sand dust trail behind them.
+	&"momentum": [
+		"............", "..TT..TT....", "...TT..TT...", "....TT..TT..", ".....TT..TT.", "S.S...TP..TP",
+		".....TT..TT.", "....TT..TT..", "...TT..TT...", "..TT..TT....", ".S.S........", "............",
 	],
 	# Base-stat nodes (keyed by the node's stat id): a heart (Vitality),
 	# a shield (Armour) and a lucky coin (Fortune).

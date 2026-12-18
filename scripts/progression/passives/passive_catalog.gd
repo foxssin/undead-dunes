@@ -49,23 +49,37 @@ extends RefCounted
 #                        permanent once earned, existing saves
 #                        included; no Skill Points, no respec
 #                        removes it)
+#   glass_cannon         achievement survival_victory                none (trait)
+#                        ("Dune Survivor"): +30 % weapon damage,
+#                        -25 % maximum health
+#   last_stand           achievement endless_ten_minutes             none (trait)
+#                        ("Long Night"): +40 % weapon damage while
+#                        health is strictly below 30 % of the maximum
+#   momentum             achievement first_run_completed             none (trait)
+#                        ("First Steps"): up to +15 % walking speed,
+#                        linear over 3 s of continuous real walking
+#   The three traits are permanent and retroactive like every achievement
+#   origin (an achievement earned before they existed owns them at once).
 #
 # Catalog order is the stable display order (loadout panel, passive
 # selection dialog); entries are only ever APPENDED.
 #
 # CATEGORY (presentation only, never read by gameplay): the filter group of
 # the passive selection dialog. Every passive names exactly one of
-# CATEGORIES; a category may be empty (Utility has no passive yet) and the
-# dialog says so instead of hiding the filter.
+# CATEGORIES; a category may be empty (none is today; Momentum is the first
+# Utility entry) and the dialog says so instead of hiding the filter.
 #
 # KIND (data-driven, never a separate list): every entry is exactly one of
 #   KIND_AUTOMATIC  the entry names an "upgrade_id": an automatic passive with
-#                   its own level-up card and run ranks (every entry above)
+#                   its own level-up card and run ranks (the first six
+#                   entries)
 #   KIND_TRAIT      the entry has NO "upgrade_id" key: a pure trait. It has no
 #                   card, no run ranks and no offers, never takes one of the
 #                   five build skill slots and works at full strength from the
 #                   start of a run. Its optional "modifiers" dictionary holds
-#                   relative numeric bonuses per channel (PassiveTraits).
+#                   unconditional relative bonuses per channel, its optional
+#                   "condition" dictionary ONE conditional bonus
+#                   (PassiveTraitSet CONDITIONS: low_health, momentum).
 #   An "upgrade_id" key with an empty or non-id value is MALFORMED (kind &"");
 #   PassiveTraits.validate() reports it. Both kinds share the same origins,
 #   ownership, slots, loadout rules and display order.
@@ -85,6 +99,9 @@ const SCRAP_GUARDIANS := &"scrap_guardians"
 const THUNDER_TOTEM := &"thunder_totem"
 const PHANTOM_EXECUTIONER := &"phantom_executioner"
 const CARRION_SWARM := &"carrion_swarm"
+const GLASS_CANNON := &"glass_cannon"
+const LAST_STAND := &"last_stand"
+const MOMENTUM := &"momentum"
 const NONE := &""
 
 # Origin kinds (see ORIGIN DESCRIPTORS). Stable data values: never rename.
@@ -144,6 +161,27 @@ const PASSIVES := [
 		"upgrade_id": &"carrion_swarm", "name": "Carrion Swarm",
 		"description": "Every few seconds a flock of undead vultures dives through a nearby visible group of enemies and rakes them. Works for every character once equipped; level-ups can improve it.",
 		"icon": &"carrion_swarm", "category": CATEGORY_OFFENSIVE},
+	# Appended: the first shipped cardless TRAITS (no "upgrade_id"), each
+	# granted by an existing achievement. Channel and condition keys are the
+	# PassiveTraitSet data values (literals here: that script preloads this one).
+	{"id": GLASS_CANNON,
+		"origin": {"kind": ORIGIN_ACHIEVEMENT, "achievement": &"survival_victory"},
+		"name": "Glass Cannon",
+		"description": "A risky trait: the direct hits of your normal weapon strike much harder, but your maximum health is lower for the whole run. Works for every character once equipped.",
+		"icon": &"glass_cannon", "category": CATEGORY_OFFENSIVE,
+		"modifiers": {&"weapon_damage": 0.30, &"max_hp": -0.25}},
+	{"id": LAST_STAND,
+		"origin": {"kind": ORIGIN_ACHIEVEMENT, "achievement": &"endless_ten_minutes"},
+		"name": "Last Stand",
+		"description": "A risky trait: while your health is low, the direct hits of your normal weapon strike much harder. Healing above the threshold ends the bonus at once. Works for every character once equipped.",
+		"icon": &"last_stand", "category": CATEGORY_OFFENSIVE,
+		"condition": {"kind": &"low_health", "channel": &"weapon_damage", "value": 0.40, "below_health": 0.30}},
+	{"id": MOMENTUM,
+		"origin": {"kind": ORIGIN_ACHIEVEMENT, "achievement": &"first_run_completed"},
+		"name": "Momentum",
+		"description": "Keep walking to build up speed. Stopping or walking into a wall resets it; dashes, knockback and teleports never build it. Works for every character once equipped.",
+		"icon": &"momentum", "category": CATEGORY_UTILITY,
+		"condition": {"kind": &"momentum", "channel": &"walk_speed", "value": 0.15, "ramp_seconds": 3.0}},
 ]
 
 

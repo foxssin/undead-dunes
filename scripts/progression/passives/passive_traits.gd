@@ -15,9 +15,12 @@ extends RefCounted
 #     never takes one of the five build skill slots (UpgradeState only binds
 #     passives that HAVE a card);
 #   - it works at full strength from the start of a run;
-#   - its numeric bonuses compose per channel (PassiveTraitSet).
-# Later hooks (weapon / health, kill, XP, infection, Ultimate) extend the
-# entry data and PassiveTraitSet; none is implemented yet.
+#   - its numeric bonuses compose per channel (PassiveTraitSet), its one
+#     optional condition (low health, momentum) adds into the same channel.
+# Live consumers: SkillTreeBuild.run_max_hp() and the Player's
+# PassiveTraitRuntime (walking speed, direct weapon damage). Later hooks
+# (kill, XP, infection, Ultimate) would extend the entry data and
+# PassiveTraitSet; none exists.
 #
 #   freeze_loadout(table, requested, capacity)  the run's frozen loadout:
 #       known well-formed ids only, each once, slot order, at most
@@ -94,8 +97,13 @@ static func validate(table: Array) -> PackedStringArray:
 			problems.append("%s: upgrade_id must be a non-empty id, or absent for a trait." % label)
 		if entry_kind == Catalog.KIND_AUTOMATIC and data.has("modifiers"):
 			problems.append("%s: an automatic passive has no trait modifiers." % label)
+		if entry_kind == Catalog.KIND_AUTOMATIC and data.has("condition"):
+			problems.append("%s: an automatic passive has no trait condition." % label)
 		if entry_kind == Catalog.KIND_TRAIT:
 			problems.append_array(_modifier_problems(label, data.get("modifiers", {})))
+			if data.has("condition") and TraitSet.sanitize_condition(data["condition"]).is_empty():
+				problems.append("%s: malformed condition (kind, channel, a non-zero value and its below_health in (0, 1) or ramp_seconds in (0, %s])." % [
+					label, str(TraitSet.MAX_RAMP_SECONDS)])
 		if not Catalog.CATEGORIES.has(_id_of(data.get("category", Catalog.NONE))):
 			problems.append("%s: unknown category." % label)
 		var origin_kind := Catalog.NONE

@@ -207,6 +207,15 @@ var meta_damage_locked := false
 # unblessed oasis previews do not.
 const MAX_PACT_DAMAGE_MULTIPLIER := 1.5
 var pact_damage_multiplier: float = 1.0
+# CARDLESS TRAIT DAMAGE PREVIEW (docs/ARCHITECTURE.md "Passives", Traits): the
+# UNCONDITIONAL trait weapon-damage factor (Glass Cannon) the Player hands
+# over ONCE in apply_meta_build. Presentation only: it is stamped onto every
+# built WeaponStats as trait_damage_factor so the shown "Damage per hit"
+# equals a direct hit, while `damage`, reference_volley() and every derived
+# or secondary value stay WITHOUT it (the real hit multiplies the payload's
+# own frozen factor once). 1.0 = neutral; a second call is refused.
+var trait_damage_preview_factor: float = 1.0
+var trait_damage_preview_locked := false
 # See PASSIVE CARDS: the run's frozen equipped passives (bound once).
 var equipped_passives: Array[StringName] = []
 var passives_bound := false
@@ -321,6 +330,7 @@ func build_stats_with_mutations(mutation_ids: Array, infected_state: bool,
 	if include_blessing and pact_damage_multiplier > 1.0:
 		result.scale_damage(pact_damage_multiplier)
 	result.refresh_derived(weapon)
+	result.trait_damage_factor = trait_damage_preview_factor
 	return result
 
 
@@ -345,6 +355,19 @@ func set_meta_damage_multiplier(value: float) -> bool:
 	var clean := clampf(value, 1.0, MAX_META_DAMAGE_MULTIPLIER) if is_finite(value) else 1.0
 	meta_damage_multiplier = clean
 	stats = _build_stats(ranks)
+	return true
+
+
+func set_trait_damage_preview_factor(value: float) -> bool:
+	# See CARDLESS TRAIT DAMAGE PREVIEW. ONCE per UpgradeState (a run).
+	if trait_damage_preview_locked:
+		return false
+	trait_damage_preview_locked = true
+	var clean := value if is_finite(value) and value > 0.0 else 1.0
+	if clean != trait_damage_preview_factor:
+		# Only a real trait factor rebuilds (a neutral run keeps its stats object).
+		trait_damage_preview_factor = clean
+		stats = _build_stats(ranks)
 	return true
 
 
@@ -382,6 +405,8 @@ func _build_stats(source_ranks: Dictionary, include_blessing: bool = true) -> We
 		# Damage-derived values (Heavy Impact reference) follow the mutations
 		# and the blessing factor, once.
 		result.refresh_derived(weapon)
+	# Presentation only (see CARDLESS TRAIT DAMAGE PREVIEW); never in `damage`.
+	result.trait_damage_factor = trait_damage_preview_factor
 	return result
 
 

@@ -35,7 +35,9 @@ extends Node
 #   A cardless TRAIT (PassiveCatalog KIND_TRAIT) composes no effect or view
 #   here: it stays in `equipped` (has_passive, loadout order) and shows in
 #   hud_state() with its kind and modifiers but no rank; its numbers live
-#   in the run's frozen PassiveTraitSet (SkillTreeBuild.traits()).
+#   in the run's frozen PassiveTraitSet (SkillTreeBuild.traits()) and act
+#   through SkillTreeBuild.run_max_hp() and the Player's
+#   PassiveTraitRuntime (walking, direct weapon damage), never here.
 #   Any three may be equipped together (Shared Passive Slots III):
 #   independent effects, independent run ranks (their own level-up cards),
 #   independent query / ray / projectile / audio budgets. A Warden-only or

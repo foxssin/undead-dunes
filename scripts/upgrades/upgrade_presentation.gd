@@ -570,10 +570,12 @@ static func _group_rows(group: StringName, b: WeaponStats, a: WeaponStats, conte
 					rows.append(_relative_row(&"volley", volley_before, volley_after,
 						"+{percent}% total volley damage", "-{percent}% total volley damage", false))
 				if not is_equal_approx(a.damage, b.damage):
-					var pair := pair_text(b.damage, a.damage, 1, 2)
+					# Shown per-hit numbers include an unconditional trait factor
+					# (WeaponStats.shown_damage; equal to `damage` without one).
+					var pair := pair_text(b.shown_damage(), a.shown_damage(), 1, 2)
 					var each := "{before} -> {after} damage per pellet" if pellets else "{before} -> {after} damage per bullet"
 					rows.append(_row(&"damage", BAD if a.damage < b.damage else GOOD,
-						LocText.tr_format(each, {"before": pair[0], "after": pair[1]}), b.damage, a.damage))
+						LocText.tr_format(each, {"before": pair[0], "after": pair[1]}), b.shown_damage(), a.shown_damage()))
 		&"interval":
 			if b.interval > 0.0 and a.interval > 0.0:
 				var gain := (b.interval / a.interval - 1.0) * 100.0
@@ -585,9 +587,9 @@ static func _group_rows(group: StringName, b: WeaponStats, a: WeaponStats, conte
 				{"before": pair[0], "after": pair[1]}), b.interval, a.interval))
 		&"damage":
 			rows.append(_relative_row(&"damage_percent", b.damage, a.damage, "+{percent}% damage", "-{percent}% damage", true))
-			var pair := pair_text(b.damage, a.damage, 1, 2)
+			var pair := pair_text(b.shown_damage(), a.shown_damage(), 1, 2)
 			rows.append(_row(&"damage", NEUTRAL, LocText.tr_format("{before} -> {after} per hit",
-				{"before": pair[0], "after": pair[1]}), b.damage, a.damage))
+				{"before": pair[0], "after": pair[1]}), b.shown_damage(), a.shown_damage()))
 		&"crit":
 			var points := (a.crit_chance - b.crit_chance) * 100.0
 			var crit_source := "+{points}% critical hit chance" if points > 0.0 else "-{points}% critical hit chance"

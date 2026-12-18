@@ -393,7 +393,8 @@ func _live_context() -> Dictionary:
 		"interval_floor": player.get_attack_interval_floor(),
 		# Permanent base (character x skill tree, Player.get_base_walk_speed).
 		"walk_speed": player.get_base_walk_speed() * run_state.mutations.multiplier(&"move_multiplier"),
-		"damage": stats.damage,
+		# The shown direct per-hit damage (an unconditional trait included).
+		"damage": stats.shown_damage(),
 		"hit_immunity": run_state.get_unblessed_hit_immunity(),
 		"site": field.get_site_position(),
 		"can_deposit": shards != null and shards.can_deposit(),

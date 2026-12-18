@@ -15,13 +15,19 @@ extends SceneTree
 #
 #   states       per size and language: the equipped passive of slot 1
 #                (Equipped in this slot), an owned one (Equip enabled), a
-#                locked one (price + requirement, Equip off), the empty
-#                Utility filter, the duplicate refusal on slot 3
+#                locked one (price + requirement, Equip off), the duplicate
+#                refusal on slot 3; the cardless traits: Glass Cannon owned
+#                through Dune Survivor and equipped in slot 3 (marked trait,
+#                exact rows, compact text), Last Stand locked by its
+#                achievement, and the first non-empty Utility filter
+#                (Momentum, locked)
 #   interaction  change (armed Equip replaces slot 1, the dialog closes, the
 #                loadout result line), cancel (Escape restores the slot's
 #                focus, nothing changed), the Skill Tree page's own dialog
-#   layout       the box, every card, the filters and the buttons lie inside
-#                the window; the detail scrolls to its last line; no label is
+#   layout       the box, every card (nine), the filters and the buttons lie
+#                inside the window; controller D-pad Down reaches the last
+#                card (Momentum) inside the scrolled list; the detail scrolls
+#                to its last line; no label is
 #                clipped; every visible text renders at >= MIN_PHYSICAL_FONT
 #                physical pixels (compact text growth at 640x480)
 #
@@ -46,6 +52,11 @@ const SCRAP := &"scrap_guardians"
 const TOTEM := &"thunder_totem"
 const PHANTOM := &"phantom_executioner"
 const CARRION := &"carrion_swarm"
+const GLASS := &"glass_cannon"
+const LAST_STAND := &"last_stand"
+const MOMENTUM := &"momentum"
+# Glass Cannon's origin: the existing achievement Dune Survivor.
+const GLASS_ACHIEVEMENT := &"survival_victory"
 const MIN_PHYSICAL_FONT := 10.0
 const SECTION_MINIMUMS := {"states": 120, "interaction": 24, "layout": 36}
 
@@ -166,6 +177,16 @@ func tap_key(code: Key) -> void:
 		await frames(2)
 
 
+func tap_pad(code: JoyButton) -> void:
+	for down in [true, false]:
+		var event := InputEventJoypadButton.new()
+		event.device = 7
+		event.button_index = code
+		event.pressed = down
+		Input.parse_input_event(event)
+		await frames(2)
+
+
 func click(control: Control) -> void:
 	# A real mouse click through Input (hit-tested by the viewport). Input
 	# events carry WINDOW coordinates; the project stretches canvas_items
@@ -259,12 +280,14 @@ func lease_with(store: ProfileStore) -> void:
 func prepare_profile() -> void:
 	# Warden Blades and Sentinel Revolvers owned, Scrap Guardians locked;
 	# three slots; Sentinel Revolvers in the Gunslinger's slot 1, Warden
-	# Blades in slot 2.
+	# Blades in slot 2. Dune Survivor earned (Glass Cannon owned, not
+	# equipped); Long Night / First Steps not (Last Stand, Momentum locked).
 	var store := MemoryProfileStore.new(ProfileOwner.local_owner())
 	var profile := ProfileData.create(ProfileOwner.local_owner())
 	profile.economy.credit_units(REAPER, 7 * 1800)
 	profile.economy.credit_units(GUN, 23 * 1800)
 	profile.economy.credit_coins(9876)
+	profile.grant_achievement(GLASS_ACHIEVEMENT)
 	profile.revision = 1
 	store.files[store.path_of(ProfileStore.Copy.PRIMARY)] = ProfileCodec.encode(profile)
 	lease_with(store)
@@ -320,6 +343,9 @@ func focus_card(picker: Control, passive_id: StringName) -> void:
 func _states_scenario(dimensions: Vector2i, locale: String) -> void:
 	var tag := "%s-%dx%d" % [locale, dimensions.x, dimensions.y]
 	prepare_profile()
+	# The equipped trait: Glass Cannon (owned through Dune Survivor) in slot 3.
+	check(bool(gp.equip_passive(GUN, 2, GLASS).ok) and gp.get_run_passives(GUN) == [SENTINEL, WARDEN, GLASS],
+		"%s: Glass Cannon equipped in slot 3 (a trait takes one of the same slots)" % tag)
 	var select: Control = await open_loadout(locale, dimensions)
 	check(select.loadout_modal.visible, "%s: the Loadout dialog is open" % tag)
 	var picker: Control = await open_slot(select, 0)
@@ -351,6 +377,34 @@ func _states_scenario(dimensions: Vector2i, locale: String) -> void:
 	check((picker.get("equip_button") as Button).disabled
 		and String((picker.get("status_label") as Label).text).contains("2"), "%s: duplicate refused, names slot 2" % tag)
 	await capture("duplicate-%s" % tag)
+	# The equipped trait (Glass Cannon in slot 3): marked as a trait, its exact
+	# rows and the direct-hit note, no run ranks; legible and unclipped.
+	await focus_card(picker, GLASS)
+	var glass_name := String((picker.call("card_button", GLASS).find_child("Name", true, false) as Label).text)
+	check(glass_name == LocText.tr_format("{passive} (trait)", {"passive": LocText.translate("Glass Cannon")})
+		and state_of(picker, GLASS) == LocText.tr_format("Equipped in slot {slot}", {"slot": 3}),
+		"%s: Glass Cannon card marked as a trait, Equipped in slot 3" % tag)
+	var glass_detail := String(picker.call("detail_text"))
+	check(glass_detail.contains(LocText.tr_format("{value}% maximum health", {"value": "-25"}))
+		and glass_detail.contains(LocText.tr_format("{value}% weapon damage", {"value": "+30"}))
+		and glass_detail.contains(LocText.translate("Weapon damage means the direct hits of your normal weapon only: never bleed, explosions, shards, passives or Ultimates."))
+		and not glass_detail.contains(LocText.tr_format("Rank {rank}/{max}", {"rank": 1, "max": 3})),
+		"%s: Glass Cannon detail: -25%% health, +30%% weapon damage, the direct-hit note, no ranks" % tag)
+	check((picker.get("equip_button") as Button).disabled
+		and String((picker.get("status_label") as Label).text).contains("3") and resolved(picker),
+		"%s: the trait equipped in slot 3 is a duplicate for slot 1 (names slot 3)" % tag)
+	check(unclipped(picker) and smallest_physical_font(picker) >= MIN_PHYSICAL_FONT,
+		"%s: trait detail unclipped, every text >= %d physical px" % [tag, int(MIN_PHYSICAL_FONT)])
+	await capture("trait-equipped-%s" % tag)
+	# A locked trait (Last Stand, Long Night not earned).
+	await focus_card(picker, LAST_STAND)
+	check(state_of(picker, LAST_STAND) == LocText.tr_format("Locked: earn the achievement {achievement}",
+		{"achievement": LocText.translate("Long Night")}) and (picker.get("equip_button") as Button).disabled,
+		"%s: Last Stand locked by Long Night, Equip off" % tag)
+	check(String(picker.call("detail_text")).contains(LocText.tr_format(
+		"{value}% weapon damage while your health is below {threshold}% of its maximum", {"value": "+40", "threshold": "30"}))
+		and resolved(picker) and unclipped(picker), "%s: Last Stand detail: exact +40%% below 30%% row, resolved" % tag)
+	await capture("trait-locked-%s" % tag)
 	# Owned and free: empty slot 2 through the real dialog (Unequip, mouse),
 	# then reopen it: Warden Blades is owned, unused and ready to equip.
 	await tap_key(KEY_ESCAPE)
@@ -359,22 +413,30 @@ func _states_scenario(dimensions: Vector2i, locale: String) -> void:
 	check(await wait_armed(picker), "%s: armed" % tag)
 	await click(picker.get("unequip_button"))
 	await frames(4)
-	check(not picker.visible and gp.get_run_passives(GUN) == [SENTINEL], "%s: slot 2 emptied by Unequip" % tag)
+	check(not picker.visible and gp.get_run_passives(GUN) == [SENTINEL, GLASS], "%s: slot 2 emptied by Unequip (slot 3 keeps Glass Cannon)" % tag)
 	picker = await open_slot(select, 1)
 	check(StringName(picker.get("selected")) == WARDEN and not (picker.get("equip_button") as Button).disabled,
 		"%s: owned Warden Blades ready to equip into slot 2" % tag)
 	check(state_of(picker, WARDEN) == LocText.translate("Owned"), "%s: Warden Owned" % tag)
 	check(resolved(picker), "%s: owned state resolved" % tag)
 	await capture("owned-%s" % tag)
-	# Empty Utility filter.
+	# CHANGED CONTRACT (risk traits): the Utility filter is no longer empty; its
+	# first real card is Momentum (locked: First Steps not earned).
 	await click(picker.call("filter_button", &"utility"))
 	await frames(4)
-	check((picker.call("visible_cards") as Array).is_empty() and (picker.get("empty_label") as Label).is_visible_in_tree(),
-		"%s: Utility shows the empty note" % tag)
-	check((picker.get("equip_button") as Button).disabled and resolved(picker), "%s: empty filter: Equip off, resolved" % tag)
-	await capture("utility-empty-%s" % tag)
+	check((picker.call("visible_cards") as Array) == [MOMENTUM] and not (picker.get("empty_label") as Label).is_visible_in_tree()
+		and StringName(picker.get("selected")) == MOMENTUM
+		and state_of(picker, MOMENTUM) == LocText.tr_format("Locked: earn the achievement {achievement}",
+			{"achievement": LocText.translate("First Steps")}),
+		"%s: Utility shows Momentum, selected, locked by First Steps (no empty note)" % tag)
+	check((picker.get("equip_button") as Button).disabled and resolved(picker)
+		and String(picker.call("detail_text")).contains(LocText.tr_format(
+			"Up to {value}% walking speed, built up evenly over {seconds} s of continuous walking", {"value": "+15", "seconds": "3"})),
+		"%s: Momentum: Equip off, its exact ramp row, resolved" % tag)
+	check(unclipped(picker) and smallest_physical_font(picker) >= MIN_PHYSICAL_FONT, "%s: Utility detail legible" % tag)
+	await capture("utility-%s" % tag)
 	await tap_key(KEY_ESCAPE)
-	check(not picker.visible and gp.get_run_passives(GUN) == [SENTINEL], "%s: cancel changed nothing" % tag)
+	check(not picker.visible and gp.get_run_passives(GUN) == [SENTINEL, GLASS], "%s: cancel changed nothing" % tag)
 
 
 # ------------------------------------------------------------ interaction --
@@ -463,12 +525,26 @@ func _layout_scenario(dimensions: Vector2i, locale: String) -> void:
 	# CHANGED CONTRACT (Phantom Executioner): five cards; the appended last
 	# card must scroll fully into view as well.
 	# CHANGED CONTRACT (Carrion Swarm): six cards; the new last card too.
-	for passive_id: StringName in [WARDEN, SENTINEL, SCRAP, TOTEM, PHANTOM, CARRION]:
+	# CHANGED CONTRACT (risk traits): nine cards; the three traits too.
+	for passive_id: StringName in [WARDEN, SENTINEL, SCRAP, TOTEM, PHANTOM, CARRION, GLASS, LAST_STAND, MOMENTUM]:
 		var card: Button = picker.call("card_button", passive_id)
 		scroll.ensure_control_visible(card)
 		await frames(2)
 		cards_inside = cards_inside and inside(card) and scroll.get_global_rect().grow(1).encloses(card.get_global_rect())
 	check(cards_inside, "%s: every card reachable inside the list" % tag)
+	# Controller: D-pad Down from the first card walks the list (focus and
+	# preview) to the new last card, which the list scrolls fully into view.
+	gi._on_pad_activity(7)
+	(picker.call("card_button", WARDEN) as Control).grab_focus()
+	await frames(2)
+	var momentum_card: Control = picker.call("card_button", MOMENTUM)
+	for step in range(8):
+		await tap_pad(JOY_BUTTON_DPAD_DOWN)
+	await frames(4)
+	check(root.gui_get_focus_owner() == momentum_card and StringName(picker.get("selected")) == MOMENTUM
+		and scroll.get_global_rect().grow(1).encloses(momentum_card.get_global_rect()),
+		"%s: D-pad Down x8 reaches Momentum, selected and fully inside the list" % tag)
+	gi._on_keyboard_mouse_activity()
 	# The detail scrolls to its last line.
 	var detail: ScrollContainer = picker.get("detail_scroll")
 	detail.scroll_vertical = 1000000

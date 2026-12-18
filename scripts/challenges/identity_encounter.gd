@@ -764,7 +764,8 @@ func _preview_context() -> Dictionary:
 	if actor.has_method(&"get_unblessed_stats"):
 		var stats: WeaponStats = actor.get_unblessed_stats()
 		if stats != null:
-			preview["damage"] = stats.damage
+			# The shown direct per-hit damage (an unconditional trait included).
+			preview["damage"] = stats.shown_damage()
 	return preview
 
 

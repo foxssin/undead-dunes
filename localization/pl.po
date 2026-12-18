@@ -4726,3 +4726,33 @@ msgstr "Druga fala szuka od nowa; bez grupy nie ma fali"
 
 msgid "Visible enemies on your level only; walls stop the vultures"
 msgstr "Tylko widoczni wrogowie na twoim poziomie; ściany zatrzymują sępy"
+
+msgid "Glass Cannon"
+msgstr "Szklane działo"
+
+msgid "A risky trait: the direct hits of your normal weapon strike much harder, but your maximum health is lower for the whole run. Works for every character once equipped."
+msgstr "Ryzykowna cecha: bezpośrednie trafienia twojej zwykłej broni uderzają znacznie mocniej, ale przez całą rozgrywkę masz mniej maksymalnego zdrowia. Działa dla każdej postaci po wyposażeniu."
+
+msgid "Last Stand"
+msgstr "Ostatni bastion"
+
+msgid "A risky trait: while your health is low, the direct hits of your normal weapon strike much harder. Healing above the threshold ends the bonus at once. Works for every character once equipped."
+msgstr "Ryzykowna cecha: gdy masz mało zdrowia, bezpośrednie trafienia twojej zwykłej broni uderzają znacznie mocniej. Leczenie powyżej progu natychmiast kończy premię. Działa dla każdej postaci po wyposażeniu."
+
+msgid "Momentum"
+msgstr "Rozpęd"
+
+msgid "Keep walking to build up speed. Stopping or walking into a wall resets it; dashes, knockback and teleports never build it. Works for every character once equipped."
+msgstr "Idź bez przerwy, aby nabrać prędkości. Zatrzymanie się lub wejście w ścianę ją zeruje; zrywy, odrzut i teleporty nigdy jej nie budują. Działa dla każdej postaci po wyposażeniu."
+
+msgid "{value}% weapon damage while your health is below {threshold}% of its maximum"
+msgstr "{value}% obrażeń broni, gdy twoje zdrowie jest poniżej {threshold}% maksimum"
+
+msgid "Up to {value}% walking speed, built up evenly over {seconds} s of continuous walking"
+msgstr "Do {value}% prędkości ruchu, narastające równomiernie przez {seconds} s nieprzerwanego chodu"
+
+msgid "Weapon damage means the direct hits of your normal weapon only: never bleed, explosions, shards, passives or Ultimates."
+msgstr "Obrażenia broni to wyłącznie bezpośrednie trafienia twojej zwykłej broni: nigdy krwawienie, eksplozje, odłamki, zdolności pasywne ani umiejętności ostateczne."
+
+msgid "{name}: +{percent}% walking speed"
+msgstr "{name}: +{percent}% prędkości ruchu"

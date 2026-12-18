@@ -19,6 +19,11 @@ extends RefCounted
 #                       full-strength note, then one signed percentage line
 #                       per sanitized modifier channel (PassiveTraitSet order);
 #                       base_text() of a catalog trait delegates here
+#   trait_text(mods, condition)  the same plus ONE line for the trait's
+#                       sanitized condition (exact value, threshold / ramp)
+#                       and, when any weapon-damage value is involved, the
+#                       direct-hit scope note (never secondary, passive or
+#                       Ultimate damage)
 # Decimals use LocText.format_number (decimal comma in German / Polish).
 # ---------------------------------------------------------------------------
 
@@ -31,6 +36,10 @@ const TRAIT_CHANNEL_MESSAGES := {
 	TraitSet.CHANNEL_WALK_SPEED: "{value}% walking speed",
 	TraitSet.CHANNEL_WEAPON_DAMAGE: "{value}% weapon damage",
 }
+# One English source message per condition kind ({value} = "+40").
+const LOW_HEALTH_MESSAGE := "{value}% weapon damage while your health is below {threshold}% of its maximum"
+const MOMENTUM_MESSAGE := "Up to {value}% walking speed, built up evenly over {seconds} s of continuous walking"
+const DIRECT_HIT_NOTE := "Weapon damage means the direct hits of your normal weapon only: never bleed, explosions, shards, passives or Ultimates."
 const WardenRules := preload("res://scripts/passives/warden_blades_rules.gd")
 const SentinelRules := preload("res://scripts/passives/sentinel_revolvers_rules.gd")
 const ScrapRules := preload("res://scripts/passives/scrap_guardians_rules.gd")
@@ -54,15 +63,42 @@ static func base_text(passive_id: StringName) -> String:
 		PhantomRules.ID:
 			return phantom_base_text()
 	if PassiveCatalog.is_trait(passive_id):
-		return trait_text(PassiveCatalog.entry(passive_id).get("modifiers", {}))
+		var data := PassiveCatalog.entry(passive_id)
+		return trait_text(data.get("modifiers", {}), data.get("condition", {}))
 	return ""
 
 
-static func trait_text(modifiers: Variant) -> String:
+static func trait_text(modifiers: Variant, condition: Variant = {}) -> String:
 	# See trait_text(mods) above; the same text for every character.
 	var lines := PackedStringArray([LocText.translate(TRAIT_NOTE)])
 	lines.append_array(trait_rows(modifiers))
+	var clean_condition := TraitSet.sanitize_condition(condition)
+	var row := condition_row(clean_condition)
+	if not row.is_empty():
+		lines.append(row)
+	if TraitSet.sanitize_modifiers(modifiers).has(TraitSet.CHANNEL_WEAPON_DAMAGE) \
+			or StringName(clean_condition.get("channel", &"")) == TraitSet.CHANNEL_WEAPON_DAMAGE:
+		lines.append(LocText.translate(DIRECT_HIT_NOTE))
 	return "\n".join(lines)
+
+
+static func condition_row(condition: Variant) -> String:
+	# The one line of a sanitized condition ("" when malformed / none).
+	var clean := TraitSet.sanitize_condition(condition)
+	if clean.is_empty():
+		return ""
+	var value := float(clean["value"])
+	var signed := ("+" if value > 0.0 else "-") + LocText.format_number(absf(value) * 100.0, 0, 1)
+	if StringName(clean["kind"]) == TraitSet.CONDITION_LOW_HEALTH:
+		return LocText.tr_format(LOW_HEALTH_MESSAGE, {"value": signed,
+			"threshold": LocText.format_number(float(clean["below_health"]) * 100.0, 0, 1)})
+	return LocText.tr_format(MOMENTUM_MESSAGE, {"value": signed,
+		"seconds": LocText.format_number(float(clean["ramp_seconds"]), 0, 2)})
+
+
+static func condition_source_messages() -> PackedStringArray:
+	# The English condition messages (localization/*.po hold EN / DE / PL).
+	return PackedStringArray([LOW_HEALTH_MESSAGE, MOMENTUM_MESSAGE, DIRECT_HIT_NOTE])
 
 
 static func trait_rows(modifiers: Variant) -> PackedStringArray:

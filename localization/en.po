@@ -5016,3 +5016,33 @@ msgstr "The second wave searches again; no group, no wave"
 
 msgid "Visible enemies on your level only; walls stop the vultures"
 msgstr "Visible enemies on your level only; walls stop the vultures"
+
+msgid "Glass Cannon"
+msgstr "Glass Cannon"
+
+msgid "A risky trait: the direct hits of your normal weapon strike much harder, but your maximum health is lower for the whole run. Works for every character once equipped."
+msgstr "A risky trait: the direct hits of your normal weapon strike much harder, but your maximum health is lower for the whole run. Works for every character once equipped."
+
+msgid "Last Stand"
+msgstr "Last Stand"
+
+msgid "A risky trait: while your health is low, the direct hits of your normal weapon strike much harder. Healing above the threshold ends the bonus at once. Works for every character once equipped."
+msgstr "A risky trait: while your health is low, the direct hits of your normal weapon strike much harder. Healing above the threshold ends the bonus at once. Works for every character once equipped."
+
+msgid "Momentum"
+msgstr "Momentum"
+
+msgid "Keep walking to build up speed. Stopping or walking into a wall resets it; dashes, knockback and teleports never build it. Works for every character once equipped."
+msgstr "Keep walking to build up speed. Stopping or walking into a wall resets it; dashes, knockback and teleports never build it. Works for every character once equipped."
+
+msgid "{value}% weapon damage while your health is below {threshold}% of its maximum"
+msgstr "{value}% weapon damage while your health is below {threshold}% of its maximum"
+
+msgid "Up to {value}% walking speed, built up evenly over {seconds} s of continuous walking"
+msgstr "Up to {value}% walking speed, built up evenly over {seconds} s of continuous walking"
+
+msgid "Weapon damage means the direct hits of your normal weapon only: never bleed, explosions, shards, passives or Ultimates."
+msgstr "Weapon damage means the direct hits of your normal weapon only: never bleed, explosions, shards, passives or Ultimates."
+
+msgid "{name}: +{percent}% walking speed"
+msgstr "{name}: +{percent}% walking speed"

@@ -307,6 +307,13 @@ func max_hp() -> float:
 	return _base_max_hp * (1.0 + _vitality)
 
 
+func run_max_hp() -> float:
+	# The run's maximum HP: max_hp() multiplied ONCE by the frozen traits'
+	# max_hp factor (Glass Cannon -25 %: 120 -> 90); exactly max_hp() without
+	# a trait. The Arena binds THIS value (RunState.bind_character_stats).
+	return _traits.apply(PassiveTraitSet.CHANNEL_MAX_HP, max_hp())
+
+
 func walk_speed() -> float:
 	# The character's base walking speed (m/s). Skill-tree Walking Speed,
 	# identity, blessings and mutations multiply it ONCE in the Player.
@@ -333,10 +340,13 @@ func character_stats() -> Dictionary:
 	# "walk_effective" is the permanent walking speed a run would start with
 	# (base x the Walking Speed nodes), the same value as the Player's
 	# get_base_walk_speed() after apply_meta_build (menu previews only).
+	# "max_hp" is the maximum a run starts with: run_max_hp(), i.e. with the
+	# equipped traits (Glass Cannon) of this snapshot; "max_hp_tree" the
+	# value before them (equal without a trait).
 	return {"has_profile": _has_profile, "base_max_hp": _base_max_hp, "base_walk_speed": _base_walk_speed,
 		"base_armour": _base_armour, "base_luck": _base_luck, "vitality": _vitality,
-		"armour_bonus": _armour_bonus, "fortune": _fortune, "max_hp": max_hp(), "walk_speed": walk_speed(),
-		"walk_effective": _base_walk_speed * _walk, "armour": armour(), "luck": luck()}
+		"armour_bonus": _armour_bonus, "fortune": _fortune, "max_hp": run_max_hp(), "max_hp_tree": max_hp(),
+		"walk_speed": walk_speed(), "walk_effective": _base_walk_speed * _walk, "armour": armour(), "luck": luck()}
 
 
 func snapshot() -> Dictionary:

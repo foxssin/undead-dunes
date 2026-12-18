@@ -613,7 +613,9 @@ func _strike(collider: Node) -> void:
 		skill_hooks.call("on_projectile_contact", collider, payload)
 	var amount := damage
 	if payload != null:
-		amount = payload.hit_damage(collider, critical, chain_scale, attack_origin)
+		# A real bullet's strike is a DIRECT weapon hit: the trait factor
+		# frozen into its payload applies here, once (neutral 1.0 otherwise).
+		amount = payload.direct_hit_damage(payload.hit_damage(collider, critical, chain_scale, attack_origin))
 	var result: Variant
 	if context != null and collider.has_method("take_provenanced_hit"):
 		# PROVENANCE (combat targeting): the SAME accepted-hit transaction with this

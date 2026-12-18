@@ -12,8 +12,9 @@ extends SceneTree
 #   kinds         data-driven kind (no upgrade_id = trait), ids / kind
 #                 filters, category filters incl. a first non-empty Utility,
 #                 copies, malformed entries; the live catalog: six automatic
-#                 entries each with exactly one card, no shipped trait, no
-#                 fixture id; validate() on live, fixture and bad tables
+#                 entries each with exactly one card, the three shipped
+#                 cardless traits (gameplay: trait_risk.gd), no fixture id;
+#                 validate() on live, fixture and bad tables
 #   ownership     fixture traits reuse the real origin descriptors; the
 #                 achievement grant owns one on a real ProfileData
 #   freeze        the shared slot rule on mixed loadouts (a trait takes one
@@ -250,10 +251,19 @@ func _test_kinds() -> void:
 		"malformed: empty / non-id upgrade_id, missing id, empty entry have no kind")
 	check(PassiveCatalog.ids_of([7, "junk", {"name": "no id"}, {"id": VIGOR}]) == [VIGOR], "non-dictionary and id-less rows are skipped")
 	# The live catalog: independent contract lists.
+	# CHANGED CONTRACT (risk traits): the first three shipped traits; the six
+	# automatic passives are unchanged and every trait is still cardless.
 	check(PassiveCatalog.automatic_ids() == Contract.AUTOMATIC_PASSIVES and PassiveCatalog.trait_ids() == Contract.TRAIT_PASSIVES
-		and PassiveCatalog.trait_ids().is_empty(), "live: the six automatic passives, no shipped trait")
-	check(PassiveCatalog.ids() == Contract.CATALOG_PASSIVES and PassiveCatalog.in_category(&"utility") == Contract.UTILITY,
-		"live: catalog order and Utility unchanged")
+		and PassiveCatalog.trait_ids() == [&"glass_cannon", &"last_stand", &"momentum"],
+		"live: the six automatic passives, then three shipped traits")
+	check(PassiveCatalog.ids() == Contract.CATALOG_PASSIVES and PassiveCatalog.in_category(&"utility") == Contract.UTILITY
+		and PassiveCatalog.in_category(&"utility") == [&"momentum"],
+		"live: catalog order; Utility holds exactly Momentum")
+	var live_cardless := true
+	for passive_id: StringName in Contract.TRAIT_PASSIVES:
+		live_cardless = live_cardless and PassiveCatalog.upgrade_id(passive_id) == &"" \
+			and UpgradeCatalog.passive_card(passive_id) == null and UpgradeCatalog.get_definition(passive_id) == null
+	check(live_cardless, "live traits: no upgrade id, no passive card, no card definition")
 	var cards_match := true
 	for passive_id in PassiveCatalog.automatic_ids():
 		var card := UpgradeCatalog.passive_card(passive_id)
@@ -539,6 +549,9 @@ func _test_presentation() -> void:
 	check(String(Modal.call("category_message", WARDEN)) == "Category: {category}"
 		and String(Modal.call("category_message", VIGOR)) == "Category: {category}",
 		"the automatic category line is unchanged; only a live trait is marked")
+	check(String(Modal.call("category_message", &"momentum")) == "Category: {category} (trait)"
+		and String(Modal.call("card_name", &"glass_cannon")) == "Glass Cannon (trait)",
+		"a shipped trait is marked on its card and category line")
 
 
 # -------------------------------------------------------------------- hud --

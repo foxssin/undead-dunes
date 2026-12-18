@@ -707,7 +707,12 @@ func _ready() -> void:
 	# before the first gameplay step and before the Coin / Medkit controllers
 	# are composed (they read the bound Luck). The Player already took the
 	# base walking speed in apply_meta_build. Restart = new Arena = new capture.
-	run_state.bind_character_stats(meta_build.max_hp(), meta_build.armour(), meta_build.luck())
+	# CARDLESS TRAITS: the bound maximum is run_max_hp() (the frozen traits'
+	# max_hp factor applied once, e.g. Glass Cannon); equal to max_hp() without
+	# a trait. The Player reads this RunState's live hp / max_hp for its trait
+	# conditions (Last Stand), never the profile.
+	run_state.bind_character_stats(meta_build.run_max_hp(), meta_build.armour(), meta_build.luck())
+	player.bind_trait_health(run_state)
 	run_state.mutations.set_meta_shard_radius_multiplier(meta_build.shard_radius_multiplier())
 	# SHARED PROGRESSION (docs/ARCHITECTURE.md "Shared progression"): the SAME
 	# frozen snapshot binds the global effects ONCE, before anything can
@@ -1254,6 +1259,8 @@ func _enter_flow(state: int, previous: int) -> void:
 			# the reached charge progress stays (nothing is refunded).
 			ultimates.cancel_for_travel()
 			passives.call("cancel_for_travel")
+			# Momentum (cardless trait) starts again in the new area.
+			player.reset_trait_motion()
 			# Flying spits and warnings never cross the fade (hostile projectiles).
 			combat.cancel_hostile_for_travel()
 			travel.on_travel_entered()
@@ -2637,12 +2644,16 @@ func refresh_hud() -> void:
 	# Insight: the separate run rank (never a skill) and a SHORT quest line.
 	# A world without Desert stations shows it only while its own Insight
 	# encounters run (WORLD INSIGHT ENCOUNTERS), under the plain Insight name.
+	# Cardless traits add one line each below the identity (Last Stand active /
+	# inactive, Momentum's current bonus); nothing without a trait.
+	var identity: Array = run_state.mutations.hud_lines()
+	identity.append_array(player.trait_hud_lines())
 	if world_insight:
 		hud.update_character(player.character.display_name, player.weapon.display_name,
-			run_state.mutations.hud_lines(), run_state.insight.get_rank(), discovery.objective())
+			identity, run_state.insight.get_rank(), discovery.objective())
 	else:
 		hud.update_character(player.character.display_name, player.weapon.display_name,
-			run_state.mutations.hud_lines(), run_state.insight.get_rank() if world_insight_encounters else 0,
+			identity, run_state.insight.get_rank() if world_insight_encounters else 0,
 			_encounter_insight_objective(), INSIGHT_ENCOUNTER_RANK_FORMAT)
 	_update_ability_hud()
 	_update_event_hud()

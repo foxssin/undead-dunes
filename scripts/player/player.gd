@@ -330,6 +330,18 @@ var meta_build_applied := false
 # Character base stats: true once apply_meta_build replaced movement_speed with the
 # selected character's frozen base walking speed (diagnostics / tests).
 var character_walk_speed_applied := false
+# CARDLESS TRAITS (docs/ARCHITECTURE.md "Passives", Traits): apply_meta_build
+# creates ONE PassiveTraitRuntime from the build's frozen trait set (null
+# without a build: a neutral test actor). Its walking factor (unconditional +
+# Momentum) is part of the walking base in walk_multiplier_for (exactly once);
+# its weapon-damage factor (Glass Cannon + an active Last Stand, ADDED) is
+# frozen into each trigger's payload (AttackPayload.trait_damage_mult) and
+# read only by DIRECT weapon hits. Health comes from the run's RunState
+# (bind_trait_health, read at the moment of use; never cached, never the
+# profile). The momentum clock advances only in PLAYING walking steps.
+const PassiveTraitRuntime := preload("res://scripts/progression/passives/passive_trait_runtime.gd")
+var trait_runtime: PassiveTraitRuntime = null
+var _trait_health: Object = null
 
 # Only this Player owns ranks and cooldowns. A new scene always resets them,
 # while RunSession remembers just the character and Endless/Survival choice.
@@ -838,6 +850,8 @@ func _physics_process(delta: float) -> void:
 	var dashing_step := move_phase == MovePhase.DASHING
 	# An Ultimate cutting dash step (never a Sand Step: the mutex forbids both).
 	var ultimate_step := ultimate_dash_active and move_phase == MovePhase.NORMAL
+	# CARDLESS TRAITS (Momentum): only the walking branch below may count.
+	var walking_step := false
 	if move_phase == MovePhase.DASHING:
 		# Move by the remaining distance at most, so the dash covers exactly
 		# dash_distance regardless of how physics steps divide its duration.
@@ -861,6 +875,7 @@ func _physics_process(delta: float) -> void:
 		var walk_speed := get_walk_speed()
 		velocity.x = input_direction.x * walk_speed
 		velocity.z = input_direction.y * walk_speed
+		walking_step = true
 	var intended := Vector3(velocity.x, 0.0, velocity.z)
 	if not is_on_floor():
 		velocity += get_gravity() * delta
@@ -876,6 +891,14 @@ func _physics_process(delta: float) -> void:
 		move_and_slide()
 		_shove_enemy_bodies(intended)
 	_motion_anchor = global_position
+	# CARDLESS TRAITS (Momentum): one observation per PLAYING step. Real walking
+	# = the walking branch with input whose body advanced along it inside THIS
+	# step's move_and_slide (a jump before step_start, a dash, an Ultimate dash
+	# or a wall push never counts and resets the clock). Frozen (no call) while
+	# combat is disabled: pause, choices, travel, SECURED, RESULT.
+	if trait_runtime != null and combat_enabled and trait_runtime.has_momentum():
+		trait_runtime.observe_motion(delta, not debug_typing
+			and PassiveTraitRuntime.is_voluntary_step(walking_step, intended, global_position - step_start, delta))
 	if dashing_step and current_dash_id > 0:
 		# The ACTUAL movement of this dash step (walls already applied).
 		dash_step.emit(current_dash_id, step_start, global_position)
@@ -1040,6 +1063,11 @@ func _perform_attack(direction: Vector3) -> void:
 	# into the snapshot at the trigger (metadata only; never a display name,
 	# never re-read from the player later).
 	payload.weapon_key = HitProvenance.weapon_key_for(weapon)
+	# CARDLESS TRAITS: the live trait weapon-damage factor (Glass Cannon, an
+	# active Last Stand; added, clamped once) frozen into THIS trigger. Only its
+	# direct PROJECTILE / MELEE hits read it (never bleed, Heavy Impact, the
+	# reference volley of skills and Ultimates, or a Titan ULTIMATE share).
+	payload.trait_damage_mult = get_trait_weapon_damage_factor()
 	var sound := weapon.attack_sound
 	# The ONE base report's pitch (see CHARACTER SKILL AUDIO).
 	var sound_pitch := 1.0
@@ -1842,13 +1870,82 @@ func apply_meta_build(build: SkillTreeBuild) -> bool:
 			movement_speed = base_speed
 			character_walk_speed_applied = true
 	upgrades.set_meta_damage_multiplier(build.damage_multiplier())
+	# CARDLESS TRAITS: one runtime per run from the frozen set; the card
+	# previews show the unconditional weapon-damage part (Glass Cannon).
+	trait_runtime = PassiveTraitRuntime.new(build.traits())
+	upgrades.set_trait_damage_preview_factor(trait_runtime.static_weapon_damage_factor())
 	return true
+
+
+func bind_trait_health(source: Object) -> bool:
+	# CARDLESS TRAITS: the run's RunState (reads its live `hp` / `max_hp` at the
+	# moment of use). ONCE; a second bind is refused.
+	if _trait_health != null or source == null:
+		return false
+	_trait_health = source
+	return true
+
+
+func _trait_health_values() -> PackedFloat64Array:
+	# [hp, max_hp] of the bound RunState; [1, 1] (never low) without one.
+	var values := PackedFloat64Array([1.0, 1.0])
+	if _trait_health == null or not is_instance_valid(_trait_health):
+		return values
+	var hp: Variant = _trait_health.get("hp")
+	var top: Variant = _trait_health.get("max_hp")
+	if (hp is float or hp is int) and (top is float or top is int):
+		values[0] = float(hp)
+		values[1] = float(top)
+	return values
+
+
+func get_trait_walk_factor() -> float:
+	# The live walking factor of the equipped traits (1.0 without any).
+	if trait_runtime == null or trait_runtime.is_empty():
+		return 1.0
+	var health := _trait_health_values()
+	return trait_runtime.walk_factor(health[0], health[1])
+
+
+func get_trait_weapon_damage_factor() -> float:
+	# The live direct weapon-damage factor of the equipped traits (1.0 without).
+	if trait_runtime == null or trait_runtime.is_empty():
+		return 1.0
+	var health := _trait_health_values()
+	return trait_runtime.weapon_damage_factor(health[0], health[1])
+
+
+func reset_trait_motion() -> void:
+	# Area travel: the momentum clock starts again in the new area.
+	if trait_runtime != null:
+		trait_runtime.reset_motion()
+
+
+func trait_hud_lines() -> Array:
+	# One LocText line per equipped trait for the HUD identity block (empty
+	# without traits): the name; Last Stand "(active)" / "(inactive)";
+	# Momentum with its current walking bonus.
+	var lines: Array = []
+	if trait_runtime == null:
+		return lines
+	var health := _trait_health_values()
+	for entry: Dictionary in trait_runtime.hud_entries(health[0], health[1]):
+		var shown := LocText.msg(String(entry["name"]))
+		match StringName(entry["kind"]):
+			&"low_health":
+				lines.append(LocText.msg("{name} (active)" if bool(entry["active"]) else "{name} (inactive)", {"name": shown}))
+			&"momentum":
+				lines.append(LocText.msg("{name}: +{percent}% walking speed", {"name": shown,
+					"percent": LocText.format_number(float(entry["bonus"]) * 100.0, 0, 0)}))
+			_:
+				lines.append(shown)
+	return lines
 
 
 func get_base_walk_speed() -> float:
 	# The permanent walking speed (character base x skill tree), before any
 	# mutation, blessing or temporary perk: the "before" of oasis, mutation and
-	# identity previews.
+	# identity previews. Trait walking bonuses are live (Momentum) and stay out.
 	return movement_speed * meta_walk_multiplier
 
 
@@ -1881,6 +1978,12 @@ func walk_multiplier_for(mutation_move: float) -> float:
 	var clean := mutation_move if is_finite(mutation_move) and mutation_move > 0.0 else 1.0
 	# The permanent skill tree walking total is part of the base (exactly once).
 	var base := blessing_move_multiplier * clean * meta_walk_multiplier
+	# CARDLESS TRAITS: the traits' ONE walking factor (their values already
+	# added), part of the base like the skill tree; skipped when neutral so a
+	# run without a trait stays bit-exact.
+	var trait_walk := get_trait_walk_factor()
+	if trait_walk != 1.0:
+		base *= trait_walk
 	var extra := 0.0
 	if soul_buff_remaining > 0.0 and soul_buff_multiplier > 1.0:
 		extra += soul_buff_multiplier - 1.0

@@ -4726,3 +4726,33 @@ msgstr "Die zweite Welle sucht neu; ohne Gruppe keine Welle"
 
 msgid "Visible enemies on your level only; walls stop the vultures"
 msgstr "Nur sichtbare Gegner auf deiner Ebene; Wände halten die Geier auf"
+
+msgid "Glass Cannon"
+msgstr "Glaskanone"
+
+msgid "A risky trait: the direct hits of your normal weapon strike much harder, but your maximum health is lower for the whole run. Works for every character once equipped."
+msgstr "Eine riskante Eigenschaft: Die direkten Treffer deiner normalen Waffe schlagen viel härter zu, aber deine maximale Gesundheit ist den ganzen Lauf über niedriger. Wirkt für jede Figur, sobald ausgerüstet."
+
+msgid "Last Stand"
+msgstr "Letztes Gefecht"
+
+msgid "A risky trait: while your health is low, the direct hits of your normal weapon strike much harder. Healing above the threshold ends the bonus at once. Works for every character once equipped."
+msgstr "Eine riskante Eigenschaft: Solange deine Gesundheit niedrig ist, schlagen die direkten Treffer deiner normalen Waffe viel härter zu. Heilung über die Schwelle beendet den Bonus sofort. Wirkt für jede Figur, sobald ausgerüstet."
+
+msgid "Momentum"
+msgstr "Schwung"
+
+msgid "Keep walking to build up speed. Stopping or walking into a wall resets it; dashes, knockback and teleports never build it. Works for every character once equipped."
+msgstr "Bleib in Bewegung, um Tempo aufzubauen. Stehenbleiben oder gegen eine Wand laufen setzt es zurück; Sprints, Rückstoß und Teleports bauen es nie auf. Wirkt für jede Figur, sobald ausgerüstet."
+
+msgid "{value}% weapon damage while your health is below {threshold}% of its maximum"
+msgstr "{value} % Waffenschaden, solange deine Gesundheit unter {threshold} % ihres Maximums liegt"
+
+msgid "Up to {value}% walking speed, built up evenly over {seconds} s of continuous walking"
+msgstr "Bis zu {value} % Laufgeschwindigkeit, gleichmäßig aufgebaut über {seconds} s ununterbrochenes Laufen"
+
+msgid "Weapon damage means the direct hits of your normal weapon only: never bleed, explosions, shards, passives or Ultimates."
+msgstr "Waffenschaden meint nur die direkten Treffer deiner normalen Waffe: nie Blutung, Explosionen, Splitter, Passive oder Ultimates."
+
+msgid "{name}: +{percent}% walking speed"
+msgstr "{name}: +{percent} % Laufgeschwindigkeit"

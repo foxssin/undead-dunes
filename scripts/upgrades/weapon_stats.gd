@@ -291,6 +291,12 @@ var near_radius: float = 0.0
 # x100 health-unit defaults (one base point = 100), like `damage`.
 var near_damage: float = 100.0
 var far_damage: float = 100.0
+# CARDLESS TRAITS (presentation only; UpgradeState CARDLESS TRAIT DAMAGE
+# PREVIEW): the unconditional trait weapon-damage factor of the run (Glass
+# Cannon), 1.0 = none. It is NEVER part of `damage`, reference_volley() or any
+# derived value; only shown_damage() and get_field_value("damage") (the card's
+# "Damage per hit") include it, so a preview equals a real direct hit.
+var trait_damage_factor: float = 1.0
 
 
 static func build(weapon: WeaponDefinition, ranks: Dictionary, definitions: Array,
@@ -514,7 +520,19 @@ func reference_volley() -> float:
 
 func get_field_value(field: String) -> float:
 	# Numeric read access by name for previews, tests and the no-effect check.
+	# "damage" is the SHOWN per-hit damage (shown_damage); bit-exact `damage`
+	# without a trait.
+	if field == "damage":
+		return shown_damage()
 	return float(get(field))
+
+
+func shown_damage() -> float:
+	# The direct per-hit damage a card shows: `damage` x the unconditional
+	# trait factor (see trait_damage_factor); exactly `damage` when neutral.
+	if trait_damage_factor == 1.0 or not is_finite(trait_damage_factor) or trait_damage_factor <= 0.0:
+		return damage
+	return damage * trait_damage_factor
 
 
 func differs_from(other: WeaponStats) -> bool:

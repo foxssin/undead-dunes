@@ -177,6 +177,15 @@ var shot_style: StringName = &""
 # &"" (from_stats, tests) means UNKNOWN. Metadata only: never read by damage,
 # budgets or procs. bullet.gd freezes it into the flight's AttackContext.
 var weapon_key: StringName = &""
+# CARDLESS TRAITS (docs/ARCHITECTURE.md "Passives", Traits): the equipped
+# traits' live weapon-damage factor at the trigger (Player stamps it; 1.0 =
+# neutral, the default of every payload built elsewhere). Copied with the
+# snapshot (boosted salvos, Double Blast follow-ups), frozen like an infection
+# condition. Read ONLY by direct_hit_damage() at the two DIRECT hit sites
+# (bullet PROJECTILE strike, CombatController MELEE hit): hit_damage(), bleed
+# (from the pre-trait amount), Heavy Impact, reference_damage and every
+# Ultimate share never include it, so nothing counts it twice.
+var trait_damage_mult: float = 1.0
 
 
 static func from_stats(stats: WeaponStats) -> AttackPayload:
@@ -222,7 +231,7 @@ const _COPIED := ["damage", "damage_scale", "crit_multiplier", "execute_threshol
 	"ricochet_range", "ricochet_damage_keep", "reach", "arc_degrees", "is_whirlwind", "bleed_stacks",
 	"bleed_fraction", "bleed_duration", "bleed_spread_targets", "bleed_spread_radius", "impact",
 	"near_radius", "near_damage", "far_damage", "attack_id", "reference_damage", "powder_mark_fraction",
-	"powder_mark_radius", "incendiary", "shot_style", "weapon_key"]
+	"powder_mark_radius", "incendiary", "shot_style", "weapon_key", "trait_damage_mult"]
 
 
 func _copy() -> AttackPayload:
@@ -318,3 +327,11 @@ func hit_damage(target: Object, critical: bool, chain_scale: float = 1.0, origin
 		if fraction <= execute_threshold + 0.0001:
 			result *= execute_damage_mult
 	return result
+
+
+func direct_hit_damage(amount: float) -> float:
+	# The DIRECT weapon hit of `amount` (a hit_damage() result) with the
+	# trait factor applied once; bit-exact `amount` when neutral or invalid.
+	if trait_damage_mult == 1.0 or not is_finite(trait_damage_mult) or trait_damage_mult <= 0.0:
+		return amount
+	return amount * trait_damage_mult
