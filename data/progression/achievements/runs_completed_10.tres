@@ -1,6 +1,8 @@
 [gd_resource type="Resource" script_class="AchievementDefinition" format=3]
 
 [ext_resource type="Script" path="res://scripts/progression/achievements/achievement_definition.gd" id="1_achievement"]
+[ext_resource type="Texture2D" uid="uid://c7wta00ywkwqc" path="res://assets/ui/achievements/ACH_RESTLESS_DEAD_ACHIEVED.png" id="2_achieved"]
+[ext_resource type="Texture2D" uid="uid://b72keeaqof3jo" path="res://assets/ui/achievements/ACH_RESTLESS_DEAD_UNACHIEVED.png" id="3_unachieved"]
 
 [resource]
 script = ExtResource("1_achievement")
@@ -10,3 +12,5 @@ description = "Reach the result screen of 10 runs, win or lose."
 metric = &"runs_completed"
 goal = 10
 platform_api_name = "ACH_RESTLESS_DEAD"
+achieved_icon = ExtResource("2_achieved")
+unachieved_icon = ExtResource("3_unachieved")

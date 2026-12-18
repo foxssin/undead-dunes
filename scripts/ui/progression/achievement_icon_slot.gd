@@ -10,8 +10,8 @@ extends PanelContainer
 # (FOCUS_NONE, MOUSE_FILTER_IGNORE on the frame and its texture), so the row
 # stays the ONE focus/click target and the empty frame is never clickable.
 # It knows nothing about achievement rules, earning or saving: the screen
-# passes the definition's optional `icon` texture and the earned flag that
-# the row's TEXT already states.
+# passes the texture of the row's state (AchievementDefinition.display_icon)
+# and the earned flag that the row's TEXT already states.
 #
 # GEOMETRY (identical with and without a texture)
 # The artwork area is `side` x `side` logical UI pixels: ICON_SIZE (64) on
@@ -37,8 +37,11 @@ extends PanelContainer
 # character portraits and the choice-card artwork frames.
 #
 # STATUS
-# Earned: gold border, texture at full colour. Not earned: neutral border,
-# texture dimmed (LOCKED_TINT). Colour is never the only carrier: the row's
+# Earned: gold border. Not earned: neutral border. EXACT art (set_icon(...,
+# exact = true): the definition's achieved / unachieved PAIR, whose unearned
+# image is already authored as such) is always drawn at full colour, never
+# dimmed or tinted again. A one-icon fallback (exact = false) is dimmed
+# while unearned (LOCKED_TINT). Colour is never the only carrier: the row's
 # text says "Earned" or "Progress: value / goal".
 #
 # CONCEALED
@@ -63,6 +66,8 @@ var art: TextureRect
 var side: float = ICON_SIZE
 var earned := false
 var concealed := false
+# See STATUS: true = state-specific art drawn exactly as authored.
+var exact := false
 var _assigned: Texture2D
 var _style: StyleBoxFlat
 
@@ -97,11 +102,12 @@ func _init() -> void:
 
 # ------------------------------------------------------------------ public --
 
-func set_icon(texture: Texture2D, is_earned: bool, is_concealed: bool = false) -> void:
+func set_icon(texture: Texture2D, is_earned: bool, is_concealed: bool = false, is_exact: bool = false) -> void:
 	# null (or a concealed entry) keeps the frame EMPTY; see the header.
 	_assigned = texture
 	earned = is_earned
 	concealed = is_concealed
+	exact = is_exact
 	if concealed:
 		art.texture = null
 	else:
@@ -155,4 +161,4 @@ func _apply_side() -> void:
 
 func _apply_status() -> void:
 	_style.border_color = EARNED_BORDER if earned else FRAME_BORDER
-	art.modulate = Color.WHITE if earned else LOCKED_TINT
+	art.modulate = Color.WHITE if earned or exact else LOCKED_TINT

@@ -19,7 +19,7 @@ extends RefCounted
 # BUNDLING (related events only)
 # An achievement granted in the SAME change that is one of a world/character
 # unlock's required_achievements is shown as that notice's smaller "related"
-# strip (with its existing AchievementDefinition.icon slot) instead of its own
+# strip (with its achieved art, AchievementDefinition.display_icon) instead of its own
 # banner: "The Hunter Becomes the Hunted" under WORLD UNLOCKED - NECROPOLIS.
 # Its id is listed in "bundled" so the service does not announce it twice.
 #
@@ -165,7 +165,8 @@ static func _related(rule: UnlockDefinition, achievements: Array, catalog: Progr
 		var definition := catalog.get_achievement(achievement_id)
 		if definition == null:
 			continue
-		related.append({"id": definition.id, "name": definition.display_name, "icon": definition.icon})
+		# Just earned: the achieved art of the pair (else the one-icon fallback).
+		related.append({"id": definition.id, "name": definition.display_name, "icon": definition.display_icon(true)})
 	return related
 
 

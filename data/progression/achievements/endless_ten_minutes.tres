@@ -1,12 +1,16 @@
 [gd_resource type="Resource" script_class="AchievementDefinition" format=3]
 
 [ext_resource type="Script" path="res://scripts/progression/achievements/achievement_definition.gd" id="1_achievement"]
+[ext_resource type="Texture2D" uid="uid://buwt20d62nmks" path="res://assets/ui/achievements/ACH_LONG_NIGHT_ACHIEVED.png" id="2_achieved"]
+[ext_resource type="Texture2D" uid="uid://d06y38ox5fgy0" path="res://assets/ui/achievements/ACH_LONG_NIGHT_UNACHIEVED.png" id="3_unachieved"]
 
 [resource]
 script = ExtResource("1_achievement")
 id = &"endless_ten_minutes"
 display_name = "Long Night"
-description = "Survive 10:00 in a single Endless run. The time counts when the run reaches its result screen."
+description = "Survive 10:00 in a single Endless run. It is earned the moment the run timer reaches 10:00."
 metric = &"endless_best_seconds"
 goal = 600
 platform_api_name = "ACH_LONG_NIGHT"
+achieved_icon = ExtResource("2_achieved")
+unachieved_icon = ExtResource("3_unachieved")

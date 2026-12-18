@@ -24,10 +24,11 @@ extends Control
 #                       > VBoxContainer "Text"        (the same labels and
 #                                                     "AchievementProgress")
 # Use get_row_text_box() / get_row_icon_slot() rather than child indices.
-# The icon frame keeps the SAME size whether its optional texture (the
-# definition's `icon`, passed in the view) is null or assigned, so the text
-# column never moves when artwork is added later. A view with "hidden" set
-# (no shipped view does) keeps its frame empty.
+# The icon frame keeps the SAME size whether its optional texture (the view's
+# "icon": the earned / unearned art of the definition's pair, else its
+# one-icon fallback) is null or assigned, so the text column never moves.
+# "icon_exact" pair art is drawn exactly as authored (no extra dimming). A
+# view with "hidden" set (no shipped view does) keeps its frame empty.
 #
 # SCROLL
 # A tab switch or opening the screen starts at the top. A re-render for a
@@ -283,7 +284,8 @@ func _achievement_row(view: Dictionary) -> Control:
 	row.add_child(layout)
 	var icon_slot := AchievementIconSlot.new()
 	icon_slot.set_side(_icon_side())
-	icon_slot.set_icon(view.get("icon", null) as Texture2D, earned, bool(view.get("hidden", false)))
+	icon_slot.set_icon(view.get("icon", null) as Texture2D, earned, bool(view.get("hidden", false)),
+		bool(view.get("icon_exact", false)))
 	layout.add_child(icon_slot)
 	var box := _make_text_box()
 	box.name = "Text"

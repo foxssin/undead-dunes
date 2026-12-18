@@ -7,18 +7,19 @@ extends Resource
 # ProgressionCatalog at data/progression/progression_catalog.tres).
 #
 # RULE
-#   earned when  ProgressMetrics.value_of(profile, metric, subject) >= goal
+#   earned when  the metric's stored value (with `subject`) >= goal
 #   and every id in `prerequisites` is already earned.
 # There is no expression language and no script in the data: `metric` must be
-# a key of ProgressMetrics.KINDS. Evaluation is deterministic (catalog order)
-# and grants each id at most once per profile (ProfileData records it).
+# a key of ProgressMetrics.KINDS or the id of a catalog AchievementTracker.
+# Evaluation is deterministic (catalog order, ProgressionRules) and grants
+# each id at most once per profile (ProfileData records it).
 #
 # FIELDS
 #   id                 stable lowercase id ("survival_victory"). It is the
 #                      profile key: never rename or reuse it after release.
 #   display_name       English source message (translated at display)
 #   description        English source message stating the EXACT rule
-#   metric             supported metric id (see ProgressMetrics)
+#   metric             supported metric id (ProgressMetrics) or tracker id
 #   subject            optional entry of a SET metric ("thirsting_saint");
 #                      with a subject the goal must be 1
 #   goal               1..ProgressMetrics-safe bound (MAX_GOAL)
@@ -26,14 +27,20 @@ extends Resource
 #   platform_api_name  OPTIONAL storefront schema name ("ACH_DUNE_SURVIVOR").
 #                      Metadata for a future platform mirror only; no network
 #                      call is made and local rewards never depend on it.
-#   icon               OPTIONAL Texture2D shown in the square frame left of
-#                      this achievement's row in the Progress screen
-#                      (AchievementIconSlot). Presentation only: never read
-#                      by validate(), ProgressionRules, ProgressMetrics, the
-#                      profile or the platform mirror. Empty (null) is valid
-#                      for every achievement and keeps the frame EMPTY.
-#                      Assign it in the Inspector; see README.md "Meta progression"
-#                      ("Achievement icons") for the art brief and mapping.
+#   achieved_icon      OPTIONAL art PAIR for the two states, shown EXACTLY as
+#   unachieved_icon    authored (no tint) in the Progress screen frame
+#                      (AchievementIconSlot) and, for an earned achievement,
+#                      in the reward reveal's related strip. Set both or
+#                      neither. Every shipped achievement links its reviewed
+#                      pair: assets/ui/achievements/<platform_api_name>_ACHIEVED.png
+#                      and _UNACHIEVED.png (256x256).
+#   icon               OPTIONAL one-icon fallback (custom content without a
+#                      pair): shown in both states, dimmed while unearned.
+#                      Null with no pair keeps the frame EMPTY.
+#   All art is presentation only: never read by ProgressionRules,
+#   ProgressMetrics, the profile or the platform mirror. display_icon()
+#   resolves what a state shows; see README.md "Meta progression"
+#   ("Achievement icons").
 # Resources are never modified at runtime.
 # ---------------------------------------------------------------------------
 
@@ -50,23 +57,42 @@ const MAX_PREREQUISITES := 8
 @export var platform_api_name: String = ""
 # Presentation only (see header). null = empty frame.
 @export var icon: Texture2D = null
+@export var achieved_icon: Texture2D = null
+@export var unachieved_icon: Texture2D = null
 
 
-func validate() -> PackedStringArray:
+func has_icon_pair() -> bool:
+	return achieved_icon != null and unachieved_icon != null
+
+
+func display_icon(is_earned: bool) -> Texture2D:
+	# The art of one state: the pair if complete, else the one-icon fallback
+	# (possibly null = empty frame).
+	if has_icon_pair():
+		return achieved_icon if is_earned else unachieved_icon
+	return icon
+
+
+func validate(custom_metrics: Dictionary = {}) -> PackedStringArray:
 	# Field-level problems (English developer text). Cross-references such as
 	# prerequisites and duplicates are checked by ProgressionCatalog.validate().
+	# custom_metrics: catalog tracker id -> ProgressMetrics.Kind.
 	var problems := PackedStringArray()
 	var label := String(id) if id != &"" else "<no id>"
+	var metric_kind := ProgressMetrics.kind_of(metric) if ProgressMetrics.is_known(metric) \
+		else int(custom_metrics.get(metric, -1))
 	if not ProfileData.is_valid_key(String(id)):
 		problems.append("achievement %s: id must be a stable lowercase id" % label)
 	if display_name.strip_edges().is_empty() or description.strip_edges().is_empty():
 		problems.append("achievement %s: display_name and description are required" % label)
-	if not ProgressMetrics.is_known(metric):
+	if metric_kind < 0:
 		problems.append("achievement %s: unsupported metric '%s'" % [label, metric])
 	if goal < 1 or goal > MAX_GOAL:
 		problems.append("achievement %s: goal must be 1..%d" % [label, MAX_GOAL])
+	if (achieved_icon == null) != (unachieved_icon == null):
+		problems.append("achievement %s: achieved_icon and unachieved_icon must be set together" % label)
 	if subject != &"":
-		if ProgressMetrics.kind_of(metric) != ProgressMetrics.Kind.SET:
+		if metric_kind != ProgressMetrics.Kind.SET:
 			problems.append("achievement %s: a subject needs a SET metric" % label)
 		elif not ProfileData.is_valid_key(String(subject)):
 			problems.append("achievement %s: invalid subject id" % label)

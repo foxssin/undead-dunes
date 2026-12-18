@@ -37,8 +37,15 @@ extends Node
 #   run.record_milestone()    verified facts committed IMMEDIATELY (cistern
 #                             trial clear, optional boss reward commit)
 #   run.record_*()           eligible live kills, bosses and active time
+#   run.record_progress()     catalog tracker facts (AchievementTracker):
+#                             IMMEDIATE ones now, RESULT_ONLY ones at RESULT
 #   run.finish(result)        completion statistics, committed ONCE at RESULT
 #   run.abandon()             retain live facts, never fabricate a completion
+# Gameplay systems report through an AchievementReporter bound to their run
+# (the Arena owns one); nothing outside this service grants by id or writes
+# the profile. get_achievement_progress() / get_achievement_progress_list()
+# / get_metric_value() are the typed read-only lookups (Progress screen, a
+# future platform mirror).
 # Every accepted change evaluates the catalog, emits achievement_earned /
 # unlock_granted, announces new achievements once and requests ONE batched
 # save at the end of the frame for grants/results. Ordinary runtime stats
@@ -235,6 +242,8 @@ var runs_started: int = 0
 var tainted_runs: int = 0
 var results_committed: int = 0
 var milestones_committed: int = 0
+# Accepted custom tracker entries that changed the profile.
+var trackers_committed: int = 0
 var rejected_facts: int = 0
 var platform_requests: int = 0
 var platform_skipped: int = 0
@@ -397,16 +406,18 @@ func get_earned_count() -> int:
 
 func get_achievement_views() -> Array[Dictionary]:
 	# Plain data for the Progress screen. Names are English source messages.
-	# "icon" is the definition's optional presentation texture (or null); it
-	# is passed through for display only and never affects earning, values
-	# or the profile.
+	# "icon" is the art for the CURRENT state (AchievementDefinition
+	# display_icon: the earned / unearned pair, else the one-icon fallback,
+	# else null) and "icon_exact" says it is a state-specific pair drawn as
+	# authored (never tinted). Display only: never affects earning, values or
+	# the profile.
 	ensure_loaded()
 	var views: Array[Dictionary] = []
 	for definition in catalog.achievements:
 		if definition == null:
 			continue
 		var earned := profile.has_achievement(definition.id)
-		var value := definition.goal if earned else mini(ProgressionRules.metric_value(profile, definition), definition.goal)
+		var value := definition.goal if earned else mini(ProgressionRules.metric_value(profile, definition, catalog), definition.goal)
 		var missing := PackedStringArray()
 		if not earned:
 			for required in definition.prerequisites:
@@ -414,8 +425,36 @@ func get_achievement_views() -> Array[Dictionary]:
 					var other := catalog.get_achievement(required)
 					missing.append(other.display_name if other != null else String(required))
 		views.append({"id": definition.id, "name": definition.display_name, "description": definition.description,
-			"value": value, "goal": definition.goal, "earned": earned, "missing": missing, "icon": definition.icon})
+			"value": value, "goal": definition.goal, "earned": earned, "missing": missing,
+			"icon": definition.display_icon(earned), "icon_exact": definition.has_icon_pair()})
 	return views
+
+
+func get_achievement_progress(achievement_id: StringName) -> AchievementProgress:
+	# Typed, read-only snapshot of ONE catalog achievement (null = unknown id).
+	# For menus and a future platform mirror (stats / progress indication);
+	# it never grants or changes anything.
+	ensure_loaded()
+	var definition := catalog.get_achievement(achievement_id)
+	if definition == null:
+		return null
+	return ProgressionRules.progress_of(profile, catalog, definition)
+
+
+func get_achievement_progress_list() -> Array[AchievementProgress]:
+	# Every catalog achievement in catalog order (see get_achievement_progress).
+	ensure_loaded()
+	var result: Array[AchievementProgress] = []
+	for definition in catalog.achievements:
+		if definition != null:
+			result.append(ProgressionRules.progress_of(profile, catalog, definition))
+	return result
+
+
+func get_metric_value(metric: StringName, subject: StringName = &"") -> int:
+	# The stored value of a built-in metric or catalog tracker (0 = unknown).
+	ensure_loaded()
+	return ProgressionRules.metric_kind_value(profile, catalog, metric, subject)
 
 
 func get_content_views() -> Array[Dictionary]:
@@ -589,7 +628,7 @@ func begin_run(facts: Dictionary) -> ProgressRun:
 	if _active_run != null and _active_run.is_active():
 		_active_run.abandon()
 	_run_generation += 1
-	var run := ProgressRun.new(_run_generation, facts, _on_run_fact)
+	var run := ProgressRun.new(_run_generation, facts, _on_run_fact, catalog.trackers)
 	_active_run = run
 	_runtime_watermark = {}
 	runs_started += 1
@@ -684,8 +723,21 @@ func _apply_run_fact(run: ProgressRun, kind: StringName, payload: Dictionary) ->
 			var changed := _settle_economy(run, payload)
 			changed = ProgressMetrics.apply_runtime(profile, payload, _runtime_watermark) or changed
 			changed = ProgressMetrics.apply_run_result(profile, payload, false) or changed
+			for raw: Variant in payload.get("trackers", []):
+				if raw is Dictionary:
+					changed = _apply_tracker_entry(run, raw, ProgressMetrics.Timing.RESULT_ONLY) or changed
 			if changed:
 				_after_change()
+			return true
+		ProgressRun.KIND_TRACKER:
+			# CUSTOM TRACKERS: an IMMEDIATE entry of the current, active,
+			# untainted run (a RESULT_ONLY tracker is refused here).
+			if run.is_tainted() or not run.is_active() \
+					or _tracker_for(run, payload, ProgressMetrics.Timing.IMMEDIATE) == null:
+				rejected_facts += 1
+				return false
+			if _apply_tracker_entry(run, payload, ProgressMetrics.Timing.IMMEDIATE):
+				_after_change(true)
 			return true
 		ProgressRun.KIND_TRIAL_CLAIM:
 			return _apply_trial_claim(run, payload)
@@ -775,6 +827,33 @@ func _apply_trial_claim(run: ProgressRun, payload: Dictionary) -> bool:
 	dirty = true
 	profile_changed.emit()
 	_request_save()
+	return true
+
+
+func _tracker_for(run: ProgressRun, entry: Dictionary, timing: int) -> AchievementTracker:
+	# Defence in depth for a tracker entry: a tracker of THIS catalog with the
+	# expected timing, allowed in the run's frozen mode, and an entry shape
+	# its kind accepts. null = refused.
+	var tracker := catalog.get_tracker(StringName(entry.get("id", &"")))
+	if tracker == null or tracker.timing != timing or not tracker.validate().is_empty() \
+			or not tracker.allows_mode(run.mode) or not (entry.get("amount", 0) is int):
+		return null
+	var subject := ProgressMetrics.as_id(entry.get("subject", &""))
+	if (tracker.kind == ProgressMetrics.Kind.SET) != (subject != &""):
+		return null
+	return tracker
+
+
+func _apply_tracker_entry(run: ProgressRun, entry: Dictionary, timing: int) -> bool:
+	# CUSTOM TRACKERS: one validated entry -> the profile (ProgressMetrics).
+	var tracker := _tracker_for(run, entry, timing)
+	if tracker == null:
+		rejected_facts += 1
+		return false
+	if not ProgressMetrics.apply_tracker(profile, tracker.kind, tracker.id, ProgressMetrics.as_id(entry.get("subject", &"")),
+			int(entry.get("amount", 0)), tracker.max_per_run):
+		return false
+	trackers_committed += 1
 	return true
 
 

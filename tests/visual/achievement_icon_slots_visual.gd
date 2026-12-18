@@ -7,10 +7,13 @@ extends SceneTree
 #   <state>-top-<locale>-<W>x<H>.png    the top of the Achievements list
 #   mixed-long-<locale>-<W>x<H>.png     scrolled to the long locked entry
 # States:
-#   empty       no artwork anywhere (the shipped state)
-#   mixed       every other entry has a test texture
-#   populated   every entry has a test texture (square, wide 3:1, tall 1:3,
-#               tiny 8x8, large 256x256, odd 50x30)
+#   real        the shipped state: every shipped entry shows its reviewed
+#               pair (ACHIEVED art when earned, UNACHIEVED art when locked),
+#               drawn exactly as authored; the long test entries are empty
+#   empty       no artwork anywhere (pairs removed from the test copies)
+#   mixed       every other entry has a one-icon test texture
+#   populated   every entry has a one-icon test texture (square, wide 3:1,
+#               tall 1:3, tiny 8x8, large 256x256, odd 50x30)
 # Locales en, de, pl and the long developer pseudo locale (en_XA); windows
 # 640x480 (a 1280x960 LOGICAL canvas), 1280x720 and 1920x1080.
 #
@@ -27,8 +30,10 @@ extends SceneTree
 #   - a square 64 px frame left of the text column, one text anchor for
 #     empty and textured rows, frame and text inside the row
 #   - every label: all wrapped lines visible, full height, inside the column
-#   - textured rows: the definition's texture, keep-aspect fit inside the art
-#     area; empty rows: no texture
+#   - textured rows: the texture of the row's state (display_icon),
+#     keep-aspect fit inside the art area; empty rows: no texture
+#   - real pairs: the exact earned / unearned image, never dimmed or tinted
+#     (rendered: the art centre is not the frame fill)
 #   - rendering only: an empty frame's centre is the frame fill colour; a
 #     textured frame's centre is not; a non-square texture's letterbox is the
 #     frame fill (no stretching); the tiny texture's texel boundary is crisp
@@ -54,10 +59,11 @@ const COLOR_TOLERANCE := 0.07
 const LONG_EARNED := &"test_icon_long_earned"
 const LONG_LOCKED := &"test_icon_long_locked"
 const TEXTURE_ORDER: Array[StringName] = [&"square", &"wide", &"tall", &"tiny", &"large", &"odd"]
-const STATES := ["empty", "mixed", "populated"]
+const STATES := ["real", "empty", "mixed", "populated"]
 const LOCALES := ["en", "de", "pl", "en_XA"]
 const WINDOWS: Array[Vector2i] = [Vector2i(640, 480), Vector2i(1280, 720), Vector2i(1920, 1080)]
-const SECTION_MINIMUMS := {"setup": 4, "empty": 300, "mixed": 500, "populated": 300, "teardown": 6}
+const SECTION_MINIMUMS := {"setup": 4, "empty": 300, "mixed": 500, "populated": 300, "teardown": 6,
+	"real": 300}
 
 var checks := 0
 var failures := 0
@@ -75,6 +81,8 @@ var catalog: ProgressionCatalog
 # StringName -> ImageTexture; StringName -> [first, second] colours.
 var textures: Dictionary = {}
 var texture_colors: Dictionary = {}
+# Test copy -> [achieved_icon, unachieved_icon] (the real pairs, "real" state).
+var real_pairs: Dictionary = {}
 
 
 func check(value: bool, label: String) -> void:
@@ -151,7 +159,9 @@ func build_catalog() -> ProgressionCatalog:
 	var result := ProgressionCatalog.new()
 	var list: Array[AchievementDefinition] = []
 	for definition in shipped.achievements:
-		list.append(definition.duplicate() as AchievementDefinition)
+		var copy := definition.duplicate() as AchievementDefinition
+		real_pairs[copy] = [copy.achieved_icon, copy.unachieved_icon]
+		list.append(copy)
 	list.append(long_definition(LONG_EARNED, 1, []))
 	var locked_prerequisites: Array[StringName] = [&"survival_all_characters", &"endless_ten_minutes",
 		&"forgotten_shelter_both_identities"]
@@ -163,9 +173,14 @@ func build_catalog() -> ProgressionCatalog:
 
 
 func apply_state(state: String) -> void:
-	# Only the DUPLICATED test definitions are changed.
+	# Only the DUPLICATED test definitions are changed. "real" restores the
+	# shipped pairs (no one-icon art); every other state removes them.
 	for index in range(catalog.achievements.size()):
 		var definition := catalog.achievements[index]
+		var pair: Array = real_pairs.get(definition, [null, null])
+		var use_pair := state == "real"
+		definition.achieved_icon = (pair[0] as Texture2D) if use_pair else null
+		definition.unachieved_icon = (pair[1] as Texture2D) if use_pair else null
 		match state:
 			"mixed":
 				if index % 2 == 0:
@@ -192,15 +207,54 @@ func tinted(color: Color, modulate_color: Color) -> Color:
 	return Color(color.r * modulate_color.r, color.g * modulate_color.g, color.b * modulate_color.b, 1.0)
 
 
-func pixel_at(image: Image, logical: Vector2) -> Color:
-	# LOGICAL canvas point -> captured window pixel ("canvas_items"/"expand":
-	# the visible rect maps linearly onto the window).
+func physical_pixel(image: Image, logical: Vector2) -> Vector2i:
+	# LOGICAL canvas point -> the captured window pixel containing it
+	# ("canvas_items"/"expand": the visible rect maps linearly onto the window).
 	var visible_rect := root.get_visible_rect()
 	var scale_factor := Vector2(image.get_width(), image.get_height()) / visible_rect.size
 	var physical := (logical - visible_rect.position) * scale_factor
-	var x := clampi(int(floorf(physical.x)), 0, image.get_width() - 1)
-	var y := clampi(int(floorf(physical.y)), 0, image.get_height() - 1)
-	return image.get_pixel(x, y)
+	return Vector2i(clampi(int(floorf(physical.x)), 0, image.get_width() - 1),
+		clampi(int(floorf(physical.y)), 0, image.get_height() - 1))
+
+
+func physical_pixel_center(image: Image, logical: Vector2) -> Vector2:
+	# The LOGICAL position of the centre of the physical pixel pixel_at reads
+	# for `logical` (the point the GPU actually sampled for that pixel). At
+	# 640x480 one physical pixel spans 2 logical pixels, so the raw logical
+	# point can sit a whole physical pixel's worth of texels away from it.
+	var visible_rect := root.get_visible_rect()
+	var scale_factor := Vector2(image.get_width(), image.get_height()) / visible_rect.size
+	return (Vector2(physical_pixel(image, logical)) + Vector2(0.5, 0.5)) / scale_factor + visible_rect.position
+
+
+func pixel_at(image: Image, logical: Vector2) -> Color:
+	var pixel := physical_pixel(image, logical)
+	return image.get_pixel(pixel.x, pixel.y)
+
+
+func drawn_as_authored(image: Image, fit: Rect2, texture: Texture2D, logical: Vector2) -> bool:
+	# The captured pixel matches one of the texture's own texels around the
+	# mapped position (nearest sampling may pick a neighbour), composited
+	# over the frame fill: the authored colours, not a dimmed version.
+	var source := texture.get_image()
+	if source == null:
+		return false
+	if source.is_compressed():
+		source.decompress()
+	var shown := pixel_at(image, logical)
+	# Map the centre of the physical pixel actually read, not the raw logical
+	# point (they differ by up to one physical pixel = 8 texels of a 256 px
+	# icon in a 64 px fit at 640x480).
+	var uv := (physical_pixel_center(image, logical) - fit.position) / fit.size
+	var texel_x := int(floorf(uv.x * source.get_width()))
+	var texel_y := int(floorf(uv.y * source.get_height()))
+	for dy in range(-2, 3):
+		for dx in range(-2, 3):
+			var texel := source.get_pixel(clampi(texel_x + dx, 0, source.get_width() - 1),
+				clampi(texel_y + dy, 0, source.get_height() - 1))
+			if color_distance(AchievementIconSlot.FILL_COLOR.lerp(texel, texel.a), shown) <= COLOR_TOLERANCE:
+				return true
+	return false
 
 
 func file_stamps() -> Dictionary:
@@ -301,7 +355,7 @@ func run() -> void:
 	change_scene_to_file(TITLE_SCENE)
 	await frames(6)
 	for definition in shipped.achievements:
-		check(definition.icon == null, "shared definition untouched: %s" % definition.id)
+		check(definition.icon == null and definition.has_icon_pair(), "shared definition untouched: %s" % definition.id)
 	gl.set_locale_now("en")
 	gl.disable_pseudo_locale()
 	session.selected_character = saved_character
@@ -358,6 +412,7 @@ func _capture_and_check(screen: Control, label: String, min_rows: int) -> void:
 	var empty := 0
 	var earned_rows := 0
 	var unearned_rows := 0
+	var pairs_shown := 0
 	for index in range(screen_rows.size()):
 		var row: Control = screen_rows[index]
 		var row_rect := row.get_global_rect()
@@ -391,10 +446,16 @@ func _capture_and_check(screen: Control, label: String, min_rows: int) -> void:
 				and text_rect.grow(0.5).encloses(text_label.get_global_rect()),
 				"all %d wrapped lines visible (%s '%s')" % [text_label.get_line_count(), context, text_label.text.left(24)])
 		var definition := catalog.get_achievement(StringName(row.get_meta(&"row_id")))
+		var row_earned := bool(row.get_meta(&"earned", false))
 		var expected: Texture2D = null
 		if definition != null:
-			expected = definition.icon
-		check(slot.get_icon() == expected, "the frame shows its definition's texture or nothing (%s)" % context)
+			expected = definition.display_icon(row_earned)
+		check(slot.get_icon() == expected, "the frame shows its state's texture or nothing (%s)" % context)
+		if definition != null and definition.has_icon_pair():
+			pairs_shown += 1
+			check(expected == (definition.achieved_icon if row_earned else definition.unachieved_icon)
+				and slot.exact and slot.art.modulate == Color.WHITE and slot.modulate == Color.WHITE,
+				"the exact %s art, never dimmed or tinted (%s)" % ["earned" if row_earned else "unearned", context])
 		if expected == null:
 			empty += 1
 			if image != null:
@@ -407,6 +468,12 @@ func _capture_and_check(screen: Control, label: String, min_rows: int) -> void:
 		check(art_rect.grow(0.01).encloses(fit) and absf(fit.size.x / fit.size.y - texture_size.x / texture_size.y) <= 0.001,
 			"keep-aspect fit inside the art area (%s)" % context)
 		if image == null:
+			continue
+		if definition != null and definition.has_icon_pair():
+			# The reviewed art may be dark anywhere: compare the drawn pixels
+			# with the texture's OWN texels instead (exact colour = not dimmed).
+			for point: Vector2 in [fit.get_center(), fit.position + fit.size * 0.3, fit.position + fit.size * 0.7]:
+				check(drawn_as_authored(image, fit, expected, point), "the exact art pixels, undimmed (%s at %s)" % [context, point])
 			continue
 		check(color_distance(pixel_at(image, fit.get_center()), AchievementIconSlot.FILL_COLOR) > 0.15,
 			"texture drawn in the frame (%s)" % context)
@@ -430,4 +497,7 @@ func _capture_and_check(screen: Control, label: String, min_rows: int) -> void:
 			check(color_distance(left, first) <= COLOR_TOLERANCE and color_distance(right, second) <= COLOR_TOLERANCE,
 				"nearest filtering: crisp texel boundary (%s: %s | %s)" % [context, left, right])
 	check(shown >= min_rows, "at least %d whole row(s) visible (%s: %d)" % [min_rows, label, shown])
-	print("CAPTURE %s rows=%d textured=%d empty=%d earned=%d unearned=%d" % [label, shown, textured, empty, earned_rows, unearned_rows])
+	if label.begins_with("real-"):
+		check(pairs_shown >= min_rows, "real pairs on screen (%s: %d)" % [label, pairs_shown])
+	print("CAPTURE %s rows=%d textured=%d empty=%d earned=%d unearned=%d pairs=%d"
+		% [label, shown, textured, empty, earned_rows, unearned_rows, pairs_shown])

@@ -510,6 +510,13 @@ var encounter_context: EncounterContext
 var debug_hooks: RefCounted
 # This run's meta-progression record (see META PROGRESSION).
 var progress_run: ProgressRun
+# ACHIEVEMENT REPORTING: every achievement fact of this Arena (kills, bosses,
+# the hunter, milestones, active time) goes through an AchievementReporter
+# bound to progress_run (achievements()). Injectable: a non-null value here
+# replaces the run's own reporter (tests, tools). Economy, Coin claims and
+# the result itself stay on progress_run.
+var achievement_reporter: AchievementReporter = null
+var _run_reporter: AchievementReporter = null
 # PERMANENT SKILL TREE BUILD (docs/ARCHITECTURE.md "Skill trees"): the
 # independent, immutable snapshot of the SPAWNED character's permanent stats,
 # captured ONCE in _ready (GameProgress.capture_run_build) and handed as plain
@@ -1603,7 +1610,7 @@ func advance_frame(delta: float) -> void:
 		if _check_survival_victory():
 			return
 	if progress_run != null:
-		progress_run.record_elapsed(elapsed_time)
+		achievements().report_elapsed(elapsed_time)
 	# The optional fixture hook guards expiry BEFORE the model judges it.
 	if debug_hooks != null:
 		debug_hooks.guard_clock(delta)
@@ -2001,7 +2008,7 @@ func on_enemy_defeated(enemy: Node3D) -> void:
 	# The accepted kill token (the victim's instance id), kept as a value: the
 	# Coin roll and the boss-chest Coins below must not read a freed node.
 	var enemy_token: int = enemy.get_instance_id()
-	if progress_run != null and not progress_run.record_kill(enemy.definition.id, enemy_token, economy):
+	if progress_run != null and not achievements().report_kill(enemy.definition.id, enemy_token, economy):
 		return
 	kill_count += 1
 	if direct:
@@ -2093,7 +2100,7 @@ func on_enemy_defeated(enemy: Node3D) -> void:
 		# extra level or slot is invented.
 		boss_kills += 1
 		if progress_run != null:
-			progress_run.record_scheduled_boss(enemy_token, economy_boss)
+			achievements().report_scheduled_boss(enemy_token, economy_boss)
 			# COIN REWARDS (BOSS CHEST COINS): the former automatic +100 boss
 			# Coins are now a verified entitlement of THIS kill token, owed by
 			# this boss's ONE reward chest (generic / midboss, hunter, both
@@ -2223,7 +2230,7 @@ func _on_enemy_effect_death(enemy: Node3D, death: DeathContext, route: StringNam
 	var origin: Vector3 = death.position
 	if route == RewardEligibility.ROUTE_CAUSAL:
 		# Causal kill credit: the run's kill tally and dedupe, economy = false.
-		if progress_run != null and not progress_run.record_kill(enemy.definition.id, token, false):
+		if progress_run != null and not achievements().report_kill(enemy.definition.id, token, false):
 			return
 		kill_count += 1
 		causal_chain_kills += 1
@@ -2507,14 +2514,24 @@ func _claim_trial_reward(trial: StringName, chest_key: String) -> Dictionary:
 	return progress_run.claim_trial_reward(trial, chest_key)
 
 
+func achievements() -> AchievementReporter:
+	# See ACHIEVEMENT REPORTING: the injected reporter, else one bound to the
+	# CURRENT progress_run (rebuilt if the run changed; refuses all without).
+	if achievement_reporter != null:
+		return achievement_reporter
+	if _run_reporter == null or _run_reporter.run != progress_run:
+		_run_reporter = AchievementReporter.new(progress_run)
+	return _run_reporter
+
+
 func _on_encounter_milestone(milestone_id: StringName, subject: StringName = &"") -> void:
 	if progress_run != null:
-		progress_run.record_milestone(milestone_id, subject)
+		achievements().report_milestone(milestone_id, subject)
 
 
 func _on_optional_boss_reward(boss_id: StringName) -> void:
 	if progress_run != null:
-		progress_run.record_milestone(ProgressMetrics.MILESTONE_OPTIONAL_BOSS, boss_id)
+		achievements().report_optional_boss(boss_id)
 
 
 func _on_hunter_victory(boss_id: StringName, event_token: int) -> void:
@@ -2523,7 +2540,7 @@ func _on_hunter_victory(boss_id: StringName, event_token: int) -> void:
 	# achievement and the Necropolis unlock are saved at the end of this
 	# frame, long before any result).
 	if progress_run != null:
-		progress_run.record_hunter_victory(event_token, boss_id)
+		achievements().report_hunter_victory(event_token, boss_id)
 
 
 func _on_finale_hunter_defeated(enemy: Node3D, origin: Vector3, reward_cures: int, fallen_name: String,

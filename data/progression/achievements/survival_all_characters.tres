@@ -1,6 +1,8 @@
 [gd_resource type="Resource" script_class="AchievementDefinition" format=3]
 
 [ext_resource type="Script" path="res://scripts/progression/achievements/achievement_definition.gd" id="1_achievement"]
+[ext_resource type="Texture2D" uid="uid://cguvagksrx6ak" path="res://assets/ui/achievements/ACH_FULL_ROSTER_ACHIEVED.png" id="2_achieved"]
+[ext_resource type="Texture2D" uid="uid://cu21slp6vu1cy" path="res://assets/ui/achievements/ACH_FULL_ROSTER_UNACHIEVED.png" id="3_unachieved"]
 
 [resource]
 script = ExtResource("1_achievement")
@@ -11,3 +13,5 @@ metric = &"survival_victory_characters"
 goal = 3
 prerequisites = Array[StringName]([&"survival_two_characters"])
 platform_api_name = "ACH_FULL_ROSTER"
+achieved_icon = ExtResource("2_achieved")
+unachieved_icon = ExtResource("3_unachieved")

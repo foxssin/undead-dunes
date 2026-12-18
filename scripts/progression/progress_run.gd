@@ -44,6 +44,16 @@ extends RefCounted
 #   Abandonment keeps accepted facts and earned achievements, but never counts
 #   as a completion or victory. After taint, new facts are excluded permanently.
 #
+# CUSTOM TRACKERS (AchievementTracker; per-run TrackerLedger in `trackers`)
+#   The catalog's trackers are frozen at creation (service begin_run). KILLS
+#   trackers follow every kill record_kill accepts; VICTORIES trackers follow
+#   the verified win of finish(); REPORTED trackers accept
+#   record_progress(tracker_id, subject, amount, event_token). Only while
+#   ACTIVE and ELIGIBLE. IMMEDIATE entries are delivered at once
+#   (KIND_TRACKER); RESULT_ONLY entries ride the ONE result payload
+#   ("trackers", always rebuilt here, never taken from the caller) and are
+#   lost on abandonment. Gameplay reaches this through AchievementReporter.
+#
 # PERMANENT ECONOMY INPUTS (scripts/economy/meta_economy_rules.gd)
 #   Coin rewards: these inputs pay Skill Point units only;
 #   Coins come solely from the COIN ENTITLEMENTS below.
@@ -129,7 +139,10 @@ const KIND_TRIAL_CLAIM := &"trial_claim"
 # See COIN ENTITLEMENTS / SECURED REWARD WINDOW.
 const KIND_COIN_CLAIM := &"coin_claim"
 const KIND_REWARD_CLOSE := &"reward_close"
+# See CUSTOM TRACKERS: one IMMEDIATE tracker entry.
+const KIND_TRACKER := &"tracker"
 const EconomyRules := preload("res://scripts/economy/meta_economy_rules.gd")
+const TrackerLedger := preload("res://scripts/progression/achievements/tracker_ledger.gd")
 # Outstanding pickup entitlements of one run (>= every ground record the
 # Coin ledger can hold: 128 per area x 8 areas).
 const MAX_COIN_DROPS := 1024
@@ -193,14 +206,18 @@ var _reward_window := false
 var _claim_serial := 0
 var _pending_claim: Dictionary = {}
 var _sink: Callable
+# See CUSTOM TRACKERS.
+var trackers: TrackerLedger
 
 
-func _init(run_generation: int = 0, facts: Dictionary = {}, sink: Callable = Callable()) -> void:
+func _init(run_generation: int = 0, facts: Dictionary = {}, sink: Callable = Callable(),
+		tracker_definitions: Array = []) -> void:
 	generation = run_generation
 	character_id = ProgressMetrics.as_id(facts.get("character_id", &""))
 	mode = ProgressMetrics.as_id(facts.get("mode", &""))
 	starting_map_id = ProgressMetrics.as_id(facts.get("starting_map_id", &""))
 	_sink = sink
+	trackers = TrackerLedger.new(tracker_definitions, mode)
 	if not bool(facts.get("eligible", true)):
 		taint(StringName(String(facts.get("taint_reason", "ineligible"))))
 
@@ -290,7 +307,32 @@ func record_kill(enemy_id: StringName, event_token: int = 0, economy: bool = fal
 	if kills_by_enemy.has(key) or kills_by_enemy.size() < MAX_KILL_IDS:
 		kills_by_enemy[key] = mini(int(kills_by_enemy.get(key, 0)) + 1, ProgressMetrics.MAX_RUN_KILLS)
 	_publish_runtime()
+	if eligible:
+		_deliver_trackers(trackers.on_kill(enemy_id))
 	return true
+
+
+func record_progress(tracker_id: StringName, subject: StringName = &"", amount: int = 1, event_token: int = 0) -> bool:
+	# See CUSTOM TRACKERS: a REPORTED tracker fact. Refused (counted) unless
+	# ACTIVE, ELIGIBLE and accepted by the ledger; true = accepted (an
+	# IMMEDIATE entry is then committed, a RESULT_ONLY one waits for finish()).
+	if state != State.ACTIVE or not eligible:
+		rejected_calls += 1
+		return false
+	var entry: Dictionary = trackers.report(tracker_id, subject, amount, event_token)
+	if entry.is_empty():
+		rejected_calls += 1
+		return false
+	_deliver_trackers([entry])
+	return true
+
+
+func _deliver_trackers(entries: Array) -> void:
+	# IMMEDIATE entries only; RESULT_ONLY entries stay in the ledger.
+	for raw: Variant in entries:
+		var entry: Dictionary = raw
+		if trackers.is_immediate(StringName(entry.get("id", &""))):
+			_deliver(KIND_TRACKER, entry.duplicate())
 
 
 func record_scheduled_boss(event_token: int, economy: bool = false) -> bool:
@@ -571,12 +613,26 @@ func finish(result: Dictionary, reward_window: bool = false) -> bool:
 	payload["kills"] = maxi(runtime_kills, ProgressMetrics._bounded(result.get("kills", 0), ProgressMetrics.MAX_RUN_KILLS))
 	payload["bosses_defeated"] = maxi(runtime_bosses, ProgressMetrics._bounded(result.get("bosses_defeated", 0), ProgressMetrics.MAX_RUN_BOSSES))
 	payload["elapsed"] = maxi(runtime_seconds, ProgressMetrics._bounded_seconds(result.get("elapsed", 0)))
+	# CUSTOM TRACKERS: the verified win feeds VICTORIES trackers; the
+	# RESULT_ONLY entries are always this run's own (a caller key is replaced).
+	# Only a timed mode (frozen at creation) can be won: an Endless, mode-less
+	# or unknown run never feeds VICTORIES trackers, whatever the result flags
+	# say (an unfiltered tracker would otherwise accept any mode).
+	if _is_winnable_mode(mode) and bool(result.get("victory", false)) \
+			and bool(result.get("survival_requirement_met", false)):
+		trackers.on_victory(character_id)
+	payload["trackers"] = trackers.result_entries()
 	# Cumulative economy facts: the service settles only the missing delta.
 	payload.merge(economy_facts(), true)
 	var accepted := _deliver(KIND_RESULT, payload)
 	if not accepted:
 		_reward_window = false
 	return accepted
+
+
+static func _is_winnable_mode(run_mode: StringName) -> bool:
+	# Survive 5 Min and Survive 15 Min are the only modes with a victory.
+	return run_mode == ProgressMetrics.MODE_SURVIVAL or run_mode == ProgressMetrics.MODE_SURVIVAL_15
 
 
 func abandon() -> bool:
@@ -603,7 +659,8 @@ func snapshot() -> Dictionary:
 		"committed_facts": committed_facts, "rejected_calls": rejected_calls,
 		"coin_rolls": coin_rolls, "coin_drops_issued": coin_drops_issued, "coin_drops_outstanding": _coin_drops.size(),
 		"coin_claims_paid": coin_claims_paid, "coin_claims_refused": coin_claims_refused,
-		"boss_coin_entitlements": _boss_coin_tokens.size(), "reward_window": has_reward_window()}
+		"boss_coin_entitlements": _boss_coin_tokens.size(), "reward_window": has_reward_window(),
+		"trackers": trackers.snapshot()}
 
 
 func _deliver(kind: StringName, payload: Dictionary) -> bool:

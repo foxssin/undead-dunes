@@ -76,10 +76,19 @@ extends RefCounted
 # list (the Forgotten Shelter accepts only "human" and "mutated").
 # Survival victories count only when the run reports the actual Survival
 # requirement (time AND scheduled boss) as met. Endless has no victory.
+# TIMING (Timing, timing_of): when a metric can change. IMMEDIATE metrics
+# move while an eligible run is ACTIVE (runtime facts, milestones) and are
+# kept if the run is later abandoned. RESULT_ONLY metrics (RESULT_ONLY_METRICS)
+# move only when the run reaches its result screen. Catalog trackers
+# (AchievementTracker) declare their own timing.
+# CUSTOM TRACKERS (AchievementTracker, apply_tracker): catalog-registered
+# metrics outside KINDS. Their ids may never reuse a built-in metric or a
+# RESERVED_KEYS bookkeeping key (is_reserved).
 # Pure model: no autoload identifiers.
 # ---------------------------------------------------------------------------
 
 enum Kind { COUNTER, SET, BEST }
+enum Timing { IMMEDIATE, RESULT_ONLY }
 
 # Ultimate unlock bookkeeping (pure, preloaded; see
 # scripts/ultimates/ultimate_rules.gd). Not achievement metrics: no
@@ -128,8 +137,17 @@ const KINDS := {
 	CATACOMBS_TRIALS_CLEARED: Kind.COUNTER,
 }
 
-# Stable EnemyDefinition.id -> COUNTER metric fed at run end (see PER-ENEMY
-# KILL METRICS). Every value must be a COUNTER listed in KINDS.
+# See TIMING: every other metric of KINDS is IMMEDIATE.
+const RESULT_ONLY_METRICS := {
+	RUNS_COMPLETED: true,
+	SURVIVAL_VICTORIES: true,
+	SURVIVAL_VICTORY_CHARACTERS: true,
+	COMPLETED_RUN_CHARACTERS: true,
+	SURVIVAL15_VICTORIES: true,
+}
+
+# Stable EnemyDefinition.id -> COUNTER metric fed by verified runtime kills
+# (see PER-ENEMY KILL METRICS). Every value must be a COUNTER listed in KINDS.
 # Several ids may feed one counter (the two Desert bosses share
 # DUNE_BOSSES_DEFEATED); each id keeps its own watermark.
 const ENEMY_KILL_METRICS := {
@@ -196,10 +214,28 @@ static func kind_of(metric: StringName) -> int:
 	return int(KINDS.get(metric, -1))
 
 
+static func timing_of(metric: StringName) -> int:
+	# See TIMING (built-in metrics only; trackers carry their own timing).
+	return Timing.RESULT_ONLY if RESULT_ONLY_METRICS.has(metric) else Timing.IMMEDIATE
+
+
+static func is_reserved(key: StringName) -> bool:
+	# Profile keys a custom tracker may never write (built-in metrics and the
+	# Ultimate boss-victory bookkeeping set).
+	return KINDS.has(key) or key == UltimateRules.BOSS_VICTORY_SET
+
+
 static func value_of(profile: ProfileData, metric: StringName, subject: StringName = &"") -> int:
 	if profile == null or not KINDS.has(metric):
 		return 0
-	match int(KINDS[metric]):
+	return value_of_kind(profile, int(KINDS[metric]), metric, subject)
+
+
+static func value_of_kind(profile: ProfileData, kind: int, metric: StringName, subject: StringName = &"") -> int:
+	# The stored value of any metric of a known kind (built-in or tracker).
+	if profile == null:
+		return 0
+	match kind:
 		Kind.COUNTER:
 			return profile.get_counter(metric)
 		Kind.BEST:
@@ -285,6 +321,25 @@ static func apply_milestone(profile: ProfileData, milestone_id: StringName, subj
 			var hunted := profile.add_counter(HUNTER_VICTORIES, 1)
 			var listed := profile.add_to_set(HUNTER_BOSSES_DEFEATED, subject)
 			return hunted or listed
+	return false
+
+
+static func apply_tracker(profile: ProfileData, kind: int, tracker_id: StringName, subject: StringName, amount: int,
+		bound: int = MAX_RUN_KILLS) -> bool:
+	# One tracker entry the service already validated against its catalog
+	# AchievementTracker (see CUSTOM TRACKERS): COUNTER adds the bounded
+	# amount, SET adds the subject, BEST raises to the bounded value. A
+	# reserved key (a built-in metric) is never written this way.
+	if profile == null or is_reserved(tracker_id):
+		return false
+	var bounded := clampi(amount, 0, clampi(bound, 0, MAX_RUN_KILLS))
+	match kind:
+		Kind.COUNTER:
+			return profile.add_counter(tracker_id, bounded)
+		Kind.SET:
+			return profile.add_to_set(tracker_id, subject)
+		Kind.BEST:
+			return profile.raise_best(tracker_id, bounded)
 	return false
 
 

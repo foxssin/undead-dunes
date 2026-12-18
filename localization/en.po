@@ -1731,8 +1731,8 @@ msgstr "Win a Survive 5 Min run: survive 5:00 and slay the Dune Abomination."
 msgid "Abomination Slayer"
 msgstr "Abomination Slayer"
 
-msgid "Slay the Dune Abomination in any mode. The kill counts when that run reaches its result screen."
-msgstr "Slay the Dune Abomination in any mode. The kill counts when that run reaches its result screen."
+msgid "Slay a Desert Dunes boss, the Dune Abomination or the Gravebound Pursuer, in any mode. The kill counts immediately."
+msgstr "Slay a Desert Dunes boss, the Dune Abomination or the Gravebound Pursuer, in any mode. The kill counts immediately."
 
 msgid "Into the Depths"
 msgstr "Into the Depths"
@@ -1761,8 +1761,8 @@ msgstr "Win Survive 5 Min runs with 3 different characters."
 msgid "Sand Sweeper"
 msgstr "Sand Sweeper"
 
-msgid "Defeat 1000 zombies in total. Kills count when their run reaches its result screen."
-msgstr "Defeat 1000 zombies in total. Kills count when their run reaches its result screen."
+msgid "Defeat 1000 zombies in total. Each kill counts immediately, even if you leave the run early."
+msgstr "Defeat 1000 zombies in total. Each kill counts immediately, even if you leave the run early."
 
 msgid "Restless Dead"
 msgstr "Restless Dead"
@@ -1773,8 +1773,8 @@ msgstr "Reach the result screen of 10 runs, win or lose."
 msgid "Long Night"
 msgstr "Long Night"
 
-msgid "Survive 10:00 in a single Endless run. The time counts when the run reaches its result screen."
-msgstr "Survive 10:00 in a single Endless run. The time counts when the run reaches its result screen."
+msgid "Survive 10:00 in a single Endless run. It is earned the moment the run timer reaches 10:00."
+msgstr "Survive 10:00 in a single Endless run. It is earned the moment the run timer reaches 10:00."
 
 # ------------------------------------------------ combat and identity --
 
@@ -1844,14 +1844,14 @@ msgstr "Unavailable: already taken or out of reach."
 msgid "Grounded"
 msgstr "Grounded"
 
-msgid "Defeat 25 Carrion Vultures in total. Kills count when their run reaches its result screen."
-msgstr "Defeat 25 Carrion Vultures in total. Kills count when their run reaches its result screen."
+msgid "Defeat 25 Carrion Vultures in total. Each kill counts immediately, even if you leave the run early."
+msgstr "Defeat 25 Carrion Vultures in total. Each kill counts immediately, even if you leave the run early."
 
 msgid "Dug Out"
 msgstr "Dug Out"
 
-msgid "Defeat 25 Burrowing Scorpions in total. Kills count when their run reaches its result screen."
-msgstr "Defeat 25 Burrowing Scorpions in total. Kills count when their run reaches its result screen."
+msgid "Defeat 25 Burrowing Scorpions in total. Each kill counts immediately, even if you leave the run early."
+msgstr "Defeat 25 Burrowing Scorpions in total. Each kill counts immediately, even if you leave the run early."
 
 msgid "Someone Was Here"
 msgstr "Someone Was Here"

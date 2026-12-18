@@ -1,12 +1,16 @@
 [gd_resource type="Resource" script_class="AchievementDefinition" format=3]
 
 [ext_resource type="Script" path="res://scripts/progression/achievements/achievement_definition.gd" id="1_achievement"]
+[ext_resource type="Texture2D" uid="uid://ds1llt5x6xj3g" path="res://assets/ui/achievements/ACH_DUG_OUT_ACHIEVED.png" id="2_achieved"]
+[ext_resource type="Texture2D" uid="uid://l73ix8ji473b" path="res://assets/ui/achievements/ACH_DUG_OUT_UNACHIEVED.png" id="3_unachieved"]
 
 [resource]
 script = ExtResource("1_achievement")
 id = &"burrowing_scorpions_defeated_25"
 display_name = "Dug Out"
-description = "Defeat 25 Burrowing Scorpions in total. Kills count when their run reaches its result screen."
+description = "Defeat 25 Burrowing Scorpions in total. Each kill counts immediately, even if you leave the run early."
 metric = &"burrowing_scorpions_defeated"
 goal = 25
 platform_api_name = "ACH_DUG_OUT"
+achieved_icon = ExtResource("2_achieved")
+unachieved_icon = ExtResource("3_unachieved")

@@ -14,7 +14,7 @@ extends SceneTree
 #             assigned art in the SAME frames with identical geometry, and the
 #             default table restores the empty state
 #   necropolis  WORLD UNLOCKED / NECROPOLIS (IN DEVELOPMENT, the reason, the
-#             bundled achievement strip with its empty icon slot) in EN/DE/PL at
+#             bundled achievement strip with its achieved art) in EN/DE/PL at
 #             both sizes, switching language and window size LIVE on the same
 #             notice (no re-present)
 #   ultimate  ULTIMATE UNLOCKED in EN/DE/PL at both sizes
@@ -388,7 +388,7 @@ func _test_notice(arena: Node, kind: String, notice: Dictionary) -> void:
 			if kind == "necropolis":
 				check((view.get("badge_row") as Control).visible and (view.get("related_row") as Control).visible,
 					"%s: IN DEVELOPMENT badge and the related achievement strip" % tag)
-				check(not bool((view.get("related_icon") as Object).call("has_artwork")), "%s: the strip keeps its empty icon slot" % tag)
+				check(bool((view.get("related_icon") as Object).call("has_artwork")), "%s: the strip shows the achieved art" % tag)
 			else:
 				check(not (view.get("badge_row") as Control).visible and not (view.get("related_row") as Control).visible,
 					"%s: no badge, no strip" % tag)

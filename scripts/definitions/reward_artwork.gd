@@ -28,7 +28,8 @@ extends Resource
 # the content's OWN existing art field, else null (empty frame):
 #   card.blessing          BlessingDefinition.artwork
 #   unlock.character.<id>  CharacterDefinition.portrait
-#   achievement.<id>       AchievementDefinition.icon (the Progress-screen slot)
+#   achievement.<id>       AchievementDefinition.display_icon(true): the
+#                          achieved art of its pair, else its one-icon fallback
 # Ultimates, worlds, chests and the generic cards have no art field of their
 # own; only this table can give them art.
 # The resource is read-only at runtime: the reveal only reads it and never

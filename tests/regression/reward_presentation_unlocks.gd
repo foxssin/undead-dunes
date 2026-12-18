@@ -13,7 +13,7 @@ extends SceneTree
 #              exists; the profile is WRITTEN before any Continue; the reveal
 #              shows WORLD UNLOCKED / NECROPOLIS with IN DEVELOPMENT, "Unlocked for
 #              a future update.", the reason and the bundled achievement
-#              strip (its empty icon slot) -- each once, no banner duplicate;
+#              strip (its achieved art) -- each once, no banner duplicate;
 #              the unrelated "Abomination Slain" stays a compact banner;
 #              nothing is equipped; a language switch re-renders without
 #              replaying; the hunter chest is its own BOSS REWARD summary;
@@ -301,8 +301,11 @@ func _test_genuine() -> void:
 		check(not text.contains(banned), "no play/entry action: " + banned)
 	var view: Object = reveal.view
 	var related_icon: Object = view.get("related_icon")
-	check((view.get("related_row") as Control).visible and not bool(related_icon.call("has_artwork"))
-		and (related_icon as Control).custom_minimum_size.x > 30.0, "the related strip keeps its EMPTY reserved icon slot")
+	var hunter_definition: AchievementDefinition = gp.get_catalog().get_achievement(&"hunter_becomes_hunted")
+	check((view.get("related_row") as Control).visible and bool(related_icon.call("has_artwork"))
+		and hunter_definition != null and hunter_definition.achieved_icon != null
+		and (related_icon as Control).custom_minimum_size.x > 30.0,
+		"the related strip shows the earned achievement's ACHIEVED art in its reserved slot")
 	check(not bool((view.get("hero") as Object).call("has_artwork")), "the hero slot is empty (no generated art)")
 	check(int(ga.sfx_counts.get(&"reward_unlock", 0)) == 1, "one stinger for the one notice")
 	# Language switch: re-render, never replay.

@@ -559,8 +559,11 @@ func _test_catalog() -> void:
 	check(problems.is_empty(), "the shipped catalog validates %s" % str(problems))
 	var achievement := catalog.get_achievement(&"hunter_becomes_hunted")
 	check(achievement != null and achievement.display_name == "The Hunter Becomes the Hunted", "stable id and name")
-	check(achievement != null and achievement.platform_api_name == "ACH_HUNTER_BECOMES_HUNTED" and achievement.icon == null,
-		"future Steam API name, empty icon slot (placeholder convention)")
+	check(achievement != null and achievement.platform_api_name == "ACH_HUNTER_BECOMES_HUNTED" and achievement.icon == null
+		and achievement.has_icon_pair()
+		and achievement.achieved_icon.resource_path == "res://assets/ui/achievements/ACH_HUNTER_BECOMES_HUNTED_ACHIEVED.png"
+		and achievement.unachieved_icon.resource_path == "res://assets/ui/achievements/ACH_HUNTER_BECOMES_HUNTED_UNACHIEVED.png",
+		"future Steam API name, its reviewed art pair linked (no one-icon fallback)")
 	check(achievement != null and achievement.metric == ProgressMetrics.HUNTER_BOSSES_DEFEATED
 		and achievement.subject == &"gravebound_pursuer", "earned only by the verified hunter metric")
 	var rule := catalog.find_unlock(UnlockDefinition.TargetKind.STARTING_MAP, &"necropolis")

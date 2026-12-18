@@ -12,7 +12,11 @@ extends SceneTree
 #              production path (try_open -> REVEAL -> Continue), with notices
 #              interleaved: one payout per opening, one summary per opening,
 #              one reveal view node, a bounded card pool, a bounded cue plan,
-#              no node growth in GameUI
+#              no node growth in GameUI. Every fifth chest (8 of 40) still
+#              carries the RETIRED legacy "cure_slot" flag: shared progression
+#              owns the pouch, so no chest ever raises the Cure capacity (it
+#              stays at the unupgraded base pinned below) while each chest's
+#              real Cure is still paid and stored
 #   restarts   six Restart cycles with a notice waiting each time: exactly one
 #              presenter and one reveal view alive, every waiting notice
 #              released to the bounded banner, no pause or cue left behind
@@ -38,6 +42,11 @@ const FLOW_UPGRADE := 2
 const FLOW_MUTATION := 7
 const FLOW_REVEAL := 11
 const CHEST_RUNS := 40
+# Chests whose request still sets the retired "cure_slot" flag (index % 5 == 0).
+const STALE_SLOT_RUNS := 8
+# Pinned independently of production: the isolated fixture (fresh in-memory
+# local profile, no shared nodes bought, standard run rules) carries ONE Cure.
+const BASE_CURE_CAPACITY := 1
 const RESTARTS := 6
 const SECTION_MINIMUMS := {"churn": 12, "chests": 12, "restarts": 14}
 
@@ -258,27 +267,75 @@ func _test_chests() -> void:
 	var started := Time.get_ticks_usec()
 	var ultimates: Array[StringName] = [&"sun_lance", &"gravity_core", &"crossfire", &"dragon_breath", &"titan_scythe",
 		&"last_harvest"]
+	# Shared progression owns the pouch: pin the unupgraded start on this
+	# isolated fixture before any chest (no run-only slot exists any more).
+	var state: RunState = arena.run_state
+	var meta: Dictionary = state.get_meta_supplies()
+	check(arena.meta_build.is_shared_neutral() and int(arena.meta_build.cure_capacity()) == BASE_CURE_CAPACITY
+		and int(state.rules.cure_capacity) == BASE_CURE_CAPACITY, "the isolated fixture is unupgraded (base pouch, base rules)")
+	check(bool(meta.bound) and int(meta.capacity) == BASE_CURE_CAPACITY and int(meta.starting_cures) == 0,
+		"the shared supplies were bound once at the base pouch, no packed Cure")
+	check(state.get_capacity() == BASE_CURE_CAPACITY, "the run starts at the base capacity (%d)" % state.get_capacity())
+	var slots_dropped_before: int = chests.model.legacy_slots_dropped
+	var outcomes: Array[Dictionary] = []
+	var on_opened := func(_chest_id: int, outcome: Dictionary) -> void: outcomes.append(outcome)
+	chests.opened.connect(on_opened)
+	var stale_attempts := 0
+	var stale_paid := 0
+	var reserve_ok := true
+	var capacity_ok := true
+	var cure_ok := true
+	var first_bad := -1
 	for index in range(CHEST_RUNS):
 		var reward := {"cures": 1, "cure_source": &"boss"}
 		if index % 2 == 0:
 			reward["levels"] = 1
-		if index % 5 == 0:
+		var stale := index % 5 == 0
+		if stale:
+			# Retired legacy input: must be dropped, never grant capacity.
 			reward["cure_slot"] = true
+			stale_attempts += 1
 		var point: Vector3 = arena.player.global_position + Vector3(1.5, 0.0, 0.0)
 		var id: int = chests.model.reserve("load:%d" % index, &"test", arena.get_area_id(), point, reward)
+		var owed: Dictionary = chests.model.reward_of(id) if id > 0 else {}
+		if id <= 0 or owed.is_empty() or bool(owed.cure_slot) or int(owed.cures) != 1:
+			reserve_ok = false
 		if id > 0 and chests.model.mark_placed(id, point):
 			chests._build_node(id, point)
 		if index % 7 == 0 and notices < ultimates.size():
 			if bool(reveal.call("offer_notice", _ultimate_notice(ultimates[notices]))):
 				notices += 1
-		arena.run_state.cures = 0
+		# Empty pouch so this chest's Cure must be STORED (checked below,
+		# before the next iteration resets it).
+		state.cures = 0
+		var capacity_before := state.get_capacity()
+		var outcomes_before := outcomes.size()
 		root.gui_release_focus()
 		if chests.try_open():
 			opened += 1
+			# The payout is synchronous inside try_open: read the real result now.
+			var paid: Dictionary = {}
+			if outcomes.size() == outcomes_before + 1:
+				paid = outcomes[outcomes_before]
+			var details: Array = paid.get("cure_details", [])
+			var this_cure: bool = not paid.is_empty() and not bool(paid.slot) and paid.cures == [RunState.PICKUP_STORED] \
+				and details.size() == 1 and int(details[0].cures) == 1 and int(details[0].capacity) == BASE_CURE_CAPACITY \
+				and state.cures == 1
+			var this_capacity: bool = capacity_before == BASE_CURE_CAPACITY and state.get_capacity() == BASE_CURE_CAPACITY
+			cure_ok = cure_ok and this_cure
+			capacity_ok = capacity_ok and this_capacity
+			if (not this_cure or not this_capacity) and first_bad < 0:
+				first_bad = index
+			if stale and this_cure and this_capacity:
+				stale_paid += 1
 			reveal.call("open_modal")
 			max_cards = maxi(max_cards, (reveal.view.call("visible_cards") as Array).size())
 		await _resolve(arena)
+		if state.get_capacity() != BASE_CURE_CAPACITY:
+			capacity_ok = false
+			first_bad = index if first_bad < 0 else first_bad
 		chests.advance(1.0)
+	chests.opened.disconnect(on_opened)
 	var elapsed_ms := float(Time.get_ticks_usec() - started) / 1000.0
 	print("info: %d chest reveals + %d notices in %.1f ms wall clock (informational)" % [opened, notices, elapsed_ms])
 	check(opened == CHEST_RUNS, "every chest opened through the production path (%d)" % opened)
@@ -292,7 +349,15 @@ func _test_chests() -> void:
 		<= opened * (2 + Model.MAX_CARD_CUES) + notices, "bounded cue requests")
 	check(int(arena.flow_state) == FLOW_PLAYING and not paused, "back to PLAYING, unpaused")
 	check(bool((reveal.queue as Object).call("is_empty")), "nothing left queued")
-	check(int(arena.run_state.get_capacity()) == 2, "the run-only slot was granted once (never more)")
+	check(reserve_ok, "every request was accepted owing exactly one Cure and no slot (legacy flag dropped)")
+	check(stale_attempts == STALE_SLOT_RUNS and int(chests.model.legacy_slots_dropped) - slots_dropped_before
+		== STALE_SLOT_RUNS, "all %d stale cure_slot requests were dropped at reservation" % STALE_SLOT_RUNS)
+	check(capacity_ok, "no chest (stale cure_slot or not) changed the capacity (first bad index %d)" % first_bad)
+	check(cure_ok and outcomes.size() == opened, "every opening really stored its Cure (first bad index %d)" % first_bad)
+	check(stale_paid == STALE_SLOT_RUNS, "each stale cure_slot chest still paid its real Cure (%d/%d)"
+		% [stale_paid, STALE_SLOT_RUNS])
+	check(state.get_capacity() == BASE_CURE_CAPACITY and int(state.get_meta_supplies().capacity) == BASE_CURE_CAPACITY,
+		"the final capacity is exactly the unupgraded base (%d), no run-only slot" % state.get_capacity())
 	check(int(chests.model.live_count()) == 0, "no chest left")
 
 

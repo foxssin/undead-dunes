@@ -57,7 +57,7 @@ The engine move changes no scene, UID, gameplay code, data, test or golden file;
 | `scripts/ui/menus/` | every menu script, including Controls, mutation, oasis gift and Insight discovery |
 | `scripts/ui/hud/` | `run_hud.gd`, `cure_locator.gd` |
 | `scripts/ui/` | shared UI helpers: prompt glyph and bar, prompt line, `prompt_flow.gd` (a wrapping message with live input glyphs; the HUD's input toasts), menu focus |
-| `scripts/ui/progression/` | `progress_screen.gd`, `achievement_icon_slot.gd` (the square, non-focusable artwork frame left of each Achievements row; shows the optional `AchievementDefinition.icon`, empty by default; Content rows have none), `achievement_banner.gd` (non-interactive notice owned by `GameProgress`; it reports its occupied area so the run HUD's centre notifications stay clear of it) |
+| `scripts/ui/progression/` | `progress_screen.gd`, `achievement_icon_slot.gd` (the square, non-focusable artwork frame left of each Achievements row; shows the definition's earned or unearned art exactly as authored (`achieved_icon` / `unachieved_icon`), else its optional one-icon fallback `icon` (dimmed while unearned), else an empty frame; Content rows have none), `achievement_banner.gd` (non-interactive notice owned by `GameProgress`; it reports its occupied area so the run HUD's centre notifications stay clear of it) |
 | `scripts/input/` | `GameInput` autoload, input settings, prompt catalog, keyboard key-label resolver (`KeyLabelResolver`: stable special-key names, dead-key composition rejection, test seam) |
 | `scripts/localization/` | `GameLocale` autoload, `LocText` |
 | `scripts/audio/` | `GameAudio` autoload, synthesizer, sound bank, `character_skill_audio.gd` (the pure, run-owned router from successful Character Skill / Bleeding Edge events to SFX requests; names no autoload) |
@@ -84,7 +84,7 @@ Local meta progression is implemented; the storefront adapter is not. The facts 
 |---|---|---|
 | `scripts/progression/` | `GameProgress` autoload: profile load/save, run facts, achievement and unlock policy, save batching, leases, taint handling, optional platform mirror. `ProgressRun` (one run's frozen facts and lifecycle), `ProgressionRules`, `ProgressionCatalog` | Gameplay reports **facts** (run result, trial cleared, optional boss reward). Only this service decides achievements and unlocks. Grants are idempotent per stable ID |
 | `scripts/progression/profiles/` | `ProfileOwner`, `ProfileData`, `ProfileCodec`, `ProfileStore`, `MemoryProfileStore` | Pure models; versioned, bounded, validated JSON; atomic temp/backup protocol |
-| `scripts/progression/achievements/` | `AchievementDefinition`, `ProgressMetrics` | Only supported metrics; no expressions or scripts in data |
+| `scripts/progression/achievements/` | `AchievementDefinition`, `ProgressMetrics`, `AchievementTracker` (catalog custom metrics), `AchievementReporter` (the gameplay reporting API), `AchievementProgress` (typed snapshot), `tracker_ledger.gd` (one run's tracker accounting) | Only supported metrics or registered trackers; no expressions or scripts in data. See [Achievement foundation](#achievement-foundation) |
 | `scripts/progression/unlocks/` | `UnlockDefinition`, `UnlockPolicy` | Locks are enforced at selection and run start |
 | `data/progression/` | Catalog, achievement and unlock resources, optional platform API names | Stable IDs never change; API names are never renamed after publishing |
 | `scripts/ui/progression/`, `scenes/ui/progression/` | Progress screen, achievement notice | Read-only views of `GameProgress` |
@@ -137,12 +137,14 @@ Autoloads (`RunSession`, `GameAudio`, `GameLocale`, `GameInput`, `GameProgress`)
 | Fact | Reported by | Boundary |
 |---|---|---|
 | Run start (character id, mode, starting map id, eligibility) | Arena `_ready` â†’ `GameProgress.begin_run()` | After the run-start gate in `_enter_tree` |
-| Verified encounter milestone | `RunEncounter.commit_milestone(id, subject)` â†’ Arena forwards (`milestone_committed`) | Right after the encounter's own once-only reward reservation (and, where it grants one, the reward commit) |
-| Genuine kill by enemy id | Arena kill pipeline â†’ `ProgressRun.record_kill(definition.id)` | Every accepted kill; committed only with the run result |
+| Verified encounter milestone | `RunEncounter.commit_milestone(id, subject)` â†’ Arena forwards (`milestone_committed`) through its `AchievementReporter` | Right after the encounter's own once-only reward reservation (and, where it grants one, the reward commit) |
+| Genuine kill by enemy id | Arena kill pipeline â†’ `AchievementReporter.report_kill` â†’ `ProgressRun.record_kill(definition.id, token)` | Every accepted kill, committed IMMEDIATELY as a runtime fact (kept after Restart/Title); the result reconciles without counting it twice |
+| Active Endless time | Arena clock â†’ `AchievementReporter.report_elapsed` | Each new whole active second, immediately |
 | Permanent economy inputs (eligible kills, qualified seconds, verified regular boss victories; Skill Point units only, no automatic Coins) | Arena kill pipeline (`record_kill(..., economy)` from spawn provenance + damage family, never a boss; `record_scheduled_boss(token, economy)` with the same positive eligibility for the boss bonus: an unattributed / debug / excluded boss death stays a verified boss victory but is no `economy_bosses` fact) and the `UltimateController` qualified-seconds sink (`record_qualified_seconds`) | Cumulative facts ride the live runtime facts, the result and the abandonment; `GameProgress` settles only the delta over its per-run watermark for the run's frozen character (checkpoint, RESULT reconciliation, Restart/Title never double-award) and writes the run receipt back (`ProgressRun.economy_receipt`, shown by the result screen). A live boss fact records the character's boss victory (it grants no Ultimate; Ultimates are bought in the skill trees). See [Meta economy](#meta-economy) |
 | Permanent skill tree build | Arena `_ready` â†’ `GameProgress.capture_run_build(spawned character id)` â†’ `Player.apply_meta_build` (walking, weapon damage via `UpgradeState`) and `MutationState.set_meta_shard_radius_multiplier` | Captured ONCE before `begin_run`; immutable for the run; purchases / respecs are refused while the run is active and never reach a running build. The same build freezes the valid passive loadout, which composes the run's ONE `PassiveController` (`Arena._compose_controllers`) and binds the passive cards into the pool (`UpgradeState.bind_passives`). The controller owns at most one effect per equipped passive (Warden Blades, Sentinel Revolvers, Scrap Guardians; several together with Shared Passive Slots II / III), each with its own view, rank and budgets; the Arena names no passive. See [Skill trees](#skill-trees), [Passives](#passives) |
 | Coin claims (Coin rewards) | `CoinDropController` (a collected pickup â†’ `ProgressRun.claim_coin_drop`) and `RewardChestController` (an opened boss chest â†’ `ProgressRun.claim_boss_coins`) | The run consumes its server-owned entitlement first and delivers only a one-shot serial; `GameProgress` reads the fixed amount back (`take_coin_claim`) and credits it whole or not at all. Accepted from the ACTIVE run, or from the one finished run whose secured reward window is open; pickups ride the runtime checkpoint cadence, a boss chest saves at once. See "Coin rewards" below |
-| Optional boss victory | `OptionalBossController.reward_committed(boss_id)` â†’ Arena forwards | Only after `commit_optional_reward()` succeeded |
+| Optional boss victory | `OptionalBossController.reward_committed(boss_id)` â†’ Arena forwards (`report_optional_boss`) | Only after `commit_optional_reward()` succeeded |
+| Hunter victory | `HunterBossController.victory_committed(boss_id, token)` â†’ Arena forwards (`report_hunter_victory`) | Only for the same accepted kill AND scheduled-boss token of this run, in Endless or Survive 15 Min |
 | Run result | Arena `_enter_result()` â†’ `ProgressRun.finish()` | The single RESULT entry; Survival wins only with the real requirement. A Timed Survival secured finale commits once at the end of the finale frame instead (`finish(result, true)`: the RESULT entry then commits nothing again and closes the Coin reward window) |
 | Run abandoned | Arena `_exit_tree()` â†’ `ProgressRun.abandon()` | Restart, Title, debug Reset, exit |
 
@@ -307,7 +309,7 @@ Removal paths (distance cleanup, cap replacement, crowd thinning, travel clean-u
 - **New enemy phase and terrain steering:** the common physics step (`enemy.gd`) asks `_terrain_steering_kind()` whether THIS step's locomotion may be led around static scenery. Ground pursuit answers `KIND_PURSUIT` (the base default), authored non-pursuit locomotion such as circling answers `KIND_AUTHORED`, and every telegraph, committed charge/dash, flight, burrow, recovery and boss attack/relocation answers `KIND_NONE`. Bodies that are not present or pass enemy bodies never steer. Never override `_physics_process` or touch collision bits for this; obstacles only need to be `StaticBody3D` on world layer 1. Shipped answers: Walker, Runner, Tank, Bloated and Scarab `KIND_PURSUIT`; Jackal APPROACH `KIND_PURSUIT`, CIRCLE `KIND_AUTHORED`, TELEGRAPH/CHARGE/RECOVER `KIND_NONE`; Burrowing Scorpion SURFACE `KIND_PURSUIT`, every other phase `KIND_NONE`; Carrion Vulture always `KIND_NONE`; Dune Abomination and Thirsting Saint APPROACH `KIND_PURSUIT`, every other phase `KIND_NONE`. Steering reads only physics bodies (capsule radius, slide contacts), never meshes or sprites, so future 2D sprite art changes nothing.
 - **New identity encounter:** an `IdentityEncounterDefinition` resource plus an `identity_encounter.gd` node under `Encounters`. The milestone mapping lives in `ProgressMetrics`.
 - **New starting world:** data-first in the progression catalog; it appears in the starting-world selection automatically. See the extension contract in [Menu flow and starting-world selection](#menu-flow-and-starting-world-selection).
-- **Achievements and unlock rules:** data-first; see the README section *Meta progression* (recipes) and [Meta-progression facts](#meta-progression-facts). A new verified milestone is committed by its owning encounter or controller at its reward boundary and forwarded by the Arena, never from a debug command or status change.
+- **Achievements and unlock rules:** data-first; see the README section *Meta progression* (recipes) and [Meta-progression facts](#meta-progression-facts). A new verified milestone is committed by its owning encounter or controller at its reward boundary and forwarded by the Arena, never from a debug command or status change. A new counted / distinct / best statistic is a catalog `AchievementTracker`; see [Achievement foundation](#achievement-foundation).
 - **Steam (future):** implement a `PlatformProvider` in `scripts/platform/steam/`, loaded by path, and hand it to `GameProgress`. It mirrors local grants only. See [Platform seam](#platform-seam).
 
 ## 7. Debug and tests
@@ -675,6 +677,38 @@ The three follower passives share ONE screen-space layout (`scripts/passives/pas
 ## Platform seam
 
 `scripts/platform/` holds the storefront seam: the `PlatformProvider` contract and the offline `NullPlatformProvider` (the only provider the shipped game creates; no SDK is linked). A future storefront adapter (for example Steam) is implemented as a `PlatformProvider` in `scripts/platform/steam/`, loaded by path and handed to `GameProgress`. It only MIRRORS local grants (achievements by their optional `platform_api_name`): it never grants local rewards, must not block or throw, and reports every failure as a result. Stable achievement ids and published API names are never renamed.
+
+## Achievement foundation
+
+One path for every achievement, built on the existing run and profile model (no second profile, no second grant path):
+
+```
+gameplay system --AchievementReporter--> ProgressRun --sink--> GameProgress
+   (facts only)      (typed, injectable)   (state, taint,     (run identity, ProgressMetrics /
+                                            dedupe, tokens,    tracker entries -> profile,
+                                            TrackerLedger)     ProgressionRules.evaluate -> grants,
+                                                               signals, banners, unlocks, save)
+```
+
+- **Reporter** (`AchievementReporter`, bound to ONE `ProgressRun`): `report_kill`, `report_scheduled_boss`, `report_hunter_victory`, `report_milestone`, `report_optional_boss`, `report_elapsed`, `report_progress`. Each returns true only when the run accepted the fact. It has no grant-by-id, profile or provider method; a reporter without a run refuses everything. The Arena owns one per run (`Arena.achievements()`); `Arena.achievement_reporter` injects a replacement (tests, tools). All Arena achievement facts (kills, scheduled bosses, the hunter, encounter milestones, the optional boss, active time) go through it; economy, Coin claims and the result stay on `ProgressRun`.
+- **Rules kept in one place.** `ProgressRun` checks ACTIVE state, eligibility (a debug fixture or bypass taints the run: nothing commits), once-per-run keys, kill tokens and the hunter's source (same accepted kill AND scheduled-boss token, the Pursuer's id, Endless / Survive 15 Min only, never a generic milestone). The service re-checks the run identity and the verified-only hunter key, and refuses a RESULT_ONLY tracker delivered as immediate. `ProgressionRules.evaluate` is the only grant path for all 16 shipped achievements and every tracker achievement.
+- **Timing.** IMMEDIATE metrics commit while the eligible run is active and survive Restart / Title: kills (total, Vultures, Scorpions, Desert bosses), scheduled bosses, the Endless best time, milestones (Cistern, Catacombs, optional boss, Abandoned Caravan, hunter). RESULT_ONLY metrics commit at the run's one result: completed runs and characters, Survive 5 Min and Survive 15 Min wins (`ProgressMetrics.RESULT_ONLY_METRICS`).
+- **Custom trackers** (`ProgressionCatalog.trackers`, `AchievementTracker`): an achievement may use a tracker id as its `metric`. Kinds COUNTER, SET (distinct ids) and BEST; timing IMMEDIATE or RESULT_ONLY; sources KILLS (verified kills, optional `enemy_ids` filter), VICTORIES (verified wins at the result) and REPORTED (`report_progress`, optional `event_token` dedupe); `modes` filter; `max_per_run` bound. Tracker ids never reuse a built-in metric. Values live in the profile's existing counters / sets / bests, so old saves load unchanged.
+- **Typed lookup.** `GameProgress.get_achievement_progress(id)` / `get_achievement_progress_list()` return `AchievementProgress` (id, `platform_api_name`, metric, subject, timing, raw value, shown value, goal, earned, prerequisites met); `get_metric_value(metric, subject)` reads a built-in metric or tracker. A later platform adapter can synchronise earned state and progress from these without touching the profile; the platform seam itself is unchanged.
+
+Worked examples (tracker resources appended to `progression_catalog.tres`, then an `AchievementDefinition` with `metric` = the tracker id):
+
+| Goal | Tracker | Achievement |
+|---|---|---|
+| Win 5 Survive 5 Min runs | `id = survival_wins_total`, COUNTER, RESULT_ONLY, VICTORIES, `modes = [survival]` | `metric = survival_wins_total`, `goal = 5` |
+| Defeat 100 Necromancers | `id = necromancers_defeated`, COUNTER, IMMEDIATE, KILLS, `enemy_ids = [necromancer]` | `goal = 100` |
+| Defeat 12 different enemy types | `id = enemy_types_defeated`, SET, IMMEDIATE, KILLS | `goal = 12` |
+| 300 kills in one finished run | `id = best_run_kills`, BEST, RESULT_ONLY, KILLS, `max_per_run = 100000` | `goal = 300` |
+| Light the Soul Altar (a system's own fact) | `id = altars_lit`, SET, IMMEDIATE, REPORTED | `subject = soul_altar`, `goal = 1`; the altar calls `reporter.report_progress(&"altars_lit", &"soul_altar")` at its verified reward boundary |
+
+A REPORTED tracker is fed only by the system that owns the verified moment, through the reporter the Arena hands it; never from a debug command. The regression `tests/regression/achievement_foundation.gd` pins all 16 shipped achievements and exercises these examples.
+
+Achievement art: every shipped definition links its reviewed pair `assets/ui/achievements/<platform_api_name>_ACHIEVED.png` / `_UNACHIEVED.png` (256x256). The Progress screen shows the art of the row's state exactly as authored (never dimmed again) and the reward reveal's related strip shows the achieved art; concealed rows stay empty. A custom definition without a pair may use the one-icon `icon` fallback.
 
 ## Delete savegame
 

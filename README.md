@@ -742,9 +742,9 @@ D is the character's normal weapon budget of one trigger or swing at activation 
 
 ## Meta progression
 
-**Playing.** Open **Progress** on the title screen or in the pause menu. The **Achievements** tab lists every achievement with a square artwork frame on the left (empty until artwork is assigned), its exact rule, `value / goal` progress and any achievement it still needs. The **Content** tab lists each character and starting world: available from the start, unlocked, or locked with its requirements. A short notice in the top-right corner announces a newly earned achievement; it never takes focus or pauses anything. Today every character and the Desert Dunes are available from the start; the only permanent stat bonuses are the ones bought in the character Skill Trees.
+**Playing.** Open **Progress** on the title screen or in the pause menu. The **Achievements** tab lists every achievement with its artwork on the left (the earned or the locked image, shown as authored), its exact rule, `value / goal` progress and any achievement it still needs. The **Content** tab lists each character and starting world: available from the start, unlocked, or locked with its requirements. A short notice in the top-right corner announces a newly earned achievement; it never takes focus or pauses anything. Today every character and the Desert Dunes are available from the start; the only permanent stat bonuses are the ones bought in the character Skill Trees.
 
-**What counts.** A run counts when it reaches its result screen (victory or defeat). Restart, Back to Title and quitting mid-run never add run statistics. Kills of specific enemies (Carrion Vultures, Burrowing Scorpions) count the same way: genuine deaths, committed at the result screen. Three verified milestones count at once and stay counted even if you then leave the run: clearing the cistern trial, defeating the summoned Thirsting Saint (its real reward commit), and accepting the Forgotten Shelter's blessing (with the identity you had). Five-minute Survival wins require 5:00 and the genuine Dune Abomination finale kill. Survive 15 Min has a separate victory metric: 15:00 and its genuine finale kill (the Pursuer on the Desert Dunes, the regular Gravekeeper in the Necropolis). The verified Pursuer victory also commits its existing achievement and Necropolis unlock immediately in either allowed mode; the Necropolis' regular finale never does. Endless has no run victory. Runs started from the debug arena never count. Ordinary F5/F6 play in the editor does count.
+**What counts.** A run counts as completed when it reaches its result screen (victory or defeat); Restart, Back to Title and quitting mid-run never add a completed run or a win. Genuine kills (in total, Carrion Vultures, Burrowing Scorpions, the Desert Dunes bosses) and the active Endless time count immediately while you play and stay counted if you leave the run. Three verified milestones count at once and stay counted even if you then leave the run: clearing the cistern trial, defeating the summoned Thirsting Saint (its real reward commit), and accepting the Forgotten Shelter's blessing (with the identity you had). Five-minute Survival wins require 5:00 and the genuine Dune Abomination finale kill. Survive 15 Min has a separate victory metric: 15:00 and its genuine finale kill (the Pursuer on the Desert Dunes, the regular Gravekeeper in the Necropolis). The verified Pursuer victory also commits its existing achievement and Necropolis unlock immediately in either allowed mode; the Necropolis' regular finale never does. Endless has no run victory. Runs started from the debug arena never count. Ordinary F5/F6 play in the editor does count.
 
 **Owner and files.** The [`GameProgress`](scripts/progression/progression_service.gd) autoload owns the profile in `user://profiles/local/profile.json` (versioned JSON with a backup copy and recovery). Gameplay only reports facts. The ownership, fact boundaries and commit rules are in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#meta-progression-facts); the profile sections and their migrations are summarized in [Meta economy](docs/ARCHITECTURE.md#meta-economy), [Skill trees](docs/ARCHITECTURE.md#skill-trees), [Shared progression](docs/ARCHITECTURE.md#shared-progression) and [Passives](docs/ARCHITECTURE.md#passives).
 
@@ -752,16 +752,16 @@ D is the character's normal weapon budget of one trigger or swing at activation 
 |---|---|
 | First Steps | Reach the result screen of any run, win or lose. Leaving through Restart or the title screen does not count. |
 | Dune Survivor | Win a Survive 5 Min run: survive 5:00 and slay the Dune Abomination. |
-| Abomination Slayer | Slay the Dune Abomination in any mode. The kill counts when that run reaches its result screen. |
+| Abomination Slayer | Slay a Desert Dunes boss, the Dune Abomination or the Gravebound Pursuer, in any mode. The kill counts immediately. |
 | Into the Depths | Clear all waves of the cistern trial in the Sunken Cistern. |
 | Mirror Breaker | Summon the Thirsting Saint at the Mirrored Oasis and defeat it. |
 | Seasoned Survivors | Win Survive 5 Min runs with 2 different characters. |
 | Full Roster | Win Survive 5 Min runs with 3 different characters (after Seasoned Survivors). |
-| Sand Sweeper | Defeat 1000 zombies in total. Kills count when their run reaches its result screen. |
+| Sand Sweeper | Defeat 1000 zombies in total. Each kill counts immediately, even if you leave the run early. |
 | Restless Dead | Reach the result screen of 10 runs, win or lose. |
-| Long Night | Survive 10:00 in a single Endless run. The time counts when the run reaches its result screen. |
-| Grounded | Defeat 25 Carrion Vultures in total. Kills count when their run reaches its result screen. |
-| Dug Out | Defeat 25 Burrowing Scorpions in total. Kills count when their run reaches its result screen. |
+| Long Night | Survive 10:00 in a single Endless run. It is earned the moment the run timer reaches 10:00. |
+| Grounded | Defeat 25 Carrion Vultures in total. Each kill counts immediately, even if you leave the run early. |
+| Dug Out | Defeat 25 Burrowing Scorpions in total. Each kill counts immediately, even if you leave the run early. |
 | Someone Was Here | Accept the blessing of the Forgotten Shelter, a rare place on the desert surface. |
 | Two Ways Home | Accept the Forgotten Shelter's blessing once as a Human and once after mutating, in separate runs (after Someone Was Here). |
 | The Hunter Becomes the Hunted | Defeat the Gravebound Pursuer on Desert Dunes in Endless or Survive 15 Min; unlocks the Necropolis. |
@@ -776,21 +776,22 @@ Achievements are data. A new achievement on an **existing metric** needs no code
    | Metric | Kind | Changes when |
    |---|---|---|
    | `runs_completed` | counter | a run reaches its result screen |
-   | `enemies_defeated` | counter | run end: that run's kills |
-   | `scheduled_bosses_defeated` | counter | run end: scheduled boss kills |
+   | `enemies_defeated` | counter | immediately: each verified kill |
+   | `scheduled_bosses_defeated` | counter | immediately: each verified scheduled boss kill |
+   | `dune_bosses_defeated` | counter | immediately: Dune Abomination or Gravebound Pursuer kills |
    | `survival_victories` | counter | run end: a verified Survival win |
    | `survival_victory_characters` | set of character ids | run end: verified Survival win |
    | `completed_run_characters` | set of character ids | run end: any finished run |
-   | `endless_best_seconds` | best | run end: longest Endless run in whole seconds |
+   | `endless_best_seconds` | best | immediately: longest active Endless time in whole seconds |
    | `cistern_trials_cleared` | counter | immediately: verified trial clear |
    | `optional_boss_victories` | counter | immediately: verified optional boss reward |
    | `optional_bosses_defeated` | set of boss ids | immediately: same (`thirsting_saint`) |
-   | `carrion_vultures_defeated` | counter | run end: genuine Carrion Vulture kills of that run |
-   | `burrowing_scorpions_defeated` | counter | run end: genuine Burrowing Scorpion kills of that run |
+   | `carrion_vultures_defeated` | counter | immediately: each genuine Carrion Vulture kill |
+   | `burrowing_scorpions_defeated` | counter | immediately: each genuine Burrowing Scorpion kill |
    | `forgotten_shelter_completions` | counter | immediately: verified Forgotten Shelter reward |
    | `forgotten_shelter_identities` | set of identities | immediately: same (`human`, `mutated`) |
 
-   A counter or best reaches `goal`. A set counts distinct entries, or, with a `subject`, counts 1 when that entry is present (then `goal` must be 1).
+   A counter or best reaches `goal`. A set counts distinct entries, or, with a `subject`, counts 1 when that entry is present (then `goal` must be 1). For a statistic that is not listed (x wins, x kills of one enemy, distinct ids, a best per run), register a data-only `AchievementTracker` in the catalog's **Trackers** array and use its id as the metric; worked examples are in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#achievement-foundation).
 2. **Create the resource** `data/progression/achievements/reaper_survivor.tres` (FileSystem dock: duplicate an existing achievement and edit it in the Inspector, or write it as text):
 
    ```ini
@@ -829,10 +830,10 @@ Achievements are data. A new achievement on an **existing metric** needs no code
    ```
 
    Then run `tests/regression/progression_profiles.gd` (it validates the shipped catalog) and `tests/validation/presentation_validation.gd` (catalog coverage).
-6. **Check the UI**: F5, open **Progress**: the new row shows an empty artwork frame, `Progress: 0 / 1` and its rule. Earn it in an ordinary run (the debug arena never counts); the notice appears once and the row turns to **Earned**. An existing profile that already meets the rule earns it quietly on the next start.
-7. **Artwork (optional, any time later)**: drag a square PNG onto the achievement's **Icon** field in the Inspector. The Progress row's 64 px frame shows it (aspect kept, nearest filtering, dimmed while unearned); leaving it empty is valid. The stable id and the optional `platform_api_name` stay in the achievement resource; artwork never changes them.
+6. **Check the UI**: F5, open **Progress**: the new row shows its locked artwork (an empty frame until step 7), `Progress: 0 / 1` and its rule. Earn it in an ordinary run (the debug arena never counts); the notice appears once and the row turns to **Earned**. An existing profile that already meets the rule earns it quietly on the next start.
+7. **Artwork (optional, any time later)**: put the reviewed pair at `assets/ui/achievements/<platform_api_name>_ACHIEVED.png` and `_UNACHIEVED.png` and drag them onto **Achieved Icon** and **Unachieved Icon** (set both or neither). The Progress row's 64 px frame shows the image of the row's state exactly as authored (aspect kept, nearest filtering, never dimmed); the reward reveal's related strip shows the achieved image. Without a pair, the single **Icon** field is a fallback that is dimmed while unearned; leaving everything empty is valid. Artwork never changes the stable id or the `platform_api_name`.
 
-**Automatic:** evaluation, idempotent grants across reloads, the Progress row, the notice, saving, debug-run exclusion and the optional platform mirror. **Needs code:** a brand-new metric (an entry in `ProgressMetrics.KINDS` plus how a fact changes it) or a brand-new fact. A kill counter for another enemy is the smallest case: one `KINDS` entry plus one `ENEMY_KILL_METRICS` entry (see [Achievements for new content](#achievements-for-new-content)). New counters and sets are additive: old profiles load unchanged, with no schema migration. A new verified milestone is reported by its owner: a `RunEncounter` calls `commit_milestone(&"<id>")` right after its own once-only reward reservation (as `CisternChallenge` does), the id is added to `ProgressMetrics.MILESTONES`, and `ProgressMetrics.apply_milestone` maps it to a metric. Never report a milestone from a debug command, a failed or aborted outcome, or a status change.
+**Automatic:** evaluation, idempotent grants across reloads, the Progress row, the notice, saving, debug-run exclusion and the optional platform mirror. **Data only:** a catalog `AchievementTracker` (verified kills, verified wins, or a fact a system reports through its `AchievementReporter`). **Needs code:** a brand-new metric (an entry in `ProgressMetrics.KINDS` plus how a fact changes it) or a brand-new fact. A kill counter for another enemy is the smallest case: one `KINDS` entry plus one `ENEMY_KILL_METRICS` entry (see [Achievements for new content](#achievements-for-new-content)). New counters and sets are additive: old profiles load unchanged, with no schema migration. A new verified milestone is reported by its owner: a `RunEncounter` calls `commit_milestone(&"<id>")` right after its own once-only reward reservation (as `CisternChallenge` does), the id is added to `ProgressMetrics.MILESTONES`, and `ProgressMetrics.apply_milestone` maps it to a metric. Never report a milestone from a debug command, a failed or aborted outcome, or a status change.
 
 ### Add a character or starting-world unlock rule
 
@@ -999,7 +1000,7 @@ The shipped live cap is **240 enemies in both areas** (`DirectorRules.SHIPPED_MA
 
 The Progress screen lists earned achievements first, with a gold completion card, a checkmark and a full progress bar. Unfinished achievements retain their counters and show a partial bar. Live refresh preserves the focused achievement when ordering changes, and a language or profile refresh also keeps the scroll position.
 
-Each achievement row reserves a square artwork frame on its left (64 logical px; `AchievementDefinition.icon`, optional, assigned in the Inspector). No artwork ships, so every frame is empty; the text column sits at the same place with or without art. The frame never takes focus or clicks. The 64 px size is an in-game layout choice, not a Steam requirement; each achievement's stable id and optional `platform_api_name` live in its resource under `data/progression/achievements/`.
+Each achievement row reserves a square artwork frame on its left (64 logical px). Every shipped achievement links its reviewed 256x256 pair (`achieved_icon` / `unachieved_icon`, `assets/ui/achievements/<platform_api_name>_ACHIEVED.png` and `_UNACHIEVED.png`): earned rows show the achieved image, locked rows the unachieved image, both exactly as authored. The optional one-icon `icon` fallback (dimmed while unearned) and empty frames remain valid for custom content; the text column sits at the same place with or without art. The frame never takes focus or clicks. The 64 px size is an in-game layout choice, not a Steam requirement; each achievement's stable id and optional `platform_api_name` live in its resource under `data/progression/achievements/`.
 
 ### Pixel ground shadows
 

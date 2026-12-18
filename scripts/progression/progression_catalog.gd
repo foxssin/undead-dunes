@@ -18,6 +18,9 @@ extends Resource
 #                   Sunken Cistern map belongs to an area reached during a run
 #                   and is deliberately NOT listed. The first available AND
 #                   ready entry is the fallback when a starting world is locked.
+#   trackers        AchievementTracker resources: CUSTOM metrics an
+#                   achievement may use as `metric` (empty in the shipped
+#                   catalog; see docs/ARCHITECTURE.md "Achievement foundation")
 #
 # validate() reports every authoring mistake (English developer text):
 # duplicate ids, unsupported metrics, unknown prerequisites and
@@ -30,6 +33,23 @@ extends Resource
 @export var achievements: Array[AchievementDefinition] = []
 @export var unlocks: Array[UnlockDefinition] = []
 @export var starting_maps: Array[MapDefinition] = []
+@export var trackers: Array[AchievementTracker] = []
+
+
+func get_tracker(tracker_id: StringName) -> AchievementTracker:
+	for tracker in trackers:
+		if tracker != null and tracker.id == tracker_id:
+			return tracker
+	return null
+
+
+func tracker_kinds() -> Dictionary:
+	# Tracker id -> ProgressMetrics.Kind (for definition validation).
+	var kinds := {}
+	for tracker in trackers:
+		if tracker != null and not kinds.has(tracker.id):
+			kinds[tracker.id] = tracker.kind
+	return kinds
 
 
 func get_achievement(achievement_id: StringName) -> AchievementDefinition:
@@ -64,13 +84,23 @@ func validate(known_character_ids: Array = []) -> PackedStringArray:
 	# known_character_ids: CharacterDefinition ids the game ships (empty =
 	# skip the character target check, used by isolated model tests).
 	var problems := PackedStringArray()
+	var tracker_ids := {}
+	for tracker in trackers:
+		if tracker == null:
+			problems.append("catalog: empty tracker slot")
+			continue
+		problems.append_array(tracker.validate())
+		if tracker_ids.has(tracker.id):
+			problems.append("tracker %s: duplicate id" % tracker.id)
+		tracker_ids[tracker.id] = true
+	var custom_kinds := tracker_kinds()
 	var achievement_ids := {}
 	var api_names := {}
 	for definition in achievements:
 		if definition == null:
 			problems.append("catalog: empty achievement slot")
 			continue
-		problems.append_array(definition.validate())
+		problems.append_array(definition.validate(custom_kinds))
 		if achievement_ids.has(definition.id):
 			problems.append("achievement %s: duplicate id" % definition.id)
 		achievement_ids[definition.id] = definition

@@ -262,7 +262,8 @@ func _test_notices() -> void:
 	var related: Array = world.related
 	check(related.size() == 1 and StringName((related[0] as Dictionary).id) == &"hunter_becomes_hunted",
 		"ONLY the required hunter achievement is bundled (not the unrelated one)")
-	check((related[0] as Dictionary).icon == hunter.icon, "the related strip uses the achievement's own icon slot")
+	check((related[0] as Dictionary).icon == hunter.display_icon(true) and hunter.achieved_icon != null
+		and (related[0] as Dictionary).icon == hunter.achieved_icon, "the related strip uses the achievement's own ACHIEVED art")
 	check((built.bundled as Array) == [&"hunter_becomes_hunted"], "bundled lists the hunter achievement only")
 	var fallback: Array = world.fallback
 	check(fallback.size() == 2, "the fallback holds two banner announcements")

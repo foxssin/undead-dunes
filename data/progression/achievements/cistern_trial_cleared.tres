@@ -1,6 +1,8 @@
 [gd_resource type="Resource" script_class="AchievementDefinition" format=3]
 
 [ext_resource type="Script" path="res://scripts/progression/achievements/achievement_definition.gd" id="1_achievement"]
+[ext_resource type="Texture2D" uid="uid://bict4qxmrqbu6" path="res://assets/ui/achievements/ACH_INTO_THE_DEPTHS_ACHIEVED.png" id="2_achieved"]
+[ext_resource type="Texture2D" uid="uid://dua4bnak6dp34" path="res://assets/ui/achievements/ACH_INTO_THE_DEPTHS_UNACHIEVED.png" id="3_unachieved"]
 
 [resource]
 script = ExtResource("1_achievement")
@@ -10,3 +12,5 @@ description = "Clear all waves of the cistern trial in the Sunken Cistern."
 metric = &"cistern_trials_cleared"
 goal = 1
 platform_api_name = "ACH_INTO_THE_DEPTHS"
+achieved_icon = ExtResource("2_achieved")
+unachieved_icon = ExtResource("3_unachieved")

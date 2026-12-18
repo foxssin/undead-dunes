@@ -1625,8 +1625,8 @@ msgstr "Gewinne einen Lauf im Modus 5 Minuten überleben: Überlebe 5:00 und bes
 msgid "Abomination Slayer"
 msgstr "Bezwinger der Abscheulichkeit"
 
-msgid "Slay the Dune Abomination in any mode. The kill counts when that run reaches its result screen."
-msgstr "Besiege die Dünenabscheulichkeit in einem beliebigen Modus. Der Sieg zählt, sobald dieser Lauf seinen Ergebnisbildschirm erreicht."
+msgid "Slay a Desert Dunes boss, the Dune Abomination or the Gravebound Pursuer, in any mode. The kill counts immediately."
+msgstr "Besiege einen Boss der Wüstendünen, die Dünenabscheulichkeit oder den Grabgebundenen Verfolger, in einem beliebigen Modus. Der Sieg zählt sofort."
 
 msgid "Into the Depths"
 msgstr "In die Tiefe"
@@ -1655,8 +1655,8 @@ msgstr "Gewinne Läufe im Modus 5 Minuten überleben mit 3 verschiedenen Figuren
 msgid "Sand Sweeper"
 msgstr "Sandfeger"
 
-msgid "Defeat 1000 zombies in total. Kills count when their run reaches its result screen."
-msgstr "Besiege insgesamt 1000 Zombies. Besiegte Zombies zählen, sobald ihr Lauf den Ergebnisbildschirm erreicht."
+msgid "Defeat 1000 zombies in total. Each kill counts immediately, even if you leave the run early."
+msgstr "Besiege insgesamt 1000 Zombies. Jeder besiegte Zombie zählt sofort, auch wenn du den Lauf vorzeitig verlässt."
 
 msgid "Restless Dead"
 msgstr "Ruhelose Tote"
@@ -1667,8 +1667,8 @@ msgstr "Erreiche den Ergebnisbildschirm von 10 Läufen, ob Sieg oder Niederlage.
 msgid "Long Night"
 msgstr "Lange Nacht"
 
-msgid "Survive 10:00 in a single Endless run. The time counts when the run reaches its result screen."
-msgstr "Überlebe 10:00 in einem einzigen Endlos-Lauf. Die Zeit zählt, sobald der Lauf seinen Ergebnisbildschirm erreicht."
+msgid "Survive 10:00 in a single Endless run. It is earned the moment the run timer reaches 10:00."
+msgstr "Überlebe 10:00 in einem einzigen Endlos-Lauf. Die Zeit zählt sofort, sobald der Lauf-Timer 10:00 erreicht."
 
 # ------------------------------------------------ combat and identity --
 
@@ -1732,14 +1732,14 @@ msgstr "Nicht verfügbar: bereits genommen oder außer Reichweite."
 msgid "Grounded"
 msgstr "Vom Himmel geholt"
 
-msgid "Defeat 25 Carrion Vultures in total. Kills count when their run reaches its result screen."
-msgstr "Besiege insgesamt 25 Aasgeier. Besiegte Aasgeier zählen, sobald ihr Lauf den Ergebnisbildschirm erreicht."
+msgid "Defeat 25 Carrion Vultures in total. Each kill counts immediately, even if you leave the run early."
+msgstr "Besiege insgesamt 25 Aasgeier. Jeder besiegte Aasgeier zählt sofort, auch wenn du den Lauf vorzeitig verlässt."
 
 msgid "Dug Out"
 msgstr "Ausgegraben"
 
-msgid "Defeat 25 Burrowing Scorpions in total. Kills count when their run reaches its result screen."
-msgstr "Besiege insgesamt 25 grabende Skorpione. Besiegte Skorpione zählen, sobald ihr Lauf den Ergebnisbildschirm erreicht."
+msgid "Defeat 25 Burrowing Scorpions in total. Each kill counts immediately, even if you leave the run early."
+msgstr "Besiege insgesamt 25 grabende Skorpione. Jeder besiegte Skorpion zählt sofort, auch wenn du den Lauf vorzeitig verlässt."
 
 msgid "Someone Was Here"
 msgstr "Hier war jemand"

@@ -1,12 +1,16 @@
 [gd_resource type="Resource" script_class="AchievementDefinition" format=3]
 
 [ext_resource type="Script" path="res://scripts/progression/achievements/achievement_definition.gd" id="1_achievement"]
+[ext_resource type="Texture2D" uid="uid://das0wq2wxonwd" path="res://assets/ui/achievements/ACH_ABOMINATION_SLAYER_ACHIEVED.png" id="2_achieved"]
+[ext_resource type="Texture2D" uid="uid://bhagll27obr6v" path="res://assets/ui/achievements/ACH_ABOMINATION_SLAYER_UNACHIEVED.png" id="3_unachieved"]
 
 [resource]
 script = ExtResource("1_achievement")
 id = &"abomination_slain"
 display_name = "Abomination Slayer"
-description = "Slay the Dune Abomination in any mode. The kill counts when that run reaches its result screen."
+description = "Slay a Desert Dunes boss, the Dune Abomination or the Gravebound Pursuer, in any mode. The kill counts immediately."
 metric = &"dune_bosses_defeated"
 goal = 1
 platform_api_name = "ACH_ABOMINATION_SLAYER"
+achieved_icon = ExtResource("2_achieved")
+unachieved_icon = ExtResource("3_unachieved")

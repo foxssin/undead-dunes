@@ -639,7 +639,10 @@ func _test_catalog() -> void:
 	check(ids[14] == &"hunter_becomes_hunted" and ids[1] == &"survival_victory", "existing ids and order unchanged")
 	var mine := catalog.get_achievement(&"survival15_victory")
 	check(mine != null and mine.metric == &"survival15_victories" and mine.goal == 1, "its rule: one verified win")
-	check(mine.icon == null, "empty artwork binding (no generated icon)")
+	check(mine.icon == null and mine.has_icon_pair()
+		and mine.achieved_icon.resource_path == "res://assets/ui/achievements/ACH_GRAVE_SURVIVOR_ACHIEVED.png"
+		and mine.unachieved_icon.resource_path == "res://assets/ui/achievements/ACH_GRAVE_SURVIVOR_UNACHIEVED.png",
+		"its reviewed art pair is linked (no generated or one-icon art)")
 	check(mine.validate().is_empty() and AchievementDefinition.is_valid_api_name(mine.platform_api_name), "valid data")
 	check(mine.description.contains("15:00") and mine.description.contains("finale boss")
 		and not mine.description.contains("Gravebound Pursuer"), "states the exact rule (any world's finale boss)")

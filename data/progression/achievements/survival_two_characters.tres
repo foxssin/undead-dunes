@@ -1,6 +1,8 @@
 [gd_resource type="Resource" script_class="AchievementDefinition" format=3]
 
 [ext_resource type="Script" path="res://scripts/progression/achievements/achievement_definition.gd" id="1_achievement"]
+[ext_resource type="Texture2D" uid="uid://br12ynjkppt3f" path="res://assets/ui/achievements/ACH_SEASONED_SURVIVORS_ACHIEVED.png" id="2_achieved"]
+[ext_resource type="Texture2D" uid="uid://cch1ckdjhsoth" path="res://assets/ui/achievements/ACH_SEASONED_SURVIVORS_UNACHIEVED.png" id="3_unachieved"]
 
 [resource]
 script = ExtResource("1_achievement")
@@ -10,3 +12,5 @@ description = "Win Survive 5 Min runs with 2 different characters."
 metric = &"survival_victory_characters"
 goal = 2
 platform_api_name = "ACH_SEASONED_SURVIVORS"
+achieved_icon = ExtResource("2_achieved")
+unachieved_icon = ExtResource("3_unachieved")

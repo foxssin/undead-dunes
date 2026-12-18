@@ -1625,8 +1625,8 @@ msgstr "Wygraj podejście w trybie Przetrwaj 5 minut: przetrwaj 5:00 i zabij Plu
 msgid "Abomination Slayer"
 msgstr "Pogromca Plugastwa"
 
-msgid "Slay the Dune Abomination in any mode. The kill counts when that run reaches its result screen."
-msgstr "Zabij Plugastwo wydm w dowolnym trybie. Zabicie liczy się, gdy to podejście dotrze do ekranu wyników."
+msgid "Slay a Desert Dunes boss, the Dune Abomination or the Gravebound Pursuer, in any mode. The kill counts immediately."
+msgstr "Zabij bossa Pustynnych wydm, Plugastwo wydm lub Grobowego Prześladowcę, w dowolnym trybie. Zabicie liczy się od razu."
 
 msgid "Into the Depths"
 msgstr "W głębiny"
@@ -1655,8 +1655,8 @@ msgstr "Wygraj podejścia w trybie Przetrwaj 5 minut 3 różnymi postaciami."
 msgid "Sand Sweeper"
 msgstr "Zamiatacz piasku"
 
-msgid "Defeat 1000 zombies in total. Kills count when their run reaches its result screen."
-msgstr "Pokonaj łącznie 1000 zombie. Pokonane zombie liczą się, gdy ich podejście dotrze do ekranu wyników."
+msgid "Defeat 1000 zombies in total. Each kill counts immediately, even if you leave the run early."
+msgstr "Pokonaj łącznie 1000 zombie. Każde zabicie liczy się od razu, nawet jeśli wcześniej opuścisz podejście."
 
 msgid "Restless Dead"
 msgstr "Niespokojni umarli"
@@ -1667,8 +1667,8 @@ msgstr "Dotrzyj do ekranu wyników w 10 podejściach, wygranych lub przegranych.
 msgid "Long Night"
 msgstr "Długa noc"
 
-msgid "Survive 10:00 in a single Endless run. The time counts when the run reaches its result screen."
-msgstr "Przetrwaj 10:00 w jednym podejściu Bez końca. Czas liczy się, gdy podejście dotrze do ekranu wyników."
+msgid "Survive 10:00 in a single Endless run. It is earned the moment the run timer reaches 10:00."
+msgstr "Przetrwaj 10:00 w jednym podejściu Bez końca. Czas liczy się od razu, gdy licznik podejścia dojdzie do 10:00."
 
 # ------------------------------------------------ combat and identity --
 
@@ -1732,14 +1732,14 @@ msgstr "Niedostępne: już wykorzystane lub poza zasięgiem."
 msgid "Grounded"
 msgstr "Sprowadzone na ziemię"
 
-msgid "Defeat 25 Carrion Vultures in total. Kills count when their run reaches its result screen."
-msgstr "Pokonaj łącznie 25 sępów padlinożernych. Pokonane sępy liczą się, gdy ich podejście dotrze do ekranu wyników."
+msgid "Defeat 25 Carrion Vultures in total. Each kill counts immediately, even if you leave the run early."
+msgstr "Pokonaj łącznie 25 sępów padlinożernych. Każde zabicie liczy się od razu, nawet jeśli wcześniej opuścisz podejście."
 
 msgid "Dug Out"
 msgstr "Wykopane"
 
-msgid "Defeat 25 Burrowing Scorpions in total. Kills count when their run reaches its result screen."
-msgstr "Pokonaj łącznie 25 ryjących skorpionów. Pokonane skorpiony liczą się, gdy ich podejście dotrze do ekranu wyników."
+msgid "Defeat 25 Burrowing Scorpions in total. Each kill counts immediately, even if you leave the run early."
+msgstr "Pokonaj łącznie 25 ryjących skorpionów. Każde zabicie liczy się od razu, nawet jeśli wcześniej opuścisz podejście."
 
 msgid "Someone Was Here"
 msgstr "Ktoś tu był"

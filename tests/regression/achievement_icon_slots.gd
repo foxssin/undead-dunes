@@ -5,23 +5,31 @@ extends SceneTree
 # row in the REAL Progress screen (title scene), its optional per-definition
 # texture and everything it must NOT change.
 #
-#   data          the 15 shipped definitions (Gravebound Pursuer feature:
-#                 "hunter_becomes_hunted" APPENDED): catalog order, ids, rules and
-#                 platform_api_name unchanged, every icon null, no texture in
-#                 any .tres, the exported Inspector field, validation /
-#                 rule evaluation / profile encoding identical with icons
-#   empty_rows    every shipped row: exactly one EMPTY square frame (64 px
-#                 artwork area + border), the same text-column anchor on
-#                 every row (earned and unearned), frame and art ignore
-#                 focus and mouse, no text inside the frame
-#   textures      in-memory test textures (square, wide, tall, tiny, large,
-#                 odd) assigned to the SHARED definitions, re-rendered:
+#   data          the 16 shipped definitions: catalog order, ids, rules and
+#                 platform_api_name unchanged, no one-icon fallback, each
+#                 .tres references exactly its reviewed art pair, the
+#                 exported Inspector fields, validation / rule evaluation /
+#                 profile encoding identical with art
+#   empty_rows    a PLAIN fixture (the shipped rules duplicated, art
+#                 removed): exactly one EMPTY square frame (64 px artwork
+#                 area + border), the same text-column anchor on every row
+#                 (earned and unearned), frame and art ignore focus and
+#                 mouse, no text inside the frame
+#   textures      in-memory one-icon test textures (square, wide, tall, tiny,
+#                 large, odd) on that fixture's definitions, re-rendered:
 #                 texture shown, nearest filter, keep-aspect fit (never
 #                 cropped or distorted), identical frame/text geometry,
 #                 identical status text and progress bar; mixed rows; the
-#                 shared resources are restored afterwards
+#                 fixture is restored afterwards, shared resources untouched
 #   status        earned rows: gold frame, full colour, "Earned" text;
-#                 unearned rows: neutral frame, dimmed art, "Progress" text
+#                 unearned one-icon rows: neutral frame, dimmed art,
+#                 "Progress" text
+#   real_pairs    every shipped pair: exact asset paths, 256x256, distinct
+#                 states, half-pair validation; the REAL Progress menu with
+#                 a fresh profile (all UNACHIEVED art), a loaded profile with
+#                 all 16 earned (all ACHIEVED art) and a mixed real-fact
+#                 profile: exact art per state, never dimmed or tinted,
+#                 border/text per state, same geometry, concealment
 #   concealed     a concealed entry keeps its frame empty with the same size
 #   responsive    side_for_width bounds; a deliberately narrowed panel
 #                 shrinks the frame consistently and keeps text readable
@@ -32,8 +40,9 @@ extends SceneTree
 #                 0 is the text VBox), texts and navigation unchanged
 #   rerender      focused row id and scroll kept across DE/PL/pseudo/EN,
 #                 input device / prompt family switches (no re-render),
-#                 a live award that reorders rows and an art change (exact
-#                 geometry); tab switches still start at the top
+#                 a live award that reorders rows and an art change from
+#                 the real pairs to one-icon art and back (exact geometry);
+#                 tab switches still start at the top
 #   no_grants     opening, closing, rendering and changing art grant, save
 #                 and change nothing
 #   layout        EN/DE/PL/pseudo at 1280x720, 640x480 and 1920x1080 with a
@@ -41,7 +50,7 @@ extends SceneTree
 #                 scrolled into view, every wrapped line visible, frame and
 #                 text inside the row, no overlap with the footer, the panel
 #                 inside the LOGICAL visible rect
-#   teardown      icons restored, rules fingerprint unchanged, leases
+#   teardown      art restored, rules fingerprint unchanged, leases
 #                 released, the real user files unchanged (SHA-256)
 #
 # Takes all four persistence leases (input, locale, audio, progress) BEFORE
@@ -69,7 +78,7 @@ const SHIPPED_ORDER: Array[StringName] = [&"first_run_completed", &"survival_vic
 	&"enemies_defeated_1000", &"runs_completed_10", &"endless_ten_minutes", &"carrion_vultures_defeated_25",
 	&"burrowing_scorpions_defeated_25", &"forgotten_shelter_found", &"forgotten_shelter_both_identities",
 	&"hunter_becomes_hunted",
-	# Survive 15 Min mode (intentional, appended last; empty artwork binding).
+	# Survive 15 Min mode (intentional, appended last).
 	&"survival15_victory"]
 const SHIPPED_API := {
 	&"first_run_completed": "ACH_FIRST_STEPS", &"survival_victory": "ACH_DUNE_SURVIVOR",
@@ -94,7 +103,10 @@ const WINDOWS: Array[Vector2i] = [Vector2i(1280, 720), Vector2i(640, 480), Vecto
 const SECTION_MINIMUMS := {
 	"data": 90, "empty_rows": 200, "textures": 300, "status": 28, "concealed": 8, "responsive": 20,
 	"navigation": 40, "content_tab": 20, "rerender": 25, "no_grants": 8, "layout": 1500, "teardown": 10,
+	"real_pairs": 300,
 }
+const ART_DIR := "res://assets/ui/achievements/"
+const ART_SIZE := 256
 
 var checks := 0
 var failures := 0
@@ -107,7 +119,8 @@ var gp: Node
 var session: Node
 var shipped: ProgressionCatalog
 var earned_signals := 0
-# AchievementDefinition -> original icon (restored by restore_icons()).
+# AchievementDefinition -> [icon, achieved_icon, unachieved_icon] (restored
+# by restore_icons()).
 var icon_backup: Dictionary = {}
 # StringName -> ImageTexture (deterministic in-memory test patterns).
 var textures: Dictionary = {}
@@ -254,17 +267,45 @@ func texture_at(index: int) -> Texture2D:
 
 
 func assign_icon(definition: AchievementDefinition, texture: Texture2D) -> void:
+	# A ONE-ICON fallback: the pair (if any) is removed so the custom texture
+	# is what the row shows; restore_icons() brings all three fields back.
 	if not icon_backup.has(definition):
-		icon_backup[definition] = definition.icon
+		icon_backup[definition] = [definition.icon, definition.achieved_icon, definition.unachieved_icon]
 	definition.icon = texture
+	definition.achieved_icon = null
+	definition.unachieved_icon = null
 
 
 func restore_icons() -> void:
 	for key: Variant in icon_backup.keys():
 		var definition := key as AchievementDefinition
+		var saved: Array = icon_backup[key]
 		if definition != null:
-			definition.icon = icon_backup[key] as Texture2D
+			definition.icon = saved[0] as Texture2D
+			definition.achieved_icon = saved[1] as Texture2D
+			definition.unachieved_icon = saved[2] as Texture2D
 	icon_backup.clear()
+
+
+func plain_catalog() -> ProgressionCatalog:
+	# The shipped rules DUPLICATED with every art field removed: the empty
+	# and one-icon fixtures never touch the shared resources.
+	var catalog := ProgressionCatalog.new()
+	var list: Array[AchievementDefinition] = []
+	for definition in shipped.achievements:
+		var copy := definition.duplicate() as AchievementDefinition
+		copy.icon = null
+		copy.achieved_icon = null
+		copy.unachieved_icon = null
+		list.append(copy)
+	catalog.achievements = list
+	catalog.unlocks = shipped.unlocks.duplicate()
+	catalog.starting_maps = shipped.starting_maps.duplicate()
+	return catalog
+
+
+func pair_path(definition: AchievementDefinition, earned: bool) -> String:
+	return ART_DIR + definition.platform_api_name + ("_ACHIEVED.png" if earned else "_UNACHIEVED.png")
 
 
 func rules_fingerprint(catalog: ProgressionCatalog) -> String:
@@ -424,6 +465,7 @@ func run() -> void:
 	rules_before = rules_fingerprint(shipped)
 	_test_data()
 	await _test_rows_and_textures()
+	await _test_real_pairs()
 	await _test_concealed()
 	await _test_responsive()
 	await _test_navigation()
@@ -433,7 +475,10 @@ func run() -> void:
 	begin("teardown")
 	restore_icons()
 	for definition in shipped.achievements:
-		check(definition.icon == null, "shared definition restored to an empty icon: %s" % definition.id)
+		check(definition.icon == null and definition.has_icon_pair()
+			and definition.achieved_icon.resource_path == pair_path(definition, true)
+			and definition.unachieved_icon.resource_path == pair_path(definition, false),
+			"shared definition restored to its real pair, no one-icon fallback: %s" % definition.id)
 	check(rules_fingerprint(shipped) == rules_before, "ids, texts, metrics, goals, prerequisites and API names are unchanged")
 	if gp.achievement_earned.is_connected(_on_earned):
 		gp.achievement_earned.disconnect(_on_earned)
@@ -483,18 +528,26 @@ func _test_data() -> void:
 		check(definition != null and definition.id == SHIPPED_ORDER[index], "catalog order unchanged at %d" % index)
 		if definition == null:
 			continue
-		check(definition.icon == null, "shipped achievement has no icon (empty frame): %s" % definition.id)
+		check(definition.icon == null, "shipped achievement has no one-icon fallback (its pair is used): %s" % definition.id)
 		check(definition.platform_api_name == String(SHIPPED_API.get(definition.id, "?")),
 			"platform_api_name unchanged: %s" % definition.id)
 		check(definition.validate().is_empty(), "shipped definition still valid: %s" % definition.id)
 		var text := FileAccess.get_file_as_string(definition.resource_path)
-		check(not text.is_empty() and not text.contains("\nicon") and not text.contains("Texture2D"),
-			"no artwork reference in %s" % definition.resource_path)
-		# The same definition with an icon validates identically.
+		check(not text.is_empty() and not text.contains("\nicon") and text.count("Texture2D") == 2
+			and text.contains("path=\"%s\"" % pair_path(definition, true))
+			and text.contains("path=\"%s\"" % pair_path(definition, false))
+			and text.contains("\nachieved_icon = ExtResource(") and text.contains("\nunachieved_icon = ExtResource("),
+			"exactly its reviewed art pair is referenced in %s" % definition.resource_path)
+		# The same definition with a one-icon fallback, or without its pair,
+		# validates identically.
 		var copy := definition.duplicate() as AchievementDefinition
 		copy.icon = texture_at(index)
-		check(copy.validate() == definition.validate() and copy.id == definition.id and copy.goal == definition.goal,
-			"an icon never changes validation: %s" % definition.id)
+		var bare := definition.duplicate() as AchievementDefinition
+		bare.achieved_icon = null
+		bare.unachieved_icon = null
+		check(copy.validate() == definition.validate() and bare.validate() == definition.validate()
+			and copy.id == definition.id and copy.goal == definition.goal,
+			"art never changes validation: %s" % definition.id)
 	var catalog_text := FileAccess.get_file_as_string(CATALOG_PATH)
 	check(not catalog_text.contains("Texture2D") and not catalog_text.contains("icon"), "the catalog references no artwork")
 	var problems: PackedStringArray = gp.catalog_problems
@@ -507,20 +560,35 @@ func _test_data() -> void:
 			found = int(property.get("type", 0)) == TYPE_OBJECT and String(property.get("hint_string", "")) == "Texture2D" \
 				and (int(property.get("usage", 0)) & PROPERTY_USAGE_EDITOR) != 0 and (int(property.get("usage", 0)) & PROPERTY_USAGE_STORAGE) != 0
 	check(found, "AchievementDefinition exports an optional Texture2D 'icon' for the Inspector")
-	check(probe.icon == null, "a new definition defaults to no icon")
-	# Views pass the optional icon through and nothing else changes.
+	for field: String in ["achieved_icon", "unachieved_icon"]:
+		var exported := false
+		for property: Dictionary in probe.get_property_list():
+			if String(property.get("name", "")) == field:
+				exported = int(property.get("type", 0)) == TYPE_OBJECT and String(property.get("hint_string", "")) == "Texture2D" \
+					and (int(property.get("usage", 0)) & PROPERTY_USAGE_STORAGE) != 0
+		check(exported, "AchievementDefinition exports an optional Texture2D '%s'" % field)
+	check(probe.icon == null and probe.achieved_icon == null and probe.unachieved_icon == null,
+		"a new definition defaults to no art")
+	# Views pass the state's art through and nothing else changes (nothing
+	# is earned under this lease: every view carries its UNACHIEVED art).
 	var views: Array[Dictionary] = gp.get_achievement_views()
 	check(views.size() == SHIPPED_ORDER.size(), "one view per shipped achievement")
 	for view in views:
-		check(view.has("icon") and view.get("icon") == null and not view.has("hidden"),
-			"view carries a null icon and no hidden flag: %s" % view.get("id"))
+		var source := shipped.get_achievement(StringName(view.get("id", &"")))
+		check(source != null and view.has("icon") and view.get("icon") == source.unachieved_icon
+			and bool(view.get("icon_exact", false)) and not bool(view.get("earned", true)) and not view.has("hidden"),
+			"view carries its exact UNACHIEVED art and no hidden flag: %s" % view.get("id"))
 	# Rule evaluation and profile encoding are identical with icons.
 	var plain := ProgressionCatalog.new()
 	var illustrated := ProgressionCatalog.new()
 	var plain_list: Array[AchievementDefinition] = []
 	var illustrated_list: Array[AchievementDefinition] = []
 	for index in range(shipped.achievements.size()):
-		plain_list.append(shipped.achievements[index].duplicate() as AchievementDefinition)
+		var bare := shipped.achievements[index].duplicate() as AchievementDefinition
+		bare.achieved_icon = null
+		bare.unachieved_icon = null
+		plain_list.append(bare)
+		# The real pair plus a one-icon fallback: art of every kind at once.
 		var art := shipped.achievements[index].duplicate() as AchievementDefinition
 		art.icon = texture_at(index)
 		illustrated_list.append(art)
@@ -547,7 +615,9 @@ func _test_data() -> void:
 # ---------------------------------------------- rows, textures, status --
 
 func _test_rows_and_textures() -> void:
-	var store := lease()
+	# The PLAIN fixture (shipped rules, no art): empty and one-icon frames.
+	var fixture := plain_catalog()
+	var store := lease({"catalog": fixture})
 	await seed_progress()
 	var writes_before := store.writes
 	var saves_before := int(gp.save_requests)
@@ -623,9 +693,9 @@ func _test_rows_and_textures() -> void:
 		var bar := box.get_node("AchievementProgress") as ProgressBar
 		before_bars.append(Vector2(bar.value, bar.max_value))
 	var renders: int = screen.get("render_count")
-	# Populated: every SHARED definition gets a test texture.
-	for index in range(shipped.achievements.size()):
-		assign_icon(shipped.achievements[index], texture_at(index))
+	# Populated: every fixture definition gets a one-icon test texture.
+	for index in range(fixture.achievements.size()):
+		assign_icon(fixture.achievements[index], texture_at(index))
 	screen.call(&"refresh")
 	await frames(3)
 	check(int(screen.get("render_count")) == renders + 1, "the art change re-rendered the list once")
@@ -648,17 +718,20 @@ func _test_rows_and_textures() -> void:
 	begin("textures")
 	# Mixed: only every other catalog entry has art.
 	restore_icons()
-	for index in range(0, shipped.achievements.size(), 2):
-		assign_icon(shipped.achievements[index], texture_at(index >> 1))
+	for index in range(0, fixture.achievements.size(), 2):
+		assign_icon(fixture.achievements[index], texture_at(index >> 1))
 	screen.call(&"refresh")
 	await frames(3)
 	_check_textured_rows(screen, before_rects, before_texts, before_bars, "mixed")
-	# Empty again: the shared resources are restored and the frames empty.
+	# Empty again: the fixture is restored and the frames empty; the shared
+	# resources were never touched.
 	restore_icons()
 	screen.call(&"refresh")
 	await frames(3)
+	for definition in fixture.achievements:
+		check(definition.icon == null and definition.display_icon(true) == null, "fixture definition restored: %s" % definition.id)
 	for definition in shipped.achievements:
-		check(definition.icon == null, "shared definition restored: %s" % definition.id)
+		check(definition.icon == null and definition.has_icon_pair(), "shared definition untouched: %s" % definition.id)
 	var after_rects := row_rects(screen)
 	screen_rows = screen.get("rows")
 	for index in range(screen_rows.size()):
@@ -733,6 +806,124 @@ func _check_textured_rows(screen: Control, before_rects: Array[Dictionary], befo
 		check(fit.get_center().distance_to(now_art.get_center()) <= EPS, "art centred: %s" % label)
 		check(slot.art.stretch_mode == TextureRect.STRETCH_KEEP_ASPECT_CENTERED, "keep-aspect stretch: %s" % label)
 	check(textured > 0, "%s fixture rendered textures (%d)" % [context, textured])
+
+
+# -------------------------------------------------------------- real pairs --
+
+func _test_real_pairs() -> void:
+	begin("real_pairs")
+	var seen_paths := {}
+	for definition in shipped.achievements:
+		var label := String(definition.id)
+		check(definition.has_icon_pair() and definition.icon == null, "pair linked, no one-icon fallback: %s" % label)
+		if not definition.has_icon_pair():
+			continue
+		var achieved := definition.achieved_icon
+		var unachieved := definition.unachieved_icon
+		check(achieved.resource_path == pair_path(definition, true), "ACHIEVED art path: %s" % label)
+		check(unachieved.resource_path == pair_path(definition, false), "UNACHIEVED art path: %s" % label)
+		check(achieved != unachieved and achieved.resource_path != unachieved.resource_path, "two distinct states: %s" % label)
+		check(achieved.get_width() == ART_SIZE and achieved.get_height() == ART_SIZE
+			and unachieved.get_width() == ART_SIZE and unachieved.get_height() == ART_SIZE, "256x256 art: %s" % label)
+		check(definition.display_icon(true) == achieved and definition.display_icon(false) == unachieved,
+			"display_icon resolves each state: %s" % label)
+		check(not seen_paths.has(achieved.resource_path) and not seen_paths.has(unachieved.resource_path),
+			"no image shared with another achievement: %s" % label)
+		seen_paths[achieved.resource_path] = true
+		seen_paths[unachieved.resource_path] = true
+		# Half a pair is an authoring error and never shown (no fallback icon).
+		var half := definition.duplicate() as AchievementDefinition
+		half.unachieved_icon = null
+		check(not half.validate().is_empty() and half.display_icon(true) == null and half.display_icon(false) == null,
+			"a half pair is invalid and never drawn: %s" % label)
+	check(seen_paths.size() == SHIPPED_ORDER.size() * 2, "32 distinct reviewed images (%d)" % seen_paths.size())
+	# The REAL Progress menu, fresh profile: every row locked, UNACHIEVED art.
+	lease()
+	var screen := await open_progress()
+	_check_pair_rows(screen, {}, "fresh")
+	screen.call(&"close")
+	await to_title()
+	gp.end_debug_lease()
+	# A stored profile with all 16 earned: every row shows its ACHIEVED art.
+	var store := MemoryProfileStore.new(ProfileOwner.local_owner())
+	var saved := ProfileData.create(ProfileOwner.local_owner())
+	var all_earned := {}
+	for achievement_id: StringName in SHIPPED_ORDER:
+		saved.grant_achievement(achievement_id)
+		all_earned[achievement_id] = true
+	store.files[store.path_of(ProfileStore.Copy.PRIMARY)] = ProfileCodec.encode(saved)
+	gp.begin_debug_lease({"store": store})
+	check(int(gp.get_earned_count()) == SHIPPED_ORDER.size(), "the stored profile holds all 16 achievements")
+	screen = await open_progress()
+	_check_pair_rows(screen, all_earned, "all earned")
+	screen.call(&"close")
+	await to_title()
+	gp.end_debug_lease()
+	# Mixed, from real run facts: earned and locked art side by side.
+	lease()
+	await seed_progress()
+	var mixed := {}
+	for achievement_id in SEEDED_EARNED:
+		mixed[achievement_id] = true
+	screen = await open_progress()
+	_check_pair_rows(screen, mixed, "mixed")
+	# Concealment wins over a real pair: the frame stays empty, same size.
+	var source := shipped.get_achievement(&"survival_victory")
+	var view := {"id": source.id, "name": source.display_name, "description": source.description, "value": 0,
+		"goal": source.goal, "earned": false, "missing": PackedStringArray(), "icon": source.display_icon(false),
+		"icon_exact": true, "hidden": true}
+	var hidden_row: Control = screen.call(&"_achievement_row", view)
+	var hidden_slot := hidden_row.get_node_or_null(^"Layout/Icon") as AchievementIconSlot
+	check(hidden_slot != null and not hidden_slot.has_artwork() and hidden_slot.get_assigned_icon() == source.unachieved_icon
+		and is_equal_approx(hidden_slot.side, AchievementIconSlot.ICON_SIZE), "a concealed real pair never draws its art")
+	hidden_row.free()
+	screen.call(&"close")
+	await to_title()
+	gp.end_debug_lease()
+
+
+func _check_pair_rows(screen: Control, earned_ids: Dictionary, context: String) -> void:
+	# Every shipped row of the real Progress screen shows EXACTLY the art of
+	# its state, undimmed and untinted, in the unchanged slot geometry.
+	var screen_rows: Array = screen.get("rows")
+	var ids: Array[StringName] = screen.call(&"get_row_ids")
+	check(screen.visible and ids.size() == SHIPPED_ORDER.size(), "%s: every shipped achievement has a row" % context)
+	var anchor := NAN
+	for index in range(ids.size()):
+		var row: Control = screen_rows[index]
+		var definition := shipped.get_achievement(ids[index])
+		var slot: AchievementIconSlot = screen.call(&"get_row_icon_slot", index)
+		var box: VBoxContainer = screen.call(&"get_row_text_box", index)
+		var label := "%s %s" % [context, ids[index]]
+		check(definition != null and slot != null and box != null, "row resolved: %s" % label)
+		if definition == null or slot == null or box == null:
+			continue
+		var earned := earned_ids.has(ids[index])
+		check(bool(row.get_meta(&"earned", false)) == earned and slot.earned == earned, "row state: %s" % label)
+		var expected := definition.achieved_icon if earned else definition.unachieved_icon
+		check(expected != null and slot.get_icon() == expected and slot.has_artwork() and slot.get_assigned_icon() == expected,
+			"exact %s art: %s" % ["ACHIEVED" if earned else "UNACHIEVED", label])
+		check(slot.exact and slot.art.modulate == Color.WHITE and slot.art.self_modulate == Color.WHITE
+			and slot.modulate == Color.WHITE and slot.self_modulate == Color.WHITE and row.modulate == Color.WHITE,
+			"drawn as authored, never dimmed or tinted: %s" % label)
+		var style := slot.get_theme_stylebox("panel") as StyleBoxFlat
+		check(style != null and style.border_color == (AchievementIconSlot.EARNED_BORDER if earned else AchievementIconSlot.FRAME_BORDER),
+			"frame border follows the state: %s" % label)
+		var text := String(screen.call(&"get_row_text", index))
+		if earned:
+			check(text.contains("Earned") and not text.contains("Progress:"), "earned state is TEXT too: %s" % label)
+		else:
+			check(text.contains("Progress: ") and not text.contains("Earned"), "locked progress is TEXT too: %s" % label)
+		var art_rect := slot.art.get_global_rect()
+		check(is_equal_approx(slot.side, AchievementIconSlot.ICON_SIZE) and absf(art_rect.size.x - 64.0) <= EPS
+			and absf(art_rect.size.y - 64.0) <= EPS and slot.art.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST
+			and slot.art.stretch_mode == TextureRect.STRETCH_KEEP_ASPECT_CENTERED, "64 px keep-aspect nearest art: %s" % label)
+		var offset := box.get_global_rect().position.x - row.get_global_rect().position.x
+		if is_nan(anchor):
+			anchor = offset
+		check(absf(offset - anchor) <= EPS, "one text anchor on every row: %s" % label)
+		check(row.focus_mode == Control.FOCUS_ALL and slot.focus_mode == Control.FOCUS_NONE
+			and slot.mouse_filter == Control.MOUSE_FILTER_IGNORE, "the row stays the one focus target: %s" % label)
 
 
 # --------------------------------------------------------------- concealed --
