@@ -9,9 +9,20 @@ extends RefCounted
 # ignored. Pure and preloaded (never a global class); names no autoload.
 #
 # NUMERIC CHANNELS (relative bonuses as plain floats; 0.10 = +10 %)
-#   max_hp         the run's maximum HP
-#   walk_speed     walking speed (never dashes)
-#   weapon_damage  weapon damage
+#   max_hp               the run's maximum HP
+#   walk_speed           walking speed (never dashes)
+#   weapon_damage        direct weapon damage against every target
+#   attack_rate          the basic attack rate: the weapon interval is
+#                        divided by the factor (Player.get_attack_interval,
+#                        under the weapon's interval floor)
+#   elite_weapon_damage  direct weapon damage against elites and bosses ONLY:
+#                        added into weapon_damage before its one clamp, for a
+#                        hit whose actual target is an elite or a boss
+#                        (PassiveTraitRuntime.elite_weapon_damage_factor)
+# POINT CHANNELS (POINT_CHANNELS; ADDITIVE fractions, 0.15 = +15 percentage
+#   points): armour is ADDED to the run's frozen armour fraction before its
+#   existing cap (SkillTreeBuild.run_armour(), RunState.MAX_ARMOUR 0.50). A
+#   point channel is never a factor: factor() is 1.0, apply() adds the sum.
 # COMPOSITION: within one channel the values of every trait are ADDED (two
 #   +10 % traits = +20 %, never 1.1 x 1.1), in loadout order. The channel
 #   factor is 1 + sum, clamped into [MIN_FACTOR, MAX_FACTOR], and multiplies
@@ -21,8 +32,9 @@ extends RefCounted
 #   finite one is clamped into [MIN_MODIFIER, MAX_MODIFIER]; unknown channel
 #   keys are dropped. PassiveTraits.validate() reports such data as a
 #   catalog problem; the set itself never throws on it.
-# NEUTRAL: an empty set has every factor exactly 1.0 and apply() returns the
-#   value unchanged (bit-exact), so a run without a trait is unaffected.
+# NEUTRAL: an empty set has every factor exactly 1.0, every point sum 0.0
+#   and apply() returns the value unchanged (bit-exact), so a run without a
+#   trait is unaffected.
 #   is_neutral() / factor() / apply() / snapshot() describe the UNCONDITIONAL
 #   part only; conditions are reported separately (conditions()).
 #
@@ -36,6 +48,14 @@ extends RefCounted
 #       adds value x clamp(moving_seconds / s, 0, 1): linear from 0 to the
 #       full value over s seconds of continuous movement (the caller owns and
 #       resets the clock: PassiveTraitRuntime)
+#   {"kind": missing_health, "channel", "value", "step": f}
+#       adds value x n, n = the number of COMPLETE steps of f x max_hp that
+#       are missing (missing_steps(): floor((max - hp) / max / f), f in
+#       (0, 1)), at most the last step below death (max_missing_steps():
+#       9 for f = 0.10). Evaluated from the caller's current numbers like
+#       low_health, so healing lowers it on the very next query. A missing
+#       share within STEP_EPSILON of a whole step counts as complete, so a
+#       fractional maximum never loses a step to float noise.
 #   live_sum() / live_factor() ADD every active condition to the channel's
 #   unconditional sum before the one clamp (+30 % and +40 % = x1.70, never
 #   x1.82), so the composition rule above holds for conditions too.
@@ -43,9 +63,10 @@ extends RefCounted
 # Fields are private and only readable; every getter returns a copy, so a
 # later profile change, equip, purchase or edit of the source arrays never
 # reaches a built set. Live consumers (docs/ARCHITECTURE.md "Passives",
-# Traits): SkillTreeBuild.run_max_hp() (max_hp, once at run start) and the
-# Player's PassiveTraitRuntime (walk_speed every walking step, weapon_damage
-# frozen into each direct attack's payload).
+# Traits): SkillTreeBuild.run_max_hp() / run_armour() (max_hp, armour; once
+# at run start) and the Player's PassiveTraitRuntime (walk_speed every
+# walking step, attack_rate at each attack's cooldown, weapon_damage and
+# elite_weapon_damage frozen into each direct attack's payload).
 # ---------------------------------------------------------------------------
 
 const Catalog := preload("res://scripts/progression/passives/passive_catalog.gd")
@@ -53,8 +74,14 @@ const Catalog := preload("res://scripts/progression/passives/passive_catalog.gd"
 const CHANNEL_MAX_HP := &"max_hp"
 const CHANNEL_WALK_SPEED := &"walk_speed"
 const CHANNEL_WEAPON_DAMAGE := &"weapon_damage"
+const CHANNEL_ARMOUR := &"armour"
+const CHANNEL_ATTACK_RATE := &"attack_rate"
+const CHANNEL_ELITE_WEAPON_DAMAGE := &"elite_weapon_damage"
 # Stable data values and storage order of the channel sums: append only.
-const CHANNELS: Array[StringName] = [CHANNEL_MAX_HP, CHANNEL_WALK_SPEED, CHANNEL_WEAPON_DAMAGE]
+const CHANNELS: Array[StringName] = [CHANNEL_MAX_HP, CHANNEL_WALK_SPEED, CHANNEL_WEAPON_DAMAGE, CHANNEL_ARMOUR,
+	CHANNEL_ATTACK_RATE, CHANNEL_ELITE_WEAPON_DAMAGE]
+# Additive percentage-point channels (see POINT CHANNELS).
+const POINT_CHANNELS: Array[StringName] = [CHANNEL_ARMOUR]
 const MIN_MODIFIER := -0.5
 const MAX_MODIFIER := 1.0
 const MIN_FACTOR := 0.25
@@ -62,11 +89,15 @@ const MAX_FACTOR := 3.0
 # Condition kinds (see CONDITIONS). Stable data values: append only.
 const CONDITION_LOW_HEALTH := &"low_health"
 const CONDITION_MOMENTUM := &"momentum"
-const CONDITIONS: Array[StringName] = [CONDITION_LOW_HEALTH, CONDITION_MOMENTUM]
+const CONDITION_MISSING_HEALTH := &"missing_health"
+const CONDITIONS: Array[StringName] = [CONDITION_LOW_HEALTH, CONDITION_MOMENTUM, CONDITION_MISSING_HEALTH]
 const MAX_RAMP_SECONDS := 30.0
 # A momentum clock within this of its ramp counts as complete, so float noise
 # of summed physics steps never leaves the bonus a hair below its value.
 const RAMP_EPSILON := 0.000000001
+# A missing-health share within this (in steps) of a whole step counts as
+# that complete step (see CONDITIONS, missing_health).
+const STEP_EPSILON := 0.000000001
 
 var _ids: Array[StringName] = []
 # Trait id -> sanitized {channel: float}.
@@ -124,15 +155,16 @@ static func sanitize_modifiers(value: Variant) -> Dictionary:
 
 static func sanitize_condition(value: Variant) -> Dictionary:
 	# See CONDITIONS: {"kind", "channel", "value"} plus "below_health"
-	# (low_health) or "ramp_seconds" (momentum); {} when anything is missing,
-	# unknown, non-finite, zero or out of range. String and StringName keys
-	# are both accepted; the value is clamped like a modifier.
+	# (low_health), "ramp_seconds" (momentum) or "step" (missing_health); {}
+	# when anything is missing, unknown, non-finite, zero or out of range, and
+	# for a point channel (POINT_CHANNELS are unconditional). String and
+	# StringName keys are both accepted; the value is clamped like a modifier.
 	if not value is Dictionary:
 		return {}
 	var source: Dictionary = value
 	var kind := _id_of(_field(source, "kind"))
 	var channel := _id_of(_field(source, "channel"))
-	if not CONDITIONS.has(kind) or not CHANNELS.has(channel):
+	if not CONDITIONS.has(kind) or not CHANNELS.has(channel) or POINT_CHANNELS.has(channel):
 		return {}
 	var amount: Variant = _field(source, "value")
 	if not _is_finite_number(amount) or float(amount) == 0.0:
@@ -143,6 +175,11 @@ static func sanitize_condition(value: Variant) -> Dictionary:
 		if not _is_finite_number(below) or float(below) <= 0.0 or float(below) >= 1.0:
 			return {}
 		result["below_health"] = float(below)
+	elif kind == CONDITION_MISSING_HEALTH:
+		var step: Variant = _field(source, "step")
+		if not _is_finite_number(step) or float(step) <= 0.0 or float(step) >= 1.0:
+			return {}
+		result["step"] = float(step)
 	else:
 		var ramp: Variant = _field(source, "ramp_seconds")
 		if not _is_finite_number(ramp) or float(ramp) <= 0.0 or float(ramp) > MAX_RAMP_SECONDS:
@@ -165,6 +202,25 @@ static func ramp_progress(moving_seconds: float, ramp_seconds: float) -> float:
 	return moving_seconds / ramp_seconds
 
 
+static func max_missing_steps(step: float) -> int:
+	# The most complete missing-health steps a LIVING character can have: a
+	# whole 100 % would be death (0.10 -> 9, 0.25 -> 3, 0.3 -> 3).
+	if not is_finite(step) or step <= 0.0 or step >= 1.0:
+		return 0
+	return maxi(0, ceili(1.0 / step - STEP_EPSILON) - 1)
+
+
+static func missing_steps(hp: float, max_hp: float, step: float) -> int:
+	# The COMPLETE steps of step x max_hp currently missing (see CONDITIONS,
+	# missing_health), 0..max_missing_steps(step); 0 for an invalid maximum
+	# or step, and at full (or above full) health.
+	var top := max_missing_steps(step)
+	if top <= 0 or not is_finite(hp) or not is_finite(max_hp) or max_hp <= 0.0 or hp >= max_hp:
+		return 0
+	var share := (max_hp - hp) / max_hp
+	return clampi(floori(share / step + STEP_EPSILON), 0, top)
+
+
 static func condition_bonus(condition: Dictionary, hp: float, max_hp: float, moving_seconds: float) -> float:
 	# The current contribution of ONE sanitized condition (0.0 = inactive).
 	var amount := float(condition.get("value", 0.0))
@@ -174,6 +230,9 @@ static func condition_bonus(condition: Dictionary, hp: float, max_hp: float, mov
 		CONDITION_MOMENTUM:
 			var progress := ramp_progress(moving_seconds, float(condition.get("ramp_seconds", 0.0)))
 			return amount if progress == 1.0 else amount * progress
+		CONDITION_MISSING_HEALTH:
+			var steps := missing_steps(hp, max_hp, float(condition.get("step", 0.0)))
+			return amount * float(steps) if steps > 0 else 0.0
 	return 0.0
 
 
@@ -224,31 +283,44 @@ func sum(channel: StringName) -> float:
 
 
 func factor(channel: StringName) -> float:
-	# 1 + sum, clamped; exactly 1.0 for an untouched or unknown channel.
+	# 1 + sum, clamped; exactly 1.0 for an untouched or unknown channel and
+	# for a point channel (never a factor; see POINT CHANNELS).
 	var total := sum(channel)
-	if total == 0.0:
+	if total == 0.0 or POINT_CHANNELS.has(channel):
 		return 1.0
 	return clampf(1.0 + total, MIN_FACTOR, MAX_FACTOR)
 
 
 func apply(channel: StringName, value: float) -> float:
-	# The normal stat multiplied ONCE by the channel factor (see COMPOSITION).
+	# The normal stat with the channel applied ONCE (see COMPOSITION): a
+	# relative channel multiplies by its factor, a point channel ADDS its sum
+	# (the caller applies its own cap, e.g. MAX_ARMOUR).
+	if POINT_CHANNELS.has(channel):
+		var points := sum(channel)
+		return value if points == 0.0 else value + points
 	var scale := factor(channel)
 	return value if scale == 1.0 else value * scale
 
 
 func is_neutral() -> bool:
-	for channel in CHANNELS:
-		if factor(channel) != 1.0:
+	# No unconditional value in any channel (a factor is 1.0 exactly when its
+	# sum is 0.0, a point channel adds nothing).
+	for index in range(CHANNELS.size()):
+		if _sums[index] != 0.0:
 			return false
 	return true
 
 
 func snapshot() -> Dictionary:
+	# "factors" per relative channel, "points" per point channel (sums).
 	var factors := {}
+	var points := {}
 	for channel in CHANNELS:
-		factors[channel] = factor(channel)
-	return {"traits": ids(), "factors": factors}
+		if POINT_CHANNELS.has(channel):
+			points[channel] = sum(channel)
+		else:
+			factors[channel] = factor(channel)
+	return {"traits": ids(), "factors": factors, "points": points}
 
 
 # -- conditions (see CONDITIONS) ---------------------------------------------

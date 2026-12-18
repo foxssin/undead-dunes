@@ -20,8 +20,10 @@ extends RefCounted
 #                       per sanitized modifier channel (PassiveTraitSet order);
 #                       base_text() of a catalog trait delegates here
 #   trait_text(mods, condition)  the same plus ONE line for the trait's
-#                       sanitized condition (exact value, threshold / ramp)
-#                       and, when any weapon-damage value is involved, the
+#                       sanitized condition (exact value, threshold / ramp /
+#                       missing-health step and its largest total) and,
+#                       when any weapon-damage value (incl. the elite-and-
+#                       boss channel) is involved, the
 #                       direct-hit scope note (never secondary, passive or
 #                       Ultimate damage)
 # Decimals use LocText.format_number (decimal comma in German / Polish).
@@ -31,15 +33,21 @@ const PassiveCatalog := preload("res://scripts/progression/passives/passive_cata
 const TraitSet := preload("res://scripts/progression/passives/passive_trait_set.gd")
 const TRAIT_NOTE := "Trait: active at full strength from the start of every run. It has no level-up card or run ranks and never takes one of the five build skill slots."
 # One English source message per PassiveTraitSet channel ({value} = "+10").
+# Armour is a point channel: "+15 percentage points" (never a relative +15 %).
 const TRAIT_CHANNEL_MESSAGES := {
 	TraitSet.CHANNEL_MAX_HP: "{value}% maximum health",
 	TraitSet.CHANNEL_WALK_SPEED: "{value}% walking speed",
 	TraitSet.CHANNEL_WEAPON_DAMAGE: "{value}% weapon damage",
+	TraitSet.CHANNEL_ARMOUR: "{value} percentage points armour (total armour still at most 50%)",
+	TraitSet.CHANNEL_ATTACK_RATE: "{value}% attack rate",
+	TraitSet.CHANNEL_ELITE_WEAPON_DAMAGE: "{value}% weapon damage against elites and bosses only",
 }
 # One English source message per condition kind ({value} = "+40").
 const LOW_HEALTH_MESSAGE := "{value}% weapon damage while your health is below {threshold}% of its maximum"
 const MOMENTUM_MESSAGE := "Up to {value}% walking speed, built up evenly over {seconds} s of continuous walking"
 const DIRECT_HIT_NOTE := "Weapon damage means the direct hits of your normal weapon only: never bleed, explosions, shards, passives or Ultimates."
+# missing_health on attack_rate ({value} = "+3", {step} = "10", {max} = "+27").
+const MISSING_HEALTH_MESSAGE := "{value}% attack rate of your normal weapon per full {step}% of missing health, up to {max}%"
 const WardenRules := preload("res://scripts/passives/warden_blades_rules.gd")
 const SentinelRules := preload("res://scripts/passives/sentinel_revolvers_rules.gd")
 const ScrapRules := preload("res://scripts/passives/scrap_guardians_rules.gd")
@@ -76,7 +84,8 @@ static func trait_text(modifiers: Variant, condition: Variant = {}) -> String:
 	var row := condition_row(clean_condition)
 	if not row.is_empty():
 		lines.append(row)
-	if TraitSet.sanitize_modifiers(modifiers).has(TraitSet.CHANNEL_WEAPON_DAMAGE) \
+	var clean_modifiers := TraitSet.sanitize_modifiers(modifiers)
+	if clean_modifiers.has(TraitSet.CHANNEL_WEAPON_DAMAGE) or clean_modifiers.has(TraitSet.CHANNEL_ELITE_WEAPON_DAMAGE) \
 			or StringName(clean_condition.get("channel", &"")) == TraitSet.CHANNEL_WEAPON_DAMAGE:
 		lines.append(LocText.translate(DIRECT_HIT_NOTE))
 	return "\n".join(lines)
@@ -92,13 +101,21 @@ static func condition_row(condition: Variant) -> String:
 	if StringName(clean["kind"]) == TraitSet.CONDITION_LOW_HEALTH:
 		return LocText.tr_format(LOW_HEALTH_MESSAGE, {"value": signed,
 			"threshold": LocText.format_number(float(clean["below_health"]) * 100.0, 0, 1)})
+	if StringName(clean["kind"]) == TraitSet.CONDITION_MISSING_HEALTH:
+		# The exact per-step value, step and largest total (the last complete
+		# step before death: 9 x 3 % = 27 %).
+		var step := float(clean["step"])
+		var top := value * float(TraitSet.max_missing_steps(step))
+		return LocText.tr_format(MISSING_HEALTH_MESSAGE, {"value": signed,
+			"step": LocText.format_number(step * 100.0, 0, 1),
+			"max": ("+" if top > 0.0 else "-") + LocText.format_number(absf(top) * 100.0, 0, 1)})
 	return LocText.tr_format(MOMENTUM_MESSAGE, {"value": signed,
 		"seconds": LocText.format_number(float(clean["ramp_seconds"]), 0, 2)})
 
 
 static func condition_source_messages() -> PackedStringArray:
 	# The English condition messages (localization/*.po hold EN / DE / PL).
-	return PackedStringArray([LOW_HEALTH_MESSAGE, MOMENTUM_MESSAGE, DIRECT_HIT_NOTE])
+	return PackedStringArray([LOW_HEALTH_MESSAGE, MOMENTUM_MESSAGE, DIRECT_HIT_NOTE, MISSING_HEALTH_MESSAGE])
 
 
 static func trait_rows(modifiers: Variant) -> PackedStringArray:

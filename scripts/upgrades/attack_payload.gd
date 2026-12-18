@@ -186,6 +186,16 @@ var weapon_key: StringName = &""
 # (from the pre-trait amount), Heavy Impact, reference_damage and every
 # Ultimate share never include it, so nothing counts it twice.
 var trait_damage_mult: float = 1.0
+# CARDLESS TRAITS (Predator): the factor for a direct hit whose ACTUAL target
+# at contact is an elite or a boss (is_elite_or_boss), frozen at the trigger
+# by Player: the same weapon_damage sum PLUS the elite bonus, clamped once
+# (PassiveTraitRuntime.elite_weapon_damage_factor), so it REPLACES
+# trait_damage_mult for that hit and never multiplies on top of it. 0.0 (the
+# default, every payload without Predator) = none: every target uses
+# trait_damage_mult. Copied with the snapshot like trait_damage_mult; read
+# only by direct_hit_damage(), so bleed, Heavy Impact, the reference volley,
+# Titan ULTIMATE shares and passives never see it.
+var trait_elite_damage_mult: float = 0.0
 
 
 static func from_stats(stats: WeaponStats) -> AttackPayload:
@@ -231,7 +241,7 @@ const _COPIED := ["damage", "damage_scale", "crit_multiplier", "execute_threshol
 	"ricochet_range", "ricochet_damage_keep", "reach", "arc_degrees", "is_whirlwind", "bleed_stacks",
 	"bleed_fraction", "bleed_duration", "bleed_spread_targets", "bleed_spread_radius", "impact",
 	"near_radius", "near_damage", "far_damage", "attack_id", "reference_damage", "powder_mark_fraction",
-	"powder_mark_radius", "incendiary", "shot_style", "weapon_key", "trait_damage_mult"]
+	"powder_mark_radius", "incendiary", "shot_style", "weapon_key", "trait_damage_mult", "trait_elite_damage_mult"]
 
 
 func _copy() -> AttackPayload:
@@ -329,9 +339,33 @@ func hit_damage(target: Object, critical: bool, chain_scale: float = 1.0, origin
 	return result
 
 
-func direct_hit_damage(amount: float) -> float:
-	# The DIRECT weapon hit of `amount` (a hit_damage() result) with the
-	# trait factor applied once; bit-exact `amount` when neutral or invalid.
-	if trait_damage_mult == 1.0 or not is_finite(trait_damage_mult) or trait_damage_mult <= 0.0:
+func direct_hit_damage(amount: float, target: Object = null) -> float:
+	# The DIRECT weapon hit of `amount` (a hit_damage() result) on `target`
+	# with ONE trait factor applied once: trait_elite_damage_mult when it is
+	# set and the actual target is an elite or a boss (Predator), else
+	# trait_damage_mult. Bit-exact `amount` when neutral or invalid; a call
+	# without a target (default) never takes the elite factor.
+	var scale := trait_damage_mult
+	if trait_elite_damage_mult > 0.0 and is_finite(trait_elite_damage_mult) and is_elite_or_boss(target):
+		scale = trait_elite_damage_mult
+	if scale == 1.0 or not is_finite(scale) or scale <= 0.0:
 		return amount
-	return amount * trait_damage_mult
+	return amount * scale
+
+
+static func is_elite_or_boss(target: Object) -> bool:
+	# Predator's target rule, read AT CONTACT (duck-typed, never throws): a
+	# director / event elite (enemy.is_elite), a boss (group "bosses", every
+	# shipped boss) or an enemy whose EnemyDefinition is marked is_boss. A
+	# rescue carrier, an ordinary enemy, a prop or a freed node is not.
+	if target == null or not is_instance_valid(target) or not (target is Node):
+		return false
+	var node := target as Node
+	if node.is_in_group(&"bosses"):
+		return true
+	if "is_elite" in node and bool(node.get("is_elite")):
+		return true
+	var definition: Variant = node.get("definition") if "definition" in node else null
+	if definition is Resource and "is_boss" in (definition as Resource):
+		return bool((definition as Resource).get("is_boss"))
+	return false

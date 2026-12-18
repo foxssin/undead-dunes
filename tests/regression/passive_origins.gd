@@ -230,24 +230,31 @@ func _test_catalog() -> void:
 	check(Contract.has_prefix(PassiveCatalog.ids(), Contract.PASSIVES_BEFORE_CARRION)
 		and PassiveCatalog.ids()[5] == Contract.CARRION, "the five earlier passives keep their order; Carrion Swarm sixth")
 	# CHANGED CONTRACT (risk traits): three cardless traits appended after the
-	# six automatic passives (exact prefix), nine catalog entries in total.
+	# six automatic passives (exact prefix).
+	# CHANGED CONTRACT (combat traits): three more appended after them (the
+	# nine earlier entries are an exact prefix), twelve catalog entries.
 	check(PassiveCatalog.ids() == Contract.CATALOG_PASSIVES and PassiveCatalog.ids().size() == Contract.CATALOG_COUNT
-		and Contract.CATALOG_COUNT == 9 and Contract.has_prefix(PassiveCatalog.ids(), Contract.PASSIVES_BEFORE_TRAITS),
-		"exactly the nine shipped catalog entries, stable order (the six automatic passives, then three traits appended)")
+		and Contract.CATALOG_COUNT == 12 and Contract.has_prefix(PassiveCatalog.ids(), Contract.PASSIVES_BEFORE_TRAITS)
+		and Contract.has_prefix(PassiveCatalog.ids(), Contract.PASSIVES_BEFORE_COMBAT_TRAITS)
+		and PassiveCatalog.ids().slice(9) == [&"berserker", &"iron_skin", &"predator"],
+		"exactly the twelve shipped catalog entries, stable order (six automatic passives, three risk traits, three combat traits)")
 	# The six AUTOMATIC passives (each with its own card) are an independent
 	# expectation: a cardless trait grows the catalog, never this list.
 	check(PassiveCatalog.automatic_ids() == Contract.AUTOMATIC_PASSIVES and Contract.AUTOMATIC_COUNT == 6
-		and PassiveCatalog.trait_ids() == Contract.TRAIT_PASSIVES and Contract.TRAIT_COUNT == 3
-		and PassiveCatalog.trait_ids() == [&"glass_cannon", &"last_stand", &"momentum"],
-		"six automatic passives; three shipped traits (Glass Cannon, Last Stand, Momentum)")
+		and PassiveCatalog.automatic_ids() == [WARDEN, SENTINEL, SCRAP, TOTEM, &"phantom_executioner", &"carrion_swarm"]
+		and PassiveCatalog.trait_ids() == Contract.TRAIT_PASSIVES and Contract.TRAIT_COUNT == 6
+		and PassiveCatalog.trait_ids() == [&"glass_cannon", &"last_stand", &"momentum", &"berserker", &"iron_skin", &"predator"],
+		"six automatic passives; six shipped traits (Glass Cannon, Last Stand, Momentum, Berserker, Iron Skin, Predator)")
 	# Origins are independent of the kind: one achievement grant is automatic
-	# (Carrion Swarm, with its card), the three traits are cardless grants.
-	check(Contract.ACHIEVEMENT_ORIGIN_PASSIVES == [Contract.CARRION, Contract.GLASS, Contract.LAST_STAND, Contract.MOMENTUM]
+	# (Carrion Swarm, with its card), the six traits are cardless grants.
+	check(Contract.ACHIEVEMENT_ORIGIN_PASSIVES == [Contract.CARRION, Contract.GLASS, Contract.LAST_STAND, Contract.MOMENTUM,
+			Contract.BERSERKER, Contract.IRON_SKIN, Contract.PREDATOR]
 		and Contract.ACHIEVEMENT_AUTOMATIC_PASSIVES == [Contract.CARRION] and PassiveCatalog.is_automatic(Contract.CARRION)
 		and PassiveCatalog.is_trait(Contract.GLASS) and PassiveCatalog.is_trait(Contract.LAST_STAND)
-		and PassiveCatalog.is_trait(Contract.MOMENTUM)
+		and PassiveCatalog.is_trait(Contract.MOMENTUM) and PassiveCatalog.is_trait(Contract.BERSERKER)
+		and PassiveCatalog.is_trait(Contract.IRON_SKIN) and PassiveCatalog.is_trait(Contract.PREDATOR)
 		and PassiveCatalog.kind(&"thorn_aura") == &"" and PassiveCatalog.kind(&"") == &"",
-		"Carrion Swarm is the automatic achievement grant, the three traits are cardless grants; unknown ids have no kind")
+		"Carrion Swarm is the automatic achievement grant, the six traits are cardless grants; unknown ids have no kind")
 	check(PassiveCatalog.ORIGIN_KINDS == [&"character_node", &"shared_node", &"achievement"], "three origin kinds")
 	var expected := {WARDEN: [REAPER, WARDEN_NODE], SENTINEL: [GUN, SENTINEL_NODE], SCRAP: [SCATTER, SCRAP_NODE]}
 	var non_character := 0
@@ -283,8 +290,10 @@ func _test_catalog() -> void:
 	# origin; the shared count stays exactly one (checked per kind below).
 	# CHANGED CONTRACT (risk traits): the three traits add three achievement
 	# origins (1 shared + 4 achievement = 5).
+	# CHANGED CONTRACT (combat traits): three more achievement origins
+	# (1 shared + 7 achievement = 8).
 	check(non_character == Contract.SHARED_ORIGIN_PASSIVES.size() + Contract.ACHIEVEMENT_ORIGIN_PASSIVES.size()
-		and non_character == 5, "exactly five shipped passives use a non-character origin")
+		and non_character == 8, "exactly eight shipped passives use a non-character origin")
 	var shared_kind: Array[StringName] = []
 	for passive_id in PassiveCatalog.ids():
 		if PassiveCatalog.origin_kind(passive_id) == PassiveCatalog.ORIGIN_SHARED_NODE:
@@ -321,9 +330,11 @@ func _test_catalog() -> void:
 			achievement_kind.append(passive_id)
 	# CHANGED CONTRACT (risk traits): Carrion Swarm stays the FIRST (and only
 	# automatic) achievement passive; the three traits follow in catalog order.
-	check(achievement_kind == Contract.ACHIEVEMENT_ORIGIN_PASSIVES and achievement_kind.size() == 4
-		and achievement_kind[0] == Contract.CARRION,
-		"exactly four shipped passives use an achievement origin (Carrion Swarm first, then the three traits)")
+	# CHANGED CONTRACT (combat traits): the three combat traits follow them.
+	check(achievement_kind == Contract.ACHIEVEMENT_ORIGIN_PASSIVES and achievement_kind.size() == 7
+		and achievement_kind[0] == Contract.CARRION and achievement_kind.slice(1, 4) == Contract.RISK_TRAITS
+		and achievement_kind.slice(4) == Contract.COMBAT_TRAITS,
+		"exactly seven shipped passives use an achievement origin (Carrion Swarm first, then the six traits)")
 	for trait_id: StringName in Contract.TRAIT_PASSIVES:
 		var trait_achievement := StringName(Contract.TRAIT_ACHIEVEMENTS[trait_id])
 		var trait_origin := PassiveCatalog.origin(trait_id)
@@ -547,13 +558,17 @@ func _test_service() -> void:
 	# achievement origin, owned through the loaded old save's Grounded.
 	# CHANGED CONTRACT (risk traits): nine known passives; the three appended
 	# traits are known but not owned (this save earned only Grounded).
-	check(known.size() == Contract.CATALOG_COUNT and Contract.CATALOG_COUNT == 9, "nine known passives")
-	var traits_known := known.size() == 9
-	for offset in range(3):
+	# CHANGED CONTRACT (combat traits): twelve known passives; the six traits
+	# (risk, then combat) follow Carrion Swarm, none owned by this save.
+	check(known.size() == Contract.CATALOG_COUNT and Contract.CATALOG_COUNT == 12, "twelve known passives")
+	var traits_known := known.size() == 12 and Contract.TRAIT_PASSIVES.size() == 6
+	for offset in range(6):
 		var trait_known: Dictionary = known[6 + offset] if known.size() > 6 + offset else {}
-		traits_known = traits_known and StringName(trait_known.get("id", &"")) == Contract.TRAIT_PASSIVES[offset] \
-			and StringName(trait_known.get("origin_kind", &"")) == &"achievement" and not bool(trait_known.get("owned", true))
-	check(traits_known, "the three traits follow Carrion Swarm, achievement origins, not owned without their achievements")
+		var trait_id: StringName = Contract.TRAIT_PASSIVES[offset]
+		traits_known = traits_known and StringName(trait_known.get("id", &"")) == trait_id \
+			and StringName(trait_known.get("origin_kind", &"")) == &"achievement" and not bool(trait_known.get("owned", true)) \
+			and StringName(trait_known.get("origin_achievement", &"")) == StringName(Contract.TRAIT_ACHIEVEMENTS[trait_id])
+	check(traits_known, "the six traits follow Carrion Swarm, exact achievement origins, not owned without their achievements")
 	var carrion_known: Dictionary = known[5] if known.size() > 5 else {}
 	check(StringName(carrion_known.get("id", &"")) == Contract.CARRION
 		and StringName(carrion_known.get("origin_kind", &"")) == &"achievement"

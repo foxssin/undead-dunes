@@ -336,7 +336,12 @@ var character_walk_speed_applied := false
 # Momentum) is part of the walking base in walk_multiplier_for (exactly once);
 # its weapon-damage factor (Glass Cannon + an active Last Stand, ADDED) is
 # frozen into each trigger's payload (AttackPayload.trait_damage_mult) and
-# read only by DIRECT weapon hits. Health comes from the run's RunState
+# read only by DIRECT weapon hits; Predator's elite-and-boss factor is frozen
+# next to it (trait_elite_damage_mult) and chosen at contact by the actual
+# target. Berserker's attack-rate factor divides the interval each attack
+# starts (get_attack_interval). Iron Skin's armour reaches the RunState via
+# SkillTreeBuild.run_armour(); its walking malus is part of the walking
+# factor and of get_base_walk_speed(). Health comes from the run's RunState
 # (bind_trait_health, read at the moment of use; never cached, never the
 # profile). The momentum clock advances only in PLAYING walking steps.
 const PassiveTraitRuntime := preload("res://scripts/progression/passives/passive_trait_runtime.gd")
@@ -1068,6 +1073,11 @@ func _perform_attack(direction: Vector3) -> void:
 	# direct PROJECTILE / MELEE hits read it (never bleed, Heavy Impact, the
 	# reference volley of skills and Ultimates, or a Titan ULTIMATE share).
 	payload.trait_damage_mult = get_trait_weapon_damage_factor()
+	# Predator: the elite-and-boss factor (the same sum plus its bonus, one
+	# clamp) frozen next to it; the hit picks it only when its ACTUAL target
+	# is an elite or a boss. Left at 0.0 (= unused) without an elite bonus.
+	if trait_runtime != null and trait_runtime.has_elite_bonus():
+		payload.trait_elite_damage_mult = get_trait_elite_weapon_damage_factor()
 	var sound := weapon.attack_sound
 	# The ONE base report's pitch (see CHARACTER SKILL AUDIO).
 	var sound_pitch := 1.0
@@ -1915,6 +1925,24 @@ func get_trait_weapon_damage_factor() -> float:
 	return trait_runtime.weapon_damage_factor(health[0], health[1])
 
 
+func get_trait_elite_weapon_damage_factor() -> float:
+	# The live direct weapon-damage factor against an elite or a boss (Predator
+	# added into the same channel); equals the plain factor without Predator.
+	if trait_runtime == null or trait_runtime.is_empty():
+		return 1.0
+	var health := _trait_health_values()
+	return trait_runtime.elite_weapon_damage_factor(health[0], health[1])
+
+
+func get_trait_attack_rate_factor() -> float:
+	# The live basic attack-rate factor of the equipped traits (Berserker; 1.0
+	# without). Read from the bound RunState's CURRENT hp / max_hp each time.
+	if trait_runtime == null or trait_runtime.is_empty():
+		return 1.0
+	var health := _trait_health_values()
+	return trait_runtime.attack_rate_factor(health[0], health[1])
+
+
 func reset_trait_motion() -> void:
 	# Area travel: the momentum clock starts again in the new area.
 	if trait_runtime != null:
@@ -1924,7 +1952,8 @@ func reset_trait_motion() -> void:
 func trait_hud_lines() -> Array:
 	# One LocText line per equipped trait for the HUD identity block (empty
 	# without traits): the name; Last Stand "(active)" / "(inactive)";
-	# Momentum with its current walking bonus.
+	# Momentum with its current walking bonus; Berserker with its current
+	# attack-rate bonus; Predator with its elite-and-boss bonus.
 	var lines: Array = []
 	if trait_runtime == null:
 		return lines
@@ -1937,6 +1966,13 @@ func trait_hud_lines() -> Array:
 			&"momentum":
 				lines.append(LocText.msg("{name}: +{percent}% walking speed", {"name": shown,
 					"percent": LocText.format_number(float(entry["bonus"]) * 100.0, 0, 0)}))
+			&"missing_health":
+				lines.append(LocText.msg("{name}: +{percent}% attack rate", {"name": shown,
+					"percent": LocText.format_number(float(entry["bonus"]) * 100.0, 0, 0)}))
+			&"elite":
+				# PassiveTraitRuntime.HUD_ELITE
+				lines.append(LocText.msg("{name}: +{percent}% vs elites and bosses", {"name": shown,
+					"percent": LocText.format_number(float(entry["bonus"]) * 100.0, 0, 0)}))
 			_:
 				lines.append(shown)
 	return lines
@@ -1945,8 +1981,15 @@ func trait_hud_lines() -> Array:
 func get_base_walk_speed() -> float:
 	# The permanent walking speed (character base x skill tree), before any
 	# mutation, blessing or temporary perk: the "before" of oasis, mutation and
-	# identity previews. Trait walking bonuses are live (Momentum) and stay out.
-	return movement_speed * meta_walk_multiplier
+	# identity previews. A trait's UNCONDITIONAL walking factor (Iron Skin -8 %)
+	# is part of it (the same value a run walks with); live trait walking
+	# bonuses (Momentum) stay out. Bit-exact without such a trait.
+	var base := movement_speed * meta_walk_multiplier
+	if trait_runtime != null:
+		var static_walk := trait_runtime.static_walk_factor()
+		if static_walk != 1.0:
+			base *= static_walk
+	return base
 
 
 func get_walk_speed() -> float:
@@ -2158,10 +2201,18 @@ func get_attack_interval_floor() -> float:
 func get_attack_interval(stats: WeaponStats = null) -> float:
 	# The cooldown one attack starts. BlessingState.blessed_interval() is
 	# the shared formula (also used by the reward card preview).
+	# CARDLESS TRAITS (Berserker): the live attack-rate factor (from the bound
+	# RunState's CURRENT health, recomputed for every attack, so healing
+	# reverses it at once) multiplies the blessing's rate ONCE, so the final
+	# interval is interval / (blessing x (1 + bonus)), never below the
+	# weapon's existing floor. Bit-exact without such a trait.
 	if stats == null:
 		stats = upgrades.get_stats()
-	return BlessingState.blessed_interval(stats.interval, blessing_attack_rate_multiplier,
-		get_attack_interval_floor())
+	var rate := blessing_attack_rate_multiplier
+	var trait_rate := get_trait_attack_rate_factor()
+	if trait_rate != 1.0:
+		rate *= trait_rate
+	return BlessingState.blessed_interval(stats.interval, rate, get_attack_interval_floor())
 
 
 func get_upgrade_rank(id: StringName) -> int:

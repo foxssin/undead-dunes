@@ -648,8 +648,9 @@ func perform_melee(origin: Vector3, direction: Vector3, payload: AttackPayload, 
 		# The SAME legacy MELEE transaction; an enemy that offers the weapon death
 		# visual-hint adapter also receives the swing's frozen visual hint.
 		# CARDLESS TRAITS: the payload's trait factor scales THIS direct MELEE
-		# hit only (the Titan ULTIMATE shares and the bleed below use `amount`).
-		var direct_amount := payload.direct_hit_damage(amount * harvest_factor)
+		# hit only (the Titan ULTIMATE shares and the bleed below use `amount`);
+		# Predator's elite-and-boss factor is chosen by THIS enemy.
+		var direct_amount := payload.direct_hit_damage(amount * harvest_factor, enemy)
 		var killed: bool = false
 		if enemy.has_method(&"take_attributed_visual_hit"):
 			killed = enemy.take_attributed_visual_hit(direct_amount, DamageSource.MELEE, swing_hint)

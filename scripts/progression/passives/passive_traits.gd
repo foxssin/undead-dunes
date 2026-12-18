@@ -16,11 +16,13 @@ extends RefCounted
 #     passives that HAVE a card);
 #   - it works at full strength from the start of a run;
 #   - its numeric bonuses compose per channel (PassiveTraitSet), its one
-#     optional condition (low health, momentum) adds into the same channel.
-# Live consumers: SkillTreeBuild.run_max_hp() and the Player's
-# PassiveTraitRuntime (walking speed, direct weapon damage). Later hooks
-# (kill, XP, infection, Ultimate) would extend the entry data and
-# PassiveTraitSet; none exists.
+#     optional condition (low health, momentum, missing health) adds into
+#     the same channel.
+# Live consumers: SkillTreeBuild.run_max_hp() / run_armour() and the
+# Player's PassiveTraitRuntime (walking speed, basic attack rate, direct
+# weapon damage incl. the elite-and-boss part). Later hooks (kill, XP,
+# infection, Ultimate) would extend the entry data and PassiveTraitSet;
+# none exists.
 #
 #   freeze_loadout(table, requested, capacity)  the run's frozen loadout:
 #       known well-formed ids only, each once, slot order, at most
@@ -102,7 +104,7 @@ static func validate(table: Array) -> PackedStringArray:
 		if entry_kind == Catalog.KIND_TRAIT:
 			problems.append_array(_modifier_problems(label, data.get("modifiers", {})))
 			if data.has("condition") and TraitSet.sanitize_condition(data["condition"]).is_empty():
-				problems.append("%s: malformed condition (kind, channel, a non-zero value and its below_health in (0, 1) or ramp_seconds in (0, %s])." % [
+				problems.append("%s: malformed condition (kind, a non-point channel, a non-zero value and its below_health in (0, 1), ramp_seconds in (0, %s] or step in (0, 1))." % [
 					label, str(TraitSet.MAX_RAMP_SECONDS)])
 		if not Catalog.CATEGORIES.has(_id_of(data.get("category", Catalog.NONE))):
 			problems.append("%s: unknown category." % label)

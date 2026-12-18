@@ -58,8 +58,17 @@ extends RefCounted
 #   momentum             achievement first_run_completed             none (trait)
 #                        ("First Steps"): up to +15 % walking speed,
 #                        linear over 3 s of continuous real walking
-#   The three traits are permanent and retroactive like every achievement
-#   origin (an achievement earned before they existed owns them at once).
+#   berserker            achievement enemies_defeated_1000           none (trait)
+#                        ("Sand Sweeper"): +3 % basic attack rate per
+#                        complete 10 % of missing health (up to +27 %)
+#   iron_skin            achievement cistern_trial_cleared           none (trait)
+#                        ("Into the Depths"): +15 percentage points
+#                        armour (the 50 % cap holds), -8 % walking speed
+#   predator             achievement abomination_slain               none (trait)
+#                        ("Abomination Slayer"): +25 % direct weapon
+#                        damage against elites and bosses only
+#   Every trait is permanent and retroactive like every achievement origin
+#   (an achievement earned before it existed owns it at once).
 #
 # Catalog order is the stable display order (loadout panel, passive
 # selection dialog); entries are only ever APPENDED.
@@ -77,9 +86,10 @@ extends RefCounted
 #                   card, no run ranks and no offers, never takes one of the
 #                   five build skill slots and works at full strength from the
 #                   start of a run. Its optional "modifiers" dictionary holds
-#                   unconditional relative bonuses per channel, its optional
+#                   unconditional bonuses per channel, its optional
 #                   "condition" dictionary ONE conditional bonus
-#                   (PassiveTraitSet CONDITIONS: low_health, momentum).
+#                   (PassiveTraitSet CONDITIONS: low_health, momentum,
+#                   missing_health).
 #   An "upgrade_id" key with an empty or non-id value is MALFORMED (kind &"");
 #   PassiveTraits.validate() reports it. Both kinds share the same origins,
 #   ownership, slots, loadout rules and display order.
@@ -102,6 +112,9 @@ const CARRION_SWARM := &"carrion_swarm"
 const GLASS_CANNON := &"glass_cannon"
 const LAST_STAND := &"last_stand"
 const MOMENTUM := &"momentum"
+const BERSERKER := &"berserker"
+const IRON_SKIN := &"iron_skin"
+const PREDATOR := &"predator"
 const NONE := &""
 
 # Origin kinds (see ORIGIN DESCRIPTORS). Stable data values: never rename.
@@ -182,6 +195,25 @@ const PASSIVES := [
 		"description": "Keep walking to build up speed. Stopping or walking into a wall resets it; dashes, knockback and teleports never build it. Works for every character once equipped.",
 		"icon": &"momentum", "category": CATEGORY_UTILITY,
 		"condition": {"kind": &"momentum", "channel": &"walk_speed", "value": 0.15, "ramp_seconds": 3.0}},
+	# Appended: three combat traits, each granted by an existing achievement.
+	{"id": BERSERKER,
+		"origin": {"kind": ORIGIN_ACHIEVEMENT, "achievement": &"enemies_defeated_1000"},
+		"name": "Berserker",
+		"description": "The more health you are missing, the faster your normal weapon attacks. Healing slows it down again at once. Works for every character once equipped.",
+		"icon": &"berserker", "category": CATEGORY_OFFENSIVE,
+		"condition": {"kind": &"missing_health", "channel": &"attack_rate", "value": 0.03, "step": 0.10}},
+	{"id": IRON_SKIN,
+		"origin": {"kind": ORIGIN_ACHIEVEMENT, "achievement": &"cistern_trial_cleared"},
+		"name": "Iron Skin",
+		"description": "Hardened skin turns enemy hits aside for the whole run, but its weight slows your walking a little. The usual armour limit still applies. Works for every character once equipped.",
+		"icon": &"iron_skin", "category": CATEGORY_DEFENSIVE,
+		"modifiers": {&"armour": 0.15, &"walk_speed": -0.08}},
+	{"id": PREDATOR,
+		"origin": {"kind": ORIGIN_ACHIEVEMENT, "achievement": &"abomination_slain"},
+		"name": "Predator",
+		"description": "The direct hits of your normal weapon strike harder against elites and bosses. Ordinary enemies take normal damage. Works for every character once equipped.",
+		"icon": &"predator", "category": CATEGORY_OFFENSIVE,
+		"modifiers": {&"elite_weapon_damage": 0.25}},
 ]
 
 

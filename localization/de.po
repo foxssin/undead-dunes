@@ -4756,3 +4756,39 @@ msgstr "Waffenschaden meint nur die direkten Treffer deiner normalen Waffe: nie 
 
 msgid "{name}: +{percent}% walking speed"
 msgstr "{name}: +{percent} % Laufgeschwindigkeit"
+
+msgid "Berserker"
+msgstr "Berserker"
+
+msgid "The more health you are missing, the faster your normal weapon attacks. Healing slows it down again at once. Works for every character once equipped."
+msgstr "Je mehr Gesundheit dir fehlt, desto schneller greift deine normale Waffe an. Heilung bremst sie sofort wieder. Wirkt für jede Figur, sobald ausgerüstet."
+
+msgid "Iron Skin"
+msgstr "Eisenhaut"
+
+msgid "Hardened skin turns enemy hits aside for the whole run, but its weight slows your walking a little. The usual armour limit still applies. Works for every character once equipped."
+msgstr "Gehärtete Haut lenkt gegnerische Treffer den ganzen Lauf über ab, doch ihr Gewicht bremst dein Laufen ein wenig. Die übliche Rüstungsgrenze gilt weiterhin. Wirkt für jede Figur, sobald ausgerüstet."
+
+msgid "Predator"
+msgstr "Raubtier"
+
+msgid "The direct hits of your normal weapon strike harder against elites and bosses. Ordinary enemies take normal damage. Works for every character once equipped."
+msgstr "Die direkten Treffer deiner normalen Waffe schlagen gegen Elitegegner und Bosse härter zu. Gewöhnliche Gegner nehmen normalen Schaden. Wirkt für jede Figur, sobald ausgerüstet."
+
+msgid "{value} percentage points armour (total armour still at most 50%)"
+msgstr "{value} Prozentpunkte Rüstung (Rüstung insgesamt weiterhin höchstens 50 %)"
+
+msgid "{value}% attack rate"
+msgstr "{value} % Angriffstempo"
+
+msgid "{value}% weapon damage against elites and bosses only"
+msgstr "{value} % Waffenschaden nur gegen Elitegegner und Bosse"
+
+msgid "{value}% attack rate of your normal weapon per full {step}% of missing health, up to {max}%"
+msgstr "{value} % Angriffstempo deiner normalen Waffe je volle {step} % fehlender Gesundheit, bis zu {max} %"
+
+msgid "{name}: +{percent}% attack rate"
+msgstr "{name}: +{percent} % Angriffstempo"
+
+msgid "{name}: +{percent}% vs elites and bosses"
+msgstr "{name}: +{percent} % gegen Elitegegner und Bosse"

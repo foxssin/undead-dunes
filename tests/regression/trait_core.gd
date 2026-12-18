@@ -12,8 +12,9 @@ extends SceneTree
 #   kinds         data-driven kind (no upgrade_id = trait), ids / kind
 #                 filters, category filters incl. a first non-empty Utility,
 #                 copies, malformed entries; the live catalog: six automatic
-#                 entries each with exactly one card, the three shipped
-#                 cardless traits (gameplay: trait_risk.gd), no fixture id;
+#                 entries each with exactly one card, the six shipped
+#                 cardless traits (gameplay: trait_risk.gd and
+#                 trait_combat.gd), no fixture id;
 #                 validate() on live, fixture and bad tables
 #   ownership     fixture traits reuse the real origin descriptors; the
 #                 achievement grant owns one on a real ProfileData
@@ -75,6 +76,9 @@ const HOOK := &"fixture_trait_hook"
 const HP := &"max_hp"
 const WALK := &"walk_speed"
 const DAMAGE := &"weapon_damage"
+const ARMOUR := &"armour"
+const RATE := &"attack_rate"
+const ELITE := &"elite_weapon_damage"
 
 # INDEPENDENT EXPECTATIONS of the fixture table (see _fixture_table()).
 const FIXTURE_IDS: Array[StringName] = [WARDEN, VIGOR, CARRION, STRIDE, EDGE, HOOK]
@@ -253,9 +257,12 @@ func _test_kinds() -> void:
 	# The live catalog: independent contract lists.
 	# CHANGED CONTRACT (risk traits): the first three shipped traits; the six
 	# automatic passives are unchanged and every trait is still cardless.
+	# CHANGED CONTRACT (combat traits): three more shipped traits appended;
+	# the first three keep their order (exact prefix).
 	check(PassiveCatalog.automatic_ids() == Contract.AUTOMATIC_PASSIVES and PassiveCatalog.trait_ids() == Contract.TRAIT_PASSIVES
-		and PassiveCatalog.trait_ids() == [&"glass_cannon", &"last_stand", &"momentum"],
-		"live: the six automatic passives, then three shipped traits")
+		and PassiveCatalog.trait_ids() == [&"glass_cannon", &"last_stand", &"momentum", &"berserker", &"iron_skin", &"predator"]
+		and Contract.has_prefix(PassiveCatalog.trait_ids(), [&"glass_cannon", &"last_stand", &"momentum"]),
+		"live: the six automatic passives, then six shipped traits (the risk group first)")
 	check(PassiveCatalog.ids() == Contract.CATALOG_PASSIVES and PassiveCatalog.in_category(&"utility") == Contract.UTILITY
 		and PassiveCatalog.in_category(&"utility") == [&"momentum"],
 		"live: catalog order; Utility holds exactly Momentum")
@@ -447,8 +454,13 @@ func _test_composition() -> void:
 		for channel: StringName in TraitSet.CHANNELS:
 			neutral_ok = neutral_ok and empty.apply(channel, value) == value and empty.factor(channel) == 1.0
 	check(neutral_ok, "no trait: every factor exactly 1.0 and apply() returns the value bit-exact")
-	check(TraitSet.CHANNELS == [HP, WALK, DAMAGE], "three numeric channels in a stable order")
-	check(empty.snapshot() == {"traits": [], "factors": {HP: 1.0, WALK: 1.0, DAMAGE: 1.0}}, "neutral snapshot")
+	# CHANGED CONTRACT (combat traits): three channels appended after the
+	# first three (exact prefix); armour is an additive POINT channel, so the
+	# neutral snapshot lists it under "points" with 0.0, never as a factor.
+	check(TraitSet.CHANNELS == [HP, WALK, DAMAGE, ARMOUR, RATE, ELITE] and Contract.has_prefix(TraitSet.CHANNELS, [HP, WALK, DAMAGE])
+		and TraitSet.POINT_CHANNELS == [ARMOUR], "six numeric channels in a stable order (the first three unchanged); armour is points")
+	check(empty.snapshot() == {"traits": [], "factors": {HP: 1.0, WALK: 1.0, DAMAGE: 1.0, RATE: 1.0, ELITE: 1.0},
+		"points": {ARMOUR: 0.0}}, "neutral snapshot")
 	check(PassiveTraits.run_set([WARDEN, &"sentinel_revolvers"]).is_neutral() and PassiveTraits.run_set([VIGOR]).is_empty(),
 		"the live run set of automatic passives (or fixture ids) is neutral")
 
@@ -529,8 +541,11 @@ func _test_presentation() -> void:
 	check(String(Effect.call("trait_text", {HP: 0.10, WALK: 0.05})) == NOTE_EN + "\n+10% maximum health\n+5% walking speed",
 		"EN: the full-strength note, then the rows")
 	check(String(Effect.call("trait_text", {})) == NOTE_EN, "a trait without numbers shows only the note")
+	# CHANGED CONTRACT (combat traits): one message per appended channel,
+	# after the first four (exact prefix).
 	check(Effect.call("source_messages") == PackedStringArray([NOTE_EN, "{value}% maximum health", "{value}% walking speed",
-		"{value}% weapon damage"]), "the trait source messages")
+		"{value}% weapon damage", "{value} percentage points armour (total armour still at most 50%)", "{value}% attack rate",
+		"{value}% weapon damage against elites and bosses only"]), "the trait source messages")
 	locale.call("set_locale_now", "de")
 	check(Effect.call("trait_rows", {WALK: 0.125, DAMAGE: -0.05}) == PackedStringArray(["+12,5 % Laufgeschwindigkeit", "-5 % Waffenschaden"])
 		and String(Effect.call("trait_text", {})) == NOTE_DE, "DE: decimal comma, translated rows and note")

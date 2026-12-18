@@ -709,9 +709,11 @@ func _ready() -> void:
 	# base walking speed in apply_meta_build. Restart = new Arena = new capture.
 	# CARDLESS TRAITS: the bound maximum is run_max_hp() (the frozen traits'
 	# max_hp factor applied once, e.g. Glass Cannon); equal to max_hp() without
-	# a trait. The Player reads this RunState's live hp / max_hp for its trait
-	# conditions (Last Stand), never the profile.
-	run_state.bind_character_stats(meta_build.run_max_hp(), meta_build.armour(), meta_build.luck())
+	# a trait. The bound armour is run_armour() (Iron Skin's points added once
+	# under the same 50 % cap); equal to armour() without a trait. The Player
+	# reads this RunState's live hp / max_hp for its trait conditions (Last
+	# Stand, Berserker), never the profile.
+	run_state.bind_character_stats(meta_build.run_max_hp(), meta_build.run_armour(), meta_build.luck())
 	player.bind_trait_health(run_state)
 	run_state.mutations.set_meta_shard_radius_multiplier(meta_build.shard_radius_multiplier())
 	# SHARED PROGRESSION (docs/ARCHITECTURE.md "Shared progression"): the SAME

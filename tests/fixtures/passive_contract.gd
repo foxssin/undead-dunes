@@ -21,6 +21,9 @@ const CARRION := &"carrion_swarm"
 const GLASS := &"glass_cannon"
 const LAST_STAND := &"last_stand"
 const MOMENTUM := &"momentum"
+const BERSERKER := &"berserker"
+const IRON_SKIN := &"iron_skin"
+const PREDATOR := &"predator"
 # TWO INDEPENDENT EXPECTATIONS (never derive one from the other):
 #   CATALOG_*    every shipped catalog entry in catalog (= display) order,
 #                automatic passives and cardless traits alike; it grows when
@@ -33,13 +36,22 @@ const MOMENTUM := &"momentum"
 # CHANGED CONTRACT (risk traits): Glass Cannon, Last Stand and Momentum are
 # appended to the CATALOG only (9 entries); the six automatic passives and
 # their cards are unchanged.
+# CHANGED CONTRACT (combat traits): Berserker, Iron Skin and Predator are
+# appended to the CATALOG only (12 entries); the six automatic passives and
+# their cards are still unchanged.
 const CATALOG_PASSIVES: Array[StringName] = [WARDEN, SENTINEL, SCRAP, TOTEM, PHANTOM, CARRION, GLASS, LAST_STAND,
-	MOMENTUM]
-const CATALOG_COUNT := 9
+	MOMENTUM, BERSERKER, IRON_SKIN, PREDATOR]
+const CATALOG_COUNT := 12
 const AUTOMATIC_PASSIVES: Array[StringName] = [WARDEN, SENTINEL, SCRAP, TOTEM, PHANTOM, CARRION]
 const AUTOMATIC_COUNT := 6
-const TRAIT_PASSIVES: Array[StringName] = [GLASS, LAST_STAND, MOMENTUM]
-const TRAIT_COUNT := 3
+const TRAIT_PASSIVES: Array[StringName] = [GLASS, LAST_STAND, MOMENTUM, BERSERKER, IRON_SKIN, PREDATOR]
+const TRAIT_COUNT := 6
+# The risk group (the first three traits) and the combat group (appended).
+const RISK_TRAITS: Array[StringName] = [GLASS, LAST_STAND, MOMENTUM]
+const COMBAT_TRAITS: Array[StringName] = [BERSERKER, IRON_SKIN, PREDATOR]
+# The catalog before the combat traits (still an exact prefix: nine entries).
+const PASSIVES_BEFORE_COMBAT_TRAITS: Array[StringName] = [WARDEN, SENTINEL, SCRAP, TOTEM, PHANTOM, CARRION, GLASS,
+	LAST_STAND, MOMENTUM]
 # The catalog before Phantom Executioner (still an exact prefix).
 const PASSIVES_BEFORE_PHANTOM: Array[StringName] = [WARDEN, SENTINEL, SCRAP, TOTEM]
 # The catalog before Carrion Swarm (still an exact prefix).
@@ -51,28 +63,38 @@ const PASSIVES_BEFORE_TRAITS: Array[StringName] = [WARDEN, SENTINEL, SCRAP, TOTE
 # CHANGED CONTRACT (Carrion Swarm): Offensive appended (5); the others unchanged.
 # CHANGED CONTRACT (risk traits): All 9, Offensive 7 (Glass Cannon and Last
 # Stand appended), Defensive 1, Utility 1 (Momentum, its first entry).
-const OFFENSIVE: Array[StringName] = [WARDEN, SENTINEL, TOTEM, PHANTOM, CARRION, GLASS, LAST_STAND]
+# CHANGED CONTRACT (combat traits): All 12, Offensive 9 (Berserker and
+# Predator appended), Defensive 2 (Iron Skin appended), Utility 1.
+const OFFENSIVE: Array[StringName] = [WARDEN, SENTINEL, TOTEM, PHANTOM, CARRION, GLASS, LAST_STAND, BERSERKER,
+	PREDATOR]
 const OFFENSIVE_BEFORE_CARRION: Array[StringName] = [WARDEN, SENTINEL, TOTEM, PHANTOM]
 const OFFENSIVE_BEFORE_TRAITS: Array[StringName] = [WARDEN, SENTINEL, TOTEM, PHANTOM, CARRION]
-const DEFENSIVE: Array[StringName] = [SCRAP]
+const OFFENSIVE_BEFORE_COMBAT_TRAITS: Array[StringName] = [WARDEN, SENTINEL, TOTEM, PHANTOM, CARRION, GLASS, LAST_STAND]
+const DEFENSIVE: Array[StringName] = [SCRAP, IRON_SKIN]
+const DEFENSIVE_BEFORE_COMBAT_TRAITS: Array[StringName] = [SCRAP]
 const UTILITY: Array[StringName] = [MOMENTUM]
-const FILTER_COUNTS := {&"": 9, &"offensive": 7, &"defensive": 1, &"utility": 1}
+const FILTER_COUNTS := {&"": 12, &"offensive": 9, &"defensive": 2, &"utility": 1}
 # Passives sold by a character tree node and by a shared node; passives
 # granted by an earned achievement. Origins are independent of the KIND: an
 # achievement grant is listed here whether it is automatic or a trait.
 const CHARACTER_ORIGIN_PASSIVES: Array[StringName] = [WARDEN, SENTINEL, SCRAP, PHANTOM]
 const SHARED_ORIGIN_PASSIVES: Array[StringName] = [TOTEM]
-const ACHIEVEMENT_ORIGIN_PASSIVES: Array[StringName] = [CARRION, GLASS, LAST_STAND, MOMENTUM]
+const ACHIEVEMENT_ORIGIN_PASSIVES: Array[StringName] = [CARRION, GLASS, LAST_STAND, MOMENTUM, BERSERKER, IRON_SKIN,
+	PREDATOR]
 # The AUTOMATIC achievement grants only (each with its own card).
 const ACHIEVEMENT_AUTOMATIC_PASSIVES: Array[StringName] = [CARRION]
 # Carrion Swarm's origin: the existing achievement "Grounded".
 const CARRION_ACHIEVEMENT := &"carrion_vultures_defeated_25"
 # The traits' origins: existing achievements (English display names).
 const TRAIT_ACHIEVEMENTS := {GLASS: &"survival_victory", LAST_STAND: &"endless_ten_minutes",
-	MOMENTUM: &"first_run_completed"}
-const TRAIT_ACHIEVEMENT_NAMES := {GLASS: "Dune Survivor", LAST_STAND: "Long Night", MOMENTUM: "First Steps"}
-const TRAIT_CATEGORIES := {GLASS: &"offensive", LAST_STAND: &"offensive", MOMENTUM: &"utility"}
-const TRAIT_NAMES := {GLASS: "Glass Cannon", LAST_STAND: "Last Stand", MOMENTUM: "Momentum"}
+	MOMENTUM: &"first_run_completed", BERSERKER: &"enemies_defeated_1000", IRON_SKIN: &"cistern_trial_cleared",
+	PREDATOR: &"abomination_slain"}
+const TRAIT_ACHIEVEMENT_NAMES := {GLASS: "Dune Survivor", LAST_STAND: "Long Night", MOMENTUM: "First Steps",
+	BERSERKER: "Sand Sweeper", IRON_SKIN: "Into the Depths", PREDATOR: "Abomination Slayer"}
+const TRAIT_CATEGORIES := {GLASS: &"offensive", LAST_STAND: &"offensive", MOMENTUM: &"utility",
+	BERSERKER: &"offensive", IRON_SKIN: &"defensive", PREDATOR: &"offensive"}
+const TRAIT_NAMES := {GLASS: "Glass Cannon", LAST_STAND: "Last Stand", MOMENTUM: "Momentum", BERSERKER: "Berserker",
+	IRON_SKIN: "Iron Skin", PREDATOR: "Predator"}
 # Exact trait values (independent literals, never read from the catalog).
 const GLASS_DAMAGE := 0.30
 const GLASS_MAX_HP := -0.25
@@ -80,6 +102,18 @@ const LAST_STAND_DAMAGE := 0.40
 const LAST_STAND_BELOW := 0.30
 const MOMENTUM_WALK := 0.15
 const MOMENTUM_SECONDS := 3.0
+# Berserker: +3 % basic attack rate per complete 10 % of missing health, at
+# most nine steps (+27 %) while alive.
+const BERSERKER_PER_STEP := 0.03
+const BERSERKER_STEP := 0.10
+const BERSERKER_MAX_STEPS := 9
+const BERSERKER_MAX_BONUS := 0.27
+# Iron Skin: +15 percentage points armour (the 50 % cap holds), -8 % walking.
+const IRON_SKIN_ARMOUR := 0.15
+const IRON_SKIN_WALK := -0.08
+const ARMOUR_CAP := 0.50
+# Predator: +25 % direct weapon damage against elites and bosses only.
+const PREDATOR_DAMAGE := 0.25
 const TOTEM_NODE := &"shared.thunder_totem"
 const TOTEM_COST := 8
 

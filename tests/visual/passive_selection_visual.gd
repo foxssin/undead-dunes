@@ -24,9 +24,10 @@ extends SceneTree
 #   interaction  change (armed Equip replaces slot 1, the dialog closes, the
 #                loadout result line), cancel (Escape restores the slot's
 #                focus, nothing changed), the Skill Tree page's own dialog
-#   layout       the box, every card (nine), the filters and the buttons lie
-#                inside the window; controller D-pad Down reaches the last
-#                card (Momentum) inside the scrolled list; the detail scrolls
+#   layout       the box, every card (twelve), the filters and the buttons
+#                lie inside the window; controller D-pad Down reaches
+#                Momentum and then the last card (Predator) inside the
+#                scrolled list; the detail scrolls
 #                to its last line; no label is
 #                clipped; every visible text renders at >= MIN_PHYSICAL_FONT
 #                physical pixels (compact text growth at 640x480)
@@ -55,6 +56,9 @@ const CARRION := &"carrion_swarm"
 const GLASS := &"glass_cannon"
 const LAST_STAND := &"last_stand"
 const MOMENTUM := &"momentum"
+const BERSERKER := &"berserker"
+const IRON_SKIN := &"iron_skin"
+const PREDATOR := &"predator"
 # Glass Cannon's origin: the existing achievement Dune Survivor.
 const GLASS_ACHIEVEMENT := &"survival_victory"
 const MIN_PHYSICAL_FONT := 10.0
@@ -405,6 +409,28 @@ func _states_scenario(dimensions: Vector2i, locale: String) -> void:
 		"{value}% weapon damage while your health is below {threshold}% of its maximum", {"value": "+40", "threshold": "30"}))
 		and resolved(picker) and unclipped(picker), "%s: Last Stand detail: exact +40%% below 30%% row, resolved" % tag)
 	await capture("trait-locked-%s" % tag)
+	# The three combat traits (locked: their achievements are not earned):
+	# exact rows, compact and legible.
+	await focus_card(picker, BERSERKER)
+	check(state_of(picker, BERSERKER) == LocText.tr_format("Locked: earn the achievement {achievement}",
+		{"achievement": LocText.translate("Sand Sweeper")}) and String(picker.call("detail_text")).contains(LocText.tr_format(
+		"{value}% attack rate of your normal weapon per full {step}% of missing health, up to {max}%",
+		{"value": "+3", "step": "10", "max": "+27"})) and resolved(picker),
+		"%s: Berserker locked by Sand Sweeper, its exact +3%% per 10%% row (up to +27%%)" % tag)
+	await focus_card(picker, IRON_SKIN)
+	var iron_detail := String(picker.call("detail_text"))
+	check(state_of(picker, IRON_SKIN) == LocText.tr_format("Locked: earn the achievement {achievement}",
+		{"achievement": LocText.translate("Into the Depths")})
+		and iron_detail.contains(LocText.tr_format("{value} percentage points armour (total armour still at most 50%)", {"value": "+15"}))
+		and iron_detail.contains(LocText.tr_format("{value}% walking speed", {"value": "-8"})) and resolved(picker),
+		"%s: Iron Skin locked by Into the Depths, +15 points armour and -8%% walking rows" % tag)
+	await focus_card(picker, PREDATOR)
+	check(state_of(picker, PREDATOR) == LocText.tr_format("Locked: earn the achievement {achievement}",
+		{"achievement": LocText.translate("Abomination Slayer")}) and String(picker.call("detail_text")).contains(
+		LocText.tr_format("{value}% weapon damage against elites and bosses only", {"value": "+25"}))
+		and unclipped(picker) and smallest_physical_font(picker) >= MIN_PHYSICAL_FONT,
+		"%s: Predator locked by Abomination Slayer, its exact +25%% row, legible and unclipped" % tag)
+	await capture("trait-combat-%s" % tag)
 	# Owned and free: empty slot 2 through the real dialog (Unequip, mouse),
 	# then reopen it: Warden Blades is owned, unused and ready to equip.
 	await tap_key(KEY_ESCAPE)
@@ -526,14 +552,20 @@ func _layout_scenario(dimensions: Vector2i, locale: String) -> void:
 	# card must scroll fully into view as well.
 	# CHANGED CONTRACT (Carrion Swarm): six cards; the new last card too.
 	# CHANGED CONTRACT (risk traits): nine cards; the three traits too.
-	for passive_id: StringName in [WARDEN, SENTINEL, SCRAP, TOTEM, PHANTOM, CARRION, GLASS, LAST_STAND, MOMENTUM]:
+	# CHANGED CONTRACT (combat traits): twelve cards; Berserker, Iron Skin and
+	# Predator too.
+	var all_cards: Array[StringName] = [WARDEN, SENTINEL, SCRAP, TOTEM, PHANTOM, CARRION, GLASS, LAST_STAND, MOMENTUM,
+		BERSERKER, IRON_SKIN, PREDATOR]
+	check((picker.call("visible_cards") as Array) == all_cards, "%s: All lists the twelve cards in catalog order" % tag)
+	for passive_id: StringName in all_cards:
 		var card: Button = picker.call("card_button", passive_id)
 		scroll.ensure_control_visible(card)
 		await frames(2)
 		cards_inside = cards_inside and inside(card) and scroll.get_global_rect().grow(1).encloses(card.get_global_rect())
 	check(cards_inside, "%s: every card reachable inside the list" % tag)
 	# Controller: D-pad Down from the first card walks the list (focus and
-	# preview) to the new last card, which the list scrolls fully into view.
+	# preview) past Momentum (the former last card, after 8 steps) to the new
+	# last card Predator (after 11), which the list scrolls fully into view.
 	gi._on_pad_activity(7)
 	(picker.call("card_button", WARDEN) as Control).grab_focus()
 	await frames(2)
@@ -544,6 +576,13 @@ func _layout_scenario(dimensions: Vector2i, locale: String) -> void:
 	check(root.gui_get_focus_owner() == momentum_card and StringName(picker.get("selected")) == MOMENTUM
 		and scroll.get_global_rect().grow(1).encloses(momentum_card.get_global_rect()),
 		"%s: D-pad Down x8 reaches Momentum, selected and fully inside the list" % tag)
+	var predator_card: Control = picker.call("card_button", PREDATOR)
+	for step in range(3):
+		await tap_pad(JOY_BUTTON_DPAD_DOWN)
+	await frames(4)
+	check(root.gui_get_focus_owner() == predator_card and StringName(picker.get("selected")) == PREDATOR
+		and scroll.get_global_rect().grow(1).encloses(predator_card.get_global_rect()),
+		"%s: D-pad Down x11 reaches Predator (the last card), selected and fully inside the list" % tag)
 	gi._on_keyboard_mouse_activity()
 	# The detail scrolls to its last line.
 	var detail: ScrollContainer = picker.get("detail_scroll")

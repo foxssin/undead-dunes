@@ -11,7 +11,8 @@ extends RefCounted
 # yellow Y and violet V (Thunder Totem's lightning), indigo I (Phantom
 # Executioner's cloak), carrion plum C and ember E (Carrion Swarm's undead
 # vulture; its spectral rim is the green G). The cardless traits reuse the
-# palette (Glass Cannon, Last Stand, Momentum). Unknown ids fall back to
+# palette (Glass Cannon, Last Stand, Momentum, Berserker, Iron Skin,
+# Predator), each with its own distinct map. Unknown ids fall back to
 # "node". A shared node that SELLS a passive shows that passive's icon.
 # ---------------------------------------------------------------------------
 
@@ -98,6 +99,24 @@ const MAPS := {
 	&"momentum": [
 		"............", "..TT..TT....", "...TT..TT...", "....TT..TT..", ".....TT..TT.", "S.S...TP..TP",
 		".....TT..TT.", "....TT..TT..", "...TT..TT...", "..TT..TT....", ".S.S........", "............",
+	],
+	# Berserker: a horned sand rage mask with rust eyes, a dark open roar with
+	# pale teeth and two rust drops below.
+	&"berserker": [
+		"B..........B", "BB........BB", ".BB.SSSS.BB.", "..BSSSSSSB..", "..SRRSSRRS..", "..SSRSSRSS..",
+		"..SSSSSSSS..", "...SDDDDS...", "...SDPPDS...", "....SSSS....", "..R......R..", ".RR......RR.",
+	],
+	# Iron Skin: a riveted metal cuirass with a pale sheen and a bronze belt
+	# above heavy dark boots (the weight that slows the walk).
+	&"iron_skin": [
+		"............", ".MMM....MMM.", ".MMMMBBMMMM.", ".MPMMMMMMDM.", "..MPMMMMDM..", "..MPMDDMMM..",
+		"..MMMDDMMM..", "..MMMMMMMM..", "...BBBBBB...", "...MMDDMM...", "...MM..MM...", "..DDD..DDD..",
+	],
+	# Predator: three rust claw slashes above a yellow hunter's eye with a
+	# dark slit pupil.
+	&"predator": [
+		"R...R...R...", ".R...R...R..", "..R...R...R.", "...R...R...R", "............", "...YYYYYY...",
+		".YYYYDDYYYY.", "YYYYYDDYYYYY", ".YYYYDDYYYY.", "...YYYYYY...", "............", "............",
 	],
 	# Base-stat nodes (keyed by the node's stat id): a heart (Vitality),
 	# a shield (Armour) and a lucky coin (Fortune).

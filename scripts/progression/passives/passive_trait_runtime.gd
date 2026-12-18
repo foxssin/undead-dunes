@@ -16,9 +16,21 @@ extends RefCounted
 #   weapon_damage_factor(...)  weapon_damage channel incl. low health, frozen
 #                              into each DIRECT attack's payload at the
 #                              trigger (AttackPayload.trait_damage_mult)
+#   elite_weapon_damage_factor(...)  the same weapon_damage sum PLUS the
+#                              elite_weapon_damage channel (Predator), clamped
+#                              once; frozen at the trigger next to it
+#                              (AttackPayload.trait_elite_damage_mult) and
+#                              chosen at CONTACT only when the actual target
+#                              is an elite or a boss, so the bonus is added
+#                              into the channel, never multiplied on top
+#   attack_rate_factor(...)    attack_rate channel incl. missing health
+#                              (Berserker), read when an attack starts its
+#                              cooldown (Player.get_attack_interval)
 # Unconditional and conditional values of one channel are ADDED first, then
 # clamped once (PassiveTraitSet.live_factor): Glass Cannon +30 % and an
-# active Last Stand +40 % give x1.70.
+# active Last Stand +40 % give x1.70; with Predator against a boss x1.95.
+# Health-based values are recomputed from the caller's live hp / max_hp on
+# every query (nothing cached), so healing reverses them at once.
 #
 # MOMENTUM CLOCK (seconds in a PackedFloat64Array slot): observe_motion() is
 # called once per PLAYING walking physics step with the step's delta and
@@ -45,6 +57,8 @@ const MAX_STEP_FACTOR := 2.0
 # Below this intended walking speed (m/s) there is no walking input.
 const MIN_WALK_SPEED := 0.05
 const SLOT_MOVING := 0
+# hud_entries() kind of a trait with an unconditional elite-and-boss bonus.
+const HUD_ELITE := &"elite"
 
 var _set: TraitSet = null
 var _timing := PackedFloat64Array([0.0])
@@ -131,10 +145,45 @@ func static_weapon_damage_factor() -> float:
 	return _set.factor(TraitSet.CHANNEL_WEAPON_DAMAGE)
 
 
+func static_walk_factor() -> float:
+	# The unconditional walking part only (Iron Skin -8 %): the permanent
+	# walking previews (Player.get_base_walk_speed). Momentum stays out.
+	return _set.factor(TraitSet.CHANNEL_WALK_SPEED)
+
+
+func has_elite_bonus() -> bool:
+	return _set.sum(TraitSet.CHANNEL_ELITE_WEAPON_DAMAGE) != 0.0
+
+
+func elite_weapon_damage_factor(hp: float, max_hp: float) -> float:
+	# The direct weapon-damage factor against an elite or a boss: the live
+	# weapon_damage sum plus the elite bonus, clamped ONCE (see above).
+	# Exactly weapon_damage_factor() without an elite bonus.
+	var bonus := _set.sum(TraitSet.CHANNEL_ELITE_WEAPON_DAMAGE)
+	if bonus == 0.0:
+		return weapon_damage_factor(hp, max_hp)
+	var total := _set.live_sum(TraitSet.CHANNEL_WEAPON_DAMAGE, hp, max_hp, _timing[SLOT_MOVING]) + bonus
+	if total == 0.0:
+		return 1.0
+	return clampf(1.0 + total, TraitSet.MIN_FACTOR, TraitSet.MAX_FACTOR)
+
+
+func attack_rate_factor(hp: float, max_hp: float) -> float:
+	# The live basic attack-rate factor (1.0 without; Berserker 1 + 0.03 x n).
+	return _set.live_factor(TraitSet.CHANNEL_ATTACK_RATE, hp, max_hp, _timing[SLOT_MOVING])
+
+
+func armour_points() -> float:
+	# The unconditional armour points (Iron Skin +0.15); the run binds them once.
+	return _set.sum(TraitSet.CHANNEL_ARMOUR)
+
+
 func hud_entries(hp: float, max_hp: float) -> Array[Dictionary]:
 	# Plain feedback data per equipped trait, loadout order:
 	#   {"id", "name" (English source), "kind": &"" (unconditional) /
-	#    low_health / momentum, "active": bool, "bonus": current contribution}
+	#    low_health / momentum / missing_health / elite (an unconditional
+	#    elite-and-boss bonus), "active": bool, "bonus": current contribution
+	#    (elite: its value)}
 	var result: Array[Dictionary] = []
 	for passive_id in _set.ids():
 		var condition := _set.condition_of(passive_id)
@@ -142,6 +191,11 @@ func hud_entries(hp: float, max_hp: float) -> Array[Dictionary]:
 		var bonus := 0.0
 		if not condition.is_empty():
 			bonus = TraitSet.condition_bonus(condition, hp, max_hp, _timing[SLOT_MOVING])
+		else:
+			var elite := float(_set.modifiers(passive_id).get(TraitSet.CHANNEL_ELITE_WEAPON_DAMAGE, 0.0))
+			if elite != 0.0:
+				kind = HUD_ELITE
+				bonus = elite
 		result.append({"id": passive_id, "name": Catalog.display_name(passive_id), "kind": kind,
 			"active": kind == &"" or bonus != 0.0, "bonus": bonus})
 	return result
@@ -150,4 +204,6 @@ func hud_entries(hp: float, max_hp: float) -> Array[Dictionary]:
 func snapshot(hp: float = 1.0, max_hp: float = 1.0) -> Dictionary:
 	return {"traits": _set.ids(), "moving_seconds": _timing[SLOT_MOVING], "progress": momentum_progress(),
 		"walk_factor": walk_factor(hp, max_hp), "weapon_damage_factor": weapon_damage_factor(hp, max_hp),
+		"elite_weapon_damage_factor": elite_weapon_damage_factor(hp, max_hp),
+		"attack_rate_factor": attack_rate_factor(hp, max_hp), "armour_points": armour_points(),
 		"observed_steps": observed_steps, "moving_steps": moving_steps, "resets": resets}

@@ -4756,3 +4756,39 @@ msgstr "Obrażenia broni to wyłącznie bezpośrednie trafienia twojej zwykłej 
 
 msgid "{name}: +{percent}% walking speed"
 msgstr "{name}: +{percent}% prędkości ruchu"
+
+msgid "Berserker"
+msgstr "Berserk"
+
+msgid "The more health you are missing, the faster your normal weapon attacks. Healing slows it down again at once. Works for every character once equipped."
+msgstr "Im więcej brakuje ci zdrowia, tym szybciej atakuje twoja zwykła broń. Leczenie natychmiast ją znów spowalnia. Działa dla każdej postaci po wyposażeniu."
+
+msgid "Iron Skin"
+msgstr "Żelazna skóra"
+
+msgid "Hardened skin turns enemy hits aside for the whole run, but its weight slows your walking a little. The usual armour limit still applies. Works for every character once equipped."
+msgstr "Utwardzona skóra odbija ciosy wrogów przez całą rozgrywkę, ale jej ciężar nieco spowalnia twój chód. Zwykły limit pancerza nadal obowiązuje. Działa dla każdej postaci po wyposażeniu."
+
+msgid "Predator"
+msgstr "Drapieżnik"
+
+msgid "The direct hits of your normal weapon strike harder against elites and bosses. Ordinary enemies take normal damage. Works for every character once equipped."
+msgstr "Bezpośrednie trafienia twojej zwykłej broni uderzają mocniej w elitarnych wrogów i bossów. Zwykli wrogowie otrzymują normalne obrażenia. Działa dla każdej postaci po wyposażeniu."
+
+msgid "{value} percentage points armour (total armour still at most 50%)"
+msgstr "{value} pkt. proc. pancerza (łączny pancerz nadal najwyżej 50%)"
+
+msgid "{value}% attack rate"
+msgstr "{value}% szybkości ataku"
+
+msgid "{value}% weapon damage against elites and bosses only"
+msgstr "{value}% obrażeń broni tylko przeciw elitarnym wrogom i bossom"
+
+msgid "{value}% attack rate of your normal weapon per full {step}% of missing health, up to {max}%"
+msgstr "{value}% szybkości ataku zwykłej broni za każde pełne {step}% brakującego zdrowia, maksymalnie {max}%"
+
+msgid "{name}: +{percent}% attack rate"
+msgstr "{name}: +{percent}% szybkości ataku"
+
+msgid "{name}: +{percent}% vs elites and bosses"
+msgstr "{name}: +{percent}% przeciw elitom i bossom"

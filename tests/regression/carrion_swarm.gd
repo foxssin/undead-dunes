@@ -582,10 +582,13 @@ func _test_catalog() -> void:
 	# CHANGED CONTRACT (risk traits): the CATALOG grew past the cards. Card
 	# count (6, Carrion Swarm last) and catalog count (9) are separate exact
 	# expectations; Carrion Swarm stays the only AUTOMATIC achievement grant.
+	# CHANGED CONTRACT (combat traits): twelve catalog entries against the
+	# same six cards; the six entries after Carrion Swarm are cardless traits.
 	check(UpgradeCatalog.passive_cards().back() == card and PassiveCatalog.ids().size() == Contract.CATALOG_COUNT
-		and Contract.CATALOG_COUNT == 9 and Contract.AUTOMATIC_COUNT == 6
-		and PassiveCatalog.ids().slice(Contract.AUTOMATIC_COUNT) == Contract.TRAIT_PASSIVES,
-		"six cards (Carrion Swarm last) against nine catalog entries; the three after it are cardless traits")
+		and Contract.CATALOG_COUNT == 12 and Contract.AUTOMATIC_COUNT == 6 and UpgradeCatalog.passive_cards().size() == 6
+		and PassiveCatalog.ids().slice(Contract.AUTOMATIC_COUNT) == Contract.TRAIT_PASSIVES
+		and Contract.TRAIT_PASSIVES.size() == 6,
+		"six cards (Carrion Swarm last) against twelve catalog entries; the six after it are cardless traits")
 	var automatic_grants: Array[StringName] = []
 	for passive_id: StringName in Contract.ACHIEVEMENT_ORIGIN_PASSIVES:
 		if PassiveCatalog.is_automatic(passive_id):

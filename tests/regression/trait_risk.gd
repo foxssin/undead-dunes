@@ -461,9 +461,13 @@ func walk_ticks(arena: Node, ticks: int, axis: Vector3) -> int:
 
 func _test_catalog() -> void:
 	var traits: Array[StringName] = [GLASS, LAST, MOMENTUM]
-	check(PassiveCatalog.trait_ids() == traits and traits == Contract.TRAIT_PASSIVES
+	# CHANGED CONTRACT (combat traits): the three risk traits stay the FIRST
+	# three traits, right after the six automatic passives (catalog indices
+	# 6..8); the combat traits follow them (tests/regression/trait_combat.gd).
+	check(Contract.has_prefix(PassiveCatalog.trait_ids(), traits) and traits == Contract.RISK_TRAITS
+		and PassiveCatalog.trait_ids() == Contract.TRAIT_PASSIVES and PassiveCatalog.ids().slice(6, 9) == traits
 		and PassiveCatalog.ids() == Contract.CATALOG_PASSIVES and PassiveCatalog.automatic_ids() == Contract.AUTOMATIC_PASSIVES,
-		"three traits appended after the six automatic passives (9 catalog entries)")
+		"three risk traits appended after the six automatic passives (catalog entries 7-9)")
 	var achievements := {GLASS: DUNE_SURVIVOR, LAST: LONG_NIGHT, MOMENTUM: FIRST_STEPS}
 	var categories := {GLASS: &"offensive", LAST: &"offensive", MOMENTUM: &"utility"}
 	var names := {GLASS: "Glass Cannon", LAST: "Last Stand", MOMENTUM: "Momentum"}
@@ -540,7 +544,10 @@ func _test_catalog() -> void:
 			for index in range(3):
 				present = present and catalog.contains("msgstr \"%s\"" % String(translated[index]))
 		check(present, "%s.po carries every new trait message (names translated in DE / PL)" % language)
-	check(Effect.call("condition_source_messages") == PackedStringArray([NEW_MESSAGES[3], NEW_MESSAGES[4], SCOPE_EN]),
+	# CHANGED CONTRACT (combat traits): Berserker's missing-health message is
+	# appended after the three risk messages (exact prefix).
+	check(Effect.call("condition_source_messages") == PackedStringArray([NEW_MESSAGES[3], NEW_MESSAGES[4], SCOPE_EN,
+		"{value}% attack rate of your normal weapon per full {step}% of missing health, up to {max}%"]),
 		"the condition source messages")
 
 

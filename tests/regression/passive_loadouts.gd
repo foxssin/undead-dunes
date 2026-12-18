@@ -486,7 +486,10 @@ func _test_service() -> void:
 	# CHANGED CONTRACT (risk traits): the three cardless traits are appended
 	# after Carrion Swarm (achievement origins, no price, not owned on this
 	# seed); the earlier entries above are checked unchanged.
-	var traits_ok := known_list.size() == Contract.CATALOG_COUNT
+	# CHANGED CONTRACT (combat traits): Berserker, Iron Skin and Predator
+	# follow them (known 10-12, the same achievement-origin checks).
+	var traits_ok := known_list.size() == Contract.CATALOG_COUNT and known_list.size() == 12 \
+		and Contract.TRAIT_PASSIVES.size() == 6
 	for offset in range(Contract.TRAIT_PASSIVES.size()):
 		var trait_id: StringName = Contract.TRAIT_PASSIVES[offset]
 		var trait_entry: Dictionary = known_list[6 + offset] if known_list.size() > 6 + offset else {}
@@ -494,7 +497,7 @@ func _test_service() -> void:
 			and StringName(trait_entry.get("origin_kind", &"")) == &"achievement" \
 			and StringName(trait_entry.get("origin_achievement", &"")) == StringName(Contract.TRAIT_ACHIEVEMENTS[trait_id]) \
 			and int(trait_entry.get("cost", -1)) == 0 and not bool(trait_entry.get("owned", true))
-	check(traits_ok, "known passives 7-9: Glass Cannon, Last Stand, Momentum (achievement origins, no price, not owned)")
+	check(traits_ok, "known passives 7-12: Glass Cannon, Last Stand, Momentum, Berserker, Iron Skin, Predator (achievement origins, no price, not owned)")
 	check(gp.get_run_passives(REAPER).is_empty() and gp.get_run_passives(GUN).is_empty()
 		and gp.get_run_passives(SCATTER).is_empty(), "no known passive is auto-equipped for any character")
 	var refused: Dictionary = gp.equip_passive(GUN, 0, WARDEN)

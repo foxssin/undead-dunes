@@ -5046,3 +5046,39 @@ msgstr "Weapon damage means the direct hits of your normal weapon only: never bl
 
 msgid "{name}: +{percent}% walking speed"
 msgstr "{name}: +{percent}% walking speed"
+
+msgid "Berserker"
+msgstr "Berserker"
+
+msgid "The more health you are missing, the faster your normal weapon attacks. Healing slows it down again at once. Works for every character once equipped."
+msgstr "The more health you are missing, the faster your normal weapon attacks. Healing slows it down again at once. Works for every character once equipped."
+
+msgid "Iron Skin"
+msgstr "Iron Skin"
+
+msgid "Hardened skin turns enemy hits aside for the whole run, but its weight slows your walking a little. The usual armour limit still applies. Works for every character once equipped."
+msgstr "Hardened skin turns enemy hits aside for the whole run, but its weight slows your walking a little. The usual armour limit still applies. Works for every character once equipped."
+
+msgid "Predator"
+msgstr "Predator"
+
+msgid "The direct hits of your normal weapon strike harder against elites and bosses. Ordinary enemies take normal damage. Works for every character once equipped."
+msgstr "The direct hits of your normal weapon strike harder against elites and bosses. Ordinary enemies take normal damage. Works for every character once equipped."
+
+msgid "{value} percentage points armour (total armour still at most 50%)"
+msgstr "{value} percentage points armour (total armour still at most 50%)"
+
+msgid "{value}% attack rate"
+msgstr "{value}% attack rate"
+
+msgid "{value}% weapon damage against elites and bosses only"
+msgstr "{value}% weapon damage against elites and bosses only"
+
+msgid "{value}% attack rate of your normal weapon per full {step}% of missing health, up to {max}%"
+msgstr "{value}% attack rate of your normal weapon per full {step}% of missing health, up to {max}%"
+
+msgid "{name}: +{percent}% attack rate"
+msgstr "{name}: +{percent}% attack rate"
+
+msgid "{name}: +{percent}% vs elites and bosses"
+msgstr "{name}: +{percent}% vs elites and bosses"

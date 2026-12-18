@@ -614,8 +614,9 @@ func _strike(collider: Node) -> void:
 	var amount := damage
 	if payload != null:
 		# A real bullet's strike is a DIRECT weapon hit: the trait factor
-		# frozen into its payload applies here, once (neutral 1.0 otherwise).
-		amount = payload.direct_hit_damage(payload.hit_damage(collider, critical, chain_scale, attack_origin))
+		# frozen into its payload applies here, once (neutral 1.0 otherwise);
+		# Predator's elite-and-boss factor is chosen by THIS collider.
+		amount = payload.direct_hit_damage(payload.hit_damage(collider, critical, chain_scale, attack_origin), collider)
 	var result: Variant
 	if context != null and collider.has_method("take_provenanced_hit"):
 		# PROVENANCE (combat targeting): the SAME accepted-hit transaction with this
