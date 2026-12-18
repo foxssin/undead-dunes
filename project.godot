@@ -453,3 +453,8 @@ locale/translations=PackedStringArray("res://localization/en.po", "res://localiz
 [rendering]
 
 rendering_device/driver.windows="d3d12"
+
+[undead_dunes]
+
+steam/enabled=false
+steam/app_id=0

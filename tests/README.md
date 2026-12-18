@@ -1152,6 +1152,7 @@ All of these use `--headless --audio-driver Dummy`:
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/core_regression.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/arena_composition.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/platform_seam.gd
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/steam_progress.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/resource_paths.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/saint_independent.gd
 <godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/presentation_independent.gd
@@ -1197,6 +1198,7 @@ All of these use `--headless --audio-driver Dummy`:
 | `regression/core_regression.gd` | `COORDINATOR REGRESSION PASS checks=N` (stops at the first failure) |
 | `regression/arena_composition.gd` | `ARENA COMPOSITION checks=N failures=M` |
 | `regression/platform_seam.gd` | `PLATFORM SEAM checks=N failures=M` |
+| `regression/steam_progress.gd` (optional Steam adapter and real `GameProgress` paths against the fake GodotSteam backend; per-section minimums) | `SECTION <name>` markers and `SECTION <name> checks=N` totals, then `STEAM PROGRESS checks=N failures=M sections=9/9` |
 | `regression/resource_paths.gd` | `RESOURCE PATHS checks=N failures=M` |
 | `regression/saint_independent.gd` | `SECTION <name> checks=N` lines, then `INDEPENDENT SAINT checks=N failures=M` |
 | `regression/presentation_independent.gd` | `PRESENTATION INDEPENDENT checks=N failures=M` |
@@ -1278,9 +1280,16 @@ Record the summary and any failures for the exact checkout being reviewed.
 - **`combat_identity_validation.gd`** (real input events)
   - Keyboard (E, Escape = Leave, Enter on Accept), mouse and synthetic controller (A, D-pad, B) from gameplay through the Shelter card and back; held input safety; live German/Polish switch without reroll; the longest card fits 1280x720 in the pseudo locale, German and Polish.
 - **`platform_seam.gd`**
-  - The readiness state machine of `PlatformProvider` with `NullPlatformProvider` and the test-only fake: refusal before READY, duplicate collapse, confirmation only after flush, terminal SHUT_DOWN, retry from FAILED.
-  - No storefront autoload, no Steam SDK symbol in production scripts, no `steam_appid.txt`.
+  - The readiness state machine of `PlatformProvider` with `NullPlatformProvider` and the test-only fake: refusal before READY, duplicate collapse, confirmation only after flush, terminal SHUT_DOWN, retry from FAILED; the null provider verifies no account and accepts no progress.
+  - No storefront autoload; `undead_dunes/steam/enabled=false` and `app_id=0` pinned in `project.godot`; no enabled `steam/...` engine/extension setting; no `steam_appid.txt`.
+  - Steam SDK call names appear only in `scripts/platform/steam/` (exactly the bootstrap and the adapter), only dynamically (no `Steam.<member>`), the engine singleton lookup only in the bootstrap, `steamInitEx(app_id, false)` without an embedded pump; the real `GameProgress` stays offline and local.
   - It says nothing about Steam itself.
+- **`steam_progress.gd`** (no network, no SDK: `tests/fixtures/fake_steam_api.gd` has the GodotSteam method and signal names, memory vs stored state, increment-only stats that auto-unlock at their maximum, scripted failures)
+  - `names`: all 16 API names and the eight `STAT_*` names pinned independently; schema hygiene; app id validation (0, 480, out of range refused).
+  - `config` / `lifecycle`: settings off by default, bootstrap refusals, a disabled `GameProgress` never touches an injected backend; explicit init, app and account checks, bounded readiness probes, missing methods, exactly-once shutdown.
+  - `achievements` / `stats`: immediate set, coalesced store, confirmation only by a matching OK callback, earlier unlocks, false results, failed / missing / late / foreign callbacks, in-flight changes, bounded backoff and parking; capped absolute stats, no redundant writes, higher remote counts kept, 120 s batching, flush, direct awards at the stat maximum.
+  - `service`: a fresh instance of the real `progression_service.gd` bound through `boot_platform()` before loading; reconciliation of an old profile; every partial path through real runs (kills, best time, distinct identities and characters, results); no import from Steam; tainted runs.
+  - `guards` / `cloud`: debug leases, Delete Savegame, a foreign file (READ_ONLY), account and app switch, boot failures, pause pump, exit flush; `steam_<SteamID64>` folders and the exact `profile.json` Auto-Cloud pattern. Teardown checks that the real user files are unchanged (SHA-256). Passing it says nothing about Steam itself.
 - **`progression_profiles.gd`** (no gameplay scenes)
   - Owner ids and safe profile folders; codec round trip, deterministic output, preserved unknown ids; empty, truncated, oversized, wrong-type, non-integral and infinite input; future schema and foreign owner.
   - Disk store in isolated `tests/output/progression_profiles/` folders: loading creates nothing, backup rotation, recovery from backup and temp, quarantine of unreadable files (bounded), protected newer and foreign files, interrupted rotation and promotion, truncated and failed writes. The folders are deleted at the end.
@@ -1388,7 +1397,7 @@ The scan must report `failed=0`. Then run the headless suites against the same c
 
 ## Status
 
-Record native results for each reviewed change. Physical controllers are not covered by any suite: input is simulated. The platform seam suite uses an offline provider and a test double; it does not verify a real Steam integration.
+Record native results for each reviewed change. Physical controllers are not covered by any suite: input is simulated. The platform seam and Steam progress suites use an offline provider, test doubles and a scripted fake GodotSteam backend; they do not verify a real Steam client, partner-site schema or Cloud sync.
 
 ## Cistern presentation regression
 

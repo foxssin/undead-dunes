@@ -4,10 +4,13 @@ extends RefCounted
 # ---------------------------------------------------------------------------
 # PlatformProvider: the platform-neutral contract between local meta
 # progression (the GameProgress autoload: profiles, achievements, unlocks) and
-# a storefront backend (for example a future Steam adapter). The shipped game
-# only ever creates the offline NullPlatformProvider; no storefront autoload
-# exists and no SDK is linked. See docs/ARCHITECTURE.md "Platform seam" for the
-# adapter contract and README.md "Meta progression" for the local side.
+# a storefront backend. Every build creates the offline NullPlatformProvider
+# first; only a build that explicitly opts in (ProjectSettings
+# "undead_dunes/steam/enabled" plus a real app id, and a separately installed
+# GodotSteam binding) may replace it with the Steam adapter in
+# scripts/platform/steam/. No storefront autoload exists and no SDK is linked
+# by this project. See docs/ARCHITECTURE.md "Platform seam" for the adapter
+# contract and docs/STEAM_INTEGRATION_PLAN.md for the Steam setup.
 #
 # RULES OF THE SEAM
 #   - Gameplay never talks to a provider. GameProgress owns local profiles
@@ -32,6 +35,18 @@ extends RefCounted
 #   FAILED       initialization or the backend failed; local play continues
 #   SHUT_DOWN    terminal; nothing is accepted any more
 #   UNAVAILABLE -> STARTING -> READY | FAILED;  any -> SHUT_DOWN
+#
+# OPTIONAL ACCOUNT AND PROGRESS HOOKS (defaults: no account, refused, no-op)
+#   get_account_kind() / get_account_id()  the platform account the backend
+#       VERIFIED ("" = not account-bound: a plain achievement mirror).
+#       GameProgress binds ProfileOwner.for_account(kind, id) from them
+#       before the first profile load and only ever syncs that owner.
+#   get_sync_epoch()  grows whenever the backend can accept a full
+#       reconciliation from the local ledger (first READY, recovery).
+#   report_progress(api_name, value, goal, earned)  absolute partial progress
+#       of one local achievement (the backend decides its own stat rules).
+#   flush_for_exit()  one best-effort upload right before shutdown().
+#   get_status()  read-only diagnostics: never account ids or secrets.
 # ---------------------------------------------------------------------------
 
 enum State { UNAVAILABLE, STARTING, READY, FAILED, SHUT_DOWN }
@@ -89,6 +104,36 @@ func flush() -> bool:
 
 func shutdown() -> void:
 	_set_state(State.SHUT_DOWN)
+
+
+# Backends override: the verified account kind ("steam"); "" = none.
+func get_account_kind() -> String:
+	return ""
+
+
+# Backends override: the verified account id as decimal digits; "" = none.
+func get_account_id() -> String:
+	return ""
+
+
+func get_sync_epoch() -> int:
+	return 0
+
+
+# Backends override: absolute progress of one local achievement. Returns
+# false when the request cannot be accepted (the local record stays).
+func report_progress(_api_name: String, _value: int, _goal: int, _earned: bool) -> bool:
+	return false
+
+
+# Backends override: a best-effort final upload; must not block.
+func flush_for_exit() -> void:
+	pass
+
+
+func get_status() -> Dictionary:
+	return {"provider": String(get_provider_id()), "state": State.keys()[state], "account_bound": false,
+		"last_error": last_error}
 
 
 func _set_state(next: State) -> bool:

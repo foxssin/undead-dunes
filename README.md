@@ -17,7 +17,7 @@ A **Bullet Heaven** (survivor-like) game made as a university team project in Go
 
 ## Contents
 
-[Setup](#setup) · [Controls](#controls) · [Controllers and input](#controllers-and-input) · [Localization](#localization) · [Menu flow and starting worlds](#menu-flow-and-starting-worlds) · [Project layout](#project-layout) · [Edit the Sunken Cistern](#edit-the-sunken-cistern) · [Change actor looks (models and sprites)](#change-actor-looks-models-and-sprites) · [Add or edit a character](#add-or-edit-a-character) · [Weapons and abilities](#weapons-and-abilities) · [Upgrades](#upgrades) · [Enemies](#enemies) · [Combat and Identity](#combat-and-identity) · [Unlockable Ultimates](#unlockable-ultimates) · [Meta progression](#meta-progression) · [Debug arena](#debug-arena) · [Audio](#audio) · [Windows export](#windows-export) · [Git and team practice](#git-and-team-practice) · [Current limitations](#current-limitations)
+[Setup](#setup) · [Controls](#controls) · [Controllers and input](#controllers-and-input) · [Localization](#localization) · [Menu flow and starting worlds](#menu-flow-and-starting-worlds) · [Project layout](#project-layout) · [Edit the Sunken Cistern](#edit-the-sunken-cistern) · [Change actor looks (models and sprites)](#change-actor-looks-models-and-sprites) · [Add or edit a character](#add-or-edit-a-character) · [Weapons and abilities](#weapons-and-abilities) · [Upgrades](#upgrades) · [Enemies](#enemies) · [Combat and Identity](#combat-and-identity) · [Unlockable Ultimates](#unlockable-ultimates) · [Meta progression](#meta-progression) · [Steam build (optional)](#steam-build-optional) · [Debug arena](#debug-arena) · [Audio](#audio) · [Windows export](#windows-export) · [Git and team practice](#git-and-team-practice) · [Current limitations](#current-limitations)
 
 ## Setup
 
@@ -746,7 +746,7 @@ D is the character's normal weapon budget of one trigger or swing at activation 
 
 **What counts.** A run counts as completed when it reaches its result screen (victory or defeat); Restart, Back to Title and quitting mid-run never add a completed run or a win. Genuine kills (in total, Carrion Vultures, Burrowing Scorpions, the Desert Dunes bosses) and the active Endless time count immediately while you play and stay counted if you leave the run. Three verified milestones count at once and stay counted even if you then leave the run: clearing the cistern trial, defeating the summoned Thirsting Saint (its real reward commit), and accepting the Forgotten Shelter's blessing (with the identity you had). Five-minute Survival wins require 5:00 and the genuine Dune Abomination finale kill. Survive 15 Min has a separate victory metric: 15:00 and its genuine finale kill (the Pursuer on the Desert Dunes, the regular Gravekeeper in the Necropolis). The verified Pursuer victory also commits its existing achievement and Necropolis unlock immediately in either allowed mode; the Necropolis' regular finale never does. Endless has no run victory. Runs started from the debug arena never count. Ordinary F5/F6 play in the editor does count.
 
-**Owner and files.** The [`GameProgress`](scripts/progression/progression_service.gd) autoload owns the profile in `user://profiles/local/profile.json` (versioned JSON with a backup copy and recovery). Gameplay only reports facts. The ownership, fact boundaries and commit rules are in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#meta-progression-facts); the profile sections and their migrations are summarized in [Meta economy](docs/ARCHITECTURE.md#meta-economy), [Skill trees](docs/ARCHITECTURE.md#skill-trees), [Shared progression](docs/ARCHITECTURE.md#shared-progression) and [Passives](docs/ARCHITECTURE.md#passives).
+**Owner and files.** The [`GameProgress`](scripts/progression/progression_service.gd) autoload owns the profile in `user://profiles/local/profile.json` (versioned JSON with a backup copy and recovery); an opted-in Steam build uses `user://profiles/steam_<SteamID64>/profile.json` instead (see [Steam build (optional)](#steam-build-optional)). Gameplay only reports facts. The ownership, fact boundaries and commit rules are in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#meta-progression-facts); the profile sections and their migrations are summarized in [Meta economy](docs/ARCHITECTURE.md#meta-economy), [Skill trees](docs/ARCHITECTURE.md#skill-trees), [Shared progression](docs/ARCHITECTURE.md#shared-progression) and [Passives](docs/ARCHITECTURE.md#passives).
 
 | Shipped achievement | Rule |
 |---|---|
@@ -814,7 +814,7 @@ Achievements are data. A new achievement on an **existing metric** needs no code
    - `id`: a new stable lowercase id. It is the key in every player profile: never rename or reuse it once released. To retire an achievement, remove it from the catalog; profiles keep the old id untouched.
    - `description`: state the **exact** rule the player must meet.
    - `prerequisites`: optional achievement ids that must be earned first (no cycles).
-   - `platform_api_name`: optional UPPER_SNAKE_CASE name for a future storefront schema (for example a Steam API name). It is metadata only: no network call is made, and a published name must never be renamed. Leave it empty for local-only achievements.
+   - `platform_api_name`: optional UPPER_SNAKE_CASE storefront name starting with `ACH_` (the Steam API name). Only an opted-in Steam build uses it; with `goal` above 1 that build also writes the progress stat `STAT_` + the name without `ACH_`, which must be published too (see [Steam build (optional)](#steam-build-optional)). A published name must never be renamed. Leave it empty for local-only achievements.
 3. **Register it**: open [`data/progression/progression_catalog.tres`](data/progression/progression_catalog.tres) and append the file to the **Achievements** array (Inspector: add an element, drag the `.tres` in). In text form that is one `[ext_resource ...]` line plus one `ExtResource("...")` entry at the end of `achievements = Array[ExtResource("2_achievement")]([...])`. Array order is the display and evaluation order.
 4. **Translate**: add the `display_name` and `description` as `msgid`/`msgstr` pairs (no `msgctxt`, msgstr = msgid) to [`localization/en.po`](localization/en.po), and translations with the same `msgid` to `de.po` and `pl.po`. Keep any `{placeholder}` unchanged. The catalog coverage check fails if a data text is missing from `en.po`, and the language check fails if `de.po`/`pl.po` miss an entry.
 5. **Test** it in a suite (pure models, no files written):
@@ -897,7 +897,52 @@ To exercise real scenes with a lock, hold a lease with a test catalog before cre
 
 ### Debug and tests
 
-Test suites and the debug arena hold `GameProgress.begin_debug_lease()`: a temporary in-memory profile replaces the real one until `end_debug_lease()`, and nothing reaches `user://profiles/`. Notices are off under a lease unless it passes `{"notifications": true}`. See [`tests/README.md`](tests/README.md).
+Test suites and the debug arena hold `GameProgress.begin_debug_lease()`: a temporary in-memory profile replaces the real one until `end_debug_lease()`, and nothing reaches `user://profiles/`. Notices are off under a lease unless it passes `{"notifications": true}`. A lease never sends anything to Steam. See [`tests/README.md`](tests/README.md).
+
+## Steam build (optional)
+
+Every build is **offline by default**. The optional Steam mirror in [`scripts/platform/steam/`](scripts/platform/steam/) uploads local achievements and eight progress stats, and keeps one profile per Steam account for Steam Auto-Cloud. It is **disabled** unless a build opts in. The repository contains no Steamworks SDK, no GodotSteam binaries, no app id file and no app id. It has been verified only against a scripted fake backend; **no live Steam test has been done**. The full guide, including the partner-site checklist, is in [`docs/STEAM_INTEGRATION_PLAN.md`](docs/STEAM_INTEGRATION_PLAN.md).
+
+**Enabling it**
+1. Install the GodotSteam 4.x GDExtension yourself into `addons/godotsteam/` (a reviewed, pinned release; see the guide). In GodotSteam's own project settings, leave automatic initialization and embedded callbacks **off** and its app id at 0: the game initializes Steam itself and pumps the callbacks from `GameProgress`, every frame and also while paused.
+2. Set the two game settings, ideally only for a Steam export preset through feature-tag overrides (for example `undead_dunes/steam/enabled.steam=true` with a custom feature `steam`):
+
+   | Project setting | Default | Meaning |
+   |---|---|---|
+   | `undead_dunes/steam/enabled` | `false` | `true` loads the Steam adapter at startup |
+   | `undead_dunes/steam/app_id` | `0` | your real Steam app id (positive 32-bit; 0, 480 and non-integers are refused) |
+3. Start the game with the Steam client running and signed in. No command-line flag, environment variable or app id file is used.
+
+If anything is missing (setting off, no or invalid app id, extension not installed, Steam not running, initialization refused, another app or account reported), the game runs offline on `user://profiles/local/` for the whole session.
+
+**What it does**
+- **Profile:** with a verified account, the game uses `user://profiles/steam_<SteamID64>/profile.json` before anything is loaded. The local profile is never uploaded, merged or migrated, and a running session never switches to another account. A file of another account in that folder is shown read-only and nothing is sent.
+- **Achievements:** a local grant calls `setAchievement` immediately; one `storeStats` follows at the next frame for all unlocks of that frame. An unlock counts as confirmed only after Steam's matching "stats stored: OK" callback. Failed or missing answers are retried with a bounded backoff (2 s up to 5 min, pausing after 6 failures). Locally earned achievements from older profiles are uploaded once after startup.
+- **Progress stats:** each achievement with a goal above 1 writes the INT stat `STAT_` + its API name without `ACH_`. The value is absolute and only rises, and it is held at goal - 1 until the achievement is earned locally (Steam would otherwise unlock it by itself). Stat-only changes are stored at most every 120 s, at run results, milestones, when leaving a run and at exit.
+
+  | Stat | Achievement | Range |
+  |---|---|---|
+  | `STAT_SEASONED_SURVIVORS` | `ACH_SEASONED_SURVIVORS` | 0..2 |
+  | `STAT_FULL_ROSTER` | `ACH_FULL_ROSTER` | 0..3 |
+  | `STAT_SAND_SWEEPER` | `ACH_SAND_SWEEPER` | 0..1000 |
+  | `STAT_RESTLESS_DEAD` | `ACH_RESTLESS_DEAD` | 0..10 |
+  | `STAT_LONG_NIGHT` | `ACH_LONG_NIGHT` | 0..600 |
+  | `STAT_GROUNDED` | `ACH_GROUNDED` | 0..25 |
+  | `STAT_DUG_OUT` | `ACH_DUG_OUT` | 0..25 |
+  | `STAT_TWO_WAYS_HOME` | `ACH_TWO_WAYS_HOME` | 0..2 |
+
+  The other eight achievements (`ACH_FIRST_STEPS`, `ACH_DUNE_SURVIVOR`, `ACH_ABOMINATION_SLAYER`, `ACH_INTO_THE_DEPTHS`, `ACH_MIRROR_BREAKER`, `ACH_SOMEONE_WAS_HERE`, `ACH_HUNTER_BECOMES_HUNTED`, `ACH_GRAVE_SURVIVOR`) have no stat.
+- **Never:** nothing is imported from Steam into the profile (a Steam-only unlock grants nothing locally). No writes come from debug sessions, debug fixtures or tainted runs. Delete Savegame removes only the account's own profile files and does not reset Steam.
+
+**Valve setup (partner site, to verify in a private beta branch)**
+- *Stats & Achievements:* the 16 API names above with the reviewed icon pairs, the eight INT stats (set by Client, increment only, min 0, max = the goal) each linked as its achievement's progress stat; publish.
+- *Steam Cloud, Auto-Cloud:* root `WinAppDataRoaming`, subdirectory `Godot/app_userdata/Undead Dunes/profiles/steam_{64BitSteamID}`, pattern exactly `profile.json`, not recursive. Root overrides: Linux/Steam Deck `LinuxXdgDataHome` with `godot/app_userdata/...` (lowercase), macOS `MacAppSupport`. Quota: e.g. 1 MiB and 4 files.
+- The resulting folders are `%APPDATA%\Godot\app_userdata\Undead Dunes\profiles\steam_<id>\` on Windows, `~/.local/share/godot/app_userdata/Undead Dunes/profiles/steam_<id>/` on Linux/Steam Deck and `~/Library/Application Support/Godot/app_userdata/Undead Dunes/profiles/steam_<id>/` on macOS. Backups, temporary and deletion files and the settings files are deliberately not synced.
+- Verify with two machines that a conflict prompt appears after offline play on both (the game does not merge copies; the copy not chosen is replaced) and that Delete Savegame also removes the cloud copy.
+
+**Limitations:** no live verification yet; GodotSteam method and signal names follow version 4.x research and must be checked against the installed version; no `restartAppIfNecessary`, overlay pause, Steam Input glyphs or rich presence; Steam unavailable at startup means offline until the next launch.
+
+**Testing:** `tests/regression/steam_progress.gd` (adapter and real `GameProgress` paths against `tests/fixtures/fake_steam_api.gd`) and `tests/regression/platform_seam.gd`; no network, no SDK. See [`tests/README.md`](tests/README.md).
 
 ## Debug arena
 
@@ -968,9 +1013,9 @@ Command line (after installing templates): `godot --headless --path . --export-r
 ## Current limitations
 
 - The Gunslinger has sprite art; the Desert Reaper and the Scattergunner still use capsule placeholders with code-built weapons (Scythe, box). Portrait frames are empty and the UI is a prototype. Desert textures are already included. Aseprite Wizard is installed but no shipped content currently needs Aseprite source-file imports.
-- Meta progression is local and offline: one profile (`local`), achievements, unlock rules and the Progress screen. There is no in-progress run save or resume and no profile selector or reset button. The Desert Dunes are available from the start; the Necropolis is playable once earned (Endless, Survive 5 Min and Survive 15 Min). Run statistics need the result screen. See [Meta progression](#meta-progression).
-- **Steam:** there is no Steamworks integration, AppID or SDK. Local progression already works without it; `scripts/platform/` contains only a platform-neutral seam with an offline default, and achievement data carries optional API names for later. The adapter contract is described in [Platform seam](docs/ARCHITECTURE.md#platform-seam).
-- **Controllers:** behaviour was validated with simulated input events only. No physical Xbox, PlayStation, Nintendo, Steam Deck or generic controller, no Steam Input configuration and no hotplug on real hardware have been tested. This is not a Steam Deck Verified claim. Automatic prompt detection has the limits described in [Controllers and input](#controllers-and-input). There is no Steam SDK integration; Steam action-origin glyphs are not read.
+- Meta progression is local and offline by default: one profile per session (`local`, or `steam_<SteamID64>` in an opted-in Steam build), achievements, unlock rules and the Progress screen. There is no in-progress run save or resume and no profile selector. The Desert Dunes are available from the start; the Necropolis is playable once earned (Endless, Survive 5 Min and Survive 15 Min). Run statistics need the result screen. See [Meta progression](#meta-progression).
+- **Steam:** an optional GodotSteam adapter (achievements, eight progress stats, per-account profile folder for Auto-Cloud) exists but is disabled by default. The project ships no SDK, extension, app id or app id file. It has been tested only against a fake backend, never against a real Steam client, partner site, Linux or Steam Deck. See [Steam build (optional)](#steam-build-optional).
+- **Controllers:** behaviour was validated with simulated input events only. No physical Xbox, PlayStation, Nintendo, Steam Deck or generic controller, no Steam Input configuration and no hotplug on real hardware have been tested. This is not a Steam Deck Verified claim. Automatic prompt detection has the limits described in [Controllers and input](#controllers-and-input). Steam action-origin glyphs are not read (the optional Steam adapter covers achievements, stats and profiles only).
 - **Localization:** English, German and Polish ship; the two new translations await native proofreading. Other language rows are disabled TODO placeholders. The pseudo locale is a developer tool, not a language. Number formats are not localized. Font coverage for non-Latin scripts depends on the OS fallback or a replacement font.
 - **Export:** no final standalone Windows EXE is published yet; it is deliberately deferred until user feedback, fixes and remaining assets are integrated, and it requires the matching Godot 4.8-stable export templates.
 - The game has two areas, one scheduled boss and one optional Insight boss (the Thirsting Saint). Cistern trial recipes and the debug area choices are still defined in code; debug character choices come from the character catalog.
@@ -1446,7 +1491,7 @@ are excluded; facts earned before later debug taint remain earned. (Immediate
 achievements need no schema change of their own; the profile schema is 5, and
 older profiles migrate once on load: see [Meta economy](docs/ARCHITECTURE.md#meta-economy),
 [Skill trees](docs/ARCHITECTURE.md#skill-trees), [Shared progression](docs/ARCHITECTURE.md#shared-progression) and [Passives](docs/ARCHITECTURE.md#passives).) Stable locally saved achievement IDs remain
-the boundary for later Steam synchronization; no Steam SDK is introduced here.
+the boundary for the optional Steam synchronization ([Steam build (optional)](#steam-build-optional)).
 
 Scarabs now move at 6.5 m/s (Cistern flankers 7.2 m/s; Runner: 3.5), with a
 stronger alternating weave at 7 radians/s, a per-spawn irregular skitter

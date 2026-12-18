@@ -44,8 +44,8 @@ extends Node
 # Gameplay systems report through an AchievementReporter bound to their run
 # (the Arena owns one); nothing outside this service grants by id or writes
 # the profile. get_achievement_progress() / get_achievement_progress_list()
-# / get_metric_value() are the typed read-only lookups (Progress screen, a
-# future platform mirror).
+# / get_metric_value() are the typed read-only lookups (Progress screen, the
+# optional platform mirror).
 # Every accepted change evaluates the catalog, emits achievement_earned /
 # unlock_granted, announces new achievements once and requests ONE batched
 # save at the end of the frame for grants/results. Ordinary runtime stats
@@ -57,7 +57,9 @@ extends Node
 # unless options.store is given), an optional catalog and provider, and
 # disables notifications unless options.notifications is true. The previous
 # profile, store and state are restored untouched by end_debug_lease().
-# Leases nest. While any lease is held the real profile is never written.
+# Leases nest. While any lease is held the real profile is never written and
+# the session platform provider receives no request (only a provider the
+# lease itself injected can, and only for a store of its own account).
 #
 # REWARD PRESENTATION (rich unlock notices; scripts/rewards/)
 # Grants, saves and notification ELIGIBILITY stay here and are unchanged: a
@@ -82,8 +84,9 @@ extends Node
 # DELETE SAVEGAME (erase_local_progress; the Title's Controls page only)
 # Refused (nothing changes) while a run or a secured reward window exists,
 # while the tree is paused, or when the profile is READ_ONLY. Otherwise the
-# CURRENT store runs ProfileStore.erase_profile() (local owner and folder
-# only; under a lease that is the lease's store, never the real profile).
+# CURRENT store runs ProfileStore.erase_profile() (the session owner's own
+# folder only: the local profile, or a bound platform account's; under a
+# lease that is the lease's store, never the real profile).
 # On success (ERASED or ERASED_PENDING) the session is exactly a fresh
 # start: a new ProfileData, not dirty, queued and runtime saves cancelled
 # (store token bumped, so a deferred flush of the old profile is dropped and
@@ -93,6 +96,32 @@ extends Node
 # achievement is ever cleared or requested. REFUSED_PROTECTED (a newer or
 # foreign file appeared) switches to READ_ONLY, exactly as loading it would.
 # A pending deletion found while loading is completed right after the load.
+#
+# PLATFORM ACCOUNT AND SYNC (optional; docs/STEAM_INTEGRATION_PLAN.md)
+# Every build starts with the offline NullPlatformProvider and the local
+# owner. _ready() calls boot_platform(): only when the project setting
+# "undead_dunes/steam/enabled" is true is scripts/platform/steam/ loaded by
+# path; with a real app id and the GodotSteam singleton present the adapter
+# starts and, once it VERIFIED an account, that account's owner
+# (ProfileOwner.for_account("steam", <SteamID64>), folder
+# user://profiles/steam_<SteamID64>/) replaces the local owner BEFORE the
+# first profile load. Anything else stays offline and local for the whole
+# session: no implicit migration, no later rebind, the local profile is
+# never uploaded. The session provider (_session_provider) is polled from
+# _process every frame, also while paused, flushed best-effort on exit and
+# shut down exactly once.
+# Sync rules (_platform_sync_target): an account-bound provider receives
+# requests only for its own owner's profile in READY or SAVE_FAILED, never
+# under a debug lease that did not inject it, never for a READ_ONLY
+# (foreign / newer) file, never from tainted runs (they never reach
+# _after_change), never from loading quietly or from erasure. Grants mirror
+# at once (_mirror); after every accepted change the linked progress of
+# achievements with goal > 1 is reported from ProgressionRules.progress_of
+# (only values that changed reach the provider); run results, milestones and
+# abandonment ask for a store (flush). Once per provider sync epoch (first
+# READY, recovery after failures) reconcile_platform() replays the bound
+# profile's local ledger; a fresh or erased profile simply has nothing to
+# replay. Nothing read from a platform ever changes the profile.
 # ---------------------------------------------------------------------------
 
 signal state_changed(state: int)
@@ -292,6 +321,22 @@ var _routed_keys: Dictionary = {}
 # The run whose fact is being applied right now (null otherwise).
 var _fact_run: ProgressRun = null
 
+# PLATFORM ACCOUNT AND SYNC (see header).
+const STEAM_ENABLED_SETTING := "undead_dunes/steam/enabled"
+const STEAM_BOOTSTRAP_PATH := "res://scripts/platform/steam/steam_bootstrap.gd"
+var platform_bound := false
+var platform_boot_note := ""
+var platform_progress_reports: int = 0
+var platform_reconciles: int = 0
+var platform_flushes: int = 0
+var _session_provider: PlatformProvider = null
+var _platform_epoch_provider: PlatformProvider = null
+var _platform_epoch: int = -1
+var _platform_tick_msec: int = -1
+# api name -> last progress value handed to the current sync target.
+var _platform_reported: Dictionary = {}
+var _platform_reported_for: PlatformProvider = null
+
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -299,6 +344,7 @@ func _ready() -> void:
 	store = ProfileStore.new(profile_owner)
 	catalog = _load_default_catalog()
 	provider = NullPlatformProvider.new()
+	_session_provider = provider
 	catalog_problems = catalog.validate(_character_ids())
 	if OS.is_debug_build():
 		for problem in catalog_problems:
@@ -306,11 +352,15 @@ func _ready() -> void:
 	banner = BANNER_SCRIPT.new()
 	banner.name = "AchievementBanner"
 	add_child(banner)
+	# Before anything can load the profile (loading is lazy).
+	boot_platform()
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		_flush_for_exit()
+		if _session_provider != null:
+			_session_provider.flush_for_exit()
 
 
 func _exit_tree() -> void:
@@ -321,7 +371,12 @@ func _exit_tree() -> void:
 	if _active_run != null and _active_run.is_active():
 		_active_run.abandon()
 	_flush_for_exit()
-	if provider != null:
+	# The session provider is flushed best-effort and shut down exactly once
+	# (a lease provider, if one is still installed, is shut down as before).
+	if _session_provider != null:
+		_session_provider.flush_for_exit()
+		_session_provider.shutdown()
+	if provider != null and provider != _session_provider:
 		provider.shutdown()
 
 
@@ -356,7 +411,8 @@ func _load_from_store() -> void:
 			"; ".join(PackedStringArray(loaded.notes))])
 	# Grants that newer catalog data makes due are re-derived quietly on
 	# every load: no notification, no platform request and no save until the
-	# player commits new progress.
+	# player commits new progress. (A bound platform account replays the
+	# local ledger later, once per sync epoch: reconcile_platform.)
 	ProgressionRules.evaluate(profile, catalog)
 	profile_changed.emit()
 
@@ -432,7 +488,7 @@ func get_achievement_views() -> Array[Dictionary]:
 
 func get_achievement_progress(achievement_id: StringName) -> AchievementProgress:
 	# Typed, read-only snapshot of ONE catalog achievement (null = unknown id).
-	# For menus and a future platform mirror (stats / progress indication);
+	# For menus and the optional platform mirror (progress stats);
 	# it never grants or changes anything.
 	ensure_loaded()
 	var definition := catalog.get_achievement(achievement_id)
@@ -673,6 +729,8 @@ func _apply_run_fact(run: ProgressRun, kind: StringName, payload: Dictionary) ->
 			_active_run = null
 			# Accepted live facts survive Title/Restart even without an award.
 			_request_save()
+			if not run.is_tainted():
+				_platform_flush()
 			return true
 		ProgressRun.KIND_RUNTIME:
 			if run.is_tainted() or not run.is_active():
@@ -708,6 +766,7 @@ func _apply_run_fact(run: ProgressRun, kind: StringName, payload: Dictionary) ->
 				return false
 			milestones_committed += 1
 			_after_change()
+			_platform_flush()
 			return true
 		ProgressRun.KIND_RESULT:
 			_active_run = null
@@ -728,6 +787,8 @@ func _apply_run_fact(run: ProgressRun, kind: StringName, payload: Dictionary) ->
 					changed = _apply_tracker_entry(run, raw, ProgressMetrics.Timing.RESULT_ONLY) or changed
 			if changed:
 				_after_change()
+			# A run result is a store point for batched progress stats.
+			_platform_flush()
 			return true
 		ProgressRun.KIND_TRACKER:
 			# CUSTOM TRACKERS: an IMMEDIATE entry of the current, active,
@@ -889,6 +950,7 @@ func _after_change(runtime_only: bool = false) -> void:
 	for ultimate_id in ultimates:
 		_on_ultimate_granted(ultimate_id)
 	_announce_notices(notices.get("notices", []))
+	_sync_platform_progress()
 	profile_changed.emit()
 	if not runtime_only or not grants.achievements.is_empty() or not grants.unlocks.is_empty() \
 			or not ultimates.is_empty():
@@ -899,6 +961,8 @@ func _after_change(runtime_only: bool = false) -> void:
 
 func _process(delta: float) -> void:
 	# Real-time checkpoint batching only; gameplay timers stay owned by Arena.
+	# The platform callback pump runs first, every frame, also while paused.
+	_poll_platform()
 	if _runtime_save_remaining < 0.0:
 		return
 	_runtime_save_remaining -= delta
@@ -1490,18 +1554,185 @@ func _sanitize_ultimate_selection(character_id: StringName) -> void:
 
 
 func _mirror(definition: AchievementDefinition) -> void:
-	# Optional platform mirror of a LOCAL grant. The local record is already
-	# final; an unavailable backend (the offline default) is simply skipped.
-	# No retry queue or upload policy exists yet (future platform adapter).
+	# Optional platform mirror of a LOCAL grant (bundled ones included). The
+	# local record is already final; an unavailable backend (the offline
+	# default) or a profile the provider does not own is simply skipped. An
+	# account-bound backend keeps its own retry ledger; reconcile_platform()
+	# replays the local ledger once per sync epoch.
 	if definition.platform_api_name.is_empty():
 		return
-	if provider == null or not provider.is_ready():
+	var target := _platform_sync_target()
+	if target == null:
 		platform_skipped += 1
 		return
-	if provider.queue_achievement(definition.platform_api_name):
+	if target.queue_achievement(definition.platform_api_name):
 		platform_requests += 1
 	else:
 		platform_skipped += 1
+
+
+# ------------------------------------------------------- platform account --
+
+func boot_platform(api_override: Object = null, store_override: ProfileStore = null) -> bool:
+	# See PLATFORM ACCOUNT AND SYNC. Returns true when a verified platform
+	# account was bound. Refused once a profile was loaded, under a lease or
+	# after a binding: the running profile is never rebound. api_override /
+	# store_override are the test seam (a fake backend with the GodotSteam
+	# method and signal names, a MemoryProfileStore of the same owner); the
+	# project setting gates them exactly like the real singleton.
+	if platform_bound or state != State.UNLOADED or not _leases.is_empty():
+		return false
+	var enabled: Variant = ProjectSettings.get_setting(STEAM_ENABLED_SETTING, false)
+	if not (enabled is bool and enabled):
+		platform_boot_note = "disabled"
+		return false
+	var bootstrap_script: Script = load(STEAM_BOOTSTRAP_PATH) as Script
+	if bootstrap_script == null:
+		platform_boot_note = "the Steam bootstrap is missing"
+		return false
+	var bootstrap: RefCounted = bootstrap_script.new()
+	var candidate: Variant = bootstrap.call(&"create_provider", api_override, _platform_schema())
+	if not (candidate is PlatformProvider):
+		platform_boot_note = String(bootstrap.get(&"last_reason"))
+		return false
+	return _bind_platform(candidate, store_override)
+
+
+func _bind_platform(candidate: PlatformProvider, store_override: ProfileStore) -> bool:
+	if not candidate.start():
+		platform_boot_note = candidate.last_error
+		candidate.shutdown()
+		return false
+	var account_owner := ProfileOwner.for_account(candidate.get_account_kind(), candidate.get_account_id())
+	var bound_store: ProfileStore = store_override if store_override != null \
+		else (ProfileStore.new(account_owner) if account_owner != null else null)
+	if account_owner == null or bound_store == null or not bound_store.root_valid \
+			or not bound_store.owner.matches(account_owner.kind, account_owner.account) \
+			or bound_store.owner.profile_id != account_owner.profile_id:
+		platform_boot_note = "the platform account could not select a profile"
+		candidate.shutdown()
+		return false
+	var offline := _session_provider
+	profile_owner = account_owner
+	store = bound_store
+	provider = candidate
+	_session_provider = candidate
+	platform_bound = true
+	platform_boot_note = "bound"
+	if offline != null and offline != candidate:
+		offline.shutdown()
+	return true
+
+
+func _platform_schema() -> Array:
+	var entries: Array = []
+	for definition in catalog.achievements:
+		if definition != null and not definition.platform_api_name.is_empty():
+			entries.append({"api_name": definition.platform_api_name, "goal": definition.goal})
+	return entries
+
+
+func _platform_sync_target() -> PlatformProvider:
+	# The provider that may receive requests for the CURRENT profile, or null.
+	if provider == null or not provider.is_ready():
+		return null
+	var account := provider.get_account_id()
+	if account.is_empty():
+		# A plain, account-free mirror (contract unchanged): grants only.
+		return provider
+	if not _leases.is_empty() and provider == _session_provider:
+		return null
+	if state != State.READY and state != State.SAVE_FAILED:
+		return null
+	var kind := provider.get_account_kind()
+	if store == null or store.owner == null or not store.owner.matches(kind, account):
+		return null
+	if profile == null or profile.owner_kind != kind or profile.owner_account != account:
+		return null
+	return provider
+
+
+func _sync_platform_progress() -> void:
+	# Partial progress of the achievements with goal > 1 through the common
+	# progress path; only changed values reach the provider (it writes only
+	# rising values and decides its own stat names and caps).
+	var target := _platform_sync_target()
+	if target == null or target.get_account_id().is_empty():
+		return
+	if _platform_reported_for != target:
+		_platform_reported_for = target
+		_platform_reported.clear()
+	for definition in catalog.achievements:
+		if definition == null or definition.goal <= 1 or definition.platform_api_name.is_empty():
+			continue
+		var progress := ProgressionRules.progress_of(profile, catalog, definition)
+		var key := definition.platform_api_name
+		var shown := progress.goal if progress.earned else mini(progress.raw_value, progress.goal)
+		var signature := shown * 2 + (1 if progress.earned else 0)
+		if int(_platform_reported.get(key, -1)) == signature:
+			continue
+		if target.report_progress(key, progress.raw_value, progress.goal, progress.earned):
+			_platform_reported[key] = signature
+			platform_progress_reports += 1
+
+
+func reconcile_platform() -> int:
+	# Replays the bound profile's LOCAL ledger (earned achievements, linked
+	# progress) to the account-bound provider. Idempotent; returns the number
+	# of accepted achievement requests. Never reads anything back.
+	var target := _platform_sync_target()
+	if target == null or target.get_account_id().is_empty():
+		return 0
+	platform_reconciles += 1
+	_platform_reported.clear()
+	_platform_reported_for = target
+	var accepted := 0
+	for definition in catalog.achievements:
+		if definition == null or definition.platform_api_name.is_empty():
+			continue
+		if profile.has_achievement(definition.id) and target.queue_achievement(definition.platform_api_name):
+			accepted += 1
+	_sync_platform_progress()
+	return accepted
+
+
+func _poll_platform() -> void:
+	var now := Time.get_ticks_msec()
+	var elapsed := 0.0 if _platform_tick_msec < 0 else float(now - _platform_tick_msec) / 1000.0
+	_platform_tick_msec = now
+	if _session_provider != null:
+		_session_provider.poll(elapsed)
+	if provider != null and provider != _session_provider:
+		provider.poll(elapsed)
+	# Reconcile once per (provider, sync epoch), only for a loaded profile.
+	var target := _platform_sync_target()
+	if target == null or target.get_account_id().is_empty():
+		return
+	var epoch := target.get_sync_epoch()
+	if target == _platform_epoch_provider and epoch == _platform_epoch:
+		return
+	_platform_epoch_provider = target
+	_platform_epoch = epoch
+	reconcile_platform()
+
+
+func _platform_flush() -> void:
+	# Store point (run result, milestone, abandonment) for an account-bound
+	# provider only; a plain mirror keeps its own flush policy.
+	var target := _platform_sync_target()
+	if target != null and not target.get_account_id().is_empty() and target.flush():
+		platform_flushes += 1
+
+
+func get_platform_status() -> Dictionary:
+	# Plain data for tests and the inspector: never an account id or path.
+	return {"bound": platform_bound, "owner_kind": profile_owner.kind if profile_owner != null else "",
+		"provider": String(provider.get_provider_id()) if provider != null else "",
+		"session_provider": String(_session_provider.get_provider_id()) if _session_provider != null else "",
+		"syncing": _platform_sync_target() != null, "note": platform_boot_note,
+		"requests": platform_requests, "skipped": platform_skipped, "progress_reports": platform_progress_reports,
+		"reconciles": platform_reconciles, "flushes": platform_flushes,
+		"backend": _session_provider.get_status() if _session_provider != null else {}}
 
 
 # ------------------------------------------------------------------- saving --
@@ -1638,8 +1869,11 @@ func begin_debug_lease(options: Dictionary = {}) -> void:
 	store = lease_store if lease_store is ProfileStore else MemoryProfileStore.new(profile_owner)
 	var lease_catalog: Variant = options.get("catalog", null)
 	catalog = lease_catalog if lease_catalog is ProgressionCatalog else _load_default_catalog()
+	# The session provider (a bound platform account) never serves a leased
+	# profile; it keeps being polled and is restored by end_debug_lease().
 	var lease_provider: Variant = options.get("provider", null)
-	provider = lease_provider if lease_provider is PlatformProvider else NullPlatformProvider.new()
+	provider = lease_provider if lease_provider is PlatformProvider and lease_provider != _session_provider \
+		else NullPlatformProvider.new()
 	notifications_enabled = bool(options.get("notifications", false))
 	_store_token += 1
 	_save_queued = false

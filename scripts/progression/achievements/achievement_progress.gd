@@ -5,8 +5,8 @@ extends RefCounted
 # AchievementProgress: a typed, read-only snapshot of ONE catalog achievement
 # for the current profile, built by ProgressionRules.progress_of() and served
 # by GameProgress.get_achievement_progress() / get_achievement_progress_list().
-# A later platform adapter can mirror earned state and progress indication
-# from it (platform_api_name, value / goal) without reading the profile.
+# GameProgress builds the platform progress reports from it (the optional
+# Steam adapter turns goal > 1 into a capped progress stat).
 # Changing it never changes the profile; it is rebuilt on every lookup.
 #
 #   id                 stable achievement id (the profile key)

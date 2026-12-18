@@ -25,8 +25,10 @@ extends Resource
 #   goal               1..ProgressMetrics-safe bound (MAX_GOAL)
 #   prerequisites      achievement ids that must be earned first (no cycles)
 #   platform_api_name  OPTIONAL storefront schema name ("ACH_DUNE_SURVIVOR").
-#                      Metadata for a future platform mirror only; no network
-#                      call is made and local rewards never depend on it.
+#                      Used only by an opted-in platform mirror (the Steam
+#                      adapter; with goal > 1 also its progress stat
+#                      "STAT_" + the name without "ACH_"). Local rewards never
+#                      depend on it.
 #   achieved_icon      OPTIONAL art PAIR for the two states, shown EXACTLY as
 #   unachieved_icon    authored (no tint) in the Progress screen frame
 #                      (AchievementIconSlot) and, for an earned achievement,

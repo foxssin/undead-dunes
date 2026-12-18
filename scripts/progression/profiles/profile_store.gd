@@ -53,9 +53,11 @@ extends RefCounted
 #
 # ERASE (erase_profile; "Delete Savegame" on the Title's Controls page)
 # Scope: ONLY the local offline owner (kind "local", id "local", no account)
-# in exactly default_root() (or, in debug builds only, an isolated fixture
-# folder below res://tests/output/). Any other owner or folder, even
-# user://profiles/<other> with a local owner object, is refused. Every folder
+# or a well-formed platform account owner (profile id exactly
+# "<kind>_<account>" as ProfileOwner.for_account derives it, e.g. a bound
+# Steam profile), in exactly default_root() (or, in debug builds only, an
+# isolated fixture folder below res://tests/output/). Any other owner or
+# folder, even user://profiles/<other> with a local owner object, is refused. Every folder
 # from user://profiles down and every named file must not be a symbolic link,
 # junction or other reparse point (DirAccess.is_link). Only these EXACT names
 # are touched, never a folder or any other file (settings live elsewhere):
@@ -80,7 +82,7 @@ extends RefCounted
 # AUTHORITY: ONLY a strictly VALID marker authorizes removing anything
 # automatically: exactly the keys format/version/kind/account/profile_id,
 # string fields, format "profile_erase", a numeric version EXACTLY equal to
-# ERASE_VERSION (1.5 is not 1), and this local owner. finish_pending_erase()
+# ERASE_VERSION (1.5 is not 1), and exactly this store's owner. finish_pending_erase()
 # refuses at entry (removes nothing) without one, then preflights scope,
 # FUTURE/FOREIGN content and read-only files (originals, staged, marker).
 # Recovery:
@@ -411,13 +413,20 @@ func staged_path(file_name: String) -> String:
 
 
 func _erase_identity_ok() -> bool:
-	# No I/O: the local offline owner in exactly its own folder (or, in debug
-	# builds, an isolated fixture folder). Never another owner's folder, never
+	# No I/O: the local offline owner, or a well-formed platform account owner
+	# exactly as ProfileOwner.for_account() derives it (a bound Steam
+	# profile), in exactly its own folder (or, in debug builds, an isolated
+	# fixture folder). Never another owner's folder, never
 	# user://profiles/<other>, even with a local owner object.
-	if not root_valid or owner == null or not owner.is_local():
+	if not root_valid or owner == null:
 		return false
-	if owner.profile_id != ProfileOwner.LOCAL_PROFILE_ID or not owner.account.is_empty():
-		return false
+	if owner.is_local():
+		if owner.profile_id != ProfileOwner.LOCAL_PROFILE_ID or not owner.account.is_empty():
+			return false
+	else:
+		var expected := ProfileOwner.for_account(owner.kind, owner.account)
+		if expected == null or expected.profile_id != owner.profile_id:
+			return false
 	if root == default_root(owner):
 		return true
 	return OS.is_debug_build() and root.begins_with(TEST_ROOT + "/")
@@ -428,7 +437,7 @@ func erase_scope_problem() -> String:
 	if not root_valid:
 		return "unsafe profile folder rejected"
 	if not _erase_identity_ok():
-		return "only the local offline profile in its own folder can be erased"
+		return "only the session owner's profile in its own folder can be erased"
 	for path in _scope_chain():
 		if _is_link(path):
 			return "the profile path is redirected (link or reparse point)"
@@ -516,7 +525,7 @@ func has_staged_file() -> bool:
 
 
 func erase_profile() -> Dictionary:
-	# Deletes this local profile's progress (see ERASE). Returns
+	# Deletes this owner's profile progress (see ERASE). Returns
 	# {"status": EraseStatus, "reason": developer text, "removed": int}.
 	var removed_before := erased_files
 	var problem := erase_scope_problem()

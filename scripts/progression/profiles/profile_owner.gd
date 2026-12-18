@@ -8,14 +8,14 @@ extends RefCounted
 # folder derived from that owner (user://profiles/<profile_id>/). A profile
 # whose recorded owner differs from the expected owner is never used or
 # overwritten; ProfileStore reports it as FOREIGN_OWNER and the service keeps
-# it read-only. This is the isolation seam for a future storefront account:
+# it read-only. This is the isolation seam for a storefront account:
 #
-#   kind "local"   the one offline profile every build uses today
-#                  (profile_id "local", account "")
-#   other kinds    reserved. A future platform adapter (for example a Steam
-#                  provider) passes its own kind and the numeric account id it
-#                  READ from the platform API. This model never queries a
-#                  platform and never invents an account id.
+#   kind "local"   the offline profile of every build without a bound
+#                  platform account (profile_id "local", account "")
+#   kind "steam"   an opted-in Steam build: GameProgress passes the SteamID64
+#                  the Steam adapter READ and verified (profile_id
+#                  "steam_<SteamID64>"). Other kinds stay reserved.
+# This model never queries a platform and never invents an account id.
 #
 # Pure model: no autoload identifiers, no file access.
 # ---------------------------------------------------------------------------

@@ -260,13 +260,48 @@ func _test_scope_refusals() -> void:
 	check(_status(result) == ProfileStore.EraseStatus.REFUSED_SCOPE and other.files == before,
 		"user://profiles/other refused even with a local owner object")
 	check(not other.is_erase_pending(), "a foreign folder never reports a pending deletion")
-	# A platform owner in its own folder: only the local profile is erasable.
+	# A platform account owner (a bound Steam profile) may erase ONLY as
+	# exactly the owner ProfileOwner.for_account derives, in exactly its own
+	# folder. Outside it, forged or malformed: refused, nothing touched.
 	var account := ProfileOwner.for_account("platform", "42")
-	var platform := MemoryProfileStore.new(account)
+	var platform := MemoryProfileStore.new(account, "user://profiles/other")
 	platform.files[platform.path_of(ProfileStore.Copy.PRIMARY)] = ProfileCodec.encode(ProfileData.create(account))
 	before = platform.files.duplicate()
 	check(_status(platform.erase_profile()) == ProfileStore.EraseStatus.REFUSED_SCOPE and platform.files == before,
-		"a platform owner's profile is refused")
+		"a platform owner's profile outside its own folder is refused")
+	var in_local := MemoryProfileStore.new(account, "user://profiles/local")
+	in_local.files[in_local.path_of(ProfileStore.Copy.PRIMARY)] = ProfileCodec.encode(ProfileData.create(local))
+	before = in_local.files.duplicate()
+	check(_status(in_local.erase_profile()) == ProfileStore.EraseStatus.REFUSED_SCOPE and in_local.files == before,
+		"a platform owner can never erase the local profile folder")
+	var renamed := ProfileOwner.for_account("steam", "42")
+	renamed.profile_id = "steam_43"
+	var renamed_store := MemoryProfileStore.new(renamed)
+	renamed_store.files[renamed_store.path_of(ProfileStore.Copy.PRIMARY)] = ProfileCodec.encode(ProfileData.create(renamed))
+	before = renamed_store.files.duplicate()
+	check(not renamed_store.erase_scope_problem().is_empty() and _status(renamed_store.erase_profile()) == ProfileStore.EraseStatus.REFUSED_SCOPE
+		and renamed_store.files == before, "an account owner whose profile id was changed is refused")
+	var malformed := ProfileOwner.new()
+	malformed.kind = "steam"
+	malformed.account = "4x2"
+	malformed.profile_id = "steam_4x2"
+	check(not MemoryProfileStore.new(malformed).erase_scope_problem().is_empty(), "a malformed account id is refused")
+	var steam := ProfileOwner.for_account("steam", "76561190000000042")
+	var own := MemoryProfileStore.new(steam)
+	own.files[own.path_of(ProfileStore.Copy.PRIMARY)] = ProfileCodec.encode(ProfileData.create(steam))
+	own.files[own.path_of(ProfileStore.Copy.BACKUP)] = ProfileCodec.encode(ProfileData.create(steam))
+	own.files[own.root.path_join("unrelated.cfg")] = SENTINEL_TEXT
+	check(own.erase_scope_problem().is_empty(), "a well-formed account owner in exactly its own folder may erase")
+	var own_result := own.erase_profile()
+	check(_status(own_result) == ProfileStore.EraseStatus.ERASED and not own.files.has(own.path_of(ProfileStore.Copy.PRIMARY))
+		and not own.files.has(own.path_of(ProfileStore.Copy.BACKUP)) and not own.files.has(own.erase_marker_path())
+		and String(own.files.get(own.root.path_join("unrelated.cfg"), "")) == SENTINEL_TEXT and own.files.size() == 1,
+		"its own profile artifacts are erased with the same protocol; other files stay")
+	var foreign_in_own := MemoryProfileStore.new(steam)
+	foreign_in_own.files[foreign_in_own.path_of(ProfileStore.Copy.PRIMARY)] = ProfileCodec.encode(ProfileData.create(ProfileOwner.for_account("steam", "77")))
+	before = foreign_in_own.files.duplicate()
+	check(_status(foreign_in_own.erase_profile()) == ProfileStore.EraseStatus.REFUSED_PROTECTED and foreign_in_own.files == before,
+		"another account's file in that folder is protected")
 	# A local-looking owner whose id was changed, in its default folder.
 	var forged := ProfileOwner.local_owner()
 	forged.profile_id = "other"
