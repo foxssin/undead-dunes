@@ -6,17 +6,20 @@ extends RefCounted
 # (docs/ARCHITECTURE.md "Passives"). Pure and preloaded; GameProgress is the only production
 # caller (it adds the read-only / active-run gates and the save).
 #
-# OWNERSHIP: a passive is owned exactly while its ORIGIN tree node is owned
-#   (PassiveCatalog.origin_node; e.g. desert_reaper.passive.warden_blades).
-#   There is no second, free permanent copy: the origin tree's respec
-#   removes it, and every character's loadout loses it before the next run.
+# OWNERSHIP: a passive is owned exactly while its ORIGIN descriptor is
+#   satisfied (PassiveCatalog.origin, resolved by PassiveOrigins.owns): a
+#   character tree node (e.g. desert_reaper.passive.warden_blades; that
+#   tree's respec removes it), a shared node (the shared respec removes it)
+#   or an earned achievement (permanent). Nothing is stored for ownership;
+#   when an origin is lost, every character's loadout loses the passive
+#   before the next run (sanitize, called inside both respecs).
 # CAPACITY: SharedProgressionRules.passive_slot_capacity (1 free slot, 2 / 3
 #   with Shared Passive Slots II / III), the same for every character.
 # EQUIP (check_equip / equip): one slot of one character at a time:
 #     unknown_character  not one of the three stable characters
 #     slot_locked        the slot index is outside the current capacity
 #     unknown_passive    not a catalog passive (passive id &"" = UNEQUIP)
-#     not_owned          the passive's origin node is not owned
+#     not_owned          the passive's origin is not satisfied
 #     already_equipped   the same passive sits in ANOTHER slot of this
 #                        character (never the same passive twice)
 #     unchanged          the slot already holds exactly this (or is empty)
@@ -36,6 +39,7 @@ const Catalog := preload("res://scripts/progression/passives/passive_catalog.gd"
 const SharedRules := preload("res://scripts/progression/shared/shared_progression_rules.gd")
 const SharedCatalog := preload("res://scripts/progression/shared/shared_progression_catalog.gd")
 const Loadouts := preload("res://scripts/progression/profiles/profile_passive_loadouts.gd")
+const Origins := preload("res://scripts/progression/passives/passive_origins.gd")
 
 const OK_REASON := &""
 const REASON_UNKNOWN_CHARACTER := &"unknown_character"
@@ -50,7 +54,7 @@ const REASON_INVALID_STATE := &"invalid_state"
 static func is_owned(profile: ProfileData, passive_id: StringName) -> bool:
 	if profile == null or not Catalog.has(passive_id):
 		return false
-	return profile.skill_trees.rank(Catalog.origin_character(passive_id), Catalog.origin_node(passive_id)) >= 1
+	return Origins.owns(profile, Catalog.origin(passive_id))
 
 
 static func owned_passives(profile: ProfileData) -> Array[StringName]:

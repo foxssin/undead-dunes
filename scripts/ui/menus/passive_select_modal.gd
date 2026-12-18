@@ -27,8 +27,9 @@ extends Control
 #            Locked with its price
 #   detail   the SELECTED card: name, category, state, description, the base
 #            form's exact numbers and every level-up run rank with its real
-#            values (PassiveEffectText), then where it is owned or bought
-#            (origin tree, price, prerequisite)
+#            values (PassiveEffectText), then where it is owned, bought or
+#            earned (PassiveOriginText: character tree, shared skill or
+#            achievement; price, prerequisite, what removes it)
 #   status   why Equip is not possible for the selection (locked, already in
 #            this slot, already in another slot, read-only, between runs)
 #   buttons  [Back] [Unequip] [Equip]
@@ -62,6 +63,7 @@ signal cancelled
 
 const PassiveCatalog := preload("res://scripts/progression/passives/passive_catalog.gd")
 const EffectText := preload("res://scripts/ui/menus/passive_effect_text.gd")
+const OriginText := preload("res://scripts/ui/menus/passive_origin_text.gd")
 const IconArt := preload("res://scripts/ui/menus/skill_icon_art.gd")
 const Style := preload("res://scripts/ui/menus/skill_tree_style.gd")
 const CHARACTERS := preload("res://scripts/characters/character_catalog.gd")
@@ -524,9 +526,7 @@ func state_text(loadout: Dictionary, index: int, passive_id: StringName) -> Stri
 			return LocText.tr_format("Equipped in slot {slot}", {"slot": equipped_slot(loadout, passive_id) + 1})
 		STATE_OWNED:
 			return LocText.translate("Owned")
-	var known := known_entry(loadout, passive_id)
-	return LocText.tr_format("Locked: {cost} SP in the {character} tree", {"cost": int(known.get("cost", 0)),
-		"character": _character_name(StringName(known.get("origin_character", &"")))})
+	return OriginText.card_locked_text(known_entry(loadout, passive_id))
 
 
 func _render_detail() -> void:
@@ -569,16 +569,15 @@ func _render_detail() -> void:
 		ranks_box.add_child(_row_label(row))
 	Style.apply_font_scale(ranks_box, font_scale)
 	var known := known_entry(view, selected)
-	var origin_name := _character_name(StringName(known.get("origin_character", PassiveCatalog.origin_character(selected))))
+	if not known.has("origin_character") and not known.has("origin_kind"):
+		# A view without origin data: the catalog's character tree origin.
+		known = known.duplicate()
+		known["origin_character"] = PassiveCatalog.origin_character(selected)
 	if state == STATE_LOCKED:
-		detail_origin.text = LocText.tr_format("{passive}: buy it in the {character} tree for {cost} SP (needs {node} rank {rank}). Once bought, every character can equip it.",
-			{"passive": detail_name.text, "character": origin_name, "cost": int(known.get("cost", 0)),
-				"node": LocText.translate(String(known.get("requires_name", ""))),
-				"rank": int(known.get("requires_rank", 1))})
+		detail_origin.text = OriginText.locked_detail_text(known, detail_name.text)
 		detail_origin.add_theme_color_override("font_color", WARN)
 	else:
-		detail_origin.text = LocText.tr_format("Owned through the {character} tree. Every character can equip it; a respec of that tree removes it again.",
-			{"character": origin_name})
+		detail_origin.text = OriginText.owned_detail_text(known)
 		detail_origin.add_theme_color_override("font_color", MUTED)
 
 
@@ -615,6 +614,9 @@ func _render_actions() -> void:
 		# An empty filter has nothing to choose: no impossible instruction
 		# (the detail panel points to another category instead).
 		text = ""
+	elif reason == &"not_owned":
+		# Names the selection's real origin (tree, shared skill, achievement).
+		text = OriginText.not_owned_reason(known_entry(view, selected))
 	elif not bool(state.get("can_equip", false)):
 		text = reason_text(reason, int(state.get("other_slot", -1)))
 	status_label.text = text

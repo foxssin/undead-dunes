@@ -4078,6 +4078,30 @@ msgstr "Wähle zuerst eine Passive aus der Liste."
 msgid "Locked: buy it in its origin tree first. Nothing was changed."
 msgstr "Gesperrt: Kaufe sie zuerst in ihrem Ursprungsbaum. Nichts wurde geändert."
 
+msgid "Locked: buy its shared skill first. Nothing was changed."
+msgstr "Gesperrt: Kaufe zuerst ihre gemeinsame Fertigkeit. Nichts wurde geändert."
+
+msgid "Locked: earn its achievement first. Nothing was changed."
+msgstr "Gesperrt: Erreiche zuerst ihren Erfolg. Nichts wurde geändert."
+
+msgid "Locked: {cost} SP for the shared skill {skill}"
+msgstr "Gesperrt: {cost} FP für die gemeinsame Fertigkeit {skill}"
+
+msgid "Locked: earn the achievement {achievement}"
+msgstr "Gesperrt: Erreiche den Erfolg {achievement}"
+
+msgid "{passive}: buy the shared skill {skill} for {cost} SP, paid by the character you are viewing. Once bought, every character can equip it."
+msgstr "{passive}: Kaufe die gemeinsame Fertigkeit {skill} für {cost} FP, bezahlt von der Figur, die du gerade ansiehst. Danach kann jede Figur sie ausrüsten."
+
+msgid "{passive}: earn the achievement {achievement} to unlock it for good. Once earned, every character can equip it."
+msgstr "{passive}: Erreiche den Erfolg {achievement}, um sie dauerhaft freizuschalten. Danach kann jede Figur sie ausrüsten."
+
+msgid "Owned through the shared skill {skill}. Every character can equip it; resetting the shared skills removes it again."
+msgstr "Im Besitz über die gemeinsame Fertigkeit {skill}. Jede Figur kann sie ausrüsten; ein Zurücksetzen der gemeinsamen Fertigkeiten entfernt sie wieder."
+
+msgid "Owned through the achievement {achievement}. Every character can equip it; no respec removes it."
+msgstr "Im Besitz über den Erfolg {achievement}. Jede Figur kann sie ausrüsten; kein Zurücksetzen entfernt sie."
+
 msgid "Already equipped in this slot."
 msgstr "Bereits in diesem Platz ausgerüstet."
 

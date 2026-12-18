@@ -4078,6 +4078,30 @@ msgstr "Najpierw wybierz zdolność pasywną z listy."
 msgid "Locked: buy it in its origin tree first. Nothing was changed."
 msgstr "Zablokowana: najpierw kup ją w jej drzewku pochodzenia. Nic nie zostało zmienione."
 
+msgid "Locked: buy its shared skill first. Nothing was changed."
+msgstr "Zablokowana: najpierw kup jej wspólną umiejętność. Nic nie zostało zmienione."
+
+msgid "Locked: earn its achievement first. Nothing was changed."
+msgstr "Zablokowana: najpierw zdobądź jej osiągnięcie. Nic nie zostało zmienione."
+
+msgid "Locked: {cost} SP for the shared skill {skill}"
+msgstr "Zablokowana: {cost} PU za wspólną umiejętność {skill}"
+
+msgid "Locked: earn the achievement {achievement}"
+msgstr "Zablokowana: zdobądź osiągnięcie {achievement}"
+
+msgid "{passive}: buy the shared skill {skill} for {cost} SP, paid by the character you are viewing. Once bought, every character can equip it."
+msgstr "{passive}: kup wspólną umiejętność {skill} za {cost} PU, płaci oglądana postać. Po zakupie każda postać może ją założyć."
+
+msgid "{passive}: earn the achievement {achievement} to unlock it for good. Once earned, every character can equip it."
+msgstr "{passive}: zdobądź osiągnięcie {achievement}, aby odblokować ją na stałe. Po zdobyciu każda postać może ją założyć."
+
+msgid "Owned through the shared skill {skill}. Every character can equip it; resetting the shared skills removes it again."
+msgstr "Posiadana dzięki wspólnej umiejętności {skill}. Każda postać może ją założyć; reset wspólnych umiejętności znów ją usuwa."
+
+msgid "Owned through the achievement {achievement}. Every character can equip it; no respec removes it."
+msgstr "Posiadana dzięki osiągnięciu {achievement}. Każda postać może ją założyć; żaden reset jej nie usuwa."
+
 msgid "Already equipped in this slot."
 msgstr "Już założona w tym miejscu."
 

@@ -4314,6 +4314,30 @@ msgstr "Choose a passive from the list first."
 msgid "Locked: buy it in its origin tree first. Nothing was changed."
 msgstr "Locked: buy it in its origin tree first. Nothing was changed."
 
+msgid "Locked: buy its shared skill first. Nothing was changed."
+msgstr "Locked: buy its shared skill first. Nothing was changed."
+
+msgid "Locked: earn its achievement first. Nothing was changed."
+msgstr "Locked: earn its achievement first. Nothing was changed."
+
+msgid "Locked: {cost} SP for the shared skill {skill}"
+msgstr "Locked: {cost} SP for the shared skill {skill}"
+
+msgid "Locked: earn the achievement {achievement}"
+msgstr "Locked: earn the achievement {achievement}"
+
+msgid "{passive}: buy the shared skill {skill} for {cost} SP, paid by the character you are viewing. Once bought, every character can equip it."
+msgstr "{passive}: buy the shared skill {skill} for {cost} SP, paid by the character you are viewing. Once bought, every character can equip it."
+
+msgid "{passive}: earn the achievement {achievement} to unlock it for good. Once earned, every character can equip it."
+msgstr "{passive}: earn the achievement {achievement} to unlock it for good. Once earned, every character can equip it."
+
+msgid "Owned through the shared skill {skill}. Every character can equip it; resetting the shared skills removes it again."
+msgstr "Owned through the shared skill {skill}. Every character can equip it; resetting the shared skills removes it again."
+
+msgid "Owned through the achievement {achievement}. Every character can equip it; no respec removes it."
+msgstr "Owned through the achievement {achievement}. Every character can equip it; no respec removes it."
+
 msgid "Already equipped in this slot."
 msgstr "Already equipped in this slot."
 

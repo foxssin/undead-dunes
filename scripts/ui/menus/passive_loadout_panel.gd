@@ -35,6 +35,7 @@ const IconArt := preload("res://scripts/ui/menus/skill_icon_art.gd")
 const Style := preload("res://scripts/ui/menus/skill_tree_style.gd")
 const PassiveCatalog := preload("res://scripts/progression/passives/passive_catalog.gd")
 const SelectModal := preload("res://scripts/ui/menus/passive_select_modal.gd")
+const OriginText := preload("res://scripts/ui/menus/passive_origin_text.gd")
 const GOLD := Color(0.9, 0.74, 0.46)
 const INK := Color(0.95, 0.88, 0.74)
 const GOOD := Color(0.62, 0.92, 0.55)
@@ -181,17 +182,13 @@ func render() -> void:
 func hint_text() -> String:
 	var parts := PackedStringArray()
 	parts.append(LocText.translate("Press a slot to choose its passive in a list; only Equip or Unequip changes it. Empty slots are allowed; a passive works on its own and needs no button."))
-	# Every passive not owned yet names where it is bought (more
+	# Every passive not owned yet names where it is bought or earned (more
 	# than one passive exists, so an owned one never hides the others).
 	for raw: Variant in view.get("known", []):
 		var known: Dictionary = raw
 		if bool(known.get("owned", false)):
 			continue
-		parts.append(LocText.tr_format("{passive}: buy it in the {character} tree for {cost} SP (needs {node} rank {rank}). Once bought, every character can equip it.",
-			{"passive": LocText.translate(String(known.get("name", ""))),
-				"character": _character_name(StringName(known.get("origin_character", &""))),
-				"cost": int(known.get("cost", 0)), "node": LocText.translate(String(known.get("requires_name", ""))),
-				"rank": int(known.get("requires_rank", 1))}))
+		parts.append(OriginText.locked_detail_text(known, LocText.translate(String(known.get("name", "")))))
 	parts.append(LocText.translate("More passives will follow in later updates."))
 	var blocked := StringName(view.get("block_reason", &""))
 	if blocked == &"read_only":

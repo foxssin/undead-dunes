@@ -959,6 +959,18 @@ Intentionally changed expectations (each place carries a `CHANGED CONTRACT` comm
 | `visual/scrap_guardians_visual.gd` | shields on the 2.2 m ring at 1.4 m; the combo asserts the shield ring lies clearly outside the 1.3 m revolvers |
 | `visual/warden_blades_visual.gd` | label only: the pulse ring radius is printed from the rules |
 
+## Passive origins
+
+Contract: [`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md#passives) "Passive origins" (descriptors in `scripts/progression/passives/passive_catalog.gd`, resolvers `passive_origins.gd`, texts `scripts/ui/menus/passive_origin_text.gd`). Ships WITH a `.gd.uid` sidecar; reimport first (`--import`). Same lease / SHA-256 / section-minimum / exit-code conventions as the Passive Loadouts suite. The shared-node and achievement routes use TEST-ONLY descriptors on existing content (`shared.cure_capacity`, `carrion_vultures_defeated_25`); no shipped passive changes. The text helper, the selection dialog and the loadout panel are loaded at runtime, never preloaded.
+
+```
+<godot_console.exe> --headless --path . --audio-driver Dummy --script res://tests/regression/passive_origins.gd
+```
+
+| Suite | Sections (minimum checks) | Summary |
+|---|---|---|
+| `regression/passive_origins.gd` (pure + service) | catalog 16 (three exact character tree origins, 6 SP / Walking Speed 1, own tree only, no shared / achievement passive shipped, slot counts), character 12 (buy, equip, no duplicate, tree respec removes, reversible), shared 17 (viewing character pays, ledger payer, pure resolve, no extra save state, codec, character respec keeps, shared respec refunds and removes), achievement 16 (earned = owned, schema-4 save, permanent through both respecs, no entitlement record), negative 18 (unknown kind, incomplete / malformed / foreign descriptors, later-game shared ledger, null profile), service 14 (view origin fields, shared purchase / respec through GameProgress on a memory store, old achievement save), text 26 (card / detail / owned / refusal lines for all three kinds, dialog card state, loadout hint, EN/DE/PL with translated names, catalog entries) | `PASSIVE ORIGINS checks=N failures=0 sections=7/7` |
+
 ## Combat lifecycle and death effects
 
 Contract: [`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md#combat-lifecycle-and-effect-primitives) "Combat lifecycle and effect primitives". These scripts ship WITH `.gd.uid` sidecars; reimport first (`--import`). Same lease / SHA-256 / section-minimum / exit-code conventions as the Scrap Guardians suites. Test enemies are spawned through the real `SpawnDirector` and pinned in place (`player = null` skips their motion step; physics, collisions and the kill pipeline stay real); a `defeated` listener connected BEFORE the Arena's moves corpses to prove the frozen death point.

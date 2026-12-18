@@ -176,7 +176,8 @@ const SKILL_TREE_RUN_ACTIVE := &"run_active"
 const SharedRules := preload("res://scripts/progression/shared/shared_progression_rules.gd")
 const SharedCatalog := preload("res://scripts/progression/shared/shared_progression_catalog.gd")
 # PASSIVE LOADOUTS (docs/ARCHITECTURE.md "Passives"): equipable passives are
-# OWNED through their origin tree node and EQUIPPED per character (one free
+# OWNED through their origin (a character tree node, a shared node or an
+# earned achievement; PassiveOrigins) and EQUIPPED per character (one free
 # slot, Shared Passive Slots II / III). equip_passive() is the only loadout
 # mutator: same GATE (read-only profile, any ACTIVE run) and the same
 # ACCEPTED-PENDING-SAVE contract as the trees. Nothing is ever equipped
@@ -192,6 +193,7 @@ const SharedCatalog := preload("res://scripts/progression/shared/shared_progress
 # changes), so a stale dialog can never execute a different transaction.
 const PassiveRules := preload("res://scripts/progression/passives/passive_loadout_rules.gd")
 const PassiveCatalog := preload("res://scripts/progression/passives/passive_catalog.gd")
+const PassiveOrigins := preload("res://scripts/progression/passives/passive_origins.gd")
 const PURCHASE_STALE := &"stale"
 const SCOPE_CHARACTER := &"character"
 const SCOPE_SHARED := &"shared"
@@ -1286,9 +1288,11 @@ func _quote_matches(quote: Dictionary, expected_rank: int, expected_cost: int) -
 func get_passive_loadout_view(character_id: StringName) -> Dictionary:
 	# {"character_id", "capacity", "max_slots", "slots": [{"index", "passive",
 	#  "name", "locked", "unlock_cost"}], "owned": [{"id", "name",
-	#  "description", "equipped", "origin_name"}], "known": every catalog
-	#  passive [{"id", "name", "owned", "origin_node", "origin_character",
-	#  "cost", "requires_name"}], "block_reason", "save_failed"}.
+	#  "description", "equipped"}], "known": every catalog passive [{"id",
+	#  "name", "owned"} + PassiveOrigins.describe(): "origin_kind",
+	#  "origin_node", "origin_character", "origin_achievement", "origin_name",
+	#  "cost", "requires_name", "requires_rank", "lost_on"], "block_reason",
+	#  "save_failed"}.
 	ensure_loaded()
 	var capacity := PassiveRules.slot_capacity(profile)
 	var effective := PassiveRules.effective_slots(profile, character_id)
@@ -1302,20 +1306,27 @@ func get_passive_loadout_view(character_id: StringName) -> Dictionary:
 	var owned: Array[Dictionary] = []
 	var known: Array[Dictionary] = []
 	for passive_id in PassiveCatalog.ids():
-		var origin := SkillTreeCatalog.node(PassiveCatalog.origin_node(passive_id))
 		var is_owned := PassiveRules.is_owned(profile, passive_id)
-		var required := SkillTreeCatalog.node(StringName(origin.get("requires", &"")))
-		known.append({"id": passive_id, "name": PassiveCatalog.display_name(passive_id), "owned": is_owned,
-			"origin_node": PassiveCatalog.origin_node(passive_id),
-			"origin_character": PassiveCatalog.origin_character(passive_id),
-			"cost": SkillTreeCatalog.total_cost(origin), "requires_name": String(required.get("name", "")),
-			"requires_rank": int(origin.get("requires_rank", 1))})
+		var entry := {"id": passive_id, "name": PassiveCatalog.display_name(passive_id), "owned": is_owned}
+		# Origin data of every kind (the "owned" above is the same resolver).
+		entry.merge(PassiveOrigins.describe(profile, PassiveCatalog.origin(passive_id),
+			_achievement_source_name(PassiveCatalog.origin_achievement(passive_id))))
+		known.append(entry)
 		if is_owned:
 			owned.append({"id": passive_id, "name": PassiveCatalog.display_name(passive_id),
 				"description": PassiveCatalog.description(passive_id), "equipped": effective.has(passive_id)})
 	return {"character_id": character_id, "capacity": capacity, "max_slots": SharedCatalog.MAX_PASSIVE_SLOTS,
 		"slots": slots, "owned": owned, "known": known, "block_reason": skill_tree_block_reason(),
 		"save_failed": state == State.SAVE_FAILED}
+
+
+func _achievement_source_name(achievement_id: StringName) -> String:
+	# The English display name of a catalog achievement ("" when unknown or
+	# not an achievement origin; the view then shows the id).
+	if achievement_id == &"" or catalog == null:
+		return ""
+	var definition := catalog.get_achievement(achievement_id)
+	return definition.display_name if definition != null else ""
 
 
 func get_run_passives(character_id: StringName) -> Array[StringName]:

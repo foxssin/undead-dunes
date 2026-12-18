@@ -3,20 +3,36 @@ extends RefCounted
 # ---------------------------------------------------------------------------
 # PassiveCatalog: THE data table of equipable PASSIVES
 # (docs/ARCHITECTURE.md "Passives"). Pure and preloaded (never a global class); names no
-# autoload. A passive is OWNED through its ORIGIN skill tree node (never a
-# second free permanent copy): it is owned exactly while that node is owned,
-# so the origin tree's respec removes it again. Once owned it may be
-# EQUIPPED by every character (one passive equipment slot per character for
-# free, Shared Passive Slots II/III add more). Nothing is equipped
-# automatically after a purchase.
+# autoload. A passive is OWNED through its ORIGIN (never a second free
+# permanent copy, never a stored entitlement): it is owned exactly while its
+# origin is satisfied. Once owned it may be EQUIPPED by every character (one
+# passive equipment slot per character for free, Shared Passive Slots II/III
+# add more). Nothing is equipped automatically after a purchase.
 #
-#   id                   origin node (character tree)                run card
-#   warden_blades        desert_reaper.passive.warden_blades         warden_blades
+# ORIGIN DESCRIPTORS ("origin", plain data; resolved by PassiveOrigins):
+#   {"kind": ORIGIN_CHARACTER_NODE, "character": id, "node": full node id}
+#       a passive node of that character's tree (SkillTreeCatalog
+#       PASSIVE_TEMPLATES), paid with that character's Skill Points; a
+#       respec of that tree removes it again.
+#   {"kind": ORIGIN_SHARED_NODE, "node": shared node id}
+#       rank 1+ of a SharedProgressionCatalog node, paid with the Skill Points
+#       of the character being viewed like every shared rank; the shared
+#       respec removes it again (character respecs never touch it).
+#   {"kind": ORIGIN_ACHIEVEMENT, "achievement": achievement id}
+#       an earned local achievement (ProfileData.achievements, existing saves
+#       included). Permanent: no respec removes it.
+# character_origin() / shared_origin() / achievement_origin() build them.
+#
+#   id                   origin                                      run card
+#   warden_blades        character node                              warden_blades
+#                        desert_reaper.passive.warden_blades
 #                        (6 Reaper SP, requires Walking Speed 1)
-#   sentinel_revolvers   gunslinger.passive.sentinel_revolvers       sentinel_revolvers
+#   sentinel_revolvers   character node                              sentinel_revolvers
+#                        gunslinger.passive.sentinel_revolvers
 #                        (6 Gunslinger SP, requires
 #                        Walking Speed 1; a sibling of Gravity Core)
-#   scrap_guardians      scattergunner.passive.scrap_guardians       scrap_guardians
+#   scrap_guardians      character node                              scrap_guardians
+#                        scattergunner.passive.scrap_guardians
 #                        (6 Scattergunner SP, requires
 #                        Walking Speed 1; a sibling of Dragon Breath)
 #
@@ -39,6 +55,12 @@ const SENTINEL_REVOLVERS := &"sentinel_revolvers"
 const SCRAP_GUARDIANS := &"scrap_guardians"
 const NONE := &""
 
+# Origin kinds (see ORIGIN DESCRIPTORS). Stable data values: never rename.
+const ORIGIN_CHARACTER_NODE := &"character_node"
+const ORIGIN_SHARED_NODE := &"shared_node"
+const ORIGIN_ACHIEVEMENT := &"achievement"
+const ORIGIN_KINDS: Array[StringName] = [ORIGIN_CHARACTER_NODE, ORIGIN_SHARED_NODE, ORIGIN_ACHIEVEMENT]
+
 const CATEGORY_OFFENSIVE := &"offensive"
 const CATEGORY_DEFENSIVE := &"defensive"
 const CATEGORY_UTILITY := &"utility"
@@ -51,16 +73,19 @@ const CATEGORY_NAMES := {
 }
 
 const PASSIVES := [
-	{"id": WARDEN_BLADES, "origin_character": &"desert_reaper", "origin_suffix": "passive.warden_blades",
+	{"id": WARDEN_BLADES,
+		"origin": {"kind": ORIGIN_CHARACTER_NODE, "character": &"desert_reaper", "node": &"desert_reaper.passive.warden_blades"},
 		"upgrade_id": &"warden_blades", "name": "Warden Blades",
 		"description": "Two spectral blades circle you on a wide outer ring and cut enemies they touch. Works for every character once equipped; level-ups can improve it.",
 		"icon": &"warden_blades", "category": CATEGORY_OFFENSIVE},
-	{"id": SENTINEL_REVOLVERS, "origin_character": &"gunslinger", "origin_suffix": "passive.sentinel_revolvers",
+	{"id": SENTINEL_REVOLVERS,
+		"origin": {"kind": ORIGIN_CHARACTER_NODE, "character": &"gunslinger", "node": &"gunslinger.passive.sentinel_revolvers"},
 		"upgrade_id": &"sentinel_revolvers", "name": "Sentinel Revolvers",
 		"description": "Two spectral revolvers float at your shoulders, aim on their own and take turns shooting the nearest visible enemy. Works for every character once equipped; level-ups can improve it.",
 		"icon": &"sentinel_revolvers", "category": CATEGORY_OFFENSIVE},
 	# Appended (catalog order = display order).
-	{"id": SCRAP_GUARDIANS, "origin_character": &"scattergunner", "origin_suffix": "passive.scrap_guardians",
+	{"id": SCRAP_GUARDIANS,
+		"origin": {"kind": ORIGIN_CHARACTER_NODE, "character": &"scattergunner", "node": &"scattergunner.passive.scrap_guardians"},
 		"upgrade_id": &"scrap_guardians", "name": "Scrap Guardians",
 		"description": "Two scrap shields circle close around you and block an enemy projectile when charged; they recharge over time and deal no damage. Works for every character once equipped; level-ups can improve it.",
 		"icon": &"scrap_guardians", "category": CATEGORY_DEFENSIVE},
@@ -88,17 +113,56 @@ static func entry(passive_id: StringName) -> Dictionary:
 	return {}
 
 
+static func origin(passive_id: StringName) -> Dictionary:
+	# A fresh copy of the passive's origin descriptor ({} when unknown).
+	var data: Variant = entry(passive_id).get("origin", {})
+	return (data as Dictionary).duplicate(true) if data is Dictionary else {}
+
+
+static func origin_kind(passive_id: StringName) -> StringName:
+	return _id(origin(passive_id).get("kind", NONE))
+
+
 static func origin_node(passive_id: StringName) -> StringName:
-	# The character tree node that sells (and owns) this passive.
-	var data := entry(passive_id)
-	if data.is_empty():
+	# The skill node that sells (and owns) this passive: a character tree node
+	# or a shared node; &"" for an achievement origin or an unknown passive.
+	var data := origin(passive_id)
+	if _id(data.get("kind", NONE)) == ORIGIN_ACHIEVEMENT:
 		return &""
-	return StringName(String(data["origin_character"]) + "." + String(data["origin_suffix"]))
+	return _id(data.get("node", &""))
 
 
 static func origin_character(passive_id: StringName) -> StringName:
-	var data := entry(passive_id)
-	return StringName(data.get("origin_character", &""))
+	# The character whose tree sells it; &"" for every other origin kind.
+	var data := origin(passive_id)
+	if _id(data.get("kind", NONE)) != ORIGIN_CHARACTER_NODE:
+		return &""
+	return _id(data.get("character", &""))
+
+
+static func origin_achievement(passive_id: StringName) -> StringName:
+	# The achievement that grants it; &"" for every other origin kind.
+	var data := origin(passive_id)
+	if _id(data.get("kind", NONE)) != ORIGIN_ACHIEVEMENT:
+		return &""
+	return _id(data.get("achievement", &""))
+
+
+static func character_origin(character_id: StringName, node_id: StringName) -> Dictionary:
+	return {"kind": ORIGIN_CHARACTER_NODE, "character": character_id, "node": node_id}
+
+
+static func shared_origin(node_id: StringName) -> Dictionary:
+	return {"kind": ORIGIN_SHARED_NODE, "node": node_id}
+
+
+static func achievement_origin(achievement_id: StringName) -> Dictionary:
+	return {"kind": ORIGIN_ACHIEVEMENT, "achievement": achievement_id}
+
+
+static func _id(value: Variant) -> StringName:
+	# A string-typed descriptor field, else &"" (malformed data never throws).
+	return StringName(value) if value is String or value is StringName else &""
 
 
 static func passive_of_node(node_id: StringName) -> StringName:

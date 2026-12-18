@@ -245,7 +245,9 @@ static func passive_nodes_for(character_id: StringName) -> Array[Dictionary]:
 		if StringName(template["character"]) != character_id:
 			continue
 		var passive_id := StringName(template["passive"])
-		if not PassiveCatalog.has(passive_id):
+		# Only a passive whose ORIGIN is this character's tree is sold here
+		# (shared-node and achievement origins never appear in a tree).
+		if not PassiveCatalog.has(passive_id) or PassiveCatalog.origin_character(passive_id) != character_id:
 			continue
 		result.append({"id": PassiveCatalog.origin_node(passive_id), "character": character_id,
 			"kind": KIND_PASSIVE, "stat": &"", "branch": StringName(template["branch"]), "tier": int(template["tier"]),
