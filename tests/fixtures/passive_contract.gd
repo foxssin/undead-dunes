@@ -17,18 +17,28 @@ const SENTINEL := &"sentinel_revolvers"
 const SCRAP := &"scrap_guardians"
 const TOTEM := &"thunder_totem"
 const PHANTOM := &"phantom_executioner"
+const CARRION := &"carrion_swarm"
 # Catalog (= display) order of every shipped automatic passive.
-const PASSIVES: Array[StringName] = [WARDEN, SENTINEL, SCRAP, TOTEM, PHANTOM]
-const PASSIVE_COUNT := 5
+# CHANGED CONTRACT (Carrion Swarm): appended sixth.
+const PASSIVES: Array[StringName] = [WARDEN, SENTINEL, SCRAP, TOTEM, PHANTOM, CARRION]
+const PASSIVE_COUNT := 6
 # The catalog before Phantom Executioner (still an exact prefix).
 const PASSIVES_BEFORE_PHANTOM: Array[StringName] = [WARDEN, SENTINEL, SCRAP, TOTEM]
+# The catalog before Carrion Swarm (still an exact prefix).
+const PASSIVES_BEFORE_CARRION: Array[StringName] = [WARDEN, SENTINEL, SCRAP, TOTEM, PHANTOM]
 # Filter counts of the selection dialog (All / Offensive / Defensive / Utility).
-const OFFENSIVE: Array[StringName] = [WARDEN, SENTINEL, TOTEM, PHANTOM]
+# CHANGED CONTRACT (Carrion Swarm): Offensive appended (5); the others unchanged.
+const OFFENSIVE: Array[StringName] = [WARDEN, SENTINEL, TOTEM, PHANTOM, CARRION]
+const OFFENSIVE_BEFORE_CARRION: Array[StringName] = [WARDEN, SENTINEL, TOTEM, PHANTOM]
 const DEFENSIVE: Array[StringName] = [SCRAP]
 const UTILITY: Array[StringName] = []
-# Passives sold by a character tree node and by a shared node.
+# Passives sold by a character tree node and by a shared node; passives
+# granted by an earned achievement.
 const CHARACTER_ORIGIN_PASSIVES: Array[StringName] = [WARDEN, SENTINEL, SCRAP, PHANTOM]
 const SHARED_ORIGIN_PASSIVES: Array[StringName] = [TOTEM]
+const ACHIEVEMENT_ORIGIN_PASSIVES: Array[StringName] = [CARRION]
+# Carrion Swarm's origin: the existing achievement "Grounded".
+const CARRION_ACHIEVEMENT := &"carrion_vultures_defeated_25"
 const TOTEM_NODE := &"shared.thunder_totem"
 const TOTEM_COST := 8
 
@@ -46,6 +56,7 @@ const PASSIVE_NODES := {
 	&"scattergunner": [&"scattergunner.passive.scrap_guardians"],
 }
 # all_nodes_for() sizes and full_tree_cost() (core 32 + passives + base 18).
+# Unchanged by Carrion Swarm (an achievement origin adds no tree node).
 const ALL_NODE_COUNTS := {&"desert_reaper": 10, &"gunslinger": 9, &"scattergunner": 9}
 const FULL_TREE_COSTS := {&"desert_reaper": 64, &"gunslinger": 56, &"scattergunner": 56}
 # Core + passive part (without the 18 SP of the base-stat nodes).

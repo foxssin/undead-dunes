@@ -4678,3 +4678,33 @@ msgstr "KÖNIGSGRAB"
 
 msgid "KING'S SEAL"
 msgstr "KÖNIGSSIEGEL"
+
+msgid "Carrion Swarm"
+msgstr "Aasschwarm"
+
+msgid "Every few seconds a flock of undead vultures dives through a nearby visible group of enemies and rakes them. Works for every character once equipped; level-ups can improve it."
+msgstr "Alle paar Sekunden stürzt sich ein Schwarm untoter Geier durch eine nahe sichtbare Gegnergruppe und zerfetzt sie. Wirkt für jede Figur, sobald ausgerüstet; Stufenaufstiege können ihn verbessern."
+
+msgid "CARRION SWARM"
+msgstr "AASSCHWARM"
+
+msgid "Improve your equipped Carrion Swarm: more vultures per wave, then birds that rake several enemies, then a second full wave."
+msgstr "Verbessere deinen ausgerüsteten Aasschwarm: mehr Geier pro Welle, dann Vögel, die mehrere Gegner zerfetzen, dann eine zweite volle Welle."
+
+msgid "Base form: every {interval} s {birds} vultures dive through the largest visible group of enemies within {range} m, each raking {targets} enemy for {damage} damage; walls stop them. The same for every character; level-ups add up to {ranks} run ranks."
+msgstr "Grundform: alle {interval} s stürzen sich {birds} Geier durch die größte sichtbare Gegnergruppe im Umkreis von {range} m, jeder zerfetzt {targets} Gegner für {damage} Schaden; Wände halten sie auf. Für jede Figur gleich; Stufenaufstiege geben bis zu {ranks} Laufränge."
+
+msgid "Vultures per wave: {before} -> {after}"
+msgstr "Geier pro Welle: {before} -> {after}"
+
+msgid "Enemies each vulture rakes: {before} -> {after}, never the same one twice"
+msgstr "Gegner pro Geier: {before} -> {after}, nie derselbe zweimal"
+
+msgid "Waves per swoop: {before} -> {after}, the second {seconds} later"
+msgstr "Wellen pro Sturzflug: {before} -> {after}, die zweite {seconds} später"
+
+msgid "The second wave searches again; no group, no wave"
+msgstr "Die zweite Welle sucht neu; ohne Gruppe keine Welle"
+
+msgid "Visible enemies on your level only; walls stop the vultures"
+msgstr "Nur sichtbare Gegner auf deiner Ebene; Wände halten die Geier auf"

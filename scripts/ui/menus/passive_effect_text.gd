@@ -22,10 +22,13 @@ const SentinelRules := preload("res://scripts/passives/sentinel_revolvers_rules.
 const ScrapRules := preload("res://scripts/passives/scrap_guardians_rules.gd")
 const TotemRules := preload("res://scripts/passives/thunder_totem_rules.gd")
 const PhantomRules := preload("res://scripts/passives/phantom_executioner_rules.gd")
+const SwarmRules := preload("res://scripts/passives/carrion_swarm_rules.gd")
 
 
 static func base_text(passive_id: StringName) -> String:
 	match passive_id:
+		SwarmRules.ID:
+			return swarm_base_text()
 		WardenRules.ID:
 			return warden_base_text()
 		SentinelRules.ID:
@@ -51,7 +54,17 @@ static func max_rank(passive_id: StringName) -> int:
 			return TotemRules.MAX_RANK
 		PhantomRules.ID:
 			return PhantomRules.MAX_RANK
+		SwarmRules.ID:
+			return SwarmRules.MAX_RANK
 	return 0
+
+
+static func swarm_base_text() -> String:
+	# The base form's exact numbers (CarrionSwarmRules), localized decimals.
+	return LocText.tr_format("Base form: every {interval} s {birds} vultures dive through the largest visible group of enemies within {range} m, each raking {targets} enemy for {damage} damage; walls stop them. The same for every character; level-ups add up to {ranks} run ranks.",
+		{"interval": LocText.format_number(SwarmRules.INTERVAL, 0, 1), "birds": SwarmRules.BASE_BIRDS,
+			"range": LocText.format_number(SwarmRules.RANGE, 0, 1), "targets": SwarmRules.BASE_TARGETS,
+			"damage": LocText.format_number(SwarmRules.DAMAGE, 0, 2), "ranks": SwarmRules.MAX_RANK})
 
 
 static func phantom_base_text() -> String:

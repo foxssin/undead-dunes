@@ -91,6 +91,8 @@ const PASSIVE_DEFINITIONS := [
 	preload("res://data/upgrades/thunder_totem.tres"),
 	# Appended: the Desert Reaper's second passive card.
 	preload("res://data/upgrades/phantom_executioner.tres"),
+	# Appended: the achievement-granted Carrion Swarm's passive card.
+	preload("res://data/upgrades/carrion_swarm.tres"),
 ]
 
 

@@ -72,6 +72,7 @@ const SentinelRules := preload("res://scripts/passives/sentinel_revolvers_rules.
 const ScrapRules := preload("res://scripts/passives/scrap_guardians_rules.gd")
 const TotemRules := preload("res://scripts/passives/thunder_totem_rules.gd")
 const PhantomRules := preload("res://scripts/passives/phantom_executioner_rules.gd")
+const SwarmRules := preload("res://scripts/passives/carrion_swarm_rules.gd")
 
 const GOOD := ChoiceCard.TONE_GOOD
 const BAD := ChoiceCard.TONE_BAD
@@ -261,8 +262,11 @@ static func describe_passive(upgrades: UpgradeState, definition: UpgradeDefiniti
 
 static func passive_rows(passive_id: StringName, rank: int) -> Array:
 	# What the NEXT run rank of the passive changes (Warden Blades, Sentinel
-	# Revolvers, Scrap Guardians, Thunder Totem, Phantom Executioner).
+	# Revolvers, Scrap Guardians, Thunder Totem, Phantom Executioner, Carrion
+	# Swarm).
 	var rows: Array = []
+	if passive_id == SwarmRules.ID:
+		return swarm_rows(rank)
 	if passive_id == SentinelRules.ID:
 		return sentinel_rows(rank)
 	if passive_id == ScrapRules.ID:
@@ -394,6 +398,29 @@ static func phantom_rows(rank: int) -> Array:
 					"damage": LocText.format_number(PhantomRules.BOSS_BONUS_DAMAGE, 0, 2)})))
 	rows.append(_row(&"phantom_rules", CONDITION, LocText.translate("Wounded visible enemies on your level only; walls stop the phantom")))
 	rows.append(_row(&"phantom_parity", NEUTRAL, LocText.translate("Same for every character: weapon, crit and bleed bonuses do not apply")))
+	return rows
+
+
+static func swarm_rows(rank: int) -> Array:
+	# The NEXT Carrion Swarm run rank, from CarrionSwarmRules (the same numbers
+	# the PassiveController uses). Cumulative ranks.
+	var rows: Array = []
+	var before := SwarmRules.rank_effect(rank)
+	var after := SwarmRules.rank_effect(rank + 1)
+	match rank + 1:
+		1:
+			rows.append(_row(&"swarm_birds", GOOD, LocText.tr_format("Vultures per wave: {before} -> {after}",
+				{"before": int(before["birds"]), "after": int(after["birds"])}), before["birds"], after["birds"], true))
+		2:
+			rows.append(_row(&"swarm_pierce", GOOD, LocText.tr_format("Enemies each vulture rakes: {before} -> {after}, never the same one twice",
+				{"before": int(before["targets"]), "after": int(after["targets"])}), before["targets"], after["targets"], true))
+		3:
+			rows.append(_row(&"swarm_waves", GOOD, LocText.tr_format("Waves per swoop: {before} -> {after}, the second {seconds} later",
+				{"before": int(before["waves"]), "after": int(after["waves"]), "seconds": seconds_text(SwarmRules.SECOND_WAVE_DELAY, 2)}),
+				before["waves"], after["waves"], true))
+			rows.append(_row(&"swarm_second_search", CONDITION, LocText.translate("The second wave searches again; no group, no wave")))
+	rows.append(_row(&"swarm_rules", CONDITION, LocText.translate("Visible enemies on your level only; walls stop the vultures")))
+	rows.append(_row(&"swarm_parity", NEUTRAL, LocText.translate("Same for every character: weapon, crit and bleed bonuses do not apply")))
 	return rows
 
 

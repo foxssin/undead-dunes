@@ -518,8 +518,9 @@ func _test_skull_art() -> void:
 # ---------------------------------------------------------------- catalog --
 
 func _test_catalog() -> void:
-	check(PassiveCatalog.has(PHANTOM) and PassiveCatalog.ids()[4] == PHANTOM and PassiveCatalog.ids() == Contract.PASSIVES,
-		"Phantom Executioner is the fifth catalog passive")
+	check(PassiveCatalog.has(PHANTOM) and PassiveCatalog.ids()[4] == PHANTOM and PassiveCatalog.ids() == Contract.PASSIVES
+		and Contract.has_prefix(PassiveCatalog.ids(), Contract.PASSIVES_BEFORE_CARRION),
+		"Phantom Executioner is the fifth catalog passive (an exact prefix before Carrion Swarm)")
 	check(Contract.has_prefix(PassiveCatalog.ids(), Contract.PASSIVES_BEFORE_PHANTOM), "the four earlier passives keep their order")
 	check(PassiveCatalog.origin(PHANTOM) == PassiveCatalog.character_origin(REAPER, NODE)
 		and Origins.is_complete(PassiveCatalog.origin(PHANTOM)), "a complete Reaper tree origin")
@@ -565,9 +566,12 @@ func _test_catalog() -> void:
 	var card := UpgradeCatalog.passive_card(PHANTOM)
 	check(card != null and card.id == PHANTOM and card.max_rank == 3 and card.passive_id == PHANTOM and card.is_passive_card()
 		and card.rank_values.is_empty() and card.character_tags == PackedStringArray(["*"]), "one passive card, max rank 3, any character")
+	# CHANGED CONTRACT (Carrion Swarm): the Phantom card keeps its fifth
+	# position; the Carrion Swarm card is appended after it.
 	check(UpgradeCatalog.get_definition(PHANTOM) == card and UpgradeCatalog.validate().is_empty()
-		and UpgradeCatalog.passive_cards().size() == Contract.PASSIVE_COUNT and UpgradeCatalog.passive_cards().back() == card,
-		"the catalog validates; the card is appended last")
+		and UpgradeCatalog.passive_cards().size() == Contract.PASSIVE_COUNT and UpgradeCatalog.passive_cards()[4] == card
+		and (UpgradeCatalog.passive_cards().back() as UpgradeDefinition).passive_id == Contract.CARRION,
+		"the catalog validates; the card stays fifth (Carrion Swarm appended after it)")
 	for index in range(CHARACTERS.count()):
 		var ids: Array[StringName] = []
 		for upgrade in UpgradeCatalog.for_character(CHARACTERS.get_definition(index).id):

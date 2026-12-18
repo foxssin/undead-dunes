@@ -9,8 +9,9 @@ extends SceneTree
 #   catalog      the three character passives keep their exact character tree
 #                origins (node ids, characters, 6 SP, Walking Speed 1); the
 #                appended Thunder Totem is the one shared-node passive
-#                (shared.thunder_totem, 8 SP, no prerequisite); no
-#                achievement passive ships; trees list only their own
+#                (shared.thunder_totem, 8 SP, no prerequisite); the
+#                appended Carrion Swarm is the one achievement passive
+#                (carrion_vultures_defeated_25); trees list only their own
 #   character    the catalog route through PassiveLoadoutRules: buy, equip,
 #                no duplicates, the tree respec removes it (reversible)
 #   shared       a TEST-ONLY descriptor on an existing shared node: paid by
@@ -201,7 +202,7 @@ func _shared_origin() -> Dictionary:
 
 
 func _achievement_origin() -> Dictionary:
-	# TEST-ONLY descriptor: the existing "Grounded" achievement.
+	# The existing "Grounded" achievement (also Carrion Swarm's shipped origin).
 	return PassiveCatalog.achievement_origin(GROUNDED)
 
 
@@ -224,8 +225,13 @@ func _test_catalog() -> void:
 	# entries are an exact prefix.
 	check(Contract.has_prefix(PassiveCatalog.ids(), Contract.PASSIVES_BEFORE_PHANTOM)
 		and PassiveCatalog.ids()[4] == Contract.PHANTOM, "the four earlier passives keep their order; Phantom Executioner fifth")
-	check(PassiveCatalog.ids() == Contract.PASSIVES and PassiveCatalog.ids().size() == Contract.PASSIVE_COUNT,
-		"exactly the five shipped passives, stable order (Thunder Totem, then Phantom Executioner appended)")
+	# CHANGED CONTRACT (Carrion Swarm): appended sixth; the five earlier
+	# entries are an exact prefix.
+	check(Contract.has_prefix(PassiveCatalog.ids(), Contract.PASSIVES_BEFORE_CARRION)
+		and PassiveCatalog.ids()[5] == Contract.CARRION, "the five earlier passives keep their order; Carrion Swarm sixth")
+	check(PassiveCatalog.ids() == Contract.PASSIVES and PassiveCatalog.ids().size() == Contract.PASSIVE_COUNT
+		and Contract.PASSIVE_COUNT == 6,
+		"exactly the six shipped passives, stable order (Thunder Totem, Phantom Executioner, then Carrion Swarm appended)")
 	check(PassiveCatalog.ORIGIN_KINDS == [&"character_node", &"shared_node", &"achievement"], "three origin kinds")
 	var expected := {WARDEN: [REAPER, WARDEN_NODE], SENTINEL: [GUN, SENTINEL_NODE], SCRAP: [SCATTER, SCRAP_NODE]}
 	var non_character := 0
@@ -256,9 +262,17 @@ func _test_catalog() -> void:
 		if PassiveCatalog.origin_kind(passive_id) != PassiveCatalog.ORIGIN_CHARACTER_NODE:
 			non_character += 1
 	# CHANGED CONTRACT (Thunder Totem): exactly one shipped passive uses a
-	# shared origin; still none uses an achievement origin.
-	check(non_character == Contract.SHARED_ORIGIN_PASSIVES.size() and non_character == 1,
-		"exactly one shipped passive uses a non-character origin")
+	# shared origin.
+	# CHANGED CONTRACT (Carrion Swarm): exactly one more uses an achievement
+	# origin; the shared count stays exactly one (checked per kind below).
+	check(non_character == Contract.SHARED_ORIGIN_PASSIVES.size() + Contract.ACHIEVEMENT_ORIGIN_PASSIVES.size()
+		and non_character == 2, "exactly two shipped passives use a non-character origin")
+	var shared_kind: Array[StringName] = []
+	for passive_id in PassiveCatalog.ids():
+		if PassiveCatalog.origin_kind(passive_id) == PassiveCatalog.ORIGIN_SHARED_NODE:
+			shared_kind.append(passive_id)
+	check(shared_kind == Contract.SHARED_ORIGIN_PASSIVES and shared_kind.size() == 1,
+		"exactly one shipped passive (Thunder Totem) uses a shared origin")
 	var totem_origin := PassiveCatalog.origin(TOTEM)
 	check(totem_origin == PassiveCatalog.shared_origin(TOTEM_NODE) and Origins.kind_of(totem_origin) == PassiveCatalog.ORIGIN_SHARED_NODE
 		and PassiveCatalog.origin_node(TOTEM) == TOTEM_NODE and PassiveCatalog.origin_character(TOTEM) == &""
@@ -281,11 +295,23 @@ func _test_catalog() -> void:
 		and int(phantom_described.requires_rank) == 1 and StringName(phantom_described.lost_on) == Origins.LOST_ON_CHARACTER_RESPEC
 		and not bool(phantom_described.owned) and String(phantom_described.origin_name) == "Phantom Executioner",
 		"Phantom Executioner: 8 SP, needs Weapon Damage 1, the Reaper respec removes it")
-	var achievement_origins := 0
+	# CHANGED CONTRACT (Carrion Swarm): exactly ONE shipped passive uses an
+	# achievement origin, with its exact data.
+	var achievement_kind: Array[StringName] = []
 	for passive_id in PassiveCatalog.ids():
 		if PassiveCatalog.origin_kind(passive_id) == PassiveCatalog.ORIGIN_ACHIEVEMENT:
-			achievement_origins += 1
-	check(achievement_origins == 0, "no shipped passive uses an achievement origin")
+			achievement_kind.append(passive_id)
+	check(achievement_kind == Contract.ACHIEVEMENT_ORIGIN_PASSIVES and achievement_kind.size() == 1,
+		"exactly one shipped passive (Carrion Swarm) uses an achievement origin")
+	var carrion_origin := PassiveCatalog.origin(Contract.CARRION)
+	check(carrion_origin == PassiveCatalog.achievement_origin(GROUNDED) and Origins.kind_of(carrion_origin) == PassiveCatalog.ORIGIN_ACHIEVEMENT
+		and PassiveCatalog.origin_achievement(Contract.CARRION) == GROUNDED and PassiveCatalog.origin_node(Contract.CARRION) == &""
+		and PassiveCatalog.origin_character(Contract.CARRION) == &"" and PassiveCatalog.passive_of_node(&"") == PassiveCatalog.NONE,
+		"Carrion Swarm: exact complete achievement origin %s (no node, no character)" % GROUNDED)
+	var carrion_described := Origins.describe(null, carrion_origin, _achievement_name(GROUNDED))
+	check(int(carrion_described.cost) == 0 and String(carrion_described.origin_name) == "Grounded"
+		and StringName(carrion_described.lost_on) == Origins.LOST_ON_NOTHING and not bool(carrion_described.owned),
+		"Carrion Swarm: no price, named Grounded, nothing removes it")
 	for character_id: StringName in [GUN, REAPER, SCATTER]:
 		var listed := false
 		for node: Dictionary in TreeCatalog.passive_nodes_for(character_id):
@@ -296,6 +322,10 @@ func _test_catalog() -> void:
 	check(PassiveCatalog.origin_node(WARDEN) == WARDEN_NODE, "origin() is a copy: callers never change the table")
 	check(PassiveCatalog.origin(&"thorn_aura").is_empty() and PassiveCatalog.origin_kind(&"thorn_aura") == &""
 		and PassiveCatalog.origin_node(&"") == &"", "an unknown passive has no origin")
+	check(PassiveCatalog.passive_of_node(&"desert_reaper.no_such_node") == PassiveCatalog.NONE
+		and PassiveCatalog.passive_of_node(&"shared.no_such_node") == PassiveCatalog.NONE
+		and PassiveCatalog.passive_of_node(StringName(GROUNDED)) == PassiveCatalog.NONE,
+		"an unknown node (or an achievement id) sells no passive")
 	check(StringName(TreeCatalog.node(WARDEN_NODE).get("passive", &"")) == WARDEN
 		and StringName(TreeCatalog.node(SCRAP_NODE).get("character", &"")) == SCATTER, "the tree nodes still sell their passives")
 	var fresh := _rich({})
@@ -412,7 +442,11 @@ func _test_achievement() -> void:
 	check(not profile.grant_achievement(GROUNDED) and Origins.owns(profile, origin), "a second grant changes nothing")
 	var other := PassiveCatalog.achievement_origin(&"enemies_defeated_1000")
 	check(Origins.is_complete(other) and not Origins.owns(profile, other), "a different, unearned achievement is not owned")
-	check(PassiveRules.owned_passives(profile).is_empty(), "no shipped passive is granted by an achievement")
+	# CHANGED CONTRACT (Carrion Swarm): Grounded now grants exactly ONE shipped
+	# passive (Carrion Swarm) and nothing else; the character / shared origins
+	# owned above were removed by the respecs.
+	check(PassiveRules.owned_passives(profile) == [Contract.CARRION] and PassiveRules.is_owned(profile, Contract.CARRION),
+		"Grounded grants exactly Carrion Swarm, kept through both respecs")
 
 
 # ---------------------------------------------------------------- negative --
@@ -478,7 +512,17 @@ func _test_service() -> void:
 	# keep their exact character origins, the fourth is the shared node.
 	# CHANGED CONTRACT (Phantom Executioner): five known passives; the fifth is
 	# the Reaper's second tree node (checked exactly below).
-	check(known.size() == Contract.PASSIVE_COUNT, "five known passives")
+	# CHANGED CONTRACT (Carrion Swarm): six known passives; the sixth is the
+	# achievement origin, owned through the loaded old save's Grounded.
+	check(known.size() == Contract.PASSIVE_COUNT and Contract.PASSIVE_COUNT == 6, "six known passives")
+	var carrion_known: Dictionary = known[5] if known.size() > 5 else {}
+	check(StringName(carrion_known.get("id", &"")) == Contract.CARRION
+		and StringName(carrion_known.get("origin_kind", &"")) == &"achievement"
+		and StringName(carrion_known.get("origin_achievement", &"")) == GROUNDED
+		and String(carrion_known.get("origin_name", "")) == "Grounded" and int(carrion_known.get("cost", -1)) == 0
+		and StringName(carrion_known.get("origin_node", &"x")) == &"" and StringName(carrion_known.get("lost_on", &"x")) == &""
+		and bool(carrion_known.get("owned", false)),
+		"Carrion Swarm: the view carries its exact achievement origin, owned through the old save")
 	var phantom_known: Dictionary = known[4] if known.size() > 4 else {}
 	check(StringName(phantom_known.get("id", &"")) == Contract.PHANTOM
 		and StringName(phantom_known.get("origin_kind", &"")) == &"character_node"

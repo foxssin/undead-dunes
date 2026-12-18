@@ -330,8 +330,13 @@ func _test_model() -> void:
 		and PassiveCatalog.category(SCRAP) == &"defensive", "Warden / Sentinel offensive, Scrap defensive")
 	check(PassiveCatalog.category(TOTEM) == &"offensive" and PassiveCatalog.in_category(&"offensive") == Contract.OFFENSIVE
 		and PassiveCatalog.in_category(&"defensive") == Contract.DEFENSIVE, "Thunder Totem is offensive (appended to that filter)")
-	check(PassiveCatalog.category(Contract.PHANTOM) == &"offensive" and PassiveCatalog.in_category(&"offensive").back() == Contract.PHANTOM,
-		"Phantom Executioner is offensive (appended last to that filter)")
+	# CHANGED CONTRACT (Carrion Swarm): Phantom Executioner keeps its place in
+	# the Offensive filter; Carrion Swarm is appended last after it.
+	check(PassiveCatalog.category(Contract.PHANTOM) == &"offensive" and PassiveCatalog.in_category(&"offensive")[3] == Contract.PHANTOM
+		and Contract.has_prefix(PassiveCatalog.in_category(&"offensive"), Contract.OFFENSIVE_BEFORE_CARRION),
+		"Phantom Executioner is offensive (fourth in that filter, the earlier order unchanged)")
+	check(PassiveCatalog.category(Contract.CARRION) == &"offensive" and PassiveCatalog.in_category(&"offensive").back() == Contract.CARRION,
+		"Carrion Swarm is offensive (appended last to that filter)")
 	check(PassiveCatalog.in_category(&"") == PassiveCatalog.ids() and PassiveCatalog.in_category(&"utility").is_empty(),
 		"All lists every passive; Utility is empty (handled by the dialog)")
 	check(PassiveCatalog.source_messages().has("Offensive") and PassiveCatalog.source_messages().has("Utility"),
@@ -422,7 +427,7 @@ func _test_model() -> void:
 		and String(Effect.call("base_text", WARDEN)) == String(tree_script.call("warden_numbers_text"))
 		and String(Effect.call("base_text", SCRAP)) == String(tree_script.call("scrap_numbers_text")),
 		"base forms are the Skill Tree's exact texts")
-	for passive_id: StringName in [WARDEN, SENTINEL, SCRAP, TOTEM, Contract.PHANTOM]:
+	for passive_id: StringName in [WARDEN, SENTINEL, SCRAP, TOTEM, Contract.PHANTOM, Contract.CARRION]:
 		var ranks: Dictionary = Effect.call("upgrade_ranks", passive_id)
 		var entries: Array = ranks.get("ranks", [])
 		var matches := entries.size() == 3 and int(ranks.max_rank) == 3
@@ -523,12 +528,32 @@ func _test_open() -> void:
 		and card_in_list(picker, Contract.PHANTOM), "Down: Phantom Executioner focused, selected and scrolled into the visible list")
 	check(String(states[Contract.PHANTOM]) == "Locked: 8 SP in the Desert Reaper tree",
 		"Phantom Executioner: Locked with its price and origin tree")
+	# CHANGED CONTRACT (Carrion Swarm): Phantom Executioner is no longer the
+	# last card; the appended Carrion Swarm card comes first, then the footer.
+	# The same footer / return checks now run from the new last card.
 	await tap_key(KEY_DOWN)
-	check(root.gui_get_focus_owner() == button_of(picker, "unequip_button") and StringName(picker.get("selected")) == Contract.PHANTOM,
-		"Down from the last card: the footer's first enabled button (Unequip); Phantom Executioner stays selected")
+	check(StringName(picker.get("selected")) == Contract.CARRION
+		and root.gui_get_focus_owner() == picker.call("card_button", Contract.CARRION)
+		and card_in_list(picker, Contract.CARRION), "Down: Carrion Swarm focused, selected and scrolled into the visible list")
+	check(String(states[Contract.CARRION]) == "Locked: earn the achievement Grounded",
+		"Carrion Swarm: Locked, naming its achievement (no price)")
+	var carrion_detail := String(picker.call("detail_text"))
+	check(carrion_detail.contains("Carrion Swarm: earn the achievement Grounded to unlock it for good.")
+		and carrion_detail.contains(String(Effect.call("base_text", Contract.CARRION)))
+		and carrion_detail.contains("Vultures per wave: 3 -> 5") and carrion_detail.contains("Rank 3/3"),
+		"the locked Carrion Swarm names its achievement, base form and run ranks")
+	check(button_of(picker, "equip_button").disabled and status_of(picker) == "Locked: earn its achievement first. Nothing was changed.",
+		"Equip is off for the locked achievement passive, with its own reason")
+	await tap_key(KEY_DOWN)
+	check(root.gui_get_focus_owner() == button_of(picker, "unequip_button") and StringName(picker.get("selected")) == Contract.CARRION,
+		"Down from the last card: the footer's first enabled button (Unequip); Carrion Swarm stays selected")
+	await tap_key(KEY_UP)
+	check(root.gui_get_focus_owner() == picker.call("card_button", Contract.CARRION)
+		and StringName(picker.get("selected")) == Contract.CARRION, "Up from the footer: back on the selected card")
 	await tap_key(KEY_UP)
 	check(root.gui_get_focus_owner() == picker.call("card_button", Contract.PHANTOM)
-		and StringName(picker.get("selected")) == Contract.PHANTOM, "Up from the footer: back on the selected card")
+		and StringName(picker.get("selected")) == Contract.PHANTOM and card_in_list(picker, Contract.PHANTOM),
+		"Up: Phantom Executioner focused, selected and visible again")
 	var phantom_detail := String(picker.call("detail_text"))
 	check(phantom_detail.contains("Phantom Executioner: buy it in the Desert Reaper tree for 8 SP (needs Weapon Damage rank 1).")
 		and phantom_detail.contains(String(Effect.call("base_text", Contract.PHANTOM)))
@@ -572,9 +597,11 @@ func _test_open() -> void:
 		&"utility": Contract.filter_label("Utility", Contract.UTILITY.size())}
 	# CHANGED CONTRACT (Phantom Executioner): All 5, Offensive 4 (Defensive /
 	# Utility unchanged).
-	check(String(expected[&""]) == "All (5)" and String(expected[&"offensive"]) == "Offensive (4)"
+	# CHANGED CONTRACT (Carrion Swarm): All 6, Offensive 5 (Defensive /
+	# Utility unchanged).
+	check(String(expected[&""]) == "All (6)" and String(expected[&"offensive"]) == "Offensive (5)"
 		and String(expected[&"defensive"]) == "Defensive (1)" and String(expected[&"utility"]) == "Utility (0)",
-		"the expected filter labels are All (5), Offensive (4), Defensive (1), Utility (0)")
+		"the expected filter labels are All (6), Offensive (5), Defensive (1), Utility (0)")
 	for target: StringName in [&"", &"offensive", &"defensive", &"utility"]:
 		check(String((picker.call("filter_button", target) as Button).text) == String(expected[target]),
 			"filter label %s" % expected[target])
@@ -593,13 +620,14 @@ func _test_open() -> void:
 	check((picker.call("visible_cards") as Array) == [SCRAP] and StringName(picker.get("selected")) == SCRAP,
 		"Defensive: only Scrap Guardians")
 	await click(picker.call("filter_button", &"offensive"))
-	check((picker.call("visible_cards") as Array) == [WARDEN, SENTINEL, TOTEM, Contract.PHANTOM]
+	# CHANGED CONTRACT (Carrion Swarm): appended to the Offensive list.
+	check((picker.call("visible_cards") as Array) == [WARDEN, SENTINEL, TOTEM, Contract.PHANTOM, Contract.CARRION]
 		and (picker.call("visible_cards") as Array) == Contract.OFFENSIVE,
-		"Offensive: Warden Blades, Sentinel Revolvers, Thunder Totem and Phantom Executioner")
+		"Offensive: Warden Blades, Sentinel Revolvers, Thunder Totem, Phantom Executioner and Carrion Swarm")
 	await click(picker.call("filter_button", &""))
 	check((picker.call("visible_cards") as Array).size() == Contract.PASSIVE_COUNT
 		and (picker.call("visible_cards") as Array) == Contract.PASSIVES and loadout_text() == before,
-		"All again (five cards in catalog order); filters changed nothing")
+		"All again (six cards in catalog order); filters changed nothing")
 	check(inside(picker.get("box")) and inside(button_of(picker, "equip_button")) and inside(button_of(picker, "back_button")),
 		"the dialog and its buttons lie inside the window")
 	check(resolved(picker), "every text resolved")
@@ -802,12 +830,14 @@ func _test_locale() -> void:
 		# CHANGED CONTRACT (Thunder Totem): All counts four passives.
 		# CHANGED CONTRACT (Phantom Executioner): All counts five passives; the
 		# new card name is translated as well.
-		"de": {"title": "Passive für Platz 1 wählen", "all": "Alle (5)", "utility": "Nützlich (0)", "decimal": "0,8",
+		# CHANGED CONTRACT (Carrion Swarm): All counts six cards; its name is
+		# translated too.
+		"de": {"title": "Passive für Platz 1 wählen", "all": "Alle (6)", "utility": "Nützlich (0)", "decimal": "0,8",
 			"empty_hint": "Wähle eine andere Kategorie, um verfügbare Passive zu sehen.", "totem": "Donnertotem",
-			"phantom": "Phantomhenker"},
-		"pl": {"title": "Wybierz zdolność pasywną dla miejsca 1", "all": "Wszystkie (5)", "utility": "Użytkowe (0)",
+			"phantom": "Phantomhenker", "carrion": "Aasschwarm"},
+		"pl": {"title": "Wybierz zdolność pasywną dla miejsca 1", "all": "Wszystkie (6)", "utility": "Użytkowe (0)",
 			"decimal": "0,8", "empty_hint": "Wybierz inną kategorię, aby zobaczyć dostępne zdolności pasywne.",
-			"totem": "Totem Gromu", "phantom": "Widmowy Kat"},
+			"totem": "Totem Gromu", "phantom": "Widmowy Kat", "carrion": "Rój Padlinożerców"},
 	}
 	for locale: String in ["de", "pl"]:
 		owned_profile(true)
@@ -827,6 +857,9 @@ func _test_locale() -> void:
 		var phantom_card: Button = picker.call("card_button", Contract.PHANTOM)
 		check(phantom_card != null and String((phantom_card.find_child("Name", true, false) as Label).text) == String(data.phantom),
 			"%s: the Phantom Executioner card name is translated" % locale)
+		var carrion_card: Button = picker.call("card_button", Contract.CARRION)
+		check(carrion_card != null and String((carrion_card.find_child("Name", true, false) as Label).text) == String(data.carrion),
+			"%s: the Carrion Swarm card name is translated" % locale)
 		await click(picker.call("filter_button", &"utility"))
 		check(resolved(picker) and (picker.get("empty_label") as Label).is_visible_in_tree()
 			and not String((picker.get("empty_label") as Label).text).begins_with("No passives"),

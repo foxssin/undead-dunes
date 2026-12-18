@@ -27,6 +27,11 @@ extends Node
 #                   every few seconds on the most wounded visible enemy; no
 #                   idle follower
 #   phantom_view    its ONE PhantomExecutionerView (fixed sprite pools)
+#   swarm           one CarrionSwarmEffect when Carrion Swarm is equipped
+#                   (granted by the achievement Grounded): waves of undead
+#                   vultures diving through a nearby visible group every few
+#                   seconds; no idle or orbiting follower
+#   swarm_view      its ONE CarrionSwarmView (fixed sprite pools)
 #   Any three may be equipped together (Shared Passive Slots III):
 #   independent effects, independent run ranks (their own level-up cards),
 #   independent query / ray / projectile / audio budgets. A Warden-only or
@@ -46,8 +51,9 @@ extends Node
 #                        and RESULT freeze every passive; no catch-up
 #   cancel_for_travel()  AREA_TRAVEL entry: everything hidden; blade ledger,
 #                        pulse charge, live revolver shots and flashes,
-#                        every live totem / arc and a pending phantom
-#                        follow-up with its drawn phantom are dropped; they reappear at
+#                        every live totem / arc, a pending phantom
+#                        follow-up with its drawn phantom and every vulture
+#                        in flight with a pending second wave are dropped; they reappear at
 #                        the player on the first PLAYING step of the new area
 #                        (same ranks; totems with their next wave)
 #   cancel_for_result()  SECURED finale, RESULT (death included): closes for
@@ -74,6 +80,9 @@ const TotemView := preload("res://scripts/passives/thunder_totem_view.gd")
 const PhantomRules := preload("res://scripts/passives/phantom_executioner_rules.gd")
 const PhantomEffect := preload("res://scripts/passives/phantom_executioner_effect.gd")
 const PhantomView := preload("res://scripts/passives/phantom_executioner_view.gd")
+const SwarmRules := preload("res://scripts/passives/carrion_swarm_rules.gd")
+const SwarmEffect := preload("res://scripts/passives/carrion_swarm_effect.gd")
+const SwarmView := preload("res://scripts/passives/carrion_swarm_view.gd")
 const RANK_NUMERALS: Array[String] = ["", " I", " II", " III"]
 
 var flow: RunFlow
@@ -89,6 +98,8 @@ var totem: TotemEffect = null
 var totem_view: Node3D = null
 var phantom: PhantomEffect = null
 var phantom_view: Node3D = null
+var swarm: SwarmEffect = null
+var swarm_view: Node3D = null
 var closed := false
 var _setup_done := false
 # Diagnostics.
@@ -134,6 +145,11 @@ func setup(run_flow: RunFlow, actor: Node3D, frozen_passives: Array, sfx_sink: C
 		add_child(phantom_view)
 		phantom = PhantomEffect.new()
 		phantom.setup(run_flow, actor, sfx_sink, phantom_view)
+	if equipped.has(SwarmRules.ID):
+		swarm_view = SwarmView.new()
+		add_child(swarm_view)
+		swarm = SwarmEffect.new()
+		swarm.setup(run_flow, actor, sfx_sink, swarm_view)
 	return true
 
 
@@ -179,6 +195,9 @@ func advance(delta: float) -> void:
 	# The phantom's cut may end the run itself; the effect stops at once.
 	if phantom != null and not closed and flow.is_playing() and not flow.secured:
 		phantom.advance(delta, passive_rank(PhantomRules.ID), space)
+	# A vulture's strike may end the run itself; the effect stops at once.
+	if swarm != null and not closed and flow.is_playing() and not flow.secured:
+		swarm.advance(delta, passive_rank(SwarmRules.ID), space)
 
 
 func _space() -> PhysicsDirectSpaceState3D:
@@ -188,7 +207,7 @@ func _space() -> PhysicsDirectSpaceState3D:
 
 
 func cancel_for_travel() -> void:
-	if warden == null and sentinel == null and scrap == null and totem == null and phantom == null:
+	if warden == null and sentinel == null and scrap == null and totem == null and phantom == null and swarm == null:
 		return
 	travel_cancels += 1
 	if warden != null:
@@ -205,6 +224,10 @@ func cancel_for_travel() -> void:
 		# The pending follow-up and the drawn phantom are dropped; rank and
 		# strike countdown stay.
 		phantom.reset_transient()
+	if swarm != null:
+		# Every vulture in flight and a pending second wave are dropped; rank
+		# and wave countdown stay.
+		swarm.reset_transient()
 	changed.emit()
 
 
@@ -222,6 +245,8 @@ func cancel_for_result() -> void:
 		totem.close()
 	if phantom != null:
 		phantom.close()
+	if swarm != null:
+		swarm.close()
 	for view: Node3D in _views():
 		view.call("clear")
 	changed.emit()
@@ -237,6 +262,8 @@ func _exit_tree() -> void:
 		totem.close()
 	if phantom != null:
 		phantom.close()
+	if swarm != null:
+		swarm.close()
 
 
 func owned_visuals() -> Array[Node3D]:
@@ -261,6 +288,8 @@ func _views() -> Array[Node3D]:
 		result.append(totem_view)
 	if phantom_view != null and is_instance_valid(phantom_view):
 		result.append(phantom_view)
+	if swarm_view != null and is_instance_valid(swarm_view):
+		result.append(swarm_view)
 	return result
 
 
@@ -297,6 +326,12 @@ func hud_state() -> Dictionary:
 				"rank": phantom_rank, "damage": PhantomRules.hit_damage(phantom_rank),
 				"hits": PhantomRules.hits_per_strike(phantom_rank), "execute": PhantomRules.executes(phantom_rank),
 				"next_strike": phantom.cooldown, "pending": phantom.pending_count(), "closed": closed})
+		elif passive_id == SwarmRules.ID and swarm != null:
+			var swarm_rank := passive_rank(SwarmRules.ID)
+			entries.append({"id": SwarmRules.ID, "name": PassiveCatalog.display_name(SwarmRules.ID),
+				"rank": swarm_rank, "damage": SwarmRules.DAMAGE, "birds": SwarmRules.birds_per_wave(swarm_rank),
+				"targets": SwarmRules.targets_per_bird(swarm_rank), "waves": SwarmRules.waves_per_volley(swarm_rank),
+				"next_wave": swarm.cooldown, "live_birds": swarm.live_count(), "closed": closed})
 	if entries.is_empty():
 		return {}
 	var result: Dictionary = entries[0].duplicate()
@@ -323,4 +358,5 @@ func snapshot() -> Dictionary:
 		"scrap": scrap.snapshot() if scrap != null else {},
 		"totem": totem.snapshot() if totem != null else {},
 		"phantom": phantom.snapshot() if phantom != null else {},
+		"swarm": swarm.snapshot() if swarm != null else {},
 		"views": get_child_count()}

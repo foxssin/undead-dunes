@@ -44,6 +44,11 @@ extends RefCounted
 #                        (8 Reaper SP, requires Weapon Damage 1; the
 #                        Reaper's SECOND passive node, a sibling of
 #                        the first Ultimate)
+#   carrion_swarm        achievement                                 carrion_swarm
+#                        carrion_vultures_defeated_25 ("Grounded";
+#                        permanent once earned, existing saves
+#                        included; no Skill Points, no respec
+#                        removes it)
 #
 # Catalog order is the stable display order (loadout panel, passive
 # selection dialog); entries are only ever APPENDED.
@@ -64,6 +69,7 @@ const SENTINEL_REVOLVERS := &"sentinel_revolvers"
 const SCRAP_GUARDIANS := &"scrap_guardians"
 const THUNDER_TOTEM := &"thunder_totem"
 const PHANTOM_EXECUTIONER := &"phantom_executioner"
+const CARRION_SWARM := &"carrion_swarm"
 const NONE := &""
 
 # Origin kinds (see ORIGIN DESCRIPTORS). Stable data values: never rename.
@@ -112,6 +118,12 @@ const PASSIVES := [
 		"upgrade_id": &"phantom_executioner", "name": "Phantom Executioner",
 		"description": "Every few seconds a hooded phantom appears behind the most wounded visible enemy near you and cuts it with a luminous scythe. Works for every character once equipped; level-ups can improve it.",
 		"icon": &"phantom_executioner", "category": CATEGORY_OFFENSIVE},
+	# Appended: the first passive granted by an ACHIEVEMENT origin.
+	{"id": CARRION_SWARM,
+		"origin": {"kind": ORIGIN_ACHIEVEMENT, "achievement": &"carrion_vultures_defeated_25"},
+		"upgrade_id": &"carrion_swarm", "name": "Carrion Swarm",
+		"description": "Every few seconds a flock of undead vultures dives through a nearby visible group of enemies and rakes them. Works for every character once equipped; level-ups can improve it.",
+		"icon": &"carrion_swarm", "category": CATEGORY_OFFENSIVE},
 ]
 
 
@@ -189,6 +201,11 @@ static func _id(value: Variant) -> StringName:
 
 
 static func passive_of_node(node_id: StringName) -> StringName:
+	# The passive a skill node sells; NONE for an unknown node and for the
+	# empty id (achievement origins report &"" as their node and must never
+	# match it).
+	if node_id == &"":
+		return NONE
 	for passive_id in ids():
 		if origin_node(passive_id) == node_id:
 			return passive_id

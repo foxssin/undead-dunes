@@ -385,6 +385,41 @@ const SFX := {
 			{"wave": "pulse", "duty": 0.125, "f0": 220.0, "f1": 150.0, "at": 0.01, "len": 0.14, "vol": 0.1, "attack": 0.03, "release": 0.07},
 		],
 	},
+	&"carrion_cry": {
+		# CARRION SWARM (achievement passive, scripts/passives/): ONE raspy cry
+		# per LAUNCHED wave (never per bird or hit; the rank III second wave
+		# uses its own, higher pitch). Two detuned, heavily wobbling narrow
+		# pulses falling from a low croak (the rasp of a dead throat), a
+		# band-limited noise hiss under them and a faint rising spectral
+		# shimmer: hoarse and hollow, clearly unlike the living Carrion
+		# Vulture's thin screech and every other passive cue. Its own one-voice
+		# group with a 0.3 s floor (the 0.65 s second wave still sounds);
+		# steal_pool false: it only takes a FREE voice and never evicts a
+		# weapon, UI or warning voice. Original synthesized material.
+		"volume_db": -17.0, "pitch_jitter": 0.05, "group": &"carrion_swarm", "max_voices": 1,
+		"min_interval": 0.3, "steal": false, "priority": 1, "steal_pool": false, "gameplay": true,
+		"layers": [
+			{"wave": "pulse", "duty": 0.125, "f0": 640.0, "f1": 360.0, "len": 0.34, "vol": 0.26, "vib_rate": 44.0, "vib_depth": 0.09, "attack": 0.012, "release": 0.12},
+			{"wave": "pulse", "duty": 0.25, "f0": 662.0, "f1": 372.0, "at": 0.018, "len": 0.3, "vol": 0.14, "vib_rate": 37.0, "vib_depth": 0.11, "attack": 0.012, "release": 0.1},
+			{"wave": "noise", "f0": 22050.0, "lp0": 3600.0, "lp1": 1100.0, "len": 0.32, "vol": 0.2, "attack": 0.02, "release": 0.12, "seed": 0xCA77},
+			{"wave": "triangle", "f0": 2200.0, "f1": 3000.0, "at": 0.08, "len": 0.2, "vol": 0.06, "vib_rate": 7.0, "vib_depth": 0.03, "attack": 0.04, "release": 0.1},
+		],
+	},
+	&"carrion_rend": {
+		# CARRION SWARM: at most ONE rend per physics step in which a vulture
+		# struck (never per bird or per hit), requested in the SAME step as the
+		# hit and its feather burst. A short rising wing whoosh, a dry noise rip
+		# of talons and a small falling thud. Its own one-voice group with a
+		# short floor; steal_pool false: it only takes a FREE voice and never
+		# evicts a weapon, UI or warning voice. Original synthesized material.
+		"volume_db": -19.0, "pitch_jitter": 0.06, "group": &"carrion_rend", "max_voices": 1,
+		"min_interval": 0.09, "steal": false, "priority": 1, "steal_pool": false, "gameplay": true,
+		"layers": [
+			{"wave": "noise", "f0": 22050.0, "lp0": 2400.0, "lp1": 8000.0, "len": 0.08, "vol": 0.34, "attack": 0.03, "release": 0.03, "seed": 0xFE47},
+			{"wave": "noise", "short": true, "f0": 3200.0, "at": 0.05, "len": 0.05, "vol": 0.26, "decay": 45.0, "attack": 0.001, "seed": 0xFE48},
+			{"wave": "triangle", "f0": 260.0, "f1": 140.0, "at": 0.05, "len": 0.06, "vol": 0.2, "attack": 0.002, "release": 0.03},
+		],
+	},
 	&"bloated_spit_charge": {
 		# BLOATED POISON SPIT (ballistic lob): ONE wet, rising gurgle when a
 		# warning starts (never per frame). Bubbly low-passed noise swelling

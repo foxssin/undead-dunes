@@ -9,7 +9,8 @@ extends RefCounted
 # Palette: sand S, bronze B, dark D, teal (Reaper / spectral) T, pale P,
 # rust R, green G, azure A (Sentinel Revolvers), metal M (Scrap Guardians),
 # yellow Y and violet V (Thunder Totem's lightning), indigo I (Phantom
-# Executioner's cloak). Unknown ids fall back to
+# Executioner's cloak), carrion plum C and ember E (Carrion Swarm's undead
+# vulture; its spectral rim is the green G). Unknown ids fall back to
 # "node". A shared node that SELLS a passive shows that passive's icon.
 # ---------------------------------------------------------------------------
 
@@ -28,6 +29,8 @@ const COLORS := {
 	"Y": Color(1.0, 0.9, 0.3), "V": Color(0.58, 0.44, 1.0),
 	# Indigo: the Phantom Executioner's cloak.
 	"I": Color(0.24, 0.2, 0.46),
+	# Carrion plum / ember: the Carrion Swarm's undead vulture and its eyes.
+	"C": Color(0.42, 0.26, 0.4), "E": Color(1.0, 0.32, 0.2),
 }
 const MAPS := {
 	&"weapon_damage": [
@@ -69,6 +72,13 @@ const MAPS := {
 	&"phantom_executioner": [
 		"...PPPPPP...", "..P.....PB..", ".P.TTTT..B..", "..TIIIIT.B..", "..TIDDIT.B..", "..TPDDPT.B..",
 		"..TIDDITB...", ".TIIIIIBT...", ".TIIIIBIT...", ".TIIIBIIT...", "..TITBIT....", "..T.TBT.T...",
+	],
+	# An undead vulture diving at the viewer: plum wings raised in a V with
+	# spectral green rims, a bone skull head with ember eyes and a dark beak,
+	# a short tail and two falling spectral / pale feathers.
+	&"carrion_swarm": [
+		"G..........G", "CG........GC", "CCG.PPPP.GCC", ".CCGPEEPGCC.", ".CCCPPPPCCC.", "..CCCPPCCC..",
+		"...CCDDCC...", "....CCCC....", "....GCCG....", ".....GG.....", "..G.....P...", ".GG....PG...",
 	],
 	# Base-stat nodes (keyed by the node's stat id): a heart (Vitality),
 	# a shield (Armour) and a lucky coin (Fortune).

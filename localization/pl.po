@@ -4678,3 +4678,33 @@ msgstr "KRÓLEWSKI GROBOWIEC"
 
 msgid "KING'S SEAL"
 msgstr "PIECZĘĆ KRÓLA"
+
+msgid "Carrion Swarm"
+msgstr "Rój Padlinożerców"
+
+msgid "Every few seconds a flock of undead vultures dives through a nearby visible group of enemies and rakes them. Works for every character once equipped; level-ups can improve it."
+msgstr "Co kilka sekund stado nieumarłych sępów nurkuje przez pobliską widoczną grupę wrogów i ją rozszarpuje. Działa dla każdej postaci po założeniu; awanse mogą go ulepszyć."
+
+msgid "CARRION SWARM"
+msgstr "RÓJ PADLINOŻERCÓW"
+
+msgid "Improve your equipped Carrion Swarm: more vultures per wave, then birds that rake several enemies, then a second full wave."
+msgstr "Ulepsz założony Rój Padlinożerców: więcej sępów w fali, potem ptaki rozszarpujące kilku wrogów, a potem druga pełna fala."
+
+msgid "Base form: every {interval} s {birds} vultures dive through the largest visible group of enemies within {range} m, each raking {targets} enemy for {damage} damage; walls stop them. The same for every character; level-ups add up to {ranks} run ranks."
+msgstr "Forma podstawowa: co {interval} s {birds} sępy nurkują przez największą widoczną grupę wrogów w promieniu {range} m, a każdy rozszarpuje {targets} wroga za {damage} obrażeń; ściany je zatrzymują. Tak samo dla każdej postaci; awanse dają do {ranks} rang w rozgrywce."
+
+msgid "Vultures per wave: {before} -> {after}"
+msgstr "Sępy w fali: {before} -> {after}"
+
+msgid "Enemies each vulture rakes: {before} -> {after}, never the same one twice"
+msgstr "Wrogowie rozszarpani przez sępa: {before} -> {after}, nigdy ten sam dwa razy"
+
+msgid "Waves per swoop: {before} -> {after}, the second {seconds} later"
+msgstr "Fale na nalot: {before} -> {after}, druga {seconds} później"
+
+msgid "The second wave searches again; no group, no wave"
+msgstr "Druga fala szuka od nowa; bez grupy nie ma fali"
+
+msgid "Visible enemies on your level only; walls stop the vultures"
+msgstr "Tylko widoczni wrogowie na twoim poziomie; ściany zatrzymują sępy"

@@ -4965,3 +4965,34 @@ msgstr "ROYAL TOMB"
 
 msgid "KING'S SEAL"
 msgstr "KING'S SEAL"
+
+#. Carrion Swarm: the passive granted by the achievement Grounded.
+msgid "Carrion Swarm"
+msgstr "Carrion Swarm"
+
+msgid "Every few seconds a flock of undead vultures dives through a nearby visible group of enemies and rakes them. Works for every character once equipped; level-ups can improve it."
+msgstr "Every few seconds a flock of undead vultures dives through a nearby visible group of enemies and rakes them. Works for every character once equipped; level-ups can improve it."
+
+msgid "CARRION SWARM"
+msgstr "CARRION SWARM"
+
+msgid "Improve your equipped Carrion Swarm: more vultures per wave, then birds that rake several enemies, then a second full wave."
+msgstr "Improve your equipped Carrion Swarm: more vultures per wave, then birds that rake several enemies, then a second full wave."
+
+msgid "Base form: every {interval} s {birds} vultures dive through the largest visible group of enemies within {range} m, each raking {targets} enemy for {damage} damage; walls stop them. The same for every character; level-ups add up to {ranks} run ranks."
+msgstr "Base form: every {interval} s {birds} vultures dive through the largest visible group of enemies within {range} m, each raking {targets} enemy for {damage} damage; walls stop them. The same for every character; level-ups add up to {ranks} run ranks."
+
+msgid "Vultures per wave: {before} -> {after}"
+msgstr "Vultures per wave: {before} -> {after}"
+
+msgid "Enemies each vulture rakes: {before} -> {after}, never the same one twice"
+msgstr "Enemies each vulture rakes: {before} -> {after}, never the same one twice"
+
+msgid "Waves per swoop: {before} -> {after}, the second {seconds} later"
+msgstr "Waves per swoop: {before} -> {after}, the second {seconds} later"
+
+msgid "The second wave searches again; no group, no wave"
+msgstr "The second wave searches again; no group, no wave"
+
+msgid "Visible enemies on your level only; walls stop the vultures"
+msgstr "Visible enemies on your level only; walls stop the vultures"

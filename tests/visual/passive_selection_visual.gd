@@ -45,6 +45,7 @@ const SENTINEL := &"sentinel_revolvers"
 const SCRAP := &"scrap_guardians"
 const TOTEM := &"thunder_totem"
 const PHANTOM := &"phantom_executioner"
+const CARRION := &"carrion_swarm"
 const MIN_PHYSICAL_FONT := 10.0
 const SECTION_MINIMUMS := {"states": 120, "interaction": 24, "layout": 36}
 
@@ -461,7 +462,8 @@ func _layout_scenario(dimensions: Vector2i, locale: String) -> void:
 	# scrolls every card fully into view, at 640x480 too.
 	# CHANGED CONTRACT (Phantom Executioner): five cards; the appended last
 	# card must scroll fully into view as well.
-	for passive_id: StringName in [WARDEN, SENTINEL, SCRAP, TOTEM, PHANTOM]:
+	# CHANGED CONTRACT (Carrion Swarm): six cards; the new last card too.
+	for passive_id: StringName in [WARDEN, SENTINEL, SCRAP, TOTEM, PHANTOM, CARRION]:
 		var card: Button = picker.call("card_button", passive_id)
 		scroll.ensure_control_visible(card)
 		await frames(2)
