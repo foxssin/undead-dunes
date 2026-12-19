@@ -51,13 +51,59 @@ func check_sheet(path: String) -> void:
 			failures += 1
 		region_count += 1
 
+func check_sprites(node: Node, source: String, parent_basis := Basis.IDENTITY) -> int:
+	var basis: Basis = parent_basis
+	if node is Node3D:
+		basis *= node.transform.basis
+	var count := 0
+	if node is Sprite3D:
+		var step: Vector2 = Vector2(basis.x.length(), basis.y.length()) * node.pixel_size
+		if not step.is_equal_approx(Vector2.ONE * WorldPixel.SIZE) \
+				or node.texture_filter != BaseMaterial3D.TEXTURE_FILTER_NEAREST:
+			printerr("Unexpected world pixel size or filter in ", source, " / ", node.name, " ", step)
+			failures += 1
+		count += 1
+	for child in node.get_children():
+		count += check_sprites(child, source, basis)
+	return count
+
+
 func check_world_scale() -> void:
+	if WorldPixel.PIXELS_PER_METRE != 20:
+		printerr("Review authoring grid and baked atlas sizes")
+		failures += 1
+	for name in ["cactus", "field_rock"]:
+		var prop: Node = load("res://scenes/environment/" + name + ".tscn").instantiate()
+		if check_sprites(prop, name) == 0:
+			failures += 1
+		prop.free()
+	for art in [preload("res://scripts/presentation/actors/sidearm_art.gd"),
+			preload("res://scripts/presentation/actors/shotgun_art.gd"),
+			preload("res://scripts/presentation/actors/scythe_art.gd")]:
+		if not is_equal_approx(art.PIXEL_SIZE, WorldPixel.SIZE):
+			printerr("Unexpected weapon scale ", art.resource_path)
+			failures += 1
+	var paving := load("res://assets/environments/cistern/cistern_stone_floor.tres") as StandardMaterial3D
+	var repeats := Vector2(paving.uv1_scale.x, paving.uv1_scale.y)
+	var density := paving.albedo_texture.get_size() * repeats / Vector2(96, 72)
+	if not density.is_equal_approx(Vector2.ONE * WorldPixel.PIXELS_PER_METRE):
+		printerr("Unexpected cistern density ", density)
+		failures += 1
+	# Preserve native source-rig and fallback look contracts separately.
 	for name: String in ["gunslinger_rig", "scattergunner_rig", "desert_reaper_rig",
 			"gunslinger_motion", "scattergunner_motion", "desert_reaper_motion", "zombie_variant",
-			"tank_motion", "bloated_motion", "scarab_motion", "burrowing_scorpion_motion", "dune_abomination_motion",
+			"tank_motion", "bloated_motion", "scarab_motion", "burrowing_scorpion_motion",
+			"dune_abomination_motion", "gravebound_pursuer_motion",
 			"jackal_motion", "carrion_vulture_motion", "necropolis/necromancer", "necropolis/demi_reaper"]:
-		var expected := 0.025 if name.ends_with("_rig") else 0.05
+		var expected := 0.025
 		var scene := load("res://scenes/actors/visuals/"+name+".tscn") as PackedScene
+		if not name.ends_with("_rig"):
+			var actor := scene.instantiate()
+			if check_sprites(actor, name) == 0:
+				printerr("Missing actor sprite ", name)
+				failures += 1
+			actor.free()
+			continue
 		var state := scene.get_state()
 		var matches := 0
 		for i in state.get_node_count():
@@ -74,7 +120,7 @@ func check_world_scale() -> void:
 	for path in ["res://assets/tiles/desert_floor_02.tres", "res://assets/tiles/desert_floor_03.tres"]:
 		var sand := load(path) as ShaderMaterial
 		var tile := sand.get_shader_parameter("albedo_tex") as Texture2D
-		if not is_equal_approx(tile.get_width() * float(sand.get_shader_parameter("texture_scale")), 40.0):
+		if not is_equal_approx(tile.get_width() * float(sand.get_shader_parameter("texture_scale")), float(WorldPixel.PIXELS_PER_METRE)):
 			printerr("Unexpected world texel density in ", path)
 			failures += 1
 
