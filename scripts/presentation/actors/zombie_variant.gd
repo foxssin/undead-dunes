@@ -9,8 +9,9 @@ extends RefCounted
 # (original_appearance: the shipped resource, built-in body, AUTO death art,
 # no authored death art). Anything custom keeps its own presentation.
 #
-# VARIANT INDEX (index_for), 0..7, deterministic, NEVER an RNG draw:
-#   index = base + (mix(seed) & 3)     base 0 = Walker (0..3), 4 = Runner (4..7)
+# VARIANT INDEX (index_for), 0..15, deterministic, NEVER an RNG draw:
+#   index = base + (mix(seed) & 7)     base 0 = Walker, 8 = Runner
+#   Lower two bits choose the body. Bit 2 exchanges heads within its pair.
 #   seed  = Enemy.behavior_seed (configure_spawn's seed_value); an unseeded
 #           spawn (seed 0) uses its instance id like Enemy._melee_seed()
 #
@@ -33,10 +34,10 @@ const RUNNER_APPEARANCE_PATH := "res://data/appearances/runner.tres"
 const NONE := -1
 const KIND_WALKER := 0
 const KIND_RUNNER := 1
-const VARIANTS_PER_KIND := 4
-const VARIANT_COUNT := 8
+const VARIANTS_PER_KIND := 8
+const VARIANT_COUNT := 2 * VARIANTS_PER_KIND
 const WALKER_FIRST := 0
-const RUNNER_FIRST := 4
+const RUNNER_FIRST := VARIANTS_PER_KIND
 
 const ATLAS_COLUMNS := 20
 const CELL_WIDTH := 96

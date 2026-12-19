@@ -21,7 +21,7 @@ offset = Vector2(0, 42)
 cast_shadow = 0
 texture = ExtResource("2_motion")
 hframes = 28
-vframes = 8
+vframes = 16
 
 [node name="WeaponAnchor" type="Marker3D" parent="."]
 position = Vector3(0, 1.1, 0)

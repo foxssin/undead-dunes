@@ -1,6 +1,6 @@
 @tool
 extends Node2D
-## Skeletal rig (Skeleton2D + Bone2D + layered Sprite2D parts) for the eight desert zombies.
+## Skeletal rig (Skeleton2D + Bone2D + layered Sprite2D parts) for the desert zombie combinations.
 ##
 ## Each variant owns six parts on its sheet row (head, torso, upper arm, forearm, thigh, shin);
 ## the limb parts are reused for the far side with a shadow tint. The editable costume resources contain
@@ -14,7 +14,12 @@ extends Node2D
 	set(value):
 		runner = value
 		_mark_dirty()
-@export var variant: int = 0:
+## Swap heads only within the matching body pair (0/1 or 2/3).
+@export var alternate_head := false:
+	set(value):
+		alternate_head = value
+		_mark_dirty()
+@export_range(0, 3) var variant: int = 0:
 	set(value):
 		variant = value
 		_mark_dirty()
@@ -317,14 +322,13 @@ func _build() -> void:
 	var angle_art := runner_angles if runner else walker_angles
 	var front := direction == 0 or direction == 4
 	var rear := direction > 2
+	var head_row := variant ^ int(alternate_head)
+	var head_column: int = [0, 4, 5, 6, 1][direction]
+	parts[HEAD] = {"rect": Rect2(4 + 64 * head_column, 4 + 64 * head_row, 46, 50),
+		"top_x": 23.0, "bot_x": 23.0}
 	if direction != 2:
-		for piece in [HEAD, TORSO]:
-			if piece == HEAD and direction == 1:
-				continue
-			var size := Vector2(46, 50) if piece == HEAD else Vector2(50, 56)
-			var column: int = (1 if rear else 0) + piece * 2
-			parts[piece] = {"rect": Rect2(Vector2(4 + 64 * column, 4 + 64 * variant), size),
-				"top_x": size.x * 0.5, "bot_x": size.x * 0.5}
+		parts[TORSO] = {"rect": Rect2(196 if rear else 132, 4 + 64 * variant, 50, 56),
+			"top_x": 25.0, "bot_x": 25.0}
 	var torso_rect: Rect2 = parts[TORSO]["rect"]
 	var ts: float = float(LAYOUT[TORSO][0]) / torso_rect.size.y
 	var tw := torso_rect.size.x * ts
@@ -333,14 +337,14 @@ func _build() -> void:
 
 	_skeleton = Skeleton2D.new()
 	_skeleton.name = "Skeleton"
-	_skeleton.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_skeleton.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(_skeleton)
 	_hip = _bone(_skeleton, "Hip", Vector2(0.0, -THIGH_LEN - SHIN_LEN), -PI / 2.0, 8.0)
 	_torso = _bone(_hip, "Torso", Vector2.ZERO, -PI / 2.0, COLLAR_Y)
 	_part(_torso, tex if direction == 2 else angle_art, parts[TORSO], TORSO, Vector2(0.0, BELT_DROP), 6, false)
 	_head = _bone(_torso, "Head", Vector2(neck_x, -COLLAR_Y), -PI / 2.0,
 			float(LAYOUT[HEAD][0]) - NECK_TUCK)
-	_part(_head, angle_art if front or rear else tex, parts[HEAD], HEAD, Vector2(0.0, NECK_TUCK), 7, false)
+	_part(_head, angle_art, parts[HEAD], HEAD, Vector2(0.0, NECK_TUCK), 7, false)
 	for i in 2:
 		var far := i == 1
 		var tag := "Far" if far else "Near"

@@ -108,6 +108,9 @@ func _check_rig(rig, boxes: Dictionary) -> Dictionary:
 		for i in 6:
 			var b: Array = kind_boxes[int(rig.variant) * 6 + i]
 			inside = inside or Rect2(b[0], b[1], b[2], b[3]).encloses(sp.region_rect)
+		if sp.name == &"HeadArt":
+			var atlas: Texture2D = rig.runner_angles if rig.runner else rig.walker_angles
+			inside = sp.texture == atlas and sp.region_rect == Rect2(324, 4 + rig.variant * 64, 46, 50)
 		_expect(inside, label + ": region inside its variant part box")
 		if String(sp.name).contains("Far"):
 			far += 1

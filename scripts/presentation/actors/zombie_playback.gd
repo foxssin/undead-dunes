@@ -32,7 +32,7 @@ func configure_variant(index: int) -> void:
 	body.flip_h = false
 	facing = -1
 	row = clampi(index, 0, body.vframes - 1)
-	body.pixel_size = runner_pixel_size if row >= 4 else walker_pixel_size
+	body.pixel_size = runner_pixel_size if row >= body.vframes / 2 else walker_pixel_size
 	state = 0
 	time = float(row % 4) * 0.14
 	_process(0.0)
@@ -70,7 +70,7 @@ func _process(delta: float) -> void:
 		sequence = moving_attack_frames
 	if sequence.is_empty():
 		return
-	var speed := idle_fps if state == 0 else (attack_fps if state >= 2 else (run_fps if row >= 4 else walk_fps))
+	var speed := idle_fps if state == 0 else (attack_fps if state >= 2 else (run_fps if row >= body.vframes / 2 else walk_fps))
 	time = fmod(time + delta * speed, float(sequence.size()))
 	var target := Vector2i(clampi(sequence[int(time)], 0, body.hframes - 1), row)
 	if body.frame_coords != target:
