@@ -4,8 +4,8 @@ extends Control
 # These paths start at the RunHUD scene root. Every Control in this HUD
 # ignores mouse input so the panel cannot block aiming or shooting.
 @onready var side_panel: PanelContainer = $MarginContainer/PanelContainer
-@onready var mode_label: Label = $MarginContainer/PanelContainer/MarginContainer/VBoxContainer/ModeLabel
-@onready var time_label: Label = $MarginContainer/PanelContainer/MarginContainer/VBoxContainer/TimeLabel
+@onready var mode_label: Label = $MarginContainer/PanelContainer/MarginContainer/VBoxContainer/Header/Summary/ModeLabel
+@onready var time_label: Label = $MarginContainer/PanelContainer/MarginContainer/VBoxContainer/Header/Summary/TimeLabel
 @onready var kills_label: Label = $MarginContainer/PanelContainer/MarginContainer/VBoxContainer/KillsLabel
 @onready var difficulty_label: Label = $MarginContainer/PanelContainer/MarginContainer/VBoxContainer/DifficultyLabel
 
@@ -16,7 +16,7 @@ extends Control
 @onready var level_label: Label = $MarginContainer/PanelContainer/MarginContainer/VBoxContainer/LevelLabel
 @onready var xp_label: Label = $MarginContainer/PanelContainer/MarginContainer/VBoxContainer/XpLabel
 @onready var xp_progress: ProgressBar = $MarginContainer/PanelContainer/MarginContainer/VBoxContainer/XpProgress
-@onready var character_label: Label = $MarginContainer/PanelContainer/MarginContainer/VBoxContainer/CharacterLabel
+@onready var character_label: Label = $MarginContainer/PanelContainer/MarginContainer/VBoxContainer/Header/Summary/CharacterLabel
 
 # Infection and cures. The cure count is always shown (it is the
 # player's safety margin); the infection line and its bar appear only while
@@ -345,6 +345,12 @@ var _achievement_banner: Object = null
 var _boss_banner_laid_out := ""
 # Diagnostics: completed layout passes (validation checks re-layout triggers).
 var notification_layouts: int = 0
+
+
+func set_portrait(art: Texture2D) -> void:
+	var portrait := %Portrait as TextureRect
+	portrait.texture = art
+	portrait.visible = art != null
 
 
 func _ready() -> void:

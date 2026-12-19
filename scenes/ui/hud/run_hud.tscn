@@ -56,18 +56,39 @@ layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 4
 
-[node name="ModeLabel" type="Label" parent="MarginContainer/PanelContainer/MarginContainer/VBoxContainer" unique_id=1754214538]
+[node name="Header" type="HBoxContainer" parent="MarginContainer/PanelContainer/MarginContainer/VBoxContainer"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 10
+
+[node name="Portrait" type="TextureRect" parent="MarginContainer/PanelContainer/MarginContainer/VBoxContainer/Header"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(64, 64)
+texture_filter = 1
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Summary" type="VBoxContainer" parent="MarginContainer/PanelContainer/MarginContainer/VBoxContainer/Header"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="ModeLabel" type="Label" parent="MarginContainer/PanelContainer/MarginContainer/VBoxContainer/Header/Summary" unique_id=1754214538]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.83, 0.49, 1)
 theme_override_font_sizes/font_size = 18
 text = "hud.endless"
 
-[node name="CharacterLabel" type="Label" parent="MarginContainer/PanelContainer/MarginContainer/VBoxContainer"]
+[node name="CharacterLabel" type="Label" parent="MarginContainer/PanelContainer/MarginContainer/VBoxContainer/Header/Summary"]
 layout_mode = 2
 mouse_filter = 2
 theme_override_font_sizes/font_size = 14
 
-[node name="TimeLabel" type="Label" parent="MarginContainer/PanelContainer/MarginContainer/VBoxContainer" unique_id=93352708]
+[node name="TimeLabel" type="Label" parent="MarginContainer/PanelContainer/MarginContainer/VBoxContainer/Header/Summary" unique_id=93352708]
 layout_mode = 2
 theme_override_font_sizes/font_size = 24
 

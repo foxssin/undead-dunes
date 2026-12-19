@@ -113,10 +113,19 @@ unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(0, 57)
 
+[node name="Portrait" type="TextureRect" parent="Center/Panel/Column/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(176, 176)
+texture_filter = 1
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
 [node name="Preview" type="TextureRect" parent="Center/Panel/Column/Body"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(336, 256)
+custom_minimum_size = Vector2(192, 256)
 texture_filter = 1
 expand_mode = 1
 stretch_mode = 5

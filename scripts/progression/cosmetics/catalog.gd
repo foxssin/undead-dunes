@@ -45,6 +45,14 @@ func equipped(profile: ProfileData, character: StringName, slot: String) -> Cosm
 	return null
 
 
+func portrait_for(hero: CharacterDefinition, outfit: CosmeticItem) -> Texture2D:
+	# The shop can preview a locked item. Callers outside the shop pass
+	# only a validated equipped outfit, never the highlighted offer.
+	if outfit != null and outfit.character == hero.id and outfit.slot == "outfit" and outfit.portrait != null:
+		return outfit.portrait
+	return hero.portrait
+
+
 func select(profile: ProfileData, character: StringName, slot: String, id: StringName) -> bool:
 	if not slot in ["weapon", "outfit"]:
 		return false

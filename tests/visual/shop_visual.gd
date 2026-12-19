@@ -52,6 +52,10 @@ func run() -> void:
 			for i in 4:
 				shop._select(i)
 				await capture("shop%d%d%d" % [character, slot, i] if i == 2 else "")
+				if character == 0:
+					var hero := preload("res://data/characters/gunslinger.tres")
+					var expected := hero.portrait if slot == 0 or i == 0 else (shop.items[i] as Resource).get("portrait") as Texture2D
+					check(shop.get_node("%Portrait").texture == expected, "highlight only previews the outfit")
 				check(shop.get_node("%Preview").texture.get_image().get_used_rect().has_area(), "preview")
 				check(shop.get_node("Center/Panel").size.y < 720, "panel height")
 			for f in [1, 2, 3, 0]:
@@ -131,7 +135,13 @@ func run() -> void:
 	select_menu.shop_button.pressed.emit()
 	await capture("character_shop")
 	check(select_menu.shop_screen.visible, "character entry")
+	var card: TextureRect = select_menu.card_by_id[0].get_node("MarginContainer/VBoxContainer/PortraitFrame/Portrait")
+	var normal: Texture2D = card.texture
+	service.profile.grant_achievement(book.find(&"gun_hunter").condition)
+	check(book.select(service.profile, &"gunslinger", "outfit", &"gun_hunter"), "equip from card shop")
 	select_menu.shop_screen._close()
+	await capture("character_hunter")
+	check(card.texture != normal and card.texture == book.find(&"gun_hunter").portrait, "refresh equipped card")
 	check(select_menu.shop_button.has_focus(), "return to character")
 	select_menu.queue_free()
 	await process_frame

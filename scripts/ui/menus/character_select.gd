@@ -309,7 +309,7 @@ func _portrait_for(character: int, definition: CharacterDefinition) -> Texture2D
 	# Scene-level Inspector override first, then the character's own data.
 	if character < portraits.size() and portraits[character] != null:
 		return portraits[character]
-	return definition.portrait
+	return GameProgress.equipped_portrait(definition)
 
 func _update_columns() -> void:
 	# On narrow windows use a scrollable vertical list. Header and action
@@ -669,6 +669,10 @@ func _open_shop() -> void:
 
 
 func _close_shop() -> void:
+	# The shop allows changing outfits for any hero, not just selected_id.
+	for index in card_by_id.size():
+		var portrait := card_by_id[index].get_node("MarginContainer/VBoxContainer/PortraitFrame/Portrait") as TextureRect
+		portrait.texture = _portrait_for(index, CHARACTERS.get_definition(index))
 	MenuFocus.set_branch_focus($MarginContainer, true)
 	_render_ultimates()
 	_link_focus()

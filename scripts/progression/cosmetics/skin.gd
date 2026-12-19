@@ -10,3 +10,5 @@ extends Resource
 @export_range(0, 1000000) var price: int
 @export_color_no_alpha var tint := Color.WHITE
 @export var placeholder := true
+## Optional outfit-specific bust. Weapons never change the hero portrait.
+@export var portrait: Texture2D

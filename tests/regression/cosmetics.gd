@@ -27,6 +27,17 @@ func run() -> void:
 	var original: ProfileData = service.get_profile()
 	var seen := {}
 	var combos := 0
+	var hero := preload("res://data/characters/gunslinger.tres")
+	var art := [hero.portrait]
+	check(service.equipped_portrait(hero) == hero.portrait, "default portrait")
+	for id in [&"gun_trail", &"gun_hunter", &"gun_sunset"]:
+		var look := Book.find(id)
+		check(look.portrait != null and not art.has(look.portrait), "unique outfit art")
+		art.append(look.portrait)
+		check(Book.portrait_for(hero, look) == look.portrait, "preview before unlocking")
+		check(Book.portrait_for(hero, Book.find(&"gun_brass")) == hero.portrait, "weapon fallback")
+		var other := preload("res://data/characters/scattergunner.tres")
+		check(Book.portrait_for(other, look) == other.portrait, "another hero keeps its own art")
 	for entry in Book.entries:
 		check(not seen.has(entry.id) and not Book.owned(original, entry), String(entry.id))
 		seen[entry.id] = true
@@ -68,6 +79,9 @@ func run() -> void:
 				check(Book.select(profile, character, "outfit", outfit), "outfit")
 				check(Book.equipped(profile, character, "weapon") == Book.find(weapon), "weapon retained")
 				check(Book.equipped(profile, character, "outfit") == Book.find(outfit), "outfit retained")
+				if character == hero.id:
+					var active := Book.equipped(profile, character, "outfit")
+					check(Book.portrait_for(hero, active) == art[outfits.find(outfit)], "portrait follows outfit only")
 				combos += 1
 	check(combos == 48, "all combinations")
 	check(service.cosmetic_offer(&"gun_brass").is_empty(), "no balance")

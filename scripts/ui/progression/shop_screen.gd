@@ -123,6 +123,7 @@ func _select(i: int) -> void:
 			outfit = item
 		else:
 			weapon = item
+	%Portrait.texture = Book.portrait_for(Characters.get_definition(heroes.get_selected_id()), outfit)
 	rig.call(&"set_outfit_tint", outfit.tint if outfit != null else Color.WHITE)
 	held.modulate = weapon.tint if weapon != null else Color.WHITE
 	for n in choices.size():
@@ -218,6 +219,7 @@ func _cancel() -> void:
 
 
 func _clear_preview() -> void:
+	%Portrait.texture = null
 	%Preview.texture = null
 	if rig != null:
 		rig.queue_free()

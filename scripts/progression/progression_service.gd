@@ -1476,6 +1476,11 @@ func _achievement_source_name(achievement_id: StringName) -> String:
 	return definition.display_name if definition != null else ""
 
 
+func equipped_portrait(hero: CharacterDefinition) -> Texture2D:
+	ensure_loaded()
+	return COSMETICS.portrait_for(hero, COSMETICS.equipped(profile, hero.id, "outfit"))
+
+
 func cosmetic_tint(character: StringName, slot: String) -> Color:
 	ensure_loaded()
 	var item := COSMETICS.equipped(profile, character, slot)

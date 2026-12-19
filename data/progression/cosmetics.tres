@@ -3,6 +3,10 @@
 [ext_resource type="Script" path="res://scripts/progression/cosmetics/catalog.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/progression/cosmetics/skin.gd" id="2"]
 
+[ext_resource type="Texture2D" path="res://assets/sprites/gunslinger/portrait_gun_trail.tres" id="gun_trail"]
+[ext_resource type="Texture2D" path="res://assets/sprites/gunslinger/portrait_gun_hunter.tres" id="gun_hunter"]
+[ext_resource type="Texture2D" path="res://assets/sprites/gunslinger/portrait_gun_sunset.tres" id="gun_sunset"]
+
 [sub_resource type="Resource" id="gun_brass"]
 script = ExtResource("2")
 id = &"gun_brass"
@@ -17,6 +21,7 @@ tint = Color(1.0, 0.8078, 0.5255, 1)
 [sub_resource type="Resource" id="gun_trail"]
 script = ExtResource("2")
 id = &"gun_trail"
+portrait = ExtResource("gun_trail")
 character = &"gunslinger"
 slot = "outfit"
 rarity = "common"
@@ -83,6 +88,7 @@ tint = Color(0.5098, 0.9098, 1.0, 1)
 [sub_resource type="Resource" id="gun_hunter"]
 script = ExtResource("2")
 id = &"gun_hunter"
+portrait = ExtResource("gun_hunter")
 character = &"gunslinger"
 slot = "outfit"
 rarity = "rare"
@@ -171,6 +177,7 @@ tint = Color(0.7765, 0.4863, 0.8549, 1)
 [sub_resource type="Resource" id="gun_sunset"]
 script = ExtResource("2")
 id = &"gun_sunset"
+portrait = ExtResource("gun_sunset")
 character = &"gunslinger"
 slot = "outfit"
 rarity = "legendary"

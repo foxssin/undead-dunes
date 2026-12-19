@@ -721,6 +721,7 @@ func _ready() -> void:
 		meta_build = SkillTreeBuild.new(player.character.id, 1.0, 1.0, 1.0, {}, {}, [],
 			player.character.base_stat_profile())
 	player.apply_meta_build(meta_build)
+	hud.set_portrait(GameProgress.equipped_portrait(player.character))
 	# CHARACTER BASE STATS (docs/ARCHITECTURE.md "Character base
 	# stats"): the SAME frozen snapshot binds the run's authoritative maximum
 	# HP (base x (1 + Vitality); the run starts full), armour and Luck ONCE,
