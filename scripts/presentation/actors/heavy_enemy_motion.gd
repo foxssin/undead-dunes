@@ -2,10 +2,13 @@
 extends "res://scripts/presentation/actors/actor_visual.gd"
 
 ## Rows face S, SE, E, NE, N, NW, W, SW. The first 30 poses are shared.
-## Burrowing enemies append six sinking poses and six surfacing poses.
+## Scorpion and Vulture append six descending and six rising poses.
+## Jackal appends an eight-frame gallop instead.
 ## No shared material or texture edits.
 @export_range(0.5, 12.0, 0.1) var idle_fps := 2.2
 @export_range(0.5, 24.0, 0.1) var walk_fps := 5.0
+## The Jackal plays the launch once, then loops the gallop at this rate.
+@export_range(1.0, 48.0, 0.1) var gallop_fps := 24.0
 ## The Bloated's release and follow-through start only on a successful launch.
 @export_range(0.05, 0.5, 0.01) var release_seconds := 0.15
 @export_range(0.1, 1.0, 0.01) var recover_seconds := 0.45
@@ -14,8 +17,9 @@ const WINDUP := 12
 const IMPACT := 18
 const RECOVER := 21
 const DEATH := 26
-const BURROW := 30
-const EMERGE := 36
+const GALLOP := 30
+const DESCENT := 30
+const ASCENT := 36
 
 var body: Sprite3D
 var facing := 0
@@ -56,11 +60,18 @@ func set_combat_motion(motion: Vector3, aim: Vector3, action: StringName, progre
 			frame = IMPACT + _index(progress, RECOVER - IMPACT)
 		&"recover":
 			frame = RECOVER + _index(progress, DEATH - RECOVER)
-		&"burrow":
-			frame = BURROW + _index(progress, EMERGE - BURROW)
-		&"emerge":
-			frame = EMERGE + _index(progress, 6)
+		&"burrow", &"dive":
+			frame = DESCENT + _index(progress, ASCENT - DESCENT)
+		&"emerge", &"ascend":
+			frame = ASCENT + _index(progress, 6)
 	set_motion(motion, aim, frame)
+
+
+func set_charge_motion(aim: Vector3, elapsed: float) -> void:
+	var step := int(elapsed * gallop_fps)
+	var launch_frames := RECOVER - IMPACT
+	var frame := IMPACT + step if step < launch_frames else GALLOP + (step - launch_frames) % 8
+	set_motion(Vector3.ZERO, aim, frame)
 
 
 # The charging glow belongs to the painted throat. Billboard offsets use

@@ -2,11 +2,15 @@
 
 [ext_resource type="Script" path="res://scripts/presentation/actors/actor_appearance.gd" id="1_appearance"]
 [ext_resource type="PackedScene" path="res://scenes/actors/visuals/defaults/carrion_vulture_visual.tscn" id="2_default"]
+[ext_resource type="PackedScene" path="res://scenes/actors/visuals/carrion_vulture_motion.tscn" id="3_motion"]
 
 [resource]
 resource_name = "carrion_vulture"
 script = ExtResource("1_appearance")
 default_visual = ExtResource("2_default")
+visual_scene = ExtResource("3_motion")
+face_movement = false
+procedural_pose = false
 fallback_weapon_height = 0.75
 fallback_effect_height = 0.75
 fallback_overhead_height = 1.9

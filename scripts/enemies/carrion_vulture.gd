@@ -35,7 +35,7 @@ extends "res://scripts/enemies/specialist_enemy.gd"
 #   DEATH     terminal; entered once from a REAL death (enemy.gd take_hit).
 #
 # HONEST AIRBORNE INVULNERABILITY
-# The collision root never leaves the ground: only the code-built bird body
+# The collision root never leaves the ground: only the visible bird body
 # (bird_root) is lifted, so the capsule stays in the shared Y = 0.9 weapon
 # plane. While airborne, can_take_damage() is false: bullets skip it without
 # spending pierce, ricochets ignore it, the Scythe skips it, bleed ticks
@@ -52,7 +52,8 @@ extends "res://scripts/enemies/specialist_enemy.gd"
 # the fixed circle and the exact committed approach lane are pixel cells
 # (EnemySpecialistPixelFx); one small sand burst at the REAL STRIKE entry; the
 # circle is ACTIVE exactly while STRIKE lasts and leaves a harmless sand
-# remnant at RECOVER. Body, shadow and flight are unchanged.
+# remnant at RECOVER. The directional sheet and height shadow follow the
+# same descent and ascent as the 3D fallback.
 # ---------------------------------------------------------------------------
 
 const PixelArt := preload("res://scripts/presentation/enemy_specialist_pixel_art.gd")
@@ -102,6 +103,8 @@ func _ready() -> void:
 	altitude = dive.air_height
 	_build_lane()
 	_update_visuals()
+	if _heavy_motion != null:
+		_heavy_motion.set_motion(velocity, facing)
 
 
 func _default_attack() -> SpecialistAttack:
@@ -317,14 +320,25 @@ func get_target_altitude() -> float:
 	return dive.air_height
 
 
-func _update_visuals() -> void:
-	if bird_root == null or is_dead:
-		return
-	altitude = get_target_altitude()
-	var bob := 0.0
-	if is_airborne() and state != VultureState.DIVE:
-		bob = sin(_anim_clock * 2.2) * 0.12
-	bird_root.position.y = altitude + bob
+func _update_heavy_motion(_delta: float, _aim: Vector3) -> void:
+	# Facing is locked to the landing point from WARNING through ASCEND.
+	# DIVE moves the root directly, so velocity cannot drive these frames.
+	match state:
+		VultureState.APPROACH, VultureState.CIRCLE:
+			_heavy_motion.set_motion(velocity, facing)
+		VultureState.WARNING:
+			_heavy_motion.set_combat_motion(Vector3.ZERO, facing, &"windup", state_time / dive.warning_seconds)
+		VultureState.DIVE:
+			_heavy_motion.set_combat_motion(Vector3.ZERO, facing, &"dive", state_time / dive_seconds)
+		VultureState.STRIKE:
+			_heavy_motion.set_combat_motion(Vector3.ZERO, facing, &"attack", state_time / dive.strike_seconds)
+		VultureState.RECOVER:
+			_heavy_motion.set_combat_motion(Vector3.ZERO, facing, &"recover", state_time / dive.recovery_seconds)
+		VultureState.ASCEND:
+			_heavy_motion.set_combat_motion(Vector3.ZERO, facing, &"ascend", state_time / dive.ascend_seconds)
+
+
+func _pose_model() -> void:
 	face_towards(bird_root, facing)
 	# Wings: beating in flight, swept back in the dive, spread low on the
 	# ground while dazed.
@@ -341,6 +355,18 @@ func _update_visuals() -> void:
 		_wing_right.rotation.z = -wing
 	if _head != null:
 		_head.rotation.x = -0.35 + sin(_anim_clock * 3.0) * 0.12 if state == VultureState.RECOVER else 0.0
+
+
+func _update_visuals() -> void:
+	if bird_root == null or is_dead:
+		return
+	altitude = get_target_altitude()
+	var bob := 0.0
+	if is_airborne() and state != VultureState.DIVE:
+		bob = sin(_anim_clock * 2.2) * 0.12
+	bird_root.position.y = altitude + bob
+	if _heavy_motion == null:
+		_pose_model()
 	if visual_binding != null:
 		# ACTOR PRESENTATION: flight is the special motion of a custom visual.
 		var action := &""

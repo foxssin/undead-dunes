@@ -64,11 +64,9 @@ extends "res://scripts/enemies/enemy.gd"
 #   ChargeAttack.sanitized().
 #
 # BODY
-# A code-built, canine-looking placeholder (long body, head, snout, ears,
-# legs, tail, glowing eyes) that shares hit_material, so the white hit flash,
-# bleed flash and death squash all work. The real hitbox is still the
-# capsule from enemy.tscn (sized by jackal.tres: height 1.3 m), so bullets on
-# the Y = 0.9 plane always hit it; the visible body spans about 0.57-1.0 m.
+# The directional sheet follows the sprint heading and skids along its last
+# direction. The mesh fallback turns its canine root. Both share the capsule
+# from enemy.tscn (jackal.tres height 1.3 m) and the existing hit feedback.
 #
 # PIXEL PRESENTATION (specialist pixel effects; scripts/presentation/enemy_specialist_pixel_fx.gd)
 # The lane is pixel cells of the EXACT snapshot (charge_origin,
@@ -261,7 +259,8 @@ func _after_move(delta: float) -> void:
 			_set_state(JackalState.RECOVER)
 		elif state == JackalState.CHARGE and _charge_bound:
 			_update_tracked_warning()
-	_face(charge_direction if state == JackalState.TELEGRAPH or state == JackalState.CHARGE else velocity)
+	if _heavy_motion == null:
+		_face(charge_direction if state == JackalState.TELEGRAPH or state == JackalState.CHARGE else velocity)
 	# ACTOR PRESENTATION: a custom visual's animation follows the attack state.
 	if visual_binding != null:
 		_present_action(&"windup" if state == JackalState.TELEGRAPH else (&"attack" if state == JackalState.CHARGE
@@ -590,6 +589,23 @@ func _base_glow() -> Dictionary:
 
 
 # ------------------------------------------------------------------ visuals --
+
+func _update_heavy_motion(_delta: float, _aim: Vector3) -> void:
+	# Tracking can still turn the charge. Keep its final heading through
+	# the skid, even if a shove or stagger changes the body's velocity.
+	var old_facing := _heavy_motion.facing
+	match state:
+		JackalState.TELEGRAPH:
+			_heavy_motion.set_combat_motion(Vector3.ZERO, charge_direction, &"windup", state_time / attack.telegraph_seconds)
+		JackalState.CHARGE:
+			_heavy_motion.set_charge_motion(charge_direction, state_time)
+		JackalState.RECOVER:
+			_heavy_motion.set_combat_motion(Vector3.ZERO, charge_direction, &"recover", state_time / attack.recover_seconds)
+		_:
+			_heavy_motion.set_motion(velocity, Vector3.ZERO)
+	if ground_shadow != null and old_facing != _heavy_motion.facing:
+		ground_shadow.rotation.y = _heavy_motion.facing * PI * 0.25
+
 
 func _face(direction: Vector3) -> void:
 	# Turn the canine body (never the hitbox) towards a horizontal direction.

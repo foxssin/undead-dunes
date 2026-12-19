@@ -1076,6 +1076,25 @@ ActorVisualBinding selects the state and owns the attack clock. The arms solve f
 
 The player uses one WORLD-only BarrelClearance shape for a held gun. Near a wall both arms tuck. The independent WORLD and ENEMY_HIT ray checks the full path at each volley including Double Blast. An obstruction keeps the original actor-space launch to avoid skipping a close contact. A clear path uses WeaponDefinition.muzzle_forward. Range and distance modifiers remain actor-centred. Crossfire is an instant shooter-centred fan. Gun flashes can follow frame-specific muzzle texels through recoil. No camera, skin or animation data alters collision.
 
+### Jackal and Carrion Vulture motion
+
+Both use the eight direction rows and the first 30 columns described under
+Tank and Bloated. Edit the PNGs in `assets/sprites/enemies/` and the matching
+`*_motion.tscn` scenes in `scenes/actors/visuals/`. Each appearance binds one
+billboard through ActorVisualBinding. Clear `visual_scene` for the original
+mesh. The lethal feedback timer plays columns 26-29 for both sheets.
+
+- `jackal.png` has 38 columns of 80 × 64 cells anchored at (40, 52).
+  The crouch follows the telegraph. CHARGE plays columns 18-20 once and
+  loops 30-37 at the scene's `gallop_fps`. The sprite and elongated ground
+  shadow follow the tracked heading and keep it through the recovery skid.
+- `carrion_vulture.png` has 42 columns of 96 × 88 cells anchored at (48, 66).
+  The flying body hovers during WARNING, dives through 30-35, lands on
+  18-20, recovers on 21-25 and ascends through 36-41. Each phase samples
+  its own clock. Only the visual rises. The grounded shadow spreads and
+  fades with altitude, while the fixed landing ring and strike window
+  continue to follow the attack.
+
 ### Scarab and Burrowing Scorpion motion
 
 Both appearances use the directional layout described below. Scarab uses
