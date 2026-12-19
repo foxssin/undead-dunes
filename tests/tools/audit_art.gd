@@ -52,13 +52,15 @@ func check_sheet(path: String) -> void:
 		region_count += 1
 
 func check_world_scale() -> void:
-	for name in ["gunslinger_rig","scattergunner_rig","desert_reaper_rig","zombie_variant"]:
+	for name: String in ["gunslinger_rig", "scattergunner_rig", "desert_reaper_rig",
+			"gunslinger_motion", "scattergunner_motion", "desert_reaper_motion", "zombie_variant"]:
+		var expected := 0.025 if name.ends_with("_rig") else 0.05
 		var scene := load("res://scenes/actors/visuals/"+name+".tscn") as PackedScene
 		var state := scene.get_state()
 		var matches := 0
 		for i in state.get_node_count():
 			for j in state.get_node_property_count(i):
-				if state.get_node_property_name(i,j) == &"pixel_size" and is_equal_approx(float(state.get_node_property_value(i,j)),0.025):
+				if state.get_node_property_name(i,j) == &"pixel_size" and is_equal_approx(float(state.get_node_property_value(i,j)),expected):
 					matches += 1
 		if matches == 0:
 			printerr("Unexpected body scale ",name)

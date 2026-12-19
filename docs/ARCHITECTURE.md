@@ -1078,15 +1078,20 @@ The player uses one WORLD-only BarrelClearance shape for a held gun. Near a wall
 
 ### Walker and Runner variants
 
-Normal startup registers [the Walker and Runner profiles](../scenes/actors/visuals/zombie_roster.tscn) before the title screen. The two exported appearance profiles supply all references once. Eight combinations per class share four 2688 by 2816 atlases. Each contains two opposite headings with independent head art. Rows 0–7 are Walkers and 8–15 Runners. The second direction repeats that order from row 16. Within each set of eight, the first four use their original heads and the next four exchange heads within pairs. Attack facing takes precedence over movement. Columns 0 to 3 show idle poses, 4 to 11 movement, 12 to 19 stationary attacks and 20 to 27 moving attacks. The separate 20 by 16 [death sheet](../assets/sprites/zombies/death.png) uses the corresponding row and the named body and fragment regions. Variants consume no game RNG. Elite, carrier, boss and custom bodies keep their own presentation. A single Sprite3D plays the exported frames instead of a viewport per enemy.
+Normal startup registers [the Walker and Runner profiles](../scenes/actors/visuals/zombie_roster.tscn) before the title screen. Each regular spawn uses one nearest-filtered Sprite3D. The existing behavior seed selects a row without advancing gameplay RNG. Elite, carrier, boss and custom presentations keep their own rules.
 
-Open [the showcase](../scenes/actors/visuals/zombie_rig_showcase.tscn) for the source rigs. Edit parts, bones and pivots there. To export motion with Godot 4.8, run the following from the project directory with a graphics device and choose a staging folder outside the game.
+Edit the four [motion atlases](../assets/sprites/zombies/) directly. Each 1344 × 3744 texture has 28 columns and 72 rows of 48 × 52 texels. The baseline is at y=47. One texel represents 0.05 m, the same step as the playable sprites. The pairs are S/N, SE/NW, E/W and NE/SW. Author each heading separately to preserve asymmetry. Add 36 for the second heading in a pair.
 
-```powershell
-godot --path . --rendering-method gl_compatibility --script res://tests/tools/export_zombie_atlases.gd -- --out=D:/art-review/zombies
-```
+| First row | Body set |
+| --- | --- |
+| 0 | Walker women |
+| 9 | Walker men |
+| 18 | Runner women |
+| 27 | Runner men |
 
-Compare all four files with the existing motion sheets. Review the matching death row separately in the hand-finished death sheet before replacing art. The exporter checks 3,584 animation frames. It leaves the 320 death cells untouched. SpawnDirector creates and frees enemies per spawn.
+Within a group of nine, local row r uses body r % 3 and head (body + floor(r / 3)) % 3. Rows 0–2 are the original pairings. Columns 0–3 are idle, 4–11 stride, 12–19 stationary attack and 20–27 moving attack. Movement and attack share the last facing unless a committed strike supplies an aim. The combat clock holds local attack pose 3 for the first hit and pose 5 for the second Runner claw. The Walker throw uses the windup and release poses.
+
+In the [death atlas](../assets/sprites/zombies/death.png), one row of twenty 48 × 44 cells matches each live combination. Columns 0–3 show pistol collapse, 4–7 shotgun rupture, 8–11 upper half, 12–14 lower half and 15–19 fragments. Keep the matching head and clothing when redrawing a row. Check both live playback and the death renderer with [zombie_sheets](../tests/regression/zombie_sheets.gd) and [zombie_death_variants](../tests/regression/zombie_death_variants.gd).
 
 The two firearm rigs use independent head views ordered S, SE, E, NE, N, NW, W, SW. Keep the Scattergunner strap above his ears. The cheek seam is visible on the front, west and southwest views, under the right lens as seen from the front. The Reaper uses symmetric side poses and the original lower face. Grip positions for projected barrels are in the weapon look resources. Keep muzzle and grip coordinates local to the individual angle region. The twelve pickup regions share one padded atlas. Their material UVs are bound once in PickupAtlas.
 
@@ -1105,7 +1110,7 @@ Use [pursuit_profile.tres](../data/run/pursuit_profile.tres) to tune arrival bia
 
 ## Pixel art sources and combat verification
 
-Edit static art in assets/. The desert floor repeats 512 texels over 12.8 metres using world coordinates. The cistern repeats 160 texels over four metres. Palms, rocks, survivor bodies and zombie playback share the same 0.025 m reference step. The oasis pool has a textured cap and keeps its capture radius, drying timer and separate progress mesh. UI icons, pickup silhouettes, attack warning widths and VFX use their own legibility and collision contracts.
+Edit static art in assets/. The desert floor repeats 512 texels over 12.8 metres using world coordinates. The cistern repeats 160 texels over four metres. Character and zombie sheets use a 0.05 m step. Match scenery to the deployed cactus grid. The oasis pool has a textured cap and keeps its capture radius, drying timer and separate progress mesh. UI icons, pickup silhouettes, attack warning widths and VFX use their own legibility and collision contracts.
 
 - assets/sprites/effects/ groups a PNG and an Inspector resource by effect family. The integer keys match each family's key_of function. A region and a pivot share a key. Edit both when moving an origin. Keep transparent gutters. The renderers build UV metadata once and share the sheet across instances.
 - effects/hazards/ uses one strip per frame layout. effects/enemy_hits.tres covers enemy projectiles and hit accents. effects/marks.tres covers foot rings, reticles and the shard shadow. assets/sprites/passives/companions.tres contains the animated passive strips. assets/ui/skills/skills.tres maps skill IDs to 12 by 12 icons.

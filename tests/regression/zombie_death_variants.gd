@@ -8,10 +8,9 @@ extends SceneTree
 # enemy.tscn + walker.tres / runner.tres) opt in with the PER-INSTANCE flag
 # zombie_rig_trial; the command-line flag must be ABSENT.
 #
-# FIXTURES (in memory only): the variant scene, the shared death art and its
-# atlas are not shipped yet, so this test puts its own fixtures into the
+# After testing real startup and assets, this test puts its fixtures into the
 # resource CACHE under the exact paths (Resource.take_over_path): a
-# PlaceholderTexture2D atlas (20 x 96 by 16 x 88 texels, no image), an
+# PlaceholderTexture2D atlas (20 x 48 by 36 x 44 texels, no image), an
 # ActorDeathArt naming ROW ZERO, and a PackedScene whose root extends
 # ActorVisual with ONE billboard Sprite3D and records configure_variant /
 # set_motion. Nothing is written to disk, no setting and no autoload state is
@@ -20,7 +19,7 @@ extends SceneTree
 #   setup       no command-line flag, fixtures resolvable, shipped
 #               appearances recognised as original, the shallow trial
 #               appearance and the untouched original
-#   mapping     documented seed mapping (base + (mix(seed) & 7)), all 16
+#   mapping     documented seed mapping (base + mix(seed) % 18), all 36
 #               indices reachable, kinds, row validation, no RNG draw
 #   selector    trial Runner positives for pistol / shotgun / scythe; the
 #               default scope unchanged; no bypass of source / provenance /
@@ -28,7 +27,7 @@ extends SceneTree
 #   fx_rows     renderer rows: single registration, row frozen only for an
 #               authored record on the zombie atlas, every invalid row
 #               refused to 0, real offset drawn, one MultiMesh per sheet
-#   variants    16 real enemies (Walker 0..7, Runner 8..15), each with the
+#   variants    36 real enemies (Walker 0..17, Runner 18..35), each with the
 #               per-instance flag: binding, configure_variant(index), death
 #               art, lethal pistol / shotgun / scythe through the REAL hit
 #               transaction, the frozen record row and the ACTUAL drawn atlas
@@ -59,12 +58,12 @@ const ENEMY_SCENE := "res://scenes/enemies/enemy.tscn"
 const WALKER_DEF := "res://data/enemies/walker.tres"
 const RUNNER_DEF := "res://data/enemies/runner.tres"
 const TANK_DEF := "res://data/enemies/tank.tres"
-const SECTION_MINIMUMS := {"setup": 8, "mapping": 10, "selector": 14, "fx_rows": 11, "variants": 60, "motion": 4,
+const SECTION_MINIMUMS := {"setup": 8, "mapping": 10, "selector": 14, "fx_rows": 11, "variants": 255, "motion": 4,
 	"fallback": 13, "integrity": 5}
 
-const ATLAS_SIZE := Vector2(20 * 96, 16 * 88)
+const ATLAS_SIZE := Vector2(20 * 48, 36 * 44)
 const FRAGMENT_FIRST := 15
-const FRAGMENT_Y := 20
+const FRAGMENT_Y := 10
 const FIXTURE_PIXEL := 0.011
 const PLAYER_ID := 424242
 const LETHAL := 1.0e7
@@ -299,7 +298,7 @@ func drawn_ok(fx: Node3D, profile: int, row: int) -> bool:
 		var column := floori(float(rect.position.x) / float(ZombieVariant.CELL_WIDTH))
 		var fragment := column >= FRAGMENT_FIRST
 		offsets_ok = offsets_ok and rect.position.y == (FRAGMENT_Y if fragment else 0) + row * ZombieVariant.ROW_HEIGHT \
-			and rect.size.y == (48 if fragment else ZombieVariant.ROW_HEIGHT) and rect.end.y <= int(ATLAS_SIZE.y)
+			and rect.size.y == (24 if fragment else ZombieVariant.ROW_HEIGHT) and rect.end.y <= int(ATLAS_SIZE.y)
 		columns.append(column)
 	columns.sort()
 	var multimesh := view.multimesh
@@ -357,7 +356,7 @@ func _test_setup() -> void:
 			seen[key] = true
 			check(not body.flip_h, "asymmetric features use their own view")
 			playback.set_combat_motion(-heading, true, heading)
-			check(playback.facing == direction and playback.state == 3 and body.texture.get_size() == Vector2(2688,2816)
+			check(playback.facing == direction and playback.state == 3 and body.texture.get_size() == Vector2(1344, 3744)
 				and key == "%s/%s" % [body.texture.resource_path, body.frame_coords.y], "attack facing wins over retreat")
 		check(seen.size() == 8, "eight independent headings")
 		check(kill(live, Profiles.SCYTHE), "normal variant accepts a lethal scythe hit")
@@ -380,7 +379,7 @@ func _test_setup() -> void:
 	_art.stump_regions = regions(4, 4)
 	_art.top_half_regions = regions(8, 4)
 	_art.bottom_half_regions = regions(12, 3)
-	_art.fragment_regions = regions(FRAGMENT_FIRST, 5, 24, FRAGMENT_Y, 48)
+	_art.fragment_regions = regions(FRAGMENT_FIRST, 5, 12, FRAGMENT_Y, 24)
 	_art.take_over_path(ZombieVariant.DEATH_ART_PATH)
 	_art_state = art_state(_art)
 	var fixture_script := GDScript.new()
@@ -442,35 +441,35 @@ func _test_mapping() -> void:
 	for value in range(1, 257):
 		var w := ZombieVariant.index_for(ZombieVariant.KIND_WALKER, value)
 		var r := ZombieVariant.index_for(ZombieVariant.KIND_RUNNER, value)
-		walker_ok = walker_ok and w == ZombieVariant.WALKER_FIRST + (ZombieVariant.mix(value) & 7) and w >= 0 and w <= 7
-		runner_ok = runner_ok and r == ZombieVariant.RUNNER_FIRST + (ZombieVariant.mix(value) & 7) and r >= 8 and r <= 15
+		walker_ok = walker_ok and w == ZombieVariant.WALKER_FIRST + ZombieVariant.mix(value) % 18 and w >= 0 and w <= 17
+		runner_ok = runner_ok and r == ZombieVariant.RUNNER_FIRST + ZombieVariant.mix(value) % 18 and r >= 18 and r <= 35
 		seen[w] = true
 		seen[r] = true
-	check(walker_ok, "Walker index = 0 + (mix(seed) & 7), always 0..7")
-	check(runner_ok, "Runner index = 8 + (mix(seed) & 7), always 8..15")
-	check(seen.size() == ZombieVariant.VARIANT_COUNT, "all 16 variant indices are reachable from seeds")
+	check(walker_ok, "Walker index = mix(seed) % 18, always 0..17")
+	check(runner_ok, "Runner index = 18 + mix(seed) % 18, always 18..35")
+	check(seen.size() == ZombieVariant.VARIANT_COUNT, "all 36 variant indices are reachable from seeds")
 	var stable := true
 	for value: int in [0, -1, -987654321, 0x7FFFFFFFFFFFFFFF, 1 << 40]:
 		var first := ZombieVariant.index_for(ZombieVariant.KIND_RUNNER, value)
-		stable = stable and first == ZombieVariant.index_for(ZombieVariant.KIND_RUNNER, value) and first >= 8 and first <= 15
+		stable = stable and first == ZombieVariant.index_for(ZombieVariant.KIND_RUNNER, value) and first >= 18 and first <= 35
 	check(stable, "the mapping is deterministic and bounded for zero, negative and 64-bit seeds")
 	check(ZombieVariant.index_for(ZombieVariant.NONE, 5) == ZombieVariant.NONE and ZombieVariant.index_for(2, 5) == ZombieVariant.NONE,
 		"an unknown kind has no variant")
-	var kinds_ok := ZombieVariant.kind_of_index(-1) == ZombieVariant.NONE and ZombieVariant.kind_of_index(16) == ZombieVariant.NONE
-	for index in range(16):
-		kinds_ok = kinds_ok and ZombieVariant.kind_of_index(index) == (ZombieVariant.KIND_WALKER if index < 8 else ZombieVariant.KIND_RUNNER)
-	check(kinds_ok, "0..7 are Walker variants, 8..15 Runner variants, anything else none")
+	var kinds_ok := ZombieVariant.kind_of_index(-1) == ZombieVariant.NONE and ZombieVariant.kind_of_index(36) == ZombieVariant.NONE
+	for index in range(36):
+		kinds_ok = kinds_ok and ZombieVariant.kind_of_index(index) == (ZombieVariant.KIND_WALKER if index < 18 else ZombieVariant.KIND_RUNNER)
+	check(kinds_ok, "0..17 are Walker variants, 18..35 Runner variants, anything else none")
 	var rows_ok := true
-	for index in range(16):
+	for index in range(36):
 		rows_ok = rows_ok and ZombieVariant.sanitize_row(index) == index
-	for bad: Variant in [-1, 16, 99, "3", 3.0, null, Vector2i(1, 1)]:
+	for bad: Variant in [-1, 36, 99, "3", 3.0, null, Vector2i(1, 1)]:
 		rows_ok = rows_ok and ZombieVariant.sanitize_row(bad) == ZombieVariant.NONE
-	check(rows_ok, "sanitize_row accepts int 0..15 only")
-	check(ZombieVariant.row_count(ATLAS_SIZE.y) == 16 and ZombieVariant.row_count(88.0 * 3.0) == 3
-		and ZombieVariant.row_count(87.0) == 0 and ZombieVariant.row_count(5000.0) == 16 and ZombieVariant.row_count(NAN) == 0,
-		"row_count: whole 88-texel rows, bounded by 16")
-	check(ZombieVariant.row_offset(7) == 616 and ZombieVariant.row_offset(1) == 88 and ZombieVariant.row_offset(16) == 0
-		and ZombieVariant.row_offset(-1) == 0, "row_offset = row * 88 for a valid row only")
+	check(rows_ok, "sanitize_row accepts int 0..35 only")
+	check(ZombieVariant.row_count(ATLAS_SIZE.y) == 36 and ZombieVariant.row_count(44.0 * 3.0) == 3
+		and ZombieVariant.row_count(43.0) == 0 and ZombieVariant.row_count(5000.0) == 36 and ZombieVariant.row_count(NAN) == 0,
+		"row_count: whole 44-texel rows, bounded by 36")
+	check(ZombieVariant.row_offset(35) == 1540 and ZombieVariant.row_offset(1) == 44 and ZombieVariant.row_offset(36) == 0
+		and ZombieVariant.row_offset(-1) == 0, "row_offset = row * 44 for a valid row only")
 	seed(99)
 	var expected := randi()
 	seed(99)
@@ -535,8 +534,8 @@ func _test_fx_rows() -> void:
 	check(bool(fx.call(&"admit", with_row(Profiles.PISTOL, 5, 1), Profiles.ART_AUTHORED, 1))
 		and int(last_record(fx).get("row", -1)) == 5 and fxi(fx, "variant_rows_admitted") == 1,
 		"a valid row on the zombie atlas is frozen into the record")
-	check(bool(fx.call(&"admit", with_row(Profiles.PISTOL, 16, 2), Profiles.ART_AUTHORED, 1))
-		and int(last_record(fx)["row"]) == 0 and fxi(fx, "variant_rows_refused") == 1, "row 16 is refused to row 0")
+	check(bool(fx.call(&"admit", with_row(Profiles.PISTOL, 36, 2), Profiles.ART_AUTHORED, 1))
+		and int(last_record(fx)["row"]) == 0 and fxi(fx, "variant_rows_refused") == 1, "row 36 is refused to row 0")
 	check(bool(fx.call(&"admit", with_row(Profiles.SHOTGUN, "3", 3), Profiles.ART_AUTHORED, 1))
 		and int(last_record(fx)["row"]) == 0 and fxi(fx, "variant_rows_refused") == 2, "a non-int row is refused to row 0")
 	check(bool(fx.call(&"admit", with_row(Profiles.PISTOL, 5, 4), Profiles.ART_BUILT_IN, 0))
@@ -554,7 +553,7 @@ func _test_fx_rows() -> void:
 	fx.call(&"clear")
 	fx.call(&"admit", with_row(Profiles.PISTOL, 7, 8), Profiles.ART_AUTHORED, 1)
 	fx.call(&"refresh")
-	check(drawn_ok(fx, Profiles.PISTOL, 7), "row 7 draws the body cell 7 x 88 texels down the shared atlas")
+	check(drawn_ok(fx, Profiles.PISTOL, 7), "row 7 draws the body cell 7 x 44 texels down the shared atlas")
 	var sheet_view := fx.get_node_or_null("DeathArtSheet1") as MultiMeshInstance3D
 	check(sheet_view != null and sheet_view.multimesh.instance_count == Profiles.MAX_PIECES and fx.get_child_count() == 3,
 		"one pooled MultiMesh per registered sheet, none per row")
@@ -597,11 +596,11 @@ func _test_variants() -> void:
 		check(int(_fx.get("drawn_pieces")) > 0, "%s: the shared blood pieces are still drawn" % label)
 		pairs["%d:%d" % [kind, profile]] = true
 	check(int(_fx.call(&"sheet_count")) == 1 and fxi(_fx, "sheets_refused") == 0,
-		"sixteen variants of both kinds share ONE registered sheet")
+		"all thirty-six variants of both kinds share ONE registered sheet")
 	check(_fx.get_child_count() == 2, "the renderer holds its view + one sheet view (no per-variant MultiMesh)")
 	check(pairs.size() == 6, "both kinds were killed by all three weapons")
-	check(fxi(_fx, "variant_rows_admitted") == 15 and fxi(_fx, "variant_rows_refused") == 0,
-		"rows 1..15 were admitted (row 0 is the base row), none refused")
+	check(fxi(_fx, "variant_rows_admitted") == 35 and fxi(_fx, "variant_rows_refused") == 0,
+		"rows 1..35 were admitted (row 0 is the base row), none refused")
 
 
 # ------------------------------------------------------------------ motion --
@@ -612,7 +611,7 @@ func _test_motion() -> void:
 	_spawned.append(target)
 	target.position = Vector3(10.0, 0.0, 40.0)
 	var walker := spawn(_walker_def, seed_for(ZombieVariant.KIND_WALKER, 2), true, _fx, Vector3(0.0, 0.0, 40.0))
-	var runner := spawn(_runner_def, seed_for(ZombieVariant.KIND_RUNNER, 9), true, _fx, Vector3(0.0, 0.0, 44.0))
+	var runner := spawn(_runner_def, seed_for(ZombieVariant.KIND_RUNNER, 19), true, _fx, Vector3(0.0, 0.0, 44.0))
 	var plain := spawn(_walker_def, 3, false, _fx, Vector3(0.0, 0.0, 48.0))
 	for enemy: Node3D in [walker, runner, plain]:
 		enemy.set(&"player", target)
@@ -660,8 +659,8 @@ func _test_fallback() -> void:
 	check(variant_of(copy) == ZombieVariant.NONE and not custom(copy), "trial: a duplicated (non-shipped) definition is never a variant")
 	var tank := spawn(load(TANK_DEF), 17, true, _fx, Vector3(24.0, 0.0, -10.0))
 	check(variant_of(tank) == ZombieVariant.NONE and not custom(tank), "trial: a Tank is never a variant")
-	var unbound := spawn(_runner_def, seed_for(ZombieVariant.KIND_RUNNER, 10), true, null, Vector3(28.0, 0.0, -10.0))
-	check(variant_of(unbound) == 10 and custom(unbound) and art_mode(unbound) == Profiles.ART_BLOOD_ONLY
+	var unbound := spawn(_runner_def, seed_for(ZombieVariant.KIND_RUNNER, 20), true, null, Vector3(28.0, 0.0, -10.0))
+	check(variant_of(unbound) == 20 and custom(unbound) and art_mode(unbound) == Profiles.ART_BLOOD_ONLY
 		and not bool(unbound.call(&"zombie_variant_body")) and kill(unbound, Profiles.PISTOL)
 		and int(unbound.get(&"weapon_death_profile")) == Profiles.NONE,
 		"trial Runner WITHOUT a registered sheet keeps the visual but never enters the weapon death scope")
@@ -671,7 +670,7 @@ func _test_fallback() -> void:
 	check(variant_of(w_on) >= 0 and stats(w_off) == stats(w_on), "Walker: the variant changes no gameplay value")
 	var r_off := spawn(_runner_def, 22, false, _fx, Vector3(8.0, 0.0, -20.0))
 	var r_on := spawn(_runner_def, 22, true, _fx, Vector3(12.0, 0.0, -20.0))
-	check(variant_of(r_on) >= 8 and stats(r_off) == stats(r_on), "Runner: the variant changes no gameplay value")
+	check(variant_of(r_on) >= 18 and stats(r_off) == stats(r_on), "Runner: the variant changes no gameplay value")
 	# The out-of-tree preview path builds the variant without any RNG draw.
 	var shell := (load(ENEMY_SCENE) as PackedScene).instantiate() as Node3D
 	shell.set(&"definition", _walker_def)
