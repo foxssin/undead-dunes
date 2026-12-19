@@ -347,6 +347,18 @@ func _test_setup() -> void:
 		var live := spawn(_walker_def if kind == 0 else _runner_def, 77, false, live_fx, Vector3.ZERO)
 		check(live.zombie_variant_index == ZombieVariant.index_for(kind, 77) and live.zombie_variant_body(),
 			"normal spawn binds the correct body and authored death row")
+		var playback: Node = live.visual_binding.model
+		var seen := {}
+		for direction in 8:
+			var heading := Vector3(sin(direction * PI / 4.0), 0, cos(direction * PI / 4.0))
+			playback.set_combat_motion(heading, false, Vector3.ZERO)
+			var body := playback.get_node("Body") as Sprite3D
+			var key := "%s/%s" % [body.texture.resource_path, body.flip_h]
+			seen[key] = true
+			playback.set_combat_motion(-heading, true, heading)
+			check(playback.facing == direction and playback.state == 3 and body.texture.get_size() == Vector2(2688,704)
+				and key == "%s/%s" % [body.texture.resource_path, body.flip_h], "attack facing wins over retreat")
+		check(seen.size() == 8, "eight distinguishable headings with reflected western poses")
 		check(kill(live, Profiles.SCYTHE), "normal variant accepts a lethal scythe hit")
 	boot.free()
 	live_fx.free()

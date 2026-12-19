@@ -15,7 +15,7 @@ extends "res://scripts/presentation/actors/actor_visual.gd"
 @export var move_frames := PackedInt32Array([4, 5, 6, 7, 8, 9, 10, 11])
 @export var attack_frames := PackedInt32Array([12, 13, 14, 15, 16, 17, 18, 19])
 @export var moving_attack_frames := PackedInt32Array([20, 21, 22, 23, 24, 25, 26, 27])
-## Optional complete 28 x 8 sheets in S, SE, E, NE, N, NW, W, SW order.
+## S, SE, E, NE, N. Optional NW, W, SW sheets override the reflected views.
 @export var direction_sheets: Array[Texture2D]
 var facing := -1
 var _base_sheet: Texture2D
@@ -50,8 +50,11 @@ func set_combat_motion(motion: Vector3, attacking: bool, aim: Vector3) -> void:
 		if facing != sector:
 			facing = sector
 			var sheet: Texture2D = direction_sheets[sector] if sector < direction_sheets.size() else null
+			var mirror := sheet == null and sector >= 5
+			if mirror and 8 - sector < direction_sheets.size():
+				sheet = direction_sheets[8 - sector]
 			body.texture = sheet if sheet != null else _base_sheet
-			body.flip_h = sheet == null and sector >= 5
+			body.flip_h = mirror
 	var next := (3 if moving else 2) if attacking else (1 if moving else 0)
 	if next != state:
 		# Entering or leaving a lunge does not restart the upper-body strike.

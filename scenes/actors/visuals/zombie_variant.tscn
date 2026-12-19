@@ -3,8 +3,14 @@
 [ext_resource type="Script" path="res://scripts/presentation/actors/zombie_playback.gd" id="1_play"]
 [ext_resource type="Texture2D" path="res://assets/sprites/zombies/motion.png" id="2_motion"]
 
+[ext_resource type="Texture2D" path="res://assets/sprites/zombies/motion_0.png" id="view0"]
+[ext_resource type="Texture2D" path="res://assets/sprites/zombies/motion_1.png" id="view1"]
+[ext_resource type="Texture2D" path="res://assets/sprites/zombies/motion_3.png" id="view3"]
+[ext_resource type="Texture2D" path="res://assets/sprites/zombies/motion_4.png" id="view4"]
+
 [node name="ZombieVariant" type="Node3D"]
 script = ExtResource("1_play")
+direction_sheets = Array[Texture2D]([ExtResource("view0"), ExtResource("view1"), ExtResource("2_motion"), ExtResource("view3"), ExtResource("view4")])
 
 [node name="Body" type="Sprite3D" parent="."]
 billboard = 1

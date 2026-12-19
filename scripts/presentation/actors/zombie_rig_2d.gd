@@ -26,6 +26,14 @@ const Parts := preload("res://scripts/presentation/actors/zombie_parts.gd")
 @export var walker_parts: Parts = preload("res://assets/sprites/zombies/walker.tres")
 @export var runner_parts: Parts = preload("res://assets/sprites/zombies/runner.tres")
 @export var cutout: ShaderMaterial = preload("res://assets/sprites/zombies/cutout.tres")
+## Offline authoring angles. Left-facing poses share the mirrored export.
+@export_enum("South", "South East", "East", "North East", "North") var direction := 2:
+	set(value):
+		direction = clampi(value, 0, 4)
+		_mark_dirty()
+@export var walker_angles: Texture2D = preload("res://assets/sprites/zombies/walker_angles.png")
+@export var runner_angles: Texture2D = preload("res://assets/sprites/zombies/runner_angles.png")
+
 enum { HEAD, TORSO, UPPER, FORE, THIGH, SHIN }
 
 ## Per part: [height in rig px, top joint (fraction of height), bottom joint (fraction)].
@@ -233,15 +241,30 @@ static func _knee(a: float, h: float) -> float:
 
 func _apply(k: Dictionary) -> void:
 	_skeleton.scale = Vector2.ONE
-	var lean: float = k["lean"]
+	var side := sin(direction * PI * 0.25)
+	var depth := cos(direction * PI * 0.25)
+	var lean: float = k["lean"] * side
 	_hip.position = Vector2(float(k["hip_x"]), -THIGH_LEN - SHIN_LEN)
 	_torso.rotation = lean
-	_head.rotation = k["head"]
+	_head.rotation = k["head"] * side
+	if direction != 2:
+		_torso.scale.y = 1.0 - absf(depth) * float(k["lean"]) * 0.17
+		_head.position.y = -COLLAR_Y + depth * 4.0
 	for i in 2:
-		_arms[i].rotation = -float(k["arm%d" % i]) - lean
-		_fores[i].rotation = -float(k["fore%d" % i])
-		_thighs[i].rotation = -float(k["thigh%d" % i])
-		_shins[i].rotation = float(k["knee%d" % i])
+		var sign_x := -1.0 if i == 0 else 1.0
+		var reach := float(k["arm%d" % i])
+		var stride := float(k["thigh%d" % i])
+		var arm_turn := reach * side + sign_x * 0.23 * absf(depth)
+		_arms[i].rotation = -arm_turn - lean
+		_fores[i].rotation = -float(k["fore%d" % i]) * side
+		_thighs[i].rotation = -stride * side + sign_x * depth * 0.04
+		_shins[i].rotation = float(k["knee%d" % i]) * side
+		if direction != 2:
+			# Foreshorten reaching arms and offset the planted feet by stride.
+			_arms[i].scale.y = 1.0 - absf(depth) * (0.23 + 0.38 * absf(sin(reach)))
+			_arms[i].position.y = -COLLAR_Y + 5.0 + depth * 8.0 * sin(reach)
+			_thighs[i].position.y = -2.0 + depth * 12.0 * sin(stride)
+			_shins[i].scale.y = 1.0 - absf(depth) * 0.22 * absf(sin(float(k["knee%d" % i])))
 	# Plant the lowest boot on the ground (minus any flight), then keep the art in its box.
 	_hip.position.y += -FOOT_CLEAR - float(k["air"]) - _art_rect(_feet).end.y
 	var art := _art_rect(_sprites)
@@ -291,6 +314,17 @@ func _build() -> void:
 	var tex: Texture2D = costume.sheet
 	var parts := costume.parts_at(clampi(variant, 0, 3))
 
+	var angle_art := runner_angles if runner else walker_angles
+	var front := direction == 0 or direction == 4
+	var rear := direction > 2
+	if direction != 2:
+		for piece in [HEAD, TORSO]:
+			if piece == HEAD and direction == 1:
+				continue
+			var size := Vector2(46, 50) if piece == HEAD else Vector2(50, 56)
+			var column: int = (1 if rear else 0) + piece * 2
+			parts[piece] = {"rect": Rect2(Vector2(4 + 64 * column, 4 + 64 * variant), size),
+				"top_x": size.x * 0.5, "bot_x": size.x * 0.5}
 	var torso_rect: Rect2 = parts[TORSO]["rect"]
 	var ts: float = float(LAYOUT[TORSO][0]) / torso_rect.size.y
 	var tw := torso_rect.size.x * ts
@@ -303,19 +337,23 @@ func _build() -> void:
 	add_child(_skeleton)
 	_hip = _bone(_skeleton, "Hip", Vector2(0.0, -THIGH_LEN - SHIN_LEN), -PI / 2.0, 8.0)
 	_torso = _bone(_hip, "Torso", Vector2.ZERO, -PI / 2.0, COLLAR_Y)
-	_part(_torso, tex, parts[TORSO], TORSO, Vector2(0.0, BELT_DROP), 6, false)
+	_part(_torso, tex if direction == 2 else angle_art, parts[TORSO], TORSO, Vector2(0.0, BELT_DROP), 6, false)
 	_head = _bone(_torso, "Head", Vector2(neck_x, -COLLAR_Y), -PI / 2.0,
 			float(LAYOUT[HEAD][0]) - NECK_TUCK)
-	_part(_head, tex, parts[HEAD], HEAD, Vector2(0.0, NECK_TUCK), 7, false)
+	_part(_head, angle_art if front or rear else tex, parts[HEAD], HEAD, Vector2(0.0, NECK_TUCK), 7, false)
 	for i in 2:
 		var far := i == 1
 		var tag := "Far" if far else "Near"
 		var shoulder := Vector2(neck_x * 0.7 + (0.16 if far else -0.14) * tw, -COLLAR_Y + 5.0)
+		if direction != 2:
+			shoulder.x = (1.0 if far else -1.0) * tw * (0.42 if front else 0.31)
 		var arm := _bone(_torso, "Arm" + tag, shoulder, PI / 2.0, UPPER_LEN)
 		_part(arm, tex, parts[UPPER], UPPER, Vector2.ZERO, 1 if far else 9, far)
 		var fore := _bone(arm, "Forearm" + tag, Vector2(0.0, UPPER_LEN), PI / 2.0, FORE_LEN)
 		_part(fore, tex, parts[FORE], FORE, Vector2.ZERO, 0 if far else 8, far)
 		var hip_joint := Vector2((0.12 if far else -0.14) * tw, -2.0)
+		if direction != 2:
+			hip_joint.x = (1.0 if far else -1.0) * tw * (0.21 if front else 0.17)
 		var thigh := _bone(_hip, "Thigh" + tag, hip_joint, PI / 2.0, THIGH_LEN)
 		_part(thigh, tex, parts[THIGH], THIGH, Vector2.ZERO, 3 if far else 5, far)
 		var shin := _bone(thigh, "Shin" + tag, Vector2(0.0, THIGH_LEN), PI / 2.0, SHIN_LEN)
@@ -363,6 +401,10 @@ func _part(bone: Bone2D, tex: Texture2D, info: Dictionary, c: int, pos: Vector2,
 		sp.offset = -Vector2(bot_x, bot_y)
 	sp.position = pos
 	sp.z_index = z
+	if direction != 2 and c in [UPPER, FORE]:
+		sp.z_index = (2 if direction > 2 else 8) + (1 if c == FORE else 0)
+	if direction != 2 and c == SHIN and far:
+		sp.flip_h = true
 	if far:
 		sp.modulate = FAR_TINT
 	bone.add_child(sp)
