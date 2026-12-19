@@ -228,6 +228,15 @@ func _test_stress() -> void:
 	var steps := int(STRESS_SECONDS * float(Engine.physics_ticks_per_second))
 	var over_cap := 0
 	var low_count := 240
+	# live_enemy_count counts children until the death animation ends.
+	# Attribute casualty exits on the frame they leave, not the hit frame.
+	var casualties := [0]
+	var count_deaths := func(enemy: Node) -> void:
+		if enemy.get("is_dead"):
+			casualties[0] += 1
+	arena.enemies.child_exiting_tree.connect(count_deaths)
+	var low_before_casualties := 240
+	var underfilled_steps := 0
 	var hazard_peak := 0
 	var quake_peak := 0
 	var pending_peak := 0
@@ -260,12 +269,16 @@ func _test_stress() -> void:
 		previous_state = state
 		var live: int = arena.director.live_enemy_count()
 		low_count = mini(low_count, live)
+		low_before_casualties = mini(low_before_casualties, live + int(casualties[0]))
+		casualties[0] = 0
 		if live > cap:
 			over_cap += 1
 		hazard_peak = maxi(hazard_peak, arena.hazards.get_child_count())
 		quake_peak = maxi(quake_peak, quake_live(arena))
 		pending_peak = maxi(pending_peak, int(arena.hazards.pending_count()))
 		var added := _top_up(arena, walker, cursor)
+		if arena.director.live_enemy_count() != cap:
+			underfilled_steps += 1
 		cursor += added
 		topped += added
 	var queries := 0
@@ -282,7 +295,10 @@ func _test_stress() -> void:
 		hazard_peak, quake_peak, pending_peak, int(query_calls[0]), query_peak, int(boss.get("quake_resolution_waits")), tells,
 		tell_voices, strike_voices, queries, overlap])
 	check(over_cap == 0 and int(arena.director.max_enemies) == 240, "never above the 240 cap")
-	check(low_count >= 230, "the crowd stayed at (about) 240 live actors (min %d before the top-up)" % low_count)
+	arena.enemies.child_exiting_tree.disconnect(count_deaths)
+	print("CROWD before_casualties_min=%d charge_kills=%d underfilled_steps=%d" % [low_before_casualties, boss.get("charge_enemy_kills"), underfilled_steps])
+	check(low_before_casualties >= 230, "at most ten removals per step outside confirmed deaths")
+	check(underfilled_steps == 0, "every step starts with 240 live actors after replenishment")
 	check(quakes >= 3, "the escalated boss kept quaking under load (%d quakes)" % quakes)
 	check(int(attacks.size()) >= 2, "the anti-repeat rule still mixed in another move (%s)" % str(attacks))
 	check(pieces == quakes * 6, "exactly six pieces per quake (%d for %d)" % [pieces, quakes])
