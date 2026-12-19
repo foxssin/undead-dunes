@@ -179,6 +179,22 @@ func quiet() -> void:
 	ga.reset_stats()
 
 
+# GameAudio throttles a group by real time. Under accelerated headless
+# playback the entire windup can otherwise finish inside one audio interval.
+# Only wait between steps of a frozen test enemy, never change the mixer.
+func wait_for_cue_gap(next: StringName) -> void:
+	var bank := preload("res://scripts/audio/sound_bank.gd")
+	var spec: Dictionary = bank.get_sfx_spec(next)
+	var group: StringName = spec.get("group", next)
+	var last: Dictionary = ga.get("_last_group_start_msec")
+	var until := int(last.get(group, 0)) + ceili(float(spec.get("min_interval", 0.0)) * 1000.0)
+	var timeout := Time.get_ticks_msec() + 1500
+	while Time.get_ticks_msec() < timeout:
+		if Time.get_ticks_msec() >= until and ga.get_active_voice_count(group) < int(spec.get("max_voices", 4)):
+			return
+		await process_frame
+
+
 func played(id: StringName) -> int:
 	return int(ga.sfx_counts.get(id, 0))
 
@@ -658,6 +674,8 @@ func _test_vulture() -> void:
 	while state_name(vulture) != "ASCEND" and guard < 600:
 		guard += 1
 		var current := state_name(vulture)
+		if current == "DIVE":
+			await wait_for_cue_gap(&"vulture_impact")
 		var phase := fx.circle_phase()
 		if current == "WARNING":
 			var progress := float(ground_entry(vulture, "circle")["progress"])
@@ -747,13 +765,16 @@ func _test_scorpion() -> void:
 	var fill_before := float(ground_entry(scorpion, "circle")["progress"])
 	await step(scorpion, burrow.warning_seconds * 0.5)
 	check(float(ground_entry(scorpion, "circle")["progress"]) > fill_before + 0.3, "the circle fill counts down the warning")
+	await wait_for_cue_gap(&"scorpion_emerge")
 	check(await step_until(scorpion, "EMERGE", 2.0) and int(fx.spawned[Art.Effect.CHIPS]) == 1 and played(&"scorpion_emerge") == 1,
 		"EMERGE: ONE chips burst, ONE emerge cue")
 	check(not ask(scorpion, &"can_infect") and int(fx.spawned[Art.Effect.STING]) == 0
 		and fx.circle_phase() == Art.PHASE_WARNING and played(&"scorpion_sting") == 0,
 		"emergence is harmless: no sting art, no ACTIVE circle, no sting cue")
+	await wait_for_cue_gap(&"scorpion_rattle")
 	check(await step_until(scorpion, "WINDUP", 2.0) and played(&"scorpion_rattle") == 1 and int(fx.spawned[Art.Effect.STING]) == 0,
 		"WINDUP: ONE rattle, still no sting art")
+	await wait_for_cue_gap(&"scorpion_sting")
 	check(await step_until(scorpion, "STRIKE", 2.0) and int(fx.spawned[Art.Effect.STING]) == 1
 		and fx.circle_phase() == Art.PHASE_ACTIVE and played(&"scorpion_sting") == 1,
 		"STRIKE: ONE sting cut, ACTIVE circle, ONE sting cue")
@@ -930,6 +951,13 @@ func _ab_run(detached: bool) -> Dictionary:
 	# One seeded arena with all three specialists; per-tick facts recorded on
 	# every physics tick for a fixed span of real play.
 	var arena: Node = await new_arena(5151)
+	# Spawn offsets include the player's Y. Wait for the same floor contact
+	# in both runs, independent of how many physics ticks scene loading took.
+	for i in 30:
+		if arena.player.is_on_floor():
+			break
+		await physics_frame
+	check(arena.player.is_on_floor(), "A/B origin reached the floor")
 	quiet()
 	var enemies: Array[Node3D] = [spawn(arena, JACKAL, Vector3(5.1, 0.0, 2.3)), spawn(arena, VULTURE, Vector3(0.0, 0.0, -9.0)),
 		spawn(arena, SCORPION, Vector3(-7.0, 0.0, 0.0))]

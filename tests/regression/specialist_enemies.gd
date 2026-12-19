@@ -528,9 +528,11 @@ func _test_bounded_hiding() -> void:
 # ------------------------------------------------------------- weapons --
 
 func _test_weapons() -> void:
-	for entry in [[CHARACTER_PISTOL, "Pistol"], [CHARACTER_SHOTGUN, "Shotgun"], [CHARACTER_SCYTHE, "Scythe"]]:
+	# Compare the actual weapon resources independently of the active locale.
+	for entry in [[CHARACTER_PISTOL, "Pistol", "pistol"], [CHARACTER_SHOTGUN, "Shotgun", "shotgun"],
+			[CHARACTER_SCYTHE, "Scythe", "saber"]]:
 		var arena: Node = await new_arena(int(entry[0]))
-		check(String(arena.player.weapon.display_name) == String(entry[1]), "%s run uses the real weapon" % entry[1])
+		check(arena.player.weapon == load("res://data/weapons/%s.tres" % entry[2]), "%s run uses the real weapon" % entry[1])
 		await _weapon_case(arena, VULTURE, "WARNING", "RECOVER", String(entry[1]))
 		arena = await new_arena(int(entry[0]))
 		await _weapon_case(arena, SCORPION, "WARNING", "RECOVER", String(entry[1]))
