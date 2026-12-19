@@ -1,0 +1,12 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://assets/sprites/drops/rescue.tres" id="1_cure"]
+
+[node name="CureBeacon" type="Sprite3D"]
+billboard = 1
+alpha_cut = 1
+texture_filter = 0
+pixel_size = 0.05
+offset = Vector2(0, 82)
+cast_shadow = 0
+texture = ExtResource("1_cure")

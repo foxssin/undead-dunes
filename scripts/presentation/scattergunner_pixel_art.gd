@@ -298,7 +298,7 @@ static func upright_material() -> ShaderMaterial:
 	if _material == null:
 		var shader := Shader.new()
 		# The same CPU-driven atlas shader as the Gunslinger (no TIME).
-		shader.code = GunArt.SHADER_CODE
+		shader.code = GunArt.WEAPON_SHADER_CODE
 		_material = ShaderMaterial.new()
 		_material.shader = shader
 		_material.set_shader_parameter(&"atlas", atlas_texture())

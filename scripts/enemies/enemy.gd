@@ -134,7 +134,7 @@ extends CharacterBody3D
 # The run may turn ONE Tank into the cure-carrying rescue elite by calling
 # configure_cure_carrier() before add_child(). Nothing about its movement or
 # AI changes: it is a Tank with a finite health multiplier, a green glow and
-# a floating cross beacon. It is exempt from distance cleanup while marked,
+# a floating rescue vial. It is exempt from distance cleanup while marked,
 # so the rescue cannot silently vanish. release_cure_carrier() turns it back
 # into an ordinary (but still tougher) Tank when the player is cured some
 # other way; see CureController, RESCUE CARRIER, for the full rules.
@@ -829,7 +829,7 @@ var impact_arms: int = 0
 # by configure_cure_carrier() before _ready() and applied once there.
 var is_cure_carrier := false
 var health_multiplier: float = 1.0
-var carrier_beacon: Node3D
+var carrier_beacon: Sprite3D
 var beacon_tween: Tween
 
 # Director modifiers (see DIRECTOR MODIFIERS). Set by configure_spawn()
@@ -1068,7 +1068,7 @@ func _configure_variant() -> void:
 	if not _shadow_enabled:
 		ground_shadow.visible = false
 	if is_cure_carrier:
-		_build_carrier_beacon(height)
+		_build_carrier_beacon()
 	refresh_base_emission()
 
 
@@ -3327,6 +3327,8 @@ func _resolve_hit(damage: float, from_bleed: bool, cause: int, provenance: HitPr
 	# an effect after a run-epoch clear: a clear it performs removes the
 	# already-admitted effect like any other. Presentation only (see header).
 	_present_weapon_death()
+	if carrier_beacon != null:
+		_clear_carrier_beacon()
 	# ENEMY MELEE: a real death ends any attack now (no later span, slot and
 	# warning released), before any variant hook or signal.
 	if melee_phase != null:
@@ -4038,11 +4040,7 @@ func release_cure_carrier() -> void:
 	if not is_cure_carrier:
 		return
 	is_cure_carrier = false
-	if beacon_tween != null and beacon_tween.is_valid():
-		beacon_tween.kill()
-	if is_instance_valid(carrier_beacon):
-		carrier_beacon.queue_free()
-	carrier_beacon = null
+	_clear_carrier_beacon()
 	# Drop the green glow (an elite would keep its gold one).
 	refresh_base_emission()
 
@@ -4087,24 +4085,21 @@ func _restore_base_emission() -> void:
 	refresh_base_emission()
 
 
-func _build_carrier_beacon(height: float) -> void:
-	# A floating green cross above the head, unshaded so it reads in any
-	# light. It slowly spins with a node-bound looping tween, which pauses
-	# with the game and dies with this enemy.
-	carrier_beacon = Node3D.new()
-	carrier_beacon.name = "CureBeacon"
+func _build_carrier_beacon() -> void:
+	# Billboard pixels stay aligned with the Tank even at a steep camera pitch.
+	# Anchor at the feet so a hit reacting on the body cannot squash the vial.
+	carrier_beacon = preload("res://scenes/actors/visuals/cure_beacon.tscn").instantiate()
 	add_child(carrier_beacon)
-	carrier_beacon.position = Vector3(0.0, height + 0.8, 0.0)
-	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.albedo_color = CARRIER_GLOW
-	for size in [Vector3(0.9, 0.28, 0.28), Vector3(0.28, 0.9, 0.28)]:
-		var bar := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = size
-		box.material = material
-		bar.mesh = box
-		bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		carrier_beacon.add_child(bar)
-	beacon_tween = create_tween().set_loops()
-	beacon_tween.tween_property(carrier_beacon, "rotation:y", TAU, 1.6).from(0.0)
+	var base := carrier_beacon.offset.y
+	beacon_tween = carrier_beacon.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
+	beacon_tween.tween_property(carrier_beacon, "offset:y", base + 4.0, 0.6)
+	beacon_tween.tween_property(carrier_beacon, "offset:y", base, 0.6)
+
+
+func _clear_carrier_beacon() -> void:
+	if beacon_tween != null and beacon_tween.is_valid():
+		beacon_tween.kill()
+	if is_instance_valid(carrier_beacon):
+		carrier_beacon.hide()
+		carrier_beacon.queue_free()
+	carrier_beacon = null

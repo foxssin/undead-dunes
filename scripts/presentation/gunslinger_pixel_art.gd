@@ -197,26 +197,38 @@ const MAX_RIM_CELLS := 64
 const SHADER_CODE := """
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
-// Gunslinger pixel atlas (gunslinger_pixel_art.gd). INSTANCE_CUSTOM holds the
-// atlas cell (u, v, width, height); there is no TIME: every frame index is
-// chosen on the CPU from the gameplay clock.
+// INSTANCE_CUSTOM holds the atlas cell (u, v, width, height).
+// The CPU picks the frame from the gameplay clock.
 uniform sampler2D atlas : source_color, filter_nearest, repeat_disable;
+#ifdef WEAPON_BATCH
 uniform sampler2D sidearms : source_color, filter_nearest, repeat_disable;
 varying flat float weapon_cell;
+#endif
 
 void vertex() {
-	// Negative cell width selects the dedicated pistol sheet in the same batch.
+#ifdef WEAPON_BATCH
+	// Only weapon batches encode a texture switch in the width sign.
 	weapon_cell = INSTANCE_CUSTOM.z;
 	UV = INSTANCE_CUSTOM.xy + UV * abs(INSTANCE_CUSTOM.zw);
+#else
+	// Authored death cells use a signed extent to mirror their silhouette.
+	UV = INSTANCE_CUSTOM.xy + UV * INSTANCE_CUSTOM.zw;
+#endif
 }
 
 void fragment() {
+#ifdef WEAPON_BATCH
 	vec4 texel = weapon_cell < 0.0 ? texture(sidearms, UV) : texture(atlas, UV);
+#else
+	vec4 texel = texture(atlas, UV);
+#endif
 	ALBEDO = texel.rgb;
 	ALPHA = texel.a;
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 }
 """
+
+const WEAPON_SHADER_CODE := "#define WEAPON_BATCH\n" + SHADER_CODE
 
 const SHEET := preload("res://assets/sprites/effects/gunslinger.tres")
 static var _atlas: Texture2D = null
@@ -360,7 +372,7 @@ static func octant_of(direction: Vector3, right: Vector3, up: Vector3) -> int:
 static func upright_material() -> ShaderMaterial:
 	if _material == null:
 		var shader := Shader.new()
-		shader.code = SHADER_CODE
+		shader.code = WEAPON_SHADER_CODE
 		_material = ShaderMaterial.new()
 		_material.shader = shader
 		_material.set_shader_parameter(&"atlas", atlas_texture())

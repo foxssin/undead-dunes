@@ -472,9 +472,9 @@ func _test_art() -> void:
 	# comment explaining "there is no TIME" is documentation, not a use. The
 	# live material's code is inspected as well as the constant.
 	var live_code := (Art.upright_material().shader as Shader).code
-	var executable := shader_code_without_comments(Art.SHADER_CODE)
+	var executable := shader_code_without_comments(Art.WEAPON_SHADER_CODE)
 	var time_token := RegEx.create_from_string("\\bTIME\\b")
-	check(executable.contains("fragment") and time_token.search(executable) == null and live_code == Art.SHADER_CODE
+	check(executable.contains("fragment") and time_token.search(executable) == null and live_code == Art.WEAPON_SHADER_CODE
 		and Art.upright_material() == Art.upright_material() and Art.upright_quad().material == Art.upright_material(),
 		"one shared shader material without executable TIME")
 	# Ground art.
