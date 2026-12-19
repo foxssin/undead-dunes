@@ -11,6 +11,7 @@ extends SceneTree
 
 const TestPaths := preload("res://tests/support/test_paths.gd")
 const ARENA_SCENE := "res://scenes/run/arena.tscn"
+const Fixture := preload("res://tests/support/saint_fixture.gd")
 
 func _initialize():
 	call_deferred("run")
@@ -31,9 +32,12 @@ func run():
 	progress.begin_debug_lease()
 	var arena = load(ARENA_SCENE).instantiate()
 	arena.debug_fixture = true
-	root.add_child(arena)
+	arena.travel_fade_seconds = 0.0
+	change_scene_to_node(arena)
+	await settle()
 	arena.director.spawning_enabled = false
-	arena.debug_hooks.execute(&"no_damage", true)
+	arena.combat.clear_transient_actors(null)
+	arena.run_state.immunity_remaining = 1.0e6
 	arena.debug_hooks.execute(&"insight", 3)
 	# Insight quest: the mirror appears only after the real quest's shrine.
 	arena.debug_hooks.execute(&"insight_quest", &"thirsting_saint")
@@ -50,16 +54,26 @@ func run():
 	arena.bosses.advance(5.0, arena.elapsed_time)
 	await settle()
 	var actor = arena.bosses.get_boss()
-	if is_instance_valid(actor):
+	# A pending quest reward may open during the emergence animation.
+	for tick in 300:
+		if not is_instance_valid(actor) or actor.state == Fixture.S_APPROACH:
+			break
+		if not arena.level_ups.current_offer.is_empty():
+			arena.level_ups.choose(arena.level_ups.current_offer[0])
+		await physics_frame
+	var ready: bool = is_instance_valid(actor) and actor.state == Fixture.S_APPROACH and not paused
+	if ready:
 		actor.set_physics_process(false)
-		actor.global_position = arena.player.global_position + Vector3(0, 0, -7)
-		actor._physics_process(3.0)
+		actor.global_position = arena.player.global_position + Vector3(4, 0, -2)
 		var pattern = actor.boss.patterns[1]
 		actor._start_windup(pattern, arena.player.global_position - actor.global_position)
+		actor._sync_sheet()
 		await capture("thirsting-saint-reflections.png")
 		actor.state_time = pattern.reflection_seconds
 		actor._update_windup_visual(0.5)
+		actor._sync_sheet()
 		await capture("thirsting-saint-pools.png")
+		ready = not paused and arena.level_ups.current_offer.is_empty()
 	paused = false
 	root.remove_child(arena)
 	arena.queue_free()
@@ -67,5 +81,8 @@ func run():
 	root.get_node("GameAudio").stop_all_sfx()
 	root.get_node("GameAudio").stop_music(0.0)
 	await settle()
-	print("VISUAL CAPTURES COMPLETE")
-	quit()
+	if ready:
+		print("VISUAL CAPTURES COMPLETE")
+	else:
+		printerr("FAIL: summon did not reach active play")
+	quit(0 if ready else 1)
