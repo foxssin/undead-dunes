@@ -94,4 +94,3 @@ func _initialize() -> void:
 	check_world_scale()
 	print("ART AUDIT textures=",files.size()," sheets=",sheets.size()," regions=",region_count," failures=",failures)
 	quit(0 if failures == 0 and not files.is_empty() else 1)
-

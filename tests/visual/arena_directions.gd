@@ -107,4 +107,3 @@ func run() -> void:
 	gi.end_debug_lease()
 	print("ARENA DIRECTIONS checks=",checks," failures=",failures)
 	quit(0 if failures==0 else 1)
-
