@@ -132,6 +132,7 @@ func _initialize() -> void:
 		var texture := load(path) as Texture2D
 		var settings := ConfigFile.new()
 		if texture == null or settings.load(path+".import") != OK or settings.get_value("params","compress/mode") != 0 \
+				or (path.begins_with("res://assets/tiles/") and settings.get_value("params","detect_3d/compress_to",0) != 0) \
 				or settings.get_value("params","mipmaps/generate",true) or not references.has(path):
 			printerr("Review references or import flags for ",path)
 			failures += 1
