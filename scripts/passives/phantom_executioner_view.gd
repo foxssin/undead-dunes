@@ -51,7 +51,7 @@ const FRAME_FOLLOW := 2
 const FRAME_HOVER := 3
 const FRAME_BACKHAND := 4
 const FRAME_DISSOLVE := 5
-const PHANTOM_PIXEL := 0.065
+const PHANTOM_PIXEL := WorldPixel.SIZE
 const APPEAR_SECONDS := 0.05
 const APPEAR_MIN_ALPHA := 0.7
 const EXECUTE_SLASH_SCALE := 1.5
@@ -64,8 +64,8 @@ const MARK_SECONDS := 0.45
 const MARK_RISE := 0.5
 # The skull starts this far above the struck aim point, then rises MARK_RISE.
 const MARK_LIFT := 0.35
-const SLASH_PIXEL := 0.05
-const MARK_PIXEL := 0.05
+const SLASH_PIXEL := WorldPixel.SIZE
+const MARK_PIXEL := WorldPixel.SIZE
 # Both include a one-texel transparent margin on every side so _add_contour
 # can draw a closed dark outline (art touching the border would lose it).
 const SLASH_SIZE := 18

@@ -554,12 +554,13 @@ func _test_view() -> void:
 	view.call("clear")
 	check((view.call("visible_nodes") as Array).is_empty() and view.get_child_count() == children, "clear hides everything")
 	var plate: Image = ScrapView.shield_image()
-	check(plate.get_width() >= 10 and plate.get_height() >= 10, "a generated pixel shield image")
+	check(plate.get_size() == Vector2i(13, 13), "a 13 x 13 shield on the world grid")
 	# SHARED GEOMETRY: every live shield sprite's larger dimension spans the
 	# physical diameter; a radius variant rescales the same texture.
 	var extent_ok := absf(float(view.call("shield_extent")) - 2.0 * Rules.SHIELD_RADIUS) < 0.0001
 	for sprite: Sprite3D in view.get("shields"):
-		extent_ok = extent_ok and is_equal_approx(sprite.pixel_size, ScrapView.shield_pixel_size()) \
+		extent_ok = extent_ok and is_equal_approx(sprite.pixel_size, WorldPixel.SIZE) \
+			and is_equal_approx(sprite.pixel_size * sprite.scale.y, ScrapView.shield_pixel_size()) \
 			and sprite.texture_filter == BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	check(extent_ok, "every shield sprite is drawn 2 x %.2f m (nearest-filtered pixels)" % Rules.SHIELD_RADIUS)
 	var texels := float(maxi(plate.get_width(), plate.get_height()))

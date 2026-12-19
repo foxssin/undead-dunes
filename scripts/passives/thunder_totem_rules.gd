@@ -78,13 +78,15 @@ const MIN_SPACING := 1.6
 const CLEARANCE_RADIUS := 0.45
 const FLOOR_TOLERANCE := 0.6
 # Heights above the totem's floor point: its drawn tip (the chain origin, the
-# top of the copper rod in the 12 x 24 art at TOTEM_PIXEL per texel) and the
+# top of the copper rod in the 14 x 29 art at TOTEM_PIXEL per texel) and the
 # eye used for the placement line. AIM_HEIGHT: the struck point on an enemy
 # (the enemy capsule centre).
-const TOTEM_PIXEL := 0.06
-const TOTEM_TEXELS_HIGH := 24
-const TIP_TEXEL_ROW := 1
-const TIP_HEIGHT := (float(TOTEM_TEXELS_HIGH - TIP_TEXEL_ROW) - 0.5) * TOTEM_PIXEL
+const TOTEM_PIXEL := WorldPixel.SIZE
+const TOTEM_TEXELS_HIGH := 29
+# The contact sits halfway between the two bright copper rows (1 and 2).
+const TIP_TEXEL_ROW := 1.5
+# Gameplay origin is independent of sprite resolution.
+const TIP_HEIGHT := 1.35
 const EYE_HEIGHT := 0.9
 const AIM_HEIGHT := 0.9
 const MAX_VERTICAL_GAP := 1.5

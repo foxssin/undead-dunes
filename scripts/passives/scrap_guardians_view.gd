@@ -24,10 +24,10 @@ const STRIPS := preload("res://assets/sprites/passives/companions.tres")
 # ---------------------------------------------------------------------------
 
 # SHARED GEOMETRY (ProjectileKernel.physical_pixel_size): the shield sprite's
-# larger texture dimension (26 px incl. its dark contour; no padding beyond
+# larger texture dimension (13 px incl. its dark contour; no padding beyond
 # it) spans exactly 2 x Rules.SHIELD_RADIUS, the radius the effect sweeps, so
-# a radius edit resizes the drawn plate with the hit sphere. The block sparks
-# are decorative and use the same pixel size.
+# a radius edit resizes the drawn plate with the hit sphere. Decorative
+# sparks use the world grid independently of the block radius.
 
 const ART: Texture2D = preload("res://assets/sprites/passives/shield.tres")
 const Rules := preload("res://scripts/passives/scrap_guardians_rules.gd")
@@ -52,8 +52,6 @@ var _next_spark: int = 0
 var shown_shields: int = 0
 var armed_look := true
 var sparks_shown: int = 0
-# The pixel size every shield / spark sprite uses (derived in _ready).
-var pixel: float = 0.0
 
 
 static func shield_pixel_size(radius: float = Rules.SHIELD_RADIUS) -> float:
@@ -73,9 +71,11 @@ func _ready() -> void:
 	name = "ScrapGuardiansView"
 	top_level = true
 	var plate := ART
-	pixel = shield_pixel_size()
+	# The native art spans 0.65 m. Fit only the collision plate to 0.64 m.
+	var plate_scale := shield_pixel_size() / WorldPixel.SIZE
 	for index in range(MAX_SHIELDS):
 		var sprite := _billboard(plate)
+		sprite.scale = Vector3.ONE * plate_scale
 		sprite.name = "Shield%d" % index
 		add_child(sprite)
 		shields.append(sprite)
@@ -171,7 +171,7 @@ func pool_size() -> int:
 func _billboard(texture: Texture2D) -> Sprite3D:
 	var sprite := Sprite3D.new()
 	sprite.texture = texture
-	sprite.pixel_size = pixel
+	sprite.pixel_size = WorldPixel.SIZE
 	sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	sprite.shaded = false

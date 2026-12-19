@@ -40,7 +40,7 @@ const MAX_MUZZLES := 2
 const MAX_IMPACTS := 6
 const MUZZLE_SECONDS := 0.09
 const IMPACT_SECONDS := 0.14
-const PIXEL := 0.045
+const PIXEL := WorldPixel.SIZE
 const BRASS := Color(0.93, 0.74, 0.32)
 const BRASS_DARK := Color(0.6, 0.4, 0.16)
 const AZURE := Color(0.42, 0.74, 1.0)
@@ -70,7 +70,9 @@ func _ready() -> void:
 	var gun := ART
 	for index in range(MAX_REVOLVERS):
 		var sprite := _flat_sprite(gun)
-		sprite.pixel_size = Rules.PIXEL
+		# The azure edge is four texels from centre. Shift the texture by
+		# -0.15 px along its barrel to preserve the firing point at every yaw.
+		sprite.offset.x = Rules.BARREL_REACH / PIXEL - Rules.BARREL_PIXELS
 		sprite.name = "Revolver%d" % index
 		sprite.visible = false
 		add_child(sprite)
@@ -86,7 +88,6 @@ func _ready() -> void:
 	muzzle_ages.resize(MAX_MUZZLES)
 	for index in range(MAX_MUZZLES):
 		var sprite := _billboard(flash)
-		sprite.pixel_size = Rules.PIXEL
 		sprite.name = "Muzzle%d" % index
 		add_child(sprite)
 		muzzles.append(sprite)
@@ -137,7 +138,7 @@ func barrel_tip(index: int) -> Vector3:
 	if index < 0 or index >= revolvers.size():
 		return Vector3.ZERO
 	var sprite := revolvers[index]
-	return sprite.global_position + sprite.global_basis.x.normalized() * Rules.BARREL_REACH
+	return sprite.global_position + sprite.global_basis.x * (Rules.BARREL_PIXELS + sprite.offset.x) * sprite.pixel_size
 
 
 func show_projectile(slot: int, at: Vector3, yaw: float) -> void:

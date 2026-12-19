@@ -613,8 +613,9 @@ func _test_rules() -> void:
 	var pixel := true
 	for node: Node in pool.get_children():
 		var sprite := node as Sprite3D
-		pixel = pixel and sprite != null and sprite.texture_filter == BaseMaterial3D.TEXTURE_FILTER_NEAREST and not sprite.shaded
-	check(pixel, "every sprite is unshaded and nearest-filtered (Forward+ and GL Compatibility alike)")
+		pixel = pixel and sprite != null and is_equal_approx(sprite.pixel_size, WorldPixel.SIZE) \
+			and sprite.texture_filter == BaseMaterial3D.TEXTURE_FILTER_NEAREST and not sprite.shaded
+	check(pixel, "every sprite uses the world grid, unshaded and nearest-filtered")
 	pool.free()
 
 

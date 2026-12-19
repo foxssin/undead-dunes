@@ -8,11 +8,10 @@ extends RefCounted
 # LINEARLY onto the screen: screen right = camera basis X (world +X), screen
 # up = camera basis Y. A ring of radius r around the player is therefore an
 # ellipse r wide and only 0.82 r tall on screen, while the hero sprite is a
-# 2.24 m tall billboard. The formation is laid out in screen terms:
+# billboard with a padded animation frame. The layout uses the visible art:
 #
-#   hero        the body sprite: a 64 x 64 frame at 0.035 m per pixel,
-#               centred HERO_CENTRE_HEIGHT above the feet (HERO_HALF_EXTENT
-#               each way on screen); its opaque silhouette stays within
+#   hero        the body sprite on the world grid, centred HERO_CENTRE_HEIGHT
+#               above the feet. Its opaque silhouette stays within
 #               HERO_HALF_WIDTH of the centre line. Characters without sprite
 #               art use a 0.45 m capsule (smaller on screen).
 #   revolvers   Sentinel Revolvers: two FIXED pivots left and right of the
@@ -23,7 +22,7 @@ extends RefCounted
 #               outside the silhouette and inside the shield ring at every
 #               aim angle, hover and recoil.
 #   inner ring  Scrap Guardians: radius 2.2 m at 1.4 m: its 0.64 m shields
-#               pass below the whole sprite frame, above it and outside both
+#               pass below the visible sprite, above it and outside both
 #               revolvers (the revolvers sit just above the ring's widest point on
 #               screen); 1.4 m is where descending lobs cross that ring.
 #   outer ring  Warden Blades: radius 3.1 m (rank I 3.4 m) at the same 1.4 m
@@ -47,7 +46,6 @@ const CAMERA_SIZE := 18.0
 const REFERENCE_HEIGHT_PIXELS := 720.0
 const MIN_GAP_PIXELS := 2.0
 const HERO_CENTRE_HEIGHT := 0.9
-const HERO_HALF_EXTENT := 1.12
 const HERO_HALF_WIDTH := 0.84
 # Common period of the blades (2.4 s), the shields (3.2 s) and the revolver
 # hover (1.6 s): after it every formation element is back in place.

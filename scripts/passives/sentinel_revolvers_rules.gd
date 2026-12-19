@@ -156,8 +156,8 @@ const HOVER_AMPLITUDE := 0.03
 const HOVER_SECONDS := 1.6
 # Retain the original firing point across art resolutions.
 const BARREL_REACH := 0.1925
-const BARREL_PIXELS := 8.5
-const PIXEL := BARREL_REACH / BARREL_PIXELS
+const BARREL_PIXELS := 4.0
+const PIXEL := WorldPixel.SIZE
 # A shot direction foreshortened below this screen fraction keeps a bounded
 # world barrel (degenerate: aiming almost along the camera's view axis).
 const MIN_BARREL_PROJECTION := 0.5

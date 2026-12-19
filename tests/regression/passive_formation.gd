@@ -57,8 +57,8 @@ const WARDEN_VIEW_PATH := "res://scripts/passives/warden_blades_view.gd"
 const RUN_FLOW_PATH := "res://scripts/run/run_flow.gd"
 const TARGET_PATH := "res://tests/fixtures/sentinel_target.gd"
 const ARENA_SCENE := "res://scenes/run/arena.tscn"
-const PLAYER_SCENE := "res://scenes/player/player.tscn"
-const GUNSLINGER_FRAMES := "res://assets/sprites/gunslinger/preview_frames.tres"
+const HERO := "res://scenes/actors/visuals/gunslinger_motion.tscn"
+const Motion := preload("res://scripts/presentation/actors/sheet_motion.gd")
 const STEP := 0.05
 const LOOP_STEP := 0.05
 # At rest a revolver's lowest drawn cell clears the hero frame's centre line
@@ -76,7 +76,6 @@ var stage: Node3D
 var hero: Node3D
 var space: PhysicsDirectSpaceState3D
 var hero_sprite: AnimatedSprite3D
-var extra_frames: SpriteFrames
 
 
 func check(value: bool, label: String) -> void:
@@ -179,29 +178,25 @@ func scene_properties(scene_path: String, node_suffix: String) -> Dictionary:
 
 
 func _build_hero_sprite() -> void:
-	# The shipped body sprite of the player scene, rebuilt from its saved
-	# properties (frames, pixel size, height, billboard): the hero footprint.
-	var props := scene_properties(PLAYER_SCENE, "AnimatedSprite3D")
+	# Measure the live motion sheet at its foot pivot. The hidden legacy
+	# AnimatedSprite3D in player.tscn has a different grid and silhouette.
+	var props := scene_properties(HERO, "Upper")
 	hero_sprite = AnimatedSprite3D.new()
-	hero_sprite.sprite_frames = props.get("sprite_frames", null)
 	hero_sprite.pixel_size = float(props.get("pixel_size", 0.01))
 	hero_sprite.billboard = int(props.get("billboard", 0))
-	hero_sprite.transform = props.get("transform", Transform3D.IDENTITY)
-	extra_frames = load(GUNSLINGER_FRAMES) as SpriteFrames
+	hero_sprite.offset = Vector2(0, Motion.FEET.y - Motion.CELL.y * 0.5)
+	var frames := SpriteFrames.new()
+	for row in 8:
+		for col in 24:
+			var texture := AtlasTexture.new()
+			texture.atlas = props.texture
+			texture.region = Rect2(Vector2(col, row) * Motion.CELL, Motion.CELL)
+			frames.add_frame(&"default", texture)
+	hero_sprite.sprite_frames = frames
 
 
 func hero_cells(origin: Vector3, basis: Basis) -> Dictionary:
-	# The UNION of every frame of the scene sprite and of the character's
-	# own frames resource (whatever pose the hero is in).
-	var cells := Screen.animated_cells(hero_sprite, origin + hero_sprite.position, origin, basis, true)
-	if extra_frames != null:
-		var probe := AnimatedSprite3D.new()
-		probe.sprite_frames = extra_frames
-		probe.pixel_size = hero_sprite.pixel_size
-		probe.billboard = hero_sprite.billboard
-		Screen.animated_cells(probe, origin + hero_sprite.position, origin, basis, true, cells)
-		probe.free()
-	return cells
+	return Screen.animated_cells(hero_sprite, origin, origin, basis, true)
 
 
 func add_target(at: Vector3) -> StaticBody3D:
@@ -265,15 +260,16 @@ func flat(a: Vector3, b: Vector3) -> float:
 
 
 func gun_radius() -> float:
-	# The farthest opaque texel corner of the revolver art from its centre.
+	# The farthest opaque texel corner from the pivot, including the offset.
 	var image: Image = (load(SENTINEL_VIEW_PATH) as GDScript).call("revolver_image")
+	var offset := Vector2(SentinelRules.BARREL_REACH / SentinelRules.PIXEL - SentinelRules.BARREL_PIXELS, 0)
 	var best := 0.0
 	for y in range(image.get_height()):
 		for x in range(image.get_width()):
 			if image.get_pixel(x, y).a <= 0.0:
 				continue
 			for corner: Vector2 in [Vector2(x, y), Vector2(x + 1, y), Vector2(x, y + 1), Vector2(x + 1, y + 1)]:
-				best = maxf(best, (corner - Vector2(image.get_width(), image.get_height()) * 0.5).length())
+				best = maxf(best, (corner + offset - Vector2(image.get_width(), image.get_height()) * 0.5).length())
 	return best * SentinelRules.PIXEL
 
 
@@ -286,13 +282,12 @@ func _test_layout() -> void:
 	check(int(camera.get("projection", -1)) == Camera3D.PROJECTION_ORTHOGONAL and is_equal_approx(float(camera.get("size", 0.0)), Formation.CAMERA_SIZE)
 		and transform.basis.x.is_equal_approx(basis.x) and transform.basis.y.is_equal_approx(basis.y) and transform.basis.z.is_equal_approx(basis.z),
 		"the shipped run camera is the formation's orthographic default basis (size 18, pitch -55 deg)")
-	check(hero_sprite.sprite_frames != null and is_equal_approx(hero_sprite.pixel_size, 0.035)
-		and is_equal_approx(hero_sprite.position.y, Formation.HERO_CENTRE_HEIGHT) and hero_sprite.billboard != BaseMaterial3D.BILLBOARD_DISABLED,
-		"the hero body sprite: 0.035 m texels, centred 0.9 m above the feet, a billboard")
+	check(hero_sprite.sprite_frames != null and is_equal_approx(hero_sprite.pixel_size, WorldPixel.SIZE)
+		and hero_sprite.billboard != BaseMaterial3D.BILLBOARD_DISABLED,
+		"the motion sheet uses a billboard at world scale")
 	var frame := hero_sprite.sprite_frames.get_frame_texture(hero_sprite.sprite_frames.get_animation_names()[0], 0) \
 		if hero_sprite.sprite_frames != null else null
-	check(frame != null and is_equal_approx(float(frame.get_height()) * hero_sprite.pixel_size * 0.5, Formation.HERO_HALF_EXTENT),
-		"HERO_HALF_EXTENT is half the 64 px frame (1.12 m)")
+	check(frame != null and frame.get_size() == Vector2(64, 56), "the padded hero animation cell is 64 x 56")
 	var hero_box := Screen.element("hero", hero_cells(Vector3.ZERO, basis))
 	var limit := Formation.pixels(Formation.HERO_HALF_WIDTH)
 	check(not bool(hero_box.empty) and float((hero_box.low as Vector2i).x) >= -limit and float((hero_box.high as Vector2i).x) <= limit,
@@ -300,14 +295,15 @@ func _test_layout() -> void:
 	check(WardenRules.BASE_RADIUS - ScrapRules.ORBIT_RADIUS >= 0.9 - 0.0001 and WardenRules.RANK_ONE_RADIUS > WardenRules.BASE_RADIUS
 		and ScrapRules.ORBIT_RADIUS - SentinelRules.SIDE_OFFSET >= 0.9 - 0.0001,
 		"ring order: revolvers 1.3 m < shields 2.2 m < blades 3.1 / 3.4 m (>= 0.9 m apart)")
-	# Front / back of the shield ring against the WHOLE hero frame on screen.
-	var centre_y := Formation.screen_offset(Vector3.UP * Formation.HERO_CENTRE_HEIGHT, basis).y
+	# Measure the visible union of every pose. Transparent atlas padding can
+	# overlap a shield without putting any drawn texel inside the orbit.
+	var bottom := float((hero_box.low as Vector2i).y) / Screen.PIXELS_PER_METRE
+	var top := float((hero_box.high as Vector2i).y + 1) / Screen.PIXELS_PER_METRE
 	var front := Formation.screen_offset(Vector3(0.0, ScrapRules.HIT_HEIGHT, ScrapRules.ORBIT_RADIUS), basis).y
 	var back := Formation.screen_offset(Vector3(0.0, ScrapRules.HIT_HEIGHT, -ScrapRules.ORBIT_RADIUS), basis).y
 	var gap := Formation.MIN_GAP_PIXELS / Screen.PIXELS_PER_METRE
-	check(front + ScrapRules.SHIELD_RADIUS < centre_y - Formation.HERO_HALF_EXTENT - gap
-		and back - ScrapRules.SHIELD_RADIUS > centre_y + Formation.HERO_HALF_EXTENT + gap,
-		"on screen the shields pass below and above the whole hero frame")
+	check(front + ScrapRules.SHIELD_RADIUS <= bottom - gap and back - ScrapRules.SHIELD_RADIUS >= top + gap,
+		"on screen the shields clear all opaque pixels of every hero frame above and below")
 	var reach := gun_radius() + SentinelRules.RECOIL_DISTANCE + SentinelRules.HOVER_AMPLITUDE
 	check(SentinelRules.SIDE_OFFSET - reach > Formation.HERO_HALF_WIDTH + gap,
 		"a revolver at any aim, hover and recoil stays clear of the hero silhouette (%.3f m left)"

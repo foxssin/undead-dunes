@@ -11,7 +11,7 @@ const STRIPS := preload("res://assets/sprites/passives/companions.tres")
 # enemy and nothing is drawn without a strike.
 #
 # FIXED BUDGETS (created once, reused, never grown):
-#   MAX_TOTEMS (2)     upright pixel totems (12 x 24 texels, Y-billboard so
+#   MAX_TOTEMS (2)     upright pixel totems (14 x 29 texels, Y-billboard so
 #                      they always stand upright and face the camera): a
 #                      carved bronze thunderbird post with a copper rod, five
 #                      frames on the totem strip (four idle frames
@@ -60,14 +60,14 @@ const FADE_SECONDS := 0.5
 const ARC_SECONDS := 0.22
 const ARC_FLICKER := 0.055
 const SPARK_SECONDS := 0.16
-const ARC_PIXEL := 0.04
+const ARC_PIXEL := WorldPixel.SIZE
 const JITTER := 0.22
 const FORK_LENGTH := 0.55
 const FORK_ANGLE := 0.6
-const RING_PIXEL := 0.08
+const RING_PIXEL := WorldPixel.SIZE
 const RING_SIZE := 20
 const RING_CENTRE := 10
-const TOTEM_WIDTH := 12
+const TOTEM_WIDTH := 14
 const COPPER := Color(0.86, 0.5, 0.24)
 const BRONZE := Color(0.72, 0.5, 0.26)
 const SAND := Color(0.9, 0.76, 0.5)
@@ -403,4 +403,4 @@ static func bolt_image(fork: bool) -> Image:
 
 
 static func totem_frame(frame: int) -> Image:
-	return totem_sheet().get_region(Rect2i(clampi(frame, 0, FRAMES - 1) * TOTEM_WIDTH, 0, TOTEM_WIDTH, 24))
+	return totem_sheet().get_region(Rect2i(clampi(frame, 0, FRAMES - 1) * TOTEM_WIDTH, 0, TOTEM_WIDTH, Rules.TOTEM_TEXELS_HIGH))

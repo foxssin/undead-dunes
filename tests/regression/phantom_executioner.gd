@@ -919,6 +919,7 @@ func _test_model() -> void:
 	var sprite: Sprite3D = (view().get("phantoms") as Array)[int(phantoms[0].slot)] if phantoms.size() == 1 else null
 	var height := float(View.FRAME_SIZE) * View.PHANTOM_PIXEL
 	check(sprite != null and sprite.visible and sprite.billboard == BaseMaterial3D.BILLBOARD_FIXED_Y
+		and is_equal_approx(sprite.pixel_size, WorldPixel.SIZE)
 		and is_equal_approx(sprite.global_position.x, expected_floor.x) and is_equal_approx(sprite.global_position.z, expected_floor.z)
 		and sprite.global_position.y >= expected_floor.y + height * 0.5 - 0.001 and sprite.global_position.y <= expected_floor.y + height * 0.5 + 0.041,
 		"the drawn phantom stands upright on that floor point")

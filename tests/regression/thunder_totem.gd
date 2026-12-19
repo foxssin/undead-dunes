@@ -400,7 +400,7 @@ func piece_spans(sprite: Sprite3D, from: Vector3, to: Vector3, basis: Basis) -> 
 	# The drawn bolt piece covers EXACTLY from -> to on screen: centred on the
 	# segment midpoint, along the segment's screen direction, its two rendered
 	# ends one half texel (View.ARC_PIXEL / 2, the join overlap) beyond `from`
-	# and `to`. 1 mm tolerance (float32 transforms; a texel is 40 mm).
+	# and `to`. 1 mm tolerance (float32 transforms; a texel is 50 mm).
 	if sprite == null or not sprite.visible or sprite.texture == null:
 		return false
 	var span := Vector2((to - from).dot(basis.x), (to - from).dot(basis.y))
@@ -461,8 +461,11 @@ func _test_rules() -> void:
 		"rank III spots are distinct and the opposite probe satisfies the spacing")
 	check(View.MAX_LINKS == Rules.MAX_TOTEMS * Rules.RANK_ONE_TARGETS and View.LINK_PIECES == 6,
 		"the arc pool covers every link of two full chains")
-	check(View.totem_sheet().get_width() == 12 * View.FRAMES and View.totem_sheet().get_height() == Rules.TOTEM_TEXELS_HIGH,
-		"the totem sheet: five 12 x 24 frames")
+	var aligned := View.totem_sheet().get_size() == Vector2i(14 * View.FRAMES, 29)
+	for frame_index in range(View.FRAMES):
+		var art := View.totem_frame(frame_index)
+		aligned = aligned and texel_is(art, 6, 1, View.COPPER) and texel_is(art, 7, 2, View.COPPER)
+	check(aligned and is_equal_approx(Rules.TOTEM_PIXEL, WorldPixel.SIZE), "five 14 x 29 frames keep the copper tip at the chain origin")
 
 
 # ---------------------------------------------------------------- catalog --

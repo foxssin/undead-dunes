@@ -30,9 +30,9 @@ const MAX_BLADES := 3
 const MAX_FLASHES := 6
 const FLASH_SECONDS := 0.16
 const PULSE_SECONDS := 0.4
-const PIXEL := 0.05
-# Texels of trail baked in front of (behind, in motion terms) the 32 x 16 blade.
-const TRAIL_PIXELS := 16
+const PIXEL := WorldPixel.SIZE
+# The 8 px trail precedes the 16 x 8 blade. Only the blade follows the sweep.
+const TRAIL_PIXELS := 8
 const RING_TEXTURE_RADIUS := 30.5
 const TEAL := Color(0.38, 0.96, 0.86)
 const PALE := Color(0.86, 1.0, 0.96)
@@ -56,7 +56,6 @@ func _ready() -> void:
 	var blade_texture: Texture2D = ART
 	for index in range(MAX_BLADES):
 		var sprite := _flat_sprite(blade_texture)
-		sprite.pixel_size = 0.025
 		# The texture is trail + blade: shift it so the BLADE's centre is the
 		# sprite origin (= the position the hit sweep uses).
 		sprite.offset = Vector2(-float(TRAIL_PIXELS) * 0.5, 0.0)
@@ -188,4 +187,4 @@ static func trailed_blade_image() -> Image:
 
 
 static func blade_image() -> Image:
-	return ART.get_image().get_region(Rect2i(TRAIL_PIXELS, 0, 32, 16))
+	return ART.get_image().get_region(Rect2i(TRAIL_PIXELS, 0, 16, 8))
