@@ -702,9 +702,8 @@ func _attach_weapon_look() -> void:
 		weapon_look = weapon_look.duplicate()
 		weapon_look.ultimate_accent = accent
 	if visual_binding != null and visual_binding.model != null:
-		var costume := visual_binding.model.get_node_or_null("Rig/Bones") as CanvasItem
-		if costume != null:
-			costume.modulate = GameProgress.cosmetic_tint(character.id, "outfit")
+		if visual_binding.model.has_method(&"set_outfit_tint"):
+			visual_binding.model.call(&"set_outfit_tint", GameProgress.cosmetic_tint(character.id, "outfit"))
 	var view := WeaponLookViewScript.new()
 	view.setup(weapon_look, weapon_mesh, weapon_pivot, body_sprite)
 	if visual_binding != null:

@@ -53,6 +53,18 @@ func _ready() -> void:
 	set_rig_motion(Vector3.ZERO, Vector3.BACK)
 	_process(0.0)
 
+# Keep the mask, lenses, hair and face on their own palette. The
+# weapon lives beside Bones, so each slot can change independently.
+func set_outfit_tint(tint: Color) -> void:
+	$Rig/Bones/Spine/Art.self_modulate = tint
+	back.modulate = tint
+	loose.modulate = tint
+	for arm in arms:
+		arm.modulate = tint
+	for leg in legs:
+		leg.modulate = tint
+
+
 func set_rig_motion(move: Vector3, aim: Vector3) -> void:
 	_speed = clampf(move.length(), 0.0, 1.0)
 	var dir := aim if aim.length_squared() > 0.001 else move

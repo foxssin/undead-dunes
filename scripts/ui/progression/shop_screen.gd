@@ -123,7 +123,7 @@ func _select(i: int) -> void:
 			outfit = item
 		else:
 			weapon = item
-	rig.get_node("Rig/Bones").modulate = outfit.tint if outfit != null else Color.WHITE
+	rig.call(&"set_outfit_tint", outfit.tint if outfit != null else Color.WHITE)
 	held.modulate = weapon.tint if weapon != null else Color.WHITE
 	for n in choices.size():
 		choices[n].modulate = Color.WHITE if i == n else Color("#aea4ac")

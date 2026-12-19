@@ -271,7 +271,7 @@ func _set_indicators_visible(visible_state: bool) -> void:
 
 
 func _link_focus() -> void:
-	# Explicit wrap-around order (mode -> start -> progress -> options ->
+	# Explicit wrap-around order (mode -> start -> progress -> shop -> options ->
 	# quit), so the D-pad and arrows never depend on geometric guesses.
 	MenuFocus.link_vertical([mode_selector, start_button, progress_button, shop_button, options_button, quit_button])
 
