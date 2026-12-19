@@ -32,7 +32,7 @@ func collect(folder: String) -> void:
 func check_sheet(path: String) -> void:
 	var sheet := load(path)
 	var cells: Dictionary = sheet.get("regions")
-	var reference: Texture2D
+	var reference: Texture2D = null
 	var numbered := sheet.get("pivots") is Dictionary
 	if cells.is_empty() or (numbered and cells.size() != sheet.pivots.size()):
 		failures += 1
