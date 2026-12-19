@@ -98,7 +98,7 @@ const SOURCE_SHA256 := {
 const REAPER_RIG := "res://scenes/actors/visuals/desert_reaper_rig.tscn"
 # Shipped profiles whose custom visual_scene slot is filled (id -> scene path).
 # Their default_visual (the stored original) is unchanged.
-const CUSTOM_RIGS := {"gunslinger": "res://scenes/actors/visuals/gunslinger_motion.tscn", "desert_reaper": REAPER_RIG, "scattergunner": "res://scenes/actors/visuals/scattergunner_rig.tscn"}
+const CUSTOM_RIGS := {"gunslinger": "res://scenes/actors/visuals/gunslinger_motion.tscn", "desert_reaper": REAPER_RIG, "scattergunner": "res://scenes/actors/visuals/scattergunner_motion.tscn"}
 const TOLERANCE := 0.002
 const SECTION_MINIMUMS := {"stored": 53, "parity": 37, "preview": 31, "swap": 18}
 

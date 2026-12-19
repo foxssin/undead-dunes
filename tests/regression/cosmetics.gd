@@ -40,6 +40,16 @@ func run() -> void:
 		check(Book.portrait_for(hero, Book.find(&"gun_brass")) == hero.portrait, "weapon fallback")
 		var other := preload("res://data/characters/scattergunner.tres")
 		check(Book.portrait_for(other, look) == other.portrait, "another hero keeps its own art")
+	var scatter := preload("res://data/characters/scattergunner.tres")
+	var portraits := [scatter.portrait]
+	check(service.equipped_portrait(scatter) == scatter.portrait, "default Scattergunner portrait")
+	for id in [&"scatter_iron", &"scatter_burrow", &"scatter_thunder"]:
+		check(not Book.find(id).placeholder and Book.portrait_for(scatter, Book.find(id)) == scatter.portrait, "weapon keeps portrait")
+	for id in [&"scatter_convoy", &"scatter_cistern", &"scatter_bastion"]:
+		var look := Book.find(id)
+		check(not look.placeholder and look.portrait != null and not portraits.has(look.portrait), "unique Scattergunner outfit")
+		portraits.append(look.portrait)
+		check(Book.portrait_for(scatter, look) == look.portrait, "Scattergunner shop preview")
 	for entry in Book.entries:
 		check(not seen.has(entry.id) and not Book.owned(original, entry), String(entry.id))
 		seen[entry.id] = true
@@ -84,6 +94,9 @@ func run() -> void:
 				if character == hero.id:
 					var active := Book.equipped(profile, character, "outfit")
 					check(Book.portrait_for(hero, active) == art[outfits.find(outfit)], "portrait follows outfit only")
+				if character == scatter.id:
+					var active := Book.equipped(profile, character, "outfit")
+					check(Book.portrait_for(scatter, active) == portraits[outfits.find(outfit)], "Scattergunner outfit portrait")
 				combos += 1
 	check(combos == 48, "all combinations")
 	check(service.cosmetic_offer(&"gun_brass").is_empty(), "no balance")

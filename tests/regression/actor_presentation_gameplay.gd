@@ -11,11 +11,9 @@ extends SceneTree
 # never written.
 #
 #   defaults   all 11 enemies keep their built-in look: no binding, the named
-#              built-in body roots. Characters: the Gunslinger shows its
-#              coloured capsule (scene sprite off, hidden code-built box);
-#              Desert Reaper / Scattergunner bind their rig visual_scene
-#              (capsule and scene sprite hidden, the weapon on the rigged hand,
-#              hide_weapon_with_sprite off); all three show their animated
+#              built-in body roots. The two gunners bind directional motion
+#              sheets and Desert Reaper binds a rig. All three hide their
+#              capsule and scene sprite and show their animated
 #              weapon look (tests/regression/weapon_looks.gd covers it fully).
 #              Legacy: a scoped uses_scene_sprite opt-in still shows the
 #              Gunslinger's directional sprite with a hidden code-built box
@@ -244,6 +242,14 @@ func weapon_on_hand(hero: Node) -> bool:
 	# The weapon swing node sits on the rigged hand's valid grip (the weapon
 	# anchor's weapon_grip_world()).
 	var binding: Object = hero.get("visual_binding")
+	var model := binding.get("model") as Node3D if binding != null else null
+	if model != null and model.has_method(&"cell_point"):
+		var view: Object = hero.get("weapon_look_view")
+		var sprite := view.get("sidearm_sprite") as Sprite3D
+		var art := preload("res://scripts/presentation/actors/shotgun_art.gd")
+		var hand: Vector3 = model.call(&"cell_point", art.grip(model.get("facing"), model.get("pose")))
+		return sprite != null and sprite.is_visible_in_tree() and sprite.texture == art.ATLAS \
+			and is_equal_approx(sprite.global_position.distance_to(hand), 0.035)
 	var anchor := binding.call(&"anchor_node", &"weapon") as Node3D if binding != null else null
 	if anchor == null or not anchor.has_method(&"weapon_grip_world"):
 		return false
@@ -450,7 +456,7 @@ func _test_defaults() -> void:
 			check(hero.get("visual_binding") != null and hero.get("body_sprite") == null and not scene_sprite.visible
 				and not body.visible and material.albedo_color == definition.body_color and box != null
 				and not box.is_visible_in_tree() and weapon_node.visible and look_shown,
-				"Gunslinger: custom rig default (scene sprite off); the code-built box stays hidden and the animated pistol look is shown")
+				"Gunslinger: motion sheet default (scene sprite off); the code-built box stays hidden and the animated pistol look is shown")
 			check(not definition.uses_scene_sprite and not definition.uses_sprite_art() and scene_sprite.sprite_frames != null
 				and scene_sprite.sprite_frames.has_animation(&"walk_right"),
 				"Gunslinger: uses_scene_sprite is off by default; the preview frames stay on the scene sprite")
@@ -462,11 +468,11 @@ func _test_defaults() -> void:
 				and holder != null and holder.is_visible_in_tree() and not has_descendant_of(holder, "CollisionObject3D")
 				and not body.visible and not scene_sprite.visible and hero.get("body_sprite") == null
 				and weapon_node.visible and look_shown and not definition.hide_weapon_with_sprite,
-				"%s: the rig visual_scene replaces capsule and scene sprite; the animated weapon look stays visible" % definition.id)
+				"%s: the visual_scene replaces capsule and scene sprite; the animated weapon look stays visible" % definition.id)
 			await frames(2)
 			check(weapon_on_hand(hero) and is_equal_approx((hero.get("weapon_pivot") as Node3D).position.y, 0.95)
 				and is_equal_approx(material.albedo_color.r, definition.body_color.r),
-				"%s: the weapon follows the rigged hand; the swing pivot stays at the actor-space 0.95 m" % definition.id)
+				"%s: the weapon follows the hand; the swing pivot stays at the actor-space 0.95 m" % definition.id)
 	# LEGACY ART: the preview directional sprite, by a scoped opt-in set before
 	# the Player's _ready (restored right after).
 	use_property(Catalog.get_definition(GUNSLINGER).appearance, &"visual_scene", null)

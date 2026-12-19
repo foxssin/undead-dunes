@@ -15,10 +15,9 @@ extends SceneTree
 #              the pure mirror rule with its deadband
 #   instances  two Player instances resolve their look separately (one with a
 #              QA override); no shared resource is written
-#   weapons    the default visuals: the Gunslinger shows the capsule (scene
-#              sprite off, frames kept), Desert Reaper / Scattergunner a rig
-#              visual_scene (billboard Sprite3D of a SubViewport) with the
-#              weapon on the moving rigged hand (WeaponAnchor); each character
+#   weapons    Gunslinger and Scattergunner use directional body sheets with
+#              separate firearm atlases, Desert Reaper uses a rig visual_scene
+#              with the weapon on the moving hand (WeaponAnchor). Each character
 #              shows its look on the swing node (nearest filter, alpha
 #              scissor, no billboard, resting idle); only the code-built
 #              MESHES are hidden; the scythe head sits on the drawn blade root
@@ -514,7 +513,7 @@ func _test_weapons() -> void:
 		and definition(GUNSLINGER).uses_custom_visual() and definition(REAPER).uses_custom_visual()
 		and definition(SCATTERGUNNER).uses_custom_visual() and not definition(REAPER).hide_weapon_with_sprite
 		and not definition(SCATTERGUNNER).hide_weapon_with_sprite,
-		"defaults: the Gunslinger opts out of the scene sprite; Desert Reaper / Scattergunner use a rig visual_scene"
+		"defaults: custom body scenes with visible weapons"
 		+ " and never hide the weapon with sprite art")
 	for character in [GUNSLINGER, REAPER, SCATTERGUNNER]:
 		var arena: Node = await arena_for(character)
@@ -534,14 +533,28 @@ func _test_weapons() -> void:
 			"%s: only the code-built meshes are hidden; WeaponModel / Scythe / Head stay; pivot unchanged" % id)
 		var body_mesh := hero.get("body_mesh") as MeshInstance3D
 		var scene_sprite := hero.get_node("AnimatedSprite3D") as AnimatedSprite3D
-		if character == GUNSLINGER:
-			# New default: motion sheet + separate animated pistol; the preview frames
+		if character in [GUNSLINGER, SCATTERGUNNER]:
+			# Motion sheet with a separate firearm; the preview frames
 			# stay on the (hidden) scene sprite (legacy art: see "cover").
 			check(hero.get("body_sprite") == null and not scene_sprite.visible and not body_mesh.visible
-				and view.sidearm_sprite != null and view.sidearm_sprite.texture != null
+				and view.sidearm_sprite != null and view.is_shotgun == (character == SCATTERGUNNER)
+				and view.sidearm_sprite.texture == (LookView.Shotguns.ATLAS if view.is_shotgun else LookView.Sidearms.ATLAS)
 				and hero.get("visual_binding").model.has_method(&"snap_shot") and weapon_node.visible and scene_sprite.sprite_frames != null
 				and scene_sprite.sprite_frames.has_animation(&"walk_right") and near(scene_sprite.pixel_size, 0.035),
-				"Gunslinger: the motion sheet with the separate animated pistol; the original sprite node and frames are kept")
+				"%s: directional body and separate weapon atlas with legacy frames intact" % id)
+			if character == SCATTERGUNNER:
+				var body: Node3D = hero.get("visual_binding").model
+				var aligned := true
+				for sample in 6:
+					await process_frame
+					var sector: int = body.get("facing")
+					var pose: int = body.get("pose")
+					var pixel := LookView.Shotguns.grip(sector, pose)
+					var hand: Vector3 = body.call(&"cell_point", pixel)
+					var cell := LookView.Shotguns.cell(view.sidearm_index, sector, LookView.Shotguns.phase(pose))
+					aligned = aligned and view.sidearm_sprite.is_visible_in_tree() and view.sidearm_sprite.region_rect == cell \
+						and near(view.sidearm_sprite.global_position.distance_to(hand), 0.035)
+				check(aligned, "Scattergunner: carry follows the hand and facing over six frames")
 		else:
 			var binding: Object = hero.get("visual_binding")
 			var model := binding.get("model") as Node3D if binding != null else null
@@ -570,7 +583,7 @@ func _test_weapons() -> void:
 func _test_aim() -> void:
 	begin("aim")
 	# The mirror rule is a GUN rule (the scythe never mirrors, see "scythe"):
-	# both guns, the capsule Gunslinger and the rigged Scattergunner.
+	# both guns retain the same legacy mount under their directional layers.
 	for character in [GUNSLINGER, SCATTERGUNNER]:
 		await _aim_sweep(character)
 

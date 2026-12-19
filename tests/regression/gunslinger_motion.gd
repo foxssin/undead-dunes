@@ -4,6 +4,10 @@ extends SceneTree
 const Body := preload("res://scripts/presentation/actors/gunslinger_motion.gd")
 const Scene := preload("res://scenes/actors/visuals/gunslinger_motion.tscn")
 const OUTFITS := [&"", &"gun_trail", &"gun_hunter", &"gun_sunset"]
+const ScatterScene := preload("res://scenes/actors/visuals/scattergunner_motion.tscn")
+const Shotgun := preload("res://scripts/presentation/actors/shotgun_art.gd")
+const SUITS := [&"", &"scatter_convoy", &"scatter_cistern", &"scatter_bastion"]
+const WEAPONS := [&"", &"scatter_iron", &"scatter_burrow", &"scatter_thunder"]
 const DT := 1.0 / 60.0
 var checks := 0
 var failures := 0
@@ -21,21 +25,46 @@ func check(ok: bool, label: String) -> void:
 
 
 func run() -> void:
-	for index in OUTFITS.size():
-		for sector in 8:
-			var body := Scene.instantiate() as Body
-			root.add_child(body)
-			body.set_outfit(OUTFITS[index])
-			var forward := Vector3.BACK.rotated(Vector3.UP, sector * PI / 4.0)
-			exercise(body, index * 8 + sector, forward)
-			body.free()
+	check(Shotgun.ATLAS.get_size() == Vector2(512, 2560), "shotgun atlas with four carry rows")
+	for scene: PackedScene in [Scene, ScatterScene]:
+		for index in OUTFITS.size():
+			for sector in 8:
+				var body := scene.instantiate() as Body
+				root.add_child(body)
+				check(body.shotgun == (scene == ScatterScene), "firearm type")
+				body.set_outfit(SUITS[index] if body.shotgun else OUTFITS[index])
+				var forward := Vector3.BACK.rotated(Vector3.UP, sector * PI / 4.0)
+				exercise(body, index * 8 + sector, forward)
+				if body.shotgun:
+					check_shotgun(index, sector)
+				body.free()
 	print("GUNSLINGER MOTION checks=", checks, " failures=", failures)
 	quit(1 if failures > 0 else 0)
 
 
+func check_shotgun(index: int, sector: int) -> void:
+	var model := Shotgun.index_of(WEAPONS[index])
+	check(model == index, "shotgun identity")
+	var preview := Sprite2D.new()
+	for pose in 24:
+		var step := Shotgun.phase(pose)
+		var carry := pose < 17 or pose > 21
+		var row := 36 + index if carry else index * 9 + (pose - 18 if pose in [19, 20] else 0)
+		var rect := Shotgun.cell(model, sector, step)
+		var grip := Shotgun.grip(sector, pose)
+		var tip := Shotgun.tip(model, sector, pose)
+		Shotgun.preview(WEAPONS[index], sector, pose, preview)
+		check(rect == Rect2(64 * sector, 64 * row, 64, 64) and rect == preview.region_rect
+			and preview.visible and preview.position == grip - Shotgun.BODY_CENTER
+			and Rect2(Vector2.ZERO, Body.CELL).has_point(grip)
+			and not tip.is_zero_approx() and Rect2(-32, -32, 64, 64).has_point(tip),
+			"shotgun model %d direction %d pose %d" % [index, sector, pose])
+	preview.free()
+
+
 func exercise(body: Body, row: int, forward: Vector3) -> void:
 	var seen := {}
-	var label := "row %d " % row
+	var label := "%s row %d " % [body.name, row]
 	var atlas := body.upper.texture
 	check(atlas != null and body.lower.texture == atlas and atlas.get_size() == Body.CELL * Vector2(24, 32),
 		label + "shared atlas")

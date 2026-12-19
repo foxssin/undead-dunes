@@ -52,8 +52,8 @@ func run() -> void:
 			for i in 4:
 				shop._select(i)
 				await capture("shop%d%d%d" % [character, slot, i] if i == 2 else "")
-				if character == 0:
-					var hero := preload("res://data/characters/gunslinger.tres")
+				if character in [0, 2]:
+					var hero := preload("res://data/characters/gunslinger.tres") if character == 0 else preload("res://data/characters/scattergunner.tres")
 					var expected := hero.portrait if slot == 0 or i == 0 else (shop.items[i] as Resource).get("portrait") as Texture2D
 					check(shop.get_node("%Portrait").texture == expected, "highlight only previews the outfit")
 				check(shop.get_node("%Preview").texture.get_image().get_used_rect().has_area(), "preview")
@@ -91,9 +91,12 @@ func run() -> void:
 				await capture("")
 				var expected := book.equipped(history, shop.character, "outfit")
 				var expected_tint := expected.tint if expected != null else Color.WHITE
-				if shop.character == &"gunslinger":
+				if shop.character in [&"gunslinger", &"scattergunner"]:
 					check(shop.gun_body.frame_coords == Vector2i(18, row * 8 + shop.PREVIEW_FACING), "outfit row")
 					check(shop.gun_body.modulate == Color.WHITE and shop.held.texture != null, "independent weapon")
+					if shop.character == &"scattergunner":
+						var art := preload("res://scripts/presentation/actors/shotgun_art.gd")
+						check(shop.held.texture == art.ATLAS and shop.held.region_rect == art.cell(col, shop.PREVIEW_FACING, 0), "shotgun model")
 				else:
 					check(shop.rig.get_node("Rig/Bones/Spine/Art").self_modulate.is_equal_approx(expected_tint), "fabric")
 					check(shop.rig.get_node("Rig/Bones").modulate == Color.WHITE, "face stays neutral")

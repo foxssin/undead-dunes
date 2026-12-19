@@ -194,10 +194,10 @@ func _test_catalog() -> void:
 		check(look != null and look.resource_path == "res://data/appearances/%s.tres" % id,
 			"%s references its stored appearance" % id)
 		if id == "scattergunner":
-			check(look != null and look.visual_scene != null and look.visual_scene.resource_path == "res://scenes/actors/visuals/scattergunner_rig.tscn"
+			check(look != null and look.visual_scene != null and look.visual_scene.resource_path == "res://scenes/actors/visuals/scattergunner_motion.tscn"
 				and look.sprite_frames == null and look.uses_custom_body() and definition.uses_custom_visual()
 				and look.default_visual != null and look.default_visual.resource_path == "res://scenes/actors/visuals/defaults/scattergunner_visual.tscn"
-				and not definition.hide_weapon_with_sprite and not look.hide_weapon, "Scattergunner keeps the shotgun with the custom rig")
+				and not definition.hide_weapon_with_sprite and not look.hide_weapon, "Scattergunner keeps the shotgun with the motion sheet")
 		elif id == "desert_reaper":
 			check(look != null and look.visual_scene != null and look.visual_scene.resource_path == REAPER_RIG
 				and look.sprite_frames == null and look.uses_custom_body() and definition.uses_custom_visual()
