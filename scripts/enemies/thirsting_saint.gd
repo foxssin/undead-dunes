@@ -41,8 +41,11 @@ extends "res://scripts/enemies/dune_abomination.gd"
 #       a committed straight sprint. The hurt is the body itself (contact).
 #   WEEPING POOLS (VOLLEY) reflections on the player's snapshot position and
 #       on an arc of at most 180 degrees on the BOSS side of it; then pool
-#       discs at exactly those points. The away-from-boss half is always free,
-#       so a step back always escapes. Hurt = HazardField discs.
+#       discs at exactly those points. Hurt = HazardField discs.
+#   At half health in the open desert, a new lunge can lead a runner and
+#   repeat once after recovery. The second sprint gets its own reflection
+#   and full lane warning. A fourth pool can intercept straight travel, with
+#   room to step back between the original formation and the new disc.
 #
 # HOW IT HURTS (no second damage path)
 # Lunge: inherited from dune_abomination.gd (HOW IT HURTS): the body hurts ONLY
@@ -101,6 +104,7 @@ extends "res://scripts/enemies/dune_abomination.gd"
 enum Tell { NONE, REFLECTION, STRIKE }
 
 const MAX_REFLECTIONS := 4
+const SaintMotion := preload("res://scripts/presentation/actors/saint_motion.gd")
 const SaintPixelFx := preload("res://scripts/presentation/saint_pixel_fx.gd")
 const SaintPixelArt := preload("res://scripts/presentation/saint_pixel_art.gd")
 const SAINT_SCRIPT_PATH := "res://scripts/enemies/thirsting_saint.gd"
@@ -119,6 +123,16 @@ var strike_started_at: float = 0.0
 # Debug fixture only (DebugHooks "saint_attack"): the id of the pattern to
 # prefer at the NEXT legal attack. Every gate still applies; consumed once.
 var debug_next_pattern: StringName = &""
+
+@export_group("Mirror tactics")
+@export_range(0.1, 0.9, 0.05) var phase2_health_fraction := 0.5
+@export_range(0.0, 0.75, 0.05) var lunge_lead_seconds := 0.35
+@export_range(0.0, 16.0, 0.5) var pool_lead_limit := 15.5
+@export var return_lunge_enabled := true
+
+var return_lunge := false
+var _phase2 := false
+var _return_pattern: BossAttackPattern
 
 # Diagnostics for validation (never read by gameplay).
 var reflections_shown: int = 0
@@ -160,14 +174,17 @@ func saint_pixel_identity_ok() -> bool:
 # --------------------------------------------------------------- queries --
 
 func get_phase_text() -> String:
-	# Short HUD hint under the boss bar (see THE TELL SUB-STATE): marked
-	# English SOURCE messages, translated by the HUD when drawn.
+	# The two warnings keep distinct localized hints on the boss bar.
 	match state:
 		BossState.EMERGE:
 			return LocText.mark("world.rising_from_mirror")
 		BossState.WINDUP:
 			if tell == Tell.REFLECTION:
 				return LocText.mark("world.reflection_see_where_it_will")
+			if return_lunge:
+				return LocText.mark("saint.return_lunge")
+			if strike_points.size() == MAX_REFLECTIONS:
+				return LocText.mark("saint.intercept_pool")
 			if active_pattern != null and active_pattern.kind == BossAttackPattern.Kind.CHARGE:
 				return LocText.mark("world.lunge_incoming_leave_lane")
 			return LocText.mark("world.pools_forming_step_back_out")
@@ -191,6 +208,44 @@ func get_reflection_count() -> int:
 
 # ------------------------------------------------------------- behaviour --
 
+func is_phase2() -> bool:
+	return _phase2
+
+
+func _behavior_velocity(delta: float, to_player: Vector3) -> Vector3:
+	# Health scales with the summon. Only a new commitment may use the
+	# additional tactics, even when crossing half health during a warning.
+	if not _phase2 and not is_dead and health <= max_health * phase2_health_fraction:
+		_phase2 = true
+	return super(delta, to_player)
+
+
+func _approach_velocity(delta: float, to_player: Vector3, distance: float) -> Vector3:
+	# One opportunity on the first step after the full recovery. Breaking
+	# sight, closing inside the minimum range or outrunning the blade cancels
+	# the return and leaves the ordinary cooldown in force.
+	if _return_pattern != null:
+		var pattern := _return_pattern
+		_return_pattern = null
+		if cooldown_remaining > 0.0 and _can_commit_attack() and not AreaBounds.is_bounded(arena_bounds) \
+				and distance >= pattern.min_range and distance <= minf(pattern.max_range, pattern.charge_distance):
+			cooldown_remaining = 0.0
+			return_lunge = true
+			_start_windup(pattern, to_player)
+			return Vector3.ZERO
+	return super(delta, to_player, distance)
+
+
+func _runner_velocity() -> Vector3:
+	if not is_instance_valid(player) or not player is CharacterBody3D:
+		return Vector3.ZERO
+	var travel := (player as CharacterBody3D).velocity
+	travel.y = 0.0
+	if not travel.is_finite() or travel.length_squared() <= PURSUIT_PROFILE.moving_speed * PURSUIT_PROFILE.moving_speed:
+		return Vector3.ZERO
+	return travel
+
+
 func choose_pattern(distance: float) -> BossAttackPattern:
 	# The debug fixture may ask for a specific pattern at the next legal
 	# attack. It is honoured only if that pattern's range fits right now;
@@ -210,6 +265,12 @@ func _start_windup(pattern: BossAttackPattern, to_player: Vector3) -> void:
 	tell = Tell.NONE
 	if pattern.kind == BossAttackPattern.Kind.VOLLEY:
 		_plan_volley(pattern, to_player)
+	elif _phase2 and pattern.kind == BossAttackPattern.Kind.CHARGE and not AreaBounds.is_bounded(arena_bounds):
+		# Cap initial lead to about 17 degrees even during a dash. The
+		# existing turning fan and charge tracking limits stay unchanged.
+		to_player += (_runner_velocity() * lunge_lead_seconds).limit_length(to_player.length() * 0.3)
+		if return_lunge_enabled and not return_lunge and last_pattern_id != pattern.id:
+			_return_pattern = pattern
 	super(pattern, to_player)
 
 
@@ -233,6 +294,25 @@ func _plan_volley(pattern: BossAttackPattern, to_player: Vector3) -> void:
 		var angle := base + offset
 		var spot := target + Vector3(cos(angle), 0.0, sin(angle)) * pattern.pulse_ring_radius
 		strike_points.append(_inside_bounds(spot, pattern))
+	if _phase2 and not AreaBounds.is_bounded(arena_bounds):
+		_plan_intercept(target, pattern)
+
+
+func _plan_intercept(target: Vector3, pattern: BossAttackPattern) -> void:
+	var pool := pattern.pulse_hazard
+	if pool == null or strike_points.size() >= mini(MAX_REFLECTIONS, pool.max_concurrent):
+		return
+	var lead := (_runner_velocity() * pattern.get_total_tell_seconds()).limit_length(pool_lead_limit)
+	# Preserve at least 1.5 m of safe ground past the central disc, including
+	# contact margins. Skip the intercept if any other disc would touch it.
+	var diameter := 2.0 * (pool.radius + pool.contact_margin)
+	if lead.length() < diameter + 1.5:
+		return
+	var intercept := target + lead
+	for point in strike_points:
+		if intercept.distance_squared_to(point) <= diameter * diameter:
+			return
+	strike_points.append(intercept)
 
 
 func _inside_bounds(point: Vector3, pattern: BossAttackPattern) -> Vector3:
@@ -288,6 +368,10 @@ func _begin_strike_tell() -> void:
 func _set_state(next: BossState) -> void:
 	var previous := state
 	super(next)
+	if state in [BossState.BURROW, BossState.HIDDEN, BossState.DEATH, BossState.EMERGE]:
+		_return_pattern = null
+	if state != BossState.WINDUP and state != BossState.ATTACK:
+		return_lunge = false
 	# Any exit from WINDUP (attack, death, burrow) ends the tell at once.
 	if state != BossState.WINDUP:
 		tell = Tell.NONE
@@ -345,22 +429,47 @@ func _base_glow() -> Dictionary:
 
 # ----------------------------------------------------------------- visuals --
 
+func _bind_custom_visual(root: Node3D, radius: float, height: float) -> void:
+	super(root, radius, height)
+	_sheet = visual_binding.model as SaintMotion
+
+
+func _sync_sheet() -> void:
+	if _sheet == null:
+		return
+	_sync_body_sheet(is_phase2())
+	if active_pattern == null:
+		return
+	var saint := _sheet as SaintMotion
+	var lunge := active_pattern.kind == BossAttackPattern.Kind.CHARGE
+	if state == BossState.WINDUP:
+		var early := tell == Tell.REFLECTION
+		var elapsed := state_time if early else state_time - strike_started_at
+		var duration := active_pattern.reflection_seconds if early else windup_seconds - strike_started_at
+		saint.windup(lunge, early, elapsed / maxf(duration, 0.001))
+	elif state == BossState.ATTACK:
+		var duration := active_pattern.get_charge_seconds() if lunge else active_pattern.attack_seconds
+		saint.strike(lunge, state_time / maxf(duration, 0.001))
+
+
 func _update_windup_visual(progress: float) -> void:
 	# Called every WINDUP physics frame by the parent BEFORE it checks for the
 	# end of the windup, so the stage switch below always precedes ATTACK.
-	if active_pattern == null or body_root == null:
+	if active_pattern == null:
 		return
 	if tell == Tell.REFLECTION and state_time >= active_pattern.reflection_seconds:
 		_begin_strike_tell()
 	_update_reflections()
+	if active_pattern.kind == BossAttackPattern.Kind.CHARGE and tell == Tell.STRIKE:
+		var span := maxf(windup_seconds - strike_started_at, 0.001)
+		_update_lane(clampf((state_time - strike_started_at) / span, 0.0, 1.0))
+	if _sheet != null or body_root == null:
+		return
 	if active_pattern.kind == BossAttackPattern.Kind.CHARGE:
 		# Leans back first (gathering), then forward over the lane.
 		body_root.rotation.x = 0.2 * progress if tell == Tell.REFLECTION else -0.3 * progress
 		for pivot in arm_pivots:
 			pivot.rotation.x = 0.8 * progress
-		if tell == Tell.STRIKE:
-			var span := maxf(windup_seconds - strike_started_at, 0.001)
-			_update_lane(clampf((state_time - strike_started_at) / span, 0.0, 1.0))
 	else:
 		# Both arms raised in a weeping prayer.
 		body_root.rotation.x = 0.12 * progress

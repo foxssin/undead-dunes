@@ -1148,6 +1148,12 @@ msgstr "ZAGRZEBYWANIE"
 msgid "world.rising_from_mirror"
 msgstr "WYŁANIA SIĘ Z LUSTRA"
 
+msgid "saint.return_lunge"
+msgstr "POWRÓT – zrób unik w bok"
+
+msgid "saint.intercept_pool"
+msgstr "CZWARTA KAŁUŻA – zmień kierunek"
+
 msgid "world.reflection_see_where_it_will"
 msgstr "ODBICIE — zobacz, gdzie uderzy"
 

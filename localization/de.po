@@ -1148,6 +1148,12 @@ msgstr "GRÄBT SICH EIN"
 msgid "world.rising_from_mirror"
 msgstr "ERHEBT SICH AUS DEM SPIEGEL"
 
+msgid "saint.return_lunge"
+msgstr "ZWEITER AUSFALL – weiche seitlich aus"
+
+msgid "saint.intercept_pool"
+msgstr "VIERTE LACHE – wechsle die Richtung"
+
 msgid "world.reflection_see_where_it_will"
 msgstr "SPIEGELBILD – erkenne den Angriffsort"
 

@@ -1233,6 +1233,12 @@ msgstr "BURROWING"
 msgid "world.rising_from_mirror"
 msgstr "RISING FROM THE MIRROR"
 
+msgid "saint.return_lunge"
+msgstr "RETURN LUNGE – sidestep"
+
+msgid "saint.intercept_pool"
+msgstr "FOURTH POOL – change direction"
+
 msgid "world.reflection_see_where_it_will"
 msgstr "REFLECTION - see where it will strike"
 

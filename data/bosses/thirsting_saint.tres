@@ -54,6 +54,7 @@ enemy = ExtResource("3_enemy")
 patterns = Array[ExtResource("2_pattern")]([SubResource("Pattern_lunge"), SubResource("Pattern_pools")])
 approach_speed = 2.6
 catch_up_speed = 4.8
+catch_up_distance = 8.0
 turn_rate_degrees = 120.0
 emerge_seconds = 1.5
 first_attack_delay = 1.6
