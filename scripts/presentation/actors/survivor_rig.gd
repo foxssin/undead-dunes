@@ -5,6 +5,7 @@ extends "res://scripts/presentation/actors/actor_visual.gd"
 @export_group("Costume")
 @export var ranged := false
 @export var sidearm := false
+## Either front / quarter / side / back, or all eight headings from S through SE.
 @export var heads: Array[Texture2D]
 @export var bodies: Array[Texture2D]
 @export var boots: Array[Texture2D]
@@ -70,8 +71,16 @@ func set_rig_motion(move: Vector3, aim: Vector3) -> void:
 	_side = 1.0 if angle == 2 else (0.65 if angle % 2 else 0.0)
 	bones.scale.x = -rig_scale if sector >= 1 and sector <= 3 else rig_scale
 	var cell := mini(angle, 3)
-	$Rig/Bones/Spine/Head/Art.texture = heads[cell]
-	$Rig/Bones/Spine/Art.texture = bodies[cell]
+	# Keep pose mirroring independent from anatomical left/right details.
+	var reflected := bones.scale.x < 0
+	var face := $Rig/Bones/Spine/Head/Art as Sprite2D
+	var torso := $Rig/Bones/Spine/Art as Sprite2D
+	face.texture = heads[sector if heads.size() == 8 else cell]
+	face.flip_h = reflected and heads.size() == 8
+	torso.texture = bodies[sector if bodies.size() == 8 else cell]
+	torso.flip_h = reflected and bodies.size() == 8
+	if sidearm:
+		loose.position.x = loose.rest.origin.x * (-1.0 if _backward != reflected else 1.0) * (1.0 - _side * 0.62)
 	head.position.x = head.rest.origin.x - 6.0 * _side
 	for i in 2:
 		var shoe := shins[i].get_node("Art") as Sprite2D
@@ -84,6 +93,8 @@ func set_rig_motion(move: Vector3, aim: Vector3) -> void:
 	back.z_index = 8 if _backward else -6
 	back.position.x = back.rest.origin.x + (12.0 if sidearm else (29.0 if ranged else 18.0)) * _side
 	loose.z_index = 9 if _backward else (4 if ranged else -5)
+	if sidearm and sector in [2, 3]:
+		loose.z_index = -5
 	arms[0].z_index = 4 if _backward else -4
 	hands[0].z_index = 4 if _backward or ranged else -3
 

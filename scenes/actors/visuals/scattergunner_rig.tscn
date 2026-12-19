@@ -23,6 +23,10 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/scattergunner/joint_9.tres" id="joint_9"]
 [ext_resource type="Texture2D" path="res://assets/sprites/scattergunner/joint_11.tres" id="joint_11"]
 
+[ext_resource type="Texture2D" path="res://assets/sprites/scattergunner/head_se.tres" id="head_se"]
+[ext_resource type="Texture2D" path="res://assets/sprites/scattergunner/head_east.tres" id="head_east"]
+[ext_resource type="Texture2D" path="res://assets/sprites/scattergunner/head_ne.tres" id="head_ne"]
+[ext_resource type="Texture2D" path="res://assets/sprites/scattergunner/head_nw.tres" id="head_nw"]
 [sub_resource type="ViewportTexture" id="viewport"]
 resource_local_to_scene = true
 viewport_path = NodePath("Rig")
@@ -31,7 +35,7 @@ viewport_path = NodePath("Rig")
 script = ExtResource("logic")
 ranged = true
 grip_distance = 39.0
-heads = Array[Texture2D]([ExtResource("head_front"), ExtResource("head_three"), ExtResource("head_side"), ExtResource("head_back")])
+heads = Array[Texture2D]([ExtResource("head_front"), ExtResource("head_se"), ExtResource("head_east"), ExtResource("head_ne"), ExtResource("head_back"), ExtResource("head_nw"), ExtResource("head_side"), ExtResource("head_three")])
 bodies = Array[Texture2D]([ExtResource("body_front"), ExtResource("body_three"), ExtResource("body_side"), ExtResource("body_back")])
 boots = Array[Texture2D]([ExtResource("boot_front"), ExtResource("boot_side"), ExtResource("boot_back")])
 

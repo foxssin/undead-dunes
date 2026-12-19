@@ -271,6 +271,11 @@ func hero_footprint(hero: Node3D, origin: Vector3, basis: Basis) -> Dictionary:
 		var sprite := node as AnimatedSprite3D
 		if sprite.is_visible_in_tree() and (weapon == null or not weapon.is_ancestor_of(sprite)):
 			Screen.animated_cells(sprite, sprite.global_position, origin, basis, true, cells)
+	for node: Node in hero.find_children("*", "Sprite3D", true, false):
+		var canvas := node as Sprite3D
+		if canvas.texture is ViewportTexture and canvas.is_visible_in_tree() and not weapon.is_ancestor_of(canvas):
+			Screen.invalidate_image(canvas.texture)
+			cells.merge(Screen.sprite_cells(canvas, origin, basis))
 	if cells.is_empty():
 		for node: Node in hero.find_children("*", "MeshInstance3D", true, false):
 			var mesh := node as MeshInstance3D

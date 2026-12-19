@@ -23,6 +23,10 @@ const PIXELS_PER_METRE := Formation.REFERENCE_HEIGHT_PIXELS / Formation.CAMERA_S
 static var _images: Dictionary = {}
 
 
+static func invalidate_image(texture: Texture2D) -> void:
+	_images.erase(texture.get_instance_id())
+
+
 static func image_of(texture: Texture2D) -> Image:
 	# Cached CPU copy of a texture (generated pixel art / atlas frames).
 	if texture == null:
