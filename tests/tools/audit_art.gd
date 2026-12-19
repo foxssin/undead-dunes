@@ -4,6 +4,8 @@ extends SceneTree
 var files: PackedStringArray = []
 var references := {}
 var failures := 0
+var sheets: PackedStringArray = []
+var region_count := 0
 
 func collect(folder: String) -> void:
 	for name in DirAccess.get_directories_at(folder):
@@ -14,6 +16,8 @@ func collect(folder: String) -> void:
 			files.append(path)
 		elif name.get_extension() in ["gd","tscn","tres","json","gdshader"]:
 			var source := FileAccess.get_file_as_string(path)
+			if name.ends_with(".tres") and (source.contains("presentation/ultimate_sheet.gd") or source.contains("presentation/named_sheet.gd")):
+				sheets.append(path)
 			var start := 0
 			while true:
 				var pos := source.find("res://assets/",start)
@@ -24,6 +28,49 @@ func collect(folder: String) -> void:
 				var end := line.find(".png")
 				if end >= 0:
 					references[line.left(end+4)] = path
+
+func check_sheet(path: String) -> void:
+	var sheet := load(path)
+	var cells: Dictionary = sheet.get("regions")
+	var reference: Texture2D
+	var numbered := sheet.get("pivots") is Dictionary
+	if cells.is_empty() or (numbered and cells.size() != sheet.pivots.size()):
+		failures += 1
+	for key: Variant in cells:
+		var frame := cells[key] as AtlasTexture
+		if frame == null or frame.atlas == null:
+			failures += 1
+			continue
+		if reference == null:
+			reference = frame.atlas
+		var bounds := Rect2(Vector2.ZERO, reference.get_size())
+		if frame.atlas != reference or not frame.region.has_area() or not bounds.encloses(frame.region) \
+				or frame.region != Rect2(Rect2i(frame.region)) or not frame.filter_clip \
+				or (numbered and (not sheet.pivots.has(key) or not sheet.pivots[key].is_finite())):
+			printerr("Invalid frame ",path," ",key)
+			failures += 1
+		region_count += 1
+
+func check_world_scale() -> void:
+	for name in ["gunslinger_rig","scattergunner_rig","desert_reaper_rig","zombie_variant"]:
+		var scene := load("res://scenes/actors/visuals/"+name+".tscn") as PackedScene
+		var state := scene.get_state()
+		var matches := 0
+		for i in state.get_node_count():
+			for j in state.get_node_property_count(i):
+				if state.get_node_property_name(i,j) == &"pixel_size" and is_equal_approx(float(state.get_node_property_value(i,j)),0.025):
+					matches += 1
+		if matches == 0:
+			printerr("Unexpected body scale ",name)
+			failures += 1
+	for name in ["pistol","shotgun","scythe"]:
+		var look := load("res://data/appearances/weapon_looks/"+name+"_look.tres")
+		if not is_equal_approx(float(look.get("pixel_size")),0.025):
+			failures += 1
+	var sand := load("res://assets/tiles/desert_floor_03.tres") as ShaderMaterial
+	var tile := sand.get_shader_parameter("albedo_tex") as Texture2D
+	if not is_equal_approx(tile.get_width() * float(sand.get_shader_parameter("texture_scale")),40.0):
+		failures += 1
 
 func _initialize() -> void:
 	for folder in ["assets","scripts","scenes","data"]:
@@ -42,6 +89,9 @@ func _initialize() -> void:
 		if not FileAccess.file_exists(path) and not path.contains("%") and not path.contains('"'):
 			printerr("Missing ",path)
 			failures += 1
-	print("ART AUDIT textures=",files.size()," failures=",failures)
+	for path in sheets:
+		check_sheet(path)
+	check_world_scale()
+	print("ART AUDIT textures=",files.size()," sheets=",sheets.size()," regions=",region_count," failures=",failures)
 	quit(0 if failures == 0 and not files.is_empty() else 1)
 
