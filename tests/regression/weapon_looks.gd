@@ -295,20 +295,18 @@ func weapon_on_hand(hero: Node) -> bool:
 	return grip is Vector3 and (hero.get("weapon_mesh") as Node3D).global_position.distance_to(grip) <= HAND_TOLERANCE
 
 
-func rig_billboard(hero: Node) -> bool:
-	# The rig visual: a visible billboard Sprite3D showing a SubViewport texture,
-	# and no physics node under the visual root.
-	var binding: Object = hero.get("visual_binding")
-	var holder := binding.get("root") as Node3D if binding != null else null
-	if holder == null or holder.find_children("*", "SubViewport", true, false).is_empty() \
+func reaper_sheet(hero: Node) -> bool:
+	var holder := hero.get("visual_binding").model as Node3D
+	if holder == null or not holder.find_children("*", "SubViewport", true, false).is_empty() \
 			or not holder.find_children("*", "CollisionObject3D", true, false).is_empty():
 		return false
-	for node in holder.find_children("*", "Sprite3D", true, false):
-		var sprite := node as Sprite3D
-		if sprite.billboard != BaseMaterial3D.BILLBOARD_DISABLED and sprite.texture is ViewportTexture \
-				and sprite.is_visible_in_tree():
-			return true
-	return false
+	for part in ["Upper", "Lower"]:
+		var sprite := holder.get_node_or_null(part) as Sprite3D
+		if sprite == null or sprite.billboard == BaseMaterial3D.BILLBOARD_DISABLED \
+				or sprite.texture != preload("res://assets/sprites/reaper/motion.png") \
+				or not sprite.is_visible_in_tree() or not near(sprite.pixel_size, 0.05):
+			return false
+	return true
 
 
 func frames_snapshot(sprite_frames: SpriteFrames) -> Array:
@@ -522,10 +520,12 @@ func _test_weapons() -> void:
 		var weapon_node := hero.get("weapon_mesh") as Node3D
 		var id := String(definition(character).id)
 		check(view != null and view.get_parent() == weapon_node and view.is_visible_in_tree()
-			and view.sprite_frames == load(FRAMES[character]) and near(view.pixel_size, SIZES[character])
+			and view.sprite_frames == (preload("res://scripts/presentation/actors/scythe_art.gd").DEFAULT if character == REAPER else load(FRAMES[character]))
+			and near(view.pixel_size, 0.05 if character == REAPER else SIZES[character])
 			and view.texture_filter == BaseMaterial3D.TEXTURE_FILTER_NEAREST and view.alpha_cut == SpriteBase3D.ALPHA_CUT_DISCARD
 			and view.billboard == BaseMaterial3D.BILLBOARD_DISABLED and not view.shaded and view.double_sided and view.top_level
-			and view.is_resting() and hero.get("weapon_look") == look_of(character),
+			and view.is_resting() and hero.get("weapon_look") == view.look
+			and (view.look != look_of(character) if character == REAPER else view.look == look_of(character)),
 			"%s: the animated look is shown on the swing node (nearest, alpha scissor, resting idle)" % id)
 		var scythe := weapon_node.get_node_or_null(^"Scythe") as Node3D
 		check(weapon_node.visible and legacy_hidden(weapon_node) and near((hero.get("weapon_pivot") as Node3D).position.y, 0.95)
@@ -559,9 +559,9 @@ func _test_weapons() -> void:
 			var binding: Object = hero.get("visual_binding")
 			var model := binding.get("model") as Node3D if binding != null else null
 			check(binding != null and bool(binding.call(&"is_bound")) and model != null and is_instance_valid(model)
-				and model.is_visible_in_tree() and rig_billboard(hero) and not body_mesh.visible and not scene_sprite.visible
+				and model.is_visible_in_tree() and reaper_sheet(hero) and not body_mesh.visible and not scene_sprite.visible
 				and hero.get("body_sprite") == null and weapon_node.visible,
-				"%s: the rig visual (billboard Sprite3D of a SubViewport) replaces capsule and scene sprite; the weapon stays visible" % id)
+				"%s: the motion sheet replaces capsule and scene sprite; the weapon stays visible" % id)
 			var on_hand := true
 			for sample in range(6):
 				await process_frame

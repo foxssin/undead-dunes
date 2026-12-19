@@ -57,10 +57,16 @@ func run() -> void:
 		actors.append(hero)
 		var weapon: String = ids[String(hero.character.id)]
 		var source := load("res://assets/sprites/weapons/"+weapon+"_frames.tres") as SpriteFrames
+		var cell := Vector2(96, 56)
+		var size := Vector2(768, 56)
+		if weapon == "scythe":
+			source = preload("res://scripts/presentation/actors/scythe_art.gd").DEFAULT
+			cell = Vector2(52, 32)
+			size = Vector2(416, 128)
 		check(source.get_frame_count(&"attack")==7 and source.get_frame_count(&"idle")==1,weapon+" eight frames")
 		for j in range(7):
 			var tex := source.get_frame_texture(&"attack",j) as AtlasTexture
-			check(tex!=null and tex.region==Rect2(96*(j+1),0,96,56) and tex.atlas.get_size()==Vector2(768,56),weapon+" cell "+str(j))
+			check(tex!=null and tex.region==Rect2(Vector2(cell.x * (j+1), 0), cell) and tex.atlas.get_size()==size,weapon+" cell "+str(j))
 		var found: Array[Node3D] = []
 		for obj in hero.find_children("*","AnimatedSprite3D",true,false):
 			if obj.sprite_frames == source:

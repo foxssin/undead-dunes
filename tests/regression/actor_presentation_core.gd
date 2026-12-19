@@ -9,7 +9,7 @@ extends SceneTree
 #   catalog    all 3 CharacterDefinitions and all 11 EnemyDefinitions reference
 #              their stored data/appearances/<id>.tres; every shipped
 #              appearance keeps the built-in body except the Desert Reaper's,
-#              whose custom rig (REAPER_RIG) replaces it with the scythe kept
+#              whose custom rig (REAPER_MOTION) replaces it with the scythe kept
 #              visible; EnemyDefinition.scene (the gameplay variant scene) is
 #              untouched and distinct; the Gunslinger defaults to its capsule
 #              and the player's legacy sprite fields keep their meaning through
@@ -56,7 +56,7 @@ const SPRITE_TEMPLATE := "res://scenes/actors/visuals/templates/sprite3d_visual.
 const ANIMATED_TEMPLATE := "res://scenes/actors/visuals/templates/animated_sprite3d_visual.tscn"
 const CAPSULE_EXAMPLE := "res://scenes/actors/visuals/examples/walker_capsule_visual.tscn"
 const FRAMES := "res://assets/sprites/gunslinger/preview_frames.tres"
-const REAPER_RIG := "res://scenes/actors/visuals/desert_reaper_rig.tscn"
+const REAPER_MOTION := "res://scenes/actors/visuals/desert_reaper_motion.tscn"
 const REAPER_ORIGINAL := "res://scenes/actors/visuals/defaults/desert_reaper_visual.tscn"
 const CHARACTERS := ["gunslinger", "desert_reaper", "scattergunner"]
 const ENEMIES := ["walker", "runner", "tank", "bloated", "jackal", "scarab", "carrion_vulture", "burrowing_scorpion",
@@ -199,7 +199,7 @@ func _test_catalog() -> void:
 				and look.default_visual != null and look.default_visual.resource_path == "res://scenes/actors/visuals/defaults/scattergunner_visual.tscn"
 				and not definition.hide_weapon_with_sprite and not look.hide_weapon, "Scattergunner keeps the shotgun with the motion sheet")
 		elif id == "desert_reaper":
-			check(look != null and look.visual_scene != null and look.visual_scene.resource_path == REAPER_RIG
+			check(look != null and look.visual_scene != null and look.visual_scene.resource_path == REAPER_MOTION
 				and look.sprite_frames == null and look.uses_custom_body() and definition.uses_custom_visual()
 				and look.default_visual != null and look.default_visual.resource_path == REAPER_ORIGINAL,
 				"%s replaces the built-in look with its custom rig (stored original unchanged)" % id)

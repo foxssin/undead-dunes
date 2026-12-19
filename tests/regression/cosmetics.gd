@@ -50,6 +50,16 @@ func run() -> void:
 		check(not look.placeholder and look.portrait != null and not portraits.has(look.portrait), "unique Scattergunner outfit")
 		portraits.append(look.portrait)
 		check(Book.portrait_for(scatter, look) == look.portrait, "Scattergunner shop preview")
+	var reaper := preload("res://data/characters/desert_reaper.tres")
+	var masks := [reaper.portrait]
+	check(service.equipped_portrait(reaper) == reaper.portrait, "default Reaper portrait")
+	for id in [&"reaper_flint", &"reaper_mirror", &"reaper_eclipse"]:
+		check(not Book.find(id).placeholder and Book.portrait_for(reaper, Book.find(id)) == reaper.portrait, "scythe keeps portrait")
+	for id in [&"reaper_linen", &"reaper_twilight", &"reaper_regent"]:
+		var look := Book.find(id)
+		check(not look.placeholder and look.portrait != null and not masks.has(look.portrait), "unique Reaper outfit")
+		masks.append(look.portrait)
+		check(Book.portrait_for(reaper, look) == look.portrait, "Reaper shop preview")
 	for entry in Book.entries:
 		check(not seen.has(entry.id) and not Book.owned(original, entry), String(entry.id))
 		seen[entry.id] = true
@@ -97,6 +107,9 @@ func run() -> void:
 				if character == scatter.id:
 					var active := Book.equipped(profile, character, "outfit")
 					check(Book.portrait_for(scatter, active) == portraits[outfits.find(outfit)], "Scattergunner outfit portrait")
+				if character == reaper.id:
+					var active := Book.equipped(profile, character, "outfit")
+					check(Book.portrait_for(reaper, active) == masks[outfits.find(outfit)], "Reaper outfit portrait")
 				combos += 1
 	check(combos == 48, "all combinations")
 	check(service.cosmetic_offer(&"gun_brass").is_empty(), "no balance")

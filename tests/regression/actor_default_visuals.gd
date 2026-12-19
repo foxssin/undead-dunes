@@ -95,10 +95,10 @@ const SOURCE_SHA256 := {
 	"thirsting_saint": "b593502087baa88b2002d0b010bd12d38f6988ce4b89467811ce3ff19267b9d9",
 	"walker": "600bc599800078213c58409be4aacbd4c9d042c2676cd2ad2c371c6833a18b4d",
 }
-const REAPER_RIG := "res://scenes/actors/visuals/desert_reaper_rig.tscn"
+const REAPER_MOTION := "res://scenes/actors/visuals/desert_reaper_motion.tscn"
 # Shipped profiles whose custom visual_scene slot is filled (id -> scene path).
 # Their default_visual (the stored original) is unchanged.
-const CUSTOM_RIGS := {"gunslinger": "res://scenes/actors/visuals/gunslinger_motion.tscn", "desert_reaper": REAPER_RIG, "scattergunner": "res://scenes/actors/visuals/scattergunner_motion.tscn"}
+const CUSTOM_RIGS := {"gunslinger": "res://scenes/actors/visuals/gunslinger_motion.tscn", "desert_reaper": REAPER_MOTION, "scattergunner": "res://scenes/actors/visuals/scattergunner_motion.tscn"}
 const TOLERANCE := 0.002
 const SECTION_MINIMUMS := {"stored": 53, "parity": 37, "preview": 31, "swap": 18}
 
@@ -524,24 +524,23 @@ func _test_swap() -> void:
 		and custom.model.scene_file_path == MODEL_TEMPLATE and custom.animation_player != null,
 		"a custom visual_scene always wins over the original (separate custom animation path)")
 	custom.release()
-	# The shipped Desert Reaper rig: its custom visual_scene wins over its
-	# unchanged stored original (Sprite3D showing a SubViewport Skeleton2D).
+	# The Reaper keeps an independently animated waist and feet on one atlas.
 	var reaper_look := appearance_of("desert_reaper")
 	var rig := Binding.new()
 	var rig_ok := rig.bind(actor, reaper_look) and rig.problems.is_empty() and rig.model != null \
-		and rig.model.scene_file_path == REAPER_RIG and reaper_look.default_visual != null \
+		and rig.model.scene_file_path == REAPER_MOTION and reaper_look.default_visual != null \
 		and reaper_look.default_visual.resource_path == original_path("desert_reaper") \
 		and rig.anchor_node(&"weapon") != null \
 		and rig.model.find_children("*", "CollisionObject3D", true, false).is_empty()
-	var viewport_sprite := false
-	var skeleton := false
+	var split := false
 	if rig_ok:
-		for node in rig.model.find_children("*", "Sprite3D", true, false):
-			viewport_sprite = viewport_sprite or (node as Sprite3D).texture is ViewportTexture
-		for node in rig.model.find_children("*", "SubViewport", true, false):
-			skeleton = skeleton or not node.find_children("*", "Skeleton2D", true, false).is_empty()
-	check(rig_ok and viewport_sprite and skeleton,
-		"desert_reaper: the shipped rig binds cleanly (Sprite3D showing a SubViewport Skeleton2D, WeaponAnchor) and wins over the stored original")
+		var upper := rig.model.get_node_or_null("Upper") as Sprite3D
+		var lower := rig.model.get_node_or_null("Lower") as Sprite3D
+		split = upper != null and lower != null and upper.texture == lower.texture \
+			and upper.texture == preload("res://assets/sprites/reaper/motion.png") \
+			and upper.region_enabled and lower.region_enabled and upper.pixel_size == lower.pixel_size \
+			and rig.model.find_children("*", "SubViewport", true, false).is_empty()
+	check(rig_ok and split, "desert_reaper: two sheet regions and WeaponAnchor replace the original")
 	rig.release()
 	var jackal := ActorAppearance.new()
 	jackal.visual_scene = appearance_of("jackal").default_visual

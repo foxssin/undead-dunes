@@ -11,8 +11,8 @@ extends SceneTree
 # never written.
 #
 #   defaults   all 11 enemies keep their built-in look: no binding, the named
-#              built-in body roots. The two gunners bind directional motion
-#              sheets and Desert Reaper binds a rig. All three hide their
+#              built-in body roots. All three heroes bind directional motion
+#              sheets. All three hide their
 #              capsule and scene sprite and show their animated
 #              weapon look (tests/regression/weapon_looks.gd covers it fully).
 #              Legacy: a scoped uses_scene_sprite opt-in still shows the
@@ -243,7 +243,7 @@ func weapon_on_hand(hero: Node) -> bool:
 	# anchor's weapon_grip_world()).
 	var binding: Object = hero.get("visual_binding")
 	var model := binding.get("model") as Node3D if binding != null else null
-	if model != null and model.has_method(&"cell_point"):
+	if model != null and model.has_method(&"snap_shot"):
 		var view: Object = hero.get("weapon_look_view")
 		var sprite := view.get("sidearm_sprite") as Sprite3D
 		var art := preload("res://scripts/presentation/actors/shotgun_art.gd")
@@ -446,7 +446,8 @@ func _test_defaults() -> void:
 		# shipped animated weapon look; the code-built meshes stay hidden.
 		var look_view := hero.get("weapon_look_view") as AnimatedSprite3D
 		var look_shown := look_view != null and look_view.is_visible_in_tree() \
-			and look_view.sprite_frames == definition.appearance.weapon_look.sprite_frames
+			and look_view.sprite_frames == (preload("res://scripts/presentation/actors/scythe_art.gd").DEFAULT \
+				if character == REAPER else definition.appearance.weapon_look.sprite_frames)
 		var body := hero.get("body_mesh") as MeshInstance3D
 		var material := hero.get("body_material") as StandardMaterial3D
 		var scene_sprite := hero.get_node("AnimatedSprite3D") as AnimatedSprite3D
