@@ -1,5 +1,7 @@
 extends SceneTree
 
+const PickupRegion := preload("res://tests/support/pickup_region.gd")
+
 # ---------------------------------------------------------------------------
 # HEALTH DAMAGE VISUAL: player health, HP damage, infection, healing
 # and the physical bandage kit in a REAL composed arena with a REAL renderer
@@ -487,7 +489,7 @@ func _test_medkit(arena: Node, size_value: Vector2i, tag: String) -> void:
 		material = (kit_node.multimesh.mesh as QuadMesh).material as StandardMaterial3D
 	check(material != null and material.texture_filter == BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		and material.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-		and material.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED and material.albedo_texture == MedkitArt.texture()
+		and material.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED and PickupRegion.matches(material, MedkitArt.texture())
 		and kit_node.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		and shadow_node.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,
 		"%s: nearest-filtered, alpha-scissor, unshaded procedural art; no real-time shadow casting" % tag)

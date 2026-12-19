@@ -47,7 +47,7 @@ static func world_size() -> Vector2:
 
 
 static func texture() -> Texture2D:
-	return preload("res://assets/sprites/drops/medkit.png")
+	return preload("res://assets/sprites/drops/medkit.tres")
 
 
 static func opaque_pixels() -> int:

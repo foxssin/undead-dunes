@@ -1,6 +1,8 @@
 class_name ResonanceGlandArt
 extends RefCounted
 
+const PickupAtlas := preload("res://scripts/presentation/pickup_atlas.gd")
+
 # ---------------------------------------------------------------------------
 # Authored PNGs are the display source. The original palette keys describe
 # silhouette and coverage for gameplay-independent validation only.
@@ -67,7 +69,7 @@ static func world_size() -> Vector2:
 
 
 static func texture() -> Texture2D:
-	return preload("res://assets/sprites/drops/gland.png")
+	return preload("res://assets/sprites/drops/gland.tres")
 
 
 static func quad_mesh() -> QuadMesh:
@@ -79,7 +81,7 @@ static func quad_mesh() -> QuadMesh:
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 	material.alpha_scissor_threshold = 0.5
 	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	material.albedo_texture = texture()
+	PickupAtlas.bind(material, texture())
 	material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	material.billboard_keep_scale = true
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -99,7 +101,7 @@ static func halo_mesh() -> PlaneMesh:
 	material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	material.albedo_texture = halo_texture()
+	PickupAtlas.bind(material, halo_texture())
 	material.albedo_color = HALO_COLOR
 	material.render_priority = HALO_PRIORITY
 	_halo_mesh = PlaneMesh.new()
@@ -110,7 +112,7 @@ static func halo_mesh() -> PlaneMesh:
 
 
 static func halo_texture() -> Texture2D:
-	return preload("res://assets/sprites/drops/halo.png")
+	return preload("res://assets/sprites/drops/halo.tres")
 
 
 static func opaque_pixels() -> int:

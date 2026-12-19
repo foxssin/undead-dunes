@@ -1,5 +1,7 @@
 extends SceneTree
 
+const PickupRegion := preload("res://tests/support/pickup_region.gd")
+
 # ---------------------------------------------------------------------------
 # COIN REWARDS VISUAL: the physical Coin pickups and the boss chest's Coin
 # label (docs/ARCHITECTURE.md, "Coin rewards") in a REAL arena with a REAL
@@ -423,8 +425,8 @@ func _scenario(size_value: Vector2i, renderer: String) -> void:
 		var material := (node.multimesh.mesh as QuadMesh).material as StandardMaterial3D
 		check(material != null and material.texture_filter == BaseMaterial3D.TEXTURE_FILTER_NEAREST
 			and material.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-			and material.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED and material.albedo_texture == CoinArt.texture_for(tier),
-			"%s: tier %d is nearest-filtered, alpha-scissor, unshaded procedural pixel art" % [tag, tier])
+			and material.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED and PickupRegion.matches(material, CoinArt.texture_for(tier)),
+			"%s: tier %d is nearest-filtered, alpha-scissor, unshaded atlas pixel art" % [tag, tier])
 	check(CoinArt.opaque_pixels(0) >= 40 and CoinArt.opaque_pixels(2) > CoinArt.opaque_pixels(1)
 		and CoinArt.opaque_pixels(1) > CoinArt.opaque_pixels(0), "%s: the silhouettes grow with the value" % tag)
 	var shown := await capture("coins-%s" % tag, size_value, {"tiers": [20, 40, 100],

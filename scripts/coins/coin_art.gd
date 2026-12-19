@@ -90,9 +90,9 @@ static func world_size(tier: int) -> Vector2:
 
 
 const DROPS: Array[Texture2D] = [
-	preload("res://assets/sprites/drops/coin_0.png"),
-	preload("res://assets/sprites/drops/coin_1.png"),
-	preload("res://assets/sprites/drops/coin_2.png")
+	preload("res://assets/sprites/drops/coin_0.tres"),
+	preload("res://assets/sprites/drops/coin_1.tres"),
+	preload("res://assets/sprites/drops/coin_2.tres")
 ]
 
 static func texture_for(tier: int) -> Texture2D:

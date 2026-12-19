@@ -1,6 +1,8 @@
 class_name MutationShardController
 extends Node
 
+const PickupAtlas := preload("res://scripts/presentation/pickup_atlas.gd")
+
 # ---------------------------------------------------------------------------
 # MutationShardController: collectible Mutation Shards of ONE run. Enemy-kill
 # XP is no longer granted at the kill: the Arena's kill pipeline drops the
@@ -368,7 +370,7 @@ func _build_visuals() -> void:
 		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 		material.alpha_scissor_threshold = 0.5
 		material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-		material.albedo_texture = MutationShardArt.texture_for(tier)
+		PickupAtlas.bind(material, MutationShardArt.texture_for(tier))
 		material.vertex_color_use_as_albedo = true
 		material.cull_mode = BaseMaterial3D.CULL_DISABLED
 		quad.material = material

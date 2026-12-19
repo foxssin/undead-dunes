@@ -1,5 +1,7 @@
 extends Node
 
+const PickupAtlas := preload("res://scripts/presentation/pickup_atlas.gd")
+
 # ---------------------------------------------------------------------------
 # CoinDropController: the physical Coin pickups of ONE run (Coin rewards,
 # docs/ARCHITECTURE.md "Coin rewards"). Created and wired by the Arena (composed right
@@ -365,7 +367,7 @@ func _build_visuals() -> void:
 		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 		material.alpha_scissor_threshold = 0.5
 		material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-		material.albedo_texture = Art.texture_for(tier)
+		PickupAtlas.bind(material, Art.texture_for(tier))
 		material.vertex_color_use_as_albedo = true
 		material.cull_mode = BaseMaterial3D.CULL_DISABLED
 		quad.material = material

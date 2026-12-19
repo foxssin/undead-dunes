@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ce32eik3hpj74"
-path="res://.godot/imported/halo.png-286b3a4a459b84f6c91524ed43baed9e.ctex"
+uid="uid://u0bijcv20tx7"
+path="res://.godot/imported/pickups.png-bba57f4894aafa60c599f705b4db1386.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/drops/halo.png"
-dest_files=["res://.godot/imported/halo.png-286b3a4a459b84f6c91524ed43baed9e.ctex"]
+source_file="res://assets/sprites/drops/pickups.png"
+dest_files=["res://.godot/imported/pickups.png-bba57f4894aafa60c599f705b4db1386.ctex"]
 
 [params]
 

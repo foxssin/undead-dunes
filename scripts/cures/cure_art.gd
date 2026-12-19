@@ -1,6 +1,8 @@
 class_name CureArt
 extends RefCounted
 
+const PickupAtlas := preload("res://scripts/presentation/pickup_atlas.gd")
+
 # ---------------------------------------------------------------------------
 # Authored PNGs are the display source. The original palette keys describe
 # silhouette and coverage for gameplay-independent validation only.
@@ -89,7 +91,7 @@ static func color_for(key: String, variant: int) -> Color:
 
 
 static func texture_for(variant: int = Variant.NORMAL) -> Texture2D:
-	return preload("res://assets/sprites/drops/rescue.png") if variant == Variant.RESCUE else preload("res://assets/sprites/drops/cure.png")
+	return preload("res://assets/sprites/drops/rescue.tres") if variant == Variant.RESCUE else preload("res://assets/sprites/drops/cure.tres")
 
 
 static func quad_mesh(variant: int = Variant.NORMAL) -> QuadMesh:
@@ -102,7 +104,7 @@ static func quad_mesh(variant: int = Variant.NORMAL) -> QuadMesh:
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 	material.alpha_scissor_threshold = 0.5
 	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	material.albedo_texture = texture_for(variant)
+	PickupAtlas.bind(material, texture_for(variant))
 	material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	material.billboard_keep_scale = true
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED

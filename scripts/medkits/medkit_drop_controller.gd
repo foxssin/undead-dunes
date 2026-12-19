@@ -1,5 +1,7 @@
 extends Node
 
+const PickupAtlas := preload("res://scripts/presentation/pickup_atlas.gd")
+
 # ---------------------------------------------------------------------------
 # MedkitDropController: the physical bandage kits of ONE run (player health,
 # docs/ARCHITECTURE.md "Medkits"). Created and wired by the Arena (composed
@@ -349,7 +351,7 @@ func _build_visuals() -> void:
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 	material.alpha_scissor_threshold = 0.5
 	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	material.albedo_texture = Art.texture()
+	PickupAtlas.bind(material, Art.texture())
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	quad.material = material
 	_kits = MultiMeshInstance3D.new()
