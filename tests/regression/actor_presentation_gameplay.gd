@@ -422,7 +422,7 @@ func _test_defaults() -> void:
 		index += 1
 		var enemy := spawn(arena, id, Vector3(cos(angle), 0.0, sin(angle)) * 5.0)
 		await physics(1)
-		if id in ["tank", "bloated", "scarab", "burrowing_scorpion"]:
+		if id in ["tank", "bloated", "scarab", "burrowing_scorpion", "jackal", "carrion_vulture"]:
 			check(enemy.get("appearance") == enemy_def(id).appearance and not (enemy.get("mesh") as Node3D).visible,
 				"%s hides its original mesh when the custom body is bound" % id)
 			var model := enemy.get("_heavy_motion") as Node3D

@@ -119,6 +119,7 @@ var section_counts := {}
 var section_minimums := {"jackal": 26, "vulture": 26, "scorpion": 40, "combined": 10, "sequence": 4, "farorigin": 9, "load": 6}
 # Fixture geometry that may hide an upright texel (the drawn test wall).
 var occluders: Array[MeshInstance3D] = []
+var body_images := {}
 var manifest: Array = []
 var clock_audit := {"calls": 0, "ticks": 0, "mismatches": 0, "unmeasured": 0, "worst_physics_error_s": 0.0,
 	"worst_process_error_s": 0.0, "warmup_calls": 0, "warmup_ticks": 0, "warmup_unmeasured": 0}
@@ -194,6 +195,12 @@ func _run_suite() -> void:
 	var stamps := _file_stamps()
 	var saved_character: int = session.selected_character
 	gi.begin_debug_lease()
+	# Live controller events can move the hero out of the staged attacks.
+	# end_debug_lease restores the game's bindings after the captures.
+	for action: StringName in gi.MOVE_ACTIONS + gi.AIM_ACTIONS + gi.GAMEPLAY_ACTIONS:
+		if InputMap.has_action(action):
+			Input.action_release(action)
+			InputMap.action_erase_events(action)
 	gl.begin_debug_lease()
 	ga.debug_persistence_leases += 1
 	gp.begin_debug_lease()
@@ -517,7 +524,7 @@ func ground_hidden(arena: Node, camera: Camera3D, point: Vector3, layers: Array)
 	# A GROUND sample is hidden only by something really drawn in front of it:
 	# the ray from the point toward the camera hits a visible body part box of
 	# an enemy (current transforms; box parts exact, prisms / spheres their
-	# conservative primitive AABB), the player's billboard rectangle, the
+	# conservative primitive AABB), an opaque body texel, the player's billboard, the
 	# fixture wall, or an opaque upright FX texel (read-back instances).
 	return occluded(arena, camera, point) or fx_cover(point, layers, null, -1) != 0
 
@@ -884,12 +891,38 @@ func _behind_sprite(sprite: SpriteBase3D, world: Vector3, camera: Camera3D) -> b
 		and relative.dot(facing.z) < 0.0
 
 
+func _behind_body(sprite: Sprite3D, world: Vector3, camera: Camera3D) -> bool:
+	# The atlas includes transparent gutters and other poses. Test only the
+	# current cell at the centre of the physical pixel used by image_px().
+	var basis := camera.global_basis.orthonormalized()
+	var physical := (logical_to_image() * camera.unproject_position(world)).floor() + Vector2(0.5, 0.5)
+	var point := ground_hit(camera, physical, world.y)
+	var delta := point - sprite.global_position
+	if delta.dot(basis.z) >= 0.0:
+		return false
+	var scale := sprite.global_basis.get_scale()
+	var size := sprite.texture.get_size() / Vector2(sprite.hframes, sprite.vframes)
+	var xy := Vector2(delta.dot(basis.x) / scale.x, delta.dot(basis.y) / scale.y) / sprite.pixel_size
+	var texel := (size * 0.5 + (xy - sprite.offset) * Vector2(1, -1)).floor()
+	if not Rect2(Vector2.ZERO, size).has_point(texel):
+		return false
+	if not body_images.has(sprite.texture):
+		body_images[sprite.texture] = sprite.texture.get_image()
+	var image: Image = body_images[sprite.texture]
+	return image.get_pixelv(Vector2i(texel + Vector2(sprite.frame_coords) * size)).a >= 0.5
+
+
 func occluded(arena: Node, camera: Camera3D, world: Vector3) -> bool:
 	# DEPTH-AWARE: only a texel really BEHIND a drawn body part is skipped.
 	var toward := camera.global_basis.z.normalized()
 	for enemy: Node in arena.enemies.get_children():
 		if not is_instance_valid(enemy) or not (enemy is Node3D) or not (enemy as Node3D).is_visible_in_tree():
 			continue
+		var sheet := enemy.get("_heavy_motion") as Node3D
+		if sheet != null:
+			var body := sheet.get_node("Body") as Sprite3D
+			if body.is_visible_in_tree() and _behind_body(body, world, camera):
+				return true
 		for part: Node in enemy.find_children("*", "MeshInstance3D", true, false):
 			var mesh_node := part as MeshInstance3D
 			if not mesh_node.is_visible_in_tree() or mesh_node.mesh == null or mesh_node.mesh is PlaneMesh:

@@ -508,6 +508,23 @@ func _test_jackal() -> void:
 				"%s: never faster than 75 deg/s (%.2f) and no turn after the lock" % [label, float(facts["max_step_turn"])])
 			check(float(facts["lock_progress"]) >= float(facts["window"]) - 0.0001 and float(facts["lock_progress"]) <= float(facts["window"]) + 14.0 / float(hz) + 0.001,
 				"%s: locked at the first step past the third (%.3f m of %.3f)" % [label, float(facts["lock_progress"]), float(facts["window"])])
+		# Start near a row boundary so that the tracked turn must change
+		# the sprite and ground shadow before the heading locks.
+		await clear_area(arena)
+		var turning := spawn(arena, JACKAL, Vector3.ZERO)
+		if turning != null:
+			place_hero(arena, Vector3(7.0, 0.0, 2.0))
+			var rows := {}
+			var observe := func(actor: Node3D, _tracker: RefCounted) -> void:
+				var sheet := actor.get("_heavy_motion") as Node3D
+				if sheet != null and int(actor.get("state")) == J_CHARGE:
+					rows[int(sheet.get("facing"))] = true
+			await run_jackal(arena, turning, Vector3.BACK.rotated(Vector3.UP, deg_to_rad(17.0)), observe)
+			var ground := turning.get("ground_shadow") as MeshInstance3D
+			check(rows.keys() == [0, 1] and ground.transform.basis.z.is_equal_approx(Vector3(1, 0, 1).normalized()),
+				"%d Hz: charge crosses a sprite row boundary and holds the new shadow heading" % hz)
+		else:
+			check(false, "%d Hz: turning Jackal spawns" % hz)
 		jackal_cleanup(arena)
 	# On-axis: bit-identical heading; a strafing player: reversals in budget.
 	var axis_arena: Node = await new_arena()
