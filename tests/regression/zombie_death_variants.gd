@@ -71,7 +71,7 @@ const LETHAL := 1.0e7
 const WEAPONS := [Profiles.PISTOL, Profiles.SHOTGUN, Profiles.SCYTHE]
 # Columns of the drawn FIGURE pieces at age 0 (fixture layout below).
 const EXPECTED_COLUMNS := {Profiles.PISTOL: [0], Profiles.SHOTGUN: [4, 15, 16, 17, 18, 19], Profiles.SCYTHE: [8, 12]}
-const VISUAL_SOURCE := "extends \"res://scripts/presentation/actors/actor_visual.gd\"\n\n" \
+const VISUAL_SOURCE := "@tool\nextends \"res://scripts/presentation/actors/actor_visual.gd\"\n\n" \
 	+ "var variant_index := -1\nvar configure_calls := 0\nvar motion_calls := 0\n" \
 	+ "var last_velocity := Vector3.ZERO\nvar last_attacking := false\n\n\n" \
 	+ "func configure_variant(index: int) -> void:\n\tvariant_index = index\n\tconfigure_calls += 1\n\n\n" \
