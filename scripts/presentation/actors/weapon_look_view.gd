@@ -191,15 +191,19 @@ func _advance_carry(delta: float) -> void:
 	if resting and carry >= 1.0:
 		swing_node.rotation = Vector3.ZERO
 
-func _shoulder_pose(axes: Basis) -> Transform3D:
+func _shoulder_pose(axes: Basis, left: bool) -> Transform3D:
 	var angle := deg_to_rad(look.carry_degrees + 1.4 * sin(_breath))
-	if flipped:
+	if left:
 		angle = PI - angle
 	var shaft := axes.x * cos(angle) + axes.y * sin(angle)
 	var across := axes.y * cos(angle) - axes.x * sin(angle)
 	var feet := binding.root.global_position
 	var point := feet + axes.x * look.carry_offset.x + axes.y * (look.carry_offset.y + 0.012 * sin(_breath))
-	return Transform3D(Basis(shaft, across, axes.z), point - axes.z * 0.12)
+	# Roll the double-sided blade through the blend. A UV flip halfway
+	# through the draw would jump the cutting edge to the opposite side.
+	if left:
+		across = -across
+	return Transform3D(Basis(shaft, across, shaft.cross(across)), point - axes.z * 0.12)
 
 func _process(delta: float) -> void:
 	_advance_carry(delta)
@@ -259,7 +263,7 @@ func sync_pose() -> void:
 	var axes := camera_axes()
 	var aim := -(aim_node.global_basis.z if aim_node != null and is_instance_valid(aim_node) else swing_node.global_basis.z)
 	# The scythe must keep its leading edge throughout a swing, including a full turn.
-	var mirror := (look.head_texels <= 0.0 or carry > 0.5) and screen_flip(aim, axes.x, flipped)
+	var mirror := look.head_texels <= 0.0 and screen_flip(aim, axes.x, flipped)
 	if mirror != flipped or flip_v != mirror:
 		flipped = mirror
 		flip_v = mirror
@@ -294,7 +298,9 @@ func sync_pose() -> void:
 		depth = -pixel_size
 	pose.origin += axes.z * depth
 	if carry > 0.0 and binding != null and is_instance_valid(binding.root) and swing_node.scale.x < 1.01:
-		pose = pose.interpolate_with(_shoulder_pose(axes), smoothstep(0.0, 1.0, carry))
+		# Follow the same octant boundary as the rig, also after aiming west.
+		var left := aim.dot(axes.x) < -sin(PI / 8.0)
+		pose = pose.interpolate_with(_shoulder_pose(axes, left), smoothstep(0.0, 1.0, carry))
 		# Carry rotates about the wrist. Translating toward a second pivot detaches the shaft.
 		if grip is Vector3:
 			pose.origin = grip + axes.z * lerpf(depth, -0.12, carry)

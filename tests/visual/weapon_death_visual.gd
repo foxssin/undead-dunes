@@ -432,6 +432,18 @@ func _ray_hits_capsule(mesh_node: MeshInstance3D, world: Vector3, toward_camera:
 	return points.size() == 2 and points[0].distance_to(points[1]) <= capsule.radius
 
 
+var _rig_image: Image
+var _rig_frame := -1
+var _rig_id := 0
+
+
+func _rig_body(hero: Node) -> Sprite3D:
+	var binding = hero.get("visual_binding")
+	if binding == null or binding.model == null:
+		return null
+	return binding.model.get_node_or_null("Body") as Sprite3D
+
+
 func _behind_sprite(sprite: SpriteBase3D, world: Vector3, camera: Camera3D) -> bool:
 	# A camera-facing billboard hides a texel inside its frame rect that lies
 	# behind its plane (conservative: the whole rect counts).
@@ -445,6 +457,20 @@ func _behind_sprite(sprite: SpriteBase3D, world: Vector3, camera: Camera3D) -> b
 	var half_size := texture.get_size() * sprite.pixel_size * 0.5 * Vector2(absf(scale_value.x), absf(scale_value.y))
 	var center := sprite.global_position + (facing.x * sprite.offset.x + facing.y * sprite.offset.y) * sprite.pixel_size
 	var relative := world - center
+	if texture is ViewportTexture:
+		# The rig viewport has wide transparent margins for the weapon.
+		# Count only opaque texels in the current rendered pose as cover.
+		if relative.dot(facing.z) >= 0.0:
+			return false
+		if _rig_frame != Engine.get_frames_drawn() or _rig_id != texture.get_instance_id():
+			_rig_image = _frame_image(texture)
+			_rig_frame = Engine.get_frames_drawn()
+			_rig_id = texture.get_instance_id()
+		if _rig_image == null:
+			return false
+		var point := Vector2(relative.dot(facing.x), -relative.dot(facing.y))
+		var pixel := Vector2i(((point / half_size + Vector2.ONE) * texture.get_size() * 0.5).floor())
+		return Rect2i(Vector2i.ZERO, _rig_image.get_size()).has_point(pixel) and _rig_image.get_pixelv(pixel).a >= 0.99
 	return absf(relative.dot(facing.x)) <= half_size.x and absf(relative.dot(facing.y)) <= half_size.y \
 		and relative.dot(facing.z) < 0.0
 
@@ -523,6 +549,9 @@ func occluded(arena: Node, camera: Camera3D, world: Vector3) -> bool:
 		elif _covered_by(camera, enemy as Node3D, ENEMY_SCREEN_HEIGHT, ENEMY_SCREEN_HALF_WIDTH, world):
 			return true
 	var hero: Node3D = arena.player
+	var rig := _rig_body(hero)
+	if rig != null and rig.is_visible_in_tree() and _behind_sprite(rig, world, camera):
+		return true
 	for child: Node in hero.get_children():
 		if child is SpriteBase3D and (child as SpriteBase3D).is_visible_in_tree() \
 				and _behind_sprite(child as SpriteBase3D, world, camera):
@@ -893,13 +922,15 @@ func _overlap(size_value: Vector2i, tag: String) -> void:
 	var hidden := await ab_hidden(arena, "overlap-near-player_%s" % tag, size_value, shown, proof)
 	var opaque := 0
 	var same := 0
-	var sprite := arena.player.get("body_sprite") as AnimatedSprite3D
+	var sprite: SpriteBase3D = _rig_body(arena.player)
+	if sprite == null:
+		sprite = arena.player.get("body_sprite") as AnimatedSprite3D
 	if sprite != null and shown != null and hidden != null and camera != null:
 		# The CURRENT animation frame's own pixels (frame read-back: decompressed from
 		# its atlas first, see _frame_image), projected at native coordinates.
 		var texture := _sprite_texture(sprite)
 		var image := _frame_image(texture)
-		print("info: %s player frame %s/%d %s image %s" % [tag, String(sprite.animation), sprite.frame,
+		print("info: %s player frame %s %s image %s" % [tag, sprite.name,
 			texture.get_class() if texture != null else "none", str(image.get_size()) if image != null else "unreadable"])
 		if image != null:
 			var facing := camera.global_basis.orthonormalized()
