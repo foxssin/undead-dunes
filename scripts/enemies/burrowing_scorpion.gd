@@ -27,8 +27,8 @@ extends "res://scripts/enemies/specialist_enemy.gd"
 #            warning_seconds and a rumble plays. Untargetable, harmless.
 #   EMERGE   rises for emerge_seconds. Hittable, HARMLESS.
 #   WINDUP   tail cocked for windup_seconds. Hittable, harmless.
-#   STRIKE   the marked circle infects for strike_seconds (the run's
-#            ordinary contact judge).
+#   STRIKE   the marked circle deals damage for strike_seconds through
+#            the run's ordinary contact judge.
 #   RECOVER  tail down, dazed (gold glow): hittable and harmless for
 #            recovery_seconds, then SURFACE; the next burrow waits
 #            cooldown_seconds.
@@ -86,6 +86,8 @@ func _ready() -> void:
 	super()
 	burrow = special as BurrowAttack
 	_update_visuals(0.0)
+	if _heavy_motion != null:
+		_update_heavy_motion(0.0, Vector3.ZERO)
 
 
 func _default_attack() -> SpecialistAttack:
@@ -325,11 +327,27 @@ func get_body_depth() -> float:
 	return 0.0
 
 
-func _update_visuals(_delta: float) -> void:
-	if body_root == null or is_dead:
-		return
+func _update_heavy_motion(_delta: float, _aim: Vector3) -> void:
+	# All poses use the same phase clock as the marker and contact judge.
+	# Hidden phases retain the final dive pose until the actual EMERGE.
+	match state:
+		ScorpionState.SURFACE:
+			var moving := velocity.x * velocity.x + velocity.z * velocity.z > 0.01
+			_heavy_motion.set_motion(velocity, Vector3.ZERO if moving else facing)
+		ScorpionState.BURROW:
+			_heavy_motion.set_combat_motion(Vector3.ZERO, facing, &"burrow", state_time / burrow.burrow_seconds)
+		ScorpionState.EMERGE:
+			_heavy_motion.set_combat_motion(Vector3.ZERO, facing, &"emerge", state_time / burrow.emerge_seconds)
+		ScorpionState.WINDUP:
+			_heavy_motion.set_combat_motion(Vector3.ZERO, facing, &"windup", state_time / burrow.windup_seconds)
+		ScorpionState.STRIKE:
+			_heavy_motion.set_combat_motion(Vector3.ZERO, facing, &"attack", state_time / burrow.strike_seconds)
+		ScorpionState.RECOVER:
+			_heavy_motion.set_combat_motion(Vector3.ZERO, facing, &"recover", state_time / burrow.recovery_seconds)
+
+
+func _pose_model() -> void:
 	body_root.position.y = get_body_depth()
-	body_root.visible = state != ScorpionState.TUNNEL and state != ScorpionState.WARNING
 	face_towards(body_root, facing)
 	# Tail: resting curl, cocked back, stinging forward, drooped when dazed.
 	var tail := 0.0
@@ -347,6 +365,16 @@ func _update_visuals(_delta: float) -> void:
 	var pinch := 0.25 + sin(_anim_clock * 6.0) * 0.2 if state == ScorpionState.SURFACE else 0.1
 	for index in range(_claws.size()):
 		_claws[index].rotation.y = pinch * (1.0 if index == 0 else -1.0)
+
+
+func _update_visuals(_delta: float) -> void:
+	if body_root == null or is_dead:
+		return
+	# The sheet already paints depth and orientation. Only a 3D model
+	# needs to move below the floor or rotate around its origin.
+	if _heavy_motion == null:
+		_pose_model()
+	body_root.visible = state != ScorpionState.TUNNEL and state != ScorpionState.WARNING
 	if visual_binding != null:
 		# ACTOR PRESENTATION: burrowing is the special motion of a custom visual.
 		var action := &""

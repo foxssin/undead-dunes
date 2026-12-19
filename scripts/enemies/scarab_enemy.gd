@@ -19,22 +19,17 @@ extends "res://scripts/enemies/enemy.gd"
 # exactly the pursuit speed (no hidden speed-up); the moving body is still
 # resolved by move_and_slide, so walls stop it as before.
 #
-# CRAWL CADENCE (presentation only): the merged body alternates between
-# THREE cached merged meshes of the same nine boxes (SharedGeometry
-# merged_boxes; crawl_layout): rest, tripod A swung forward, tripod B swung
-# forward (left front + right middle + left rear vs. the other three legs,
-# the swinging tripod lifted slightly). The frame flips by distance
+# CRAWL CADENCE (presentation only): the eight painted crawl poses and the
+# fallback mesh's two tripod poses use the same clock. A frame flips by distance
 # travelled (CRAWL_FLIPS_PER_METER of real planar velocity, at most
 # CRAWL_MAX_FLIPS_PER_SECOND and at most one flip per physics step), so a
 # faster Scarab scuttles visibly quicker (6.5 m/s ~14 flips/s, 7.2 m/s ~16,
 # a burst ~18). Below CRAWL_MIN_SPEED for CRAWL_SETTLE_SECONDS it returns to
-# the rest frame; death returns it at once. No mesh is ever rebuilt per frame
-# (a flip assigns one of the three shared meshes) and the body stays ONE
-# MeshInstance3D; a cache that cannot share all three frames (full) keeps the
-# static rest body. Custom appearance visuals and the nine-part fallback are
-# never animated. Paused physics freezes the cadence with the body.
+# idle sequence. Death clears the gait immediately. The sheet consumes
+# physics poses directly, without one render callback per crowd member.
+# The mesh fallback only animates if the cache shares all three meshes.
 #
-# BODY (crowd optimization)
+# MESH FALLBACK (crowd optimization)
 # The Scarab is spawned by the hundreds, so its nine box parts (two shell
 # halves, a head and six legs) are ONE cached ArrayMesh per (radius, height)
 # (SharedGeometry.merged_boxes): the exact BoxMesh data of every part, offset
@@ -172,10 +167,11 @@ var skitter_time := 0.0
 var scarab_body: Node3D
 # True when scarab_body is the single merged MeshInstance3D (diagnostics).
 var merged_body := false
-# CRAWL CADENCE state: [rest, tripod A, tripod B] shared meshes (empty =
-# static body), the shown frame (0 = rest), the flip clock and the still time.
+# The sheet shares one texture. Only the fallback keeps a mesh table.
 var _crawl_meshes: Array[Mesh] = []
+# Frame 0 is rest, 1..8 the sheet gait or 1..2 the mesh tripods.
 var crawl_frame: int = 0
+var _idle_pose := 0.0
 var _crawl_clock: float = 0.0
 var _crawl_still: float = 0.0
 # Diagnostics (tests, inspector; gameplay never reads them).
@@ -240,6 +236,8 @@ func is_cistern_flanker() -> bool:
 
 func _ready() -> void:
 	super()
+	if _heavy_motion != null:
+		_heavy_motion.set_process(false)
 	# Reproducible per-spawn phase prevents an entire swarm moving in lockstep.
 	var rng := RandomNumberGenerator.new()
 	if behavior_seed != 0:
@@ -297,7 +295,7 @@ func flank_sample() -> Array:
 func _on_death() -> void:
 	super()
 	_release_flank_side()
-	# CRAWL CADENCE: the death squash shows the rest pose.
+	# Clear the gait before the collapse or fallback death squash.
 	reset_crawl()
 
 
@@ -546,13 +544,12 @@ func _bind_crawl_frames(rest: ArrayMesh, radius: float, height: float) -> void:
 
 
 func has_crawl_cadence() -> bool:
-	# Diagnostics: true when the merged body animates its legs.
-	return merged_body and _crawl_meshes.size() == CRAWL_FRAMES
+	return _heavy_motion != null or (merged_body and _crawl_meshes.size() == CRAWL_FRAMES)
 
 
 func crawl_mesh(frame: int) -> Mesh:
-	# Diagnostics: the shared mesh of a crawl frame (null without a cadence).
-	return _crawl_meshes[frame] if has_crawl_cadence() and frame >= 0 and frame < CRAWL_FRAMES else null
+	# Diagnostics for the fallback only. The sheet has no mesh table.
+	return _crawl_meshes[frame] if frame >= 0 and frame < _crawl_meshes.size() else null
 
 
 func reset_crawl() -> void:
@@ -563,13 +560,13 @@ func reset_crawl() -> void:
 		return
 	crawl_frame = 0
 	crawl_resets += 1
-	if has_crawl_cadence() and scarab_body is MeshInstance3D:
+	if not _crawl_meshes.is_empty() and scarab_body is MeshInstance3D:
 		(scarab_body as MeshInstance3D).mesh = _crawl_meshes[0]
 
 
 func _update_crawl(delta: float) -> void:
-	# CRAWL CADENCE (see the header): at most one shared-mesh flip per step.
-	if not has_crawl_cadence() or not (scarab_body is MeshInstance3D) or not is_finite(delta) or delta <= 0.0:
+	# CRAWL CADENCE (see the header): at most one flip per physics step.
+	if not has_crawl_cadence() or not is_finite(delta) or delta <= 0.0:
 		return
 	var speed := Vector2(velocity.x, velocity.z).length()
 	if not is_finite(speed) or speed <= CRAWL_MIN_SPEED:
@@ -585,9 +582,26 @@ func _update_crawl(delta: float) -> void:
 		flip = true
 	if not flip:
 		return
-	crawl_frame = 1 if crawl_frame != 1 else 2
 	crawl_flips += 1
-	(scarab_body as MeshInstance3D).mesh = _crawl_meshes[crawl_frame]
+	if _heavy_motion != null:
+		crawl_frame = crawl_frame % 8 + 1
+	else:
+		crawl_frame = 1 if crawl_frame != 1 else 2
+		(scarab_body as MeshInstance3D).mesh = _crawl_meshes[crawl_frame]
+
+
+func _update_heavy_motion(delta: float, aim: Vector3) -> void:
+	# The shared melee clock owns the entire committed bite, including its
+	# tracking lunge. A slide or a shove cannot turn the jaws away from it.
+	if melee_phase != null and melee_phase.is_committed():
+		super(delta, aim)
+	elif crawl_frame != 0:
+		_idle_pose = 0.0
+		_heavy_motion.set_motion(velocity, aim, 3 + crawl_frame)
+	else:
+		_idle_pose = fmod(_idle_pose + delta * _heavy_motion.idle_fps, 4.0)
+		_heavy_motion.set_motion(Vector3.ZERO, Vector3.ZERO, int(_idle_pose))
+
 
 func _bind_custom_visual(root: Node3D, _radius: float, _height: float) -> void:
 	# ACTOR PRESENTATION: the custom visual is the body the weave turns.
@@ -645,6 +659,6 @@ func _after_move(delta: float) -> void:
 		# at once; the committed step itself moved with zero voluntary speed.
 		if melee_phase != null and melee_phase.is_committed():
 			_cut_flank_burst()
-	if scarab_body != null and velocity.length_squared() > 0.01:
+	if _heavy_motion == null and scarab_body != null and velocity.length_squared() > 0.01:
 		scarab_body.rotation.y = atan2(-velocity.x, -velocity.z)
 	_update_crawl(delta)

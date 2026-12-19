@@ -1,7 +1,8 @@
 @tool
 extends "res://scripts/presentation/actors/actor_visual.gd"
 
-## One 30-column sheet per enemy. Rows face S, SE, E, NE, N, NW, W, SW.
+## Rows face S, SE, E, NE, N, NW, W, SW. The first 30 poses are shared.
+## Burrowing enemies append six sinking poses and six surfacing poses.
 ## No shared material or texture edits.
 @export_range(0.5, 12.0, 0.1) var idle_fps := 2.2
 @export_range(0.5, 24.0, 0.1) var walk_fps := 5.0
@@ -13,6 +14,8 @@ const WINDUP := 12
 const IMPACT := 18
 const RECOVER := 21
 const DEATH := 26
+const BURROW := 30
+const EMERGE := 36
 
 var body: Sprite3D
 var facing := 0
@@ -53,6 +56,10 @@ func set_combat_motion(motion: Vector3, aim: Vector3, action: StringName, progre
 			frame = IMPACT + _index(progress, RECOVER - IMPACT)
 		&"recover":
 			frame = RECOVER + _index(progress, DEATH - RECOVER)
+		&"burrow":
+			frame = BURROW + _index(progress, EMERGE - BURROW)
+		&"emerge":
+			frame = EMERGE + _index(progress, 6)
 	set_motion(motion, aim, frame)
 
 
