@@ -1,0 +1,206 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/progression/cosmetics/catalog.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/progression/cosmetics/skin.gd" id="2"]
+
+[sub_resource type="Resource" id="gun_brass"]
+script = ExtResource("2")
+id = &"gun_brass"
+character = &"gunslinger"
+slot = "weapon"
+rarity = "common"
+source = "shop"
+condition = &""
+price = 750
+tint = Color(1.0, 0.8078, 0.5255, 1)
+
+[sub_resource type="Resource" id="gun_trail"]
+script = ExtResource("2")
+id = &"gun_trail"
+character = &"gunslinger"
+slot = "outfit"
+rarity = "common"
+source = "shop"
+condition = &""
+price = 1500
+tint = Color(0.9647, 0.7294, 0.5294, 1)
+
+[sub_resource type="Resource" id="scatter_iron"]
+script = ExtResource("2")
+id = &"scatter_iron"
+character = &"scattergunner"
+slot = "weapon"
+rarity = "common"
+source = "shop"
+condition = &""
+price = 750
+tint = Color(0.7176, 0.7843, 0.9255, 1)
+
+[sub_resource type="Resource" id="scatter_convoy"]
+script = ExtResource("2")
+id = &"scatter_convoy"
+character = &"scattergunner"
+slot = "outfit"
+rarity = "common"
+source = "shop"
+condition = &""
+price = 1500
+tint = Color(1.0, 0.549, 0.4431, 1)
+
+[sub_resource type="Resource" id="reaper_flint"]
+script = ExtResource("2")
+id = &"reaper_flint"
+character = &"desert_reaper"
+slot = "weapon"
+rarity = "common"
+source = "shop"
+condition = &""
+price = 750
+tint = Color(0.9098, 0.7255, 0.6902, 1)
+
+[sub_resource type="Resource" id="reaper_linen"]
+script = ExtResource("2")
+id = &"reaper_linen"
+character = &"desert_reaper"
+slot = "outfit"
+rarity = "common"
+source = "shop"
+condition = &""
+price = 1500
+tint = Color(0.5765, 0.6314, 1.0, 1)
+
+[sub_resource type="Resource" id="gun_vulture"]
+script = ExtResource("2")
+id = &"gun_vulture"
+character = &"gunslinger"
+slot = "weapon"
+rarity = "rare"
+source = "achievement"
+condition = &"carrion_vultures_defeated_25"
+price = 0
+tint = Color(0.5098, 0.9098, 1.0, 1)
+
+[sub_resource type="Resource" id="gun_hunter"]
+script = ExtResource("2")
+id = &"gun_hunter"
+character = &"gunslinger"
+slot = "outfit"
+rarity = "rare"
+source = "achievement"
+condition = &"hunter_becomes_hunted"
+price = 0
+tint = Color(0.5294, 0.9686, 0.8039, 1)
+
+[sub_resource type="Resource" id="scatter_burrow"]
+script = ExtResource("2")
+id = &"scatter_burrow"
+character = &"scattergunner"
+slot = "weapon"
+rarity = "rare"
+source = "achievement"
+condition = &"burrowing_scorpions_defeated_25"
+price = 0
+tint = Color(1.0, 0.6745, 0.2588, 1)
+
+[sub_resource type="Resource" id="scatter_cistern"]
+script = ExtResource("2")
+id = &"scatter_cistern"
+character = &"scattergunner"
+slot = "outfit"
+rarity = "rare"
+source = "achievement"
+condition = &"cistern_trial_cleared"
+price = 0
+tint = Color(0.3647, 1.0, 0.9216, 1)
+
+[sub_resource type="Resource" id="reaper_mirror"]
+script = ExtResource("2")
+id = &"reaper_mirror"
+character = &"desert_reaper"
+slot = "weapon"
+rarity = "rare"
+source = "achievement"
+condition = &"thirsting_saint_defeated"
+price = 0
+tint = Color(0.498, 1.0, 0.9451, 1)
+
+[sub_resource type="Resource" id="reaper_twilight"]
+script = ExtResource("2")
+id = &"reaper_twilight"
+character = &"desert_reaper"
+slot = "outfit"
+rarity = "rare"
+source = "achievement"
+condition = &"forgotten_shelter_both_identities"
+price = 0
+tint = Color(0.7922, 0.549, 0.9882, 1)
+
+[sub_resource type="Resource" id="gun_noon"]
+script = ExtResource("2")
+id = &"gun_noon"
+character = &"gunslinger"
+slot = "weapon"
+rarity = "epic"
+source = "challenge"
+condition = &"survival_win_as"
+price = 0
+tint = Color(1.0, 0.9412, 0.3686, 1)
+
+[sub_resource type="Resource" id="scatter_thunder"]
+script = ExtResource("2")
+id = &"scatter_thunder"
+character = &"scattergunner"
+slot = "weapon"
+rarity = "epic"
+source = "challenge"
+condition = &"survival_win_as"
+price = 0
+tint = Color(0.7255, 0.5647, 1.0, 1)
+
+[sub_resource type="Resource" id="reaper_eclipse"]
+script = ExtResource("2")
+id = &"reaper_eclipse"
+character = &"desert_reaper"
+slot = "weapon"
+rarity = "epic"
+source = "challenge"
+condition = &"survival_win_as"
+price = 0
+tint = Color(0.7765, 0.4863, 0.8549, 1)
+
+[sub_resource type="Resource" id="gun_sunset"]
+script = ExtResource("2")
+id = &"gun_sunset"
+character = &"gunslinger"
+slot = "outfit"
+rarity = "legendary"
+source = "challenge"
+condition = &"survival15_both_maps_as"
+price = 0
+tint = Color(0.9373, 0.4392, 0.6157, 1)
+
+[sub_resource type="Resource" id="scatter_bastion"]
+script = ExtResource("2")
+id = &"scatter_bastion"
+character = &"scattergunner"
+slot = "outfit"
+rarity = "legendary"
+source = "challenge"
+condition = &"survival15_both_maps_as"
+price = 0
+tint = Color(0.6078, 0.6039, 0.8078, 1)
+
+[sub_resource type="Resource" id="reaper_regent"]
+script = ExtResource("2")
+id = &"reaper_regent"
+character = &"desert_reaper"
+slot = "outfit"
+rarity = "legendary"
+source = "challenge"
+condition = &"survival15_both_maps_as"
+price = 0
+tint = Color(0.4, 0.8471, 0.8706, 1)
+
+[resource]
+script = ExtResource("1")
+entries = Array[ExtResource("2")]([SubResource("gun_brass"), SubResource("gun_trail"), SubResource("scatter_iron"), SubResource("scatter_convoy"), SubResource("reaper_flint"), SubResource("reaper_linen"), SubResource("gun_vulture"), SubResource("gun_hunter"), SubResource("scatter_burrow"), SubResource("scatter_cistern"), SubResource("reaper_mirror"), SubResource("reaper_twilight"), SubResource("gun_noon"), SubResource("scatter_thunder"), SubResource("reaper_eclipse"), SubResource("gun_sunset"), SubResource("scatter_bastion"), SubResource("reaper_regent")])

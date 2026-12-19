@@ -131,6 +131,7 @@ signal unlock_granted(unlock_id: StringName)
 
 enum State { UNLOADED, READY, SAVE_FAILED, READ_ONLY }
 
+const COSMETICS := preload("res://data/progression/cosmetics.tres")
 const CATALOG_PATH := "res://data/progression/progression_catalog.tres"
 const CHARACTERS := preload("res://scripts/characters/character_catalog.gd")
 const BANNER_SCRIPT := preload("res://scripts/ui/progression/achievement_banner.gd")
@@ -1473,6 +1474,67 @@ func _achievement_source_name(achievement_id: StringName) -> String:
 		return ""
 	var definition := catalog.get_achievement(achievement_id)
 	return definition.display_name if definition != null else ""
+
+
+func cosmetic_tint(character: StringName, slot: String) -> Color:
+	ensure_loaded()
+	var item := COSMETICS.equipped(profile, character, slot)
+	return item.tint if item != null else Color.WHITE
+
+
+func cosmetic_offer(id: StringName) -> Dictionary:
+	ensure_loaded()
+	var item := COSMETICS.find(id)
+	if item == null or item.source != "shop" or item.price <= 0 or COSMETICS.owned(profile, item):
+		return {}
+	# Test art can only be purchased in an isolated, volatile profile.
+	if item.placeholder and (_leases.is_empty() or not store is MemoryProfileStore):
+		return {}
+	if not _cosmetic_change_allowed(item.character) or profile.economy.coins < item.price:
+		return {}
+	return {"id": id, "character": item.character, "price": item.price, "coins": profile.economy.coins,
+		"profile": profile.get_instance_id(), "revision": profile.revision, "session": _store_token}
+
+
+func _cosmetic_change_allowed(character: StringName) -> bool:
+	return skill_tree_block_reason() == &"" and _reward_run == null and character in _character_ids() \
+		and is_character_available(character)
+
+
+func buy_cosmetic(offer: Dictionary) -> bool:
+	var id := StringName(offer.get("id", &""))
+	if offer.is_empty() or offer != cosmetic_offer(id):
+		return false
+	var candidate := profile.duplicate_profile()
+	if not candidate.add_to_set(COSMETICS.PURCHASES, id):
+		return false
+	candidate.economy.coins -= COSMETICS.find(id).price
+	return _save_cosmetics(candidate)
+
+
+func equip_cosmetic(character: StringName, slot: String, id: StringName) -> bool:
+	if not _cosmetic_change_allowed(character):
+		return false
+	var candidate := profile.duplicate_profile()
+	if not COSMETICS.select(candidate, character, slot, id):
+		return false
+	return candidate.equals(profile) or _save_cosmetics(candidate)
+
+
+func _save_cosmetics(candidate: ProfileData) -> bool:
+	# Publish only a successfully persisted copy, including any unsaved awards.
+	candidate.revision = mini(ProfileData.MAX_VALUE, profile.revision + 1)
+	save_requests += 1
+	if store.save_profile(candidate) != OK:
+		save_failures += 1
+		return false
+	profile = candidate
+	dirty = false
+	saves_completed += 1
+	_runtime_save_remaining = -1.0
+	_set_state(State.READY)
+	profile_changed.emit()
+	return true
 
 
 func get_run_passives(character_id: StringName) -> Array[StringName]:

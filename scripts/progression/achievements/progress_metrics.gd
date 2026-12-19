@@ -111,6 +111,7 @@ const FORGOTTEN_SHELTER_COMPLETIONS := &"forgotten_shelter_completions"
 const FORGOTTEN_SHELTER_IDENTITIES := &"forgotten_shelter_identities"
 const HUNTER_VICTORIES := &"hunter_victories"
 const HUNTER_BOSSES_DEFEATED := &"hunter_bosses_defeated"
+const SURVIVAL15_MAPS := &"cosmetic_victories_15_v1"
 const SURVIVAL15_VICTORIES := &"survival15_victories"
 const DUNE_BOSSES_DEFEATED := &"dune_bosses_defeated"
 const CATACOMBS_TRIALS_CLEARED := &"catacombs_trials_cleared"
@@ -275,6 +276,10 @@ static func apply_run_result(profile: ProfileData, facts: Dictionary, include_ru
 			and bool(facts.get("survival_requirement_met", false)):
 		# Survive 15 Min: its OWN counter only (never the Survive 5 Min sets).
 		changed = profile.add_counter(SURVIVAL15_VICTORIES, 1) or changed
+		var starting_map := as_id(facts.get("starting_map_id", &""))
+		if character_id != &"" and starting_map in [&"desert_dunes", &"necropolis"]:
+			var key := StringName("%s.%s" % [character_id, starting_map])
+			changed = profile.add_to_set(SURVIVAL15_MAPS, key) or changed
 	var by_enemy := enemy_kills(facts.get("kills_by_enemy", {}), kills) if include_runtime else {}
 	for enemy_id: StringName in ENEMY_KILL_METRICS:
 		var count := int(by_enemy.get(String(enemy_id), 0))

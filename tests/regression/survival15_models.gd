@@ -161,7 +161,7 @@ func _test_policy() -> void:
 	check(is_equal_approx(s15.finale_relief_seconds, 20.0) and s15.midboss_max_attempts == 3, "20 s relief, 3 attempts")
 	check(s15.scheduled_boss_chest_levels == 1 and not s15.boss_chest_insight, "midboss chest: 1 level, no Insight")
 	check(s15.timeline == RunModePolicy.TIMELINE_SURVIVAL_15 and s15.progress_mode == &"survival15", "own timeline and progress mode")
-	check(s15.hud_objective == "SURVIVE 15 MIN + SLAY THE PURSUER", "own HUD objective source text")
+	check(LocText.source(s15.hud_objective) == "SURVIVE 15 MIN + SLAY THE PURSUER", "own HUD objective source text")
 	var s5 := RunModePolicy.for_mode(RunModePolicy.MODE_SURVIVAL)
 	check(s5.is_survival() and s5.timed_victory and not s5.hunter_event and not s5.hunter_finale, "Survive 5 Min: no hunter")
 	check(is_equal_approx(s5.director_pacing_scale, 2.0) and s5.survival_seconds < 0.0, "Survive 5 Min: x2, arena duration")
@@ -644,13 +644,13 @@ func _test_catalog() -> void:
 		and mine.unachieved_icon.resource_path == "res://assets/ui/achievements/ACH_GRAVE_SURVIVOR_UNACHIEVED.png",
 		"its reviewed art pair is linked (no generated or one-icon art)")
 	check(mine.validate().is_empty() and AchievementDefinition.is_valid_api_name(mine.platform_api_name), "valid data")
-	check(mine.description.contains("15:00") and mine.description.contains("finale boss")
-		and not mine.description.contains("Gravebound Pursuer"), "states the exact rule (any world's finale boss)")
+	check(LocText.source(mine.description).contains("15:00") and LocText.source(mine.description).contains("finale boss")
+		and not LocText.source(mine.description).contains("Gravebound Pursuer"), "states the exact rule (any world's finale boss)")
 	var hunter := catalog.get_achievement(&"hunter_becomes_hunted")
 	check(hunter != null and hunter.metric == ProgressMetrics.HUNTER_BOSSES_DEFEATED and hunter.subject == &"gravebound_pursuer",
 		"the hunter achievement rule is unchanged")
 	check(hunter.platform_api_name == "ACH_HUNTER_BECOMES_HUNTED", "its API name is unchanged")
-	check(hunter.description.contains("Endless") and hunter.description.contains("Survive 15 Min"),
+	check(LocText.source(hunter.description).contains("Endless") and LocText.source(hunter.description).contains("Survive 15 Min"),
 		"its text names both allowed modes")
 	var rule := catalog.find_unlock(UnlockDefinition.TargetKind.STARTING_MAP, &"necropolis")
 	check(rule != null and rule.id == &"starting_map.necropolis" and Array(rule.required_achievements) == [&"hunter_becomes_hunted"],
