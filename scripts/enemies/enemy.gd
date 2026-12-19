@@ -895,17 +895,18 @@ var weapon_death_hides_body := false
 # original appearance binds the shared profile (the
 # shared variant scene + the shared authored death sheet, face_movement and
 # procedural_pose off). zombie_variant_index (read-only for callers) is the
-# chosen variant, -1 when the trial does not apply:
-#   0..3 Walker, 4..7 Runner = base + (ZombieVariant.mix(seed) & 3), seed =
+# chosen variant, -1 when the shared profile does not apply:
+#   0..17 Walker, 18..35 Runner = base + ZombieVariant.mix(seed) % 18, seed =
 #   behavior_seed from configure_spawn (instance id when 0). No RNG draw.
 # Presentation only: stats, damage, timing, hit windows, collision, drops and
 # rewards never read it. The variant model gets configure_variant(index) once
-# at binding and set_motion(velocity, attacking) every live physics step.
+# at binding and the motion, facing and attack pose every live physics step.
 const ZombieVariant := preload("res://scripts/presentation/actors/zombie_variant.gd")
 var zombie_rig_trial := false
 var zombie_variant_index: int = ZombieVariant.NONE
 var _zombie_motion_model: Node3D = null
 var _variant_pose := Callable()
+var _timed_variant_pose := false
 var _attack_facing := Vector3.ZERO
 
 
@@ -1085,6 +1086,7 @@ func _bind_appearance() -> void:
 	zombie_variant_index = ZombieVariant.NONE
 	_zombie_motion_model = null
 	_variant_pose = Callable()
+	_timed_variant_pose = false
 	_attack_facing = Vector3.ZERO
 	if _bind_zombie_variant():
 		# ZOMBIE VARIANTS: the authored shared sheet (registered once).
@@ -1135,6 +1137,7 @@ func _bind_zombie_variant() -> bool:
 			_zombie_motion_model = binding.model
 		if binding.model.has_method(&"set_combat_motion"):
 			_variant_pose = Callable(binding.model, &"set_combat_motion")
+			_timed_variant_pose = _variant_pose.get_argument_count() >= 4
 	return true
 
 
@@ -1147,6 +1150,24 @@ func zombie_variant_attacking() -> bool:
 	# (windup / strike / recovery) or a Walker flesh-throw windup.
 	return (melee_phase != null and melee_phase.is_committed()) \
 		or (flesh_phase != null and flesh_phase.is_winding_up())
+
+
+func _zombie_attack_pose() -> int:
+	# Consume the same time spans as the melee judge. Stop at each impact
+	# through its entire active window, including the Runner's second claw.
+	if melee_phase != null and melee_phase.is_committed():
+		if melee_phase.is_winding_up():
+			return mini(2, int(melee_phase.windup_progress() * 3.0))
+		if melee_phase.is_striking():
+			var window := melee_combo.window_at(melee_phase.active_span_start, melee_phase.active_elapsed)
+			if window >= 0:
+				return 3 if window == 0 else 5
+			return 4 if melee_phase.active_elapsed < melee_combo.windows[-1].x else 6
+		var first := 6 if melee_combo.windows.size() > 1 else 4
+		return mini(7, first + int(melee_phase.recovery_progress() * (8 - first)))
+	if flesh_phase != null and flesh_phase.is_winding_up():
+		return mini(3, int(flesh_phase.windup_progress() * 3.3))
+	return -1
 
 
 func zombie_variant_body() -> bool:
@@ -1414,7 +1435,10 @@ func _physics_process(delta: float) -> void:
 			var state := visual_binding.requested_state()
 			var attacking := state == &"attack" or zombie_variant_attacking()
 			if _variant_pose.is_valid():
-				_variant_pose.call(velocity, attacking, facing)
+				if attacking and _timed_variant_pose:
+					_variant_pose.call(velocity, true, facing, _zombie_attack_pose())
+				else:
+					_variant_pose.call(velocity, attacking, facing)
 			else:
 				_zombie_motion_model.call(&"set_motion", velocity, attacking)
 

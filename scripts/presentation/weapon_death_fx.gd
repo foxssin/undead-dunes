@@ -71,7 +71,7 @@ extends Node3D
 # a sheet registered from EXACTLY the shared zombie atlas
 # (ZombieVariant.DEATH_ATLAS_PATH) is row-capable: its regions name ROW ZERO
 # and each variant owns one ZombieVariant.ROW_HEIGHT row below. admit() reads
-# the request's optional int `variant_row` (0..7) ONLY for an ART_AUTHORED
+# the request's optional int `variant_row` (0..35) ONLY for an ART_AUTHORED
 # record on such a sheet and freezes it into the record; anything else
 # (missing key, invalid value, another sheet, another art mode) keeps row 0,
 # i.e. the unchanged behaviour. _sheet_cell offsets the row-zero region by
@@ -540,8 +540,8 @@ func _write(multimesh: MultiMesh, index: int, entry: Array, anchor: Vector3, fla
 		along = axis
 		across = Vector3.UP.cross(axis)
 		normal = Vector3.UP
-	var center := anchor + along * ((float(rect.size.x) * 0.5 - pivot.x) * Art.PIXEL_SIZE) \
-		+ across * ((pivot.y - float(rect.size.y) * 0.5) * Art.PIXEL_SIZE)
+	var center := anchor + along * ((float(rect.size.x) * 0.5 - pivot.x) * pixel) \
+		+ across * ((pivot.y - float(rect.size.y) * 0.5) * pixel)
 	var local := world_to_view * Transform3D(Basis(along * width, across * height, normal), center)
 	multimesh.set_instance_transform(index, local)
 	multimesh.set_instance_custom_data(index, Color(uv.position.x, uv.position.y, uv.size.x, uv.size.y))

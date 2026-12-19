@@ -14,12 +14,12 @@ direction_sheets = Array[Texture2D]([ExtResource("view0"), ExtResource("view1"),
 billboard = 1
 alpha_cut = 1
 texture_filter = 0
-pixel_size = 0.025
-offset = Vector2(0, 42)
+pixel_size = 0.05
+offset = Vector2(0, 21)
 cast_shadow = 0
-texture = ExtResource("view2")
+texture = ExtResource("view0")
 hframes = 28
-vframes = 32
+vframes = 72
 
 [node name="WeaponAnchor" type="Marker3D" parent="."]
 position = Vector3(0, 1.1, 0)

@@ -23,7 +23,7 @@ extends RefCounted
 # settings (or drop the -col / -colonly suffixes) before using them.
 #
 # Warnings (the visual is still used, with a safe fallback):
-#   - no AnimationPlayer / AnimatedSprite3D (a static visual; code poses only)
+#   - no AnimationPlayer / AnimatedSprite3D or scripted combat sprites
 #   - an AnimatedSprite3D without frames
 #   - missing anchors or animation names (checked by the binding / preview
 #     against the ActorAppearance names)
@@ -108,7 +108,8 @@ static func audit_instance(root: Node) -> Dictionary:
 			result["geometry"] = int(result["geometry"]) + 1
 		pending.append_array(node.get_children(true))
 	result["nodes"] = count
-	if int(result["animation_players"]) == 0 and int(result["animated_sprites"]) == 0:
+	if int(result["animation_players"]) == 0 and int(result["animated_sprites"]) == 0 \
+			and not (int(result["sprites"]) > 0 and root.has_method(&"set_combat_motion")):
 		warnings.append("no AnimationPlayer or AnimatedSprite3D: the visual is static (code poses only)")
 	if int(result["geometry"]) + int(result["sprites"]) + int(result["animated_sprites"]) == 0:
 		warnings.append("the visual scene has no mesh or sprite to draw")
