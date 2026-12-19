@@ -458,8 +458,11 @@ func _test_hold() -> void:
 	var toward := hero.global_position - bloated.global_position
 	toward.y = 0.0
 	toward = toward.normalized()
-	var yaw := float((bloated.get("mesh") as Node3D).rotation.y)
+	var yaw := float((bloated.get("visual_root") as Node3D).rotation.y)
 	check(absf(wrapf(yaw - atan2(-toward.x, -toward.z), -PI, PI)) < 0.15, "after the warning the belly turns to the player again")
+	var facing := int(bloated.get("_heavy_motion").facing)
+	check(absf(wrapf(facing * PI / 4.0 - atan2(toward.x, toward.z), -PI, PI)) < PI / 8.0 + 0.15,
+		"the motion sheet follows the new direction after recovery")
 	check(int(bloated.get("spit_warnings")) == 1, "no second warning during the cooldown")
 
 

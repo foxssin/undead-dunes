@@ -211,8 +211,8 @@ func _test_catalog() -> void:
 		var look := definition.appearance if definition != null else null
 		check(look != null and look.resource_path == "res://data/appearances/%s.tres" % id,
 			"%s references its stored appearance" % id)
-		check(look != null and not look.uses_custom_body() and look.death_art == ActorAppearance.DeathArt.AUTO,
-			"%s keeps its built-in body (AUTO death art)" % id)
+		check(look != null and look.uses_custom_body() == (id in ["tank", "bloated"]) and look.death_art == ActorAppearance.DeathArt.AUTO,
+			"%s has the expected visual and AUTO death art" % id)
 		var expects_scene := VARIANT_SCENES.has(id)
 		check((definition.scene != null) == expects_scene and (definition.scene == null
 			or definition.scene.resource_path.begins_with("res://scenes/enemies/")),

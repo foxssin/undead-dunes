@@ -1,0 +1,28 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/presentation/actors/heavy_enemy_motion.gd" id="1_play"]
+[ext_resource type="Texture2D" path="res://assets/sprites/enemies/tank.png" id="2_sheet"]
+
+[node name="TankMotion" type="Node3D"]
+script = ExtResource("1_play")
+walk_fps = 5.6
+
+[node name="Body" type="Sprite3D" parent="."]
+billboard = 1
+alpha_cut = 1
+texture_filter = 0
+pixel_size = 0.05
+offset = Vector2(0, 30)
+cast_shadow = 0
+texture = ExtResource("2_sheet")
+hframes = 30
+vframes = 8
+
+[node name="WeaponAnchor" type="Marker3D" parent="."]
+position = Vector3(0, 1.5, 0)
+
+[node name="EffectAnchor" type="Marker3D" parent="."]
+position = Vector3(0, 1.15, 0)
+
+[node name="OverheadAnchor" type="Marker3D" parent="."]
+position = Vector3(0, 2.9, 0)

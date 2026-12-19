@@ -152,6 +152,11 @@ func run() -> void:
 	for index in range(IDS.size()):
 		var id: String = IDS[index]
 		var definition: EnemyDefinition = load("res://data/enemies/%s.tres" % id)
+		if id in ["tank", "bloated"]:
+			# Exercise the saved fallback independently of the shipped motion scene.
+			definition = definition.duplicate()
+			definition.appearance = definition.appearance.duplicate()
+			definition.appearance.visual_scene = null
 		var copies: Array = []
 		for copy in range(2):
 			var point := origin + Vector3(float(index % 5 - 2) * 7.0 + float(copy) * 3.0, 0.0,

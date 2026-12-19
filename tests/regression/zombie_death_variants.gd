@@ -658,7 +658,8 @@ func _test_fallback() -> void:
 	var copy := spawn(_walker_def.duplicate(false), 16, true, _fx, Vector3(20.0, 0.0, -10.0))
 	check(variant_of(copy) == ZombieVariant.NONE and not custom(copy), "trial: a duplicated (non-shipped) definition is never a variant")
 	var tank := spawn(load(TANK_DEF), 17, true, _fx, Vector3(24.0, 0.0, -10.0))
-	check(variant_of(tank) == ZombieVariant.NONE and not custom(tank), "trial: a Tank is never a variant")
+	check(variant_of(tank) == ZombieVariant.NONE and custom(tank)
+		and model_of(tank).scene_file_path == "res://scenes/actors/visuals/tank_motion.tscn", "trial: a Tank is never a variant")
 	var unbound := spawn(_runner_def, seed_for(ZombieVariant.KIND_RUNNER, 20), true, null, Vector3(28.0, 0.0, -10.0))
 	check(variant_of(unbound) == 20 and custom(unbound) and art_mode(unbound) == Profiles.ART_BLOOD_ONLY
 		and not bool(unbound.call(&"zombie_variant_body")) and kill(unbound, Profiles.PISTOL)

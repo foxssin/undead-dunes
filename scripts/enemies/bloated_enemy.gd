@@ -304,7 +304,7 @@ func _after_move(delta: float) -> void:
 	_step_request = 0.0
 	_step_live = false
 	# ACTOR PRESENTATION: a custom visual winds up during the spit warning.
-	if visual_binding != null:
+	if visual_binding != null and _heavy_motion == null:
 		_present_action(&"windup" if spit_state == SPIT_WARNING else &"")
 	# Slow breathing swell (belly only; see BODY). Active time only.
 	if belly == null:
@@ -315,6 +315,19 @@ func _after_move(delta: float) -> void:
 		# The charging gut swells visibly harder during the warning.
 		swell += 0.12 * spit_progress()
 	belly.scale = Vector3(swell, 1.0 + (swell - 1.0) * 0.5, swell)
+
+
+func _update_heavy_motion(delta: float, _facing: Vector3) -> void:
+	# Follow the same turn as the body when holding range or backpedalling.
+	# During a warning the projectile aims at the committed target instead.
+	var warning := spit_state == SPIT_WARNING
+	var aim := Vector3.ZERO
+	if warning:
+		aim = _aim_now()
+	elif uses_range_intent() and ai_context.has_target:
+		aim = -visual_root.basis.z
+	var elapsed := delta if not uses_range_intent() or ai_context.is_service_live() else 0.0
+	_present_action(_heavy_motion.advance_spit(elapsed, velocity, aim, warning, spit_progress()))
 
 
 # -------------------------------------------------------- behaviour hooks --
@@ -564,6 +577,8 @@ func _fire_spit() -> void:
 		and bool(hostile.call(&"launch", self, body_point, spawn_point, target, spit))
 	if fired:
 		spit_shots += 1
+		if _heavy_motion != null and not is_dead:
+			_heavy_motion.begin_spit(aim)
 		_play_spit_sound(StringName(spit.get(&"fire_sound")))
 	elif finished:
 		spit_cancels += 1
@@ -710,7 +725,10 @@ func _show_spit_warning(progress: float) -> bool:
 	var lift := float(spit.get(&"shot_height")) if spit != null else 0.9
 	var swell := 0.45 + 0.75 * progress
 	var aim := _aim_now()
-	spit_charge.global_position = global_position + Vector3.UP * lift + aim * (radius * 0.95)
+	if _heavy_motion != null:
+		_heavy_motion.place_charge(spit_charge, aim, swell)
+	else:
+		spit_charge.global_position = global_position + Vector3.UP * lift + aim * (radius * 0.95)
 	spit_charge.scale = Vector3.ONE * swell
 	spit_charge.modulate = Color(1.0, 1.0, 1.0, 0.65 + 0.35 * progress)
 	# The hint runs from the body towards the fixed target (at most up to it).

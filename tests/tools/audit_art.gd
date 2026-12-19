@@ -53,7 +53,8 @@ func check_sheet(path: String) -> void:
 
 func check_world_scale() -> void:
 	for name: String in ["gunslinger_rig", "scattergunner_rig", "desert_reaper_rig",
-			"gunslinger_motion", "scattergunner_motion", "desert_reaper_motion", "zombie_variant"]:
+			"gunslinger_motion", "scattergunner_motion", "desert_reaper_motion", "zombie_variant",
+			"tank_motion", "bloated_motion"]:
 		var expected := 0.025 if name.ends_with("_rig") else 0.05
 		var scene := load("res://scenes/actors/visuals/"+name+".tscn") as PackedScene
 		var state := scene.get_state()

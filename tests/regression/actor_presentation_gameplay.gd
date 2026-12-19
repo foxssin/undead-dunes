@@ -422,6 +422,14 @@ func _test_defaults() -> void:
 		index += 1
 		var enemy := spawn(arena, id, Vector3(cos(angle), 0.0, sin(angle)) * 5.0)
 		await physics(1)
+		if id in ["tank", "bloated"]:
+			check(enemy.get("appearance") == enemy_def(id).appearance and not (enemy.get("mesh") as Node3D).visible,
+				"%s hides its original mesh when the custom body is bound" % id)
+			var model := enemy.get("_heavy_motion") as Node3D
+			check(model != null and binding_of(enemy).get("model") == model
+				and model.scene_file_path == "res://scenes/actors/visuals/%s_motion.tscn" % id
+				and model.get_node("Body").is_visible_in_tree(), "%s shows the bound motion sheet" % id)
+			continue
 		check(enemy != null and binding_of(enemy) == null and enemy.get("appearance") == enemy_def(id).appearance,
 			"%s: the shipped appearance keeps the built-in body (no binding)" % id)
 		var root_node := enemy.get("visual_root") as Node3D

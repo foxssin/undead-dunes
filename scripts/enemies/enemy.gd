@@ -902,6 +902,8 @@ var weapon_death_hides_body := false
 # rewards never read it. The variant model gets configure_variant(index) once
 # at binding and the motion, facing and attack pose every live physics step.
 const ZombieVariant := preload("res://scripts/presentation/actors/zombie_variant.gd")
+const HeavyEnemyMotion := preload("res://scripts/presentation/actors/heavy_enemy_motion.gd")
+var _heavy_motion: HeavyEnemyMotion
 var zombie_rig_trial := false
 var zombie_variant_index: int = ZombieVariant.NONE
 var _zombie_motion_model: Node3D = null
@@ -1085,6 +1087,7 @@ func _bind_appearance() -> void:
 	appearance_problems = PackedStringArray()
 	zombie_variant_index = ZombieVariant.NONE
 	_zombie_motion_model = null
+	_heavy_motion = null
 	_variant_pose = Callable()
 	_timed_variant_pose = false
 	_attack_facing = Vector3.ZERO
@@ -1098,6 +1101,7 @@ func _bind_appearance() -> void:
 		var binding := ActorVisualBindingScript.new()
 		if binding.bind(self, appearance):
 			visual_binding = binding
+			_heavy_motion = binding.model as HeavyEnemyMotion
 			custom = true
 			mesh.visible = false
 			visual_root = binding.root
@@ -1430,7 +1434,9 @@ func _physics_process(delta: float) -> void:
 		# facing of a custom visual; reads velocity, writes the visual only.
 		var facing := _attack_facing if _melee_posed else Vector3.ZERO
 		visual_binding.update_locomotion(velocity, delta, not _custom_visual_faces_itself() and not _melee_posed, facing)
-		if _zombie_motion_model != null and is_instance_valid(_zombie_motion_model):
+		if _heavy_motion != null:
+			_update_heavy_motion(delta, facing)
+		elif _zombie_motion_model != null and is_instance_valid(_zombie_motion_model):
 			# ZOMBIE VARIANTS: presentation feed only (nothing read back).
 			var state := visual_binding.requested_state()
 			var attacking := state == &"attack" or zombie_variant_attacking()
@@ -1441,6 +1447,20 @@ func _physics_process(delta: float) -> void:
 					_variant_pose.call(velocity, attacking, facing)
 			else:
 				_zombie_motion_model.call(&"set_motion", velocity, attacking)
+
+
+func _update_heavy_motion(_delta: float, facing: Vector3) -> void:
+	# The Tank follows the actual attack clock, including modified durations.
+	# The Bloated supplies its own warning and release through this hook.
+	if melee_phase == null or not melee_phase.is_committed():
+		_heavy_motion.set_motion(velocity, facing)
+	elif melee_phase.is_winding_up():
+		_heavy_motion.set_combat_motion(velocity, facing, &"windup", melee_phase.windup_progress())
+	elif melee_phase.is_striking():
+		var progress := melee_phase.active_elapsed / maxf(melee_phase.active_seconds, 0.0001)
+		_heavy_motion.set_combat_motion(velocity, facing, &"attack", progress)
+	else:
+		_heavy_motion.set_combat_motion(velocity, facing, &"recover", melee_phase.recovery_progress())
 
 
 # ------------------------------------------------------ crowd motion rest --
@@ -3974,7 +3994,13 @@ func _play_custom_hit_feedback(lethal: bool, flash_color: Color) -> void:
 	if lethal:
 		visual_binding.play_death()
 		var target: Node3D = visual_root if visual_root != null else visual_binding.root
-		if visual_binding.procedural_pose and target != null:
+		if _heavy_motion != null:
+			# The collapse is already drawn. Keep its silhouette and reveal the
+			# underlying colours as the first frame ends, on the same death timer.
+			_heavy_motion.set_death_progress(0.0)
+			hit_tween.tween_method(_heavy_motion.set_death_progress, 0.0, 1.0, LETHAL_FEEDBACK_SECONDS)
+			hit_tween.parallel().tween_method(_set_flash_energy, 4.0, 0.0, LETHAL_FEEDBACK_SECONDS * 0.25)
+		elif visual_binding.procedural_pose and target != null:
 			hit_tween.tween_property(target, "scale", Vector3(1.35, 0.5, 1.35), LETHAL_FEEDBACK_SECONDS)
 		else:
 			hit_tween.tween_interval(LETHAL_FEEDBACK_SECONDS)

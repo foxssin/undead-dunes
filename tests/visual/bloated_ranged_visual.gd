@@ -135,7 +135,7 @@ func capture(arena: Node, file_name: String, expected: Vector2i, bodies: Array, 
 			var snapshot: Dictionary = node.call("ai_snapshot")
 			states.append({"intent": String(snapshot.get("intent_name", "")),
 				"distance_m": snappedf(flat(node.global_position, hero.global_position), 0.01),
-				"spit_state": int(node.get("spit_state")), "yaw": snappedf(float((node.get("mesh") as Node3D).rotation.y), 0.01)})
+				"spit_state": int(node.get("spit_state")), "yaw": snappedf(float((node.get("visual_root") as Node3D).rotation.y), 0.01)})
 	var entry := {"file": file_name + ".png", "size": "%dx%d" % [expected.x, expected.y], "kind": "actual-layout",
 		"renderer": RenderingServer.get_current_rendering_method(), "bloateds": states,
 		"draw_calls": int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)),
@@ -302,7 +302,7 @@ func faces_player(body: Node3D, hero: Node3D, tolerance: float) -> bool:
 	if toward.length_squared() < 0.0001:
 		return true
 	toward = toward.normalized()
-	var yaw := float((body.get("mesh") as Node3D).rotation.y)
+	var yaw := float((body.get("visual_root") as Node3D).rotation.y)
 	return absf(wrapf(yaw - atan2(-toward.x, -toward.z), -PI, PI)) < tolerance
 
 
