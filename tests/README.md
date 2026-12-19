@@ -1,5 +1,12 @@
 # Tests
 
+## Desert scenery and arena load
+
+- Run `tests/regression/desert_scenery.gd` headless to check the original cactus sequence, all eight field rock footprints, and retirement at event sites. Use `tests/visual/field_rocks.gd` on a real renderer with `-- --out=<existing absolute directory>` for the shadow comparison.
+- Run `tests/visual/arena_stress.gd` with `--disable-vsync --resolution 1280x720 -- --out=<absolute directory> 120 dense`. Pass the output directory first, then the population (60 to 240), followed by `dense`, `spread` or `mixed`. Omitting both optional arguments retains the 240-body dense test. The mixed test uses Runners and Scarabs in the surface arena. Use `tests/regression/scarab_challenge.gd` separately to test the Cistern director and pressure tiers.
+- Compare runs of the same renderer and build type in isolation. Keep the physics clock real and the renderer uncapped. The sample covers at least 300 simulated ticks, with 50 scripted lethal hits and replacements. On slow machines a render may contain several ticks. Report the frame count and elapsed wall time alongside FPS and percentiles. A successful exit checks the workload, without imposing a performance threshold.
+- The shipped export excludes tests. For release profiling use a disposable copy with a dedicated benchmark entry scene and isolated profile folders. The startup scene, autoloads, arena and game resources must remain available. Confirm `release=true` in the output and keep benchmark entry points out of distribution builds.
+
 ## Debug Arena
 
 | Suite | Command | Declared section minima |
