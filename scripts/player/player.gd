@@ -555,7 +555,10 @@ const WeaponLookViewScript := preload("res://scripts/presentation/actors/weapon_
 const ShotgunArt := preload("res://scripts/presentation/actors/shotgun_art.gd")
 const SidearmArt := preload("res://scripts/presentation/actors/sidearm_art.gd")
 const GunslingerMotion := preload("res://scripts/presentation/actors/gunslinger_motion.gd")
+const ReaperMotion := preload("res://scripts/presentation/actors/desert_reaper_motion.gd")
+const ScytheArt := preload("res://scripts/presentation/actors/scythe_art.gd")
 var _gun_motion: GunslingerMotion
+var _reaper_motion: ReaperMotion
 var _last_pointer := Vector2.ZERO
 const ScytheTrailScript := preload("res://scripts/presentation/scythe_trail.gd")
 var blade_trail: ScytheTrailScript
@@ -703,9 +706,15 @@ func _attach_weapon_look() -> void:
 			% [character.id, "; ".join(problems)])
 		return
 	var accent := GameProgress.cosmetic_tint(character.id, "weapon")
-	if accent != Color.WHITE:
+	var scythe_sheet := _reaper_motion != null and weapon_look_override == null
+	if scythe_sheet or accent != Color.WHITE:
 		weapon_look = weapon_look.duplicate()
 		weapon_look.ultimate_accent = accent
+	if scythe_sheet:
+		var scythe := GameProgress.COSMETICS.equipped(GameProgress.get_profile(), character.id, "weapon")
+		ScytheArt.apply(weapon_look, scythe.id if scythe != null else &"")
+		# Each frame already contains its skin palette. Keep the accent for FX.
+		accent = Color.WHITE
 	if visual_binding != null and visual_binding.model != null:
 		if visual_binding.model.has_method(&"set_outfit_tint"):
 			visual_binding.model.call(&"set_outfit_tint", GameProgress.cosmetic_tint(character.id, "outfit"))
@@ -793,6 +802,8 @@ func visual_muzzle(direction: Vector3, fallback: Vector3) -> Vector3:
 func _rest_weapon_look() -> void:
 	if _gun_motion != null:
 		_gun_motion.holster()
+	if _reaper_motion != null:
+		_reaper_motion.holster()
 	if blade_trail != null:
 		blade_trail.clear()
 		if weapon_tween != null and weapon_tween.is_valid():
@@ -819,9 +830,14 @@ func _bind_custom_visual(supplied_sprite: AnimatedSprite3D, shadow: Sprite3D) ->
 		return
 	visual_binding = binding
 	_gun_motion = binding.model as GunslingerMotion
-	if _gun_motion != null:
+	_reaper_motion = binding.model as ReaperMotion
+	if _gun_motion != null or _reaper_motion != null:
 		var outfit := GameProgress.COSMETICS.equipped(GameProgress.get_profile(), character.id, "outfit")
-		_gun_motion.set_outfit(outfit.id if outfit != null else &"")
+		var outfit_id: StringName = outfit.id if outfit != null else &""
+		if _reaper_motion != null:
+			_reaper_motion.set_outfit(outfit_id)
+		else:
+			_gun_motion.set_outfit(outfit_id)
 		_last_pointer = get_viewport().get_mouse_position()
 	if body_mesh != null:
 		body_mesh.visible = false
@@ -869,16 +885,19 @@ func _update_custom_visual(delta: float, move_dir: Vector3, aim_dir: Vector3) ->
 		if appearance.face_movement and not visual_binding.is_sprite_visual():
 			visual_binding.root.rotation.y = atan2(-facing_vec.x, -facing_vec.z)
 	visual_binding.update_locomotion(velocity, delta, false, facing_vec)
-	if _gun_motion != null:
-		# Anticipate a shot on explicit aim input. A stationary mouse ray or
+	if _gun_motion != null or _reaper_motion != null:
+		# Anticipate a strike on explicit aim input. A stationary mouse ray or
 		# a remembered stick direction alone should never keep the gun drawn.
 		var pointer := get_viewport().get_mouse_position()
 		var aiming := GameInput.get_aim_vector().length_squared() > 0.0001 if GameInput.is_stick_aim() else pointer != _last_pointer
 		_last_pointer = pointer
 		aiming = combat_enabled and not _pointer_blocked() and not debug_typing and aiming
 		var pace := Vector3(velocity.x, 0.0, velocity.z) / maxf(movement_speed, 0.01)
-		_gun_motion.advance_motion(delta, pace, aim_dir, aiming or firing,
-			visual_binding.requested_state() if combat_enabled else &"idle")
+		var action := visual_binding.requested_state() if combat_enabled else &"idle"
+		if _reaper_motion != null:
+			_reaper_motion.advance_motion(delta, pace, aim_dir, aiming or firing or weapon_mesh.scale.x > 1.01, action)
+		else:
+			_gun_motion.advance_motion(delta, pace, aim_dir, aiming or firing, action)
 	if rigged:
 		var state := visual_binding.requested_state()
 		var travel := Vector3.ZERO if state in [&"idle", &"death"] else move_dir
@@ -1525,6 +1544,8 @@ func _animate_swing(payload: AttackPayload) -> void:
 	var end := -TAU if payload.is_whirlwind else -half_arc
 	var cut := duration + (0.08 if payload.is_whirlwind else 0.0)
 	_cut_left = cut if art != null and not _cut_facing.is_zero_approx() else 0.0
+	if _reaper_motion != null:
+		_reaper_motion.snap_cut(_cut_facing, cut, reverse)
 	if art != null:
 		art.take_guard(chain and not reverse, reverse)
 	# Roll the edge around the haft between successive cuts. This also rotates

@@ -100,6 +100,9 @@ func _ready() -> void:
 # Shoulder carry is a visual blend. The real attack axis is the swing basis.
 # The binding owns animation priority and state. No input polling here.
 const Binding := preload("res://scripts/presentation/actors/actor_visual_binding.gd")
+const ReaperMotion := preload("res://scripts/presentation/actors/desert_reaper_motion.gd")
+var _reaper: ReaperMotion
+var _haft: Sprite3D
 var binding: Binding
 var hand_solver := Callable()
 var held: Sprite2D
@@ -154,8 +157,35 @@ func _sync_sidearm(axes: Basis) -> void:
 	sidearm_sprite.global_transform = Transform3D(axes, hand + axes.z * depth)
 
 
+# During the roll into a backhand, the blade plane can face exactly
+# edge-on. Reuse the shaft strip perpendicular to that plane so the thin
+# handle keeps its thickness without moving the wrist, edge or trail.
+func _bind_haft() -> void:
+	var cell := sprite_frames.get_frame_texture(look.idle_animation, 0) as AtlasTexture
+	if cell == null or cell.atlas != preload("res://assets/sprites/weapons/scythes.png"):
+		return
+	_haft = Sprite3D.new()
+	_haft.name = "HaftProfile"
+	_haft.texture = cell.atlas
+	_haft.region_enabled = true
+	_haft.region_rect = Rect2(cell.region.position + Vector2(0, 8), Vector2(48, 3))
+	_haft.offset = Vector2(24 - look.grip.x, 0)
+	_haft.pixel_size = pixel_size
+	_haft.rotation.x = PI * 0.5
+	_haft.texture_filter = texture_filter
+	_haft.alpha_cut = alpha_cut
+	_haft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_haft.visible = false
+	add_child(_haft)
+
+
 func bind_rig(value: Binding) -> void:
 	binding = value
+	_reaper = value.model as ReaperMotion
+	if _reaper != null:
+		carry = _reaper.carry_weight if look.shoulder_carry else 0.0
+		_bind_haft()
+		return
 	if allow_sidearm and is_instance_valid(value.model) and value.model.has_method(&"cell_point"):
 		_bind_sidearm()
 		return
@@ -229,6 +259,9 @@ func take_guard(next: bool, reverse: bool) -> void:
 	next_backhand = next
 	backhand = reverse
 	_guard_age = 0.0
+	if _reaper != null:
+		# Even an immediate trigger starts on the resolved attack axis.
+		carry = 0.0
 
 func reset_guard() -> void:
 	take_guard(false, false)
@@ -245,13 +278,19 @@ func _advance_carry(delta: float) -> void:
 	if _guard_age >= look.chain_seconds:
 		next_backhand = false
 		backhand = false
+	if _reaper != null:
+		carry = 0.0 if titan else _reaper.carry_weight
+		if carry >= 1.0 and _guard_age >= look.chain_seconds:
+			swing_node.rotation = Vector3.ZERO
+		return
 	var resting := _guard_age >= look.chain_seconds and not titan and binding.current_action() == &""
 	carry = move_toward(carry, 1.0 if resting else 0.0, delta / maxf(0.01, look.stow_seconds if resting else look.draw_seconds))
 	if resting and carry >= 1.0:
 		swing_node.rotation = Vector3.ZERO
 
 func _shoulder_pose(axes: Basis, left: bool) -> Transform3D:
-	var angle := deg_to_rad(look.carry_degrees + 1.4 * sin(_breath))
+	# Sheet breathing is already baked into the wrist coordinates.
+	var angle := deg_to_rad(_reaper.shoulder_degrees if _reaper != null else look.carry_degrees + 1.4 * sin(_breath))
 	if left:
 		angle = PI - angle
 	var shaft := axes.x * cos(angle) + axes.y * sin(angle)
@@ -349,7 +388,12 @@ func sync_pose() -> void:
 		pose.origin = hand
 	# When facing away the stock passes behind the shoulder and backpack.
 	var depth := look.camera_nudge
-	if binding != null and look.rear_depth != 0.0:
+	if _reaper != null and look.shoulder_carry:
+		# The shaft crosses the billboard during a sweep. Depth follows the
+		# blade, including the rear half of a Whirlwind, independently of aim.
+		var blade_depth := -hold_basis.z.normalized().dot(axes.z)
+		depth = lerpf(-0.31, 0.31, smoothstep(-0.2, 0.2, blade_depth))
+	elif binding != null and look.rear_depth != 0.0:
 		depth = lerpf(depth, look.rear_depth, smoothstep(0.32, 0.72, aim.normalized().dot(axes.y)))
 	# The physical Titan crescent is mounted on the head in the swing plane.
 	# Keep the enlarged steel edge one texel behind the spectral inlay.
@@ -358,7 +402,7 @@ func sync_pose() -> void:
 	pose.origin += axes.z * depth
 	if carry > 0.0 and binding != null and is_instance_valid(binding.root) and swing_node.scale.x < 1.01:
 		# Follow the same octant boundary as the rig, also after aiming west.
-		var left := aim.dot(axes.x) < -sin(PI / 8.0)
+		var left := ReaperMotion.shoulder_left(_reaper.facing) if _reaper != null else aim.dot(axes.x) < -sin(PI / 8.0)
 		pose = pose.interpolate_with(_shoulder_pose(axes, left), smoothstep(0.0, 1.0, carry))
 		# Carry rotates about the wrist. Translating toward a second pivot detaches the shaft.
 		if grip is Vector3:
@@ -366,6 +410,8 @@ func sync_pose() -> void:
 	if is_instance_valid(held) and is_instance_valid(grip_marker):
 		_draw_held(-hold_basis.z.normalized(), axes)
 	global_transform = pose
+	if _haft != null:
+		_haft.visible = absf(pose.basis.z.normalized().dot(axes.z)) < 0.36
 	if sidearm_sprite != null and is_instance_valid(binding.model):
 		_sync_sidearm(axes)
 

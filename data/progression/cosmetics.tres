@@ -9,6 +9,9 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/scattergunner/portrait_scatter_convoy.tres" id="scatter_convoy"]
 [ext_resource type="Texture2D" path="res://assets/sprites/scattergunner/portrait_scatter_cistern.tres" id="scatter_cistern"]
 [ext_resource type="Texture2D" path="res://assets/sprites/scattergunner/portrait_scatter_bastion.tres" id="scatter_bastion"]
+[ext_resource type="Texture2D" path="res://assets/sprites/reaper/portrait_reaper_linen.tres" id="reaper_linen"]
+[ext_resource type="Texture2D" path="res://assets/sprites/reaper/portrait_reaper_twilight.tres" id="reaper_twilight"]
+[ext_resource type="Texture2D" path="res://assets/sprites/reaper/portrait_reaper_regent.tres" id="reaper_regent"]
 
 [sub_resource type="Resource" id="gun_brass"]
 script = ExtResource("2")
@@ -64,17 +67,20 @@ tint = Color(1.0, 0.549, 0.4431, 1)
 script = ExtResource("2")
 id = &"reaper_flint"
 character = &"desert_reaper"
+placeholder = false
 slot = "weapon"
 rarity = "common"
 source = "shop"
 condition = &""
 price = 750
-tint = Color(0.9098, 0.7255, 0.6902, 1)
+tint = Color(1.0, 0.56, 0.29, 1)
 
 [sub_resource type="Resource" id="reaper_linen"]
 script = ExtResource("2")
 id = &"reaper_linen"
+portrait = ExtResource("reaper_linen")
 character = &"desert_reaper"
+placeholder = false
 slot = "outfit"
 rarity = "common"
 source = "shop"
@@ -136,6 +142,7 @@ tint = Color(0.3647, 1.0, 0.9216, 1)
 script = ExtResource("2")
 id = &"reaper_mirror"
 character = &"desert_reaper"
+placeholder = false
 slot = "weapon"
 rarity = "rare"
 source = "achievement"
@@ -146,7 +153,9 @@ tint = Color(0.498, 1.0, 0.9451, 1)
 [sub_resource type="Resource" id="reaper_twilight"]
 script = ExtResource("2")
 id = &"reaper_twilight"
+portrait = ExtResource("reaper_twilight")
 character = &"desert_reaper"
+placeholder = false
 slot = "outfit"
 rarity = "rare"
 source = "achievement"
@@ -182,12 +191,13 @@ tint = Color(0.7255, 0.5647, 1.0, 1)
 script = ExtResource("2")
 id = &"reaper_eclipse"
 character = &"desert_reaper"
+placeholder = false
 slot = "weapon"
 rarity = "epic"
 source = "challenge"
 condition = &"survival_win_as"
 price = 0
-tint = Color(0.7765, 0.4863, 0.8549, 1)
+tint = Color(1.0, 0.72, 0.22, 1)
 
 [sub_resource type="Resource" id="gun_sunset"]
 script = ExtResource("2")
@@ -218,7 +228,9 @@ tint = Color(0.6078, 0.6039, 0.8078, 1)
 [sub_resource type="Resource" id="reaper_regent"]
 script = ExtResource("2")
 id = &"reaper_regent"
+portrait = ExtResource("reaper_regent")
 character = &"desert_reaper"
+placeholder = false
 slot = "outfit"
 rarity = "legendary"
 source = "challenge"

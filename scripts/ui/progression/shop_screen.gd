@@ -5,22 +5,17 @@ signal closed
 const Book := preload("res://data/progression/cosmetics.tres")
 const Item := preload("res://scripts/progression/cosmetics/skin.gd")
 const Characters := preload("res://scripts/characters/character_catalog.gd")
+const ReaperMotion := preload("res://scripts/presentation/actors/desert_reaper_motion.gd")
+const Scythes := preload("res://scripts/presentation/actors/scythe_art.gd")
 const ShotgunArt := preload("res://scripts/presentation/actors/shotgun_art.gd")
 const SidearmArt := preload("res://scripts/presentation/actors/sidearm_art.gd")
 const Motion := preload("res://scripts/presentation/actors/gunslinger_motion.gd")
 const SHEETS := {
+	&"desert_reaper": preload("res://assets/sprites/reaper/motion.png"),
 	&"gunslinger": preload("res://assets/sprites/gunslinger/motion.png"),
 	&"scattergunner": preload("res://assets/sprites/scattergunner/motion.png"),
 }
 const PREVIEW_FACING := 1
-const RIGS := {
-	&"desert_reaper": preload("res://scenes/actors/visuals/desert_reaper_rig.tscn"),
-}
-const LOOKS := {
-	&"gunslinger": preload("res://data/appearances/weapon_looks/pistol_look.tres"),
-	&"desert_reaper": preload("res://data/appearances/weapon_looks/scythe_look.tres"),
-	&"scattergunner": preload("res://data/appearances/weapon_looks/shotgun_look.tres"),
-}
 const RARITY := {"common": Color("#e6bc89"), "rare": Color("#80c8ff"),
 	"epic": Color("#d3a6ff"), "legendary": Color("#ffcf57")}
 
@@ -37,7 +32,7 @@ var items: Array[Item] = []
 var selected := 0
 var quote: Dictionary
 var rig: Node3D
-var gun_body: Sprite2D
+var preview_body: Sprite2D
 var held: Sprite2D
 
 
@@ -131,18 +126,23 @@ func _select(i: int) -> void:
 		else:
 			weapon = item
 	%Portrait.texture = Book.portrait_for(Characters.get_definition(heroes.get_selected_id()), outfit)
-	if gun_body != null:
+	var weapon_id: StringName = weapon.id if weapon != null else &""
+	var outfit_id: StringName = outfit.id if outfit != null else &""
+	if character == &"desert_reaper":
+		# Use the actual front carry pose and grip, including preview-only outfits.
+		preview_body.frame_coords = Vector2i(0, ReaperMotion.outfit_row(outfit_id) * 8)
+		Scythes.preview(weapon_id, held)
+		held.position = ReaperMotion.grip(0, 0) - Vector2(32, 28)
+		held.rotation = deg_to_rad(-32.0)
+		held.z_index = -1
+	else:
 		var shotgun := character == &"scattergunner"
-		var row := Motion.outfit_row(outfit.id, shotgun) if outfit != null else 0
-		gun_body.frame_coords = Vector2i(Motion.AIM, row * 8 + PREVIEW_FACING)
-		var weapon_id: StringName = weapon.id if weapon != null else &""
+		var row := Motion.outfit_row(outfit_id, shotgun)
+		preview_body.frame_coords = Vector2i(Motion.AIM, row * 8 + PREVIEW_FACING)
 		if shotgun:
 			ShotgunArt.preview(weapon_id, PREVIEW_FACING, Motion.AIM, held)
 		else:
 			SidearmArt.preview(weapon_id, PREVIEW_FACING, Motion.AIM, held)
-	else:
-		rig.call(&"set_outfit_tint", outfit.tint if outfit != null else Color.WHITE)
-		held.modulate = weapon.tint if weapon != null else Color.WHITE
 	for n in choices.size():
 		choices[n].modulate = Color.WHITE if i == n else Color("#aea4ac")
 	apply.disabled = true
@@ -238,7 +238,7 @@ func _cancel() -> void:
 func _clear_preview() -> void:
 	%Portrait.texture = null
 	%Preview.texture = null
-	gun_body = null
+	preview_body = null
 	held = null
 	if rig != null:
 		rig.queue_free()
@@ -247,38 +247,6 @@ func _clear_preview() -> void:
 
 func _create_preview() -> void:
 	_clear_preview()
-	if SHEETS.has(character):
-		_create_sheet_preview()
-		return
-	rig = RIGS[character].instantiate()
-	rig.visible = false
-	add_child(rig)
-	rig.set_process(false)
-	var viewport := rig.get_node("Rig") as SubViewport
-	viewport.size = Vector2i(168, 128)
-	viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
-	var melee := character == &"desert_reaper"
-	var direction := Vector3.BACK if melee else Vector3.RIGHT
-	rig.call("set_rig_motion", Vector3.ZERO, direction)
-	rig.call("hold_weapon", direction, Basis.IDENTITY, 1.0 if melee else 0.0, false, &"idle", 0.0, 0.0)
-	var bones := rig.get_node("Rig/Bones") as Skeleton2D
-	bones.position = Vector2(59 if melee else 72, 71)
-	held = viewport.get_node_or_null("Held") as Sprite2D
-	if held == null:
-		held = Sprite2D.new()
-		viewport.add_child(held)
-		held.z_index = -7
-		held.rotation = -0.58
-	var look: WeaponLook = LOOKS[character]
-	held.centered = false
-	held.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	held.texture = look.sprite_frames.get_frame_texture(&"idle", 0)
-	held.offset = -look.grip
-	held.position = (bones.get_node("Spine/NearArm/Forearm/Grip") as Marker2D).global_position.round()
-	%Preview.texture = viewport.get_texture()
-
-
-func _create_sheet_preview() -> void:
 	# Keep the preview at an integer multiple of the gameplay texel size.
 	# The held model is a separate child, so changing weapons keeps the suit.
 	rig = Node3D.new()
@@ -289,14 +257,14 @@ func _create_sheet_preview() -> void:
 	viewport.disable_3d = true
 	viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 	rig.add_child(viewport)
-	gun_body = Sprite2D.new()
-	gun_body.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	gun_body.texture = SHEETS[character]
-	gun_body.hframes = 24
-	gun_body.vframes = 32
-	gun_body.position = Vector2(70, 60)
-	gun_body.scale = Vector2(2, 2)
-	viewport.add_child(gun_body)
+	preview_body = Sprite2D.new()
+	preview_body.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	preview_body.texture = SHEETS[character]
+	preview_body.hframes = 24
+	preview_body.vframes = 32
+	preview_body.position = Vector2(70, 60)
+	preview_body.scale = Vector2(2, 2)
+	viewport.add_child(preview_body)
 	held = Sprite2D.new()
-	gun_body.add_child(held)
+	preview_body.add_child(held)
 	%Preview.texture = viewport.get_texture()

@@ -204,9 +204,18 @@ func setup(player: Node3D) -> void:
 		spawned[effect] = 0
 		overflowed[effect] = 0
 	swings_by_variant = {Art.SWING_NORMAL: 0, Art.SWING_HARVEST: 0}
+	# Each slot owns its material. Tint only the metal bands at setup,
+	# preserving the dark silhouette and the red Harvest Swing cue.
+	var accent := Color.WHITE
+	if player != null and player.has_method(&"ultimate_accent"):
+		accent = player.call(&"ultimate_accent", &"titan_scythe")
 	for index in range(SECTOR_SLOTS):
 		var slot := Sector.new()
 		slot.material = Art.new_sector_material()
+		if accent != Color.WHITE:
+			slot.material.set_shader_parameter(&"c_body", accent.darkened(0.34))
+			slot.material.set_shader_parameter(&"c_light", accent)
+			slot.material.set_shader_parameter(&"c_rim", accent.lightened(0.62))
 		slot.node = MeshInstance3D.new()
 		slot.node.name = "ReaperSector%d" % index
 		slot.node.mesh = Art.sector_plane()

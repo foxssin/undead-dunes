@@ -174,6 +174,11 @@ func strike(seconds: float, titan: bool, accent_color: Color, whirlwind: bool) -
 		_paint(_grad_core, IVORY, IVORY.lerp(accent, 0.5), Color(accent, 0.75), Color(violet, 0.35))
 		_paint(_grad_rim, Color(accent, 0.85), Color(violet, 0.6), Color(violet.darkened(0.35), 0.3), Color(violet, 0.0))
 		_accent_mat.albedo_color = accent
+	else:
+		# Preserve the white cutting edge and tint only its fading trail.
+		var tint := Color(0.82, 0.67, 1.0) if accent == Color.WHITE else accent
+		_paint(_grad_normal, NORMAL_BANDS[0], Color(IVORY.lerp(tint, 0.65), NORMAL_BANDS[1].a),
+			Color(tint, NORMAL_BANDS[2].a), Color(tint, NORMAL_BANDS[3].a))
 	for index in TRACKS:
 		# Retrigger: old points are dropped before anything new is emitted.
 		var trail := tracks[index]
