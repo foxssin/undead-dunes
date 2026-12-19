@@ -1,0 +1,164 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/presentation/ultimate_sheet.gd" id="1_sheet"]
+[ext_resource type="Texture2D" path="res://assets/sprites/effects/enemy_specialist.png" id="2_tex"]
+
+[sub_resource type="AtlasTexture" id="enemy_specialist_0"]
+resource_name = "enemy_specialist_0"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 0, 11, 7)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="enemy_specialist_1"]
+resource_name = "enemy_specialist_1"
+atlas = ExtResource("2_tex")
+region = Rect2(12, 0, 11, 7)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="enemy_specialist_10"]
+resource_name = "enemy_specialist_10"
+atlas = ExtResource("2_tex")
+region = Rect2(80, 0, 21, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="enemy_specialist_11"]
+resource_name = "enemy_specialist_11"
+atlas = ExtResource("2_tex")
+region = Rect2(102, 0, 21, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="enemy_specialist_16"]
+resource_name = "enemy_specialist_16"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 12, 15, 8)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="enemy_specialist_17"]
+resource_name = "enemy_specialist_17"
+atlas = ExtResource("2_tex")
+region = Rect2(16, 12, 15, 8)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="enemy_specialist_2"]
+resource_name = "enemy_specialist_2"
+atlas = ExtResource("2_tex")
+region = Rect2(24, 0, 11, 7)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="enemy_specialist_24"]
+resource_name = "enemy_specialist_24"
+atlas = ExtResource("2_tex")
+region = Rect2(32, 12, 7, 5)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="enemy_specialist_25"]
+resource_name = "enemy_specialist_25"
+atlas = ExtResource("2_tex")
+region = Rect2(40, 12, 7, 5)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="enemy_specialist_26"]
+resource_name = "enemy_specialist_26"
+atlas = ExtResource("2_tex")
+region = Rect2(48, 12, 7, 5)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="enemy_specialist_32"]
+resource_name = "enemy_specialist_32"
+atlas = ExtResource("2_tex")
+region = Rect2(56, 12, 17, 13)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="enemy_specialist_33"]
+resource_name = "enemy_specialist_33"
+atlas = ExtResource("2_tex")
+region = Rect2(74, 12, 17, 13)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="enemy_specialist_34"]
+resource_name = "enemy_specialist_34"
+atlas = ExtResource("2_tex")
+region = Rect2(92, 12, 17, 13)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="enemy_specialist_35"]
+resource_name = "enemy_specialist_35"
+atlas = ExtResource("2_tex")
+region = Rect2(110, 12, 17, 13)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="enemy_specialist_40"]
+resource_name = "enemy_specialist_40"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 26, 13, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="enemy_specialist_41"]
+resource_name = "enemy_specialist_41"
+atlas = ExtResource("2_tex")
+region = Rect2(14, 26, 13, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="enemy_specialist_42"]
+resource_name = "enemy_specialist_42"
+atlas = ExtResource("2_tex")
+region = Rect2(28, 26, 13, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="enemy_specialist_8"]
+resource_name = "enemy_specialist_8"
+atlas = ExtResource("2_tex")
+region = Rect2(36, 0, 21, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="enemy_specialist_9"]
+resource_name = "enemy_specialist_9"
+atlas = ExtResource("2_tex")
+region = Rect2(58, 0, 21, 11)
+filter_clip = true
+
+[resource]
+script = ExtResource("1_sheet")
+sheet = ExtResource("2_tex")
+regions = Dictionary[int, AtlasTexture]({
+0: SubResource("enemy_specialist_0"),
+1: SubResource("enemy_specialist_1"),
+10: SubResource("enemy_specialist_10"),
+11: SubResource("enemy_specialist_11"),
+16: SubResource("enemy_specialist_16"),
+17: SubResource("enemy_specialist_17"),
+2: SubResource("enemy_specialist_2"),
+24: SubResource("enemy_specialist_24"),
+25: SubResource("enemy_specialist_25"),
+26: SubResource("enemy_specialist_26"),
+32: SubResource("enemy_specialist_32"),
+33: SubResource("enemy_specialist_33"),
+34: SubResource("enemy_specialist_34"),
+35: SubResource("enemy_specialist_35"),
+40: SubResource("enemy_specialist_40"),
+41: SubResource("enemy_specialist_41"),
+42: SubResource("enemy_specialist_42"),
+8: SubResource("enemy_specialist_8"),
+9: SubResource("enemy_specialist_9")
+})
+pivots = Dictionary[int, Vector2]({
+0: Vector2(5.5, 7.0),
+1: Vector2(5.5, 7.0),
+10: Vector2(10.5, 11.0),
+11: Vector2(10.5, 11.0),
+16: Vector2(7.5, 8.0),
+17: Vector2(7.5, 8.0),
+2: Vector2(5.5, 7.0),
+24: Vector2(3.5, 5.0),
+25: Vector2(3.5, 5.0),
+26: Vector2(3.5, 5.0),
+32: Vector2(8.5, 13.0),
+33: Vector2(8.5, 13.0),
+34: Vector2(8.5, 13.0),
+35: Vector2(8.5, 13.0),
+40: Vector2(6.5, 12.0),
+41: Vector2(6.5, 12.0),
+42: Vector2(6.5, 12.0),
+8: Vector2(10.5, 11.0),
+9: Vector2(10.5, 11.0)
+})

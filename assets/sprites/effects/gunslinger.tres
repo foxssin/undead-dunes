@@ -1,0 +1,1884 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/presentation/ultimate_sheet.gd" id="1_sheet"]
+[ext_resource type="Texture2D" path="res://assets/sprites/effects/gunslinger.png" id="2_tex"]
+
+[sub_resource type="AtlasTexture" id="gunslinger_0"]
+resource_name = "gunslinger_0"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 0, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1"]
+resource_name = "gunslinger_1"
+atlas = ExtResource("2_tex")
+region = Rect2(16, 0, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_10"]
+resource_name = "gunslinger_10"
+atlas = ExtResource("2_tex")
+region = Rect2(160, 0, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1024"]
+resource_name = "gunslinger_1024"
+atlas = ExtResource("2_tex")
+region = Rect2(482, 56, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1025"]
+resource_name = "gunslinger_1025"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 74, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1026"]
+resource_name = "gunslinger_1026"
+atlas = ExtResource("2_tex")
+region = Rect2(18, 74, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1027"]
+resource_name = "gunslinger_1027"
+atlas = ExtResource("2_tex")
+region = Rect2(36, 74, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1028"]
+resource_name = "gunslinger_1028"
+atlas = ExtResource("2_tex")
+region = Rect2(54, 74, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1029"]
+resource_name = "gunslinger_1029"
+atlas = ExtResource("2_tex")
+region = Rect2(72, 74, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1030"]
+resource_name = "gunslinger_1030"
+atlas = ExtResource("2_tex")
+region = Rect2(90, 74, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1031"]
+resource_name = "gunslinger_1031"
+atlas = ExtResource("2_tex")
+region = Rect2(108, 74, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1032"]
+resource_name = "gunslinger_1032"
+atlas = ExtResource("2_tex")
+region = Rect2(126, 74, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1033"]
+resource_name = "gunslinger_1033"
+atlas = ExtResource("2_tex")
+region = Rect2(144, 74, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1034"]
+resource_name = "gunslinger_1034"
+atlas = ExtResource("2_tex")
+region = Rect2(162, 74, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1035"]
+resource_name = "gunslinger_1035"
+atlas = ExtResource("2_tex")
+region = Rect2(180, 74, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1036"]
+resource_name = "gunslinger_1036"
+atlas = ExtResource("2_tex")
+region = Rect2(198, 74, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1037"]
+resource_name = "gunslinger_1037"
+atlas = ExtResource("2_tex")
+region = Rect2(216, 74, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1038"]
+resource_name = "gunslinger_1038"
+atlas = ExtResource("2_tex")
+region = Rect2(234, 74, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1039"]
+resource_name = "gunslinger_1039"
+atlas = ExtResource("2_tex")
+region = Rect2(252, 74, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1088"]
+resource_name = "gunslinger_1088"
+atlas = ExtResource("2_tex")
+region = Rect2(270, 74, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1089"]
+resource_name = "gunslinger_1089"
+atlas = ExtResource("2_tex")
+region = Rect2(288, 74, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1090"]
+resource_name = "gunslinger_1090"
+atlas = ExtResource("2_tex")
+region = Rect2(306, 74, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1091"]
+resource_name = "gunslinger_1091"
+atlas = ExtResource("2_tex")
+region = Rect2(324, 74, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1092"]
+resource_name = "gunslinger_1092"
+atlas = ExtResource("2_tex")
+region = Rect2(342, 74, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1093"]
+resource_name = "gunslinger_1093"
+atlas = ExtResource("2_tex")
+region = Rect2(360, 74, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1094"]
+resource_name = "gunslinger_1094"
+atlas = ExtResource("2_tex")
+region = Rect2(378, 74, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1095"]
+resource_name = "gunslinger_1095"
+atlas = ExtResource("2_tex")
+region = Rect2(396, 74, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1096"]
+resource_name = "gunslinger_1096"
+atlas = ExtResource("2_tex")
+region = Rect2(414, 74, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1097"]
+resource_name = "gunslinger_1097"
+atlas = ExtResource("2_tex")
+region = Rect2(432, 74, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1098"]
+resource_name = "gunslinger_1098"
+atlas = ExtResource("2_tex")
+region = Rect2(450, 74, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1099"]
+resource_name = "gunslinger_1099"
+atlas = ExtResource("2_tex")
+region = Rect2(468, 74, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_11"]
+resource_name = "gunslinger_11"
+atlas = ExtResource("2_tex")
+region = Rect2(176, 0, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1100"]
+resource_name = "gunslinger_1100"
+atlas = ExtResource("2_tex")
+region = Rect2(486, 74, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1101"]
+resource_name = "gunslinger_1101"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 92, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1102"]
+resource_name = "gunslinger_1102"
+atlas = ExtResource("2_tex")
+region = Rect2(18, 92, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1103"]
+resource_name = "gunslinger_1103"
+atlas = ExtResource("2_tex")
+region = Rect2(36, 92, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1152"]
+resource_name = "gunslinger_1152"
+atlas = ExtResource("2_tex")
+region = Rect2(54, 92, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1153"]
+resource_name = "gunslinger_1153"
+atlas = ExtResource("2_tex")
+region = Rect2(72, 92, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1154"]
+resource_name = "gunslinger_1154"
+atlas = ExtResource("2_tex")
+region = Rect2(90, 92, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1155"]
+resource_name = "gunslinger_1155"
+atlas = ExtResource("2_tex")
+region = Rect2(108, 92, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1156"]
+resource_name = "gunslinger_1156"
+atlas = ExtResource("2_tex")
+region = Rect2(126, 92, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1157"]
+resource_name = "gunslinger_1157"
+atlas = ExtResource("2_tex")
+region = Rect2(144, 92, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1158"]
+resource_name = "gunslinger_1158"
+atlas = ExtResource("2_tex")
+region = Rect2(162, 92, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1159"]
+resource_name = "gunslinger_1159"
+atlas = ExtResource("2_tex")
+region = Rect2(180, 92, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1160"]
+resource_name = "gunslinger_1160"
+atlas = ExtResource("2_tex")
+region = Rect2(198, 92, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1161"]
+resource_name = "gunslinger_1161"
+atlas = ExtResource("2_tex")
+region = Rect2(216, 92, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1162"]
+resource_name = "gunslinger_1162"
+atlas = ExtResource("2_tex")
+region = Rect2(234, 92, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1163"]
+resource_name = "gunslinger_1163"
+atlas = ExtResource("2_tex")
+region = Rect2(252, 92, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1164"]
+resource_name = "gunslinger_1164"
+atlas = ExtResource("2_tex")
+region = Rect2(270, 92, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1165"]
+resource_name = "gunslinger_1165"
+atlas = ExtResource("2_tex")
+region = Rect2(288, 92, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1166"]
+resource_name = "gunslinger_1166"
+atlas = ExtResource("2_tex")
+region = Rect2(306, 92, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1167"]
+resource_name = "gunslinger_1167"
+atlas = ExtResource("2_tex")
+region = Rect2(324, 92, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_12"]
+resource_name = "gunslinger_12"
+atlas = ExtResource("2_tex")
+region = Rect2(192, 0, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1216"]
+resource_name = "gunslinger_1216"
+atlas = ExtResource("2_tex")
+region = Rect2(342, 92, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1217"]
+resource_name = "gunslinger_1217"
+atlas = ExtResource("2_tex")
+region = Rect2(360, 92, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1218"]
+resource_name = "gunslinger_1218"
+atlas = ExtResource("2_tex")
+region = Rect2(378, 92, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1219"]
+resource_name = "gunslinger_1219"
+atlas = ExtResource("2_tex")
+region = Rect2(396, 92, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1220"]
+resource_name = "gunslinger_1220"
+atlas = ExtResource("2_tex")
+region = Rect2(414, 92, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1221"]
+resource_name = "gunslinger_1221"
+atlas = ExtResource("2_tex")
+region = Rect2(432, 92, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1222"]
+resource_name = "gunslinger_1222"
+atlas = ExtResource("2_tex")
+region = Rect2(450, 92, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1223"]
+resource_name = "gunslinger_1223"
+atlas = ExtResource("2_tex")
+region = Rect2(468, 92, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1224"]
+resource_name = "gunslinger_1224"
+atlas = ExtResource("2_tex")
+region = Rect2(486, 92, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1225"]
+resource_name = "gunslinger_1225"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 110, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1226"]
+resource_name = "gunslinger_1226"
+atlas = ExtResource("2_tex")
+region = Rect2(18, 110, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1227"]
+resource_name = "gunslinger_1227"
+atlas = ExtResource("2_tex")
+region = Rect2(36, 110, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1228"]
+resource_name = "gunslinger_1228"
+atlas = ExtResource("2_tex")
+region = Rect2(54, 110, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1229"]
+resource_name = "gunslinger_1229"
+atlas = ExtResource("2_tex")
+region = Rect2(72, 110, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1230"]
+resource_name = "gunslinger_1230"
+atlas = ExtResource("2_tex")
+region = Rect2(90, 110, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1231"]
+resource_name = "gunslinger_1231"
+atlas = ExtResource("2_tex")
+region = Rect2(108, 110, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_128"]
+resource_name = "gunslinger_128"
+atlas = ExtResource("2_tex")
+region = Rect2(256, 16, 19, 19)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_129"]
+resource_name = "gunslinger_129"
+atlas = ExtResource("2_tex")
+region = Rect2(276, 16, 19, 19)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_13"]
+resource_name = "gunslinger_13"
+atlas = ExtResource("2_tex")
+region = Rect2(208, 0, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_130"]
+resource_name = "gunslinger_130"
+atlas = ExtResource("2_tex")
+region = Rect2(296, 16, 19, 19)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_131"]
+resource_name = "gunslinger_131"
+atlas = ExtResource("2_tex")
+region = Rect2(316, 16, 19, 19)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_132"]
+resource_name = "gunslinger_132"
+atlas = ExtResource("2_tex")
+region = Rect2(336, 16, 19, 19)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_133"]
+resource_name = "gunslinger_133"
+atlas = ExtResource("2_tex")
+region = Rect2(356, 16, 19, 19)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_134"]
+resource_name = "gunslinger_134"
+atlas = ExtResource("2_tex")
+region = Rect2(376, 16, 19, 19)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_135"]
+resource_name = "gunslinger_135"
+atlas = ExtResource("2_tex")
+region = Rect2(396, 16, 19, 19)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_136"]
+resource_name = "gunslinger_136"
+atlas = ExtResource("2_tex")
+region = Rect2(416, 16, 19, 19)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_137"]
+resource_name = "gunslinger_137"
+atlas = ExtResource("2_tex")
+region = Rect2(436, 16, 19, 19)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_138"]
+resource_name = "gunslinger_138"
+atlas = ExtResource("2_tex")
+region = Rect2(456, 16, 19, 19)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_139"]
+resource_name = "gunslinger_139"
+atlas = ExtResource("2_tex")
+region = Rect2(476, 16, 19, 19)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_14"]
+resource_name = "gunslinger_14"
+atlas = ExtResource("2_tex")
+region = Rect2(224, 0, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_140"]
+resource_name = "gunslinger_140"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 36, 19, 19)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_141"]
+resource_name = "gunslinger_141"
+atlas = ExtResource("2_tex")
+region = Rect2(20, 36, 19, 19)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_142"]
+resource_name = "gunslinger_142"
+atlas = ExtResource("2_tex")
+region = Rect2(40, 36, 19, 19)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_143"]
+resource_name = "gunslinger_143"
+atlas = ExtResource("2_tex")
+region = Rect2(60, 36, 19, 19)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_144"]
+resource_name = "gunslinger_144"
+atlas = ExtResource("2_tex")
+region = Rect2(80, 36, 19, 19)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_145"]
+resource_name = "gunslinger_145"
+atlas = ExtResource("2_tex")
+region = Rect2(100, 36, 19, 19)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_146"]
+resource_name = "gunslinger_146"
+atlas = ExtResource("2_tex")
+region = Rect2(120, 36, 19, 19)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_147"]
+resource_name = "gunslinger_147"
+atlas = ExtResource("2_tex")
+region = Rect2(140, 36, 19, 19)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_148"]
+resource_name = "gunslinger_148"
+atlas = ExtResource("2_tex")
+region = Rect2(160, 36, 19, 19)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_149"]
+resource_name = "gunslinger_149"
+atlas = ExtResource("2_tex")
+region = Rect2(180, 36, 19, 19)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_15"]
+resource_name = "gunslinger_15"
+atlas = ExtResource("2_tex")
+region = Rect2(240, 0, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_150"]
+resource_name = "gunslinger_150"
+atlas = ExtResource("2_tex")
+region = Rect2(200, 36, 19, 19)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_151"]
+resource_name = "gunslinger_151"
+atlas = ExtResource("2_tex")
+region = Rect2(220, 36, 19, 19)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1536"]
+resource_name = "gunslinger_1536"
+atlas = ExtResource("2_tex")
+region = Rect2(126, 110, 7, 7)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1544"]
+resource_name = "gunslinger_1544"
+atlas = ExtResource("2_tex")
+region = Rect2(134, 110, 7, 7)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1552"]
+resource_name = "gunslinger_1552"
+atlas = ExtResource("2_tex")
+region = Rect2(142, 110, 7, 7)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_16"]
+resource_name = "gunslinger_16"
+atlas = ExtResource("2_tex")
+region = Rect2(256, 0, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1600"]
+resource_name = "gunslinger_1600"
+atlas = ExtResource("2_tex")
+region = Rect2(150, 110, 9, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1608"]
+resource_name = "gunslinger_1608"
+atlas = ExtResource("2_tex")
+region = Rect2(160, 110, 9, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1616"]
+resource_name = "gunslinger_1616"
+atlas = ExtResource("2_tex")
+region = Rect2(170, 110, 9, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1664"]
+resource_name = "gunslinger_1664"
+atlas = ExtResource("2_tex")
+region = Rect2(180, 110, 5, 5)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1672"]
+resource_name = "gunslinger_1672"
+atlas = ExtResource("2_tex")
+region = Rect2(186, 110, 5, 5)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_17"]
+resource_name = "gunslinger_17"
+atlas = ExtResource("2_tex")
+region = Rect2(272, 0, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1728"]
+resource_name = "gunslinger_1728"
+atlas = ExtResource("2_tex")
+region = Rect2(192, 110, 7, 7)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_1736"]
+resource_name = "gunslinger_1736"
+atlas = ExtResource("2_tex")
+region = Rect2(200, 110, 7, 7)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_18"]
+resource_name = "gunslinger_18"
+atlas = ExtResource("2_tex")
+region = Rect2(288, 0, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_19"]
+resource_name = "gunslinger_19"
+atlas = ExtResource("2_tex")
+region = Rect2(304, 0, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_192"]
+resource_name = "gunslinger_192"
+atlas = ExtResource("2_tex")
+region = Rect2(240, 36, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_193"]
+resource_name = "gunslinger_193"
+atlas = ExtResource("2_tex")
+region = Rect2(258, 36, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_194"]
+resource_name = "gunslinger_194"
+atlas = ExtResource("2_tex")
+region = Rect2(276, 36, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_195"]
+resource_name = "gunslinger_195"
+atlas = ExtResource("2_tex")
+region = Rect2(294, 36, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_196"]
+resource_name = "gunslinger_196"
+atlas = ExtResource("2_tex")
+region = Rect2(312, 36, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_197"]
+resource_name = "gunslinger_197"
+atlas = ExtResource("2_tex")
+region = Rect2(330, 36, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_198"]
+resource_name = "gunslinger_198"
+atlas = ExtResource("2_tex")
+region = Rect2(348, 36, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_199"]
+resource_name = "gunslinger_199"
+atlas = ExtResource("2_tex")
+region = Rect2(366, 36, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_2"]
+resource_name = "gunslinger_2"
+atlas = ExtResource("2_tex")
+region = Rect2(32, 0, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_20"]
+resource_name = "gunslinger_20"
+atlas = ExtResource("2_tex")
+region = Rect2(320, 0, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_200"]
+resource_name = "gunslinger_200"
+atlas = ExtResource("2_tex")
+region = Rect2(384, 36, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_201"]
+resource_name = "gunslinger_201"
+atlas = ExtResource("2_tex")
+region = Rect2(402, 36, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_202"]
+resource_name = "gunslinger_202"
+atlas = ExtResource("2_tex")
+region = Rect2(420, 36, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_203"]
+resource_name = "gunslinger_203"
+atlas = ExtResource("2_tex")
+region = Rect2(438, 36, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_204"]
+resource_name = "gunslinger_204"
+atlas = ExtResource("2_tex")
+region = Rect2(456, 36, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_2048"]
+resource_name = "gunslinger_2048"
+atlas = ExtResource("2_tex")
+region = Rect2(208, 110, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_2049"]
+resource_name = "gunslinger_2049"
+atlas = ExtResource("2_tex")
+region = Rect2(220, 110, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_205"]
+resource_name = "gunslinger_205"
+atlas = ExtResource("2_tex")
+region = Rect2(474, 36, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_2050"]
+resource_name = "gunslinger_2050"
+atlas = ExtResource("2_tex")
+region = Rect2(232, 110, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_2051"]
+resource_name = "gunslinger_2051"
+atlas = ExtResource("2_tex")
+region = Rect2(244, 110, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_2052"]
+resource_name = "gunslinger_2052"
+atlas = ExtResource("2_tex")
+region = Rect2(256, 110, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_2053"]
+resource_name = "gunslinger_2053"
+atlas = ExtResource("2_tex")
+region = Rect2(268, 110, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_2054"]
+resource_name = "gunslinger_2054"
+atlas = ExtResource("2_tex")
+region = Rect2(280, 110, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_2055"]
+resource_name = "gunslinger_2055"
+atlas = ExtResource("2_tex")
+region = Rect2(292, 110, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_2056"]
+resource_name = "gunslinger_2056"
+atlas = ExtResource("2_tex")
+region = Rect2(304, 110, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_2057"]
+resource_name = "gunslinger_2057"
+atlas = ExtResource("2_tex")
+region = Rect2(316, 110, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_2058"]
+resource_name = "gunslinger_2058"
+atlas = ExtResource("2_tex")
+region = Rect2(328, 110, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_2059"]
+resource_name = "gunslinger_2059"
+atlas = ExtResource("2_tex")
+region = Rect2(340, 110, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_206"]
+resource_name = "gunslinger_206"
+atlas = ExtResource("2_tex")
+region = Rect2(492, 36, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_2060"]
+resource_name = "gunslinger_2060"
+atlas = ExtResource("2_tex")
+region = Rect2(352, 110, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_2061"]
+resource_name = "gunslinger_2061"
+atlas = ExtResource("2_tex")
+region = Rect2(364, 110, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_2062"]
+resource_name = "gunslinger_2062"
+atlas = ExtResource("2_tex")
+region = Rect2(376, 110, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_2063"]
+resource_name = "gunslinger_2063"
+atlas = ExtResource("2_tex")
+region = Rect2(388, 110, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_2064"]
+resource_name = "gunslinger_2064"
+atlas = ExtResource("2_tex")
+region = Rect2(400, 110, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_2065"]
+resource_name = "gunslinger_2065"
+atlas = ExtResource("2_tex")
+region = Rect2(412, 110, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_2066"]
+resource_name = "gunslinger_2066"
+atlas = ExtResource("2_tex")
+region = Rect2(424, 110, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_2067"]
+resource_name = "gunslinger_2067"
+atlas = ExtResource("2_tex")
+region = Rect2(436, 110, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_2068"]
+resource_name = "gunslinger_2068"
+atlas = ExtResource("2_tex")
+region = Rect2(448, 110, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_2069"]
+resource_name = "gunslinger_2069"
+atlas = ExtResource("2_tex")
+region = Rect2(460, 110, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_207"]
+resource_name = "gunslinger_207"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 56, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_2070"]
+resource_name = "gunslinger_2070"
+atlas = ExtResource("2_tex")
+region = Rect2(472, 110, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_2071"]
+resource_name = "gunslinger_2071"
+atlas = ExtResource("2_tex")
+region = Rect2(484, 110, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_208"]
+resource_name = "gunslinger_208"
+atlas = ExtResource("2_tex")
+region = Rect2(18, 56, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_209"]
+resource_name = "gunslinger_209"
+atlas = ExtResource("2_tex")
+region = Rect2(36, 56, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_21"]
+resource_name = "gunslinger_21"
+atlas = ExtResource("2_tex")
+region = Rect2(336, 0, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_210"]
+resource_name = "gunslinger_210"
+atlas = ExtResource("2_tex")
+region = Rect2(54, 56, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_211"]
+resource_name = "gunslinger_211"
+atlas = ExtResource("2_tex")
+region = Rect2(72, 56, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_212"]
+resource_name = "gunslinger_212"
+atlas = ExtResource("2_tex")
+region = Rect2(90, 56, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_213"]
+resource_name = "gunslinger_213"
+atlas = ExtResource("2_tex")
+region = Rect2(108, 56, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_214"]
+resource_name = "gunslinger_214"
+atlas = ExtResource("2_tex")
+region = Rect2(126, 56, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_215"]
+resource_name = "gunslinger_215"
+atlas = ExtResource("2_tex")
+region = Rect2(144, 56, 17, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_22"]
+resource_name = "gunslinger_22"
+atlas = ExtResource("2_tex")
+region = Rect2(352, 0, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_23"]
+resource_name = "gunslinger_23"
+atlas = ExtResource("2_tex")
+region = Rect2(368, 0, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_2560"]
+resource_name = "gunslinger_2560"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 128, 24, 24)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_2568"]
+resource_name = "gunslinger_2568"
+atlas = ExtResource("2_tex")
+region = Rect2(25, 128, 24, 24)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_2576"]
+resource_name = "gunslinger_2576"
+atlas = ExtResource("2_tex")
+region = Rect2(50, 128, 24, 24)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_2584"]
+resource_name = "gunslinger_2584"
+atlas = ExtResource("2_tex")
+region = Rect2(75, 128, 24, 24)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_2592"]
+resource_name = "gunslinger_2592"
+atlas = ExtResource("2_tex")
+region = Rect2(100, 128, 24, 24)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_2600"]
+resource_name = "gunslinger_2600"
+atlas = ExtResource("2_tex")
+region = Rect2(125, 128, 24, 24)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_2608"]
+resource_name = "gunslinger_2608"
+atlas = ExtResource("2_tex")
+region = Rect2(150, 128, 24, 24)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_2616"]
+resource_name = "gunslinger_2616"
+atlas = ExtResource("2_tex")
+region = Rect2(175, 128, 24, 24)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_3"]
+resource_name = "gunslinger_3"
+atlas = ExtResource("2_tex")
+region = Rect2(48, 0, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_4"]
+resource_name = "gunslinger_4"
+atlas = ExtResource("2_tex")
+region = Rect2(64, 0, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_5"]
+resource_name = "gunslinger_5"
+atlas = ExtResource("2_tex")
+region = Rect2(80, 0, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_512"]
+resource_name = "gunslinger_512"
+atlas = ExtResource("2_tex")
+region = Rect2(162, 56, 9, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_513"]
+resource_name = "gunslinger_513"
+atlas = ExtResource("2_tex")
+region = Rect2(172, 56, 9, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_514"]
+resource_name = "gunslinger_514"
+atlas = ExtResource("2_tex")
+region = Rect2(182, 56, 9, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_515"]
+resource_name = "gunslinger_515"
+atlas = ExtResource("2_tex")
+region = Rect2(192, 56, 9, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_516"]
+resource_name = "gunslinger_516"
+atlas = ExtResource("2_tex")
+region = Rect2(202, 56, 9, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_517"]
+resource_name = "gunslinger_517"
+atlas = ExtResource("2_tex")
+region = Rect2(212, 56, 9, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_518"]
+resource_name = "gunslinger_518"
+atlas = ExtResource("2_tex")
+region = Rect2(222, 56, 9, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_519"]
+resource_name = "gunslinger_519"
+atlas = ExtResource("2_tex")
+region = Rect2(232, 56, 9, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_576"]
+resource_name = "gunslinger_576"
+atlas = ExtResource("2_tex")
+region = Rect2(242, 56, 9, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_577"]
+resource_name = "gunslinger_577"
+atlas = ExtResource("2_tex")
+region = Rect2(252, 56, 9, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_578"]
+resource_name = "gunslinger_578"
+atlas = ExtResource("2_tex")
+region = Rect2(262, 56, 9, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_579"]
+resource_name = "gunslinger_579"
+atlas = ExtResource("2_tex")
+region = Rect2(272, 56, 9, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_580"]
+resource_name = "gunslinger_580"
+atlas = ExtResource("2_tex")
+region = Rect2(282, 56, 9, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_581"]
+resource_name = "gunslinger_581"
+atlas = ExtResource("2_tex")
+region = Rect2(292, 56, 9, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_582"]
+resource_name = "gunslinger_582"
+atlas = ExtResource("2_tex")
+region = Rect2(302, 56, 9, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_583"]
+resource_name = "gunslinger_583"
+atlas = ExtResource("2_tex")
+region = Rect2(312, 56, 9, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_6"]
+resource_name = "gunslinger_6"
+atlas = ExtResource("2_tex")
+region = Rect2(96, 0, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_64"]
+resource_name = "gunslinger_64"
+atlas = ExtResource("2_tex")
+region = Rect2(384, 0, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_640"]
+resource_name = "gunslinger_640"
+atlas = ExtResource("2_tex")
+region = Rect2(322, 56, 9, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_641"]
+resource_name = "gunslinger_641"
+atlas = ExtResource("2_tex")
+region = Rect2(332, 56, 9, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_642"]
+resource_name = "gunslinger_642"
+atlas = ExtResource("2_tex")
+region = Rect2(342, 56, 9, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_643"]
+resource_name = "gunslinger_643"
+atlas = ExtResource("2_tex")
+region = Rect2(352, 56, 9, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_644"]
+resource_name = "gunslinger_644"
+atlas = ExtResource("2_tex")
+region = Rect2(362, 56, 9, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_645"]
+resource_name = "gunslinger_645"
+atlas = ExtResource("2_tex")
+region = Rect2(372, 56, 9, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_646"]
+resource_name = "gunslinger_646"
+atlas = ExtResource("2_tex")
+region = Rect2(382, 56, 9, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_647"]
+resource_name = "gunslinger_647"
+atlas = ExtResource("2_tex")
+region = Rect2(392, 56, 9, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_65"]
+resource_name = "gunslinger_65"
+atlas = ExtResource("2_tex")
+region = Rect2(400, 0, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_66"]
+resource_name = "gunslinger_66"
+atlas = ExtResource("2_tex")
+region = Rect2(416, 0, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_67"]
+resource_name = "gunslinger_67"
+atlas = ExtResource("2_tex")
+region = Rect2(432, 0, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_68"]
+resource_name = "gunslinger_68"
+atlas = ExtResource("2_tex")
+region = Rect2(448, 0, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_69"]
+resource_name = "gunslinger_69"
+atlas = ExtResource("2_tex")
+region = Rect2(464, 0, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_7"]
+resource_name = "gunslinger_7"
+atlas = ExtResource("2_tex")
+region = Rect2(112, 0, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_70"]
+resource_name = "gunslinger_70"
+atlas = ExtResource("2_tex")
+region = Rect2(480, 0, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_704"]
+resource_name = "gunslinger_704"
+atlas = ExtResource("2_tex")
+region = Rect2(402, 56, 9, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_705"]
+resource_name = "gunslinger_705"
+atlas = ExtResource("2_tex")
+region = Rect2(412, 56, 9, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_706"]
+resource_name = "gunslinger_706"
+atlas = ExtResource("2_tex")
+region = Rect2(422, 56, 9, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_707"]
+resource_name = "gunslinger_707"
+atlas = ExtResource("2_tex")
+region = Rect2(432, 56, 9, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_708"]
+resource_name = "gunslinger_708"
+atlas = ExtResource("2_tex")
+region = Rect2(442, 56, 9, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_709"]
+resource_name = "gunslinger_709"
+atlas = ExtResource("2_tex")
+region = Rect2(452, 56, 9, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_71"]
+resource_name = "gunslinger_71"
+atlas = ExtResource("2_tex")
+region = Rect2(496, 0, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_710"]
+resource_name = "gunslinger_710"
+atlas = ExtResource("2_tex")
+region = Rect2(462, 56, 9, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_711"]
+resource_name = "gunslinger_711"
+atlas = ExtResource("2_tex")
+region = Rect2(472, 56, 9, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_72"]
+resource_name = "gunslinger_72"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 16, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_73"]
+resource_name = "gunslinger_73"
+atlas = ExtResource("2_tex")
+region = Rect2(16, 16, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_74"]
+resource_name = "gunslinger_74"
+atlas = ExtResource("2_tex")
+region = Rect2(32, 16, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_75"]
+resource_name = "gunslinger_75"
+atlas = ExtResource("2_tex")
+region = Rect2(48, 16, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_76"]
+resource_name = "gunslinger_76"
+atlas = ExtResource("2_tex")
+region = Rect2(64, 16, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_77"]
+resource_name = "gunslinger_77"
+atlas = ExtResource("2_tex")
+region = Rect2(80, 16, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_78"]
+resource_name = "gunslinger_78"
+atlas = ExtResource("2_tex")
+region = Rect2(96, 16, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_79"]
+resource_name = "gunslinger_79"
+atlas = ExtResource("2_tex")
+region = Rect2(112, 16, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_8"]
+resource_name = "gunslinger_8"
+atlas = ExtResource("2_tex")
+region = Rect2(128, 0, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_80"]
+resource_name = "gunslinger_80"
+atlas = ExtResource("2_tex")
+region = Rect2(128, 16, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_81"]
+resource_name = "gunslinger_81"
+atlas = ExtResource("2_tex")
+region = Rect2(144, 16, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_82"]
+resource_name = "gunslinger_82"
+atlas = ExtResource("2_tex")
+region = Rect2(160, 16, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_83"]
+resource_name = "gunslinger_83"
+atlas = ExtResource("2_tex")
+region = Rect2(176, 16, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_84"]
+resource_name = "gunslinger_84"
+atlas = ExtResource("2_tex")
+region = Rect2(192, 16, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_85"]
+resource_name = "gunslinger_85"
+atlas = ExtResource("2_tex")
+region = Rect2(208, 16, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_86"]
+resource_name = "gunslinger_86"
+atlas = ExtResource("2_tex")
+region = Rect2(224, 16, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_87"]
+resource_name = "gunslinger_87"
+atlas = ExtResource("2_tex")
+region = Rect2(240, 16, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gunslinger_9"]
+resource_name = "gunslinger_9"
+atlas = ExtResource("2_tex")
+region = Rect2(144, 0, 15, 15)
+filter_clip = true
+
+[resource]
+script = ExtResource("1_sheet")
+sheet = ExtResource("2_tex")
+regions = Dictionary[int, AtlasTexture]({
+0: SubResource("gunslinger_0"),
+1: SubResource("gunslinger_1"),
+10: SubResource("gunslinger_10"),
+1024: SubResource("gunslinger_1024"),
+1025: SubResource("gunslinger_1025"),
+1026: SubResource("gunslinger_1026"),
+1027: SubResource("gunslinger_1027"),
+1028: SubResource("gunslinger_1028"),
+1029: SubResource("gunslinger_1029"),
+1030: SubResource("gunslinger_1030"),
+1031: SubResource("gunslinger_1031"),
+1032: SubResource("gunslinger_1032"),
+1033: SubResource("gunslinger_1033"),
+1034: SubResource("gunslinger_1034"),
+1035: SubResource("gunslinger_1035"),
+1036: SubResource("gunslinger_1036"),
+1037: SubResource("gunslinger_1037"),
+1038: SubResource("gunslinger_1038"),
+1039: SubResource("gunslinger_1039"),
+1088: SubResource("gunslinger_1088"),
+1089: SubResource("gunslinger_1089"),
+1090: SubResource("gunslinger_1090"),
+1091: SubResource("gunslinger_1091"),
+1092: SubResource("gunslinger_1092"),
+1093: SubResource("gunslinger_1093"),
+1094: SubResource("gunslinger_1094"),
+1095: SubResource("gunslinger_1095"),
+1096: SubResource("gunslinger_1096"),
+1097: SubResource("gunslinger_1097"),
+1098: SubResource("gunslinger_1098"),
+1099: SubResource("gunslinger_1099"),
+11: SubResource("gunslinger_11"),
+1100: SubResource("gunslinger_1100"),
+1101: SubResource("gunslinger_1101"),
+1102: SubResource("gunslinger_1102"),
+1103: SubResource("gunslinger_1103"),
+1152: SubResource("gunslinger_1152"),
+1153: SubResource("gunslinger_1153"),
+1154: SubResource("gunslinger_1154"),
+1155: SubResource("gunslinger_1155"),
+1156: SubResource("gunslinger_1156"),
+1157: SubResource("gunslinger_1157"),
+1158: SubResource("gunslinger_1158"),
+1159: SubResource("gunslinger_1159"),
+1160: SubResource("gunslinger_1160"),
+1161: SubResource("gunslinger_1161"),
+1162: SubResource("gunslinger_1162"),
+1163: SubResource("gunslinger_1163"),
+1164: SubResource("gunslinger_1164"),
+1165: SubResource("gunslinger_1165"),
+1166: SubResource("gunslinger_1166"),
+1167: SubResource("gunslinger_1167"),
+12: SubResource("gunslinger_12"),
+1216: SubResource("gunslinger_1216"),
+1217: SubResource("gunslinger_1217"),
+1218: SubResource("gunslinger_1218"),
+1219: SubResource("gunslinger_1219"),
+1220: SubResource("gunslinger_1220"),
+1221: SubResource("gunslinger_1221"),
+1222: SubResource("gunslinger_1222"),
+1223: SubResource("gunslinger_1223"),
+1224: SubResource("gunslinger_1224"),
+1225: SubResource("gunslinger_1225"),
+1226: SubResource("gunslinger_1226"),
+1227: SubResource("gunslinger_1227"),
+1228: SubResource("gunslinger_1228"),
+1229: SubResource("gunslinger_1229"),
+1230: SubResource("gunslinger_1230"),
+1231: SubResource("gunslinger_1231"),
+128: SubResource("gunslinger_128"),
+129: SubResource("gunslinger_129"),
+13: SubResource("gunslinger_13"),
+130: SubResource("gunslinger_130"),
+131: SubResource("gunslinger_131"),
+132: SubResource("gunslinger_132"),
+133: SubResource("gunslinger_133"),
+134: SubResource("gunslinger_134"),
+135: SubResource("gunslinger_135"),
+136: SubResource("gunslinger_136"),
+137: SubResource("gunslinger_137"),
+138: SubResource("gunslinger_138"),
+139: SubResource("gunslinger_139"),
+14: SubResource("gunslinger_14"),
+140: SubResource("gunslinger_140"),
+141: SubResource("gunslinger_141"),
+142: SubResource("gunslinger_142"),
+143: SubResource("gunslinger_143"),
+144: SubResource("gunslinger_144"),
+145: SubResource("gunslinger_145"),
+146: SubResource("gunslinger_146"),
+147: SubResource("gunslinger_147"),
+148: SubResource("gunslinger_148"),
+149: SubResource("gunslinger_149"),
+15: SubResource("gunslinger_15"),
+150: SubResource("gunslinger_150"),
+151: SubResource("gunslinger_151"),
+1536: SubResource("gunslinger_1536"),
+1544: SubResource("gunslinger_1544"),
+1552: SubResource("gunslinger_1552"),
+16: SubResource("gunslinger_16"),
+1600: SubResource("gunslinger_1600"),
+1608: SubResource("gunslinger_1608"),
+1616: SubResource("gunslinger_1616"),
+1664: SubResource("gunslinger_1664"),
+1672: SubResource("gunslinger_1672"),
+17: SubResource("gunslinger_17"),
+1728: SubResource("gunslinger_1728"),
+1736: SubResource("gunslinger_1736"),
+18: SubResource("gunslinger_18"),
+19: SubResource("gunslinger_19"),
+192: SubResource("gunslinger_192"),
+193: SubResource("gunslinger_193"),
+194: SubResource("gunslinger_194"),
+195: SubResource("gunslinger_195"),
+196: SubResource("gunslinger_196"),
+197: SubResource("gunslinger_197"),
+198: SubResource("gunslinger_198"),
+199: SubResource("gunslinger_199"),
+2: SubResource("gunslinger_2"),
+20: SubResource("gunslinger_20"),
+200: SubResource("gunslinger_200"),
+201: SubResource("gunslinger_201"),
+202: SubResource("gunslinger_202"),
+203: SubResource("gunslinger_203"),
+204: SubResource("gunslinger_204"),
+2048: SubResource("gunslinger_2048"),
+2049: SubResource("gunslinger_2049"),
+205: SubResource("gunslinger_205"),
+2050: SubResource("gunslinger_2050"),
+2051: SubResource("gunslinger_2051"),
+2052: SubResource("gunslinger_2052"),
+2053: SubResource("gunslinger_2053"),
+2054: SubResource("gunslinger_2054"),
+2055: SubResource("gunslinger_2055"),
+2056: SubResource("gunslinger_2056"),
+2057: SubResource("gunslinger_2057"),
+2058: SubResource("gunslinger_2058"),
+2059: SubResource("gunslinger_2059"),
+206: SubResource("gunslinger_206"),
+2060: SubResource("gunslinger_2060"),
+2061: SubResource("gunslinger_2061"),
+2062: SubResource("gunslinger_2062"),
+2063: SubResource("gunslinger_2063"),
+2064: SubResource("gunslinger_2064"),
+2065: SubResource("gunslinger_2065"),
+2066: SubResource("gunslinger_2066"),
+2067: SubResource("gunslinger_2067"),
+2068: SubResource("gunslinger_2068"),
+2069: SubResource("gunslinger_2069"),
+207: SubResource("gunslinger_207"),
+2070: SubResource("gunslinger_2070"),
+2071: SubResource("gunslinger_2071"),
+208: SubResource("gunslinger_208"),
+209: SubResource("gunslinger_209"),
+21: SubResource("gunslinger_21"),
+210: SubResource("gunslinger_210"),
+211: SubResource("gunslinger_211"),
+212: SubResource("gunslinger_212"),
+213: SubResource("gunslinger_213"),
+214: SubResource("gunslinger_214"),
+215: SubResource("gunslinger_215"),
+22: SubResource("gunslinger_22"),
+23: SubResource("gunslinger_23"),
+2560: SubResource("gunslinger_2560"),
+2568: SubResource("gunslinger_2568"),
+2576: SubResource("gunslinger_2576"),
+2584: SubResource("gunslinger_2584"),
+2592: SubResource("gunslinger_2592"),
+2600: SubResource("gunslinger_2600"),
+2608: SubResource("gunslinger_2608"),
+2616: SubResource("gunslinger_2616"),
+3: SubResource("gunslinger_3"),
+4: SubResource("gunslinger_4"),
+5: SubResource("gunslinger_5"),
+512: SubResource("gunslinger_512"),
+513: SubResource("gunslinger_513"),
+514: SubResource("gunslinger_514"),
+515: SubResource("gunslinger_515"),
+516: SubResource("gunslinger_516"),
+517: SubResource("gunslinger_517"),
+518: SubResource("gunslinger_518"),
+519: SubResource("gunslinger_519"),
+576: SubResource("gunslinger_576"),
+577: SubResource("gunslinger_577"),
+578: SubResource("gunslinger_578"),
+579: SubResource("gunslinger_579"),
+580: SubResource("gunslinger_580"),
+581: SubResource("gunslinger_581"),
+582: SubResource("gunslinger_582"),
+583: SubResource("gunslinger_583"),
+6: SubResource("gunslinger_6"),
+64: SubResource("gunslinger_64"),
+640: SubResource("gunslinger_640"),
+641: SubResource("gunslinger_641"),
+642: SubResource("gunslinger_642"),
+643: SubResource("gunslinger_643"),
+644: SubResource("gunslinger_644"),
+645: SubResource("gunslinger_645"),
+646: SubResource("gunslinger_646"),
+647: SubResource("gunslinger_647"),
+65: SubResource("gunslinger_65"),
+66: SubResource("gunslinger_66"),
+67: SubResource("gunslinger_67"),
+68: SubResource("gunslinger_68"),
+69: SubResource("gunslinger_69"),
+7: SubResource("gunslinger_7"),
+70: SubResource("gunslinger_70"),
+704: SubResource("gunslinger_704"),
+705: SubResource("gunslinger_705"),
+706: SubResource("gunslinger_706"),
+707: SubResource("gunslinger_707"),
+708: SubResource("gunslinger_708"),
+709: SubResource("gunslinger_709"),
+71: SubResource("gunslinger_71"),
+710: SubResource("gunslinger_710"),
+711: SubResource("gunslinger_711"),
+72: SubResource("gunslinger_72"),
+73: SubResource("gunslinger_73"),
+74: SubResource("gunslinger_74"),
+75: SubResource("gunslinger_75"),
+76: SubResource("gunslinger_76"),
+77: SubResource("gunslinger_77"),
+78: SubResource("gunslinger_78"),
+79: SubResource("gunslinger_79"),
+8: SubResource("gunslinger_8"),
+80: SubResource("gunslinger_80"),
+81: SubResource("gunslinger_81"),
+82: SubResource("gunslinger_82"),
+83: SubResource("gunslinger_83"),
+84: SubResource("gunslinger_84"),
+85: SubResource("gunslinger_85"),
+86: SubResource("gunslinger_86"),
+87: SubResource("gunslinger_87"),
+9: SubResource("gunslinger_9")
+})
+pivots = Dictionary[int, Vector2]({
+0: Vector2(7.5, 7.5),
+1: Vector2(7.5, 7.5),
+10: Vector2(7.5, 7.5),
+1024: Vector2(8.5, 8.5),
+1025: Vector2(8.5, 8.5),
+1026: Vector2(8.5, 8.5),
+1027: Vector2(8.5, 8.5),
+1028: Vector2(8.5, 8.5),
+1029: Vector2(8.5, 8.5),
+1030: Vector2(8.5, 8.5),
+1031: Vector2(8.5, 8.5),
+1032: Vector2(8.5, 8.5),
+1033: Vector2(8.5, 8.5),
+1034: Vector2(8.5, 8.5),
+1035: Vector2(8.5, 8.5),
+1036: Vector2(8.5, 8.5),
+1037: Vector2(8.5, 8.5),
+1038: Vector2(8.5, 8.5),
+1039: Vector2(8.5, 8.5),
+1088: Vector2(8.5, 8.5),
+1089: Vector2(8.5, 8.5),
+1090: Vector2(8.5, 8.5),
+1091: Vector2(8.5, 8.5),
+1092: Vector2(8.5, 8.5),
+1093: Vector2(8.5, 8.5),
+1094: Vector2(8.5, 8.5),
+1095: Vector2(8.5, 8.5),
+1096: Vector2(8.5, 8.5),
+1097: Vector2(8.5, 8.5),
+1098: Vector2(8.5, 8.5),
+1099: Vector2(8.5, 8.5),
+11: Vector2(7.5, 7.5),
+1100: Vector2(8.5, 8.5),
+1101: Vector2(8.5, 8.5),
+1102: Vector2(8.5, 8.5),
+1103: Vector2(8.5, 8.5),
+1152: Vector2(8.5, 8.5),
+1153: Vector2(8.5, 8.5),
+1154: Vector2(8.5, 8.5),
+1155: Vector2(8.5, 8.5),
+1156: Vector2(8.5, 8.5),
+1157: Vector2(8.5, 8.5),
+1158: Vector2(8.5, 8.5),
+1159: Vector2(8.5, 8.5),
+1160: Vector2(8.5, 8.5),
+1161: Vector2(8.5, 8.5),
+1162: Vector2(8.5, 8.5),
+1163: Vector2(8.5, 8.5),
+1164: Vector2(8.5, 8.5),
+1165: Vector2(8.5, 8.5),
+1166: Vector2(8.5, 8.5),
+1167: Vector2(8.5, 8.5),
+12: Vector2(7.5, 7.5),
+1216: Vector2(8.5, 8.5),
+1217: Vector2(8.5, 8.5),
+1218: Vector2(8.5, 8.5),
+1219: Vector2(8.5, 8.5),
+1220: Vector2(8.5, 8.5),
+1221: Vector2(8.5, 8.5),
+1222: Vector2(8.5, 8.5),
+1223: Vector2(8.5, 8.5),
+1224: Vector2(8.5, 8.5),
+1225: Vector2(8.5, 8.5),
+1226: Vector2(8.5, 8.5),
+1227: Vector2(8.5, 8.5),
+1228: Vector2(8.5, 8.5),
+1229: Vector2(8.5, 8.5),
+1230: Vector2(8.5, 8.5),
+1231: Vector2(8.5, 8.5),
+128: Vector2(9.5, 9.5),
+129: Vector2(9.5, 9.5),
+13: Vector2(7.5, 7.5),
+130: Vector2(9.5, 9.5),
+131: Vector2(9.5, 9.5),
+132: Vector2(9.5, 9.5),
+133: Vector2(9.5, 9.5),
+134: Vector2(9.5, 9.5),
+135: Vector2(9.5, 9.5),
+136: Vector2(9.5, 9.5),
+137: Vector2(9.5, 9.5),
+138: Vector2(9.5, 9.5),
+139: Vector2(9.5, 9.5),
+14: Vector2(7.5, 7.5),
+140: Vector2(9.5, 9.5),
+141: Vector2(9.5, 9.5),
+142: Vector2(9.5, 9.5),
+143: Vector2(9.5, 9.5),
+144: Vector2(9.5, 9.5),
+145: Vector2(9.5, 9.5),
+146: Vector2(9.5, 9.5),
+147: Vector2(9.5, 9.5),
+148: Vector2(9.5, 9.5),
+149: Vector2(9.5, 9.5),
+15: Vector2(7.5, 7.5),
+150: Vector2(9.5, 9.5),
+151: Vector2(9.5, 9.5),
+1536: Vector2(3.5, 3.5),
+1544: Vector2(3.5, 3.5),
+1552: Vector2(3.5, 3.5),
+16: Vector2(7.5, 7.5),
+1600: Vector2(4.5, 4.5),
+1608: Vector2(4.5, 4.5),
+1616: Vector2(4.5, 4.5),
+1664: Vector2(2.5, 2.5),
+1672: Vector2(2.5, 2.5),
+17: Vector2(7.5, 7.5),
+1728: Vector2(3.5, 3.5),
+1736: Vector2(3.5, 3.5),
+18: Vector2(7.5, 7.5),
+19: Vector2(7.5, 7.5),
+192: Vector2(8.5, 8.5),
+193: Vector2(8.5, 8.5),
+194: Vector2(8.5, 8.5),
+195: Vector2(8.5, 8.5),
+196: Vector2(8.5, 8.5),
+197: Vector2(8.5, 8.5),
+198: Vector2(8.5, 8.5),
+199: Vector2(8.5, 8.5),
+2: Vector2(7.5, 7.5),
+20: Vector2(7.5, 7.5),
+200: Vector2(8.5, 8.5),
+201: Vector2(8.5, 8.5),
+202: Vector2(8.5, 8.5),
+203: Vector2(8.5, 8.5),
+204: Vector2(8.5, 8.5),
+2048: Vector2(5.5, 5.5),
+2049: Vector2(5.5, 5.5),
+205: Vector2(8.5, 8.5),
+2050: Vector2(5.5, 5.5),
+2051: Vector2(5.5, 5.5),
+2052: Vector2(5.5, 5.5),
+2053: Vector2(5.5, 5.5),
+2054: Vector2(5.5, 5.5),
+2055: Vector2(5.5, 5.5),
+2056: Vector2(5.5, 5.5),
+2057: Vector2(5.5, 5.5),
+2058: Vector2(5.5, 5.5),
+2059: Vector2(5.5, 5.5),
+206: Vector2(8.5, 8.5),
+2060: Vector2(5.5, 5.5),
+2061: Vector2(5.5, 5.5),
+2062: Vector2(5.5, 5.5),
+2063: Vector2(5.5, 5.5),
+2064: Vector2(5.5, 5.5),
+2065: Vector2(5.5, 5.5),
+2066: Vector2(5.5, 5.5),
+2067: Vector2(5.5, 5.5),
+2068: Vector2(5.5, 5.5),
+2069: Vector2(5.5, 5.5),
+207: Vector2(8.5, 8.5),
+2070: Vector2(5.5, 5.5),
+2071: Vector2(5.5, 5.5),
+208: Vector2(8.5, 8.5),
+209: Vector2(8.5, 8.5),
+21: Vector2(7.5, 7.5),
+210: Vector2(8.5, 8.5),
+211: Vector2(8.5, 8.5),
+212: Vector2(8.5, 8.5),
+213: Vector2(8.5, 8.5),
+214: Vector2(8.5, 8.5),
+215: Vector2(8.5, 8.5),
+22: Vector2(7.5, 7.5),
+23: Vector2(7.5, 7.5),
+2560: Vector2(12.0, 24.0),
+2568: Vector2(12.0, 24.0),
+2576: Vector2(12.0, 24.0),
+2584: Vector2(12.0, 24.0),
+2592: Vector2(12.0, 24.0),
+2600: Vector2(12.0, 24.0),
+2608: Vector2(12.0, 24.0),
+2616: Vector2(12.0, 24.0),
+3: Vector2(7.5, 7.5),
+4: Vector2(7.5, 7.5),
+5: Vector2(7.5, 7.5),
+512: Vector2(4.5, 4.5),
+513: Vector2(4.5, 4.5),
+514: Vector2(4.5, 4.5),
+515: Vector2(4.5, 4.5),
+516: Vector2(4.5, 4.5),
+517: Vector2(4.5, 4.5),
+518: Vector2(4.5, 4.5),
+519: Vector2(4.5, 4.5),
+576: Vector2(4.5, 4.5),
+577: Vector2(4.5, 4.5),
+578: Vector2(4.5, 4.5),
+579: Vector2(4.5, 4.5),
+580: Vector2(4.5, 4.5),
+581: Vector2(4.5, 4.5),
+582: Vector2(4.5, 4.5),
+583: Vector2(4.5, 4.5),
+6: Vector2(7.5, 7.5),
+64: Vector2(7.5, 7.5),
+640: Vector2(4.5, 4.5),
+641: Vector2(4.5, 4.5),
+642: Vector2(4.5, 4.5),
+643: Vector2(4.5, 4.5),
+644: Vector2(4.5, 4.5),
+645: Vector2(4.5, 4.5),
+646: Vector2(4.5, 4.5),
+647: Vector2(4.5, 4.5),
+65: Vector2(7.5, 7.5),
+66: Vector2(7.5, 7.5),
+67: Vector2(7.5, 7.5),
+68: Vector2(7.5, 7.5),
+69: Vector2(7.5, 7.5),
+7: Vector2(7.5, 7.5),
+70: Vector2(7.5, 7.5),
+704: Vector2(4.5, 4.5),
+705: Vector2(4.5, 4.5),
+706: Vector2(4.5, 4.5),
+707: Vector2(4.5, 4.5),
+708: Vector2(4.5, 4.5),
+709: Vector2(4.5, 4.5),
+71: Vector2(7.5, 7.5),
+710: Vector2(4.5, 4.5),
+711: Vector2(4.5, 4.5),
+72: Vector2(7.5, 7.5),
+73: Vector2(7.5, 7.5),
+74: Vector2(7.5, 7.5),
+75: Vector2(7.5, 7.5),
+76: Vector2(7.5, 7.5),
+77: Vector2(7.5, 7.5),
+78: Vector2(7.5, 7.5),
+79: Vector2(7.5, 7.5),
+8: Vector2(7.5, 7.5),
+80: Vector2(7.5, 7.5),
+81: Vector2(7.5, 7.5),
+82: Vector2(7.5, 7.5),
+83: Vector2(7.5, 7.5),
+84: Vector2(7.5, 7.5),
+85: Vector2(7.5, 7.5),
+86: Vector2(7.5, 7.5),
+87: Vector2(7.5, 7.5),
+9: Vector2(7.5, 7.5)
+})

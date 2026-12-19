@@ -1,0 +1,292 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/presentation/ultimate_sheet.gd" id="1_sheet"]
+[ext_resource type="Texture2D" path="res://assets/sprites/effects/abomination.png" id="2_tex"]
+
+[sub_resource type="AtlasTexture" id="abomination_0"]
+resource_name = "abomination_0"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 0, 13, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="abomination_1"]
+resource_name = "abomination_1"
+atlas = ExtResource("2_tex")
+region = Rect2(14, 0, 13, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="abomination_128"]
+resource_name = "abomination_128"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 10, 63, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="abomination_129"]
+resource_name = "abomination_129"
+atlas = ExtResource("2_tex")
+region = Rect2(64, 10, 63, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="abomination_130"]
+resource_name = "abomination_130"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 23, 63, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="abomination_131"]
+resource_name = "abomination_131"
+atlas = ExtResource("2_tex")
+region = Rect2(64, 23, 63, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="abomination_132"]
+resource_name = "abomination_132"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 36, 63, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="abomination_192"]
+resource_name = "abomination_192"
+atlas = ExtResource("2_tex")
+region = Rect2(64, 36, 63, 14)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="abomination_193"]
+resource_name = "abomination_193"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 51, 63, 14)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="abomination_194"]
+resource_name = "abomination_194"
+atlas = ExtResource("2_tex")
+region = Rect2(64, 51, 63, 14)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="abomination_195"]
+resource_name = "abomination_195"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 66, 63, 14)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="abomination_196"]
+resource_name = "abomination_196"
+atlas = ExtResource("2_tex")
+region = Rect2(64, 66, 63, 14)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="abomination_2"]
+resource_name = "abomination_2"
+atlas = ExtResource("2_tex")
+region = Rect2(28, 0, 13, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="abomination_256"]
+resource_name = "abomination_256"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 81, 13, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="abomination_257"]
+resource_name = "abomination_257"
+atlas = ExtResource("2_tex")
+region = Rect2(14, 81, 13, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="abomination_258"]
+resource_name = "abomination_258"
+atlas = ExtResource("2_tex")
+region = Rect2(28, 81, 13, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="abomination_259"]
+resource_name = "abomination_259"
+atlas = ExtResource("2_tex")
+region = Rect2(42, 81, 13, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="abomination_260"]
+resource_name = "abomination_260"
+atlas = ExtResource("2_tex")
+region = Rect2(56, 81, 13, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="abomination_264"]
+resource_name = "abomination_264"
+atlas = ExtResource("2_tex")
+region = Rect2(70, 81, 13, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="abomination_265"]
+resource_name = "abomination_265"
+atlas = ExtResource("2_tex")
+region = Rect2(84, 81, 13, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="abomination_266"]
+resource_name = "abomination_266"
+atlas = ExtResource("2_tex")
+region = Rect2(98, 81, 13, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="abomination_267"]
+resource_name = "abomination_267"
+atlas = ExtResource("2_tex")
+region = Rect2(112, 81, 13, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="abomination_268"]
+resource_name = "abomination_268"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 93, 13, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="abomination_272"]
+resource_name = "abomination_272"
+atlas = ExtResource("2_tex")
+region = Rect2(14, 93, 13, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="abomination_273"]
+resource_name = "abomination_273"
+atlas = ExtResource("2_tex")
+region = Rect2(28, 93, 13, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="abomination_274"]
+resource_name = "abomination_274"
+atlas = ExtResource("2_tex")
+region = Rect2(42, 93, 13, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="abomination_275"]
+resource_name = "abomination_275"
+atlas = ExtResource("2_tex")
+region = Rect2(56, 93, 13, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="abomination_276"]
+resource_name = "abomination_276"
+atlas = ExtResource("2_tex")
+region = Rect2(70, 93, 13, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="abomination_3"]
+resource_name = "abomination_3"
+atlas = ExtResource("2_tex")
+region = Rect2(42, 0, 13, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="abomination_320"]
+resource_name = "abomination_320"
+atlas = ExtResource("2_tex")
+region = Rect2(84, 93, 7, 7)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="abomination_321"]
+resource_name = "abomination_321"
+atlas = ExtResource("2_tex")
+region = Rect2(92, 93, 7, 7)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="abomination_322"]
+resource_name = "abomination_322"
+atlas = ExtResource("2_tex")
+region = Rect2(100, 93, 7, 7)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="abomination_64"]
+resource_name = "abomination_64"
+atlas = ExtResource("2_tex")
+region = Rect2(56, 0, 19, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="abomination_65"]
+resource_name = "abomination_65"
+atlas = ExtResource("2_tex")
+region = Rect2(76, 0, 19, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="abomination_66"]
+resource_name = "abomination_66"
+atlas = ExtResource("2_tex")
+region = Rect2(96, 0, 19, 9)
+filter_clip = true
+
+[resource]
+script = ExtResource("1_sheet")
+sheet = ExtResource("2_tex")
+regions = Dictionary[int, AtlasTexture]({
+0: SubResource("abomination_0"),
+1: SubResource("abomination_1"),
+128: SubResource("abomination_128"),
+129: SubResource("abomination_129"),
+130: SubResource("abomination_130"),
+131: SubResource("abomination_131"),
+132: SubResource("abomination_132"),
+192: SubResource("abomination_192"),
+193: SubResource("abomination_193"),
+194: SubResource("abomination_194"),
+195: SubResource("abomination_195"),
+196: SubResource("abomination_196"),
+2: SubResource("abomination_2"),
+256: SubResource("abomination_256"),
+257: SubResource("abomination_257"),
+258: SubResource("abomination_258"),
+259: SubResource("abomination_259"),
+260: SubResource("abomination_260"),
+264: SubResource("abomination_264"),
+265: SubResource("abomination_265"),
+266: SubResource("abomination_266"),
+267: SubResource("abomination_267"),
+268: SubResource("abomination_268"),
+272: SubResource("abomination_272"),
+273: SubResource("abomination_273"),
+274: SubResource("abomination_274"),
+275: SubResource("abomination_275"),
+276: SubResource("abomination_276"),
+3: SubResource("abomination_3"),
+320: SubResource("abomination_320"),
+321: SubResource("abomination_321"),
+322: SubResource("abomination_322"),
+64: SubResource("abomination_64"),
+65: SubResource("abomination_65"),
+66: SubResource("abomination_66")
+})
+pivots = Dictionary[int, Vector2]({
+0: Vector2(6.5, 9.0),
+1: Vector2(6.5, 9.0),
+128: Vector2(31.5, 12.0),
+129: Vector2(31.5, 12.0),
+130: Vector2(31.5, 12.0),
+131: Vector2(31.5, 12.0),
+132: Vector2(31.5, 12.0),
+192: Vector2(31.5, 14.0),
+193: Vector2(31.5, 14.0),
+194: Vector2(31.5, 14.0),
+195: Vector2(31.5, 14.0),
+196: Vector2(31.5, 14.0),
+2: Vector2(6.5, 9.0),
+256: Vector2(6.5, 11.0),
+257: Vector2(6.5, 11.0),
+258: Vector2(6.5, 11.0),
+259: Vector2(6.5, 11.0),
+260: Vector2(6.5, 11.0),
+264: Vector2(6.5, 11.0),
+265: Vector2(6.5, 11.0),
+266: Vector2(6.5, 11.0),
+267: Vector2(6.5, 11.0),
+268: Vector2(6.5, 11.0),
+272: Vector2(6.5, 11.0),
+273: Vector2(6.5, 11.0),
+274: Vector2(6.5, 11.0),
+275: Vector2(6.5, 11.0),
+276: Vector2(6.5, 11.0),
+3: Vector2(6.5, 9.0),
+320: Vector2(3.5, 7.0),
+321: Vector2(3.5, 7.0),
+322: Vector2(3.5, 7.0),
+64: Vector2(9.5, 9.0),
+65: Vector2(9.5, 9.0),
+66: Vector2(9.5, 9.0)
+})

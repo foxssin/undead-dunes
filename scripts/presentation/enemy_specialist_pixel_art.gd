@@ -1,11 +1,8 @@
 extends RefCounted
 
 # ---------------------------------------------------------------------------
-# EnemySpecialistPixelArt: original, code-generated pixel art of the Infected
-# Jackal, Carrion Vulture and Burrowing Scorpion attacks (specialist pixel effects). No PNG, no
-# package file: small palettes and hand-specified recipes (CureArt /
-# ReaperPixelArt pattern). Presentation only: nothing here is read by contact,
-# damage, timing, budgets, caps or audio. Names no autoload.
+# The enemy specialist effects use the shared enemy_specialist.tres atlas.
+# Sheet regions and pivots are editable independently of damage and timing.
 #
 # GROUND WARNINGS (flat, 0.10 m cells like PixelShadows)
 # ONE shared Shader (GROUND_SHADER_CODE). Each enemy owns one ShaderMaterial per
@@ -325,7 +322,8 @@ void fragment() {
 }
 """
 
-static var _atlas: ImageTexture = null
+const SHEET := preload("res://assets/sprites/effects/enemy_specialist.tres")
+static var _atlas: Texture2D = null
 static var _atlas_image: Image = null
 # key -> [Rect2i atlas rect, Vector2 pivot (texels), Rect2 uv rect]
 static var _cells: Dictionary = {}
@@ -532,7 +530,8 @@ static func atlas_texture() -> Texture2D:
 
 
 static func atlas_image() -> Image:
-	atlas_texture()
+	if _atlas_image == null:
+		_atlas_image = atlas_texture().get_image()
 	return _atlas_image
 
 
@@ -581,249 +580,12 @@ static func prewarm() -> void:
 	ground_plane()
 
 
-# ---------------------------------------------------------------- canvases --
-
-static func _disc(canvas: GunArt.Canvas, center: Vector2, radius: float, key: int) -> void:
-	var span := ceili(radius) + 1
-	for y in range(floori(center.y) - span, floori(center.y) + span + 1):
-		for x in range(floori(center.x) - span, floori(center.x) + span + 1):
-			var dx := float(x) + 0.5 - center.x
-			var dy := float(y) + 0.5 - center.y
-			if dx * dx + dy * dy <= radius * radius:
-				canvas.put(Vector2i(x, y), key)
-
-
-static func _ellipse(canvas: GunArt.Canvas, center: Vector2, rx: float, ry: float, key: int) -> void:
-	var span := ceili(maxf(rx, ry)) + 1
-	for y in range(floori(center.y) - span, floori(center.y) + span + 1):
-		for x in range(floori(center.x) - span, floori(center.x) + span + 1):
-			var dx := (float(x) + 0.5 - center.x) / rx
-			var dy := (float(y) + 0.5 - center.y) / ry
-			if dx * dx + dy * dy <= 1.0:
-				canvas.put(Vector2i(x, y), key)
-
-
-static func _chip(canvas: GunArt.Canvas, at: Vector2i, key: int) -> void:
-	# A coarse 2x2 sand chip with a light top-left texel.
-	canvas.put(at, K_LIGHT)
-	canvas.put(at + Vector2i(1, 0), key)
-	canvas.put(at + Vector2i(0, 1), key)
-	canvas.put(at + Vector2i(1, 1), K_DARK)
-
-
-static func _outline(canvas: GunArt.Canvas) -> void:
-	var marks: Array[int] = []
-	for y in range(canvas.height):
-		for x in range(canvas.width):
-			if canvas.at(x, y) != K_EMPTY:
-				continue
-			for offset in GunArt.NEIGHBOURS:
-				var key := canvas.at(x + offset.x, y + offset.y)
-				if key != K_EMPTY and key != K_OUTLINE:
-					marks.append(y * canvas.width + x)
-					break
-	for index in marks:
-		canvas.keys[index] = K_OUTLINE
-
-
-static func _scratch_canvas(frame: int) -> GunArt.Canvas:
-	# Jackal sprint: a kicked puff over three claw streaks.
-	var canvas := GunArt.Canvas.new(SCRATCH_SIZE.x, SCRATCH_SIZE.y)
-	match frame:
-		0:
-			_disc(canvas, Vector2(5.5, 3.6), 1.7, K_BODY)
-			canvas.put(Vector2i(5, 2), K_LIGHT)
-			canvas.put(Vector2i(4, 3), K_CORE)
-			for x: int in [3, 5, 7]:
-				canvas.put(Vector2i(x, 5), K_DARK)
-		1:
-			_disc(canvas, Vector2(3.6, 3.2), 1.3, K_BODY)
-			_disc(canvas, Vector2(7.4, 2.8), 1.2, K_LIGHT)
-			for x: int in [3, 5, 7]:
-				canvas.put(Vector2i(x, 5), K_DARK)
-				canvas.put(Vector2i(x + 1, 5), K_ACCENT)
-		_:
-			for x: int in [2, 4, 6, 8]:
-				canvas.put(Vector2i(x, 5), K_DARK)
-			canvas.put(Vector2i(7, 2), K_BODY)
-	_outline(canvas)
-	return canvas
-
-
-static func _burst_canvas(frame: int) -> GunArt.Canvas:
-	# Vulture landing: a low, wide sand ring thrown out from the impact point.
-	var canvas := GunArt.Canvas.new(BURST_SIZE.x, BURST_SIZE.y)
-	match frame:
-		0:
-			_ellipse(canvas, Vector2(10.5, 8.6), 7.5, 1.6, K_BODY)
-			_ellipse(canvas, Vector2(10.5, 8.8), 4.0, 0.9, K_DARK)
-			for x: int in [4, 8, 13, 17]:
-				canvas.put(Vector2i(x, 7), K_LIGHT)
-		1:
-			_disc(canvas, Vector2(4.5, 7.0), 2.2, K_BODY)
-			_disc(canvas, Vector2(16.5, 7.0), 2.2, K_BODY)
-			canvas.put(Vector2i(4, 6), K_CORE)
-			canvas.put(Vector2i(16, 6), K_CORE)
-			for x in range(7, 15):
-				canvas.put(Vector2i(x, 9), K_DARK if x % 2 == 0 else K_ACCENT)
-		2:
-			_disc(canvas, Vector2(3.5, 5.0), 1.6, K_BODY)
-			_disc(canvas, Vector2(17.5, 5.0), 1.6, K_BODY)
-			_chip(canvas, Vector2i(7, 3), K_BODY)
-			_chip(canvas, Vector2i(12, 2), K_BODY)
-			canvas.put(Vector2i(3, 4), K_LIGHT)
-			canvas.put(Vector2i(17, 4), K_LIGHT)
-		_:
-			for at: Vector2i in [Vector2i(3, 8), Vector2i(7, 6), Vector2i(13, 6), Vector2i(17, 8)]:
-				canvas.put(at, K_DARK)
-				canvas.put(at + Vector2i(1, 0), K_BODY)
-	_outline(canvas)
-	return canvas
-
-
-static func _mound_canvas(frame: int) -> GunArt.Canvas:
-	# Scorpion underground: a low sand hump; SHAKE moves the crest and throws
-	# a few grains.
-	var canvas := GunArt.Canvas.new(MOUND_SIZE.x, MOUND_SIZE.y)
-	var crest := 7.5 if frame == MOUND_REST else 8.5
-	_ellipse(canvas, Vector2(crest, 6.4), 6.0, 3.6, K_BODY)
-	for x in range(2, 13):
-		canvas.put(Vector2i(x, 6), K_DARK if x % 3 == 0 else K_BODY)
-	canvas.put(Vector2i(int(crest) - 1, 3), K_LIGHT)
-	canvas.put(Vector2i(int(crest), 3), K_LIGHT)
-	canvas.put(Vector2i(int(crest) + 2, 4), K_CORE)
-	canvas.put(Vector2i(4, 5), K_ACCENT)
-	if frame == MOUND_SHAKE:
-		canvas.put(Vector2i(4, 1), K_DARK)
-		canvas.put(Vector2i(12, 2), K_DARK)
-	_outline(canvas)
-	return canvas
-
-
-static func _pebble_canvas(frame: int) -> GunArt.Canvas:
-	var canvas := GunArt.Canvas.new(PEBBLE_SIZE.x, PEBBLE_SIZE.y)
-	match frame:
-		0:
-			canvas.put(Vector2i(2, 3), K_BODY)
-			canvas.put(Vector2i(3, 3), K_LIGHT)
-			canvas.put(Vector2i(4, 3), K_DARK)
-			canvas.put(Vector2i(3, 2), K_BODY)
-		1:
-			canvas.put(Vector2i(2, 3), K_DARK)
-			canvas.put(Vector2i(4, 3), K_BODY)
-		_:
-			canvas.put(Vector2i(3, 3), K_DARK)
-	_outline(canvas)
-	return canvas
-
-
-static func _chips_canvas(frame: int) -> GunArt.Canvas:
-	# Scorpion emergence: coarse chips burst up from a ground crack.
-	var canvas := GunArt.Canvas.new(CHIPS_SIZE.x, CHIPS_SIZE.y)
-	match frame:
-		0:
-			for x in range(3, 14):
-				canvas.put(Vector2i(x, 10), K_DARK if x % 2 == 0 else K_ACCENT)
-			_chip(canvas, Vector2i(5, 8), K_BODY)
-			_chip(canvas, Vector2i(10, 8), K_BODY)
-			canvas.put(Vector2i(8, 9), K_CORE)
-		1:
-			for at: Vector2i in [Vector2i(3, 6), Vector2i(7, 4), Vector2i(11, 5), Vector2i(13, 8)]:
-				_chip(canvas, at, K_BODY)
-			for x in range(5, 12):
-				canvas.put(Vector2i(x, 10), K_DARK)
-		2:
-			for at: Vector2i in [Vector2i(2, 4), Vector2i(7, 1), Vector2i(12, 2), Vector2i(14, 6)]:
-				_chip(canvas, at, K_BODY)
-			canvas.put(Vector2i(9, 9), K_BODY)
-			canvas.put(Vector2i(6, 9), K_LIGHT)
-		_:
-			for at: Vector2i in [Vector2i(2, 9), Vector2i(6, 7), Vector2i(11, 8), Vector2i(14, 10)]:
-				canvas.put(at, K_DARK)
-				canvas.put(at + Vector2i(1, 0), K_BODY)
-	_outline(canvas)
-	return canvas
-
-
-static func _sting_canvas(frame: int) -> GunArt.Canvas:
-	# Scorpion strike: the sting tip stabbing into the sand and a short cut.
-	var canvas := GunArt.Canvas.new(STING_SIZE.x, STING_SIZE.y)
-	match frame:
-		0:
-			for y in range(2, 9):
-				canvas.put(Vector2i(6, y), K_BODY if y > 3 else K_LIGHT)
-			canvas.put(Vector2i(6, 1), K_CORE)
-			canvas.put(Vector2i(5, 7), K_DARK)
-			canvas.put(Vector2i(7, 7), K_DARK)
-			for x in range(3, 10):
-				canvas.put(Vector2i(x, 9), K_DARK)
-		1:
-			for index in range(7):
-				canvas.put(Vector2i(3 + index, 9 - (index % 2)), K_LIGHT if index % 3 == 1 else K_BODY)
-			canvas.put(Vector2i(6, 7), K_CORE)
-			canvas.put(Vector2i(4, 6), K_BODY)
-			canvas.put(Vector2i(8, 6), K_BODY)
-			canvas.put(Vector2i(6, 10), K_DARK)
-		_:
-			for x in range(4, 9):
-				canvas.put(Vector2i(x, 9), K_DARK)
-			canvas.put(Vector2i(6, 8), K_BODY)
-	_outline(canvas)
-	return canvas
-
-
-static func _canvas(kind: int, frame: int) -> GunArt.Canvas:
-	match kind:
-		Kind.BURST:
-			return _burst_canvas(frame)
-		Kind.MOUND:
-			return _mound_canvas(frame)
-		Kind.PEBBLE:
-			return _pebble_canvas(frame)
-		Kind.CHIPS:
-			return _chips_canvas(frame)
-		Kind.STING:
-			return _sting_canvas(frame)
-	return _scratch_canvas(frame)
-
-
 static func _build_atlas() -> void:
-	# [key, Canvas, colours, pivot]; every cell uses the foot pivot (bottom
-	# centre texel row sits on the ground point).
-	var entries: Array = []
-	for kind: int in [Kind.SCRATCH, Kind.BURST, Kind.MOUND, Kind.PEBBLE, Kind.CHIPS, Kind.STING]:
-		for frame in range(frame_count(kind)):
-			var canvas := _canvas(kind, frame)
-			entries.append([key_of(kind, frame), canvas, colors_for(kind), Vector2(float(canvas.width) * 0.5, float(canvas.height))])
-	var places: Array[Vector2i] = []
-	var cursor := Vector2i.ZERO
-	var row := 0
-	for entry: Array in entries:
-		var canvas: GunArt.Canvas = entry[1]
-		if cursor.x + canvas.width > ATLAS_WIDTH:
-			cursor = Vector2i(0, cursor.y + row + GUTTER)
-			row = 0
-		places.append(cursor)
-		cursor.x += canvas.width + GUTTER
-		row = maxi(row, canvas.height)
-	var height := cursor.y + row
-	var image := Image.create(ATLAS_WIDTH, height, false, Image.FORMAT_RGBA8)
-	image.fill(CLEAR)
-	_cells.clear()
-	for index in range(entries.size()):
-		var entry: Array = entries[index]
-		var canvas: GunArt.Canvas = entry[1]
-		var colors: Array = entry[2]
-		var origin := places[index]
-		for y in range(canvas.height):
-			for x in range(canvas.width):
-				var key := canvas.at(x, y)
-				if key != K_EMPTY:
-					var color: Color = colors[key]
-					image.set_pixel(origin.x + x, origin.y + y, Color(color.r, color.g, color.b, 1.0))
-		var rect := Rect2i(origin, Vector2i(canvas.width, canvas.height))
-		var uv := Rect2(Vector2(origin) / Vector2(ATLAS_WIDTH, height), Vector2(rect.size) / Vector2(ATLAS_WIDTH, height))
-		_cells[int(entry[0])] = [rect, entry[3], uv]
-	_atlas_image = image
-	_atlas = ImageTexture.create_from_image(image)
+	_atlas = SHEET.sheet
+	var size := _atlas.get_size()
+	for key: int in SHEET.regions:
+		var frame: AtlasTexture = SHEET.regions[key]
+		var rect := Rect2i(frame.region)
+		var uv := Rect2(frame.region.position / size, frame.region.size / size)
+		_cells[key] = [rect, SHEET.pivots[key], uv]
 	atlas_builds += 1

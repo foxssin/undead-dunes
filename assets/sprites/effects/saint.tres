@@ -1,0 +1,340 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/presentation/ultimate_sheet.gd" id="1_sheet"]
+[ext_resource type="Texture2D" path="res://assets/sprites/effects/saint.png" id="2_tex"]
+
+[sub_resource type="AtlasTexture" id="saint_0"]
+resource_name = "saint_0"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 0, 17, 25)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="saint_1"]
+resource_name = "saint_1"
+atlas = ExtResource("2_tex")
+region = Rect2(36, 0, 17, 25)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="saint_128"]
+resource_name = "saint_128"
+atlas = ExtResource("2_tex")
+region = Rect2(72, 78, 15, 8)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="saint_129"]
+resource_name = "saint_129"
+atlas = ExtResource("2_tex")
+region = Rect2(88, 78, 15, 8)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="saint_130"]
+resource_name = "saint_130"
+atlas = ExtResource("2_tex")
+region = Rect2(104, 78, 15, 8)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="saint_16"]
+resource_name = "saint_16"
+atlas = ExtResource("2_tex")
+region = Rect2(18, 0, 17, 25)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="saint_17"]
+resource_name = "saint_17"
+atlas = ExtResource("2_tex")
+region = Rect2(54, 0, 17, 25)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="saint_18"]
+resource_name = "saint_18"
+atlas = ExtResource("2_tex")
+region = Rect2(90, 0, 17, 25)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="saint_19"]
+resource_name = "saint_19"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 26, 17, 25)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="saint_192"]
+resource_name = "saint_192"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 104, 17, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="saint_193"]
+resource_name = "saint_193"
+atlas = ExtResource("2_tex")
+region = Rect2(18, 104, 17, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="saint_194"]
+resource_name = "saint_194"
+atlas = ExtResource("2_tex")
+region = Rect2(36, 104, 17, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="saint_195"]
+resource_name = "saint_195"
+atlas = ExtResource("2_tex")
+region = Rect2(54, 104, 17, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="saint_2"]
+resource_name = "saint_2"
+atlas = ExtResource("2_tex")
+region = Rect2(72, 0, 17, 25)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="saint_20"]
+resource_name = "saint_20"
+atlas = ExtResource("2_tex")
+region = Rect2(36, 26, 17, 25)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="saint_21"]
+resource_name = "saint_21"
+atlas = ExtResource("2_tex")
+region = Rect2(72, 26, 17, 25)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="saint_22"]
+resource_name = "saint_22"
+atlas = ExtResource("2_tex")
+region = Rect2(108, 26, 17, 25)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="saint_23"]
+resource_name = "saint_23"
+atlas = ExtResource("2_tex")
+region = Rect2(18, 52, 17, 25)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="saint_256"]
+resource_name = "saint_256"
+atlas = ExtResource("2_tex")
+region = Rect2(72, 104, 17, 13)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="saint_257"]
+resource_name = "saint_257"
+atlas = ExtResource("2_tex")
+region = Rect2(90, 104, 17, 13)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="saint_258"]
+resource_name = "saint_258"
+atlas = ExtResource("2_tex")
+region = Rect2(108, 104, 17, 13)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="saint_259"]
+resource_name = "saint_259"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 118, 17, 13)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="saint_3"]
+resource_name = "saint_3"
+atlas = ExtResource("2_tex")
+region = Rect2(108, 0, 17, 25)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="saint_320"]
+resource_name = "saint_320"
+atlas = ExtResource("2_tex")
+region = Rect2(18, 118, 9, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="saint_321"]
+resource_name = "saint_321"
+atlas = ExtResource("2_tex")
+region = Rect2(28, 118, 9, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="saint_322"]
+resource_name = "saint_322"
+atlas = ExtResource("2_tex")
+region = Rect2(38, 118, 9, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="saint_323"]
+resource_name = "saint_323"
+atlas = ExtResource("2_tex")
+region = Rect2(48, 118, 9, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="saint_324"]
+resource_name = "saint_324"
+atlas = ExtResource("2_tex")
+region = Rect2(58, 118, 9, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="saint_384"]
+resource_name = "saint_384"
+atlas = ExtResource("2_tex")
+region = Rect2(68, 118, 5, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="saint_385"]
+resource_name = "saint_385"
+atlas = ExtResource("2_tex")
+region = Rect2(74, 118, 5, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="saint_386"]
+resource_name = "saint_386"
+atlas = ExtResource("2_tex")
+region = Rect2(80, 118, 5, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="saint_4"]
+resource_name = "saint_4"
+atlas = ExtResource("2_tex")
+region = Rect2(18, 26, 17, 25)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="saint_5"]
+resource_name = "saint_5"
+atlas = ExtResource("2_tex")
+region = Rect2(54, 26, 17, 25)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="saint_6"]
+resource_name = "saint_6"
+atlas = ExtResource("2_tex")
+region = Rect2(90, 26, 17, 25)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="saint_64"]
+resource_name = "saint_64"
+atlas = ExtResource("2_tex")
+region = Rect2(36, 52, 23, 25)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="saint_65"]
+resource_name = "saint_65"
+atlas = ExtResource("2_tex")
+region = Rect2(84, 52, 23, 25)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="saint_66"]
+resource_name = "saint_66"
+atlas = ExtResource("2_tex")
+region = Rect2(24, 78, 23, 25)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="saint_7"]
+resource_name = "saint_7"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 52, 17, 25)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="saint_80"]
+resource_name = "saint_80"
+atlas = ExtResource("2_tex")
+region = Rect2(60, 52, 23, 25)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="saint_81"]
+resource_name = "saint_81"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 78, 23, 25)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="saint_82"]
+resource_name = "saint_82"
+atlas = ExtResource("2_tex")
+region = Rect2(48, 78, 23, 25)
+filter_clip = true
+
+[resource]
+script = ExtResource("1_sheet")
+sheet = ExtResource("2_tex")
+regions = Dictionary[int, AtlasTexture]({
+0: SubResource("saint_0"),
+1: SubResource("saint_1"),
+128: SubResource("saint_128"),
+129: SubResource("saint_129"),
+130: SubResource("saint_130"),
+16: SubResource("saint_16"),
+17: SubResource("saint_17"),
+18: SubResource("saint_18"),
+19: SubResource("saint_19"),
+192: SubResource("saint_192"),
+193: SubResource("saint_193"),
+194: SubResource("saint_194"),
+195: SubResource("saint_195"),
+2: SubResource("saint_2"),
+20: SubResource("saint_20"),
+21: SubResource("saint_21"),
+22: SubResource("saint_22"),
+23: SubResource("saint_23"),
+256: SubResource("saint_256"),
+257: SubResource("saint_257"),
+258: SubResource("saint_258"),
+259: SubResource("saint_259"),
+3: SubResource("saint_3"),
+320: SubResource("saint_320"),
+321: SubResource("saint_321"),
+322: SubResource("saint_322"),
+323: SubResource("saint_323"),
+324: SubResource("saint_324"),
+384: SubResource("saint_384"),
+385: SubResource("saint_385"),
+386: SubResource("saint_386"),
+4: SubResource("saint_4"),
+5: SubResource("saint_5"),
+6: SubResource("saint_6"),
+64: SubResource("saint_64"),
+65: SubResource("saint_65"),
+66: SubResource("saint_66"),
+7: SubResource("saint_7"),
+80: SubResource("saint_80"),
+81: SubResource("saint_81"),
+82: SubResource("saint_82")
+})
+pivots = Dictionary[int, Vector2]({
+0: Vector2(8.5, 25.0),
+1: Vector2(8.5, 25.0),
+128: Vector2(7.5, 8.0),
+129: Vector2(7.5, 8.0),
+130: Vector2(7.5, 8.0),
+16: Vector2(8.5, 25.0),
+17: Vector2(8.5, 25.0),
+18: Vector2(8.5, 25.0),
+19: Vector2(8.5, 25.0),
+192: Vector2(8.5, 11.0),
+193: Vector2(8.5, 11.0),
+194: Vector2(8.5, 11.0),
+195: Vector2(8.5, 11.0),
+2: Vector2(8.5, 25.0),
+20: Vector2(8.5, 25.0),
+21: Vector2(8.5, 25.0),
+22: Vector2(8.5, 25.0),
+23: Vector2(8.5, 25.0),
+256: Vector2(8.5, 13.0),
+257: Vector2(8.5, 13.0),
+258: Vector2(8.5, 13.0),
+259: Vector2(8.5, 13.0),
+3: Vector2(8.5, 25.0),
+320: Vector2(4.5, 15.0),
+321: Vector2(4.5, 15.0),
+322: Vector2(4.5, 15.0),
+323: Vector2(4.5, 15.0),
+324: Vector2(4.5, 15.0),
+384: Vector2(2.5, 9.0),
+385: Vector2(2.5, 9.0),
+386: Vector2(2.5, 9.0),
+4: Vector2(8.5, 25.0),
+5: Vector2(8.5, 25.0),
+6: Vector2(8.5, 25.0),
+64: Vector2(11.5, 25.0),
+65: Vector2(11.5, 25.0),
+66: Vector2(11.5, 25.0),
+7: Vector2(8.5, 25.0),
+80: Vector2(11.5, 25.0),
+81: Vector2(11.5, 25.0),
+82: Vector2(11.5, 25.0)
+})

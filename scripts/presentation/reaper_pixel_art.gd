@@ -1,12 +1,8 @@
 extends RefCounted
 
 # ---------------------------------------------------------------------------
-# ReaperPixelArt: the original, code-generated pixel art of the Desert
-# Reaper's normal attacks and skills (Reaper pixel effects). No PNG, no package file: small
-# palettes and hand-specified recipes (CureArt / GunslingerPixelArt /
-# ScattergunnerPixelArt pattern). Presentation only: nothing here is read by
-# contact, damage, timing, caps or audio routing. Names no autoload (tests may
-# preload it freely).
+# The reaper effects use the shared reaper.tres atlas.
+# Sheet regions and pivots are editable independently of damage and timing.
 #
 # OWNERSHIP
 # Player stamps AttackPayload.shot_style = STYLE_ID into a swing's snapshot
@@ -396,7 +392,8 @@ void fragment() {
 }
 """
 
-static var _atlas: ImageTexture = null
+const SHEET := preload("res://assets/sprites/effects/reaper.tres")
+static var _atlas: Texture2D = null
 # The CPU copy of the atlas (headless-safe art checks).
 static var _atlas_image: Image = null
 # key -> [Rect2i atlas rect, Vector2 pivot (texels), Rect2 uv rect]
@@ -597,7 +594,8 @@ static func atlas_texture() -> Texture2D:
 
 
 static func atlas_image() -> Image:
-	atlas_texture()
+	if _atlas_image == null:
+		_atlas_image = atlas_texture().get_image()
 	return _atlas_image
 
 
@@ -664,266 +662,12 @@ static func prewarm() -> void:
 	band_material(BAND_ACTIVE)
 
 
-# ------------------------------------------------------------- canvases --
-
-static func _disc(canvas: GunArt.Canvas, center: Vector2, radius: float, key: int) -> void:
-	var span := ceili(radius) + 1
-	for y in range(floori(center.y) - span, floori(center.y) + span + 1):
-		for x in range(floori(center.x) - span, floori(center.x) + span + 1):
-			var dx := float(x) + 0.5 - center.x
-			var dy := float(y) + 0.5 - center.y
-			if dx * dx + dy * dy <= radius * radius:
-				canvas.put(Vector2i(x, y), key)
-
-
-static func _ellipse(canvas: GunArt.Canvas, center: Vector2, rx: float, ry: float, key: int) -> void:
-	var span := ceili(maxf(rx, ry)) + 1
-	for y in range(floori(center.y) - span, floori(center.y) + span + 1):
-		for x in range(floori(center.x) - span, floori(center.x) + span + 1):
-			var dx := (float(x) + 0.5 - center.x) / rx
-			var dy := (float(y) + 0.5 - center.y) / ry
-			if dx * dx + dy * dy <= 1.0:
-				canvas.put(Vector2i(x, y), key)
-
-
-static func _drop(canvas: GunArt.Canvas, head: Vector2i, tail_key: int) -> void:
-	# A falling teardrop: bright head, body, darker tail (2-3 texels tall).
-	canvas.put(head, K_LIGHT)
-	canvas.put(head + Vector2i(0, 1), K_BODY)
-	if tail_key != K_EMPTY:
-		canvas.put(head + Vector2i(0, 2), tail_key)
-
-
-static func _outline(canvas: GunArt.Canvas) -> void:
-	# One tinted outline texel around every painted shape (4-neighbourhood).
-	var marks: Array[int] = []
-	for y in range(canvas.height):
-		for x in range(canvas.width):
-			if canvas.at(x, y) != K_EMPTY:
-				continue
-			for offset in GunArt.NEIGHBOURS:
-				var key := canvas.at(x + offset.x, y + offset.y)
-				if key != K_EMPTY and key != K_OUTLINE:
-					marks.append(y * canvas.width + x)
-					break
-	for index in marks:
-		canvas.keys[index] = K_OUTLINE
-
-
-static func _mirror(canvas: GunArt.Canvas) -> GunArt.Canvas:
-	var result := GunArt.Canvas.new(canvas.width, canvas.height)
-	for y in range(canvas.height):
-		for x in range(canvas.width):
-			result.keys[y * canvas.width + (canvas.width - 1 - x)] = canvas.keys[y * canvas.width + x]
-	return result
-
-
-static func _drops_canvas(frame: int) -> GunArt.Canvas:
-	# 2-3 small dark drops thrown off the struck body (centre pivot).
-	var canvas := GunArt.Canvas.new(DROPS_SIZE.x, DROPS_SIZE.y)
-	match frame:
-		0:
-			canvas.put(Vector2i(5, 6), K_CORE)
-			canvas.put(Vector2i(4, 6), K_BODY)
-			canvas.put(Vector2i(6, 6), K_BODY)
-			canvas.put(Vector2i(5, 5), K_LIGHT)
-			canvas.put(Vector2i(5, 7), K_DARK)
-			canvas.put(Vector2i(2, 4), K_BODY)
-			canvas.put(Vector2i(8, 3), K_BODY)
-		1:
-			_drop(canvas, Vector2i(2, 5), K_DARK)
-			_drop(canvas, Vector2i(5, 4), K_DARK)
-			_drop(canvas, Vector2i(8, 6), K_EMPTY)
-		_:
-			_drop(canvas, Vector2i(2, 8), K_DARK)
-			canvas.put(Vector2i(5, 9), K_DARK)
-			canvas.put(Vector2i(5, 8), K_BODY)
-			canvas.put(Vector2i(8, 10), K_DARK)
-	_outline(canvas)
-	return canvas
-
-
-static func _bead_canvas() -> GunArt.Canvas:
-	var canvas := GunArt.Canvas.new(BEAD_SIZE.x, BEAD_SIZE.y)
-	canvas.put(Vector2i(2, 1), K_LIGHT)
-	canvas.put(Vector2i(2, 2), K_BODY)
-	canvas.put(Vector2i(2, 3), K_DARK)
-	_outline(canvas)
-	return canvas
-
-
-static func _splash_canvas(frame: int) -> GunArt.Canvas:
-	var canvas := GunArt.Canvas.new(SPLASH_SIZE.x, SPLASH_SIZE.y)
-	if frame == 0:
-		canvas.put(Vector2i(4, 3), K_CORE)
-		canvas.put(Vector2i(3, 3), K_LIGHT)
-		canvas.put(Vector2i(5, 3), K_LIGHT)
-		canvas.put(Vector2i(4, 2), K_BODY)
-		canvas.put(Vector2i(4, 4), K_DARK)
-		canvas.put(Vector2i(2, 4), K_BODY)
-		canvas.put(Vector2i(6, 4), K_BODY)
-	else:
-		canvas.put(Vector2i(2, 4), K_DARK)
-		canvas.put(Vector2i(6, 4), K_DARK)
-		canvas.put(Vector2i(4, 5), K_DARK)
-		canvas.put(Vector2i(3, 2), K_BODY)
-		canvas.put(Vector2i(5, 2), K_BODY)
-	_outline(canvas)
-	return canvas
-
-
-static func _dust_canvas(frame: int) -> GunArt.Canvas:
-	# Sand Step kick: foot on the bottom edge, thrown to the right.
-	var canvas := GunArt.Canvas.new(DUST_SIZE.x, DUST_SIZE.y)
-	match frame:
-		0:
-			for x in range(2, 9):
-				canvas.put(Vector2i(x, 6), K_DARK if x % 2 == 0 else K_BODY)
-			_disc(canvas, Vector2(10.0, 4.6), 1.6, K_BODY)
-			canvas.put(Vector2i(10, 4), K_LIGHT)
-			canvas.put(Vector2i(6, 5), K_LIGHT)
-		1:
-			for x in range(2, 5):
-				canvas.put(Vector2i(x, 6), K_DARK)
-			_disc(canvas, Vector2(9.0, 4.0), 2.0, K_BODY)
-			canvas.put(Vector2i(8, 3), K_LIGHT)
-			canvas.put(Vector2i(9, 3), K_CORE)
-			_disc(canvas, Vector2(4.6, 5.2), 1.3, K_BODY)
-		_:
-			canvas.put(Vector2i(10, 2), K_DARK)
-			canvas.put(Vector2i(7, 4), K_BODY)
-			canvas.put(Vector2i(4, 6), K_DARK)
-			canvas.put(Vector2i(6, 5), K_DARK)
-	_outline(canvas)
-	return canvas
-
-
-static func _mote_canvas(frame: int) -> GunArt.Canvas:
-	var canvas := GunArt.Canvas.new(MOTE_SIZE.x, MOTE_SIZE.y)
-	if frame == 0:
-		canvas.put(Vector2i(2, 3), K_BODY)
-		canvas.put(Vector2i(3, 3), K_LIGHT)
-		canvas.put(Vector2i(4, 3), K_DARK)
-		canvas.put(Vector2i(3, 2), K_BODY)
-	else:
-		canvas.put(Vector2i(2, 3), K_DARK)
-		canvas.put(Vector2i(4, 2), K_DARK)
-	_outline(canvas)
-	return canvas
-
-
-static func _soul_canvas(frame: int) -> GunArt.Canvas:
-	# Soul Harvest: a pale flat ring at the feet, then two wisps rising.
-	var canvas := GunArt.Canvas.new(SOUL_SIZE.x, SOUL_SIZE.y)
-	match frame:
-		0:
-			_ellipse(canvas, Vector2(7.5, 7.5), 5.0, 1.2, K_BODY)
-			_ellipse(canvas, Vector2(7.5, 7.5), 2.5, 0.7, K_LIGHT)
-			canvas.put(Vector2i(7, 7), K_CORE)
-		1:
-			_ellipse(canvas, Vector2(7.5, 7.8), 4.0, 0.9, K_DARK)
-			for y in range(4, 7):
-				canvas.put(Vector2i(4, y), K_LIGHT)
-			canvas.put(Vector2i(4, 7), K_BODY)
-			for y in range(3, 6):
-				canvas.put(Vector2i(11, y), K_LIGHT)
-			canvas.put(Vector2i(11, 6), K_BODY)
-			canvas.put(Vector2i(7, 5), K_CORE)
-		2:
-			_ellipse(canvas, Vector2(7.5, 7.8), 2.5, 0.7, K_DARK)
-			canvas.put(Vector2i(4, 2), K_BODY)
-			canvas.put(Vector2i(4, 3), K_BODY)
-			canvas.put(Vector2i(11, 1), K_BODY)
-			canvas.put(Vector2i(11, 2), K_BODY)
-			canvas.put(Vector2i(7, 3), K_LIGHT)
-		_:
-			canvas.put(Vector2i(4, 1), K_DARK)
-			canvas.put(Vector2i(11, 1), K_DARK)
-			canvas.put(Vector2i(7, 7), K_DARK)
-	_outline(canvas)
-	return canvas
-
-
-static func _charge_canvas(frame: int) -> GunArt.Canvas:
-	# A small steel crescent (the stored Harvest Swing charge).
-	var canvas := GunArt.Canvas.new(CHARGE_SIZE.x, CHARGE_SIZE.y)
-	var outer := Vector2(5.5, 5.5)
-	var bite := Vector2(6.9, 4.3)
-	for y in range(CHARGE_SIZE.y):
-		for x in range(CHARGE_SIZE.x):
-			var at := Vector2(float(x) + 0.5, float(y) + 0.5)
-			if at.distance_to(outer) <= 3.7 and at.distance_to(bite) > 3.0:
-				canvas.put(Vector2i(x, y), K_LIGHT if at.distance_to(outer) > 2.7 else K_BODY)
-	canvas.put(Vector2i(3, 7), K_DARK)
-	if frame == CHARGE_GLINT:
-		canvas.put(Vector2i(2, 5), K_CORE)
-		canvas.put(Vector2i(4, 8), K_ACCENT)
-	_outline(canvas)
-	return canvas
-
-
-static func _center_pivot(canvas: GunArt.Canvas) -> Vector2:
-	return Vector2(float(canvas.width) * 0.5, float(canvas.height) * 0.5)
-
-
-static func _foot_pivot(canvas: GunArt.Canvas) -> Vector2:
-	return Vector2(float(canvas.width) * 0.5, float(canvas.height))
-
-
 static func _build_atlas() -> void:
-	# [key, Canvas, colours, pivot]
-	var entries: Array = []
-	for frame in range(frame_count(Kind.DROPS)):
-		var drops := _drops_canvas(frame)
-		entries.append([key_of(Kind.DROPS, 0, frame), drops, BLOOD_COLORS, _center_pivot(drops)])
-	var bead := _bead_canvas()
-	entries.append([key_of(Kind.BEAD, 0, 0), bead, BLOOD_COLORS, _center_pivot(bead)])
-	for frame in range(frame_count(Kind.SPLASH)):
-		var splash := _splash_canvas(frame)
-		entries.append([key_of(Kind.SPLASH, 0, frame), splash, BLOOD_COLORS, _center_pivot(splash)])
-	for frame in range(frame_count(Kind.DUST)):
-		var dust := _dust_canvas(frame)
-		entries.append([key_of(Kind.DUST, SIDE_RIGHT, frame), dust, SAND_COLORS, _foot_pivot(dust)])
-		entries.append([key_of(Kind.DUST, SIDE_LEFT, frame), _mirror(dust), SAND_COLORS, _foot_pivot(dust)])
-	for frame in range(frame_count(Kind.MOTE)):
-		var mote := _mote_canvas(frame)
-		entries.append([key_of(Kind.MOTE, 0, frame), mote, SAND_COLORS, _foot_pivot(mote)])
-	for frame in range(frame_count(Kind.SOUL)):
-		var soul := _soul_canvas(frame)
-		entries.append([key_of(Kind.SOUL, 0, frame), soul, SOUL_COLORS, _foot_pivot(soul)])
-	for frame in range(frame_count(Kind.CHARGE)):
-		var charge := _charge_canvas(frame)
-		entries.append([key_of(Kind.CHARGE, 0, frame), charge, STEEL_COLORS, _center_pivot(charge)])
-	# Shelf packing, one transparent gutter texel between cells.
-	var places: Array[Vector2i] = []
-	var cursor := Vector2i.ZERO
-	var row := 0
-	for entry: Array in entries:
-		var canvas: GunArt.Canvas = entry[1]
-		if cursor.x + canvas.width > ATLAS_WIDTH:
-			cursor = Vector2i(0, cursor.y + row + GUTTER)
-			row = 0
-		places.append(cursor)
-		cursor.x += canvas.width + GUTTER
-		row = maxi(row, canvas.height)
-	var height := cursor.y + row
-	var image := Image.create(ATLAS_WIDTH, height, false, Image.FORMAT_RGBA8)
-	image.fill(CLEAR)
-	_cells.clear()
-	for index in range(entries.size()):
-		var entry: Array = entries[index]
-		var canvas: GunArt.Canvas = entry[1]
-		var colors: Array = entry[2]
-		var origin := places[index]
-		for y in range(canvas.height):
-			for x in range(canvas.width):
-				var key := canvas.at(x, y)
-				if key != K_EMPTY:
-					var color: Color = colors[key]
-					image.set_pixel(origin.x + x, origin.y + y, Color(color.r, color.g, color.b, 1.0))
-		var rect := Rect2i(origin, Vector2i(canvas.width, canvas.height))
-		var uv := Rect2(Vector2(origin) / Vector2(ATLAS_WIDTH, height), Vector2(rect.size) / Vector2(ATLAS_WIDTH, height))
-		_cells[int(entry[0])] = [rect, entry[3], uv]
-	_atlas_image = image
-	_atlas = ImageTexture.create_from_image(image)
+	_atlas = SHEET.sheet
+	var size := _atlas.get_size()
+	for key: int in SHEET.regions:
+		var frame: AtlasTexture = SHEET.regions[key]
+		var rect := Rect2i(frame.region)
+		var uv := Rect2(frame.region.position / size, frame.region.size / size)
+		_cells[key] = [rect, SHEET.pivots[key], uv]
 	atlas_builds += 1

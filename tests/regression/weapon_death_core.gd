@@ -37,7 +37,7 @@ extends SceneTree
 #   art          one cached atlas, crisp alpha, fade copies, palettes, DIRECTED
 #                bursts (never a centred flat disc), the stronger shotgun burst,
 #                the split halves, body / heap / stump silhouettes, mirrors, the
-#                shared nearest atlas shader, no external asset
+#                shared nearest atlas shader, local preloaded sheet
 #   bounds       WeaponDeathFx without an arena: quotas, oldest eviction by
 #                records and by pieces, peaks, lifetime retirement, the clock
 #                (zero / negative / NaN / INF / long delta), the flow gate
@@ -706,8 +706,9 @@ func _test_art() -> void:
 	check(Art.quad() == Art.quad() and Art.upright_material() == material and Art.quad().material == material,
 		"one cached quad and material")
 	var source := FileAccess.get_file_as_string(ART_PATH)
-	check(not source.contains(".png") and not source.contains("load(\"res://assets") and not source.contains("http"),
-		"no external asset or download")
+	check(Art.atlas_texture().resource_path == "res://assets/sprites/effects/weapon_death.png"
+		and not source.contains("http") and not source.contains("Image.create("),
+		"uses the packaged death sheet without downloads or runtime painting")
 
 
 # ---------------------------------------------------------------- bounds --

@@ -1,12 +1,8 @@
 extends RefCounted
 
 # ---------------------------------------------------------------------------
-# GunslingerPixelArt: the original, code-generated pixel art of the
-# Gunslinger's attacks (Gunslinger pixel effects). No PNG, no package file: small palettes and
-# hand-specified recipes (CureArt / HazardPixelArt pattern), rasterized ONCE
-# per process into ONE shared, nearest-filtered atlas plus a few tiny ground
-# textures. Presentation only: nothing here is read by contact, damage,
-# timing, caps or audio. Names no autoload (tests may preload it freely).
+# The gunslinger effects use the shared gunslinger.tres atlas.
+# Sheet regions and pivots are editable independently of damage and timing.
 #
 # OWNERSHIP (the only gate for every Gunslinger-only look and report)
 # Player stamps AttackPayload.shot_style = STYLE_ID at the trigger when its
@@ -218,7 +214,8 @@ void fragment() {
 }
 """
 
-static var _atlas: ImageTexture = null
+const SHEET := preload("res://assets/sprites/effects/gunslinger.tres")
+static var _atlas: Texture2D = null
 # key -> [Rect2i atlas rect, Vector2 pivot (texels), Rect2 uv rect]
 static var _cells: Dictionary = {}
 static var _material: ShaderMaterial = null
@@ -391,378 +388,16 @@ static func colors_for(kind: int, variant: int) -> Array:
 	return BLAST_COLORS
 
 
-# ------------------------------------------------------------- canvases --
-
-class Canvas:
-	var width: int
-	var height: int
-	var keys: PackedByteArray
-
-	func _init(canvas_width: int, canvas_height: int) -> void:
-		width = canvas_width
-		height = canvas_height
-		keys = PackedByteArray()
-		keys.resize(canvas_width * canvas_height)
-		keys.fill(0)
-
-	func put(point: Vector2i, key: int) -> void:
-		# The one-texel border stays free for the outline pass.
-		if point.x < 1 or point.x > width - 2 or point.y < 1 or point.y > height - 2:
-			return
-		keys[point.y * width + point.x] = key
-
-	func at(x: int, y: int) -> int:
-		if x < 0 or x >= width or y < 0 or y >= height:
-			return 0
-		return keys[y * width + x]
-
-
-static func _step(octant: int, relative: int) -> Vector2i:
-	return STEPS[posmod(octant + relative, 8)]
-
-
-static func _disc(canvas: Canvas, center: Vector2, radius: float, key: int) -> void:
-	# Cells whose centre lies inside the circle (a crisp pixel circle).
-	var reach := ceili(radius) + 1
-	for y in range(floori(center.y) - reach, floori(center.y) + reach + 1):
-		for x in range(floori(center.x) - reach, floori(center.x) + reach + 1):
-			var dx := float(x) + 0.5 - center.x
-			var dy := float(y) + 0.5 - center.y
-			if dx * dx + dy * dy <= radius * radius:
-				canvas.put(Vector2i(x, y), key)
-
-
-static func _ragged(canvas: Canvas, center: Vector2, radius: float, jag: float, key: int, salt: int) -> void:
-	# A disc whose edge moves in or out by whole steps per 16 angular sectors
-	# (deterministic), for torn fire and smoke silhouettes.
-	var reach := ceili(radius + jag) + 1
-	for y in range(floori(center.y) - reach, floori(center.y) + reach + 1):
-		for x in range(floori(center.x) - reach, floori(center.x) + reach + 1):
-			var dx := float(x) + 0.5 - center.x
-			var dy := float(y) + 0.5 - center.y
-			var sector := floori((atan2(dy, dx) + PI) / TAU * 16.0) % 16
-			var edge := radius + jag * float(_hash(sector, salt, 7) % 3 - 1)
-			if dx * dx + dy * dy <= edge * edge:
-				canvas.put(Vector2i(x, y), key)
-
-
-static func _ellipse(canvas: Canvas, center: Vector2, rx: float, ry: float, key: int) -> void:
-	var reach := ceili(maxf(rx, ry)) + 1
-	for y in range(floori(center.y) - reach, floori(center.y) + reach + 1):
-		for x in range(floori(center.x) - reach, floori(center.x) + reach + 1):
-			var dx := (float(x) + 0.5 - center.x) / rx
-			var dy := (float(y) + 0.5 - center.y) / ry
-			if dx * dx + dy * dy <= 1.0:
-				canvas.put(Vector2i(x, y), key)
-
-
-static func _outline(canvas: Canvas) -> void:
-	# One tinted outline texel around every painted shape (4-neighbourhood),
-	# so every coloured texel is enclosed.
-	var marks: Array[int] = []
-	for y in range(canvas.height):
-		for x in range(canvas.width):
-			if canvas.at(x, y) != K_EMPTY:
-				continue
-			for offset in NEIGHBOURS:
-				var key := canvas.at(x + offset.x, y + offset.y)
-				if key != K_EMPTY and key != K_OUTLINE:
-					marks.append(y * canvas.width + x)
-					break
-	for index in marks:
-		canvas.keys[index] = K_OUTLINE
-
-
-static func _muzzle_canvas(variant: int, frame: int, octant: int) -> Canvas:
-	var size: int = MUZZLE_SIZES[variant]
-	var canvas := Canvas.new(size, size)
-	var pivot := Vector2i(size >> 1, size >> 1)
-	var recipe: Array = MUZZLE_RECIPES[variant]
-	var spec: Array = recipe[frame]
-	var center := pivot + _step(octant, 0) * int(spec[0])
-	var radius := float(spec[1])
-	for ray: Array in spec[4]:
-		var direction := _step(octant, int(ray[0]))
-		var from_k := int(ray[1])
-		var to_k := int(ray[2])
-		var split := from_k + ((to_k - from_k) >> 1)
-		for k in range(from_k, to_k + 1):
-			canvas.put(center + direction * k, int(ray[3]) if k <= split else int(ray[4]))
-	for dot: Array in spec[5]:
-		canvas.put(center + _step(octant, int(dot[0])) * int(dot[1]), int(dot[2]))
-	if radius > 0.0:
-		_disc(canvas, Vector2(center) + Vector2(0.5, 0.5), radius, int(spec[3]))
-		canvas.put(center, int(spec[2]))
-	elif radius > -0.5:
-		for offset in NEIGHBOURS:
-			canvas.put(center + offset, int(spec[3]))
-		canvas.put(center, int(spec[2]))
-	_outline(canvas)
-	return canvas
-
-
-static func _shot_canvas(hot: bool, crit: bool, frame: int, octant: int) -> Canvas:
-	# The slug: head on the pivot, tip one texel ahead, short tail behind.
-	var size := HOT_SHOT_SIZE if hot else SHOT_SIZE
-	var canvas := Canvas.new(size, size)
-	var head := Vector2i(size >> 1, size >> 1)
-	var ahead := _step(octant, 0)
-	var back := _step(octant, 4)
-	var side := _step(octant, 2)
-	var other := _step(octant, -2)
-	if hot:
-		# Coarse ember trail: detached blobs that hop by whole texels (every
-		# octant stays inside the 17-texel canvas with its outline).
-		if frame == 0:
-			canvas.put(head + back * 5, K_BODY)
-			canvas.put(head + back * 6 + side, K_DARK)
-			canvas.put(head + back * 7, K_DARK)
-		else:
-			canvas.put(head + back * 5 + other, K_BODY)
-			canvas.put(head + back * 6, K_DARK)
-			canvas.put(head + back * 4 + side, K_DARK)
-		canvas.put(head + back * 3, K_DARK)
-		canvas.put(head + back * 2, K_BODY)
-		canvas.put(head + back + side, K_BODY)
-		canvas.put(head + back + other, K_BODY)
-		canvas.put(head + back, K_BODY)
-		canvas.put(head + side, K_LIGHT)
-		canvas.put(head + other, K_LIGHT)
-	else:
-		canvas.put(head + back * 2, K_DARK)
-		canvas.put(head + back, K_BODY)
-		canvas.put(head + side, K_BODY)
-		canvas.put(head + other, K_BODY)
-	canvas.put(head, K_LIGHT)
-	canvas.put(head + ahead, K_CORE)
-	if crit:
-		canvas.put(head + side * 2, K_ACCENT)
-		canvas.put(head + other * 2, K_ACCENT)
-	_outline(canvas)
-	return canvas
-
-
-static func _hit_canvas(variant: int, frame: int) -> Canvas:
-	match variant:
-		HIT_PLAIN:
-			var canvas := Canvas.new(7, 7)
-			var c := Vector2i(3, 3)
-			match frame:
-				0:
-					for offset in NEIGHBOURS:
-						canvas.put(c + offset * 2, K_BODY)
-						canvas.put(c + offset, K_LIGHT)
-					canvas.put(c, K_CORE)
-				1:
-					for offset in NEIGHBOURS:
-						canvas.put(c + offset * 2, K_LIGHT)
-					for diagonal: Vector2i in [Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]:
-						canvas.put(c + diagonal, K_BODY)
-				_:
-					for diagonal: Vector2i in [Vector2i(2, 2), Vector2i(-2, 2), Vector2i(2, -2), Vector2i(-2, -2)]:
-						canvas.put(c + diagonal, K_DARK)
-			_outline(canvas)
-			return canvas
-		HIT_CRIT:
-			var canvas := Canvas.new(9, 9)
-			var c := Vector2i(4, 4)
-			for octant in range(8):
-				var length: int = CRIT_RAYS[octant]
-				match frame:
-					0:
-						for k in range(1, length + 1):
-							canvas.put(c + STEPS[octant] * k, K_LIGHT if k == 1 else K_BODY)
-					1:
-						for k in range(2, mini(length + 1, 3) + 1):
-							canvas.put(c + STEPS[octant] * k, K_BODY if k == 2 else K_DARK)
-					_:
-						if octant % 2 == 0:
-							canvas.put(c + STEPS[octant] * 3, K_DARK)
-			if frame == 0:
-				canvas.put(c, K_CORE)
-			_outline(canvas)
-			return canvas
-		HIT_PIERCE:
-			var canvas := Canvas.new(5, 5)
-			var c := Vector2i(2, 2)
-			if frame == 0:
-				for offset in NEIGHBOURS:
-					canvas.put(c + offset, K_BODY)
-				canvas.put(c, K_LIGHT)
-			else:
-				canvas.put(c, K_DARK)
-			_outline(canvas)
-			return canvas
-	var crit := Canvas.new(7, 7)
-	var middle := Vector2i(3, 3)
-	if frame == 0:
-		for octant in range(8):
-			var length: int = PIERCE_CRIT_RAYS[octant]
-			for k in range(1, length + 1):
-				crit.put(middle + STEPS[octant] * k, K_BODY)
-		crit.put(middle, K_LIGHT)
-	else:
-		for octant in [1, 5]:
-			crit.put(middle + STEPS[octant] * 2, K_DARK)
-	_outline(crit)
-	return crit
-
-
-static func _spark_canvas(frame: int, octant: int) -> Canvas:
-	# Gold sparks thrown along the NEW direction from the redirect point.
-	var canvas := Canvas.new(SPARK_SIZE, SPARK_SIZE)
-	var c := Vector2i(SPARK_SIZE >> 1, SPARK_SIZE >> 1)
-	var ahead := _step(octant, 0)
-	var left := _step(octant, 1)
-	var right := _step(octant, -1)
-	match frame:
-		0:
-			for k in range(1, 4):
-				canvas.put(c + ahead * k, K_LIGHT if k == 1 else K_BODY)
-			for k in range(1, 3):
-				canvas.put(c + left * k, K_BODY)
-				canvas.put(c + right * k, K_BODY)
-			canvas.put(c + _step(octant, 4), K_DARK)
-			canvas.put(c, K_CORE)
-		1:
-			for k in range(2, 5):
-				canvas.put(c + ahead * k, K_LIGHT if k == 2 else K_BODY)
-			for k in range(2, 4):
-				canvas.put(c + left * k, K_BODY if k == 2 else K_DARK)
-				canvas.put(c + right * k, K_BODY if k == 2 else K_DARK)
-		_:
-			canvas.put(c + ahead * 4, K_BODY)
-			canvas.put(c + left * 3, K_DARK)
-			canvas.put(c + right * 3, K_DARK)
-			canvas.put(c + _step(octant, 2) * 2, K_DARK)
-	_outline(canvas)
-	return canvas
-
-
-static func _blast_canvas(frame: int) -> Canvas:
-	# 24 x 24, foot on the bottom edge; the fireball centre sits at body
-	# height. Frames 0-5 burst, 6-7 the brief dark remnant near the ground.
-	var canvas := Canvas.new(BLAST_SIZE.x, BLAST_SIZE.y)
-	var c := Vector2(12.0, 14.0)
-	var ci := Vector2i(12, 14)
-	match frame:
-		0:
-			_ragged(canvas, c, 4.5, 0.0, K_LIGHT, 1)
-			# Flash spikes: two texels on the cardinals, one fleck on the diagonals.
-			for octant in range(8):
-				if octant % 2 == 0:
-					for k in range(5, 7):
-						canvas.put(ci + STEPS[octant] * k, K_BODY)
-				else:
-					canvas.put(ci + STEPS[octant] * 4, K_BODY)
-			_disc(canvas, c, 2.5, K_CORE)
-		1:
-			_ragged(canvas, c, 7.5, 1.0, K_BODY, 2)
-			_ragged(canvas, c, 5.0, 1.0, K_LIGHT, 3)
-			_disc(canvas, c, 2.5, K_CORE)
-			for index in range(6):
-				var angle := TAU * float(index) / 6.0 + 0.3
-				canvas.put(Vector2i(roundi(c.x + cos(angle) * 9.5), roundi(c.y + sin(angle) * 8.5)), K_ACCENT)
-		2:
-			_ragged(canvas, c, 9.0, 1.0, K_ACCENT, 4)
-			_ragged(canvas, c, 7.8, 1.0, K_BODY, 5)
-			_ragged(canvas, c, 5.5, 1.0, K_LIGHT, 6)
-			_disc(canvas, c, 1.8, K_CORE)
-		3:
-			_ragged(canvas, c + Vector2(0.0, -1.0), 5.0, 1.0, K_DARK, 7)
-			for index in range(6):
-				var angle := TAU * float(index) / 6.0
-				var lobe := c + Vector2(cos(angle) * 7.0, sin(angle) * 6.0)
-				_disc(canvas, lobe, 2.6, K_BODY if index % 2 == 0 else K_ACCENT)
-				canvas.put(Vector2i(floori(lobe.x), floori(lobe.y)), K_LIGHT)
-		4:
-			for index in range(5):
-				var angle := TAU * float(index) / 5.0 + 0.6
-				_disc(canvas, c + Vector2(cos(angle) * 4.5, sin(angle) * 4.0 - 2.0), 3.2, K_DARK)
-			for spot: Vector2i in [Vector2i(9, 9), Vector2i(15, 12), Vector2i(12, 16)]:
-				canvas.put(spot, K_ACCENT)
-		5:
-			_disc(canvas, Vector2(8.5, 10.0), 2.2, K_DARK)
-			_disc(canvas, Vector2(15.5, 9.0), 2.2, K_DARK)
-			_disc(canvas, Vector2(12.0, 6.5), 2.0, K_DARK)
-			canvas.put(Vector2i(10, 12), K_ACCENT)
-			canvas.put(Vector2i(14, 8), K_ACCENT)
-		6:
-			_ellipse(canvas, Vector2(12.0, 20.5), 7.5, 2.6, K_DARK)
-			for spot: Vector2i in [Vector2i(7, 21), Vector2i(12, 22), Vector2i(16, 20)]:
-				canvas.put(spot, K_ACCENT)
-		_:
-			_ellipse(canvas, Vector2(12.0, 21.5), 5.0, 1.8, K_DARK)
-			canvas.put(Vector2i(12, 22), K_ACCENT)
-	_outline(canvas)
-	return canvas
-
-
 static func _build_atlas() -> void:
-	# [key, Canvas, colours, pivot]
-	var entries: Array = []
-	for variant in range(4):
-		for frame in range(3):
-			for octant in range(8):
-				var canvas := _muzzle_canvas(variant, frame, octant)
-				entries.append([key_of(Kind.MUZZLE, variant, frame, octant), canvas, colors_for(Kind.MUZZLE, variant),
-					Vector2(float(canvas.width) * 0.5, float(canvas.height) * 0.5)])
-	for hot in [false, true]:
-		var kind: int = Kind.HOT_PROJECTILE if hot else Kind.PROJECTILE
-		for variant in range(4):
-			for frame in range(frame_count(kind, variant)):
-				for octant in range(8):
-					var canvas := _shot_canvas(hot, (variant & SHOT_CRIT) != 0, frame, octant)
-					entries.append([key_of(kind, variant, frame, octant), canvas, colors_for(kind, variant),
-						Vector2(float(canvas.width) * 0.5, float(canvas.height) * 0.5)])
-	for variant in range(4):
-		for frame in range(frame_count(Kind.HIT, variant)):
-			var canvas := _hit_canvas(variant, frame)
-			entries.append([key_of(Kind.HIT, variant, frame, 0), canvas, colors_for(Kind.HIT, variant),
-				Vector2(float(canvas.width) * 0.5, float(canvas.height) * 0.5)])
-	for frame in range(3):
-		for octant in range(8):
-			var canvas := _spark_canvas(frame, octant)
-			entries.append([key_of(Kind.SPARK, 0, frame, octant), canvas, SPARK_COLORS,
-				Vector2(float(canvas.width) * 0.5, float(canvas.height) * 0.5)])
-	for frame in range(BLAST_FRAMES):
-		entries.append([key_of(Kind.BLAST, 0, frame, 0), _blast_canvas(frame), BLAST_COLORS,
-			Vector2(float(BLAST_SIZE.x) * 0.5, float(BLAST_SIZE.y))])
-	# Shelf packing, one transparent gutter texel between cells.
-	var places: Array[Vector2i] = []
-	var cursor := Vector2i.ZERO
-	var row := 0
-	for entry: Array in entries:
-		var canvas: Canvas = entry[1]
-		if cursor.x + canvas.width > ATLAS_WIDTH:
-			cursor = Vector2i(0, cursor.y + row + GUTTER)
-			row = 0
-		places.append(cursor)
-		cursor.x += canvas.width + GUTTER
-		row = maxi(row, canvas.height)
-	var height := cursor.y + row
-	var image := Image.create(ATLAS_WIDTH, height, false, Image.FORMAT_RGBA8)
-	image.fill(CLEAR)
-	_cells.clear()
-	for index in range(entries.size()):
-		var entry: Array = entries[index]
-		var canvas: Canvas = entry[1]
-		var colors: Array = entry[2]
-		var origin := places[index]
-		for y in range(canvas.height):
-			for x in range(canvas.width):
-				var key := canvas.at(x, y)
-				if key != K_EMPTY:
-					var color: Color = colors[key]
-					image.set_pixel(origin.x + x, origin.y + y, Color(color.r, color.g, color.b, 1.0))
-		var rect := Rect2i(origin, Vector2i(canvas.width, canvas.height))
-		var uv := Rect2(Vector2(origin) / Vector2(ATLAS_WIDTH, height), Vector2(rect.size) / Vector2(ATLAS_WIDTH, height))
-		_cells[int(entry[0])] = [rect, entry[3], uv]
-	_atlas = ImageTexture.create_from_image(image)
+	_atlas = SHEET.sheet
+	var size := _atlas.get_size()
+	for key: int in SHEET.regions:
+		var frame: AtlasTexture = SHEET.regions[key]
+		var rect := Rect2i(frame.region)
+		var uv := Rect2(frame.region.position / size, frame.region.size / size)
+		_cells[key] = [rect, SHEET.pivots[key], uv]
 	atlas_builds += 1
 
-
-# ------------------------------------------------------------------ ground --
 
 static func _ground_material(image: Image, priority: int, scissor: bool) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
@@ -793,33 +428,10 @@ static func ring_material(frame: int) -> StandardMaterial3D:
 	return _ring_materials[clampi(frame, 0, RING_FRAMES - 1)]
 
 
+const MARKS := preload("res://assets/sprites/effects/marks.tres")
+
 static func ring_image(frame: int) -> Image:
-	# The discreet Steady Hand foot ring in 0.10 m cells (two fixed opacity
-	# steps per tone, nothing beyond 0.55 m).
-	var image := Image.create(RING_CELLS, RING_CELLS, false, Image.FORMAT_RGBA8)
-	image.fill(CLEAR)
-	var half := float(RING_CELLS) * 0.5
-	for y in range(RING_CELLS):
-		for x in range(RING_CELLS):
-			var d := Vector2(float(x) + 0.5 - half, float(y) + 0.5 - half).length() * CELL_SIZE
-			var color := CLEAR
-			match frame:
-				RING_APPEAR_0:
-					if d > 0.25 and d <= 0.35:
-						color = Color(RING_STEEL, 0.9)
-				RING_RELEASE_0:
-					if d > 0.35 and d <= 0.55:
-						color = Color(RING_WHITE, 0.95)
-				RING_RELEASE_1:
-					if d > 0.45 and d <= 0.55 and (x + y) % 2 == 0:
-						color = Color(RING_STEEL, 0.6)
-				_:
-					if d > 0.45 and d <= 0.55:
-						color = Color(RING_NAVY, 0.85)
-					elif d > 0.35 and d <= 0.45:
-						color = Color(RING_WHITE, 0.95) if frame == RING_APPEAR_1 else Color(RING_STEEL, 0.7)
-			image.set_pixel(x, y, color)
-	return image
+	return MARKS.regions[StringName("ring_%d" % clampi(frame, 0, RING_FRAMES-1))].get_image()
 
 
 static func mark_material() -> StandardMaterial3D:
@@ -829,28 +441,7 @@ static func mark_material() -> StandardMaterial3D:
 
 
 static func mark_image() -> Image:
-	# Powder Mark reticle: an amber ring, four gold notches, a hot centre.
-	var canvas := Canvas.new(MARK_TEXELS, MARK_TEXELS)
-	var middle := float(MARK_TEXELS) * 0.5
-	for y in range(MARK_TEXELS):
-		for x in range(MARK_TEXELS):
-			var d := Vector2(float(x) + 0.5 - middle, float(y) + 0.5 - middle).length()
-			if d > 3.2 and d <= 4.6:
-				canvas.put(Vector2i(x, y), K_BODY)
-	var c := Vector2i(MARK_TEXELS >> 1, MARK_TEXELS >> 1)
-	for offset in NEIGHBOURS:
-		canvas.put(c + offset * 3, K_LIGHT)
-	canvas.put(c, K_CORE)
-	_outline(canvas)
-	var image := Image.create(MARK_TEXELS, MARK_TEXELS, false, Image.FORMAT_RGBA8)
-	image.fill(CLEAR)
-	for y in range(MARK_TEXELS):
-		for x in range(MARK_TEXELS):
-			var key := canvas.at(x, y)
-			if key != K_EMPTY:
-				var color: Color = MARK_COLORS[key]
-				image.set_pixel(x, y, Color(color.r, color.g, color.b, 1.0))
-	return image
+	return MARKS.regions[&"powder"].get_image()
 
 
 static func rim_cells(radius: float) -> int:

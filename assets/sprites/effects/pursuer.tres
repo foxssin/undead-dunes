@@ -1,0 +1,220 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/presentation/ultimate_sheet.gd" id="1_sheet"]
+[ext_resource type="Texture2D" path="res://assets/sprites/effects/pursuer.png" id="2_tex"]
+
+[sub_resource type="AtlasTexture" id="pursuer_0"]
+resource_name = "pursuer_0"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 0, 17, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="pursuer_1"]
+resource_name = "pursuer_1"
+atlas = ExtResource("2_tex")
+region = Rect2(18, 0, 17, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="pursuer_128"]
+resource_name = "pursuer_128"
+atlas = ExtResource("2_tex")
+region = Rect2(48, 14, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="pursuer_129"]
+resource_name = "pursuer_129"
+atlas = ExtResource("2_tex")
+region = Rect2(60, 14, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="pursuer_130"]
+resource_name = "pursuer_130"
+atlas = ExtResource("2_tex")
+region = Rect2(72, 14, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="pursuer_131"]
+resource_name = "pursuer_131"
+atlas = ExtResource("2_tex")
+region = Rect2(84, 14, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="pursuer_136"]
+resource_name = "pursuer_136"
+atlas = ExtResource("2_tex")
+region = Rect2(96, 14, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="pursuer_137"]
+resource_name = "pursuer_137"
+atlas = ExtResource("2_tex")
+region = Rect2(108, 14, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="pursuer_138"]
+resource_name = "pursuer_138"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 28, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="pursuer_139"]
+resource_name = "pursuer_139"
+atlas = ExtResource("2_tex")
+region = Rect2(12, 28, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="pursuer_2"]
+resource_name = "pursuer_2"
+atlas = ExtResource("2_tex")
+region = Rect2(36, 0, 17, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="pursuer_64"]
+resource_name = "pursuer_64"
+atlas = ExtResource("2_tex")
+region = Rect2(54, 0, 7, 13)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="pursuer_65"]
+resource_name = "pursuer_65"
+atlas = ExtResource("2_tex")
+region = Rect2(62, 0, 7, 13)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="pursuer_66"]
+resource_name = "pursuer_66"
+atlas = ExtResource("2_tex")
+region = Rect2(70, 0, 7, 13)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="pursuer_67"]
+resource_name = "pursuer_67"
+atlas = ExtResource("2_tex")
+region = Rect2(78, 0, 7, 13)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="pursuer_68"]
+resource_name = "pursuer_68"
+atlas = ExtResource("2_tex")
+region = Rect2(86, 0, 7, 13)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="pursuer_72"]
+resource_name = "pursuer_72"
+atlas = ExtResource("2_tex")
+region = Rect2(94, 0, 7, 13)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="pursuer_73"]
+resource_name = "pursuer_73"
+atlas = ExtResource("2_tex")
+region = Rect2(102, 0, 7, 13)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="pursuer_74"]
+resource_name = "pursuer_74"
+atlas = ExtResource("2_tex")
+region = Rect2(110, 0, 7, 13)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="pursuer_75"]
+resource_name = "pursuer_75"
+atlas = ExtResource("2_tex")
+region = Rect2(118, 0, 7, 13)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="pursuer_76"]
+resource_name = "pursuer_76"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 14, 7, 13)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="pursuer_80"]
+resource_name = "pursuer_80"
+atlas = ExtResource("2_tex")
+region = Rect2(8, 14, 7, 13)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="pursuer_81"]
+resource_name = "pursuer_81"
+atlas = ExtResource("2_tex")
+region = Rect2(16, 14, 7, 13)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="pursuer_82"]
+resource_name = "pursuer_82"
+atlas = ExtResource("2_tex")
+region = Rect2(24, 14, 7, 13)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="pursuer_83"]
+resource_name = "pursuer_83"
+atlas = ExtResource("2_tex")
+region = Rect2(32, 14, 7, 13)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="pursuer_84"]
+resource_name = "pursuer_84"
+atlas = ExtResource("2_tex")
+region = Rect2(40, 14, 7, 13)
+filter_clip = true
+
+[resource]
+script = ExtResource("1_sheet")
+sheet = ExtResource("2_tex")
+regions = Dictionary[int, AtlasTexture]({
+0: SubResource("pursuer_0"),
+1: SubResource("pursuer_1"),
+128: SubResource("pursuer_128"),
+129: SubResource("pursuer_129"),
+130: SubResource("pursuer_130"),
+131: SubResource("pursuer_131"),
+136: SubResource("pursuer_136"),
+137: SubResource("pursuer_137"),
+138: SubResource("pursuer_138"),
+139: SubResource("pursuer_139"),
+2: SubResource("pursuer_2"),
+64: SubResource("pursuer_64"),
+65: SubResource("pursuer_65"),
+66: SubResource("pursuer_66"),
+67: SubResource("pursuer_67"),
+68: SubResource("pursuer_68"),
+72: SubResource("pursuer_72"),
+73: SubResource("pursuer_73"),
+74: SubResource("pursuer_74"),
+75: SubResource("pursuer_75"),
+76: SubResource("pursuer_76"),
+80: SubResource("pursuer_80"),
+81: SubResource("pursuer_81"),
+82: SubResource("pursuer_82"),
+83: SubResource("pursuer_83"),
+84: SubResource("pursuer_84")
+})
+pivots = Dictionary[int, Vector2]({
+0: Vector2(8.5, 11.0),
+1: Vector2(8.5, 11.0),
+128: Vector2(5.5, 11.0),
+129: Vector2(5.5, 11.0),
+130: Vector2(5.5, 11.0),
+131: Vector2(5.5, 11.0),
+136: Vector2(5.5, 11.0),
+137: Vector2(5.5, 11.0),
+138: Vector2(5.5, 11.0),
+139: Vector2(5.5, 11.0),
+2: Vector2(8.5, 11.0),
+64: Vector2(3.5, 13.0),
+65: Vector2(3.5, 13.0),
+66: Vector2(3.5, 13.0),
+67: Vector2(3.5, 13.0),
+68: Vector2(3.5, 13.0),
+72: Vector2(3.5, 13.0),
+73: Vector2(3.5, 13.0),
+74: Vector2(3.5, 13.0),
+75: Vector2(3.5, 13.0),
+76: Vector2(3.5, 13.0),
+80: Vector2(3.5, 13.0),
+81: Vector2(3.5, 13.0),
+82: Vector2(3.5, 13.0),
+83: Vector2(3.5, 13.0),
+84: Vector2(3.5, 13.0)
+})

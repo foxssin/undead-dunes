@@ -1,13 +1,8 @@
 extends RefCounted
 
 # ---------------------------------------------------------------------------
-# PursuerPixelArt: original, code-generated pixel art of the Gravebound
-# Pursuer's three attacks (Pursuer pixel effects): GRAVE CLEAVE (SECTOR), DEATH FURROW
-# (LANE pieces) and BURIAL RING (ARC pieces). No PNG, no package file: a small
-# bone / ivory + violet palette and hand-specified recipes (the CureArt /
-# AbominationPixelArt pattern). Presentation only: nothing here is read by
-# contact, damage, timing, caps, scheduling or audio. Names no autoload; safe
-# to preload early.
+# The pursuer effects use the shared pursuer.tres atlas.
+# Sheet regions and pivots are editable independently of damage and timing.
 #
 # GROUND (flat, 0.10 m cells like PixelShadows; ONE shared Shader)
 #   One ground plane per hazard piece, in the hazard node's LOCAL space
@@ -383,7 +378,8 @@ void fragment() {
 }
 """
 
-static var _atlas: ImageTexture = null
+const SHEET := preload("res://assets/sprites/effects/pursuer.tres")
+static var _atlas: Texture2D = null
 static var _atlas_image: Image = null
 # key -> [Rect2i atlas rect, Vector2 pivot (texels), Rect2 uv rect]
 static var _cells: Dictionary = {}
@@ -592,7 +588,8 @@ static func atlas_texture() -> Texture2D:
 
 
 static func atlas_image() -> Image:
-	atlas_texture()
+	if _atlas_image == null:
+		_atlas_image = atlas_texture().get_image()
 	return _atlas_image
 
 
@@ -641,215 +638,12 @@ static func prewarm() -> void:
 	ground_plane()
 
 
-# ---------------------------------------------------------------- canvases --
-
-static func _ellipse(canvas: GunArt.Canvas, center: Vector2, rx: float, ry: float, key: int) -> void:
-	var span := ceili(maxf(rx, ry)) + 1
-	for y in range(floori(center.y) - span, floori(center.y) + span + 1):
-		for x in range(floori(center.x) - span, floori(center.x) + span + 1):
-			var dx := (float(x) + 0.5 - center.x) / rx
-			var dy := (float(y) + 0.5 - center.y) / ry
-			if dx * dx + dy * dy <= 1.0:
-				canvas.put(Vector2i(x, y), key)
-
-
-static func _crescent(canvas: GunArt.Canvas, outer_center: Vector2, outer: float, inner_center: Vector2, inner: float,
-		key: int, edge_key: int) -> void:
-	# The texels inside the outer disc and outside the inner one; the outermost
-	# texel row of the blade gets edge_key (the bright cutting edge).
-	for y in range(canvas.height):
-		for x in range(canvas.width):
-			var point := Vector2(float(x) + 0.5, float(y) + 0.5)
-			var reach := point.distance_to(outer_center)
-			if reach <= outer and point.distance_to(inner_center) > inner:
-				canvas.put(Vector2i(x, y), edge_key if reach > outer - 1.0 else key)
-
-
-static func _spike(canvas: GunArt.Canvas, top: int, bottom: int, lean: int, base_half: float) -> void:
-	# One bone spike: a narrow tip widening to its base, light left flank,
-	# shaded right flank, a highlight tip texel.
-	var rows := maxi(bottom - top, 1)
-	for y in range(top, bottom + 1):
-		var share := float(y - top) / float(rows)
-		var half := lerpf(0.5, base_half, share)
-		var middle := float(canvas.width) * 0.5 + float(lean) * (1.0 - share)
-		for x in range(canvas.width):
-			var offset := float(x) + 0.5 - middle
-			if absf(offset) > half:
-				continue
-			var key := K_BODY
-			if y == top:
-				key = K_CORE
-			elif offset < -half + 1.0:
-				key = K_LIGHT
-			elif offset > half - 1.0:
-				key = K_DARK
-			canvas.put(Vector2i(x, y), key)
-
-
-static func _arch(canvas: GunArt.Canvas, center: Vector2, rx: float, ry: float, thickness: float, top_cut: float) -> void:
-	# A bone rib arch: the ring between two ellipses, upper half only, from
-	# the base row up to top_cut (a lower cut = a lower rise).
-	for y in range(canvas.height):
-		for x in range(canvas.width):
-			var dx := float(x) + 0.5 - center.x
-			var dy := float(y) + 0.5 - center.y
-			if dy > 0.0 or float(y) < top_cut:
-				continue
-			var outer := (dx * dx) / (rx * rx) + (dy * dy) / (ry * ry)
-			var inner := (dx * dx) / ((rx - thickness) * (rx - thickness)) + (dy * dy) / ((ry - thickness) * (ry - thickness))
-			if outer <= 1.0 and inner > 1.0:
-				canvas.put(Vector2i(x, y), K_LIGHT if dx < 0.0 else K_BODY)
-
-
-static func _outline(canvas: GunArt.Canvas) -> void:
-	var marks: Array[int] = []
-	for y in range(canvas.height):
-		for x in range(canvas.width):
-			if canvas.at(x, y) != K_EMPTY:
-				continue
-			for offset in GunArt.NEIGHBOURS:
-				var key := canvas.at(x + offset.x, y + offset.y)
-				if key != K_EMPTY and key != K_OUTLINE:
-					marks.append(y * canvas.width + x)
-					break
-	for index in marks:
-		canvas.keys[index] = K_OUTLINE
-
-
-static func _sickle_canvas(frame_index: int) -> GunArt.Canvas:
-	# The Grave Cleave's cut: an angular bone-white crescent with a violet
-	# grave glow under it; forming, full cut, breaking trail.
-	var canvas := GunArt.Canvas.new(SICKLE_SIZE.x, SICKLE_SIZE.y)
-	match frame_index:
-		SICKLE_FORMING:
-			_crescent(canvas, Vector2(8.5, 10.5), 6.0, Vector2(8.5, 11.6), 5.4, K_LIGHT, K_LIGHT)
-			canvas.put(Vector2i(3, 8), K_ACCENT)
-			canvas.put(Vector2i(13, 8), K_ACCENT)
-		SICKLE_FULL:
-			_crescent(canvas, Vector2(8.5, 10.2), 7.6, Vector2(8.5, 12.2), 6.4, K_LIGHT, K_CORE)
-			for x: int in [5, 8, 11]:
-				canvas.put(Vector2i(x, 8), K_ACCENT)
-			canvas.put(Vector2i(8, 6), K_DARK)
-		_:
-			_crescent(canvas, Vector2(8.5, 10.2), 7.6, Vector2(8.5, 12.2), 6.4, K_BODY, K_LIGHT)
-			for y in range(canvas.height):
-				for x in range(canvas.width):
-					if (x + y) % 3 == 0 and canvas.at(x, y) != K_EMPTY:
-						canvas.keys[y * canvas.width + x] = K_EMPTY
-			for at: Vector2i in [Vector2i(4, 8), Vector2i(12, 7), Vector2i(9, 9)]:
-				canvas.put(at, K_ACCENT)
-	_outline(canvas)
-	return canvas
-
-
-static func _spike_canvas(variant: int, frame_index: int) -> GunArt.Canvas:
-	# One Death Furrow bone spike; the variant changes lean and width so a run
-	# of spikes never repeats. Violet only at the cracked foot.
-	var canvas := GunArt.Canvas.new(SPIKE_SIZE.x, SPIKE_SIZE.y)
-	var lean := 1 if variant == 1 else (-1 if variant == 2 else 0)
-	var wide := 0.4 if variant == 0 else 0.0
-	match frame_index:
-		SPIKE_BUMP:
-			_ellipse(canvas, Vector2(3.5, 11.0), 2.4, 1.2, K_BODY)
-			canvas.put(Vector2i(3, 10), K_LIGHT)
-			canvas.put(Vector2i(2, 11), K_ACCENT)
-			canvas.put(Vector2i(4, 11), K_DARK)
-		SPIKE_HALF:
-			_spike(canvas, 7, 11, lean, 1.7 + wide)
-			canvas.put(Vector2i(1, 11), K_ACCENT)
-		SPIKE_FULL:
-			_spike(canvas, 2, 11, lean, 2.0 + wide)
-			canvas.put(Vector2i(1, 11), K_ACCENT)
-			canvas.put(Vector2i(5, 11), K_ACCENT)
-		SPIKE_BROKEN:
-			_spike(canvas, 6, 11, 0, 1.9 + wide)
-			canvas.put(Vector2i(3, 6), K_DARK)
-			canvas.put(Vector2i(5, 4), K_BODY)
-		_:
-			for at: Vector2i in [Vector2i(1, 11), Vector2i(3, 10), Vector2i(5, 11)]:
-				canvas.put(at, K_BODY)
-				canvas.put(at + Vector2i(0, 1), K_DARK)
-	_outline(canvas)
-	return canvas
-
-
-static func _rib_canvas(variant: int, frame_index: int) -> GunArt.Canvas:
-	# One Burial Ring bone arch (a rib rising out of the grave): low rise, high
-	# rise (two stepped drawings), collapse, rubble.
-	var canvas := GunArt.Canvas.new(RIB_SIZE.x, RIB_SIZE.y)
-	var rx := 4.6 if variant == 0 else 4.1
-	var shift := 0.0 if variant == 0 else 0.5
-	var base := Vector2(5.5 + shift, 10.0)
-	match frame_index:
-		RIB_LOW:
-			_arch(canvas, base, rx, 3.0, 1.3, 6.0)
-			canvas.put(Vector2i(2, 9), K_ACCENT)
-			canvas.put(Vector2i(8, 9), K_ACCENT)
-		RIB_HIGH:
-			_arch(canvas, base, rx, 8.0, 1.6, 0.0)
-			canvas.put(Vector2i(roundi(base.x - 0.5), 2), K_CORE)
-			canvas.put(Vector2i(2, 9), K_ACCENT)
-			canvas.put(Vector2i(8, 9), K_ACCENT)
-		RIB_COLLAPSE:
-			_arch(canvas, base, rx, 5.0, 1.5, 5.0)
-			for y in range(canvas.height):
-				for x in range(canvas.width):
-					if x >= 5 and x <= 6 and canvas.at(x, y) != K_EMPTY:
-						canvas.keys[y * canvas.width + x] = K_EMPTY
-			canvas.put(Vector2i(5, 9), K_DARK)
-		_:
-			for at: Vector2i in [Vector2i(2, 9), Vector2i(5, 8), Vector2i(8, 9)]:
-				canvas.put(at, K_BODY)
-				canvas.put(at + Vector2i(1, 0), K_DARK)
-	_outline(canvas)
-	return canvas
-
-
-static func _canvas(kind: int, variant: int, frame_index: int) -> GunArt.Canvas:
-	match kind:
-		Kind.SPIKE:
-			return _spike_canvas(variant, frame_index)
-		Kind.RIB:
-			return _rib_canvas(variant, frame_index)
-	return _sickle_canvas(frame_index)
-
-
 static func _build_atlas() -> void:
-	var entries: Array = []
-	for kind: int in [Kind.SICKLE, Kind.SPIKE, Kind.RIB]:
-		for variant in range(variant_count(kind)):
-			for frame_index in range(frame_count(kind)):
-				var canvas := _canvas(kind, variant, frame_index)
-				entries.append([key_of(kind, variant, frame_index), canvas, Vector2(float(canvas.width) * 0.5, float(canvas.height))])
-	var places: Array[Vector2i] = []
-	var cursor := Vector2i.ZERO
-	var row := 0
-	for entry: Array in entries:
-		var canvas: GunArt.Canvas = entry[1]
-		if cursor.x + canvas.width > ATLAS_WIDTH:
-			cursor = Vector2i(0, cursor.y + row + GUTTER)
-			row = 0
-		places.append(cursor)
-		cursor.x += canvas.width + GUTTER
-		row = maxi(row, canvas.height)
-	var height := cursor.y + row
-	var image := Image.create(ATLAS_WIDTH, height, false, Image.FORMAT_RGBA8)
-	image.fill(CLEAR)
-	_cells.clear()
-	for index in range(entries.size()):
-		var entry: Array = entries[index]
-		var canvas: GunArt.Canvas = entry[1]
-		var origin := places[index]
-		for y in range(canvas.height):
-			for x in range(canvas.width):
-				var key := canvas.at(x, y)
-				if key != K_EMPTY:
-					var color: Color = BONE_COLORS[key]
-					image.set_pixel(origin.x + x, origin.y + y, Color(color.r, color.g, color.b, 1.0))
-		var rect := Rect2i(origin, Vector2i(canvas.width, canvas.height))
-		var uv := Rect2(Vector2(origin) / Vector2(ATLAS_WIDTH, height), Vector2(rect.size) / Vector2(ATLAS_WIDTH, height))
-		_cells[int(entry[0])] = [rect, entry[2], uv]
-	_atlas_image = image
-	_atlas = ImageTexture.create_from_image(image)
+	_atlas = SHEET.sheet
+	var size := _atlas.get_size()
+	for key: int in SHEET.regions:
+		var frame: AtlasTexture = SHEET.regions[key]
+		var rect := Rect2i(frame.region)
+		var uv := Rect2(frame.region.position / size, frame.region.size / size)
+		_cells[key] = [rect, SHEET.pivots[key], uv]
 	atlas_builds += 1

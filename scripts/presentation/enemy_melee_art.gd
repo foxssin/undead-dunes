@@ -1,13 +1,8 @@
 extends RefCounted
 
 # ---------------------------------------------------------------------------
-# EnemyMeleeArt: the procedural pixel art of the enemy melee attacks
-# (docs/ARCHITECTURE.md "Enemy melee"). Presentation only; preloaded (never a global
-# class), no autoloads, no asset file. Same pipeline and pixel size as the
-# Bloated spit art (bloated_spit_art.gd: character maps, nearest filtering,
-# dark contour, unshaded Sprite3D). Every texture is generated ONCE and cached
-# (static, shared, never modified afterwards); sprites are pooled by the run's
-# EnemyMeleeService (at most MAX_SLOTS warnings), never created per attack.
+# The enemy_hits sheet supplies the shared attack sprites.
+# Ground sectors remain driven by the attack profile and world scale.
 #
 #   zone     the flat GROUND SECTOR of one strike: radius = the profile's REAL
 #            reach (the radial hit rule ends there for any part of the
@@ -42,63 +37,7 @@ const PROFILE_COLORS := {
 	&"scarab": Color(0.2, 0.8, 0.58),
 }
 
-const WALKER := [
-	"............",
-	"..C..C..C...",
-	"..C..C..C...",
-	"..CC.CC.CC..",
-	"...CCCCCCC..",
-	"...CPPPPCC..",
-	"....CCCCC...",
-	"............",
-	"..CCCCCCCC..",
-	"..C.P.P.PC..",
-	"..CCCCCCCC..",
-	"............",
-]
-const RUNNER := [
-	"............",
-	".C...C...C..",
-	"..C...C...C.",
-	"..PC..PC..PC",
-	"...C...C...C",
-	"...PC..PC..P",
-	"....C...C...",
-	"....PC..PC..",
-	".....C...C..",
-	".....P...P..",
-	"............",
-	"............",
-]
-const TANK := [
-	"............",
-	"...CCCCC....",
-	"..CPPPPCC...",
-	"..CCCCCCC...",
-	"..CPCPCPC...",
-	"..CCCCCCC...",
-	"...CCCCC....",
-	"....CCC.....",
-	"............",
-	".PPPPPPPPPP.",
-	".CCCCCCCCCC.",
-	"............",
-]
-const SCARAB := [
-	"............",
-	"..CC....CC..",
-	".CPC....CPC.",
-	".CC......CC.",
-	".C........C.",
-	".CC......CC.",
-	"..CC....CC..",
-	"...CC..CC...",
-	"....CPPC....",
-	"....CCCC....",
-	"............",
-	"............",
-]
-const ACCENTS := {&"walker": WALKER, &"runner": RUNNER, &"tank": TANK, &"scarab": SCARAB}
+const HITS := preload("res://assets/sprites/effects/enemy_hits.tres")
 
 static var _accents: Dictionary = {}
 static var _zones: Dictionary = {}
@@ -167,54 +106,12 @@ static func zone_image(color: Color, radius: int, arc_degrees: float) -> Image:
 	return image
 
 
-static func accent_texture(profile: StringName) -> ImageTexture:
-	var key: StringName = profile if ACCENTS.has(profile) else &"walker"
-	if _accents.has(key):
-		return _accents[key]
-	var result := ImageTexture.create_from_image(accent_image(ACCENTS[key], profile_color(key)))
-	_accents[key] = result
-	accents_built += 1
-	return result
-
-
-static func accent_image(rows: Array, color: Color) -> Image:
-	var height := rows.size()
-	var width := String(rows[0]).length()
-	var image := Image.create(width, height, false, Image.FORMAT_RGBA8)
-	image.fill(Color(0, 0, 0, 0))
-	for y in range(height):
-		var row := String(rows[y])
-		for x in range(row.length()):
-			match row[x]:
-				"C":
-					image.set_pixel(x, y, color)
-				"P":
-					image.set_pixel(x, y, PALE)
-	_add_contour(image)
-	return image
-
-
-static func _add_contour(image: Image) -> void:
-	# Every transparent pixel touching the silhouette becomes the dark contour.
-	var width := image.get_width()
-	var height := image.get_height()
-	var edge: Array[Vector2i] = []
-	for y in range(height):
-		for x in range(width):
-			if image.get_pixel(x, y).a > 0.0:
-				continue
-			var touches := false
-			for dy in range(-1, 2):
-				for dx in range(-1, 2):
-					var nx := x + dx
-					var ny := y + dy
-					if (dx != 0 or dy != 0) and nx >= 0 and ny >= 0 and nx < width and ny < height \
-							and image.get_pixel(nx, ny).a > 0.0:
-						touches = true
-			if touches:
-				edge.append(Vector2i(x, y))
-	for point in edge:
-		image.set_pixelv(point, DARK)
+static func accent_texture(profile: StringName) -> Texture2D:
+	var key: StringName = profile if HITS.regions.has(profile) and PROFILE_COLORS.has(profile) else &"walker"
+	if not _accents.has(key):
+		_accents[key] = HITS.regions[key]
+		accents_built += 1
+	return _accents[key] as Texture2D
 
 
 static func make_sprite(flat: bool) -> Sprite3D:

@@ -1,14 +1,8 @@
 extends RefCounted
 
 # ---------------------------------------------------------------------------
-# WalkerFleshArt: the procedural pixel art of the Walker's flesh throw
-# (docs/ARCHITECTURE.md "Walker flesh throw"). Presentation only (never read by the simulation); preloaded
-# (never a global class), no autoloads. Every texture is generated ONCE from
-# character maps and cached (static, shared, never modified afterwards): no
-# asset file, no per-enemy or per-shot texture or material. The SAME id set
-# and the same static API as BloatedSpitArt, so the shared HostileProjectiles
-# pool and SpitProjectile select an art PROFILE without any new code path;
-# the dark contour helper is BloatedSpitArt.add_contour (shared, not copied).
+# The enemy_hits sheet supplies the shared attack sprites.
+# Ground sectors remain driven by the attack profile and world scale.
 #
 #   glob     10 x 10  the flying meat chunk: raw red / dark red flesh, a pale
 #                     fat streak and a bone-white knob (reads as "meat", never
@@ -36,123 +30,21 @@ const GLOW := Color(0.95, 0.25, 0.18)
 # Render priority of the pooled warning charge (see overlay_charge).
 const CHARGE_RENDER_PRIORITY := 10
 
-const GLOB := [
-	"..........",
-	"...RRRB...",
-	"..RRPRBB..",
-	".RRPPRRBR.",
-	".RDRRRRRR.",
-	".RRRDRRPR.",
-	".DRRRRRRD.",
-	"..DRRDRD..",
-	"...DDDD...",
-	"..........",
-]
-const CHARGE := [
-	"............",
-	"....RRRB....",
-	"...RRPRBB...",
-	"..RRPPRRBR..",
-	".RRPPRRRRRR.",
-	".RDRRRDRRPR.",
-	".RRRRRRRRRR.",
-	".DRRDRRRRRD.",
-	"..DRRRRDRR..",
-	"...DRRRRD...",
-	"....DDDD....",
-	"............",
-]
-const HINT := [
-	"................................",
-	".DD.........DD.........DD.......",
-	"..RDD........RDD........RDD.....",
-	"...RRDD.......RRDD.......RRDD...",
-	"....PRRD.......PRRD.......PRRD..",
-	"...RRDD.......RRDD.......RRDD...",
-	"..RDD........RDD........RDD.....",
-	".DD.........DD.........DD.......",
-	"................................",
-]
-const TARGET := [
-	"................",
-	".....DDDDDD.....",
-	"...DD......DD...",
-	"..D..........D..",
-	".D.....RR.....D.",
-	".D.....RR.....D.",
-	"D......RR......D",
-	"D..RRRRPPRRRR..D",
-	"D..RRRRPPRRRR..D",
-	"D......RR......D",
-	".D.....RR.....D.",
-	".D.....RR.....D.",
-	"..D..........D..",
-	"...DD......DD...",
-	".....DDDDDD.....",
-	"................",
-]
-const SHADOW := [
-	"..........",
-	"..SSSSSS..",
-	".SSSSSSSS.",
-	".SSSSSSSS.",
-	"..SSSSSS..",
-	"..........",
-]
-const PUFF := [
-	"............",
-	"..R.....D...",
-	"...D.RR.R...",
-	".....RP.....",
-	".RD.RRPR.DR.",
-	"...RPRRPR...",
-	"...RPRRRD...",
-	".DR.RRRD.RD.",
-	".....RD.....",
-	"...R.DR.D...",
-	"..D.....R...",
-	"............",
-]
-const ROWS := {&"glob": GLOB, &"charge": CHARGE, &"hint": HINT, &"target": TARGET, &"shadow": SHADOW, &"puff": PUFF}
+const HITS := preload("res://assets/sprites/effects/enemy_hits.tres")
 const IDS := [&"glob", &"charge", &"hint", &"target", &"shadow", &"puff"]
 
 static var _textures: Dictionary = {}
 
 
-static func texture(id: StringName) -> ImageTexture:
-	if _textures.has(id):
-		return _textures[id]
-	var rows: Array = ROWS.get(id, GLOB)
-	var result := ImageTexture.create_from_image(image_from_rows(rows))
-	_textures[id] = result
-	return result
+static func texture(id: StringName) -> Texture2D:
+	var key: StringName = id if id in IDS else &"glob"
+	if not _textures.has(key):
+		_textures[key] = HITS.regions[StringName("walker_flesh_" + String(key))]
+	return _textures[key] as Texture2D
 
 
 static func cached_count() -> int:
 	return _textures.size()
-
-
-static func image_from_rows(rows: Array) -> Image:
-	var height := rows.size()
-	var width := String(rows[0]).length()
-	var image := Image.create(width, height, false, Image.FORMAT_RGBA8)
-	image.fill(Color(0, 0, 0, 0))
-	for y in range(height):
-		var row := String(rows[y])
-		for x in range(row.length()):
-			match row[x]:
-				"R":
-					image.set_pixel(x, y, RAW)
-				"D":
-					image.set_pixel(x, y, BLOOD)
-				"P":
-					image.set_pixel(x, y, FAT)
-				"B":
-					image.set_pixel(x, y, BONE)
-				"S":
-					image.set_pixel(x, y, DARK)
-	SpitArt.add_contour(image)
-	return image
 
 
 static func billboard(id: StringName) -> Sprite3D:

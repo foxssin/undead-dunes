@@ -1,0 +1,1388 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/presentation/ultimate_sheet.gd" id="1_sheet"]
+[ext_resource type="Texture2D" path="res://assets/sprites/effects/weapon_death.png" id="2_tex"]
+
+[sub_resource type="AtlasTexture" id="weapon_death_0"]
+resource_name = "weapon_death_0"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 0, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1"]
+resource_name = "weapon_death_1"
+atlas = ExtResource("2_tex")
+region = Rect2(112, 0, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_10"]
+resource_name = "weapon_death_10"
+atlas = ExtResource("2_tex")
+region = Rect2(28, 28, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1024"]
+resource_name = "weapon_death_1024"
+atlas = ExtResource("2_tex")
+region = Rect2(168, 168, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1025"]
+resource_name = "weapon_death_1025"
+atlas = ExtResource("2_tex")
+region = Rect2(192, 168, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1032"]
+resource_name = "weapon_death_1032"
+atlas = ExtResource("2_tex")
+region = Rect2(216, 168, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1033"]
+resource_name = "weapon_death_1033"
+atlas = ExtResource("2_tex")
+region = Rect2(240, 168, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1040"]
+resource_name = "weapon_death_1040"
+atlas = ExtResource("2_tex")
+region = Rect2(12, 196, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1041"]
+resource_name = "weapon_death_1041"
+atlas = ExtResource("2_tex")
+region = Rect2(36, 196, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1048"]
+resource_name = "weapon_death_1048"
+atlas = ExtResource("2_tex")
+region = Rect2(60, 196, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1049"]
+resource_name = "weapon_death_1049"
+atlas = ExtResource("2_tex")
+region = Rect2(84, 196, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1056"]
+resource_name = "weapon_death_1056"
+atlas = ExtResource("2_tex")
+region = Rect2(108, 196, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1057"]
+resource_name = "weapon_death_1057"
+atlas = ExtResource("2_tex")
+region = Rect2(132, 196, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_11"]
+resource_name = "weapon_death_11"
+atlas = ExtResource("2_tex")
+region = Rect2(140, 28, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1152"]
+resource_name = "weapon_death_1152"
+atlas = ExtResource("2_tex")
+region = Rect2(180, 168, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1153"]
+resource_name = "weapon_death_1153"
+atlas = ExtResource("2_tex")
+region = Rect2(204, 168, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1160"]
+resource_name = "weapon_death_1160"
+atlas = ExtResource("2_tex")
+region = Rect2(228, 168, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1161"]
+resource_name = "weapon_death_1161"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 196, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1168"]
+resource_name = "weapon_death_1168"
+atlas = ExtResource("2_tex")
+region = Rect2(24, 196, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1169"]
+resource_name = "weapon_death_1169"
+atlas = ExtResource("2_tex")
+region = Rect2(48, 196, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1176"]
+resource_name = "weapon_death_1176"
+atlas = ExtResource("2_tex")
+region = Rect2(72, 196, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1177"]
+resource_name = "weapon_death_1177"
+atlas = ExtResource("2_tex")
+region = Rect2(96, 196, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1184"]
+resource_name = "weapon_death_1184"
+atlas = ExtResource("2_tex")
+region = Rect2(120, 196, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1185"]
+resource_name = "weapon_death_1185"
+atlas = ExtResource("2_tex")
+region = Rect2(144, 196, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_128"]
+resource_name = "weapon_death_128"
+atlas = ExtResource("2_tex")
+region = Rect2(28, 0, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1280"]
+resource_name = "weapon_death_1280"
+atlas = ExtResource("2_tex")
+region = Rect2(156, 196, 21, 21)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1281"]
+resource_name = "weapon_death_1281"
+atlas = ExtResource("2_tex")
+region = Rect2(178, 196, 21, 21)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1282"]
+resource_name = "weapon_death_1282"
+atlas = ExtResource("2_tex")
+region = Rect2(200, 196, 21, 21)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1288"]
+resource_name = "weapon_death_1288"
+atlas = ExtResource("2_tex")
+region = Rect2(96, 228, 21, 21)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1289"]
+resource_name = "weapon_death_1289"
+atlas = ExtResource("2_tex")
+region = Rect2(118, 228, 21, 21)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_129"]
+resource_name = "weapon_death_129"
+atlas = ExtResource("2_tex")
+region = Rect2(140, 0, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1290"]
+resource_name = "weapon_death_1290"
+atlas = ExtResource("2_tex")
+region = Rect2(140, 228, 21, 21)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1296"]
+resource_name = "weapon_death_1296"
+atlas = ExtResource("2_tex")
+region = Rect2(64, 260, 21, 21)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1297"]
+resource_name = "weapon_death_1297"
+atlas = ExtResource("2_tex")
+region = Rect2(86, 260, 21, 21)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1298"]
+resource_name = "weapon_death_1298"
+atlas = ExtResource("2_tex")
+region = Rect2(108, 260, 21, 21)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_130"]
+resource_name = "weapon_death_130"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 28, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1304"]
+resource_name = "weapon_death_1304"
+atlas = ExtResource("2_tex")
+region = Rect2(32, 292, 21, 21)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1305"]
+resource_name = "weapon_death_1305"
+atlas = ExtResource("2_tex")
+region = Rect2(54, 292, 21, 21)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1306"]
+resource_name = "weapon_death_1306"
+atlas = ExtResource("2_tex")
+region = Rect2(76, 292, 21, 21)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_131"]
+resource_name = "weapon_death_131"
+atlas = ExtResource("2_tex")
+region = Rect2(112, 28, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1312"]
+resource_name = "weapon_death_1312"
+atlas = ExtResource("2_tex")
+region = Rect2(226, 292, 21, 21)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1313"]
+resource_name = "weapon_death_1313"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 324, 21, 21)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1314"]
+resource_name = "weapon_death_1314"
+atlas = ExtResource("2_tex")
+region = Rect2(22, 324, 21, 21)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1320"]
+resource_name = "weapon_death_1320"
+atlas = ExtResource("2_tex")
+region = Rect2(172, 324, 21, 21)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1321"]
+resource_name = "weapon_death_1321"
+atlas = ExtResource("2_tex")
+region = Rect2(194, 324, 21, 21)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1322"]
+resource_name = "weapon_death_1322"
+atlas = ExtResource("2_tex")
+region = Rect2(216, 324, 21, 21)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1328"]
+resource_name = "weapon_death_1328"
+atlas = ExtResource("2_tex")
+region = Rect2(128, 356, 21, 21)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1329"]
+resource_name = "weapon_death_1329"
+atlas = ExtResource("2_tex")
+region = Rect2(150, 356, 21, 21)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1330"]
+resource_name = "weapon_death_1330"
+atlas = ExtResource("2_tex")
+region = Rect2(172, 356, 21, 21)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1336"]
+resource_name = "weapon_death_1336"
+atlas = ExtResource("2_tex")
+region = Rect2(96, 388, 21, 21)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1337"]
+resource_name = "weapon_death_1337"
+atlas = ExtResource("2_tex")
+region = Rect2(118, 388, 21, 21)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1338"]
+resource_name = "weapon_death_1338"
+atlas = ExtResource("2_tex")
+region = Rect2(140, 388, 21, 21)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_136"]
+resource_name = "weapon_death_136"
+atlas = ExtResource("2_tex")
+region = Rect2(84, 0, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_137"]
+resource_name = "weapon_death_137"
+atlas = ExtResource("2_tex")
+region = Rect2(196, 0, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_138"]
+resource_name = "weapon_death_138"
+atlas = ExtResource("2_tex")
+region = Rect2(56, 28, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_139"]
+resource_name = "weapon_death_139"
+atlas = ExtResource("2_tex")
+region = Rect2(168, 28, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1536"]
+resource_name = "weapon_death_1536"
+atlas = ExtResource("2_tex")
+region = Rect2(222, 196, 31, 31)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1537"]
+resource_name = "weapon_death_1537"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 228, 31, 31)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1538"]
+resource_name = "weapon_death_1538"
+atlas = ExtResource("2_tex")
+region = Rect2(32, 228, 31, 31)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1539"]
+resource_name = "weapon_death_1539"
+atlas = ExtResource("2_tex")
+region = Rect2(64, 228, 31, 31)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1544"]
+resource_name = "weapon_death_1544"
+atlas = ExtResource("2_tex")
+region = Rect2(162, 228, 31, 31)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1545"]
+resource_name = "weapon_death_1545"
+atlas = ExtResource("2_tex")
+region = Rect2(194, 228, 31, 31)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1546"]
+resource_name = "weapon_death_1546"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 260, 31, 31)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1547"]
+resource_name = "weapon_death_1547"
+atlas = ExtResource("2_tex")
+region = Rect2(32, 260, 31, 31)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1552"]
+resource_name = "weapon_death_1552"
+atlas = ExtResource("2_tex")
+region = Rect2(130, 260, 31, 31)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1553"]
+resource_name = "weapon_death_1553"
+atlas = ExtResource("2_tex")
+region = Rect2(162, 260, 31, 31)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1554"]
+resource_name = "weapon_death_1554"
+atlas = ExtResource("2_tex")
+region = Rect2(194, 260, 31, 31)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1555"]
+resource_name = "weapon_death_1555"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 292, 31, 31)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1560"]
+resource_name = "weapon_death_1560"
+atlas = ExtResource("2_tex")
+region = Rect2(98, 292, 31, 31)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1561"]
+resource_name = "weapon_death_1561"
+atlas = ExtResource("2_tex")
+region = Rect2(130, 292, 31, 31)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1562"]
+resource_name = "weapon_death_1562"
+atlas = ExtResource("2_tex")
+region = Rect2(162, 292, 31, 31)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1563"]
+resource_name = "weapon_death_1563"
+atlas = ExtResource("2_tex")
+region = Rect2(194, 292, 31, 31)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1568"]
+resource_name = "weapon_death_1568"
+atlas = ExtResource("2_tex")
+region = Rect2(44, 324, 31, 31)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1569"]
+resource_name = "weapon_death_1569"
+atlas = ExtResource("2_tex")
+region = Rect2(76, 324, 31, 31)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1570"]
+resource_name = "weapon_death_1570"
+atlas = ExtResource("2_tex")
+region = Rect2(108, 324, 31, 31)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1571"]
+resource_name = "weapon_death_1571"
+atlas = ExtResource("2_tex")
+region = Rect2(140, 324, 31, 31)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1576"]
+resource_name = "weapon_death_1576"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 356, 31, 31)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1577"]
+resource_name = "weapon_death_1577"
+atlas = ExtResource("2_tex")
+region = Rect2(32, 356, 31, 31)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1578"]
+resource_name = "weapon_death_1578"
+atlas = ExtResource("2_tex")
+region = Rect2(64, 356, 31, 31)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1579"]
+resource_name = "weapon_death_1579"
+atlas = ExtResource("2_tex")
+region = Rect2(96, 356, 31, 31)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1584"]
+resource_name = "weapon_death_1584"
+atlas = ExtResource("2_tex")
+region = Rect2(194, 356, 31, 31)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1585"]
+resource_name = "weapon_death_1585"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 388, 31, 31)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1586"]
+resource_name = "weapon_death_1586"
+atlas = ExtResource("2_tex")
+region = Rect2(32, 388, 31, 31)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1587"]
+resource_name = "weapon_death_1587"
+atlas = ExtResource("2_tex")
+region = Rect2(64, 388, 31, 31)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1592"]
+resource_name = "weapon_death_1592"
+atlas = ExtResource("2_tex")
+region = Rect2(162, 388, 31, 31)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1593"]
+resource_name = "weapon_death_1593"
+atlas = ExtResource("2_tex")
+region = Rect2(194, 388, 31, 31)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1594"]
+resource_name = "weapon_death_1594"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 420, 31, 31)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1595"]
+resource_name = "weapon_death_1595"
+atlas = ExtResource("2_tex")
+region = Rect2(32, 420, 31, 31)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1792"]
+resource_name = "weapon_death_1792"
+atlas = ExtResource("2_tex")
+region = Rect2(64, 420, 5, 6)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1793"]
+resource_name = "weapon_death_1793"
+atlas = ExtResource("2_tex")
+region = Rect2(76, 420, 5, 6)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1920"]
+resource_name = "weapon_death_1920"
+atlas = ExtResource("2_tex")
+region = Rect2(70, 420, 5, 6)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_1921"]
+resource_name = "weapon_death_1921"
+atlas = ExtResource("2_tex")
+region = Rect2(82, 420, 5, 6)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_2"]
+resource_name = "weapon_death_2"
+atlas = ExtResource("2_tex")
+region = Rect2(224, 0, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_2048"]
+resource_name = "weapon_death_2048"
+atlas = ExtResource("2_tex")
+region = Rect2(88, 420, 33, 13)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_2049"]
+resource_name = "weapon_death_2049"
+atlas = ExtResource("2_tex")
+region = Rect2(156, 420, 33, 13)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_2050"]
+resource_name = "weapon_death_2050"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 452, 33, 13)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_2056"]
+resource_name = "weapon_death_2056"
+atlas = ExtResource("2_tex")
+region = Rect2(122, 420, 33, 13)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_2057"]
+resource_name = "weapon_death_2057"
+atlas = ExtResource("2_tex")
+region = Rect2(190, 420, 33, 13)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_2058"]
+resource_name = "weapon_death_2058"
+atlas = ExtResource("2_tex")
+region = Rect2(34, 452, 33, 13)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_2304"]
+resource_name = "weapon_death_2304"
+atlas = ExtResource("2_tex")
+region = Rect2(68, 452, 31, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_2305"]
+resource_name = "weapon_death_2305"
+atlas = ExtResource("2_tex")
+region = Rect2(132, 452, 31, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_2306"]
+resource_name = "weapon_death_2306"
+atlas = ExtResource("2_tex")
+region = Rect2(196, 452, 31, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_2312"]
+resource_name = "weapon_death_2312"
+atlas = ExtResource("2_tex")
+region = Rect2(100, 452, 31, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_2313"]
+resource_name = "weapon_death_2313"
+atlas = ExtResource("2_tex")
+region = Rect2(164, 452, 31, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_2314"]
+resource_name = "weapon_death_2314"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 470, 31, 17)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_256"]
+resource_name = "weapon_death_256"
+atlas = ExtResource("2_tex")
+region = Rect2(196, 28, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_2560"]
+resource_name = "weapon_death_2560"
+atlas = ExtResource("2_tex")
+region = Rect2(32, 470, 19, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_2561"]
+resource_name = "weapon_death_2561"
+atlas = ExtResource("2_tex")
+region = Rect2(72, 470, 19, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_2562"]
+resource_name = "weapon_death_2562"
+atlas = ExtResource("2_tex")
+region = Rect2(112, 470, 19, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_2568"]
+resource_name = "weapon_death_2568"
+atlas = ExtResource("2_tex")
+region = Rect2(152, 470, 29, 19)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_2569"]
+resource_name = "weapon_death_2569"
+atlas = ExtResource("2_tex")
+region = Rect2(212, 470, 29, 19)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_257"]
+resource_name = "weapon_death_257"
+atlas = ExtResource("2_tex")
+region = Rect2(56, 56, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_2570"]
+resource_name = "weapon_death_2570"
+atlas = ExtResource("2_tex")
+region = Rect2(30, 490, 29, 19)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_258"]
+resource_name = "weapon_death_258"
+atlas = ExtResource("2_tex")
+region = Rect2(168, 56, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_259"]
+resource_name = "weapon_death_259"
+atlas = ExtResource("2_tex")
+region = Rect2(28, 84, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_264"]
+resource_name = "weapon_death_264"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 56, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_265"]
+resource_name = "weapon_death_265"
+atlas = ExtResource("2_tex")
+region = Rect2(112, 56, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_266"]
+resource_name = "weapon_death_266"
+atlas = ExtResource("2_tex")
+region = Rect2(224, 56, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_267"]
+resource_name = "weapon_death_267"
+atlas = ExtResource("2_tex")
+region = Rect2(84, 84, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_2688"]
+resource_name = "weapon_death_2688"
+atlas = ExtResource("2_tex")
+region = Rect2(52, 470, 19, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_2689"]
+resource_name = "weapon_death_2689"
+atlas = ExtResource("2_tex")
+region = Rect2(92, 470, 19, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_2690"]
+resource_name = "weapon_death_2690"
+atlas = ExtResource("2_tex")
+region = Rect2(132, 470, 19, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_2696"]
+resource_name = "weapon_death_2696"
+atlas = ExtResource("2_tex")
+region = Rect2(182, 470, 29, 19)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_2697"]
+resource_name = "weapon_death_2697"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 490, 29, 19)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_2698"]
+resource_name = "weapon_death_2698"
+atlas = ExtResource("2_tex")
+region = Rect2(60, 490, 29, 19)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_2816"]
+resource_name = "weapon_death_2816"
+atlas = ExtResource("2_tex")
+region = Rect2(90, 490, 35, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_2817"]
+resource_name = "weapon_death_2817"
+atlas = ExtResource("2_tex")
+region = Rect2(162, 490, 35, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_2824"]
+resource_name = "weapon_death_2824"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 510, 35, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_2825"]
+resource_name = "weapon_death_2825"
+atlas = ExtResource("2_tex")
+region = Rect2(72, 510, 35, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_2944"]
+resource_name = "weapon_death_2944"
+atlas = ExtResource("2_tex")
+region = Rect2(126, 490, 35, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_2945"]
+resource_name = "weapon_death_2945"
+atlas = ExtResource("2_tex")
+region = Rect2(198, 490, 35, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_2952"]
+resource_name = "weapon_death_2952"
+atlas = ExtResource("2_tex")
+region = Rect2(36, 510, 35, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_2953"]
+resource_name = "weapon_death_2953"
+atlas = ExtResource("2_tex")
+region = Rect2(108, 510, 35, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_3"]
+resource_name = "weapon_death_3"
+atlas = ExtResource("2_tex")
+region = Rect2(84, 28, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_384"]
+resource_name = "weapon_death_384"
+atlas = ExtResource("2_tex")
+region = Rect2(224, 28, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_385"]
+resource_name = "weapon_death_385"
+atlas = ExtResource("2_tex")
+region = Rect2(84, 56, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_386"]
+resource_name = "weapon_death_386"
+atlas = ExtResource("2_tex")
+region = Rect2(196, 56, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_387"]
+resource_name = "weapon_death_387"
+atlas = ExtResource("2_tex")
+region = Rect2(56, 84, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_392"]
+resource_name = "weapon_death_392"
+atlas = ExtResource("2_tex")
+region = Rect2(28, 56, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_393"]
+resource_name = "weapon_death_393"
+atlas = ExtResource("2_tex")
+region = Rect2(140, 56, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_394"]
+resource_name = "weapon_death_394"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 84, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_395"]
+resource_name = "weapon_death_395"
+atlas = ExtResource("2_tex")
+region = Rect2(112, 84, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_512"]
+resource_name = "weapon_death_512"
+atlas = ExtResource("2_tex")
+region = Rect2(140, 84, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_513"]
+resource_name = "weapon_death_513"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 112, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_514"]
+resource_name = "weapon_death_514"
+atlas = ExtResource("2_tex")
+region = Rect2(112, 112, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_515"]
+resource_name = "weapon_death_515"
+atlas = ExtResource("2_tex")
+region = Rect2(224, 112, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_520"]
+resource_name = "weapon_death_520"
+atlas = ExtResource("2_tex")
+region = Rect2(196, 84, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_521"]
+resource_name = "weapon_death_521"
+atlas = ExtResource("2_tex")
+region = Rect2(56, 112, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_522"]
+resource_name = "weapon_death_522"
+atlas = ExtResource("2_tex")
+region = Rect2(168, 112, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_523"]
+resource_name = "weapon_death_523"
+atlas = ExtResource("2_tex")
+region = Rect2(28, 140, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_640"]
+resource_name = "weapon_death_640"
+atlas = ExtResource("2_tex")
+region = Rect2(168, 84, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_641"]
+resource_name = "weapon_death_641"
+atlas = ExtResource("2_tex")
+region = Rect2(28, 112, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_642"]
+resource_name = "weapon_death_642"
+atlas = ExtResource("2_tex")
+region = Rect2(140, 112, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_643"]
+resource_name = "weapon_death_643"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 140, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_648"]
+resource_name = "weapon_death_648"
+atlas = ExtResource("2_tex")
+region = Rect2(224, 84, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_649"]
+resource_name = "weapon_death_649"
+atlas = ExtResource("2_tex")
+region = Rect2(84, 112, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_650"]
+resource_name = "weapon_death_650"
+atlas = ExtResource("2_tex")
+region = Rect2(196, 112, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_651"]
+resource_name = "weapon_death_651"
+atlas = ExtResource("2_tex")
+region = Rect2(56, 140, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_768"]
+resource_name = "weapon_death_768"
+atlas = ExtResource("2_tex")
+region = Rect2(84, 140, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_769"]
+resource_name = "weapon_death_769"
+atlas = ExtResource("2_tex")
+region = Rect2(196, 140, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_770"]
+resource_name = "weapon_death_770"
+atlas = ExtResource("2_tex")
+region = Rect2(56, 168, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_776"]
+resource_name = "weapon_death_776"
+atlas = ExtResource("2_tex")
+region = Rect2(140, 140, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_777"]
+resource_name = "weapon_death_777"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 168, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_778"]
+resource_name = "weapon_death_778"
+atlas = ExtResource("2_tex")
+region = Rect2(112, 168, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_8"]
+resource_name = "weapon_death_8"
+atlas = ExtResource("2_tex")
+region = Rect2(56, 0, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_896"]
+resource_name = "weapon_death_896"
+atlas = ExtResource("2_tex")
+region = Rect2(112, 140, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_897"]
+resource_name = "weapon_death_897"
+atlas = ExtResource("2_tex")
+region = Rect2(224, 140, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_898"]
+resource_name = "weapon_death_898"
+atlas = ExtResource("2_tex")
+region = Rect2(84, 168, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_9"]
+resource_name = "weapon_death_9"
+atlas = ExtResource("2_tex")
+region = Rect2(168, 0, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_904"]
+resource_name = "weapon_death_904"
+atlas = ExtResource("2_tex")
+region = Rect2(168, 140, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_905"]
+resource_name = "weapon_death_905"
+atlas = ExtResource("2_tex")
+region = Rect2(28, 168, 27, 27)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_death_906"]
+resource_name = "weapon_death_906"
+atlas = ExtResource("2_tex")
+region = Rect2(140, 168, 27, 27)
+filter_clip = true
+
+[resource]
+script = ExtResource("1_sheet")
+sheet = ExtResource("2_tex")
+regions = Dictionary[int, AtlasTexture]({
+0: SubResource("weapon_death_0"),
+1: SubResource("weapon_death_1"),
+10: SubResource("weapon_death_10"),
+1024: SubResource("weapon_death_1024"),
+1025: SubResource("weapon_death_1025"),
+1032: SubResource("weapon_death_1032"),
+1033: SubResource("weapon_death_1033"),
+1040: SubResource("weapon_death_1040"),
+1041: SubResource("weapon_death_1041"),
+1048: SubResource("weapon_death_1048"),
+1049: SubResource("weapon_death_1049"),
+1056: SubResource("weapon_death_1056"),
+1057: SubResource("weapon_death_1057"),
+11: SubResource("weapon_death_11"),
+1152: SubResource("weapon_death_1152"),
+1153: SubResource("weapon_death_1153"),
+1160: SubResource("weapon_death_1160"),
+1161: SubResource("weapon_death_1161"),
+1168: SubResource("weapon_death_1168"),
+1169: SubResource("weapon_death_1169"),
+1176: SubResource("weapon_death_1176"),
+1177: SubResource("weapon_death_1177"),
+1184: SubResource("weapon_death_1184"),
+1185: SubResource("weapon_death_1185"),
+128: SubResource("weapon_death_128"),
+1280: SubResource("weapon_death_1280"),
+1281: SubResource("weapon_death_1281"),
+1282: SubResource("weapon_death_1282"),
+1288: SubResource("weapon_death_1288"),
+1289: SubResource("weapon_death_1289"),
+129: SubResource("weapon_death_129"),
+1290: SubResource("weapon_death_1290"),
+1296: SubResource("weapon_death_1296"),
+1297: SubResource("weapon_death_1297"),
+1298: SubResource("weapon_death_1298"),
+130: SubResource("weapon_death_130"),
+1304: SubResource("weapon_death_1304"),
+1305: SubResource("weapon_death_1305"),
+1306: SubResource("weapon_death_1306"),
+131: SubResource("weapon_death_131"),
+1312: SubResource("weapon_death_1312"),
+1313: SubResource("weapon_death_1313"),
+1314: SubResource("weapon_death_1314"),
+1320: SubResource("weapon_death_1320"),
+1321: SubResource("weapon_death_1321"),
+1322: SubResource("weapon_death_1322"),
+1328: SubResource("weapon_death_1328"),
+1329: SubResource("weapon_death_1329"),
+1330: SubResource("weapon_death_1330"),
+1336: SubResource("weapon_death_1336"),
+1337: SubResource("weapon_death_1337"),
+1338: SubResource("weapon_death_1338"),
+136: SubResource("weapon_death_136"),
+137: SubResource("weapon_death_137"),
+138: SubResource("weapon_death_138"),
+139: SubResource("weapon_death_139"),
+1536: SubResource("weapon_death_1536"),
+1537: SubResource("weapon_death_1537"),
+1538: SubResource("weapon_death_1538"),
+1539: SubResource("weapon_death_1539"),
+1544: SubResource("weapon_death_1544"),
+1545: SubResource("weapon_death_1545"),
+1546: SubResource("weapon_death_1546"),
+1547: SubResource("weapon_death_1547"),
+1552: SubResource("weapon_death_1552"),
+1553: SubResource("weapon_death_1553"),
+1554: SubResource("weapon_death_1554"),
+1555: SubResource("weapon_death_1555"),
+1560: SubResource("weapon_death_1560"),
+1561: SubResource("weapon_death_1561"),
+1562: SubResource("weapon_death_1562"),
+1563: SubResource("weapon_death_1563"),
+1568: SubResource("weapon_death_1568"),
+1569: SubResource("weapon_death_1569"),
+1570: SubResource("weapon_death_1570"),
+1571: SubResource("weapon_death_1571"),
+1576: SubResource("weapon_death_1576"),
+1577: SubResource("weapon_death_1577"),
+1578: SubResource("weapon_death_1578"),
+1579: SubResource("weapon_death_1579"),
+1584: SubResource("weapon_death_1584"),
+1585: SubResource("weapon_death_1585"),
+1586: SubResource("weapon_death_1586"),
+1587: SubResource("weapon_death_1587"),
+1592: SubResource("weapon_death_1592"),
+1593: SubResource("weapon_death_1593"),
+1594: SubResource("weapon_death_1594"),
+1595: SubResource("weapon_death_1595"),
+1792: SubResource("weapon_death_1792"),
+1793: SubResource("weapon_death_1793"),
+1920: SubResource("weapon_death_1920"),
+1921: SubResource("weapon_death_1921"),
+2: SubResource("weapon_death_2"),
+2048: SubResource("weapon_death_2048"),
+2049: SubResource("weapon_death_2049"),
+2050: SubResource("weapon_death_2050"),
+2056: SubResource("weapon_death_2056"),
+2057: SubResource("weapon_death_2057"),
+2058: SubResource("weapon_death_2058"),
+2304: SubResource("weapon_death_2304"),
+2305: SubResource("weapon_death_2305"),
+2306: SubResource("weapon_death_2306"),
+2312: SubResource("weapon_death_2312"),
+2313: SubResource("weapon_death_2313"),
+2314: SubResource("weapon_death_2314"),
+256: SubResource("weapon_death_256"),
+2560: SubResource("weapon_death_2560"),
+2561: SubResource("weapon_death_2561"),
+2562: SubResource("weapon_death_2562"),
+2568: SubResource("weapon_death_2568"),
+2569: SubResource("weapon_death_2569"),
+257: SubResource("weapon_death_257"),
+2570: SubResource("weapon_death_2570"),
+258: SubResource("weapon_death_258"),
+259: SubResource("weapon_death_259"),
+264: SubResource("weapon_death_264"),
+265: SubResource("weapon_death_265"),
+266: SubResource("weapon_death_266"),
+267: SubResource("weapon_death_267"),
+2688: SubResource("weapon_death_2688"),
+2689: SubResource("weapon_death_2689"),
+2690: SubResource("weapon_death_2690"),
+2696: SubResource("weapon_death_2696"),
+2697: SubResource("weapon_death_2697"),
+2698: SubResource("weapon_death_2698"),
+2816: SubResource("weapon_death_2816"),
+2817: SubResource("weapon_death_2817"),
+2824: SubResource("weapon_death_2824"),
+2825: SubResource("weapon_death_2825"),
+2944: SubResource("weapon_death_2944"),
+2945: SubResource("weapon_death_2945"),
+2952: SubResource("weapon_death_2952"),
+2953: SubResource("weapon_death_2953"),
+3: SubResource("weapon_death_3"),
+384: SubResource("weapon_death_384"),
+385: SubResource("weapon_death_385"),
+386: SubResource("weapon_death_386"),
+387: SubResource("weapon_death_387"),
+392: SubResource("weapon_death_392"),
+393: SubResource("weapon_death_393"),
+394: SubResource("weapon_death_394"),
+395: SubResource("weapon_death_395"),
+512: SubResource("weapon_death_512"),
+513: SubResource("weapon_death_513"),
+514: SubResource("weapon_death_514"),
+515: SubResource("weapon_death_515"),
+520: SubResource("weapon_death_520"),
+521: SubResource("weapon_death_521"),
+522: SubResource("weapon_death_522"),
+523: SubResource("weapon_death_523"),
+640: SubResource("weapon_death_640"),
+641: SubResource("weapon_death_641"),
+642: SubResource("weapon_death_642"),
+643: SubResource("weapon_death_643"),
+648: SubResource("weapon_death_648"),
+649: SubResource("weapon_death_649"),
+650: SubResource("weapon_death_650"),
+651: SubResource("weapon_death_651"),
+768: SubResource("weapon_death_768"),
+769: SubResource("weapon_death_769"),
+770: SubResource("weapon_death_770"),
+776: SubResource("weapon_death_776"),
+777: SubResource("weapon_death_777"),
+778: SubResource("weapon_death_778"),
+8: SubResource("weapon_death_8"),
+896: SubResource("weapon_death_896"),
+897: SubResource("weapon_death_897"),
+898: SubResource("weapon_death_898"),
+9: SubResource("weapon_death_9"),
+904: SubResource("weapon_death_904"),
+905: SubResource("weapon_death_905"),
+906: SubResource("weapon_death_906")
+})
+pivots = Dictionary[int, Vector2]({
+0: Vector2(13.5, 13.5),
+1: Vector2(13.5, 13.5),
+10: Vector2(13.5, 13.5),
+1024: Vector2(5.5, 5.5),
+1025: Vector2(5.5, 5.5),
+1032: Vector2(5.5, 5.5),
+1033: Vector2(5.5, 5.5),
+1040: Vector2(5.5, 5.5),
+1041: Vector2(5.5, 5.5),
+1048: Vector2(5.5, 5.5),
+1049: Vector2(5.5, 5.5),
+1056: Vector2(5.5, 5.5),
+1057: Vector2(5.5, 5.5),
+11: Vector2(13.5, 13.5),
+1152: Vector2(5.5, 5.5),
+1153: Vector2(5.5, 5.5),
+1160: Vector2(5.5, 5.5),
+1161: Vector2(5.5, 5.5),
+1168: Vector2(5.5, 5.5),
+1169: Vector2(5.5, 5.5),
+1176: Vector2(5.5, 5.5),
+1177: Vector2(5.5, 5.5),
+1184: Vector2(5.5, 5.5),
+1185: Vector2(5.5, 5.5),
+128: Vector2(13.5, 13.5),
+1280: Vector2(10.5, 10.5),
+1281: Vector2(10.5, 10.5),
+1282: Vector2(10.5, 10.5),
+1288: Vector2(10.5, 10.5),
+1289: Vector2(10.5, 10.5),
+129: Vector2(13.5, 13.5),
+1290: Vector2(10.5, 10.5),
+1296: Vector2(10.5, 10.5),
+1297: Vector2(10.5, 10.5),
+1298: Vector2(10.5, 10.5),
+130: Vector2(13.5, 13.5),
+1304: Vector2(10.5, 10.5),
+1305: Vector2(10.5, 10.5),
+1306: Vector2(10.5, 10.5),
+131: Vector2(13.5, 13.5),
+1312: Vector2(10.5, 10.5),
+1313: Vector2(10.5, 10.5),
+1314: Vector2(10.5, 10.5),
+1320: Vector2(10.5, 10.5),
+1321: Vector2(10.5, 10.5),
+1322: Vector2(10.5, 10.5),
+1328: Vector2(10.5, 10.5),
+1329: Vector2(10.5, 10.5),
+1330: Vector2(10.5, 10.5),
+1336: Vector2(10.5, 10.5),
+1337: Vector2(10.5, 10.5),
+1338: Vector2(10.5, 10.5),
+136: Vector2(13.5, 13.5),
+137: Vector2(13.5, 13.5),
+138: Vector2(13.5, 13.5),
+139: Vector2(13.5, 13.5),
+1536: Vector2(15.5, 15.5),
+1537: Vector2(15.5, 15.5),
+1538: Vector2(15.5, 15.5),
+1539: Vector2(15.5, 15.5),
+1544: Vector2(15.5, 15.5),
+1545: Vector2(15.5, 15.5),
+1546: Vector2(15.5, 15.5),
+1547: Vector2(15.5, 15.5),
+1552: Vector2(15.5, 15.5),
+1553: Vector2(15.5, 15.5),
+1554: Vector2(15.5, 15.5),
+1555: Vector2(15.5, 15.5),
+1560: Vector2(15.5, 15.5),
+1561: Vector2(15.5, 15.5),
+1562: Vector2(15.5, 15.5),
+1563: Vector2(15.5, 15.5),
+1568: Vector2(15.5, 15.5),
+1569: Vector2(15.5, 15.5),
+1570: Vector2(15.5, 15.5),
+1571: Vector2(15.5, 15.5),
+1576: Vector2(15.5, 15.5),
+1577: Vector2(15.5, 15.5),
+1578: Vector2(15.5, 15.5),
+1579: Vector2(15.5, 15.5),
+1584: Vector2(15.5, 15.5),
+1585: Vector2(15.5, 15.5),
+1586: Vector2(15.5, 15.5),
+1587: Vector2(15.5, 15.5),
+1592: Vector2(15.5, 15.5),
+1593: Vector2(15.5, 15.5),
+1594: Vector2(15.5, 15.5),
+1595: Vector2(15.5, 15.5),
+1792: Vector2(2.5, 3.0),
+1793: Vector2(2.5, 3.0),
+1920: Vector2(2.5, 3.0),
+1921: Vector2(2.5, 3.0),
+2: Vector2(13.5, 13.5),
+2048: Vector2(16.5, 6.5),
+2049: Vector2(16.5, 6.5),
+2050: Vector2(16.5, 6.5),
+2056: Vector2(16.5, 6.5),
+2057: Vector2(16.5, 6.5),
+2058: Vector2(16.5, 6.5),
+2304: Vector2(15.5, 8.5),
+2305: Vector2(15.5, 8.5),
+2306: Vector2(15.5, 8.5),
+2312: Vector2(15.5, 8.5),
+2313: Vector2(15.5, 8.5),
+2314: Vector2(15.5, 8.5),
+256: Vector2(13.5, 13.5),
+2560: Vector2(9.5, 7.5),
+2561: Vector2(9.5, 7.5),
+2562: Vector2(9.5, 7.5),
+2568: Vector2(14.5, 9.5),
+2569: Vector2(14.5, 9.5),
+257: Vector2(13.5, 13.5),
+2570: Vector2(14.5, 9.5),
+258: Vector2(13.5, 13.5),
+259: Vector2(13.5, 13.5),
+264: Vector2(13.5, 13.5),
+265: Vector2(13.5, 13.5),
+266: Vector2(13.5, 13.5),
+267: Vector2(13.5, 13.5),
+2688: Vector2(9.5, 7.5),
+2689: Vector2(9.5, 7.5),
+2690: Vector2(9.5, 7.5),
+2696: Vector2(14.5, 9.5),
+2697: Vector2(14.5, 9.5),
+2698: Vector2(14.5, 9.5),
+2816: Vector2(17.5, 4.5),
+2817: Vector2(17.5, 4.5),
+2824: Vector2(17.5, 4.5),
+2825: Vector2(17.5, 4.5),
+2944: Vector2(17.5, 4.5),
+2945: Vector2(17.5, 4.5),
+2952: Vector2(17.5, 4.5),
+2953: Vector2(17.5, 4.5),
+3: Vector2(13.5, 13.5),
+384: Vector2(13.5, 13.5),
+385: Vector2(13.5, 13.5),
+386: Vector2(13.5, 13.5),
+387: Vector2(13.5, 13.5),
+392: Vector2(13.5, 13.5),
+393: Vector2(13.5, 13.5),
+394: Vector2(13.5, 13.5),
+395: Vector2(13.5, 13.5),
+512: Vector2(13.5, 13.5),
+513: Vector2(13.5, 13.5),
+514: Vector2(13.5, 13.5),
+515: Vector2(13.5, 13.5),
+520: Vector2(13.5, 13.5),
+521: Vector2(13.5, 13.5),
+522: Vector2(13.5, 13.5),
+523: Vector2(13.5, 13.5),
+640: Vector2(13.5, 13.5),
+641: Vector2(13.5, 13.5),
+642: Vector2(13.5, 13.5),
+643: Vector2(13.5, 13.5),
+648: Vector2(13.5, 13.5),
+649: Vector2(13.5, 13.5),
+650: Vector2(13.5, 13.5),
+651: Vector2(13.5, 13.5),
+768: Vector2(13.5, 13.5),
+769: Vector2(13.5, 13.5),
+770: Vector2(13.5, 13.5),
+776: Vector2(13.5, 13.5),
+777: Vector2(13.5, 13.5),
+778: Vector2(13.5, 13.5),
+8: Vector2(13.5, 13.5),
+896: Vector2(13.5, 13.5),
+897: Vector2(13.5, 13.5),
+898: Vector2(13.5, 13.5),
+9: Vector2(13.5, 13.5),
+904: Vector2(13.5, 13.5),
+905: Vector2(13.5, 13.5),
+906: Vector2(13.5, 13.5)
+})

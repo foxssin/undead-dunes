@@ -1,11 +1,8 @@
 extends RefCounted
 
 # ---------------------------------------------------------------------------
-# BloatedSpitArt: the procedural pixel art of the Bloated poison spit
-# (docs/ARCHITECTURE.md "Bloated poison spit"). Presentation only; preloaded (never a global class), no
-# autoloads. Every texture is generated ONCE from character maps and cached
-# (static, shared, never modified afterwards): no asset file, no per-enemy or
-# per-shot texture or material.
+# The enemy_hits sheet supplies the shared attack sprites.
+# Ground sectors remain driven by the attack profile and world scale.
 #
 #   glob     10 x 10  the flying spit: toxic green blob, pale core, dark
 #                     contour (readable on bright sand)
@@ -29,143 +26,17 @@ const PALE := Color(0.93, 1.0, 0.78)
 const DARK := Color(0.05, 0.09, 0.03, 1.0)
 const POISON := Color(0.52, 0.2, 0.62)
 
-const GLOB := [
-	"..........",
-	"...GGGG...",
-	"..GLLLLG..",
-	".GLPPLLLG.",
-	".GLPLLLLG.",
-	".GLLLLLGG.",
-	".GLLLLGGM.",
-	"..GGGGGM..",
-	"...GMMM...",
-	"..........",
-]
-const CHARGE := [
-	"............",
-	"....GGGG....",
-	"...GLLLLG...",
-	"..GLLPPLLG..",
-	".GLLPPPPLLG.",
-	".GLPPPPPPLG.",
-	".GLPPPPPPLG.",
-	".GLLPPPPLLG.",
-	"..GLLPPLLG..",
-	"...GLLLLG...",
-	"....GGGG....",
-	"............",
-]
-const HINT := [
-	"................................",
-	".GG.........GG.........GG.......",
-	"..LGG........LGG........LGG.....",
-	"...LLGG.......LLGG.......LLGG...",
-	"....PLLG.......PLLG.......PLLG..",
-	"...LLGG.......LLGG.......LLGG...",
-	"..LGG........LGG........LGG.....",
-	".GG.........GG.........GG.......",
-	"................................",
-]
-
-const TARGET := [
-	"................",
-	".....GGGGGG.....",
-	"...GG......GG...",
-	"..G..........G..",
-	".G.....LL.....G.",
-	".G.....LL.....G.",
-	"G......LL......G",
-	"G..LLLLPPLLLL..G",
-	"G..LLLLPPLLLL..G",
-	"G......LL......G",
-	".G.....LL.....G.",
-	".G.....LL.....G.",
-	"..G..........G..",
-	"...GG......GG...",
-	".....GGGGGG.....",
-	"................",
-]
-const SHADOW := [
-	"..........",
-	"..SSSSSS..",
-	".SSSSSSSS.",
-	".SSSSSSSS.",
-	"..SSSSSS..",
-	"..........",
-]
-const PUFF := [
-	"............",
-	"..L.....L...",
-	"...G.PP.G...",
-	".....LL.....",
-	".PG.LPPL.GP.",
-	"...LPLLPL...",
-	"...LPLLPL...",
-	".PG.LPPL.GP.",
-	".....LL.....",
-	"...G.PP.G...",
-	"..L.....L...",
-	"............",
-]
-const ROWS := {&"glob": GLOB, &"charge": CHARGE, &"hint": HINT, &"target": TARGET, &"shadow": SHADOW, &"puff": PUFF}
+const HITS := preload("res://assets/sprites/effects/enemy_hits.tres")
+const IDS := [&"glob", &"charge", &"hint", &"target", &"shadow", &"puff"]
 
 static var _textures: Dictionary = {}
 
 
-static func texture(id: StringName) -> ImageTexture:
-	if _textures.has(id):
-		return _textures[id]
-	var rows: Array = ROWS.get(id, GLOB)
-	var result := ImageTexture.create_from_image(image_from_rows(rows))
-	_textures[id] = result
-	return result
-
-
-static func image_from_rows(rows: Array) -> Image:
-	var height := rows.size()
-	var width := String(rows[0]).length()
-	var image := Image.create(width, height, false, Image.FORMAT_RGBA8)
-	image.fill(Color(0, 0, 0, 0))
-	for y in range(height):
-		var row := String(rows[y])
-		for x in range(row.length()):
-			match row[x]:
-				"G":
-					image.set_pixel(x, y, GREEN)
-				"L":
-					image.set_pixel(x, y, LIME)
-				"P":
-					image.set_pixel(x, y, PALE)
-				"M":
-					image.set_pixel(x, y, POISON)
-				"S":
-					image.set_pixel(x, y, DARK)
-	add_contour(image)
-	return image
-
-
-static func add_contour(image: Image) -> void:
-	# Every transparent pixel touching the silhouette (8-neighbourhood) becomes
-	# the dark contour; the silhouette itself is unchanged.
-	var width := image.get_width()
-	var height := image.get_height()
-	var edge: Array[Vector2i] = []
-	for y in range(height):
-		for x in range(width):
-			if image.get_pixel(x, y).a > 0.0:
-				continue
-			var touches := false
-			for dy in range(-1, 2):
-				for dx in range(-1, 2):
-					var nx := x + dx
-					var ny := y + dy
-					if (dx != 0 or dy != 0) and nx >= 0 and ny >= 0 and nx < width and ny < height \
-							and image.get_pixel(nx, ny).a > 0.0:
-						touches = true
-			if touches:
-				edge.append(Vector2i(x, y))
-	for point in edge:
-		image.set_pixelv(point, DARK)
+static func texture(id: StringName) -> Texture2D:
+	var key: StringName = id if id in IDS else &"glob"
+	if not _textures.has(key):
+		_textures[key] = HITS.regions[StringName("bloated_spit_" + String(key))]
+	return _textures[key] as Texture2D
 
 
 static func billboard(id: StringName) -> Sprite3D:

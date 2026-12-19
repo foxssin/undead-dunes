@@ -1,0 +1,121 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/presentation/named_sheet.gd" id="1_sheet"]
+[ext_resource type="Texture2D" path="res://assets/sprites/effects/enemy_hits.png" id="2_tex"]
+
+[sub_resource type="AtlasTexture" id="bloated_spit_charge"]
+resource_name = "bloated_spit_charge"
+atlas = ExtResource("2_tex")
+region = Rect2(117, 1, 12, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="bloated_spit_glob"]
+resource_name = "bloated_spit_glob"
+atlas = ExtResource("2_tex")
+region = Rect2(105, 1, 10, 10)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="bloated_spit_hint"]
+resource_name = "bloated_spit_hint"
+atlas = ExtResource("2_tex")
+region = Rect2(131, 1, 32, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="bloated_spit_puff"]
+resource_name = "bloated_spit_puff"
+atlas = ExtResource("2_tex")
+region = Rect2(195, 1, 12, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="bloated_spit_shadow"]
+resource_name = "bloated_spit_shadow"
+atlas = ExtResource("2_tex")
+region = Rect2(183, 1, 10, 6)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="bloated_spit_target"]
+resource_name = "bloated_spit_target"
+atlas = ExtResource("2_tex")
+region = Rect2(165, 1, 16, 16)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="runner"]
+resource_name = "runner"
+atlas = ExtResource("2_tex")
+region = Rect2(223, 1, 12, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scarab"]
+resource_name = "scarab"
+atlas = ExtResource("2_tex")
+region = Rect2(1, 19, 12, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="tank"]
+resource_name = "tank"
+atlas = ExtResource("2_tex")
+region = Rect2(237, 1, 12, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="walker"]
+resource_name = "walker"
+atlas = ExtResource("2_tex")
+region = Rect2(209, 1, 12, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="walker_flesh_charge"]
+resource_name = "walker_flesh_charge"
+atlas = ExtResource("2_tex")
+region = Rect2(13, 1, 12, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="walker_flesh_glob"]
+resource_name = "walker_flesh_glob"
+atlas = ExtResource("2_tex")
+region = Rect2(1, 1, 10, 10)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="walker_flesh_hint"]
+resource_name = "walker_flesh_hint"
+atlas = ExtResource("2_tex")
+region = Rect2(27, 1, 32, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="walker_flesh_puff"]
+resource_name = "walker_flesh_puff"
+atlas = ExtResource("2_tex")
+region = Rect2(91, 1, 12, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="walker_flesh_shadow"]
+resource_name = "walker_flesh_shadow"
+atlas = ExtResource("2_tex")
+region = Rect2(79, 1, 10, 6)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="walker_flesh_target"]
+resource_name = "walker_flesh_target"
+atlas = ExtResource("2_tex")
+region = Rect2(61, 1, 16, 16)
+filter_clip = true
+
+[resource]
+script = ExtResource("1_sheet")
+regions = Dictionary[StringName, AtlasTexture]({
+&"bloated_spit_charge": SubResource("bloated_spit_charge"),
+&"bloated_spit_glob": SubResource("bloated_spit_glob"),
+&"bloated_spit_hint": SubResource("bloated_spit_hint"),
+&"bloated_spit_puff": SubResource("bloated_spit_puff"),
+&"bloated_spit_shadow": SubResource("bloated_spit_shadow"),
+&"bloated_spit_target": SubResource("bloated_spit_target"),
+&"runner": SubResource("runner"),
+&"scarab": SubResource("scarab"),
+&"tank": SubResource("tank"),
+&"walker": SubResource("walker"),
+&"walker_flesh_charge": SubResource("walker_flesh_charge"),
+&"walker_flesh_glob": SubResource("walker_flesh_glob"),
+&"walker_flesh_hint": SubResource("walker_flesh_hint"),
+&"walker_flesh_puff": SubResource("walker_flesh_puff"),
+&"walker_flesh_shadow": SubResource("walker_flesh_shadow"),
+&"walker_flesh_target": SubResource("walker_flesh_target")
+})

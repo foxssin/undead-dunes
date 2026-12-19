@@ -1,12 +1,8 @@
 extends RefCounted
 
 # ---------------------------------------------------------------------------
-# SaintPixelArt: original, code-generated pixel art of the Thirsting Saint's
-# MIRROR LUNGE, WEEPING POOLS, REFLECTIONS and BURROW / EMERGE relocation
-# (Saint pixel effects). No PNG, no package file: small palettes, one hand-specified
-# pilgrim silhouette and short recipes (the CureArt / AbominationPixelArt
-# pattern). Presentation only: nothing here is read by contact, damage, timing,
-# caps, scheduling, RNG or audio. Names no autoload; safe to preload early.
+# The saint effects use the shared saint.tres atlas.
+# Sheet regions and pivots are editable independently of damage and timing.
 #
 # GROUND (flat, 0.10 m cells like PixelShadows; ONE shared Shader)
 #   SHAPE_LANE  the committed lunge lane: the EXACT rectangle the boss reports
@@ -140,33 +136,6 @@ const GROUND_ALPHAS := [0.9, 0.5, 0.62, 0.92, 0.95, 0.42, 0.34, 0.16]
 # The kneeling pilgrim (facing screen-right), 17 x 25 texels, before the
 # outline pass: d dark, b body, l light, w glint, a accent. Row 0 / 24 and
 # columns 0 / 16 stay free for the outline.
-const PILGRIM_ROWS := [
-	".................",
-	"....lwwwl........",
-	"...w.....l.......",
-	"....l...w........",
-	".....aaaa........",
-	"....abbbba.......",
-	"....abbblba......",
-	"....abbbwba......",
-	"....aabbbba......",
-	"...abbbbbbbaa....",
-	"...abbbbbbbbbaw..",
-	"..abbbbbbbbbalww.",
-	"..abbbbbbbbbaaw..",
-	"..abbblbbbbba....",
-	"..abbblbbbbba....",
-	"..abbblbbbbbba...",
-	".abbbblbbbbbba...",
-	".abbbblbbbbbbba..",
-	".abbbbbbbbbbbbba.",
-	".abbbbbbbbbbbbba.",
-	".abbbbbbbbbbbbba.",
-	".aabbbbbbbbbbbaa.",
-	".dadbbbbbbbbadad.",
-	"..dddaaaaaaaddd..",
-	".................",
-]
 const ROW_KEYS := {".": K_EMPTY, "d": K_DARK, "b": K_BODY, "l": K_LIGHT, "w": K_CORE, "a": K_ACCENT}
 const PILGRIM_SIZE := Vector2i(17, 25)
 # Lowest figure row (the foot line above the outline row).
@@ -179,11 +148,6 @@ const SINK_SIZE := Vector2i(17, 11)
 const RISE_SIZE := Vector2i(17, 13)
 const SPLASH_SIZE := Vector2i(9, 15)
 const TEAR_SIZE := Vector2i(5, 9)
-const TEAR_ROWS := [
-	[".....", "..l..", "..b..", ".lbb.", ".bbd.", "..d..", ".....", ".....", "....."],
-	[".....", ".....", ".....", "..l..", "..b..", ".lbb.", ".bbd.", "..d..", "....."],
-	[".....", ".....", ".....", ".....", ".....", "..l..", ".l.l.", ".bab.", "....."],
-]
 
 const GROUND_SHADER_CODE := """
 shader_type spatial;
@@ -389,7 +353,8 @@ void fragment() {
 }
 """
 
-static var _atlas: ImageTexture = null
+const SHEET := preload("res://assets/sprites/effects/saint.tres")
+static var _atlas: Texture2D = null
 static var _atlas_image: Image = null
 # key -> [Rect2i atlas rect, Vector2 pivot (texels), Rect2 uv rect]
 static var _cells: Dictionary = {}
@@ -558,7 +523,8 @@ static func atlas_texture() -> Texture2D:
 
 
 static func atlas_image() -> Image:
-	atlas_texture()
+	if _atlas_image == null:
+		_atlas_image = atlas_texture().get_image()
 	return _atlas_image
 
 
@@ -612,351 +578,12 @@ static func facing_variant(direction: Vector3, camera_right: Vector3) -> int:
 	return 0 if Vector3(direction.x, 0.0, direction.z).dot(camera_right) >= 0.0 else 1
 
 
-# ---------------------------------------------------------------- canvases --
-
-static func _rows_canvas(rows: Array) -> GunArt.Canvas:
-	var canvas := GunArt.Canvas.new(String(rows[0]).length(), rows.size())
-	for y in range(rows.size()):
-		var row: String = rows[y]
-		for x in range(row.length()):
-			canvas.put(Vector2i(x, y), int(ROW_KEYS.get(row[x], K_EMPTY)))
-	return canvas
-
-
-static func _copy(source: GunArt.Canvas, width: int, height: int) -> GunArt.Canvas:
-	var canvas := GunArt.Canvas.new(width, height)
-	for y in range(mini(height, source.height)):
-		for x in range(mini(width, source.width)):
-			canvas.keys[y * width + x] = source.keys[y * source.width + x]
-	return canvas
-
-
-static func _mirrored(source: GunArt.Canvas) -> GunArt.Canvas:
-	var canvas := GunArt.Canvas.new(source.width, source.height)
-	for y in range(source.height):
-		for x in range(source.width):
-			canvas.keys[y * source.width + (source.width - 1 - x)] = source.keys[y * source.width + x]
-	return canvas
-
-
-static func _disc(canvas: GunArt.Canvas, center: Vector2, radius: float, key: int) -> void:
-	var span := ceili(radius) + 1
-	for y in range(floori(center.y) - span, floori(center.y) + span + 1):
-		for x in range(floori(center.x) - span, floori(center.x) + span + 1):
-			var dx := float(x) + 0.5 - center.x
-			var dy := float(y) + 0.5 - center.y
-			if dx * dx + dy * dy <= radius * radius:
-				canvas.put(Vector2i(x, y), key)
-
-
-static func _ellipse(canvas: GunArt.Canvas, center: Vector2, rx: float, ry: float, key: int) -> void:
-	var span := ceili(maxf(rx, ry)) + 1
-	for y in range(floori(center.y) - span, floori(center.y) + span + 1):
-		for x in range(floori(center.x) - span, floori(center.x) + span + 1):
-			var dx := (float(x) + 0.5 - center.x) / rx
-			var dy := (float(y) + 0.5 - center.y) / ry
-			if dx * dx + dy * dy <= 1.0:
-				canvas.put(Vector2i(x, y), key)
-
-
-static func _chip(canvas: GunArt.Canvas, at: Vector2i, key: int) -> void:
-	# A coarse 2x2 chip: light top-left texel, dark lower-right texel.
-	canvas.put(at, K_LIGHT)
-	canvas.put(at + Vector2i(1, 0), key)
-	canvas.put(at + Vector2i(0, 1), key)
-	canvas.put(at + Vector2i(1, 1), K_DARK)
-
-
-static func _recolor(canvas: GunArt.Canvas, from_key: int, to_key: int) -> void:
-	for index in range(canvas.keys.size()):
-		if canvas.keys[index] == from_key:
-			canvas.keys[index] = to_key
-
-
-static func _outline(canvas: GunArt.Canvas) -> void:
-	var marks: Array[int] = []
-	for y in range(canvas.height):
-		for x in range(canvas.width):
-			if canvas.at(x, y) != K_EMPTY:
-				continue
-			for offset in GunArt.NEIGHBOURS:
-				var key := canvas.at(x + offset.x, y + offset.y)
-				if key != K_EMPTY and key != K_OUTLINE:
-					marks.append(y * canvas.width + x)
-					break
-	for index in marks:
-		canvas.keys[index] = K_OUTLINE
-
-
-static func _pilgrim_canvas(frame_index: int) -> GunArt.Canvas:
-	# The reflection (facing right; the atlas adds the mirrored facing).
-	var base := _rows_canvas(PILGRIM_ROWS)
-	if frame_index < PILGRIM_STAND:
-		# Rising out of the mirror surface: the TOP rows appear first, standing
-		# on the foot line, under a two-tone ripple line.
-		var visible := RISE_ROWS[clampi(frame_index, 0, RISE_ROWS.size() - 1)]
-		var shift := PILGRIM_FOOT_ROW - visible
-		var canvas := GunArt.Canvas.new(PILGRIM_SIZE.x, PILGRIM_SIZE.y)
-		for y in range(1, visible + 1):
-			for x in range(base.width):
-				var key := base.at(x, y)
-				if key != K_EMPTY:
-					canvas.put(Vector2i(x, y + shift), key)
-		for x in range(2, 15):
-			canvas.put(Vector2i(x, PILGRIM_FOOT_ROW), K_LIGHT if x % 2 == 0 else K_CORE)
-		return canvas
-	if frame_index < PILGRIM_CRACKED:
-		# Standing reflection; the shimmer frame moves the glints by whole texels.
-		var shimmer := frame_index - PILGRIM_STAND
-		for y in range(base.height):
-			for x in range(base.width):
-				if base.at(x, y) == K_BODY and posmod(x + y + shimmer * 4, 9) == 0:
-					base.put(Vector2i(x, y), K_LIGHT)
-		if shimmer == 1:
-			for y in range(1, 4):
-				for x in range(base.width):
-					var key := base.at(x, y)
-					if key == K_CORE:
-						base.put(Vector2i(x, y), K_LIGHT)
-					elif key == K_LIGHT:
-						base.put(Vector2i(x, y), K_CORE)
-		return base
-	# STRIKE: the halo goes dark, a crack runs through the mirror image, then it
-	# shatters into falling shards (the real marker takes over).
-	for y in range(1, 4):
-		for x in range(base.width):
-			base.put(Vector2i(x, y), K_EMPTY)
-	_recolor(base, K_LIGHT, K_BODY)
-	_recolor(base, K_CORE, K_ACCENT)
-	for y in range(5, PILGRIM_FOOT_ROW):
-		var x := 10 - floori(float(y - 5) * 0.4) + (1 if y % 3 == 0 else 0)
-		if base.at(x, y) != K_EMPTY:
-			base.put(Vector2i(x, y), K_DARK)
-		if y > 12 and base.at(x + 3, y) != K_EMPTY and y % 4 == 1:
-			base.put(Vector2i(x + 3, y), K_DARK)
-	if frame_index == PILGRIM_CRACKED:
-		return base
-	if frame_index == PILGRIM_SHATTER:
-		var shattered := GunArt.Canvas.new(PILGRIM_SIZE.x, PILGRIM_SIZE.y)
-		for y in range(4, PILGRIM_FOOT_ROW + 1):
-			if y % 4 == 2:
-				continue
-			var slide := 1 if y % 4 == 0 else 0
-			for x in range(base.width):
-				var key := base.at(x, y)
-				if key != K_EMPTY and posmod(x * 7 + y * 3, 5) != 0:
-					shattered.put(Vector2i(x + slide, y + 1), key)
-		return shattered
-	var shards := GunArt.Canvas.new(PILGRIM_SIZE.x, PILGRIM_SIZE.y)
-	for at: Vector2i in [Vector2i(3, 20), Vector2i(7, 17), Vector2i(11, 19), Vector2i(13, 21), Vector2i(5, 21)]:
-		_chip(shards, at, K_BODY)
-	for x in range(3, 14):
-		if x % 3 != 0:
-			shards.put(Vector2i(x, PILGRIM_FOOT_ROW), K_ACCENT)
-	return shards
-
-
-static func _afterimage_canvas(frame_index: int) -> GunArt.Canvas:
-	# The pilgrim sheared into a lunge toward screen-right, ghost-lit, with
-	# speed streaks behind; later frames break into scanlines, then sparse.
-	var base := _rows_canvas(PILGRIM_ROWS)
-	var canvas := GunArt.Canvas.new(AFTERIMAGE_SIZE.x, AFTERIMAGE_SIZE.y)
-	var palette_map := {K_DARK: K_ACCENT, K_ACCENT: K_BODY, K_BODY: K_LIGHT, K_LIGHT: K_CORE, K_CORE: K_CORE}
-	for y in range(base.height):
-		var shift := floori(float(PILGRIM_FOOT_ROW - y) / float(AFTERIMAGE_SHEAR))
-		for x in range(base.width):
-			var key := base.at(x, y)
-			if key == K_EMPTY or y <= 3:
-				continue
-			if frame_index == 1 and y % 3 == 0:
-				continue
-			if frame_index == 2 and (y % 3 != 1 or x + shift > 12):
-				continue
-			canvas.put(Vector2i(x + shift, y), int(palette_map.get(key, key)))
-	for row: int in [9, 14, 19]:
-		if frame_index == 2 and row != 14:
-			continue
-		var first := canvas.width
-		for x in range(canvas.width):
-			if canvas.at(x, row) != K_EMPTY:
-				first = x
-				break
-		for x in range(1, first - 1):
-			if x % 2 == 0:
-				canvas.put(Vector2i(x, row), K_LIGHT)
-	return canvas
-
-
-static func _skid_canvas(frame_index: int) -> GunArt.Canvas:
-	# Real recovery after a sprint: a low sand skid with one cyan glint.
-	var canvas := GunArt.Canvas.new(SKID_SIZE.x, SKID_SIZE.y)
-	match frame_index:
-		0:
-			_ellipse(canvas, Vector2(7.5, 5.4), 6.0, 1.3, K_BODY)
-			canvas.put(Vector2i(4, 4), K_LIGHT)
-			canvas.put(Vector2i(10, 4), K_LIGHT)
-			canvas.put(Vector2i(7, 4), K_CORE)
-			for x in range(3, 12, 2):
-				canvas.put(Vector2i(x, 6), K_DARK)
-		1:
-			_disc(canvas, Vector2(4.0, 4.5), 1.6, K_BODY)
-			_disc(canvas, Vector2(10.5, 4.0), 1.8, K_BODY)
-			canvas.put(Vector2i(10, 3), K_CORE)
-			canvas.put(Vector2i(7, 6), K_DARK)
-			canvas.put(Vector2i(8, 6), K_ACCENT)
-		_:
-			_chip(canvas, Vector2i(3, 4), K_BODY)
-			_chip(canvas, Vector2i(10, 3), K_BODY)
-			canvas.put(Vector2i(7, 6), K_CORE)
-	return canvas
-
-
-static func _sink_canvas(frame_index: int) -> GunArt.Canvas:
-	# BURROW: a sand ring closes over a draining mirror pool.
-	var canvas := GunArt.Canvas.new(SINK_SIZE.x, SINK_SIZE.y)
-	var widths: Array[float] = [7.0, 5.5, 4.0, 2.5]
-	var center := Vector2(8.5, 7.5)
-	_ellipse(canvas, center, widths[frame_index], 1.6 - 0.2 * float(frame_index), K_BODY)
-	match frame_index:
-		0:
-			_ellipse(canvas, center + Vector2(0.0, 0.1), 4.5, 0.9, K_CORE)
-			_chip(canvas, Vector2i(2, 4), K_BODY)
-			_chip(canvas, Vector2i(13, 4), K_BODY)
-		1:
-			_ellipse(canvas, center + Vector2(0.0, 0.1), 3.0, 0.7, K_CORE)
-			_chip(canvas, Vector2i(4, 5), K_BODY)
-			_chip(canvas, Vector2i(11, 5), K_BODY)
-		2:
-			_ellipse(canvas, center + Vector2(0.0, 0.1), 2.0, 0.6, K_DARK)
-			canvas.put(Vector2i(8, 7), K_CORE)
-		_:
-			canvas.put(Vector2i(8, 7), K_LIGHT)
-			canvas.put(Vector2i(9, 8), K_ACCENT)
-	return canvas
-
-
-static func _rise_canvas(frame_index: int) -> GunArt.Canvas:
-	# EMERGE: a cyan ripple opens the sand and throws a few droplets.
-	var canvas := GunArt.Canvas.new(RISE_SIZE.x, RISE_SIZE.y)
-	var center := Vector2(8.5, 10.5)
-	match frame_index:
-		0:
-			_ellipse(canvas, center, 3.5, 1.2, K_BODY)
-			_ellipse(canvas, center, 1.8, 0.6, K_CORE)
-		1:
-			_ellipse(canvas, center, 5.5, 1.5, K_BODY)
-			_ellipse(canvas, center, 3.5, 0.8, K_CORE)
-			canvas.put(Vector2i(6, 6), K_CORE)
-			canvas.put(Vector2i(11, 5), K_CORE)
-			_chip(canvas, Vector2i(3, 8), K_BODY)
-			_chip(canvas, Vector2i(13, 8), K_BODY)
-		2:
-			_ellipse(canvas, center, 6.5, 1.3, K_BODY)
-			for at: Vector2i in [Vector2i(5, 3), Vector2i(12, 2), Vector2i(8, 4)]:
-				canvas.put(at, K_CORE)
-			_chip(canvas, Vector2i(2, 6), K_BODY)
-			_chip(canvas, Vector2i(14, 6), K_BODY)
-		_:
-			_ellipse(canvas, center, 7.0, 1.0, K_DARK)
-			canvas.put(Vector2i(4, 7), K_CORE)
-			canvas.put(Vector2i(13, 6), K_CORE)
-			canvas.put(Vector2i(6, 9), K_BODY)
-			canvas.put(Vector2i(11, 9), K_ACCENT)
-	return canvas
-
-
-static func _splash_canvas(frame_index: int) -> GunArt.Canvas:
-	# Pool ACTIVE: crown, tall jet, crown with drops, falling ring; SETTLE is the
-	# harmless natural-fade frame (darker, flat, no spray).
-	var canvas := GunArt.Canvas.new(SPLASH_SIZE.x, SPLASH_SIZE.y)
-	var base := Vector2(4.5, 12.5)
-	match frame_index:
-		0:
-			_ellipse(canvas, base, 3.5, 1.2, K_BODY)
-			canvas.put(Vector2i(2, 11), K_LIGHT)
-			canvas.put(Vector2i(6, 11), K_LIGHT)
-			canvas.put(Vector2i(4, 12), K_CORE)
-		1:
-			_ellipse(canvas, base, 3.5, 1.2, K_BODY)
-			for y in range(3, 12):
-				for x in range(3, 6):
-					canvas.put(Vector2i(x, y), K_LIGHT if x == 4 else K_BODY)
-			canvas.put(Vector2i(4, 2), K_CORE)
-			canvas.put(Vector2i(1, 5), K_LIGHT)
-			canvas.put(Vector2i(7, 7), K_ACCENT)
-		2:
-			_ellipse(canvas, base, 3.5, 1.2, K_BODY)
-			for at: Vector2i in [Vector2i(2, 9), Vector2i(2, 10), Vector2i(6, 9), Vector2i(6, 10)]:
-				canvas.put(at, K_BODY)
-			canvas.put(Vector2i(1, 6), K_LIGHT)
-			canvas.put(Vector2i(7, 5), K_LIGHT)
-			canvas.put(Vector2i(4, 4), K_CORE)
-		3:
-			_ellipse(canvas, base + Vector2(0.0, 0.3), 3.5, 0.9, K_ACCENT)
-			canvas.put(Vector2i(1, 10), K_LIGHT)
-			canvas.put(Vector2i(7, 11), K_LIGHT)
-		_:
-			_ellipse(canvas, base + Vector2(0.0, 0.5), 3.0, 0.7, K_DARK)
-			canvas.put(Vector2i(4, 13), K_ACCENT)
-	return canvas
-
-
-static func _canvas(kind: int, frame_index: int) -> GunArt.Canvas:
-	match kind:
-		Kind.PILGRIM:
-			return _pilgrim_canvas(frame_index)
-		Kind.AFTERIMAGE:
-			return _afterimage_canvas(frame_index)
-		Kind.SKID:
-			return _skid_canvas(frame_index)
-		Kind.SINK:
-			return _sink_canvas(frame_index)
-		Kind.RISE:
-			return _rise_canvas(frame_index)
-		Kind.SPLASH:
-			return _splash_canvas(frame_index)
-	return _rows_canvas(TEAR_ROWS[clampi(frame_index, 0, TEAR_ROWS.size() - 1)])
-
-
 static func _build_atlas() -> void:
-	var entries: Array = []
-	for kind: int in [Kind.PILGRIM, Kind.AFTERIMAGE, Kind.SKID, Kind.SINK, Kind.RISE, Kind.SPLASH, Kind.TEAR]:
-		for frame_index in range(frame_count(kind)):
-			var canvas := _canvas(kind, frame_index)
-			for variant in range(variant_count(kind)):
-				var drawn := _mirrored(canvas) if variant == 1 else _copy(canvas, canvas.width, canvas.height)
-				_outline(drawn)
-				entries.append([key_of(kind, variant, frame_index), drawn, colors_for(kind),
-					Vector2(float(drawn.width) * 0.5, float(drawn.height))])
-	var places: Array[Vector2i] = []
-	var cursor := Vector2i.ZERO
-	var row := 0
-	for entry: Array in entries:
-		var canvas: GunArt.Canvas = entry[1]
-		if cursor.x + canvas.width > ATLAS_WIDTH:
-			cursor = Vector2i(0, cursor.y + row + GUTTER)
-			row = 0
-		places.append(cursor)
-		cursor.x += canvas.width + GUTTER
-		row = maxi(row, canvas.height)
-	var height := cursor.y + row
-	var image := Image.create(ATLAS_WIDTH, height, false, Image.FORMAT_RGBA8)
-	image.fill(CLEAR)
-	_cells.clear()
-	for index in range(entries.size()):
-		var entry: Array = entries[index]
-		var canvas: GunArt.Canvas = entry[1]
-		var colors: Array = entry[2]
-		var origin := places[index]
-		for y in range(canvas.height):
-			for x in range(canvas.width):
-				var key := canvas.at(x, y)
-				if key != K_EMPTY:
-					var color: Color = colors[key]
-					image.set_pixel(origin.x + x, origin.y + y, Color(color.r, color.g, color.b, 1.0))
-		var rect := Rect2i(origin, Vector2i(canvas.width, canvas.height))
-		var uv := Rect2(Vector2(origin) / Vector2(ATLAS_WIDTH, height), Vector2(rect.size) / Vector2(ATLAS_WIDTH, height))
-		_cells[int(entry[0])] = [rect, entry[3], uv]
-	_atlas_image = image
-	_atlas = ImageTexture.create_from_image(image)
+	_atlas = SHEET.sheet
+	var size := _atlas.get_size()
+	for key: int in SHEET.regions:
+		var frame: AtlasTexture = SHEET.regions[key]
+		var rect := Rect2i(frame.region)
+		var uv := Rect2(frame.region.position / size, frame.region.size / size)
+		_cells[key] = [rect, SHEET.pivots[key], uv]
 	atlas_builds += 1

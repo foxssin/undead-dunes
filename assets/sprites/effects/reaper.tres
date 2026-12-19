@@ -1,0 +1,172 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/presentation/ultimate_sheet.gd" id="1_sheet"]
+[ext_resource type="Texture2D" path="res://assets/sprites/effects/reaper.png" id="2_tex"]
+
+[sub_resource type="AtlasTexture" id="reaper_0"]
+resource_name = "reaper_0"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 0, 11, 13)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="reaper_1"]
+resource_name = "reaper_1"
+atlas = ExtResource("2_tex")
+region = Rect2(12, 0, 11, 13)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="reaper_128"]
+resource_name = "reaper_128"
+atlas = ExtResource("2_tex")
+region = Rect2(42, 0, 9, 7)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="reaper_129"]
+resource_name = "reaper_129"
+atlas = ExtResource("2_tex")
+region = Rect2(52, 0, 9, 7)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="reaper_192"]
+resource_name = "reaper_192"
+atlas = ExtResource("2_tex")
+region = Rect2(62, 0, 13, 8)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="reaper_193"]
+resource_name = "reaper_193"
+atlas = ExtResource("2_tex")
+region = Rect2(90, 0, 13, 8)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="reaper_194"]
+resource_name = "reaper_194"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 14, 13, 8)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="reaper_2"]
+resource_name = "reaper_2"
+atlas = ExtResource("2_tex")
+region = Rect2(24, 0, 11, 13)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="reaper_200"]
+resource_name = "reaper_200"
+atlas = ExtResource("2_tex")
+region = Rect2(76, 0, 13, 8)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="reaper_201"]
+resource_name = "reaper_201"
+atlas = ExtResource("2_tex")
+region = Rect2(104, 0, 13, 8)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="reaper_202"]
+resource_name = "reaper_202"
+atlas = ExtResource("2_tex")
+region = Rect2(14, 14, 13, 8)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="reaper_256"]
+resource_name = "reaper_256"
+atlas = ExtResource("2_tex")
+region = Rect2(28, 14, 7, 5)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="reaper_257"]
+resource_name = "reaper_257"
+atlas = ExtResource("2_tex")
+region = Rect2(36, 14, 7, 5)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="reaper_320"]
+resource_name = "reaper_320"
+atlas = ExtResource("2_tex")
+region = Rect2(44, 14, 15, 10)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="reaper_321"]
+resource_name = "reaper_321"
+atlas = ExtResource("2_tex")
+region = Rect2(60, 14, 15, 10)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="reaper_322"]
+resource_name = "reaper_322"
+atlas = ExtResource("2_tex")
+region = Rect2(76, 14, 15, 10)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="reaper_323"]
+resource_name = "reaper_323"
+atlas = ExtResource("2_tex")
+region = Rect2(92, 14, 15, 10)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="reaper_384"]
+resource_name = "reaper_384"
+atlas = ExtResource("2_tex")
+region = Rect2(108, 14, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="reaper_385"]
+resource_name = "reaper_385"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 26, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="reaper_64"]
+resource_name = "reaper_64"
+atlas = ExtResource("2_tex")
+region = Rect2(36, 0, 5, 5)
+filter_clip = true
+
+[resource]
+script = ExtResource("1_sheet")
+sheet = ExtResource("2_tex")
+regions = Dictionary[int, AtlasTexture]({
+0: SubResource("reaper_0"),
+1: SubResource("reaper_1"),
+128: SubResource("reaper_128"),
+129: SubResource("reaper_129"),
+192: SubResource("reaper_192"),
+193: SubResource("reaper_193"),
+194: SubResource("reaper_194"),
+2: SubResource("reaper_2"),
+200: SubResource("reaper_200"),
+201: SubResource("reaper_201"),
+202: SubResource("reaper_202"),
+256: SubResource("reaper_256"),
+257: SubResource("reaper_257"),
+320: SubResource("reaper_320"),
+321: SubResource("reaper_321"),
+322: SubResource("reaper_322"),
+323: SubResource("reaper_323"),
+384: SubResource("reaper_384"),
+385: SubResource("reaper_385"),
+64: SubResource("reaper_64")
+})
+pivots = Dictionary[int, Vector2]({
+0: Vector2(5.5, 6.5),
+1: Vector2(5.5, 6.5),
+128: Vector2(4.5, 3.5),
+129: Vector2(4.5, 3.5),
+192: Vector2(6.5, 8.0),
+193: Vector2(6.5, 8.0),
+194: Vector2(6.5, 8.0),
+2: Vector2(5.5, 6.5),
+200: Vector2(6.5, 8.0),
+201: Vector2(6.5, 8.0),
+202: Vector2(6.5, 8.0),
+256: Vector2(3.5, 5.0),
+257: Vector2(3.5, 5.0),
+320: Vector2(7.5, 10.0),
+321: Vector2(7.5, 10.0),
+322: Vector2(7.5, 10.0),
+323: Vector2(7.5, 10.0),
+384: Vector2(5.5, 5.5),
+385: Vector2(5.5, 5.5),
+64: Vector2(2.5, 2.5)
+})

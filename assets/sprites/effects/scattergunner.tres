@@ -1,0 +1,708 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/presentation/ultimate_sheet.gd" id="1_sheet"]
+[ext_resource type="Texture2D" path="res://assets/sprites/effects/scattergunner.png" id="2_tex"]
+
+[sub_resource type="AtlasTexture" id="scattergunner_0"]
+resource_name = "scattergunner_0"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 0, 23, 23)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_1"]
+resource_name = "scattergunner_1"
+atlas = ExtResource("2_tex")
+region = Rect2(24, 0, 23, 23)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_10"]
+resource_name = "scattergunner_10"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 24, 23, 23)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_1024"]
+resource_name = "scattergunner_1024"
+atlas = ExtResource("2_tex")
+region = Rect2(50, 88, 7, 7)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_1032"]
+resource_name = "scattergunner_1032"
+atlas = ExtResource("2_tex")
+region = Rect2(58, 88, 7, 7)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_1040"]
+resource_name = "scattergunner_1040"
+atlas = ExtResource("2_tex")
+region = Rect2(66, 88, 7, 7)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_1088"]
+resource_name = "scattergunner_1088"
+atlas = ExtResource("2_tex")
+region = Rect2(74, 88, 5, 5)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_1096"]
+resource_name = "scattergunner_1096"
+atlas = ExtResource("2_tex")
+region = Rect2(80, 88, 5, 5)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_11"]
+resource_name = "scattergunner_11"
+atlas = ExtResource("2_tex")
+region = Rect2(24, 24, 23, 23)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_12"]
+resource_name = "scattergunner_12"
+atlas = ExtResource("2_tex")
+region = Rect2(48, 24, 23, 23)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_13"]
+resource_name = "scattergunner_13"
+atlas = ExtResource("2_tex")
+region = Rect2(72, 24, 23, 23)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_14"]
+resource_name = "scattergunner_14"
+atlas = ExtResource("2_tex")
+region = Rect2(96, 24, 23, 23)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_15"]
+resource_name = "scattergunner_15"
+atlas = ExtResource("2_tex")
+region = Rect2(120, 24, 23, 23)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_1536"]
+resource_name = "scattergunner_1536"
+atlas = ExtResource("2_tex")
+region = Rect2(86, 88, 15, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_1544"]
+resource_name = "scattergunner_1544"
+atlas = ExtResource("2_tex")
+region = Rect2(118, 88, 15, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_1552"]
+resource_name = "scattergunner_1552"
+atlas = ExtResource("2_tex")
+region = Rect2(150, 88, 15, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_1560"]
+resource_name = "scattergunner_1560"
+atlas = ExtResource("2_tex")
+region = Rect2(182, 88, 15, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_16"]
+resource_name = "scattergunner_16"
+atlas = ExtResource("2_tex")
+region = Rect2(144, 24, 23, 23)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_1600"]
+resource_name = "scattergunner_1600"
+atlas = ExtResource("2_tex")
+region = Rect2(102, 88, 15, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_1608"]
+resource_name = "scattergunner_1608"
+atlas = ExtResource("2_tex")
+region = Rect2(134, 88, 15, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_1616"]
+resource_name = "scattergunner_1616"
+atlas = ExtResource("2_tex")
+region = Rect2(166, 88, 15, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_1624"]
+resource_name = "scattergunner_1624"
+atlas = ExtResource("2_tex")
+region = Rect2(198, 88, 15, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_17"]
+resource_name = "scattergunner_17"
+atlas = ExtResource("2_tex")
+region = Rect2(168, 24, 23, 23)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_18"]
+resource_name = "scattergunner_18"
+atlas = ExtResource("2_tex")
+region = Rect2(192, 24, 23, 23)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_19"]
+resource_name = "scattergunner_19"
+atlas = ExtResource("2_tex")
+region = Rect2(216, 24, 23, 23)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_2"]
+resource_name = "scattergunner_2"
+atlas = ExtResource("2_tex")
+region = Rect2(48, 0, 23, 23)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_20"]
+resource_name = "scattergunner_20"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 48, 23, 23)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_2048"]
+resource_name = "scattergunner_2048"
+atlas = ExtResource("2_tex")
+region = Rect2(214, 88, 9, 8)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_2056"]
+resource_name = "scattergunner_2056"
+atlas = ExtResource("2_tex")
+region = Rect2(224, 88, 9, 8)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_2064"]
+resource_name = "scattergunner_2064"
+atlas = ExtResource("2_tex")
+region = Rect2(234, 88, 9, 8)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_21"]
+resource_name = "scattergunner_21"
+atlas = ExtResource("2_tex")
+region = Rect2(24, 48, 23, 23)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_22"]
+resource_name = "scattergunner_22"
+atlas = ExtResource("2_tex")
+region = Rect2(48, 48, 23, 23)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_23"]
+resource_name = "scattergunner_23"
+atlas = ExtResource("2_tex")
+region = Rect2(72, 48, 23, 23)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_2560"]
+resource_name = "scattergunner_2560"
+atlas = ExtResource("2_tex")
+region = Rect2(244, 88, 9, 7)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_2568"]
+resource_name = "scattergunner_2568"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 101, 9, 7)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_2576"]
+resource_name = "scattergunner_2576"
+atlas = ExtResource("2_tex")
+region = Rect2(10, 101, 9, 7)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_2624"]
+resource_name = "scattergunner_2624"
+atlas = ExtResource("2_tex")
+region = Rect2(20, 101, 9, 7)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_2632"]
+resource_name = "scattergunner_2632"
+atlas = ExtResource("2_tex")
+region = Rect2(30, 101, 9, 7)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_2640"]
+resource_name = "scattergunner_2640"
+atlas = ExtResource("2_tex")
+region = Rect2(40, 101, 9, 7)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_2688"]
+resource_name = "scattergunner_2688"
+atlas = ExtResource("2_tex")
+region = Rect2(50, 101, 9, 7)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_2696"]
+resource_name = "scattergunner_2696"
+atlas = ExtResource("2_tex")
+region = Rect2(60, 101, 9, 7)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_2704"]
+resource_name = "scattergunner_2704"
+atlas = ExtResource("2_tex")
+region = Rect2(70, 101, 9, 7)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_3"]
+resource_name = "scattergunner_3"
+atlas = ExtResource("2_tex")
+region = Rect2(72, 0, 23, 23)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_3072"]
+resource_name = "scattergunner_3072"
+atlas = ExtResource("2_tex")
+region = Rect2(80, 101, 13, 7)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_3080"]
+resource_name = "scattergunner_3080"
+atlas = ExtResource("2_tex")
+region = Rect2(108, 101, 13, 7)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_3088"]
+resource_name = "scattergunner_3088"
+atlas = ExtResource("2_tex")
+region = Rect2(136, 101, 13, 7)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_3136"]
+resource_name = "scattergunner_3136"
+atlas = ExtResource("2_tex")
+region = Rect2(94, 101, 13, 7)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_3144"]
+resource_name = "scattergunner_3144"
+atlas = ExtResource("2_tex")
+region = Rect2(122, 101, 13, 7)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_3152"]
+resource_name = "scattergunner_3152"
+atlas = ExtResource("2_tex")
+region = Rect2(150, 101, 13, 7)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_4"]
+resource_name = "scattergunner_4"
+atlas = ExtResource("2_tex")
+region = Rect2(96, 0, 23, 23)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_5"]
+resource_name = "scattergunner_5"
+atlas = ExtResource("2_tex")
+region = Rect2(120, 0, 23, 23)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_512"]
+resource_name = "scattergunner_512"
+atlas = ExtResource("2_tex")
+region = Rect2(224, 72, 9, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_513"]
+resource_name = "scattergunner_513"
+atlas = ExtResource("2_tex")
+region = Rect2(234, 72, 9, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_514"]
+resource_name = "scattergunner_514"
+atlas = ExtResource("2_tex")
+region = Rect2(244, 72, 9, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_515"]
+resource_name = "scattergunner_515"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 88, 9, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_516"]
+resource_name = "scattergunner_516"
+atlas = ExtResource("2_tex")
+region = Rect2(10, 88, 9, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_517"]
+resource_name = "scattergunner_517"
+atlas = ExtResource("2_tex")
+region = Rect2(20, 88, 9, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_518"]
+resource_name = "scattergunner_518"
+atlas = ExtResource("2_tex")
+region = Rect2(30, 88, 9, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_519"]
+resource_name = "scattergunner_519"
+atlas = ExtResource("2_tex")
+region = Rect2(40, 88, 9, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_6"]
+resource_name = "scattergunner_6"
+atlas = ExtResource("2_tex")
+region = Rect2(144, 0, 23, 23)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_64"]
+resource_name = "scattergunner_64"
+atlas = ExtResource("2_tex")
+region = Rect2(96, 48, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_65"]
+resource_name = "scattergunner_65"
+atlas = ExtResource("2_tex")
+region = Rect2(112, 48, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_66"]
+resource_name = "scattergunner_66"
+atlas = ExtResource("2_tex")
+region = Rect2(128, 48, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_67"]
+resource_name = "scattergunner_67"
+atlas = ExtResource("2_tex")
+region = Rect2(144, 48, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_68"]
+resource_name = "scattergunner_68"
+atlas = ExtResource("2_tex")
+region = Rect2(160, 48, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_69"]
+resource_name = "scattergunner_69"
+atlas = ExtResource("2_tex")
+region = Rect2(176, 48, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_7"]
+resource_name = "scattergunner_7"
+atlas = ExtResource("2_tex")
+region = Rect2(168, 0, 23, 23)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_70"]
+resource_name = "scattergunner_70"
+atlas = ExtResource("2_tex")
+region = Rect2(192, 48, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_71"]
+resource_name = "scattergunner_71"
+atlas = ExtResource("2_tex")
+region = Rect2(208, 48, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_72"]
+resource_name = "scattergunner_72"
+atlas = ExtResource("2_tex")
+region = Rect2(224, 48, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_73"]
+resource_name = "scattergunner_73"
+atlas = ExtResource("2_tex")
+region = Rect2(240, 48, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_74"]
+resource_name = "scattergunner_74"
+atlas = ExtResource("2_tex")
+region = Rect2(0, 72, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_75"]
+resource_name = "scattergunner_75"
+atlas = ExtResource("2_tex")
+region = Rect2(16, 72, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_76"]
+resource_name = "scattergunner_76"
+atlas = ExtResource("2_tex")
+region = Rect2(32, 72, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_77"]
+resource_name = "scattergunner_77"
+atlas = ExtResource("2_tex")
+region = Rect2(48, 72, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_78"]
+resource_name = "scattergunner_78"
+atlas = ExtResource("2_tex")
+region = Rect2(64, 72, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_79"]
+resource_name = "scattergunner_79"
+atlas = ExtResource("2_tex")
+region = Rect2(80, 72, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_8"]
+resource_name = "scattergunner_8"
+atlas = ExtResource("2_tex")
+region = Rect2(192, 0, 23, 23)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_80"]
+resource_name = "scattergunner_80"
+atlas = ExtResource("2_tex")
+region = Rect2(96, 72, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_81"]
+resource_name = "scattergunner_81"
+atlas = ExtResource("2_tex")
+region = Rect2(112, 72, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_82"]
+resource_name = "scattergunner_82"
+atlas = ExtResource("2_tex")
+region = Rect2(128, 72, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_83"]
+resource_name = "scattergunner_83"
+atlas = ExtResource("2_tex")
+region = Rect2(144, 72, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_84"]
+resource_name = "scattergunner_84"
+atlas = ExtResource("2_tex")
+region = Rect2(160, 72, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_85"]
+resource_name = "scattergunner_85"
+atlas = ExtResource("2_tex")
+region = Rect2(176, 72, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_86"]
+resource_name = "scattergunner_86"
+atlas = ExtResource("2_tex")
+region = Rect2(192, 72, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_87"]
+resource_name = "scattergunner_87"
+atlas = ExtResource("2_tex")
+region = Rect2(208, 72, 15, 15)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scattergunner_9"]
+resource_name = "scattergunner_9"
+atlas = ExtResource("2_tex")
+region = Rect2(216, 0, 23, 23)
+filter_clip = true
+
+[resource]
+script = ExtResource("1_sheet")
+sheet = ExtResource("2_tex")
+regions = Dictionary[int, AtlasTexture]({
+0: SubResource("scattergunner_0"),
+1: SubResource("scattergunner_1"),
+10: SubResource("scattergunner_10"),
+1024: SubResource("scattergunner_1024"),
+1032: SubResource("scattergunner_1032"),
+1040: SubResource("scattergunner_1040"),
+1088: SubResource("scattergunner_1088"),
+1096: SubResource("scattergunner_1096"),
+11: SubResource("scattergunner_11"),
+12: SubResource("scattergunner_12"),
+13: SubResource("scattergunner_13"),
+14: SubResource("scattergunner_14"),
+15: SubResource("scattergunner_15"),
+1536: SubResource("scattergunner_1536"),
+1544: SubResource("scattergunner_1544"),
+1552: SubResource("scattergunner_1552"),
+1560: SubResource("scattergunner_1560"),
+16: SubResource("scattergunner_16"),
+1600: SubResource("scattergunner_1600"),
+1608: SubResource("scattergunner_1608"),
+1616: SubResource("scattergunner_1616"),
+1624: SubResource("scattergunner_1624"),
+17: SubResource("scattergunner_17"),
+18: SubResource("scattergunner_18"),
+19: SubResource("scattergunner_19"),
+2: SubResource("scattergunner_2"),
+20: SubResource("scattergunner_20"),
+2048: SubResource("scattergunner_2048"),
+2056: SubResource("scattergunner_2056"),
+2064: SubResource("scattergunner_2064"),
+21: SubResource("scattergunner_21"),
+22: SubResource("scattergunner_22"),
+23: SubResource("scattergunner_23"),
+2560: SubResource("scattergunner_2560"),
+2568: SubResource("scattergunner_2568"),
+2576: SubResource("scattergunner_2576"),
+2624: SubResource("scattergunner_2624"),
+2632: SubResource("scattergunner_2632"),
+2640: SubResource("scattergunner_2640"),
+2688: SubResource("scattergunner_2688"),
+2696: SubResource("scattergunner_2696"),
+2704: SubResource("scattergunner_2704"),
+3: SubResource("scattergunner_3"),
+3072: SubResource("scattergunner_3072"),
+3080: SubResource("scattergunner_3080"),
+3088: SubResource("scattergunner_3088"),
+3136: SubResource("scattergunner_3136"),
+3144: SubResource("scattergunner_3144"),
+3152: SubResource("scattergunner_3152"),
+4: SubResource("scattergunner_4"),
+5: SubResource("scattergunner_5"),
+512: SubResource("scattergunner_512"),
+513: SubResource("scattergunner_513"),
+514: SubResource("scattergunner_514"),
+515: SubResource("scattergunner_515"),
+516: SubResource("scattergunner_516"),
+517: SubResource("scattergunner_517"),
+518: SubResource("scattergunner_518"),
+519: SubResource("scattergunner_519"),
+6: SubResource("scattergunner_6"),
+64: SubResource("scattergunner_64"),
+65: SubResource("scattergunner_65"),
+66: SubResource("scattergunner_66"),
+67: SubResource("scattergunner_67"),
+68: SubResource("scattergunner_68"),
+69: SubResource("scattergunner_69"),
+7: SubResource("scattergunner_7"),
+70: SubResource("scattergunner_70"),
+71: SubResource("scattergunner_71"),
+72: SubResource("scattergunner_72"),
+73: SubResource("scattergunner_73"),
+74: SubResource("scattergunner_74"),
+75: SubResource("scattergunner_75"),
+76: SubResource("scattergunner_76"),
+77: SubResource("scattergunner_77"),
+78: SubResource("scattergunner_78"),
+79: SubResource("scattergunner_79"),
+8: SubResource("scattergunner_8"),
+80: SubResource("scattergunner_80"),
+81: SubResource("scattergunner_81"),
+82: SubResource("scattergunner_82"),
+83: SubResource("scattergunner_83"),
+84: SubResource("scattergunner_84"),
+85: SubResource("scattergunner_85"),
+86: SubResource("scattergunner_86"),
+87: SubResource("scattergunner_87"),
+9: SubResource("scattergunner_9")
+})
+pivots = Dictionary[int, Vector2]({
+0: Vector2(11.5, 11.5),
+1: Vector2(11.5, 11.5),
+10: Vector2(11.5, 11.5),
+1024: Vector2(3.5, 3.5),
+1032: Vector2(3.5, 3.5),
+1040: Vector2(3.5, 3.5),
+1088: Vector2(2.5, 2.5),
+1096: Vector2(2.5, 2.5),
+11: Vector2(11.5, 11.5),
+12: Vector2(11.5, 11.5),
+13: Vector2(11.5, 11.5),
+14: Vector2(11.5, 11.5),
+15: Vector2(11.5, 11.5),
+1536: Vector2(7.5, 12.0),
+1544: Vector2(7.5, 12.0),
+1552: Vector2(7.5, 12.0),
+1560: Vector2(7.5, 12.0),
+16: Vector2(11.5, 11.5),
+1600: Vector2(7.5, 12.0),
+1608: Vector2(7.5, 12.0),
+1616: Vector2(7.5, 12.0),
+1624: Vector2(7.5, 12.0),
+17: Vector2(11.5, 11.5),
+18: Vector2(11.5, 11.5),
+19: Vector2(11.5, 11.5),
+2: Vector2(11.5, 11.5),
+20: Vector2(11.5, 11.5),
+2048: Vector2(4.5, 8.0),
+2056: Vector2(4.5, 8.0),
+2064: Vector2(4.5, 8.0),
+21: Vector2(11.5, 11.5),
+22: Vector2(11.5, 11.5),
+23: Vector2(11.5, 11.5),
+2560: Vector2(4.5, 7.0),
+2568: Vector2(4.5, 7.0),
+2576: Vector2(4.5, 7.0),
+2624: Vector2(4.5, 7.0),
+2632: Vector2(4.5, 7.0),
+2640: Vector2(4.5, 7.0),
+2688: Vector2(4.5, 7.0),
+2696: Vector2(4.5, 7.0),
+2704: Vector2(4.5, 7.0),
+3: Vector2(11.5, 11.5),
+3072: Vector2(6.5, 7.0),
+3080: Vector2(6.5, 7.0),
+3088: Vector2(6.5, 7.0),
+3136: Vector2(6.5, 7.0),
+3144: Vector2(6.5, 7.0),
+3152: Vector2(6.5, 7.0),
+4: Vector2(11.5, 11.5),
+5: Vector2(11.5, 11.5),
+512: Vector2(4.5, 4.5),
+513: Vector2(4.5, 4.5),
+514: Vector2(4.5, 4.5),
+515: Vector2(4.5, 4.5),
+516: Vector2(4.5, 4.5),
+517: Vector2(4.5, 4.5),
+518: Vector2(4.5, 4.5),
+519: Vector2(4.5, 4.5),
+6: Vector2(11.5, 11.5),
+64: Vector2(7.5, 7.5),
+65: Vector2(7.5, 7.5),
+66: Vector2(7.5, 7.5),
+67: Vector2(7.5, 7.5),
+68: Vector2(7.5, 7.5),
+69: Vector2(7.5, 7.5),
+7: Vector2(11.5, 11.5),
+70: Vector2(7.5, 7.5),
+71: Vector2(7.5, 7.5),
+72: Vector2(7.5, 7.5),
+73: Vector2(7.5, 7.5),
+74: Vector2(7.5, 7.5),
+75: Vector2(7.5, 7.5),
+76: Vector2(7.5, 7.5),
+77: Vector2(7.5, 7.5),
+78: Vector2(7.5, 7.5),
+79: Vector2(7.5, 7.5),
+8: Vector2(11.5, 11.5),
+80: Vector2(7.5, 7.5),
+81: Vector2(7.5, 7.5),
+82: Vector2(7.5, 7.5),
+83: Vector2(7.5, 7.5),
+84: Vector2(7.5, 7.5),
+85: Vector2(7.5, 7.5),
+86: Vector2(7.5, 7.5),
+87: Vector2(7.5, 7.5),
+9: Vector2(11.5, 11.5)
+})
