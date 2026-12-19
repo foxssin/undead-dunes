@@ -19,7 +19,7 @@ extends RefCounted
 
 const SpitArt := preload("res://scripts/presentation/bloated_spit_art.gd")
 
-const PIXEL := 0.05
+const PIXEL := WorldPixel.SIZE
 const RAW := Color(0.78, 0.16, 0.14)
 const BLOOD := Color(0.42, 0.04, 0.06)
 const FAT := Color(0.98, 0.66, 0.62)

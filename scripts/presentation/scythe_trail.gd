@@ -37,7 +37,7 @@ const NORMAL_WIDTH := 0.066
 const TITAN_WIDTH: Array[float] = [0.14, 0.075]
 const PUNCH_WIDEN := 1.4
 const MIN_SECTION := 0.03
-const TEXEL := 0.055
+const TEXEL := WorldPixel.SIZE
 
 const TRACKS := 2
 const GLINTS := 8

@@ -17,7 +17,7 @@ extends RefCounted
 # ---------------------------------------------------------------------------
 
 # World metres per art pixel (a 9 px coin is ~0.45 m: readable among shards).
-const PIXEL_SIZE := 0.05
+const PIXEL_SIZE := WorldPixel.SIZE
 # Value thresholds of the tiers (Coins held by ONE ground record).
 const TIER_STACK_COINS := 40
 const TIER_PILE_COINS := 100

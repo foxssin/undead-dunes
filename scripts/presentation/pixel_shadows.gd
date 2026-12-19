@@ -7,14 +7,14 @@ extends RefCounted
 # is immutable; spreading is a node scale); materials remain private for
 # fading (the Carrion Vulture writes its own shadow alpha).
 const SharedGeometry := preload("res://scripts/presentation/shared_geometry.gd")
-const CELL_SIZE := 0.1
+const CELL_SIZE := WorldPixel.SIZE
 const SHADOW_COLOR := Color(0.18, 0.12, 0.07, 0.28)
 const GROUND_LIFT := 0.045
 const DRAW_PRIORITY := -5
 static var _textures: Dictionary = {}
 
 static func texture_for(cells: Vector2i) -> Texture2D:
-	cells = Vector2i(clampi(cells.x, 4, 64), clampi(cells.y, 4, 64))
+	cells = Vector2i(clampi(cells.x, 4, 128), clampi(cells.y, 4, 128))
 	if _textures.has(cells):
 		return _textures[cells] as Texture2D
 	var image := Image.create(cells.x, cells.y, false, Image.FORMAT_RGBA8)
@@ -52,7 +52,7 @@ static func resize(shadow: MeshInstance3D, size: Vector2) -> void:
 	(shadow.material_override as StandardMaterial3D).albedo_texture = texture_for(cells)
 
 static func configure_sprite(shadow: Sprite3D) -> void:
-	shadow.texture = texture_for(Vector2i(12, 8))
+	shadow.texture = texture_for(Vector2i(24, 16))
 	shadow.pixel_size = CELL_SIZE
 	shadow.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	shadow.modulate = SHADOW_COLOR

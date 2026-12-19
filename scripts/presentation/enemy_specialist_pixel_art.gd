@@ -46,7 +46,7 @@ extends RefCounted
 #   a small jade palette with a chunky grave-cross motif. It announces where a
 #   Walker will rise; it is never a damage zone.
 #
-# UPRIGHT ATLAS (camera-facing, 0.055 m per texel like the drops; alpha 0/1,
+# UPRIGHT ATLAS (camera-facing, 0.05 m per texel like the drops; alpha 0/1,
 # alpha-scissor through GunslingerArt's atlas shader; a one-texel dark tinted
 # outline around every painted shape; <= 6 colours per family)
 #   SCRATCH  Jackal sprint: claw scratch + sand puff, 3 frames, foot pivot
@@ -86,7 +86,7 @@ const PHASE_COMMITTED := 1
 const PHASE_ACTIVE := 2
 const PHASE_REMNANT := 3
 
-const PIXEL_SIZE := 0.055
+const PIXEL_SIZE := WorldPixel.SIZE
 const CELL_SIZE := 0.1
 const COVER_MAX_CIRCLE := 0.1415
 const COVER_MAX_LANE_SIDE := 0.05

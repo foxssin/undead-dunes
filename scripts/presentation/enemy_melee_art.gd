@@ -19,7 +19,7 @@ extends RefCounted
 # recognisable from its warning; pale highlight P, dark contour.
 # ---------------------------------------------------------------------------
 
-const PIXEL := 0.05
+const PIXEL := WorldPixel.SIZE
 const DARK := Color(0.05, 0.04, 0.03, 1.0)
 const PALE := Color(1.0, 0.95, 0.84)
 const ZONE_CACHE_MAX := 16

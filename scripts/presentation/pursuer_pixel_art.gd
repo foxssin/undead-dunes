@@ -29,9 +29,8 @@ extends RefCounted
 #              danger tone (cleave: a short dark cut remnant; furrow / ring:
 #              bone-dust rubble), thinning over FADE_FRAMES
 #
-# UPRIGHT ATLAS (camera-facing; PIXEL_SIZE 0.055 m per texel like the drops,
-# except the SPIKE which PursuerHazardView.texel_size() draws at 0.035 m so it
-# fits its lane; alpha 0/1
+# UPRIGHT ATLAS (camera-facing; PIXEL_SIZE 0.05 m per texel like the drops,
+# alpha 0/1
 # through GunslingerArt's alpha-scissor atlas shader; one-texel dark tinted
 # outline around every painted shape; 6 colours + clear, ONE family table)
 #   SICKLE  cleave cut: forming, full, trailing (3 frames)
@@ -61,7 +60,7 @@ const PHASE_WARNING := 0
 const PHASE_ACTIVE := 1
 const PHASE_FADING := 2
 
-const PIXEL_SIZE := 0.055
+const PIXEL_SIZE := WorldPixel.SIZE
 const CELL_SIZE := 0.1
 const FPS := 12.0
 const WARN_STAGES := 5
@@ -107,7 +106,7 @@ const GROUND_COLORS := [Color(0.12, 0.04, 0.15), Color(0.30, 0.12, 0.40), Color(
 const GROUND_ALPHAS := [0.9, 0.42, 0.62, 0.9, 0.94, 0.7, 0.55, 0.22]
 
 const SICKLE_SIZE := Vector2i(17, 11)
-const SPIKE_SIZE := Vector2i(7, 13)
+const SPIKE_SIZE := Vector2i(5, 9)
 const RIB_SIZE := Vector2i(11, 11)
 
 const GROUND_SHADER_CODE := """

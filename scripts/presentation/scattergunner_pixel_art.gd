@@ -18,7 +18,7 @@ extends RefCounted
 # Shrapnel Charge shards are owned by ShrapnelField (a Scattergunner-only
 # skill model) and always use the shard look below.
 #
-# UPRIGHT ATLAS (camera-facing, 0.055 m per texel like the drops; alpha 0/1,
+# UPRIGHT ATLAS (camera-facing, 0.05 m per texel like the drops; alpha 0/1,
 # alpha-scissor so it writes depth like the drops; a one-texel dark tinted
 # outline around every painted shape; <= 6 colours per family)
 #   MUZZLE   PRIMARY  the broad directed blast star (~12 x 10 visible
@@ -56,7 +56,7 @@ const WEAPON_PATH := "res://data/weapons/shotgun.tres"
 # Optional decorative cue of a CONFIRMED Heavy Impact body collision.
 const IMPACT_CUE := &"heavy_impact_collision"
 
-const PIXEL_SIZE := 0.055
+const PIXEL_SIZE := WorldPixel.SIZE
 const CELL_SIZE := 0.1
 const ATLAS_WIDTH := 256
 const GUTTER := 1

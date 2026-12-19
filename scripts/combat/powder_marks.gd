@@ -496,7 +496,7 @@ func _age_blasts(step: float) -> void:
 
 
 static func shared_mark_mesh() -> PlaneMesh:
-	# The flat pixel reticle above a marked target (11 x 11 texels, 0.055 m).
+	# The flat pixel reticle above a marked target (11 x 11 texels, 0.05 m).
 	if _mark_mesh == null:
 		_mark_mesh = PlaneMesh.new()
 		_mark_mesh.size = Vector2.ONE * float(GunslingerArt.MARK_TEXELS) * GunslingerArt.PIXEL_SIZE

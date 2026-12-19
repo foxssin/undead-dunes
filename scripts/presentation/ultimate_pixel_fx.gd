@@ -1044,7 +1044,7 @@ func _tint_afterimage(slot: Afterimage) -> void:
 func attach_blade(player: Node3D, weapon_scale: float) -> bool:
 	# TITAN SCYTHE: the giant spectral crescent on the REAL scythe head. The
 	# Player scales its weapon model by weapon_scale; the blade undoes that
-	# scale so its texels keep 0.055 m.
+	# scale so its texels keep 0.05 m.
 	detach_blade(player)
 	if player == null or not is_instance_valid(player) or not player.has_method(&"set_ultimate_weapon_overlay"):
 		return false

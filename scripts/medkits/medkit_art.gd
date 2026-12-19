@@ -15,7 +15,7 @@ extends RefCounted
 # ---------------------------------------------------------------------------
 
 # World metres per art pixel (an 11 px case is 0.55 m: readable among drops).
-const PIXEL_SIZE := 0.05
+const PIXEL_SIZE := WorldPixel.SIZE
 const PALETTE := {
 	"o": Color(0.2, 0.11, 0.09, 1.0),
 	"t": Color(0.6, 0.43, 0.26, 1.0),

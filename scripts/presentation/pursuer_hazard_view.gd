@@ -27,9 +27,8 @@ extends Node3D
 # is drawn only when its whole quad, projected along the live camera's view
 # direction onto the ground (4 corners + 4 edge midpoints), lies inside the
 # exact piece: an upright can never hide ground outside its own danger piece
-# (corridors, annuli, gaps, the far side of a wall). Quads are sized per kind
-# by texel_size() (SPIKE 0.035 m / texel so a spike fits its 1.5 m lane at
-# every heading; SICKLE / RIB 0.055 m). Refused uprights are
+# (corridors, annuli, gaps, the far side of a wall). All quads use the same world grid.
+# Refused uprights are
 # counted (decoration only; the ground is never dropped): anchors_dropped()
 # = planned anchors beyond the kind's cap (counted before the clamp, so a
 # long lane / wide arc reports its overflow) + anchors refused by the
@@ -88,14 +87,9 @@ const FOOT_LIFT := 0.045
 const FRONT_NUDGE := 0.05
 const BOUNDS_MARGIN := 0.25
 # PHYSICAL TEXEL SIZE per upright kind (m per atlas texel; see texel_size()).
-# SICKLE and RIB keep the shared Art.PIXEL_SIZE (0.055). The SPIKE stands in
-# a 1.5 m lane: at 0.055 its 13-texel full frame (0.715 m) projects ~0.9 m
-# onto the ground under the game camera, more than the half lane, so the
-# own-piece cull refused every spike at common headings. At 0.035 (13 texels
-# ~0.455 m) the whole camera-projected quad (<= ~0.6 m from the foot) plus the
-# SPIKE_WOBBLE offset stays within the 0.75 m half width at EVERY heading, and
-# at least the middle anchor of a standard 2.8 m lane piece fits along it.
-const SPIKE_TEXEL := 0.035
+# Nine texels keep the spike 0.45 m tall so the projected quad and wobble
+# fit the 0.75 m half-lane even across the camera axis.
+const SPIKE_TEXEL := Art.PIXEL_SIZE
 
 var piece: HazardShape = null
 var hazard_id: StringName = &""

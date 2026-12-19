@@ -2,7 +2,7 @@ extends RefCounted
 
 ## Shared by the shop and equipped model. Both use a wrist origin at (10, 9).
 const GRIP := Vector2(10, 9)
-const PIXEL_SIZE := 0.05
+const PIXEL_SIZE := WorldPixel.SIZE
 const HEAD_TEXELS := 31.0
 const DEFAULT := preload("res://assets/sprites/weapons/scythes_default.tres")
 const FRAMES := {

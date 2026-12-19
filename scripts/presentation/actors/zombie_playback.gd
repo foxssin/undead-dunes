@@ -10,8 +10,8 @@ extends "res://scripts/presentation/actors/actor_visual.gd"
 ## Preview speed. Live attacks follow the enemy's combat clock.
 @export_range(0.5, 30.0) var attack_fps := 12.0
 @export_group("Size")
-@export_range(0.001, 0.1, 0.0001) var walker_pixel_size := 0.05
-@export_range(0.001, 0.1, 0.0001) var runner_pixel_size := 0.05
+@export_range(0.001, 0.1, 0.0001) var walker_pixel_size := WorldPixel.SIZE
+@export_range(0.001, 0.1, 0.0001) var runner_pixel_size := WorldPixel.SIZE
 @export_group("Frames")
 @export var idle_frames := PackedInt32Array([0, 1, 2, 3])
 @export var move_frames := PackedInt32Array([4, 5, 6, 7, 8, 9, 10, 11])

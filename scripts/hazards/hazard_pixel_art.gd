@@ -9,7 +9,7 @@ extends RefCounted
 # id (saint_pool, the Pursuer and Grave Quake shapes, test ids) returns NONE
 # and keeps the original smooth visuals in infectious_puddle.gd untouched.
 #
-# UPRIGHT ART (camera-facing Sprite3D billboards, 0.055 m per texel like the
+# UPRIGHT ART (camera-facing Sprite3D billboards, 0.05 m per texel like the
 # drops; alpha 0/1, alpha-cut discard so it writes depth like the drops)
 #   lava column  13 frames per size, one atlas each:
 #                0-2  WARNING bulge (a crust mound, at most 4 texels of body)
@@ -56,7 +56,7 @@ const STYLE_BY_ID := {
 	&"infectious_puddle": Style.POISON,
 }
 
-const PIXEL_SIZE := 0.055
+const PIXEL_SIZE := WorldPixel.SIZE
 const CELL_SIZE := 0.1
 
 # Palette keys of the upright canvases.

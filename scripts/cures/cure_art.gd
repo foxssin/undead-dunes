@@ -31,7 +31,7 @@ const PickupAtlas := preload("res://scripts/presentation/pickup_atlas.gd")
 enum Variant { NORMAL, RESCUE }
 
 # World metres per art pixel (the Mutation Shards use the same scale).
-const PIXEL_SIZE := 0.055
+const PIXEL_SIZE := WorldPixel.SIZE
 const RESCUE_SCALE := 1.35
 const PALETTE := {
 	"o": Color(0.05, 0.11, 0.11, 1.0),

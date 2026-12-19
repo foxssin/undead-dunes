@@ -50,7 +50,7 @@ const GunArt := preload("res://scripts/presentation/gunslinger_pixel_art.gd")
 
 enum Kind { BODY, STUMP, TOP_HALF, BOTTOM_HALF, FRAGMENT, BURST_SMALL, BURST_WIDE, DROP, SLASH, ARC, POOL, STREAK }
 
-const PIXEL_SIZE := 0.055
+const PIXEL_SIZE := WorldPixel.SIZE
 const ATLAS_WIDTH := 256
 const GUTTER := 1
 # Variant bit of the dithered FADE copy.

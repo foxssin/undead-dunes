@@ -22,7 +22,7 @@ const PickupAtlas := preload("res://scripts/presentation/pickup_atlas.gd")
 #   per-instance material.
 # ---------------------------------------------------------------------------
 
-const PIXEL_SIZE := 0.055
+const PIXEL_SIZE := WorldPixel.SIZE
 const PALETTE := {
 	"o": Color(0.16, 0.04, 0.07, 1.0),
 	"d": Color(0.5, 0.15, 0.2, 1.0),

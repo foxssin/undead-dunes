@@ -11,7 +11,7 @@ extends RefCounted
 # ---------------------------------------------------------------------------
 
 # World metres per art pixel (the enemy pixel sprites use a comparable scale).
-const PIXEL_SIZE := 0.055
+const PIXEL_SIZE := WorldPixel.SIZE
 const PALETTE := {
 	"o": Color(0.13, 0.04, 0.12, 1.0),
 	"d": Color(0.42, 0.08, 0.31, 1.0),

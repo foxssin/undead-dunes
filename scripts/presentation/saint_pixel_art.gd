@@ -41,7 +41,7 @@ extends RefCounted
 #           FADING       (pool natural fade) harmless damp sand: no outline,
 #                        no rim, no water, thinning in FADE_FRAMES steps
 #
-# UPRIGHT ATLAS (camera-facing, 0.055 m per texel like the drops; alpha 0/1
+# UPRIGHT ATLAS (camera-facing, 0.05 m per texel like the drops; alpha 0/1
 # through GunslingerArt's alpha-scissor atlas shader; a one-texel dark TINTED
 # outline around every painted shape; <= 6 colours per family + clear)
 #   PILGRIM     the reflection: a kneeling robed pilgrim with a cracked halo
@@ -84,7 +84,7 @@ const PHASE_FADING := 2
 const PHASE_REFLECTION := 3
 const PHASE_HANDOVER := 4
 
-const PIXEL_SIZE := 0.055
+const PIXEL_SIZE := WorldPixel.SIZE
 const CELL_SIZE := 0.1
 const FRAME := 1.0 / 12.0
 const WARN_STAGES := 5

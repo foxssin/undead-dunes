@@ -545,7 +545,7 @@ func _clearance(back: Vector3) -> float:
 
 func _write(multimesh: MultiMesh, index: int, entry: Array, point: Vector3, right: Vector3, up: Vector3, back: Vector3,
 		nudge: float, world_to_view: Transform3D) -> int:
-	# entry = [Rect2i atlas rect, Vector2 pivot, Rect2 uv]: the cell at 0.055 m
+	# entry = [Rect2i atlas rect, Vector2 pivot, Rect2 uv]: the cell at 0.05 m
 	# per texel with its pivot texel on `point`, stored in the view's local space.
 	if index >= multimesh.instance_count or entry.size() < 3:
 		return index

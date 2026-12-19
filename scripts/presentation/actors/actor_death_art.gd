@@ -28,8 +28,8 @@ const MAX_BOTTOM_FRAMES := 3
 const MAX_FRAGMENTS := 5
 
 @export var atlas: Texture2D
-# Metres per texel of the sheet (the built-in art uses 0.055).
-@export_range(0.005, 0.5, 0.001) var pixel_size: float = 0.055
+# Metres per texel of the sheet (the built-in art uses 0.05).
+@export_range(0.005, 0.5, 0.001) var pixel_size: float = WorldPixel.SIZE
 @export var body_regions: Array[Rect2i] = []
 @export var stump_regions: Array[Rect2i] = []
 @export var top_half_regions: Array[Rect2i] = []

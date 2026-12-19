@@ -8,7 +8,7 @@ extends RefCounted
 # TWO WAYS A CELL IS SHOWN (both through UltimatePixelFx's ONE MultiMesh and
 # the CPU-driven atlas shader: alpha 0 / 1, alpha scissor,
 # depth written, no TIME)
-#   UPRIGHT  a camera-facing quad, 0.055 m per texel like the drops, pivot on
+#   UPRIGHT  a camera-facing quad, 0.05 m per texel like the drops, pivot on
 #            the gameplay point (centre or foot)
 #   FLAT     a quad lying in the horizontal plane, its texel +x axis laid
 #            along a WORLD direction (the real shot / dash / tangent). Flat
@@ -41,7 +41,7 @@ extends RefCounted
 #
 # CRESCENT MESHES: the blade and its echoes are standalone flat quads whose
 # UVs select their atlas cell (crescent_mesh), sharing ONE alpha-scissor
-# material; texel (x, y) maps to local (x - pivot.x, 0, y - pivot.y) x 0.055 m
+# material; texel (x, y) maps to local (x - pivot.x, 0, y - pivot.y) x 0.05 m
 # with the pivot on the scythe's shaft tip.
 #
 # CACHES: 1 atlas, 1 shader material, 1 unit quad, 1 crescent material and at
@@ -98,7 +98,7 @@ void fragment() {
 enum Kind { LANCE, LANCE_TRAIL, SUN_MUZZLE, SPARK, CORE, MOTE, STREAK, RIM, TRACER, DRAGON_FLASH, EMBER, SMOKE, FLAME,
 	BURST, CRESCENT, ECHO, ARC, RIBBON, GUARD, DRAGON_SHOT, FAN_SPARK, SWEEP, BLAZE }
 
-const PIXEL_SIZE := 0.055
+const PIXEL_SIZE := WorldPixel.SIZE
 const ATLAS_WIDTH := 256
 const GUTTER := 1
 const FPS := 12.0

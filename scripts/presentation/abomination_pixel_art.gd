@@ -33,7 +33,7 @@ extends RefCounted
 #           ACTIVE     heaved green-lit earth, glowing cracks, hot rim
 #           FADING     harmless rubble: sand tones only, no outline, no green
 #
-# UPRIGHT ATLAS (camera-facing, 0.055 m per texel like the drops; alpha 0/1
+# UPRIGHT ATLAS (camera-facing, 0.05 m per texel like the drops; alpha 0/1
 # through GunslingerArt's alpha-scissor atlas shader; one-texel dark tinted
 # outline around every painted shape; <= 6 colours per family + clear)
 #   PUFF      charge sand puff + claw-drag scratch, 4 frames   (SAND)
@@ -41,7 +41,7 @@ extends RefCounted
 #   SINK      burrow: chips falling into a funnel, 5 frames    (SAND)
 #   RISE      emerge: crack, chips thrown up and falling, 5    (SAND)
 #             SINK / RISE are 63 texels wide: a low sand ridge around the
-#             emergence perimeter plus coarse rim chips 1.21-1.65 m beside
+#             emergence perimeter plus coarse rim chips 1.10-1.50 m beside
 #             the root on BOTH sides from the first frame (outside the body),
 #             the old central funnel / crack art on the centre column.
 #   SLAB      quake earth slab, 3 shapes x 5 frames: bump, half, full,
@@ -68,7 +68,7 @@ const PHASE_COMMITTED := 1
 const PHASE_ACTIVE := 2
 const PHASE_FADING := 3
 
-const PIXEL_SIZE := 0.055
+const PIXEL_SIZE := WorldPixel.SIZE
 const CELL_SIZE := 0.1
 const FRAME := 1.0 / 12.0
 const WARN_STAGES := 5
@@ -112,14 +112,14 @@ const GROUND_ALPHAS := [0.9, 0.42, 0.62, 0.9, 0.94, 0.8, 0.55, 0.24]
 const PUFF_SIZE := Vector2i(13, 9)
 const STOMP_SIZE := Vector2i(19, 9)
 # SINK / RISE are the ground bursts AROUND the emergence perimeter: 63 texels
-# (3.465 m) wide at the unchanged 0.055 m texel, pivot on the centre column, so
-# their rim debris lies 1.21-1.65 m beside the root, OUTSIDE the boss capsule
+# (3.15 m) wide at the 0.05 m texel, pivot on the centre column, so
+# their rim debris lies 1.10-1.50 m beside the root, OUTSIDE the boss capsule
 # (radius 1.1 m) and the rising body's silhouette. The old 19-texel (1.045 m)
 # canvases lay wholly inside the capsule and were entirely hidden behind the
 # body at natural ground depth. BURST_SHIFT moves the old central art onto the
 # new centre column (old pivot 9.5 -> 31.5). Rim chips are painted on the LEFT
 # rim at canvas x <= BURST_RIM_INNER - 1 (2x2 chip reaches x <= 9, centre
-# lateral >= 1.21 m) and mirrored onto the right rim.
+# lateral >= 1.10 m) and mirrored onto the right rim.
 const SINK_SIZE := Vector2i(63, 12)
 const RISE_SIZE := Vector2i(63, 14)
 const BURST_SHIFT := 22

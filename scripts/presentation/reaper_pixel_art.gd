@@ -47,7 +47,7 @@ extends RefCounted
 # FRESH (newest part, no cut-outs), ACTIVE (a few cell cut-outs), FADING (last
 # FADING_SECONDS: half the cells cut out). Nothing outside the real segment.
 #
-# UPRIGHT ATLAS (camera-facing, 0.055 m per texel like the drops; alpha 0/1,
+# UPRIGHT ATLAS (camera-facing, 0.05 m per texel like the drops; alpha 0/1,
 # alpha-scissor through GunslingerArt's atlas shader; a one-texel dark tinted
 # outline around every painted shape; <= 6 colours per family)
 #   DROPS   2-3 dark blood drops on an ACCEPTED primary bleed, 3 frames
@@ -71,7 +71,7 @@ enum Effect { DROPS, TRANSFER, DUST, MOTE, SOUL }
 const STYLE_ID := &"reaper"
 const WEAPON_PATH := "res://data/weapons/saber.tres"
 
-const PIXEL_SIZE := 0.055
+const PIXEL_SIZE := WorldPixel.SIZE
 const CELL_SIZE := 0.1
 const ATLAS_WIDTH := 128
 const GUTTER := 1

@@ -13,7 +13,7 @@ extends RefCounted
 # payloads built without a Player (tests, from_stats) and for an incendiary
 # (Dragon Breath) trigger, whose flame shell / trail / report stay untouched.
 #
-# UPRIGHT ATLAS (camera-facing, 0.055 m per texel like the drops; alpha 0/1,
+# UPRIGHT ATLAS (camera-facing, 0.05 m per texel like the drops; alpha 0/1,
 # alpha-scissor so it writes depth like the drops; dark tinted outline added
 # by _outline() around every painted shape; <= 6 colours per family)
 #   MUZZLE          4 drawings x 3 frames x 8 octants, pivot = barrel tip:
@@ -58,7 +58,7 @@ const WEAPON_PATH := "res://data/weapons/pistol.tres"
 # The Hot Barrel report of an owned trigger (REPLACES gun_shot, same group).
 const HOT_REPORT := &"gun_shot_hot"
 
-const PIXEL_SIZE := 0.055
+const PIXEL_SIZE := WorldPixel.SIZE
 const CELL_SIZE := 0.1
 # Shelf-packed width; the ~300 cells need about 160 rows. One transparent
 # gutter texel between cells keeps nearest sampling inside each cell.

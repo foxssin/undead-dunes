@@ -19,7 +19,7 @@ extends RefCounted
 # shadow S (= dark, the sprite is drawn translucent).
 # ---------------------------------------------------------------------------
 
-const PIXEL := 0.05
+const PIXEL := WorldPixel.SIZE
 const GREEN := Color(0.36, 0.78, 0.12)
 const LIME := Color(0.72, 1.0, 0.26)
 const PALE := Color(0.93, 1.0, 0.78)

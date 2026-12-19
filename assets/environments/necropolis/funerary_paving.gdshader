@@ -20,11 +20,11 @@ void vertex() {
 const int court_stamp[15] = int[15](3, 4, 7864324, 2588675, 1603600, 493351, 817352, 247631, 211025, 59281, 40521, 28997, 3635, 264, 516);
 
 void fragment() {
-    vec2 p = (floor(world_xz * 12.0) + 0.5) / 12.0;
+    vec2 p = (floor(world_xz * 20.0) + 0.5) / 20.0;
     vec2 q = p / vec2(2.0, 1.25);
     q.x += 0.5 * mod(floor(q.y), 2.0);
     float tile = fleck(floor(q));
-    float pixel = fleck(p * 12.0);
+    float pixel = fleck(p * 20.0);
     float dust = fleck(floor(p * 2.0)) * 0.45 + fleck(floor(p * 0.6)) * 0.55;
     vec2 edge = min(fract(q), 1.0-fract(q)) * vec2(2.0,1.25);
     float bevel = min(edge.x,edge.y);

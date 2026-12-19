@@ -115,7 +115,7 @@ class Sheet:
 	var key: int = 0
 	var texture: Texture2D = null
 	var size := Vector2.ONE
-	var pixel: float = 0.055
+	var pixel: float = WorldPixel.SIZE
 	var regions: Dictionary = {}
 	var view: MultiMeshInstance3D = null
 	var drawn: int = 0

@@ -453,8 +453,8 @@ func _test_art() -> void:
 	var flame: Rect2i = PixelArt.cell(PixelArt.Kind.FLAME, PixelArt.FLAME_PRIMARY, 0)[0]
 	var small_flame: Rect2i = PixelArt.cell(PixelArt.Kind.FLAME, PixelArt.FLAME_INHERITED, 0)[0]
 	check(core.size == Vector2i(24, 24) and flame.size == Vector2i(10, 14) and small_flame.size == Vector2i(8, 11)
-		and is_equal_approx(PixelArt.PIXEL_SIZE, 0.055),
-		"documented sizes at 0.055 m per texel: the ~20 x 20 core, the 8 x 12 body flame, the 6 x 9 inherited flame (+ outline)")
+		and is_equal_approx(PixelArt.PIXEL_SIZE, 0.05),
+		"documented sizes at 0.05 m per texel: the ~20 x 20 core, the 8 x 12 body flame, the 6 x 9 inherited flame (+ outline)")
 	var fx_source := FileAccess.get_file_as_string("res://scripts/presentation/ultimate_pixel_fx.gd")
 	var clean := true
 	for shader_source: String in [GunArt.SHADER_CODE, PixelArt.SHADER_CODE, PixelFx.ACCENT_SHADER_CODE]:
@@ -1353,7 +1353,7 @@ func _test_preserved() -> void:
 		and plain_blade != null and not plain_blade.visible and near(blade.global_basis.x.length(), 1.0, 0.001)
 		and blade.is_visible_in_tree() and scythe_look != null and scythe_look.is_visible_in_tree()
 		and near(scythe_look.global_basis.x.length(), 2.5, 0.001),
-		"the model is scaled x2.5 and the spectral crescent is attached to the REAL scythe head at 0.055 m per texel; the plain blade is hidden")
+		"the model is scaled x2.5 and the spectral crescent is attached to the REAL scythe head at 0.05 m per texel; the plain blade is hidden")
 	var inner_before := Fixture.health_lost(inner)
 	reaper.set("harvest_ready", false)
 	ga.reset_stats()

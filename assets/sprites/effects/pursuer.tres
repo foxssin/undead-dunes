@@ -72,91 +72,91 @@ filter_clip = true
 [sub_resource type="AtlasTexture" id="pursuer_64"]
 resource_name = "pursuer_64"
 atlas = ExtResource("2_tex")
-region = Rect2(54, 0, 7, 13)
+region = Rect2(54, 0, 5, 9)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="pursuer_65"]
 resource_name = "pursuer_65"
 atlas = ExtResource("2_tex")
-region = Rect2(62, 0, 7, 13)
+region = Rect2(62, 0, 5, 9)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="pursuer_66"]
 resource_name = "pursuer_66"
 atlas = ExtResource("2_tex")
-region = Rect2(70, 0, 7, 13)
+region = Rect2(70, 0, 5, 9)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="pursuer_67"]
 resource_name = "pursuer_67"
 atlas = ExtResource("2_tex")
-region = Rect2(78, 0, 7, 13)
+region = Rect2(78, 0, 5, 9)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="pursuer_68"]
 resource_name = "pursuer_68"
 atlas = ExtResource("2_tex")
-region = Rect2(86, 0, 7, 13)
+region = Rect2(86, 0, 5, 9)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="pursuer_72"]
 resource_name = "pursuer_72"
 atlas = ExtResource("2_tex")
-region = Rect2(94, 0, 7, 13)
+region = Rect2(94, 0, 5, 9)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="pursuer_73"]
 resource_name = "pursuer_73"
 atlas = ExtResource("2_tex")
-region = Rect2(102, 0, 7, 13)
+region = Rect2(102, 0, 5, 9)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="pursuer_74"]
 resource_name = "pursuer_74"
 atlas = ExtResource("2_tex")
-region = Rect2(110, 0, 7, 13)
+region = Rect2(110, 0, 5, 9)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="pursuer_75"]
 resource_name = "pursuer_75"
 atlas = ExtResource("2_tex")
-region = Rect2(118, 0, 7, 13)
+region = Rect2(118, 0, 5, 9)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="pursuer_76"]
 resource_name = "pursuer_76"
 atlas = ExtResource("2_tex")
-region = Rect2(0, 14, 7, 13)
+region = Rect2(0, 14, 5, 9)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="pursuer_80"]
 resource_name = "pursuer_80"
 atlas = ExtResource("2_tex")
-region = Rect2(8, 14, 7, 13)
+region = Rect2(8, 14, 5, 9)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="pursuer_81"]
 resource_name = "pursuer_81"
 atlas = ExtResource("2_tex")
-region = Rect2(16, 14, 7, 13)
+region = Rect2(16, 14, 5, 9)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="pursuer_82"]
 resource_name = "pursuer_82"
 atlas = ExtResource("2_tex")
-region = Rect2(24, 14, 7, 13)
+region = Rect2(24, 14, 5, 9)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="pursuer_83"]
 resource_name = "pursuer_83"
 atlas = ExtResource("2_tex")
-region = Rect2(32, 14, 7, 13)
+region = Rect2(32, 14, 5, 9)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="pursuer_84"]
 resource_name = "pursuer_84"
 atlas = ExtResource("2_tex")
-region = Rect2(40, 14, 7, 13)
+region = Rect2(40, 14, 5, 9)
 filter_clip = true
 
 [resource]
@@ -202,19 +202,19 @@ pivots = Dictionary[int, Vector2]({
 138: Vector2(5.5, 11.0),
 139: Vector2(5.5, 11.0),
 2: Vector2(8.5, 11.0),
-64: Vector2(3.5, 13.0),
-65: Vector2(3.5, 13.0),
-66: Vector2(3.5, 13.0),
-67: Vector2(3.5, 13.0),
-68: Vector2(3.5, 13.0),
-72: Vector2(3.5, 13.0),
-73: Vector2(3.5, 13.0),
-74: Vector2(3.5, 13.0),
-75: Vector2(3.5, 13.0),
-76: Vector2(3.5, 13.0),
-80: Vector2(3.5, 13.0),
-81: Vector2(3.5, 13.0),
-82: Vector2(3.5, 13.0),
-83: Vector2(3.5, 13.0),
-84: Vector2(3.5, 13.0)
+64: Vector2(2.5, 9.0),
+65: Vector2(2.5, 9.0),
+66: Vector2(2.5, 9.0),
+67: Vector2(2.5, 9.0),
+68: Vector2(2.5, 9.0),
+72: Vector2(2.5, 9.0),
+73: Vector2(2.5, 9.0),
+74: Vector2(2.5, 9.0),
+75: Vector2(2.5, 9.0),
+76: Vector2(2.5, 9.0),
+80: Vector2(2.5, 9.0),
+81: Vector2(2.5, 9.0),
+82: Vector2(2.5, 9.0),
+83: Vector2(2.5, 9.0),
+84: Vector2(2.5, 9.0)
 })

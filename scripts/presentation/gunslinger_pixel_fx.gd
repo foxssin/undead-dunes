@@ -495,7 +495,7 @@ func _sync() -> void:
 func _write(multimesh: MultiMesh, index: int, entry: Array, point: Vector3, right: Vector3, up: Vector3, back: Vector3,
 		nudge: float, world_to_view: Transform3D) -> void:
 	# entry = [Rect2i atlas rect, Vector2 pivot, Rect2 uv] (Art.cell). The
-	# quad is the cell at 0.055 m per texel, its pivot texel on `point`; the
+	# quad is the cell at 0.05 m per texel, its pivot texel on `point`; the
 	# instance transform is stored in the view's local space.
 	if entry.size() < 3:
 		var hidden := world_to_view * Transform3D(Basis.from_scale(Vector3.ZERO), point)

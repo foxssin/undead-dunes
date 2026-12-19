@@ -101,7 +101,7 @@ func _build_visual() -> void:
 	_water_material.albedo_texture = SURFACE
 	_water_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	# Cylinder caps occupy half the UV square. Keep the calm water at world density.
-	var repeats := ring_radius * 1.84 * 40.0 / float(SURFACE.get_width()) * 2.0
+	var repeats := ring_radius * 1.84 * WorldPixel.PIXELS_PER_METRE / float(SURFACE.get_width()) * 2.0
 	_water_material.uv1_scale = Vector3(repeats, repeats, 1)
 	_water = MeshInstance3D.new()
 	_water.name = "Water"
@@ -164,12 +164,12 @@ func _build_visual() -> void:
 		palm.texture = PALMS
 		palm.hframes = 2
 		palm.frame = 1 - i
-		palm.pixel_size = 0.025
+		palm.pixel_size = WorldPixel.SIZE
 		palm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		palm.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		palm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		palm.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-		palm.offset = Vector2(18 if i == 0 else -18, 50)
+		palm.offset = Vector2(9 if i == 0 else -9, 25)
 		palm.position = base
 		_decor.add_child(palm)
 	var positions := [Vector3(0.3, 0.0, ring_radius + 0.45), Vector3(-ring_radius - 0.35, 0.0, -0.7),
