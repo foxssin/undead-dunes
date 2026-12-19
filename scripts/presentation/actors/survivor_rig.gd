@@ -4,6 +4,7 @@ extends "res://scripts/presentation/actors/actor_visual.gd"
 # and add only motion offsets. No bone searches, files or resources per tick.
 @export_group("Costume")
 @export var ranged := false
+@export var sidearm := false
 @export var heads: Array[Texture2D]
 @export var bodies: Array[Texture2D]
 @export var boots: Array[Texture2D]
@@ -32,7 +33,7 @@ extends "res://scripts/presentation/actors/actor_visual.gd"
 @onready var shins: Array[Bone2D] = [$Rig/Bones/FarLeg/Shin, $Rig/Bones/NearLeg/Shin]
 @onready var origin := bones.position
 @onready var rig_scale: float = absf(bones.scale.x)
-@export var rear_shoulder := Vector2(33, -63)
+@export var rear_shoulder := Vector2(50, -67)
 var facing := -1
 var _speed := 0.0
 var _motion := 0.0
@@ -81,7 +82,7 @@ func set_rig_motion(move: Vector3, aim: Vector3) -> void:
 		legs[i].position.x = legs[i].rest.origin.x * (1.0 - 0.55 * _side)
 		arms[i].position.x = arms[i].rest.origin.x * (1.0 - 0.74 * _side)
 	back.z_index = 8 if _backward else -6
-	back.position.x = back.rest.origin.x + (29.0 if ranged else 18.0) * _side
+	back.position.x = back.rest.origin.x + (12.0 if sidearm else (29.0 if ranged else 18.0)) * _side
 	loose.z_index = 9 if _backward else (4 if ranged else -5)
 	arms[0].z_index = 4 if _backward else -4
 	hands[0].z_index = 4 if _backward or ranged else -3
@@ -119,9 +120,11 @@ func hold_weapon(axis: Vector3, axes: Basis, carry: float, returning: bool, stat
 	var middle := Vector2(-14.0 * _side, -33.0 + (7.0 if returning else 0.0))
 	if ranged:
 		if facing == 4:
-			middle = rear_shoulder
+			middle = Vector2(49, -62) if sidearm else rear_shoulder
 		else:
-			middle += Vector2(6.0, -5.0)
+			middle = Vector2(16.0 - (64.0 if sidearm else 48.0) * _side, -41.0)
+			if _backward:
+				middle.x -= 9.0
 		middle -= direction * recoil_travel * _attack * _attack
 	else:
 		middle += direction * (5.0 + 5.0 * sin(_attack * PI))
@@ -132,7 +135,14 @@ func hold_weapon(axis: Vector3, axes: Basis, carry: float, returning: bool, stat
 	if ranged:
 		near_point = near_point.lerp(tucked_grip, fold)
 		far_point = near_point + direction * grip_distance
-	near_point = near_point.lerp(rest_hand, carry)
+	if sidearm:
+		far_point = near_point + Vector2(3, 5)
+	var rest := rest_hand
+	if not ranged:
+		# Carry the shaft over the same shoulder as the raised wrist.
+		rest.x = -absf(rest.x) if _side > 0.0 else absf(rest.x)
+		rest.y -= 24.0
+	near_point = near_point.lerp(rest, carry)
 	far_point = far_point.lerp(Vector2(-28, -6), carry)
 	_reach(1, near_point, -1.0)
 	_reach(0, far_point, 1.0)

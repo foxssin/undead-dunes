@@ -33,7 +33,7 @@ extends SceneTree
 #              swing, Whirlwind and Harvest swings
 #   titan      x2.5 applied once, a VISIBLE crescent on the moved head, one
 #              crescent, no second blade; the end and a travel cancel restore
-#   cover      (scoped opt-in to Jean-Luc's original sprite) the Gunslinger's
+#   cover      (scoped opt-in to the baked sprite) the Gunslinger's
 #              baked-pistol cells place the grip on the drawn hand (exact sheet
 #              only); other cells keep the hands; the body art is unchanged;
 #              the authored hand texels lie on the body
@@ -75,8 +75,8 @@ const Characters := preload("res://scripts/characters/character_catalog.gd")
 const TITLE_SCENE := "res://scenes/ui/menus/title_screen.tscn"
 const PLAYER_SCENE := "res://scenes/player/player.tscn"
 const MODEL_SCENE := "res://scenes/actors/visuals/templates/imported_model_visual.tscn"
-const BODY_FRAMES := "res://assets/sprites/gunslinger_frames.tres"
-const SHEET := "res://assets/sprites/gunslinger_sheet.png"
+const BODY_FRAMES := "res://assets/sprites/gunslinger/preview_frames.tres"
+const SHEET := "res://assets/sprites/gunslinger/preview.png"
 const GUNSLINGER := 0
 const REAPER := 1
 const SCATTERGUNNER := 2
@@ -100,8 +100,8 @@ const ART_FILES := ["res://data/appearances/weapon_looks/pistol_look.tres", "res
 	"res://assets/sprites/weapons/scythe_frames.tres", "res://assets/sprites/weapons/shotgun_frames.tres",
 	"res://assets/sprites/weapons/pistol.png", "res://assets/sprites/weapons/scythe.png", "res://assets/sprites/weapons/shotgun.png",
 	"res://data/appearances/gunslinger.tres", "res://data/appearances/desert_reaper.tres",
-	"res://data/appearances/scattergunner.tres", "res://assets/sprites/gunslinger_sheet.png",
-	"res://assets/sprites/gunslinger_frames.tres", "res://scenes/player/player.tscn"]
+	"res://data/appearances/scattergunner.tres", "res://assets/sprites/gunslinger/preview.png",
+	"res://assets/sprites/gunslinger/preview_frames.tres", "res://scenes/player/player.tscn"]
 # Checks a passing run executes per section (counted from the source).
 const SECTION_MINIMUMS := {"data": 14, "instances": 2, "weapons": 13, "aim": 20, "animation": 7, "scythe": 5, "titan": 5,
 	"cover": 14, "overrides": 7, "accents": 19, "lifetime": 3}
@@ -511,7 +511,7 @@ func _test_instances(shared_before: Array) -> void:
 func _test_weapons() -> void:
 	begin("weapons")
 	check(not definition(GUNSLINGER).uses_scene_sprite and not definition(GUNSLINGER).uses_sprite_art()
-		and not definition(GUNSLINGER).uses_custom_visual() and definition(REAPER).uses_custom_visual()
+		and definition(GUNSLINGER).uses_custom_visual() and definition(REAPER).uses_custom_visual()
 		and definition(SCATTERGUNNER).uses_custom_visual() and not definition(REAPER).hide_weapon_with_sprite
 		and not definition(SCATTERGUNNER).hide_weapon_with_sprite,
 		"defaults: the Gunslinger opts out of the scene sprite; Desert Reaper / Scattergunner use a rig visual_scene"
@@ -535,12 +535,12 @@ func _test_weapons() -> void:
 		var body_mesh := hero.get("body_mesh") as MeshInstance3D
 		var scene_sprite := hero.get_node("AnimatedSprite3D") as AnimatedSprite3D
 		if character == GUNSLINGER:
-			# New default: capsule + separate animated pistol; Jean-Luc's frames
+			# New default: rig + separate animated pistol; the preview frames
 			# stay on the (hidden) scene sprite (legacy art: see "cover").
-			check(hero.get("body_sprite") == null and not scene_sprite.visible and body_mesh.visible
-				and hero.get("visual_binding") == null and weapon_node.visible and scene_sprite.sprite_frames != null
+			check(hero.get("body_sprite") == null and not scene_sprite.visible and not body_mesh.visible
+				and rig_billboard(hero) and hero.get("visual_binding") != null and weapon_node.visible and scene_sprite.sprite_frames != null
 				and scene_sprite.sprite_frames.has_animation(&"walk_right") and near(scene_sprite.pixel_size, 0.035),
-				"Gunslinger: the capsule body with the separate animated pistol; the original sprite node and frames are kept")
+				"Gunslinger: the rig with the separate animated pistol; the original sprite node and frames are kept")
 		else:
 			var binding: Object = hero.get("visual_binding")
 			var model := binding.get("model") as Node3D if binding != null else null
@@ -783,9 +783,10 @@ func _test_titan() -> void:
 
 func _test_cover() -> void:
 	begin("cover")
-	# LEGACY ART: Jean-Luc's original sprite is no longer the default
+	# LEGACY ART: the baked sprite is no longer the default
 	# (uses_scene_sprite = false). Scoped opt-in BEFORE the Player's _ready,
 	# restored at the end of this section.
+	use_property(definition(GUNSLINGER).appearance, &"visual_scene", null)
 	use_property(definition(GUNSLINGER), &"uses_scene_sprite", true)
 	var arena: Node = await arena_for(GUNSLINGER)
 	var hero: Node3D = arena.get("player")
@@ -795,7 +796,7 @@ func _test_cover() -> void:
 	var body := hero.get("body_sprite") as AnimatedSprite3D
 	check(body != null and body == hero.get_node("AnimatedSprite3D") and body.visible and near(body.pixel_size, 0.035)
 		and hero.get("visual_binding") == null and view != null and view.body == body,
-		"opt-in: Jean-Luc's original body sprite is shown (0.035 m per texel) and drives the pistol's hand cover")
+		"opt-in: the baked body sprite is shown (0.035 m per texel) and drives the pistol's hand cover")
 	var sheet_digest := FileAccess.get_sha256(SHEET)
 	var body_before := frames_snapshot(body.sprite_frames)
 	var axes := camera.global_basis.orthonormalized()

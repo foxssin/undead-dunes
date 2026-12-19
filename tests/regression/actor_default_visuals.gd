@@ -55,7 +55,7 @@ const PREVIEW_PATH := "res://scripts/presentation/actors/actor_appearance_previe
 const DEFAULTS_DIR := "res://scenes/actors/visuals/defaults/"
 const ENEMY_SCENE := "res://scenes/enemies/enemy.tscn"
 const PLAYER_SCENE := "res://scenes/player/player.tscn"
-const FRAMES := "res://assets/sprites/gunslinger_frames.tres"
+const FRAMES := "res://assets/sprites/gunslinger/preview_frames.tres"
 const MODEL_TEMPLATE := "res://scenes/actors/visuals/templates/imported_model_visual.tscn"
 const CHARACTERS := ["gunslinger", "desert_reaper", "scattergunner"]
 const ENEMIES := ["walker", "runner", "tank", "bloated", "jackal", "scarab", "carrion_vulture", "burrowing_scorpion",
@@ -98,7 +98,7 @@ const SOURCE_SHA256 := {
 const REAPER_RIG := "res://scenes/actors/visuals/desert_reaper_rig.tscn"
 # Shipped profiles whose custom visual_scene slot is filled (id -> scene path).
 # Their default_visual (the stored original) is unchanged.
-const CUSTOM_RIGS := {"desert_reaper": REAPER_RIG, "scattergunner": "res://scenes/actors/visuals/scattergunner_rig.tscn"}
+const CUSTOM_RIGS := {"gunslinger": "res://scenes/actors/visuals/gunslinger_rig.tscn", "desert_reaper": REAPER_RIG, "scattergunner": "res://scenes/actors/visuals/scattergunner_rig.tscn"}
 const TOLERANCE := 0.002
 const SECTION_MINIMUMS := {"stored": 53, "parity": 37, "preview": 31, "swap": 18}
 
@@ -416,6 +416,8 @@ func _test_parity() -> void:
 	# directional sprite; the shipped definition no longer selects it, so the
 	# opt-in is an in-memory duplicate (the shared resource is never written).
 	var legacy := gunslinger.duplicate() as CharacterDefinition
+	legacy.appearance = gunslinger.appearance.duplicate() as ActorAppearance
+	legacy.appearance.visual_scene = null
 	legacy.uses_scene_sprite = true
 	var gun_original: Node = gunslinger.appearance.default_visual.instantiate()
 	var sprite := gun_original.get_node("AnimatedSprite3D") as AnimatedSprite3D
@@ -428,9 +430,9 @@ func _test_parity() -> void:
 		and legacy.uses_sprite_art() and legacy.effective_sprite_frames() == null,
 		"gunslinger: the original is the player scene's directional sprite with the extracted SpriteFrames (legacy look, selected by an explicit opt-in)")
 	check(not gunslinger.uses_scene_sprite and not gunslinger.uses_sprite_art() and gunslinger.effective_sprite_frames() == null
-		and not gunslinger.uses_custom_visual() and stored_capsule.mesh is CapsuleMesh
+		and gunslinger.uses_custom_visual() and stored_capsule.mesh is CapsuleMesh
 		and frames_signature(stored_sprite.sprite_frames) == frames_signature(load(FRAMES) as SpriteFrames),
-		"gunslinger: the shipped default is the player scene's coloured capsule (uses_scene_sprite off); the legacy frames stay in the player scene for opt-in")
+		"gunslinger: the shipped default uses the Gunslinger rig; the legacy frames stay in the player scene for opt-in")
 	gun_original.free()
 	player.free()
 

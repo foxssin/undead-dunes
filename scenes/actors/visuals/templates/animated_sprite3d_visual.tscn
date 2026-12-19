@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/presentation/actors/actor_visual.gd" id="1_visual"]
-[ext_resource type="SpriteFrames" path="res://assets/sprites/gunslinger_frames.tres" id="2_frames"]
+[ext_resource type="SpriteFrames" path="res://assets/sprites/gunslinger/preview_frames.tres" id="2_frames"]
 
 [node name="AnimatedSpriteVisual" type="Node3D"]
 script = ExtResource("1_visual")

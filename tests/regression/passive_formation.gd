@@ -58,7 +58,7 @@ const RUN_FLOW_PATH := "res://scripts/run/run_flow.gd"
 const TARGET_PATH := "res://tests/fixtures/sentinel_target.gd"
 const ARENA_SCENE := "res://scenes/run/arena.tscn"
 const PLAYER_SCENE := "res://scenes/player/player.tscn"
-const GUNSLINGER_FRAMES := "res://assets/sprites/gunslinger_frames.tres"
+const GUNSLINGER_FRAMES := "res://assets/sprites/gunslinger/preview_frames.tres"
 const STEP := 0.05
 const LOOP_STEP := 0.05
 # At rest a revolver's lowest drawn cell clears the hero frame's centre line

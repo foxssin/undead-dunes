@@ -1,0 +1,9 @@
+[gd_resource type="AtlasTexture" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/sprites/gunslinger/gunslinger.png" id="1_atlas"]
+
+[resource]
+resource_name = "boot_side"
+atlas = ExtResource("1_atlas")
+region = Rect2(64, 116, 15, 22)
+filter_clip = true

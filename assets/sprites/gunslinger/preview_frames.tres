@@ -1,6 +1,6 @@
 [gd_resource type="SpriteFrames" format=3]
 
-[ext_resource type="Texture2D" uid="uid://xxfypnk7k8i0" path="res://assets/sprites/gunslinger_sheet.png" id="1_sheet"]
+[ext_resource type="Texture2D" path="res://assets/sprites/gunslinger/preview.png" id="1_sheet"]
 
 [sub_resource type="AtlasTexture" id="idle_down"]
 atlas = ExtResource("1_sheet")
@@ -83,7 +83,7 @@ atlas = ExtResource("1_sheet")
 region = Rect2(192, 64, 64, 64)
 
 [resource]
-resource_name = "gunslinger_frames"
+resource_name = "gunslinger_preview"
 animations = [{
 "frames": [{
 "duration": 1.0,

@@ -91,7 +91,7 @@ Design: [`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md#weapon-looks-and-skin-a
 
 | Suite | Command | Declared section minima |
 |---|---|---|
-| `tests/regression/weapon_looks.gd` | `--headless --path . --audio-driver Dummy --fixed-fps 60 --script res://tests/regression/weapon_looks.gd` | `WEAPON LOOKS ... sections=11/11`: data 14, instances 2, weapons 10, aim 9, animation 7, scythe 4, titan 5, cover 12, overrides 6, accents 19, lifetime 3 (+1 teardown). The `cover` section prints `info:` lines (metal-grey pixel boxes near each Gunslinger hand texel) for visual calibration; it loads `gunslinger_sheet.png` read-only with `Image.load_from_file` (an engine WARNING about export is expected, not an ERROR) |
+| `tests/regression/weapon_looks.gd` | `--headless --path . --audio-driver Dummy --fixed-fps 60 --script res://tests/regression/weapon_looks.gd` | `WEAPON LOOKS ... sections=11/11`: data 14, instances 2, weapons 10, aim 9, animation 7, scythe 4, titan 5, cover 12, overrides 6, accents 19, lifetime 3 (+1 teardown). The `cover` section prints `info:` lines (metal-grey pixel boxes near each Gunslinger hand texel) for visual calibration; it loads `gunslinger/preview.png` read-only with `Image.load_from_file` (an engine WARNING about export is expected, not an ERROR) |
 
 Updated expectations in other suites (weapon looks are now the shipped default): `actor_presentation_gameplay.gd` defaults / swap, `ultimate_pixel.gd` preserved / lifecycle (Titan), `validation/presentation_validation.gd`, `visual/merge_sprite_check.gd`, `visual/ultimate_pixel_visual.gd`. Check counts of those sections are unchanged.
 

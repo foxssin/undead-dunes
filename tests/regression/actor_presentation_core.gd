@@ -55,7 +55,7 @@ const MODEL_TEMPLATE := "res://scenes/actors/visuals/templates/imported_model_vi
 const SPRITE_TEMPLATE := "res://scenes/actors/visuals/templates/sprite3d_visual.tscn"
 const ANIMATED_TEMPLATE := "res://scenes/actors/visuals/templates/animated_sprite3d_visual.tscn"
 const CAPSULE_EXAMPLE := "res://scenes/actors/visuals/examples/walker_capsule_visual.tscn"
-const FRAMES := "res://assets/sprites/gunslinger_frames.tres"
+const FRAMES := "res://assets/sprites/gunslinger/preview_frames.tres"
 const REAPER_RIG := "res://scenes/actors/visuals/desert_reaper_rig.tscn"
 const REAPER_ORIGINAL := "res://scenes/actors/visuals/defaults/desert_reaper_visual.tscn"
 const CHARACTERS := ["gunslinger", "desert_reaper", "scattergunner"]
@@ -204,8 +204,8 @@ func _test_catalog() -> void:
 				and look.default_visual != null and look.default_visual.resource_path == REAPER_ORIGINAL,
 				"%s replaces the built-in look with its custom rig (stored original unchanged)" % id)
 		else:
-			check(look != null and not look.uses_custom_body() and not definition.uses_custom_visual(),
-				"%s keeps its compatible built-in look" % id)
+			check(look != null and look.uses_custom_body() and definition.uses_custom_visual() and look.visual_scene.resource_path == "res://scenes/actors/visuals/gunslinger_rig.tscn",
+				"%s uses its own character rig" % id)
 	for id: String in ENEMIES:
 		var definition := load("res://data/enemies/%s.tres" % id) as EnemyDefinition
 		var look := definition.appearance if definition != null else null
@@ -220,11 +220,13 @@ func _test_catalog() -> void:
 	var gunslinger := load("res://data/characters/gunslinger.tres") as CharacterDefinition
 	var reaper := load("res://data/characters/desert_reaper.tres") as CharacterDefinition
 	check(not gunslinger.uses_scene_sprite and not gunslinger.uses_sprite_art() and gunslinger.effective_sprite_frames() == null
-		and not gunslinger.uses_custom_visual(),
-		"the Gunslinger defaults to its coloured capsule (no scene sprite, no custom visual)")
+		and gunslinger.uses_custom_visual(),
+		"the Gunslinger defaults to a rig without an extra scene sprite")
 	# LEGACY SPRITE (explicit local opt-in): an in-memory duplicate; the shared
 	# definition and the shipped default are never written.
 	var legacy := gunslinger.duplicate() as CharacterDefinition
+	legacy.appearance = gunslinger.appearance.duplicate() as ActorAppearance
+	legacy.appearance.visual_scene = null
 	legacy.uses_scene_sprite = true
 	check(legacy.uses_sprite_art() and legacy.effective_sprite_frames() == null and not legacy.uses_custom_visual()
 		and not gunslinger.uses_scene_sprite,

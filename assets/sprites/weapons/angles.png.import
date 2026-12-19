@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://xxfypnk7k8i0"
-path="res://.godot/imported/gunslinger_sheet.png-9c2ba00a9e8e9563188a63cd25dddfe2.ctex"
+uid="uid://cm6dnmkkayk2k"
+path="res://.godot/imported/angles.png-48961946c6e0f4ae054f7fd78cc7d83b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/gunslinger_sheet.png"
-dest_files=["res://.godot/imported/gunslinger_sheet.png-9c2ba00a9e8e9563188a63cd25dddfe2.ctex"]
+source_file="res://assets/sprites/weapons/angles.png"
+dest_files=["res://.godot/imported/angles.png-48961946c6e0f4ae054f7fd78cc7d83b.ctex"]
 
 [params]
 
@@ -40,4 +40,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=0
+detect_3d/compress_to=1

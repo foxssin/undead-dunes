@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://clc5owc1m4ggj"]
 
 [ext_resource type="Script" uid="uid://wyt3pgvoeixt" path="res://scripts/player/player.gd" id="1"]
-[ext_resource type="Texture2D" uid="uid://xxfypnk7k8i0" path="res://assets/sprites/gunslinger_sheet.png" id="2_g2els"]
+[ext_resource type="Texture2D" path="res://assets/sprites/gunslinger/preview.png" id="2_g2els"]
 
 [sub_resource type="SphereShape3D" id="BarrelClearance"]
 radius = 0.085

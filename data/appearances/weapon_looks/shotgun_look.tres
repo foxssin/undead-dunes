@@ -3,10 +3,17 @@
 [ext_resource type="Script" path="res://scripts/presentation/actors/weapon_look.gd" id="1_look"]
 [ext_resource type="SpriteFrames" path="res://assets/sprites/weapons/shotgun_frames.tres" id="2_frames"]
 
+[ext_resource type="Texture2D" path="res://assets/sprites/weapons/angles.png" id="3_angles"]
+
 [resource]
 resource_name = "shotgun_look"
 script = ExtResource("1_look")
 sprite_frames = ExtResource("2_frames")
+angle_atlas = ExtResource("3_angles")
+angle_row = 1
+angle_grips = PackedVector2Array(5, 25, 12, 21, 12, 10, 5, 12)
+angle_muzzles = PackedVector2Array(5, 1, 34, 3, 34, 26, 5, 35)
+angle_sizes = PackedVector2Array(10, 38, 35, 32, 36, 29, 11, 38)
 idle_animation = &"idle"
 attack_animation = &"attack"
 grip = Vector2(24, 27)

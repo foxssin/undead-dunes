@@ -81,7 +81,14 @@ func _enter_tree() -> void:
 		RenderingServer.frame_pre_draw.connect(sync_pose)
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED and is_instance_valid(held):
+		held.visible = is_visible_in_tree()
+
+
 func _exit_tree() -> void:
+	if is_instance_valid(held):
+		held.visible = false
 	if RenderingServer.frame_pre_draw.is_connected(sync_pose):
 		RenderingServer.frame_pre_draw.disconnect(sync_pose)
 
@@ -95,16 +102,57 @@ func _ready() -> void:
 const Binding := preload("res://scripts/presentation/actors/actor_visual_binding.gd")
 var binding: Binding
 var hand_solver := Callable()
+var held: Sprite2D
+var grip_marker: Marker2D
+var projected_tip := Vector2.ZERO
 
 func bind_rig(value: Binding) -> void:
 	binding = value
 	if is_instance_valid(value.model) and value.model.has_method(&"hold_weapon"):
 		hand_solver = Callable(value.model, &"hold_weapon")
+		if look.angle_atlas != null and look.angle_grips.size() == 4 and look.angle_muzzles.size() == 4 and look.angle_sizes.size() == 4:
+			held = value.model.get_node_or_null("Rig/Held") as Sprite2D
+			grip_marker = value.model.get_node_or_null("Rig/Bones/Spine/NearArm/Forearm/Grip") as Marker2D
+
+func _draw_held(aim: Vector3, axes: Basis) -> void:
+	# The canvas is shared with the forearms. One texel on either layer has the same size.
+	var side := aim.dot(axes.x)
+	var forward := Vector3.UP.cross(axes.x).normalized()
+	var sector := roundi(atan2(absf(side), aim.dot(forward)) / (PI * 0.25))
+	var grip := look.grip
+	var tip := look.muzzle
+	held.region_enabled = sector != 2
+	if sector == 2:
+		held.texture = sprite_frames.get_frame_texture(animation, frame)
+		if animation == look.attack_animation and frame < look.attack_muzzles.size():
+			tip = look.attack_muzzles[frame]
+	else:
+		var cell := sector if sector < 2 else sector - 1
+		held.texture = look.angle_atlas
+		held.region_rect = Rect2(Vector2(cell, look.angle_row) * 64, look.angle_sizes[cell])
+		grip = look.angle_grips[cell]
+		tip = look.angle_muzzles[cell]
+	var mirror := -1.0 if side < -0.001 else 1.0
+	var draw := Vector2(side, -aim.dot(axes.y))
+	var barrel := (tip - grip) * Vector2(mirror, 1)
+	var reference := Vector2(mirror, 0) if sector == 2 else barrel
+	var turn := reference.angle_to(draw) if draw.length_squared() > 0.001 else 0.0
+	if sector == 2 and wall_fold <= 0.01:
+		turn = clampf(turn, -0.28, 0.28)
+	held.transform = Transform2D(turn, Vector2(mirror, 1), 0.0, grip_marker.global_position.round())
+	held.offset = -grip
+	held.z_index = 5 if sector <= 1 else 6
+	held.visible = is_visible_in_tree()
+	projected_tip = barrel.rotated(turn) * pixel_size
+	modulate.a = 0.0
 
 func muzzle_point(direction: Vector3, fallback: Vector3) -> Vector3:
 	# A lingering flash must not jump to a different aim on a quick turn.
 	if look.muzzle == Vector2.ZERO or (-aim_node.global_basis.z).normalized().dot(direction.normalized()) < 0.999:
 		return fallback
+	if is_instance_valid(held) and held.visible:
+		var axes := camera_axes()
+		return swing_node.global_position + axes.x * projected_tip.x - axes.y * projected_tip.y
 	var texel := look.muzzle
 	if animation == look.attack_animation and frame < look.attack_muzzles.size():
 		texel = look.attack_muzzles[frame]
@@ -145,6 +193,8 @@ func _advance_carry(delta: float) -> void:
 
 func _shoulder_pose(axes: Basis) -> Transform3D:
 	var angle := deg_to_rad(look.carry_degrees + 1.4 * sin(_breath))
+	if flipped:
+		angle = PI - angle
 	var shaft := axes.x * cos(angle) + axes.y * sin(angle)
 	var across := axes.y * cos(angle) - axes.x * sin(angle)
 	var feet := binding.root.global_position
@@ -209,7 +259,7 @@ func sync_pose() -> void:
 	var axes := camera_axes()
 	var aim := -(aim_node.global_basis.z if aim_node != null and is_instance_valid(aim_node) else swing_node.global_basis.z)
 	# The scythe must keep its leading edge throughout a swing, including a full turn.
-	var mirror := look.head_texels <= 0.0 and screen_flip(aim, axes.x, flipped)
+	var mirror := (look.head_texels <= 0.0 or carry > 0.5) and screen_flip(aim, axes.x, flipped)
 	if mirror != flipped or flip_v != mirror:
 		flipped = mirror
 		flip_v = mirror
@@ -245,6 +295,11 @@ func sync_pose() -> void:
 	pose.origin += axes.z * depth
 	if carry > 0.0 and binding != null and is_instance_valid(binding.root) and swing_node.scale.x < 1.01:
 		pose = pose.interpolate_with(_shoulder_pose(axes), smoothstep(0.0, 1.0, carry))
+		# Carry rotates about the wrist. Translating toward a second pivot detaches the shaft.
+		if grip is Vector3:
+			pose.origin = grip + axes.z * lerpf(depth, -0.12, carry)
+	if is_instance_valid(held) and is_instance_valid(grip_marker):
+		_draw_held(-hold_basis.z.normalized(), axes)
 	global_transform = pose
 
 

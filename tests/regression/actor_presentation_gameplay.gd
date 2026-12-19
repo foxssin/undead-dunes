@@ -63,7 +63,7 @@ const WARMUP_PATH := "res://scripts/presentation/render_warmup.gd"
 const MODEL_LOOK := "res://data/appearances/examples/walker_model_example.tres"
 const SPRITE_LOOK := "res://data/appearances/examples/walker_sprite_example.tres"
 const MODEL_SCENE := "res://scenes/actors/visuals/templates/imported_model_visual.tscn"
-const FRAMES := "res://assets/sprites/gunslinger_frames.tres"
+const FRAMES := "res://assets/sprites/gunslinger/preview_frames.tres"
 const ABOMINATION_BOSS := "res://data/bosses/dune_abomination.tres"
 const SAINT_BOSS := "res://data/bosses/thirsting_saint.tres"
 const PERSISTED := ["user://input_settings.cfg", "user://locale_settings.cfg", "user://audio_settings.cfg",
@@ -187,7 +187,7 @@ func run() -> void:
 			character.hide_weapon_with_sprite] == shipped_characters[index]
 	# The shipped defaults themselves: no custom body for the Gunslinger, a rig
 	# visual_scene for Desert Reaper and Scattergunner.
-	restored = restored and not Catalog.get_definition(GUNSLINGER).appearance.uses_custom_body() \
+	restored = restored and Catalog.get_definition(GUNSLINGER).appearance.uses_custom_body() \
 		and not Catalog.get_definition(GUNSLINGER).uses_scene_sprite \
 		and Catalog.get_definition(REAPER).uses_custom_visual() and Catalog.get_definition(SCATTERGUNNER).uses_custom_visual()
 	check(restored and _file_stamps() == stamps,
@@ -447,13 +447,13 @@ func _test_defaults() -> void:
 		var weapon_node := hero.get("weapon_mesh") as Node3D
 		if character == GUNSLINGER:
 			var box := weapon_node.get_node_or_null(^"Box") as Node3D
-			check(hero.get("visual_binding") == null and hero.get("body_sprite") == null and not scene_sprite.visible
-				and body.visible and material.albedo_color == definition.body_color and box != null
+			check(hero.get("visual_binding") != null and hero.get("body_sprite") == null and not scene_sprite.visible
+				and not body.visible and material.albedo_color == definition.body_color and box != null
 				and not box.is_visible_in_tree() and weapon_node.visible and look_shown,
-				"Gunslinger: coloured capsule default (scene sprite off); the code-built box stays hidden and the animated pistol look is shown")
+				"Gunslinger: custom rig default (scene sprite off); the code-built box stays hidden and the animated pistol look is shown")
 			check(not definition.uses_scene_sprite and not definition.uses_sprite_art() and scene_sprite.sprite_frames != null
 				and scene_sprite.sprite_frames.has_animation(&"walk_right"),
-				"Gunslinger: uses_scene_sprite is off by default; Jean-Luc's frames stay on the scene sprite")
+				"Gunslinger: uses_scene_sprite is off by default; the preview frames stay on the scene sprite")
 		else:
 			var binding: Object = hero.get("visual_binding")
 			var model := binding.get("model") as Node3D if binding != null else null
@@ -467,8 +467,9 @@ func _test_defaults() -> void:
 			check(weapon_on_hand(hero) and is_equal_approx((hero.get("weapon_pivot") as Node3D).position.y, 0.95)
 				and is_equal_approx(material.albedo_color.r, definition.body_color.r),
 				"%s: the weapon follows the rigged hand; the swing pivot stays at the actor-space 0.95 m" % definition.id)
-	# LEGACY ART: Jean-Luc's directional sprite, by a scoped opt-in set before
+	# LEGACY ART: the preview directional sprite, by a scoped opt-in set before
 	# the Player's _ready (restored right after).
+	use_property(Catalog.get_definition(GUNSLINGER).appearance, &"visual_scene", null)
 	use_property(Catalog.get_definition(GUNSLINGER), &"uses_scene_sprite", true)
 	var legacy_arena: Node = await new_arena(GUNSLINGER)
 	var legacy: Node3D = legacy_arena.player

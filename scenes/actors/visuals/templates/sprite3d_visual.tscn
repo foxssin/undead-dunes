@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/presentation/actors/actor_visual.gd" id="1_visual"]
-[ext_resource type="Texture2D" uid="uid://xxfypnk7k8i0" path="res://assets/sprites/gunslinger_sheet.png" id="2_sheet"]
+[ext_resource type="Texture2D" path="res://assets/sprites/gunslinger/preview.png" id="2_sheet"]
 
 [node name="SpriteVisual" type="Node3D"]
 script = ExtResource("1_visual")

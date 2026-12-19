@@ -55,6 +55,13 @@ extends Resource
 @export var muzzle := Vector2.ZERO
 @export var attack_muzzles := PackedVector2Array()
 
+@export_group("Projected poses", "angle_")
+## North, north-east, south-east and south. West mirrors east.
+@export var angle_atlas: Texture2D
+@export_range(0, 7) var angle_row := 0
+@export var angle_grips: PackedVector2Array
+@export var angle_muzzles: PackedVector2Array
+@export var angle_sizes: PackedVector2Array
 @export_group("Wall clearance")
 @export_range(0.0, 80.0) var tuck_degrees := 68.0
 @export_range(1.0, 25.0) var raise_speed := 7.5

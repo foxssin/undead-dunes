@@ -3,10 +3,17 @@
 [ext_resource type="Script" path="res://scripts/presentation/actors/weapon_look.gd" id="1_look"]
 [ext_resource type="SpriteFrames" path="res://assets/sprites/weapons/pistol_frames.tres" id="2_frames"]
 
+[ext_resource type="Texture2D" path="res://assets/sprites/weapons/angles.png" id="3_angles"]
+
 [resource]
 resource_name = "pistol_look"
 script = ExtResource("1_look")
 sprite_frames = ExtResource("2_frames")
+angle_atlas = ExtResource("3_angles")
+angle_row = 0
+angle_grips = PackedVector2Array(4, 15, 5, 13, 5, 8, 4, 6)
+angle_muzzles = PackedVector2Array(4, 1, 18, 2, 18, 13, 4, 19)
+angle_sizes = PackedVector2Array(8, 21, 19, 18, 20, 15, 9, 21)
 idle_animation = &"idle"
 attack_animation = &"attack"
 grip = Vector2(20, 31)
@@ -17,17 +24,17 @@ anchor = Vector3(0, 0, 0)
 camera_nudge = 1.28
 fallback_grip = 0.40
 head_texels = 0.0
-hand_cover_sheet = "res://assets/sprites/gunslinger_sheet.png"
+hand_cover_sheet = "res://assets/sprites/gunslinger/preview.png"
 hand_cover_sheet_size = Vector2i(256, 256)
 hand_cover_cells = {
-Vector2i(0, 128): Vector2(38, 27),
-Vector2i(64, 128): Vector2(36, 31),
-Vector2i(128, 128): Vector2(36, 31),
-Vector2i(192, 128): Vector2(36, 31),
-Vector2i(0, 192): Vector2(25, 26),
-Vector2i(64, 192): Vector2(27, 31),
-Vector2i(128, 192): Vector2(27, 31),
-Vector2i(192, 192): Vector2(27, 31)
+Vector2i(0, 128): Vector2(43, 28),
+Vector2i(64, 128): Vector2(43, 26),
+Vector2i(128, 128): Vector2(43, 28),
+Vector2i(192, 128): Vector2(42, 26),
+Vector2i(0, 192): Vector2(21, 28),
+Vector2i(64, 192): Vector2(22, 26),
+Vector2i(128, 192): Vector2(21, 28),
+Vector2i(192, 192): Vector2(21, 26)
 }
 ultimate_accent = Color(1, 1, 1, 1)
 ultimate_accents = {}
