@@ -7,6 +7,7 @@ const CELL := Vector2(64, 56)
 const FEET := Vector2(32, 53)
 const BELT := 34.0
 const OUTFITS := {&"gun_trail": 1, &"gun_hunter": 2, &"gun_sunset": 3}
+const SCATTER_OUTFITS := {&"scatter_convoy": 1, &"scatter_cistern": 2, &"scatter_bastion": 3}
 const TOP_DOWN := Basis(Vector3.RIGHT, Vector3.FORWARD, Vector3.UP)
 const AIM := 18
 const KICK := 19
@@ -17,7 +18,8 @@ const SHIFT := 23
 @export_range(0.1, 6.0) var walk_hz := 1.55
 @export_range(0.1, 6.0) var run_hz := 2.45
 @export_range(0.01, 0.25) var shift_seconds := 0.075
-@export_group("Sidearm")
+@export_group("Firearm")
+@export var shotgun := false
 @export_range(0.01, 0.2) var draw_frame_seconds := 0.05
 @export_range(0.01, 0.2) var recoil_frame_seconds := 0.05
 @export_range(0.0, 1.0) var hold_seconds := 0.32
@@ -39,8 +41,12 @@ var _recoil := 0.0
 @onready var lower: Sprite3D = $Lower
 
 
+static func outfit_row(id: StringName, is_shotgun: bool) -> int:
+	return (SCATTER_OUTFITS if is_shotgun else OUTFITS).get(id, 0)
+
+
 func set_outfit(id: StringName) -> void:
-	outfit = OUTFITS.get(id, 0)
+	outfit = outfit_row(id, shotgun)
 	_show_pose()
 
 

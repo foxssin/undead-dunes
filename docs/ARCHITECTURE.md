@@ -1115,7 +1115,7 @@ Edit static art in assets/. The desert floor repeats 512 texels over 12.8 metres
 
 ## Field obstacles and crowd movement
 
-Surface tiles reuse one field rock per tile. The inherited scene keeps the original eight-frame rock sprite and adds a local cylinder and a pixel shadow. Edit the footprint widths and heights in source texels in atlas order. When placing reserved events or recycling tiles, hiding the prop also clears its world layer. The oasis uses the plain decorative parent scene and keeps its capture route clear.
+Surface tiles reuse one field rock per tile. The eight rock frames use 18 by 18 cells at 0.07 metres per texel, matching the scaled cactus. Leave the final row transparent. The inherited field scene adds a local cylinder and a pixel shadow. Edit the footprint widths and heights in world metres in atlas order. When placing reserved events or recycling tiles, hiding the prop also clears its world layer. The oasis uses the plain decorative parent scene and keeps its capture route clear.
 
 An EnemyDefinition can lower `blocked_slide_limit` for crowded ground pursuit. Walker and Runner use two slide iterations after contact while eligible for crowd rest, at least three metres from the player. Nearby contact, attacks, terrain detours, forced movement and overlap release keep the ordinary four. With the shorter chain only, a displacement under 32 percent of intended motion counts toward a stall. Other ordinary bodies keep the existing 20 percent threshold. Movement retries remain bounded to 100 ms. AI, bleed, attack clocks and the existing wake rules keep running.
 
@@ -1130,3 +1130,11 @@ Edit assets/sprites/weapons/sidearms.png on a 32 by 32 grid with the same direct
 The shot batch selects the sidearm sampler with a negative cell width. Standard shots animate on the gameplay clock. Empowered shots, steady and split flashes, critical hits and ricochets retain their combat cues. The visual launch converges onto the swept projectile over 65 ms. Never use a camera-space pixel as the origin of a collision query.
 
 Run tests/regression/gunslinger_motion.gd for state transitions. Run tests/visual/gunslinger_loadouts.gd with a real renderer and --fixed-fps 60 to check all 128 combinations of outfit, pistol and direction, including visible barrel and flash comparisons facing east.
+
+## Scattergunner outfits and shotguns
+
+Tune draw, pump and footwork in `scattergunner_motion.tscn`. The Scattergunner uses the Gunslinger sheet layout. The four eight-row groups in `assets/sprites/scattergunner/motion.png` are default, scatter_convoy, scatter_cistern and scatter_bastion. Keep the same order in the 2 by 2 portrait atlas. Only the outfit changes the portrait.
+
+Use 64 by 64 cells in `assets/sprites/weapons/shotguns.png`, one column per direction starting at south and turning toward east. The four nine-row groups are default, scatter_iron, scatter_burrow and scatter_thunder. Rows within each group show ready, recoil, pump, three flashes and three pellet frames. Rows 36 through 39 carry the lowered models in that order. Draw the grip at (32, 32). Tune grip positions per pose and muzzle offsets per model and phase in `data/appearances/weapon_looks/shotgun_sockets.tres`. Keep both gloves in contact through the belt seam.
+
+The shot batch uses the same sampler convention and launch interval as the pistol. All pellets in a spread leave the same visual muzzle and keep their original collision rays. Double Blast retains its smaller follow-up flash. Run `tests/visual/scattergunner_loadouts.gd` with a real renderer and --fixed-fps 60 to check all 128 combinations. The scene tests also compare carry, recoil, barrel visibility and shot origins.

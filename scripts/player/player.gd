@@ -552,6 +552,7 @@ var weapon_appearance: Node3D = null
 # THIS instance (also the source of ultimate_accent()); weapon_look_view: the
 # shown sprite (null = code-built model or a weapon scene).
 const WeaponLookViewScript := preload("res://scripts/presentation/actors/weapon_look_view.gd")
+const ShotgunArt := preload("res://scripts/presentation/actors/shotgun_art.gd")
 const SidearmArt := preload("res://scripts/presentation/actors/sidearm_art.gd")
 const GunslingerMotion := preload("res://scripts/presentation/actors/gunslinger_motion.gd")
 var _gun_motion: GunslingerMotion
@@ -713,7 +714,9 @@ func _attach_weapon_look() -> void:
 	if visual_binding != null:
 		if _gun_motion != null:
 			var equipped := GameProgress.COSMETICS.equipped(GameProgress.get_profile(), character.id, "weapon")
-			view.sidearm_index = SidearmArt.index_of(equipped.id if equipped != null else &"")
+			var skin_id: StringName = equipped.id if equipped != null else &""
+			view.is_shotgun = _gun_motion.shotgun
+			view.sidearm_index = ShotgunArt.index_of(skin_id) if view.is_shotgun else SidearmArt.index_of(skin_id)
 			view.allow_sidearm = weapon_look_override == null
 		view.bind_rig(visual_binding)
 		view.grip_anchor = visual_binding.anchor_node(&"weapon")
@@ -1280,6 +1283,8 @@ func _update_pending_volley(delta: float) -> void:
 	pending_volley_remaining = -1.0
 	double_blast_count += 1
 	volley.shooter_eye = global_position + Vector3.UP * 0.9
+	if _gun_motion != null and _gun_motion.shotgun:
+		_gun_motion.snap_shot(pending_volley_direction)
 	var volley_origin := projectile_muzzle(volley.shooter_eye, pending_volley_direction)
 	_fire_volley(volley_origin, pending_volley_direction, volley)
 	# Presentation-only notice of THIS real volley (see follow_up_fired).

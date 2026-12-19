@@ -302,6 +302,7 @@ static func upright_material() -> ShaderMaterial:
 		_material = ShaderMaterial.new()
 		_material.shader = shader
 		_material.set_shader_parameter(&"atlas", atlas_texture())
+		_material.set_shader_parameter(&"sidearms", preload("res://assets/sprites/weapons/shotguns.png"))
 	return _material
 
 

@@ -69,7 +69,7 @@ func _prepare_sidearm(player: Node3D) -> void:
 	if player == null or not "weapon_look_view" in player:
 		return
 	var view := player.get("weapon_look_view") as LookView
-	if view == null or view.sidearm_sprite == null:
+	if view == null or view.is_shotgun or view.sidearm_sprite == null:
 		return
 	_sidearm = view.sidearm_index
 	var dimensions := Pistols.ATLAS.get_size()

@@ -5,13 +5,16 @@ signal closed
 const Book := preload("res://data/progression/cosmetics.tres")
 const Item := preload("res://scripts/progression/cosmetics/skin.gd")
 const Characters := preload("res://scripts/characters/character_catalog.gd")
+const ShotgunArt := preload("res://scripts/presentation/actors/shotgun_art.gd")
 const SidearmArt := preload("res://scripts/presentation/actors/sidearm_art.gd")
 const Motion := preload("res://scripts/presentation/actors/gunslinger_motion.gd")
-const GUN_SHEET := preload("res://assets/sprites/gunslinger/motion.png")
+const SHEETS := {
+	&"gunslinger": preload("res://assets/sprites/gunslinger/motion.png"),
+	&"scattergunner": preload("res://assets/sprites/scattergunner/motion.png"),
+}
 const PREVIEW_FACING := 1
 const RIGS := {
 	&"desert_reaper": preload("res://scenes/actors/visuals/desert_reaper_rig.tscn"),
-	&"scattergunner": preload("res://scenes/actors/visuals/scattergunner_rig.tscn"),
 }
 const LOOKS := {
 	&"gunslinger": preload("res://data/appearances/weapon_looks/pistol_look.tres"),
@@ -129,9 +132,14 @@ func _select(i: int) -> void:
 			weapon = item
 	%Portrait.texture = Book.portrait_for(Characters.get_definition(heroes.get_selected_id()), outfit)
 	if gun_body != null:
-		var row := int(Motion.OUTFITS.get(outfit.id, 0)) if outfit != null else 0
+		var shotgun := character == &"scattergunner"
+		var row := Motion.outfit_row(outfit.id, shotgun) if outfit != null else 0
 		gun_body.frame_coords = Vector2i(Motion.AIM, row * 8 + PREVIEW_FACING)
-		SidearmArt.preview(weapon.id if weapon != null else &"", PREVIEW_FACING, Motion.AIM, held)
+		var weapon_id: StringName = weapon.id if weapon != null else &""
+		if shotgun:
+			ShotgunArt.preview(weapon_id, PREVIEW_FACING, Motion.AIM, held)
+		else:
+			SidearmArt.preview(weapon_id, PREVIEW_FACING, Motion.AIM, held)
 	else:
 		rig.call(&"set_outfit_tint", outfit.tint if outfit != null else Color.WHITE)
 		held.modulate = weapon.tint if weapon != null else Color.WHITE
@@ -239,7 +247,7 @@ func _clear_preview() -> void:
 
 func _create_preview() -> void:
 	_clear_preview()
-	if character == &"gunslinger":
+	if SHEETS.has(character):
 		_create_sheet_preview()
 		return
 	rig = RIGS[character].instantiate()
@@ -283,7 +291,7 @@ func _create_sheet_preview() -> void:
 	rig.add_child(viewport)
 	gun_body = Sprite2D.new()
 	gun_body.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	gun_body.texture = GUN_SHEET
+	gun_body.texture = SHEETS[character]
 	gun_body.hframes = 24
 	gun_body.vframes = 32
 	gun_body.position = Vector2(70, 60)

@@ -106,6 +106,8 @@ var held: Sprite2D
 var grip_marker: Marker2D
 var projected_tip := Vector2.ZERO
 const Sidearms := preload("res://scripts/presentation/actors/sidearm_art.gd")
+const Shotguns := preload("res://scripts/presentation/actors/shotgun_art.gd")
+var is_shotgun := false
 var sidearm_index := 0
 var allow_sidearm := true
 var sidearm_sprite: Sprite3D
@@ -121,7 +123,7 @@ func _bind_sidearm() -> void:
 	sidearm_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	sidearm_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	sidearm_sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	sidearm_sprite.texture = Sidearms.ATLAS
+	sidearm_sprite.texture = Shotguns.ATLAS if is_shotgun else Sidearms.ATLAS
 	sidearm_sprite.region_enabled = true
 	sidearm_sprite.visible = false
 	sidearm_sprite.top_level = true
@@ -136,15 +138,20 @@ func _bind_sidearm() -> void:
 func _sync_sidearm(axes: Basis) -> void:
 	var model := binding.model
 	var pose: int = model.get("pose")
-	sidearm_sprite.visible = pose >= 16 and pose <= 22
+	sidearm_sprite.visible = is_shotgun or (pose >= 16 and pose <= 22)
 	if not sidearm_sprite.visible:
 		return
 	var facing: int = model.get("facing")
-	var hand: Vector3 = model.call(&"cell_point", Sidearms.grip(facing, pose))
+	var grip := Shotguns.grip(facing, pose) if is_shotgun else Sidearms.grip(facing, pose)
+	var hand: Vector3 = model.call(&"cell_point", grip)
 	var depth := -0.035 if facing in [3, 4, 5] else 0.035
-	sidearm_sprite.region_rect = Sidearms.cell(sidearm_index, facing, Sidearms.phase(pose))
+	if is_shotgun:
+		sidearm_sprite.region_rect = Shotguns.cell(sidearm_index, facing, Shotguns.phase(pose))
+		projected_tip = Shotguns.tip(sidearm_index, facing, pose) * Shotguns.PIXEL_SIZE
+	else:
+		sidearm_sprite.region_rect = Sidearms.cell(sidearm_index, facing, Sidearms.phase(pose))
+		projected_tip = Sidearms.tip(sidearm_index, facing, pose) * Sidearms.PIXEL_SIZE
 	sidearm_sprite.global_transform = Transform3D(axes, hand + axes.z * depth)
-	projected_tip = Sidearms.tip(sidearm_index, facing, pose) * Sidearms.PIXEL_SIZE
 
 
 func bind_rig(value: Binding) -> void:

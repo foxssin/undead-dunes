@@ -6,6 +6,9 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/gunslinger/portrait_gun_trail.tres" id="gun_trail"]
 [ext_resource type="Texture2D" path="res://assets/sprites/gunslinger/portrait_gun_hunter.tres" id="gun_hunter"]
 [ext_resource type="Texture2D" path="res://assets/sprites/gunslinger/portrait_gun_sunset.tres" id="gun_sunset"]
+[ext_resource type="Texture2D" path="res://assets/sprites/scattergunner/portrait_scatter_convoy.tres" id="scatter_convoy"]
+[ext_resource type="Texture2D" path="res://assets/sprites/scattergunner/portrait_scatter_cistern.tres" id="scatter_cistern"]
+[ext_resource type="Texture2D" path="res://assets/sprites/scattergunner/portrait_scatter_bastion.tres" id="scatter_bastion"]
 
 [sub_resource type="Resource" id="gun_brass"]
 script = ExtResource("2")
@@ -36,6 +39,7 @@ tint = Color(0.9647, 0.7294, 0.5294, 1)
 script = ExtResource("2")
 id = &"scatter_iron"
 character = &"scattergunner"
+placeholder = false
 slot = "weapon"
 rarity = "common"
 source = "shop"
@@ -46,7 +50,9 @@ tint = Color(0.7176, 0.7843, 0.9255, 1)
 [sub_resource type="Resource" id="scatter_convoy"]
 script = ExtResource("2")
 id = &"scatter_convoy"
+portrait = ExtResource("scatter_convoy")
 character = &"scattergunner"
+placeholder = false
 slot = "outfit"
 rarity = "common"
 source = "shop"
@@ -105,6 +111,7 @@ tint = Color(0.5294, 0.9686, 0.8039, 1)
 script = ExtResource("2")
 id = &"scatter_burrow"
 character = &"scattergunner"
+placeholder = false
 slot = "weapon"
 rarity = "rare"
 source = "achievement"
@@ -115,7 +122,9 @@ tint = Color(1.0, 0.6745, 0.2588, 1)
 [sub_resource type="Resource" id="scatter_cistern"]
 script = ExtResource("2")
 id = &"scatter_cistern"
+portrait = ExtResource("scatter_cistern")
 character = &"scattergunner"
+placeholder = false
 slot = "outfit"
 rarity = "rare"
 source = "achievement"
@@ -161,6 +170,7 @@ tint = Color(1.0, 0.9412, 0.3686, 1)
 script = ExtResource("2")
 id = &"scatter_thunder"
 character = &"scattergunner"
+placeholder = false
 slot = "weapon"
 rarity = "epic"
 source = "challenge"
@@ -195,7 +205,9 @@ tint = Color(0.9373, 0.4392, 0.6157, 1)
 [sub_resource type="Resource" id="scatter_bastion"]
 script = ExtResource("2")
 id = &"scatter_bastion"
+portrait = ExtResource("scatter_bastion")
 character = &"scattergunner"
+placeholder = false
 slot = "outfit"
 rarity = "legendary"
 source = "challenge"

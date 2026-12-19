@@ -73,6 +73,9 @@ extends Node3D
 # (visible_instance_count = 0).
 # ---------------------------------------------------------------------------
 
+const Shotguns := preload("res://scripts/presentation/actors/shotgun_art.gd")
+const LookView := preload("res://scripts/presentation/actors/weapon_look_view.gd")
+const LAUNCH_SECONDS := 0.065
 const Art := preload("res://scripts/presentation/scattergunner_pixel_art.gd")
 
 const MAX_PROJECTILES := 256
@@ -123,6 +126,9 @@ var _player_id: int = 0
 var _field: RefCounted = null
 var _bursts: Array[Burst] = []
 var _shots: Array[int] = []
+var _launched := PackedFloat64Array()
+var _offsets := PackedVector3Array()
+var _weapon_cells: Array[Array] = []
 var _clock: float = 0.0
 var _order: int = 0
 var _view: MultiMeshInstance3D
@@ -149,6 +155,22 @@ var _box_max := Vector3.ZERO
 var _box_empty := true
 
 
+# The shared atlas shader uses a negative UV width for the equipped sheet.
+func _prepare_shotgun(player: Node3D) -> void:
+	if player == null or not "weapon_look_view" in player:
+		return
+	var view := player.get("weapon_look_view") as LookView
+	if view == null or not view.is_shotgun or view.sidearm_sprite == null:
+		return
+	var dimensions := Shotguns.ATLAS.get_size()
+	for step in range(3, 9):
+		for facing in 8:
+			var rect := Shotguns.cell(view.sidearm_index, facing, step)
+			var uv := Rect2(rect.position / dimensions, rect.size / dimensions)
+			uv.size.x = -uv.size.x
+			_weapon_cells.append([Rect2i(rect), rect.size * 0.5, uv])
+
+
 func setup(player: Node3D, shrapnel_field: RefCounted) -> void:
 	# Read the hand and animated barrel after the actor pose has settled.
 	process_priority = 10
@@ -156,6 +178,7 @@ func setup(player: Node3D, shrapnel_field: RefCounted) -> void:
 	# and shadow plane are built here, at run start (prewarmed, shared).
 	_player_id = player.get_instance_id() if player != null else 0
 	_field = shrapnel_field
+	_prepare_shotgun(player)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for kind in BURST_KINDS:
 		spawned[kind] = 0
@@ -203,6 +226,8 @@ func track_projectile(bullet: Node3D) -> bool:
 		untracked_projectiles += 1
 		return false
 	_shots.append(bullet.get_instance_id())
+	_launched.append(_clock)
+	_offsets.append(Vector3.ZERO)
 	peak_projectiles = maxi(peak_projectiles, _shots.size())
 	return true
 
@@ -218,6 +243,13 @@ func spawn_muzzle(origin: Vector3, direction: Vector3, variant: int) -> void:
 	if shooter != null and shooter.is_inside_tree():
 		burst.follow_id = _player_id
 		burst.offset = burst.point - shooter.global_position
+		if not _weapon_cells.is_empty() and shooter.has_method(&"visual_muzzle"):
+			# One visual origin per spread. Physics retains the obstruction-safe ray.
+			var tip: Vector3 = shooter.call(&"visual_muzzle", burst.direction, origin)
+			for i in range(_shots.size() - 1, -1, -1):
+				if _launched[i] != _clock:
+					break
+				_offsets[i] = tip - origin
 	muzzles_by_variant[burst.variant] = int(muzzles_by_variant.get(burst.variant, 0)) + 1
 	_push(burst)
 
@@ -362,6 +394,8 @@ func _prune_shots() -> void:
 		var node := instance_from_id(_shots[index]) as Node3D
 		if node == null or not node.is_inside_tree() or node.is_queued_for_deletion():
 			_shots.remove_at(index)
+			_launched.remove_at(index)
+			_offsets.remove_at(index)
 
 
 func _sync() -> void:
@@ -387,8 +421,17 @@ func _sync() -> void:
 			break
 		var node := instance_from_id(id) as Node3D
 		var heading: Vector3 = node.get("direction")
-		_write(multimesh, index, Art.cell(Art.Kind.PELLET, 0, 0, Art.octant_of(heading, right, up)), node.global_position,
-			right, up, back, 0.0, world_to_view)
+		var at := node.global_position
+		var cell: Array
+		if _weapon_cells.is_empty():
+			cell = Art.cell(Art.Kind.PELLET, 0, 0, Art.octant_of(heading, right, up))
+		else:
+			var age := _clock - _launched[index]
+			var step := floori(age / Art.FAST) % 3
+			cell = _weapon_cells[(3 + step) * 8 + Shotguns.sector(heading)]
+			if age < LAUNCH_SECONDS:
+				at += _offsets[index] * (1.0 - age / LAUNCH_SECONDS)
+		_write(multimesh, index, cell, at, right, up, back, 0.0, world_to_view)
 		index += 1
 	drawn_shards = 0
 	if _field != null and _field.has_method("shard_point"):
@@ -429,8 +472,12 @@ func _sync() -> void:
 				variant = Art.SIDE_RIGHT if burst.direction.dot(right) >= 0.0 else Art.SIDE_LEFT
 				point += Vector3.UP * FOOT_LIFT
 				nudge = DUST_NUDGE
-		_write(multimesh, index, Art.cell(burst.kind, variant, frame, Art.octant_of(burst.direction, right, up)),
-			point, right, up, back, nudge, world_to_view)
+		var entry: Array
+		if not _weapon_cells.is_empty() and burst.kind == Art.Kind.MUZZLE and variant == Art.MUZZLE_PRIMARY:
+			entry = _weapon_cells[frame * 8 + Shotguns.sector(burst.direction)]
+		else:
+			entry = Art.cell(burst.kind, variant, frame, Art.octant_of(burst.direction, right, up))
+		_write(multimesh, index, entry, point, right, up, back, nudge, world_to_view)
 		index += 1
 	multimesh.visible_instance_count = index
 	drawn_instances = index
@@ -450,10 +497,11 @@ func _write(multimesh: MultiMesh, index: int, entry: Array, point: Vector3, righ
 	var rect: Rect2i = entry[0]
 	var pivot: Vector2 = entry[1]
 	var uv: Rect2 = entry[2]
-	var width := float(rect.size.x) * Art.PIXEL_SIZE
-	var height := float(rect.size.y) * Art.PIXEL_SIZE
-	var center := point + right * ((float(rect.size.x) * 0.5 - pivot.x) * Art.PIXEL_SIZE) \
-		+ up * ((pivot.y - float(rect.size.y) * 0.5) * Art.PIXEL_SIZE) + back * nudge
+	var size := Shotguns.PIXEL_SIZE if uv.size.x < 0.0 else Art.PIXEL_SIZE
+	var width := float(rect.size.x) * size
+	var height := float(rect.size.y) * size
+	var center := point + right * ((float(rect.size.x) * 0.5 - pivot.x) * size) \
+		+ up * ((pivot.y - float(rect.size.y) * 0.5) * size) + back * nudge
 	var local := world_to_view * Transform3D(Basis(right * width, up * height, back), center)
 	multimesh.set_instance_transform(index, local)
 	multimesh.set_instance_custom_data(index, Color(uv.position.x, uv.position.y, uv.size.x, uv.size.y))

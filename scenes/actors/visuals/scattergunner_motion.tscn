@@ -1,0 +1,41 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/presentation/actors/gunslinger_motion.gd" id="1_motion"]
+[ext_resource type="Texture2D" path="res://assets/sprites/scattergunner/motion.png" id="2_sheet"]
+
+[node name="ScattergunnerMotion" type="Node3D"]
+script = ExtResource("1_motion")
+shotgun = true
+draw_frame_seconds = 0.07
+recoil_frame_seconds = 0.085
+
+[node name="Upper" type="Sprite3D" parent="."]
+billboard = 1
+alpha_cut = 1
+texture_filter = 0
+cast_shadow = 0
+pixel_size = 0.05
+offset = Vector2(0, 36)
+texture = ExtResource("2_sheet")
+region_enabled = true
+region_rect = Rect2(0, 0, 64, 34)
+
+[node name="Lower" type="Sprite3D" parent="."]
+billboard = 1
+alpha_cut = 1
+texture_filter = 0
+cast_shadow = 0
+pixel_size = 0.05
+offset = Vector2(0, 8)
+texture = ExtResource("2_sheet")
+region_enabled = true
+region_rect = Rect2(0, 34, 64, 22)
+
+[node name="WeaponAnchor" type="Marker3D" parent="."]
+position = Vector3(0, 0.95, 0)
+
+[node name="EffectAnchor" type="Marker3D" parent="."]
+position = Vector3(0, 0.9, 0)
+
+[node name="OverheadAnchor" type="Marker3D" parent="."]
+position = Vector3(0, 2.4, 0)
