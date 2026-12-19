@@ -346,13 +346,13 @@ static func is_below_health(hp: float, max_hp: float, fraction: float) -> bool:
 	return is_finite(hp) and is_finite(max_hp) and max_hp > 0.0 and hp < max_hp * fraction
 
 
-static func ramp_progress(moving_seconds: float, ramp_seconds: float) -> float:
+static func ramp_progress(moving_seconds: float, duration_seconds: float) -> float:
 	# 0..1, linear; exactly 1.0 once the clock reached the ramp (RAMP_EPSILON).
-	if not is_finite(moving_seconds) or moving_seconds <= 0.0 or not (ramp_seconds > 0.0):
+	if not is_finite(moving_seconds) or moving_seconds <= 0.0 or not (duration_seconds > 0.0):
 		return 0.0
-	if moving_seconds >= ramp_seconds - RAMP_EPSILON:
+	if moving_seconds >= duration_seconds - RAMP_EPSILON:
 		return 1.0
-	return moving_seconds / ramp_seconds
+	return moving_seconds / duration_seconds
 
 
 static func max_missing_steps(step: float) -> int:

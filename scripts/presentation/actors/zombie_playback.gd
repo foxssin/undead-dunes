@@ -1,3 +1,4 @@
+@tool
 extends "res://scripts/presentation/actors/actor_visual.gd"
 
 # A crowd member samples a baked rig atlas. Only the artist's source scene
@@ -31,8 +32,8 @@ func configure_variant(index: int) -> void:
 	body.texture = _base_sheet
 	body.flip_h = false
 	facing = -1
-	row = clampi(index, 0, body.vframes / 2 - 1)
-	body.pixel_size = runner_pixel_size if row >= body.vframes / 4 else walker_pixel_size
+	row = clampi(index, 0, floori(body.vframes * 0.5) - 1)
+	body.pixel_size = runner_pixel_size if row >= floori(body.vframes * 0.25) else walker_pixel_size
 	state = 0
 	time = float(row % 4) * 0.14
 	_process(0.0)
@@ -61,7 +62,7 @@ func set_combat_motion(motion: Vector3, attacking: bool, aim: Vector3) -> void:
 		state = next
 
 func _pose_row() -> int:
-	return row + (body.vframes / 2 if facing >= 4 else 0)
+	return row + (floori(body.vframes * 0.5) if facing >= 4 else 0)
 
 
 func _process(delta: float) -> void:
@@ -72,7 +73,7 @@ func _process(delta: float) -> void:
 		sequence = moving_attack_frames
 	if sequence.is_empty():
 		return
-	var speed := idle_fps if state == 0 else (attack_fps if state >= 2 else (run_fps if row >= body.vframes / 4 else walk_fps))
+	var speed := idle_fps if state == 0 else (attack_fps if state >= 2 else (run_fps if row >= floori(body.vframes * 0.25) else walk_fps))
 	time = fmod(time + delta * speed, float(sequence.size()))
 	var target := Vector2i(clampi(sequence[int(time)], 0, body.hframes - 1), _pose_row())
 	if body.frame_coords != target:

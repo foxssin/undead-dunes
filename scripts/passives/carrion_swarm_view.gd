@@ -164,8 +164,8 @@ func _pixel(sprite: Sprite3D) -> void:
 	sprite.visible = false
 
 
-func set_view_basis(basis: Basis) -> void:
-	view_basis = basis.orthonormalized()
+func set_view_basis(camera_frame: Basis) -> void:
+	view_basis = camera_frame.orthonormalized()
 
 
 func sync_birds(phases: PackedInt32Array, positions: PackedVector3Array, directions: PackedVector3Array,

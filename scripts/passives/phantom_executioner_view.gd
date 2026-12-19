@@ -223,8 +223,8 @@ func _pixel(sprite: Sprite3D) -> void:
 	sprite.visible = false
 
 
-func set_view_basis(basis: Basis) -> void:
-	view_basis = basis.orthonormalized()
+func set_view_basis(camera_frame: Basis) -> void:
+	view_basis = camera_frame.orthonormalized()
 
 
 func appear(serial: int, floor_point: Vector3, target_aim: Vector3) -> int:

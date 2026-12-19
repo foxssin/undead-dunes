@@ -1,3 +1,4 @@
+@tool
 extends "res://scripts/presentation/actors/actor_visual.gd"
 
 # Authored local transforms are the neutral pose. Preserve artist placement
@@ -50,6 +51,9 @@ var _side_step := 0.0
 
 func _ready() -> void:
 	super()
+	if Engine.is_editor_hint():
+		set_process(false)
+		return
 	set_rig_motion(Vector3.ZERO, Vector3.BACK)
 	_process(0.0)
 

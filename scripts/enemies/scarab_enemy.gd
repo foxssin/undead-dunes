@@ -613,7 +613,7 @@ func _move_body(before: Vector3, requested: float, impulse: Vector3, delta: floa
 		motion_substeps += 1
 		var parts := float(CONTACT_SUBSTEPS)
 		velocity /= parts
-		for _part in range(CONTACT_SUBSTEPS):
+		for _substep in range(CONTACT_SUBSTEPS):
 			super(before, requested, impulse, delta)
 		velocity *= parts
 	else:

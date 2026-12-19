@@ -179,7 +179,7 @@ static func seed_indices(valid_count: int) -> PackedInt32Array:
 	var result := PackedInt32Array()
 	var seeds := mini(maxi(valid_count, 0), CLUSTER_SEEDS)
 	for k in range(seeds):
-		result.append((k * valid_count) / seeds)
+		result.append(floori(float(k * valid_count) / seeds))
 	return result
 
 

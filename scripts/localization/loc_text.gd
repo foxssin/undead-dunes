@@ -83,32 +83,32 @@ const MAX_DECIMALS := 6
 const _SourceCatalog := preload("res://scripts/localization/source_catalog.gd")
 
 
-static func mark(source: String) -> String:
+static func mark(message_key: String) -> String:
 	# No-op marker for a source message translated later at display time.
-	return source
+	return message_key
 
 
-static func msg(source: String, params: Dictionary = {}, context: String = "") -> Dictionary:
+static func msg(message_key: String, params: Dictionary = {}, context: String = "") -> Dictionary:
 	# A frozen, re-renderable message (see DESCRIPTORS). Params are copied so
 	# later edits of the caller's dictionary cannot change a stored offer.
-	return {KEY_MSG: source, KEY_PARAMS: params.duplicate(true), KEY_CONTEXT: context}
+	return {KEY_MSG: message_key, KEY_PARAMS: params.duplicate(true), KEY_CONTEXT: context}
 
 
 static func is_descriptor(value: Variant) -> bool:
 	return value is Dictionary and (value as Dictionary).has(KEY_MSG)
 
 
-static func translate(source: String, context: String = "") -> String:
+static func translate(message_key: String, context: String = "") -> String:
 	# Static-safe translation (RefCounted/static code has no Node.tr()).
-	if source.is_empty():
+	if message_key.is_empty():
 		return ""
 	_SourceCatalog.ensure_aliases()
-	return String(TranslationServer.translate(StringName(source), StringName(context)))
+	return String(TranslationServer.translate(StringName(message_key), StringName(context)))
 
 
-static func tr_format(source: String, params: Dictionary = {}, context: String = "") -> String:
+static func tr_format(message_key: String, params: Dictionary = {}, context: String = "") -> String:
 	# Translate a source message, then fill its named placeholders.
-	return format(translate(source, context), params)
+	return format(translate(message_key, context), params)
 
 
 static func render(value: Variant) -> String:
@@ -240,13 +240,13 @@ static func format(template: String, params: Dictionary) -> String:
 	return out
 
 
-static func split_inputs(source: String, params: Dictionary = {}, context: String = "") -> Array:
+static func split_inputs(message_key: String, params: Dictionary = {}, context: String = "") -> Array:
 	# Translated sentence split around its {input:action} placeholders, for
 	# widgets that DRAW the live glyph instead of printing "[A]" (PromptLine).
 	# Returns, in the translator's order, {"text": String} (other placeholders
 	# already filled, escapes resolved) and {"action": StringName} segments.
 	# Empty text segments are dropped. format() remains the plain-text form.
-	var template := translate(source, context)
+	var template := translate(message_key, context)
 	var segments: Array = []
 	var chunk := ""
 	var index := 0

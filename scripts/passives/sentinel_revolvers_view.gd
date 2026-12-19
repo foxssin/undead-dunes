@@ -104,8 +104,8 @@ static func flat_basis(yaw: float) -> Basis:
 	return Basis(Vector3.UP, -yaw) * Basis(Vector3.RIGHT, -PI * 0.5)
 
 
-func set_view_basis(basis: Basis) -> void:
-	view_basis = basis.orthonormalized()
+func set_view_basis(camera_frame: Basis) -> void:
+	view_basis = camera_frame.orthonormalized()
 
 
 func show_revolvers(positions: Array[Vector3], angles: PackedFloat32Array,
@@ -120,11 +120,11 @@ func show_revolvers(positions: Array[Vector3], angles: PackedFloat32Array,
 			continue
 		var angle := float(angles[index]) if index < angles.size() else Rules.rest_angle(index)
 		var kick := float(recoils[index]) if index < recoils.size() else 0.0
-		var basis := Formation.screen_basis(view_basis, angle)
+		var sprite_axes := Formation.screen_basis(view_basis, angle)
 		# Pointing left the art is flipped so the grip stays below the barrel
 		# (the barrel is the centre row: the tip does not move).
 		sprite.flip_v = cos(angle) < 0.0
-		sprite.transform = Transform3D(basis, positions[index] - basis.x * kick)
+		sprite.transform = Transform3D(sprite_axes, positions[index] - sprite_axes.x * kick)
 		sprite.visible = true
 
 

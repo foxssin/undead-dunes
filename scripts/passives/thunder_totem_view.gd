@@ -183,16 +183,16 @@ func _ready() -> void:
 	_spark_age.resize(MAX_SPARKS)
 	_spark_age.fill(-1.0)
 	for index in range(MAX_SPARKS):
-		var spark := Sprite3D.new()
-		spark.name = "Spark%d" % index
-		spark.texture = spark_texture
-		spark.pixel_size = ARC_PIXEL
-		spark.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		spark.no_depth_test = true
-		spark.render_priority = 3
-		_pixel(spark)
-		add_child(spark)
-		sparks.append(spark)
+		var spark_sprite := Sprite3D.new()
+		spark_sprite.name = "Spark%d" % index
+		spark_sprite.texture = spark_texture
+		spark_sprite.pixel_size = ARC_PIXEL
+		spark_sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		spark_sprite.no_depth_test = true
+		spark_sprite.render_priority = 3
+		_pixel(spark_sprite)
+		add_child(spark_sprite)
+		sparks.append(spark_sprite)
 
 
 func _pixel(sprite: Sprite3D) -> void:
@@ -203,8 +203,8 @@ func _pixel(sprite: Sprite3D) -> void:
 	sprite.visible = false
 
 
-func set_view_basis(basis: Basis) -> void:
-	view_basis = basis.orthonormalized()
+func set_view_basis(camera_frame: Basis) -> void:
+	view_basis = camera_frame.orthonormalized()
 
 
 func show_totem(slot: int, floor_point: Vector3, age: float) -> void:

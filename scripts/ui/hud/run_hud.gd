@@ -929,17 +929,17 @@ func get_resonance_text() -> String:
 	return resonance_label.text
 
 
-func update_status_line(owner: StringName, message: Variant, ratio: float = -1.0, color: Color = STATUS_COLOR) -> void:
+func update_status_line(status_id: StringName, message: Variant, ratio: float = -1.0, color: Color = STATUS_COLOR) -> void:
 	# See ENCOUNTER STATUS LINES.
-	if owner == &"" or kills_label == null:
+	if status_id == &"" or kills_label == null:
 		return
 	var active := message != null and not (message is String and (message as String).is_empty()) \
 		and not (message is Dictionary and (message as Dictionary).is_empty())
-	var entry: Dictionary = _status_lines.get(owner, {})
+	var entry: Dictionary = _status_lines.get(status_id, {})
 	if entry.is_empty():
 		if not active:
 			return
-		entry = _make_status_line(owner, color)
+		entry = _make_status_line(status_id, color)
 	entry["message"] = message if active else null
 	var label: Label = entry.label
 	var bar: ProgressBar = entry.bar
@@ -954,48 +954,50 @@ func update_status_line(owner: StringName, message: Variant, ratio: float = -1.0
 		bar.value = clampf(ratio, 0.0, 1.0)
 
 
-func get_status_text(owner: StringName) -> String:
-	# Rendered status line of `owner`, "" while hidden (validation helper).
-	var entry: Dictionary = _status_lines.get(owner, {})
+func get_status_text(status_id: StringName) -> String:
+	# Rendered status line of `status_id`, "" while hidden (validation helper).
+	var entry: Dictionary = _status_lines.get(status_id, {})
 	if entry.is_empty() or not (entry.label as Label).visible:
 		return ""
 	return (entry.label as Label).text
 
 
-func is_status_bar_visible(owner: StringName) -> bool:
-	var entry: Dictionary = _status_lines.get(owner, {})
+func is_status_bar_visible(status_id: StringName) -> bool:
+	var entry: Dictionary = _status_lines.get(status_id, {})
 	return not entry.is_empty() and (entry.bar as ProgressBar).visible
 
 
-func _make_status_line(owner: StringName, color: Color) -> Dictionary:
+func _make_status_line(status_id: StringName, color: Color) -> Dictionary:
 	var box := kills_label.get_parent()
 	var label := _make_label(16, color)
-	label.name = "Status_%s" % String(owner)
+	label.name = "Status_%s" % String(status_id)
 	label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	label.custom_minimum_size.x = 220.0
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(label)
-	var anchor: Control = resonance_progress if resonance_progress != null else kills_label
+	var anchor: Control = resonance_progress
+	if anchor == null:
+		anchor = kills_label
 	box.move_child(label, anchor.get_index() + 1 + _status_lines.size() * 2)
 	var bar := _make_bar(color, 6.0)
-	bar.name = "StatusBar_%s" % String(owner)
+	bar.name = "StatusBar_%s" % String(status_id)
 	box.add_child(bar)
 	box.move_child(bar, label.get_index() + 1)
 	var entry := {"label": label, "bar": bar, "message": null}
-	_status_lines[owner] = entry
+	_status_lines[status_id] = entry
 	return entry
 
 
 func _rerender_status_lines() -> void:
-	for owner: StringName in _status_lines:
-		var entry: Dictionary = _status_lines[owner]
+	for status_id: StringName in _status_lines:
+		var entry: Dictionary = _status_lines[status_id]
 		if entry.message != null and (entry.label as Label).visible:
 			(entry.label as Label).text = LocText.render(entry.message)
 
 
 func _hide_status_lines() -> void:
-	for owner: StringName in _status_lines:
-		var entry: Dictionary = _status_lines[owner]
+	for status_id: StringName in _status_lines:
+		var entry: Dictionary = _status_lines[status_id]
 		entry["message"] = null
 		(entry.label as Label).visible = false
 		(entry.bar as ProgressBar).visible = false
