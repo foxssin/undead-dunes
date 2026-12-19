@@ -643,12 +643,9 @@ func _test_assets() -> void:
 		"it renders a short, non-silent, unclipped one-shot (%d frames, peak %.2f)" % [samples.size(), peak])
 	check(float(spec.get("volume_db", 0.0)) < float(SoundBank.get_sfx_spec(&"gun_shot").get("volume_db", 0.0)),
 		"quieter than the Gunslinger's own report")
-	check(PassiveCatalog.icon_id(Rules.ID) == &"sentinel_revolvers" and IconArt.MAPS.has(&"sentinel_revolvers")
-		and IconArt.for_tree_node(&"passive", &"", Rules.ID) == &"sentinel_revolvers", "a generated Skill Tree icon")
+	check(PassiveCatalog.icon_id(Rules.ID) == &"sentinel_revolvers" and IconArt.ICONS.regions.has(&"sentinel_revolvers")
+		and IconArt.for_tree_node(&"passive", &"", Rules.ID) == &"sentinel_revolvers", "a Skill Tree atlas region")
 	var icon := IconArt.texture(&"sentinel_revolvers").get_image()
 	check(icon.get_width() == 12 and _count_colour(icon, IconArt.COLORS["A"]) >= 10
 		and IconArt.texture(&"sentinel_revolvers") != IconArt.texture(&"node"), "a 12 x 12 azure-ringed revolver icon, not the fallback")
-	var rows_ok := true
-	for row: Variant in IconArt.MAPS[&"sentinel_revolvers"]:
-		rows_ok = rows_ok and String(row).length() == 12
-	check(rows_ok and (IconArt.MAPS[&"sentinel_revolvers"] as Array).size() == 12, "every icon row has 12 pixels")
+	check(IconArt.texture(&"sentinel_revolvers").get_size() == Vector2(12, 12), "a 12 x 12 atlas icon")

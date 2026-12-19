@@ -1,0 +1,128 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/presentation/named_sheet.gd" id="1_sheet"]
+[ext_resource type="Texture2D" path="res://assets/sprites/passives/companions.png" id="2_tex"]
+
+[sub_resource type="AtlasTexture" id="bird"]
+resource_name = "bird"
+atlas = ExtResource("2_tex")
+region = Rect2(1, 1, 120, 20)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="blade"]
+resource_name = "blade"
+atlas = ExtResource("2_tex")
+region = Rect2(102, 49, 6, 6)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="bolt"]
+resource_name = "bolt"
+atlas = ExtResource("2_tex")
+region = Rect2(63, 49, 2, 5)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="feathers"]
+resource_name = "feathers"
+atlas = ExtResource("2_tex")
+region = Rect2(123, 1, 18, 9)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="flash"]
+resource_name = "flash"
+atlas = ExtResource("2_tex")
+region = Rect2(201, 23, 6, 6)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="fork"]
+resource_name = "fork"
+atlas = ExtResource("2_tex")
+region = Rect2(67, 49, 2, 3)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="lightning"]
+resource_name = "lightning"
+atlas = ExtResource("2_tex")
+region = Rect2(71, 49, 7, 7)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="mark"]
+resource_name = "mark"
+atlas = ExtResource("2_tex")
+region = Rect2(167, 23, 11, 11)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="orbit"]
+resource_name = "orbit"
+atlas = ExtResource("2_tex")
+region = Rect2(110, 49, 64, 64)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="phantom"]
+resource_name = "phantom"
+atlas = ExtResource("2_tex")
+region = Rect2(1, 23, 144, 24)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scrap"]
+resource_name = "scrap"
+atlas = ExtResource("2_tex")
+region = Rect2(180, 23, 7, 7)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="shadow"]
+resource_name = "shadow"
+atlas = ExtResource("2_tex")
+region = Rect2(143, 1, 16, 8)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="slash"]
+resource_name = "slash"
+atlas = ExtResource("2_tex")
+region = Rect2(147, 23, 18, 18)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="spark"]
+resource_name = "spark"
+atlas = ExtResource("2_tex")
+region = Rect2(209, 23, 6, 6)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="storm"]
+resource_name = "storm"
+atlas = ExtResource("2_tex")
+region = Rect2(80, 49, 20, 20)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="totem"]
+resource_name = "totem"
+atlas = ExtResource("2_tex")
+region = Rect2(1, 49, 60, 24)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="tracer"]
+resource_name = "tracer"
+atlas = ExtResource("2_tex")
+region = Rect2(189, 23, 10, 5)
+filter_clip = true
+
+[resource]
+script = ExtResource("1_sheet")
+regions = Dictionary[StringName, AtlasTexture]({
+&"bird": SubResource("bird"),
+&"blade": SubResource("blade"),
+&"bolt": SubResource("bolt"),
+&"feathers": SubResource("feathers"),
+&"flash": SubResource("flash"),
+&"fork": SubResource("fork"),
+&"lightning": SubResource("lightning"),
+&"mark": SubResource("mark"),
+&"orbit": SubResource("orbit"),
+&"phantom": SubResource("phantom"),
+&"scrap": SubResource("scrap"),
+&"shadow": SubResource("shadow"),
+&"slash": SubResource("slash"),
+&"spark": SubResource("spark"),
+&"storm": SubResource("storm"),
+&"totem": SubResource("totem"),
+&"tracer": SubResource("tracer")
+})

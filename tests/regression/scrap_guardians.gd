@@ -23,7 +23,7 @@ extends SceneTree
 #                 message in all .po
 #   tree          scattergunner.passive.scrap_guardians: stride, tier 1, 6
 #                 Scattergunner SP, requires Walking Speed I; Dragon Breath's
-#                 path is unchanged; a generated icon
+#                 path is unchanged; a skill atlas region
 #   effect        a bare actor: orbit geometry, MAX_STEP clamp (no catch-up),
 #                 one charge per 4 s of active time, rank I caps a running
 #                 countdown (no refill), rank II adds a third shield without a
@@ -431,12 +431,9 @@ func _test_tree() -> void:
 	check(TreeCatalog.tree_cost(&"scattergunner") == 32 and TreeCatalog.full_tree_cost(&"scattergunner") == 56
 		and TreeCatalog.full_tree_cost(&"scattergunner") - TreeCatalog.base_stat_tree_cost(&"scattergunner") == 38,
 		"the 2a shape (32) is unchanged; the full tree costs 56 (38 + 18 base stats)")
-	check(PassiveCatalog.icon_id(Rules.ID) == &"scrap_guardians" and IconArt.MAPS.has(&"scrap_guardians")
-		and IconArt.texture(&"scrap_guardians") != IconArt.texture(&"node"), "a generated icon, not the fallback")
-	var rows_ok := (IconArt.MAPS[&"scrap_guardians"] as Array).size() == 12
-	for row: Variant in IconArt.MAPS[&"scrap_guardians"]:
-		rows_ok = rows_ok and String(row).length() == 12
-	check(rows_ok, "a 12 x 12 icon")
+	check(PassiveCatalog.icon_id(Rules.ID) == &"scrap_guardians" and IconArt.ICONS.regions.has(&"scrap_guardians")
+		and IconArt.texture(&"scrap_guardians") != IconArt.texture(&"node"), "a skill atlas region, not the fallback")
+	check(IconArt.texture(&"scrap_guardians").get_size() == Vector2(12, 12), "a 12 x 12 atlas icon")
 
 
 # ----------------------------------------------------------------- effect --

@@ -1,5 +1,8 @@
 extends Node3D
 
+const STRIPS := preload("res://assets/sprites/passives/companions.tres")
+
+
 # ---------------------------------------------------------------------------
 # WardenBladesView: the presentation of the Warden Blades passive
 # (docs/ARCHITECTURE.md "Passives"). Presentation only: it never decides a hit. The
@@ -61,7 +64,7 @@ func _ready() -> void:
 		sprite.visible = false
 		add_child(sprite)
 		blades.append(sprite)
-	var spark := _spark_texture()
+	var spark := STRIPS.regions[&"blade"]
 	flash_ages.resize(MAX_FLASHES)
 	for index in range(MAX_FLASHES):
 		var sprite := Sprite3D.new()
@@ -76,7 +79,7 @@ func _ready() -> void:
 		add_child(sprite)
 		flashes.append(sprite)
 		flash_ages[index] = -1.0
-	ring = _flat_sprite(_ring_texture())
+	ring = _flat_sprite(STRIPS.regions[&"orbit"])
 	ring.name = "Pulse"
 	ring.visible = false
 	add_child(ring)
@@ -186,27 +189,3 @@ static func trailed_blade_image() -> Image:
 
 static func blade_image() -> Image:
 	return ART.get_image().get_region(Rect2i(TRAIL_PIXELS, 0, 32, 16))
-
-
-static func _spark_texture() -> ImageTexture:
-	var image := Image.create(6, 6, false, Image.FORMAT_RGBA8)
-	image.fill(Color(0, 0, 0, 0))
-	for point in [Vector2i(2, 0), Vector2i(3, 0), Vector2i(0, 2), Vector2i(5, 3), Vector2i(2, 5), Vector2i(3, 5)]:
-		image.set_pixelv(point, TEAL)
-	for point in [Vector2i(2, 2), Vector2i(3, 2), Vector2i(2, 3), Vector2i(3, 3)]:
-		image.set_pixelv(point, PALE)
-	return ImageTexture.create_from_image(image)
-
-
-static func _ring_texture() -> ImageTexture:
-	# 64 x 64: a one-pixel stepped ring of radius 31 with a faint inner echo.
-	var image := Image.create(64, 64, false, Image.FORMAT_RGBA8)
-	image.fill(Color(0, 0, 0, 0))
-	for y in range(64):
-		for x in range(64):
-			var distance := Vector2(float(x) - 31.5, float(y) - 31.5).length()
-			if absf(distance - 30.5) < 0.75:
-				image.set_pixel(x, y, TEAL)
-			elif absf(distance - 27.5) < 0.6 and (x + y) % 2 == 0:
-				image.set_pixel(x, y, Color(TEAL.r, TEAL.g, TEAL.b, 0.55))
-	return ImageTexture.create_from_image(image)

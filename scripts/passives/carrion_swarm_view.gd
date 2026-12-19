@@ -1,5 +1,8 @@
 extends Node3D
 
+const STRIPS := preload("res://assets/sprites/passives/companions.tres")
+
+
 # ---------------------------------------------------------------------------
 # CarrionSwarmView: the presentation of the Carrion Swarm passive
 # (docs/ARCHITECTURE.md "Passives"). Presentation only: it never decides a
@@ -16,7 +19,7 @@ extends Node3D
 #                      sickly SPECTRAL green rim on the wing's leading edge
 #                      and tail tips, a pale ruff, a bare neck, a bone-white
 #                      skull head with an ember eye and a hooked beak,
-#                      rasterized in code per frame. FRAMES: wings UP, MID,
+#                      stored in the bird strip. FRAMES: wings UP, MID,
 #                      DOWN (the flap cycle UP-MID-DOWN-MID while diving in
 #                      and climbing away), DIVE (wings swept back, nose down,
 #                      the end of the descent) and STRIKE (wings flared,
@@ -112,8 +115,8 @@ func _ready() -> void:
 	top_level = true
 	_phase.resize(MAX_BIRDS)
 	_phase.fill(Rules.PHASE_IDLE)
-	var sheet := ImageTexture.create_from_image(bird_sheet())
-	var shadow_texture := ImageTexture.create_from_image(shadow_image())
+	var sheet := STRIPS.regions[&"bird"]
+	var shadow_texture := STRIPS.regions[&"shadow"]
 	for index in range(MAX_BIRDS):
 		var bird := Sprite3D.new()
 		bird.name = "Vulture%d" % index
@@ -137,7 +140,7 @@ func _ready() -> void:
 		_pixel(shadow)
 		add_child(shadow)
 		shadows.append(shadow)
-	var feather_sheet := ImageTexture.create_from_image(feather_sheet_image())
+	var feather_sheet := STRIPS.regions[&"feathers"]
 	_feather_age.resize(MAX_FEATHERS)
 	_feather_age.fill(-1.0)
 	_feather_from.resize(MAX_FEATHERS)
@@ -299,181 +302,21 @@ func pool_size() -> int:
 	return birds.size() + shadows.size() + feathers.size()
 
 
-# ------------------------------------------------------------------- art --
-
 static func bird_sheet() -> Image:
-	# FRAMES x (FRAME_W x FRAME_H) with a dark contour around every frame.
-	var sheet := Image.create(FRAME_W * FRAMES, FRAME_H, false, Image.FORMAT_RGBA8)
-	sheet.fill(Color(0, 0, 0, 0))
-	for frame in range(FRAMES):
-		var image := bird_frame(frame)
-		sheet.blit_rect(image, Rect2i(Vector2i.ZERO, image.get_size()), Vector2i(frame * FRAME_W, 0))
-	return sheet
-
-
-static func bird_frame(frame: int) -> Image:
-	var image := Image.create(FRAME_W, FRAME_H, false, Image.FORMAT_RGBA8)
-	image.fill(Color(0, 0, 0, 0))
-	var index := clampi(frame, 0, FRAMES - 1)
-	var tilt := deg_to_rad(TILTS[index])
-	var wing := deg_to_rad(WING_ANGLES[index])
-	var length := WING_LENGTHS[index]
-	# The far wing first (behind the body): darker, shorter, a dim rim.
-	_wing(image, wing + deg_to_rad(14.0), length - 2, tilt, true)
-	# Tail fan with spectral tips.
-	for tip: Vector2 in [Vector2(-8.5, -1.2), Vector2(-8.8, 0.0), Vector2(-8.5, 1.2)]:
-		_line(image, Vector2(-5.0, 0.0), tip, PLUMAGE_LIGHT, tilt)
-	for tip: Vector2 in [Vector2(-9.2, -1.4), Vector2(-9.5, 0.0), Vector2(-9.2, 1.4)]:
-		_put(image, tip, SPECTRAL, tilt)
-	# Body.
-	_ellipse(image, Vector2.ZERO, Vector2(5.2, 2.4), PLUMAGE, tilt)
-	_ellipse(image, Vector2(3.0, 0.6), Vector2(1.2, 0.9), PLUMAGE_LIGHT, tilt)
-	# The pale ruff, the bare neck and the skull head with an ember eye.
-	_ellipse(image, Vector2(4.2, -1.5), Vector2(1.2, 1.0), RUFF, tilt)
-	_line(image, Vector2(5.0, -2.0), Vector2(6.6, -3.0), NECK, tilt)
-	_ellipse(image, Vector2(8.0, -3.0), Vector2(1.5, 1.4), BONE, tilt)
-	_put(image, Vector2(8.0, -3.0), EYE, tilt)
-	# The hooked beak.
-	_line(image, Vector2(9.4, -3.0), Vector2(10.4, -2.6), BONE, tilt)
-	_line(image, Vector2(10.6, -2.2), Vector2(11.0, -1.2), BEAK, tilt)
-	# Talons: tucked, or reaching forward in the strike frame.
-	if index == FRAME_STRIKE:
-		_line(image, Vector2(2.5, 2.4), Vector2(4.6, 4.2), TALON, tilt)
-		_put(image, Vector2(5.2, 4.4), TALON, tilt)
-		_put(image, Vector2(3.6, 4.6), TALON, tilt)
-	else:
-		_line(image, Vector2(1.0, 2.6), Vector2(2.5, 2.8), TALON, tilt)
-	# The near wing over the body.
-	_wing(image, wing, length, tilt, false)
-	# Spectral wisps trailing the flapping bird (the dive and strike frames
-	# are clean and fast).
-	if index != FRAME_DIVE and index != FRAME_STRIKE:
-		_put(image, Vector2(-10.0, 0.0), SPECTRAL_DIM, 0.0)
-		_put(image, Vector2(-10.0, -2.0 + float(index)), SPECTRAL_DIM, 0.0)
-	_add_contour(image)
-	return image
-
-
-static func _wing(image: Image, angle: float, length: int, tilt: float, far: bool) -> void:
-	# A broad wing from the shoulder: main line, two trailing rows, a spectral
-	# leading rim and three splayed primaries ("fingers") at the tip.
-	var along := Vector2(cos(angle), sin(angle))
-	var trailing := Vector2(-along.y, along.x)
-	if trailing.x > 0.0 or (is_zero_approx(trailing.x) and trailing.y < 0.0):
-		trailing = -trailing
-	var main := PLUMAGE if far else PLUMAGE_LIGHT
-	var rim := SPECTRAL_DIM if far else SPECTRAL
-	for i in range(length + 1):
-		var point := SHOULDER + along * float(i)
-		_put(image, point, main, tilt)
-		_put(image, point + trailing, PLUMAGE, tilt)
-		if i >= 2 and i <= length - 3:
-			_put(image, point + trailing * 2.0, PLUMAGE, tilt)
-		if i >= 3:
-			_put(image, point - trailing, rim, tilt)
-	var tip := SHOULDER + along * float(length - 2)
-	for k in range(3):
-		var finger := along.rotated(deg_to_rad(20.0 * float(k - 1)) * (1.0 if not far else 0.7))
-		for j in range(1, 4):
-			_put(image, tip + finger * float(j) + trailing * (0.6 * float(k)), rim if j == 3 else PLUMAGE, tilt)
-
-
-static func _put(image: Image, local: Vector2, color: Color, tilt: float) -> void:
-	# One texel at a body-relative point, rotated by the frame's tilt. Art
-	# keeps a one-texel transparent margin so the contour always closes.
-	var point := CENTRE + local.rotated(tilt)
-	var x := int(roundf(point.x))
-	var y := int(roundf(point.y))
-	if x >= 1 and y >= 1 and x < image.get_width() - 1 and y < image.get_height() - 1:
-		image.set_pixel(x, y, color)
-
-
-static func _line(image: Image, from: Vector2, to: Vector2, color: Color, tilt: float) -> void:
-	var steps := maxi(1, int(ceilf(from.distance_to(to) / 0.35)))
-	for index in range(steps + 1):
-		_put(image, from.lerp(to, float(index) / float(steps)), color, tilt)
-
-
-static func _ellipse(image: Image, centre: Vector2, radii: Vector2, color: Color, tilt: float) -> void:
-	# Filled in DESTINATION space (no holes under a tilt).
-	for y in range(1, image.get_height() - 1):
-		for x in range(1, image.get_width() - 1):
-			var local := (Vector2(float(x), float(y)) - CENTRE).rotated(-tilt) - centre
-			if (local.x * local.x) / (radii.x * radii.x) + (local.y * local.y) / (radii.y * radii.y) <= 1.0:
-				image.set_pixel(x, y, color)
+	return STRIPS.regions[&"bird"].get_image()
 
 
 static func shadow_image() -> Image:
-	# SHADOW_W x SHADOW_H: a dark core ellipse with a lighter rim (alpha).
-	var image := Image.create(SHADOW_W, SHADOW_H, false, Image.FORMAT_RGBA8)
-	image.fill(Color(0, 0, 0, 0))
-	var centre := Vector2(float(SHADOW_W - 1) * 0.5, float(SHADOW_H - 1) * 0.5)
-	var radii := Vector2(float(SHADOW_W) * 0.5 - 0.5, float(SHADOW_H) * 0.5 - 0.5)
-	for y in range(SHADOW_H):
-		for x in range(SHADOW_W):
-			var offset := Vector2(float(x), float(y)) - centre
-			var d := sqrt((offset.x * offset.x) / (radii.x * radii.x) + (offset.y * offset.y) / (radii.y * radii.y))
-			if d <= 0.62:
-				image.set_pixel(x, y, Color(SHADOW.r, SHADOW.g, SHADOW.b, 0.85))
-			elif d <= 1.0:
-				image.set_pixel(x, y, Color(SHADOW.r, SHADOW.g, SHADOW.b, 0.5))
-	return image
+	return STRIPS.regions[&"shadow"].get_image()
 
 
 static func feather_sheet_image() -> Image:
-	# FEATHER_FRAMES x (FEATHER_SIZE square): a spectral feather (bone quill,
-	# luminous vane, dim inner vane), the second frame mirrored (flutter).
-	var sheet := Image.create(FEATHER_SIZE * FEATHER_FRAMES, FEATHER_SIZE, false, Image.FORMAT_RGBA8)
-	sheet.fill(Color(0, 0, 0, 0))
-	for frame in range(FEATHER_FRAMES):
-		var image := feather_image(frame == 1)
-		sheet.blit_rect(image, Rect2i(Vector2i.ZERO, image.get_size()), Vector2i(frame * FEATHER_SIZE, 0))
-	return sheet
+	return STRIPS.regions[&"feathers"].get_image()
+
+
+static func bird_frame(frame: int) -> Image:
+	return bird_sheet().get_region(Rect2i(clampi(frame, 0, FRAMES - 1) * FRAME_W, 0, FRAME_W, FRAME_H))
 
 
 static func feather_image(mirrored: bool) -> Image:
-	var image := Image.create(FEATHER_SIZE, FEATHER_SIZE, false, Image.FORMAT_RGBA8)
-	image.fill(Color(0, 0, 0, 0))
-	var rows: Array[String] = [
-		".........",
-		"......SS.",
-		".....SSD.",
-		"....SSQD.",
-		"...SSQD..",
-		"...SQD...",
-		"..SQD....",
-		".QD......",
-		".........",
-	]
-	for y in range(rows.size()):
-		for x in range(rows[y].length()):
-			var tx := (FEATHER_SIZE - 1 - x) if mirrored else x
-			match rows[y][x]:
-				"S":
-					image.set_pixel(tx, y, SPECTRAL)
-				"D":
-					image.set_pixel(tx, y, SPECTRAL_DIM)
-				"Q":
-					image.set_pixel(tx, y, BONE)
-	_add_contour(image)
-	return image
-
-
-static func _add_contour(image: Image) -> void:
-	# Every transparent texel touching (4-neighbourhood) the silhouette becomes
-	# the dark contour, so the swarm reads on bright sand.
-	var width := image.get_width()
-	var height := image.get_height()
-	var edge: Array[Vector2i] = []
-	for y in range(height):
-		for x in range(width):
-			if image.get_pixel(x, y).a > 0.0:
-				continue
-			for step: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-				var nx := x + step.x
-				var ny := y + step.y
-				if nx >= 0 and ny >= 0 and nx < width and ny < height and image.get_pixel(nx, ny).a > 0.0:
-					edge.append(Vector2i(x, y))
-					break
-	for point in edge:
-		image.set_pixelv(point, CONTOUR)
+	return feather_sheet_image().get_region(Rect2i(FEATHER_SIZE if mirrored else 0, 0, FEATHER_SIZE, FEATHER_SIZE))

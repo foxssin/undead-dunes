@@ -780,22 +780,10 @@ func _test_catalog() -> void:
 		"filter members 21 / 11 / 6 / 4")
 	# Icons: three distinct 12 x 12 maps, distinct from every other icon.
 	var icon_script: Script = load(ICON_SCRIPT)
-	var maps: Dictionary = icon_script.get_script_constant_map().get("MAPS", {})
-	var palette: Dictionary = icon_script.get_script_constant_map().get("COLORS", {})
 	for trait_id in SURVIVAL:
-		var rows: Array = maps.get(trait_id, [])
-		var square := rows.size() == 12
-		for row: Variant in rows:
-			square = square and String(row).length() == 12
-			for letter in String(row):
-				square = square and (letter == "." or palette.has(letter))
-		var distinct := true
-		for other: Variant in maps:
-			if StringName(other) != trait_id:
-				distinct = distinct and maps[other] != rows
-		check(square and distinct and icon_script.call("texture", trait_id) != icon_script.call("texture", &"node"),
+		check(preload("res://tests/support/icon_sheet.gd").unique_square(icon_script, trait_id) and icon_script.call("texture", trait_id) != icon_script.call("texture", &"node"),
 			"%s: its own distinct 12 x 12 pixel icon in the shared palette" % trait_id)
-	check(maps.get(EXEC, []) != maps.get(PHANTOM, []), "Executioner's icon is never the Phantom Executioner's")
+	check(icon_script.call("texture", EXEC) != icon_script.call("texture", PHANTOM), "Executioner's icon is never the Phantom Executioner's")
 	# Exact EN effect texts.
 	var Effect: Script = load(EFFECT_TEXT_SCRIPT)
 	var Modal: Script = load(MODAL_SCRIPT)

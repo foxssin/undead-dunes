@@ -597,17 +597,8 @@ func _test_catalog() -> void:
 	check(cards == Contract.AUTOMATIC_PASSIVES and cards.size() == 6, "still exactly six passive cards (traits add none)")
 	# Icons: three new, distinct 12 x 12 maps.
 	var icon_script: Script = load(ICON_SCRIPT)
-	var maps: Dictionary = icon_script.get_script_constant_map().get("MAPS", {})
 	for trait_id in traits:
-		var rows: Array = maps.get(trait_id, [])
-		var square := rows.size() == 12
-		for row: Variant in rows:
-			square = square and String(row).length() == 12
-		var distinct := true
-		for other: Variant in maps:
-			if StringName(other) != trait_id:
-				distinct = distinct and maps[other] != rows
-		check(square and distinct and icon_script.call("texture", trait_id) != icon_script.call("texture", &"node"),
+		check(preload("res://tests/support/icon_sheet.gd").unique_square(icon_script, trait_id) and icon_script.call("texture", trait_id) != icon_script.call("texture", &"node"),
 			"%s: its own distinct 12 x 12 pixel icon" % trait_id)
 	# Effect texts (exact EN), DE / PL rows, the dialog marks.
 	var Effect: Script = load(EFFECT_TEXT_SCRIPT)

@@ -1,5 +1,8 @@
 extends Node3D
 
+const STRIPS := preload("res://assets/sprites/passives/companions.tres")
+
+
 # ---------------------------------------------------------------------------
 # PhantomExecutionerView: the presentation of the Phantom Executioner passive
 # (docs/ARCHITECTURE.md "Passives"). Presentation only: it never decides a
@@ -12,8 +15,8 @@ extends Node3D
 #   MAX_PHANTOMS (2)   upright hooded phantoms (FRAME_SIZE 24 x 24 texels,
 #                      Y-billboard so they stand upright and face the camera):
 #                      a dark indigo cloak with a luminous teal rim, glowing
-#                      eyes and a long scythe whose pale blade is rasterized
-#                      in code per frame. FRAMES: RAISED, SWING (contact,
+#                      eyes and a long scythe whose pale blade is drawn
+#                      in each frame. FRAMES: RAISED, SWING (contact,
 #                      with a motion smear), FOLLOW, HOVER, BACKHAND (the
 #                      rank II follow-up's contact) and DISSOLVE (dithered).
 #                      Each phantom belongs to ONE strike serial: a later
@@ -104,33 +107,6 @@ const CONTOUR := Color(0.03, 0.02, 0.08, 1.0)
 # 24 x 24 hooded body (the scythe is drawn over it per frame). Codes: H hood,
 # C cloak, E luminous rim, F face shadow, G eye, T hem tatter (shifts per
 # frame), '.' empty.
-const BODY_ROWS: Array[String] = [
-	"........................",
-	".......EEEE.............",
-	"......EHHHHE............",
-	".....EHHHHHHE...........",
-	"....EHHHHHHHHE..........",
-	"....EHHFFFFHHE..........",
-	"....EHFFGFGFHE..........",
-	"....EHFFFFFFHE..........",
-	"....EHHFFFFHHE..........",
-	".....EHHHHHHCE..........",
-	"....ECCHHHHCCCE.........",
-	"...ECCCCCCCCCCE.........",
-	"...ECCCCCCCCCCCE........",
-	"...ECCCCCCCCCCE.........",
-	"...ECCCCCCCCCCE.........",
-	"....ECCCCCCCCCE.........",
-	"....ECCCCCCCCE..........",
-	"....ECCCCCCCCE..........",
-	".....ECCCCCCCE..........",
-	".....ECCCCCCE...........",
-	".....ECCCCCCE...........",
-	"......TCTCTC............",
-	"......T.T.T.............",
-	"........................",
-]
-
 var phantoms: Array[Sprite3D] = []
 var slashes: Array[Sprite3D] = []
 var marks: Array[Sprite3D] = []
@@ -162,7 +138,7 @@ var marks_shown: int = 0
 func _ready() -> void:
 	name = "PhantomExecutionerView"
 	top_level = true
-	var sheet := ImageTexture.create_from_image(phantom_sheet())
+	var sheet := STRIPS.regions[&"phantom"]
 	_serial.resize(MAX_PHANTOMS)
 	_serial.fill(-1)
 	_phase.resize(MAX_PHANTOMS)
@@ -184,7 +160,7 @@ func _ready() -> void:
 		_pixel(phantom)
 		add_child(phantom)
 		phantoms.append(phantom)
-	var slash_texture := ImageTexture.create_from_image(slash_image())
+	var slash_texture := STRIPS.regions[&"slash"]
 	_slash_age.resize(MAX_SLASHES)
 	_slash_age.fill(-1.0)
 	for index in range(MAX_SLASHES):
@@ -198,7 +174,7 @@ func _ready() -> void:
 		_pixel(slash)
 		add_child(slash)
 		slashes.append(slash)
-	var mark_texture := ImageTexture.create_from_image(mark_image())
+	var mark_texture := STRIPS.regions[&"mark"]
 	_mark_age.resize(MAX_MARKS)
 	_mark_age.fill(-1.0)
 	_mark_from.resize(MAX_MARKS)
@@ -449,166 +425,17 @@ func pool_size() -> int:
 	return phantoms.size() + slashes.size() + marks.size()
 
 
-# ------------------------------------------------------------------- art --
-
 static func phantom_sheet() -> Image:
-	# FRAMES x (24 x 24) with a dark contour around every frame's silhouette.
-	var sheet := Image.create(FRAME_SIZE * FRAMES, FRAME_SIZE, false, Image.FORMAT_RGBA8)
-	sheet.fill(Color(0, 0, 0, 0))
-	for frame in range(FRAMES):
-		var image := phantom_frame(frame)
-		sheet.blit_rect(image, Rect2i(Vector2i.ZERO, image.get_size()), Vector2i(frame * FRAME_SIZE, 0))
-	return sheet
-
-
-static func phantom_frame(frame: int) -> Image:
-	var image := Image.create(FRAME_SIZE, FRAME_SIZE, false, Image.FORMAT_RGBA8)
-	image.fill(Color(0, 0, 0, 0))
-	var contact := frame == FRAME_SWING or frame == FRAME_BACKHAND
-	for y in range(BODY_ROWS.size()):
-		var row := BODY_ROWS[y]
-		for x in range(mini(row.length(), FRAME_SIZE)):
-			match row[x]:
-				"H":
-					image.set_pixel(x, y, HOOD)
-				"C":
-					image.set_pixel(x, y, CLOAK)
-				"E":
-					image.set_pixel(x, y, RIM)
-				"F":
-					image.set_pixel(x, y, FACE)
-				"G":
-					image.set_pixel(x, y, EYE if contact else RIM)
-				"T":
-					# The hem tatters sway: shifted one texel on odd frames.
-					var tx := x + (1 if frame % 2 == 1 else 0)
-					if tx < FRAME_SIZE:
-						image.set_pixel(tx, y, RIM if (x + frame) % 2 == 0 else CLOAK)
-	var angle := deg_to_rad(SNATH_ANGLES[clampi(frame, 0, FRAMES - 1)])
-	if frame == FRAME_SWING:
-		_smear(image, deg_to_rad(SNATH_ANGLES[FRAME_RAISED]), angle)
-	elif frame == FRAME_BACKHAND:
-		_smear(image, deg_to_rad(SNATH_ANGLES[FRAME_FOLLOW]), angle)
-	_scythe(image, angle, frame == FRAME_BACKHAND)
-	_add_contour(image)
-	if frame == FRAME_DISSOLVE:
-		# Dissolve: a fixed dither removes every other texel row-offset.
-		for y in range(FRAME_SIZE):
-			for x in range(FRAME_SIZE):
-				if (x + y * 2) % 3 == 0:
-					image.set_pixel(x, y, Color(0, 0, 0, 0))
-	return image
-
-
-static func _scythe(image: Image, angle: float, reversed: bool) -> void:
-	# The snath through the hand, then a curved blade from its forward tip.
-	var along := Vector2(cos(angle), sin(angle))
-	for step in range(-SNATH_BACK, SNATH_FORWARD + 1):
-		_plot(image, Vector2(HAND) + along * float(step), SNATH)
-	var tip := Vector2(HAND) + along * float(SNATH_FORWARD)
-	# The blade hangs perpendicular to the snath and curves back towards the
-	# hand; the follow-up's backhand shows it on the other side.
-	var normal := Vector2(-along.y, along.x) * (-1.0 if reversed else 1.0)
-	for i in range(BLADE_LENGTH):
-		var t := float(i)
-		var point := tip + normal * (t * 0.9) - along * (t * t / 18.0)
-		_plot(image, point, BLADE)
-		_plot(image, point - along, BLADE_EDGE)
-
-
-static func _smear(image: Image, from_angle: float, to_angle: float) -> void:
-	# The swing's motion trail: a translucent arc around the hand.
-	var steps := 10
-	for index in range(steps + 1):
-		var a := lerpf(from_angle, to_angle, float(index) / float(steps))
-		var point := Vector2(HAND) + Vector2(cos(a), sin(a)) * float(SNATH_FORWARD + 2)
-		_plot(image, point, SMEAR)
-
-
-static func _plot(image: Image, point: Vector2, color: Color) -> void:
-	var x := int(roundf(point.x))
-	var y := int(roundf(point.y))
-	if x >= 0 and y >= 0 and x < image.get_width() and y < image.get_height():
-		image.set_pixel(x, y, color)
+	return STRIPS.regions[&"phantom"].get_image()
 
 
 static func slash_image() -> Image:
-	# SLASH_SIZE square: a crescent cut (pale bone core, luminous teal rim)
-	# crossed by a short diagonal cut through the image centre (bone core,
-	# teal edges), the whole outlined with the dark CONTOUR like the hooded
-	# phantom, so the cut reads even over an enemy's white hit flash and the
-	# sprite's centre (the struck aim point) is never an empty hole.
-	var image := Image.create(SLASH_SIZE, SLASH_SIZE, false, Image.FORMAT_RGBA8)
-	image.fill(Color(0, 0, 0, 0))
-	for y in range(1, SLASH_SIZE - 1):
-		for x in range(1, SLASH_SIZE - 1):
-			var offset := Vector2(float(x), float(y)) - SLASH_ARC_CENTRE
-			var d := offset.length()
-			if offset.y > 2.0:
-				continue
-			if d >= SLASH_BONE_RADII.x and d < SLASH_BONE_RADII.y:
-				image.set_pixel(x, y, BLADE)
-			elif d >= SLASH_EDGE_RADII.x and d < SLASH_EDGE_RADII.y:
-				image.set_pixel(x, y, BLADE_EDGE)
-	var diagonal := SLASH_SIZE - 1
-	for x in range(SLASH_CUT_FROM, SLASH_CUT_TO + 1):
-		# Teal edges on both sides of the bone core, tapered at the two ends.
-		if x > SLASH_CUT_FROM and x < SLASH_CUT_TO:
-			_plot(image, Vector2(x, diagonal - 1 - x), BLADE_EDGE)
-			_plot(image, Vector2(x, diagonal + 1 - x), BLADE_EDGE)
-		_plot(image, Vector2(x, diagonal - x), BLADE)
-	_add_contour(image)
-	return image
+	return STRIPS.regions[&"slash"].get_image()
 
 
 static func mark_image() -> Image:
-	# MARK_SIZE square pixel skull (9 x 9 art in a one-texel margin): pale
-	# bone, dark eye sockets with a luminous teal glint; the nose, the teeth
-	# gaps and the outline become the dark CONTOUR, so the skull reads over
-	# bright sand and a white hit flash.
-	var rows: Array[String] = [
-		"...........",
-		"...PPPPP...",
-		"..PPPPPPP..",
-		".PPPPPPPPP.",
-		".PDTPPPTDP.",
-		".PDDPPPDDP.",
-		".PPPP.PPPP.",
-		"..PPPPPPP..",
-		"...P.P.P...",
-		"...PPPPP...",
-		"...........",
-	]
-	var image := Image.create(MARK_SIZE, MARK_SIZE, false, Image.FORMAT_RGBA8)
-	image.fill(Color(0, 0, 0, 0))
-	for y in range(mini(rows.size(), MARK_SIZE)):
-		for x in range(mini(rows[y].length(), MARK_SIZE)):
-			match rows[y][x]:
-				"P":
-					image.set_pixel(x, y, BLADE)
-				"T":
-					image.set_pixel(x, y, BLADE_EDGE)
-				"D":
-					image.set_pixel(x, y, CONTOUR)
-	_add_contour(image)
-	return image
+	return STRIPS.regions[&"mark"].get_image()
 
 
-static func _add_contour(image: Image) -> void:
-	# Every transparent texel touching (4-neighbourhood) the silhouette becomes
-	# the dark contour, so the ghost reads on bright sand.
-	var width := image.get_width()
-	var height := image.get_height()
-	var edge: Array[Vector2i] = []
-	for y in range(height):
-		for x in range(width):
-			if image.get_pixel(x, y).a > 0.0:
-				continue
-			for step: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-				var nx := x + step.x
-				var ny := y + step.y
-				if nx >= 0 and ny >= 0 and nx < width and ny < height and image.get_pixel(nx, ny).a > 0.0:
-					edge.append(Vector2i(x, y))
-					break
-	for point in edge:
-		image.set_pixelv(point, CONTOUR)
+static func phantom_frame(frame: int) -> Image:
+	return phantom_sheet().get_region(Rect2i(clampi(frame, 0, FRAMES - 1) * FRAME_SIZE, 0, FRAME_SIZE, FRAME_SIZE))

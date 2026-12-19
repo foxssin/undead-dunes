@@ -508,12 +508,7 @@ func _test_catalog() -> void:
 			ids.append(upgrade.id)
 		check(not ids.has(TOTEM), "%s: never in the base pool" % CHARACTERS.get_definition(index).id)
 	var icon_script: Script = load(ICON_SCRIPT)
-	var maps: Dictionary = icon_script.get_script_constant_map().get("MAPS", {})
-	var rows: Array = maps.get(TOTEM, [])
-	var well_formed := rows.size() == 12
-	for row: Variant in rows:
-		well_formed = well_formed and String(row).length() == 12
-	check(well_formed, "a 12 x 12 pixel icon map")
+	check(preload("res://tests/support/icon_sheet.gd").unique_square(icon_script, TOTEM), "unique 12 x 12 atlas icon in the shared palette")
 	check(StringName(icon_script.call("for_shared_node", NODE)) == TOTEM
 		and StringName(icon_script.call("for_shared_node", SLOTS)) == &"passive_slots", "the shared node shows the passive's icon")
 	var texture: Texture2D = icon_script.call("texture", TOTEM)

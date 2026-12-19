@@ -1,5 +1,8 @@
 extends Node3D
 
+const STRIPS := preload("res://assets/sprites/passives/companions.tres")
+
+
 # ---------------------------------------------------------------------------
 # ThunderTotemView: the presentation of the Thunder Totem passive
 # (docs/ARCHITECTURE.md "Passives"). Presentation only: it never decides a
@@ -11,7 +14,7 @@ extends Node3D
 #   MAX_TOTEMS (2)     upright pixel totems (12 x 24 texels, Y-billboard so
 #                      they always stand upright and face the camera): a
 #                      carved bronze thunderbird post with a copper rod, five
-#                      animation frames generated in code (four idle frames
+#                      frames on the totem strip (four idle frames
 #                      with pulsing violet runes and a flickering rod spark,
 #                      one bright DISCHARGE frame shown for DISCHARGE_SECONDS
 #                      after every pulse); they materialize over
@@ -74,42 +77,6 @@ const PALE := Color(1.0, 1.0, 0.88)
 const YELLOW := Color(1.0, 0.9, 0.3)
 const VIOLET := Color(0.58, 0.44, 1.0)
 const CONTOUR := Color(0.05, 0.04, 0.09, 1.0)
-# Bolt texture rows across the width (bolt_image): main bolt and fork.
-const BOLT_ROWS: Array[Color] = [VIOLET, YELLOW, PALE, YELLOW, VIOLET]
-const FORK_ROWS: Array[Color] = [VIOLET, YELLOW, VIOLET]
-# Rune colour per frame: idle pulses dim -> bright -> dim, then DISCHARGE.
-const RUNE_FRAMES: Array[Color] = [Color(0.42, 0.32, 0.78), Color(0.58, 0.44, 1.0), Color(0.8, 0.72, 1.0),
-	Color(0.58, 0.44, 1.0), Color(1.0, 1.0, 0.88)]
-# 12 x 24 totem art (row 1 holds the rod tip: Rules.TIP_TEXEL_ROW). Codes:
-# C copper, B bronze, S sand-carved face, W wood, K dark, E rune (frame
-# colour), y / z rod sparks (y: frames 1, 3, 4; z: frames 2, 4), '.' empty.
-const TOTEM_ROWS: Array[String] = [
-	"....z..y....",
-	".....CC.....",
-	"...y.CC.z...",
-	".....CC.....",
-	"....BCCB....",
-	"...BBBBBB...",
-	"B.BSSSSSSB.B",
-	"BBBSESSESBBB",
-	".BBSSSSSSBB.",
-	"..BSSKKSSB..",
-	"...BBBBBB...",
-	"...WWWWWW...",
-	"...WEWWEW...",
-	"...WWEEWW...",
-	"..BBBBBBBB..",
-	"...WSWWSW...",
-	"...WWEWWW...",
-	"...WWWWWW...",
-	"...WEWWEW...",
-	"..BBBBBBBB..",
-	"..BWWWWWWB..",
-	".BBWWWWWWBB.",
-	"BBBBBBBBBBBB",
-	"............",
-]
-
 var totems: Array[Sprite3D] = []
 var rings: Array[Sprite3D] = []
 var pieces: Array[Sprite3D] = []
@@ -136,8 +103,8 @@ var discharges_shown: int = 0
 func _ready() -> void:
 	name = "ThunderTotemView"
 	top_level = true
-	var sheet := ImageTexture.create_from_image(totem_sheet())
-	var ring_texture := ImageTexture.create_from_image(ring_image())
+	var sheet := STRIPS.regions[&"totem"]
+	var ring_texture := STRIPS.regions[&"storm"]
 	_totem_floor.resize(MAX_TOTEMS)
 	_totem_age.resize(MAX_TOTEMS)
 	_discharge.resize(MAX_TOTEMS)
@@ -161,8 +128,8 @@ func _ready() -> void:
 		_pixel(ring)
 		add_child(ring)
 		rings.append(ring)
-	var bolt := ImageTexture.create_from_image(bolt_image(false))
-	var fork := ImageTexture.create_from_image(bolt_image(true))
+	var bolt := STRIPS.regions[&"bolt"]
+	var fork := STRIPS.regions[&"fork"]
 	_link_from.resize(MAX_LINKS)
 	_link_to.resize(MAX_LINKS)
 	_link_seed.resize(MAX_LINKS)
@@ -179,7 +146,7 @@ func _ready() -> void:
 		_pixel(piece)
 		add_child(piece)
 		pieces.append(piece)
-	var spark_texture := ImageTexture.create_from_image(spark_image())
+	var spark_texture := STRIPS.regions[&"lightning"]
 	_spark_age.resize(MAX_SPARKS)
 	_spark_age.fill(-1.0)
 	for index in range(MAX_SPARKS):
@@ -420,114 +387,20 @@ func pool_size() -> int:
 
 
 static func totem_sheet() -> Image:
-	# FRAMES x (12 x 24): four idle frames and the discharge frame, each with a
-	# one-pixel dark contour around its silhouette.
-	var height := TOTEM_ROWS.size()
-	var sheet := Image.create(TOTEM_WIDTH * FRAMES, height, false, Image.FORMAT_RGBA8)
-	sheet.fill(Color(0, 0, 0, 0))
-	for frame in range(FRAMES):
-		var image := totem_frame(frame)
-		sheet.blit_rect(image, Rect2i(Vector2i.ZERO, image.get_size()), Vector2i(frame * TOTEM_WIDTH, 0))
-	return sheet
-
-
-static func totem_frame(frame: int) -> Image:
-	var image := Image.create(TOTEM_WIDTH, TOTEM_ROWS.size(), false, Image.FORMAT_RGBA8)
-	image.fill(Color(0, 0, 0, 0))
-	var y_frames := [1, 3, 4]
-	var z_frames := [2, 4]
-	for y in range(TOTEM_ROWS.size()):
-		var row := TOTEM_ROWS[y]
-		for x in range(mini(row.length(), TOTEM_WIDTH)):
-			match row[x]:
-				"C":
-					image.set_pixel(x, y, COPPER)
-				"B":
-					image.set_pixel(x, y, BRONZE)
-				"S":
-					image.set_pixel(x, y, SAND)
-				"W":
-					image.set_pixel(x, y, WOOD)
-				"K":
-					image.set_pixel(x, y, DARK)
-				"E":
-					image.set_pixel(x, y, RUNE_FRAMES[clampi(frame, 0, FRAMES - 1)])
-				"y":
-					if y_frames.has(frame):
-						image.set_pixel(x, y, YELLOW if frame != DISCHARGE_FRAME else PALE)
-				"z":
-					if z_frames.has(frame):
-						image.set_pixel(x, y, VIOLET if frame != DISCHARGE_FRAME else YELLOW)
-	if frame == DISCHARGE_FRAME:
-		# The rod glows white-hot on the discharge frame.
-		for y in range(1, 5):
-			for x in range(TOTEM_WIDTH):
-				if image.get_pixel(x, y).is_equal_approx(COPPER):
-					image.set_pixel(x, y, PALE)
-	_add_contour(image)
-	return image
-
-
-static func bolt_image(fork: bool) -> Image:
-	# 2 texels long (uniform along X), 5 (bolt) or 3 (fork) texels across:
-	# violet rim, yellow body, pale core. Type-safe: a ternary of untyped array
-	# literals is NOT an Array[Color] (Godot 4.8 refuses the assignment and the
-	# image would be null), so the typed constants are chosen by if / else.
-	var rows: Array[Color] = BOLT_ROWS
-	if fork:
-		rows = FORK_ROWS
-	var image := Image.create(2, rows.size(), false, Image.FORMAT_RGBA8)
-	for y in range(rows.size()):
-		for x in range(2):
-			image.set_pixel(x, y, rows[y])
-	return image
+	return STRIPS.regions[&"totem"].get_image()
 
 
 static func spark_image() -> Image:
-	# 7 x 7 pixel star: pale core, yellow cross, violet tips.
-	var image := Image.create(7, 7, false, Image.FORMAT_RGBA8)
-	image.fill(Color(0, 0, 0, 0))
-	for point in [Vector2i(3, 0), Vector2i(0, 3), Vector2i(6, 3), Vector2i(3, 6), Vector2i(1, 1), Vector2i(5, 5)]:
-		image.set_pixelv(point, VIOLET)
-	for point in [Vector2i(3, 1), Vector2i(1, 3), Vector2i(5, 3), Vector2i(3, 5), Vector2i(2, 2), Vector2i(4, 4)]:
-		image.set_pixelv(point, YELLOW)
-	for point in [Vector2i(3, 2), Vector2i(2, 3), Vector2i(3, 3), Vector2i(4, 3), Vector2i(3, 4)]:
-		image.set_pixelv(point, PALE)
-	return image
+	return STRIPS.regions[&"lightning"].get_image()
 
 
 static func ring_image() -> Image:
-	# RING_SIZE x RING_SIZE: a dotted violet rune ring with four yellow marks.
-	var image := Image.create(RING_SIZE, RING_SIZE, false, Image.FORMAT_RGBA8)
-	image.fill(Color(0, 0, 0, 0))
-	var middle := float(RING_SIZE) * 0.5 - 0.5
-	var radius := float(RING_SIZE) * 0.5 - 1.5
-	for y in range(RING_SIZE):
-		for x in range(RING_SIZE):
-			var offset := Vector2(float(x) - middle, float(y) - middle)
-			if absf(offset.length() - radius) < 0.7 and (x + y) % 3 != 0:
-				image.set_pixel(x, y, VIOLET)
-	var centre := RING_CENTRE
-	for point in [Vector2i(centre, 1), Vector2i(centre, RING_SIZE - 2), Vector2i(1, centre), Vector2i(RING_SIZE - 2, centre)]:
-		image.set_pixelv(point, YELLOW)
-	return image
+	return STRIPS.regions[&"storm"].get_image()
 
 
-static func _add_contour(image: Image) -> void:
-	# Every transparent pixel touching (4-neighbourhood) the silhouette becomes
-	# the dark contour (sparks included, so they read on bright sand).
-	var width := image.get_width()
-	var height := image.get_height()
-	var edge: Array[Vector2i] = []
-	for y in range(height):
-		for x in range(width):
-			if image.get_pixel(x, y).a > 0.0:
-				continue
-			for step: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-				var nx := x + step.x
-				var ny := y + step.y
-				if nx >= 0 and ny >= 0 and nx < width and ny < height and image.get_pixel(nx, ny).a > 0.0:
-					edge.append(Vector2i(x, y))
-					break
-	for point in edge:
-		image.set_pixelv(point, CONTOUR)
+static func bolt_image(fork: bool) -> Image:
+	return STRIPS.regions[&"fork" if fork else &"bolt"].get_image()
+
+
+static func totem_frame(frame: int) -> Image:
+	return totem_sheet().get_region(Rect2i(clampi(frame, 0, FRAMES - 1) * TOTEM_WIDTH, 0, TOTEM_WIDTH, 24))

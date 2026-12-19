@@ -1,5 +1,8 @@
 extends Node3D
 
+const STRIPS := preload("res://assets/sprites/passives/companions.tres")
+
+
 # ---------------------------------------------------------------------------
 # SentinelRevolversView: the presentation of the Sentinel Revolvers passive
 # (docs/ARCHITECTURE.md "Passives", "Passive formation"). Presentation only:
@@ -72,14 +75,14 @@ func _ready() -> void:
 		sprite.visible = false
 		add_child(sprite)
 		revolvers.append(sprite)
-	var tracer := ImageTexture.create_from_image(projectile_image())
+	var tracer := STRIPS.regions[&"tracer"]
 	for index in range(MAX_PROJECTILES):
 		var sprite := _flat_sprite(tracer)
 		sprite.name = "Shot%d" % index
 		sprite.visible = false
 		add_child(sprite)
 		projectiles.append(sprite)
-	var flash := ImageTexture.create_from_image(_spark_image(AZURE, PALE))
+	var flash := STRIPS.regions[&"flash"]
 	muzzle_ages.resize(MAX_MUZZLES)
 	for index in range(MAX_MUZZLES):
 		var sprite := _billboard(flash)
@@ -88,7 +91,7 @@ func _ready() -> void:
 		add_child(sprite)
 		muzzles.append(sprite)
 		muzzle_ages[index] = -1.0
-	var spark := ImageTexture.create_from_image(_spark_image(BRASS, PALE))
+	var spark := STRIPS.regions[&"spark"]
 	impact_ages.resize(MAX_IMPACTS)
 	for index in range(MAX_IMPACTS):
 		var sprite := _billboard(spark)
@@ -265,70 +268,4 @@ static func revolver_image() -> Image:
 
 
 static func projectile_image() -> Image:
-	# 10 x 5: an azure tracer with a pale core and a bright tip, pointing +X.
-	var rows: Array[String] = [
-		"..........",
-		"..AAAPPP..",
-		".AAAPPPPP.",
-		"..AAAPPP..",
-		"..........",
-	]
-	return _from_rows(rows)
-
-
-static func _from_rows(rows: Array[String]) -> Image:
-	var height := rows.size()
-	var width := rows[0].length()
-	var image := Image.create(width, height, false, Image.FORMAT_RGBA8)
-	image.fill(Color(0, 0, 0, 0))
-	for y in range(height):
-		var row := rows[y]
-		for x in range(row.length()):
-			match row[x]:
-				"G":
-					image.set_pixel(x, y, BRASS)
-				"B":
-					image.set_pixel(x, y, BRASS_DARK)
-				"A":
-					image.set_pixel(x, y, AZURE)
-				"P":
-					image.set_pixel(x, y, PALE)
-				"R":
-					image.set_pixel(x, y, GRIP)
-	_add_contour(image)
-	return image
-
-
-static func _add_contour(image: Image) -> void:
-	# Every transparent pixel touching (8-neighbourhood) the silhouette becomes
-	# the dark contour; the silhouette itself is unchanged.
-	var width := image.get_width()
-	var height := image.get_height()
-	var edge: Array[Vector2i] = []
-	for y in range(height):
-		for x in range(width):
-			if image.get_pixel(x, y).a > 0.0:
-				continue
-			var touches := false
-			for dy in range(-1, 2):
-				for dx in range(-1, 2):
-					var nx := x + dx
-					var ny := y + dy
-					if (dx != 0 or dy != 0) and nx >= 0 and ny >= 0 and nx < width and ny < height \
-							and image.get_pixel(nx, ny).a > 0.0:
-						touches = true
-			if touches:
-				edge.append(Vector2i(x, y))
-	for point in edge:
-		image.set_pixelv(point, CONTOUR)
-
-
-static func _spark_image(rim: Color, core: Color) -> Image:
-	var image := Image.create(6, 6, false, Image.FORMAT_RGBA8)
-	image.fill(Color(0, 0, 0, 0))
-	for point: Vector2i in [Vector2i(2, 0), Vector2i(3, 0), Vector2i(0, 2), Vector2i(5, 3), Vector2i(2, 5), Vector2i(3, 5),
-			Vector2i(0, 3), Vector2i(5, 2)]:
-		image.set_pixelv(point, rim)
-	for point: Vector2i in [Vector2i(2, 2), Vector2i(3, 2), Vector2i(2, 3), Vector2i(3, 3)]:
-		image.set_pixelv(point, core)
-	return image
+	return STRIPS.regions[&"tracer"].get_image()

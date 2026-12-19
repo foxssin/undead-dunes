@@ -1,0 +1,254 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/presentation/named_sheet.gd" id="1_sheet"]
+[ext_resource type="Texture2D" path="res://assets/ui/skills/skills.png" id="2_tex"]
+
+[sub_resource type="AtlasTexture" id="armour"]
+resource_name = "armour"
+atlas = ExtResource("2_tex")
+region = Rect2(113, 29, 12, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="berserker"]
+resource_name = "berserker"
+atlas = ExtResource("2_tex")
+region = Rect2(57, 15, 12, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="carrion_swarm"]
+resource_name = "carrion_swarm"
+atlas = ExtResource("2_tex")
+region = Rect2(1, 15, 12, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="cure_capacity"]
+resource_name = "cure_capacity"
+atlas = ExtResource("2_tex")
+region = Rect2(15, 43, 12, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="executioner"]
+resource_name = "executioner"
+atlas = ExtResource("2_tex")
+region = Rect2(57, 29, 12, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="fortune"]
+resource_name = "fortune"
+atlas = ExtResource("2_tex")
+region = Rect2(1, 43, 12, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="gambler"]
+resource_name = "gambler"
+atlas = ExtResource("2_tex")
+region = Rect2(15, 29, 12, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="glass_cannon"]
+resource_name = "glass_cannon"
+atlas = ExtResource("2_tex")
+region = Rect2(15, 15, 12, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="heavyweight"]
+resource_name = "heavyweight"
+atlas = ExtResource("2_tex")
+region = Rect2(85, 29, 12, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="insight"]
+resource_name = "insight"
+atlas = ExtResource("2_tex")
+region = Rect2(43, 43, 12, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="iron_skin"]
+resource_name = "iron_skin"
+atlas = ExtResource("2_tex")
+region = Rect2(71, 15, 12, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="last_stand"]
+resource_name = "last_stand"
+atlas = ExtResource("2_tex")
+region = Rect2(29, 15, 12, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="lock"]
+resource_name = "lock"
+atlas = ExtResource("2_tex")
+region = Rect2(85, 43, 12, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="lone_survivor"]
+resource_name = "lone_survivor"
+atlas = ExtResource("2_tex")
+region = Rect2(71, 29, 12, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="momentum"]
+resource_name = "momentum"
+atlas = ExtResource("2_tex")
+region = Rect2(43, 15, 12, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="node"]
+resource_name = "node"
+atlas = ExtResource("2_tex")
+region = Rect2(99, 43, 12, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="overdrive"]
+resource_name = "overdrive"
+atlas = ExtResource("2_tex")
+region = Rect2(43, 29, 12, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="passive_slots"]
+resource_name = "passive_slots"
+atlas = ExtResource("2_tex")
+region = Rect2(71, 43, 12, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="phantom_executioner"]
+resource_name = "phantom_executioner"
+atlas = ExtResource("2_tex")
+region = Rect2(113, 1, 12, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="predator"]
+resource_name = "predator"
+atlas = ExtResource("2_tex")
+region = Rect2(85, 15, 12, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="purified_blood"]
+resource_name = "purified_blood"
+atlas = ExtResource("2_tex")
+region = Rect2(29, 29, 12, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="rerolls"]
+resource_name = "rerolls"
+atlas = ExtResource("2_tex")
+region = Rect2(57, 43, 12, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="scrap_guardians"]
+resource_name = "scrap_guardians"
+atlas = ExtResource("2_tex")
+region = Rect2(85, 1, 12, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="second_wind"]
+resource_name = "second_wind"
+atlas = ExtResource("2_tex")
+region = Rect2(113, 15, 12, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="sentinel_revolvers"]
+resource_name = "sentinel_revolvers"
+atlas = ExtResource("2_tex")
+region = Rect2(71, 1, 12, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="shard_radius"]
+resource_name = "shard_radius"
+atlas = ExtResource("2_tex")
+region = Rect2(29, 1, 12, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="soul_collector"]
+resource_name = "soul_collector"
+atlas = ExtResource("2_tex")
+region = Rect2(1, 29, 12, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="starting_cure"]
+resource_name = "starting_cure"
+atlas = ExtResource("2_tex")
+region = Rect2(29, 43, 12, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="thunder_totem"]
+resource_name = "thunder_totem"
+atlas = ExtResource("2_tex")
+region = Rect2(99, 1, 12, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="ultimate"]
+resource_name = "ultimate"
+atlas = ExtResource("2_tex")
+region = Rect2(43, 1, 12, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="vampirism"]
+resource_name = "vampirism"
+atlas = ExtResource("2_tex")
+region = Rect2(99, 15, 12, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="vitality"]
+resource_name = "vitality"
+atlas = ExtResource("2_tex")
+region = Rect2(99, 29, 12, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="walk_speed"]
+resource_name = "walk_speed"
+atlas = ExtResource("2_tex")
+region = Rect2(15, 1, 12, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="warden_blades"]
+resource_name = "warden_blades"
+atlas = ExtResource("2_tex")
+region = Rect2(57, 1, 12, 12)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="weapon_damage"]
+resource_name = "weapon_damage"
+atlas = ExtResource("2_tex")
+region = Rect2(1, 1, 12, 12)
+filter_clip = true
+
+[resource]
+script = ExtResource("1_sheet")
+regions = Dictionary[StringName, AtlasTexture]({
+&"armour": SubResource("armour"),
+&"berserker": SubResource("berserker"),
+&"carrion_swarm": SubResource("carrion_swarm"),
+&"cure_capacity": SubResource("cure_capacity"),
+&"executioner": SubResource("executioner"),
+&"fortune": SubResource("fortune"),
+&"gambler": SubResource("gambler"),
+&"glass_cannon": SubResource("glass_cannon"),
+&"heavyweight": SubResource("heavyweight"),
+&"insight": SubResource("insight"),
+&"iron_skin": SubResource("iron_skin"),
+&"last_stand": SubResource("last_stand"),
+&"lock": SubResource("lock"),
+&"lone_survivor": SubResource("lone_survivor"),
+&"momentum": SubResource("momentum"),
+&"node": SubResource("node"),
+&"overdrive": SubResource("overdrive"),
+&"passive_slots": SubResource("passive_slots"),
+&"phantom_executioner": SubResource("phantom_executioner"),
+&"predator": SubResource("predator"),
+&"purified_blood": SubResource("purified_blood"),
+&"rerolls": SubResource("rerolls"),
+&"scrap_guardians": SubResource("scrap_guardians"),
+&"second_wind": SubResource("second_wind"),
+&"sentinel_revolvers": SubResource("sentinel_revolvers"),
+&"shard_radius": SubResource("shard_radius"),
+&"soul_collector": SubResource("soul_collector"),
+&"starting_cure": SubResource("starting_cure"),
+&"thunder_totem": SubResource("thunder_totem"),
+&"ultimate": SubResource("ultimate"),
+&"vampirism": SubResource("vampirism"),
+&"vitality": SubResource("vitality"),
+&"walk_speed": SubResource("walk_speed"),
+&"warden_blades": SubResource("warden_blades"),
+&"weapon_damage": SubResource("weapon_damage")
+})

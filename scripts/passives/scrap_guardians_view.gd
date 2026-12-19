@@ -1,5 +1,8 @@
 extends Node3D
 
+const STRIPS := preload("res://assets/sprites/passives/companions.tres")
+
+
 # ---------------------------------------------------------------------------
 # ScrapGuardiansView: the presentation of the Scrap Guardians passive
 # (docs/ARCHITECTURE.md "Passives"). Presentation only: it never decides a
@@ -76,7 +79,7 @@ func _ready() -> void:
 		sprite.name = "Shield%d" % index
 		add_child(sprite)
 		shields.append(sprite)
-	var flash := ImageTexture.create_from_image(spark_image())
+	var flash := STRIPS.regions[&"scrap"]
 	spark_ages.resize(MAX_SPARKS)
 	for index in range(MAX_SPARKS):
 		var sprite := _billboard(flash)
@@ -183,59 +186,4 @@ static func shield_image() -> Image:
 
 
 static func spark_image() -> Image:
-	# 7 x 7: a bright metallic star with bronze flecks.
-	var rows: Array[String] = [
-		"...W...",
-		".B.W.B.",
-		"..WWW..",
-		"WWWWWWW",
-		"..WWW..",
-		".B.W.B.",
-		"...W...",
-	]
-	return _from_rows(rows)
-
-
-static func _from_rows(rows: Array[String]) -> Image:
-	var height := rows.size()
-	var width := rows[0].length()
-	var image := Image.create(width, height, false, Image.FORMAT_RGBA8)
-	image.fill(Color(0, 0, 0, 0))
-	for y in range(height):
-		var row := rows[y]
-		for x in range(row.length()):
-			match row[x]:
-				"S":
-					image.set_pixel(x, y, SILVER)
-				"P":
-					image.set_pixel(x, y, PALE)
-				"B":
-					image.set_pixel(x, y, BRONZE)
-				"D":
-					image.set_pixel(x, y, RIVET)
-				"W":
-					image.set_pixel(x, y, SPARK)
-	_add_contour(image)
-	return image
-
-
-static func _add_contour(image: Image) -> void:
-	var width := image.get_width()
-	var height := image.get_height()
-	var edge: Array[Vector2i] = []
-	for y in range(height):
-		for x in range(width):
-			if image.get_pixel(x, y).a > 0.0:
-				continue
-			var touches := false
-			for dy in range(-1, 2):
-				for dx in range(-1, 2):
-					var nx := x + dx
-					var ny := y + dy
-					if (dx != 0 or dy != 0) and nx >= 0 and ny >= 0 and nx < width and ny < height \
-							and image.get_pixel(nx, ny).a > 0.0:
-						touches = true
-			if touches:
-				edge.append(Vector2i(x, y))
-	for point in edge:
-		image.set_pixelv(point, CONTOUR)
+	return STRIPS.regions[&"scrap"].get_image()
