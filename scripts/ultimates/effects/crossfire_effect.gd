@@ -71,10 +71,10 @@ extends "res://scripts/ultimates/effects/ultimate_effect.gd"
 #   occlusion <= max_occlusion_rays (see max_rays_trigger).
 #
 # PRESENTATION AND AUDIO (bounded; UltimatePixelFx)
-#   One hairline tracer per real straight leg of a pellet that struck (to its
+#   One tiled tracer per real straight leg of a pellet that struck (to its
 #   real end); a pellet that struck nothing draws its leg only up to
 #   miss_distance (it dissipates there; its real ray was unlimited). At most
-#   max_forward_tracers per trigger. The cluster: one stepped hairline per
+#   max_forward_tracers per trigger. The cluster: one stepped tracer per
 #   emitted line, a glint on P and glints where lines cross (spawn_cross_
 #   cluster), a glint on every secondary hit. Everything fades in 0.25 s.
 #   AUDIO unchanged: the activation cue once; per trigger ONLY the normal
@@ -383,7 +383,7 @@ func _resolve(bullet: Node3D, origin: Vector3, payload: AttackPayload, ctx: Ulti
 		_last_forward.append({"from": leg_from, "to": drawn_to, "real_to": leg_to, "struck": struck, "leg": leg,
 			"legs": leg_total, "pellet": pellets_resolved})
 		if fx != null:
-			fx.spawn_tracer(leg_from, drawn_to)
+			fx.spawn_tracer(leg_from, drawn_to, ctx.aim() if leg == 0 else Vector3.ZERO)
 	return struck_ids
 
 
@@ -561,7 +561,7 @@ func _carry(pellets: Array[Dictionary], target_id: int, flat: Vector3, point: Ve
 	late_carries += 1
 	var fx := pixel()
 	if fx != null and active:
-		fx.spawn_tracer(origin, point)
+		fx.spawn_tracer(origin, point, flat)
 	return true
 
 

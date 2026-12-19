@@ -26,9 +26,9 @@ extends SceneTree
 #   pixel (so depth-occluded texels, texels under the HUD and background-
 #   coloured texels are never judged: real depth, no mask guessing), and
 #   >= 70 % of those changed texels (and of the wanted kind's) must show their
-#   own atlas colour within GPU tolerance. One-texel HAIRLINES (tracer, radius
-#   and guard dashes; 1.2 .. 2.2 px wide) are judged in the 3 x 3 pixel
-#   neighbourhood of their projected centre line.
+#   own atlas colour within GPU tolerance. The fine Crossfire strips and
+#   one-texel HAIRLINES (radius and guard dashes) are judged in the 3 x 3
+#   pixel neighbourhood of each sample. Tracers repeat at world texel size.
 #   UI COVER samples under REAL painted HUD rectangles count as "ui" and are
 #   never judged.
 #   LEGIBILITY the same A/B over the player's and the enemies' bodies and an
@@ -593,7 +593,7 @@ func view_layers(fx: Node) -> Array:
 	for index in range(multimesh.visible_instance_count):
 		var data := multimesh.get_instance_custom_data(index)
 		var origin := Vector2i(roundi(data.r * atlas_size.x), roundi(data.g * atlas_size.y))
-		var region_size := Vector2i(maxi(roundi(data.b * atlas_size.x), 1), maxi(roundi(data.a * atlas_size.y), 1))
+		var region_size := Vector2i(maxi(roundi(absf(data.b) * atlas_size.x), 1), maxi(roundi(data.a * atlas_size.y), 1))
 		var id := Vector3i(-1, -1, -1)
 		if origins.has(origin):
 			id = origins[origin]
@@ -607,7 +607,7 @@ func view_layers(fx: Node) -> Array:
 						and absi(origin.x + region_size.x - rect.end.x) <= 1:
 					id = cell_id
 					break
-		if id.x < 0:
+		if id.x < 0 or (data.b < 0.0) != (id.x == PixelArt.Kind.TRACER):
 			result.append({"undecoded": true})
 			continue
 		result.append({"placed": view.global_transform * multimesh.get_instance_transform(index),
@@ -660,8 +660,17 @@ func pixel_proof(arena: Node, layers: Array, pair: Array, want_kind: int, label:
 		var region: Image = layer["region"]
 		var placed: Transform3D = layer["placed"]
 		var hairline := PixelArt.is_hairline(kind)
+		var tracer := kind == PixelArt.Kind.TRACER
 		var points: Array = []
-		if hairline:
+		if tracer:
+			# Sample the centre and side sparks on the actual clipped leg. Verify
+			# native pixel pitch independently of the shader's aspect calculation.
+			var columns := placed.basis.x.length() / PixelArt.PIXEL_SIZE
+			for x in range(0, floori(columns), 3):
+				var u := (float(x) + 0.5) / columns
+				for y in range(size.y):
+					points.append([Vector3(u - 0.5, 0.5 - (float(y) + 0.5) / float(size.y), 0.0), region.get_pixel(x % size.x, y)])
+		elif hairline:
 			# A stretched solid row: 48 points along its centre line.
 			for index in range(48):
 				var u := (float(index) + 0.5) / 48.0
@@ -687,7 +696,7 @@ func pixel_proof(arena: Node, layers: Array, pair: Array, want_kind: int, label:
 			sampled += 1
 			var hit := false
 			var same := false
-			var reach := 1 if hairline else 0
+			var reach := 1 if hairline or tracer else 0
 			for dy in range(-reach, reach + 1):
 				for dx in range(-reach, reach + 1):
 					var at := physical + Vector2(float(dx), float(dy))
@@ -891,6 +900,16 @@ func _crossfire(size_value: Vector2i, tag: String) -> void:
 	var pellets := int((arena.player.get_stats() as WeaponStats).projectile_count)
 	Fixture.fire(arena, Vector3.RIGHT)
 	fx.call("refresh")
+	var camera := root.get_camera_3d()
+	var barrel: Vector3 = arena.player.call("visual_muzzle", Vector3.RIGHT, Vector3.INF)
+	var aligned := 0
+	for layer: Dictionary in view_layers(fx):
+		if layer.get("kind") == PixelArt.Kind.TRACER and barrel.is_finite():
+			var segment: Transform3D = layer.placed
+			var start := segment.origin - segment.basis.x * 0.5
+			if camera.unproject_position(start).distance_to(camera.unproject_position(barrel)) < 1.0:
+				aligned += 1
+	check(aligned == pellets, "%s Crossfire muzzle alignment %d/%d" % [tag, aligned, pellets])
 	var layers: Array = cross.call("last_layers")
 	check(int(fx.call("transient_count", PixelArt.Kind.TRACER)) == pellets + 6 and layers.size() == 6 and int(cross.get("cross_hits")) >= 4
 		and int(cross.get("primary_hits")) == 1 and int(fx.call("transient_count", PixelArt.Kind.SPARK)) >= 1,

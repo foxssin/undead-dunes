@@ -17,9 +17,9 @@ extends SceneTree
 # action. Long-range Crossfire proofs pick an aim bearing whose lines contain
 # no cactus (independent world rays). Nothing in production changes.
 #
-#   art        one shared atlas built once (68 cells), alpha 0 / 1, stepped
+#   art        one shared atlas built once (106 cells), alpha 0 / 1, stepped
 #              family palettes (5..7 colours), tinted outline on painted edges,
-#              distinct frames, one-texel hairlines, the Titan eye motif, no
+#              distinct frames, one-texel hairlines, tiled Crossfire, the Titan eye motif, no
 #              executable shader TIME, no tween / timer / RNG in the renderer
 #              or the effects
 #   sun        5 real lances per volley on the catalog fan, 60 shots per 60
@@ -105,7 +105,7 @@ const FLOW_RESULT := 3
 const EXPECTED_CELLS := 106
 # Minimum checks per section = the checks a passing run executes there
 # (counted from the source; no padding).
-const SECTION_MINIMUMS := {"art": 9, "sun": 15, "crossfire": 24, "harvest": 15, "preserved": 16, "lifecycle": 13, "ab": 5,
+const SECTION_MINIMUMS := {"art": 10, "sun": 15, "crossfire": 24, "harvest": 15, "preserved": 16, "lifecycle": 13, "ab": 5,
 	"budgets": 8}
 
 
@@ -372,6 +372,8 @@ func _test_art() -> void:
 	var outlined := true
 	var distinct := true
 	var hairlines := true
+	var tiled_crossfire := not PixelArt.is_hairline(PixelArt.Kind.TRACER)
+	var tracer_pixels: Array[int] = [0, 0, 0]
 	var palettes_ok := true
 	for table: Array in [PixelArt.SUN_COLORS, PixelArt.GRAVITY_COLORS, PixelArt.CROSS_COLORS, PixelArt.DRAGON_COLORS,
 			PixelArt.TITAN_COLORS, PixelArt.HARVEST_COLORS]:
@@ -387,6 +389,7 @@ func _test_art() -> void:
 			known.append(stored(table[index] as Color))
 		var outline_color := stored(table[PixelArt.K_OUTLINE] as Color)
 		var opaque_rows := {}
+		var painted_colors := {}
 		for y in range(image.get_height()):
 			for x in range(image.get_width()):
 				var texel := image.get_pixel(x, y)
@@ -395,6 +398,7 @@ func _test_art() -> void:
 				if texel.a < 0.5:
 					continue
 				opaque_rows[y] = true
+				painted_colors[texel] = true
 				var found := false
 				for color in known:
 					found = found or same_color(color, texel)
@@ -404,9 +408,9 @@ func _test_art() -> void:
 				var edge := false
 				for offset: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 					var at := Vector2i(x, y) + offset
-					# A ribbon tiles along x: its left / right canvas borders are
+					# Ribbons and tracers tile along x: left / right canvas borders are
 					# seams, not painted edges.
-					if id.x == PixelArt.Kind.RIBBON and (at.x < 0 or at.x >= image.get_width()):
+					if id.x in [PixelArt.Kind.RIBBON, PixelArt.Kind.TRACER] and (at.x < 0 or at.x >= image.get_width()):
 						continue
 					if at.x < 0 or at.y < 0 or at.x >= image.get_width() or at.y >= image.get_height() or image.get_pixelv(at).a < 0.5:
 						edge = true
@@ -414,6 +418,10 @@ func _test_art() -> void:
 					outlined = false
 		if PixelArt.is_hairline(id.x):
 			hairlines = hairlines and opaque_rows.size() == 1 and image.get_height() == 3
+		if id.x == PixelArt.Kind.TRACER:
+			tiled_crossfire = tiled_crossfire and image.get_size() == Vector2i(72, 11) and opaque_rows.size() >= 7 \
+				and painted_colors.size() >= 4 and image.get_pixel(0, 5).a == 1.0 and image.get_pixel(71, 5).a == 1.0
+			tracer_pixels[id.z] = opaque_count(image)
 		var family := Vector2i(id.x, id.y)
 		if id.x != PixelArt.Kind.MOTE and id.x != PixelArt.Kind.RIM and id.x != PixelArt.Kind.GUARD and id.x != PixelArt.Kind.ECHO:
 			if previous_images.has(family) and (previous_images[family] as Image).get_data() == image.get_data():
@@ -423,7 +431,9 @@ func _test_art() -> void:
 	check(in_palette and palettes_ok, "six stepped family palettes of 5..7 colours with a tinted (never black) outline; every texel is in its family table")
 	check(outlined, "every painted edge texel of every non-hairline cell is the tinted dark outline")
 	check(distinct, "consecutive frames of every animated cell differ (stepped drawings, no blending)")
-	check(hairlines, "tracer / radius / guard cells are ONE solid texel row (hairlines)")
+	check(hairlines, "radius / guard cells are ONE solid texel row (hairlines)")
+	check(tiled_crossfire and tracer_pixels[0] > tracer_pixels[1] and tracer_pixels[1] > tracer_pixels[2] and tracer_pixels[2] > 0,
+		"Crossfire's three 72 x 11 tracer tiles have connected seams, multiple colours and progressively fewer painted texels")
 	var blade := PixelArt.cell_image(PixelArt.Kind.CRESCENT, 0, 0)
 	var eye := PixelArt.eye_centre()
 	var pupil := blade.get_pixel(floori(eye.x), floori(eye.y))
@@ -446,7 +456,9 @@ func _test_art() -> void:
 		and is_equal_approx(PixelArt.PIXEL_SIZE, 0.055),
 		"documented sizes at 0.055 m per texel: the ~20 x 20 core, the 8 x 12 body flame, the 6 x 9 inherited flame (+ outline)")
 	var fx_source := FileAccess.get_file_as_string("res://scripts/presentation/ultimate_pixel_fx.gd")
-	var clean := not uses_token(GunArt.SHADER_CODE, "TIME") and not uses_token(GunArt.SHADER_CODE, "depth_test_disabled")
+	var clean := true
+	for shader_source: String in [GunArt.SHADER_CODE, PixelArt.SHADER_CODE, PixelFx.ACCENT_SHADER_CODE]:
+		clean = clean and not uses_token(shader_source, "TIME") and not uses_token(shader_source, "depth_test_disabled")
 	for token: String in ["create_tween", "Timer", "randf", "randi", "randf_range", "RandomNumberGenerator"]:
 		clean = clean and not uses_token(fx_source, token)
 	for effect_name: String in ["sun_lance", "gravity_core", "crossfire", "dragon_breath", "titan_scythe", "last_harvest"]:
@@ -1357,7 +1369,9 @@ func _test_preserved() -> void:
 		if int(record["kind"]) == PixelArt.Kind.ARC:
 			var point: Vector3 = record["point"]
 			arc_radius = maxf(arc_radius, Vector2(point.x - reaper.global_position.x, point.z - reaper.global_position.z).length())
-	await physics(6)
+	# History needs the first lag plus a full 12 Hz sampling interval if
+	# the previous sample landed one tick before the first echo was ready.
+	await physics(PixelFx.ECHO_LAGS[0] + steps(1.0 / PixelArt.FPS))
 	check(near(arc_radius, stats.melee_reach * 2.5 - 0.15, 0.01) and int(titan_fx.call("echo_count")) <= PixelFx.MAX_ECHOES
 		and int(titan_fx.call("echo_count")) >= 1,
 		"the open cut arc lies on the real x2.5 reach (%.2f m) and at most two stepped echoes follow the blade (%d)" % [arc_radius,

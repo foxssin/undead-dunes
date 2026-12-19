@@ -234,6 +234,8 @@ const MODE_FLAT := 1
 const MODE_STRETCH := 2
 const MODE_CROP := 3
 const MODE_HEAD := 4
+const MODE_TILE := 5
+const MODE_MUZZLE_TILE := 6
 
 # Tests only: true keeps every instance out of the buffer (A/B proofs that
 # the presentation never feeds back into gameplay).
@@ -241,23 +243,7 @@ static var suppress_drawing := false
 
 # SKIN ACCENT: the atlas shader of ultimate_pixel_art.gd plus one RGB
 # multiplier (no TIME; built once, shared code, per-instance materials).
-const ACCENT_SHADER_CODE := """
-shader_type spatial;
-render_mode unshaded, cull_disabled, shadows_disabled;
-uniform sampler2D atlas : source_color, filter_nearest, repeat_disable;
-uniform vec4 accent : source_color = vec4(1.0);
-
-void vertex() {
-	UV = INSTANCE_CUSTOM.xy + UV * INSTANCE_CUSTOM.zw;
-}
-
-void fragment() {
-	vec4 texel = texture(atlas, UV);
-	ALBEDO = texel.rgb * accent.rgb;
-	ALPHA = texel.a;
-	ALPHA_SCISSOR_THRESHOLD = 0.5;
-}
-"""
+const ACCENT_SHADER_CODE := "#define SKIN_ACCENT\n" + Art.SHADER_CODE
 static var _accent_shader: Shader = null
 
 
@@ -659,14 +645,20 @@ func spawn_sun_muzzle(origin: Vector3, direction: Vector3) -> void:
 	_push(burst)
 
 
-func spawn_tracer(from: Vector3, to: Vector3) -> void:
-	# CROSSFIRE: one hairline along a REAL resolved shot line (world fixed).
+func spawn_tracer(from: Vector3, to: Vector3, muzzle_aim := Vector3.ZERO) -> void:
+	# CROSSFIRE: one tiled strip along a REAL resolved shot line (world fixed).
 	var span := to - from
 	span.y = 0.0
 	var length := span.length()
 	if length < 0.05 or not from.is_finite() or not to.is_finite():
 		return
-	_push(_burst(Art.Kind.TRACER, 0, MODE_STRETCH, (from + to) * 0.5, span, length, 0.0, 0.0))
+	var tracer := _burst(Art.Kind.TRACER, 0, MODE_TILE, (from + to) * 0.5, span, length, 0.0, 0.0)
+	if not muzzle_aim.is_zero_approx():
+		# The weapon pose is committed after the instant hit. Sample it once
+		# on the first draw. Ricochets and impact rays have no barrel offset.
+		tracer.mode = MODE_MUZZLE_TILE
+		tracer.offset = muzzle_aim
+	_push(tracer)
 
 
 func spawn_dragon_shot(origin: Vector3, direction: Vector3) -> void:
@@ -760,7 +752,7 @@ func spawn_cross_cluster(impact: Vector3, lines: Array[Dictionary], fizzle: bool
 		span.y = 0.0
 		if span.length() < 0.05 or not from.is_finite() or not to.is_finite():
 			continue
-		_push(_burst(Art.Kind.TRACER, 0, MODE_STRETCH, (from + to) * 0.5, span, span.length(), float(index % 3) / 96.0, 0.0))
+		_push(_burst(Art.Kind.TRACER, 0, MODE_TILE, (from + to) * 0.5, span, span.length(), float(index % 3) / 96.0, 0.0))
 	# The large star belongs exclusively to a confirmed impact.
 	var spark := Art.SPARK_CROSS if fizzle else Art.SPARK_IMPACT
 	_push(_burst(Art.Kind.SPARK, spark, MODE_UPRIGHT, impact, Vector3.RIGHT, 0.0, 0.0, SPARK_NUDGE))
@@ -1199,11 +1191,31 @@ func _sync() -> void:
 		_write(multimesh, index, item.entry, item.mode, item.point, item.direction, item.length, item.nudge + item.rise * tilt,
 			facing, world_to_view, item.side)
 		index += 1
+	var sampled_aim := Vector3.ZERO
+	var tip := Vector3.ZERO
 	for burst in _bursts:
 		var frame := Art.frame_at(burst.kind, burst.age)
 		if frame < 0 or index >= MAX_INSTANCES:
 			continue
 		var point := burst.point
+		if burst.mode == MODE_MUZZLE_TILE:
+			burst.mode = MODE_TILE
+			if anchor != null and anchor.has_method(&"visual_muzzle") and tilt > 0.01:
+				var half_leg := burst.direction * (0.5 * burst.length)
+				var start := point - half_leg
+				if sampled_aim != burst.offset:
+					sampled_aim = burst.offset
+					tip = anchor.call(&"visual_muzzle", sampled_aim, Vector3.INF)
+				if tip.is_finite():
+					# Project onto the shot plane along the orthographic camera.
+					# Keep the real endpoint and never reverse a point-blank leg.
+					var muzzle := tip + facing.z * ((start.y - tip.y) / tilt)
+					var span := point + half_leg - muzzle
+					if span.dot(burst.direction) > 0.05:
+						burst.point = muzzle + span * 0.5
+						burst.length = span.length()
+						burst.direction = span / burst.length
+						point = burst.point
 		if burst.follow_id != 0:
 			var shooter := instance_from_id(burst.follow_id) as Node3D
 			if shooter != null and shooter.is_inside_tree():
@@ -1328,6 +1340,9 @@ func _write(multimesh: MultiMesh, index: int, entry: Array, mode: int, point: Ve
 		up = Vector3.UP.cross(direction)
 		normal = Vector3.UP
 		match mode:
+			MODE_TILE:
+				width = maxf(length, 0.01)
+				uv.size.x = -uv.size.x
 			MODE_STRETCH:
 				width = maxf(length, 0.01)
 			MODE_CROP:

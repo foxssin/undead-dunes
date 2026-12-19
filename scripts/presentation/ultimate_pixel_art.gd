@@ -6,14 +6,15 @@ extends RefCounted
 # Combat never reads cosmetic offsets or timing.
 #
 # TWO WAYS A CELL IS SHOWN (both through UltimatePixelFx's ONE MultiMesh and
-# GunslingerPixelArt's CPU-driven atlas shader: alpha 0 / 1, alpha scissor,
+# the CPU-driven atlas shader: alpha 0 / 1, alpha scissor,
 # depth written, no TIME)
 #   UPRIGHT  a camera-facing quad, 0.055 m per texel like the drops, pivot on
 #            the gameplay point (centre or foot)
 #   FLAT     a quad lying in the horizontal plane, its texel +x axis laid
 #            along a WORLD direction (the real shot / dash / tangent). Flat
 #            cells are drawn facing east; only their placement rotates, the
-#            texel size never changes. HAIRLINE cells (TRACER, RIM, GUARD) are
+#            texel size never changes. TRACER tiles along x, cropped at the
+#            shot end. HAIRLINE cells (RIM, GUARD) are
 #            one solid texel row and may be stretched along their length (a
 #            solid row has no texel pattern that could smear).
 #
@@ -24,7 +25,8 @@ extends RefCounted
 #   GRAVITY CORE  CORE 4 frames (near-black 20 x 20 disc, stepped violet rim),
 #                 MOTE 3 sizes, STREAK 2 (kinked suction streak), RIM 2
 #                 (hairline dash of the true radius outline)
-#   CROSSFIRE     IMPACT (three eight-ray star frames), TRACER 3 colour steps (ivory -> gold -> amber hairline),
+#   CROSSFIRE     IMPACT (three eight-ray star frames), TRACER 3 tiled frames
+#                 (white streak -> gold wake -> scattered embers),
 #                 SPARK variant 1 (a four-point glint, 3 frames)
 #   DRAGON BREATH DRAGON_FLASH 3 (white-hot wedge -> gold spark fan -> embers;
 #                 flat, pivot = barrel tip), EMBER 2, SMOKE 3, FLAME variant
@@ -46,7 +48,39 @@ extends RefCounted
 # most 4 crescent meshes, 1 silhouette material. Nothing per hit or per frame.
 # ---------------------------------------------------------------------------
 
-const GunArt := preload("res://scripts/presentation/gunslinger_pixel_art.gd")
+# The sign of the UV width selects the tiled Crossfire strip. Its world
+# height fixes the texel scale. Repeat only inside its own atlas rectangle,
+# keeping one quad per leg even on long shots. Both skin paths share this.
+const SHADER_CODE := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled;
+uniform sampler2D atlas : source_color, filter_nearest, repeat_disable;
+#ifdef SKIN_ACCENT
+uniform vec4 accent : source_color = vec4(1.0);
+#endif
+varying flat vec4 cell;
+
+void vertex() {
+	cell = INSTANCE_CUSTOM;
+	if (cell.z < 0.0) {
+		vec2 pixels = abs(cell.zw) * vec2(textureSize(atlas, 0));
+		float span = length(MODEL_MATRIX[0].xyz);
+		float height = length(MODEL_MATRIX[1].xyz);
+		UV.x *= span * pixels.y / max(height * pixels.x, 0.00001);
+	}
+}
+
+void fragment() {
+	vec2 local_uv = vec2(cell.z < 0.0 ? fract(UV.x) : UV.x, UV.y);
+	vec4 texel = texture(atlas, cell.xy + local_uv * abs(cell.zw));
+	ALBEDO = texel.rgb;
+#ifdef SKIN_ACCENT
+	ALBEDO *= accent.rgb;
+#endif
+	ALPHA = texel.a;
+	ALPHA_SCISSOR_THRESHOLD = 0.5;
+}
+"""
 
 #
 # PLAYTEST REFINEMENT CELLS (appended last; every earlier cell keeps its image and rect)
@@ -92,9 +126,9 @@ const SUN_COLORS := [CLEAR, Color(0.36, 0.20, 0.03), Color(0.85, 0.55, 0.10), Co
 # 1 outline, 2 near-black, 3 deep violet, 4 violet, 5 lilac, 6 dust.
 const GRAVITY_COLORS := [CLEAR, Color(0.12, 0.04, 0.20), Color(0.05, 0.02, 0.08), Color(0.30, 0.10, 0.48),
 	Color(0.58, 0.26, 0.86), Color(0.80, 0.56, 1.0), Color(0.42, 0.30, 0.36)]
-# 1 outline, 2 amber, 3 gold, 4 ivory, 5 white.
-const CROSS_COLORS := [CLEAR, Color(0.40, 0.24, 0.04), Color(0.80, 0.50, 0.10), Color(1.0, 0.80, 0.25),
-	Color(1.0, 0.97, 0.82), Color(1.0, 1.0, 1.0)]
+# 1 outline, 2 rust, 3 amber, 4 gold, 5 ivory, 6 white.
+const CROSS_COLORS := [CLEAR, Color("4a2130"), Color("b64627"), Color("ee812b"), Color("ffcb42"),
+	Color("fff1b1"), Color.WHITE]
 # 1 outline, 2 dark ember, 3 orange, 4 gold, 5 white-hot, 6 smoke, 7 dark smoke.
 const DRAGON_COLORS := [CLEAR, Color(0.26, 0.07, 0.03), Color(0.70, 0.20, 0.05), Color(1.0, 0.45, 0.08),
 	Color(1.0, 0.78, 0.22), Color(1.0, 0.97, 0.82), Color(0.40, 0.36, 0.33), Color(0.26, 0.23, 0.22)]
@@ -153,7 +187,7 @@ static func is_flat(kind: int) -> bool:
 
 
 static func is_hairline(kind: int) -> bool:
-	return kind == Kind.TRACER or kind == Kind.RIM or kind == Kind.GUARD
+	return kind == Kind.RIM or kind == Kind.GUARD
 
 
 static func is_foot_pivot(kind: int) -> bool:
@@ -319,8 +353,7 @@ static func decode_key(key: int) -> Vector3i:
 static func upright_material() -> ShaderMaterial:
 	if _material == null:
 		var shader := Shader.new()
-		# The same CPU-driven atlas shader as the Gunslinger (no TIME).
-		shader.code = GunArt.SHADER_CODE
+		shader.code = SHADER_CODE
 		_material = ShaderMaterial.new()
 		_material.shader = shader
 		_material.set_shader_parameter(&"atlas", atlas_texture())

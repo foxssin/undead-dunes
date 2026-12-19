@@ -96,7 +96,7 @@ filter_clip = true
 [sub_resource type="AtlasTexture" id="TRACER_0_0"]
 resource_name = "TRACER_0_0"
 atlas = ExtResource("2_tex")
-region = Rect2(154, 47, 4, 3)
+region = Rect2(176, 9, 72, 11)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="DRAGON_FLASH_0_0"]
@@ -144,7 +144,7 @@ filter_clip = true
 [sub_resource type="AtlasTexture" id="TRACER_0_1"]
 resource_name = "TRACER_0_1"
 atlas = ExtResource("2_tex")
-region = Rect2(12, 94, 4, 3)
+region = Rect2(176, 21, 72, 11)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="DRAGON_FLASH_0_1"]
@@ -192,7 +192,7 @@ filter_clip = true
 [sub_resource type="AtlasTexture" id="TRACER_0_2"]
 resource_name = "TRACER_0_2"
 atlas = ExtResource("2_tex")
-region = Rect2(118, 94, 4, 3)
+region = Rect2(176, 33, 72, 11)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="DRAGON_FLASH_0_2"]
@@ -766,7 +766,7 @@ pivots = Dictionary[int, Vector2]({
 128: Vector2(2.5, 6.5),
 192: Vector2(5.5, 5.5),
 200: Vector2(5.5, 5.5),
-512: Vector2(2.0, 1.5),
+512: Vector2(36.0, 5.5),
 576: Vector2(2.5, 11.5),
 704: Vector2(6.0, 10.0),
 1024: Vector2(5.5, 3.0),
@@ -774,7 +774,7 @@ pivots = Dictionary[int, Vector2]({
 129: Vector2(2.5, 6.5),
 193: Vector2(5.5, 5.5),
 201: Vector2(5.5, 5.5),
-513: Vector2(2.0, 1.5),
+513: Vector2(36.0, 5.5),
 577: Vector2(2.5, 11.5),
 705: Vector2(6.0, 10.0),
 1025: Vector2(5.5, 3.0),
@@ -782,7 +782,7 @@ pivots = Dictionary[int, Vector2]({
 130: Vector2(2.5, 6.5),
 194: Vector2(5.5, 5.5),
 202: Vector2(5.5, 5.5),
-514: Vector2(2.0, 1.5),
+514: Vector2(36.0, 5.5),
 578: Vector2(2.5, 11.5),
 706: Vector2(6.0, 10.0),
 1026: Vector2(5.5, 3.0),
