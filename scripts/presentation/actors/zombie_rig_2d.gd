@@ -31,7 +31,11 @@ const Parts := preload("res://scripts/presentation/actors/zombie_parts.gd")
 @export var walker_parts: Parts = preload("res://assets/sprites/zombies/walker.tres")
 @export var runner_parts: Parts = preload("res://assets/sprites/zombies/runner.tres")
 @export var cutout: ShaderMaterial = preload("res://assets/sprites/zombies/cutout.tres")
-## Offline authoring angles. Left-facing poses share the mirrored export.
+## Reflect the limb pose before export. The head has eight independent views.
+@export var western_pose := false:
+	set(value):
+		western_pose = value
+		_mark_dirty()
 @export_enum("South", "South East", "East", "North East", "North") var direction := 2:
 	set(value):
 		direction = clampi(value, 0, 4)
@@ -283,7 +287,7 @@ func _apply(k: Dictionary) -> void:
 		fit = minf(fit, ART_LIMITS.end.x / art.end.x)
 	if art.position.x < ART_LIMITS.position.x:
 		fit = minf(fit, ART_LIMITS.position.x / art.position.x)
-	_skeleton.scale = Vector2(fit, fit)
+	_skeleton.scale = Vector2(-fit if western_pose else fit, fit)
 
 
 func _art_rect(list: Array[Sprite2D]) -> Rect2:
@@ -323,7 +327,7 @@ func _build() -> void:
 	var front := direction == 0 or direction == 4
 	var rear := direction > 2
 	var head_row := variant ^ int(alternate_head)
-	var head_column: int = [0, 4, 5, 6, 1][direction]
+	var head_column: int = [0, 9, 8, 7, 1][direction] if western_pose else [0, 4, 5, 6, 1][direction]
 	parts[HEAD] = {"rect": Rect2(4 + 64 * head_column, 4 + 64 * head_row, 46, 50),
 		"top_x": 23.0, "bot_x": 23.0}
 	if direction != 2:
@@ -344,7 +348,8 @@ func _build() -> void:
 	_part(_torso, tex if direction == 2 else angle_art, parts[TORSO], TORSO, Vector2(0.0, BELT_DROP), 6, false)
 	_head = _bone(_torso, "Head", Vector2(neck_x, -COLLAR_Y), -PI / 2.0,
 			float(LAYOUT[HEAD][0]) - NECK_TUCK)
-	_part(_head, angle_art, parts[HEAD], HEAD, Vector2(0.0, NECK_TUCK), 7, false)
+	var face := _part(_head, angle_art, parts[HEAD], HEAD, Vector2(0.0, NECK_TUCK), 7, false)
+	face.flip_h = western_pose
 	for i in 2:
 		var far := i == 1
 		var tag := "Far" if far else "Near"

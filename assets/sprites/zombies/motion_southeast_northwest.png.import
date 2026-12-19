@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dfuf0olw7pjgk"
-path="res://.godot/imported/motion_1.png-b7cce6cda20b02784f44e12c30ae648e.ctex"
+uid="uid://c47oxcxs3qy6j"
+path="res://.godot/imported/motion_southeast_northwest.png-90c6091ccf4a8536d52a830088330be0.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/zombies/motion_1.png"
-dest_files=["res://.godot/imported/motion_1.png-b7cce6cda20b02784f44e12c30ae648e.ctex"]
+source_file="res://assets/sprites/zombies/motion_southeast_northwest.png"
+dest_files=["res://.godot/imported/motion_southeast_northwest.png-90c6091ccf4a8536d52a830088330be0.ctex"]
 
 [params]
 

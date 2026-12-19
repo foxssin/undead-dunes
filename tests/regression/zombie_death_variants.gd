@@ -353,12 +353,13 @@ func _test_setup() -> void:
 			var heading := Vector3(sin(direction * PI / 4.0), 0, cos(direction * PI / 4.0))
 			playback.set_combat_motion(heading, false, Vector3.ZERO)
 			var body := playback.get_node("Body") as Sprite3D
-			var key := "%s/%s" % [body.texture.resource_path, body.flip_h]
+			var key := "%s/%s" % [body.texture.resource_path, body.frame_coords.y]
 			seen[key] = true
+			check(not body.flip_h, "asymmetric features use their own view")
 			playback.set_combat_motion(-heading, true, heading)
-			check(playback.facing == direction and playback.state == 3 and body.texture.get_size() == Vector2(2688,1408)
-				and key == "%s/%s" % [body.texture.resource_path, body.flip_h], "attack facing wins over retreat")
-		check(seen.size() == 8, "eight distinguishable headings with reflected western poses")
+			check(playback.facing == direction and playback.state == 3 and body.texture.get_size() == Vector2(2688,2816)
+				and key == "%s/%s" % [body.texture.resource_path, body.frame_coords.y], "attack facing wins over retreat")
+		check(seen.size() == 8, "eight independent headings")
 		check(kill(live, Profiles.SCYTHE), "normal variant accepts a lethal scythe hit")
 	boot.free()
 	live_fx.free()

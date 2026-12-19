@@ -15,7 +15,7 @@ extends "res://scripts/presentation/actors/actor_visual.gd"
 @export var move_frames := PackedInt32Array([4, 5, 6, 7, 8, 9, 10, 11])
 @export var attack_frames := PackedInt32Array([12, 13, 14, 15, 16, 17, 18, 19])
 @export var moving_attack_frames := PackedInt32Array([20, 21, 22, 23, 24, 25, 26, 27])
-## S, SE, E, NE, N. Optional NW, W, SW sheets override the reflected views.
+## S/N, SE/NW, E/W, NE/SW. Opposite headings occupy the lower half.
 @export var direction_sheets: Array[Texture2D]
 var facing := -1
 var _base_sheet: Texture2D
@@ -31,8 +31,8 @@ func configure_variant(index: int) -> void:
 	body.texture = _base_sheet
 	body.flip_h = false
 	facing = -1
-	row = clampi(index, 0, body.vframes - 1)
-	body.pixel_size = runner_pixel_size if row >= body.vframes / 2 else walker_pixel_size
+	row = clampi(index, 0, body.vframes / 2 - 1)
+	body.pixel_size = runner_pixel_size if row >= body.vframes / 4 else walker_pixel_size
 	state = 0
 	time = float(row % 4) * 0.14
 	_process(0.0)
@@ -49,18 +49,20 @@ func set_combat_motion(motion: Vector3, attacking: bool, aim: Vector3) -> void:
 		var sector := posmod(roundi(atan2(look.x, look.z) / (PI * 0.25)), 8)
 		if facing != sector:
 			facing = sector
-			var sheet: Texture2D = direction_sheets[sector] if sector < direction_sheets.size() else null
-			var mirror := sheet == null and sector >= 5
-			if mirror and 8 - sector < direction_sheets.size():
-				sheet = direction_sheets[8 - sector]
+			var pair := sector % 4
+			var sheet: Texture2D = direction_sheets[pair] if pair < direction_sheets.size() else null
 			body.texture = sheet if sheet != null else _base_sheet
-			body.flip_h = mirror
+			body.frame_coords = Vector2i(body.frame_coords.x, _pose_row())
 	var next := (3 if moving else 2) if attacking else (1 if moving else 0)
 	if next != state:
 		# Entering or leaving a lunge does not restart the upper-body strike.
 		if next < 2 or state < 2:
 			time = 0.0
 		state = next
+
+func _pose_row() -> int:
+	return row + (body.vframes / 2 if facing >= 4 else 0)
+
 
 func _process(delta: float) -> void:
 	if body == null:
@@ -70,8 +72,8 @@ func _process(delta: float) -> void:
 		sequence = moving_attack_frames
 	if sequence.is_empty():
 		return
-	var speed := idle_fps if state == 0 else (attack_fps if state >= 2 else (run_fps if row >= body.vframes / 2 else walk_fps))
+	var speed := idle_fps if state == 0 else (attack_fps if state >= 2 else (run_fps if row >= body.vframes / 4 else walk_fps))
 	time = fmod(time + delta * speed, float(sequence.size()))
-	var target := Vector2i(clampi(sequence[int(time)], 0, body.hframes - 1), row)
+	var target := Vector2i(clampi(sequence[int(time)], 0, body.hframes - 1), _pose_row())
 	if body.frame_coords != target:
 		body.frame_coords = target
