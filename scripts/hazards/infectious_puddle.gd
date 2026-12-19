@@ -117,6 +117,7 @@ var phase: Phase = Phase.WARNING
 var phase_time: float = 0.0
 var age: float = 0.0
 var evicted := false
+var _warning_burst: Sprite3D
 # Creation order inside the field (smaller = older), used for eviction.
 var spawn_order: int = 0
 var _fade_seconds: float = 0.6
@@ -182,6 +183,14 @@ func _ready() -> void:
 		configure(null, 0)
 	add_to_group(&"hazards")
 	_build_visual()
+	if definition.warning_burst != null and phase == Phase.WARNING:
+		var burst := definition.warning_burst.instantiate()
+		if burst is Sprite3D:
+			_warning_burst = burst
+			add_child(burst)
+		else:
+			burst.free()
+			push_warning("Expected a Sprite3D warning burst.")
 	_update_visual()
 
 
@@ -643,6 +652,15 @@ func _set_spikes(value: bool, rise: float) -> void:
 
 
 func _update_visual() -> void:
+	# Owned by the field so a burst outlives the body, but never the warning.
+	if _warning_burst != null:
+		if phase != Phase.WARNING:
+			_warning_burst.hide()
+			_warning_burst.queue_free()
+			_warning_burst = null
+		else:
+			var frames := _warning_burst.hframes * _warning_burst.vframes
+			_warning_burst.frame = mini(int(phase_time * frames / maxf(definition.warning_seconds, 0.001)), frames - 1)
 	# Derived from phase and phase_time only, so it freezes with the run.
 	if _pixel_view != null:
 		_pixel_view.apply(int(phase), phase_time, age, definition.warning_seconds, _fade_seconds, evicted)

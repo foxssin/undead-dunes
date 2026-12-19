@@ -64,6 +64,9 @@ extends Resource
 # while the player is reading it.
 @export_range(0, 9) var cap_priority: int = 0
 
+## Optional Sprite3D flipbook played once over the harmless warning.
+@export var warning_burst: PackedScene
+
 @export_group("Player hit")
 # See PLAYER HIT PROFILE. attack_key empty = the hazard id.
 @export_range(0.0, 100.0) var hp_damage: float = 0.0
@@ -94,6 +97,7 @@ func sanitized() -> HazardDefinition:
 	copy.active_seconds = _finite_clamp(active_seconds, 0.5, HARD_MAX_ACTIVE_SECONDS, 6.0)
 	copy.fade_seconds = _finite_clamp(fade_seconds, 0.05, 3.0, 0.6)
 	copy.max_concurrent = clampi(max_concurrent, 1, 12)
+	copy.warning_burst = warning_burst
 	copy.color = color
 	copy.cap_priority = clampi(cap_priority, 0, 9)
 	copy.activation_sound = activation_sound

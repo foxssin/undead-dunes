@@ -7,8 +7,11 @@
 [ext_resource type="Script" path="res://scripts/definitions/spit_attack.gd" id="4_spit"]
 [ext_resource type="Script" path="res://scripts/definitions/range_band.gd" id="5_band"]
 
+[ext_resource type="PackedScene" path="res://scenes/effects/bloated_burst.tscn" id="6_burst"]
+
 [sub_resource type="Resource" id="Hazard_puddle"]
 script = ExtResource("2_hazard")
+warning_burst = ExtResource("6_burst")
 radius = 2.2
 hp_damage = 15.0
 infects = true
