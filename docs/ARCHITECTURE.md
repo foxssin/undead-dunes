@@ -1070,7 +1070,7 @@ Prefer shared PNG atlases with named AtlasTexture regions and padding for parts 
 
 ### Shared grid and grip
 
-Use 40 texels per metre in the image plane. The reference orthographic camera spans 18 metres at 720p. This is an authoring target. Camera tilt, continuous rotation and fractional window scales can still change screen sampling. Author hard alpha edges and palette clusters on the native grid. Keep joint coverage on both sides of each pivot. The 88 x 108 rig viewport maps the three-unit authoring grid to one texel. Each Overlap sprite uses a named region in the costume atlas, behind the limb. Edit the shoulder, grip spacing, elbow lengths, recoil, stride and carry resources in the Inspector.
+Use 40 texels per metre in the image plane. The reference orthographic camera spans 18 metres at 720p. This is an authoring target. Camera tilt, continuous rotation and fractional window scales can still change screen sampling. Author hard alpha edges and palette clusters on the native grid. Keep joint coverage on both sides of each pivot. The 88 x 108 Reaper and 128 x 108 firearm rig viewports map the three-unit authoring grid to one texel. Each Overlap sprite uses a named region in the costume atlas, behind the limb. Edit the shoulder, grip spacing, elbow lengths, recoil, stride and carry resources in the Inspector.
 
 ActorVisualBinding selects the state and owns the attack clock. The arms solve for the projected direction. The rigged hand drives the visual swing. The blade alternates leading edges across a chain. A rest or Whirlwind resets it. Angular contact and reach stay with the resolved arena sector.
 
@@ -1080,7 +1080,23 @@ The player uses one WORLD-only BarrelClearance shape for a held gun. Near a wall
 
 Normal startup registers [the Walker and Runner profiles](../scenes/actors/visuals/zombie_roster.tscn) before the title screen. The two exported appearance profiles supply all references once. Eight combinations per class share four 2688 by 2816 atlases. Each contains two opposite headings with independent head art. Rows 0–7 are Walkers and 8–15 Runners. The second direction repeats that order from row 16. Within each set of eight, the first four use their original heads and the next four exchange heads within pairs. Attack facing takes precedence over movement. Columns 0 to 3 show idle poses, 4 to 11 movement, 12 to 19 stationary attacks and 20 to 27 moving attacks. The separate 20 by 16 [death sheet](../assets/sprites/zombies/death.png) uses the corresponding row and the named body and fragment regions. Variants consume no game RNG. Elite, carrier, boss and custom bodies keep their own presentation. A single Sprite3D plays the exported frames instead of a viewport per enemy.
 
-The editor showcase contains the source rigs. Edit parts, bones and pivots there. Re-export matching motion and death sheets together. SpawnDirector creates and frees enemies per spawn.
+Open [the showcase](../scenes/actors/visuals/zombie_rig_showcase.tscn) for the source rigs. Edit parts, bones and pivots there. To export motion with Godot 4.8, run the following from the project directory with a graphics device and choose a staging folder outside the game.
+
+```powershell
+godot --path . --rendering-method gl_compatibility --script res://tests/tools/export_zombie_atlases.gd -- --out=D:/art-review/zombies
+```
+
+Compare all four files with the existing motion sheets. Review the matching death row separately in the hand-finished death sheet before replacing art. The exporter checks 3,584 animation frames. It leaves the 320 death cells untouched. SpawnDirector creates and frees enemies per spawn.
+
+The two firearm rigs use independent head views ordered S, SE, E, NE, N, NW, W, SW. Keep the Scattergunner strap above his ears. The cheek seam is visible on the front, west and southwest views, under the right lens as seen from the front. The Reaper uses symmetric side poses and the original lower face. Grip positions for projected barrels are in the weapon look resources. Keep muzzle and grip coordinates local to the individual angle region. The twelve pickup regions share one padded atlas. Their material UVs are bound once in PickupAtlas.
+
+### Shop and collection
+
+Edit [the cosmetic catalog](../data/progression/cosmetics.tres) in the Inspector. Each ID uses a matching `shop.<id>` translation in all three catalogs. An empty selection restores the base slot. Weapon colors tint the held weapon and the personal ultimate accent. Outfit colors affect cloth and equipment while preserving facial details. Replacement art remains a separate production step. Keep placeholder enabled on all preview entries. Only a leased memory profile can purchase placeholder offers.
+
+The existing profile codec stores three bounded sets, `cosmetic_purchases_v1`, `cosmetic_loadout_v1` and `cosmetic_victories_15_v1`. Missing sets are empty. Ownership of achievement rewards and five-minute rewards follows the existing records. Fifteen-minute entries use verified character and starting-map pairs. Historical totals cannot reconstruct a pair. Never infer both maps from the total. Costs and equipment are committed through GameProgress after the profile copy saves successfully.
+
+Run `tests/regression/cosmetics.gd` headlessly and `tests/visual/shop_visual.gd` and `tests/visual/survivor_directions.gd` with a renderer. The visual tests accept an optional `-- --out=<absolute folder>` for review images.
 
 ### Encounter tuning
 
