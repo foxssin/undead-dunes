@@ -15,17 +15,18 @@ extends Node3D
 # while the shared pool is empty every shield is visibly DIMMED (grey, half
 # transparent) and blocks nothing. No permanent invisible circle exists:
 # only drawn shields block.
-# Textures are tiny images generated here (no external asset). The node is
+# The body uses an imported sprite shared by all instances. The node is
 # owned by the run's PassiveController and freed with the scene; clear()
 # hides everything (travel, result).
 # ---------------------------------------------------------------------------
 
 # SHARED GEOMETRY (ProjectileKernel.physical_pixel_size): the shield sprite's
-# larger texture dimension (14 px incl. its dark contour; no padding beyond
+# larger texture dimension (26 px incl. its dark contour; no padding beyond
 # it) spans exactly 2 x Rules.SHIELD_RADIUS, the radius the effect sweeps, so
 # a radius edit resizes the drawn plate with the hit sphere. The block sparks
 # are decorative and use the same pixel size.
 
+const ART: Texture2D = preload("res://assets/sprites/passives/shield.tres")
 const Rules := preload("res://scripts/passives/scrap_guardians_rules.gd")
 const Kernel := preload("res://scripts/combat/projectile_kernel.gd")
 const MAX_SHIELDS := 3
@@ -54,8 +55,7 @@ var pixel: float = 0.0
 
 static func shield_pixel_size(radius: float = Rules.SHIELD_RADIUS) -> float:
 	# The shield texture's larger dimension maps to the physical diameter.
-	var image := shield_image()
-	return Kernel.physical_pixel_size(Vector2(image.get_width(), image.get_height()), radius)
+	return Kernel.physical_pixel_size(ART.get_size(), radius)
 
 
 func shield_extent() -> float:
@@ -69,9 +69,8 @@ func shield_extent() -> float:
 func _ready() -> void:
 	name = "ScrapGuardiansView"
 	top_level = true
-	var image := shield_image()
-	var plate := ImageTexture.create_from_image(image)
-	pixel = Kernel.physical_pixel_size(Vector2(image.get_width(), image.get_height()), Rules.SHIELD_RADIUS)
+	var plate := ART
+	pixel = shield_pixel_size()
 	for index in range(MAX_SHIELDS):
 		var sprite := _billboard(plate)
 		sprite.name = "Shield%d" % index
@@ -180,26 +179,7 @@ func _billboard(texture: Texture2D) -> Sprite3D:
 
 
 static func shield_image() -> Image:
-	# 12 x 14: a dented heater shield of scrap: silver plate with pale glints,
-	# a bronze rim and riveted bronze patch, dark rivets; dark contour in the
-	# transparent padding around it.
-	var rows: Array[String] = [
-		"............",
-		"..BBBBBBBB..",
-		".BSSSPSSSSB.",
-		".BSPSSSDSSB.",
-		".BSSSSSSSSB.",
-		".BSDSSSSPSB.",
-		".BBBDBBDBBB.",
-		".BSSSSDSSSB.",
-		"..BSSSSSSB..",
-		"..BSPSSSSB..",
-		"...BSSSSB...",
-		"....BSSB....",
-		".....BB.....",
-		"............",
-	]
-	return _from_rows(rows)
+	return ART.get_image()
 
 
 static func spark_image() -> Image:

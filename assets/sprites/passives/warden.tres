@@ -1,0 +1,8 @@
+[gd_resource type="AtlasTexture" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/sprites/passives/formation.png" id="1_sheet"]
+
+[resource]
+atlas = ExtResource("1_sheet")
+filter_clip = true
+region = Rect2(1, 1, 48, 16)

@@ -531,16 +531,16 @@ func _test_pools() -> void:
 		"the flat tracer's +X points along the flight yaw")
 	var gun: Image = SentinelView.revolver_image()
 	var tracer: Image = SentinelView.projectile_image()
-	# CHANGED CONTRACT (passive formation): a compact 13 x 7 revolver at the
+	# CHANGED CONTRACT (passive formation): a compact 19 x 15 revolver at the
 	# hero's pixel size whose barrel is centred on the middle row and ends
 	# exactly BARREL_PIXELS right of the centre.
-	check(gun.get_width() == 13 and gun.get_height() == 7 and tracer.get_width() == 10 and tracer.get_height() == 5,
-		"revolver 13 x 7, tracer 10 x 5 pixel art")
+	check(gun.get_width() == 19 and gun.get_height() == 15 and tracer.get_width() == 10 and tracer.get_height() == 5,
+		"revolver 19 x 15, tracer 10 x 5 pixel art")
 	var muzzle_column := int(float(gun.get_width()) * 0.5 + Rules.BARREL_PIXELS) - 1
 	# The image is RGBA8, so palette colours are compared after the same 8-bit
 	# quantization tolerance _count_colour uses; the symmetry pair is exact.
-	check(_same_colour(gun.get_pixel(muzzle_column, 3), SentinelView.AZURE) and _same_colour(gun.get_pixel(muzzle_column + 1, 3), SentinelView.CONTOUR)
-		and gun.get_pixel(muzzle_column, 2).to_rgba32() == gun.get_pixel(muzzle_column, 4).to_rgba32() and is_equal_approx(view.revolvers[0].pixel_size, Rules.PIXEL),
+	check(_same_colour(gun.get_pixel(muzzle_column, 7), SentinelView.AZURE) and _same_colour(gun.get_pixel(muzzle_column + 1, 7), SentinelView.CONTOUR)
+		and gun.get_pixel(muzzle_column, 6).to_rgba32() == gun.get_pixel(muzzle_column, 8).to_rgba32() and is_equal_approx(view.revolvers[0].pixel_size, Rules.PIXEL),
 		"the azure muzzle column ends at the barrel tip on the centre row, symmetric above / below; hero pixel size")
 	check(_count_colour(gun, SentinelView.CONTOUR) >= 12 and _count_colour(gun, SentinelView.BRASS) >= 10
 		and _count_colour(gun, SentinelView.AZURE) >= 2, "the revolver: dark contour, brass body, azure muzzle")

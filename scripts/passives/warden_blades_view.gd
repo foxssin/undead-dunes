@@ -17,27 +17,22 @@ extends Node3D
 #   MAX_FLASHES (6)   short cut sparks, round-robin
 #   1 pulse ring      the rank III warding pulse (radius = the true pulse
 #                     radius), fades in PULSE_SECONDS
-# Textures are tiny images generated here (no external asset). The node is
+# The body uses an imported sprite shared by all instances. The node is
 # owned by the run's PassiveController and freed with the scene; clear()
 # hides everything (travel, result).
 # ---------------------------------------------------------------------------
 
+const ART: Texture2D = preload("res://assets/sprites/passives/warden.tres")
 const MAX_BLADES := 3
 const MAX_FLASHES := 6
 const FLASH_SECONDS := 0.16
 const PULSE_SECONDS := 0.4
 const PIXEL := 0.05
-# Texels of trail baked in front of (behind, in motion terms) the 16 x 8 blade.
-const TRAIL_PIXELS := 8
-const TRAIL_NEAR_ALPHA := 0.5
-const TRAIL_FAR_ALPHA := 0.26
+# Texels of trail baked in front of (behind, in motion terms) the 32 x 16 blade.
+const TRAIL_PIXELS := 16
 const RING_TEXTURE_RADIUS := 30.5
 const TEAL := Color(0.38, 0.96, 0.86)
 const PALE := Color(0.86, 1.0, 0.96)
-const DEEP := Color(0.12, 0.5, 0.48)
-# Thin dark pixel contour around the blade silhouette so the pale blade reads
-# against the bright desert (inside the same 16 x 8 image: same footprint).
-const CONTOUR := Color(0.03, 0.08, 0.09, 1.0)
 
 var blades: Array[Sprite3D] = []
 var flashes: Array[Sprite3D] = []
@@ -55,9 +50,10 @@ var pulses_shown: int = 0
 func _ready() -> void:
 	name = "WardenBladesView"
 	top_level = true
-	var blade_texture: Texture2D = _blade_texture()
+	var blade_texture: Texture2D = ART
 	for index in range(MAX_BLADES):
 		var sprite := _flat_sprite(blade_texture)
+		sprite.pixel_size = 0.025
 		# The texture is trail + blade: shift it so the BLADE's centre is the
 		# sprite origin (= the position the hit sweep uses).
 		sprite.offset = Vector2(-float(TRAIL_PIXELS) * 0.5, 0.0)
@@ -184,78 +180,12 @@ func _flat_sprite(texture: Texture2D) -> Sprite3D:
 	return sprite
 
 
-static func _blade_texture() -> ImageTexture:
-	return ImageTexture.create_from_image(trailed_blade_image())
-
-
 static func trailed_blade_image() -> Image:
-	# (TRAIL_PIXELS + 16) x 8: the unchanged blade art on the right, and on
-	# the left (behind the blade, which moves toward +X) a short stepped
-	# trail: a near dash (3 texels, TRAIL_NEAR_ALPHA) and a far dash (2
-	# texels, TRAIL_FAR_ALPHA) on the blade's two core rows, one texel apart.
-	var blade := blade_image()
-	var image := Image.create(TRAIL_PIXELS + blade.get_width(), blade.get_height(), false, Image.FORMAT_RGBA8)
-	image.fill(Color(0, 0, 0, 0))
-	image.blit_rect(blade, Rect2i(Vector2i.ZERO, blade.get_size()), Vector2i(TRAIL_PIXELS, 0))
-	for y: int in [3, 4]:
-		for x in range(4, 7):
-			image.set_pixel(x, y, Color(TEAL.r, TEAL.g, TEAL.b, TRAIL_NEAR_ALPHA))
-		for x in range(1, 3):
-			image.set_pixel(x, y, Color(TEAL.r, TEAL.g, TEAL.b, TRAIL_FAR_ALPHA))
-	return image
+	return ART.get_image()
 
 
 static func blade_image() -> Image:
-	# 16 x 8: a curved spectral blade pointing right (+X), teal rim, pale core,
-	# a one-pixel dark contour in the transparent padding around it.
-	var image := Image.create(16, 8, false, Image.FORMAT_RGBA8)
-	image.fill(Color(0, 0, 0, 0))
-	var rows := [
-		"................",
-		"......TTTT......",
-		"...TTTPPPPTTT...",
-		".DTPPPPPPPPPPTT.",
-		".DTPPPPPPPPPPPTT",
-		"...DDTTTTTTTT...",
-		"......DDDD......",
-		"................",
-	]
-	for y in range(rows.size()):
-		var row := String(rows[y])
-		for x in range(row.length()):
-			match row[x]:
-				"T":
-					image.set_pixel(x, y, TEAL)
-				"P":
-					image.set_pixel(x, y, PALE)
-				"D":
-					image.set_pixel(x, y, DEEP)
-	_add_contour(image)
-	return image
-
-
-static func _add_contour(image: Image) -> void:
-	# Every transparent pixel touching (8-neighbourhood) the silhouette becomes
-	# the dark contour; the silhouette itself is unchanged.
-	var width := image.get_width()
-	var height := image.get_height()
-	var edge: Array[Vector2i] = []
-	for y in range(height):
-		for x in range(width):
-			if image.get_pixel(x, y).a > 0.0:
-				continue
-			var touches := false
-			for dy in range(-1, 2):
-				for dx in range(-1, 2):
-					var nx := x + dx
-					var ny := y + dy
-					if (dx != 0 or dy != 0) and nx >= 0 and ny >= 0 and nx < width and ny < height \
-							and image.get_pixel(nx, ny).a > 0.0:
-						touches = true
-			if touches:
-				edge.append(Vector2i(x, y))
-	for point in edge:
-		image.set_pixelv(point, CONTOUR)
+	return ART.get_image().get_region(Rect2i(TRAIL_PIXELS, 0, 32, 16))
 
 
 static func _spark_texture() -> ImageTexture:

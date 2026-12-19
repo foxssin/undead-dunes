@@ -24,7 +24,7 @@ extends SceneTree
 #   attribution   DamageSource.PASSIVE is player damage, secondary, proc-free,
 #                 quiet; never a direct weapon hit, never an Ultimate kind
 #   pools         the view owns 3 blades, 6 sparks, 1 ring (never grows); the
-#                 blade art keeps its 16 x 8 footprint with a dark contour and
+#                 blade art keeps its 32 x 16 footprint with a dark contour and
 #                 the sprite adds a faint stepped trail behind it (offset keeps
 #                 the blade centred);
 #                 the controller composes ONE effect, a second setup is refused
@@ -419,7 +419,7 @@ func _test_pools() -> void:
 	view.call("show_blades", pair, PackedFloat32Array([0.0, PI]))
 	check(int(view.shown_blades) == 2 and (view.call("visible_nodes") as Array).size() == 2
 		and view.get_child_count() == children, "two blades reuse the pool; the third stays hidden")
-	# The blade art: same 16 x 8 footprint, a dark contour, the teal / pale core kept.
+	# The blade art: same 32 x 16 footprint, a dark contour, the teal / pale core kept.
 	var art: Image = WardenView.blade_image()
 	var contour := 0
 	var core := 0
@@ -431,26 +431,26 @@ func _test_pools() -> void:
 			elif pixel.a > 0.0 and absf(pixel.r - WardenView.PALE.r) < 0.01 and absf(pixel.g - WardenView.PALE.g) < 0.01 \
 					and absf(pixel.b - WardenView.PALE.b) < 0.01:
 				core += 1
-	check(art.get_width() == 16 and art.get_height() == 8 and contour >= 12 and core >= 20,
-		"the blade keeps its 16 x 8 footprint with a dark contour (%d px) and its pale core (%d px)" % [contour, core])
+	check(art.get_width() == 32 and art.get_height() == 16 and contour >= 12 and core >= 20,
+		"the blade keeps its 32 x 16 footprint with a dark contour (%d px) and its pale core (%d px)" % [contour, core])
 	# The drawn sprite adds a short stepped trail BEHIND the unchanged blade;
 	# the sprite offset keeps the blade itself centred on the hit position.
 	var trailed: Image = WardenView.trailed_blade_image()
-	var same_blade := trailed.get_width() == 16 + WardenView.TRAIL_PIXELS and trailed.get_height() == 8
+	var same_blade := trailed.get_width() == 32 + WardenView.TRAIL_PIXELS and trailed.get_height() == 16
 	for y in range(art.get_height()):
 		for x in range(art.get_width()):
 			same_blade = same_blade and trailed.get_pixel(x + WardenView.TRAIL_PIXELS, y).is_equal_approx(art.get_pixel(x, y))
 	var trail_alphas: Array[float] = []
 	for x in range(WardenView.TRAIL_PIXELS):
-		trail_alphas.append(trailed.get_pixel(x, 3).a)
-	check(same_blade and trail_alphas[0] == 0.0 and trail_alphas[3] == 0.0 and trail_alphas[7] == 0.0
-		and trail_alphas[1] > 0.0 and trail_alphas[5] > trail_alphas[1] and trail_alphas[5] < 0.6,
+		trail_alphas.append(trailed.get_pixel(x, 7).a)
+	check(same_blade and trail_alphas[0] == 0.0 and trail_alphas[6] == 0.0 and trail_alphas[15] == 0.0
+		and trail_alphas[3] > 0.0 and trail_alphas[10] > trail_alphas[3] and trail_alphas[10] < 0.6,
 		"a faint two-step trail (gaps between the steps, brighter near the blade) behind the unchanged blade art")
 	var blade_view: Node3D = WardenView.new()
 	root.add_child(blade_view)
 	await process_frame
 	check(is_equal_approx((blade_view.blades[0] as Sprite3D).offset.x, -float(WardenView.TRAIL_PIXELS) * 0.5)
-		and (blade_view.blades[0] as Sprite3D).texture.get_width() == 16 + WardenView.TRAIL_PIXELS,
+		and (blade_view.blades[0] as Sprite3D).texture.get_width() == 32 + WardenView.TRAIL_PIXELS,
 		"the blade sprite's offset centres the blade (not the trail) on its position")
 	blade_view.queue_free()
 	view.queue_free()

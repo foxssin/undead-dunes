@@ -23,11 +23,12 @@ extends Node3D
 #   MAX_IMPACTS (6)       short impact sparks, round-robin
 # Player colour: brass + azure (Warden Blades are teal, enemy threats are
 # green / red), readable on bright sand thanks to the dark contour.
-# Textures are tiny images generated here (no external asset). The node is
+# The body uses an imported sprite shared by all instances. The node is
 # owned by the run's PassiveController and freed with the scene; clear()
 # hides everything (travel, result).
 # ---------------------------------------------------------------------------
 
+const ART: Texture2D = preload("res://assets/sprites/passives/sentinel.tres")
 const Rules := preload("res://scripts/passives/sentinel_revolvers_rules.gd")
 const Formation := preload("res://scripts/passives/passive_formation.gd")
 const MAX_REVOLVERS := 2
@@ -63,7 +64,7 @@ var impacts_shown: int = 0
 func _ready() -> void:
 	name = "SentinelRevolversView"
 	top_level = true
-	var gun := ImageTexture.create_from_image(revolver_image())
+	var gun := ART
 	for index in range(MAX_REVOLVERS):
 		var sprite := _flat_sprite(gun)
 		sprite.pixel_size = Rules.PIXEL
@@ -260,21 +261,7 @@ func _billboard(texture: Texture2D) -> Sprite3D:
 
 
 static func revolver_image() -> Image:
-	# 13 x 7: a compact revolver pointing right (+X): a three-row brass barrel
-	# CENTRED on the middle row (row 3, the sprite's pivot line) with a pale
-	# bore and an azure spectral muzzle column whose outer edge lies
-	# Rules.BARREL_PIXELS (5.5) texels right of the centre, a cylinder bump,
-	# a dark grip below; one-pixel dark contour in the transparent padding.
-	var rows: Array[String] = [
-		".............",
-		"..GGG........",
-		".GGGGGGGGGGA.",
-		".GBBGPPPPPPA.",
-		".RRGGGGGGGGA.",
-		".RR.B........",
-		".............",
-	]
-	return _from_rows(rows)
+	return ART.get_image()
 
 
 static func projectile_image() -> Image:
