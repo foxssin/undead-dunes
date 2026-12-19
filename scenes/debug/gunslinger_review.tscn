@@ -1,0 +1,72 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/debug/gunslinger_review.gd" id="review"]
+[ext_resource type="PackedScene" path="res://scenes/actors/visuals/gunslinger_rig.tscn" id="rig"]
+[ext_resource type="PackedScene" path="res://scenes/environment/cactus.tscn" id="cactus"]
+[ext_resource type="Material" path="res://assets/tiles/desert_floor_03.tres" id="sand"]
+[ext_resource type="Texture2D" path="res://assets/sprites/gunslinger/turnaround.png" id="atlas"]
+
+[sub_resource type="PlaneMesh" id="ground"]
+material = ExtResource("sand")
+size = Vector2(45, 45)
+
+[sub_resource type="AtlasTexture" id="medium"]
+atlas = ExtResource("atlas")
+region = Rect2(0, 0, 160, 96)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="coarse"]
+atlas = ExtResource("atlas")
+region = Rect2(0, 96, 128, 80)
+filter_clip = true
+
+[node name="GunslingerReview" type="Node3D"]
+script = ExtResource("review")
+
+[node name="Camera" type="Camera3D" parent="."]
+position = Vector3(0, 8, 7)
+rotation = Vector3(-0.7853982, 0, 0)
+projection = 1
+size = 6.0
+current = true
+
+[node name="Light" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-1.35, 0, 0)
+light_energy = 0.94
+
+[node name="Floor" type="MeshInstance3D" parent="."]
+mesh = SubResource("ground")
+
+[node name="Reference" parent="." instance=ExtResource("rig")]
+position = Vector3(-3.45, 0, 0)
+
+[node name="Cactus" parent="." instance=ExtResource("cactus")]
+position = Vector3(3.2, 0, 0)
+
+[node name="Medium" type="Node3D" parent="."]
+position = Vector3(-1.25, 0, 0)
+
+[node name="Sprite" type="Sprite3D" parent="Medium"]
+billboard = 1
+alpha_cut = 1
+texture_filter = 0
+cast_shadow = 0
+pixel_size = 0.05
+offset = Vector2(0, 21)
+texture = SubResource("medium")
+hframes = 4
+vframes = 2
+
+[node name="Coarse" type="Node3D" parent="."]
+position = Vector3(0.85, 0, 0)
+
+[node name="Sprite" type="Sprite3D" parent="Coarse"]
+billboard = 1
+alpha_cut = 1
+texture_filter = 0
+cast_shadow = 0
+pixel_size = 0.07
+offset = Vector2(0, 15)
+texture = SubResource("coarse")
+hframes = 4
+vframes = 2
