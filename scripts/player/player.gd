@@ -1141,6 +1141,11 @@ func _physics_process(delta: float) -> void:
 	# Keep the torso and blade on the resolved arc while feet and live input
 	# remain independent. A new accepted strike can immediately take over.
 	_cut_left = maxf(0.0, _cut_left - delta)
+	# The arena camera moves with the player. Keep the same screen pixel
+	# under the sights after a dash, shove or collision response.
+	if _gun_motion != null and global_position != step_start and _gun_motion.cursor_target.is_finite():
+		direction = _get_aim_direction(get_viewport().get_mouse_position())
+		current_aim_direction = direction
 	var shown_aim := _cut_facing if _cut_left > 0.0 else direction
 	_update_sprite_animation(move_direction, shown_aim)
 	_update_custom_visual(delta, move_direction, shown_aim)
@@ -1193,6 +1198,8 @@ func _compute_aim_direction(delta: float) -> Vector3:
 	# See CONTROLLER AIM AND INPUT in the header.
 	if not GameInput.is_stick_aim():
 		return _get_aim_direction(get_viewport().get_mouse_position())
+	if _gun_motion != null:
+		_gun_motion.cursor_target = Vector3.INF
 	var stick: Vector2 = GameInput.get_aim_vector()
 	if stick.length_squared() > 0.0001:
 		var target := screen_to_world_direction(stick)
@@ -1223,7 +1230,12 @@ func screen_to_world_direction(screen: Vector2) -> Vector3:
 		if right.length_squared() < 0.0001 or up.length_squared() < 0.0001:
 			right = Vector3.RIGHT
 			up = Vector3.FORWARD
-	var world := right.normalized() * screen.x + up.normalized() * -screen.y
+	# Invert the orthographic projection. Normalizing the camera's flattened
+	# up axis alone would pull every diagonal towards the horizontal.
+	var vertical := up.normalized()
+	if camera != null:
+		vertical /= maxf(absf(camera.global_basis.y.dot(vertical)), 0.001)
+	var world := right.normalized() * screen.x + vertical * -screen.y
 	world.y = 0.0
 	return world.normalized() if world.length_squared() > 0.0001 else Vector3.ZERO
 
@@ -2645,6 +2657,8 @@ func _get_aim_direction(mouse_position: Vector2) -> Vector3:
 	# Project a camera ray onto the horizontal plane through capsule centers.
 	# This compensates for the tilted orthographic view while keeping every
 	# shot horizontal. The same direction drives the scythe's angular hit test.
+	if _gun_motion != null:
+		_gun_motion.cursor_target = Vector3.INF
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:
 		return Vector3.ZERO
@@ -2654,6 +2668,8 @@ func _get_aim_direction(mouse_position: Vector2) -> Vector3:
 	)
 	if target == null:
 		return Vector3.ZERO
+	if _gun_motion != null:
+		_gun_motion.cursor_target = target
 	var direction: Vector3 = target - origin
 	direction.y = 0.0
 	return direction.normalized() if direction.length_squared() >= 0.001 else Vector3.ZERO

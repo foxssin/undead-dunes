@@ -110,10 +110,43 @@ var grip_marker: Marker2D
 var projected_tip := Vector2.ZERO
 const Sidearms := preload("res://scripts/presentation/actors/sidearm_art.gd")
 const Shotguns := preload("res://scripts/presentation/actors/shotgun_art.gd")
+const FirearmMotion := preload("res://scripts/presentation/actors/gunslinger_motion.gd")
 var is_shotgun := false
 var sidearm_index := 0
 var allow_sidearm := true
 var sidearm_sprite: Sprite3D
+var barrel_axis := Vector3.ZERO
+var sight_target := Vector3.INF
+
+
+## One snapshot per volley. Fade the hand offset by actual travel to the
+## sight plane so the centre shot stays on the barrel line up to the cursor.
+## Without a forward target, retain the short join to the swept physics ray.
+class Launch:
+	var offset: Vector3
+	var origin: Vector3
+	var progress := Vector3.ZERO
+
+	func _init(start: Vector3, tip: Vector3, heading: Vector3, target: Vector3) -> void:
+		offset = tip - start
+		origin = start
+		if target.is_finite():
+			var distance := (target - start).dot(heading)
+			if distance > 0.001:
+				progress = heading / distance
+
+	func remaining(at: Vector3, age: float) -> float:
+		if progress == Vector3.ZERO:
+			return 1.0 - age / 0.065
+		return 1.0 - (at - origin).dot(progress)
+
+
+## The eight weapon FX cells are drawn in world-row order, while legacy
+## effects use screen octants starting at east. Rotate just the remainder.
+static func effect_axes(axes: Basis, direction: Vector3, cell: int, weapon_row: bool) -> Basis:
+	var draw := Vector2(direction.dot(axes.x), direction.dot(axes.y))
+	var reference := (cell - 2 if weapon_row else cell) * (PI / 4.0)
+	return axes.rotated(axes.z, draw.angle() - reference)
 
 
 func _bind_sidearm() -> void:
@@ -148,12 +181,37 @@ func _sync_sidearm(axes: Basis) -> void:
 	var grip := Shotguns.grip(facing, pose) if is_shotgun else Sidearms.grip(facing, pose)
 	var hand: Vector3 = model.call(&"cell_point", grip)
 	var depth := -0.035 if facing in [3, 4, 5] else 0.035
+	var breech: Vector2
 	if is_shotgun:
+		breech = Shotguns.SOCKETS.breech
 		sidearm_sprite.region_rect = Shotguns.cell(sidearm_index, facing, Shotguns.phase(pose))
 		projected_tip = Shotguns.tip(sidearm_index, facing, pose) * Shotguns.PIXEL_SIZE
 	else:
+		breech = Sidearms.SOCKETS.breech
 		sidearm_sprite.region_rect = Sidearms.cell(sidearm_index, facing, Sidearms.phase(pose))
 		projected_tip = Sidearms.tip(sidearm_index, facing, pose) * Sidearms.PIXEL_SIZE
+	barrel_axis = Vector3.ZERO
+	sight_target = Vector3.INF
+	var motion := model as FirearmMotion
+	if motion != null and pose >= 17 and pose <= 21:
+		# The painted barrel has perspective and recoil. Rotate around the
+		# trigger hand using the bore, never the diagonal from grip to tip.
+		var bore := projected_tip - breech * sidearm_sprite.pixel_size
+		var aim := motion.barrel_aim
+		var draw := Vector2(aim.dot(axes.x), -aim.dot(axes.y))
+		var turn := bore.angle_to(draw)
+		if motion.cursor_target.is_finite():
+			# Solve for the rotated bore line passing through the cursor.
+			# Close targets inside the barrel retain the shot heading.
+			var delta := motion.cursor_target - hand
+			var target := Vector2(delta.dot(axes.x), -delta.dot(axes.y))
+			if target.length_squared() > projected_tip.length_squared() and target.dot(draw) > 0.0:
+				sight_target = motion.cursor_target
+				var lateral := bore.normalized().cross(projected_tip)
+				turn = bore.angle_to(target) - asin(clampf(lateral / target.length(), -1.0, 1.0))
+		axes = axes.rotated(axes.z, -turn)
+		projected_tip = projected_tip.rotated(turn)
+		barrel_axis = (axes.x * bore.x - axes.y * bore.y).normalized()
 	sidearm_sprite.global_transform = Transform3D(axes, hand + axes.z * depth)
 
 

@@ -3,6 +3,8 @@ extends Resource
 ## Body cells are 64 x 56. Each grip row follows draw, aim, recoil and lower
 ## (columns 16 through 22). Muzzle rows hold eight offsets from each grip,
 ## starting at south and turning toward east. All values are in source pixels.
+## A second point on the bore, relative to the grip. The grip itself is below it.
+@export var breech := Vector2(0, -3)
 @export_group("Hand positions")
 @export var grip_s: PackedVector2Array
 @export var grip_se: PackedVector2Array

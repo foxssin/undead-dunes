@@ -75,7 +75,6 @@ extends Node3D
 
 const Shotguns := preload("res://scripts/presentation/actors/shotgun_art.gd")
 const LookView := preload("res://scripts/presentation/actors/weapon_look_view.gd")
-const LAUNCH_SECONDS := 0.065
 const Art := preload("res://scripts/presentation/scattergunner_pixel_art.gd")
 
 const MAX_PROJECTILES := 256
@@ -127,7 +126,7 @@ var _field: RefCounted = null
 var _bursts: Array[Burst] = []
 var _shots: Array[int] = []
 var _launched := PackedFloat64Array()
-var _offsets := PackedVector3Array()
+var _launches: Array[LookView.Launch] = []
 var _weapon_cells: Array[Array] = []
 var _clock: float = 0.0
 var _order: int = 0
@@ -227,7 +226,7 @@ func track_projectile(bullet: Node3D) -> bool:
 		return false
 	_shots.append(bullet.get_instance_id())
 	_launched.append(_clock)
-	_offsets.append(Vector3.ZERO)
+	_launches.append(null)
 	peak_projectiles = maxi(peak_projectiles, _shots.size())
 	return true
 
@@ -246,10 +245,14 @@ func spawn_muzzle(origin: Vector3, direction: Vector3, variant: int) -> void:
 		if not _weapon_cells.is_empty() and shooter.has_method(&"visual_muzzle"):
 			# One visual origin per spread. Physics retains the obstruction-safe ray.
 			var tip: Vector3 = shooter.call(&"visual_muzzle", burst.direction, origin)
+			burst.offset = tip - shooter.global_position
+			var view := shooter.get("weapon_look_view") as LookView
+			var target := view.sight_target if view != null else Vector3.INF
+			var launch := LookView.Launch.new(origin, tip, burst.direction, target)
 			for i in range(_shots.size() - 1, -1, -1):
 				if _launched[i] != _clock:
 					break
-				_offsets[i] = tip - origin
+				_launches[i] = launch
 	muzzles_by_variant[burst.variant] = int(muzzles_by_variant.get(burst.variant, 0)) + 1
 	_push(burst)
 
@@ -395,7 +398,7 @@ func _prune_shots() -> void:
 		if node == null or not node.is_inside_tree() or node.is_queued_for_deletion():
 			_shots.remove_at(index)
 			_launched.remove_at(index)
-			_offsets.remove_at(index)
+			_launches.remove_at(index)
 
 
 func _sync() -> void:
@@ -423,15 +426,25 @@ func _sync() -> void:
 		var heading: Vector3 = node.get("direction")
 		var at := node.global_position
 		var cell: Array
-		if _weapon_cells.is_empty():
-			cell = Art.cell(Art.Kind.PELLET, 0, 0, Art.octant_of(heading, right, up))
+		var weapon_row := not _weapon_cells.is_empty()
+		var age := _clock - _launched[index]
+		var launch := _launches[index]
+		if launch != null:
+			var weight := launch.remaining(at, age)
+			if weight <= 0.0:
+				_launches[index] = null
+			else:
+				at += launch.offset * weight
+				if launch.progress != Vector3.ZERO:
+					heading -= launch.offset * launch.progress.dot(heading)
+		var row := Shotguns.sector(heading) if weapon_row else Art.octant_of(heading, right, up)
+		if weapon_row:
+			var tick := floori(age / Art.FAST) % 3
+			cell = _weapon_cells[(3 + tick) * 8 + row]
 		else:
-			var age := _clock - _launched[index]
-			var step := floori(age / Art.FAST) % 3
-			cell = _weapon_cells[(3 + step) * 8 + Shotguns.sector(heading)]
-			if age < LAUNCH_SECONDS:
-				at += _offsets[index] * (1.0 - age / LAUNCH_SECONDS)
-		_write(multimesh, index, cell, at, right, up, back, 0.0, world_to_view)
+			cell = Art.cell(Art.Kind.PELLET, 0, 0, row)
+		var shot_axes := LookView.effect_axes(facing, heading, row, weapon_row)
+		_write(multimesh, index, cell, at, shot_axes.x, shot_axes.y, back, 0.0, world_to_view)
 		index += 1
 	drawn_shards = 0
 	if _field != null and _field.has_method("shard_point"):
@@ -449,16 +462,24 @@ func _sync() -> void:
 		if frame < 0:
 			continue
 		var point := burst.point
+		var draw_direction := burst.direction
 		var nudge := 0.0
 		var variant := burst.variant
 		match burst.kind:
 			Art.Kind.MUZZLE:
+				nudge = MUZZLE_NUDGE
 				var shooter: Node3D = instance_from_id(burst.follow_id) as Node3D if burst.follow_id != 0 else null
 				if shooter != null and shooter.is_inside_tree():
 					point = shooter.global_position + burst.offset
 					if shooter.has_method(&"visual_muzzle"):
-						point = shooter.call(&"visual_muzzle", burst.direction, point)
-				nudge = MUZZLE_NUDGE
+						var tip: Vector3 = shooter.call(&"visual_muzzle", burst.direction, Vector3.INF)
+						if tip.is_finite():
+							point = tip
+							var view := shooter.get("weapon_look_view") as LookView
+							if view != null and not view.barrel_axis.is_zero_approx():
+								draw_direction = view.barrel_axis
+								# Keep rear-facing flashes behind the actor, just in front of the barrel.
+								nudge = 0.01
 			Art.Kind.HIT:
 				nudge = HIT_NUDGE
 			Art.Kind.IMPACT:
@@ -473,11 +494,16 @@ func _sync() -> void:
 				point += Vector3.UP * FOOT_LIFT
 				nudge = DUST_NUDGE
 		var entry: Array
-		if not _weapon_cells.is_empty() and burst.kind == Art.Kind.MUZZLE and variant == Art.MUZZLE_PRIMARY:
-			entry = _weapon_cells[frame * 8 + Shotguns.sector(burst.direction)]
+		var custom := burst.kind == Art.Kind.MUZZLE and not _weapon_cells.is_empty() and variant == Art.MUZZLE_PRIMARY
+		var row := Shotguns.sector(burst.direction) if custom else Art.octant_of(burst.direction, right, up)
+		if custom:
+			entry = _weapon_cells[frame * 8 + row]
 		else:
-			entry = Art.cell(burst.kind, variant, frame, Art.octant_of(burst.direction, right, up))
-		_write(multimesh, index, entry, point, right, up, back, nudge, world_to_view)
+			entry = Art.cell(burst.kind, variant, frame, row)
+		var flash_axes := facing
+		if burst.kind == Art.Kind.MUZZLE:
+			flash_axes = LookView.effect_axes(facing, draw_direction, row, custom)
+		_write(multimesh, index, entry, point, flash_axes.x, flash_axes.y, back, nudge, world_to_view)
 		index += 1
 	multimesh.visible_instance_count = index
 	drawn_instances = index

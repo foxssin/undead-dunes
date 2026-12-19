@@ -15,6 +15,10 @@ const KICK := 19
 var _hold := 0.0
 var _draw := 0.0
 var _recoil := 0.0
+## Keep the continuous shot heading alongside the eight body rows, including
+## a delayed volley that uses a different heading from the current input.
+var barrel_aim := Vector3.BACK
+var cursor_target := Vector3.INF
 
 
 static func outfit_row(id: StringName, is_shotgun: bool) -> int:
@@ -28,6 +32,9 @@ func set_outfit(id: StringName) -> void:
 
 func snap_shot(aim: Vector3) -> void:
 	# Instant triggers (also rapid fire) never wait on anticipation frames.
+	if not barrel_aim.is_equal_approx(aim):
+		cursor_target = Vector3.INF
+	barrel_aim = aim
 	_face(aim)
 	_draw = 2.0
 	_hold = hold_seconds
@@ -52,6 +59,8 @@ func advance_motion(delta: float, move: Vector3, aim: Vector3, aiming: bool, act
 	var raised := _hold > 0.0 or aiming or action == &"attack" or _recoil > 0.0
 	_draw = move_toward(_draw, 2.0 if raised else 0.0, delta / draw_frame_seconds)
 	var forward := aim if (raised or _draw > 0.0 or move.is_zero_approx()) and not aim.is_zero_approx() else move
+	if not forward.is_zero_approx():
+		barrel_aim = forward
 	_face(forward)
 	_step_feet(delta, move, forward)
 	if _recoil > 0.0:

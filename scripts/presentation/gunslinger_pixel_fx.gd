@@ -59,7 +59,6 @@ extends Node3D
 
 const Pistols := preload("res://scripts/presentation/actors/sidearm_art.gd")
 const LookView := preload("res://scripts/presentation/actors/weapon_look_view.gd")
-const LAUNCH_SECONDS := 0.065
 var _sidearm := -1
 var _weapon_cells: Array[Array] = []
 
@@ -126,7 +125,7 @@ class Shot:
 	var crit := false
 	var phase: int = 0
 	var launched := 0.0
-	var origin_offset := Vector3.ZERO
+	var launch: LookView.Launch
 
 
 var _player_id: int = 0
@@ -245,10 +244,13 @@ func spawn_muzzle(origin: Vector3, direction: Vector3, payload: AttackPayload) -
 			# still starts at the obstruction-safe origin, even at point blank.
 			var tip: Vector3 = shooter.call(&"visual_muzzle", burst.direction, origin)
 			burst.offset = tip - shooter.global_position
+			var view := shooter.get("weapon_look_view") as LookView
+			var target := view.sight_target if view != null else Vector3.INF
+			var launch := LookView.Launch.new(origin, tip, burst.direction, target)
 			for i in range(_shots.size() - 1, -1, -1):
 				if _shots[i].launched != _clock:
 					break
-				_shots[i].origin_offset = tip - origin
+				_shots[i].launch = launch
 	_push(burst)
 
 
@@ -423,15 +425,25 @@ func _sync() -> void:
 		var frame := posmod(hot_step + record.phase, 2) if record.hot else 0
 		var at := node.global_position
 		var cell: Array
-		if _sidearm >= 0 and not record.hot and variant == 0:
-			var tick := posmod(hot_step + record.phase, 3)
-			cell = _weapon_cells[(3 + tick) * 8 + Pistols.sector(heading)]
-		else:
-			cell = Art.cell(kind, variant, frame, Art.octant_of(heading, right, up))
+		var weapon_row := _sidearm >= 0 and not record.hot and variant == 0
 		var age := _clock - record.launched
-		if age < LAUNCH_SECONDS and (variant & Art.SHOT_RICOCHET) == 0:
-			at += record.origin_offset * (1.0 - age / LAUNCH_SECONDS)
-		_write(multimesh, index, cell, at, right, up, back, 0.0, world_to_view)
+		var launch := record.launch
+		if launch != null:
+			var weight := launch.remaining(at, age)
+			if weight <= 0.0 or (variant & Art.SHOT_RICOCHET) != 0:
+				record.launch = null
+			else:
+				at += launch.offset * weight
+				if launch.progress != Vector3.ZERO:
+					heading -= launch.offset * launch.progress.dot(heading)
+		var row := Pistols.sector(heading) if weapon_row else Art.octant_of(heading, right, up)
+		if weapon_row:
+			var tick := posmod(hot_step + record.phase, 3)
+			cell = _weapon_cells[(3 + tick) * 8 + row]
+		else:
+			cell = Art.cell(kind, variant, frame, row)
+		var shot_axes := LookView.effect_axes(facing, heading, row, weapon_row)
+		_write(multimesh, index, cell, at, shot_axes.x, shot_axes.y, back, 0.0, world_to_view)
 		index += 1
 	var toward_camera := Vector3(back.x, 0.0, back.z).normalized() * Art.BLAST_TOWARD_CAMERA
 	for burst in _bursts:
@@ -439,15 +451,23 @@ func _sync() -> void:
 		if frame < 0:
 			continue
 		var point := burst.point
+		var draw_direction := burst.direction
 		var nudge := 0.0
 		match burst.kind:
 			Art.Kind.MUZZLE:
+				nudge = MUZZLE_NUDGE
 				var shooter: Node3D = instance_from_id(burst.follow_id) as Node3D if burst.follow_id != 0 else null
 				if shooter != null and shooter.is_inside_tree():
 					point = shooter.global_position + burst.offset
 					if shooter.has_method(&"visual_muzzle"):
-						point = shooter.call(&"visual_muzzle", burst.direction, point)
-				nudge = MUZZLE_NUDGE
+						var tip: Vector3 = shooter.call(&"visual_muzzle", burst.direction, Vector3.INF)
+						if tip.is_finite():
+							point = tip
+							var view := shooter.get("weapon_look_view") as LookView
+							if view != null and not view.barrel_axis.is_zero_approx():
+								draw_direction = view.barrel_axis
+								# Keep rear-facing flashes behind the actor, just in front of the barrel.
+								nudge = 0.01
 			Art.Kind.HIT:
 				nudge = HIT_NUDGE
 			Art.Kind.SPARK:
@@ -455,11 +475,16 @@ func _sync() -> void:
 			Art.Kind.BLAST:
 				point += toward_camera
 		var entry: Array
-		if _sidearm >= 0 and burst.kind == Art.Kind.MUZZLE and burst.variant == Art.MUZZLE_BASE:
-			entry = _weapon_cells[frame * 8 + Pistols.sector(burst.direction)]
+		var custom := burst.kind == Art.Kind.MUZZLE and _sidearm >= 0 and burst.variant == Art.MUZZLE_BASE
+		var row := Pistols.sector(burst.direction) if custom else Art.octant_of(burst.direction, right, up)
+		if custom:
+			entry = _weapon_cells[frame * 8 + row]
 		else:
-			entry = Art.cell(burst.kind, burst.variant, frame, Art.octant_of(burst.direction, right, up))
-		_write(multimesh, index, entry, point, right, up, back, nudge, world_to_view)
+			entry = Art.cell(burst.kind, burst.variant, frame, row)
+		var flash_axes := facing
+		if burst.kind == Art.Kind.MUZZLE:
+			flash_axes = LookView.effect_axes(facing, draw_direction, row, custom)
+		_write(multimesh, index, entry, point, flash_axes.x, flash_axes.y, back, nudge, world_to_view)
 		index += 1
 	multimesh.visible_instance_count = index
 	drawn_instances = index
