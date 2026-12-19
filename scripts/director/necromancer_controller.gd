@@ -227,6 +227,8 @@ func _advance_caster(record: Caster, delta: float, now: float) -> void:
 	var stepped := floorf(progress * float(WARNING_STEPS)) / float(WARNING_STEPS)
 	for grave in record.graves:
 		_set_progress(grave.view, stepped)
+	if record.node.has_method(&"set_cast_progress"):
+		record.node.call(&"set_cast_progress", progress)
 	if record.warning_left <= 0.0:
 		_release(record, now)
 
@@ -351,6 +353,7 @@ func _release(record: Caster, now: float) -> void:
 		record.node.call(&"set_casting", false)
 	var graves := record.graves.duplicate()
 	record.graves.clear()
+	var raised := false
 	for grave: Grave in graves:
 		var allowed := children_of(record.id) < int(plan.get(&"max_children_per_caster")) \
 			and living_minions() + pending_graves() < int(plan.get(&"max_minions_total"))
@@ -369,8 +372,12 @@ func _release(record: Caster, now: float) -> void:
 			continue
 		_track_minion(minion, record.id)
 		_play_cue(grave.view)
+		raised = true
 	# Whatever was not consumed goes back to the director (never leaks).
 	director.release_owner(record.owner_key)
+	# One release per successful cast, even when several graves opened.
+	if raised and _alive(record.node) and record.node.has_method(&"release_cast"):
+		record.node.call(&"release_cast")
 
 
 func _mark_minion(enemy: Node3D, caster_id: int) -> void:

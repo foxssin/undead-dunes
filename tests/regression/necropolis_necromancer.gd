@@ -299,7 +299,7 @@ func _test_data() -> void:
 	var look := caster.appearance
 	check(look != null and look.uses_custom_body() and look.visual_scene != null and look.visual_scene.resource_path == VISUAL,
 		"its appearance uses the authored necromancer.tscn as the real visual")
-	check(is_equal_approx(look.yaw_offset_degrees, 180.0), "the +Z model is turned to the actor's -Z front")
+	check(is_zero_approx(look.yaw_offset_degrees) and not look.procedural_pose, "the eight-way billboard needs no extra rotation or procedural pose")
 	check(look.default_visual == look.visual_scene and look.has_default_visual(), "the same art is its stored original")
 	var desert := load("res://data/maps/desert_dunes.tres") as MapDefinition
 	var cistern := load("res://data/maps/sunken_cistern.tres") as MapDefinition
@@ -390,8 +390,8 @@ func _test_raise() -> void:
 	check(binding != null and binding.model != null and binding.model.scene_file_path == VISUAL
 		and not (caster.get("mesh") as MeshInstance3D).visible and (caster.get("appearance_problems") as PackedStringArray).is_empty(),
 		"the real Necromancer art replaces the built-in capsule")
-	check(binding != null and (binding.model.transform.basis.z as Vector3).dot(Vector3.FORWARD) > 0.99,
-		"the model's +Z front points along the actor's -Z front")
+	check(binding != null and binding.model.transform.basis.is_equal_approx(Basis.IDENTITY),
+		"the billboard inherits the caster heading without a second turn")
 	var owner := owner_of(caster)
 	var shown := raise_now(arena, caster)
 	check(shown == 2 and int(necro.pending_graves()) == 2 and int(necro.visible_warnings()) == 2, "two grave warnings appear")

@@ -36,10 +36,9 @@ extends "res://scripts/enemies/jackal_enemy.gd"
 # sanitized copy (jackal_enemy._ready), so writing the clipped distance into
 # it never touches the shared ChargeAttack resource.
 #
-# FACING: the custom visual (scenes/actors/visuals/necropolis/demi_reaper.tscn,
-# modelled facing +Z, turned by the appearance's yaw_offset_degrees) is the
-# body the inherited _face() turns. A rejected visual falls back to the plain
-# capsule, never to the Jackal's canine body.
+# FACING: the inherited charge animation holds the lane heading through the
+# plant, lunge and recovery. _face() turns replacement models. A rejected
+# visual falls back to the plain capsule, never to the Jackal's canine body.
 # ---------------------------------------------------------------------------
 
 # A clipped lunge shorter than this is not worth a telegraph (metres).

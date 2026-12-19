@@ -280,8 +280,8 @@ func _test_data() -> void:
 	var look := reaper.appearance
 	check(look != null and look.uses_custom_body() and look.visual_scene != null and look.visual_scene.resource_path == VISUAL,
 		"its appearance uses the authored demi_reaper.tscn as the real visual")
-	check(is_equal_approx(look.yaw_offset_degrees, 180.0) and not look.face_movement,
-		"the +Z model is turned to the actor's -Z front and faced by the body")
+	check(is_zero_approx(look.yaw_offset_degrees) and not look.procedural_pose and not look.face_movement,
+		"the eight-way billboard needs no extra rotation or procedural pose")
 	check(look.default_visual == look.visual_scene and look.has_default_visual(), "the same art is its stored original")
 	check(look.resource_path != PLAYABLE_REAPER_LOOK and look.visual_scene.resource_path.find("necropolis") >= 0,
 		"unrelated to the playable Desert Reaper's look")

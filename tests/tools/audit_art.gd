@@ -55,7 +55,7 @@ func check_world_scale() -> void:
 	for name: String in ["gunslinger_rig", "scattergunner_rig", "desert_reaper_rig",
 			"gunslinger_motion", "scattergunner_motion", "desert_reaper_motion", "zombie_variant",
 			"tank_motion", "bloated_motion", "scarab_motion", "burrowing_scorpion_motion",
-			"jackal_motion", "carrion_vulture_motion"]:
+			"jackal_motion", "carrion_vulture_motion", "necropolis/necromancer", "necropolis/demi_reaper"]:
 		var expected := 0.025 if name.ends_with("_rig") else 0.05
 		var scene := load("res://scenes/actors/visuals/"+name+".tscn") as PackedScene
 		var state := scene.get_state()

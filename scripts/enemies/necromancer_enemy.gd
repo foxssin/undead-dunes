@@ -5,10 +5,10 @@ extends "res://scripts/enemies/enemy.gd"
 # "Necromancer"). Everything an ordinary enemy has stays in enemy.gd: damage,
 # death, the ONE `defeated` signal, regular kill rewards, bleed, knockback,
 # body collisions, terrain steering, distance cleanup and hit flash. This file
-# only adds the caster's locomotion and a casting glow. It has no attack of
+# only adds the caster's locomotion, casting poses and glow. It has no attack of
 # its own, no timer and no RNG: raising Walkers (clock, graves, caps,
 # reservations, spawning) belongs to the run's NecromancerController, which
-# reads this body and calls set_casting().
+# drives the warning and signals a successful release.
 #
 # LOCOMOTION (EnemyDefinition.range_band -> RangeIntent, as the Bloated)
 #   APPROACH  the ordinary chase (pursuit_speed, KIND_PURSUIT steering): a
@@ -25,9 +25,8 @@ extends "res://scripts/enemies/enemy.gd"
 # bias) before the body enters the tree; the controller re-binds it on an
 # area change.
 #
-# FACING: the custom visual (scenes/actors/visuals/necropolis/necromancer.tscn,
-# modelled facing +Z, turned by the appearance's yaw_offset_degrees) always
-# faces the player; never the hitbox.
+# FACING: the body turns towards the player even while retreating. The atlas
+# samples that turn for its direction row. The hitbox never turns.
 # ---------------------------------------------------------------------------
 
 const RangeIntent := preload("res://scripts/enemies/ai/range_intent.gd")
@@ -47,6 +46,7 @@ var room: Rect2 = Rect2()
 var edge_preferred_distance: float = 5.0
 var edge_min_distance: float = 2.5
 var casting := false
+var _cast_progress := 0.0
 # Test hook: -1 uses the real camera, 0 forces "off screen", 1 "on screen".
 var screen_check_override: int = -1
 # Diagnostics (tests / inspector; gameplay never reads them).
@@ -74,8 +74,33 @@ func set_casting(value: bool) -> void:
 	if casting == value or is_dead:
 		return
 	casting = value
-	_present_action(&"special" if value else &"")
+	_cast_progress = 0.0
+	if _heavy_motion != null:
+		_update_heavy_motion(0.0, Vector3.ZERO)
+	else:
+		_present_action(&"special" if value else &"")
 	refresh_base_emission()
+
+
+func set_cast_progress(progress: float) -> void:
+	# The grave countdown owns the warning, including pauses and cancellation.
+	if not casting or is_dead or _heavy_motion == null:
+		return
+	_cast_progress = progress
+	_update_heavy_motion(0.0, Vector3.ZERO)
+
+
+func release_cast() -> void:
+	# Only a successful raise gets the shared ranged release and follow-through.
+	if is_dead or casting or _heavy_motion == null:
+		return
+	_heavy_motion.begin_spit(-visual_root.basis.z)
+	_update_heavy_motion(0.0, Vector3.ZERO)
+
+
+func _update_heavy_motion(delta: float, _facing: Vector3) -> void:
+	var action := _heavy_motion.advance_spit(delta, velocity, -visual_root.basis.z, casting, _cast_progress)
+	_present_action(&"special" if casting else action)
 
 
 func _base_glow() -> Dictionary:
