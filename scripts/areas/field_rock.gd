@@ -1,10 +1,9 @@
 extends Sprite3D
 
-# The field obstacle inherits the oasis prop's atlas. Measure footprints in
-# source texels, not the padded 48 x 48 cell. The three loose pebbles share
-# one small central contact, leaving the space around them traversable.
-@export var footprint_widths := PackedInt32Array([28, 38, 31, 14, 24, 16, 43, 35])
-@export var heights := PackedInt32Array([15, 30, 42, 12, 20, 16, 24, 26])
+# World metres keep the playable footprint independent of sprite resolution.
+# The loose pebbles share one small central contact.
+@export var footprint_widths := PackedFloat32Array([0.7, 0.95, 0.775, 0.35, 0.6, 0.4, 1.075, 0.875])
+@export var heights := PackedFloat32Array([0.375, 0.75, 1.05, 0.3, 0.5, 0.4, 0.6, 0.65])
 
 @onready var obstacle: StaticBody3D = $Obstacle
 @onready var contact: CollisionShape3D = $Obstacle/CollisionShape3D
@@ -19,10 +18,10 @@ func _ready() -> void:
 
 
 func _fit_footprint() -> void:
-	var diameter := footprint_widths[frame] * pixel_size
+	var diameter := footprint_widths[frame]
 	var cylinder := contact.shape as CylinderShape3D
 	cylinder.radius = diameter * 0.5
-	cylinder.height = heights[frame] * pixel_size
+	cylinder.height = heights[frame]
 	contact.position.y = cylinder.height * 0.5
 	var size := Vector2(diameter + 0.2, diameter * 0.75 + 0.2)
 	if shadow == null:

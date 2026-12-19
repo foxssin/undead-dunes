@@ -4,8 +4,8 @@
 
 [node name="DesertRock" type="Sprite3D"]
 texture = ExtResource("rocks")
-pixel_size = 0.025
-offset = Vector2(0, 22)
+pixel_size = 0.07
+offset = Vector2(0, 8)
 billboard = 1
 cast_shadow = 0
 alpha_cut = 1

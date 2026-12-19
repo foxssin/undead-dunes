@@ -29,6 +29,12 @@ func check_footprints() -> void:
 	var scene := preload("res://scenes/environment/field_rock.tscn")
 	var rock: Sprite3D = scene.instantiate()
 	var other: Sprite3D = scene.instantiate()
+	var cactus := preload("res://scenes/environment/cactus.tscn").instantiate()
+	var sprite := cactus.get_node("Sprite3D") as Sprite3D
+	expect(is_equal_approx(rock.pixel_size * rock.scale.x, sprite.pixel_size * sprite.scale.x)
+			and is_equal_approx(rock.pixel_size * rock.scale.y, sprite.pixel_size * sprite.scale.y)
+			and rock.texture_filter == sprite.texture_filter, "stone and cactus texel density")
+	cactus.free()
 	var probe := CharacterBody3D.new()
 	var shape := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
@@ -54,6 +60,9 @@ func check_footprints() -> void:
 	var sweep := Vector3.RIGHT * 4.0
 	for i in 8:
 		rock.frame = i
+		expect(is_equal_approx(cylinder.radius * 2.0, [28, 38, 31, 14, 24, 16, 43, 35][i] * 0.025)
+				and is_equal_approx(cylinder.height, [15, 30, 42, 12, 20, 16, 24, 26][i] * 0.025),
+				"field footprint changed %d" % i)
 		await physics_frame
 		var hit := KinematicCollision3D.new()
 		expect(probe.test_move(probe.global_transform, sweep, hit) and hit.get_collider() == obstacle,
