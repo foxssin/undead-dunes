@@ -1,0 +1,20 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/environment/desert_rock.tscn" id="rock"]
+[ext_resource type="Script" path="res://scripts/areas/field_rock.gd" id="script"]
+
+[sub_resource type="CylinderShape3D" id="shape"]
+resource_local_to_scene = true
+radius = 0.35
+height = 0.375
+
+[node name="FieldRock" instance=ExtResource("rock")]
+script = ExtResource("script")
+
+[node name="Obstacle" type="StaticBody3D" parent="."]
+collision_layer = 0
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Obstacle"]
+position = Vector3(0, 0.1875, 0)
+shape = SubResource("shape")

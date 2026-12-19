@@ -30,22 +30,26 @@ static func texture_for(cells: Vector2i) -> Texture2D:
 	return texture
 
 static func add_to(parent: Node3D, size: Vector2, offset: Vector3 = Vector3.ZERO) -> MeshInstance3D:
-	var cells := Vector2i(maxi(4, roundi(size.x / CELL_SIZE)), maxi(4, roundi(size.y / CELL_SIZE)))
 	var shadow := MeshInstance3D.new()
 	shadow.name = "GroundShadow"
 	shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	shadow.mesh = SharedGeometry.plane(Vector2(cells) * CELL_SIZE)
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	material.albedo_texture = texture_for(cells)
 	material.albedo_color = SHADOW_COLOR
 	material.render_priority = DRAW_PRIORITY
 	shadow.material_override = material
+	resize(shadow, size)
 	parent.add_child(shadow)
 	shadow.position = offset + Vector3(0.0, GROUND_LIFT, 0.0)
 	return shadow
+
+# Refit a recycled prop without creating a new node or material.
+static func resize(shadow: MeshInstance3D, size: Vector2) -> void:
+	var cells := Vector2i(maxi(4, roundi(size.x / CELL_SIZE)), maxi(4, roundi(size.y / CELL_SIZE)))
+	shadow.mesh = SharedGeometry.plane(Vector2(cells) * CELL_SIZE)
+	(shadow.material_override as StandardMaterial3D).albedo_texture = texture_for(cells)
 
 static func configure_sprite(shadow: Sprite3D) -> void:
 	shadow.texture = texture_for(Vector2i(12, 8))

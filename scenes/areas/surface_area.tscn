@@ -5,7 +5,7 @@
 [ext_resource type="PackedScene" uid="uid://dxxwu0gbtqn8u" path="res://scenes/environment/cactus.tscn" id="3_prwlp"]
 [ext_resource type="PackedScene" uid="uid://76xaqckagxwv" path="res://scenes/areas/desert_tile.tscn" id="3_tile"]
 
-[ext_resource type="PackedScene" path="res://scenes/environment/desert_rock.tscn" id="rock"]
+[ext_resource type="PackedScene" path="res://scenes/environment/field_rock.tscn" id="rock"]
 
 [node name="SurfaceArea" type="Node3D" unique_id=497855326]
 script = ExtResource("1_surface")
