@@ -98,7 +98,10 @@ const SOURCE_SHA256 := {
 const REAPER_MOTION := "res://scenes/actors/visuals/desert_reaper_motion.tscn"
 # Shipped profiles whose custom visual_scene slot is filled (id -> scene path).
 # Their default_visual (the stored original) is unchanged.
-const CUSTOM_RIGS := {"tank": "res://scenes/actors/visuals/tank_motion.tscn",
+const CUSTOM_RIGS := {
+	"scarab": "res://scenes/actors/visuals/scarab_motion.tscn",
+	"burrowing_scorpion": "res://scenes/actors/visuals/burrowing_scorpion_motion.tscn",
+	"tank": "res://scenes/actors/visuals/tank_motion.tscn",
 	"bloated": "res://scenes/actors/visuals/bloated_motion.tscn", "gunslinger": "res://scenes/actors/visuals/gunslinger_motion.tscn", "desert_reaper": REAPER_MOTION, "scattergunner": "res://scenes/actors/visuals/scattergunner_motion.tscn"}
 const TOLERANCE := 0.002
 const SECTION_MINIMUMS := {"stored": 53, "parity": 37, "preview": 31, "swap": 18}
@@ -371,7 +374,7 @@ func _test_stored() -> void:
 func _test_parity() -> void:
 	for id: String in ENEMIES:
 		var definition := definition_of(id) as EnemyDefinition
-		if id in ["tank", "bloated"]:
+		if id in ["tank", "bloated", "scarab", "burrowing_scorpion"]:
 			# Exercise the saved fallback independently of the shipped motion scene.
 			definition = definition.duplicate()
 			definition.appearance = definition.appearance.duplicate()

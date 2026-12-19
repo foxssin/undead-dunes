@@ -152,7 +152,7 @@ func run() -> void:
 	for index in range(IDS.size()):
 		var id: String = IDS[index]
 		var definition: EnemyDefinition = load("res://data/enemies/%s.tres" % id)
-		if id in ["tank", "bloated"]:
+		if id in ["tank", "bloated", "scarab", "burrowing_scorpion"]:
 			# Exercise the saved fallback independently of the shipped motion scene.
 			definition = definition.duplicate()
 			definition.appearance = definition.appearance.duplicate()
@@ -654,7 +654,9 @@ func check_cache_bounds(arena: Node, spawned: Dictionary, origin: Vector3) -> vo
 		"a new merged body at capacity is built privately instead of failing")
 	# Real spawns keep working with a full cache.
 	var survivors: Array = spawned["scarab"]
-	var scarab_definition: EnemyDefinition = load("res://data/enemies/scarab.tres")
+	var scarab_definition: EnemyDefinition = load("res://data/enemies/scarab.tres").duplicate()
+	scarab_definition.appearance = scarab_definition.appearance.duplicate()
+	scarab_definition.appearance.visual_scene = null
 	var late: Node = arena.director.spawn_definition(scarab_definition, {}, origin + Vector3(0.0, 0.0, 14.0))
 	check(late != null, "a Scarab still spawns while the cache is full")
 	if late != null:

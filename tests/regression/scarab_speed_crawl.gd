@@ -21,7 +21,7 @@ extends SceneTree
 #             at most 11.5 deg heading change per 60 Hz step (no jitter),
 #             more direction changes than the former 5 rad/s weave, irregular
 #             intervals, deterministic for pinned clocks
-#   crawl     a REAL running bare Scarab: one MeshInstance3D flipping between
+#   crawl     a running fallback Scarab: one MeshInstance3D flipping between
 #             three SHARED meshes, ~14 flips/s at 6.5 m/s and more when
 #             faster, no node / cache growth; clean reset when stopping,
 #             frozen while paused, rest frame on death
@@ -33,7 +33,7 @@ extends SceneTree
 #             the flank modes, never while committed, <= 20 steps, recovery
 #             >= 2.1 s, staggered starts, no teleport step (native recovery
 #             bounded by the MOTION GUARD; largest step and trims printed as
-#             info), no split move at 60 Hz, three shared body meshes and no
+#             info), no split move at 60 Hz, one shared sprite sheet and no
 #             geometry cache growth
 #   bite      a real bite after a burst: windup never shortened, no boost
 #             and no burst while committed, the 15 HP bite kept
@@ -455,12 +455,20 @@ func _test_weave() -> void:
 
 # --------------------------------------------------------------- crawl --
 
+func fallback_scarab(arena: Node, at: Vector3) -> Node3D:
+	# Keep the original three-mesh parity test independent of the live atlas.
+	var definition: EnemyDefinition = load(SCARAB).duplicate()
+	definition.appearance = definition.appearance.duplicate()
+	definition.appearance.visual_scene = null
+	return arena.director.spawn_definition(definition, {"xp_reward": 0}, at)
+
+
 func _test_crawl() -> void:
 	var arena: Node = await new_arena()
 	var hero: Node3D = arena.player
 	hero.set_physics_process(false)
 	var origin := hero.global_position
-	var scarab := bare_scarab(arena, origin + Vector3(0.0, 0.0, -26.0))
+	var scarab := fallback_scarab(arena, origin + Vector3(0.0, 0.0, -26.0))
 	if scarab == null:
 		check(false, "the crawl Scarab spawns")
 		return
@@ -530,7 +538,7 @@ func _test_crawl() -> void:
 	check(bool(scarab.get("is_dead")) and int(scarab.get("crawl_frame")) == 0 and body.mesh == meshes[0],
 		"a killed Scarab shows the rest frame")
 	await physics(2)
-	var later := bare_scarab(arena, origin + Vector3(6.0, 0.0, -26.0))
+	var later := fallback_scarab(arena, origin + Vector3(6.0, 0.0, -26.0))
 	check(later != null and body_mesh(later) != null and body_mesh(later).mesh == meshes[0]
 		and later.call("crawl_mesh", 1) == meshes[1], "a later Scarab reuses the same three shared meshes")
 
@@ -664,9 +672,7 @@ func _test_crowd() -> void:
 	check(bound_ok, "%d of 240 Scarabs bound through the trial's own hook" % crowd.size())
 	if crowd.is_empty():
 		return
-	var shared_meshes: Array = []
-	for frame in range(3):
-		shared_meshes.append(crowd[0].call("crawl_mesh", frame))
+	var sheet := load("res://assets/sprites/enemies/scarab.png") as Texture2D
 	var entries := int(shared.call(&"entry_count"))
 	var last_at: Array[Vector3] = []
 	var was_bursting: Array[bool] = []
@@ -687,7 +693,7 @@ func _test_crowd() -> void:
 	var gaps := 0
 	var burst_bodies := {}
 	var starts_per_frame := {}
-	var foreign_meshes := 0
+	var foreign_sheets := 0
 	var too_many_flips := 0
 	var began := Time.get_ticks_usec()
 	for frame in range(240):
@@ -719,9 +725,10 @@ func _test_crowd() -> void:
 				last_end[index] = frame - 1
 				run[index] = 0
 			was_bursting[index] = bursting
-			var shown := body_mesh(body)
-			if shown == null or not shared_meshes.has(shown.mesh):
-				foreign_meshes += 1
+			var model := body.get("_heavy_motion") as Node3D
+			var shown := model.get("body") as Sprite3D if model != null else null
+			if shown == null or shown.texture != sheet or not shown.visible or body_mesh(body) != null:
+				foreign_sheets += 1
 	var per_frame_ms := float(Time.get_ticks_usec() - began) / 1000.0 / 240.0
 	var trims := 0
 	var trimmed_max := 0.0
@@ -750,7 +757,7 @@ func _test_crowd() -> void:
 		"staggered: at most %d starts in one frame, %d distinct start frames" % [busiest, starts_per_frame.size()])
 	check(teleports == 0, "no step longer than the burst pace allows (no teleport, %d)" % teleports)
 	check(splits == 0, "at 60 Hz no crowd Scarab splits a move: one motion query per resolved step (%d)" % splits)
-	check(foreign_meshes == 0, "every body shows one of the three shared crawl meshes (%d foreign)" % foreign_meshes)
+	check(foreign_sheets == 0, "every body uses the shared Scarab sheet (%d foreign)" % foreign_sheets)
 	check(int(shared.call(&"entry_count")) == entries, "240 crawling Scarabs build no new geometry")
 	check(too_many_flips == 0, "no body flips faster than 20 per second (%d)" % too_many_flips)
 	var heading_model: RefCounted = trial.get("flank_heading")
