@@ -1283,6 +1283,12 @@ func _test_crowd_rest() -> void:
 	var knock_peak := await _max_x_over(pursuer, 2)
 	check(int(pursuer.get("crowd_motion_queries")) > knock_queries and knock_peak > knock_x + 0.02,
 		"the knockback is resolved on the next step (moved %.3f m)" % (knock_peak - knock_x))
+	# Vortex pull must not disappear into a sleeping body's next retry.
+	check(await _await_rest(pursuer), "rest before ultimate pull")
+	var pull_x := pursuer.global_position.x
+	check(pursuer.receive_ultimate_pull(Vector3.RIGHT * 3.0) > 0.0, "resting pursuer accepts pull")
+	check(not pursuer.is_crowd_resting(), "pull wakes a blocked chaser immediately")
+	check(await _max_x_over(pursuer, 2) > pull_x + 0.01, "pull resolves without banking motion")
 	# A removed blocker opens the path within 100 ms (here: the next steps).
 	check(await _await_rest(pursuer), "the pursuer rests again before the blocker leaves")
 	var held_x := pursuer.global_position.x
@@ -1320,14 +1326,17 @@ func _test_crowd_rest() -> void:
 	add_enemy(WALKER, Vector3(6.0, 0.0, 0.0))
 	var scarab := add_enemy(SCARAB, Vector3(8.5, 0.0, 0.0), false)
 	var weave_while_resting := false
+	var reduced_scarab := false
 	for index in range(steps(1.5)):
 		var resting := bool(scarab.call("is_crowd_resting"))
+		reduced_scarab = reduced_scarab or (resting and scarab.max_slides == 2)
 		var weave := float(scarab.get("weave_time"))
 		await physics_frame
 		await physics_frame
 		if resting and bool(scarab.call("is_crowd_resting")) and not is_equal_approx(float(scarab.get("weave_time")), weave):
 			weave_while_resting = true
 			break
+	check(reduced_scarab, "distant Scarab uses its blocked slide budget")
 	check(weave_while_resting, "the Scarab weave clock advances while its motion rests")
 	# Near the player a blocked chaser never rests (nearby combat).
 	await new_sandbox()

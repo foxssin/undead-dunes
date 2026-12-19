@@ -212,7 +212,10 @@ extends CharacterBody3D
 #     knockback, no pending shove and no pending overlap release;
 #   - a rest begins after CROWD_REST_STALL_STEPS consecutive resolved steps
 #     that touched a wall/body (is_on_wall) and made less than
-#     CROWD_REST_PROGRESS of the requested progress. _begin_crowd_rest()
+#     CROWD_REST_PROGRESS of the requested progress. A reduced solver
+#     already confirms contact on two successive queries. It can rest on
+#     the second contact if a live neighbour is still blocking the body.
+#     _begin_crowd_rest()
 #     records every anchor first (origin, heading to the player, up to
 #     CROWD_REST_MAX_BLOCKERS blocking enemies by INSTANCE ID); pressing on
 #     the player never rests;
@@ -609,7 +612,7 @@ const CROWD_REST_MIN_PLAYER_DISTANCE := 3.0
 const CROWD_REST_STALL_STEPS := 2
 # "No progress": planar displacement below this share of the request.
 const CROWD_REST_PROGRESS := 0.2
-const CROWD_PRESS_PROGRESS := 0.32
+const CROWD_PRESS_PROGRESS := 0.5
 # Wake when the direction to the player turned by more than ~20 degrees.
 const CROWD_REST_WAKE_HEADING_DOT := 0.94
 # Wake when something moved THIS body (teleport, relocation), metres.
@@ -1364,7 +1367,7 @@ func _physics_process(delta: float) -> void:
 		var impulse := knock + shove + pull
 		if _blocked_slides < CROWD_MAX_SLIDES:
 			var jammed := is_on_wall() and _terrain == null and impulse == Vector3.ZERO \
-				and not march_active and not zombie_variant_attacking() and _crowd_rest_eligible(to_player, knock, shove)
+				and _crowd_rest_eligible(to_player, knock, shove)
 			var budget := _blocked_slides if jammed else CROWD_MAX_SLIDES
 			if max_slides != budget:
 				max_slides = budget
@@ -1372,7 +1375,7 @@ func _physics_process(delta: float) -> void:
 		crowd_motion_queries += 1
 		if _terrain != null or is_on_wall():
 			terrain_owned = _observe_terrain(steer_kind, intended, to_player, knock, shove, before, delta)
-		_record_crowd_motion(to_player, knock, shove, before, requested, terrain_owned)
+		_record_crowd_motion(to_player, knock, shove, before, requested, terrain_owned or pull != Vector3.ZERO)
 		# Only weapon knockback, never a received shove, can nudge a neighbour
 		# (and, when armed, deal one Heavy Impact).
 		if knock != Vector3.ZERO:
@@ -1445,7 +1448,7 @@ func _crowd_rest_eligible(to_player: Vector3, knock: Vector3, shove: Vector3) ->
 	return _allows_crowd_rest() and is_body_active() and is_on_floor() \
 		and to_player.length_squared() >= CROWD_REST_MIN_PLAYER_DISTANCE * CROWD_REST_MIN_PLAYER_DISTANCE \
 		and knock.length_squared() <= 0.0001 and shove.length_squared() <= 0.0001 \
-		and _body_release.is_empty()
+		and _body_release.is_empty() and not zombie_variant_attacking()
 
 
 func _resolve_motion_now(to_player: Vector3, knock: Vector3, shove: Vector3) -> bool:
@@ -1495,11 +1498,15 @@ func _record_crowd_motion(to_player: Vector3, knock: Vector3, shove: Vector3, be
 		_crowd_stalled = 0
 		return
 	_crowd_stalled += 1
-	if _crowd_stalled >= CROWD_REST_STALL_STEPS:
-		_begin_crowd_rest(to_player)
+	# Reduced slides require a wall on the preceding query. If the new
+	# contact is another unit, track it immediately instead of waiting
+	# for a third expensive solve. Scenery keeps the regular threshold.
+	var confirmed := _crowd_stalled >= CROWD_REST_STALL_STEPS
+	if confirmed or max_slides < CROWD_MAX_SLIDES:
+		_begin_crowd_rest(to_player, not confirmed)
 
 
-func _begin_crowd_rest(to_player: Vector3) -> void:
+func _begin_crowd_rest(to_player: Vector3, require_blocker: bool) -> void:
 	# Initialise EVERY anchor before the rest becomes active.
 	_crowd_blocker_ids.clear()
 	_crowd_blocker_spots.clear()
@@ -1519,6 +1526,8 @@ func _begin_crowd_rest(to_player: Vector3) -> void:
 		if other.has_method(&"is_body_active"):
 			_crowd_blocker_ids.append(other.get_instance_id())
 			_crowd_blocker_spots.append(other.global_position)
+	if require_blocker and _crowd_blocker_ids.is_empty():
+		return
 	_crowd_rest_origin = global_position
 	_crowd_rest_heading = BODY.flat_direction(to_player)
 	# Stagger the retry (by instance) so a jammed ring never wakes in one
