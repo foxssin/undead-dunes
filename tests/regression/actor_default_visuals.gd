@@ -99,6 +99,7 @@ const REAPER_MOTION := "res://scenes/actors/visuals/desert_reaper_motion.tscn"
 # Shipped profiles whose custom visual_scene slot is filled (id -> scene path).
 # Their default_visual (the stored original) is unchanged.
 const CUSTOM_RIGS := {
+	"gravebound_pursuer": "res://scenes/actors/visuals/gravebound_pursuer_motion.tscn",
 	"dune_abomination": "res://scenes/actors/visuals/dune_abomination_motion.tscn",
 	"jackal": "res://scenes/actors/visuals/jackal_motion.tscn",
 	"carrion_vulture": "res://scenes/actors/visuals/carrion_vulture_motion.tscn",

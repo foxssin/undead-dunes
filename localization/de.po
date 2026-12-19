@@ -3088,6 +3088,9 @@ msgstr "STEIGT AUS DEM GRAB"
 msgid "pursuer.grave_cleave_get_out_of"
 msgstr "GRABSPALTER – raus aus dem markierten Sektor"
 
+msgid "pursuer.cross_furrow"
+msgstr "KREUZFURCHE – raus aus beiden Bahnen"
+
 msgid "pursuer.death_furrow_leave_lane"
 msgstr "TODESFURCHE – verlasse die Bahn"
 

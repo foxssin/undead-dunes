@@ -2,9 +2,8 @@ extends "res://scripts/enemies/dune_abomination.gd"
 
 # ---------------------------------------------------------------------------
 # THE GRAVEBOUND PURSUER: the guaranteed 15-minute hunter of Desert Dunes
-# ENDLESS (BossDirector EventKind.HUNTER). A huge, half-buried undead
-# gravedigger rising out of its own grave mound, dragging a rusted grave
-# blade. Procedural blockout body (no imported art; not final production art).
+# ENDLESS (BossDirector EventKind.HUNTER). The hooded hunter drags a rusted
+# chain blade. The saved mesh remains available as an editor fallback.
 #
 # WHY IT EXTENDS THE DUNE ABOMINATION
 # The whole fair-boss lifecycle is reused, never copied: harmless EMERGE at a
@@ -25,13 +24,15 @@ extends "res://scripts/enemies/dune_abomination.gd"
 #                 then recovery >= 1.0 s. Walking out of a 5 m sector takes
 #                 <= 5 m at 8 m/s (< 0.65 s): no dash needed.
 #   DEATH FURROW  a straight 14 m x 1.5 m LANE from the boss towards the
-#                 snapshotted player, split into furrow_segments pieces. The
+#                 snapshotted target, split into furrow_segments pieces. The
 #                 whole lane is marked for >= 1.3 s, then the pieces erupt one
 #                 after another (furrow_stagger_seconds apart). The lane is
 #                 shortened at the area wall (AreaBounds.distance_to_wall) and
-#                 never tracks after commitment.
+#                 never tracks after commitment. In open desert a single
+#                 lane leads a runner. A standalone phase-2 strike marks a
+#                 direct lane AND one across the predicted path instead.
 #   BURIAL RING   three broken ARC bands (radii 5/7/9 m, band 1 m) around
-#                 the snapshotted combat centre (the planted boss). Each ring
+#                 the planted boss or ahead of an open-desert runner. Each ring
 #                 is broken by ring_gaps_per_ring gaps whose free chord is
 #                 >= ring_gap_meters (>= 3 m) at the band's INNER edge; every
 #                 ring shares the same gap bearings, so straight radial
@@ -58,12 +59,13 @@ extends "res://scripts/enemies/dune_abomination.gd"
 #
 # LIMITS
 #   at most PursuerTuning.MAX_LIVE_PIECES (24) hazard pieces per attack (the
-#   shipped data needs 1 / 5 / 6); hazards are kept bounded by the HazardField
+#   shipped data needs 1 / 5 or 10 / 6); hazards are kept bounded by the HazardField
 #   node cap; no projectile, no summon, no per-frame allocation besides the
 #   attack plans (a handful of RefCounted shapes per attack).
 # ---------------------------------------------------------------------------
 
 const TUNING_DEFAULT := preload("res://data/bosses/gravebound_pursuer_tuning.tres")
+const PursuerMotion := preload("res://scripts/presentation/actors/pursuer_motion.gd")
 const CLEAVE_HAZARD_ID := &"pursuer_cleave"
 const FURROW_HAZARD_ID := &"pursuer_furrow"
 const RING_HAZARD_ID := &"pursuer_ring"
@@ -118,6 +120,9 @@ var _blade_edge_material: StandardMaterial3D
 func configure_boss(boss_definition: BossDefinition, stage_value: int) -> void:
 	super(boss_definition, stage_value)
 	_configure_tuning()
+	# Only our private definition changes. The parent's turn rate, approach
+	# gates, leash and 6 m/s cap still apply to this earlier interception.
+	boss.catch_up_distance = minf(boss.catch_up_distance, tune.catch_up_distance)
 
 
 func _configure_tuning() -> void:
@@ -178,7 +183,7 @@ func is_phase2() -> bool:
 
 
 func get_phase_text() -> String:
-	# Short HUD hint under the boss bar: marked English SOURCE messages.
+	# Short HUD hint under the boss bar: localization keys.
 	match state:
 		BossState.EMERGE:
 			return LocText.mark("pursuer.rising_from_grave")
@@ -188,6 +193,8 @@ func get_phase_text() -> String:
 					BossAttackPattern.Kind.CLEAVE:
 						return LocText.mark("pursuer.grave_cleave_get_out_of")
 					BossAttackPattern.Kind.FURROW:
+						if planned_shapes.size() > tune.furrow_segments:
+							return LocText.mark("pursuer.cross_furrow")
 						return LocText.mark("pursuer.death_furrow_leave_lane")
 					BossAttackPattern.Kind.RING:
 						return LocText.mark("pursuer.burial_ring_walk_through_gap")
@@ -249,7 +256,29 @@ func _start_windup(pattern: BossAttackPattern, to_player: Vector3) -> void:
 	if not combo_active:
 		combo_pending = phase2 and tune.phase2_combo and pattern != null \
 			and int(pattern.kind) == BossAttackPattern.Kind.CLEAVE and _pattern_of_kind(BossAttackPattern.Kind.FURROW) != null
+	if pattern != null and pattern.kind == BossAttackPattern.Kind.FURROW and not _cross_furrow():
+		# Limit even a dash to ~24 degrees of correction at commitment.
+		var lead := (_runner_velocity() * tune.furrow_lead_seconds).limit_length(to_player.length() * 0.4)
+		to_player += Vector3(lead.x, 0.0, lead.y)
 	super(pattern, to_player)
+
+
+func _runner_velocity() -> Vector2:
+	# Keep the original close-quarters patterns by walls.
+	if AreaBounds.is_bounded(arena_bounds) or not player is CharacterBody3D:
+		return Vector2.ZERO
+	var motion := (player as CharacterBody3D).velocity
+	var travel := Vector2(motion.x, motion.z)
+	if not travel.is_finite() or travel.length_squared() <= PURSUIT_PROFILE.moving_speed * PURSUIT_PROFILE.moving_speed:
+		return Vector2.ZERO
+	return travel
+
+
+func _cross_furrow() -> bool:
+	# The follow-up already chains two attacks. Never submit a partial lane
+	# or evict the opening segments of our own warning with custom data.
+	return phase2 and tune.phase2_cross_furrow and not combo_active and not AreaBounds.is_bounded(arena_bounds) \
+		and tune.furrow_segments * 2 <= furrow_hazard.max_concurrent
 
 
 func _on_windup_entered() -> void:
@@ -296,7 +325,6 @@ func _plan_cleave() -> void:
 
 func _plan_furrow() -> void:
 	# Straight, committed, wall-clipped (see THE THREE ATTACKS).
-	var heading := atan2(aim_direction.z, aim_direction.x)
 	var axis := Vector2(aim_direction.x, aim_direction.z).normalized()
 	var start := Vector2(aim_origin.x, aim_origin.z)
 	var lane_length := tune.furrow_length
@@ -306,21 +334,46 @@ func _plan_furrow() -> void:
 	furrow_length_snapshot = lane_length
 	if lane_length < 0.5:
 		return
+	_append_lane(start, axis, lane_length, false)
+	if _cross_furrow() and is_instance_valid(player):
+		var travel := _runner_velocity()
+		var target := Vector2(player.global_position.x, player.global_position.z)
+		var center := target + (travel * tune.furrow_warning_seconds).limit_length(tune.prediction_limit)
+		var across := (axis if travel.is_zero_approx() else travel.normalized()).orthogonal()
+		_append_lane(center - across * lane_length * 0.5, across, lane_length, true)
+
+
+func _append_lane(start: Vector2, axis: Vector2, lane_length: float, center_out: bool) -> void:
 	var segment := lane_length / float(tune.furrow_segments)
-	for index in range(tune.furrow_segments):
-		var piece := HazardShape.lane(start + axis * segment * float(index), heading, segment, tune.furrow_width * 0.5)
+	for index: int in range(tune.furrow_segments):
+		var piece := HazardShape.lane(start + axis * segment * float(index), axis.angle(), segment, tune.furrow_width * 0.5)
 		piece.style = HazardShape.Style.BONES
 		piece.clip = arena_bounds
-		piece.extra_warning = tune.furrow_stagger_seconds * float(index)
+		# The middle erupts at the predicted crossing time. Both wings
+		# finish within the original lane's hold, including even counts.
+		var beat := floori(absf(float(index) - float(tune.furrow_segments - 1) * 0.5)) if center_out else index
+		piece.extra_warning = tune.furrow_stagger_seconds * float(beat)
 		planned_shapes.append(piece)
 
 
 func _plan_ring() -> void:
 	# Shared gap bearings (radial corridors), see THE THREE ATTACKS.
 	var center := Vector2(aim_origin.x, aim_origin.z)
-	ring_route_bearing = behavior_rng.randf() * TAU
 	var gaps := tune.ring_gaps_per_ring
 	var share := TAU / float(gaps)
+	var roll := behavior_rng.randf()
+	ring_route_bearing = roll * TAU
+	var travel := _runner_velocity()
+	if not travel.is_zero_approx():
+		# Put the FIRST band, not the safe centre, on an uninterrupted run
+		# at eruption. One draw turns all exits together to either flank.
+		var offset := travel.length() * tune.ring_warning_seconds - tune.ring_radii[0]
+		center = Vector2(player.global_position.x, player.global_position.z) \
+			+ travel.normalized() * clampf(offset, -tune.prediction_limit, tune.prediction_limit)
+		ring_route_bearing = travel.angle() + share * lerpf(0.4, 0.6, roll)
+	elif AreaBounds.is_bounded(arena_bounds):
+		# Keep an open corridor along the player bearing near walls.
+		ring_route_bearing = atan2(aim_direction.z, aim_direction.x)
 	for ring_index in range(tune.ring_radii.size()):
 		var ring_radius := float(tune.ring_radii[ring_index])
 		var inner := ring_radius - tune.ring_band_width * 0.5
@@ -359,9 +412,12 @@ func attack_hold_seconds() -> float:
 
 
 func _finish_attack() -> void:
+	# Field clocks include the deferred spawn and any minimum active time.
+	# Each Pursuer pattern's id is also its hazard id. Wait until the last
+	# piece clears before showing a safe punish window or starting a combo.
+	if hazard_resolution_query.is_valid() and bool(hazard_resolution_query.call(active_pattern.id)):
+		return
 	if combo_pending and not is_dead:
-		if hazard_resolution_query.is_valid() and bool(hazard_resolution_query.call(CLEAVE_HAZARD_ID)):
-			return
 		var follow_up := _pattern_of_kind(BossAttackPattern.Kind.FURROW)
 		combo_pending = false
 		if follow_up != null and is_instance_valid(player):
@@ -415,7 +471,24 @@ func _base_glow() -> Dictionary:
 
 # ----------------------------------------------------------------- visuals --
 
+func _bind_custom_visual(root: Node3D, radius: float, height: float) -> void:
+	super(root, radius, height)
+	_sheet = visual_binding.model as PursuerMotion
+
+
+func _sync_sheet() -> void:
+	if _sheet == null:
+		return
+	_sync_body_sheet(phase2)
+	if state == BossState.WINDUP:
+		(_sheet as PursuerMotion).windup(active_pattern.kind, state_time, windup_seconds)
+	elif state == BossState.ATTACK:
+		(_sheet as PursuerMotion).strike(active_pattern.kind, state_time, tune)
+
+
 func _update_windup_visual(progress: float) -> void:
+	if _sheet != null:
+		return
 	if active_pattern == null or body_root == null or not OWN_KINDS.has(int(active_pattern.kind)):
 		super(progress)
 		return
@@ -441,6 +514,8 @@ func _update_windup_visual(progress: float) -> void:
 
 
 func _update_attack_pose() -> void:
+	if _sheet != null:
+		return
 	if body_root == null or active_pattern == null or not OWN_KINDS.has(int(active_pattern.kind)):
 		super()
 		return

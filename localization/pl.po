@@ -3088,6 +3088,9 @@ msgstr "WSTAJE Z GROBU"
 msgid "pursuer.grave_cleave_get_out_of"
 msgstr "GROBOWE CIĘCIE — wyjdź z oznaczonego sektora"
 
+msgid "pursuer.cross_furrow"
+msgstr "KRZYŻOWA BRUZDA – opuść oba pasy"
+
 msgid "pursuer.death_furrow_leave_lane"
 msgstr "BRUZDA ŚMIERCI — zejdź z pasa"
 

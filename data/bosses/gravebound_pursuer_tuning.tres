@@ -4,10 +4,14 @@
 
 [resource]
 script = ExtResource("1_tuning")
+catch_up_distance = 8.0
+furrow_lead_seconds = 0.45
+prediction_limit = 10.5
 phase2_health_fraction = 0.5
 phase2_approach_speed = 3.8
 phase2_raise_seconds = 1.2
 phase2_combo = true
+phase2_cross_furrow = true
 cleave_radius = 5.0
 cleave_arc_degrees = 150.0
 cleave_windup_seconds = 1.2

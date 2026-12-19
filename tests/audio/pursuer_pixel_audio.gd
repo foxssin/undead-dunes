@@ -10,7 +10,7 @@ extends SceneTree
 #
 #   catalog  the ten cues keep EVERY playback field (only "layers" changed;
 #            3..12 pulse / triangle / noise layers); pursuer_death is a
-#            byte-equivalent dictionary; the bank still has 133 SFX and its
+#            byte-equivalent dictionary; the bank has 163 SFX and its
 #            global peaks
 #   pcm      deterministic render (seeded noise), exact frame count, finite,
 #            peak exactly SFX_PEAK without 16-bit clipping, silent first / last
@@ -75,7 +75,7 @@ const PERSISTED := ["user://input_settings.cfg", "user://locale_settings.cfg", "
 	"user://profiles/local/profile.json"]
 const SAMPLE_RATE := 22050
 const SFX_PEAK := 0.8
-const SFX_COUNT := 133
+const SFX_COUNT := 163
 const PAD_SECONDS := 0.01
 const TAIL_PAD := 200
 const FIRST_MS_PEAK := 0.3

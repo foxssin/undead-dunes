@@ -37,16 +37,25 @@ const MAX_FURROW_SEGMENTS := 8
 const MAX_RINGS := 4
 const MAX_GAPS_PER_RING := 3
 
+@export_group("Interception")
+# Bring the shared pursuit curve (speed and heading) into attack range.
+@export var catch_up_distance: float = 8.0
+# Lead of a single Furrow, additionally limited by the distance to its target.
+@export var furrow_lead_seconds: float = 0.45
+# Maximum distance ahead of the player for a crossing lane or ring centre.
+@export var prediction_limit: float = 10.5
+
 @export_group("Phase 2")
 # At or below this health fraction the blade is raised (phase 2).
 @export var phase2_health_fraction: float = 0.5
-# Phase 2 only changes the approach speed (and adds the bounded combo).
 @export var phase2_approach_speed: float = 3.8
 # Seconds of harmless blade-raise after the switch before any new windup.
 @export var phase2_raise_seconds: float = 1.2
 # Phase 2: a Grave Cleave is followed by ONE Death Furrow with its own full
 # warning (never shortened, never overlapping an active attack).
 @export var phase2_combo: bool = true
+# A standalone Furrow also erupts across the target's path in open desert.
+@export var phase2_cross_furrow: bool = true
 
 @export_group("Grave Cleave")
 @export var cleave_radius: float = 5.0
@@ -94,10 +103,14 @@ const MAX_GAPS_PER_RING := 3
 
 func sanitized() -> PursuerTuning:
 	var copy := PursuerTuning.new()
+	copy.catch_up_distance = _clamp(catch_up_distance, 4.0, 15.0, 8.0)
+	copy.furrow_lead_seconds = _clamp(furrow_lead_seconds, 0.0, 0.75, 0.45)
+	copy.prediction_limit = _clamp(prediction_limit, 0.0, 11.0, 10.5)
 	copy.phase2_health_fraction = _clamp(phase2_health_fraction, 0.1, 0.9, 0.5)
 	copy.phase2_approach_speed = _clamp(phase2_approach_speed, 0.5, HARD_MAX_SPEED, 3.8)
 	copy.phase2_raise_seconds = _clamp(phase2_raise_seconds, 0.5, 4.0, 1.2)
 	copy.phase2_combo = phase2_combo
+	copy.phase2_cross_furrow = phase2_cross_furrow
 	copy.cleave_radius = _clamp(cleave_radius, 2.0, 8.0, 5.0)
 	copy.cleave_arc_degrees = _clamp(cleave_arc_degrees, 30.0, 200.0, 150.0)
 	copy.cleave_windup_seconds = _clamp(cleave_windup_seconds, HARD_MIN_CLEAVE_WINDUP, 3.0, 1.2)
@@ -156,8 +169,10 @@ func gap_angle(ring_radius: float) -> float:
 
 
 func snapshot() -> Dictionary:
-	return {"phase2_health_fraction": phase2_health_fraction, "phase2_approach_speed": phase2_approach_speed,
-		"phase2_raise_seconds": phase2_raise_seconds, "phase2_combo": phase2_combo,
+	return {"catch_up_distance": catch_up_distance, "furrow_lead_seconds": furrow_lead_seconds,
+		"prediction_limit": prediction_limit, "phase2_health_fraction": phase2_health_fraction,
+		"phase2_approach_speed": phase2_approach_speed, "phase2_raise_seconds": phase2_raise_seconds,
+		"phase2_combo": phase2_combo, "phase2_cross_furrow": phase2_cross_furrow,
 		"cleave_radius": cleave_radius, "cleave_arc_degrees": cleave_arc_degrees,
 		"cleave_windup_seconds": cleave_windup_seconds, "cleave_active_seconds": cleave_active_seconds,
 		"furrow_length": furrow_length, "furrow_width": furrow_width, "furrow_warning_seconds": furrow_warning_seconds,

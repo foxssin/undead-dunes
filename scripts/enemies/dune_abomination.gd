@@ -302,7 +302,8 @@ var behavior_rng := RandomNumberGenerator.new()
 var body_root: Node3D
 var arm_pivots: Array[Node3D] = []
 const AbominationMotion := preload("res://scripts/presentation/actors/abomination_motion.gd")
-var _sheet: AbominationMotion
+const BossMotion := preload("res://scripts/presentation/actors/boss_motion.gd")
+var _sheet: BossMotion
 var lane: MeshInstance3D
 var lane_fill: MeshInstance3D
 var lane_material: StandardMaterial3D
@@ -1543,16 +1544,20 @@ func _bind_custom_visual(root: Node3D, _radius: float, height: float) -> void:
 func _sync_sheet() -> void:
 	if _sheet == null:
 		return
-	_sheet.face(facing, escalation_active)
+	_sync_body_sheet(escalation_active)
+	if state == BossState.WINDUP:
+		(_sheet as AbominationMotion).windup(active_pattern.kind, state_time / maxf(windup_seconds, 0.001))
+	elif state == BossState.ATTACK:
+		(_sheet as AbominationMotion).strike(active_pattern.kind, state_time, escalation_tune)
+
+
+func _sync_body_sheet(second_form: bool) -> void:
+	_sheet.face(facing, second_form)
 	match state:
 		BossState.EMERGE:
 			_sheet.rise(state_time / boss.emerge_seconds)
 		BossState.APPROACH:
 			_sheet.approach(state_time, velocity.x * velocity.x + velocity.z * velocity.z > 0.01)
-		BossState.WINDUP:
-			_sheet.windup(active_pattern.kind, state_time / maxf(windup_seconds, 0.001))
-		BossState.ATTACK:
-			_sheet.strike(active_pattern.kind, state_time, escalation_tune)
 		BossState.RECOVERY:
 			_sheet.recovery(state_time / maxf(_recovery_seconds(), 0.001))
 		BossState.BURROW:

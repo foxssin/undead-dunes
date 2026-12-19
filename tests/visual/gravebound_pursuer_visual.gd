@@ -269,11 +269,14 @@ func _fight_scenes() -> void:
 	boss.take_attributed_hit(float(boss.get("max_health")) * 0.5 + 1.0, DamageSource.PROJECTILE)
 	await physics(12)
 	check(bool(boss.call("is_phase2")), "phase2: entered at half health")
-	var blade: Node3D = boss.get("_blade_pivot")
-	check(blade != null and blade.rotation.x < -1.5, "phase2: the blade is raised overhead")
+	var sheet: Sprite3D = boss.get("visual_binding").model.get_node("Body")
+	check(sheet.is_visible_in_tree() and sheet.frame_coords.y in range(8, 16)
+		and sheet.frame_coords.x in range(12), "phase2: the raised blade is on the active body sheet")
 	arena.player.global_position = boss.global_position + Vector3(0.0, 0.0, 6.0)
 	await physics(10)
-	check(String(boss.call("get_phase_text")) == "THE BLADE IS RAISED", "phase2: the phase hint names the raised blade")
+	var hint := String(boss.call("get_phase_text"))
+	check(hint == "pursuer.blade_is_raised" and not tr(hint).is_empty() and tr(hint) != hint,
+		"phase2: the raised blade hint resolves through the catalog")
 	await capture("phase2")
 	# The genuine defeat and the special chest.
 	boss.take_attributed_hit(float(boss.get("health")) + 1.0, DamageSource.PROJECTILE)

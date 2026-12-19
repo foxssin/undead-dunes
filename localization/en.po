@@ -3269,6 +3269,9 @@ msgstr "RISING FROM THE GRAVE"
 msgid "pursuer.grave_cleave_get_out_of"
 msgstr "GRAVE CLEAVE - get out of the marked sector"
 
+msgid "pursuer.cross_furrow"
+msgstr "CROSS FURROW – leave both lanes"
+
 msgid "pursuer.death_furrow_leave_lane"
 msgstr "DEATH FURROW - leave the lane"
 

@@ -623,7 +623,7 @@ func _test_cleave() -> void:
 	var contact_active := false
 	var contact_other := false
 	var own_piece := true
-	var differs := false
+	var early_recovery := false
 	var faded_harmless := true
 	var seen_fading := false
 	for tick in range(240):
@@ -649,7 +649,7 @@ func _test_cleave() -> void:
 		own_piece = own_piece and uprights_in_own_piece(view)
 		var boss_state := int(boss.get("state"))
 		if phase == H_ACTIVE and boss_state == Fixture.S_RECOVERY:
-			differs = true
+			early_recovery = true
 		await physics_frame
 	print("info: cleave active uprights peak=%d first=%d feet=%d frames=%s" % [active_uprights, first_active_step_drawn, sickle_feet.size(),
 		str(sickle_frames.keys())])
@@ -659,8 +659,9 @@ func _test_cleave() -> void:
 		"the sickle cut sweeps across the sector (3 anchors, frames 0..2) only while the field piece is ACTIVE")
 	check(contact_active and not contact_other, "the sector is touchable only while ACTIVE (positive control), never in WARNING / FADING")
 	check(own_piece and seen_fading and faded_harmless, "uprights never leave the sector's footprint; the natural fade is a harmless remnant")
-	check(differs and Fixture.pieces_of(arena, Fixture.CLEAVE).is_empty(),
-		"the boss is already in RECOVERY while the field piece is still ACTIVE (the field drives the look); freed after the fade")
+	check(not early_recovery and int(boss.get("state")) == Fixture.S_RECOVERY
+			and Fixture.pieces_of(arena, Fixture.CLEAVE).is_empty(),
+		"recovery waits until the sector stops hurting and the field frees it after the fade")
 
 
 # ----------------------------------------------------------------- furrow --
@@ -920,7 +921,7 @@ func _furrow_spike_fit(arena: Node, tune: PursuerTuning) -> void:
 	check(narrow_ok and is_equal_approx(PursuerView.texel_size(Art.Kind.SICKLE), Art.PIXEL_SIZE)
 		and is_equal_approx(PursuerView.texel_size(Art.Kind.RIB), Art.PIXEL_SIZE)
 		and is_equal_approx(PursuerView.texel_size(Art.Kind.SPIKE), PursuerView.SPIKE_TEXEL),
-		"spike fit control: the whole-quad own-piece cull still refuses spikes that do not fit (narrow lane: 0 drawn, all counted); SICKLE / RIB keep 0.055 m texels")
+		"spike fit control: narrow lane draws zero, counts all refused spikes and retains the shared texel size")
 
 
 # ------------------------------------------------------------------- ring --
