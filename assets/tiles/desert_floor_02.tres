@@ -1,0 +1,11 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" uid="uid://gknta0ilmitb" path="res://assets/tiles/desert_warp.gdshader" id="1_cuuc6"]
+[ext_resource type="Texture2D" uid="uid://bb5vijl7r3u2y" path="res://assets/tiles/desert_floor_02.png" id="2_cuuc6"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_cuuc6")
+shader_parameter/albedo_tex = ExtResource("2_cuuc6")
+shader_parameter/texture_scale = 0.078125
+shader_parameter/roughness_val = 0.90000004275

@@ -7,5 +7,5 @@
 render_priority = 0
 shader = ExtResource("1_cuuc6")
 shader_parameter/albedo_tex = ExtResource("2_cuuc6")
-shader_parameter/texture_scale = 0.078125
+shader_parameter/texture_scale = 0.3125
 shader_parameter/roughness_val = 0.90000004275

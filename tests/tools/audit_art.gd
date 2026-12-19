@@ -67,10 +67,12 @@ func check_world_scale() -> void:
 		var look := load("res://data/appearances/weapon_looks/"+name+"_look.tres")
 		if not is_equal_approx(float(look.get("pixel_size")),0.025):
 			failures += 1
-	var sand := load("res://assets/tiles/desert_floor_03.tres") as ShaderMaterial
-	var tile := sand.get_shader_parameter("albedo_tex") as Texture2D
-	if not is_equal_approx(tile.get_width() * float(sand.get_shader_parameter("texture_scale")),40.0):
-		failures += 1
+	for path in ["res://assets/tiles/desert_floor_02.tres", "res://assets/tiles/desert_floor_03.tres"]:
+		var sand := load(path) as ShaderMaterial
+		var tile := sand.get_shader_parameter("albedo_tex") as Texture2D
+		if not is_equal_approx(tile.get_width() * float(sand.get_shader_parameter("texture_scale")), 40.0):
+			printerr("Unexpected world texel density in ", path)
+			failures += 1
 
 func _initialize() -> void:
 	for folder in ["assets","scripts","scenes","data"]:
