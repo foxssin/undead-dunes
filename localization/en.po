@@ -6128,3 +6128,153 @@ msgstr "Death March (Necropolis Survive 5/15 Min timelines):"
 
 msgid "debug.ui.next_death_march"
 msgstr "Clock to next Death March"
+
+msgid "shop.collection"
+msgstr "Shop & collection"
+
+msgid "shop.appearance"
+msgstr "Appearance"
+
+msgid "shop.balance"
+msgstr "{coins} coins"
+
+msgid "shop.weapon"
+msgstr "Weapons"
+
+msgid "shop.outfit"
+msgstr "Outfits"
+
+msgid "shop.all"
+msgstr "All items"
+
+msgid "shop.owned"
+msgstr "Owned"
+
+msgid "shop.sale"
+msgstr "For coins"
+
+msgid "shop.earn"
+msgstr "Rewards"
+
+msgid "shop.default"
+msgstr "Original"
+
+msgid "shop.common"
+msgstr "Common"
+
+msgid "shop.rare"
+msgstr "Rare"
+
+msgid "shop.epic"
+msgstr "Epic"
+
+msgid "shop.legendary"
+msgstr "Legendary"
+
+msgid "shop.placeholder"
+msgstr "Preview art"
+
+msgid "shop.locked"
+msgstr "Character locked"
+
+msgid "shop.preview"
+msgstr "Preview only"
+
+msgid "shop.current"
+msgstr "Equipped"
+
+msgid "shop.wear"
+msgstr "Equip"
+
+msgid "shop.unavailable"
+msgstr "Locked"
+
+msgid "shop.empty"
+msgstr "No matching items"
+
+msgid "shop.name"
+msgstr "{name}  ·  {rarity}"
+
+msgid "shop.first"
+msgstr "Win a 5-minute run with {hero}."
+
+msgid "shop.both"
+msgstr "15-minute wins as {hero}  ·  Desert Dunes {desert}/1  ·  Necropolis {necro}/1"
+
+msgid "shop.achievement"
+msgstr "Achievement · {name}  ·  {value}/{goal}"
+
+msgid "shop.price"
+msgstr "Price · {coins} coins"
+
+msgid "shop.missing"
+msgstr "Missing {coins} coins"
+
+msgid "shop.buy"
+msgstr "Buy"
+
+msgid "shop.purchased"
+msgstr "Purchased"
+
+msgid "shop.cancel"
+msgstr "Cancel"
+
+msgid "shop.confirm"
+msgstr "Buy {name} for {price} coins? Balance: {before} → {after}"
+
+msgid "shop.error"
+msgstr "Could not save this change. Check your profile and try again."
+
+msgid "shop.gun_brass"
+msgstr "Brass Grip"
+
+msgid "shop.gun_trail"
+msgstr "Dustcoat"
+
+msgid "shop.scatter_iron"
+msgstr "Ironwood"
+
+msgid "shop.scatter_convoy"
+msgstr "Caravan Guard"
+
+msgid "shop.reaper_flint"
+msgstr "Flint"
+
+msgid "shop.reaper_linen"
+msgstr "Desert Linen"
+
+msgid "shop.gun_vulture"
+msgstr "Vulture Feather"
+
+msgid "shop.gun_hunter"
+msgstr "Pathfinder"
+
+msgid "shop.scatter_burrow"
+msgstr "Stinger Breaker"
+
+msgid "shop.scatter_cistern"
+msgstr "Cistern Guard"
+
+msgid "shop.reaper_mirror"
+msgstr "Mirror Edge"
+
+msgid "shop.reaper_twilight"
+msgstr "Two Faces"
+
+msgid "shop.gun_noon"
+msgstr "High Noon"
+
+msgid "shop.scatter_thunder"
+msgstr "Thunder Barrel"
+
+msgid "shop.reaper_eclipse"
+msgstr "Eclipse"
+
+msgid "shop.gun_sunset"
+msgstr "Last Sunset"
+
+msgid "shop.scatter_bastion"
+msgstr "Basalt Guard"
+
+msgid "shop.reaper_regent"
+msgstr "Regent of Silence"

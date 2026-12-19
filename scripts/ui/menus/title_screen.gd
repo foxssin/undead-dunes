@@ -37,6 +37,8 @@ var quitting := false
 @onready var quit_button: Button = $MarginContainer/VBoxContainer/MenuButtons/QuitButton
 @onready var audio_options: Control = $AudioOptions
 # Read-only meta-progression view (achievements and content availability).
+@onready var shop_button: Button = $MarginContainer/VBoxContainer/MenuButtons/ShopButton
+@onready var shop_screen: Control = $ShopScreen
 @onready var progress_button: Button = $MarginContainer/VBoxContainer/MenuButtons/ProgressButton
 @onready var progress_screen: Control = $ProgressScreen
 @onready var menu_root: Control = $MarginContainer
@@ -125,6 +127,8 @@ func _ready() -> void:
 	audio_options.call(&"enable_profile_erase")
 	GameProgress.progress_erased.connect(_on_progress_erased)
 	progress_button.pressed.connect(_open_progress)
+	shop_button.pressed.connect(_open_shop)
+	shop_screen.connect(&"closed", _close_shop)
 	progress_screen.connect(&"closed", _close_progress)
 	# Left/Right cycles the mode without opening the popup.
 	mode_selector.gui_input.connect(_cycle_mode)
@@ -162,7 +166,7 @@ func _connect_focus_indicators() -> void:
 	# Hide indicators until the first focus event resolves after layout.
 	indicator_left.hide()
 	indicator_right.hide()
-	for control: Control in [mode_selector, start_button, progress_button, options_button, quit_button]:
+	for control: Control in [mode_selector, start_button, progress_button, shop_button, options_button, quit_button]:
 		control.focus_entered.connect(_move_indicators_to.bind(control))
 		control.mouse_entered.connect(_on_control_hovered.bind(control))
 
@@ -212,7 +216,7 @@ func _on_entry_frame() -> void:
 func _restore_entry_focus() -> void:
 	# Start keeps (or regains) the focus unless the player already acted or a
 	# modal / the quit sequence owns the screen.
-	if quitting or _entry_input_seen or audio_options.visible or progress_screen.visible:
+	if quitting or _entry_input_seen or audio_options.visible or progress_screen.visible or shop_screen.visible:
 		return
 	if MenuFocus.can_focus(start_button) and not start_button.has_focus():
 		start_button.grab_focus()
@@ -269,7 +273,7 @@ func _set_indicators_visible(visible_state: bool) -> void:
 func _link_focus() -> void:
 	# Explicit wrap-around order (mode -> start -> progress -> options ->
 	# quit), so the D-pad and arrows never depend on geometric guesses.
-	MenuFocus.link_vertical([mode_selector, start_button, progress_button, options_button, quit_button])
+	MenuFocus.link_vertical([mode_selector, start_button, progress_button, shop_button, options_button, quit_button])
 
 
 func _cycle_mode(event: InputEvent) -> void:
@@ -304,6 +308,19 @@ func _close_options() -> void:
 	options_button.grab_focus()
 
 
+func _open_shop() -> void:
+	if quitting:
+		return
+	_set_menu_enabled(false)
+	GameAudio.play_sfx(&"ui_select")
+	shop_screen.call(&"present", RunSession.selected_character)
+
+
+func _close_shop() -> void:
+	_set_menu_enabled(true)
+	shop_button.grab_focus()
+
+
 func _open_progress() -> void:
 	# Same modal rules as Options: the menu behind is disabled and cannot
 	# take focus; Back closes only the Progress screen.
@@ -320,7 +337,7 @@ func _close_progress() -> void:
 
 
 func _set_menu_enabled(enabled: bool) -> void:
-	for button in [start_button, progress_button, options_button, quit_button, mode_selector]:
+	for button in [start_button, progress_button, shop_button, options_button, quit_button, mode_selector]:
 		button.disabled = not enabled
 	MenuFocus.set_branch_focus(menu_root, enabled)
 	_set_indicators_visible(enabled)
@@ -372,6 +389,7 @@ func _quit_game() -> void:
 	quit_button.disabled = true
 	options_button.disabled = true
 	progress_button.disabled = true
+	shop_button.disabled = true
 	mode_selector.disabled = true
 	# Stop old effects, play a short closing cue and fade the loop. Give
 	# the audio mixer time to release playback references before shutdown;

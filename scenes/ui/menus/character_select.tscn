@@ -1,5 +1,6 @@
 [gd_scene format=3]
 
+[ext_resource type="PackedScene" path="res://scenes/ui/progression/shop_screen.tscn" id="shop"]
 [ext_resource type="Script" uid="uid://dqhs7qdskv25h" path="res://scripts/ui/menus/character_select.gd" id="1"]
 [ext_resource type="Texture2D" path="res://assets/tiles/desert_floor_01.png" id="3"]
 
@@ -107,3 +108,7 @@ text = "prompt.play"
 layout_mode = 2
 theme_override_font_sizes/font_size = 14
 horizontal_alignment = 1
+
+[node name="ShopScreen" parent="." instance=ExtResource("shop")]
+visible = false
+layout_mode = 1

@@ -1,0 +1,154 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/progression/shop_screen.gd" id="1"]
+
+[sub_resource type="StyleBoxFlat" id="panel"]
+bg_color = Color(0.13, 0.095, 0.14, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.75, 0.51, 0.32, 1)
+content_margin_left = 28
+content_margin_right = 28
+content_margin_top = 22
+content_margin_bottom = 22
+
+[sub_resource type="Theme" id="shop_theme"]
+default_font_size = 19
+
+[node name="ShopScreen" type="ColorRect"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.04, 0.03, 0.055, 0.93)
+theme = SubResource("shop_theme")
+script = ExtResource("1")
+
+[node name="Center" type="CenterContainer" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Panel" type="PanelContainer" parent="Center"]
+layout_mode = 2
+theme_override_styles/panel = SubResource("panel")
+
+[node name="Column" type="VBoxContainer" parent="Center/Panel"]
+layout_mode = 2
+custom_minimum_size = Vector2(854, 0)
+theme_override_constants/separation = 15
+
+[node name="Header" type="HBoxContainer" parent="Center/Panel/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+
+
+[node name="Title" type="Label" parent="Center/Panel/Column/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "shop.collection"
+theme_override_font_sizes/font_size = 30
+theme_override_colors/font_color = Color(1, 0.78, 0.41, 1)
+
+[node name="Wallet" type="Label" parent="Center/Panel/Column/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+
+
+[node name="Tabs" type="HBoxContainer" parent="Center/Panel/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Character" type="OptionButton" parent="Center/Panel/Column/Tabs"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+custom_minimum_size = Vector2(210, 44)
+
+[node name="Slot" type="OptionButton" parent="Center/Panel/Column/Tabs"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+custom_minimum_size = Vector2(210, 44)
+
+[node name="Filter" type="OptionButton" parent="Center/Panel/Column/Tabs"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+custom_minimum_size = Vector2(210, 44)
+
+[node name="Body" type="HBoxContainer" parent="Center/Panel/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="Choices" type="VBoxContainer" parent="Center/Panel/Column/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(360, 256)
+theme_override_constants/separation = 9
+
+[node name="Item0" type="Button" parent="Center/Panel/Column/Body/Choices"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 57)
+
+[node name="Item1" type="Button" parent="Center/Panel/Column/Body/Choices"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 57)
+
+[node name="Item2" type="Button" parent="Center/Panel/Column/Body/Choices"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 57)
+
+[node name="Item3" type="Button" parent="Center/Panel/Column/Body/Choices"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 57)
+
+[node name="Preview" type="TextureRect" parent="Center/Panel/Column/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(336, 256)
+texture_filter = 1
+expand_mode = 1
+stretch_mode = 5
+size_flags_horizontal = 3
+
+[node name="Detail" type="Label" parent="Center/Panel/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(820, 118)
+theme_override_font_sizes/font_size = 17
+autowrap_mode = 3
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Actions" type="HBoxContainer" parent="Center/Panel/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="Back" type="Button" parent="Center/Panel/Column/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(230, 46)
+size_flags_horizontal = 3
+text = "prompt.back"
+
+[node name="Apply" type="Button" parent="Center/Panel/Column/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(230, 46)
+size_flags_horizontal = 3
+
+[node name="Confirm" type="ConfirmationDialog" parent="."]
+unique_name_in_owner = true
+title = "shop.collection"

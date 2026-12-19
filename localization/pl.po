@@ -5837,3 +5837,153 @@ msgstr "Marsz Śmierci (Nekropolia, osie czasu Przetrwaj 5/15 min):"
 
 msgid "debug.ui.next_death_march"
 msgstr "Zegar do następnego Marszu Śmierci"
+
+msgid "shop.collection"
+msgstr "Sklep i kolekcja"
+
+msgid "shop.appearance"
+msgstr "Wygląd"
+
+msgid "shop.balance"
+msgstr "Monety: {coins}"
+
+msgid "shop.weapon"
+msgstr "Broń"
+
+msgid "shop.outfit"
+msgstr "Stroje"
+
+msgid "shop.all"
+msgstr "Wszystkie"
+
+msgid "shop.owned"
+msgstr "Posiadane"
+
+msgid "shop.sale"
+msgstr "Za monety"
+
+msgid "shop.earn"
+msgstr "Nagrody"
+
+msgid "shop.default"
+msgstr "Podstawowy"
+
+msgid "shop.common"
+msgstr "Zwykły"
+
+msgid "shop.rare"
+msgstr "Rzadki"
+
+msgid "shop.epic"
+msgstr "Epicki"
+
+msgid "shop.legendary"
+msgstr "Legendarny"
+
+msgid "shop.placeholder"
+msgstr "Grafika tymczasowa"
+
+msgid "shop.locked"
+msgstr "Postać zablokowana"
+
+msgid "shop.preview"
+msgstr "Tylko podgląd"
+
+msgid "shop.current"
+msgstr "Wyposażono"
+
+msgid "shop.wear"
+msgstr "Załóż"
+
+msgid "shop.unavailable"
+msgstr "Zablokowano"
+
+msgid "shop.empty"
+msgstr "Brak pasujących przedmiotów"
+
+msgid "shop.name"
+msgstr "{name}  ·  {rarity}"
+
+msgid "shop.first"
+msgstr "Wygraj 5-minutowy bieg postacią {hero}."
+
+msgid "shop.both"
+msgstr "Wygrane 15-minutowe jako {hero}  ·  Desert Dunes {desert}/1  ·  Necropolis {necro}/1"
+
+msgid "shop.achievement"
+msgstr "Osiągnięcie · {name}  ·  {value}/{goal}"
+
+msgid "shop.price"
+msgstr "Cena · {coins} monet"
+
+msgid "shop.missing"
+msgstr "Brakuje monet: {coins}"
+
+msgid "shop.buy"
+msgstr "Kup"
+
+msgid "shop.purchased"
+msgstr "Kupiono"
+
+msgid "shop.cancel"
+msgstr "Anuluj"
+
+msgid "shop.confirm"
+msgstr "Kupić {name} za {price} monet? Saldo: {before} → {after}"
+
+msgid "shop.error"
+msgstr "Nie zapisano zmiany. Sprawdź profil i spróbuj ponownie."
+
+msgid "shop.gun_brass"
+msgstr "Mosiężny chwyt"
+
+msgid "shop.gun_trail"
+msgstr "Płaszcz pustyni"
+
+msgid "shop.scatter_iron"
+msgstr "Żelazne drewno"
+
+msgid "shop.scatter_convoy"
+msgstr "Straż karawany"
+
+msgid "shop.reaper_flint"
+msgstr "Krzemień"
+
+msgid "shop.reaper_linen"
+msgstr "Pustynny len"
+
+msgid "shop.gun_vulture"
+msgstr "Pióro sępa"
+
+msgid "shop.gun_hunter"
+msgstr "Tropiciel"
+
+msgid "shop.scatter_burrow"
+msgstr "Łamacz żądeł"
+
+msgid "shop.scatter_cistern"
+msgstr "Straż cysterny"
+
+msgid "shop.reaper_mirror"
+msgstr "Lustrzane ostrze"
+
+msgid "shop.reaper_twilight"
+msgstr "Dwa oblicza"
+
+msgid "shop.gun_noon"
+msgstr "Samo południe"
+
+msgid "shop.scatter_thunder"
+msgstr "Grzmiąca lufa"
+
+msgid "shop.reaper_eclipse"
+msgstr "Zaćmienie"
+
+msgid "shop.gun_sunset"
+msgstr "Ostatni zachód"
+
+msgid "shop.scatter_bastion"
+msgstr "Bazaltowa straż"
+
+msgid "shop.reaper_regent"
+msgstr "Regent ciszy"

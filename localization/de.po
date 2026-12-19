@@ -5837,3 +5837,153 @@ msgstr "Todesmarsch (Zeitleisten der Nekropole für 5/15 Min. überleben):"
 
 msgid "debug.ui.next_death_march"
 msgstr "Uhr zum nächsten Todesmarsch"
+
+msgid "shop.collection"
+msgstr "Shop & Sammlung"
+
+msgid "shop.appearance"
+msgstr "Aussehen"
+
+msgid "shop.balance"
+msgstr "{coins} Münzen"
+
+msgid "shop.weapon"
+msgstr "Waffen"
+
+msgid "shop.outfit"
+msgstr "Outfits"
+
+msgid "shop.all"
+msgstr "Alle anzeigen"
+
+msgid "shop.owned"
+msgstr "In Besitz"
+
+msgid "shop.sale"
+msgstr "Für Münzen"
+
+msgid "shop.earn"
+msgstr "Belohnungen"
+
+msgid "shop.default"
+msgstr "Standard"
+
+msgid "shop.common"
+msgstr "Gewöhnlich"
+
+msgid "shop.rare"
+msgstr "Selten"
+
+msgid "shop.epic"
+msgstr "Episch"
+
+msgid "shop.legendary"
+msgstr "Legendär"
+
+msgid "shop.placeholder"
+msgstr "Platzhaltergrafik"
+
+msgid "shop.locked"
+msgstr "Charakter gesperrt"
+
+msgid "shop.preview"
+msgstr "Nur Vorschau"
+
+msgid "shop.current"
+msgstr "Ausgerüstet"
+
+msgid "shop.wear"
+msgstr "Ausrüsten"
+
+msgid "shop.unavailable"
+msgstr "Gesperrt"
+
+msgid "shop.empty"
+msgstr "Keine passenden Skins"
+
+msgid "shop.name"
+msgstr "{name}  ·  {rarity}"
+
+msgid "shop.first"
+msgstr "Gewinne einen 5-Minuten-Run mit {hero}."
+
+msgid "shop.both"
+msgstr "15-Minuten-Siege mit {hero}  ·  Wüstendünen {desert}/1  ·  Nekropolis {necro}/1"
+
+msgid "shop.achievement"
+msgstr "Erfolg · {name}  ·  {value}/{goal}"
+
+msgid "shop.price"
+msgstr "Preis · {coins} Münzen"
+
+msgid "shop.missing"
+msgstr "Es fehlen {coins} Münzen"
+
+msgid "shop.buy"
+msgstr "Kaufen"
+
+msgid "shop.purchased"
+msgstr "Gekauft"
+
+msgid "shop.cancel"
+msgstr "Abbrechen"
+
+msgid "shop.confirm"
+msgstr "{name} für {price} Münzen kaufen? Guthaben: {before} → {after}"
+
+msgid "shop.error"
+msgstr "Änderung nicht gespeichert. Prüfe dein Profil und versuche es erneut."
+
+msgid "shop.gun_brass"
+msgstr "Messinggriff"
+
+msgid "shop.gun_trail"
+msgstr "Staubmantel"
+
+msgid "shop.scatter_iron"
+msgstr "Eisenholz"
+
+msgid "shop.scatter_convoy"
+msgstr "Karawanenwache"
+
+msgid "shop.reaper_flint"
+msgstr "Feuerstein"
+
+msgid "shop.reaper_linen"
+msgstr "Wüstenleinen"
+
+msgid "shop.gun_vulture"
+msgstr "Geierfeder"
+
+msgid "shop.gun_hunter"
+msgstr "Fährtenleser"
+
+msgid "shop.scatter_burrow"
+msgstr "Stachelbrecher"
+
+msgid "shop.scatter_cistern"
+msgstr "Zisternenwache"
+
+msgid "shop.reaper_mirror"
+msgstr "Spiegelschneide"
+
+msgid "shop.reaper_twilight"
+msgstr "Zwei Gesichter"
+
+msgid "shop.gun_noon"
+msgstr "Mittagssonne"
+
+msgid "shop.scatter_thunder"
+msgstr "Donnerlauf"
+
+msgid "shop.reaper_eclipse"
+msgstr "Finsternis"
+
+msgid "shop.gun_sunset"
+msgstr "Letztes Abendrot"
+
+msgid "shop.scatter_bastion"
+msgstr "Basaltgarde"
+
+msgid "shop.reaper_regent"
+msgstr "Regent der Stille"

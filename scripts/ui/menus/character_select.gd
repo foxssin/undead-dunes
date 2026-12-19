@@ -55,6 +55,8 @@ const INFO_COLOR := Color(0.95, 0.88, 0.74)
 @onready var cards_grid: GridContainer = $MarginContainer/VBoxContainer/ScrollContainer/CenterContainer/CardsGrid
 @onready var scroll: ScrollContainer = $MarginContainer/VBoxContainer/ScrollContainer
 @onready var selected_label: Label = $MarginContainer/VBoxContainer/SelectedLabel
+@onready var shop_screen: Control = $ShopScreen
+var shop_button: Button
 @onready var play_button: Button = $MarginContainer/VBoxContainer/Actions/PlayButton
 @onready var back_button: Button = $MarginContainer/VBoxContainer/Actions/BackButton
 @onready var hint_label: Label = $MarginContainer/VBoxContainer/Hint
@@ -252,6 +254,8 @@ func _exit_tree() -> void:
 		GameLocale.locale_changed.disconnect(_on_locale_changed)
 
 func _input(event: InputEvent) -> void:
+	if shop_screen.visible:
+		return
 	if leaving or event.is_echo():
 		return
 	# Menu-only shortcut: fixed M / west face button, independent of gameplay
@@ -288,6 +292,8 @@ func _input(event: InputEvent) -> void:
 		_open_loadout()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if shop_screen.visible:
+		return
 	# Back/Escape returns to the title; Start (pause action) plays. GUI
 	# controls get the event first, so an open popup is never bypassed.
 	if leaving or loadout_modal.visible or _skill_tree_open() or event.is_echo():
@@ -354,7 +360,10 @@ func _link_focus() -> void:
 	MenuFocus.link_pair(skill_tree_button, SIDE_TOP, selected_card)
 	MenuFocus.link_pair(skill_tree_button, SIDE_BOTTOM, play_button)
 	MenuFocus.link_pair(skill_tree_button, SIDE_LEFT, loadout_button)
-	MenuFocus.link_pair(skill_tree_button, SIDE_RIGHT, skill_tree_button)
+	MenuFocus.link_pair(skill_tree_button, SIDE_RIGHT, shop_button)
+	MenuFocus.link_pair(shop_button, SIDE_LEFT, skill_tree_button)
+	MenuFocus.link_pair(shop_button, SIDE_TOP, selected_card)
+	MenuFocus.link_pair(shop_button, SIDE_BOTTOM, play_button)
 	for button: Button in [back_button, play_button]:
 		var above: Control = loadout_target if loadout_target != null else selected_card
 		MenuFocus.link_pair(button, SIDE_TOP, above if above != null else button)
@@ -621,6 +630,12 @@ func _build_ultimate_panel() -> void:
 	skill_tree_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	skill_tree_button.pressed.connect(_open_skill_tree)
 	actions.add_child(skill_tree_button)
+	shop_button = Button.new()
+	shop_button.text = LocText.mark("shop.appearance")
+	shop_button.custom_minimum_size.y = 40
+	actions.add_child(shop_button)
+	shop_button.pressed.connect(_open_shop)
+	shop_screen.connect(&"closed", _close_shop)
 	wallet_label = Label.new()
 	wallet_label.name = "WalletSummary"
 	wallet_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
@@ -643,6 +658,22 @@ func _build_ultimate_panel() -> void:
 
 func _skill_tree_open() -> bool:
 	return skill_tree_modal != null and skill_tree_modal.visible
+
+func _open_shop() -> void:
+	if leaving or loadout_modal.visible or _skill_tree_open():
+		return
+	MenuFocus.set_branch_focus($MarginContainer, false)
+	shop_screen.move_to_front()
+	shop_screen.call("present", selected_id)
+	GameAudio.play_sfx(&"ui_select")
+
+
+func _close_shop() -> void:
+	MenuFocus.set_branch_focus($MarginContainer, true)
+	_render_ultimates()
+	_link_focus()
+	shop_button.grab_focus()
+
 
 func _open_skill_tree() -> void:
 	if leaving or loadout_modal.visible or _skill_tree_open():
