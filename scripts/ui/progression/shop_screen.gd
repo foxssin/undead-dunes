@@ -5,8 +5,11 @@ signal closed
 const Book := preload("res://data/progression/cosmetics.tres")
 const Item := preload("res://scripts/progression/cosmetics/skin.gd")
 const Characters := preload("res://scripts/characters/character_catalog.gd")
+const SidearmArt := preload("res://scripts/presentation/actors/sidearm_art.gd")
+const Motion := preload("res://scripts/presentation/actors/gunslinger_motion.gd")
+const GUN_SHEET := preload("res://assets/sprites/gunslinger/motion.png")
+const PREVIEW_FACING := 1
 const RIGS := {
-	&"gunslinger": preload("res://scenes/actors/visuals/gunslinger_rig.tscn"),
 	&"desert_reaper": preload("res://scenes/actors/visuals/desert_reaper_rig.tscn"),
 	&"scattergunner": preload("res://scenes/actors/visuals/scattergunner_rig.tscn"),
 }
@@ -31,6 +34,7 @@ var items: Array[Item] = []
 var selected := 0
 var quote: Dictionary
 var rig: Node3D
+var gun_body: Sprite2D
 var held: Sprite2D
 
 
@@ -124,8 +128,13 @@ func _select(i: int) -> void:
 		else:
 			weapon = item
 	%Portrait.texture = Book.portrait_for(Characters.get_definition(heroes.get_selected_id()), outfit)
-	rig.call(&"set_outfit_tint", outfit.tint if outfit != null else Color.WHITE)
-	held.modulate = weapon.tint if weapon != null else Color.WHITE
+	if gun_body != null:
+		var row := int(Motion.OUTFITS.get(outfit.id, 0)) if outfit != null else 0
+		gun_body.frame_coords = Vector2i(Motion.AIM, row * 8 + PREVIEW_FACING)
+		SidearmArt.preview(weapon.id if weapon != null else &"", PREVIEW_FACING, Motion.AIM, held)
+	else:
+		rig.call(&"set_outfit_tint", outfit.tint if outfit != null else Color.WHITE)
+		held.modulate = weapon.tint if weapon != null else Color.WHITE
 	for n in choices.size():
 		choices[n].modulate = Color.WHITE if i == n else Color("#aea4ac")
 	apply.disabled = true
@@ -221,6 +230,8 @@ func _cancel() -> void:
 func _clear_preview() -> void:
 	%Portrait.texture = null
 	%Preview.texture = null
+	gun_body = null
+	held = null
 	if rig != null:
 		rig.queue_free()
 		rig = null
@@ -228,6 +239,9 @@ func _clear_preview() -> void:
 
 func _create_preview() -> void:
 	_clear_preview()
+	if character == &"gunslinger":
+		_create_sheet_preview()
+		return
 	rig = RIGS[character].instantiate()
 	rig.visible = false
 	add_child(rig)
@@ -253,4 +267,28 @@ func _create_preview() -> void:
 	held.texture = look.sprite_frames.get_frame_texture(&"idle", 0)
 	held.offset = -look.grip
 	held.position = (bones.get_node("Spine/NearArm/Forearm/Grip") as Marker2D).global_position.round()
+	%Preview.texture = viewport.get_texture()
+
+
+func _create_sheet_preview() -> void:
+	# Keep the preview at an integer multiple of the gameplay texel size.
+	# The held model is a separate child, so changing weapons keeps the suit.
+	rig = Node3D.new()
+	add_child(rig)
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(168, 128)
+	viewport.transparent_bg = true
+	viewport.disable_3d = true
+	viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	rig.add_child(viewport)
+	gun_body = Sprite2D.new()
+	gun_body.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	gun_body.texture = GUN_SHEET
+	gun_body.hframes = 24
+	gun_body.vframes = 32
+	gun_body.position = Vector2(70, 60)
+	gun_body.scale = Vector2(2, 2)
+	viewport.add_child(gun_body)
+	held = Sprite2D.new()
+	gun_body.add_child(held)
 	%Preview.texture = viewport.get_texture()

@@ -535,12 +535,13 @@ func _test_weapons() -> void:
 		var body_mesh := hero.get("body_mesh") as MeshInstance3D
 		var scene_sprite := hero.get_node("AnimatedSprite3D") as AnimatedSprite3D
 		if character == GUNSLINGER:
-			# New default: rig + separate animated pistol; the preview frames
+			# New default: motion sheet + separate animated pistol; the preview frames
 			# stay on the (hidden) scene sprite (legacy art: see "cover").
 			check(hero.get("body_sprite") == null and not scene_sprite.visible and not body_mesh.visible
-				and rig_billboard(hero) and hero.get("visual_binding") != null and weapon_node.visible and scene_sprite.sprite_frames != null
+				and view.sidearm_sprite != null and view.sidearm_sprite.texture != null
+				and hero.get("visual_binding").model.has_method(&"snap_shot") and weapon_node.visible and scene_sprite.sprite_frames != null
 				and scene_sprite.sprite_frames.has_animation(&"walk_right") and near(scene_sprite.pixel_size, 0.035),
-				"Gunslinger: the rig with the separate animated pistol; the original sprite node and frames are kept")
+				"Gunslinger: the motion sheet with the separate animated pistol; the original sprite node and frames are kept")
 		else:
 			var binding: Object = hero.get("visual_binding")
 			var model := binding.get("model") as Node3D if binding != null else null

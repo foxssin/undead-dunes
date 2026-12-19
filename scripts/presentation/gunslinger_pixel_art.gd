@@ -201,13 +201,17 @@ render_mode unshaded, cull_disabled, shadows_disabled;
 // atlas cell (u, v, width, height); there is no TIME: every frame index is
 // chosen on the CPU from the gameplay clock.
 uniform sampler2D atlas : source_color, filter_nearest, repeat_disable;
+uniform sampler2D sidearms : source_color, filter_nearest, repeat_disable;
+varying flat float weapon_cell;
 
 void vertex() {
-	UV = INSTANCE_CUSTOM.xy + UV * INSTANCE_CUSTOM.zw;
+	// Negative cell width selects the dedicated pistol sheet in the same batch.
+	weapon_cell = INSTANCE_CUSTOM.z;
+	UV = INSTANCE_CUSTOM.xy + UV * abs(INSTANCE_CUSTOM.zw);
 }
 
 void fragment() {
-	vec4 texel = texture(atlas, UV);
+	vec4 texel = weapon_cell < 0.0 ? texture(sidearms, UV) : texture(atlas, UV);
 	ALBEDO = texel.rgb;
 	ALPHA = texel.a;
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
@@ -360,6 +364,7 @@ static func upright_material() -> ShaderMaterial:
 		_material = ShaderMaterial.new()
 		_material.shader = shader
 		_material.set_shader_parameter(&"atlas", atlas_texture())
+		_material.set_shader_parameter(&"sidearms", preload("res://assets/sprites/weapons/sidearms.png"))
 	return _material
 
 

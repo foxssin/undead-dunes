@@ -91,8 +91,12 @@ func run() -> void:
 				await capture("")
 				var expected := book.equipped(history, shop.character, "outfit")
 				var expected_tint := expected.tint if expected != null else Color.WHITE
-				check(shop.rig.get_node("Rig/Bones/Spine/Art").self_modulate.is_equal_approx(expected_tint), "fabric")
-				check(shop.rig.get_node("Rig/Bones").modulate == Color.WHITE, "face stays neutral")
+				if shop.character == &"gunslinger":
+					check(shop.gun_body.frame_coords == Vector2i(18, row * 8 + shop.PREVIEW_FACING), "outfit row")
+					check(shop.gun_body.modulate == Color.WHITE and shop.held.texture != null, "independent weapon")
+				else:
+					check(shop.rig.get_node("Rig/Bones/Spine/Art").self_modulate.is_equal_approx(expected_tint), "fabric")
+					check(shop.rig.get_node("Rig/Bones").modulate == Color.WHITE, "face stays neutral")
 				var sprite: Image = shop.get_node("%Preview").texture.get_image()
 				sprite.convert(Image.FORMAT_RGBA8)
 				check(sprite.get_used_rect().size.y > 55, "full preview")
@@ -120,7 +124,7 @@ func run() -> void:
 	var player = load("res://scenes/player/player.tscn").instantiate()
 	root.add_child(player)
 	var brass := book.find(&"gun_brass").tint
-	check(player.weapon_look_view.held.modulate.is_equal_approx(brass), "held weapon")
+	check(player.weapon_look_view.sidearm_index == 1 and player.weapon_look_view.sidearm_sprite.texture != null, "held weapon")
 	check(player.ultimate_accent(&"sun_lance").is_equal_approx(brass), "personal accent")
 	check(shop.LOOKS[&"gunslinger"].ultimate_accent == Color.WHITE, "shared asset stays neutral")
 	player.queue_free()

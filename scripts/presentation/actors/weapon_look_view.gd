@@ -105,9 +105,53 @@ var hand_solver := Callable()
 var held: Sprite2D
 var grip_marker: Marker2D
 var projected_tip := Vector2.ZERO
+const Sidearms := preload("res://scripts/presentation/actors/sidearm_art.gd")
+var sidearm_index := 0
+var allow_sidearm := true
+var sidearm_sprite: Sprite3D
+
+
+func _bind_sidearm() -> void:
+	# Keep the original animation clock for overrides, diagnostics and the
+	# shared attack lifecycle. Only the directional layer is visible.
+	modulate.a = 0.0
+	sidearm_sprite = Sprite3D.new()
+	sidearm_sprite.name = "Sidearm"
+	sidearm_sprite.pixel_size = Sidearms.PIXEL_SIZE
+	sidearm_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	sidearm_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	sidearm_sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sidearm_sprite.texture = Sidearms.ATLAS
+	sidearm_sprite.region_enabled = true
+	sidearm_sprite.visible = false
+	sidearm_sprite.top_level = true
+	# A Sprite3D directly parented to an AnimatedSprite3D inherits its
+	# modulation, including the hidden legacy sprite's zero alpha.
+	var socket := Node3D.new()
+	socket.name = "HandSocket"
+	add_child(socket)
+	socket.add_child(sidearm_sprite)
+
+
+func _sync_sidearm(axes: Basis) -> void:
+	var model := binding.model
+	var pose: int = model.get("pose")
+	sidearm_sprite.visible = pose >= 16 and pose <= 22
+	if not sidearm_sprite.visible:
+		return
+	var facing: int = model.get("facing")
+	var hand: Vector3 = model.call(&"cell_point", Sidearms.grip(facing, pose))
+	var depth := -0.035 if facing in [3, 4, 5] else 0.035
+	sidearm_sprite.region_rect = Sidearms.cell(sidearm_index, facing, Sidearms.phase(pose))
+	sidearm_sprite.global_transform = Transform3D(axes, hand + axes.z * depth)
+	projected_tip = Sidearms.tip(sidearm_index, facing, pose) * Sidearms.PIXEL_SIZE
+
 
 func bind_rig(value: Binding) -> void:
 	binding = value
+	if allow_sidearm and is_instance_valid(value.model) and value.model.has_method(&"cell_point"):
+		_bind_sidearm()
+		return
 	if is_instance_valid(value.model) and value.model.has_method(&"hold_weapon"):
 		hand_solver = Callable(value.model, &"hold_weapon")
 		if look.angle_atlas != null and look.angle_grips.size() == 4 and look.angle_muzzles.size() == 4 and look.angle_sizes.size() == 4:
@@ -148,6 +192,14 @@ func _draw_held(aim: Vector3, axes: Basis) -> void:
 
 func muzzle_point(direction: Vector3, fallback: Vector3) -> Vector3:
 	# A lingering flash must not jump to a different aim on a quick turn.
+	if sidearm_sprite != null and is_instance_valid(binding.model):
+		if Sidearms.sector(direction) != binding.model.get("facing"):
+			return fallback
+		var plane := camera_axes()
+		_sync_sidearm(plane)
+		if not sidearm_sprite.visible:
+			return fallback
+		return sidearm_sprite.global_position + plane.x * projected_tip.x - plane.y * projected_tip.y
 	if look.muzzle == Vector2.ZERO or (-aim_node.global_basis.z).normalized().dot(direction.normalized()) < 0.999:
 		return fallback
 	if is_instance_valid(held) and held.visible:
@@ -307,6 +359,8 @@ func sync_pose() -> void:
 	if is_instance_valid(held) and is_instance_valid(grip_marker):
 		_draw_held(-hold_basis.z.normalized(), axes)
 	global_transform = pose
+	if sidearm_sprite != null and is_instance_valid(binding.model):
+		_sync_sidearm(axes)
 
 
 func _hand_point(axes: Basis) -> Variant:

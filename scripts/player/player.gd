@@ -552,6 +552,10 @@ var weapon_appearance: Node3D = null
 # THIS instance (also the source of ultimate_accent()); weapon_look_view: the
 # shown sprite (null = code-built model or a weapon scene).
 const WeaponLookViewScript := preload("res://scripts/presentation/actors/weapon_look_view.gd")
+const SidearmArt := preload("res://scripts/presentation/actors/sidearm_art.gd")
+const GunslingerMotion := preload("res://scripts/presentation/actors/gunslinger_motion.gd")
+var _gun_motion: GunslingerMotion
+var _last_pointer := Vector2.ZERO
 const ScytheTrailScript := preload("res://scripts/presentation/scythe_trail.gd")
 var blade_trail: ScytheTrailScript
 var weapon_look_override: WeaponLook = null
@@ -707,6 +711,10 @@ func _attach_weapon_look() -> void:
 	var view := WeaponLookViewScript.new()
 	view.setup(weapon_look, weapon_mesh, weapon_pivot, body_sprite)
 	if visual_binding != null:
+		if _gun_motion != null:
+			var equipped := GameProgress.COSMETICS.equipped(GameProgress.get_profile(), character.id, "weapon")
+			view.sidearm_index = SidearmArt.index_of(equipped.id if equipped != null else &"")
+			view.allow_sidearm = weapon_look_override == null
 		view.bind_rig(visual_binding)
 		view.grip_anchor = visual_binding.anchor_node(&"weapon")
 	weapon_mesh.add_child(view)
@@ -780,6 +788,8 @@ func visual_muzzle(direction: Vector3, fallback: Vector3) -> Vector3:
 
 
 func _rest_weapon_look() -> void:
+	if _gun_motion != null:
+		_gun_motion.holster()
 	if blade_trail != null:
 		blade_trail.clear()
 		if weapon_tween != null and weapon_tween.is_valid():
@@ -805,6 +815,11 @@ func _bind_custom_visual(supplied_sprite: AnimatedSprite3D, shadow: Sprite3D) ->
 			% [character.id, "; ".join(binding.problems)])
 		return
 	visual_binding = binding
+	_gun_motion = binding.model as GunslingerMotion
+	if _gun_motion != null:
+		var outfit := GameProgress.COSMETICS.equipped(GameProgress.get_profile(), character.id, "outfit")
+		_gun_motion.set_outfit(outfit.id if outfit != null else &"")
+		_last_pointer = get_viewport().get_mouse_position()
 	if body_mesh != null:
 		body_mesh.visible = false
 	if supplied_sprite != null:
@@ -851,6 +866,16 @@ func _update_custom_visual(delta: float, move_dir: Vector3, aim_dir: Vector3) ->
 		if appearance.face_movement and not visual_binding.is_sprite_visual():
 			visual_binding.root.rotation.y = atan2(-facing_vec.x, -facing_vec.z)
 	visual_binding.update_locomotion(velocity, delta, false, facing_vec)
+	if _gun_motion != null:
+		# Anticipate a shot on explicit aim input. A stationary mouse ray or
+		# a remembered stick direction alone should never keep the gun drawn.
+		var pointer := get_viewport().get_mouse_position()
+		var aiming := GameInput.get_aim_vector().length_squared() > 0.0001 if GameInput.is_stick_aim() else pointer != _last_pointer
+		_last_pointer = pointer
+		aiming = combat_enabled and not _pointer_blocked() and not debug_typing and aiming
+		var pace := Vector3(velocity.x, 0.0, velocity.z) / maxf(movement_speed, 0.01)
+		_gun_motion.advance_motion(delta, pace, aim_dir, aiming or firing,
+			visual_binding.requested_state() if combat_enabled else &"idle")
 	if rigged:
 		var state := visual_binding.requested_state()
 		var travel := Vector3.ZERO if state in [&"idle", &"death"] else move_dir
@@ -1272,6 +1297,8 @@ func _perform_attack(direction: Vector3) -> void:
 	# ACTOR PRESENTATION: the custom visual's attack animation (presentation
 	# only; the origin above stays the actor-space shot height).
 	_present_custom_attack()
+	if _gun_motion != null:
+		_gun_motion.snap_shot(direction)
 	# WEAPON LOOKS: one attack animation per real trigger / swing (never per
 	# pellet, never for a Double Blast follow-up); a retrigger restarts it.
 	_present_weapon_attack()

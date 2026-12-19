@@ -204,8 +204,8 @@ func _test_catalog() -> void:
 				and look.default_visual != null and look.default_visual.resource_path == REAPER_ORIGINAL,
 				"%s replaces the built-in look with its custom rig (stored original unchanged)" % id)
 		else:
-			check(look != null and look.uses_custom_body() and definition.uses_custom_visual() and look.visual_scene.resource_path == "res://scenes/actors/visuals/gunslinger_rig.tscn",
-				"%s uses its own character rig" % id)
+			check(look != null and look.uses_custom_body() and definition.uses_custom_visual() and look.visual_scene.resource_path == "res://scenes/actors/visuals/gunslinger_motion.tscn",
+				"%s uses its own directional atlas" % id)
 	for id: String in ENEMIES:
 		var definition := load("res://data/enemies/%s.tres" % id) as EnemyDefinition
 		var look := definition.appearance if definition != null else null

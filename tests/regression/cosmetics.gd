@@ -30,6 +30,8 @@ func run() -> void:
 	var hero := preload("res://data/characters/gunslinger.tres")
 	var art := [hero.portrait]
 	check(service.equipped_portrait(hero) == hero.portrait, "default portrait")
+	for id in [&"gun_brass", &"gun_vulture", &"gun_noon", &"gun_trail", &"gun_hunter", &"gun_sunset"]:
+		check(not Book.find(id).placeholder, "released Gunslinger skin " + String(id))
 	for id in [&"gun_trail", &"gun_hunter", &"gun_sunset"]:
 		var look := Book.find(id)
 		check(look.portrait != null and not art.has(look.portrait), "unique outfit art")

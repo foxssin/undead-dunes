@@ -4,13 +4,13 @@
 [ext_resource type="PackedScene" path="res://scenes/actors/visuals/defaults/gunslinger_visual.tscn" id="2_default"]
 [ext_resource type="Resource" path="res://data/appearances/weapon_looks/pistol_look.tres" id="3_weapon_look"]
 
-[ext_resource type="PackedScene" path="res://scenes/actors/visuals/gunslinger_rig.tscn" id="4_rig"]
+[ext_resource type="PackedScene" path="res://scenes/actors/visuals/gunslinger_motion.tscn" id="4_motion"]
 
 [resource]
 resource_name = "gunslinger"
 script = ExtResource("1_appearance")
 default_visual = ExtResource("2_default")
-visual_scene = ExtResource("4_rig")
+visual_scene = ExtResource("4_motion")
 face_movement = false
 procedural_pose = false
 weapon_look = ExtResource("3_weapon_look")

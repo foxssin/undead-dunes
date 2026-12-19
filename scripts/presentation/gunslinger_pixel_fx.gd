@@ -57,6 +57,30 @@ extends Node3D
 # With nothing drawn the previous box stays (visible_instance_count = 0).
 # ---------------------------------------------------------------------------
 
+const Pistols := preload("res://scripts/presentation/actors/sidearm_art.gd")
+const LookView := preload("res://scripts/presentation/actors/weapon_look_view.gd")
+const LAUNCH_SECONDS := 0.065
+var _sidearm := -1
+var _weapon_cells: Array[Array] = []
+
+# Precompute UVs once per run. Gameplay-specific hot, crit, ricochet and
+# steady/split cues retain priority over the equipped standard shot.
+func _prepare_sidearm(player: Node3D) -> void:
+	if player == null or not "weapon_look_view" in player:
+		return
+	var view := player.get("weapon_look_view") as LookView
+	if view == null or view.sidearm_sprite == null:
+		return
+	_sidearm = view.sidearm_index
+	var dimensions := Pistols.ATLAS.get_size()
+	for step in range(3, 9):
+		for facing in 8:
+			var rect := Pistols.cell(_sidearm, facing, step)
+			var uv := Rect2(rect.position / dimensions, rect.size / dimensions)
+			uv.size.x = -uv.size.x
+			_weapon_cells.append([Rect2i(rect), Vector2(16, 16), uv])
+
+
 const Art := preload("res://scripts/presentation/gunslinger_pixel_art.gd")
 
 const MAX_PROJECTILES := 256
@@ -101,6 +125,8 @@ class Shot:
 	var hot := false
 	var crit := false
 	var phase: int = 0
+	var launched := 0.0
+	var origin_offset := Vector3.ZERO
 
 
 var _player_id: int = 0
@@ -140,6 +166,7 @@ func setup(player: Node3D) -> void:
 	process_priority = 10
 	# Call once after add_child (CombatController.setup). The atlas, shader
 	# and ring materials are built here, at run start (prewarmed, shared).
+	_prepare_sidearm(player)
 	_player_id = player.get_instance_id() if player != null else 0
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for kind in BURST_KINDS:
@@ -197,6 +224,7 @@ func track_projectile(bullet: Node3D) -> bool:
 	record.hot = bool(bullet.get("hot"))
 	record.crit = bool(bullet.get("critical"))
 	record.phase = _shots.size() % 2
+	record.launched = _clock
 	_shots.append(record)
 	peak_projectiles = maxi(peak_projectiles, _shots.size())
 	return true
@@ -212,6 +240,15 @@ func spawn_muzzle(origin: Vector3, direction: Vector3, payload: AttackPayload) -
 	if shooter != null and shooter.is_inside_tree():
 		burst.follow_id = _player_id
 		burst.offset = burst.point - shooter.global_position
+		if _sidearm >= 0 and shooter.has_method(&"visual_muzzle"):
+			# One offset for all pellets of this trigger. The real swept ray
+			# still starts at the obstruction-safe origin, even at point blank.
+			var tip: Vector3 = shooter.call(&"visual_muzzle", burst.direction, origin)
+			burst.offset = tip - shooter.global_position
+			for i in range(_shots.size() - 1, -1, -1):
+				if _shots[i].launched != _clock:
+					break
+				_shots[i].origin_offset = tip - origin
 	_push(burst)
 
 
@@ -384,8 +421,17 @@ func _sync() -> void:
 		var variant := (Art.SHOT_CRIT if record.crit else 0) | (Art.SHOT_RICOCHET if bool(node.get("redirected")) else 0)
 		var kind: int = Art.Kind.HOT_PROJECTILE if record.hot else Art.Kind.PROJECTILE
 		var frame := posmod(hot_step + record.phase, 2) if record.hot else 0
-		_write(multimesh, index, Art.cell(kind, variant, frame, Art.octant_of(heading, right, up)), node.global_position,
-			right, up, back, 0.0, world_to_view)
+		var at := node.global_position
+		var cell: Array
+		if _sidearm >= 0 and not record.hot and variant == 0:
+			var tick := posmod(hot_step + record.phase, 3)
+			cell = _weapon_cells[(3 + tick) * 8 + Pistols.sector(heading)]
+		else:
+			cell = Art.cell(kind, variant, frame, Art.octant_of(heading, right, up))
+		var age := _clock - record.launched
+		if age < LAUNCH_SECONDS and (variant & Art.SHOT_RICOCHET) == 0:
+			at += record.origin_offset * (1.0 - age / LAUNCH_SECONDS)
+		_write(multimesh, index, cell, at, right, up, back, 0.0, world_to_view)
 		index += 1
 	var toward_camera := Vector3(back.x, 0.0, back.z).normalized() * Art.BLAST_TOWARD_CAMERA
 	for burst in _bursts:
@@ -408,8 +454,12 @@ func _sync() -> void:
 				nudge = SPARK_NUDGE
 			Art.Kind.BLAST:
 				point += toward_camera
-		_write(multimesh, index, Art.cell(burst.kind, burst.variant, frame, Art.octant_of(burst.direction, right, up)),
-			point, right, up, back, nudge, world_to_view)
+		var entry: Array
+		if _sidearm >= 0 and burst.kind == Art.Kind.MUZZLE and burst.variant == Art.MUZZLE_BASE:
+			entry = _weapon_cells[frame * 8 + Pistols.sector(burst.direction)]
+		else:
+			entry = Art.cell(burst.kind, burst.variant, frame, Art.octant_of(burst.direction, right, up))
+		_write(multimesh, index, entry, point, right, up, back, nudge, world_to_view)
 		index += 1
 	multimesh.visible_instance_count = index
 	drawn_instances = index
@@ -430,10 +480,11 @@ func _write(multimesh: MultiMesh, index: int, entry: Array, point: Vector3, righ
 	var rect: Rect2i = entry[0]
 	var pivot: Vector2 = entry[1]
 	var uv: Rect2 = entry[2]
-	var width := float(rect.size.x) * Art.PIXEL_SIZE
-	var height := float(rect.size.y) * Art.PIXEL_SIZE
-	var center := point + right * ((float(rect.size.x) * 0.5 - pivot.x) * Art.PIXEL_SIZE) \
-		+ up * ((pivot.y - float(rect.size.y) * 0.5) * Art.PIXEL_SIZE) + back * nudge
+	var size := Pistols.PIXEL_SIZE if uv.size.x < 0.0 else Art.PIXEL_SIZE
+	var width := float(rect.size.x) * size
+	var height := float(rect.size.y) * size
+	var center := point + right * ((float(rect.size.x) * 0.5 - pivot.x) * size) \
+		+ up * ((pivot.y - float(rect.size.y) * 0.5) * size) + back * nudge
 	var local := world_to_view * Transform3D(Basis(right * width, up * height, back), center)
 	multimesh.set_instance_transform(index, local)
 	multimesh.set_instance_custom_data(index, Color(uv.position.x, uv.position.y, uv.size.x, uv.size.y))

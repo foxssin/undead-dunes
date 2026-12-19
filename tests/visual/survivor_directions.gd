@@ -78,6 +78,8 @@ func run() -> void:
 			hero.current_aim_direction=aim
 			hero._update_sprite_animation(aim,aim)
 			hero._update_custom_visual(1.0/60.0,aim,aim)
+			if hero.character.id == &"gunslinger":
+				hero.visual_binding.model.snap_shot(aim)
 			hero.weapon_look_view._advance_carry(1.2)
 			hero.weapon_look_view.sync_pose()
 		for j in 4:await process_frame
@@ -93,6 +95,9 @@ func run() -> void:
 			cell.resize(200,248,Image.INTERPOLATE_NEAREST)
 			result.blit_rect(cell,Rect2i(0,0,200,248),Vector2i(i*200,300*k))
 			var view=hero.weapon_look_view
+			if view.sidearm_sprite != null:
+				check(view.sidearm_sprite.visible and view.sidearm_sprite.region_rect.position.x == 32 * ((i + 2) % 8), "pistol direction")
+				check(view.muzzle_point(aim, Vector3.INF).is_finite(), "pistol muzzle")
 			if view.held!=null:
 				check(view.held.visible and view.held.position.distance_to(view.grip_marker.global_position)<0.8,"grip")
 				check(view.held.texture!=null and view.projected_tip.length()>0.2,"muzzle")

@@ -1118,3 +1118,15 @@ Edit static art in assets/. The desert floor repeats 512 texels over 12.8 metres
 Surface tiles reuse one field rock per tile. The inherited scene keeps the original eight-frame rock sprite and adds a local cylinder and a pixel shadow. Edit the footprint widths and heights in source texels in atlas order. When placing reserved events or recycling tiles, hiding the prop also clears its world layer. The oasis uses the plain decorative parent scene and keeps its capture route clear.
 
 An EnemyDefinition can lower `blocked_slide_limit` for crowded ground pursuit. Walker and Runner use two slide iterations after contact while eligible for crowd rest, at least three metres from the player. Nearby contact, attacks, terrain detours, forced movement and overlap release keep the ordinary four. With the shorter chain only, a displacement under 32 percent of intended motion counts toward a stall. Other ordinary bodies keep the existing 20 percent threshold. Movement retries remain bounded to 100 ms. AI, bleed, attack clocks and the existing wake rules keep running.
+
+## Gunslinger outfit and sidearm sheets
+
+The equipped Gunslinger uses gunslinger_motion.tscn at 0.05 metres per texel. The original rig remains available in the comparison scene. The actor binding owns action priority. The sheet player advances on the actor step and uses the lower region for footwork, including reversed strides when backing away. A real trigger snaps to recoil immediately. Aim movement can start the draw early. Tune draw, recoil, hold, gait and start/stop in the scene inspector.
+
+Edit assets/sprites/gunslinger/motion.png on a 64 by 56 grid. Each outfit has eight rows in S, SE, E, NE, N, NW, W, SW order. The outfit order is default, gun_trail, gun_hunter, gun_sunset. Zero-based columns 0-3 breathe, 4-9 walk, 10-15 run, 16-17 draw, 18 aim, 19-20 kick and settle, 21-22 lower and 23 shifts weight. Keep the belt seam at row 34 and the foot pivot at (32, 53).
+
+Edit assets/sprites/weapons/sidearms.png on a 32 by 32 grid with the same directions across columns. Each of default, gun_brass, gun_vulture, gun_noon has nine rows. Use three for the model, three for muzzle flashes and three for projectiles. Adjust hand and muzzle pixels in data/appearances/weapon_looks/sidearm_sockets.tres. The shop and the run use the same coordinates. Outfits choose the portrait independently.
+
+The shot batch selects the sidearm sampler with a negative cell width. Standard shots animate on the gameplay clock. Empowered shots, steady and split flashes, critical hits and ricochets retain their combat cues. The visual launch converges onto the swept projectile over 65 ms. Never use a camera-space pixel as the origin of a collision query.
+
+Run tests/regression/gunslinger_motion.gd for state transitions. Run tests/visual/gunslinger_loadouts.gd with a real renderer and --fixed-fps 60 to check all 128 combinations of outfit, pistol and direction, including visible barrel and flash comparisons facing east.
