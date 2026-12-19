@@ -32,7 +32,10 @@ func equip_all(character_id: StringName) -> bool:
 const Source := preload("res://scripts/combat/damage_source.gd")
 const Hint := preload("res://scripts/combat/death_visual_hint.gd")
 const Catalog := preload("res://scripts/ultimates/ultimate_catalog.gd")
-const POPULATION := 240
+var population := 240
+var spread := false
+var mixed := false
+const SCARAB := preload("res://data/enemies/scarab.tres")
 const CYCLES := 300
 const FOES := [preload("res://data/enemies/walker.tres"), preload("res://data/enemies/runner.tres")]
 var gp: Node
@@ -46,16 +49,27 @@ func _initialize() -> void:
 func spawn_one() -> void:
 	var angle := TAU * float(spawned % 40) / 40.0 + 0.06 * (spawned / 40.0)
 	var radius := 3.4 + float(floori(spawned / 40.0) % 6)
+	if spread:
+		radius = 6.0 + float(floori(spawned / 40.0) % 6) * 2.4
 	var pos := Vector3(1.45 * cos(angle), 0, sin(angle)) * radius
-	var enemy: Node = arena.director.spawn_definition(FOES[spawned % 2],
+	var definition = (SCARAB if spawned % 2 == 0 else FOES[1]) if mixed else FOES[spawned % 2]
+	var enemy: Node = arena.director.spawn_definition(definition,
 		{"health_multiplier":1000.0, "xp_reward":0, "provenance":Source.PROVENANCE_REGULAR},
 		arena.player.global_position + pos)
-	if enemy == null or not enemy.zombie_variant_body():
+	if enemy == null or (definition != SCARAB and not enemy.zombie_variant_body()):
 		failures += 1
 	spawned += 1
 
 func run() -> void:
-	var out := OS.get_cmdline_user_args()[0].trim_prefix("--out=")
+	var args := OS.get_cmdline_user_args()
+	var out := args[0].trim_prefix("--out=")
+	if args.size() > 1:
+		population = clampi(int(args[1]), 60, 240)
+	if args.size() > 2:
+		spread = args[2] == "spread"
+		mixed = args[2] == "mixed"
+	print("BENCH release=", OS.has_feature("release"), " spread=", spread, " mixed=", mixed, " population=", population)
+	seed(7501)
 	DirAccess.make_dir_recursive_absolute(out)
 	gp = root.get_node("GameProgress")
 	gp.begin_debug_lease()
@@ -86,13 +100,13 @@ func run() -> void:
 	arena.run_state.immunity_remaining = 1.0e6
 	arena.combat.clear_transient_actors(null)
 	await physics_frame
-	for i in POPULATION:
+	for i in population:
 		spawn_one()
 	for i in 12:
 		await physics_frame
 	var foes: Node = arena.director._enemies
 	print("STRESS ",RenderingServer.get_video_adapter_name()," ",RenderingServer.get_current_rendering_method()," ",root.get_texture().get_size()," live=",foes.get_child_count()," failures=",failures)
-	if foes.get_child_count() != POPULATION or failures > 0:
+	if foes.get_child_count() != population or failures > 0:
 		gp.end_debug_lease()
 		quit(1)
 		return
@@ -106,7 +120,7 @@ func run() -> void:
 	var last := start
 	var first_step := Engine.get_physics_frames()
 	var physics_peak := 0.0
-	var low := POPULATION
+	var low := population
 	# Drive the load from simulation ticks so slow frames cannot silently
 	# remove most deaths or leave queued victims counted as replacements.
 	var next_volley := 0
@@ -118,7 +132,7 @@ func run() -> void:
 			break
 		physics_peak = maxf(physics_peak, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS))
 		low = mini(low, foes.get_child_count())
-		for missing in range(POPULATION - foes.get_child_count()):
+		for missing in range(population - foes.get_child_count()):
 			spawn_one()
 		if failures != 0:
 			break
@@ -138,15 +152,21 @@ func run() -> void:
 		samples.append(float(now - last) / 1000.0)
 		last = now
 	print("STRESS peak_physics_ms=",physics_peak*1000.0," steps=",Engine.get_physics_frames()-first_step)
-	for missing in range(POPULATION - foes.get_child_count()):
+	for missing in range(population - foes.get_child_count()):
 		spawn_one()
 	if samples.is_empty():
 		gp.end_debug_lease()
 		quit(1)
 		return
+	var queries := 0
+	var rests := 0
+	for body in foes.get_children():
+		queries += body.crowd_motion_queries
+		rests += body.crowd_rest_steps
+	print("BENCH survivors_motion=", queries, " rests=", rests, " elapsed_ms=", (last - start) / 1000.0)
 	samples.sort()
 	var frames := samples.size()
-	if low < POPULATION - 2 or spawned != POPULATION + deaths or deaths != 50 or arena.ultimates.activations != 1:
+	if low < population - 2 or spawned != population + deaths or deaths != 50 or arena.ultimates.activations != 1:
 		failures += 1
 	print("STRESS frames=%d fps=%.2f median_ms=%.2f p95_ms=%.2f p99_ms=%.2f peak_draws=%d low=%d spawns=%d kills=%d ultimate=%d failures=%d" % [
 		frames,frames * 1000000.0 / float(last-start),samples[floori(frames*0.50)],samples[floori(frames*0.95)],samples[floori(frames*0.99)],
