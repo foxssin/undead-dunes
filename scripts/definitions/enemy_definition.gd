@@ -159,6 +159,9 @@ extends Resource
 @export var attack_sound: StringName = &""
 
 @export_group("Body")
+## Shorter slide chains for an already blocked, distant pursuer. The
+## normal budget still applies to knockback, combat and terrain steering.
+@export_range(2, 4) var blocked_slide_limit: int = 4
 # BODY COLLISIONS (scripts/physics/body_contacts.gd). Living, grounded enemy
 # capsules are solid: they block the player and each other. Whether a WALKING
 # body (the player, or a weapon-knocked neighbour) can move this one is data,

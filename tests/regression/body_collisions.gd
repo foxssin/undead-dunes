@@ -400,6 +400,15 @@ func _test_data_and_architecture() -> void:
 		var text := FileAccess.get_file_as_string(path)
 		check(not text.is_empty(), "%s is readable" % path)
 		check(enemy_id_comparison.search(text) == null, "%s has no enemy-id matches" % path)
+		# Lone Survivor samples isolation on demand, outside body motion.
+		# Permit only that exact guarded trait query. A second scan anywhere
+		# (including in a movement helper) must still trip the guard.
+		if path == "res://scripts/player/player.gd":
+			var query := "return trait_runtime.nearest_enemy_distance(global_position, get_tree().get_nodes_in_group(&\"enemies\"))"
+			var start := text.find("func get_trait_isolation_distance()")
+			var block := text.substr(start, text.find("\nfunc ", start + 1) - start)
+			if block.contains("not trait_runtime.has_isolation()") and block.contains(query) and text.count(query) == 1:
+				text = text.replace(query, "")
 		check(not text.contains("get_nodes_in_group(") and not text.contains("get_children()"), "%s has no all-enemy scan" % path)
 	# Variants use the shared hooks instead of copying the physics loop.
 	# The raw-bit guard targets the ACTOR's own body bits only: a line-anchored
@@ -1228,6 +1237,7 @@ func _test_crowd_rest() -> void:
 	check(int(pursuer.get("max_slides")) == crowd_max_slides, "ordinary chasers use the bounded crowd slide count")
 	check(await _await_rest(pursuer), "a blocked distant pursuer begins to rest")
 	check(absf(pursuer.global_position.x - (6.0 + 0.9)) < 0.1, "the pursuer is blocked at its neighbour (x %.2f)" % pursuer.global_position.x)
+	check(pursuer.max_slides == 2, "a distant blocked Walker uses its reduced solver budget")
 	var spot := pursuer.global_position
 	var queries_before := int(pursuer.get("crowd_motion_queries"))
 	var rests_before := int(pursuer.get("crowd_rest_steps"))
@@ -1259,7 +1269,9 @@ func _test_crowd_rest() -> void:
 	var shove_x := pursuer.global_position.x
 	check(float(pursuer.call("receive_body_shove", Vector3(4.0, 0.0, 0.0), null)) > 0.0, "the resting Walker accepts a shove")
 	check(not bool(pursuer.call("is_crowd_resting")), "an accepted shove ends the rest at once")
-	var shove_peak := await _max_x_over(pursuer, 2)
+	var shove_peak := await _max_x_over(pursuer, 1)
+	check(pursuer.max_slides == crowd_max_slides, "a shove restores the full slide budget")
+	shove_peak = maxf(shove_peak, await _max_x_over(pursuer, 1))
 	check(int(pursuer.get("crowd_motion_queries")) > shove_queries and shove_peak > shove_x + 0.01,
 		"the shove is resolved on the next step (moved %.3f m)" % (shove_peak - shove_x))
 	# Weapon knockback wakes it for the next step as well.

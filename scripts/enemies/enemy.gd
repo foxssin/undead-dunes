@@ -609,6 +609,7 @@ const CROWD_REST_MIN_PLAYER_DISTANCE := 3.0
 const CROWD_REST_STALL_STEPS := 2
 # "No progress": planar displacement below this share of the request.
 const CROWD_REST_PROGRESS := 0.2
+const CROWD_PRESS_PROGRESS := 0.32
 # Wake when the direction to the player turned by more than ~20 degrees.
 const CROWD_REST_WAKE_HEADING_DOT := 0.94
 # Wake when something moved THIS body (teleport, relocation), metres.
@@ -624,6 +625,7 @@ const CROWD_MAX_SLIDES := 4
 var _crowd_retry := 0
 var _crowd_stalled := 0
 var _crowd_rest_ticks := 5
+var _blocked_slides := CROWD_MAX_SLIDES
 var _crowd_rest_origin := Vector3.ZERO
 var _crowd_rest_heading := Vector3.ZERO
 var _crowd_blocker_ids: Array[int] = []
@@ -983,6 +985,8 @@ func _ready() -> void:
 	_crowd_rest_ticks = maxi(1, int(floorf(CROWD_REST_MAX_SECONDS * float(Engine.physics_ticks_per_second) + 0.0001)) - 1)
 	if _allows_crowd_rest():
 		max_slides = CROWD_MAX_SLIDES
+		if definition != null:
+			_blocked_slides = clampi(definition.blocked_slide_limit, 2, CROWD_MAX_SLIDES)
 	# ENEMY MELEE: private module copy and models (nothing without a module).
 	_setup_melee()
 	# WALKER FLESH THROW: private module copy and models (Walker only).
@@ -1323,7 +1327,13 @@ func _physics_process(delta: float) -> void:
 	# CHARGE SHOVE (charge tracking): this step's share of a running charge shove joins
 	# the walking shove (same rules; zero for every body that was never run
 	# over, so their step is unchanged).
-	var shove := _consume_body_shove() + _consume_charge_shove(delta)
+	# Most bodies receive no impulse. Avoid probing shove eligibility or
+	# group membership when the corresponding accumulator is already empty.
+	var shove := Vector3.ZERO
+	if body_shove_velocity != Vector3.ZERO:
+		shove = _consume_body_shove()
+	if _charge_shove_left > 0.0:
+		shove += _consume_charge_shove(delta)
 	if shove != Vector3.ZERO:
 		var away := shove.normalized()
 		var pressing := desired.dot(away)
@@ -1331,10 +1341,11 @@ func _physics_process(delta: float) -> void:
 			desired -= away * pressing
 	var knock := knockback_velocity
 	# A pending Ultimate pull is added like the shove (see ULTIMATE PULL).
-	var pull := _consume_ultimate_pull()
+	var pull := _consume_ultimate_pull() if ultimate_pull_velocity != Vector3.ZERO else Vector3.ZERO
 	velocity.x = desired.x + knock.x + shove.x + pull.x
 	velocity.z = desired.z + knock.z + shove.z + pull.z
-	knockback_velocity = knockback_velocity.move_toward(Vector3.ZERO, 18.0 * delta)
+	if knock != Vector3.ZERO:
+		knockback_velocity = knock.move_toward(Vector3.ZERO, 18.0 * delta)
 	_update_body_collision(delta)
 	if not is_on_floor():
 		velocity += get_gravity() * delta
@@ -1347,14 +1358,25 @@ func _physics_process(delta: float) -> void:
 	var resolved := _resolve_motion_now(to_player, knock, shove)
 	if resolved:
 		var requested := Vector2(velocity.x, velocity.z).length() * delta
-		_move_body(before, requested, knock + shove + pull, delta)
+		# Use a shorter slide chain only for a distant walking zombie already
+		# pressing against a wall. Keep the full solver for combat, recovery
+		# from overlap, terrain detours, forced movement and special actors.
+		var impulse := knock + shove + pull
+		if _blocked_slides < CROWD_MAX_SLIDES:
+			var jammed := is_on_wall() and _terrain == null and impulse == Vector3.ZERO \
+				and not march_active and not zombie_variant_attacking() and _crowd_rest_eligible(to_player, knock, shove)
+			var budget := _blocked_slides if jammed else CROWD_MAX_SLIDES
+			if max_slides != budget:
+				max_slides = budget
+		_move_body(before, requested, impulse, delta)
 		crowd_motion_queries += 1
 		if _terrain != null or is_on_wall():
 			terrain_owned = _observe_terrain(steer_kind, intended, to_player, knock, shove, before, delta)
 		_record_crowd_motion(to_player, knock, shove, before, requested, terrain_owned)
 		# Only weapon knockback, never a received shove, can nudge a neighbour
 		# (and, when armed, deal one Heavy Impact).
-		_transfer_knockback_contacts(knock)
+		if knock != Vector3.ZERO:
+			_transfer_knockback_contacts(knock)
 		if _impact_context != null and (is_dead or knockback_velocity.length() < BODY.KNOCKBACK_TRANSFER_MIN_SPEED):
 			# The shove is over (or the body died from an impact elsewhere).
 			_impact_context = null
@@ -1373,7 +1395,7 @@ func _physics_process(delta: float) -> void:
 	if melee_phase != null or flesh_phase != null:
 		# The warning follows the REAL post-move body (knockback, shove, pull)
 		# in the same step: placement only, no clock, cue or slot change.
-		if melee_phase != null and melee_state == MELEE_SERVICE_LIVE:
+		if melee_context != null and melee_phase != null and melee_state == MELEE_SERVICE_LIVE:
 			_follow_melee_warning()
 		# Presentation only, AFTER the variant's own facing (_after_move).
 		_update_melee_pose()
@@ -1448,7 +1470,7 @@ func _crowd_rest_disturbed(to_player: Vector3) -> bool:
 		return true
 	for index in range(_crowd_blocker_ids.size()):
 		var blocker := instance_from_id(_crowd_blocker_ids[index]) as Node3D
-		if blocker == null or not blocker.is_inside_tree() or not bool(blocker.call("is_body_active")):
+		if blocker == null or not blocker.is_inside_tree() or not bool(blocker.call(&"is_body_active")):
 			return true
 		if blocker.global_position.distance_squared_to(_crowd_blocker_spots[index]) \
 				> CROWD_REST_BLOCKER_DRIFT * CROWD_REST_BLOCKER_DRIFT:
@@ -1463,11 +1485,13 @@ func _record_crowd_motion(to_player: Vector3, knock: Vector3, shove: Vector3, be
 	# collision objects; those are only read when a rest actually begins.
 	# A stall owned by TERRAIN STEERING (scenery, a detour being chosen or
 	# followed) is not a crowd stall and never starts a rest.
-	if terrain_owned or requested < 0.001 or not _crowd_rest_eligible(to_player, knock, shove):
+	if terrain_owned or requested < 0.001 or not is_on_wall() or not _crowd_rest_eligible(to_player, knock, shove):
 		_crowd_stalled = 0
 		return
-	var progress := Vector2(global_position.x - before.x, global_position.z - before.z).length()
-	if not is_on_wall() or progress >= requested * CROWD_REST_PROGRESS:
+	var moved := global_position - before
+	# Only the reduced solver tolerates a little more contact jitter.
+	var threshold := requested * (CROWD_PRESS_PROGRESS if max_slides < CROWD_MAX_SLIDES else CROWD_REST_PROGRESS)
+	if moved.x * moved.x + moved.z * moved.z >= threshold * threshold:
 		_crowd_stalled = 0
 		return
 	_crowd_stalled += 1
@@ -1492,7 +1516,7 @@ func _begin_crowd_rest(to_player: Vector3) -> void:
 			# Pressing on the player is combat, never a rest.
 			_crowd_stalled = 0
 			return
-		if other.has_method("is_body_active"):
+		if other.has_method(&"is_body_active"):
 			_crowd_blocker_ids.append(other.get_instance_id())
 			_crowd_blocker_spots.append(other.global_position)
 	_crowd_rest_origin = global_position
@@ -1622,9 +1646,9 @@ func get_hit_radius_bonus() -> float:
 
 
 func bind_cistern_runner(heading: RefCounted, lane: int) -> void:
-	if definition != null and definition.id == &"runner":
-		_runner_heading = heading
-		_runner_lane = clampi(lane, -1, 1)
+	# CisternChallenge owns the selection of eligible runners and lanes.
+	_runner_heading = heading
+	_runner_lane = clampi(lane, -1, 1)
 
 
 func _behavior_velocity(_delta: float, to_player: Vector3) -> Vector3:
@@ -1755,7 +1779,7 @@ func _melee_service_state() -> int:
 		return MELEE_SERVICE_NONE
 	if melee_service == null or not is_instance_valid(melee_service) or bool(melee_service.get(&"closed")):
 		return MELEE_SERVICE_CLOSED
-	if bool(melee_service.call(&"is_live")):
+	if bool(melee_service.is_live()):
 		return MELEE_SERVICE_LIVE
 	return MELEE_SERVICE_FROZEN
 
@@ -2214,7 +2238,8 @@ func _update_melee_pose() -> void:
 	var melee_committed := melee_phase != null and melee_phase.is_committed()
 	var flesh_windup := flesh_phase != null and flesh_phase.is_winding_up() and _flesh_context != null
 	if not melee_committed and not flesh_windup:
-		_restore_melee_pose()
+		if _melee_posed:
+			_restore_melee_pose()
 		return
 	if not _melee_posed:
 		_melee_posed = true
@@ -2318,7 +2343,7 @@ func _flesh_service_state() -> int:
 		return MELEE_SERVICE_NONE
 	if flesh_service == null or not is_instance_valid(flesh_service) or bool(flesh_service.get(&"closed")):
 		return MELEE_SERVICE_CLOSED
-	if bool(flesh_service.call(&"is_live")):
+	if bool(flesh_service.is_live()):
 		return MELEE_SERVICE_LIVE
 	return MELEE_SERVICE_FROZEN
 
@@ -2997,7 +3022,7 @@ func _update_body_collision(delta: float) -> void:
 	_body_present_last = present
 	if not _body_release.is_empty():
 		_body_release.update(self, get_body_radius(), delta)
-	_refresh_body_collision()
+	_apply_body_collision(present)
 
 
 func _release_player_overlap() -> void:
@@ -3009,21 +3034,25 @@ func _release_player_overlap() -> void:
 
 
 func _refresh_body_collision() -> void:
+	_apply_body_collision(is_body_present())
+
+
+func _apply_body_collision(present: bool) -> void:
 	# Layer/mask bits from the hooks; written only when they change.
 	if is_dead:
 		return
-	var solid := is_body_active()
+	var solid := present and not _passes_enemy_bodies()
 	var layer := 0
 	if is_hit_layer_enabled():
 		layer |= BODY.ENEMY_HIT
-	if is_body_present():
+	if present:
 		layer |= BODY.ENEMY_PRESENT
 	if solid:
 		layer |= BODY.ENEMY_BODY
 	var mask := BODY.WORLD
 	if solid:
 		mask |= BODY.ENEMY_BODY
-	if _collides_with_player_now():
+	if present and _collides_with_player_now():
 		mask |= BODY.PLAYER
 	if collision_layer != layer:
 		collision_layer = layer
@@ -3037,13 +3066,13 @@ func _collides_with_player_now() -> bool:
 	# ENEMY_PRESENT), so the zombie is neither shoved along by the dash nor left
 	# blocking. ContactArea still monitors the player throughout. Hit
 	# immunity is NOT contact protection: an immune player still bumps.
-	if not is_body_present() or not is_instance_valid(player):
+	if not is_instance_valid(player):
 		return false
-	if player.has_method("is_contact_protected") and player.is_contact_protected():
+	if player.has_method(&"is_contact_protected") and player.is_contact_protected():
 		return false
 	# An Ultimate cutting dash also phases through bodies (WITHOUT contact
 	# protection: ContactArea contacts are judged as when walking).
-	if player.has_method("phases_enemy_bodies") and bool(player.call("phases_enemy_bodies")):
+	if player.has_method(&"phases_enemy_bodies") and bool(player.phases_enemy_bodies()):
 		return false
 	return true
 
