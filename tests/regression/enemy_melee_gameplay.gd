@@ -20,8 +20,7 @@ extends SceneTree
 #              start distance, aim fixed at the windup start, windup / active /
 #              recovery / cooldown lengths, zero voluntary velocity and
 #              KIND_NONE steering while committed, slot held only until the
-#              strike ends, warning parts (the strike accent for Walker /
-#              Runner / Tank; sector-only Scarab strike: NO accent for the Scarab, whose ground
+#              strike ends, warning parts (only the Tank draws an accent, the ground
 #              sector shows on every ACTIVE sample), one windup cue and one strike cue
 #              per window, the strike judged by the real judge (immune ->
 #              refused, nothing accepted), the next attack after the cooldown
@@ -110,16 +109,12 @@ const STRIKE_CUE := &"jackal_lunge"
 # each profile also names its approved player hit ("hp", "infects"); OLD all
 # four said infects = true, NEW the Scarab bite deals 15 HP without infection
 # (player HP rebalanced: Walker 25, Runner 20, Tank 45, Scarab 15).
-# CHANGED CONTRACT (sector-only Scarab strike, Scarab
-# pincer accent): "accent" names whether the strike draws its billboard accent.
-# OLD every profile showed it; NEW the user removed ONLY the Scarab's
-# closing-pincers billboard (EnemyMeleeService ACCENT PROFILE GATE). Walker /
-# Runner / Tank keep true; the Scarab's ground sector stays mandatory.
+# Only the Tank keeps the strike billboard. Every profile keeps its sector.
 const TUNING := {
 	WALKER: {"profile": &"walker", "windup": 0.55, "active": 0.14, "recovery": 0.6, "cooldown": 0.65, "reach": 1.15,
-		"arc": 75.0, "windows": 1, "cue": &"walker_groan", "hp": 25.0, "infects": true, "accent": true},
+		"arc": 75.0, "windows": 1, "cue": &"walker_groan", "hp": 25.0, "infects": true, "accent": false},
 	RUNNER: {"profile": &"runner", "windup": 0.23, "active": 0.32, "recovery": 0.5, "cooldown": 0.45, "reach": 1.05,
-		"arc": 70.0, "windows": 2, "cue": &"runner_shriek", "hp": 20.0, "infects": true, "accent": true},
+		"arc": 70.0, "windows": 2, "cue": &"runner_shriek", "hp": 20.0, "infects": true, "accent": false},
 	TANK: {"profile": &"tank", "windup": 0.85, "active": 0.2, "recovery": 0.9, "cooldown": 0.9, "reach": 1.95,
 		"arc": 135.0, "windows": 1, "cue": &"tank_roar", "hp": 45.0, "infects": true, "accent": true},
 	# CHANGED CONTRACT (charge tracking, Scarab lunge):
@@ -562,13 +557,13 @@ func _test_profiles() -> void:
 		check(absf(float(active_steps) * step_seconds() - (float(tune["active"]) + step_seconds())) <= 1.5 * step_seconds() + 0.001,
 			"%s: strike %.3f s + the judged final step (%d steps)" % [tag, float(tune["active"]), active_steps])
 		# SPREAD05 CHANGED CONTRACT (see TUNING): accent profiles must show the
-		# accent (unchanged); the Scarab must NOT, while its real ACTIVE samples
+		# accent (unchanged); the other profiles must NOT, while its real ACTIVE samples
 		# still show the ground sector on every step (the mandatory warning).
 		if bool(tune["accent"]):
 			check(accent_seen and held_during, "%s: the strike accent showed and the slot was held through the strike" % tag)
 		else:
 			check(not accent_seen and active_steps > 0 and sector_steps == active_steps and held_during,
-				"%s: NO strike accent (pincer removed); the ground sector showed on all %d ACTIVE samples and the slot was held"
+				"%s: NO strike accent; the ground sector showed on all %d ACTIVE samples and the slot was held"
 				% [tag, active_steps])
 		check(int(arena.combat.get("enemy_melee_judged")) > judged_before
 			and int(arena.combat.get("immune_contacts")) > immune_before and int(arena.run_state.hits_taken) == hits_before,

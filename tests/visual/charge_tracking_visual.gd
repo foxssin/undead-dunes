@@ -16,10 +16,10 @@ extends SceneTree
 #            sector-only Scarab strike: scarab-bite-sector (a real Scarab strike inside its open
 #            hit window: the ground sector is the ONLY visible warning part, no
 #            pincer billboard; hiding ONLY the sector changes its projected
-#            box = really drawn) and walker-strike-accent (POSITIVE control of
-#            the same pipeline and measurement: a Walker strike shows sector
+#            box = really drawn) and tank-strike-accent (POSITIVE control of
+#            the same pipeline and measurement: a Tank strike shows sector
 #            AND accent; hiding ONLY the accent changes its projected box).
-#            Walker accent sidestep staging: after the Walker's natural WINDUP committed its
+#            Tank accent sidestep staging: after the Tank's natural WINDUP committed its
 #            aim, the disarmed player sidesteps >= 1.4 m off that axis by REAL
 #            held move input (physics on only for the step, input released and
 #            physics restored on every path), so the player's model no longer
@@ -88,7 +88,7 @@ extends SceneTree
 # "CHARGE TRACKING VISUAL captures=N checks=N failures=M sections=K/6".
 # Fixture staging: immune player (physics off, camera follows it; physics ON
 # in the Cistern section, which walks it by simulated input, and for the
-# Walker accent sidestep only), spawning off,
+# Tank accent sidestep only), spawning off,
 # bosses' screen gate forced and cooldowns parked, attacks forced through the
 # real _start_telegraph / _start_windup entry points, a drawn test wall. Every
 # simulated move action is released at the end of the Cistern section and
@@ -101,6 +101,7 @@ const ARENA_SCENE := "res://scenes/run/arena.tscn"
 const TITLE_SCENE := "res://scenes/ui/menus/title_screen.tscn"
 const JACKAL := "res://data/enemies/jackal.tres"
 const SCARAB := "res://data/enemies/scarab.tres"
+const TANK := "res://data/enemies/tank.tres"
 const WALKER := "res://data/enemies/walker.tres"
 const ABOMINATION_BOSS := "res://data/bosses/dune_abomination.tres"
 const SAINT_BOSS := "res://data/bosses/thirsting_saint.tres"
@@ -139,11 +140,11 @@ const CISTERN_PHASE_ABORTED := 5
 # cistern 44 = 8 base + 32 (three stills and their staging per size)
 # + 4 (the separation runway and the room-margin check per size).
 # scarab 40 = 16 base + 18 (the sector-only Scarab strike and the
-# Walker accent positive control, 9 checks per size) + 6 (the
-# Walker sidestep staging, its input / physics restore and the cleared
+# Tank accent positive control, 9 checks per size) + 6 (the
+# Tank sidestep staging, its input / physics restore and the cleared
 # occlusion, 3 checks per size).
 const SECTION_MINIMUMS := {"scarab": 40, "jackal": 24, "bosses": 20, "impacts": 14, "orbit": 22, "cistern": 44}
-# Walker accent sidestep: the player's lateral distance from the Walker's frozen aim axis after
+# Tank accent sidestep: the player's lateral distance from the Tank's frozen aim axis after
 # its sidestep (> 0.5 m body + 0.35 m accent box half widths, with margin).
 const SIDESTEP_CLEARANCE := 1.4
 # Separation runway (rear-closing staging): the pre-bite gap the
@@ -1002,7 +1003,7 @@ func part_pixel_change(part: Node3D, box: Rect2i) -> Dictionary:
 
 func player_body_points(hero: Vector3) -> Array[Vector3]:
 	# A generous box around the player's drawn body (0.5 m half width, 2 m
-	# tall) for the sidestep occlusion check of the Walker accent.
+	# tall) for the sidestep occlusion check of the Tank accent.
 	var points: Array[Vector3] = []
 	for corner_x: float in [-0.5, 0.5]:
 		for corner_z: float in [-0.5, 0.5]:
@@ -1011,15 +1012,15 @@ func player_body_points(hero: Vector3) -> Array[Vector3]:
 	return points
 
 
-func walker_sidestep(arena: Node, body: Node3D) -> Dictionary:
-	# Walker positive-control STAGING (see _scarab_accent). Waits for the
-	# Walker's NATURAL melee WINDUP (its aim is frozen at the windup start; the
-	# Walker has no lunge or tracking), then the disarmed player makes a genuine
+func tank_sidestep(arena: Node, body: Node3D) -> Dictionary:
+	# Tank positive-control STAGING (see _scarab_accent). Waits for the
+	# Tank's NATURAL melee WINDUP (its aim is frozen at the windup start; the
+	# Tank has no lunge or tracking), then the disarmed player makes a genuine
 	# lateral sidestep: player physics on, simulated move_right held until the
-	# player stands >= SIDESTEP_CLEARANCE m off the Walker's frozen aim axis
-	# (bounded, 60 steps; 8 m/s covers it in ~11 steps of the 0.55 s windup),
+	# player stands >= SIDESTEP_CLEARANCE m off the Tank's frozen aim axis
+	# (bounded, 60 steps; 8 m/s covers it in ~11 steps of the Tank windup),
 	# released, physics back off. On EVERY path the move input is released and
-	# the player's physics restored. Nothing of the Walker, the sprite or the
+	# the player's physics restored. Nothing of the Tank, the sprite or the
 	# production player is changed.
 	var result := {"committed": false, "cleared": false, "still_windup": false, "aim_kept": false, "lateral": 0.0,
 		"restored": false}
@@ -1065,7 +1066,7 @@ func walker_sidestep(arena: Node, body: Node3D) -> Dictionary:
 func _scarab_accent() -> void:
 	# Sector-only Scarab strike (user-authorized): the Scarab's closing-pincers BILLBOARD is gone
 	# from every bite while its ground sector stays the mandatory warning. The
-	# Walker strike in the SAME pipeline is the positive control of the SAME
+	# Tank strike in the SAME pipeline is the positive control of the SAME
 	# measurement (its accent is still drawn and detected).
 	var arena: Node = await new_arena()
 	# Disarmed: the player's own attacks never end a staged strike early.
@@ -1073,8 +1074,8 @@ func _scarab_accent() -> void:
 	var service: Node = arena.combat.enemy_melee
 	var hero := hero_point(arena)
 	# Zero walking speed: each body starts inside its own authored melee start
-	# range (Scarab ~1.20 m -> staged 1.1 m; Walker ~1.40 m -> 1.3 m).
-	for entry: Array in [[SCARAB, "scarab", 1.1], [WALKER, "walker", 1.3]]:
+	# range (Scarab ~1.20 m -> staged 1.1 m; Tank staged at 1.5 m).
+	for entry: Array in [[SCARAB, "scarab", 1.1], [TANK, "tank", 1.5]]:
 		var tag := String(entry[1])
 		var body := spawn(arena, String(entry[0]), hero + Vector3(0.0, 0.0, -float(entry[2])))
 		if body == null:
@@ -1089,18 +1090,18 @@ func _scarab_accent() -> void:
 			var combo: RefCounted = body.get("melee_combo")
 			return int(clock.get(&"phase")) == P_ACTIVE and int(combo.call(&"window_at",
 				float(clock.get(&"active_span_start")), float(clock.get(&"active_elapsed")))) >= 0
-		if tag == "walker":
-			# Sidestep STAGING ONLY: the Walker stood straight behind the player, so
+		if tag == "tank":
+			# Sidestep STAGING ONLY: the Tank stood straight behind the player, so
 			# the player's model depth-occluded most of the 12x12 accent between
-			# them. After the Walker's natural WINDUP committed its aim, the
+			# them. After the Tank's natural WINDUP committed its aim, the
 			# disarmed player sidesteps by REAL held move input (see
-			# walker_sidestep); the art, sprite, depth and opacity are untouched.
-			var step: Dictionary = await walker_sidestep(arena, body)
+			# tank_sidestep); the art, sprite, depth and opacity are untouched.
+			var step: Dictionary = await tank_sidestep(arena, body)
 			check(bool(step["committed"]) and bool(step["cleared"]) and bool(step["still_windup"]) and bool(step["aim_kept"]),
-				"walker-strike-accent staging: after the Walker's natural committed WINDUP the player really sidestepped %.2f m (>= %.1f) by held move input before the strike; aim and origin kept"
+				"tank-strike-accent staging: after the Tank's natural committed WINDUP the player really sidestepped %.2f m (>= %.1f) by held move input before the strike; aim and origin kept"
 				% [float(step["lateral"]), SIDESTEP_CLEARANCE])
 			check(bool(step["restored"]),
-				"walker-strike-accent staging: the simulated move input is released and player physics restored (off)")
+				"tank-strike-accent staging: the simulated move input is released and player physics restored (off)")
 		var reached: bool = await wait_for(striking, 400)
 		paused = true
 		var slot := int(service.call("slot_of", body))
@@ -1126,7 +1127,7 @@ func _scarab_accent() -> void:
 				% [int(proof["changed"]), int(proof["stable"])])
 		else:
 			check(reached and accent != null and accent.visible and zone != null and zone.visible,
-				"walker-strike-accent (positive control): the Walker strike shows its sector AND its accent")
+				"tank-strike-accent (positive control): the Tank strike shows its sector AND its accent")
 			# Sidestep check: the sidestep really cleared the occlusion (projected boxes,
 			# the same camera / stretch mapping as the pixel proof).
 			var player_box := projected_box(player_body_points(hero_point(arena)))
@@ -1136,16 +1137,16 @@ func _scarab_accent() -> void:
 				accent_view.append(accent.global_position - Vector3(0.35, 0.35, 0.0))
 			var accent_box := projected_box(accent_view)
 			check(accent_box.has_area() and player_box.has_area() and not accent_box.intersects(player_box),
-				"walker-strike-accent: the accent box %s no longer overlaps the sidestepped player's body box %s (not occluded)"
+				"tank-strike-accent: the accent box %s no longer overlaps the sidestepped player's body box %s (not occluded)"
 				% [str(accent_box), str(player_box)])
-			await capture("walker-strike-accent")
+			await capture("tank-strike-accent")
 			var accent_corners: Array[Vector3] = []
 			if accent != null:
 				accent_corners.append(accent.global_position + Vector3(0.35, 0.35, 0.0))
 				accent_corners.append(accent.global_position - Vector3(0.35, 0.35, 0.0))
 			var accent_proof: Dictionary = await part_pixel_change(accent, projected_box(accent_corners))
 			check(int(accent_proof["changed"]) >= 6,
-				"walker-strike-accent: hiding ONLY the accent changes %d of %d stable pixels (the measurement sees an accent)"
+				"tank-strike-accent: hiding ONLY the accent changes %d of %d stable pixels (the measurement sees an accent)"
 				% [int(accent_proof["changed"]), int(accent_proof["stable"])])
 		paused = false
 		arena.combat.clear_transient_actors(null)

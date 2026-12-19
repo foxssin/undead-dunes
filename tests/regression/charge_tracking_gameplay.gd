@@ -141,7 +141,7 @@ extends SceneTree
 #              releases, the Walker keeps slot, windup and visible sector, whose
 #              position, texture and tone stay exactly those recorded at callback
 #              exit (nine of the 18 minimum checks); the Walker reusing the same
-#              slot, the Runner and the Tank still show their accents
+#              slot and the Runner keep only the sector, while the Tank shows its accent
 #
 # Each section prints "SECTION <name> checks=N"; below its minimum it fails
 # as "FAIL: SECTION INCOMPLETE". Summary:
@@ -2809,9 +2809,9 @@ func _test_accent() -> void:
 	# Disarmed: the player's own attacks never end a staged strike early.
 	arena.player.set("combat_enabled", false)
 	var service: Node = arena.combat.enemy_melee
-	check(not bool(service.call("profile_shows_accent", &"scarab")) and bool(service.call("profile_shows_accent", &"walker"))
-		and bool(service.call("profile_shows_accent", &"runner")) and bool(service.call("profile_shows_accent", &"tank")),
-		"the presentation gate: ONLY the Scarab profile draws no billboard strike accent")
+	check(not bool(service.call("profile_shows_accent", &"scarab")) and not bool(service.call("profile_shows_accent", &"walker"))
+		and not bool(service.call("profile_shows_accent", &"runner")) and bool(service.call("profile_shows_accent", &"tank")),
+		"only the Tank retains a billboard strike accent among these four profiles")
 	var hero_at: Vector3 = arena.player.global_position
 	var scarab := spawn(arena, SCARAB, hero_at + Vector3(0.0, 0.0, -1.1))
 	if scarab == null:
@@ -2972,7 +2972,7 @@ func _test_accent() -> void:
 		"the stale Scarab show cannot replace the new owner's warning texture")
 	check(swap_facts.has("modulate") and swap_zone.modulate == swap_modulate,
 		"the stale Scarab show cannot replace the new owner's warning tone")
-	# Every other profile keeps its accent; the Walker reuses the Scarab's slot.
+	# Check both zombie strikes and the Tank control after slot reuse.
 	var art: GDScript = load(MELEE_ART_PATH) as GDScript
 	# Zero walking speed: each control starts inside its own authored melee
 	# start range (Walker ~1.40 m, Runner ~1.30 m -> staged 1.1 m; Tank 1.5 m).
@@ -2988,9 +2988,11 @@ func _test_accent() -> void:
 		var expected_texture: Variant = art.call(&"accent_texture", entry[1])
 		var reused := tag != "walker" or int(other_seen["slot"]) == scarab_slot
 		var where := (" in the very slot the Scarab used (%d)" % scarab_slot) if tag == "walker" else ""
-		check(bool(other_seen["recovered"]) and bool(other_seen["accent"]) and int(other_seen["zone"]) == int(other_seen["active"])
-			and other_seen["texture"] == expected_texture and reused,
-			"%s: its strike accent still shows with its own art beside the sector%s" % [tag, where])
+		var correct_art := not bool(other_seen["accent"])
+		if tag == "tank":
+			correct_art = bool(other_seen["accent"]) and other_seen["texture"] == expected_texture
+		check(bool(other_seen["recovered"]) and correct_art and int(other_seen["zone"]) == int(other_seen["active"])
+			and reused, "%s: the sector and profile-specific accent rule hold%s" % [tag, where])
 	await clear_area(arena)
 	await physics(2)
 	check(int(service.call("held_count")) == 0 and int(service.call("visible_parts")) == 0 and int(service.call("pool_size")) == 12,

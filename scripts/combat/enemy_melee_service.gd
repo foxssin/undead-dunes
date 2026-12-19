@@ -39,20 +39,15 @@ extends Node
 #                            it) cancels the attack: no unseen strike can hit.
 #                            The GROUND SECTOR is that mandatory warning for
 #                            every profile.
-#   ACCENT PROFILE GATE      (user-authorized Scarab side-coordination change) the billboard
-#                            strike accent above the attacker is drawn only for
-#                            profiles NOT listed in ACCENTLESS_PROFILES. The
-#                            Scarab (its closing-pincers billboard) is listed:
-#                            its bites show the ground sector, the real model /
-#                            lunge, the cues and the same slot budget and hit
-#                            judgement, but no accent. The gate is a
+#   ACCENT PROFILE GATE      Animated Walkers, Runners and Scarabs show their
+#                            own strike. Keep their ground sectors, sounds,
+#                            slot budget and hit rules. The gate is a
 #                            PRESENTATION choice only: an absent accent is never
 #                            a failed show (it cannot cancel a valid strike),
 #                            no transparent stand-in is drawn, and the pooled
 #                            accent of an accentless strike is HIDDEN first (a
 #                            stale accent left by an earlier holder of the slot
-#                            can never stay visible). Walker / Runner / Tank
-#                            accents are unchanged.
+#                            can never stay visible). Tanks retain the fist.
 #   MAX_START_RAYS_PER_STEP  (4) start line-of-sight rays per physics step;
 #                            beyond that a start is refused (retry)
 #   resolution rays          at most ONE ray per real CANDIDATE (span inside a
@@ -147,8 +142,8 @@ const ACCENT_HEIGHT := 0.85
 # still release and hide every slot before the outermost returns.
 const MAX_CANCEL_DEPTH := MAX_SLOTS * 2 + 2
 # ACCENT PROFILE GATE (see the header): profiles whose strikes draw NO
-# billboard accent. Only the Scarab (its closing-pincers sprite).
-const ACCENTLESS_PROFILES: Array[StringName] = [&"scarab"]
+# billboard accent.
+const ACCENTLESS_PROFILES: Array[StringName] = [&"scarab", &"walker", &"runner"]
 
 var flow: RunFlow
 var player: Node3D
