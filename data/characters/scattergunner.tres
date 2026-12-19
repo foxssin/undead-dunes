@@ -3,10 +3,12 @@
 [ext_resource type="Script" path="res://scripts/definitions/character_definition.gd" id="1_character"]
 [ext_resource type="Resource" path="res://data/appearances/scattergunner.tres" id="9_appearance"]
 [ext_resource type="Resource" path="res://data/weapons/shotgun.tres" id="2_weapon"]
+[ext_resource type="Texture2D" path="res://assets/sprites/scattergunner/head_front.tres" id="portrait"]
 
 [resource]
 script = ExtResource("1_character")
 appearance = ExtResource("9_appearance")
+portrait = ExtResource("portrait")
 id = &"scattergunner"
 display_name = "character.scattergunner"
 card_title = "character.scattergunner_shotgun"

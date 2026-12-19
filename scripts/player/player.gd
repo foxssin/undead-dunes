@@ -697,12 +697,23 @@ func _attach_weapon_look() -> void:
 		push_warning("Player: the %s weapon look was rejected (%s); the code-built weapon is kept."
 			% [character.id, "; ".join(problems)])
 		return
+	var accent := GameProgress.cosmetic_tint(character.id, "weapon")
+	if accent != Color.WHITE:
+		weapon_look = weapon_look.duplicate()
+		weapon_look.ultimate_accent = accent
+	if visual_binding != null and visual_binding.model != null:
+		var costume := visual_binding.model.get_node_or_null("Rig/Bones") as CanvasItem
+		if costume != null:
+			costume.modulate = GameProgress.cosmetic_tint(character.id, "outfit")
 	var view := WeaponLookViewScript.new()
 	view.setup(weapon_look, weapon_mesh, weapon_pivot, body_sprite)
 	if visual_binding != null:
 		view.bind_rig(visual_binding)
 		view.grip_anchor = visual_binding.anchor_node(&"weapon")
 	weapon_mesh.add_child(view)
+	view.modulate = Color(accent, view.modulate.a)
+	if view.held != null:
+		view.held.modulate = accent
 	weapon_look_view = view
 	_place_scythe_head(weapon_look.head_reach())
 

@@ -64,14 +64,16 @@ theme_override_constants/separation = 6
 alignment = 1
 
 [node name="PortraitFrame" type="PanelContainer" parent="MarginContainer/VBoxContainer"]
-custom_minimum_size = Vector2(160, 96)
+custom_minimum_size = Vector2(160, 92)
+texture_filter = 1
 layout_mode = 2
 size_flags_horizontal = 4
 mouse_filter = 2
 theme_override_styles/panel = SubResource("PortraitFrame")
 
 [node name="Portrait" type="TextureRect" parent="MarginContainer/VBoxContainer/PortraitFrame"]
-custom_minimum_size = Vector2(160, 96)
+custom_minimum_size = Vector2(160, 92)
+texture_filter = 1
 layout_mode = 2
 mouse_filter = 2
 expand_mode = 1
