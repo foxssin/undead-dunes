@@ -1076,6 +1076,27 @@ ActorVisualBinding selects the state and owns the attack clock. The arms solve f
 
 The player uses one WORLD-only BarrelClearance shape for a held gun. Near a wall both arms tuck. The independent WORLD and ENEMY_HIT ray checks the full path at each volley including Double Blast. An obstruction keeps the original actor-space launch to avoid skipping a close contact. A clear path uses WeaponDefinition.muzzle_forward. Range and distance modifiers remain actor-centred. Crossfire is an instant shooter-centred fan. Gun flashes can follow frame-specific muzzle texels through recoil. No camera, skin or animation data alters collision.
 
+### Tank and Bloated motion
+
+The shipped appearances bind a single Sprite3D through ActorVisualBinding.
+Each enemy has one lossless 30 × 8 atlas under `assets/sprites/enemies/`.
+Each 88 × 80 cell has its foot anchor at (44, 70) with 0.05 world units per
+pixel. Rows run S, SE, E, NE, N, NW, W, SW. Columns 0–3 breathe, 4–11
+walk, 12–17 anticipate, 18–20 strike, 21–25 recover and 26–29 collapse.
+The original meshes remain available as editor fallbacks.
+
+HeavyEnemyMotion samples the existing melee phases for the Tank. The
+Bloated faces its locked target during a warning and plays the follow-through
+only after a successful launch. Its charge is attached in billboard pixels.
+The projectile service owns launch positions, contacts and trajectories.
+Backpedalling reverses the gait while retaining aim.
+
+The Bloated death hazard opts into the optional `warning_burst` Sprite3D scene.
+The same field that admits the puddle advances the 18 frames during its 0.6 s
+warning and retires the sprite on activation or eviction. Pausing the field
+freezes both. Only the active puddle deals damage and infection. Artists can
+edit the burst scene and strip independently of the enemy body or attack data.
+
 ### Walker and Runner variants
 
 Normal startup registers [the Walker and Runner profiles](../scenes/actors/visuals/zombie_roster.tscn) before the title screen. Each regular spawn uses one nearest-filtered Sprite3D. The existing behavior seed selects a row without advancing gameplay RNG. Elite, carrier, boss and custom presentations keep their own rules.
