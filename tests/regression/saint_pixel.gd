@@ -496,17 +496,19 @@ func _test_identity() -> void:
 	check(same and saint.get("reflection_material") == null and saint.get("lane") == fx.lane_node() and saint.get("lane_fill") == null
 		and saint.find_children("Reflection*", "", false, false).is_empty(),
 		"its reflection nodes ARE the renderer's anchors (no smooth mesh, no hidden legacy node); its lane is the pixel slot")
-	# Body / halo unchanged: same parts as a legacy (unconfigured) Saint.
+	# The body is supplied by the appearance. Only the configured Saint
+	# receives the special renderer for the ground and mirror effects.
 	var legacy: Node3D = arena.director.spawn_definition((load(SAINT_BOSS) as BossDefinition).enemy, {},
 		arena.player.global_position + Vector3(-14.0, 0.0, 6.0))
 	var body_a: Node3D = saint.get("body_root")
 	var body_b: Node3D = legacy.get("body_root") if legacy != null else null
 	check(legacy != null and legacy.get("saint_fx") == null and (legacy.get("lane") as MeshInstance3D).mesh is BoxMesh
 		and legacy.get("reflection_material") != null, "a Saint without the Saint's data keeps the original box lane and smooth reflections")
-	check(body_a != null and body_b != null and String(body_a.name) == "SaintBody"
-		and body_a.find_children("*", "MeshInstance3D", true, false).size() == body_b.find_children("*", "MeshInstance3D", true, false).size()
-		and (saint.get("halo_material") as StandardMaterial3D).albedo_color == (legacy.get("halo_material") as StandardMaterial3D).albedo_color,
-		"the Saint body / halo geometry is the legacy one (renderer adds nothing to the body)")
+	check(body_a != null and body_b != null and body_a != body_b
+		and body_a.find_children("*", "MeshInstance3D", true, false).is_empty()
+		and body_a.find_children("*", "Sprite3D", true, false).size() == 1
+		and saint.get("_sheet") != null and legacy.get("_sheet") != null and saint.get("halo_material") == null,
+		"the body and halo share one directional sprite independent of the ground effects")
 	# Foreign identities.
 	var abomination := load(ABOMINATION_BOSS) as BossDefinition
 	var saint_definition := load(SAINT_BOSS) as BossDefinition

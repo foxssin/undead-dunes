@@ -439,13 +439,10 @@ func _test_defaults() -> void:
 	for boss_path: String in [ABOMINATION_BOSS, SAINT_BOSS]:
 		var boss_arena: Node = await new_arena(GUNSLINGER)
 		var boss := await spawn_boss(boss_arena, boss_path, (boss_arena.player as Node3D).global_position + Vector3(6.0, 0.0, 0.0))
-		var name_expected := "AbominationBody" if boss_path == ABOMINATION_BOSS else "SaintBody"
-		check(boss != null and binding_of(boss) == null and String((boss.get("body_root") as Node3D).name) == name_expected,
-			"%s keeps its built-in %s" % [boss_path.get_file().get_basename(), name_expected])
+		check_boss_sheet(boss, boss_path.get_file().get_basename())
 	var hunt_arena: Node = await new_arena(GUNSLINGER)
 	var pursuer: Node3D = await PursuerFixture.spawn(self, hunt_arena)
-	check(pursuer != null and binding_of(pursuer) == null and String((pursuer.get("body_root") as Node3D).name) == "PursuerBody",
-		"the Gravebound Pursuer keeps its built-in body")
+	check_boss_sheet(pursuer, "gravebound_pursuer")
 	for character in [GUNSLINGER, REAPER, SCATTERGUNNER]:
 		var player_arena: Node = await new_arena(character)
 		var hero: Node3D = player_arena.player
@@ -913,15 +910,23 @@ func _test_bounded() -> void:
 
 # ---------------------------------------------------------------- warmup --
 
+func check_boss_sheet(actor: Node, id: String) -> void:
+	var binding := binding_of(actor)
+	var model := binding.get("model") as Node3D if binding != null else null
+	check(model != null and actor.get("body_root") == binding.get("root") and actor.get("_sheet") == model
+		and model.scene_file_path == "res://scenes/actors/visuals/%s_motion.tscn" % id
+		and model.get_node("Body").is_visible_in_tree(), "%s binds its directional body" % id)
+
+
 func _test_warmup() -> void:
 	var definition := load(ABOMINATION_BOSS) as BossDefinition
 	var shell: Node = definition.enemy.scene.instantiate()
 	shell.set(&"definition", definition.enemy)
 	check(bool(shell.call(&"build_presentation_preview")) and not shell.is_inside_tree(),
 		"the default boss preview builds out of the tree (no _ready)")
-	var body := shell.get_node_or_null("AbominationBody") as Node3D
-	check(body != null and body.visible and body.find_children("*", "MeshInstance3D", true, false).size() >= 10,
-		"the default boss body has visible geometry")
+	var body := shell.get_node_or_null("ActorVisual") as Node3D
+	check(body != null and body.visible and body.find_children("*", "Sprite3D", true, false).size() == 1,
+		"the default boss preview exposes one sprite")
 	shell.free()
 	use_look(definition.enemy, model_look())
 	var custom: Node = definition.enemy.scene.instantiate()

@@ -775,6 +775,23 @@ A red **Delete Savegame** button sits at the bottom of the scrolled page of **Ti
 - **Tests.** `tests/regression/profile_erase_store.gd` (real disk fixtures and `MemoryProfileStore`, sentinels, failures, interruption, restart, scope and link refusals, marker authority and ambiguous "marker lost" layouts), `tests/regression/delete_savegame_menu.gd` (Title-only button, keyboard/controller/mouse confirm and cancel, focus, service reset, restart) and `tests/visual/delete_savegame_visual.gd` (rendered at 1280x720 and 640x480, EN/DE/PL). None of them can reach the real profile: every store is a fixture or a lease.
 
 
+## Thirsting Saint (Mirrored Oasis)
+
+The optional Insight encounter uses the shared boss clock and `ActorVisualBinding`.
+The 128 px cells of `thirsting_saint.png` share a foot anchor at (64, 103) and
+a scale of 0.05 m per texel. Each group of eight rows faces S, SE, E, NE, N,
+NW, W and SW. Add eight rows for the broken crown and sixteen for frames 32–63.
+The first twelve frames cover idle and pursuit. Frames 12–17 show emergence,
+18–35 the lunge, 36–53 the pools, 54–57 recovery and 58–63 collapse.
+`saint_motion.gd` samples the reflection and strike warnings separately.
+
+At half health the next commitment in open terrain can lead a moving target.
+A return lunge requires sight and range after the full recovery and gives a fresh
+warning. A fourth pool can mark a predicted crossing if the discs remain separated.
+Reflections never deal damage. The body and HazardField retain their existing
+contact checks. Tune the threshold, lead and return in the Mirror tactics group.
+Run `saint_tactics.gd` for attack timing and `saint_sheets.gd` for atlas coverage.
+
 ## Gravebound Pursuer (guaranteed Endless hunter) and future worlds
 
 The hunter uses `scenes/actors/visuals/gravebound_pursuer_motion.tscn` and shares the body playback clock with the Dune Abomination. Edit `assets/sprites/enemies/gravebound_pursuer.png` in 128 × 128 cells with a foot pivot at (64, 103). Rows 0–7 follow S, SE, E, NE, N, NW, W, SW. Rows 8–15 show phase two. Add 16 rows for frames 32–63 and use the column modulo 32. Frames 0–3 idle, 4–11 walk, 12–17 rise or sink, 18–29 cleave, 30–39 furrow, 40–53 ring, 54–57 recovery and 58–63 collapse.

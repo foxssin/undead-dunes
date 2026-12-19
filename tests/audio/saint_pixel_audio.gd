@@ -9,7 +9,7 @@ extends SceneTree
 #
 #   catalog  the eight cues keep EVERY playback field (only "layers" changed;
 #            3..12 pulse / triangle / noise layers); saint_hit / saint_death
-#            are byte-equivalent dictionaries; the bank still has 133 SFX and
+#            are byte-equivalent dictionaries. The bank has 163 SFX and
 #            its global peaks; the callers are the real data
 #   pcm      deterministic render (seeded noise), exact frame count, finite,
 #            peak exactly SFX_PEAK without 16-bit clipping, silent first / last
@@ -62,7 +62,7 @@ const PERSISTED := ["user://input_settings.cfg", "user://locale_settings.cfg", "
 	"user://profiles/local/profile.json"]
 const SAMPLE_RATE := 22050
 const SFX_PEAK := 0.8
-const SFX_COUNT := 133
+const SFX_COUNT := 163
 const TAIL_PAD := 200
 const FIRST_MS_PEAK := 0.3
 const OUTPUT_CEILING := 0.891
