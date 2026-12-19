@@ -1,5 +1,7 @@
 extends Node3D
 
+const DesertGround := preload("res://scripts/areas/desert_ground.gd")
+
 # ---------------------------------------------------------------------------
 # OasisField: the single owner of oases in the arena.
 #
@@ -229,10 +231,22 @@ func _place_site() -> bool:
 	var feet := _player.global_position
 	var angle := placement_rng.randf() * TAU
 	var distance := placement_rng.randf_range(model.rules.min_distance, model.rules.max_distance)
+	var ground := DesertGround.for_player(_player)
+	var radius := float(model.rules.ring_radius) + 1.35
+	var point := feet
+	for attempt in 16:
+		var bearing := angle + attempt * 2.39996323
+		point = feet + Vector3(cos(bearing), 0, sin(bearing)) * distance
+		if ground == null or ground.site_clear(point, radius):
+			break
+		if attempt == 15:
+			return false
 	var node := SITE_SCRIPT.new()
 	node.configure(model.rules.ring_radius, model.rules.lifetime_seconds, model.rules.blink_seconds, model.rules.dry_seconds)
 	add_child(node)
-	node.global_position = Vector3(feet.x + cos(angle) * distance, feet.y, feet.z + sin(angle) * distance)
+	node.global_position = point
+	if ground != null:
+		DesertGround.reserve(node, _player, radius)
 	site = node
 	sites_created += 1
 	return true

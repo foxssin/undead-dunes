@@ -1,0 +1,14 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://assets/sprites/desert/rocks.png" id="rocks"]
+
+[node name="DesertRock" type="Sprite3D"]
+texture = ExtResource("rocks")
+pixel_size = 0.025
+offset = Vector2(0, 22)
+billboard = 1
+cast_shadow = 0
+alpha_cut = 1
+texture_filter = 0
+hframes = 4
+vframes = 2

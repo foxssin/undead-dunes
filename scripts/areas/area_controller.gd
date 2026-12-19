@@ -1,6 +1,8 @@
 class_name AreaController
 extends Node3D
 
+const DesertGround := preload("res://scripts/areas/desert_ground.gd")
+
 # ---------------------------------------------------------------------------
 # AreaController: the ONE owner of areas, area visuals and portals.
 #
@@ -486,10 +488,11 @@ func _place_discovered_portal() -> bool:
 		return false
 	var feet := _player.global_position
 	var margin := model.rules.portal_radius + AreaBounds.DEFAULT_MARGIN
+	var ground := DesertGround.for_player(_player)
 	for _attempt in range(PLACEMENT_TRIES):
 		var offset := model.roll_portal_offset()
 		var point := Vector3(feet.x + offset.x, current.floor_y, feet.z + offset.z)
-		if AreaBounds.contains(get_bounds(), point, margin):
+		if AreaBounds.contains(get_bounds(), point, margin) and (ground == null or ground.site_clear(point, margin)):
 			return model.place_portal(current.id, point, current.portal_target, true)
 	return false
 
@@ -515,6 +518,10 @@ func _refresh_portal_node() -> void:
 	if point is Vector3:
 		portal.global_position = point
 		update_portal_visual(AreaTravelModel.BLOCK_NONE)
+		if is_instance_valid(_player) and _player.is_inside_tree() and current.id == &"surface":
+			DesertGround.reserve(portal, _player, model.rules.portal_radius + AreaBounds.DEFAULT_MARGIN)
+		elif portal.is_in_group(&"desert_sites"):
+			portal.remove_from_group(&"desert_sites")
 	else:
 		portal.set_phase(PORTAL_SCRIPT.Phase.HIDDEN)
 

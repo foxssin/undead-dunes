@@ -5,6 +5,8 @@
 [ext_resource type="PackedScene" uid="uid://dxxwu0gbtqn8u" path="res://scenes/environment/cactus.tscn" id="3_prwlp"]
 [ext_resource type="PackedScene" uid="uid://76xaqckagxwv" path="res://scenes/areas/desert_tile.tscn" id="3_tile"]
 
+[ext_resource type="PackedScene" path="res://scenes/environment/desert_rock.tscn" id="rock"]
+
 [node name="SurfaceArea" type="Node3D" unique_id=497855326]
 script = ExtResource("1_surface")
 
@@ -15,6 +17,7 @@ shadow_enabled = false
 [node name="DesertGround" type="Node3D" parent="." unique_id=1482723973]
 script = ExtResource("2_ground")
 cactus_scene = ExtResource("3_prwlp")
+rock_scene = ExtResource("rock")
 
 [node name="Tile1" parent="DesertGround" unique_id=1215773975 instance=ExtResource("3_tile")]
 

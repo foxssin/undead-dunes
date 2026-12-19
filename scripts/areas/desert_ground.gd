@@ -17,6 +17,11 @@ const HASH_PRIME_Z := 19349663
 
 @export var player: Node3D
 @export var cactus_scene: PackedScene
+@export var rock_scene: PackedScene
+@export_range(0.0, 1.0) var rock_probability := 0.32
+@export_range(1.4, 3.0) var cactus_clearance := 1.8
+var _rocks: Array[Sprite3D] = []
+var _rock_rng := RandomNumberGenerator.new()
 @export_range(1, 5) var cactus_subdivisions := 2
 @export_range(0, 25) var min_cacti_per_tile := 1
 @export_range(0, 25) var max_cacti_per_tile := 3
@@ -37,6 +42,7 @@ var _center_cell := Vector2i.MAX
 
 
 func _ready() -> void:
+	add_to_group(&"desert_ground")
 	_cache_tiles()
 	_rebuild_sector_cache()
 	_update_tiles()
@@ -59,12 +65,19 @@ func _cache_tiles() -> void:
 	_tiles.clear()
 	_tile_cells.clear()
 	_tile_cacti.clear()
+	_rocks.clear()
 
 	for child in get_children():
 		if child is Node3D:
 			_tiles.append(child)
 			_tile_cells.append(Vector2i.MAX)
 			_tile_cacti.append([])
+			var rock: Sprite3D
+			if rock_scene != null:
+				rock = rock_scene.instantiate() as Sprite3D
+				child.add_child(rock)
+				rock.hide()
+			_rocks.append(rock)
 
 	assert(_tiles.size() == TILE_COUNT, "DesertGround expects exactly %d Node3D tile children." % TILE_COUNT)
 
@@ -119,6 +132,8 @@ func _update_tiles() -> void:
 				var tile := _tiles[index]
 				tile.position = Vector3(x * TILE_SIZE, 0.0, z * TILE_SIZE)
 				_populate_tile_cacti(index, tile, cell)
+				_place_rock(index, tile, cell)
+				_protect_sites(index, tile)
 
 
 func _populate_tile_cacti(tile_index: int, tile: Node3D, cell: Vector2i) -> void:
@@ -166,3 +181,74 @@ func _acquire_cactus() -> Node3D:
 	if not _cactus_pool.is_empty():
 		return _cactus_pool.pop_back()
 	return cactus_scene.instantiate() as Node3D
+
+
+# Event placement only, never on a per-frame scan. Scope to the same arena.
+static func for_player(actor: Node3D) -> Node3D:
+	for ground in actor.get_tree().get_nodes_in_group(&"desert_ground"):
+		if ground.player == actor and ground.is_visible_in_tree() and not ground.is_queued_for_deletion():
+			return ground
+	return null
+
+
+func site_clear(point: Vector3, radius: float) -> bool:
+	for i in _tiles.size():
+		for cactus: Node3D in _tile_cacti[i]:
+			if _overlaps(point, cactus.global_position, radius + cactus_clearance):
+				return false
+		var rock := _rocks[i]
+		if rock != null and rock.visible and _overlaps(point, rock.global_position, radius + 0.85):
+			return false
+	return true
+
+
+static func _overlaps(a: Vector3, b: Vector3, clearance: float) -> bool:
+	return Vector2(a.x - b.x, a.z - b.z).length_squared() < clearance * clearance
+
+
+func _place_rock(index: int, tile: Node3D, cell: Vector2i) -> void:
+	var rock := _rocks[index]
+	if rock == null:
+		return
+	rock.hide()
+	_rock_rng.seed = hash(Vector3i(cell.x, 713, cell.y))
+	if cell == Vector2i.ZERO or _rock_rng.randf() >= rock_probability:
+		return
+	var edge := TILE_SIZE * 0.5 - 3.0
+	for attempt in 4:
+		var spot := Vector3(_rock_rng.randf_range(-edge, edge), 0.0, _rock_rng.randf_range(-edge, edge))
+		if site_clear(tile.to_global(spot), 0.85):
+			rock.position = spot
+			rock.frame = _rock_rng.randi_range(0, rock.hframes * rock.vframes - 1)
+			rock.show()
+			return
+
+
+# The original in-place shuffle may pick a different sector on a return.
+# Retire only newly recycled props under a live site, without rerolling.
+func _protect_sites(index: int, tile: Node3D) -> void:
+	for site in get_tree().get_nodes_in_group(&"desert_sites"):
+		if site.get_meta(&"owner_player", 0) != player.get_instance_id() or not site.is_visible_in_tree():
+			continue
+		var radius := float(site.get_meta(&"clearance"))
+		var rock := _rocks[index]
+		if rock != null and _overlaps(site.global_position, rock.global_position, radius + 0.85):
+			rock.hide()
+		var active := _tile_cacti[index]
+		for i in range(active.size() - 1, -1, -1):
+			var cactus: Node3D = active[i]
+			if _overlaps(site.global_position, cactus.global_position, radius + cactus_clearance):
+				tile.remove_child(cactus)
+				active.remove_at(i)
+				_cactus_pool.append(cactus)
+
+
+static func reserve(site: Node3D, actor: Node3D, radius: float) -> void:
+	site.set_meta(&"owner_player", actor.get_instance_id())
+	site.set_meta(&"clearance", radius)
+	if not site.is_in_group(&"desert_sites"):
+		site.add_to_group(&"desert_sites")
+	var ground := for_player(actor)
+	if ground != null:
+		for i in ground._tiles.size():
+			ground._protect_sites(i, ground._tiles[i])

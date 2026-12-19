@@ -1128,6 +1128,14 @@ func _test_real_modal() -> void:
 	await to_title()
 
 
+func wait_for_menu_arm(menu: Control) -> void:
+	# The real input guard uses monotonic wall time, independent of fixed FPS.
+	var deadline := Time.get_ticks_msec() + 1500
+	while not menu.is_armed() and Time.get_ticks_msec() < deadline:
+		await process_frame
+	check(menu.is_armed(), "the real input guard opens within the time budget")
+
+
 func _test_menu_input() -> void:
 	var arena: Node = await new_arena()
 	var oasis: Node = arena.oasis
@@ -1137,7 +1145,7 @@ func _test_menu_input() -> void:
 	var ids: Array[StringName] = oasis.rewards.option_ids()
 	menu._choose(1)
 	check(int(oasis.claims) == 0 and int(menu.rejected_unarmed) == 1, "a click inside the arming delay is ignored")
-	await seconds(0.4)
+	await wait_for_menu_arm(menu)
 	menu._choose(1)
 	check(int(oasis.claims) == 1 and int(oasis.rewards.claimed_by.get(ids[1], 0)) == 1, "a slot click claims the card in that slot")
 	await resolve_modals(arena)
@@ -1146,7 +1154,7 @@ func _test_menu_input() -> void:
 	gi._on_keyboard_mouse_activity()
 	check(await open_oasis(arena), "modal for the keyboard")
 	ids = oasis.rewards.option_ids()
-	await seconds(0.4)
+	await wait_for_menu_arm(menu)
 	menu.choices[0].grab_focus()
 	var event := InputEventKey.new()
 	event.physical_keycode = KEY_ENTER
@@ -1175,7 +1183,7 @@ func _test_menu_input() -> void:
 	check(bool(gi.is_controller_mode()), "the synthetic pad is the active controller")
 	check(await open_oasis(arena), "modal for the controller")
 	ids = oasis.rewards.option_ids()
-	await seconds(0.4)
+	await wait_for_menu_arm(menu)
 	check(menu.choices[0].has_focus(), "the first card has controller focus")
 	for button_index in [JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_A]:
 		var press := InputEventJoypadButton.new()
