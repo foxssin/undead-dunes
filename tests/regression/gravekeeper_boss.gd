@@ -10,10 +10,7 @@ extends SceneTree
 #   data        the boss / enemy / appearance / tuning data, the Necropolis map
 #               binding (and the Desert's null binding), sanitized fairness
 #               floors, the eleven synthesized cues, EN / DE / PL names
-#   visual      the supplied visual (+Z model turned by yaw 180) is bound, its
-#               shovel / lantern / wisp meshes are grouped under pivots without
-#               moving them, the model faces the boss's heading, a ground
-#               shadow exists, no Abomination body, pixel effects or identity
+#   visual      both atlas banks, scale, facing, shadow and anchors
 #   shovel      the fan locks its direction, marks the exact sector, never
 #               hurts in WARNING, hurts ONCE in front (finite radius), never
 #               behind; the shovel rises in anticipation and sweeps; a clear
@@ -54,7 +51,7 @@ const TITLE_SCENE := "res://scenes/ui/menus/title_screen.tscn"
 const CATALOG_PATH := "res://data/progression/progression_catalog.tres"
 const BOSS_PATH := "res://data/bosses/gravekeeper.tres"
 const TUNING_PATH := "res://data/bosses/gravekeeper_tuning.tres"
-const VISUAL_PATH := "res://scenes/actors/visuals/necropolis/gravekeeper.tscn"
+const VISUAL_PATH := "res://scenes/actors/visuals/gravekeeper_motion.tscn"
 const PERSISTED := ["user://input_settings.cfg", "user://locale_settings.cfg", "user://audio_settings.cfg",
 	"user://profiles/local/profile.json"]
 const FLOW_PLAYING := 0
@@ -340,8 +337,8 @@ func _test_data() -> void:
 		and enemy.scene.resource_path == "res://scenes/enemies/gravekeeper.tscn", "its own boss enemy and scene")
 	var look := enemy.appearance
 	check(look != null and look.visual_scene != null and look.visual_scene.resource_path == VISUAL_PATH
-		and is_equal_approx(look.yaw_offset_degrees, 180.0) and look.shadow_visible and look.shadow_size.x > 2.0,
-		"the appearance binds the supplied +Z visual with yaw 180 and a ground shadow")
+		and is_equal_approx(look.yaw_offset_degrees, 0.0) and look.shadow_visible and look.shadow_size.x > 2.0,
+		"the appearance binds the directional sheet and a ground shadow")
 	var necropolis := load("res://data/maps/necropolis.tres") as MapDefinition
 	var desert := load("res://data/maps/desert_dunes.tres") as MapDefinition
 	check(necropolis.regular_boss != null and necropolis.regular_boss.resource_path == BOSS_PATH,
@@ -429,26 +426,17 @@ func _check_visual(arena: Node, boss: Node3D) -> void:
 	var binding: Object = boss.get("visual_binding")
 	check(binding != null and bool(boss.call("uses_custom_visual")), "the supplied visual replaced the built-in body")
 	var model: Node3D = binding.get("model") if binding != null else null
-	check(model != null and model.name == "Gravekeeper" and absf(absf(model.rotation.y) - PI) < 0.01
-		and is_equal_approx(model.scale.x, 1.0), "the +Z model is turned by yaw 180 at scale 1")
-	var shovel: Node3D = model.get_node_or_null("ShovelPivot") if model != null else null
-	var lantern: Node3D = model.get_node_or_null("LanternPivot") if model != null else null
-	check(shovel != null and lantern != null and model.get_node_or_null("WispPivot") != null
-		and shovel.get_node_or_null("Blade") != null and shovel.get_node_or_null("SpadeShaft") != null
-		and lantern.get_node_or_null("CapturedSoulFlame") != null and model.get_node_or_null("Blade") == null,
-		"the shovel, lantern and wisp meshes are grouped under their pivots")
-	if shovel != null:
-		var saved := shovel.rotation
-		shovel.rotation = Vector3.ZERO
-		var blade := shovel.get_node("Blade") as Node3D
-		check(model.to_local(blade.global_position).distance_to(Vector3(1.32, 0.82, 1.23)) < 0.01,
-			"regrouping kept every mesh exactly where the scene authored it")
-		shovel.rotation = saved
-	var heading := Vector3(1.0, 0.0, 1.0).normalized()
-	boss.call("_face", heading)
-	var forward := model.global_transform.basis.z if model != null else Vector3.ZERO
-	forward.y = 0.0
-	check(forward.length() > 0.5 and forward.normalized().dot(heading) > 0.99, "the model's +Z front faces the boss heading")
+	check(model != null and model.name == "GravekeeperMotion" and model.rotation.is_zero_approx()
+		and model.scale.is_equal_approx(Vector3.ONE), "the atlas is mounted without rotation or scaling")
+	var sprite := model.get_node_or_null("Body") as Sprite3D if model != null else null
+	check(sprite != null and sprite.hframes == 32 and sprite.vframes == 32
+		and sprite.offset == Vector2(0,39) and is_equal_approx(sprite.pixel_size, WorldPixel.SIZE),
+		"the shovel and souls share the body anchor and pixel density")
+	check(model != null and model.has_node("WeaponAnchor") and model.has_node("OverheadAnchor")
+		and model.has_node("EffectAnchor"), "authored attachment points remain available")
+	boss.set("facing", Vector3(1,0,1).normalized())
+	boss.call("_sync_sheet")
+	check(sprite != null and sprite.frame_coords.y % 8 == 1, "the body faces southeast")
 	var shadow: MeshInstance3D = boss.get("ground_shadow")
 	check(shadow != null and shadow.visible, "a pixel ground shadow lies under the boss")
 	check(not bool(boss.call("pixel_identity_ok")) and boss.get("pixel_fx") == null
@@ -469,8 +457,7 @@ func _test_shovel(arena: Node, boss: Node3D) -> void:
 	boss.global_position = Vector3(origin.x, boss.global_position.y, origin.z)
 	var front := at(arena, 0.0, 19.0)
 	arena.player.global_position = front
-	var shovel: Node3D = boss.get("shovel_pivot")
-	var rest := shovel.rotation if shovel != null else Vector3.ZERO
+	var sprite := boss.get("visual_binding").model.get_node("Body") as Sprite3D
 	check(windup(arena, boss, SHOVEL) and int(boss.get("planned_kind")) == SHOVEL, "the shovel windup starts")
 	var live := pieces(arena, SHOVEL_ID)
 	check(live.size() == 1, "ONE marked sector is requested")
@@ -484,8 +471,8 @@ func _test_shovel(arena: Node, boss: Node3D) -> void:
 	var facing: Vector3 = boss.get("facing")
 	check(shape != null and absf(wrapf(shape.facing - PI * 0.5, -PI, PI)) < 0.01
 		and facing.distance_to(Vector3(0, 0, 1)) < 0.01, "no tracking after the lock")
-	check(shovel != null and shovel.rotation.x > rest.x + 0.6 and float((boss.get("body_root") as Node3D).position.y) < -0.05,
-		"anticipation: the body crouches and the shovel is raised (%s)" % str(shovel.rotation if shovel != null else Vector3.ZERO))
+	check(sprite.frame_coords.x in range(18,24) and sprite.frame_coords.y == 0,
+		"shovel anticipates the locked heading")
 	arena.hazards.advance(1.15)
 	var behind := at(arena, 0.0, 13.0)
 	check(damage_at(arena, behind) == 0.0, "negative: ACTIVE never hurts behind the boss")
@@ -494,7 +481,7 @@ func _test_shovel(arena: Node, boss: Node3D) -> void:
 	check(damage_at(arena, front, false) == 0.0, "one hit: the immunity spaces the next one")
 	shield(arena)
 	step(boss, 0.8)
-	check(int(boss.get("state")) == S_ATTACK and shovel != null and shovel.rotation.y < 0.0,
+	check(int(boss.get("state")) == S_ATTACK and sprite.frame_coords.x in range(24,30),
 		"the shovel sweeps across the front during ATTACK")
 	var waits_before := int(boss.get("resolution_waits"))
 	step(boss, 0.3)
@@ -504,7 +491,7 @@ func _test_shovel(arena: Node, boss: Node3D) -> void:
 	step(boss, 0.3)
 	check(int(boss.get("state")) == S_RECOVERY
 		and _keyed(String(boss.call("get_phase_text")), "gravekeeper.shovel_is_stuck_strike_now", "THE SHOVEL IS STUCK - strike now")
-		and shovel != null and shovel.rotation.x < -0.5, "a clear RECOVERY: the shovel is stuck in the ground")
+		and sprite.frame_coords.x in range(22,26) and sprite.frame_coords.y == 16, "a clear RECOVERY: the shovel is stuck in the ground")
 
 
 func _test_walls(arena: Node, boss: Node3D) -> void:
