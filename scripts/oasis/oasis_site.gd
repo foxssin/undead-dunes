@@ -6,7 +6,7 @@ extends Node3D
 # never plays sounds and never decides anything.
 #
 # WHAT IT SHOWS
-#   - a pool of water (disc) with a soft shimmer, two placeholder palms and a
+#   - a pool of water (disc) with a soft shimmer, two date palms and a
 #     few stones, readable from the tilted camera;
 #   - the "drinking ring": a bright torus whose OUTER edge is exactly
 #     ring_radius, the area the player's centre must stay in
@@ -22,12 +22,13 @@ extends Node3D
 # No Timer, no Area3D, no tween.
 # ---------------------------------------------------------------------------
 
-const WATER_COLOR := Color(0.2, 0.7, 0.85)
+const WATER_COLOR := Color.WHITE
+const SURFACE := preload("res://assets/tiles/oasis.png")
+const PALMS := preload("res://assets/sprites/desert/date_palms.png")
+const ROCK := preload("res://scenes/environment/desert_rock.tscn")
 const RING_COLOR := Color(0.55, 1.0, 0.95)
 const FILL_COLOR := Color(0.5, 1.0, 0.6)
 const DRY_COLOR := Color(0.72, 0.6, 0.38)
-const PALM_TRUNK := Color(0.45, 0.32, 0.18)
-const PALM_LEAF := Color(0.25, 0.62, 0.22)
 
 var ring_radius: float = 1.6
 var lifetime: float = 45.0
@@ -97,6 +98,11 @@ func advance(delta: float) -> bool:
 
 func _build_visual() -> void:
 	_water_material = _make_material(Color(WATER_COLOR.r, WATER_COLOR.g, WATER_COLOR.b, 0.75))
+	_water_material.albedo_texture = SURFACE
+	_water_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	# Cylinder caps occupy half the UV square. Keep the calm water at world density.
+	var repeats := ring_radius * 1.84 * 40.0 / float(SURFACE.get_width()) * 2.0
+	_water_material.uv1_scale = Vector3(repeats, repeats, 1)
 	_water = MeshInstance3D.new()
 	_water.name = "Water"
 	var pool := CylinderMesh.new()
@@ -151,44 +157,29 @@ func _build_visual() -> void:
 	# Decoration outside the ring: two palms and three stones.
 	_decor = Node3D.new()
 	add_child(_decor)
-	var trunk_material := StandardMaterial3D.new()
-	trunk_material.albedo_color = PALM_TRUNK
-	var leaf_material := StandardMaterial3D.new()
-	leaf_material.albedo_color = PALM_LEAF
-	for palm in [[Vector3(ring_radius + 0.7, 0.0, -0.4), 0.25], [Vector3(-ring_radius - 0.5, 0.0, 0.6), -0.2]]:
-		var base: Vector3 = palm[0]
+	for i in 2:
+		var base := Vector3(ring_radius + 0.7, 0.0, -0.4) if i == 0 else Vector3(-ring_radius - 0.5, 0.0, 0.6)
 		PixelShadows.add_to(_decor, Vector2(1.1, 0.7), base)
-		var trunk := MeshInstance3D.new()
-		var cylinder := CylinderMesh.new()
-		cylinder.top_radius = 0.09
-		cylinder.bottom_radius = 0.15
-		cylinder.height = 2.4
-		trunk.mesh = cylinder
-		trunk.material_override = trunk_material
-		trunk.position = base + Vector3(0.0, 1.2, 0.0)
-		trunk.rotation.z = float(palm[1])
-		_decor.add_child(trunk)
-		for index in range(5):
-			var leaf := MeshInstance3D.new()
-			var box := BoxMesh.new()
-			box.size = Vector3(0.18, 0.05, 1.1)
-			leaf.mesh = box
-			leaf.material_override = leaf_material
-			var angle := TAU * float(index) / 5.0
-			leaf.position = base + Vector3(sin(float(palm[1])) * -1.2 + cos(angle) * 0.45, 2.4, sin(angle) * 0.45)
-			leaf.rotation = Vector3(-0.35, angle, 0.0)
-			_decor.add_child(leaf)
-	var stone_material := StandardMaterial3D.new()
-	stone_material.albedo_color = Color(0.55, 0.5, 0.42)
-	for spot in [Vector3(0.3, 0.0, ring_radius + 0.45), Vector3(-ring_radius - 0.35, 0.0, -0.7), Vector3(1.0, 0.0, -ring_radius - 0.4)]:
+		var palm := Sprite3D.new()
+		palm.texture = PALMS
+		palm.hframes = 2
+		palm.frame = 1 - i
+		palm.pixel_size = 0.025
+		palm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		palm.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		palm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		palm.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		palm.offset = Vector2(18 if i == 0 else -18, 50)
+		palm.position = base
+		_decor.add_child(palm)
+	var positions := [Vector3(0.3, 0.0, ring_radius + 0.45), Vector3(-ring_radius - 0.35, 0.0, -0.7),
+		Vector3(1.0, 0.0, -ring_radius - 0.4)]
+	for i in positions.size():
+		var spot: Vector3 = positions[i]
 		PixelShadows.add_to(_decor, Vector2(0.5, 0.4), spot)
-		var stone := MeshInstance3D.new()
-		var sphere := SphereMesh.new()
-		sphere.radius = 0.25
-		sphere.height = 0.3
-		stone.mesh = sphere
-		stone.material_override = stone_material
-		stone.position = spot + Vector3(0.0, 0.1, 0.0)
+		var stone := ROCK.instantiate() as Sprite3D
+		stone.frame = i * 2
+		stone.position = spot
 		_decor.add_child(stone)
 
 

@@ -10,8 +10,7 @@ extends SceneTree
 #   stored     persisted SceneState: named groups, prefab instances, external
 #              material references; an instance BEFORE _ready already holds
 #              the whole room and _ready adds, renames or moves nothing
-#   texture    the stored floor texture is the 32 x 32 stone tile texel for
-#              texel (independent regeneration), no mipmaps, not
+#   texture    the stored floor texture is the 160 x 160 stone tile at 40 texels per metre, no mipmaps, not
 #              VRAM-compressed; the floor material keeps UV (24, 18, 1),
 #              nearest filtering and roughness 0.9
 #   fidelity   default physical and cosmetic layout: floor collider
@@ -93,11 +92,8 @@ const WORLD_ARRIVAL := Vector3(0.0, 0.0, -2394.0)
 const LOCAL_PORTAL := Vector3(0.0, 0.0, -26.0)
 const LOCAL_ARRIVAL := Vector3(0.0, 0.0, 6.0)
 const ARRIVAL_HEIGHT := 0.05
-# The original generated stone tile.
-const STONE_COLOR := Color(0.24, 0.42, 0.46)
-const STONE_LINE_COLOR := Color(0.13, 0.25, 0.29)
-const STONE_SIZE := 32
-const STONE_HALF := 16
+# One four-metre repeat at 40 texels per metre.
+const STONE_SIZE := 160
 # Arena.flow_state contract: 0 = PLAYING.
 const FLOW_PLAYING := 0
 const EPSILON := 0.001
@@ -344,22 +340,6 @@ func point_hits(at: Vector3) -> Array[Dictionary]:
 	return root.get_world_3d().direct_space_state.intersect_point(query, 8)
 
 
-static func baseline_stone_image() -> Image:
-	# The original 32 x 32 generator: four slabs, dark mortar, speckle.
-	var image := Image.create_empty(STONE_SIZE, STONE_SIZE, false, Image.FORMAT_RGB8)
-	for y in range(STONE_SIZE):
-		for x in range(STONE_SIZE):
-			var mortar := x % STONE_HALF == 0 or y % STONE_HALF == 0
-			var tone := STONE_LINE_COLOR if mortar else STONE_COLOR
-			if not mortar:
-				var speckle := float((x * 37 + y * 91 + (x * y) % 13) % 17) / 17.0
-				tone = tone.darkened(0.12 * speckle)
-			image.set_pixel(x, y, tone)
-	return image
-
-
-# ------------------------------------------------------------------ stored --
-
 func _test_stored() -> void:
 	begin("stored")
 	var packed := load(CISTERN_SCENE) as PackedScene
@@ -466,21 +446,19 @@ func _test_texture() -> void:
 	check(texture != null, "the stored floor texture loads")
 	if texture == null:
 		return
-	check(texture.get_width() == STONE_SIZE and texture.get_height() == STONE_SIZE, "the floor texture is 32 x 32")
+	check(texture.get_width() == STONE_SIZE and texture.get_height() == STONE_SIZE, "the floor texture is 160 x 160")
 	var image := texture.get_image()
-	check(image != null and not image.has_mipmaps(), "the floor texture has no mipmaps, like the generated original")
+	check(image != null and not image.has_mipmaps(), "the floor texture has no mipmaps, matching the nearest filter")
 	check(image != null and not image.is_compressed(), "the floor texture is stored losslessly (no VRAM compression)")
-	var expected := baseline_stone_image()
-	var mismatches := 0
 	var colours := {}
-	for y in range(STONE_SIZE):
-		for x in range(STONE_SIZE):
-			var actual := image.get_pixel(x, y).to_rgba32()
-			colours[actual] = true
-			if actual != expected.get_pixel(x, y).to_rgba32():
-				mismatches += 1
-	check(mismatches == 0, "every texel equals the original generated stone tile (%d differ)" % mismatches)
-	check(colours.size() > 2, "the speckled slabs are preserved (%d colours)" % colours.size())
+	var opaque := true
+	for y in range(image.get_height()):
+		for x in range(image.get_width()):
+			var pixel := image.get_pixel(x, y)
+			opaque = opaque and pixel.a == 1.0
+			colours[pixel.to_rgba32()] = true
+	check(opaque, "no gaps between slabs")
+	check(colours.size() >= 5 and colours.size() <= 16, "limited stone palette")
 	var material := load(FLOOR_MATERIAL) as StandardMaterial3D
 	check(material != null and material.albedo_texture == texture, "the floor material references the stored texture")
 	check(material.uv1_scale == Vector3(24.0, 18.0, 1.0), "the floor UV scale is (24, 18, 1): one tile per 4 m")

@@ -1437,7 +1437,7 @@ Expected summary: `CISTERN PRESENTATION checks=N failures=0`.
 | Section | Minimum | What it proves |
 |---|---|---|
 | `stored` | 52 | the PackedScene's SceneState holds `Lighting`, `Art`, `Physics`, `Markers`, 15 prefab instances (7 columns, 3 stumps, 4 walls, the stairs) and the external floor material; an instance BEFORE `_ready` already holds the whole room; `_ready` adds, renames or moves nothing and keeps the authored floor material |
-| `texture` | 12 | `stone_floor.png` equals the original 32 x 32 generator texel for texel, no mipmaps, not VRAM-compressed; floor material UV (24, 18, 1), nearest-with-mipmaps, roughness 0.9 |
+| `texture` | 12 | `stone_floor.png` uses a small opaque palette at 160 x 160 (40 texels/m), no mipmaps, not VRAM-compressed; floor material UV (24, 18, 1), nearest, roughness 0.9 |
 | `fidelity` | 120 | floor collider 104 x 0.4 x 80 at y -0.2, walls 2 m thick and 4 m tall with inner faces +-48 / +-36, exactly five bodies on layer 1, visible wall heights 4 / 0.6 / 2.4, the column loop (x +-40, 12 m, every third a stump), water, stairs, lamps, lights, environment, markers |
 | `binding` | 20 | bound once, before tree entry, to world (0, 0, -2400); faces, markers and floor in world space; a second bind never moves it; a moved definition moves the room; no definition keeps the preview |
 | `refusal` | 26 | wider / shorter bounds, moved portal or arrival, unbounded, missing fixed portal or arrival, missing / moved / rotated / too low walls, raised floor, collision inside Art, a second floor, an Area3D, a wall off layer 1 and a missing marker are refused with a reason; cosmetic edits are accepted; the AreaController returns null and counts a layout refusal |
