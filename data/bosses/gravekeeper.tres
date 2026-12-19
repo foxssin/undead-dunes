@@ -52,6 +52,7 @@ enemy = ExtResource("3_enemy")
 patterns = Array[ExtResource("2_pattern")]([SubResource("Pattern_shovel"), SubResource("Pattern_portals"), SubResource("Pattern_gates")])
 approach_speed = 2.4
 catch_up_speed = 4.8
+catch_up_distance = 8.0
 turn_rate_degrees = 95.0
 emerge_seconds = 1.6
 burrow_seconds = 0.9

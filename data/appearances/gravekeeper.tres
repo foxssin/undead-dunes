@@ -2,13 +2,14 @@
 
 [ext_resource type="Script" path="res://scripts/presentation/actors/actor_appearance.gd" id="1_appearance"]
 [ext_resource type="PackedScene" path="res://scenes/actors/visuals/necropolis/gravekeeper.tscn" id="2_visual"]
+[ext_resource type="PackedScene" path="res://scenes/actors/visuals/gravekeeper_motion.tscn" id="3_motion"]
 
 [resource]
 resource_name = "gravekeeper"
 script = ExtResource("1_appearance")
 default_visual = ExtResource("2_visual")
-visual_scene = ExtResource("2_visual")
-yaw_offset_degrees = 180.0
+visual_scene = ExtResource("3_motion")
+procedural_pose = false
 face_movement = false
 fallback_weapon_height = 2.3
 fallback_effect_height = 1.9

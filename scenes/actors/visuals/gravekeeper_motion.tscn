@@ -1,0 +1,31 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/presentation/actors/gravekeeper_motion.gd" id="1_play"]
+[ext_resource type="Texture2D" path="res://assets/sprites/enemies/gravekeeper.png" id="2_sheet"]
+
+[node name="GravekeeperMotion" type="Node3D"]
+script = ExtResource("1_play")
+walk_count = 8
+rise_range = Vector2i(12, 17)
+recovery_range = Vector2i(54, 57)
+death_range = Vector2i(58, 63)
+
+[node name="Body" type="Sprite3D" parent="."]
+billboard = 1
+alpha_cut = 1
+texture_filter = 0
+pixel_size = 0.05
+offset = Vector2(0, 39)
+cast_shadow = 0
+texture = ExtResource("2_sheet")
+hframes = 32
+vframes = 32
+
+[node name="WeaponAnchor" type="Marker3D" parent="."]
+position = Vector3(0, 2.3, 0)
+
+[node name="EffectAnchor" type="Marker3D" parent="."]
+position = Vector3(0, 2.0, 0)
+
+[node name="OverheadAnchor" type="Marker3D" parent="."]
+position = Vector3(0, 5.2, 0)

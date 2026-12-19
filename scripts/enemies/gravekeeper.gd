@@ -56,6 +56,9 @@ extends "res://scripts/enemies/dune_abomination.gd"
 # gates (still one guaranteed gap). Warnings, recovery floors and gaps never
 # change; a running attack keeps its plan; the next attack waits 1.2 s. Three
 # extra lost souls circle the body and it glows turquoise while walking.
+# Against a moving target the fan can lead, the first bonus grave can cut
+# off a retreat and gates can span its escape route. All predictions lock
+# BEFORE any marker is sent. A blocked crossing uses the original formation.
 #
 # STAGE ESCALATION (a regular scheduled event at stage >= 2: Endless repeats
 # and the Survive 15 Min midboss II / finale): approach x1.06 and one more
@@ -68,14 +71,11 @@ extends "res://scripts/enemies/dune_abomination.gd"
 # own pieces resolved, bounded by RESOLVE_GRACE_SECONDS), and no new attack
 # starts while one is unresolved.
 #
-# PRESENTATION (scenes/actors/visuals/necropolis/gravekeeper.tscn via
-# data/appearances/gravekeeper.tres: modelled facing +Z, yaw 180, scale 1). At
-# bind time the flat model's shovel arm, lantern arm and wisp meshes are
-# grouped under three pivots (ShovelPivot / LanternPivot / WispPivot) so the
-# shovel visibly rises in anticipation and sweeps through the strike; every
-# pose is a node transform, no shared material is ever written.
+# The production sheet follows the attack clock. Mesh pivots are only used
+# by the original editable fallback model.
 # ---------------------------------------------------------------------------
 
+const KeeperMotion := preload("res://scripts/presentation/actors/gravekeeper_motion.gd")
 const TUNING_DEFAULT := preload("res://data/bosses/gravekeeper_tuning.tres")
 const SOUL_GATE_SCENE := preload("res://scenes/areas/necropolis/soul_gate.tscn")
 const LOST_SOUL_SCENE := preload("res://scenes/areas/necropolis/lost_soul.tscn")
@@ -105,8 +105,8 @@ const WISP_PARTS: Array[String] = ["WispHalo", "WispFlame", "WispTip", "WispL", 
 const GATE_WALL_MARGIN := 0.25
 const GAP_WALL_MARGIN := 0.5
 const PORTAL_WALL_MARGIN := 0.0
-# The soul gate prop is ~1.95 m wide (tower to tower).
-const GATE_PROP_WIDTH := 1.95
+# The gate spans 36 pixels at world density.
+const GATE_PROP_WIDTH := 36.0 * WorldPixel.SIZE
 const GATE_SINK_DEPTH := 2.4
 const GATE_SINK_SECONDS := 0.5
 const SOUL_TAIL_SECONDS := 0.35
@@ -166,9 +166,9 @@ var shovel_pivot: Node3D
 var lantern_pivot: Node3D
 var wisp_pivot: Node3D
 var _fx_root: Node3D
-var _portal_souls: Array[Node3D] = []
-var _gate_props: Array[Node3D] = []
-var _orbit_souls: Array[Node3D] = []
+var _portal_souls: Array[Sprite3D] = []
+var _gate_props: Array[Sprite3D] = []
+var _orbit_souls: Array[Sprite3D] = []
 var _fx_active := false
 var _fx_clock: float = 0.0
 var _fx_end: float = 0.0
@@ -374,6 +374,30 @@ func own_pieces_unresolved() -> bool:
 	return false
 
 
+func _runner_velocity() -> Vector3:
+	if not enraged or not is_instance_valid(player) or not player is CharacterBody3D:
+		return Vector3.ZERO
+	var travel := (player as CharacterBody3D).velocity
+	travel.y = 0.0
+	if not travel.is_finite() or travel.length_squared() <= PURSUIT_PROFILE.moving_speed * PURSUIT_PROFILE.moving_speed:
+		return Vector3.ZERO
+	return travel
+
+
+func _open_runway(start: Vector3, end: Vector3, margin: float) -> bool:
+	if not AreaBounds.contains(arena_bounds, end, margin):
+		return false
+	# Intersect the whole ground segment, including narrow gravestones.
+	start.y = 0.0
+	end.y = 0.0
+	for zone in blocked_zones:
+		var rect := zone.abs().grow(margin)
+		var footprint := AABB(Vector3(rect.position.x, -1.0, rect.position.y), Vector3(rect.size.x, 2.0, rect.size.y))
+		if footprint.intersects_segment(start, end) != null:
+			return false
+	return true
+
+
 func _start_windup(pattern: BossAttackPattern, to_player: Vector3) -> void:
 	# GHOST GATES need a placeable wall across THIS route; otherwise another
 	# attack in range is used (or none this frame).
@@ -381,7 +405,9 @@ func _start_windup(pattern: BossAttackPattern, to_player: Vector3) -> void:
 	_gate_plan = {}
 	if chosen != null and int(chosen.kind) == BossAttackPattern.Kind.GATES:
 		var target := global_position + Vector3(to_player.x, 0.0, to_player.z)
-		var plan := plan_gates(global_position, target)
+		var plan := _crossing_gates(target, to_player)
+		if plan.is_empty():
+			plan = plan_gates(global_position, target)
 		if (plan.get("centers", []) as Array).size() < 2:
 			gate_plans_refused += 1
 			chosen = _fallback_pattern(Vector2(to_player.x, to_player.z).length())
@@ -390,6 +416,10 @@ func _start_windup(pattern: BossAttackPattern, to_player: Vector3) -> void:
 				return
 		else:
 			_gate_plan = plan
+	if chosen != null and chosen.kind == BossAttackPattern.Kind.SHOVEL:
+		# A dash can pull the fan by at most ~22 degrees. Both its art and
+		# its sight-checked damage volume use the resulting heading.
+		to_player += (_runner_velocity() * tune.shovel_lead_seconds).limit_length(to_player.length() * 0.38)
 	super(chosen, to_player)
 
 
@@ -465,8 +495,8 @@ func _plan_shovel() -> void:
 
 
 func _plan_portals() -> void:
-	# Wave one under the locked and the recent player positions, wave two
-	# (enraged) on a ring around the locked position; open floor only.
+	# Wave one follows the recent trail. Wave two can intercept the runner
+	# before filling the remaining slots on a ring around the lock.
 	if not is_instance_valid(player):
 		return
 	var now := player.global_position
@@ -488,6 +518,13 @@ func _plan_portals() -> void:
 		tries += 1
 	var second := total - planned_portals.size()
 	if enraged and second > 0:
+		# Spend one bonus slot on the runner's predicted crossing at its own
+		# eruption time. Leave an escape lane and keep the ring as fallback.
+		if planned_portals.size() == first:
+			var impact := tune.portal_warning_seconds + tune.portal_extra_warning(first, true, keeper_escalated)
+			var lead := (_runner_velocity() * impact).limit_length(tune.portal_lead_limit)
+			if lead.length() >= tune.portal_radius * 2.0 + 1.5 and _open_runway(now, now + lead, tune.portal_radius):
+				_try_portal(now + lead)
 		var wave_start := behavior_rng.randf() * TAU
 		for index in range(maxi(second * 2, 1)):
 			if planned_portals.size() >= total:
@@ -517,6 +554,18 @@ func _try_portal(point: Vector3) -> bool:
 	return true
 
 
+func _crossing_gates(target: Vector3, to_player: Vector3) -> Dictionary:
+	var travel := _runner_velocity()
+	# Keep the normal wall when the player is closing in. Avoid predicting
+	# a dash outside the arena or beyond a reachable warning distance.
+	if travel == Vector3.ZERO or travel.dot(to_player) < 0.0:
+		return {}
+	var lead := travel * (tune.gate_warning_seconds + tune.gate_crossing_delay)
+	if lead.length() > 16.0 or not _open_runway(target, target + lead, GAP_WALL_MARGIN):
+		return {}
+	return _gate_line(target + lead, travel.normalized(), true)
+
+
 func plan_gates(origin: Vector3, target: Vector3) -> Dictionary:
 	# GHOST GATES geometry (pure, bounded): gate slots across the origin ->
 	# target route at gate_route_fraction, perpendicular to it. The gap is a
@@ -528,12 +577,27 @@ func plan_gates(origin: Vector3, target: Vector3) -> Dictionary:
 	if length < 1.0 or tune == null:
 		return {}
 	var forward := route / length
-	var axis := Vector3(-forward.z, 0.0, forward.x)
 	var middle := origin + forward * (length * tune.gate_route_fraction)
+	return _gate_line(middle, forward, false)
+
+
+func _gate_line(middle: Vector3, forward: Vector3, crossing: bool) -> Dictionary:
+	var axis := Vector3(-forward.z, 0.0, forward.x)
 	var slots := tune.gate_total(enraged)
 	var half := tune.gate_width * 0.5
+	if crossing:
+		# Only use the counter on open ground, with room around both ends.
+		var extent := axis * (float(slots) * half + GAP_WALL_MARGIN)
+		var margin := tune.gate_depth + GAP_WALL_MARGIN
+		if not AreaBounds.contains(arena_bounds, middle - extent, margin) \
+				or not _open_runway(middle - extent, middle + extent, margin):
+			return {}
 	var gap_options: Array[int] = []
 	for slot in range(1, slots - 1):
+		# A straight sprint should meet a gate. Only a short sidestep is
+		# needed to clear the neighbouring gap.
+		if crossing and absf(float(slot) - float(slots - 1) * 0.5) != 1.0:
+			continue
 		var gap_point := middle + axis * ((float(slot) - float(slots - 1) * 0.5) * tune.gate_width)
 		if AreaBounds.is_placeable(arena_bounds, blocked_zones, gap_point, GAP_WALL_MARGIN):
 			gap_options.append(slot)
@@ -644,7 +708,26 @@ func _after_move(delta: float) -> void:
 
 # ----------------------------------------------------------------- visuals --
 
+func _sync_sheet() -> void:
+	var motion := _sheet as KeeperMotion
+	if motion == null:
+		return
+	_sync_body_sheet(enraged)
+	if state == BossState.APPROACH and enraged and fight_time - enraged_at < tune.enrage_pause_seconds:
+		motion.sample_span(motion.enrage, (fight_time - enraged_at) / maxf(tune.enrage_pause_seconds, 0.001))
+	elif state == BossState.WINDUP:
+		motion.action(planned_kind, true, state_time / maxf(windup_seconds, 0.001))
+	elif state == BossState.ATTACK:
+		# The gate remains dangerous long after the shovel lands.
+		var span := 0.25 if planned_kind == BossAttackPattern.Kind.GATES else attack_hold
+		motion.action(planned_kind, false, state_time / maxf(span, 0.001))
+
+
 func _bind_custom_visual(root: Node3D, _radius: float, height: float) -> void:
+	super(root, _radius, height)
+	_sheet = visual_binding.model as KeeperMotion
+	if _sheet != null:
+		return
 	# The supplied visual becomes the body root (rise / sink, facing, lean and
 	# the collapse move it); its flat shovel / lantern / wisp meshes are grouped
 	# under pivots so the attacks are visibly animated.
@@ -711,6 +794,8 @@ func _build_body_visual(body_radius: float, body_height: float, _color: Color) -
 
 
 func _update_windup_visual(progress: float) -> void:
+	if _sheet != null:
+		return
 	if active_pattern == null or body_root == null or not OWN_KINDS.has(int(active_pattern.kind)):
 		super(progress)
 		return
@@ -746,6 +831,8 @@ func _update_attack_pose() -> void:
 
 
 func _update_attack_motion() -> void:
+	if _sheet != null:
+		return
 	# ATTACK poses, derived from state_time only (they freeze with the run).
 	if body_root == null or active_pattern == null:
 		return
@@ -770,6 +857,8 @@ func _update_attack_motion() -> void:
 
 
 func _apply_recovery_pose() -> void:
+	if _sheet != null:
+		return
 	# A clear punish window: shovel stuck in the ground / lantern lowered,
 	# the body bent forward.
 	if body_root == null:
@@ -804,7 +893,7 @@ static func _pose(pivot: Node3D, angles: Vector3) -> void:
 
 func _advance_presentation(delta: float) -> void:
 	# Idle motion, orbiting souls and the attack effects (presentation only).
-	if state == BossState.APPROACH and body_root != null:
+	if _sheet == null and state == BossState.APPROACH and body_root != null:
 		_pose(shovel_pivot, Vector3(-0.2 + 0.1 * sin(fight_time * 1.8), 0.05 * sin(fight_time * 0.9), 0.0))
 		_pose(lantern_pivot, Vector3(-0.15 + 0.08 * sin(fight_time * 2.2 + 1.0), 0.0, 0.0))
 	if wisp_pivot != null:
@@ -853,10 +942,8 @@ func _begin_attack_fx() -> void:
 	var tail := GATE_SINK_SECONDS if planned_kind == BossAttackPattern.Kind.GATES else SOUL_TAIL_SECONDS
 	_fx_end = windup_seconds + attack_hold + tail
 	if planned_kind == BossAttackPattern.Kind.GATES:
-		var yaw := atan2(-gate_axis.z, gate_axis.x)
 		for index in range(planned_gates.size()):
 			var prop := _gate_prop(index)
-			prop.rotation = Vector3(0.0, yaw, 0.0)
 			prop.scale = Vector3.ONE * (tune.gate_width / GATE_PROP_WIDTH)
 	elif planned_kind == BossAttackPattern.Kind.PORTALS:
 		for index in range(planned_portals.size()):
@@ -880,7 +967,7 @@ func _update_attack_fx() -> void:
 				var spot := planned_portals[index]
 				soul.visible = true
 				soul.position = Vector3(spot.x, _fx_ground + lerpf(-0.6, 3.4, rise), spot.z)
-				soul.scale = Vector3.ONE * lerpf(1.7, 0.7, k)
+				soul.frame = floori(k * 8.0) % 4
 		BossAttackPattern.Kind.GATES:
 			var active_end := _fx_windup + tune.gate_active_seconds
 			var lift := 1.0
@@ -893,6 +980,7 @@ func _update_attack_fx() -> void:
 				var prop := _gate_props[index]
 				var spot := planned_gates[index]
 				prop.visible = lift > 0.01
+				prop.frame = 4 + floori(_fx_clock * 8.0) % 4
 				prop.position = Vector3(spot.x, _fx_ground - GATE_SINK_DEPTH * (1.0 - lift) + bob, spot.z)
 
 
@@ -916,7 +1004,7 @@ func _ensure_fx_root() -> void:
 
 func _portal_soul(index: int) -> Node3D:
 	while _portal_souls.size() <= index:
-		var soul := LOST_SOUL_SCENE.instantiate() as Node3D
+		var soul := LOST_SOUL_SCENE.instantiate() as Sprite3D
 		soul.name = "PortalSoul%d" % _portal_souls.size()
 		soul.visible = false
 		_fx_root.add_child(soul)
@@ -926,7 +1014,7 @@ func _portal_soul(index: int) -> Node3D:
 
 func _gate_prop(index: int) -> Node3D:
 	while _gate_props.size() <= index:
-		var prop := SOUL_GATE_SCENE.instantiate() as Node3D
+		var prop := SOUL_GATE_SCENE.instantiate() as Sprite3D
 		prop.name = "GhostGate%d" % _gate_props.size()
 		prop.visible = false
 		_fx_root.add_child(prop)
@@ -938,7 +1026,7 @@ func _show_orbit_souls(value: bool) -> void:
 	# ENRAGE look: lost souls circling the body (created once, bounded).
 	if value and _orbit_souls.is_empty() and is_inside_tree():
 		for index in range(ORBIT_SOULS):
-			var soul := LOST_SOUL_SCENE.instantiate() as Node3D
+			var soul := LOST_SOUL_SCENE.instantiate() as Sprite3D
 			soul.name = "RagingSoul%d" % index
 			add_child(soul)
 			_orbit_souls.append(soul)
@@ -954,5 +1042,6 @@ func _update_orbit_souls() -> void:
 		if not is_instance_valid(soul) or not soul.visible:
 			continue
 		var angle := fight_time * 1.6 + TAU * float(index) / float(ORBIT_SOULS)
+		soul.frame = (floori(fight_time * 8.0) + index) % 4
 		soul.position = Vector3(cos(angle) * ORBIT_RADIUS, 2.7 + 0.25 * sin(fight_time * 2.3 + float(index)),
 			sin(angle) * ORBIT_RADIUS)

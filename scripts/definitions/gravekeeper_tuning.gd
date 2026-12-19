@@ -34,7 +34,8 @@ extends Resource
 #   Approach speed x enrage_speed_scale, the cooldown after a recovery
 #   x enrage_cooldown_scale (brisker cadence), enrage_portal_bonus more portals
 #   in a SECOND wave, enrage_gate_bonus more gates. Warnings, recovery floors
-#   and gaps never change.
+#   and gaps never change. The locked fan, first bonus grave and gate wall
+#   can anticipate movement in open space.
 #
 # STAGE ESCALATION (a regular scheduled event at stage >= escalation_first_stage)
 #   approach x escalation_speed_scale and escalation_portal_bonus more portals.
@@ -69,6 +70,14 @@ const MIN_GATES := 3
 @export var enrage_pause_seconds: float = 1.2
 @export var enrage_portal_bonus: int = 2
 @export var enrage_gate_bonus: int = 2
+
+@export_group("Enraged pursuit")
+## Initial lead only. The projected fan never turns after its warning appears.
+@export_range(0.0, 0.6, 0.01) var shovel_lead_seconds := 0.3
+## Maximum distance ahead for the first bonus grave. Zero disables it.
+@export_range(0.0, 20.0, 0.5) var portal_lead_limit := 18.0
+## Aim for the runner to cross the wall this long after it becomes active.
+@export_range(0.0, 0.5, 0.01) var gate_crossing_delay := 0.18
 
 @export_group("Stage escalation")
 @export var escalation_first_stage: int = 2
@@ -124,6 +133,9 @@ func sanitized() -> GravekeeperTuning:
 	copy.enrage_pause_seconds = _clamp(enrage_pause_seconds, 0.5, 3.0, 1.2)
 	copy.enrage_portal_bonus = clampi(enrage_portal_bonus, 0, 4)
 	copy.enrage_gate_bonus = clampi(enrage_gate_bonus, 0, 4)
+	copy.shovel_lead_seconds = _clamp(shovel_lead_seconds, 0.0, 0.6, 0.3)
+	copy.portal_lead_limit = _clamp(portal_lead_limit, 0.0, 20.0, 18.0)
+	copy.gate_crossing_delay = _clamp(gate_crossing_delay, 0.0, 0.5, 0.18)
 	copy.escalation_first_stage = clampi(escalation_first_stage, 2, 99)
 	copy.escalation_speed_scale = _clamp(escalation_speed_scale, 1.0, 1.2, 1.06)
 	copy.escalation_portal_bonus = clampi(escalation_portal_bonus, 0, 2)
