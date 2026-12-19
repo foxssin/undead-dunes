@@ -10,6 +10,8 @@ func _initialize() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="):
 			out = arg.trim_prefix("--out=")
+	if not out.is_empty():
+		DirAccess.make_dir_recursive_absolute(out)
 	call_deferred("run")
 
 
@@ -23,7 +25,7 @@ func check(ok: bool, label: String) -> void:
 func capture(label: String) -> void:
 	for frame in 3:
 		await RenderingServer.frame_post_draw
-	if out != "":
+	if not out.is_empty() and not label.is_empty():
 		root.get_texture().get_image().save_png(out.path_join(label + ".png"))
 
 
