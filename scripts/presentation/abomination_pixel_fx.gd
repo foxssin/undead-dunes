@@ -44,7 +44,7 @@ extends Node3D
 # capsule's front support (orthographic: no screen offset) so they read in
 # front of the huge body; puffs the boss has left behind keep FRONT_MARGIN only
 # and are depth-sorted honestly against every other body. SINK / RISE
-# (relocation chips) always keep FRONT_MARGIN only, at their world ground
+# (relocation chips) sit just behind the player's foot plane, at their world ground
 # anchor: the clearance pushed them past the boss front plane and over an
 # unrelated player on the emergence point. The rising body may now hide chips
 # while it emerges; that is intended (see depth_nudge).
@@ -64,6 +64,7 @@ const MARKS_PER_TRAVEL := 10
 const PUFF_SPACING := 1.4
 const FOOT_LIFT := 0.04
 const FRONT_MARGIN := 0.08
+const RELOCATION_DEPTH := -0.08
 const BODY_REACH_MARGIN := 0.4
 const BOUNDS_MARGIN := 0.25
 
@@ -445,13 +446,10 @@ func _sync() -> void:
 
 static func depth_nudge(effect: int, near_body: bool, clearance: float) -> float:
 	# Camera-back push of one record. Only charge PUFF / STOMP near the capsule
-	# keep the capsule clearance. SINK / RISE sit at NATURAL ground depth
-	# (FRONT_MARGIN): the clearance would carry them past the huge boss front
-	# plane and so in front of an unrelated player standing on the emergence
-	# point. Natural depth lets the rising body honestly hide chips as it
-	# emerges, which is intentionally preferable to painting them over others.
+	# keep the capsule clearance. SINK / RISE account for FOOT_LIFT and a
+	# depth tie with the player sheet, whose pivot is now at ground level.
 	if effect == Effect.SINK or effect == Effect.RISE:
-		return FRONT_MARGIN
+		return RELOCATION_DEPTH
 	return clearance if near_body else FRONT_MARGIN
 
 

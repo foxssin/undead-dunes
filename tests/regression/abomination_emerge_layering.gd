@@ -2,7 +2,7 @@ extends "res://tests/regression/abomination_pixel.gd"
 
 # ---------------------------------------------------------------------------
 # ABOMINATION EMERGE LAYERING GPU geometry regression: the RISE / SINK
-# relocation chips sit at NATURAL ground depth (FRONT_MARGIN along the camera
+# relocation chips sit just behind ground depth (RELOCATION_DEPTH along the camera
 # back vector from the boss ROOT's ground anchor); only charge PUFF / STOMP
 # near the capsule keep the old capsule clearance. Reuses the real arena /
 # boss helpers of abomination_pixel.gd (only _run_suite is replaced).
@@ -22,7 +22,7 @@ extends "res://tests/regression/abomination_pixel.gd"
 #   initial    real arrival EMERGE: one RISE at the root while body_root is
 #              below ground; again after the body rose (root height unchanged)
 #   controls   synchronous: entry STOMP + near PUFF keep the clearance, a far
-#              PUFF and a RISE in the SAME sync keep FRONT_MARGIN
+#              PUFF and a RISE in the SAME sync keep their separate depths
 #   relocate   real BURROW (SINK follows the root) and two real director
 #              re-emergences (RISE at each NEW root position)
 # Each depth probe runs at the arena camera plus five posed cameras (yaws /
@@ -191,6 +191,8 @@ func depth_probe(arena: Node, boss: Node3D, wants: Array, label: String) -> void
 			var kind := int(want[0])
 			var anchor: Vector3 = (want[1] as Vector3) + Vector3.UP * Fx.FOOT_LIFT
 			var expected := old if bool(want[2]) else Fx.FRONT_MARGIN
+			if kind == Art.Kind.RISE or kind == Art.Kind.SINK:
+				expected = Fx.RELOCATION_DEPTH
 			var best: Dictionary = {}
 			var best_lateral := INF
 			for item in drawn:
