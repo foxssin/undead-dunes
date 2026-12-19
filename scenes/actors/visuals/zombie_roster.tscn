@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/presentation/actors/zombie_roster.gd" id="1_roster"]
+[ext_resource type="Resource" path="res://data/appearances/zombies/walker.tres" id="2_walker"]
+[ext_resource type="Resource" path="res://data/appearances/zombies/runner.tres" id="3_runner"]
+
+[node name="ZombieRoster" type="Node"]
+script = ExtResource("1_roster")
+walker = ExtResource("2_walker")
+runner = ExtResource("3_runner")

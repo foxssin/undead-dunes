@@ -3,7 +3,7 @@ extends SceneTree
 # ---------------------------------------------------------------------------
 # ZOMBIE DEATH VARIANTS: the OPT-IN Walker / Runner variant visuals and their
 # authored, weapon-specific death rows (scripts/presentation/actors/
-# zombie_variant.gd, Enemy "ZOMBIE VARIANT TRIAL", WeaponDeathFx "ZOMBIE
+# zombie_variant.gd, Enemy "ZOMBIE VARIANTS", WeaponDeathFx "ZOMBIE
 # VARIANT ROWS", WeaponDeathProfiles trial Runner). Real enemies (the shipped
 # enemy.tscn + walker.tres / runner.tres) opt in with the PER-INSTANCE flag
 # zombie_rig_trial; the command-line flag must be ABSENT.
@@ -331,18 +331,30 @@ func stats(enemy: Node) -> Array:
 # ------------------------------------------------------------------- setup --
 
 func _test_setup() -> void:
-	check(not ZombieVariant.enabled(false), "normal boot is unaffected")
+	check(not ZombieVariant.enabled(false), "unconfigured isolated tests use base visuals")
 	_walker_def = load(WALKER_DEF)
 	_runner_def = load(RUNNER_DEF)
 	_walker_app = _walker_def.get(&"appearance") as Resource
 	_runner_app = _runner_def.get(&"appearance") as Resource
 	_walker_state = appearance_state(_walker_app)
 	_runner_state = appearance_state(_runner_app)
+	# Use the actual main scene and no per-enemy debug flag.
+	var boot := (load(ProjectSettings.get_setting("application/run/main_scene")) as PackedScene).instantiate()
+	root.add_child(boot)
+	check(ZombieVariant.enabled(false), "normal startup enables the roster")
+	var live_fx := new_fx()
+	for kind in 2:
+		var live := spawn(_walker_def if kind == 0 else _runner_def, 77, false, live_fx, Vector3.ZERO)
+		check(live.zombie_variant_index == ZombieVariant.index_for(kind, 77) and live.zombie_variant_body(),
+			"normal spawn binds the correct body and authored death row")
+		check(kill(live, Profiles.SCYTHE), "normal variant accepts a lethal scythe hit")
+	boot.free()
+	live_fx.free()
 	# Before any fixture: a trial exists exactly when both shipped resources do.
-	check(ZombieVariant.use_trial(load("res://data/appearances/trial/walker.tres"),
-		load("res://data/appearances/trial/runner.tres"), false), "real art profiles are usable")
+	check(ZombieVariant.configure(load("res://data/appearances/zombies/walker.tres"),
+		load("res://data/appearances/zombies/runner.tres"), false), "real art profiles are usable")
 	var shipped := ResourceLoader.exists(ZombieVariant.VISUAL_SCENE_PATH) and ResourceLoader.exists(ZombieVariant.DEATH_ART_PATH)
-	check((ZombieVariant.trial_appearance(_walker_app) != null) == shipped,
+	check((ZombieVariant.variant_appearance(_walker_app) != null) == shipped,
 		"without the coordinator's resources the trial falls back (shipped=%s)" % shipped)
 	# Fixtures (cache only, see header).
 	_atlas = PlaceholderTexture2D.new()
@@ -393,8 +405,8 @@ func _test_setup() -> void:
 		app.set(&"authored_death_art", _art)
 		app.set(&"face_movement", false)
 		app.set(&"procedural_pose", false)
-	check(ZombieVariant.use_trial(fixtures[0], fixtures[1], false), "isolated trial profiles")
-	var trial := ZombieVariant.trial_appearance(_walker_app)
+	check(ZombieVariant.configure(fixtures[0], fixtures[1], false), "isolated trial profiles")
+	var trial := ZombieVariant.variant_appearance(_walker_app)
 	check(trial != null and trial != _walker_app and trial.resource_path == "" and trial.get(&"visual_scene") == _scene
 		and int(trial.get(&"death_art")) == ZombieVariant.APPEARANCE_AUTHORED and trial.get(&"authored_death_art") == _art
 		and not bool(trial.get(&"face_movement")) and not bool(trial.get(&"procedural_pose"))

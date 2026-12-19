@@ -885,11 +885,9 @@ var _death_art_key: int = 0
 var weapon_death_art: int = WeaponDeathProfiles.ART_BUILT_IN
 var weapon_death_hides_body := false
 
-# ZOMBIE VARIANT TRIAL (OPT-IN; scripts/presentation/actors/zombie_variant.gd).
-# Off unless the F6 trial scene supplied its two profiles OR
-# zombie_rig_trial is set true BEFORE _ready (tests). Then ONLY a regular
+# Startup's ZombieRoster registers the two shared profiles. Only a regular
 # base-script Walker / Runner of the exact shipped definition with its
-# original appearance binds a SHALLOW duplicate of that appearance (the
+# original appearance binds the shared profile (the
 # shared variant scene + the shared authored death sheet, face_movement and
 # procedural_pose off). zombie_variant_index (read-only for callers) is the
 # chosen variant, -1 when the trial does not apply:
@@ -1082,7 +1080,7 @@ func _bind_appearance() -> void:
 	_variant_pose = Callable()
 	_attack_facing = Vector3.ZERO
 	if _bind_zombie_variant():
-		# ZOMBIE VARIANT TRIAL: the authored shared sheet (registered once).
+		# ZOMBIE VARIANTS: the authored shared sheet (registered once).
 		_resolve_death_art(true)
 		return
 	_shadow_enabled = appearance == null or appearance.shadow_visible
@@ -1102,14 +1100,14 @@ func _bind_appearance() -> void:
 
 
 func _bind_zombie_variant() -> bool:
-	# ZOMBIE VARIANT TRIAL (see its section). true = bound; false changes
+	# ZOMBIE VARIANTS (see its section). true = bound; false changes
 	# nothing (the default path below runs exactly as before).
 	if appearance == null or not ZombieVariant.enabled(zombie_rig_trial):
 		return false
 	var kind := ZombieVariant.scope_kind(self)
 	if kind == ZombieVariant.NONE or not ZombieVariant.original_appearance(kind, appearance):
 		return false
-	var trial := ZombieVariant.trial_appearance(appearance) as ActorAppearance
+	var trial := ZombieVariant.variant_appearance(appearance) as ActorAppearance
 	if trial == null:
 		return false
 	var binding := ActorVisualBindingScript.new()
@@ -1387,7 +1385,7 @@ func _physics_process(delta: float) -> void:
 		var facing := _attack_facing if _melee_posed else Vector3.ZERO
 		visual_binding.update_locomotion(velocity, delta, not _custom_visual_faces_itself() and not _melee_posed, facing)
 		if _zombie_motion_model != null and is_instance_valid(_zombie_motion_model):
-			# ZOMBIE VARIANT TRIAL: presentation feed only (nothing read back).
+			# ZOMBIE VARIANTS: presentation feed only (nothing read back).
 			var state := visual_binding.requested_state()
 			var attacking := state == &"attack" or zombie_variant_attacking()
 			if _variant_pose.is_valid():
@@ -3398,7 +3396,7 @@ func _present_weapon_death() -> void:
 	weapon_death_presented = false
 	weapon_death_hides_body = false
 	weapon_death_art = _death_art_mode
-	# ZOMBIE VARIANT TRIAL: only an opt-in Runner variant with its registered
+	# ZOMBIE VARIANTS: only an opt-in Runner variant with its registered
 	# authored sheet widens the scope (false for every default body).
 	var trial_runner := zombie_variant_index >= ZombieVariant.RUNNER_FIRST and zombie_variant_body()
 	weapon_death_profile = WeaponDeathProfiles.select(_death_context, weapon_death_body(), trial_runner)

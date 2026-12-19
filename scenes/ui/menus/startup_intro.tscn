@@ -4,6 +4,8 @@
 [ext_resource type="FontFile" uid="uid://dl7bkvtfwsosf" path="res://assets/fonts/PressStart2P-Regular.ttf" id="2_press"]
 [ext_resource type="FontFile" uid="uid://popxc302llmj" path="res://assets/fonts/Silkscreen-Regular.ttf" id="3_silk"]
 
+[ext_resource type="PackedScene" path="res://scenes/actors/visuals/zombie_roster.tscn" id="4_roster"]
+
 [sub_resource type="FontVariation" id="FontVariation_team"]
 base_font = ExtResource("3_silk")
 spacing_glyph = 6
@@ -19,6 +21,8 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_intro")
+
+[node name="ZombieRoster" parent="." instance=ExtResource("4_roster")]
 
 [node name="Backdrop" type="ColorRect" parent="."]
 layout_mode = 1

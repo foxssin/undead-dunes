@@ -1,8 +1,7 @@
 extends RefCounted
 
 # ---------------------------------------------------------------------------
-# The F6 scene owns the opt-in. Assets come from its Inspector fields.
-# Normal boot never loads a trial scene, body atlas or death sheet.
+# Startup registers the Inspector profiles. Isolated scenes can omit them.
 # SCOPE (scope_kind): ONLY the regular base-script Walker / Runner of the
 # EXACT shipped definitions (walker.tres / runner.tres by id AND resource
 # path), never elite, never a rescue carrier, never a boss; and ONLY while
@@ -54,7 +53,7 @@ static var _walker: Resource
 static var _runner: Resource
 static var _active := false
 
-static func use_trial(walker: Resource, runner: Resource, activate := true) -> bool:
+static func configure(walker: Resource, runner: Resource, activate := true) -> bool:
 	for profile: Resource in [walker, runner]:
 		if profile == null or not is_variant_art(profile.get(&"authored_death_art") as Resource):
 			return false
@@ -149,7 +148,7 @@ static func is_variant_art(art: Resource) -> bool:
 	return is_variant_texture(art.get(&"atlas") as Texture2D)
 
 
-static func trial_appearance(original: Resource) -> Resource:
+static func variant_appearance(original: Resource) -> Resource:
 	if original == null:
 		return null
 	if original.resource_path == WALKER_APPEARANCE_PATH:

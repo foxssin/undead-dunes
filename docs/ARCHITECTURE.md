@@ -1076,11 +1076,11 @@ ActorVisualBinding selects the state and owns the attack clock. The arms solve f
 
 The player uses one WORLD-only BarrelClearance shape for a held gun. Near a wall both arms tuck. The independent WORLD and ENEMY_HIT ray checks the full path at each volley including Double Blast. An obstruction keeps the original actor-space launch to avoid skipping a close contact. A clear path uses WeaponDefinition.muzzle_forward. Range and distance modifiers remain actor-centred. Crossfire is an instant shooter-centred fan. Gun flashes can follow frame-specific muzzle texels through recoil. No camera, skin or animation data alters collision.
 
-### Walker and Runner trial
+### Walker and Runner variants
 
-Open scenes/debug/zombie_trial.tscn and run F6 for a trial session. Ordinary game startup bypasses the experiment. The two exported appearance profiles supply all references once. Four variants per class share [motion.png](../assets/sprites/zombies/motion.png), a 28 by 8 atlas with 96 by 88 pixel cells. Columns 0 to 3 show idle poses, 4 to 11 movement, 12 to 19 stationary attacks and 20 to 27 moving attacks. The separate 20 by 8 [death sheet](../assets/sprites/zombies/death.png) uses the corresponding row and the named body and fragment regions. Variants consume no game RNG. Elite, carrier, boss and custom bodies keep their own presentation. A single Sprite3D plays the exported frames instead of a viewport per enemy.
+Normal startup registers [the Walker and Runner profiles](../scenes/actors/visuals/zombie_roster.tscn) before the title screen. The two exported appearance profiles supply all references once. Four variants per class share [motion.png](../assets/sprites/zombies/motion.png), a 28 by 8 atlas with 96 by 88 pixel cells. Columns 0 to 3 show idle poses, 4 to 11 movement, 12 to 19 stationary attacks and 20 to 27 moving attacks. The separate 20 by 8 [death sheet](../assets/sprites/zombies/death.png) uses the corresponding row and the named body and fragment regions. Variants consume no game RNG. Elite, carrier, boss and custom bodies keep their own presentation. A single Sprite3D plays the exported frames instead of a viewport per enemy.
 
-The editor showcase contains the source rigs. Edit parts, bones and pivots there. Re-export matching motion and death sheets together. EnemySpawnPool is an isolated lifecycle experiment. The live SpawnDirector does not depend on it. Run the enemy_spawn_pool suite with --pool-zombies to benchmark both paths with variant visuals.
+The editor showcase contains the source rigs. Edit parts, bones and pivots there. Re-export matching motion and death sheets together. SpawnDirector creates and frees enemies per spawn.
 
 ### Encounter tuning
 
