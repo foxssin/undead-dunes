@@ -1054,8 +1054,10 @@ func _test_sources() -> void:
 			pure = pure and not text.contains(token)
 		check(pure, "%s: no tree, node, world query, autoload, RNG or physics step" % path.get_file())
 	var art := FileAccess.get_file_as_string("res://scripts/presentation/walker_flesh_art.gd")
-	check(not art.contains("GameAudio") and not art.contains("randf") and art.contains("SpitArt.add_contour"),
-		"the flesh art is presentation only and reuses the shared contour helper")
+	var sheet := preload("res://assets/sprites/effects/enemy_hits.tres")
+	check(not art.contains("GameAudio") and not art.contains("randf") and not art.contains("Image.create")
+		and FleshArt.texture(&"glob") == sheet.regions[&"walker_flesh_glob"],
+		"the flesh art is presentation only and references the authored enemy hit atlas")
 	var combat := FileAccess.get_file_as_string("res://scripts/combat/combat_controller.gd")
 	var advance := combat.substr(combat.find("func advance_hostile"), 500)
 	check(advance.find("hostile.call(&\"advance\", delta)") >= 0 and advance.find("flesh_hostile.call(&\"advance\", delta)") >
