@@ -109,6 +109,15 @@ const HARD_MAX_ORBIT_GRACE := 1.0
 @export var speed_multiplier: float = 1.15
 @export var max_speed: float = 6.0
 
+# These tactics also apply to the first encounter. Zero lead leaves the
+# original lane and pulse orientation. Zero delay disables charge finishers.
+@export_group("Interception and charge finishers")
+@export_range(0.0, 0.8) var intercept_seconds := 0.0
+@export_range(0.0, 4.0) var intercept_limit := 0.0
+@export_range(0.0, 1.0) var finisher_delay := 0.0
+@export_range(0.0, 30.0) var finisher_gap_degrees := 0.0
+@export_range(0.5, 1.0) var chase_distance_factor := 1.0
+
 @export_group("Grave Quake")
 # The pattern ADDED to the escalated boss (kind QUAKE); ranges, weight,
 # recovery, cooldown and the tell cue live there.
@@ -163,6 +172,11 @@ func sanitized() -> AbominationEscalation:
 	copy.enabled = enabled
 	copy.boss_id = boss_id if boss_id != &"" else &"dune_abomination"
 	copy.first_stage = clampi(first_stage, HARD_MIN_STAGE, HARD_MAX_STAGE)
+	copy.intercept_seconds = _clamp(intercept_seconds, 0.0, 0.8, 0.0)
+	copy.intercept_limit = _clamp(intercept_limit, 0.0, 4.0, 0.0)
+	copy.finisher_delay = _clamp(finisher_delay, 0.0, 1.0, 0.0)
+	copy.finisher_gap_degrees = _clamp(finisher_gap_degrees, 0.0, 30.0, 0.0)
+	copy.chase_distance_factor = _clamp(chase_distance_factor, 0.5, 1.0, 1.0)
 	copy.speed_multiplier = _clamp(speed_multiplier, 1.0, HARD_MAX_SPEED_MULTIPLIER, 1.15)
 	copy.max_speed = _clamp(max_speed, 0.5, HARD_MAX_SPEED, HARD_MAX_SPEED)
 	copy.quake_pattern = null

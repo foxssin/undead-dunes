@@ -17,6 +17,11 @@ telegraph_sound = &"abomination_quake_tell"
 
 [resource]
 script = ExtResource("1_escalation")
+intercept_seconds = 0.48
+intercept_limit = 2.8
+finisher_delay = 0.35
+finisher_gap_degrees = 24.0
+chase_distance_factor = 0.7
 quake_pattern = SubResource("Pattern_quake")
 quake_radii = PackedFloat32Array(3, 6, 9)
 quake_hp_damage = 40.0

@@ -1,0 +1,27 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/presentation/actors/abomination_motion.gd" id="1_play"]
+[ext_resource type="Texture2D" path="res://assets/sprites/enemies/dune_abomination.png" id="2_sheet"]
+
+[node name="AbominationMotion" type="Node3D"]
+script = ExtResource("1_play")
+
+[node name="Body" type="Sprite3D" parent="."]
+billboard = 1
+alpha_cut = 1
+texture_filter = 0
+pixel_size = 0.05
+offset = Vector2(0, 40)
+cast_shadow = 0
+texture = ExtResource("2_sheet")
+hframes = 39
+vframes = 16
+
+[node name="WeaponAnchor" type="Marker3D" parent="."]
+position = Vector3(0, 2, 0)
+
+[node name="EffectAnchor" type="Marker3D" parent="."]
+position = Vector3(0, 1.9, 0)
+
+[node name="OverheadAnchor" type="Marker3D" parent="."]
+position = Vector3(0, 3.8, 0)

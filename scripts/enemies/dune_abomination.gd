@@ -16,11 +16,16 @@ extends "res://scripts/enemies/enemy.gd"
 #             and walks along its heading (catch-up speed when far away).
 #             An attack may start only when ALL of these hold:
 #               - the attack cooldown has elapsed (first_attack_delay after
-#                 emerging, then the last pattern's cooldown);
+#                 emerging, then the last pattern's cooldown, except for
+#                 one fully warned follow-up after a completed sprint);
 #               - the boss has been ON SCREEN for min_visible_seconds,
 #                 screen_margin pixels inside the edge (no off-screen attack);
 #               - some pattern's [min_range, max_range] contains the distance.
 #             Far away for too long -> BURROW (relocation, see below).
+#             Only this boss anticipates a moving target on the initial
+#             lane and pulse ring. The lane is drawn with that lead already
+#             applied. A charge still gets its full RECOVERY before the
+#             short approach and one chance to chain into a slam or quake.
 #   WINDUP    stands still for the pattern's windup. Aim and ground positions
 #             were SNAPSHOTTED on entry and never follow the player:
 #               CHARGE  a ground lane exactly as wide as the body sweep shows
@@ -296,6 +301,8 @@ var emergences: int = 0
 var behavior_rng := RandomNumberGenerator.new()
 var body_root: Node3D
 var arm_pivots: Array[Node3D] = []
+const AbominationMotion := preload("res://scripts/presentation/actors/abomination_motion.gd")
+var _sheet: AbominationMotion
 var lane: MeshInstance3D
 var lane_fill: MeshInstance3D
 var lane_material: StandardMaterial3D
@@ -305,6 +312,10 @@ var _body_height: float = 3.0
 # STAGE ESCALATION state (see the header). escalation_tune is the sanitized
 # private copy; null until configure_stage_escalation() ran.
 var escalation_tune: AbominationEscalation = null
+# Both encounters use the private tuning copy for interception. Never
+# inherited by the Saint, the Pursuer or a foreign definition.
+var _tactics: AbominationEscalation
+var _finisher_pending := false
 var escalation_active := false
 var escalation_decided := false
 # The BossDirector binds HazardField.has_unresolved_kind here (field clocks).
@@ -385,6 +396,8 @@ func configure_stage_escalation(regular_scheduled_event: bool) -> bool:
 		return escalation_active
 	escalation_decided = true
 	escalation_tune = (escalation if escalation != null else AbominationEscalation.new()).sanitized()
+	if escalation_identity_ok():
+		_tactics = escalation_tune
 	if not regular_scheduled_event or not escalation_tune.applies_to_stage(stage) or not escalation_identity_ok():
 		return false
 	escalation_active = true
@@ -710,20 +723,40 @@ func _approach_velocity(delta: float, to_player: Vector3, distance: float) -> Ve
 	if far_time >= boss.relocate_seconds:
 		_set_state(BossState.BURROW)
 		return Vector3.ZERO
-	# Lead only in free pursuit. Every pattern keeps the actual target and
-	# its own committed warning, sweep and recovery.
+	# Reach pursuit speed earlier against a runner, still within the common
+	# speed cap. Keep the stationary player's normal approach window.
 	var lead := Vector3.ZERO
 	var pressure := 0.0
+	var travel := Vector3.ZERO
 	if player is CharacterBody3D:
-		var travel := (player as CharacterBody3D).velocity
+		travel = (player as CharacterBody3D).velocity
 		travel.y = 0.0
 		if travel.length_squared() > PURSUIT_PROFILE.moving_speed * PURSUIT_PROFILE.moving_speed:
-			pressure = PURSUIT_PROFILE.chase_weight(distance, boss.catch_up_distance)
+			var threshold := boss.catch_up_distance
+			if _tactics != null:
+				threshold *= _tactics.chase_distance_factor
+			pressure = PURSUIT_PROFILE.chase_weight(distance, threshold)
 			lead = (travel * PURSUIT_PROFILE.lead_seconds).limit_length(PURSUIT_PROFILE.max_lead) * pressure
 	_turn_towards(to_player + lead, delta)
+	# One opportunity only. A dodge out of reach, breaking sight or a
+	# still-live field forfeits the combo, leaving the ordinary clock intact.
+	if _finisher_pending and state_time >= _tactics.finisher_delay:
+		_finisher_pending = false
+		if cooldown_remaining > 0.0 and _can_commit_attack():
+			var finisher := _charge_finisher(distance)
+			if finisher != null:
+				cooldown_remaining = 0.0
+				if finisher.kind == BossAttackPattern.Kind.QUAKE and not AreaBounds.is_bounded(arena_bounds):
+					# Redirect both escape corridors together. Retain the
+					# radial way out in bounded rooms where a wall can trap it.
+					to_player = to_player.rotated(Vector3.UP, deg_to_rad(_tactics.finisher_gap_degrees))
+				_start_windup(finisher, to_player)
+				return Vector3.ZERO
 	if can_start_attack(distance):
 		var pattern := choose_pattern(distance)
 		if pattern != null:
+			if _tactics != null and pattern.kind == BossAttackPattern.Kind.CHARGE:
+				to_player += _intercept_offset(travel, distance)
 			_start_windup(pattern, to_player)
 			return Vector3.ZERO
 	if distance < 0.5:
@@ -751,9 +784,18 @@ func _turn_towards(to_player: Vector3, delta: float) -> void:
 
 func can_start_attack(distance: float) -> bool:
 	# The off-screen/fairness guard (see APPROACH). Public for tests.
+	if cooldown_remaining > 0.0 or not _can_commit_attack():
+		return false
+	for pattern in boss.patterns:
+		if distance >= pattern.min_range and distance <= pattern.max_range:
+			return true
+	return false
+
+
+func _can_commit_attack() -> bool:
 	if is_dead or state != BossState.APPROACH or boss.patterns.is_empty():
 		return false
-	if cooldown_remaining > 0.0 or not is_instance_valid(player):
+	if not is_instance_valid(player):
 		return false
 	if visible_time < boss.min_visible_seconds:
 		return false
@@ -762,12 +804,34 @@ func can_start_attack(distance: float) -> bool:
 	if escalation_active and quake_unresolved():
 		return false
 	# ESCALATION PHASE 2: no attack (no charge) overlaps a live orbiting slam.
-	if slam_orbit_unresolved():
-		return false
+	return not slam_orbit_unresolved()
+
+
+func _intercept_offset(travel: Vector3, distance: float) -> Vector3:
+	# A dash can change the initial lane by at most about 24 degrees.
+	travel.y = 0.0
+	return (travel * _tactics.intercept_seconds).limit_length(minf(_tactics.intercept_limit, distance * 0.4))
+
+
+func _charge_finisher(distance: float) -> BossAttackPattern:
+	var slam: BossAttackPattern
+	var quake: BossAttackPattern
 	for pattern in boss.patterns:
-		if distance >= pattern.min_range and distance <= pattern.max_range:
-			return true
-	return false
+		if distance < pattern.min_range or distance > pattern.max_range:
+			continue
+		if pattern.kind == BossAttackPattern.Kind.SLAM:
+			slam = pattern
+		elif escalation_active and pattern.kind == BossAttackPattern.Kind.QUAKE:
+			quake = pattern
+	if quake == null:
+		return slam
+	# A retreat beyond the rotating columns invites a quake. Count a close
+	# slam against the normal quake guarantee, even during a combo.
+	if slam == null or distance > slam.pulse_ring_radius or quake_skips >= escalation_tune.quake_max_skips:
+		quake_skips = 0
+		return quake
+	quake_skips += 1
+	return slam
 
 
 func choose_pattern(distance: float) -> BossAttackPattern:
@@ -825,6 +889,7 @@ func _apply_quake_skip_rule(chosen: BossAttackPattern, candidates: Array[BossAtt
 
 func _start_windup(pattern: BossAttackPattern, to_player: Vector3) -> void:
 	# SNAPSHOT everything the attack will use, then telegraph it.
+	_finisher_pending = false
 	# Enemy interactions: a NEW authoritative attack identity before any piece is requested.
 	hazard_attack_serial += 1
 	active_pattern = pattern
@@ -884,6 +949,13 @@ func _start_windup(pattern: BossAttackPattern, to_player: Vector3) -> void:
 			hazard_requested.emit(pattern.slam_hazard, slam_center)
 		if pattern.pulse_hazard != null and pattern.pulse_count > 0:
 			var start_angle := behavior_rng.randf() * TAU
+			if _tactics != null and player is CharacterBody3D:
+				var offset := _intercept_offset((player as CharacterBody3D).velocity, to_player.length())
+				if not offset.is_zero_approx():
+					# Put a marked column in the strafe path. All six positions
+					# still freeze together and keep their original spacing.
+					var crossing := to_player + offset
+					start_angle = atan2(crossing.z, crossing.x)
 			for index in range(pattern.pulse_count):
 				var angle := start_angle + TAU * float(index) / float(pattern.pulse_count)
 				var spot := slam_center + Vector3(cos(angle), 0.0, sin(angle)) * pattern.pulse_ring_radius
@@ -1046,10 +1118,12 @@ func _after_move(delta: float) -> void:
 			# NATURAL END: nothing is carried over. Every enemy contact was
 			# judged and acted on in the SAME step that swept it (ChargeImpacts
 			# SAME-STEP COVERAGE); there is no end-of-sprint catch-up.
+			_finisher_pending = _tactics != null and _tactics.finisher_delay > 0.0 and charge_travelled > 0.0
 			_set_state(BossState.RECOVERY)
 		elif state == BossState.ATTACK and _is_charge_pattern() and _charge_bound:
 			_update_tracked_warning()
 	_face(facing)
+	_sync_sheet()
 	if pixel_fx != null:
 		pixel_fx.advance(delta)
 
@@ -1170,6 +1244,8 @@ func _set_state(next: BossState) -> void:
 	if next == state or state == BossState.DEATH:
 		return
 	var previous := state
+	if next != BossState.RECOVERY and next != BossState.APPROACH:
+		_finisher_pending = false
 	state = next
 	state_time = 0.0
 	state_history.append(next)
@@ -1247,6 +1323,7 @@ func _set_state(next: BossState) -> void:
 			_hide_lane()
 			if pixel_fx != null:
 				pixel_fx.clear()
+	_sync_sheet()
 	refresh_base_emission()
 
 
@@ -1285,6 +1362,7 @@ func _enter_emerge() -> void:
 	if body_root != null:
 		body_root.visible = true
 	_update_rise_visual(0.0)
+	_sync_sheet()
 	if pixel_fx != null:
 		pixel_fx.begin_emerge()
 	GameAudio.play_sfx(boss.emerge_sound)
@@ -1404,6 +1482,8 @@ func _play_hit_feedback(lethal: bool, flash_color: Color = Color.WHITE) -> void:
 		# and the flash fade mirrored to its per-instance overlay.
 		visual_binding.play_death()
 		_mirror_custom_status()
+		if _sheet != null:
+			hit_tween.tween_method(_sheet.collapse, 0.0, 1.0, 1.1)
 		if visual_binding.procedural_pose:
 			hit_tween.tween_property(target, "scale", Vector3(1.4, 0.25, 1.4), 1.1).set_ease(Tween.EASE_IN)
 			hit_tween.tween_property(target, "position:y", -0.6, 1.1).set_ease(Tween.EASE_IN)
@@ -1457,6 +1537,28 @@ func _bind_custom_visual(root: Node3D, _radius: float, height: float) -> void:
 	# Used by the Gravebound Pursuer and the Thirsting Saint as well.
 	_body_height = height
 	body_root = root
+	_sheet = visual_binding.model as AbominationMotion
+
+
+func _sync_sheet() -> void:
+	if _sheet == null:
+		return
+	_sheet.face(facing, escalation_active)
+	match state:
+		BossState.EMERGE:
+			_sheet.rise(state_time / boss.emerge_seconds)
+		BossState.APPROACH:
+			_sheet.approach(state_time, velocity.x * velocity.x + velocity.z * velocity.z > 0.01)
+		BossState.WINDUP:
+			_sheet.windup(active_pattern.kind, state_time / maxf(windup_seconds, 0.001))
+		BossState.ATTACK:
+			_sheet.strike(active_pattern.kind, state_time, escalation_tune)
+		BossState.RECOVERY:
+			_sheet.recovery(state_time / maxf(_recovery_seconds(), 0.001))
+		BossState.BURROW:
+			_sheet.rise(1.0 - state_time / boss.burrow_seconds)
+		BossState.DEATH:
+			_sheet.collapse(0.0)
 
 
 func _custom_visual_faces_itself() -> bool:
@@ -1478,7 +1580,7 @@ func _boss_action_for(next: int) -> StringName:
 
 func _face(direction: Vector3) -> void:
 	direction.y = 0.0
-	if body_root == null or direction.length_squared() < 0.01:
+	if _sheet != null or body_root == null or direction.length_squared() < 0.01:
 		return
 	body_root.rotation.y = atan2(-direction.x, -direction.z)
 
@@ -1496,6 +1598,12 @@ func _update_windup_visual(progress: float) -> void:
 	# Charge: lean forward and paw; slam: raise both club arms high. The lane
 	# fill is the precise countdown; the pose is the readable silhouette.
 	if active_pattern == null or body_root == null:
+		return
+	if _sheet != null:
+		if active_pattern.kind == BossAttackPattern.Kind.CHARGE:
+			_update_lane(progress)
+		elif active_pattern.kind == BossAttackPattern.Kind.QUAKE:
+			_set_accent_heat(progress)
 		return
 	if active_pattern.kind == BossAttackPattern.Kind.CHARGE:
 		body_root.rotation.x = -0.35 * progress
@@ -1532,8 +1640,9 @@ func _update_quake_pound() -> void:
 	for index in range(arm_pivots.size()):
 		var lead := (index + beat) % 2 == 0
 		arm_pivots[index].rotation.x = lerpf(0.95, -1.5 if lead else -0.5, lift)
-	body_root.rotation.x = lerpf(-0.32, 0.04, lift)
-	body_root.position.x = 0.0
+	if _sheet == null:
+		body_root.rotation.x = lerpf(-0.32, 0.04, lift)
+		body_root.position.x = 0.0
 	quake_pound_beat = beat
 	_set_accent_heat(1.0 - 0.55 * smoothstep(0.0, QUAKE_POUND_SECONDS * 2.0, local))
 
@@ -1555,6 +1664,8 @@ func _update_attack_pose() -> void:
 		return
 	if active_pattern.kind == BossAttackPattern.Kind.QUAKE:
 		_update_quake_pound()
+		return
+	if _sheet != null:
 		return
 	if active_pattern.kind == BossAttackPattern.Kind.SLAM:
 		# Arms smashed down into the sand.

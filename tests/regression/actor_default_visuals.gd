@@ -99,6 +99,7 @@ const REAPER_MOTION := "res://scenes/actors/visuals/desert_reaper_motion.tscn"
 # Shipped profiles whose custom visual_scene slot is filled (id -> scene path).
 # Their default_visual (the stored original) is unchanged.
 const CUSTOM_RIGS := {
+	"dune_abomination": "res://scenes/actors/visuals/dune_abomination_motion.tscn",
 	"jackal": "res://scenes/actors/visuals/jackal_motion.tscn",
 	"carrion_vulture": "res://scenes/actors/visuals/carrion_vulture_motion.tscn",
 	"scarab": "res://scenes/actors/visuals/scarab_motion.tscn",
@@ -376,7 +377,7 @@ func _test_stored() -> void:
 func _test_parity() -> void:
 	for id: String in ENEMIES:
 		var definition := definition_of(id) as EnemyDefinition
-		if id in ["tank", "bloated", "scarab", "burrowing_scorpion", "jackal", "carrion_vulture"]:
+		if CUSTOM_RIGS.has(id):
 			# Exercise the saved fallback independently of the shipped motion scene.
 			definition = definition.duplicate()
 			definition.appearance = definition.appearance.duplicate()

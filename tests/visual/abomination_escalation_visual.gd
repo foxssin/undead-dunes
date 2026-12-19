@@ -250,8 +250,10 @@ func _bodies() -> void:
 	check(on_screen(camera, plain.global_position + Vector3.UP * 1.5), "stage 1 body on screen")
 	var plain_root: Node3D = plain.get("body_root")
 	var plain_parts := mesh_count(plain_root)
-	var plain_skin := (plain.get("hit_material") as StandardMaterial3D).albedo_color
-	var plain_spot := (plain.get("_abom_pustule_material") as StandardMaterial3D).albedo_color
+	var normal: Sprite3D = plain.visual_binding.model.get_node("Body")
+	var atlas := normal.texture
+	var base_row := normal.frame_coords.y
+	check(base_row < 8 and normal.is_visible_in_tree(), "normal encounter uses the sand rows")
 	var plain_emission := bool((plain.get("hit_material") as StandardMaterial3D).emission_enabled)
 	await capture("body-stage1")
 	arena = await make_arena(8181)
@@ -265,17 +267,16 @@ func _bodies() -> void:
 	var tune: AbominationEscalation = escalated.get("escalation_tune")
 	check(on_screen(camera, escalated.global_position + Vector3.UP * 1.5), "stage 2 body on screen")
 	var skin := (escalated.get("hit_material") as StandardMaterial3D)
-	check(skin.albedo_color.is_equal_approx(tune.skin_tint) and not skin.albedo_color.is_equal_approx(plain_skin),
-		"ashen skin instead of the shipped sand brown")
-	var spot := (escalated.get("_abom_pustule_material") as StandardMaterial3D).albedo_color
-	check(not spot.is_equal_approx(plain_spot), "the pustules glow a different ash-green")
-	check(escalated.get("_escalation_accent_material") != null, "the club-crack accent material exists")
+	var enraged: Sprite3D = escalated.visual_binding.model.get_node("Body")
+	check(enraged.is_visible_in_tree() and enraged.frame_coords.y == base_row + 8, "ashen variant retains the facing")
+	check(enraged.texture == atlas and enraged.vframes == 16, "both forms share a directional atlas")
+	check(is_equal_approx(enraged.pixel_size, 0.05) and enraged.texture_filter == BaseMaterial3D.TEXTURE_FILTER_NEAREST,
+		"native body texels and nearest sampling")
 	var parts := mesh_count(escalated.get("body_root") as Node3D)
-	check(parts == plain_parts + 6, "exactly six extra accent parts (%d vs %d)" % [parts, plain_parts])
+	check(parts == 0 and plain_parts == 0, "the old mesh parts and accents are absent")
 	check(skin.emission_enabled and Color(skin.emission).is_equal_approx(tune.quake_glow) and not plain_emission,
 		"a faint green idle glow only when escalated")
-	check(not (escalated.get("_abom_eye_material") as StandardMaterial3D).albedo_color.is_equal_approx(Color(1.0, 0.85, 0.2)),
-		"green eyes instead of the shipped yellow")
+	check(enraged.modulate.g > 1.0, "the green glow reaches the visible sprite")
 	await capture("body-stage2")
 
 
@@ -318,7 +319,8 @@ func _quake_and_hud() -> void:
 		if on_screen(camera, gap) and arena.hazards.find_touching(gap) == null:
 			gaps_on_screen += 1
 	check(gaps_on_screen >= 2, "warning: the aligned gaps face the player (%d on screen)" % gaps_on_screen)
-	check(float(((boss.get("arm_pivots") as Array)[0] as Node3D).rotation.x) < -1.0, "warning: the clubs are hauled up")
+	var body: Sprite3D = boss.visual_binding.model.get_node("Body")
+	check(body.frame_coords.x in [25, 26], "warning: the clubs are hauled up")
 	await capture("quake-warning")
 	# HUD in three locales and two sizes while the windup is frozen.
 	await _hud_captures(arena)
@@ -350,8 +352,8 @@ func _quake_and_hud() -> void:
 			check(on_screen(camera, side) or on_screen(camera, gap), "band %d: on screen" % (active_ring + 1))
 			await capture("quake-band-%d" % (active_ring + 1))
 			if active_ring == 1:
-				check(int(boss.get("state")) == S_ATTACK and float(((boss.get("arm_pivots") as Array)[0] as Node3D).rotation.x)
-					> -1.6, "the boss is planted and pounding")
+				check(int(boss.get("state")) == S_ATTACK and body.frame_coords.x in [27, 28, 29],
+					"the boss is planted and pounding")
 				await capture("quake-pound")
 			paused = false
 		if shot.size() >= 3 or int(boss.get("state")) > S_ATTACK:

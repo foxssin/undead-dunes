@@ -152,7 +152,7 @@ func run() -> void:
 	for index in range(IDS.size()):
 		var id: String = IDS[index]
 		var definition: EnemyDefinition = load("res://data/enemies/%s.tres" % id)
-		if id in ["tank", "bloated", "scarab", "burrowing_scorpion", "jackal", "carrion_vulture"]:
+		if id in ["tank", "bloated", "scarab", "burrowing_scorpion", "jackal", "carrion_vulture", "dune_abomination"]:
 			# Exercise the saved fallback independently of the shipped motion scene.
 			definition = definition.duplicate()
 			definition.appearance = definition.appearance.duplicate()

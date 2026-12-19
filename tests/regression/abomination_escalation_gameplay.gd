@@ -799,8 +799,8 @@ func _test_quake() -> void:
 		if int(boss.get("state")) != S_WINDUP or float(boss.get("state_time")) >= 0.8:
 			break
 		await physics_frame
-	var arms: Array = boss.get("arm_pivots")
-	check(int(boss.get("state")) == S_WINDUP and not arms.is_empty() and float((arms[0] as Node3D).rotation.x) < -1.0,
+	var sprite: Sprite3D = boss.visual_binding.model.get_node("Body")
+	check(int(boss.get("state")) == S_WINDUP and sprite.frame_coords.y >= 8 and sprite.frame_coords.x in [25, 26],
 		"the clubs are hauled up during the tell")
 	# The timeline on the field's own clocks.
 	var max_rings := 0
